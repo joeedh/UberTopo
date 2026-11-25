@@ -2,7 +2,8 @@
  *  - against big integers with an explicit, tiny epsilon;
  *  - against the unperturbed ray_segment_winding where that isn't degenerate;
  *  - crossing sums over random voxel complexes, whose labels are known, for
- *    segments on the grid: through edges, vertices and planes.
+ *    segments on the grid: through edges, vertices and planes;
+ *  - exit_point.
  * LITESTL_TEST_SCALE_DIV divides the number of cases (sanitizer builds). */
 
 #include "ubertopo/geom/coord.h"
@@ -305,8 +306,53 @@ template <CoordType C> void test_voxels(int scale, int64_t offset, int models)
   UT_CHECK(checked > models * 100 && boundary > models * 20);
 }
 
+/* exit_point leaves the box on its nearest side, not far outside it */
+template <CoordType C> void test_exit()
+{
+  SplitMix64 r(8);
+  int bad = 0;
+  for (int t = 0; t < 4000; t++) {
+    const bool lattice = std::is_same_v<C, Lattice>;
+    const int64_t off = lattice ? r.range(-(int64_t(1) << 27), int64_t(1) << 27) : r.range(-(1 << 22), 1 << 22);
+    I3 lo, hi, p;
+    for (int i = 0; i < 3; i++) {
+      lo[i] = off + r.range(0, 9);
+      hi[i] = lo[i] + (r.below(5) ? r.range(0, int64_t(1) << r.below(lattice ? 27 : 20)) : 0);
+      p[i] = r.below(4) ? r.range(lo[i], hi[i]) : (r.below(2) ? lo[i] : hi[i]);
+    }
+    Point<C> q;
+    if (!exit_point<C>(mk<C>(p), mk<C>(lo), mk<C>(hi), q)) {
+      bad++;
+      continue;
+    }
+    int64_t nearest = INT64_MAX, span = 0;
+    bool outside = false;
+    double out = 0, side = 0;
+    for (int i = 0; i < 3; i++) {
+      nearest = std::min({nearest, hi[i] - p[i], p[i] - lo[i]});
+      span = std::max(span, hi[i] - lo[i]);
+      const double v = CoordTraits<C>::to_double(q[i]);
+      const bool beyond = v > double(hi[i]) || v < double(lo[i]);
+      const double d = std::abs(v - double(p[i]));
+      outside = outside || beyond;
+      out = std::max(out, d);
+      side += d;
+    }
+    /* as far as the nearest side and a little; the skew is much smaller */
+    const double ulp = lattice ? 1 : std::abs(double(off) + double(span)) * 1e-6 + 1;
+    bad += !outside || out > double(nearest) + double(span) / 15 + 2 * ulp || side - out > out / 100 + 2 * ulp;
+  }
+  UT_CHECK(bad == 0);
+  /* a box without extent, at a coordinate with a coarse step */
+  Point<double> o{1e17, -1e17, 0}, e;
+  UT_CHECK(exit_point<double>(o, o, o, e) && (e[0] > 1e17 || e[0] < 1e17 || e[1] != -1e17 || e[2] != 0));
+}
+
 int main()
 {
+  test_exit<double>();
+  test_exit<float>();
+  test_exit<Lattice>();
   const char *div = getenv("LITESTL_TEST_SCALE_DIV");
   const int d = std::max(1, div ? atoi(div) : 1);
   test_oracle<double>(8000 / d);

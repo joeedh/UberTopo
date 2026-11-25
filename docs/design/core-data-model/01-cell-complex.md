@@ -192,8 +192,8 @@ copy.
 - **Construction:** generators and bulk builders emit faces with *region hints*, then
   call `build_regions()`. That pass:
   1. flood-fills shells over wedges;
-  2. classifies shell nesting with exact point-in-shell tests (ray parity on the
-     `Coord` predicates, or the generalised winding number for unclean data);
+  2. classifies shell nesting with exact point-in-shell tests (signed crossings of one
+     segment, [07 §7.2](07-topology-api.md#72-sums-over-faces-topoface_volumeh-toposide_windingh));
   3. assigns or merges regions, keeping hinted region IDs where consistent and
      reporting conflicts.
 - **Fast-path operators** keep regions valid incrementally where it's trivial: splitting
@@ -222,6 +222,9 @@ replace them with their own truncation boundaries.
 - **Containment tree.** Cavity and sheet shells join the innermost outer shell that
   contains them, chosen by enclosed volume. P2 doesn't store an explicit containment
   tree of outer shells.
+- **Point-in-shell tests** have no degenerate directions and no retries (plan
+  [2026-11-24-bvh](../../plans/2026-11-24-bvh.md) W4a). A test point on a face of the
+  other shell is an error, since the contact isn't recorded.
 
 ## 7. Primitive operations
 

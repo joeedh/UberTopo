@@ -10,6 +10,7 @@
 #include "support/tess_check.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/radial.h"
+#include "ubertopo/topo/side_winding.h"
 #include "ubertopo/topo/validate.h"
 #include "ut_test.h"
 
@@ -134,7 +135,7 @@ template <geom::CoordType C> void test_shared()
   UT_CHECK(fin.make(fx, ed));
   EXPECT_EDIT(ed, set_arc(ed, fin.e, -0.3), EditCode::Ok);
   UT_CHECK(fx.valid());
-  UT_CHECK(test::check_tess(fx.k) == 0);
+  UT_CHECK(test::check_tess(fx.k) == 0 && test::check_volumes(fx.k) == 0);
   Skeleton<C> sk(fx.k);
   const auto in = sk.interior(fin.e);
   UT_CHECK(in.size() > 2);
@@ -283,6 +284,53 @@ template <geom::CoordType C> void test_degenerate()
   UT_CHECK(has_issue(validate(fx.k, ValidateLevel::Global), ValidateCode::SkeletonDegenerate, ident::ElemKind::Edge));
   tol.set(0, t0);
   UT_CHECK(fx.valid());
+}
+
+/* a planar face whose arc crosses it: no T(f), so its volume and windings
+ * fall back to its fan */
+template <geom::CoordType C> void test_crossed_strip()
+{
+  Fixture<C> fx;
+  UT_CHECK(fx.box({0, 0, 0}, {256, 256, 256}));
+  Editor<C> ed(fx.k, &fx.j);
+  ed.options().validate = ValidateMode::None;
+  VertRef v[4];
+  const double xy[4][2] = {{600, 0}, {900, 0}, {900, 40}, {600, 40}};
+  for (int i = 0; i < 4; i++) {
+    v[i] = vert(ed, xy[i][0], xy[i][1], 500, 7300 + i);
+  }
+  ed.begin("strip");
+  EdgeRef e;
+  EXPECT_EDIT(ed, ed.make_edge(v[0], v[1], ident::kNoId, &e), EditCode::Ok);
+  for (int i = 1; i < 4; i++) {
+    EXPECT_EDIT(ed, ed.make_edge(v[i], v[(i + 1) % 4]), EditCode::Ok);
+  }
+  const uint32_t sizes[1] = {4};
+  FaceRef f;
+  EXPECT_EDIT(ed, ed.make_face(v, sizes, test::pid(7400), 0, ident::kNoId, ident::kNoId, &f), EditCode::Ok);
+  UT_CHECK(ed.commit() == EditCode::Ok);
+  EXPECT_EDIT(ed, set_arc(ed, e, -1.2), EditCode::Ok);
+
+  Skeleton<C> sk(fx.k);
+  FaceTess<C> tess;
+  UT_CHECK(!tess.build(fx.k, f, sk) && fx.k.face_proj_axis(f) < 0);
+  const auto pts = tess.points().view().loop(0);
+  UT_CHECK(pts.size() > 6);
+  SignedVolume<C> got, want;
+  BBox box;
+  UT_CHECK(add_face_volume<C>(fx.k, f, sk, tess, got, box));
+  size_t proper = 0; /* points of the arc can be collinear with the head */
+  for (size_t i = 1; i + 1 < pts.size(); i++) {
+    want.add(pts[0], pts[i], pts[i + 1]);
+    proper += geom::orient2d_proj<C>(pts[0], pts[i], pts[i + 1], 2) != 0;
+  }
+  UT_CHECK(want.sign() != 0 && got.sign() == want.sign());
+  want.add(got, -1);
+  UT_CHECK(want.sign() == 0 && box.hi[1] > 80);
+  SideWinding<C> w;
+  w.add(fx.k, 2 * f.i, sk, tess);
+  w.finish();
+  UT_CHECK(w.triangle_count() == proper && proper > 4);
 }
 
 /* a reversed range (the carrier runs vs[1] -> vs[0]): the points still come
@@ -513,7 +561,7 @@ template <geom::CoordType C> void test_d_face()
   UT_CHECK(ed.commit() == EditCode::Ok);
   EXPECT_EDIT(ed, ed.rebuild_regions(), EditCode::Ok);
   UT_CHECK(fx.valid());
-  UT_CHECK(test::check_tess(fx.k) == 0);
+  UT_CHECK(test::check_tess(fx.k) == 0 && test::check_volumes(fx.k) == 0);
 }
 
 /* an island imprint takes inclusions by the cycle's skeleton: a vertex in
@@ -576,6 +624,7 @@ template <geom::CoordType C> void all()
   test_bulge_nesting<C>();
   test_split_bulge<C>();
   test_d_face<C>();
+  test_crossed_strip<C>();
   test_island_bulge<C>();
 }
 

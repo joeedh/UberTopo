@@ -4,11 +4,11 @@
  * docs/plans/2026-11-24-incremental-regions.md §4).
  *
  * One object runs one build, stage by stage:
- *  - summarise_faces: triangulates every face once and keeps only a summary
- *    (FaceSummary); triangles are rebuilt for the shells nesting tests;
+ *  - summarise_faces: every face's volume and box (FaceSummary);
  *  - make_shells: union-find over the wedges, labels, shell order, side lists;
  *  - summarise_shells: kind, volume, box and hint counts, from face summaries;
- *  - nest: the containing outer shell of every cavity and sheet shell;
+ *  - nest: the containing outer shell of every cavity and sheet shell. Only
+ *    the outer shells it tests against are triangulated, each once;
  *  - name_regions: votes and IDs, from shell summaries; the final order;
  *  - resolve_containers: container hints;
  *  - write: only what differs from the complex's current columns.
@@ -29,6 +29,7 @@
 #include "ubertopo/topo/radial.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/regions/region_geometry.h"
+#include "ubertopo/topo/side_winding.h"
 
 namespace ubertopo::topo::region_detail {
 
@@ -40,7 +41,7 @@ enum ShellKind : uint8_t { Sheet, Outer, Cavity, Degenerate };
 
 /** What a build keeps of one shell. */
 template <geom::CoordType C> struct ShellSummary {
-  Volume<C> vol; /* outer and cavity shells only */
+  SignedVolume<C> vol; /* outer and cavity shells only */
   BBox box;
   PersistentId label; /* its smallest face-side ID */
   uint8_t kind = Degenerate;
@@ -73,9 +74,9 @@ private:
   /* ---- shared by stages ---- */
   /** The vertices of @p sh's faces, ascending and distinct. */
   void shell_verts(uint32_t sh, util::Vector<uint32_t> &out) const;
-  /** A vertex of shell @p a, or else an interior point of a face of it, that
-   * isn't on a candidate shell (vertices @p vb). Returns the point's scale for
-   * ray_winding, or -1. */
+  /** A vertex of shell @p a that isn't one of the candidate shell's (vertices
+   * @p vb), or else an interior point of a face of it. Returns the point's
+   * scale for SideWinding, or -1 if there is none. */
   int test_point(uint32_t a, std::span<const uint32_t> va, std::span<const uint32_t> vb, Point &p);
   void write_faces(const util::Vector<uint32_t> &shell_region);
   void write_shells(const util::Vector<uint32_t> &shell_region, util::Vector<uint32_t> &region_first);
@@ -92,7 +93,7 @@ private:
   util::Vector<PersistentId> side_id_; /* by face side; dead faces' unset */
   util::Vector<uint32_t> side_shell_;  /* by face side; NONE for dead faces */
   /* each shell's sides in ascending order: the shell chains, the test points,
-   * the volume sums and the nesting rays depend on it */
+   * and the volume sums depend on it */
   util::KeyGroups shell_sides_;
   util::Vector<ShellSummary<C>> shell_; /* by label */
 

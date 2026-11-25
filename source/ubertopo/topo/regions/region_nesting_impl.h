@@ -20,20 +20,17 @@ int RegionBuilder<C>::test_point(uint32_t a,
       return 0;
     }
   }
-  FaceTriangles<C> ft;
+  FaceTess<C> tess;
   for (uint32_t s : shell_sides_[a]) {
-    ft.gather(k_, FaceRef(s / 2), sk_); /* not a face of B: candidates share none */
-    const auto &t = ft.tris;
-    for (uint32_t i = 0; i + 2 < t.size(); i += 3) {
-      if (geom::orient2d_proj<C>(t[i], t[i + 1], t[i + 2], 0) == 0 &&
-          geom::orient2d_proj<C>(t[i], t[i + 1], t[i + 2], 1) == 0 &&
-          geom::orient2d_proj<C>(t[i], t[i + 1], t[i + 2], 2) == 0)
-      {
-        continue; /* degenerate fan triangle */
-      }
-      if (geom::interior_point4<C>(t[i], t[i + 1], t[i + 2], p)) {
-        return 2;
-      }
+    /* a face without T(f) has no triangles here and is skipped. Not a face of
+     * B: candidates share none */
+    tess.build(k_, FaceRef(s / 2), sk_);
+    const bool found = face_interior_points<C>(tess, [&](const Point &x) {
+      p = x;
+      return true;
+    });
+    if (found) {
+      return 2;
     }
   }
   return -1;
@@ -75,7 +72,7 @@ template <geom::CoordType C> bool RegionBuilder<C>::nest()
   /* what the tests read of each outer shell, once per shell */
   struct Prep {
     util::Vector<uint32_t> verts;
-    util::Vector<Point> tris; /* outward from its enclosed volume */
+    SideWinding<C> winding; /* 1 in its enclosed volume */
   };
   util::Vector<uint32_t> needed, prep_of;
   prep_of.resize(S);
@@ -93,24 +90,18 @@ template <geom::CoordType C> bool RegionBuilder<C>::nest()
   util::Vector<Prep> prep;
   prep.resize(needed.size());
   task::parallel_for_chunks(util::IndexRange(0, int(needed.size())), 1, [&](int, util::IndexRange r) {
-    FaceTriangles<C> ft;
+    FaceTess<C> tess;
     for (int i : r) {
       shell_verts(needed[i], prep[i].verts);
-      auto &out = prep[i].tris;
       for (uint32_t s : shell_sides_[needed[i]]) {
-        ft.gather(k_, FaceRef(s / 2), sk_);
-        const auto &t = ft.tris;
-        for (uint32_t j = 0; j + 2 < t.size(); j += 3) {
-          out.append(t[j]);
-          out.append(t[(s & 1u) ? j + 1 : j + 2]);
-          out.append(t[(s & 1u) ? j + 2 : j + 1]);
-        }
+        prep[i].winding.add(k_, s, sk_, tess);
       }
+      prep[i].winding.finish();
     }
   });
   struct Result {
     int32_t err = -1;
-    uint32_t tests = 0, retries = 0;
+    uint32_t tests = 0;
   };
   util::Vector<Result> result;
   result.resize(size_t(n));
@@ -134,15 +125,13 @@ template <geom::CoordType C> bool RegionBuilder<C>::nest()
           result[i].err = int32_t(RegionCode::NoTestPoint);
           break;
         }
-        const geom::RayResult rr =
-            geom::ray_winding<C>(p, std::span<const Point>(pb.tris.data(), pb.tris.size()), scale);
+        const WindingResult rr = pb.winding.winding(p, scale);
         result[i].tests++;
-        result[i].retries += uint32_t(rr.retries);
-        if (rr.status == geom::RayStatus::Boundary) {
+        if (rr.status == WindingStatus::Boundary) {
           result[i].err = int32_t(RegionCode::TouchingShell);
           break;
         }
-        if (rr.status != geom::RayStatus::Ok) {
+        if (rr.status != WindingStatus::Ok) {
           result[i].err = int32_t(RegionCode::NestingDegenerate);
           break;
         }
@@ -154,7 +143,6 @@ template <geom::CoordType C> bool RegionBuilder<C>::nest()
   });
   for (int i = 0; i < n; i++) {
     report_.ray_tests += result[i].tests;
-    report_.ray_retries += result[i].retries;
     if (result[i].err >= 0) {
       report_.add(RegionCode(result[i].err), inner[i]);
     }

@@ -683,26 +683,28 @@ Entry format:
 - **Symptom:** `build_regions` refuses a podium whose roof has a hole for a tower, with a
   horizontal sheet inside the tower at roof height. Moving the sheet by one unit makes it
   build, and `validate(Global)` finds nothing wrong.
-- **Cause:** nesting tests planar faces by the fans of their loops. The signs cancel, so
-  windings are right, but a hole's fan covers the hole. A test point in the face's plane
-  inside the hole is on a fan triangle, which `ray_winding` reports as `Boundary`. A
+- **Cause:** nesting tested planar faces by the fans of their loops. The signs cancel, so
+  windings were right, but a hole's fan covers the hole. A test point in the face's plane
+  inside the hole was on a fan triangle, which `ray_winding` reports as `Boundary`. A
   concave face's fan covers its notch in the same way, so a fence on the ground beside an
-  L-shaped building can be refused too, depending on the loop head and on which of the
-  fence's vertices is the test point.
-  `ContainerGeometry` uses the same fans.
-- **Fix / technique:** test points against a real triangulation. Planned as W4a of
-  [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md); not fixed yet.
+  L-shaped building could be refused too, depending on the loop head and on which of the
+  fence's vertices was the test point.
+- **Fix / technique:** fixed in W4a of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
+  `SideWinding` sums over T(f). `ContainerGeometry` still uses fans, until W4b.
+- **How to recognise it:** the result changes with a loop's first vertex, or when something
+  leaves the plane of a concave or holed face. Vary the loop heads in tests. A fan is only
+  good for sums (`topo/face_volume.h`).
 
 ## A sheet is put in the wrong region, depending on its loop's first vertex
 
 - **Symptom:** a concave sheet in an L-shaped room, all its vertices on the walls, gets
   region 0 on both sides for one of its five loop heads and the room's for the others.
   Nothing reports an error, and `validate(Global)` passes.
-- **Cause:** with every vertex on the outer shell, nesting's `test_point` uses an interior
+- **Cause:** with every vertex on the outer shell, nesting's `test_point` used an interior
   point of the first triangle of the sheet's loop *fan*. The fan of a concave loop leaves
-  the face, so the point can be outside the room.
-- **Fix / technique:** take the point from a real triangulation. Planned as W4a of
-  [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md); not fixed yet. `validate(Global)`
+  the face, so the point could be outside the room.
+- **Fix / technique:** fixed in W4a of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
+  the point is from T(f) (`face_interior_points`). `validate(Global)`
   compares with a fresh build, so it can't see errors that the build repeats.
 
 ## A vertex far above a face is accepted as embedded in it

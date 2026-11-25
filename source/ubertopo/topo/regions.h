@@ -17,9 +17,11 @@
  *     degenerate shell and the build fails (owner decision P2 §9.1).
  *  3. Nesting: each cavity and sheet shell A belongs to the region of the
  *     innermost outer shell B containing it (smallest enclosed volume). A and
- *     B sharing a face on opposite sides means "not inside"; otherwise a point
- *     of A (a vertex not on B, else an interior point of a face of A that
- *     isn't B's) is tested with an exact ray winding against B.
+ *     B sharing a face on opposite sides means "not inside"; otherwise the
+ *     exact winding of B about a point of A decides (side_winding.h). The
+ *     point is a vertex that isn't one of B's, else a point inside a face of
+ *     A (from its T(f), face_tess.h). If it lies on B, A and B touch without
+ *     a recorded contact, and the build fails (TouchingShell).
  *  4. Regions: region 0 is unbounded; every outer shell starts a region.
  *  5. IDs: region 0 is unbounded_region_id(); a region whose face sides carry
  *     hint h is region_id(h, min side ID); otherwise region_id_from_sides.
@@ -43,8 +45,8 @@ namespace ubertopo::topo {
 enum class RegionCode : uint16_t {
   /* errors: regions are not built */
   DegenerateShell,         /* double volume not certifiable */
-  NestingDegenerate,       /* every ray direction hit an edge or vertex */
-  TouchingShell,           /* a test point lies on another shell: unrecorded contact */
+  NestingDegenerate,       /* a nesting test left the coordinates' range */
+  TouchingShell,           /* a test point lies on a face of another shell: unrecorded contact */
   NoTestPoint,             /* no exact test point off the candidate shell */
   UnresolvedContainerHint, /* no region carries the hint */
   AmbiguousContainerHint,  /* several regions carry the hint */
@@ -65,7 +67,7 @@ struct RegionReport {
   litestl::util::Vector<RegionIssue> issues;
   uint32_t errors = 0, warnings = 0;
   uint32_t shells = 0, outer_shells = 0, cavity_shells = 0, sheet_shells = 0, regions = 0;
-  uint32_t ray_tests = 0, ray_retries = 0;
+  uint32_t ray_tests = 0; /* windings computed by nesting */
 
   void add(RegionCode c, uint32_t index)
   {

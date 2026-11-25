@@ -840,8 +840,9 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     (D2).
   - **Precedence between overlapping bodies** is provided by the client.
   - **`FaceGrid` is kept.** Whether the tree replaces it is decided later.
-- **Implemented so far:** plan W0–W3. `FaceTess` (`topo/face_tess.h`) is the only producer
-  of `T(f)`; `geom/segment_tri.h` has crossings without degenerate cases.
+- **Implemented so far:** plan W0–W4a. `FaceTess` (`topo/face_tess.h`) is the only producer
+  of `T(f)`; `geom/segment_tri.h` has crossings without degenerate cases; region building
+  uses `add_face_volume` and `SideWinding`. Container checks still use fans (W4b).
 
 ---
 

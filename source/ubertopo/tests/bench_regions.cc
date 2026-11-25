@@ -16,8 +16,8 @@
  *    1000 and 10^4 above its roof: only their container checks, with the
  *    filter a barrier passes;
  *  - terrain: a sheet of projected quads, one shell;
- *  - hall: a room with tessellated walls and 2000 solid objects inside it
- *    (nesting);
+ *  - hall: a room with tessellated walls and 2000 solid objects inside it: one
+ *    winding about a large shell per object (SideWinding, and its cull);
  *  - road on terrain: curved edges (build_regions only). */
 
 #include <algorithm>

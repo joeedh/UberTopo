@@ -17,7 +17,7 @@ every edit would be a reason to return to them.
 - **Goal:** at 1.1·10⁵ faces, a barrier after a local edit on the room-grid city takes
   10–15 ms in `None` and `Local`, with the same result as `build_regions`: the same
   columns, domains, generations, carried-over region columns and report issues. The
-  work counters `ray_tests` and `ray_retries` will differ; nothing reads them.
+  work counter `ray_tests` will differ; only a test of full builds reads it.
 - **Not in scope:**
   - what regions mean; IDs (DEC-017); the barrier's snapshot undo;
   - `Full` validation, which stays the oracle;
@@ -195,8 +195,10 @@ The builder keeps:
 - **per region** (an outer shell's slot): the ID, with what it was derived from;
 - **sorted lists:** (label, slot) and (region ID, outer slot).
 
-Triangles and vertex sets aren't kept. They are rebuilt for touched faces and for the
-shells a nesting test needs, at most once per shell and build.
+Triangles and vertex sets aren't kept. Vertex sets and `SideWinding`s (T(f) and its boxes;
+[2026-11-24-bvh](2026-11-24-bvh.md) W4a) are rebuilt for the shells a nesting test needs, at
+most once per shell and build. A touched face's volume needs its triangles only if it is
+projected or has curved edges.
 
 ### 4.2 Per-face subtotals
 
@@ -412,7 +414,9 @@ All but the first column are estimates.
 - An exterior wall split re-runs the union-find and sums of a shell of 32 760 sides.
 - **Nesting costs are on top.** An edit to an object inside a large outer shell
   triangulates that shell and builds its vertex set once per barrier. An edit to the
-  outer shell itself retests every shell in it, as a full build does.
+  outer shell itself retests every shell in it, as a full build does. Since
+  [2026-11-24-bvh](2026-11-24-bvh.md) W4a a test is a flat cull and a few exact crossings,
+  and all 2000 tests of the hall take a few ms.
 
 What remains is linear: the side lists, the compare, the coedge scan (moved vertices
 only), the merges, the domain rebuilds and the base share. At 10⁶ faces this is

@@ -12,6 +12,9 @@
  * isn't a render mesh: it doesn't follow curved carriers or a tolerance, and
  * its triangles can be as thin as the face's corners make them.
  *
+ * face_volume.h and side_winding.h, which need sums over faces and not where
+ * a face is, also accept faces that have no T(f).
+ *
  * Contract, if build() is true:
  *  - the triangles have disjoint interiors and cover exactly the face;
  *  - none is degenerate, and all wind with the face's front;
@@ -59,9 +62,7 @@ public:
    * valid either way, and so is axis(). Only reads @p sk once it is warm. */
   bool build(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
   {
-    tris_.clear();
-    axis_ = -1;
-    if (!pts_.gather(k, f, sk)) {
+    if (!gather(k, f, sk)) {
       return false;
     }
     const geom::PolyView<C> v = pts_.view();
@@ -73,6 +74,14 @@ public:
       return false;
     }
     return geom::triangulate_poly<C>(v, axis_, tris_) == geom::CdtStatus::Ok;
+  }
+
+  /** Only points(): no triangles, whatever the face. */
+  bool gather(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
+  {
+    tris_.clear();
+    axis_ = -1;
+    return pts_.gather(k, f, sk);
   }
 
   /** Corner indices into points(). */
@@ -106,5 +115,24 @@ private:
   litestl::util::Vector<geom::Triangle> tris_;
   int axis_ = -1;
 };
+
+/** Calls fn(p) for exact points strictly inside the face, given times 4,
+ * until it returns true; then returns true. There is such a point in every
+ * face with T(f), but with floating coordinates it may not be representable:
+ * false if none is, or fn refuses them all. */
+template <geom::CoordType C, typename Fn> bool face_interior_points(const FaceTess<C> &tess, Fn &&fn)
+{
+  for (const geom::Triangle &t : tess.triangles()) {
+    for (int i = 0; i < 3; i++) {
+      geom::Point<C> p;
+      if (geom::interior_point4<C>(tess.corner(t, i), tess.corner(t, (i + 1) % 3), tess.corner(t, (i + 2) % 3), p) &&
+          fn(p))
+      {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 } // namespace ubertopo::topo

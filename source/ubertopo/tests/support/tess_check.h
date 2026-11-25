@@ -1,15 +1,17 @@
 #pragma once
 
 /* The contract of FaceTess (topo/face_tess.h), checked independently of how
- * the triangles were made. */
+ * the triangles were made, and volumes (topo/face_volume.h) against it. */
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <set>
 #include <utility>
 
 #include "ubertopo/topo/face_tess.h"
+#include "ubertopo/topo/face_volume.h"
 
 namespace ubertopo::test {
 
@@ -61,6 +63,31 @@ template <geom::CoordType C> int check_tess(const topo::Complex<C> &k)
   topo::Skeleton<C> sk(k);
   int bad = 0;
   k.faces.for_each_live([&](uint32_t f) { bad += check_tess<C>(k, topo::FaceRef(f), sk); });
+  return bad;
+}
+
+/** Faces whose volume isn't T(f)'s: exactly in Lattice, else to rounding. */
+template <geom::CoordType C> int check_volumes(const topo::Complex<C> &k)
+{
+  topo::Skeleton<C> sk(k);
+  topo::FaceTess<C> tess;
+  int bad = 0;
+  k.faces.for_each_live([&](uint32_t f) {
+    topo::SignedVolume<C> got, want;
+    topo::BBox box;
+    bad += !topo::add_face_volume<C>(k, topo::FaceRef(f), sk, tess, got, box);
+    bad += !tess.build(k, topo::FaceRef(f), sk);
+    for (const geom::Triangle &t : tess.triangles()) {
+      want.add(tess.corner(t, 0), tess.corner(t, 1), tess.corner(t, 2));
+    }
+    want.add(got, -1);
+    if constexpr (geom::ExactCoord<C>) {
+      bad += want.sign() != 0;
+    }
+    else {
+      bad += std::fabs(want.approx) > 1e-14 * want.perm_sum;
+    }
+  });
   return bad;
 }
 

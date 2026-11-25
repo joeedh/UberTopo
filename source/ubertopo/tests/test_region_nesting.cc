@@ -1,5 +1,6 @@
-/* build_regions(): nesting test points, and the errors of degenerate and
- * touching shells (plan 2026-11-24-incremental-regions W1). */
+/* build_regions(): nesting test points, the errors of degenerate and touching
+ * shells (plan 2026-11-24-incremental-regions W1), and shells in the planes of
+ * concave and holed faces (plan 2026-11-24-bvh W4a). */
 
 #include "ubertopo/topo/regions.h"
 
@@ -373,6 +374,150 @@ void test_no_test_point()
   UT_CHECK(!build_regions(k, rr) && rr.errors == 1 && rr.count(RegionCode::NoTestPoint) == 1);
 }
 
+/* A podium with a tower open to it through the roof, and a sheet inside the
+ * tower: at the height of the roof it lies in the plane of the roof, in its
+ * hole. (A fan of the roof's loops covers the hole.) */
+template <geom::CoordType C> void test_podium()
+{
+  for (const int64_t z : {29, 30, 31}) {
+    const auto quad = [&](const I3 &a, const I3 &b, const I3 &c, const I3 &d) {
+      return std::vector<std::vector<I3>>{{a, b, c, d}};
+    };
+    test::GridBuilder<C> g;
+    g.face(quad({0, 0, 0}, {0, 90, 0}, {90, 90, 0}, {90, 0, 0}));
+    g.face({{{0, 0, 30}, {90, 0, 30}, {90, 90, 30}, {0, 90, 30}}, {{30, 30, 30}, {30, 60, 30}, {60, 60, 30}, {60, 30, 30}}});
+    const I3 a[4] = {{0, 0, 0}, {90, 0, 0}, {90, 90, 0}, {0, 90, 0}};
+    const I3 b[4] = {{30, 30, 30}, {60, 30, 30}, {60, 60, 30}, {30, 60, 30}};
+    for (int i = 0; i < 4; i++) {
+      const auto up = [](I3 p) { return I3{p[0], p[1], p[2] + 30}; };
+      g.face(quad(a[i], a[(i + 1) % 4], up(a[(i + 1) % 4]), up(a[i])));
+      g.face(quad(b[i], b[(i + 1) % 4], up(b[(i + 1) % 4]), up(b[i])));
+    }
+    g.face(quad({30, 30, 60}, {60, 30, 60}, {60, 60, 60}, {30, 60, 60}));
+    const PersistentId in = test::pid(5);
+    g.face(quad({40, 40, z}, {50, 40, z}, {50, 50, z}, {40, 50, z}), in, in);
+    Complex<C> k;
+    BuildReport br;
+    RegionReport rr;
+    UT_CHECK(g.b.build(k, br) && build_regions(k, rr) && rr.regions == 2 && rr.sheet_shells == 1);
+    for (uint32_t f = 0; f < k.faces.capacity(); f++) {
+      if (k.side_hint(FaceRef(f), 0) == in) {
+        UT_CHECK(k.region(FaceRef(f), 0).i == 1 && k.region(FaceRef(f), 1).i == 1);
+      }
+    }
+  }
+}
+
+/* the outline of an L-shaped room */
+const std::vector<I3> kL = {{0, 0, 0}, {40, 0, 0}, {40, 20, 0}, {20, 20, 0}, {20, 40, 0}, {0, 40, 0}};
+I3 raised(I3 p, int64_t z)
+{
+  p[2] = z;
+  return p;
+}
+
+/* Things standing free in the notch of an L-shaped building, some in the
+ * planes of its floor or roof, for every head of the building's loops. (Fans
+ * of the floor and roof cover part of the notch.) Paving on the floor or roof
+ * itself touches the building. */
+template <geom::CoordType C> void test_notch()
+{
+  const auto build = [](size_t head, const std::vector<I3> &thing, RegionReport &rr) {
+    test::GridBuilder<C> g;
+    std::vector<I3> floor(kL.rbegin(), kL.rend()), roof;
+    for (const I3 &p : kL) {
+      roof.push_back(raised(p, 40));
+    }
+    std::rotate(floor.begin(), floor.begin() + long(head), floor.end());
+    std::rotate(roof.begin(), roof.begin() + long(head), roof.end());
+    g.face({thing});
+    g.face({floor});
+    g.face({roof});
+    for (size_t i = 0; i < 6; i++) {
+      const I3 a = kL[i], b = kL[(i + 1) % 6];
+      g.face({{a, b, raised(b, 40), raised(a, 40)}});
+    }
+    Complex<C> k;
+    BuildReport br;
+    const bool ok = g.b.build(k, br) && build_regions(k, rr);
+    return ok && rr.regions == 2 && rr.sheet_shells == 1;
+  };
+  int refused = 0, total = 0;
+  for (size_t head = 0; head < 6; head++) {
+    for (int64_t x = 21; x <= 31; x += 2) {
+      for (int64_t y = 21; y <= 31; y += 2) {
+        for (int kind = 0; kind < 4; kind++) {
+          const int64_t z0 = kind == 1 ? 1 : 0, z1 = kind == 0 ? 10 : kind == 1 ? 11 : 40;
+          const std::vector<I3> thing =
+              kind == 2 ? std::vector<I3>{{x, y, 0}, {x + 4, y, 0}, {x + 4, y + 4, 0}, {x, y + 4, 0}} :
+                          std::vector<I3>{{x, y, z0}, {x + 4, y, z0}, {x + 4, y, z1}, {x, y, z1}};
+          RegionReport rr;
+          refused += !build(head, thing, rr);
+          total++;
+        }
+      }
+    }
+    /* on the floor and on the roof */
+    for (const int64_t z : {0, 40}) {
+      RegionReport rr;
+      UT_CHECK(!build(head, {{5, 5, z}, {9, 5, z}, {9, 9, z}, {5, 9, z}}, rr));
+      UT_CHECK(rr.errors == 1 && rr.count(RegionCode::TouchingShell) == 1);
+    }
+  }
+  UT_CHECK(refused == 0 && total == 4 * 216);
+}
+
+/* A concave sheet in an L-shaped room, with all its vertices on the walls: it
+ * is in the room whichever vertex its loop starts with. (A fan of its loop
+ * has triangles outside it, and outside the room.) */
+template <geom::CoordType C> void test_concave_sheet()
+{
+  for (size_t head = 0; head < 5; head++) {
+    test::GridBuilder<C> g;
+    std::vector<I3> floor(kL.rbegin(), kL.rend()), roof;
+    for (const I3 &p : kL) {
+      roof.push_back(raised(p, 40));
+    }
+    g.face({floor});
+    g.face({roof});
+    /* walls fanned around the sheet's vertices; the inner corner's walls have
+     * the sheet's vertex on their common edge */
+    const I3 centre[6] = {{20, 0, 20}, {40, 10, 20}, {-1, 0, 0}, {-1, 0, 0}, {14, 40, 20}, {0, 20, 20}};
+    for (size_t i = 0; i < 6; i++) {
+      const I3 a = kL[i], b = kL[(i + 1) % 6];
+      std::vector<I3> wall = {a, b};
+      if (i == 2) {
+        wall.push_back({20, 20, 20});
+      }
+      wall.push_back(raised(b, 40));
+      wall.push_back(raised(a, 40));
+      if (i == 3) {
+        wall.push_back({20, 20, 20});
+      }
+      if (centre[i][0] < 0) {
+        g.face({wall});
+        continue;
+      }
+      for (size_t j = 0; j < wall.size(); j++) {
+        g.face({{wall[j], wall[(j + 1) % wall.size()], centre[i]}});
+      }
+    }
+    std::vector<I3> sheet = {{40, 10, 20}, {20, 20, 20}, {14, 40, 20}, {0, 20, 20}, {20, 0, 20}};
+    std::rotate(sheet.begin(), sheet.begin() + long(head), sheet.end());
+    const PersistentId in = test::pid(5);
+    g.face({sheet}, in, in);
+    Complex<C> k;
+    BuildReport br;
+    RegionReport rr;
+    UT_CHECK(g.b.build(k, br) && build_regions(k, rr) && rr.regions == 2 && rr.sheet_shells == 1);
+    for (uint32_t f = 0; f < k.faces.capacity(); f++) {
+      if (k.side_hint(FaceRef(f), 0) == in) {
+        UT_CHECK(k.region(FaceRef(f), 0).i == 1 && k.region(FaceRef(f), 1).i == 1);
+      }
+    }
+  }
+}
+
 /* Solids in solids in a room, several to each outer shell: every shell's
  * region is the innermost one around it. */
 template <geom::CoordType C> void test_innermost()
@@ -441,6 +586,9 @@ template <geom::CoordType C> void run_all()
   test_untriangulated<C>();
   test_degenerate<C>();
   test_innermost<C>();
+  test_podium<C>();
+  test_notch<C>();
+  test_concave_sheet<C>();
 }
 
 } // namespace

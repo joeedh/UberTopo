@@ -41,23 +41,14 @@ template <geom::CoordType C> void RegionBuilder<C>::summarise_faces()
   side_id_.resize(2 * size_t(F_));
   sk_.warm();
   task::parallel_for_chunks(util::IndexRange(0, int(F_)), 256, [&](int, util::IndexRange r) {
-    FaceTriangles<C> ft;
+    FaceTess<C> tess;
     for (int f : r) {
       if (!k_.faces.live(uint32_t(f))) {
         continue;
       }
       const FaceRef fr{uint32_t(f)};
       FaceSummary<C> &fs = face_[f];
-      fs.ok = ft.gather(k_, fr, sk_);
-      for (uint32_t i = 0; i + 2 < ft.tris.size(); i += 3) {
-        fs.vol.add(ft.tris[i], ft.tris[i + 1], ft.tris[i + 2]);
-      }
-      for (const Point &x : ft.tris) {
-        fs.box.add(geom::to_double3<C>(x)); /* covers curved edges' skeletons */
-      }
-      k_.for_each_loop(fr, [&](LoopRef l) {
-        k_.for_each_coedge(l, [&](CoedgeRef c) { fs.box.add(geom::to_double3<C>(k_.pos(k_.start_vert(c)))); });
-      });
+      fs.ok = add_face_volume<C>(k_, fr, sk_, tess, fs.vol, fs.box);
       side_id_[2 * f] = ident::face_side_id(k_.face_id(fr), 0);
       side_id_[2 * f + 1] = ident::face_side_id(k_.face_id(fr), 1);
     }

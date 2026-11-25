@@ -13,9 +13,9 @@
 
 | Directory | CMake target | Kind | Contents |
 |---|---|---|---|
-| `source/ubertopo/geom/` | `ubertopo_geom` | header-only | `coord.h` (`Lattice`, `CoordTraits`, concepts, `TileFrame`), `predicates.h` (derived exact predicates), `segment_tri.h` (perturbed segment–triangle crossings), `cdt/` (canonical exact CDT) |
+| `source/ubertopo/geom/` | `ubertopo_geom` | header-only | `coord.h` (`Lattice`, `CoordTraits`, concepts, `TileFrame`), `predicates.h` (derived exact predicates), `segment_tri.h` (perturbed segment–triangle crossings, `exit_point`), `cdt/` (canonical exact CDT) |
 | `source/ubertopo/ident/` | `ubertopo_ident` | header-only | `id.h` (`PersistentId`, domain tags, derivations), `ref.h` (`Ref`, `Handle`, `ContainerRef`) |
-| `source/ubertopo/topo/` | `ubertopo_topo` | static | `types.h`, `schema.h/.cc`, `domain.h`, `complex.h`, `face_skeleton.h`, `face_tess.h` (T(f)), `radial.h`, `builder.h/.cc`, `regions.h/.cc`, `validate.h/.cc`, `validate_geom.cc`, `remap.h`, `freeze.h/.cc`, `io.h/.cc` |
+| `source/ubertopo/topo/` | `ubertopo_topo` | static | `types.h`, `schema.h/.cc`, `domain.h`, `complex.h`, `face_skeleton.h`, `face_tess.h` (T(f)), `face_volume.h`, `side_winding.h` (sums over faces), `radial.h`, `builder.h/.cc`, `regions.h/.cc`, `validate.h/.cc`, `validate_geom.cc`, `remap.h`, `freeze.h/.cc`, `io.h/.cc` |
 | `source/ubertopo/tests/gen/` | (tests) | header-only | `buildings.h`: generators with ground-truth region labels |
 
 - **Includes.** `source/` is the include root: `#include "ubertopo/topo/complex.h"`.
@@ -88,6 +88,8 @@ All of these are exact, written once over `CoordType`, and take point spans (nev
 - **Where a sign is zero,** the first nonzero `orient2d_proj_ext` over the three axes gives
   it. The triangle must not be degenerate.
 - **Not symmetric:** reversing a degenerate segment can give other crossings.
+- **`exit_point(p, lo, hi, q)`** chooses a q for windings: just outside the box, by the side
+  nearest to p.
 
 ### 3.1 Canonical CDT (`geom/cdt/`, amendment A1)
 
@@ -224,9 +226,30 @@ allocated, freed or permuted together.
   `NotProjectable`. The builder uses `classify_face`'s triangles as `T(f)`, which they are.
 - **Copies** are kept by `FrozenCaches` and `FaceGrid` (large faces).
 - **Not a render mesh.** `T(f)` follows neither curved carriers nor a tolerance.
-- **Not yet:** region building and container checks still sum over loop fans of planar
-  faces (`FaceTriangles`, `face_fan`), which aren't tessellations. The plan
-  [2026-11-24-bvh](../../plans/2026-11-24-bvh.md) (W4) replaces them.
+- **`face_interior_points(tess, fn)`** calls `fn` with exact points strictly inside the
+  face, times 4, until it returns true.
+- **Not yet:** container checks still test points against loop fans of planar faces
+  (`face_fan`), which aren't tessellations. The plan
+  [2026-11-24-bvh](../../plans/2026-11-24-bvh.md) (W4b) replaces them.
+
+### 7.2 Sums over faces (`topo/face_volume.h`, `topo/side_winding.h`)
+
+Neither gives out triangles.
+
+- **`add_face_volume(k, f, sk, tess, vol, box)`** adds the signed volume under a face, and
+  its points to a box.
+  - Planar faces with straight edges are summed over loop fans, which need no triangulation
+    and work for loops that aren't simple.
+  - Any other face is summed over T(f). Its points need not be coplanar, so a fan would
+    bound another surface, and one that depends on the loop heads.
+  - False if a projected face has no T(f).
+- **`SideWinding`:** `add` face sides, `finish`, then `winding(p, scale_log2)`.
+  - The result is `Ok` with the winding, `Boundary` (p is on a face) or `OutOfRange`.
+  - It sums `segment_tri` over T(f) along one short segment, after a flat cull by boxes
+    in `float`. Rounding is monotone, so the cull loses nothing.
+  - A planar face without T(f) is added as its fan. Windings off the fan are right, but
+    `Boundary` can then mean a point beside the face.
+  - After `finish` it holds only points, is immutable, and may be shared by threads.
 
 ## 8. Builder (`topo/builder.h`)
 
@@ -308,9 +331,13 @@ their pages and versions alone.
    - Cavity and sheet shells join the region of the innermost outer shell that
      contains them, the one with the smallest volume.
    - Sharing a face on opposite sides means "not inside".
-   - Otherwise a test point is checked with an exact ray winding: a vertex that isn't
-     on the candidate shell, or an `interior_point4` of a face the candidate doesn't
-     share.
+   - Otherwise the candidate's winding (`SideWinding`, §7.2) about a test point decides.
+     The point is a vertex that isn't one of the candidate's, or else a point inside a
+     face (`face_interior_points`). Faces without T(f) are skipped there, so a shell can
+     have no test point (`NoTestPoint`).
+   - A test point on a face of the candidate is `TouchingShell`. `NestingDegenerate` means
+     that a test left the coordinates' range.
+   - Only the outer shells that are candidates are triangulated, each once.
 4. **IDs.**
    - Region 0 is `unbounded_region_id()`.
    - A hinted region gets `region_id(hint, min side ID)`; an unhinted one gets

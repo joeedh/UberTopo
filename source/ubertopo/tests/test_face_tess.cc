@@ -208,6 +208,67 @@ template <geom::CoordType C> void test_not_simple()
   UT_CHECK(!tess.build(bad, FaceRef(0), sb) && tess.triangles().empty());
 }
 
+/* gather() leaves no triangles of the face before */
+void test_gather()
+{
+  SplitMix64 r(19);
+  Complex<double> k;
+  UT_CHECK(build_face<double>(random_face(r, false), k, false));
+  Skeleton<double> sk(k);
+  FaceTess<double> tess;
+  UT_CHECK(tess.build(k, FaceRef(0), sk) && !tess.triangles().empty() && tess.axis() >= 0);
+  const size_t n = tess.points().pts.size();
+  UT_CHECK(tess.gather(k, FaceRef(0), sk) && tess.triangles().empty() && tess.axis() < 0);
+  UT_CHECK(tess.points().pts.size() == n);
+}
+
+/* face_interior_points: strictly inside a triangle of T(f), for every loop
+ * head; three tries per triangle */
+template <geom::CoordType C> void test_interior_points()
+{
+  SplitMix64 r(13);
+  int bad = 0, calls = 0;
+  for (int t = 0; t < 100; t++) {
+    Loops loops = random_face(r, t % 2 != 0);
+    for (auto &l : loops) {
+      std::rotate(l.begin(), l.begin() + long(r.below(l.size())), l.end());
+    }
+    Complex<C> k;
+    if (!build_face<C>(loops, k, t % 2 != 0)) {
+      bad++;
+      continue;
+    }
+    Skeleton<C> sk(k);
+    FaceTess<C> tess;
+    bad += !tess.build(k, FaceRef(0), sk);
+    int n = 0;
+    const bool stopped = face_interior_points<C>(tess, [&](const geom::Point<C> &p) {
+      n++;
+      bool in = false;
+      for (const geom::Triangle &x : tess.triangles()) {
+        geom::Point<C> c[3];
+        for (int i = 0; i < 3; i++) {
+          c[i] = tess.corner(x, i);
+          bad += !geom::detail::scale_pow2<C>(c[i], 2);
+        }
+        bool strict = geom::vol3_ext<C>(c[0], c[1], c[2], p) == 0;
+        const int o = geom::orient2d_proj_ext<C>(c[0], c[1], c[2], tess.axis());
+        for (int i = 0; i < 3; i++) {
+          strict = strict && geom::orient2d_proj_ext<C>(c[i], c[(i + 1) % 3], p, tess.axis()) == o;
+        }
+        in = in || strict;
+      }
+      bad += !in;
+      return false;
+    });
+    bad += stopped || n != 3 * int(tess.triangles().size()); /* the grid's points are all exact */
+    calls += n;
+    n = 0;
+    bad += !face_interior_points<C>(tess, [&](const geom::Point<C> &) { return ++n == 2; }) || n != 2;
+  }
+  UT_CHECK(bad == 0 && calls > 1000);
+}
+
 /* the container check of a vertex in a projected face reads T(f): a point of
  * one of its triangles is in the face, and one unit above isn't */
 template <geom::CoordType C> void test_container()
@@ -304,6 +365,7 @@ template <geom::CoordType C> void all()
   test_random<C>();
   test_not_simple<C>();
   test_container<C>();
+  test_interior_points<C>();
 }
 
 } // namespace
@@ -315,5 +377,6 @@ int main()
   all<float>();
   all<geom::Lattice>();
   test_slivers();
+  test_gather();
   return ut_test_end();
 }

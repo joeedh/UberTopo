@@ -20,6 +20,8 @@
  * ray_segment_winding (predicates.h) is the form without perturbation: it
  * reports degenerate contacts instead, for callers that can try another q. */
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 #include "ubertopo/geom/coord.h"
@@ -107,6 +109,62 @@ SegTri segment_tri(const Point<C> &p, const Point<C> &q, const Point<C> &a, cons
   r.sign = int8_t(end);
   r.at_end = sq == 0;
   return r;
+}
+
+namespace detail {
+/** A coordinate beyond @p v, on its side @p sign, by about span / 16 and at
+ * least by the smallest step. */
+template <CoordType C> C beyond(C v, int sign, double span)
+{
+  if constexpr (ExactCoord<C>) {
+    return v + CoordTraits<C>::from_int(sign * (1 + int64_t(span / 16)));
+  }
+  else {
+    const C w = C(double(v) + sign * span / 16);
+    return (sign > 0 ? w > v : w < v) ? w : C(std::nextafter(v, C(sign * INFINITY)));
+  }
+}
+/** A coordinate a little above @p v, unless that rounds to v. */
+template <CoordType C> C nudged(C v, double d)
+{
+  if constexpr (ExactCoord<C>) {
+    return v + CoordTraits<C>::from_int(1 + int64_t(d));
+  }
+  else {
+    return C(double(v) + d);
+  }
+}
+} // namespace detail
+
+/** The end of a segment from @p p, in the box [lo, hi], that leaves the box
+ * by its nearest side: for crossings with anything closed in that box. It
+ * ends just outside, so it is short, and it is a little skew, so it rarely
+ * meets edges and vertices (which is slower, not wrong). False if it would
+ * leave the range of vol3_ext. */
+template <CoordType C> bool exit_point(const Point<C> &p, const Point<C> &lo, const Point<C> &hi, Point<C> &q)
+{
+  using T = CoordTraits<C>;
+  int axis = 0, sign = 0;
+  double best = INFINITY, span = 0;
+  for (int i = 0; i < 3; i++) {
+    const double v = T::to_double(p[i]), up = T::to_double(hi[i]) - v, down = v - T::to_double(lo[i]);
+    span = std::max(span, up + down);
+    if (up < best) {
+      best = up;
+      axis = i;
+      sign = 1;
+    }
+    if (down < best) {
+      best = down;
+      axis = i;
+      sign = -1;
+    }
+  }
+  q[axis] = detail::beyond<C>(sign > 0 ? hi[axis] : lo[axis], sign, span);
+  const double len = std::abs(T::to_double(q[axis]) - T::to_double(p[axis]));
+  q[(axis + 1) % 3] = detail::nudged<C>(p[(axis + 1) % 3], len / 1021);
+  q[(axis + 2) % 3] = detail::nudged<C>(p[(axis + 2) % 3], len / 1531);
+  return T::ext_ok(q);
 }
 
 } // namespace ubertopo::geom
