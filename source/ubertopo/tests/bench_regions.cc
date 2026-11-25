@@ -12,9 +12,9 @@
  * Models:
  *  - city: a grid of rooms, one exterior shell;
  *  - sensors: the largest city with 10^4 vertices embedded in its rooms;
- *  - containers: the largest city with 10^4 vertices in its rooms, then 100,
- *    1000 and 10^4 above its roof: only their container checks, with the
- *    filter a barrier passes;
+ *  - containers: 1 to 10^4 vertices in the rooms of the largest city, above
+ *    its roof, and in the hall: only their container checks, with the filter
+ *    a barrier passes;
  *  - terrain: a sheet of projected quads, one shell;
  *  - hall: a room with tessellated walls and 2000 solid objects inside it: one
  *    winding about a large shell per object (SideWinding, and its cull);
@@ -269,7 +269,7 @@ void sensors()
 void containers(Sensors where, int count)
 {
   Complex<double> k;
-  if (!build_city(k, 126, count, where)) {
+  if (where == Sensors::InHall ? !build_hall(k, 40, count) : !build_city(k, 126, count, where)) {
     printf("containers: build failed\n");
     return;
   }
@@ -283,9 +283,6 @@ void containers(Sensors where, int count)
   FaceGrid grid;
   grid.build(k);
   for (const bool with_grid : {false, true}) {
-    if (!with_grid && where == Sensors::Outdoors && count > 100) {
-      continue; /* each sensor against the whole city */
-    }
     flt.grid = with_grid ? &grid : nullptr;
     std::vector<double> t;
     bool ok = true;
@@ -297,7 +294,7 @@ void containers(Sensors where, int count)
       ok = ok && rep.ok();
     }
     printf("containers: %d %s, %s grid: %.1f ms%s\n", int(flt.verts.size()),
-           where == Sensors::Outdoors ? "outdoors" : "in rooms", with_grid ? "with" : "no", median(t),
+           where == Sensors::Outdoors ? "outdoors" : where == Sensors::InHall ? "in the hall" : "in rooms", with_grid ? "with" : "no", median(t),
            ok ? "" : " (INVALID)");
     fflush(stdout);
   }
@@ -367,8 +364,13 @@ int main(int argc, char **argv)
     sensors();
   }
   if (want("containers")) {
-    containers(Sensors::InRooms, 10000);
-    for (int count : {100, 1000, 10000}) {
+    for (int count : {1, 10000}) {
+      containers(Sensors::InRooms, count);
+    }
+    for (int count : {1, 100, 1000}) {
+      containers(Sensors::InHall, count);
+    }
+    for (int count : {1, 100, 1000, 10000}) {
       containers(Sensors::Outdoors, count);
     }
   }

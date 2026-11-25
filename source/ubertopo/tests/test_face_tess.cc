@@ -303,7 +303,49 @@ template <geom::CoordType C> void test_container()
       UT_CHECK(rep.ok() == (above == 0));
       UT_CHECK(above == 0 || (rep.total == 1 && rep.issues[0].code == ValidateCode::ContainerGeometry));
     }
+    /* in the triangle's plane, but beside it: a + 2 (b - a) + 2 (c - a) */
+    I3 q;
+    for (int i = 0; i < 3; i++) {
+      const auto at = [&](int j) {
+        return std::llround(geom::to_double3<C>(tess.corner(t, j))[i] /
+                            geom::CoordTraits<C>::to_double(test::pt<C>({1, 0, 0})[0]));
+      };
+      q[size_t(i)] = -3 * at(0) + 2 * at(1) + 2 * at(2);
+    }
+    const geom::Point<C> a = tess.corner(t, 0), b = tess.corner(t, 1), c = tess.corner(t, 2);
+    UT_CHECK(geom::vol3<C>(a, b, c, test::pt<C>(q)) == 0);
+    UT_CHECK(!point_on_face<C>(plain, FaceRef(0), test::pt<C>(q), sk) && point_on_face<C>(plain, FaceRef(0), a, sk));
   }
+}
+
+/* the base triple skips equal points and points on a line */
+template <geom::CoordType C> void test_base_triple()
+{
+  using P = geom::Point<C>;
+  const auto check = [](const std::vector<I3> &at, const std::vector<size_t> &want, bool planar) {
+    std::vector<P> pts;
+    for (const I3 &p : at) {
+      pts.push_back(test::pt<C>(p));
+    }
+    const uint32_t off[2] = {0, uint32_t(pts.size())};
+    const geom::PolyView<C> v{std::span<const P>(pts), std::span<const uint32_t>(off)};
+    P t[3];
+    bool degenerate = false;
+    UT_CHECK(face_points_planar<C>(v, &degenerate) == planar && degenerate == want.empty());
+    UT_CHECK(face_points_planar<C>(v) == planar);
+    if (face_base_triple<C>(v, t) != !want.empty()) {
+      UT_CHECK(false);
+      return;
+    }
+    for (size_t i = 0; i < want.size(); i++) {
+      UT_CHECK(geom::lex_compare<C>(t[i], pts[want[i]]) == 0);
+    }
+  };
+  check({{0, 0, 0}, {0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {2, 2, 0}, {3, 0, 0}}, {0, 2, 4}, true);
+  check({{0, 0, 0}, {0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {2, 2, 0}, {3, 0, 1}}, {0, 2, 4}, false);
+  check({{0, 0, 0}, {2, 2, 2}, {1, 1, 1}, {0, 0, 0}}, {}, false);
+  check({{4, 4, 4}, {4, 4, 4}}, {}, false);
+  check({}, {}, false);
 }
 
 /* triangles so thin that rounding decides which axis is dominant, and one
@@ -365,6 +407,7 @@ template <geom::CoordType C> void all()
   test_random<C>();
   test_not_simple<C>();
   test_container<C>();
+  test_base_triple<C>();
   test_interior_points<C>();
 }
 

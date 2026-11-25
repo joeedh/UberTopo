@@ -555,6 +555,27 @@ template <geom::CoordType C> static void test_geometric_layers()
     expect_level<C>(k, G, VC::FaceIntersection, [](Complex<C> &) {}, "a corner resting on a face");
   }
   {
+    /* the same inside a triangle, so no segment of the first face meets the
+     * second */
+    test::GridBuilder<C> g;
+    g.face({{{0, 0, 0}, {30, 0, 0}, {0, 30, 0}}});
+    g.face({{{5, 8, 0}, {8, 8, 4}, {2, 8, 4}}});
+    Complex<C> k;
+    BuildReport br;
+    UT_CHECK(g.b.build(k, br));
+    expect_level<C>(k, G, VC::FaceIntersection, [](Complex<C> &) {}, "a corner resting on a triangle");
+  }
+  {
+    /* a face in the plane of another and inside it: no segments meet */
+    test::GridBuilder<C> g;
+    g.face({{{0, 0, 0}, {30, 0, 0}, {0, 30, 0}}});
+    g.face({{{5, 5, 0}, {9, 5, 0}, {5, 9, 0}}});
+    Complex<C> k;
+    BuildReport br;
+    UT_CHECK(g.b.build(k, br));
+    expect_level<C>(k, G, VC::FaceIntersection, [](Complex<C> &) {}, "a face lying on a triangle");
+  }
+  {
     test::GridBuilder<C> g;
     g.face({{{0, 0, 0}, {10, 0, 0}, {10, 10, 0}, {0, 10, 0}}});
     Complex<C> k;

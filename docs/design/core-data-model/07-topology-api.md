@@ -75,8 +75,8 @@ All of these are exact, written once over `CoordType`, and take point spans (nev
 - **Degeneracies.** Any degenerate contact moves on to the next direction, and the
   number of retries is reported.
 - **Boundary.** If `p` lies on a triangle the result is `Boundary`.
-- **When to use it:** for a closed surface and a point, where any direction will do. A
-  query whose segment is given uses `segment_tri`.
+- **Who uses it:** only tests, as an independent oracle. The kernel uses `segment_tri`
+  (below), through `SideWinding` (§7.2).
 
 **`segment_tri(p, q, a, b, c)`** (`geom/segment_tri.h`) has no degenerate cases:
 - **Perturbation.** `q` stands for `q + (ε, ε², ε³)` with ε infinitely small, and `p` isn't
@@ -228,9 +228,14 @@ allocated, freed or permuted together.
 - **Not a render mesh.** `T(f)` follows neither curved carriers nor a tolerance.
 - **`face_interior_points(tess, fn)`** calls `fn` with exact points strictly inside the
   face, times 4, until it returns true.
-- **Not yet:** container checks still test points against loop fans of planar faces
-  (`face_fan`), which aren't tessellations. The plan
-  [2026-11-24-bvh](../../plans/2026-11-24-bvh.md) (W4b) replaces them.
+- **`point_on_face(k, f, p, sk)`:** is p on the face, boundary included? This is what a face
+  container means.
+  - A planar face: p is exactly in its plane and not outside its loops. The plane is that of
+    the stored vertices, or of the skeleton if those are degenerate (`face_plane_points`,
+    the choice of `face_planar_rule`). It needs no T(f).
+  - A projected face: p is on T(f).
+  - In a planar face with curved edges, flattening points can be off the plane, and so can
+    T(f). There a `Boundary` of `SideWinding`, which is about T(f), can differ.
 
 ### 7.2 Sums over faces (`topo/face_volume.h`, `topo/side_winding.h`)
 
@@ -247,9 +252,37 @@ Neither gives out triangles.
   - The result is `Ok` with the winding, `Boundary` (p is on a face) or `OutOfRange`.
   - It sums `segment_tri` over T(f) along one short segment, after a flat cull by boxes
     in `float`. Rounding is monotone, so the cull loses nothing.
+  - `crossings(p, q, scale_log2)` is the same sum along a given segment. A caller that knows
+    which faces the segment meets adds only those, with `add_triangle` for single triangles
+    of T(f).
   - A planar face without T(f) is added as its fan. Windings off the fan are right, but
     `Boundary` can then mean a point beside the face.
   - After `finish` it holds only points, is immutable, and may be shared by threads.
+    `clear` starts another set and keeps the memory.
+
+### 7.3 Which layer to use
+
+| Question | Use | Not |
+|---|---|---|
+| Does this polygon triangulate? (There may be no face yet) | `triangulate_poly` (§3.1) | |
+| The triangles of a face; a point inside it; is a point on it | `FaceTess`, `face_interior_points`, `point_on_face` (§7.1) | a fan; `triangulate_poly` on a face |
+| The signed volume under a face | `add_face_volume` (§7.2) | |
+| Is a point inside a shell or region? | `SideWinding` (§7.2) | `ray_winding` |
+| Does a given segment cross a triangle? | `segment_tri` (§3) | |
+| The boundary of a face, as points | `FacePoints` with a `Skeleton` (§17) | stored vertices, if edges can be curved |
+| A mesh to draw or to simulate with | not in the kernel (design 05 §3) | T(f) |
+
+- **Why not a fan.** A fan of a loop is a signed chain. Its sums are right, because the parts
+  outside the face cancel, but its triangles can lie outside the face. So only
+  `face_volume.h` and `side_winding.h` make fans, and neither gives them out (DEC-020).
+- **Who uses what:**
+
+| | 7.1 | `add_face_volume` | `SideWinding` |
+|---|---|---|---|
+| `build_regions` | test points | shell volumes | nesting |
+| Validator | contacts, radial order at projected faces, face containers | | region containers |
+| Builder, editor | radial order at projected faces | | |
+| Editor grid, frozen caches | copies of T(f) | | |
 
 ## 8. Builder (`topo/builder.h`)
 
@@ -297,7 +330,7 @@ if the previous ones are clean.
 | Level | Checks |
 |---|---|
 | `Combinatorial` | Dead references; edge endpoints; coedge links, chain and start vertex; loops; loopless faces; a face using an edge twice; radial and disk cycles; containers; duplicate IDs; **Euler–Poincaré per vertex** (`VertexLink`); when regions are current, invariant W, shell partition, shell/region consistency and the unbounded region |
-| `Embedding` | Exact planarity of unflagged faces; projected-face flag, axis, opt-in and projectability; hole winding; radial order re-derived from geometry; container geometry: region winding over the region's shells, or on the face or on `T(f)` |
+| `Embedding` | Exact planarity of unflagged faces; projected-face flag, axis, opt-in and projectability; hole winding; radial order re-derived from geometry; container geometry: in its region (`SideWinding` about the region's sides; a point on a face isn't inside) or on its face (`point_on_face`) |
 | `Global` | Loop simplicity and holes inside; exact face–face contact over grid-binned bounding-box pairs (contact allowed only at shared vertices and along shared edges); `build_regions()` on a copy matches the stored regions |
 
 **Vertex link (Euler–Poincaré).** At each vertex, the radial orders define a rotation
@@ -309,6 +342,14 @@ system on the link graph:
   of each component.
 - **What it catches.** It needs no ground truth, and it catches radial orders that no
   planar link admits, such as a reversed three-face cycle.
+
+**Container geometry** (`ContainerGeometry`):
+- **Region containers** are tested region by region. Each region's sides are gathered once,
+  so a check costs one cull over the boundary's triangles per point.
+- **Region 0, with a grid** (§15): only the faces along one short segment to the nearest
+  side of the grid's bounds (`vdetail::Region0Winding`).
+- **Edges:** both ends are in the container. What lies between is `WireCrossesFace`'s.
+- **Skipped** while regions are dirty; barriers check it then.
 
 ## 10. Regions (`topo/regions.h`)
 
@@ -583,8 +624,10 @@ and both are redone by running them again.
 - **Combinatorial** (`validate_local.cc`): the listed rows and their one-ring. The
   scope is listed in the file header. IDs go through the index (`IdOracle`).
 - **Embedding:** iterates the filter lists. Region containment costs the region's
-  boundary, except region 0, which uses one ray through the grid. The ray is clipped to
-  the grid's bounds, so its cost doesn't depend on how far away its end is.
+  boundary, once per region, except region 0, which uses one segment through the grid per
+  point. It ends just outside the grid's bounds, on the nearest side. The grid's records
+  give the triangles of large faces; T(f) is made for the others met, and kept for those
+  with curved edges.
 - **Global** (`validate_grid.cc`): contact tests against grid neighbours only, with
   sparse per-call storage.
 - **The oracle:** `validate(k, Global)` stays unfiltered.

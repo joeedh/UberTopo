@@ -103,7 +103,8 @@ void report(const char *name, const Complex<double> &k)
     int cast = 0;
     for (const P &p : pts) {
       P q;
-      if (!geom::detail::far_point_box<double>(p, t.all.lo, t.all.hi, geom::detail::kRayDirs[d], q)) {
+      const P lo(t.all.lo[0], t.all.lo[1], t.all.lo[2]), hi(t.all.hi[0], t.all.hi[1], t.all.hi[2]);
+      if (!geom::detail::far_point<double>(p, lo, hi, geom::detail::kRayDirs[d], q)) {
         continue;
       }
       cast++;

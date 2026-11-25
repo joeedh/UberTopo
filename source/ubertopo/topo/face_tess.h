@@ -32,7 +32,9 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/geom/cdt/cdt.h"
 #include "ubertopo/geom/predicates.h"
+#include "ubertopo/geom/segment_tri.h"
 #include "ubertopo/topo/complex.h"
+#include "ubertopo/topo/face_geom.h"
 #include "ubertopo/topo/face_skeleton.h"
 
 namespace ubertopo::topo {
@@ -133,6 +135,40 @@ template <geom::CoordType C, typename Fn> bool face_interior_points(const FaceTe
     }
   }
   return false;
+}
+
+/** True if @p p lies on face @p f, boundary included: what a face container
+ * means.
+ *  - A planar face: p is in its plane (face_plane_points) and not outside
+ *    its loops. It needs no T(f), so it also works for loops that aren't
+ *    simple (even-odd). If the face has curved edges, their flattening
+ *    points, and so T(f), can be off the plane by rounding. The plane
+ *    decides, so this can differ from a Boundary of SideWinding.
+ *  - A projected face: p is on T(f).
+ * False for a degenerate face, or a projected one without T(f). */
+template <geom::CoordType C>
+bool point_on_face(const Complex<C> &k, FaceRef f, const geom::Point<C> &p, Skeleton<C> &sk)
+{
+  if (k.face_proj_axis(f) >= 0) {
+    FaceTess<C> tess;
+    tess.build(k, f, sk); /* no triangles if it fails */
+    for (const geom::Triangle &t : tess.triangles()) {
+      const auto &a = tess.corner(t, 0), &b = tess.corner(t, 1), &c = tess.corner(t, 2);
+      if (geom::vol3<C>(a, b, c, p) == 0 && geom::in_coplanar_triangle_ext<C>(p, a, b, c)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  FacePoints<C> verts, skel;
+  geom::Point<C> t[3];
+  if (!verts.gather(k, f) || !skel.gather(k, f, sk) || !face_plane_points<C>(verts.view(), skel.view(), t) ||
+      geom::vol3<C>(t[0], t[1], t[2], p) != 0)
+  {
+    return false;
+  }
+  const int axis = planar_tess_axis<C>(skel.view());
+  return axis >= 0 && geom::point_in_poly_proj<C>(p, skel.view(), axis) != geom::PointClass::Outside;
 }
 
 } // namespace ubertopo::topo

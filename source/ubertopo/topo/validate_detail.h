@@ -6,15 +6,18 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <unordered_map>
 
 #include "litestl/util/vector.h"
-#include "ubertopo/geom/cdt/cdt.h"
 #include "ubertopo/geom/predicates.h"
+#include "ubertopo/geom/segment_tri.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/face_geom.h"
+#include "ubertopo/topo/face_grid.h"
 #include "ubertopo/topo/face_tess.h"
 #include "ubertopo/topo/radial.h"
 #include "ubertopo/topo/regions.h"
+#include "ubertopo/topo/side_winding.h"
 #include "ubertopo/topo/validate.h"
 
 namespace ubertopo::topo::vdetail {
@@ -30,77 +33,41 @@ template <geom::CoordType C> int face_axis(const Complex<C> &k, FaceRef f, const
   return a >= 0 ? a : geom::project_axis<C>(v);
 }
 
-/** Front-winding triangles of face @p f: the loop fan for a planar face
- * (signed; correct for winding and volumes), T(f) for a projected one. */
+/** Adds the sides that face region @p r: p is in r if its winding about them
+ * is 1, or 0 for region 0. */
 template <geom::CoordType C>
-void face_fan(const Complex<C> &k, FaceRef f, util::Vector<geom::Point<C>> &out, Skeleton<C> &sk)
+void add_region_sides(const Complex<C> &k, RegionRef r, Skeleton<C> &sk, FaceTess<C> &tess, SideWinding<C> &out)
 {
-  out.clear();
-  FacePoints<C> fp;
-  fp.gather(k, f, sk);
-  if (k.face_proj_axis(f) >= 0) {
-    util::Vector<geom::Triangle> t;
-    if (geom::cdt_proj<C>(fp.view(), k.face_proj_axis(f), t) == geom::CdtStatus::Ok) {
-      for (auto &x : t) {
-        out.append(fp.pts[x[0]]);
-        out.append(fp.pts[x[1]]);
-        out.append(fp.pts[x[2]]);
-      }
-    }
-    return;
-  }
-  const auto v = fp.view();
-  for (uint32_t l = 0; l < v.loop_count(); l++) {
-    const auto lp = v.loop(l);
-    for (size_t i = 1; i + 1 < lp.size(); i++) {
-      out.append(lp[0]);
-      out.append(lp[i]);
-      out.append(lp[i + 1]);
-    }
-  }
-}
-
-/** Appends the triangles of face side @p fs (2 f + s) oriented away from the
- * side's region: front winding for back sides. */
-template <geom::CoordType C>
-void append_side_tris(const util::Vector<geom::Point<C>> &fan, uint32_t fs, util::Vector<geom::Point<C>> &tris)
-{
-  for (uint32_t i = 0; i + 2 < fan.size(); i += 3) {
-    tris.append(fan[i]);
-    tris.append((fs & 1u) ? fan[i + 1] : fan[i + 2]);
-    tris.append((fs & 1u) ? fan[i + 2] : fan[i + 1]);
-  }
-}
-
-/** Region winding of point p: the shells of region r, oriented away from r.
- * @p fan_of(face index) returns the face's front-winding triangles. */
-template <geom::CoordType C, typename FanOf>
-geom::RayResult region_winding(const Complex<C> &k, RegionRef r, const geom::Point<C> &p, FanOf &&fan_of)
-{
-  util::Vector<geom::Point<C>> tris;
   const auto &sn = k.faces.sides().template get<".fs.shell_next">();
   for (uint32_t s = k.regions.template get<".r.shell">()[r.i]; s != NONE; s = k.shells.template get<".s.next">()[s]) {
-    for (uint32_t fs = k.shells.template get<".s.first">()[s]; fs != NONE; fs = sn[fs]) {
-      append_side_tris<C>(fan_of(fs / 2), fs, tris);
+    for (uint32_t side = k.shells.template get<".s.first">()[s]; side != NONE; side = sn[side]) {
+      out.add(k, side, sk, tess);
     }
   }
-  return geom::ray_winding<C>(p, std::span<const geom::Point<C>>(tris.data(), tris.size()));
 }
 
-/** p in the closed triangle (a, b, c), all coplanar: projected sign tests. */
-template <geom::CoordType C>
-bool in_closed_triangle(const geom::Point<C> &p, const geom::Point<C> &a, const geom::Point<C> &b, const geom::Point<C> &c)
-{
-  for (int ax = 0; ax < 3; ax++) {
-    const int o = geom::orient2d_proj<C>(a, b, c, ax);
-    if (o != 0) {
-      const int s1 = geom::orient2d_proj<C>(a, b, p, ax) * o, s2 = geom::orient2d_proj<C>(b, c, p, ax) * o,
-                s3 = geom::orient2d_proj<C>(c, a, p, ax) * o;
-      return s1 >= 0 && s2 >= 0 && s3 >= 0;
-    }
+/** Windings about region 0's sides, from the faces along one short segment
+ * through a grid, which must be up to date (validate_grid.cc). For many
+ * points: it keeps T(f) of the faces with curved edges, which is slow to make
+ * (many points) and, for large faces, isn't in the grid's records. */
+template <geom::CoordType C> class Region0Winding {
+public:
+  Region0Winding(const Complex<C> &k, Skeleton<C> &sk, const FaceGrid &grid) : k_(k), sk_(sk), grid_(grid)
+  {
   }
-  return false;
-}
+  WindingResult winding(const geom::Point<C> &p);
+
+private:
+  const Complex<C> &k_;
+  Skeleton<C> &sk_;
+  const FaceGrid &grid_;
+  SideWinding<C> about_;
+  FaceTess<C> tess_;
+  std::unordered_map<uint32_t, FaceTess<C>> curved_;
+};
+extern template class Region0Winding<double>;
+extern template class Region0Winding<float>;
+extern template class Region0Winding<geom::Lattice>;
 
 /** Does segment (p, q) (skeleton ids) of one face (or a wire) meet triangle t of another
  * face other than at shared vertices (@p shared_v) and along shared edges
@@ -133,7 +100,7 @@ bool bad_contact(const Skeleton<C> &sk,
       return false;
     }
     for (const uint32_t e : {p, q}) {
-      if (in_closed_triangle<C>(pos(e), A, B, Cc) && !shared_v(e)) {
+      if (geom::in_coplanar_triangle_ext<C>(pos(e), A, B, Cc) && !shared_v(e)) {
         return true; /* a non-shared endpoint on or in t */
       }
     }
@@ -164,7 +131,7 @@ bool bad_contact(const Skeleton<C> &sk,
   }
   if (op == 0 || oq == 0) {
     const uint32_t on = op == 0 ? p : q;
-    return in_closed_triangle<C>(pos(on), A, B, Cc) && !shared_v(on);
+    return geom::in_coplanar_triangle_ext<C>(pos(on), A, B, Cc) && !shared_v(on);
   }
   /* strict crossing of t's plane at an interior point of (p, q) */
   const int e1 = geom::vol3<C>(P0, Q0, A, B), e2 = geom::vol3<C>(P0, Q0, B, Cc), e3 = geom::vol3<C>(P0, Q0, Cc, A);

@@ -25,38 +25,46 @@ namespace ubertopo::topo {
 
 enum class FaceGeom : uint8_t { Ok, DegenerateLoop, NonPlanarFace, NotProjectable, HoleOrientation };
 
-/** True if every point of @p view is exactly coplanar with a base triple
- * (pts[0], the first point distinct from it, the first point off their
- * line); false for degenerate inputs (*degenerate set). */
-template <geom::CoordType C> bool face_points_planar(const geom::PolyView<C> &view, bool *degenerate = nullptr)
+/** The base triple of @p view's points, which spans their plane if they have
+ * one: pts[0], the first point distinct from it, the first point off their
+ * line. False if all points are on one line (or there are none). */
+template <geom::CoordType C> bool face_base_triple(const geom::PolyView<C> &view, geom::Point<C> (&out)[3])
 {
   const auto pts = view.pts;
-  int ib = -1, ic = -1;
+  int ib = -1;
   for (int i = 1; i < int(pts.size()) && ib < 0; i++) {
     if (geom::lex_compare<C>(pts[i], pts[0]) != 0) {
       ib = i;
     }
   }
-  for (int i = 1; ib >= 0 && i < int(pts.size()) && ic < 0; i++) {
+  for (int i = 1; ib >= 0 && i < int(pts.size()); i++) {
     for (int k = 0; k < 3; k++) {
       if (geom::orient2d_proj<C>(pts[0], pts[ib], pts[i], k) != 0) {
-        ic = i;
-        break;
+        out[0] = pts[0];
+        out[1] = pts[ib];
+        out[2] = pts[i];
+        return true;
       }
     }
   }
+  return false;
+}
+
+/** True if every point of @p view is exactly coplanar with the base triple;
+ * false for degenerate inputs (*degenerate set). */
+template <geom::CoordType C> bool face_points_planar(const geom::PolyView<C> &view, bool *degenerate = nullptr)
+{
+  geom::Point<C> t[3];
+  const bool ok = face_base_triple<C>(view, t);
   if (degenerate) {
-    *degenerate = ic < 0;
+    *degenerate = !ok;
   }
-  if (ic < 0) {
-    return false;
-  }
-  for (size_t i = 0; i < pts.size(); i++) {
-    if (geom::vol3<C>(pts[0], pts[ib], pts[ic], pts[i]) != 0) {
+  for (size_t i = 0; ok && i < view.pts.size(); i++) {
+    if (geom::vol3<C>(t[0], t[1], t[2], view.pts[i]) != 0) {
       return false;
     }
   }
-  return true;
+  return ok;
 }
 
 /** The planarity rule with curved edges (plan P4b §2, §4.3): the stored
@@ -74,6 +82,15 @@ bool face_planar_rule(const geom::PolyView<C> &verts, const geom::PolyView<C> &s
     return pv;
   }
   return face_points_planar<C>(skel, degenerate);
+}
+
+/** Three points that span the plane of a planar face, by face_planar_rule's
+ * choice: of @p verts, or of @p skel if those are degenerate. False if both
+ * are. */
+template <geom::CoordType C>
+bool face_plane_points(const geom::PolyView<C> &verts, const geom::PolyView<C> &skel, geom::Point<C> (&out)[3])
+{
+  return face_base_triple<C>(verts, out) || face_base_triple<C>(skel, out);
 }
 
 /** Classifies a face (see the header comment). @p axis_out: the projection

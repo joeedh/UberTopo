@@ -1,9 +1,11 @@
 /* Validator: embedding and global layers (design 01 §8, plan P2 W8 and
- * amendment A1 W8). Exact predicates on stored vertices only. */
+ * amendment A1 W8). Exact predicates, on stored vertices and on the refined
+ * skeleton (face_skeleton.h). */
 
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <unordered_map>
 
 #include "ubertopo/geom/cdt/cdt.h"
@@ -21,8 +23,6 @@ using ident::ElemKind;
 using VC = ValidateCode;
 
 using vdetail::bad_contact;
-using vdetail::face_axis;
-using vdetail::in_closed_triangle;
 
 /* fn(i) for each index in @p list (a filter list), or for every row below
  * @p n without a filter */
@@ -40,6 +40,81 @@ template <typename F> void for_rows(const ValidateFilter *flt, const util::Vecto
     fn(i);
   }
 }
+
+namespace {
+
+/* ContainerGeometry: the listed vertices, and the ends of the listed edges,
+ * are in their containers. Regions are tested one after the other, so that
+ * each one's sides are gathered once, into one object. */
+template <geom::CoordType C>
+void check_containers(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *flt, Skeleton<C> &sk)
+{
+  struct Item {
+    ElemKind kind;
+    uint32_t elem;
+    bool bad;
+  };
+  struct InRegion {
+    uint32_t region, vert, item;
+  };
+  util::Vector<Item> items;
+  util::Vector<InRegion> tests;
+  const auto add = [&](VertRef v, ident::ContainerRef c) {
+    if (c.kind() == ident::ContainerKind::Face) {
+      items.last().bad = items.last().bad || !point_on_face<C>(k, c.as_face(), k.pos(v), sk);
+    }
+    else if (c.kind() == ident::ContainerKind::Region && !k.regions_dirty) {
+      tests.append({c.as_region().i, v.i, uint32_t(items.size()) - 1});
+    }
+  };
+  for_rows(flt, flt ? &flt->verts : nullptr, k.verts.capacity(), [&](uint32_t v) {
+    if (k.verts.live(v) && !k.vert_container(VertRef(v)).is_none()) {
+      items.append({ElemKind::Vertex, v, false});
+      add(VertRef(v), k.vert_container(VertRef(v)));
+    }
+  });
+  for_rows(flt, flt ? &flt->edges : nullptr, k.edges.capacity(), [&](uint32_t e) {
+    const ident::ContainerRef c = k.edges.template get<".e.container">()[e];
+    if (k.edges.live(e) && !c.is_none()) {
+      items.append({ElemKind::Edge, e, false});
+      for (const VertRef v : k.edge_verts(EdgeRef(e))) {
+        add(v, c);
+      }
+    }
+  });
+  std::sort(tests.begin(), tests.end(), [](const InRegion &a, const InRegion &b) { return a.region < b.region; });
+  std::optional<vdetail::Region0Winding<C>> outside;
+  if (flt && flt->grid) {
+    outside.emplace(k, sk, *flt->grid);
+  }
+  SideWinding<C> about;
+  FaceTess<C> tess;
+  for (size_t i = 0; i < size_t(tests.size()); i++) {
+    const InRegion &t = tests[i];
+    const geom::Point<C> &p = k.pos(VertRef(t.vert));
+    WindingResult w;
+    if (t.region == 0 && outside) {
+      w = outside->winding(p); /* not O(boundary) (C13) */
+    }
+    else {
+      if (i == 0 || t.region != tests[i - 1].region) {
+        about.clear();
+        vdetail::add_region_sides<C>(k, RegionRef(t.region), sk, tess, about);
+        about.finish();
+      }
+      w = about.winding(p);
+    }
+    /* Boundary: on one of the region's faces, so not inside */
+    items[t.item].bad = items[t.item].bad || w.status != WindingStatus::Ok || w.winding != (t.region == 0 ? 0 : 1);
+  }
+  for (const Item &x : items) {
+    if (x.bad) {
+      rep.add(VC::ContainerGeometry, x.kind, x.elem);
+    }
+  }
+}
+
+} // namespace
 
 template <geom::CoordType C>
 void validate_embedding(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *flt)
@@ -165,70 +240,7 @@ void validate_embedding(const Complex<C> &k, ValidationReport &rep, const Valida
       rep.add(VC::RadialOrder, ElemKind::Edge, e);
     }
   });
-  /* containers: geometry */
-  const bool regions_ok = !k.regions_dirty;
-  std::unordered_map<uint32_t, util::Vector<geom::Point<C>>> fans; /* face -> front triangles, on first use */
-  auto fan_of = [&](uint32_t f) -> const util::Vector<geom::Point<C>> & {
-    auto it = fans.find(f);
-    if (it == fans.end()) {
-      it = fans.emplace(f, util::Vector<geom::Point<C>>()).first;
-      vdetail::face_fan<C>(k, FaceRef(f), it->second, sk);
-    }
-    return it->second;
-  };
-  auto point_in_container = [&](const geom::Point<C> &p, ident::ContainerRef cr) {
-    if (cr.kind() == ident::ContainerKind::Face) {
-      const FaceRef f = cr.as_face();
-      if (k.face_proj_axis(f) >= 0) {
-        FaceTess<C> tess;
-        tess.build(k, f, sk); /* no triangles if it fails */
-        for (const geom::Triangle &x : tess.triangles()) {
-          const auto &a = tess.corner(x, 0), &b = tess.corner(x, 1), &c = tess.corner(x, 2);
-          if (geom::vol3<C>(a, b, c, p) == 0 && in_closed_triangle<C>(p, a, b, c)) {
-            return true;
-          }
-        }
-        return false;
-      }
-      FacePoints<C> fv, fp;
-      fv.gather(k, f);
-      fp.gather(k, f, sk);
-      const auto v = fp.view();
-      const auto &q = fv.pts; /* stored vertices: the skeleton is only near the plane */
-      /* coplanar with the face, and inside or on it in projection */
-      for (size_t i = 2; i < q.size(); i++) {
-        if (geom::vol3<C>(q[0], q[1], q[i], p) != 0) {
-          return false;
-        }
-      }
-      return geom::point_in_poly_proj<C>(p, v, frame_of(f.i).axis) != geom::PointClass::Outside;
-    }
-    if (cr.kind() == ident::ContainerKind::Region && regions_ok) {
-      const RegionRef r = cr.as_region();
-      /* region 0 by one ray through the grid (C13); others by their own
-       * boundary, O(region boundary) */
-      const geom::RayResult rr = r.i == 0 && flt && flt->grid ? region0_winding_grid<C>(k, p, *flt->grid)
-                                                              : vdetail::region_winding<C>(k, r, p, fan_of);
-      return rr.status == geom::RayStatus::Ok && rr.winding == (r.i == 0 ? 0 : 1);
-    }
-    return true;
-  };
-  for_rows(flt, flt ? &flt->verts : nullptr, k.verts.capacity(), [&](uint32_t v) {
-    const ident::ContainerRef cr = k.vert_container(VertRef(v));
-    if (k.verts.live(v) && !cr.is_none() && !point_in_container(k.pos(VertRef(v)), cr)) {
-      rep.add(VC::ContainerGeometry, ElemKind::Vertex, v);
-    }
-  });
-  for_rows(flt, flt ? &flt->edges : nullptr, k.edges.capacity(), [&](uint32_t e) {
-    const ident::ContainerRef cr = k.edges.template get<".e.container">()[e];
-    if (!k.edges.live(e) || cr.is_none()) {
-      return;
-    }
-    const auto vs = k.edge_verts(EdgeRef(e));
-    if (!point_in_container(k.pos(vs[0]), cr) || !point_in_container(k.pos(vs[1]), cr)) {
-      rep.add(VC::ContainerGeometry, ElemKind::Edge, e);
-    }
-  });
+  check_containers<C>(k, rep, flt, sk);
 }
 
 namespace {

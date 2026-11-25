@@ -18,7 +18,7 @@
  *    point where the closed segment meets the closed triangle.
  *
  * ray_segment_winding (predicates.h) is the form without perturbation: it
- * reports degenerate contacts instead, for callers that can try another q. */
+ * reports degenerate contacts instead. Tests use it as an oracle. */
 
 #include <algorithm>
 #include <cmath>

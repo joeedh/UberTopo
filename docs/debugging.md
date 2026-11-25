@@ -675,8 +675,10 @@ Entry format:
 - **Fix / technique:** fixed in W1 of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
   `query_segment` clips the segment to the grid's bounds before cutting it (4 ms), with a
   margin for the rounding of the clipped points. It returns the number of pieces, and
-  `test_face_grid` checks that a far segment isn't walked. The bug was found because the measured time didn't fit the first explanation (the ray's
-  direction): rays above the city can't meet any cell.
+  `test_face_grid` checks that a far segment isn't walked. Since W4b container checks use
+  `exit_point`, whose segments are short, and only tests and benches use far points.
+- **How it was found:** the measured time didn't fit the first explanation (the ray's
+  direction), as rays above the city can't meet any cell.
 
 ## `TouchingShell` although the shells don't touch
 
@@ -690,7 +692,8 @@ Entry format:
   L-shaped building could be refused too, depending on the loop head and on which of the
   fence's vertices was the test point.
 - **Fix / technique:** fixed in W4a of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
-  `SideWinding` sums over T(f). `ContainerGeometry` still uses fans, until W4b.
+  `SideWinding` sums over T(f). `ContainerGeometry` had the same bug (a sensor in the plane
+  of a concave floor, but beside it, was refused), fixed in W4b.
 - **How to recognise it:** the result changes with a loop's first vertex, or when something
   leaves the plane of a concave or holed face. Vary the loop heads in tests. A fan is only
   good for sums (`topo/face_volume.h`).
@@ -715,9 +718,11 @@ Entry format:
   of a D are collinear (or there are only two), so every point passes. The planarity rule
   of faces (`face_planar_rule`) falls back to the skeleton's points in this case; the
   container check doesn't.
-- **Fix / technique:** follow `face_planar_rule`. Planned as W4b of
-  [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md); not fixed yet. `test_d_face` has the
-  fixture.
+- **Fix / technique:** fixed in W4b of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
+  `point_on_face` takes its plane from `face_plane_points`, which follows
+  `face_planar_rule`. `test_d_face` has the fixture. A loop over triples is true for every
+  point when the triples are collinear: pick one spanning triple first, and fail if there
+  is none.
 
 ## A maximum of column versions says "unchanged" after undoing a barrier
 

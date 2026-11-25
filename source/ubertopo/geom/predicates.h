@@ -361,9 +361,9 @@ int radial_compare(const Point<C> &v0,
 
 /* ---------------------------------------------------------------------- */
 /* Ray crossings (plan P2 W2): point-in-shell by signed crossings. This form
- * reports degenerate contacts, and ray_winding tries other directions. For a
- * segment that can't be replaced by another one, segment_tri.h has the form
- * without degenerate cases. */
+ * reports degenerate contacts, and ray_winding tries other directions. Only
+ * tests and benches use it, as an independent oracle: the kernel uses
+ * segment_tri.h, which has no degenerate cases. */
 
 enum class RayStatus : uint8_t {
   Ok,         /* winding is valid */
@@ -434,45 +434,6 @@ bool far_point(const Point<C> &p, const Point<C> &lo, const Point<C> &hi, const 
     }
     const bool beyond = d[m] > 0 ? T::compare(q, hi, m) > 0 : T::compare(q, lo, m) < 0;
     if (beyond) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/** far_point for a box given in doubles: q is beyond it on the dominant
- * axis by at least a small margin. */
-template <CoordType C>
-bool far_point_box(const Point<C> &p, const double lo[3], const double hi[3], const int64_t (&d)[3], Point<C> &q)
-{
-  using T = CoordTraits<C>;
-  int m = 0;
-  for (int i = 1; i < 3; i++) {
-    if ((d[i] < 0 ? -d[i] : d[i]) > (d[m] < 0 ? -d[m] : d[m])) {
-      m = i;
-    }
-  }
-  const double pm = T::to_double(p[m]);
-  const double edge = d[m] > 0 ? std::max(hi[m], pm) : std::min(lo[m], pm);
-  const double margin = 1.0 + 1e-6 * (std::abs(edge) + std::abs(hi[m] - lo[m]));
-  const double span = std::abs(edge - pm) + margin;
-  const double dm = double(d[m] < 0 ? -d[m] : d[m]);
-  int L = span > dm ? int(std::ceil(std::log2(span / dm))) : 0;
-  L = L < 0 ? 0 : L;
-  for (int attempt = 0; attempt < 4; attempt++, L++) {
-    bool ok = true;
-    for (int i = 0; i < 3 && ok; i++) {
-      C off;
-      ok = T::from_int_pow2(d[i], L, off);
-      if (ok) {
-        q[i] = p[i] + off;
-      }
-    }
-    if (!ok || !T::ext_ok(q)) {
-      return false;
-    }
-    const double qm = T::to_double(q[m]);
-    if (d[m] > 0 ? qm >= edge + margin : qm <= edge - margin) {
       return true;
     }
   }

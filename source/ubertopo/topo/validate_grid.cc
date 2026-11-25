@@ -1,6 +1,6 @@
 /* Validator: the filtered global layer over the persistent face-box grid,
- * and region-0 containment by one ray through the grid (plan P3b W5, §3.5,
- * C7, C13). The unfiltered layer in validate_geom.cc stays the oracle.
+ * and region-0 containment by one short segment through the grid (plan P3b
+ * W5, §3.5, C7, C13). The unfiltered layer in validate_geom.cc stays the oracle.
  *
  * Every per-call store is sparse (keyed by the faces met), and shared
  * vertices and edges are found by disk and radial walks, so the cost of a
@@ -317,102 +317,106 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
   }
 }
 
-template <geom::CoordType C>
-geom::RayResult region0_winding_grid(const Complex<C> &k, const geom::Point<C> &p, const FaceGrid &grid)
+namespace vdetail {
+
+template <geom::CoordType C> WindingResult Region0Winding<C>::winding(const geom::Point<C> &p)
 {
-  geom::RayResult res;
-  const Box &bb = grid.bounds();
-  const auto pd3 = geom::to_double3<C>(p);
-  double lo[3], hi[3];
-  for (int i = 0; i < 3; i++) {
-    lo[i] = std::min(bb.lo[i], pd3[i]);
-    hi[i] = std::max(bb.hi[i], pd3[i]);
-  }
-  std::unordered_map<uint32_t, util::Vector<geom::Point<C>>> fans;
-  util::Vector<geom::Point<C>> tris, one;
-  Candidates cand;
-  Skeleton<C> sk(k);
-  auto fan = [&](uint32_t g) -> const util::Vector<geom::Point<C>> & {
-    auto it = fans.find(g);
-    if (it == fans.end()) {
-      it = fans.emplace(g, util::Vector<geom::Point<C>>()).first;
-      vdetail::face_fan<C>(k, FaceRef(g), it->second, sk);
+  WindingResult none;
+  none.status = WindingStatus::Ok;
+  /* the bounds are coordinates of points, so they convert exactly */
+  const auto coord = [](double d) {
+    if constexpr (geom::ExactCoord<C>) {
+      return geom::CoordTraits<C>::from_int(int64_t(d));
     }
-    return it->second;
+    else {
+      return C(d);
+    }
   };
-  for (int d = 0; d < geom::detail::kRayDirCount; d++) {
-    geom::Point<C> q;
-    if (!geom::detail::far_point_box<C>(p, lo, hi, geom::detail::kRayDirs[d], q)) {
-      res.retries++;
+  const Box &bb = grid_.bounds();
+  const auto pd3 = geom::to_double3<C>(p);
+  geom::Point<C> lo, hi, q;
+  for (int i = 0; i < 3; i++) {
+    if (pd3[i] < bb.lo[i] || pd3[i] > bb.hi[i]) {
+      return none; /* beside every face */
+    }
+    lo[i] = coord(bb.lo[i]);
+    hi[i] = coord(bb.hi[i]);
+  }
+  if (!geom::exit_point<C>(p, lo, hi, q)) {
+    return {};
+  }
+  const auto qd3 = geom::to_double3<C>(q);
+  const double pd[3] = {pd3[0], pd3[1], pd3[2]}, qd[3] = {qd3[0], qd3[1], qd3[2]};
+  Candidates cand;
+  grid_.query_segment(pd, qd, [&](const FaceGrid::Entry &x) {
+    if (x.kind != FaceGrid::Kind::Wire) {
+      cand.add(x);
+    }
+  });
+  cand.finish();
+  about_.clear();
+  /* T(g), kept if g has curved edges */
+  const auto tess_of = [&](uint32_t g, bool curved) -> const FaceTess<C> & {
+    const auto it = curved ? curved_.find(g) : curved_.end();
+    if (it != curved_.end()) {
+      return it->second;
+    }
+    FaceTess<C> &t = curved ? curved_[g] : tess_;
+    t.build(k_, FaceRef(g), sk_);
+    return t;
+  };
+  for (uint32_t g : cand.faces) {
+    const FaceGrid::Rec *r = grid_.face_rec(g);
+    if (!r || !k_.faces.live(g) || (k_.region(FaceRef(g), 0).i != 0 && k_.region(FaceRef(g), 1).i != 0)) {
       continue;
     }
-    const auto qd3 = geom::to_double3<C>(q);
-    const double pd[3] = {pd3[0], pd3[1], pd3[2]}, qd[3] = {qd3[0], qd3[1], qd3[2]};
-    cand.clear();
-    grid.query_segment(pd, qd, [&](const FaceGrid::Entry &x) {
-      if (x.kind != FaceGrid::Kind::Wire) {
-        cand.add(x);
-      }
-    });
-    cand.finish();
-    /* the sides facing region 0, oriented away from it */
-    tris.clear();
-    for (uint32_t g : cand.faces) {
-      if (!k.faces.live(g)) {
-        continue;
-      }
-      for (uint32_t s = 0; s < 2; s++) {
-        if (k.region(FaceRef(g), s).i == 0) {
-          vdetail::append_side_tris<C>(fan(g), 2 * g + s, tris);
-        }
+    const FaceTess<C> &tess = tess_of(g, r->curved);
+    for (uint32_t s = 0; s < 2; s++) {
+      if (k_.region(FaceRef(g), s).i == 0) {
+        about_.add(k_, 2 * g + s, tess);
       }
     }
-    util::Vector<uint32_t, 8> whole; /* curved large faces: their whole fan, once */
-    for (const auto &[g, ti] : cand.tris) {
-      const FaceGrid::Rec *r = grid.face_rec(g);
-      if (!r || ti >= uint32_t(r->tris.size()) || !k.faces.live(g)) {
-        continue;
-      }
-      if (r->curved) {
-        /* its record's ids belong to another table (FaceGrid::Rec) */
-        if (std::find(whole.begin(), whole.end(), g) == whole.end()) {
-          whole.append(g);
-          for (uint32_t s = 0; s < 2; s++) {
-            if (k.region(FaceRef(g), s).i == 0) {
-              vdetail::append_side_tris<C>(fan(g), 2 * g + s, tris);
-            }
-          }
-        }
-        continue;
-      }
-      one.clear();
-      for (uint32_t v : r->tris[ti]) {
-        one.append(k.pos(VertRef(v)));
-      }
-      for (uint32_t s = 0; s < 2; s++) {
-        if (k.region(FaceRef(g), s).i == 0) {
-          vdetail::append_side_tris<C>(one, 2 * g + s, tris);
-        }
-      }
-    }
-    int w = 0;
-    const geom::RayStatus st =
-        geom::ray_segment_winding<C>(p, q, std::span<const geom::Point<C>>(tris.data(), tris.size()), w);
-    if (st == geom::RayStatus::Ok || st == geom::RayStatus::Boundary) {
-      res.status = st;
-      res.winding = st == geom::RayStatus::Ok ? w : 0;
-      return res;
-    }
-    res.retries++;
   }
-  res.status = geom::RayStatus::Degenerate;
-  return res;
+  for (const auto &[g, ti] : cand.tris) {
+    const FaceGrid::Rec *r = grid_.face_rec(g);
+    if (!r || ti >= uint32_t(r->tris.size()) || !k_.faces.live(g)) {
+      continue;
+    }
+    std::array<geom::Point<C>, 3> t;
+    if (r->curved) {
+      /* the record has ids of another table (FaceGrid::Rec), but T(f) comes
+       * in the same order each time */
+      const FaceTess<C> &tess = tess_of(g, true);
+      if (ti >= tess.triangles().size()) {
+        continue;
+      }
+      for (int i = 0; i < 3; i++) {
+        t[size_t(i)] = tess.corner(tess.triangles()[ti], i);
+      }
+    }
+    else {
+      for (size_t i = 0; i < 3; i++) {
+        t[i] = k_.pos(VertRef(r->tris[ti][i]));
+      }
+    }
+    for (uint32_t s = 0; s < 2; s++) {
+      if (k_.region(FaceRef(g), s).i == 0) {
+        about_.add_triangle(2 * g + s, t[0], t[1], t[2]);
+      }
+    }
+  }
+  about_.finish();
+  return about_.crossings(p, q);
 }
 
+template class Region0Winding<double>;
+template class Region0Winding<float>;
+template class Region0Winding<geom::Lattice>;
+
+} // namespace vdetail
+
 #define UT_VGRID_INST(C)                                                                                              \
-  template void validate_global_grid<C>(const Complex<C> &, ValidationReport &, const ValidateFilter &,               \
-                                        const FaceGrid &);                                                            \
-  template geom::RayResult region0_winding_grid<C>(const Complex<C> &, const geom::Point<C> &, const FaceGrid &);
+  template void validate_global_grid<C>(const Complex<C> &, ValidationReport &, const ValidateFilter &, const FaceGrid &);
 UT_VGRID_INST(double)
 UT_VGRID_INST(float)
 UT_VGRID_INST(geom::Lattice)

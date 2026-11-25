@@ -40,8 +40,8 @@ inline bool finish(Model<double> &m, Complex<double> &k)
   return m.b.build(k, br, m.policy) && build_regions(k, rr);
 }
 
-/* where build_city puts its sensors: in rooms, or above the roof */
-enum class Sensors { InRooms, Outdoors };
+/* where the sensors are: in the city's rooms, above its roof, or in the hall */
+enum class Sensors { InRooms, Outdoors, InHall };
 
 /* n x n rooms on two floors: about 7 n^2 faces */
 inline bool build_city(Complex<double> &k, int n, int sensors = 0, Sensors where = Sensors::InRooms)
@@ -67,6 +67,10 @@ inline bool build_city(Complex<double> &k, int n, int sensors = 0, Sensors where
       }
     }
   }
+  if (where == Sensors::Outdoors) {
+    /* a tower, so that the sensors are within the city's bounds */
+    m.box({-900, 0, 0}, {-500, 400, 4000}, m.label("tower"), m.outside());
+  }
   return finish(m, k);
 }
 
@@ -89,8 +93,8 @@ inline bool build_terrain(Complex<double> &k, int n)
   return finish(m, k);
 }
 
-/* a cube of 6 n^2 quads with 2000 boxes in it */
-inline bool build_hall(Complex<double> &k, int n)
+/* a cube of 6 n^2 quads with 2000 boxes in it, and at most n^2 sensors */
+inline bool build_hall(Complex<double> &k, int n, int sensors = 0)
 {
   Model<double> m(ident::derive(ident::tag::TestOnly, std::string_view("bench-hall")));
   const auto hall = m.label("hall"), out = m.outside();
@@ -121,6 +125,10 @@ inline bool build_hall(Complex<double> &k, int n)
         m.box(lo, {lo[0] + step / 3, lo[1] + step / 3, lo[2] + step / 3}, m.label("object", x, y, z), hall);
       }
     }
+  }
+  for (int i = 0; i < sensors; i++) { /* below the objects */
+    m.b.vertex(ident::derive_generator(m.root, "bench-sensor", i),
+               test::gen::gpt<double>({(i % n) * w + 123, (i / n) * w + 77, 23}), ContainerHint::in_region(hall));
   }
   return finish(m, k);
 }

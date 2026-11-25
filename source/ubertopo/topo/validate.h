@@ -205,9 +205,6 @@ void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const Validat
 /** The global layer restricted to @p filter, over @p grid (validate_grid.cc). */
 template <geom::CoordType C>
 void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const ValidateFilter &filter, const FaceGrid &grid);
-/** Winding of @p p about region 0's boundary: one ray through @p grid. */
-template <geom::CoordType C>
-geom::RayResult region0_winding_grid(const Complex<C> &k, const geom::Point<C> &p, const FaceGrid &grid);
 
 /** Combinatorial layer restricted to @p filter and its one-ring (plan P3b
  * C9; validate_local.cc). Needs filter.ids. */
@@ -267,8 +264,7 @@ extern template void validate_global<float>(const Complex<float> &, ValidationRe
 extern template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *);
 #define UT_VGRID_EXTERN(C)                                                                                            \
   extern template void validate_global_grid<C>(const Complex<C> &, ValidationReport &, const ValidateFilter &,        \
-                                               const FaceGrid &);                                                     \
-  extern template geom::RayResult region0_winding_grid<C>(const Complex<C> &, const geom::Point<C> &, const FaceGrid &);
+                                               const FaceGrid &);
 UT_VGRID_EXTERN(double)
 UT_VGRID_EXTERN(float)
 UT_VGRID_EXTERN(geom::Lattice)

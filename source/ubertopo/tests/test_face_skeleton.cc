@@ -1,12 +1,15 @@
 /* The refined skeleton (plan P4b §4.3, §12, W2): FacePoints over a Skeleton,
  * points and segments shared between faces, opposite-sense coedges, numbering
  * independent of insertion order, radial order about a curved edge, T(f) of
- * faces with curved edges, and SkeletonDegenerate. */
+ * faces with curved edges, SkeletonDegenerate, and containers with curved
+ * edges. */
 
 #include <vector>
 
 #include "support/curve_fixture.h"
 #include "support/edit_fixture.h"
+#include "support/region0_check.h"
+#include "support/splitmix64.h"
 #include "support/tess_check.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/radial.h"
@@ -286,6 +289,43 @@ template <geom::CoordType C> void test_degenerate()
   UT_CHECK(fx.valid());
 }
 
+/* a container whose corners are coplanar in an oblique plane, but whose arc
+ * leaves it (z is linear along the arc, not along x): the corners decide the
+ * plane, the skeleton the outline */
+template <geom::CoordType C> void test_oblique_container()
+{
+  Fixture<C> fx;
+  UT_CHECK(fx.box({0, 0, 0}, {256, 256, 256}));
+  Editor<C> ed(fx.k, &fx.j);
+  ed.options().validate = ValidateMode::None;
+  VertRef v[4];
+  const double at[4][3] = {{600, 0, 500}, {900, 0, 650}, {900, 40, 650}, {600, 40, 500}};
+  for (int i = 0; i < 4; i++) {
+    v[i] = vert(ed, at[i][0], at[i][1], at[i][2], 7320 + uint64_t(i));
+  }
+  ed.begin("strip");
+  EdgeRef e;
+  EXPECT_EDIT(ed, ed.make_edge(v[0], v[1], ident::kNoId, &e), EditCode::Ok);
+  for (int i = 1; i < 4; i++) {
+    EXPECT_EDIT(ed, ed.make_edge(v[i], v[(i + 1) % 4]), EditCode::Ok);
+  }
+  const uint32_t sizes[1] = {4};
+  FaceRef f;
+  EXPECT_EDIT(ed, ed.make_face(v, sizes, test::pid(7420), 0, ident::kNoId, ident::kNoId, &f), EditCode::Ok);
+  UT_CHECK(ed.commit() == EditCode::Ok);
+  EXPECT_EDIT(ed, set_arc(ed, e, 1.2), EditCode::Ok); /* bulges to y of about -100 */
+  UT_CHECK(fx.k.face_proj_axis(f) < 0);
+  Skeleton<C> sk(fx.k);
+  int off_plane = 0;
+  for (const uint32_t id : sk.interior(e)) {
+    off_plane += geom::vol3<C>(fx.k.pos(v[0]), fx.k.pos(v[1]), fx.k.pos(v[2]), sk.pos(id)) != 0;
+  }
+  UT_CHECK(off_plane > 4);
+  const auto on = [&](double x, double y, double z) { return point_on_face<C>(fx.k, f, fpt<C>(x, y, z), sk); };
+  UT_CHECK(on(750, 20, 575) && on(700, -50, 550) && on(800, -50, 600));
+  UT_CHECK(!on(750, 20, 576) && !on(700, -50, 551) && !on(750, -130, 575) && !on(750, 41, 575));
+}
+
 /* a planar face whose arc crosses it: no T(f), so its volume and windings
  * fall back to its fan */
 template <geom::CoordType C> void test_crossed_strip()
@@ -421,6 +461,15 @@ template <geom::CoordType C> void test_bulge_box()
   EXPECT_EDIT(ed, set_arc(ed, e, 1.2), EditCode::Ok); /* bulges to y of about -100 */
   EXPECT_EDIT(ed, ed.rebuild_regions(), EditCode::Ok);
   UT_CHECK(fx.valid());
+  {
+    /* the plane is the corners', the outline is the arc's */
+    Skeleton<C> sk(fx.k);
+    const FaceRef f = fx.k.face_of(fx.k.edge_coedge(e));
+    UT_CHECK(fx.k.face_proj_axis(f) < 0);
+    const auto on = [&](double x, double y, double z) { return point_on_face<C>(fx.k, f, fpt<C>(x, y, z), sk); };
+    UT_CHECK(on(750, 20, 500) && on(750, -50, 500) && on(600, 0, 500) && on(600, 20, 500));
+    UT_CHECK(!on(750, -130, 500) && !on(750, 41, 500) && !on(750, 20, 501) && !on(750, -50, 499));
+  }
   const VertRef a = vert(ed, 750, -50, 400, 7810), b = vert(ed, 750, -50, 600, 7811);
   EXPECT_EDIT(ed, ed.make_edge(a, b, ident::kNoId, nullptr, EmbedTarget::region(RegionRef(0))), EditCode::Invalid);
   UT_CHECK(has_issue(ed.report().validation, ValidateCode::WireCrossesFace, ident::ElemKind::Edge));
@@ -477,6 +526,18 @@ template <geom::CoordType C> void test_bulge_nesting()
     }
   });
   UT_CHECK(inner == 6);
+  /* region 0 through grids: whole curved faces, and large ones, whose
+   * records' triangles belong to another skeleton */
+  litestl::test::SplitMix64 r(41);
+  const double u = geom::CoordTraits<C>::to_double(test::fpt<C>(1, 0, 0)[0]);
+  int inside = 0, large = 0;
+  const int bad = test::check_region0<C>(
+      k, 4000, {0.0, 16 * u},
+      [&] {
+        return test::fpt<C>(double(r.range(590, 910)), double(r.range(-120, 310)), double(r.range(490, 710)));
+      },
+      &inside, &large);
+  UT_CHECK(bad == 0 && inside > 1000 && large > 4);
 }
 
 /* split_face assigns holes by the children's skeletons: a hole inside the
@@ -536,7 +597,7 @@ template <geom::CoordType C> void test_split_bulge()
  * closes it. Planarity falls back to the skeleton, and the half-planes of
  * its straight edges need skeleton points (no stored vertex is off their
  * line). A triangle below shares a -> m, so that edge's radial order is
- * computed. */
+ * computed. Vertices and wires off its plane aren't in it. */
 template <geom::CoordType C> void test_d_face()
 {
   Fixture<C> fx;
@@ -556,12 +617,27 @@ template <geom::CoordType C> void test_d_face()
   EXPECT_EDIT(ed, set_arc(ed, arc, fx.k.edge_verts(arc)[0] == b ? 0.8 : -0.8), EditCode::Ok);
   const uint32_t three[1] = {3};
   const VertRef d_loop[3] = {a, m, b}, t_loop[3] = {m, a, c};
-  EXPECT_EDIT(ed, ed.make_face(d_loop, three, test::pid(8300)), EditCode::Ok);
+  FaceRef d;
+  EXPECT_EDIT(ed, ed.make_face(d_loop, three, test::pid(8300), 0, ident::kNoId, ident::kNoId, &d), EditCode::Ok);
   EXPECT_EDIT(ed, ed.make_face(t_loop, three, test::pid(8301)), EditCode::Ok);
   UT_CHECK(ed.commit() == EditCode::Ok);
   EXPECT_EDIT(ed, ed.rebuild_regions(), EditCode::Ok);
   UT_CHECK(fx.valid());
   UT_CHECK(test::check_tess(fx.k) == 0 && test::check_volumes(fx.k) == 0);
+
+  /* as a container: its plane is the skeleton's too */
+  UT_CHECK(fx.k.face_proj_axis(d) < 0);
+  const double at[7][3] = {{750, 30, 500}, {750, 30, 501}, {750, 30, 600}, {750, 30, 2000},
+                           {750, 100, 500}, {750, -20, 500}, {750, 30, 499}};
+  for (int i = 0; i < 7; i++) {
+    const VertRef p = vert(ed, at[i][0], at[i][1], at[i][2], 8210 + uint64_t(i));
+    EXPECT_EDIT(ed, ed.embed_vertex(p, EmbedTarget::face(d)), i == 0 ? EditCode::Ok : EditCode::Invalid);
+    UT_CHECK(i == 0 || has_issue(ed.report().validation, ValidateCode::ContainerGeometry, ident::ElemKind::Vertex));
+  }
+  const VertRef w0 = vert(ed, 700, 10, 600, 8220), w1 = vert(ed, 800, 10, 600, 8221);
+  EXPECT_EDIT(ed, ed.make_edge(w0, w1, ident::kNoId, nullptr, EmbedTarget::face(d)), EditCode::Invalid);
+  UT_CHECK(has_issue(ed.report().validation, ValidateCode::ContainerGeometry, ident::ElemKind::Edge));
+  UT_CHECK(fx.valid());
 }
 
 /* an island imprint takes inclusions by the cycle's skeleton: a vertex in
@@ -625,6 +701,7 @@ template <geom::CoordType C> void all()
   test_split_bulge<C>();
   test_d_face<C>();
   test_crossed_strip<C>();
+  test_oblique_container<C>();
   test_island_bulge<C>();
 }
 

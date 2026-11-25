@@ -1,7 +1,8 @@
 #pragma once
 
-/* Windings of points about sets of face sides (plan 2026-11-24-bvh W4a,
- * §4.2, §4.7; DEC-020): is a point inside a shell, or in a region.
+/* Windings of points about sets of face sides (plan 2026-11-24-bvh W4a, W4b,
+ * §4.2, §4.7; DEC-020): is a point inside a shell, or in a region. Nesting
+ * and the container checks use it.
  *
  * The set is summed over T(f) (face_tess.h) with exact crossings that have no
  * degenerate cases (geom/segment_tri.h), so one segment decides.
@@ -51,11 +52,16 @@ public:
    * warm; @p tess is scratch. */
   void add(const Complex<C> &k, uint32_t side, Skeleton<C> &sk, FaceTess<C> &tess)
   {
+    tess.build(k, FaceRef(side / 2), sk);
+    add(k, side, tess);
+  }
+  /** The same, with the face's FaceTess after build(), whatever that returned. */
+  void add(const Complex<C> &k, uint32_t side, const FaceTess<C> &tess)
+  {
     const FaceRef f(side / 2);
-    const bool front = (side & 1u) != 0; /* front winding for back sides */
-    if (tess.build(k, f, sk)) {
+    if (!tess.triangles().empty()) {
       for (const geom::Triangle &t : tess.triangles()) {
-        add_triangle(tess.corner(t, 0), tess.corner(t, 1), tess.corner(t, 2), front);
+        add_triangle(side, tess.corner(t, 0), tess.corner(t, 1), tess.corner(t, 2));
       }
       return;
     }
@@ -71,13 +77,27 @@ public:
           degenerate = degenerate && geom::orient2d_proj<C>(lp[0], lp[i], lp[i + 1], axis) == 0;
         }
         if (!degenerate) {
-          add_triangle(lp[0], lp[i], lp[i + 1], front);
+          add_triangle(side, lp[0], lp[i], lp[i + 1]);
         }
       }
     }
   }
+  /** add() for one triangle of T(f), in front winding: for a caller that has a
+   * copy and needs only a part of the face (see crossings()). */
+  void add_triangle(uint32_t side, const Point &a, const Point &b, const Point &c)
+  {
+    const bool front = (side & 1u) != 0; /* front winding for back sides */
+    pts_.append(a);
+    pts_.append(front ? b : c);
+    pts_.append(front ? c : b);
+  }
 
-  /** Makes the boxes; no add() after it. */
+  /** Empties the set, for another one; keeps the memory. */
+  void clear()
+  {
+    pts_.clear();
+  }
+  /** Makes the boxes; no add() after it, except after clear(). */
   void finish()
   {
     const size_t n = triangle_count();
@@ -130,6 +150,19 @@ public:
     }
     Point q;
     if (!geom::exit_point<C>(p, lo, hi, q)) {
+      return r;
+    }
+    return crossings(p, q, scale_log2);
+  }
+
+  /** The crossings of segment (p, q) with the triangles (Boundary: p is on
+   * one), both points times 2^@p scale_log2. For a q outside everything the
+   * sides enclose, it is p's winding about every set of sides that has the
+   * same triangles along the segment. */
+  WindingResult crossings(const Point &p, const Point &q, int scale_log2 = 0) const
+  {
+    WindingResult r;
+    if (!geom::CoordTraits<C>::ext_ok(p) || !geom::CoordTraits<C>::ext_ok(q)) {
       return r;
     }
     /* the segment's box, in the faces' own scale */
@@ -188,13 +221,6 @@ private:
    * once their bounds and the segment's are rounded to the nearest float */
   litestl::util::Vector<float> lo_[3], hi_[3];
   Point min_, max_; /* the whole set's box */
-
-  void add_triangle(const Point &a, const Point &b, const Point &c, bool front)
-  {
-    pts_.append(a);
-    pts_.append(front ? b : c);
-    pts_.append(front ? c : b);
-  }
 };
 
 } // namespace ubertopo::topo
