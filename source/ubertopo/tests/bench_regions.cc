@@ -12,6 +12,9 @@
  * Models:
  *  - city: a grid of rooms, one exterior shell;
  *  - sensors: the largest city with 10^4 vertices embedded in its rooms;
+ *  - containers: the largest city with 10^4 vertices in its rooms, then 100,
+ *    1000 and 10^4 above its roof: only their container checks, with the
+ *    filter a barrier passes;
  *  - terrain: a sheet of projected quads, one shell;
  *  - hall: a room with tessellated walls and 2000 solid objects inside it
  *    (nesting);
@@ -24,34 +27,19 @@
 #include <functional>
 #include <vector>
 
-#include "gen/buildings.h"
+#include "gen/bench_models.h"
 #include "gen/road_terrain.h"
 #include "support/splitmix64.h"
 #include "ubertopo/topo/edit/editor.h"
+#include "ubertopo/topo/face_grid.h"
 #include "ubertopo/topo/regions.h"
+#include "ubertopo/topo/validate.h"
 
 using namespace ubertopo;
 using namespace ubertopo::topo;
-using test::gen::GridOpts;
-using test::gen::Model;
+using namespace ubertopo::test::bench;
 
 namespace {
-
-using Clock = std::chrono::steady_clock;
-
-double ms_since(Clock::time_point t0)
-{
-  return std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
-}
-
-double median(std::vector<double> v)
-{
-  if (v.empty()) {
-    return 0;
-  }
-  std::sort(v.begin(), v.end());
-  return v[v.size() / 2];
-}
 
 /* build_regions on a fresh copy of k, n times; the copy isn't timed */
 template <geom::CoordType C> double time_build(const Complex<C> &k, int n)
@@ -69,91 +57,6 @@ template <geom::CoordType C> double time_build(const Complex<C> &k, int n)
     }
   }
   return median(t);
-}
-
-bool finish(Model<double> &m, Complex<double> &k)
-{
-  BuildReport br;
-  RegionReport rr;
-  return m.b.build(k, br, m.policy) && build_regions(k, rr);
-}
-
-bool build_city(Complex<double> &k, int n, int sensors = 0)
-{
-  Model<double> m(ident::derive(ident::tag::TestOnly, std::string_view("bench-city")));
-  GridOpts g;
-  g.nx = n;
-  g.ny = n;
-  g.floors = 2;
-  g.cell = 400;
-  g.height = 300;
-  test::gen::room_grid(m, {0, 0, 0}, g, 1);
-  /* room labels repeat every 100 columns: rooms 26..99 have their own */
-  int made = 0;
-  for (int f = 0; f < g.floors; f++) {
-    for (int j = 0; j < n; j++) {
-      for (int i = 26; i < 100 && i < n && made < sensors; i++, made++) {
-        m.b.vertex(ident::derive_generator(m.root, "bench-sensor", i, j, f),
-                   test::gen::gpt<double>({i * g.cell + 123, j * g.cell + 77, f * g.height + 101}),
-                   ContainerHint::in_region(m.label("room", 1, i + 100 * j, f)));
-      }
-    }
-  }
-  return finish(m, k);
-}
-
-bool build_terrain(Complex<double> &k, int n)
-{
-  Model<double> m(ident::derive(ident::tag::TestOnly, std::string_view("bench-terrain")));
-  m.policy.allow_projectable_faces = true;
-  litestl::test::SplitMix64 r(3);
-  std::vector<int64_t> h(size_t(n + 1) * (n + 1));
-  for (int64_t &z : h) {
-    z = int64_t(r.below(64));
-  }
-  const auto p = [&](int i, int j) { return test::gen::I3{i * 256, j * 256, h[size_t(j) * (n + 1) + i]}; };
-  for (int j = 0; j < n; j++) {
-    for (int i = 0; i < n; i++) {
-      m.face({{p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)}}, m.outside(), m.outside());
-    }
-  }
-  return finish(m, k);
-}
-
-/* a cube of 6 n^2 quads with 2000 boxes in it */
-bool build_hall(Complex<double> &k, int n)
-{
-  Model<double> m(ident::derive(ident::tag::TestOnly, std::string_view("bench-hall")));
-  const auto hall = m.label("hall"), out = m.outside();
-  const int64_t w = 400, e = n * w;
-  for (int axis = 0; axis < 3; axis++) {
-    for (const bool high : {false, true}) {
-      for (int a = 0; a < n; a++) {
-        for (int b = 0; b < n; b++) {
-          const auto p = [&](int i, int j) {
-            test::gen::I3 q;
-            q[axis] = high ? e : 0;
-            q[(axis + 1) % 3] = i * w;
-            q[(axis + 2) % 3] = j * w;
-            return q;
-          };
-          /* counter-clockwise in (axis + 1, axis + 2): the front faces +axis */
-          m.face({{p(a, b), p(a + 1, b), p(a + 1, b + 1), p(a, b + 1)}}, high ? out : hall, high ? hall : out);
-        }
-      }
-    }
-  }
-  int made = 0;
-  const int64_t step = e / 13;
-  for (int x = 0; x < 13; x++) {
-    for (int y = 0; y < 13; y++) {
-      for (int z = 0; z < 13 && made < 2000; z++, made++) {
-        const test::gen::I3 lo = {x * step + 31, y * step + 37, z * step + 41};
-        m.box(lo, {lo[0] + step / 3, lo[1] + step / 3, lo[2] + step / 3}, m.label("object", x, y, z), hall);
-      }
-    }
-  }
-  return finish(m, k);
 }
 
 /* a quad face without holes: its outer loop's four vertices */
@@ -361,6 +264,45 @@ void sensors()
   run_edits(ed, "wall removed", remove_wall, 6);
 }
 
+/* the container checks of every vertex in a region, without a grid and with
+ * one */
+void containers(Sensors where, int count)
+{
+  Complex<double> k;
+  if (!build_city(k, 126, count, where)) {
+    printf("containers: build failed\n");
+    return;
+  }
+  ValidateFilter flt;
+  const auto &vc = k.verts.get<".v.container">();
+  k.verts.for_each_live([&](uint32_t i) {
+    if (vc[i].kind() == ident::ContainerKind::Region) {
+      flt.verts.append(i);
+    }
+  });
+  FaceGrid grid;
+  grid.build(k);
+  for (const bool with_grid : {false, true}) {
+    if (!with_grid && where == Sensors::Outdoors && count > 100) {
+      continue; /* each sensor against the whole city */
+    }
+    flt.grid = with_grid ? &grid : nullptr;
+    std::vector<double> t;
+    bool ok = true;
+    for (int i = 0; i < 3 && (i == 0 || t[0] < 2000); i++) {
+      ValidationReport rep;
+      const auto t0 = Clock::now();
+      validate_embedding(k, rep, &flt);
+      t.push_back(ms_since(t0));
+      ok = ok && rep.ok();
+    }
+    printf("containers: %d %s, %s grid: %.1f ms%s\n", int(flt.verts.size()),
+           where == Sensors::Outdoors ? "outdoors" : "in rooms", with_grid ? "with" : "no", median(t),
+           ok ? "" : " (INVALID)");
+    fflush(stdout);
+  }
+}
+
 void terrain()
 {
   Complex<double> k;
@@ -423,6 +365,12 @@ int main(int argc, char **argv)
   }
   if (want("sensors")) {
     sensors();
+  }
+  if (want("containers")) {
+    containers(Sensors::InRooms, 10000);
+    for (int count : {100, 1000, 10000}) {
+      containers(Sensors::Outdoors, count);
+    }
   }
   if (want("terrain")) {
     terrain();

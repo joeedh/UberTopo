@@ -1,0 +1,155 @@
+/* bench_bvh: models and baselines of the face BVH (plan
+ * docs/plans/2026-11-24-bvh.md). Reported, not gated. Not in ctest: run by
+ * hand. With an argument, only the models whose name starts with it.
+ *  - Models: city (1.1 * 10^5 faces), large city (10^6), terrain (projected
+ *    quads), hall (a room with 2000 objects).
+ *  - Triangles: what a tree would hold, and the time to make them (cdt_proj
+ *    on every face, one thread).
+ *  - Segments from random points to their far points, in +x and +z, by brute
+ *    force: the triangle boxes they meet and the triangles they cross. A
+ *    traversal can't visit fewer triangles than it crosses. */
+
+#include <cstdio>
+#include <cstring>
+#include <span>
+#include <vector>
+
+#include "gen/bench_models.h"
+#include "ubertopo/geom/cdt/cdt.h"
+#include "ubertopo/topo/face_skeleton.h"
+#include "ubertopo/topo/radial.h"
+
+using namespace ubertopo;
+using namespace ubertopo::topo;
+using namespace ubertopo::test::bench;
+
+namespace {
+
+using P = geom::Point<double>;
+
+struct Box {
+  double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300};
+  void add(const P &p)
+  {
+    for (int i = 0; i < 3; i++) {
+      lo[i] = std::min(lo[i], p[i]);
+      hi[i] = std::max(hi[i], p[i]);
+    }
+  }
+};
+
+struct Tris {
+  std::vector<P> pts; /* 3 per triangle */
+  std::vector<Box> boxes;
+  Box all;
+};
+
+bool triangulate(const Complex<double> &k, Tris &out)
+{
+  Skeleton<double> sk(k);
+  FacePoints<double> fp;
+  litestl::util::Vector<geom::Triangle> t;
+  bool ok = true;
+  k.faces.for_each_live([&](uint32_t f) {
+    fp.gather(k, FaceRef(f), sk);
+    const auto v = fp.view();
+    const int pa = k.face_proj_axis(FaceRef(f));
+    const int axis = pa >= 0 ? pa : geom::project_axis_canonical<double>(v);
+    if (geom::cdt_proj<double>(v, axis, t) != geom::CdtStatus::Ok) {
+      ok = false;
+      return;
+    }
+    for (const geom::Triangle &x : t) {
+      Box b;
+      for (const uint32_t c : x) {
+        out.pts.push_back(v.pts[c]);
+        out.all.add(v.pts[c]);
+        b.add(v.pts[c]);
+      }
+      out.boxes.push_back(b);
+    }
+  });
+  return ok;
+}
+
+/* the slab test of segment (p, q), with a little slack at its end */
+bool meets(const Box &b, const P &p, const P &q)
+{
+  double t0 = 0, t1 = 1;
+  for (int i = 0; i < 3; i++) {
+    const double d = q[i] - p[i];
+    double a = (b.lo[i] - p[i]) / d, c = (b.hi[i] - p[i]) / d;
+    if (a > c) {
+      std::swap(a, c);
+    }
+    t0 = std::max(t0, a);
+    t1 = std::min(t1, c);
+  }
+  return t0 <= t1 * (1 + 1e-12);
+}
+
+void report(const char *name, const Complex<double> &k)
+{
+  Tris t;
+  const auto t0 = Clock::now();
+  const bool ok = triangulate(k, t);
+  const double ms = ms_since(t0);
+  printf("%s: %u faces, %u regions, %zu triangles (cdt_proj %.1f ms)%s\n", name, k.faces.live_count(),
+         k.regions.live_count(), t.boxes.size(), ms, ok ? "" : ", A FACE FAILED");
+  litestl::test::SplitMix64 r(5);
+  std::vector<P> pts;
+  for (int n = 0; n < 100; n++) {
+    P p;
+    for (int i = 0; i < 3; i++) {
+      p[i] = t.all.lo[i] + (t.all.hi[i] - t.all.lo[i]) * (double(r.below(1 << 20)) + 0.5) / (1 << 20);
+    }
+    pts.push_back(p);
+  }
+  for (const int d : {0, 3}) { /* kRayDirs: +x and +z */
+    uint64_t met = 0, crossed = 0;
+    int cast = 0;
+    for (const P &p : pts) {
+      P q;
+      if (!geom::detail::far_point_box<double>(p, t.all.lo, t.all.hi, geom::detail::kRayDirs[d], q)) {
+        continue;
+      }
+      cast++;
+      for (size_t i = 0; i < t.boxes.size(); i++) {
+        if (!meets(t.boxes[i], p, q)) {
+          continue;
+        }
+        met++;
+        int w = 0;
+        geom::ray_segment_winding<double>(p, q, std::span<const P>(&t.pts[3 * i], 3), w);
+        crossed += w != 0;
+      }
+    }
+    printf("  %s: %.1f boxes met, %.1f crossings (%d segments)\n", d == 0 ? "+x" : "+z", double(met) / cast,
+           double(crossed) / cast, cast);
+  }
+  fflush(stdout);
+}
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+  topo::register_column_types();
+  const char *only = argc > 1 ? argv[1] : "";
+  const auto run = [&](const char *name, auto &&build) {
+    if (strncmp(name, only, strlen(only)) != 0) {
+      return;
+    }
+    Complex<double> k;
+    if (!build(k)) {
+      printf("%s: build failed\n", name);
+      return;
+    }
+    report(name, k);
+  };
+  run("city", [](Complex<double> &k) { return build_city(k, 126); });
+  run("large city", [](Complex<double> &k) { return build_city(k, 378); });
+  run("terrain", [](Complex<double> &k) { return build_terrain(k, 320); });
+  run("hall", [](Complex<double> &k) { return build_hall(k, 40); });
+  return 0;
+}
