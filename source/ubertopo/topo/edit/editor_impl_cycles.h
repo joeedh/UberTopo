@@ -40,7 +40,7 @@ template <geom::CoordType C> struct HalfPlanes {
       if (it == third.end()) {
         litestl::util::Vector<std::pair<CoedgeRef, geom::Point<C>>> tv;
         std::vector<std::pair<CoedgeRef, geom::Point<C>>> v;
-        if (projected_third_vertices<C>(k, f, tv, &sk)) {
+        if (projected_third_vertices<C>(k, f, tv, sk)) {
           for (const auto &x : tv) {
             v.push_back(x);
           }

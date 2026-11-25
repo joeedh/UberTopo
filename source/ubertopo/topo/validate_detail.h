@@ -12,6 +12,7 @@
 #include "ubertopo/geom/predicates.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/face_geom.h"
+#include "ubertopo/topo/face_tess.h"
 #include "ubertopo/topo/radial.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/validate.h"
@@ -20,8 +21,9 @@ namespace ubertopo::topo::vdetail {
 
 namespace util = litestl::util;
 
-/** The axis a face's geometry uses: the stored axis of a projected face, else
- * the dominant Newell axis. */
+/** The axis for 2D tests on a face's points that don't read its T(f): the
+ * stored axis of a projected face, else the dominant Newell axis. (T(f) has
+ * an axis of its own: FaceTess::axis().) */
 template <geom::CoordType C> int face_axis(const Complex<C> &k, FaceRef f, const geom::PolyView<C> &v)
 {
   const int a = k.face_proj_axis(f);
@@ -171,8 +173,9 @@ bool bad_contact(const Skeleton<C> &sk,
 }
 
 /** Loop checks of face @p f (with @p checks: simple, disjoint, holes inside
- * the outer loop) and its triangulation T(f) as skeleton-id triples (vertex indices when the face has no curved edge). False
- * if the face fails a check or doesn't triangulate. */
+ * the outer loop) and its T(f) (face_tess.h) as skeleton-id triples (vertex
+ * indices when the face has no curved edge). False if the face fails a check
+ * or doesn't triangulate. */
 template <geom::CoordType C>
 bool face_checks_and_tris(const Complex<C> &k,
                           uint32_t f,
@@ -184,11 +187,12 @@ bool face_checks_and_tris(const Complex<C> &k,
   using ident::ElemKind;
   using VC = ValidateCode;
   tris.clear();
-  FacePoints<C> fp;
-  fp.gather(k, FaceRef(f), sk);
+  FaceTess<C> tess;
+  const bool ok = tess.build(k, FaceRef(f), sk);
+  const FacePoints<C> &fp = tess.points();
   const auto v = fp.view();
-  const int axis = face_axis<C>(k, FaceRef(f), v);
-  if (checks) {
+  const int axis = tess.axis();
+  if (checks && axis >= 0) {
     const uint32_t outer = geom::outer_loop_proj<C>(v, axis);
     /* a segment with a flattening point at either end belongs to a curved
      * edge's skeleton: a meeting that involves one is SkeletonDegenerate */
@@ -230,15 +234,14 @@ bool face_checks_and_tris(const Complex<C> &k,
       }
     }
   }
-  util::Vector<geom::Triangle> t;
-  if (geom::cdt_proj<C>(v, axis, t) != geom::CdtStatus::Ok) {
+  if (!ok) {
     if (checks) {
       rep.add(VC::LoopIntersection, ElemKind::Face, f);
     }
     return false;
   }
-  for (auto &x : t) {
-    tris.append({fp.ids[x[0]], fp.ids[x[1]], fp.ids[x[2]]});
+  for (const geom::Triangle &x : tess.triangles()) {
+    tris.append(tess.ids(x));
   }
   return true;
 }

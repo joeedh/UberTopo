@@ -3,8 +3,8 @@
  * hand. With an argument, only the models whose name starts with it.
  *  - Models: city (1.1 * 10^5 faces), large city (10^6), terrain (projected
  *    quads), hall (a room with 2000 objects).
- *  - Triangles: what a tree would hold, and the time to make them (cdt_proj
- *    on every face, one thread).
+ *  - Triangles: what a tree would hold, and the time to make them (FaceTess on
+ *    every face, one thread).
  *  - Segments from random points to their far points, in +x and +z, by brute
  *    force: the triangle boxes they meet and the triangles they cross. A
  *    traversal can't visit fewer triangles than it crosses. */
@@ -15,9 +15,9 @@
 #include <vector>
 
 #include "gen/bench_models.h"
-#include "ubertopo/geom/cdt/cdt.h"
+#include "ubertopo/geom/predicates.h"
 #include "ubertopo/topo/face_skeleton.h"
-#include "ubertopo/topo/radial.h"
+#include "ubertopo/topo/face_tess.h"
 
 using namespace ubertopo;
 using namespace ubertopo::topo;
@@ -47,24 +47,17 @@ struct Tris {
 bool triangulate(const Complex<double> &k, Tris &out)
 {
   Skeleton<double> sk(k);
-  FacePoints<double> fp;
-  litestl::util::Vector<geom::Triangle> t;
+  FaceTess<double> tess;
   bool ok = true;
   k.faces.for_each_live([&](uint32_t f) {
-    fp.gather(k, FaceRef(f), sk);
-    const auto v = fp.view();
-    const int pa = k.face_proj_axis(FaceRef(f));
-    const int axis = pa >= 0 ? pa : geom::project_axis_canonical<double>(v);
-    if (geom::cdt_proj<double>(v, axis, t) != geom::CdtStatus::Ok) {
-      ok = false;
-      return;
-    }
-    for (const geom::Triangle &x : t) {
+    ok = tess.build(k, FaceRef(f), sk) && ok;
+    for (const geom::Triangle &x : tess.triangles()) {
       Box b;
-      for (const uint32_t c : x) {
-        out.pts.push_back(v.pts[c]);
-        out.all.add(v.pts[c]);
-        b.add(v.pts[c]);
+      for (int i = 0; i < 3; i++) {
+        const P &p = tess.corner(x, i);
+        out.pts.push_back(p);
+        out.all.add(p);
+        b.add(p);
       }
       out.boxes.push_back(b);
     }
@@ -94,7 +87,7 @@ void report(const char *name, const Complex<double> &k)
   const auto t0 = Clock::now();
   const bool ok = triangulate(k, t);
   const double ms = ms_since(t0);
-  printf("%s: %u faces, %u regions, %zu triangles (cdt_proj %.1f ms)%s\n", name, k.faces.live_count(),
+  printf("%s: %u faces, %u regions, %zu triangles (FaceTess %.1f ms)%s\n", name, k.faces.live_count(),
          k.regions.live_count(), t.boxes.size(), ms, ok ? "" : ", A FACE FAILED");
   litestl::test::SplitMix64 r(5);
   std::vector<P> pts;

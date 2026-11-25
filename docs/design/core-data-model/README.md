@@ -14,7 +14,8 @@ This design covers UberTopo's central data structure:
 It does **not** cover:
 - the procedural evaluation engine;
 - spatial queries and the BVH;
-- tessellation;
+- tessellation for rendering and simulation (the exact tests' own triangles, `T(f)`, are
+  in 07 §7.1);
 - simulation exports.
 
 Those are later designs that build on this one.

@@ -7,7 +7,11 @@
  *    orientation and every hole winds opposite to the outer loop;
  *  - projected (only when allowed): non-planar, and the canonical CDT of the
  *    projection along the dominant canonical Newell axis (else the other axes
- *    in index order) exists. The axis that works is returned with T(f).
+ *    in index order) exists. The axis that works is returned with that CDT.
+ *
+ * This decides whether a polygon triangulates, before there is a face, so it
+ * asks geom/cdt and not FaceTess. Along the stored axis both make the same
+ * triangles, so the builder may use the returned ones as the face's T(f).
  *
  * The first failing rule decides the code, in the order above. */
 
@@ -73,8 +77,9 @@ bool face_planar_rule(const geom::PolyView<C> &verts, const geom::PolyView<C> &s
 }
 
 /** Classifies a face (see the header comment). @p axis_out: the projection
- * axis of a projected face, -1 for a planar one. @p tris receives T(f) of a
- * projected face (scratch otherwise), in @p skel's point order. Planarity
+ * axis of a projected face, -1 for a planar one. @p tris receives the
+ * triangles of a projected face, which will be its T(f) (scratch otherwise),
+ * in @p skel's point order. Planarity
  * follows face_planar_rule; projection and loop orientation read the
  * refined skeleton @p skel (the same as @p view without curved edges). */
 template <geom::CoordType C>
@@ -104,7 +109,7 @@ FaceGeom classify_face(const geom::PolyView<C> &verts,
     }
     bool winding = false;
     for (int a = 0; a < na; a++) {
-      const geom::CdtStatus st = geom::cdt_proj<C>(view, axes[a], tris);
+      const geom::CdtStatus st = geom::triangulate_poly<C>(view, axes[a], tris);
       if (st == geom::CdtStatus::Ok) {
         axis_out = int8_t(axes[a]);
         return FaceGeom::Ok;

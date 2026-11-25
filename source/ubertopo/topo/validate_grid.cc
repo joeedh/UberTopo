@@ -121,7 +121,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
   };
   /* triangle ti of a large face's grid record, in this pass's ids: a curved
    * face's record holds another table's ids, so it is read by index from
-   * this pass's T(g) (the same canonical CDT, so the same order) */
+   * this pass's T(g), which comes in the same order each time */
   auto large_tri = [&](uint32_t g, const FaceGrid::Rec &r, uint32_t ti) -> const Tri * {
     if (!r.curved) {
       return &r.tris[ti];

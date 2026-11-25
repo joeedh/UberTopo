@@ -2,8 +2,9 @@
 
 /* The refined skeleton (plan P4b §4.3, §12).
  *
- * The exact geometric tests (projection, T(f), radial order, contacts,
- * containers, regions, face boxes) read a face as loops of points. A straight
+ * The exact geometric tests (projection, T(f) in face_tess.h, radial order,
+ * contacts, containers, regions, face boxes) read a face as loops of points
+ * (FacePoints, below). A straight
  * edge contributes its end vertices; a curved edge also contributes the
  * interior points of its certified flattening at .g.skeleton_tol, rounded to
  * C. The skeleton lies within skeleton_tol plus rounding of the carrier.
@@ -31,6 +32,7 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/curves/approx.h"
 #include "ubertopo/curves/curve.h"
+#include "ubertopo/geom/predicates.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/curve_geom.h"
 
@@ -219,5 +221,70 @@ litestl::util::Vector<uint32_t, 16> wire_chain(const Complex<C> &k, Skeleton<C> 
   chain.append(vs[1].i);
   return chain;
 }
+
+/** Gathers a face's loops as a geom::PolyView source.
+ *
+ * gather(k, f): the stored vertices, one per coedge (planarity reads these).
+ * gather(k, f, sk): the refined skeleton (plan P4b §4.3): each coedge adds its
+ * start vertex, then its edge's flattening points in the coedge's direction.
+ * ids[i] is point i's skeleton id (a vertex index below sk's vertex count);
+ * owner[i] is the coedge whose run point i belongs to (its start vertex
+ * first). Without curved edges both give the same lists. */
+template <geom::CoordType C> struct FacePoints {
+  litestl::util::Vector<geom::Point<C>, 32> pts;
+  litestl::util::Vector<uint32_t, 8> off;
+  litestl::util::Vector<uint32_t, 32> ids;
+  litestl::util::Vector<uint32_t, 32> owner;
+
+  bool gather(const Complex<C> &k, FaceRef f)
+  {
+    return gather_impl(k, f, nullptr);
+  }
+  bool gather(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
+  {
+    return gather_impl(k, f, &sk);
+  }
+  /** Appends coedge c's run: its start vertex, then (with a skeleton) the
+   * flattening points of its edge in c's direction. */
+  void append_run(const Complex<C> &k, CoedgeRef c, Skeleton<C> *sk)
+  {
+    const VertRef v = k.start_vert(c);
+    pts.append(k.pos(v));
+    ids.append(v.i);
+    owner.append(c.i);
+    if (!sk) {
+      return;
+    }
+    const auto in = sk->interior(k.edge_of(c));
+    const bool fwd = k.sense(c);
+    for (size_t j = 0; j < in.size(); j++) {
+      const uint32_t id = in[fwd ? j : in.size() - 1 - j];
+      pts.append(sk->pos(id));
+      ids.append(id);
+      owner.append(c.i);
+    }
+  }
+
+private:
+  bool gather_impl(const Complex<C> &k, FaceRef f, Skeleton<C> *sk)
+  {
+    pts.clear();
+    off.clear();
+    ids.clear();
+    owner.clear();
+    off.append(0);
+    bool ok = k.for_each_loop(f, [&](LoopRef l) {
+      k.for_each_coedge(l, [&](CoedgeRef c) { append_run(k, c, sk); });
+      off.append(uint32_t(pts.size()));
+    });
+    return ok;
+  }
+
+public:
+  geom::PolyView<C> view() const
+  {
+    return {std::span<const geom::Point<C>>(pts.data(), pts.size()), std::span<const uint32_t>(off.data(), off.size())};
+  }
+};
 
 } // namespace ubertopo::topo

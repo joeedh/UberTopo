@@ -1,6 +1,9 @@
 #pragma once
 
-/* Exact radial order of planar faces about an edge (design 01 §4, plan P2 W5).
+/* Exact radial order of faces about an edge (design 01 §4, plan P2 W5).
+ *
+ * A projected face is on the side of its T(f) triangle at the edge
+ * (projected_third_vertices). A planar face doesn't need its T(f):
  *
  * Half-plane of coedge c of face f at edge e: the side of e's line, within
  * f's plane, that f's interior occupies near e. f's interior lies to the left
@@ -20,10 +23,10 @@
 #include <cstdint>
 
 #include "litestl/util/vector.h"
-#include "ubertopo/geom/cdt/cdt.h"
 #include "ubertopo/geom/predicates.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/face_skeleton.h"
+#include "ubertopo/topo/face_tess.h"
 
 namespace ubertopo::topo {
 
@@ -31,71 +34,6 @@ namespace ubertopo::topo {
 struct FaceFrame {
   int8_t axis = -1;
   int8_t sigma = 0;
-};
-
-/** Gathers a face's loops as a geom::PolyView source.
- *
- * gather(k, f): the stored vertices, one per coedge (planarity reads these).
- * gather(k, f, sk): the refined skeleton (plan P4b §4.3): each coedge adds its
- * start vertex, then its edge's flattening points in the coedge's direction.
- * ids[i] is point i's skeleton id (a vertex index below sk's vertex count);
- * owner[i] is the coedge whose run point i belongs to (its start vertex
- * first). Without curved edges both give the same lists. */
-template <geom::CoordType C> struct FacePoints {
-  litestl::util::Vector<geom::Point<C>, 32> pts;
-  litestl::util::Vector<uint32_t, 8> off;
-  litestl::util::Vector<uint32_t, 32> ids;
-  litestl::util::Vector<uint32_t, 32> owner;
-
-  bool gather(const Complex<C> &k, FaceRef f)
-  {
-    return gather_impl(k, f, nullptr);
-  }
-  bool gather(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
-  {
-    return gather_impl(k, f, &sk);
-  }
-  /** Appends coedge c's run: its start vertex, then (with a skeleton) the
-   * flattening points of its edge in c's direction. */
-  void append_run(const Complex<C> &k, CoedgeRef c, Skeleton<C> *sk)
-  {
-    const VertRef v = k.start_vert(c);
-    pts.append(k.pos(v));
-    ids.append(v.i);
-    owner.append(c.i);
-    if (!sk) {
-      return;
-    }
-    const auto in = sk->interior(k.edge_of(c));
-    const bool fwd = k.sense(c);
-    for (size_t j = 0; j < in.size(); j++) {
-      const uint32_t id = in[fwd ? j : in.size() - 1 - j];
-      pts.append(sk->pos(id));
-      ids.append(id);
-      owner.append(c.i);
-    }
-  }
-
-private:
-  bool gather_impl(const Complex<C> &k, FaceRef f, Skeleton<C> *sk)
-  {
-    pts.clear();
-    off.clear();
-    ids.clear();
-    owner.clear();
-    off.append(0);
-    bool ok = k.for_each_loop(f, [&](LoopRef l) {
-      k.for_each_coedge(l, [&](CoedgeRef c) { append_run(k, c, sk); });
-      off.append(uint32_t(pts.size()));
-    });
-    return ok;
-  }
-
-public:
-  geom::PolyView<C> view() const
-  {
-    return {std::span<const geom::Point<C>>(pts.data(), pts.size()), std::span<const uint32_t>(off.data(), off.size())};
-  }
 };
 
 template <geom::CoordType C> FaceFrame face_frame(const geom::PolyView<C> &v)
@@ -204,23 +142,6 @@ bool coedge_half_plane(const Complex<C> &k, CoedgeRef c, FaceFrame fr, geom::Hal
   return false;
 }
 
-/** The canonical triangulation T(f) of a projected face (amendment A1), in
- * corner indices of FacePoints order (loops from .f.l, coedges from .l.c).
- * False for planar faces or if the face isn't projectable along its axis. */
-template <geom::CoordType C>
-bool face_triangles(const Complex<C> &k, FaceRef f, litestl::util::Vector<geom::Triangle> &out, Skeleton<C> *sk = nullptr)
-{
-  const int axis = k.face_proj_axis(f);
-  if (axis < 0) {
-    return false;
-  }
-  FacePoints<C> fp;
-  if (!(sk ? fp.gather(k, f, *sk) : fp.gather(k, f))) {
-    return false;
-  }
-  return geom::cdt_proj<C>(fp.view(), axis, out) == geom::CdtStatus::Ok;
-}
-
 /** For each coedge of a projected face, the point completing its T(f)
  * triangle: the triangle with the coedge's segment at its edge's vs[0]
  * (coedge_axis: the whole edge when straight) as a front-winding edge.
@@ -229,16 +150,13 @@ template <geom::CoordType C>
 bool projected_third_vertices(const Complex<C> &k,
                               FaceRef f,
                               litestl::util::Vector<std::pair<CoedgeRef, geom::Point<C>>> &out,
-                              Skeleton<C> *sk = nullptr)
+                              Skeleton<C> &sk)
 {
-  const int axis = k.face_proj_axis(f);
-  FacePoints<C> fp;
-  litestl::util::Vector<geom::Triangle> tris;
-  if (axis < 0 || !(sk ? fp.gather(k, f, *sk) : fp.gather(k, f)) ||
-      geom::cdt_proj<C>(fp.view(), axis, tris) != geom::CdtStatus::Ok)
-  {
+  FaceTess<C> tess;
+  if (k.face_proj_axis(f) < 0 || !tess.build(k, f, sk)) {
     return false;
   }
+  const FacePoints<C> &fp = tess.points();
   /* the successor of each point within its loop */
   const uint32_t n = uint32_t(fp.pts.size());
   litestl::util::Vector<uint32_t, 32> next;
@@ -265,7 +183,7 @@ bool projected_third_vertices(const Complex<C> &k,
       }
     }
     const uint32_t b = next[a];
-    for (const geom::Triangle &t : tris) {
+    for (const geom::Triangle &t : tess.triangles()) {
       for (int j = 0; j < 3; j++) {
         if (t[j] == a && t[(j + 1) % 3] == b) {
           out.append({c, fp.pts[t[(j + 2) % 3]]});
@@ -279,7 +197,7 @@ bool projected_third_vertices(const Complex<C> &k,
 
 /** Sorts the coedges of edge @p e (given in any order) counter-clockwise about
  * vs[0] -> vs[1]. @p half_plane_of(CoedgeRef, HalfPlane &) -> bool gives each
- * coedge's half-plane (planar rule or T(f) triangle). Returns false if a
+ * coedge's half-plane (the planar rule, or a projected face's T(f) triangle). Returns false if a
  * half-plane can't be formed; *tie is set if two angles are exactly equal. */
 template <geom::CoordType C, typename HalfPlaneOf>
 bool radial_order(const Complex<C> &k,

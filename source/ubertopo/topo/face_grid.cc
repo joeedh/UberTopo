@@ -5,7 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
-#include "ubertopo/topo/validate_detail.h"
+#include "ubertopo/topo/face_skeleton.h"
+#include "ubertopo/topo/face_tess.h"
 
 namespace ubertopo::topo {
 
@@ -130,29 +131,15 @@ template <geom::CoordType C> void FaceGrid::update_face(const Complex<C> &k, uin
   };
   bool by_tris = false;
   if (cell_count(r.box) > kLargeCells) {
-    ValidationReport dummy;
-    util::Vector<std::array<uint32_t, 3>> tris;
-    if (vdetail::face_checks_and_tris<C>(k, f, false, dummy, tris, sk)) {
+    FaceTess<C> tess;
+    if (tess.build(k, FaceRef(f), sk)) {
       by_tris = true;
-      /* front orientation: as face_fan (T(f) as given for projected faces;
-       * the outer loop's orientation for planar ones) */
-      if (k.face_proj_axis(FaceRef(f)) < 0) {
-        FacePoints<C> fp;
-        fp.gather(k, FaceRef(f), sk);
-        const int axis = vdetail::face_axis<C>(k, FaceRef(f), fp.view());
-        const int front = geom::face_front_sign<C>(fp.view(), axis);
-        for (auto &t : tris) {
-          const int o = geom::orient2d_proj<C>(sk.pos(t[0]), sk.pos(t[1]), sk.pos(t[2]), axis);
-          if (o != 0 && o != front) {
-            std::swap(t[1], t[2]);
-          }
-        }
-      }
-      for (uint32_t i = 0; i < uint32_t(tris.size()); i++) {
-        const Box tb = points_box<C>(sk, std::span<const uint32_t>(tris[i].data(), 3));
-        r.tris.append(tris[i]);
+      for (const geom::Triangle &x : tess.triangles()) {
+        const geom::Triangle t = tess.ids(x);
+        const Box tb = points_box<C>(sk, std::span<const uint32_t>(t.data(), 3));
+        add_cells(tb, Entry{f, uint32_t(r.tris.size()), Kind::FaceTri});
+        r.tris.append(t);
         r.tri_boxes.append(tb);
-        add_cells(tb, Entry{f, i, Kind::FaceTri});
       }
     }
   }

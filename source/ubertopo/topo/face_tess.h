@@ -1,0 +1,110 @@
+#pragma once
+
+/* T(f): the triangulation of a face (plan 2026-11-24-bvh W3, §4.2; DEC-020).
+ *
+ * This is the only place that makes T(f), for planar and projected faces
+ * alike. Radial order and the geometry of projected faces depend on it, so
+ * topo owns it. Others may keep copies (FrozenCaches, FaceGrid), but don't
+ * make their own.
+ *
+ * T(f) triangulates the face's refined skeleton (face_skeleton.h), so it is
+ * a piecewise linear surface with the same boundary as its neighbours'. It
+ * isn't a render mesh: it doesn't follow curved carriers or a tolerance, and
+ * its triangles can be as thin as the face's corners make them.
+ *
+ * Contract, if build() is true:
+ *  - the triangles have disjoint interiors and cover exactly the face;
+ *  - none is degenerate, and all wind with the face's front;
+ *  - along an edge they match those of the other faces on it;
+ *  - as a set of point triples they depend only on the face's points and
+ *    loops. Corner indices and their order follow FacePoints, so they depend
+ *    on the loop heads.
+ * If the face has no such triangulation (a loop crosses or touches itself or
+ * another one), build() is false and there are no triangles. The builder
+ * accepts some such faces, and validate(Global) reports them. */
+
+#include <cstdint>
+#include <span>
+
+#include "litestl/util/vector.h"
+#include "ubertopo/geom/cdt/cdt.h"
+#include "ubertopo/geom/predicates.h"
+#include "ubertopo/topo/complex.h"
+#include "ubertopo/topo/face_skeleton.h"
+
+namespace ubertopo::topo {
+
+/** The axis along which a planar face is triangulated: the canonical dominant
+ * one, else (if the face is degenerate in that projection: a sliver, and
+ * rounding in the choice) the first in which it isn't. -1 if there is none. */
+template <geom::CoordType C> int planar_tess_axis(const geom::PolyView<C> &v)
+{
+  const int dom = geom::project_axis_canonical<C>(v);
+  if (dom >= 0 && geom::face_front_sign<C>(v, dom) != 0) {
+    return dom;
+  }
+  for (int axis = 0; axis < 3; axis++) {
+    if (axis != dom && geom::face_front_sign<C>(v, axis) != 0) {
+      return axis;
+    }
+  }
+  return -1;
+}
+
+/** T(f) of one face (see the header comment). Reusable: build() again for
+ * another face keeps the memory. */
+template <geom::CoordType C> class FaceTess {
+public:
+  /** False, with no triangles, if face @p f doesn't triangulate. points() is
+   * valid either way, and so is axis(). Only reads @p sk once it is warm. */
+  bool build(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
+  {
+    tris_.clear();
+    axis_ = -1;
+    if (!pts_.gather(k, f, sk)) {
+      return false;
+    }
+    const geom::PolyView<C> v = pts_.view();
+    axis_ = k.face_proj_axis(f);
+    if (axis_ < 0) {
+      axis_ = planar_tess_axis<C>(v);
+    }
+    if (axis_ < 0 || axis_ > 2) {
+      return false;
+    }
+    return geom::triangulate_poly<C>(v, axis_, tris_) == geom::CdtStatus::Ok;
+  }
+
+  /** Corner indices into points(). */
+  std::span<const geom::Triangle> triangles() const
+  {
+    return std::span<const geom::Triangle>(tris_.data(), tris_.size());
+  }
+  const FacePoints<C> &points() const
+  {
+    return pts_;
+  }
+  const geom::Point<C> &corner(const geom::Triangle &t, int i) const
+  {
+    return pts_.pts[t[i]];
+  }
+  /** Triangle @p t as skeleton ids (vertex indices, if the face has no curved
+   * edge), valid with the Skeleton given to build(). */
+  geom::Triangle ids(const geom::Triangle &t) const
+  {
+    return {pts_.ids[t[0]], pts_.ids[t[1]], pts_.ids[t[2]]};
+  }
+  /** The axis along which the face is projected: the stored one of a
+   * projected face, else planar_tess_axis. -1: the face is degenerate. */
+  int axis() const
+  {
+    return axis_;
+  }
+
+private:
+  FacePoints<C> pts_;
+  litestl::util::Vector<geom::Triangle> tris_;
+  int axis_ = -1;
+};
+
+} // namespace ubertopo::topo

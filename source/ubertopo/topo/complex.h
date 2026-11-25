@@ -56,7 +56,8 @@ struct FrozenCaches {
   /* inclusions: container -> (index << 1) | is_edge, ascending */
   litestl::util::Vector<uint32_t> face_incl_off, face_incl;
   litestl::util::Vector<uint32_t> region_incl_off, region_incl;
-  /* T(f) of projected faces: local corner indices; tri_off per face */
+  /* copies of the projected faces' T(f) (face_tess.h): corner indices in
+   * FacePoints order; tri_off per face. None for planar faces. */
   litestl::util::Vector<uint32_t> tri_off;
   litestl::util::Vector<std::array<uint32_t, 3>> tris;
 };

@@ -98,7 +98,30 @@ template <geom::CoordType C> void test_large_faces_and_wires()
     UT_CHECK(r != nullptr);
     if (r && r->tris.size()) {
       large++;
-      UT_CHECK(r->tris.size() == r->tri_boxes.size());
+      UT_CHECK(r->tris.size() == 2 && r->tri_boxes.size() == 2);
+      /* each triangle, with the box of its corners, is entered under its
+       * index everywhere in that box */
+      for (int t = 0; t < r->tris.size() && t < r->tri_boxes.size(); t++) {
+        FaceGrid::Box b{{INFINITY, INFINITY, INFINITY}, {-INFINITY, -INFINITY, -INFINITY}};
+        for (const uint32_t v : r->tris[t]) {
+          const auto p = geom::to_double3<C>(fx.k.pos(VertRef(v)));
+          std::set<uint32_t> at;
+          g.query({{p[0], p[1], p[2]}, {p[0], p[1], p[2]}}, [&](const FaceGrid::Entry &x) {
+            if (x.elem == f) {
+              UT_CHECK(x.kind == FaceGrid::Kind::FaceTri && int(x.tri) < r->tris.size());
+              at.insert(x.tri);
+            }
+          });
+          UT_CHECK(at.count(uint32_t(t)));
+          for (int i = 0; i < 3; i++) {
+            b.lo[i] = std::min(b.lo[i], p[i]);
+            b.hi[i] = std::max(b.hi[i], p[i]);
+          }
+        }
+        for (int i = 0; i < 3; i++) {
+          UT_CHECK(b.lo[i] == r->tri_boxes[t].lo[i] && b.hi[i] == r->tri_boxes[t].hi[i]);
+        }
+      }
     }
   });
   UT_CHECK(large == 6);

@@ -5,6 +5,7 @@
 
 #include "litestl/util/map.h"
 #include "ubertopo/topo/face_geom.h"
+#include "ubertopo/topo/face_tess.h"
 #include "ubertopo/topo/radial.h"
 
 namespace ubertopo::csg {
@@ -27,7 +28,7 @@ struct Reader {
   bool mirrored;
   topo::Skeleton<Lattice> sk;
   topo::FacePoints<Lattice> fp;
-  litestl::util::Vector<geom::Triangle> tris;
+  topo::FaceTess<Lattice> tess;
   litestl::util::Map<uint64_t, uint32_t> edge_of; /* by point pair, within the leaf */
 
   Reader(Input &in_, const Operand &op, uint32_t leaf_)
@@ -171,29 +172,31 @@ struct Reader {
       in.polygons.append(std::move(g));
       return CsgCode::Ok;
     }
-    tris.clear();
-    if (!topo::face_triangles<Lattice>(k, f, tris, &sk) || tris.size() == 0) {
+    /* a projected face: its T(f), in corners of tess.points(), which are
+     * fp's (the same gather). A planar face whose points aren't is refused. */
+    if (k.face_proj_axis(f) < 0 || !tess.build(k, f, sk) || tess.triangles().empty()) {
       return CsgCode::BadOperand;
     }
+    const topo::FacePoints<Lattice> &tp = tess.points();
     Outline o;
     o.first = uint32_t(in.polygons.size());
-    o.count = uint32_t(tris.size());
+    o.count = uint32_t(tess.triangles().size());
     o.off.append(0);
-    for (uint32_t l = 0; l + 1 < fp.off.size(); l++) {
-      const uint32_t b = fp.off[int(l)], n = fp.off[int(l) + 1] - b;
+    for (uint32_t l = 0; l + 1 < tp.off.size(); l++) {
+      const uint32_t b = tp.off[int(l)], n = tp.off[int(l) + 1] - b;
       for (uint32_t i = 0; i < n; i++) {
-        o.pts.append(point(fp.pts[int(b + (mirrored ? n - 1 - i : i))]));
+        o.pts.append(point(tp.pts[int(b + (mirrored ? n - 1 - i : i))]));
       }
       o.off.append(uint32_t(o.pts.size()));
     }
     g.outline = uint32_t(in.outlines.size());
     in.outlines.append(std::move(o));
-    for (const geom::Triangle &t : tris) {
+    for (const geom::Triangle &t : tess.triangles()) {
       Polygon h = g;
       h.whole = false;
       h.off.append(0);
       add_loop(h, 3, [&](uint32_t i) { return t[int(i)]; }, true);
-      if (!finish(h, fp.pts[int(t[0])], fp.pts[int(t[1])], fp.pts[int(t[2])])) {
+      if (!finish(h, tp.pts[int(t[0])], tp.pts[int(t[1])], tp.pts[int(t[2])])) {
         return CsgCode::BadOperand;
       }
       in.polygons.append(std::move(h));

@@ -822,6 +822,27 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   - OI-P4b-6: no inversion queries;
   - OI-P4b-7: a planar face's curved carriers aren't checked against its plane.
 
+## DEC-020 — Face BVH and region queries: who owns T(f), what the tree may hold
+
+- **Date:** 2026-11-24. The plan is [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md),
+  whose D1–D4 these are.
+- **Owner decisions:**
+  - **What isn't a tessellation isn't presented as one** in the API (D4). `topo` owns
+    `T(f)`, for every face, since radial order and the geometry of projected faces depend
+    on it. DEC-014 defined it for projected faces only.
+  - **Loop fans** of planar faces are signed chains: good for sums (volume, winding), wrong
+    for "is this point on the face" and "a point inside the face". Code that uses them
+    exposes no triangles.
+  - **Results may change** where fans gave wrong ones (D3): false `TouchingShell` errors,
+    shells in the wrong region, and points off a face accepted as on it.
+  - **The box tree lives in UberTopo** (`spatial/`), not in litestl (D1).
+  - **Incremental updates and treelets** are decided from measurements of the static tree
+    (D2).
+  - **Precedence between overlapping bodies** is provided by the client.
+  - **`FaceGrid` is kept.** Whether the tree replaces it is decided later.
+- **Implemented so far:** plan W0–W3. `FaceTess` (`topo/face_tess.h`) is the only producer
+  of `T(f)`; `geom/segment_tri.h` has crossings without degenerate cases.
+
 ---
 
 ## DEC-021 — `connect_loops`: a cut through holes is one primitive

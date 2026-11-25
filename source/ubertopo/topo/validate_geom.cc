@@ -72,7 +72,7 @@ void validate_embedding(const Complex<C> &k, ValidationReport &rep, const Valida
         rep.add(VC::ProjectionNotAllowed, ElemKind::Face, f);
       }
       util::Vector<geom::Triangle> t;
-      if (pa <= 2 && geom::cdt_proj<C>(v, pa, t) != geom::CdtStatus::Ok) {
+      if (pa <= 2 && geom::triangulate_poly<C>(v, pa, t) != geom::CdtStatus::Ok) {
         rep.add(VC::NotProjectable, ElemKind::Face, f);
       }
       return;
@@ -106,7 +106,8 @@ void validate_embedding(const Complex<C> &k, ValidationReport &rep, const Valida
   if (!rep.ok()) {
     return;
   }
-  /* planar frames and T(f) third vertices, computed on first use (a filter
+  /* planar frames, and the third vertices of projected faces' T(f), computed
+   * on first use (a filter
    * needs them only for the faces around the listed edges and containers) */
   auto frame_of = [&](uint32_t f) -> const FaceFrame & {
     auto it = frames.find(f);
@@ -126,7 +127,7 @@ void validate_embedding(const Complex<C> &k, ValidationReport &rep, const Valida
       if (!third_done.count(f.i)) {
         third_done[f.i] = true;
         util::Vector<std::pair<CoedgeRef, geom::Point<C>>> th;
-        projected_third_vertices<C>(k, f, th, &sk);
+        projected_third_vertices<C>(k, f, th, sk);
         for (auto &x : th) {
           third[x.first.i] = x.second;
         }
@@ -178,24 +179,21 @@ void validate_embedding(const Complex<C> &k, ValidationReport &rep, const Valida
   auto point_in_container = [&](const geom::Point<C> &p, ident::ContainerRef cr) {
     if (cr.kind() == ident::ContainerKind::Face) {
       const FaceRef f = cr.as_face();
-      FacePoints<C> fv, fp;
-      fv.gather(k, f);
-      fp.gather(k, f, sk);
-      const auto v = fp.view();
-      const int pa = k.face_proj_axis(f);
-      if (pa >= 0) {
-        util::Vector<geom::Triangle> t;
-        if (geom::cdt_proj<C>(v, pa, t) != geom::CdtStatus::Ok) {
-          return false;
-        }
-        for (auto &x : t) {
-          const auto &a = fp.pts[x[0]], &b = fp.pts[x[1]], &c = fp.pts[x[2]];
+      if (k.face_proj_axis(f) >= 0) {
+        FaceTess<C> tess;
+        tess.build(k, f, sk); /* no triangles if it fails */
+        for (const geom::Triangle &x : tess.triangles()) {
+          const auto &a = tess.corner(x, 0), &b = tess.corner(x, 1), &c = tess.corner(x, 2);
           if (geom::vol3<C>(a, b, c, p) == 0 && in_closed_triangle<C>(p, a, b, c)) {
             return true;
           }
         }
         return false;
       }
+      FacePoints<C> fv, fp;
+      fv.gather(k, f);
+      fp.gather(k, f, sk);
+      const auto v = fp.view();
       const auto &q = fv.pts; /* stored vertices: the skeleton is only near the plane */
       /* coplanar with the face, and inside or on it in projection */
       for (size_t i = 2; i < q.size(); i++) {
@@ -250,11 +248,11 @@ struct Shared {
   }
 };
 
-/* T(f) of every face for the intersection test (planar: CDT in its dominant
- * projection; projected: along the stored axis), as vertex-index triples. */
+/* a face for the intersection test: its T(f) (face_tess.h), corners and
+ * boundary, all in skeleton ids */
 template <geom::CoordType C> struct FaceMesh {
-  util::Vector<std::array<uint32_t, 3>> tris; /* vertex indices */
-  util::Vector<uint32_t, 16> verts;           /* sorted */
+  util::Vector<std::array<uint32_t, 3>> tris;
+  util::Vector<uint32_t, 16> verts; /* sorted */
   util::Vector<std::pair<uint32_t, uint32_t>, 16> edges; /* boundary edges, sorted */
   /* per triangle: lo xyz, hi xyz of its corners in to_double3. The rounding
    * is monotone, so a contact's closed boxes still overlap after it */
@@ -296,7 +294,7 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
   for (uint32_t f = 0; f < F; f++) {
     built[f] = 0;
   }
-  /* loop checks (with checks set) and the triangulation of face f */
+  /* loop checks (with checks set) and T(f) of face f */
   auto build = [&](uint32_t f, bool checks) -> bool {
       FaceMesh<C> &fm = mesh[f];
       if (!vdetail::face_checks_and_tris<C>(k, f, checks, rep, fm.tris, sk)) {

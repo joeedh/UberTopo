@@ -9,7 +9,7 @@
  *    k) covers [i, i + 1) * cell() on each axis. The size stays fixed until
  *    the next build().
  *  - A face spanning more than kLargeCells cells is entered by the boxes of
- *    its T(f) triangles (kept in its record, front-oriented), so a contact
+ *    its T(f) triangles (a copy of face_tess.h's, in its record), so a contact
  *    test or a ray touches only the nearby triangles; other faces by their
  *    box.
  *  - A wire is entered along its segment, piece by piece.
@@ -68,11 +68,11 @@ public:
   struct Rec {
     Box box{};
     litestl::util::Vector<CellKey, 8> cells;                  /* sorted, unique */
-    litestl::util::Vector<std::array<uint32_t, 3>, 4> tris;   /* large faces: T(f), front-oriented */
+    litestl::util::Vector<std::array<uint32_t, 3>, 4> tris;   /* large faces: a copy of T(f), in skeleton ids */
     litestl::util::Vector<Box, 4> tri_boxes;
     /* the face (or wire) had a curved edge when entered: its tris hold
      * skeleton ids of that build's table, valid only by triangle index
-     * (the canonical CDT gives the same order); plan P4b §12 */
+     * (T(f) comes in the same order each time); plan P4b §12 */
     bool curved = false;
   };
 

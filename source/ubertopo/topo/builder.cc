@@ -306,7 +306,7 @@ template <geom::CoordType C> bool Builder<C>::build(Complex<C> &out, BuildReport
   for (uint32_t f = 0; f < F; f++) {
     f_axis[f] = -1;
   }
-  util::Vector<util::Vector<geom::Triangle>> f_tris; /* T(f) of projected faces */
+  util::Vector<util::Vector<geom::Triangle>> f_tris; /* projected faces: classify_face's triangles, which are T(f) */
   f_tris.resize(F);
   task::parallel_for_chunks(litestl::util::IndexRange(0, int(F)), 256, [&](int, litestl::util::IndexRange r) {
     util::Vector<uint64_t, 64> vv;

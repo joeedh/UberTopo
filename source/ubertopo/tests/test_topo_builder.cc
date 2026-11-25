@@ -480,8 +480,9 @@ template <geom::CoordType C> static void test_projectable_faces()
     const int ax = k.face_proj_axis(FaceRef(f));
     if (ax >= 0) {
       flagged++;
-      litestl::util::Vector<geom::Triangle> tris;
-      UT_CHECK(face_triangles<C>(k, FaceRef(f), tris) && tris.size() == 2);
+      Skeleton<C> sk(k);
+      FaceTess<C> tess;
+      UT_CHECK(tess.build(k, FaceRef(f), sk) && tess.triangles().size() == 2);
     }
   }
   UT_CHECK(flagged == 1);
@@ -589,7 +590,8 @@ template <geom::CoordType C> static void test_projected_fan()
       bool ok;
       if (k.face_proj_axis(f) >= 0) {
         litestl::util::Vector<std::pair<CoedgeRef, geom::Point<C>>> th;
-        ok = projected_third_vertices<C>(k, f, th);
+        Skeleton<C> sk(k);
+        ok = projected_third_vertices<C>(k, f, th, sk);
         for (auto &x : th) {
           if (x.first == cc) {
             h.q = x.second;

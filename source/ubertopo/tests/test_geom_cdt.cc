@@ -586,8 +586,69 @@ template <CoordType C> static void test_performance()
   }
 }
 
+/* triangulate_poly is cdt_proj bit for bit: status, triangles, order. Mostly
+ * triangles and quads, which have the shortcut: convex, cocircular, concave,
+ * crossing, with collinear and equal corners, either way round. */
+template <CoordType C> static void test_triangulate_poly()
+{
+  SplitMix64 r(57);
+  int bad = 0, ok = 0, quads = 0, cocircular = 0, rejected = 0;
+  const UV circle[12] = {{25, 0}, {24, 7}, {7, 24}, {0, 25}, {-7, 24}, {-24, 7}, {-25, 0}, {-24, -7}, {-7, -24}, {0, -25}, {7, -24}, {24, -7}};
+  for (int it = 0; it < 60000; it++) {
+    Case c;
+    c.axis = int(r.below(3));
+    std::vector<UV> l;
+    const int mode = int(r.below(6));
+    const size_t n = r.below(4) ? 4 : (r.below(3) ? 3 : 5);
+    if (mode == 0) { /* on a circle */
+      std::set<int> s;
+      while (s.size() < n) {
+        s.insert(int(r.below(12)));
+      }
+      for (const int i : s) {
+        l.push_back(circle[i]);
+      }
+    }
+    else if (mode == 1) { /* a rectangle (or its corner) */
+      const int64_t x = r.range(-50, 50), y = r.range(-50, 50), w = r.range(1, 20), h = r.range(1, 20);
+      l = {{x, y}, {x + w, y}, {x + w, y + h}, {x, y + h}};
+      l.resize(std::min<size_t>(n, 4));
+    }
+    else { /* a small grid (often degenerate), or a large one */
+      const int64_t m = mode == 2 ? 2 : mode == 3 ? 4 : mode == 4 ? 1000 : (int64_t(1) << 25);
+      for (size_t i = 0; i < n; i++) {
+        l.push_back({r.range(-m, m), r.range(-m, m)});
+      }
+    }
+    std::rotate(l.begin(), l.begin() + long(r.below(l.size())), l.end());
+    if (r.below(2)) {
+      reverse_loop(l);
+    }
+    c.loops.push_back(l);
+    for (size_t i = 0; i < l.size(); i++) {
+      c.heights.push_back(r.range(-9, 9));
+    }
+    const Built<C> b = build<C>(c);
+    litestl::util::Vector<Triangle> want, got;
+    got.append(Triangle{7, 7, 7}); /* must be cleared */
+    const CdtStatus sw = cdt_proj<C>(b.view(), c.axis, want), sg = triangulate_poly<C>(b.view(), c.axis, got);
+    bool same = sw == sg && want.size() == got.size();
+    for (size_t i = 0; same && i < size_t(want.size()); i++) {
+      same = want[i] == got[i];
+    }
+    bad += !same;
+    ok += sw == CdtStatus::Ok;
+    rejected += sw != CdtStatus::Ok;
+    quads += sw == CdtStatus::Ok && l.size() == 4;
+    cocircular += sw == CdtStatus::Ok && l.size() == 4 && mode <= 1;
+  }
+  UT_CHECK(bad == 0);
+  UT_CHECK(ok > 20000 && quads > 10000 && cocircular > 5000 && rejected > 5000);
+}
+
 template <CoordType C> static void run_all()
 {
+  test_triangulate_poly<C>();
   test_random_polygons<C>();
   test_cocircular_grids<C>();
   test_rejections<C>();

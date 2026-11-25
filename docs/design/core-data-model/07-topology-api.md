@@ -15,7 +15,7 @@
 |---|---|---|---|
 | `source/ubertopo/geom/` | `ubertopo_geom` | header-only | `coord.h` (`Lattice`, `CoordTraits`, concepts, `TileFrame`), `predicates.h` (derived exact predicates), `segment_tri.h` (perturbed segment–triangle crossings), `cdt/` (canonical exact CDT) |
 | `source/ubertopo/ident/` | `ubertopo_ident` | header-only | `id.h` (`PersistentId`, domain tags, derivations), `ref.h` (`Ref`, `Handle`, `ContainerRef`) |
-| `source/ubertopo/topo/` | `ubertopo_topo` | static | `types.h`, `schema.h/.cc`, `domain.h`, `complex.h`, `radial.h`, `builder.h/.cc`, `regions.h/.cc`, `validate.h/.cc`, `validate_geom.cc`, `remap.h`, `freeze.h/.cc`, `io.h/.cc` |
+| `source/ubertopo/topo/` | `ubertopo_topo` | static | `types.h`, `schema.h/.cc`, `domain.h`, `complex.h`, `face_skeleton.h`, `face_tess.h` (T(f)), `radial.h`, `builder.h/.cc`, `regions.h/.cc`, `validate.h/.cc`, `validate_geom.cc`, `remap.h`, `freeze.h/.cc`, `io.h/.cc` |
 | `source/ubertopo/tests/gen/` | (tests) | header-only | `buildings.h`: generators with ground-truth region labels |
 
 - **Includes.** `source/` is the include root: `#include "ubertopo/topo/complex.h"`.
@@ -91,9 +91,11 @@ All of these are exact, written once over `CoordType`, and take point spans (nev
 
 ### 3.1 Canonical CDT (`geom/cdt/`, amendment A1)
 
-`cdt_proj(PolyView, axis, out)` returns `Ok`, `NotProjectable` or `HoleOrientation`.
-On success it outputs the exact constrained Delaunay triangulation of the face in the
-projection along `axis`.
+`triangulate_poly(PolyView, axis, out)` returns `Ok`, `NotProjectable` or
+`HoleOrientation`. On success it outputs the exact constrained Delaunay triangulation of
+the polygon in the projection along `axis`. It is `cdt_proj` with a shortcut for triangles
+and strictly convex quads, and its results equal `cdt_proj`'s bit for bit. A face's
+triangles come from `FaceTess` (§7.1), which calls it.
 
 - **Uniqueness.** Cocircular ties are broken by Simulation of Simplicity with
   lexicographic ranks. The result depends only on the projected points and the loop
@@ -183,7 +185,7 @@ allocated, freed or permuted together.
   - vertex → edges;
   - shell → face sides;
   - face and region inclusions;
-  - `T(f)` of projected faces.
+  - copies of the projected faces' `T(f)` (§7.1). Planar faces have none here.
 
 ## 7. Radial order (`topo/radial.h`)
 
@@ -193,12 +195,38 @@ allocated, freed or permuted together.
 - **`radial_order(k, e, coedges, half_plane_of, out, tie)`:**
   - takes a per-coedge half-plane provider: the planar rule, or for projected faces the
     third vertex of the coedge's `T(f)` triangle with `s = +1`
-    (`projected_third_vertices`, `face_triangles`);
+    (`projected_third_vertices`);
   - sorts counter-clockwise about `vs[0]→vs[1]`, starting at the coedge whose face has
     the smallest ID;
   - exactly equal angles are tie-broken by face ID and reported.
 - **Verification.** The wedge rule and this order are checked against each other by
   invariant W on real models (`test_topo_validate`).
+
+### 7.1 The triangles of a face (`topo/face_tess.h`)
+
+`FaceTess<C>::build(k, f, sk)` makes `T(f)`, the triangulation of a face's refined skeleton
+(§17), for planar and projected faces alike (DEC-020). It is the only place that does.
+
+- **Contract.** If `build` is true:
+  - the triangles have disjoint interiors and cover exactly the face;
+  - none is degenerate, and all wind with the face's front;
+  - along an edge they match those of the other faces on it;
+  - as a set of point triples they depend only on the points and loops. Corner indices
+    and order follow `FacePoints`, so they depend on the loop heads.
+- **Otherwise `build` is false** and there are no triangles: a loop crosses or touches
+  itself or another one. The builder accepts some such planar faces, and
+  `validate(Global)` reports them.
+- **Axis.** The stored one of a projected face. For a planar face, `project_axis_canonical`,
+  or the first other axis if the face is degenerate along that one, which rounding can do
+  to slivers.
+- **Who calls `triangulate_poly` directly:** only code that asks whether a polygon
+  triangulates, namely `classify_face` (before there is a face) and the validator's
+  `NotProjectable`. The builder uses `classify_face`'s triangles as `T(f)`, which they are.
+- **Copies** are kept by `FrozenCaches` and `FaceGrid` (large faces).
+- **Not a render mesh.** `T(f)` follows neither curved carriers nor a tolerance.
+- **Not yet:** region building and container checks still sum over loop fans of planar
+  faces (`FaceTriangles`, `face_fan`), which aren't tessellations. The plan
+  [2026-11-24-bvh](../../plans/2026-11-24-bvh.md) (W4) replaces them.
 
 ## 8. Builder (`topo/builder.h`)
 
@@ -520,7 +548,8 @@ and both are redone by running them again.
 - **Winning hints** are rebuilt, in O(F), by the first embed into a region after
   `.fs.hint` or `.f.region` changed (the cache remembers their version stamps).
 - **Grid cells** are the smallest power of two at least the median face-box extent.
-- **Large faces** spanning more than 64 cells are entered by their T(f) triangles.
+- **Large faces** spanning more than 64 cells are entered by a copy of their T(f)
+  triangles (§7.1).
 - **Wires** are entered along their segment.
 
 **Filtered validation:**

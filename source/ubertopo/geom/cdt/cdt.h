@@ -3,6 +3,10 @@
 /* Canonical exact constrained Delaunay triangulation of a polygon with holes
  * in an axis-aligned projection (plan P2 amendment A1 §12.2).
  *
+ * triangulate_poly is the entry point; cdt_proj is the same without its
+ * shortcuts for triangles and quads. The triangles of a face of a complex
+ * come from topo/face_tess.h, which owns T(f).
+ *
  * The result depends only on the projected point set and the loop edges:
  * cocircular ties are broken by Simulation of Simplicity with lexicographic
  * ranks, so it is unique, independent of insertion order, loop heads and loop
@@ -200,6 +204,65 @@ CdtStatus cdt_proj_ordered(const PolyView<C> &f,
 template <CoordType C> CdtStatus cdt_proj(const PolyView<C> &f, int axis, litestl::util::Vector<Triangle> &out)
 {
   return cdt::detail::cdt_proj_ordered<C>(f, axis, {}, {}, out);
+}
+
+namespace cdt::detail {
+
+/* The CDT of a single loop that is a triangle or a strictly convex quad in
+ * projection; false (nothing decided) for anything else. */
+template <CoordType C> bool convex_shortcut(const PolyView<C> &f, int axis, util::Vector<Triangle> &out)
+{
+  const uint32_t n = uint32_t(f.pts.size());
+  if (f.loop_count() != 1 || (n != 3 && n != 4)) {
+    return false;
+  }
+  const auto &p = f.pts;
+  const int s = orient2d_proj<C>(p[0], p[1], p[2], axis);
+  if (s == 0) {
+    return false;
+  }
+  if (n == 3) {
+    out.append(Triangle{0, 1, 2});
+    return true;
+  }
+  /* four strict turns of one sign make one revolution, so the loop is simple
+   * and convex. (With five corners, a pentagram has that too.) */
+  for (uint32_t i = 1; i < 4; i++) {
+    if (orient2d_proj<C>(p[i], p[(i + 1) % 4], p[(i + 2) % 4], axis) != s) {
+      return false;
+    }
+  }
+  /* the Delaunay diagonal, ties by the same ranks as the general CDT */
+  uint64_t rank[4];
+  for (uint32_t i = 0; i < 4; i++) {
+    rank[i] = 0;
+    for (uint32_t j = 0; j < 4; j++) {
+      rank[i] += lex_compare_proj<C>(p[j], p[i], axis) < 0;
+    }
+  }
+  const uint32_t b = s > 0 ? 1 : 2, c = s > 0 ? 2 : 1; /* (0, b, c) counter-clockwise */
+  if (incircle_sos_proj<C>(p[0], p[b], p[c], p[3], rank[0], rank[b], rank[c], rank[3], axis) > 0) {
+    out.append(Triangle{0, 1, 3});
+    out.append(Triangle{1, 2, 3});
+  }
+  else {
+    out.append(Triangle{0, 1, 2});
+    out.append(Triangle{0, 2, 3});
+  }
+  return true;
+}
+
+} // namespace cdt::detail
+
+/** cdt_proj, with the same result bit for bit, without building a
+ * triangulation for the faces that are triangles or convex quads. */
+template <CoordType C> CdtStatus triangulate_poly(const PolyView<C> &f, int axis, litestl::util::Vector<Triangle> &out)
+{
+  out.clear();
+  if (cdt::detail::convex_shortcut<C>(f, axis, out)) {
+    return CdtStatus::Ok;
+  }
+  return cdt_proj<C>(f, axis, out);
 }
 
 } // namespace ubertopo::geom

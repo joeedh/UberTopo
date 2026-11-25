@@ -125,7 +125,10 @@ Tessellation                          produced by consumers, not stored in pools
   `BSplineCurve{source: GeomRef, range, max_error, param_map}`.
 - They are **derived**. They can be dropped and regenerated deterministically.
 
-**Tessellation.** Tessellation is a consumer product with its own design later. Shared
+**Tessellation.** Tessellation is a consumer product with its own design later. It isn't
+`T(f)` ([07 §7.1](07-topology-api.md#71-the-triangles-of-a-face-topoface_tessh)), which `topo`
+owns: `T(f)` triangulates a face's skeleton at a fixed tolerance for the exact tests, while
+this one follows the carriers at a consumer's tolerance and LOD. Shared
 edges are discretised once, so adjacent faces get crack-free tessellations.
 
 ## 4. Initial kinds

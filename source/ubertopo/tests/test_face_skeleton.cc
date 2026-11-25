@@ -1,12 +1,13 @@
 /* The refined skeleton (plan P4b §4.3, §12, W2): FacePoints over a Skeleton,
  * points and segments shared between faces, opposite-sense coedges, numbering
- * independent of insertion order, radial order about a curved edge, and
- * SkeletonDegenerate. */
+ * independent of insertion order, radial order about a curved edge, T(f) of
+ * faces with curved edges, and SkeletonDegenerate. */
 
 #include <vector>
 
 #include "support/curve_fixture.h"
 #include "support/edit_fixture.h"
+#include "support/tess_check.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/radial.h"
 #include "ubertopo/topo/validate.h"
@@ -133,6 +134,7 @@ template <geom::CoordType C> void test_shared()
   UT_CHECK(fin.make(fx, ed));
   EXPECT_EDIT(ed, set_arc(ed, fin.e, -0.3), EditCode::Ok);
   UT_CHECK(fx.valid());
+  UT_CHECK(test::check_tess(fx.k) == 0);
   Skeleton<C> sk(fx.k);
   const auto in = sk.interior(fin.e);
   UT_CHECK(in.size() > 2);
@@ -511,6 +513,7 @@ template <geom::CoordType C> void test_d_face()
   UT_CHECK(ed.commit() == EditCode::Ok);
   EXPECT_EDIT(ed, ed.rebuild_regions(), EditCode::Ok);
   UT_CHECK(fx.valid());
+  UT_CHECK(test::check_tess(fx.k) == 0);
 }
 
 /* an island imprint takes inclusions by the cycle's skeleton: a vertex in

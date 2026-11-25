@@ -326,7 +326,7 @@ anti-pattern here.
 | Free slots | Freelist + freemap (Sculptcore `ElemData`); indices stable until freed | None: dense and compacted |
 | Element order | Allocation order (`alloc_near` locality hint) | Morton order on the centroid within the tile; coedges of a loop contiguous |
 | Disk and radial links | Maintained | Maintained. The disk links are also kept in frozen mode for simplicity (Sculptcore keeps them always). The memory cost is accepted |
-| Derived caches | Built lazily, invalidated by topology version | Built eagerly: vertex → edges CSR, shell → face-side CSR, inclusion CSR (Sculptcore `FrozenTopo` pattern) |
+| Derived caches | Built lazily, invalidated by topology version | Built eagerly: vertex → edges CSR, shell → face-side CSR, inclusion CSR, copies of projected faces' T(f) (Sculptcore `FrozenTopo` pattern) |
 | Mutation | Allowed, with journal | Not allowed. A copy-on-write snapshot is thawed into an editable copy |
 
 Compaction yields an `old → new` remap per domain. Links and attribute columns are
