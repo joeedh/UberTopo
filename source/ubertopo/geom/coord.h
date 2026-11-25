@@ -85,6 +85,7 @@ concept CoordType = CoordScalar<T> && requires {
 } && requires(const typename CoordTraits<T>::Point &p, const typename CoordTraits<T>::Point2 &q) {
   { CoordTraits<T>::orient2d(q, q, q) } -> std::same_as<int>;
   { CoordTraits<T>::orient3d(p, p, p, p) } -> std::same_as<int>;
+  { CoordTraits<T>::orient2d_ext(q, q, q) } -> std::same_as<int>;
   { CoordTraits<T>::orient3d_ext(p, p, p, p) } -> std::same_as<int>;
   { CoordTraits<T>::incircle(q, q, q, q) } -> std::same_as<int>;
   { CoordTraits<T>::incircle_sos(q, q, q, q, uint64_t{}, uint64_t{}, uint64_t{}, uint64_t{}) } -> std::same_as<int>;
@@ -129,8 +130,13 @@ template <> struct CoordTraits<double> {
   {
     return lmath::pred::orient3d(a, b, c, d);
   }
-  /** orient3d for points constructed by derived predicates (far ray points,
-   * scaled test points); the adaptive predicate has no tighter range. */
+  /** orient2d and orient3d for points constructed by derived predicates (far
+   * ray points, scaled test points); the adaptive predicates have no tighter
+   * range. */
+  static int orient2d_ext(const Point2 &a, const Point2 &b, const Point2 &c)
+  {
+    return lmath::pred::orient2d(a, b, c);
+  }
   static int orient3d_ext(const Point &a, const Point &b, const Point &c, const Point &d)
   {
     return lmath::pred::orient3d(a, b, c, d);
@@ -198,6 +204,10 @@ template <> struct CoordTraits<float> {
   {
     return lmath::pred::orient3d(a, b, c, d);
   }
+  static int orient2d_ext(const Point2 &a, const Point2 &b, const Point2 &c)
+  {
+    return lmath::pred::orient2d(a, b, c);
+  }
   static int orient3d_ext(const Point &a, const Point &b, const Point &c, const Point &d)
   {
     return lmath::pred::orient3d(a, b, c, d);
@@ -249,10 +259,11 @@ template <> struct CoordTraits<Lattice> {
   static constexpr const char *key = "lat";
   /** Stored coordinates: |raw| <= 2^input_bits (design 02 §3.1). */
   static constexpr int input_bits = 26;
-  /** Range of orient3d_ext: stored points scaled by up to 4 (interior test
-   * points) plus a far ray point stay within 2^30 (plan P2 W2). */
+  /** Range of orient2d_ext and orient3d_ext: stored points scaled by up to 4
+   * (interior test points) plus a far ray point stay within 2^30 (plan P2
+   * W2). */
   static constexpr int ext_bits = 30;
-  static_assert(2 * ext_bits + 3 <= 63 && 3 * ext_bits + 7 <= 127, "ext_bits exceeds litestl orient3d");
+  static_assert(2 * ext_bits + 3 <= 63 && 3 * ext_bits + 7 <= 127, "ext_bits exceeds litestl orient2d or orient3d");
 
   static double to_double(Lattice v)
   {
@@ -278,6 +289,10 @@ template <> struct CoordTraits<Lattice> {
   {
     return lmath::pred::orient3d<input_bits>(raw(a), raw(b), raw(c), raw(d));
   }
+  static int orient2d_ext(const Point2 &a, const Point2 &b, const Point2 &c)
+  {
+    return lmath::pred::orient2d<ext_bits>(raw(a), raw(b), raw(c));
+  }
   static int orient3d_ext(const Point &a, const Point &b, const Point &c, const Point &d)
   {
     return lmath::pred::orient3d<ext_bits>(raw(a), raw(b), raw(c), raw(d));
@@ -301,7 +316,7 @@ template <> struct CoordTraits<Lattice> {
   {
     return detail::cmp(a[axis].raw, b[axis].raw);
   }
-  /** d * 2^k as a coordinate; false if it would leave the orient3d_ext range. */
+  /** d * 2^k as a coordinate; false if it would leave the range of orient3d_ext. */
   static bool from_int_pow2(int64_t d, int k, Lattice &out)
   {
     const int64_t lim = int64_t(1) << ext_bits;

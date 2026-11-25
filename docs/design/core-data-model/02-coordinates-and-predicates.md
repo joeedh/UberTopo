@@ -74,7 +74,8 @@ concept ExactCoord = CoordType<T> && CoordTraits<T>::is_exact;
   widths.
 - **Additions to the traits:**
   - `from_int`;
-  - `orient3d_ext`, which for `Lattice` has a 30-bit range for constructed points;
+  - `orient2d_ext` and `orient3d_ext`, which for `Lattice` have a 30-bit range for
+    constructed points;
   - `from_int_pow2`, `ext_ok` and `add_exact` for exact constructions.
 - **`is_exact`** means that additions are exact, so it is true only for `Lattice`.
 
@@ -150,7 +151,8 @@ brep-topology and the "no ε" rule from cad-kernels are reconciled (D1).
 | `radial_compare(axis_a, axis_b, dir1_pts, dir2_pts)` | Radial order ([01 §4](01-cell-complex.md#4-radial-order-and-the-wedge-rule)) |
 | `segment_intersection_kind(...)` | 2D arrangements, loop self-intersection checks |
 | `point_in_polygon_with_holes(...)` | Containers, validation, CDT |
-| `ray_parity(point, shell)` | `build_regions()` nesting |
+| `ray_parity(point, shell)` (implemented as `ray_winding`) | `build_regions()` nesting |
+| `segment_tri(p, q, a, b, c)`: crossings under a symbolic perturbation of q | Spatial queries |
 | `lexicographic_compare` | Canonical sorting for determinism |
 
 **Implementation home** (DEC-003): adaptive `double` predicates, wide integers and the

@@ -18,6 +18,7 @@ ut_test(test_smoke_litestl.cc predicates math util platform)
 ut_test(test_smoke_attr.cc attr util math platform)
 ut_test(test_smoke_pools.cc attr util math platform)
 ut_test(test_geom_predicates.cc ubertopo_geom)
+ut_test(test_segment_tri.cc ubertopo_geom)
 ut_test(test_ident.cc ubertopo_ident)
 
 # Compile-fail tests (litestl's pattern): each snippet must be rejected with

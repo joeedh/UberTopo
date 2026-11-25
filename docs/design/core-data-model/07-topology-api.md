@@ -13,7 +13,7 @@
 
 | Directory | CMake target | Kind | Contents |
 |---|---|---|---|
-| `source/ubertopo/geom/` | `ubertopo_geom` | header-only | `coord.h` (`Lattice`, `CoordTraits`, concepts, `TileFrame`), `predicates.h` (derived exact predicates), `cdt/` (canonical exact CDT) |
+| `source/ubertopo/geom/` | `ubertopo_geom` | header-only | `coord.h` (`Lattice`, `CoordTraits`, concepts, `TileFrame`), `predicates.h` (derived exact predicates), `segment_tri.h` (perturbed segment–triangle crossings), `cdt/` (canonical exact CDT) |
 | `source/ubertopo/ident/` | `ubertopo_ident` | header-only | `id.h` (`PersistentId`, domain tags, derivations), `ref.h` (`Ref`, `Handle`, `ContainerRef`) |
 | `source/ubertopo/topo/` | `ubertopo_topo` | static | `types.h`, `schema.h/.cc`, `domain.h`, `complex.h`, `radial.h`, `builder.h/.cc`, `regions.h/.cc`, `validate.h/.cc`, `validate_geom.cc`, `remap.h`, `freeze.h/.cc`, `io.h/.cc` |
 | `source/ubertopo/tests/gen/` | (tests) | header-only | `buildings.h`: generators with ground-truth region labels |
@@ -32,7 +32,7 @@
   - `is_exact` (true only for `Lattice`, whose additions are exact);
   - `to_double`, `from_int`;
   - `orient2d`, `orient3d`, `incircle`, `incircle_sos` (rank tie-break), `compare`;
-  - `orient3d_ext`: `Lattice` with a 30-bit range, for constructed points;
+  - `orient2d_ext`, `orient3d_ext`: `Lattice` with a 30-bit range, for constructed points;
   - construction helpers: `from_int_pow2`, `ext_ok`, `add_exact` (`double` checks
     exactness with TwoSum).
 - **Concepts.** `CoordType` requires all of the above. `ExactCoord` additionally
@@ -56,7 +56,7 @@ All of these are exact, written once over `CoordType`, and take point spans (nev
 
 | Function | Meaning |
 |---|---|
-| `drop_axis`, `orient2d_proj` | Projection dropping axis `k`, keeping `((k+1)%3, (k+2)%3)`. The sign equals the sign of the k-th component of `(b−a)×(c−a)` |
+| `drop_axis`, `orient2d_proj` | Projection dropping axis `k`, keeping `((k+1)%3, (k+2)%3)`. The sign equals the sign of the k-th component of `(b−a)×(c−a)`. `orient2d_proj_ext` is the same for constructed points |
 | `vol3(a,b,c,d)` | `sign det[b−a, c−a, d−a]`, i.e. `−orient3d`. `vol3_ext` is the same for constructed points |
 | `PolyView<C>` | Loops concatenated in `pts`, with offsets `off` |
 | `project_axis` | Dominant axis of the approximate Newell normal, or −1 if it is zero |
@@ -75,6 +75,19 @@ All of these are exact, written once over `CoordType`, and take point spans (nev
 - **Degeneracies.** Any degenerate contact moves on to the next direction, and the
   number of retries is reported.
 - **Boundary.** If `p` lies on a triangle the result is `Boundary`.
+- **When to use it:** for a closed surface and a point, where any direction will do. A
+  query whose segment is given uses `segment_tri`.
+
+**`segment_tri(p, q, a, b, c)`** (`geom/segment_tri.h`) has no degenerate cases:
+- **Perturbation.** `q` stands for `q + (ε, ε², ε³)` with ε infinitely small, and `p` isn't
+  moved. Every triangle sees the same perturbed segment, and it meets no edge and no
+  vertex. So a segment through an edge crosses the faces around it as one slightly beside
+  it would.
+- **Result:** `Miss`; `Boundary`, if `p` lies on the closed triangle; or `Cross`, with the
+  side the segment ends on, and whether it ends exactly on the triangle (`at_end`).
+- **Where a sign is zero,** the first nonzero `orient2d_proj_ext` over the three axes gives
+  it. The triangle must not be degenerate.
+- **Not symmetric:** reversing a degenerate segment can give other crossings.
 
 ### 3.1 Canonical CDT (`geom/cdt/`, amendment A1)
 

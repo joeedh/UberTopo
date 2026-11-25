@@ -29,6 +29,12 @@ template <CoordType C> int orient2d_proj(const Point<C> &a, const Point<C> &b, c
   return CoordTraits<C>::orient2d(drop_axis<C>(a, axis), drop_axis<C>(b, axis), drop_axis<C>(c, axis));
 }
 
+/** orient2d_proj for constructed points (scaled test points, far ray points). */
+template <CoordType C> int orient2d_proj_ext(const Point<C> &a, const Point<C> &b, const Point<C> &c, int axis)
+{
+  return CoordTraits<C>::orient2d_ext(drop_axis<C>(a, axis), drop_axis<C>(b, axis), drop_axis<C>(c, axis));
+}
+
 /** incircle in projection (Shewchuk convention in the drop_axis frame). */
 template <CoordType C>
 int incircle_proj(const Point<C> &a, const Point<C> &b, const Point<C> &c, const Point<C> &d, int axis)
@@ -354,7 +360,10 @@ int radial_compare(const Point<C> &v0,
 }
 
 /* ---------------------------------------------------------------------- */
-/* Ray crossings (plan P2 W2): point-in-shell by signed crossings. */
+/* Ray crossings (plan P2 W2): point-in-shell by signed crossings. This form
+ * reports degenerate contacts, and ray_winding tries other directions. For a
+ * segment that can't be replaced by another one, segment_tri.h has the form
+ * without degenerate cases. */
 
 enum class RayStatus : uint8_t {
   Ok,         /* winding is valid */
