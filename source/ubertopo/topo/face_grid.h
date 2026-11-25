@@ -113,14 +113,29 @@ public:
     });
   }
   /** fn(const Entry &) for the entries of the cells along segment (p, q)
-   * inside the grid's bounds (conservative: whole cells around each piece). */
-  template <typename F> void query_segment(const double p[3], const double q[3], F &&fn) const
+   * (conservative: whole cells around each piece). The segment is clipped to
+   * the grid's bounds first, so the cost doesn't depend on how far outside
+   * them it starts or ends. Returns the number of pieces walked. */
+  template <typename F> uint64_t query_segment(const double p[3], const double q[3], F &&fn) const
   {
-    segment_boxes(p, q, [&](const Box &b) {
-      if (b.overlaps(bounds_)) {
-        query(b, fn);
+    if (!bounds_set_) {
+      return 0;
+    }
+    const double e = segment_error(p, q);
+    double a[3], b[3];
+    if (!clip_to_bounds(p, q, e, a, b)) {
+      return 0;
+    }
+    uint64_t pieces = 0;
+    segment_boxes(a, b, [&](Box piece) {
+      for (int i = 0; i < 3; i++) {
+        piece.lo[i] -= e;
+        piece.hi[i] += e;
       }
+      pieces++;
+      query(piece, fn);
     });
+    return pieces;
   }
 
   const Rec *face_rec(uint32_t f) const
@@ -182,7 +197,46 @@ private:
     }
     return n;
   }
-  /** Pieces of segment (p, q) no longer than a cell, as boxes. */
+  /** A bound on how far the points computed by clip_to_bounds and
+   * segment_boxes are from segment (p, q). They err by fewer than 32 ulps
+   * (2^-53) of the largest coordinate involved. */
+  double segment_error(const double p[3], const double q[3]) const
+  {
+    double m = 0;
+    for (int i = 0; i < 3; i++) {
+      m = std::max({m, std::abs(p[i]), std::abs(q[i]), std::abs(bounds_.lo[i]), std::abs(bounds_.hi[i])});
+    }
+    return std::ldexp(m, -48);
+  }
+  /** The part (a, b) of segment (p, q) in the bounds, widened by the padding
+   * of the entries and by the rounding error @p e; false if it is empty. */
+  bool clip_to_bounds(const double p[3], const double q[3], double e, double a[3], double b[3]) const
+  {
+    const double w = pad() + e;
+    double t0 = 0, t1 = 1;
+    for (int i = 0; i < 3; i++) {
+      const double lo = bounds_.lo[i] - w, hi = bounds_.hi[i] + w, d = q[i] - p[i];
+      if (d == 0) {
+        if (p[i] < lo || p[i] > hi) {
+          return false;
+        }
+        continue;
+      }
+      const double ta = (lo - p[i]) / d, tb = (hi - p[i]) / d;
+      t0 = std::max(t0, std::min(ta, tb));
+      t1 = std::min(t1, std::max(ta, tb));
+    }
+    if (t0 > t1) {
+      return false;
+    }
+    for (int i = 0; i < 3; i++) {
+      a[i] = t0 == 0 ? p[i] : p[i] + (q[i] - p[i]) * t0;
+      b[i] = t1 == 1 ? q[i] : p[i] + (q[i] - p[i]) * t1;
+    }
+    return true;
+  }
+  /** Pieces of segment (p, q) no longer than a cell, as boxes: as many as its
+   * length in cells. */
   template <typename F> void segment_boxes(const double p[3], const double q[3], F &&fn) const
   {
     double len = 0;

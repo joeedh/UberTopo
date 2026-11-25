@@ -672,9 +672,10 @@ Entry format:
   `far_point_box` only scales them up, so in a model 200 units wide the far point is 10⁶
   units off. `FaceGrid::query_segment` cuts the whole segment into pieces of a cell
   (5·10⁵ of them) and discards those outside the grid's bounds one at a time.
-- **Fix / technique:** clip the segment to the grid's bounds before cutting it (5 ms).
-  Planned as W1 of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md); not fixed yet.
-  It was found because the measured time didn't fit the first explanation (the ray's
+- **Fix / technique:** fixed in W1 of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
+  `query_segment` clips the segment to the grid's bounds before cutting it (4 ms), with a
+  margin for the rounding of the clipped points. It returns the number of pieces, and
+  `test_face_grid` checks that a far segment isn't walked. The bug was found because the measured time didn't fit the first explanation (the ray's
   direction): rays above the city can't meet any cell.
 
 ## `TouchingShell` although the shells don't touch

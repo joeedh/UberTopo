@@ -514,7 +514,8 @@ and both are redone by running them again.
 - **Combinatorial** (`validate_local.cc`): the listed rows and their one-ring. The
   scope is listed in the file header. IDs go through the index (`IdOracle`).
 - **Embedding:** iterates the filter lists. Region containment costs the region's
-  boundary, except region 0, which uses one ray through the grid.
+  boundary, except region 0, which uses one ray through the grid. The ray is clipped to
+  the grid's bounds, so its cost doesn't depend on how far away its end is.
 - **Global** (`validate_grid.cc`): contact tests against grid neighbours only, with
   sparse per-call storage.
 - **The oracle:** `validate(k, Global)` stays unfiltered.
