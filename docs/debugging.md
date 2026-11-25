@@ -663,3 +663,63 @@ Entry format:
 - **Technique:** print attempt, round, `RoundCode` and face count per round. More rounds don't help
   with a fixed point. Triangulate the exact face and move its corners, so the vertex stays a corner
   (`kExactFrom`), or start again with other rounding thresholds (`kBias`).
+
+## Container checks of outdoor sensors take 1.6 ms each, with the grid built
+
+- **Symptom:** `validate_embedding` on 10⁴ vertices embedded in region 0 of a
+  1.1·10⁵-face city takes 16.7 s, although their rays meet no face at all.
+- **Cause:** the far points are far away. `kRayDirs` components are about 2²⁰ and
+  `far_point_box` only scales them up, so in a model 200 units wide the far point is 10⁶
+  units off. `FaceGrid::query_segment` cuts the whole segment into pieces of a cell
+  (5·10⁵ of them) and discards those outside the grid's bounds one at a time.
+- **Fix / technique:** clip the segment to the grid's bounds before cutting it (5 ms).
+  Planned as W1 of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md); not fixed yet.
+  It was found because the measured time didn't fit the first explanation (the ray's
+  direction): rays above the city can't meet any cell.
+
+## `TouchingShell` although the shells don't touch
+
+- **Symptom:** `build_regions` refuses a podium whose roof has a hole for a tower, with a
+  horizontal sheet inside the tower at roof height. Moving the sheet by one unit makes it
+  build, and `validate(Global)` finds nothing wrong.
+- **Cause:** nesting tests planar faces by the fans of their loops. The signs cancel, so
+  windings are right, but a hole's fan covers the hole. A test point in the face's plane
+  inside the hole is on a fan triangle, which `ray_winding` reports as `Boundary`. A
+  concave face's fan covers its notch in the same way, so a fence on the ground beside an
+  L-shaped building can be refused too, depending on the loop head and on which of the
+  fence's vertices is the test point.
+  `ContainerGeometry` uses the same fans.
+- **Fix / technique:** test points against a real triangulation. Planned as W4a of
+  [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md); not fixed yet.
+
+## A sheet is put in the wrong region, depending on its loop's first vertex
+
+- **Symptom:** a concave sheet in an L-shaped room, all its vertices on the walls, gets
+  region 0 on both sides for one of its five loop heads and the room's for the others.
+  Nothing reports an error, and `validate(Global)` passes.
+- **Cause:** with every vertex on the outer shell, nesting's `test_point` uses an interior
+  point of the first triangle of the sheet's loop *fan*. The fan of a concave loop leaves
+  the face, so the point can be outside the room.
+- **Fix / technique:** take the point from a real triangulation. Planned as W4a of
+  [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md); not fixed yet. `validate(Global)`
+  compares with a fresh build, so it can't see errors that the build repeats.
+
+## A vertex far above a face is accepted as embedded in it
+
+- **Symptom:** `embed_vertex` into a planar face bounded by an arc and a chord succeeds for
+  points 100 and 1500 units off its plane, and `validate(Global)` passes.
+- **Cause:** `ContainerGeometry` tests coplanarity with triples of *stored* vertices. Those
+  of a D are collinear (or there are only two), so every point passes. The planarity rule
+  of faces (`face_planar_rule`) falls back to the skeleton's points in this case; the
+  container check doesn't.
+- **Fix / technique:** follow `face_planar_rule`. Planned as W4b of
+  [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md); not fixed yet. `test_d_face` has the
+  fixture.
+
+## A maximum of column versions says "unchanged" after undoing a barrier
+
+- **Symptom:** a cache stamped with the newest version of the columns it reads, and of
+  `Complex::geom`, is accepted although the geometry differs.
+- **Cause:** undoing a barrier puts the old columns, with their old versions, back under
+  the live geometry store. If the store's version was the maximum, it stays so.
+- **Fix / technique:** compare the versions one by one, and leave `geom.version()` out.
