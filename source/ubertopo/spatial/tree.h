@@ -1,0 +1,166 @@
+#pragma once
+
+/* A static 4-wide box tree (plan 2026-11-24-bvh W5, §4.4; D1).
+ *
+ * What it guarantees:
+ *  - built over boxes, it puts every input box in exactly one leaf. order()
+ *    says which input box is at each leaf position, and a leaf covers a
+ *    contiguous range of positions, at most kLeafSize long;
+ *  - every node's box of a child contains the boxes below it (floats rounded
+ *    outward), so a traversal that tests boxes conservatively finds every
+ *    leaf whose input box a segment or box meets;
+ *  - the tree depends only on the boxes and their order, not on the number
+ *    of threads;
+ *  - once built it isn't changed. Copies share the nodes, and any number of
+ *    threads may traverse one tree.
+ * What it doesn't: it knows nothing of what the boxes hold (topo/face_bvh.h
+ * puts blocks of triangles in them) and leaves exact tests to its caller.
+ *
+ * Nodes are 128 bytes: the six bounds of four children as float lanes, then
+ * the four children's references and counts. A child is a node (count 0,
+ * ref its index), a leaf (count 1..kLeafSize, ref its first position), or
+ * empty (count 0, ref kNone, an empty box). Node 0 is the root. A node's
+ * child nodes are adjacent. */
+
+#include <cstdint>
+#include <span>
+
+#include "litestl/util/rc_buffer.h"
+#include "litestl/util/vector.h"
+#include "ubertopo/spatial/box.h"
+
+namespace ubertopo::spatial {
+
+struct Node {
+  static constexpr uint32_t kNone = 0xffffffffu;
+  float lo[3][4], hi[3][4]; /* [axis][child] */
+  uint32_t ref[4];
+  uint32_t count[4];
+
+  bool is_leaf(int c) const
+  {
+    return count[c] != 0;
+  }
+  bool is_node(int c) const
+  {
+    return count[c] == 0 && ref[c] != kNone;
+  }
+  /** The box of child @p c, as doubles. */
+  Box box(int c) const
+  {
+    Box b;
+    for (int i = 0; i < 3; i++) {
+      b.lo[i] = lo[i][c];
+      b.hi[i] = hi[i][c];
+    }
+    return b;
+  }
+};
+static_assert(sizeof(Node) == 128 && sizeof(Aligned<Node, 64>) == 128);
+
+class BoxTree {
+public:
+  static constexpr uint32_t kLeafSize = 4;
+  static constexpr uint32_t kBins = 16;
+  /** Splits are by the SAH down to this depth, by count below it. */
+  static constexpr int kMaxSahDepth = 48;
+
+  /** Builds over @p boxes, which mustn't be empty boxes. */
+  void build(std::span<const Box> boxes);
+
+  bool empty() const
+  {
+    return node_count_ == 0;
+  }
+  uint32_t node_count() const
+  {
+    return node_count_;
+  }
+  /** On 64-byte boundaries. */
+  const Node *nodes() const
+  {
+    return reinterpret_cast<const Node *>(nodes_.data());
+  }
+  /** The input box at each leaf position. */
+  std::span<const uint32_t> order() const
+  {
+    return std::span<const uint32_t>(order_.data(), order_count_);
+  }
+  /** The exact box of all input boxes. */
+  const Box &bounds() const
+  {
+    return bounds_;
+  }
+  /** Identity of the node buffer (copies share it). */
+  const void *id() const
+  {
+    return nodes_.id();
+  }
+  bool same_as(const BoxTree &o) const;
+
+  /** fn(first, count) for each leaf whose box segment @p s meets: a node's
+   * leaves in child order, then its child nodes, depth first. */
+  template <typename Fn> void for_each_leaf(const SegmentTest &s, Fn &&fn) const
+  {
+    traverse([&](const Node &n, int c) { return s.meets(lane_lo(n, c).v, lane_hi(n, c).v); }, fn);
+  }
+  /** The same for leaves whose box meets the closed box @p b. */
+  template <typename Fn> void for_each_leaf(const Box &b, Fn &&fn) const
+  {
+    traverse([&](const Node &n, int c) { return n.box(c).overlaps(b); }, fn);
+  }
+  /** The number of nodes a traversal visited (for benches). */
+  template <typename Meets, typename Fn> uint32_t traverse(Meets &&meets, Fn &&fn) const
+  {
+    if (empty()) {
+      return 0;
+    }
+    /* at most 3 pending children per level: 64 levels of SAH and count
+     * splits fit */
+    uint32_t stack[256], top = 0, visited = 0;
+    stack[top++] = 0;
+    while (top) {
+      const Node &n = nodes()[stack[--top]];
+      visited++;
+      bool down[4] = {};
+      for (int c = 0; c < 4; c++) {
+        if ((n.count[c] == 0 && n.ref[c] == Node::kNone) || !meets(n, c)) {
+          continue;
+        }
+        if (n.count[c]) {
+          fn(n.ref[c], n.count[c]);
+        }
+        else {
+          down[c] = true;
+        }
+      }
+      for (int c = 3; c >= 0; c--) { /* pushed in reverse: visited in order */
+        if (down[c]) {
+          stack[top++] = n.ref[c];
+        }
+      }
+    }
+    return visited;
+  }
+
+private:
+  litestl::util::RcBuffer<Aligned<Node, 64>> nodes_;
+  uint32_t node_count_ = 0;
+  litestl::util::RcBuffer<uint32_t> order_;
+  uint32_t order_count_ = 0;
+  Box bounds_;
+
+  struct Lane {
+    float v[3];
+  };
+  static Lane lane_lo(const Node &n, int c)
+  {
+    return {{n.lo[0][c], n.lo[1][c], n.lo[2][c]}};
+  }
+  static Lane lane_hi(const Node &n, int c)
+  {
+    return {{n.hi[0][c], n.hi[1][c], n.hi[2][c]}};
+  }
+};
+
+} // namespace ubertopo::spatial

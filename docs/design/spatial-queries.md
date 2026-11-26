@@ -1,0 +1,112 @@
+# Spatial queries: the face BVH
+
+Status: the static tree and staleness (plan `2026-11-24-bvh.md` W5). Crossings, `locate`,
+hits and region spans (W6–W8) aren't built yet, and are described in the plan.
+
+DEC-020 records the decisions. Layer 3 of `07-topology-api.md` §7.3 is `T(f)`, the
+triangulation the tree holds.
+
+## 1. Two parts
+
+| part | where | knows |
+|---|---|---|
+| box tree | `spatial/box.h`, `spatial/tree.h` | boxes, segments; no topology, no `CoordTraits` (D1) |
+| leaf blocks | `spatial/block.h` | up to 4 exact points of one face, as a scalar `S` |
+| `FaceBvh<C>` | `topo/face_bvh.h` | which complex, `T(f)` of each face, staleness |
+
+- `ubertopo_spatial` is its own library, linked by `ubertopo_topo`.
+- The tree returns leaves whose node box a segment or a box meets. The exact tests of what
+  the leaves hold are the caller's (W6).
+
+## 2. The box tree
+
+- **Guarantees:**
+  - every input box is in exactly one leaf; a leaf is a contiguous range of at most 4
+    positions, and `order()` names the input box at each position;
+  - a node's box of a child contains every input box below it. Boxes are `float`s rounded
+    outward from the exact `double` boxes;
+  - the tree depends only on the boxes and their order, not on the number of threads;
+  - built once, never changed. Copies share the arrays (`RcBuffer`), and any number of
+    threads may traverse one tree.
+- **Nodes** are 128 bytes: the six bounds of four children as `float` lanes
+  (`lo[axis][child]`), then four references and four counts. A child is a node (count 0),
+  a leaf (count 1–4, reference = first position) or empty (reference `kNone`).
+  - Node 0 is the root, and a node's child nodes are adjacent.
+  - The top levels are in breadth-first order, each of the 64 subtrees below them in
+    depth-first order.
+  - The node array is on 64-byte boundaries. The types aren't over-aligned (see
+    `debugging.md`, "A box tree crashes once it has more than a few hundred nodes"):
+    `spatial::Aligned<T, A>` wraps them in the shared arrays.
+- **Build:**
+  - each node splits its range in two, and each half again, for up to four children;
+  - binned SAH over the boxes' centres: 16 bins per axis, cost = half area × count on
+    each side, the first lowest cost by axis then bin;
+  - by count instead (longest axis of the centres, ties by input index) below depth 48 or
+    where all centres agree;
+  - the top is built breadth first until there are 64 subtrees, with ranges over 2¹⁴
+    boxes binned by `parallel_reduce`; the subtrees are then built in parallel, each
+    serially, and appended in order.
+- **Traversal:** `for_each_leaf(SegmentTest, fn)`, `for_each_leaf(Box, fn)` and the
+  general `traverse(meets, fn)`, which returns the nodes visited. A node's leaves are
+  reported in child order, then its child nodes are visited, depth first.
+- **Segment test** (`SegmentTest`): slabs in `double`, the interval widened by 8 units of
+  the last place on each side (Ize 2013). A zero direction component is a containment
+  test of `p`.
+
+## 3. Blocks and `FaceBvh`
+
+- A **block** is one or two triangles of `T(f)` sharing an edge, as up to four exact points:
+  `(p0, p1, p2)` and `(p2, p1, p3)`, both wound as the face's front. `tri[]` are their
+  indices in `T(f)`.
+
+  | C | stored as | block |
+  |---|---|---|
+  | `Lattice` | `int32` raw values (\|raw\| ≤ 2²⁶) | 64 B |
+  | `float` | `float` | 64 B |
+  | `double` | `double` | 128 B, two lines |
+
+- A **bad block** (count 0) is a face without `T(f)`, kept as the box of its points, so
+  that a query meeting it can answer that it doesn't know.
+- Triangles are paired greedily in `T(f)`'s order, each with the first unused one across
+  one of its edges.
+- `FaceBvh::build(k)` makes `T(f)` of every live face in parallel chunks of 256 faces
+  (`Skeleton::warm()` first), concatenates the blocks in face order, builds the tree over
+  their exact boxes, and stores the blocks at the tree's leaf positions.
+- Nothing about regions is stored: region indices change with every rebuild, so queries
+  read them from the complex when they report.
+
+## 4. Staleness
+
+- The tree keeps the version stamps of the 14 columns it reads (`bvh_stamps`): `pos`;
+  `.e.vs`, `.e.curve`, `.e.range`; `.c.e`, `.c.v`, `.c.next`, `.c.flags`; `.l.c`,
+  `.l.next`; faces' `.live`, `.f.l`, `.f.flags`; `.g.skeleton_tol`.
+- `current(k)` is true when all 14 are equal. Not their maximum, and not `geom.version()`:
+  undoing a barrier puts old columns back, and a maximum could return to an old value over
+  other geometry.
+- The geometry store needs no stamp. An entry a live edge refers to can't change, and
+  changing which entry an edge refers to writes `.e.curve`.
+- **What makes it stale:**
+  - any write to those columns, including the writes an undo of an ordinary edit makes.
+    The values are back but the stamps are new, so the tree is stale, falsely;
+  - moving or adding any vertex, since `pos` and `.e.vs` are whole columns (false
+    staleness for sensors and wires).
+- **What doesn't:** region rebuilds, interning geometry, and undoing a barrier back to the
+  columns the tree was built from (the snapshot keeps their stamps).
+- `version()` computes stamps into `mutable` fields. Call `current()` on one thread, once
+  per batch.
+- A query on a stale tree will be refused (`Stale`, W6).
+
+## 5. Measurements (W5, `bench_bvh`, `double`, default band count)
+
+| model | faces | blocks | nodes | size | build | 1 band |
+|---|---|---|---|---|---|---|
+| city | 1.1·10⁵ | 1.1·10⁵ | 21 304 | 16.2 MB | 54 ms | 125 ms |
+| large city | 10⁶ | 10⁶ | 173 826 | 143.5 MB | 547 ms | 1 603 ms |
+| terrain | 1.0·10⁵ | 1.0·10⁵ | 17 944 | 14.7 MB | 38 ms | 103 ms |
+| hall | 21 600 | 21 600 | 4 713 | 3.2 MB | 8 ms | 21 ms |
+
+- Every face of these models is a quad, so each is one block of two triangles.
+- Per segment to a far point in +x, the city visits 129 nodes and meets leaves holding 224
+  blocks, where brute force meets 127 triangle boxes and crosses 64 triangles. In +z: 8
+  nodes, 5.5 blocks.
+- Time is about half `T(f)` (62 ms for the city on one thread) and half the tree.

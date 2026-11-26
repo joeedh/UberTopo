@@ -724,6 +724,19 @@ Entry format:
   point when the triples are collinear: pick one spanning triple first, and fail if there
   is none.
 
+## A box tree crashes once it has more than a few hundred nodes
+
+- **Symptom:** `test_bvh` crashed with a segmentation fault building a tree over 5000
+  boxes. 300 boxes worked.
+- **Cause:** the node type was declared `alignas(64)` and built in a `util::Vector`. A
+  vector's inline storage honours the type's alignment, but its heap storage comes from
+  `alloc::alloc`, which aligns only to the allocator's boundary. Code compiled for the
+  declared alignment then accessed misaligned nodes. The crash came only once the vector
+  left its inline storage.
+- **Fix / technique:** don't over-align types that ordinary containers hold. Where a shared
+  array must be on cache lines, store `spatial::Aligned<T, A>` in the `RcBuffer`, which
+  aligns to max(alignof(T), 16), and read it as `T` (sizeof(T) a multiple of A).
+
 ## A maximum of column versions says "unchanged" after undoing a barrier
 
 - **Symptom:** a cache stamped with the newest version of the columns it reads, and of

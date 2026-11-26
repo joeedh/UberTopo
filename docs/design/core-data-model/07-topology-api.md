@@ -269,6 +269,7 @@ Neither gives out triangles.
 | The signed volume under a face | `add_face_volume` (§7.2) | |
 | Is a point inside a shell or region? | `SideWinding` (§7.2) | `ray_winding` |
 | Does a given segment cross a triangle? | `segment_tri` (§3) | |
+| Which faces' triangles might a segment or box meet? | `FaceBvh` (`design/spatial-queries.md`): it returns leaves, and until W6 the caller tests them | a fresh `T(f)` of every face |
 | The boundary of a face, as points | `FacePoints` with a `Skeleton` (§17) | stored vertices, if edges can be curved |
 | A mesh to draw or to simulate with | not in the kernel (design 05 §3) | T(f) |
 
@@ -283,6 +284,7 @@ Neither gives out triangles.
 | Validator | contacts, radial order at projected faces, face containers | | region containers |
 | Builder, editor | radial order at projected faces | | |
 | Editor grid, frozen caches | copies of T(f) | | |
+| `FaceBvh` (`design/spatial-queries.md`) | T(f) of every face, in blocks | | |
 
 ## 8. Builder (`topo/builder.h`)
 

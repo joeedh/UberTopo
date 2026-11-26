@@ -7,7 +7,9 @@
  *    every face, one thread).
  *  - Segments from random points to their far points, in +x and +z, by brute
  *    force: the triangle boxes they meet and the triangles they cross. A
- *    traversal can't visit fewer triangles than it crosses. */
+ *    traversal can't visit fewer triangles than it crosses.
+ *  - FaceBvh (W5): build time at the default band count and at 1 band, size,
+ *    and per segment the nodes visited and the blocks in the leaves met. */
 
 #include <cstdio>
 #include <cstring>
@@ -16,6 +18,8 @@
 
 #include "gen/bench_models.h"
 #include "ubertopo/geom/predicates.h"
+#include "litestl/util/task.h"
+#include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/face_tess.h"
 
@@ -98,8 +102,25 @@ void report(const char *name, const Complex<double> &k)
     }
     pts.push_back(p);
   }
+  /* the tree */
+  FaceBvh<double> bvh;
+  std::vector<double> tb, tb1;
+  for (int i = 0; i < 5; i++) {
+    auto t1 = Clock::now();
+    bvh.build(k);
+    tb.push_back(ms_since(t1));
+  }
+  for (int i = 0; i < 3; i++) {
+    litestl::task::ScopedBandCount one(1);
+    FaceBvh<double> b1;
+    auto t1 = Clock::now();
+    b1.build(k);
+    tb1.push_back(ms_since(t1));
+  }
+  printf("  FaceBvh: %zu blocks, %u nodes, %.1f MB: build %.1f ms (1 band %.1f ms)\n", bvh.blocks().size(),
+         bvh.tree().node_count(), double(bvh.bytes()) / (1 << 20), median(tb), median(tb1));
   for (const int d : {0, 3}) { /* kRayDirs: +x and +z */
-    uint64_t met = 0, crossed = 0;
+    uint64_t met = 0, crossed = 0, nodes = 0, blocks = 0;
     int cast = 0;
     for (const P &p : pts) {
       P q;
@@ -108,6 +129,16 @@ void report(const char *name, const Complex<double> &k)
         continue;
       }
       cast++;
+      const double pd[3] = {p[0], p[1], p[2]}, qd[3] = {q[0], q[1], q[2]};
+      const spatial::SegmentTest st(pd, qd);
+      nodes += bvh.tree().traverse(
+          [&](const spatial::Node &n, int c) {
+            const spatial::Box b = n.box(c);
+            const float lo[3] = {float(b.lo[0]), float(b.lo[1]), float(b.lo[2])},
+                        hi[3] = {float(b.hi[0]), float(b.hi[1]), float(b.hi[2])};
+            return st.meets(lo, hi);
+          },
+          [&](uint32_t, uint32_t count) { blocks += count; });
       for (size_t i = 0; i < t.boxes.size(); i++) {
         if (!meets(t.boxes[i], p, q)) {
           continue;
@@ -118,8 +149,9 @@ void report(const char *name, const Complex<double> &k)
         crossed += w != 0;
       }
     }
-    printf("  %s: %.1f boxes met, %.1f crossings (%d segments)\n", d == 0 ? "+x" : "+z", double(met) / cast,
-           double(crossed) / cast, cast);
+    printf("  %s: %.1f boxes met, %.1f crossings; tree: %.1f nodes, %.1f blocks (%d segments)\n",
+           d == 0 ? "+x" : "+z", double(met) / cast, double(crossed) / cast, double(nodes) / cast,
+           double(blocks) / cast, cast);
   }
   fflush(stdout);
 }

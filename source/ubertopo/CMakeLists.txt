@@ -30,6 +30,12 @@ add_library(ubertopo_curves STATIC
 target_include_directories(ubertopo_curves PUBLIC ${PROJECT_SOURCE_DIR}/source)
 target_link_libraries(ubertopo_curves PUBLIC detmath attr math util)
 
+# spatial/: the box tree and its leaf blocks (plan 2026-11-24-bvh W5); no topo, no
+# CoordTraits (D1).
+add_library(ubertopo_spatial STATIC spatial/tree.cc)
+target_include_directories(ubertopo_spatial PUBLIC ${PROJECT_SOURCE_DIR}/source)
+target_link_libraries(ubertopo_spatial PUBLIC util)
+
 # topo/: domains, schemas, Complex<C>, builder, regions, validator.
 add_library(ubertopo_topo STATIC
   topo/schema.cc
@@ -39,6 +45,7 @@ add_library(ubertopo_topo STATIC
   topo/regions.cc
   topo/validate_geom.cc
   topo/face_grid.cc
+  topo/face_bvh.cc
   topo/validate_grid.cc
   topo/validate_local.cc
   topo/compact.cc
@@ -51,7 +58,7 @@ add_library(ubertopo_topo STATIC
   topo/validate_surfaces.cc
   topo/edit/editor.cc
 )
-target_link_libraries(ubertopo_topo PUBLIC ubertopo_curves ubertopo_geom ubertopo_ident attr util)
+target_link_libraries(ubertopo_topo PUBLIC ubertopo_spatial ubertopo_curves ubertopo_geom ubertopo_ident attr util)
 
 # csg/: exact Booleans from a CSG tree.
 add_library(ubertopo_csg STATIC
