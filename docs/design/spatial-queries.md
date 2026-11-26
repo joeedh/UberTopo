@@ -1,8 +1,8 @@
 # Spatial queries: the face BVH
 
-Status: the static tree, staleness, crossings and `locate` (plan `2026-11-24-bvh.md` W5,
-W6). Ordered hits and region spans (W7, W8) aren't built yet, and are described in the
-plan.
+Status: the static tree, staleness, crossings, `locate`, ordered hits, spans and
+`offset_to_side` (plan `2026-11-24-bvh.md` W5–W7). `merge_spans` (W8) isn't built yet, and
+is described in the plan.
 
 DEC-020 records the decisions. Layer 3 of `07-topology-api.md` §7.3 is `T(f)`, the
 triangulation the tree holds.
@@ -14,7 +14,7 @@ triangulation the tree holds.
 | box tree | `spatial/box.h`, `spatial/tree.h` | boxes, segments; no topology, no `CoordTraits` (D1) |
 | leaf blocks | `spatial/block.h` | up to 4 exact points of one face, as a scalar `S` |
 | `FaceBvh<C>` | `topo/face_bvh.h` | which complex, `T(f)` of each face, staleness |
-| `FaceQuery<C>` | `topo/query/face_query.h` | crossings, `locate` |
+| `FaceQuery<C>` | `topo/query/face_query.h` | crossings, `locate`, ordered hits, spans, `offset_to_side` |
 
 - `ubertopo_spatial` is its own library, linked by `ubertopo_topo`.
 - The tree returns leaves whose node box a segment or a box meets. `FaceQuery` tests what
@@ -105,7 +105,9 @@ triangulation the tree holds.
   may run them while nobody writes the complex. `locate(k, bvh, p)` makes one for a single
   query.
 - **`crossings(p, q, fn)`** calls `fn(Crossing)` for every crossing of segment (p, q) with a
-  triangle of `T(f)`, and for every triangle that p lies on (`Boundary`):
+  triangle of `T(f)`, and for every triangle that p lies on (`Boundary`). A `Crossing` holds
+  the face, the triangle's index in `T(f)` and its three points. If `fn` returns `bool`,
+  `false` stops the query (`Stopped`). The crossings are:
   - exact and without degenerate cases (`geom/segment_tri.h`), so a segment through an edge
     or a vertex crosses the faces around it as one beside it would;
   - unordered. The leaves met are collected first, then their blocks are tested in address
@@ -126,8 +128,59 @@ triangulation the tree holds.
     telescope), `InRegion` (the region and its persistent ID, which survives renumbering);
   - sums can telescope by accident on a complex whose faces intersect. Validation finds
     those, not `locate`.
-- **Not yet:** points scaled by 4 (`interior_point4`): nothing that uses the tree needs
-  them.
+- **`ordered_hits(p, q, start, out)`** returns the crossings of the half-open segment
+  [p, q) in order along it (W7):
+  - **a hit:** the face and its persistent ID, the side the segment comes from, the
+    triangle of `T(f)`, t, the position, the triangle's unit normal (toward side 0), and the
+    regions before and after;
+  - **t** = v_p / (v_p − v_q), from two values of `vol3_value_ext` of opposite sign, so the
+    subtraction doesn't cancel. `vol3_value_ext` is litestl's `orient3d_value`, whose
+    relative error is below 2⁻⁴⁵; t's is below `hit_t_rel` (about 2⁻⁴⁴), also at grazing
+    angles. The triangle's vertex is the base point, so the floating filter decides most
+    crossings;
+  - **order:** by t, then (face ID, side). Neighbours closer than `hit_group_rel` · t (about
+    2⁻⁴³ t) form a group, as two t's of one exact point can differ by that much. A group
+    whose order breaks the chain of regions is reordered into an Eulerian trail of its
+    regions from the current one (Hierholzer, edges by face ID and side). On a valid complex
+    one exists, since the true order is one. If there is none, the result is
+    `Inconsistent`, with the index of the hit that breaks the chain;
+  - **end:** a crossing at q itself (`at_end`) is left out, whichever way the face is
+    turned;
+  - **start:** the region before the first group, from its degrees (the region with one
+    more crossing out than in). If there is no crossing, or the group is a closed trail
+    through several regions, `locate(p)` decides. With no crossing at all, not even at q,
+    `locate(q)` decides if p is on a face. If both are on faces, the result is `NoStart`,
+    unless the caller gives a start. A start given by the caller must equal the computed
+    one (`WrongStart`);
+  - **no rule looks at the faces at p:** the segment leaves p toward q, so p may lie on a
+    face. At an edge of f, q can be on one side of f and behind its neighbour.
+- **`hits(p, q, start, action, fn)`** calls `fn(hit)` in order, up to and including the
+  first hit that `action(face, side)` blocks (`Blocked`). `Pass` still changes the region
+  (apertures, virtual faces); which faces block is the caller's choice. Built on it:
+  - `first_blocking`: that hit, and the regions the segment is in before it;
+  - `spans`: (region, persistent ID, t0, t1, entry face side) up to the blocking hit. A
+    sheet splits a span in two;
+  - `any_blocking` stops at the first blocking crossing, unordered, and reads no regions,
+    so dirty regions don't matter.
+- **`offset_to_side(f, s, p, max_distance, out)`** moves a point at face f off it, for
+  segments that start or end there (sensors on walls, reflections, targets):
+  - along the dominant axis of the normal of f's triangle nearest to p, by doubling steps
+    from the smallest, to the first point strictly on side s of that triangle, located in
+    `.f.region[s]`, and within `max_distance` of p. p itself counts if it qualifies;
+  - for `double` the smallest step is at least 2⁻¹⁴⁹, so that a coordinate of 0 doesn't
+    become subnormal, outside the predicates' exact domain (`debugging.md`, "A ray from a
+    point offset off a face misses that face");
+  - `BadStart` if p is further from f than `max_distance`; at an edge or corner where the
+    step runs along another face; or, for `Lattice`, in a wall too thin to hold a lattice
+    point;
+  - there are no tolerances along the ray. A point displaced by δ behind f meets f at
+    δ / sin θ, so no tolerance is safe at grazing angles, and a large one drops thin walls.
+    After the offset, transmission through f is an ordinary crossing.
+- **Not yet:**
+  - points scaled by 4 (`interior_point4`): nothing that uses the tree needs them;
+  - `first_blocking` orders every crossing first. A near-first traversal that shortens the
+    segment is for W9's batches;
+  - `merge_spans` (W8).
 
 ## 6. Measurements (`bench_bvh`, `double`, default band count)
 
@@ -151,3 +204,15 @@ triangulation the tree holds.
   | large city | 1.77 µs | all in rooms |
   | terrain | 0.92 µs | all in region 0 |
   | hall | 1.32 µs | all in the hall or its boxes |
+- **`ordered_hits`** on one thread, 5000 segments between those points, across the model and
+  a twentieth of that long (W7). Every one is `Ok`:
+
+  | model | across | hits | 1/20 | hits |
+  |---|---|---|---|---|
+  | city | 32.5 µs | 84.9 | 1.97 µs | 4.2 |
+  | large city | 147.8 µs | 253.7 | 7.67 µs | 12.7 |
+  | terrain | 45.1 µs | 68.0 | 2.70 µs | 2.9 |
+  | hall | 1.96 µs | 2.7 | 0.86 µs | 0.1 |
+
+  The terrain costs more per hit: its segments are nearly horizontal, so many crossings
+  are grazing and leave `orient3d_value`'s filter.

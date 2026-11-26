@@ -73,7 +73,7 @@ template <geom::CoordType C> Located FaceQuery<C>::locate(const Point &p) const
     sums.append({r, d});
   };
   const auto &fr = k_.faces.template get<".f.region">();
-  const QueryStatus st = crossings(p, q, [&](const Crossing &c) {
+  const QueryStatus st = crossings(p, q, [&](const Crossing<C> &c) {
     if (c.x.kind == geom::SegTriKind::Boundary) {
       for (const FaceRef f : out.touching) {
         if (f == c.face) {
@@ -124,8 +124,8 @@ template <geom::CoordType C> Located FaceQuery<C>::locate(const Point &p) const
   return in(RegionRef(r));
 }
 
-template class FaceQuery<double>;
-template class FaceQuery<float>;
-template class FaceQuery<geom::Lattice>;
+template Located FaceQuery<double>::locate(const geom::Point<double> &) const;
+template Located FaceQuery<float>::locate(const geom::Point<float> &) const;
+template Located FaceQuery<geom::Lattice>::locate(const geom::Point<geom::Lattice> &) const;
 
 } // namespace ubertopo::topo

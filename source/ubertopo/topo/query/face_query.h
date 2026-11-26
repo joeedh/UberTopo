@@ -1,7 +1,7 @@
 #pragma once
 
-/* Queries through a FaceBvh (plan 2026-11-24-bvh W6, §4.5, §4.6; DEC-020;
- * docs/design/spatial-queries.md).
+/* Queries through a FaceBvh (plan 2026-11-24-bvh W6, W7, §4.5, §4.6, §4.8;
+ * DEC-020; docs/design/spatial-queries.md).
  *
  * FaceQuery is made once per batch, on one thread: it compares the tree's
  * stamps with the complex (current() writes mutable fields) and reads
@@ -14,6 +14,12 @@
  *  - locate(p): the region holding p, from the sums of the crossings of one
  *    segment from p out of the tree's box. It reads the faces' regions and
  *    the regions' persistent IDs.
+ *  - ordered_hits(p, q, ...): the crossings of the half-open segment [p, q) in
+ *    order along it, each with the regions before and after it, which chain.
+ *    hits, first_blocking, spans and any_blocking build on them, with an
+ *    action per face side (Pass or Block).
+ *  - offset_to_side(f, s, p, ...): a point on face f moved off it to side s,
+ *    for segments that start or end on a face.
  *
  * What they don't do: guess. A segment meeting the box of a face without
  * T(f) gives Incomplete; a stale tree gives Stale. On a complex whose faces
@@ -21,7 +27,9 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <type_traits>
 
+#include "litestl/math/vector.h"
 #include "litestl/util/vector.h"
 #include "ubertopo/geom/segment_tri.h"
 #include "ubertopo/topo/complex.h"
@@ -34,13 +42,15 @@ enum class QueryStatus : uint8_t {
   Incomplete, /* the segment meets the box of a face without T(f) */
   Stale,      /* the tree isn't current (FaceBvh::current) */
   OutOfRange, /* a point leaves the range of vol3_ext */
+  Stopped,    /* fn returned false */
 };
 
 /** A crossing, or a contact at p (x.kind == Boundary). */
-struct Crossing {
+template <geom::CoordType C> struct Crossing {
   FaceRef face;
   uint32_t tri = 0; /* in T(f) */
   geom::SegTri x;
+  geom::Point<C> corner[3]; /* the triangle, as T(f) orients it */
 };
 
 enum class LocateStatus : uint8_t {
@@ -63,6 +73,85 @@ struct Located {
 
 const char *locate_status_name(LocateStatus s);
 
+/** What a segment does at a face side it meets. Pass still changes the region
+ * (apertures, virtual faces). */
+enum class FaceAction : uint8_t { Pass, Block };
+
+/** A crossing of the half-open segment [p, q), with its place along it. */
+struct Hit {
+  FaceRef face;
+  ident::PersistentId face_id;
+  /** The side the segment comes from: 1 if it goes to the front (side 0). */
+  uint8_t side = 0;
+  uint32_t tri = 0; /* in T(f) */
+  /** In (0, 1]; the relative error is below hit_t_rel. */
+  double t = 0;
+  /** p + t (q - p), in to_double units. */
+  litestl::math::double3 pos;
+  /** The triangle's unit normal, toward side 0 (rounded). */
+  litestl::math::double3 normal;
+  RegionRef before, after; /* .f.region[side], .f.region[1 - side] */
+};
+
+/** t = v_p / (v_p - v_q) from two vol3_value_ext values of opposite sign:
+ * two errors of vol3_value_rel, the sum and the quotient. */
+inline constexpr double hit_t_rel = 2 * geom::vol3_value_rel + 0x1.0p-52;
+/** Neighbours in t order closer than this times t form a group, whose order
+ * may be wrong: two t's of one exact point differ by up to 2 hit_t_rel t. The
+ * margin covers second-order terms and the rounding of the comparison. */
+inline constexpr double hit_group_rel = 2 * hit_t_rel + 0x1.0p-50;
+
+enum class SegmentStatus : uint8_t {
+  Ok,
+  Blocked,      /* stopped at the first Block hit */
+  Inconsistent, /* the regions don't chain, at hit `index`: the complex is invalid */
+  WrongStart,   /* the caller's start region isn't the segment's */
+  NoStart,      /* no crossing decides the start, and p and q both lie on faces */
+  Incomplete,   /* the segment meets the box of a face without T(f) */
+  RegionsDirty,
+  Stale,
+  OutOfRange,
+};
+
+const char *segment_status_name(SegmentStatus s);
+
+struct SegmentResult {
+  SegmentStatus status = SegmentStatus::Stale;
+  /** The region at p, toward q. */
+  RegionRef start;
+  /** Inconsistent: the hit whose region before breaks the chain, in t order.
+   * Blocked: the blocking hit. */
+  uint32_t index = 0;
+};
+
+/** A stretch of the segment in one region. A sheet splits a span in two. */
+struct Span {
+  RegionRef region;
+  ident::PersistentId region_id;
+  double t0 = 0, t1 = 1;
+  /** The face side the stretch is entered through, facing its region; none
+   * (side -1) for the first. */
+  FaceRef entry;
+  int8_t entry_side = -1;
+};
+
+struct FirstBlocking {
+  SegmentResult result; /* Blocked, or Ok if nothing blocks */
+  Hit hit;
+  /** The regions the segment is in, from the start up to the hit, or up to q
+   * if nothing blocks. */
+  litestl::util::Vector<RegionRef, 8> regions;
+};
+
+enum class OffsetStatus : uint8_t {
+  Ok,
+  BadStart, /* p isn't at the face, or the corner is too narrow for the coordinates */
+  Incomplete, /* the face has no T(f), or a query met a face without one */
+  RegionsDirty,
+  Stale,
+  OutOfRange,
+};
+
 template <geom::CoordType C> class FaceQuery {
 public:
   using Point = geom::Point<C>;
@@ -77,11 +166,15 @@ public:
   {
     return stale_;
   }
+  const Complex<C> &complex() const
+  {
+    return k_;
+  }
 
-  /** fn(const Crossing &) for each crossing of segment (p, q) and each face
+  /** fn(const Crossing<C> &) for each crossing of segment (p, q) and each face
    * triangle that p lies on, in no particular order. Incomplete stops at the
    * first face without T(f) whose box the segment meets, after reporting
-   * some crossings. */
+   * some crossings. If fn returns bool, false stops with Stopped. */
   template <typename Fn> QueryStatus crossings(const Point &p, const Point &q, Fn &&fn) const
   {
     using T = geom::CoordTraits<C>;
@@ -124,10 +217,26 @@ public:
           c[j] = FaceBvh<C>::point(b, j);
         }
         for (int t = 0; t < b.count; t++) {
-          const geom::SegTri x = t == 0 ? geom::segment_tri<C>(p, q, c[0], c[1], c[2]) :
-                                          geom::segment_tri<C>(p, q, c[2], c[1], c[3]);
-          if (x.kind != geom::SegTriKind::Miss) {
-            fn(Crossing{FaceRef(b.face), b.tri[t], x});
+          Crossing<C> x;
+          if (t == 0) {
+            x.corner[0] = c[0], x.corner[1] = c[1], x.corner[2] = c[2];
+          }
+          else {
+            x.corner[0] = c[2], x.corner[1] = c[1], x.corner[2] = c[3];
+          }
+          x.x = geom::segment_tri<C>(p, q, x.corner[0], x.corner[1], x.corner[2]);
+          if (x.x.kind == geom::SegTriKind::Miss) {
+            continue;
+          }
+          x.face = FaceRef(b.face);
+          x.tri = b.tri[t];
+          if constexpr (std::is_same_v<std::invoke_result_t<Fn &, const Crossing<C> &>, bool>) {
+            if (!fn(static_cast<const Crossing<C> &>(x))) {
+              return QueryStatus::Stopped;
+            }
+          }
+          else {
+            fn(static_cast<const Crossing<C> &>(x));
           }
         }
       }
@@ -138,7 +247,130 @@ public:
   /** The region holding @p p. */
   Located locate(const Point &p) const;
 
+  /** The crossings of [p, q) in order along it (plan §4.8), into @p out:
+   *  - by t, then (face ID, side). A group of neighbours whose order breaks
+   *    the chain of regions is reordered into an Eulerian trail; none gives
+   *    Inconsistent;
+   *  - crossings at q itself (at_end) are left out, whichever way the face
+   *    is turned;
+   *  - the start is the region before the first crossing, from the first
+   *    group's degrees; failing that, locate(p) or locate(q); failing that,
+   *    NoStart. A @p start given by the caller must equal it (WrongStart);
+   *  - p on a face is fine: no rule looks at the faces at p, and the segment
+   *    leaves p toward q. offset_to_side moves such points off the face. */
+  SegmentResult ordered_hits(const Point &p,
+                             const Point &q,
+                             RegionRef start,
+                             litestl::util::Vector<Hit, 16> &out) const;
+
+  /** fn(const Hit &) for each hit in order, up to and including the first one
+   * that @p action (FaceRef, int side) -> FaceAction blocks: Blocked. */
+  template <typename Action, typename Fn>
+  SegmentResult hits(const Point &p, const Point &q, RegionRef start, Action &&action, Fn &&fn) const
+  {
+    litestl::util::Vector<Hit, 16> hs;
+    SegmentResult r = ordered_hits(p, q, start, hs);
+    if (r.status != SegmentStatus::Ok) {
+      return r;
+    }
+    for (uint32_t i = 0; i < uint32_t(hs.size()); i++) {
+      fn(static_cast<const Hit &>(hs[i]));
+      if (action(hs[i].face, int(hs[i].side)) == FaceAction::Block) {
+        r.status = SegmentStatus::Blocked;
+        r.index = i;
+        return r;
+      }
+    }
+    return r;
+  }
+
+  /** The first hit that @p action blocks, and the regions before it. */
+  template <typename Action>
+  FirstBlocking first_blocking(const Point &p, const Point &q, RegionRef start, Action &&action) const
+  {
+    FirstBlocking out;
+    RegionRef last;
+    out.result = hits(p, q, start, action, [&](const Hit &h) {
+      out.hit = h;
+      out.regions.append(h.before);
+      last = h.after;
+    });
+    if (out.result.status == SegmentStatus::Ok) {
+      out.regions.append(out.regions.size() ? last : out.result.start);
+      out.hit = Hit();
+    }
+    else if (out.result.status != SegmentStatus::Blocked) {
+      out.regions.clear();
+    }
+    return out;
+  }
+
+  /** The regions along [p, q), into @p out, up to the first hit that
+   * @p action blocks (Blocked; the last span ends there). */
+  template <typename Action>
+  SegmentResult spans(const Point &p, const Point &q, RegionRef start, Action &&action, litestl::util::Vector<Span, 8> &out) const
+  {
+    out.clear();
+    const auto &ids = k_.regions.template get<".id">();
+    double t0 = 0;
+    RegionRef cur;
+    FaceRef entry;
+    int8_t entry_side = -1;
+    SegmentResult r = hits(p, q, start, action, [&](const Hit &h) {
+      if (out.size() == 0) {
+        cur = h.before;
+      }
+      out.append(Span{cur, ids[cur.i], t0, h.t, entry, entry_side});
+      cur = h.after;
+      t0 = h.t;
+      entry = h.face;
+      entry_side = int8_t(1 - h.side);
+    });
+    if (r.status == SegmentStatus::Ok) {
+      if (out.size() == 0) {
+        cur = r.start;
+      }
+      out.append(Span{cur, ids[cur.i], t0, 1.0, entry, entry_side});
+    }
+    else if (r.status != SegmentStatus::Blocked) {
+      out.clear();
+    }
+    return r;
+  }
+
+  /** Whether @p action blocks a crossing of [p, q): early exit, unordered, no
+   * regions (so dirty regions don't matter). Blocked, Ok, Incomplete (no
+   * block found before a face without T(f)), Stale or OutOfRange. */
+  template <typename Action> SegmentStatus any_blocking(const Point &p, const Point &q, Action &&action) const
+  {
+    const QueryStatus st = crossings(p, q, [&](const Crossing<C> &c) {
+      if (c.x.kind != geom::SegTriKind::Cross || c.x.at_end) {
+        return true;
+      }
+      return action(c.face, c.x.sign > 0 ? 1 : 0) != FaceAction::Block;
+    });
+    switch (st) {
+      case QueryStatus::Ok: return SegmentStatus::Ok;
+      case QueryStatus::Stopped: return SegmentStatus::Blocked;
+      case QueryStatus::Incomplete: return SegmentStatus::Incomplete;
+      case QueryStatus::Stale: return SegmentStatus::Stale;
+      case QueryStatus::OutOfRange: return SegmentStatus::OutOfRange;
+    }
+    return SegmentStatus::Stale;
+  }
+
+  /** @p p, on or near face @p f, moved off it to @p side (plan §4.8): along
+   * the dominant axis of the normal of f's triangle nearest to p, by doubling
+   * steps from the smallest, to the first point that is strictly on that side
+   * of the triangle, is located in .f.region[side], and is within
+   * @p max_distance (to_double units) of p. BadStart if there is none, or if
+   * p is further than max_distance from f. p itself counts if it qualifies. */
+  OffsetStatus offset_to_side(FaceRef f, int side, const Point &p, double max_distance, Point &out) const;
+
 private:
+  /** The start from the first group's degrees, else locate. */
+  SegmentStatus find_start(const Point &p, const Point &q, const Hit *g, uint32_t n, bool no_hits, RegionRef &out, uint32_t &index) const;
+
   const Complex<C> &k_;
   const FaceBvh<C> &bvh_;
   bool stale_, dirty_;
@@ -150,8 +382,7 @@ template <geom::CoordType C> Located locate(const Complex<C> &k, const FaceBvh<C
   return FaceQuery<C>(k, bvh).locate(p);
 }
 
-extern template class FaceQuery<double>;
-extern template class FaceQuery<float>;
-extern template class FaceQuery<geom::Lattice>;
+/* The members defined out of line are instantiated, member by member, in
+ * locate.cc and hits.cc for double, float and Lattice. */
 
 } // namespace ubertopo::topo

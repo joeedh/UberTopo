@@ -11,7 +11,9 @@
  *  - FaceBvh (W5): build time at the default band count and at 1 band, size,
  *    and per segment the nodes visited and the blocks in the leaves met.
  *  - locate (W6): time per point on one thread, over 10^4 random points in
- *    the model's box, and how the answers split. */
+ *    the model's box, and how the answers split.
+ *  - ordered_hits (W7): time per segment on one thread, between random
+ *    points across the model, and a twentieth of that long. */
 
 #include <cstdio>
 #include <cstring>
@@ -183,6 +185,35 @@ void report(const char *name, const Complex<double> &k)
     printf("  locate: %.2f us per point; %d in bounded regions, %d in region 0, %d on faces, %d other\n", median(tl),
            bounded, status[int(LocateStatus::InRegion)] - bounded, status[int(LocateStatus::OnBoundary)],
            int(lp.size()) - status[int(LocateStatus::InRegion)] - status[int(LocateStatus::OnBoundary)]);
+    /* ordered hits: segments between random points, across the model and a
+     * twentieth of it long */
+    for (const double frac : {1.0, 0.05}) {
+      std::vector<std::pair<P, P>> segs;
+      for (size_t i = 0; i + 1 < lp.size(); i += 2) {
+        P q;
+        for (int j = 0; j < 3; j++) {
+          q[j] = lp[i][j] + frac * (lp[i + 1][j] - lp[i][j]);
+        }
+        segs.emplace_back(lp[i], q);
+      }
+      litestl::util::Vector<Hit, 16> hs;
+      uint64_t hits = 0;
+      int ok = 0;
+      std::vector<double> th;
+      for (int rep = 0; rep < 3; rep++) {
+        const auto t1 = Clock::now();
+        for (const auto &[a, b] : segs) {
+          const SegmentResult sr = fq.ordered_hits(a, b, RegionRef(), hs);
+          if (rep == 0) {
+            ok += sr.status == SegmentStatus::Ok;
+            hits += hs.size();
+          }
+        }
+        th.push_back(ms_since(t1) * 1000 / double(segs.size()));
+      }
+      printf("  ordered_hits, %s: %.2f us per segment, %.1f hits; %d of %zu Ok\n", frac == 1.0 ? "across" : "1/20",
+             median(th), double(hits) / double(segs.size()), ok, segs.size());
+    }
   }
   fflush(stdout);
 }

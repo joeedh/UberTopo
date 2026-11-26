@@ -63,6 +63,14 @@ an any-hit query on a segment, but:
   by a wall. The query should support "accumulate transmission" rather than
   boolean, i.e. all-hits plus ray-march.
 
+*Note (2026-11-26, plan 2026-11-24-bvh W7):* the kernel's segment queries are exact
+about which faces a segment crosses and in which order, with t accurate to about 2⁻⁴⁴
+also at grazing angles. Which faces block is the caller's choice per face side:
+`any_blocking` is the any-hit form, `first_blocking` the closest-hit form, and `spans`
+gives the regions along the segment for accumulating transmission. Points on faces
+(microphones on walls) are first moved off them by `offset_to_side`, not by a tolerance
+along the ray ([spatial-queries.md](../../design/spatial-queries.md)). Batches are W9.
+
 ### 1.3 Closest point and distance
 
 * **Point → surface** (unsigned/signed distance, closest element and parametric
@@ -112,8 +120,8 @@ errors.
 closest hit. It sums all crossings of one segment out of the model's box into the regions
 on either side of each face, and the sums telescope to the point's region. That needs no
 ordering of hits, and a sum that doesn't telescope reports an invalid complex. Ordered
-hits come with W7's segment queries
-([spatial-queries.md](../../design/spatial-queries.md)).
+hits came with W7's segment queries (§1.2;
+[spatial-queries.md](../../design/spatial-queries.md)).
 
 ### 1.5 Frustum, visibility and viewshed
 

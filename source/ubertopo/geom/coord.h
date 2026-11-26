@@ -87,6 +87,7 @@ concept CoordType = CoordScalar<T> && requires {
   { CoordTraits<T>::orient3d(p, p, p, p) } -> std::same_as<int>;
   { CoordTraits<T>::orient2d_ext(q, q, q) } -> std::same_as<int>;
   { CoordTraits<T>::orient3d_ext(p, p, p, p) } -> std::same_as<int>;
+  { CoordTraits<T>::orient3d_value_ext(p, p, p, p) } -> std::same_as<double>;
   { CoordTraits<T>::incircle(q, q, q, q) } -> std::same_as<int>;
   { CoordTraits<T>::incircle_sos(q, q, q, q, uint64_t{}, uint64_t{}, uint64_t{}, uint64_t{}) } -> std::same_as<int>;
   { CoordTraits<T>::compare(p, p, int{}) } -> std::same_as<int>;
@@ -140,6 +141,11 @@ template <> struct CoordTraits<double> {
   static int orient3d_ext(const Point &a, const Point &b, const Point &c, const Point &d)
   {
     return lmath::pred::orient3d(a, b, c, d);
+  }
+  /** orient3d's determinant, relative error below lmath::pred::orient3d_value_rel. */
+  static double orient3d_value_ext(const Point &a, const Point &b, const Point &c, const Point &d)
+  {
+    return lmath::pred::orient3d_value(a, b, c, d);
   }
   static int incircle(const Point2 &a, const Point2 &b, const Point2 &c, const Point2 &d)
   {
@@ -211,6 +217,10 @@ template <> struct CoordTraits<float> {
   static int orient3d_ext(const Point &a, const Point &b, const Point &c, const Point &d)
   {
     return lmath::pred::orient3d(a, b, c, d);
+  }
+  static double orient3d_value_ext(const Point &a, const Point &b, const Point &c, const Point &d)
+  {
+    return lmath::pred::orient3d_value(a, b, c, d);
   }
   static int incircle(const Point2 &a, const Point2 &b, const Point2 &c, const Point2 &d)
   {
@@ -296,6 +306,11 @@ template <> struct CoordTraits<Lattice> {
   static int orient3d_ext(const Point &a, const Point &b, const Point &c, const Point &d)
   {
     return lmath::pred::orient3d<ext_bits>(raw(a), raw(b), raw(c), raw(d));
+  }
+  /** The exact determinant in raw units cubed, converted within 3 epsilon. */
+  static double orient3d_value_ext(const Point &a, const Point &b, const Point &c, const Point &d)
+  {
+    return lmath::pred::orient3d_value<ext_bits>(raw(a), raw(b), raw(c), raw(d));
   }
   static int incircle(const Point2 &a, const Point2 &b, const Point2 &c, const Point2 &d)
   {

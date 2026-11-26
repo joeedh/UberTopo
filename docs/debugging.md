@@ -737,6 +737,19 @@ Entry format:
   array must be on cache lines, store `spatial::Aligned<T, A>` in the `RcBuffer`, which
   aligns to max(alignof(T), 16), and read it as `T` (sizeof(T) a multiple of A).
 
+## A ray from a point offset off a face misses that face
+
+- **Symptom:** in `test_spans`, a segment from a point `offset_to_side` had moved off a
+  wall at y = 0 reported no crossing of that wall, and its end region disagreed with the
+  oracle. Brute force over every triangle missed the crossing too.
+- **Cause:** for a coordinate of exactly 0, the smallest step was the next `double`, so the
+  offset point had y = −4.9·10⁻³²⁴, a subnormal. litestl's predicates are exact only for 0
+  and |x| ≥ 2⁻¹⁵⁰ (`predicates.h`); outside that domain products underflow, the signs are
+  wrong, and the crossing is lost. Debug builds check the domain; release builds don't.
+- **Fix / technique:** points a query constructs must stay in the predicates' domain.
+  `offset_to_side` steps by at least 2⁻¹⁴⁹. When a crossing goes missing near a
+  coordinate of 0, print the coordinates with `%.17g` and look for subnormals.
+
 ## A maximum of column versions says "unchanged" after undoing a barrier
 
 - **Symptom:** a cache stamped with the newest version of the columns it reads, and of

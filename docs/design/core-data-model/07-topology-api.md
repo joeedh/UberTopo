@@ -271,6 +271,8 @@ Neither gives out triangles.
 | Does a given segment cross a triangle? | `segment_tri` (§3) | |
 | Which faces does a segment cross, over the whole complex? | `FaceQuery::crossings` (`design/spatial-queries.md`) | a fresh `T(f)` of every face |
 | Which region holds a point? | `FaceQuery::locate` (`design/spatial-queries.md`) | `SideWinding` of every region |
+| Which faces does a segment cross, in order, and which regions does it pass? | `FaceQuery::ordered_hits`, `spans`, `first_blocking`, `any_blocking` (`design/spatial-queries.md`) | `crossings`, sorted by a t from signs |
+| A point on a face, moved just off it to one side | `FaceQuery::offset_to_side` (`design/spatial-queries.md`) | a tolerance along the ray |
 | The boundary of a face, as points | `FacePoints` with a `Skeleton` (§17) | stored vertices, if edges can be curved |
 | A mesh to draw or to simulate with | not in the kernel (design 05 §3) | T(f) |
 

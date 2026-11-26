@@ -26,6 +26,7 @@
 #include "support/curve_fixture.h"
 #include "support/edit_fixture.h"
 #include "support/exact_box.h"
+#include "support/locate_oracle.h"
 #include "support/splitmix64.h"
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_tess.h"
@@ -38,109 +39,10 @@ using namespace ubertopo;
 using namespace ubertopo::topo;
 using litestl::test::SplitMix64;
 using test::I3;
+using test::grid_of;
+using test::Oracle;
 
 namespace {
-
-template <geom::CoordType C> double unit()
-{
-  return geom::CoordTraits<C>::to_double(test::pt<C>({1, 0, 0})[0]);
-}
-
-template <geom::CoordType C> I3 grid_of(const geom::Point<C> &p)
-{
-  const double u = unit<C>();
-  I3 g;
-  for (int i = 0; i < 3; i++) {
-    g[size_t(i)] = std::llround(geom::CoordTraits<C>::to_double(p[i]) / u);
-  }
-  return g;
-}
-
-/* everything the oracles need, made once per complex */
-template <geom::CoordType C> struct Oracle {
-  using P = geom::Point<C>;
-  const Complex<C> &k;
-  std::vector<std::vector<std::array<P, 3>>> tris; /* per face: T(f) */
-  std::vector<uint32_t> regions;                   /* bounded */
-  std::vector<SideWinding<C>> about;               /* per bounded region */
-  I3 lo{}, hi{};
-
-  explicit Oracle(const Complex<C> &kk) : k(kk)
-  {
-    Skeleton<C> sk(k);
-    FaceTess<C> tess;
-    tris.resize(k.faces.capacity());
-    k.faces.for_each_live([&](uint32_t f) {
-      if (tess.build(k, FaceRef(f), sk)) {
-        for (const auto &t : tess.triangles()) {
-          tris[f].push_back({tess.corner(t, 0), tess.corner(t, 1), tess.corner(t, 2)});
-        }
-      }
-    });
-    k.regions.for_each_live([&](uint32_t r) {
-      if (r != 0) {
-        regions.push_back(r);
-        about.emplace_back();
-        vdetail::add_region_sides<C>(k, RegionRef(r), sk, tess, about.back());
-        about.back().finish();
-      }
-    });
-    bool first = true;
-    k.verts.for_each_live([&](uint32_t v) {
-      const I3 g = grid_of<C>(k.pos(VertRef(v)));
-      for (size_t i = 0; i < 3; i++) {
-        lo[i] = first ? g[i] : std::min(lo[i], g[i]);
-        hi[i] = first ? g[i] : std::max(hi[i], g[i]);
-      }
-      first = false;
-    });
-  }
-
-  /* the faces p lies on, by persistent ID */
-  std::vector<uint32_t> touching(const P &p) const
-  {
-    std::vector<uint32_t> out;
-    for (uint32_t f = 0; f < tris.size(); f++) {
-      for (const auto &t : tris[f]) {
-        if (geom::vol3_ext<C>(t[0], t[1], t[2], p) == 0 && geom::in_coplanar_triangle_ext<C>(p, t[0], t[1], t[2])) {
-          out.push_back(f);
-          break;
-        }
-      }
-    }
-    std::sort(out.begin(), out.end(), [&](uint32_t a, uint32_t b) { return k.face_id(FaceRef(a)) < k.face_id(FaceRef(b)); });
-    return out;
-  }
-  /* p's region, p on no face; NONE if two regions claim it */
-  uint32_t region(const P &p) const
-  {
-    uint32_t r = 0;
-    int n = 0;
-    for (size_t i = 0; i < regions.size(); i++) {
-      const WindingResult w = about[i].winding(p);
-      if (w.status == WindingStatus::Ok && w.winding == 1) {
-        r = regions[i];
-        n++;
-      }
-    }
-    return n <= 1 ? r : NONE;
-  }
-  /* (face, tri, kind, sign, at_end) of every triangle the segment meets */
-  std::vector<std::tuple<uint32_t, uint32_t, int, int, int>> crossings(const P &p, const P &q) const
-  {
-    std::vector<std::tuple<uint32_t, uint32_t, int, int, int>> out;
-    for (uint32_t f = 0; f < tris.size(); f++) {
-      for (uint32_t t = 0; t < tris[f].size(); t++) {
-        const geom::SegTri x = geom::segment_tri<C>(p, q, tris[f][t][0], tris[f][t][1], tris[f][t][2]);
-        if (x.kind != geom::SegTriKind::Miss) {
-          out.emplace_back(f, t, int(x.kind), int(x.sign), int(x.at_end));
-        }
-      }
-    }
-    std::sort(out.begin(), out.end());
-    return out;
-  }
-};
 
 struct Counts {
   int bad = 0, in_region = 0, bounded = 0, boundary = 0, multi = 0, segments = 0, telescoped = 0, crossed = 0;
@@ -189,7 +91,7 @@ void check_segment(const Oracle<C> &o, const FaceQuery<C> &fq, const geom::Point
   std::map<uint32_t, int> sums;
   const auto &fr = o.k.faces.template get<".f.region">();
   bool boundary = false;
-  const QueryStatus st = fq.crossings(p, q, [&](const Crossing &c) {
+  const QueryStatus st = fq.crossings(p, q, [&](const Crossing<C> &c) {
     got.emplace_back(c.face.i, c.tri, int(c.x.kind), int(c.x.sign), int(c.x.at_end));
     if (c.x.kind == geom::SegTriKind::Boundary) {
       boundary = true;
@@ -406,7 +308,7 @@ template <geom::CoordType C> void test_incomplete(int scene)
       p[j] = r.range(-150, 350);
       q[j] = r.below(4) ? r.range(-150, 350) : p[j];
     }
-    const QueryStatus st = fq.crossings(test::pt<C>({p[0], p[1], p[2]}), test::pt<C>({q[0], q[1], q[2]}), [](const Crossing &) {});
+    const QueryStatus st = fq.crossings(test::pt<C>({p[0], p[1], p[2]}), test::pt<C>({q[0], q[1], q[2]}), [](const Crossing<C> &) {});
     const bool meets = test::segment_meets_box(p, q, blo, bhi);
     const int64_t wlo[3] = {blo[0] - 1, blo[1] - 1, -1}, whi[3] = {bhi[0] + 1, bhi[1] + 1, 1};
     incomplete += st == QueryStatus::Incomplete;
@@ -495,7 +397,7 @@ template <geom::CoordType C> void test_status()
   else {
     const geom::Point<C> far(C(INFINITY), C(0), C(0));
     const geom::Point<C> in = test::pt<C>({1, 1, 1});
-    const QueryStatus st = FaceQuery<C>(k, bvh).crossings(in, far, [](const Crossing &) {});
+    const QueryStatus st = FaceQuery<C>(k, bvh).crossings(in, far, [](const Crossing<C> &) {});
     UT_CHECK(st == QueryStatus::OutOfRange);
   }
   k.regions_dirty = true;
@@ -507,7 +409,7 @@ template <geom::CoordType C> void test_status()
   {
     const FaceQuery<C> fq(k, bvh);
     UT_CHECK(fq.stale() && fq.locate(test::pt<C>({1, 2, 3})).status == LocateStatus::Stale);
-    UT_CHECK(fq.crossings(test::pt<C>({1, 2, 3}), test::pt<C>({9, 2, 3}), [](const Crossing &) {}) == QueryStatus::Stale);
+    UT_CHECK(fq.crossings(test::pt<C>({1, 2, 3}), test::pt<C>({9, 2, 3}), [](const Crossing<C> &) {}) == QueryStatus::Stale);
   }
   bvh.build(k);
   UT_CHECK(FaceQuery<C>(k, bvh).locate(test::pt<C>({1, 2, 3})).status == LocateStatus::InRegion);

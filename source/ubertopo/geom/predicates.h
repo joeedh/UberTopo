@@ -71,6 +71,17 @@ int vol3_ext(const Point<C> &a, const Point<C> &b, const Point<C> &c, const Poin
 {
   return -CoordTraits<C>::orient3d_ext(a, b, c, d);
 }
+/** The value det[b-a, c-a, d-a], in to_double units cubed, with a relative
+ * error below vol3_value_rel; its sign is vol3_ext's. a is the base point, so
+ * the floating filter decides when a, b and c are close together and d is
+ * far, as long as d isn't nearly in their plane. */
+template <CoordType C>
+double vol3_value_ext(const Point<C> &a, const Point<C> &b, const Point<C> &c, const Point<C> &d)
+{
+  /* det[b-a, c-a, d-a] = orient3d(b, c, d, a): an even permutation */
+  return CoordTraits<C>::orient3d_value_ext(b, c, d, a);
+}
+inline constexpr double vol3_value_rel = lmath::pred::orient3d_value_rel;
 
 /** Lexicographic comparison of two points projected along @p axis. */
 template <CoordType C> int lex_compare_proj(const Point<C> &a, const Point<C> &b, int axis)
