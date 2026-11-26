@@ -274,6 +274,7 @@ Neither gives out triangles.
 | Which faces does a segment cross, in order, and which regions does it pass? | `FaceQuery::ordered_hits`, `spans`, `first_blocking`, `any_blocking` (`design/spatial-queries.md`) | `crossings`, sorted by a t from signs |
 | A point on a face, moved just off it to one side | `FaceQuery::offset_to_side` (`design/spatial-queries.md`) | a tolerance along the ray |
 | Regions along a segment through several overlapping bodies or instances | `merge_spans` over each one's `spans` (`design/spatial-queries.md`) | one complex holding overlapping bodies |
+| Many points or segments at once | the batch overloads of `FaceQuery` (`design/spatial-queries.md`) | a loop of single queries over threads by hand |
 | The boundary of a face, as points | `FacePoints` with a `Skeleton` (§17) | stored vertices, if edges can be curved |
 | A mesh to draw or to simulate with | not in the kernel (design 05 §3) | T(f) |
 

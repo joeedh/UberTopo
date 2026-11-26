@@ -122,4 +122,23 @@ template <geom::CoordType C> struct Oracle {
   }
 };
 
+/** The first live face whose outer loop's vertices all satisfy @p pred (on
+ * grid coordinates), or NONE. */
+template <geom::CoordType C> uint32_t face_where(const topo::Complex<C> &k, bool (*pred)(const I3 &))
+{
+  using namespace topo;
+  uint32_t out = NONE;
+  k.faces.for_each_live([&](uint32_t f) {
+    bool all = true;
+    const CoedgeRef c0 = k.first_coedge(k.first_loop(FaceRef(f)));
+    CoedgeRef c = c0;
+    do {
+      all = all && pred(grid_of<C>(k.pos(k.start_vert(c))));
+      c = k.next(c);
+    } while (c != c0);
+    out = all && out == NONE ? f : out;
+  });
+  return out;
+}
+
 } // namespace ubertopo::test

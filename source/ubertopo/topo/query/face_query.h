@@ -20,16 +20,22 @@
  *    action per face side (Pass or Block).
  *  - offset_to_side(f, s, p, ...): a point on face f moved off it to side s,
  *    for segments that start or end on a face.
+ *  - batches (§4.11): locate, any_blocking, first_blocking and spans over
+ *    arrays, run over the band pool in the Morton order of the first points
+ *    and written by input index, so the results are those of single queries.
  *
  * What they don't do: guess. A segment meeting the box of a face without
  * T(f) gives Incomplete; a stale tree gives Stale. On a complex whose faces
  * intersect, sums can still telescope by accident: validation finds those. */
 
 #include <algorithm>
+#include <cassert>
 #include <cstdint>
+#include <span>
 #include <type_traits>
 
 #include "litestl/math/vector.h"
+#include "litestl/util/task.h"
 #include "litestl/util/vector.h"
 #include "ubertopo/geom/segment_tri.h"
 #include "ubertopo/topo/complex.h"
@@ -202,32 +208,8 @@ public:
         if (b.bad()) {
           return QueryStatus::Incomplete;
         }
-        Point c[4];
-        for (int j = 0; j < b.count + 2; j++) {
-          c[j] = FaceBvh<C>::point(b, j);
-        }
-        for (int t = 0; t < b.count; t++) {
-          Crossing<C> x;
-          if (t == 0) {
-            x.corner[0] = c[0], x.corner[1] = c[1], x.corner[2] = c[2];
-          }
-          else {
-            x.corner[0] = c[2], x.corner[1] = c[1], x.corner[2] = c[3];
-          }
-          x.x = geom::segment_tri<C>(p, q, x.corner[0], x.corner[1], x.corner[2]);
-          if (x.x.kind == geom::SegTriKind::Miss) {
-            continue;
-          }
-          x.face = FaceRef(b.face);
-          x.tri = b.tri[t];
-          if constexpr (std::is_same_v<std::invoke_result_t<Fn &, const Crossing<C> &>, bool>) {
-            if (!fn(static_cast<const Crossing<C> &>(x))) {
-              return QueryStatus::Stopped;
-            }
-          }
-          else {
-            fn(static_cast<const Crossing<C> &>(x));
-          }
+        if (!visit_block(b, p, q, fn)) {
+          return QueryStatus::Stopped;
         }
       }
     }
@@ -254,21 +236,22 @@ public:
                              litestl::util::Vector<Hit, 16> &out) const;
 
   /** fn(const Hit &) for each hit in order, up to and including the first one
-   * that @p action (FaceRef, int side) -> FaceAction blocks: Blocked. */
+   * that @p action (FaceRef, int side) -> FaceAction blocks: Blocked.
+   * Near-first (§4.5): once a crossing blocks, the tree beyond it is
+   * skipped, so the chain is checked, and Incomplete and Inconsistent are
+   * reported, only up to the block. @p action may be called more than once
+   * per face side, and from any thread a batch runs on. */
   template <typename Action, typename Fn>
   SegmentResult hits(const Point &p, const Point &q, RegionRef start, Action &&action, Fn &&fn) const
   {
     litestl::util::Vector<Hit, 16> hs;
-    SegmentResult r = ordered_hits(p, q, start, hs);
-    if (r.status != SegmentStatus::Ok) {
-      return r;
-    }
-    for (uint32_t i = 0; i < uint32_t(hs.size()); i++) {
-      fn(static_cast<const Hit &>(hs[i]));
-      if (action(hs[i].face, int(hs[i].side)) == FaceAction::Block) {
-        r.status = SegmentStatus::Blocked;
-        r.index = i;
-        return r;
+    const auto call = [&](FaceRef f, int side) { return FaceAction(action(f, side)); }; /* an object, also for a function */
+    using A = decltype(call);
+    const Blocker bk{[](const void *a, FaceRef f, int side) { return (*static_cast<const A *>(a))(f, side); }, &call};
+    const SegmentResult r = ordered_hits_until(p, q, start, &bk, hs);
+    if (r.status == SegmentStatus::Ok || r.status == SegmentStatus::Blocked) {
+      for (const Hit &h : hs) {
+        fn(h);
       }
     }
     return r;
@@ -357,7 +340,157 @@ public:
    * p is further than max_distance from f. p itself counts if it qualifies. */
   OffsetStatus offset_to_side(FaceRef f, int side, const Point &p, double max_distance, Point &out) const;
 
+  /* Batches (§4.11): out[i] is the single query on input i. The arrays have
+   * one size; an empty @p start means no starts given. @p action is called
+   * from several threads at once. Call from the thread that made the
+   * FaceQuery, or from a band. */
+  /** locate(p[i]). */
+  void locate(std::span<const Point> p, std::span<Located> out) const;
+  /** any_blocking(p[i], q[i], action). */
+  template <typename Action>
+  void any_blocking(std::span<const Point> p, std::span<const Point> q, Action &&action, std::span<SegmentStatus> out) const
+  {
+    assert(q.size() == p.size() && out.size() == p.size());
+    run_batch(p, [&](uint32_t i) { out[i] = any_blocking(p[i], q[i], action); });
+  }
+  /** first_blocking(p[i], q[i], start[i], action). */
+  template <typename Action>
+  void first_blocking(std::span<const Point> p,
+                      std::span<const Point> q,
+                      std::span<const RegionRef> start,
+                      Action &&action,
+                      std::span<FirstBlocking> out) const
+  {
+    assert(q.size() == p.size() && out.size() == p.size() && (start.empty() || start.size() == p.size()));
+    run_batch(p, [&](uint32_t i) { out[i] = first_blocking(p[i], q[i], start.empty() ? RegionRef() : start[i], action); });
+  }
+  /** spans(p[i], q[i], start[i], action, out[i]), with its result in result[i]. */
+  template <typename Action>
+  void spans(std::span<const Point> p,
+             std::span<const Point> q,
+             std::span<const RegionRef> start,
+             Action &&action,
+             std::span<SegmentResult> result,
+             std::span<litestl::util::Vector<Span, 8>> out) const
+  {
+    assert(q.size() == p.size() && result.size() == p.size() && out.size() == p.size() &&
+           (start.empty() || start.size() == p.size()));
+    run_batch(p, [&](uint32_t i) { result[i] = spans(p[i], q[i], start.empty() ? RegionRef() : start[i], action, out[i]); });
+  }
+
+  /** Queries a batch runs per chunk: enough that a band's neighbouring
+   * queries share lines, few enough to balance the bands. */
+  static constexpr int kBatchChunk = 32;
+  /** The order a batch runs in: by the Morton code of @p p (21 bits per axis
+   * over the tree's box, points outside it clamped), ties by index. */
+  void batch_order(std::span<const Point> p, litestl::util::Vector<uint32_t> &order) const;
+
 private:
+  template <typename Fn> void run_batch(std::span<const Point> p, Fn &&fn) const
+  {
+    litestl::util::Vector<uint32_t> order;
+    batch_order(p, order);
+    litestl::task::parallel_for_chunks(litestl::util::IndexRange(0, int(order.size())), kBatchChunk,
+                                       [&](int, litestl::util::IndexRange r) {
+                                         for (const int k : r) {
+                                           fn(order[k]);
+                                         }
+                                       });
+  }
+
+  /** A type-erased action, so that the hits code stays out of line. */
+  struct Blocker {
+    FaceAction (*fn)(const void *action, FaceRef f, int side);
+    const void *action;
+  };
+  /** ordered_hits; with @p bk, near-first and up to the first block. */
+  SegmentResult ordered_hits_until(const Point &p, const Point &q, RegionRef start, const Blocker *bk, litestl::util::Vector<Hit, 16> &out) const;
+
+  /** fn(const Crossing<C> &) for the triangles of block @p b that segment
+   * (p, q) meets; false if fn returned false. */
+  template <typename Fn> bool visit_block(const Block &b, const Point &p, const Point &q, Fn &fn) const
+  {
+    Point c[4];
+    for (int j = 0; j < b.count + 2; j++) {
+      c[j] = FaceBvh<C>::point(b, j);
+    }
+    for (int t = 0; t < b.count; t++) {
+      Crossing<C> x;
+      if (t == 0) {
+        x.corner[0] = c[0], x.corner[1] = c[1], x.corner[2] = c[2];
+      }
+      else {
+        x.corner[0] = c[2], x.corner[1] = c[1], x.corner[2] = c[3];
+      }
+      x.x = geom::segment_tri<C>(p, q, x.corner[0], x.corner[1], x.corner[2]);
+      if (x.x.kind == geom::SegTriKind::Miss) {
+        continue;
+      }
+      x.face = FaceRef(b.face);
+      x.tri = b.tri[t];
+      if constexpr (std::is_same_v<std::invoke_result_t<Fn &, const Crossing<C> &>, bool>) {
+        if (!fn(static_cast<const Crossing<C> &>(x))) {
+          return false;
+        }
+      }
+      else {
+        fn(static_cast<const Crossing<C> &>(x));
+      }
+    }
+    return true;
+  }
+
+  /** crossings, near-first: blocks the segment enters after @p cutoff are
+   * skipped, and fn may lower it. A face without T(f) isn't an error here:
+   * bad(t) gets the parameter at which the segment may first meet it. */
+  template <typename Fn, typename Bad>
+  QueryStatus crossings_near(const Point &p, const Point &q, const double &cutoff, Fn &&fn, Bad &&bad) const
+  {
+    using T = geom::CoordTraits<C>;
+    if (!T::ext_ok(p) || !T::ext_ok(q)) {
+      return QueryStatus::OutOfRange;
+    }
+    const double pd[3] = {T::to_double(p[0]), T::to_double(p[1]), T::to_double(p[2])};
+    const double qd[3] = {T::to_double(q[0]), T::to_double(q[1]), T::to_double(q[2])};
+    const spatial::SegmentTest st(pd, qd);
+    const Block *blocks = bvh_.blocks().data();
+    /* leaves are tested kPending at a time, in near order, so that their
+     * blocks' loads overlap; the cutoff then lags by at most that many */
+    constexpr int kPending = 8;
+    uint32_t pending[kPending][2];
+    int np = 0;
+    const auto flush = [&] {
+      for (int k = 0; k < np; k++) {
+        for (uint32_t pos = pending[k][0]; pos < pending[k][0] + pending[k][1]; pos++) {
+          const Block &b = blocks[pos];
+          const spatial::Box bx = b.box();
+          double t;
+          if (!st.meets_at(bx.lo, bx.hi, t) || t > cutoff) {
+            continue;
+          }
+          if (b.bad()) {
+            bad(t);
+            continue;
+          }
+          visit_block(b, p, q, fn);
+        }
+      }
+      np = 0;
+    };
+    bvh_.tree().for_each_leaf_near(st, cutoff, [&](uint32_t first, uint32_t count) {
+      for (uint32_t pos = first; pos < first + count; pos++) {
+        spatial::prefetch(blocks + pos);
+      }
+      pending[np][0] = first;
+      pending[np][1] = count;
+      if (++np == kPending) {
+        flush();
+      }
+    });
+    flush();
+    return QueryStatus::Ok;
+  }
+
   /** The start from the first group's degrees, else locate. */
   SegmentStatus find_start(const Point &p, const Point &q, const Hit *g, uint32_t n, bool no_hits, RegionRef &out, uint32_t &index) const;
 

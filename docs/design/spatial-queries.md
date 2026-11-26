@@ -1,8 +1,9 @@
 # Spatial queries: the face BVH
 
-Status: the static tree, staleness, crossings, `locate`, ordered hits, spans,
-`offset_to_side` and `merge_spans` (plan `2026-11-24-bvh.md` W5–W8). Batches and their
-measurements (W9) aren't built yet, and are described in the plan.
+Status: Stage A of plan `2026-11-24-bvh.md` (W5–W9): the static tree, staleness,
+crossings, `locate`, ordered hits, spans, near-first blocking, `offset_to_side`,
+`merge_spans`, batches, and measurements of what queries read (§6). Stage B (treelets and
+updates, W10–W11) waits for the owner's decision D2.
 
 DEC-020 records the decisions. Layer 3 of `07-topology-api.md` §7.3 is `T(f)`, the
 triangulation the tree holds.
@@ -14,7 +15,7 @@ triangulation the tree holds.
 | box tree | `spatial/box.h`, `spatial/tree.h` | boxes, segments; no topology, no `CoordTraits` (D1) |
 | leaf blocks | `spatial/block.h` | up to 4 exact points of one face, as a scalar `S` |
 | `FaceBvh<C>` | `topo/face_bvh.h` | which complex, `T(f)` of each face, staleness |
-| `FaceQuery<C>` | `topo/query/face_query.h` | crossings, `locate`, ordered hits, spans, `offset_to_side` |
+| `FaceQuery<C>` | `topo/query/face_query.h` | crossings, `locate`, ordered hits, spans, `offset_to_side`, batches |
 | `merge_spans` | `topo/query/merge_spans.h`, `span.h` | span lists only: no complex, no `CoordTraits` |
 
 - `ubertopo_spatial` is its own library, linked by `ubertopo_topo`.
@@ -52,9 +53,13 @@ triangulation the tree holds.
 - **Traversal:** `for_each_leaf(SegmentTest, fn)`, `for_each_leaf(Box, fn)` and the
   general `traverse(meets, fn)`, which returns the nodes visited. A node's leaves are
   reported in child order, then its child nodes are visited, depth first.
+- **Near-first traversal:** `for_each_leaf_near(SegmentTest, cutoff, fn)` visits each
+  node's children by the parameter at which the segment enters them, nearest first, and
+  skips what it enters after `cutoff`. `fn` may lower the cutoff as it goes. The order is
+  depth first, not a global sort, so it is near-first, not nearest-first.
 - **Segment test** (`SegmentTest`): slabs in `double`, the interval widened by 8 units of
   the last place on each side (Ize 2013). A zero direction component is a containment
-  test of `p`.
+  test of `p`. `meets_at` also gives the entry parameter, which is a lower bound.
 
 ## 3. Blocks and `FaceBvh`
 
@@ -157,7 +162,21 @@ triangulation the tree holds.
     face. At an edge of f, q can be on one side of f and behind its neighbour.
 - **`hits(p, q, start, action, fn)`** calls `fn(hit)` in order, up to and including the
   first hit that `action(face, side)` blocks (`Blocked`). `Pass` still changes the region
-  (apertures, virtual faces); which faces block is the caller's choice. Built on it:
+  (apertures, virtual faces); which faces block is the caller's choice.
+  - **Near-first (W9):** once a crossing blocks at t_b, the tree is cut off at
+    t_b (1 + 8 g), where g is `hit_group_rel`. A leaf or block box is entered no later
+    than any crossing in it, so every crossing with t up to t_b (1 + 4 g) is found. The
+    blocking hit's tie group is complete if its largest t, taken before any reordering, is
+    below t_b (1 + 4 g)(1 − g). Otherwise the whole segment is done again;
+  - leaves are tested 8 at a time, in near order, with their blocks prefetched, so the
+    cutoff lags by at most 8 leaves;
+  - a face without T(f) entered at t_bad gives `Incomplete` only if it could come before
+    the block or join its group: t_b (1 + 8 g) ≥ t_bad. It also cuts off the tree at t_bad;
+  - so the chain, `Incomplete` and `Inconsistent` are checked only up to the block;
+  - `action` may be called more than once per face side, and from several threads in a
+    batch.
+
+  Built on it:
   - `first_blocking`: that hit, and the regions the segment is in before it;
   - `spans`: (region, persistent ID, t0, t1, entry face side) up to the blocking hit. A
     sheet splits a span in two;
@@ -195,10 +214,17 @@ triangulation the tree holds.
   - **exact on t:** boundaries of different lists that are equal give no sliver, and nearly
     equal ones leave a short stretch between them. Snapping is the caller's choice;
   - `BadList` for a list whose spans aren't ordered (t0 ≤ t1 ≤ the next t0, finite).
-- **Not yet:**
-  - points scaled by 4 (`interior_point4`): nothing that uses the tree needs them;
-  - `first_blocking` orders every crossing first. A near-first traversal that shortens the
-    segment is for W9's batches.
+- **Batches** (W9, §4.11 of the plan): `locate`, `any_blocking`, `first_blocking` and
+  `spans` also take arrays (`std::span`), one per argument, and an empty `start` for none:
+  - they run in chunks of `kBatchChunk` (32) over the band pool, in the order of
+    `batch_order`: the Morton code of the first point, 21 bits per axis over the tree's
+    box, points outside it clamped, ties by index;
+  - each query writes its own output slot, so the results are those of single queries,
+    whatever the band count;
+  - call from the thread that made the `FaceQuery`, or from a band. A batch inside a band
+    runs serially.
+- **Not yet:** points scaled by 4 (`interior_point4`): nothing that uses the tree needs
+  them.
 
 ## 6. Measurements (`bench_bvh`, `double`, default band count)
 
@@ -234,3 +260,65 @@ triangulation the tree holds.
 
   The terrain costs more per hit: its segments are nearly horizontal, so many crossings
   are grazing and leave `orient3d_value`'s filter.
+
+### 6.1 What queries read (`bench_bvh_mem`, W9)
+
+- **How:** the bench replays each query's reads of nodes and blocks (not of the complex's
+  columns) through a model of one performance core of the Core Ultra 9 386H it ran on
+  (`tests/support/cache_sim.h`: 48 KB L1, 3 MB L2, 18 MB L3, 96-entry DTLB, 2048-entry
+  STLB; LRU, inclusive, no prefetchers). Hardware counters need administrator rights on
+  Windows, so these are modelled, not measured. Misses are those of a second, warm pass,
+  with the queries in a batch's Morton order.
+- **Times** are the fastest of 5 runs on one thread unless a batch says otherwise. Other
+  sessions kept the machine at about 66 % load, so differences under about 30 % are
+  noise.
+- **Per query, 10⁶-face city:**
+
+  | query | nodes | blocks tested | lines | L2 misses | L3 misses | STLB misses | time |
+  |---|---|---|---|---|---|---|---|
+  | `locate` | 9.5 | 3.4 | 25.7 | 12.5 | 0.04 | 1.9 | 1.06 µs |
+  | `ordered_hits`, across | 464 | 891 | 2709 | 2417 | 1745 | 193 | 150 µs |
+  | `ordered_hits`, 1/20 | 32 | 48 | 160 | 127 | 116 | 10.4 | 8.6 µs |
+  | `first_blocking`, every face blocking, across | 11.2 | 6.9 | 36 | 23 | 0.03 | 3.1 | 3.8 µs |
+
+- **Per query, 1.1·10⁵-face city:** the 16 MB tree fits in L3, so there are no L3 misses.
+  Across: 938 lines, 478 L2 misses, 16 STLB misses, 36 µs. 1/20: 68 lines, 35 L2 misses,
+  2.2 µs.
+- **Memory is about a quarter of the time at 10⁶ faces:** per hit, `ordered_hits` costs
+  0.43 µs on the small city and 0.59 µs on the large one, across; 0.52 and 0.68 µs at a
+  twentieth. Blocks are two thirds of the lines read (128 B each for `double`).
+- **Near-first:** `first_blocking` with every face blocking takes 3.8 µs across the large
+  city where the whole segment's ordered hits take 150 µs, and 2.2 µs against 36 µs on the
+  small one. A `spans` with nothing blocking pays about 8 % over `ordered_hits` for the
+  near order.
+- **Morton order:** fewer L1 and TLB misses (large city, `locate`: L1 18.6 → 14.9, DTLB
+  4.9 → 2.9 per point), and up to 20 % less time for `locate`; the long segments barely
+  change.
+- **Batches on every band** (16 logical processors, under the load above): `locate` 0.20 µs
+  per point; `spans` across the large city 21 µs, against 181 µs one by one; `first_blocking`
+  0.5 µs.
+- **Node layouts** (bench code, from one binary SAH tree over the same blocks, collapsed
+  to 4 or 6 children; traversal only). Large city, per segment across:
+
+  | layout | node size | nodes | blocks in leaves met | lines | L3 misses | STLB misses |
+  |---|---|---|---|---|---|---|
+  | as built, 4 children | 128 B | 464 | 891 | 2709 | 1745 | 193 |
+  | float, 4 | 128 B | 455 | 892 | 2693 | 1720 | 197 |
+  | float, 6 | 192 B | 362 | 892 | 2870 | 1834 | 215 |
+  | quantised, 4 | 64 B | 455 | 892 | 2238 | 1449 | 171 |
+  | quantised, 6 | 64 B | 363 | 892 | 2146 | 1399 | 172 |
+
+  - quantised boxes (8 bits per bound over a power-of-two step) add no leaves; they read
+    17–21 % fewer lines, and have as many fewer L3 misses. At a twentieth: 160 lines
+    against 127 and 121;
+  - the time of the traversal alone didn't differ beyond the noise, either way: the
+    decode, in scalar code at the SSE2 baseline, costs what the smaller nodes save, while
+    the tree is in the caches;
+  - the bench's builder and the tree as built give the same counts, so the comparison is
+    of layouts, not of builders.
+- **A float copy of each block as a first filter** for `double` (a 64 B copy read first,
+  the 128 B block only if the filter passes). Modelled, large city across: 2709 → 2322
+  lines and 1745 → 1440 L3 misses, but STLB misses 193 → 282, as two arrays are read. A
+  filter as good as the block's box gains that much; one that rejected every miss would
+  gain no more on the cities, whose walls are axis-aligned (a box met is a triangle
+  crossed), and 24 % of lines on the terrain.

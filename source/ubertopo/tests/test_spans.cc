@@ -41,6 +41,7 @@ using namespace ubertopo;
 using namespace ubertopo::topo;
 using litestl::test::BigInt;
 using litestl::test::SplitMix64;
+using test::face_where;
 using test::grid_of;
 using test::I3;
 using test::Oracle;
@@ -632,22 +633,6 @@ template <geom::CoordType C> void test_sheet_fan()
   }
   print("sheet fan", n);
   UT_CHECK(n.bad == 0 && bad_order == 0 && ordered > 300);
-}
-
-template <geom::CoordType C> uint32_t face_where(const Complex<C> &k, bool (*pred)(const I3 &))
-{
-  uint32_t out = NONE;
-  k.faces.for_each_live([&](uint32_t f) {
-    bool all = true;
-    const CoedgeRef c0 = k.first_coedge(k.first_loop(FaceRef(f)));
-    CoedgeRef c = c0;
-    do {
-      all = all && pred(grid_of<C>(k.pos(k.start_vert(c))));
-      c = k.next(c);
-    } while (c != c0);
-    out = all && out == NONE ? f : out;
-  });
-  return out;
 }
 
 /* offset_to_side on the city's faces, edges and corners, and displaced

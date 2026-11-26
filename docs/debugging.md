@@ -757,3 +757,16 @@ Entry format:
 - **Cause:** undoing a barrier puts the old columns, with their old versions, back under
   the live geometry store. If the store's version was the maximum, it stays so.
 - **Fix / technique:** compare the versions one by one, and leave `geom.version()` out.
+
+## Near-first `first_blocking` misses a block that `ordered_hits` shows
+
+- **Symptom:** in `test_spans`'s octahedron, `first_blocking` returned `Ok` with every hit
+  where `ordered_hits` put a blocking hit first. Only segments through a vertex near 2²⁵,
+  where several crossings form one tie group.
+- **Cause:** the group was reordered into an Eulerian trail, so the hit with the largest t
+  was no longer last. The test for "this group holds the first block" read the last hit's
+  t after reordering (`out[j - 1].t >= tb`); here the blocking hit, at t = 0.5, came first,
+  and the last had t = 0.49999999999999983.
+- **Fix / technique:** take a group's extent from the sorted order, before any reordering
+  (`t_last` in `ordered_hits_until`). Print each hit's face, side and t with `%.17g`, both
+  from `ordered_hits` and from `hits`, to see which group the two disagree on.

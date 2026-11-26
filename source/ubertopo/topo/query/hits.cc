@@ -263,6 +263,26 @@ SegmentResult FaceQuery<C>::ordered_hits(const Point &p,
                                          RegionRef start,
                                          util::Vector<Hit, 16> &out) const
 {
+  return ordered_hits_until(p, q, start, nullptr, out);
+}
+
+/* Near-first (bk given): tb is the smallest t of a blocking crossing so far,
+ * and the tree is cut off at tb (1 + kNear). Every crossing whose computed t
+ * is at most tb (1 + kKept) has a true t below the cutoff, so it is found:
+ * the leaf and block entries are lower bounds. The blocking group is then
+ * complete if its last t is below tb (1 + kKept) (1 - hit_group_rel), as a
+ * missing crossing is too far from it to join; otherwise the whole segment
+ * is done again. A face without T(f) entered at t_bad matters only if it
+ * could come before the block or join its group. */
+constexpr double kNear = 8 * hit_group_rel, kKept = 4 * hit_group_rel;
+
+template <geom::CoordType C>
+SegmentResult FaceQuery<C>::ordered_hits_until(const Point &p,
+                                               const Point &q,
+                                               RegionRef start,
+                                               const Blocker *bk,
+                                               util::Vector<Hit, 16> &out) const
+{
   SegmentResult res;
   out.clear();
   if (stale_) {
@@ -276,7 +296,9 @@ SegmentResult FaceQuery<C>::ordered_hits(const Point &p,
   const auto &fr = k_.faces.template get<".f.region">();
   const double3 pd = geom::to_double3<C>(p), qd = geom::to_double3<C>(q), dir = sub(qd, pd);
   util::Vector<Hit, 16> ends; /* at q */
-  const QueryStatus st = crossings(p, q, [&](const Crossing<C> &c) {
+  double tb = INFINITY, cutoff = 2.0, t_bad = INFINITY;
+  const auto blocks = [&](const Hit &h) { return bk->fn(bk->action, h.face, int(h.side)) == FaceAction::Block; };
+  const auto on_crossing = [&](const Crossing<C> &c) {
     if (c.x.kind != geom::SegTriKind::Cross) {
       return;
     }
@@ -297,8 +319,25 @@ SegmentResult FaceQuery<C>::ordered_hits(const Point &p,
     const double3 n = cross(sub(geom::to_double3<C>(c.corner[1]), a), sub(geom::to_double3<C>(c.corner[2]), a));
     const double len = std::sqrt(norm2(n));
     h.normal = len > 0 ? double3(n[0] / len, n[1] / len, n[2] / len) : n;
+    if (bk && !c.x.at_end && h.t < tb && blocks(h)) {
+      tb = h.t;
+      cutoff = std::min(cutoff, tb * (1 + kNear));
+    }
     (c.x.at_end ? ends : out).append(h);
-  });
+  };
+  QueryStatus st;
+  if (bk) {
+    st = crossings_near(p, q, cutoff, on_crossing, [&](double t) {
+      t_bad = std::min(t_bad, t);
+      cutoff = std::min(cutoff, t);
+    });
+    if (st == QueryStatus::Ok && t_bad < INFINITY && !(tb * (1 + kNear) < t_bad)) {
+      st = QueryStatus::Incomplete;
+    }
+  }
+  else {
+    st = crossings(p, q, on_crossing);
+  }
   if (st != QueryStatus::Ok) {
     out.clear();
     res.status = st == QueryStatus::Incomplete ? SegmentStatus::Incomplete : SegmentStatus::OutOfRange;
@@ -341,6 +380,7 @@ SegmentResult FaceQuery<C>::ordered_hits(const Point &p,
   RegionRef cur = s;
   for (uint32_t i = 0; i < n;) {
     const uint32_t j = group_end(i);
+    const double t_last = out[int(j - 1)].t; /* the group's largest, before any reordering */
     RegionRef c = cur;
     uint32_t bad = NONE;
     for (uint32_t m = i; m < j; m++) {
@@ -358,6 +398,28 @@ SegmentResult FaceQuery<C>::ordered_hits(const Point &p,
         return res;
       }
       c = out[int(j - 1)].after;
+    }
+    if (bk && t_last >= tb) { /* the group with the first block */
+      uint32_t m = i;
+      while (!blocks(out[int(m)])) {
+        m++;
+      }
+      if (!(t_last < tb * (1 + kKept) * (1 - hit_group_rel))) {
+        /* the group may go on beyond what was collected */
+        res = ordered_hits_until(p, q, start, nullptr, out);
+        for (uint32_t b = 0; res.status == SegmentStatus::Ok && b < uint32_t(out.size()); b++) {
+          if (blocks(out[int(b)])) {
+            out.resize(b + 1);
+            res.status = SegmentStatus::Blocked;
+            res.index = b;
+          }
+        }
+        return res;
+      }
+      out.resize(m + 1);
+      res.status = SegmentStatus::Blocked;
+      res.index = m;
+      return res;
     }
     cur = c;
     i = j;
@@ -469,6 +531,15 @@ template SegmentStatus FaceQuery<geom::Lattice>::find_start(const geom::Point<ge
                                                             bool,
                                                             RegionRef &,
                                                             uint32_t &) const;
+template SegmentResult FaceQuery<double>::ordered_hits_until(
+    const geom::Point<double> &, const geom::Point<double> &, RegionRef, const Blocker *, util::Vector<Hit, 16> &) const;
+template SegmentResult FaceQuery<float>::ordered_hits_until(
+    const geom::Point<float> &, const geom::Point<float> &, RegionRef, const Blocker *, util::Vector<Hit, 16> &) const;
+template SegmentResult FaceQuery<geom::Lattice>::ordered_hits_until(const geom::Point<geom::Lattice> &,
+                                                                    const geom::Point<geom::Lattice> &,
+                                                                    RegionRef,
+                                                                    const Blocker *,
+                                                                    util::Vector<Hit, 16> &) const;
 template SegmentResult FaceQuery<double>::ordered_hits(const geom::Point<double> &,
                                                        const geom::Point<double> &,
                                                        RegionRef,

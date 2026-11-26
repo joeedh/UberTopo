@@ -104,6 +104,52 @@ public:
   {
     traverse([&](const Node &n, int c) { return s.meets(lane_lo(n, c).v, lane_hi(n, c).v); }, fn);
   }
+  /** fn(first, count) for each leaf whose box segment @p s meets at a
+   * parameter no later than @p cutoff, nearer children first: depth first,
+   * with each node's children by where the segment enters them. @p cutoff is
+   * read at every step, so fn may lower it; what lies beyond is skipped. */
+  template <typename Fn> void for_each_leaf_near(const SegmentTest &s, const double &cutoff, Fn &&fn) const
+  {
+    if (empty()) {
+      return;
+    }
+    struct Item {
+      double t;
+      uint32_t ref, count;
+    };
+    /* each node replaces itself by at most 4 items: 64 levels fit */
+    Item stack[256];
+    uint32_t top = 0;
+    stack[top++] = {0.0, 0, 0};
+    while (top) {
+      const Item it = stack[--top];
+      if (it.t > cutoff) {
+        continue;
+      }
+      if (it.count) {
+        fn(it.ref, it.count);
+        continue;
+      }
+      const Node &n = nodes()[it.ref];
+      Item kids[4];
+      int nk = 0;
+      for (int c = 0; c < 4; c++) {
+        double t;
+        if ((n.count[c] == 0 && n.ref[c] == Node::kNone) || !s.meets_at(lane_lo(n, c).v, lane_hi(n, c).v, t) || t > cutoff) {
+          continue;
+        }
+        /* by t, then child order: insertion, farthest first on the stack */
+        int j = nk++;
+        for (; j > 0 && kids[j - 1].t <= t; j--) {
+          kids[j] = kids[j - 1];
+        }
+        kids[j] = {t, n.ref[c], n.count[c]};
+      }
+      for (int j = 0; j < nk; j++) {
+        stack[top++] = kids[j];
+      }
+    }
+  }
   /** The same for leaves whose box meets the closed box @p b. */
   template <typename Fn> void for_each_leaf(const Box &b, Fn &&fn) const
   {

@@ -106,8 +106,16 @@ public:
    * F: float (node boxes) or double (exact boxes). */
   template <typename F> bool meets(const F lo[3], const F hi[3]) const
   {
+    double t0;
+    return meets_at(lo, hi, t0);
+  }
+  /** The same, and where: @p t0 is at most the parameter at which the segment
+   * enters the box (0 if p is in it). */
+  template <typename F> bool meets_at(const F lo[3], const F hi[3], double &t0) const
+  {
     constexpr double w = 8 * 0x1p-53;
-    double t0 = 0, t1 = 1;
+    double t1 = 1;
+    t0 = 0;
     for (int i = 0; i < 3; i++) {
       if (d_[i] == 0) {
         if (p_[i] < double(lo[i]) || p_[i] > double(hi[i])) {
