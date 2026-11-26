@@ -23,6 +23,7 @@
  * lazily into mutable fields: call it on one thread, once per batch. */
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <type_traits>
@@ -82,6 +83,15 @@ public:
   {
     return std::span<const Block>(reinterpret_cast<const Block *>(blocks_.data()), count_);
   }
+  /** The box of every block's points, as coordinates (empty tree: zeros). */
+  geom::Point<C> lo() const
+  {
+    return point_of(tree_.bounds().lo);
+  }
+  geom::Point<C> hi() const
+  {
+    return point_of(tree_.bounds().hi);
+  }
   /** Faces without T(f), each a bad block. */
   uint32_t bad_faces() const
   {
@@ -106,6 +116,22 @@ public:
   bool same_as(const FaceBvh &o) const;
 
 private:
+  /* the bounds are exact values of block points */
+  static geom::Point<C> point_of(const double v[3])
+  {
+    geom::Point<C> p;
+    for (int i = 0; i < 3; i++) {
+      const double d = std::isfinite(v[i]) ? v[i] : 0;
+      if constexpr (std::is_same_v<C, geom::Lattice>) {
+        p[i] = geom::Lattice(int64_t(d));
+      }
+      else {
+        p[i] = C(d);
+      }
+    }
+    return p;
+  }
+
   spatial::BoxTree tree_;
   litestl::util::RcBuffer<spatial::Aligned<Block, Block::kAlign>> blocks_;
   uint32_t count_ = 0, bad_ = 0;

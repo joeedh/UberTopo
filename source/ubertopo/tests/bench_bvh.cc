@@ -9,7 +9,9 @@
  *    force: the triangle boxes they meet and the triangles they cross. A
  *    traversal can't visit fewer triangles than it crosses.
  *  - FaceBvh (W5): build time at the default band count and at 1 band, size,
- *    and per segment the nodes visited and the blocks in the leaves met. */
+ *    and per segment the nodes visited and the blocks in the leaves met.
+ *  - locate (W6): time per point on one thread, over 10^4 random points in
+ *    the model's box, and how the answers split. */
 
 #include <cstdio>
 #include <cstring>
@@ -21,6 +23,7 @@
 #include "litestl/util/task.h"
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_skeleton.h"
+#include "ubertopo/topo/query/face_query.h"
 #include "ubertopo/topo/face_tess.h"
 
 using namespace ubertopo;
@@ -152,6 +155,34 @@ void report(const char *name, const Complex<double> &k)
     printf("  %s: %.1f boxes met, %.1f crossings; tree: %.1f nodes, %.1f blocks (%d segments)\n",
            d == 0 ? "+x" : "+z", double(met) / cast, double(crossed) / cast, double(nodes) / cast,
            double(blocks) / cast, cast);
+  }
+  /* locate */
+  {
+    std::vector<P> lp;
+    for (int n = 0; n < 10000; n++) {
+      P p;
+      for (int i = 0; i < 3; i++) {
+        p[i] = t.all.lo[i] + (t.all.hi[i] - t.all.lo[i]) * (double(r.below(1 << 20)) + 0.5) / (1 << 20);
+      }
+      lp.push_back(p);
+    }
+    const FaceQuery<double> fq(k, bvh);
+    int status[8] = {}, bounded = 0;
+    std::vector<double> tl;
+    for (int rep = 0; rep < 3; rep++) {
+      const auto t1 = Clock::now();
+      for (const P &p : lp) {
+        const Located l = fq.locate(p);
+        if (rep == 0) {
+          status[int(l.status)]++;
+          bounded += l.status == LocateStatus::InRegion && l.region.i != 0;
+        }
+      }
+      tl.push_back(ms_since(t1) * 1000 / double(lp.size()));
+    }
+    printf("  locate: %.2f us per point; %d in bounded regions, %d in region 0, %d on faces, %d other\n", median(tl),
+           bounded, status[int(LocateStatus::InRegion)] - bounded, status[int(LocateStatus::OnBoundary)],
+           int(lp.size()) - status[int(LocateStatus::InRegion)] - status[int(LocateStatus::OnBoundary)]);
   }
   fflush(stdout);
 }

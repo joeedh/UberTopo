@@ -102,8 +102,9 @@ public:
   /** Does the segment meet the closed box [lo, hi]? The parameters of the
    * slabs, (lo - p) / (q - p), have three roundings each (the difference,
    * q - p and the quotient), so the interval is widened by 8 units of the
-   * last place on either side (Ize 2013). A zero component is a test of p. */
-  bool meets(const float lo[3], const float hi[3]) const
+   * last place on either side (Ize 2013). A zero component is a test of p.
+   * F: float (node boxes) or double (exact boxes). */
+  template <typename F> bool meets(const F lo[3], const F hi[3]) const
   {
     constexpr double w = 8 * 0x1p-53;
     double t0 = 0, t1 = 1;

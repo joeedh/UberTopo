@@ -19,10 +19,10 @@
 #include <vector>
 
 #include "gen/bench_models.h"
-#include "litestl/math/wideint.h"
 #include "litestl/util/task.h"
 #include "support/curve_fixture.h"
 #include "support/edit_fixture.h"
+#include "support/exact_box.h"
 #include "support/splitmix64.h"
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_tess.h"
@@ -38,40 +38,9 @@ using test::I3;
 
 namespace {
 
-using litestl::math::Int128;
-
-/* a * b < c * d, exactly */
-bool less(int64_t a, int64_t b, int64_t c, int64_t d)
-{
-  return Int128::from(a) * Int128::from(b) < Int128::from(c) * Int128::from(d);
-}
-
-/* does segment (p, q) meet the box [lo, hi]? Exactly, on integers (|q - p|
- * and the box's distances below 2^62): the parameters are compared as
- * fractions */
 bool meets(const int64_t p[3], const int64_t q[3], const int64_t lo[3], const int64_t hi[3])
 {
-  int64_t n0 = 0, d0 = 1, n1 = 1, d1 = 1;
-  for (int i = 0; i < 3; i++) {
-    const int64_t d = q[i] - p[i];
-    if (d == 0) {
-      if (p[i] < lo[i] || p[i] > hi[i]) {
-        return false;
-      }
-      continue;
-    }
-    const int64_t s = d > 0 ? 1 : -1;
-    const int64_t a = s * ((d > 0 ? lo[i] : hi[i]) - p[i]), b = s * ((d > 0 ? hi[i] : lo[i]) - p[i]);
-    if (less(n0, s * d, a, d0)) {
-      n0 = a;
-      d0 = s * d;
-    }
-    if (less(b, d1, n1, s * d)) {
-      n1 = b;
-      d1 = s * d;
-    }
-  }
-  return !less(n1, d0, n0, d1);
+  return test::segment_meets_box(p, q, lo, hi);
 }
 
 /* The tree's invariants, with box_at(pos) the input box at a leaf position.

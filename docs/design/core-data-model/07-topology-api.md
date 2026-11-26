@@ -269,7 +269,8 @@ Neither gives out triangles.
 | The signed volume under a face | `add_face_volume` (§7.2) | |
 | Is a point inside a shell or region? | `SideWinding` (§7.2) | `ray_winding` |
 | Does a given segment cross a triangle? | `segment_tri` (§3) | |
-| Which faces' triangles might a segment or box meet? | `FaceBvh` (`design/spatial-queries.md`): it returns leaves, and until W6 the caller tests them | a fresh `T(f)` of every face |
+| Which faces does a segment cross, over the whole complex? | `FaceQuery::crossings` (`design/spatial-queries.md`) | a fresh `T(f)` of every face |
+| Which region holds a point? | `FaceQuery::locate` (`design/spatial-queries.md`) | `SideWinding` of every region |
 | The boundary of a face, as points | `FacePoints` with a `Skeleton` (§17) | stored vertices, if edges can be curved |
 | A mesh to draw or to simulate with | not in the kernel (design 05 §3) | T(f) |
 

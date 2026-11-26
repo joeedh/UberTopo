@@ -1,7 +1,8 @@
 # Spatial queries: the face BVH
 
-Status: the static tree and staleness (plan `2026-11-24-bvh.md` W5). Crossings, `locate`,
-hits and region spans (W6–W8) aren't built yet, and are described in the plan.
+Status: the static tree, staleness, crossings and `locate` (plan `2026-11-24-bvh.md` W5,
+W6). Ordered hits and region spans (W7, W8) aren't built yet, and are described in the
+plan.
 
 DEC-020 records the decisions. Layer 3 of `07-topology-api.md` §7.3 is `T(f)`, the
 triangulation the tree holds.
@@ -13,10 +14,11 @@ triangulation the tree holds.
 | box tree | `spatial/box.h`, `spatial/tree.h` | boxes, segments; no topology, no `CoordTraits` (D1) |
 | leaf blocks | `spatial/block.h` | up to 4 exact points of one face, as a scalar `S` |
 | `FaceBvh<C>` | `topo/face_bvh.h` | which complex, `T(f)` of each face, staleness |
+| `FaceQuery<C>` | `topo/query/face_query.h` | crossings, `locate` |
 
 - `ubertopo_spatial` is its own library, linked by `ubertopo_topo`.
-- The tree returns leaves whose node box a segment or a box meets. The exact tests of what
-  the leaves hold are the caller's (W6).
+- The tree returns leaves whose node box a segment or a box meets. `FaceQuery` tests what
+  the leaves hold, exactly.
 
 ## 2. The box tree
 
@@ -94,9 +96,40 @@ triangulation the tree holds.
   columns the tree was built from (the snapshot keeps their stamps).
 - `version()` computes stamps into `mutable` fields. Call `current()` on one thread, once
   per batch.
-- A query on a stale tree will be refused (`Stale`, W6).
+- A query on a stale tree is refused (`Stale`, §5).
 
-## 5. Measurements (W5, `bench_bvh`, `double`, default band count)
+## 5. Queries (`topo/query/face_query.h`)
+
+- **`FaceQuery<C>(k, bvh)`** is made once per batch, on one thread: it compares the
+  stamps and reads `regions_dirty`. Its queries are then `const`, and any number of threads
+  may run them while nobody writes the complex. `locate(k, bvh, p)` makes one for a single
+  query.
+- **`crossings(p, q, fn)`** calls `fn(Crossing)` for every crossing of segment (p, q) with a
+  triangle of `T(f)`, and for every triangle that p lies on (`Boundary`):
+  - exact and without degenerate cases (`geom/segment_tri.h`), so a segment through an edge
+    or a vertex crosses the faces around it as one beside it would;
+  - unordered. The leaves met are collected first, then their blocks are tested in address
+    order, prefetching two leaves ahead (plan §4.5). Each block's exact box is tested
+    before its triangles;
+  - reads no column of the complex;
+  - `Incomplete` at the first face without `T(f)` whose box the segment meets, after some
+    crossings may have been reported. `Stale`, or `OutOfRange` if p or q leaves the range
+    of `vol3_ext`.
+- **`locate(p)`** returns the region holding p:
+  - p outside the tree's box: region 0, without a traversal. Otherwise the segment runs
+    from p to `exit_point` just outside the box, which is in region 0;
+  - crossing face f from its near side to its far side adds +1 to the near side's region and
+    −1 to the far side's. On a valid complex the sums telescope: +1 for p's region and −1
+    for region 0, or all zero for region 0. Sheets add +1 and −1 to one region;
+  - **statuses**, first match wins: `Stale`, `RegionsDirty`, `OutOfRange`, `Incomplete`,
+    `OnBoundary` (every face p lies on, by persistent ID), `Inconsistent` (sums that don't
+    telescope), `InRegion` (the region and its persistent ID, which survives renumbering);
+  - sums can telescope by accident on a complex whose faces intersect. Validation finds
+    those, not `locate`.
+- **Not yet:** points scaled by 4 (`interior_point4`): nothing that uses the tree needs
+  them.
+
+## 6. Measurements (`bench_bvh`, `double`, default band count)
 
 | model | faces | blocks | nodes | size | build | 1 band |
 |---|---|---|---|---|---|---|
@@ -110,3 +143,11 @@ triangulation the tree holds.
   blocks, where brute force meets 127 triangle boxes and crosses 64 triangles. In +z: 8
   nodes, 5.5 blocks.
 - Time is about half `T(f)` (62 ms for the city on one thread) and half the tree.
+- **`locate`** on one thread, 10⁴ random points in the model's box (W6):
+
+  | model | per point | answers |
+  |---|---|---|
+  | city | 0.71 µs | all in rooms (the city's box is full of them) |
+  | large city | 1.77 µs | all in rooms |
+  | terrain | 0.92 µs | all in region 0 |
+  | hall | 1.32 µs | all in the hall or its boxes |

@@ -202,6 +202,9 @@ copy.
 - **Other operators** set `regions_dirty`. Queries that need regions (`locate`,
   region-adjacency, simulation export) assert that regions are clean or trigger a
   rebuild of the **dirty tiles only**.
+  - *As built:* `locate` ([spatial-queries.md](../spatial-queries.md) §5) refuses with
+    `RegionsDirty` while `regions_dirty` is set, and doesn't rebuild. The tree itself
+    holds no regions, so a region rebuild doesn't make it stale.
 
 Why: the research's main risk with explicit regions is region bookkeeping in every edit
 operator. Most UberTopo geometry comes from construction, not interactive editing, and a

@@ -46,6 +46,7 @@ add_library(ubertopo_topo STATIC
   topo/validate_geom.cc
   topo/face_grid.cc
   topo/face_bvh.cc
+  topo/query/locate.cc
   topo/validate_grid.cc
   topo/validate_local.cc
   topo/compact.cc

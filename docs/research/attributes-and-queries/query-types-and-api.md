@@ -108,6 +108,13 @@ the fallback** for imported or unclean geometry (photogrammetry, CAD soups) and 
 *validating* region assignment, where disagreement between the two flags topology
 errors.
 
+*Note (2026-11-26, plan 2026-11-24-bvh W6):* the kernel's `locate` doesn't take the
+closest hit. It sums all crossings of one segment out of the model's box into the regions
+on either side of each face, and the sums telescope to the point's region. That needs no
+ordering of hits, and a sum that doesn't telescope reports an invalid complex. Ordered
+hits come with W7's segment queries
+([spatial-queries.md](../../design/spatial-queries.md)).
+
 ### 1.5 Frustum, visibility and viewshed
 
 * **Camera visibility** ("which elements does camera C see, and at what pixel
