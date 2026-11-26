@@ -840,12 +840,13 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     (D2).
   - **Precedence between overlapping bodies** is provided by the client.
   - **`FaceGrid` is kept.** Whether the tree replaces it is decided later.
-- **Implemented so far:** plan W0–W7. `FaceTess` (`topo/face_tess.h`) is the only producer
+- **Implemented so far:** plan W0–W8. `FaceTess` (`topo/face_tess.h`) is the only producer
   of `T(f)`; `geom/segment_tri.h` has crossings without degenerate cases; region building
   and container checks use `add_face_volume`, `SideWinding` and `point_on_face`. Outside
   `face_volume.h` and `side_winding.h` there are no fans. The static tree is in
   `spatial/` and `topo/face_bvh.h`; `topo/query/face_query.h` has crossings, `locate`,
-  ordered hits, spans and `offset_to_side` (`design/spatial-queries.md`). litestl's
+  ordered hits, spans and `offset_to_side`, and `topo/query/merge_spans.h` combines
+  span lists by the client's ranks (`design/spatial-queries.md`). litestl's
   `orient3d_value` (branch `ubertopo/orient3d-value`) gives the accurate t of hits.
 
 ---

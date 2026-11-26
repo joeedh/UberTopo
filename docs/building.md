@@ -43,8 +43,8 @@ Build trees go to `build/<preset>/`, which git ignores.
   off. Its N-API conformance tests register only when the node-api headers have
   been fetched (`configureEnv.mjs --fetch-deps`), so they run in litestl's own CI.
 - **Under MSVC-style drivers** (`cl`, `clang-cl`), the compile-fail and compile-ok
-  tests are skipped (`tests/CMakeLists.txt`), so Windows runs 40 tests where
-  Linux runs 45.
+  tests are skipped (`tests/CMakeLists.txt`), so Windows runs 41 tests where
+  Linux runs 46.
 
 ## The local check
 

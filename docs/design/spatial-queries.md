@@ -1,8 +1,8 @@
 # Spatial queries: the face BVH
 
-Status: the static tree, staleness, crossings, `locate`, ordered hits, spans and
-`offset_to_side` (plan `2026-11-24-bvh.md` W5–W7). `merge_spans` (W8) isn't built yet, and
-is described in the plan.
+Status: the static tree, staleness, crossings, `locate`, ordered hits, spans,
+`offset_to_side` and `merge_spans` (plan `2026-11-24-bvh.md` W5–W8). Batches and their
+measurements (W9) aren't built yet, and are described in the plan.
 
 DEC-020 records the decisions. Layer 3 of `07-topology-api.md` §7.3 is `T(f)`, the
 triangulation the tree holds.
@@ -15,6 +15,7 @@ triangulation the tree holds.
 | leaf blocks | `spatial/block.h` | up to 4 exact points of one face, as a scalar `S` |
 | `FaceBvh<C>` | `topo/face_bvh.h` | which complex, `T(f)` of each face, staleness |
 | `FaceQuery<C>` | `topo/query/face_query.h` | crossings, `locate`, ordered hits, spans, `offset_to_side` |
+| `merge_spans` | `topo/query/merge_spans.h`, `span.h` | span lists only: no complex, no `CoordTraits` |
 
 - `ubertopo_spatial` is its own library, linked by `ubertopo_topo`.
 - The tree returns leaves whose node box a segment or a box meets. `FaceQuery` tests what
@@ -176,11 +177,28 @@ triangulation the tree holds.
   - there are no tolerances along the ray. A point displaced by δ behind f meets f at
     δ / sin θ, so no tolerance is safe at grazing angles, and a large one drops thin walls.
     After the offset, transmission through f is an ordinary crossing.
+- **`merge_spans(lists, rank, out)`** combines the span lists of several complexes on one
+  segment, where their bodies overlap (W8):
+  - each list is one complex's spans, with t on the same segment. For an instance, that
+    is its spans mapped to the host segment by its transform (plan §4.9);
+  - the client ranks each (list, region). In every stretch between two boundaries of any
+    list, the covering span of the highest rank wins, equal ranks by the smaller list
+    index. This is the owner's precedence rule; it needs no instances. A prototype's region
+    0, the region around the instance, usually ranks lowest, so the host shows through it;
+  - **a merged span:** the winning list and its span, the region and its persistent ID in
+    that list's complex, t0 and t1, and an entry face side with its list. The entry is the
+    winning span's own entry if that span begins there; otherwise the entry of the span
+    that took over in the list that just lost, which is where that body was left. None at
+    the start of a list;
+  - neighbouring stretches won by the same span are one merged span. Stretches no list
+    covers are left out;
+  - **exact on t:** boundaries of different lists that are equal give no sliver, and nearly
+    equal ones leave a short stretch between them. Snapping is the caller's choice;
+  - `BadList` for a list whose spans aren't ordered (t0 ≤ t1 ≤ the next t0, finite).
 - **Not yet:**
   - points scaled by 4 (`interior_point4`): nothing that uses the tree needs them;
   - `first_blocking` orders every crossing first. A near-first traversal that shortens the
-    segment is for W9's batches;
-  - `merge_spans` (W8).
+    segment is for W9's batches.
 
 ## 6. Measurements (`bench_bvh`, `double`, default band count)
 

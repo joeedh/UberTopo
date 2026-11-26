@@ -34,6 +34,7 @@
 #include "ubertopo/geom/segment_tri.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/face_bvh.h"
+#include "ubertopo/topo/query/span.h"
 
 namespace ubertopo::topo {
 
@@ -122,17 +123,6 @@ struct SegmentResult {
   /** Inconsistent: the hit whose region before breaks the chain, in t order.
    * Blocked: the blocking hit. */
   uint32_t index = 0;
-};
-
-/** A stretch of the segment in one region. A sheet splits a span in two. */
-struct Span {
-  RegionRef region;
-  ident::PersistentId region_id;
-  double t0 = 0, t1 = 1;
-  /** The face side the stretch is entered through, facing its region; none
-   * (side -1) for the first. */
-  FaceRef entry;
-  int8_t entry_side = -1;
 };
 
 struct FirstBlocking {
