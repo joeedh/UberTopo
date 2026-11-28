@@ -302,6 +302,11 @@ public:
   {
     return bvh_.stale_rebuilds();
   }
+  /** Test hook: the face BVH's marks waiting for a flush. */
+  size_t face_bvh_marks() const
+  {
+    return bvh_.marks();
+  }
   /** Test hook: the faces the face BVH's last update was given. */
   uint32_t face_bvh_last_faces() const
   {

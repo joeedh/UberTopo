@@ -71,8 +71,12 @@ template <geom::CoordType C> BvhStamps bvh_stamps(const Complex<C> &k)
 struct BvhUpdateOptions {
   /** Every face may have changed (a `.g.skeleton_tol` write): build. */
   bool global = false;
-  /** More changed faces than this fraction of the live ones: build. */
+  /** More changed faces than this fraction of the live ones (counted once
+   * T(f) shows which changed): build. */
   double full_above = 0.125;
+  /** More faces given than this fraction of the live ones: build at once,
+   * before making their T(f), which would cost as much as the build. */
+  double given_above = 0.5;
 };
 
 /** What FaceBvh::update did. */

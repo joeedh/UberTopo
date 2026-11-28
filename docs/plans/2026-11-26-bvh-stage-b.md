@@ -1,7 +1,7 @@
 # Plan: the face BVH, Stage B — treelets and incremental updates
 
 Status: **v3**, after a review of v1 (§8) and of v2's changes (§10); the changes are in
-§9 and §11. **W10a, W10, W11a and W11b implemented** (§12). Details W10 and W11
+§9 and §11. **Implemented: W10a, W10, W11a and W11b, then a closing pass** (§12: the rest of the mutations, and a review with a fresh context). Details W10 and W11
 of `2026-11-24-bvh.md` (§4.12 there is the outline). **Owner decisions (2026-11-26/28):**
 incremental rebuilding is wanted (D2), and it is built on treelets, revised after the
 review, rather than the review's overlay alternative.
@@ -441,7 +441,7 @@ updates are built.
   not at the start of the next.
 - **`added`** counts treelets made from nothing, which happens only in an empty tree: a
   face otherwise descends into an existing treelet. New treelets come from splits.
-- **With no live faces,** any changed face is over the n/8 threshold, so the update is a
+- **With no live faces,** any face given is over the threshold, so the update is a
   full build. That is free on an empty complex, and `BvhUpdateOptions::full_above` can
   move it.
 - **The fixed cost per update,** first 1.6 ms on 10⁶ faces at 96 blocks, came from two
@@ -502,6 +502,67 @@ updates are built.
   undo of a barrier; the BVH's marks dropped in `restore`, and for appended rows that a
   rollback drops. A first version of the dead-face mutation, which skipped dead face rows
   only, survived: a killed face's side rows mark it too.
-- **Left for W12:** §4's mutations not yet run: a split or merge skipped, the stamps not
-  retaken, compaction dropping a live treelet, too few edges flattened, the W10a order fix
-  left out.
+- **Left for the closing pass:** §4's mutations not yet run: a split or merge skipped,
+  the stamps not retaken, compaction dropping a live treelet, too few edges flattened, the
+  W10a order fix left out.
+
+**Closing pass (2026-11-28).** The rest of §4's mutations, and a review with a fresh
+context.
+
+- **Mutations,** each against `test_treelets`, `test_bvh_update` and `test_edit_bvh` (the
+  W10a ones against `test_batch`, `test_spans`, `test_locate` and `test_treelets`):
+
+  | mutation | result |
+  |---|---|
+  | splits skipped (rebuilt sets cut with no limit) | killed (`test_bvh_update`, `test_edit_bvh`) |
+  | merges skipped | killed (`test_bvh_update`'s coverage check) |
+  | the stamps not retaken by `update` | killed (both) |
+  | compaction dropping a live treelet | killed (all three) |
+  | too few edges flattened (the last face's skipped) | killed (both), by `Skeleton::freeze()` |
+  | W10a: `Incomplete` at the first face without T(f) | killed (`test_batch`) |
+  | W10a: no `tri` in `hit_less` | survived, then killed by a new direct test |
+
+- **`Skeleton::freeze()`** is new. A skipped flattening used to show only as threads
+  inserting into the skeleton's map at once: a race that ASan doesn't see, and that never
+  happens when the faces fit in one chunk. After `freeze()`, reading an edge not yet
+  flattened aborts with its row, so the mutation fails on the first curved face it misses.
+  `FaceBvh::build` and `update` freeze after flattening.
+- **`hit_less`:** two hits of one face side at one rounded t, on two triangles, need two
+  triangles of a face crossed within a rounding of each other. A crossing through a shared
+  diagonal is perturbed onto one triangle, so no model in the tests produces it.
+  `hit_less` moved from an anonymous namespace to `topo::query_detail` (declared in
+  `face_query.h`), and `test_batch` checks that it orders every pair of distinct hits one
+  way and that two shuffles sort alike.
+
+- **Review with a fresh context** of W10a–W11b and the closing pass's changes. It found
+  no tree that differs from a fresh build while saying it is current, no copy written or
+  read after free, no dependence on the band count and no race, and four smaller issues,
+  all fixed:
+  1. **The 1/8 threshold counted the faces given, not those changed,** against §3.2 and
+     finding 13: an attribute write to more than 1/8 of the faces cost a full build and
+     reset R₀. Now `Treelets::update(…, max_changed)` counts after step 0 and returns
+     `over` with nothing done; `FaceBvh::update` then builds. A full build at once stays
+     for more than half the live faces given (`given_above`), so the wasted T(f) work is
+     at most about half a build. `test_bvh_update` checks a quarter of the faces given
+     unchanged (no build), over half given (a build), and a changed face over a zero
+     threshold (a build), on copies so the later cases keep their layout.
+  2. **`EditBvh`'s marks grew with every write** between `face_bvh()` calls. They are
+     now made unique past a doubling threshold; `test_edit_bvh` makes 20 000 writes to
+     one vertex and checks the marks stay under 8192.
+  3. **Depth:** `BoxTree`'s depth bound was an `assert`, compiled out in release, while
+     the traversal stacks rely on it. It is now checked in every build (an abort), and
+     the `check_invariants` comment says its depth check is per treelet.
+  4. **`crossings`** sorted leaf pointers from different buffers with `<`, which C++
+     leaves unspecified; it uses `std::less`.
+
+  Test gaps it named, and what was done:
+  - several edits per flush: `test_edit_bvh` runs the random edits with a check after
+    every third as well as after every one;
+  - a barrier's redo: `compact`, undo, redo, undo, each one build, each consistent;
+  - curved roads: random edits on the road over terrain (`tests/gen/road_terrain.h`),
+    checked after every second edit;
+  - **a barrier's failed rollback is still untested.** `rebuild_regions` rolls back before
+    it touches the tree, and no input found makes `compact` fail after its snapshot. The
+    path is the grid's, with one more line;
+  - faces in several treelets are exercised at size 8 in `test_bvh_update`, not at the
+    editor's 96.

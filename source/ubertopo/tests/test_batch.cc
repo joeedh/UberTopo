@@ -328,9 +328,55 @@ void test_long_group()
 
 } // namespace
 
+/* ---- hit_less totally orders distinct crossings (W10a) ----
+ * Two hits of one face side at one rounded t, on two triangles, need two
+ * triangles of a face crossed within a rounding of each other: too
+ * degenerate to build into a model, so the order is tested directly. */
+void test_hit_order()
+{
+  using query_detail::hit_less;
+  std::vector<Hit> hs;
+  for (int t = 0; t < 2; t++) {
+    for (uint64_t id = 1; id <= 2; id++) {
+      for (uint8_t side = 0; side < 2; side++) {
+        for (uint32_t tri = 0; tri < 3; tri++) {
+          Hit h;
+          h.t = 0.25 + 0.5 * t;
+          h.face_id = test::pid(id);
+          h.side = side;
+          h.tri = tri;
+          hs.push_back(h);
+        }
+      }
+    }
+  }
+  int bad = 0;
+  for (size_t i = 0; i < hs.size(); i++) {
+    bad += hit_less(hs[i], hs[i]);
+    for (size_t j = 0; j < hs.size(); j++) {
+      if (i != j) {
+        bad += hit_less(hs[i], hs[j]) == hit_less(hs[j], hs[i]); /* exactly one */
+      }
+    }
+  }
+  /* and sorting any order gives one result */
+  std::vector<Hit> a = hs, b(hs.rbegin(), hs.rend());
+  SplitMix64 r(9);
+  for (size_t i = b.size(); i > 1; i--) {
+    std::swap(b[i - 1], b[size_t(r.below(i))]);
+  }
+  std::sort(a.begin(), a.end(), hit_less);
+  std::sort(b.begin(), b.end(), hit_less);
+  for (size_t i = 0; i < a.size(); i++) {
+    bad += a[i].tri != b[i].tri || a[i].side != b[i].side || a[i].face_id != b[i].face_id || a[i].t != b[i].t;
+  }
+  UT_CHECK(bad == 0);
+}
+
 int main()
 {
   topo::register_column_types();
+  test_hit_order();
   test_batches<double>();
   test_batches<float>();
   test_batches<geom::Lattice>();

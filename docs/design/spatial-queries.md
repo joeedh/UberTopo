@@ -115,9 +115,14 @@ instead of the whole tree.
   - It retakes the stamps, so the tree is current afterwards. **The caller must name every
     face whose T(f) may have changed;** one left out stays as it was in a tree that says it
     is current.
-  - A full build instead, refilling the map, for `opt.global` (a `.g.skeleton_tol`
-    write), or for more changed faces than `opt.full_above` (1/8) of the live ones.
-    Refused if the tree was never built or the map is of another generation.
+  - A full build instead, refilling the map:
+    - for `opt.global` (a `.g.skeleton_tol` write), or for more faces given than
+      `opt.given_above` (1/2) of the live ones, at once, before their T(f) is made;
+    - for more changed faces than `opt.full_above` (1/8) of the live ones. Changed means
+      their blocks differ, so this is counted after T(f), by `Treelets::update`'s step 0,
+      which then returns with nothing done (`over`). Attribute writes to many faces
+      therefore cost T(f) of those faces, not a build.
+  - Refused if the tree was never built or the map is of another generation.
 - **`Treelets::update(changes, map, max_blocks)`**, one owner's new blocks per change:
   0. an owner whose new blocks equal its stored ones, sorted by `tri[0]` and byte for byte,
      is dropped (attribute writes, undo of a no-op);
@@ -179,13 +184,16 @@ instead of the whole tree.
   - the first use, and after an outside write;
   - `compact` and its undo, which renumber rows, and a barrier's failed rollback: where the
     grid rebuilds, and nowhere else. `rebuild_regions` and its undo cost nothing here;
-  - an update over 1/8 of the live faces (§2.2);
+  - an update that gives more than 1/2 of the live faces, or changes more than 1/8 (§2.2);
   - quality: with `EditorOptions::bvh_rebuild_degraded` (on by default) a flush that leaves
     the tree `degraded()` builds it again, counted by `face_bvh_quality_rebuilds()`. Off,
     the caller calls `rebuild_face_bvh()` when it chooses;
   - a tree found stale with nothing marked, counted by `face_bvh_stale_rebuilds()`. The
     marks and the stamp check leave no path to this; the tests require none.
 - **The map** (face row → treelets) belongs to `EditBvh` and isn't copied with the tree.
+- **Marks** wait for the next `face_bvh()`. Past a threshold, which doubles, they are
+  sorted and made unique, so many writes between calls hold at most about twice the rows
+  they touched.
 
 ## 3. Blocks and `FaceBvh`
 
@@ -204,7 +212,8 @@ instead of the whole tree.
 - Triangles are paired greedily in `T(f)`'s order, each with the first unused one across
   one of its edges.
 - `FaceBvh::build(k, treelet_blocks)` makes `T(f)` of every live face in parallel chunks
-  of 256 faces (`Skeleton::warm()` first), concatenates the blocks in face order, builds
+  of 256 faces (`Skeleton::warm()` and then `freeze()` first, so threads only read the
+  skeleton, and an edge missed by the warm-up aborts instead of racing), concatenates the blocks in face order, builds
   the tree over their exact boxes, and cuts it into treelets (§2.1) that hold the blocks.
   `lo()`/`hi()` are the exact box of the blocks. `for_each_block`, `block_count()` and
   `treelets()` read them.

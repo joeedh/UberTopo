@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <type_traits>
 
@@ -99,6 +100,14 @@ struct Hit {
   litestl::math::double3 normal;
   RegionRef before, after; /* .f.region[side], .f.region[1 - side] */
 };
+
+namespace query_detail {
+/** The order ordered hits are sorted in before groups are fixed: t, then
+ * (face ID, side, triangle). Distinct crossings of one segment always differ
+ * in one of these, so the result doesn't depend on the order of the blocks
+ * (plan 2026-11-26-bvh-stage-b W10a). Declared here for its test. */
+bool hit_less(const Hit &a, const Hit &b);
+} // namespace query_detail
 
 /** t = v_p / (v_p - v_q) from two vol3_value_ext values of opposite sign:
  * two errors of vol3_value_rel, the sum and the quotient. */
@@ -189,7 +198,9 @@ public:
     /* leaves first, then their blocks in address order (plan §4.5) */
     litestl::util::Vector<std::pair<const Block *, uint32_t>, 64> leaves;
     bvh_.treelets().for_each_leaf(st, [&](const Block *first, uint32_t count) { leaves.append({first, count}); });
-    std::sort(leaves.begin(), leaves.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    /* std::less: the leaves lie in different buffers, where < is unspecified */
+    std::sort(leaves.begin(), leaves.end(),
+              [](const auto &a, const auto &b) { return std::less<const Block *>()(a.first, b.first); });
     bool incomplete = false;
     constexpr int kAhead = 2;
     for (int i = 0; i < kAhead && i < leaves.size(); i++) {

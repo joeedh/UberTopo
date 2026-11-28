@@ -176,7 +176,7 @@ void report(const char *name, const Complex<double> &k)
         Bvh b = bvh;
         OwnerMap m = map;
         BvhUpdateOptions opt;
-        opt.full_above = 2.0;
+        opt.full_above = opt.given_above = 2.0;
         const auto t0 = Clock::now();
         b.update(k, std::span<const uint32_t>(f.data(), f.size()), m, opt);
         best = std::min(best, ms_since(t0));

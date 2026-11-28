@@ -135,7 +135,8 @@ template <typename B> void Treelets<B>::compact(TreeletEntry *tab, uint32_t coun
 }
 
 template <typename B>
-TreeletUpdate Treelets<B>::update(std::span<const Change> changes, OwnerMap &map, uint32_t max_blocks)
+TreeletUpdate Treelets<B>::update(std::span<const Change> changes, OwnerMap &map, uint32_t max_blocks,
+                                  uint32_t max_changed)
 {
   TreeletUpdate rep;
   rep.owners = uint32_t(changes.size());
@@ -175,6 +176,10 @@ TreeletUpdate Treelets<B>::update(std::span<const Change> changes, OwnerMap &map
     }
   }
   if (kept.size() == 0) {
+    return rep;
+  }
+  if (uint32_t(kept.size()) > max_changed) {
+    rep.over = true;
     return rep;
   }
 
@@ -520,7 +525,7 @@ TreeletUpdate Treelets<B>::update(std::span<const Change> changes, OwnerMap &map
 }
 
 #define UT_TREELETS_UPDATE(S)                                                                                         \
-  template TreeletUpdate Treelets<Block<S>>::update(std::span<const Change>, OwnerMap &, uint32_t);                   \
+  template TreeletUpdate Treelets<Block<S>>::update(std::span<const Change>, OwnerMap &, uint32_t, uint32_t);         \
   template void Treelets<Block<S>>::fill_map(OwnerMap &, uint32_t) const;                                             \
   template void Treelets<Block<S>>::owner_blocks(uint32_t, const OwnerMap &, util::Vector<Block<S>> &) const;         \
   template void Treelets<Block<S>>::compact(TreeletEntry *, uint32_t);

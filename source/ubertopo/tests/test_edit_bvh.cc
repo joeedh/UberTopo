@@ -1,15 +1,17 @@
 /* The editor's face BVH (plan 2026-11-26-bvh-stage-b W11b, §3.3, §4).
- *  - Random edits through the Editor on a city (vertices moved, faces
+ *  - Random edits through the Editor on a city, and on the road over
+ *    terrain (projected quads, a road surface with pcurves), (vertices moved, faces
  *    killed and added, edges split, arcs, undo and redo, sensors, a face
  *    attribute, wires, side hints), double and Lattice: after each,
  *    face_bvh() equals a fresh build (face_bvh_consistent: blocks, bounds,
  *    bad faces, invariants, the map, current), and every few edits all
  *    queries agree with a fresh tree. The faces come from the editor's own
- *    marks: a missing mark shows as a difference.
+ *    marks: a missing mark shows as a difference. Once with a flush after
+ *    every edit, once after every third, undo and redo among them.
  *  - A face added, queried, undone and queried; the same inside a
  *    transaction, queried before its rollback.
  *  - Full builds counted: none for rebuild_regions or its undo; one for
- *    compact and one for its undo; one after a write from outside the
+ *    compact, one for its undo and one for its redo; one after a write from outside the
  *    editor, and one after an outside write of the skeleton tolerance.
  *  - A sensor moved gives update no face.
  *  - Copies from face_bvh(), with copies of the complex, answer as fresh
@@ -25,6 +27,7 @@
 #include <thread>
 #include <vector>
 
+#include "gen/road_terrain.h"
 #include "support/bvh_compare.h"
 #include "support/bvh_edits.h"
 #include "ubertopo/topo/edit/editor.h"
@@ -34,6 +37,7 @@ using namespace ubertopo;
 using namespace ubertopo::topo;
 using namespace ubertopo::test::bvh_edits;
 using litestl::test::SplitMix64;
+namespace rt = ubertopo::test::gen::rt;
 
 namespace {
 
@@ -44,26 +48,57 @@ template <geom::CoordType C> int queries_against_fresh(const Complex<C> &k, cons
   return test::compare_queries<C>(k, fresh, t, seed, n);
 }
 
-template <geom::CoordType C> void test_random(int steps)
+/* random edits on @p ed, checked after every @p per_flush; returns the
+ * failures */
+template <geom::CoordType C>
+int random_run(Editor<C> &ed, uint64_t &next_id, uint64_t seed, int steps, int per_flush, int *kinds, int *qbad)
+{
+  Complex<C> &k = ed.complex();
+  SplitMix64 r(seed);
+  int bad = !ed.face_bvh_consistent();
+  for (int s = 0; s < steps; s++) {
+    kinds[random_edit<C>(ed, r, next_id)]++;
+    if (s % per_flush == per_flush - 1) {
+      bad += !ed.face_bvh_consistent();
+      if (s % (6 * per_flush) == 6 * per_flush - 1) {
+        *qbad += queries_against_fresh<C>(k, ed.face_bvh(), uint64_t(s), 30);
+      }
+    }
+  }
+  return bad;
+}
+
+template <geom::CoordType C> void test_random(int steps, int per_flush)
 {
   City<C> city(5, 10);
   Editor<C> &ed = city.ed;
-  Complex<C> &k = city.fx.k;
-  SplitMix64 r(31);
-  int bad = !ed.face_bvh_consistent(), qbad = 0, kinds[kEditKinds] = {};
-  for (int s = 0; s < steps; s++) {
-    kinds[random_edit<C>(ed, r, city.next_id)]++;
-    bad += !ed.face_bvh_consistent();
-    if (s % 6 == 5) {
-      qbad += queries_against_fresh<C>(k, ed.face_bvh(), uint64_t(s), 30);
-    }
-  }
-  printf("  %d edits: %d not consistent, %d queries differ; %u full builds, %u for quality\n", steps, bad, qbad,
-         ed.face_bvh_builds(), ed.face_bvh_quality_rebuilds());
+  int qbad = 0, kinds[kEditKinds] = {};
+  const int bad = random_run<C>(ed, city.next_id, 31, steps, per_flush, kinds, &qbad);
+  printf("  %d edits, %d per flush: %d not consistent, %d queries differ; %u full builds, %u for quality\n", steps,
+         per_flush, bad, qbad, ed.face_bvh_builds(), ed.face_bvh_quality_rebuilds());
   UT_CHECK(bad == 0 && qbad == 0 && ed.face_bvh_stale_rebuilds() == 0);
   for (int i = 0; i < kEditKinds; i++) {
     UT_CHECK(kinds[i] > 0);
   }
+}
+
+/* the road over terrain: projected quads, a road surface with pcurves */
+void test_road()
+{
+  rt::Plan plan;
+  UT_CHECK(rt::plan_road(plan) == nullptr);
+  rt::Model<double> m;
+  UT_CHECK(rt::build_terrain(m));
+  m.k.faces.group().template ensure<litestl::attr::Column<int32_t>>("tag");
+  Editor<double> ed(m.k, &m.j);
+  ed.options().validate = ValidateMode::None;
+  UT_CHECK(rt::place_road(ed, m, plan) == EditCode::Ok);
+  uint64_t next_id = 1u << 20;
+  int qbad = 0, kinds[kEditKinds] = {};
+  const int bad = random_run<double>(ed, next_id, 41, 90, 2, kinds, &qbad);
+  printf("  road: 90 edits, 2 per flush: %d not consistent, %d queries differ; %u full builds\n", bad, qbad,
+         ed.face_bvh_builds());
+  UT_CHECK(bad == 0 && qbad == 0 && ed.face_bvh_stale_rebuilds() == 0);
 }
 
 template <geom::CoordType C> void test_transactions()
@@ -108,6 +143,10 @@ template <geom::CoordType C> void test_builds()
   UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == 2);
   EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
   UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == 3);
+  EXPECT_EDIT(ed, ed.redo(), EditCode::Ok); /* the barrier again */
+  UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == 4);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == 5);
   /* a write from outside the editor, after a commit */
   EXPECT_EDIT(ed, ed.kill_face(FaceRef(4)), EditCode::Ok);
   ed.face_bvh();
@@ -142,6 +181,11 @@ template <geom::CoordType C> void test_sensor()
   EXPECT_EDIT(ed, ed.set_position(v, test::pt<C>({901, 900, 900})), EditCode::Ok);
   ed.face_bvh();
   UT_CHECK(ed.face_bvh_last_faces() == 0 && ed.face_bvh_builds() == 1);
+  /* many writes to one row between flushes keep few marks */
+  for (int i = 0; i < 20000; i++) {
+    EXPECT_EDIT(ed, ed.set_position(v, test::pt<C>({900 + i % 7, 900, 900})), EditCode::Ok);
+  }
+  UT_CHECK(ed.face_bvh_marks() <= 8192);
   UT_CHECK(!ed.face_bvh().treelets().empty() && ed.face_bvh_consistent() && ed.face_bvh_builds() == 1);
 }
 
@@ -247,8 +291,10 @@ template <geom::CoordType C> void test_quality(bool rebuild)
 int main()
 {
   topo::register_column_types();
-  test_random<double>(150);
-  test_random<geom::Lattice>(100);
+  test_random<double>(150, 1);
+  test_random<double>(150, 3);
+  test_random<geom::Lattice>(100, 1);
+  test_road();
   test_transactions<double>();
   test_builds<double>();
   test_builds<geom::Lattice>();

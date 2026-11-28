@@ -25,6 +25,8 @@
  * points and is reported by failed(). */
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <span>
 #include <unordered_map>
 #include <utility>
@@ -75,6 +77,12 @@ public:
     }
     auto it = span_.find(e.i);
     if (it == span_.end()) {
+      if (frozen_) {
+        /* a read from several threads would insert: the caller flattened
+         * too few edges before freeze() */
+        fprintf(stderr, "ubertopo::Skeleton: edge %u read after freeze() but not flattened\n", e.i);
+        abort();
+      }
       it = span_.emplace(e.i, flatten_edge(e)).first;
     }
     const auto [off, n] = it->second;
@@ -130,6 +138,13 @@ public:
         (void)interior(EdgeRef(e));
       }
     }
+  }
+  /** From now on reading an edge not flattened yet aborts, instead of
+   * inserting it: call it after warm(), or after flattening the edges that
+   * threads will read, so a missed edge fails at once rather than racing. */
+  void freeze()
+  {
+    frozen_ = true;
   }
   /** True if a curved edge seen so far failed to flatten. */
   bool failed() const
@@ -201,6 +216,7 @@ private:
   uint32_t nv_;
   double tol_;
   bool failed_ = false;
+  bool frozen_ = false;
   litestl::util::Vector<Point> extra_;
   litestl::util::Vector<uint32_t> edge_of_; /* parallel to extra_ */
   litestl::util::Vector<uint32_t> ids_;

@@ -10,6 +10,9 @@
  *    faces whose blocks didn't change, rebuilds the rest and restamps. A
  *    vertex with no edges (a sensor) maps to no face: its flush only
  *    restamps. A Global mark builds in full.
+ *  - Marks wait for the next flush. Past a threshold, which doubles, they
+ *    are sorted and made unique, so many writes between flushes hold at
+ *    most twice the rows they touched.
  *  - Built on first use and kept from then on. Where the grid rebuilds
  *    (rebuild_if_used: compact, its undo, a barrier's failed rollback) it
  *    rebuilds too; a write from outside the editor invalidates both
@@ -56,7 +59,19 @@ public:
   {
     if (valid_) {
       dirty_.push_back({uint8_t(g), row});
+      if (dirty_.size() >= squeeze_at_) {
+        /* many writes between flushes: keep each row once, so the marks
+         * stay within the rows touched */
+        std::sort(dirty_.begin(), dirty_.end());
+        dirty_.erase(std::unique(dirty_.begin(), dirty_.end()), dirty_.end());
+        squeeze_at_ = std::max<size_t>(kSqueezeMin, 2 * dirty_.size());
+      }
     }
+  }
+  /** Test hook: the marks waiting for a flush. */
+  size_t marks() const
+  {
+    return dirty_.size();
   }
   /** Rebuilds now if the tree is in use (barriers). */
   void rebuild_if_used(const Complex<C> &k)
@@ -94,6 +109,7 @@ public:
     bool global = false;
     rows_to_faces(k, dirty_, faces, wires, &global);
     dirty_.clear();
+    squeeze_at_ = kSqueezeMin;
     last_faces_ = uint32_t(faces.size());
     BvhUpdateOptions opt;
     opt.global = global;
@@ -163,7 +179,9 @@ public:
 private:
   FaceBvh<C> bvh_;
   spatial::OwnerMap map_;
+  static constexpr size_t kSqueezeMin = 4096;
   RowMarks dirty_;
+  size_t squeeze_at_ = kSqueezeMin;
   bool valid_ = false;
   uint32_t builds_ = 0, quality_rebuilds_ = 0, stale_rebuilds_ = 0, last_faces_ = 0;
 };

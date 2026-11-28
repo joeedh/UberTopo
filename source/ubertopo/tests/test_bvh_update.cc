@@ -47,7 +47,7 @@ using namespace ubertopo::test::bvh_edits;
 
 namespace {
 
-constexpr BvhUpdateOptions kNoFull{false, 2.0}; /* never a full build: updates even of small complexes */
+constexpr BvhUpdateOptions kNoFull{false, 2.0, 2.0}; /* never a full build: updates even of small complexes */
 
 template <geom::CoordType C> using Blk = typename FaceBvh<C>::Block;
 
@@ -306,11 +306,30 @@ template <geom::CoordType C> void test_cases()
     BvhUpdateOptions g;
     g.global = true;
     UT_CHECK(b.update(k, f, map, g).full && oracle<C>(k, b, map) == 0);
-    std::vector<uint32_t> many;
-    for (uint32_t i = 0; i < k.faces.capacity() / 4; i++) {
-      many.push_back(i);
+    /* a quarter of the faces given, none changed: under the threshold,
+     * which counts changed faces */
+    std::vector<uint32_t> many, all;
+    for (uint32_t i = 0; i < k.faces.capacity(); i++) {
+      (i < k.faces.capacity() / 4 ? many : all).push_back(i);
     }
-    UT_CHECK(b.update(k, std::span<const uint32_t>(many.data(), many.size()), map).full && oracle<C>(k, b, map) == 0);
+    const BvhUpdate u = b.update(k, std::span<const uint32_t>(many.data(), many.size()), map);
+    UT_CHECK(!u.full && u.treelets.rebuilt == 0 && u.treelets.unchanged > 0 && oracle<C>(k, b, map) == 0);
+    /* on copies, so the cases below keep their layout: over half given, a
+     * build at once; changed faces over the threshold (here any), a build
+     * after T(f) */
+    FaceBvh<C> b2 = b;
+    OwnerMap m2 = map;
+    all.insert(all.end(), many.begin(), many.end());
+    UT_CHECK(b2.update(k, std::span<const uint32_t>(all.data(), all.size()), m2).full && oracle<C>(k, b2, m2) == 0);
+    BvhUpdateOptions z;
+    z.full_above = 0;
+    FaceBvh<C> b3 = b;
+    OwnerMap m3 = map;
+    UT_CHECK(!b3.update(k, std::span<const uint32_t>(many.data(), many.size()), m3, z).full && oracle<C>(k, b3, m3) == 0);
+    const FaceRef t = add_triangle<C>(ed, {800, 40, 0}, city.next_id);
+    const uint32_t one[1] = {t.i};
+    UT_CHECK(!t.is_none() && b3.update(k, one, m3, z).full && oracle<C>(k, b3, m3) == 0);
+    UT_CHECK(!b.update(k, one, map).full && oracle<C>(k, b, map) == 0);
   }
   /* a lone vertex moved: no face changes, the tree is current again */
   {

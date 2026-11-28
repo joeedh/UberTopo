@@ -88,6 +88,7 @@ uint64_t next_treelet_generation();
 /** What an update did (tests and benches read it). */
 struct TreeletUpdate {
   bool refused = false;               /* the map is of another generation: nothing done */
+  bool over = false;                  /* more changed owners than max_changed: nothing done */
   uint32_t owners = 0, unchanged = 0; /* given, and dropped as equal to what is stored */
   uint32_t rebuilt = 0;               /* treelets rebuilt, merged ones included */
   uint32_t splits = 0;                /* extra treelets from cutting one over max_blocks */
@@ -127,8 +128,11 @@ public:
    * treelet that changed is rebuilt (BoxTree::build_serial, then the cut), in
    * parallel; the top tree is refit if the set of treelets stayed the same,
    * else rebuilt. @p map must be of this generation and is kept up to date;
-   * otherwise nothing is done and the result says refused. */
-  TreeletUpdate update(std::span<const Change> changes, OwnerMap &map, uint32_t max_blocks);
+   * otherwise nothing is done and the result says refused. If more than
+   * @p max_changed owners remain once the unchanged ones are dropped, nothing
+   * is done and the result says over: the caller builds instead. */
+  TreeletUpdate update(std::span<const Change> changes, OwnerMap &map, uint32_t max_blocks,
+                       uint32_t max_changed = 0xffffffffu);
   /** Fills @p map from the treelets, for owners below @p owners. */
   void fill_map(OwnerMap &map, uint32_t owners) const;
   /** Appends owner @p o's stored blocks, treelet by treelet, to @p out. */
@@ -287,7 +291,8 @@ public:
    * below them (node lanes, treelet boxes, the top tree's leaves), live
    * entries inside their buffers and not overlapping, free IDs exactly the
    * free list, live byte counts, bounds the union of the treelet boxes,
-   * depth within 64 per tree, one live treelet per top-tree leaf and each Ref
+   * depth within 64 per treelet (the top tree's, like every BoxTree's, is
+   * checked as it is built), one live treelet per top-tree leaf and each Ref
    * that treelet's. */
   int check_invariants(uint32_t max_blocks) const;
 

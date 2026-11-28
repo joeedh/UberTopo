@@ -839,3 +839,16 @@ Entry format:
 - **Cause:** argument evaluation order is unspecified. clang-cl, like MSVC, evaluates
   right to left.
 - **Fix / technique:** evaluate calls with side effects into locals before printing them.
+
+## A missed precomputation that only shows as a race
+
+- **Symptom:** none in the tests. A mutation that skipped flattening one face's edges
+  before the parallel T(f) phase of `FaceBvh::update` survived every test, ASan included.
+- **Cause:** `Skeleton::interior()` flattens a missing edge on demand, inserting into an
+  `unordered_map`. Called from several threads, that is a data race; ASan doesn't detect
+  races, and small updates run in one chunk on one thread, so the results were always
+  right.
+- **Fix / technique:** make "everything needed was precomputed" checkable. After the
+  serial phase, `Skeleton::freeze()`: a later miss aborts with the edge's row instead of
+  inserting. Use the same pattern for any lazily filled cache that threads are meant
+  only to read.

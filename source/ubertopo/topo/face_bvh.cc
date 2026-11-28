@@ -158,6 +158,7 @@ template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_
   built_ = true;
   Skeleton<C> sk(k);
   sk.warm(); /* then threads only read it */
+  sk.freeze();
   const int F = int(k.faces.capacity());
   const int nchunks = (F + kFaceChunk - 1) / kFaceChunk;
   util::Vector<util::Vector<Block>> parts;
@@ -222,7 +223,8 @@ BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> face
     }
   }
   fs.resize(n);
-  if (opt.global || double(n) > opt.full_above * double(k.faces.live_count())) {
+  const double live_faces = double(k.faces.live_count());
+  if (opt.global || double(n) > opt.given_above * live_faces) {
     build(k, treelet_blocks_, map);
     rep.full = true;
     return rep;
@@ -237,6 +239,7 @@ BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> face
       k.for_each_loop(FaceRef(f), [&](LoopRef l) { k.for_each_coedge(l, [&](CoedgeRef c) { (void)sk.interior(k.edge_of(c)); }); });
     }
   }
+  sk.freeze();
   util::Vector<util::Vector<Block>> parts;
   parts.resize(n);
   task::parallel_for_chunks(util::IndexRange(0, n), 16, [&](int, util::IndexRange r) {
@@ -248,21 +251,33 @@ BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> face
       }
     }
   });
-  /* bad faces: the old blocks' out, the new ones' in */
-  util::Vector<Block> old;
   util::Vector<typename Layout::Change> changes;
   for (int i = 0; i < n; i++) {
+    changes.append({fs[i], std::span<const Block>(parts[i].data(), size_t(parts[i].size()))});
+  }
+  /* the threshold counts faces whose blocks changed: attribute writes are free */
+  const double limit = opt.full_above * live_faces;
+  const uint32_t max_changed = limit >= double(0xffffffffu) ? 0xffffffffu : uint32_t(limit);
+  util::Vector<Block> old;
+  for (int i = 0; i < n; i++) { /* bad faces: the old blocks' out (read before the update moves them) */
     old.clear();
     tl_.owner_blocks(fs[i], map, old);
     for (const Block &b : old) {
       bad_ -= b.bad();
     }
+  }
+  rep.treelets = tl_.update(std::span<const typename Layout::Change>(changes.data(), size_t(changes.size())), map,
+                            treelet_blocks_, max_changed);
+  if (rep.treelets.over) {
+    build(k, treelet_blocks_, map); /* recounts bad_ */
+    rep.full = true;
+    return rep;
+  }
+  for (int i = 0; i < n; i++) { /* and the new ones' in */
     for (const Block &b : parts[i]) {
       bad_ += b.bad();
     }
-    changes.append({fs[i], std::span<const Block>(parts[i].data(), size_t(parts[i].size()))});
   }
-  rep.treelets = tl_.update(std::span<const typename Layout::Change>(changes.data(), size_t(changes.size())), map, treelet_blocks_);
   return rep;
 }
 

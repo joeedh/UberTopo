@@ -80,7 +80,9 @@ double dist2_point_tri(const double3 &p, const double3 &a, const double3 &b, con
   return norm2(sub(p, axpy(axpy(a, vb / den, ab), vc / den, ac)));
 }
 
-bool hit_less(const Hit &a, const Hit &b)
+} // namespace
+
+bool query_detail::hit_less(const Hit &a, const Hit &b)
 {
   if (a.t != b.t) {
     return a.t < b.t;
@@ -93,6 +95,10 @@ bool hit_less(const Hit &a, const Hit &b)
   }
   return a.tri < b.tri; /* two triangles of one face side at one rounded t */
 }
+
+namespace {
+
+using query_detail::hit_less;
 bool edge_less(const Hit &a, const Hit &b)
 {
   return a.face_id != b.face_id ? a.face_id < b.face_id : a.side < b.side;

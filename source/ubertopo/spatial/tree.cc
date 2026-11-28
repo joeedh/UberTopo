@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #include "litestl/util/task.h"
@@ -78,8 +80,12 @@ public:
   {
     /* the traversal stacks hold 64 levels (tree.h). The SAH stops at
      * kMaxSahDepth (48); below it, count splits quarter a range per level,
-     * so 16 more levels hold any 32-bit count */
-    assert(job.depth < 64);
+     * so 16 more levels hold any 32-bit count. Checked in every build: a
+     * deeper tree would overflow those stacks */
+    if (job.depth >= 64) {
+      fprintf(stderr, "ubertopo::BoxTree: depth %u at build, over the 64 the traversals hold\n", uint32_t(job.depth));
+      abort();
+    }
     const bool par = big(job.b, job.e);
     uint32_t cut[5] = {job.b, job.e, 0, 0, 0};
     int nr = 1;
