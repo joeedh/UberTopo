@@ -184,6 +184,15 @@ public:
     return nodes_.id();
   }
   bool same_as(const BoxTree &o) const;
+  /** Refits after the boxes at leaf @p positions moved to @p boxes (one
+   * each), in a tree whose leaves hold one box each (build(boxes, 1)): their
+   * lanes, and the lanes above them, become the boxes of what they hold,
+   * rounded outward to floats as in a build. bounds() becomes @p bounds,
+   * which the caller knows exactly. The shape stays. The nodes are copied
+   * first, so copies of the tree keep theirs: O(nodes) for the copy, then
+   * O(positions × depth). The leaf and parent links are computed at the
+   * first refit and kept. */
+  void refit(std::span<const uint32_t> positions, std::span<const Box> boxes, const Box &bounds);
 
   /** fn(first, count) for each leaf whose box segment @p s meets: a node's
    * leaves in child order, then its child nodes, depth first. */
@@ -217,6 +226,8 @@ private:
   uint32_t node_count_ = 0;
   litestl::util::RcBuffer<uint32_t> order_;
   uint32_t order_count_ = 0;
+  /* for refit: the leaf lane of each position, then each node's parent lane */
+  litestl::util::RcBuffer<uint32_t> links_;
   Box bounds_;
 
   struct Lane {

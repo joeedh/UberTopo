@@ -784,3 +784,36 @@ Entry format:
   operators deleted, everything built) found no other comparison of two `Vec`s. With an
   older litestl, compare by coordinate. The same trap remains for any type with an
   implicit pointer conversion and no `==`.
+
+## A treelet's block area differs from the sum the checker takes
+
+- **Symptom:** `check_invariants` reported a broken treelet on a model with curved edges,
+  where every other invariant held.
+- **Cause:** the writer added the blocks' half areas in the order its depth-first walk
+  reached them, and the checker in the order of its own walk. Floating-point addition
+  isn't associative, so the two sums differed in the last place.
+- **Fix / technique:** both sum in block index order. Compare a float sum exactly only
+  when both sides add the same terms in the same order.
+
+## Test edits that the editor refuses without saying so
+
+- **Symptom:** in `test_bvh_update`, scrambling faces left the tree's quality exactly
+  unchanged, and no face changed.
+- **Cause:** `Editor::set_position` refuses a move that makes a face non-planar
+  (`NonPlanarFace`), even with `ValidateMode::None`, and the test discarded the code. Every
+  vertex of a city building is on walls that it would bend.
+- **Fix / technique:** move the corners of loose triangles, which stay planar, and check
+  edit codes (`EXPECT_EDIT`) wherever an edit is meant to happen. When a random test's
+  coverage counters stay at zero, print the edit codes first.
+
+## MSVC C4661 on an explicit class instantiation
+
+- **Symptom:** the gate's `msvc-asan` build fails with C4661, "no suitable definition
+  provided for explicit template instantiation request", naming member functions of a
+  class template. clang-cl builds the same code without a word.
+- **Cause:** `template class X<T>;` in one `.cc` file asks for every member, but some are
+  defined in another `.cc` file. MSVC warns for each one it can't see, and the gate treats
+  warnings as failures. It happened with `FaceQuery` (W7–W9) and with `Treelets`, whose
+  updates are in `treelets_update.cc` (W11a).
+- **Fix / technique:** instantiate member by member in each file, for the members defined
+  there (a macro per scalar type keeps it short), instead of one class instantiation.

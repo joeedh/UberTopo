@@ -364,6 +364,65 @@ void BoxTree::build_impl(std::span<const Box> boxes, uint32_t leaf_size, bool pa
   std::memcpy(static_cast<void *>(nodes_.data()), nodes.data(), size_t(node_count_) * sizeof(Node));
 }
 
+void BoxTree::refit(std::span<const uint32_t> positions, std::span<const Box> boxes, const Box &bounds)
+{
+  bounds_ = bounds;
+  if (empty() || positions.empty()) {
+    return;
+  }
+  const uint32_t nn = node_count_, np = order_count_;
+  if (!links_) {
+    /* the leaf lane of each position, then the parent lane of each node
+     * (node << 2 | lane): the shape never changes, so once is enough */
+    links_ = util::RcBuffer<uint32_t>::make(np + nn);
+    uint32_t *leaf_lane = links_.data(), *parent = leaf_lane + np;
+    const Node *N = nodes();
+    for (uint32_t i = 0; i < nn; i++) {
+      parent[i] = Node::kNone;
+    }
+    for (uint32_t i = 0; i < nn; i++) {
+      for (int c = 0; c < 4; c++) {
+        if (N[i].count[c]) {
+          for (uint32_t p = N[i].ref[c]; p < N[i].ref[c] + N[i].count[c]; p++) {
+            leaf_lane[p] = i << 2 | uint32_t(c);
+          }
+        }
+        else if (N[i].ref[c] != Node::kNone) {
+          parent[N[i].ref[c]] = i << 2 | uint32_t(c);
+        }
+      }
+    }
+  }
+  nodes_ = util::RcBuffer<Aligned<Node, 64>>::copy_of(nodes_.data(), node_count_, node_count_);
+  Node *N = reinterpret_cast<Node *>(nodes_.data());
+  const uint32_t *leaf_lane = links_.data(), *parent = leaf_lane + np;
+  const auto set_lane = [](Node &n, int c, const Box &b) {
+    for (int i = 0; i < 3; i++) {
+      n.lo[i][c] = float_below(b.lo[i]);
+      n.hi[i][c] = float_above(b.hi[i]);
+    }
+  };
+  /* each leaf, then up its path: the last walk through a node comes after
+   * every changed child of it is final */
+  for (size_t j = 0; j < positions.size(); j++) {
+    const uint32_t l = leaf_lane[positions[j]];
+    uint32_t ni = l >> 2;
+    assert(N[ni].count[l & 3] == 1); /* a leaf of one box */
+    set_lane(N[ni], int(l & 3), boxes[j]);
+    while (parent[ni] != Node::kNone) {
+      Box u;
+      for (int c = 0; c < 4; c++) {
+        if (N[ni].count[c] || N[ni].ref[c] != Node::kNone) {
+          u.add(N[ni].box(c));
+        }
+      }
+      const uint32_t pl = parent[ni];
+      set_lane(N[pl >> 2], int(pl & 3), u);
+      ni = pl >> 2;
+    }
+  }
+}
+
 bool BoxTree::same_as(const BoxTree &o) const
 {
   if (node_count_ != o.node_count_ || order_count_ != o.order_count_) {

@@ -1,7 +1,7 @@
 # Plan: the face BVH, Stage B — treelets and incremental updates
 
 Status: **v3**, after a review of v1 (§8) and of v2's changes (§10); the changes are in
-§9 and §11. **W10a and W10 implemented** (§12). Details W10 and W11
+§9 and §11. **W10a, W10 and W11a implemented** (§12). Details W10 and W11
 of `2026-11-24-bvh.md` (§4.12 there is the outline). **Owner decisions (2026-11-26/28):**
 incremental rebuilding is wanted (D2), and it is built on treelets, revised after the
 review, rather than the review's overlay alternative.
@@ -420,3 +420,50 @@ updates are built.
 - **The bench** (`bench_bvh_mem`) replays the treelet traversals' reads, Refs included,
   and has a section 5 for treelet sizes. Its node-layout code moved to
   `tests/support/bvh_layouts.h` to keep the file under 40 KB.
+
+**W11a (2026-11-28).** As in §3.2, with these differences.
+
+- **Where things live:** `Treelets::update(changes, map, max_blocks)` in `spatial/`
+  (`treelets_update.cc`) takes each changed owner's new blocks; `FaceBvh::update(k, faces,
+  map, opt)` makes them (the changed faces' edges flattened serially, T(f) in parallel)
+  and keeps `bad_faces()`. The map is `spatial::OwnerMap`, filled by
+  `FaceBvh::build(k, size, map)`; W11b's `EditBvh` will own it.
+- **Merges are chosen before the rebuild,** not after it: a working set under k/4 blocks
+  joins a partner's set, so every treelet is rebuilt once. The partner is the first that
+  fits in a depth-first walk of the top tree, children by least growth, capped at 64
+  leaves, rather than a single descent, so a full or merged candidate doesn't end the
+  search. Small pieces that a split leaves aren't merged, which matches what a fresh
+  build's cut leaves.
+- **Refit:** `BoxTree::refit(positions, boxes, bounds)` for trees with one box per leaf.
+  Instead of a stored parent array, the links are computed at the first refit and kept
+  with the tree (the shape never changes). A refit walks up from each changed leaf.
+- **Compaction** happens at the end of the update whose accounting crosses the threshold,
+  not at the start of the next.
+- **`added`** counts treelets made from nothing, which happens only in an empty tree: a
+  face otherwise descends into an existing treelet. New treelets come from splits.
+- **With no live faces,** any changed face is over the n/8 threshold, so the update is a
+  full build. That is free on an empty complex, and `BvhUpdateOptions::full_above` can
+  move it.
+- **The fixed cost per update,** first 1.6 ms on 10⁶ faces at 96 blocks, came from two
+  table copies and recomputing the refit's links; now it is one copy, links kept, and
+  Refs patched: 0.43 ms. Measured in `spatial-queries.md` §6.3, which also keeps the
+  size at 96.
+- **Tests:** `test_bvh_update` (44th test):
+  - random edits on a city through the Editor at sizes 8 and 96, `double` and `Lattice`,
+    with the structural oracle after every update and queries against a fresh tree every
+    8th. The faces given are those whose blocks differ from a fresh build's, plus three
+    rows that may not have changed;
+  - the same edits at 1 band and at the default: the same trees, byte for byte;
+  - copies of the tree and the complex queried on another thread during 60 updates,
+    through compactions;
+  - an empty complex through add, split, drop and reuse of the freed ID; a refused map;
+    global and over-threshold full builds; a lone vertex; a face losing and regaining
+    T(f); a face moved far; quality under scrambling, with `degraded()`.
+  `test_treelets` gains a placement case at the `Treelets` level.
+- **Mutations run:** no refit (killed), the map not kept for rebuilt pieces (killed),
+  bounds not recomputed (killed), no compaction (killed), placement reversed (survived
+  `test_bvh_update`, since placement decides quality, not answers; killed by
+  `test_treelets`' placement case). The rest of §4's list is for W11b and W12.
+- **The skeleton's point IDs** depend on which edges were flattened first, and an update
+  flattens only the changed faces'. T(f) doesn't depend on them: the oracle compares
+  blocks byte for byte with a fresh build after arcs are set and split.

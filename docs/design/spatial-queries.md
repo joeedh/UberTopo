@@ -3,8 +3,9 @@
 Status: Stage A of plan `2026-11-24-bvh.md` (W5–W9): the static tree, staleness,
 crossings, `locate`, ordered hits, spans, near-first blocking, `offset_to_side`,
 `merge_spans`, batches, and measurements of what queries read (§6). Stage B (plan
-`2026-11-26-bvh-stage-b.md`): W10a (order-independent statuses) and W10 (the tree cut into
-treelets, §2.1); updates (W11) are next.
+`2026-11-26-bvh-stage-b.md`): W10a (order-independent statuses), W10 (the tree cut into
+treelets, §2.1) and W11a (updates of the faces that changed, §2.2); the editor's use of
+them (W11b) is next.
 
 DEC-020 records the decisions. Layer 3 of `07-topology-api.md` §7.3 is `T(f)`, the
 triangulation the tree holds.
@@ -102,7 +103,56 @@ instead of the whole tree.
   treelet per top-tree leaf, each `Ref` its treelet's. `same_as` compares byte for byte.
 - **Sizes:** `max_blocks` = 1 (in effect 4, a leaf) up to everything in one treelet, which
   is the flat tree of Stage A under a top tree of one node. The default, 96, and what each
-  size costs are in §6.2.
+  size costs are in §6.2 and §6.3.
+
+### 2.2 Updates (`Treelets::update`, `FaceBvh::update`, Stage B W11a)
+
+- **`FaceBvh::update(k, faces, map, opt)`** takes the face rows that may have changed (any
+  order, repeats allowed) and an `OwnerMap`, face row → the treelets holding its blocks,
+  which the caller keeps next to the tree. `build(k, size, map)` fills it.
+  - It flattens the changed faces' edges on the calling thread, then builds their T(f) in
+    parallel. A row that is dead, or at or beyond the faces' capacity, has no blocks.
+  - It retakes the stamps, so the tree is current afterwards. **The caller must name every
+    face whose T(f) may have changed;** one left out stays as it was in a tree that says it
+    is current.
+  - A full build instead, refilling the map, for `opt.global` (a `.g.skeleton_tol`
+    write), or for more changed faces than `opt.full_above` (1/8) of the live ones.
+    Refused if the tree was never built or the map is of another generation.
+- **`Treelets::update(changes, map, max_blocks)`**, one owner's new blocks per change:
+  0. an owner whose new blocks equal its stored ones, sorted by `tri[0]` and byte for byte,
+     is dropped (attribute writes, undo of a no-op);
+  1. every treelet holding a changed owner becomes a working set without that owner's
+     blocks;
+  2. each live changed owner, in ascending order, goes into the old treelet whose box grows
+     least, if by at most `kGrow` (2×) in half area, else into the treelet that the top
+     tree's least growth leads to (a new one in an empty tree);
+  3. a working set under `max_blocks / 4` merges into a partner if they fit: the first
+     treelet that does in a depth-first walk of the top tree, children by least growth,
+     over at most 64 leaves. Sets go in ID order, merge at most once each, into the lower
+     ID;
+  4. every non-empty set is rebuilt with `build_serial` and cut (so one over `max_blocks`
+     splits), sets in parallel;
+  5. empty sets free their IDs; a set keeps its ID for its first piece, and other pieces
+     take free IDs lowest first. All pieces go into one new buffer, written in parallel;
+  6. compaction, when the buffers' dead bytes exceed the live ones or there are more than
+     256 buffers: every live treelet is copied into one new buffer;
+  7. the top tree is refit (`BoxTree::refit`) when no treelet was added, dropped, merged or
+     split, else rebuilt; then Refs, bounds, counts and quality. A refit copies the top
+     tree's nodes and walks up from each changed leaf; its leaf and parent links are
+     computed at the first refit and kept, as the shape doesn't change;
+  8. the map moves to the new generation: every owner of a rebuilt piece, and every changed
+     owner, gets its treelets again.
+- **Never on the band count:** every choice is serial and in a fixed order, and parallel
+  work writes by index, so an update gives the same bytes at any number of bands.
+- **Copies** share buffers, and an update writes only new ones (and a new table, top tree,
+  Refs). A copy taken before keeps answering for its complex, also while the original is
+  updated on another thread.
+- **Quality:** R = (Σ over top-tree nodes of half area × blocks below + Σ over treelets of
+  half area × blocks) / Σ of the blocks' half areas. It is recorded at a full build and
+  retaken by every update. `degraded()` is R > 1.5 × that; it only flags, and the caller
+  decides.
+- **Generations:** a process-wide counter, taken by every build and update, tags the
+  treelets and the map that describes them, so a map can't pass for another tree's.
 
 ## 3. Blocks and `FaceBvh`
 
@@ -404,3 +454,39 @@ nodes) and 146.9 MB.
   32's cost is real: 13–15 % more L3 misses on segments, against 6–7 % at 96. 224 reads
   least on long segments but more for near-first, and makes each rebuild in an update
   larger. W11a measures update times and may revisit it.
+
+### 6.3 Updates (`bench_bvh_update`, Stage B W11a)
+
+- **How:** `Treelets::update` of n faces' blocks, each moved by a quarter unit, the faces
+  clustered (a run in Morton order) or scattered; the fastest of 21 runs (5 from 10³
+  faces), each on a fresh copy of the tree and map. One thread except for the parallel
+  rebuilds; the machine was loaded as in §6.1.
+- **Large city (10⁶ faces), ms:**
+
+  | size | full build | 1 face | 100 clustered | 100 scattered | 10⁴ clustered | 10⁴ scattered |
+  |---|---|---|---|---|---|---|
+  | 32 | 643 | 1.70 | 2.15 | 2.78 | 15.0 | 64.7 |
+  | 96 | 579 | 0.43 | 0.72 | 1.89 | 14.8 | 116 |
+  | 224 | 554 | 0.16 | 0.53 | 3.15 | 15.2 | 159 |
+
+- **City (1.1·10⁵ faces):** one face 0.03–0.04 ms at every size, against a 56 ms build;
+  10⁴ scattered faces 23–29 ms.
+- **What costs what:**
+  - a fixed part, O(treelets): the table copied once, the top tree's nodes copied for the
+    refit, the Refs copied, the bounds and quality retaken. At 96 blocks it is about
+    0.4 ms for the large city. The first version copied the table twice and recomputed
+    the refit's links every time: 1.6 ms;
+  - a part per treelet rebuilt, O(size): scattered faces touch one treelet each, so
+    smaller treelets rebuild less (10⁴ scattered faces: 65 ms at 32, 159 ms at 224).
+- **Unchanged faces** given to `FaceBvh::update` cost T(f) and the comparison: 1.4 ms for
+  10³ faces at 96, 0.03 ms for 10.
+- **Drift:** 2000 updates of 10 clustered faces moved by up to 1 % of the model, one
+  after another: 0.76 ms each at 96 on the large city (0.38 at 224, 5.6 at 32); quality
+  ended 4–6 % above the build's at every size, so `degraded()` stayed false; 7
+  compactions, each when the buffers reached 257. Memory stays within twice the live
+  bytes by the compaction rule (153 MB against 147 MB at a build, large city; 23 against
+  16.5 MB on the city).
+- **The size stays 96.** 224 halves the fixed part but triples the cost of scattered
+  edits against 32 and reads more for near-first (§6.2); 32 has 2.7 times as many
+  treelets, so its fixed part is four times 96's. 96 keeps a one-face update under half
+  a millisecond on 10⁶ faces, about 1/1300 of a build.

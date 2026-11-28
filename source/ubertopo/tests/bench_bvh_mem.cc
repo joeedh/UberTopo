@@ -107,7 +107,7 @@ uint32_t trav_built(const FaceBvh<double> &bvh, CacheSim *const *sims, int nsims
     for (uint32_t p = first; p < first + count; p++) {
       const auto &r = tl.ref_at(p);
       read(&r, sizeof(r));
-      const uint32_t id = tl.top().order()[p]; /* for the bench's positions only: not read */
+      const uint32_t id = tl.id_at(p); /* for the bench's positions only: not read */
       visited += spatial::traverse_nodes(r.nodes, m, [&](uint32_t f, uint32_t n) { leaf(id, r.blocks + f, n); });
     }
   });

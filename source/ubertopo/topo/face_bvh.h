@@ -20,7 +20,11 @@
  * so moving or adding any vertex makes the tree stale. Region rebuilds
  * don't.
  *
- * Built once and never changed (W11 adds updates). Copies share their arrays, and any number of
+ * Updates (plan 2026-11-26-bvh-stage-b W11a): update() takes the face rows
+ * that may have changed and rebuilds only the treelets they touch; the caller
+ * keeps an OwnerMap (face -> treelets) alongside. The caller must name every
+ * face whose T(f) may have changed: update() retakes the stamps, so a face
+ * left out stays as it was in a tree that says it is current. Copies share their arrays, and any number of
  * threads may query one. current() reads version stamps, which are computed
  * lazily into mutable fields: call it on one thread, once per batch. */
 
@@ -63,6 +67,21 @@ template <geom::CoordType C> BvhStamps bvh_stamps(const Complex<C> &k)
           k.global.template get<".g.skeleton_tol">().version()};
 }
 
+/** How FaceBvh::update decides on a full build. */
+struct BvhUpdateOptions {
+  /** Every face may have changed (a `.g.skeleton_tol` write): build. */
+  bool global = false;
+  /** More changed faces than this fraction of the live ones: build. */
+  double full_above = 0.125;
+};
+
+/** What FaceBvh::update did. */
+struct BvhUpdate {
+  bool refused = false; /* never built, or the map is of another generation */
+  bool full = false;    /* a full build, which refilled the map */
+  spatial::TreeletUpdate treelets;
+};
+
 template <geom::CoordType C> class FaceBvh {
 public:
   using Scalar = BlockScalar<C>;
@@ -74,6 +93,23 @@ public:
    * depend on the number of threads), in treelets of at most
    * @p treelet_blocks blocks. */
   void build(const Complex<C> &k, uint32_t treelet_blocks = Layout::kDefaultBlocks);
+  /** The same, and fills @p map (face rows -> treelets) for update(). */
+  void build(const Complex<C> &k, uint32_t treelet_blocks, spatial::OwnerMap &map);
+  /** Rebuilds the blocks of the face rows @p faces (any order, repeats
+   * allowed; rows dead or beyond the faces' capacity lose their blocks) and
+   * only the treelets they touch (spatial::Treelets::update), then retakes
+   * the stamps. A full build instead, which refills @p map, when @p opt says
+   * so. The changed faces' edges are flattened on this thread, then T(f) is
+   * built in parallel; the result doesn't depend on the band count. Refused
+   * if the tree was never built or @p map is of another generation. */
+  BvhUpdate update(const Complex<C> &k, std::span<const uint32_t> faces, spatial::OwnerMap &map,
+                   const BvhUpdateOptions &opt = {});
+  /** The treelets' quality has degraded since the last full build
+   * (spatial::Treelets::degraded); the caller decides whether to build. */
+  bool degraded() const
+  {
+    return tl_.degraded();
+  }
 
   /** True if @p k's columns are those the tree was built from. */
   bool current(const Complex<C> &k) const

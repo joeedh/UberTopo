@@ -1,14 +1,17 @@
 /* FaceBvh::build (plan 2026-11-24-bvh W5; 2026-11-26-bvh-stage-b W10): T(f)
  * of every live face in parallel chunks of faces, paired into blocks, then
- * the tree over the blocks' boxes, cut into treelets. */
+ * the tree over the blocks' boxes, cut into treelets. FaceBvh::update (W11a):
+ * the same for the faces given, then Treelets::update. */
 
 #include "ubertopo/topo/face_bvh.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "litestl/util/map.h"
 #include "litestl/util/task.h"
 #include "litestl/util/vector.h"
+#include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/face_tess.h"
 
 namespace ubertopo::topo {
@@ -190,6 +193,77 @@ template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_
   spatial::BoxTree tree;
   tree.build(std::span<const spatial::Box>(boxes.data(), size_t(boxes.size())));
   tl_.build(tree, std::span<const Block>(all.data(), size_t(all.size())), treelet_blocks);
+}
+
+template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_t treelet_blocks, spatial::OwnerMap &map)
+{
+  build(k, treelet_blocks);
+  tl_.fill_map(map, k.faces.capacity());
+}
+
+template <geom::CoordType C>
+BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> faces, spatial::OwnerMap &map,
+                             const BvhUpdateOptions &opt)
+{
+  BvhUpdate rep;
+  if (!built_ || map.generation != tl_.generation()) {
+    rep.refused = true;
+    return rep;
+  }
+  util::Vector<uint32_t> fs;
+  for (const uint32_t f : faces) {
+    fs.append(f);
+  }
+  std::sort(fs.begin(), fs.end());
+  int n = 0;
+  for (int i = 0; i < fs.size(); i++) {
+    if (n == 0 || fs[n - 1] != fs[i]) {
+      fs[n++] = fs[i];
+    }
+  }
+  fs.resize(n);
+  if (opt.global || double(n) > opt.full_above * double(k.faces.live_count())) {
+    build(k, treelet_blocks_, map);
+    rep.full = true;
+    return rep;
+  }
+  stamps_ = bvh_stamps(k); /* first, on this thread: version() writes mutable fields */
+  const uint32_t cap = k.faces.capacity();
+  const auto live = [&](uint32_t f) { return f < cap && k.faces.live(f); };
+  /* the changed faces' edges, flattened here, so threads only read */
+  Skeleton<C> sk(k);
+  for (const uint32_t f : fs) {
+    if (live(f)) {
+      k.for_each_loop(FaceRef(f), [&](LoopRef l) { k.for_each_coedge(l, [&](CoedgeRef c) { (void)sk.interior(k.edge_of(c)); }); });
+    }
+  }
+  util::Vector<util::Vector<Block>> parts;
+  parts.resize(n);
+  task::parallel_for_chunks(util::IndexRange(0, n), 16, [&](int, util::IndexRange r) {
+    FaceTess<C> tess;
+    for (const int i : r) {
+      if (live(fs[i])) {
+        const bool ok = tess.build(k, FaceRef(fs[i]), sk);
+        face_blocks<C>(fs[i], tess, ok, parts[i]);
+      }
+    }
+  });
+  /* bad faces: the old blocks' out, the new ones' in */
+  util::Vector<Block> old;
+  util::Vector<typename Layout::Change> changes;
+  for (int i = 0; i < n; i++) {
+    old.clear();
+    tl_.owner_blocks(fs[i], map, old);
+    for (const Block &b : old) {
+      bad_ -= b.bad();
+    }
+    for (const Block &b : parts[i]) {
+      bad_ += b.bad();
+    }
+    changes.append({fs[i], std::span<const Block>(parts[i].data(), size_t(parts[i].size()))});
+  }
+  rep.treelets = tl_.update(std::span<const typename Layout::Change>(changes.data(), size_t(changes.size())), map, treelet_blocks_);
+  return rep;
 }
 
 template <geom::CoordType C> bool FaceBvh<C>::same_as(const FaceBvh &o) const

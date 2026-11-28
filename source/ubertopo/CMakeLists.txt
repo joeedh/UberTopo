@@ -32,7 +32,7 @@ target_link_libraries(ubertopo_curves PUBLIC detmath attr math util)
 
 # spatial/: the box tree and its leaf blocks (plan 2026-11-24-bvh W5); no topo, no
 # CoordTraits (D1).
-add_library(ubertopo_spatial STATIC spatial/tree.cc spatial/treelets.cc)
+add_library(ubertopo_spatial STATIC spatial/tree.cc spatial/treelets.cc spatial/treelets_update.cc)
 target_include_directories(ubertopo_spatial PUBLIC ${PROJECT_SOURCE_DIR}/source)
 target_link_libraries(ubertopo_spatial PUBLIC util)
 
