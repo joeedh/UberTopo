@@ -1,7 +1,7 @@
 # Plan: the face BVH, Stage B — treelets and incremental updates
 
 Status: **v3**, after a review of v1 (§8) and of v2's changes (§10); the changes are in
-§9 and §11. **W10a, W10 and W11a implemented** (§12). Details W10 and W11
+§9 and §11. **W10a, W10, W11a and W11b implemented** (§12). Details W10 and W11
 of `2026-11-24-bvh.md` (§4.12 there is the outline). **Owner decisions (2026-11-26/28):**
 incremental rebuilding is wanted (D2), and it is built on treelets, revised after the
 review, rather than the review's overlay alternative.
@@ -467,3 +467,41 @@ updates are built.
 - **The skeleton's point IDs** depend on which edges were flattened first, and an update
   flattens only the changed faces'. T(f) doesn't depend on them: the oracle compares
   blocks byte for byte with a fresh build after arcs are set and split.
+
+**W11b (2026-11-28).** As in §3.3, with these differences.
+
+- **The stamp sync:** `face_bvh()`, `rebuild_face_bvh()` and the test hook call
+  `adopt_outside_writes()`, which is `check_index_stamp()` and then `sync_index_stamp()`.
+  Without the sync, the first `face_bvh()` after an outside write rebuilt the tree, and
+  the next transaction's check, seeing the same old stamp, threw that tree away
+  (`debugging.md`).
+- **A stale tree with nothing marked** builds in full rather than being trusted, and is
+  counted (`face_bvh_stale_rebuilds()`). No editor path leads there, and every test
+  requires the count to be 0: otherwise this safety net would hide a missed barrier
+  rebuild or a skipped outside-write check from the mutations.
+- **`Global` marks** are mapped (every face), but no editor call writes the global
+  group, so the test drives `EditBvh` directly. An outside write of `.g.skeleton_tol` is
+  caught by the stamp check like any other.
+- **Tests:** `test_edit_bvh` (45th test). The random edits moved from `test_bvh_update`
+  into `tests/support/bvh_edits.h`, with three more kinds: a face attribute, a wire and a
+  side hint.
+  - 150 random edits (`double`) and 100 (`Lattice`) through the editor, every kind seen:
+    after each, `face_bvh_consistent()` (blocks sorted and byte for byte, bounds, bad
+    faces, invariants, the map refilled, current); queries against a fresh tree every 6th;
+  - a face added, undone, redone; added inside a transaction, another killed, rolled back;
+  - full builds counted across `rebuild_regions` and its undo (none), `compact` (one), its
+    undo (one), an outside write after a commit (one), an editor edit and then an outside
+    write before the flush (one), and an outside `.g.skeleton_tol` write (one);
+  - a sensor made and moved: no face given to the update, no build;
+  - copies with copies of the complex, checked after more edits, and one queried on
+    another thread during 60 more edits (341 rounds);
+  - quality under scrambling, with the policy on (one quality rebuild, never degraded
+    when handed out) and off (`degraded()` seen, cleared by `rebuild_face_bvh()`).
+- **Mutations run,** all killed by `test_edit_bvh`: the outside-write check skipped; dead
+  faces dropped from the list of faces; the BVH's rebuild skipped at `compact` and at the
+  undo of a barrier; the BVH's marks dropped in `restore`, and for appended rows that a
+  rollback drops. A first version of the dead-face mutation, which skipped dead face rows
+  only, survived: a killed face's side rows mark it too.
+- **Left for W12:** §4's mutations not yet run: a split or merge skipped, the stamps not
+  retaken, compaction dropping a live treelet, too few edges flattened, the W10a order fix
+  left out.

@@ -4,8 +4,8 @@ Status: Stage A of plan `2026-11-24-bvh.md` (W5–W9): the static tree, stalenes
 crossings, `locate`, ordered hits, spans, near-first blocking, `offset_to_side`,
 `merge_spans`, batches, and measurements of what queries read (§6). Stage B (plan
 `2026-11-26-bvh-stage-b.md`): W10a (order-independent statuses), W10 (the tree cut into
-treelets, §2.1) and W11a (updates of the faces that changed, §2.2); the editor's use of
-them (W11b) is next.
+treelets, §2.1), W11a (updates of the faces that changed, §2.2) and W11b (the tree kept
+by the editor, §2.3).
 
 DEC-020 records the decisions. Layer 3 of `07-topology-api.md` §7.3 is `T(f)`, the
 triangulation the tree holds.
@@ -154,6 +154,39 @@ instead of the whole tree.
 - **Generations:** a process-wide counter, taken by every build and update, tags the
   treelets and the map that describes them, so a map can't pass for another tree's.
 
+### 2.3 In the editor (`EditBvh`, `Editor::face_bvh()`, Stage B W11b)
+
+- **`Editor::face_bvh()`** returns the tree of the complex as it is now. The first call
+  builds it; later calls update it for the faces that the edits since the last call
+  touched. It returns a copy, which shares buffers with the editor's tree, so holding one
+  costs little and later edits never change it. A `FaceQuery` over it needs the complex to
+  stay as it was, or a copy of the complex.
+- **Which faces:** `EditBvh` (`topo/edit/editor_bvh.h`) is marked wherever `EditGrid` is:
+  rows written, allocated, put back by an undo or a rollback, and rows that an undo or a
+  rollback drops. `rows_to_faces` (`topo/edit/rows_to_faces.h`, shared with the grid)
+  turns marked rows into faces:
+  - a vertex: the faces around its edges; an edge: its faces; a coedge or a loop: its
+    face;
+  - a face or a face side: that face, whether or not it is still live, so the blocks of a
+    face that was killed, or appended and then undone, go;
+  - a vertex with no edges, such as a sensor, maps to no face. Its edit only restamps the
+    tree, so sensors and wires don't make the editor's tree stale (§4);
+  - a `Global` row would mean every face. No editor call writes the global group today.
+- **Outside writes:** `face_bvh()` first compares the complex's version with the stamp
+  that the editor's last operation left. A write from outside the editor invalidates the
+  tree (and the index and grid), and it is built again from the current state.
+- **Full builds**, counted by `face_bvh_builds()`:
+  - the first use, and after an outside write;
+  - `compact` and its undo, which renumber rows, and a barrier's failed rollback: where the
+    grid rebuilds, and nowhere else. `rebuild_regions` and its undo cost nothing here;
+  - an update over 1/8 of the live faces (§2.2);
+  - quality: with `EditorOptions::bvh_rebuild_degraded` (on by default) a flush that leaves
+    the tree `degraded()` builds it again, counted by `face_bvh_quality_rebuilds()`. Off,
+    the caller calls `rebuild_face_bvh()` when it chooses;
+  - a tree found stale with nothing marked, counted by `face_bvh_stale_rebuilds()`. The
+    marks and the stamp check leave no path to this; the tests require none.
+- **The map** (face row → treelets) belongs to `EditBvh` and isn't copied with the tree.
+
 ## 3. Blocks and `FaceBvh`
 
 - A **block** is one or two triangles of `T(f)` sharing an edge, as up to four exact points:
@@ -195,6 +228,8 @@ instead of the whole tree.
     staleness for sensors and wires).
 - **What doesn't:** region rebuilds, interning geometry, and undoing a barrier back to the
   columns the tree was built from (the snapshot keeps their stamps).
+- **Through the editor** (§2.3) neither kind of false staleness costs a rebuild: an edit
+  updates the faces it touched, which may be none, and retakes the stamps.
 - `version()` computes stamps into `mutable` fields. Call `current()` on one thread, once
   per batch.
 - A query on a stale tree is refused (`Stale`, §5).

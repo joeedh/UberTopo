@@ -50,6 +50,7 @@
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/geom_store.h"
 #include "ubertopo/topo/edit/edit_types.h"
+#include "ubertopo/topo/edit/editor_bvh.h"
 #include "ubertopo/topo/edit/editor_grid.h"
 #include "ubertopo/topo/edit/editor_index.h"
 #include "ubertopo/topo/edit/editor_region_hints.h"
@@ -80,6 +81,10 @@ struct EditorOptions {
 #else
   bool verify_redo = true;
 #endif
+  /** A flush that leaves the face BVH degraded() rebuilds it in full, and
+   * counts it (face_bvh_quality_rebuilds()). Off: the caller calls
+   * rebuild_face_bvh() when it chooses (plan 2026-11-26-bvh-stage-b §3.3). */
+  bool bvh_rebuild_degraded = true;
 };
 
 /** A container for embed(): a face, a region (by index; needs current
@@ -264,6 +269,50 @@ public:
     fresh.flush(k_);
     idx_.flush(k_);
     return !idx_.valid() || idx_.same_as(fresh);
+  }
+  /** The face BVH of the complex (plan 2026-11-26-bvh-stage-b W11b): built
+   * on first use, then kept by updates of the faces each edit touched. A
+   * write from outside the editor since its last operation invalidates it
+   * first. Returns a copy, which shares its buffers: it stays the tree of
+   * this moment whatever the editor does next, so a FaceQuery may hold it
+   * (together with a copy of the complex, if the complex will change). */
+  FaceBvh<C> face_bvh()
+  {
+    adopt_outside_writes();
+    bvh_.flush(k_, opt_.bvh_rebuild_degraded);
+    return bvh_.bvh();
+  }
+  /** Builds the face BVH in full now. */
+  void rebuild_face_bvh()
+  {
+    adopt_outside_writes();
+    bvh_.build(k_);
+  }
+  /** Full builds of the face BVH so far, and the quality rebuilds among them. */
+  uint32_t face_bvh_builds() const
+  {
+    return bvh_.builds();
+  }
+  uint32_t face_bvh_quality_rebuilds() const
+  {
+    return bvh_.quality_rebuilds();
+  }
+  /** Test hook: full builds of a tree found stale with nothing marked (EditBvh). */
+  uint32_t face_bvh_stale_rebuilds() const
+  {
+    return bvh_.stale_rebuilds();
+  }
+  /** Test hook: the faces the face BVH's last update was given. */
+  uint32_t face_bvh_last_faces() const
+  {
+    return bvh_.last_faces();
+  }
+  /** Test hook: the kept face BVH equals a fresh build (EditBvh::same_as_fresh). */
+  bool face_bvh_consistent()
+  {
+    adopt_outside_writes();
+    bvh_.flush(k_, opt_.bvh_rebuild_degraded);
+    return bvh_.same_as_fresh(k_);
   }
   /** Test hook: the kept face-box grid equals one rebuilt from scratch. */
   bool grid_consistent() const
@@ -453,6 +502,8 @@ private:
   litestl::util::Vector<uint32_t> txn_touched_[kGroupCount];
   /* the face-box grid (editor_grid.h), kept like the index */
   mutable EditGrid<C> grid_;
+  /* the face BVH (editor_bvh.h), kept like the grid */
+  EditBvh<C> bvh_;
   /* regions' winning hints (editor_region_hints.h), validated by column
    * versions: nothing marks or invalidates it */
   mutable EditRegionHints<C> region_hints_;
@@ -476,12 +527,22 @@ private:
   {
     idx_stamp_ = k_.version();
   }
+  /** check_index_stamp, then the stamp moves to the current version: what
+   * an outside write made stale is invalidated, so it rebuilds from this
+   * state. Without the sync, the next transaction's check would invalidate
+   * again what was just rebuilt. */
+  void adopt_outside_writes()
+  {
+    check_index_stamp();
+    sync_index_stamp();
+  }
   /** Invalidates the index if something wrote outside the editor. */
   void check_index_stamp()
   {
     if (k_.version() != idx_stamp_) {
       idx_.invalidate();
       grid_.invalidate();
+      bvh_.invalidate();
     }
   }
 };

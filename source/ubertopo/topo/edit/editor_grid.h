@@ -5,9 +5,8 @@
  *
  *  - touch(), alloc() and restore() mark the rows they write, put back or
  *    drop. A flush re-reads, from the current state, the faces and wires
- *    each marked row belongs to: a vertex's faces and wires, an edge's faces
- *    (and the edge as a wire), a coedge's face and edge, a loop's face, a
- *    face or face side. Rollback and undo therefore refresh exactly the
+ *    each marked row belongs to (rows_to_faces.h, shared with the face
+ *    BVH). Rollback and undo therefore refresh exactly the
  *    faces whose boxes they restore (C6), and a face appended and then
  *    dropped loses its entries.
  *  - The grid is built on first use (the first Local or OnCommit
@@ -23,6 +22,7 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/edit/edit_types.h"
+#include "ubertopo/topo/edit/rows_to_faces.h"
 #include "ubertopo/topo/face_grid.h"
 
 namespace ubertopo::topo {
@@ -63,65 +63,9 @@ public:
     if (dirty_.empty()) {
       return;
     }
-    std::sort(dirty_.begin(), dirty_.end());
-    dirty_.erase(std::unique(dirty_.begin(), dirty_.end()), dirty_.end());
     litestl::util::Vector<uint32_t, 32> faces, wires;
-    auto radial_faces = [&](EdgeRef e) {
-      k.for_each_radial(e, [&](CoedgeRef c) {
-        const LoopRef l = k.loop_of(c);
-        if (l.i < k.loops.capacity() && k.loops.live(l.i)) {
-          faces.append(k.face_of(l).i);
-        }
-      });
-    };
-    for (const auto &[g, row] : dirty_) {
-      switch (Grp(g)) {
-        case Grp::Verts:
-          if (row < k.verts.capacity() && k.verts.live(row)) {
-            k.for_each_edge_at(VertRef(row), [&](EdgeRef e) {
-              wires.append(e.i);
-              radial_faces(e);
-            });
-          }
-          break;
-        case Grp::Edges:
-          wires.append(row);
-          if (row < k.edges.capacity() && k.edges.live(row)) {
-            radial_faces(EdgeRef(row));
-          }
-          break;
-        case Grp::Coedges:
-          if (row < k.coedges.capacity() && k.coedges.live(row)) {
-            const CoedgeRef c(row);
-            wires.append(k.edge_of(c).i);
-            const LoopRef l = k.loop_of(c);
-            if (l.i < k.loops.capacity() && k.loops.live(l.i)) {
-              faces.append(k.face_of(l).i);
-            }
-          }
-          break;
-        case Grp::Loops:
-          if (row < k.loops.capacity() && k.loops.live(row)) {
-            faces.append(k.face_of(LoopRef(row)).i);
-          }
-          break;
-        case Grp::Faces:
-          faces.append(row);
-          break;
-        case Grp::Sides:
-          faces.append(row / 2);
-          break;
-        default:
-          break;
-      }
-    }
+    rows_to_faces(k, dirty_, faces, wires);
     dirty_.clear();
-    auto uniq = [](litestl::util::Vector<uint32_t, 32> &v) {
-      std::sort(v.begin(), v.end());
-      v.resize(int(std::unique(v.begin(), v.end()) - v.begin()));
-    };
-    uniq(faces);
-    uniq(wires);
     for (uint32_t f : faces) {
       grid_.update_face(k, f);
     }
@@ -147,7 +91,7 @@ public:
 
 private:
   FaceGrid grid_;
-  std::vector<std::pair<uint8_t, uint32_t>> dirty_;
+  RowMarks dirty_;
 };
 
 } // namespace ubertopo::topo

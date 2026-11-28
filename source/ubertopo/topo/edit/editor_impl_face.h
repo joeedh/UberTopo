@@ -688,6 +688,7 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind)
     idx_.invalidate();
     idx_.flush(k_);
     grid_.rebuild_if_used(k_);
+    bvh_.rebuild_if_used(k_);
   }
   else {
     idx_.refresh_containers(k_);

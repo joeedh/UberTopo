@@ -28,6 +28,7 @@
 #include "gen/buildings.h"
 #include "litestl/util/task.h"
 #include "support/bvh_compare.h"
+#include "support/bvh_edits.h"
 #include "support/curve_fixture.h"
 #include "support/edit_fixture.h"
 #include "support/locate_oracle.h"
@@ -42,6 +43,7 @@ using litestl::test::SplitMix64;
 using spatial::OwnerMap;
 using test::grid_of;
 using test::I3;
+using namespace ubertopo::test::bvh_edits;
 
 namespace {
 
@@ -108,160 +110,6 @@ template <geom::CoordType C> int oracle(const Complex<C> &k, const FaceBvh<C> &b
   bad += !b.current(k);
   return bad;
 }
-
-/* ---- random edits ---- */
-
-template <geom::CoordType C> uint32_t random_live(SplitMix64 &r, uint32_t cap, auto &&live)
-{
-  for (int tries = 0; cap && tries < 64; tries++) {
-    const uint32_t i = uint32_t(r.below(cap));
-    if (live(i)) {
-      return i;
-    }
-  }
-  return 0xffffffffu;
-}
-
-/* a loose triangle with a corner at grid point @p c; its face, or none */
-template <geom::CoordType C> FaceRef add_triangle(Editor<C> &ed, const I3 &c, uint64_t &next_id)
-{
-  ed.begin("triangle");
-  VertRef v[3];
-  const I3 d[3] = {{0, 0, 0}, {6, 0, 0}, {0, 5, 3}};
-  bool ok = true;
-  for (int i = 0; i < 3 && ok; i++) {
-    ok = ed.make_vertex(test::pt<C>({c[0] + d[i][0], c[1] + d[i][1], c[2] + d[i][2]}), test::pid(next_id++), &v[i]) ==
-         EditCode::Ok;
-  }
-  for (int i = 0; i < 3 && ok; i++) {
-    ok = ed.make_edge(v[i], v[(i + 1) % 3]) == EditCode::Ok;
-  }
-  const uint32_t sizes[1] = {3};
-  FaceRef f;
-  ok = ok && ed.make_face(v, sizes, test::pid(next_id++), 0, ident::kNoId, ident::kNoId, &f) == EditCode::Ok;
-  return ed.commit() == EditCode::Ok && ok ? f : FaceRef();
-}
-
-/* the vertices of face @p f, once each */
-template <geom::CoordType C> std::vector<uint32_t> face_verts(const Complex<C> &k, FaceRef f)
-{
-  std::vector<uint32_t> vs;
-  k.for_each_loop(f, [&](LoopRef l) { k.for_each_coedge(l, [&](CoedgeRef c) { vs.push_back(k.start_vert(c).i); }); });
-  std::sort(vs.begin(), vs.end());
-  vs.erase(std::unique(vs.begin(), vs.end()), vs.end());
-  return vs;
-}
-
-/* one random edit; returns its kind */
-template <geom::CoordType C> int random_edit(Editor<C> &ed, SplitMix64 &r, uint64_t &next_id)
-{
-  Complex<C> &k = ed.complex();
-  const int kind = int(r.below(9));
-  const auto vlive = [&](uint32_t v) { return k.verts.live(v); };
-  const auto flive = [&](uint32_t f) { return k.faces.live(f); };
-  const auto elive = [&](uint32_t e) { return k.edges.live(e); };
-  switch (kind) {
-    case 0: { /* move a vertex a little (a building's: planarity often refuses) */
-      const uint32_t v = random_live<C>(r, k.verts.capacity(), vlive);
-      if (v != 0xffffffffu) {
-        I3 g = grid_of<C>(k.pos(VertRef(v)));
-        for (size_t i = 0; i < 3; i++) {
-          g[i] += r.range(-3, 3);
-        }
-        (void)ed.set_position(VertRef(v), test::pt<C>(g));
-      }
-      break;
-    }
-    case 1: { /* move a loose triangle's corner, near or far */
-      const uint32_t f = random_live<C>(r, k.faces.capacity(), flive);
-      if (f != 0xffffffffu) {
-        const std::vector<uint32_t> vs = face_verts<C>(k, FaceRef(f));
-        if (vs.size() == 3) {
-          const int64_t far = r.below(3) == 0 ? 400 : 4;
-          I3 g = grid_of<C>(k.pos(VertRef(vs[size_t(r.below(3))])));
-          for (size_t i = 0; i < 3; i++) {
-            g[i] += r.range(-far, far);
-          }
-          (void)ed.set_position(VertRef(vs[0]), test::pt<C>(g));
-        }
-      }
-      break;
-    }
-    case 2: { /* kill a face */
-      const uint32_t f = random_live<C>(r, k.faces.capacity(), flive);
-      if (f != 0xffffffffu) {
-        (void)ed.kill_face(FaceRef(f));
-      }
-      break;
-    }
-    case 3: { /* split an edge at its middle, when that is a grid point */
-      const uint32_t e = random_live<C>(r, k.edges.capacity(), elive);
-      if (e != 0xffffffffu && k.edges.template get<".e.curve">()[e].none()) {
-        const auto vs = k.edge_verts(EdgeRef(e));
-        const I3 a = grid_of<C>(k.pos(vs[0])), b = grid_of<C>(k.pos(vs[1]));
-        I3 m;
-        bool ok = true;
-        for (size_t i = 0; i < 3; i++) {
-          ok = ok && (a[i] + b[i]) % 2 == 0;
-          m[i] = (a[i] + b[i]) / 2;
-        }
-        if (ok) {
-          (void)ed.split_edge(EdgeRef(e), test::pt<C>(m));
-        }
-      }
-      break;
-    }
-    case 4: { /* an arc on an edge */
-      const uint32_t e = random_live<C>(r, k.edges.capacity(), elive);
-      if (e != 0xffffffffu) {
-        const auto vs = k.edge_verts(EdgeRef(e));
-        litestl::attr::PoolRef a;
-        double s = 0;
-        if (test::arc_carrier(ed, vs[0], vs[1], 0.2 + 0.1 * double(r.below(5)), &a, &s) == EditCode::Ok) {
-          (void)ed.set_edge_curve(EdgeRef(e), a, 0, s);
-        }
-      }
-      break;
-    }
-    case 5:
-      (void)ed.undo();
-      break;
-    case 6:
-      (void)ed.redo();
-      break;
-    case 7: { /* a new triangle somewhere */
-      I3 c;
-      for (size_t i = 0; i < 3; i++) {
-        c[i] = r.range(-40, 400);
-      }
-      (void)add_triangle<C>(ed, c, next_id);
-      break;
-    }
-    case 8: { /* a lone vertex, moved */
-      VertRef v;
-      if (ed.make_vertex(test::pt<C>({r.range(0, 300), r.range(0, 300), 900}), test::pid(next_id++), &v) == EditCode::Ok) {
-        (void)ed.set_position(v, test::pt<C>({r.range(0, 300), r.range(0, 300), 901}));
-      }
-      break;
-    }
-  }
-  return kind;
-}
-
-template <geom::CoordType C> struct City {
-  test::Fixture<C> fx;
-  Editor<C> ed;
-  uint64_t next_id = 1u << 20;
-  explicit City(uint64_t seed, int buildings) : ed(fx.k, &fx.j)
-  {
-    test::gen::Model<C> m(ident::derive(ident::tag::TestOnly, std::string_view("bvh update")));
-    test::gen::random_city(m, seed, buildings);
-    BuildReport br;
-    RegionReport rr;
-    UT_CHECK(m.b.build(fx.k, br, m.policy) && build_regions(fx.k, rr));
-    ed.options().validate = ValidateMode::None;
-  }
-};
 
 /* the faces to give update: the changed ones, and a few that aren't */
 template <geom::CoordType C>

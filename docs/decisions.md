@@ -840,7 +840,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     (D2).
   - **Precedence between overlapping bodies** is provided by the client.
   - **`FaceGrid` is kept.** Whether the tree replaces it is decided later.
-- **Implemented so far:** plan W0–W9 (Stage A), then W10a, W10 and W11a of Stage B: the tree is cut into treelets of at most 96 blocks under a top tree (`spatial/treelets.h`), and `FaceBvh::update` rebuilds only the treelets that the changed faces touch. **D2 decided (owner, 2026-11-26): build Stage B,** as incremental rebuilding is wanted; detailed in `plans/2026-11-26-bvh-stage-b.md`. `FaceTess` (`topo/face_tess.h`) is the only producer
+- **Implemented so far:** plan W0–W9 (Stage A), then all of Stage B (W10a, W10, W11a, W11b): the tree is cut into treelets of at most 96 blocks under a top tree (`spatial/treelets.h`), `FaceBvh::update` rebuilds only the treelets that the changed faces touch, and the editor keeps the tree by its row marks and hands out copies (`Editor::face_bvh()`). **D2 decided (owner, 2026-11-26): build Stage B,** as incremental rebuilding is wanted; detailed in `plans/2026-11-26-bvh-stage-b.md`. `FaceTess` (`topo/face_tess.h`) is the only producer
   of `T(f)`; `geom/segment_tri.h` has crossings without degenerate cases; region building
   and container checks use `add_face_volume`, `SideWinding` and `point_on_face`. Outside
   `face_volume.h` and `side_winding.h` there are no fans. The static tree is in

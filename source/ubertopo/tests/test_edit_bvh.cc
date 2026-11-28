@@ -1,0 +1,261 @@
+/* The editor's face BVH (plan 2026-11-26-bvh-stage-b W11b, §3.3, §4).
+ *  - Random edits through the Editor on a city (vertices moved, faces
+ *    killed and added, edges split, arcs, undo and redo, sensors, a face
+ *    attribute, wires, side hints), double and Lattice: after each,
+ *    face_bvh() equals a fresh build (face_bvh_consistent: blocks, bounds,
+ *    bad faces, invariants, the map, current), and every few edits all
+ *    queries agree with a fresh tree. The faces come from the editor's own
+ *    marks: a missing mark shows as a difference.
+ *  - A face added, queried, undone and queried; the same inside a
+ *    transaction, queried before its rollback.
+ *  - Full builds counted: none for rebuild_regions or its undo; one for
+ *    compact and one for its undo; one after a write from outside the
+ *    editor, and one after an outside write of the skeleton tolerance.
+ *  - A sensor moved gives update no face.
+ *  - Copies from face_bvh(), with copies of the complex, answer as fresh
+ *    trees of the copies after many more edits, and while another thread
+ *    queries one the editor keeps editing.
+ *  - A Global mark builds in full (no editor path writes the global group
+ *    today, so EditBvh is driven directly).
+ *  - Quality: scrambling loose triangles degrades the tree; with
+ *    bvh_rebuild_degraded the flush rebuilds and counts it, without it the
+ *    tree says degraded() and the caller's rebuild_face_bvh() clears it. */
+
+#include <atomic>
+#include <thread>
+#include <vector>
+
+#include "support/bvh_compare.h"
+#include "support/bvh_edits.h"
+#include "ubertopo/topo/edit/editor.h"
+#include "ut_test.h"
+
+using namespace ubertopo;
+using namespace ubertopo::topo;
+using namespace ubertopo::test::bvh_edits;
+using litestl::test::SplitMix64;
+
+namespace {
+
+template <geom::CoordType C> int queries_against_fresh(const Complex<C> &k, const FaceBvh<C> &t, uint64_t seed, int n)
+{
+  FaceBvh<C> fresh;
+  fresh.build(k);
+  return test::compare_queries<C>(k, fresh, t, seed, n);
+}
+
+template <geom::CoordType C> void test_random(int steps)
+{
+  City<C> city(5, 10);
+  Editor<C> &ed = city.ed;
+  Complex<C> &k = city.fx.k;
+  SplitMix64 r(31);
+  int bad = !ed.face_bvh_consistent(), qbad = 0, kinds[kEditKinds] = {};
+  for (int s = 0; s < steps; s++) {
+    kinds[random_edit<C>(ed, r, city.next_id)]++;
+    bad += !ed.face_bvh_consistent();
+    if (s % 6 == 5) {
+      qbad += queries_against_fresh<C>(k, ed.face_bvh(), uint64_t(s), 30);
+    }
+  }
+  printf("  %d edits: %d not consistent, %d queries differ; %u full builds, %u for quality\n", steps, bad, qbad,
+         ed.face_bvh_builds(), ed.face_bvh_quality_rebuilds());
+  UT_CHECK(bad == 0 && qbad == 0 && ed.face_bvh_stale_rebuilds() == 0);
+  for (int i = 0; i < kEditKinds; i++) {
+    UT_CHECK(kinds[i] > 0);
+  }
+}
+
+template <geom::CoordType C> void test_transactions()
+{
+  City<C> city(7, 6);
+  Editor<C> &ed = city.ed;
+  Complex<C> &k = city.fx.k;
+  ed.face_bvh();
+  const uint32_t blocks = ed.face_bvh().block_count();
+  /* added, queried, undone */
+  const FaceRef f = add_triangle<C>(ed, {600, 0, 0}, city.next_id);
+  UT_CHECK(!f.is_none() && ed.face_bvh().block_count() == blocks + 1 && ed.face_bvh_consistent());
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(ed.face_bvh().block_count() == blocks && ed.face_bvh_consistent());
+  EXPECT_EDIT(ed, ed.redo(), EditCode::Ok);
+  UT_CHECK(ed.face_bvh().block_count() == blocks + 1 && ed.face_bvh_consistent());
+  /* inside a transaction, then rolled back */
+  ed.begin("outer");
+  const FaceRef g = add_triangle<C>(ed, {700, 0, 0}, city.next_id);
+  UT_CHECK(!g.is_none() && ed.face_bvh().block_count() == blocks + 2 && ed.face_bvh_consistent());
+  EXPECT_EDIT(ed, ed.kill_face(f), EditCode::Ok);
+  UT_CHECK(ed.face_bvh().block_count() == blocks + 1 && ed.face_bvh_consistent());
+  EXPECT_EDIT(ed, ed.rollback(), EditCode::Ok);
+  UT_CHECK(ed.face_bvh().block_count() == blocks + 1 && ed.face_bvh_consistent());
+  UT_CHECK(queries_against_fresh<C>(k, ed.face_bvh(), 5, 60) == 0);
+  UT_CHECK(ed.face_bvh_builds() == 1 && ed.face_bvh_stale_rebuilds() == 0);
+}
+
+template <geom::CoordType C> void test_builds()
+{
+  City<C> city(11, 6);
+  Editor<C> &ed = city.ed;
+  Complex<C> &k = city.fx.k;
+  ed.face_bvh();
+  UT_CHECK(ed.face_bvh_builds() == 1);
+  EXPECT_EDIT(ed, ed.kill_face(FaceRef(3)), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.rebuild_regions(), EditCode::Ok);
+  UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == 1);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == 1);
+  EXPECT_EDIT(ed, ed.compact(), EditCode::Ok);
+  UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == 2);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == 3);
+  /* a write from outside the editor, after a commit */
+  EXPECT_EDIT(ed, ed.kill_face(FaceRef(4)), EditCode::Ok);
+  ed.face_bvh();
+  const uint32_t before = ed.face_bvh_builds();
+  k.verts.template get<"pos">().set(0, test::pt<C>({-50, -50, -50}));
+  UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == before + 1);
+  /* an edit through the editor, then an outside write before the flush:
+   * the marks alone would miss the outside write */
+  EXPECT_EDIT(ed, ed.kill_face(FaceRef(5)), EditCode::Ok);
+  k.verts.template get<"pos">().set(1, test::pt<C>({-60, -50, -50}));
+  UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == before + 2);
+  /* and of the skeleton tolerance, which every curved face reads */
+  litestl::attr::PoolRef a;
+  double s = 0;
+  const EdgeRef e(0);
+  const auto vs = k.edge_verts(e);
+  EXPECT_EDIT(ed, test::arc_carrier(ed, vs[0], vs[1], 0.4, &a, &s), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.set_edge_curve(e, a, 0, s), EditCode::Ok);
+  UT_CHECK(ed.face_bvh_consistent());
+  const uint32_t before2 = ed.face_bvh_builds();
+  k.global.template get<".g.skeleton_tol">().set(0, 0x1p-3);
+  UT_CHECK(ed.face_bvh_consistent() && ed.face_bvh_builds() == before2 + 1 && ed.face_bvh_stale_rebuilds() == 0);
+}
+
+template <geom::CoordType C> void test_sensor()
+{
+  City<C> city(13, 4);
+  Editor<C> &ed = city.ed;
+  ed.face_bvh();
+  VertRef v;
+  EXPECT_EDIT(ed, ed.make_vertex(test::pt<C>({900, 900, 900}), test::pid(city.next_id++), &v), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.set_position(v, test::pt<C>({901, 900, 900})), EditCode::Ok);
+  ed.face_bvh();
+  UT_CHECK(ed.face_bvh_last_faces() == 0 && ed.face_bvh_builds() == 1);
+  UT_CHECK(!ed.face_bvh().treelets().empty() && ed.face_bvh_consistent() && ed.face_bvh_builds() == 1);
+}
+
+template <geom::CoordType C> void test_copies()
+{
+  City<C> city(17, 8);
+  Editor<C> &ed = city.ed;
+  Complex<C> &k = city.fx.k;
+  SplitMix64 r(3);
+  std::vector<Complex<C>> ks;
+  std::vector<FaceBvh<C>> ts;
+  for (int s = 0; s < 60; s++) {
+    random_edit<C>(ed, r, city.next_id);
+    if (s % 15 == 0) {
+      ts.push_back(ed.face_bvh());
+      ks.push_back(k);
+    }
+  }
+  int bad = 0;
+  for (size_t i = 0; i < ts.size(); i++) {
+    bad += !ts[i].current(ks[i]) + queries_against_fresh<C>(ks[i], ts[i], i, 40);
+  }
+  printf("  copies: %zu taken, %d differ\n", ts.size(), bad);
+  UT_CHECK(bad == 0);
+  /* queried on another thread while the editor goes on */
+  const Complex<C> kc = k;
+  const FaceBvh<C> tc = ed.face_bvh();
+  FaceBvh<C> fresh;
+  fresh.build(kc);
+  std::atomic<bool> stop{false};
+  std::atomic<int> rounds{0}, tbad{0};
+  std::thread th([&] {
+    for (uint64_t i = 0; !stop.load(); i++) {
+      tbad += test::compare_queries<C>(kc, fresh, tc, i, 10);
+      rounds++;
+    }
+  });
+  for (int s = 0; s < 60; s++) {
+    random_edit<C>(ed, r, city.next_id);
+    ed.face_bvh();
+  }
+  stop = true;
+  th.join();
+  printf("  copies: %d rounds on another thread, %d differ\n", rounds.load(), tbad.load());
+  UT_CHECK(tbad == 0 && rounds > 0 && tc.current(kc) && ed.face_bvh_stale_rebuilds() == 0);
+}
+
+template <geom::CoordType C> void test_global()
+{
+  City<C> city(23, 4);
+  const Complex<C> &k = city.fx.k;
+  EditBvh<C> b;
+  b.flush(k, true);
+  b.mark(Grp::Global, 0);
+  b.flush(k, true);
+  UT_CHECK(b.builds() == 2 && b.same_as_fresh(k));
+  b.mark(Grp::Shells, 0); /* maps to no face */
+  b.flush(k, true);
+  UT_CHECK(b.builds() == 2 && b.last_faces() == 0 && b.same_as_fresh(k));
+}
+
+template <geom::CoordType C> void test_quality(bool rebuild)
+{
+  City<C> city(19, 4);
+  Editor<C> &ed = city.ed;
+  Complex<C> &k = city.fx.k;
+  ed.options().bvh_rebuild_degraded = rebuild;
+  std::vector<FaceRef> tris;
+  for (int i = 0; i < 64; i++) {
+    tris.push_back(add_triangle<C>(ed, {700 + 7 * (i % 8), 7 * (i / 8), 50}, city.next_id));
+  }
+  ed.rebuild_face_bvh();
+  SplitMix64 r(5);
+  bool degraded = false;
+  for (const FaceRef f : tris) {
+    const I3 d = {r.range(-3000, 3000), r.range(-3000, 3000), r.range(-300, 300)};
+    ed.begin("scramble");
+    for (const uint32_t v : face_verts<C>(k, f)) {
+      I3 g = grid_of<C>(k.pos(VertRef(v)));
+      for (size_t i = 0; i < 3; i++) {
+        g[i] += d[i];
+      }
+      EXPECT_EDIT(ed, ed.set_position(VertRef(v), test::pt<C>(g)), EditCode::Ok);
+    }
+    UT_CHECK(ed.commit() == EditCode::Ok);
+    degraded = degraded || ed.face_bvh().degraded();
+  }
+  UT_CHECK(ed.face_bvh_consistent());
+  printf("  quality, rebuild %d: %u quality rebuilds, degraded seen %d\n", int(rebuild), ed.face_bvh_quality_rebuilds(),
+         int(degraded));
+  if (rebuild) {
+    UT_CHECK(ed.face_bvh_quality_rebuilds() > 0 && !degraded);
+  }
+  else {
+    UT_CHECK(ed.face_bvh_quality_rebuilds() == 0 && degraded);
+    ed.rebuild_face_bvh();
+    UT_CHECK(!ed.face_bvh().degraded());
+  }
+}
+
+} // namespace
+
+int main()
+{
+  topo::register_column_types();
+  test_random<double>(150);
+  test_random<geom::Lattice>(100);
+  test_transactions<double>();
+  test_builds<double>();
+  test_builds<geom::Lattice>();
+  test_sensor<double>();
+  test_copies<double>();
+  test_global<double>();
+  test_quality<double>(true);
+  test_quality<double>(false);
+  return ut_test_end();
+}

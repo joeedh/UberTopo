@@ -817,3 +817,25 @@ Entry format:
   updates are in `treelets_update.cc` (W11a).
 - **Fix / technique:** instantiate member by member in each file, for the members defined
   there (a macro per scalar type keeps it short), instead of one class instantiation.
+
+## A derived structure rebuilt on every transaction after an outside write
+
+- **Symptom:** after a write from outside the editor, the editor's face BVH was built twice:
+  once by the first `face_bvh()`, again at the next edit. The trees were right, but the
+  full-build counter was one too high.
+- **Cause:** `check_index_stamp()` invalidates what an outside write made stale, but leaves
+  `idx_stamp_` at the old version, and only a successful operation syncs it. A rebuild
+  outside an operation (`face_bvh()`) was followed by the next transaction's own check,
+  which saw the same old stamp and invalidated the new tree.
+- **Fix / technique:** after the check, sync the stamp (`Editor::adopt_outside_writes()`):
+  everything stale is invalidated by then, so it rebuilds from the current state. Any new
+  entry point that builds derived state outside a transaction should do the same. To find
+  such repeats, count full builds in a test and step through the edits one at a time.
+
+## printf arguments with side effects print in the wrong order
+
+- **Symptom:** a debugging `printf("%d %u", ed.face_bvh_consistent(), ed.face_bvh_builds())`
+  showed the build count from before the flush that `face_bvh_consistent()` performs.
+- **Cause:** argument evaluation order is unspecified. clang-cl, like MSVC, evaluates
+  right to left.
+- **Fix / technique:** evaluate calls with side effects into locals before printing them.
