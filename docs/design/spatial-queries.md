@@ -120,9 +120,10 @@ triangulation the tree holds.
     order, prefetching two leaves ahead (plan §4.5). Each block's exact box is tested
     before its triangles;
   - reads no column of the complex;
-  - `Incomplete` at the first face without `T(f)` whose box the segment meets, after some
-    crossings may have been reported. `Stale`, or `OutOfRange` if p or q leaves the range
-    of `vol3_ext`.
+  - `Incomplete` if the segment meets the box of a face without `T(f)`. Every other
+    crossing is still reported, so the status doesn't depend on the order of the blocks
+    (Stage B W10a; before, it stopped at the first such face). `Stopped` if `fn` returned
+    false, at once. `Stale`, or `OutOfRange` if p or q leaves the range of `vol3_ext`.
 - **`locate(p)`** returns the region holding p:
   - p outside the tree's box: region 0, without a traversal. Otherwise the segment runs
     from p to `exit_point` just outside the box, which is in region 0;
@@ -144,7 +145,7 @@ triangulation the tree holds.
     relative error is below 2⁻⁴⁵; t's is below `hit_t_rel` (about 2⁻⁴⁴), also at grazing
     angles. The triangle's vertex is the base point, so the floating filter decides most
     crossings;
-  - **order:** by t, then (face ID, side). Neighbours closer than `hit_group_rel` · t (about
+  - **order:** by t, then (face ID, side, triangle). Neighbours closer than `hit_group_rel` · t (about
     2⁻⁴³ t) form a group, as two t's of one exact point can differ by that much. A group
     whose order breaks the chain of regions is reordered into an Eulerian trail of its
     regions from the current one (Hierholzer, edges by face ID and side). On a valid complex
@@ -181,7 +182,8 @@ triangulation the tree holds.
   - `spans`: (region, persistent ID, t0, t1, entry face side) up to the blocking hit. A
     sheet splits a span in two;
   - `any_blocking` stops at the first blocking crossing, unordered, and reads no regions,
-    so dirty regions don't matter.
+    so dirty regions don't matter. `Blocked` if any crossing blocks, else `Incomplete` if a
+    face without T(f) was met, whatever the order of the blocks.
 - **`offset_to_side(f, s, p, max_distance, out)`** moves a point at face f off it, for
   segments that start or end there (sensors on walls, reflections, targets):
   - along the dominant axis of the normal of f's triangle nearest to p, by doubling steps

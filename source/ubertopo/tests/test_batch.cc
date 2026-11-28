@@ -6,7 +6,10 @@
  *    on the default band count and on one band.
  *  - Near-first: a face without T(f) behind a blocking face doesn't make the
  *    answer Incomplete; in front of it, it does. A tie group longer than what
- *    near-first collects is done again in full, with the same result. */
+ *    near-first collects is done again in full, with the same result.
+ *  - Order-independent statuses (plan 2026-11-26-bvh-stage-b W10a): a
+ *    blocking sheet and a face without T(f) on one segment, either first along
+ *    it and either first among the face rows (so in either block order). */
 
 #include <algorithm>
 #include <cmath>
@@ -226,6 +229,57 @@ template <geom::CoordType C> void test_near_first()
            SegmentStatus::Blocked);
 }
 
+/* a sheet and a star (no T(f)) in the planes x = a and x = b, the star's face
+ * row first or second */
+template <geom::CoordType C> void test_status_order()
+{
+  using P = geom::Point<C>;
+  int checked = 0;
+  for (const bool star_near : {true, false}) {
+    for (const bool star_row_first : {true, false}) {
+      const int64_t xs = star_near ? 0 : 100, xw = star_near ? 100 : 0;
+      test::GridBuilder<C> g;
+      const auto star = [&] {
+        g.face({{{xs, 59, -81}, {xs, -95, 31}, {xs, 95, 31}, {xs, -59, -81}, {xs, 0, 100}}});
+      };
+      const auto sheet = [&] { g.face({{{xw, -150, -150}, {xw, 150, -150}, {xw, 150, 150}, {xw, -150, 150}}}); };
+      if (star_row_first) {
+        star();
+        sheet();
+      }
+      else {
+        sheet();
+        star();
+      }
+      Complex<C> k;
+      BuildReport br;
+      RegionReport rr;
+      UT_CHECK(g.b.build(k, br) && build_regions(k, rr));
+      FaceBvh<C> bvh;
+      bvh.build(k);
+      UT_CHECK(bvh.bad_faces() == 1);
+      const FaceQuery<C> fq(k, bvh);
+      const uint32_t wall = test::face_where<C>(k, +[](const I3 &v) { return v[1] == 150 || v[1] == -150; });
+      UT_CHECK(wall != NONE);
+      const auto block_wall = [&](FaceRef f, int) { return f.i == wall ? FaceAction::Block : FaceAction::Pass; };
+      const P a = test::pt<C>({-50, 0, 0}), b = test::pt<C>({150, 0, 0});
+      /* unordered: a blocker anywhere is Blocked; without one, Incomplete */
+      UT_CHECK(fq.any_blocking(a, b, block_wall) == SegmentStatus::Blocked);
+      UT_CHECK(fq.any_blocking(b, a, block_wall) == SegmentStatus::Blocked);
+      UT_CHECK(fq.any_blocking(a, b, pass_all) == SegmentStatus::Incomplete);
+      int seen = 0;
+      UT_CHECK(fq.crossings(a, b, [&](const Crossing<C> &) { seen++; }) == QueryStatus::Incomplete && seen == 1);
+      /* ordered: the nearer one decides */
+      const FirstBlocking fb = fq.first_blocking(a, b, RegionRef(), block_wall);
+      UT_CHECK(fb.result.status == (star_near ? SegmentStatus::Incomplete : SegmentStatus::Blocked));
+      litestl::util::Vector<Hit, 16> hs;
+      UT_CHECK(fq.ordered_hits(a, b, RegionRef(), hs).status == SegmentStatus::Incomplete);
+      checked++;
+    }
+  }
+  UT_CHECK(checked == 4);
+}
+
 /* 128 sheets 2^-46 apart: their crossings form one tie group, longer than what
  * near-first collects after the first block */
 void test_long_group()
@@ -282,6 +336,8 @@ int main()
   test_batches<geom::Lattice>();
   test_near_first<double>();
   test_near_first<geom::Lattice>();
+  test_status_order<double>();
+  test_status_order<geom::Lattice>();
   test_long_group();
   return ut_test_end();
 }

@@ -88,7 +88,10 @@ bool hit_less(const Hit &a, const Hit &b)
   if (a.face_id != b.face_id) {
     return a.face_id < b.face_id;
   }
-  return a.side < b.side;
+  if (a.side != b.side) {
+    return a.side < b.side;
+  }
+  return a.tri < b.tri; /* two triangles of one face side at one rounded t */
 }
 bool edge_less(const Hit &a, const Hit &b)
 {

@@ -1,7 +1,7 @@
 # Plan: the face BVH, Stage B — treelets and incremental updates
 
 Status: **v3**, after a review of v1 (§8) and of v2's changes (§10); the changes are in
-§9 and §11. Details W10 and W11
+§9 and §11. **W10a implemented** (§12). Details W10 and W11
 of `2026-11-24-bvh.md` (§4.12 there is the outline). **Owner decisions (2026-11-26/28):**
 incremental rebuilding is wanted (D2), and it is built on treelets, revised after the
 review, rather than the review's overlay alternative.
@@ -359,3 +359,20 @@ updates are built.
   top tree (5); the map's tag a generation counter (6).
 - §3.3 and §4: undone faces passed as dead (1); the copy test with copies of the complex,
   and add–query–undo–query cases (1, 6); W10a's two orders by permuted face rows.
+
+## 12. Implementation notes
+
+**W10a (2026-11-28).** As in §3.0.
+
+- `crossings` records a face without T(f), goes on, and returns `Incomplete` at the end;
+  `Stopped` still returns at once. `any_blocking` follows. `hit_less` ends with the
+  triangle index.
+- **Test:** `test_batch` puts a blocking sheet and a star without T(f) on one segment, in
+  all four combinations of which is nearer along it and which face row comes first (two
+  blocks in one leaf, so the rows decide their order): `any_blocking` is `Blocked` both
+  ways, `crossings` reports the sheet and is `Incomplete`, `first_blocking` follows the
+  nearer face. `double` and `Lattice`.
+- **Mutations:** stopping at the face without T(f) again is killed. The triangle key in
+  `hit_less` reversed survives: two crossings of one face side at one rounded t need a
+  folded face crossed twice at a grazing angle, which no test scene has; it fixes an
+  order, it doesn't decide a result.

@@ -168,9 +168,10 @@ public:
   }
 
   /** fn(const Crossing<C> &) for each crossing of segment (p, q) and each face
-   * triangle that p lies on, in no particular order. Incomplete stops at the
-   * first face without T(f) whose box the segment meets, after reporting
-   * some crossings. If fn returns bool, false stops with Stopped. */
+   * triangle that p lies on, in no particular order. Incomplete if the segment
+   * meets the box of a face without T(f); every other crossing is still
+   * reported, so the status doesn't depend on the order of the blocks. If fn
+   * returns bool, false stops at once with Stopped. */
   template <typename Fn> QueryStatus crossings(const Point &p, const Point &q, Fn &&fn) const
   {
     using T = geom::CoordTraits<C>;
@@ -190,6 +191,7 @@ public:
     });
     std::sort(leaves.begin(), leaves.end());
     const Block *blocks = bvh_.blocks().data();
+    bool incomplete = false;
     constexpr int kAhead = 2;
     for (int i = 0; i < kAhead && i < leaves.size(); i++) {
       spatial::prefetch(blocks + (leaves[i] >> 32));
@@ -206,21 +208,22 @@ public:
           continue;
         }
         if (b.bad()) {
-          return QueryStatus::Incomplete;
+          incomplete = true;
+          continue;
         }
         if (!visit_block(b, p, q, fn)) {
           return QueryStatus::Stopped;
         }
       }
     }
-    return QueryStatus::Ok;
+    return incomplete ? QueryStatus::Incomplete : QueryStatus::Ok;
   }
 
   /** The region holding @p p. */
   Located locate(const Point &p) const;
 
   /** The crossings of [p, q) in order along it (plan §4.8), into @p out:
-   *  - by t, then (face ID, side). A group of neighbours whose order breaks
+   *  - by t, then (face ID, side, triangle). A group of neighbours whose order breaks
    *    the chain of regions is reordered into an Eulerian trail; none gives
    *    Inconsistent;
    *  - crossings at q itself (at_end) are left out, whichever way the face
@@ -312,8 +315,9 @@ public:
   }
 
   /** Whether @p action blocks a crossing of [p, q): early exit, unordered, no
-   * regions (so dirty regions don't matter). Blocked, Ok, Incomplete (no
-   * block found before a face without T(f)), Stale or OutOfRange. */
+   * regions (so dirty regions don't matter). Blocked if any crossing blocks;
+   * else Incomplete if the segment meets a face without T(f); else Ok. Stale
+   * or OutOfRange. */
   template <typename Action> SegmentStatus any_blocking(const Point &p, const Point &q, Action &&action) const
   {
     const QueryStatus st = crossings(p, q, [&](const Crossing<C> &c) {
