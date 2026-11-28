@@ -32,7 +32,7 @@ template <geom::CoordType C> void FaceQuery<C>::batch_order(std::span<const Poin
   litestl::util::Vector<std::pair<uint64_t, uint32_t>> keyed;
   keyed.resize(n);
   double lo[3] = {0, 0, 0}, scale[3] = {0, 0, 0};
-  if (!bvh_.tree().empty()) {
+  if (!bvh_.empty()) {
     const Point a = bvh_.lo(), b = bvh_.hi();
     for (int i = 0; i < 3; i++) {
       lo[i] = T::to_double(a[i]);

@@ -297,7 +297,7 @@ template <geom::CoordType C> void test_incomplete(int scene)
   const bool regions = build_regions(k, rr);
   FaceBvh<C> bvh;
   bvh.build(k);
-  UT_CHECK(bvh.bad_faces() == 1 && (scene == 0 || bvh.tree().node_count() == 1));
+  UT_CHECK(bvh.bad_faces() == 1 && (scene == 0 || (bvh.treelets().treelet_count() == 1 && bvh.treelets().entry(0).nodes == 1)));
   const FaceQuery<C> fq(k, bvh);
   const int64_t blo[3] = {-95, -81, 0}, bhi[3] = {95, 100, 0};
   SplitMix64 r(43 + uint64_t(scene));

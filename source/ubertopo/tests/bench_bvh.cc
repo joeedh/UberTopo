@@ -122,8 +122,8 @@ void report(const char *name, const Complex<double> &k)
     b1.build(k);
     tb1.push_back(ms_since(t1));
   }
-  printf("  FaceBvh: %zu blocks, %u nodes, %.1f MB: build %.1f ms (1 band %.1f ms)\n", bvh.blocks().size(),
-         bvh.tree().node_count(), double(bvh.bytes()) / (1 << 20), median(tb), median(tb1));
+  printf("  FaceBvh: %u blocks, %u treelets, %.1f MB: build %.1f ms (1 band %.1f ms)\n", bvh.block_count(),
+         bvh.treelets().treelet_count(), double(bvh.bytes()) / (1 << 20), median(tb), median(tb1));
   for (const int d : {0, 3}) { /* kRayDirs: +x and +z */
     uint64_t met = 0, crossed = 0, nodes = 0, blocks = 0;
     int cast = 0;
@@ -136,14 +136,14 @@ void report(const char *name, const Complex<double> &k)
       cast++;
       const double pd[3] = {p[0], p[1], p[2]}, qd[3] = {q[0], q[1], q[2]};
       const spatial::SegmentTest st(pd, qd);
-      nodes += bvh.tree().traverse(
+      nodes += bvh.treelets().traverse(
           [&](const spatial::Node &n, int c) {
             const spatial::Box b = n.box(c);
             const float lo[3] = {float(b.lo[0]), float(b.lo[1]), float(b.lo[2])},
                         hi[3] = {float(b.hi[0]), float(b.hi[1]), float(b.hi[2])};
             return st.meets(lo, hi);
           },
-          [&](uint32_t, uint32_t count) { blocks += count; });
+          [&](const FaceBvh<double>::Block *, uint32_t count) { blocks += count; });
       for (size_t i = 0; i < t.boxes.size(); i++) {
         if (!meets(t.boxes[i], p, q)) {
           continue;

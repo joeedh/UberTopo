@@ -48,7 +48,7 @@ template <geom::CoordType C> Located FaceQuery<C>::locate(const Point &p) const
     return out;
   }
   const Point lo = bvh_.lo(), hi = bvh_.hi();
-  if (bvh_.tree().empty()) {
+  if (bvh_.empty()) {
     return in(RegionRef(0));
   }
   for (int i = 0; i < 3; i++) {

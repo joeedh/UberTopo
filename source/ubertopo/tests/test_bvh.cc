@@ -418,12 +418,20 @@ bool same_triangle(const typename FaceBvh<C>::Block &b, int i, const FaceTess<C>
 /* every T(f) triangle in one block, faces without T(f) as bad blocks, and
  * the tree's invariants. Returns the number of violations; *pairs counts
  * blocks of two triangles */
+/* copies of every block, treelet by treelet */
+template <geom::CoordType C> std::vector<typename FaceBvh<C>::Block> all_blocks(const FaceBvh<C> &b)
+{
+  std::vector<typename FaceBvh<C>::Block> out;
+  b.for_each_block([&](const typename FaceBvh<C>::Block &x) { out.push_back(x); });
+  return out;
+}
+
 template <geom::CoordType C> int check_bvh(const Complex<C> &k, const FaceBvh<C> &b, int *pairs = nullptr)
 {
   int bad = 0;
   std::map<std::pair<uint32_t, uint32_t>, int> where; /* (face, triangle) -> block */
   std::map<uint32_t, int> bad_block;
-  const auto blocks = b.blocks();
+  const auto blocks = all_blocks(b);
   for (int i = 0; i < int(blocks.size()); i++) {
     const auto &x = blocks[size_t(i)];
     if (x.bad()) {
@@ -481,7 +489,8 @@ template <geom::CoordType C> int check_bvh(const Complex<C> &k, const FaceBvh<C>
     }
   });
   bad += failed != b.bad_faces() || failed != bad_block.size() || tris != where.size();
-  bad += check_tree(b.tree(), uint32_t(blocks.size()), [&](uint32_t pos) { return blocks[pos].box(); });
+  bad += b.treelets().check_invariants(b.treelet_blocks());
+  bad += blocks.size() != b.block_count();
   return bad;
 }
 
@@ -490,10 +499,16 @@ template <geom::CoordType C> int check_bvh(const Complex<C> &k, const FaceBvh<C>
 template <geom::CoordType C> int check_segments(const FaceBvh<C> &b, SplitMix64 &r, int n)
 {
   const double u = unit<C>();
-  const Box all = b.tree().bounds();
-  const auto blocks = b.blocks();
+  const Box all = b.treelets().bounds();
+  std::vector<const typename FaceBvh<C>::Block *> blocks;
+  std::map<const typename FaceBvh<C>::Block *, size_t> index;
+  b.for_each_block([&](const typename FaceBvh<C>::Block &x) {
+    index[&x] = blocks.size();
+    blocks.push_back(&x);
+  });
   std::vector<std::array<int64_t, 6>> ib;
-  for (const auto &x : blocks) {
+  for (const auto *xp : blocks) {
+    const auto &x = *xp;
     const Box bx = x.box();
     std::array<int64_t, 6> a;
     for (int i = 0; i < 3; i++) {
@@ -513,9 +528,9 @@ template <geom::CoordType C> int check_segments(const FaceBvh<C> &b, SplitMix64 
     const double pd[3] = {double(p[0]) * u, double(p[1]) * u, double(p[2]) * u},
                  qd[3] = {double(q[0]) * u, double(q[1]) * u, double(q[2]) * u};
     std::vector<uint8_t> got(blocks.size(), 0);
-    b.tree().for_each_leaf(spatial::SegmentTest(pd, qd), [&](uint32_t first, uint32_t count) {
-      for (uint32_t pos = first; pos < first + count; pos++) {
-        got[pos] = 1;
+    b.treelets().for_each_leaf(spatial::SegmentTest(pd, qd), [&](const typename FaceBvh<C>::Block *first, uint32_t count) {
+      for (uint32_t i = 0; i < count; i++) {
+        got[index.at(first + i)] = 1;
       }
     });
     for (size_t j = 0; j < blocks.size(); j++) {
@@ -557,22 +572,26 @@ template <geom::CoordType C> void test_models()
     BuildReport br;
     RegionReport rr;
     UT_CHECK(m.b.build(k, br, m.policy) && build_regions(k, rr));
-    FaceBvh<C> b;
-    b.build(k);
-    int pairs = 0;
-    UT_CHECK(check_bvh<C>(k, b, &pairs) == 0);
-    UT_CHECK(pairs > int(b.blocks().size()) / 2 && b.bad_faces() == 0 && b.current(k));
-    SplitMix64 r(11);
-    UT_CHECK(check_segments<C>(b, r, 300) == 0);
-    /* at any number of bands */
-    for (const int n : {1, 2, 12}) {
-      litestl::task::ScopedBandCount sc(n);
-      FaceBvh<C> c;
-      c.build(k);
-      UT_CHECK(c.same_as(b));
+    /* at several treelet sizes, the smallest a leaf, the largest one treelet */
+    for (const uint32_t size : {4u, 32u, 96u, 224u, 1u << 30}) {
+      FaceBvh<C> b;
+      b.build(k, size);
+      int pairs = 0;
+      UT_CHECK(check_bvh<C>(k, b, &pairs) == 0);
+      UT_CHECK(pairs > int(b.block_count()) / 2 && b.bad_faces() == 0 && b.current(k));
+      UT_CHECK(size != (1u << 30) || b.treelets().treelet_count() == 1);
+      SplitMix64 r(11);
+      UT_CHECK(check_segments<C>(b, r, 300) == 0);
+      /* at any number of bands */
+      for (const int n : {1, 2, 12}) {
+        litestl::task::ScopedBandCount sc(n);
+        FaceBvh<C> c;
+        c.build(k, size);
+        UT_CHECK(c.same_as(b));
+      }
+      const FaceBvh<C> copy = b;
+      UT_CHECK(copy.treelets().top().id() == b.treelets().top().id() && copy.same_as(b));
     }
-    const FaceBvh<C> copy = b;
-    UT_CHECK(copy.tree().id() == b.tree().id() && copy.same_as(b));
   }
 }
 
@@ -584,10 +603,10 @@ template <geom::CoordType C> void test_small()
     FaceBvh<C> b;
     UT_CHECK(!b.current(k));
     b.build(k);
-    UT_CHECK(b.current(k) && b.blocks().empty() && b.tree().empty() && check_bvh<C>(k, b) == 0);
+    UT_CHECK(b.current(k) && b.block_count() == 0 && b.empty() && check_bvh<C>(k, b) == 0);
     int leaves = 0;
     const double p[3] = {0, 0, 0};
-    b.tree().for_each_leaf(spatial::SegmentTest(p, p), [&](uint32_t, uint32_t) { leaves++; });
+    b.treelets().for_each_leaf(spatial::SegmentTest(p, p), [&](const auto *, uint32_t) { leaves++; });
     UT_CHECK(leaves == 0);
   }
   for (const int faces : {1, 2}) {
@@ -601,7 +620,7 @@ template <geom::CoordType C> void test_small()
     UT_CHECK(g.b.build(k, br));
     FaceBvh<C> b;
     b.build(k);
-    UT_CHECK(b.blocks().size() == size_t(faces) && check_bvh<C>(k, b) == 0);
+    UT_CHECK(b.block_count() == uint32_t(faces) && check_bvh<C>(k, b) == 0);
   }
   /* a pentagram: no T(f), one bad block */
   {
@@ -613,7 +632,7 @@ template <geom::CoordType C> void test_small()
     UT_CHECK(g.b.build(k, br));
     FaceBvh<C> b;
     b.build(k);
-    UT_CHECK(b.bad_faces() == 1 && b.blocks().size() == 2 && check_bvh<C>(k, b) == 0);
+    UT_CHECK(b.bad_faces() == 1 && b.block_count() == 2 && check_bvh<C>(k, b) == 0);
   }
   /* curved edges: a box with an arc on one edge of a strip */
   {
@@ -642,7 +661,7 @@ template <geom::CoordType C> void test_small()
     EXPECT_EDIT(ed, ed.set_edge_curve(e, arc, 0, s), EditCode::Ok);
     FaceBvh<C> b;
     b.build(fx.k);
-    UT_CHECK(check_bvh<C>(fx.k, b) == 0 && b.blocks().size() > 12 + 10);
+    UT_CHECK(check_bvh<C>(fx.k, b) == 0 && b.block_count() > 12 + 10);
   }
 }
 

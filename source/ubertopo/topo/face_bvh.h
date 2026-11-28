@@ -4,8 +4,10 @@
  * §4.3, §4.4, §4.10; DEC-020).
  *
  * What it holds: T(f) (face_tess.h) of every live face, in blocks of one or
- * two triangles (spatial/block.h), under a static 4-wide tree
- * (spatial/tree.h). A face without T(f) is one bad block, its box. Blocks
+ * two triangles (spatial/block.h), under a 4-wide tree (spatial/tree.h) cut
+ * into treelets of at most a given number of blocks, under a top tree
+ * (spatial/treelets.h; plan 2026-11-26-bvh-stage-b W10). A face without T(f)
+ * is one bad block, its box. Blocks
  * hold their points, so queries read nothing of the complex. No region or
  * other label is stored: region indices change with every rebuild, so a
  * query reads them from the complex when it reports.
@@ -18,7 +20,7 @@
  * so moving or adding any vertex makes the tree stale. Region rebuilds
  * don't.
  *
- * Built once and never changed. Copies share their arrays, and any number of
+ * Built once and never changed (W11 adds updates). Copies share their arrays, and any number of
  * threads may query one. current() reads version stamps, which are computed
  * lazily into mutable fields: call it on one thread, once per batch. */
 
@@ -31,6 +33,7 @@
 #include "litestl/util/rc_buffer.h"
 #include "ubertopo/spatial/block.h"
 #include "ubertopo/spatial/tree.h"
+#include "ubertopo/spatial/treelets.h"
 #include "ubertopo/topo/complex.h"
 
 namespace ubertopo::topo {
@@ -65,32 +68,49 @@ public:
   using Scalar = BlockScalar<C>;
   using Block = spatial::Block<Scalar>;
 
+  using Layout = spatial::Treelets<Block>;
+
   /** Builds over every live face of @p k (in parallel; the result doesn't
-   * depend on the number of threads). */
-  void build(const Complex<C> &k);
+   * depend on the number of threads), in treelets of at most
+   * @p treelet_blocks blocks. */
+  void build(const Complex<C> &k, uint32_t treelet_blocks = Layout::kDefaultBlocks);
 
   /** True if @p k's columns are those the tree was built from. */
   bool current(const Complex<C> &k) const
   {
     return built_ && stamps_ == bvh_stamps(k);
   }
-  const spatial::BoxTree &tree() const
+  /** The treelets, their blocks and the top tree, for traversals. */
+  const Layout &treelets() const
   {
-    return tree_;
+    return tl_;
   }
-  /** The blocks, at the tree's leaf positions. */
-  std::span<const Block> blocks() const
+  bool empty() const
   {
-    return std::span<const Block>(reinterpret_cast<const Block *>(blocks_.data()), count_);
+    return tl_.empty();
   }
-  /** The box of every block's points, as coordinates (empty tree: zeros). */
+  uint32_t block_count() const
+  {
+    return tl_.block_count();
+  }
+  uint32_t treelet_blocks() const
+  {
+    return treelet_blocks_;
+  }
+  /** fn(const Block &) for every block. */
+  template <typename Fn> void for_each_block(Fn &&fn) const
+  {
+    tl_.for_each_block(fn);
+  }
+  /** The exact box of every block's points, as coordinates (empty tree:
+   * zeros). */
   geom::Point<C> lo() const
   {
-    return point_of(tree_.bounds().lo);
+    return point_of(tl_.bounds().lo);
   }
   geom::Point<C> hi() const
   {
-    return point_of(tree_.bounds().hi);
+    return point_of(tl_.bounds().hi);
   }
   /** Faces without T(f), each a bad block. */
   uint32_t bad_faces() const
@@ -107,10 +127,10 @@ public:
       return geom::Point<C>(b.x[i], b.y[i], b.z[i]);
     }
   }
-  /** Bytes of nodes and blocks. */
+  /** Bytes of the treelets, their table and the top tree. */
   size_t bytes() const
   {
-    return size_t(tree_.node_count()) * sizeof(spatial::Node) + size_t(count_) * sizeof(Block);
+    return tl_.bytes();
   }
   /** Same tree and blocks, byte for byte. */
   bool same_as(const FaceBvh &o) const;
@@ -132,9 +152,8 @@ private:
     return p;
   }
 
-  spatial::BoxTree tree_;
-  litestl::util::RcBuffer<spatial::Aligned<Block, Block::kAlign>> blocks_;
-  uint32_t count_ = 0, bad_ = 0;
+  Layout tl_;
+  uint32_t bad_ = 0, treelet_blocks_ = Layout::kDefaultBlocks;
   BvhStamps stamps_{};
   bool built_ = false;
 };

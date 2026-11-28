@@ -1,6 +1,6 @@
-/* FaceBvh::build (plan 2026-11-24-bvh W5): T(f) of every live face in
- * parallel chunks of faces, paired into blocks, then the tree over the
- * blocks' boxes. */
+/* FaceBvh::build (plan 2026-11-24-bvh W5; 2026-11-26-bvh-stage-b W10): T(f)
+ * of every live face in parallel chunks of faces, paired into blocks, then
+ * the tree over the blocks' boxes, cut into treelets. */
 
 #include "ubertopo/topo/face_bvh.h"
 
@@ -147,9 +147,10 @@ void face_blocks(uint32_t f, const FaceTess<C> &tess, bool ok, util::Vector<spat
 
 } // namespace
 
-template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k)
+template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_t treelet_blocks)
 {
   *this = FaceBvh();
+  treelet_blocks_ = treelet_blocks;
   stamps_ = bvh_stamps(k); /* first, on this thread: version() writes mutable fields */
   built_ = true;
   Skeleton<C> sk(k);
@@ -186,21 +187,14 @@ template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k)
       boxes[i] = all[i].box();
     }
   });
-  tree_.build(std::span<const spatial::Box>(boxes.data(), size_t(boxes.size())));
-  count_ = uint32_t(all.size());
-  blocks_ = util::RcBuffer<spatial::Aligned<Block, Block::kAlign>>::make(count_);
-  const auto order = tree_.order();
-  task::parallel_for_chunks(util::IndexRange(0, int(count_)), 4096, [&](int, util::IndexRange r) {
-    for (const int i : r) {
-      blocks_.data()[i].v = all[int(order[size_t(i)])];
-    }
-  });
+  spatial::BoxTree tree;
+  tree.build(std::span<const spatial::Box>(boxes.data(), size_t(boxes.size())));
+  tl_.build(tree, std::span<const Block>(all.data(), size_t(all.size())), treelet_blocks);
 }
 
 template <geom::CoordType C> bool FaceBvh<C>::same_as(const FaceBvh &o) const
 {
-  return built_ == o.built_ && count_ == o.count_ && bad_ == o.bad_ && tree_.same_as(o.tree_) &&
-         (count_ == 0 || std::memcmp(blocks_.data(), o.blocks_.data(), size_t(count_) * sizeof(Block)) == 0);
+  return built_ == o.built_ && bad_ == o.bad_ && treelet_blocks_ == o.treelet_blocks_ && tl_.same_as(o.tl_);
 }
 
 template class FaceBvh<double>;

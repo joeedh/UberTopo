@@ -2,8 +2,9 @@
 
 Status: Stage A of plan `2026-11-24-bvh.md` (W5–W9): the static tree, staleness,
 crossings, `locate`, ordered hits, spans, near-first blocking, `offset_to_side`,
-`merge_spans`, batches, and measurements of what queries read (§6). Stage B (treelets and
-updates, W10–W11) waits for the owner's decision D2.
+`merge_spans`, batches, and measurements of what queries read (§6). Stage B (plan
+`2026-11-26-bvh-stage-b.md`): W10a (order-independent statuses) and W10 (the tree cut into
+treelets, §2.1); updates (W11) are next.
 
 DEC-020 records the decisions. Layer 3 of `07-topology-api.md` §7.3 is `T(f)`, the
 triangulation the tree holds.
@@ -13,6 +14,7 @@ triangulation the tree holds.
 | part | where | knows |
 |---|---|---|
 | box tree | `spatial/box.h`, `spatial/tree.h` | boxes, segments; no topology, no `CoordTraits` (D1) |
+| treelets | `spatial/treelets.h` | a built tree cut into pieces, over any block type |
 | leaf blocks | `spatial/block.h` | up to 4 exact points of one face, as a scalar `S` |
 | `FaceBvh<C>` | `topo/face_bvh.h` | which complex, `T(f)` of each face, staleness |
 | `FaceQuery<C>` | `topo/query/face_query.h` | crossings, `locate`, ordered hits, spans, `offset_to_side`, batches |
@@ -41,7 +43,10 @@ triangulation the tree holds.
   - The node array is on 64-byte boundaries. The types aren't over-aligned (see
     `debugging.md`, "A box tree crashes once it has more than a few hundred nodes"):
     `spatial::Aligned<T, A>` wraps them in the shared arrays.
-- **Build:**
+- **Build:** `build(boxes, leaf_size)`, leaves of 1 to 4 boxes (4 by default);
+  `build_serial` is the same on the calling thread, for builds that run in parallel
+  themselves. It numbers nodes depth first throughout, so its tree is the same but for
+  node indices.
   - each node splits its range in two, and each half again, for up to four children;
   - binned SAH over the boxes' centres: 16 bins per axis, cost = half area × count on
     each side, the first lowest cost by axis then bin;
@@ -52,7 +57,12 @@ triangulation the tree holds.
     serially, and appended in order.
 - **Traversal:** `for_each_leaf(SegmentTest, fn)`, `for_each_leaf(Box, fn)` and the
   general `traverse(meets, fn)`, which returns the nodes visited. A node's leaves are
-  reported in child order, then its child nodes are visited, depth first.
+  reported in child order, then its child nodes are visited, depth first. The traversals
+  are free functions over a node array with root 0 (`traverse_nodes`, `near_nodes`), so
+  a treelet's nodes use the same code.
+- **Depth:** at most 64 levels, which the traversal stacks are sized for (256 entries);
+  the SAH stops at depth 48 and count splits quarter a range per level, so 16 more levels
+  hold any 32-bit count. The builder asserts it.
 - **Near-first traversal:** `for_each_leaf_near(SegmentTest, cutoff, fn)` visits each
   node's children by the parameter at which the segment enters them, nearest first, and
   skips what it enters after `cutoff`. `fn` may lower the cutoff as it goes. The order is
@@ -60,6 +70,39 @@ triangulation the tree holds.
 - **Segment test** (`SegmentTest`): slabs in `double`, the interval widened by 8 units of
   the last place on each side (Ize 2013). A zero direction component is a containment
   test of `p`. `meets_at` also gives the entry parameter, which is a lower bound.
+
+### 2.1 Treelets (`spatial/treelets.h`, Stage B W10)
+
+The tree is cut into treelets so that W11 can rebuild a few of them after an edit
+instead of the whole tree.
+
+- **A treelet** is a subtree of at most `max_blocks` blocks, stored contiguously in a
+  shared buffer: its nodes, then its blocks, on a 128-byte boundary, with no padding.
+  Inside it, references are local: a child node is an index into its nodes, a leaf a range
+  of its blocks. Node 0 is its root.
+- **The cut:** from the root, a node whose subtree holds at most `max_blocks` blocks
+  becomes one treelet. Otherwise its children go in child order: one over `max_blocks` is
+  cut in turn, and the others are grouped greedily, up to 4 and up to `max_blocks`
+  between them, each group a treelet whose root has the group's lanes. Nodes are copied
+  depth first. The cut reads only the tree, so it is as deterministic as the build.
+- **The table:** per treelet ID, its buffer, offset, node and block counts, and the exact
+  `double` box of its blocks. `bounds()` is their union.
+- **The top tree:** a `BoxTree` over the treelets' boxes with one treelet per leaf
+  (leaf size 1), and at each leaf position a `Ref`: the treelet's node and block
+  addresses, 16 bytes. Traversals read top-tree nodes, then a `Ref`, then the treelet;
+  never the table, which is for building and updating. Since a top-tree lane is one
+  treelet's box, the top tree's own near order orders treelets.
+- **Traversals:** `for_each_leaf` (segment or box), `traverse(meets, fn)`, and
+  `for_each_leaf_near(st, cutoff, fn)`, each giving `fn(const B *first, count)`. Near-first
+  is nested: the top tree by `near_nodes`, each treelet met by `near_nodes` on its own
+  stack, all reading the one cutoff.
+- **Checks:** `check_invariants(max_blocks)` counts broken invariants: every block reached
+  once, treelets within the bound, local references in range, lanes containing what is
+  below them, table entries inside their buffers and apart, `bounds()` the union, one
+  treelet per top-tree leaf, each `Ref` its treelet's. `same_as` compares byte for byte.
+- **Sizes:** `max_blocks` = 1 (in effect 4, a leaf) up to everything in one treelet, which
+  is the flat tree of Stage A under a top tree of one node. The default, 96, and what each
+  size costs are in §6.2.
 
 ## 3. Blocks and `FaceBvh`
 
@@ -77,9 +120,11 @@ triangulation the tree holds.
   that a query meeting it can answer that it doesn't know.
 - Triangles are paired greedily in `T(f)`'s order, each with the first unused one across
   one of its edges.
-- `FaceBvh::build(k)` makes `T(f)` of every live face in parallel chunks of 256 faces
-  (`Skeleton::warm()` first), concatenates the blocks in face order, builds the tree over
-  their exact boxes, and stores the blocks at the tree's leaf positions.
+- `FaceBvh::build(k, treelet_blocks)` makes `T(f)` of every live face in parallel chunks
+  of 256 faces (`Skeleton::warm()` first), concatenates the blocks in face order, builds
+  the tree over their exact boxes, and cuts it into treelets (§2.1) that hold the blocks.
+  `lo()`/`hi()` are the exact box of the blocks. `for_each_block`, `block_count()` and
+  `treelets()` read them.
 - Nothing about regions is stored: region indices change with every rebuild, so queries
   read them from the complex when they report.
 
@@ -230,6 +275,10 @@ triangulation the tree holds.
 
 ## 6. Measurements (`bench_bvh`, `double`, default band count)
 
+The table and §6.1 were measured on Stage A's flat tree; §6.2 gives what treelets change.
+At the default size the large city has 190 174 nodes (16 348 treelets, 5461 top-tree
+nodes) and 146.9 MB.
+
 | model | faces | blocks | nodes | size | build | 1 band |
 |---|---|---|---|---|---|---|
 | city | 1.1·10⁵ | 1.1·10⁵ | 21 304 | 16.2 MB | 54 ms | 125 ms |
@@ -324,3 +373,34 @@ triangulation the tree holds.
   filter as good as the block's box gains that much; one that rejected every miss would
   gain no more on the cities, whose walls are axis-aligned (a box met is a triangle
   crossed), and 24 % of lines on the terrain.
+
+### 6.2 Treelet sizes (`bench_bvh_mem` §5, Stage B W10)
+
+- **How:** the same complexes cut at 32, 96 and 224 blocks, and into one treelet, which is
+  the flat tree under a top tree of one node; modelled reads per query as in §6.1, warm,
+  in Morton order. One treelet reproduces §6.1 (2712 lines across the large city, against
+  2709).
+- **Large city (10⁶ faces), against one treelet:**
+
+  | size | treelets | memory | across: lines, L3 misses | 1/20: lines, L3 misses | `locate` lines | near-first lines |
+  |---|---|---|---|---|---|---|
+  | 32 | 43 397 | +6.2 % | +16 %, +13 % | +14 %, +15 % | +0.7 % | +5 % |
+  | 96 | 16 348 | +2.4 % | +9.4 %, +6.0 % | +7.8 %, +7.1 % | 0 | +2 % |
+  | 224 | 7 604 | +1.1 % | +6.8 %, +3.0 % | +6.0 %, +3.9 % | +2 % | +9 % |
+
+- **City (1.1·10⁵ faces, in L3):** at 96, +9.7 % lines across, +7 % at a twentieth, +2 %
+  for `locate`; at 32, +14 %; at 224, +5.5 %.
+- **Times** didn't differ beyond the noise at any size (large city across: 169 µs for one
+  treelet, 179–190 µs for the others; `locate` 1.1–1.5 µs), nor did build times
+  (497–571 ms).
+- **Where the extra reads come from:** more nodes (550 against 465 across the large city
+  at 96). The top tree, rebuilt over treelet boxes, is a worse tree than the levels it
+  replaces, and a group of a node's children becomes a treelet with its own root. The
+  first layout also read each treelet's 72-byte table entry and order slot, which cost
+  +41 % lines for `locate` on the city; the `Ref`s (§2.1) and one treelet per top-tree
+  leaf removed that.
+- **The default is 96.** The plan's rule was the smallest size that loses no time beyond
+  the noise, which here would be 32. But the noise is about 30 %, and the model shows that
+  32's cost is real: 13–15 % more L3 misses on segments, against 6–7 % at 96. 224 reads
+  least on long segments but more for near-first, and makes each rebuild in an update
+  larger. W11a measures update times and may revisit it.

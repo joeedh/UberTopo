@@ -770,3 +770,17 @@ Entry format:
 - **Fix / technique:** take a group's extent from the sorted order, before any reordering
   (`t_last` in `ordered_hits_until`). Print each hit's face, side and t with `%.17g`, both
   from `ordered_hits` and from `hits`, to see which group the two disagree on.
+
+## Two equal points compare unequal
+
+- **Symptom:** in `test_treelets`, `b.lo() != all.lo()` was true for every tree, though
+  every query on the two trees agreed and the bounds were equal coordinate by coordinate.
+- **Cause:** litestl's `math::Vec` has no `==` or `!=`, but it converts implicitly to
+  `T *` (`operator T *()`, `math/vector.h`). The comparison compiles and compares the
+  addresses of two temporaries, which always differ.
+- **Fix / technique:** litestl PR #20 (merged 2026-11-28) gave `Vec` an exact
+  component-wise `==` and `!=`, which win over the pointer conversion, so such comparisons
+  now mean what they say; `vec == 0` and `vec == ptr` no longer compile. An audit (both
+  operators deleted, everything built) found no other comparison of two `Vec`s. With an
+  older litestl, compare by coordinate. The same trap remains for any type with an
+  implicit pointer conversion and no `==`.

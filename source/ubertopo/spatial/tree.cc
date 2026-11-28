@@ -11,6 +11,7 @@
 #include "ubertopo/spatial/tree.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cstring>
 
 #include "litestl/util/task.h"
@@ -66,8 +67,8 @@ class Build {
 public:
   /* @p parallel: bin large ranges in parallel chunks (the top only; the
    * subtrees are already built in parallel) */
-  Build(std::span<const Box> boxes, const Centres &cen, uint32_t *order, bool parallel)
-      : boxes_(boxes), cen_(cen.c), order_(order), parallel_(parallel)
+  Build(std::span<const Box> boxes, const Centres &cen, uint32_t *order, bool parallel, uint32_t leaf)
+      : boxes_(boxes), cen_(cen.c), order_(order), parallel_(parallel), leaf_(leaf)
   {
   }
 
@@ -75,15 +76,19 @@ public:
    * appended to @p out, adjacent, and their ranges to @p jobs. */
   void fill(util::Vector<Node> &out, uint32_t ni, const Job &job, util::Vector<Job> &jobs)
   {
+    /* the traversal stacks hold 64 levels (tree.h). The SAH stops at
+     * kMaxSahDepth (48); below it, count splits quarter a range per level,
+     * so 16 more levels hold any 32-bit count */
+    assert(job.depth < 64);
     const bool par = big(job.b, job.e);
     uint32_t cut[5] = {job.b, job.e, 0, 0, 0};
     int nr = 1;
-    if (job.e - job.b > BoxTree::kLeafSize) {
+    if (job.e - job.b > leaf_) {
       const uint32_t m = split(job.b, job.e, job.depth, par);
       uint32_t c = 0;
       cut[c++] = job.b;
       for (const auto [b, e] : {std::pair{job.b, m}, std::pair{m, job.e}}) {
-        if (e - b > BoxTree::kLeafSize) {
+        if (e - b > leaf_) {
           cut[c++] = split(b, e, job.depth, big(b, e));
         }
         cut[c++] = e;
@@ -106,7 +111,7 @@ public:
         node.lo[i][c] = float_below(bx.lo[i]);
         node.hi[i][c] = float_above(bx.hi[i]);
       }
-      if (e - b <= BoxTree::kLeafSize) {
+      if (e - b <= leaf_) {
         node.ref[c] = b;
         node.count[c] = e - b;
       }
@@ -142,6 +147,7 @@ private:
   const util::Vector<double> *cen_;
   uint32_t *order_;
   bool parallel_;
+  uint32_t leaf_;
   util::Vector<uint32_t> scratch_;
 
   bool big(uint32_t b, uint32_t e) const
@@ -271,8 +277,19 @@ private:
 
 } // namespace
 
-void BoxTree::build(std::span<const Box> boxes)
+void BoxTree::build(std::span<const Box> boxes, uint32_t leaf_size)
 {
+  build_impl(boxes, leaf_size, true);
+}
+
+void BoxTree::build_serial(std::span<const Box> boxes, uint32_t leaf_size)
+{
+  build_impl(boxes, leaf_size, false);
+}
+
+void BoxTree::build_impl(std::span<const Box> boxes, uint32_t leaf_size, bool parallel)
+{
+  const uint32_t leaf = leaf_size < 1 ? 1 : leaf_size > kLeafSize ? kLeafSize : leaf_size;
   const uint32_t n = uint32_t(boxes.size());
   *this = BoxTree();
   if (n == 0) {
@@ -286,14 +303,14 @@ void BoxTree::build(std::span<const Box> boxes)
     bounds_.add(boxes[i]);
   }
   const Centres cen(boxes);
-  Build b(boxes, cen, order, true);
+  Build b(boxes, cen, order, parallel, leaf);
   util::Vector<Node> nodes;
   nodes.append(Node());
   /* the top, breadth first */
   util::Vector<Job> jobs;
   jobs.append({0, n, 0, 0});
   int head = 0;
-  while (head < jobs.size() && jobs.size() - head < int(kSubtrees)) {
+  while (parallel && head < jobs.size() && jobs.size() - head < int(kSubtrees)) {
     const Job job = jobs[head++];
     b.fill(nodes, job.node, job, jobs);
   }
@@ -301,9 +318,9 @@ void BoxTree::build(std::span<const Box> boxes)
   const int nsub = jobs.size() - head;
   util::Vector<util::Vector<Node>> sub;
   sub.resize(nsub);
-  task::parallel_for_chunks(util::IndexRange(0, nsub), 1, [&](int, util::IndexRange r) {
+  const auto subtrees = [&](util::IndexRange r) {
     for (const int s : r) {
-      Build local(boxes, cen, order, false);
+      Build local(boxes, cen, order, false, leaf);
       util::Vector<Node> &out = sub[s];
       util::Vector<Job> stack;
       Job root = jobs[head + s];
@@ -317,7 +334,13 @@ void BoxTree::build(std::span<const Box> boxes)
         std::reverse(stack.begin() + first, stack.end()); /* the first child next */
       }
     }
-  });
+  };
+  if (parallel) {
+    task::parallel_for_chunks(util::IndexRange(0, nsub), 1, [&](int, util::IndexRange r) { subtrees(r); });
+  }
+  else {
+    subtrees(util::IndexRange(0, nsub));
+  }
   for (int s = 0; s < nsub; s++) {
     const uint32_t base = uint32_t(nodes.size());
     const auto global = [&](uint32_t local) { return local == 0 ? jobs[head + s].node : base + local - 1; };

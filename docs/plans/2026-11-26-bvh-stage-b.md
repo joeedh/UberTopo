@@ -1,7 +1,7 @@
 # Plan: the face BVH, Stage B — treelets and incremental updates
 
 Status: **v3**, after a review of v1 (§8) and of v2's changes (§10); the changes are in
-§9 and §11. **W10a implemented** (§12). Details W10 and W11
+§9 and §11. **W10a and W10 implemented** (§12). Details W10 and W11
 of `2026-11-24-bvh.md` (§4.12 there is the outline). **Owner decisions (2026-11-26/28):**
 incremental rebuilding is wanted (D2), and it is built on treelets, revised after the
 review, rather than the review's overlay alternative.
@@ -376,3 +376,47 @@ updates are built.
   `hit_less` reversed survives: two crossings of one face side at one rounded t need a
   folded face crossed twice at a grazing angle, which no test scene has; it fixes an
   order, it doesn't decide a result.
+
+**W10 (2026-11-28).** As in §3.1, with these changes and findings.
+
+- **One treelet per top-tree leaf, and `Ref`s.** The first build read, for each treelet a
+  traversal reached, its order slot and its 72-byte table entry, and sorted a top-tree
+  leaf's up to 4 treelets by their exact boxes for near-first. That cost 41 % more lines
+  than the flat tree for `locate` on the city, and 28 % across it. Now the top tree has
+  leaves of one treelet (`BoxTree::build(boxes, leaf_size)`), so its own near order orders
+  treelets, and a 16-byte `Ref` (node and block addresses) at each leaf position is all a
+  traversal reads between the top tree and a treelet. The table is for building and
+  updating only. That brought `locate` to +2 % and across to +10 %.
+- **Size: 96 blocks** (`Treelets::kDefaultBlocks`), measured on both cities
+  (`spatial-queries.md` §6.2). The rule in §3.1 would give 32, as no size lost time beyond
+  the noise (about 30 % on this machine), but 32 costs 13–15 % more modelled L3 misses on
+  segments, against 6–7 % at 96. W11a measures update times and may revisit it.
+- **What else differs from §3.1:**
+  - the top tree has no parent array yet: refit is W11a's;
+  - `FaceBvh::treelet_count()` is `treelets().treelet_count()`, and `block_count()` and
+    `empty()` are new;
+  - `build_serial` numbers nodes depth first throughout, so its tree equals `build`'s but
+    for node indices. The treelets copied from either are byte for byte the same, which
+    `test_treelets` checks;
+  - the builder asserts depth < 64, which the traversal stacks need.
+- **A bug found on the way:** `Treelets::traverse` returned only the top tree's node
+  count, because the count was initialised from the call whose callback added to it. It
+  now starts at 0 and uses `+=`, whose right side C++17 evaluates first.
+- **`test_treelets`:**
+  - the cut over random boxes (spread, flat, coincident, points, exponentially spaced) at
+    sizes from a leaf to everything: `check_invariants`, segment and box queries against an
+    exact test, near-first finding every block entered before the cutoff, the same treelets
+    at 1 band and from `build_serial`, copies; `BoxTree` leaves of 1 to 3 boxes;
+  - every query (`locate`, `ordered_hits`, `first_blocking`, `spans`, `any_blocking`) on
+    three models at sizes 4, 32, 96 and 224 against one treelet, field by field, for
+    `double`, `float` and `Lattice`. The models are a random city, eight rooms meeting at
+    a vertex, and a grid of rooms with windows and projectable faces, rather than the
+    other tests' models;
+  - `test_bvh` runs its model checks at sizes 4, 32, 96, 224 and one treelet.
+- **Comparing `Vec`s:** the first run of `test_treelets` reported every tree's bounds
+  unequal. litestl's `Vec` had no `==` and converted to a pointer, so `a != b` compared
+  addresses (`debugging.md`). litestl PR #20 added exact `==` and `!=`; an audit found no
+  other such comparison.
+- **The bench** (`bench_bvh_mem`) replays the treelet traversals' reads, Refs included,
+  and has a section 5 for treelet sizes. Its node-layout code moved to
+  `tests/support/bvh_layouts.h` to keep the file under 40 KB.

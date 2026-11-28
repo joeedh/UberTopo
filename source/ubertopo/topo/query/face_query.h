@@ -158,6 +158,8 @@ public:
       : k_(k), bvh_(bvh), stale_(!bvh.current(k)), dirty_(k.regions_dirty)
   {
   }
+  /** Not from a temporary tree: the query keeps a reference to it. */
+  FaceQuery(const Complex<C> &k, FaceBvh<C> &&bvh) = delete;
   bool stale() const
   {
     return stale_;
@@ -185,24 +187,21 @@ public:
     const double qd[3] = {T::to_double(q[0]), T::to_double(q[1]), T::to_double(q[2])};
     const spatial::SegmentTest st(pd, qd);
     /* leaves first, then their blocks in address order (plan §4.5) */
-    litestl::util::Vector<uint64_t, 64> leaves;
-    bvh_.tree().for_each_leaf(st, [&](uint32_t first, uint32_t count) {
-      leaves.append(uint64_t(first) << 32 | count);
-    });
-    std::sort(leaves.begin(), leaves.end());
-    const Block *blocks = bvh_.blocks().data();
+    litestl::util::Vector<std::pair<const Block *, uint32_t>, 64> leaves;
+    bvh_.treelets().for_each_leaf(st, [&](const Block *first, uint32_t count) { leaves.append({first, count}); });
+    std::sort(leaves.begin(), leaves.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
     bool incomplete = false;
     constexpr int kAhead = 2;
     for (int i = 0; i < kAhead && i < leaves.size(); i++) {
-      spatial::prefetch(blocks + (leaves[i] >> 32));
+      spatial::prefetch(leaves[i].first);
     }
     for (int i = 0; i < leaves.size(); i++) {
       if (i + kAhead < leaves.size()) {
-        spatial::prefetch(blocks + (leaves[i + kAhead] >> 32));
+        spatial::prefetch(leaves[i + kAhead].first);
       }
-      const uint32_t first = uint32_t(leaves[i] >> 32), count = uint32_t(leaves[i]);
-      for (uint32_t pos = first; pos < first + count; pos++) {
-        const Block &b = blocks[pos];
+      const Block *first = leaves[i].first;
+      for (const Block *bp = first; bp < first + leaves[i].second; bp++) {
+        const Block &b = *bp;
         const spatial::Box bx = b.box();
         if (!st.meets(bx.lo, bx.hi)) {
           continue;
@@ -457,16 +456,15 @@ private:
     const double pd[3] = {T::to_double(p[0]), T::to_double(p[1]), T::to_double(p[2])};
     const double qd[3] = {T::to_double(q[0]), T::to_double(q[1]), T::to_double(q[2])};
     const spatial::SegmentTest st(pd, qd);
-    const Block *blocks = bvh_.blocks().data();
     /* leaves are tested kPending at a time, in near order, so that their
      * blocks' loads overlap; the cutoff then lags by at most that many */
     constexpr int kPending = 8;
-    uint32_t pending[kPending][2];
+    std::pair<const Block *, uint32_t> pending[kPending];
     int np = 0;
     const auto flush = [&] {
       for (int k = 0; k < np; k++) {
-        for (uint32_t pos = pending[k][0]; pos < pending[k][0] + pending[k][1]; pos++) {
-          const Block &b = blocks[pos];
+        for (const Block *bp = pending[k].first; bp < pending[k].first + pending[k].second; bp++) {
+          const Block &b = *bp;
           const spatial::Box bx = b.box();
           double t;
           if (!st.meets_at(bx.lo, bx.hi, t) || t > cutoff) {
@@ -481,12 +479,11 @@ private:
       }
       np = 0;
     };
-    bvh_.tree().for_each_leaf_near(st, cutoff, [&](uint32_t first, uint32_t count) {
-      for (uint32_t pos = first; pos < first + count; pos++) {
-        spatial::prefetch(blocks + pos);
+    bvh_.treelets().for_each_leaf_near(st, cutoff, [&](const Block *first, uint32_t count) {
+      for (const Block *bp = first; bp < first + count; bp++) {
+        spatial::prefetch(bp);
       }
-      pending[np][0] = first;
-      pending[np][1] = count;
+      pending[np] = {first, count};
       if (++np == kPending) {
         flush();
       }

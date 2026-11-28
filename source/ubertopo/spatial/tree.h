@@ -58,6 +58,86 @@ struct Node {
 };
 static_assert(sizeof(Node) == 128 && sizeof(Aligned<Node, 64>) == 128);
 
+/** The traversal of BoxTree::traverse over any node array with root 0 (a
+ * BoxTree's, or a treelet's): meets(node, child) decides, fn(ref, count)
+ * gets each leaf met, a node's leaves in child order, then its child nodes,
+ * depth first. Returns the nodes visited. */
+template <typename Meets, typename Fn> uint32_t traverse_nodes(const Node *nodes, Meets &&meets, Fn &&fn)
+{
+  /* at most 3 pending children per level: 64 levels of SAH and count splits
+   * fit */
+  uint32_t stack[256], top = 0, visited = 0;
+  stack[top++] = 0;
+  while (top) {
+    const Node &n = nodes[stack[--top]];
+    visited++;
+    bool down[4] = {};
+    for (int c = 0; c < 4; c++) {
+      if ((n.count[c] == 0 && n.ref[c] == Node::kNone) || !meets(n, c)) {
+        continue;
+      }
+      if (n.count[c]) {
+        fn(n.ref[c], n.count[c]);
+      }
+      else {
+        down[c] = true;
+      }
+    }
+    for (int c = 3; c >= 0; c--) { /* pushed in reverse: visited in order */
+      if (down[c]) {
+        stack[top++] = n.ref[c];
+      }
+    }
+  }
+  return visited;
+}
+
+/** fn(ref, count) for each leaf of the node array @p nodes (root 0) whose box
+ * segment @p s meets at a parameter no later than @p cutoff, nearer children
+ * first: depth first, with each node's children by where the segment enters
+ * them. @p cutoff is read at every step, so fn may lower it; what lies
+ * beyond is skipped. */
+template <typename Fn> void near_nodes(const Node *nodes, const SegmentTest &s, const double &cutoff, Fn &&fn)
+{
+  struct Item {
+    double t;
+    uint32_t ref, count;
+  };
+  /* each node replaces itself by at most 4 items: 64 levels fit */
+  Item stack[256];
+  uint32_t top = 0;
+  stack[top++] = {0.0, 0, 0};
+  while (top) {
+    const Item it = stack[--top];
+    if (it.t > cutoff) {
+      continue;
+    }
+    if (it.count) {
+      fn(it.ref, it.count);
+      continue;
+    }
+    const Node &n = nodes[it.ref];
+    Item kids[4];
+    int nk = 0;
+    for (int c = 0; c < 4; c++) {
+      double t;
+      const float lo[3] = {n.lo[0][c], n.lo[1][c], n.lo[2][c]}, hi[3] = {n.hi[0][c], n.hi[1][c], n.hi[2][c]};
+      if ((n.count[c] == 0 && n.ref[c] == Node::kNone) || !s.meets_at(lo, hi, t) || t > cutoff) {
+        continue;
+      }
+      /* by t, then child order: insertion, farthest first on the stack */
+      int j = nk++;
+      for (; j > 0 && kids[j - 1].t <= t; j--) {
+        kids[j] = kids[j - 1];
+      }
+      kids[j] = {t, n.ref[c], n.count[c]};
+    }
+    for (int j = 0; j < nk; j++) {
+      stack[top++] = kids[j];
+    }
+  }
+}
+
 class BoxTree {
 public:
   static constexpr uint32_t kLeafSize = 4;
@@ -65,8 +145,15 @@ public:
   /** Splits are by the SAH down to this depth, by count below it. */
   static constexpr int kMaxSahDepth = 48;
 
-  /** Builds over @p boxes, which mustn't be empty boxes. */
-  void build(std::span<const Box> boxes);
+  /** Builds over @p boxes, which mustn't be empty boxes, with leaves of at
+   * most @p leaf_size (1 to kLeafSize) boxes. In parallel; the result
+   * doesn't depend on the number of threads. */
+  void build(std::span<const Box> boxes, uint32_t leaf_size = kLeafSize);
+  /** The same on the calling thread alone, for builds that are themselves
+   * run in parallel (treelet rebuilds, plan 2026-11-26-bvh-stage-b §3.1).
+   * The same nodes as build() but numbered depth first, so the same tree
+   * except for node indices. */
+  void build_serial(std::span<const Box> boxes, uint32_t leaf_size = kLeafSize);
 
   bool empty() const
   {
@@ -105,49 +192,11 @@ public:
     traverse([&](const Node &n, int c) { return s.meets(lane_lo(n, c).v, lane_hi(n, c).v); }, fn);
   }
   /** fn(first, count) for each leaf whose box segment @p s meets at a
-   * parameter no later than @p cutoff, nearer children first: depth first,
-   * with each node's children by where the segment enters them. @p cutoff is
-   * read at every step, so fn may lower it; what lies beyond is skipped. */
+   * parameter no later than @p cutoff, nearer children first (near_nodes). */
   template <typename Fn> void for_each_leaf_near(const SegmentTest &s, const double &cutoff, Fn &&fn) const
   {
-    if (empty()) {
-      return;
-    }
-    struct Item {
-      double t;
-      uint32_t ref, count;
-    };
-    /* each node replaces itself by at most 4 items: 64 levels fit */
-    Item stack[256];
-    uint32_t top = 0;
-    stack[top++] = {0.0, 0, 0};
-    while (top) {
-      const Item it = stack[--top];
-      if (it.t > cutoff) {
-        continue;
-      }
-      if (it.count) {
-        fn(it.ref, it.count);
-        continue;
-      }
-      const Node &n = nodes()[it.ref];
-      Item kids[4];
-      int nk = 0;
-      for (int c = 0; c < 4; c++) {
-        double t;
-        if ((n.count[c] == 0 && n.ref[c] == Node::kNone) || !s.meets_at(lane_lo(n, c).v, lane_hi(n, c).v, t) || t > cutoff) {
-          continue;
-        }
-        /* by t, then child order: insertion, farthest first on the stack */
-        int j = nk++;
-        for (; j > 0 && kids[j - 1].t <= t; j--) {
-          kids[j] = kids[j - 1];
-        }
-        kids[j] = {t, n.ref[c], n.count[c]};
-      }
-      for (int j = 0; j < nk; j++) {
-        stack[top++] = kids[j];
-      }
+    if (!empty()) {
+      near_nodes(nodes(), s, cutoff, fn);
     }
   }
   /** The same for leaves whose box meets the closed box @p b. */
@@ -158,38 +207,12 @@ public:
   /** The number of nodes a traversal visited (for benches). */
   template <typename Meets, typename Fn> uint32_t traverse(Meets &&meets, Fn &&fn) const
   {
-    if (empty()) {
-      return 0;
-    }
-    /* at most 3 pending children per level: 64 levels of SAH and count
-     * splits fit */
-    uint32_t stack[256], top = 0, visited = 0;
-    stack[top++] = 0;
-    while (top) {
-      const Node &n = nodes()[stack[--top]];
-      visited++;
-      bool down[4] = {};
-      for (int c = 0; c < 4; c++) {
-        if ((n.count[c] == 0 && n.ref[c] == Node::kNone) || !meets(n, c)) {
-          continue;
-        }
-        if (n.count[c]) {
-          fn(n.ref[c], n.count[c]);
-        }
-        else {
-          down[c] = true;
-        }
-      }
-      for (int c = 3; c >= 0; c--) { /* pushed in reverse: visited in order */
-        if (down[c]) {
-          stack[top++] = n.ref[c];
-        }
-      }
-    }
-    return visited;
+    return empty() ? 0 : traverse_nodes(nodes(), meets, fn);
   }
 
 private:
+  void build_impl(std::span<const Box> boxes, uint32_t leaf_size, bool parallel);
+
   litestl::util::RcBuffer<Aligned<Node, 64>> nodes_;
   uint32_t node_count_ = 0;
   litestl::util::RcBuffer<uint32_t> order_;
