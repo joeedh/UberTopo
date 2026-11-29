@@ -16,6 +16,7 @@
 #include "ut_test.h"
 
 #include "data/utcx_f3.inc"
+#include "data/utcx_f4.inc"
 #include "data/utcx_legacy.inc"
 
 using namespace ubertopo;
@@ -196,6 +197,32 @@ template <geom::CoordType C> void one_f3(const test::LegacyFixture &f)
   }
 }
 
+/* Format 4 (plan P4c W0): streams written by the P4b code. Until format 5
+ * they are today's format: they read with their recorded hashes and
+ * validation counts, and write back byte for byte. */
+template <geom::CoordType C> void one_f4(const test::LegacyFixture &f)
+{
+  const std::vector<uint8_t> in(f.bytes, f.bytes + f.size);
+  UT_CHECK(in[4] == 4);
+  Complex<C> k;
+  const char *err = nullptr;
+  UT_CHECK(read_bytes(k, in, &err));
+  if (err) {
+    fprintf(stderr, "%s: %s\n", f.name, err);
+    return;
+  }
+  const auto sh = test::structure_hash(k);
+  UT_CHECK(sh.lo == f.structure_lo && sh.hi == f.structure_hi);
+  UT_CHECK(validate(k, ValidateLevel::Combinatorial).total == f.combinatorial_issues);
+  UT_CHECK(validate(k, ValidateLevel::Global).total == f.global_issues);
+  UT_CHECK(k.frozen());
+  const auto ch = content_hash(k);
+  UT_CHECK(ch.lo == f.content_lo && ch.hi == f.content_hi);
+  const auto th = topology_hash(k);
+  UT_CHECK(th.lo == f.topology_lo && th.hi == f.topology_hi);
+  UT_CHECK(bytes_of(k) == in);
+}
+
 } // namespace
 
 int main()
@@ -215,6 +242,14 @@ int main()
     }
     else {
       one_f3<geom::Lattice>(*f);
+    }
+  }
+  for (const test::LegacyFixture *f : kF4Fixtures) {
+    if (std::string_view(f->coord) == "f64") {
+      one_f4<double>(*f);
+    }
+    else {
+      one_f4<geom::Lattice>(*f);
     }
   }
   return ut_test_end();

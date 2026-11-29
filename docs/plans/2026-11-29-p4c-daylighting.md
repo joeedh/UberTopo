@@ -715,3 +715,73 @@ green local check (`tools/check.mjs`).
     - incident `.e.tol` at vertices, and straight edges on heightfields (D3, §5.2);
     - `.e.tol` propagation (D3).
 16. **Minor:** the fit runs once in metres (§4); W4 depends on W2 (§8); R3's point count.
+
+## 12. Implementation notes
+
+### W0 (2026-11-29)
+
+**Fixtures:**
+- `tests/data/utcx_f4.inc` holds three format-4 streams, captured by a one-off program at
+  `dca68ba`:
+  - the two format-3 city fixtures, read and written back;
+  - the P4b road sheet (`support/road_sheet.h`): road3 surfaces, pcurves, built regions,
+    frozen.
+- `test_topo_legacy` checks them as today's format: the recorded hashes and issue counts,
+  and a byte-identical write. W2 turns this into a migration test, as `one_f3` is.
+- The Lattice city's structure hash equals its format-3 value, as it must.
+- Only clang-cl wrote the bytes. gcc on CI reads them, and the test asserts the
+  hashes there.
+
+**Readers of T(f) corners**, by what they index with:
+- **Corner indices into `FacePoints::pts`:**
+  - `face_bvh.cc` (blocks, and the bad block's box);
+  - `freeze.cc` (`FrozenCaches` stores the indices, and readers resolve them against a
+    fresh gather);
+  - `csg/input.cc` (refuses surfaced faces);
+  - `radial.h`'s `projected_third_vertices`, which also walks `owner` runs.
+- **Skeleton ids, through `FaceTess::ids()`:**
+  - `face_grid.cc`, which stores triangles as ids and boxes them with `points_box(sk, …)`;
+  - `validate_detail.h` (`face_tris`, for the contact checks), whose segment test reads
+    `fp.ids` through `sk.is_vertex`.
+- **`corner()`, which is independent of the numbering:** `face_tess.h`
+  (`face_interior_points`, `point_on_face`), `face_volume.h`, `side_winding.h`,
+  `query/hits.cc` and `validate_grid.cc`.
+- **`points().ids` or `points().pts` over all points:** `face_volume.h` (the fan test and
+  the box), and the bad block in `face_bvh.cc`.
+
+**Design consequence for W3.** Because `FrozenCaches` and `FaceGrid` resolve stored
+triangles without the `FaceTess` that made them, interior points can't live in `FaceTess`
+alone:
+- they join the `Skeleton`'s point table, one span per heightfield face, as flattening
+  points do per edge;
+- `FacePoints::gather(k, f, sk)` appends them after the loops, with their skeleton ids and
+  `owner` NONE;
+- `off` and the loop view stop at the last loop point.
+
+Every reader of the list above then sees the same points in the same order. The ones that
+walk `owner` runs or assume all points are on loops still change: `projected_third_vertices`,
+`face_volume.h`'s box, the bad block, and `PolyView` users that read `pts.size()`.
+
+**Readers of `.c.pcurve`** (outside tests):
+- `validate_surfaces.cc` (two sites);
+- `editor_impl_vertex_edge.h` (the split copy, and a check at the join);
+- `editor_impl_curves.h` (the writers);
+- `geom_store.cc` (accept), `remap.h`, `schema.h`, `io_detail.h` and `io_legacy.cc` (format
+  plumbing).
+
+Only the first two read pcurves as geometry. They move to `coedge_pcurve` in W2.
+
+**Baselines** (clang-cl-rel, `dca68ba`, this machine; reported, not gated):
+
+| bench | case | number |
+|---|---|---|
+| `bench_surfaces` | P4b road on terrain, `place_road` (OnCommit) | 160.6 ms f64, 186.2 ms Lattice |
+| `bench_surfaces` | `validate(Global)`, terrain without / with the road | 22.1 / 116.8 ms f64 |
+| `bench_surfaces` | the surface checks alone | 58.2 ms f64, 65.0 ms Lattice |
+| `bench_regions` | road on terrain (1663 faces), `build_regions` | 7.1 ms |
+| `bench_regions` | projected terrain (102 400 faces), `build_regions` | 35.7 ms |
+| `bench_bvh` | projected terrain: `FaceTess` of every face, then the BVH build | 50.8 ms, 40.2 ms |
+| `bench_bvh` | projected terrain: `ordered_hits` across / 1/20 | 53.5 µs / 4.0 µs per segment |
+
+`bench_daylight` (W7) compares against these. The P4c tile has about 1.6·10³ faces, like
+P4b's road case, but its T(f) holds about 1.3·10⁵ interior points.
