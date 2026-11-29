@@ -1,4 +1,4 @@
-# P4c — Heightfield terrain and a daylit road (plan v1)
+# P4c — Heightfield terrain and a daylit road (plan v2)
 
 - **Date:** 2026-11-29
 - **Phase:** P4c in [06 §3](../design/core-data-model/06-modules-litestl-and-phasing.md#3-phased-delivery),
@@ -14,7 +14,8 @@
   - [surfaces-from-curves](../research/curves/surfaces-from-curves.md) §2 (cut, fill and
     daylight lines);
   - OI-P4b-4 (the fill face is the CDT of its boundary, not an embankment).
-- **Status:** v1, not yet reviewed.
+- **Status:** v2, after a fresh-context review of v1 (§11). D1–D3 await the owner. Not
+  implemented.
 
 ## 1. Scope: P4c now, P4d later
 
@@ -23,17 +24,17 @@
   interpolant. Its parameters are the frame's (x, y) (§3.1).
 - **`drape3`**, a curve kind: a 2D curve lifted onto a heightfield, z = H(x, y). It lies on
   its heightfield by construction (§3.2).
-- **`slope3`**, a surface kind: a cut or fill slope hinged on a road border, in the
-  border's (s, t) (§3.3).
+- **`slope3`**, a surface kind: the cut and fill slopes on one side of a road, hinged on the
+  road's outer border, in the border's (s, t) (§3.3).
 - **Daylighting** (`curves/daylight.h`): find where the slopes meet the terrain by root
   finding, and fit the daylight lines with a certified gap to the terrain (§4).
 - **The complex** (§5):
-  - accept rules for the new kinds;
+  - accept rules, and the validator's surface checks moved onto per-kind hooks;
   - **implicit pcurves** on heightfield faces;
   - a per-edge tolerance, **`.e.tol`**;
   - **interior points** in T(f) of heightfield faces;
   - the new validation checks, editor rules and BVH stamps;
-  - **UTCX format 5**, with format 4 read through a migration.
+  - **UTCX format 5**, with formats 3 and 4 read through a migration.
 - **The acceptance case** (§6): a heightfield terrain tile crossed by a road. The road has
   cut and fill slopes on both sides and switches between them along its length. Terrain
   faces conform to the daylight lines. The model is built, validated, queried by ray, edited
@@ -44,8 +45,9 @@
 - the surface kinds `Plane` (its exact form is a `Coord`-dependent pool, 05 §5), `Sweep`
   and `BSplineSurface`;
 - the in-plane check of a planar face's curved carriers (OI-P4b-7);
-- inversion and closest-point queries for `road3` and `slope3` (OI-P4b-6). Heightfield
-  inversion is trivial (u, v) = (x, y) and comes with the kind;
+- inversion and closest-point queries for `road3` and `slope3` (OI-P4b-6), and a gap bound
+  between their faces' T(f) and the surface. Heightfield inversion is trivial,
+  (u, v) = (x, y), and comes with the kind;
 - curve–curve and general curve–surface intersection: portals and bridges;
 - junction surfaces;
 - Bertolazzi–Frego G1 fitting, non-polynomial κ laws (OI-P4a-3), septic approximation;
@@ -60,74 +62,104 @@ Decisions marked **(owner)** need the owner's confirmation before W1.
 
 - **D1 — The heightfield is a C1 bicubic through the samples (owner).**
   - **Proposed:** a Catmull–Rom (cardinal, tension 0) tensor-product bicubic. It passes
-    through every sample, is C1, and its second derivatives are bounded on every cell.
+    through every sample and is C^{1,1}: C1, with second derivatives bounded on every
+    cell, so a second-order Taylor bound with M the maximum over the cells is valid across
+    grid lines.
   - **Why not bilinear,** the usual DEM convention:
-    - bilinear terrain has a crease along every grid line, so its second derivative is
-      unbounded across them. Every certified check of P4b (`deriv_bound` over a box, then a
-      second-order Taylor bound) would need the curve split at each grid-line crossing;
-    - the daylight distance d(s) gets a kink at every crossing, so its fit needs a break
-      there too;
-    - normals jump at every grid line. That matters for acoustic reflections.
+    - bilinear terrain has a crease along every grid line. A certified check on the surface
+      (`deriv_bound` over a box, then a Taylor bound) would have to split every box at the
+      grid lines;
+    - normals jump at every grid line, which matters for acoustic reflections.
+    - Curves on the surface are split at grid lines either way (§3.2), because a curve's
+      higher derivatives jump there even for C1 H. So D1 buys simpler surface bounds and
+      continuous normals, not fewer curve pieces.
   - **Cost:** C1 is not what a DEM provider means by its samples. Importers that need
-    bilinear semantics can resample.
+    bilinear semantics can resample (OI-P4c-5).
   - **Boundary:** ghost samples outside the grid are extrapolated linearly
-    (p₋₁ = 2p₀ − p₁), so the interpolant is defined on the whole closed grid rectangle and
-    nowhere else.
+    (p₋₁ = 2p₀ − p₁). The boundary cells' polynomials are used up to a fixed margin past
+    the grid rectangle (one cell), so boxes padded by evaluation errors stay defined.
+    Vertices must still lie inside the rectangle (§5.2).
 - **D2 — T(f) of a heightfield face includes interior points (owner).**
   - The heightfield samples strictly inside the face join its CDT as free points. A
-    sample is dropped if its cell touches the face's skeleton (§5.4).
+    sample is dropped if its cell touches the face's refined skeleton (§5.4).
   - **Why:** a terrain face is much larger than the sample spacing. Without interior points
     its T(f) is the flat CDT of its boundary. Ray queries, line of sight, region tests and
-    radial order would then all see a terrain without its hills.
+    radial order would all see a terrain without its hills.
   - **Contract change (DEC-020):** T(f) then depends on the face's points, loops and
     surface. It still matches its neighbours along every edge, because interior points
-    never lie on an edge.
-  - **What T(f) still isn't:** it still doesn't equal the surface. Each face gets a
-    certified bound on the vertical gap between them, `face_surface_gap(k, f)` (§5.5).
-    That bound is reported, not validated.
+    never lie on an edge. A heightfield face whose surface ref doesn't resolve to a live
+    `heightfield` gets no interior points, so T(f) stays deterministic on bad input.
+  - **What T(f) still isn't:** it doesn't equal the surface. Each face gets a certified
+    bound on the vertical gap between them, `face_surface_gap(k, f)` (§5.5). That bound is
+    reported, not validated.
 - **D3 — Edges get their own tolerance, `.e.tol` (owner).**
-  - `.g.curve_tol` is 2⁻³⁰ frame units, which is right for structural geometry. A
-    daylight line is an intersection curve fitted to two surfaces, and it can't be within
-    2⁻³⁰ of either at a sane number of pieces.
-  - **Proposed:** a Topo edge column `.e.tol` (double, default 0). Every check that
-    involves the edge adds it to its tolerance: the endpoint rule, `PcurveVertex`,
-    `PcurveDeviation` and the new heightfield checks. This follows OCCT's edge tolerance.
-  - The daylight fitter writes the gap it certified. Every other edge keeps 0.
+  - `.g.curve_tol` is 2⁻³⁰ frame units, which is right for structural geometry. A daylight
+    line is an intersection curve fitted to two surfaces, and it can't be within 2⁻³⁰ of
+    either. P4b's `deviation_ok` bounds the second derivative as |C″| + |(S∘γ)″|, so even a
+    perfect fit can't be certified at 2⁻³⁰ within its 4096 subranges.
+  - **Proposed:** a Topo edge column `.e.tol` (double, default 0). Every check that involves
+    the edge adds it to its tolerance:
+    - the endpoint rule;
+    - `PcurveVertex` and `PcurveDeviation`;
+    - the new heightfield checks.
+    - At a vertex, the tolerance adds the largest `.e.tol` of its incident edges.
+    - This follows OCCT's edge tolerance.
+  - **Who writes it:** the daylight fitter writes the gap the validator's own function
+    certifies on the final edges (§4). Every other edge keeps 0.
   - **Rules:**
-    - `.e.tol` is finite, at least 0, and at most `.g.max_edge_tol` (default 2⁻⁴ frame
-      units);
-    - `split_edge_at` copies it to both halves, and `join_edge` takes the larger.
+    - `.e.tol` is finite, at least 0, and at most `.g.max_edge_tol`;
+    - `.g.max_edge_tol` defaults to 2⁻⁴ frame units. Both are in frame units, as
+      `skeleton_tol` is (OI-P4b-5), so a `Lattice` generator must set both;
+    - propagation: `split_edge_at` and `split_impl` copy it to both halves; curved
+      `join_edge` and `weld` take the larger; `compact` moves it with its row.
 - **D4 — Pcurves on heightfield faces are implicit.**
   - A heightfield's (u, v) is the frame's (x, y), so an edge's pcurve is its own xy
     projection. Coedges of heightfield faces store none (`.c.pcurve` NONE).
   - P4b's rule that every coedge of a surfaced face has a pcurve becomes a per-kind
-    property: `SurfaceKindOps::implicit_pcurves()`. It is true for `heightfield` and false
+    property, `SurfaceKindOps::implicit_pcurves()`. It is true for `heightfield` and false
     for `road3` and `slope3`.
-- **D5 — The slope is a surface kind of its own, `slope3`, not a `road3` link.**
-  - S(s, t) = r(s) + t·N(s) + (Z_h(s) + g(s)·σ·(t − b_h(s)))·e_z. The hinge is
-    (b_h, Z_h), a copy of the road's outer border. g is the cross slope and σ = ±1 is the
-    side.
-  - **The hinge is exact:** at t = b_h the height is Z_h bit for bit. So the hinge edge lies
-    on both the shoulder (`road3`) and the slope structurally.
+- **D5 — The slopes are a surface kind of their own, `slope3`: one entry per side of the
+  road, over the road's whole domain.**
+  - S(s, t) = r(s) + t·N(s) + (Z_h(s) + g(s)·σ·(t − b_h(s)))·e_z. The hinge (b_h, Z_h) is
+    the road's outer border's own pair of `Fn1D`s, copied bit for bit with the same breaks
+    and domain. g is the cross slope, piecewise constant, and σ = ±1 is the side.
+  - **Why the whole domain:** `Fn1D` equality is bitwise, breaks included, and cutting a
+    function to a run re-centres its first piece. A per-run entry would therefore lose the
+    hinge's structural match with the road border, and fall back to a certified check
+    at 2⁻³⁰ that fails (D3).
+  - **The hinge is exact:** at t = b_h the height is Z_h + 0, the same operations as
+    `road3`'s border evaluation at w = 0. So the hinge edge lies on both the shoulder
+    (`road3`) and the slope structurally.
+  - **Cut/fill switches are jumps in g,** allowed only at the switch stations. S is
+    discontinuous in s there, except on the hinge (t = b_h), where the jump term vanishes.
+    `special_u` reports them as cuts, and the error terms include a `max_jump`, as
+    `road3`'s do (road.cc). Faces never span a switch: the daylight distance is 0 there,
+    and the slope faces on either side meet only at the pinch vertex.
+  - **No 0/0 at a switch.** A ruled `road3` link would compute its height slope as
+    (Z₁ − Z₀)/(b₁ − b₀), which is 0/0 at the pinch. `slope3` stores g, so
+    S_t = N + σ·g·e_z and |S_t| ≥ 1.
   - **The far side has no stored border.** Faces end where their loops do, and the
     daylight edge lies on the slope within its `.e.tol`.
-  - **No 0/0 at a cut/fill switch.** There the daylight distance d reaches 0, and the
-    slope face pinches to a point. A ruled `road3` link would compute its height slope as
-    (Z₁ − Z₀)/(b₁ − b₀) → 0/0. `slope3` stores the slope g, so S_t = N + σ·g·e_z is never 0.
-    Only the face's domain pinches, not the surface.
   - **`road3` is unchanged,** so the format needs no `road3` migration.
 - **D6 — The daylight edge is a P4a curve within tolerance of both surfaces.**
   - Its carrier is `alignment3(offset2(reference, b_o), Z_o)`, with b_o = b_h + σ·d and
     Z_o = Z_h + g·d as fitted `Fn1D`s. Its parameter is the station, as for road borders.
   - On `slope3` its pcurve is `graph2(t = b_o)`. The horizontal parts agree exactly, and the
-    heights agree up to the rounding of the `Fn1D` arithmetic.
-  - On the heightfield it is within the gap the fitter certified, which it writes to
-    `.e.tol`.
+    heights agree up to the rounding of the `Fn1D` arithmetic. That agreement is still
+    certified only through `.e.tol` (D3): with `.e.tol` = 0 the slope-side check fails,
+    and a test asserts it.
+  - On the heightfield, the bound is the gap the validator's function certifies.
   - Neither side is structural. This is how CAD kernels store intersection curves.
-- **D7 — The acceptance road crosses the whole tile.** It runs from the west edge to the
-  east edge, perpendicular to both, so it needs no end caps. Its end cross-sections are
-  open sheet boundary, as the tile's own edges are. Ends on terrain need junctions or
-  ramps, which are P4d.
+- **D7 — The acceptance road crosses the whole tile.**
+  - It runs from the west edge to the east edge, so it needs no end caps. Its end
+    cross-sections are open sheet boundary, as the tile's own edges are.
+  - **Ends:**
+    - at the west end the start pose is exact: x = 0, heading east;
+    - the east end's pose is computed, so it isn't exactly x = 2000 or heading 0. The
+      station range is trimmed so that every corridor and daylight end vertex has x ≤ 2000;
+    - the tile edge then gets one slanted `drape3` piece per side, from the last
+      daylight vertex to the tile corner path.
+  - Ends on terrain need junctions or ramps, which are P4d.
 
 ## 3. Kinds
 
@@ -141,22 +173,22 @@ All three are appended to `kinds()` after `road3`, so existing pool ids are unch
   - samples z[j·nx + i] (double, finite).
   - `make` refuses non-finite values, h ≤ 0, and nx·ny > 2²⁶.
   - It holds no refs, and it is variable-size (P1b).
-- **Interpolant:** a Catmull–Rom bicubic per cell, with the boundary ghosts of D1.
+- **Interpolant:** a Catmull–Rom bicubic per cell, with the boundary rules of D1.
   - S(u, v) = (u, v, H(u, v)), with S_u = (1, 0, H_u) and S_v = (0, 1, H_v).
   - The normal S_u × S_v = (−H_u, −H_v, 1) always points up.
-  - The domain is the closed grid rectangle. The kind has one piece and no creases, and
-    `special_u` is empty: H is C1.
+  - One piece, and `special_u` is empty: H is C1.
 - **Certified bounds** (the `SurfaceEval` contract):
-  - `eval_error`: the rounding of the 16-term cell sum, by the usual γₙ bound over |terms|,
-    plus the error of locating (u, v) in its cell. The cell's coefficients are exact data
-    times fixed weights.
-  - `deriv_bound(box, i, j)`: the maximum over the cells the box overlaps. For order 2 it
-    is the larger of the one-sided values at each grid line.
-  - Per-cell maxima come from a max-pyramid over cells, built once per evaluator. Each box
-    query then costs O(log n), not O(cells). Evaluators are cached per ref, as P4a's
-    `ApproxCache` is.
-- **`interior_samples(box, out)`:** the sample points inside a box, in a fixed order (row
-  by row). T(f) reads them (§5.4).
+  - `eval_error`: the rounding of the 16-term cell sum, by the γₙ bound over |terms|, plus
+    the error of locating (u, v) in its cell.
+  - `deriv_eval_error(2)` also covers the jump of second derivatives across grid lines,
+    where `Side` doesn't pick the cell: it adds the largest such jump.
+  - `deriv_bound(box, i, j)`: the maximum over the cells the box overlaps, each cell
+    bounded from its 16 samples. There is no pyramid and no cache: an evaluator holds a
+    pointer to the entry and costs nothing to make. Every caller's box is small (a
+    bisection piece, an edge of at most 50 m, one triangle). Callers with large boxes get
+    their cost measured in `bench_daylight`.
+- **`interior_samples(box, out)`:** the sample points inside a box, row by row. T(f) reads
+  them (§5.4).
 - **Inversion:** `invert(p) = (p.x, p.y)`, plus the vertical gap p.z − H.
 
 ### 3.2 `drape3` (`curves/drape.h`)
@@ -165,35 +197,39 @@ All three are appended to `kinds()` after `road3`, so existing pool ids are unch
   - a 2D base ref (`cesaro2` or `offset2`) and its parameter range; or
   - an inline segment (a, b) in frame xy, with parameter λ ∈ [0, 1].
 - **The curve:** C(t) = (γ(t), H(γ(t))). Its derivatives follow from the chain rule.
+- **Special parameters:** every crossing of γ with a grid line, with continuity 1. The
+  curve contract makes `deriv_bound` infinite across a point where the curve isn't Cᵏ, and
+  `approximate` reads the sixth derivative, so the crossings must be reported.
+  - For a segment, the crossings are exact rational parameters.
+  - For a 2D base, they are isolated by certified enclosure and reported as intervals,
+    which the contract allows.
 - **Certified bounds:**
   - eval error: H's eval error plus |∇H| times the error of γ;
-  - derivative bounds: γ's derivative bounds and H's `deriv_bound` over γ's box.
-- **Flattening and `ApproxCache`:** as for every P4a kind, through the generic certified
-  path.
-- **On its own heightfield** it lies there structurally: the validator recognises a
-  `drape3` on the face's heightfield entry, as P4b recognises road borders.
+  - derivative bounds between crossings: γ's derivative bounds and H's `deriv_bound` over
+    γ's box.
+- **Flattening and approximation:** the generic certified path of every P4a kind.
+- **On its own heightfield** it lies there structurally. The heightfield kind's structural
+  hook (§5.6) recognises a `drape3` that names the face's own heightfield entry.
 
 ### 3.3 `slope3` (`curves/slope.h`)
 
 - **Entry:**
   - reference (a `cesaro2`);
-  - hinge b_h, Z_h (`Fn1D`s: copies of the road border's, bit for bit);
+  - hinge b_h, Z_h: the road border's own `Fn1D`s, with the same domain;
   - side σ (±1);
-  - cross slope g (`Fn1D`, piecewise constant in practice);
-  - reach R > 0, the largest |t − b_h| (it bounds the domain).
+  - cross slope g: an `Fn1D` of constant pieces, on the same domain;
+  - reach R > 0, the largest |t − b_h|, which bounds the domain.
 - **The surface:** S(s, t) = r(s) + t·N(s) + Z(s, t)·e_z, with
   Z = Z_h(s) + g(s)·σ·(t − b_h(s)).
-  - At t = b_h: `t·N` and `Z_h` are the same operations as `road3`'s border evaluation.
-    §3.2 of P4b pins this, so the hinge is bit for bit equal to the border carrier.
   - `domain_v(s)` = [b_h, b_h + σR], ordered.
-  - `special_u` holds the breaks of b_h, Z_h and g. A jump in g is a crease in s, and the
-    acceptance case puts a pinch vertex there.
+  - `special_u` holds the breaks of b_h, Z_h and g. The breaks of g where g jumps are
+    reported as cuts (D5).
 - **`make` checks:**
   - a live `cesaro2` reference;
-  - a common domain inside the reference's;
-  - |g| ≤ 4, which is steeper than any embankment;
+  - one common domain, inside the reference's;
+  - g's pieces constant, with |g| ≤ 4 (steeper than any embankment);
   - no fold: 1 − t·κ > 0 over the whole reach, by `offset_valid` at b_h and b_h + σR.
-- **Certified bounds:** as for `road3`'s, with Z linear in t.
+- **Certified bounds:** as for `road3`'s, with Z linear in t, plus `max_jump`.
 
 ## 4. Daylighting (`curves/daylight.h`)
 
@@ -202,47 +238,58 @@ All three are appended to `kinds()` after `road3`, so existing pool ids are unch
 - the heightfield;
 - slopes: cut 1:m_c and fill 1:m_f (defaults 1:2 and 1:3);
 - the largest daylight distance d_max;
-- the tolerance `tol` (frame units).
+- a sampling step Δ (default 1 m) and the target tolerance `tol`.
 
 **Per station** (a ray in the cross-section):
 - p_h = r + b_h·N, with ground height G = H(p_h).
 - **Fill** if Z_h > G: g = −1/m_f. **Cut** otherwise: g = +1/m_c.
 - Solve f(d) = Z_h + g·d − H(p_h + σ·d·N) = 0 for the first root in (0, d_max].
-  - Walk the cells along the ray. On each cell, H along a line is a bicubic restricted to a
-    line, a polynomial of degree 6 in d.
-  - Isolate roots by Sturm-free bisection on certified enclosures, then polish by Newton.
-    This is deterministic: only + − × ÷.
+  - Walk the cells along the ray. On each cell, H along a line is a polynomial of degree 6
+    in d.
+  - Isolate roots by bisection on certified enclosures, then polish by Newton. This is
+    deterministic: only + − × ÷, with fixed iteration counts.
 - **Failure** if no root exists within d_max (terrain steeper than the slope), or if
   |f′(d)| is below a threshold (the slope is tangent to the terrain). The result reports
   the station and the reason.
 
 **Cut/fill switches:**
-- Where Z_h − G changes sign, the switch station s* is found by bisection on
-  Z_h(s) − H(p_h(s)).
-- d(s*) = 0 there. g jumps there, and the daylight line has a break.
+- **Bracketing:** δ(s) = Z_h(s) − H(p_h(s)) is sampled every Δ. A sign change is refined
+  by bisection to the switch station s*. Two switches within one Δ are missed. The
+  generator guarantees there are none, and the fit refuses a run shorter than 2Δ.
+- d(s*) = 0, and g jumps there (D5).
+- **Station policy:** switch stations are added to the corridor's station list for both
+  sides, so every face of the road and both slopes breaks there. A switch closer to a step
+  station than the snap distance replaces it, as P4b's breaks do. So no face is a two-edge
+  lens.
 
-**Fit, per run** (a maximal station interval between switches, per side):
-- d(s) is fitted by cubic Hermite pieces. The derivative comes from the implicit function
-  theorem: d′ = −f_s / f_d. Endpoints at switches are pinned to d = 0.
-- b_o = b_h + σ·d and Z_o = Z_h + g·d are formed by `Fn1D` arithmetic on merged breaks.
-  This adds one rounding per coefficient, re-centred where a hinge break falls inside a
-  fit piece.
-- **Certify per piece:** the vertical gap e(s) = Z_o(s) − H(xy(s)), with xy(s) from
-  `offset2(reference, b_o)`.
-  - The bound is the largest |e| at the piece's ends and midpoint, plus ⅛·M·Δs². M bounds
-    |e″| from `alignment3`'s and `offset2`'s derivative bounds, and H's `deriv_bound` over
-    the piece's xy box.
-  - A piece whose bound is over tol/2 is halved, down to a minimum piece length.
-  - The same function is the validator's heightfield check (§5.6), so the fit and the
-    validator can't disagree on what certified means.
+**Fit, per run** (a station interval between switches, per side):
+- **Refit, on samples:**
+  - d(s) is fitted by cubic Hermite pieces, with d′ = −f_s / f_d from the implicit function
+    theorem. Ends at switches are pinned to d = 0.
+  - A piece is halved while the sampled vertical gap |Z_o − H(xy)| exceeds tol/4.
+- **Form the carrier:** b_o = b_h + σ·d and Z_o = Z_h + g·d, by `Fn1D::add`/`mul` on merged
+  breaks. This adds one rounding per coefficient, re-centred where a hinge break falls
+  inside a fit piece.
+- **Certify on the final edges:**
+  - The edges are cut at the station list, which differs from the fit's pieces.
+  - The validator's own function (§5.6) runs on each final daylight edge, against both the
+    heightfield and the slope.
+  - Its bound already covers the rounding of Z_o, H's eval error, and |∇H| times the xy
+    error.
+  - If an edge's bound exceeds `tol`, the pieces under it are halved and the run refitted.
+  - `.e.tol` is set from the certified bound, rounded up to a power of two, and never above
+    `tol`.
 - **Output:**
-  - per side: the runs, with b_o, Z_o, g, the switch stations, and the largest certified
-    gap (written to `.e.tol` of the daylight edges);
-  - the work done: roots, pieces and halvings.
+  - per side: one `slope3`'s g, the runs, each with b_o and Z_o, the switch stations, and
+    each daylight edge's `.e.tol`;
+  - the work done: roots, pieces, halvings and certifications.
+- **Coordinate types:** the fit runs once, in double metres, from the metre definition.
+  `Lattice` scales the result exactly, as P4b's generator does. The cross-type identity
+  then holds by construction.
 
 **Generator helper `build_daylight`** (`curves/daylight_build.h`), the counterpart of
 `build_road`. It interns per side:
-- one `slope3` per run;
+- one `slope3`, sharing the border's `Fn1D`s;
 - the daylight carriers;
 - the `graph2` pcurves of the daylight edges on the slope;
 - the `segment2` pcurves of the cross edges.
@@ -263,56 +310,77 @@ All three are appended to `kinds()` after `road3`, so existing pool ids are unch
 - **New columns:**
   - `.e.tol` (Topo, double, default 0; D3);
   - `.g.max_edge_tol` (Topo, double, default 2⁻⁴).
-  - Both are geometry columns: they are left out of the topology hash, as
-    `.g.skeleton_tol` is.
+- **Hashes:**
+  - Both columns are left out of the topology hash.
+  - `hash_groups` filters only the global group today, so it gains an edge-group filter.
+  - Test support's `is_geometry_column` gains `.e.tol`.
 
 ### 5.2 Heightfield faces
 
 - **Projection:** a heightfield face must be projected along z, or planar with z as its
   triangulation axis. Its `Reversed` flag says whether its front faces down.
-- **Edges:** every edge of a heightfield face must lie on the surface:
+- **Edges:** every edge of a heightfield face must be curved and lie on the surface:
   - a `drape3` on the same entry is structural;
-  - any other edge needs the certified vertical gap, at most `.e.tol` plus the usual
-    terms.
-- **Vertices:** each vertex is within tolerance of H at its xy. A vertex outside the grid
-  rectangle is an error.
+  - any other curved edge needs the certified vertical gap, at most `.e.tol` plus the
+    usual terms.
+  - A straight edge between two points of the surface is not on a curved heightfield, so
+    it is in effect refused by the gap check.
+- **Vertices:** each vertex is within tolerance of H at its xy, including the largest
+  `.e.tol` of its edges (D3). A vertex outside the grid rectangle is an error.
 
 ### 5.3 Implicit pcurves
 
-`SurfacedFace`'s rules and every pcurve reader go through one helper,
-`coedge_pcurve(k, c)`. It returns the stored ref, or the implicit xy projection for a kind
-with implicit pcurves. A static check in W2 ensures no reader reads `.c.pcurve` directly.
+- **One helper, `coedge_pcurve(k, c)`.** `SurfacedFace`'s rules and every pcurve reader go
+  through it.
+  - It returns an evaluator (`Curve2`) with its component bounds, not a ref: the implicit
+    xy projection of an edge is not a pool entry.
+  - For a stored pcurve it wraps the entry's evaluator, as `components()` does today.
+- A static check in W2 ensures no reader reads `.c.pcurve` directly.
 
 ### 5.4 Interior points in T(f) (D2)
 
 - **Which samples:** `FaceTess::build` asks the surface's kind for interior points in the
   face's xy box. A sample is kept if:
-  - it is strictly inside the face's projected refined skeleton (exact point-in-polygon in
-    `C`, after rounding the sample to `C`);
-  - its cell (the square of side h centred on it) doesn't touch any skeleton segment, by
-    an exact segment–box test in `C`. This keeps triangles near the boundary from being
-    needles, and keeps every interior point off the boundary.
+  - it lies strictly inside the face's projected refined skeleton, after rounding to `C`;
+  - its cell (the square of side h centred on it) doesn't touch any skeleton segment.
+  - This keeps triangles near the boundary from being needles, and keeps every interior
+    point off the boundary.
+- **The selection costs O(samples + segments · cells crossed), not O(samples ·
+  segments):**
+  - each skeleton segment is rasterised onto the sample grid with the exact segment–box
+    test in `C`, which marks the touched cells;
+  - a scanline parity test over the segments' crossings of each sample row then decides
+    inside or outside. It is exact in `C`, and skipped for marked cells.
 - **The CDT:** `cdt_proj` gains free points.
-  - They are inserted before the constraints, with the same Simulation of Simplicity
-    (SoS) tie-breaking.
+  - They are inserted before the constraints, as every vertex already is, with the same
+    SoS tie-breaking.
   - The projectability check ignores them.
   - Canonical: the result depends only on the point set and the loop edges.
 - **Numbering:** corners from `FacePoints` first, then interior points in sample order.
-  Readers that map a corner back to a coedge (`owner`) get NONE for interior points. W0
-  inventories every T(f) reader, as P4b W0 did for the skeleton.
+  Readers that map a corner back to a coedge (`owner`) get NONE for interior points.
+- **Readers W0 must adapt** (found in review):
+  - `projected_third_vertices` (radial.h), which reads a triangle's apex from `fp.pts` by
+    owner runs;
+  - `FaceTess::ids()`;
+  - face_bvh.cc, face_grid.cc and freeze.cc;
+  - query/hits.cc, the regions files, validate_geom.cc and validate_grid.cc.
+  - The CSG input refuses surfaced faces, so it needs no change.
 - **What depends on T(f) now also depends on `.f.surface`:**
   - the BVH's stamps gain `.f.surface`;
-  - `set_face_surface` sets `regions_dirty` if the face's T(f) changes;
+  - `set_face_surface` re-sorts the face's radial cycles (`resort_face_edges`) and sets
+    `regions_dirty` (§5.7);
   - `FrozenCaches`, the face grid and the editor's grid treat a surface write as a change
     to the face.
 - **Other surfaced faces** (`road3`, `slope3`) add no interior points in P4c. Their faces
-  are narrow strips between borders.
+  are narrow strips between borders (OI-P4c-1).
 
 ### 5.5 `face_surface_gap(k, f)` (`topo/face_surface_gap.h`)
 
-- **The bound** on |T(f) − S| measured vertically, per heightfield face, is the sum of:
-  - ½·M·ℓ² per triangle, with M from `deriv_bound` over the triangle's box and ℓ its
-    longest edge;
+- **The bound,** per heightfield face, is on |T(f) − S| measured vertically. It is the
+  maximum over T(f)'s triangles of the sum of:
+  - ½·M·ℓ², where M bounds the directional second derivative
+    (|H_uu| + 2|H_uv| + |H_vv|, from `deriv_bound` over the triangle's box) and ℓ is the
+    triangle's longest edge;
   - the rounding of its corners;
   - the corners' own gap: interior samples are exact before rounding, and skeleton points
     are within their edges' tolerances.
@@ -321,27 +389,38 @@ with implicit pcurves. A static check in W2 ensures no reader reads `.c.pcurve` 
 
 ### 5.6 Validation (`validate_surfaces.cc`)
 
+**The surface checks move onto per-kind hooks** (`SurfaceKindOps`), since today they are
+written for `road3` only (`SurfaceKind` refuses any other surface, and `face_link`,
+`in_link` and `structural` read `Road3` borders). The hooks are:
+- pieces: which piece holds a pcurve (road3: its link; slope3 and heightfield: one);
+- structural edges: road3 borders on road3; the hinge on slope3; `drape3` on its own
+  heightfield;
+- `implicit_pcurves()` (D4);
+- the parameter-space bounds of a pcurve, so `components()` works on an evaluator, not an
+  entry.
+
 **New checks**, after P4b's:
 - `HeightfieldFace`: the projection rule of §5.2, and a vertex outside the grid.
-- `SurfaceGap`: an edge of a heightfield face off the surface (certified, §4's function), or
-  a vertex off it.
+- `SurfaceGap`: an edge of a heightfield face off the surface (certified), or a vertex off
+  it. The same function certifies the daylight fit (§4).
 - `EdgeTol`: `.e.tol` not finite, negative, or over `.g.max_edge_tol`.
 
 **Changed checks:**
 - `PcurveKind` allows NONE on implicit-pcurve kinds, and requires NONE there.
-- The endpoint rule, `PcurveVertex` and `PcurveDeviation` add the edge's `.e.tol`.
+- The endpoint rule, `PcurveVertex` and `PcurveDeviation` add the edge's `.e.tol`, and the
+  vertex's largest incident `.e.tol` (D3).
 - `SurfaceOrientation` covers `slope3` and `heightfield`.
-- Structural recognition covers:
-  - `drape3` on its own heightfield;
-  - a `slope3` hinge that equals a `road3` border bit for bit (the same `alignment3` and
-    `offset2` entries).
 
 `Local` and `OnCommit` validate these per touched face, as P4b's surface checks are.
 
 ### 5.7 Editor
 
-- **`set_face_surface`** takes the new kinds. For an implicit-pcurve kind it requires empty
-  pcurves.
+- **`set_face_surface`:**
+  - takes the new kinds;
+  - requires empty pcurves for an implicit-pcurve kind;
+  - re-sorts the radial cycles of the face's edges, and sets `regions_dirty` when the
+    face's T(f) can change, that is when the old or the new surface is a heightfield.
+    Today it does neither.
 - **`set_edge_tol(e, tol)`:** journaled.
 - **Edits that keep working** on surfaced faces: `split_edge_at` and curved `join_edge`.
   Implicit pcurves need no rule, and `.e.tol` is propagated by D3's rules.
@@ -354,12 +433,17 @@ with implicit pcurves. A static check in W2 ensures no reader reads `.c.pcurve` 
   - the store has three more pools;
   - the edge group gains `.e.tol`;
   - the global group gains `.g.max_edge_tol`.
-- **Format 4** reads through a migration, as format 3 does:
-  - legacy edge and global schemas, moved by `migrate_from`;
-  - the stored hash checked over the first `kFormat4Pools` (9) pools;
+- **Formats 3 and 4** both read edges and globals into the current schema today, so both
+  need the migration:
+  - one legacy edge schema without `.e.tol`, and one legacy global schema without
+    `.g.max_edge_tol`, each moved by `migrate_from`. Format 3 keeps its own older global
+    schema, without `skeleton_tol`;
+  - the hash helper generalises `format3_content_hash`. It takes the legacy groups and a
+    pool limit: `kFormat3Pools` (6) or `kFormat4Pools` (9);
   - a format-4 fixture captured in W0, before any change.
-- **Goldens:** re-pinned in W1, with P4a's and P4b's proof that the structure hashes don't
-  move from registration alone.
+- **Goldens:**
+  - W1 (registration) keeps the structure hashes, with P4a's and P4b's proof;
+  - W2 (the new columns) moves the content goldens again, and gives the reason.
 
 ## 6. The acceptance case (`tests/gen/daylit_road.h`, `test_daylit_road.cc`)
 
@@ -371,54 +455,58 @@ with implicit pcurves. A static check in W2 ensures no reader reads `.c.pcurve` 
 **Terrain faces:**
 - 40 × 40 blocks of 50 m, each with the heightfield as its surface;
 - edges are `drape3` segments along the block lines;
-- each face's T(f) holds its 9 × 9 interior samples, less those dropped by §5.4.
+- each face's T(f) holds its interior samples, less those dropped by §5.4.
 
 **The road:**
-- **Alignment:** from x = 0 to x = 2000, heading exactly east at both ends. Line,
-  clothoid, 300 m arc, clothoid, line, then the mirrored S back to heading 0, so the
-  cross-sections at the ends are along y.
+- **Alignment:** from x = 0, heading east. Line, clothoid, 300 m arc, clothoid, line, then
+  the mirrored S back to about heading 0. The station range ends with x ≤ 2000 (D7).
 - **Cross-section:** P4b's lanes and shoulders.
 - **Profile:** crests and sags that give fills up to about 6 m and cuts up to about 8 m, and
-  at least four cut/fill switches per side.
+  at least four cut/fill switches per side, each run longer than 2Δ.
+- **Pinch angles:** at each switch, the angle between the hinge and the daylight edge,
+  atan(d′(s*)), is checked against a threshold derived from `skeleton_tol` and the
+  curvature: at least 4 times the chord rotation at the flattening tolerance.
 - Everything is decided once in double metres and scaled exactly for `Lattice`, as P4b's
-  generator does.
+  generator does. `Lattice` sets `.g.skeleton_tol` and `.g.max_edge_tol` in quanta.
 
 **Placing the road (one transaction):**
 1. Daylight both sides (§4). Fail the test if any station fails.
 2. Kill the terrain blocks that meet the corridor's footprint (between the two daylight
    lines) plus a 10 m buffer. Within the tile, this is a band from west to east.
 3. Make:
-   - the road's faces (P4b);
-   - the slope faces per run and per 50 m station step. A run's first or last face pinches
+   - the road's faces (P4b), with the switch stations in the station list;
+   - the slope faces, per run and per station step. A run's first or last face pinches
      to the switch vertex;
    - two conforming terrain faces, north and south. Each is bounded by the band's staircase
-     of block edges, the tile-edge `drape3` pieces, and the daylight edges. Each has the
-     heightfield and its interior samples.
-4. Set the daylight edges' `.e.tol`, then validate.
+     of block edges, the tile-edge `drape3` pieces (slanted at the east end), and the
+     daylight edges. Each has the heightfield and its interior samples.
+4. Set the daylight edges' `.e.tol` from the fitter's certified values, then validate.
 
 **Checks:**
 - **Validation:** `Full`, `Local` and `OnCommit` all pass.
 - **Shells:** the terrain and the corridor make one sheet shell.
 - **Radial degree:** 2 on every interior edge, 1 on the tile boundary and the corridor's end
   cross-sections.
-- **Queries** through `FaceBvh`:
+- **Queries** through `FaceBvh`, on terrain only, since `road3` and `slope3` have no
+  inversion or gap bound before P4d:
   - 10⁴ vertical rays at random xy hit exactly one face;
   - on terrain faces, |hit z − H| ≤ `face_surface_gap(f)`;
-  - on road and slope faces, the hit is within the certified distance of the surface;
-  - 10³ oblique line-of-sight segments agree with a dense march over the true surfaces,
-    except within the gap bounds.
+  - 10³ oblique line-of-sight segments that stay over terrain faces agree with a dense
+    march over H, except within the gap bounds.
 - **Edits:**
   - E1: split a daylight edge with `split_edge_at`, then join it back. `.e.tol` is kept,
     and both edits are undone.
-  - E2: re-profile. In one transaction, kill the corridor and the conforming faces, raise
-    the profile by 2 m over a 300 m stretch, and place again. The switches move, and the
-    model validates. Undo restores the original bit for bit, and redo reproduces the new
-    one.
-  - E3: `set_position` of a terrain vertex by 1 m vertically. It is refused as `Invalid`
-    (`SurfaceGap`).
+  - E2: re-profile. In one transaction:
+    - kill the corridor and the conforming faces;
+    - raise the profile by 2 m over a 300 m stretch, and place again.
+    - Assert that the new footprint stays inside the killed band.
+    - The switches move, and the model validates. Undo restores the original bit for bit,
+      and redo reproduces the new one.
+  - E3: `set_position` of a terrain vertex by 1 m vertically. It is refused as `Invalid`,
+    with both `SurfaceGap` and `CurveEndpoint` (the vertex's `drape3` edges).
   - E4: `split_face` on a terrain face. It is refused with `SurfacedFace`.
 - **Freeze and I/O:** freeze, write, read, and compare content hashes; the same in
-  `Lattice`. A format-4 file reads.
+  `Lattice`. Format-3 and format-4 files read.
 - **Determinism:**
   - the same goldens at 1 and 4 threads;
   - `double` and `Lattice` agree on a coordinate-free shape hash, as P4b's test does;
@@ -428,20 +516,22 @@ with implicit pcurves. A static check in W2 ensures no reader reads `.c.pcurve` 
 
 - **`test_curves_heightfield`:**
   - interpolation through samples, and C1 continuity across grid lines;
-  - certified `eval_error` and `deriv_bound` against the quad-precision oracle on random
-    grids, including at grid lines and in boundary cells;
-  - the max-pyramid against brute force;
+  - certified `eval_error`, `deriv_eval_error` and `deriv_bound` against the
+    quad-precision oracle on random grids, at grid lines (both sides), in boundary cells
+    and in the margin;
   - `interior_samples` order and bounds.
-- **`test_curves_drape`:** certified bounds against the oracle; flattening; a segment and a
-  `cesaro2` base.
+- **`test_curves_drape`:**
+  - certified bounds against the oracle, between and across grid-line crossings;
+  - flattening;
+  - a segment base and a `cesaro2` base.
 - **`test_curves_slope`:**
   - the hinge equals a `road3` border bit for bit;
-  - the bounds;
-  - `make` refusals (fold, steepness, domain).
+  - the bounds, including `max_jump` at a switch;
+  - `make` refusals: fold, steepness, domain, non-constant g.
 - **`test_curves_daylight`:**
   - planar terrain, where the daylight distance has a closed form;
   - a terrain tangent to the slope, and a terrain steeper than the slope (both reported);
-  - switches found and pinned;
+  - switches found, pinned and added to the stations; a run shorter than 2Δ refused;
   - the certified gap holds on dense samples against the oracle;
   - the work counters for a fixed case.
 - **`test_geom_cdt` free points:**
@@ -449,54 +539,65 @@ with implicit pcurves. A static check in W2 ensures no reader reads `.c.pcurve` 
   - identical in `double` and `Lattice`;
   - SoS ties among free points and with constraints.
 - **`test_face_tess`, heightfield faces:**
-  - interior points kept and dropped by §5.4's rules;
+  - interior points kept and dropped by §5.4's rules; the rasterised selection equals
+    brute force;
   - triangles match neighbours along edges;
-  - the gap bound holds on dense samples.
-- **`test_validate_surfaces` additions:** each new code from a minimal bad complex, and
-  `.e.tol` in each check it widens.
-- **`test_edit_surfaces` additions:** `set_edge_tol`, its undo, and `.e.tol` through split
-  and join.
-- **`test_topo_legacy`:** the format-4 fixture.
+  - the gap bound holds on dense samples;
+  - every T(f) reader of §5.4's list on a face with interior points.
+- **`test_validate_surfaces` additions:**
+  - each new code, from a minimal bad complex;
+  - `.e.tol` in each check it widens;
+  - a daylight edge with `.e.tol` = 0, which fails on the slope side (D6).
+- **`test_edit_surfaces` additions:**
+  - `set_edge_tol` and its undo;
+  - `.e.tol` through every primitive of D3's propagation list;
+  - `set_face_surface` to and from a heightfield on a face with an edge of radial degree 3
+    (a wall on terrain): radial order is re-sorted and regions go dirty.
+- **`test_topo_legacy`:** the format-3 and format-4 fixtures.
 - **The random edit test** keeps passing. The `SurfacedFace` refusals cover heightfield
   faces.
 - **Mutations** (each must fail a test):
   - Catmull–Rom ghosts extrapolated as constants;
-  - a pyramid level off by one;
+  - the grid-line jump left out of `deriv_eval_error(2)`;
+  - `drape3` dropping its grid-line crossings;
   - interior points that ignore the cell-touch rule;
   - free points inserted after constraints;
   - `.e.tol` dropped from each check that reads it;
   - the implicit-pcurve rule letting a stored pcurve through;
-  - the daylight halving test using the gap rather than the gap bound;
-  - a switch not pinned to d = 0;
+  - a switch not pinned to d = 0, or not added to the stations;
+  - `.e.tol` written from the fit rather than from the certification of the final edges;
   - `.f.surface` missing from the BVH stamps;
-  - `set_face_surface` not dirtying regions;
-  - the format-4 migration reading `.e.tol`.
+  - `set_face_surface` not re-sorting, or not dirtying regions;
+  - the format-4 migration reading `.e.tol`;
+  - `slope3` per run instead of per side.
 - **Bench `bench_daylight`:**
-  - the daylight fit, T(f) with interior points, the full build, `Local` validation and
-    the BVH build on the acceptance tile;
+  - the daylight fit, the interior-point selection, T(f), the full build, `Local`
+    validation and the BVH build on the acceptance tile;
   - `bench_bvh` and `bench_regions` on the same tile.
 
 ## 8. Work items
 
-- **W0 — inventory and fixtures.**
-  - Every reader of T(f) corners and of `.c.pcurve`.
-  - A format-4 fixture.
+- **W0 — inventory and fixtures:**
+  - every reader of T(f) corners (the list in §5.4) and of `.c.pcurve`;
+  - format-3 and format-4 fixtures;
   - `bench_bvh` and `bench_regions` baselines on P4b's road-on-terrain model.
-- **W1 — `heightfield`:** the kind, its evaluator, the max-pyramid and the oracle;
-  registration; re-pinned goldens with the proof.
-- **W2 — `drape3`, `slope3`, `.e.tol`, implicit pcurves:**
+- **W1 — `heightfield`:** the kind, its evaluator and the oracle; registration; the proof
+  that the structure hashes don't move.
+- **W2 — `drape3`, `slope3`, the surface hooks, `.e.tol`, implicit pcurves:**
   - the kinds;
+  - the per-kind hooks of §5.6, with `road3` moved onto them first. That move is a refactor
+    with no change in results, and it gets its own commit;
   - accept rules;
   - `coedge_pcurve` and its static check;
-  - `.e.tol` in every check;
+  - `.e.tol` in every check, with its propagation;
   - the new validation codes;
   - `set_edge_tol`;
-  - UTCX format 5 and the format-4 migration.
+  - UTCX format 5 and the format-3/4 migration; re-pinned content goldens.
 - **W3 — interior points:**
   - `cdt_proj` free points;
-  - `FaceTess`;
-  - the corner-owner readers;
-  - the BVH stamps and the editor's dirtying rules;
+  - `FaceTess` and the rasterised selection;
+  - the T(f) readers;
+  - the BVH stamps, and `set_face_surface`'s re-sort and dirtying;
   - `face_surface_gap`.
 - **W4 — daylighting:** `daylight.h`, its tests, and `build_daylight`.
 - **W5 — the acceptance generator** and its build, validation and query checks.
@@ -506,46 +607,111 @@ with implicit pcurves. A static check in W2 ensures no reader reads `.c.pcurve` 
   - `docs/debugging.md`;
   - the index.
 
-**Order:** W0, W1, W2, W3, W4, W5, W6, W7. W3 and W4 depend on W1 only and may swap.
-Each item is a commit with a green local check (`tools/check.mjs`).
+**Order:** W0, W1, W2, W3, W4, W5, W6, W7. W4 needs W2 (it interns `slope3` and uses the
+validator's gap function), and W3 needs W1. W3 and W4 may swap. Each item is a commit with a
+green local check (`tools/check.mjs`).
 
 ## 9. Risks
 
-- **R1 — T(f) consumers assume corners are skeleton points.** W0's inventory is the guard.
-  A reader that maps corners to coedges and was missed fails the heightfield tests, which
-  use an owner-NONE sentinel that asserts.
+- **R1 — T(f) consumers assume corners are skeleton points.** The review found
+  `projected_third_vertices`, which would read out of range. W0's inventory and the
+  reader tests of §7 are the guard. The owner-NONE sentinel asserts.
 - **R2 — Radial order and region tests change** for any face whose T(f) gains interior
   points. Only heightfield faces do, and none exist before P4c, so no existing golden can
   move. The W1 proof checks this.
-- **R3 — CDT cost.** The conforming faces are 2 km long with some 20 000 interior points
-  each. The CDT is exact and O(n log n), and the 1.6·10³ block faces add some 1.3·10⁵ in
-  total. If `bench_daylight` shows T(f) dominating a barrier, the conforming faces are
-  split at block lines. That needs no new code, only more faces.
-- **R4 — Fit pieces.** Halving to tol/2 = 2⁻⁹ m on a C1 interpolant should give pieces of
-  a few metres. If the count runs past 10⁴ per side, D1 is revisited: a smoother (C2)
-  interpolant or a quintic fit.
+- **R3 — CDT cost.** The conforming faces are 2 km long with about 4·10³ interior points
+  each. The 1.6·10³ block faces add about 1.3·10⁵ in total. The CDT is exact and
+  O(n log n). If `bench_daylight` shows T(f) dominating a barrier, the conforming faces
+  are split at block lines. That needs no new code, only more faces.
+- **R4 — Fit pieces.** The certified bound is a sum of separate derivative bounds, so it is
+  loose. Expect pieces of about 1 m, and some 10³ per side. Certification bisects inside a
+  piece, as `deviation_ok` does, rather than splitting `Fn1D` pieces, so looseness costs
+  time and not pieces. If pieces still run past 10⁴ per side, revisit D1 (a C2
+  interpolant) or the fit's degree (quintic).
 - **R5 — Pinch vertices.** The hinge edge and the daylight edge meet at an angle of
-  atan(d′(s*)). A terrain nearly parallel to the profile at a switch makes that angle tiny,
-  and the refined skeletons may touch (`SkeletonDegenerate`). The generator keeps the
-  angle above 1° and the daylight fit reports it. A real model needs a merge rule, which is
-  P4d.
-- **R6 — `Lattice` and `.e.tol`.** `.e.tol` is in frame units (as OI-P4b-5). The generator
-  sets it in quanta for `Lattice`.
-- **R7 — Determinism of the fit.** It uses only + − × ÷ and fixed iteration counts, serially
-  per run. Nothing in it depends on thread count.
+  atan(d′(s*)). Below the threshold of §6, the refined skeletons may touch
+  (`SkeletonDegenerate`). The generator keeps the angle above the threshold, and the fit
+  reports it. A real model needs a merge rule, which is P4d.
+- **R6 — `Lattice` tolerances.** `.e.tol`, `.g.max_edge_tol` and `skeleton_tol` are in
+  frame units (OI-P4b-5). The generator sets all three in quanta for `Lattice`.
+- **R7 — Determinism of the fit.** It uses only + − × ÷ and fixed iteration counts,
+  serially per run, and runs once in metres (§4). Nothing in it depends on thread count.
 
 ## 10. Open issues (proposed)
 
 - **OI-P4c-1:** heightfield faces add interior points to T(f), but `road3` and `slope3`
-  faces don't. A wide slope on a sharp curve deviates from its T(f) by its sagitta across
-  the strip.
+  faces don't, and those have no gap bound. A wide slope on a sharp curve deviates from its
+  T(f) by its sagitta across the strip. Ray queries are certified on terrain only.
 - **OI-P4c-2:** a cut or fill that daylighting can't close (beyond d_max, or tangent) is an
   error, not a wall or a bridge.
 - **OI-P4c-3:** the road must cross its tile from edge to edge. Ends on terrain need
   junctions or ramps.
 - **OI-P4c-4:** `face_surface_gap` is a bound, not a check. Coarse faces are valid.
 - **OI-P4c-5:** Catmull–Rom isn't the DEM's own interpolation. Importers resample.
+- **OI-P4c-6:** two cut/fill switches within one sampling step are missed. The generator
+  avoids them, and a real model needs adaptive bracketing.
 
-## 11. Review
+## 11. Review (fresh context, 2026-11-29, of v1)
 
-(To be filled in by the fresh-context review.)
+**Verdict:** adopt with changes. The overall approach was found sound: a C1 heightfield, a
+`slope3` kind, `.e.tol`, and interior points.
+
+**Confirmed:**
+- `kinds()` has 9 entries, so the new pool ids follow `road3`; `kFormat4Pools` = 9 follows
+  `kFormat3Pools` = 6;
+- `curve_tol` defaults to 2⁻³⁰; `skeleton_tol` is outside the topology hash;
+  `PoolReadLimits` allows a 2²⁶-sample entry;
+- the CDT inserts every vertex before the constraints, with SoS on lexicographic ranks, so
+  free points fit, and points off the constraints keep the edges matching;
+- `road3` is exact at w = 0 (road.cc), and `slope3`'s Z_h + g·σ·0 is exact the same way;
+- |S_t| ≥ 1 for `slope3`, and both new surfaces' normals point up;
+- H along a ray through a cell has degree 6;
+- Catmull–Rom is C^{1,1}, so the ⅛·M·h² and ½·M·ℓ² bounds hold with M the maximum over
+  cells;
+- the switch is transversal with 12 % grades;
+- curved `join_edge` and `split_edge_at` are allowed on surfaced faces, and `split_face`
+  is refused;
+- `Fn1D::add` and `Fn1D::mul` exist; the CSG input refuses surfaced faces.
+
+**Findings, all adopted:**
+1. **Blocker:** one `slope3` per run contradicted D5. Cutting the hinge `Fn1D`s re-centres
+   pieces, so the hinge would lose its structural match. Now one entry per side over the
+   whole domain, with jumps in g as cuts and `max_jump` (D5, §3.3).
+2. **Blocker:** the daylight edge can't pass on the slope at `curve_tol`, because
+   `deviation_ok` bounds |C″| + |(S∘γ)″| (validate_surfaces.cc). It passes only through
+   `.e.tol`. Now stated in D3 and D6, with a test.
+3. **Blocker:** road and slope ray checks needed inversion or a gap bound, both P4d. Query
+   checks now run on terrain only (§6, OI-P4c-1).
+4. **Major:** the validator is written for `road3` only. Its checks move onto per-kind
+   hooks, and `coedge_pcurve` returns an evaluator (§5.3, §5.6, W2).
+5. **Major:** v1's evaluator cache described no existing mechanism (`ApproxCache` caches
+   splines, not evaluators). The max-pyramid is dropped: bounds scan the overlapping cells
+   per box (§3.1).
+6. **Major:** `drape3` must report its grid-line crossings with continuity 1. Stated, with
+   the effect on D1's argument (§3.2, D1).
+7. **Major:** formats 3 and 4 both read edges and globals into the current schema. Both
+   get legacy schemas, and the hash helper is generalised. The topology hash gets an edge
+   filter, and W2 moves the content goldens (§5.1, §5.8).
+8. **Major:** `projected_third_vertices` and other T(f) readers would break on interior
+   points. Named in §5.4 and W0.
+9. **Major:** `set_face_surface` must re-sort radial cycles and dirty regions, and T(f) is
+   defined for a bad surface ref. A degree-3 test was added (§5.7, D2, §7).
+10. **Major:** interior-sample selection was O(samples × segments). Now rasterised, with
+    scanline parity (§5.4).
+11. **Major:** `.g.max_edge_tol` must be set in `Lattice` too (D3, R6).
+12. **Major:** the fit and the validator could disagree. `.e.tol` now comes from the
+    validator's function on the final edges, and refit is separated from certification
+    (§4, R4).
+13. **Minor:** the east end isn't exact, so the station range is trimmed and a slanted
+    tile-edge piece added (D7).
+14. **Minor:** the margin past the grid for padded boxes (D1); the grid-line jump in
+    `deriv_eval_error(2)` (§3.1); the directional second derivative and per-triangle
+    maximum in `face_surface_gap` (§5.5).
+15. **Minor:**
+    - the switch-station policy and the shortest run (§4);
+    - bracketing (§4, OI-P4c-6);
+    - the pinch-angle threshold derived from `skeleton_tol` (§6, R5);
+    - E3's two codes and E2's footprint check (§6);
+    - incident `.e.tol` at vertices, and straight edges on heightfields (D3, §5.2);
+    - `.e.tol` propagation (D3).
+16. **Minor:** the fit runs once in metres (§4); W4 depends on W2 (§8); R3's point count.
