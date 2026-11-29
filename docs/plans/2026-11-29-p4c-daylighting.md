@@ -785,3 +785,43 @@ Only the first two read pcurves as geometry. They move to `coedge_pcurve` in W2.
 
 `bench_daylight` (W7) compares against these. The P4c tile has about 1.6·10³ faces, like
 P4b's road case, but its T(f) holds about 1.3·10⁵ interior points.
+
+### W1 (2026-11-29)
+
+**What landed:**
+- `curves/heightfield.{h,cc}`: the entry, `HeightfieldView` and the kind. It is
+  registered after `road3`, with pool id 10.
+- `test_curves_heightfield` checks it against a double-double oracle:
+  - the worst computed error is 0.9 % of its certified bound;
+  - the tightest order-2 bound is 2.7 times the sampled value.
+
+**Changes from the plan:**
+- **The cell is chosen exactly,** not by `floor` of the rounded q. An exact sign of
+  u − x0 − i·h, by a grow-expansion, decides which cell holds u. The computed local
+  coordinate then differs from the exact one only by rounding, never by a cell.
+  - So `deriv_eval_error(2)` needs no grid-line jump term (§3.1 asked for one).
+  - At a grid line, `Side` picks the one-sided limit, and `special_u` lists the interior
+    lines with continuity 1.
+- **Derived fields in the entry:** `zlo` and `zhi`, the range of the samples and ghosts,
+  are computed by `make` and `read` and are not hashed or written. With them an evaluator
+  costs O(1) to make. The rounding bound uses |z|; the location term uses the half-range,
+  since derivative weights sum to 0.
+- **`partial_bound`** bounds each overlapping cell over the whole cell (|a| ≤ 1). Only
+  boundary cells widen for the margin. It is looser than a clipped box, but needs no
+  rounding care at the box's edges.
+- **UTCX format 5 lands in W1,** not W2: registering a pool already changes the stored
+  hash.
+  - Format 4 reads through `older_content_hash` over the first `kFormat4Pools` (9)
+    pools.
+  - W2's new columns join format 5 before anything is released.
+  - `test_topo_legacy`'s format-4 test is now a migration test: same structure and
+    topology hash, a different content hash, a format-5 round trip, and refusals.
+
+**Goldens:** three content goldens moved, all from the pool count:
+- `test_csg_repair`;
+- `test_road_terrain` (terrain and road, `double` and `Lattice`);
+- `test_edit_random` (seeds 1–3).
+
+The proof: with `hash_body` temporarily hashing the store over its first 9 pools, all three
+passed on their old values. The temporary change was then reverted, and the old values are
+recorded beside the new ones.

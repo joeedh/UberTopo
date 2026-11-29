@@ -172,9 +172,9 @@ template <geom::CoordType C> void one_f3(const test::LegacyFixture &f)
   UT_CHECK(!(ch.lo == f.content_lo && ch.hi == f.content_hi));
   const auto th = topology_hash(k);
   UT_CHECK(!(th.lo == f.topology_lo && th.hi == f.topology_hi));
-  /* format 4 round trip, byte-stable */
+  /* today's format round trip, byte-stable */
   const std::vector<uint8_t> b4 = bytes_of(k);
-  UT_CHECK(b4[4] == kComplexFormat && kComplexFormat == 4);
+  UT_CHECK(b4[4] == kComplexFormat && kComplexFormat == 5);
   Complex<C> back;
   UT_CHECK(read_bytes(back, b4, &err) && content_hash(back) == ch && bytes_of(back) == b4);
   UT_CHECK(back.frozen() && test::structure_hash(back) == sh);
@@ -197,9 +197,11 @@ template <geom::CoordType C> void one_f3(const test::LegacyFixture &f)
   }
 }
 
-/* Format 4 (plan P4c W0): streams written by the P4b code. Until format 5
- * they are today's format: they read with their recorded hashes and
- * validation counts, and write back byte for byte. */
+/* Format 4 (plan P4c W0, §5.8): streams written by the P4b code read into
+ * format-5 complexes with the same structure, topology hash and validation
+ * result; the content hash differs (the store's pool count); they write back
+ * as format 5 and round-trip; a wrong trailing hash, a hash over all of
+ * today's pools, and a flipped byte are refused. */
 template <geom::CoordType C> void one_f4(const test::LegacyFixture &f)
 {
   const std::vector<uint8_t> in(f.bytes, f.bytes + f.size);
@@ -216,11 +218,31 @@ template <geom::CoordType C> void one_f4(const test::LegacyFixture &f)
   UT_CHECK(validate(k, ValidateLevel::Combinatorial).total == f.combinatorial_issues);
   UT_CHECK(validate(k, ValidateLevel::Global).total == f.global_issues);
   UT_CHECK(k.frozen());
+  /* registering kinds moves the content hash (the pool count), not the
+   * topology hash */
   const auto ch = content_hash(k);
-  UT_CHECK(ch.lo == f.content_lo && ch.hi == f.content_hi);
+  UT_CHECK(!(ch.lo == f.content_lo && ch.hi == f.content_hi));
   const auto th = topology_hash(k);
   UT_CHECK(th.lo == f.topology_lo && th.hi == f.topology_hi);
-  UT_CHECK(bytes_of(k) == in);
+  const std::vector<uint8_t> b5 = bytes_of(k);
+  UT_CHECK(b5[4] == kComplexFormat && kComplexFormat == 5);
+  Complex<C> back;
+  UT_CHECK(read_bytes(back, b5, &err) && content_hash(back) == ch && bytes_of(back) == b5);
+  UT_CHECK(back.frozen() && test::structure_hash(back) == sh);
+  {
+    std::vector<uint8_t> bad = in;
+    bad[bad.size() - 3] ^= 1;
+    Complex<C> x;
+    UT_CHECK(!read_bytes(x, bad, &err) && std::string_view(err).find("hash") != std::string_view::npos);
+    bad = in;
+    bad[bad.size() / 2] ^= 0x40;
+    UT_CHECK(!read_bytes(x, bad, &err));
+    /* a format-4 reader must not accept today's hash */
+    bad = in;
+    std::memcpy(bad.data() + bad.size() - 16, &ch.lo, 8);
+    std::memcpy(bad.data() + bad.size() - 8, &ch.hi, 8);
+    UT_CHECK(!read_bytes(x, bad, &err));
+  }
 }
 
 } // namespace

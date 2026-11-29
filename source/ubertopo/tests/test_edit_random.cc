@@ -697,7 +697,13 @@ int main()
         printf("structure golden %llu: {0x%016llxull, 0x%016llxull}\n", (unsigned long long)seed,
                (unsigned long long)sd.lo, (unsigned long long)sd.hi);
       }
-      /* re-pinned for P4b W2, behaviourally (plan §5.3): the arc step takes
+      /* re-pinned for P4c W1: the store gained the heightfield pool (the hash
+       * covers the pool count). With the store hashed over its first
+       * kFormat4Pools pools the P4b values below still pass, and the
+       * structure goldens are unchanged, so nothing else changed. P4b W2
+       * values: {0x43da9c3224b285d1, 0x11a35c20a48e069f}, {0x339f00b89b89cc36,
+       * 0x14bd7d328afdb162}, {0x0071f444ac2078f3, 0xdde9a7286c002ad9}.
+       * Re-pinned for P4b W2, behaviourally (plan §5.3): the arc step takes
        * only wires and edges of horizontal planar faces, and set_edge_curve
        * on a face edge now re-sorts its radial order and dirties the regions
        * (the faces' refined skeletons changed). Across all of this test's runs,
@@ -721,9 +727,9 @@ int main()
        * and compact joined the mix (and §3.1: region rebuilds advance the
        * generations of shells and regions that changed). Seeds 2 and 3 end
        * with hinted rooms, so their goldens cover region IDs (DEC-017). */
-      const PersistentId goldens[3] = {PersistentId{0x43da9c3224b285d1ull, 0x11a35c20a48e069full},
-                                       PersistentId{0x339f00b89b89cc36ull, 0x14bd7d328afdb162ull},
-                                       PersistentId{0x0071f444ac2078f3ull, 0xdde9a7286c002ad9ull}};
+      const PersistentId goldens[3] = {PersistentId{0xb6f4c980a380f2a8ull, 0xc74c0cb960b215efull},
+                                       PersistentId{0xb18707c214419018ull, 0xf619c712ee0a8884ull},
+                                       PersistentId{0x2571e3b46657f244ull, 0x12b6b0e11adab11bull}};
       UT_CHECK(hd == goldens[seed - 1]);
       /* the structure hash leaves out the geometry columns. Pinned with the
        * format-2 code and unchanged by the P4a W5 store, it showed that W5's

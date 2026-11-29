@@ -92,16 +92,22 @@ template <geom::CoordType C> PersistentId shape_hash(const Complex<C> &k)
 
 /* Pinned goldens (pinned at P4b W6): the terrain sheet and the placed road,
  * per coordinate type. A change means the generator, a curve evaluation or
- * the hash changed; re-pin only with the reason. */
+ * the hash changed; re-pin only with the reason.
+ * Re-pinned for P4c W1: the store gained the heightfield pool (the content
+ * hash covers the pool count); with the store hashed over its first
+ * kFormat4Pools pools the P4b W6 values pass. Those were: Lattice
+ * {0x4fa19244ad38d7e4, 0x6e58203a3dbff0e9}, {0xa5b9cd7c66cd53cb,
+ * 0x0764de8ea7e76939}; double {0xef26125e17630834, 0xda2e27803105821f},
+ * {0xb1593a8a3b173e70, 0xb2acc08bad884e5c}. */
 template <geom::CoordType C> void pinned(PersistentId &terrain, PersistentId &road)
 {
   if constexpr (std::is_same_v<C, geom::Lattice>) {
-    terrain = test::pid(0x4fa19244ad38d7e4ull, 0x6e58203a3dbff0e9ull);
-    road = test::pid(0xa5b9cd7c66cd53cbull, 0x0764de8ea7e76939ull);
+    terrain = test::pid(0xe5e3953b5e9e3082ull, 0x63c28037c321f96dull);
+    road = test::pid(0x897e36d1e8c3ae23ull, 0x79cf44aa17cb07e1ull);
   }
   else {
-    terrain = test::pid(0xef26125e17630834ull, 0xda2e27803105821full);
-    road = test::pid(0xb1593a8a3b173e70ull, 0xb2acc08bad884e5cull);
+    terrain = test::pid(0x072dc712fb5692d1ull, 0xfa70fb63fdb7defeull);
+    road = test::pid(0x54197b36a54ab7d7ull, 0x67c580931726925bull);
   }
 }
 

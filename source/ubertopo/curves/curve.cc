@@ -4,6 +4,7 @@
 #include "ubertopo/curves/alignment.h"
 #include "ubertopo/curves/bspline.h"
 #include "ubertopo/curves/catenary.h"
+#include "ubertopo/curves/heightfield.h"
 #include "ubertopo/curves/cesaro.h"
 #include "ubertopo/curves/offset.h"
 #include "ubertopo/curves/pcurve.h"
@@ -25,7 +26,9 @@ util::span<const KindOps *const> kinds()
   static const KindOps *const list[] = {&cesaro2_kind(),   &offset2_kind(),   &alignment3_kind(),
                                         &catenary3_kind(), &polyline3_kind(), &bspline_kind(),
                                         /* P4b */
-                                        &graph2_kind(),    &segment2_kind(),  &road3_kind()};
+                                        &graph2_kind(),    &segment2_kind(),  &road3_kind(),
+                                        /* P4c */
+                                        &heightfield_kind()};
   return util::span<const KindOps *const>(list, sizeof(list) / sizeof(list[0]));
 }
 

@@ -821,7 +821,10 @@ void test_golden()
   const PersistentId got = h.finish();
   printf("golden: %u repaired, {0x%016llx, 0x%016llx}\n", repaired, (unsigned long long)got.lo, (unsigned long long)got.hi);
   UT_CHECK(repaired > 12);
-  UT_CHECK((got == PersistentId{0x4a75803fda524665, 0x6590c80674ba1b52}));
+  /* re-pinned for P4c W1: the store gained the heightfield pool, which the
+   * content hash covers; with the store hashed over its first kFormat4Pools
+   * pools the old value {0x4a75803fda524665, 0x6590c80674ba1b52} passes */
+  UT_CHECK((got == PersistentId{0x38958af6473a862c, 0x6377bfb1b0318b48}));
 }
 
 } // namespace

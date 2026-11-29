@@ -79,11 +79,12 @@ template <geom::CoordType C> void hash_body(const Complex<C> &k, ident::Hasher12
   hash_floors(k, h);
 }
 
-/* The content hash a format-3 writer computed for s (plan P4b §2): the
- * format-3 global group g3 in place of s's, and the store hashed over its
- * first kFormat3Pools pools. False if the refs don't validate or a later
- * pool has a reachable entry. */
-template <geom::CoordType C> bool format3_content_hash(const Complex<C> &s, const attr::AttrGroup &g3, ident::PersistentId &out)
+/* The content hash an older writer computed for s (plan P4b §2, P4c §5.8):
+ * its global group g in place of s's, and the store hashed over its first
+ * @p pools pools (kFormat3Pools, kFormat4Pools). False if the refs don't
+ * validate or a later pool has a reachable entry. */
+template <geom::CoordType C>
+bool older_content_hash(const Complex<C> &s, const attr::AttrGroup &g, uint32_t pools, ident::PersistentId &out)
 {
   ident::Hasher128 h(ident::DomainTag::Content);
   hash_frame(s, h);
@@ -93,8 +94,8 @@ template <geom::CoordType C> bool format3_content_hash(const Complex<C> &s, cons
   if (!s.geom.canonical_map(roots.roots(), map)) {
     return false;
   }
-  hash_groups(s, h, true, &map, &g3);
-  if (!s.geom.hash_into(h, map, kFormat3Pools)) {
+  hash_groups(s, h, true, &map, &g);
+  if (!s.geom.hash_into(h, map, pools)) {
     return false;
   }
   hash_floors(s, h);
@@ -243,12 +244,18 @@ template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r
   h.hi = r.u64();
   if (format == 3) {
     ident::PersistentId want;
-    if (r.failed() || !format3_content_hash(s, global, want) || !(h == want)) {
+    if (r.failed() || !older_content_hash(s, global, kFormat3Pools, want) || !(h == want)) {
       return fail("content hash mismatch");
     }
     auto keep_all = [](std::string_view, const attr::ColumnBase &) { return true; };
     if (!s.global.group().migrate_from(global, keep_all, &gerr) || s.global.size() != 1) {
       return fail(gerr ? gerr : "format 3 migration failed");
+    }
+  }
+  else if (format == 4) {
+    ident::PersistentId want;
+    if (r.failed() || !older_content_hash(s, global, kFormat4Pools, want) || !(h == want)) {
+      return fail("content hash mismatch");
     }
   }
   else if (r.failed() || !(h == content_hash(s))) {
