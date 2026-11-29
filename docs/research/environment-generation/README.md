@@ -28,6 +28,8 @@ session. Citations marked *(verify)* were not re-checked online.
 | [infrastructure.md](infrastructure.md) | Power lines (catenaries, towers), substations, solar/wind, telecom, pipelines, fences, poles and street furniture, industrial plants, airports |
 | [real-world-data-sources.md](real-world-data-sources.md) | OSM, Overture, ML footprints/heights, CityGML/CityJSON, IFC, LiDAR + building reconstruction, DEMs, land cover, 3D Tiles, Google 3D Tiles, glTF, OpenUSD; conflation and fill-in pipeline |
 | [ml-generation.md](ml-generation.md) | Skeptical review of ML generation (terrain diffusion, city layout, building reconstruction, floor plans, neural scenes) |
+| [learned-tile-generation.md](learned-tile-generation.md) | Evaluation of a learned multi-pass tile generator; recommends learned semantic refinement with procedural geometry, boundary ports and recorded pass outputs |
+| [bidirectional-multiscale-generation.md](bidirectional-multiscale-generation.md) | Externally supplied proposal: multiscale diffusion over semantic fields, author-extensible generators with semantic boundary contracts, fine-to-coarse constraint feedback (multigrid analogy), staged training, industrial-site prototype |
 | [sensing-properties-and-lod.md](sensing-properties-and-lod.md) | Cross-cutting LOD ladder; acoustic, camera and vulnerability properties generators must emit; kernel implications |
 
 ## Key findings

@@ -110,6 +110,8 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 - [infrastructure.md](research/environment-generation/infrastructure.md) — Physical infrastructure
 - [interiors.md](research/environment-generation/interiors.md) — Interiors and floor plans
 - [ml-generation.md](research/environment-generation/ml-generation.md) — ML-based environment generation (state as of late 2026): a skeptical review
+- [learned-tile-generation.md](research/environment-generation/learned-tile-generation.md) — Evaluation of a learned multi-pass tile generator: training signal, sliceability by content class (field/object/network), boundary ports, determinism; recommends learned semantic refinement over learned tile selection
+- [bidirectional-multiscale-generation.md](research/environment-generation/bidirectional-multiscale-generation.md) — Architecture proposal: multiscale diffusion over semantic fields, author-extensible procedural generators with boundary contracts, and fine-to-coarse constraint feedback; staged training and prototype plan
 - [real-world-data-sources.md](research/environment-generation/real-world-data-sources.md) — Real-world data ingestion and procedural fill-in
 - [road-networks.md](research/environment-generation/road-networks.md) — Road networks, junctions, rail, and transport structures
 - [sensing-properties-and-lod.md](research/environment-generation/sensing-properties-and-lod.md) — Cross-cutting: LOD ladders and sensing-relevant properties
