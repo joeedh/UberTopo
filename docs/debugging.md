@@ -645,8 +645,8 @@ Entry format:
 
 ## `TouchingShell` for a solid that is flush with a ring around it
 
-- **Cause:** fans of faces with holes in the nesting test. Fixed by plan 2026-11-24-bvh, W4a (see
-  its entry here once merged). `test_csg_output` avoids the case until then.
+- **Cause:** fans of faces with holes in the nesting test. Fixed by plan 2026-11-24-bvh, W4a: see
+  "`TouchingShell` although the shells don't touch". `test_csg_output` checks the flush case.
 
 ## `classify_face` accepts a planar face whose loops cross
 

@@ -369,12 +369,12 @@ void test_cases()
       UT_CHECK(!f.reversed && f.solid[0] == kVoid && f.solid[1] == kVoid);
     }
   }
-  {
-    /* nested and torus-shaped: regions. (Flush with the ring, build_regions says
-     * TouchingShell until plan 2026-11-24-bvh's W4a is merged.) */
+  for (const int z : {1, 0}) {
+    /* nested and torus-shaped: regions; inside the ring's height, and flush
+     * with it (TouchingShell before plan 2026-11-24-bvh's W4a) */
     Case c;
     const uint32_t ring = c.op(Op::Difference, {c.box({0, 0, 0}, {20, 20, 4}, c.wall), c.box({5, 5, -1}, {15, 15, 5}, c.wall)});
-    c.op(Op::Union, {ring, c.box({8, 8, 1}, {12, 12, 3}, c.stone)});
+    c.op(Op::Union, {ring, c.box({8, 8, z}, {12, 12, 4 - z}, c.stone)});
     UT_CHECK(c.run() == CsgCode::Ok && c.counts(24, 36, 16, 3));
   }
   {

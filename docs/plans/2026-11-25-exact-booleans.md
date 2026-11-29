@@ -1,6 +1,6 @@
 # Plan: exact Booleans with a CSG tree (P5)
 
-Status: **v3**, after two reviews (§9). S1 to S4, S6 and S7 implemented (S5 waits for the BVH plan); S2c's results and decision are in §7.1.
+Status: **v3**, after two reviews (§9). S1 to S4, S6 and S7 implemented (S5 not started; the BVH plan it waited for is merged); S2c's results and decision are in §7.1.
 
 Phase P5 of [06](../design/core-data-model/06-modules-litestl-and-phasing.md). Background:
 [booleans-and-operations](../research/cad-kernels/booleans-and-operations.md) §1,
@@ -464,10 +464,12 @@ quantum shifts). Failures per 3000, at shifts 0 / 1 / 2 / 3 / 4:
 
 - `build_regions` says `TouchingShell` for a solid that is flush with a face with a hole around
   it (a pillar in a courtyard, level with the ring). Plan 2026-11-24-bvh fixes it (W4a); until
-  that is merged the result is `RoundingFailed` / `Regions`.
+  that is merged the result is `RoundingFailed` / `Regions`. Merged 2026-11-28; `test_csg_output`
+  checks the case.
 
 **With the BVH branch:** everything up to S4 is new files on committed `topo` interfaces
-(`face_triangles` until `FaceTess` is on master). S5 waits for it.
+(`face_triangles` until `FaceTess` is on master). S5 waits for it. The BVH branch was
+merged on 2026-11-28, so `FaceTess` and the face BVH are now available to S5.
 
 ### 7.3 Results of S3
 
