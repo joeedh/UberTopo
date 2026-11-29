@@ -56,7 +56,7 @@
 - ditches, berms and benches in the cross-section; a cut or fill too high for a slope, which
   needs a wall, bridge or tunnel.
 
-## 2. Decisions (proposed DEC-023)
+## 2. Decisions (proposed DEC-024)
 
 Decisions marked **(owner)** were confirmed by the owner on 2026-11-29.
 
@@ -602,7 +602,7 @@ written for `road3` only (`SurfaceKind` refuses any other surface, and `face_lin
 - **W4 — daylighting:** `daylight.h`, its tests, and `build_daylight`.
 - **W5 — the acceptance generator** and its build, validation and query checks.
 - **W6 — edits, freeze, I/O and determinism** on the acceptance case.
-- **W7:** benches, the mutation run, DEC-023 and the docs:
+- **W7:** benches, the mutation run, DEC-024 and the docs:
   - 05, 07 §18, 06's P4 row;
   - `docs/debugging.md`;
   - the index.
@@ -825,3 +825,32 @@ P4b's road case, but its T(f) holds about 1.3·10⁵ interior points.
 The proof: with `hash_body` temporarily hashing the store over its first 9 pools, all three
 passed on their old values. The temporary change was then reverted, and the old values are
 recorded beside the new ones.
+
+### W2a, W2b (2026-11-29)
+
+- **W2a:** the validator's road3-only parts moved onto two hooks, with no change in
+  results (every golden and validation count held):
+  - `SurfaceEval::piece_border(j)`: road3's borders. A kind without borders has one
+    piece;
+  - `SurfaceKindOps::structural_edge`: road3's border recognition, moved from the
+    validator into the kind.
+  - `SurfaceKind` now follows the store's accept rule for `.f.surface`.
+  - `implicit_pcurves()` is declared, and its validator use lands in W2e.
+  - The same commit fixes a race in `test_edit_bvh` that showed under load
+    (`docs/debugging.md`).
+- **W2b:** `.e.tol` and `.g.max_edge_tol`, as D3:
+  - the checks and the propagation rules;
+  - `set_edge_tol` (`OpKind::SetEdgeTol`);
+  - formats 3 and 4 read through `Format4EdgeSchema` and `Format4GlobalSchema`, then
+    migrate;
+  - the topology hash leaves out both new columns. It still sees the groups' builtin
+    counts, so it moves.
+  - Goldens re-pinned with the reason: content goldens, and `test_topo_determinism`'s
+    topology golden. The structure goldens, which leave geometry columns out, didn't
+    move.
+  - The vertex-tolerance helper is `vertex_edge_tol` in `validate.h`.
+- **Rebased** onto master `415cc42`. DEC-023 is taken there (face BVHs in a coredcc
+  scene), so this plan's decision record is DEC-024.
+- **Still in W2:** the `drape3` and `slope3` kinds; heightfield and slope3 faces in the
+  validator and editor (implicit pcurves, `HeightfieldFace`, `SurfaceGap`, accept
+  rules); the `coedge_pcurve` helper.
