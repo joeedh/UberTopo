@@ -847,6 +847,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     (D2).
   - **Precedence between overlapping bodies** is provided by the client.
   - **`FaceGrid` is kept.** Whether the tree replaces it is decided later.
+- **Merged to master on 2026-11-28.**
 - **Implemented so far:** plan W0–W9 (Stage A), then all of Stage B (W10a, W10, W11a, W11b): the tree is cut into treelets of at most 96 blocks under a top tree (`spatial/treelets.h`), `FaceBvh::update` rebuilds only the treelets that the changed faces touch, and the editor keeps the tree by its row marks and hands out copies (`Editor::face_bvh()`). **D2 decided (owner, 2026-11-26): build Stage B,** as incremental rebuilding is wanted; detailed in `plans/2026-11-26-bvh-stage-b.md`. `FaceTess` (`topo/face_tess.h`) is the only producer
   of `T(f)`; `geom/segment_tri.h` has crossings without degenerate cases; region building
   and container checks use `add_face_volume`, `SideWinding` and `point_on_face`. Outside
@@ -897,7 +898,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 - **The CSG tree is the stored model** (owner's request). Solids are derived, and never operands.
 - **Names** are made of source elements, and sorted by ID before hashing, so the order of children
   matters at coincidences only. Regions are named by labels.
-- **Open:** S5 (speed) waits for the face BVH, and the comparison with Manifold or CGAL (OI-BOOL-1) is put off
+- **Open:** S5 (speed), for which the face BVH is now on master, and the comparison with Manifold or CGAL (OI-BOOL-1) is put off
   (owner, 2026-11-25).
 
 ---

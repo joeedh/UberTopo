@@ -2,7 +2,7 @@
 
 - **Status:** S1 to S4 of the [plan](../../plans/2026-11-25-exact-booleans.md), and S7
   ([repair after rounding](../../plans/2026-11-25-boolean-repair.md)), implemented 2026-11-25.
-  Open: S5 (speed; waits for the face BVH).
+  Open: S5 (speed). The face BVH it was waiting for is on master since 2026-11-28.
 - **Scope:** the API and the contracts of `source/ubertopo/csg/`. Why it is so, proofs and
   measurements are in the plan.
 - **Decision:** DEC-022.
@@ -76,7 +76,5 @@
 - **Rounding can fail for good,** because repair has no proof that it ends. Of 5711 evaluations that
   needed it, one was left (random slivers at 1 mm). Piles of thin solids of several labels on a grid of
   some 100 quanta: 4 of 840. Buildings at 2^-13 m never needed it in 45 000 evaluations.
-- **A solid that is flush with a ring around it** is refused by `build_regions` until plan
-  2026-11-24-bvh is merged (plan §7.2, §7.5).
 - **Speed:** every pair of boxes is tried, on one thread. A building of 150 faces takes about 10 ms.
 - **Not done:** applying a result to an existing complex, incremental evaluation, corner columns.

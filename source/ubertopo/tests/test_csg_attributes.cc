@@ -726,8 +726,8 @@ void test_diff_random()
 {
   SplitMix64 r(82);
   uint32_t moved_faces = 0, gone = 0, kept = 0, skipped = 0;
-  /* A pillar that is flush with a ring around it: build_regions refuses it
-   * until plan 2026-11-24-bvh's W4a is merged. (None is skipped with it.) */
+  /* A pillar that is flush with a ring around it: build_regions refused it
+   * before plan 2026-11-24-bvh's W4a. None may be refused now. */
   auto refused = [&](const World &w) {
     LComplex k;
     BoolReport rep;
@@ -768,7 +768,7 @@ void test_diff_random()
     }
   }
   printf("diff: %u moved, %u gone, %u skipped, %u kept\n", moved_faces, gone, skipped, kept);
-  UT_CHECK(moved_faces > 200 && gone > 300 && kept > 3000 && skipped < 80);
+  UT_CHECK(moved_faces > 200 && gone > 300 && kept > 3000 && skipped == 0);
 }
 
 } // namespace

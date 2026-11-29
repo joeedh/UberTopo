@@ -527,6 +527,9 @@ one face there), `faces parallel` (two kept coplanar faces don't overlap).
   `TouchingShell`, 5 `NestingDegenerate`); with it none, and all `test_csg_*` pass. Until then
   `test_diff_random` skips such cases, and counts them.
 
+**Merged** on 2026-11-28: `csg/input.cc` takes T(f) from `FaceTess`, `test_csg_output` checks the
+pillar flush with its ring, and `test_diff_random` requires that no case is refused.
+
 ## 8. Open
 
 - **OI-BOOL-1:** the exit criterion in 06 names Manifold and CGAL Nef as oracles. The
