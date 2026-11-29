@@ -19,11 +19,10 @@
 #include <utility>
 #include <vector>
 
-#include "ubertopo/curves/alignment.h"
-#include "ubertopo/curves/offset.h"
 #include "ubertopo/curves/pcurve.h"
-#include "ubertopo/curves/road.h"
+#include "ubertopo/curves/surface.h"
 #include "ubertopo/topo/curve_geom.h"
+#include "ubertopo/topo/geom_store.h"
 #include "ubertopo/topo/radial.h"
 #include "ubertopo/topo/validate.h"
 
@@ -229,11 +228,12 @@ template <geom::CoordType C> struct FaceCheck {
     return ok;
   }
 
-  /* 2. whether the pcurve lies in road3 link j over its range, within eps:
-   * enclosures of the link's borders over subranges, bisected */
-  bool in_link(const curves::Road3 &d, const PRec &r, int j, double eps) const
+  /* 2. whether the pcurve lies in piece j (between borders j and j + 1)
+   * over its range, within eps: enclosures of the piece's borders over
+   * subranges, bisected */
+  bool in_link(const curves::SurfaceEval &ev, const PRec &r, int j, double eps) const
   {
-    const curves::Fn1D &lo_b = d.borders[j], &hi_b = d.borders[j + 1];
+    const curves::Fn1D &lo_b = *ev.piece_border(j), &hi_b = *ev.piece_border(j + 1);
     const double ulo = lo_b.lo(), uhi = lo_b.hi();
     std::vector<std::pair<double, double>> todo = {{r.lo(), r.hi()}};
     int n = 1;
@@ -261,16 +261,20 @@ template <geom::CoordType C> struct FaceCheck {
     return true;
   }
 
-  /* the face's link: one bit per candidate, intersected over the pcurves */
-  int face_link(const curves::Road3 &d, const std::vector<PRec> &recs, double eps) const
+  /* the face's piece: one bit per candidate, intersected over the pcurves.
+   * A kind without piece borders has one piece. */
+  int face_link(const curves::SurfaceEval &ev, const std::vector<PRec> &recs, double eps) const
   {
-    const int m = d.links();
+    if (!ev.piece_border(0)) {
+      return ev.piece_count() == 1 ? 0 : -1;
+    }
+    const int m = ev.piece_count();
     uint64_t mask = m >= 64 ? ~uint64_t(0) : (uint64_t(1) << m) - 1;
     for (const PRec &r : recs) {
       uint64_t mr = 0;
       int border = -1;
       for (int j = 0; r.g && j <= m; j++) {
-        if (d.borders[j].equal(r.g->f)) {
+        if (ev.piece_border(j)->equal(r.g->f)) {
           border = j;
           break;
         }
@@ -286,7 +290,7 @@ template <geom::CoordType C> struct FaceCheck {
       }
       else {
         for (int j = 0; j < m; j++) {
-          if ((mask >> j & 1) && in_link(d, r, j, eps)) {
+          if ((mask >> j & 1) && in_link(ev, r, j, eps)) {
             mr |= uint64_t(1) << j;
           }
         }
@@ -323,35 +327,15 @@ template <geom::CoordType C> struct FaceCheck {
     return true;
   }
 
-  /* 4a. the structural pass (§4.2): a road border's own carrier and pcurve */
-  bool structural(const curves::Road3 &d, const PRec &r, int link) const
+  /* 4a. the structural pass (§4.2): an edge the surface's kind places on it
+   * by construction (road3: a border's own carrier and pcurve) */
+  bool structural(const curves::SurfaceKindOps &ops, attr::PoolRef sr, const PRec &r, int link) const
   {
-    using namespace curves;
-    if (!r.curved || !r.g) {
+    if (!r.curved) {
       return false;
     }
     const attr::PoolRef cr = k.edges.template get<".e.curve">()[r.e.i];
-    const Alignment3 *a = kind_of(cr) == &alignment3_kind() ? st.try_get<Alignment3Pool>(cr) : nullptr;
-    if (!a) {
-      return false;
-    }
-    bool horiz = false;
-    if (a->horizontal == d.reference) {
-      horiz = r.g->f.is_zero();
-    }
-    else if (kind_of(a->horizontal) == &offset2_kind()) {
-      const Offset2 *o = st.try_get<Offset2Pool>(a->horizontal);
-      horiz = o && o->base == d.reference && o->w.equal(r.g->f);
-    }
-    if (!horiz) {
-      return false;
-    }
-    for (int j = link; j <= link + 1; j++) {
-      if (d.borders[j].equal(r.g->f) && d.heights[j].equal(a->z)) {
-        return true;
-      }
-    }
-    return false;
+    return ops.structural_edge(st, sr, cr, r.g ? &r.g->f : nullptr, link);
   }
 
   /* 4b. the general pass: D = C - S(gamma), max |D| on [a, b] bounded by
@@ -528,9 +512,9 @@ void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const Validat
       return;
     }
     const auto ev = curves::surface(k.geom, sr);
-    const curves::Road3 *d = curves::kind_of(sr) == &curves::road3_kind() ? k.geom.template try_get<curves::Road3Pool>(sr)
-                                                                          : nullptr;
-    if (!ev || !d) {
+    const curves::SurfaceKindOps *ops = curves::surface_kind_of(k.geom, sr);
+    const attr::RefSite site{attr::RefSite::Column, kRootFaces, attr::TypedGroup<FaceSchema>::slot<".f.surface">()};
+    if (!ev || !ops || !accept_geom_ref(k.geom, site, sr)) {
       rep.add(VC::SurfaceKind, ElemKind::Face, fi);
       return;
     }
@@ -544,7 +528,7 @@ void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const Validat
     }
     /* |S_t| >= |N| = 1 on road3, so a distance tolerance bounds the v offset */
     const double eps = curves::up(fc.curve_tol + ev->eval_error() + pe);
-    const int link = fc.face_link(*d, recs, eps);
+    const int link = fc.face_link(*ev, recs, eps);
     if (link < 0) {
       rep.add(VC::SurfaceLink, ElemKind::Face, fi);
       return;
@@ -560,7 +544,7 @@ void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const Validat
       return;
     }
     for (const PRec &r : recs) {
-      if (!fc.structural(*d, r, link) && !fc.deviation_ok(r, *ev, link)) {
+      if (!fc.structural(*ops, sr, r, link) && !fc.deviation_ok(r, *ev, link)) {
         rep.add(VC::PcurveDeviation, ElemKind::Coedge, r.c.i);
         ok = false;
       }

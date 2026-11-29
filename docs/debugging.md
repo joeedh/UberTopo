@@ -882,3 +882,13 @@ Entry format:
   not be scheduled in time. On an idle machine it gets 170 to 450 rounds.
 - **Technique:** rerun the test alone on an idle machine before suspecting the BVH or the
   editor. Seen 2026-11-29 while a Debug build ran alongside the tests.
+## A test that needs another thread to have run fails only under load
+
+- **Symptom:** `test_edit_bvh` failed at its "queried on another thread" check under
+  `ctest -j8` while another preset was building, and passed when run alone.
+- **Cause:** the check asserted `rounds > 0`, the number of query rounds a worker thread
+  completed while the main thread made 60 edits. On a loaded machine the edits finished
+  before the worker was scheduled, so `stop` was set before its first round.
+- **Fix / technique:** don't assert that a concurrent thread made progress within a
+  fixed amount of work on another thread. Wait for the progress the check needs (here,
+  one round) before stopping it.

@@ -227,6 +227,10 @@ template <geom::CoordType C> void test_copies()
     random_edit<C>(ed, r, city.next_id);
     ed.face_bvh();
   }
+  /* under load the edits can finish before the thread's first round */
+  while (rounds.load() == 0) {
+    std::this_thread::yield();
+  }
   stop = true;
   th.join();
   printf("  copies: %d rounds on another thread, %d differ\n", rounds.load(), tbad.load());

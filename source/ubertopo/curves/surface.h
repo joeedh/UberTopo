@@ -67,6 +67,14 @@ public:
   {
     return deriv_bound(box, i, j);
   }
+  /** For a kind whose pieces are strips between borders v = b_j(u) (road3:
+   * piece j lies between borders j and j + 1, j <= piece_count()), border
+   * j; null for a kind without such borders. The validator decides which
+   * piece holds a face from these (plan P4c §5.6). */
+  virtual const Fn1D *piece_border(int) const
+  {
+    return nullptr;
+  }
 };
 
 class SurfaceKindOps : public KindOps {
@@ -83,6 +91,20 @@ public:
   virtual bool valid(const attr::PoolStore &s, attr::PoolRef r) const = 0;
   /** The evaluator (null if r isn't valid or the kind has none yet). */
   virtual util::UniquePtr<SurfaceEval> make_surface(const attr::PoolStore &s, attr::PoolRef r) const = 0;
+  /** True if the kind's parameters are the frame's xy, so a coedge's pcurve
+   * is its edge's own xy projection and coedges store none (plan P4c D4). */
+  virtual bool implicit_pcurves() const
+  {
+    return false;
+  }
+  /** True if an edge with 3D carrier @p carrier lies on surface @p surface
+   * by construction (no certified check needed): road3's borders, for
+   * instance. @p graph is the coedge's pcurve when it is a graph2 (t = f(s)),
+   * else null; @p piece the face's piece. */
+  virtual bool structural_edge(const attr::PoolStore &, attr::PoolRef, attr::PoolRef, const Fn1D *, int) const
+  {
+    return false;
+  }
 };
 
 /** The kind of a live, valid surface entry (null otherwise). */

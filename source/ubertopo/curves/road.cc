@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ubertopo/curves/alignment.h"
 #include "ubertopo/curves/cesaro.h"
 #include "ubertopo/curves/offset.h"
 
@@ -185,6 +186,10 @@ public:
   int piece_count() const override
   {
     return d_.links();
+  }
+  const Fn1D *piece_border(int j) const override
+  {
+    return j >= 0 && j < d_.borders.size() ? &d_.borders[j] : nullptr;
   }
   int piece_at(double u, double v, Side su, Side sv) const override
   {
@@ -470,6 +475,40 @@ public:
       return {};
     }
     return util::UniquePtr<SurfaceEval>(litestl::alloc::New<Road3View>("curves::Road3View", c, d));
+  }
+  /* a border's own carrier: alignment3(reference or offset2(reference, b_j),
+   * Z_j), with the coedge's pcurve t = b_j, for j = piece or piece + 1 */
+  bool structural_edge(const attr::PoolStore &s,
+                       attr::PoolRef surface,
+                       attr::PoolRef carrier,
+                       const Fn1D *graph,
+                       int piece) const override
+  {
+    const Road3 *d = s.try_get<Road3Pool>(surface);
+    if (!d || !graph || piece < 0 || piece + 1 >= d->borders.size()) {
+      return false;
+    }
+    const Alignment3 *a = kind_of(carrier) == &alignment3_kind() ? s.try_get<Alignment3Pool>(carrier) : nullptr;
+    if (!a) {
+      return false;
+    }
+    bool horiz = false;
+    if (a->horizontal == d->reference) {
+      horiz = graph->is_zero();
+    }
+    else if (kind_of(a->horizontal) == &offset2_kind()) {
+      const Offset2 *o = s.try_get<Offset2Pool>(a->horizontal);
+      horiz = o && o->base == d->reference && o->w.equal(*graph);
+    }
+    if (!horiz) {
+      return false;
+    }
+    for (int j = piece; j <= piece + 1; j++) {
+      if (d->borders[j].equal(*graph) && d->heights[j].equal(a->z)) {
+        return true;
+      }
+    }
+    return false;
   }
 };
 
