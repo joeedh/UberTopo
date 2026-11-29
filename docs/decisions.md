@@ -895,6 +895,47 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ---
 
+## DEC-023 — Face BVHs in a coredcc scene: one `AnyBvhSource` primitive per tree
+
+- **Date:** 2026-11-29. Builds on DEC-020. The coredcc side is in coredcc's
+  `docs/embedding.md`, "UberTopo face BVHs".
+- **Owner decision:** UberTopo's `FaceBvh` is a specialized tree that works alongside coredcc's
+  generic `bvh/`. It does not replace or duplicate it. A scene object may own several face
+  trees, so it gives coredcc an `AnyBvhSource` (`coredcc/bvh/any_source.h`) with one primitive
+  per tree.
+- **Division of work:**
+  - **coredcc does the broad phase.** The object's `AnyBvh` holds one box per tree. Its queries
+    return candidate tree indices, never faces.
+  - **UberTopo does the exact query.** The object's `Spatial` capability
+    (`coredcc/scene/capabilities.h`) runs `topo/query/` on each candidate tree and reports
+    faces. No fan triangles are shown to coredcc as a tessellation (DEC-020 D4).
+  - coredcc's `SceneBvh` stays the scene-level tree. UberTopo doesn't build one of its own
+    for coredcc scenes. Tile hand-off (bvh plan §4.9) is unaffected.
+- **Rules for the adapter:**
+  - **Frame.** A primitive's bounds are in the object's local frame, which is the complex's
+    tile-local metres. The tile origin (`TileFrame::origin`) goes in the object's transform,
+    so bounds stay small and precise.
+  - **Lattice trees** store raw lattice values (`BlockScalar`). Convert them with
+    `TileFrame::to_local`, which is exact because the quantum is a power of two.
+  - **Empty trees.** `FaceBvh::lo()`/`hi()` return zeros for an empty tree
+    (`topo/face_bvh.h:145`). The adapter must report min above max instead, so that coredcc
+    leaves the tree out rather than adding a point box at the origin.
+  - **Updates.** Take the tree from `Editor::face_bvh()`, which flushes the editor's marks and
+    returns a copy that later edits don't change. If a tree's bounds changed, call
+    `AnyBvh::refit(rt, src, i, 1)`. Adding or removing a tree changes `size()`, so call
+    `AnyBvh::build`.
+  - **Threading.** coredcc asks the source on the main thread only, and never from a worker.
+    This matches `FaceBvh::current()`, which must be called on one thread.
+- **Open:**
+  - which `Spatial` slots the UberTopo block implements. `localBounds`, `domains` and
+    `closestElements` are required. `pick` and `elementsInRegion` are optional.
+  - how a candidate maps back to a tree when one object holds trees of different coordinate
+    types.
+  - whether a tree should ever be split into several primitives, one per treelet, to give a
+    tighter broad phase.
+
+---
+
 ## Open questions
 
 - ~~Q-A — WASM target~~ → DEC-005 (native N-API in a Chromium shell).
