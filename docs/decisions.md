@@ -219,6 +219,13 @@ runtime from Sculptcore into `litestl/binding/napi/`, generalise the marshalling
 switch Sculptcore to it. That will be its own plan in `docs/plans/`, pressure-tested
 before execution. It touches Sculptcore too, so it needs coordination.
 
+**Update 2026-11-29:** the migration has happened. litestl has an N-API runtime in
+`binding/napi/` (`napi_runtime`, `napi_foreign`; added in `92f7afd`, 2026-11-19), and
+coredcc builds its `coredcc.node` addon on it. The Sculptcore survey above records what
+was true on 2026-11-17. Whether UberTopo builds its own addon or one combined with
+coredcc's is undecided (coredcc allows one addon per process; see its `docs/embedding.md`,
+"Node and NW.js").
+
 ---
 
 ## DEC-006 — Follow Sculptcore: NW.js, defer the N-API migration and Python; SoA B-rep modelled on Sculptcore
