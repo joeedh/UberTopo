@@ -103,6 +103,21 @@ using LegacyGlobalSchema = Schema<AllowsProjectable>;
 /* format 3's global group: no .g.skeleton_tol (plan P4b §2) */
 using Format3GlobalSchema = Schema<AllowsProjectable, CurveTol>;
 
+/* formats 3 and 4: edges without .e.tol, format 4's global group without
+ * .g.max_edge_tol (plan P4c §5.8) */
+using Format4EdgeSchema = Schema<Link2<".e.vs">,
+                                 Link4<".e.disk">,
+                                 Link<".e.c">,
+                                 Container<".e.container">,
+                                 ContainerHintId<".e.container_hint">,
+                                 Geom<".e.curve">,
+                                 EdgeRange,
+                                 Flags8<".e.geom_flags">,
+                                 Id,
+                                 Gen,
+                                 Live>;
+using Format4GlobalSchema = Schema<AllowsProjectable, CurveTol, SkeletonTol>;
+
 struct LegacyGroups {
   attr::TypedGroup<LegacyEdgeSchema> edges;
   attr::TypedGroup<LegacyCoedgeSchema> coedges;

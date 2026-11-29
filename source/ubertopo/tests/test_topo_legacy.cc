@@ -4,6 +4,7 @@
  * they write back as format 3 and round-trip; corrupted streams and legacy
  * geometry refs other than NONE are refused. */
 
+#include <bit>
 #include <cstdio>
 #include <cstring>
 #include <string_view>
@@ -198,8 +199,8 @@ template <geom::CoordType C> void one_f3(const test::LegacyFixture &f)
 }
 
 /* Format 4 (plan P4c W0, §5.8): streams written by the P4b code read into
- * format-5 complexes with the same structure, topology hash and validation
- * result; the content hash differs (the store's pool count); they write back
+ * format-5 complexes with the same structure and validation result; .e.tol
+ * and .g.max_edge_tol take their defaults; they write back
  * as format 5 and round-trip; a wrong trailing hash, a hash over all of
  * today's pools, and a flipped byte are refused. */
 template <geom::CoordType C> void one_f4(const test::LegacyFixture &f)
@@ -218,12 +219,16 @@ template <geom::CoordType C> void one_f4(const test::LegacyFixture &f)
   UT_CHECK(validate(k, ValidateLevel::Combinatorial).total == f.combinatorial_issues);
   UT_CHECK(validate(k, ValidateLevel::Global).total == f.global_issues);
   UT_CHECK(k.frozen());
-  /* registering kinds moves the content hash (the pool count), not the
-   * topology hash */
+  /* the old hashes are not the new ones: the pool count, and the edge and
+   * global groups (.e.tol, .g.max_edge_tol) differ */
   const auto ch = content_hash(k);
   UT_CHECK(!(ch.lo == f.content_lo && ch.hi == f.content_hi));
   const auto th = topology_hash(k);
-  UT_CHECK(th.lo == f.topology_lo && th.hi == f.topology_hi);
+  UT_CHECK(!(th.lo == f.topology_lo && th.hi == f.topology_hi));
+  UT_CHECK(k.global.template get<".g.max_edge_tol">()[0] == 0x1p-4);
+  for (uint32_t e = 0; e < k.edges.capacity(); e++) {
+    UT_CHECK(std::bit_cast<uint64_t>(k.edges.template get<".e.tol">()[e]) == 0);
+  }
   const std::vector<uint8_t> b5 = bytes_of(k);
   UT_CHECK(b5[4] == kComplexFormat && kComplexFormat == 5);
   Complex<C> back;

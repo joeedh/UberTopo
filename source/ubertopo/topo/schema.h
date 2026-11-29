@@ -106,6 +106,27 @@ struct SkeletonTol : AttrDef<".g.skeleton_tol", attr::Column<double>, ColumnFlag
   }
 };
 
+/** An edge's own tolerance (plan P4c D3), in frame units: every check of the
+ * edge adds it (the endpoint rule, PcurveVertex, PcurveDeviation, the
+ * heightfield checks), and a check at a vertex adds the largest of its
+ * edges'. 0 for structural geometry; an intersection curve (a daylight line)
+ * carries the gap that was certified for it. */
+struct EdgeTol : AttrDef<".e.tol", attr::Column<double>, ColumnFlags::Topo> {
+  static double default_value()
+  {
+    return 0;
+  }
+};
+
+/** The largest .e.tol the validator accepts (plan P4c D3), in frame units:
+ * Lattice generators must set it (OI-P4b-5). */
+struct MaxEdgeTol : AttrDef<".g.max_edge_tol", attr::Column<double>, ColumnFlags::Topo> {
+  static double default_value()
+  {
+    return 0x1p-4;
+  }
+};
+
 using Id = AttrDef<".id", attr::Column<ident::PersistentId>, ColumnFlags::Topo>;
 using Gen = AttrDef<".gen", attr::Column<uint32_t>, ColumnFlags::Topo>;
 using Live = AttrDef<".live", attr::BoolColumn, ColumnFlags::Topo>;
@@ -130,6 +151,7 @@ using EdgeSchema = Schema<Link2<".e.vs">,
                           Geom<".e.curve">,
                           EdgeRange,
                           Flags8<".e.geom_flags">,
+                          EdgeTol,
                           Id,
                           Gen,
                           Live>;
@@ -171,7 +193,7 @@ using RegionSchema = Schema<Link<".r.shell">, Flags8<".r.flags">, Id, Gen, Live>
  * complex was built with the projectable-faces opt-in (amendment A1); the
  * validator rejects projected faces without it. */
 using AllowsProjectable = AttrDef<".g.allows_projectable", attr::BoolColumn, ColumnFlags::Topo>;
-using GlobalSchema = Schema<AllowsProjectable, CurveTol, SkeletonTol>;
+using GlobalSchema = Schema<AllowsProjectable, CurveTol, SkeletonTol, MaxEdgeTol>;
 
 /** Registers every UberTopo column type with litestl's registry (needed
  * before reading a stream in a process that hasn't created such columns). */

@@ -19,7 +19,9 @@ void validate_curves(const Complex<C> &k, ValidationReport &rep, const ValidateF
   const auto &curve = k.edges.template get<".e.curve">();
   const auto &range = k.edges.template get<".e.range">();
   const auto &gflags = k.edges.template get<".e.geom_flags">();
+  const auto &etol = k.edges.template get<".e.tol">();
   const double curve_tol = k.global.template get<".g.curve_tol">()[0];
+  const double max_tol = k.global.template get<".g.max_edge_tol">()[0];
 
   auto edge = [&](uint32_t e) {
     if (!k.edges.live(e)) {
@@ -28,6 +30,9 @@ void validate_curves(const Complex<C> &k, ValidationReport &rep, const ValidateF
     const EdgeRef er(e);
     if (gflags[e] != 0) {
       rep.add(VC::GeometryUnsupported, ElemKind::Edge, e);
+    }
+    if (!(etol[e] >= 0 && etol[e] <= max_tol)) {
+      rep.add(VC::EdgeTol, ElemKind::Edge, e); /* also NaN */
     }
     const attr::PoolRef r = curve[e];
     const double t0 = range[e][0], t1 = range[e][1];
@@ -45,8 +50,10 @@ void validate_curves(const Complex<C> &k, ValidationReport &rep, const ValidateF
     }
     const auto vs = k.edge_verts(er);
     const bool up = t0 < t1;
-    if (!on_carrier<C>(*c, t0, k.pos(vs[0]), curve_tol, up ? curves::Side::Above : curves::Side::Below) ||
-        !on_carrier<C>(*c, t1, k.pos(vs[1]), curve_tol, up ? curves::Side::Below : curves::Side::Above))
+    /* each end's tolerance adds the largest .e.tol at that vertex (D3) */
+    const double tol0 = curve_tol + vertex_edge_tol(k, vs[0]), tol1 = curve_tol + vertex_edge_tol(k, vs[1]);
+    if (!on_carrier<C>(*c, t0, k.pos(vs[0]), tol0, up ? curves::Side::Above : curves::Side::Below) ||
+        !on_carrier<C>(*c, t1, k.pos(vs[1]), tol1, up ? curves::Side::Below : curves::Side::Above))
     {
       rep.add(VC::CurveEndpoint, ElemKind::Edge, e);
     }

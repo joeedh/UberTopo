@@ -34,10 +34,12 @@ inline constexpr uint32_t kComplexMagic = 0x58435455u; /* "UTCX" little-endian *
  * floors), PoolRef Geom columns, .e.range, .e.geom_flags, .g.curve_tol.
  * 4: P4b, the pcurve and surface kinds appended to the store (the stored
  * hash covers the pool count) and .g.skeleton_tol.
- * 5: P4c, the heightfield kind appended to the store.
+ * 5: P4c, the heightfield kind appended to the store, .e.tol and
+ * .g.max_edge_tol.
  * Formats 1 and 2 are read by io_legacy.cc; format 3 by read() with its own
  * global schema and a hash over the first kFormat3Pools pools; format 4 with
- * a hash over the first kFormat4Pools pools. */
+ * its own global schema and a hash over the first kFormat4Pools pools; both
+ * with an edge schema without .e.tol. */
 inline constexpr uint32_t kComplexFormat = 5;
 /* the store's pools in format 3 (the P4a kinds) and format 4 (with P4b's) */
 inline constexpr uint32_t kFormat3Pools = 6;

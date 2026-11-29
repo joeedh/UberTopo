@@ -98,16 +98,21 @@ template <geom::CoordType C> PersistentId shape_hash(const Complex<C> &k)
  * kFormat4Pools pools the P4b W6 values pass. Those were: Lattice
  * {0x4fa19244ad38d7e4, 0x6e58203a3dbff0e9}, {0xa5b9cd7c66cd53cb,
  * 0x0764de8ea7e76939}; double {0xef26125e17630834, 0xda2e27803105821f},
- * {0xb1593a8a3b173e70, 0xb2acc08bad884e5c}. */
+ * {0xb1593a8a3b173e70, 0xb2acc08bad884e5c}.
+ * Re-pinned for P4c W2b: the edge and global groups gained .e.tol and
+ * .g.max_edge_tol; the coordinate-free shape hash is unchanged. W1 values:
+ * Lattice {0xe5e3953b5e9e3082, 0x63c28037c321f96d}, {0x897e36d1e8c3ae23,
+ * 0x79cf44aa17cb07e1}; double {0x072dc712fb5692d1, 0xfa70fb63fdb7defe},
+ * {0x54197b36a54ab7d7, 0x67c580931726925b}. */
 template <geom::CoordType C> void pinned(PersistentId &terrain, PersistentId &road)
 {
   if constexpr (std::is_same_v<C, geom::Lattice>) {
-    terrain = test::pid(0xe5e3953b5e9e3082ull, 0x63c28037c321f96dull);
-    road = test::pid(0x897e36d1e8c3ae23ull, 0x79cf44aa17cb07e1ull);
+    terrain = test::pid(0x1f56bf73211df734ull, 0xada91bbd8774b81aull);
+    road = test::pid(0xf5a460b4f33e6d9aull, 0xfc9e92350d2df225ull);
   }
   else {
-    terrain = test::pid(0x072dc712fb5692d1ull, 0xfa70fb63fdb7defeull);
-    road = test::pid(0x54197b36a54ab7d7ull, 0x67c580931726925bull);
+    terrain = test::pid(0xe736f3d718154d00ull, 0x2719469e74a6d00dull);
+    road = test::pid(0x1650477a87e8f0f7ull, 0x4481e73e0c565c91ull);
   }
 }
 

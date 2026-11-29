@@ -56,6 +56,7 @@ UT_REMAP(ContainerHintId<".e.container_hint">, None)
 UT_REMAP(Geom<".e.curve">, None)
 UT_REMAP(EdgeRange, None)
 UT_REMAP(Flags8<".e.geom_flags">, None)
+UT_REMAP(EdgeTol, None)
 /* coedge */
 UT_REMAP(Link<".c.e">, Edge)
 UT_REMAP(Link<".c.v">, Vertex)
@@ -91,6 +92,7 @@ UT_REMAP(Flags8<".r.flags">, None)
 UT_REMAP(AllowsProjectable, None)
 UT_REMAP(CurveTol, None)
 UT_REMAP(SkeletonTol, None)
+UT_REMAP(MaxEdgeTol, None)
 #undef UT_REMAP
 
 template <typename S> struct SchemaCovered;

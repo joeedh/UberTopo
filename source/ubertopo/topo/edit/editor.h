@@ -279,6 +279,9 @@ public:
                             std::span<const std::pair<CoedgeRef, litestl::attr::PoolRef>> pcurves = {});
   /** Sets one coedge's pcurve (NONE or live; rules as set_face_surface). */
   EditCode set_coedge_pcurve(CoedgeRef c, litestl::attr::PoolRef ref);
+  /** Sets an edge's own tolerance (plan P4c D3): finite, >= 0, at most
+   * .g.max_edge_tol. */
+  EditCode set_edge_tol(EdgeRef e, double tol);
   /** Frees the store entries that neither the complex, the journal nor
    * @p extra reach. Outside transactions only; a journal invalidated by an
    * outside write is dropped first. */

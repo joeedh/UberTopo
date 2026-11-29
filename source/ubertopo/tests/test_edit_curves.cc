@@ -473,6 +473,73 @@ template <geom::CoordType C> void test_split_resorts_both()
   UT_CHECK(first_issue(ed) == ValidateCode::VertexLink && h(fx.k) == h0 && fx.valid());
 }
 
+/* .e.tol (plan P4c D3): the EdgeTol check, the endpoint rule widened by the
+ * tolerance at a vertex, set_edge_tol with undo and redo, and propagation
+ * through split_edge_at (both halves) and join_edge (the larger) */
+template <geom::CoordType C> void test_edge_tol()
+{
+  Fixture<C> fx;
+  UT_CHECK(fx.box({0, 0, 0}, {256, 256, 256}));
+  fx.k.global.template get<".g.max_edge_tol">().set(0, 8.0);
+  Editor<C> ed(fx.k, &fx.j);
+  const auto etol = [&](EdgeRef e) { return fx.k.edges.template get<".e.tol">()[e.i]; };
+  const double A[3] = {600, 0, 300}, B[3] = {900, 120, 340};
+  const Air<C> w = wire(ed, A, B, 6001);
+  PoolRef arc;
+  double s = 0;
+  EXPECT_EDIT(ed, test::arc_carrier(ed, w.a, w.b, 0.3, &arc, &s), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.set_edge_curve(w.e, arc, 0, s), EditCode::Ok);
+  UT_CHECK(etol(w.e) == 0 && fx.valid());
+
+  /* b moved 4 frame units off the carrier: refused until the edge carries a
+   * tolerance of 6 */
+  const geom::Point<C> pb = fx.k.pos(w.b);
+  const geom::Point<C> moved = fpt<C>(geom::to_double3<C>(pb)[0] + 4, geom::to_double3<C>(pb)[1],
+                                      geom::to_double3<C>(pb)[2]);
+  EXPECT_EDIT(ed, ed.set_position(w.b, moved), EditCode::Invalid);
+  UT_CHECK(first_issue(ed) == ValidateCode::CurveEndpoint);
+  const PersistentId h0 = h(fx.k);
+  EXPECT_EDIT(ed, ed.set_edge_tol(w.e, -1), EditCode::BadArgument);
+  EXPECT_EDIT(ed, ed.set_edge_tol(w.e, 9), EditCode::BadArgument); /* over .g.max_edge_tol */
+  EXPECT_EDIT(ed, ed.set_edge_tol(w.e, NAN), EditCode::BadArgument);
+  UT_CHECK(h(fx.k) == h0);
+  EXPECT_EDIT(ed, ed.set_edge_tol(w.e, 6), EditCode::Ok);
+  UT_CHECK(etol(w.e) == 6 && !(h(fx.k) == h0));
+  EXPECT_EDIT(ed, ed.set_position(w.b, moved), EditCode::Ok);
+  UT_CHECK(fx.valid());
+  /* undo both, redo both */
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(h(fx.k) == h0 && etol(w.e) == 0);
+  EXPECT_EDIT(ed, ed.redo(), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.redo(), EditCode::Ok);
+  UT_CHECK(etol(w.e) == 6 && fx.valid());
+
+  /* split_edge_at: both halves keep 6; then one half at 2 and the join takes 6 */
+  VertRef v;
+  EdgeRef e2;
+  EXPECT_EDIT(ed, ed.split_edge_at(w.e, 0.5 * s, &v, &e2), EditCode::Ok);
+  UT_CHECK(etol(w.e) == 6 && etol(e2) == 6 && fx.valid());
+  const EdgeRef near_a = fx.k.edge_verts(w.e)[0] == w.a || fx.k.edge_verts(w.e)[1] == w.a ? w.e : e2;
+  EXPECT_EDIT(ed, ed.set_edge_tol(near_a, 2), EditCode::Ok);
+  UT_CHECK(fx.valid()); /* b's edge still has 6 */
+  EdgeRef survivor;
+  EXPECT_EDIT(ed, ed.join_edge(v, &survivor), EditCode::Ok);
+  UT_CHECK(etol(survivor) == 6 && fx.valid());
+
+  /* the validator's own check: NaN, negative and over the maximum */
+  {
+    Complex<C> x = fx.k;
+    x.edges.template get<".e.tol">().set(survivor.i, -0.5);
+    UT_CHECK(validate(x, ValidateLevel::Global).count(ValidateCode::EdgeTol) == 1);
+    x.edges.template get<".e.tol">().set(survivor.i, NAN);
+    UT_CHECK(validate(x, ValidateLevel::Global).count(ValidateCode::EdgeTol) == 1);
+    x.edges.template get<".e.tol">().set(survivor.i, 6);
+    x.global.template get<".g.max_edge_tol">().set(0, 5.0);
+    UT_CHECK(validate(x, ValidateLevel::Global).count(ValidateCode::EdgeTol) == 1);
+  }
+}
+
 template <geom::CoordType C> void all()
 {
   test_validate_direct<C>();
@@ -484,6 +551,7 @@ template <geom::CoordType C> void all()
   test_journal_roots<C>();
   test_barrier<C>();
   test_freeze_io<C>();
+  test_edge_tol<C>();
 }
 
 } // namespace

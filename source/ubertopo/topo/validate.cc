@@ -65,6 +65,7 @@ const char *validate_code_name(ValidateCode c)
     UT_VC(PcurveDeviation)
     UT_VC(SurfaceLink)
     UT_VC(SurfaceOrientation)
+    UT_VC(EdgeTol)
 #undef UT_VC
   }
   return "?";

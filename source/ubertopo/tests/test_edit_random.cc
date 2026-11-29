@@ -697,7 +697,12 @@ int main()
         printf("structure golden %llu: {0x%016llxull, 0x%016llxull}\n", (unsigned long long)seed,
                (unsigned long long)sd.lo, (unsigned long long)sd.hi);
       }
-      /* re-pinned for P4c W1: the store gained the heightfield pool (the hash
+      /* re-pinned for P4c W2b: the edge group gained .e.tol and the global
+       * group .g.max_edge_tol (all zero and default here); the structure
+       * goldens below are unchanged. W1 values: {0xb6f4c980a380f2a8,
+       * 0xc74c0cb960b215ef}, {0xb18707c214419018, 0xf619c712ee0a8884},
+       * {0x2571e3b46657f244, 0x12b6b0e11adab11b}.
+       * Re-pinned for P4c W1: the store gained the heightfield pool (the hash
        * covers the pool count). With the store hashed over its first
        * kFormat4Pools pools the P4b values below still pass, and the
        * structure goldens are unchanged, so nothing else changed. P4b W2
@@ -727,9 +732,9 @@ int main()
        * and compact joined the mix (and §3.1: region rebuilds advance the
        * generations of shells and regions that changed). Seeds 2 and 3 end
        * with hinted rooms, so their goldens cover region IDs (DEC-017). */
-      const PersistentId goldens[3] = {PersistentId{0xb6f4c980a380f2a8ull, 0xc74c0cb960b215efull},
-                                       PersistentId{0xb18707c214419018ull, 0xf619c712ee0a8884ull},
-                                       PersistentId{0x2571e3b46657f244ull, 0x12b6b0e11adab11bull}};
+      const PersistentId goldens[3] = {PersistentId{0x078eafcecec5565cull, 0x070bb42220964a5dull},
+                                       PersistentId{0x4ee704c86d9c7d97ull, 0x6cdd3f28469d72deull},
+                                       PersistentId{0xf7c6dec620763d70ull, 0x8b6c439411fd0835ull}};
       UT_CHECK(hd == goldens[seed - 1]);
       /* the structure hash leaves out the geometry columns. Pinned with the
        * format-2 code and unchanged by the P4a W5 store, it showed that W5's

@@ -333,6 +333,7 @@ EditCode Editor<C>::split_impl(
   setE<".e.container_hint">(e2, k_.edges.template get<".e.container_hint">()[e.i]);
   setE<".e.curve">(e2, k_.edges.template get<".e.curve">()[e.i]);
   setE<".e.geom_flags">(e2, k_.edges.template get<".e.geom_flags">()[e.i]);
+  setE<".e.tol">(e2, k_.edges.template get<".e.tol">()[e.i]); /* both halves keep it (plan P4c D3) */
   if (tc) {
     /* the carrier's ranges: (t0, t) and (t, t1) (plan P4a §5.2) */
     const auto rg = k_.edges.template get<".e.range">()[e.i];
@@ -545,6 +546,13 @@ template <geom::CoordType C> EditCode Editor<C>::join_edge(VertRef v, EdgeRef *s
     auto r1 = k_.edges.template get<".e.range">()[e1.i];
     r1[s1] = pb;
     setE<".e.range">(e1, r1);
+  }
+  {
+    /* the joined edge keeps the larger tolerance (plan P4c D3) */
+    const auto &tol = k_.edges.template get<".e.tol">();
+    if (tol[e2.i] > tol[e1.i]) {
+      setE<".e.tol">(e1, tol[e2.i]);
+    }
   }
 
   MixBuild em;

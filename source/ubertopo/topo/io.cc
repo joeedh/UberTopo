@@ -17,42 +17,51 @@ using namespace detail;
 namespace {
 
 /* the groups in stream order, ref columns through the canonical map (raw
- * ref values without one) */
+ * ref values without one); @p edges and @p global stand in for k's (an older
+ * format's groups) */
 template <geom::CoordType C>
 void hash_groups(const Complex<C> &k,
                  ident::Hasher128 &h,
                  bool with_pos,
                  const attr::RefRemap *map,
-                 const attr::AttrGroup *global = nullptr)
+                 const attr::AttrGroup *global = nullptr,
+                 const attr::AttrGroup *edges = nullptr)
 {
-  auto all = [](std::string_view, const attr::ColumnBase &) { return true; };
-  auto no_pos = [](std::string_view name, const attr::ColumnBase &) { return name != "pos"; };
-  auto one = [&](const attr::AttrGroup &g, bool skip_pos) {
+  auto hash = [&](const attr::AttrGroup &g, auto keep) {
     if (map) {
-      skip_pos ? g.hash_into(h, no_pos, *map) : g.hash_into(h, all, *map);
+      g.hash_into(h, keep, *map);
     }
     else {
-      skip_pos ? g.hash_into(h, no_pos) : g.hash_into(h, all);
+      g.hash_into(h, keep);
     }
   };
-  one(k.verts.group(), !with_pos);
-  for (const attr::AttrGroup *g : {&k.edges.group(), &k.coedges.group(), &k.loops.group(), &k.faces.group(),
-                                   &k.faces.sides().group(), &k.shells.group(), &k.regions.group()})
-  {
-    one(*g, false);
-  }
-  /* the topology hash also leaves out .g.skeleton_tol: in frame units, like
+  auto all = [](std::string_view, const attr::ColumnBase &) { return true; };
+  auto no_pos = [](std::string_view name, const attr::ColumnBase &) { return name != "pos"; };
+  /* the topology hash also leaves out the tolerances: in frame units, like
    * positions, so double and Lattice builds of one model differ there */
-  const attr::AttrGroup &gg = global ? *global : k.global.group();
-  auto no_tol = [](std::string_view name, const attr::ColumnBase &) { return name != ".g.skeleton_tol"; };
+  auto no_etol = [](std::string_view name, const attr::ColumnBase &) { return name != ".e.tol"; };
+  auto no_gtol = [](std::string_view name, const attr::ColumnBase &) {
+    return name != ".g.skeleton_tol" && name != ".g.max_edge_tol";
+  };
+  hash(k.verts.group(), [&](std::string_view n, const attr::ColumnBase &c) { return with_pos ? all(n, c) : no_pos(n, c); });
+  const attr::AttrGroup &eg = edges ? *edges : k.edges.group();
   if (with_pos) {
-    one(gg, false);
-  }
-  else if (map) {
-    gg.hash_into(h, no_tol, *map);
+    hash(eg, all);
   }
   else {
-    gg.hash_into(h, no_tol);
+    hash(eg, no_etol);
+  }
+  for (const attr::AttrGroup *g : {&k.coedges.group(), &k.loops.group(), &k.faces.group(), &k.faces.sides().group(),
+                                   &k.shells.group(), &k.regions.group()})
+  {
+    hash(*g, all);
+  }
+  const attr::AttrGroup &gg = global ? *global : k.global.group();
+  if (with_pos) {
+    hash(gg, all);
+  }
+  else {
+    hash(gg, no_gtol);
   }
 }
 
@@ -80,11 +89,15 @@ template <geom::CoordType C> void hash_body(const Complex<C> &k, ident::Hasher12
 }
 
 /* The content hash an older writer computed for s (plan P4b §2, P4c §5.8):
- * its global group g in place of s's, and the store hashed over its first
+ * its edge and global groups in place of s's, and the store hashed over its first
  * @p pools pools (kFormat3Pools, kFormat4Pools). False if the refs don't
  * validate or a later pool has a reachable entry. */
 template <geom::CoordType C>
-bool older_content_hash(const Complex<C> &s, const attr::AttrGroup &g, uint32_t pools, ident::PersistentId &out)
+bool older_content_hash(const Complex<C> &s,
+                        const attr::AttrGroup &edges,
+                        const attr::AttrGroup &g,
+                        uint32_t pools,
+                        ident::PersistentId &out)
 {
   ident::Hasher128 h(ident::DomainTag::Content);
   hash_frame(s, h);
@@ -94,7 +107,7 @@ bool older_content_hash(const Complex<C> &s, const attr::AttrGroup &g, uint32_t 
   if (!s.geom.canonical_map(roots.roots(), map)) {
     return false;
   }
-  hash_groups(s, h, true, &map, &g);
+  hash_groups(s, h, true, &map, &g, &edges);
   if (!s.geom.hash_into(h, map, pools)) {
     return false;
   }
@@ -211,10 +224,15 @@ template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r
   if (!s.geom.read(r, {}, &gerr)) {
     return fail(gerr ? gerr : "geometry store read failed");
   }
-  /* format 3: the global group without .g.skeleton_tol, migrated below */
+  /* formats 3 and 4: older edge and global groups, migrated below (format
+   * 3: no .g.skeleton_tol; both: no .e.tol or .g.max_edge_tol) */
   attr::TypedGroup<Format3GlobalSchema> g3;
-  attr::AttrGroup &global = format == 3 ? g3.group() : s.global.group();
-  if (!s.verts.group().read(r, {}, &gerr) || !s.edges.group().read(r, {}, &gerr) ||
+  attr::TypedGroup<Format4GlobalSchema> g4;
+  attr::TypedGroup<Format4EdgeSchema> e4;
+  const bool older = format <= 4;
+  attr::AttrGroup &global = format == 3 ? g3.group() : format == 4 ? g4.group() : s.global.group();
+  attr::AttrGroup &edges = older ? e4.group() : s.edges.group();
+  if (!s.verts.group().read(r, {}, &gerr) || !edges.read(r, {}, &gerr) ||
       !s.coedges.group().read(r, {}, &gerr) || !s.loops.group().read(r, {}, &gerr) ||
       !s.faces.group().read(r, {}, &gerr) || !s.faces.sides().group().read(r, {}, &gerr) ||
       !s.shells.group().read(r, {}, &gerr) || !s.regions.group().read(r, {}, &gerr) ||
@@ -224,6 +242,14 @@ template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r
   }
   if (s.faces.sides().size() != 2 * s.faces.capacity() || global.size() != 1) {
     return fail("face side or global group size mismatch");
+  }
+  if (older) {
+    /* the hash below reads s's other groups and these two; the edge domain
+     * needs its rows before the floors and the audit */
+    auto keep_all = [](std::string_view, const attr::ColumnBase &) { return true; };
+    if (!s.edges.group().migrate_from(edges, keep_all, &gerr)) {
+      return fail(gerr ? gerr : "edge migration failed");
+    }
   }
   set_floors(s, floors);
   {
@@ -242,20 +268,16 @@ template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r
   ident::PersistentId h;
   h.lo = r.u64();
   h.hi = r.u64();
-  if (format == 3) {
+  if (older) {
     ident::PersistentId want;
-    if (r.failed() || !older_content_hash(s, global, kFormat3Pools, want) || !(h == want)) {
+    if (r.failed() || !older_content_hash(s, edges, global, format == 3 ? kFormat3Pools : kFormat4Pools, want) ||
+        !(h == want))
+    {
       return fail("content hash mismatch");
     }
     auto keep_all = [](std::string_view, const attr::ColumnBase &) { return true; };
     if (!s.global.group().migrate_from(global, keep_all, &gerr) || s.global.size() != 1) {
-      return fail(gerr ? gerr : "format 3 migration failed");
-    }
-  }
-  else if (format == 4) {
-    ident::PersistentId want;
-    if (r.failed() || !older_content_hash(s, global, kFormat4Pools, want) || !(h == want)) {
-      return fail("content hash mismatch");
+      return fail(gerr ? gerr : "global migration failed");
     }
   }
   else if (r.failed() || !(h == content_hash(s))) {

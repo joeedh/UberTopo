@@ -133,6 +133,17 @@ template <geom::CoordType C> EditCode Editor<C>::weld(std::span<const std::pair<
           }
         }
       }
+      {
+        /* the fused edge keeps the largest tolerance (plan P4c D3) */
+        const auto &tol = k_.edges.template get<".e.tol">();
+        double m = tol[e.i];
+        for (int gi = 1; gi < group.size(); gi++) {
+          m = std::max(m, tol[group[gi]]);
+        }
+        if (m > tol[e.i]) {
+          setE<".e.tol">(e, m);
+        }
+      }
       litestl::util::Vector<uint32_t, 8> extra;
       MixBuild em; /* equal weights over the whole group */
       em.targets.append(e.i);

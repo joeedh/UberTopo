@@ -319,7 +319,7 @@ template <geom::CoordType C> struct FaceCheck {
       const double d = std::sqrt(dx * dx + dy * dy + dz * dz);
       const curves::ParamBox box{{u - r.pe, u + r.pe}, {v - r.pe, v + r.pe}};
       const double tol = curves::up(ev.eval_error() + weighted(grad_bound(ev, box, link), r.pe) +
-                                    kSqrt3Up * rounding_of<C>(k.pos(vs[i])) + curve_tol);
+                                    kSqrt3Up * rounding_of<C>(k.pos(vs[i])) + curve_tol + vertex_edge_tol(k, vs[i]));
       if (!within(d, tol)) {
         return false;
       }
@@ -377,7 +377,7 @@ template <geom::CoordType C> struct FaceCheck {
     cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
 
     const double cerr = edge_error(r), se0 = ev.eval_error();
-    double tol = curve_tol;
+    double tol = curve_tol + k.edges.template get<".e.tol">()[r.e.i];
     if (!r.curved) {
       const auto vs = k.edge_verts(r.e);
       tol += kSqrt3Up * std::max(rounding_of<C>(k.pos(vs[0])), rounding_of<C>(k.pos(vs[1])));

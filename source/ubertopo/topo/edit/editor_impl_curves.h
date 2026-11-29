@@ -255,6 +255,24 @@ template <geom::CoordType C> EditCode Editor<C>::set_coedge_pcurve(CoedgeRef c, 
   return pr.finish();
 }
 
+template <geom::CoordType C> EditCode Editor<C>::set_edge_tol(EdgeRef e, double tol)
+{
+  Prim pr(*this, OpKind::SetEdgeTol);
+  if (pr.done) {
+    return pr.code;
+  }
+  if (e.i >= k_.edges.capacity() || !k_.edges.live(e.i)) {
+    return pr.fail(EditCode::DeadElement, ident::ElemKind::Edge, e.i);
+  }
+  if (!(tol >= 0 && tol <= k_.global.template get<".g.max_edge_tol">()[0])) {
+    return pr.fail(EditCode::BadArgument, ident::ElemKind::Edge, e.i, "tolerance outside [0, .g.max_edge_tol]");
+  }
+  setE<".e.tol">(e, tol == 0 ? 0.0 : tol);
+  pr.op.u.append(e.i);
+  edit_detail::put_f64(pr.op.u, tol);
+  return pr.finish();
+}
+
 template <geom::CoordType C>
 bool Editor<C>::collect_internal(std::span<litestl::attr::RefRoot *const> extra, const char **err)
 {

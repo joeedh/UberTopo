@@ -122,6 +122,8 @@ enum class OpKind : uint8_t {
   /* plan connect-loops */
   ConnectLoops,    /* u: f, then the path */
   DisconnectLoops, /* u: e */
+  /* P4c W2 */
+  SetEdgeTol, /* u: e, tol lo, tol hi */
 };
 
 /** Arguments of one operation: indices, IDs, points and raw bytes. The

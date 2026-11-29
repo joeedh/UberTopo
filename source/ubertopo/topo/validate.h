@@ -77,6 +77,7 @@ enum class ValidateCode : uint16_t {
                          * inconclusive within the subdivision cap */
   SurfaceLink,          /* no single piece (road3 link) holds all of the face's pcurves */
   SurfaceOrientation,   /* .f.flags Reversed disagrees with the surface normal */
+  EdgeTol,              /* .e.tol not finite, negative, or over .g.max_edge_tol (P4c) */
 };
 
 const char *validate_code_name(ValidateCode c);
@@ -269,5 +270,20 @@ UT_VGRID_EXTERN(double)
 UT_VGRID_EXTERN(float)
 UT_VGRID_EXTERN(geom::Lattice)
 #undef UT_VGRID_EXTERN
+
+/** The largest .e.tol of the edges at @p v (plan P4c D3): what every check
+ * at a vertex adds to its tolerance. */
+template <geom::CoordType C> double vertex_edge_tol(const Complex<C> &k, VertRef v)
+{
+  const auto &tol = k.edges.template get<".e.tol">();
+  double m = 0;
+  k.for_each_edge_at(v, [&](EdgeRef e) {
+    const double t = tol[e.i];
+    if (t > m) {
+      m = t; /* a NaN or negative value is EdgeTol's report and adds nothing */
+    }
+  });
+  return m;
+}
 
 } // namespace ubertopo::topo

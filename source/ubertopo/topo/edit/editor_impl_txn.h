@@ -608,6 +608,8 @@ template <geom::CoordType C> EditCode Editor<C>::apply_op(const OpRecord<C> &op)
     }
     case OpKind::SetCoedgePcurve:
       return set_coedge_pcurve(CoedgeRef(u[0]), litestl::attr::PoolRef{u[1], u[2]});
+    case OpKind::SetEdgeTol:
+      return set_edge_tol(EdgeRef(u[0]), edit_detail::get_f64(u.data() + 1));
     case OpKind::RebuildRegions:
     case OpKind::Compact:
       return EditCode::OpenTransaction; /* barriers are replayed on their own (redo) */
