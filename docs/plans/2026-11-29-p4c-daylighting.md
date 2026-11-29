@@ -14,8 +14,8 @@
   - [surfaces-from-curves](../research/curves/surfaces-from-curves.md) §2 (cut, fill and
     daylight lines);
   - OI-P4b-4 (the fill face is the CDT of its boundary, not an embankment).
-- **Status:** v2, after a fresh-context review of v1 (§11). D1–D3 await the owner. Not
-  implemented.
+- **Status:** v2, after a fresh-context review of v1 (§11). **The owner confirmed D1–D3 on
+  2026-11-29** (Catmull–Rom, interior points in T(f), per-edge `.e.tol`). Not implemented.
 
 ## 1. Scope: P4c now, P4d later
 
@@ -58,7 +58,7 @@
 
 ## 2. Decisions (proposed DEC-023)
 
-Decisions marked **(owner)** need the owner's confirmation before W1.
+Decisions marked **(owner)** were confirmed by the owner on 2026-11-29.
 
 - **D1 — The heightfield is a C1 bicubic through the samples (owner).**
   - **Proposed:** a Catmull–Rom (cardinal, tension 0) tensor-product bicubic. It passes
