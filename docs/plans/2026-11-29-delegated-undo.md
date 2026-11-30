@@ -292,6 +292,8 @@ The command has four states: Open, Committed, Undone, and Poisoned.
 - Optional slots are null in foreign tables and are resolved by name (`iface.h:208-210`,
   architecture §2a). The TS generator needs a `name?` for it, plus a forwarder test.
 - It is a coredcc PR through its pre-commit gate, with tests in `tests/command/`.
+- S2: a command may declare it whatever its flags, but only `commit` calls it, so in
+  practice only for Interactive commands. Whether to refuse it elsewhere is OQ-5.
 
 ### 3.6 Failures and what the user sees
 
@@ -589,3 +591,49 @@ The main author spot-checked these in code:
     should call `Journal::clear()` themselves rather than rely on the editor.
   - `finishInteractive`'s "id 0 but the complex changed" case now also covers a commit that
     saw an outside write.
+
+### S2 (2026-11-29)
+
+- **coredcc** (branch `finish-interactive`, worktree `C:\dev\coredcc-finish-interactive`,
+  based on coredcc master `2f04800`, not committed yet):
+  - `command.h`: the optional slot `finishInteractive(ctx) -> Status`, with
+    `hasFinishInteractive()`.
+  - `executor.cc`: `commit` calls it, after the live-phase sticky-error check and before the
+    record is pushed, under a slot scope and with the command's bags. A failure, or a
+    sticky error it leaves, cancels the command and returns the error, with the slot's
+    message in it.
+  - TS (`bind/ts/index.ts`): `ScriptCommand.finishInteractive?`, the adapter's forwarder,
+    and the slot listed only when the class has the method; a field is refused, as for
+    `redo`. The C++ foreign path needed no change: optional slots resolve by name.
+  - Docs: the architecture's interactive-commands section.
+- **Tests:**
+  - `tests/command/test_command_finish.cc`: called once, before the push, with the bags;
+    `byteSize` comes after it; undo and redo don't call it. A returned error and a sticky
+    error each cancel (`finish;undo;discard;`), push nothing, and leave the executor
+    usable. Cancel, undo during the drag and a live-phase sticky error don't call it.
+    `run` from inside it is refused. A command without the slot commits as before.
+  - `tests/bind/test_bind_foreign.cc`: a script command with the slot, through the fake
+    host; one without it.
+  - `tests/wasm/ui.test.ts` (the TS forwarder): called at commit before the push; a
+    `ScriptError` cancels with its code; cancel doesn't call it; a field is refused.
+  - A mutant whose `commit` skips the slot fails 20 checks of `test_command_finish`.
+- **Gates:** coredcc's pre-commit gate passes on both branches, 173 tests on this one
+  (`spike_napi` runs the TS suites) and 172 on `litestl-system-option`.
+- **Found while testing:** inside a TS slot, the `ctx` argument is the slot's, not the
+  session's, so the test app's `hostOf(ctx)` fails there. The test uses the session's.
+
+## 11. What blocks S3
+
+- **The two coredcc branches** must be committed, reviewed and merged, which needs the
+  owner's go-ahead. S3 needs both in one coredcc checkout; today UberTopo's dcc build
+  points at the S0 worktree, which lacks `finishInteractive`.
+- **The third review** of S3 and S4, which the owner asked for before they start. Points
+  for it from S0–S2:
+  - After a depth-0 rollback or commit over an outside write, the journal is stale but
+    not yet cleared, so its generation hasn't moved (§10, S1). §3.4's exits should call
+    `Journal::clear()` themselves.
+  - Pool entry sizes are estimates. If the budget must be exact, litestl's pools need
+    per-entry heap accounting.
+  - `truncated_` keeps 8 bytes per truncated redo transaction until it is released, which
+    a journal outside coredcc never does.
+  - OQ-3 (the minimal `ubertopo.Complex` block type) is still open, and S3 needs it.
