@@ -21,7 +21,12 @@
  *  5. the tile-edge drape3 pieces (along x = 0 in the west, slanted in the
  *     east) and the north and south conforming faces: the band's staircase
  *     of block edges, the pieces and the daylight edges, on the heightfield.
- * Every face's front is up (counter-clockwise from above, Reversed unset). */
+ * Every face's front is up (counter-clockwise from above, Reversed unset).
+ *
+ * replace_daylit (edit E2): one transaction that kills what steps 3-5 made
+ * and runs them again from another plan, into the same band. */
+
+#include <algorithm>
 
 #include "daylit_road.h"
 #include "ubertopo/curves/drape.h"
@@ -205,9 +210,12 @@ template <geom::CoordType C> topo::EditCode build_terrain(Model<C> &m)
   return ed.commit();
 }
 
-/** The placement (see the header comment), in one transaction; the
- * editor's report says why on failure. */
-template <geom::CoordType C> topo::EditCode place_daylit(topo::Editor<C> &ed, Model<C> &m, const Plan &plan)
+namespace place_detail {
+
+/** The placement's steps (see the header comment) inside the caller's
+ * transaction; step 2 only if @p kill_band (else the band is already
+ * gone). The caller rolls back on failure. */
+template <geom::CoordType C> topo::EditCode place_body(topo::Editor<C> &ed, Model<C> &m, const Plan &plan, bool kill_band)
 {
   using namespace topo;
   using namespace curves;
@@ -215,14 +223,8 @@ template <geom::CoordType C> topo::EditCode place_daylit(topo::Editor<C> &ed, Mo
   const int ul2 = Model<C>::ul2;
   const PersistentId root = root_id();
   auto ok = [](EC c) { return c == EC::Ok; };
-  EC c = ed.begin("place_daylit");
-  if (!ok(c)) {
-    return c;
-  }
-  auto fail = [&](EC code) {
-    ed.rollback();
-    return code == EC::Ok ? EC::BadArgument : code;
-  };
+  EC c = EC::Ok;
+  auto fail = [&](EC code) { return code == EC::Ok ? EC::BadArgument : code; };
   EC ic = EC::Ok;
   auto intern = [&](const KindOps &kind, const auto &def) -> PoolRef {
     PoolRef r;
@@ -258,12 +260,12 @@ template <geom::CoordType C> topo::EditCode place_daylit(topo::Editor<C> &ed, Mo
   auto killed = [&](int i, int j) {
     return i < 0 || j < 0 || i >= kBlocks || j >= kBlocks || K[j * kBlocks + i]; /* outside: killed */
   };
-  for (int x = 0; x < kBlocks * kBlocks; x++) {
+  for (int x = 0; x < kBlocks * kBlocks && kill_band; x++) {
     if (K[x] && !ok(c = ed.kill_face(m.tf[x]))) {
       return fail(c);
     }
   }
-  for (int j = 0; j <= kBlocks; j++) {
+  for (int j = 0; j <= kBlocks && kill_band; j++) {
     for (int i = 0; i <= kBlocks; i++) {
       if (i < kBlocks && killed(i, j - 1) && killed(i, j)) {
         if (!ok(c = ed.kill_edge(ed.find_edge(m.grid(i, j), m.grid(i + 1, j))))) {
@@ -277,7 +279,7 @@ template <geom::CoordType C> topo::EditCode place_daylit(topo::Editor<C> &ed, Mo
       }
     }
   }
-  for (int j = 0; j <= kBlocks; j++) {
+  for (int j = 0; j <= kBlocks && kill_band; j++) {
     for (int i = 0; i <= kBlocks; i++) {
       if (killed(i - 1, j - 1) && killed(i, j - 1) && killed(i - 1, j) && killed(i, j)) {
         if (!ok(c = ed.kill_vertex(m.grid(i, j)))) {
@@ -560,7 +562,97 @@ template <geom::CoordType C> topo::EditCode place_daylit(topo::Editor<C> &ed, Mo
       }
     }
   }
+  return EC::Ok;
+}
+
+/** Kills everything place_body made: faces, then edges, then vertices
+ * (a daylight vertex at a switch is the hinge vertex, killed once). */
+template <geom::CoordType C> topo::EditCode kill_corridor(topo::Editor<C> &ed, Model<C> &m)
+{
+  using namespace topo;
+  using EC = EditCode;
+  EC c = EC::Ok;
+  auto kill_f = [&](FaceRef f) { return !f || (c = ed.kill_face(f)) == EC::Ok; };
+  auto kill_e = [&](EdgeRef e) { return !e || (c = ed.kill_edge(e)) == EC::Ok; };
+  std::vector<FaceRef> fs;
+  std::vector<EdgeRef> es;
+  std::vector<VertRef> vs;
+  for (const auto &row : m.rf) {
+    fs.insert(fs.end(), row.begin(), row.end());
+  }
+  for (const auto &row : m.along) {
+    es.insert(es.end(), row.begin(), row.end());
+  }
+  for (const auto &row : m.across) {
+    es.insert(es.end(), row.begin(), row.end());
+  }
+  for (const auto &row : m.rv) {
+    vs.insert(vs.end(), row.begin(), row.end());
+  }
+  for (int side = 0; side < 2; side++) {
+    fs.insert(fs.end(), m.sf[side].begin(), m.sf[side].end());
+    fs.push_back(m.conform[side]);
+    es.insert(es.end(), m.de[side].begin(), m.de[side].end());
+    es.insert(es.end(), m.ce[side].begin(), m.ce[side].end());
+    es.push_back(m.west[side]);
+    es.push_back(m.east[side]);
+    for (const VertRef v : m.dv[side]) {
+      if (std::find(vs.begin(), vs.end(), v) == vs.end()) {
+        vs.push_back(v);
+      }
+    }
+  }
+  for (const FaceRef f : fs) {
+    if (!kill_f(f)) {
+      return c;
+    }
+  }
+  for (const EdgeRef e : es) {
+    if (!kill_e(e)) {
+      return c;
+    }
+  }
+  for (const VertRef v : vs) {
+    if ((c = ed.kill_vertex(v)) != EC::Ok) {
+      return c;
+    }
+  }
+  return EC::Ok;
+}
+
+template <geom::CoordType C> topo::EditCode in_transaction(topo::Editor<C> &ed, const char *name, auto &&body)
+{
+  topo::EditCode c = ed.begin(name);
+  if (c != topo::EditCode::Ok) {
+    return c;
+  }
+  c = body();
+  if (c != topo::EditCode::Ok) {
+    ed.rollback();
+    return c;
+  }
   return ed.commit();
+}
+
+} // namespace place_detail
+
+/** The placement (see the header comment), in one transaction; the
+ * editor's report says why on failure. */
+template <geom::CoordType C> topo::EditCode place_daylit(topo::Editor<C> &ed, Model<C> &m, const Plan &plan)
+{
+  return place_detail::in_transaction(ed, "place_daylit", [&] { return place_detail::place_body(ed, m, plan, true); });
+}
+
+/** Re-places the road from @p plan, in one transaction: kills the corridor
+ * and the conforming faces, then places again into the band already
+ * killed. @p plan's band must be the one placed (Plan::killed); the caller
+ * checks that its footprint fits (footprint_within). */
+template <geom::CoordType C> topo::EditCode replace_daylit(topo::Editor<C> &ed, Model<C> &m, const Plan &plan)
+{
+  return place_detail::in_transaction(ed, "replace_daylit", [&] {
+    const topo::EditCode c = place_detail::kill_corridor(ed, m);
+    return c != topo::EditCode::Ok ? c : place_detail::place_body(ed, m, plan, false);
+  });
 }
 
 } // namespace ubertopo::test::gen::dr

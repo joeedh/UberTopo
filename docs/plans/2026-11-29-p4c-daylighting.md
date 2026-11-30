@@ -650,6 +650,13 @@ green local check (`tools/check.mjs`).
 - **OI-P4c-5:** Catmull–Rom isn't the DEM's own interpolation. Importers resample.
 - **OI-P4c-6:** two cut/fill switches within one sampling step are missed. The generator
   avoids them, and a real model needs adaptive bracketing.
+- **OI-P4c-7:** a planar face stays planar under edits, even when it has a surface.
+  - `split_edge_at` on the daylight edge of a pinch triangle is refused as
+    `NonPlanarFace`, because the new vertex can't be exactly coplanar.
+  - `set_position` of a corner of a heightfield block whose corners happen to be
+    coplanar is refused the same way, before validation can report `SurfaceGap`.
+  - A surfaced face could instead take a projection axis when it stops being planar,
+    as one made non-planar from the start does. (Found in W6.)
 
 ## 11. Review (fresh context, 2026-11-29, of v1)
 
@@ -1080,3 +1087,42 @@ recorded beside the new ones.
     close stations, and the pinch (`plan_daylit`).
 - **Cost:** the test takes about 150 s (double and `Lattice` together) and is labelled
   `long`. A Global validate takes 15 s and placing takes 24 s per type.
+
+### W6 (2026-11-29)
+
+- **Edits** (`test_daylit_road.cc`):
+  - **E1:** a daylight edge split at its middle with `split_edge_at` keeps its `.e.tol`
+    on both pieces and after `join_edge`, and both edits undo to the same content hash.
+    The edge is the first from the middle whose slope face is projected (OI-P4c-7).
+  - **E2:** `plan_daylit` takes `PlanOptions`, a sin² bump on the profile target. The
+    re-profile is +2 m over [95, 395] m, centred on the first of side 0's switches whose
+    new kill set lies inside the placed band. `replace_daylit` kills the corridor and the
+    conforming faces and places again, in one transaction. The fit changes, OnCommit
+    validates, and undo and redo reproduce both content hashes.
+  - **E3:** moving a terrain vertex up by 1 m is refused as `Invalid`, with `SurfaceGap`
+    and `CurveEndpoint`. The vertex is a corner of four projected blocks (OI-P4c-7).
+  - **E4:** `split_face` on a terrain block is refused as `SurfacedFace`.
+- **Freeze and I/O:** freeze, write and read back after E2 and `rebuild_regions`, with
+  equal content hashes. `test_topo_legacy` already reads format-3 and format-4
+  streams, and neither format can hold a heightfield, so the acceptance case doesn't
+  repeat that.
+- **Determinism:**
+  - pinned content hashes per type for the terrain, the placed road and the road
+    after E2;
+  - the whole sequence at 1 band reproduces every content hash of the 4-band run
+    (Lattice only: double's goldens are pinned, and the shape hash ties its structure
+    to Lattice's);
+  - double and Lattice agree on the shape hash;
+  - the plan's fits, stations and kill set are bit-identical at 1 and 4 bands.
+- **Refactor:** `place_daylit`'s steps are `place_detail::place_body`, which runs inside
+  the caller's transaction. `shape_hash` moved from `test_road_terrain.cc` to
+  `tests/support/shape_hash.h`.
+- **Validation after E2 is OnCommit only.** It validates everything the transaction
+  touched, so the 15 s Global pass was dropped. For the same reason, the read-back
+  model isn't validated again: its content hash equals that of the frozen, validated
+  copy.
+- **Also fixed:** `test_bvh_update` asserted that a worker thread had made progress, the
+  pattern `docs/debugging.md` already warns about. It failed under `ctest -j8`. It now
+  waits for one round.
+- **Cost:** about 4.5 minutes alone and 5.3 under `ctest -j8` (two full types and a
+  Lattice rerun). E2 is most of the edits' 50 s per type.

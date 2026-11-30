@@ -11,21 +11,36 @@
  *  - queries through FaceBvh: vertical rays at random xy each hit exactly
  *    one face, within face_surface_gap of H on terrain faces; oblique
  *    segments over kept terrain cross it as often as a dense march over H
- *    says, unless they pass within the gap bound. */
+ *    says, unless they pass within the gap bound;
+ *  - edits: E1 a daylight edge split and joined back, keeping .e.tol; E2
+ *    the road re-profiled in one transaction (replace_daylit), undone bit
+ *    for bit and redone; E3 a terrain vertex moved, refused; E4 a terrain
+ *    face split, refused;
+ *  - freeze, write and read back; pinned content hashes; the same hashes at
+ *    1 and 4 bands (Lattice); double and Lattice agree on the shape hash;
+ *    the fits are bit-identical at 1 and 4 bands.
+ * Format-3 and format-4 reads are test_topo_legacy's (neither format can
+ * hold a heightfield). */
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <type_traits>
 #include <vector>
 
 #include "gen/daylit_road_place.h"
 #include "support/edit_fixture.h"
+#include "support/shape_hash.h"
 #include "support/splitmix64.h"
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_surface_gap.h"
+#include "ubertopo/topo/freeze.h"
 #include "ubertopo/topo/query/face_query.h"
+#include "litestl/util/task.h"
 #include "ut_test.h"
 
 using namespace ubertopo;
@@ -243,9 +258,100 @@ template <geom::CoordType C> void check_queries(dr::Model<C> &m, const dr::Plan 
   UT_CHECK(mismatched == 0 && compared > segs / 4 && crossings > 0);
 }
 
-template <geom::CoordType C> void test_daylit(const dr::Plan &plan)
+bool has_code(const ValidationReport &rep, ValidateCode c)
+{
+  for (const auto &is : rep.issues) {
+    if (is.code == c) {
+      return true;
+    }
+  }
+  return false;
+}
+
+struct Result {
+  PersistentId terrain, road, regions, road2, regions2, shape;
+};
+
+template <geom::CoordType C> const char *place_failed(Editor<C> &ed, const char *what, EditCode c)
+{
+  fprintf(stderr, "%s: %s (%s), kind %d index %u\n", what, edit_code_name(c),
+          ed.report().detail ? ed.report().detail : "", int(ed.report().kind), ed.report().index);
+  ed.report().validation.print(stderr);
+  return what;
+}
+
+/* E1: a daylight edge split at its middle and joined back keeps its .e.tol;
+ * both edits undo. The edge is the first from the middle whose slope face
+ * is projected: a pinch triangle is planar, and split_edge_at refuses to
+ * make a planar face non-planar (NonPlanarFace, plan §12 W6). */
+template <geom::CoordType C> void edit_split_join(Editor<C> &ed, dr::Model<C> &m, PersistentId before)
+{
+  size_t i = m.s.size() / 2;
+  while (i + 1 < m.s.size() && m.k.face_proj_axis(m.sf[0][i]) < 0) {
+    i++;
+  }
+  UT_CHECK(i + 1 < m.s.size());
+  const EdgeRef e = m.de[0][i];
+  const auto &tol = m.k.edges.template get<".e.tol">();
+  const auto r = m.k.edges.template get<".e.range">()[e.i];
+  const double t0 = tol[e.i];
+  VertRef v;
+  EdgeRef e2;
+  if (ed.split_edge_at(e, 0.5 * (r[0] + r[1]), &v, &e2) != EditCode::Ok) {
+    UT_CHECK(!"split_edge_at");
+    place_failed(ed, "E1 split_edge_at", ed.report().code);
+    return;
+  }
+  UT_CHECK(t0 > 0 && tol[e.i] == t0 && tol[e2.i] == t0);
+  EdgeRef survivor;
+  if (ed.join_edge(v, &survivor) != EditCode::Ok) {
+    UT_CHECK(!"join_edge");
+    place_failed(ed, "E1 join_edge", ed.report().code);
+    return;
+  }
+  UT_CHECK(tol[survivor.i] == t0);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(content_hash(m.k) == before);
+}
+
+/* E3 and E4: refused edits on kept terrain, the model unchanged */
+template <geom::CoordType C> void edit_refused(Editor<C> &ed, dr::Model<C> &m, const dr::Plan &plan, PersistentId before)
+{
+  /* a block corner with all four blocks kept and projected: moving a
+   * corner of a planar block is refused as NonPlanarFace before validation */
+  auto kept = [&](int i, int j) { return i >= 0 && j >= 0 && i < dr::kBlocks && j < dr::kBlocks && !plan.killed[j * dr::kBlocks + i]; };
+  int ci = -1, cj = -1;
+  for (int j = 1; j < dr::kBlocks && ci < 0; j++) {
+    for (int i = 1; i < dr::kBlocks && ci < 0; i++) {
+      bool all = true;
+      for (const auto &[a, b] : {std::array<int, 2>{i - 1, j - 1}, {i, j - 1}, {i - 1, j}, {i, j}}) {
+        all = all && kept(a, b) && m.k.face_proj_axis(m.tf[b * dr::kBlocks + a]) >= 0;
+      }
+      if (all) {
+        ci = i;
+        cj = j;
+      }
+    }
+  }
+  UT_CHECK(ci > 0);
+  const VertRef v = m.grid(ci, cj);
+  geom::Point<C> p = m.k.pos(v);
+  const auto d = geom::to_double3<C>(p);
+  UT_CHECK(round_point<C>(litestl::math::double3(d[0], d[1], d[2] + std::ldexp(1.0, dr::Model<C>::ul2)), p));
+  EXPECT_EDIT(ed, ed.set_position(v, p), EditCode::Invalid);
+  UT_CHECK(has_code(ed.report().validation, ValidateCode::SurfaceGap));
+  UT_CHECK(has_code(ed.report().validation, ValidateCode::CurveEndpoint));
+  UT_CHECK(content_hash(m.k) == before);
+  EXPECT_EDIT(ed, ed.split_face(m.tf[cj * dr::kBlocks + ci], m.grid(ci, cj), m.grid(ci + 1, cj + 1)),
+              EditCode::SurfacedFace);
+  UT_CHECK(content_hash(m.k) == before);
+}
+
+template <geom::CoordType C> Result test_daylit(const dr::Plan &plan, const dr::Plan &plan2)
 {
   printf("%s:\n", geom::CoordTraits<C>::key);
+  Result res;
   Clock clk;
   dr::Model<C> m;
   {
@@ -253,16 +359,17 @@ template <geom::CoordType C> void test_daylit(const dr::Plan &plan)
     UT_CHECK(tc == EditCode::Ok);
     if (tc != EditCode::Ok) {
       fprintf(stderr, "build_terrain: %s\n", edit_code_name(tc));
-      return;
+      return res;
     }
   }
+  res.terrain = content_hash(m.k);
   const double t_terrain = clk.lap();
   {
     const ValidationReport rep = validate(m.k, ValidateLevel::Global);
     UT_CHECK(rep.ok());
     if (!rep.ok()) {
       rep.print(stderr);
-      return;
+      return res;
     }
   }
   const double t_validate0 = clk.lap();
@@ -272,11 +379,10 @@ template <geom::CoordType C> void test_daylit(const dr::Plan &plan)
   const EditCode pc = dr::place_daylit(ed, m, plan);
   UT_CHECK(pc == EditCode::Ok);
   if (pc != EditCode::Ok) {
-    fprintf(stderr, "place_daylit: %s (%s), kind %d index %u\n", edit_code_name(pc),
-            ed.report().detail ? ed.report().detail : "", int(ed.report().kind), ed.report().index);
-    ed.report().validation.print(stderr);
-    return;
+    place_failed(ed, "place_daylit", pc);
+    return res;
   }
+  res.road = content_hash(m.k);
   const double t_place = clk.lap();
   {
     const ValidationReport rep = validate(m.k, ValidateLevel::Global);
@@ -294,15 +400,140 @@ template <geom::CoordType C> void test_daylit(const dr::Plan &plan)
   uint32_t shells = 0;
   m.k.shells.for_each_live([&](uint32_t) { shells++; });
   UT_CHECK(shells == 1);
+  res.regions = content_hash(m.k);
   const double t_regions = clk.lap();
   check_degrees(m);
   check_queries(m, plan);
   const double t_queries = clk.lap();
+  /* E1, E3, E4 */
+  edit_split_join(ed, m, res.regions);
+  edit_refused(ed, m, plan, res.regions);
+  /* E2: the re-profile, one transaction; undo restores the placed road bit
+   * for bit and redo reproduces the new one */
+  {
+    const EditCode rc = dr::replace_daylit(ed, m, plan2);
+    UT_CHECK(rc == EditCode::Ok);
+    if (rc != EditCode::Ok) {
+      place_failed(ed, "replace_daylit", rc);
+      return res;
+    }
+    /* OnCommit validated everything the transaction touched */
+    UT_CHECK(m.dl[0].rounds == 1 && m.dl[1].rounds == 1);
+    res.road2 = content_hash(m.k);
+    EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+    UT_CHECK(content_hash(m.k) == res.regions);
+    EXPECT_EDIT(ed, ed.redo(), EditCode::Ok);
+    UT_CHECK(content_hash(m.k) == res.road2);
+    EXPECT_EDIT(ed, ed.rebuild_regions(), EditCode::Ok);
+    res.regions2 = content_hash(m.k);
+  }
+  const double t_edits = clk.lap();
+  /* freeze and I/O */
+  {
+    Complex<C> fz = m.k;
+    const FreezeResult fr = freeze(fz);
+    UT_CHECK(fr == FreezeResult::Ok);
+    if (fr != FreezeResult::Ok) {
+      fprintf(stderr, "freeze: %d\n", int(fr));
+    }
+    litestl::io::ByteWriter w;
+    write(fz, w);
+    Complex<C> back;
+    litestl::io::ByteReader r(w.data(), w.size());
+    UT_CHECK(read(back, r));
+    /* the frozen copy is the validated model: equal content needs no
+     * second validation */
+    UT_CHECK(content_hash(back) == content_hash(fz));
+  }
+  const double t_io = clk.lap();
+  res.shape = test::shape_hash(m.k);
   uint32_t faces = 0;
   m.k.faces.for_each_live([&](uint32_t) { faces++; });
-  printf("  %zu stations, %u faces, %u shell(s); seconds: terrain %.2f, validate %.2f, place %.2f, validate %.2f, "
-         "regions %.2f, queries %.2f\n",
-         m.s.size(), faces, shells, t_terrain, t_validate0, t_place, t_validate, t_regions, t_queries);
+  printf("  %zu stations, %u faces, %u shell(s); terrain {0x%016llxull, 0x%016llxull} road {0x%016llxull, "
+         "0x%016llxull} road2 {0x%016llxull, 0x%016llxull}\n",
+         m.s.size(), faces, shells, (unsigned long long)res.terrain.lo, (unsigned long long)res.terrain.hi,
+         (unsigned long long)res.road.lo, (unsigned long long)res.road.hi, (unsigned long long)res.road2.lo,
+         (unsigned long long)res.road2.hi);
+  printf("  seconds: terrain %.2f, validate %.2f, place %.2f, validate %.2f, regions %.2f, queries %.2f, edits %.2f, "
+         "io %.2f\n",
+         t_terrain, t_validate0, t_place, t_validate, t_regions, t_queries, t_edits, t_io);
+  return res;
+}
+
+/* the same build at another band count, without validation: the same
+ * content hashes at every step */
+template <geom::CoordType C> void test_bands(const dr::Plan &plan, const dr::Plan &plan2, const Result &want, int bands)
+{
+  litestl::task::ScopedBandCount scope(bands);
+  dr::Model<C> m;
+  UT_CHECK(dr::build_terrain(m) == EditCode::Ok);
+  UT_CHECK(content_hash(m.k) == want.terrain);
+  EditorOptions opt;
+  opt.validate = ValidateMode::None;
+  Editor<C> ed(m.k, &m.j, nullptr, opt);
+  UT_CHECK(dr::place_daylit(ed, m, plan) == EditCode::Ok);
+  UT_CHECK(content_hash(m.k) == want.road);
+  UT_CHECK(ed.rebuild_regions() == EditCode::Ok);
+  UT_CHECK(content_hash(m.k) == want.regions);
+  UT_CHECK(dr::replace_daylit(ed, m, plan2) == EditCode::Ok);
+  UT_CHECK(content_hash(m.k) == want.road2);
+  UT_CHECK(ed.rebuild_regions() == EditCode::Ok);
+  UT_CHECK(content_hash(m.k) == want.regions2);
+  printf("  %s at %d band(s): the same content hashes\n", geom::CoordTraits<C>::key, bands);
+}
+
+/* Pinned goldens (P4c W6): the terrain, the placed road, the road after
+ * rebuild_regions and after E2, per coordinate type. A change means the
+ * generator, a fit, a curve evaluation or the hash changed; re-pin only
+ * with the reason. */
+template <geom::CoordType C> void check_pinned(const Result &r)
+{
+  const bool lat = std::is_same_v<C, geom::Lattice>;
+  const PersistentId terrain = lat ? PersistentId{0x900030b86c6ad8f4ull, 0x7e2efbbb0e709d6aull}
+                                   : PersistentId{0x536b15d7249b3e1aull, 0x6f3cbdcb37251671ull};
+  const PersistentId road = lat ? PersistentId{0xb83d217b2219f2f0ull, 0xc25b5e5f7cf03564ull}
+                                : PersistentId{0xc80d86848660b28aull, 0xb071ae0bb9b07267ull};
+  const PersistentId road2 = lat ? PersistentId{0x0c7cd93125206774ull, 0x7abf167b080a5451ull}
+                                 : PersistentId{0xbbd1fd0a2c32c33full, 0xa929a473005d7464ull};
+  UT_CHECK(r.terrain == terrain && r.road == road && r.road2 == road2);
+}
+
+bool same_fit(const curves::DaylightFit &a, const curves::DaylightFit &b)
+{
+  return a.d.equal(b.d) && a.g.equal(b.g) && a.switches.size() == b.switches.size() &&
+         std::equal(a.switches.begin(), a.switches.end(), b.switches.begin());
+}
+
+/* E2's re-profile: +2 m over 300 m centred on one of side 0's switches,
+ * the first whose footprint stays inside the placed band */
+const char *plan_reprofile(const dr::Plan &plan, dr::Plan &plan2)
+{
+  for (const double sw : plan.fit[0].switches) {
+    dr::PlanOptions o;
+    o.bump = 2;
+    o.at = std::floor(sw - 150);
+    if (o.at < 50 || o.at + o.len > plan.def.length - 50) {
+      continue;
+    }
+    dr::Plan p2;
+    if (dr::plan_daylit(p2, o) != nullptr) {
+      continue;
+    }
+    bool inside = true;
+    for (size_t b = 0; b < p2.killed.size(); b++) {
+      inside = inside && (!p2.killed[b] || plan.killed[b]);
+    }
+    if (!inside) {
+      continue;
+    }
+    printf("E2: +2 m over [%.0f, %.0f] m; switches %zu / %zu, footprint inside the band\n", o.at, o.at + o.len,
+           p2.fit[0].switches.size(), p2.fit[1].switches.size());
+    p2.killed = plan.killed; /* placed into the band already killed */
+    p2.n_killed = plan.n_killed;
+    plan2 = std::move(p2);
+    return nullptr;
+  }
+  return "no switch of side 0 takes the re-profile inside the band";
 }
 
 } // namespace
@@ -310,11 +541,14 @@ template <geom::CoordType C> void test_daylit(const dr::Plan &plan)
 int main()
 {
   dr::Plan plan;
-  const char *e = dr::plan_daylit(plan);
-  UT_CHECK(e == nullptr);
-  if (e) {
-    fprintf(stderr, "plan_daylit: %s\n", e);
-    return ut_test_end();
+  {
+    litestl::task::ScopedBandCount scope(4);
+    const char *e = dr::plan_daylit(plan);
+    UT_CHECK(e == nullptr);
+    if (e) {
+      fprintf(stderr, "plan_daylit: %s\n", e);
+      return ut_test_end();
+    }
   }
   printf("plan: %zu stations, %d blocks killed, switches %d / %d, rounds %d / %d, max fill %.2f m, max cut %.2f m, "
          "pinch ratio %.3g\n",
@@ -323,7 +557,37 @@ int main()
   UT_CHECK(plan.fit[0].switches.size() >= 4 && plan.fit[1].switches.size() >= 4);
   UT_CHECK(plan.max_fill > 4 && plan.max_fill < 8 && plan.max_cut > 6 && plan.max_cut < 10);
   UT_CHECK(plan.fit[0].work.end_pieces == 0 && plan.fit[1].work.end_pieces == 0);
-  test_daylit<double>(plan);
-  test_daylit<geom::Lattice>(plan);
+  /* the fits are bit-identical at one band */
+  {
+    litestl::task::ScopedBandCount scope(1);
+    dr::Plan p1;
+    UT_CHECK(dr::plan_daylit(p1) == nullptr);
+    UT_CHECK(same_fit(p1.fit[0], plan.fit[0]) && same_fit(p1.fit[1], plan.fit[1]));
+    UT_CHECK(p1.stations == plan.stations && p1.killed == plan.killed);
+  }
+  dr::Plan plan2;
+  {
+    const char *e = plan_reprofile(plan, plan2);
+    UT_CHECK(e == nullptr);
+    if (e) {
+      fprintf(stderr, "plan_reprofile: %s\n", e);
+      return ut_test_end();
+    }
+  }
+  /* the switches move */
+  UT_CHECK(!same_fit(plan2.fit[0], plan.fit[0]));
+  Result d, l;
+  {
+    litestl::task::ScopedBandCount scope(4);
+    d = test_daylit<double>(plan, plan2);
+    l = test_daylit<geom::Lattice>(plan, plan2);
+  }
+  check_pinned<double>(d);
+  check_pinned<geom::Lattice>(l);
+  printf("shape %016llx / %016llx\n", (unsigned long long)d.shape.lo, (unsigned long long)l.shape.lo);
+  UT_CHECK(d.shape == l.shape);
+  /* Lattice only: double's goldens are pinned, and the shape hash ties
+   * its structure to Lattice's */
+  test_bands<geom::Lattice>(plan, plan2, l, 1);
   return ut_test_end();
 }

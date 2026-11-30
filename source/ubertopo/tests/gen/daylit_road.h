@@ -148,7 +148,14 @@ inline double mpiece_end(const std::vector<double> &c, double s0, double s1)
 /** The road: the alignment trimmed at x = kEastX, the profile from the
  * terrain under the centre line (Hermite pieces every 50 m, chained), the
  * cross-section. nullptr on success. */
-inline const char *road_def(rt::RoadDef &d)
+/** Edit E2's re-profile: the profile target raised by up to @c bump m over
+ * [at, at + len], with a sin^2 window (smooth, so the fit stays as it is
+ * elsewhere). */
+struct PlanOptions {
+  double bump = 0, at = 0, len = 300;
+};
+
+inline const char *road_def(rt::RoadDef &d, const PlanOptions &opt = {})
 {
   using namespace curves;
   d = alignment_def();
@@ -184,7 +191,12 @@ inline const char *road_def(rt::RoadDef &d)
   auto target = [&](double s) {
     Vec<2> p;
     rc->eval(s, 0, &p);
-    return hv.height(p[0], p[1]) + 7 * std::sin(6.283185307179586 * s / 520) - 1;
+    double z = hv.height(p[0], p[1]) + 7 * std::sin(6.283185307179586 * s / 520) - 1;
+    if (opt.bump != 0 && s > opt.at && s < opt.at + opt.len) {
+      const double w = std::sin(3.141592653589793 * (s - opt.at) / opt.len);
+      z += opt.bump * w * w;
+    }
+    return z;
   };
   std::vector<double> br;
   for (double s = 0; s < L; s += kStationStep) {
@@ -279,11 +291,11 @@ inline double max_kappa(const curves::Curve3 &c, double a, double b)
 } // namespace plan_detail
 
 /** Decides the plan (see the header comment). nullptr on success. */
-inline const char *plan_daylit(Plan &plan)
+inline const char *plan_daylit(Plan &plan, const PlanOptions &opt = {})
 {
   using namespace curves;
   using namespace plan_detail;
-  if (const char *e = road_def(plan.def)) {
+  if (const char *e = road_def(plan.def, opt)) {
     return e;
   }
   const rt::RoadDef &d = plan.def;

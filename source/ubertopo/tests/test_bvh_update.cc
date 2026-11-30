@@ -227,6 +227,9 @@ template <geom::CoordType C> void test_copies()
     const auto f = faces_to_give<C>(k, b, map, r);
     compactions += b.update(k, std::span<const uint32_t>(f.data(), f.size()), map, kNoFull).treelets.compacted;
   }
+  while (rounds.load() == 0) {
+    std::this_thread::yield(); /* under load the worker may not have run yet (docs/debugging.md) */
+  }
   stop = true;
   t.join();
   const int after = test::compare_queries<C>(kc, fresh, copy, 99, 100);

@@ -892,6 +892,8 @@ Entry format:
 - **Fix / technique:** don't assert that a concurrent thread made progress within a
   fixed amount of work on another thread. Wait for the progress the check needs (here,
   one round) before stopping it.
+- `test_bvh_update`'s "copies on another thread" check had the same pattern and
+  failed the same way under `ctest -j8` (P4c W6); it waits for one round too.
 
 ## A certified approximation misses by the size of a derivative jump
 
