@@ -460,8 +460,10 @@ The v1 and v2 claims, with their results, are in §9. v3 relies on these:
 
 ## 8. Open questions
 
-- **OQ-2:** after a journal clear, should coredcc's history also put up a barrier? v3 makes
-  old records fail cheaply by generation, which may be enough.
+- **OQ-2 (answered 2026-11-30 by `2026-11-30-datapath-undo.md`, OQ-D1):** after a journal
+  clear, should coredcc's history also put up a barrier? Yes, lazily: when undo reaches the
+  newest record holding the cleared complex's handles, its preflight answers `HistoryLost`
+  and `LinearHistory` puts a barrier there.
 - **OQ-3 (decided 2026-11-29: review 3's recommendation):** the minimal `ubertopo.Complex`
   block type: its `BlockProvider` slots, and whether it implements `Spatial` (DEC-023) in
   the spike. The decision:
@@ -893,9 +895,9 @@ linked against a fresh build; no tracked file touched.
 
 ## 11. What's next (was: what blocks S4)
 
-- S0–S4 are done. Still open: OQ-2 (a coredcc barrier after a journal clear), OQ-5 (refuse
+- S0–S4 are done. Still open: OQ-5 (refuse
   `finishInteractive` outside Interactive commands), and the `Spatial` stage (OQ-3). OQ-4
-  is decided (§4). OQ-6 goes to `2026-11-30-datapath-undo.md`.
+  is decided (§4). OQ-2 and OQ-6 are answered by `2026-11-30-datapath-undo.md`.
 - The earlier records, kept below:
 
 - **For S4, from S3:** ~~`duplicate` on the provider (OQ-3), the large-surface bench before
