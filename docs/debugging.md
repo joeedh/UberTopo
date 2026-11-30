@@ -1091,3 +1091,14 @@ Entry format:
   - Take a span's start just before appending its own entries.
   - Test a lazy cache's first read on a cold cache against a warm one
     (`test_face_points_cold`).
+
+## A scratch program segfaults before its first printf
+
+- **Symptom:** a one-off test program, linked by hand against the libraries in an existing
+  build tree (`build/dcc-clang-cl-rel`), crashed before printing anything.
+- **Cause:** that tree was older than the checkout. Its libraries were built from older
+  headers than the ones the program compiled against, so struct layouts didn't match.
+  Nothing rebuilds a tree that a hand link reads from.
+- **Fix / technique:** build the tree at the current commit first, or configure a fresh one,
+  before linking anything against it. A crash before the first line of output, in code that
+  hasn't run yet, points to a layout mismatch rather than a logic bug.
