@@ -1,9 +1,8 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
-- **Status:** draft v2, after one fresh-context review (§9). Nothing is implemented. The
+- **Status:** draft v3, after two fresh-context reviews (§9). Nothing is implemented. The
   owner has decided every open question that blocks implementation (§8); OQ-D8 waits on the
-  deferred D7 stage, and OQ-D10 is for a separate coredcc plan. Sections added after
-  review 1 (§3.2.7, §3.3.8 and the OQ-D1 barrier) haven't been reviewed.
+  deferred D7 stage, and OQ-D10 is for a separate coredcc plan.
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
   S0–S4 are on branch `delegated-undo`. This plan changes some of its rules (§3.1) and answers
@@ -23,6 +22,8 @@
   - Later the same day: OQ-D2 (refuse undo in an open group; add `rewindGroup`) and OQ-D6
     (persistent-ID keys) were decided, and OQ-D1 was decided twice: first "keep a refused
     record", then, after review 1, "a lost history becomes an undo barrier" (§8, §3.2.6).
+  - After review 2, the owner decided how each of its findings is fixed; v3 applies those
+    decisions (§9).
 
 ## 1. Goal and scope
 
@@ -32,8 +33,10 @@
 - No datapath write is an outside write or an uncommanded commit, so none clears a complex's
   journal.
 - One UI action that writes several blocks can be one undo step (a group).
-- An undo or redo either completes, or changes nothing and reports why. The only exception
-  is a failure while acting whose roll-forward also fails, and that is reported.
+- An undo or redo either completes, or changes nothing and reports why. Reaching a lost
+  history changes nothing either: undo stops there, as at a barrier, and leaves a notice
+  (§3.2.6). The only exception is a failure while acting whose roll-forward also fails, and
+  that is reported.
 
 **In scope:**
 - coredcc: undo modes for datapath members; the gesture id on records; an interactive write
@@ -218,6 +221,8 @@
   0. `cancelGesture` doesn't reach into it. It returns FailedPrecondition ("the gesture's
   records are inside a group") when the head record has a sub with that gesture, so it never
   silently does nothing.
+- `cancelGesture` acts through `revertHead`, so it follows `revertHead`'s rules for a
+  rolled-forward undo and for `HistoryLost` (§3.2.6, "Other callers").
 
 #### 3.2.3 Writes during an interactive command
 
@@ -235,6 +240,10 @@
 
 - **API on `CommandExecutor`:** `beginGroup(ctx, label)`, `endGroup(ctx)`, `rewindGroup(ctx)`,
   and an RAII `UndoGroup` helper that calls `endGroup` in its destructor.
+  - `endGroup` is Busy while an interactive command is open (next bullet), so the destructor
+    can't end its level during a drag. It then asserts in debug builds and logs a warning in
+    release builds, and the executor records a pending end for that level. The pending end
+    runs when the drag commits or is cancelled, so the group never stays open silently.
 - **Common refusals.** All three are Busy while a graph evaluates (as every executor call is),
   refused from inside a slot (as `refuseNested` does), and Busy while an interactive command is
   open.
@@ -279,6 +288,8 @@
     roll-forward across them (§3.2.6), so a failure while acting redoes the ones already
     undone. A `Partial` outcome discards the subs it was rewinding and returns the error, as
     `LinearHistory` drops a `Partial` record.
+  - A `RolledForward` outcome, or a preflight answer of `HistoryLost`, returns the error and
+    leaves the group open and unchanged (§3.2.6, "Other callers").
   - Nothing reaches the history, so rewound subs can't be redone.
   - It needs D3 and D5, so it ships in its own stage after them (D5b, §5). D2 ships groups
     without it.
@@ -301,7 +312,7 @@
 #### 3.2.5 Preflight
 
 - **Slots:** optional `checkUndo(ctx) -> Status` and `checkRedo(ctx) -> Status` on `Command`
-  (names pending, OQ-D5), bound with `BIND_OPTIONAL_METHOD` like `redo` (`command.h:104`). They
+  (named per OQ-D5), bound with `BIND_OPTIONAL_METHOD` like `redo` (`command.h:104`). They
   change nothing. A command without the slot counts as Ok. The TS generator gets
   `checkUndo?`/`checkRedo?` and forwarders, as S2 did for `finishInteractive` (DU §10).
 - **Foreign slots report through the sticky error.** The pass takes the sticky error after
@@ -317,7 +328,8 @@
   the subs newest first, each recursively, then the parent. `preflightRedo` visits in redo
   order: the subs oldest first, each recursively, then the parent. A parent without a `redo`
   slot is visited alone, because its redo discards the subs and runs `exec` again. The first
-  refusal stops the pass and is returned with the command's name.
+  answer that isn't Ok (a refusal or `HistoryLost`, §3.2.6) stops the pass and is returned with
+  the command's name.
 - **A check must not depend on state an earlier step of the same pass changes.** The main
   case is whether a block is Live. A group `[complex.set on X, delete X]` undone restores X
   before the set's undo runs. A record `[create or duplicate X, complex.set on X]` redone
@@ -327,13 +339,19 @@
   `EditCommand`.
 - **`SetProperty` gets the slots.** Its undo and redo can fail on `sameLibrary`, on a path that
   no longer resolves, or on a member a dynamic hook made read-only (`resolve.cc:776-780`).
-  Its slots check all three, except when the owner block isn't Live: then they answer Ok,
-  for the reason above.
+  Its slots check all three:
+  - a `sameLibrary` mismatch answers `HistoryLost`: the record's Library is gone for good;
+  - a path that fails with NotFound while the owner block is Live answers `HistoryLost`, for
+    example after a `NoUndo` rename of a keyed item;
+  - a member a dynamic hook made read-only answers an ordinary refusal, since the hook can
+    change its answer;
+  - when the owner block isn't Live, they answer Ok, for the reason above.
 - **Who preflights:**
   - `LinearHistory::undo` and `redo`, before moving the cursor. A refusal returns the error
     and changes nothing: the cursor, the redo side and `headValid_` stay as they were.
   - `rerunHead`, before `popHead` (`executor.cc:850`). `revertHead`, before each pop.
-    `rewindGroup`, over its span.
+    `rewindGroup`, over its span. What these do with each outcome is in §3.2.6, "Other
+    callers".
   - Not `cancel`, the executor's destructor or `rollBackSubs`: those must always act.
 - **What it can't catch:** failures that appear only while acting, such as a debug build's
   redo verification (`post_hash`, DU §2), a foreign command whose `undo` fails without a
@@ -372,36 +390,82 @@
     context-drift and new-identity limits (OQ-D10).
   - When a redo during roll-forward fails, the outcome is `Partial`, and the message names both
     failures.
+- **The `HistoryLost` code.** A preflight answers `StatusCode::HistoryLost` when what it owns
+  can never be undone (or redone) again. The code is internal between a preflight and the
+  history: `LinearHistory::undo` and `redo` never return it, and the other callers return it
+  as an ordinary error.
+  - It is appended after `Internal` (`base/status.h:23-35`), so existing codes keep their
+    numbers. `newErrorStatus` caps codes at `Internal` (`bind/facades.cc:162-167`); the cap is
+    raised to the last code, so a script command's `checkUndo` can answer `HistoryLost`
+    instead of having it turned into InvalidArgument. The TS enum is generated
+    (`coredcc-gen/coredcc/StatusCode`) and gets the entry when the bindings are regenerated.
+  - Who answers it: `EditCommand` for a cleared journal (a generation mismatch), an unowned
+    transaction on top (the uncommanded-commit case), a stale journal, a `schema_ver`
+    mismatch, or a missing journal cell (§3.3.6); `SetProperty` for a `sameLibrary` mismatch,
+    or NotFound while the owner block is Live (§3.2.5). Each cause is permanent (claim 9).
+  - Ordinary refusals (`Refused`) stay for causes that can pass: a transaction left open, a
+    member a dynamic hook made read-only, and a block that isn't Live yet (the preflight
+    answers Ok for that one, and a failure in the act rolls forward).
 - **What `LinearHistory` does:**
   - `Done`: as today.
-  - `Refused` or `RolledForward`: nothing changed, so move the cursor back to where it was,
-    keep the record and the redo side, and return the error. This is the change from today,
-    where the record and everything after it are dropped (`executor.cc:382-390`). The record
-    stays applied and in the history.
-  - **`HistoryLost` becomes a barrier (OQ-D1, decided 2026-11-30).** A preflight answers with
-    a distinct code, `StatusCode::HistoryLost`, when what it owns can never be undone again:
-    for `EditCommand`, its journal was cleared (a generation mismatch) or holds a transaction
-    no command owns on top (the uncommanded-commit case). `LinearHistory::undo` then:
+  - `Refused`: nothing changed, so move the cursor back to where it was, keep the record and
+    the redo side, and return the error. This is the change from today, where the record and
+    everything after it are dropped (`executor.cc:382-390`).
+  - `RolledForward`: nothing changed either, so the cursor and the redo side stay and the error
+    is returned. Whether the record stays undoable depends on whether its failure can pass:
+    - when the command whose undo failed has no `checkUndo` slot, nothing predicts that its
+      undo will ever succeed, so the history sets a barrier above the record (as for
+      `HistoryLost`, below), sets the notice, and returns the error;
+    - when that command has a `checkUndo` slot and the check passed, the record is kept,
+      still applied, so a later undo can try again;
+    - when the same record rolls forward again on the next undo attempt, with no other history
+      change in between (no push, undo, redo or clear), the history sets the barrier then.
+    - To decide this, the outcome also says whether the failing command had a check slot, and
+      `LinearHistory` remembers the last rolled-forward record until any other history change.
+  - **`HistoryLost` becomes a barrier (OQ-D1, decided 2026-11-30).** `LinearHistory::undo`
+    then:
     - undoes nothing, and sets `floor_` to the cursor, as `pushBarrier` does
       (`executor.cc:323-330`), so this record and everything older can't be undone;
-    - returns an ok-with-warning status ("nothing more to undo: the history of <block>
-      before this point was lost"), not an error, and `canUndo()` is false from then on;
-    - keeps the redo side, and leaves the records below the floor for eviction to free.
+    - returns ok, because an ok `Status` is a null pointer with no message
+      (`base/status.h:44-49`), and records the reason in a new `LinearHistory::lastNotice()`:
+      "nothing more to undo: the history of <block> before this point was lost". The next
+      undo, redo or push clears the notice;
+    - `canUndo()` is false from then on;
+    - keeps the redo side;
+    - releases the records below the floor at once, oldest first as eviction does, so their
+      pins and journal transactions don't wait for the budget.
     - In a group or composite, one lost sub puts the barrier above the whole record, so the
       record is never half undone.
-    - Hard refusals (`Refused`) stay for causes that can pass: a transaction left open, an
-      unresolvable `SetProperty` path.
+  - **TS reads the notice** with `cdcc.historyNotice(ctx)`, which returns the message or null
+    (always null for a history that isn't a `LinearHistory`). TS `cdcc.undo` returns nothing
+    (`bind/ts/index.ts:180-182`), so this is its only way to see why undo stopped.
   - **Redo** of a record whose preflight answers `HistoryLost` (its journal was cleared after
     it was undone) can never succeed either: `LinearHistory::redo` drops that record and the
-    redo side above it, with the same warning, instead of refusing forever.
+    redo side above it, returns ok, and sets the same kind of notice, instead of refusing
+    forever.
   - `Partial`: as today. Drop the record and everything after it, because what is applied is
     unknown.
+- **Other callers** (`rerunHead`, `revertHead` and through it `cancelGesture`, and
+  `rewindGroup`):
+  - On `RolledForward`, `rerunHead`, `revertHead` and `cancelGesture` push the popped record
+    back and return the error. Today they discard the popped record when undo leaves a sticky
+    error (`executor.cc:855-861`, `:910-913`). After a roll-forward the record is still
+    applied, and discarding an applied `EditCommand` releases a done transaction that isn't the
+    oldest, which clears the journal (`journal.h:164-188`). `rerunHead` already pushes the
+    record back after a failed run (`:885-888`).
+  - On `HistoryLost` from their preflight, they refuse with that error and change nothing.
+    They set no barrier; the next plain undo sets it.
+  - `rewindGroup` on `HistoryLost` or `RolledForward` returns the error and leaves the group
+    open and unchanged (§3.2.4).
 - **Redo** keeps its current roll-back (`executor.cc:208-212`). After a preflight refusal or a
   failure whose roll-back succeeded, the record and the redo side stay. When the roll-back
   fails (`Partial`), today's truncation applies.
 - **Host adaptors** that call `rec->undo(ctx)` and treat any sticky error as a failure keep
   working: they expire the record where `LinearHistory` would keep it, which loses history but
   never state. They need nothing new to stay correct (unverified, §2).
+  - A host adaptor whose `ctx` has no executor makes `CommandRecord::redo` fall back to a bare
+    `exec` (`executor.cc:189-190`). A roll-forward that re-runs a sub then can't run that
+    sub's own subs, and ends `Partial` (§4).
 
 #### 3.2.7 Re-run commands and journal-based commands don't mix (owner, 2026-11-30)
 
@@ -431,12 +495,22 @@ redo stack, so a later redo on that complex fails and clears the journal (DU §3
   - Commands that create blocks (`core.block.duplicate`, `core.library.append`) don't get it:
     running them again makes a block with a new id, which breaks later references to the old
     one. They would become safe only with deterministic ids (OQ-D10).
-  - Other built-in commands are audited in D0, one by one.
+  - **Every other native built-in with a `redo` slot gets a recorded decision in D0,** each
+    with a test. Today that is every native built-in except `core.block.purge`, which is
+    `NoUndo` and runs no subs (`block_commands.cc:417-424`, `:450-452`). Review 2 named:
+    delete, duplicate, append, attach, set parent, set transform type, set rotation mode,
+    membership, `core.graph.edit`, the driver commands, and the tool commands (elements and
+    stroke). D0 enumerates the registered built-ins and records a decision for each one it
+    finds.
+  - `core.block.delete` is a candidate for `RerunSafe`, since an undone discard only unpins.
+    D0 confirms it.
 - **Consequences:**
   - Roll-forward may redo a re-run sub by running `exec` again (OQ-D9): its subtree holds no
     journal-based command.
   - A TS command without `redo` can't set complex members; it gets the refusal, with a message
     saying to add a `redo` slot.
+  - A TS command without `redo` that calls a built-in with a `redo` slot is refused until that
+    built-in is marked `RerunSafe` (§7).
 
 ### 3.3 UberTopo side
 
@@ -454,8 +528,9 @@ redo stack, so a later redo on that complex fails and clears the journal (DU §3
     (`editor_impl_txn.h:175-182`), and one added outside counts as an outside write (DU §10,
     S3);
   - a `verts` collection whose items expose `co`, written with `Editor::set_position`.
-- An item's `PointerRef` carries the `ComplexBlock<C>*` and the element, so a setter can reach
-  the editor and the journal cell.
+- An item's `PointerRef` carries the `ComplexBlock<C>*` and the element. A setter reaches the
+  journal cell through it, and the editor only through the `EditSession` the cell holds during
+  a write scope (§3.3.2). A getter reads through `const` access only (§3.3.8).
 - **Collections are keyed by persistent ID** (OQ-D6, decided 2026-11-30), never by row.
   Canonical paths, `StableRef`s and fold keys then keep naming the same element after rows
   are freed and reused, and after undo and redo move them.
@@ -464,8 +539,12 @@ redo stack, so a later redo on that complex fails and clears the journal (DU §3
     queries are `id_count` (`:127-132`) and `duplicates()`, used by `Editor::id_used`
     (`editor_impl_txn.h:1121-1125`) and the `IndexIds` validator oracle (`editor.h:577`).
   - **The lookup is a named D1 deliverable.** `ids_` maps an ID to `{count, row}`, updated
-    where the counts are (`count_id`, `editor_index.h:225-240`, called at `:272` and `:283`). A
-    datapath read flushes the index first (`idx_.flush(k_)`), as `id_used` does. Its own test:
+    where the counts are (`count_id`, `editor_index.h:225-240`, called at `:272` and `:283`).
+    The lookup is a `const` query: the index becomes a `mutable` member, flushed lazily inside
+    the query (`idx_.flush(k_)`, as the non-const `id_used` does today,
+    `editor_impl_txn.h:1121-1125`). So getters and canonicalisation work through `const`
+    access and never need the mutable editor that option 1 withholds (§3.3.8). The editor is
+    single-threaded, so the lazy flush needs no lock. Its own test:
     after random edits, undo, redo, `compact` and `compact`'s undo, the lookup matches a
     freshly built index (the `same_as` pattern, `editor.h:305`).
   - **Only verts, edges and faces have ID slots** (`id_slot`, `editor_impl_txn.h:63-66`), so
@@ -478,6 +557,9 @@ redo stack, so a later redo on that complex fails and clears the journal (DU §3
     (`ident/id.h:19`), so keys are string keys of 32 hex digits (`faces["9f3c…"]`), parsed on
     each resolve. Never truncate an ID to 63 bits for a handle: two elements could then share
     a key.
+  - **One canonical spelling.** A key is exactly 32 lowercase hex digits. Other spellings
+    (uppercase, a `0x` prefix, fewer digits) fail with InvalidArgument, so equal IDs always
+    give equal `StableRef`s and fold keys.
   - **Missing, duplicate and absent IDs.**
     - A key that names no live element fails with NotFound.
     - Duplicate IDs can exist: they are a validation error (`VC::DuplicateId`,
@@ -498,29 +580,41 @@ redo stack, so a later redo on that complex fails and clears the journal (DU §3
 
 #### 3.3.2 Setters write only into an open `EditCommand` transaction
 
-- `JournalCell` gets `write_open` (a counter). It is set only while an `EditCommand`'s own code
-  is inside a transaction it opened:
+- `JournalCell` gets a **write scope**: `write_open` (a counter), the `EditSession*` of the
+  open transaction, and the owning record (the `CommandRecord` of the `EditCommand` that
+  opened the transaction). All three are set together, only while an `EditCommand`'s own code
+  is inside a transaction it opened, and cleared together:
   - in `EditSession::txn`, around the body;
   - in `EditCommand::update`, around the live savepoint's body.
 - A setter checks `write_open > 0`. Otherwise it returns FailedPrecondition, "a complex is
   written only through an EditCommand: use setValueUndo", and writes nothing.
+- A setter takes the editor from the cell's `EditSession` (`Editor::set_attr`,
+  `Editor::set_position`), never from the block. So mutable access to the editor is tied to
+  the open transaction, as option 1 of §3.3.8 requires.
 - The check is on `write_open`, not on `editor.depth() != 0`. Between live updates an
   interactive command's outer transaction is open (`edit_command.h:175-186`), and a write
   there would land outside the live savepoint. A host that left a `begin()` open is also
   refused.
 - **`write_open` is per block, not per command.** A command that isn't an `EditCommand`, run
-  as a sub from inside an `EditCommand`'s transaction body, can write the block, and the write
-  joins that transaction. Its own undo then can't write the block (it runs outside any
-  transaction) and fails. Such commands must not record their own undo of complex members;
-  the handler (§3.3.3) never creates one.
+  as a sub from inside an `EditCommand`'s transaction body, can write the block with a raw
+  `setValue`, and the write joins that transaction. Its own undo then can't write the block (it
+  runs outside any transaction) and fails. Such commands must not record their own undo of
+  complex members. Through `setValueUndo` they are refused, because the handler checks the
+  write scope's owner (§3.3.3, step 2).
 - A setter's edit failure returns the `EditCode` as a `Status`. The enclosing `txn` rolls back.
 
 #### 3.3.3 The handler and `ubertopo.complex.set`
 
 - **The handler** (registered on the block type):
   1. Resolve the target block from `rp.canonical.owner`. Refuse if it isn't Live.
-  2. If the block's `write_open > 0`, an `EditCommand` is inside a transaction on this block:
-     call `setValue` directly. The write joins that transaction.
+  2. If the block's `write_open > 0`, an `EditCommand` is inside a transaction on this block.
+     If the executor's innermost running record is that `EditCommand`'s record (the write
+     scope's owner), call `setValue` directly; the write joins that transaction. Otherwise
+     refuse with FailedPrecondition, naming the running command.
+     - Why: a sub without a `redo` slot, run from the `EditCommand`'s body, would otherwise
+       write into the parent's transaction. On redo, subs are redone before the parent
+       (`executor.cc:196-207`), so the sub's `exec` would run again with no write scope open,
+       be refused, and the parent's redo would fail and truncate the redo side.
      - In an `EditCommand`'s `edit()`, running `complex.set` as a sub would fail, because its
        exec refuses while `in_exec` is set (`edit_command.h:159-160`).
      - In an interactive `update()`, the executor itself would refuse `runSub` and
@@ -532,7 +626,7 @@ redo stack, so a later redo on that complex fails and clears the journal (DU §3
   `SetProperty` is), holding the path, the value, the canonical `StableRef` and the gesture.
   - `target`: the canonical owner's block.
   - `edit`: one `session.txn("set <path>", …)` whose body calls `setValue(ctx, path, value)`
-    with `write_open` set.
+    inside its write scope (§3.3.2).
   - Undo and redo are the journal's (DU §3.3), never the setter's. That is the point of the
     command: `SetProperty` would call the setter again on undo (`set_property.cc:110, 197`),
     which would be an uncommanded commit.
@@ -602,15 +696,24 @@ the fold is certain:
 - `checkUndo` is today's undo pass 1 (`edit_command.h:242-246`) with these changes:
   - **it reaches the journal through the weak `cell_`,** not `held()`. The journal cell
     outlives the block's Live state (DU OQ-7), so the check works while an earlier step of
-    the pass is still to restore the block (§3.2.5). It skips `held()`'s Live and depth checks
-    and leaves them to the act. If the cell is gone (the block was destroyed), it refuses.
-  - It skips `journal_stale()` when the block isn't Live, since the complex can't be read.
+    the pass is still to restore the block (§3.2.5). It skips `held()`'s Live check and leaves
+    it to the act. If the cell is gone (the block was destroyed), it answers `HistoryLost`.
+  - When the block is Live, it checks the editor's depth: a transaction left open answers an
+    ordinary refusal, since closing it lets the undo pass. No earlier step of a pass opens or
+    closes a transaction, so this obeys §3.2.5's rule.
+  - When the block is Live, it checks `journal_stale()`: a stale journal (an outside write)
+    answers `HistoryLost`, because the act would clear the journal
+    (`editor_impl_txn.h:399-407`). It skips the check when the block isn't Live, since the
+    complex can't be read.
   - it reads `d = ctx.preflight()->counter(cell)`, the number of transactions on this journal
     that earlier checks in the pass have virtually undone, and checks handle `k` against
     `j.txn(undo_count - 1 - d - k)`, with `d + h_.size() <= undo_count`;
   - it checks each of those transactions' `schema_ver` against the complex's current group
     schema versions, when the block is Live. Undo clears the journal on a mismatch
-    (`editor_impl_txn.h:399-407`), and pass 1 doesn't check it today;
+    (`editor_impl_txn.h:399-407`), and pass 1 doesn't check it today. A mismatch answers
+    `HistoryLost`: schema stamps never repeat (`group.cc`, `next_version`) except when the
+    editor's own undo or redo of a column add restores them (§3.3.8), so a mismatch can't
+    heal;
   - it then adds `h_.size()` to the counter;
   - on a mismatch it returns the error and **does not clear the journal**. Clearing changes
     state, and a preflight must not.
@@ -624,9 +727,10 @@ the fold is certain:
 - Why the offset is needed: a group with two `complex.set` records on one complex (not
   folded) holds B's transactions above A's. Checked independently, A's handles are not on top
   and A would refuse.
-- A generation mismatch, or an unowned transaction on top, answers `HistoryLost`, which
-  `LinearHistory` turns into a barrier (§3.2.6, OQ-D1). The other mismatches answer an
-  ordinary refusal.
+- **Classification.** These answer `HistoryLost`, which `LinearHistory` turns into a barrier
+  (§3.2.6, OQ-D1): a generation mismatch, an unowned transaction on top, a stale journal, a
+  `schema_ver` mismatch, and a missing cell. A transaction left open answers an ordinary
+  refusal, because it can pass.
 
 #### 3.3.7 Slider drags: the recommended standard
 
@@ -635,8 +739,8 @@ the fold is certain:
   - The tool calls `beginInteractive` at drag start.
   - Each write goes through the `writeInteractive` slot (§3.2.3), from C++ or from TS's
     `writeInteractive`. The command keeps the latest value of every path written since the
-    drag began. Each write rolls back the previous savepoint, sets `write_open`, and calls
-    `setValue` for every kept path in a new savepoint. So a drag that writes two paths per
+    drag began. Each write rolls back the previous savepoint, opens a write scope (§3.3.2),
+    and calls `setValue` for every kept path in a new savepoint. So a drag that writes two paths per
     tick keeps both: rolling back only the previous savepoint and writing only the new path
     would lose the other.
   - `commit` at release; `cancel` on Escape.
@@ -662,41 +766,88 @@ where they happen rather than user-visible events.
 
 - **Option 1: no mutable access to a held complex (compile time).**
   - `ComplexBlock<C>` makes `k` and `ed` private. Public access is
-    `const topo::Complex<C> &complex() const`. Mutable access to the editor goes only to
-    `EditCommand`/`EditSession` (a `friend`, or a passkey type only `edit_command.h` can
-    make).
+    `const topo::Complex<C> &complex() const`, plus `const` queries such as the persistent-ID
+    lookup (§3.3.1). `complex_bytes(Complex&)` (`complex_block.h:79`) takes a
+    `const Complex&` instead.
+  - Mutable access to the editor goes only to `EditSession` (a `friend`, or a passkey type
+    only `edit_command.h` can make). Setters get the editor from the `EditSession` their
+    journal cell holds during a write scope (§3.3.2); nothing else hands it out.
   - `EditSession::complex()` returns `const Complex&`; bodies edit through `editor()`.
     `Editor::complex()` (`editor.h:127`) stays mutable, but nothing outside the adapter can
     reach a held complex's editor.
-  - Adding a column goes through the editor too (an `Editor::ensure_column` barrier or an
-    explicit "schema" transaction), since a column added from outside is an outside write
-    (`docs/debugging.md`, "Adding a column to a complex clears its undo history").
+  - **Adding a column** is an editor barrier transaction (`Editor::ensure_column`), since a
+    column added from outside is an outside write (`docs/debugging.md`, "Adding a column to a
+    complex clears its undo history").
+    - Its undo restores the snapshot, which restores `schema_version_` (`restore_snapshot`).
+    - Its redo restores the exact schema stamp the add produced, not a new one. With a new
+      stamp, every later transaction's recorded `schema_ver` would mismatch after an
+      undo/redo cycle, and undoing them would clear the journal (`editor_impl_txn.h:399-407`).
+      So the barrier records the stamp after the add, and redo sets it.
+  - **`freeze` on a held complex** (`freeze(Complex&)`, `freeze.h:32`) is an editor barrier
+    too (`Editor::freeze`), for the same reason.
   - `create_complex_block` takes the complex by value, so a caller can't keep a mutable
-    reference into it.
+    reference into it. This doesn't stop a mutable `page_write` span taken earlier, because
+    spans survive a move. That is a documented limit; the version checks still catch its
+    effect later.
   - Tests that simulate outside writes (`dcc_rig.h` `outside_write`, the S3/S4 cases) use a
-    test-only backdoor (`dcc::test_access::mutable_complex(ComplexBlock&)`, in a header only
-    tests include), so the version checks keep their coverage.
+    test-only backdoor, in a header only tests include:
+    - `dcc::test_access::mutable_complex(ComplexBlock&)`;
+    - `dcc::test_access::mutable_editor(ComplexBlock&)`, for tests that make uncommanded
+      commits through the editor (`r.data(h).ed.rebuild_regions()`,
+      `test_dcc_commands.cc:56`, `test_dcc_random.cc:380`).
+    - Each returns a scope object that holds the write guard open while the test writes, so
+      the version checks keep their coverage.
 - **Option 2: a debug-build write guard in litestl.**
-  - A `litestl::attr::WriteGuard` object: a locked flag and an open depth. An `AttrGroup`
-    (and the `PoolStore`) can be given a guard, which it passes to its columns' stores, and
-    to columns added later.
-  - `PagedStore::touch()` (every mutation goes through it), a schema change in `AttrGroup`
-    (add or remove a column), and `PoolStore`'s mutating calls (`intern`, `collect`, at
-    `pool_store.h:133`) check the guard: when it is locked and not open, they report the
-    write and abort, with the store's name, so a debugger or crash dump shows the writer's
-    stack.
-  - The editor opens the guard (a scoped counter) in its write helpers (`touch`, `alloc`,
-    `free`, `put`, `editor.h` ~`:457-470`), in `restore`/`restore_snapshot`, and around
-    barriers and collects. `ComplexBlock` locks the guard when it takes the complex, and
-    unlocks it in `duplicate` while copying.
-  - Debug builds only (`#ifndef NDEBUG`, or a litestl `LITESTL_WRITE_GUARD` option that
-    debug presets turn on), so release hot loops pay nothing. In release builds the version
-    checks stay as the safety net.
+  - A `litestl::attr::WriteGuard` object: a locked flag and an open depth. The depth is a plain
+    member, not `thread_local`: a thread-local counter would be shared by every complex on the
+    thread, so one complex's open scope would open all of them.
+  - **Binding belongs to the destination object.** An `AttrGroup` (and the `PoolStore`) can be
+    bound to a guard, and passes it to its columns' stores.
+    - Copy and move construction produce unbound objects. `io::write` copies the complex and
+      canonicalises the copy (`topo/io.cc:141-146`), and `duplicate` copies it and runs
+      `collect_geometry` (`complex_block.h:116-117`); both then run on an unbound copy without
+      unlocking anything. The binding can't travel with copies anyway, because `AttrGroup`
+      copies share columns (`group.cc:32-38`).
+    - Copy and move assignment keep the destination's binding, bind the new columns to it,
+      and are themselves checked mutations. This covers `restore_snapshot`'s
+      `k_ = std::move(snapshot)` (`editor_impl_curves.h:345-349`, every barrier undo) and
+      `Column::permute`'s `store = std::move(out)` (compact). `PagedStore`'s move assignment
+      is defaulted today (`paged_store.h:266-267`) and calls no `touch()`, so it gets an
+      explicit check.
+    - `AttrGroup::read`, `migrate_from`, `ensure` and `remove` rebind the columns they create
+      or replace.
+  - **What is checked:** `PagedStore::touch()` (every column mutation goes through it), a
+    schema change in `AttrGroup` (add or remove a column), and every `PoolStore` mutation:
+    `intern`, `collect` (`pool_store.h:133`), `canonicalize`, `read`, `import`, `import_rows`
+    (which also writes a column), `add_pool`, and assignment. When the guard is locked and not
+    open, they report the write and abort, with the store's name, so a debugger or crash dump
+    shows the writer's stack.
+  - **Where the editor opens it.** Opening the guard in each write helper misses writes:
+    `set_attr` calls `touch(g, row)` and then `col.set_bytes` (`editor_impl_face.h:611-613`);
+    rollback's `restore` writes with `set_bytes`, undoes the domain and resizes the group
+    (`editor_impl_txn.h:322-345`); `propagate` calls `gr.mix` (`:970`); `run_barrier` calls
+    `topo::compact(k_)` (`editor_impl_face.h:661`); curve code interns through store helpers
+    (`curves/approx.cc:444`, `offset.cc:346`). Opening it for a whole transaction doesn't work
+    either: a drag keeps its outer transaction open between updates, and that is exactly the
+    window in which outside writes must be caught. So the editor opens the guard (a scoped
+    counter) in `Prim`, the RAII scope of each primitive (`editor.h:380-389`), and in `begin`,
+    `commit`, `rollback`, undo, redo, barriers and collects. Each of these covers one bounded
+    call.
+  - `ComplexBlock` locks the guard when it takes the complex.
+  - **Build switch:** a litestl option that sets `LITESTL_WRITE_GUARD` as a PUBLIC compile
+    definition on the litestl target; debug presets turn it on. Not `#ifndef NDEBUG` in each
+    translation unit: `LITESTL_ATTR_CHECKS` already changes the store's layout
+    (`paged_store.h:43-49`), and a per-TU switch would let two translation units disagree on
+    the layout. Release hot loops pay nothing; in release builds the version checks stay as
+    the safety net.
   - It is a litestl change: committed in the submodule, pushed to a feature branch, and the
     submodule pointer bumped (CLAUDE.md).
-  - **Limit:** a mutable span or page pointer obtained while the guard was open and written
-    after it closed isn't caught, because the write doesn't call `touch()` again. The
-    version check still catches its effect later.
+  - **Limits:**
+    - a mutable span or page pointer obtained while the guard was open and written after it
+      closed isn't caught, because the write doesn't call `touch()` again. The version check
+      still catches its effect later;
+    - plain complex members that aren't stores (`regions_dirty`, `caches`, `frozen_stamp`)
+      are invisible to the guard. Option 1 covers them at compile time.
 - **What stays.** The version comparisons, the Poisoned state and the journal clears remain
   as the last line of defence for release builds and for writes the guard can't see. With
   both options in place they should fire only on bugs, which also makes OQ-D1's cost (one
@@ -716,10 +867,17 @@ where they happen rather than user-visible events.
 | `cancelGesture` after `endGroup` put the gesture inside a group record | FailedPrecondition, "the gesture's records are inside a group" |
 | `endGroup` never called | `undo`, `redo` and `rerunHead` refuse ("a group is open") until it is; `rewindGroup` and cancelling a drag still work |
 | Undo or redo preflight refuses | Nothing changes. The error names the command and the reason; the cursor and the redo side stay |
-| A sub's undo fails after preflight passed | The subs undone in this pass are redone. The error is reported; the record stays applied and in the history |
+| A sub's undo fails after preflight passed | The subs undone in this pass are redone and the error is reported. If the failing command's `checkUndo` passed, the record stays applied and in the history. If it rolls forward again on the next attempt, or the failing command has no `checkUndo`, the history also sets a barrier above it, with a notice (§3.2.6) |
+| `rerunHead`, `revertHead` or `cancelGesture` whose undo rolls forward | The popped record is pushed back, still applied, and the error is returned |
+| `rerunHead`, `revertHead`, `cancelGesture` or `rewindGroup` whose preflight answers `HistoryLost` | Refused with that error; nothing changes. The next plain undo sets the barrier |
+| A host adaptor whose `ctx` has no executor rolls forward a sub without a `redo` slot | `CommandRecord::redo` falls back to a bare `exec` (`executor.cc:189-190`), which can't run subs, so the outcome is `Partial` |
 | Roll-forward's redo fails | `Partial`: both errors are reported. `LinearHistory` drops the record and everything after it (today's rule) |
 | Same-block subs, and the failing `EditCommand`'s refusal cleared its journal | Its siblings on that block can't be redone (generation), so the outcome is `Partial`. This needs a write the preflight didn't see, such as an outside write during the undo |
-| A record whose complex's history was lost (a cleared journal) | Undo stops there with a warning, as at a barrier: this record and everything older can't be undone, on any block. A redo of such a record drops it and the redo side above (OQ-D1; §3.2.6) |
+| A record whose history was lost (`HistoryLost`: a cleared or stale journal, an unowned transaction on top, a schema mismatch, a missing journal cell, or a `SetProperty` whose Library or path is gone) | Undo returns ok, undoes nothing, and stops there as at a barrier: this record and everything older can't be undone, on any block. The reason is in `lastNotice()` (TS: `cdcc.historyNotice(ctx)`). A redo of such a record drops it and the redo side above, with a notice (OQ-D1; §3.2.6) |
+| An `UndoGroup` destroyed while a drag is open | Debug builds assert; release builds log a warning. The group's end is pending and runs when the drag commits or is cancelled (§3.2.4) |
+| `setValueUndo` on a complex from a sub running inside an `EditCommand`'s transaction body | The handler refuses, because the innermost running record isn't the write scope's owner; the sub's exec fails (§3.3.3) |
+| A persistent-ID key not spelled as 32 lowercase hex digits | InvalidArgument (§3.3.1) |
+| Debug build: a held complex's store or schema is written outside an editor scope | The write guard aborts with the store's name (§3.3.8) |
 
 ## 5. Stages
 
@@ -728,16 +886,16 @@ passes), then UberTopo uses them through `UBERTOPO_COREDCC_DIR` (DU §4).
 
 | Stage | Repo | Work | Exit criteria |
 |---|---|---|---|
-| D0 | coredcc PR | Undo modes: member and block-type handlers; `runUndoable`; the re-run rule in `runSub` and `CommandFlags::RerunSafe` on `core.property.set` (§3.2.7), with an audit of the other built-in commands; `CommandRecord::gesture()`; generalised `cancelGesture`; the `writeInteractive` slot and facade (§3.2.1–§3.2.3) | `tests/command/test_command_values.cc`: a handler on a member and on a block type each replace `core.property.set`; a member's `NoUndo` wins over a block-type handler; the handler gets the gesture id; `runSub` refuses a sub with `redo` and without `RerunSafe` under a parent, and under a grandparent, without `redo`, and allows a re-run sub, a `RerunSafe` sub (`core.property.set`), and any sub under a parent with `redo`; redo of a re-run parent with `cdcc.set` subs gives the same values; `cancelGesture` reverts a non-`SetProperty` record with the gesture, stops at one without, and fails on a group record holding the gesture. `tests/command/test_command_finish.cc` or a new file: `writeInteractive` reaches the slot when present and `setValue` when not. `tests/wasm/ui.test.ts`: the TS forwarder. Gate passes |
-| D1 | UberTopo | §3.3.1–§3.3.4: the ID-to-row lookup in `EditIndex` (first, with its own test); the minimal struct keyed by persistent ID as 32-hex-digit string keys; the `NoUndo` assertion, `write_open`, the handler, `ubertopo.complex.set`, folding, ChangeBus notices | New `source/ubertopo/tests/dcc/test_dcc_datapath.cc`, against DU's oracle: `setValueUndo` on a face attribute (builtin, and a custom column made before the editor runs) and a vertex `co` undoes and redoes along the hash chain without calling the setter (a counting setter); a raw `setValue` refuses and leaves the version unchanged; a gesture of 20 ticks is one record, and cancel restores the hash; a gesture whose first tick changes nothing still folds; after each fold `byteSize` equals the sum of `txn_bytes`; a write inside an `EditCommand`'s `edit()` joins its transaction (one handle); a write inside its exec outside `txn` fails the exec; a script-style command without `redo` that sets a complex is refused; no step clears a journal (`JournalCell::clears` all 0); a watcher sees exec, undo and redo; a path to a face keeps naming it after rows before it are freed and reused (a kill, a make, an undo), and the fold key with it; an unknown ID fails NotFound; a duplicated ID (under `ValidateMode::None`) fails as ambiguous; a full 128-bit ID round-trips through a canonical path. The lookup's test: after random edits, undo, redo, `compact` and its undo, the lookup equals a fresh index's. A direct `foldFrom` unit test on two hand-made commands whose transactions aren't adjacent. Mutants: setter without the `write_open` check; `foldFrom` without the adjacency check (caught by the unit test); `foldFrom` without `measure` |
-| D2 | coredcc PR | Groups without `rewindGroup` (§3.2.4); `clearHistory` | New `tests/command/test_command_groups.cc`: one undo step for three commands; redo in order; nesting; empty and one-sub groups; folding inside a group, and not below the innermost mark; `rerunHead` refused on a group; undo, redo and `rerunHead` refused while a group is open, while undo still cancels a drag inside one; `revertHead` inside a group clamps marks; an interactive command committed inside a group; an `UndoBarrier` command refused while a group is open, with nothing changed (OQ-D3); `clearHistory` discards an open group; all three calls Busy while evaluating; budget counts the group at `endGroup`; `LinearHistory::validate()` after each case. Gate passes |
-| D3 | coredcc PR | Preflight slots, `UndoPreflight`, `SetProperty`'s slots, preflight in `LinearHistory`/`rerunHead`/`revertHead` (§3.2.5) | New `tests/command/test_command_preflight.cc`: a refusing sub leaves every block, the cursor, the redo side and `historyState()` unchanged; the session's counter is shared across subs in undo and in redo order; a redo-less parent's subs aren't visited; a foreign slot's sticky error counts as a refusal; `SetProperty` refuses a dynamically read-only member and answers Ok for a deleted owner; `cancel` never preflights; commands without the slot behave as before (all existing tests pass). `tests/bind/test_bind_foreign.cc` and `tests/wasm/ui.test.ts`: the optional slots through a script command. Gate passes; `StatusCode::HistoryLost` and the barrier: a test command whose check answers it makes undo stop with a warning, `canUndo()` false, nothing undone and the redo side kept; inside a group, nothing in the group is undone; a redo answering it drops that record and the redo side above |
-| D4 | UberTopo | `checkUndo`/`checkRedo` in `EditCommand` through the weak cell, with the depth offset and the schema check (§3.3.6) | `test_dcc_datapath.cc`: a group with two unfolded `complex.set` on one complex undoes and redoes; the same with the offset removed (mutant) refuses. A group `[complex.set on X, delete X]` undoes and redoes; a record `[duplicate X, complex.set on the copy]` undoes and redoes; the same with a Live check in the preflight (mutant) refuses. A group over two complexes where one has an uncommanded commit refuses as a whole: both hashes unchanged, neither journal cleared by the preflight; a generation mismatch and an unowned transaction on top answer `HistoryLost` (undo stops at a barrier, every hash unchanged, the journal not cleared by the preflight), while a transaction left open answers an ordinary refusal |
-| D5 | coredcc PR | Roll-forward, `UndoOutcome` for undo and redo, roll-forward off for `cancel` and the destructor; `LinearHistory` keeps a rolled-forward record (§3.2.6) | `tests/command/test_command_history.cc`: a parent with three subs (all with `redo` slots) whose second-oldest fails while acting ends with every sub applied, outcome `RolledForward` (not `Partial`: the undo's sticky error must not reach the redos), and the record still undoable after the fault clears; a failing parent rolls every sub forward; a roll-forward whose redo fails gives `Partial` and today's truncation; a redo whose roll-back fails reports `Partial`; nested subs roll forward recursively; a cancel whose undo fails doesn't redo. Gate passes |
-| D5b | coredcc PR | `rewindGroup` (§3.2.4) | `test_command_groups.cc`: `rewindGroup` at depth 1 and inside a nested group undoes only that level's subs and leaves the group open and appendable; refuses as a whole when one sub's preflight refuses; rolls forward across top-level subs when one fails while acting; is Busy during an interactive command. Gate passes |
-| D6 | UberTopo | `ubertopo.complex.drag` with the `writeInteractive` slot (§3.3.7); `test_dcc_random.cc` gets datapath sets, gestures, gesture cancels, groups over one and two complexes, drags by path (one and two paths per tick), and injected undo faults. The faults come from a test command in `dcc_rig.h` whose undo fails on demand, optionally after an outside write to a complex, placed in groups beside `complex.set` records | 10,000 steps per seed against DU's oracle with D4's and D5's rules: no clear unless the step allows it; every refused undo leaves every hash unchanged; every rolled-forward undo leaves every hash as before the undo. A drag writing two paths per tick commits both |
+| D0 | coredcc PR | Undo modes: member and block-type handlers; `runUndoable`; the re-run rule in `runSub` and `CommandFlags::RerunSafe` on `core.property.set` (§3.2.7), with a recorded decision and a test for every other native built-in with a `redo` slot; `CommandRecord::gesture()`; generalised `cancelGesture`; the `writeInteractive` slot and facade (§3.2.1–§3.2.3) | `tests/command/test_command_values.cc`: a handler on a member and on a block type each replace `core.property.set`; a member's `NoUndo` wins over a block-type handler; the handler gets the gesture id; `runSub` refuses a sub with `redo` and without `RerunSafe` under a parent, and under a grandparent, without `redo`, and allows a re-run sub, a `RerunSafe` sub (`core.property.set`), and any sub under a parent with `redo`; redo of a re-run parent with `cdcc.set` subs gives the same values; `cancelGesture` reverts a non-`SetProperty` record with the gesture, stops at one without, and fails on a group record holding the gesture. A table in the PR records the `RerunSafe` decision for every native built-in with a `redo` slot (§3.2.7), each with a test: a built-in marked `RerunSafe`, run under a redo-less parent, redoes to the same state; an unmarked one is refused by `runSub`. `tests/command/test_command_finish.cc` or a new file: `writeInteractive` reaches the slot when present and `setValue` when not. `tests/wasm/ui.test.ts`: the TS forwarder. Gate passes |
+| D1 | UberTopo | §3.3.1–§3.3.4: the ID-to-row lookup in `EditIndex` as a `const` query (first, with its own test); the minimal struct keyed by persistent ID as 32-lowercase-hex-digit string keys; the `NoUndo` assertion, the write scope (`write_open`, the session, the owning record), setters that take the editor from the cell's `EditSession`, the handler with its owner check, `ubertopo.complex.set`, folding, ChangeBus notices | New `source/ubertopo/tests/dcc/test_dcc_datapath.cc`, against DU's oracle: `setValueUndo` on a face attribute (builtin, and a custom column made before the editor runs) and a vertex `co` undoes and redoes along the hash chain without calling the setter (a counting setter); a raw `setValue` refuses and leaves the version unchanged; a gesture of 20 ticks is one record, and cancel restores the hash; a gesture whose first tick changes nothing still folds; after each fold `byteSize` equals the sum of `txn_bytes`; a write inside an `EditCommand`'s `edit()` joins its transaction (one handle); a write inside its exec outside `txn` fails the exec; a `setValueUndo` from a sub without `redo` run inside an `EditCommand`'s transaction body is refused, and the parent's exec fails; a script-style command without `redo` that sets a complex is refused; no step clears a journal (`JournalCell::clears` all 0); a watcher sees exec, undo and redo; a path to a face keeps naming it after rows before it are freed and reused (a kill, a make, an undo), and the fold key with it; an unknown ID fails NotFound; a duplicated ID (under `ValidateMode::None`) fails as ambiguous; a full 128-bit ID round-trips through a canonical path; keys in uppercase, with a `0x` prefix or with fewer digits fail with InvalidArgument; getters and canonicalisation use only `const` access. The lookup's test: after random edits, undo, redo, `compact` and its undo, the lookup equals a fresh index's. A direct `foldFrom` unit test on two hand-made commands whose transactions aren't adjacent. Mutants: setter without the `write_open` check; handler step 2 without the owner check; `foldFrom` without the adjacency check (caught by the unit test); `foldFrom` without `measure` |
+| D2 | coredcc PR | Groups without `rewindGroup` (§3.2.4); `clearHistory` | New `tests/command/test_command_groups.cc`: one undo step for three commands; redo in order; nesting; empty and one-sub groups; a one-sub group folds into the history's head and `rerunHead` works on it (OQ-D7); folding inside a group, and not below the innermost mark; `rerunHead` refused on a group; undo, redo and `rerunHead` refused while a group is open, while undo still cancels a drag inside one; `revertHead` inside a group clamps marks; an interactive command committed inside a group; an `UndoGroup` destroyed during a drag leaves a pending end that runs when the drag commits, and one that runs when it is cancelled (the debug assertion routed to a test hook); an `UndoBarrier` command refused while a group is open, with nothing changed (OQ-D3); `clearHistory` discards an open group; all three calls Busy while evaluating; budget counts the group at `endGroup`; `LinearHistory::validate()` after each case. Gate passes |
+| D3 | coredcc PR | Preflight slots, `UndoPreflight`, `SetProperty`'s slots, preflight in `LinearHistory`/`rerunHead`/`revertHead` (§3.2.5); `StatusCode::HistoryLost` (with the raised `newErrorStatus` cap), the barrier, `LinearHistory::lastNotice()` and `cdcc.historyNotice` (§3.2.6) | New `tests/command/test_command_preflight.cc`: a refusing sub leaves every block, the cursor, the redo side and `historyState()` unchanged; the session's counter is shared across subs in undo and in redo order; a redo-less parent's subs aren't visited; a foreign slot's sticky error counts as a refusal; `SetProperty` refuses a dynamically read-only member and answers Ok for a deleted owner; `cancel` never preflights; commands without the slot behave as before (all existing tests pass). `StatusCode::HistoryLost` and the barrier: a test command whose check answers it makes undo return ok with `lastNotice()` set, nothing undone, `canUndo()` false, the redo side kept, and the records below the floor released; the next undo, redo or push clears the notice; inside a group, nothing in the group is undone; a redo answering it drops that record and the redo side above, and sets the notice; `SetProperty` answers `HistoryLost` for a `sameLibrary` mismatch and for NotFound while its owner is Live. `tests/bind/test_bind_foreign.cc` and `tests/wasm/ui.test.ts`: the optional slots through a script command; a script command's `checkUndo` answers `HistoryLost` through `newErrorStatus`; `cdcc.historyNotice(ctx)` returns the message after a barrier and null otherwise. Gate passes |
+| D4 | UberTopo | `checkUndo`/`checkRedo` in `EditCommand` through the weak cell, with the depth offset and the schema check (§3.3.6) | `test_dcc_datapath.cc`: a group with two unfolded `complex.set` on one complex undoes and redoes; the same with the offset removed (mutant) refuses. A group `[complex.set on X, delete X]` undoes and redoes; a record `[duplicate X, complex.set on the copy]` undoes and redoes; the same with a Live check in the preflight (mutant) refuses. A group over two complexes where one has a transaction left open refuses as a whole: both hashes unchanged, neither journal cleared. Each `HistoryLost` cause answers `HistoryLost`: a generation mismatch, an unowned transaction on top (an uncommanded commit), a stale journal (an outside write), a `schema_ver` mismatch, and a missing cell. In each case undo stops at a barrier with a notice, every hash is unchanged, and the preflight clears no journal; in a group over two complexes, the other complex's work isn't undone either |
+| D5 | coredcc PR | Roll-forward, `UndoOutcome` for undo and redo, roll-forward off for `cancel` and the destructor; `LinearHistory` keeps a rolled-forward record, or sets a barrier for an unchecked or repeated roll-forward; `rerunHead`, `revertHead` and `cancelGesture` push a rolled-forward record back (§3.2.6) | `tests/command/test_command_history.cc`: a parent with three subs (all with `redo` slots) whose second-oldest fails while acting ends with every sub applied, outcome `RolledForward` (not `Partial`: the undo's sticky error must not reach the redos), and the record still undoable after the fault clears; a failing parent rolls every sub forward; a roll-forward whose redo fails gives `Partial` and today's truncation; a redo whose roll-back fails reports `Partial`; nested subs roll forward recursively; a cancel whose undo fails doesn't redo. A rolled-forward record whose failing command has no `checkUndo` becomes a barrier at once, with a notice; one whose check passed is kept, becomes a barrier when it rolls forward again on the next attempt, and is kept when another history change came in between. `rerunHead`, `revertHead` and `cancelGesture` whose undo rolls forward push the record back, still applied, and return the error; the same three refuse with nothing changed when their preflight answers `HistoryLost`, and the next plain undo sets the barrier. A sub without `redo` that ran `cdcc.set` subs is rolled forward by running its `exec` again, with the same values (OQ-D9); a test history whose `ctx` has no executor gets `Partial` from that roll-forward. Gate passes |
+| D5b | coredcc PR | `rewindGroup` (§3.2.4) | `test_command_groups.cc`: `rewindGroup` at depth 1 and inside a nested group undoes only that level's subs and leaves the group open and appendable; refuses as a whole when one sub's preflight refuses; rolls forward across top-level subs when one fails while acting, then returns the error with the group open and unchanged; does the same when a sub's preflight answers `HistoryLost`; is Busy during an interactive command. Gate passes |
+| D6 | UberTopo | `ubertopo.complex.drag` with the `writeInteractive` slot (§3.3.7); `test_dcc_random.cc` gets datapath sets, gestures, gesture cancels, groups over one and two complexes, drags by path (one and two paths per tick), and injected undo faults. The faults come from a test command in `dcc_rig.h` whose undo fails on demand, optionally after an outside write to a complex, placed in groups beside `complex.set` records | 10,000 steps per seed against DU's oracle with D3's barrier (`canUndo` false after `HistoryLost`, and after an unchecked or repeated roll-forward) and D4's and D5's rules: no clear unless the step allows it; every refused undo leaves every hash unchanged; every rolled-forward undo leaves every hash as before the undo. A drag writing two paths per tick commits both |
 | D7 (deferred) | UberTopo | `Journal::merge_top` and its use in `foldFrom` (§3.3.5) | `tests/test_edit_txn_ids.cc` (or a new `test_edit_merge.cc`), `double` and `Lattice`: for random pairs of adjacent plain transactions, undo of the merge equals undo of the two in sequence (content hash and allocator state), and redo equals redo of the two; barriers and schema changes refuse. A 100-tick gesture leaves one transaction, and the next exec doesn't clear (`last_issued`) |
-| D8 | UberTopo + litestl | Outside writes stopped at the source (§3.3.8): `ComplexBlock` with private `k`/`ed`, const `complex()`, editor access for `EditCommand` only, columns added through the editor, a test backdoor; litestl `WriteGuard` checked in `PagedStore::touch`, `AttrGroup` schema changes and `PoolStore` mutations, opened by the editor's write helpers, locked by `ComplexBlock` | A compile-fail test (a CMake `try_compile`, expected to fail) that host code can't get a mutable `Complex&` or `Editor&` from a `ComplexBlock`. Debug-build death tests (a child process expected to abort): a column `set`, a column add, and a pool `intern` on a held complex outside any `EditCommand` abort with the store's name; the same writes through an `EditCommand` don't. The S3/S4 dcc tests, `test_dcc_random` included, pass in Debug with the guard on (their outside writes go through the backdoor, which opens the guard). The full Debug suite passes with the guard on (no editor write path misses opening it); litestl's own tests pass. Release builds compile the guard out (checked by `sizeof(PagedStore)` or a symbol check) |
+| D8 | UberTopo + litestl | Outside writes stopped at the source (§3.3.8): `ComplexBlock` with private `k`/`ed`, const `complex()` and `complex_bytes`, editor access only through `EditSession`, column adds and `freeze` as editor barriers (redo restores the exact schema stamp), a test backdoor for the complex and the editor; litestl `WriteGuard` bound per destination object, checked in `PagedStore::touch`, `AttrGroup` schema changes and every `PoolStore` mutation, opened by `Prim` and the editor's transaction-level calls, locked by `ComplexBlock`, switched by a PUBLIC `LITESTL_WRITE_GUARD` definition | A compile-fail test that host code can't get a mutable `Complex&` or `Editor&` from a `ComplexBlock`, using litestl's `compile_fail` macro with an expected-error regex (`litestl/tests/CMakeLists.txt:112-121`; a bare `try_compile` expected to fail would also pass on an unrelated error). A death-test harness (none exists yet: a child process expected to abort, with its message matched). Debug-build death tests: a column `set`, a column add, and a pool `intern` on a held complex outside any `EditCommand` abort with the store's name, and so does a write between two drag updates; the same writes through an `EditCommand` don't. Binding cases: `io::write`'s copy and `duplicate`'s copy are unbound and run without aborting; after `restore_snapshot`'s move assignment and after `Column::permute` (compact), an outside write still aborts. Undo, redo and undo again across a column added through the editor: no journal clear, and the schema stamp after redo equals the one after the add. The S3/S4 dcc tests, `test_dcc_random` included, pass in Debug with the guard on (their outside writes go through the backdoor, which opens the guard). The full Debug suite passes with the guard on (no editor write path misses opening it); litestl's own tests pass. Release builds compile the guard out (checked by `sizeof(PagedStore)` or a symbol check) |
 
 Dependencies:
 - D1 needs D0.
@@ -747,6 +905,8 @@ Dependencies:
 - D7 needs D1 only, and waits for a decision to make gestures the drag standard.
 - D8 needs nothing, and should come first: D1's setters and every later stage then run with
   the guard on in Debug, so a missed editor write path shows up as an abort, not a clear.
+  D1's setters take the editor from the cell's `EditSession` and its getters use `const`
+  queries, so D1 compiles against D8's access rules.
 
 ## 6. Claims this plan depends on
 
@@ -773,7 +933,25 @@ Dependencies:
    undoes to the same state as undoing them in sequence. Not yet shown; D7's property test
    checks it.
 7. **Host adaptors** call `CommandRecord::undo`/`redo` and treat a sticky error as failure.
-   **Unverified**: no adaptor is in the coredcc tree.
+   **Unverified**: no adaptor is in the coredcc tree. An adaptor whose `ctx` has no executor
+   gets a bare `exec` on redo (`executor.cc:189-190`), so its roll-forward of a re-run sub
+   ends `Partial`.
+8. **No record without a `redo` slot has a journal-based command below it.** `runSub` enforces
+   this (§3.2.7), so a re-run, in a redo or in a roll-forward, never discards and recreates a
+   journal's transactions. Review 2 checked that coredcc already follows it: the only native
+   built-in without `redo` is `core.block.purge` (`NoUndo`, no subs), and every test that runs
+   a sub from a redo-less parent runs a redo-less sub.
+9. **Every `HistoryLost` cause is permanent**, so a barrier never hides history that could
+   have been undone:
+   - a cleared journal: generations never repeat;
+   - an unowned transaction on top: only code with editor access could undo it off the top,
+     and option 1 (§3.3.8) removes that access;
+   - a stale journal or a `schema_ver` mismatch: the act would clear the journal, and schema
+     stamps repeat only through the editor's own undo and redo of a column add (§3.3.8);
+   - a missing cell: the block was destroyed;
+   - a `sameLibrary` mismatch: the record's Library is gone.
+   - NotFound while the owner is Live is treated as permanent. It could heal only through a
+     `NoUndo` edit that restores the old key, and undo doesn't wait for that.
 
 ## 7. Risks
 
@@ -781,7 +959,8 @@ Dependencies:
   a cleared complex's handles, the history gets a barrier there, so nothing older can be
   undone on any block. That is the price of never half-undoing a record, and with D8 a clear
   should come only from a bug, a `NoUndo`/`UndoBarrier` edit above others, or a
-  `LinearHistory::clear()`.
+  `LinearHistory::clear()`. A foreign command whose undo keeps failing ends older undo the
+  same way once it rolls forward without a `checkUndo`, or twice in a row (§3.2.6).
 - **Open groups aren't budgeted** until `endGroup`.
 - **Foreign commands' redo may not be exact,** so roll-forward over them can leave state that
   differs from before the undo without detecting it. Only `Partial` is reported, and only when
@@ -792,18 +971,26 @@ Dependencies:
 - **The write guard can miss an editor write path** (D8): any editor code that mutates
   without going through the write helpers aborts under the guard. That is the point, but D8's
   full Debug run must find them all before the guard is on by default.
+- **The write guard can't see everything** (§3.3.8): plain complex members that aren't stores
+  (`regions_dirty`, `caches`, `frozen_stamp`), and `page_write` spans taken while it was open.
+  Option 1 and the version checks cover these.
+- **TS macros that call built-ins are refused** under the re-run rule (§3.2.7): a TS command
+  without `redo` that calls any built-in with a `redo` slot is refused until that built-in is
+  marked `RerunSafe`. Every native built-in except `core.block.purge` has `redo`, so until D0's
+  decisions land, such macros need a `redo` slot of their own.
 - **Five coredcc PRs** (D0, D2, D3, D5, D5b) before the UberTopo stages that need them.
 
 ## 8. Open questions
 
 - **OQ-D1 (decided 2026-11-30: a lost history becomes a barrier):** a record whose
   preflight finds its history lost (`HistoryLost`: a cleared journal, an unowned transaction
-  on top) puts an undo barrier at that record (§3.2.6). Undo stops there cleanly, with a
-  warning, and never half-undoes it. The owner first chose "keep the refused record"; review 1
+  on top) puts an undo barrier at that record (§3.2.6). Undo stops there cleanly, returns ok
+  with a notice (`lastNotice()`, review 2 B1), and never half-undoes it. The owner first chose "keep the refused record"; review 1
   (I1) showed that blocks all older undo with a repeating error, and a no-op would give up
   atomicity. Other refusals still keep the record. This also answers DU's OQ-2 (a barrier
   after a journal clear), lazily: the barrier goes where undo meets the lost history, not at
-  the clear.
+  the clear. Review 2 widened `HistoryLost` to every permanent cause (I4, claim 9) and added
+  a barrier for a record whose roll-forward can't be expected to pass (I5).
 - **OQ-D2 (decided 2026-11-30: refuse, and add `rewindGroup`):** undo, redo and `rerunHead`
   refuse while a group is open. `rewindGroup` undoes the open group's work and leaves it
   open (§3.2.4).
@@ -819,7 +1006,7 @@ Dependencies:
   persistent ID, not row, so a fold key or canonical path never names another element after
   a row is reused (§3.3.1).
 - **OQ-D7 (decided 2026-11-30: push it alone):** a group with one sub pushes that sub alone, so
-  it can still fold into the head and `rerunHead` still works on it.
+  it can still fold into the head and `rerunHead` still works on it (tested in D2).
 - **OQ-D8:** a merged gesture's operation records grow by one per tick. Collapse consecutive
   `SetAttr` records on the same cell at merge time? (Only relevant once D7 is taken up.)
 - **OQ-D9 (decided 2026-11-30: allow re-running `exec`):** roll-forward redoes a re-run sub
@@ -896,7 +1083,8 @@ none was rejected. One was applied more broadly than stated (I3).
   - (a) `rewindGroup` needs D3 and D5: moved to its own stage D5b; D2 ships without it;
   - (b) folds only into subs at or above the innermost mark;
   - (c) marks reset if a barrier splits a group, and are clamped when `revertHead` pops group
-    subs;
+    subs. (The reset is superseded by OQ-D3: an `UndoBarrier` is refused inside a group, so
+    groups are never split. The clamp stays.)
   - (d) the open-group refusal comes after undo's interactive cancel (`executor.cc:778`), so
     Escape still cancels a drag in a group;
   - (e) `rewindGroup` runs one preflight session and roll-forward across its whole span;
@@ -958,6 +1146,152 @@ none was rejected. One was applied more broadly than stated (I3).
 - The struct-level handler is cut: member and block-type levels only (§3.2.1).
 
 **Left to the owner** (§8): OQ-D1 revisit, OQ-D3, OQ-D5, OQ-D9. (Since decided: OQ-D1, a lost history becomes a barrier; OQ-D3, refuse; OQ-D5, `checkUndo`/`checkRedo`; OQ-D9, allow re-running `exec`, with the re-run rule of §3.2.7 replacing I3's refusal.)
+
+### Review 2 (2026-11-30, of v2; fresh-context agent; read the code, no experiments)
+
+Scope: the sections added after review 1 (the §3.2.7 re-run rule and OQ-D9, the §3.3.8 write
+guard and D8, the OQ-D1 `HistoryLost` barrier) and whether OQ-D2 to OQ-D7 are applied
+consistently. Read against UberTopo `1c394d9` and coredcc `a888090`. The owner decided how
+each finding is fixed, and v3 applies those decisions. No finding was rejected.
+
+**Found sound:**
+- The §3.2.7 re-run rule. Nothing in coredcc breaks it today: the only native built-in without
+  `redo` is `core.block.purge` (`NoUndo`, no subs; `block_commands.cc:417-424`, `:450-452`),
+  and every test that runs a sub from a redo-less parent runs a redo-less sub
+  (`command_fixture.h:26-31`, `:106`; `test_command_prefix.cc`; `script_fixture.h:152`;
+  `spike.test.ts:414-433`; `ui.test.ts:352-365`).
+- `RerunSafe` on `core.property.set`. A redo-less parent is re-run only after it was fully
+  undone (`executor.cc:159-166`), so the re-run reads the restored old value. Subs never fold
+  (`:292-293`), so gesture folding is unaffected.
+- OQ-D9. A roll-forward re-run takes the same path as an ordinary redo (`CommandRecord::redo`
+  → `execFrame`, `:189-190`, `:613-622`), so `runSub` and `setValueUndo` work inside it. Taking
+  the sticky error first is needed for one more reason: `start()` would collect a pending
+  sticky error as the sub's `canRun` failure (`:605`).
+- The barrier mechanics. `floor_ = cursor_` keeps `validate()`'s `floor_ <= cursor_`; eviction
+  decrements `floor_` (`:344`); `head()` returns null below the floor, so `rerunHead` and
+  `revertHead` refuse (`:417-420`); keeping the redo side is consistent.
+- "Unowned on top" is permanent in practice: only code with editor access could undo it off
+  the top, and option 1 removes that access. Setting the barrier lazily and never lifting it
+  is conservative and acceptable.
+- OQ-D2, OQ-D3, OQ-D4 and OQ-D7 are applied consistently in §3.2.4, §4, D2, D3 and §8, apart
+  from the items below.
+
+**Blocking:**
+- **B1. "Ok with a warning" can't be expressed.** An ok `Status` is a null pointer with no
+  message (`base/status.h:44-49`), and TS `cdcc.undo` returns nothing
+  (`bind/ts/index.ts:180-182`). A new code must also pass `newErrorStatus`'s `<= Internal` cap
+  (`bind/facades.cc:162-167`) and needs a TS enum entry. → v3: `HistoryLost` stays the
+  preflight's answer, internal between the preflight and the history. `LinearHistory::undo`
+  and `redo` return ok and record the reason in a new `lastNotice()`, which the next undo,
+  redo or push clears; TS reads it with `cdcc.historyNotice(ctx)`. The code is appended after
+  `Internal`, and the cap is raised to the last code (rather than placing the code below
+  `Internal`, which would renumber existing codes); the TS enum is generated (§3.2.6). D3, D4
+  and D5 check the notice; §1, §4 and §8 reworded.
+- **B2. The write guard's binding under copy and move was undefined, and both obvious readings
+  break.** If the binding travels with copies, Debug aborts in `io::write`
+  (`topo/io.cc:141-146`) and in `duplicate` (`complex_block.h:116-117`). If it moves with
+  stores, `restore_snapshot` (`editor_impl_curves.h:345-349`) and `Column::permute` strip it,
+  and `PagedStore`'s defaulted move assignment (`paged_store.h:266-267`) calls no `touch()`. →
+  v3: the binding belongs to the destination object. Copy and move construction give unbound
+  objects; copy and move assignment keep the destination's binding, rebind the new columns
+  and are checked mutations; `AttrGroup::read`, `migrate_from`, `ensure` and `remove` rebind
+  (§3.3.8 option 2). The four paths the review named are D8 test cases.
+- **B3. Option 1 shut out the D1 datapath.** Setters must call `Editor::set_attr` and
+  `set_position`, and getters needed a mutable editor for the ID lookup (`id_used` flushes the
+  index, `editor_impl_txn.h:1121-1125`), but option 1 gave editor access only to
+  `EditCommand`/`EditSession`. With D8 first, D1 wouldn't compile. → v3: the journal cell holds
+  the open transaction's `EditSession*` during a write scope, and setters take the editor from
+  it; the ID lookup is a `const` query over a lazily flushed `mutable` index (§3.3.1, §3.3.2,
+  §3.3.7, §3.3.8 option 1, D1, D8 dependencies).
+
+**Important:**
+- **I1. Opening the guard in each write helper misses editor writes**
+  (`editor_impl_face.h:611-613`, `editor_impl_txn.h:322-345`, `:970`,
+  `editor_impl_face.h:661`, `curves/approx.cc:444`, `offset.cc:346`), and opening it for a
+  whole transaction leaves a drag's open window unguarded. → v3: the guard is opened in `Prim`
+  (`editor.h:380-389`) and in begin, commit, rollback, undo, redo, barriers and collects, with
+  the reason stated (§3.3.8). D8 tests a write between two drag updates.
+- **I2. Handler step 2 let a redo-less sub of an `EditCommand` write into the parent's
+  transaction.** On redo the sub re-runs first (`executor.cc:196-207`) with no write scope
+  open and is refused, so the parent's redo fails and truncates the redo side. → v3: the
+  write scope records its owning record, and step 2 applies only when the executor's
+  innermost running record is that `EditCommand`; otherwise the handler refuses (§3.3.2,
+  §3.3.3, §4). D1 test and mutant.
+- **I3. `rerunHead`, `revertHead` and `cancelGesture` discarded a rolled-forward record**
+  (`executor.cc:855-861`, `:910-913`), which releases an applied transaction and clears the
+  journal (`journal.h:164-188`). What they and `rewindGroup` do with `HistoryLost` was not
+  specified. → v3: on `RolledForward` they push the record back and return the error; on
+  `HistoryLost` from their preflight they refuse and change nothing, and the next plain undo
+  sets the barrier; `rewindGroup` returns the error with the group open and unchanged (§3.2.6
+  "Other callers", §3.2.2, §3.2.4, §3.2.5, §4). D5 and D5b tests.
+- **I4. Permanent failures were classed as ordinary refusals,** so they would repeat on every
+  undo and block all older undo (review 1's I1 again): `journal_stale()`, a `schema_ver`
+  mismatch (`editor_impl_txn.h:399-407`; stamps never repeat), a missing cell, `SetProperty`'s
+  `sameLibrary` mismatch, and NotFound while the owner is Live. → v3: all of these answer
+  `HistoryLost`; `Refused` stays for an open transaction, a dynamic read-only member, and a
+  block not yet Live (§3.2.5, §3.2.6, §3.3.6, claim 9). D3 and D4 tests.
+- **I5. A foreign command whose undo always fails, without a `checkUndo`, blocked older undo
+  forever,** undoing and redoing its siblings on each press. → v3: a record whose failing
+  command has no check slot becomes a barrier after rolling forward; one whose check passed
+  is kept, and becomes a barrier if it rolls forward again on the next attempt with no other
+  history change in between (§3.2.6, §4, §7, §8). D5 and D6.
+- **I6. Columns added through the editor needed a design.** A snapshot barrier undoes the add,
+  but a redo that mints a new stamp makes every later transaction's `schema_ver` mismatch,
+  and undoing them clears the journal. → v3: adding a column is an editor barrier whose redo
+  restores the exact stamp (§3.3.8 option 1, claim 9). D8 tests undo, redo and undo across a
+  column add.
+- **I7. D4's exit criteria contradicted each other.** An uncommanded commit is the
+  unowned-on-top case, so it can't both refuse and answer `HistoryLost`. → v3: the case that
+  refuses as a whole uses a transaction left open, and each `HistoryLost` cause is listed
+  separately (D4).
+- **I8. The re-run rule refuses TS macros that call built-ins,** since every native built-in
+  except `core.block.purge` has `redo`. D0's audit had no exit criterion and §7 no risk. → v3:
+  D0 records a `RerunSafe` decision with a test for every native built-in with `redo`, listed
+  as the review listed them (§3.2.7, D0); `core.block.delete` is a candidate, to be confirmed
+  in D0; new §7 risk.
+
+**Minor** (all applied):
+- §3.2.5 still said "names pending, OQ-D5". → removed.
+- Review 1's I5(c) ("marks reset if a barrier splits a group") is superseded by OQ-D3. →
+  marked in place.
+- The guard's coverage lists were incomplete. → every `PoolStore` mutation (`canonicalize`,
+  `read`, `import`, `import_rows`, `add_pool`, assignment) is checked, and members that
+  aren't stores (`regions_dirty`, `caches`, `frozen_stamp`) are a stated limit of option 2
+  (§3.3.8, §7).
+- The test backdoor must hand out the editor too, for tests that make uncommanded commits
+  through it (`test_dcc_commands.cc:56`, `test_dcc_random.cc:380`). → added (§3.3.8).
+- `complex_bytes` (`complex_block.h:79`) must be const, and `freeze` (`freeze.h:32`) on a held
+  complex had no route. → `complex_bytes` takes `const Complex&`; `freeze` is an editor
+  barrier (§3.3.8, D8).
+- The guard build switch. → a PUBLIC compile definition on the litestl target, not
+  per-TU `NDEBUG` (`paged_store.h:43-49`); the counter isn't `thread_local` (§3.3.8).
+- D8 test infrastructure. → D8 reuses litestl's `compile_fail` macro with an expected-error
+  regex (`litestl/tests/CMakeLists.txt:112-121`) and adds a death-test harness.
+- Taking the complex by value doesn't stop stale `page_write` spans. → documented as a limit
+  (§3.3.8, §7).
+- The RAII `UndoGroup` destructor's `endGroup` is Busy during a drag. → it asserts in debug
+  builds, logs a warning in release builds, and leaves a pending end that runs when the drag
+  finishes (§3.2.4, §4, D2).
+- Missing tests. → D2: a one-sub group folds into the head and `rerunHead` works on it. D5:
+  roll-forward of a re-run sub with `cdcc.set` subs.
+- A host adaptor whose `ctx` has no executor makes a roll-forward re-run end `Partial`
+  (`executor.cc:189-190`). → documented (§3.2.6, §4, claim 7) and tested (D5).
+- Persistent-ID keys need one canonical form. → 32 lowercase hex digits; other spellings fail
+  with InvalidArgument (§3.3.1, §4, D1).
+- Records below the floor kept pins and journal transactions until eviction. → released when
+  the barrier is set (§3.2.6, D3).
+
+**Inconsistencies between sections** (all fixed):
+- D4 against §3.2.6 and §3.3.6 (I7).
+- §3.3.8 option 1 against the setters and getters of §3.3.1, §3.3.2 and §3.3.7 (B3).
+- §3.2.5 against OQ-D5; review 1's I5(c) against OQ-D3 (minor items above).
+- §3.2.6 covered only `LinearHistory`; it now covers every caller that preflights (I3).
+- §6 gains claim 8 (the re-run rule) and claim 9 (`HistoryLost` is permanent); §7 gains the
+  I8 risk.
+- D6's oracle models the D3 barrier as well as D4's and D5's rules.
+
+**Left to the owner:** nothing new. The owner's decisions above were made before v3 was
+written.
 
 ## 10. Implementation record
 
