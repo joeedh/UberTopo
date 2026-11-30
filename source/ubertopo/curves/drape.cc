@@ -357,6 +357,10 @@ private:
 
 class Drape3Kind final : public KindOps {
 public:
+  uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const override
+  {
+    return pool_entry_bytes<Drape3Pool>(s, r);
+  }
   const char *key() const override
   {
     return "curves.drape3";

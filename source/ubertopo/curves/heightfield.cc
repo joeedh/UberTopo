@@ -649,6 +649,14 @@ namespace {
 
 class HeightfieldKind final : public SurfaceKindOps {
 public:
+  /* pool_entry_bytes's bound without serializing the grid (up to 1.3 MB
+   * for a 401 x 401 tile on every call): the node, the header allowance,
+   * and the samples twice over for a vector that grew past its size */
+  uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const override
+  {
+    const Heightfield *h = s.try_get<HeightfieldPool>(r);
+    return h ? sizeof(Heightfield) + 64 + 2 * sizeof(double) * uint64_t(h->z.size()) : 0;
+  }
   const char *key() const override
   {
     return "curves.heightfield";
