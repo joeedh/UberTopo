@@ -160,13 +160,15 @@ after one fails. Each `EditCommand` is atomic by itself (§3.3).
   - `commit(uint64_t *id)`, `rebuild_regions(uint64_t *id)` and `compact(uint64_t *id)` set
     `*id` to the new id, or 0 when no `Txn` was pushed.
   - There is no `last_txn_id()`.
-- **`top_id()`:** the id on top of `done_`, or 0.
+- **`top_id()`:** the id on top of `done_`, or 0. On `Editor` and `Journal`; the journal also
+  has `redo_top_id()` and `generation()` (S1).
 - **`undo_expect(id)` / `redo_expect(id)`** refuse with a new `EditCode::NotOnTop` unless
   the top of `done_`/`undone_` has that id. A refusal changes nothing, and the stale check
   comes first.
-- **`release(id)`:**
+- **`release(gen, id)`** (on `Journal`; S1 added the generation, see §10):
   - **at the bottom of `done_`:** drop it.
-  - **in `undone_`:** drop it.
+  - **in `undone_`:** drop it, with every undone transaction that would be redone after it
+    (S1). coredcc releases undone records farthest first, so this is normally just the one.
   - **anywhere else in `done_`:** clear the journal.
     - This happens with `LinearHistory::clear()` (newest first), with `NoUndo`/`UndoBarrier`
       commands, and with anything that discards a record that still has unreleased
@@ -174,22 +176,37 @@ after one fails. Each `EditCommand` is atomic by itself (§3.3).
     - In each case the records below can never be undone again, because their undo would
       have to cross the released transaction.
     - So the journal never holds released transactions in its middle.
-  - **ids from an older generation, or ids already dropped:** skipped.
-  - `release_misses()` counts ids that the current generation never issued. Tests require
-    it to be 0.
+  - **ids from an older generation, or ids already dropped:** skipped. "Already dropped"
+    means the redo stack a commit truncated: the journal keeps those ids (8 bytes each) until
+    they are released or the journal clears (S1).
+  - `release_misses()` counts ids that the current generation never issued, ids released
+    twice, and handles whose generation doesn't match their id. Tests require it to be 0.
 - **`rollback()` at depth 0 no longer absorbs outside writes.**
   - The editor records the version after each of its own writes, in its write helpers.
-  - On the final rollback, if the version differs from that record (ignoring the
-    rollback's own restores), something else wrote. The editor then clears the journal
-    instead of adopting the version.
+  - It also compares the version with that record before each write (S1). Comparing only
+    at the final rollback misses an outside write that a later editor write follows,
+    because that write records the version again.
+  - On the final rollback, if a write from outside was seen, the editor doesn't adopt the
+    version. The next `undo`, `redo` or `begin` then finds the journal stale and clears it,
+    and `undo` reports `JournalStale` (S1; v3 said "clears the journal", which would make
+    `undo` report `NothingToUndo` instead of the `JournalStale` that S1's exit criterion asks
+    for).
+  - `commit()` at depth 0 had the same bug. It now does the same, and pushes nothing, so
+    `commit(&id)` reports 0 although the complex changed (S1).
   - This fixes a latent editor bug, independent of coredcc.
 - **`txn_bytes(id)`:** a stable upper bound, computed once at commit, with no scan of the
   live complex. It is the sum of:
   - the log's `rows`, `bytes` and `alloc`;
   - the operation records and their payloads;
-  - every pool entry the transaction roots, at full size;
-  - a barrier's snapshot at its full, unshared size.
-- **Barrier snapshots drop their `geom` store copy**, since undo never uses it.
+  - every pool entry the transaction roots, at full size, and the entries those reach;
+  - a barrier's snapshot at its full, unshared size: every page of every column.
+  - S1: the commit contracts the transaction's litestl vectors, which have no capacity
+    getter, so their sizes are their heap. Undo keeps the value; redo keeps the larger of
+    the old and the new.
+  - S1: a pool entry's size is an estimate, `KindOps::entry_bytes`. litestl's pools don't
+    account heap per entry, so it is the node plus twice the serialized payload.
+- **Barrier snapshots drop their `geom` store copy**, since undo never uses it. S1 moves the
+  live store out while it copies the complex, so the store is never copied.
 
 ### 3.3 Adapter (UberTopo, new `source/ubertopo/dcc/`)
 
@@ -347,7 +364,9 @@ The v1 and v2 claims, with their results, are in §9. v3 relies on these:
    undone again, so clearing loses nothing. (The cases listed in §3.2 are all the ways
    coredcc can release out of order. Review 2 enumerated the discard paths.)
 2. The editor can tell its own writes from outside writes by recording the version after
-   each write helper. Every write the editor makes goes through those helpers.
+   each write helper. Every write the editor makes goes through those helpers. (S1: with the
+   check on, all 228 tests pass, `test_edit_random` included, so no editor write is
+   missed in what they cover. A missed one would clear the journal at the next commit.)
 3. `collect_geometry` at the end of a successful `exec` is safe under the rooting rule, given
    the §3.7 host rule for refs held by tools.
 4. A coredcc-owned block's data object never moves while the block exists, so the
@@ -521,3 +540,52 @@ The main author spot-checked these in code:
     `_HAS_EXCEPTIONS=0`.
   - Tests: 228 of 228 pass with clang-cl and with MSVC, both Release. That is UberTopo's 62,
     the new build check, and coredcc's tests.
+
+### S1 (2026-11-29)
+
+- **Code:**
+  - `journal.h`: `Txn::id` and `Txn::bytes`; `next_journal_id()`; the journal's
+    generation, `top_id`, `redo_top_id`, `txn_bytes`, `release`, `release_misses`;
+    `for_each_txn_ref`, which `JournalRoots` and `txn_bytes_of` share.
+  - `editor.h`, `editor_impl_txn.h`, `editor_impl_face.h`: `commit(&id)`,
+    `rebuild_regions(&id)`, `compact(&id)`; `undo_expect` and `redo_expect`; ids threaded
+    through `Txn u`, `commit_internal(true)` and `run_barrier`; the outside-write check;
+    `txn_bytes_of`; the slimmer snapshot.
+  - `EditCode::NotOnTop`.
+  - `curves/`: `KindOps::entry_bytes` for all nine kinds, `curves::entry_bytes`.
+- **Where the code differs from v3** (all marked "S1" in §3.2):
+  - `release` takes the generation as well as the id. Without it the journal can't tell an
+    id of an older generation from one it never issued.
+  - An undone release takes the undone transactions that would be redone after it.
+  - The rollback fix compares before each write, not only at the final rollback.
+  - It doesn't adopt the version, instead of clearing at once, and it covers `commit` too.
+  - Pool entry sizes are estimates.
+- **Exit criteria:** `tests/test_edit_txn_ids.cc`, for `double` and `Lattice`:
+  - ids survive three undo/redo cycles of two transactions and two barriers;
+  - an empty commit, a nested commit, a compact with nothing to do, a commit without a
+    transaction and an editor without a journal all report 0;
+  - `NotOnTop` leaves the content hash, the counts and the top unchanged, for undo and redo;
+    the stale check comes first;
+  - releasing at the bottom drops exactly one; releasing in the middle clears; undone
+    releases; truncated ids; each kind of miss;
+  - an outside write and then a depth-0 rollback, then `undo`, gives `JournalStale`. This
+    holds in four orders: the write before the edit, after it, under a nested savepoint, and
+    with no edit. Through `commit` it holds too, and `commit(&id)` reports 0;
+  - `txn_bytes` ≥ the containers' bytes for a vertex, a split, a barrier (whose snapshot has
+    no pools) and a curve assignment, whose arc entry is counted as well.
+- **The tests can fail:** each mutant was caught.
+  - No outside-write detection: the rollback and commit cases fail.
+  - Detection only at rollback and commit: the "write, then edit" and nested cases fail.
+  - `Txn u` without its id: the cycle and release cases fail.
+- **Results:**
+  - clang-cl Release with coredcc: 229 of 229 pass (UberTopo, the dcc build check, the new
+    test, coredcc).
+  - clang-cl Debug, where `verify_redo` and assertions are on: 63 of 63 UberTopo tests pass.
+  - One run had `test_edit_bvh` fail its `rounds > 0` check while a Debug build used every
+    core. It passed in ten runs alone (docs/debugging.md).
+- **For S3:**
+  - After a depth-0 rollback or commit over an outside write, the journal is stale but not
+    yet cleared, so its generation hasn't moved. §3.4's exits, which "clear the journal",
+    should call `Journal::clear()` themselves rather than rely on the editor.
+  - `finishInteractive`'s "id 0 but the complex changed" case now also covers a commit that
+    saw an outside write.

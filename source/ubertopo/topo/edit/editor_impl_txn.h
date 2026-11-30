@@ -110,6 +110,8 @@ template <geom::CoordType C> EditCode Editor<C>::begin_internal(std::string_view
     if (journal_) {
       journal_->expected_version_ = k_.version();
     }
+    own_version_ = k_.version();
+    foreign_ = false;
     log_ = TxnLog{};
     ops_.clear();
     lineage_.clear();
@@ -140,8 +142,11 @@ template <geom::CoordType C> EditCode Editor<C>::begin_internal(std::string_view
   return EditCode::Ok;
 }
 
-template <geom::CoordType C> EditCode Editor<C>::commit()
+template <geom::CoordType C> EditCode Editor<C>::commit(uint64_t *id)
 {
+  if (id) {
+    *id = 0;
+  }
   if (sp_.empty()) {
     rep_.code = EditCode::NoTransaction;
     return EditCode::NoTransaction;
@@ -159,11 +164,14 @@ template <geom::CoordType C> EditCode Editor<C>::commit()
       return v;
     }
   }
-  return commit_internal(redoing_);
+  return commit_internal(redoing_, id);
 }
 
-template <geom::CoordType C> EditCode Editor<C>::commit_internal(bool from_redo)
+template <geom::CoordType C> EditCode Editor<C>::commit_internal(bool from_redo, uint64_t *id)
 {
+  if (id) {
+    *id = 0;
+  }
   if (!barrier_snapshot_) {
     for (uint32_t g = 0; g < kGroupCount; g++) {
       if (group_of(k_, Grp(g)).schema_version() != start_schema_[g]) {
@@ -173,9 +181,17 @@ template <geom::CoordType C> EditCode Editor<C>::commit_internal(bool from_redo)
       }
     }
   }
+  before_write();
   sp_.pop_back();
-  if (journal_ && (!ops_.empty() || log_.rows.size() || log_.alloc.size() || barrier_snapshot_)) {
+  if (journal_ && foreign_) {
+    /* something wrote outside the editor while the transaction was open:
+     * neither its log nor the older ones can undo exactly across that write.
+     * Nothing is pushed and the version isn't adopted (below), so the next
+     * undo, redo or begin finds the journal stale and clears it */
+  }
+  else if (journal_ && (!ops_.empty() || log_.rows.size() || log_.alloc.size() || barrier_snapshot_)) {
     Txn<C> t;
+    t.id = from_redo && redo_id_ != 0 ? redo_id_ : next_journal_id();
     t.label = std::move(label_);
     t.ops = std::move(ops_);
     t.lineage = std::move(lineage_);
@@ -213,14 +229,31 @@ template <geom::CoordType C> EditCode Editor<C>::commit_internal(bool from_redo)
         off += gr.column(c).elem_size();
       }
     }
+    /* no spare capacity, so txn_bytes_of can read sizes */
+    t.log.rows.contract();
+    t.log.bytes.contract();
+    t.log.alloc.contract();
+    for (OpRecord<C> &op : t.ops) {
+      op.u.contract();
+      op.ids.contract();
+      op.pts.contract();
+    }
+    t.bytes = txn_bytes_of(t);
+    if (from_redo) {
+      t.bytes = std::max(t.bytes, redo_bytes_);
+    }
+    if (id) {
+      *id = t.id;
+    }
     journal_->done_.push_back(std::move(t));
     if (!from_redo) {
-      journal_->undone_.clear();
+      journal_->truncate_redo();
     }
   }
-  if (journal_) {
+  if (journal_ && !foreign_) {
     journal_->expected_version_ = k_.version();
   }
+  foreign_ = false;
   log_ = TxnLog{};
   ops_.clear();
   lineage_.clear();
@@ -235,6 +268,7 @@ template <geom::CoordType C> EditCode Editor<C>::rollback()
   if (sp_.empty()) {
     return EditCode::NoTransaction;
   }
+  before_write(); /* an outside write since the editor's last one */
   const Savepoint s = sp_.back();
   sp_.pop_back();
   restore(log_, s.rows, s.alloc, s.size, s.regions_dirty);
@@ -256,14 +290,19 @@ template <geom::CoordType C> EditCode Editor<C>::rollback()
     }
     log_ = TxnLog{};
     captured_.clear();
-    /* the restored state is the journal's state again (begin_internal synced it) */
-    if (journal_) {
+    /* the restored state is the journal's state again (begin_internal synced
+     * it), unless something else wrote while the transaction was open: the
+     * restore can't undo that write, so the version isn't adopted, and the
+     * next undo, redo or begin finds the journal stale and clears it */
+    if (journal_ && !foreign_) {
       journal_->expected_version_ = k_.version();
     }
+    foreign_ = false;
   }
   else {
     rebuild_captured();
   }
+  after_write();
   sync_index_stamp();
   return EditCode::Ok;
 }
@@ -326,6 +365,26 @@ template <geom::CoordType C> void Editor<C>::rebuild_captured()
 
 template <geom::CoordType C> EditCode Editor<C>::undo()
 {
+  return undo_internal(0);
+}
+
+template <geom::CoordType C> EditCode Editor<C>::undo_expect(uint64_t id)
+{
+  return undo_internal(id);
+}
+
+template <geom::CoordType C> EditCode Editor<C>::redo()
+{
+  return redo_internal(0);
+}
+
+template <geom::CoordType C> EditCode Editor<C>::redo_expect(uint64_t id)
+{
+  return redo_internal(id);
+}
+
+template <geom::CoordType C> EditCode Editor<C>::undo_internal(uint64_t expect)
+{
   rep_ = EditReport{};
   auto ret = [&](EditCode c) {
     rep_.code = c;
@@ -346,6 +405,9 @@ template <geom::CoordType C> EditCode Editor<C>::undo()
     journal_->clear();
     return ret(EditCode::JournalStale);
   }
+  if (expect != 0 && t.id != expect) {
+    return ret(EditCode::NotOnTop);
+  }
   check_index_stamp();
   if (t.snapshot) {
     restore_snapshot(std::move(*t.snapshot));
@@ -365,6 +427,8 @@ template <geom::CoordType C> EditCode Editor<C>::undo()
     restore(t.log, 0, 0, t.log.start_size, t.log.regions_dirty);
   }
   Txn<C> u;
+  u.id = t.id;
+  u.bytes = t.bytes;
   u.label = std::move(t.label);
   u.ops = std::move(t.ops);
   u.post_hash = t.post_hash;
@@ -378,7 +442,7 @@ template <geom::CoordType C> EditCode Editor<C>::undo()
   return EditCode::Ok;
 }
 
-template <geom::CoordType C> EditCode Editor<C>::redo()
+template <geom::CoordType C> EditCode Editor<C>::redo_internal(uint64_t expect)
 {
   rep_ = EditReport{};
   if (!journal_ || journal_->undone_.empty()) {
@@ -394,9 +458,15 @@ template <geom::CoordType C> EditCode Editor<C>::redo()
     rep_.code = EditCode::JournalStale;
     return rep_.code;
   }
+  if (expect != 0 && journal_->undone_.back().id != expect) {
+    rep_.code = EditCode::NotOnTop;
+    return rep_.code;
+  }
   Txn<C> t = std::move(journal_->undone_.back());
   journal_->undone_.pop_back();
   redoing_ = true;
+  redo_id_ = t.id;
+  redo_bytes_ = t.bytes;
   EditCode c;
   const bool verify = opt_.verify_redo && !(t.post_hash == ident::PersistentId{});
   bool mismatch = false;
@@ -427,6 +497,8 @@ template <geom::CoordType C> EditCode Editor<C>::redo()
     }
   }
   redoing_ = false;
+  redo_id_ = 0;
+  redo_bytes_ = 0;
   if (mismatch) {
     journal_->clear();
     rep_ = EditReport{};
@@ -738,6 +810,7 @@ template <geom::CoordType C> void Editor<C>::touch(Grp g, uint32_t row)
     fprintf(stderr, "ubertopo::Editor: write outside a transaction\n");
     abort();
   }
+  before_write();
   touched_[uint32_t(g)].append(row);
   txn_touched_[uint32_t(g)].append(row);
   idx_.mark(g, row);
@@ -780,6 +853,7 @@ template <geom::CoordType C> uint32_t Editor<C>::alloc(Grp g)
       }
     }
     else {
+      before_write();
       touched_[uint32_t(g)].append(i);
       txn_touched_[uint32_t(g)].append(i);
       idx_.mark(g, i);
@@ -787,6 +861,7 @@ template <geom::CoordType C> uint32_t Editor<C>::alloc(Grp g)
       bvh_.mark(g, i);
     }
     out = d.alloc();
+    after_write();
     log_.alloc.append(AllocEvent{out, uint8_t(g), from_free ? AllocKind::FromFree : AllocKind::Append});
   });
   return out;
@@ -800,6 +875,7 @@ template <geom::CoordType C> void Editor<C>::free(Grp g, uint32_t i)
     touch(Grp::Sides, 2 * i + 1);
   }
   edit_detail::with_domain(k_, g, [&](auto &d) { d.free(i); });
+  after_write();
   log_.alloc.append(AllocEvent{i, uint8_t(g), AllocKind::Free});
 }
 
@@ -889,7 +965,9 @@ template <geom::CoordType C> bool Editor<C>::propagate(Grp g, PropEvent ev, cons
   const litestl::attr::AttrGroup::PolicyFn pf = policy;
   const PropEventInfo info{ev, g};
   const char *err = nullptr;
-  if (!gr.mix(mb.batch(), &pf, &info, &err)) {
+  const bool mixed = gr.mix(mb.batch(), &pf, &info, &err);
+  after_write();
+  if (!mixed) {
     rep_.detail = err;
     return false;
   }
@@ -898,6 +976,65 @@ template <geom::CoordType C> bool Editor<C>::propagate(Grp g, PropEvent ev, cons
     return false;
   }
   return true;
+}
+
+/* ------------------------------------------------------------------------ */
+/* transaction size                                                         */
+/* ------------------------------------------------------------------------ */
+
+template <geom::CoordType C> uint64_t Editor<C>::txn_bytes_of(Txn<C> &t) const
+{
+  using litestl::attr::PoolRef;
+  uint64_t n = sizeof(Txn<C>) + t.label.capacity();
+  n += uint64_t(t.log.rows.size()) * sizeof(RowCapture) + uint64_t(t.log.bytes.size()) +
+       uint64_t(t.log.alloc.size()) * sizeof(AllocEvent);
+  n += uint64_t(t.ops.capacity()) * sizeof(OpRecord<C>);
+  for (const OpRecord<C> &op : t.ops) {
+    n += uint64_t(op.u.size()) * sizeof(uint32_t) + uint64_t(op.ids.size()) * sizeof(ident::PersistentId) +
+         uint64_t(op.pts.size()) * sizeof(geom::Point<C>) + uint64_t(op.bytes.capacity());
+  }
+  n += uint64_t(t.lineage.capacity()) * sizeof(Lineage);
+  for (const std::vector<RefCol> &cols : t.ref_cols) {
+    n += uint64_t(cols.capacity()) * sizeof(RefCol);
+    for (const RefCol &r : cols) {
+      n += r.name.capacity();
+    }
+  }
+  if (t.snapshot) {
+    n += edit_detail::snapshot_bytes(*t.snapshot);
+  }
+  /* every pool entry the transaction roots, at full size, with the entries
+   * it reaches; one rooted by several transactions counts in each */
+  std::unordered_set<uint64_t> seen;
+  std::vector<PoolRef> todo;
+  auto add = [&](PoolRef r) {
+    if (!r.none() && seen.insert((uint64_t(r.pool) << 32) | r.slot).second) {
+      todo.push_back(r);
+    }
+  };
+  struct Visit final : litestl::attr::RefVisitor {
+    decltype(add) &f;
+    explicit Visit(decltype(add) &fn) : f(fn) {}
+    void visit(PoolRef r, uint64_t) override
+    {
+      f(r);
+    }
+  } v(add);
+  for_each_txn_ref(
+      k_,
+      t,
+      [&](const litestl::attr::ColumnBase &col, uint8_t *bytes) { col.visit_elem_refs(bytes, v); },
+      [&](litestl::attr::ColumnBase &col) { col.visit_refs(v); },
+      [&](uint32_t *slot) { add(PoolRef{slot[0], slot[1]}); });
+  while (!todo.empty()) {
+    const PoolRef r = todo.back();
+    todo.pop_back();
+    n += curves::entry_bytes(k_.geom, r);
+    if (k_.geom.live(r)) {
+      k_.geom.pool_any(r.pool).for_each_inner_ref(r.slot, add);
+    }
+  }
+  return n;
 }
 
 /* ------------------------------------------------------------------------ */

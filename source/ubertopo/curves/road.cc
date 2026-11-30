@@ -445,6 +445,10 @@ const Cesaro2 *resolve_valid(const attr::PoolStore &s, const Road3 &d)
 
 class Road3Kind final : public SurfaceKindOps {
 public:
+  uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const override
+  {
+    return pool_entry_bytes<Road3Pool>(s, r);
+  }
   const char *key() const override
   {
     return "curves.road3";

@@ -31,8 +31,17 @@
  * after it commits) never free an entry undo or redo could bring back.
  *
  * Writes from outside the editor are allowed between transactions, but they
- * truncate the journal (undo can't cross them). A frozen complex is refused;
- * thaw it first. Columns may not be added or removed inside a transaction. */
+ * truncate the journal (undo can't cross them). A write from outside while a
+ * transaction is open clears the journal when the outermost transaction
+ * commits or rolls back: the editor records the version after each of its own
+ * writes and compares before the next (plan 2026-11-29-delegated-undo §3.2).
+ * A frozen complex is refused; thaw it first. Columns may not be added or
+ * removed inside a transaction.
+ *
+ * Ids (journal.h): commit(&id), rebuild_regions(&id) and compact(&id) report
+ * the id of the transaction they pushed, or 0 when they pushed none (an empty
+ * or nested commit, a compact with nothing to drop, no journal). undo_expect
+ * and redo_expect act only on the transaction a caller names. */
 
 #include <cstdint>
 #include <map>
@@ -130,7 +139,9 @@ public:
 
   /* ---- transactions ---- */
   EditCode begin(std::string_view label = {});
-  EditCode commit();
+  /** Commits the innermost transaction. @p id, if given, gets the id of the
+   * journal transaction this pushed, or 0. */
+  EditCode commit(uint64_t *id = nullptr);
   EditCode rollback();
   uint32_t depth() const
   {
@@ -140,6 +151,16 @@ public:
   /* ---- journal (needs a journal and no open transaction) ---- */
   EditCode undo();
   EditCode redo();
+  /** undo() and redo() of transaction @p id only: NotOnTop, with nothing
+   * changed, unless it is the one they would act on. The other refusals
+   * (NothingToUndo/Redo, OpenTransaction, JournalStale) come first. */
+  EditCode undo_expect(uint64_t id);
+  EditCode redo_expect(uint64_t id);
+  /** The id of the transaction undo() would revert, or 0. */
+  uint64_t top_id() const
+  {
+    return journal_ ? journal_->top_id() : 0;
+  }
 
   /* ---- primitives (P3a) ---- */
   EditCode make_vertex(const Point &p, ident::PersistentId id, VertRef *out = nullptr);
@@ -209,12 +230,13 @@ public:
   EditCode set_side_hint(FaceRef f, uint32_t side, ident::PersistentId hint);
   /** Writes one non-Topo attribute value (raw bytes of column @p column). */
   EditCode set_attr(Grp g, uint32_t row, uint32_t column, std::span<const uint8_t> bytes);
-  /** Barrier: build_regions(), then validation; rolls back on failure. */
-  EditCode rebuild_regions();
+  /** Barrier: build_regions(), then validation; rolls back on failure.
+   * @p id as in commit(). */
+  EditCode rebuild_regions(uint64_t *id = nullptr);
   /** Barrier: drops every tombstone (compact.h); outside transactions only.
    * Indices of every domain may change; Ok without a journal entry if there
-   * is nothing to drop. */
-  EditCode compact();
+   * is nothing to drop. @p id as in commit(). */
+  EditCode compact(uint64_t *id = nullptr);
 
   /* ---- curves (P4a W6; editor_impl_curves.h) ---- */
   /** Interns @p def, a definition of @p kind (T is the kind's value type),
@@ -356,7 +378,13 @@ private:
 
   /* ---- transaction internals (editor.cc) ---- */
   EditCode begin_internal(std::string_view label);
-  EditCode commit_internal(bool from_redo);
+  EditCode commit_internal(bool from_redo, uint64_t *id = nullptr);
+  /** undo and redo; @p expect 0 takes the top, whatever its id. */
+  EditCode undo_internal(uint64_t expect);
+  EditCode redo_internal(uint64_t expect);
+  /** Txn::bytes: the transaction's containers, the pool entries it roots
+   * (inner refs included), and a barrier snapshot at its unshared size. */
+  uint64_t txn_bytes_of(Txn<C> &t) const;
   void restore(TxnLog &log, uint32_t rows_mark, uint32_t alloc_mark, const uint32_t *sizes, bool regions_dirty);
   void rebuild_captured();
   EditCode apply_op(const OpRecord<C> &op);
@@ -390,7 +418,7 @@ private:
                        FaceRef *island);
   void drop_hole(FaceRef f, LoopRef hole);
   /** rebuild_regions() / compact(): a snapshot transaction of its own. */
-  EditCode run_barrier(OpKind kind);
+  EditCode run_barrier(OpKind kind, uint64_t *id = nullptr);
   /** k_ = snapshot, keeping the live geometry store (plan P4a §5.2). */
   void restore_snapshot(Complex<C> &&snapshot);
   /** The collect behind collect_geometry and barriers. */
@@ -409,6 +437,19 @@ private:
   void touched_filter(ValidateFilter &flt, const litestl::util::Vector<uint32_t> *touched) const;
 
   /* ---- write helpers: capture first, then write (editor.cc) ---- */
+  /** Before a write: a version other than the one after the editor's last
+   * write means something else wrote since. */
+  void before_write()
+  {
+    if (k_.version() != own_version_) {
+      foreign_ = true;
+    }
+  }
+  /** After a write: the version is the editor's own. */
+  void after_write()
+  {
+    own_version_ = k_.version();
+  }
   void touch(Grp g, uint32_t row);
   uint32_t alloc(Grp g);
   void free(Grp g, uint32_t i);
@@ -416,6 +457,7 @@ private:
   {
     touch(g, row);
     d.template get<N>().set(row, v);
+    after_write();
   }
   template <litestl::util::StrLiteral N, typename V> void setV(VertRef v, const V &x)
   {
@@ -500,6 +542,13 @@ private:
   uint32_t epoch_ = 0;
   bool in_prim_ = false;
   bool redoing_ = false;
+  /* the id and bytes of the transaction redo re-executes */
+  uint64_t redo_id_ = 0;
+  uint64_t redo_bytes_ = 0;
+  /* the version after the editor's last write in the open transaction, and
+   * whether something else wrote while it was open (before_write) */
+  uint64_t own_version_ = 0;
+  bool foreign_ = false;
   /* rows written or allocated by the current outer primitive (Local), and
    * by the whole outermost transaction (OnCommit; rows freed and re-used
    * stay in it) */

@@ -858,12 +858,27 @@ Entry format:
 - **Symptom:** a row written outside the editor while a transaction was open disappears,
   or comes back wrong, after a later `undo()` that returned Ok. Nothing reports
   `JournalStale`.
-- **Cause:** `rollback()` at depth 0 sets `expected_version_` to the complex's current
-  version (`editor_impl_txn.h:261`), so it adopts any outside write made while the
-  transaction was open. The undo then restores pre-images over that write. A depth-0
-  `begin()` checks for outside writes, but a nested `begin()` doesn't. Found by the second
-  review of `plans/2026-11-29-delegated-undo.md` (experiment E1).
-- **Fix / technique:** not fixed yet. The fix is planned for S1 of that plan: the editor
-  records the version after each of its own writes, and clears the journal on a rollback
-  that finds a different one. Until then, don't write a complex outside its editor while a
-  transaction is open.
+- **Cause:** `rollback()` at depth 0 set `expected_version_` to the complex's current
+  version, so it adopted any outside write made while the transaction was open. The undo
+  then restored pre-images over that write. A depth-0 `begin()` checks for outside writes,
+  but a nested `begin()` doesn't. `commit()` at depth 0 adopted the version the same way.
+  Found by the second review of `plans/2026-11-29-delegated-undo.md` (experiment E1).
+- **Fix:** S1 of that plan. The editor records the version after each of its own writes
+  (`after_write`) and compares it before the next one and at the final rollback or commit
+  (`before_write`). If it differs, the final rollback or commit doesn't adopt the version:
+  a commit pushes nothing, and the next `undo`, `redo` or `begin` finds the journal stale
+  and clears it. Tests: `test_edit_txn_ids.cc`, `test_rollback_over_outside_write`.
+- **Technique:** comparing only at the final rollback is not enough. An outside write
+  followed by another editor write is hidden, because that write records the version
+  again. A mutant that compared only at rollback and commit failed four of the test's
+  cases.
+
+## test_edit_bvh fails "rounds > 0" on a loaded machine
+
+- **Symptom:** `test_edit_bvh` fails at `tbad == 0 && rounds > 0 && ...` in `test_copies`,
+  printing "copies: 0 rounds on another thread". It passes when run again.
+- **Cause:** the check needs the query thread to finish at least one round while the main
+  thread makes 60 edits. When every core is busy (a parallel build, say), the thread may
+  not be scheduled in time. On an idle machine it gets 170 to 450 rounds.
+- **Technique:** rerun the test alone on an idle machine before suspecting the BVH or the
+  editor. Seen 2026-11-29 while a Debug build ran alongside the tests.

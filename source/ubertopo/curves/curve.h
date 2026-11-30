@@ -81,6 +81,10 @@ public:
   virtual void add_pool(attr::PoolStore &s) const = 0;
   /** Dimension of entry r (2 or 3), 0 if r is not a live curve of this kind. */
   virtual int dim(const attr::PoolStore &s, attr::PoolRef r) const = 0;
+  /** An estimate, meant as an upper bound, of the memory entry r holds, its
+   * inner refs not included; 0 if r is not a live entry of this kind. Kinds
+   * implement it with pool_entry_bytes. */
+  virtual uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const = 0;
   virtual util::UniquePtr<Curve2> make2(const attr::PoolStore &, attr::PoolRef) const
   {
     return {};
@@ -96,6 +100,22 @@ public:
   }
 };
 
+/** KindOps::entry_bytes for an entry of pool type P: the pool node, which holds
+ * the value, a fixed allowance for the node header, its slot and its index
+ * entry, and the serialized payload twice over, for heap containers that grew
+ * past their size. An estimate: litestl's pools don't account heap per entry. */
+template <typename P> uint64_t pool_entry_bytes(const attr::PoolStore &s, attr::PoolRef r)
+{
+  using T = typename P::value_type;
+  const T *v = s.try_get<P>(r);
+  if (!v) {
+    return 0;
+  }
+  litestl::io::ByteWriter w;
+  attr::PoolTraits<T>::write(*v, w);
+  return sizeof(T) + 64 + 2 * uint64_t(w.size());
+}
+
 /** The registered kinds, in pool-id order. */
 util::span<const KindOps *const> kinds();
 /** Registers every kind's pool in a fresh store, in order. */
@@ -104,6 +124,8 @@ void register_pools(attr::PoolStore &s);
 uint32_t pool_id(const KindOps &k);
 /** The kind of r in a store set up by register_pools (nullptr for none). */
 const KindOps *kind_of(attr::PoolRef r);
+/** KindOps::entry_bytes of r's kind (0 for none, dead or an unknown pool). */
+uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r);
 /** Dimension of the live curve r (0 for none, dead or not a curve). */
 int curve_dim(const attr::PoolStore &s, attr::PoolRef r);
 /** Evaluators for a live curve of the right dimension (null otherwise). */

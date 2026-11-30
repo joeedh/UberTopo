@@ -152,6 +152,10 @@ private:
 
 class BSplineKind final : public KindOps {
 public:
+  uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const override
+  {
+    return pool_entry_bytes<BSplinePool>(s, r);
+  }
   const char *key() const override
   {
     return "curves.bspline";

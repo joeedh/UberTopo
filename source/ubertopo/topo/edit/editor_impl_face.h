@@ -610,6 +610,7 @@ EditCode Editor<C>::set_attr(Grp g, uint32_t row, uint32_t column, std::span<con
   }
   touch(g, row);
   col.set_bytes(row, bytes.data());
+  after_write();
   pr.op.u.append(uint32_t(g));
   pr.op.u.append(row);
   pr.op.u.append(column);
@@ -619,19 +620,22 @@ EditCode Editor<C>::set_attr(Grp g, uint32_t row, uint32_t column, std::span<con
 
 /* ---- barriers: regions (C7, C13) and compaction (P3b W2) ---- */
 
-template <geom::CoordType C> EditCode Editor<C>::rebuild_regions()
+template <geom::CoordType C> EditCode Editor<C>::rebuild_regions(uint64_t *id)
 {
-  return run_barrier(OpKind::RebuildRegions);
+  return run_barrier(OpKind::RebuildRegions, id);
 }
 
-template <geom::CoordType C> EditCode Editor<C>::compact()
+template <geom::CoordType C> EditCode Editor<C>::compact(uint64_t *id)
 {
-  return run_barrier(OpKind::Compact);
+  return run_barrier(OpKind::Compact, id);
 }
 
-template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind)
+template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64_t *id)
 {
   rep_ = EditReport{};
+  if (id) {
+    *id = 0;
+  }
   if (!sp_.empty()) {
     rep_.code = EditCode::OpenTransaction;
     return rep_.code;
@@ -644,14 +648,24 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind)
     rep_.code = c;
     return c;
   }
-  barrier_snapshot_ = std::make_unique<Complex<C>>(k_);
+  {
+    /* the snapshot leaves out the geometry store: undo keeps the live one
+     * (restore_snapshot) */
+    litestl::attr::PoolStore live = std::move(k_.geom);
+    barrier_snapshot_ = std::make_unique<Complex<C>>(k_);
+    k_.geom = std::move(live);
+    edit_detail::contract_caches(barrier_snapshot_->caches);
+  }
   barrier_kind_ = kind;
   if (kind == OpKind::Compact) {
     topo::compact(k_);
+    after_write();
   }
   else {
     RegionReport rr;
-    if (!build_regions(k_, rr)) {
+    const bool built = build_regions(k_, rr);
+    after_write();
+    if (!built) {
       rep_.code = EditCode::RegionsFailed;
       for (const RegionIssue &i : rr.issues) {
         if (region_code_is_error(i.code)) {
@@ -679,7 +693,7 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind)
   OpRecord<C> op;
   op.kind = kind;
   ops_.push_back(std::move(op));
-  c = commit_internal(redoing_);
+  c = commit_internal(redoing_, id);
   /* eagerly, inside the barrier (C13). compact renumbers rows: both are
    * rebuilt. build_regions writes only regions and resolved containers: the
    * index re-keys face containers that became regions, and the grid, which

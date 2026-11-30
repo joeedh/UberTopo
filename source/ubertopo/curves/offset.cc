@@ -300,6 +300,10 @@ const Cesaro2 *resolve(const attr::PoolStore &s, attr::PoolRef r, const Offset2 
 
 class Offset2Kind final : public KindOps {
 public:
+  uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const override
+  {
+    return pool_entry_bytes<Offset2Pool>(s, r);
+  }
   const char *key() const override
   {
     return "curves.offset2";

@@ -18,12 +18,21 @@
  * since (checked with the version stamp), and that no group's column set
  * changed. A new transaction after undos drops the redo tail.
  *
+ * Ids (plan 2026-11-29-delegated-undo §3.2). Every committed transaction has
+ * an id, and the journal a generation that moves on every clear(). Both come
+ * from one process-wide counter, so a handle {generation, id} kept by a caller
+ * (a coredcc command) can never name a different transaction later. Undo and
+ * redo keep a transaction's id. release() drops a transaction the caller no
+ * longer needs; see there for the rules.
+ *
  * JournalRoots registers everything the journal holds with a PoolStore
  * (DEC-015): captured row bytes, barrier snapshots, SetAttr payloads and
  * SetEdgeCurve payloads (plan P4a §5.2), and SetFaceSurface and
  * SetCoedgePcurve payloads (plan P4b §5.1). A barrier snapshot's own store is
  * not used: undo keeps the live store. */
 
+#include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -35,6 +44,22 @@
 #include "ubertopo/topo/edit/edit_types.h"
 
 namespace ubertopo::topo {
+
+/** Transaction ids and journal generations: unique across the process. They
+ * touch no content hash. */
+inline uint64_t next_journal_id()
+{
+  static std::atomic<uint64_t> counter{0};
+  return counter.fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
+/** What Journal::release did. */
+enum class ReleaseResult : uint8_t {
+  Dropped, /* the transaction left the journal */
+  Cleared, /* it was in the middle of the undo stack: the journal was cleared */
+  Skipped, /* an older generation's, or already dropped by the journal itself */
+  Miss,    /* this generation never issued it, or it was released before */
+};
 
 struct RowCapture {
   uint32_t row;
@@ -70,6 +95,11 @@ struct RefCol {
 };
 
 template <geom::CoordType C> struct Txn {
+  /** Unique across the process; kept through undo and redo. */
+  uint64_t id = 0;
+  /** An upper bound on the memory this transaction holds, computed once at
+   * commit and kept through undo and redo (txn_bytes_of in editor_impl_txn.h). */
+  uint64_t bytes = 0;
   std::string label;
   std::vector<OpRecord<C>> ops;
   std::vector<Lineage> lineage;
@@ -96,10 +126,94 @@ public:
   {
     return done_[i];
   }
+  /** Undone transactions; the next to redo is the last. */
+  const Txn<C> &undone_txn(uint32_t i) const
+  {
+    return undone_[i];
+  }
+  /** Drops every transaction, and starts a new generation. */
   void clear()
   {
     done_.clear();
     undone_.clear();
+    truncated_.clear();
+    generation_ = next_journal_id();
+  }
+
+  uint64_t generation() const
+  {
+    return generation_;
+  }
+  /** The id of the transaction undo would revert, or 0. */
+  uint64_t top_id() const
+  {
+    return done_.empty() ? 0 : done_.back().id;
+  }
+  /** The id of the transaction redo would apply, or 0. */
+  uint64_t redo_top_id() const
+  {
+    return undone_.empty() ? 0 : undone_.back().id;
+  }
+  /** Txn::bytes of transaction @p id, or 0 if the journal doesn't hold it. */
+  uint64_t txn_bytes(uint64_t id) const
+  {
+    const Txn<C> *t = find(id);
+    return t ? t->bytes : 0;
+  }
+
+  /** The caller no longer needs transaction @p id of generation @p gen:
+   *  - the oldest applied transaction is dropped;
+   *  - an undone one is dropped, with every undone one that would be redone
+   *    after it (redoing those would cross it);
+   *  - any other applied one clears the journal: nothing below it can be
+   *    undone any more, because that undo would cross the dropped one;
+   *  - an id of an older generation, or one the journal dropped by itself
+   *    (the redo stack a commit truncates), is skipped.
+   * release_misses() counts the releases that match none of these: ids this
+   * generation never issued, ids released twice, and handles whose generation
+   * doesn't match their id. */
+  ReleaseResult release(uint64_t gen, uint64_t id)
+  {
+    const bool current = gen == generation_;
+    for (size_t i = 0; i < done_.size(); i++) {
+      if (done_[i].id != id) {
+        continue;
+      }
+      misses_ += current ? 0 : 1;
+      if (i == 0) {
+        done_.erase(done_.begin());
+        return ReleaseResult::Dropped;
+      }
+      clear();
+      return ReleaseResult::Cleared;
+    }
+    for (size_t i = 0; i < undone_.size(); i++) {
+      if (undone_[i].id != id) {
+        continue;
+      }
+      misses_ += current ? 0 : 1;
+      for (size_t k = 0; k < i; k++) {
+        truncated_.push_back(undone_[k].id);
+      }
+      undone_.erase(undone_.begin(), undone_.begin() + ptrdiff_t(i + 1));
+      return ReleaseResult::Dropped;
+    }
+    if (current) {
+      auto it = std::find(truncated_.begin(), truncated_.end(), id);
+      if (it != truncated_.end()) {
+        truncated_.erase(it);
+        return ReleaseResult::Skipped;
+      }
+    }
+    else if (gen < generation_) {
+      return ReleaseResult::Skipped;
+    }
+    misses_++;
+    return ReleaseResult::Miss;
+  }
+  uint64_t release_misses() const
+  {
+    return misses_;
   }
 
   /** IDs derived from @p id by the applied transactions (direct children). */
@@ -132,10 +246,36 @@ public:
 private:
   template <geom::CoordType> friend class Editor;
   template <geom::CoordType> friend class JournalRoots;
+  const Txn<C> *find(uint64_t id) const
+  {
+    for (const auto *list : {&done_, &undone_}) {
+      for (const Txn<C> &t : *list) {
+        if (t.id == id) {
+          return &t;
+        }
+      }
+    }
+    return nullptr;
+  }
+  /** A commit after undos: the redo stack goes, and its ids are remembered
+   * until they are released, so those releases are skips, not misses. */
+  void truncate_redo()
+  {
+    for (const Txn<C> &t : undone_) {
+      truncated_.push_back(t.id);
+    }
+    undone_.clear();
+  }
+
   std::vector<Txn<C>> done_;
   std::vector<Txn<C>> undone_; /* redo stack: last undone at the back */
   /* complex version after the last commit / undo / redo through the journal */
   uint64_t expected_version_ = 0;
+  uint64_t generation_ = next_journal_id();
+  /* ids truncate_redo dropped that nobody has released yet: 8 bytes each,
+   * until a release or clear(). A journal nobody releases from keeps them. */
+  std::vector<uint64_t> truncated_;
+  uint64_t misses_ = 0;
 };
 
 /** The groups of a complex in Grp order. */
@@ -166,6 +306,114 @@ template <geom::CoordType C> inline litestl::attr::AttrGroup &group_of(Complex<C
 template <geom::CoordType C> inline const litestl::attr::AttrGroup &group_of(const Complex<C> &k, Grp g)
 {
   return group_of(const_cast<Complex<C> &>(k), g);
+}
+
+namespace edit_detail {
+
+/** A barrier snapshot's size as if none of its pages were shared: every page
+ * of every column, an allowance for each column object and page header, and
+ * the freeze caches (contracted when the snapshot was taken). */
+template <geom::CoordType C> uint64_t snapshot_bytes(Complex<C> &s)
+{
+  uint64_t n = sizeof(Complex<C>);
+  for (uint32_t g = 0; g < kGroupCount; g++) {
+    litestl::attr::AttrGroup &gr = group_of(s, Grp(g));
+    for (uint32_t c = 0; c < gr.column_count(); c++) {
+      const litestl::attr::ColumnBase &col = gr.column(c);
+      const uint64_t pages = col.page_count();
+      n += (pages << col.page_shift()) * col.elem_size() + pages * 16 + 128;
+    }
+  }
+  const FrozenCaches &fc = s.caches;
+  for (const auto *v : {&fc.v2e_off,
+                        &fc.v2e,
+                        &fc.shell_off,
+                        &fc.shell_sides,
+                        &fc.face_incl_off,
+                        &fc.face_incl,
+                        &fc.region_incl_off,
+                        &fc.region_incl,
+                        &fc.tri_off})
+  {
+    n += uint64_t(v->size()) * sizeof(uint32_t);
+  }
+  n += uint64_t(fc.tris.size()) * sizeof(fc.tris[0]);
+  return n;
+}
+
+/** Drops the spare capacity of a freeze-cache copy, so its size is its heap. */
+inline void contract_caches(FrozenCaches &fc)
+{
+  for (auto *v : {&fc.v2e_off,
+                  &fc.v2e,
+                  &fc.shell_off,
+                  &fc.shell_sides,
+                  &fc.face_incl_off,
+                  &fc.face_incl,
+                  &fc.region_incl_off,
+                  &fc.region_incl,
+                  &fc.tri_off})
+  {
+    v->contract();
+  }
+  fc.tris.contract();
+}
+
+} // namespace edit_detail
+
+/** Every ref transaction @p t holds, through three callbacks:
+ *  - elem(col, bytes): one captured element of ref-holding column col;
+ *  - whole(col): a ref-holding column of the barrier snapshot;
+ *  - raw(slot): a PoolRef stored as two uint32_t in an op payload.
+ * Captured bytes are read through the columns the transaction recorded at
+ * commit, found again in @p k by name and type; a column removed since is
+ * skipped. */
+template <geom::CoordType C, typename ElemFn, typename ColFn, typename RefFn>
+void for_each_txn_ref(const Complex<C> &k, Txn<C> &t, ElemFn &&elem, ColFn &&whole, RefFn &&raw)
+{
+  auto column = [&](uint32_t g, const RefCol &rc) -> const litestl::attr::ColumnBase * {
+    const litestl::attr::ColumnBase *c = group_of(k, Grp(g)).find_any(rc.name);
+    return c && &c->type() == rc.type ? c : nullptr;
+  };
+  for (const RowCapture &rc : t.log.rows) {
+    for (const RefCol &r : t.ref_cols[rc.g]) {
+      if (const litestl::attr::ColumnBase *col = column(rc.g, r)) {
+        elem(*col, t.log.bytes.data() + rc.off + r.offset);
+      }
+    }
+  }
+  for (OpRecord<C> &op : t.ops) {
+    if ((op.kind == OpKind::SetEdgeCurve || op.kind == OpKind::SetCoedgePcurve) && op.u.size() >= 3) {
+      raw(op.u.data() + 1);
+      continue;
+    }
+    if (op.kind == OpKind::SetFaceSurface && op.u.size() >= 4) {
+      raw(op.u.data() + 1);
+      for (uint32_t i = 4; i + 2 < uint32_t(op.u.size()); i += 3) {
+        raw(op.u.data() + i + 1);
+      }
+      continue;
+    }
+    if (op.kind != OpKind::SetAttr || op.u.size() < 3 || op.u[0] >= kGroupCount) {
+      continue;
+    }
+    for (const RefCol &r : t.ref_cols[op.u[0]]) {
+      const litestl::attr::ColumnBase *col = r.index == op.u[2] ? column(op.u[0], r) : nullptr;
+      if (col && op.bytes.size() == col->elem_size()) {
+        elem(*col, op.bytes.data());
+      }
+    }
+  }
+  if (t.snapshot) {
+    for (uint32_t gi = 0; gi < kGroupCount; gi++) {
+      litestl::attr::AttrGroup &g = group_of(*t.snapshot, Grp(gi));
+      for (uint32_t c = 0; c < g.column_count(); c++) {
+        if (g.column(c).holds_refs()) {
+          whole(g.column(c));
+        }
+      }
+    }
+  }
 }
 
 /** PoolStore root over a journal's captured bytes, barrier snapshots and
@@ -199,56 +447,11 @@ public:
   }
 
 private:
-  /* the current column for a recorded one (same name and type), or null */
-  const litestl::attr::ColumnBase *column(uint32_t g, const RefCol &rc) const
-  {
-    const litestl::attr::ColumnBase *c = group_of(k_, Grp(g)).find_any(rc.name);
-    return c && &c->type() == rc.type ? c : nullptr;
-  }
-
   template <typename ElemFn, typename ColFn, typename RefFn> void each(ElemFn &&elem, ColFn &&whole, RefFn &&raw) const
   {
     for (auto *list : {&j_.done_, &j_.undone_}) {
       for (Txn<C> &t : *list) {
-        for (const RowCapture &rc : t.log.rows) {
-          for (const RefCol &r : t.ref_cols[rc.g]) {
-            if (const litestl::attr::ColumnBase *col = column(rc.g, r)) {
-              elem(*col, t.log.bytes.data() + rc.off + r.offset);
-            }
-          }
-        }
-        for (OpRecord<C> &op : t.ops) {
-          if ((op.kind == OpKind::SetEdgeCurve || op.kind == OpKind::SetCoedgePcurve) && op.u.size() >= 3) {
-            raw(op.u.data() + 1);
-            continue;
-          }
-          if (op.kind == OpKind::SetFaceSurface && op.u.size() >= 4) {
-            raw(op.u.data() + 1);
-            for (uint32_t i = 4; i + 2 < uint32_t(op.u.size()); i += 3) {
-              raw(op.u.data() + i + 1);
-            }
-            continue;
-          }
-          if (op.kind != OpKind::SetAttr || op.u.size() < 3 || op.u[0] >= kGroupCount) {
-            continue;
-          }
-          for (const RefCol &r : t.ref_cols[op.u[0]]) {
-            const litestl::attr::ColumnBase *col = r.index == op.u[2] ? column(op.u[0], r) : nullptr;
-            if (col && op.bytes.size() == col->elem_size()) {
-              elem(*col, op.bytes.data());
-            }
-          }
-        }
-        if (t.snapshot) {
-          for (uint32_t gi = 0; gi < kGroupCount; gi++) {
-            litestl::attr::AttrGroup &g = group_of(*t.snapshot, Grp(gi));
-            for (uint32_t c = 0; c < g.column_count(); c++) {
-              if (g.column(c).holds_refs()) {
-                whole(g.column(c));
-              }
-            }
-          }
-        }
+        for_each_txn_ref(k_, t, elem, whole, raw);
       }
     }
   }

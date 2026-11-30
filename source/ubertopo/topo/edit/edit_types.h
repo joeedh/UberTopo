@@ -28,6 +28,7 @@ enum class EditCode : uint16_t {
   NothingToUndo,
   NothingToRedo,
   JournalStale, /* the complex changed outside the editor since the transaction */
+  NotOnTop,     /* undo_expect/redo_expect: the named transaction is not the next one */
   /* arguments */
   DeadElement,  /* an argument names a freed or out-of-range slot */
   DuplicateId,  /* a new element's persistent ID is already used */

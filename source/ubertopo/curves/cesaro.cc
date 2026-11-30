@@ -626,6 +626,10 @@ private:
 
 class Cesaro2Kind final : public KindOps {
 public:
+  uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const override
+  {
+    return pool_entry_bytes<Cesaro2Pool>(s, r);
+  }
   const char *key() const override
   {
     return "curves.cesaro2";

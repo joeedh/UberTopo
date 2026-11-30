@@ -108,6 +108,10 @@ util::UniquePtr<Curve2> resolve(const attr::PoolStore &s, const Alignment3 &a)
 
 class Alignment3Kind final : public KindOps {
 public:
+  uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const override
+  {
+    return pool_entry_bytes<Alignment3Pool>(s, r);
+  }
   const char *key() const override
   {
     return "curves.alignment3";

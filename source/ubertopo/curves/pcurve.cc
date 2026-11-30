@@ -138,6 +138,10 @@ private:
 
 class Graph2Kind final : public KindOps {
 public:
+  uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const override
+  {
+    return pool_entry_bytes<Graph2Pool>(s, r);
+  }
   const char *key() const override
   {
     return "curves.graph2";
@@ -159,6 +163,10 @@ public:
 
 class Segment2Kind final : public KindOps {
 public:
+  uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r) const override
+  {
+    return pool_entry_bytes<Segment2Pool>(s, r);
+  }
   const char *key() const override
   {
     return "curves.segment2";

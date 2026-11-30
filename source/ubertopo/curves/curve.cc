@@ -61,6 +61,12 @@ const KindOps *kind_of(attr::PoolRef r)
   return ks[r.pool - 1];
 }
 
+uint64_t entry_bytes(const attr::PoolStore &s, attr::PoolRef r)
+{
+  const KindOps *k = kind_of(r);
+  return k && s.live(r) ? k->entry_bytes(s, r) : 0;
+}
+
 int curve_dim(const attr::PoolStore &s, attr::PoolRef r)
 {
   const KindOps *k = kind_of(r);
