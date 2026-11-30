@@ -593,6 +593,58 @@ the fold is certain:
   (coredcc `docs/plans/2026-11-29-p6b-integration-spikes.md:570-571`). Without that, each tick
   is its own step.
 
+#### 3.3.8 Stopping outside writes at the source (owner, 2026-11-30)
+
+Today an outside write is found only afterwards. Every column mutation bumps the complex's
+version stamp (`PagedStore::touch`, `litestl/attr/paged_store.h:165-168`; `version()` at
+`:302-309`). A drag compares the version at its next update or at commit (DU §3.4,
+`edit_command.h` `update`), and the editor compares it at its next `begin`, undo, redo or
+collect (`journal_stale()`). The resulting error comes late and can't name the writer. Two
+changes stop the write itself, so poisoned drags and outside-write clears become bugs caught
+where they happen rather than user-visible events.
+
+- **Option 1: no mutable access to a held complex (compile time).**
+  - `ComplexBlock<C>` makes `k` and `ed` private. Public access is
+    `const topo::Complex<C> &complex() const`. Mutable access to the editor goes only to
+    `EditCommand`/`EditSession` (a `friend`, or a passkey type only `edit_command.h` can
+    make).
+  - `EditSession::complex()` returns `const Complex&`; bodies edit through `editor()`.
+    `Editor::complex()` (`editor.h:127`) stays mutable, but nothing outside the adapter can
+    reach a held complex's editor.
+  - Adding a column goes through the editor too (an `Editor::ensure_column` barrier or an
+    explicit "schema" transaction), since a column added from outside is an outside write
+    (`docs/debugging.md`, "Adding a column to a complex clears its undo history").
+  - `create_complex_block` takes the complex by value, so a caller can't keep a mutable
+    reference into it.
+  - Tests that simulate outside writes (`dcc_rig.h` `outside_write`, the S3/S4 cases) use a
+    test-only backdoor (`dcc::test_access::mutable_complex(ComplexBlock&)`, in a header only
+    tests include), so the version checks keep their coverage.
+- **Option 2: a debug-build write guard in litestl.**
+  - A `litestl::attr::WriteGuard` object: a locked flag and an open depth. An `AttrGroup`
+    (and the `PoolStore`) can be given a guard, which it passes to its columns' stores, and
+    to columns added later.
+  - `PagedStore::touch()` (every mutation goes through it), a schema change in `AttrGroup`
+    (add or remove a column), and `PoolStore`'s mutating calls (`intern`, `collect`, at
+    `pool_store.h:133`) check the guard: when it is locked and not open, they report the
+    write and abort, with the store's name, so a debugger or crash dump shows the writer's
+    stack.
+  - The editor opens the guard (a scoped counter) in its write helpers (`touch`, `alloc`,
+    `free`, `put`, `editor.h` ~`:457-470`), in `restore`/`restore_snapshot`, and around
+    barriers and collects. `ComplexBlock` locks the guard when it takes the complex, and
+    unlocks it in `duplicate` while copying.
+  - Debug builds only (`#ifndef NDEBUG`, or a litestl `LITESTL_WRITE_GUARD` option that
+    debug presets turn on), so release hot loops pay nothing. In release builds the version
+    checks stay as the safety net.
+  - It is a litestl change: committed in the submodule, pushed to a feature branch, and the
+    submodule pointer bumped (CLAUDE.md).
+  - **Limit:** a mutable span or page pointer obtained while the guard was open and written
+    after it closed isn't caught, because the write doesn't call `touch()` again. The
+    version check still catches its effect later.
+- **What stays.** The version comparisons, the Poisoned state and the journal clears remain
+  as the last line of defence for release builds and for writes the guard can't see. With
+  both options in place they should fire only on bugs, which also makes OQ-D1's cost (one
+  clear blocks older undo) mostly theoretical.
+
 ## 4. Failures and what the user sees
 
 | Event | What happens |
@@ -628,6 +680,7 @@ passes), then UberTopo uses them through `UBERTOPO_COREDCC_DIR` (DU §4).
 | D5b | coredcc PR | `rewindGroup` (§3.2.4) | `test_command_groups.cc`: `rewindGroup` at depth 1 and inside a nested group undoes only that level's subs and leaves the group open and appendable; refuses as a whole when one sub's preflight refuses; rolls forward across top-level subs when one fails while acting; is Busy during an interactive command. Gate passes |
 | D6 | UberTopo | `ubertopo.complex.drag` with the `writeInteractive` slot (§3.3.7); `test_dcc_random.cc` gets datapath sets, gestures, gesture cancels, groups over one and two complexes, drags by path (one and two paths per tick), and injected undo faults. The faults come from a test command in `dcc_rig.h` whose undo fails on demand, optionally after an outside write to a complex, placed in groups beside `complex.set` records | 10,000 steps per seed against DU's oracle with D4's and D5's rules: no clear unless the step allows it; every refused undo leaves every hash unchanged; every rolled-forward undo leaves every hash as before the undo. A drag writing two paths per tick commits both |
 | D7 (deferred) | UberTopo | `Journal::merge_top` and its use in `foldFrom` (§3.3.5) | `tests/test_edit_txn_ids.cc` (or a new `test_edit_merge.cc`), `double` and `Lattice`: for random pairs of adjacent plain transactions, undo of the merge equals undo of the two in sequence (content hash and allocator state), and redo equals redo of the two; barriers and schema changes refuse. A 100-tick gesture leaves one transaction, and the next exec doesn't clear (`last_issued`) |
+| D8 | UberTopo + litestl | Outside writes stopped at the source (§3.3.8): `ComplexBlock` with private `k`/`ed`, const `complex()`, editor access for `EditCommand` only, columns added through the editor, a test backdoor; litestl `WriteGuard` checked in `PagedStore::touch`, `AttrGroup` schema changes and `PoolStore` mutations, opened by the editor's write helpers, locked by `ComplexBlock` | A compile-fail test (a CMake `try_compile`, expected to fail) that host code can't get a mutable `Complex&` or `Editor&` from a `ComplexBlock`. Debug-build death tests (a child process expected to abort): a column `set`, a column add, and a pool `intern` on a held complex outside any `EditCommand` abort with the store's name; the same writes through an `EditCommand` don't. The S3/S4 dcc tests, `test_dcc_random` included, pass in Debug with the guard on (their outside writes go through the backdoor, which opens the guard). The full Debug suite passes with the guard on (no editor write path misses opening it); litestl's own tests pass. Release builds compile the guard out (checked by `sizeof(PagedStore)` or a symbol check) |
 
 Dependencies:
 - D1 needs D0.
@@ -635,6 +688,8 @@ Dependencies:
 - D5b needs D2, D3 and D5.
 - D6 needs D1, D3, D4 and D5.
 - D7 needs D1 only, and waits for a decision to make gestures the drag standard.
+- D8 needs nothing, and should come first: D1's setters and every later stage then run with
+  the guard on in Debug, so a missed editor write path shows up as an abort, not a clear.
 
 ## 6. Claims this plan depends on
 
@@ -680,7 +735,10 @@ Dependencies:
   undo" (OQ-D5).
 - **Datapath surface.** Each complex member is a setter that must go through the editor. A
   member that writes columns directly would be an outside write; D1's random steps should
-  cover every member kind.
+  cover every member kind. With D8 in place such a member aborts in Debug at its first write.
+- **The write guard can miss an editor write path** (D8): any editor code that mutates
+  without going through the write helpers aborts under the guard. That is the point, but D8's
+  full Debug run must find them all before the guard is on by default.
 - **Five coredcc PRs** (D0, D2, D3, D5, D5b) before the UberTopo stages that need them.
 
 ## 8. Open questions
