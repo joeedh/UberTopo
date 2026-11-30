@@ -6,6 +6,8 @@
 
 #include "ubertopo/dcc/edit_command.h"
 
+#include "dcc_test_access.h"
+
 #include "coredcc/base/runtime.h"
 #include "coredcc/command/block_commands.h"
 #include "coredcc/command/executor.h"
@@ -181,7 +183,7 @@ struct Drag : dcc::EditCommand<C, Drag>, Probe {
     cd::Result<cd::BlockHandle> h = block_input(ctx);
     if (h.ok()) {
       if (ComplexBlock<C> *b = dcc::complex_block<C>(*ctx.library(), *h)) {
-        probe_start(b->k);
+        probe_start(b->complex());
       }
     }
     id_ = uint64_t(input_int(ctx, "n"));
@@ -338,6 +340,7 @@ struct DragPlan {
   int updates = 3;
   bool fail_odd = false;
   int outside_at = -1;
+  bool raw_outside = false; /* the outside write skips the backdoor: the guard aborts it */
   int clear_at = -1;
   enum End { Commit, Cancel, Undo } end = Commit;
 };
@@ -419,9 +422,9 @@ struct Rig {
     const cd::Datablock *d = lib.get(h);
     return d && d->state() == cd::BlockState::Live;
   }
-  Journal<C> &journal(cd::BlockHandle h)
+  const Journal<C> &journal(cd::BlockHandle h)
   {
-    return data(h).cell->journal;
+    return data(h).journal_cell().journal;
   }
   uint64_t gen(cd::BlockHandle h)
   {
@@ -430,8 +433,23 @@ struct Rig {
   /* a write from outside the editor */
   void outside_write(cd::BlockHandle h, int32_t v)
   {
-    data(h).k.verts.group().template find<litestl::attr::Column<int32_t>>("tag")->set(0, v);
-    unowned_writes()[&data(h).k]++;
+    auto k = dcc::test_access::mutable_complex(data(h));
+    k->verts.group().template find<litestl::attr::Column<int32_t>>("tag")->set(0, v);
+    unowned_writes()[&data(h).complex()]++;
+  }
+  /* An outside write past the access rules (a const_cast) and without the
+   * backdoor's scope: in builds with LITESTL_WRITE_GUARD the guard aborts it. */
+  void raw_write(cd::BlockHandle h, int32_t v)
+  {
+    auto &k = const_cast<Complex<C> &>(data(h).complex());
+    k.verts.group().template find<litestl::attr::Column<int32_t>>("tag")->set(0, v);
+  }
+  /* the outside-write column's first value */
+  int32_t tag(cd::BlockHandle h)
+  {
+    const auto *c = static_cast<const litestl::attr::Column<int32_t> *>(
+        data(h).complex().verts.group().find_any("tag"));
+    return c->get(0);
   }
 
   cd::Status run(const cd::CommandDef *def, cd::BlockHandle h, int64_t n = 0, int64_t fail = 0)
@@ -490,7 +508,7 @@ struct Rig {
     CDCC_TRY(ex.beginInteractive(ctx, *drag_def, std::move(in)));
     for (int i = 0; i <= p.updates; i++) {
       if (i == p.outside_at) {
-        outside_write(h, 100 + i);
+        p.raw_outside ? raw_write(h, 100 + i) : outside_write(h, 100 + i);
       }
       if (i == p.clear_at) {
         history.clear();
@@ -560,12 +578,12 @@ struct Rig {
     if (!cb) {
       return 0;
     }
-    Journal<C> &j = cb->cell->journal;
+    const Journal<C> &j = cb->journal_cell().journal;
     UT_CHECK(j.release_misses() == 0);
-    UT_CHECK(ex.interactiveOpen() || cb->ed.depth() == 0);
+    UT_CHECK(ex.interactiveOpen() || cb->editor().depth() == 0);
     std::multiset<uint64_t> held, in_j;
     for (auto &[ptr, l] : live_commands()) {
-      if (l.cell() != cb->cell) {
+      if (l.cell().get() != &cb->journal_cell()) {
         continue;
       }
       for (const TxnHandle &t : *l.handles) {

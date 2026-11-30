@@ -316,6 +316,21 @@ public:
 
   Domain<VertexSchema<C>> verts;
 
+  /** Binds every attribute group and the geometry store to an owner's write
+   * guard (litestl attr/write_guard.h); null unbinds. Copies of the complex
+   * are unbound. Plain members (regions_dirty, caches, frozen_stamp) aren't
+   * stores, so the guard can't see them. */
+  void bind_write_guard(const attr::WriteGuard *g)
+  {
+    for (attr::AttrGroup *grp : {&edges.group(), &coedges.group(), &loops.group(), &faces.group(),
+                                 &faces.sides().group(), &shells.group(), &regions.group(), &global.group(),
+                                 &verts.group()})
+    {
+      grp->bind_guard(g);
+    }
+    geom.bind_guard(g);
+  }
+
   /** Version stamp of the whole complex: changes after any column mutation. */
   uint64_t version() const
   {

@@ -57,26 +57,76 @@ template <geom::CoordType C> struct JournalCell {
 };
 
 /** The data of an `ubertopo.Complex` block. Neither copyable nor movable. */
-template <geom::CoordType C> struct ComplexBlock {
-  topo::Complex<C> k;
-  std::shared_ptr<JournalCell<C>> cell;
-  topo::Editor<C> ed;
+template <geom::CoordType C, class Self> class EditCommand;
+template <geom::CoordType C> class EditSession;
+template <geom::CoordType C> struct ComplexProvider;
+namespace test_access {
+struct Access; /* defined only in tests (tests/dcc/dcc_test_access.h) */
+}
 
-  ComplexBlock() : cell(std::make_shared<JournalCell<C>>()), ed(k, &cell->journal) {}
+/** A complex held by a coredcc block, with its editor and journal.
+ *
+ * Nothing outside the adapter can change the complex (plan
+ * 2026-11-30-datapath-undo §3.3.8): the complex, the editor and the journal
+ * cell are private, and only EditCommand, EditSession and the block provider
+ * reach them. Everyone else gets const views. In builds with
+ * LITESTL_WRITE_GUARD a write guard also locks the complex's stores, so a write
+ * that gets past the access rules (a const_cast, a stale span) aborts at the
+ * write instead of clearing the undo history later. */
+template <geom::CoordType C> class ComplexBlock {
+public:
+  ComplexBlock() : cell(std::make_shared<JournalCell<C>>()), ed(k, &cell->journal)
+  {
+    hold();
+  }
   explicit ComplexBlock(topo::Complex<C> &&from)
       : k(std::move(from)), cell(std::make_shared<JournalCell<C>>()), ed(k, &cell->journal)
   {
+    hold();
   }
   ComplexBlock(const ComplexBlock &) = delete;
   ComplexBlock &operator=(const ComplexBlock &) = delete;
   ComplexBlock(ComplexBlock &&) = delete;
   ComplexBlock &operator=(ComplexBlock &&) = delete;
+
+  const topo::Complex<C> &complex() const
+  {
+    return k;
+  }
+  const topo::Editor<C> &editor() const
+  {
+    return ed;
+  }
+  const JournalCell<C> &journal_cell() const
+  {
+    return *cell;
+  }
+
+private:
+  template <geom::CoordType, class> friend class EditCommand;
+  friend class EditSession<C>;
+  friend struct ComplexProvider<C>;
+  friend struct test_access::Access;
+
+  /** Locks the complex's stores against writes from outside its editor.
+   * First, so it outlives the stores bound to it. */
+  litestl::attr::WriteGuard guard{"ubertopo::dcc::ComplexBlock"};
+  topo::Complex<C> k;
+  std::shared_ptr<JournalCell<C>> cell;
+  topo::Editor<C> ed;
+
+  void hold()
+  {
+    k.bind_write_guard(&guard);
+    ed.set_write_guard(&guard);
+    guard.lock();
+  }
 };
 
 /** Bytes a complex takes: its columns and caches, and its geometry store's
  * entries (KindOps::entry_bytes, an estimate). Not the journal: the commands
  * that own its transactions count those. */
-template <geom::CoordType C> uint64_t complex_bytes(topo::Complex<C> &k)
+template <geom::CoordType C> uint64_t complex_bytes(const topo::Complex<C> &k)
 {
   uint64_t n = topo::edit_detail::snapshot_bytes(k);
   for (uint32_t p = 1; p <= k.geom.pool_count(); p++) {
@@ -185,7 +235,7 @@ template <geom::CoordType C> coredcc::Status register_complex_type(coredcc::Runt
 /** A new complex block in @p lib, taking @p k. */
 template <geom::CoordType C>
 coredcc::Result<coredcc::BlockHandle>
-create_complex_block(coredcc::Library &lib, std::string_view name, topo::Complex<C> &&k)
+create_complex_block(coredcc::Library &lib, std::string_view name, topo::Complex<C> k)
 {
   auto *cb = litestl::alloc::New<ComplexBlock<C>>("ubertopo::dcc::ComplexBlock", std::move(k));
   coredcc::Result<coredcc::BlockHandle> h = lib.create(complex_type<C>(), name, cb);

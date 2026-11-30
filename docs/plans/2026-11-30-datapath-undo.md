@@ -1,6 +1,6 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
-- **Status:** draft v3, after two fresh-context reviews (§9). Nothing is implemented. The
+- **Status:** draft v3, after two fresh-context reviews (§9). D8 is implemented (§10). The
   owner has decided every open question that blocks implementation (§8); OQ-D8 waits on the
   deferred D7 stage, and OQ-D10 is for a separate coredcc plan.
 - **Date:** 2026-11-30.
@@ -244,6 +244,10 @@
     can't end its level during a drag. It then asserts in debug builds and logs a warning in
     release builds, and the executor records a pending end for that level. The pending end
     runs when the drag commits or is cancelled, so the group never stays open silently.
+  - Until the pending end runs, the group counts as open, so an undo is refused as for any
+    open group (OQ-D2) and doesn't cancel the drag. The user cancels the drag first, which
+    runs the pending end; the next undo then undoes the whole group as one step (owner,
+    2026-11-30).
 - **Common refusals.** All three are Busy while a graph evaluates (as every executor call is),
   refused from inside a slot (as `refuseNested` does), and Busy while an interactive command is
   open.
@@ -783,8 +787,10 @@ where they happen rather than user-visible events.
       stamp, every later transaction's recorded `schema_ver` would mismatch after an
       undo/redo cycle, and undoing them would clear the journal (`editor_impl_txn.h:399-407`).
       So the barrier records the stamp after the add, and redo sets it.
-  - **`freeze` on a held complex** (`freeze(Complex&)`, `freeze.h:32`) is an editor barrier
-    too (`Editor::freeze`), for the same reason.
+  - **`freeze` on a held complex is out of scope** (changed during D8). The editor refuses
+    every primitive on a frozen complex (`EditCode::Frozen`, "thaw it first"), so a held
+    complex, which is the editing form, stays thawed. Freezing for export or I/O works on a
+    copy, which is unbound (option 2).
   - `create_complex_block` takes the complex by value, so a caller can't keep a mutable
     reference into it. This doesn't stop a mutable `page_write` span taken earlier, because
     spans survive a move. That is a documented limit; the version checks still catch its
@@ -820,7 +826,7 @@ where they happen rather than user-visible events.
     schema change in `AttrGroup` (add or remove a column), and every `PoolStore` mutation:
     `intern`, `collect` (`pool_store.h:133`), `canonicalize`, `read`, `import`, `import_rows`
     (which also writes a column), `add_pool`, and assignment. When the guard is locked and not
-    open, they report the write and abort, with the store's name, so a debugger or crash dump
+    open, they report the write and abort, naming the guard's label and the kind of write, so a debugger or crash dump
     shows the writer's stack.
   - **Where the editor opens it.** Opening the guard in each write helper misses writes:
     `set_attr` calls `touch(g, row)` and then `col.set_bytes` (`editor_impl_face.h:611-613`);
@@ -877,7 +883,7 @@ where they happen rather than user-visible events.
 | An `UndoGroup` destroyed while a drag is open | Debug builds assert; release builds log a warning. The group's end is pending and runs when the drag commits or is cancelled (§3.2.4) |
 | `setValueUndo` on a complex from a sub running inside an `EditCommand`'s transaction body | The handler refuses, because the innermost running record isn't the write scope's owner; the sub's exec fails (§3.3.3) |
 | A persistent-ID key not spelled as 32 lowercase hex digits | InvalidArgument (§3.3.1) |
-| Debug build: a held complex's store or schema is written outside an editor scope | The write guard aborts with the store's name (§3.3.8) |
+| Debug build: a held complex's store or schema is written outside an editor scope | The write guard aborts naming the guard's label and the kind of write (§3.3.8) |
 
 ## 5. Stages
 
@@ -895,7 +901,7 @@ passes), then UberTopo uses them through `UBERTOPO_COREDCC_DIR` (DU §4).
 | D5b | coredcc PR | `rewindGroup` (§3.2.4) | `test_command_groups.cc`: `rewindGroup` at depth 1 and inside a nested group undoes only that level's subs and leaves the group open and appendable; refuses as a whole when one sub's preflight refuses; rolls forward across top-level subs when one fails while acting, then returns the error with the group open and unchanged; does the same when a sub's preflight answers `HistoryLost`; is Busy during an interactive command. Gate passes |
 | D6 | UberTopo | `ubertopo.complex.drag` with the `writeInteractive` slot (§3.3.7); `test_dcc_random.cc` gets datapath sets, gestures, gesture cancels, groups over one and two complexes, drags by path (one and two paths per tick), and injected undo faults. The faults come from a test command in `dcc_rig.h` whose undo fails on demand, optionally after an outside write to a complex, placed in groups beside `complex.set` records | 10,000 steps per seed against DU's oracle with D3's barrier (`canUndo` false after `HistoryLost`, and after an unchecked or repeated roll-forward) and D4's and D5's rules: no clear unless the step allows it; every refused undo leaves every hash unchanged; every rolled-forward undo leaves every hash as before the undo. A drag writing two paths per tick commits both |
 | D7 (deferred) | UberTopo | `Journal::merge_top` and its use in `foldFrom` (§3.3.5) | `tests/test_edit_txn_ids.cc` (or a new `test_edit_merge.cc`), `double` and `Lattice`: for random pairs of adjacent plain transactions, undo of the merge equals undo of the two in sequence (content hash and allocator state), and redo equals redo of the two; barriers and schema changes refuse. A 100-tick gesture leaves one transaction, and the next exec doesn't clear (`last_issued`) |
-| D8 | UberTopo + litestl | Outside writes stopped at the source (§3.3.8): `ComplexBlock` with private `k`/`ed`, const `complex()` and `complex_bytes`, editor access only through `EditSession`, column adds and `freeze` as editor barriers (redo restores the exact schema stamp), a test backdoor for the complex and the editor; litestl `WriteGuard` bound per destination object, checked in `PagedStore::touch`, `AttrGroup` schema changes and every `PoolStore` mutation, opened by `Prim` and the editor's transaction-level calls, locked by `ComplexBlock`, switched by a PUBLIC `LITESTL_WRITE_GUARD` definition | A compile-fail test that host code can't get a mutable `Complex&` or `Editor&` from a `ComplexBlock`, using litestl's `compile_fail` macro with an expected-error regex (`litestl/tests/CMakeLists.txt:112-121`; a bare `try_compile` expected to fail would also pass on an unrelated error). A death-test harness (none exists yet: a child process expected to abort, with its message matched). Debug-build death tests: a column `set`, a column add, and a pool `intern` on a held complex outside any `EditCommand` abort with the store's name, and so does a write between two drag updates; the same writes through an `EditCommand` don't. Binding cases: `io::write`'s copy and `duplicate`'s copy are unbound and run without aborting; after `restore_snapshot`'s move assignment and after `Column::permute` (compact), an outside write still aborts. Undo, redo and undo again across a column added through the editor: no journal clear, and the schema stamp after redo equals the one after the add. The S3/S4 dcc tests, `test_dcc_random` included, pass in Debug with the guard on (their outside writes go through the backdoor, which opens the guard). The full Debug suite passes with the guard on (no editor write path misses opening it); litestl's own tests pass. Release builds compile the guard out (checked by `sizeof(PagedStore)` or a symbol check) |
+| D8 | UberTopo + litestl | Outside writes stopped at the source (§3.3.8): `ComplexBlock` with private `k`/`ed`, const `complex()` and `complex_bytes`, editor access only through `EditSession`, column adds as an editor barrier (`Editor::add_column`; redo restores the exact schema stamp), a test backdoor for the complex and the editor; litestl `WriteGuard` bound per destination object, checked in `PagedStore::touch`, `AttrGroup` schema changes and every `PoolStore` mutation, opened by `Prim` and the editor's transaction-level calls, locked by `ComplexBlock`, switched by a PUBLIC `LITESTL_WRITE_GUARD` definition | A compile-fail test that host code can't get a mutable `Complex&` or `Editor&` from a `ComplexBlock`, using litestl's `compile_fail` macro with an expected-error regex (`litestl/tests/CMakeLists.txt:112-121`; a bare `try_compile` expected to fail would also pass on an unrelated error). A death-test harness (none exists yet: a child process expected to abort, with its message matched). Debug-build death tests: a column `set`, a column add, and a pool `intern` on a held complex outside any `EditCommand` abort naming the guard's label and the kind of write, and so does a write between two drag updates; the same writes through an `EditCommand` don't. Binding cases: `io::write`'s copy and `duplicate`'s copy are unbound and run without aborting; after `restore_snapshot`'s move assignment and after `Column::permute` (compact), an outside write still aborts. Undo, redo and undo again across a column added through the editor: no journal clear, and the schema stamp after redo equals the one after the add. The S3/S4 dcc tests, `test_dcc_random` included, pass in Debug with the guard on (their outside writes go through the backdoor, which opens the guard). The full Debug suite passes with the guard on (no editor write path misses opening it); litestl's own tests pass. Release builds compile the guard out (checked by `sizeof(PagedStore)` or a symbol check) |
 
 Dependencies:
 - D1 needs D0.
@@ -1295,4 +1301,52 @@ written.
 
 ## 10. Implementation record
 
-Nothing is implemented yet.
+### D8 (2026-11-30): outside writes stopped at the source
+
+- **litestl** (submodule branch `ubertopo/write-guard`):
+  - `attr/write_guard.h`: `WriteGuard`, `WriteScope`, and `GuardLink`, a store's link with
+    the destination-owns-binding rules (unbound when copied or moved, checked when assigned
+    to).
+  - `PagedStore` checks in `touch()`. `AttrGroup` checks column adds, removals, migration
+    and assignment, and binds the columns it brings. `PoolStore` checks every mutation.
+  - New: `AttrGroup::ensure_any` (a type-erased `ensure`) and `restore_schema_version`.
+  - CMake option `LITESTL_WRITE_GUARD`, a PUBLIC definition on `attr`, on by default in
+    Debug.
+  - `tests/death_test.h`: a portable death-test harness (the binary runs itself as a child
+    with `--death=<name>`). `tests/test_attr_write_guard.cc`: scopes, binding, and 12
+    death cases. Documented in `documentation/attributes.md`.
+- **UberTopo:**
+  - `ComplexBlock` is a class with a private complex, editor and journal cell, and public
+    const views (`complex()`, `editor()`, `journal_cell()`). `EditCommand`, `EditSession`
+    and `ComplexProvider` are friends. It binds and locks the guard in its constructors.
+  - `Complex::bind_write_guard`. `Editor::set_write_guard`; the editor opens the guard in
+    `Prim` and in begin, commit, rollback, undo, redo, barriers, interning, collects and
+    its destructor.
+  - `EditSession::complex()` is const. `complex_bytes` and `snapshot_bytes` take const.
+    `create_complex_block` takes the complex by value.
+  - `Editor::add_column` / `ensure_column`: a barrier (`OpKind::AddColumn`) whose redo
+    restores the recorded schema stamp.
+  - Tests: `tests/dcc/dcc_test_access.h` (the backdoor); `test_dcc_guard.cc` (editor writes
+    pass with the guard locked; copies are unbound; six death cases: a column write, a
+    column add, a pool add, a write between drag updates, after a barrier undo, after a
+    compact); four compile checks (`ut_compile_check`: a control, `b.k`, `b.ed`, and binding
+    `complex()` to a mutable reference); `test_edit_add_column.cc` (undo, redo, undo across
+    a column add, twice, for both coordinate types).
+- **Deviations from the stage text:**
+  - `freeze` on a held complex is out of scope, not an editor barrier (§3.3.8): the editor
+    refuses every primitive on a frozen complex.
+  - litestl's `compile_fail` macro is skipped for MSVC-like frontends, clang-cl included, so
+    UberTopo's compile checks build an `EXCLUDE_FROM_ALL` object library through
+    `cmake --build` with an expected-error regex. Each failing check's error was confirmed
+    by hand ("'k' is a private member", "drops 'const' qualifier").
+  - The Release check is `guard()` returning null and the definition being 0 in the
+    Release tree, not a `sizeof` comparison.
+  - The guard's message names the guard and the kind of write, not the column.
+- **Results:**
+  - litestl Debug and Release: 42/42 (non-long).
+  - UberTopo with coredcc, clang-cl Release (guard off): 249/249. clang-cl Debug (guard
+    on): 80/80, including `test_dcc_random`.
+  - Mutant: without the stamp restore, `test_edit_add_column` fails at the stamp check.
+- **Found on the way:** no editor write path missed opening the guard; the only aborts in
+  the first full Debug run were the two dcc tests' deliberate outside writes, which now go
+  through the backdoor.

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <memory>
 
+#include "litestl/attr/registry.h"
 #include "ubertopo/topo/compact.h"
 #include "ubertopo/topo/edit/editor.h"
 #include "ubertopo/topo/face_geom.h"
@@ -630,8 +631,78 @@ template <geom::CoordType C> EditCode Editor<C>::compact(uint64_t *id)
   return run_barrier(OpKind::Compact, id);
 }
 
-template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64_t *id)
+template <geom::CoordType C>
+EditCode Editor<C>::add_column(Grp g,
+                               std::string_view name,
+                               const litestl::attr::ColumnType &type,
+                               std::span<const uint8_t> def,
+                               litestl::attr::ColumnFlags flags,
+                               uint64_t *id)
 {
+  rep_ = EditReport{};
+  if (id) {
+    *id = 0;
+  }
+  if (uint32_t(g) >= kGroupCount || name.empty() || def.size() != type.value_size) {
+    rep_.code = EditCode::BadArgument;
+    return rep_.code;
+  }
+  if (const litestl::attr::ColumnBase *ex = group_of(k_, g).find_any(name)) {
+    std::vector<uint8_t> cur(ex->elem_size());
+    ex->default_bytes(cur.data());
+    const bool same = &ex->type() == &type && ex->flags() == flags &&
+                      std::equal(cur.begin(), cur.end(), def.begin(), def.end());
+    rep_.code = same ? EditCode::Ok : EditCode::BadArgument;
+    return rep_.code;
+  }
+  OpRecord<C> op;
+  op.kind = OpKind::AddColumn;
+  for (uint32_t w : {uint32_t(g), uint32_t(flags), uint32_t(name.size()), uint32_t(type.key.size()),
+                     uint32_t(def.size()), 0u, 0u})
+  {
+    op.u.append(w);
+  }
+  op.bytes.insert(op.bytes.end(), name.begin(), name.end());
+  op.bytes.insert(op.bytes.end(), type.key.begin(), type.key.end());
+  op.bytes.insert(op.bytes.end(), def.begin(), def.end());
+  return run_barrier(OpKind::AddColumn, id, &op);
+}
+
+/* Adds the column @p op names. The first run records the schema stamp the add
+ * produced in @p op; a redo restores that stamp. */
+template <geom::CoordType C> EditCode Editor<C>::apply_add_column(OpRecord<C> &op)
+{
+  namespace attr = litestl::attr;
+  if (op.u.size() != 7 || op.u[0] >= kGroupCount ||
+      op.bytes.size() != size_t(op.u[2]) + op.u[3] + op.u[4])
+  {
+    return EditCode::BadArgument;
+  }
+  const char *b = reinterpret_cast<const char *>(op.bytes.data());
+  const std::string_view name(b, op.u[2]);
+  const std::string_view key(b + op.u[2], op.u[3]);
+  const attr::ColumnType *type = attr::ColumnTypeRegistry::global().find(key);
+  if (!type || type->value_size != op.u[4]) {
+    return EditCode::BadArgument;
+  }
+  attr::AttrGroup &gr = group_of(k_, Grp(op.u[0]));
+  if (!gr.ensure_any(name, *type, op.bytes.data() + op.u[2] + op.u[3], attr::ColumnFlags(op.u[1]))) {
+    return EditCode::BadArgument;
+  }
+  const uint64_t recorded = uint64_t(op.u[5]) | (uint64_t(op.u[6]) << 32);
+  if (recorded != 0) {
+    gr.restore_schema_version(recorded);
+  }
+  else {
+    op.u[5] = uint32_t(gr.schema_version());
+    op.u[6] = uint32_t(gr.schema_version() >> 32);
+  }
+  return EditCode::Ok;
+}
+
+template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64_t *id, const OpRecord<C> *replay)
+{
+  litestl::attr::WriteScope write_scope(guard_);
   rep_ = EditReport{};
   if (id) {
     *id = 0;
@@ -643,7 +714,18 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64
   if (kind == OpKind::Compact && !k_.frozen() && !has_tombstones(k_)) {
     return EditCode::Ok; /* nothing to drop: no transaction */
   }
-  EditCode c = begin_internal(kind == OpKind::Compact ? "compact" : "rebuild_regions");
+  if (kind == OpKind::AddColumn && !replay) {
+    rep_.code = EditCode::BadArgument;
+    return rep_.code;
+  }
+  OpRecord<C> op;
+  if (replay) {
+    op = *replay;
+  }
+  op.kind = kind;
+  EditCode c = begin_internal(kind == OpKind::Compact     ? "compact" :
+                              kind == OpKind::AddColumn ? "add_column" :
+                                                          "rebuild_regions");
   if (c != EditCode::Ok) {
     rep_.code = c;
     return c;
@@ -660,6 +742,15 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64
   if (kind == OpKind::Compact) {
     topo::compact(k_);
     after_write();
+  }
+  else if (kind == OpKind::AddColumn) {
+    const EditCode ac = apply_add_column(op);
+    after_write();
+    if (ac != EditCode::Ok) {
+      rollback();
+      rep_.code = ac;
+      return ac;
+    }
   }
   else {
     RegionReport rr;
@@ -690,8 +781,6 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64
       }
     }
   }
-  OpRecord<C> op;
-  op.kind = kind;
   ops_.push_back(std::move(op));
   c = commit_internal(redoing_, id);
   /* eagerly, inside the barrier (C13). compact renumbers rows: both are
@@ -704,7 +793,7 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64
     grid_.rebuild_if_used(k_);
     bvh_.rebuild_if_used(k_);
   }
-  else {
+  else if (kind == OpKind::RebuildRegions) {
     idx_.refresh_containers(k_);
   }
   sync_index_stamp();

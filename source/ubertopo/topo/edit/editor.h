@@ -52,6 +52,7 @@
 #include <utility>
 #include <vector>
 
+#include "litestl/attr/write_guard.h"
 #include "litestl/io/bytes.h"
 #include "litestl/util/vector.h"
 #include "ubertopo/curves/curve.h"
@@ -127,6 +128,19 @@ public:
   Complex<C> &complex()
   {
     return k_;
+  }
+  /** The complex owner's write guard (litestl attr/write_guard.h), or null.
+   * The editor opens it around each bounded write: every primitive (Prim),
+   * begin, commit, rollback, undo, redo, barriers, interning and collects. An
+   * open transaction alone doesn't open it, so a write between two drag
+   * updates still finds it locked. */
+  void set_write_guard(litestl::attr::WriteGuard *g)
+  {
+    guard_ = g;
+  }
+  litestl::attr::WriteGuard *write_guard() const
+  {
+    return guard_;
   }
   const EditReport &report() const
   {
@@ -296,6 +310,36 @@ public:
    * outside write is dropped first. */
   EditCode collect_geometry(std::span<litestl::attr::RefRoot *const> extra = {});
 
+  /** Adds a dynamic column to group @p g, as a barrier transaction (plan
+   * 2026-11-30-datapath-undo §3.3.8): a column added from outside the editor
+   * is an outside write and clears the journal. Undo restores the snapshot,
+   * schema stamp included. Redo adds the column again and restores the exact
+   * schema stamp the add produced, so the stamps later transactions recorded
+   * still match. @p def holds type.value_size bytes. Ok with no transaction
+   * (*id 0) if the same column exists; BadArgument if the name holds a
+   * different column, or for a bad default size; OpenTransaction inside a
+   * transaction. */
+  EditCode add_column(Grp g,
+                      std::string_view name,
+                      const litestl::attr::ColumnType &type,
+                      std::span<const uint8_t> def,
+                      litestl::attr::ColumnFlags flags = {},
+                      uint64_t *id = nullptr);
+  template <typename Col>
+  EditCode ensure_column(Grp g,
+                         std::string_view name,
+                         const typename Col::value_type &def = {},
+                         litestl::attr::ColumnFlags flags = {},
+                         uint64_t *id = nullptr)
+  {
+    return add_column(g,
+                      name,
+                      Col::static_type(),
+                      std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(&def), sizeof(def)),
+                      flags,
+                      id);
+  }
+
   /** Test hook: the maintained index equals one rebuilt from scratch. */
   bool index_consistent() const
   {
@@ -379,6 +423,7 @@ private:
    * validation and op recording (editor.cc). */
   struct Prim {
     Editor &ed;
+    litestl::attr::WriteScope scope; /* first in, last out: covers the rollback in ~Prim */
     OpRecord<C> op;
     EditCode code = EditCode::Ok;
     bool outer = false, done = false;
@@ -430,7 +475,9 @@ private:
                        FaceRef *island);
   void drop_hole(FaceRef f, LoopRef hole);
   /** rebuild_regions() / compact(): a snapshot transaction of its own. */
-  EditCode run_barrier(OpKind kind, uint64_t *id = nullptr);
+  /** @p replay: the recorded op, for a barrier with arguments (AddColumn). */
+  EditCode run_barrier(OpKind kind, uint64_t *id = nullptr, const OpRecord<C> *replay = nullptr);
+  EditCode apply_add_column(OpRecord<C> &op);
   /** k_ = snapshot, keeping the live geometry store (plan P4a §5.2). */
   void restore_snapshot(Complex<C> &&snapshot);
   /** The collect behind collect_geometry and barriers. */
@@ -531,6 +578,7 @@ private:
   EditCode embed_impl(bool is_edge, uint32_t index, EmbedTarget t);
 
   Complex<C> &k_;
+  litestl::attr::WriteGuard *guard_ = nullptr;
   Journal<C> *journal_;
   const PropagationRules *rules_;
   EditorOptions opt_;
@@ -617,6 +665,7 @@ template <geom::CoordType C>
 template <typename T>
 EditCode Editor<C>::intern_geom(const curves::KindOps &kind, const T &def, litestl::attr::PoolRef *out)
 {
+  litestl::attr::WriteScope write_scope(guard_);
   namespace attr = litestl::attr;
   rep_ = EditReport{};
   auto fail = [&](EditCode c, const char *d) {

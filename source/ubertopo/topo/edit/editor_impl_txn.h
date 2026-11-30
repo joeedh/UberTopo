@@ -80,6 +80,7 @@ Editor<C>::Editor(Complex<C> &k, Journal<C> *journal, const PropagationRules *ru
 
 template <geom::CoordType C> Editor<C>::~Editor()
 {
+  litestl::attr::WriteScope write_scope(guard_);
   while (!sp_.empty()) {
     rollback();
   }
@@ -87,6 +88,7 @@ template <geom::CoordType C> Editor<C>::~Editor()
 
 template <geom::CoordType C> EditCode Editor<C>::begin(std::string_view label)
 {
+  litestl::attr::WriteScope write_scope(guard_);
   const EditCode c = begin_internal(label);
   rep_ = EditReport{};
   rep_.code = c;
@@ -144,6 +146,7 @@ template <geom::CoordType C> EditCode Editor<C>::begin_internal(std::string_view
 
 template <geom::CoordType C> EditCode Editor<C>::commit(uint64_t *id)
 {
+  litestl::attr::WriteScope write_scope(guard_);
   if (id) {
     *id = 0;
   }
@@ -265,6 +268,7 @@ template <geom::CoordType C> EditCode Editor<C>::commit_internal(bool from_redo,
 
 template <geom::CoordType C> EditCode Editor<C>::rollback()
 {
+  litestl::attr::WriteScope write_scope(guard_);
   if (sp_.empty()) {
     return EditCode::NoTransaction;
   }
@@ -385,6 +389,7 @@ template <geom::CoordType C> EditCode Editor<C>::redo_expect(uint64_t id)
 
 template <geom::CoordType C> EditCode Editor<C>::undo_internal(uint64_t expect)
 {
+  litestl::attr::WriteScope write_scope(guard_);
   rep_ = EditReport{};
   auto ret = [&](EditCode c) {
     rep_.code = c;
@@ -444,6 +449,7 @@ template <geom::CoordType C> EditCode Editor<C>::undo_internal(uint64_t expect)
 
 template <geom::CoordType C> EditCode Editor<C>::redo_internal(uint64_t expect)
 {
+  litestl::attr::WriteScope write_scope(guard_);
   rep_ = EditReport{};
   if (!journal_ || journal_->undone_.empty()) {
     rep_.code = EditCode::NothingToRedo;
@@ -470,8 +476,10 @@ template <geom::CoordType C> EditCode Editor<C>::redo_internal(uint64_t expect)
   EditCode c;
   const bool verify = opt_.verify_redo && !(t.post_hash == ident::PersistentId{});
   bool mismatch = false;
-  if (t.ops.size() == 1 && (t.ops[0].kind == OpKind::RebuildRegions || t.ops[0].kind == OpKind::Compact)) {
-    c = run_barrier(t.ops[0].kind);
+  if (t.ops.size() == 1 && (t.ops[0].kind == OpKind::RebuildRegions || t.ops[0].kind == OpKind::Compact ||
+                            t.ops[0].kind == OpKind::AddColumn))
+  {
+    c = run_barrier(t.ops[0].kind, nullptr, &t.ops[0]);
     if (c == EditCode::Ok && verify && !(content_hash(k_) == t.post_hash)) {
       redoing_ = false;
       undo();
@@ -612,6 +620,7 @@ template <geom::CoordType C> EditCode Editor<C>::apply_op(const OpRecord<C> &op)
       return set_edge_tol(EdgeRef(u[0]), edit_detail::get_f64(u.data() + 1));
     case OpKind::RebuildRegions:
     case OpKind::Compact:
+    case OpKind::AddColumn:
       return EditCode::OpenTransaction; /* barriers are replayed on their own (redo) */
   }
   return EditCode::BadArgument;
@@ -621,7 +630,7 @@ template <geom::CoordType C> EditCode Editor<C>::apply_op(const OpRecord<C> &op)
 /* primitive scope                                                          */
 /* ------------------------------------------------------------------------ */
 
-template <geom::CoordType C> Editor<C>::Prim::Prim(Editor &e, OpKind kind) : ed(e)
+template <geom::CoordType C> Editor<C>::Prim::Prim(Editor &e, OpKind kind) : ed(e), scope(e.guard_)
 {
   op.kind = kind;
   outer = !ed.in_prim_;

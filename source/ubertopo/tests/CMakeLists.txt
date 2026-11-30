@@ -54,6 +54,7 @@ ut_test(test_topo_legacy.cc ubertopo_topo)
 ut_test(test_geom_store.cc ubertopo_topo)
 ut_test(test_edit_curves.cc ubertopo_topo)
 ut_test(test_edit_txn_ids.cc ubertopo_topo)
+ut_test(test_edit_add_column.cc ubertopo_topo)
 ut_test(test_face_skeleton.cc ubertopo_topo)
 ut_test(test_face_tess.cc ubertopo_topo)
 ut_test(test_side_winding.cc ubertopo_topo)
@@ -150,5 +151,27 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_build.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_commands.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_random.cc ubertopo_dcc)
+  ut_test(dcc/test_dcc_guard.cc ubertopo_dcc)
+  # Compile-fail tests (plan 2026-11-30-datapath-undo D8): host code can't get a
+  # mutable complex or editor from a ComplexBlock. Each snippet is an object
+  # library left out of the default build; its test builds it and expects the
+  # compiler's error, so the snippet is compiled with the real flags and
+  # includes. control.cc must build, proving the setup. The tests run a build in
+  # this tree, so they run alone.
+  function(ut_compile_check name regex)
+    add_library(cf_dcc_${name} OBJECT EXCLUDE_FROM_ALL dcc/compile_fail/${name}.cc)
+    target_link_libraries(cf_dcc_${name} PRIVATE ubertopo_dcc)
+    target_include_directories(cf_dcc_${name} PRIVATE ${PROJECT_SOURCE_DIR}/source)
+    add_test(NAME compile_dcc_${name}
+      COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target cf_dcc_${name})
+    set_tests_properties(compile_dcc_${name} PROPERTIES RUN_SERIAL TRUE)
+    if (NOT regex STREQUAL "")
+      set_tests_properties(compile_dcc_${name} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
+    endif()
+  endfunction()
+  ut_compile_check(control "")
+  ut_compile_check(mutable_complex "private member")
+  ut_compile_check(mutable_editor "private member")
+  ut_compile_check(const_view "drops 'const' qualifier|cannot convert|discards qualifiers")
   set_tests_properties(test_dcc_random PROPERTIES LABELS long)
 endif()

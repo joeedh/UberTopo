@@ -1151,3 +1151,35 @@ Entry format:
   coredcc's code (`executor.cc` `finish`, `LinearHistory::pushBarrier`). Keep
   per-complex counters of writes no command owns, and per-command snapshots of them, rather
   than one "suspect" flag that a clear resets.
+
+## A Debug run aborts with "on a store locked by 'ubertopo::dcc::ComplexBlock'"
+
+- **Symptom:** a Debug test (or host) aborts with `litestl::attr: <what> on a store locked
+  by 'ubertopo::dcc::ComplexBlock' outside any write scope`.
+- **Cause:** something wrote to a complex held by a coredcc block without going through its
+  editor (plan 2026-11-30-datapath-undo D8). In builds with `LITESTL_WRITE_GUARD` (on by
+  default in Debug) the block binds its complex's stores to a `WriteGuard` and locks it; the
+  editor opens it around each primitive and each transaction-level call. The write itself
+  aborts, so the writer is on the stack. Release builds compile the guard out and catch the
+  same write later, as a journal clear.
+- **Fix / technique:** run under a debugger, or read the crash dump's stack: the frame
+  above `PagedStore::touch` (or `AttrGroup`/`PoolStore`) is the writer. Route the write
+  through an `EditCommand` (or `Editor::add_column` for a new column). Tests that simulate
+  outside writes on purpose use `tests/dcc/dcc_test_access.h`, which holds the guard open.
+  A write between two drag updates aborts too: an open transaction alone doesn't open the
+  guard.
+
+## Death tests and compile-fail tests on Windows (clang-cl)
+
+- **Symptom:** a death test hangs on an "abort() has been called" dialog; litestl's
+  `compile_fail` tests never run in the clang-cl builds.
+- **Cause:** the debug CRT shows a dialog on `abort()`; litestl's `compile_fail` macro is
+  skipped when the compiler frontend is MSVC-like, which clang-cl is.
+- **Fix / technique:** `litestl/tests/death_test.h` runs each case in a child of the test
+  binary (`--death=<name>`) and turns off the abort dialog and crash reporting there
+  (`_set_abort_behavior`, `_CrtSetReportMode`). For compile-fail checks with the real flags,
+  UberTopo builds each snippet as an `EXCLUDE_FROM_ALL` object library and the test runs
+  `cmake --build --target` on it with `PASS_REGULAR_EXPRESSION`
+  (`tests/CMakeLists.txt`, `ut_compile_check`). Those tests are `RUN_SERIAL`, since two ninja
+  runs in one build tree at once can corrupt its logs. Check a compile-fail test's error
+  once by hand: a regex can also match an unrelated error.

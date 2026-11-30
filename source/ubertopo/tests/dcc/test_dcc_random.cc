@@ -58,10 +58,10 @@ struct World {
     blocks = {r.a, r.b};
   }
 
-  Cell *cell_of(cd::BlockHandle h)
+  const Cell *cell_of(cd::BlockHandle h)
   {
     ComplexBlock<C> *d = r.data_or_null(h);
-    return d ? d->cell.get() : nullptr;
+    return d ? &d->journal_cell() : nullptr;
   }
   int64_t take_n(int k = 1)
   {
@@ -191,7 +191,7 @@ struct World {
 
     std::map<const Cell *, uint64_t> gen0;
     for (cd::BlockHandle h : blocks) {
-      if (Cell *c = cell_of(h)) {
+      if (const Cell *c = cell_of(h)) {
         gen0[c] = c->journal.generation();
       }
     }
@@ -236,7 +236,7 @@ struct World {
           /* the command discards itself: releasing its transaction above
            * others clears; its write belongs to no record */
           allow.insert(cell_of(h));
-          unowned_writes()[&r.data(h).k]++;
+          unowned_writes()[&r.data(h).complex()]++;
           if (kind == 4) {
             /* coredcc keeps its redo side, but the commit dropped the
              * journal's: a later redo there refuses */
@@ -334,7 +334,7 @@ struct World {
           if (c) {
             blocks.push_back(c);
             forget(cell_of(c));
-            UT_CHECK(content_hash(r.data(c).k) == content_hash(r.data(h).k));
+            UT_CHECK(content_hash(r.data(c).complex()) == content_hash(r.data(h).complex()));
             UT_CHECK(r.journal(c).undo_count() == 0);
           }
         }
@@ -348,7 +348,7 @@ struct World {
           p.clear_at = rng.below(20) == 0 ? int(rng.below(uint64_t(p.updates) + 1)) : -1;
           const uint64_t e = rng.below(20);
           p.end = e < 12 ? DragPlan::Commit : e < 17 ? DragPlan::Cancel : DragPlan::Undo;
-          Cell *c = cell_of(h);
+          const Cell *c = cell_of(h);
           const cd::Status s = r.drag(h, take_n(), p);
           if (p.outside_at >= 0) {
             UT_CHECK(!s.ok() || p.end != DragPlan::Commit);
@@ -377,8 +377,8 @@ struct World {
       case 16: /* an uncommanded commit */
         if (pick_live(&h)) {
           uint64_t id = 0;
-          UT_CHECK(r.data(h).ed.rebuild_regions(&id) == EditCode::Ok);
-          unowned_writes()[&r.data(h).k]++;
+          UT_CHECK(dcc::test_access::mutable_editor(r.data(h))->rebuild_regions(&id) == EditCode::Ok);
+          unowned_writes()[&r.data(h).complex()]++;
           if (id != 0) {
             set_done.insert(cell_of(h));
             new_uncommanded[cell_of(h)] = id;
@@ -403,7 +403,7 @@ struct World {
     if (trace) {
       fprintf(stderr, "step %d kind %d: cursor %d/%d", i, kind, r.history.cursor(), r.history.size());
       for (cd::BlockHandle b : blocks) {
-        if (Cell *c = cell_of(b)) {
+        if (const Cell *c = cell_of(b)) {
           fprintf(stderr, " [%s gen %llu done %u undone %u last %llu top %llu%s]", r.live(b) ? "live" : "hist",
                   (unsigned long long)(c->journal.generation() % 1000), c->journal.undo_count(),
                   c->journal.redo_count(), (unsigned long long)(c->last_issued % 1000),

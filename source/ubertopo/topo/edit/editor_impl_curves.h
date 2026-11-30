@@ -322,6 +322,7 @@ bool Editor<C>::collect_internal(std::span<litestl::attr::RefRoot *const> extra,
 
 template <geom::CoordType C> EditCode Editor<C>::collect_geometry(std::span<litestl::attr::RefRoot *const> extra)
 {
+  litestl::attr::WriteScope write_scope(guard_);
   rep_ = EditReport{};
   if (!sp_.empty()) {
     rep_.code = EditCode::OpenTransaction;

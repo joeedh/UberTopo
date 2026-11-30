@@ -53,9 +53,9 @@ void test_uncommanded()
   Rig r;
   UT_CHECK(r.run(r.add, r.a, 1).ok());
   const uint64_t g = r.gen(r.a);
-  UT_CHECK(r.data(r.a).ed.rebuild_regions() == EditCode::Ok);
+  UT_CHECK(dcc::test_access::mutable_editor(r.data(r.a))->rebuild_regions() == EditCode::Ok);
   UT_CHECK(r.run(r.add, r.a, 2).ok());
-  UT_CHECK(r.gen(r.a) != g && r.data(r.a).cell->clears.uncommanded == 1);
+  UT_CHECK(r.gen(r.a) != g && r.data(r.a).journal_cell().clears.uncommanded == 1);
   r.check();
   UT_CHECK(r.undo().ok());
   cd::Status s = r.ex.undo(r.ctx);
@@ -70,15 +70,15 @@ void test_outside_write()
   UT_CHECK(r.run(r.add, r.a, 1).ok());
   UT_CHECK(r.run(r.add, r.b, 1).ok());
   const uint64_t gb = r.gen(r.b);
-  r.data(r.a).k.verts.group().template find<litestl::attr::Column<int32_t>>("tag")->set(0, 7);
-  UT_CHECK(r.data(r.a).ed.journal_stale());
+  dcc::test_access::mutable_complex(r.data(r.a))->verts.group().template find<litestl::attr::Column<int32_t>>("tag")->set(0, 7);
+  UT_CHECK(r.data(r.a).editor().journal_stale());
   UT_CHECK(r.undo().ok() && r.gen(r.b) == gb); /* B's edit, on top, is unaffected */
   r.check();
   /* A's undo refuses, and clears A's journal; the write stays */
   cd::Status s = r.ex.undo(r.ctx);
   UT_CHECK(!s.ok() && r.journal(r.a).undo_count() == 0);
-  UT_CHECK(r.data(r.a).cell->clears.refused == 1);
-  UT_CHECK(r.data(r.a).k.verts.group().template find<litestl::attr::Column<int32_t>>("tag")->get(0) == 7);
+  UT_CHECK(r.data(r.a).journal_cell().clears.refused == 1);
+  UT_CHECK(r.tag(r.a) == 7);
   r.check();
 }
 
@@ -121,7 +121,7 @@ void test_releases()
     UT_CHECK(r.run_move(1, 64).ok());
     UT_CHECK(r.journal(r.a).undo_count() == 0);
     UT_CHECK(r.run(r.add, r.a, 6).ok());
-    UT_CHECK(r.gen(r.a) == g && r.data(r.a).cell->clears.uncommanded == 0);
+    UT_CHECK(r.gen(r.a) == g && r.data(r.a).journal_cell().clears.uncommanded == 0);
     r.check();
   }
 }
@@ -140,7 +140,7 @@ void test_deleted_block()
   r.history.setMemoryBudget(del + 64);
   UT_CHECK(r.run_move(1, 64).ok());
   UT_CHECK(r.history.size() == 2 && r.lib.get(r.a)->state() == cd::BlockState::InHistory);
-  UT_CHECK(r.journal(r.a).undo_count() == 0 && r.data(r.a).cell->last_issued == 0);
+  UT_CHECK(r.journal(r.a).undo_count() == 0 && r.data(r.a).journal_cell().last_issued == 0);
   r.check();
   r.history.setMemoryBudget(uint64_t(256) << 20);
   UT_CHECK(r.undo().ok() && r.undo().ok());
@@ -148,7 +148,7 @@ void test_deleted_block()
   r.check();
   const uint64_t g = r.gen(r.a);
   UT_CHECK(r.run(r.add, r.a, 3).ok() && r.undo().ok() && r.redo().ok());
-  UT_CHECK(r.gen(r.a) == g && r.data(r.a).cell->clears.uncommanded == 0);
+  UT_CHECK(r.gen(r.a) == g && r.data(r.a).journal_cell().clears.uncommanded == 0);
   r.check();
 }
 
@@ -184,7 +184,7 @@ void test_composite_failure()
   /* the sub's commit dropped the journal's redo stack; coredcc kept its side */
   UT_CHECK(r.journal(r.a).redo_count() == 0 && r.history.cursor() < r.history.size());
   UT_CHECK(!r.ex.redo(r.ctx).ok());
-  UT_CHECK(r.gen(r.a) != g && r.data(r.a).cell->clears.refused == 1);
+  UT_CHECK(r.gen(r.a) != g && r.data(r.a).journal_cell().clears.refused == 1);
   r.check();
 }
 
@@ -193,10 +193,10 @@ void test_exec_failure()
 {
   Rig r;
   UT_CHECK(r.run(r.add, r.a, 1).ok());
-  const ident::PersistentId before = content_hash(r.data(r.a).k);
+  const ident::PersistentId before = content_hash(r.data(r.a).complex());
   const uint64_t g = r.gen(r.a);
   UT_CHECK(!r.run(r.two, r.a, 3, 1).ok());
-  UT_CHECK(content_hash(r.data(r.a).k) == before && r.gen(r.a) == g);
+  UT_CHECK(content_hash(r.data(r.a).complex()) == before && r.gen(r.a) == g);
   UT_CHECK(r.journal(r.a).undo_count() == 1 && r.history.size() == 1);
   r.check();
   UT_CHECK(r.undo().ok());
@@ -221,7 +221,7 @@ void test_drag_cancel()
   for (DragPlan::End end : {DragPlan::Cancel, DragPlan::Undo}) {
     Rig r;
     UT_CHECK(r.run(r.add, r.a, 1).ok());
-    const ident::PersistentId before = content_hash(r.data(r.a).k);
+    const ident::PersistentId before = content_hash(r.data(r.a).complex());
     const uint64_t g = r.gen(r.a);
     DragPlan p;
     p.updates = 4;
@@ -229,8 +229,8 @@ void test_drag_cancel()
     p.end = end;
     UT_CHECK(r.drag(r.a, 10, p).ok());
     UT_CHECK(!r.ex.interactiveOpen() && r.history.size() == 1);
-    UT_CHECK(content_hash(r.data(r.a).k) == before);
-    UT_CHECK(r.gen(r.a) == g && r.journal(r.a).undo_count() == 1 && r.data(r.a).cell->clears.drag == 0);
+    UT_CHECK(content_hash(r.data(r.a).complex()) == before);
+    UT_CHECK(r.gen(r.a) == g && r.journal(r.a).undo_count() == 1 && r.data(r.a).journal_cell().clears.drag == 0);
     r.check();
     UT_CHECK(r.undo().ok()); /* the edit before the drag */
     r.check();
@@ -280,9 +280,9 @@ void test_drag_outside_write()
       const bool ok = r.drag(r.a, 10, p).ok();
       UT_CHECK(!ok || (end == DragPlan::Cancel && at == p.updates));
       UT_CHECK(!r.ex.interactiveOpen() && r.history.size() == 2);
-      UT_CHECK(r.gen(r.a) != ga && r.journal(r.a).undo_count() == 0 && r.data(r.a).cell->clears.drag == 1);
+      UT_CHECK(r.gen(r.a) != ga && r.journal(r.a).undo_count() == 0 && r.data(r.a).journal_cell().clears.drag == 1);
       UT_CHECK(r.gen(r.b) == gb);
-      UT_CHECK(r.data(r.a).k.verts.group().template find<litestl::attr::Column<int32_t>>("tag")->get(0) == 100 + at);
+      UT_CHECK(r.tag(r.a) == 100 + at);
       r.check();
       UT_CHECK(r.undo().ok()); /* B's edit */
       UT_CHECK(!r.ex.undo(r.ctx).ok()); /* A's fails by generation */
@@ -315,13 +315,13 @@ void test_duplicate()
 {
   Rig r;
   UT_CHECK(r.run(r.add, r.a, 1).ok());
-  const ident::PersistentId h = content_hash(r.data(r.a).k);
+  const ident::PersistentId h = content_hash(r.data(r.a).complex());
   const cd::BlockHandle c = r.run_duplicate(r.a);
   UT_CHECK(bool(c));
-  UT_CHECK(content_hash(r.data(c).k) == h);
-  UT_CHECK(r.journal(c).undo_count() == 0 && r.data(c).cell != r.data(r.a).cell);
+  UT_CHECK(content_hash(r.data(c).complex()) == h);
+  UT_CHECK(r.journal(c).undo_count() == 0 && &r.data(c).journal_cell() != &r.data(r.a).journal_cell());
   UT_CHECK(r.run(r.add, c, 2).ok());
-  UT_CHECK(content_hash(r.data(r.a).k) == h);
+  UT_CHECK(content_hash(r.data(r.a).complex()) == h);
   r.check({r.a, r.b, c});
   UT_CHECK(r.undo().ok() && r.undo().ok()); /* the copy's edit, the duplicate */
   UT_CHECK(!r.live(c));

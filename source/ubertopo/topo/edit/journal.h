@@ -331,11 +331,11 @@ namespace edit_detail {
 /** A barrier snapshot's size as if none of its pages were shared: every page
  * of every column, an allowance for each column object and page header, and
  * the freeze caches (contracted when the snapshot was taken). */
-template <geom::CoordType C> uint64_t snapshot_bytes(Complex<C> &s)
+template <geom::CoordType C> uint64_t snapshot_bytes(const Complex<C> &s)
 {
   uint64_t n = sizeof(Complex<C>);
   for (uint32_t g = 0; g < kGroupCount; g++) {
-    litestl::attr::AttrGroup &gr = group_of(s, Grp(g));
+    const litestl::attr::AttrGroup &gr = group_of(s, Grp(g));
     for (uint32_t c = 0; c < gr.column_count(); c++) {
       const litestl::attr::ColumnBase &col = gr.column(c);
       const uint64_t pages = col.page_count();
