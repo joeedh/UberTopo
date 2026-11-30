@@ -13,6 +13,14 @@
  *   coredcc::Status edit(EditSession<C> &, coredcc::Context &);
  * and binds its slots with UBERTOPO_BIND_EDIT_COMMAND(st) in defineBindings.
  *
+ * An interactive command (§3.4) sets `static constexpr bool kInteractive =
+ * true` instead of supplying edit(), and binds with
+ * UBERTOPO_BIND_INTERACTIVE_EDIT_COMMAND(st). Its exec opens the outer
+ * transaction; the tool drives each live update through
+ * CommandExecutor::updateInteractive, calling update(ctx, fn) on the command
+ * (cmd.as<Self>()); finishInteractive commits, and coredcc's cancel (undo,
+ * then discard) rolls everything back.
+ *
  * Rules (§3.1, §3.7): only EditCommands write a held complex; no EditCommand
  * runs inside another's exec on the same block; no EditCommand sub-command
  * under a parent without a redo slot; no PoolRef in a command's bags.
@@ -123,6 +131,16 @@ private:
 };
 
 template <geom::CoordType C, class Self> class EditCommand {
+  static constexpr bool interactive()
+  {
+    if constexpr (requires { Self::kInteractive; }) {
+      return Self::kInteractive;
+    }
+    else {
+      return false;
+    }
+  }
+
 public:
   coredcc::Status canRun(coredcc::Context &ctx) const
   {
@@ -154,9 +172,25 @@ public:
     cell_ = b.cell;
     const uint64_t gen0 = cell.journal.generation();
 
+    if constexpr (interactive()) {
+      /* Open: the outer transaction stays open for the drag. begin() clears a
+       * journal that an outside write made stale */
+      if (topo::EditCode c = b.ed.begin(Self::kLabel); c != topo::EditCode::Ok) {
+        resync(cell, gen0);
+        return edit_status(Self::kLabel, c, b.ed.report());
+      }
+      resync(cell, gen0);
+      drag_version_ = b.k.version();
+      state_ = State::Open;
+      return coredcc::Status();
+    }
+
     cell.in_exec = true;
     EditSession<C> s(b, h_, Self::kLabel);
-    coredcc::Status st = self().edit(s, ctx);
+    coredcc::Status st;
+    if constexpr (!interactive()) {
+      st = self().edit(s, ctx);
+    }
     cell.in_exec = false;
 
     if (!st.ok()) {
@@ -168,11 +202,13 @@ public:
           break;
         }
       }
-      resync(cell, gen0);
+      /* the top is the one before this exec again, not the last id record()
+       * set; leaving that would make the next exec see a phantom
+       * uncommanded commit (found by the S4 random test) */
+      cell.last_issued = b.ed.top_id();
       state_ = State::Undone;
       return st;
     }
-    resync(cell, gen0);
     /* collect after the commit, where barriers collect (the rooting rule); a
      * failed collect doesn't fail the command */
     if (cell.collect_next || b.k.geom.taken_since_collect() >= cell.collect_threshold) {
@@ -180,6 +216,10 @@ public:
         cell.collect_next = false;
       }
     }
+    /* after the collect: on a command that committed nothing, the collect is
+     * the editor's first look since an outside write, and it clears the
+     * journal (found by the S4 random test) */
+    resync(cell, gen0);
     measure(cell);
     state_ = State::Done;
     return coredcc::Status();
@@ -187,6 +227,10 @@ public:
 
   void undo(coredcc::Context &ctx)
   {
+    if (state_ == State::Open || state_ == State::Poisoned) {
+      cancel_drag();
+      return;
+    }
     ComplexBlock<C> *b = held(ctx);
     if (!b) {
       return;
@@ -194,7 +238,8 @@ public:
     JournalCell<C> &cell = *b->cell;
     const topo::Journal<C> &j = cell.journal;
     /* pass 1: every handle, before touching any */
-    bool ok = !b->ed.journal_stale() && h_.size() <= j.undo_count();
+    /* a command with no transactions does nothing (§3.3), even on a stale journal */
+    bool ok = h_.empty() || (!b->ed.journal_stale() && h_.size() <= j.undo_count());
     for (size_t k = 0; ok && k < h_.size(); k++) {
       const TxnHandle &h = h_[h_.size() - 1 - k];
       ok = h.gen == j.generation() && j.txn(j.undo_count() - 1 - uint32_t(k)).id == h.id;
@@ -222,7 +267,7 @@ public:
     }
     JournalCell<C> &cell = *b->cell;
     const topo::Journal<C> &j = cell.journal;
-    bool ok = !b->ed.journal_stale() && h_.size() <= j.redo_count();
+    bool ok = h_.empty() || (!b->ed.journal_stale() && h_.size() <= j.redo_count());
     for (size_t k = 0; ok && k < h_.size(); k++) {
       ok = h_[k].gen == j.generation() && j.undone_txn(j.redo_count() - 1 - uint32_t(k)).id == h_[k].id;
     }
@@ -242,6 +287,100 @@ public:
       return refused(cell, "redo");
     }
     cell.last_issued = b->ed.top_id();
+    measure(cell);
+    state_ = State::Done;
+    return coredcc::Status();
+  }
+
+  /**
+   * One live update of an Open command (§3.4): roll back the last update's
+   * savepoint, then run @p fn(editor) -> EditCode in a new one, applying the
+   * edit from the drag's start. A write from outside the editor since the
+   * last update poisons the command: it sets the sticky error, and coredcc
+   * cancels it at commit. A failed update rolls back its own savepoint and
+   * leaves the command Open with none.
+   */
+  template <typename F> coredcc::Status update(coredcc::Context &ctx, F &&fn)
+  {
+    if (state_ == State::Poisoned) {
+      return error(coredcc::StatusCode::FailedPrecondition, "a write from outside the editor poisoned this drag");
+    }
+    if (state_ != State::Open) {
+      return error(coredcc::StatusCode::FailedPrecondition, "update: the command isn't open");
+    }
+    ComplexBlock<C> *b = data();
+    if (!b) {
+      return error(coredcc::StatusCode::FailedPrecondition, "the complex block isn't live");
+    }
+    if (b->k.version() != drag_version_) {
+      state_ = State::Poisoned; /* and never records the version again */
+      coredcc::Status st =
+          error(coredcc::StatusCode::FailedPrecondition, "a write from outside the editor during the drag");
+      ctx.runtime().setStickyError(st);
+      return st;
+    }
+    if (live_) {
+      b->ed.rollback();
+      live_ = false;
+    }
+    coredcc::Status st;
+    if (topo::EditCode c = b->ed.begin("live"); c != topo::EditCode::Ok) {
+      st = edit_status(Self::kLabel, c, b->ed.report());
+    }
+    else if (topo::EditCode c2 = fn(b->ed); c2 != topo::EditCode::Ok) {
+      const topo::EditReport rep = b->ed.report();
+      b->ed.rollback();
+      st = edit_status(Self::kLabel, c2, rep);
+    }
+    else {
+      live_ = true;
+    }
+    drag_version_ = b->k.version();
+    return st;
+  }
+
+  /** Open -> Committed (§3.4). A failure makes coredcc cancel the command. */
+  coredcc::Status finishInteractive(coredcc::Context &)
+  {
+    if (state_ != State::Open && state_ != State::Poisoned) {
+      return error(coredcc::StatusCode::FailedPrecondition, "finishInteractive: the command isn't open");
+    }
+    ComplexBlock<C> *b = data();
+    if (!b) {
+      return error(coredcc::StatusCode::FailedPrecondition, "the complex block isn't live");
+    }
+    /* Not journal_stale(): inside the open transaction the drag's own writes
+     * have moved the version from the journal's. The drag's recorded version
+     * is the check here; journal_stale() is the one after the commit. */
+    if (state_ == State::Poisoned || b->k.version() != drag_version_) {
+      state_ = State::Poisoned;
+      return error(coredcc::StatusCode::FailedPrecondition, "a write from outside the editor during the drag");
+    }
+    JournalCell<C> &cell = *b->cell;
+    if (live_) {
+      b->ed.commit(); /* into the outer transaction */
+      live_ = false;
+    }
+    uint64_t id = 0;
+    if (topo::EditCode c = b->ed.commit(&id); c != topo::EditCode::Ok) {
+      return edit_status(Self::kLabel, c, b->ed.report()); /* commit rolled back */
+    }
+    CDCC_ASSERT(b->ed.depth() == 0, "finishInteractive left a transaction open");
+    if (id == 0 && b->ed.journal_stale()) {
+      state_ = State::Poisoned; /* so the cancel clears the journal */
+      return error(coredcc::StatusCode::FailedPrecondition, "a write from outside the editor during the drag");
+    }
+    if (id != 0) {
+      /* the generation now: the history may have cleared the journal during
+       * the drag (review 3, 5) */
+      h_.push_back(TxnHandle{cell.journal.generation(), id});
+      cell.last_issued = id;
+    }
+    if (cell.collect_next || b->k.geom.taken_since_collect() >= cell.collect_threshold) {
+      if (b->ed.collect_geometry() == topo::EditCode::Ok) {
+        cell.collect_next = false;
+      }
+    }
     measure(cell);
     state_ = State::Done;
     return coredcc::Status();
@@ -282,6 +421,11 @@ public:
   {
     return cell_.lock();
   }
+  /** An interactive command between exec and its commit or cancel. */
+  bool is_open() const
+  {
+    return state_ == State::Open || state_ == State::Poisoned;
+  }
 
   /** The usual target: the block named by a "block" pointer input. */
   static coredcc::Result<coredcc::BlockHandle> block_input(coredcc::Context &ctx)
@@ -304,7 +448,9 @@ protected:
   }
 
 private:
-  enum class State : uint8_t { New, Done, Undone };
+  /* Open and Poisoned only for interactive commands (§3.4); Cancelled is
+   * after a cancel, until discard */
+  enum class State : uint8_t { New, Open, Poisoned, Done, Undone, Cancelled };
 
   Self &self()
   {
@@ -336,6 +482,35 @@ private:
     lib_ = lib;
     target_ = *h;
     return b;
+  }
+
+  /** The held block's data, or null when it isn't Live. */
+  ComplexBlock<C> *data() const
+  {
+    coredcc::Library *lib = hb_.library();
+    return lib ? complex_block<C>(*lib, hb_.get()) : nullptr;
+  }
+
+  /** Every exit from Open or Poisoned that isn't a commit: roll back to depth
+   * 0, then clear the journal if the rollback couldn't undo everything (an
+   * outside write). Not a version comparison: every live update moves the
+   * version though the content comes back (review 3, E1). */
+  void cancel_drag()
+  {
+    ComplexBlock<C> *b = data();
+    if (b) {
+      while (b->ed.depth() > 0) {
+        b->ed.rollback();
+      }
+      if (state_ == State::Poisoned || b->ed.journal_stale()) {
+        JournalCell<C> &cell = *b->cell;
+        cell.journal.clear();
+        cell.last_issued = 0;
+        cell.clears.drag++;
+      }
+    }
+    live_ = false;
+    state_ = State::Cancelled;
   }
 
   /** The block data for undo or redo, or null with the sticky error set. */
@@ -395,6 +570,10 @@ private:
   std::vector<TxnHandle> h_;
   uint64_t bytes_ = 0;
   State state_ = State::New;
+  /* interactive: the version after the editor's last write of the drag, and
+   * whether a live savepoint is open */
+  uint64_t drag_version_ = 0;
+  bool live_ = false;
 };
 
 /** Binds an EditCommand's slots (in the concrete command's defineBindings). */
@@ -405,5 +584,10 @@ private:
   BIND_STRUCT_METHOD(st, redo, MARGS("ctx"));                                            \
   BIND_STRUCT_METHOD(st, byteSize, MARGS());                                             \
   BIND_STRUCT_METHOD(st, discard, MARGS())
+
+/** Binds an interactive EditCommand's slots, finishInteractive included. */
+#define UBERTOPO_BIND_INTERACTIVE_EDIT_COMMAND(st)                                       \
+  UBERTOPO_BIND_EDIT_COMMAND(st);                                                        \
+  BIND_STRUCT_METHOD(st, finishInteractive, MARGS("ctx"))
 
 } // namespace ubertopo::dcc

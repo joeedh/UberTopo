@@ -1114,3 +1114,40 @@ Entry format:
 - **Fix / technique:** add columns before the editor runs, or through the editor. When a
   journal empties unexpectedly, check `Editor::journal_stale()` right after each step to
   find the write that moved the version.
+
+## A coredcc edit clears its complex's undo history for no visible reason
+
+- **Symptom:** in the delegated-undo random test (`test_dcc_random`), an ordinary
+  `EditCommand` exec cleared its journal, counted as an uncommanded commit
+  (`JournalCell::clears.uncommanded`), though nothing had committed outside a command.
+- **Cause:** the adapter's `last_issued` named a transaction that was no longer on top of
+  the journal. Two paths left it stale:
+  - an exec that failed after committing undid its own transactions but kept
+    `last_issued` at the last one it had committed;
+  - an exec that committed nothing still ran `collect_geometry` at its end, and the
+    collect, the editor's first look since an outside write, cleared the stale journal.
+    `last_issued` was resynced only before the collect.
+- **Fix / technique:** set `last_issued` from `top_id()` after every adapter path that can
+  move the top or clear the journal, as the last step. To find such a path, trace
+  `last_issued` and `top_id()` per step (`UT_DCC_TRACE=1 test_dcc_random`): the step after
+  which they differ, with no uncommanded commit in it, is the culprit.
+
+## A random undo test's oracle reports failures the adapter is right about
+
+- **Symptom:** while writing `test_dcc_random`, most early failures were in the oracle:
+  hash-chain mismatches after outside writes, ownership mismatches after uncommanded
+  commits, and stale state on a new block.
+- **Cause:** each was a case the oracle hadn't modelled:
+  - a command with no transactions undoes nothing, so after an outside write or a NoUndo
+    edit on its complex it can't give back its old hash;
+  - an uncommanded commit leaves a transaction in the journal that no command owns, until
+    the next clear;
+  - coredcc's NoUndo discards only itself and keeps the history's redo side, while its
+    commit has dropped the journal's;
+  - an UndoBarrier makes `canUndo()` false below it;
+  - a new journal cell can reuse a destroyed one's address, so state keyed by the cell's
+    address must be reset when a block is created.
+- **Fix / technique:** before blaming the adapter, check what the oracle assumed against
+  coredcc's code (`executor.cc` `finish`, `LinearHistory::pushBarrier`). Keep
+  per-complex counters of writes no command owns, and per-command snapshots of them, rather
+  than one "suspect" flag that a clear resets.

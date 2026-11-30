@@ -7,400 +7,13 @@
  *  - invariants after every step: the ids the journal holds (applied, undone
  *    and remembered as truncated) are exactly the handles of the live
  *    EditCommands, release_misses() == 0, LinearHistory::validate(),
- *    memoryUsed() >= the journal's txn_bytes, depth 0, no sticky error. */
+ *    memoryUsed() >= the journal's txn_bytes, depth 0, no sticky error.
+ * S4 adds the drags (§3.4) and duplicate; test_dcc_random.cc runs them all
+ * at random. */
 
-#include "ubertopo/dcc/edit_command.h"
-
-#include "coredcc/base/runtime.h"
-#include "coredcc/command/block_commands.h"
-#include "coredcc/command/executor.h"
-
-#include "../support/edit_fixture.h"
-#include "../ut_test.h"
-
-#include <functional>
-#include <map>
-#include <set>
-
-using namespace ubertopo;
-using namespace ubertopo::topo;
-namespace cd = coredcc;
-using dcc::ComplexBlock;
-using dcc::TxnHandle;
+#include "dcc_rig.h"
 
 namespace {
-
-using C = double;
-
-/* ---- the live EditCommands, for the ownership invariant ---- */
-
-struct Live {
-  const std::vector<TxnHandle> *handles;
-  std::function<std::shared_ptr<dcc::JournalCell<C>>()> cell;
-};
-std::map<const void *, Live> &live_commands()
-{
-  static std::map<const void *, Live> m;
-  return m;
-}
-
-/* The hash chain: what an EditCommand's undo and redo must give. */
-struct Probe {
-  const Complex<C> *k = nullptr;
-  ident::PersistentId pre{}, post{};
-};
-
-/* A test EditCommand: registers itself, and records its hashes around the body. */
-template <class Self> struct TestEdit : dcc::EditCommand<C, Self>, Probe {
-  TestEdit()
-  {
-    live_commands()[this] = Live{&this->handles(), [this] { return this->cell(); }};
-  }
-  ~TestEdit()
-  {
-    live_commands().erase(this);
-  }
-  TestEdit(const TestEdit &) = delete;
-  TestEdit &operator=(const TestEdit &) = delete;
-
-  cd::Result<cd::BlockHandle> target(cd::Context &ctx) const
-  {
-    return dcc::EditCommand<C, Self>::block_input(ctx);
-  }
-  cd::Status edit(dcc::EditSession<C> &s, cd::Context &ctx)
-  {
-    k = &s.complex();
-    pre = content_hash(s.complex());
-    cd::Status st = static_cast<Self *>(this)->body(s, ctx);
-    post = content_hash(s.complex());
-    return st;
-  }
-};
-
-int64_t input_int(cd::Context &ctx, const char *name)
-{
-  return ctx.inputs()->get(name)->asInt();
-}
-
-EditCode add_vertex(Editor<C> &ed, int64_t n)
-{
-  return ed.make_vertex(test::pt<C>({int(20 + n), 0, 0}), test::pid(uint64_t(7000 + n)));
-}
-
-/* One vertex, in one transaction. */
-struct AddVertex : TestEdit<AddVertex> {
-  static constexpr const char *kLabel = "ut.addVertex";
-  cd::Status body(dcc::EditSession<C> &s, cd::Context &ctx)
-  {
-    const int64_t n = input_int(ctx, "n");
-    return s.txn("add", [&](Editor<C> &ed) { return add_vertex(ed, n); });
-  }
-  static cd::lbt::Struct<AddVertex> *defineBindings()
-  {
-    auto *st = new cd::lbt::Struct<AddVertex>("ut::AddVertex", sizeof(AddVertex));
-    UBERTOPO_BIND_EDIT_COMMAND(st);
-    return st;
-  }
-};
-
-/* Three transactions: a vertex, a barrier, a vertex; with fail = 1 it fails
- * after the second. */
-struct AddTwo : TestEdit<AddTwo> {
-  static constexpr const char *kLabel = "ut.addTwo";
-  cd::Status body(dcc::EditSession<C> &s, cd::Context &ctx)
-  {
-    const int64_t n = input_int(ctx, "n");
-    CDCC_TRY(s.txn("first", [&](Editor<C> &ed) { return add_vertex(ed, n); }));
-    CDCC_TRY(s.rebuild_regions());
-    if (input_int(ctx, "fail") == 1) {
-      return cd::Status::error(cd::StatusCode::Internal, "ut.addTwo: asked to fail");
-    }
-    return s.txn("second", [&](Editor<C> &ed) { return add_vertex(ed, n + 1); });
-  }
-  static cd::lbt::Struct<AddTwo> *defineBindings()
-  {
-    auto *st = new cd::lbt::Struct<AddTwo>("ut::AddTwo", sizeof(AddTwo));
-    UBERTOPO_BIND_EDIT_COMMAND(st);
-    return st;
-  }
-};
-
-/* Runs ut.addVertex on the same block from inside its body: refused. */
-struct Nest : TestEdit<Nest> {
-  static constexpr const char *kLabel = "ut.nest";
-  cd::Status inner;
-  cd::Status body(dcc::EditSession<C> &, cd::Context &ctx);
-  static cd::lbt::Struct<Nest> *defineBindings()
-  {
-    auto *st = new cd::lbt::Struct<Nest>("ut::Nest", sizeof(Nest));
-    UBERTOPO_BIND_EDIT_COMMAND(st);
-    return st;
-  }
-};
-
-/* An object move: not an EditCommand, holds `mem` bytes. */
-double g_object = 0;
-struct MoveObject {
-  double before = 0, after = 0;
-  int64_t mem = 0;
-  cd::Status canRun(cd::Context &) const
-  {
-    return cd::Status();
-  }
-  cd::Status exec(cd::Context &ctx)
-  {
-    before = g_object;
-    g_object += double(input_int(ctx, "by"));
-    after = g_object;
-    mem = input_int(ctx, "mem");
-    return cd::Status();
-  }
-  void undo(cd::Context &)
-  {
-    g_object = before;
-  }
-  cd::Status redo(cd::Context &)
-  {
-    g_object = after;
-    return cd::Status();
-  }
-  uint64_t byteSize() const
-  {
-    return uint64_t(mem);
-  }
-  void discard() {}
-  static cd::lbt::Struct<MoveObject> *defineBindings()
-  {
-    auto *st = new cd::lbt::Struct<MoveObject>("ut::MoveObject", sizeof(MoveObject));
-    BIND_STRUCT_METHOD(st, canRun, MARGS("ctx"));
-    BIND_STRUCT_METHOD(st, exec, MARGS("ctx"));
-    BIND_STRUCT_METHOD(st, undo, MARGS("ctx"));
-    BIND_STRUCT_METHOD(st, redo, MARGS("ctx"));
-    BIND_STRUCT_METHOD(st, byteSize, MARGS());
-    BIND_STRUCT_METHOD(st, discard, MARGS());
-    return st;
-  }
-};
-
-/* A composite: runs ut.addVertex as a sub, then fails. */
-struct FailAfterSub {
-  cd::Status canRun(cd::Context &) const
-  {
-    return cd::Status();
-  }
-  cd::Status exec(cd::Context &ctx);
-  void undo(cd::Context &) {}
-  cd::Status redo(cd::Context &)
-  {
-    return cd::Status();
-  }
-  uint64_t byteSize() const
-  {
-    return 0;
-  }
-  void discard() {}
-  static cd::lbt::Struct<FailAfterSub> *defineBindings()
-  {
-    auto *st = new cd::lbt::Struct<FailAfterSub>("ut::FailAfterSub", sizeof(FailAfterSub));
-    BIND_STRUCT_METHOD(st, canRun, MARGS("ctx"));
-    BIND_STRUCT_METHOD(st, exec, MARGS("ctx"));
-    BIND_STRUCT_METHOD(st, undo, MARGS("ctx"));
-    BIND_STRUCT_METHOD(st, redo, MARGS("ctx"));
-    BIND_STRUCT_METHOD(st, byteSize, MARGS());
-    BIND_STRUCT_METHOD(st, discard, MARGS());
-    return st;
-  }
-};
-
-/* ---- the world ---- */
-
-cd::PropValue block_ptr(cd::Library &lib, cd::BlockHandle h)
-{
-  cd::StableRef r;
-  r.owner = cd::OwnerKey::ofBlock(lib.get(h)->id());
-  return cd::PropValue::ofPointer(r);
-}
-
-struct Rig {
-  cd::Runtime rt;
-  cd::Library lib{&rt};
-  cd::LinearHistory history;
-  cd::CommandExecutor ex{&rt, &history};
-  cd::Context ctx{&rt, &lib, cd::PointerRef()};
-  const cd::CommandDef *add = nullptr, *add_noundo = nullptr, *two = nullptr, *nest = nullptr,
-                       *move = nullptr, *fail_after_sub = nullptr;
-  cd::BlockHandle a, b; /* two complex blocks */
-
-  Rig()
-  {
-    ctx.setExecutor(&ex);
-    UT_CHECK(dcc::register_complex_type<C>(rt).ok());
-    auto edit_def = [](const char *id) {
-      return cd::CommandDef(id)
-          .input(cd::PropertyDef::pointerProp("block", cd::StructId()))
-          .input(cd::PropertyDef::intProp("n"))
-          .input(cd::PropertyDef::intProp("fail"));
-    };
-    add = *cd::addNativeCommand<AddVertex>(rt, edit_def("ut.addVertex"));
-    add_noundo = *rt.ext<cd::CommandRegistry>().add(
-        edit_def("ut.addVertexNoUndo").flags(cd::CommandFlags::NoUndo).impl("ut.addVertex#impl", [](cd::Runtime &r) {
-          return cd::own<cd::Command>(r, "ut.addVertex#impl", litestl::alloc::New<AddVertex>("ut::AddVertex"));
-        }));
-    two = *cd::addNativeCommand<AddTwo>(rt, edit_def("ut.addTwo"));
-    nest = *cd::addNativeCommand<Nest>(rt, edit_def("ut.nest"));
-    move = *cd::addNativeCommand<MoveObject>(
-        rt, cd::CommandDef("ut.move").input(cd::PropertyDef::intProp("by")).input(cd::PropertyDef::intProp("mem")));
-    fail_after_sub = *cd::addNativeCommand<FailAfterSub>(
-        rt, cd::CommandDef("ut.failAfterSub").input(cd::PropertyDef::pointerProp("block", cd::StructId())));
-    UT_CHECK(cd::registerBlockCommands(rt).ok());
-    a = make_block("A");
-    b = make_block("B");
-    g_object = 0;
-  }
-
-  cd::BlockHandle make_block(const char *name)
-  {
-    test::Fixture<C> fx;
-    UT_CHECK(fx.box());
-    /* the column the outside-write cases write; made before the editor runs */
-    fx.k.verts.group().template ensure<litestl::attr::Column<int32_t>>("tag");
-    cd::Result<cd::BlockHandle> h = dcc::create_complex_block<C>(lib, name, std::move(fx.k));
-    UT_CHECK(h.ok());
-    return h.ok() ? *h : cd::BlockHandle();
-  }
-  ComplexBlock<C> &data(cd::BlockHandle h)
-  {
-    return *static_cast<ComplexBlock<C> *>(lib.get(h)->clientData());
-  }
-  Journal<C> &journal(cd::BlockHandle h)
-  {
-    return data(h).cell->journal;
-  }
-  uint64_t gen(cd::BlockHandle h)
-  {
-    return journal(h).generation();
-  }
-
-  cd::Status run(const cd::CommandDef *def, cd::BlockHandle h, int64_t n = 0, int64_t fail = 0)
-  {
-    cd::PropertyBag in = def->newInputs();
-    UT_CHECK(in.set("block", block_ptr(lib, h)).ok());
-    UT_CHECK(in.set("n", cd::PropValue::ofInt(n)).ok());
-    UT_CHECK(in.set("fail", cd::PropValue::ofInt(fail)).ok());
-    return ex.run(ctx, *def, std::move(in)).status();
-  }
-  cd::Status run_move(int64_t by, int64_t mem = 0)
-  {
-    cd::PropertyBag in = move->newInputs();
-    UT_CHECK(in.set("by", cd::PropValue::ofInt(by)).ok());
-    UT_CHECK(in.set("mem", cd::PropValue::ofInt(mem)).ok());
-    return ex.run(ctx, *move, std::move(in)).status();
-  }
-  cd::Status run_delete(cd::BlockHandle h)
-  {
-    cd::PropertyBag in = rt.ext<cd::CommandRegistry>().find(cd::kDeleteBlockCommand)->newInputs();
-    UT_CHECK(in.set("block", block_ptr(lib, h)).ok());
-    return ex.run(ctx, cd::kDeleteBlockCommand, std::move(in)).status();
-  }
-
-  /* The Probe of the record at @p i, or null for a command that isn't a TestEdit. */
-  Probe *probe_at(int i)
-  {
-    if (i < 0 || i >= history.size()) {
-      return nullptr;
-    }
-    cd::Command &c = const_cast<cd::CommandRecord &>(history.at(i)).command();
-    if (AddVertex *p = c.as<AddVertex>()) {
-      return p;
-    }
-    if (AddTwo *p = c.as<AddTwo>()) {
-      return p;
-    }
-    return nullptr;
-  }
-  /* undo and redo, checking the hash chain when they succeed */
-  cd::Status undo()
-  {
-    Probe *p = probe_at(history.cursor() - 1);
-    cd::Status s = ex.undo(ctx);
-    if (s.ok() && p) {
-      UT_CHECK(content_hash(*p->k) == p->pre);
-    }
-    return s;
-  }
-  cd::Status redo()
-  {
-    Probe *p = probe_at(history.cursor());
-    cd::Status s = ex.redo(ctx);
-    if (s.ok() && p) {
-      UT_CHECK(content_hash(*p->k) == p->post);
-    }
-    return s;
-  }
-
-  /* the invariants, for one block */
-  void check(cd::BlockHandle h)
-  {
-    UT_CHECK(history.validate().ok());
-    UT_CHECK(!rt.hasStickyError());
-    ComplexBlock<C> &cb = data(h);
-    Journal<C> &j = cb.cell->journal;
-    UT_CHECK(j.release_misses() == 0);
-    UT_CHECK(cb.ed.depth() == 0);
-    std::multiset<uint64_t> held, in_j;
-    for (auto &[ptr, l] : live_commands()) {
-      if (l.cell() != cb.cell) {
-        continue;
-      }
-      for (const TxnHandle &t : *l.handles) {
-        if (t.gen == j.generation()) {
-          held.insert(t.id);
-        }
-      }
-    }
-    uint64_t bytes = 0;
-    for (uint32_t i = 0; i < j.undo_count(); i++) {
-      in_j.insert(j.txn(i).id);
-      bytes += j.txn(i).bytes;
-    }
-    for (uint32_t i = 0; i < j.redo_count(); i++) {
-      in_j.insert(j.undone_txn(i).id);
-      bytes += j.undone_txn(i).bytes;
-    }
-    for (uint64_t id : j.truncated_ids()) {
-      in_j.insert(id);
-    }
-    UT_CHECK(held == in_j);
-    if (held != in_j) {
-      fprintf(stderr, "  -> commands hold %zu ids, the journal %zu\n", held.size(), in_j.size());
-    }
-    UT_CHECK(history.memoryUsed() >= bytes);
-  }
-  void check()
-  {
-    check(a);
-    check(b);
-  }
-};
-
-cd::Status Nest::body(dcc::EditSession<C> &, cd::Context &ctx)
-{
-  const cd::CommandDef *add = ctx.runtime().ext<cd::CommandRegistry>().find("ut.addVertex");
-  cd::PropertyBag in = add->newInputs();
-  UT_CHECK(in.set("block", *ctx.inputs()->get("block")).ok());
-  inner = ctx.executor()->runSub(ctx, *add, std::move(in)).status();
-  return cd::Status();
-}
-
-cd::Status FailAfterSub::exec(cd::Context &ctx)
-{
-  const cd::CommandDef *add = ctx.runtime().ext<cd::CommandRegistry>().find("ut.addVertex");
-  cd::PropertyBag in = add->newInputs();
-  UT_CHECK(in.set("block", *ctx.inputs()->get("block")).ok());
-  UT_CHECK(in.set("n", cd::PropValue::ofInt(50)).ok());
-  CDCC_TRY(ctx.executor()->runSub(ctx, *add, std::move(in)).status());
-  return cd::Status::error(cd::StatusCode::Internal, "ut.failAfterSub: asked to fail");
-}
 
 /* ---- cases ---- */
 
@@ -600,6 +213,123 @@ void test_nesting()
   r.check();
 }
 
+/* ---- S4: drags and duplicate ---- */
+
+/* a cancelled drag with live updates and no outside write doesn't clear */
+void test_drag_cancel()
+{
+  for (DragPlan::End end : {DragPlan::Cancel, DragPlan::Undo}) {
+    Rig r;
+    UT_CHECK(r.run(r.add, r.a, 1).ok());
+    const ident::PersistentId before = content_hash(r.data(r.a).k);
+    const uint64_t g = r.gen(r.a);
+    DragPlan p;
+    p.updates = 4;
+    p.fail_odd = true;
+    p.end = end;
+    UT_CHECK(r.drag(r.a, 10, p).ok());
+    UT_CHECK(!r.ex.interactiveOpen() && r.history.size() == 1);
+    UT_CHECK(content_hash(r.data(r.a).k) == before);
+    UT_CHECK(r.gen(r.a) == g && r.journal(r.a).undo_count() == 1 && r.data(r.a).cell->clears.drag == 0);
+    r.check();
+    UT_CHECK(r.undo().ok()); /* the edit before the drag */
+    r.check();
+  }
+}
+
+/* a committed drag undoes and redoes along the hash chain */
+void test_drag_commit()
+{
+  Rig r;
+  UT_CHECK(r.run(r.add, r.a, 1).ok());
+  const uint64_t g = r.gen(r.a);
+  DragPlan p;
+  p.updates = 5;
+  UT_CHECK(r.drag(r.a, 10, p).ok());
+  UT_CHECK(r.history.size() == 2 && r.journal(r.a).undo_count() == 2 && r.gen(r.a) == g);
+  r.check();
+  UT_CHECK(r.undo().ok() && r.undo().ok());
+  r.check();
+  UT_CHECK(r.redo().ok() && r.redo().ok());
+  r.check();
+  /* a drag with no update commits nothing, and isn't an error */
+  p.updates = 0;
+  UT_CHECK(r.drag(r.a, 20, p).ok());
+  UT_CHECK(r.gen(r.a) == g && r.journal(r.a).undo_count() == 2);
+  r.check();
+  UT_CHECK(r.undo().ok() && r.undo().ok());
+  r.check();
+}
+
+/* an outside write during a drag poisons it: commit fails, and the journal
+ * clears after the rollback; the write stays */
+void test_drag_outside_write()
+{
+  for (int at : {0, 2, 3}) {
+    for (DragPlan::End end : {DragPlan::Commit, DragPlan::Cancel}) {
+      Rig r;
+      UT_CHECK(r.run(r.add, r.a, 1).ok());
+      UT_CHECK(r.run(r.add, r.b, 1).ok());
+      const uint64_t ga = r.gen(r.a), gb = r.gen(r.b);
+      DragPlan p;
+      p.updates = 3;
+      p.outside_at = at;
+      p.end = end;
+      /* a commit always fails; a cancel fails only if an update saw the
+       * write (its sticky error); either way the journal clears */
+      const bool ok = r.drag(r.a, 10, p).ok();
+      UT_CHECK(!ok || (end == DragPlan::Cancel && at == p.updates));
+      UT_CHECK(!r.ex.interactiveOpen() && r.history.size() == 2);
+      UT_CHECK(r.gen(r.a) != ga && r.journal(r.a).undo_count() == 0 && r.data(r.a).cell->clears.drag == 1);
+      UT_CHECK(r.gen(r.b) == gb);
+      UT_CHECK(r.data(r.a).k.verts.group().template find<litestl::attr::Column<int32_t>>("tag")->get(0) == 100 + at);
+      r.check();
+      UT_CHECK(r.undo().ok()); /* B's edit */
+      UT_CHECK(!r.ex.undo(r.ctx).ok()); /* A's fails by generation */
+      r.check();
+    }
+  }
+}
+
+/* LinearHistory::clear() during a drag: the handle takes the generation at
+ * commit (review 3, finding 5) */
+void test_drag_clear_mid()
+{
+  Rig r;
+  UT_CHECK(r.run(r.add, r.a, 1).ok() && r.run(r.add, r.a, 2).ok());
+  const uint64_t g = r.gen(r.a);
+  DragPlan p;
+  p.updates = 4;
+  p.clear_at = 2;
+  UT_CHECK(r.drag(r.a, 10, p).ok());
+  UT_CHECK(r.gen(r.a) != g && r.history.size() == 1 && r.journal(r.a).undo_count() == 1);
+  const Drag *d = const_cast<cd::CommandRecord &>(r.history.at(0)).command().as<Drag>();
+  UT_CHECK(d && d->handles().size() == 1 && d->handles()[0].gen == r.gen(r.a));
+  r.check();
+  UT_CHECK(r.undo().ok() && r.redo().ok());
+  r.check();
+}
+
+/* duplicate: the copy has the content and an empty journal; both undo apart */
+void test_duplicate()
+{
+  Rig r;
+  UT_CHECK(r.run(r.add, r.a, 1).ok());
+  const ident::PersistentId h = content_hash(r.data(r.a).k);
+  const cd::BlockHandle c = r.run_duplicate(r.a);
+  UT_CHECK(bool(c));
+  UT_CHECK(content_hash(r.data(c).k) == h);
+  UT_CHECK(r.journal(c).undo_count() == 0 && r.data(c).cell != r.data(r.a).cell);
+  UT_CHECK(r.run(r.add, c, 2).ok());
+  UT_CHECK(content_hash(r.data(r.a).k) == h);
+  r.check({r.a, r.b, c});
+  UT_CHECK(r.undo().ok() && r.undo().ok()); /* the copy's edit, the duplicate */
+  UT_CHECK(!r.live(c));
+  UT_CHECK(r.undo().ok() && r.redo().ok() && r.redo().ok() && r.redo().ok());
+  UT_CHECK(r.live(c) && r.journal(c).undo_count() == 1);
+  r.check({r.a, r.b, c});
+}
+
 } // namespace
 
 int main()
@@ -614,6 +344,11 @@ int main()
   test_composite_failure();
   test_exec_failure();
   test_nesting();
+  test_drag_cancel();
+  test_drag_commit();
+  test_drag_outside_write();
+  test_drag_clear_mid();
+  test_duplicate();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

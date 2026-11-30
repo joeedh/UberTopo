@@ -11,7 +11,8 @@
  *   command releases its transactions in any block state, and a command that
  *   outlives the block finds nothing to release (OQ-7).
  * - ComplexProvider<C> is the BlockProvider: data, forEachRef (a complex holds
- *   no RefCells), destroy and byteSize. No Spatial in the spike (OQ-3).
+ *   no RefCells), destroy, byteSize and duplicate. No Spatial in the spike
+ *   (OQ-3).
  */
 
 #include "coredcc/base/iface/registry.h"
@@ -46,6 +47,7 @@ template <geom::CoordType C> struct JournalCell {
   struct Clears {
     uint32_t uncommanded = 0; /* the top check */
     uint32_t refused = 0;     /* an undo or redo found its handles not on top */
+    uint32_t drag = 0;        /* a cancelled drag that an outside write poisoned */
   } clears;
 
   JournalCell()
@@ -103,6 +105,22 @@ template <geom::CoordType C> struct ComplexProvider {
     auto *cb = static_cast<ComplexBlock<C> *>(b.clientData());
     return cb ? complex_bytes(cb->k) : 0;
   }
+  /** A copy with an empty journal; its geometry store is collected, since its
+   * copy holds entries only the source's journal roots (§3.7). */
+  coredcc::Status duplicate(const coredcc::Datablock &src, coredcc::BlockCopy &out)
+  {
+    auto *from = static_cast<ComplexBlock<C> *>(src.clientData());
+    if (!from) {
+      return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, "ubertopo.Complex: no data to copy");
+    }
+    auto *cb = litestl::alloc::New<ComplexBlock<C>>("ubertopo::dcc::ComplexBlock", topo::Complex<C>(from->k));
+    if (cb->ed.collect_geometry() != topo::EditCode::Ok) {
+      litestl::alloc::Delete(cb);
+      return coredcc::Status::error(coredcc::StatusCode::Internal, "ubertopo.Complex: collecting the copy failed");
+    }
+    out.setData(cb);
+    return coredcc::Status();
+  }
   static coredcc::lbt::Struct<ComplexProvider> *defineBindings()
   {
     auto *st = new coredcc::lbt::Struct<ComplexProvider>(provider_struct_name(), sizeof(ComplexProvider));
@@ -110,6 +128,7 @@ template <geom::CoordType C> struct ComplexProvider {
     BIND_STRUCT_METHOD(st, forEachRef, MARGS("block", "visitor"));
     BIND_STRUCT_METHOD(st, destroy, MARGS("block"));
     BIND_STRUCT_METHOD(st, byteSize, MARGS("block"));
+    BIND_STRUCT_METHOD(st, duplicate, MARGS("src", "out"));
     return st;
   }
   static const char *provider_struct_name();

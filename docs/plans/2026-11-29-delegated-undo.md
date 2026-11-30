@@ -2,7 +2,7 @@
 
 - **Status:** draft v4, after three fresh-context reviews (§9). S0–S2 are implemented and on
   master (§10). v4 applies review 3 to §3.3–§3.7, §5 and §8. The owner decided OQ-3
-  and OQ-7 on 2026-11-29 (§8). S3 is implemented (§10); S4 is next.
+  and OQ-7 on 2026-11-29 (§8). S3 and S4 are implemented (§10).
 - **Date:** 2026-11-29.
 - **Owner decision (2026-11-29):** use delegation. coredcc's history owns the order of
   undo, and each UberTopo editor keeps its own journal. A coredcc command holds handles to
@@ -243,7 +243,8 @@ after one fails. Each `EditCommand` is atomic by itself (§3.3).
      failed-exec path only discards, and never calls `undo` (`executor.cc:602-613`). Return
      a `Status` from the `EditCode` and the `EditReport`. The first commit already dropped
      the journal's redo stack, so the next redo of coredcc's redo side gets
-     `NothingToRedo` and clears, as for composites in §3.6.
+     `NothingToRedo` and clears, as for composites in §3.6. Then set `last_issued` to
+     `top_id()` (S4: leaving it at the undone commit made the next exec clear).
   7. **Collect.** After a successful commit, at the end of `exec`, run `collect_geometry`
      if `taken_since_collect()` is past its threshold, or if the "collect next exec" flag
      is set (below). This is the same point where barriers collect, and it keeps to the
@@ -309,7 +310,10 @@ The command has four states: Open, Committed, Undone, and Poisoned.
      update the version differs while content and journal are fine, so that would wipe the
      history on every Esc (review 3, E1).
 - **`finishInteractive` (Open → Committed):**
-  1. Poisoned, or `journal_stale()`, fails the slot, and coredcc then cancels.
+  1. Poisoned, or a version other than the one the last update recorded, fails the slot,
+     and coredcc then cancels. (S4: not `journal_stale()`. Inside the open transaction the
+     drag's own writes have moved the version from the journal's, so it is always true
+     there. It is the right check only at depth 0, as in step 4.)
   2. Commit the live savepoint if there is one (there may be none: no update yet, or the
      last update failed), then the outer transaction with `commit(&id)`.
   3. Assert `depth() == 0`.
@@ -338,7 +342,8 @@ The command has four states: Open, Committed, Undone, and Poisoned.
 | A host calls `editor.undo()`/`redo()` directly | Caught by the top check, or the next refusal, as above |
 | A write from outside the editor between commands | The editor notices at its next `begin`, `undo`, `redo` or `collect_geometry` and clears the journal. Until then pass 1 passes, and `undo_expect` returns `JournalStale`, which clears. Either way the handles fail |
 | A write from outside during a drag | Poisoned. The command is cancelled, and the journal is cleared after the rollback |
-| `LinearHistory::clear()`, `NoUndo`, `UndoBarrier` | The first release of a transaction in the middle clears the journal. The rest are skipped by generation |
+| `LinearHistory::clear()` | The first release of a transaction in the middle clears the journal. The rest are skipped by generation |
+| A `NoUndo` or `UndoBarrier` `EditCommand` | coredcc discards the command itself (`executor.cc` `finish`); releasing its transaction above others clears the journal. `NoUndo` keeps the history's redo side, which the commit already dropped from the journal, so a later redo there refuses, as for composites. `UndoBarrier` truncates the redo side and stops undo below it (S4; v4 assumed both purged the history) |
 | Budget eviction | Releases at the bottom of `done_` drop exactly those transactions |
 | Redo truncation | The journal's redo stack was already dropped at the new commit. The releases are skipped |
 | A record discarded while its block is deleted or detached | Released at once through the journal cell (OQ-7) |
@@ -794,11 +799,100 @@ linked against a fresh build; no tracked file touched.
 - **Found while testing:** adding a column to a complex counts as an outside write, so a
   test must add its columns before the editor runs (`docs/debugging.md`).
 
-## 11. What blocks S4 (was: what blocks S3)
+### S4 (2026-11-30)
 
-- **For S4, from S3:** `duplicate` on the provider (OQ-3), the large-surface bench before
+- **New code:**
+  - `EditCommand` takes `static constexpr bool kInteractive` and binds with
+    `UBERTOPO_BIND_INTERACTIVE_EDIT_COMMAND`. Its exec opens the outer transaction. The tool
+    calls `update(ctx, fn)` on the command through `CommandExecutor::updateInteractive`
+    for each live update. `finishInteractive` commits. coredcc's cancel (undo, then
+    discard) goes through `cancel_drag`, which rolls back to depth 0 and clears the
+    journal only if the drag was poisoned or the journal is stale. States: New, Open,
+    Poisoned, Done, Undone, Cancelled. `JournalCell::clears.drag` counts poisoned cancels.
+  - `ComplexProvider::duplicate`: a copy of the complex with an empty journal, its
+    geometry store collected (§3.7).
+  - `bench_txn_bytes` (not in ctest), the large-surface bench of §11. Results below.
+- **Bugs the random test found in S3's code** (each fixed, each with a mutant):
+  - an exec that failed after committing left `last_issued` at its undone commit, so the
+    next exec saw a phantom uncommanded commit and cleared;
+  - an exec that committed nothing ran the collect after its resync, and the collect
+    cleared a journal an outside write had made stale, again leaving `last_issued` stale;
+  - undo and redo of a command with no transactions refused on a stale journal. §3.3 says
+    such a command does nothing, so pass 1 now checks nothing for it.
+- **Where the code differs from §3.4:** `finishInteractive` step 1 checks the drag's
+  recorded version, not `journal_stale()` (amended above).
+- **Where coredcc differs from §3.6:** NoUndo and UndoBarrier don't purge the history
+  (amended above).
+- **Tests:**
+  - `test_dcc_commands.cc` adds five cases: a cancelled drag (by cancel, and by undo) with
+    live updates, some failing, doesn't clear; a committed drag undoes and redoes along the
+    hash chain, and a drag with no update commits nothing; an outside write before the
+    first, a middle or after the last update poisons the drag, which then fails to commit
+    and clears only its own complex; `LinearHistory::clear()` mid-drag, where the handle
+    takes the generation at commit (review 3, finding 5); duplicate.
+  - `test_dcc_random.cc` (label `long`): four seeds of 10,000 steps over 19 kinds of step:
+    edits, three-transaction edits that may fail, object moves, a two-block composite that
+    may fail, NoUndo, UndoBarrier, undo, redo, `revertHead`, `rerunHead`,
+    `LinearHistory::clear()`, eviction, delete, duplicate, drags (committed, cancelled or
+    undone; with failing updates, outside writes and mid-drag clears), outside writes,
+    uncommanded commits, nesting, and a composite failing after its sub. About 1,400 undos
+    and redos per seed are required to succeed. Each seed takes under a second.
+  - The oracle (§5) as written, with what the test taught it:
+    - a clear is allowed only in a step that allows it, on the complex it names: a failed
+      undo or redo clears its own commands' complexes; NoUndo and UndoBarrier clear their
+      own; a poisoned drag must clear its own; `LinearHistory::clear()`, a mid-drag
+      clear, and a failed `revertHead`/`rerunHead` allow any;
+    - an outside write or an uncommanded commit, or a NoUndo or UndoBarrier edit, breaks
+      the hash chain of older commands with no transactions on that complex, which undo
+      nothing. The oracle counts these writes per complex, and each command records the
+      count at exec;
+    - an uncommanded commit's transaction stays in the journal, unowned, until it clears;
+    - the periodic replay cross-check of §5 is not written: the hash chain and the
+      ownership invariant caught every bug above.
+- **Mutants:** each is caught by at least one of the two programs (failed checks:
+  commands / random; the random test stops a seed after 20):
+  - S3's four: releases newest first 4 / 84; no `last_issued` reset on release 3 / 84; a
+    failed exec keeping its commits 3 / 84; no top check 3 / 0;
+  - the three S4 fixes reverted: `last_issued` stale after a failed exec 0 / 84; no
+    resync after the collect 0 / 2; a command with no transactions checking staleness
+    0 / 12;
+  - §3.4: every cancel clears 4 / 84; a poisoned cancel keeps the journal 6 / 84; a cancel
+    that rolls back once 8 / 92; an update that ignores outside writes 2 / 0.
+  - The random test misses two, for known reasons. Its oracle allows a clear on a complex
+    with an uncommanded commit, so a missing top check only clears later. And
+    `finishInteractive`'s version check catches what a blind update misses.
+- **The large-surface bench** (`bench_txn_bytes`, the 4 x 4 terrain sheet with every face
+  on one heightfield of n x n samples, clang-cl Release):
+
+  | n | surface | attribute edit on a surfaced face | clearing a face's surface | barrier |
+  |---|---|---|---|---|
+  | 21 | 0.01 MB | 1,162 B | 1.29x the surface | 1.62 MB |
+  | 129 | 0.27 MB | 1,162 B | 1.01x | 1.62 MB |
+  | 513 | 4.21 MB | 1,162 B | 1.00x | 1.62 MB |
+  | 1025 | 16.81 MB | 1,162 B | 1.00x | 1.62 MB |
+
+  - The S3 prep fix holds: an edit that keeps a face's surface charges nothing for it, and
+    one that changes the ref charges the surface once. A barrier doesn't charge the
+    surface the live complex holds.
+  - Commit time doesn't grow with the surface: about 9.5 ms per attribute edit with
+    `ValidateMode::Local`, about 23 ms with `Full`, at every n. That rules out review 3's
+    worry about serialising the payload per commit.
+  - **Found:** `ComplexBlock`'s editor uses the default `EditorOptions`, so
+    `ValidateMode::Full`, a global validate after every primitive. A host block should
+    probably take `Local` or `OnCommit`. The fixed 9.5 ms under `Local` on a 16-face
+    complex is also worth a profile. Neither is an undo question; both are left for the
+    `Spatial` stage or a host integration.
+
+## 11. What's next (was: what blocks S4)
+
+- S0–S4 are done. Still open: OQ-2 (a coredcc barrier after a journal clear), OQ-4 (where
+  coredcc lives), OQ-5 (refuse `finishInteractive` outside Interactive commands), and the
+  `Spatial` stage (OQ-3).
+- The earlier records, kept below:
+
+- **For S4, from S3:** ~~`duplicate` on the provider (OQ-3), the large-surface bench before
   the budget tests, and a test that reads the generation at commit (a clear during a
-  drag). Nothing blocks S4 from starting.
+  drag)~~: done in S4.
 - The S3 record, kept below:
 
 - ~~The two coredcc branches~~: done. Both are merged (coredcc PRs #1 and #2, master
