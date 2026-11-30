@@ -1,8 +1,8 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
 - **Status:** draft v2, after one fresh-context review (§9). Nothing is implemented. The
-  owner has decided every open question that blocks implementation (§8); OQ-D4, OQ-D7 and
-  OQ-D8 have plan defaults, and OQ-D10 is for a separate coredcc plan. Sections added after
+  owner has decided every open question that blocks implementation (§8); OQ-D8 waits on the
+  deferred D7 stage, and OQ-D10 is for a separate coredcc plan. Sections added after
   review 1 (§3.2.7, §3.3.8 and the OQ-D1 barrier) haven't been reviewed.
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
@@ -809,14 +809,17 @@ Dependencies:
   open (§3.2.4).
 - **OQ-D3 (decided 2026-11-30: refuse):** an `UndoBarrier` command is refused while a group
   is open (§3.2.4).
-- **OQ-D4:** expose `UndoPreflight` to TS commands, or leave the counter C++-only?
+- **OQ-D4 (decided 2026-11-30: C++ only for now):** TS commands get the `checkUndo`/`checkRedo`
+  slots, but not `UndoPreflight`. Bind the session when a script command needs ordered checks
+  (its own order-dependent state, more than once in a group); adding it later breaks nothing.
 - **OQ-D5 (decided 2026-11-30: `checkUndo`/`checkRedo`):** the preflight slots are named
   `checkUndo`/`checkRedo`, since `UndoHistory::canUndo()` and the TS `cdcc.canUndo(ctx)`
   (`index.ts:186`) already mean "is there anything to undo".
 - **OQ-D6 (decided 2026-11-30: persistent IDs):** element collections are keyed by
   persistent ID, not row, so a fold key or canonical path never names another element after
   a row is reused (§3.3.1).
-- **OQ-D7:** should a one-sub group push its sub alone (this plan) or always a group record?
+- **OQ-D7 (decided 2026-11-30: push it alone):** a group with one sub pushes that sub alone, so
+  it can still fold into the head and `rerunHead` still works on it.
 - **OQ-D8:** a merged gesture's operation records grow by one per tick. Collapse consecutive
   `SetAttr` records on the same cell at merge time? (Only relevant once D7 is taken up.)
 - **OQ-D9 (decided 2026-11-30: allow re-running `exec`):** roll-forward redoes a re-run sub
