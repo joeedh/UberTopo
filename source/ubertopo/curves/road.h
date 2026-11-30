@@ -59,7 +59,18 @@ using Road3Pool = attr::InternPool<Road3>;
 
 const KindOps &road3_kind();
 
+class Cesaro2; /* cesaro.h */
+
 namespace detail {
+
+/** A cesaro2 reference's terms for a surface over it (road3, slope3): R0
+ * bounds |r|; be0..be3 bound the errors of r .. r''' as its evaluator forms
+ * them (be3 from the pieces: the cesaro certifies none); K2, K3 bound
+ * |r''|, |r'''|. */
+struct ReferenceTerms {
+  double R0 = 0, be0 = 0, be1 = 0, be2 = 0, be3 = 0, K2 = 0, K3 = 0;
+};
+ReferenceTerms reference_terms(const Cesaro2 &c, const Curve2 &ref);
 
 /** The evaluator's error terms (white-box test, plan P4b §3.2): xy, the
  * horizontal part r + t N; w, the link coordinate; z, the height; r3, the

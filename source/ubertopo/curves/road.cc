@@ -7,11 +7,18 @@
 
 #include "ubertopo/curves/alignment.h"
 #include "ubertopo/curves/cesaro.h"
+#include "ubertopo/curves/error_bound.h"
 #include "ubertopo/curves/offset.h"
 
 namespace ubertopo::curves {
 
 namespace {
+
+using detail::EB;
+using detail::eb;
+using detail::eb_add;
+using detail::eb_div;
+using detail::eb_mul;
 
 /* the structural rules shared by make and valid: sizes, one common domain */
 const char *check_shape(const util::Vector<Fn1D, 2> &borders, const util::Vector<Fn1D, 2> &heights)
@@ -99,39 +106,6 @@ const char *check_geometry(const Cesaro2 &c, const Road3 &d)
     }
   }
   return nullptr;
-}
-
-/* A magnitude bound m on an exact quantity and a bound e on the error of
- * its computed value; each operation mirrors one step of Road3View::eval
- * and adds its own rounding. Bounds are rounded up. */
-struct EB {
-  double m = 0, e = 0;
-};
-EB eb_add(EB a, EB b)
-{
-  const double m = a.m + b.m;
-  return {up(m), up(a.e + b.e + kUnit * (m + a.e + b.e))};
-}
-EB eb_mul(EB a, EB b)
-{
-  const double m = a.m * b.m;
-  const double e = a.m * b.e + b.m * a.e + a.e * b.e;
-  return {up(m), up(e + kUnit * (a.m + a.e) * (b.m + b.e))};
-}
-/* a / d, where the exact |d| >= dl > d.e */
-EB eb_div(EB a, EB d, double dl)
-{
-  if (!(dl > d.e)) {
-    return {INFINITY, INFINITY};
-  }
-  const double m = a.m / dl;
-  const double e = (a.e + m * d.e) / (dl - d.e);
-  return {up(m), up(e + kUnit * (m + e))};
-}
-/* a value with error bound e and magnitude m, as given */
-EB eb(double m, double e)
-{
-  return {m, e};
 }
 
 class Road3View final : public SurfaceEval {
@@ -349,29 +323,8 @@ private:
   {
     const int nb = d_.borders.size();
     /* the reference: r, r' (unit), r'', r''' */
-    const double R0 = std::fabs(c_.x0) + std::fabs(c_.y0) + c_.length();
-    const double be0 = ref_->eval_error(), be1 = ref_->deriv_eval_error(1), be2 = ref_->deriv_eval_error(2);
-    const int per = c_.segs.size() > 0 ? c_.pa.size() / c_.segs.size() : 0;
-    double K2 = 0, K3 = 0, K4 = 0, ep3 = 0;
-    for (int i = 0; i < c_.segs.size() && per >= 4; i++) {
-      const double len = c_.segs[i].length * (1 + 4 * kUnit);
-      auto qm = [&](int q) {
-        const Range a = c_.pa[i * per + q].range(0, len, 2), b = c_.pb[i * per + q].range(0, len, 2);
-        return up(std::sqrt(a.abs_max() * a.abs_max() + b.abs_max() * b.abs_max()));
-      };
-      K2 = std::max(K2, qm(1));
-      K3 = std::max(K3, qm(2));
-      K4 = std::max(K4, qm(3));
-      double ea, ebb;
-      c_.pa[i * per + 2].eval(len, &ea);
-      c_.pb[i * per + 2].eval(len, &ebb);
-      ep3 = std::max(ep3, up(ea + ebb));
-    }
-    /* r''' as the cesaro evaluator forms it: P_2 rotated by the computed
-     * tangent, plus the rounding of the local coordinate */
-    const double be3 = per >= 4 ? up(ep3 + K3 * be1 + std::sqrt(2.0) * gamma_n(4) * K3 +
-                                     4 * kUnit * c_.length() * (K4 + K2 * K3))
-                                : INFINITY;
+    const detail::ReferenceTerms rt = detail::reference_terms(c_, *ref_);
+    const double R0 = rt.R0, be0 = rt.be0, be1 = rt.be1, be2 = rt.be2, be3 = rt.be3, K2 = rt.K2, K3 = rt.K3;
     terms_.r3 = be3;
     /* borders, heights, link widths and height differences */
     double Bm[3] = {0, 0, 0}, Be[3] = {0, 0, 0}, Zm[3] = {0, 0, 0}, Ze[3] = {0, 0, 0};
@@ -618,6 +571,43 @@ const KindOps &road3_kind()
 {
   static const Road3Kind k;
   return k;
+}
+
+detail::ReferenceTerms detail::reference_terms(const Cesaro2 &c, const Curve2 &ref)
+{
+  /* the reference: r, r' (unit), r'', r''' */
+  const double R0 = std::fabs(c.x0) + std::fabs(c.y0) + c.length();
+  const double be0 = ref.eval_error(), be1 = ref.deriv_eval_error(1), be2 = ref.deriv_eval_error(2);
+  const int per = c.segs.size() > 0 ? c.pa.size() / c.segs.size() : 0;
+  double K2 = 0, K3 = 0, K4 = 0, ep3 = 0;
+  for (int i = 0; i < c.segs.size() && per >= 4; i++) {
+    const double len = c.segs[i].length * (1 + 4 * kUnit);
+    auto qm = [&](int q) {
+      const Range a = c.pa[i * per + q].range(0, len, 2), b = c.pb[i * per + q].range(0, len, 2);
+      return up(std::sqrt(a.abs_max() * a.abs_max() + b.abs_max() * b.abs_max()));
+    };
+    K2 = std::max(K2, qm(1));
+    K3 = std::max(K3, qm(2));
+    K4 = std::max(K4, qm(3));
+    double ea, ebb;
+    c.pa[i * per + 2].eval(len, &ea);
+    c.pb[i * per + 2].eval(len, &ebb);
+    ep3 = std::max(ep3, up(ea + ebb));
+  }
+  /* r''' as the cesaro evaluator forms it: P_2 rotated by the computed
+   * tangent, plus the rounding of the local coordinate */
+  const double be3 = per >= 4 ? up(ep3 + K3 * be1 + std::sqrt(2.0) * gamma_n(4) * K3 +
+                                   4 * kUnit * c.length() * (K4 + K2 * K3))
+                              : INFINITY;
+  ReferenceTerms t;
+  t.R0 = R0;
+  t.be0 = be0;
+  t.be1 = be1;
+  t.be2 = be2;
+  t.be3 = be3;
+  t.K2 = K2;
+  t.K3 = K3;
+  return t;
 }
 
 bool detail::road3_probe(const attr::PoolStore &s, attr::PoolRef r, double u, double v, Side su, Side sv,

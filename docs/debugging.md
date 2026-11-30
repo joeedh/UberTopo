@@ -892,3 +892,19 @@ Entry format:
 - **Fix / technique:** don't assert that a concurrent thread made progress within a
   fixed amount of work on another thread. Wait for the progress the check needs (here,
   one round) before stopping it.
+
+## A certified approximation misses by the size of a derivative jump
+
+- **Symptom:** `approximate` on a `drape3` succeeded at tolerance 10⁻⁶, but the spline
+  was off by up to 2·10⁻³ at some parameters. Every one of the curve's own bounds
+  (`eval_error`, `deriv_eval_error`, `deriv_bound`) held against the oracle.
+- **Cause:** the crossing a drape reports is the largest double at or below the true one,
+  so at that parameter the exact point still lies in the cell before the crossing. `eval`
+  with `Side::Above` returned that cell's derivatives. The Hermite fit on the piece
+  starting there then took its end data from the wrong cell, giving an error of about the
+  second-derivative jump times h².
+- **Fix / technique:** at a reported special parameter, `Side` must pick the piece that
+  the range on that side uses, even when the exact break lies just past the reported
+  value. Bound the small difference this makes in `eval_error`, as `drape.h` does. To
+  find this class of bug, check an approximation against an oracle, not only the curve's
+  bounds: each bound can hold on its own while the pieces' end data disagree.

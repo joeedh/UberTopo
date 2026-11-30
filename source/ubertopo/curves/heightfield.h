@@ -33,6 +33,7 @@
  * limits. special_u lists the interior u grid lines with continuity 1. */
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 #include "ubertopo/curves/surface.h"
@@ -138,8 +139,15 @@ public:
     return err_[i][j];
   }
   /** max |d^(i+j) H / du^i dv^j| over the box (clamped to the margin),
-   * i, j <= 3; one-sided values at grid lines are both covered. */
+   * i, j <= 3; one-sided values at grid lines are both covered. Each cell's
+   * polynomial is bounded over the whole cell, |local coordinate| <= 1. */
   double partial_bound(const ParamBox &box, int i, int j) const;
+  /** partial_bound for every i, j <= 3 at once (one pass over the cells). */
+  void partial_bounds(const ParamBox &box, double out[4][4]) const;
+  /** partials() on a given cell (clamped to the grid): its polynomial at
+   * (u, v), wherever they are. partial_error holds while the local
+   * coordinates stay within 2^-30 of [0, 1]. */
+  void cell_partials(int ci, int cj, double u, double v, int n, std::array<std::array<double, 4>, 4> &out) const;
   /** max over the box of |H_uu| + 2 |H_uv| + |H_vv|: a bound on the second
    * derivative along any unit direction. */
   double second_bound(const ParamBox &box) const;
@@ -170,6 +178,42 @@ void catmull_rom_weights(double a, int n, double out[4][4]);
 /** sum_p sum_k |M[k][p]| |a|^(k - m) k!/(k-m)! for |a| <= A: bounds
  * sum_p |w_p^(m)(a)| as Horner computes it. */
 double weight_abs_bound(int m, double A);
+
+/** The sign of x[0] + ... + x[N-1], exactly: the values are summed into a
+ * non-overlapping expansion by two-sums (Shewchuk's grow-expansion), whose
+ * largest non-zero component has the sum's sign. */
+template <int N> int exact_sign(const double (&x)[N])
+{
+  double e[N];
+  int m = 0;
+  for (int i = 0; i < N; i++) {
+    double q = x[i];
+    for (int k = 0; k < m; k++) {
+      const double s = q + e[k];
+      const double bv = s - q;
+      const double err = (q - (s - bv)) + (e[k] - bv);
+      e[k] = err;
+      q = s;
+    }
+    e[m++] = q;
+  }
+  for (int k = m - 1; k >= 0; k--) {
+    if (e[k] != 0) {
+      return e[k] > 0 ? 1 : -1;
+    }
+  }
+  return 0;
+}
+
+/** sign(u - o - f h), exactly (f h by an exact product): u against grid
+ * line f of a grid from o with spacing h. */
+inline int side_of_line(double u, double o, double f, double h)
+{
+  const double p = f * h;
+  const double pe = std::fma(f, h, -p);
+  const double x[4] = {u, -o, -p, -pe};
+  return exact_sign(x);
+}
 
 } // namespace detail
 

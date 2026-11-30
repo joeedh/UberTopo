@@ -821,12 +821,15 @@ void test_golden()
   const PersistentId got = h.finish();
   printf("golden: %u repaired, {0x%016llx, 0x%016llx}\n", repaired, (unsigned long long)got.lo, (unsigned long long)got.hi);
   UT_CHECK(repaired > 12);
-  /* re-pinned for P4c W2b: the edge and global groups gained .e.tol and
+  /* re-pinned for P4c W2c/W2d: the store gained the drape3 and slope3 pools
+   * (with the store hashed over its first 10 pools the W2b value
+   * {0x4cba435baa2d20df, 0x19d469abae97f12a} passes); for P4c W2b: the edge
+   * and global groups gained .e.tol and
    * .g.max_edge_tol (W1 value {0x38958af6473a862c, 0x6377bfb1b0318b48}); and
    * for P4c W1: the store gained the heightfield pool, which the content
    * hash covers; with the store hashed over its first kFormat4Pools pools
    * the old value {0x4a75803fda524665, 0x6590c80674ba1b52} passed */
-  UT_CHECK((got == PersistentId{0x4cba435baa2d20df, 0x19d469abae97f12a}));
+  UT_CHECK((got == PersistentId{0x17e1b3541d34b567, 0x225094bca42f5c3f}));
 }
 
 } // namespace

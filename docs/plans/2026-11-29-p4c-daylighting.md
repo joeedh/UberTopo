@@ -854,3 +854,44 @@ recorded beside the new ones.
 - **Still in W2:** the `drape3` and `slope3` kinds; heightfield and slope3 faces in the
   validator and editor (implicit pcurves, `HeightfieldFace`, `SurfaceGap`, accept
   rules); the `coedge_pcurve` helper.
+
+### W2c, W2d (2026-11-29)
+
+- **`drape3` is segments only in P4c.** A curved 2D base (`cesaro2`, `offset2`) needs
+  chain-rule bounds to order 6 and certified crossing enclosures. Every acceptance edge
+  is a segment: the block lines, the tile edges and the slanted east-end pieces. So the
+  curved base moves to P4d, and `test_curves_drape` has no `cesaro2` case.
+- **Crossings:**
+  - Each grid-line crossing is reported as the largest double at or below its rational
+    parameter. It is found by bisection over bit patterns with an 8-term exact sign of
+    a + t(b − a) − (x₀ + f·h).
+  - At a reported crossing, `Side` picks the cell before or after. The certified curve
+    breaks at the reported parameter instead of the true one. The difference is at most
+    S2·g² in value and 2·S2·g·|b − a| in slope, where g is under 2⁻⁵² |b − a|.
+    `eval_error` and `deriv_eval_error(1)` include both terms (`drape.h`).
+  - The first version picked the exact point's cell at the reported parameter.
+    `approximate` then missed by the jump times h² (`docs/debugging.md`).
+  - Measured: errors are within 1.4 % of their bounds over random grids, along grid
+    lines, through vertices, and on near-axis-parallel segments.
+- **Heightfield helpers** that the drape reuses:
+  - `cell_partials` (a given cell's polynomial at any point);
+  - `partial_bounds` (every order in one pass over the cells; `partial_bound` calls it
+    with the same arithmetic);
+  - `detail::exact_sign` and `detail::side_of_line`, moved to the header.
+- **`slope3` as planned, with one clarification on g's jumps.** The jumps are one-sided
+  through `su` and reported with continuity 0, the same as `road3` reports any jump. The
+  error terms include `max_jump` of the hinge's own `Fn1D`s, as `road3`'s do, but not
+  g's: the switch is a cut, and faces never span it.
+  - The hinge matches `road3`'s border bit for bit, 312 comparisons over the road
+    fixtures.
+  - The z term's worst error uses 9 % of its bound.
+- **Shared code for both surfaces:**
+  - `detail::reference_terms` (the cesaro reference's error terms, moved out of
+    `Road3View::bounds`);
+  - `curves/error_bound.h` (the `EB` steps).
+  - `road3`'s results are unchanged: `test_curves_road` passes as before.
+- **Accept rules:** `.e.curve` takes `drape3`; inner refs are `drape3.field` a
+  heightfield and `slope3.reference` a cesaro2; a bspline's source excludes the
+  heightfield and `slope3` surfaces. `.f.surface` for the two new surfaces is W2e.
+- **Pools:** `drape3` is pool 11 and `slope3` pool 12. The content goldens were re-pinned
+  once for both. Hashed over the first 10 pools, the W2b values pass.

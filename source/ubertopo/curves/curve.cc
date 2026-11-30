@@ -4,12 +4,14 @@
 #include "ubertopo/curves/alignment.h"
 #include "ubertopo/curves/bspline.h"
 #include "ubertopo/curves/catenary.h"
-#include "ubertopo/curves/heightfield.h"
 #include "ubertopo/curves/cesaro.h"
+#include "ubertopo/curves/drape.h"
+#include "ubertopo/curves/heightfield.h"
 #include "ubertopo/curves/offset.h"
 #include "ubertopo/curves/pcurve.h"
 #include "ubertopo/curves/polyline.h"
 #include "ubertopo/curves/road.h"
+#include "ubertopo/curves/slope.h"
 #include "ubertopo/curves/surface.h"
 
 #include <cstdio>
@@ -28,7 +30,9 @@ util::span<const KindOps *const> kinds()
                                         /* P4b */
                                         &graph2_kind(),    &segment2_kind(),  &road3_kind(),
                                         /* P4c */
-                                        &heightfield_kind()};
+                                        &heightfield_kind(),
+                                        &drape3_kind(),
+                                        &slope3_kind()};
   return util::span<const KindOps *const>(list, sizeof(list) / sizeof(list[0]));
 }
 

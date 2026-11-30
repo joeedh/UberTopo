@@ -6,10 +6,11 @@
  * extra roots (the editor's journal). accept_geom_ref is the store's
  * Roots::accept:
  *  - .e.curve holds 3D kinds only (alignment3, catenary3, polyline3, a 3D
- *    bspline);
+ *    bspline, drape3);
  *  - .c.pcurve and .f.surface hold nothing in P4a;
  *  - inner refs: offset2.base is a cesaro2, alignment3.horizontal a cesaro2
- *    or offset2, bspline.source any curve kind.
+ *    or offset2, drape3.field a heightfield, slope3.reference a cesaro2,
+ *    bspline.source any curve kind.
  * The checks read only the kind and, for a bspline, its dimension: no
  * evaluator is built, so collect and hashing stay O(ref rows). */
 

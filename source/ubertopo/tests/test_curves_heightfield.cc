@@ -14,107 +14,16 @@
 #include <cstdio>
 #include <vector>
 
+#include "support/hf_oracle.h"
 #include "support/splitmix64.h"
 #include "ubertopo/curves/heightfield.h"
 #include "ut_test.h"
 
 using namespace ubertopo;
 using namespace ubertopo::curves;
+using namespace ubertopo::test::hf;
 
 namespace {
-
-/* ---- double-double, the oracle's arithmetic ---- */
-
-struct DD {
-  double hi = 0, lo = 0;
-};
-DD two_sum(double a, double b)
-{
-  const double s = a + b, bv = s - a;
-  return {s, (a - (s - bv)) + (b - bv)};
-}
-DD quick(double s, double e)
-{
-  const double t = s + e;
-  return {t, e - (t - s)};
-}
-DD operator+(DD x, DD y)
-{
-  DD s = two_sum(x.hi, y.hi);
-  return quick(s.hi, s.lo + x.lo + y.lo);
-}
-DD operator-(DD x)
-{
-  return {-x.hi, -x.lo};
-}
-DD operator-(DD x, DD y)
-{
-  return x + (-y);
-}
-DD operator*(DD x, DD y)
-{
-  const double p = x.hi * y.hi;
-  const double e = std::fma(x.hi, y.hi, -p);
-  return quick(p, e + x.hi * y.lo + x.lo * y.hi);
-}
-DD operator/(DD x, DD y)
-{
-  const double q1 = x.hi / y.hi;
-  const DD r = x - DD{q1} * y;
-  const double q2 = r.hi / y.hi;
-  const DD r2 = r - DD{q2} * y;
-  return DD{q1} + DD{q2} + DD{r2.hi / y.hi};
-}
-double val(DD x)
-{
-  return x.hi + x.lo;
-}
-
-constexpr double kM[4][4] = {
-    {0, 1, 0, 0},
-    {-0.5, 0, 0.5, 0},
-    {1, -2.5, 2, -0.5},
-    {-0.5, 1.5, -1.5, 0.5},
-};
-double ffo(int k, int m)
-{
-  double r = 1;
-  for (int i = 0; i < m; i++) {
-    r *= double(k - i);
-  }
-  return m > k ? 0 : r;
-}
-
-/* the oracle: d^(i+j) H / du^i dv^j at (u, v) on cell (ci, cj), in
- * double-double from the exact local coordinates */
-double oracle(const Heightfield &d, int ci, int cj, double u, double v, int i, int j)
-{
-  const DD a = (DD{u} - DD{d.x0}) / DD{d.h} - DD{double(ci)};
-  const DD b = (DD{v} - DD{d.y0}) / DD{d.h} - DD{double(cj)};
-  DD wa[4], wb[4];
-  for (int p = 0; p < 4; p++) {
-    DD sa, sb;
-    for (int k = 3; k >= i; k--) {
-      sa = sa * a + DD{kM[k][p] * ffo(k, i)};
-    }
-    for (int k = 3; k >= j; k--) {
-      sb = sb * b + DD{kM[k][p] * ffo(k, j)};
-    }
-    wa[p] = sa;
-    wb[p] = sb;
-  }
-  DD s;
-  for (int p = 0; p < 4; p++) {
-    for (int q = 0; q < 4; q++) {
-      s = s + wa[p] * wb[q] * DD{d.ghost(ci - 1 + p, cj - 1 + q)};
-    }
-  }
-  DD hinv = DD{1.0} / DD{d.h};
-  for (int k = 0; k < i + j; k++) {
-    s = s * hinv;
-  }
-  return val(s);
-}
 
 litestl::test::SplitMix64 rng(0x4f1c2a);
 double unit()

@@ -6,10 +6,13 @@
 #include "ubertopo/curves/bspline.h"
 #include "ubertopo/curves/catenary.h"
 #include "ubertopo/curves/cesaro.h"
+#include "ubertopo/curves/drape.h"
+#include "ubertopo/curves/heightfield.h"
 #include "ubertopo/curves/offset.h"
 #include "ubertopo/curves/pcurve.h"
 #include "ubertopo/curves/polyline.h"
 #include "ubertopo/curves/road.h"
+#include "ubertopo/curves/slope.h"
 
 namespace ubertopo::topo {
 
@@ -23,7 +26,7 @@ bool accept_geom_ref(const attr::PoolStore &s, const attr::RefSite &site, attr::
   switch (site.kind) {
     case attr::RefSite::Column:
       if (site.a == kRootEdges && site.b == attr::TypedGroup<EdgeSchema>::slot<".e.curve">()) {
-        if (k == &alignment3_kind() || k == &catenary3_kind() || k == &polyline3_kind()) {
+        if (k == &alignment3_kind() || k == &catenary3_kind() || k == &polyline3_kind() || k == &drape3_kind()) {
           return true;
         }
         const BSpline *b = k == &bspline_kind() ? s.try_get<BSplinePool>(r) : nullptr;
@@ -50,9 +53,16 @@ bool accept_geom_ref(const attr::PoolStore &s, const attr::RefSite &site, attr::
       if (holder == &road3_kind()) {
         return k == &cesaro2_kind();
       }
+      if (holder == &drape3_kind()) {
+        return k == &heightfield_kind();
+      }
+      if (holder == &slope3_kind()) {
+        return k == &cesaro2_kind();
+      }
       if (holder == &bspline_kind()) {
         /* a bspline's source: any curve kind except pcurves and surfaces */
-        return k != &graph2_kind() && k != &segment2_kind() && k != &road3_kind();
+        return k != &graph2_kind() && k != &segment2_kind() && k != &road3_kind() && k != &heightfield_kind() &&
+               k != &slope3_kind();
       }
       return false; /* no other kind holds refs */
     }

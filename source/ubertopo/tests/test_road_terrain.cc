@@ -99,6 +99,11 @@ template <geom::CoordType C> PersistentId shape_hash(const Complex<C> &k)
  * {0x4fa19244ad38d7e4, 0x6e58203a3dbff0e9}, {0xa5b9cd7c66cd53cb,
  * 0x0764de8ea7e76939}; double {0xef26125e17630834, 0xda2e27803105821f},
  * {0xb1593a8a3b173e70, 0xb2acc08bad884e5c}.
+ * Re-pinned for P4c W2c/W2d: the store gained the drape3 and slope3 pools
+ * (with the store hashed over its first 10 pools the W2b values pass): Lattice
+ * {0x1f56bf73211df734, 0xada91bbd8774b81a}, {0xf5a460b4f33e6d9a,
+ * 0xfc9e92350d2df225}; double {0xe736f3d718154d00, 0x2719469e74a6d00d},
+ * {0x1650477a87e8f0f7, 0x4481e73e0c565c91}.
  * Re-pinned for P4c W2b: the edge and global groups gained .e.tol and
  * .g.max_edge_tol; the coordinate-free shape hash is unchanged. W1 values:
  * Lattice {0xe5e3953b5e9e3082, 0x63c28037c321f96d}, {0x897e36d1e8c3ae23,
@@ -107,12 +112,12 @@ template <geom::CoordType C> PersistentId shape_hash(const Complex<C> &k)
 template <geom::CoordType C> void pinned(PersistentId &terrain, PersistentId &road)
 {
   if constexpr (std::is_same_v<C, geom::Lattice>) {
-    terrain = test::pid(0x1f56bf73211df734ull, 0xada91bbd8774b81aull);
-    road = test::pid(0xf5a460b4f33e6d9aull, 0xfc9e92350d2df225ull);
+    terrain = test::pid(0xaf3076775dbbc2e9ull, 0xc89655a57b5ccfbbull);
+    road = test::pid(0x3c78ddb016151c98ull, 0xc9a29cc8b817ef56ull);
   }
   else {
-    terrain = test::pid(0xe736f3d718154d00ull, 0x2719469e74a6d00dull);
-    road = test::pid(0x1650477a87e8f0f7ull, 0x4481e73e0c565c91ull);
+    terrain = test::pid(0x85e9246b2d25b3e2ull, 0x37dbf0a2f8d696f2ull);
+    road = test::pid(0x16863eaa981d1624ull, 0x5816e16d1966fc35ull);
   }
 }
 

@@ -244,40 +244,8 @@ void HeightfieldView::bounds()
 
 namespace {
 
-/* The sign of x[0] + ... + x[n-1], exactly: the values are summed into a
- * non-overlapping expansion by two-sums (Shewchuk's grow-expansion), whose
- * largest non-zero component has the sum's sign. */
-template <int N> int exact_sign(const double (&x)[N])
-{
-  double e[N];
-  int m = 0;
-  for (int i = 0; i < N; i++) {
-    double q = x[i];
-    for (int k = 0; k < m; k++) {
-      const double s = q + e[k];
-      const double bv = s - q;
-      const double err = (q - (s - bv)) + (e[k] - bv);
-      e[k] = err;
-      q = s;
-    }
-    e[m++] = q;
-  }
-  for (int k = m - 1; k >= 0; k--) {
-    if (e[k] != 0) {
-      return e[k] > 0 ? 1 : -1;
-    }
-  }
-  return 0;
-}
-
-/* sign(u - o - f h), exactly (f h by an exact product) */
-int side_of_line(double u, double o, double f, double h)
-{
-  const double p = f * h;
-  const double pe = std::fma(f, h, -p);
-  const double x[4] = {u, -o, -p, -pe};
-  return exact_sign(x);
-}
+using detail::exact_sign;
+using detail::side_of_line;
 
 /* The cell of u on a grid of n samples from o with spacing h: the exact cell
  * [o + f h, o + (f + 1) h) holding u (side picks at a line), clamped to
@@ -319,12 +287,22 @@ int HeightfieldView::cell_v(double v, Side sv, double *b) const
 void HeightfieldView::partials(double u, double v, int n, std::array<std::array<double, 4>, 4> &out, Side su,
                                Side sv) const
 {
-  n = std::clamp(n, 0, 3);
   const Interval du = d_.domain_u(), dv = d_.domain_v();
   u = std::clamp(u, du.lo - d_.h, du.hi + d_.h);
   v = std::clamp(v, dv.lo - d_.h, dv.hi + d_.h);
   double a, b;
   const int ci = cell_u(u, su, &a), cj = cell_v(v, sv, &b);
+  cell_partials(ci, cj, u, v, n, out);
+}
+
+void HeightfieldView::cell_partials(int ci, int cj, double u, double v, int n,
+                                    std::array<std::array<double, 4>, 4> &out) const
+{
+  n = std::clamp(n, 0, 3);
+  ci = std::clamp(ci, 0, int(d_.nx) - 2);
+  cj = std::clamp(cj, 0, int(d_.ny) - 2);
+  /* the local coordinates as exact_cell computes them */
+  const double a = (u - d_.x0) / d_.h - double(ci), b = (v - d_.y0) / d_.h - double(cj);
   double wa[4][4], wb[4][4];
   detail::catmull_rom_weights(a, n, wa);
   detail::catmull_rom_weights(b, n, wb);
@@ -445,18 +423,31 @@ double HeightfieldView::partial_bound(const ParamBox &box, int i, int j) const
   if (i < 0 || j < 0 || i > 3 || j > 3) {
     return INFINITY;
   }
+  double all[4][4];
+  partial_bounds(box, all);
+  return all[i][j];
+}
+
+void HeightfieldView::partial_bounds(const ParamBox &box, double out[4][4]) const
+{
   const Interval du = d_.domain_u(), dv = d_.domain_v();
   double u0 = std::min(box.u.lo, box.u.hi), u1 = std::max(box.u.lo, box.u.hi);
   double v0 = std::min(box.v.lo, box.v.hi), v1 = std::max(box.v.lo, box.v.hi);
-  if (!(u0 <= u1) || !(v0 <= v1)) {
-    return INFINITY;
+  const bool bad = !(u0 <= u1) || !(v0 <= v1);
+  for (int i = 0; i <= 3; i++) {
+    for (int j = 0; j <= 3; j++) {
+      out[i][j] = bad ? INFINITY : 0;
+    }
+  }
+  if (bad) {
+    return;
   }
   u0 = std::max(u0, du.lo - d_.h);
   u1 = std::min(u1, du.hi + d_.h);
   v0 = std::max(v0, dv.lo - d_.h);
   v1 = std::min(v1, dv.hi + d_.h);
   if (!(u0 <= u1) || !(v0 <= v1)) {
-    return 0; /* the box lies wholly outside the margin: nothing to bound */
+    return; /* the box lies wholly outside the margin: nothing to bound */
   }
   /* the cells the box meets, both neighbours of a grid line it touches
    * (padded by a relative 2^-40 for the rounding of q) */
@@ -473,31 +464,37 @@ double HeightfieldView::partial_bound(const ParamBox &box, int i, int j) const
   double Al, Ah, Bl, Bh;
   cells(u0, u1, d_.x0, int(d_.nx), &ci0, &ci1, &Al, &Ah);
   cells(v0, v1, d_.y0, int(d_.ny), &cj0, &cj1, &Bl, &Bh);
-  double best = 0;
   double C[4][4], E[4][4];
   for (int cj = cj0; cj <= cj1; cj++) {
     const double Bm = std::max(cj == cj0 ? Bl : 1.0, cj == cj1 ? Bh : 1.0);
     for (int ci = ci0; ci <= ci1; ci++) {
       const double Am = std::max(ci == ci0 ? Al : 1.0, ci == ci1 ? Ah : 1.0);
       cell_coeffs(ci, cj, C, E);
-      double s = 0;
-      double pa = 1;
-      for (int k = i; k <= 3; k++) {
-        double pb = 1;
-        for (int l = j; l <= 3; l++) {
-          s += (std::fabs(C[k][l]) + E[k][l]) * ff(k, i) * ff(l, j) * pa * pb;
-          pb *= Bm;
+      for (int i = 0; i <= 3; i++) {
+        for (int j = 0; j <= 3; j++) {
+          double s = 0;
+          double pa = 1;
+          for (int k = i; k <= 3; k++) {
+            double pb = 1;
+            for (int l = j; l <= 3; l++) {
+              s += (std::fabs(C[k][l]) + E[k][l]) * ff(k, i) * ff(l, j) * pa * pb;
+              pb *= Bm;
+            }
+            pa *= Am;
+          }
+          out[i][j] = std::max(out[i][j], up(up(s) * (1 + gamma_n(40))));
         }
-        pa *= Am;
       }
-      best = std::max(best, up(up(s) * (1 + gamma_n(40))));
     }
   }
   const double hinv = 1 / d_.h;
-  for (int k = 0; k < i + j; k++) {
-    best = up(best * hinv);
+  for (int i = 0; i <= 3; i++) {
+    for (int j = 0; j <= 3; j++) {
+      for (int k = 0; k < i + j; k++) {
+        out[i][j] = up(out[i][j] * hinv);
+      }
+    }
   }
-  return best;
 }
 
 double HeightfieldView::second_bound(const ParamBox &box) const
