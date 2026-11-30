@@ -882,6 +882,8 @@ Entry format:
   not be scheduled in time. On an idle machine it gets 170 to 450 rounds.
 - **Technique:** rerun the test alone on an idle machine before suspecting the BVH or the
   editor. Seen 2026-11-29 while a Debug build ran alongside the tests.
+- **Fixed (P4c, merged after this entry was written):** the test now waits for the
+  worker's first round before stopping it. See the next entry.
 ## A test that needs another thread to have run fails only under load
 
 - **Symptom:** `test_edit_bvh` failed at its "queried on another thread" check under
