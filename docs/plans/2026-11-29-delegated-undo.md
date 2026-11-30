@@ -1,8 +1,8 @@
 # Delegated undo: `Editor<C>` transactions as coredcc commands
 
 - **Status:** draft v4, after three fresh-context reviews (§9). S0–S2 are implemented and on
-  master (§10). v4 applies review 3 to §3.3–§3.7, §5 and §8. S3 waits on two owner
-  decisions (OQ-3 and OQ-7, §8) and on the S3 prerequisites in §11.
+  master (§10). v4 applies review 3 to §3.3–§3.7, §5 and §8. The owner decided OQ-3
+  and OQ-7 on 2026-11-29 (§8). S3 waits only on the prerequisites in §11.
 - **Date:** 2026-11-29.
 - **Owner decision (2026-11-29):** use delegation. coredcc's history owns the order of
   undo, and each UberTopo editor keeps its own journal. A coredcc command holds handles to
@@ -216,9 +216,9 @@ after one fails. Each `EditCommand` is atomic by itself (§3.3).
 - **Block data.** The `ubertopo.Complex` block's data is a heap object holding:
   - the `Complex<C>`;
   - its `Editor<C>`, whose `Complex&` points into the same object;
-  - the journal;
-  - the adapter state: `last_issued`, the exec marker, a "collect next exec" flag, and
-    (unless OQ-7 replaces it) pending releases.
+  - a refcounted **journal cell** (OQ-7): the journal and the adapter state
+    (`last_issued`, the exec marker, a "collect next exec" flag). The block data holds the
+    strong reference; each `EditCommand` holds a weak one.
 
   It is a coredcc-owned block type, not a host block, so its data object never moves. Keep
   the type non-movable (review 3, claim 4).
@@ -229,7 +229,8 @@ after one fails. Each `EditCommand` is atomic by itself (§3.3).
     (review 3, finding 5).
 - **`exec`:**
   1. Refuse if the exec marker is set, or if `editor.depth() != 0`.
-  2. Drain pending releases (below).
+  2. (v3 drained pending releases here. With the journal cell, `discard` releases at once,
+     so there is nothing to drain.)
   3. **Top check:** if `top_id() != last_issued`, something committed without a command, so
      clear the journal. Report this in the command's report; it isn't an error.
   4. Run the edit inside `begin()`/`commit(&id)`. Barriers call `rebuild_regions(&id)` or
@@ -272,18 +273,10 @@ after one fails. Each `EditCommand` is atomic by itself (§3.3).
     would hide a real one.
   - A release that drops a transaction which rooted pool entries sets the "collect next
     exec" flag, so the entries go (goal 4).
-  - If the block is Live, call `release(gen, id)` for each handle.
-  - Otherwise `Library::data` is null. Which happens next is **OQ-7**:
-    - *Pending list (v3):* add `{block id, gen, id}` to a Runtime-extension list, drained
-      when a slot next reaches the block's data, or by `Library::addReviveListener`
-      (`library.h:153-158`). If `HistoryBlock::get()` is null (destroyed or Doomed,
-      `history_block.cc:17-21`, `lifetime.cc:199-205`), drop the release. The provider's
-      `destroy` drops the block's entries. Memory may stay held for the block's whole
-      life if it is restored and never edited (review 3, finding 8).
-    - *Journal cell (review 3's proposal):* the block data owns a refcounted cell (journal
-      and adapter state), and each command holds a weak reference. `discard` releases
-      directly in any block state, since a release edits only the journal. No pending
-      list.
+  - Release through the command's weak reference to the journal cell, in any block state:
+    a release edits only the journal, never the complex, so it doesn't need
+    `Library::data`. If the cell is gone (the block was destroyed), there is nothing to
+    release. There is no pending-release list (OQ-7, decided 2026-11-29).
 - **`byteSize`.** The sum of `txn_bytes` over the handles, saved in the command, so it can
   still answer when the block isn't Live.
 - **`foldKey`.** 0.
@@ -348,7 +341,7 @@ The command has four states: Open, Committed, Undone, and Poisoned.
 | `LinearHistory::clear()`, `NoUndo`, `UndoBarrier` | The first release of a transaction in the middle clears the journal. The rest are skipped by generation |
 | Budget eviction | Releases at the bottom of `done_` drop exactly those transactions |
 | Redo truncation | The journal's redo stack was already dropped at the new commit. The releases are skipped |
-| A record discarded while its block is deleted or detached | OQ-7: a pending release, or a direct release through the journal cell |
+| A record discarded while its block is deleted or detached | Released at once through the journal cell (OQ-7) |
 | An exec that fails after committing | The command undoes its own transactions before returning. The journal's redo stack is already gone, so a later redo clears |
 | A redo mismatch (debug builds) | The editor clears the whole journal. The command fails, and the other handles fail by generation |
 | A composite command that fails after an `EditCommand` sub committed | The sub's commit dropped the journal's redo stack, but coredcc kept its redo side. The next redo gets `NothingToRedo` and clears. It is loud, not silent. The same is true of `rerunHead` |
@@ -401,7 +394,7 @@ The command has four states: Open, Committed, Undone, and Poisoned.
 | S0 | `COREDCC_LITESTL_SYSTEM` in coredcc; optional `ubertopo_dcc`; flags (§4) | In `compile_commands.json`, UberTopo's `source/` appears only as `-I`, never as `/external:I` or `-imsvc`; coredcc's tests pass under UberTopo's flags |
 | S1 | §3.2: ids and generations, `commit(&id)`, `top_id`, `*_expect`, `release`, the rollback fix, `txn_bytes`, slimmer snapshots | Tests: an id survives undo/redo cycles, barriers included (the `Txn u` path); a no-op commit reports 0; `NotOnTop` leaves the content hash unchanged; releasing in the middle clears, and releasing at the bottom drops exactly one; an outside write followed by a depth-0 rollback, then undo, gives `JournalStale` (review 2's E1 reversed); `txn_bytes` ≥ the bytes of the containers it sums, read from their sizes and capacities, for logs and for barriers |
 | S2 | coredcc: `finishInteractive` (§3.5) | coredcc tests, a TS forwarder test, and its gate pass; a PR to coredcc |
-| S3 | `EditCommand<C>`, the `ubertopo.Complex` block (OQ-3), the top check, two-pass undo/redo, releases (OQ-7), collect after commit (§3.3) | Tests in `source/ubertopo/tests/dcc/` against the **oracle** below. Cases: object moves interleaved with complex edits; an uncommanded `rebuild_regions`; an outside write; `clear()`, `NoUndo` and a tiny budget; eviction of a two-transaction record; eviction of the last edit, then an edit (no phantom clear); a record discarded while its block is deleted, then the block restored; a composite command failing after a sub; an exec failing after its first commit |
+| S3 | `EditCommand<C>`, the `ubertopo.Complex` block (OQ-3), the journal cell and its releases (OQ-7), the top check, two-pass undo/redo, collect after commit (§3.3) | Tests in `source/ubertopo/tests/dcc/` against the **oracle** below. Cases: object moves interleaved with complex edits; an uncommanded `rebuild_regions`; an outside write; `clear()`, `NoUndo` and a tiny budget; eviction of a two-transaction record; eviction of the last edit, then an edit (no phantom clear); a record discarded while its block is deleted, then the block restored; a composite command failing after a sub; an exec failing after its first commit |
 | S4 | Interactive commands (§3.4); a randomised test | 10,000 random steps against the oracle. A cancelled drag with live updates and no outside write must not clear. Steps include: edits on two complexes and object moves, sub-commands, `NoUndo`/`UndoBarrier`, `revertHead`/`rerunHead`, undo, redo, `clear()`, eviction, block delete/restore/duplicate, drags with cancel and commit, and outside writes during drags. No step leaves an Open command pushed, and `release_misses() == 0` |
 
 **The oracle (v4, review 3 finding 3).** v3's "replay the applied list from the last clear"
@@ -441,10 +434,9 @@ The v1 and v2 claims, with their results, are in §9. v3 relies on these:
    the §3.7 host rule for refs held by tools.
 4. A coredcc-owned block's data object never moves while the block exists, so the
    `Editor`'s `Complex&` stays valid.
-5. Pending releases are always drained or dropped: either a slot reaches the block's data
-   again, or the block is destroyed with its journal. (Review 3: true only eventually. A
-   block restored and never edited holds them for its whole life. OQ-7's journal cell
-   removes the claim.)
+5. ~~Pending releases are always drained or dropped.~~ Withdrawn in v4: review 3 showed it
+   held only eventually, and OQ-7's journal cell removes pending releases. What remains is
+   that a weak reference to a destroyed cell means there is nothing left to release.
 
 ## 7. Risks
 
@@ -460,10 +452,12 @@ The v1 and v2 claims, with their results, are in §9. v3 relies on these:
 
 - **OQ-2:** after a journal clear, should coredcc's history also put up a barrier? v3 makes
   old records fail cheaply by generation, which may be enough.
-- **OQ-3:** the minimal `ubertopo.Complex` block type: its `BlockProvider` slots, and whether
-  it implements `Spatial` (DEC-023) in the spike. **Review 3 recommends:**
+- **OQ-3 (decided 2026-11-29: review 3's recommendation):** the minimal `ubertopo.Complex`
+  block type: its `BlockProvider` slots, and whether it implements `Spatial` (DEC-023) in
+  the spike. The decision:
   - required `data` (`clientData()`), `forEachRef` (reports nothing: a complex has no
-    RefCells), `destroy` (deletes the data object and its journal);
+    RefCells), `destroy` (deletes the data object, and with it the strong reference to the
+    journal cell);
   - optional `byteSize` (columns and geom store, not the journal, which commands count;
     without it a deleted complex costs nothing in DeleteBlock accounting,
     `block_commands.cc:232-242`) and `duplicate` (needed by S4's duplicate step,
@@ -477,9 +471,10 @@ The v1 and v2 claims, with their results, are in §9. v3 relies on these:
 - **OQ-4:** where coredcc lives in UberTopo's tree after the spike.
 - **OQ-5:** whether `finishInteractive` should also exist for non-interactive commands, as a
   general "about to be pushed" hook.
-- **OQ-7:** releases for a block that isn't Live (§3.3 `discard`): v3's pending list, or a
-  refcounted journal cell owned by the block data with a weak reference in each command.
-  Review 3 prefers the cell: it releases at once in any block state and removes claim 5.
+- **OQ-7 (decided 2026-11-29: the journal cell):** releases for a block that isn't Live
+  (§3.3 `discard`). The choice was v3's pending list or a refcounted journal cell owned by
+  the block data, with a weak reference in each command. The owner chose the cell: it
+  releases at once in any block state and removes claim 5.
 - **OQ-6:** should coredcc offer a preflight slot, so that a parent with subs on several
   blocks can check them all before undoing any? That would remove the known limit in §1.
 
@@ -759,8 +754,8 @@ linked against a fresh build; no tracked file touched.
   `bd28734`). With `UBERTOPO_COREDCC_DIR` at the default `../coredcc` on that commit, the
   clang-cl Release dcc build passes 230/230, `test_command_finish` included.
 - ~~The third review~~: done (§9, review 3); v4 applies it. Still open before S3:
-  - **Owner decisions:** OQ-3 (block type; review 3's recommendation is in §8) and OQ-7
-    (pending list or journal cell).
+  - ~~Owner decisions~~: done 2026-11-29. OQ-3 takes review 3's minimal block type, with
+    `Spatial` in its own stage after S4; OQ-7 takes the journal cell (§8).
   - **`entry_bytes` over-counts** (review 3): every capture of a row roots every ref in it
     (`editor_impl_txn.h:830-840`), a shared entry counts in every transaction that roots
     it, and `pool_entry_bytes` serialises the whole payload per commit (`curve.h:107-117`).
