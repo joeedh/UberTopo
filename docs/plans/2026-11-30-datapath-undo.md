@@ -1,7 +1,9 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
-- **Status:** draft v2, after one fresh-context review (§9). Nothing is implemented. One
-  question is pending with the owner (§8: OQ-D9).
+- **Status:** draft v2, after one fresh-context review (§9). Nothing is implemented. The
+  owner has decided every open question that blocks implementation (§8); OQ-D4, OQ-D7 and
+  OQ-D8 have plan defaults, and OQ-D10 is for a separate coredcc plan. Sections added after
+  review 1 (§3.2.7, §3.3.8 and the OQ-D1 barrier) haven't been reviewed.
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
   S0–S4 are on branch `delegated-undo`. This plan changes some of its rules (§3.1) and answers
@@ -167,8 +169,9 @@
 - **DU §3.3, "`foldKey`: 0"**: still true for other `EditCommand`s.
 - **DU §3.3, undo/redo pass 1** becomes the `checkUndo`/`checkRedo` slot, with a depth offset
   and without the Live check (§3.3.6).
-- **DU §3.1, "no `EditCommand` subs under a parent without a `redo` slot"**, is enforced for
-  datapath writes by `runUndoable` (§3.2.1).
+- **DU §3.1, "no `EditCommand` subs under a parent without a `redo` slot"**, becomes a general
+  coredcc rule enforced in `runSub` (§3.2.7): a re-run command runs only re-run commands, or
+  commands marked safe to re-run.
 - **DU OQ-6** is answered: yes, as §3.2.5.
 - When this plan is implemented, DU's text is amended to match.
 
@@ -197,12 +200,8 @@
   - holds the choice `setValueUndo` makes today (`runSub` inside an exec, else
     `runInstance`);
   - sets the record's gesture (§3.2.2);
-  - **refuses with FailedPrecondition when any record on the executor's stack has no `redo`
-    slot.** Redo of such an ancestor discards its subs and runs `exec` again
-    (`executor.cc:180-195`). Releasing the old `complex.set`'s undone transaction drops every
-    undone transaction above it (`journal.h:190-199`), so a later `EditCommand` on that complex
-    fails its redo and clears the journal (DU §3.1). The check covers every ancestor, not only
-    the immediate parent, because redo of any of them runs `exec` again.
+  - goes through `runSub` inside an exec, so the re-run rule (§3.2.7) applies: a
+    `complex.set` under a re-run ancestor is refused.
   - Handlers use it.
 - `setValue` is unchanged. A raw `setValue` still calls the setter; refusing it is the
   setter's job (§3.3.2).
@@ -365,9 +364,12 @@
     `post_hash` in debug builds).
   - `SetProperty`'s redo writes the stored whole-member value, which is exact unless something
     else changed that member since.
-  - A sub without a `redo` slot is redone by running `exec` again, which is exact only for
-    commands whose result depends on their inputs alone (`command.h:34-36`). Whether that is
-    allowed or counts as `Partial` at once is pending (OQ-D9).
+  - A sub without a `redo` slot is redone by running `exec` again, through
+    `CommandRecord::redo` as an ordinary redo does (OQ-D9, decided 2026-11-30). The re-run
+    rule (§3.2.7) guarantees its whole subtree is re-run commands or commands marked
+    `RerunSafe`, so no journal-based command is discarded and recreated inside the undo pass.
+    Roll-forward is then no worse than an ordinary redo of that command: it has the same
+    context-drift and new-identity limits (OQ-D10).
   - When a redo during roll-forward fails, the outcome is `Partial`, and the message names both
     failures.
 - **What `LinearHistory` does:**
@@ -400,6 +402,41 @@
 - **Host adaptors** that call `rec->undo(ctx)` and treat any sticky error as a failure keep
   working: they expire the record where `LinearHistory` would keep it, which loses history but
   never state. They need nothing new to stay correct (unverified, §2).
+
+#### 3.2.7 Re-run commands and journal-based commands don't mix (owner, 2026-11-30)
+
+A command without a `redo` slot (a **re-run command**) is redone by discarding its subs and
+running `exec` again (`executor.cc:180-195`). A command with a `redo` slot is redone from saved
+state. Mixing them puts saved-state commands inside a tree that is thrown away and recreated:
+an `EditCommand` sub's undone transactions are released, dropping every undone transaction
+above them in that journal (`journal.h:190-199`), and its fresh commit truncates the journal's
+redo stack, so a later redo on that complex fails and clears the journal (DU §3.1, review 1 I3).
+
+- **The rule:** a re-run command may run, as subs, only re-run commands, or commands whose
+  def has a new flag, `CommandFlags::RerunSafe` ("safe to discard and run again").
+  - `runSub` checks it: if any record on the executor's stack has no `redo` slot, and the new
+    sub has a `redo` slot and isn't `RerunSafe`, it refuses with FailedPrecondition, naming
+    the ancestor and the sub. Every ancestor counts, because redo of any of them runs `exec`
+    again.
+  - The rule is general: it replaces review 1's I3 refusal, which covered only datapath
+    writes to complexes.
+  - The other direction is free: a command with a `redo` slot (a group, a composite) may run
+    re-run subs.
+- **`RerunSafe`:**
+  - `core.property.set` gets it. It holds only old and new values at a canonical path, with no
+    journal and no identities, so discarding it and running it again gives the same result.
+    Without it, the common script pattern (a TS command without `redo` calling `cdcc.set`)
+    would break.
+  - `EditCommand` defs never get it, and `ubertopo.complex.set` is an `EditCommand`.
+  - Commands that create blocks (`core.block.duplicate`, `core.library.append`) don't get it:
+    running them again makes a block with a new id, which breaks later references to the old
+    one. They would become safe only with deterministic ids (OQ-D10).
+  - Other built-in commands are audited in D0, one by one.
+- **Consequences:**
+  - Roll-forward may redo a re-run sub by running `exec` again (OQ-D9): its subtree holds no
+    journal-based command.
+  - A TS command without `redo` can't set complex members; it gets the refusal, with a message
+    saying to add a `redo` slot.
 
 ### 3.3 UberTopo side
 
@@ -489,7 +526,7 @@
      - In an interactive `update()`, the executor itself would refuse `runSub` and
        `runInstance` (§2).
   3. Otherwise run `ubertopo.complex.set` through `runUndoable` with the gesture id. Inside
-     another command's exec it becomes a sub (refused under a parent without `redo`, §3.2.1);
+     another command's exec it becomes a sub (refused under a re-run ancestor, §3.2.7);
      inside an open group it joins the group.
 - **`ubertopo.complex.set`** is an `EditCommand<C, Self>` made from an instance (as
   `SetProperty` is), holding the path, the value, the canonical `StableRef` and the gesture.
@@ -673,7 +710,7 @@ where they happen rather than user-visible events.
 | A graph evaluation writes a complex member | `setValue` is Busy while evaluating (`resolve.cc:770`) |
 | `setValueUndo` while an interactive command is open, outside its `update` | Busy (`executor.cc:676-678`), as for any command |
 | `setValueUndo` inside an `EditCommand`'s exec on the same block, outside its transaction | `complex.set` runs as a sub and refuses (`in_exec`). The parent's exec fails and is rolled back |
-| `setValueUndo` on a complex inside a command (or its ancestor) without a `redo` slot | `runUndoable` refuses; the running command's exec fails |
+| A command with a `redo` slot, not `RerunSafe`, run as a sub under a command (or ancestor) without one, such as `setValueUndo` on a complex inside a TS command without `redo` | `runSub` refuses (§3.2.7); the running command's exec fails |
 | The setter's edit fails (bad value, dead element) | The transaction rolls back and `complex.set` fails. Nothing is recorded |
 | A fold whose transactions aren't adjacent (an uncommanded commit or a clear in between) | `foldFrom` refuses, so the step is not folded |
 | `cancelGesture` after `endGroup` put the gesture inside a group record | FailedPrecondition, "the gesture's records are inside a group" |
@@ -691,7 +728,7 @@ passes), then UberTopo uses them through `UBERTOPO_COREDCC_DIR` (DU §4).
 
 | Stage | Repo | Work | Exit criteria |
 |---|---|---|---|
-| D0 | coredcc PR | Undo modes: member and block-type handlers; `runUndoable` with the redo-less-ancestor refusal; `CommandRecord::gesture()`; generalised `cancelGesture`; the `writeInteractive` slot and facade (§3.2.1–§3.2.3) | `tests/command/test_command_values.cc`: a handler on a member and on a block type each replace `core.property.set`; a member's `NoUndo` wins over a block-type handler; the handler gets the gesture id; `runUndoable` refuses under a parent, and under a grandparent, without `redo`; `cancelGesture` reverts a non-`SetProperty` record with the gesture, stops at one without, and fails on a group record holding the gesture. `tests/command/test_command_finish.cc` or a new file: `writeInteractive` reaches the slot when present and `setValue` when not. `tests/wasm/ui.test.ts`: the TS forwarder. Gate passes |
+| D0 | coredcc PR | Undo modes: member and block-type handlers; `runUndoable`; the re-run rule in `runSub` and `CommandFlags::RerunSafe` on `core.property.set` (§3.2.7), with an audit of the other built-in commands; `CommandRecord::gesture()`; generalised `cancelGesture`; the `writeInteractive` slot and facade (§3.2.1–§3.2.3) | `tests/command/test_command_values.cc`: a handler on a member and on a block type each replace `core.property.set`; a member's `NoUndo` wins over a block-type handler; the handler gets the gesture id; `runSub` refuses a sub with `redo` and without `RerunSafe` under a parent, and under a grandparent, without `redo`, and allows a re-run sub, a `RerunSafe` sub (`core.property.set`), and any sub under a parent with `redo`; redo of a re-run parent with `cdcc.set` subs gives the same values; `cancelGesture` reverts a non-`SetProperty` record with the gesture, stops at one without, and fails on a group record holding the gesture. `tests/command/test_command_finish.cc` or a new file: `writeInteractive` reaches the slot when present and `setValue` when not. `tests/wasm/ui.test.ts`: the TS forwarder. Gate passes |
 | D1 | UberTopo | §3.3.1–§3.3.4: the ID-to-row lookup in `EditIndex` (first, with its own test); the minimal struct keyed by persistent ID as 32-hex-digit string keys; the `NoUndo` assertion, `write_open`, the handler, `ubertopo.complex.set`, folding, ChangeBus notices | New `source/ubertopo/tests/dcc/test_dcc_datapath.cc`, against DU's oracle: `setValueUndo` on a face attribute (builtin, and a custom column made before the editor runs) and a vertex `co` undoes and redoes along the hash chain without calling the setter (a counting setter); a raw `setValue` refuses and leaves the version unchanged; a gesture of 20 ticks is one record, and cancel restores the hash; a gesture whose first tick changes nothing still folds; after each fold `byteSize` equals the sum of `txn_bytes`; a write inside an `EditCommand`'s `edit()` joins its transaction (one handle); a write inside its exec outside `txn` fails the exec; a script-style command without `redo` that sets a complex is refused; no step clears a journal (`JournalCell::clears` all 0); a watcher sees exec, undo and redo; a path to a face keeps naming it after rows before it are freed and reused (a kill, a make, an undo), and the fold key with it; an unknown ID fails NotFound; a duplicated ID (under `ValidateMode::None`) fails as ambiguous; a full 128-bit ID round-trips through a canonical path. The lookup's test: after random edits, undo, redo, `compact` and its undo, the lookup equals a fresh index's. A direct `foldFrom` unit test on two hand-made commands whose transactions aren't adjacent. Mutants: setter without the `write_open` check; `foldFrom` without the adjacency check (caught by the unit test); `foldFrom` without `measure` |
 | D2 | coredcc PR | Groups without `rewindGroup` (§3.2.4); `clearHistory` | New `tests/command/test_command_groups.cc`: one undo step for three commands; redo in order; nesting; empty and one-sub groups; folding inside a group, and not below the innermost mark; `rerunHead` refused on a group; undo, redo and `rerunHead` refused while a group is open, while undo still cancels a drag inside one; `revertHead` inside a group clamps marks; an interactive command committed inside a group; an `UndoBarrier` command refused while a group is open, with nothing changed (OQ-D3); `clearHistory` discards an open group; all three calls Busy while evaluating; budget counts the group at `endGroup`; `LinearHistory::validate()` after each case. Gate passes |
 | D3 | coredcc PR | Preflight slots, `UndoPreflight`, `SetProperty`'s slots, preflight in `LinearHistory`/`rerunHead`/`revertHead` (§3.2.5) | New `tests/command/test_command_preflight.cc`: a refusing sub leaves every block, the cursor, the redo side and `historyState()` unchanged; the session's counter is shared across subs in undo and in redo order; a redo-less parent's subs aren't visited; a foreign slot's sticky error counts as a refusal; `SetProperty` refuses a dynamically read-only member and answers Ok for a deleted owner; `cancel` never preflights; commands without the slot behave as before (all existing tests pass). `tests/bind/test_bind_foreign.cc` and `tests/wasm/ui.test.ts`: the optional slots through a script command. Gate passes; `StatusCode::HistoryLost` and the barrier: a test command whose check answers it makes undo stop with a warning, `canUndo()` false, nothing undone and the redo side kept; inside a group, nothing in the group is undone; a redo answering it drops that record and the redo side above |
@@ -782,9 +819,20 @@ Dependencies:
 - **OQ-D7:** should a one-sub group push its sub alone (this plan) or always a group record?
 - **OQ-D8:** a merged gesture's operation records grow by one per tick. Collapse consecutive
   `SetAttr` records on the same cell at merge time? (Only relevant once D7 is taken up.)
-- **OQ-D9, pending owner:** during roll-forward, a sub without a `redo` slot is redone by
-  running `exec` again. Allow it, or count it as `Partial` at once? The review recommends
-  `Partial`.
+- **OQ-D9 (decided 2026-11-30: allow re-running `exec`):** roll-forward redoes a re-run sub
+  through `CommandRecord::redo`, as an ordinary redo does. The re-run rule (§3.2.7) makes
+  that safe for journals; the remaining limits are those of every re-run command (OQ-D10).
+- **OQ-D10 (for coredcc, outside this plan):** re-run commands see whatever context exists
+  when they run again, and make new ids. path.ux solves this with locked contexts
+  (`path.ux/scripts/path-controller/controller/context.ts`, `LockedContext`: every context
+  property saved by reference at exec and resolved back on redo) and deterministic id
+  generators rewound on undo. coredcc has no fixed context property list (a host-defined
+  root and datapaths), host roots keep their own active and selection state, and its block ids
+  come from an entropy source by design (architecture "Ids and identity"). Possible shapes:
+  context-bound command inputs resolved once and stored canonically; a recording resolver
+  that replays the canonical result of every `active` or position step; a per-document salted
+  id counter saved in each record. Worth a coredcc plan of its own; it would also let
+  block-creating commands be `RerunSafe`.
 
 ## 9. Pressure test record
 
@@ -893,7 +941,7 @@ none was rejected. One was applied more broadly than stated (I3).
   and OQ-D8 are kept.
 - The struct-level handler is cut: member and block-type levels only (§3.2.1).
 
-**Left to the owner** (§8): OQ-D1 revisit, OQ-D3, OQ-D5, OQ-D9. (Since decided: OQ-D1, a lost history becomes a barrier; OQ-D3, refuse; OQ-D5, `checkUndo`/`checkRedo`.)
+**Left to the owner** (§8): OQ-D1 revisit, OQ-D3, OQ-D5, OQ-D9. (Since decided: OQ-D1, a lost history becomes a barrier; OQ-D3, refuse; OQ-D5, `checkUndo`/`checkRedo`; OQ-D9, allow re-running `exec`, with the re-run rule of §3.2.7 replacing I3's refusal.)
 
 ## 10. Implementation record
 
