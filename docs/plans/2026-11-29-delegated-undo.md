@@ -523,8 +523,7 @@ The main author spot-checked these in code:
 
 ### S0 (2026-11-29)
 
-- **coredcc** (branch `litestl-system-option`, worktree `C:\dev\coredcc-litestl-system-option`,
-  not committed yet):
+- **coredcc** (PR #1, merged to coredcc master as `3726e96`):
   - `COREDCC_LITESTL_SYSTEM`, default `ON`, around the loop that marks litestl's targets
     `SYSTEM`;
   - `tests/bench` only when coredcc is the top-level project;
@@ -594,8 +593,7 @@ The main author spot-checked these in code:
 
 ### S2 (2026-11-29)
 
-- **coredcc** (branch `finish-interactive`, worktree `C:\dev\coredcc-finish-interactive`,
-  based on coredcc master `2f04800`, not committed yet):
+- **coredcc** (PR #2, merged to coredcc master as `bd28734`):
   - `command.h`: the optional slot `finishInteractive(ctx) -> Status`, with
     `hasFinishInteractive()`.
   - `executor.cc`: `commit` calls it, after the live-phase sticky-error check and before the
@@ -624,9 +622,9 @@ The main author spot-checked these in code:
 
 ## 11. What blocks S3
 
-- **The two coredcc branches** must be committed, reviewed and merged, which needs the
-  owner's go-ahead. S3 needs both in one coredcc checkout; today UberTopo's dcc build
-  points at the S0 worktree, which lacks `finishInteractive`.
+- ~~The two coredcc branches~~: done. Both are merged (coredcc PRs #1 and #2, master
+  `bd28734`). With `UBERTOPO_COREDCC_DIR` at the default `../coredcc` on that commit, the
+  clang-cl Release dcc build passes 230/230, `test_command_finish` included.
 - **The third review** of S3 and S4, which the owner asked for before they start. Points
   for it from S0–S2:
   - After a depth-0 rollback or commit over an outside write, the journal is stale but
