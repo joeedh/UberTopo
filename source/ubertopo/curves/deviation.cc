@@ -29,7 +29,10 @@ PcurveComponents PcurveGeom::components(double a, double b) const
     c.U1 = 1;
     c.V1 = f.range(a, b, 1).abs_max();
     c.V2 = f.range(a, b, 2).abs_max();
-    c.box = {{a - pe, b + pe}, {rv.lo - pe, rv.hi + pe}};
+    /* u = lambda exactly (Graph2Eval), so only v is padded: a subrange that
+     * ends at a surface break in u (a reference break of slope3) then stays
+     * on its side, where deriv_bound is finite */
+    c.box = {{a, b}, {rv.lo - pe, rv.hi + pe}};
     return c;
   }
   if (segment) {

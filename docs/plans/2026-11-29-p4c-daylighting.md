@@ -1025,3 +1025,58 @@ recorded beside the new ones.
     against dense samples on both surfaces, `.e.tol` = 0 failing on the slope side for
     every edge (D6), and a forced refinement converging in 3 rounds;
   - pinned work counters for two cases.
+
+### W5 (2026-11-29)
+
+- **The generator** is in three files:
+  - `tests/gen/daylit_road.h` (`dr::`): the terrain function, the alignment, the road
+    and `plan_daylit`, all in double metres. The plan fits both sides, chooses the
+    stations, certifies on a metre store, checks the pinch angles, and chooses the
+    killed blocks.
+  - `tests/gen/daylit_road_place.h`: `Model<C>`, `build_terrain` and `place_daylit`,
+    which scale the plan exactly into C.
+  - `tests/test_daylit_road.cc`: the build, validation, region and query checks.
+- **What the case produces:**
+  - 65 stations, 8 switches per side, 89 killed blocks;
+  - fills up to 6.07 m and cuts up to 8.44 m;
+  - a smallest pinch ratio of 6.0, against the threshold of 4;
+  - one certification round per side, in double and in `Lattice`;
+  - 1897 faces and one sheet shell; 172 edges of radial degree 1 and 3797 of degree 2.
+- **Queries:**
+  - all 10⁴ vertical rays hit exactly one face;
+  - on terrain, the largest |z − H| is 0.09 of the face's gap bound;
+  - 914 of 10³ oblique segments are compared, with 423 crossings and no mismatches.
+- **Deviations from §6:**
+  - **Validation is `OnCommit`, then a `Global` validate.** `place_daylit` is one
+    transaction whose intermediate states are invalid: the blocks are killed before the
+    conforming faces replace them. `Full` and `Local` validate after every primitive,
+    so they cannot run it.
+  - **Stations:** two switches, one per side, may be as close as 0.1 m. Where the
+    terrain is level across the road, both sides switch at nearly the same station.
+    Every other pair of stations is at least 1 m apart.
+  - **The oblique-segment check uses a band.** A run of march samples with
+    |z − H| ≤ 2·(largest block gap bound) must pass from one side of the band to the
+    other, and counts as one crossing. Segments with a run that returns to its side, or
+    that end inside the band, are skipped. Skipping every segment that came within the
+    band, as first written, skipped every crossing.
+- **Changes to W3 and W4 code:**
+  - **Interior points for planar faces.** A heightfield face can be planar: a block
+    whose four corners are coplanar has no projection axis. Its T(f) runs along z
+    (`planar_tess_axis`), but only z-projected faces got interior samples, so its
+    gap bound was about 14 m. `Skeleton::face_points` and the editor's
+    `set_face_surface` dirtying now use the axis T(f) is built along.
+    `planar_tess_axis` moved from `face_tess.h` to `face_skeleton.h`.
+  - **Exact zero at a switch without a micro-piece.** The few-ulp end piece of W4 put a
+    kink within ulps of the switch. The skeleton flattens it into a near-zero segment,
+    and the validator reported `SkeletonDegenerate`. Now the knot before a pinned end
+    is placed so that the last interval is a power of two long. Its c1 is then moved by
+    at most 16 ulps so that the Horner value at the end is exactly 0 (`zero_end`). The
+    micro-piece stays as a fallback, counted in `DaylightWork::end_pieces`. The tests
+    assert that the count is 0, and the pinned work counters moved by one.
+  - **A graph2's pcurve box is not padded in u** (`PcurveGeom::components`). u is λ
+    exactly. Padding by the pcurve error made a subrange ending at a slope3 reference
+    break straddle it, where `deriv_bound` is +inf, so the edge never certified.
+  - **Error messages** name the failing edge and surface (`build_daylight`), the
+    close stations, and the pinch (`plan_daylit`).
+- **Cost:** the test takes about 150 s (double and `Lattice` together) and is labelled
+  `long`. A Global validate takes 15 s and placing takes 24 s per type.

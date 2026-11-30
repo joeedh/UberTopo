@@ -971,6 +971,8 @@ Entry format:
 - **Fix / technique:**
   - Take λ a few ulps of the station (2⁻⁴⁸ of its magnitude), with s* − λ checked to be
     exact. The error |d′|·λ is then negligible.
+  - That fix in turn caused `SkeletonDegenerate`; see "A kink a few ulps long" below.
+    The micro-piece is now only a fallback.
   - When refinement doesn't converge, print each round's failing edges and their
     bounds. A failure that never moves comes from a construction step, not from the
     fit's resolution.
@@ -985,3 +987,61 @@ Entry format:
 - **Fix / technique:** pass a real `int *`. To find such a crash, print progress markers
   to stderr (unbuffered). Remember that 0xC0000409 also covers CRT parameter checks,
   not only stack-buffer overruns.
+
+## An edge never certifies, but only next to a surface break
+
+- **Symptom:** `build_daylight` gave up after 8 rounds on one edge, whose ends were at
+  the road's breaks. The certifier's subrange cap was hit on subranges a few ulps
+  wide at the break, with `Mss` = +inf.
+- **Cause:** `deviation_bound` cuts the edge at the surface's breaks in u, so no
+  subrange should straddle one. But `PcurveGeom::components` padded the pcurve's box by
+  the pcurve's error in both u and v. For a graph2, u is λ exactly. The padded box
+  reached across the slope3's reference break, where `deriv_bound` is +inf. Halving
+  can't help, because the padding doesn't shrink with the subrange.
+- **Fix / technique:**
+  - Don't pad a coordinate that is exact. For a graph2, pad only v.
+  - When a certifier fails, print the box and every derivative bound of the subrange
+    it gave up on. An infinite bound at a cut point means the box reaches past the cut.
+
+## A kink a few ulps long makes a face degenerate
+
+- **Symptom:** `place_daylit` failed with `SkeletonDegenerate` on the slope faces next
+  to each cut/fill switch.
+- **Cause:** to end exactly at 0 at the switch, the fit's last piece ended a few ulps
+  early, and a short linear piece followed. The daylight edge then had a curvature
+  break a few ulps from its end. The face skeleton puts a point at every break, so it
+  had a segment of near-zero length.
+- **Fix / technique:**
+  - Get the exact 0 without a break. Make the last interval a power of two long. Then
+    move the piece's c1 by a few ulps until the Horner value at the end is exactly 0
+    (`zero_end` in `curves/daylight.cc`).
+  - An exactness trick that adds a break moves the problem to whatever samples breaks.
+    Count how often a fallback is used (`DaylightWork::end_pieces`), and assert that it
+    isn't.
+
+## A heightfield face's gap bound is metres, not centimetres
+
+- **Symptom:** in the daylit-road test, `face_surface_gap` was about 14 m on some
+  terrain blocks and 0.4 m on others. The test skipped every oblique segment, because
+  each one came within twice the largest bound of the terrain.
+- **Cause:** interior samples went only to faces projected along z. A block whose four
+  corners are coplanar is planar and has no projection axis. Its T(f) is built along z
+  anyway (`planar_tess_axis`), but with no interior points, so the gap bound covered
+  the whole 50 m block.
+- **Fix / technique:**
+  - Decide "T(f) is along z" the way the tessellator does: the projection axis, or
+    `planar_tess_axis` for a planar face. Use it in `Skeleton::face_points` and in the
+    editor's dirtying.
+  - Print the gap bound per face, not just the maximum. Outliers point to a class of
+    face that took a different path.
+
+## A pcurve fails at every vertex of one side
+
+- **Symptom:** `place_daylit` failed with about a hundred `PcurveVertex` issues, on
+  coedges of the cross edges on one side of the road only.
+- **Cause:** `build_daylight` interns each cross pcurve as a segment2 from the hinge
+  to the daylight. On the side where the cross edge was made from the daylight vertex to
+  the hinge, the pcurve ran backwards along it.
+- **Fix / technique:** reverse the segment2 when the edge's first vertex isn't the
+  hinge. A pcurve failure on only one side of a symmetric construction is usually a
+  direction mismatch.

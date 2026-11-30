@@ -23,10 +23,13 @@
  * while its gap |Z_h + g d - H(xy)|, sampled at four interior points,
  * exceeds fit_fraction tol (tol / 4). Pieces are chained, each starting at the value its
  * predecessor ends at as Fn1D::eval computes it, so d has no provable jump.
- * A run that ends at a switch ends exactly at 0: a last piece of a
- * power-of-two length lambda with slope -E / lambda takes the end value E
- * of the piece before to 0 exactly, and g d's product pieces then end at 0
- * exactly too (scaling by a power of two commutes with rounding).
+ * A run that ends at a switch ends exactly at 0, so g d has no provable
+ * jump there: its last piece is a power of two long, and its c1 is moved by
+ * a few ulps so that the Horner value at the end is exactly 0 (zero_end).
+ * If no such c1 exists, a last piece a few ulps long with slope -E / lambda
+ * (lambda a power of two) takes the end value E to 0 exactly instead. That
+ * fallback puts a kink a few ulps from the switch, which the face skeleton
+ * flattens into a near-zero segment, so the first form is the one used.
  *
  * The output is d and g over the whole domain (d is C0 at switches, where
  * it is 0); daylight_build.h forms the carrier from them and certifies the
@@ -69,6 +72,7 @@ struct DaylightWork {
   uint64_t intervals = 0; /* exclusion tests in root isolation */
   uint64_t pieces = 0;    /* fit pieces in the result */
   uint64_t halvings = 0;  /* fit pieces halved for the sampled gap */
+  uint64_t end_pieces = 0; /* the fallback few-ulp end pieces at switches (0 expected) */
 };
 
 /** One side's input: everything is borrowed. */

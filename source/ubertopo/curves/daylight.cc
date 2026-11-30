@@ -181,14 +181,24 @@ public:
       double s0 = nodes[i].s, s1 = nodes[i + 1].s;
       const bool last = i + 2 == n;
       double lam = 0;
+      Poly p;
+      bool exact_end = false;
       if (last && r.pin_b) {
-        lam = micro_length(s0, s1);
-        if (lam > 0) {
-          s1 = s1 - lam;
+        /* a power-of-two last piece ends at 0 exactly (zero_end); else the
+         * fallback, a power-of-two end piece a few ulps long */
+        exact_end = zero_end(a0, nodes[i].m, nodes[i + 1].m, s0, s1, p);
+        if (!exact_end) {
+          lam = micro_length(s0, s1);
+          if (lam > 0) {
+            s1 = s1 - lam;
+            end_pieces_++;
+          }
         }
       }
       const double h = s1 - s0;
-      const Poly p = hermite(a0, nodes[i + 1].d, nodes[i].m, nodes[i + 1].m, h);
+      if (!exact_end) {
+        p = hermite(a0, nodes[i + 1].d, nodes[i].m, nodes[i + 1].m, h);
+      }
       if (bad) {
         for (int j = 1; j <= 4; j++) {
           const double x = h * j / 5;
@@ -221,6 +231,42 @@ public:
     return true;
   }
 
+  /* The Hermite piece from a0 to 0 over [s0, s1], when s1 - s0 = h is a
+   * power of two, with c1 moved by a few ulps so that Fn1D::eval's Horner
+   * value at the end is exactly 0: there sigma = h, so the last step is
+   * fl(W h + a0) with W = fl(Y + c1), and W h = -a0 is exact. False if no
+   * c1 within 16 ulps does it, or h isn't a power of two. */
+  static bool zero_end(double a0, double m0, double m1, double s0, double s1, Poly &out)
+  {
+    const double h = s1 - s0;
+    int e;
+    if (!(h > 0) || std::frexp(h, &e) != 0.5) {
+      return false;
+    }
+    const Poly base = hermite(a0, 0, m0, m1, h);
+    double c[4] = {0, 0, 0, 0};
+    for (int k = 0; k < base.size() && k < 4; k++) {
+      c[k] = base.c[k];
+    }
+    const double Y = (c[3] * h + c[2]) * h, W = -a0 / h;
+    double c1 = W - Y;
+    for (int t = 0; t < 33; t++) {
+      /* c1, then its neighbours outward: +1, -1, +2, -2, ... ulps */
+      double x = c1;
+      const int k = (t + 1) / 2;
+      for (int q = 0; q < k; q++) {
+        x = std::nextafter(x, t % 2 ? INFINITY : -INFINITY);
+      }
+      const double cs[4] = {a0, x, c[2], c[3]};
+      const Poly cand = Poly::exact(cs, 4);
+      if (end_value(cand, s0, s1) == 0) {
+        out = cand;
+        return true;
+      }
+    }
+    return false;
+  }
+
   /* a power of two lambda, a few ulps of the stations, with s1 - lambda
    * exact: the Hermite piece before it ends at 0 at s1 - lambda instead of
    * s1, an error of |d'| lambda, negligible against any tol; 0 if the piece
@@ -249,6 +295,7 @@ public:
       nodes.push_back(n);
     }
     for (;;) {
+      end_pieces_ = 0;
       util::Vector<double, 2> b2;
       util::Vector<Poly, 1> p2;
       std::vector<size_t> bad;
@@ -264,6 +311,7 @@ public:
           out_.knots.append(n.s);
         }
         out_.work.pieces += nodes.size() - 1;
+        out_.work.end_pieces += end_pieces_;
         return true;
       }
       std::vector<Node> next;
@@ -294,6 +342,7 @@ public:
     util::Vector<Poly, 1> ps;
     out_.knots.clear();
     out_.work.pieces = 0;
+    out_.work.end_pieces = 0;
     total_ = 0;
     for (const Run &r : runs) {
       std::vector<double> ks = {r.a};
@@ -305,6 +354,18 @@ public:
       ks.push_back(r.b);
       std::sort(ks.begin(), ks.end());
       ks.erase(std::unique(ks.begin(), ks.end()), ks.end());
+      if (r.pin_b) {
+        /* the last interval a power of two long (zero_end); halving keeps it so */
+        const double prev = ks[ks.size() - 2];
+        double lam = std::ldexp(1.0, std::ilogb(r.b - prev));
+        while (lam > 0 && !(r.b - (r.b - lam) == lam && r.b - lam >= prev)) {
+          lam *= 0.5;
+        }
+        const double q = r.b - lam;
+        if (lam > 0 && q > prev) {
+          ks.insert(ks.end() - 1, q);
+        }
+      }
       const int before = ps.size();
       if (!fit_run(r, ks, br, ps)) {
         return false;
@@ -366,6 +427,7 @@ private:
   const DaylightParams &p_;
   DaylightFit &out_;
   size_t total_ = 0;
+  uint64_t end_pieces_ = 0;
 };
 
 bool input_ok(const DaylightSide &in)

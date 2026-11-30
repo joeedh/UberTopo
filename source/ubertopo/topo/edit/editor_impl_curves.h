@@ -225,14 +225,21 @@ EditCode Editor<C>::set_face_surface(FaceRef f,
     listed[j] = 1;
     pcs[j] = r;
   }
-  /* a sampled surface (a heightfield) puts interior points in a z-projected
-   * face's T(f), so a change to or from one changes T(f) (plan P4c §5.4) */
+  /* a sampled surface (a heightfield) puts interior points in the T(f) of a
+   * face triangulated along z, so a change to or from one changes T(f)
+   * (plan P4c §5.4) */
   auto sampled = [&](PoolRef r) {
     const curves::SurfaceKindOps *ops = r.none() ? nullptr : curves::surface_kind_of(k_.geom, r);
     return ops && ops->samples_interior();
   };
   const PoolRef old = k_.faces.template get<".f.surface">()[f.i];
-  const bool tess_changes = k_.face_proj_axis(f) == 2 && !(old == ref) && (sampled(old) || sampled(ref));
+  bool tess_changes = !(old == ref) && (sampled(old) || sampled(ref));
+  if (tess_changes && k_.face_proj_axis(f) != 2) {
+    /* a planar face whose T(f) runs along z gets the samples too */
+    Skeleton<C> sk(k_);
+    FacePoints<C> fp;
+    tess_changes = k_.face_proj_axis(f) < 0 && fp.gather(k_, f, sk) && planar_tess_axis<C>(fp.view()) == 2;
+  }
   setF<".f.surface">(f, ref);
   const uint8_t fl = k_.face_flags(f);
   setF<".f.flags">(f, uint8_t(reversed ? fl | face_flags::Reversed : fl & ~face_flags::Reversed));

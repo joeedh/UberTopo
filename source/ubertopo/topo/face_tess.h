@@ -42,23 +42,6 @@
 
 namespace ubertopo::topo {
 
-/** The axis along which a planar face is triangulated: the canonical dominant
- * one, else (if the face is degenerate in that projection: a sliver, and
- * rounding in the choice) the first in which it isn't. -1 if there is none. */
-template <geom::CoordType C> int planar_tess_axis(const geom::PolyView<C> &v)
-{
-  const int dom = geom::project_axis_canonical<C>(v);
-  if (dom >= 0 && geom::face_front_sign<C>(v, dom) != 0) {
-    return dom;
-  }
-  for (int axis = 0; axis < 3; axis++) {
-    if (axis != dom && geom::face_front_sign<C>(v, axis) != 0) {
-      return axis;
-    }
-  }
-  return -1;
-}
-
 /** T(f) of one face (see the header comment). Reusable: build() again for
  * another face keeps the memory. */
 template <geom::CoordType C> class FaceTess {

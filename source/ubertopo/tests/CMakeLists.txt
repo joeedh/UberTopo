@@ -101,6 +101,7 @@ ut_test(test_curves_slope.cc ubertopo_curves)
 ut_test(test_validate_surfaces.cc ubertopo_topo)
 ut_test(test_validate_heightfield.cc ubertopo_topo)
 ut_test(test_face_interior.cc ubertopo_topo)
+ut_test(test_daylit_road.cc ubertopo_topo)
 # a static check: pcurves are read as geometry only through coedge_pcurve
 add_test(NAME check_pcurve_readers
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}/source/ubertopo -P ${CMAKE_CURRENT_SOURCE_DIR}/check_pcurve_readers.cmake)
@@ -110,6 +111,7 @@ ut_test(test_edit_random.cc ubertopo_topo)
 set_tests_properties(test_edit_random PROPERTIES LABELS long)
 set_tests_properties(test_topo_determinism PROPERTIES LABELS long)
 set_tests_properties(test_road_terrain PROPERTIES LABELS long)
+set_tests_properties(test_daylit_road PROPERTIES LABELS long)
 
 # benchmarks: built, not run by ctest
 add_executable(bench_edit bench_edit.cc)

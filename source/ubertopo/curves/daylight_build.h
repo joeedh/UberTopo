@@ -24,6 +24,7 @@
  * left as orphans for a later collect. */
 
 #include <cmath>
+#include <cstdio>
 #include <span>
 
 #include "ubertopo/curves/alignment.h"
@@ -173,6 +174,7 @@ const char *build_daylight(const attr::PoolStore &s,
     out.edge_bound.clear();
     util::Vector<uint8_t> bad;
     bool any_bad = false;
+    double bad_a = 0, bad_b = 0, bad_g = 0, bad_s = 0;
     for (size_t i = 0; i < E; i++) {
       const double a = stations[i], b = stations[i + 1];
       const double bg = deviation_bound(de, on_ground, *ground_ev, 0, a, b, p.tol);
@@ -181,13 +183,23 @@ const char *build_daylight(const attr::PoolStore &s,
       const double m = std::max(bg, bs);
       out.edge_bound.append(m);
       bad.append(std::isfinite(m) ? 0 : 1);
+      if (!any_bad && !std::isfinite(m)) {
+        bad_a = a;
+        bad_b = b;
+        bad_g = bg;
+        bad_s = bs;
+      }
       any_bad = any_bad || !std::isfinite(m);
     }
     if (!any_bad) {
       break;
     }
     if (round >= daylight_detail::kMaxRounds) {
-      return "build_daylight: an edge doesn't certify within tol after the refinement rounds";
+      static thread_local char msg[200];
+      snprintf(msg, sizeof msg,
+               "build_daylight: the edge [%.6g, %.6g] doesn't certify within tol after %d rounds (ground %g, slope %g)",
+               bad_a, bad_b, round, bad_g, bad_s);
+      return msg;
     }
     /* halve every fit piece under a bad edge, then refit */
     util::Vector<double> ks;

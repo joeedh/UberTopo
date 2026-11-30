@@ -20,8 +20,8 @@
  *    (one per validation pass or editor operation), so ids index positions:
  *    below the vertex count a stored vertex, above it a flattening point;
  *  - a complex with no curved edges gives exactly the stored vertices;
- *  - a face projected along z whose surface has samples (a heightfield) also
- *    has interior points (plan P4c §5.4, face_samples.h): the selected
+ *  - a face triangulated along z (projected along z, or planar with z as its
+ *    axis) whose surface has samples (a heightfield) also has interior points (plan P4c §5.4, face_samples.h): the selected
  *    samples, rounded to C, numbered after the flattening points seen so
  *    far, in sample order. FacePoints::gather_all appends them after the
  *    loops, with owner NONE; they belong to no edge (edge_of is NONE).
@@ -112,7 +112,7 @@ public:
     return FaceRef(face_of_[id - nv_]);
   }
   /** The interior points of face @p f's T(f), as ids, in sample order; empty
-   * for a face without a sampled surface or not projected along z. */
+   * for a face without a sampled surface or whose T(f) isn't along z. */
   std::span<const uint32_t> face_points(FaceRef f);
   /** Flattens face @p f's edges and finds its interior points now, so that
    * reads of the face after freeze() never insert. */
@@ -366,11 +366,28 @@ public:
   }
 };
 
+/** The axis along which a planar face is triangulated: the canonical dominant
+ * one, else (if the face is degenerate in that projection: a sliver, and
+ * rounding in the choice) the first in which it isn't. -1 if there is none. */
+template <geom::CoordType C> int planar_tess_axis(const geom::PolyView<C> &v)
+{
+  const int dom = geom::project_axis_canonical<C>(v);
+  if (dom >= 0 && geom::face_front_sign<C>(v, dom) != 0) {
+    return dom;
+  }
+  for (int axis = 0; axis < 3; axis++) {
+    if (axis != dom && geom::face_front_sign<C>(v, axis) != 0) {
+      return axis;
+    }
+  }
+  return -1;
+}
+
 template <geom::CoordType C> std::span<const uint32_t> Skeleton<C>::face_points(FaceRef f)
 {
   const litestl::attr::PoolRef sr = k_.faces.template get<".f.surface">()[f.i];
-  if (sr.none() || k_.face_proj_axis(f) != 2) {
-    return {}; /* only z-projected surfaced faces: no table entry, so reads after warm() never insert */
+  if (sr.none()) {
+    return {}; /* no table entry, so reads after warm() never insert */
   }
   auto it = face_span_.find(f.i);
   if (it == face_span_.end()) {
@@ -382,7 +399,11 @@ template <geom::CoordType C> std::span<const uint32_t> Skeleton<C>::face_points(
     uint32_t n = 0;
     const auto ev = curves::surface(k_.geom, sr);
     FacePoints<C> fp;
-    if (ev && fp.gather(k_, f, *this)) {
+    /* T(f) along z: projected along z, or planar with z as its axis (a
+     * heightfield face may be either, plan P4c §5.2) */
+    if (ev && fp.gather(k_, f, *this) &&
+        (k_.face_proj_axis(f) < 0 ? planar_tess_axis<C>(fp.view()) : k_.face_proj_axis(f)) == 2)
+    {
       litestl::util::Vector<Point> pts;
       select_face_samples<C>(fp.view(), *ev, pts);
       for (const Point &p : pts) {

@@ -170,6 +170,7 @@ void test_switches()
     UT_CHECK(std::fabs(sw - 30) < 1e-9);
     /* pinned exactly, from both sides, and g jumps from fill to cut */
     UT_CHECK(fit.d.eval(sw, 0, Side::Below) == 0 && fit.d.eval(sw, 0, Side::Above) == 0);
+    UT_CHECK(fit.work.end_pieces == 0);
     UT_CHECK(fit.g.eval(sw, 0, Side::Below) == -1 / p.fill_run && fit.g.eval(sw, 0, Side::Above) == 1 / p.cut_run);
     for (int i = 1; i < fit.d.pieces.size(); i++) {
       UT_CHECK(fit.d.continuity_at(i) >= 0);
@@ -285,6 +286,7 @@ void test_certified(double tol, double fit_fraction, int want_rounds, const Pin 
     }
     UT_CHECK(zero_fails > 0);
     UT_CHECK(want_rounds == 1 ? out.rounds == 1 : out.rounds > 1);
+    UT_CHECK(fit.work.end_pieces == 0); /* every switch ends exactly at 0 (zero_end) */
     if (pin) {
       /* the fit is deterministic: these move only with the algorithm */
       const Pin &q = pin[side > 0 ? 0 : 1];
@@ -304,7 +306,7 @@ int main()
   test_planar();
   test_failures();
   test_switches();
-  const Pin coarse[2] = {{31, 31, 0}, {31, 31, 0}}, fine[2] = {{84, 84, 53}, {91, 91, 60}};
+  const Pin coarse[2] = {{32, 32, 0}, {32, 32, 0}}, fine[2] = {{84, 84, 52}, {91, 91, 59}};
   test_certified(0x1p-6, 0.25, 1, coarse);
   test_certified(0x1p-14, 0.25, 1, fine);
   test_certified(0x1p-14, 4.0, 2);
