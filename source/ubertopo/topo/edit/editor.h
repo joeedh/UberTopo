@@ -161,6 +161,15 @@ public:
   {
     return journal_ ? journal_->top_id() : 0;
   }
+  /** Whether something wrote the complex outside the editor since the journal
+   * last matched it: the next begin, undo, redo or collect will clear the
+   * journal. Meaningful with no transaction open (an open one's own writes
+   * move the version too). A depth-0 rollback over an outside write leaves it
+   * true (plan 2026-11-29-delegated-undo §3.4). */
+  bool journal_stale() const
+  {
+    return journal_ && k_.version() != journal_->expected_version_;
+  }
 
   /* ---- primitives (P3a) ---- */
   EditCode make_vertex(const Point &p, ident::PersistentId id, VertRef *out = nullptr);

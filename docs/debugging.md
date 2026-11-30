@@ -1102,3 +1102,15 @@ Entry format:
 - **Fix / technique:** build the tree at the current commit first, or configure a fresh one,
   before linking anything against it. A crash before the first line of output, in code that
   hasn't run yet, points to a layout mismatch rather than a logic bug.
+
+## Adding a column to a complex clears its undo history
+
+- **Symptom:** a test added a user column (`group.ensure<Column<int32_t>>("tag")`) to a
+  complex that already had an editor. The next `undo()` returned `NothingToUndo`, and
+  `txn_bytes` of earlier transactions read 0.
+- **Cause:** adding a column changes the complex's version outside the editor. The editor
+  counts that as an outside write (delegated-undo plan, S1), so its next `begin` cleared
+  the journal.
+- **Fix / technique:** add columns before the editor runs, or through the editor. When a
+  journal empties unexpectedly, check `Editor::journal_stale()` right after each step to
+  find the write that moved the version.

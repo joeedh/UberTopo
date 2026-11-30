@@ -2,7 +2,7 @@
 
 - **Status:** draft v4, after three fresh-context reviews (§9). S0–S2 are implemented and on
   master (§10). v4 applies review 3 to §3.3–§3.7, §5 and §8. The owner decided OQ-3
-  and OQ-7 on 2026-11-29 (§8). S3 waits only on the prerequisites in §11.
+  and OQ-7 on 2026-11-29 (§8). S3 is implemented (§10); S4 is next.
 - **Date:** 2026-11-29.
 - **Owner decision (2026-11-29):** use delegation. coredcc's history owns the order of
   undo, and each UberTopo editor keeps its own journal. A coredcc command holds handles to
@@ -748,7 +748,58 @@ linked against a fresh build; no tracked file touched.
 - **Found while testing:** inside a TS slot, the `ctx` argument is the slot's, not the
   session's, so the test app's `hostOf(ctx)` fails there. The test uses the session's.
 
-## 11. What blocks S3
+### S3 (2026-11-29)
+
+- **Prerequisites (§11), first commit:**
+  - `Journal::track_releases(bool)`, off by default; `truncated_ids()` for the ownership
+    invariant. The adapter's journal cell turns it on.
+  - `txn_bytes_of` skips a pool entry whose ref is the same in a captured element and in
+    that element's live row, and, for a barrier, one the live complex holds. Old and new
+    refs of a changed element both still count. Test: an attribute edit on an edge with a
+    curve costs the same as one on an edge without; a mutant without the skip fails it.
+  - The large-surface bench is not written yet. It belongs with S4's budget tests.
+- **New code, `source/ubertopo/dcc/`:**
+  - `complex_block.h`: `JournalCell<C>`, `ComplexBlock<C>` (the complex, the strong
+    reference to its cell, and the editor; non-copyable and non-movable),
+    `ComplexProvider<C>` (`data`, `forEachRef`, `destroy`, `byteSize`),
+    `register_complex_type<C>` (registers the `ubertopo` client too, which
+    `BlockTypeRegistry::add` requires), `create_complex_block`, `complex_bytes`.
+  - `edit_command.h`: `EditSession<C>` (`txn(label, fn)`, `rebuild_regions()`,
+    `compact()`, each recording `{generation now, id}`) and the CRTP base
+    `EditCommand<C, Self>`, with the slots bound by `UBERTOPO_BIND_EDIT_COMMAND`. A
+    concrete command supplies `kLabel`, `target(ctx)` (usually `block_input`, the
+    `block` pointer input as coredcc's block commands read it) and `edit(session, ctx)`.
+  - `Editor::journal_stale()`.
+- **Where the code differs from §3.3:**
+  - **`collect_next` is set on every `Dropped` or `Cleared` release,** not only on one
+    that dropped a transaction rooting pool entries. The journal doesn't expose a
+    transaction's refs by id, and an extra collect costs only time.
+  - **The collect threshold** is `JournalCell::collect_threshold`, 256 slots of
+    `PoolStore::taken_since_collect()`.
+  - **A `journal_stale()` found by undo or redo pass 1** counts as a refusal: the
+    adapter clears the journal at once, rather than leaving it to the editor.
+  - **`duplicate` is not written yet.** OQ-3 includes it, but only S4's duplicate step
+    uses it, so it comes with S4.
+  - **Reading the generation at commit** (finding 5) is in the code, but no S3 test can
+    clear the journal between exec and commit: that needs a drag (S4).
+- **Tests:** `source/ubertopo/tests/dcc/test_dcc_commands.cc`, nine cases against the v4
+  oracle: object moves interleaved with edits on two complexes; an uncommanded
+  `rebuild_regions`; an outside write; `clear()`, `NoUndo` alone and above an edit, and
+  a tiny budget evicting a three-transaction record; eviction of the last edit by a
+  move, then an edit; a record evicted while its block is deleted, then the block
+  restored; redo truncation of a deleted and restored block's records; a composite
+  failing after its EditCommand sub; an exec failing after two commits; nesting.
+- **Mutants, each caught:** releases newest first (4 failed checks); no `last_issued`
+  reset (3); a failed exec keeping its commits (3); no top check (3).
+- **Found while testing:** adding a column to a complex counts as an outside write, so a
+  test must add its columns before the editor runs (`docs/debugging.md`).
+
+## 11. What blocks S4 (was: what blocks S3)
+
+- **For S4, from S3:** `duplicate` on the provider (OQ-3), the large-surface bench before
+  the budget tests, and a test that reads the generation at commit (a clear during a
+  drag). Nothing blocks S4 from starting.
+- The S3 record, kept below:
 
 - ~~The two coredcc branches~~: done. Both are merged (coredcc PRs #1 and #2, master
   `bd28734`). With `UBERTOPO_COREDCC_DIR` at the default `../coredcc` on that commit, the

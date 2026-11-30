@@ -145,4 +145,5 @@ target_include_directories(bench_bvh_update PRIVATE ${PROJECT_SOURCE_DIR}/source
 # dcc/: built only with UBERTOPO_COREDCC.
 if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_build.cc ubertopo_dcc)
+  ut_test(dcc/test_dcc_commands.cc ubertopo_dcc)
 endif()
