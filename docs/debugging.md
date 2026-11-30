@@ -944,3 +944,44 @@ Entry format:
   - Together these brought the bound to 0.39 m, five times the gap seen.
   - To find this class of problem, print each term of a bound on the worst case. A
     test that only checks that a bound holds will never flag one that is too loose.
+
+## A root finder reports every simple root as a grazing contact
+
+- **Symptom:** `daylight_root` returned `Tangent` on planar terrain, where every root is
+  simple and |f′| is about 0.43.
+- **Cause:** root isolation excludes an interval when |f(a)| + |f(b)| > L·(b − a), with L
+  a Lipschitz bound. For an interval that ends just before a simple root, the sum is
+  about |f′|·(b − a), and L is only a little larger than |f′|. So no interval next to the
+  root can be excluded, and bisection reaches a leaf with no sign change. The first
+  version reported that leaf as a tangent.
+- **Fix / technique:** an unresolved leaf counts as a grazing contact only if no
+  bracketed root follows within a few leaf widths. Leaves next to a simple root lie
+  within about (L/|f′|)·leaf of it. Keep the `|f′| ≥ min_slope_gap` test at the root for
+  near-tangents that do change sign.
+
+## A pinned end makes the fit fail however finely it is refined
+
+- **Symptom:** `build_daylight` at tol 2⁻¹⁴ could not certify the edge ending at a
+  cut/fill switch. Each round halved every fit piece under that edge, and after 8 rounds
+  the ground side still returned +inf.
+- **Cause:** to make d exactly 0 at the switch, the last Hermite piece was made to end
+  at 0 at s* − λ, and a power-of-two piece of length λ followed. With λ ≈ 2⁻¹⁰ m, the
+  true d at s* − λ is |d′|·λ ≈ 10⁻⁴, so the fit was off by more than tol there. No amount
+  of halving moves that point.
+- **Fix / technique:**
+  - Take λ a few ulps of the station (2⁻⁴⁸ of its magnitude), with s* − λ checked to be
+    exact. The error |d′|·λ is then negligible.
+  - When refinement doesn't converge, print each round's failing edges and their
+    bounds. A failure that never moves comes from a construction step, not from the
+    fit's resolution.
+
+## A test exits with 0xC0000409 and prints nothing
+
+- **Symptom:** a test binary died with exit code -1073740791 (0xC0000409; Git Bash
+  reports 127 or 139). It printed no stdout, though earlier tests had printed.
+- **Cause:** `std::frexp(x, nullptr)`. The MSVC CRT validates the exponent pointer, and
+  its invalid-parameter handler fails fast. That loses buffered stdout, and no assertion
+  message is printed.
+- **Fix / technique:** pass a real `int *`. To find such a crash, print progress markers
+  to stderr (unbuffered). Remember that 0xC0000409 also covers CRT parameter checks,
+  not only stack-buffer overruns.

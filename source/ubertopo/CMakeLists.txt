@@ -26,6 +26,8 @@ add_library(ubertopo_curves STATIC
   curves/polyline.cc
   curves/road.cc
   curves/heightfield.cc
+  curves/daylight.cc
+  curves/deviation.cc
   curves/drape.cc
   curves/slope.cc
   curves/approx.cc

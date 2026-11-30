@@ -12,7 +12,8 @@
  *     heightfield, SurfaceGap: each vertex against H at its xy;
  *  4. PcurveDeviation: the edge against S(pcurve) along its whole range,
  *     structurally where the kind says so (road3 borders, the slope3 hinge,
- *     a drape3 on the face's own heightfield), else by a second-order bound;
+ *     a drape3 on the face's own heightfield), else by a second-order bound
+ *     (curves::deviation_bound, which the daylight fit calls too);
  *     on a heightfield the failure is SurfaceGap, on the edge;
  *  5. SurfaceOrientation: Reversed against the surface normal.
  *
@@ -44,10 +45,8 @@ using curves::Vec;
 
 namespace {
 
-constexpr double kSqrt3Up = 1.7320508075688774; /* > sqrt(3) */
-constexpr double kSlack = 0x1p-49;              /* the distance's own rounding (as on_carrier) */
-constexpr int kMaxSubranges = 1 << 12;          /* per coedge (§4.2) */
-constexpr int kMaxLinkPieces = 1 << 8;          /* per coedge and link */
+using curves::kSqrt3Up;
+constexpr int kMaxLinkPieces = 1 << 8; /* per coedge and link */
 
 double norm3(const Vec<3> &v)
 {
@@ -56,12 +55,7 @@ double norm3(const Vec<3> &v)
 
 bool within(double d, double tol)
 {
-  return std::isfinite(d) && d * (1 - kSlack) <= tol * (1 + kSlack);
-}
-
-CSide flip(CSide s)
-{
-  return s == CSide::Above ? CSide::Below : CSide::Above;
+  return curves::within_tol(d, tol);
 }
 
 /* one coedge of a surfaced face, its kind and range checked */
@@ -84,7 +78,7 @@ struct PRec {
   /* the side of u that the side of lambda maps to */
   CSide u_side(CSide s) const
   {
-    return pc.segment && pc.segment->p[2] < pc.segment->p[0] ? flip(s) : s;
+    return pc.u_side(s);
   }
 };
 
@@ -116,33 +110,6 @@ template <geom::CoordType C> struct FaceCheck {
   ValidationReport &rep;
   const attr::PoolStore &st;
   double curve_tol;
-
-  /* the edge's point at lambda: its carrier, or the chord from vs[0] to vs[1] */
-  Vec<3> edge_point(const PRec &r, double lam, CSide side) const
-  {
-    if (r.curved) {
-      Vec<3> x;
-      r.carrier->eval(lam, 0, &x, side);
-      return x;
-    }
-    const auto vs = k.edge_verts(r.e);
-    const auto p0 = geom::to_double3<C>(k.pos(vs[0])), p1 = geom::to_double3<C>(k.pos(vs[1]));
-    return Vec<3>(p0[0] + lam * (p1[0] - p0[0]), p0[1] + lam * (p1[1] - p0[1]), p0[2] + lam * (p1[2] - p0[2]));
-  }
-  /* the error of edge_point */
-  double edge_error(const PRec &r) const
-  {
-    if (r.curved) {
-      return r.carrier->eval_error();
-    }
-    const auto vs = k.edge_verts(r.e);
-    const auto p0 = geom::to_double3<C>(k.pos(vs[0])), p1 = geom::to_double3<C>(k.pos(vs[1]));
-    double m = 0;
-    for (int i = 0; i < 3; i++) {
-      m = std::max(m, std::fabs(p0[i]) + std::fabs(p1[i]));
-    }
-    return curves::up(kSqrt3Up * curves::gamma_n(4) * m);
-  }
 
   /* 1. kinds and ranges; false if the face can't be checked further */
   bool gather(FaceRef f, const curves::SurfaceEval &ev, const curves::SurfaceKindOps &ops, std::vector<PRec> &out)
@@ -376,109 +343,19 @@ template <geom::CoordType C> struct FaceCheck {
    * its ends plus (b - a)^2 / 8 M2, bisected up to kMaxSubranges */
   bool deviation_ok(const PRec &r, const curves::SurfaceEval &ev, int link) const
   {
-    const double lo = r.lo(), hi = r.hi();
-    /* cuts: the carrier's, the pcurve's and the surface's special parameters */
-    std::vector<double> cuts = {lo, hi};
-    util::Vector<curves::SpecialParam> sp;
-    if (r.curved) {
-      r.carrier->special_params(lo, hi, sp);
-    }
-    r.pc.eval->special_params(lo, hi, sp);
-    bool mapped = false; /* a surface break mapped through a slanted segment2 */
-    {
-      util::Vector<curves::SpecialParam> su;
-      if (r.pc.graph) {
-        ev.special_u(lo, hi, su);
-        for (const curves::SpecialParam &x : su) {
-          sp.append(x);
-        }
-      }
-      else if (r.pc.segment && r.pc.segment->p[2] != r.pc.segment->p[0]) {
-        const double u0 = r.pc.segment->p[0], u1 = r.pc.segment->p[2];
-        ev.special_u(std::min(u0, u1), std::max(u0, u1), su);
-        for (const curves::SpecialParam &x : su) {
-          sp.append({(x.t - u0) / (u1 - u0), x.continuity});
-          mapped = true;
-        }
-      }
-    }
-    for (const curves::SpecialParam &x : sp) {
-      if (x.t > lo && x.t < hi) {
-        cuts.push_back(x.t);
-      }
-    }
-    std::sort(cuts.begin(), cuts.end());
-    cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
-
-    const double cerr = edge_error(r), se0 = ev.eval_error();
     double tol = curve_tol + k.edges.template get<".e.tol">()[r.e.i];
-    if (!r.curved) {
+    curves::DeviationEdge de;
+    if (r.curved) {
+      de.carrier = r.carrier.get();
+    }
+    else {
       const auto vs = k.edge_verts(r.e);
+      const auto p0 = geom::to_double3<C>(k.pos(vs[0])), p1 = geom::to_double3<C>(k.pos(vs[1]));
+      de.p0 = Vec<3>(p0[0], p0[1], p0[2]);
+      de.p1 = Vec<3>(p1[0], p1[1], p1[2]);
       tol += kSqrt3Up * std::max(rounding_of<C>(k.pos(vs[0])), rounding_of<C>(k.pos(vs[1])));
     }
-    auto dev = [&](double lam, CSide side) {
-      double u, v;
-      pcurve_at(r, lam, side, u, v);
-      Vec<3> s;
-      ev.eval_piece(u, v, 0, &s, link, r.u_side(side));
-      const Vec<3> x = edge_point(r, lam, side);
-      const double dx = x[0] - s[0], dy = x[1] - s[1], dz = x[2] - s[2];
-      return std::sqrt(dx * dx + dy * dy + dz * dz);
-    };
-    std::vector<std::pair<double, double>> todo;
-    for (size_t i = 0; i + 1 < cuts.size(); i++) {
-      todo.push_back({cuts[i], cuts[i + 1]});
-    }
-    int n = int(todo.size());
-    while (!todo.empty()) {
-      const auto [a, b] = todo.back();
-      todo.pop_back();
-      const double da = dev(a, CSide::Above), db = dev(b, CSide::Below);
-      if (!std::isfinite(da) || !std::isfinite(db)) {
-        return false;
-      }
-      const PcurveComponents cp = r.pc.components(a, b);
-      const double Ms = ev.deriv_bound_piece(cp.box, 1, 0, link), Mt = ev.deriv_bound_piece(cp.box, 0, 1, link);
-      const double Mss = ev.deriv_bound_piece(cp.box, 2, 0, link), Mst = ev.deriv_bound_piece(cp.box, 1, 1, link);
-      const double Mtt = ev.deriv_bound_piece(cp.box, 0, 2, link);
-      /* (S o gamma)'' = S_ss u'^2 + 2 S_st u'v' + S_tt v'^2 + S_s u'' + S_t v'' */
-      double sg2 = 0;
-      auto acc = [&](double m, double w) {
-        if (w != 0) {
-          sg2 += m * w; /* an infinite m with a zero weight adds nothing */
-        }
-      };
-      acc(Mss, cp.U1 * cp.U1);
-      acc(2 * Mst, cp.U1 * cp.V1);
-      acc(Mtt, cp.V1 * cp.V1);
-      acc(Ms, cp.U2);
-      acc(Mt, cp.V2);
-      const double c2 = r.curved ? r.carrier->deriv_bound(a, b, 2) : 0.0;
-      const double M2 = curves::up(curves::up(c2 + sg2) * (1 + curves::gamma_n(8)));
-      double err = cerr + se0 + weighted(curves::up(Ms + Mt), r.pc.pe);
-      if (mapped) {
-        /* a cut at a mapped surface break misses it by a few ulps of lambda */
-        err += curves::up(8 * curves::kUnit * (Ms * cp.U1 + Mt * cp.V1));
-      }
-      err = curves::up(err * (1 + curves::gamma_n(4)));
-      const double ends = std::max(da, db);
-      if (!within(ends - err, tol)) {
-        return false; /* definite: an end is off by more than the tolerance */
-      }
-      const double h = b - a;
-      const double bound = curves::up(ends + err + curves::up(h * h * 0.125) * M2);
-      if (within(bound, tol)) {
-        continue;
-      }
-      if (n >= kMaxSubranges || !(a < b) || !(a + 0.5 * h > a && a + 0.5 * h < b)) {
-        return false; /* inconclusive within the cap */
-      }
-      const double mid = a + 0.5 * h;
-      todo.push_back({a, mid});
-      todo.push_back({mid, b});
-      n++;
-    }
-    return true;
+    return std::isfinite(curves::deviation_bound(de, r.pc, ev, link, r.lo(), r.hi(), tol));
   }
 
   /* 5. Reversed against the sign of (S_u x S_v) along the face's axis */

@@ -978,3 +978,50 @@ recorded beside the new ones.
     - CDT free points (Euler count, area, independence of insertion order);
     - the gap bound at random points of every triangle;
     - the editor's dirtying, and the BVH going stale and rebuilding.
+
+### W4 (2026-11-29)
+
+- **The certifier is shared** (`curves/deviation.h`):
+  - `deviation_bound(edge, pcurve, surface, piece, lo, hi, tol)` is the validator's
+    PcurveDeviation loop. It returns the largest accepted subrange bound, or +inf.
+  - `PcurveComponents`, the pcurve geometry (`PcurveGeom`, which was `CoedgePcurve`) and
+    `XYOfCurve` moved to curves/. `topo/coedge_pcurve.h` keeps aliases and
+    `coedge_pcurve`.
+  - The validator's results are unchanged: the suite and its goldens pass as they were.
+- **The fit** (`curves/daylight.h`):
+  - `fit_daylight` and `refit_daylight` follow §4, with `daylight_root` and
+    `daylight_delta` as white boxes.
+  - Root isolation reports a grazing contact only for an unresolved leaf that no root
+    follows closely (`docs/debugging.md`).
+  - Pieces are chained: each starts at the value its predecessor ends at, as
+    `Fn1D::eval` computes it, so d has no provable jump.
+  - A run that ends at a switch ends at 0 exactly, through a last piece of
+    power-of-two length λ, a few ulps of the station. With the switch a break of both d
+    and g, g·d's product pieces end at 0 exactly too.
+  - `fit_fraction` (default 1/4) is the sampled check's share of tol.
+- **Deviations from §4:**
+  - **One carrier per side,** over the whole domain, not one per run. d is C0 through the
+    switches (0 there), so `b_o`, `Z_o` and the carrier are continuous, and a station list
+    that includes the switches cuts every edge at them. This means one `offset2`,
+    `alignment3` and `graph2` per side.
+  - **Certification bounds sit just under tol.** `deviation_bound` subdivides only until
+    each subrange's bound is within tol, so the result, and the `.e.tol` written from
+    it, is close to tol even where the true gap is much smaller. Seen/bound runs
+    0.03–0.9 in the tests.
+- **`build_daylight`** (`curves/daylight_build.h`):
+  - interns the slope3 (once), the border, the carrier, its graph2 and the cross
+    segment2s (NONE at a pinch);
+  - certifies each daylight edge on both surfaces, halves the fit pieces under a
+    failing edge, and refits, for up to 8 rounds;
+  - writes `.e.tol` = min(pow2_up(bound), tol);
+  - refuses stations that don't include every switch.
+- **Tests:** `test_curves_daylight` covers:
+  - planar closed forms (fill on both sides, and cut);
+  - NoRoot, Tangent and OffGrid;
+  - a switch: found, pinned exactly, g jumping, the build accepting the border, and a
+    station list without the switch refused;
+  - ShortRun;
+  - on a curved road over rolling terrain at three settings, the certified `.e.tol`
+    against dense samples on both surfaces, `.e.tol` = 0 failing on the slope side for
+    every edge (D6), and a forced refinement converging in 3 rounds;
+  - pinned work counters for two cases.
