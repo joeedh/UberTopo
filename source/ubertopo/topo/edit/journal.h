@@ -192,7 +192,7 @@ public:
         continue;
       }
       misses_ += current ? 0 : 1;
-      for (size_t k = 0; k < i; k++) {
+      for (size_t k = 0; k < i && tracks_; k++) {
         truncated_.push_back(undone_[k].id);
       }
       undone_.erase(undone_.begin(), undone_.begin() + ptrdiff_t(i + 1));
@@ -214,6 +214,23 @@ public:
   uint64_t release_misses() const
   {
     return misses_;
+  }
+  /** Whether the journal remembers the ids it drops by itself (a truncated
+   * redo stack, and the undone transactions a release takes with it), so
+   * that their later releases are skips rather than misses. Off by default:
+   * a journal nobody releases from would keep 8 bytes per id for ever. The
+   * coredcc adapter turns it on. Turning it off forgets the ids. */
+  void track_releases(bool on)
+  {
+    tracks_ = on;
+    if (!on) {
+      truncated_.clear();
+    }
+  }
+  /** The ids remembered for track_releases, in drop order. */
+  const std::vector<uint64_t> &truncated_ids() const
+  {
+    return truncated_;
   }
 
   /** IDs derived from @p id by the applied transactions (direct children). */
@@ -261,8 +278,8 @@ private:
    * until they are released, so those releases are skips, not misses. */
   void truncate_redo()
   {
-    for (const Txn<C> &t : undone_) {
-      truncated_.push_back(t.id);
+    for (size_t i = 0; i < undone_.size() && tracks_; i++) {
+      truncated_.push_back(undone_[i].id);
     }
     undone_.clear();
   }
@@ -272,9 +289,10 @@ private:
   /* complex version after the last commit / undo / redo through the journal */
   uint64_t expected_version_ = 0;
   uint64_t generation_ = next_journal_id();
-  /* ids truncate_redo dropped that nobody has released yet: 8 bytes each,
-   * until a release or clear(). A journal nobody releases from keeps them. */
+  /* with tracks_: ids the journal dropped by itself that nobody has released
+   * yet, 8 bytes each until a release or clear() */
   std::vector<uint64_t> truncated_;
+  bool tracks_ = false;
   uint64_t misses_ = 0;
 };
 

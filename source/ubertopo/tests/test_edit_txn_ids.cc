@@ -181,6 +181,7 @@ template <geom::CoordType C> void test_release()
   UT_CHECK(fx.box());
   Editor<C> ed(fx.k, &fx.j);
   Journal<C> &j = fx.j;
+  j.track_releases(true);
 
   /* at the bottom: exactly that one */
   uint64_t g = j.generation();
@@ -239,6 +240,36 @@ template <geom::CoordType C> void test_release()
   UT_CHECK(j.release(next_journal_id(), 1) == ReleaseResult::Miss && j.release_misses() == 3);
   UT_CHECK(j.release(g - 1, a) == ReleaseResult::Dropped && j.release_misses() == 4);
   UT_CHECK(j.undo_count() == 1 && j.top_id() == c);
+}
+
+/* without track_releases (a journal outside coredcc) nothing is remembered,
+ * and a release of a dropped id is a miss */
+template <geom::CoordType C> void test_release_untracked()
+{
+  Fixture<C> fx;
+  UT_CHECK(fx.box());
+  Editor<C> ed(fx.k, &fx.j);
+  Journal<C> &j = fx.j;
+  const uint64_t g = j.generation();
+  for (int i = 0; i < 50; i++) {
+    add_vertex(ed, uint64_t(100 + i));
+    EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  }
+  const uint64_t a = add_vertex(ed, 200), b = add_vertex(ed, 201), c = add_vertex(ed, 202);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(j.release(g, b) == ReleaseResult::Dropped && j.redo_count() == 0);
+  UT_CHECK(j.truncated_ids().empty());
+  UT_CHECK(j.release(g, c) == ReleaseResult::Miss && j.release_misses() == 1);
+
+  /* turned on, then off: forgotten */
+  j.track_releases(true);
+  add_vertex(ed, 203);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  add_vertex(ed, 204);
+  UT_CHECK(j.truncated_ids().size() == 1);
+  j.track_releases(false);
+  UT_CHECK(j.truncated_ids().empty() && j.undo_count() == 2 && j.txn(0).id == a);
 }
 
 /* ---- an outside write while a transaction is open (review 2's E1, reversed) ---- */
@@ -331,6 +362,8 @@ template <geom::CoordType C> void test_txn_bytes()
 {
   Fixture<C> fx;
   UT_CHECK(fx.box({0, 0, 0}, {256, 256, 256}));
+  /* before the editor runs: adding a column is a write from outside */
+  fx.k.edges.group().template ensure<litestl::attr::Column<int32_t>>("tag");
   Editor<C> ed(fx.k, &fx.j);
 
   /* a log transaction */
@@ -373,6 +406,28 @@ template <geom::CoordType C> void test_txn_bytes()
   const Txn<C> &tc = fx.j.txn(fx.j.undo_count() - 1);
   UT_CHECK(tc.id == id && fx.j.txn_bytes(id) >= container_bytes(tc) + arc_bytes);
 
+  /* an edit that captures the edge's row but keeps its curve doesn't charge
+   * the curve: the same as the edit on an edge without one */
+  {
+    const uint32_t ci = uint32_t(fx.k.edges.group().index_of("tag"));
+    const int32_t one = 1;
+    uint8_t b4[sizeof(int32_t)];
+    memcpy(b4, &one, sizeof(one));
+    const EdgeRef plain = fx.edge_between({0, 0, 0}, {0, 256, 0});
+    uint64_t on_curved = 0, on_plain = 0;
+    EXPECT_EDIT(ed, ed.begin("t"), EditCode::Ok);
+    EXPECT_EDIT(ed, ed.set_attr(Grp::Edges, e.i, ci, b4), EditCode::Ok);
+    EXPECT_EDIT(ed, ed.commit(&on_curved), EditCode::Ok);
+    EXPECT_EDIT(ed, ed.begin("t"), EditCode::Ok);
+    EXPECT_EDIT(ed, ed.set_attr(Grp::Edges, plain.i, ci, b4), EditCode::Ok);
+    EXPECT_EDIT(ed, ed.commit(&on_plain), EditCode::Ok);
+    UT_CHECK(on_curved != 0 && on_plain != 0);
+    UT_CHECK(fx.j.txn_bytes(on_curved) == fx.j.txn_bytes(on_plain));
+    for (int i = 0; i < 2; i++) {
+      EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+    }
+  }
+
   /* undone, then redone: the bound stays */
   const uint64_t before = fx.j.txn_bytes(id);
   EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
@@ -395,6 +450,7 @@ int main()
   test_expect<geom::Lattice>();
   test_release<double>();
   test_release<geom::Lattice>();
+  test_release_untracked<double>();
   test_rollback_over_outside_write<double>();
   test_rollback_over_outside_write<geom::Lattice>();
   test_txn_bytes<double>();

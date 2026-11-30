@@ -1005,12 +1005,66 @@ template <geom::CoordType C> uint64_t Editor<C>::txn_bytes_of(Txn<C> &t) const
   if (t.snapshot) {
     n += edit_detail::snapshot_bytes(*t.snapshot);
   }
-  /* every pool entry the transaction roots, at full size, with the entries
-   * it reaches; one rooted by several transactions counts in each */
+  /* the pool entries the transaction holds that the live complex at commit
+   * doesn't hold in the same place, at full size, with the entries they reach.
+   * A ref that is the same in a captured element and in that element's live
+   * row is held by the complex already (a face edit on a big surface would
+   * otherwise charge the surface); so is a barrier snapshot's ref that the
+   * live complex holds. Old and new refs of a changed element both count:
+   * one is held only by the journal while applied, the other while undone.
+   * An entry rooted by several transactions still counts in each. */
+  using Key = uint64_t;
+  auto key_of = [](PoolRef r) { return (Key(r.pool) << 32) | r.slot; };
+  std::unordered_set<Key> same;
+  {
+    std::unordered_set<Key> cap, live;
+    struct Into final : litestl::attr::RefVisitor {
+      std::unordered_set<Key> &out;
+      explicit Into(std::unordered_set<Key> &o) : out(o) {}
+      void visit(PoolRef r, uint64_t) override
+      {
+        if (!r.none()) {
+          out.insert((Key(r.pool) << 32) | r.slot);
+        }
+      }
+    };
+    Into to_cap(cap), to_live(live);
+    std::vector<uint8_t> buf;
+    for (const RowCapture &rc : t.log.rows) {
+      for (const RefCol &r : t.ref_cols[rc.g]) {
+        const litestl::attr::ColumnBase *col = group_of(k_, Grp(rc.g)).find_any(r.name);
+        if (!col || &col->type() != r.type || rc.row >= col->size()) {
+          continue;
+        }
+        cap.clear();
+        live.clear();
+        col->visit_elem_refs(t.log.bytes.data() + rc.off + r.offset, to_cap);
+        buf.resize(col->elem_size());
+        col->get_bytes(rc.row, buf.data());
+        col->visit_elem_refs(buf.data(), to_live);
+        for (Key x : cap) {
+          if (live.count(x)) {
+            same.insert(x);
+          }
+        }
+      }
+    }
+    if (t.snapshot) {
+      Into to_same(same);
+      for (uint32_t gi = 0; gi < kGroupCount; gi++) {
+        const litestl::attr::AttrGroup &g = group_of(k_, Grp(gi));
+        for (uint32_t c = 0; c < g.column_count(); c++) {
+          if (g.column(c).holds_refs()) {
+            g.column(c).visit_refs(to_same);
+          }
+        }
+      }
+    }
+  }
   std::unordered_set<uint64_t> seen;
   std::vector<PoolRef> todo;
   auto add = [&](PoolRef r) {
-    if (!r.none() && seen.insert((uint64_t(r.pool) << 32) | r.slot).second) {
+    if (!r.none() && !same.count(key_of(r)) && seen.insert(key_of(r)).second) {
       todo.push_back(r);
     }
   };
