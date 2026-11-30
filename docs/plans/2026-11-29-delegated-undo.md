@@ -367,10 +367,15 @@ The command has four states: Open, Committed, Undone, and Poisoned.
 
 ## 4. Prerequisite: building UberTopo against coredcc (S0)
 
-- **Optional target.** `ubertopo_dcc` is built only with `UBERTOPO_COREDCC=ON` and a path to
-  a coredcc checkout (`UBERTOPO_COREDCC_DIR`, by default the sibling `../coredcc`). As a
+- **Optional target.** `ubertopo_dcc` is built only with `UBERTOPO_COREDCC=ON`. As a
   subproject, coredcc needs `COREDCC_BUILD_TESTS=ON` for its tests, which
-  `UBERTOPO_COREDCC_TESTS=ON` sets. Where coredcc finally lives is OQ-4.
+  `UBERTOPO_COREDCC_TESTS=ON` sets.
+- **Where coredcc comes from (OQ-4, decided 2026-11-30).** `UBERTOPO_COREDCC_DIR` names a
+  checkout to build against; our local caches set it to the peer `../coredcc`. Left empty,
+  CMake clones `UBERTOPO_COREDCC_REPO` at `UBERTOPO_COREDCC_TAG` with FetchContent, without
+  coredcc's own litestl submodule. The tag is the coredcc commit UberTopo is tested
+  against; move it when UberTopo needs a newer coredcc. (S0 defaulted the directory to
+  `../coredcc`.)
 - **Include roots (required).**
   - When a host supplies litestl, coredcc sets `SYSTEM ON` on the litestl targets
     (`coredcc/CMakeLists.txt:72-77`).
@@ -473,7 +478,10 @@ The v1 and v2 claims, with their results, are in §9. v3 relies on these:
     ChangeBus notice after every exec, undo and redo (`library.h:238-246`), and
     `face_bvh()` flushes editor caches while `Spatial` slots may not change anything
     (`capabilities.h:131`). Its own stage after S4.
-- **OQ-4:** where coredcc lives in UberTopo's tree after the spike.
+- **OQ-4 (decided 2026-11-30):** where coredcc lives. Projects combine coredcc and UberTopo
+  themselves, but UberTopo needs coredcc for its own development and tests. So UberTopo
+  takes a configured checkout (`UBERTOPO_COREDCC_DIR`), or else clones a pinned commit
+  (§4).
 - **OQ-5:** whether `finishInteractive` should also exist for non-interactive commands, as a
   general "about to be pushed" hook.
 - **OQ-7 (decided 2026-11-29: the journal cell):** releases for a block that isn't Live
@@ -885,9 +893,9 @@ linked against a fresh build; no tracked file touched.
 
 ## 11. What's next (was: what blocks S4)
 
-- S0–S4 are done. Still open: OQ-2 (a coredcc barrier after a journal clear), OQ-4 (where
-  coredcc lives), OQ-5 (refuse `finishInteractive` outside Interactive commands), and the
-  `Spatial` stage (OQ-3).
+- S0–S4 are done. Still open: OQ-2 (a coredcc barrier after a journal clear), OQ-5 (refuse
+  `finishInteractive` outside Interactive commands), and the `Spatial` stage (OQ-3). OQ-4
+  is decided (§4). OQ-6 goes to `2026-11-30-datapath-undo.md`.
 - The earlier records, kept below:
 
 - **For S4, from S3:** ~~`duplicate` on the provider (OQ-3), the large-surface bench before

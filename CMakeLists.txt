@@ -50,13 +50,39 @@ add_subdirectory(source/litestl)
 # UberTopo's flags above apply to coredcc too. COREDCC_LITESTL_SYSTEM must be OFF:
 # litestl's targets export source/, and SYSTEM on them would hide warnings in every
 # UberTopo header.
-option(UBERTOPO_COREDCC "Build ubertopo_dcc against a coredcc checkout" OFF)
-set(UBERTOPO_COREDCC_DIR "${PROJECT_SOURCE_DIR}/../coredcc" CACHE PATH "coredcc checkout")
+#
+# Where coredcc comes from (OQ-4): UBERTOPO_COREDCC_DIR names a checkout to build
+# against (a peer ../coredcc while developing both). Left empty, CMake clones
+# UBERTOPO_COREDCC_REPO at UBERTOPO_COREDCC_TAG, the commit UberTopo is tested
+# against; move the tag when UberTopo needs a newer coredcc. coredcc's own litestl
+# submodule isn't cloned: UberTopo supplies litestl.
+option(UBERTOPO_COREDCC "Build ubertopo_dcc and its tests against coredcc" OFF)
+set(UBERTOPO_COREDCC_DIR "" CACHE PATH
+    "A coredcc checkout to build against; empty clones UBERTOPO_COREDCC_REPO at UBERTOPO_COREDCC_TAG")
+set(UBERTOPO_COREDCC_REPO "https://github.com/joeedh/coredcc.git" CACHE STRING "coredcc's git repository")
+set(UBERTOPO_COREDCC_TAG "a888090828697fe86111038c212a45b4d559b6db" CACHE STRING
+    "The coredcc commit to clone when UBERTOPO_COREDCC_DIR is empty")
 option(UBERTOPO_COREDCC_TESTS "Also build and register coredcc's own tests" OFF)
 if (UBERTOPO_COREDCC)
   set(COREDCC_LITESTL_SYSTEM OFF CACHE BOOL "" FORCE)
   set(COREDCC_BUILD_TESTS ${UBERTOPO_COREDCC_TESTS} CACHE BOOL "" FORCE)
-  add_subdirectory(${UBERTOPO_COREDCC_DIR} ${CMAKE_BINARY_DIR}/coredcc)
+  if (UBERTOPO_COREDCC_DIR)
+    # a relative path is from UberTopo's source directory
+    get_filename_component(_coredcc_dir "${UBERTOPO_COREDCC_DIR}" ABSOLUTE BASE_DIR "${PROJECT_SOURCE_DIR}")
+    if (NOT EXISTS "${_coredcc_dir}/CMakeLists.txt")
+      message(FATAL_ERROR "UBERTOPO_COREDCC_DIR (${_coredcc_dir}) isn't a coredcc checkout")
+    endif()
+    message(STATUS "coredcc: the checkout at ${_coredcc_dir}")
+    add_subdirectory(${_coredcc_dir} ${CMAKE_BINARY_DIR}/coredcc)
+  else()
+    include(FetchContent)
+    message(STATUS "coredcc: cloning ${UBERTOPO_COREDCC_REPO} at ${UBERTOPO_COREDCC_TAG}")
+    FetchContent_Declare(coredcc
+      GIT_REPOSITORY ${UBERTOPO_COREDCC_REPO}
+      GIT_TAG ${UBERTOPO_COREDCC_TAG}
+      GIT_SUBMODULES "")
+    FetchContent_MakeAvailable(coredcc)
+  endif()
 endif()
 
 add_subdirectory(source/ubertopo)

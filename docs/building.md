@@ -59,7 +59,12 @@ node source/litestl/configureEnv.mjs cmake --preset clang-cl-rel -B build/dcc-cl
 - `UBERTOPO_COREDCC=ON` adds coredcc as a subproject, built with UberTopo's flags
   (`/fp:precise` or `-ffp-contract=off`, exceptions on), and adds `ubertopo_dcc` and the
   `tests/dcc/` tests.
-- `UBERTOPO_COREDCC_DIR` is the checkout, by default the sibling `../coredcc`.
+- `UBERTOPO_COREDCC_DIR` names a coredcc checkout to build against. Set it to the sibling
+  checkout when developing both repos (`-DUBERTOPO_COREDCC_DIR=../coredcc`, resolved from
+  UberTopo's source directory).
+- Left empty, CMake clones `UBERTOPO_COREDCC_REPO` at `UBERTOPO_COREDCC_TAG`, the coredcc
+  commit UberTopo is tested against, into the build tree (`_deps/coredcc-src`). coredcc's
+  own litestl submodule isn't cloned. Move the tag when UberTopo needs a newer coredcc.
 - `UBERTOPO_COREDCC_TESTS=ON` also builds and registers coredcc's own tests.
 - coredcc uses UberTopo's litestl. UberTopo sets `COREDCC_LITESTL_SYSTEM=OFF`, so that
   UberTopo's `source/` stays an ordinary `-I` and its warnings stay visible. As a result,
