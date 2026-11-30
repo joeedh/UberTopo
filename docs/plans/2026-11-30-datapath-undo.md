@@ -1,7 +1,7 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
-- **Status:** draft v2, after one fresh-context review (§9). Nothing is implemented. Three
-  questions are pending with the owner (§8: OQ-D3, OQ-D5, OQ-D9).
+- **Status:** draft v2, after one fresh-context review (§9). Nothing is implemented. One
+  question is pending with the owner (§8: OQ-D9).
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
   S0–S4 are on branch `delegated-undo`. This plan changes some of its rules (§3.1) and answers
@@ -14,7 +14,7 @@
      default. (v2 keeps only the block-type level, per review 1; §3.2.1.)
   3. Datapath writes may fold into the `EditCommand` at the head of the history.
   4. coredcc gets undo groups (`beginGroup`/`endGroup`).
-  5. coredcc gets a preflight slot (`canUndo`/`canRedo`; the name is OQ-D5).
+  5. coredcc gets a preflight slot (`checkUndo`/`checkRedo`, OQ-D5).
   6. A failed undo rolls forward.
   7. One standard for slider drags.
   8. Partial undo across blocks is the motivation for 5 and 6.
@@ -165,7 +165,7 @@
   acting. What remains is a roll-forward that fails.
 - **DU §1, "Not in scope: folding"**: `ubertopo.complex.set` folds (§3.3.4).
 - **DU §3.3, "`foldKey`: 0"**: still true for other `EditCommand`s.
-- **DU §3.3, undo/redo pass 1** becomes the `canUndo`/`canRedo` slot, with a depth offset
+- **DU §3.3, undo/redo pass 1** becomes the `checkUndo`/`checkRedo` slot, with a depth offset
   and without the Live check (§3.3.6).
 - **DU §3.1, "no `EditCommand` subs under a parent without a `redo` slot"**, is enforced for
   datapath writes by `runUndoable` (§3.2.1).
@@ -283,9 +283,10 @@
   - Nothing reaches the history, so rewound subs can't be redone.
   - It needs D3 and D5, so it ships in its own stage after them (D5b, §5). D2 ships groups
     without it.
-- **`UndoBarrier` inside a group:** pending with the owner (OQ-D3). v1 split the group; the
-  review recommends refusing the barrier. If it splits, every level's mark resets to 0 in the
-  new group.
+- **`UndoBarrier` inside a group is refused** (OQ-D3, decided 2026-11-30): running an
+  `UndoBarrier` command while a group is open fails with FailedPrecondition, "a group is
+  open", before its `exec`, and nothing changes. Groups are never split, so the nesting marks
+  `rewindGroup` uses never need resetting.
 - **Interactive commands.** `beginInteractive` inside a group is allowed; its `commit` lands in
   the group.
 - **Clearing the history.** `LinearHistory::clear()` can't see the executor's open group. A new
@@ -300,10 +301,10 @@
 
 #### 3.2.5 Preflight
 
-- **Slots:** optional `canUndo(ctx) -> Status` and `canRedo(ctx) -> Status` on `Command`
+- **Slots:** optional `checkUndo(ctx) -> Status` and `checkRedo(ctx) -> Status` on `Command`
   (names pending, OQ-D5), bound with `BIND_OPTIONAL_METHOD` like `redo` (`command.h:104`). They
   change nothing. A command without the slot counts as Ok. The TS generator gets
-  `canUndo?`/`canRedo?` and forwarders, as S2 did for `finishInteractive` (DU §10).
+  `checkUndo?`/`checkRedo?` and forwarders, as S2 did for `finishInteractive` (DU §10).
 - **Foreign slots report through the sticky error.** The pass takes the sticky error after
   each slot call and folds it into that call's result, as `withSticky` does.
 - **The session.** `UndoPreflight` is a scratch object for one pass, reached through
@@ -337,7 +338,7 @@
   - Not `cancel`, the executor's destructor or `rollBackSubs`: those must always act.
 - **What it can't catch:** failures that appear only while acting, such as a debug build's
   redo verification (`post_hash`, DU §2), a foreign command whose `undo` fails without a
-  `canUndo`, a block that is still not Live when the act reaches it, or a sub's undo that
+  `checkUndo`, a block that is still not Live when the act reaches it, or a sub's undo that
   changes state another sub's check relied on in a way the session does not model.
   Roll-forward (§3.2.6) is the backstop.
 
@@ -561,7 +562,7 @@ the fold is certain:
 
 #### 3.3.6 Preflight in `EditCommand`
 
-- `canUndo` is today's undo pass 1 (`edit_command.h:242-246`) with these changes:
+- `checkUndo` is today's undo pass 1 (`edit_command.h:242-246`) with these changes:
   - **it reaches the journal through the weak `cell_`,** not `held()`. The journal cell
     outlives the block's Live state (DU OQ-7), so the check works while an earlier step of
     the pass is still to restore the block (§3.2.5). It skips `held()`'s Live and depth checks
@@ -576,7 +577,7 @@ the fold is certain:
   - it then adds `h_.size()` to the counter;
   - on a mismatch it returns the error and **does not clear the journal**. Clearing changes
     state, and a preflight must not.
-- `canRedo` is the same against `undone_txn(redo_count - 1 - d - k)`.
+- `checkRedo` is the same against `undone_txn(redo_count - 1 - d - k)`.
 - Without a session (a caller that doesn't preflight), `d` is 0.
 - `undo`/`redo` keep pass 1 as a defensive check, including the Live and depth checks through
   `held()`. They still clear on a refusal there, which now happens only if state changed
@@ -692,9 +693,9 @@ passes), then UberTopo uses them through `UBERTOPO_COREDCC_DIR` (DU §4).
 |---|---|---|---|
 | D0 | coredcc PR | Undo modes: member and block-type handlers; `runUndoable` with the redo-less-ancestor refusal; `CommandRecord::gesture()`; generalised `cancelGesture`; the `writeInteractive` slot and facade (§3.2.1–§3.2.3) | `tests/command/test_command_values.cc`: a handler on a member and on a block type each replace `core.property.set`; a member's `NoUndo` wins over a block-type handler; the handler gets the gesture id; `runUndoable` refuses under a parent, and under a grandparent, without `redo`; `cancelGesture` reverts a non-`SetProperty` record with the gesture, stops at one without, and fails on a group record holding the gesture. `tests/command/test_command_finish.cc` or a new file: `writeInteractive` reaches the slot when present and `setValue` when not. `tests/wasm/ui.test.ts`: the TS forwarder. Gate passes |
 | D1 | UberTopo | §3.3.1–§3.3.4: the ID-to-row lookup in `EditIndex` (first, with its own test); the minimal struct keyed by persistent ID as 32-hex-digit string keys; the `NoUndo` assertion, `write_open`, the handler, `ubertopo.complex.set`, folding, ChangeBus notices | New `source/ubertopo/tests/dcc/test_dcc_datapath.cc`, against DU's oracle: `setValueUndo` on a face attribute (builtin, and a custom column made before the editor runs) and a vertex `co` undoes and redoes along the hash chain without calling the setter (a counting setter); a raw `setValue` refuses and leaves the version unchanged; a gesture of 20 ticks is one record, and cancel restores the hash; a gesture whose first tick changes nothing still folds; after each fold `byteSize` equals the sum of `txn_bytes`; a write inside an `EditCommand`'s `edit()` joins its transaction (one handle); a write inside its exec outside `txn` fails the exec; a script-style command without `redo` that sets a complex is refused; no step clears a journal (`JournalCell::clears` all 0); a watcher sees exec, undo and redo; a path to a face keeps naming it after rows before it are freed and reused (a kill, a make, an undo), and the fold key with it; an unknown ID fails NotFound; a duplicated ID (under `ValidateMode::None`) fails as ambiguous; a full 128-bit ID round-trips through a canonical path. The lookup's test: after random edits, undo, redo, `compact` and its undo, the lookup equals a fresh index's. A direct `foldFrom` unit test on two hand-made commands whose transactions aren't adjacent. Mutants: setter without the `write_open` check; `foldFrom` without the adjacency check (caught by the unit test); `foldFrom` without `measure` |
-| D2 | coredcc PR | Groups without `rewindGroup` (§3.2.4); `clearHistory` | New `tests/command/test_command_groups.cc`: one undo step for three commands; redo in order; nesting; empty and one-sub groups; folding inside a group, and not below the innermost mark; `rerunHead` refused on a group; undo, redo and `rerunHead` refused while a group is open, while undo still cancels a drag inside one; `revertHead` inside a group clamps marks; an interactive command committed inside a group; `UndoBarrier` as OQ-D3 decides; `clearHistory` discards an open group; all three calls Busy while evaluating; budget counts the group at `endGroup`; `LinearHistory::validate()` after each case. Gate passes |
+| D2 | coredcc PR | Groups without `rewindGroup` (§3.2.4); `clearHistory` | New `tests/command/test_command_groups.cc`: one undo step for three commands; redo in order; nesting; empty and one-sub groups; folding inside a group, and not below the innermost mark; `rerunHead` refused on a group; undo, redo and `rerunHead` refused while a group is open, while undo still cancels a drag inside one; `revertHead` inside a group clamps marks; an interactive command committed inside a group; an `UndoBarrier` command refused while a group is open, with nothing changed (OQ-D3); `clearHistory` discards an open group; all three calls Busy while evaluating; budget counts the group at `endGroup`; `LinearHistory::validate()` after each case. Gate passes |
 | D3 | coredcc PR | Preflight slots, `UndoPreflight`, `SetProperty`'s slots, preflight in `LinearHistory`/`rerunHead`/`revertHead` (§3.2.5) | New `tests/command/test_command_preflight.cc`: a refusing sub leaves every block, the cursor, the redo side and `historyState()` unchanged; the session's counter is shared across subs in undo and in redo order; a redo-less parent's subs aren't visited; a foreign slot's sticky error counts as a refusal; `SetProperty` refuses a dynamically read-only member and answers Ok for a deleted owner; `cancel` never preflights; commands without the slot behave as before (all existing tests pass). `tests/bind/test_bind_foreign.cc` and `tests/wasm/ui.test.ts`: the optional slots through a script command. Gate passes; `StatusCode::HistoryLost` and the barrier: a test command whose check answers it makes undo stop with a warning, `canUndo()` false, nothing undone and the redo side kept; inside a group, nothing in the group is undone; a redo answering it drops that record and the redo side above |
-| D4 | UberTopo | `canUndo`/`canRedo` in `EditCommand` through the weak cell, with the depth offset and the schema check (§3.3.6) | `test_dcc_datapath.cc`: a group with two unfolded `complex.set` on one complex undoes and redoes; the same with the offset removed (mutant) refuses. A group `[complex.set on X, delete X]` undoes and redoes; a record `[duplicate X, complex.set on the copy]` undoes and redoes; the same with a Live check in the preflight (mutant) refuses. A group over two complexes where one has an uncommanded commit refuses as a whole: both hashes unchanged, neither journal cleared by the preflight; a generation mismatch and an unowned transaction on top answer `HistoryLost` (undo stops at a barrier, every hash unchanged, the journal not cleared by the preflight), while a transaction left open answers an ordinary refusal |
+| D4 | UberTopo | `checkUndo`/`checkRedo` in `EditCommand` through the weak cell, with the depth offset and the schema check (§3.3.6) | `test_dcc_datapath.cc`: a group with two unfolded `complex.set` on one complex undoes and redoes; the same with the offset removed (mutant) refuses. A group `[complex.set on X, delete X]` undoes and redoes; a record `[duplicate X, complex.set on the copy]` undoes and redoes; the same with a Live check in the preflight (mutant) refuses. A group over two complexes where one has an uncommanded commit refuses as a whole: both hashes unchanged, neither journal cleared by the preflight; a generation mismatch and an unowned transaction on top answer `HistoryLost` (undo stops at a barrier, every hash unchanged, the journal not cleared by the preflight), while a transaction left open answers an ordinary refusal |
 | D5 | coredcc PR | Roll-forward, `UndoOutcome` for undo and redo, roll-forward off for `cancel` and the destructor; `LinearHistory` keeps a rolled-forward record (§3.2.6) | `tests/command/test_command_history.cc`: a parent with three subs (all with `redo` slots) whose second-oldest fails while acting ends with every sub applied, outcome `RolledForward` (not `Partial`: the undo's sticky error must not reach the redos), and the record still undoable after the fault clears; a failing parent rolls every sub forward; a roll-forward whose redo fails gives `Partial` and today's truncation; a redo whose roll-back fails reports `Partial`; nested subs roll forward recursively; a cancel whose undo fails doesn't redo. Gate passes |
 | D5b | coredcc PR | `rewindGroup` (§3.2.4) | `test_command_groups.cc`: `rewindGroup` at depth 1 and inside a nested group undoes only that level's subs and leaves the group open and appendable; refuses as a whole when one sub's preflight refuses; rolls forward across top-level subs when one fails while acting; is Busy during an interactive command. Gate passes |
 | D6 | UberTopo | `ubertopo.complex.drag` with the `writeInteractive` slot (§3.3.7); `test_dcc_random.cc` gets datapath sets, gestures, gesture cancels, groups over one and two complexes, drags by path (one and two paths per tick), and injected undo faults. The faults come from a test command in `dcc_rig.h` whose undo fails on demand, optionally after an outside write to a complex, placed in groups beside `complex.set` records | 10,000 steps per seed against DU's oracle with D4's and D5's rules: no clear unless the step allows it; every refused undo leaves every hash unchanged; every rolled-forward undo leaves every hash as before the undo. A drag writing two paths per tick commits both |
@@ -748,9 +749,6 @@ Dependencies:
 - **Foreign commands' redo may not be exact,** so roll-forward over them can leave state that
   differs from before the undo without detecting it. Only `Partial` is reported, and only when
   a redo fails.
-- **`canUndo`/`canRedo` share names** with `UndoHistory::canUndo()` and the TS
-  `cdcc.canUndo(ctx)` (`source/coredcc/bind/ts/index.ts:186`), which mean "is there anything to
-  undo" (OQ-D5).
 - **Datapath surface.** Each complex member is a setter that must go through the editor. A
   member that writes columns directly would be an outside write; D1's random steps should
   cover every member kind. With D8 in place such a member aborts in Debug at its first write.
@@ -772,12 +770,12 @@ Dependencies:
 - **OQ-D2 (decided 2026-11-30: refuse, and add `rewindGroup`):** undo, redo and `rerunHead`
   refuse while a group is open. `rewindGroup` undoes the open group's work and leaves it
   open (§3.2.4).
-- **OQ-D3, pending owner:** `UndoBarrier` inside a group: split the group (v1), or refuse the
-  barrier? The review recommends refusing: it is simpler and avoids resetting nesting marks.
+- **OQ-D3 (decided 2026-11-30: refuse):** an `UndoBarrier` command is refused while a group
+  is open (§3.2.4).
 - **OQ-D4:** expose `UndoPreflight` to TS commands, or leave the counter C++-only?
-- **OQ-D5, pending owner:** keep the slot names `canUndo`/`canRedo`, or use
-  `checkUndo`/`checkRedo`? The review recommends `checkUndo`/`checkRedo`: TS already has
-  `cdcc.canUndo(ctx)` with another meaning (`index.ts:186`).
+- **OQ-D5 (decided 2026-11-30: `checkUndo`/`checkRedo`):** the preflight slots are named
+  `checkUndo`/`checkRedo`, since `UndoHistory::canUndo()` and the TS `cdcc.canUndo(ctx)`
+  (`index.ts:186`) already mean "is there anything to undo".
 - **OQ-D6 (decided 2026-11-30: persistent IDs):** element collections are keyed by
   persistent ID, not row, so a fold key or canonical path never names another element after
   a row is reused (§3.3.1).
@@ -895,7 +893,7 @@ none was rejected. One was applied more broadly than stated (I3).
   and OQ-D8 are kept.
 - The struct-level handler is cut: member and block-type levels only (§3.2.1).
 
-**Left to the owner** (§8): OQ-D1 revisit, OQ-D3, OQ-D5, OQ-D9. (OQ-D1 was then decided: a lost history becomes a barrier.)
+**Left to the owner** (§8): OQ-D1 revisit, OQ-D3, OQ-D5, OQ-D9. (Since decided: OQ-D1, a lost history becomes a barrier; OQ-D3, refuse; OQ-D5, `checkUndo`/`checkRedo`.)
 
 ## 10. Implementation record
 
