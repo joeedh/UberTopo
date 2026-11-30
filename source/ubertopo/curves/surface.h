@@ -41,6 +41,12 @@ public:
   virtual double deriv_bound(const ParamBox &box, int i, int j, Side sv = Side::Above) const = 0;
   /** Breaks in u within [u0, u1], sorted (as CurveEval::special_params). */
   virtual void special_u(double u0, double u1, util::Vector<SpecialParam> &out) const = 0;
+  /** How far beyond the domain eval and the bounds still hold (the
+   * heightfield's boundary cells extend for one cell); 0 by default. */
+  virtual double margin() const
+  {
+    return 0;
+  }
 
   /* Pieces in v. A kind with creases in v (road3's borders) splits its
    * domain into smooth pieces, numbered from the lowest v (road3: piece k is

@@ -123,6 +123,10 @@ public:
   double deriv_eval_error(int k) const override;
   double deriv_bound(const ParamBox &box, int i, int j, Side sv = Side::Above) const override;
   void special_u(double u0, double u1, util::Vector<SpecialParam> &out) const override;
+  double margin() const override
+  {
+    return d_.h;
+  }
 
   /* Heightfield-specific */
 

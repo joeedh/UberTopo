@@ -193,6 +193,13 @@ EditCode Editor<C>::set_face_surface(FaceRef f,
   if (ref.none() && (reversed || !pcurves.empty())) {
     return pr.fail(EditCode::BadArgument, ident::ElemKind::Face, f.i, "no surface: no pcurves and not reversed");
   }
+  {
+    /* a kind with implicit pcurves stores none (plan P4c D4) */
+    const curves::SurfaceKindOps *ops = ref.none() ? nullptr : curves::surface_kind_of(k_.geom, ref);
+    if (ops && ops->implicit_pcurves() && !pcurves.empty()) {
+      return pr.fail(EditCode::BadArgument, ident::ElemKind::Face, f.i, "the surface's pcurves are implicit");
+    }
+  }
   litestl::util::Vector<uint32_t, 32> cs;
   k_.for_each_loop(f, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { cs.append(c.i); }); });
   litestl::util::Vector<PoolRef, 32> pcs;

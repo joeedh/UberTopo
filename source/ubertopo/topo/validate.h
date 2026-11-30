@@ -78,6 +78,8 @@ enum class ValidateCode : uint16_t {
   SurfaceLink,          /* no single piece (road3 link) holds all of the face's pcurves */
   SurfaceOrientation,   /* .f.flags Reversed disagrees with the surface normal */
   EdgeTol,              /* .e.tol not finite, negative, or over .g.max_edge_tol (P4c) */
+  HeightfieldFace,      /* a heightfield face not projected along z, or a vertex outside the grid */
+  SurfaceGap,           /* a vertex or edge of a heightfield face off the surface (certified) */
 };
 
 const char *validate_code_name(ValidateCode c);

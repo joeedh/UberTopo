@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "litestl/util/memory.h"
+#include "ubertopo/curves/drape.h"
 
 namespace ubertopo::curves {
 
@@ -583,6 +584,18 @@ public:
       return {};
     }
     return util::UniquePtr<SurfaceEval>(litestl::alloc::New<HeightfieldView>("curves::HeightfieldView", d));
+  }
+  /* (u, v) is the frame's xy (plan P4c D4) */
+  bool implicit_pcurves() const override
+  {
+    return true;
+  }
+  /* a drape3 on this very entry lies on it by construction */
+  bool structural_edge(const attr::PoolStore &s, attr::PoolRef surface, attr::PoolRef carrier, const Fn1D *,
+                       int) const override
+  {
+    const Drape3 *d = kind_of(carrier) == &drape3_kind() ? s.try_get<Drape3Pool>(carrier) : nullptr;
+    return d && d->field == surface;
   }
 };
 

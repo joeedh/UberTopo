@@ -38,7 +38,7 @@ bool accept_geom_ref(const attr::PoolStore &s, const attr::RefSite &site, attr::
         return k == &graph2_kind() || k == &segment2_kind();
       }
       if (site.a == kRootFaces && site.b == attr::TypedGroup<FaceSchema>::slot<".f.surface">()) {
-        return k == &road3_kind();
+        return k == &road3_kind() || k == &slope3_kind() || k == &heightfield_kind();
       }
       return true;
     case attr::RefSite::Inner: {

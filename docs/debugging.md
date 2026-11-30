@@ -908,3 +908,16 @@ Entry format:
   value. Bound the small difference this makes in `eval_error`, as `drape.h` does. To
   find this class of bug, check an approximation against an oracle, not only the curve's
   bounds: each bound can hold on its own while the pieces' end data disagree.
+
+## An edge on a domain's boundary is reported outside it
+
+- **Symptom:** the first heightfield sheet reported `PcurveRange` on every coedge of
+  its boundary blocks. Those edges are `drape3` segments lying exactly on the grid's
+  boundary lines.
+- **Cause:** `curves::bounds(c, t0, t1)` pads its box in every coordinate by the curve's
+  second-derivative bound, which is a norm. A drape along x = 0 has a constant x, but
+  its z'' is large, so its certified x range reached about 0.1 m below 0.
+- **Fix / technique:** don't test a certified box against a closed domain whose boundary
+  the curve may lie on. The validator checks the vertices exactly against the grid, and
+  checks an implicit pcurve's box against the domain plus the surface's `margin()`,
+  where `eval` and the bounds still hold (one cell for a heightfield).

@@ -1,12 +1,19 @@
-/* Embedding layer, surface part (plan P4b §4.2): surfaced faces and their
- * coedges' pcurves.
+/* Embedding layer, surface part (plan P4b §4.2, P4c §5.6): surfaced faces
+ * and their coedges' pcurves.
  *
  * Per face, in order (a failure skips the later checks of that face):
- *  1. SurfaceKind, PcurveKind, PcurveRange: refs, kinds and domains;
+ *  1. SurfaceKind, PcurveKind, PcurveRange: refs, kinds and domains. Pcurves
+ *     come from coedge_pcurve: stored on road3 and slope3, implicit (the
+ *     edge's xy, .c.pcurve NONE) on a heightfield;
+ *     HeightfieldFace (a heightfield face first): projected along z, or
+ *     planar with z as its axis, and every vertex inside the grid;
  *  2. SurfaceLink: the one piece in v (road3 link) holding every pcurve;
- *  3. PcurveVertex: S(pcurve) at each coedge end against its vertex;
+ *  3. PcurveVertex: S(pcurve) at each coedge end against its vertex; on a
+ *     heightfield, SurfaceGap: each vertex against H at its xy;
  *  4. PcurveDeviation: the edge against S(pcurve) along its whole range,
- *     structurally for road borders, else by a second-order bound;
+ *     structurally where the kind says so (road3 borders, the slope3 hinge,
+ *     a drape3 on the face's own heightfield), else by a second-order bound;
+ *     on a heightfield the failure is SurfaceGap, on the edge;
  *  5. SurfaceOrientation: Reversed against the surface normal.
  *
  * Tolerances follow P4a's endpoint rule (curve_geom.h): certified evaluation
@@ -21,6 +28,7 @@
 
 #include "ubertopo/curves/pcurve.h"
 #include "ubertopo/curves/surface.h"
+#include "ubertopo/topo/coedge_pcurve.h"
 #include "ubertopo/topo/curve_geom.h"
 #include "ubertopo/topo/geom_store.h"
 #include "ubertopo/topo/radial.h"
@@ -63,10 +71,7 @@ struct PRec {
   bool curved = false;
   double t0 = 0, t1 = 1; /* the edge's parameter at vs[0] and vs[1] */
   util::UniquePtr<curves::Curve3> carrier;
-  util::UniquePtr<curves::Curve2> gamma;
-  const curves::Graph2 *g = nullptr;
-  const curves::Segment2 *sg = nullptr;
-  double pe = 0; /* the pcurve's eval_error */
+  CoedgePcurve pc;
 
   double lo() const
   {
@@ -79,39 +84,9 @@ struct PRec {
   /* the side of u that the side of lambda maps to */
   CSide u_side(CSide s) const
   {
-    return sg && sg->p[2] < sg->p[0] ? flip(s) : s;
+    return pc.segment && pc.segment->p[2] < pc.segment->p[0] ? flip(s) : s;
   }
 };
-
-/* bounds on the pcurve's components over [a, b]: |u'|, |v'|, |u''|, |v''|,
- * and a box holding the exact pcurve (and every point within pe of it) */
-struct Comp {
-  double U1 = 0, V1 = 0, U2 = 0, V2 = 0;
-  curves::ParamBox box;
-};
-
-Comp components(const PRec &r, double a, double b)
-{
-  Comp c;
-  if (r.g) {
-    const curves::Fn1D &f = r.g->f;
-    const curves::Range rv = f.range(a, b, 0);
-    c.U1 = 1;
-    c.V1 = f.range(a, b, 1).abs_max();
-    c.V2 = f.range(a, b, 2).abs_max();
-    c.box = {{a - r.pe, b + r.pe}, {rv.lo - r.pe, rv.hi + r.pe}};
-    return c;
-  }
-  const double *p = r.sg->p;
-  const double du = p[2] - p[0], dv = p[3] - p[1];
-  c.U1 = std::fabs(du);
-  c.V1 = std::fabs(dv);
-  const double ua = p[0] + a * du, ub = p[0] + b * du, va = p[1] + a * dv, vb = p[1] + b * dv;
-  const double pu = curves::up(curves::gamma_n(3) * (std::fabs(p[0]) + std::fabs(p[2]))) + r.pe;
-  const double pv = curves::up(curves::gamma_n(3) * (std::fabs(p[1]) + std::fabs(p[3]))) + r.pe;
-  c.box = {{std::min(ua, ub) - pu, std::max(ua, ub) + pu}, {std::min(va, vb) - pv, std::max(va, vb) + pv}};
-  return c;
-}
 
 /* S's first-order bound over a box, on one piece: |S(x) - S(y)| <= grad |x - y|_inf */
 double grad_bound(const curves::SurfaceEval &ev, const curves::ParamBox &box, int piece)
@@ -131,7 +106,7 @@ double weighted(double m, double w)
 void pcurve_at(const PRec &r, double lam, CSide side, double &u, double &v)
 {
   Vec<2> q;
-  r.gamma->eval(lam, 0, &q, side);
+  r.pc.eval->eval(lam, 0, &q, side);
   u = q[0];
   v = q[1];
 }
@@ -170,11 +145,10 @@ template <geom::CoordType C> struct FaceCheck {
   }
 
   /* 1. kinds and ranges; false if the face can't be checked further */
-  bool gather(FaceRef f, const curves::SurfaceEval &ev, std::vector<PRec> &out)
+  bool gather(FaceRef f, const curves::SurfaceEval &ev, const curves::SurfaceKindOps &ops, std::vector<PRec> &out)
   {
     const auto &curve = k.edges.template get<".e.curve">();
     const auto &range = k.edges.template get<".e.range">();
-    const auto &pcurve = k.coedges.template get<".c.pcurve">();
     const curves::Interval du = ev.domain_u();
     bool ok = true;
     k.for_each_loop(f, [&](LoopRef l) {
@@ -182,47 +156,107 @@ template <geom::CoordType C> struct FaceCheck {
         PRec r;
         r.c = c;
         r.e = k.edge_of(c);
-        const attr::PoolRef pc = pcurve[c.i];
         r.curved = !curve[r.e.i].none();
-        const curves::KindOps *want = r.curved ? &curves::graph2_kind() : &curves::segment2_kind();
-        if (pc.none() || !st.live(pc) || curves::kind_of(pc) != want) {
-          rep.add(VC::PcurveKind, ElemKind::Coedge, c.i);
+        const PcurveRead got = coedge_pcurve(k, c, ops, r.pc);
+        if (got != PcurveRead::Ok) {
+          if (got == PcurveRead::Kind) {
+            rep.add(VC::PcurveKind, ElemKind::Coedge, c.i);
+          }
+          else if (got == PcurveRead::Degenerate) {
+            rep.add(VC::SurfaceGap, ElemKind::Edge, r.e.i); /* a vertical edge */
+          }
+          /* Carrier: validate_curves' report */
           ok = false;
           return;
         }
-        r.gamma = curves::curve2(st, pc);
         if (r.curved) {
-          r.g = st.try_get<curves::Graph2Pool>(pc);
           r.t0 = range[r.e.i][0];
           r.t1 = range[r.e.i][1];
           r.carrier = edge_carrier(st, curve[r.e.i], r.t0, r.t1);
-        }
-        else {
-          r.sg = st.try_get<curves::Segment2Pool>(pc);
-        }
-        if (!r.gamma || !(r.g || r.sg) || (r.curved && !r.carrier)) {
-          /* a bad carrier is validate_curves' report; a bad pcurve entry ours */
-          if (!r.gamma || !(r.g || r.sg)) {
-            rep.add(VC::PcurveKind, ElemKind::Coedge, c.i);
+          if (!r.carrier) {
+            ok = false; /* validate_curves' report */
+            return;
           }
-          ok = false;
-          return;
         }
-        const curves::Interval dg = r.gamma->domain();
-        bool in_u;
-        if (r.g) {
+        const curves::Interval dg = r.pc.eval->domain();
+        bool in_u = true;
+        if (r.pc.implicit) {
+          if (r.curved) {
+            /* the edge's xy where the surface and its bounds are defined: the
+             * domain and its margin (the box's own padding puts an edge on the
+             * grid's boundary a little outside the grid). The vertices are
+             * inside the grid (heightfield_face_ok), and a chord between them
+             * stays inside. */
+            const curves::Box<2> bx = curves::bounds(*r.pc.eval, r.lo(), r.hi());
+            const curves::Interval dv = ev.domain_v(du.lo);
+            const double m = ev.margin();
+            in_u = bx.lo[0] >= du.lo - m && bx.hi[0] <= du.hi + m && bx.lo[1] >= dv.lo - m && bx.hi[1] <= dv.hi + m;
+          }
+        }
+        else if (r.pc.graph) {
           in_u = r.lo() >= du.lo && r.hi() <= du.hi;
         }
         else {
-          in_u = r.sg->p[0] >= du.lo && r.sg->p[0] <= du.hi && r.sg->p[2] >= du.lo && r.sg->p[2] <= du.hi;
+          const double *p = r.pc.segment->p;
+          in_u = p[0] >= du.lo && p[0] <= du.hi && p[2] >= du.lo && p[2] <= du.hi;
         }
         if (!(r.lo() >= dg.lo && r.hi() <= dg.hi) || !in_u) {
           rep.add(VC::PcurveRange, ElemKind::Coedge, c.i);
           ok = false;
           return;
         }
-        r.pe = r.gamma->eval_error();
         out.push_back(std::move(r));
+      });
+    });
+    return ok;
+  }
+
+  /* 1b. a heightfield face (plan P4c §5.2): projected along z, or planar
+   * with z as its axis, and every vertex inside the grid */
+  bool heightfield_face_ok(FaceRef f, const curves::SurfaceEval &ev, Skeleton<C> &sk) const
+  {
+    const curves::Interval du = ev.domain_u();
+    bool ok = true;
+    k.for_each_loop(f, [&](LoopRef l) {
+      k.for_each_coedge(l, [&](CoedgeRef c) {
+        const auto p = geom::to_double3<C>(k.pos(k.start_vert(c)));
+        const curves::Interval dv = ev.domain_v(p[0]);
+        if (!(p[0] >= du.lo && p[0] <= du.hi && p[1] >= dv.lo && p[1] <= dv.hi)) {
+          ok = false;
+        }
+      });
+    });
+    if (!ok) {
+      return false;
+    }
+    const int axis = k.face_proj_axis(f);
+    if (axis >= 0 && axis <= 2) {
+      return axis == 2;
+    }
+    FacePoints<C> fp;
+    if (!fp.gather(k, f, sk)) {
+      return true; /* the combinatorial layer's report */
+    }
+    return face_frame<C>(fp.view()).axis == 2;
+  }
+
+  /* 3b. each vertex of a face with implicit pcurves against S at its own
+   * xy (u, v = x, y): the vertical gap to H. Reports SurfaceGap per vertex. */
+  bool vertex_gaps_ok(FaceRef f, const curves::SurfaceEval &ev, int link) const
+  {
+    bool ok = true;
+    k.for_each_loop(f, [&](LoopRef l) {
+      k.for_each_coedge(l, [&](CoedgeRef c) {
+        const VertRef v = k.start_vert(c);
+        const auto p = geom::to_double3<C>(k.pos(v));
+        Vec<3> s;
+        ev.eval_piece(p[0], p[1], 0, &s, link);
+        const double tol = curves::up(ev.eval_error() + kSqrt3Up * rounding_of<C>(k.pos(v)) + curve_tol +
+                                      vertex_edge_tol(k, v));
+        if (!within(std::fabs(s[2] - p[2]), tol)) {
+          rep.add(VC::SurfaceGap, ElemKind::Vertex, v.i);
+          ok = false;
+        }
       });
     });
     return ok;
@@ -240,7 +274,7 @@ template <geom::CoordType C> struct FaceCheck {
     while (!todo.empty()) {
       const auto [a, b] = todo.back();
       todo.pop_back();
-      const Comp cp = components(r, a, b);
+      const PcurveComponents cp = r.pc.components(a, b);
       const double u0 = std::clamp(cp.box.u.lo, ulo, uhi), u1 = std::clamp(cp.box.u.hi, ulo, uhi);
       const curves::Range bl = lo_b.range(u0, u1, 0), bh = hi_b.range(u0, u1, 0);
       const double el = lo_b.eval_error(0), eh = hi_b.eval_error(0);
@@ -273,8 +307,8 @@ template <geom::CoordType C> struct FaceCheck {
     for (const PRec &r : recs) {
       uint64_t mr = 0;
       int border = -1;
-      for (int j = 0; r.g && j <= m; j++) {
-        if (ev.piece_border(j)->equal(r.g->f)) {
+      for (int j = 0; r.pc.graph && j <= m; j++) {
+        if (ev.piece_border(j)->equal(r.pc.graph->f)) {
           border = j;
           break;
         }
@@ -317,8 +351,8 @@ template <geom::CoordType C> struct FaceCheck {
       const auto p = geom::to_double3<C>(k.pos(vs[i]));
       const double dx = s[0] - p[0], dy = s[1] - p[1], dz = s[2] - p[2];
       const double d = std::sqrt(dx * dx + dy * dy + dz * dz);
-      const curves::ParamBox box{{u - r.pe, u + r.pe}, {v - r.pe, v + r.pe}};
-      const double tol = curves::up(ev.eval_error() + weighted(grad_bound(ev, box, link), r.pe) +
+      const curves::ParamBox box{{u - r.pc.pe, u + r.pc.pe}, {v - r.pc.pe, v + r.pc.pe}};
+      const double tol = curves::up(ev.eval_error() + weighted(grad_bound(ev, box, link), r.pc.pe) +
                                     kSqrt3Up * rounding_of<C>(k.pos(vs[i])) + curve_tol + vertex_edge_tol(k, vs[i]));
       if (!within(d, tol)) {
         return false;
@@ -335,7 +369,7 @@ template <geom::CoordType C> struct FaceCheck {
       return false;
     }
     const attr::PoolRef cr = k.edges.template get<".e.curve">()[r.e.i];
-    return ops.structural_edge(st, sr, cr, r.g ? &r.g->f : nullptr, link);
+    return ops.structural_edge(st, sr, cr, r.pc.graph ? &r.pc.graph->f : nullptr, link);
   }
 
   /* 4b. the general pass: D = C - S(gamma), max |D| on [a, b] bounded by
@@ -349,18 +383,18 @@ template <geom::CoordType C> struct FaceCheck {
     if (r.curved) {
       r.carrier->special_params(lo, hi, sp);
     }
-    r.gamma->special_params(lo, hi, sp);
+    r.pc.eval->special_params(lo, hi, sp);
     bool mapped = false; /* a surface break mapped through a slanted segment2 */
     {
       util::Vector<curves::SpecialParam> su;
-      if (r.g) {
+      if (r.pc.graph) {
         ev.special_u(lo, hi, su);
         for (const curves::SpecialParam &x : su) {
           sp.append(x);
         }
       }
-      else if (r.sg->p[2] != r.sg->p[0]) {
-        const double u0 = r.sg->p[0], u1 = r.sg->p[2];
+      else if (r.pc.segment && r.pc.segment->p[2] != r.pc.segment->p[0]) {
+        const double u0 = r.pc.segment->p[0], u1 = r.pc.segment->p[2];
         ev.special_u(std::min(u0, u1), std::max(u0, u1), su);
         for (const curves::SpecialParam &x : su) {
           sp.append({(x.t - u0) / (u1 - u0), x.continuity});
@@ -403,7 +437,7 @@ template <geom::CoordType C> struct FaceCheck {
       if (!std::isfinite(da) || !std::isfinite(db)) {
         return false;
       }
-      const Comp cp = components(r, a, b);
+      const PcurveComponents cp = r.pc.components(a, b);
       const double Ms = ev.deriv_bound_piece(cp.box, 1, 0, link), Mt = ev.deriv_bound_piece(cp.box, 0, 1, link);
       const double Mss = ev.deriv_bound_piece(cp.box, 2, 0, link), Mst = ev.deriv_bound_piece(cp.box, 1, 1, link);
       const double Mtt = ev.deriv_bound_piece(cp.box, 0, 2, link);
@@ -421,7 +455,7 @@ template <geom::CoordType C> struct FaceCheck {
       acc(Mt, cp.V2);
       const double c2 = r.curved ? r.carrier->deriv_bound(a, b, 2) : 0.0;
       const double M2 = curves::up(curves::up(c2 + sg2) * (1 + curves::gamma_n(8)));
-      double err = cerr + se0 + weighted(curves::up(Ms + Mt), r.pe);
+      double err = cerr + se0 + weighted(curves::up(Ms + Mt), r.pc.pe);
       if (mapped) {
         /* a cut at a mapped surface break misses it by a few ulps of lambda */
         err += curves::up(8 * curves::kUnit * (Ms * cp.U1 + Mt * cp.V1));
@@ -491,7 +525,6 @@ template <geom::CoordType C>
 void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *flt)
 {
   const auto &surface = k.faces.template get<".f.surface">();
-  const auto &pcurve = k.coedges.template get<".c.pcurve">();
   FaceCheck<C> fc{k, rep, k.geom, k.global.template get<".g.curve_tol">()[0]};
   Skeleton<C> sk(k);
 
@@ -504,7 +537,7 @@ void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const Validat
     if (sr.none()) {
       k.for_each_loop(f, [&](LoopRef l) {
         k.for_each_coedge(l, [&](CoedgeRef c) {
-          if (!pcurve[c.i].none()) {
+          if (stores_pcurve(k, c)) {
             rep.add(VC::PcurveKind, ElemKind::Coedge, c.i);
           }
         });
@@ -518,15 +551,21 @@ void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const Validat
       rep.add(VC::SurfaceKind, ElemKind::Face, fi);
       return;
     }
+    const bool implicit = ops->implicit_pcurves();
+    if (implicit && !fc.heightfield_face_ok(f, *ev, sk)) {
+      rep.add(VC::HeightfieldFace, ElemKind::Face, fi);
+      return;
+    }
     std::vector<PRec> recs;
-    if (!fc.gather(f, *ev, recs) || recs.empty()) {
+    if (!fc.gather(f, *ev, *ops, recs) || recs.empty()) {
       return;
     }
     double pe = 0;
     for (const PRec &r : recs) {
-      pe = std::max(pe, r.pe);
+      pe = std::max(pe, r.pc.pe);
     }
-    /* |S_t| >= |N| = 1 on road3, so a distance tolerance bounds the v offset */
+    /* |S_t| >= |N| = 1 on road3 and slope3, so a distance tolerance bounds
+     * the v offset (a heightfield has one piece and no borders) */
     const double eps = curves::up(fc.curve_tol + ev->eval_error() + pe);
     const int link = fc.face_link(*ev, recs, eps);
     if (link < 0) {
@@ -534,10 +573,15 @@ void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const Validat
       return;
     }
     bool ok = true;
-    for (const PRec &r : recs) {
-      if (!fc.vertices_ok(r, *ev, link)) {
-        rep.add(VC::PcurveVertex, ElemKind::Coedge, r.c.i);
-        ok = false;
+    if (implicit) {
+      ok = fc.vertex_gaps_ok(f, *ev, link);
+    }
+    else {
+      for (const PRec &r : recs) {
+        if (!fc.vertices_ok(r, *ev, link)) {
+          rep.add(VC::PcurveVertex, ElemKind::Coedge, r.c.i);
+          ok = false;
+        }
       }
     }
     if (!ok) {
@@ -545,7 +589,12 @@ void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const Validat
     }
     for (const PRec &r : recs) {
       if (!fc.structural(*ops, sr, r, link) && !fc.deviation_ok(r, *ev, link)) {
-        rep.add(VC::PcurveDeviation, ElemKind::Coedge, r.c.i);
+        if (implicit) {
+          rep.add(VC::SurfaceGap, ElemKind::Edge, r.e.i);
+        }
+        else {
+          rep.add(VC::PcurveDeviation, ElemKind::Coedge, r.c.i);
+        }
         ok = false;
       }
     }

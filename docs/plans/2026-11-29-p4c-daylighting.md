@@ -895,3 +895,38 @@ recorded beside the new ones.
   heightfield and `slope3` surfaces. `.f.surface` for the two new surfaces is W2e.
 - **Pools:** `drape3` is pool 11 and `slope3` pool 12. The content goldens were re-pinned
   once for both. Hashed over the first 10 pools, the W2b values pass.
+
+### W2e (2026-11-29)
+
+- **`coedge_pcurve`** (`topo/coedge_pcurve.h`) returns an evaluator plus its component
+  bounds:
+  - stored `graph2`/`segment2` on `road3` and `slope3` faces;
+  - on a heightfield, the edge's own xy: the carrier's (x, y) (`XYOfCurve`) or the
+    chord's, held as a `segment2` that no store owns.
+  - The pcurve and the edge are evaluated by the same calls, so S(γ) and the edge agree
+    in x and y bit for bit, and the general deviation pass measures only the vertical
+    gap.
+  - The static test `check_pcurve_readers` (a CMake script) fails if a file outside its
+    allowlist names `.c.pcurve`. The allowlist holds the schema, remap, legacy I/O, the
+    accept rule, and the editor's ref copies and compares. A probe in `validate.cc` made
+    it fail.
+- **Validator** changes, on per-kind hooks:
+  - `HeightfieldFace` (projected along z, or planar with axis z; every vertex inside the
+    grid, exactly);
+  - `SurfaceGap` (vertex: |z − H(x, y)| within tolerance; edge: the general pass);
+  - `PcurveKind` requires NONE on implicit kinds;
+  - a `drape3` on the face's own entry is structural (`HeightfieldKind::structural_edge`).
+  - An implicit curved pcurve's certified box is checked against the domain plus the
+    surface's new `margin()` (`docs/debugging.md`).
+- **Editor:** `set_face_surface` refuses listed pcurves for an implicit kind. The
+  re-sort and `regions_dirty` on a surface change wait for W3, where T(f) starts to
+  depend on the surface.
+- **Accept rule:** `.f.surface` takes `road3`, `slope3` or `heightfield`.
+- **Tests:** `test_validate_heightfield` runs on `support/terrain_sheet.h`, a 100 m sheet
+  of 4 × 4 drape-edged blocks:
+  - one corruption per code;
+  - an `.e.tol` that clears a chord's gap and a raised drape's gap. These exercise the
+    certified pass on both implicit pcurve forms; the raised drape still fails at 1/8.
+  - E3 (a raised vertex refused under `Local`, with `SurfaceGap` and `CurveEndpoint`);
+  - E4 (`split_face` refused with `SurfacedFace`).
+  - Lattice heightfield faces are covered by W5's acceptance case.

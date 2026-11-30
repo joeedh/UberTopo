@@ -7,7 +7,8 @@
  * Roots::accept:
  *  - .e.curve holds 3D kinds only (alignment3, catenary3, polyline3, a 3D
  *    bspline, drape3);
- *  - .c.pcurve and .f.surface hold nothing in P4a;
+ *  - .c.pcurve holds a graph2 or segment2 (P4b); .f.surface a road3, slope3
+ *    or heightfield (P4b, P4c);
  *  - inner refs: offset2.base is a cesaro2, alignment3.horizontal a cesaro2
  *    or offset2, drape3.field a heightfield, slope3.reference a cesaro2,
  *    bspline.source any curve kind.
