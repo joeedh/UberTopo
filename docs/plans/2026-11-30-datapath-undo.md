@@ -836,6 +836,19 @@ Dependencies:
   that replays the canonical result of every `active` or position step; a per-document salted
   id counter saved in each record. Worth a coredcc plan of its own; it would also let
   block-creating commands be `RerunSafe`.
+  - Handed to the coredcc session (coredcc-2) on 2026-11-30; it will write the plan after D0, D3
+    and D5 land. Its notes:
+    - a seed per record: drawn from the entropy stream at first exec, saved in the
+      `CommandRecord`, and pushed around exec; a re-run pushes the same seed. Since the seed is
+      random, no per-document salt is needed;
+    - discard must free the first run's ids before the re-run, or `create`'s collision retry
+      takes the next id and the run diverges;
+    - a seed alone isn't enough: identical ids also need identical calls in the same order,
+      which only a locked context gives, so deterministic ids alone don't earn `RerunSafe`;
+    - the executor checks the seed stack's depth around exec and unwinds a leaked push;
+    - separately, Library's SipHash key (`lib/library.cc:58`, `lib/block_io.cc:395`) comes from
+      `newLocalId()`, and would become predictable under a pushed seed; it needs a
+      `Runtime::secretSeed()` that always reads OS entropy.
 
 ## 9. Pressure test record
 
