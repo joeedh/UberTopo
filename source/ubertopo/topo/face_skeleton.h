@@ -395,8 +395,7 @@ template <geom::CoordType C> std::span<const uint32_t> Skeleton<C>::face_points(
       fprintf(stderr, "ubertopo::Skeleton: face %u read after freeze() but not prepared\n", f.i);
       abort();
     }
-    const uint32_t off = uint32_t(ids_.size());
-    uint32_t n = 0;
+    uint32_t off = uint32_t(ids_.size()), n = 0;
     const auto ev = curves::surface(k_.geom, sr);
     FacePoints<C> fp;
     /* T(f) along z: projected along z, or planar with z as its axis (a
@@ -406,6 +405,9 @@ template <geom::CoordType C> std::span<const uint32_t> Skeleton<C>::face_points(
     {
       litestl::util::Vector<Point> pts;
       select_face_samples<C>(fp.view(), *ev, pts);
+      /* after gather: on a skeleton that isn't warm, gather appends the
+       * edges' flattening points to the same table first */
+      off = uint32_t(ids_.size());
       for (const Point &p : pts) {
         ids_.append(nv_ + uint32_t(extra_.size()));
         extra_.append(p);

@@ -942,6 +942,57 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   - whether a tree should ever be split into several primitives, one per treelet, to give a
     tighter broad phase.
 
+## DEC-024 — P4c: heightfield terrain, `slope3` slopes, certified daylighting
+
+- **Date:** 2026-11-29. Plan
+  [2026-11-29-p4c-daylighting.md](plans/2026-11-29-p4c-daylighting.md), §2 (D1–D7) and
+  §12 (implementation notes). Builds on DEC-019 and DEC-020. The owner confirmed D1–D3,
+  and chose the daylit road as the acceptance case.
+- **D1 — `heightfield` is a C1 bicubic through the samples (owner).** It is a Catmull–Rom
+  tensor-product bicubic over a regular grid, with linearly extrapolated ghosts and a
+  one-cell margin. Its (u, v) are the frame's (x, y). The cell holding a point is decided
+  exactly, so second-derivative error bounds hold next to a grid line without a jump term.
+- **D2 — T(f) of a heightfield face holds interior points (owner).**
+  - The samples whose cells touch none of the face's refined skeleton join its CDT as free
+    points. That applies to a face triangulated along z, whether projected along z or planar
+    with z as its axis.
+  - T(f) still matches its neighbours along every edge.
+  - `face_surface_gap(k, f)` reports a certified bound on the vertical gap between T(f) and
+    the surface. It is a bound, not a check.
+- **D3 — Edges carry their own tolerance, `.e.tol` (owner).** It is a Topo `double`,
+  default 0, at most `.g.max_edge_tol` (default 2⁻⁴ frame units).
+  - Every check involving the edge adds it: the endpoint rule, `PcurveVertex`,
+    `PcurveDeviation` and the heightfield checks. A vertex adds the largest `.e.tol` of
+    its edges.
+  - Splits copy it, and curved joins and welds take the larger.
+  - Only the daylight builder writes a non-zero value: the bound the validator's own
+    function certifies on the final edges.
+- **D4 — Pcurves on heightfield faces are implicit:** the edge's own xy projection. Those
+  coedges store none (`SurfaceKindOps::implicit_pcurves()`).
+- **D5 — `slope3`: one entry per side of the road, over its whole domain.**
+  - The hinge is the road border's own `Fn1D` pair, bit for bit, so the hinge edge lies on
+    both the road and the slope structurally.
+  - The cross slope g is piecewise constant. It jumps only at the cut/fill switches, where
+    the daylight distance is 0.
+- **D6 — The daylight edge is a P4a curve within `.e.tol` of both surfaces.**
+  - Its carrier is `alignment3(offset2(reference, b_h + σ·d), Z_h + g·d)`, with a
+    `graph2` pcurve on the slope. Its tolerance comes from the shared certifier
+    (`curves/deviation.h`).
+  - As built, one carrier serves each side. The run ending at a switch ends at exactly 0,
+    because its last piece is a power of two long with c1 adjusted by a few ulps
+    (`zero_end`).
+- **D7 — The acceptance road crosses its tile from edge to edge.** Ends on terrain need
+  junctions or ramps (P4d).
+- **Format:** UTCX format 5 adds `.e.tol` and `.g.max_edge_tol`. Formats 3 and 4 read
+  through a migration.
+- **Open:** OI-P4c-1 to OI-P4c-7 in the plan's §10. They cover:
+  - no gap bound for `road3` and `slope3` faces;
+  - no walls or bridges;
+  - no road ends on terrain;
+  - Catmull–Rom against DEM semantics;
+  - missed close switches;
+  - planar surfaced faces that edits keep planar.
+
 ---
 
 ## Open questions

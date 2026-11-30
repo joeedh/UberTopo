@@ -198,7 +198,7 @@ void validate_embedding(const Complex<C> &k, ValidationReport &rep, const Valida
   std::unordered_map<uint32_t, bool> third_done;
   auto half_plane = [&](CoedgeRef c, geom::HalfPlane<C> &h) {
     const FaceRef f = k.face_of(c);
-    if (k.face_proj_axis(f) >= 0) {
+    if (half_planes_from_tess<C>(k, f, sk)) {
       if (!third_done.count(f.i)) {
         third_done[f.i] = true;
         util::Vector<std::pair<CoedgeRef, geom::Point<C>>> th;

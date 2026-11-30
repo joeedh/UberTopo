@@ -35,7 +35,7 @@ template <geom::CoordType C> struct HalfPlanes {
   bool operator()(CoedgeRef c, geom::HalfPlane<C> &h)
   {
     const FaceRef f = k.face_of(c);
-    if (k.face_proj_axis(f) >= 0) {
+    if (half_planes_from_tess<C>(k, f, sk)) {
       auto it = third.find(f.i);
       if (it == third.end()) {
         litestl::util::Vector<std::pair<CoedgeRef, geom::Point<C>>> tv;

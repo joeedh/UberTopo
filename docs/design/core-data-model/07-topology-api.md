@@ -816,3 +816,76 @@ transaction kills the cells under the road, adds road faces with their surface a
 pcurves, and makes a fill face from the hole's boundary to the road's outline. It
 builds in `double` and `Lattice`, whose definitions differ only by an exact power-of-two
 scale.
+
+## 18. Terrain, slopes and daylighting (P4c)
+
+Plan [2026-11-29-p4c-daylighting.md](../../plans/2026-11-29-p4c-daylighting.md); DEC-024.
+
+**Kinds** (`curves/`):
+- **`heightfield`** (`heightfield.h`): a grid (x0, y0, h, nx, ny) of heights. H is the
+  Catmull–Rom tensor-product bicubic: it passes through every sample and is C1.
+  - Ghost samples are extrapolated linearly, and the boundary cells extend one cell past
+    the grid (the margin).
+  - The cell holding a point is decided exactly. `special_u` and `special_v` list the grid
+    lines.
+  - `interior_samples(box, out)` lists the samples in a box, for T(f).
+- **`drape3`** (`drape.h`): a 2D base (a segment or a `cesaro2`) lifted onto a
+  heightfield, z = H(x, y). Its grid-line crossings are special parameters.
+- **`slope3`** (`slope.h`): the cut and fill slopes on one side of a road, over the road's
+  whole domain.
+  - S(s, t) = r(s) + t·N(s) + (Z_h(s) + g(s)·σ·(t − b_h(s)))·e_z, where (b_h, Z_h) is the
+    road border's own `Fn1D` pair.
+  - g is piecewise constant and jumps only at cut/fill switches.
+- **Daylighting** (`daylight.h`), not a kind: `fit_daylight` finds the switches and the
+  daylight distance d(s) by root finding, and fits d with Hermite pieces. A run ending at a
+  switch ends at d = 0 exactly. Failures name a reason and a station (`DaylightFail`).
+- **`build_daylight`** (`daylight_build.h`), a generator helper: interns one side's
+  `slope3`, the daylight carrier with its `graph2` pcurve, and the cross `segment2`s. It
+  then certifies each daylight edge on both surfaces, refining the fit for up to 8
+  rounds, and returns each edge's `.e.tol`.
+- **`deviation_bound`** (`deviation.h`): the validator's PcurveDeviation loop, shared with
+  `build_daylight`.
+
+**Columns and rules:**
+- **`.e.tol`** (Topo `double`, default 0) and **`.g.max_edge_tol`** (default 2⁻⁴ frame
+  units). Both are left out of the topology hash.
+  - Every check involving the edge adds its `.e.tol`, and a vertex adds the largest of
+    its edges'.
+  - `set_edge_tol(e, tol)` sets one.
+  - Splits copy it, and curved joins and welds take the larger.
+- **Implicit pcurves:** where `SurfaceKindOps::implicit_pcurves()` is true (heightfield),
+  coedges store no pcurve. `coedge_pcurve` gives the edge's xy projection instead.
+- **New codes:** `EdgeTol`, `HeightfieldFace` (not triangulated along z, or a vertex off
+  the grid), and `SurfaceGap` (a vertex or edge off the heightfield beyond its
+  tolerance, certified).
+
+**T(f) of a heightfield face** (`topo/face_skeleton.h`, `face_samples.h`, `face_tess.h`):
+- **Which faces:** a face triangulated along z, either projected along z or planar with
+  `planar_tess_axis` 2.
+- **Interior points:** the samples whose cells touch none of the face's refined skeleton
+  (`select_face_samples`). They are skeleton points too, after the loops:
+  `Skeleton::face_points(f)`, `FacePoints::gather_all` and `all_view()`. `view()` still
+  stops at the loops.
+- `cdt_proj` takes points after the last loop as free points.
+- **`face_surface_gap(k, f, sk)`** (`face_surface_gap.h`) bounds the vertical gap between
+  T(f) and the surface. It is −1 for a face without an implicit-pcurve surface.
+- **BVH stamps** include `.f.surface`. `set_face_surface` re-sorts the face's edges and
+  dirties regions when T(f) changes.
+- **Radial order:** a planar face whose T(f) has interior points is sorted by its T(f)
+  triangle at the edge, as a projected face is (`half_planes_from_tess`), not by its
+  plane.
+
+**Limits:**
+- A planar face stays planar under `split_edge_at` and `set_position`, even with a
+  surface (OI-P4c-7).
+- `road3` and `slope3` faces have no gap bound, so ray queries are certified on terrain
+  only (OI-P4c-1).
+
+**I/O:** UTCX format 5. Formats 3 and 4 read through a migration that adds `.e.tol` and
+`.g.max_edge_tol` at their defaults.
+
+**Tests:**
+- `test_curves_heightfield`, `test_curves_drape`, `test_curves_slope`, `test_curves_daylight`;
+- `test_face_interior`;
+- `test_daylit_road`, the acceptance case;
+- `bench_daylight`.

@@ -1,7 +1,7 @@
 /* Editing surfaced faces (plan P4b §5, §7): intern_geom for surface kinds,
  * set_face_surface and set_coedge_pcurve with undo, redo and the journal's
  * roots, the pcurve rules of split_edge_at and join_edge, the SurfacedFace
- * refusals, and barriers.
+ * refusals, barriers, and .e.tol widening PcurveVertex (P4c).
  *
  * The sheet is support/road_sheet.h, built without surfaces; the editor
  * surfaces it. */
@@ -336,6 +336,30 @@ void test_refusals()
   UT_CHECK(test::h(k) == h0);
 }
 
+/* .e.tol widens PcurveVertex (plan P4c D3): a road vertex moved up by 2^-6
+ * is refused with PcurveVertex, and accepted once every edge at it carries
+ * a tolerance of 2^-5 (CurveEndpoint and PcurveDeviation widen too) */
+void test_pcurve_vertex_tol()
+{
+  Sheet sh;
+  UT_CHECK(build_sheet(sh, false));
+  Complex<double> &k = sh.k();
+  Editor<double> ed(k, &sh.fx.j);
+  UT_CHECK(surface_all(ed, sh));
+  const VertRef v = sh.v[2][2];
+  const auto p = k.pos(v);
+  const geom::Point<double> up(p[0], p[1], p[2] + 0x1p-6);
+  EXPECT_EDIT(ed, ed.set_position(v, up), EditCode::Invalid);
+  bool pv = false;
+  for (const auto &is : ed.report().validation.issues) {
+    pv = pv || is.code == ValidateCode::PcurveVertex;
+  }
+  UT_CHECK(pv);
+  k.for_each_edge_at(v, [&](EdgeRef e) { EXPECT_EDIT(ed, ed.set_edge_tol(e, 0x1p-5), EditCode::Ok); });
+  EXPECT_EDIT(ed, ed.set_position(v, up), EditCode::Ok);
+  UT_CHECK(sh.fx.valid());
+}
+
 /* join_edge and split_edge on straight edges of a surfaced face: a box,
  * whose grid points make an exact midpoint, under a road3 it doesn't fit
  * (no validation; the refusal comes first) */
@@ -404,6 +428,7 @@ int main()
   test_split_join();
   test_refusals();
   test_refusals_straight();
+  test_pcurve_vertex_tol();
   test_barriers();
   return ut_test_end();
 }

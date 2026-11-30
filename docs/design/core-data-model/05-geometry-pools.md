@@ -7,6 +7,17 @@ Part of the [core data model design](README.md). Research basis:
 [attributes-and-queries/embedded-geometry-attributes](../../research/attributes-and-queries/embedded-geometry-attributes.md).
 The pool pattern is taken from Sculptcore's `DeformPool`.
 
+> **Status (2026-11-29): P4c is done (DEC-024,
+> [07 §18](07-topology-api.md#18-terrain-slopes-and-daylighting-p4c)).**
+> - **`Heightfield` is `heightfield`:** a C1 Catmull–Rom bicubic over a regular grid,
+>   with (u, v) the frame's (x, y). Its faces' pcurves are implicit, and their T(f) holds
+>   the interior samples.
+> - **Two kinds beyond §4's table:** `drape3`, a 2D curve lifted onto a heightfield, and
+>   `slope3`, a road's cut and fill slopes on one side.
+> - **Edges have a tolerance of their own,** `.e.tol`.
+> - `Plane`, `Sweep`, `BSplineSurface`, and inversion and intersection queries for `road3`
+>   and `slope3`, move to P4d.
+>
 > **Status (2026-11-21): P4b is done (DEC-019,
 > [07 §17](07-topology-api.md#17-surfaces-pcurves-and-the-refined-skeleton-p4b)).**
 > - **`RoadSurface` is `road3`,** narrower than §4's row: a ruled surface between

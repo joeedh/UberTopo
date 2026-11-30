@@ -15,7 +15,8 @@
     daylight lines);
   - OI-P4b-4 (the fill face is the CDT of its boundary, not an embankment).
 - **Status:** v2, after a fresh-context review of v1 (§11). **The owner confirmed D1–D3 on
-  2026-11-29** (Catmull–Rom, interior points in T(f), per-edge `.e.tol`). Not implemented.
+  2026-11-29** (Catmull–Rom, interior points in T(f), per-edge `.e.tol`). **Implemented
+  2026-11-29** (W0–W7, DEC-024). §12 records how the code differs from this plan.
 
 ## 1. Scope: P4c now, P4d later
 
@@ -650,7 +651,8 @@ green local check (`tools/check.mjs`).
 - **OI-P4c-5:** Catmull–Rom isn't the DEM's own interpolation. Importers resample.
 - **OI-P4c-6:** two cut/fill switches within one sampling step are missed. The generator
   avoids them, and a real model needs adaptive bracketing.
-- **OI-P4c-7:** a planar face stays planar under edits, even when it has a surface.
+- **OI-P4c-7:** a planar face stays planar under edits, even when it has a surface
+  (its radial order follows its T(f), W7).
   - `split_edge_at` on the daylight edge of a pinch triangle is refused as
     `NonPlanarFace`, because the new vertex can't be exactly coplanar.
   - `set_position` of a corner of a heightfield block whose corners happen to be
@@ -1126,3 +1128,82 @@ recorded beside the new ones.
   waits for one round.
 - **Cost:** about 4.5 minutes alone and 5.3 under `ctest -j8` (two full types and a
   Lattice rerun). E2 is most of the edits' 50 s per type.
+
+### W7 (2026-11-29)
+
+- **Benchmark** (`bench_daylight`, clang-cl Release, one run each, reported and not
+  gated):
+
+  | | `double` | `Lattice` |
+  |---|---|---|
+  | both sides' fits (metres, median of 5) | 191 ms | — |
+  | the whole plan, with certification on a metre store | 727 ms | — |
+  | `build_terrain` (1600 blocks) | 12.5 s | 11.3 s |
+  | `validate(Global)`, terrain alone | 5.3 s | 6.0 s |
+  | `place_daylit`, no validation | 7.7 s | 9.7 s |
+  | `place_daylit`, OnCommit | 22.0 s | 26.8 s |
+  | `validate(Global)`, with the road (1897 faces) | 13.9 s | 17.5 s |
+  | of which up to Embedding | 12.4 s | 13.1 s |
+  | of which the surface checks | 7.1 s | 9.0 s |
+  | skeleton `warm()` (127,737 interior points) | 1.5 s | 2.0 s |
+  | T(f) of every face (383,431 triangles) | 253 ms | 289 ms |
+  | `rebuild_regions` | 1.6 s | 2.0 s |
+  | `FaceBvh` build | 1.7 s | 2.1 s |
+  | 10⁴ vertical rays | 0.87 µs each | 0.92 µs each |
+
+  - **The interior points cost about 100× P4b's road case.** T(f) has 383k triangles
+    against a few thousand, and every reader of T(f) scales with it. P4b's case placed
+    in 54 ms and validated in 140 ms.
+  - **Not profiled yet.** Three suspects stand out:
+    - `build_terrain` takes 12 s. The likely cause is its 1600 `set_face_surface` calls,
+      each of which re-sorts the face's edges and so tessellates the face and its
+      neighbours.
+    - The Embedding layer re-tessellates every heightfield face.
+    - The skeleton is rebuilt per operation.
+
+    This should be profiled before a city-scale terrain, as P4b's W7 asked for its road.
+  - `bench_bvh` and `bench_regions` keep their own models. The tile's BVH and regions
+    costs are in `bench_daylight` instead.
+  - The bench ran before the two fixes below. They change only which faces the radial
+    sort tessellates, so the numbers should hold.
+- **§7 mutation run:** 27 mutants, run natively (a P4c copy of P4b's runner, session
+  tooling). They are §7's list plus the fixes from W5 and W7. 25 are killed, and the 2
+  survivors are equivalent.
+  - **Not run:** *`slope3` per run instead of per side*. One carrier per side is the
+    design (W4's deviations), so no small edit expresses the other choice.
+  - **§7 item 2, as built:** the heightfield decides a point's cell exactly, so
+    `deriv_eval_error(2)` has no grid-line jump term to drop. The mutant decides the cell
+    by `floor` alone, and `test_curves_heightfield` kills it.
+  - **Equivalent survivors:**
+    - *Free points inserted after the constraints.* `Triangulation::insert` doesn't grow
+      its cavity across a constrained edge, and the CDT is unique. So the order of
+      insertion can't change the result.
+    - *`.f.surface` left out of the BVH stamps.* `set_face_surface` always writes
+      `.f.flags` too, so that stamp moves whenever `.f.surface` does. The stamp stays,
+      for any later writer of `.f.surface` alone.
+  - **First-pass survivors, now killed:**
+    - *The `.e.tol` range check removed:* its test, in `test_edit_curves`, wasn't in
+      the mutant's list.
+    - *`.e.tol` dropped from `PcurveVertex`:* no test needed the widening. In the
+      new `test_pcurve_vertex_tol` (`test_edit_surfaces`), a road vertex moved up by
+      2⁻⁶ is refused with `PcurveVertex`, then accepted once its edges carry 2⁻⁵.
+    - *`set_face_surface` not re-sorting, and planar faces not dirtied:* no test
+      changed a radial order through a surface. The new `test_wall_on_terrain`
+      (`test_face_interior`) is a wall on terrain: an edge of radial degree 3 where a
+      planar terrain face's T(f) passes a third face once the heightfield is set.
+      Writing it found the two bugs below.
+- **Bug: a planar heightfield face sorted by its plane.** The radial sort, in the editor
+  and the validator alike, used the planar half-plane rule for every face without a
+  projection axis. Since W5, a planar heightfield face has interior points, so its T(f)
+  leaves the plane. Its radial position then disagreed with its geometry, and the
+  validator, sharing the rule, didn't notice. Now `half_planes_from_tess` sends such a
+  face down the T(f) path. `projected_third_vertices` accepts a planar face's T(f)
+  wound either way about z, since a loop segment borders exactly one triangle.
+- **Bug: `Skeleton::face_points` returned edge points on a cold skeleton.** It
+  recorded its span's start before gathering the face's loops, and on a skeleton that
+  isn't warm, that gather appends the edges' flattening points. Every caller so far had
+  gathered the loops first, so nothing showed it until the radial sort above called
+  `face_points` first. The span now starts after the gather.
+  `test_face_points_cold` covers it.
+- **The goldens didn't move.** The daylit road has no edge of radial degree 3, and a
+  cycle of two faces has only one order.

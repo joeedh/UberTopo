@@ -1047,3 +1047,45 @@ Entry format:
 - **Fix / technique:** reverse the segment2 when the edge's first vertex isn't the
   hinge. A pcurve failure on only one side of a symmetric construction is usually a
   direction mismatch.
+
+## A query bench reports no hits in a few nanoseconds
+
+- **Symptom:** `bench_daylight` timed 10⁴ vertical rays at 0.01 µs each, with 0 hits.
+  The same rays in `test_daylit_road` each hit one face.
+- **Cause:** the bench queried before `rebuild_regions`. On dirty regions,
+  `FaceQuery::ordered_hits` returns at once with a status other than `Ok`, and no hits.
+  The bench ignored the status.
+- **Fix / technique:** rebuild regions before querying. A query bench should count the
+  statuses that aren't `Ok` and print them next to the time. A time that looks too good
+  usually means the work wasn't done.
+
+## A mutant survives because the check and the code share a rule
+
+- **Symptom:** the mutation run's *`set_face_surface` not re-sorting* survived, even on
+  a wall-on-terrain model built so that the surface changes the face's T(f) at an edge
+  of radial degree 3.
+- **Cause:** the radial sort used the planar half-plane rule for every face without a
+  projection axis. A planar heightfield face has interior points, so its T(f) leaves its
+  plane, but it was still sorted by the plane. The editor and the validator share
+  `radial_order` and its half-plane rule, so they agreed with each other. The sort
+  result never changed, so skipping the re-sort changed nothing either.
+- **Fix / technique:**
+  - Sort a planar face by its T(f) once that has interior points
+    (`half_planes_from_tess` in `topo/radial.h`).
+  - When a check and the code it checks share a helper, a test must also assert the
+    geometric fact independently. Here that is "the radial order changed".
+
+## A cached span points at the wrong points on a cold cache
+
+- **Symptom:** after the change above, `build_terrain` failed with `DegenerateLoop`. A
+  planar block's T(f) wouldn't triangulate, and its "interior points" were edge
+  flattening points on its boundary, every one a duplicate.
+- **Cause:** `Skeleton::face_points` recorded `ids_.size()` as its span's start, then
+  gathered the face's loops. On a skeleton that isn't warm, that gather appends the
+  edges' flattening points to the same table, so the span covered them instead of the
+  samples. `warm()` prepares edges before faces, and every caller so far had gathered
+  first, which hid it.
+- **Fix / technique:**
+  - Take a span's start just before appending its own entries.
+  - Test a lazy cache's first read on a cold cache against a warm one
+    (`test_face_points_cold`).

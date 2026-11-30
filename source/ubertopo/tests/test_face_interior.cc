@@ -9,6 +9,8 @@
  *    points doesn't take the convex shortcut;
  *  - face_surface_gap on the terrain sheet holds at random points of every
  *    triangle;
+ *  - a wall on terrain: set_face_surface on a planar face with an edge of
+ *    radial degree 3 re-sorts the edge and dirties regions;
  *  - set_face_surface on a terrain block: a change to or from a heightfield
  *    sets regions_dirty, the FaceBvh is no longer current, and T(f) loses
  *    or regains its interior points; a FaceBvh build (warm, freeze) reads
@@ -17,6 +19,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <initializer_list>
 #include <random>
 #include <vector>
 
@@ -32,6 +36,7 @@ using namespace ubertopo;
 using namespace ubertopo::topo;
 using litestl::attr::PoolRef;
 using test::TerrainSheet;
+namespace util = litestl::util;
 
 namespace {
 
@@ -356,6 +361,116 @@ void test_editor()
   UT_CHECK(!k.regions_dirty);
 }
 
+/* face_points as the first read of a cold skeleton (nothing gathered yet)
+ * gives the same points as after warm(): its span starts after the edges'
+ * flattening points that its own gather appends (the radial sort's first
+ * read, W7) */
+void test_face_points_cold()
+{
+  TerrainSheet ts;
+  UT_CHECK(build_terrain(ts));
+  Complex<double> &k = ts.k();
+  Skeleton<double> warm(k);
+  warm.warm();
+  int faces = 0, bad = 0;
+  k.faces.for_each_live([&](uint32_t fi) {
+    const FaceRef f(fi);
+    Skeleton<double> cold(k);
+    const auto a = cold.face_points(f);
+    const auto b = warm.face_points(f);
+    faces += a.size() > 0;
+    bool same = a.size() == b.size();
+    for (size_t i = 0; same && i < a.size(); i++) {
+      same = geom::lex_compare<double>(cold.pos(a[i]), warm.pos(b[i])) == 0;
+    }
+    bad += !same;
+  });
+  UT_CHECK(faces > 0 && bad == 0);
+}
+
+/* A wall on terrain (plan P4c §7): edge e = (0,0,0)-(20,0,0) has radial
+ * degree 3, shared by
+ *  - A, the terrain square [0, 20]^2 at z = 0, planar until it gets a
+ *    heightfield that is 0 on its boundary and 3 m inside: then the T(f)
+ *    triangle on e rises to the sample (10, 5, 3), at 31 degrees;
+ *  - C, a thin triangle up to (10, 1, 0.25) at 14 degrees, below A's T(f);
+ *  - B, a vertical wall.
+ * set_face_surface moves A past C around e: the radial order is re-sorted,
+ * and the planar A gets its samples and dirties regions. */
+void test_wall_on_terrain()
+{
+  test::Fixture<double> fx;
+  Complex<double> &k = fx.k;
+  Editor<double> ed(k, &fx.j);
+  const ident::PersistentId root = ident::derive_generator(ident::PersistentId{}, "wall");
+  auto vert = [&](double x, double y, double z, int n) {
+    VertRef v;
+    EXPECT_EDIT(ed, ed.make_vertex(geom::Point<double>(x, y, z), ident::derive_generator(root, "v", n), &v),
+                EditCode::Ok);
+    return v;
+  };
+  const VertRef a0 = vert(0, 0, 0, 0), a1 = vert(20, 0, 0, 1), a2 = vert(20, 20, 0, 2), a3 = vert(0, 20, 0, 3);
+  const VertRef c2 = vert(10, 1, 0.25, 4), b2 = vert(20, 0, 5, 5), b3 = vert(0, 0, 5, 6);
+  auto edge = [&](VertRef a, VertRef b) {
+    EdgeRef e;
+    EXPECT_EDIT(ed, ed.make_edge(a, b, ident::kNoId, &e), EditCode::Ok);
+    return e;
+  };
+  const EdgeRef ae[4] = {edge(a0, a1), edge(a1, a2), edge(a2, a3), edge(a3, a0)};
+  edge(a1, c2);
+  edge(c2, a0);
+  edge(a1, b2);
+  edge(b2, b3);
+  edge(b3, a0);
+  auto face = [&](std::initializer_list<VertRef> vs, int n) {
+    const std::vector<VertRef> loop(vs);
+    const uint32_t sizes[1] = {uint32_t(loop.size())};
+    FaceRef f;
+    EXPECT_EDIT(ed, ed.make_face(loop, sizes, ident::derive_generator(root, "f", n), 0, ident::kNoId, ident::kNoId, &f),
+                EditCode::Ok);
+    return f;
+  };
+  const FaceRef A = face({a0, a1, a2, a3}, 0);
+  face({a1, a0, c2}, 1);
+  face({a0, a1, b2, b3}, 2);
+  UT_CHECK(k.face_proj_axis(A) < 0); /* planar */
+  RegionReport rr;
+  UT_CHECK(build_regions(k, rr));
+  UT_CHECK(validate(k, ValidateLevel::Global).ok());
+  /* the heightfield: 5 x 5 samples at 5 m, 0 on the square's boundary */
+  util::Vector<double> z;
+  for (int j = 0; j < 5; j++) {
+    for (int i = 0; i < 5; i++) {
+      z.append(i == 0 || j == 0 || i == 4 || j == 4 ? 0.0 : 3.0);
+    }
+  }
+  curves::Heightfield hf;
+  UT_CHECK(curves::Heightfield::make(0, 0, 5, 5, 5, z, hf) == nullptr);
+  PoolRef field;
+  EXPECT_EDIT(ed, ed.intern_geom(curves::heightfield_kind(), hf, &field), EditCode::Ok);
+  /* A's straight edges lie on H = 0 but can't certify at curve_tol (D3): a
+   * small .e.tol. (drape3 edges would put skeleton points on A's sides and
+   * steepen its T(f) before the surface is set.) */
+  for (const EdgeRef e : ae) {
+    EXPECT_EDIT(ed, ed.set_edge_tol(e, 0x1p-8), EditCode::Ok);
+  }
+  UT_CHECK(build_regions(k, rr) && !k.regions_dirty);
+  auto order = [&] {
+    std::vector<uint32_t> fs;
+    k.for_each_radial(ae[0], [&](CoedgeRef c) { fs.push_back(k.face_of(c).i); });
+    return fs;
+  };
+  const std::vector<uint32_t> before = order();
+  UT_CHECK(before.size() == 3);
+  /* Full validation: the stored radial order must match the new T(f), and
+   * A now sorts by its T(f), not its plane, so it moves past C */
+  EXPECT_EDIT(ed, ed.set_face_surface(A, field, false), EditCode::Ok);
+  UT_CHECK(order() != before);
+  UT_CHECK(k.regions_dirty);
+  UT_CHECK(interior_count(k, A) == 9);
+  UT_CHECK(validate(k, ValidateLevel::Global).ok());
+}
+
 } // namespace
 
 int main()
@@ -364,5 +479,7 @@ int main()
   test_cdt_free_points();
   test_gap();
   test_editor();
+  test_wall_on_terrain();
+  test_face_points_cold();
   return ut_test_end();
 }

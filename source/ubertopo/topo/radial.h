@@ -3,7 +3,9 @@
 /* Exact radial order of faces about an edge (design 01 §4, plan P2 W5).
  *
  * A projected face is on the side of its T(f) triangle at the edge
- * (projected_third_vertices). A planar face doesn't need its T(f):
+ * (projected_third_vertices), and so is a planar face whose T(f) has
+ * interior points (half_planes_from_tess). Any other planar face doesn't need
+ * its T(f):
  *
  * Half-plane of coedge c of face f at edge e: the side of e's line, within
  * f's plane, that f's interior occupies near e. f's interior lies to the left
@@ -146,6 +148,14 @@ bool coedge_half_plane(const Complex<C> &k, CoedgeRef c, FaceFrame fr, geom::Hal
  * triangle: the triangle with the coedge's segment at its edge's vs[0]
  * (coedge_axis: the whole edge when straight) as a front-winding edge.
  * Appends (coedge, point) pairs; false if T(f) can't be formed. */
+/** Whether face @p f's half-planes come from its T(f): a projected face, or
+ * a planar face whose T(f) has interior points (a heightfield face, plan
+ * P4c), which no longer lies in its plane. Otherwise the planar rule. */
+template <geom::CoordType C> bool half_planes_from_tess(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
+{
+  return k.face_proj_axis(f) >= 0 || !sk.face_points(f).empty();
+}
+
 template <geom::CoordType C>
 bool projected_third_vertices(const Complex<C> &k,
                               FaceRef f,
@@ -153,7 +163,7 @@ bool projected_third_vertices(const Complex<C> &k,
                               Skeleton<C> &sk)
 {
   FaceTess<C> tess;
-  if (k.face_proj_axis(f) < 0 || !tess.build(k, f, sk)) {
+  if (!half_planes_from_tess<C>(k, f, sk) || !tess.build(k, f, sk)) {
     return false;
   }
   const FacePoints<C> &fp = tess.points();
@@ -184,9 +194,11 @@ bool projected_third_vertices(const Complex<C> &k,
       }
     }
     const uint32_t b = next[a];
+    /* a loop segment borders exactly one triangle of the face's CDT; a
+     * planar face's T(f) may wind either way about z, so either direction */
     for (const geom::Triangle &t : tess.triangles()) {
       for (int j = 0; j < 3; j++) {
-        if (t[j] == a && t[(j + 1) % 3] == b) {
+        if ((t[j] == a && t[(j + 1) % 3] == b) || (t[j] == b && t[(j + 1) % 3] == a)) {
           out.append({c, fp.pts[t[(j + 2) % 3]]});
           found++;
         }
