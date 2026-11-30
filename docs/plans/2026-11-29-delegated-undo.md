@@ -1,0 +1,489 @@
+# Delegated undo: `Editor<C>` transactions as coredcc commands
+
+- **Status:** draft v3, after two fresh-context reviews (§9). Not yet implemented.
+- **Date:** 2026-11-29.
+- **Owner decision (2026-11-29):** use delegation. coredcc's history owns the order of
+  undo, and each UberTopo editor keeps its own journal. A coredcc command holds handles to
+  the journal transactions it made.
+- **Related:**
+  - coredcc:
+    - `source/coredcc/command/command.h`, `executor.h`, `executor.cc`;
+    - `lib/` (block states, `HistoryBlock`, `Library::data`);
+    - the "ubertopo spike" (task 11b in `docs/implementation-tasklist.md`, architecture §14 P6).
+  - UberTopo: DEC-016 and DEC-017; `topo/edit/editor.h`, `journal.h`, `editor_impl_txn.h`,
+    `editor_impl_face.h`, `editor_impl_curves.h`.
+
+## 1. Goal and scope
+
+**Goal:**
+- An UberTopo edit runs as a coredcc command. It undoes and redoes through coredcc's
+  history, interleaved with other commands such as object moves.
+- Undo never quietly reverts the wrong transaction, and never quietly loses a write.
+- When the two histories disagree, the user gets an error that names the command, or the
+  complex's undo history is cleared. Never a wrong state.
+- The journal never holds memory that coredcc's budget believes it has freed.
+
+**Known limit, which is coredcc's behaviour:** a parent command whose sub-commands edit
+several blocks can still be left partly undone. `CommandRecord::undo` runs every sub even
+after one fails. Each `EditCommand` is atomic by itself (§3.3).
+
+**In scope:**
+- editor and journal changes in UberTopo (§3.2);
+- an adapter in UberTopo, including interactive commands (§3.3, §3.4);
+- one coredcc change, a commit slot for interactive commands (§3.5);
+- the build prerequisite (§4).
+
+**Not in scope:**
+- folding several commands into one;
+- a custom `UndoHistory`;
+- what an UberTopo datablock is, beyond the minimum the adapter needs;
+- files and saving;
+- N-API and bindings.
+
+## 2. How things work today
+
+### coredcc (verified in code)
+
+- **One history.** `LinearHistory` is one linear history per executor, with a cursor.
+- **Pushing.** A push truncates the redo side, discarding each record it drops.
+- **The memory budget** (256 MiB by default) is enforced at push, at fold, and at
+  `setMemoryBudget`. It discards the oldest records first, while `cursor_ > 1`.
+  - Docs: `executor.h:138-153`. Code: `executor.cc:274-339, 435-440`.
+- **`byteSize`** is read and cached (`cachedSize_`) at push and fold, and re-read after each
+  undo and redo.
+- **Records are also discarded:**
+  - by `cancel`, after it calls the command's `undo` slot (`executor.cc:997-1000`);
+  - by `revertHead` and `rerunHead`;
+  - by a failed `exec` and by a `canRun` refusal (`executor.cc:606-610`);
+  - by redo of a command without a `redo` slot, which discards its subs and runs `exec`
+    again (`executor.cc:181-189`);
+  - by fold (`executor.cc:301`);
+  - by `NoUndo` and `UndoBarrier` commands, and when there is no history, at once
+    (`executor.cc:623-627`);
+  - by `LinearHistory::clear()`, which sets the cursor to 0 and truncates newest-first
+    (`executor.cc:426-433`), and by the history's destructor.
+  - The executor's destructor only cancels an open interactive command
+    (`executor.cc:473-490`).
+- **Parents and sub-commands.**
+  - `CommandRecord::discard` discards subs before the parent (`executor.cc:225-231`).
+  - Undo runs the subs in reverse, then the parent, and keeps going after a sub fails
+    (`executor.cc:158-165`).
+  - Redo runs the subs in order, then the parent.
+- **Failures.** `Command::undo` returns `void`; a failure is reported with
+  `Runtime::setStickyError`. `LinearHistory::undo` then drops that record and its redo
+  tail, and returns the error (`executor.cc:358-384`). The redo tail covers every block, not
+  only the one that failed.
+- **Interactive commands:**
+  - `beginInteractive` runs `exec`, then the tool changes data live.
+  - `CommandExecutor::commit` pushes the record, calling only `byteSize` and the fold slots.
+    No slot finishes the live edit (`executor.cc:951-983`).
+  - `cancel` calls `undo`, then `discard`.
+  - Undo and redo during a drag cancel it (`executor.cc:755-757`), and so does a commit
+    that finds a sticky error.
+  - `refuseNested` takes any pending sticky error when `run`, `beginInteractive`,
+    `rerunHead` or `revertHead` is called during the drag (`executor.cc:507-512`).
+- **Calls from inside a slot.** `push`, `pushBarrier`, `clear` and `setMemoryBudget` abort
+  (`CDCC_CHECK`, `executor.cc:246-249, 317-319`). `LinearHistory::undo`/`redo` return Busy
+  (`executor.cc:361-363, 389-391`).
+- **`Library::data(h)`** returns null unless the block is Live (`library.cc:340-348`). Its
+  data still exists while the block is InHistory or Detached.
+
+### UberTopo (verified in code)
+
+- **No step ids.** `Editor<C>::undo()`/`redo()` act on the top of `done_`/`undone_`
+  (`editor_impl_txn.h:327-440`).
+  - `undo()` builds the redo entry as a new `Txn u` (`editor_impl_txn.h:367-373`).
+- **Refusals:** `NothingToUndo`/`NothingToRedo`, `OpenTransaction`, `JournalStale`.
+  `JournalStale` clears the whole journal.
+- **Redo re-executes:** plain transactions through `begin_internal`/`commit_internal(true)`,
+  barriers through `run_barrier`.
+  - A mismatch with `post_hash` clears the whole journal (`editor_impl_txn.h:430-435`).
+  - That check only runs with `verify_redo`, which is off under `NDEBUG`
+    (`editor.h:79-83`).
+- **Silent clears** after an outside write: in `begin_internal`
+  (`editor_impl_txn.h:105-109`) and in `collect_geometry` (`editor_impl_curves.h:282-285`).
+- **`rollback()` at depth 0 adopts the current version** (`editor_impl_txn.h:261`). So an
+  outside write made while a transaction was open is absorbed, and a later `undo()` returns
+  Ok over it. Review 2 reproduced this (§9).
+- **Commits:**
+  - Some commits push no `Txn`: an empty commit (`editor_impl_txn.h:177`), a nested commit,
+    which only pops (`149-151`), a `compact` with nothing to do, and an editor without a
+    journal.
+  - A commit after undos drops the redo stack (`217-219`).
+- **Barriers** refuse inside a transaction (`editor_impl_face.h:635-638`). They collect the
+  geometry store after they commit, redo included (`editor_impl_face.h:697-701`).
+- **A primitive outside `begin()`** commits its own transaction.
+- **Barrier snapshots** are copy-on-write `Complex` copies (`editor_impl_face.h:647`). Each
+  includes a copy of the `PoolStore` that undo never uses, because `restore_snapshot` keeps
+  the live store (`editor_impl_curves.h:296-301`).
+- **The pool rooting rule:** a `PoolRef` held outside a root must not be held across a
+  collect (`pool_store.h:14-17`). Freed slots are reused LIFO.
+- **`version()`** is the maximum of column stamps that are unique across the process
+  (`complex.h:320-323`). Changes to `k.geom` alone (`intern_geom`, `PoolStore::collect`)
+  don't move it.
+- **No library code** outside `topo/edit/` drives an `Editor`.
+
+## 3. Design
+
+### 3.1 The contract
+
+- **A command owns the transactions it commits.** It holds a handle for each, and undoes
+  them in reverse and redoes them in order.
+- **Only `EditCommand`s write a held complex.**
+  - Datapaths into its columns are read-only.
+  - A `SetProperty` write would be an outside write, which makes all older history of the
+    complex un-undoable.
+- **No nesting on one block.**
+  - An `EditCommand` refuses to run while another `EditCommand`'s `exec` is in progress on
+    the same block. A per-block marker in the adapter state, held for the whole `exec`,
+    enforces this and covers sub-commands at any depth.
+  - Work that needs several transactions on one block goes in one command.
+- **No `EditCommand` subs under a parent without a `redo` slot.**
+  - coredcc redoes such a parent by discarding its subs and running `exec` again
+    (`executor.cc:181-189`). The fresh commit drops the journal's redo stack, and a later
+    redo fails spuriously.
+  - The adapter can't see the parent, so this is a documented rule with a test.
+
+### 3.2 Editor and journal changes (UberTopo)
+
+- **Ids and generations.**
+  - Every committed `Txn` gets a `uint64_t id`.
+  - A journal has a `generation`, set when the journal is created and moved on every
+    `clear()`.
+  - Both come from one process-wide atomic counter, like litestl's `next_version()`
+    (`paged_store.h:111-117`). Unique ids are what make stale handles safe.
+  - The counter touches no content hash.
+- **Ids are kept through undo and redo.** They are threaded through `undo()`'s `Txn u`,
+  `commit_internal(true)` and `run_barrier`.
+- **Commits report what they pushed.**
+  - `commit(uint64_t *id)`, `rebuild_regions(uint64_t *id)` and `compact(uint64_t *id)` set
+    `*id` to the new id, or 0 when no `Txn` was pushed.
+  - There is no `last_txn_id()`.
+- **`top_id()`:** the id on top of `done_`, or 0.
+- **`undo_expect(id)` / `redo_expect(id)`** refuse with a new `EditCode::NotOnTop` unless
+  the top of `done_`/`undone_` has that id. A refusal changes nothing, and the stale check
+  comes first.
+- **`release(id)`:**
+  - **at the bottom of `done_`:** drop it.
+  - **in `undone_`:** drop it.
+  - **anywhere else in `done_`:** clear the journal.
+    - This happens with `LinearHistory::clear()` (newest first), with `NoUndo`/`UndoBarrier`
+      commands, and with anything that discards a record that still has unreleased
+      records below it.
+    - In each case the records below can never be undone again, because their undo would
+      have to cross the released transaction.
+    - So the journal never holds released transactions in its middle.
+  - **ids from an older generation, or ids already dropped:** skipped.
+  - `release_misses()` counts ids that the current generation never issued. Tests require
+    it to be 0.
+- **`rollback()` at depth 0 no longer absorbs outside writes.**
+  - The editor records the version after each of its own writes, in its write helpers.
+  - On the final rollback, if the version differs from that record (ignoring the
+    rollback's own restores), something else wrote. The editor then clears the journal
+    instead of adopting the version.
+  - This fixes a latent editor bug, independent of coredcc.
+- **`txn_bytes(id)`:** a stable upper bound, computed once at commit, with no scan of the
+  live complex. It is the sum of:
+  - the log's `rows`, `bytes` and `alloc`;
+  - the operation records and their payloads;
+  - every pool entry the transaction roots, at full size;
+  - a barrier's snapshot at its full, unshared size.
+- **Barrier snapshots drop their `geom` store copy**, since undo never uses it.
+
+### 3.3 Adapter (UberTopo, new `source/ubertopo/dcc/`)
+
+- **Implementation.** `EditCommand<C>` implements coredcc's `Command` slots directly. It
+  doesn't use `DelegatedUndo`.
+- **Block data.** The `ubertopo.Complex` block's data is a heap object holding:
+  - the `Complex<C>`;
+  - its `Editor<C>`, whose `Complex&` points into the same object;
+  - the journal;
+  - the adapter state: `last_issued`, the exec marker, and pending releases.
+
+  It is a coredcc-owned block type, not a host block, so its data object never moves.
+- **Handles.** A handle is a `HistoryBlock` plus `{gen, id}`. Every slot resolves the data
+  again.
+- **`exec`:**
+  1. Refuse if the exec marker is set, or if `editor.depth() != 0`.
+  2. Drain pending releases (below).
+  3. **Top check:** if `top_id() != last_issued`, something committed without a command, so
+     clear the journal. Report this in the command's report; it isn't an error.
+  4. Run the edit inside `begin()`/`commit(&id)`. Barriers call `rebuild_regions(&id)` or
+     `compact(&id)` without `begin()`.
+  5. If `id != 0`, record `{gen, id}` and set `last_issued`. A command with no id does
+     nothing on undo and redo.
+  6. A failed edit rolls back, and returns a `Status` from the `EditCode` and the
+     `EditReport`.
+  7. **Collect.** After a successful commit, at the end of `exec`, run `collect_geometry`
+     if `taken_since_collect()` is past its threshold. This is the same point where
+     barriers collect, and it keeps to the rooting rule.
+- **`undo` / `redo`.** Each runs in two passes, so the command's own work is atomic.
+  1. **Check every handle** (generation, then `top_id`/`undone_` top) before touching any.
+     If one fails, set the sticky error and change nothing.
+  2. **Then act.** Undo the handles in reverse, or redo them in order. If a redo fails part
+     way, undo the handles already redone, as coredcc's contract requires
+     (`executor.h:148`).
+  - **Refusals.** `NotOnTop`, `NothingToUndo` and `NothingToRedo` from `*_expect` all clear
+    the journal, because nothing older on that complex can be undone any more. The other
+    handles then fail by generation.
+  - Keep `last_issued` equal to `top_id()` after every undo and redo.
+- **`discard`.**
+  - If the block is Live, call `release(id)` for each handle.
+  - Otherwise `Library::data` is null, so add `{block id, gen, id}` to a pending-release
+    list (a Runtime extension). It is drained the next time any slot reaches that block's
+    data.
+  - If the block is destroyed, its journal goes with it, and its pending entries are
+    dropped.
+- **`byteSize`.** The sum of `txn_bytes` over the handles, saved in the command, so it can
+  still answer when the block isn't Live.
+- **`foldKey`.** 0.
+
+### 3.4 Interactive commands
+
+The command has four states: Open, Committed, Undone, and Poisoned.
+
+- **`exec` (enters Open):** run the checks of §3.3, `begin()` the outer transaction, and
+  record the version.
+- **Each live update:**
+  1. Compare the version with the recorded one. If it differs, something wrote outside
+     the editor during the drag. Go to Poisoned, set the sticky error, and stop. A
+     Poisoned command never records the version again.
+  2. Otherwise run one savepoint: `begin()`, apply the edit from the drag's start, and
+     `rollback()` that savepoint on the next update.
+  3. Record the version.
+- **Every exit from Open or Poisoned that isn't a commit** (`cancel`, and undo or redo
+  during the drag, which coredcc turns into `cancel`):
+  1. `rollback()` until `depth() == 0`. A single rollback leaves the outer transaction open.
+  2. Then compare the version with the last recorded one. If it differs, or the command
+     is Poisoned, clear the journal, because the rollback can't undo an outside write.
+     The §3.2 rollback fix covers this too.
+- **`finishInteractive` (Open → Committed):**
+  1. Check the version. A mismatch, or Poisoned, fails the slot, and coredcc then cancels.
+  2. Commit the live savepoint, then the outer transaction with `commit(&id)`.
+  3. Assert `depth() == 0`.
+  4. If `id` is 0 but the complex changed, fail.
+- **Sticky errors don't last.** `refuseNested` can take the sticky error during the drag,
+  so the adapter relies on its own Poisoned state, not on the sticky error.
+- **Committed and Undone** behave as in §3.3.
+
+### 3.5 coredcc change
+
+- An optional `Command` slot, `finishInteractive(ctx) -> Status`, called by
+  `CommandExecutor::commit` before the record is pushed. If it fails, the executor cancels
+  the command, as it does for a sticky error.
+- Optional slots are null in foreign tables and are resolved by name (`iface.h:208-210`,
+  architecture §2a). The TS generator needs a `name?` for it, plus a forwarder test.
+- It is a coredcc PR through its pre-commit gate, with tests in `tests/command/`.
+
+### 3.6 Failures and what the user sees
+
+| Event | What happens |
+|---|---|
+| A transaction committed without a command | The next `exec` sees `top_id() != last_issued` and clears. If an undo or redo comes first, its refusal clears. Old handles fail by generation |
+| A host calls `editor.undo()`/`redo()` directly | Caught by the top check, or the next refusal, as above |
+| A write from outside the editor between commands | The editor clears the journal. Old handles fail by generation, with no editor call |
+| A write from outside during a drag | Poisoned. The command is cancelled, and the journal is cleared after the rollback |
+| `LinearHistory::clear()`, `NoUndo`, `UndoBarrier` | The first release of a transaction in the middle clears the journal. The rest are skipped by generation |
+| Budget eviction | Releases at the bottom of `done_` drop exactly those transactions |
+| Redo truncation | The journal's redo stack was already dropped at the new commit. The releases are skipped |
+| A record discarded while its block is deleted or detached | The release is pending, and is drained when the block is next reached |
+| A redo mismatch (debug builds) | The editor clears the whole journal. The command fails, and the other handles fail by generation |
+| A composite command that fails after an `EditCommand` sub committed | The sub's commit dropped the journal's redo stack, but coredcc kept its redo side. The next redo gets `NothingToRedo` and clears. It is loud, not silent. The same is true of `rerunHead` |
+| A block destroyed for good | Slots fail with `FailedPrecondition`; coredcc drops the records |
+
+### 3.7 Rules for hosts
+
+- Only `EditCommand`s write a held complex. Datapaths into it are read-only.
+- Collect its geometry store only through `Editor::collect_geometry`.
+- A tool that interns a curve or surface before running a command must intern it inside the
+  command, or pass its holder as an `extra` root.
+- Never run a second `Editor` on a held complex or its journal.
+- A provider's `duplicate` gives the copy an empty journal.
+- On load or revert, clear the coredcc history as well as the journal.
+
+## 4. Prerequisite: building UberTopo against coredcc (S0)
+
+- **Optional target.** `ubertopo_dcc` is built only with `UBERTOPO_COREDCC=ON` and a path to
+  a coredcc checkout: the sibling `C:\dev\coredcc` for the spike. As a subproject, coredcc
+  needs `COREDCC_BUILD_TESTS=ON` for its tests. Where coredcc finally lives is OQ-4.
+- **Include roots (required).**
+  - When a host supplies litestl, coredcc sets `SYSTEM ON` on the litestl targets
+    (`coredcc/CMakeLists.txt:72-77`).
+  - UberTopo's litestl targets export `../..`, which is UberTopo's `source/`, so this would
+    hide warnings in every UberTopo target.
+  - S0 adds `COREDCC_LITESTL_SYSTEM` to coredcc, and UberTopo sets it `OFF`. This is a
+    coredcc PR.
+- **Flags.** coredcc leaves exceptions, RTTI and FP flags to the host
+  (`coredcc/CMakeLists.txt:29-33`). UberTopo sets `/fp:precise` and `-ffp-contract=off`, and
+  leaves exceptions on. S0 runs coredcc's tests under UberTopo's flags.
+- **Versions.** Both repos pin litestl `c88ed58`. coredcc needs CMake 3.25, which UberTopo's
+  presets already require.
+
+## 5. Stages
+
+| Stage | Work | Exit criteria |
+|---|---|---|
+| S0 | `COREDCC_LITESTL_SYSTEM` in coredcc; optional `ubertopo_dcc`; flags (§4) | In `compile_commands.json`, UberTopo's `source/` appears only as `-I`, never as `/external:I` or `-imsvc`; coredcc's tests pass under UberTopo's flags |
+| S1 | §3.2: ids and generations, `commit(&id)`, `top_id`, `*_expect`, `release`, the rollback fix, `txn_bytes`, slimmer snapshots | Tests: an id survives undo/redo cycles, barriers included (the `Txn u` path); a no-op commit reports 0; `NotOnTop` leaves the content hash unchanged; releasing in the middle clears, and releasing at the bottom drops exactly one; an outside write followed by a depth-0 rollback, then undo, gives `JournalStale` (review 2's E1 reversed); `txn_bytes` ≥ the bytes of the containers it sums, read from their sizes and capacities, for logs and for barriers |
+| S2 | coredcc: `finishInteractive` (§3.5) | coredcc tests, a TS forwarder test, and its gate pass; a PR to coredcc |
+| S3 | `EditCommand<C>`, the `ubertopo.Complex` block, the top check, two-pass undo/redo, pending releases, collect after commit (§3.3) | Tests in `source/ubertopo/tests/dcc/`. Each runs against a **model oracle**: for each complex, the initial state and the list of `EditCommand`s coredcc considers applied since the last clear. After every step, the complex's content hash equals a replay of that list from the state at the last clear. Cases: object moves interleaved with complex edits; an uncommanded `rebuild_regions`; an outside write; `clear()`, `NoUndo` and a tiny budget, each followed by `release_misses() == 0` and a journal with nothing released in it; a record discarded while its block is deleted, then the block restored; a composite command failing after a sub |
+| S4 | Interactive commands (§3.4); a randomised test | 10,000 random steps against the model oracle. Steps include: edits on two complexes and object moves, sub-commands, `NoUndo`/`UndoBarrier`, `revertHead`/`rerunHead`, undo, redo, `clear()`, eviction, block delete/restore/duplicate, drags with cancel and commit, and outside writes during drags. No step leaves an Open command pushed, and `release_misses() == 0` |
+
+## 6. Claims this plan depends on
+
+The v1 and v2 claims, with their results, are in §9. v3 relies on these:
+
+1. Every release of a transaction in the middle of `done_` means nothing below it can be
+   undone again, so clearing loses nothing. (The cases listed in §3.2 are all the ways
+   coredcc can release out of order. Review 2 enumerated the discard paths.)
+2. The editor can tell its own writes from outside writes by recording the version after
+   each write helper. Every write the editor makes goes through those helpers.
+3. `collect_geometry` at the end of a successful `exec` is safe under the rooting rule, given
+   the §3.7 host rule for refs held by tools.
+4. A coredcc-owned block's data object never moves while the block exists, so the
+   `Editor`'s `Complex&` stays valid.
+5. Pending releases are always drained or dropped: either a slot reaches the block's data
+   again, or the block is destroyed with its journal.
+
+## 7. Risks
+
+- **A failed undo truncates the redo side of the whole history.** This is coredcc's
+  behaviour.
+- **Clearing is the fallback for every disagreement,** so a user may lose the undo history
+  of one complex more often than they expect. The command report says when it happens.
+- **Big barriers count at full size**, so the budget may evict many small records after one
+  `rebuild_regions`.
+- **S0 and S2 each need a coredcc PR** before S3 can start.
+
+## 8. Open questions
+
+- **OQ-2:** after a journal clear, should coredcc's history also put up a barrier? v3 makes
+  old records fail cheaply by generation, which may be enough.
+- **OQ-3:** the minimal `ubertopo.Complex` block type: its `BlockProvider` slots, and whether
+  it implements `Spatial` (DEC-023) in the spike.
+- **OQ-4:** where coredcc lives in UberTopo's tree after the spike.
+- **OQ-5:** whether `finishInteractive` should also exist for non-interactive commands, as a
+  general "about to be pushed" hook.
+- **OQ-6:** should coredcc offer a preflight slot, so that a parent with subs on several
+  blocks can check them all before undoing any? That would remove the known limit in §1.
+
+## 9. Pressure test record
+
+### Review 1 (2026-11-29, of v1; fresh-context agent; read the code, built nothing)
+
+**v1 claims:**
+
+| # | Claim | Result |
+|---|---|---|
+| 1 | No library code commits a transaction unless asked | **Survived.** A primitive outside `begin()` commits its own transaction. Silent clears happen in `begin_internal` and `collect_geometry` |
+| 2 | Redo can keep the id | **Survived.** It has to be threaded through `run_barrier` too |
+| 3 | Dropping the oldest `Txn` is safe | **Survived.** Only lineage queries, which only tests use, lose history |
+| 4 | A barrier snapshot is self-contained | **Survived** |
+| 5 | Eviction hits each editor's oldest entry | **Broke.** Transactions that no record owns make oldest-only releases miss forever |
+| 6 | Undone records are discarded only by whole-redo truncation | **Broke.** Many other paths discard one at a time, and `clear()` goes newest first |
+| 7 | coredcc and the editor agree during a drag | **Broke.** `cancel` calls `undo` while the transaction is open, and `commit` has no finishing slot |
+| 8 | A deleted, restored block keeps its data | **Survived**, with `HistoryBlock` handles resolved on each call |
+| 9 | `txn_bytes` is cheap for barriers | **Broke.** Copy-on-write sharing makes the unique size near 0 at push. Pool entries were uncounted and never collected |
+
+**Unlisted claims that broke:**
+- `exec` = `begin`, edit, `commit`: barriers refuse inside a transaction.
+- Every commit yields an id: empty, nested and no-op commits don't.
+- A refusal leaves things consistent.
+- Each command's ids are independent of the others: a parent and its subs on one editor
+  can't work.
+- The `DelegatedUndo` change is small.
+- Ids are unique per journal.
+
+**Changes made in v2:**
+- interactive state machine and `finishInteractive`;
+- `exec` refuses at depth > 0;
+- `commit(&id)`;
+- tombstone release;
+- the top check;
+- process-wide ids;
+- `HistoryBlock` handles;
+- the no-nesting rule;
+- dropped the `DelegatedUndo` change;
+- `txn_bytes` as an upper bound, with collect scheduling;
+- host rules;
+- `COREDCC_LITESTL_SYSTEM=OFF` required.
+
+### Review 2 (2026-11-29, of v2; fresh-context agent; read the code and ran experiments on a fresh build of master)
+
+**Experiments** (scratch program `exp_absorb.cc`, outside the repo):
+- **E1:** an outside write during an open transaction is absorbed by the depth-0 `rollback()`. The later `undo()` returns Ok over it.
+- **E2:** a commit at depth 2 pushes no `Txn`.
+- **E3:** one `rollback()` at depth 2 leaves the outer transaction open.
+
+**v2 mechanisms:**
+
+| Mechanism | Result |
+|---|---|
+| Tombstone release | **Broke** for `NoUndo`/`UndoBarrier`: released entries on top of unreleased ones are never dropped, so memory is uncounted and unbounded. It also breaks for releases while a block isn't Live (`Library::data` is null) |
+| Top check | **Survived** |
+| Clear on `NotOnTop` | **Survived, under-specified:** `NothingToUndo`/`NothingToRedo` need the same treatment |
+| Process-wide ids and generations | **Survived.** Ids must also be threaded through `undo()`'s `Txn u` |
+| `commit(&id)` returning 0 | **Survived**, but a single commit at `finishInteractive` returns 0 at depth 2 (E2). That was a silent no-op undo, and left the complex stuck |
+| Interactive state machine | **Broke.** One rollback leaves depth 1 (E3). Exits absorb outside writes (E1). A Poisoned state is needed, because `refuseNested` can take the sticky error |
+| Version check during a drag | **Survived as detection.** The response to a detected write was wrong. It doesn't see `k.geom` writes |
+| Collect at the next `exec` | **Broke.** It frees refs that a tool holds unrooted, against the rooting rule. LIFO reuse can then make a later edit use the wrong curve. A collect can also unfreeze a frozen complex |
+| `txn_bytes` upper bound | **Broke.** Entries rooted by two transactions were counted in neither. The snapshot's `geom` copy wasn't counted. It needs a live scan |
+| `HistoryBlock` handles | **Survived for delete/restore.** It broke for `discard` and `byteSize` on blocks that aren't Live. Where the `Editor` lives was unspecified |
+| No-nesting rule | **Survived as a rule.** The assertion was unspecified. A parent without a `redo` slot breaks redo. A composite that fails after a sub committed loses redo |
+
+**Other failures:**
+- partial undo across complexes, and inside one command with several handles;
+- `SetProperty` writes to complex columns act as outside writes;
+- `verify_redo` is off in release builds.
+
+**v2 §6 claims:**
+1. **Process-wide counter:** survived.
+2. **No releases while a drag is open:** the premise is false (`clear()` and
+   `setMemoryBudget` are ungated), though the conclusion holds because `run` is Busy.
+3. **Middle tombstones cost only memory:** broke; the memory is uncounted and unbounded.
+4. **`finishInteractive` fits coredcc's interface rules:** survived.
+
+**Incorrect statements in v2 §2:**
+- what `HistoryCall` aborts on;
+- that `commit` calls no slot (it calls `byteSize` and the fold slots);
+- what the executor's destructor does;
+- a discard list that was missing several paths;
+- when the budget is enforced.
+
+**Exit criteria that couldn't be measured:**
+- S0's warning count (UberTopo has no high warning level);
+- S1's `txn_bytes` check and its trivially-true miss count;
+- S3's `NoUndo` case;
+- S4's undefined oracle.
+
+**Changes made in v3:**
+- **Releases:** releasing in the middle of `done_` clears the journal, and there are no
+  tombstones; pending releases for blocks that aren't Live.
+- **Interactive commands:** exits roll back to depth 0, then compare the version and clear;
+  a Poisoned state; `finishInteractive` commits both levels and asserts depth 0.
+- **Collect** after a successful commit, plus a host rule for refs held by tools.
+- **The editor's `rollback()` fix,** a separate latent bug.
+- **Two-pass undo and redo,** with partial redo undone.
+- **Refusals:** `NothingTo*` refusals clear.
+- **Ids** threaded through `Txn u`; generations drawn from the counter.
+- **`txn_bytes`** counts every rooted entry, and is computed once at commit. Snapshots drop
+  their `geom` copy.
+- **The no-nesting rule** gets a per-block exec marker; a new rule for parents without a
+  `redo` slot.
+- **Documentation:** where the `Editor` lives; datapaths are read-only; §2 corrected; the
+  `verify_redo` note.
+- **Exit criteria:** S0 checks `compile_commands.json`; S3 and S4 use a model oracle; S4's
+  random steps are extended.
+
+**Reviewer's verdict on v2:** not ready. After its changes 1–6, and specifications for 7–8, it
+would be ready for S0–S2, with S3–S4 to start once their exit criteria and oracle are
+rewritten. v3 makes all of those changes.
+
+The main author spot-checked these in code:
+- the depth-0 rollback adopting the version (`editor_impl_txn.h:261`);
+- `NoUndo`/`UndoBarrier` discarding at once (`executor.cc:623-627`);
+- `Library::data` returning null for blocks that aren't Live (`library.cc:340-348`);
+- barriers collecting after commit (`editor_impl_face.h:697-701`);
+- `verify_redo` off under `NDEBUG` (`editor.h:79-83`);
+- the rooting rule (`pool_store.h:14-17`);
+- redo without a `redo` slot running `exec` again (`executor.cc:181-189`).

@@ -852,3 +852,18 @@ Entry format:
   serial phase, `Skeleton::freeze()`: a later miss aborts with the edge's row instead of
   inserting. Use the same pattern for any lazily filled cache that threads are meant
   only to read.
+
+## An undo that succeeds over a write made outside the editor
+
+- **Symptom:** a row written outside the editor while a transaction was open disappears,
+  or comes back wrong, after a later `undo()` that returned Ok. Nothing reports
+  `JournalStale`.
+- **Cause:** `rollback()` at depth 0 sets `expected_version_` to the complex's current
+  version (`editor_impl_txn.h:261`), so it adopts any outside write made while the
+  transaction was open. The undo then restores pre-images over that write. A depth-0
+  `begin()` checks for outside writes, but a nested `begin()` doesn't. Found by the second
+  review of `plans/2026-11-29-delegated-undo.md` (experiment E1).
+- **Fix / technique:** not fixed yet. The fix is planned for S1 of that plan: the editor
+  records the version after each of its own writes, and clears the journal on a rollback
+  that finds a different one. Until then, don't write a complex outside its editor while a
+  transaction is open.
