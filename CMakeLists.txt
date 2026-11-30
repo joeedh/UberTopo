@@ -46,4 +46,17 @@ option(UT_LITESTL_TESTS "Also build and register litestl's own tests" OFF)
 set(LITESTL_BUILD_TESTS ${UT_LITESTL_TESTS} CACHE BOOL "" FORCE)
 add_subdirectory(source/litestl)
 
+# coredcc (plan 2026-11-29-delegated-undo §4): optional, for ubertopo_dcc only.
+# UberTopo's flags above apply to coredcc too. COREDCC_LITESTL_SYSTEM must be OFF:
+# litestl's targets export source/, and SYSTEM on them would hide warnings in every
+# UberTopo header.
+option(UBERTOPO_COREDCC "Build ubertopo_dcc against a coredcc checkout" OFF)
+set(UBERTOPO_COREDCC_DIR "${PROJECT_SOURCE_DIR}/../coredcc" CACHE PATH "coredcc checkout")
+option(UBERTOPO_COREDCC_TESTS "Also build and register coredcc's own tests" OFF)
+if (UBERTOPO_COREDCC)
+  set(COREDCC_LITESTL_SYSTEM OFF CACHE BOOL "" FORCE)
+  set(COREDCC_BUILD_TESTS ${UBERTOPO_COREDCC_TESTS} CACHE BOOL "" FORCE)
+  add_subdirectory(${UBERTOPO_COREDCC_DIR} ${CMAKE_BINARY_DIR}/coredcc)
+endif()
+
 add_subdirectory(source/ubertopo)

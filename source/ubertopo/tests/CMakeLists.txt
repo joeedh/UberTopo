@@ -126,3 +126,8 @@ target_include_directories(bench_bvh_mem PRIVATE ${PROJECT_SOURCE_DIR}/source)
 add_executable(bench_bvh_update bench_bvh_update.cc)
 target_link_libraries(bench_bvh_update PRIVATE ubertopo_topo platform)
 target_include_directories(bench_bvh_update PRIVATE ${PROJECT_SOURCE_DIR}/source)
+
+# dcc/: built only with UBERTOPO_COREDCC.
+if (UBERTOPO_COREDCC)
+  ut_test(dcc/test_dcc_build.cc ubertopo_dcc)
+endif()

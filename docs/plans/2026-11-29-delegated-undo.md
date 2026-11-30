@@ -1,6 +1,7 @@
 # Delegated undo: `Editor<C>` transactions as coredcc commands
 
-- **Status:** draft v3, after two fresh-context reviews (§9). Not yet implemented.
+- **Status:** draft v3, after two fresh-context reviews (§9). S0–S2 implemented on branch
+  `delegated-undo` (§10); S3 and S4 wait for a third review.
 - **Date:** 2026-11-29.
 - **Owner decision (2026-11-29):** use delegation. coredcc's history owns the order of
   undo, and each UberTopo editor keeps its own journal. A coredcc command holds handles to
@@ -304,8 +305,9 @@ The command has four states: Open, Committed, Undone, and Poisoned.
 ## 4. Prerequisite: building UberTopo against coredcc (S0)
 
 - **Optional target.** `ubertopo_dcc` is built only with `UBERTOPO_COREDCC=ON` and a path to
-  a coredcc checkout: the sibling `C:\dev\coredcc` for the spike. As a subproject, coredcc
-  needs `COREDCC_BUILD_TESTS=ON` for its tests. Where coredcc finally lives is OQ-4.
+  a coredcc checkout (`UBERTOPO_COREDCC_DIR`, by default the sibling `../coredcc`). As a
+  subproject, coredcc needs `COREDCC_BUILD_TESTS=ON` for its tests, which
+  `UBERTOPO_COREDCC_TESTS=ON` sets. Where coredcc finally lives is OQ-4.
 - **Include roots (required).**
   - When a host supplies litestl, coredcc sets `SYSTEM ON` on the litestl targets
     (`coredcc/CMakeLists.txt:72-77`).
@@ -313,6 +315,14 @@ The command has four states: Open, Committed, Undone, and Poisoned.
     hide warnings in every UberTopo target.
   - S0 adds `COREDCC_LITESTL_SYSTEM` to coredcc, and UberTopo sets it `OFF`. This is a
     coredcc PR.
+  - With it `OFF`, coredcc's `/W4` translation units print litestl's header warnings: about
+    90 distinct sites, none in UberTopo's sources (S0, §10).
+- **Target names (found in S0).** Both repos define `bench_bvh`, and CMake refuses the
+  duplicate. The same coredcc PR configures coredcc's benchmarks only when coredcc is the
+  top-level project.
+- **MSVC (found in S0).** coredcc's public headers use `__VA_OPT__`, which MSVC accepts only
+  with `/Zc:preprocessor`. coredcc sets that flag `PRIVATE`, so `ubertopo_dcc` adds it to its
+  own interface for MSVC.
 - **Flags.** coredcc leaves exceptions, RTTI and FP flags to the host
   (`coredcc/CMakeLists.txt:29-33`). UberTopo sets `/fp:precise` and `-ffp-contract=off`, and
   leaves exceptions on. S0 runs coredcc's tests under UberTopo's flags.
@@ -487,3 +497,27 @@ The main author spot-checked these in code:
 - `verify_redo` off under `NDEBUG` (`editor.h:79-83`);
 - the rooting rule (`pool_store.h:14-17`);
 - redo without a `redo` slot running `exec` again (`executor.cc:181-189`).
+
+## 10. Implementation record
+
+### S0 (2026-11-29)
+
+- **coredcc** (branch `litestl-system-option`, worktree `C:\dev\coredcc-litestl-system-option`,
+  not committed yet):
+  - `COREDCC_LITESTL_SYSTEM`, default `ON`, around the loop that marks litestl's targets
+    `SYSTEM`;
+  - `tests/bench` only when coredcc is the top-level project;
+  - `docs/embedding.md`: both, and the `/Zc:preprocessor` requirement for MSVC hosts.
+- **UberTopo:** `UBERTOPO_COREDCC`, `UBERTOPO_COREDCC_DIR` and `UBERTOPO_COREDCC_TESTS` in the
+  root `CMakeLists.txt`; an `INTERFACE` target `ubertopo_dcc`; a build check,
+  `tests/dcc/test_dcc_build.cc`; `docs/building.md`.
+- **Exit criteria:**
+  - `compile_commands.json`, clang-cl and MSVC: UberTopo's `source/` appears 2,995 times as
+    `-I` and never as `-imsvc` or `/external:I`. The only system include directory is
+    coredcc's own `tests/support`.
+  - The check can fail: configured with `COREDCC_LITESTL_SYSTEM=ON`, `source/` appears 1,221
+    times as `-imsvc`.
+  - Every coredcc translation unit has `/fp:precise` and `/EHsc`, and none has
+    `_HAS_EXCEPTIONS=0`.
+  - Tests: 228 of 228 pass with clang-cl and with MSVC, both Release. That is UberTopo's 62,
+    the new build check, and coredcc's tests.

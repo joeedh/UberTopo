@@ -46,6 +46,26 @@ Build trees go to `build/<preset>/`, which git ignores.
   tests are skipped (`tests/CMakeLists.txt`), so Windows runs 62 tests where
   Linux runs 67.
 
+## coredcc (optional)
+
+`ubertopo_dcc` (plan `plans/2026-11-29-delegated-undo.md`) builds against a coredcc
+checkout. No preset turns it on: pass the cache variables to any configure.
+
+```
+node source/litestl/configureEnv.mjs cmake --preset clang-cl-rel -B build/dcc-clang-cl-rel ^
+  -DUBERTOPO_COREDCC=ON -DUBERTOPO_COREDCC_TESTS=ON
+```
+
+- `UBERTOPO_COREDCC=ON` adds coredcc as a subproject, built with UberTopo's flags
+  (`/fp:precise` or `-ffp-contract=off`, exceptions on), and adds `ubertopo_dcc` and the
+  `tests/dcc/` tests.
+- `UBERTOPO_COREDCC_DIR` is the checkout, by default the sibling `../coredcc`.
+- `UBERTOPO_COREDCC_TESTS=ON` also builds and registers coredcc's own tests.
+- coredcc uses UberTopo's litestl. UberTopo sets `COREDCC_LITESTL_SYSTEM=OFF`, so that
+  UberTopo's `source/` stays an ordinary `-I` and its warnings stay visible. As a result,
+  coredcc's `/W4` translation units print about 90 distinct warnings from litestl's
+  headers. None are in UberTopo's sources, which `tools/check.mjs` counts.
+
 ## The local check
 
 ```
