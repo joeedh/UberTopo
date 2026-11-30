@@ -25,6 +25,13 @@ struct ParamBox {
   Interval u, v;
 };
 
+/** A point of a surface's own sample grid (heightfield): grid indices (i, j)
+ * and the point, in the frame. */
+struct SurfaceSample {
+  uint32_t i = 0, j = 0;
+  Vec<3> p;
+};
+
 class SurfaceEval {
 public:
   virtual ~SurfaceEval() = default;
@@ -44,6 +51,14 @@ public:
   /** How far beyond the domain eval and the bounds still hold (the
    * heightfield's boundary cells extend for one cell); 0 by default. */
   virtual double margin() const
+  {
+    return 0;
+  }
+  /** The surface's own sample points whose (u, v) lie in the closed box, row
+   * by row (j, then i), for T(f)'s interior points (plan P4c §5.4); returns
+   * the grid's spacing, or 0 for a kind without samples (the default: road3
+   * and slope3 add none in P4c). */
+  virtual double interior_samples(const ParamBox &, util::Vector<SurfaceSample> &) const
   {
     return 0;
   }
@@ -100,6 +115,12 @@ public:
   /** True if the kind's parameters are the frame's xy, so a coedge's pcurve
    * is its edge's own xy projection and coedges store none (plan P4c D4). */
   virtual bool implicit_pcurves() const
+  {
+    return false;
+  }
+  /** True if the kind's evaluator has interior_samples, so a z-projected
+   * face's T(f) depends on the surface (plan P4c §5.4). */
+  virtual bool samples_interior() const
   {
     return false;
   }

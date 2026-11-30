@@ -157,8 +157,9 @@ bool projected_third_vertices(const Complex<C> &k,
     return false;
   }
   const FacePoints<C> &fp = tess.points();
-  /* the successor of each point within its loop */
-  const uint32_t n = uint32_t(fp.pts.size());
+  /* the successor of each point within its loop (interior points, after the
+   * loops, are on no coedge's run) */
+  const uint32_t n = fp.loop_end();
   litestl::util::Vector<uint32_t, 32> next;
   next.resize(n);
   for (uint32_t l = 0; l + 1 < fp.off.size(); l++) {

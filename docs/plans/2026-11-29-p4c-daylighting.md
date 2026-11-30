@@ -930,3 +930,51 @@ recorded beside the new ones.
   - E3 (a raised vertex refused under `Local`, with `SurfaceGap` and `CurveEndpoint`);
   - E4 (`split_face` refused with `SurfacedFace`).
   - Lattice heightfield faces are covered by W5's acceptance case.
+
+### W3 (2026-11-29)
+
+- **Interior points** (`topo/face_samples.h`):
+  - `SurfaceEval::interior_samples(box, out)` gives a kind's own sample points; only
+    the heightfield has any. `SurfaceKindOps::samples_interior()` says whether a kind's
+    surface changes T(f).
+  - `select_face_samples` follows §5.4: rasterised marking of the cells the projected
+    skeleton touches (each cell grown by a relative 2⁻²⁰), then scanline parity per row.
+  - Only faces projected along z get samples.
+- **Skeleton:**
+  - interior points are numbered in the same table as flattening points, one span per
+    face (`face_points(f)`), with `edge_of` NONE and `face_of_point(f)`.
+  - `warm()` also prepares every surfaced face, and `prepare_face(f)` does it for one
+    face (as `FaceBvh::update` needs).
+  - `consecutive` never pairs a face point.
+- **FacePoints:**
+  - `gather_all` appends the interior points after the loops, with owner NONE.
+  - `view()` now stops at `loop_end()`, so every polygon test still sees the loops
+    alone. `all_view()` is the CDT's input.
+- **CDT:** points after `off.back()` are free points. `convex_shortcut` now refuses a
+  view that has any.
+- **Readers:**
+  - `projected_third_vertices` walks only the loops;
+  - `face_grid`'s box takes the interior points;
+  - `skel_point_on_face` puts a face point on its own face only;
+  - `FaceBvh` stamps gain `.f.surface` (15 stamps);
+  - freeze's T(f) copies and the rest read `FaceTess` and needed no change.
+- **Editor:** `set_face_surface` on a z-projected face, when the old or new surface is
+  sampled and the ref changes, sets `regions_dirty` and re-sorts the face's edges.
+- **`face_surface_gap`** (`topo/face_surface_gap.h`) differs from §5.5 in two exact
+  tightenings:
+  - the Taylor term is ½·M·ℓ²/3, not ½·M·ℓ² (from Σwᵢ|cᵢ − p|² = R² − |p − o|²);
+  - M = max(|H_uu|, |H_vv|) + |H_uv|, not the sum.
+- **`partial_bounds` is tighter.** Where the box stays within the grid's cells (decided
+  exactly), each cell is bounded by its largest Bernstein coefficient, and never looser
+  than before. The margin keeps the power-basis bound. On the terrain sheet the gap
+  bound fell from 30 m to 0.39 m, against 0.08 m seen (`docs/debugging.md`). The
+  heightfield's oracle test still holds, with the tightest order-2 ratio now 1.03.
+- **Tests:**
+  - `test_validate_heightfield` gains `test_tess`: every block has 16 interior corners,
+    all used, at their samples' heights, with area equal to the block's.
+  - The new `test_face_interior` covers:
+    - selection against a brute-force rule on 266 random faces (102 with a hole), also in
+      `Lattice` and at 8× scale, which select the same samples;
+    - CDT free points (Euler count, area, independence of insertion order);
+    - the gap bound at random points of every triangle;
+    - the editor's dirtying, and the BVH going stale and rebuilding.

@@ -46,7 +46,7 @@ namespace ubertopo::topo {
 template <geom::CoordType C> using BlockScalar = std::conditional_t<std::is_same_v<C, geom::Lattice>, int32_t, C>;
 
 /** The version stamps of the columns a FaceBvh reads, in a fixed order. */
-using BvhStamps = std::array<uint64_t, 14>;
+using BvhStamps = std::array<uint64_t, 15>;
 template <geom::CoordType C> BvhStamps bvh_stamps(const Complex<C> &k)
 {
   const auto &e = k.edges;
@@ -64,6 +64,7 @@ template <geom::CoordType C> BvhStamps bvh_stamps(const Complex<C> &k)
           k.faces.template get<".live">().version(),
           k.faces.template get<".f.l">().version(),
           k.faces.template get<".f.flags">().version(),
+          k.faces.template get<".f.surface">().version(), /* T(f)'s interior points (plan P4c §5.4) */
           k.global.template get<".g.skeleton_tol">().version()};
 }
 

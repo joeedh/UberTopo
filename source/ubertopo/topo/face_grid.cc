@@ -14,8 +14,9 @@ namespace util = litestl::util;
 
 namespace {
 
-/* the box of face f's refined skeleton (plan P4b §12 D), grown by
- * skeleton_tol where the face has a curved edge, so it covers the carriers */
+/* the box of face f's refined skeleton and interior points (plan P4b §12
+ * D, P4c §5.4), grown by skeleton_tol where the face has a curved edge, so
+ * it covers the carriers */
 template <geom::CoordType C> bool face_box(const Complex<C> &k, uint32_t f, FaceGrid::Box &b, Skeleton<C> &sk)
 {
   for (int i = 0; i < 3; i++) {
@@ -23,7 +24,7 @@ template <geom::CoordType C> bool face_box(const Complex<C> &k, uint32_t f, Face
     b.hi[i] = -INFINITY;
   }
   FacePoints<C> fp;
-  fp.gather(k, FaceRef(f), sk);
+  fp.gather_all(k, FaceRef(f), sk);
   bool curved = false;
   for (int j = 0; j < fp.pts.size(); j++) {
     const auto d = geom::to_double3<C>(fp.pts[j]);

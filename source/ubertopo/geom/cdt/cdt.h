@@ -16,6 +16,11 @@
  * is simple, loops neither cross nor touch, the outer loop contains every
  * hole, no hole contains another, and holes wind opposite to the outer loop.
  *
+ * Free points: PolyView::pts may hold points after the last loop's (from
+ * off.back() on). They are inserted like the loop corners, constrain nothing,
+ * and must lie strictly inside the face, off every loop edge and apart in
+ * projection (T(f)'s interior points, plan P4c §5.4).
+ *
  * Output: triangles of stored corner indices (positions in PolyView::pts), in
  * the face's front winding (the outer loop's orientation), each rotated to
  * start at its smallest index, sorted. */
@@ -209,11 +214,12 @@ template <CoordType C> CdtStatus cdt_proj(const PolyView<C> &f, int axis, litest
 namespace cdt::detail {
 
 /* The CDT of a single loop that is a triangle or a strictly convex quad in
- * projection; false (nothing decided) for anything else. */
+ * projection, with no free points; false (nothing decided) for anything
+ * else. */
 template <CoordType C> bool convex_shortcut(const PolyView<C> &f, int axis, util::Vector<Triangle> &out)
 {
   const uint32_t n = uint32_t(f.pts.size());
-  if (f.loop_count() != 1 || (n != 3 && n != 4)) {
+  if (f.loop_count() != 1 || f.off[1] != n || (n != 3 && n != 4)) {
     return false;
   }
   const auto &p = f.pts;

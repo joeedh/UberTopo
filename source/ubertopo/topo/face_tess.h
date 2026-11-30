@@ -20,8 +20,11 @@
  *  - none is degenerate, and all wind with the face's front;
  *  - along an edge they match those of the other faces on it;
  *  - as a set of point triples they depend only on the face's points and
- *    loops. Corner indices and their order follow FacePoints, so they depend
- *    on the loop heads.
+ *    loops. Corner indices and their order follow FacePoints::gather_all, so
+ *    they depend on the loop heads;
+ *  - a z-projected face with a sampled surface (a heightfield) also has
+ *    interior points, after the loops' (plan P4c §5.4): corners with owner
+ *    NONE that lie on no loop.
  * If the face has no such triangulation (a loop crosses or touches itself or
  * another one), build() is false and there are no triangles. The builder
  * accepts some such faces, and validate(Global) reports them. */
@@ -64,7 +67,9 @@ public:
    * valid either way, and so is axis(). Only reads @p sk once it is warm. */
   bool build(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
   {
-    if (!gather(k, f, sk)) {
+    tris_.clear();
+    axis_ = -1;
+    if (!pts_.gather_all(k, f, sk)) {
       return false;
     }
     const geom::PolyView<C> v = pts_.view();
@@ -75,10 +80,12 @@ public:
     if (axis_ < 0 || axis_ > 2) {
       return false;
     }
-    return geom::triangulate_poly<C>(v, axis_, tris_) == geom::CdtStatus::Ok;
+    /* with the face's interior points (plan P4c §5.4) as free points */
+    return geom::triangulate_poly<C>(pts_.all_view(), axis_, tris_) == geom::CdtStatus::Ok;
   }
 
-  /** Only points(): no triangles, whatever the face. */
+  /** Only points(), the loops' (no interior points): no triangles,
+   * whatever the face. */
   bool gather(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
   {
     tris_.clear();

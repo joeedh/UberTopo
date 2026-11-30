@@ -225,11 +225,28 @@ EditCode Editor<C>::set_face_surface(FaceRef f,
     listed[j] = 1;
     pcs[j] = r;
   }
+  /* a sampled surface (a heightfield) puts interior points in a z-projected
+   * face's T(f), so a change to or from one changes T(f) (plan P4c §5.4) */
+  auto sampled = [&](PoolRef r) {
+    const curves::SurfaceKindOps *ops = r.none() ? nullptr : curves::surface_kind_of(k_.geom, r);
+    return ops && ops->samples_interior();
+  };
+  const PoolRef old = k_.faces.template get<".f.surface">()[f.i];
+  const bool tess_changes = k_.face_proj_axis(f) == 2 && !(old == ref) && (sampled(old) || sampled(ref));
   setF<".f.surface">(f, ref);
   const uint8_t fl = k_.face_flags(f);
   setF<".f.flags">(f, uint8_t(reversed ? fl | face_flags::Reversed : fl & ~face_flags::Reversed));
   for (uint32_t j = 0; j < uint32_t(cs.size()); j++) {
     setC<".c.pcurve">(CoedgeRef(cs[j]), pcs[j]);
+  }
+  if (tess_changes) {
+    /* the radial order of the face's edges reads T(f)'s apexes, and regions
+     * read T(f) */
+    set_dirty();
+    const EditCode rc = resort_face_edges(f);
+    if (rc != EditCode::Ok) {
+      return pr.fail(rc, rep_.kind, rep_.index);
+    }
   }
   pr.op.u.append(f.i);
   pr.op.u.append(ref.pool);

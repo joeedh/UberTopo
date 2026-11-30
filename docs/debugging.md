@@ -921,3 +921,26 @@ Entry format:
   the curve may lie on. The validator checks the vertices exactly against the grid, and
   checks an implicit pcurve's box against the domain plus the surface's `margin()`,
   where `eval` and the bounds still hold (one cell for a heightfield).
+
+## A certified bound is far looser than the quantity it bounds
+
+- **Symptom:** `face_surface_gap` on the terrain sheet came out at 30 m for 5 m
+  triangles, while the vertical gap seen at random points was under 0.1 m. Every bound
+  held; it was just useless.
+- **Cause:** three separate losses multiplied.
+  - `partial_bounds` summed the absolute values of each cell's power-basis coefficients.
+    Catmull–Rom coefficients are large and cancel, so the sum ran about 40 times the
+    true second derivative.
+  - Boxes lying exactly on the grid's outer lines took the margin path, because the
+    cell test padded q by 2⁻⁴⁰ and so placed the box's end just outside its cell.
+  - The Taylor term used ½·M·ℓ², with M = |H_uu| + 2|H_uv| + |H_vv|.
+- **Fix / technique:**
+  - Bound each cell by the largest Bernstein coefficient of the derivative, wherever
+    the box stays within the cell's lines. Those weights are exact small dyadics.
+  - Decide "within the cell's lines" exactly (`detail::side_of_line`), not with a
+    padded quotient.
+  - Use the identity Σwᵢ|cᵢ − p|² = R² − |p − o|², so the Taylor term is at most
+    ½·M·ℓ²/3, with M = max(|H_uu|, |H_vv|) + |H_uv|.
+  - Together these brought the bound to 0.39 m, five times the gap seen.
+  - To find this class of problem, print each term of a bound on the worst case. A
+    test that only checks that a bound holds will never flag one that is too loose.

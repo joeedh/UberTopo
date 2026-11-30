@@ -38,6 +38,43 @@ double canon(double x)
   return x == 0 ? 0.0 : x;
 }
 
+/* W6[i][r][p]: 6 x the weight of sample p in the r-th Bernstein coefficient
+ * (degree 3 - i, on [0, 1]) of the i-th derivative in a of the Catmull-Rom
+ * cubic. Power to Bernstein: b_r = sum_{m <= r} C(r, m) / C(n, m) d_m, and
+ * 6 C(r, m) / C(n, m) is an integer for n <= 3, so every entry is a small
+ * dyadic, computed exactly. */
+struct BernsteinWeights {
+  double w[4][4][4] = {};
+  BernsteinWeights()
+  {
+    auto binom = [](int n, int k) {
+      double r = 1;
+      for (int i = 0; i < k; i++) {
+        r = r * double(n - i) / double(i + 1);
+      }
+      return r;
+    };
+    for (int i = 0; i <= 3; i++) {
+      const int n = 3 - i;
+      for (int r = 0; r <= n; r++) {
+        for (int p = 0; p < 4; p++) {
+          double s = 0;
+          for (int m = 0; m <= r; m++) {
+            s += (6 * binom(r, m) / binom(n, m)) * ff(m + i, i) * M[m + i][p];
+          }
+          w[i][r][p] = s;
+        }
+      }
+    }
+  }
+};
+
+const BernsteinWeights &bernstein_weights()
+{
+  static const BernsteinWeights b;
+  return b;
+}
+
 /* Rounding steps in partials(): weights by Horner (3 multiply-adds, then the
  * factorial factor), two products per term, a 16-term sum, and up to six
  * multiplications by 1/h, with slack. */
@@ -451,8 +488,10 @@ void HeightfieldView::partial_bounds(const ParamBox &box, double out[4][4]) cons
     return; /* the box lies wholly outside the margin: nothing to bound */
   }
   /* the cells the box meets, both neighbours of a grid line it touches
-   * (padded by a relative 2^-40 for the rounding of q) */
-  auto cells = [&](double lo, double hi, double o, int n, int *c0, int *c1, double *Alo, double *Ahi) {
+   * (padded by a relative 2^-40 for the rounding of q); *in_lo / *in_hi:
+   * the box's end stays within its boundary cell's lines, exactly */
+  auto cells = [&](double lo, double hi, double o, int n, int *c0, int *c1, double *Alo, double *Ahi, bool *in_lo,
+                   bool *in_hi) {
     const double ql = (lo - o) / d_.h, qh = (hi - o) / d_.h;
     const double pad = 0x1p-40 * std::max({1.0, std::fabs(ql), std::fabs(qh)});
     *c0 = int(std::clamp(std::floor(ql - pad), 0.0, double(n - 2)));
@@ -460,17 +499,30 @@ void HeightfieldView::partial_bounds(const ParamBox &box, double out[4][4]) cons
     /* |a| in the boundary cells may exceed 1 in the margin */
     *Alo = std::max(1.0, std::fabs(ql - pad - double(*c0)));
     *Ahi = std::max(1.0, std::fabs(qh + pad - double(*c1)));
+    *in_lo = detail::side_of_line(lo, o, double(*c0), d_.h) >= 0; /* exact */
+    *in_hi = detail::side_of_line(hi, o, double(*c1 + 1), d_.h) <= 0;
   };
   int ci0, ci1, cj0, cj1;
   double Al, Ah, Bl, Bh;
-  cells(u0, u1, d_.x0, int(d_.nx), &ci0, &ci1, &Al, &Ah);
-  cells(v0, v1, d_.y0, int(d_.ny), &cj0, &cj1, &Bl, &Bh);
-  double C[4][4], E[4][4];
+  bool ail, aih, bil, bih;
+  cells(u0, u1, d_.x0, int(d_.nx), &ci0, &ci1, &Al, &Ah, &ail, &aih);
+  cells(v0, v1, d_.y0, int(d_.ny), &cj0, &cj1, &Bl, &Bh, &bil, &bih);
+  const BernsteinWeights &W = bernstein_weights();
+  double C[4][4], E[4][4], Z[4][4];
   for (int cj = cj0; cj <= cj1; cj++) {
     const double Bm = std::max(cj == cj0 ? Bl : 1.0, cj == cj1 ? Bh : 1.0);
+    const bool b_in = (cj != cj0 || bil) && (cj != cj1 || bih);
     for (int ci = ci0; ci <= ci1; ci++) {
       const double Am = std::max(ci == ci0 ? Al : 1.0, ci == ci1 ? Ah : 1.0);
+      const bool a_in = (ci != ci0 || ail) && (ci != ci1 || aih);
       cell_coeffs(ci, cj, C, E);
+      if (a_in && b_in) {
+        for (int p = 0; p < 4; p++) {
+          for (int q = 0; q < 4; q++) {
+            Z[p][q] = d_.ghost(ci - 1 + p, cj - 1 + q);
+          }
+        }
+      }
       for (int i = 0; i <= 3; i++) {
         for (int j = 0; j <= 3; j++) {
           double s = 0;
@@ -483,7 +535,29 @@ void HeightfieldView::partial_bounds(const ParamBox &box, double out[4][4]) cons
             }
             pa *= Am;
           }
-          out[i][j] = std::max(out[i][j], up(up(s) * (1 + gamma_n(40))));
+          double cell = up(up(s) * (1 + gamma_n(40)));
+          if (a_in && b_in) {
+            /* the box's part of the cell lies in [0, 1]^2, where the
+             * derivative is a convex combination of its Bernstein
+             * coefficients: their largest |.|, with each one's rounding
+             * (the weight products are exact) */
+            double bmax = 0;
+            for (int r = 0; r <= 3 - i; r++) {
+              for (int t = 0; t <= 3 - j; t++) {
+                double b = 0, ba = 0;
+                for (int p = 0; p < 4; p++) {
+                  for (int q = 0; q < 4; q++) {
+                    const double x = (W.w[i][r][p] * W.w[j][t][q]) * Z[p][q];
+                    b += x;
+                    ba += std::fabs(x);
+                  }
+                }
+                bmax = std::max(bmax, up(std::fabs(b) + up(gamma_n(18) * ba)));
+              }
+            }
+            cell = std::min(cell, up(bmax / 36));
+          }
+          out[i][j] = std::max(out[i][j], cell);
         }
       }
     }
@@ -559,6 +633,16 @@ void HeightfieldView::samples_in(const ParamBox &box, util::Vector<std::array<ui
   }
 }
 
+double HeightfieldView::interior_samples(const ParamBox &box, util::Vector<SurfaceSample> &out) const
+{
+  util::Vector<std::array<uint32_t, 2>> ij;
+  samples_in(box, ij);
+  for (const auto &q : ij) {
+    out.append({q[0], q[1], Vec<3>(d_.sx(q[0]), d_.sy(q[1]), d_.at(q[0], q[1]))});
+  }
+  return d_.h;
+}
+
 /* ---- the kind ---- */
 
 namespace {
@@ -587,6 +671,11 @@ public:
   }
   /* (u, v) is the frame's xy (plan P4c D4) */
   bool implicit_pcurves() const override
+  {
+    return true;
+  }
+  /* the grid points join T(f) (plan P4c §5.4) */
+  bool samples_interior() const override
   {
     return true;
   }

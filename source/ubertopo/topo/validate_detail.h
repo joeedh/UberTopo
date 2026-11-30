@@ -246,10 +246,17 @@ template <geom::CoordType C> bool edge_bounds_face(const Complex<C> &k, EdgeRef 
 }
 
 /** vertex_on_face for skeleton ids (plan P4b §4.3): a flattening point is on
- * f when its edge bounds f. */
+ * f when its edge bounds f; a face's interior point (P4c §5.4) is on its own
+ * face only. */
 template <geom::CoordType C> bool skel_point_on_face(const Complex<C> &k, Skeleton<C> &sk, uint32_t id, uint32_t f)
 {
-  return sk.is_vertex(id) ? vertex_on_face<C>(k, id, f) : edge_bounds_face<C>(k, sk.edge_of(id), f);
+  if (sk.is_vertex(id)) {
+    return vertex_on_face<C>(k, id, f);
+  }
+  if (sk.is_face_point(id)) {
+    return sk.face_of_point(id).i == f;
+  }
+  return edge_bounds_face<C>(k, sk.edge_of(id), f);
 }
 
 /** edge_on_face for skeleton ids: (a, b) is a boundary segment of f, either a

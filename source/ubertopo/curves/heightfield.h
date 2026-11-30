@@ -127,6 +127,8 @@ public:
   {
     return d_.h;
   }
+  /** The samples in the box (samples_in), each at (sx(i), sy(j), z). */
+  double interior_samples(const ParamBox &box, util::Vector<SurfaceSample> &out) const override;
 
   /* Heightfield-specific */
 
@@ -144,7 +146,10 @@ public:
   }
   /** max |d^(i+j) H / du^i dv^j| over the box (clamped to the margin),
    * i, j <= 3; one-sided values at grid lines are both covered. Each cell's
-   * polynomial is bounded over the whole cell, |local coordinate| <= 1. */
+   * polynomial is bounded over the whole cell: by the largest Bernstein
+   * coefficient where the box stays within the grid's cells, else (in the
+   * margin, |local coordinate| up to the margin's reach) by its power-basis
+   * coefficients. */
   double partial_bound(const ParamBox &box, int i, int j) const;
   /** partial_bound for every i, j <= 3 at once (one pass over the cells). */
   void partial_bounds(const ParamBox &box, double out[4][4]) const;

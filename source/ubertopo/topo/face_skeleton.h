@@ -19,7 +19,12 @@
  *  - points are numbered from the vertex count, in one table per Skeleton
  *    (one per validation pass or editor operation), so ids index positions:
  *    below the vertex count a stored vertex, above it a flattening point;
- *  - a complex with no curved edges gives exactly the stored vertices.
+ *  - a complex with no curved edges gives exactly the stored vertices;
+ *  - a face projected along z whose surface has samples (a heightfield) also
+ *    has interior points (plan P4c §5.4, face_samples.h): the selected
+ *    samples, rounded to C, numbered after the flattening points seen so
+ *    far, in sample order. FacePoints::gather_all appends them after the
+ *    loops, with owner NONE; they belong to no edge (edge_of is NONE).
  * A curved edge whose carrier doesn't flatten (no evaluator, tolerance below
  * the curve's evaluation error, rounding out of range) gets no interior
  * points and is reported by failed(). */
@@ -34,9 +39,11 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/curves/approx.h"
 #include "ubertopo/curves/curve.h"
+#include "ubertopo/curves/surface.h"
 #include "ubertopo/geom/predicates.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/curve_geom.h"
+#include "ubertopo/topo/face_samples.h"
 
 namespace ubertopo::topo {
 
@@ -88,10 +95,31 @@ public:
     const auto [off, n] = it->second;
     return std::span<const uint32_t>(ids_.data() + off, n);
   }
-  /** The edge a flattening point lies on (@p id >= vertex_count()). */
+  /** The edge a flattening point lies on (@p id >= vertex_count()); NONE
+   * for a face's interior point. */
   EdgeRef edge_of(uint32_t id) const
   {
     return EdgeRef(edge_of_[id - nv_]);
+  }
+  /** True if @p id is a face's interior point (plan P4c §5.4). */
+  bool is_face_point(uint32_t id) const
+  {
+    return id >= nv_ && edge_of_[id - nv_] == NONE;
+  }
+  /** The face whose interior point @p id is (is_face_point(id)). */
+  FaceRef face_of_point(uint32_t id) const
+  {
+    return FaceRef(face_of_[id - nv_]);
+  }
+  /** The interior points of face @p f's T(f), as ids, in sample order; empty
+   * for a face without a sampled surface or not projected along z. */
+  std::span<const uint32_t> face_points(FaceRef f);
+  /** Flattens face @p f's edges and finds its interior points now, so that
+   * reads of the face after freeze() never insert. */
+  void prepare_face(FaceRef f)
+  {
+    k_.for_each_loop(f, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { (void)interior(k_.edge_of(c)); }); });
+    (void)face_points(f);
   }
   /** True if ids a and b are consecutive on one edge's chain (vs[0],
    * interior points, vs[1]), at least one being a flattening point; *e is
@@ -100,7 +128,7 @@ public:
   bool consecutive(uint32_t a, uint32_t b, EdgeRef *e)
   {
     const uint32_t x = !is_vertex(a) ? a : b;
-    if (is_vertex(x)) {
+    if (is_vertex(x) || is_face_point(a) || is_face_point(b)) {
       return false;
     }
     const EdgeRef ed = edge_of(x);
@@ -128,14 +156,21 @@ public:
     *e = ed;
     return true;
   }
-  /** Flattens every live curved edge now, so later reads (interior,
-   * gather) never insert: safe from several threads at once. */
+  /** Flattens every live curved edge and finds every surfaced face's
+   * interior points now, so later reads (interior, face_points, gather)
+   * never insert: safe from several threads at once. */
   void warm()
   {
     const auto &cv = k_.edges.template get<".e.curve">();
     for (uint32_t e = 0; e < k_.edges.capacity(); e++) {
       if (k_.edges.live(e) && !cv[e].none()) {
         (void)interior(EdgeRef(e));
+      }
+    }
+    const auto &sv = k_.faces.template get<".f.surface">();
+    for (uint32_t f = 0; f < k_.faces.capacity(); f++) {
+      if (k_.faces.live(f) && !sv[f].none()) {
+        (void)face_points(FaceRef(f));
       }
     }
   }
@@ -208,6 +243,7 @@ private:
       ids_.append(nv_ + uint32_t(extra_.size()));
       extra_.append(p);
       edge_of_.append(e.i);
+      face_of_.append(NONE);
     }
     return {off, uint32_t(pts.size())};
   }
@@ -218,10 +254,12 @@ private:
   bool failed_ = false;
   bool frozen_ = false;
   litestl::util::Vector<Point> extra_;
-  litestl::util::Vector<uint32_t> edge_of_; /* parallel to extra_ */
+  litestl::util::Vector<uint32_t> edge_of_; /* parallel to extra_; NONE for a face's point */
+  litestl::util::Vector<uint32_t> face_of_; /* parallel to extra_; NONE for an edge's point */
   litestl::util::Vector<uint32_t> ids_;
   litestl::util::Vector<uint32_t> failed_edges_; /* few: a linear search */
   std::unordered_map<uint32_t, std::pair<uint32_t, uint32_t>> span_; /* edge -> (offset, count) in ids_ */
+  std::unordered_map<uint32_t, std::pair<uint32_t, uint32_t>> face_span_; /* face -> (offset, count) in ids_ */
 };
 
 /** A wire's skeleton chain: vs[0], its flattening points, vs[1]. */
@@ -297,10 +335,68 @@ private:
   }
 
 public:
+  /** As gather(k, f, sk), then the face's interior points (Skeleton::
+   * face_points), with their ids and owner NONE: T(f)'s corners. */
+  bool gather_all(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
+  {
+    if (!gather_impl(k, f, &sk)) {
+      return false;
+    }
+    for (const uint32_t id : sk.face_points(f)) {
+      pts.append(sk.pos(id));
+      ids.append(id);
+      owner.append(NONE);
+    }
+    return true;
+  }
+  /** The end of the loops' points: interior points, if any, follow. */
+  uint32_t loop_end() const
+  {
+    return off.size() ? off[off.size() - 1] : 0;
+  }
+  /** The loops alone (what every polygon test reads). */
   geom::PolyView<C> view() const
+  {
+    return {std::span<const geom::Point<C>>(pts.data(), loop_end()), std::span<const uint32_t>(off.data(), off.size())};
+  }
+  /** The loops and the interior points after them: the CDT's input. */
+  geom::PolyView<C> all_view() const
   {
     return {std::span<const geom::Point<C>>(pts.data(), pts.size()), std::span<const uint32_t>(off.data(), off.size())};
   }
 };
+
+template <geom::CoordType C> std::span<const uint32_t> Skeleton<C>::face_points(FaceRef f)
+{
+  const litestl::attr::PoolRef sr = k_.faces.template get<".f.surface">()[f.i];
+  if (sr.none() || k_.face_proj_axis(f) != 2) {
+    return {}; /* only z-projected surfaced faces: no table entry, so reads after warm() never insert */
+  }
+  auto it = face_span_.find(f.i);
+  if (it == face_span_.end()) {
+    if (frozen_) {
+      fprintf(stderr, "ubertopo::Skeleton: face %u read after freeze() but not prepared\n", f.i);
+      abort();
+    }
+    const uint32_t off = uint32_t(ids_.size());
+    uint32_t n = 0;
+    const auto ev = curves::surface(k_.geom, sr);
+    FacePoints<C> fp;
+    if (ev && fp.gather(k_, f, *this)) {
+      litestl::util::Vector<Point> pts;
+      select_face_samples<C>(fp.view(), *ev, pts);
+      for (const Point &p : pts) {
+        ids_.append(nv_ + uint32_t(extra_.size()));
+        extra_.append(p);
+        edge_of_.append(NONE);
+        face_of_.append(f.i);
+      }
+      n = uint32_t(pts.size());
+    }
+    it = face_span_.emplace(f.i, std::make_pair(off, n)).first;
+  }
+  const auto [off, n] = it->second;
+  return std::span<const uint32_t>(ids_.data() + off, n);
+}
 
 } // namespace ubertopo::topo

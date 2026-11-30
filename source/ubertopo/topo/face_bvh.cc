@@ -232,11 +232,12 @@ BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> face
   stamps_ = bvh_stamps(k); /* first, on this thread: version() writes mutable fields */
   const uint32_t cap = k.faces.capacity();
   const auto live = [&](uint32_t f) { return f < cap && k.faces.live(f); };
-  /* the changed faces' edges, flattened here, so threads only read */
+  /* the changed faces' edges flattened and interior points found here, so
+   * threads only read */
   Skeleton<C> sk(k);
   for (const uint32_t f : fs) {
     if (live(f)) {
-      k.for_each_loop(FaceRef(f), [&](LoopRef l) { k.for_each_coedge(l, [&](CoedgeRef c) { (void)sk.interior(k.edge_of(c)); }); });
+      sk.prepare_face(FaceRef(f));
     }
   }
   sk.freeze();
