@@ -1,9 +1,9 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
 - **Status:** draft v3, after two fresh-context reviews (§9). D8 and D1 are implemented
-  (§10), D1 against coredcc's PRs #3 and #5 (not yet merged). The owner has decided every
-  open question that blocks implementation (§8); OQ-D8 waits on the deferred D7 stage, and
-  OQ-D10 is for a separate coredcc plan.
+  (§10); coredcc's D0 and D1's two additions are on coredcc master. The owner has decided
+  every open question that blocks implementation (§8); OQ-D8 waits on the deferred D7
+  stage, and OQ-D10 is for a separate coredcc plan.
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
   S0–S4 are on branch `delegated-undo`. This plan changes some of its rules (§3.1) and answers
@@ -1496,7 +1496,9 @@ coredcc session (see "Waiting on coredcc" below).
   - **The setter mutant is a write through the block's editor.** Dropping only the
     `write_open` test is equivalent, since `write_open` and `session` are set together.
 - **`UBERTOPO_COREDCC_TAG`** moved to D0's commit `2333569` (PR #3's branch), then to
-  `860deee` (PR #5, stacked on #3). It moves again to master's hash once both are merged.
+  `860deee` (PR #5, stacked on #3), and finally to coredcc master `61c573e`: PR #3 merged
+  as `350cc62`, and PR #5's commit was rebased onto master and merged as PR #6. The
+  dcc tests pass against it (coredcc's source there equals `860deee`'s).
 - **Results:** clang-cl Debug (guard on) against D0, 81/81 (`test_daylit_road` left out,
   see `docs/debugging.md`).
 - **Two coredcc additions D1 needed** (coredcc PR #5, `ubertopo/collection-find`,
