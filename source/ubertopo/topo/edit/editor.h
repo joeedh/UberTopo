@@ -340,6 +340,14 @@ public:
                       id);
   }
 
+  /** The live rows of group @p g (Verts, Edges or Faces) holding persistent
+   * ID @p id: their count, and the row when there is exactly one (plan
+   * 2026-11-30-datapath-undo §3.3.1). kNoId, and any other group, give count
+   * 0: an element without an ID has no key. A const query, so a datapath
+   * getter can use it through a held complex's const editor; it brings the
+   * index up to date first, rebuilding it after an outside write. */
+  IdLookup find_id(Grp g, ident::PersistentId id) const;
+
   /** Test hook: the maintained index equals one rebuilt from scratch. */
   bool index_consistent() const
   {

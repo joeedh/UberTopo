@@ -22,6 +22,7 @@
 #include "litestl/util/task.h"
 #include "support/curve_fixture.h"
 #include "support/legacy_fixture.h"
+#include "support/id_lookup_check.h"
 #include "support/splitmix64.h"
 #include "ut_test.h"
 
@@ -528,6 +529,12 @@ template <geom::CoordType C> struct Run {
       if (!ed.index_consistent()) {
         UT_CHECK(false);
         fprintf(stderr, "  step %u: editor index diverged after %s\n", n, edit_code_name(c));
+        return {};
+      }
+      /* the ID-to-row lookup matches a scan (plan 2026-11-30-datapath-undo D1) */
+      if (!test::id_lookup_matches(static_cast<const Editor<C> &>(ed), k)) {
+        UT_CHECK(false);
+        fprintf(stderr, "  step %u: editor ID lookup diverged after %s\n", n, edit_code_name(c));
         return {};
       }
       /* the editor's cached winning hints, if current, equal fresh ones */

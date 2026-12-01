@@ -1134,6 +1134,21 @@ template <geom::CoordType C> bool Editor<C>::id_used(Grp g, ident::PersistentId 
   return idx_.id_count(uint32_t(edit_detail::id_slot(g)), id) != 0;
 }
 
+template <geom::CoordType C> IdLookup Editor<C>::find_id(Grp g, ident::PersistentId id) const
+{
+  const int slot = edit_detail::id_slot(g);
+  if (slot < 0 || id == ident::kNoId) {
+    return {};
+  }
+  if (k_.version() != idx_stamp_) {
+    /* an outside write: rebuild (only the index; the next operation's
+     * check_index_stamp drops the other caches) */
+    idx_.invalidate();
+  }
+  idx_.flush(k_);
+  return idx_.id_lookup(uint32_t(slot), id);
+}
+
 template <geom::CoordType C> EdgeRef Editor<C>::find_edge(VertRef a, VertRef b) const
 {
   EdgeRef found;

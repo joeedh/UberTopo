@@ -1,8 +1,9 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
-- **Status:** draft v3, after two fresh-context reviews (§9). D8 is implemented (§10). The
-  owner has decided every open question that blocks implementation (§8); OQ-D8 waits on the
-  deferred D7 stage, and OQ-D10 is for a separate coredcc plan.
+- **Status:** draft v3, after two fresh-context reviews (§9). D8 and the first part of D1
+  (the ID lookup) are implemented (§10). The owner has decided every open question that
+  blocks implementation (§8); OQ-D8 waits on the deferred D7 stage, and OQ-D10 is for a
+  separate coredcc plan.
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
   S0–S4 are on branch `delegated-undo`. This plan changes some of its rules (§3.1) and answers
@@ -1350,3 +1351,33 @@ written.
 - **Found on the way:** no editor write path missed opening the guard; the only aborts in
   the first full Debug run were the two dcc tests' deliberate outside writes, which now go
   through the backdoor.
+
+### D1, first part (2026-12-01): the ID-to-row lookup
+
+D1's lookup needs nothing from coredcc, so it went in ahead of D0. The rest of D1 waits on
+D0.
+
+- **`EditIndex`:** `ids_` maps an ID to `{count, row_sum}`, updated in `count_id`. The sum
+  of the holders' rows is kept rather than the rows: when duplicates drop back to one
+  holder, the sum is that holder's row, with no scan. `id_lookup(slot, id)` returns
+  `IdLookup{count, row}`, with `row` meaningful only at count 1.
+- **`Editor::find_id(Grp, PersistentId) const`:** flushes the `mutable` index first. If the
+  complex's version differs from the index stamp (an outside write), it invalidates the
+  index and rebuilds it, leaving the other caches to the next operation's
+  `check_index_stamp`. kNoId, and groups other than verts, edges and faces, give count 0.
+- **Tests:**
+  - `tests/support/id_lookup_check.h`: `find_id` against a scan of the complex.
+    `test_edit_random` runs it after every step, next to `index_consistent()`, so undo,
+    redo, `compact` and `compact`'s undo are covered along the random runs. Stale entries
+    for IDs no element holds are caught by `index_consistent()`, which now compares row
+    sums too.
+  - `tests/test_edit_find_id.cc`, both coordinate types:
+    - a row freed and reused by another ID;
+    - undo and redo across that;
+    - compact moving a row, and compact's undo;
+    - kNoId and groups without IDs;
+    - duplicates made by an outside write, then one holder killed through the editor.
+- **Mutant:** with no row subtraction on removal, only the duplicate case fails. A
+  removal that leaves holders behind happens only for duplicates updated row by row. The
+  editor never makes a duplicate, and an outside write rebuilds the index. So the test has
+  the editor adopt the write first, then kill one holder.

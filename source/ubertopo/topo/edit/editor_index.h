@@ -5,7 +5,9 @@
  * Kept per complex while an Editor is attached, so no primitive scans the
  * whole complex:
  *  - persistent IDs of vertices, edges and faces, with a count per ID, so
- *    duplicates are visible (check-on-insert);
+ *    duplicates are visible (check-on-insert), and the row of an ID held
+ *    once (plan 2026-11-30-datapath-undo §3.3.1: the datapath keys elements
+ *    by persistent ID);
  *  - inclusions: container face -> sorted packed elements
  *    ((index << 1) | is_edge);
  *  - container users per hint (hint_in_use);
@@ -34,6 +36,13 @@
 #include "ubertopo/topo/edit/edit_types.h"
 
 namespace ubertopo::topo {
+
+/** An ID's entry in the index. @c row is meaningful only when @c count is 1:
+ * no live element holds the ID at 0, and the ID is ambiguous above 1. */
+struct IdLookup {
+  uint32_t count = 0;
+  uint32_t row = 0;
+};
 
 template <geom::CoordType C> class EditIndex {
 public:
@@ -128,7 +137,17 @@ public:
   uint32_t id_count(uint32_t slot, PersistentId id) const
   {
     auto it = ids_[slot].find(id);
-    return it == ids_[slot].end() ? 0 : it->second;
+    return it == ids_[slot].end() ? 0 : it->second.count;
+  }
+  /** The live rows holding @p id in @p slot: their count, and the row when
+   * there is exactly one. */
+  IdLookup id_lookup(uint32_t slot, PersistentId id) const
+  {
+    auto it = ids_[slot].find(id);
+    if (it == ids_[slot].end()) {
+      return {};
+    }
+    return {it->second.count, it->second.count == 1 ? uint32_t(it->second.row_sum) : 0u};
   }
   /** Number of IDs held by more than one live element. */
   uint32_t duplicates() const
@@ -168,6 +187,14 @@ private:
   struct Dirty {
     uint8_t kind; /* 0 vertex, 1 edge, 2 face */
     uint32_t row;
+  };
+  /* The rows holding an ID. Their sum is kept rather than the rows
+   * themselves: when duplicates drop back to one holder, the sum is that
+   * holder's row, without a scan. */
+  struct IdEntry {
+    uint32_t count = 0;
+    uint64_t row_sum = 0;
+    bool operator==(const IdEntry &) const = default;
   };
   struct ElemKey { /* vertices and edges */
     bool live = false;
@@ -222,15 +249,18 @@ private:
     return x;
   }
 
-  void count_id(uint32_t slot, PersistentId id, int delta)
+  void count_id(uint32_t slot, PersistentId id, uint32_t row, int delta)
   {
-    uint32_t &n = ids_[slot][id];
+    IdEntry &e = ids_[slot][id];
+    uint32_t &n = e.count;
     if (delta > 0) {
+      e.row_sum += row;
       if (++n == 2) {
         dups_++;
       }
     }
     else {
+      e.row_sum -= row;
       if (n-- == 2) {
         dups_--;
       }
@@ -269,18 +299,18 @@ private:
     if (!x.live) {
       return;
     }
-    count_id(slot, x.id, delta);
+    count_id(slot, x.id, packed >> 1, delta);
     container(x.c, packed, delta);
     if (!(x.hint == ident::kNoId)) {
       bump(users_, x.hint, delta);
     }
   }
-  void face(const FaceKey &x, int delta)
+  void face(const FaceKey &x, uint32_t row, int delta)
   {
     if (!x.live) {
       return;
     }
-    count_id(2, x.id, delta);
+    count_id(2, x.id, row, delta);
     for (uint32_t s = 0; s < 2; s++) {
       if (!(x.hint[s] == ident::kNoId)) {
         bump(carriers_, x.hint[s], delta);
@@ -302,7 +332,7 @@ private:
       }
     }
     else if (row < fkeys_.size()) {
-      face(fkeys_[row], -1);
+      face(fkeys_[row], row, -1);
       fkeys_[row] = FaceKey{};
     }
   }
@@ -338,7 +368,7 @@ private:
       if (fkeys_[row].live) {
         return;
       }
-      face(x, +1);
+      face(x, row, +1);
       fkeys_[row] = x;
     }
   }
@@ -366,7 +396,7 @@ private:
   std::vector<Dirty> dirty_;
   std::vector<ElemKey> vkeys_, ekeys_;
   std::vector<FaceKey> fkeys_;
-  std::map<PersistentId, uint32_t> ids_[3];
+  std::map<PersistentId, IdEntry> ids_[3];
   uint32_t dups_ = 0;
   std::map<uint32_t, std::set<uint32_t>> incl_; /* container bits -> packed */
   std::map<PersistentId, uint32_t> users_, carriers_;
