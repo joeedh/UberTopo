@@ -4,6 +4,7 @@
  * 2026-11-29-delegated-undo, S3 and S4). Test-only: one translation unit per
  * test program includes it. */
 
+#include "ubertopo/dcc/complex_api.h"
 #include "ubertopo/dcc/edit_command.h"
 
 #include "dcc_test_access.h"
@@ -359,7 +360,7 @@ struct Rig {
   Rig()
   {
     ctx.setExecutor(&ex);
-    UT_CHECK(dcc::register_complex_type<C>(rt).ok());
+    UT_CHECK(dcc::register_complex(rt).ok());
     auto edit_def = [](const char *id) {
       return cd::CommandDef(id)
           .input(cd::PropertyDef::pointerProp("block", cd::StructId()))
@@ -399,6 +400,8 @@ struct Rig {
     UT_CHECK(fx.box());
     /* the column the outside-write cases write; made before the editor runs */
     fx.k.verts.group().template ensure<litestl::attr::Column<int32_t>>("tag");
+    /* the face column the datapath exposes (plan 2026-11-30-datapath-undo D1) */
+    fx.k.faces.group().template ensure<litestl::attr::Column<float>>(dcc::kFaceWeightColumn, 0.0f);
     cd::Result<cd::BlockHandle> h = dcc::create_complex_block<C>(lib, name, std::move(fx.k));
     UT_CHECK(h.ok());
     if (!h.ok()) {
@@ -591,6 +594,24 @@ struct Rig {
           held.insert(t.id);
         }
       }
+    }
+    /* ubertopo.complex.set commands (plan 2026-11-30-datapath-undo D1) aren't
+     * TestEdits: find them in the history, subs included */
+    std::function<void(const cd::CommandRecord &)> visit = [&](const cd::CommandRecord &rec) {
+      const dcc::ComplexSet *cs = const_cast<cd::CommandRecord &>(rec).command().as<dcc::ComplexSet>();
+      if (cs && cs->cell().get() == &cb->journal_cell()) {
+        for (const TxnHandle &t : cs->handles()) {
+          if (t.gen == j.generation()) {
+            held.insert(t.id);
+          }
+        }
+      }
+      for (int i = 0; i < rec.subCount(); i++) {
+        visit(rec.sub(i));
+      }
+    };
+    for (int i = 0; i < history.size(); i++) {
+      visit(history.at(i));
     }
     if (uncommanded) {
       held.insert(uncommanded->begin(), uncommanded->end());

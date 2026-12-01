@@ -1,0 +1,407 @@
+/* Stage D1 of plan 2026-11-30-datapath-undo (§3.3.1-§3.3.4): datapath writes
+ * into a held complex, through ubertopo.complex.set.
+ *
+ * - setValueUndo on a face's custom column and a vertex's co undoes and redoes
+ *   through the journal, never the setter;
+ * - a raw setValue refuses outside an EditCommand's transaction;
+ * - a gesture folds into one record, one transaction per tick;
+ * - inside an EditCommand's transaction a write joins it; inside its exec but
+ *   outside a transaction it fails the exec; a command without redo that sets a
+ *   complex is refused (coredcc's re-run rule);
+ * - paths are keyed by persistent ID and survive row changes;
+ * - foldFrom refuses transactions that aren't adjacent.
+ *
+ * Two parts wait on coredcc (CLAUDENOTEs in complex_api.h): the handler's
+ * owner check, and lookup errors other than NotFound. */
+
+#include "dcc_rig.h"
+
+#include "coredcc/api/change_bus.h"
+#include "coredcc/api/resolve.h"
+#include "coredcc/api/struct.h"
+#include "coredcc/command/set_property.h"
+
+#include <string>
+
+namespace {
+
+using dcc::ComplexSet;
+using dcc::id_key;
+namespace dd = dcc::datapath_detail;
+
+/* A runtime owner whose `a` and `b` point at the rig's blocks. */
+struct Dp {
+  Rig r;
+  std::unique_ptr<cd::Context> ctx;
+
+  Dp()
+  {
+    cd::ApiRegistry &reg = r.rt.ext<cd::ApiRegistry>();
+    cd::ApiStruct root("ut.DpRoot");
+    for (int i = 0; i < 2; i++) {
+      const cd::BlockHandle h = i == 0 ? r.a : r.b;
+      cd::PointerAccessor p;
+      p.get = [h](const cd::PointerRef &, cd::Context &c) { return dcc::complex_ref(*c.library(), h); };
+      root.addPointer(cd::PropertyDef::pointerProp(i == 0 ? "a" : "b", cd::StructId::of(dcc::kComplexStruct)),
+                      std::move(p));
+    }
+    UT_CHECK(reg.add(std::move(root)).ok());
+    static int unused = 0;
+    UT_CHECK(reg.addRuntimeOwner("ut.dpRoot", cd::StructId::of("ut.DpRoot"), []() {
+                  return static_cast<void *>(&unused);
+                }).ok());
+    ctx = std::make_unique<cd::Context>(&r.rt, &r.lib, reg.runtimeOwner("ut.dpRoot"));
+    ctx->setExecutor(&r.ex);
+  }
+
+  const Complex<C> &k(cd::BlockHandle h)
+  {
+    return r.data(h).complex();
+  }
+  /* the ID of the first live face / vertex */
+  ident::PersistentId face_id(cd::BlockHandle h, int nth = 0)
+  {
+    const uint32_t row = dd::nth_live(k(h), Grp::Faces, nth);
+    return k(h).faces.template get<".id">()[row];
+  }
+  ident::PersistentId vert_id(cd::BlockHandle h, int nth = 0)
+  {
+    const uint32_t row = dd::nth_live(k(h), Grp::Verts, nth);
+    return k(h).verts.template get<".id">()[row];
+  }
+  /* a free vertex, added by a command, whose co can move without breaking a
+   * face's planarity: the newest live vertex */
+  ident::PersistentId free_vert(cd::BlockHandle h)
+  {
+    UT_CHECK(r.run(r.add, h, 900).ok());
+    return vert_id(h, int(k(h).verts.live_count()) - 1);
+  }
+  std::string face_path(const char *blk, ident::PersistentId id)
+  {
+    return std::string(blk) + ".faces[\"" + id_key(id) + "\"].weight";
+  }
+  std::string vert_path(const char *blk, ident::PersistentId id)
+  {
+    return std::string(blk) + ".verts[\"" + id_key(id) + "\"].co";
+  }
+  double get(const std::string &path)
+  {
+    cd::Result<cd::PropValue> v = cd::getValue(*ctx, path);
+    UT_CHECK(v.ok());
+    return v.ok() ? v->asFloat() : -1;
+  }
+  cd::Status set(const std::string &path, double v, uint64_t gesture = 0)
+  {
+    return cd::setValueUndo(*ctx, path, cd::PropValue::ofFloat(v), gesture);
+  }
+  cd::Status set_co(const std::string &path, double x, double y, double z, uint64_t gesture = 0)
+  {
+    const double c[3] = {x, y, z};
+    return cd::setValueUndo(
+        *ctx, path, cd::PropValue::ofComponents(cd::valueTypeFor(cd::PropKind::Vec3), c), gesture);
+  }
+  const char *head_name()
+  {
+    cd::CommandRecord *h = r.history.head();
+    return h ? h->def().name().c_str() : "";
+  }
+  void no_clears(cd::BlockHandle h)
+  {
+    const auto &c = r.data(h).journal_cell().clears;
+    UT_CHECK(c.uncommanded == 0 && c.refused == 0 && c.drag == 0);
+  }
+  /* the bytes the head command's transactions take, by the journal */
+  uint64_t txn_bytes_of(const ComplexSet &cs)
+  {
+    uint64_t n = 0;
+    for (const TxnHandle &h : cs.handles()) {
+      n += cs.cell()->journal.txn_bytes(h.id);
+    }
+    return n;
+  }
+};
+
+/* ---- commands for the in-exec cases ---- */
+
+/* edit(): mode 0 writes through setValueUndo inside its transaction; mode 1
+ * calls setValueUndo in its exec, outside any transaction. */
+std::string g_path;
+int g_mode = 0;
+struct DpEdit : TestEdit<DpEdit> {
+  static constexpr const char *kLabel = "ut.dpEdit";
+  cd::Status body(dcc::EditSession<C> &s, cd::Context &ctx)
+  {
+    if (g_mode == 1) {
+      return cd::setValueUndo(ctx, g_path, cd::PropValue::ofFloat(7));
+    }
+    return s.txn_status("dp", [&](topo::Editor<C> &) { return cd::setValueUndo(ctx, g_path, cd::PropValue::ofFloat(5)); });
+  }
+  static cd::lbt::Struct<DpEdit> *defineBindings()
+  {
+    auto *st = new cd::lbt::Struct<DpEdit>("ut::DpEdit", sizeof(DpEdit));
+    UBERTOPO_BIND_EDIT_COMMAND(st);
+    return st;
+  }
+};
+
+/* A script-style command: no redo slot, so it is re-run on redo; it sets a
+ * complex member, which coredcc's re-run rule refuses (complex.set has a redo
+ * slot and isn't RerunSafe). */
+struct DpScript {
+  cd::Status canRun(cd::Context &) const
+  {
+    return cd::Status();
+  }
+  cd::Status exec(cd::Context &ctx)
+  {
+    return cd::setValueUndo(ctx, g_path, cd::PropValue::ofFloat(9));
+  }
+  void undo(cd::Context &) {}
+  uint64_t byteSize() const
+  {
+    return 0;
+  }
+  void discard() {}
+  static cd::lbt::Struct<DpScript> *defineBindings()
+  {
+    auto *st = new cd::lbt::Struct<DpScript>("ut::DpScript", sizeof(DpScript));
+    BIND_STRUCT_METHOD(st, canRun, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, exec, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, undo, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, byteSize, MARGS());
+    BIND_STRUCT_METHOD(st, discard, MARGS());
+    return st;
+  }
+};
+
+/* ---- cases ---- */
+
+void test_set_undo_redo()
+{
+  Dp d;
+  const std::string fp = d.face_path("a", d.face_id(d.r.a));
+  const std::string vp = d.vert_path("a", d.free_vert(d.r.a));
+  const ident::PersistentId h0 = content_hash(d.k(d.r.a));
+  const int size0 = d.r.history.size();
+
+  dd::setter_calls = 0;
+  UT_CHECK(d.set(fp, 2.5).ok());
+  UT_CHECK(d.get(fp) == 2.5 && std::string(d.head_name()) == dcc::kComplexSetCommand);
+  const cd::Status sc = d.set_co(vp, 0.5, 0.25, 0.125);
+  UT_CHECK(sc.ok());
+  if (!sc.ok()) {
+    fprintf(stderr, "  set_co: %s\n", sc.message());
+  }
+  UT_CHECK(d.r.history.size() == size0 + 2 && dd::setter_calls == 2);
+  const ident::PersistentId h2 = content_hash(d.k(d.r.a));
+  d.r.check();
+
+  /* undo and redo are the journal's: the setter isn't called */
+  UT_CHECK(d.r.undo().ok() && d.r.undo().ok());
+  UT_CHECK(content_hash(d.k(d.r.a)) == h0 && d.get(fp) == 0.0);
+  UT_CHECK(d.r.redo().ok() && d.r.redo().ok());
+  UT_CHECK(content_hash(d.k(d.r.a)) == h2 && d.get(fp) == 2.5);
+  UT_CHECK(dd::setter_calls == 2);
+  d.r.check();
+  d.no_clears(d.r.a);
+}
+
+void test_raw_set_refused()
+{
+  Dp d;
+  const std::string fp = d.face_path("a", d.face_id(d.r.a));
+  const uint64_t v0 = d.k(d.r.a).version();
+  const cd::Status s = cd::setValue(*d.ctx, fp, cd::PropValue::ofFloat(3));
+  UT_CHECK(s.code() == cd::StatusCode::FailedPrecondition);
+  UT_CHECK(std::string(s.message()).find("use setValueUndo") != std::string::npos);
+  UT_CHECK(d.k(d.r.a).version() == v0 && d.get(fp) == 0.0);
+}
+
+void test_gesture_folds()
+{
+  Dp d;
+  const std::string fp = d.face_path("a", d.face_id(d.r.a));
+  const ident::PersistentId h0 = content_hash(d.k(d.r.a));
+  const int size0 = d.r.history.size();
+  const uint64_t g = cd::beginGesture(d.r.rt);
+  /* the first tick writes the value already there: the editor still commits
+   * a transaction for it, and it folds like any other */
+  UT_CHECK(d.set(fp, 0.0, g).ok());
+  for (int i = 1; i <= 20; i++) {
+    UT_CHECK(d.set(fp, 0.1 * i, g).ok());
+    cd::CommandRecord *head = d.r.history.head();
+    const ComplexSet *cs = head ? head->command().as<ComplexSet>() : nullptr;
+    UT_CHECK(cs && cs->byteSize() == d.txn_bytes_of(*cs));
+  }
+  UT_CHECK(d.r.history.size() == size0 + 1);
+  const ComplexSet *cs = d.r.history.head()->command().as<ComplexSet>();
+  UT_CHECK(cs && cs->handles().size() == 21); /* one transaction per tick */
+  if (cs && cs->handles().size() != 21) {
+    fprintf(stderr, "  gesture: %zu handles\n", cs->handles().size());
+  }
+  UT_CHECK(std::abs(d.get(fp) - 2.0) < 1e-6);
+  /* one undo step; cancelGesture restores the hash */
+  UT_CHECK(cd::cancelGesture(*d.ctx, g).ok());
+  UT_CHECK(content_hash(d.k(d.r.a)) == h0 && d.r.history.size() == size0);
+  d.no_clears(d.r.a);
+}
+
+void test_in_exec()
+{
+  Dp d;
+  cd::Result<const cd::CommandDef *> rd = cd::addNativeCommand<DpEdit>(
+      d.r.rt, cd::CommandDef("ut.dpEdit").input(cd::PropertyDef::pointerProp("block", cd::StructId())));
+  cd::Result<const cd::CommandDef *> rs = cd::addNativeCommand<DpScript>(d.r.rt, cd::CommandDef("ut.dpScript"));
+  UT_CHECK(rd.ok() && rs.ok());
+  if (!rd.ok() || !rs.ok()) {
+    fprintf(stderr, "  register: %s / %s\n", rd.status().message(), rs.status().message());
+    return;
+  }
+  const cd::CommandDef *dp_edit = *rd, *dp_script = *rs;
+  g_path = d.face_path("a", d.face_id(d.r.a));
+
+  /* inside the transaction: the write joins it (one handle) */
+  g_mode = 0;
+  cd::PropertyBag in = dp_edit->newInputs();
+  UT_CHECK(in.set("block", block_ptr(d.r.lib, d.r.a)).ok());
+  UT_CHECK(d.r.ex.run(*d.ctx, *dp_edit, in).ok());
+  UT_CHECK(d.get(g_path) == 5.0 && std::string(d.head_name()) == "ut.dpEdit");
+  const DpEdit *de = d.r.history.head()->command().as<DpEdit>();
+  UT_CHECK(de && de->handles().size() == 1 && d.r.history.head()->subCount() == 0);
+  UT_CHECK(d.r.undo().ok() && d.get(g_path) == 0.0 && d.r.redo().ok() && d.get(g_path) == 5.0);
+
+  /* in exec but outside a transaction: complex.set runs as a sub and refuses
+   * (another edit command is running on this complex), so the exec fails */
+  g_mode = 1;
+  const int size = d.r.history.size();
+  const ident::PersistentId h = content_hash(d.k(d.r.a));
+  UT_CHECK(!d.r.ex.run(*d.ctx, *dp_edit, in).ok());
+  UT_CHECK(d.r.history.size() == size && content_hash(d.k(d.r.a)) == h);
+
+  /* a command without redo that sets a complex: refused by the re-run rule */
+  UT_CHECK(!d.r.ex.run(*d.ctx, *dp_script, dp_script->newInputs()).ok());
+  UT_CHECK(d.r.history.size() == size && content_hash(d.k(d.r.a)) == h);
+  d.r.check();
+  d.no_clears(d.r.a);
+}
+
+void test_watcher()
+{
+  Dp d;
+  const std::string fp = d.face_path("a", d.face_id(d.r.a));
+  const cd::OwnerKey owner = cd::OwnerKey::ofBlock(d.r.lib.get(d.r.a)->id());
+  int seen = 0;
+  cd::ScopedConnection c = d.r.rt.ext<cd::ChangeBus>().addListener([&](const cd::OwnerKey *o) {
+    if (o && *o == owner) {
+      seen++;
+    }
+  });
+  UT_CHECK(d.set(fp, 1.0).ok());
+  const int after_exec = seen;
+  UT_CHECK(after_exec > 0);
+  UT_CHECK(d.r.undo().ok() && seen > after_exec);
+  const int after_undo = seen;
+  UT_CHECK(d.r.redo().ok() && seen > after_undo);
+}
+
+void test_keys()
+{
+  Dp d;
+  const ident::PersistentId fid = d.face_id(d.r.a);
+  const std::string fp = d.face_path("a", fid);
+  /* a full 128-bit ID round-trips through a canonical path */
+  UT_CHECK(fid.hi != 0 && fid.lo != 0);
+  cd::Result<cd::ResolvedPath> rp = cd::resolve(*d.ctx, fp);
+  UT_CHECK(rp.ok());
+  if (rp.ok()) {
+    bool has_key = false;
+    for (const cd::KeySegment &s : rp->canonical.key) {
+      has_key |= s.kind == cd::KeySegment::Kind::StringKey && std::string(s.text.c_str()) == id_key(fid);
+    }
+    UT_CHECK(has_key);
+    UT_CHECK(cd::resolve(*d.ctx, rp->canonical).ok());
+  }
+  ident::PersistentId back;
+  UT_CHECK(dcc::parse_id_key(id_key(fid), &back) && back == fid);
+
+  /* other spellings and unknown IDs don't resolve */
+  std::string upper = id_key(fid);
+  for (char &ch : upper) {
+    ch = char(std::toupper(ch));
+  }
+  const std::string bad[] = {"a.faces[\"" + upper + "\"].weight",
+                             "a.faces[\"0x" + id_key(fid).substr(2) + "\"].weight",
+                             "a.faces[\"" + id_key(fid).substr(1) + "\"].weight",
+                             "a.faces[\"" + id_key(ident::PersistentId{1, 2}) + "\"].weight"};
+  for (const std::string &p : bad) {
+    UT_CHECK(!dcc::parse_id_key(p.substr(9, p.find('"', 9) - 9), &back) || p == bad[3]);
+    /* CLAUDENOTE: InvalidArgument for the first three, once coredcc's lookup
+     * can report it; NotFound for all four until then */
+    UT_CHECK(cd::getValue(*d.ctx, p).status().code() == cd::StatusCode::NotFound);
+  }
+
+  /* a path keeps naming its vertex after rows change: add a vertex (a new
+   * row), undo, redo */
+  const ident::PersistentId vid = d.free_vert(d.r.a);
+  const std::string vp = d.vert_path("a", vid);
+  UT_CHECK(d.set_co(vp, 0.5, 0.5, 0.5).ok());
+  UT_CHECK(d.r.run(d.r.add, d.r.a, 1).ok());
+  UT_CHECK(d.r.undo().ok() && d.r.undo().ok() && d.r.redo().ok());
+  cd::Result<cd::PropValue> co = cd::getValue(*d.ctx, vp);
+  UT_CHECK(co.ok() && co->component(0) == 0.5);
+  UT_CHECK(d.r.redo().ok());
+  co = cd::getValue(*d.ctx, vp);
+  UT_CHECK(co.ok() && co->component(2) == 0.5);
+  d.r.check();
+}
+
+/* foldFrom on hand-made commands: transactions with another between them
+ * aren't adjacent, and don't fold. */
+void test_fold_adjacency()
+{
+  Dp d;
+  const std::string fp = d.face_path("a", d.face_id(d.r.a));
+  const std::string fp2 = d.face_path("a", d.face_id(d.r.a, 1));
+  auto make = [&](const std::string &path, double v, uint64_t g) {
+    ComplexSet *cs = litestl::alloc::New<ComplexSet>("ut::ComplexSet");
+    cs->path = *cd::parsePath(path);
+    cs->value = cd::PropValue::ofFloat(v);
+    cs->ref = cd::resolve(*d.ctx, path)->canonical;
+    cs->gesture = g;
+    cd::Result<cd::Owned<cd::Command>> o = cd::own<cd::Command>(d.r.rt, "ubertopo.complex.set#impl", cs);
+    UT_CHECK(o.ok());
+    return std::move(o).value();
+  };
+  const uint64_t g = cd::beginGesture(d.r.rt);
+  cd::Owned<cd::Command> x = make(fp, 1, g), z = make(fp2, 2, g), y = make(fp, 3, g);
+  UT_CHECK(x->exec(*d.ctx).ok() && z->exec(*d.ctx).ok() && y->exec(*d.ctx).ok());
+  UT_CHECK(x->foldKey() == y->foldKey() && x->foldKey() != 0);
+  UT_CHECK(!x->foldFrom(y.get())); /* z's transaction is between */
+  UT_CHECK(x->as<ComplexSet>()->handles().size() == 1 && y->as<ComplexSet>()->handles().size() == 1);
+  /* adjacent: folds, and the size is re-measured */
+  cd::Owned<cd::Command> w = make(fp, 4, g);
+  UT_CHECK(w->exec(*d.ctx).ok());
+  UT_CHECK(y->foldFrom(w.get()));
+  const ComplexSet *ys = y->as<ComplexSet>();
+  UT_CHECK(ys->handles().size() == 2 && w->as<ComplexSet>()->handles().empty());
+  UT_CHECK(ys->byteSize() == d.txn_bytes_of(*ys));
+  for (cd::Owned<cd::Command> *c : {&w, &y, &z, &x}) {
+    (*c)->discard();
+  }
+}
+
+} // namespace
+
+int main()
+{
+  register_column_types();
+  test_set_undo_redo();
+  test_raw_set_refused();
+  test_gesture_folds();
+  test_in_exec();
+  test_watcher();
+  test_keys();
+  test_fold_adjacency();
+  UT_CHECK(live_commands().empty());
+  return ut_test_end();
+}

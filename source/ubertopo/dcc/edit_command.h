@@ -28,6 +28,7 @@
 
 #include "ubertopo/dcc/complex_block.h"
 
+#include "coredcc/api/change_bus.h"
 #include "coredcc/command/command.h"
 #include "coredcc/command/history_block.h"
 
@@ -56,12 +57,38 @@ inline coredcc::Status edit_status(const char *who, topo::EditCode c, const topo
   return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, msg.c_str());
 }
 
+/** Opens a block's write scope for its lifetime (plan 2026-11-30-datapath-undo
+ * §3.3.2). Nests: an inner scope keeps the outer's session and owner. */
+template <geom::CoordType C> class WriteScopeOpen {
+public:
+  WriteScopeOpen(JournalCell<C> &cell, EditSession<C> *session, const void *owner) : cell_(cell)
+  {
+    if (cell_.write_open++ == 0) {
+      cell_.session = session;
+      cell_.owner = owner;
+    }
+  }
+  ~WriteScopeOpen()
+  {
+    if (--cell_.write_open == 0) {
+      cell_.session = nullptr;
+      cell_.owner = nullptr;
+    }
+  }
+  WriteScopeOpen(const WriteScopeOpen &) = delete;
+  WriteScopeOpen &operator=(const WriteScopeOpen &) = delete;
+
+private:
+  JournalCell<C> &cell_;
+};
+
 /** What an EditCommand's body edits through. Every transaction goes through
- * txn() or a barrier, which record its handle. */
+ * txn() or a barrier, which record its handle. @p owner is the EditCommand
+ * (its implementation object) the session belongs to. */
 template <geom::CoordType C> class EditSession {
 public:
-  EditSession(ComplexBlock<C> &b, std::vector<TxnHandle> &out, const char *who)
-      : b_(b), out_(out), who_(who)
+  EditSession(ComplexBlock<C> &b, std::vector<TxnHandle> &out, const char *who, const void *owner = nullptr)
+      : b_(b), out_(out), who_(who), owner_(owner)
   {
   }
 
@@ -69,23 +96,43 @@ public:
   {
     return b_.ed;
   }
-  topo::Complex<C> &complex()
+  const topo::Complex<C> &complex() const
   {
     return b_.k;
   }
+  const char *who() const
+  {
+    return who_;
+  }
 
   /** One transaction: begin(@p label), @p fn(editor) returning an EditCode,
-   * commit. A failure rolls it back and returns a Status. */
+   * commit. A failure rolls it back and returns a Status. The body runs inside
+   * the block's write scope, so datapath setters called from it write into
+   * this transaction. */
   template <typename F> coredcc::Status txn(std::string_view label, F &&fn)
+  {
+    return txn_status(label, [&](topo::Editor<C> &ed) -> coredcc::Status {
+      if (topo::EditCode c = fn(ed); c != topo::EditCode::Ok) {
+        return edit_status(who_, c, ed.report());
+      }
+      return coredcc::Status();
+    });
+  }
+  /** txn() whose body returns a Status (a datapath setValue). */
+  template <typename F> coredcc::Status txn_status(std::string_view label, F &&fn)
   {
     topo::Editor<C> &ed = b_.ed;
     if (topo::EditCode c = ed.begin(label); c != topo::EditCode::Ok) {
       return edit_status(who_, c, ed.report());
     }
-    if (topo::EditCode c = fn(ed); c != topo::EditCode::Ok) {
-      const topo::EditReport rep = ed.report();
+    coredcc::Status st;
+    {
+      WriteScopeOpen<C> scope(*b_.cell, this, owner_);
+      st = fn(ed);
+    }
+    if (!st.ok()) {
       ed.rollback();
-      return edit_status(who_, c, rep);
+      return st;
     }
     uint64_t id = 0;
     if (topo::EditCode c = ed.commit(&id); c != topo::EditCode::Ok) {
@@ -128,6 +175,7 @@ private:
   ComplexBlock<C> &b_;
   std::vector<TxnHandle> &out_;
   const char *who_;
+  const void *owner_;
 };
 
 template <geom::CoordType C, class Self> class EditCommand {
@@ -186,7 +234,7 @@ public:
     }
 
     cell.in_exec = true;
-    EditSession<C> s(b, h_, Self::kLabel);
+    EditSession<C> s(b, h_, Self::kLabel, static_cast<const void *>(&self()));
     coredcc::Status st;
     if constexpr (!interactive()) {
       st = self().edit(s, ctx);
@@ -222,6 +270,7 @@ public:
     resync(cell, gen0);
     measure(cell);
     state_ = State::Done;
+    notify(ctx);
     return coredcc::Status();
   }
 
@@ -257,6 +306,7 @@ public:
     }
     cell.last_issued = b->ed.top_id();
     state_ = State::Undone;
+    notify(ctx);
   }
 
   coredcc::Status redo(coredcc::Context &ctx)
@@ -289,6 +339,7 @@ public:
     cell.last_issued = b->ed.top_id();
     measure(cell);
     state_ = State::Done;
+    notify(ctx);
     return coredcc::Status();
   }
 
@@ -327,20 +378,30 @@ public:
     if (topo::EditCode c = b->ed.begin("live"); c != topo::EditCode::Ok) {
       st = edit_status(Self::kLabel, c, b->ed.report());
     }
-    else if (topo::EditCode c2 = fn(b->ed); c2 != topo::EditCode::Ok) {
-      const topo::EditReport rep = b->ed.report();
-      b->ed.rollback();
-      st = edit_status(Self::kLabel, c2, rep);
-    }
     else {
-      live_ = true;
+      /* the live savepoint is the write scope (§3.3.2) */
+      std::vector<TxnHandle> none;
+      EditSession<C> s(*b, none, Self::kLabel, static_cast<const void *>(&self()));
+      topo::EditCode c2;
+      {
+        WriteScopeOpen<C> scope(*b->cell, &s, static_cast<const void *>(&self()));
+        c2 = fn(b->ed);
+      }
+      if (c2 != topo::EditCode::Ok) {
+        const topo::EditReport rep = b->ed.report();
+        b->ed.rollback();
+        st = edit_status(Self::kLabel, c2, rep);
+      }
+      else {
+        live_ = true;
+      }
     }
     drag_version_ = b->k.version();
     return st;
   }
 
   /** Open -> Committed (§3.4). A failure makes coredcc cancel the command. */
-  coredcc::Status finishInteractive(coredcc::Context &)
+  coredcc::Status finishInteractive(coredcc::Context &ctx)
   {
     if (state_ != State::Open && state_ != State::Poisoned) {
       return error(coredcc::StatusCode::FailedPrecondition, "finishInteractive: the command isn't open");
@@ -383,6 +444,7 @@ public:
     }
     measure(cell);
     state_ = State::Done;
+    notify(ctx);
     return coredcc::Status();
   }
 
@@ -445,6 +507,47 @@ protected:
   coredcc::Status error(coredcc::StatusCode code, const char *what) const
   {
     return coredcc::Status::error(code, (std::string(Self::kLabel) + ": " + what).c_str());
+  }
+
+  /** For a foldFrom (plan 2026-11-30-datapath-undo §3.3.4): takes @p next's
+   * handles when its transactions sit directly above this command's in the
+   * same journal, or either side holds none; then re-measures. False, with
+   * nothing changed, otherwise. */
+  bool fold_handles_from(EditCommand &next)
+  {
+    if (!next.h_.empty() && !h_.empty()) {
+      std::shared_ptr<JournalCell<C>> cell = cell_.lock();
+      if (!cell || next.cell_.lock() != cell) {
+        return false;
+      }
+      const topo::Journal<C> &j = cell->journal;
+      if (next.h_.front().gen != j.generation() || h_.back().gen != j.generation()) {
+        return false;
+      }
+      /* the transaction just below next's first must be our last */
+      bool adjacent = false;
+      for (uint32_t i = 1; i < j.undo_count(); i++) {
+        if (j.txn(i).id == next.h_.front().id) {
+          adjacent = j.txn(i - 1).id == h_.back().id;
+          break;
+        }
+      }
+      if (!adjacent) {
+        return false;
+      }
+    }
+    if (next.h_.empty()) {
+      return true;
+    }
+    if (h_.empty()) {
+      cell_ = next.cell_;
+    }
+    h_.insert(h_.end(), next.h_.begin(), next.h_.end());
+    next.h_.clear();
+    if (std::shared_ptr<JournalCell<C>> cell = cell_.lock()) {
+      measure(*cell);
+    }
+    return true;
   }
 
 private:
@@ -511,6 +614,25 @@ private:
     }
     live_ = false;
     state_ = State::Cancelled;
+    notify_owner();
+  }
+
+  /** Tells the datapath's watchers the complex changed (§3.3.3). */
+  void notify(coredcc::Context &ctx)
+  {
+    coredcc::Library *lib = hb_.library();
+    const coredcc::Datablock *d = lib ? lib->get(hb_.get()) : nullptr;
+    if (d) {
+      ctx.runtime().ext<coredcc::ChangeBus>().notify(coredcc::OwnerKey::ofBlock(d->id()));
+    }
+  }
+  void notify_owner()
+  {
+    coredcc::Library *lib = hb_.library();
+    const coredcc::Datablock *d = lib ? lib->get(hb_.get()) : nullptr;
+    if (d) {
+      lib->runtime().ext<coredcc::ChangeBus>().notify(coredcc::OwnerKey::ofBlock(d->id()));
+    }
   }
 
   /** The block data for undo or redo, or null with the sticky error set. */

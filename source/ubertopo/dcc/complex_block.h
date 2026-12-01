@@ -25,10 +25,14 @@
 #include "ubertopo/topo/edit/editor.h"
 #include "ubertopo/topo/edit/journal.h"
 
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace ubertopo::dcc {
+
+template <geom::CoordType C> class EditSession;
 
 /** The journal of one complex, and what the adapter keeps beside it. */
 template <geom::CoordType C> struct JournalCell {
@@ -43,6 +47,15 @@ template <geom::CoordType C> struct JournalCell {
   bool collect_next = false;
   /** Collect when the store has taken this many slots since the last one. */
   uint64_t collect_threshold = 256;
+  /** The write scope (plan 2026-11-30-datapath-undo §3.3.2): open only while an
+   * EditCommand's own code is inside a transaction it opened (a txn body, or a
+   * live update). Datapath setters write only then, through @c session's
+   * editor. @c owner is the EditCommand that opened it, for the handler's
+   * check that the running command is that one (§3.3.3, step 2). All three
+   * are set and cleared together. */
+  uint32_t write_open = 0;
+  EditSession<C> *session = nullptr;
+  const void *owner = nullptr;
   /** Clears the adapter made, by cause, for reports and tests. */
   struct Clears {
     uint32_t uncommanded = 0; /* the top check */
@@ -56,9 +69,20 @@ template <geom::CoordType C> struct JournalCell {
   }
 };
 
+template <geom::CoordType C> class ComplexBlock;
+
+/** A datapath collection item: an element of a held complex, by persistent ID
+ * (plan 2026-11-30-datapath-undo §3.3.1). The block keeps one per element the
+ * datapath has reached (ComplexBlock::item), so a PointerRef to it stays valid
+ * while the block exists; the row is looked up again on every access. */
+template <geom::CoordType C> struct ElementItem {
+  const ComplexBlock<C> *block = nullptr;
+  topo::Grp g = topo::Grp::Verts;
+  ident::PersistentId id;
+};
+
 /** The data of an `ubertopo.Complex` block. Neither copyable nor movable. */
 template <geom::CoordType C, class Self> class EditCommand;
-template <geom::CoordType C> class EditSession;
 template <geom::CoordType C> struct ComplexProvider;
 namespace test_access {
 struct Access; /* defined only in tests (tests/dcc/dcc_test_access.h) */
@@ -101,6 +125,16 @@ public:
   {
     return *cell;
   }
+  /** The datapath item for the element of group @p g with ID @p id. Items
+   * are adapter state, not complex data: they hold no row. */
+  ElementItem<C> *item(topo::Grp g, ident::PersistentId id) const
+  {
+    ElementItem<C> &it = items[{uint8_t(g), id}];
+    it.block = this;
+    it.g = g;
+    it.id = id;
+    return &it;
+  }
 
 private:
   template <geom::CoordType, class> friend class EditCommand;
@@ -114,6 +148,7 @@ private:
   topo::Complex<C> k;
   std::shared_ptr<JournalCell<C>> cell;
   topo::Editor<C> ed;
+  mutable std::map<std::pair<uint8_t, ident::PersistentId>, ElementItem<C>> items;
 
   void hold()
   {
@@ -205,8 +240,12 @@ template <geom::CoordType C> coredcc::TypeId complex_type()
 inline constexpr const char *kClientName = "ubertopo";
 
 /** Registers the block type with @p rt's BlockTypeRegistry (and the
- * "ubertopo" client, if it isn't yet). */
-template <geom::CoordType C> coredcc::Status register_complex_type(coredcc::Runtime &rt)
+ * "ubertopo" client, if it isn't yet), with the datapath's data struct and
+ * undo handler when given (register_complex in complex_api.h gives them). */
+template <geom::CoordType C>
+coredcc::Status register_complex_type(coredcc::Runtime &rt,
+                                      coredcc::StructId data_struct = {},
+                                      coredcc::SetUndoFn set_undo = {})
 {
   const std::string impl = std::string(complex_type_name<C>()) + "#provider";
   if (coredcc::Status s = coredcc::registerImpl<coredcc::BlockProvider, ComplexProvider<C>>(rt, impl);
@@ -229,6 +268,8 @@ template <geom::CoordType C> coredcc::Status register_complex_type(coredcc::Runt
   coredcc::BlockTypeInfo info;
   info.name = complex_type_name<C>();
   info.client = client;
+  info.dataStruct = data_struct;
+  info.setUndo = std::move(set_undo);
   return rt.ext<coredcc::BlockTypeRegistry>().add(info, std::move(p).value()).status();
 }
 

@@ -1,9 +1,9 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
-- **Status:** draft v3, after two fresh-context reviews (§9). D8 and the first part of D1
-  (the ID lookup) are implemented (§10). The owner has decided every open question that
-  blocks implementation (§8); OQ-D8 waits on the deferred D7 stage, and OQ-D10 is for a
-  separate coredcc plan.
+- **Status:** draft v3, after two fresh-context reviews (§9). D8 is implemented, and D1
+  apart from two pieces that wait on coredcc (§10). The owner has decided every open
+  question that blocks implementation (§8); OQ-D8 waits on the deferred D7 stage, and
+  OQ-D10 is for a separate coredcc plan.
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
   S0–S4 are on branch `delegated-undo`. This plan changes some of its rules (§3.1) and answers
@@ -1432,3 +1432,77 @@ D0.
   removal that leaves holders behind happens only for duplicates updated row by row. The
   editor never makes a duplicate, and an outside write rebuilds the index. So the test has
   the editor adopt the write first, then kill one holder.
+
+### D1, second part (2026-12-01): the datapath, built against D0
+
+Built against coredcc's D0 branch (`ubertopo/datapath-undo-d0`, `2333569`, PR #3), in a
+detached worktree `C:\dev\coredcc-ut-d1`. Two pieces wait on coredcc changes asked of the
+coredcc session (see "Waiting on coredcc" below).
+
+- **`dcc/complex_api.h` (new):**
+  - Structs `ubertopo.Complex`, `ubertopo.Face` and `ubertopo.Vertex`. `faces` and `verts`
+    are collections keyed by `id_key(id)`, 32 lowercase hex digits with the hi word first;
+    `parse_id_key` accepts only that spelling.
+  - Items are `ElementItem<C>` (block, group, ID), kept by the block (`ComplexBlock::item`)
+    so a PointerRef stays valid. The row is looked up again on every access through
+    `Editor::find_id`, so getters use const access only.
+  - `Face.weight` writes the custom float column `weight` with `Editor::set_attr`;
+    `Vertex.co` writes with `Editor::set_position`. Setters take the editor from the write
+    scope's `EditSession` and refuse outside one ("use setValueUndo").
+  - `ubertopo.complex.set` (`ComplexSet`): an EditCommand made from an instance by the
+    handler; `edit` is one `txn_status` around `setValue`; `foldKey` and `foldFrom` as in
+    §3.3.4.
+  - The handler `complex_set_undo`: the Live check, the write-scope join (without the
+    owner check, below), else `runUndoable`.
+  - `register_complex(rt)` registers the structs (each checked for `NoUndo`), the command,
+    and the block type with `dataStruct` and `setUndo`. `register_complex_type` takes both
+    as optional arguments.
+- **`edit_command.h`:**
+  - `JournalCell` has the write scope (`write_open`, `session`, `owner`).
+    `WriteScopeOpen` opens it around `EditSession::txn_status`'s body (`txn` now goes
+    through it) and around an interactive update's body.
+  - `EditCommand::fold_handles_from` is the adjacency check, the handle move and the
+    re-measure.
+  - ChangeBus notices after exec, undo, redo, `finishInteractive` and a drag's cancel.
+- **Tests:** `tests/dcc/test_dcc_datapath.cc`:
+  - set, undo and redo of `weight` and `co` along DU's oracle, with no setter calls on undo
+    or redo;
+  - a raw `setValue` refused, with the version unchanged;
+  - a 21-tick gesture as one record, `byteSize` equal to the transactions' bytes after
+    every fold, and `cancelGesture` restoring the hash;
+  - a write inside an EditCommand's transaction joining it (one handle);
+  - one in its exec outside a transaction failing the exec;
+  - a command without `redo` that sets a complex, refused by D0's re-run rule;
+  - a ChangeBus listener seeing exec, undo and redo;
+  - a full 128-bit key round-tripping through a canonical path;
+  - a vertex path still naming its vertex after a row is added and undone;
+  - the `foldFrom` unit test on hand-made commands;
+  - no journal clears.
+  - The rig's oracle also finds handles of `complex.set` records in the history.
+- **Mutants**, all caught:
+  - the setter writing without the write-scope check;
+  - `foldFrom` without the adjacency check (by the unit test);
+  - `foldFrom` without `measure`.
+- **Deviations from the stage text:**
+  - **No builtin face attribute.** Every builtin face column is Topo, and `set_attr`
+    refuses Topo columns, so `ubertopo.Face` exposes the custom column only.
+  - **"A tick that changes nothing" commits a transaction anyway:** the editor commits a
+    `set_attr` of the value already there. The test's first tick writes the current value
+    and folds like the others (21 handles for 21 ticks). The fold path for a side without
+    handles is in `fold_handles_from` but has no test of its own.
+  - **The row-reuse case uses a vertex added by a command** (and its undo and redo) rather
+    than a face killed and made: the datapath has no face-making command yet.
+  - **The setter mutant is a write through the block's editor.** Dropping only the
+    `write_open` test is equivalent, since `write_open` and `session` are set together.
+- **`UBERTOPO_COREDCC_TAG`** moved to D0's commit `2333569` (PR #3's branch). It moves
+  again to master's hash once PR #3 is merged.
+- **Results:** clang-cl Debug (guard on) against D0, 81/81 (`test_daylit_road` left out,
+  see `docs/debugging.md`).
+- **Waiting on coredcc** (CLAUDENOTEs in `complex_api.h` and the test):
+  - **Lookup errors.** `CollectionAccessor::lookup` can only return null, which resolve
+    turns into NotFound. Badly spelled keys (InvalidArgument) and duplicate IDs
+    ("ambiguous") are NotFound until coredcc's lookup can report a Status. Asked of the
+    coredcc session, 2026-12-01.
+  - **The handler's owner check (step 2).** `CommandExecutor` doesn't expose its innermost
+    running record, so a sub without `redo` run inside an EditCommand's transaction body is
+    let through. The test of its refusal, and the mutant without the check, wait for it.
