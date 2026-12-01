@@ -1183,3 +1183,29 @@ Entry format:
   (`tests/CMakeLists.txt`, `ut_compile_check`). Those tests are `RUN_SERIAL`, since two ninja
   runs in one build tree at once can corrupt its logs. Check a compile-fail test's error
   once by hand: a regex can also match an unrelated error.
+
+## A complex taken out of a held one aborts on its first column write
+
+- **Symptom:** in a Debug build, an `AttrGroup` (or a `Complex`) move-constructed out of a
+  held complex aborts on a column write with "locked by 'ubertopo::dcc::ComplexBlock'",
+  though `guard()` on the new group returns null.
+- **Cause:** before litestl `aa041c9`, `AttrGroup`'s move constructor moved the column
+  pointers without rebinding them, so each column's store still pointed at the source's
+  guard. The group-level link said "unbound"; the store-level links didn't. Found in review
+  of litestl PR #22.
+- **Fix / technique:** the move constructor rebinds every column to its own (null) guard.
+  When a guard abort disagrees with `guard()`, compare the group's link with each column's
+  `store.guard()`: a binding lives on every store, not only on the group, and any
+  constructor or assignment that moves columns must rebind each one.
+
+## test_daylit_road times out in Debug
+
+- **Symptom:** in the clang-cl Debug tree, `test_daylit_road` hits ctest's 1500 s timeout,
+  run alone or with `-j8`; the rest of the suite passes.
+- **Cause:** load, not a regression. Unloaded it takes about 1420 s in Debug, near the
+  limit, so other work on the machine pushes it over. On 2026-12-01 the Release binary took
+  461 s without that day's changes and 436 s and 420 s with them, against 237 s on a quieter
+  machine.
+- **Fix / technique:** before blaming a change, time the Release binary with and without it
+  back to back (`git stash push -u`, build the one target, time it, `git stash pop`, build,
+  time it). Compare the two runs with each other, never with an earlier day's numbers.
