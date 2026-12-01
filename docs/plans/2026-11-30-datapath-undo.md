@@ -1352,6 +1352,57 @@ written.
   the first full Debug run were the two dcc tests' deliberate outside writes, which now go
   through the backdoor.
 
+### D0 (2026-12-01): coredcc PR #3, by the coredcc-2 session
+
+- **Where:** coredcc branch `ubertopo/datapath-undo-d0` (commits `9ff462c` code and tests,
+  `2333569` docs, on master `70d2506`), https://github.com/joeedh/coredcc/pull/3. The
+  pre-commit gate passed (178 tests); the full Debug suite passed (180).
+- **Departures from the D0 text:**
+  - **An exemption from the re-run rule (§3.2.7).** The rule isn't checked when nothing in
+    the run can ever be redone: there is no history, or the top-level command is `NoUndo`
+    or an `UndoBarrier`. Without it, faberforge's `faber.syncSelection` (`NoUndo`, no
+    `redo`, runs `core.scene.select`) would be refused. A `NoUndo` sub doesn't exempt what
+    runs under it. The rule is checked before `canRun`, and again at redo when a re-run's
+    `exec` runs again.
+  - **Signatures:**
+    - `SetUndoFn = function<Status(Context&, const ResolvedPath&, const Path&, const
+      PropValue&, uint64_t gestureId)>`, in `lib/registry.h` beside `BlockTypeInfo::setUndo`.
+    - The member handler is `ApiMember::undoHandler(fn)`.
+    - `runUndoable(ctx, def, Owned<Command> cmd, gestureId, PropertyBag inputs = {})` in
+      `command/set_property.h`, returning `Result<PropertyBag>`. `CommandExecutor::runUndoable`
+      does the same.
+    - The slot is `Command::writeInteractive(Context&, const litestl::util::string &path,
+      const PropValue &value) -> Status`, optional. `coredcc::writeInteractive(ctx,
+      string_view path, value)` is in `set_property.h`; the TS facade calls it.
+    - TS `cdcc.write` and `notifyChanged` are now allowed inside a script's
+      `writeInteractive` slot (refused there before).
+  - **`cancelGesture` and groups.** Until D2 adds groups, `cancelGesture` refuses with
+    FailedPrecondition, changing nothing, when the head record's own gesture isn't the id
+    but a sub at any depth has it. This stands in for the "group record holding the
+    gesture" case.
+  - **`RerunSafe` decisions.**
+    - Marked: `core.property.set`, `core.block.delete`, `core.block.rename`,
+      `core.scene.link`, `unlink`, `setActive` and `select`, and `core.object.setParent`,
+      `setTransformType`, `setRotationMode`, `delete`, `applyDelta`, `setFlags`,
+      `setLocks` and `setWorld`.
+    - Unmarked because they make blocks or ids: duplicate, append, new, graph add, and
+      `core.driver.add` (when it creates the driver list).
+    - Unmarked for other reasons: `core.graph.edit` and `core.block.attachData` take their
+      data from the caller; `core.block.attach` makes attachment data; `dragDelta` and
+      `stroke` are Interactive.
+    - Likely safe, unmarked until each has a test: `unlinkRef`, `detach`, `driver.remove`,
+      the graph removes, interface move and `setType`, and `element.applyDelta`.
+    - The table is checked against the registry in `tests/scene/test_scene_rerun.cc`: each
+      marked command is redone twice to an identical document; each unmarked one is
+      refused. The PR description has the table too.
+  - **Test files.** The `runSub` rule cases are in a new `tests/command/test_command_rerun.cc`
+    (in `test_command_values.cc` they would push it past 35 KB). Handler and gesture cases
+    are in `test_command_values.cc`; `writeInteractive` is in `test_command_finish.cc` and
+    `ui.test.ts`.
+  - **Behaviour change.** Three bind tests had fake script commands without `redo` whose
+    `exec` made blocks or nodes. The rule refuses those now, so the fakes got a no-op
+    `redo`.
+
 ### D1, first part (2026-12-01): the ID-to-row lookup
 
 D1's lookup needs nothing from coredcc, so it went in ahead of D0. The rest of D1 waits on
