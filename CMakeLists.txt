@@ -6,9 +6,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE BOOL "Export compile commands")
 
 # Determinism contract (docs/design/core-data-model/04 §8): no FMA contraction
-# anywhere, never fast-math.
+# anywhere, never fast-math. clang-cl's /fp:precise allows contraction
+# (-ffp-contract=on: with FMA enabled, /arch:AVX2 and up, a*b+c is fused), so
+# clang-cl gets clang's flag instead. Its default model is precise anyway, and the
+# two together warn on every file.
 if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-  add_compile_options(/fp:precise)
+  if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    add_compile_options(/clang:-ffp-contract=off)
+  else()
+    add_compile_options(/fp:precise)
+  endif()
   # The CRT marks portable C functions (getenv, fopen) deprecated in favour of
   # its own _s variants.
   add_compile_definitions(_CRT_SECURE_NO_WARNINGS)

@@ -1209,3 +1209,19 @@ Entry format:
 - **Fix / technique:** before blaming a change, time the Release binary with and without it
   back to back (`git stash push -u`, build the one target, time it, `git stash pop`, build,
   time it). Compare the two runs with each other, never with an earlier day's numbers.
+
+## clang-cl fuses a*b+c despite /fp:precise
+
+- **Symptom:** none yet; found by reading flags (forgedcc's S3, 2026-12-01). A build that
+  enables FMA (`/arch:AVX2` and up) under clang-cl would round `a*b+c` once instead of
+  twice, and deterministic results would differ from other builds.
+- **Cause:** clang-cl's `/fp:precise` means `-ffp-model=precise`, which allows contraction
+  (`-ffp-contract=on`). MSVC's own `/fp:precise` doesn't contract. With `/arch:AVX2`, a test
+  file `double f(double a, double b, double c) { return a * b + c; }` compiled to one
+  `vfmadd`.
+- **Fix / technique:** clang-cl gets `/clang:-ffp-contract=off` in place of `/fp:precise`
+  (UberTopo's `CMakeLists.txt`, and litestl's `attr`, `math` and tests). Its default model
+  is precise already. The two flags together still disable contraction, but clang warns
+  on every file (`-Woverriding-option`). To check a flag set, compile the test file with
+  `/FAs` and count `vfmadd` in the listing; run clang-cl from PowerShell, since Git Bash
+  rewrites `/O2` and the like into paths.
