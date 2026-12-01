@@ -11,8 +11,8 @@
  * - paths are keyed by persistent ID and survive row changes;
  * - foldFrom refuses transactions that aren't adjacent.
  *
- * Two parts wait on coredcc (CLAUDENOTEs in complex_api.h): the handler's
- * owner check, and lookup errors other than NotFound. */
+ * - keys: a badly spelled one is InvalidArgument, a duplicated ID ambiguous;
+ * - a sub without redo, run inside an EditCommand's transaction, is refused. */
 
 #include "dcc_rig.h"
 
@@ -124,15 +124,23 @@ struct Dp {
 /* ---- commands for the in-exec cases ---- */
 
 /* edit(): mode 0 writes through setValueUndo inside its transaction; mode 1
- * calls setValueUndo in its exec, outside any transaction. */
+ * calls setValueUndo in its exec, outside any transaction; mode 2 runs
+ * g_sub (a command without redo that calls setValueUndo) as a sub-command from
+ * inside its transaction. */
 std::string g_path;
 int g_mode = 0;
+const cd::CommandDef *g_sub = nullptr;
 struct DpEdit : TestEdit<DpEdit> {
   static constexpr const char *kLabel = "ut.dpEdit";
   cd::Status body(dcc::EditSession<C> &s, cd::Context &ctx)
   {
     if (g_mode == 1) {
       return cd::setValueUndo(ctx, g_path, cd::PropValue::ofFloat(7));
+    }
+    if (g_mode == 2) {
+      return s.txn_status("dp", [&](topo::Editor<C> &) {
+        return ctx.executor()->runSub(ctx, *g_sub, g_sub->newInputs()).status();
+      });
     }
     return s.txn_status("dp", [&](topo::Editor<C> &) { return cd::setValueUndo(ctx, g_path, cd::PropValue::ofFloat(5)); });
   }
@@ -278,6 +286,15 @@ void test_in_exec()
   UT_CHECK(!d.r.ex.run(*d.ctx, *dp_edit, in).ok());
   UT_CHECK(d.r.history.size() == size && content_hash(d.k(d.r.a)) == h);
 
+  /* a sub without redo, run from inside the transaction: the handler refuses
+   * it (the innermost record isn't the write scope's owner), so the parent's
+   * exec fails */
+  g_mode = 2;
+  g_sub = dp_script;
+  const cd::Status sub = d.r.ex.run(*d.ctx, *dp_edit, in).status();
+  UT_CHECK(!sub.ok() && std::string(sub.message()).find("isn't that command") != std::string::npos);
+  UT_CHECK(d.r.history.size() == size && content_hash(d.k(d.r.a)) == h);
+
   /* a command without redo that sets a complex: refused by the re-run rule */
   UT_CHECK(!d.r.ex.run(*d.ctx, *dp_script, dp_script->newInputs()).ok());
   UT_CHECK(d.r.history.size() == size && content_hash(d.k(d.r.a)) == h);
@@ -333,11 +350,10 @@ void test_keys()
                              "a.faces[\"0x" + id_key(fid).substr(2) + "\"].weight",
                              "a.faces[\"" + id_key(fid).substr(1) + "\"].weight",
                              "a.faces[\"" + id_key(ident::PersistentId{1, 2}) + "\"].weight"};
-  for (const std::string &p : bad) {
-    UT_CHECK(!dcc::parse_id_key(p.substr(9, p.find('"', 9) - 9), &back) || p == bad[3]);
-    /* CLAUDENOTE: InvalidArgument for the first three, once coredcc's lookup
-     * can report it; NotFound for all four until then */
-    UT_CHECK(cd::getValue(*d.ctx, p).status().code() == cd::StatusCode::NotFound);
+  for (int i = 0; i < 4; i++) {
+    const cd::StatusCode want = i < 3 ? cd::StatusCode::InvalidArgument : cd::StatusCode::NotFound;
+    UT_CHECK(cd::getValue(*d.ctx, bad[i]).status().code() == want);
+    UT_CHECK(cd::setValueUndo(*d.ctx, bad[i], cd::PropValue::ofFloat(1)).code() == want);
   }
 
   /* a path keeps naming its vertex after rows change: add a vertex (a new
@@ -353,6 +369,18 @@ void test_keys()
   co = cd::getValue(*d.ctx, vp);
   UT_CHECK(co.ok() && co->component(2) == 0.5);
   d.r.check();
+
+  /* a duplicated ID (an outside write, through the backdoor): ambiguous,
+   * never one of the two */
+  {
+    auto k = dcc::test_access::mutable_complex(d.r.data(d.r.b));
+    k->faces.template get<".id">().set(dd::nth_live(*k, Grp::Faces, 1), d.face_id(d.r.b, 0));
+  }
+  unowned_writes()[&d.k(d.r.b)]++;
+  const std::string dup = d.face_path("b", d.face_id(d.r.b, 0));
+  const cd::Status amb = cd::getValue(*d.ctx, dup).status();
+  UT_CHECK(amb.code() == cd::StatusCode::FailedPrecondition &&
+           std::string(amb.message()).find("ambiguous persistent ID") != std::string::npos);
 }
 
 /* foldFrom on hand-made commands: transactions with another between them

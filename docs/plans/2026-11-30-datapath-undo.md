@@ -1,8 +1,8 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
-- **Status:** draft v3, after two fresh-context reviews (§9). D8 is implemented, and D1
-  apart from two pieces that wait on coredcc (§10). The owner has decided every open
-  question that blocks implementation (§8); OQ-D8 waits on the deferred D7 stage, and
+- **Status:** draft v3, after two fresh-context reviews (§9). D8 and D1 are implemented
+  (§10), D1 against coredcc's PRs #3 and #5 (not yet merged). The owner has decided every
+  open question that blocks implementation (§8); OQ-D8 waits on the deferred D7 stage, and
   OQ-D10 is for a separate coredcc plan.
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
@@ -1480,6 +1480,7 @@ coredcc session (see "Waiting on coredcc" below).
   - no journal clears.
   - The rig's oracle also finds handles of `complex.set` records in the history.
 - **Mutants**, all caught:
+  - the handler's step 2 without the owner check (after PR #5);
   - the setter writing without the write-scope check;
   - `foldFrom` without the adjacency check (by the unit test);
   - `foldFrom` without `measure`.
@@ -1494,15 +1495,22 @@ coredcc session (see "Waiting on coredcc" below).
     than a face killed and made: the datapath has no face-making command yet.
   - **The setter mutant is a write through the block's editor.** Dropping only the
     `write_open` test is equivalent, since `write_open` and `session` are set together.
-- **`UBERTOPO_COREDCC_TAG`** moved to D0's commit `2333569` (PR #3's branch). It moves
-  again to master's hash once PR #3 is merged.
+- **`UBERTOPO_COREDCC_TAG`** moved to D0's commit `2333569` (PR #3's branch), then to
+  `860deee` (PR #5, stacked on #3). It moves again to master's hash once both are merged.
 - **Results:** clang-cl Debug (guard on) against D0, 81/81 (`test_daylit_road` left out,
   see `docs/debugging.md`).
-- **Waiting on coredcc** (CLAUDENOTEs in `complex_api.h` and the test):
-  - **Lookup errors.** `CollectionAccessor::lookup` can only return null, which resolve
-    turns into NotFound. Badly spelled keys (InvalidArgument) and duplicate IDs
-    ("ambiguous") are NotFound until coredcc's lookup can report a Status. Asked of the
-    coredcc session, 2026-12-01.
-  - **The handler's owner check (step 2).** `CommandExecutor` doesn't expose its innermost
-    running record, so a sub without `redo` run inside an EditCommand's transaction body is
-    let through. The test of its refusal, and the mutant without the check, wait for it.
+- **Two coredcc additions D1 needed** (coredcc PR #5, `ubertopo/collection-find`,
+  `860deee`, stacked on PR #3), asked of the coredcc session on 2026-12-01:
+  - **`CollectionAccessor::find`**, used in place of `lookup` and returning a
+    `Result<PointerRef>`. Before it, a collection could only return null, which resolve
+    turns into NotFound. The complex's collections use it: a badly spelled key is
+    InvalidArgument, a duplicated ID fails as "ambiguous persistent ID" (FailedPrecondition)
+    and never picks one, and an ID no live element holds is NotFound.
+  - **`CommandExecutor::innermost()`**, the record whose exec runs now. The handler's step 2
+    compares its command's object with the write scope's owner, and refuses with a message
+    naming the running command.
+  - Tests added with them: the three bad spellings (InvalidArgument) and an unknown ID
+    (NotFound), through both `getValue` and `setValueUndo`; a duplicated ID made by an
+    outside write (ambiguous); a sub without `redo`, run by `runSub` from inside an
+    EditCommand's transaction, refused, so the parent's exec fails with nothing changed.
+  - Mutant: the handler without the owner check, caught by the sub case.

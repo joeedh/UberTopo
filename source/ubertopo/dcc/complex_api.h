@@ -176,17 +176,27 @@ template <geom::CoordType C> coredcc::CollectionAccessor collection(topo::Grp g,
     }
     return coredcc::PointerRef{b.item(g, id_at(b.complex(), g, row)), coredcc::StructId::of(item_struct), {}};
   };
-  a.lookup = [g, item_struct](const coredcc::PointerRef &self, coredcc::Context &, const coredcc::KeySegment &key) {
+  /* find, not lookup, so a key can fail with its own Status: a badly spelled
+   * key is InvalidArgument, a duplicated ID is ambiguous, and only an ID no
+   * live element holds is NotFound (an ok null) */
+  a.find = [g, item_struct](const coredcc::PointerRef &self,
+                            coredcc::Context &,
+                            const coredcc::KeySegment &key) -> coredcc::Result<coredcc::PointerRef> {
     ident::PersistentId id;
     if (key.kind != coredcc::KeySegment::Kind::StringKey || !parse_id_key(key.text.c_str(), &id)) {
-      /* CLAUDENOTE: InvalidArgument once coredcc's collection lookup can report
-       * a Status (asked of the coredcc session, 2026-12-01); NotFound until then */
-      return coredcc::PointerRef();
+      return coredcc::Status::error(coredcc::StatusCode::InvalidArgument,
+                                    "a complex element's key is its persistent ID as exactly 32 lowercase hex digits");
     }
     const ComplexBlock<C> &b = block_of<C>(self);
-    if (b.editor().find_id(g, id).count != 1) {
-      /* CLAUDENOTE: "ambiguous" for a count above 1, as above */
+    const uint32_t n = b.editor().find_id(g, id).count;
+    if (n == 0) {
       return coredcc::PointerRef();
+    }
+    if (n > 1) {
+      return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition,
+                                    ("ambiguous persistent ID " + id_key(id) + ": " + std::to_string(n) +
+                                     " live elements hold it")
+                                        .c_str());
     }
     return coredcc::PointerRef{b.item(g, id), coredcc::StructId::of(item_struct), {}};
   };
@@ -287,11 +297,20 @@ inline coredcc::Status complex_set_undo(coredcc::Context &ctx,
     return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition,
                                   "ubertopo.complex.set: the complex block isn't live");
   }
-  /* 2. inside an EditCommand's transaction: the write joins it */
-  if (b->journal_cell().write_open > 0) {
-    /* CLAUDENOTE: check that the innermost running record is the write scope's
-     * owner (§3.3.3, step 2) once coredcc exposes it (asked of the coredcc
-     * session, 2026-12-01); until then a sub without redo is let through */
+  /* 2. inside an EditCommand's transaction: the write joins it, but only from
+   * that EditCommand itself. A sub run from its body (one without redo would be
+   * run again on redo, with no transaction open) is refused. */
+  const JournalCell<double> &cell = b->journal_cell();
+  if (cell.write_open > 0) {
+    const coredcc::CommandRecord *rec = ctx.executor() ? ctx.executor()->innermost() : nullptr;
+    if (!rec || const_cast<coredcc::CommandRecord *>(rec)->command().self() != cell.owner) {
+      return coredcc::Status::error(
+          coredcc::StatusCode::FailedPrecondition,
+          (std::string("ubertopo.complex.set: an edit command's transaction is open on this complex, and '") +
+           (rec ? rec->def().name().c_str() : "no command") +
+           "' isn't that command: only it may write the complex now")
+              .c_str());
+    }
     return coredcc::setValue(ctx, rp, value);
   }
   /* 3. its own command */
