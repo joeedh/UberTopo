@@ -6,7 +6,8 @@
  * bounds, and its vertices, edges and faces near a point.
  *
  * - Space: the complex's tile-local frame. The frame's origin isn't added;
- *   the object's transform carries it (§2.2).
+ *   the object's transform carries it (§2.2), put there by
+ *   `ubertopo.complex.newObject` (complex_object.h).
  * - Elements are rows: vertex rows (Point), edge rows (Edge), face rows
  *   (Face), as the complex is when asked (§2.1).
  * - Edges are their skeleton chains; faces are T(f), or their loop segments

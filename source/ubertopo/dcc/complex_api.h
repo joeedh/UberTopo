@@ -21,6 +21,7 @@
  * Only C = double: `ubertopo.Complex` is the double complex's block type.
  */
 
+#include "ubertopo/dcc/complex_object.h"
 #include "ubertopo/dcc/complex_spatial.h"
 #include "ubertopo/dcc/edit_command.h"
 
@@ -29,6 +30,8 @@
 #include "coredcc/command/executor.h"
 #include "coredcc/command/set_property.h"
 #include "coredcc/parse/path.h"
+#include "coredcc/scene/builtins.h"
+#include "coredcc/scene/object.h"
 
 #include <map>
 #include <string>
@@ -360,7 +363,7 @@ inline coredcc::Status add_struct(coredcc::ApiRegistry &reg, coredcc::ApiStruct 
 } // namespace datapath_detail
 
 /** Registers the `ubertopo.Complex` block type with its datapath: the structs,
- * `ubertopo.complex.set` and the handler. */
+ * `ubertopo.complex.set`, `ubertopo.complex.newObject` and the handler. */
 inline coredcc::Status register_complex(coredcc::Runtime &rt)
 {
   namespace dd = datapath_detail;
@@ -436,6 +439,8 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
     vert.add(coredcc::PropertyDef::vecProp("co", 3), std::move(a));
   }
   coredcc::ApiStruct cx(kComplexStruct);
+  /* so core.object.new takes a complex as an object's data */
+  cx.parent(coredcc::StructId::of(coredcc::kObjectDataStruct));
   cx.addCollection(coredcc::PropertyDef::collectionProp("faces", coredcc::StructId::of(kFaceStruct)),
                    dd::collection<C>(topo::Grp::Faces, kFaceStruct));
   cx.addCollection(coredcc::PropertyDef::collectionProp("verts", coredcc::StructId::of(kVertexStruct)),
@@ -450,6 +455,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   if (coredcc::Status s = register_complex_spatial<C>(rt); !s.ok()) {
     return s;
   }
+  CDCC_TRY(register_complex_object<C>(rt));
   return register_complex_type<C>(rt, coredcc::StructId::of(kComplexStruct), complex_set_undo);
 }
 

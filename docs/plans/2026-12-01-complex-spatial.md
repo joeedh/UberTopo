@@ -55,6 +55,12 @@
   frame's `origin` (`TileFrame`, `geom/coord.h:390`) is **not** added: nothing in UberTopo
   adds it to positions, so the object's transform carries it. forgedcc's mesh extraction
   must use the same convention (told to forgedcc-1).
+- **The transform:** UberTopo puts the origin there (OQ-S3, decided 2026-12-02).
+  `ubertopo.complex.newObject` (`dcc/complex_object.h`) runs `core.object.new` with
+  `location` = the origin. A host that makes the object with `core.object.new` itself must
+  do the same. When coredcc builds its reserved `dataMatrix` (an offset of the data that
+  children don't inherit), the origin moves there, so the object's children aren't
+  shifted by it.
 - **Points:** every live vertex's position. Dead rows are skipped
   (`Skeleton`'s vertex count is `verts.capacity()`, `face_skeleton.h:55`).
 - **Edges:** each live edge's refined skeleton chain (`wire_chain`,
@@ -221,10 +227,10 @@
   it would need a coredcc change. Recommendation: rows now (§2.1).
 - **OQ-S2:** SP2's order: `pick` (element picking in a viewport) or `elementsInRegion` (box
   select). Left to whoever needs them first.
-- **OQ-S3 (for the owner):** who puts the frame's `origin` into the object's transform: the
-  host, or UberTopo when it makes the block? Today nobody does. The bounds and forgedcc's
+- **OQ-S3 (decided 2026-12-02: UberTopo):** who puts the frame's `origin` into the object's
+  transform: the host, or UberTopo when it makes the block? Before the decision, nobody did. The bounds and forgedcc's
   mesh extraction agree with each other (both tile-local), but both are off by the origin
-  when it isn't zero. Asked by forgedcc-1.
+  when it isn't zero. Asked by forgedcc-1. Done by `ubertopo.complex.newObject` (§2.2, §9).
 
 ## 7. Risks
 
@@ -352,3 +358,17 @@
     collect that frees an edge's or face's old pool entry and an intern that reuses the slot
     for another value, between two refills; no test builds that.
 
+### OQ-S3 (2026-12-02)
+
+- **Code:** `dcc/complex_object.h`: `ubertopo.complex.newObject`. Inputs are
+  core.object.new's (`data`, `type`, `name`, `parent`, `select`) without `location`,
+  `rotation` and `scale`, which it sets to the origin, no rotation and unit scale. It runs
+  core.object.new as a sub-command, so undo and redo are that command's. It refuses a
+  `data` that isn't a Live complex block.
+- **`ubertopo.Complex` now has `coredcc.ObjectData` as its parent struct.** Without it,
+  core.object.new refused a complex as an object's data; `test_scene` had linked the data
+  by hand.
+- **Test:** `test_new_object` (`test_dcc_spatial`): a box with origin (1000, -2000, 30).
+  The object's world bounds are its local bounds moved by the origin, through undo and
+  redo; a block that isn't a complex is refused. A mutant that drops the origin fails 7
+  checks.

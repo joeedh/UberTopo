@@ -12,6 +12,7 @@
 
 #include "coredcc/api/change_bus.h"
 #include "coredcc/scene/builtins.h"
+#include "coredcc/scene/commands.h"
 #include "coredcc/scene/nearest.h"
 #include "coredcc/scene/object.h"
 #include "coredcc/scene/scene.h"
@@ -728,6 +729,64 @@ void test_scene()
   (void)sp;
 }
 
+/* ---- an object at the frame's origin (OQ-S3) ---- */
+
+void test_new_object()
+{
+  Rig r;
+  UT_CHECK(cd::registerSceneCommands(r.rt).ok());
+  cd::Result<cd::BlockHandle> scene = cd::newScene(r.lib, "Scene");
+  UT_CHECK(scene.ok());
+  r.ctx.setScene(*scene);
+  const d3 origin(1000, -2000, 30);
+  Complex<C> k = box_complex();
+  k.frame.origin = origin;
+  const cd::Box3d local = fresh_bounds(k);
+  cd::Result<cd::BlockHandle> h = dcc::create_complex_block<C>(r.lib, "Tile", std::move(k));
+  UT_CHECK(h.ok());
+
+  const cd::CommandDef *def = r.rt.ext<cd::CommandRegistry>().find(dcc::kComplexNewObjectCommand);
+  UT_CHECK(def != nullptr);
+  auto run = [&](cd::BlockHandle data) {
+    cd::PropertyBag in = def->newInputs();
+    UT_CHECK(in.set("data", cd::detail::pointerTo(r.lib, data)).ok());
+    UT_CHECK(in.set("select", cd::PropValue::ofBool(true)).ok());
+    return r.ex.run(r.ctx, *def, std::move(in));
+  };
+  cd::Result<cd::PropertyBag> out = run(*h);
+  UT_CHECK(out.ok());
+  if (!out.ok()) {
+    fprintf(stderr, "  %s\n", out.status().message());
+    return;
+  }
+  const cd::BlockHandle ob = r.lib.find(out->get("object")->asPointer().owner.block);
+  UT_CHECK(ob);
+  cd::Scene *sc = cd::Scene::of(r.lib, *scene);
+  auto world_box = [&](cd::ObjectEval &e) {
+    UT_CHECK(cd::evaluateScene(r.ctx).ok());
+    return sc->evaluated(ob, e);
+  };
+  cd::ObjectEval e;
+  UT_CHECK(world_box(e));
+  UT_CHECK(e.data == *h);
+  UT_CHECK(same_box(e.localBounds, local));
+  /* the world box is the local one moved by the origin */
+  for (int i = 0; i < 3; i++) {
+    UT_CHECK(std::abs(e.bounds.min[i] - (local.min[i] + origin[i])) < 1e-9);
+    UT_CHECK(std::abs(e.bounds.max[i] - (local.max[i] + origin[i])) < 1e-9);
+  }
+  /* undo removes the object; redo puts it back where it was */
+  UT_CHECK(r.undo().ok());
+  UT_CHECK(!world_box(e));
+  UT_CHECK(r.redo().ok());
+  UT_CHECK(world_box(e));
+  UT_CHECK(std::abs(e.bounds.min[0] - (local.min[0] + origin[0])) < 1e-9);
+  /* a block that isn't a complex is refused */
+  cd::Result<cd::BlockHandle> other = cd::newObject(r.lib, "NotAComplex", cd::kTrsTransform);
+  UT_CHECK(other.ok());
+  UT_CHECK(!run(*other).ok());
+}
+
 } // namespace
 
 int main()
@@ -740,6 +799,7 @@ int main()
   test_cache_through_commands();
   test_notices();
   test_scene();
+  test_new_object();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }
