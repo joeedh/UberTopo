@@ -1545,3 +1545,33 @@ coredcc session (see "Waiting on coredcc" below).
 - **For D4:** when the pin moves past `2f98aab` (coredcc kits, A1), forge-planner asked
   for `ubertopo_kit()`, a `coredcc::KitDef` with id `ubertopo` whose registration function
   wraps `register_complex`. The host registers it with `rt.kits().add(...)`.
+
+### D3 (2026-12-02): coredcc PR #9, by the coredcc-2 session
+
+- **Where:** https://github.com/joeedh/coredcc/pull/9, on master `bc62ca1`. Open; CI
+  running. D5 (roll-forward and `UndoOutcome`) is stacked on it.
+- **Departures from the stage text:**
+  - **The sameLibrary check is split.** A record whose Library is gone is HistoryLost. A
+    Context of another, live Library is a plain refusal that changes nothing. Making every
+    mismatch HistoryLost would let an undo through the wrong document's Context wipe the
+    right document's history (covered by coredcc's `test_command_documents`).
+  - **`lastNotice()`** is a virtual on `UndoHistory` with an empty default, so a host's own
+    history needn't implement it. LinearHistory clears it on push, pushBarrier, clear, undo
+    and redo (the plan listed push, undo and redo). The script facade is
+    `historyNotice(ctx)`: a string, or null in TS.
+  - **The check slots are const:** `Status checkUndo(Context&) const`, and `checkRedo`.
+  - **`CommandRecord::preflightUndo` / `preflightRedo`** each have `(ctx)`, which opens its
+    own `UndoPreflight`, and `(ctx, UndoPreflight&)`, which shares one across records.
+    D5b's `rewindGroup` uses the second to preflight a span in one pass.
+  - **`kLastStatusCode`** (= HistoryLost) bounds the binding loops and the
+    `newErrorStatus` cap, so a new status code needs one edit.
+  - **Messages:** a refusal is "'<command>' can't be undone: <reason>" (or "redone"); the
+    notice is "nothing more to undo: <reason>" (or "redo"). `rerunHead` and `revertHead`
+    prefix their refusals with "rerunHead: " and "revertHead: " and keep the code.
+  - **TS checks** answer as `canRun` does: undefined or true passes; a string or false
+    refuses (FailedPrecondition); a thrown `ScriptError` keeps its code, which is how a
+    script reports HistoryLost. A check given as a field, not a method, is refused at the
+    first run.
+  - **The redo pass asks sub-commands only when the parent has a `redo` slot.** Without
+    one, redo runs exec again and drops the old sub-commands, so asking them would be wrong.
+    §3.2.5 didn't say.
