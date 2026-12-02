@@ -21,6 +21,7 @@
  * Only C = double: `ubertopo.Complex` is the double complex's block type.
  */
 
+#include "ubertopo/dcc/complex_spatial.h"
 #include "ubertopo/dcc/edit_command.h"
 
 #include "coredcc/api/resolve.h"
@@ -446,6 +447,9 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(coredcc::addNativeCommand<ComplexSet>(
                rt, coredcc::CommandDef(kComplexSetCommand).uiName("Set Complex Property").flags(coredcc::CommandFlags::Private))
                .status());
+  if (coredcc::Status s = register_complex_spatial<C>(rt); !s.ok()) {
+    return s;
+  }
   return register_complex_type<C>(rt, coredcc::StructId::of(kComplexStruct), complex_set_undo);
 }
 

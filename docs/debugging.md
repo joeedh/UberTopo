@@ -1225,3 +1225,25 @@ Entry format:
   on every file (`-Woverriding-option`). To check a flag set, compile the test file with
   `/FAs` and count `vfmadd` in the listing; run clang-cl from PowerShell, since Git Bash
   rewrites `/O2` and the like into paths.
+
+## A Skeleton is slow to build on a terrain with roads
+
+- **Symptom:** `Skeleton::warm()` (or the first full pass of anything that reads every
+  face through a skeleton: FaceBvh::build, the complex block's Spatial refill) takes ~1.6 s
+  on the daylit road, a complex of only 2,073 vertices and 1,897 faces.
+- **Cause:** not the heightfield sampling it looks like. Flattening the 3,595 curved road
+  edges takes 1.49 s (66k points); sampling the surfaced faces' interior points takes
+  0.14 s (128k points); gathering every face's loops takes under 1 ms.
+- **Fix / technique:** time the parts on a bare skeleton: `sk.interior(e)` over the curved
+  edges, then `FacePoints::gather` over the faces, then `sk.face_points(f)`
+  (`bench_dcc_spatial` prints these). A cache that must refill often should keep each
+  edge's flattening keyed on what `flatten_edge` reads, its curve ref and `.e.range`, not
+  the vertex positions, as the Spatial cache does (plan 2026-12-01-complex-spatial §2.3).
+
+## A Spatial query on a block returns a null interface
+
+- **Symptom:** `lib.query<cd::Spatial>(h)` is null for some blocks in a test that made
+  them all with `create_complex_block`, and calling a slot on it crashes.
+- **Cause:** the blocks were deleted (an undoable delete leaves the handle in the test's
+  list). A deleted block answers no interfaces.
+- **Fix / technique:** check `live(h)` before querying, as `test_dcc_random` does.

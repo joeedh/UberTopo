@@ -154,6 +154,7 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_random.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_guard.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_datapath.cc ubertopo_dcc)
+  ut_test(dcc/test_dcc_spatial.cc ubertopo_dcc)
   # Compile-fail tests (plan 2026-11-30-datapath-undo D8): host code can't get a
   # mutable complex or editor from a ComplexBlock. Each snippet is an object
   # library left out of the default build; its test builds it and expects the
@@ -176,4 +177,8 @@ if (UBERTOPO_COREDCC)
   ut_compile_check(mutable_editor "private member")
   ut_compile_check(const_view "drops 'const' qualifier|cannot convert|discards qualifiers")
   set_tests_properties(test_dcc_random PROPERTIES LABELS long)
+  # benchmark: built, not run by ctest
+  add_executable(bench_dcc_spatial dcc/bench_dcc_spatial.cc)
+  target_link_libraries(bench_dcc_spatial PRIVATE ubertopo_dcc platform)
+  target_include_directories(bench_dcc_spatial PRIVATE ${PROJECT_SOURCE_DIR}/source)
 endif()

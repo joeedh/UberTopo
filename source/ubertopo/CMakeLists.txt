@@ -95,7 +95,7 @@ target_link_libraries(ubertopo_csg PUBLIC ubertopo_topo)
 # dcc/: Editor transactions as coredcc commands (plan 2026-11-29-delegated-undo).
 if (UBERTOPO_COREDCC)
   add_library(ubertopo_dcc INTERFACE)
-  target_link_libraries(ubertopo_dcc INTERFACE ubertopo_topo coredcc_command)
+  target_link_libraries(ubertopo_dcc INTERFACE ubertopo_topo coredcc_command coredcc_scene)
   # coredcc's headers use __VA_OPT__, which MSVC accepts only with /Zc:preprocessor.
   # coredcc sets it PRIVATE on its own targets; clang-cl rejects it.
   target_compile_options(ubertopo_dcc INTERFACE $<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>)

@@ -13,9 +13,11 @@
  *    dropped the journal's redo stack under coredcc's;
  *  - invariants after every step: Rig::check_block on every block with data,
  *    LinearHistory::validate(), no sticky error, no interactive command open
- *    and none pushed Open, memoryUsed() >= every journal's bytes. */
+ *    and none pushed Open, memoryUsed() >= every journal's bytes, and each
+ *    block's Spatial bounds equal a fresh scan (complex-spatial plan). */
 
 #include "dcc_rig.h"
+#include "spatial_check.h"
 
 #include "../support/splitmix64.h"
 
@@ -469,6 +471,16 @@ struct World {
     uint64_t bytes = 0;
     for (cd::BlockHandle b : blocks) {
       bytes += r.check_block(b, &uncommanded[cell_of(b)]);
+    }
+    /* the Spatial cache follows every step (plan 2026-12-01-complex-spatial);
+     * a deleted block answers no interfaces */
+    for (cd::BlockHandle b : blocks) {
+      if (!r.live(b)) {
+        continue;
+      }
+      const cd::Spatial sp = r.lib.query<cd::Spatial>(b);
+      UT_CHECK(bool(sp) && test::same_box(sp.localBounds(), test::fresh_bounds(r.data(b).complex())));
+      UT_CHECK(test::entries_fresh(r.data(b)));
     }
     UT_CHECK(r.history.memoryUsed() >= bytes);
     st.max_blocks = std::max(st.max_blocks, int(blocks.size()));

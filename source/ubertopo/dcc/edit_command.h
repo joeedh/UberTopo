@@ -255,6 +255,8 @@ public:
        * uncommanded commit (found by the S4 random test) */
       cell.last_issued = b.ed.top_id();
       state_ = State::Undone;
+      /* the take-back changed the complex too (plan 2026-12-01-complex-spatial §2.5) */
+      notify(ctx);
       return st;
     }
     /* collect after the commit, where barriers collect (the rooting rule); a
@@ -301,6 +303,8 @@ public:
     for (size_t k = h_.size(); k-- > 0;) {
       if (b->ed.undo_expect(h_[k].id) != topo::EditCode::Ok) {
         refuse(ctx, cell, "undo");
+        /* those undone before it stay undone (complex-spatial §2.5) */
+        notify(ctx);
         return;
       }
     }
@@ -334,7 +338,10 @@ public:
           break;
         }
       }
-      return refused(cell, "redo");
+      /* the undo of those may have failed part way (complex-spatial §2.5) */
+      coredcc::Status st = refused(cell, "redo");
+      notify(ctx);
+      return st;
     }
     cell.last_issued = b->ed.top_id();
     measure(cell);
@@ -397,6 +404,9 @@ public:
       }
     }
     drag_version_ = b->k.version();
+    /* a live update moves the complex like a commit: the scene and the
+     * datapath's watchers hear of it (plan 2026-12-01-complex-spatial §2.5) */
+    notify(ctx);
     return st;
   }
 

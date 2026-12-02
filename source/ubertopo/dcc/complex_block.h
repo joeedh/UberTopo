@@ -11,11 +11,13 @@
  *   command releases its transactions in any block state, and a command that
  *   outlives the block finds nothing to release (OQ-7).
  * - ComplexProvider<C> is the BlockProvider: data, forEachRef (a complex holds
- *   no RefCells), destroy, byteSize and duplicate. No Spatial in the spike
- *   (OQ-3).
+ *   no RefCells), destroy, byteSize and duplicate.
+ * - SpatialCache<C> is what the block's Spatial answers from (complex_spatial.h;
+ *   plan 2026-12-01-complex-spatial).
  */
 
 #include "coredcc/base/iface/registry.h"
+#include "coredcc/bvh/box.h"
 #include "coredcc/lib/library.h"
 #include "coredcc/lib/provider.h"
 #include "coredcc/lib/registry.h"
@@ -24,7 +26,12 @@
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/edit/editor.h"
 #include "ubertopo/topo/edit/journal.h"
+#include "ubertopo/topo/face_skeleton.h"
 
+#include "litestl/math/vector.h"
+#include "litestl/util/vector.h"
+
+#include <array>
 #include <map>
 #include <memory>
 #include <string>
@@ -70,6 +77,92 @@ template <geom::CoordType C> struct JournalCell {
 };
 
 template <geom::CoordType C> class ComplexBlock;
+
+/** What the block's Spatial answers from (plan 2026-12-01-complex-spatial §2.3):
+ * points in tile-local doubles, filled from the complex alone and kept while
+ * the stamps of the columns it read are unchanged. Adapter state, so a const
+ * block may refill it; complex_spatial.h fills and reads it. */
+template <geom::CoordType C> struct SpatialCache {
+  using d3 = litestl::math::double3;
+  /** An edge's chain in `chain`: vs[0], its flattening points, vs[1]. */
+  struct Run {
+    uint32_t row = 0;
+    uint32_t first = 0, count = 0;
+    coredcc::Box3d box;
+  };
+  bool filled = false;
+  std::array<uint64_t, 17> stamps{};
+  coredcc::Box3d box;
+  /** Vertex positions by row (dead rows too, never read). */
+  litestl::util::Vector<d3> pts;
+  litestl::util::Vector<uint32_t> verts; /* live vertex rows, ascending */
+  litestl::util::Vector<Run> edges;      /* live edges, ascending; firsts index chain */
+  litestl::util::Vector<d3> chain;
+
+  /* Flattening and sampling are what a refill costs (on the daylit road ~1.5 s
+   * and ~0.15 s for all of it), so both are kept per element across refills
+   * while what they are made from is unchanged (§2.3). Pool entries are
+   * immutable, so a ref names one value until a collect frees its slot; every
+   * entry is dropped when `k.geom`'s version or `.g.skeleton_tol` moves. */
+
+  /** One edge's flattening points, kept while its curve ref, range and end
+   * positions are (flattening drops points that round onto the ends). */
+  struct EdgeEntry {
+    bool live = false;
+    litestl::attr::PoolRef curve;
+    double range[2] = {0, 0};
+    geom::Point<C> ends[2] = {};
+    litestl::util::Vector<d3> interior; /* vs[0] -> vs[1] */
+    /** New each time the entry is made: the faces on the edge key on it, so
+     * a face is sampled again when one of its edges is flattened again. */
+    uint64_t gen = 0;
+  };
+  litestl::util::Vector<EdgeEntry> edge_entries; /* by edge row */
+  uint64_t next_gen = 0;
+
+  /** One face's work. Its key is what its interior points and T(f) are made
+   * from: the surface ref, the projection axis, and its loops' coedges (start
+   * vertex position, edge row and sense, and the edge entry's gen for its
+   * flattening). */
+  struct FaceEntry {
+    bool live = false;
+    /* the key */
+    litestl::attr::PoolRef surface;
+    int axis = -1;
+    bool gathered = false;
+    litestl::util::Vector<geom::Point<C>> loop_pts;
+    litestl::util::Vector<uint32_t> loop_off;
+    litestl::util::Vector<uint32_t> loop_edges; /* edge row << 1 | sense */
+    litestl::util::Vector<uint64_t> loop_gens;  /* the edges' entry gens */
+    /** The box of the face's interior points (empty without a surface). */
+    coredcc::Box3d sample_box;
+    /** T(f)'s triangles (three points each) or the loop segments (two each),
+     * filled by the first Face query that needs them. */
+    bool tess_filled = false;
+    bool tris = false;
+    litestl::util::Vector<d3> tess_pts;
+    coredcc::Box3d tess_box;
+  };
+  bool faces_filled = false;
+  /** By face row; capacity-sized after a refill. */
+  litestl::util::Vector<FaceEntry> face_entries;
+  uint64_t geom_stamp = 0, tol_stamp = 0;
+  /** The refill's Skeleton: it flattens and samples only what changed, and
+   * the lazy face fill uses it. */
+  std::unique_ptr<topo::Skeleton<C>> sk;
+  /** Refills, edges flattened and faces sampled so far, for tests and the
+   * bench. */
+  uint64_t fills = 0, edge_flattens = 0, face_samples = 0;
+
+  void drop()
+  {
+    filled = false;
+    faces_filled = false;
+    edge_entries.clear();
+    face_entries.clear();
+    sk.reset();
+  }
+};
 
 /** A datapath collection item: an element of a held complex, by persistent ID
  * (plan 2026-11-30-datapath-undo §3.3.1). The block keeps one per element the
@@ -135,6 +228,12 @@ public:
     it.id = id;
     return &it;
   }
+  /** The Spatial cache (complex_spatial.h). Adapter state, not complex data,
+   * so a const block hands it out to be refilled. */
+  SpatialCache<C> &spatial_cache() const
+  {
+    return spatial;
+  }
 
 private:
   template <geom::CoordType, class> friend class EditCommand;
@@ -149,6 +248,8 @@ private:
   std::shared_ptr<JournalCell<C>> cell;
   topo::Editor<C> ed;
   mutable std::map<std::pair<uint8_t, ident::PersistentId>, ElementItem<C>> items;
+  /** After the complex: its Skeleton refers to it. */
+  mutable SpatialCache<C> spatial;
 
   void hold()
   {

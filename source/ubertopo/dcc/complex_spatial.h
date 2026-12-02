@@ -1,0 +1,522 @@
+#pragma once
+
+/** \file
+ * coredcc's Spatial and Invalidation for `ubertopo.Complex` blocks (plan
+ * 2026-12-01-complex-spatial), so coredcc's scene can see a complex: its
+ * bounds, and its vertices, edges and faces near a point.
+ *
+ * - Space: the complex's tile-local frame. The frame's origin isn't added;
+ *   the object's transform carries it (§2.2).
+ * - Elements are rows: vertex rows (Point), edge rows (Edge), face rows
+ *   (Face), as the complex is when asked (§2.1).
+ * - Edges are their skeleton chains; faces are T(f), or their loop segments
+ *   when T(f) fails. The bounds hold every point either can report: the
+ *   vertices, the edges' flattening points and the faces' interior points
+ *   (§2.2).
+ * - Everything comes from the block's SpatialCache, refilled when the stamps
+ *   of the columns it reads change (§2.3). A refill samples again only the
+ *   faces whose loops or surface changed, so a drag doesn't resample a
+ *   terrain. It reads the complex alone, never the editor, so a call changes
+ *   nothing the document can see.
+ * - Registered as one adaptor under the block's type name (§2.4).
+ */
+
+#include "ubertopo/dcc/complex_block.h"
+#include "ubertopo/topo/face_bvh.h"
+#include "ubertopo/topo/face_skeleton.h"
+#include "ubertopo/topo/face_tess.h"
+
+#include "coredcc/base/iface/registry.h"
+#include "coredcc/scene/capabilities.h"
+#include "coredcc/scene/element_domain.h"
+#include "coredcc/scene/nearest.h"
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+
+namespace ubertopo::dcc {
+
+namespace spatial_detail {
+
+using d3 = litestl::math::double3;
+
+inline d3 sub(const d3 &a, const d3 &b)
+{
+  return d3(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+inline double dot(const d3 &a, const d3 &b)
+{
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+inline d3 axpy(const d3 &a, double t, const d3 &d)
+{
+  return d3(a[0] + t * d[0], a[1] + t * d[1], a[2] + t * d[2]);
+}
+inline double dist2(const d3 &a, const d3 &b)
+{
+  const d3 d = sub(a, b);
+  return dot(d, d);
+}
+
+/** The point of segment [a, b] nearest to @p p. */
+inline d3 closest_on_segment(const d3 &p, const d3 &a, const d3 &b)
+{
+  const d3 ab = sub(b, a);
+  const double len2 = dot(ab, ab);
+  if (!(len2 > 0)) {
+    return a;
+  }
+  const double t = std::clamp(dot(sub(p, a), ab) / len2, 0.0, 1.0);
+  return axpy(a, t, ab);
+}
+
+/** The point of triangle (a, b, c) nearest to @p p (Ericson, Real-Time
+ * Collision Detection §5.1.5). A degenerate triangle gives a point of its
+ * edges. */
+inline d3 closest_on_triangle(const d3 &p, const d3 &a, const d3 &b, const d3 &c)
+{
+  const d3 ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+  const double d1 = dot(ab, ap), d2 = dot(ac, ap);
+  if (d1 <= 0 && d2 <= 0) {
+    return a;
+  }
+  const d3 bp = sub(p, b);
+  const double d3_ = dot(ab, bp), d4 = dot(ac, bp);
+  if (d3_ >= 0 && d4 <= d3_) {
+    return b;
+  }
+  const double vc = d1 * d4 - d3_ * d2;
+  if (vc <= 0 && d1 >= 0 && d3_ <= 0) {
+    return axpy(a, d1 / (d1 - d3_), ab);
+  }
+  const d3 cp = sub(p, c);
+  const double d5 = dot(ab, cp), d6 = dot(ac, cp);
+  if (d6 >= 0 && d5 <= d6) {
+    return c;
+  }
+  const double vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+    return axpy(a, d2 / (d2 - d6), ac);
+  }
+  const double va = d3_ * d6 - d5 * d4;
+  if (va <= 0 && (d4 - d3_) >= 0 && (d5 - d6) >= 0) {
+    return axpy(b, (d4 - d3_) / ((d4 - d3_) + (d5 - d6)), sub(c, b));
+  }
+  const double sum = va + vb + vc;
+  if (!(std::abs(sum) > 0) || !std::isfinite(sum)) {
+    /* degenerate: the nearest of its edges */
+    const d3 e[3] = {closest_on_segment(p, a, b), closest_on_segment(p, b, c), closest_on_segment(p, c, a)};
+    int best = 0;
+    for (int i = 1; i < 3; i++) {
+      if (dist2(p, e[i]) < dist2(p, e[best])) {
+        best = i;
+      }
+    }
+    return e[best];
+  }
+  const double v = vb / sum, w = vc / sum;
+  return d3(a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w);
+}
+
+/** Distance from @p p to box @p b; infinite for an empty box. */
+inline double box_distance(const coredcc::Box3d &b, const d3 &p)
+{
+  if (b.empty()) {
+    return INFINITY;
+  }
+  double s = 0;
+  for (int i = 0; i < 3; i++) {
+    const double d = p[i] < b.min[i] ? b.min[i] - p[i] : p[i] > b.max[i] ? p[i] - b.max[i] : 0.0;
+    s += d * d;
+  }
+  return std::sqrt(s);
+}
+
+inline void include(coredcc::Box3d &b, const d3 &p)
+{
+  b.include(p[0], p[1], p[2]);
+}
+
+/** The stamps of every column the cache reads (§2.3): FaceBvh's, and the
+ * vertices' and edges' `.live`, for lone vertices and wires. */
+template <geom::CoordType C> std::array<uint64_t, 17> spatial_stamps(const topo::Complex<C> &k)
+{
+  const topo::BvhStamps b = topo::bvh_stamps(k);
+  std::array<uint64_t, 17> s{};
+  std::copy(b.begin(), b.end(), s.begin());
+  s[15] = k.verts.template get<".live">().version();
+  s[16] = k.edges.template get<".live">().version();
+  return s;
+}
+
+inline void include(coredcc::Box3d &b, const coredcc::Box3d &o)
+{
+  if (!o.empty()) {
+    b.include(o.min[0], o.min[1], o.min[2]);
+    b.include(o.max[0], o.max[1], o.max[2]);
+  }
+}
+
+/** Drops every kept edge and face when what their keys can't see moved: the
+ * pool store (a collect may reuse a slot for another value) or the skeleton
+ * tolerance. */
+template <geom::CoordType C> void check_kept(SpatialCache<C> &sc, const topo::Complex<C> &k)
+{
+  const uint64_t gs = k.geom.version(), ts = k.global.template get<".g.skeleton_tol">().version();
+  if (gs != sc.geom_stamp || ts != sc.tol_stamp) {
+    sc.edge_entries.clear();
+    sc.face_entries.clear();
+    sc.geom_stamp = gs;
+    sc.tol_stamp = ts;
+  }
+}
+
+/** Brings the edge entries up to the complex, flattening only the edges whose
+ * curve ref or range changed, and fills the chains and their boxes. */
+template <geom::CoordType C> void refill_edges(SpatialCache<C> &sc, const topo::Complex<C> &k)
+{
+  using Entry = typename SpatialCache<C>::EdgeEntry;
+  const auto &cv = k.edges.template get<".e.curve">();
+  const auto &rv = k.edges.template get<".e.range">();
+  const uint32_t E = k.edges.capacity();
+  sc.edge_entries.resize(E);
+  sc.edges.clear();
+  sc.chain.clear();
+  for (uint32_t e = 0; e < E; e++) {
+    Entry &en = sc.edge_entries[e];
+    if (!k.edges.live(e)) {
+      en = Entry();
+      continue;
+    }
+    const litestl::attr::PoolRef cr = cv[e];
+    const auto rg = rv[e];
+    const auto vs = k.edge_verts(topo::EdgeRef(e));
+    /* a straight edge has no flattening, so its ends aren't part of its key */
+    geom::Point<C> ends[2] = {};
+    if (!cr.none()) {
+      ends[0] = k.pos(vs[0]);
+      ends[1] = k.pos(vs[1]);
+    }
+    if (!(en.live && en.curve == cr && en.range[0] == rg[0] && en.range[1] == rg[1] &&
+          geom::lex_compare<C>(en.ends[0], ends[0]) == 0 && geom::lex_compare<C>(en.ends[1], ends[1]) == 0))
+    {
+      en = Entry();
+      en.live = true;
+      en.curve = cr;
+      en.range[0] = rg[0];
+      en.range[1] = rg[1];
+      en.ends[0] = ends[0];
+      en.ends[1] = ends[1];
+      en.gen = ++sc.next_gen;
+      if (!cr.none()) {
+        topo::Skeleton<C> &sk = *sc.sk;
+        for (uint32_t id : sk.interior(topo::EdgeRef(e))) {
+          en.interior.append(geom::to_double3<C>(sk.pos(id)));
+        }
+        sc.edge_flattens++;
+      }
+    }
+    typename SpatialCache<C>::Run r;
+    r.row = e;
+    r.first = uint32_t(sc.chain.size());
+    auto add = [&](const d3 &p) {
+      sc.chain.append(p);
+      include(r.box, p);
+    };
+    add(sc.pts[vs[0].i]);
+    for (const d3 &p : en.interior) {
+      add(p);
+    }
+    add(sc.pts[vs[1].i]);
+    r.count = uint32_t(sc.chain.size()) - r.first;
+    include(sc.box, r.box);
+    sc.edges.append(r);
+  }
+}
+
+/** Brings the face entries up to the complex, sampling only the faces whose
+ * key changed, and adds their interior points' boxes to the bounds. */
+template <geom::CoordType C> void refill_faces(SpatialCache<C> &sc, const topo::Complex<C> &k)
+{
+  using Entry = typename SpatialCache<C>::FaceEntry;
+  const auto &surf = k.faces.template get<".f.surface">();
+  const uint32_t F = k.faces.capacity();
+  sc.face_entries.resize(F);
+  topo::FacePoints<C> fp;
+  litestl::util::Vector<uint32_t, 32> les;
+  litestl::util::Vector<uint64_t, 32> gens;
+  for (uint32_t f = 0; f < F; f++) {
+    Entry &e = sc.face_entries[f];
+    if (!k.faces.live(f)) {
+      e = Entry();
+      continue;
+    }
+    const topo::FaceRef fr(f);
+    /* the loops' stored vertices only: nothing is flattened for the key */
+    const bool gathered = fp.gather(k, fr);
+    les.clear();
+    gens.clear();
+    for (uint32_t c : fp.owner) {
+      const topo::CoedgeRef cr(c);
+      const uint32_t ed = k.edge_of(cr).i;
+      les.append(ed << 1 | uint32_t(k.sense(cr)));
+      gens.append(sc.edge_entries[ed].gen);
+    }
+    const litestl::attr::PoolRef sr = surf[f];
+    const int axis = k.face_proj_axis(fr);
+    bool same = e.live && e.surface == sr && e.axis == axis && e.gathered == gathered &&
+                e.loop_off.size() == fp.off.size() && e.loop_pts.size() == fp.pts.size() &&
+                e.loop_edges.size() == les.size();
+    for (size_t i = 0; same && i < fp.off.size(); i++) {
+      same = e.loop_off[i] == fp.off[i];
+    }
+    for (size_t i = 0; same && i < les.size(); i++) {
+      same = e.loop_edges[i] == les[i] && e.loop_gens[i] == gens[i];
+    }
+    for (size_t i = 0; same && i < fp.pts.size(); i++) {
+      same = geom::lex_compare<C>(e.loop_pts[i], fp.pts[i]) == 0;
+    }
+    if (!same) {
+      e = Entry();
+      e.live = true;
+      e.surface = sr;
+      e.axis = axis;
+      e.gathered = gathered;
+      for (const auto &p : fp.pts) {
+        e.loop_pts.append(p);
+      }
+      for (uint32_t o : fp.off) {
+        e.loop_off.append(o);
+      }
+      for (size_t i = 0; i < les.size(); i++) {
+        e.loop_edges.append(les[i]);
+        e.loop_gens.append(gens[i]);
+      }
+      if (!sr.none()) {
+        topo::Skeleton<C> &sk = *sc.sk;
+        for (uint32_t id : sk.face_points(fr)) {
+          include(e.sample_box, geom::to_double3<C>(sk.pos(id)));
+        }
+        sc.face_samples++;
+      }
+    }
+    include(sc.box, e.sample_box);
+  }
+}
+
+/** Refills the vertices, edges and bounds if a stamp moved, flattening and
+ * sampling again only the edges and faces whose keys changed (§2.3). */
+template <geom::CoordType C> SpatialCache<C> &current(const ComplexBlock<C> &b)
+{
+  SpatialCache<C> &sc = b.spatial_cache();
+  const topo::Complex<C> &k = b.complex();
+  const std::array<uint64_t, 17> st = spatial_stamps(k);
+  if (sc.filled && sc.stamps == st) {
+    return sc;
+  }
+  sc.filled = false;
+  sc.faces_filled = false;
+  sc.fills++;
+  sc.stamps = st;
+  check_kept(sc, k);
+  /* a fresh skeleton: it flattens and samples only what changed */
+  sc.sk = std::make_unique<topo::Skeleton<C>>(k);
+  sc.pts.clear();
+  sc.pts.resize(k.verts.capacity());
+  sc.verts.clear();
+  sc.box = coredcc::Box3d();
+  k.verts.for_each_live([&](uint32_t v) {
+    sc.verts.append(v);
+    sc.pts[v] = geom::to_double3<C>(k.pos(topo::VertRef(v)));
+    include(sc.box, sc.pts[v]);
+  });
+  refill_edges(sc, k);
+  refill_faces(sc, k);
+  sc.filled = true;
+  return sc;
+}
+
+/** current(), then the faces if they aren't filled yet. */
+template <geom::CoordType C> SpatialCache<C> &current_faces(const ComplexBlock<C> &b)
+{
+  SpatialCache<C> &sc = current(b);
+  if (sc.faces_filled) {
+    return sc;
+  }
+  const topo::Complex<C> &k = b.complex();
+  topo::FaceTess<C> tess;
+  for (uint32_t f = 0; f < uint32_t(sc.face_entries.size()); f++) {
+    auto &r = sc.face_entries[f];
+    if (!r.live || r.tess_filled) {
+      continue;
+    }
+    r.tess_filled = true;
+    r.tris = false;
+    r.tess_pts.clear();
+    r.tess_box = coredcc::Box3d();
+    auto add = [&](const geom::Point<C> &p) {
+      const d3 q = geom::to_double3<C>(p);
+      r.tess_pts.append(q);
+      include(r.tess_box, q);
+    };
+    if (tess.build(k, topo::FaceRef(f), *sc.sk) && !tess.triangles().empty()) {
+      r.tris = true;
+      for (const geom::Triangle &t : tess.triangles()) {
+        for (int i = 0; i < 3; i++) {
+          add(tess.corner(t, i));
+        }
+      }
+    }
+    else {
+      /* no T(f): the loops' segments (§2.2) */
+      const topo::FacePoints<C> &fp = tess.points();
+      for (uint32_t l = 0; l + 1 < fp.off.size(); l++) {
+        const uint32_t lo = fp.off[l], hi = fp.off[l + 1];
+        for (uint32_t i = lo; i < hi; i++) {
+          add(fp.pts[i]);
+          add(fp.pts[i + 1 < hi ? i + 1 : lo]);
+        }
+      }
+    }
+  }
+  sc.faces_filled = true;
+  return sc;
+}
+
+/* ---- the slots ---- */
+
+template <geom::CoordType C> coredcc::Box3d local_bounds(const ComplexBlock<C> &b)
+{
+  return current(b).box;
+}
+
+template <geom::CoordType C> uint32_t domains(const ComplexBlock<C> &)
+{
+  return coredcc::domainBit(coredcc::ElementDomain::Point) | coredcc::domainBit(coredcc::ElementDomain::Edge) |
+         coredcc::domainBit(coredcc::ElementDomain::Face);
+}
+
+/** The nearest point of each element near enough, to the sink, in ascending
+ * rows. An element is skipped only when its box is strictly farther than the
+ * sink's radius (§2.4). */
+template <geom::CoordType C>
+void closest_elements(const ComplexBlock<C> &b, const coredcc::NearQuery &query, coredcc::NearSink &sink)
+{
+  const d3 &q = query.point();
+  auto far = [&](const coredcc::Box3d &box) { return box_distance(box, q) > sink.radius(); };
+  switch (query.domain()) {
+    case coredcc::ElementDomain::Point: {
+      const SpatialCache<C> &sc = current(b);
+      for (uint32_t v : sc.verts) {
+        if (v > uint32_t(INT32_MAX)) {
+          break;
+        }
+        const d3 &p = sc.pts[v];
+        if (!(std::sqrt(dist2(p, q)) > sink.radius())) {
+          sink.add(int32_t(v), p);
+        }
+      }
+      break;
+    }
+    case coredcc::ElementDomain::Edge: {
+      const SpatialCache<C> &sc = current(b);
+      for (const auto &r : sc.edges) {
+        if (r.row > uint32_t(INT32_MAX)) {
+          break;
+        }
+        if (far(r.box)) {
+          continue;
+        }
+        d3 best = sc.chain[r.first];
+        double bd = dist2(best, q);
+        for (uint32_t i = r.first; i + 1 < r.first + r.count; i++) {
+          const d3 c = closest_on_segment(q, sc.chain[i], sc.chain[i + 1]);
+          const double d = dist2(c, q);
+          if (d < bd) {
+            bd = d;
+            best = c;
+          }
+        }
+        sink.add(int32_t(r.row), best);
+      }
+      break;
+    }
+    case coredcc::ElementDomain::Face: {
+      const SpatialCache<C> &sc = current_faces(b);
+      for (uint32_t f = 0; f < uint32_t(sc.face_entries.size()); f++) {
+        if (f > uint32_t(INT32_MAX)) {
+          break;
+        }
+        const auto &r = sc.face_entries[f];
+        const auto &fp = r.tess_pts;
+        if (!r.live || fp.size() == 0 || far(r.tess_box)) {
+          continue;
+        }
+        d3 best = fp[0];
+        double bd = dist2(best, q);
+        const size_t step = r.tris ? 3 : 2;
+        for (size_t i = 0; i + step <= fp.size(); i += step) {
+          const d3 c = r.tris ? closest_on_triangle(q, fp[i], fp[i + 1], fp[i + 2]) : closest_on_segment(q, fp[i], fp[i + 1]);
+          const double d = dist2(c, q);
+          if (d < bd) {
+            bd = d;
+            best = c;
+          }
+        }
+        sink.add(int32_t(f), best);
+      }
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+template <geom::CoordType C> void invalidate(ComplexBlock<C> &b, uint32_t)
+{
+  b.spatial_cache().drop();
+}
+
+/* Adaptor functions with the exact signatures BIND_ADAPTOR_METHOD takes. */
+template <geom::CoordType C> struct Slots {
+  static coredcc::Box3d localBounds(const ComplexBlock<C> &b)
+  {
+    return local_bounds(b);
+  }
+  static uint32_t domainsOf(const ComplexBlock<C> &b)
+  {
+    return domains(b);
+  }
+  static void closestElements(const ComplexBlock<C> &b, const coredcc::NearQuery &q, coredcc::NearSink &s)
+  {
+    closest_elements(b, q, s);
+  }
+  static void invalidateKinds(ComplexBlock<C> &b, uint32_t kinds)
+  {
+    invalidate(b, kinds);
+  }
+};
+
+} // namespace spatial_detail
+
+/** Registers Spatial and Invalidation for complex blocks under the block's
+ * type name (one adaptor, so the first registration binds every slot). */
+template <geom::CoordType C> coredcc::Status register_complex_spatial(coredcc::Runtime &rt)
+{
+  using S = spatial_detail::Slots<C>;
+  auto bind = [](coredcc::lbt::Struct<ComplexBlock<C>> *st) {
+    BIND_ADAPTOR_METHOD(st, localBounds, S::localBounds, MARGS());
+    BIND_ADAPTOR_METHOD(st, domains, S::domainsOf, MARGS());
+    BIND_ADAPTOR_METHOD(st, closestElements, S::closestElements, MARGS("query", "sink"));
+    BIND_ADAPTOR_METHOD(st, invalidate, S::invalidateKinds, MARGS("kinds"));
+  };
+  if (coredcc::Status s = coredcc::registerAdaptor<coredcc::Spatial, ComplexBlock<C>>(rt, complex_type_name<C>(), bind);
+      !s.ok())
+  {
+    return s;
+  }
+  return coredcc::registerAdaptor<coredcc::Invalidation, ComplexBlock<C>>(rt, complex_type_name<C>(), bind);
+}
+
+} // namespace ubertopo::dcc
