@@ -418,6 +418,31 @@ void test_fold_adjacency()
   }
 }
 
+/* ---- the kit ---- */
+
+void test_kit()
+{
+  cd::Runtime rt;
+  cd::Result<const cd::Kit *> k = rt.kits().add(dcc::ubertopo_kit());
+  UT_CHECK(k.ok());
+  if (!k.ok()) {
+    fprintf(stderr, "  %s\n", k.status().message());
+    return;
+  }
+  UT_CHECK((*k)->state() == cd::KitState::Loaded);
+  UT_CHECK((*k)->def().versionNumber() == 1);
+  UT_CHECK(rt.kits().find("ubertopo") == *k);
+  /* it registered the block type, the struct and the commands, and owns them */
+  UT_CHECK((*k)->ownedCount() > 0);
+  UT_CHECK(rt.ext<cd::BlockTypeRegistry>().find(dcc::complex_type<double>()) != nullptr);
+  UT_CHECK(rt.ext<cd::ApiRegistry>().find(cd::StructId::of(dcc::kComplexStruct)) != nullptr);
+  UT_CHECK(rt.ext<cd::CommandRegistry>().find(dcc::kComplexSetCommand) != nullptr);
+  UT_CHECK(rt.ext<cd::CommandRegistry>().find(dcc::kComplexNewObjectCommand) != nullptr);
+  UT_CHECK(rt.validateAll().ok());
+  /* a second add of the same id is refused */
+  UT_CHECK(!rt.kits().add(dcc::ubertopo_kit()).ok());
+}
+
 } // namespace
 
 int main()
@@ -430,6 +455,7 @@ int main()
   test_watcher();
   test_keys();
   test_fold_adjacency();
+  test_kit();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

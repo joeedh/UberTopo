@@ -26,6 +26,7 @@
 #include "ubertopo/dcc/edit_command.h"
 
 #include "coredcc/api/resolve.h"
+#include "coredcc/base/kit.h"
 #include "coredcc/api/struct.h"
 #include "coredcc/command/executor.h"
 #include "coredcc/command/set_property.h"
@@ -457,6 +458,19 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   }
   CDCC_TRY(register_complex_object<C>(rt));
   return register_complex_type<C>(rt, coredcc::StructId::of(kComplexStruct), complex_set_undo);
+}
+
+/** UberTopo as a coredcc kit: id `ubertopo`, version 1, registering what
+ * register_complex does. A host loads it with `rt.kits().add(ubertopo_kit())`;
+ * kits that need UberTopo name it with `.dependency("ubertopo", 1)`. */
+inline coredcc::KitDef ubertopo_kit()
+{
+  coredcc::KitDef def("ubertopo");
+  def.version(1)
+      .uiName("UberTopo")
+      .description("The UberTopo complex block: its datapath, Spatial, edit commands and newObject")
+      .registerFn([](coredcc::Runtime &rt) { return register_complex(rt); });
+  return def;
 }
 
 /** The PointerRef of a complex block's data, for a datapath root. */

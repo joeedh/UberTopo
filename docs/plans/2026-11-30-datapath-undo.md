@@ -1548,8 +1548,14 @@ coredcc session (see "Waiting on coredcc" below).
 
 ### D3 (2026-12-02): coredcc PR #9, by the coredcc-2 session
 
-- **Where:** https://github.com/joeedh/coredcc/pull/9, on master `bc62ca1`. Open; CI
-  running. D5 (roll-forward and `UndoOutcome`) is stacked on it.
+- **Where:** https://github.com/joeedh/coredcc/pull/9, on master `bc62ca1`. Merged
+  2026-12-02 as coredcc master `b2b1d84` (`2d49736` the feature, `b2b1d84` an MSVC C4458
+  fix in a test). D5 (roll-forward and `UndoOutcome`) starts from that master.
+- **UberTopo side:** `UBERTOPO_COREDCC_TAG` moves from `61c573e` to `b2b1d84`, which is
+  past `2f98aab` (kits). `ubertopo_kit()` (`dcc/complex_api.h`): a `coredcc::KitDef` with
+  id `ubertopo`, version 1, uiName "UberTopo", whose registration function is
+  `register_complex`. `test_kit` (`test_dcc_datapath`) loads it into a fresh Runtime and
+  checks what it registered, that `validateAll` passes, and that a second add is refused.
 - **Departures from the stage text:**
   - **The sameLibrary check is split.** A record whose Library is gone is HistoryLost. A
     Context of another, live Library is a plain refusal that changes nothing. Making every
