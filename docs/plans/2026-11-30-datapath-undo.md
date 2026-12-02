@@ -1516,3 +1516,32 @@ coredcc session (see "Waiting on coredcc" below).
     outside write (ambiguous); a sub without `redo`, run by `runSub` from inside an
     EditCommand's transaction, refused, so the parent's exec fails with nothing changed.
   - Mutant: the handler without the owner check, caught by the sub case.
+
+### D2 (2026-12-02): coredcc PR #8, by the coredcc-2 session
+
+- **Where:** coredcc branch `ubertopo/datapath-undo-d2`, head `478f3cf`, on master `2f98aab`,
+  https://github.com/joeedh/coredcc/pull/8. Merged 2026-12-02 as coredcc master `bc62ca1`
+  (`eb7a96e` the executor split, `bc62ca1` the groups). D3 follows.
+- **Split first:** `executor.cc` (33.5 KB) is now `command/executor/{record,history,executor,
+  invoke,groups}.cc`. `executor.h` stays where it was, so includes don't change.
+- **Additions beyond the stage text:**
+  - `CommandExecutor::openGroup()`: the open group's record.
+  - `revertTarget()`: what `revertHead` undoes next (the open group's newest command, else
+    the history head).
+  - `groupDepth()` and `CommandRecord::isGroup()`.
+  - The fold rule is `CommandRecord::tryFold`, used by both `LinearHistory::push` and groups.
+- **The group record** is `core.group` (`kGroupCommand`): Private, with a no-op `redo`, and
+  its label is its `label` input.
+- **Behaviour:**
+  - `clearHistory` is also Busy while an interactive command is open.
+  - While an `UndoGroup`'s end is pending (it was destroyed during a drag), undo and redo
+    refuse without cancelling the drag, as §3.2.4's owner note says. Without a pending end,
+    undo still cancels a drag inside a group. The debug assertion goes through
+    `CommandExecutor::setGroupMisuseHook`.
+  - After `endGroup`, `cancelGesture` refuses with "the gesture's records are inside a
+    group". This replaces D0's stand-in for that case.
+  - The script `clearHistory` facade and the test app's teardown go through
+    `CommandExecutor::clearHistory`.
+- **For D4:** when the pin moves past `2f98aab` (coredcc kits, A1), forge-planner asked
+  for `ubertopo_kit()`, a `coredcc::KitDef` with id `ubertopo` whose registration function
+  wraps `register_complex`. The host registers it with `rt.kits().add(...)`.
