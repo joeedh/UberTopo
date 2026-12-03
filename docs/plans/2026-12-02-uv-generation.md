@@ -1757,6 +1757,110 @@ Phase 1:
 - **W5 Case generators:** §7, with the registry and parameter sweeps. Each case is checked
   to build: the builder accepts it, and the faces the case expects to have no T(f) have
   none.
+  - **Built 2026-12-03 on branch `uv-w5`** (`tests/gen/uv_cases/`: `registry.h`, `.cc`,
+    `shapes.h`, `.cc`, and six files of generators, `cases_gn.cc`, `cases_t.cc`,
+    `cases_f.cc`, `cases_sd.cc`, `cases_pc.cc` and `cases_kz.cc`, built as the static
+    library `ut_uv_cases`; test `test_uv_cases`, and `test_uv_cases_long`, labelled long,
+    for the heavy points). What the code settled where §7 was silent, and where it changed
+    §7:
+    - **Registry API:**
+      - A `CaseDef` holds the id, the group, a title, up to three named parameters and a
+        sweep of `Point`s, the coordinate types it is meant for, Blender's applicability
+        with a reason (P4), a status with a note, a `seeded` flag and the generator.
+      - A point marked `heavy` runs only in the long sweep.
+      - The generator fills a `CaseOut`: the `UvTestMesh`, the coordinate types this point
+        applies to (it may narrow the case's, never widen them), the frame for Lattice
+        builds, and the expectations.
+      - `all_cases()`, `find_case(id)`, `enumerate(Sweep)` (each case × point × seed),
+        `generate(run, out)`, `label(run)` and `mesh_hash(mesh)`.
+      - Seeded cases run with seeds 1 and 2.
+    - **Statuses:** every case of §7.2 is generated, so none is `Deferred`. Two are
+      `Partial`:
+      - **C4:** the meshes for automatic charting (W15). The massing model is a voxel union
+        (a block with a tower), not `tests/gen/buildings.h`, whose rooms emit to
+        `topo::Builder` and not to a `UvTestMesh`.
+      - **C6:** the starting mesh only. The unwrap needs a solver (W10) and the write path
+        (W17), and the edits are a test procedure rather than a mesh.
+    - **No `expect` entry in the registry,** although §7.1 asked for one. §8.3 puts phase
+      2's table in `tests/gen/uv_cases/expect.h`, so W8 keys that table by case id and the
+      registry stays as it is.
+    - **What a case expects, and the W5 test checks in every type the point applies to:**
+      - the builder accepts the mesh (`CaseOut::builds`; true for every case, as §7.1
+        says);
+      - the faces with no T(f) are exactly the case's NoTess faces, each with its
+        `TessStatus`, and every other face is `Ok`;
+      - per `ChartExpect` (a layout, a mode and the options): the chart count, the excluded
+        faces (exactly, with their codes), forced seams, UV issues, and the class, χ, b, g
+        and pin counts of the charts named by a polygon in them, or of every chart.
+        `check_chart_set`'s invariants run on chart sets of up to 20 000 triangles, because
+        that check is quadratic in a chart's size;
+      - `nondelaunay`, the interior T(f) edges that fail the 3-D Delaunay test, for F3;
+      - generating again gives the same bytes, and each case's hash over its default sweep
+        equals a golden. Generators are single-threaded, so there is no thread count to
+        vary.
+    - **Coordinate types:** §7.1 asked for every case in double and a marked subset in
+      Lattice. Almost every case builds in double, float and Lattice. The generators put
+      thin features at the origin, so a float holds 10⁻¹² there as well as a double does.
+      A point narrows its types where:
+      - a feature is below the lattice quantum: G1, G3 and G4 under 10⁻², G2 under 10⁻³,
+        D2 under 10⁻²;
+      - a float can't hold the positions: N1 at 2²⁰ and 2²⁴, D2 under 10⁻²;
+      - only a double holds them exactly: G6;
+      - no lattice range is wide enough: N3 spans 2⁻²⁰ to 2¹⁰.
+
+      N1 builds in Lattice with the frame's origin at the translation, and N2 with the
+      quantum scaled with the chart (2⁻¹³⁺ᵏ).
+    - **Blender:** n/a as P4 lists it (N1–N3, G3, G4; the face-with-holes variants of T3
+      and T8; F6), and also for T12 (no `Virtual` or `Aperture` faces), F2 and C5 (Blender
+      triangulates crossing loops its own way, while the case is D2's exclusion) and C6
+      (the edits run in our editor).
+    - **How the catalogue was read:**
+      - **G1 and G4** are one family. G1 is the asymmetric near-collinear triangle,
+        parameterised by its apex height; G4 is the symmetric cap, parameterised by its
+        angle, with h = (L/2) tan(ε/2) through detmath.
+      - **G2** is a ring of eight cells broken by a gap d, so two pairs of vertices are d
+        apart and share no edge.
+      - **N4's tile t** is UDIM 1001 + t, so tile 99 is (9, 9), UDIM 1100.
+      - **T2** sweeps 0, 1 and 2 seam loops: a handle, an annulus, a disk.
+      - **T3** has both forms: cells left out of a grid, and one face with h hole loops.
+        P4 lists T3 as n/a only because of the second.
+      - **T11's wall** has three faces on each of its four edges, so they are forced seams
+        and the wall is a chart of its own. Charts per side remain OI-UV-7.
+      - **F2** has six forms: a pentagram; a loop touching itself (a vertex on one of its
+        own edges); a hole touching the outer loop; a hole crossing it; two holes crossing;
+        two vertices of one loop at the same point.
+        - All six end as `NotProjectable`. No other reason can occur in a built case: the
+          builder refuses `HoleOrientation`, `NoAxis` and `BadLoops` faces (W1's note), and
+          a projected face always has its CDT.
+      - **F3** uses rhombi with sides (1, ±q) on the plane z = a x. Projecting along z
+        shortens x by √(1 + a²), and q lies between 1 and that factor. So T(f) takes the
+        projection's Delaunay diagonal, which fails the 3-D test on every quad. A
+        parameter moves the plane's normal to each axis. Every value is dyadic, so the
+        plane is exact in every type.
+      - **S3 "without the apex"** is a frustum cut along a ruling.
+      - **D6's cusp** is z = h√ρ about a pole, with rings down to ρ = 2⁻⁸.
+      - **The K cases' packing settings** (density, page size, resolution, padding) are
+        parameters for W16 to read. The meshes don't depend on them.
+      - **C3** is a torus with a patch cut out (genus 1, one boundary), and a genus-2 voxel
+        slab with and without a seam around one hole's rim.
+      - **Z1's sphere** has radius 64 m, so the cells by its poles stay above the lattice
+        quantum at 10⁶ triangles.
+    - **Measured (clang-cl Release):**
+      - The default sweep is 200 runs and 569 builds, in 1.4 s.
+      - The long sweep is 8 runs and 24 builds (D5 at 1000 turns, Z1 at 10⁵ and 10⁶,
+        Z2 at 10⁵), in 20 s.
+      - For §4.9's inline sizes (W3a's open item), the test prints two distributions over
+        the default sweep. They count the `UvTestMesh`, not T(f).
+        - Corners per polygon: p50 3, p90 4, p99 8, max 1000 (F5).
+        - Corners per position, the fan at a vertex: p50 4, p90 6, p99 8, max 10 000 (G5's
+          centre).
+    - **Not built:** the optional dumps through `UBERTOPO_UV_DEBUG_DIR`. Most cases carry
+      no UVs, so there is nothing to draw before W6's planar baseline.
+    - **Open questions for the owner:**
+      - Is a voxel massing model good enough for C4, or should `buildings.h` learn to emit
+        to a `UvTestMesh`?
+      - Should Lattice cases use a finer quantum, so that G1–G4 reach 10⁻¹²? With the
+        default frame they stop at 10⁻² (10⁻³ for G2).
 - **W6 `uvlab` and the baselines:**
   - The runner.
   - Baseline "methods" that need no solver:

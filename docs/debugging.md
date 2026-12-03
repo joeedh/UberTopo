@@ -1323,3 +1323,16 @@ Entry format:
   the overlay and compare. A black line only darkens pixels, so every changed pixel must be
   darker in each channel. Exact colours can be tested only on fills, or on lines placed
   through pixel centres, as in `test_uv_debug_raster`.
+
+## A litestl Vector sorted with a bool comparator stays unsorted
+
+- **Symptom:** `test_uv_cases`, as first written, reported excluded faces in the wrong order
+  ("Virtual (4, 6)", then "Aperture (6, 4)"): the expected list, sorted by face row, came out
+  in insertion order.
+- **Cause:** `util::Vector::sort(cb)` takes a three-way comparator (negative, zero,
+  positive), and tests `cb(a, b) < 0`. A `bool` lambda such as `a.face < b.face` satisfies
+  the `VectorSortComparator` concept, because `bool` converts to `int32_t`, but it never
+  returns a negative value. So every element compares equal to every other, and the order
+  that comes out is unspecified (here it was the order given).
+- **Fix / technique:** return `a < b ? -1 : a > b ? 1 : 0` (or `a - b` where it can't
+  overflow). `litestl/documentation/containers.md` says so; the compiler doesn't.
