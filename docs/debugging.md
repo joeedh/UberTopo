@@ -1297,3 +1297,16 @@ Entry format:
   `vert_of` and `coedge_of` (or `Case::face()` / `vert()` in `uv_chart_check.h`), and
   assert relations between charts ("polygons 0 and 1 share a chart") rather than chart
   numbers.
+
+## A UV metric changes under an axis permutation of the mesh
+
+- **Symptom:** `test_uv_metrics_probe`'s invariance probe, as first written, failed for
+  `permuted_axes` only: every singular-value metric matched, but `AngleError`'s mean went
+  from 0.63 to 0.48. The quads were planar and the UV map affine.
+- **Cause:** a quad's T(f) diagonal is the CDT's choice in the face's projection axis.
+  Permuting the axes changes that axis, and a square grid's two diagonals tie, so the CDT
+  can pick the other one. The singular values of an affine map are the same on every
+  triangle, but corner angles, and so `AngleError`, depend on which triangles there are.
+- **Fix / technique:** give invariance probes triangle faces (T(f) is then the face
+  itself), or compare only the metrics that depend on J alone. A probe that must keep
+  quads should compare per-face results, not per-triangle ones.

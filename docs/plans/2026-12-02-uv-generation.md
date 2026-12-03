@@ -1533,6 +1533,122 @@ Phase 1:
     conformal map such as exp on an annulus sector).
   - Tests on near-degenerate triangles: σ₂ must not cancel.
   - Overlap tests on built crossing and touching boundaries.
+  - **Built 2026-12-03 on branch `uv-w3`** (`uv/metrics/tri_metrics.h`, `overlap.h`,
+    `metrics.h`, `probe.h`, in `ubertopo_uv`; tests `test_uv_metrics_tri`,
+    `test_uv_metrics`, `test_uv_metrics_probe` and `test_uv_overlap`, with
+    `tests/support/uv_metrics_check.h` and `uv_probe.h`). What the code settled where §5
+    was silent, and where it changed §5:
+    - **Input: one stored `float2` per UV vertex,** not one per corner. That is what a
+      solve writes (step 8 of §4.4a), and the boundary loops and seams are in UV
+      vertices too. `gather_uvs(k, L, cs, out)` reads a layout: each UV vertex takes its
+      first coedge's UV, bit for bit, and a UV vertex whose coedges disagree is counted
+      as a mismatch. That only happens for input UVs that don't follow the chart's
+      seams; islands never disagree.
+    - **API:** `measure(k, cs, uv, opts, report)` returns `Ok` or `BadUvCount`. The
+      report holds:
+      - `TriMetrics`, struct-of-arrays indexed like the judge set: raw σ₁ and signed
+        σ₂, A_3d, signed A_uv, the three corner errors, flags, and one value column per
+        `Metric` with a `valid` bit mask. A missing value is 0 with its bit clear. W4
+        colours by `value[m]` and draws the rest from the flags.
+      - `ChartMetrics` per chart, `LayoutMetrics` for the layout, `SeamEdge` per seam,
+        and the `OverlapReport`. `same_as` compares everything byte for byte.
+    - **Formulas** (`tri_metrics.cc`):
+      - The frame is TriFrame's, in the chart's scaled frame. J = [[a, b], [c, d]] with
+        a = du₁/x₁, c = dv₁/x₁, b = (du₂x₁ − du₁x₂)/(x₁y₂), d = (dv₂x₁ − dv₁x₂)/(x₁y₂).
+        Then σ₁ = Q + R and σ₂ = det J/σ₁, as planned, with Q and R scaled by a power of
+        two against overflow. Both are scaled to world units by 2^scale_log2, exactly.
+      - **2 A_uv:** the sign is `orient2d` on the floats. The magnitude is the exact
+        expansion of the six float products (each exact in double), summed once. So
+        det J = 2A_uv/(x₁y₂) is accurate on UV triangles of any thinness.
+      - **The metrics** (`Metric`): `Angle` log₂(σ₁/|σ₂|); `Mips` σ₁/|σ₂| + |σ₂|/σ₁;
+        `AngleError`; `Area` log₂(σ₁|σ₂|); `LogSigma` max(|log₂σ₁|, |log₂|σ₂||);
+        `StretchL2` √((σ₁⁻² + σ₂⁻²)/2), computed as √((1 + (|σ₂|/σ₁)²)/2)/|σ₂|;
+        `StretchLinf` 1/|σ₂|; `Arap`; and `SymDirichlet`. Logs are `detmath::log` times
+        1/ln 2. A quotient or product that would overflow is taken as a difference or
+        sum of logs instead.
+      - `Mips` and `LogSigma` are additions. `LogSigma` is what §8.2's `Exact(tol)`
+        bounds.
+      - **ARAP uses the signed σ₂:** (σ₁ − 1)² + (σ₂ − 1)². A rotation can't undo a
+        reflection, so a flip costs.
+      - **Angle error:** θ = atan2(|2A|, dot) at each corner (`detmath::atan2`), using
+        the accurate |2A_uv| in UV and the frame in 3-D. The triangle's value is the
+        worst corner. A UV edge of zero length makes it missing (`BadCorner`).
+      - **`Area` is aggregated as its magnitude.** The per-triangle value stays signed
+        for the diverging colour map.
+    - **Flags and missing values:**
+      - `Unset` and `Fault` (a corner): no values.
+      - `Degenerate3d`: the frame has zero area, so J is undefined. There are no values,
+        but A_uv and the flip flag are still measured.
+      - `NonFinite`: J overflows (no values), or one value overflows (that value only).
+      - `ZeroUv`: the metrics that divide by σ₂ have no value. §5.1 listed angle,
+        stretch and symmetric Dirichlet; `Area` and `LogSigma` take log σ₂, so they are
+        missing too. `Arap` and `AngleError` stay.
+      - `NearZeroUv` uses the mean |A_uv| over the chart's triangles with set UVs.
+      - `NoNorm` marks a normalized chart whose Σ|A_uv| (or A_3d) is 0, as in K7.
+      - Nothing is ever NaN or infinite: every output is checked in the tests.
+    - **Normalization:**
+      - λ = √(A_3d/Σ|A_uv|) uses the 3-D area of the triangles with set UVs only.
+      - `Default` is raw for a chart with two or more pinned UV vertices
+        (`pins_hard + pins_soft`), and normalized otherwise. §4.6's "pins that don't
+        coincide" is the solver's rule; the metrics just count.
+      - Values carry λ; σ₁ and σ₂ stay raw.
+    - **Aggregates:**
+      - Weights are A_3d. Each metric's values are sorted by (value, triangle). p50,
+        p95 and p99 are the first values whose cumulative weight reaches the fraction.
+        The mean, the "above" fractions and Sander's global L² are sums over fixed
+        chunks of 4096 in that order.
+      - Thresholds are per metric, three each. `default_thresholds()` is provisional
+        until phase 2.
+    - **Overlaps** (`overlap.h`), which §5 left open:
+      - **Cross:** proper crossings only.
+      - **Touch:** an endpoint on the other segment, two UV vertices at one point, or a
+        collinear overlap. Two neighbours in a loop, which share a UV vertex, touch only
+        if they fold back over each other.
+      - **Touches count against injectivity,** but separately from crossings. A chart
+        is `injective` if it has no flipped, zero-UV, unset, faulty or non-finite
+        triangle and no crossing or touching segment pair.
+      - **Contain:** between charts, a chart wholly inside another is found by an exact
+        even-odd test of one of its vertices. Boundary tests alone miss it.
+      - Candidate pairs come from a uniform grid, each pair tested once in the first
+        cell the two boxes share. Cells run in fixed chunks, and the hits are sorted.
+      - `between_charts` is on by default, because stored UVs are the packed result. A
+        caller holding charts still in their solved frames turns it off.
+    - **Seams:** an edge with exactly two coedges in scope whose sides map to different
+      UV vertices at either end. That is mode-independent, so it covers island borders
+      and slits too. The value is |log₂(L₀/L₁)|. `ZeroLength` and `NotSet` are flags.
+    - **Packing (§5.2):** each chart has a texel density, √(Σ|A_uv|/A_3d) in UV units
+      per world unit. The layout has its area-weighted mean and coefficient of
+      variation. Occupancy and the smallest gap in texels need pages and conservative
+      coverage, so they wait for W4's rasterizer and W16's pages.
+    - **Reference (§5.2):** `compare_to_reference(cs, uv, ref, out)` takes the reference
+      one per UV vertex of the same chart set (`gather_uvs` from its layout; the
+      mismatch count tells whether it has one island per chart). It reports the closed
+      complex-number Procrustes fit (no reflection), the RMS relative to the
+      reference's box diagonal, and the fit's scale.
+    - **Determinism:** P1's Strict rules hold. There is no `Relaxed` path in the
+      metrics, because fixed chunks cost nothing measurable here.
+      - Per-triangle passes run over fixed chunks of 4096 triangles, and per-chart
+        passes over chunks of 16 charts.
+      - A sum takes `parallel_reduce` above 8 chunks. Below that it runs on the calling
+        thread with the same chunks and fold, so per-chart passes spawn no nested work.
+      - Tested: `same_as` at 1, 2, 3, 8 and 16 bands, on 7200 triangles in many charts
+        and on one chart of 33 800 triangles.
+    - **§5.3 probes, what exists now:**
+      - **Invariance:** `tests/support/uv_probe.h` holds the transforms. They are the
+        power-of-two scale, axis permutations with sign changes, translations, and
+        permuted positions, polygons and loop heads. Layouts move with their corners.
+      - The metrics pass them. Under a power-of-two scale every normalized value is
+        bit-identical and the raw σ scales exactly. Under the others the aggregates
+        agree to rounding. These probes use triangle faces: a quad's diagonal can change
+        with the axes (`docs/debugging.md`).
+      - **Speed and work:** `StageProbe` (`probe.h`) samples wall time and allocator
+        bytes at stage boundaries, with −1 under `NO_DEBUG_ALLOC`.
+      - **Not yet possible:**
+        - comparing UVs up to the applied similarity, and the sensitivity probe, which
+          need a solver (W10 onward);
+        - bit-identical attribute pages, which need the write path (W17);
+        - iterations, energies and factorization nonzeros, which come from the solver's
+          report (W9 onward).
 - **W4 `uv/debug/`:** the rasterizer, colour maps, views and overlays. Tested against
   golden image hashes on small cases.
 - **W5 Case generators:** §7, with the registry and parameter sweeps. Each case is checked
