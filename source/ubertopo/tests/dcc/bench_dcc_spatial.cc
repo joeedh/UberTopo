@@ -287,6 +287,59 @@ int main()
       fprintf(stderr, "culling changed what the sink keeps\n");
       return 1;
     }
+
+    /* regions (plan 2026-12-03-complex-region §3): the first after a refill,
+     * then warm boxes over half the image (the road), over a corner (terrain)
+     * and over everything, through the slot; and culled against unculled */
+    const cd::ElementDomain doms[3] = {cd::ElementDomain::Point, cd::ElementDomain::Edge, cd::ElementDomain::Face};
+    const char *dnames[3] = {"Point", "Edge", "Face"};
+    inv.invalidate(0);
+    (void)sp.localBounds();
+    clk.lap();
+    {
+      const cd::RegionQuery q(view.regionFromRect(200, 150, 600, 450), w);
+      (void)sp.elementsInRegion(q, cd::ElementDomain::Face);
+    }
+    printf("first Face region after a refill (fills T(f)): %.3f ms\n", 1e3 * clk.lap());
+    const double rects[3][4] = {{200, 150, 600, 450}, {130, 30, 230, 130}, {0, 0, 800, 600}};
+    const char *rnames[3] = {"half the image (road)", "a corner (terrain)", "everything"};
+    for (int i = 0; i < 3; i++) {
+      const cd::RegionQuery q(view.regionFromRect(rects[i][0], rects[i][1], rects[i][2], rects[i][3]), w);
+      for (int d = 0; d < 3; d++) {
+        constexpr int kRegions = 20;
+        size_t found = 0;
+        clk.lap();
+        for (int n = 0; n < kRegions; n++) {
+          found = sp.elementsInRegion(q, doms[d]).size();
+        }
+        printf("region over %s, %s: %.3f ms (%zu found)\n", rnames[i], dnames[d], 1e3 * clk.lap() / kRegions, found);
+      }
+    }
+    int rsame = 0, rtotal = 0;
+    double r_all = 0;
+    for (int gy = 0; gy < 6; gy++) {
+      for (int gx = 0; gx < 8; gx++) {
+        const double x = 50 + 100 * gx, y = 50 + 100 * gy, hw = 10 + 15 * gx, hh = 10 + 10 * gy;
+        const cd::RegionQuery q(view.regionFromRect(x - hw, y - hh, x + hw, y + hh), w);
+        for (int d = 0; d < 3; d++) {
+          const auto a = dcc::spatial_detail::elements_in_region(b, q, doms[d], true);
+          clk.lap();
+          const auto all = dcc::spatial_detail::elements_in_region(b, q, doms[d], false);
+          r_all += clk.lap();
+          bool eq = a.size() == all.size();
+          for (int k = 0; eq && k < a.size(); k++) {
+            eq = a[k] == all[k];
+          }
+          rsame += eq;
+          rtotal++;
+        }
+      }
+    }
+    printf("region culled == unculled: %d of %d; an unculled region: %.3f ms\n", rsame, rtotal, 1e3 * r_all / rtotal);
+    if (rsame != rtotal) {
+      fprintf(stderr, "culling changed a region's answer\n");
+      return 1;
+    }
   }
   return 0;
 }

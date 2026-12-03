@@ -1376,3 +1376,15 @@ Entry format:
   reference into the old buffer dangles before the value is copied.
 - **Fix / technique:** copy to a local first: `const uint8_t v = out[i]; out.append(v);`.
   The same goes for any `append` or `insert` whose argument refers into the same vector.
+
+## A test fails right after a mutation run, with no change to its source
+
+- **Symptom:** after a mutation script finishes and restores the sources, the test binary fails once; rebuilt, it passes.
+- **Cause:** the script restores each source after its run but doesn't rebuild, so the binary on disk is the last mutant's.
+- **Fix / technique:** end a mutation script with a rebuild of the restored sources, or rebuild before trusting the next run. Seen in SP3 (2026-12-03), where the last mutant removed the plane slack.
+
+## clang-cl dies with "LLVM ERROR: out of memory" building coredcc
+
+- **Symptom:** a fresh `UBERTOPO_COREDCC=ON` build fails in coredcc's `scene/` sources with `clang frontend command failed due to signal`, `LLVM ERROR: out of memory`, while instantiating binding structs (`Struct<coredcc::TransformModel>`).
+- **Cause:** ninja's default parallelism, while other sessions build at the same time. Those translation units are heavy; nothing is wrong with the code.
+- **Fix / technique:** rebuild with `cmake --build <dir> -j 6`. Seen 2026-12-03 in `build/sp3-rel`.

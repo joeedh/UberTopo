@@ -1,6 +1,8 @@
 # Plan: box select in a complex (SP3, `elementsInRegion`)
 
-- **Status:** v2, after one fresh-context review (§6). Not yet implemented.
+- **Status:** v2, after one fresh-context review (§6). **Implemented** (§6, "Implementation"):
+  `spatial_detail::elements_in_region` in `dcc/complex_spatial.h`, the shape tests in `dcc/region_clip.h`, tests in
+  `tests/dcc/test_dcc_region.cc`, timings in `bench_dcc_spatial`.
 - **Follows:**
   - `2026-12-01-complex-spatial.md` (SP1: bounds, `closestElements`, `invalidate`).
   - `2026-12-02-complex-pick.md` (SP2: `pick`). OQ-S2 in the SP1 plan put `elementsInRegion` after `pick`.
@@ -196,3 +198,39 @@ into v2:
 - **Low:** L1 citations fixed. L2 cost now cites SP2's record. L3 the 1e-12 slack is dropped. L4 non-finite
   corners rejected before clipping. L5 noted (§2.4). L6 a translated origin in `test_pick_region`. L7
   `test_each_domain` written first.
+
+### Implementation (2026-12-03)
+
+- **Code:**
+  - `dcc/region_clip.h` (new): `side`, `slack`, `inside_all`, `point_in`, `segment_in`, `triangle_in`.
+    - Every plane sum runs in `boxOutside`'s order (w, then x, y, z). Floating-point rounding is monotone, so
+      a box `boxOutside` rejects has every shape in it rejected, and a box `inside_all` accepts has every
+      corner in it accepted. That is why the culled and unculled answers agree exactly, not just almost always.
+  - `elements_in_region` and `Slots::regionElements` in `complex_spatial.h`, bound as `elementsInRegion`.
+    The file is now 24.9 KB.
+  - `tests/dcc/pick_fixtures.h` (new): SP2's views, `PickScene`, complexes and `edit`, moved out of
+    `test_dcc_pick.cc` so the two tests share them.
+- **Tests:** `test_dcc_region`, 8 tests. All 12 dcc tests pass (Release, clang-cl).
+  - Shapes against the oracle: about 30 000 shapes; 28-55% in; 0.1% on a boundary; 0 wrong.
+  - Elements against the oracle over four fixtures: 9 240 compared; 0 on a boundary; 0 wrong.
+  - The culled and unculled paths agree on every one of those.
+- **Departures from §3:**
+  - The in/out balance floors were lowered from 30% and 10% to 20% and 5%. Points came out 28% in, and the
+    terrain 9.6% in, with thousands of cases on each side.
+  - The fixture with an empty `tess_pts` face is made by clearing one face's cache entry (a white-box edit),
+    because no small complex fails to gather.
+  - The oracle's regions are centred near a projected vertex, so that the comparison is not almost always
+    "out".
+- **Mutation check:** 9 mutants; 8 caught.
+  - Caught: `inside_all`'s bound, `point_in`'s finite check, the segment's empty interval, its `t0` bound, the
+    triangle's crossings, the box cull, the edge's last segment, and the slack. The slack survived at first
+    and is now caught by a new case: a point on a plane by construction, rounded below it.
+  - Survived, equivalent: removing the face guard (§2.4). `inside_all` rejects an empty box itself, and an
+    empty face has no shape to test, so the answer cannot change. The guard stays, for clarity and as `pick`
+    has it.
+- **Bench** (`bench_dcc_spatial`, daylit road; the machine was loaded, so SP2's pick timings came out about
+  twice those in its record):
+  - First Face region after a refill (fills T(f)): 714 ms; the first pick in the same run took 668 ms.
+  - Warm, half the image (road): Point 0.04 ms (944 found), Edge 0.17 ms (1 878), Face 0.28 ms (935).
+  - Warm, everything: Point 0.05 ms, Edge 0.26 ms, Face 0.10 ms (1 897 found; faster than half the image, since a box over everything takes most faces whole through `inside_all`).
+  - An unculled region: 6.5 ms. Culled equals unculled for 144 of 144 (48 boxes, 3 domains).

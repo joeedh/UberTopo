@@ -22,9 +22,12 @@
  * - Registered as one adaptor under the block's type name (§2.4).
  * - `pick` gives a pick's sink the same shapes, culled by the query's planes
  *   (plan 2026-12-02-complex-pick).
+ * - `elementsInRegion` gives the rows of a domain that touch a region, for box
+ *   select (plan 2026-12-03-complex-region).
  */
 
 #include "ubertopo/dcc/complex_block.h"
+#include "ubertopo/dcc/region_clip.h"
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/face_tess.h"
@@ -585,6 +588,91 @@ void pick(const ComplexBlock<C> &b, const coredcc::PickQuery &query, coredcc::Pi
   }
 }
 
+/**
+ * The live elements of @p domain with a point of their shown geometry (as
+ * `pick` gives it) in the query's region, by ascending row (plan
+ * 2026-12-03-complex-region §2). Elements are culled by their boxes, and an
+ * element whose box is inside every plane is taken whole; @p cull false tests
+ * every shape, for tests. Both give the same answer (region_clip.h).
+ */
+template <geom::CoordType C>
+litestl::util::Vector<int32_t>
+elements_in_region(const ComplexBlock<C> &b, const coredcc::RegionQuery &query, coredcc::ElementDomain domain,
+                   bool cull = true)
+{
+  using coredcc::ElementDomain;
+  const region::Planes planes = query.planes();
+  litestl::util::Vector<int32_t> out;
+  /* the box tests, or -1 when the shapes decide */
+  auto by_box = [&](const coredcc::Box3d &box) {
+    if (!cull) {
+      return -1;
+    }
+    if (outside_any(planes, box)) {
+      return 0;
+    }
+    return region::inside_all(planes, box) ? 1 : -1;
+  };
+  switch (domain) {
+    case ElementDomain::Point: {
+      const SpatialCache<C> &sc = current(b);
+      for (uint32_t v : sc.verts) {
+        if (v > uint32_t(INT32_MAX)) {
+          break;
+        }
+        if (region::point_in(planes, sc.pts[v])) {
+          out.append(int32_t(v));
+        }
+      }
+      break;
+    }
+    case ElementDomain::Edge: {
+      const SpatialCache<C> &sc = current(b);
+      for (const auto &r : sc.edges) {
+        if (r.row > uint32_t(INT32_MAX)) {
+          break;
+        }
+        int in = by_box(r.box);
+        for (uint32_t i = r.first; in < 0 && i + 1 < r.first + r.count; i++) {
+          in = region::segment_in(planes, sc.chain[i], sc.chain[i + 1]) ? 1 : -1;
+        }
+        if (in > 0) {
+          out.append(int32_t(r.row));
+        }
+      }
+      break;
+    }
+    case ElementDomain::Face: {
+      const SpatialCache<C> &sc = current_faces(b);
+      for (uint32_t f = 0; f < uint32_t(sc.face_entries.size()); f++) {
+        if (f > uint32_t(INT32_MAX)) {
+          break;
+        }
+        const auto &r = sc.face_entries[f];
+        const auto &fp = r.tess_pts;
+        /* pick's guards, before any box is tested */
+        if (!r.live || fp.size() == 0 || r.tess_box.empty()) {
+          continue;
+        }
+        int in = by_box(r.tess_box);
+        const size_t step = r.tris ? 3 : 2;
+        for (size_t i = 0; in < 0 && i + step <= fp.size(); i += step) {
+          const bool hit = r.tris ? region::triangle_in(planes, fp[i], fp[i + 1], fp[i + 2])
+                                  : region::segment_in(planes, fp[i], fp[i + 1]);
+          in = hit ? 1 : -1;
+        }
+        if (in > 0) {
+          out.append(int32_t(f));
+        }
+      }
+      break;
+    }
+    default:
+      break;
+  }
+  return out;
+}
+
 template <geom::CoordType C> void invalidate(ComplexBlock<C> &b, uint32_t)
 {
   b.spatial_cache().drop();
@@ -608,6 +696,11 @@ template <geom::CoordType C> struct Slots {
   {
     pick(b, q, s);
   }
+  static litestl::util::Vector<int32_t>
+  regionElements(const ComplexBlock<C> &b, const coredcc::RegionQuery &q, coredcc::ElementDomain d)
+  {
+    return elements_in_region(b, q, d);
+  }
   static void invalidateKinds(ComplexBlock<C> &b, uint32_t kinds)
   {
     invalidate(b, kinds);
@@ -626,6 +719,7 @@ template <geom::CoordType C> coredcc::Status register_complex_spatial(coredcc::R
     BIND_ADAPTOR_METHOD(st, domains, S::domainsOf, MARGS());
     BIND_ADAPTOR_METHOD(st, closestElements, S::closestElements, MARGS("query", "sink"));
     BIND_ADAPTOR_METHOD(st, pick, S::pickShapes, MARGS("query", "sink"));
+    BIND_ADAPTOR_METHOD(st, elementsInRegion, S::regionElements, MARGS("query", "domain"));
     BIND_ADAPTOR_METHOD(st, invalidate, S::invalidateKinds, MARGS("kinds"));
   };
   if (coredcc::Status s = coredcc::registerAdaptor<coredcc::Spatial, ComplexBlock<C>>(rt, complex_type_name<C>(), bind);

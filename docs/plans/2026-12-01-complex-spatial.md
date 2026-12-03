@@ -32,7 +32,8 @@
     (`2026-12-02-complex-pick.md`).
   - `elementsInRegion` (optional). Without it, a region selects the object by its bounds,
     and an element-domain region query finds nothing in a complex
-    (`pick_scene.cc:180`).
+    (`pick_scene.cc:180`). **Done in SP3**
+    (`2026-12-03-complex-region.md`).
   - `ElementAccess` (`topoStamp`, positions by handle).
   - Nearest queries through a BVH. SP1 scans its cached arrays (§2.4).
   - The editor's `ValidateMode` for a host block (delegated-undo §10, "Found"). Not a
