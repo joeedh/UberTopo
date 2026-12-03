@@ -1581,3 +1581,48 @@ coredcc session (see "Waiting on coredcc" below).
   - **The redo pass asks sub-commands only when the parent has a `redo` slot.** Without
     one, redo runs exec again and drops the old sub-commands, so asking them would be wrong.
     §3.2.5 didn't say.
+
+### D5 (2026-12-02): coredcc PR #10, by the coredcc-2 session
+
+- **Where:** https://github.com/joeedh/coredcc/pull/10, on master `b2b1d84`. Open; CI
+  running. coredcc-2's local gate passed (native-clang-release 182 tests, MSVC debug
+  command and bind tests, wasm-st-debug 179), and the tests caught all 16 mutants of the
+  new logic. D5b (`rewindGroup`) follows; it will probably split `executor.h` (~32 KB) in
+  its own commit.
+- **Departures from the stage text:**
+  - **`UndoOutcome`** is {Done, RolledForward, RolledBack, Partial}. No `Refused`: the
+    preflight stays D3's Status-returning call. `RolledBack` is new: a failed redo that
+    undid what it had redone.
+  - **`CommandRecord::undo(ctx, RollForward rf = On)`** returns `UndoReport{outcome,
+    checked}`; `checked` says whether the failing command has a `checkUndo`, which
+    LinearHistory needs for the barrier rule. `CommandRecord::redo` still returns Status,
+    with an optional `UndoOutcome*`.
+  - **`RollForward::Off`** is also used by `rollBackSubs` (a failed exec) and by a failed
+    redo's roll-back, not only by cancel and the executor's destructor.
+  - **`rerunHead` and `revertHead`** (so `cancelGesture`) undo the record in place instead
+    of popping and pushing it. A rolled-forward record never leaves the history: no serial
+    change and no new historyId.
+  - **"Rolled forward again"** is `rolledForward_`, a historyId. Push, pushBarrier, clear,
+    popHead, loseBelowCursor, a successful undo and any redo that runs clear it; a preflight
+    refusal doesn't.
+  - **A roll-forward that becomes a barrier returns the error**, not ok. The notice is
+    "nothing more to undo: undo of 'X' failed[ again]: <msg>". The error ends "...failed and
+    was redone; nothing before it can be undone"; a kept roll-forward ends "...undo can try
+    again".
+  - **A stray sticky error** pending before the undo is kept apart (`StrayScope`,
+    `record.cc`) and put back as "<stray>; also: <undo's error>". Before D5 a stray error
+    could make a successful undo look failed and hide a real failure.
+  - **Tests** are in a new file, `tests/command/test_command_roll_forward.cc`.
+  - **Messages:** a roll-forward whose redo fails: "<undo error>; rolling forward, a redo
+    failed too: <msg>" (Partial). A redo whose roll-back fails: "<redo error>; undoing what
+    it had redone failed too: <msg>". rerunHead: "rerunHead: undoing the previous run
+    failed, so it was redone and kept: <msg>" (or "...and it was dropped"). revertHead:
+    "revertHead: undoing 'X' failed, so it was redone and kept: <msg>".
+  - **After a kept roll-forward** the cursor moves back up, `headValid_` gets its old value
+    back, and `headFoldable_` stays false: nothing folds into a rolled-forward record.
+  - **cancelGesture's HistoryLost case** is tested through revertHead.
+- **Behaviour change hosts see:** a failed undo or redo no longer drops records. coredcc's
+  own tests that expected the drop were changed (test_command_values, _review, _rerun,
+  _snapshot, _many, _history, test_bind_review B2, wasm spike.test.ts). UberTopo's six dcc
+  tests pass unchanged against the PR head `084cc12` (Release, a separate build tree,
+  before the merge); none of them expected the drop.
