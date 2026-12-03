@@ -1479,6 +1479,7 @@ Phase 1:
       smallest persistent ID keeps its front. A chart's orientation then doesn't
       depend on row order (§5.3's permutation probes). `conflicts` counts the chart
       edges whose faces' signs disagree with their coedges.
+      **The owner confirmed this rule (2026-12-03).**
     - **Numbering:** corners are numbered chart by chart, faces in row order, corners
       in `TessCache` order. A class's smallest corner is then its first appearance,
       and that corner names the UV vertex.
