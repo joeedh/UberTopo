@@ -244,16 +244,27 @@
   needs it.
 - **The cache will move into a shared one (owner, 2026-12-02, OI-UV-5 of
   `2026-12-02-uv-generation.md`, relayed by forge-planner):** one `topo::TessCache` in
-  `dcc/`, owned and updated only by the complex's block, read as const copies by this
-  Spatial and by the render source for coredcc's render-geometry capability. Not built yet:
-  it is the UV plan's W1; the block's `refresh(k)`, without an editor, is W1b, built from
-  this plan's per-edge and per-face keys (§2.3; the end positions in the edge key, review
-  2); and W1c moves this Spatial onto it, dropping `FaceEntry::tess_pts` and its keyed
-  refill. W1c's tests: the daylit-road drag keeps this plan's refill time (§9), and the
-  Spatial suites pass unchanged. W1 renames `bvh_stamps` to `tess_stamps`, in
-  `spatial_stamps` too. Until W1c lands, `SpatialCache` keeps its own copy. Whether the
-  cache also replaces FrozenCaches', FaceGrid's and FaceBvh's copies is undecided. (UV plan
-  at UberTopo `3650ade`.)
+  `dcc/`, read as const copies by this Spatial and by the render source for coredcc's
+  render-geometry capability. Not built yet. As the UV plan now stands (UberTopo `3b6b760`,
+  §4.3 and §14):
+  - The block's one cache is its editor's `EditTess`, flushed by the block on its owning
+    thread (W1c). The block already owns an `Editor`, so a separate refresh cache would be a
+    second copy.
+  - `refresh(k)` (W1b) is only for complexes held without an editor. It reuses this plan's
+    per-edge and per-face keys (§2.3, with the end positions in the edge key, review 2),
+    adds the coedge rows to the face key (this plan's key omits them, which is harmless here
+    because Spatial keeps no coedge map), and builds T(f) eagerly.
+  - Dropping everything on `k.geom.version()` would rebuild the whole cache on every curve
+    edit, so a `PoolStore` collect counter in litestl is now a W1b prerequisite (§7's first
+    risk).
+  - NoTess entries keep their gathered positions, `loop_off` and `loop_end`, so Spatial's
+    loop-segment fallback reads them from the shared cache.
+  - W1c moves this Spatial onto the cache, dropping `FaceEntry::tess_pts` and its keyed
+    refill. Its tests: the daylit-road drag keeps this plan's refill time (§9), the first
+    fill is measured too, and the Spatial suites pass unchanged.
+  - W1 renames `bvh_stamps` to `tess_stamps`, in `spatial_stamps` too.
+  - FaceBvh reads the shared cache; FrozenCaches and FaceGrid keep their own copies.
+  - Until W1c lands, `SpatialCache` keeps its own copy.
 
 ## 8. Pressure test record
 
