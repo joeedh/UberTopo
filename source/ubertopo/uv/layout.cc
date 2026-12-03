@@ -40,6 +40,30 @@ template <StrLiteral R> std::string rule_name(std::string_view name)
   return std::string(std::string_view(UvFamily::column_name<R>(name)));
 }
 
+/* The seam's Merge: a target is true if any of its sources is. All sources
+ * are read before any target is written (the batch is simultaneous). */
+bool mix_or(litestl::attr::ColumnBase &col, const litestl::attr::MixBatch &b, const topo::PropEventInfo &)
+{
+  using litestl::attr::BoolColumn;
+  if (&col.type() != &BoolColumn::static_type()) {
+    return false;
+  }
+  BoolColumn &c = static_cast<BoolColumn &>(col);
+  Vector<uint8_t, 16> out;
+  out.resize(int(b.targets.size()));
+  for (size_t k = 0; k < b.targets.size(); k++) {
+    uint8_t any = 0;
+    for (uint32_t s = b.offsets[k]; s < b.offsets[k + 1]; s++) {
+      any |= uint8_t(c.get(b.sources[s]) != 0);
+    }
+    out[int(k)] = any;
+  }
+  for (size_t k = 0; k < b.targets.size(); k++) {
+    c.set(b.targets[k], out[int(k)]);
+  }
+  return true;
+}
+
 } // namespace
 
 bool create_layout(topo::ComplexBase &k, std::string_view name)
@@ -76,7 +100,7 @@ void add_propagation_rules(topo::PropagationRules &rules, std::string_view name)
   }
   constexpr MixPolicy copy = MixPolicy::CopyFirst;
   rules.add(ColumnRule{Grp::Coedges, rule_name<"coord">(name), copy, {}, MixPolicy::Interpolate, copy});
-  rules.add(ColumnRule{Grp::Edges, rule_name<"seam">(name), copy, copy, {}, {}});
+  rules.add(ColumnRule{Grp::Edges, rule_name<"seam">(name), copy, MixPolicy::Custom, {}, {}, mix_or});
   rules.add(ColumnRule{Grp::Coedges, rule_name<"pin">(name), copy, copy, MixPolicy::SetDefault, copy});
   rules.add(ColumnRule{Grp::Faces, rule_name<"chart">(name), copy, copy, {}, {}});
   rules.add(ColumnRule{Grp::Faces, rule_name<"page">(name), copy, copy, {}, {}});
@@ -113,7 +137,8 @@ PinTarget resolve_pin(const LayoutView &v, std::span<const uint32_t> coedges)
     switch (v.pin_state(c)) {
       case PinState::Unpinned:
         break;
-      case PinState::NonFinite:
+      case PinState::Unset:
+      case PinState::Fault:
         out.ignored++;
         break;
       case PinState::Pinned: {

@@ -20,7 +20,13 @@
  *   Interp  new element on a segment <- (end0, end1), weights (1 - t, t).
  *           Default: the column's own default policy.
  *   Reverse simultaneous swaps (face sides; corners of a flipped face).
- *           Default CopyFirst. */
+ *           Default CopyFirst.
+ *
+ * A rule may name MixPolicy::Custom for an event together with a CustomMixFn
+ * (ColumnRule::custom). The editor then leaves the column out of the group
+ * mix and runs the function on it afterwards, which gives a column type with
+ * no Custom mix of its own (BoolColumn) a mix such as OR. CSG reads only the
+ * split rule and doesn't run custom functions. */
 
 #include <optional>
 #include <span>
@@ -28,6 +34,7 @@
 #include <string_view>
 #include <vector>
 
+#include "litestl/attr/column_base.h"
 #include "litestl/attr/mix.h"
 #include "litestl/util/vector.h"
 #include "ubertopo/topo/edit/edit_types.h"
@@ -36,11 +43,27 @@ namespace ubertopo::topo {
 
 enum class PropEvent : uint8_t { Split, Merge, Interp, Reverse };
 
+/** Operator data handed to Custom mixes (MixContext::op). */
+struct PropEventInfo {
+  PropEvent event;
+  Grp group;
+};
+
+/** A mix the editor runs itself on one column (see the header comment). It
+ * must keep the batch's simultaneous semantics: read every source before
+ * writing any target. False fails the edit with PropagationFailed. */
+using CustomMixFn = bool (*)(litestl::attr::ColumnBase &col,
+                             const litestl::attr::MixBatch &batch,
+                             const PropEventInfo &info);
+
 /** Per-column overrides of the default policies. */
 struct ColumnRule {
   Grp group;
   std::string name;
   std::optional<litestl::attr::MixPolicy> split, merge, interp, reverse;
+  /** Run for every event whose policy here is MixPolicy::Custom; null leaves
+   * Custom to the column's own mix. */
+  CustomMixFn custom = nullptr;
 };
 
 class PropagationRules {
@@ -99,12 +122,6 @@ struct MixBuild {
             litestl::util::span<const uint32_t>(sources.data(), sources.size()),
             litestl::util::span<const double>(weights.data(), weights.size())};
   }
-};
-
-/** Operator data handed to Custom mixes (MixContext::op). */
-struct PropEventInfo {
-  PropEvent event;
-  Grp group;
 };
 
 } // namespace ubertopo::topo

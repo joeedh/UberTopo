@@ -939,7 +939,7 @@ template <geom::CoordType C> bool Editor<C>::propagate(Grp g, PropEvent ev, cons
     }
     return true;
   };
-  auto policy = [&](std::string_view name, uint32_t, const ColumnBase &col) -> MixPolicy {
+  auto rule_policy = [&](std::string_view name, const ColumnBase &col) -> MixPolicy {
     if (g == Grp::Verts && name == "pos") {
       return MixPolicy::Skip; /* C2: primitives write positions */
     }
@@ -973,10 +973,35 @@ template <geom::CoordType C> bool Editor<C>::propagate(Grp g, PropEvent ev, cons
     }
     return MixPolicy::CopyFirst;
   };
+  /* Columns whose rule has a CustomMixFn for this event's Custom policy. The
+   * group mix skips them, so their sources still hold the pre-call values
+   * when the function runs after it. */
+  struct Deferred {
+    uint32_t slot;
+    CustomMixFn fn;
+  };
+  litestl::util::Vector<Deferred, 4> deferred;
+  auto policy = [&](std::string_view name, uint32_t slot, const ColumnBase &col) -> MixPolicy {
+    const MixPolicy p = rule_policy(name, col);
+    if (p == MixPolicy::Custom && rules_) {
+      const ColumnRule *r = rules_->find(g, name);
+      if (r && r->custom) {
+        deferred.append(Deferred{slot, r->custom});
+        return MixPolicy::Skip;
+      }
+    }
+    return p;
+  };
   const litestl::attr::AttrGroup::PolicyFn pf = policy;
   const PropEventInfo info{ev, g};
   const char *err = nullptr;
-  const bool mixed = gr.mix(mb.batch(), &pf, &info, &err);
+  bool mixed = gr.mix(mb.batch(), &pf, &info, &err);
+  for (int i = 0; mixed && i < deferred.size(); i++) {
+    if (!deferred[i].fn(gr.column(deferred[i].slot), mb.batch(), info)) {
+      mixed = false;
+      err = "custom mix failed";
+    }
+  }
   after_write();
   if (!mixed) {
     rep_.detail = err;

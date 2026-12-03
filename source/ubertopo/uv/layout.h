@@ -5,7 +5,8 @@
  * A layout is a named set of dynamic columns, one per role of UvFamily,
  * named "uv.<escaped layout name>.<role>":
  *
- *   coord  coedge  float2    UV of the face corner at the coedge's start vertex
+ *   coord  coedge  float2    UV of the face corner at the coedge's start vertex;
+ *                            unset (the canonical quiet NaN) by default
  *   seam   edge    bool      input seam
  *   pin    coedge  bool      input pin; the target is the coedge's coord
  *   chart  face    uint32    output chart index; NONE until a solve sets it
@@ -16,8 +17,18 @@
  * UvFamily::encode and decode escape names. The core has no active or
  * default layout: every call names one (P7).
  *
- * Reading (LayoutView): a non-finite UV is unset; a missing seam or pin
- * column reads as all false; a pin whose target is non-finite is ignored and
+ * Unset UVs: a corner without a UV holds unset_uv(), the canonical quiet NaN
+ * (bits 0x7FC00000) in both components. It is coord's default, so columns
+ * that ensure or create_layout make, and corners an editor makes with no
+ * source (make_face, add_hole, a closed imprint, the inner vertices of an
+ * open imprint), are unset. NaN never compares equal, so unset corners never
+ * join islands, and interpolating from an unset corner gives unset: the Interp
+ * mix canonicalises NaN results, so a new corner next to an unset one gets
+ * exactly these bits on every platform. Any other non-finite UV is a fault.
+ *
+ * Reading (LayoutView): uv_state() tells Set, Unset and Fault apart; readers
+ * treat a fault as unset, and the metrics report it. A missing seam or pin
+ * column reads as all false; a pin whose target is not set is ignored and
  * counted (resolve_pin).
  *
  * Writing outside an editor (create_layout(k, ...), ensure, column writes)
@@ -25,6 +36,7 @@
  * (P5). create_layout(Editor&, ...) adds the columns as barrier
  * transactions instead. */
 
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <span>
@@ -47,6 +59,48 @@ using litestl::math::double2;
 using litestl::math::float2;
 using litestl::util::StrLiteral;
 
+/** The bits of each component of an unset UV: the canonical quiet NaN, the
+ * one the attribute mixes produce (litestl attr/value_ops.h). */
+inline constexpr uint32_t kUnsetUvBits = 0x7FC00000u;
+
+/** An unset UV: kUnsetUvBits in both components. */
+inline float2 unset_uv()
+{
+  const float c = std::bit_cast<float>(kUnsetUvBits);
+  return float2(c, c);
+}
+
+/** True only for unset_uv(), compared bit for bit. */
+inline bool is_unset_uv(const float2 &v)
+{
+  return std::bit_cast<uint32_t>(v[0]) == kUnsetUvBits && std::bit_cast<uint32_t>(v[1]) == kUnsetUvBits;
+}
+
+/** True if both components are finite: the UV is set. */
+inline bool finite_uv(const float2 &v)
+{
+  return std::isfinite(v[0]) && std::isfinite(v[1]);
+}
+
+enum class UvState : uint8_t {
+  Set,   /* both components finite */
+  Unset, /* unset_uv() */
+  Fault, /* any other non-finite value: read as unset, and reported */
+};
+
+inline UvState uv_state(const float2 &v)
+{
+  return finite_uv(v) ? UvState::Set : (is_unset_uv(v) ? UvState::Unset : UvState::Fault);
+}
+
+/** uv.L.coord: unset until something writes the corner. */
+struct CoordRole : attr::Role<"coord", attr::Column<float2>, topo::CoedgeSchema> {
+  static float2 default_value()
+  {
+    return unset_uv();
+  }
+};
+
 /** uv.L.chart: NONE until a solve assigns the face a chart. */
 struct ChartRole : attr::Role<"chart", attr::Column<uint32_t>, topo::FaceSchema> {
   static uint32_t default_value()
@@ -57,7 +111,7 @@ struct ChartRole : attr::Role<"chart", attr::Column<uint32_t>, topo::FaceSchema>
 
 /** The UV family. A role's tag is the schema of the domain it lives on. */
 using UvFamily = attr::AttrFamily<"uv",
-                                  attr::Role<"coord", attr::Column<float2>, topo::CoedgeSchema>,
+                                  CoordRole,
                                   attr::Role<"seam", attr::BoolColumn, topo::EdgeSchema>,
                                   attr::Role<"pin", attr::BoolColumn, topo::CoedgeSchema>,
                                   ChartRole,
@@ -181,8 +235,9 @@ template <geom::CoordType C> topo::EditCode create_layout(topo::Editor<C> &ed, s
  * the first match). The rules, for the editor and for CSG:
  *  - coord: Split and Reverse copy; a corner at a new vertex (Interp)
  *    interpolates its neighbours (float2's default, made explicit);
- *  - seam: Split and Merge copy (both halves of a split seam stay seams; a
- *    joined edge keeps the survivor's flag);
+ *  - seam: Split copies, so both halves of a split seam stay seams. Merge is
+ *    an OR over the sources (MixPolicy::Custom with a CustomMixFn), so an edge
+ *    that join_edge or weld makes is a seam if any of its parts was;
  *  - pin: Split, Merge and Reverse copy, so a corner that moves to another
  *    coedge keeps its pin; Interp sets the default, so a corner at a new
  *    vertex is never pinned;
@@ -190,16 +245,13 @@ template <geom::CoordType C> topo::EditCode create_layout(topo::Editor<C> &ed, s
 void add_propagation_rules(topo::PropagationRules &rules, std::string_view name);
 topo::PropagationRules propagation_rules(std::string_view name);
 
-/** §4.2: a non-finite input UV is unset. */
-inline bool finite_uv(const float2 &v)
-{
-  return std::isfinite(v[0]) && std::isfinite(v[1]);
-}
-
+/** A corner's pin, with the state of its target (UvState). Only Pinned
+ * counts; the other pinned states are ignored and reported (§4.2). */
 enum class PinState : uint8_t {
   Unpinned,
-  Pinned,    /* pinned, with a finite target */
-  NonFinite, /* pinned, but the target is non-finite: ignored and reported */
+  Pinned, /* pinned, with a set target */
+  Unset,  /* pinned, but the target is unset */
+  Fault,  /* pinned, but the target is a fault */
 };
 
 /** Read access to one layout. Short-lived: column pointers don't survive
@@ -220,6 +272,11 @@ struct LayoutView {
   {
     return (*coord)[c];
   }
+  UvState uv_state(uint32_t c) const
+  {
+    return uv::uv_state((*coord)[c]);
+  }
+  /** The UV is set (finite); false for unset and for a fault. */
   bool has_uv(uint32_t c) const
   {
     return finite_uv((*coord)[c]);
@@ -234,21 +291,32 @@ struct LayoutView {
   }
   PinState pin_state(uint32_t c) const
   {
-    return !is_pinned(c) ? PinState::Unpinned : (has_uv(c) ? PinState::Pinned : PinState::NonFinite);
+    if (!is_pinned(c)) {
+      return PinState::Unpinned;
+    }
+    switch (uv_state(c)) {
+      case UvState::Set:
+        return PinState::Pinned;
+      case UvState::Unset:
+        return PinState::Unset;
+      case UvState::Fault:
+        break;
+    }
+    return PinState::Fault;
   }
 };
 
 /** The pin of one UV vertex (§4.2), from the coedges that share it. */
 struct PinTarget {
   enum class Kind : uint8_t {
-    None, /* no coedge pinned with a finite target */
+    None, /* no coedge pinned with a set target */
     Hard, /* every pinned coedge has the same target */
     Soft, /* the targets disagree: a soft target at their mean (a conflict) */
   };
   Kind kind = Kind::None;
   double2 target = double2(0.0, 0.0);
-  uint32_t pinned = 0;  /* coedges pinned with a finite target */
-  uint32_t ignored = 0; /* coedges pinned with a non-finite target */
+  uint32_t pinned = 0;  /* coedges pinned with a set target */
+  uint32_t ignored = 0; /* coedges pinned with an unset target or a fault */
 };
 
 /** Pins of @p coedges, which share one UV vertex. Targets agree if they

@@ -11,8 +11,9 @@
  *    [loop_start[l], loop_start[l + 1]);
  *  - polygons: consecutive runs of loops, the outer loop first, then holes
  *    (wound against it). Polygon p's loops start where p - 1's end;
- *  - per layout, indexed like the corners: UVs and pins (each may be empty),
- *    and seams as pairs of position indices naming an edge of some loop.
+ *  - per layout, indexed like the corners: UVs and pins (each may be empty:
+ *    empty UVs are all unset, uv::unset_uv(), and empty pins all false), and
+ *    seams as pairs of position indices naming an edge of some loop.
  *
  * build_complex<C>:
  *  - checks the mesh, then emits it to topo::Builder: position i is vertex
@@ -23,7 +24,8 @@
  *    empty. A non-finite or unrepresentable position is a mesh issue;
  *  - writes each layout directly on the fresh complex (P5's write without an
  *    editor), bit for bit: a non-finite UV is stored as given, and readers
- *    treat it as unset (uv/layout.h);
+ *    treat it as unset (uv/layout.h). An empty UV list writes nothing, so
+ *    every corner keeps coord's default, unset;
  *  - writes non-zero materials to the face-side column kUvTestMaterial;
  *  - reports the rows of every position, polygon and corner. Corner i of a
  *    polygon maps to the coedge of its face that starts at the corner's
@@ -51,7 +53,7 @@ inline constexpr std::string_view kUvTestMaterial = "test.material";
 
 struct UvTestLayout {
   litestl::util::string name;
-  litestl::util::Vector<litestl::math::float2> uv; /* per corner, or empty (all (0, 0)) */
+  litestl::util::Vector<litestl::math::float2> uv; /* per corner, or empty (all unset) */
   litestl::util::Vector<uint8_t> pin;              /* per corner (non-zero: pinned), or empty */
   litestl::util::Vector<std::array<uint32_t, 2>> seams;
 };
@@ -119,8 +121,8 @@ struct UvTestMesh {
                    std::span<const uint32_t>(sizes.data(), sizes.size()), flags);
   }
 
-  /** Adds a layout with a (0, 0) UV per corner so far and no pins or seams.
-   * The reference is invalidated by the next layout(). */
+  /** Adds a layout with an unset UV (uv::unset_uv()) per corner so far and
+   * no pins or seams. The reference is invalidated by the next layout(). */
   UvTestLayout &layout(std::string_view name)
   {
     UvTestLayout l;
@@ -129,7 +131,7 @@ struct UvTestMesh {
     }
     l.uv.resize(int(corner_count()));
     for (int i = 0; i < l.uv.size(); i++) {
-      l.uv[i] = litestl::math::float2(0.0f, 0.0f);
+      l.uv[i] = uv::unset_uv();
     }
     layouts.append(std::move(l));
     return layouts[layouts.size() - 1];

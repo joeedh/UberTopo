@@ -1,19 +1,18 @@
 /* UV layouts and UvTestMesh (plan 2026-12-02-uv-generation §4.2, W2):
- *  - the family's names, roles and domains;
+ *  - the family's names, roles and domains; unset UVs (the canonical quiet
+ *    NaN, bit for bit) against faults, and the Interp mix's NaN results;
  *  - two layouts on one complex, one with an imported name ("UVMap.001"):
  *    enumeration in byte order, removal of one leaving the other, names that
  *    need escaping, conflicts that add nothing, and layouts made through the
- *    editor (undo removes them);
- *  - propagation through split_edge, split_face, flip_face and join_edge in
- *    the editor, with both layouts' rules: UVs stay the linear map of the
- *    positions, seams split with their edge, pins stay on moved corners and
- *    are cleared on new ones, chart and page copy; undo and redo are exact;
- *  - pin semantics (hard, soft on conflict, non-finite targets ignored) and
- *    non-finite UVs (unset, stored bit for bit);
+ *    editor (undo removes them); a new layout's corners are unset;
+ *  - pin semantics (hard, soft on conflict, unset and faulty targets
+ *    ignored) and non-finite UVs (stored bit for bit, read as not set);
  *  - build_complex round trip for double, float and Lattice: n-gons, a hole,
  *    a projected face, corner UVs, pins, seams and materials read back per
- *    coedge; and each rejection it reports. */
+ *    coedge; and each rejection it reports.
+ * Propagation through the editor is in test_uv_layout_edit.cc. */
 
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -21,6 +20,7 @@
 
 #include "support/edit_fixture.h"
 #include "support/splitmix64.h"
+#include "support/uv_layout_check.h"
 #include "support/uv_mesh.h"
 #include "ubertopo/topo/io.h"
 #include "ubertopo/topo/regions.h"
@@ -29,6 +29,7 @@
 
 using namespace ubertopo;
 using namespace ubertopo::topo;
+using namespace ubertopo::test::uvt;
 using litestl::math::double3;
 using litestl::math::float2;
 using litestl::test::SplitMix64;
@@ -39,17 +40,10 @@ using uv::LayoutView;
 using uv::PinState;
 using uv::PinTarget;
 using uv::UvFamily;
+using uv::UvState;
 namespace util = litestl::util;
 
 namespace {
-
-constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
-constexpr float kInf = std::numeric_limits<float>::infinity();
-
-bool same_bits(const float2 &a, const float2 &b)
-{
-  return std::memcmp(&a, &b, sizeof(float2)) == 0;
-}
 
 bool names_are(const util::Vector<util::string> &got, std::initializer_list<std::string_view> want)
 {
@@ -64,79 +58,6 @@ bool names_are(const util::Vector<util::string> &got, std::initializer_list<std:
   }
   return true;
 }
-
-template <geom::CoordType C> geom::Point<C> point(double x, double y, double z)
-{
-  geom::Point<C> p;
-  const bool ok = test::uv_mesh_detail::to_point<C>(double3(x, y, z), geom::TileFrame{}, p);
-  UT_CHECK(ok);
-  return p;
-}
-
-template <geom::CoordType C> double3 world(const Complex<C> &k, VertRef v)
-{
-  if constexpr (std::is_same_v<C, geom::Lattice>) {
-    return k.frame.to_local(k.pos(v));
-  }
-  else {
-    return geom::to_double3<C>(k.pos(v));
-  }
-}
-
-template <geom::CoordType C> bool valid_global(const Complex<C> &k)
-{
-  const ValidationReport r = validate(k, ValidateLevel::Global);
-  if (!r.ok()) {
-    r.print(stderr);
-  }
-  return r.ok();
-}
-
-template <geom::CoordType C> EdgeRef edge_between(const Complex<C> &k, VertRef a, VertRef b)
-{
-  EdgeRef out;
-  k.for_each_edge_at(a, [&](EdgeRef e) {
-    const auto vs = k.edge_verts(e);
-    if ((vs[0] == a && vs[1] == b) || (vs[0] == b && vs[1] == a)) {
-      out = e;
-    }
-  });
-  return out;
-}
-
-/* the two layouts of the editing tests: linear maps of the position */
-float2 uv_main(const double3 &p)
-{
-  return float2(float(p[0] * 0.5), float(p[1]));
-}
-float2 uv_alt(const double3 &p)
-{
-  return float2(float(p[1]), float(p[0]));
-}
-
-/* two unit quads side by side in z = 0; position (x, y) has index 3y + x */
-UvTestMesh two_quads()
-{
-  UvTestMesh m;
-  for (int y = 0; y < 2; y++) {
-    for (int x = 0; x < 3; x++) {
-      m.vertex(x, y, 0);
-    }
-  }
-  m.polygon({{0, 1, 4, 3}});
-  m.polygon({{1, 2, 5, 4}});
-  return m;
-}
-
-template <typename F> test::UvTestLayout &linear_layout(UvTestMesh &m, std::string_view name, F &&f)
-{
-  test::UvTestLayout &l = m.layout(name);
-  for (uint32_t c = 0; c < m.corner_count(); c++) {
-    l.uv[int(c)] = f(m.positions[int(m.corner_vert[int(c)])]);
-  }
-  return l;
-}
-
 /* ---- names, roles and domains ---- */
 
 void test_family()
@@ -152,6 +73,39 @@ void test_family()
   UT_CHECK(uv::RoleDef<"chart">::default_value() == NONE && uv::RoleDef<"page">::default_value() == 0);
   UT_CHECK(uv::finite_uv(float2(0.0f, -1.0f)) && !uv::finite_uv(float2(kNaN, 0.0f)) &&
            !uv::finite_uv(float2(0.0f, -kInf)));
+
+  /* coord's default is unset: the canonical quiet NaN in both components */
+  const float2 d = uv::RoleDef<"coord">::default_value();
+  uint32_t bits[2];
+  std::memcpy(bits, &d, sizeof(bits));
+  UT_CHECK(bits[0] == 0x7FC00000u && bits[1] == 0x7FC00000u);
+  UT_CHECK(uv::is_unset_uv(d) && same_bits(d, uv::unset_uv()) && uv::uv_state(d) == UvState::Unset);
+  /* only those bits are unset: other NaNs, half-NaN pairs and infinities are
+   * faults, and finite values (signed zeros included) are set */
+  const float qnan = bits_float(0x7FC00000u);
+  for (const float2 &f : {payload_nan(), float2(bits_float(0xFFC00000u), bits_float(0xFFC00000u)),
+                          float2(bits_float(0x7F800001u), bits_float(0x7F800001u)), float2(qnan, 0.0f),
+                          float2(0.0f, qnan), float2(kInf, kInf), float2(-kInf, qnan)})
+  {
+    UT_CHECK(!uv::is_unset_uv(f) && uv::uv_state(f) == UvState::Fault);
+  }
+  for (const float2 &f : {float2(0.0f, 0.0f), float2(-0.0f, 1e30f), float2(-1.0f, 0.5f)}) {
+    UT_CHECK(!uv::is_unset_uv(f) && uv::uv_state(f) == UvState::Set);
+  }
+  /* the Interp mix canonicalises NaN results: an unset or NaN source gives
+   * exactly unset_uv(), even at weight 0 */
+  using Ops = litestl::attr::ValueOps<float2>;
+  const auto interp = [](const float2 &a, const float2 &b, double t) {
+    const float2 src[2] = {a, b};
+    const double w[2] = {1.0 - t, t};
+    return Ops::combine(litestl::attr::MixPolicy::Interpolate, src, w, 2);
+  };
+  for (const double t : {0.0, 0.25, 0.5, 1.0}) {
+    UT_CHECK(uv::is_unset_uv(interp(uv::unset_uv(), float2(1.0f, 2.0f), t)));
+    UT_CHECK(uv::is_unset_uv(interp(float2(-3.0f, 4.0f), payload_nan(), t)));
+  }
+  /* an infinity stays a fault */
+  UT_CHECK(uv::uv_state(interp(float2(kInf, 0.0f), float2(1.0f, 2.0f), 0.5)) == UvState::Fault);
 }
 
 /* ---- two layouts on one complex ---- */
@@ -168,6 +122,13 @@ template <geom::CoordType C> void test_two_layouts()
   UT_CHECK(uv::create_layout(k, "main")); /* existing columns are kept */
   UT_CHECK(names_are(uv::layouts(k), {"UVMap.001", "main"}));
   UT_CHECK(uv::has_layout(k, "UVMap.001") && !uv::has_layout(k, "UVMap") && !uv::has_layout(k, ""));
+  /* a new layout's corners are unset */
+  for (const std::string_view name : {"main", "UVMap.001"}) {
+    const LayoutView v = LayoutView::of(k, name);
+    k.coedges.for_each_live([&](uint32_t c) {
+      UT_CHECK(uv::is_unset_uv(v.uv(c)) && v.uv_state(c) == UvState::Unset && !v.has_uv(c));
+    });
+  }
   /* each role on its own domain */
   UT_CHECK(k.coedges.group().find_any("uv.UVMap%2E001.coord") && k.coedges.group().find_any("uv.UVMap%2E001.pin"));
   UT_CHECK(k.edges.group().find_any("uv.UVMap%2E001.seam") && !k.edges.group().find_any("uv.UVMap%2E001.coord"));
@@ -221,6 +182,7 @@ template <geom::CoordType C> void test_two_layouts()
   UT_CHECK(uv::create_layout(ed, "UVMap.002") == EditCode::Ok && j.undo_count() == 3);
   UT_CHECK(uv::create_layout(ed, "UVMap.002") == EditCode::Ok && j.undo_count() == 3);
   UT_CHECK(uv::has_layout(k, "UVMap.002") && uv::find<"seam">(k, "UVMap.002") && uv::find<"pin">(k, "UVMap.002"));
+  k.coedges.for_each_live([&](uint32_t c) { UT_CHECK(uv::is_unset_uv((*uv::find<"coord">(k, "UVMap.002"))[c])); });
   UT_CHECK(uv::create_layout(ed, "") == EditCode::BadArgument);
   for (int i = 0; i < 3; i++) {
     UT_CHECK(ed.undo() == EditCode::Ok);
@@ -231,123 +193,6 @@ template <geom::CoordType C> void test_two_layouts()
   }
   UT_CHECK(names_are(uv::layouts(k), {"Main", "UVMap.002", odd}));
 }
-
-/* ---- propagation through the editor ---- */
-
-/* Every corner's UVs are the linear maps of its vertex's position; exactly
- * the corners at @p unpinned are unpinned in "main"; "UVMap.001" has none. */
-template <geom::CoordType C> void check_corners(const Complex<C> &k, VertRef unpinned)
-{
-  const LayoutView main = LayoutView::of(k, "main"), alt = LayoutView::of(k, "UVMap.001");
-  UT_CHECK(main && alt);
-  if (!main || !alt) {
-    return;
-  }
-  k.coedges.for_each_live([&](uint32_t c) {
-    const VertRef v = k.start_vert(CoedgeRef(c));
-    const double3 p = world(k, v);
-    UT_CHECK(same_bits(main.uv(c), uv_main(p)));
-    UT_CHECK(same_bits(alt.uv(c), uv_alt(p)));
-    UT_CHECK(main.is_pinned(c) == (v != unpinned));
-    UT_CHECK(!alt.is_pinned(c));
-  });
-}
-
-template <geom::CoordType C> uint32_t corners_at(const Complex<C> &k, VertRef v)
-{
-  uint32_t n = 0;
-  k.coedges.for_each_live([&](uint32_t c) { n += k.start_vert(CoedgeRef(c)) == v; });
-  return n;
-}
-
-template <geom::CoordType C> void test_propagation()
-{
-  UvTestMesh m = two_quads();
-  test::UvTestLayout &main = linear_layout(m, "main", uv_main);
-  main.pin.resize(int(m.corner_count()));
-  for (int c = 0; c < main.pin.size(); c++) {
-    main.pin[c] = 1;
-  }
-  main.seams.append({1, 4});
-  linear_layout(m, "UVMap.001", uv_alt);
-  Complex<C> k;
-  UvBuildReport rep;
-  UT_CHECK(test::build_complex(m, k, rep));
-  if (!rep.ok()) {
-    return;
-  }
-  const FaceRef q0(rep.face_of[0]), q1(rep.face_of[1]);
-  uv::ensure<"chart">(k, "main")->set(q0.i, 7);
-  uv::ensure<"chart">(k, "main")->set(q1.i, 8);
-  uv::ensure<"page">(k, "main")->set(q0.i, 2);
-  RegionReport rr;
-  UT_CHECK(build_regions(k, rr));
-
-  PropagationRules rules = uv::propagation_rules("main");
-  uv::add_propagation_rules(rules, "UVMap.001");
-  UT_CHECK(rules.find(Grp::Coedges, "uv.UVMap%2E001.pin") && rules.find(Grp::Edges, "uv.main.seam"));
-  Journal<C> j;
-  Editor<C> ed(k, &j, &rules);
-  const VertRef v0(rep.vert_of[0]), v1(rep.vert_of[1]), v4(rep.vert_of[4]);
-  const EdgeRef e14 = edge_between(k, v1, v4);
-  /* the shared edge's coedges have opposite senses: split_edge makes a new
-   * corner after one and moves the other's corner to a new coedge */
-  uint32_t senses = 0;
-  k.for_each_radial(e14, [&](CoedgeRef c) { senses |= k.sense(c) ? 1u : 2u; });
-  UT_CHECK(senses == 3);
-  check_corners(k, VertRef());
-  const ident::PersistentId h0 = test::h(k);
-
-  VertRef mid;
-  EdgeRef e2;
-  EXPECT_EDIT(ed, ed.split_edge(e14, point<C>(1, 0.5, 0), &mid, &e2), EditCode::Ok);
-  UT_CHECK(corners_at(k, mid) == 2);
-  check_corners(k, mid);
-  {
-    const LayoutView lm = LayoutView::of(k, "main"), la = LayoutView::of(k, "UVMap.001");
-    UT_CHECK(lm.is_seam(e14.i) && lm.is_seam(e2.i) && !la.is_seam(e14.i) && !la.is_seam(e2.i));
-  }
-  const ident::PersistentId h1 = test::h(k);
-
-  FaceRef fr;
-  EdgeRef chord;
-  EXPECT_EDIT(ed, ed.split_face(q0, v0, v4, &fr, &chord), EditCode::Ok);
-  check_corners(k, mid); /* the chord's corners copy the parent's, pins included */
-  {
-    const LayoutView lm = LayoutView::of(k, "main");
-    UT_CHECK(!lm.is_seam(chord.i));
-    const auto *ch = uv::find<"chart">(k, "main");
-    const auto *pg = uv::find<"page">(k, "main");
-    UT_CHECK((*ch)[q0.i] == 7 && (*ch)[fr.i] == 7 && (*ch)[q1.i] == 8);
-    UT_CHECK((*pg)[q0.i] == 2 && (*pg)[fr.i] == 2);
-  }
-  const ident::PersistentId h2 = test::h(k);
-
-  EXPECT_EDIT(ed, ed.flip_face(fr), EditCode::Ok); /* corners follow their vertices */
-  check_corners(k, mid);
-  EdgeRef joined;
-  EXPECT_EDIT(ed, ed.join_edge(mid, &joined), EditCode::Ok); /* moved corners keep their pins */
-  check_corners(k, VertRef());
-  UT_CHECK(LayoutView::of(k, "main").is_seam(joined.i));
-  const ident::PersistentId h4 = test::h(k);
-
-  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
-  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
-  UT_CHECK(test::h(k) == h2);
-  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
-  UT_CHECK(test::h(k) == h1);
-  check_corners(k, mid);
-  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
-  UT_CHECK(test::h(k) == h0);
-  check_corners(k, VertRef());
-  for (int i = 0; i < 4; i++) {
-    EXPECT_EDIT(ed, ed.redo(), EditCode::Ok);
-  }
-  UT_CHECK(test::h(k) == h4);
-  check_corners(k, VertRef());
-  UT_CHECK(valid_global(k));
-}
-
 /* ---- pins and non-finite input ---- */
 
 template <geom::CoordType C> void test_pins()
@@ -358,12 +203,12 @@ template <geom::CoordType C> void test_pins()
   for (int c = 0; c < l.pin.size(); c++) {
     l.pin[c] = 0;
   }
-  /* corners 0..3 are quad 0's */
+  /* corners 0..3 are quad 0's; 4..7 are quad 1's and stay unset */
   l.uv[0] = float2(kNaN, 0.5f);
   l.uv[1] = float2(0.25f, -kInf);
   l.uv[2] = float2(0.25f, 0.5f);
   l.uv[3] = float2(0.75f, 0.0f);
-  l.pin[0] = l.pin[2] = l.pin[3] = 1;
+  l.pin[0] = l.pin[2] = l.pin[3] = l.pin[4] = 1;
   Complex<C> k;
   UvBuildReport rep;
   UT_CHECK(test::build_complex(m, k, rep));
@@ -371,12 +216,15 @@ template <geom::CoordType C> void test_pins()
     return;
   }
   const uint32_t c0 = rep.coedge_of[0], c1 = rep.coedge_of[1], c2 = rep.coedge_of[2], c3 = rep.coedge_of[3];
+  const uint32_t c4 = rep.coedge_of[4];
   const LayoutView v = LayoutView::of(k, "main");
-  /* stored bit for bit, read as unset */
+  /* stored bit for bit; faults and unset UVs both read as not set */
   UT_CHECK(same_bits(v.uv(c0), float2(kNaN, 0.5f)) && same_bits(v.uv(c1), float2(0.25f, -kInf)));
-  UT_CHECK(!v.has_uv(c0) && !v.has_uv(c1) && v.has_uv(c2));
-  UT_CHECK(v.pin_state(c0) == PinState::NonFinite && v.pin_state(c1) == PinState::Unpinned &&
-           v.pin_state(c2) == PinState::Pinned);
+  UT_CHECK(!v.has_uv(c0) && !v.has_uv(c1) && v.has_uv(c2) && !v.has_uv(c4));
+  UT_CHECK(v.uv_state(c0) == UvState::Fault && v.uv_state(c1) == UvState::Fault && v.uv_state(c2) == UvState::Set &&
+           v.uv_state(c4) == UvState::Unset);
+  UT_CHECK(v.pin_state(c0) == PinState::Fault && v.pin_state(c1) == PinState::Unpinned &&
+           v.pin_state(c2) == PinState::Pinned && v.pin_state(c4) == PinState::Unset);
 
   auto resolve = [&](std::initializer_list<uint32_t> cs) {
     return uv::resolve_pin(v, std::span<const uint32_t>(cs.begin(), cs.size()));
@@ -386,6 +234,8 @@ template <geom::CoordType C> void test_pins()
   UT_CHECK(t.kind == PinTarget::Kind::None && t.pinned == 0 && t.ignored == 0);
   t = resolve({c0, c1});
   UT_CHECK(t.kind == PinTarget::Kind::None && t.pinned == 0 && t.ignored == 1);
+  t = resolve({c4, c0});
+  UT_CHECK(t.kind == PinTarget::Kind::None && t.pinned == 0 && t.ignored == 2);
   /* one target, or several that agree: hard */
   t = resolve({c1, c2});
   UT_CHECK(t.kind == PinTarget::Kind::Hard && t.pinned == 1 && t.target[0] == 0.25 && t.target[1] == 0.5);
@@ -410,7 +260,8 @@ template <geom::CoordType C> void test_pins()
   UT_CHECK(uv::resolve_pin(bare, cs).kind == PinTarget::Kind::None);
   UT_CHECK(uv::resolve_pin(LayoutView{}, cs).kind == PinTarget::Kind::None);
 
-  /* a corner at a new vertex interpolates; a NaN source gives NaN (unset) */
+  /* a corner at a new vertex interpolates: here from (NaN, 0.5) and
+   * (0.25, -inf), so it is the fault (canonical NaN, -inf) */
   RegionReport rr;
   UT_CHECK(build_regions(k, rr));
   const PropagationRules rules = uv::propagation_rules("main");
@@ -421,11 +272,11 @@ template <geom::CoordType C> void test_pins()
   const LayoutView after = LayoutView::of(k, "main");
   k.coedges.for_each_live([&](uint32_t c) {
     if (k.start_vert(CoedgeRef(c)) == mid && k.face_of(CoedgeRef(c)) == FaceRef(rep.face_of[0])) {
-      UT_CHECK(!after.has_uv(c) && after.pin_state(c) == PinState::Unpinned);
+      UT_CHECK(same_bits(after.uv(c), float2(bits_float(0x7FC00000u), -kInf)));
+      UT_CHECK(after.uv_state(c) == UvState::Fault && after.pin_state(c) == PinState::Unpinned);
     }
   });
 }
-
 /* ---- build_complex ---- */
 
 /* a quad and a triangle sharing an edge, an octagon, a square with a square
@@ -587,10 +438,12 @@ template <geom::CoordType C> void test_rejects()
     UvTestMesh m = two_quads();
     m.layout("main").uv.resize(3);
     UT_CHECK(fails<C>(m, UvMeshCode::BadLayoutSize, NONE, 0));
-    m.layouts[0].uv.clear(); /* empty is allowed: every coord stays (0, 0) */
+    m.layouts[0].uv.clear(); /* empty is allowed: every coord stays unset */
     Complex<C> k;
     UvBuildReport rep;
     UT_CHECK(test::build_complex(m, k, rep) && uv::has_layout(k, "main"));
+    const LayoutView v = LayoutView::of(k, "main");
+    k.coedges.for_each_live([&](uint32_t c) { UT_CHECK(uv::is_unset_uv(v.uv(c))); });
     m.layouts[0].pin.resize(1);
     UT_CHECK(fails<C>(m, UvMeshCode::BadLayoutSize, NONE, 0));
   }
@@ -631,11 +484,9 @@ template <geom::CoordType C> void test_rejects()
     }
   }
 }
-
 template <geom::CoordType C> void run()
 {
   test_two_layouts<C>();
-  test_propagation<C>();
   test_pins<C>();
   test_round_trip<C>();
   test_rejects<C>();

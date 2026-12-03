@@ -113,6 +113,7 @@ ut_test(test_edit_surfaces.cc ubertopo_topo)
 ut_test(test_road_terrain.cc ubertopo_topo)
 ut_test(test_edit_random.cc ubertopo_topo)
 ut_test(test_uv_layout.cc ubertopo_uv)
+ut_test(test_uv_layout_edit.cc ubertopo_uv)
 # Compile checks built with the real flags, so they run under every compiler
 # (the -fsyntax-only ones above are skipped for clang-cl and MSVC): each snippet
 # is an object library left out of the default build, and its test builds it.
