@@ -1734,9 +1734,33 @@ Phase 3 (outline; v3 details it):
 
 ## 11. Open issues
 
-- **OI-UV-1** The owner's `.blend` reader (in progress). It will fill `UvTestMesh` with
-  positions, polygons, per-layout corner UVs, seams and pins.
-  - Blender faces have no holes, so faces with holes come only from the generated cases.
+- **OI-UV-1** The owner's `.blend` reader is **blendex** (C:/dev/blender-extractor; the
+  `blendex` session answered on 2026-12-03).
+  - **Import route:** convert once with `blendex export mesh FILE [MESH...] --buffer
+    PATH` (JSON plus a binary buffer; schema in that repo's docs/data-model.md). A small
+    JSON reader in `tests/support` fills `UvTestMesh`. Linking `bx_core` would mean one
+    litestl for both repos, so the plan doesn't link it.
+  - **How the fields map:**
+    - `position` is mesh-local float3. World space needs the object's `matrix_world`,
+      from `export object`.
+    - `corner_verts` and `face_offsets` map to `corner_vert` and `loop_start`.
+    - Each polygon is one loop.
+    - `material_index` gives the material.
+    - Each UV map becomes a layout, with its name kept as-is. Pins come from
+      `.pn.<map>`, the pre-3.5 per-UV flag.
+    - Seams come from `uv_seam`. Blender stores them once per mesh, so every layout
+      gets the same seams. Seams on loose edges are dropped.
+    - The converter checks for repeated vertices and non-finite UVs, since Blender
+      doesn't validate meshes on load.
+  - **Corpus:** C:/blender/characters (102 files, 33 with pins).
+    - It includes a 46-face smoke test (two layouts, pins) and meshes of 600–18 000
+      faces with seams, pins, several layouts, n-gons up to 40 sides, thin triangles,
+      closed genus-0 parts, several components and non-manifold edges.
+    - Most are half-bodies under a Mirror modifier, so they have an open boundary on
+      the mirror plane.
+    - No closed part of genus ≥ 1 exists in the corpus, so high-genus cases come from
+      the generators.
+  - **The files are private:** converted fixtures are committed only with the owner's OK.
 - **OI-UV-2** Whether to expose UV generation through litestl bindings (TypeScript) in
   this plan or later.
 - **OI-UV-3** Curved edges and surfaced faces (deferred by the owner). Notes:
