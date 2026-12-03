@@ -121,6 +121,7 @@ ut_test(test_uv_metrics.cc ubertopo_uv)
 ut_test(test_uv_metrics_probe.cc ubertopo_uv)
 ut_test(test_uv_overlap.cc ubertopo_uv)
 ut_test(test_uv_debug_raster.cc ubertopo_uv_debug)
+ut_test(test_uv_debug_views.cc ubertopo_uv_debug)
 # Compile checks built with the real flags, so they run under every compiler
 # (the -fsyntax-only ones above are skipped for clang-cl and MSVC): each snippet
 # is an object library left out of the default build, and its test builds it.
