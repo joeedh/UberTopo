@@ -1310,3 +1310,16 @@ Entry format:
 - **Fix / technique:** give invariance probes triangle faces (T(f) is then the face
   itself), or compare only the metrics that depend on J alone. A probe that must keep
   quads should compare per-face results, not per-triangle ones.
+
+## A debug-render test finds no pixel of a line's colour
+
+- **Symptom:** `test_uv_debug_views` drew a zero-UV triangle's black outline and counted
+  the pixels that were exactly black. It found none, though the outline was clearly drawn.
+- **Cause:** the lines use Wu's algorithm (`uv/debug/raster.h`). Unless a line runs
+  through pixel centres, its coverage is split between the two pixels that straddle it,
+  so no pixel gets the full colour. Here the triangle lay along v = 0, which fell between
+  two rows of pixels.
+- **Fix / technique:** don't count pixels of an exact line colour. Render with and without
+  the overlay and compare. A black line only darkens pixels, so every changed pixel must be
+  darker in each channel. Exact colours can be tested only on fills, or on lines placed
+  through pixel centres, as in `test_uv_debug_raster`.

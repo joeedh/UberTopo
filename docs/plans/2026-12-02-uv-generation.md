@@ -1653,6 +1653,106 @@ Phase 1:
           report (W9 onward).
 - **W4 `uv/debug/`:** the rasterizer, colour maps, views and overlays. Tested against
   golden image hashes on small cases.
+  - **Built 2026-12-03 on branch `uv-w4`** (`uv/debug/image.h`, `raster.h`,
+    `colormap.h`, `views.h`, in a library of their own, `ubertopo_uv_debug`, so the core
+    doesn't carry them; tests `test_uv_debug_raster` and `test_uv_debug_views`). What the
+    code settled where §6 was silent:
+    - **API (for uvlab, W6):** `render(in, opt, image)` returns `Ok` or an error code
+      (`NoChartSet`, `BadUvCount`, `NoMetrics`, `BadSize`, `BadRect`).
+      - `RenderInput` holds the `ChartSet`, one `float2` per UV vertex, and optionally
+        the `MetricsReport`, the complex (for the seam overlay) and added cuts.
+      - `ViewOptions` holds the view, the metric, the size, the supersampling (1, 2 or 4
+        samples per axis), the UV rectangle (`fit_rect` by default, or `udim_rect`),
+        the legend height, an optional custom range and the overlays.
+      - The output is an RGBA8 `Image`. `Image::hash()` gives the golden value, and
+        `write_png` writes it through `io/png.h`.
+    - **Fixed point:** a UV maps to a grid cell coordinate with 8 fractional bits,
+      `floor((u - u0) * w * 256 / (u1 - u0) + 0.5)`, in IEEE double. That is the only
+      floating point on the fill path. Coordinates are clamped to ±2^28 (2^20 cells), so
+      every edge-function product fits in int64. A vertex beyond the clamp moves, and
+      its triangle is drawn clamped.
+    - **Fill rule:**
+      - A triangle covers a cell if its centre is inside, by exact int64 edge
+        functions.
+      - A centre on an edge belongs to the triangle only for a top or left edge (D3D's
+        top-left rule, after winding the triangle positive).
+      - A triangle with zero area in fixed point covers nothing.
+      - Triangles draw in order. A cell keeps the last triangle and a count of all of
+        them, so a count above one is a real overlap, because shared edges are covered
+        once.
+      - Bands of 16 rows are binned up front and run in parallel, each in triangle
+        order.
+      - "4× supersampling" is 2×2 samples per pixel on an ordered grid, averaged in
+        integers. 4×4 is also accepted.
+    - **Lines:** §6.1's Wu algorithm, in integers.
+      - The line steps through the pixel centres along its major axis. The minor
+        coordinate is computed exactly at each step, and the two straddling pixels
+        get 256 − f and f.
+      - There is no endpoint weighting, so a segment shorter than a pixel draws the
+        pixel at its midpoint.
+      - Dashes count whole pixels along the major axis. Lines are one pixel wide.
+    - **Points** (pins) are 5×5 squares with a black border.
+    - **Colour maps:**
+      - Viridis is matplotlib's 256-entry table (CC0).
+      - Cool–warm is matplotlib's `coolwarm`, which is Moreland's 33 control points,
+        interpolated to 256 entries.
+      - Both are rounded to 8 bits and embedded as tables. A value takes entry
+        `floor(255 t + 0.5)`.
+      - The fixed ranges are in `metric_range` and are provisional until phase 2:
+        - Angle [0, 2];
+        - Mips [2, 6];
+        - AngleError [0, 0.5] rad;
+        - Area [−2, 2], diverging;
+        - LogSigma [0, 2];
+        - StretchL2 [1, 4];
+        - StretchLinf [1, 8];
+        - Arap [0, 1];
+        - SymDirichlet [4, 12].
+    - **The legend strip** sits below a metric view. It is the colour bar between two
+      marker squares, and a marker is filled with its end colour when some value was
+      clamped at that end. There is no text, as §6.1 says.
+      - Rounding noise counts: an isometric chart's StretchL2 values of 1 − 1 ulp fill
+        the low marker.
+    - **Reserved colours, beyond §6.2:**
+      - A missing value (its `valid` bit clear) is grey diagonal hatching, which no
+        colour map contains.
+      - In the metric and flags views, flipped and zero-UV triangles are drawn after the
+        rest, so nothing hides them.
+      - A zero-UV triangle has no area, so it is also outlined in black.
+      - A triangle with an unset or faulty corner has no position and isn't drawn.
+    - **Views:**
+      - **Metric:** one per `Metric`.
+      - **Charts:** a palette of 12 colours by chart id.
+      - **Flags:** the most severe flag of each triangle.
+      - **Overlap:** the coverage count, which needs no metrics.
+      - **Checker.** §6.3 says "a checkerboard in UV space". Drawn in UV space, a UV
+        checker would look the same for every map, so the view instead pulls a 3-D
+        checker (cubes of the world grid) back through the map. The checks are square
+        where the map is isometric on an axis-aligned plane, and stretch or shear where
+        it distorts. A case has the same surface pattern under every method, so the
+        images differ only by the map. Flipped triangles get magenta checks.
+      - **The page atlas** is the charts view on a `udim_rect` with the tile overlay.
+        No page attribute is read yet (W16).
+    - **Overlays,** drawn in this order:
+      - tile borders;
+      - boundaries;
+      - seams, coloured from green through yellow to orange-red as |log₂ ratio| goes
+        from 0 to 1, and black if flagged;
+      - dashed cuts, which the caller passes until W14 makes them;
+      - zero-UV outlines;
+      - overlap hits, and the boundaries of `Contain` pairs, in red;
+      - pins: hard pins yellow, soft pins orange.
+    - **Determinism:** tested by identical hashes at 1, 2, 3, 8 and 16 bands for every
+      view. The goldens use cases built from exact inputs, an octagonal prism and a
+      warped two-chart grid, so they don't depend on libm.
+    - **Not built:**
+      - 3-D views: §6.3 makes them tooling, through W6's Blender export.
+      - Occupancy and the smallest gap in texels (§5.2). They need W16's pages and a
+        conservative coverage rule; the fill here covers centres only.
+    - **Open questions for the owner:**
+      - Is the 3-D checker the view §6.3 meant?
+      - Should the metric ranges, and the markers' sensitivity to rounding at the range
+        ends, change in phase 2?
 - **W5 Case generators:** §7, with the registry and parameter sweeps. Each case is checked
   to build: the builder accepts it, and the faces the case expects to have no T(f) have
   none.
