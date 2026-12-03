@@ -440,6 +440,9 @@
     tolerance in its key.
   - Readers pick a layer. FaceBvh, Spatial and UV always read T(f). The renderer reads
     the render layer where there is one, and T(f) elsewhere.
+  - The choice between the two is made inside UberTopo's implementation of coredcc's
+    render-geometry capability, so forgedcc sees one mesh. `changed_since` reports a face
+    that switches layers (forge-planner, 2026-12-02).
 - **The overlay (D3, built in W10):**
   - `TessOverlay` holds a const copy of a base cache, so the owner can update the base
     mid-solve without tearing the overlay's reads. Each face reads through to the base
