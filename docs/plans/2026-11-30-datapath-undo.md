@@ -1626,3 +1626,31 @@ coredcc session (see "Waiting on coredcc" below).
   _snapshot, _many, _history, test_bind_review B2, wasm spike.test.ts). UberTopo's six dcc
   tests pass unchanged against the PR head `084cc12` (Release, a separate build tree,
   before the merge); none of them expected the drop.
+
+### D5b (2026-12-02): coredcc PR #11, by the coredcc-2 session
+
+- **Where:** https://github.com/joeedh/coredcc/pull/11, head `f35859a`, on master
+  `26a6f59`. Open; CI running. coredcc-2's local gate passed (native-clang-release, 182
+  tests), and the tests caught all 12 mutants of the new code. After it, coredcc-2 writes
+  the OQ-D10 plan (locked contexts and deterministic ids) as a coredcc plan.
+- **Departures from the stage text:**
+  - **No split of `executor.h`:** it is 33.1 KB, under coredcc's 35 KB limit.
+  - **Tests** use their own command, `Picky` (`test_command_groups.cc`), whose undo and
+    redo can be made to fail and whose `checkUndo` can refuse or answer HistoryLost. D5's
+    `Flaky` and `Checked` are file-static, so they couldn't be shared.
+  - **`CommandRecord::undo` calls a new private `undoFrom(ctx, from, rf, self)`.**
+    `rewindGroup` calls it on the group record from the innermost mark and skips the
+    group's own undo, so the roll-forward is D5's code, not a copy.
+  - **`rewindGroup` refuses more than the plan said:** FailedPrecondition "rewindGroup: no
+    group is open"; Busy while a graph evaluates and during a drag (refusing, not
+    cancelling the drag, unlike undo and redo); and refused from inside a command's slots.
+  - **Messages:** a preflight refusal or HistoryLost: "rewindGroup: 'X' can't be undone:
+    <reason>", with its code. A roll-forward: "rewindGroup: an undo failed, so what it had
+    undone was redone: <msg>". Partial: "rewindGroup: an undo failed and couldn't be rolled
+    forward, so the commands it was rewinding were dropped: <msg>".
+  - **After a rewind** the group's newest command takes no fold (`groupFoldable_` is
+    cleared). No outer mark needs clamping: each is at or below the innermost one.
+  - **Docs:** coredcc's `docs/modules.md` lists `rewindGroup`; `docs/script-hosts.md`'s
+    history table has a `rewindGroup` row (the history doesn't change).
+- **UberTopo against it:** the six dcc tests pass unchanged against the PR head `f35859a`
+  (Release, a separate build tree, before the merge).
