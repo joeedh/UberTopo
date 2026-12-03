@@ -1003,7 +1003,8 @@ orientation sign (§4.4) is applied.
   - seams, coloured by length mismatch;
   - pins;
   - added cuts, dashed.
-- **A checkerboard in UV space,** to judge scale and orientation at a glance.
+- **A checkerboard,** to judge scale and orientation at a glance: a 3-D world-grid
+  checker pulled back through the map (W4, owner 2026-12-03).
 - **The page atlas after packing,** with UDIM tile borders.
 - **3-D views** are tooling, not part of the core: the runner can export per-face metrics
   and UVs as a Blender script, to view through the Blender MCP.
@@ -1749,10 +1750,10 @@ Phase 1:
       - 3-D views: §6.3 makes them tooling, through W6's Blender export.
       - Occupancy and the smallest gap in texels (§5.2). They need W16's pages and a
         conservative coverage rule; the fill here covers centres only.
-    - **Open questions for the owner:**
-      - Is the 3-D checker the view §6.3 meant?
-      - Should the metric ranges, and the markers' sensitivity to rounding at the range
-        ends, change in phase 2?
+    - **Decided by the owner (2026-12-03):**
+      - The 3-D world-grid checker seen through the map is the checker view.
+      - The metric ranges, and how sensitive the clamp markers are to rounding at the
+        range ends, are revisited in phase 2 (W8).
 - **W5 Case generators:** §7, with the registry and parameter sweeps. Each case is checked
   to build: the builder accepts it, and the faces the case expects to have no T(f) have
   none.
