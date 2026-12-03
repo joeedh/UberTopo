@@ -1134,14 +1134,22 @@ These are exact for the free-boundary methods. Tutte on a circle is not exact on
 
 Phase 1:
 
-- **W0 litestl prerequisites:**
-  - `io/png.h` writer: stored deflate, CRC-32 and Adler-32. Tested by decoding with an
-    in-test inflater for stored blocks, and with goldens.
-  - `detmath::atan2` and `acos`, with ulp bounds, goldens and a quad-precision oracle,
-    following P4a's pattern.
-  - `attr::AttrFamily` with roles, `instances`, and name escaping (P7). Tests include
-    compile-fail cases, an encode/decode round trip over every byte, and names with dots
-    and spaces.
+- **W0 litestl prerequisites** (**done 2026-12-02** on litestl branch `ubertopo/uv-w0`:
+  `3569c7d` png, `1e28ab6` detmath, `feacd87` AttrFamily; the submodule pointer moves
+  when UberTopo first uses them, in W1/W2). What changed from the plan:
+  - `detmath` also gained `atan` and `asin`. The bounds are 3 ulp for `atan`/`atan2` and
+    4 ulp for `asin`/`acos`.
+  - A `Role`'s domain is an opaque tag that litestl doesn't interpret. UberTopo checks it
+    with `static_assert`.
+  - There is no rename of an instance, because `AttrGroup` has no column rename yet.
+  - What W0 asked for:
+    - `io/png.h` writer: stored deflate, CRC-32 and Adler-32. Tested by decoding with an
+      in-test inflater for stored blocks, and with goldens.
+    - `detmath::atan2` and `acos`, with ulp bounds, goldens and a quad-precision oracle,
+      following P4a's pattern.
+    - `attr::AttrFamily` with roles, `instances`, and name escaping (P7). Tests include
+      compile-fail cases, an encode/decode round trip over every byte, and names with dots
+      and spaces.
 - **W1 `topo/tess_cache.h`:**
   - Move `bvh_stamps` to `tess_stamps`, and rename its use in `dcc/complex_spatial.h`'s
     `spatial_stamps`.

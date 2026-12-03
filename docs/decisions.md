@@ -467,6 +467,16 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   compile-fail snippet that must produce the expected diagnostic.
 - **Rule:** UberTopo code declares builtin attributes through schemas and never
   indexes builtin slots by hand (`CLAUDE.md`).
+- **Addition (2026-12-02, UV plan P7): attribute families.** Some attributes come in
+  instances named at run time, such as UV layouts (`uv.main.coord`, or `UVMap.001`
+  imported from Blender).
+  - `AttrFamily<"family", Role<"role", Column<T>, Tag>...>` fixes the family and its
+    roles at compile time. Only the instance name is a run-time string.
+  - A role still fixes its column type, so the rule above holds: a name is never
+    spelled apart from its type, and a misspelled role is a compile error.
+  - Columns are named `<family>.<instance>.<role>`. Instance names are `%XX`-escaped,
+    with one stored form per name.
+  - Added on litestl branch `ubertopo/uv-w0`.
 - **Merged:** at the owner's request, litestl `master` was fast-forwarded to `26447b2`
   (from `ubertopo/attr-schema`) and UberTopo `master` to match.
 
