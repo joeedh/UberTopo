@@ -225,8 +225,9 @@
 
 - **OQ-S1:** report persistent IDs instead of rows? `NearHit::element` is an `int32_t`, so
   it would need a coredcc change. Recommendation: rows now (§2.1).
-- **OQ-S2:** SP2's order: `pick` (element picking in a viewport) or `elementsInRegion` (box
-  select). Left to whoever needs them first.
+- **OQ-S2 (decided 2026-12-02: `pick` first):** SP2's order: `pick` (element picking in a
+  viewport) or `elementsInRegion` (box select). The owner chose `pick`; `elementsInRegion`
+  follows it.
 - **OQ-S3 (decided 2026-12-02: UberTopo):** who puts the frame's `origin` into the object's
   transform: the host, or UberTopo when it makes the block? Before the decision, nobody did. The bounds and forgedcc's
   mesh extraction agree with each other (both tile-local), but both are off by the origin
