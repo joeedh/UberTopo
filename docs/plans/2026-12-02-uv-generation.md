@@ -408,8 +408,11 @@
     the interior points with no other key change.
   - `PoolRef` keys go stale when a collect frees a slot that a later intern reuses.
     Today `k.geom.version()` moves on every intern miss, so dropping on it would make
-    every curve edit a full rebuild. **Prerequisite (W1b, litestl):** a collect counter
-    on `PoolStore`. Entries are dropped only when it or `.g.skeleton_tol` changes.
+    every curve edit a full rebuild. **Prerequisite (W1b, litestl PR #28):**
+    `PoolStore::ref_version()`. It moves only when an earlier `PoolRef` may name another
+    entry: a collect that freed one, a canonicalize that renumbered, a read, or any copy,
+    move or assignment of the store. Interns never move it. Entries are dropped only when
+    it or `.g.skeleton_tol` changes.
   - `refresh` builds T(f) eagerly for every face it visits. Spatial today builds T(f)
     lazily, on the first face query, so W1b measures the first fill as well as the
     drag.
@@ -1274,7 +1277,8 @@ Phase 1:
       because it re-triangulates every row before comparing; that is W1b's `refresh`
       problem. An update of the 4 faces at a moved vertex takes 3 ms.
 - **W1b, shared-cache extras (scheduled: OI-UV-5 is decided):**
-  - Prerequisite (litestl): a collect counter on `PoolStore`.
+  - Prerequisite: `PoolStore::ref_version()` (litestl PR #28, by ubertopo-1, which also
+    bumps the gitlink).
   - `refresh(k)` with per-face keys (coedge rows included) and per-edge flattening, as
     in §4.3.
   - `changed_since(generation)`, with "all" defined as in §4.3.
@@ -1390,7 +1394,7 @@ Phase 3 (outline; v3 details it):
   - the editor and Spatial random suites;
   - entries compared before being reported changed.
 
-  Without W1b's `PoolStore` collect counter, every curve edit would rebuild the whole
+  Without W1b's `PoolStore::ref_version()`, every curve edit would rebuild the whole
   cache and make every renderer re-upload everything.
 
 - **Our own LDLᵀ (W9a)** is new numeric code on the output path. Mitigations:
@@ -1505,7 +1509,7 @@ findings: 1 blocking, 11 important, 6 minor. All were accepted.
 | 4 | Spatial's key omits coedge rows, so a re-made face could keep a stale coedge map | Coedge rows in `refresh`'s key; W1b test |
 | 5 | Editor row marks are coarse, so attribute writes and undo would report unchanged faces | Entries compared before reporting; `update` returns only changed rows |
 | 6 | "All after undo, CSG, bulk build" was wrong for both `refresh` and the editor | "All" defined as after any full rebuild or drop; test rewritten |
-| 7 | Dropping on `geom.version()` makes every curve edit a full rebuild | `PoolStore` collect counter is a W1b prerequisite; risk added |
+| 7 | Dropping on `geom.version()` makes every curve edit a full rebuild | `PoolStore::ref_version()` (litestl PR #28) is a W1b prerequisite; risk added |
 | 8 | The dcc block would hold two caches (`EditTess` and a `refresh` cache) | dcc's cache is the editor's `EditTess`; `refresh` only without an editor |
 | 9 | FaceBvh's bad box and Spatial's fallback need positions and loop offsets the entry lacked | Positions stored for `NoTess`; `loop_off`/`loop_end` added |
 | 10 | The per-tree "bounds changed" signal doesn't exist | W1c builds it |
