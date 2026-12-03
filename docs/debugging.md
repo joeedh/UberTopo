@@ -1209,6 +1209,32 @@ Entry format:
 - **Fix / technique:** before blaming a change, time the Release binary with and without it
   back to back (`git stash push -u`, build the one target, time it, `git stash pop`, build,
   time it). Compare the two runs with each other, never with an earlier day's numbers.
+- **Tracked down (2026-12-02, master `4cae17c`):** the test is big, not broken.
+  - Unloaded, the Debug binary passes in 1346 s. The test's own `seconds:` line, Debug /
+    Release, for f64: terrain 70.9 / 13.3, validate 37.4 / 7.7, place 101.8 / 27.3, validate
+    74.6 / 14.4, regions 9.4 / 2.8, queries 83.6 / 14.0, edits 194.1 / 43.2, io 20.7 / 3.8.
+    Lattice is the same within 2%. Every phase is 3.5-6x slower in Debug: no phase has a
+    Debug-only cost (the D8 write guard included). It builds, places, validates, queries and
+    edits the road once per coordinate type, then rebuilds it at one band.
+  - UBSan and ASan (`gcc-ubsan`, `gcc-asan` in WSL) ran it for 10 minutes each, through the
+    f64 build, placement, both validations and regions, with no report.
+  - → `TIMEOUT 3600` on this test (`tests/CMakeLists.txt`); ctest's `--timeout` and the
+    presets' 1800 s apply only to tests without the property.
+- **Run it under a sanitizer in WSL:** pipe stdout through `stdbuf -oL`, or nothing shows
+  until exit (a pipe is fully buffered). Under ASan add `verify_asan_link_order=0` to
+  `ASAN_OPTIONS`: stdbuf preloads a library, and ASan refuses to start when its runtime isn't
+  first.
+
+## A quoted include in a support header fails under gcc
+
+- **Symptom:** `test_daylit_road` and `test_road_terrain` didn't build with gcc
+  (`support/legacy_fixture.h: No such file or directory`, from `support/shape_hash.h`); MSVC
+  and clang-cl built them.
+- **Cause:** `shape_hash.h`, in `tests/support/`, included `"support/legacy_fixture.h"`.
+  MSVC searches the directories of every open includer, so the path resolved from the test's
+  directory; gcc searches only the header's own directory, then the `-I` paths.
+- **Fix / technique:** a header includes a sibling by its own name (`"legacy_fixture.h"`).
+  Windows builds can't catch this; build the tests with gcc (the `gcc-*` presets, in WSL).
 
 ## clang-cl fuses a*b+c despite /fp:precise
 

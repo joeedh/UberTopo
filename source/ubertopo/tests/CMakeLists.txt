@@ -113,7 +113,9 @@ ut_test(test_edit_random.cc ubertopo_topo)
 set_tests_properties(test_edit_random PROPERTIES LABELS long)
 set_tests_properties(test_topo_determinism PROPERTIES LABELS long)
 set_tests_properties(test_road_terrain PROPERTIES LABELS long)
-set_tests_properties(test_daylit_road PROPERTIES LABELS long)
+# About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
+# default 1500 s fails it under any load (docs/debugging.md)
+set_tests_properties(test_daylit_road PROPERTIES LABELS long TIMEOUT 3600)
 
 # benchmarks: built, not run by ctest
 add_executable(bench_edit bench_edit.cc)
