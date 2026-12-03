@@ -246,10 +246,14 @@
   `2026-12-02-uv-generation.md`, relayed by forge-planner):** one `topo::TessCache` in
   `dcc/`, owned and updated only by the complex's block, read as const copies by this
   Spatial and by the render source for coredcc's render-geometry capability. Not built yet:
-  it is the UV plan's W1, and the refresh without an editor that Spatial needs is W1b, built
-  from this plan's per-edge and per-face keys (§2.3; the end positions in the edge key,
-  review 2). Until W1b lands, `SpatialCache` keeps its own copy. Whether it also replaces
-  FrozenCaches', FaceGrid's and FaceBvh's copies is undecided.
+  it is the UV plan's W1; the block's `refresh(k)`, without an editor, is W1b, built from
+  this plan's per-edge and per-face keys (§2.3; the end positions in the edge key, review
+  2); and W1c moves this Spatial onto it, dropping `FaceEntry::tess_pts` and its keyed
+  refill. W1c's tests: the daylit-road drag keeps this plan's refill time (§9), and the
+  Spatial suites pass unchanged. W1 renames `bvh_stamps` to `tess_stamps`, in
+  `spatial_stamps` too. Until W1c lands, `SpatialCache` keeps its own copy. Whether the
+  cache also replaces FrozenCaches', FaceGrid's and FaceBvh's copies is undecided. (UV plan
+  at UberTopo `3650ade`.)
 
 ## 8. Pressure test record
 
