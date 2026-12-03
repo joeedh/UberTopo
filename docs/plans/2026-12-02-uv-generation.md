@@ -17,6 +17,7 @@
     once phase 2 has set the expected behaviour of each case.
   - **The owner decided P1–P7 on 2026-12-02** (§3).
   - §4.3, W1b and OI-UV-5 take in the T(f) consumers' feedback of 2026-12-02 (§13).
+  - §4.3, §4.4a and W1–W1c were reviewed again by a fresh-context agent (§14).
   - **The owner decided OI-UV-5 on 2026-12-02:** one shared `TessCache` in `dcc/`, and
     `FaceBvh` reads it too. `FrozenCaches` and `FaceGrid` keep their own copies.
 
@@ -317,123 +318,174 @@
 
 ### 4.3 The tessellation cache (D1, D3, P3)
 
-- **`topo::TessCache<C>`** holds a per-face entry for some or all faces (§13 records the
-  consumer feedback of 2026-12-02 behind its later additions):
-  - a status:
-    - `Unbuilt`: the cache has no entry for the face. This is not `NoTess`.
-    - `Ok`.
-    - `NoTess`: `FaceTess::build` was false. A reason comes with it: the loops didn't
-      gather (a loop crosses or touches itself or another loop), the face has no
-      projection axis, or the CDT's own `CdtStatus`. A viewport can report it.
-    - `Curved` or `Surfaced`: out of scope for UV (§1.1). Their T(f) triangles are still
-      stored, flagged as a coarse stand-in, because a renderer can draw them until it has
-      a real tessellation.
-  - the corner positions, in `FacePoints::gather_all` order, so a consumer can use the
-    triangles without rebuilding `FacePoints`;
-  - the triangles, as `uint32_t` corner indices local to the face;
-  - per-face offsets in face-row order: `tri_off` (like `FrozenCaches`) and `corner_off`.
-    A block-global index is the face's corner offset plus the local index, which is what
-    the render-geometry capability (coredcc A3) hands out;
-  - for faces with straight edges, the map from corners to coedges, taken from
-    `FacePoints::owner`. For other faces it is null, so access stays uniform;
-  - W1b adds a per-face box and an area-weighted normal. Spatial, the renderers and the
-    metrics all compute them today.
-- **Room for render tessellations (B3, not in this plan):** a later tessellation of
-  `Curved` and `Surfaced` faces has corners that aren't stored vertices, and a tolerance.
-  So the entry format and the offsets assume nothing about where corners come from: every
-  entry carries its own positions, the corner-to-coedge map may be null, and a per-entry
-  tolerance can join the staleness key. One cache can then hold both kinds of entry, and
-  the renderer never merges two caches.
-- **Why every corner of a straight-edged face maps to exactly one coedge:**
-  - With no curved edges, every T(f) corner is a stored vertex (`face_skeleton.h`).
-  - A face's loops visit no vertex twice. The builder rejects `RepeatedVertexInLoop` and
-    `VertexSharedBetweenLoops`.
-  - A face that somehow does would have duplicate projected points, which CDT rejects,
-    so the face would be `NoTess`.
-- **Storage:** entries live in pages of `util::RcBuffer`. Copying the cache shares the
-  pages, and any number of threads may read one copy.
-  - Copying writes only the pages' atomic reference counts (`rc_buffer.h`), with no
-    checksums. Copying is still not safe while the owner updates the cache, because the
-    owner rewrites the page handles. So copy on the owner's thread, as forgedcc does with
-    `PagedStore::share`, and hand the copy to readers. The header says so.
-  - An update never writes a shared page in place. It writes a page only when its handle
-    is `unique()`, and otherwise writes a new page. A render thread reading an older copy
-    is never disturbed.
+§13 records the consumer feedback behind this section, and §14 the review of it.
+
+- **`topo::TessCache<C>`** holds a per-face entry for some or all faces.
+- **Status, defined from data:**
+  - `Unbuilt`: the cache has no entry for the face. This is not `NoTess`.
+  - `NoTess`: `FaceTess::build` failed. A `TessStatus` reason comes with it, so a
+    viewport can report it:
+    - `BadLoops`: the loop walk failed. `gather_all` now also checks the return value
+      of `for_each_coedge`.
+    - `NoAxis`: degenerate; the face has no projection axis.
+    - `NotProjectable`: loops cross, touch or repeat a point. This is the CDT's status.
+    - `HoleOrientation`: the CDT's status.
+  - `Surfaced`: `.f.surface` is set.
+  - `Curved`: any edge of the face has `.e.curve` set (and `.f.surface` is not set).
+  - `Ok`: none of the above.
+  - Only `Ok` faces take part in UV and in flips. That is the gate, not
+    `face_proj_axis < 0`: a surfaced face can be planar-flagged and still carry
+    heightfield samples that leave its T(f) non-coplanar.
+- **Entry contents:**
+  - The gathered positions, in `FacePoints::gather_all` order: loop corners first, then
+    interior sample points. They are stored for every status, `NoTess` included, even
+    when gathering stopped part-way. FaceBvh's bad block is their box, and Spatial
+    draws loop segments from them.
+  - `loop_off` and `loop_end`: the per-loop offsets, and where the loop corners end and
+    the interior points begin.
+  - The triangles, as `uint32_t` indices local to the face (none for `NoTess`).
+  - The corner-to-coedge map, one entry per loop corner, from `FacePoints::owner`.
+    Interior points have no coedge, so they map to NONE. For `Ok` faces every loop corner
+    maps to exactly one coedge (below).
+  - W1b adds a per-face box and an area-weighted normal.
+- **Why each loop corner of an `Ok` face maps to exactly one coedge:**
+  - With no curved edge and no surface, every T(f) corner is a stored vertex
+    (`face_skeleton.h`), and there are no interior points.
+  - The builder rejects `RepeatedVertexInLoop` and `VertexSharedBetweenLoops`. A face
+    the editor leaves with a repeated vertex has duplicate projected points, which the CDT
+    rejects (`NotProjectable`).
+- **Addressing, not packing:**
+  - Each face's entry is addressed through a per-face table of (page, offset, corner
+    count, triangle count, loop count). Rebuilding one face rewrites its entry and its
+    table slot, never another face's. An entry that grows moves to free space.
+  - The shared cache stores no global prefix offsets: one face's new corner count would
+    shift every later face, and the update would cost O(total).
+  - `numbering()` builds `tri_off` and `corner_off` (prefix sums in face-row order) on
+    demand for consumers that want a packed layout, such as the render source's index
+    buffer. A consumer that keeps a numbering learns from `changed_since` which faces'
+    counts changed. A change of counts is reported like any other change.
+  - Compaction rewrites the pages and is a full rebuild: `changed_since` answers "all".
+- **Storage and threads:**
+  - Pages are `util::RcBuffer`, and so are the per-face table and status arrays, so a
+    copy is O(pages), not O(F).
+  - Copying writes only the pages' atomic reference counts (`rc_buffer.h`). The owner
+    rewrites page handles when it updates, so a copy must not race an update.
+  - **One thread owns a shared cache.** It runs every update and takes every copy, and
+    readers get the copies. In the editor that is the editor's thread. In dcc it is the
+    thread coredcc calls the block's slots from (Spatial, render source), which also
+    flushes the cache before it serves them.
+  - An update writes a page in place only when its handle is `unique()`, and otherwise
+    writes a new page. A reader holding an older copy is never disturbed. The review
+    confirmed this is race-free: `unique()` is an acquire load paired with the acq_rel
+    decrements.
 - **Staleness:**
-  - `tess_stamps(k)` is `bvh_stamps` moved to `face_tess.h` under its new name, since T(f)
-    reads exactly those columns. `FaceBvh` then uses it.
-  - No attribute column is in `tess_stamps`. An edit to `uv.L.coord` changes no
-    triangles, so a renderer re-uploads one attribute layer and no indices. To fill a
-    coedge-domain layer it reads the corner-to-coedge map, so rendering needs the map as
-    much as UV does.
-  - `current(k)` compares the stamps. This is the cheap "did anything change" check.
-  - `update(k, faces)` rebuilds the faces it is given and retakes the stamps. It has the
-    same contract as `FaceBvh::update`: a face left out stays as it was. It returns the
-    face rows it rebuilt.
-- **Finding changed faces without an editor (W1b):** the dcc Spatial and the renderers
-  read a held complex const-only, outside the editor, so nothing tells them which faces
-  changed. Refilling on any stamp change is not acceptable: on the daylit road a vertex
-  drag goes from 1.6 ms back to about 1.5 s.
+  - `tess_stamps(k)` is `bvh_stamps` moved to `face_tess.h` under its new name. It covers
+    every column T(f) and the corner-to-coedge map read. `FaceBvh` and
+    `dcc/complex_spatial.h`'s `spatial_stamps` use it.
+  - No attribute column is in `tess_stamps`. An edit to `uv.L.coord` changes no triangles,
+    so a renderer re-uploads one attribute layer and no indices. To fill a coedge-domain
+    layer it reads the corner-to-coedge map, so rendering needs the map as much as UV.
+  - `current(k)` compares the stamps: the cheap "did anything change" check.
+  - `update(k, faces)` rebuilds the faces it is given and retakes the stamps. Its
+    contract is `FaceBvh::update`'s: a face left out stays as it was.
+  - **Only real changes are reported.** After rebuilding a face, `update` compares the
+    new entry with the old one. If they are equal, the face keeps its generation and is
+    not reported. Editor row marks are coarse: an attribute write, or an undo that
+    restores rows, marks faces whose T(f) didn't change. `update` returns only the rows
+    whose entry changed.
+- **Changes without an editor (W1b):** a complex held outside an editor (a loaded
+  file, or a datapath reader) has no row marks.
   - `refresh(k)` finds the changed faces by itself. It compares a per-face key: the
-    surface `PoolRef`, `face_proj_axis`, the gathered loop points and offsets, and each
-    coedge's (edge << 1 | sense) with its edge entry's generation. This is Spatial's
-    scheme (`dcc/complex_spatial.h`, plan 2026-12-01-complex-spatial §2.3).
+    surface `PoolRef`, `face_proj_axis`, the gathered loop points and offsets, each
+    coedge's (edge << 1 | sense) with its edge entry's generation, **and the coedge rows**.
+    Spatial's key omits the rows. Without them, a face rebuilt over the same edges with
+    new coedge rows (deleted and re-made, a reused row, an undo that re-allocates) would
+    keep a stale corner-to-coedge map.
   - Edge flattening is cached per edge, keyed on the curve ref, `.e.range` and the end
-    vertex positions. Flattening, not the CDT, dominates the cost (1.49 s of 1.5 s).
-    - The end positions are needed: `Skeleton::flatten_edge` drops rounded points equal
-      to the ends (`face_skeleton.h`), so moving a vertex onto or off a flattening point
-      changes the interior points with no other key change.
-  - Every entry is dropped when `k.geom.version()` or `.g.skeleton_tol` changes, because
-    `PoolRef` keys go stale when a collect frees a slot that a later intern reuses.
-    Complex-spatial §7 proposes a collect counter on `PoolStore`, so that only collects
-    would drop entries.
-  - Each face carries the cache generation of its last rebuild.
-    `changed_since(generation)` lets a renderer re-upload only what changed:
-    - It reads and never consumes, so any number of readers can each keep their own
-      generation: the renderer (one per document), the dcc Spatial and UV.
-    - It lists rebuilt faces, new faces and deleted faces.
-    - "All" is an explicit answer, never an empty list. It is given after a drop, and
-      after an undo, a CSG or a bulk build, which leave no row marks, only the column
-      stamps. A reader can't mistake "no list was kept" for "nothing changed".
-- **One updater per shared cache:** `update(k, faces)` retakes the stamps, so afterwards
-  `current(k)` is true even for a face left out. With one client that is the client's own
-  contract. A shared cache has one owner that updates it: `EditTess` in the editor, or
-  the dcc block. Readers get const copies, so `update` is out of their reach. Otherwise
-  one reader's partial update would give the others a stale face with no warning, and the
-  renderer a wrong picture.
+    vertex positions. Flattening, not the CDT, dominates the cost (1.49 s of 1.5 s on the
+    daylit road). The end positions are needed: `Skeleton::flatten_edge` drops rounded
+    points equal to the ends, so moving a vertex onto or off a flattening point changes
+    the interior points with no other key change.
+  - `PoolRef` keys go stale when a collect frees a slot that a later intern reuses.
+    Today `k.geom.version()` moves on every intern miss, so dropping on it would make
+    every curve edit a full rebuild. **Prerequisite (W1b, litestl):** a collect counter
+    on `PoolStore`. Entries are dropped only when it or `.g.skeleton_tol` changes.
+  - `refresh` builds T(f) eagerly for every face it visits. Spatial today builds T(f)
+    lazily, on the first face query, so W1b measures the first fill as well as the
+    drag.
+- **`changed_since(generation)`:**
+  - Each face carries the cache generation of its last real change.
+  - It reads and never consumes, so each reader keeps its own generation: the renderer
+    (one per document), Spatial and UV.
+  - It lists changed faces, new faces and deleted faces.
+  - "All" is an explicit answer, never an empty list. It is given after any full
+    rebuild or drop:
+    - a collect or tolerance drop;
+    - a Global mark;
+    - the editor's `rebuild_if_used` (snapshot and barrier undo: CSG, compact);
+    - `invalidate` or `check_index_stamp`;
+    - an `update` that turns into a full build (`given_above`);
+    - compaction.
+  - An ordinary undo restores rows and marks them, so it gives an exact list, filtered
+    to the faces whose entries actually changed.
+- **One updater per shared cache:** a partial `update` leaves `current(k)` true even for
+  a face left out. A shared cache therefore has one owner, and that owner is its only
+  updater. Readers get const copies, so `update` is out of their reach.
 - **Clients:** a client cache may cover more faces than the solve needs. The API reads
-  only the faces in scope, and only ever reads a client's cache. If the cache is stale,
-  it uses a private cache instead.
-- **The overlay (D3):**
-  - `TessOverlay` is a view over a base cache. Each face reads through to the base until
-    the face is written. Writing clones that one face's entry into overlay-owned storage.
-    The base is never written.
-  - Flipped faces live only in the overlay and never reach the base cache, so the render
-    mesh of a straight-edged face is exactly T(f): the same triangles on every machine,
-    and the triangles UV quality is judged on (P3). The report records which faces were
-    cloned.
-  - The overlay is what the solver assembles from. T(f) is what is judged (P3).
-- **Flips:**
-  - Lawson flips on interior diagonals of planar faces only: triangle edges inside a
-    face, never loop edges.
-  - The test is cot α + cot β < −ε (P3).
-  - A flip needs a strictly convex quad in the face's plane.
+  only the faces in scope and never writes a client's cache. If the cache is stale, the
+  API uses a private one.
+- **Render layer (B3, not in this plan):**
+  - A later render tessellation of `Curved` and `Surfaced` faces is a separate layer in
+    the same cache, alongside T(f), never in its place. It has its own corners and a
+    tolerance in its key.
+  - Readers pick a layer. FaceBvh, Spatial and UV always read T(f). The renderer reads
+    the render layer where there is one, and T(f) elsewhere.
+- **The overlay (D3, built in W10):**
+  - `TessOverlay` holds a const copy of a base cache, so the owner can update the base
+    mid-solve without tearing the overlay's reads. Each face reads through to the base
+    until it is written. Writing clones that one face's entry into overlay-owned storage.
+  - Flipped faces live only in the overlay and never reach the base, so the render mesh
+    of an `Ok` face is exactly T(f): the same triangles on every machine, and the
+    triangles UV quality is judged on (P3). The report records which faces were cloned.
+  - The solver assembles from the overlay. T(f) is what is judged (P3).
+- **Flips (built in W10):**
+  - Lawson flips on interior diagonals of `Ok` faces only: triangle edges inside a face,
+    never loop edges.
+  - The test is cot α + cot β < −ε·(|cot α| + |cot β|), with ε = 2⁻⁴⁰. A relative ε is
+    needed because near-degenerate triangles have huge cotangents. P3's "< 0" is the
+    limit as ε goes to 0.
+  - A flip needs a strictly convex quad. That is tested exactly, with `orient2d` on the C
+    coordinates in the face's tessellation axis.
+  - Order: edges are seeded in triangle order and processed from a queue keyed by the
+    edge's (min, max) vertex persistent IDs. Ties break by persistent ID, never by corner
+    index, because corner order depends on loop heads, which §5.3's loop-head permutation
+    probe changes.
   - On a planar face the flips terminate. The pass count is still bounded and reported.
-  - Ties break by corner index.
   - Flips across faces are out of scope (OI-UV-4).
-- **Copies of T(f)** (OI-UV-5, decided): four exist today.
-  - **The dcc Spatial** (`FaceEntry::tess_pts`) goes. The dcc block owns one `TessCache`
-    and is its only updater, through W1b's `refresh(k)`. `complex_spatial.h` and the
-    render source read const copies of it (W1c).
-  - **`FaceBvh`** stops running `FaceTess` itself and builds its blocks from a
-    `TessCache` that its owner keeps current (W1c). Its blocks still hold their own
-    points, because queries read nothing else; what goes is the second triangulation. It
-    keeps what coredcc needs: per-tree bounds (an empty tree as min above max), the tree
-    count, and a cheap per-tree "bounds changed" signal.
-  - **`FrozenCaches`** (projected faces) and **`FaceGrid`** (faces spanning more than 64
-    cells) keep their own copies.
-- **Editor integration (W1c):** `EditTess` keeps a cache in step with the editor's row
-  marks, as `EditBvh` does today, and is that cache's only updater. `EditBvh` reads it.
+- **Copies of T(f)** (OI-UV-5, decided; the review's finding 8 settled how in dcc):
+  - **dcc:** the block owns an `Editor`, and all its writes go through it. So the block's
+    one cache is the editor's `EditTess`, flushed by the block on its owning thread.
+    Spatial (`complex_spatial.h`) and the render source read const copies of it.
+    `FaceEntry::tess_pts` goes. `refresh(k)` is for complexes held without an editor.
+  - **`FaceBvh`** stops running `FaceTess` and builds its blocks from a current
+    `TessCache` (W1c). Its blocks still hold their own points, because queries read
+    nothing else. What goes is the second triangulation.
+    - `EditBvh` reads `EditTess`'s cache.
+    - `FaceBvh::build(k)` without a cache stays, building a private one, for tests and
+      `same_as_fresh`.
+  - **For coredcc,** FaceBvh keeps per-tree bounds (an empty tree as min above max) and
+    the tree count. It also gains the per-tree "bounds changed" signal coredcc needs.
+    That signal doesn't exist yet: `TreeletUpdate` holds only counts (W1c adds it).
+  - **`FrozenCaches`** (projected faces) and **`FaceGrid`** (faces spanning more than
+    64 cells) keep their own copies.
+- **Editor integration (W1c):** `EditTess` keeps a cache in step with the editor and is
+  its only updater.
+  - It copies every `EditBvh` hook: the `restore` marks, the three `rebuild_if_used`
+    sites, `invalidate`/`check_index_stamp`, and Global marks.
+  - It flushes before `EditBvh` and hands FaceBvh the rows whose entries changed.
+  - `BvhUpdateOptions::given_above` exists so that FaceBvh doesn't triangulate the given
+    faces before it decides on a full build. With the cache doing the triangulation, that
+    reason goes, and W1c revisits the option.
 
 ### 4.4 Charts (D5, D7)
 
@@ -441,6 +493,8 @@
   - the faces given to the solve, or all live faces by default;
   - minus `Virtual` faces (tile seams, world box), always;
   - minus `Aperture` faces unless `include_apertures` is set;
+  - minus faces whose `TessCache` status isn't `Ok` (§4.3), which are excluded and
+    reported (§4.8);
   - minus excluded faces (§4.8).
 - **Chart edges:** an edge is internal to a chart if it has exactly two coedges, both on
   faces in scope, and isn't a seam. Edges with more coedges become seams for this solve
@@ -504,7 +558,7 @@ solvers read.
 
 1. **Charts.**
    - Union-find over the faces in scope, joining the two faces across every chart edge.
-   - Chart ids are numbered in order of first appearance, walking faces in index order.
+   - Chart ids are numbered in order of each chart's smallest face index.
 2. **Orientation.**
    - A breadth-first search over each chart gives each face a sign (§4.4).
    - A conflict marks the chart non-orientable.
@@ -522,6 +576,8 @@ solvers read.
      - **non-manifold vertices:** one class per fan.
    - **Islands from input UVs** (phase 1) use the same pass with a different join test:
      join two corners only where the faces on either side agree on the stored UV.
+     Agreement is bitwise on the stored float2, except that −0 equals +0. A NaN UV
+     never agrees, and is reported.
 4. **Triangles.**
    - Each T(f) triangle's corners map to UV vertices through corner → coedge → class.
    - The winding is reversed where the face's sign is −1.
@@ -534,8 +590,10 @@ solvers read.
    - UV vertices along seams and slits share a source position.
    - Each triangle gets its isometric 2-D frame from its 3-D edge lengths.
 6. **Boundary and topology.**
-   - A triangle edge used once in the chart is a boundary half-edge. Chaining them gives
-     the boundary loops. They are simple cycles, because non-manifold vertices were split
+   - A boundary edge is an undirected pair of UV vertices used by exactly one triangle in
+     the chart. It is undirected so that a one-edge seam with both ends inside the chart,
+     whose two sides map to the same pair, and non-orientable charts both count
+     correctly. Chaining boundary edges gives the boundary loops. They are simple cycles, because non-manifold vertices were split
      in step 3.
    - χ = V − E + F, counted over UV vertices, unique edges and triangles.
    - b is the number of boundary loops, and g = (2 − χ − b)/2 the number of handles.
@@ -562,8 +620,9 @@ solvers read.
 
 **Determinism.**
 - Union-find keeps the smallest index as a class's representative.
-- UV vertices are numbered in order of first appearance, walking faces in index order and
-  corners in loop order.
+- UV vertices are numbered within each chart, in order of first appearance, walking the
+  chart's faces in index order and corners in loop order. Charts take their CSR ranges in
+  chart-id order.
 - Charts share no corners, so they can be built in parallel with the same result for any
   thread count.
 
@@ -1152,42 +1211,63 @@ Phase 1:
       compile-fail cases, an encode/decode round trip over every byte, and names with dots
       and spaces.
 - **W1 `topo/tess_cache.h`:**
-  - Move `bvh_stamps` to `tess_stamps`, and rename its use in `dcc/complex_spatial.h`'s
-    `spatial_stamps`.
-  - `TessCache` with its statuses (`Unbuilt` apart from `NoTess`, with the reason), the
-    corner positions, `tri_off` and `corner_off`, and the map from corners to coedges
-    (null for curved faces), on RcBuffer pages.
-  - `update`, which returns the rows it rebuilt, and `TessOverlay` with copy-on-write
-    faces.
-  - In-face Lawson flips on planar faces (P3).
+  - Move `bvh_stamps` to `tess_stamps` in `face_tess.h`, and use it in `FaceBvh` and in
+    `dcc/complex_spatial.h`'s `spatial_stamps`.
+  - `FaceTess` reports a `TessStatus` (`BadLoops`, `NoAxis`, `NotProjectable`,
+    `HoleOrientation`). `gather_all` checks `for_each_coedge`'s return value.
+  - `TessCache` with the statuses defined from data, the gathered positions (for
+    `NoTess` too), `loop_off`/`loop_end`, local triangles, and the corner-to-coedge map
+    (NONE for interior points).
+    - Entries are addressed through a per-face table on RcBuffer pages, with
+      `numbering()` on demand.
+    - `current`, and `update`, which returns only the rows whose entries changed.
   - Tests:
-    - the overlay never writes the base;
-    - copies are shared across threads;
-    - an update after a copy leaves the copy's pages untouched;
-    - flips keep each face tiled (`tess_check.h`);
-    - staleness;
-    - results identical to `FaceTess`.
-- **W1b, shared-cache extras (not on UV's path, but scheduled: OI-UV-5 is decided):**
-  - `refresh(k)` with per-face keys and per-edge flattening, as in §4.3;
-  - `changed_since(generation)`;
-  - per-face box and area-weighted normal.
+    - results identical to `FaceTess` for every face of the existing fixtures, the
+      daylit road included (interior points, surfaced and curved faces);
+    - each `TessStatus` from a fixture that produces it;
+    - the coedge map for `Ok` faces against `FacePoints::owner`;
+    - copies are shared across threads, and an update after a copy leaves the copy's
+      pages untouched;
+    - an entry that grows moves and leaves its neighbours' entries byte-identical;
+    - `update` with unchanged faces reports nothing and keeps their generations;
+    - staleness.
+  - The overlay and flips move to W10, where the solver first needs them.
+- **W1b, shared-cache extras (scheduled: OI-UV-5 is decided):**
+  - Prerequisite (litestl): a collect counter on `PoolStore`.
+  - `refresh(k)` with per-face keys (coedge rows included) and per-edge flattening, as
+    in §4.3.
+  - `changed_since(generation)`, with "all" defined as in §4.3.
+  - A per-face box and an area-weighted normal.
   - Tests:
     - two readers with different generations get correct, independent answers;
     - new and deleted faces are listed;
-    - an undo, a CSG and a bulk build each answer an explicit "all";
+    - a face deleted and re-made over the same edges with new coedge rows is reported,
+      and its coedge map is new;
+    - every "all" trigger of §4.3 answers "all", and an ordinary undo answers an exact
+      list;
+    - a curve edit that interns a new curve doesn't drop the cache, while a collect that
+      reuses a slot does;
     - a vertex drag on the daylit road rebuilds only the faces Spatial rebuilds today,
-      within Spatial's time;
-    - a collect followed by an intern that reuses a slot drops every entry.
+      within Spatial's time; the first fill is measured too.
 - **W1c, one cache for its readers (OI-UV-5):**
-  - `EditTess` in the editor. `FaceBvh::build` and `update` take a current `TessCache`;
-    `EditBvh` reads `EditTess`'s.
-  - The dcc block owns a `TessCache` and refreshes it. `complex_spatial.h` drops
-    `FaceEntry::tess_pts` and its keyed refill, and reads the block's cache.
+  - `EditTess` in the editor, with every `EditBvh` hook (§4.3). It flushes before
+    `EditBvh`.
+  - `FaceBvh::build` and `update` take a current `TessCache`. `EditBvh` reads
+    `EditTess`'s cache and passes FaceBvh only the changed rows. `FaceBvh::build(k)`
+    without a cache stays, for tests and `same_as_fresh`. Revisit `given_above`.
+  - FaceBvh's per-tree "bounds changed" signal for coredcc: `Treelets::update` and the
+    top refit report the treelets whose bounds changed. A "tree" for coredcc is one
+    FaceBvh.
+  - dcc: the block flushes `EditTess` on its owning thread. `complex_spatial.h` drops
+    `FaceEntry::tess_pts` and its keyed refill, and reads const copies of the editor's
+    cache. Its loop-segment fallback for `NoTess` faces reads the stored positions and
+    `loop_off`.
   - Tests:
     - `FaceBvh` built from the cache is byte-identical (`same_as`) to one built as today;
     - the editor and Spatial random suites pass unchanged;
     - the daylit-road drag keeps Spatial's time;
-    - coredcc's per-tree bounds-changed signal still reports only the trees that moved.
+    - the bounds-changed signal reports exactly the trees whose bounds moved;
+    - an attribute-only edit and an undo of it rebuild no FaceBvh treelets.
 - **W2 `uv/layout.h` and `UvTestMesh`:**
   - Layout families, the name rules, enumeration and `propagation_rules`.
   - `build_complex<C>`.
@@ -1240,7 +1320,10 @@ Phase 3 (outline; v3 details it):
   - simplicial LDLᵀ with AMD ordering;
   - Eigen as its oracle;
   - the cross-compiler determinism hash test (P1).
-- **W10:** chart frames, triangle classes and policy, LSCM, Tutte.
+- **W10:** `TessOverlay` and in-face Lawson flips (§4.3), chart frames, triangle
+  classes and policy, LSCM, Tutte. Flip tests: the overlay never writes the base, flips
+  keep each face tiled (`tess_check.h`), and the loop-head permutation probe leaves the
+  flipped triangles unchanged.
 - **W11:** ABF++.
 - **W12:** ARAP, Tutte+SD, the flip guard, the T(f) guard rows.
 - **W13:** fallback chains, including charts of one face and of one triangle, and the
@@ -1258,6 +1341,16 @@ Phase 3 (outline; v3 details it):
   - a design doc (`docs/design/uv.md`) and a DEC entry.
 
 ## 10. Risks
+
+- **One shared tessellation cache (OI-UV-5)** puts the editor, FaceBvh, Spatial, the
+  renderer and UV on one structure. A bug in it would show up in all of them at once.
+  Mitigations:
+  - W1c's byte-identical `same_as` against today's FaceBvh;
+  - the editor and Spatial random suites;
+  - entries compared before being reported changed.
+
+  Without W1b's `PoolStore` collect counter, every curve edit would rebuild the whole
+  cache and make every renderer re-upload everything.
 
 - **Our own LDLᵀ (W9a)** is new numeric code on the output path. Mitigations:
   - Eigen as its oracle;
@@ -1357,3 +1450,33 @@ ubertopo-2, coredcc-3 and coredcc-a3.
 | coredcc-2 | Nothing; plans for the C2 renderer | Status that says whether triangles are usable as a stand-in; a null corner-to-coedge map for curved faces | §4.3 |
 | forge-planner (coredcc A3) | Nothing yet; A3 has no plan | Per-face corner offsets; `changed_since` for many readers, with new and deleted faces and an explicit "all"; one updater for a shared cache; attributes kept out of `tess_stamps`; room for B3 entries; confirmation that the render mesh is T(f) and that copies are safe | §4.3 `corner_off`, `changed_since`, one updater, stamps, B3 room, storage; OI-UV-5 |
 | coredcc-f4, coredcc-76 | Nothing; plans to read `FaceBvh` tree bounds through `AnyBvh` | Per-tree bounds, the tree count, and a cheap per-tree "bounds changed" signal kept whatever happens to `bvh_stamps` | OI-UV-5 |
+
+## 14. Review (fresh context, 2026-12-02, of §4.3, §4.4a and W1–W1c)
+
+A fresh-context agent reviewed the parts changed after §12, against the code. It made 18
+findings: 1 blocking, 11 important, 6 minor. All were accepted.
+
+| # | Finding | Change |
+|---|---|---|
+| 1 | Blocking: prefix offsets in face-row order shift every later face when one face changes, defeating per-face updates and page sharing | Entries addressed through a per-face table; no stored global offsets; `numbering()` on demand (§4.3) |
+| 2 | Surfaced faces with straight edges have interior points with no coedge, and can be planar-flagged yet non-coplanar | Statuses defined from data; NONE for interior points; `Ok` gates UV and flips |
+| 3 | `FaceTess` returns only a bool, and the stated `NoTess` reasons didn't match the code | `TessStatus` in `FaceTess` (W1); reasons corrected |
+| 4 | Spatial's key omits coedge rows, so a re-made face could keep a stale coedge map | Coedge rows in `refresh`'s key; W1b test |
+| 5 | Editor row marks are coarse, so attribute writes and undo would report unchanged faces | Entries compared before reporting; `update` returns only changed rows |
+| 6 | "All after undo, CSG, bulk build" was wrong for both `refresh` and the editor | "All" defined as after any full rebuild or drop; test rewritten |
+| 7 | Dropping on `geom.version()` makes every curve edit a full rebuild | `PoolStore` collect counter is a W1b prerequisite; risk added |
+| 8 | The dcc block would hold two caches (`EditTess` and a `refresh` cache) | dcc's cache is the editor's `EditTess`; `refresh` only without an editor |
+| 9 | FaceBvh's bad box and Spatial's fallback need positions and loop offsets the entry lacked | Positions stored for `NoTess`; `loop_off`/`loop_end` added |
+| 10 | The per-tree "bounds changed" signal doesn't exist | W1c builds it |
+| 11 | Render entries in place of T(f) would break FaceBvh, Spatial and UV | A separate render layer; T(f) readers always read T(f) |
+| 12 | The thread rules for a shared dcc cache were unspecified | One owning thread runs updates and takes copies; named for the editor and dcc |
+| 13 | Flips: ε undefined and absolute, convexity inexact, order unstated, ties by corner index | Relative ε, exact `orient2d`, a keyed queue, ties by persistent ID |
+| 14 | §4.4a numbering contradicted parallel CSR; directed boundary counting broke on seams and non-orientable charts; island equality undefined | Numbering per chart; undirected boundary edges; bitwise equality with ±0 and NaN rules |
+| 15 | Scope didn't exclude non-`Ok` faces | Added to §4.4's scope list |
+| 16 | W1c lacked `EditTess`'s hooks, the flush order, the no-cache overload and `given_above` | Listed in §4.3 and W1c; the overlay and flips moved to W10 |
+| 17 | The overlay could tear on base updates, and per-face arrays made copies O(F) | The overlay holds a const copy; the per-face arrays are paged too |
+| 18 | An eager cache loses Spatial's lazy T(f) | Stated; W1b measures the first fill |
+
+The review found these sound: the RcBuffer copy-on-write rule, `tess_stamps`' coverage,
+the builder's and CDT's rejection of repeated vertices, and §4.4a's union-find over
+corners for seams, slits, bow-ties and mixed fronts.
