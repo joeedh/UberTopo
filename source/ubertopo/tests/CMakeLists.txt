@@ -112,6 +112,23 @@ add_test(NAME check_pcurve_readers
 ut_test(test_edit_surfaces.cc ubertopo_topo)
 ut_test(test_road_terrain.cc ubertopo_topo)
 ut_test(test_edit_random.cc ubertopo_topo)
+ut_test(test_uv_layout.cc ubertopo_uv)
+# Compile checks built with the real flags, so they run under every compiler
+# (the -fsyntax-only ones above are skipped for clang-cl and MSVC): each snippet
+# is an object library left out of the default build, and its test builds it.
+# The tests run a build in this tree, so they run alone.
+function(ut_build_check name regex)
+  add_library(cf_${name} OBJECT EXCLUDE_FROM_ALL compile_fail/${name}.cc)
+  target_link_libraries(cf_${name} PRIVATE ${ARGN})
+  target_include_directories(cf_${name} PRIVATE ${PROJECT_SOURCE_DIR}/source)
+  add_test(NAME compile_${name} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target cf_${name})
+  set_tests_properties(compile_${name} PROPERTIES RUN_SERIAL TRUE)
+  if (NOT regex STREQUAL "")
+    set_tests_properties(compile_${name} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
+  endif()
+endfunction()
+ut_build_check(uv_role_control "" ubertopo_uv)
+ut_build_check(uv_role_domain "this role lives on another domain" ubertopo_uv)
 set_tests_properties(test_edit_random PROPERTIES LABELS long)
 set_tests_properties(test_topo_determinism PROPERTIES LABELS long)
 set_tests_properties(test_road_terrain PROPERTIES LABELS long)
