@@ -296,7 +296,8 @@
     caller's. The defaults:
     - `uv.L.coord` interpolates. That is already `float2`'s default policy, and edge splits
       already interpolate corners.
-    - Seams copy.
+    - Seams copy when an edge splits. A joined edge is a seam if any of its parts
+      was (an OR).
     - Pins are cleared on new corners. This needs an explicit rule.
     - Chart and page values copy.
 - **What a pin means:**
@@ -304,7 +305,9 @@
   - If its pinned coedges disagree on the target, the pin becomes a soft target at their
     mean, and the report lists the conflict.
   - A non-finite pin target is ignored and reported.
-- **Non-finite input UVs** are treated as unset. Metrics on the input report them.
+- **Unset UVs:** `uv.L.coord` defaults to "unset", the canonical quiet NaN
+  (`0x7FC00000` in both components). Any other non-finite input UV is a fault. Readers
+  treat a fault as unset, and metrics on the input report it.
 - **`UvTestMesh`** (`tests/support/uv_mesh.h`) is the in-memory test form:
   - positions, polygons with holes;
   - per layout: corner UVs, seam edges, pinned corners;
@@ -1348,14 +1351,15 @@ Phase 1:
       appended, so the caller's own rule for a column wins. Every role gets an explicit
       rule, so CSG (which reads only `split`) sees them too:
       - `coord`: `Split` and `Reverse` copy, `Interp` interpolates;
-      - `seam`: `Split` and `Merge` copy. A joined edge keeps the survivor's flag;
+      - `seam`: `Split` copies; `Merge` is an OR (see the owner's decision below,
+        built on `uv-w2b`);
       - `pin`: `Split`, `Merge` and `Reverse` copy, and `Interp` clears;
       - `chart` and `page`: `Split` and `Merge` copy.
-    - Reading: `LayoutView` treats a non-finite UV as unset and a missing seam or pin
+    - Reading: `LayoutView` treats a non-finite UV as not set and a missing seam or pin
       column as all false. `resolve_pin(view, coedges)` is the per-UV-vertex rule of §4.2
-      that W3a calls: `Hard` when the finite targets agree (as floats, so -0 = +0),
+      that W3a calls: `Hard` when the set targets agree (as floats, so -0 = +0),
       `Soft` at their mean (summed in double in the order given) when they don't, and a
-      count of pins ignored for non-finite targets.
+      count of pins ignored because their target is unset or a fault.
     - `UvTestMesh`:
       - positions are world `double`, converted to tile-local `C` through a
         `TileFrame`;
@@ -1392,6 +1396,51 @@ Phase 1:
         column), so a join never erases a chart boundary.
       - **CSG copies no coedge columns, so layouts don't survive a Boolean yet:**
         OI-UV-9, for phase 3.
+    - **The first two decisions, built 2026-12-03 on branch `uv-w2b`.** What the code
+      settled:
+      - **Unset:**
+        - `uv::CoordRole` shadows `default_value()` to return `unset_uv()`.
+          `kUnsetUvBits` is `0x7FC00000`. `is_unset_uv()` compares both components to
+          it bit for bit.
+        - `uv_state()` (and `LayoutView::uv_state(c)`) returns `UvState::Set`,
+          `Unset` or `Fault`. `has_uv()` and `finite_uv()` stay: they mean `Set`.
+        - `PinState` follows `UvState`: `Unpinned`, `Pinned`, `Unset` and `Fault`.
+          `NonFinite` is gone.
+      - **Corners the editor makes, checked per path in `test_uv_layout_edit`:**
+        - Unset: `make_face` (all its corners), `add_hole` (the hole loop), a closed
+          `imprint` (the hole loop and the island face), and an open `imprint` at its
+          inner vertices.
+        - Copied from the parent's corner at the same vertex: the ends of an open
+          `imprint`, and every new corner of `split_face` and `connect_loops`. Their
+          chords end at existing vertices. So the list above was wrong to name
+          `connect_loops`: it makes no corner without a source.
+        - No editor path wrote a zeroed value, so no fix was needed.
+      - **Interpolation needs no custom coord mix.** litestl's `Interpolate` turns
+        every arithmetic NaN result into `0x7FC00000`, one component at a time
+        (`attr/value_ops.h`). Interpolating from an unset corner, or from a pair of
+        NaNs with any payloads, therefore gives exactly `unset_uv()`, even at weight 0.
+        The results that are not unset:
+        - an infinity stays a fault, `(inf, y)`;
+        - a pair that is NaN in only one component gives a fault;
+        - `Split` and `Reverse` copy, so a moved corner keeps its payload.
+      - **The seam OR runs in the editor** (`topo/edit/propagate.h`). litestl's
+        `BoolColumn` has no `Custom` mix, and litestl needed no change:
+        - `ColumnRule` gained `custom`, a `CustomMixFn`.
+        - When an event's policy is `Custom` and `custom` is set, the editor leaves
+          the column out of the group mix and then runs the function on it. Its
+          sources still hold their old values at that point.
+        - The seam rule is `Merge = Custom` with an OR over the sources, so it covers
+          `join_edge` and the edge fusing of `weld`.
+        - CSG reads only `split`, which still copies, and doesn't run `custom`.
+      - **`UvTestMesh`:** an empty UV list means all unset. `layout()` fills
+        `unset_uv()` instead of (0, 0).
+      - **Compatibility:** `AttrGroup::ensure` compares defaults by bytes. A coord
+        column made before this change (default (0, 0)) now conflicts, and
+        `create_layout` refuses it. No stored data holds one yet.
+      - **Tests:** `test_uv_layout` is split in two, because the new tests took it past
+        40 KB:
+        - `test_uv_layout_edit` holds the editor tests;
+        - `tests/support/uv_layout_check.h` holds the helpers both files share.
 - **W3a `uv/chart/` for phase 1:**
   - `ChartSet` (§4.4a), from seams and from islands. No cuts yet.
   - Tests on hand-built charts, one per step of §4.4a:
