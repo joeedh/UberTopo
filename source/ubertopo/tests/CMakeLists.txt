@@ -132,6 +132,7 @@ target_link_libraries(ut_uv_cases PUBLIC ubertopo_uv detmath)
 target_include_directories(ut_uv_cases PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
 ut_test(test_uv_cases.cc ut_uv_cases)
 add_test(NAME test_uv_cases_long COMMAND test_uv_cases --long)
+ut_test(test_uvlab_methods.cc ut_uv_cases)
 # Compile checks built with the real flags, so they run under every compiler
 # (the -fsyntax-only ones above are skipped for clang-cl and MSVC): each snippet
 # is an object library left out of the default build, and its test builds it.
