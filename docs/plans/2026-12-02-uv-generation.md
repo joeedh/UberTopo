@@ -1235,6 +1235,44 @@ Phase 1:
     - `update` with unchanged faces reports nothing and keeps their generations;
     - staleness.
   - The overlay and flips move to W10, where the solver first needs them.
+  - **Built 2026-12-02 on branch `uv-w1`** (`topo/tess_cache.h`, `.cc`; tests
+    `test_tess_cache`, and `test_tess_cache_road`, labelled long). What the code settled
+    or changed:
+    - `FaceTess::build` returns `TessStatus` instead of a bool, and every caller compares
+      it with `Ok`. `FaceTess::status()` repeats it.
+    - A failed loop walk stops gathering, and `off` closes the loop it was in, so the
+      loop offsets cover every gathered point. `FacePoints::gather(k, f)`, without a
+      skeleton, now also returns false on a broken walk.
+    - Storage is one pool of 64 KiB byte pages; an entry over 64 KiB gets a page of its
+      own. An entry is laid out as positions, triangles, coedges, then `loop_off`. The
+      per-face table is `TessSlot` (32 bytes: page, offset, the three counts, status,
+      reason and generation) in pages of 512, so the "status arrays" of §4.3 are the
+      table itself.
+    - An entry that is no bigger than before is rewritten where it is. A bigger one is
+      appended to the last page, and its old place becomes a hole.
+    - Compaction repacks the entries in row order without re-triangulating. `update`
+      runs it once the holes exceed the live bytes and 256 KiB. It moves the cache
+      generation and sets `rebuilt_at()`, which W1b's `changed_since` reads to answer
+      "all". `TessUpdate::compacted` flags it, while `changed` stays the exact list of
+      changed contents.
+    - `update` on a cache that was never built builds it (`full`), where FaceBvh
+      refuses.
+    - The cache generation moves only when an entry changes.
+    - The corner-to-coedge map is stored for every status. On a `Curved` face a
+      flattening point maps to its edge's coedge, so several corners share one.
+      Consumers that asked for no map on curved faces (§13, coredcc-2) gate on the
+      status instead.
+    - The builder refuses `HoleOrientation`, `NoAxis` and `BadLoops` faces, so their
+      tests write the columns by hand. `NotProjectable` comes from a pentagram, which the
+      builder accepts.
+    - Every face of the daylit road is `Surfaced`, because the road's faces carry its
+      surface. All of them have curved edges, so `Curved` is tested on the strip fixture
+      and on a terrain-sheet face whose surface was cleared.
+    - Measured on the daylit road (clang-cl Release, 4 bands; 1897 faces, 259 488
+      corners, 383 431 triangles, 11.9 MB in 193 pages): `build` 1.74 s, the same as
+      `FaceBvh::build`. An `update` given every row with nothing changed takes as long,
+      because it re-triangulates every row before comparing; that is W1b's `refresh`
+      problem. An update of the 4 faces at a moved vertex takes 3 ms.
 - **W1b, shared-cache extras (scheduled: OI-UV-5 is decided):**
   - Prerequisite (litestl): a collect counter on `PoolStore`.
   - `refresh(k)` with per-face keys (coedge rows included) and per-edge flattening, as
