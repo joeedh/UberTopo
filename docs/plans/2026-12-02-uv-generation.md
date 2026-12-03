@@ -1606,7 +1606,9 @@ Phase 1:
         if they fold back over each other.
       - **Touches count against injectivity,** but separately from crossings. A chart
         is `injective` if it has no flipped, zero-UV, unset, faulty or non-finite
-        triangle and no crossing or touching segment pair.
+        triangle and no crossing or touching segment pair. **The owner confirmed (2026-12-03)
+        that touches between charts also count against injectivity:** packed UVs that
+        touch bleed when textured.
       - **Contain:** between charts, a chart wholly inside another is found by an exact
         even-odd test of one of its vertices. Boundary tests alone miss it.
       - Candidate pairs come from a uniform grid, each pair tested once in the first
