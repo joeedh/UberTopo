@@ -98,6 +98,11 @@ add_library(ubertopo_uv STATIC uv/layout.cc uv/chart/chart_set.cc uv/metrics/tri
             uv/metrics/metrics.cc)
 target_link_libraries(ubertopo_uv PUBLIC ubertopo_topo)
 
+# uv/debug/: the debug renders (§6): rasterizer, colour maps, views. Kept out of
+# ubertopo_uv so the core doesn't carry them; uvlab and the tests link it.
+add_library(ubertopo_uv_debug STATIC uv/debug/image.cc uv/debug/raster.cc uv/debug/colormap.cc)
+target_link_libraries(ubertopo_uv_debug PUBLIC ubertopo_uv)
+
 # dcc/: Editor transactions as coredcc commands (plan 2026-11-29-delegated-undo).
 if (UBERTOPO_COREDCC)
   add_library(ubertopo_dcc INTERFACE)
