@@ -1,0 +1,220 @@
+# uvlab: the UV runner
+
+`ut_uvlab` runs UV methods over the pathological cases and the local .blend meshes, and
+writes a static HTML report for people to read. It is plan 2026-12-02-uv-generation §6.4,
+work item W6. It is a tool, not a ctest: tests assert on metrics, and uvlab shows them.
+
+## Building and running
+
+```
+node source/litestl/configureEnv.mjs ninja -C build/clang-cl-rel -j8 ut_uvlab
+build/clang-cl-rel/source/ubertopo/tests/ut_uvlab.exe --out=OUT [options]
+```
+
+Open `OUT/index.html` in a browser.
+
+Common runs:
+
+- Every generated case, both baselines, double coordinates (phase 1's report):
+  `ut_uvlab --out=OUT` (about 30 s and 31 MB for 400 runs).
+- Some cases in every coordinate type: `ut_uvlab --out=OUT --cases=S1,P,T3 --coords=all`.
+- One method, every view: `ut_uvlab --out=OUT --cases=D --methods=planar --views=all`.
+- The local .blend meshes:
+  `ut_uvlab --out=OUT --cases=blend --blend-dir=C:/dev/uv-blend-meshes`.
+- What exists: `ut_uvlab --list`.
+
+## Options
+
+| Option | Meaning | Default |
+|---|---|---|
+| `--out=DIR` | output directory (created) | required |
+| `--cases=LIST` | case ids (`G1`), groups (`G`), `all` (every generated case), `blend` (every mesh in the manifest) or `blend:<id>` | `all` |
+| `--methods=LIST` | method names | `reference,planar` |
+| `--coords=LIST` | `double`, `float`, `lattice` or `all` | `double` |
+| `--sweep=S` | `default`, `heavy` or `all`: which case points run | `default` |
+| `--views=LIST` | `default`, `all`, or view names | checker, flags, charts, overlap, angle, area, stretch_l2 |
+| `--size=N` | image size in pixels, 32 to 1024 | 256 |
+| `--blend-dir=DIR` | the converted .blend meshes | `UBERTOPO_BLEND_DIR` |
+| `--timing` | also write `timing.json` | off |
+| `--quiet` | no progress lines | off |
+| `--list` | list the cases, methods and views, then exit | |
+
+Options take `--x=v` or `--x v`. A case that doesn't apply to a coordinate type is skipped
+for that type. The exit code is 0, 1 if any run had an error, and 2 for bad arguments.
+
+## What one run does
+
+For each selected case × point × coordinate type × layout × method:
+
+1. Build the case's `UvTestMesh` into a complex, then its `TessCache`. A .blend mesh drops
+   the faces the builder refuses, and the report says how many.
+2. Build the `ChartSet` in the method's chart mode: islands for `reference`, seam charts
+   for `planar`.
+3. Run the method through `uv::run_method`.
+4. Measure the result with `uv::measure`. Overlaps between charts count only for packed
+   output (`MethodTraits::packed`).
+5. Render the views (`uv/debug/views.h`) as compressed PNGs.
+6. Write `metrics.json` and `report.html`.
+
+## Output
+
+```
+OUT/index.html       the contact sheet
+OUT/summary.json     every run, for machines ("uvlab-summary-1")
+OUT/timing.json      wall times (only with --timing)
+OUT/runs/<case>-p<point>[-s<seed>]-<coord>-L<layout>-<method>/
+    metrics.json     everything measured ("uvlab-run-1")
+    report.html      the run's page
+    <view>.png       the rendered views
+```
+
+A .blend run's directory is `blend-<id>-<coord>-L<layout>-<method>`.
+
+- **Self-contained.** Inline CSS, no scripts, relative links only. The directory can be
+  zipped or published as it is.
+- **Deterministic.** Every file except `timing.json` is a function of the options and the
+  code, so running again gives the same bytes. The options line in `index.html` leaves out
+  the output path for this reason. `test_uvlab_output` checks it.
+
+### The contact sheet (`index.html`)
+
+- A summary table per group and method: runs, ok, refused, no input, failed, errors, runs
+  with flips, runs with overlaps, and runs with every chart injective.
+- A table per group, with one row per case, point, coordinate type and layout. Per method
+  it shows:
+  - two thumbnails (checker and flags), which link to the run's report;
+  - the status;
+  - injective charts / charts;
+  - flipped triangles;
+  - overlapping boundary pairs (hover for the kinds; "+" means the count is a lower
+    bound, see below);
+  - the area-weighted p95 of the angle distortion log2(σ1/|σ2|) and of |log2(σ1σ2)|;
+  - Sander's global L2 stretch.
+- **Red** marks a refusal, a failure, a flip or an overlap. "No input" is grey: the
+  layout has no UVs for `reference` to measure, which is the usual state of a generated
+  case.
+- The **expected** column is empty until phase 2 (W8) fills it.
+
+### A run's page (`report.html`)
+
+- The case, its coordinate type, the layout, the mesh's counts, the method and its
+  status.
+- The views, with a legend.
+- The triangle counts and every metric's statistics: mean, p50, p95, p99, max, the
+  fractions above the three provisional thresholds, and how many triangles have a value.
+- Stretch, texel density, pins, seams and overlaps.
+- For `planar` against input UVs, the RMS distance after the best similarity
+  (`compare_to_reference`).
+- A table of the first 200 charts, and the excluded faces.
+
+## Methods (`uv/param/method.h`)
+
+A method gets the complex, the layout name and the `ChartSet`, and fills one UV per UV
+vertex and one outcome per chart (Ok, Refused with a reason, or Failed). `run_method`
+sizes the output (every UV unset, every chart Ok) and times `Method::run`. Then it
+enforces the contract:
+
+- an Ok chart with a non-finite UV becomes Failed ("non-finite output");
+- a method that resizes its output fails every chart;
+- the run is Failed if any chart failed, else Refused if any was refused or the method
+  set `no_input`, else Ok.
+
+`MethodTraits` gives the chart mode and whether the output is packed. W8 onward adds
+solvers as further `Method`s. `baseline_methods()` lists the two baselines.
+
+### `reference`
+
+- The layout's input UVs, measured per island, copied bit for bit (`gather_uvs`).
+- A chart with an unset or faulty input UV is Refused, and keeps what was gathered, so
+  the metrics flag exactly those triangles.
+- A layout with no set UV at all is Refused with `no_input`.
+- The output is the stored layout, so it counts as packed: overlaps between islands
+  count.
+
+### `planar`
+
+Each seam chart is projected along its area-weighted normal, in double, and stored as
+float.
+
+- **The normal.** n is the sum of (p1 − p0) × (p2 − p0) over the chart's judge
+  triangles, on the centred positions.
+- **Refusals.**
+  - A chart whose summed |cross| is 0 is refused: "chart has no area".
+  - A chart with |n| ≤ 2⁻⁴⁰ of that sum is refused: "area-weighted normal vanishes".
+    Closed charts, such as a tube or a torus, end up here.
+- **The basis** (`planar_basis`). With N = n/|n|:
+  - take the world axis a along which |N| is smallest (ties go to the lower axis);
+  - e1 = normalize(a − (a·N)N), and e2 = N × e1.
+  - The frame is right-handed, so front-facing triangles get positive UV area. For
+    N = +z, e1 = +x and e2 = +y.
+- **The UVs.** u = (p·e1, p·e2), where p is the vertex's offset from the chart's centre.
+  Every chart's centre maps to the UV origin.
+- **Unpacked.** Charts are not packed, so they overlap one another at the origin. For
+  this method only overlaps within a chart count.
+- **Exact or folded.** The projection is exact (an isometry) on a planar chart. A curved
+  chart folds where it turns more than 90° from its mean normal. Because one tangent
+  direction always keeps its length, angle and area distortion are equal for `planar`.
+
+## The .blend meshes (OI-UV-1)
+
+The owner's models are private and UberTopo is public. The converted meshes stay outside
+every repository, and nothing from them is committed.
+
+- **Converting.**
+  `node tools/uv/blend_convert.mjs --out C:/dev/uv-blend-meshes`
+  - It reads `corpus.txt` in that directory: one mesh per line, as id, file (relative
+    to the corpus, default `C:/blender/characters`) and mesh name, separated by tabs.
+  - For each mesh it runs `blendex export mesh FILE MESH --buffer <id>.bin --compact`.
+  - It writes `manifest.json`, with blendex's counts, the layouts with their pin and
+    non-finite counts, and the seams.
+  - It refuses to write inside a git work tree.
+- **Reading.** `tests/support/blend_mesh.h` reads the JSON and its buffer with
+  `tests/support/json.h`, into a `UvTestMesh`:
+  - positions are mesh-local, widened to double;
+  - each UV map becomes a layout, with pins from `.pn.<map>`;
+  - `uv_seam` gives every layout's seams.
+- **What the reader drops.** These faces are dropped and counted, because the builder
+  refuses them:
+  - faces with fewer than 3 corners;
+  - faces that use a vertex twice;
+  - faces with a non-finite position;
+  - faces with two corners at one position.
+  `build_blend_complex` then drops the faces the builder refuses (`DegenerateLoop`,
+  `NotProjectable` and the like) and builds again.
+- **The source.** uvlab reads the meshes as the `blend` source, from `--blend-dir` or
+  `UBERTOPO_BLEND_DIR`. When neither is set, the index says so and no blend case runs.
+- **The test.** `test_blend_mesh` checks every manifest entry's counts and builds the
+  46-face Nami mesh. It is skipped (exit 77) when `UBERTOPO_BLEND_DIR` is unset.
+- **Sharing reports.** A report of blend cases shows private models, so keep it apart
+  from the generated cases' report, and don't publish it without asking the owner.
+
+## Overlap counts on stacked layouts
+
+Some real layouts map thousands of faces onto one square: Ace's `ArmSymbolMap` maps
+about 10 600 quads onto one 0.1 × 0.1 tile. Every pair of their boundary segments
+touches, so the hits grow quadratically.
+
+`OverlapOptions::max_hits_per_chunk` (8192) stops a chunk of grid cells at that many
+hits. When that happens:
+
+- `truncated_chunks` is set, and the overlap counts are lower bounds;
+- containment isn't tested;
+- uvlab writes "+" after the overlap count.
+
+The cap is per chunk, so the report still doesn't depend on the thread count.
+
+## Tests
+
+| Test | What it checks |
+|---|---|
+| `test_uvlab_methods` | The contract on eight cases for both baselines; `run_method`'s repairs; `reference` bit for bit (−0 and a subnormal included), no input, and unset corners; `planar` exact on a tilted plane, folding on ¾ of a cylinder, refusing a closed tube; the basis |
+| `test_uvlab_output` | Two runs give the same bytes in every file; the pages are self-contained; every PNG decodes, checked with a small inflater; argument parsing |
+| `test_uv_json` | The JSON reader and writer |
+| `test_blend_mesh` | The reader against the manifest, and Nami building in double and float (skipped without `UBERTOPO_BLEND_DIR`) |
+| `test_uv_overlap` | Includes the hit cap on stacked charts |
+
+## Not built yet
+
+- 3-D views and the Blender export (§6.3 makes these tooling; W7).
+- The expected column (W8).
+- Packing, so `planar`'s charts all sit at the origin (W16).

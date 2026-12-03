@@ -1867,6 +1867,68 @@ Phase 1:
     - `reference`, the input UVs, measured per island;
     - `planar`, a projection along each seam chart's area-weighted normal.
   - **Phase 1 ends** with a report of every case under both baselines.
+  - **Built 2026-12-03 on branch `uv-w6`.** How to run it is in `docs/uvlab.md`.
+    - **Code:**
+      - `uv/param/method.h`, `.cc`: the method interface (`Method`, `MethodTraits`,
+        `MethodInput`, `MethodOutput`, `run_method`).
+      - `uv/param/baseline.h`, `.cc`: `reference` and `planar`.
+      - `uv/debug/deflate.h`, `.cc`: compressed PNGs (fixed Huffman), since litestl's
+        writer stores deflate blocks uncompressed.
+      - `tests/uvlab/`: the runner, as the library `ut_uvlab_lib` and the executable
+        `ut_uvlab`. It is a directory rather than §6.4's single `tests/uvlab.cc`.
+      - `tests/support/json.h`: a small JSON reader and writer.
+      - `tests/support/blend_mesh.h`: the OI-UV-1 reader.
+      - `tools/uv/blend_convert.mjs`: converts the corpus with blendex.
+    - **Tests:** `test_uvlab_methods`, `test_uvlab_output` (byte-identical reruns, PNGs
+      decoded), `test_uv_json`, `test_blend_mesh` (skipped without
+      `UBERTOPO_BLEND_DIR`), and a stacked-charts case in `test_uv_overlap`.
+    - **Changed in W3's overlap test.** `OverlapOptions::max_hits_per_chunk` (8192)
+      bounds the hits. A layout that stacks thousands of quads on one tile (Ace's
+      `ArmSymbolMap`) made the hits grow quadratically and ran out of memory. When the cap
+      is reached:
+      - `OverlapReport::truncated_chunks` and `LayoutMetrics::overlap_truncated` are
+        set;
+      - the counts are lower bounds;
+      - containment isn't tested.
+
+      `LayoutMetrics` also gained `segment_hits`.
+    - **The phase-1 report.** Every generated case, default sweep, double, both
+      baselines: 200 rows and 400 runs in 29 s, with no errors.
+      - `reference`: 176 of the 200 runs are "no input", because most generated cases
+        carry no UVs.
+        - P: 4 runs flip and 5 overlap, as the cases intend. P4 is mirrored (32 of 32
+          triangles flipped), P1/P3/P6 carry folded or conflicting UVs, and P7 has unset
+          corners (4 of 5 charts refused).
+        - K7 stacks its input on a line (overlaps).
+      - `planar`:
+        - **Exact** on every S1, F1 and P2 run: angle and area p95 are 0 to 10⁻⁷, L2
+          stretch is 1.
+        - **Refuses** 19 runs whose seam chart is closed or balanced ("area-weighted
+          normal vanishes"): T1 (2), T2 (3), T7 (2), S2 (2), C2, C3 (2), C4 (5), Z1 (2).
+        - **Folds** where a chart turns away from its normal: D2 flips 50–70 %, C2 and C3
+          about half, T6.
+        - **Self-overlaps** without flips on S3 (a cut frustum) and D5 (the coil: 168 790
+          touching pairs at 100 turns).
+        - **G2** (slivers of 10⁻⁸ to 10⁻¹²) touches itself: the sliver collapses in
+          float.
+    - **The .blend report:** 7 meshes, 12 layouts, all three coordinate types, 72 runs in
+      12 s, with no errors.
+      - `reference` is injective on Nami's `UVTex` and HHHead.
+      - Toon's `UVMap` has two islands mirrored as a whole (2095 of 5422 triangles
+        flipped).
+      - Toon's `ContourUVS`/`TintUVS` and Ace's `ArmSymbolMap` stack thousands of
+        islands on a few tiles (truncated overlap counts).
+      - `planar` flips on every mesh, as expected for curved charts.
+    - **Not built:**
+      - 3-D views and the Blender export (W7);
+      - the expected column (W8);
+      - packing, so planar's charts all sit at the origin (W16).
+    - **Open questions for the owner:**
+      - Should a wholly mirrored island (Toon) count as flipped, or should
+        `reference` measure each island in its own orientation?
+      - Should the builder report a face with two corners at one position as
+        `DegenerateLoop`? Today it reports `InternalError` on the edge (see
+        docs/debugging.md), so the reader drops such faces itself (8 of Nami's 46).
 
 Phase 2:
 

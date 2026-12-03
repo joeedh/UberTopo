@@ -1336,3 +1336,43 @@ Entry format:
   that comes out is unspecified (here it was the order given).
 - **Fix / technique:** return `a < b ? -1 : a > b ? 1 : 0` (or `a - b` where it can't
   overflow). `litestl/documentation/containers.md` says so; the compiler doesn't.
+
+## A .blend mesh fails to build with InternalError, keyed by an edge
+
+- **Symptom:** uvlab reported "the build failed; builder: InternalError" for three of
+  the seven converted .blend meshes (Nami, MakeHuman, Toon). `build_blend_complex`
+  couldn't drop the offending faces, because the key was an edge, not a polygon.
+- **Cause:** a face with two corners at the same position, but different Blender
+  points. The edge between them has zero length, so `coedge_half_plane` finds no point
+  off the edge's axis and `radial_order` fails. The builder reports that as
+  `InternalError` on the edge (`topo/builder.cc`, step 5), not as `DegenerateLoop` on the
+  face. Nami has 8 such faces out of 46.
+- **Fix / technique:** the reader (`tests/support/blend_mesh.h`) drops faces with two
+  corners at one position and counts them in `ReadReport::coincident_faces`. To find
+  such a case, print the face's positions and the coedge's axis where the half-plane
+  fails: the two axis points come out identical. Open question for the builder: it
+  could report the face as `DegenerateLoop`.
+
+## The UV overlap test runs out of memory on stacked charts
+
+- **Symptom:** uvlab aborted with "allocation error of size 3521751180 (Vector data)"
+  while measuring Ace's `ArmSymbolMap` layout.
+- **Cause:** that layout maps about 10 600 faces onto the same 0.1 × 0.1 square, so
+  every pair of their boundary segments touches. The hits grow quadratically (about
+  2 × 10⁸ in one grid cell), and `find_overlaps` stored all of them.
+- **Fix / technique:** `OverlapOptions::max_hits_per_chunk` (8192) caps the hits per
+  chunk of grid cells. A chunk that reaches the cap stops testing, and
+  `OverlapReport::truncated_chunks` counts such chunks. The counts are then lower bounds,
+  and containment isn't tested. The cap is per chunk, so the report still doesn't depend
+  on the thread count. uvlab shows "+" after a truncated overlap count. To locate the
+  dense cell, print the cell and its segment count when a chunk's hits pass a
+  threshold.
+
+## A litestl Vector appended from itself reads freed memory
+
+- **Symptom:** a test's small inflater crashed (segmentation fault, no output) while
+  copying an LZ77 match with `out.append(out[from + i])`.
+- **Cause:** `append` takes `const T &`. When the append has to grow the buffer, the
+  reference into the old buffer dangles before the value is copied.
+- **Fix / technique:** copy to a local first: `const uint8_t v = out[i]; out.append(v);`.
+  The same goes for any `append` or `insert` whose argument refers into the same vector.
