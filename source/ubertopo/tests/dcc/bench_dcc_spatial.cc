@@ -8,6 +8,10 @@
 #include "../gen/daylit_road_place.h"
 #include "dcc_test_access.h"
 
+#include "coredcc/draw/view.h"
+#include "coredcc/scene/pick.h"
+
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 
@@ -15,6 +19,7 @@ using namespace ubertopo;
 namespace cd = coredcc;
 namespace dr = ubertopo::test::gen::dr;
 using C = double;
+using double3 = litestl::math::double3;
 
 namespace {
 
@@ -202,6 +207,86 @@ int main()
       sp.closestElements(q, s);
     }
     printf("nearest %s, unbounded radius: %.3f ms per query\n", names[d], 1e3 * clk.lap() / kQueries);
+  }
+
+  /* picks (plan 2026-12-02-complex-pick §3): a view from above; the first
+   * pick after a refill, which fills T(f); picks over the road's middle and
+   * over the terrain alone; and culled against unculled sinks */
+  {
+    const double3 c((box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2);
+    const double size = std::max(box.max[0] - box.min[0], box.max[1] - box.min[1]);
+    cd::View v;
+    v.viewport[2] = 800;
+    v.viewport[3] = 600;
+    v.depthRange = cd::DepthRange::ZeroToOne;
+    v.view = litestl::math::lookAt(double3(c[0], c[1], box.max[2] + size), c, double3(0, 1, 0));
+    v.proj = litestl::math::perspective(1.0, 800.0 / 600.0, size * 1e-3, size * 10, v.depthRange, false);
+    cd::ViewMath view;
+    if (!view.set(v).ok()) {
+      fprintf(stderr, "view failed\n");
+      return 1;
+    }
+    cd::mat4d w;
+    w.identity();
+    cd::PickOptions o;
+    o.radius = 4;
+    inv.invalidate(0);
+    (void)sp.localBounds();
+    clk.lap();
+    {
+      const cd::PickCursor cur(view, 400, 300, o);
+      const cd::PickQuery q(cur, w);
+      cd::PickSink s(q);
+      sp.pick(q, s);
+    }
+    printf("first pick after a refill (fills T(f)): %.3f ms\n", 1e3 * clk.lap());
+    constexpr int kPicks = 100;
+    const double xs[2] = {400, 150}, ys[2] = {300, 50}; /* the terrain spans about x 126-674, y 26-574 */
+    const char *where[2] = {"the middle (road)", "a corner (terrain)"};
+    for (int i = 0; i < 2; i++) {
+      size_t kept = 0;
+      clk.lap();
+      for (int n = 0; n < kPicks; n++) {
+        const cd::PickCursor cur(view, xs[i] + n % 10, ys[i] + n / 10, o);
+        const cd::PickQuery q(cur, w);
+        cd::PickSink s(q);
+        sp.pick(q, s);
+        kept += s.kept().size();
+      }
+      printf("pick over %s, cache warm: %.3f ms (%.1f kept)\n", where[i], 1e3 * clk.lap() / kPicks,
+             double(kept) / kPicks);
+    }
+    /* culling against no culling, on a grid of cursors */
+    int same = 0, with_hits = 0, total = 0;
+    double t_all = 0;
+    cd::PickOptions wide;
+    wide.radius = 6;
+    for (int gy = 0; gy < 6; gy++) {
+      for (int gx = 0; gx < 8; gx++) {
+        const cd::PickCursor cur(view, 50 + 100 * gx, 50 + 100 * gy, wide);
+        const cd::PickQuery q(cur, w);
+        cd::PickSink a(q), all(q);
+        dcc::spatial_detail::pick(b, q, a, true);
+        clk.lap();
+        dcc::spatial_detail::pick(b, q, all, false);
+        t_all += clk.lap();
+        bool eq = a.kept().size() == all.kept().size();
+        for (int i = 0; eq && i < a.kept().size(); i++) {
+          const cd::PickHit &x = a.kept()[i].hit, &y = all.kept()[i].hit;
+          eq = x.domain == y.domain && x.element == y.element && x.distance == y.distance &&
+               x.viewDistance == y.viewDistance;
+        }
+        same += eq;
+        with_hits += a.kept().size() > 0;
+        total++;
+      }
+    }
+    printf("culled == unculled: %d of %d cursors (%d with hits); an unculled pick: %.3f ms\n", same, total, with_hits,
+           1e3 * t_all / total);
+    if (same != total) {
+      fprintf(stderr, "culling changed what the sink keeps\n");
+      return 1;
+    }
   }
   return 0;
 }

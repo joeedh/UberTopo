@@ -1,6 +1,8 @@
 # Plan: picking a complex (SP2, `pick`)
 
-- **Status:** v2, after one fresh-context review (§6). Not implemented.
+- **Status:** v2, after one fresh-context review (§6). **Implemented** (§6,
+  "Implementation"): `spatial_detail::pick` in `dcc/complex_spatial.h`, tests in
+  `tests/dcc/test_dcc_pick.cc`, timings in `bench_dcc_spatial`.
 - **Follows:** `2026-12-01-complex-spatial.md` (SP1: bounds, `closestElements`,
   `invalidate`). OQ-S2 there was decided on 2026-12-02: `pick` first, `elementsInRegion`
   after it.
@@ -204,6 +206,33 @@
   12. Threads, Busy and exceptions should be stated. → §2.3.
   13. `BvhPlane::side` has no tolerance. → §2.2 uses `boxOutside` on the point only.
 
-### Implementation
+### Implementation (2026-12-02)
 
-- (Filled in as it is built: departures, timings.)
+- **Code:** `spatial_detail::pick(b, query, sink, cull = true)` and its `pick` slot, in
+  `dcc/complex_spatial.h` (now 21.6 KB). `cull = false` gives every shape, for the
+  oracles.
+- **Tests:** `tests/dcc/test_dcc_pick.cc`, a new file (`test_dcc_spatial.cc` is 29 KB).
+  T1 (each domain, winding from both sides, a projected terrain face), T2, T3, T4, T5 and
+  T6 as planned.
+  - The fronts are checked against the Newell normal of each face's outer loop, gathered
+    without T(f), so the winding check doesn't trust T(f).
+  - T5 runs 300 rounds on each small complex and 60 on the terrain sheet. Its first
+    version drew `domains` as raw bits 0-7 and aimed up to 30 px off with a radius of at
+    most 8, so only ~10% of rounds had hits; it now draws a non-empty subset of the
+    Point, Edge and Face bits and aims within `0.7 * radius + 1` px. Release: 105, 110,
+    92 and 22 rounds with hits. Each run asserts at least a fifth have hits.
+- **Departure:** the daylit-road culling check is in `bench_dcc_spatial` (48 cursors on a
+  grid, culled against unculled), not in a long ctest. The bench is where SP1 measures
+  the road, and the road costs ~2 s to place.
+- **Mutants (7 of 7 caught):** faces only when wanted (T3), no `element()` for faces
+  (T2), triangle culled on two corners and segment on one end (T5), failed faces dropped
+  (T4), winding reversed (T1), vertices dropped by an inverted plane test (T5).
+- **Timings (Release, daylit road, bench_dcc_spatial):**
+  - first pick after a refill, which fills T(f): 276-326 ms (the nearest Face query that
+    fills it: 379 ms in the same run; the machine was loaded);
+  - a warm pick over the road: 0.07-0.08 ms, 5.4 hits kept;
+  - a warm pick over the terrain alone: 0.05 ms, 6 hits kept;
+  - an unculled pick: 29-41 ms. So culling, per element and per shape, is what keeps a
+    pick under a tenth of a millisecond; no BVH is needed at this size (§4).
+  - culled == unculled at 48 of 48 cursors, 36 with hits.
+- **Suites:** Release 86 of 86 (`test_dcc_pick` new). Debug: `test_dcc_pick` (9 s) and `test_dcc_spatial` (29 s) pass.

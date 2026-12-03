@@ -28,7 +28,8 @@
   - `EditCommand` notifies on every exit that may have changed the complex, live updates
     included (§2.5).
 - **Out (stage SP2 or later):**
-  - `pick` (optional). Without it, the bounds are what can be picked.
+  - `pick` (optional). Without it, the bounds are what can be picked. **Done in SP2**
+    (`2026-12-02-complex-pick.md`).
   - `elementsInRegion` (optional). Without it, a region selects the object by its bounds,
     and an element-domain region query finds nothing in a complex
     (`pick_scene.cc:180`).

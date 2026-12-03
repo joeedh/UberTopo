@@ -20,6 +20,8 @@
  *   terrain. It reads the complex alone, never the editor, so a call changes
  *   nothing the document can see.
  * - Registered as one adaptor under the block's type name (§2.4).
+ * - `pick` gives a pick's sink the same shapes, culled by the query's planes
+ *   (plan 2026-12-02-complex-pick).
  */
 
 #include "ubertopo/dcc/complex_block.h"
@@ -28,13 +30,16 @@
 #include "ubertopo/topo/face_tess.h"
 
 #include "coredcc/base/iface/registry.h"
+#include "coredcc/bvh/kernels.h"
 #include "coredcc/scene/capabilities.h"
 #include "coredcc/scene/element_domain.h"
 #include "coredcc/scene/nearest.h"
+#include "coredcc/scene/pick.h"
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <span>
 
 namespace ubertopo::dcc {
 
@@ -474,6 +479,112 @@ void closest_elements(const ComplexBlock<C> &b, const coredcc::NearQuery &query,
   }
 }
 
+/** Whether the box [lo, hi] is certainly outside one of the planes. */
+inline bool outside_any(std::span<const coredcc::BvhPlane> planes, const double *lo, const double *hi)
+{
+  for (const coredcc::BvhPlane &pl : planes) {
+    if (coredcc::bvh::boxOutside(lo, hi, pl)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+inline bool outside_any(std::span<const coredcc::BvhPlane> planes, const coredcc::Box3d &b)
+{
+  const double lo[3] = {b.min[0], b.min[1], b.min[2]}, hi[3] = {b.max[0], b.max[1], b.max[2]};
+  return outside_any(planes, lo, hi);
+}
+
+/** Whether the box of @p n points is certainly outside one of the planes. */
+inline bool outside_any(std::span<const coredcc::BvhPlane> planes, const d3 *p, int n)
+{
+  double lo[3] = {p[0][0], p[0][1], p[0][2]}, hi[3] = {lo[0], lo[1], lo[2]};
+  for (int i = 1; i < n; i++) {
+    for (int a = 0; a < 3; a++) {
+      lo[a] = std::min(lo[a], p[i][a]);
+      hi[a] = std::max(hi[a], p[i][a]);
+    }
+  }
+  return outside_any(planes, lo, hi);
+}
+
+/**
+ * The shapes that may be near the cursor, to a pick's sink (plan
+ * 2026-12-02-complex-pick §2): vertices as points, edges as their chains'
+ * segments, faces as T(f)'s triangles or their loop segments. Faces are given
+ * whenever occlusion is on, so they hide what is behind them even when faces
+ * aren't wanted. Elements, then each segment and triangle, are culled by the
+ * query's planes; @p cull false gives everything, for tests.
+ */
+template <geom::CoordType C>
+void pick(const ComplexBlock<C> &b, const coredcc::PickQuery &query, coredcc::PickSink &sink, bool cull = true)
+{
+  using coredcc::ElementDomain;
+  const std::span<const coredcc::BvhPlane> planes = cull ? query.planes() : std::span<const coredcc::BvhPlane>();
+  const bool faces = query.wants(ElementDomain::Face) || query.occlusion();
+  const SpatialCache<C> &sc = faces ? current_faces(b) : current(b);
+  if (query.wants(ElementDomain::Point)) {
+    for (uint32_t v : sc.verts) {
+      if (v > uint32_t(INT32_MAX)) {
+        break;
+      }
+      const d3 &p = sc.pts[v];
+      if (outside_any(planes, &p, 1)) {
+        continue;
+      }
+      sink.element(ElementDomain::Point, int32_t(v));
+      sink.point(p);
+    }
+  }
+  if (query.wants(ElementDomain::Edge)) {
+    for (const auto &r : sc.edges) {
+      if (r.row > uint32_t(INT32_MAX)) {
+        break;
+      }
+      if (outside_any(planes, r.box)) {
+        continue;
+      }
+      sink.element(ElementDomain::Edge, int32_t(r.row));
+      for (uint32_t i = r.first; i + 1 < r.first + r.count; i++) {
+        if (!outside_any(planes, &sc.chain[i], 2)) {
+          sink.segment(sc.chain[i], sc.chain[i + 1]);
+        }
+      }
+    }
+  }
+  if (!faces) {
+    return;
+  }
+  const bool want_faces = query.wants(ElementDomain::Face);
+  for (uint32_t f = 0; f < uint32_t(sc.face_entries.size()); f++) {
+    if (f > uint32_t(INT32_MAX)) {
+      break;
+    }
+    const auto &r = sc.face_entries[f];
+    const auto &fp = r.tess_pts;
+    /* loop segments are thin and never occlude, so only a wanted face gives them */
+    if (!r.live || fp.size() == 0 || r.tess_box.empty() || (!r.tris && !want_faces) || outside_any(planes, r.tess_box))
+    {
+      continue;
+    }
+    /* every time: the sink keeps a hit by the domain last set */
+    sink.element(ElementDomain::Face, int32_t(f));
+    const int step = r.tris ? 3 : 2;
+    for (size_t i = 0; i + step <= fp.size(); i += step) {
+      if (outside_any(planes, &fp[i], step)) {
+        continue;
+      }
+      if (r.tris) {
+        sink.triangle(fp[i], fp[i + 1], fp[i + 2]);
+      }
+      else {
+        sink.segment(fp[i], fp[i + 1]);
+      }
+    }
+  }
+}
+
 template <geom::CoordType C> void invalidate(ComplexBlock<C> &b, uint32_t)
 {
   b.spatial_cache().drop();
@@ -493,6 +604,10 @@ template <geom::CoordType C> struct Slots {
   {
     closest_elements(b, q, s);
   }
+  static void pickShapes(const ComplexBlock<C> &b, const coredcc::PickQuery &q, coredcc::PickSink &s)
+  {
+    pick(b, q, s);
+  }
   static void invalidateKinds(ComplexBlock<C> &b, uint32_t kinds)
   {
     invalidate(b, kinds);
@@ -510,6 +625,7 @@ template <geom::CoordType C> coredcc::Status register_complex_spatial(coredcc::R
     BIND_ADAPTOR_METHOD(st, localBounds, S::localBounds, MARGS());
     BIND_ADAPTOR_METHOD(st, domains, S::domainsOf, MARGS());
     BIND_ADAPTOR_METHOD(st, closestElements, S::closestElements, MARGS("query", "sink"));
+    BIND_ADAPTOR_METHOD(st, pick, S::pickShapes, MARGS("query", "sink"));
     BIND_ADAPTOR_METHOD(st, invalidate, S::invalidateKinds, MARGS("kinds"));
   };
   if (coredcc::Status s = coredcc::registerAdaptor<coredcc::Spatial, ComplexBlock<C>>(rt, complex_type_name<C>(), bind);
