@@ -1861,7 +1861,12 @@ Phase 3 (outline; v3 details it):
       the mirror plane.
     - No closed part of genus ≥ 1 exists in the corpus, so high-genus cases come from
       the generators.
-  - **The files are private:** converted fixtures are committed only with the owner's OK.
+  - **The files are private, and UberTopo is a public repo.** The owner decided
+    (2026-12-03) to keep converted meshes local only for now:
+    - Tests read them from a local directory named by an environment variable.
+    - They skip, and say so, when the variable isn't set, so CI runs only the generated
+      cases.
+    - Nothing converted from the corpus is committed.
 - **OI-UV-2** Whether to expose UV generation through litestl bindings (TypeScript) in
   this plan or later.
 - **OI-UV-3** Curved edges and surfaced faces (deferred by the owner). Notes:
