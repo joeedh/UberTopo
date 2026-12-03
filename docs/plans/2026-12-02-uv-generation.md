@@ -1451,6 +1451,81 @@ Phase 1:
     - operator and judge triangle sets sharing UV vertices;
     - χ, b and g for each class;
     - the numbering doesn't change with the thread count.
+  - **Built 2026-12-03 on branch `uv-w3a`** (`uv/chart/chart_set.h`, `.cc`, in
+    `ubertopo_uv`; tests `test_uv_chart_set` and `test_uv_chart_islands`, with
+    `tests/support/uv_chart_check.h`). What the code settled where §4.4a was silent:
+    - **API:** `build_chart_set<C>(k, layout, opts, out, faces = {}, cache = nullptr)`
+      returns `ChartBuildCode::Ok` or `NoLayout`.
+      - An empty `faces` means every live face.
+      - The layout must exist in both modes.
+      - The caller's cache is read only if `current(k)`. Otherwise a private one is
+        built. The caller's cache is never written.
+    - **Exclusion codes:** `NotLive` (a dead row in the given faces), `Virtual`,
+      `Aperture`, `Unbuilt` (no cache entry), `NoTess` with its `TessStatus`,
+      `CurvedEdge`, `Surfaced`, and `BadTess`.
+      - `BadTess` is an `Ok` entry whose loop corners aren't the face's coedges, one
+        each. That would be an internal error; it is checked rather than asserted.
+      - `AllNearDegenerate` waits for phase 2's thresholds.
+    - **Forced seams:** an edge with more than two coedges is listed when two or more
+      of them are on faces in scope.
+    - **Islands:**
+      - An edge joins its faces only if they agree at both ends. Corners join only
+        across such edges, so every UV vertex of an island holds one UV (±0 aside).
+      - The seam column isn't read.
+      - Unset and faulty corners are listed in `uv_issues`. Their faces stay in scope:
+        they just don't join across those corners.
+    - **Orientation:** the BFS runs from the chart's smallest face row, as planned.
+      Then an orientable chart is flipped, if needed, so that the face with the
+      smallest persistent ID keeps its front. A chart's orientation then doesn't
+      depend on row order (§5.3's permutation probes). `conflicts` counts the chart
+      edges whose faces' signs disagree with their coedges.
+    - **Numbering:** corners are numbered chart by chart, faces in row order, corners
+      in `TessCache` order. A class's smallest corner is then its first appearance,
+      and that corner names the UV vertex.
+    - **Geometry:**
+      - Positions are tile-local `double`, which is exact for every `C`.
+      - The chart is centred on the mean of its UV vertices, so a seam vertex counts
+        once per UV vertex.
+      - `ChartInfo::centre` is the world point (frame origin plus local centre).
+        Centring in local coordinates avoids cancelling against a large origin. This
+        differs from "convert to world, then centre" only by rounding.
+      - The scale is 2^k, from `frexp` (no `log2`). It brings the mean length of the
+        unique UV edges into [0.75, 1.5).
+      - Each triangle's frame comes from dot and cross products of its edge vectors,
+        not from the law of cosines. It is the same isometric frame, more accurate on
+        needles. Frames are in the scaled chart frame.
+    - **Boundary:**
+      - Edges are counted on the judge set by sorting each chart's triangle edges.
+      - A loop starts at the smallest unused boundary edge, run the way its triangle
+        winds it, so on an orientable chart every loop runs with its triangles.
+      - `ChartInfo::irregular` counts UV edges with more than two triangles, boundary
+        vertices without exactly two boundary edges, and chains that don't close. It
+        is 0 on every chart that manifold input gives. A face diagonal that coincides
+        with another face's edge could raise it; nothing separates that case yet.
+    - **Classes:** `NonOrientable` comes first. Then `Handles` if g > 0, whatever b
+      is; then `Closed` (b = 0), `Disk` (b = 1) and `DiskWithHoles` (b > 1). For a
+      non-orientable chart, `g` holds the crosscap count 2 − χ − b.
+    - **Pins:** `resolve_pin` runs over each UV vertex's coedges in corner order. The
+      chart counts hard pins, soft pins (conflicts) and ignored pins.
+    - **Storage:** struct-of-arrays with per-chart CSR ranges, as in §4.4a.
+      - The per-chart summary (`ChartInfo`: class, χ, b, g, conflicts, centre, scale,
+        pin counts) is one record per chart, because it is cold data.
+      - Row-indexed `chart_of_face` and `slot_of_face` map faces to charts and slots.
+      - `uv_coedges` (CSR) lists each UV vertex's coedges.
+      - The operator set is a copy of the judge set, in its own arrays.
+    - **Threads:** edge classification, the face union-find and corner numbering run
+      on the calling thread, and are linear. Two parallel passes over fixed chunks of
+      16 charts follow:
+      - orientation, the corner union-find and the class count;
+      - then, after prefix sums, UV vertices, pins, triangles, geometry and boundary.
+
+      Boundary loops are staged per chunk and placed in chart order. `same_as`
+      compares every array, and the tests run 1, 2, 3, 8 and 16 bands.
+    - **Not built:**
+      - Step 8 (writing back), because nothing produces UVs yet.
+        `corner_coedge` and `corner_uv` are the map it will use.
+      - Inline sizes from measured fan and corner distributions: there is no case
+        suite until W5.
 - **W3 `uv/metrics/`:**
   - Everything in §5.
   - Tests against analytic maps (affine maps with known σ, a cylinder unrolled, a known

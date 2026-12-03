@@ -1285,3 +1285,15 @@ Entry format:
 - **Fix / technique:** treat "ok with a non-empty `lastNotice()`" as its own outcome.
   `Rig::undo` / `redo` skip the hash chain then; `test_dcc_commands`'s `expect_lost`
   checks the barrier, the notice, unchanged hashes and no journal clear.
+
+## A UvTestMesh test finds polygon p's chart at the wrong face row
+
+- **Symptom:** `test_uv_chart_set`'s seam test, as first written, expected polygon 0 in
+  chart 0 and polygon 2 in chart 1. Both checks failed, though the charts were right.
+- **Cause:** the builder fills every domain in sorted-ID order (`builder.h`), so face row
+  f isn't polygon f. Chart ids follow the smallest face row, and so does every other
+  row-order rule (chart faces, corner numbering).
+- **Fix / technique:** map polygons and positions through `UvBuildReport::face_of`,
+  `vert_of` and `coedge_of` (or `Case::face()` / `vert()` in `uv_chart_check.h`), and
+  assert relations between charts ("polygons 0 and 1 share a chart") rather than chart
+  numbers.
