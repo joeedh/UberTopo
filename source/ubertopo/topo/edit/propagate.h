@@ -10,8 +10,11 @@
  *
  *   Split   parts <- parent, weight = the part's measure fraction.
  *           Default CopyFirst. A float column may opt into Interpolate
- *           ("split by measure": part = fraction * parent).
- *   Merge   survivor <- (survivor, absorbed...), weights = raw measures.
+ *           ("split by measure": part = fraction * parent). A corner that
+ *           moves to another coedge (split_edge, join_edge) or that a new
+ *           coedge takes over at an existing vertex (split_face) is a Split
+ *           of weight 1; only corners at a new vertex are Interp.
+ *   Merge  survivor <- (survivor, absorbed...), weights = raw measures.
  *           Default: WeightedMean for float columns, CopyFirst otherwise;
  *           CopyFirst whenever all sources are bitwise equal. Sum conserves.
  *   Interp  new element on a segment <- (end0, end1), weights (1 - t, t).

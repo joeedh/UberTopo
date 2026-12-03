@@ -349,7 +349,10 @@ EditCode Editor<C>::split_impl(
   /* coedges: one new coedge per coedge of e, in the same loop (C11) */
   const auto members = radial_members(e);
   litestl::util::Vector<uint32_t, 8> twins;
-  MixBuild corners;
+  /* corners: new ones at v interpolate their neighbours (Interp); the corner
+   * at b that moves from c to c2 is a Split of weight 1, so a rule can tell
+   * a moved corner from a new one (UV pins, plan 2026-12-02-uv-generation §4.2) */
+  MixBuild corners, moved;
   bool projected = false;
   for (const CoedgeRef c : members) {
     const CoedgeRef c2(alloc(Grp::Coedges));
@@ -379,7 +382,7 @@ EditCode Editor<C>::split_impl(
       setC<".c.next">(c2, c.i);
       setC<".c.next">(pv, c2.i);
       setC<".c.prev">(c, c2.i);
-      corners.add(c2.i, {{c.i, 1.0}});
+      moved.add(c2.i, {{c.i, 1.0}});
       corners.add(c.i, {{c.i, t}, {n.i, 1.0 - t}});
     }
     setL<".l.size">(l, k_.loop_size(l) + 1);
@@ -407,8 +410,9 @@ EditCode Editor<C>::split_impl(
   vm.add(v.i, {{a.i, 1.0 - t}, {b.i, t}});
   em.add(e.i, {{e.i, t}});
   em.add(e2.i, {{e.i, 1.0 - t}});
+  /* moved first: it reads c's corner before the Interp batch rewrites c */
   if (!propagate(Grp::Verts, PropEvent::Interp, vm) || !propagate(Grp::Edges, PropEvent::Split, em) ||
-      !propagate(Grp::Coedges, PropEvent::Interp, corners))
+      !propagate(Grp::Coedges, PropEvent::Split, moved) || !propagate(Grp::Coedges, PropEvent::Interp, corners))
   {
     return pr.fail(EditCode::PropagationFailed, ident::ElemKind::Edge, e.i);
   }
