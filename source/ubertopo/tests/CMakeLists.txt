@@ -132,7 +132,15 @@ target_link_libraries(ut_uv_cases PUBLIC ubertopo_uv detmath)
 target_include_directories(ut_uv_cases PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
 ut_test(test_uv_cases.cc ut_uv_cases)
 add_test(NAME test_uv_cases_long COMMAND test_uv_cases --long)
+# uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
+# code is a library so that tests can run it; ut_uvlab is the command line.
+add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc)
+target_link_libraries(ut_uvlab_lib PUBLIC ut_uv_cases ubertopo_uv_debug)
+target_include_directories(ut_uvlab_lib PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
+add_executable(ut_uvlab uvlab/main.cc)
+target_link_libraries(ut_uvlab PRIVATE ut_uvlab_lib platform)
 ut_test(test_uvlab_methods.cc ut_uv_cases)
+ut_test(test_uvlab_output.cc ut_uvlab_lib)
 ut_test(test_uv_json.cc util)
 # The owner's converted .blend meshes are local only (OI-UV-1): the test reads
 # UBERTOPO_BLEND_DIR and is skipped (exit 77) when it is unset.
