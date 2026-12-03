@@ -15,6 +15,21 @@
 
 namespace {
 
+/* An undo (redo) whose EditCommand's preflight answers HistoryLost
+ * (datapath-undo D4): it returns ok and stops at a barrier with a notice;
+ * nothing is undone (redone), and the preflight clears no journal. */
+void expect_lost(Rig &r, bool redo)
+{
+  const ident::PersistentId ha = content_hash(r.data(r.a).complex());
+  const ident::PersistentId hb = content_hash(r.data(r.b).complex());
+  const uint64_t refused = r.data(r.a).journal_cell().clears.refused + r.data(r.b).journal_cell().clears.refused;
+  UT_CHECK((redo ? r.ex.redo(r.ctx) : r.ex.undo(r.ctx)).ok());
+  UT_CHECK(!r.history.lastNotice().empty());
+  UT_CHECK(redo ? !r.history.canRedo() : !r.history.canUndo());
+  UT_CHECK(content_hash(r.data(r.a).complex()) == ha && content_hash(r.data(r.b).complex()) == hb);
+  UT_CHECK(r.data(r.a).journal_cell().clears.refused + r.data(r.b).journal_cell().clears.refused == refused);
+}
+
 /* ---- cases ---- */
 
 /* object moves interleaved with edits on two complexes */
@@ -47,7 +62,8 @@ void test_interleaved()
   UT_CHECK(r.gen(r.a) == ga && r.journal(r.a).truncated_ids().empty());
 }
 
-/* an uncommanded barrier: the next exec clears, older handles fail loudly */
+/* an uncommanded barrier: the next exec clears; undo stops at the older
+ * handles (HistoryLost) */
 void test_uncommanded()
 {
   Rig r;
@@ -58,12 +74,12 @@ void test_uncommanded()
   UT_CHECK(r.gen(r.a) != g && r.data(r.a).journal_cell().clears.uncommanded == 1);
   r.check();
   UT_CHECK(r.undo().ok());
-  cd::Status s = r.ex.undo(r.ctx);
-  UT_CHECK(!s.ok());
+  expect_lost(r, false);
   r.check();
 }
 
-/* a write from outside: the next undo refuses and clears */
+/* a write from outside: the next undo of that complex stops at a barrier
+ * (HistoryLost), clearing nothing; the write stays */
 void test_outside_write()
 {
   Rig r;
@@ -74,10 +90,11 @@ void test_outside_write()
   UT_CHECK(r.data(r.a).editor().journal_stale());
   UT_CHECK(r.undo().ok() && r.gen(r.b) == gb); /* B's edit, on top, is unaffected */
   r.check();
-  /* A's undo refuses, and clears A's journal; the write stays */
-  cd::Status s = r.ex.undo(r.ctx);
-  UT_CHECK(!s.ok() && r.journal(r.a).undo_count() == 0);
-  UT_CHECK(r.data(r.a).journal_cell().clears.refused == 1);
+  const uint64_t ga = r.gen(r.a);
+  expect_lost(r, false);
+  /* nothing cleared the journal: the barrier released A's record, and with
+   * it its transaction, from the bottom */
+  UT_CHECK(r.gen(r.a) == ga && r.journal(r.a).undo_count() == 0);
   UT_CHECK(r.tag(r.a) == 7);
   r.check();
 }
@@ -103,7 +120,7 @@ void test_releases()
     UT_CHECK(r.run(r.add_noundo, r.a, 3).ok()); /* above another: clears */
     UT_CHECK(r.gen(r.a) != g && r.journal(r.a).undo_count() == 0);
     r.check();
-    UT_CHECK(!r.ex.undo(r.ctx).ok()); /* the older edit fails by generation */
+    expect_lost(r, false); /* the older edit, by generation */
     r.check();
   }
   {
@@ -183,8 +200,8 @@ void test_composite_failure()
   r.check();
   /* the sub's commit dropped the journal's redo stack; coredcc kept its side */
   UT_CHECK(r.journal(r.a).redo_count() == 0 && r.history.cursor() < r.history.size());
-  UT_CHECK(!r.ex.redo(r.ctx).ok());
-  UT_CHECK(r.gen(r.a) != g && r.data(r.a).journal_cell().clears.refused == 1);
+  expect_lost(r, true); /* its handle isn't on the journal's redo stack */
+  UT_CHECK(r.gen(r.a) == g);
   r.check();
 }
 
@@ -285,7 +302,7 @@ void test_drag_outside_write()
       UT_CHECK(r.tag(r.a) == 100 + at);
       r.check();
       UT_CHECK(r.undo().ok()); /* B's edit */
-      UT_CHECK(!r.ex.undo(r.ctx).ok()); /* A's fails by generation */
+      expect_lost(r, false); /* A's, by generation */
       r.check();
     }
   }

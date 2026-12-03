@@ -443,6 +443,190 @@ void test_kit()
   UT_CHECK(!rt.kits().add(dcc::ubertopo_kit()).ok());
 }
 
+/* ---- D4: the preflight (§3.3.6) ---- */
+
+struct Hashes {
+  ident::PersistentId a, b;
+  bool operator==(const Hashes &o) const
+  {
+    return a == o.a && b == o.b;
+  }
+};
+Hashes hashes(Dp &d)
+{
+  return {content_hash(d.k(d.r.a)), content_hash(d.k(d.r.b))};
+}
+uint64_t refused_clears(Dp &d)
+{
+  return d.r.data(d.r.a).journal_cell().clears.refused + d.r.data(d.r.b).journal_cell().clears.refused;
+}
+
+/* Two unfolded complex.set on one complex in a group: B's transaction is
+ * above A's, so A's check must look below it (the pass's counter). */
+void test_preflight_two_on_one()
+{
+  Dp d;
+  const std::string f0 = d.face_path("a", d.face_id(d.r.a, 0));
+  const std::string f1 = d.face_path("a", d.face_id(d.r.a, 1));
+  const Hashes h0 = hashes(d);
+  UT_CHECK(d.r.ex.beginGroup(d.r.ctx, "ut.group").ok());
+  UT_CHECK(d.set(f0, 1).ok() && d.set(f1, 2).ok());
+  UT_CHECK(d.r.ex.openGroup() && d.r.ex.openGroup()->subCount() == 2); /* not folded */
+  UT_CHECK(d.r.ex.endGroup(d.r.ctx).ok());
+  const Hashes h2 = hashes(d);
+  for (int i = 0; i < 2; i++) {
+    const cd::Status u = d.r.ex.undo(d.r.ctx);
+    UT_CHECK(u.ok() && d.r.history.lastNotice().empty());
+    if (!u.ok()) {
+      fprintf(stderr, "  undo: %s\n", u.message());
+    }
+    UT_CHECK(hashes(d) == h0 && d.get(f0) == 0.0 && d.get(f1) == 0.0);
+    UT_CHECK(d.r.ex.redo(d.r.ctx).ok() && d.r.history.lastNotice().empty());
+    UT_CHECK(hashes(d) == h2 && d.get(f0) == 1.0 && d.get(f1) == 2.0);
+  }
+  d.r.check();
+  d.no_clears(d.r.a);
+}
+
+/* [complex.set on X, delete X]: at the preflight X isn't Live; undoing the
+ * delete restores it before the set's undo acts */
+void test_preflight_set_then_delete()
+{
+  Dp d;
+  const std::string fb = d.face_path("b", d.face_id(d.r.b));
+  const Hashes h0 = hashes(d);
+  UT_CHECK(d.r.ex.beginGroup(d.r.ctx, "ut.group").ok());
+  UT_CHECK(d.set(fb, 3).ok());
+  UT_CHECK(d.r.run_delete(d.r.b).ok());
+  UT_CHECK(d.r.ex.endGroup(d.r.ctx).ok());
+  UT_CHECK(d.r.lib.get(d.r.b)->state() == cd::BlockState::InHistory);
+  for (int i = 0; i < 2; i++) {
+    const cd::Status u = d.r.ex.undo(d.r.ctx);
+    UT_CHECK(u.ok() && d.r.history.lastNotice().empty());
+    if (!u.ok()) {
+      fprintf(stderr, "  undo: %s\n", u.message());
+    }
+    UT_CHECK(d.r.lib.get(d.r.b)->state() == cd::BlockState::Live);
+    UT_CHECK(hashes(d) == h0);
+    UT_CHECK(d.r.ex.redo(d.r.ctx).ok() && d.r.history.lastNotice().empty());
+    UT_CHECK(d.r.lib.get(d.r.b)->state() == cd::BlockState::InHistory);
+  }
+  d.no_clears(d.r.a);
+}
+
+/* [duplicate X, complex.set on the copy]: at the redo's preflight the copy
+ * isn't Live; redoing the duplicate restores it before the set's redo acts */
+void test_preflight_duplicate_then_set()
+{
+  Dp d;
+  UT_CHECK(d.r.ex.beginGroup(d.r.ctx, "ut.group").ok());
+  const cd::BlockHandle copy = d.r.run_duplicate(d.r.a);
+  UT_CHECK(bool(copy));
+  if (!copy) {
+    d.r.ex.endGroup(d.r.ctx).ignore();
+    return;
+  }
+  cd::Context cctx(&d.r.rt, &d.r.lib, dcc::complex_ref(d.r.lib, copy));
+  cctx.setExecutor(&d.r.ex);
+  const std::string fc = "faces[\"" + id_key(d.face_id(copy)) + "\"].weight";
+  UT_CHECK(cd::setValueUndo(cctx, fc, cd::PropValue::ofFloat(4)).ok());
+  UT_CHECK(d.r.ex.endGroup(d.r.ctx).ok());
+  const ident::PersistentId hc = content_hash(d.k(copy));
+  const ident::PersistentId ha = content_hash(d.k(d.r.a));
+  for (int i = 0; i < 2; i++) {
+    UT_CHECK(d.r.ex.undo(d.r.ctx).ok() && d.r.history.lastNotice().empty());
+    UT_CHECK(d.r.lib.get(copy)->state() == cd::BlockState::InHistory);
+    const cd::Status r = d.r.ex.redo(d.r.ctx);
+    UT_CHECK(r.ok() && d.r.history.lastNotice().empty());
+    if (!r.ok()) {
+      fprintf(stderr, "  redo: %s\n", r.message());
+    }
+    UT_CHECK(d.r.lib.get(copy)->state() == cd::BlockState::Live);
+    UT_CHECK(content_hash(d.k(copy)) == hc && content_hash(d.k(d.r.a)) == ha);
+  }
+  d.no_clears(d.r.a);
+  d.no_clears(copy);
+}
+
+/* A group over two complexes, one with a transaction left open: the whole
+ * undo refuses (an ordinary refusal: closing it lets the undo pass) */
+void test_preflight_open_txn()
+{
+  Dp d;
+  const std::string fa = d.face_path("a", d.face_id(d.r.a));
+  const std::string fb = d.face_path("b", d.face_id(d.r.b));
+  const Hashes h0 = hashes(d);
+  UT_CHECK(d.r.ex.beginGroup(d.r.ctx, "ut.group").ok());
+  UT_CHECK(d.set(fa, 1).ok() && d.set(fb, 2).ok());
+  UT_CHECK(d.r.ex.endGroup(d.r.ctx).ok());
+  const Hashes h2 = hashes(d);
+  UT_CHECK(dcc::test_access::mutable_editor(d.r.data(d.r.a))->begin("ut.open") == EditCode::Ok);
+  const cd::Status u = d.r.ex.undo(d.r.ctx);
+  UT_CHECK(u.code() == cd::StatusCode::FailedPrecondition);
+  /* refused by the preflight, before B's undo acted: not an act's failure
+   * that D5 rolled forward */
+  UT_CHECK(std::string(u.message()).find("can't be undone") != std::string::npos);
+  UT_CHECK(std::string(u.message()).find("redone") == std::string::npos);
+  UT_CHECK(d.r.history.canUndo() && d.r.history.lastNotice().empty());
+  UT_CHECK(hashes(d) == h2 && refused_clears(d) == 0);
+  dcc::test_access::mutable_editor(d.r.data(d.r.a))->rollback();
+  UT_CHECK(d.r.ex.undo(d.r.ctx).ok() && hashes(d) == h0);
+  d.r.check();
+  d.no_clears(d.r.a);
+  d.no_clears(d.r.b);
+}
+
+/* Each HistoryLost cause on A, in a group [set on A, set on B]: undo stops at
+ * a barrier with a notice; neither complex's work is undone, and no journal
+ * is cleared. */
+void test_preflight_history_lost()
+{
+  enum Cause { Generation, Unowned, Stale, Schema };
+  /* A column added from outside moves the complex's version too, so the stale
+   * check answers before the column-set one (which mirrors the editor's undo
+   * and stays as a guard) */
+  const char *expect[] = {"was cleared", "in the way", "was changed outside", "was changed outside"};
+  for (Cause cause : {Generation, Unowned, Stale, Schema}) {
+    Dp d;
+    const std::string fa = d.face_path("a", d.face_id(d.r.a));
+    const std::string fb = d.face_path("b", d.face_id(d.r.b));
+    UT_CHECK(d.r.ex.beginGroup(d.r.ctx, "ut.group").ok());
+    UT_CHECK(d.set(fa, 1).ok() && d.set(fb, 2).ok());
+    UT_CHECK(d.r.ex.endGroup(d.r.ctx).ok());
+    switch (cause) {
+      case Generation: /* a NoUndo edit above another clears the journal */
+        UT_CHECK(d.r.run(d.r.add_noundo, d.r.a, 5).ok());
+        break;
+      case Unowned: /* a commit through the editor, without a command */
+        UT_CHECK(dcc::test_access::mutable_editor(d.r.data(d.r.a))->rebuild_regions() == EditCode::Ok);
+        break;
+      case Stale: /* a write from outside the editor */
+        dcc::test_access::mutable_complex(d.r.data(d.r.a))
+            ->verts.group()
+            .template find<litestl::attr::Column<int32_t>>("tag")
+            ->set(0, 7);
+        break;
+      case Schema: /* a column added from outside the editor */
+        dcc::test_access::mutable_complex(d.r.data(d.r.a))
+            ->faces.group()
+            .template ensure<litestl::attr::Column<float>>("ut_extra", 0.0f);
+        break;
+    }
+    const Hashes h = hashes(d);
+    const uint64_t ga = d.r.gen(d.r.a), gb = d.r.gen(d.r.b);
+    const uint64_t refused = refused_clears(d);
+    UT_CHECK(d.r.ex.undo(d.r.ctx).ok());
+    const std::string notice(d.r.history.lastNotice());
+    UT_CHECK(notice.find(expect[cause]) != std::string::npos);
+    if (notice.find(expect[cause]) == std::string::npos) {
+      fprintf(stderr, "  cause %d: notice \"%s\"\n", int(cause), notice.c_str());
+    }
+    UT_CHECK(!d.r.history.canUndo());
+    UT_CHECK(hashes(d) == h && d.get(fa) == 1.0 && d.get(fb) == 2.0);
+    UT_CHECK(d.r.gen(d.r.a) == ga && d.r.gen(d.r.b) == gb && refused_clears(d) == refused);
+  }
+}
+
 } // namespace
 
 int main()
@@ -456,6 +640,11 @@ int main()
   test_keys();
   test_fold_adjacency();
   test_kit();
+  test_preflight_two_on_one();
+  test_preflight_set_then_delete();
+  test_preflight_duplicate_then_set();
+  test_preflight_open_txn();
+  test_preflight_history_lost();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

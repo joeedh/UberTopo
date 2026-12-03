@@ -1019,7 +1019,15 @@ Dependencies:
 - **OQ-D9 (decided 2026-11-30: allow re-running `exec`):** roll-forward redoes a re-run sub
   through `CommandRecord::redo`, as an ordinary redo does. The re-run rule (§3.2.7) makes
   that safe for journals; the remaining limits are those of every re-run command (OQ-D10).
-- **OQ-D10 (for coredcc, outside this plan):** re-run commands see whatever context exists
+- **OQ-D10 (for coredcc, outside this plan):** now coredcc's plan
+  `docs/plans/2026-12-02-rerun-determinism.md` (docs PR #13, `bd7ad78`, v2 after one review;
+  six open questions for the owner in its §8). It departs from the notes below: a sub's seed
+  is PRF(parent seed, "sub", k), apart from the parent's direct draws; top-level seeds come
+  from the unstreamed source; seeds are drawn at first exec, not at start; no recording
+  resolver, but a drift check in every build that fails a re-run whose context hash
+  differs; `secretKey()` is always OS randomness; `core.block.duplicate` is the candidate
+  for `RerunSafe`. UberTopo's own clients' ids are out of its scope. Before it: re-run
+  commands see whatever context exists
   when they run again, and make new ids. path.ux solves this with locked contexts
   (`path.ux/scripts/path-controller/controller/context.ts`, `LockedContext`: every context
   property saved by reference at exec and resolved back on redo) and deterministic id
@@ -1655,3 +1663,55 @@ coredcc session (see "Waiting on coredcc" below).
     history table has a `rewindGroup` row (the history doesn't change).
 - **UberTopo against it:** the six dcc tests pass unchanged against the PR head `f35859a`
   (Release, a separate build tree, before the merge).
+
+### D4 (2026-12-02): the preflight in EditCommand
+
+- **Code:** `EditCommand::checkUndo` / `checkRedo` (`dcc/edit_command.h`), bound by
+  `UBERTOPO_BIND_EDIT_COMMAND`, so every EditCommand (`ubertopo.complex.set` included) has
+  them. Order of checks:
+  - no handles: Ok; Open or Poisoned (undo only): Ok, since undo is a cancel;
+  - the weak cell gone, or a Live block holding another cell: HistoryLost;
+  - with the block Live: a transaction open is a plain refusal; `journal_stale()` is
+    HistoryLost;
+  - any handle's generation not the journal's: HistoryLost ("was cleared"), checked before
+    the length so a cleared journal says so;
+  - the pass's counter for this cell (`ctx.preflight()->counter(cell)`, 0 without a pass)
+    plus the handle count past the journal's undo (redo) count: HistoryLost;
+  - each handle against the transaction below the counter: another id there is HistoryLost
+    ("in the way");
+  - undo only, the first transaction of the pass on this journal (counter 0, newest
+    handle), with the block Live: its `schema_ver` against the complex's columns;
+  - then the counter grows by the handle count.
+- **Departures from §3.3.6:**
+  - **`schema_ver` is checked for one transaction, not each.** The editor's undo compares
+    only the top transaction with the complex's columns; each undo restores the columns the
+    next one was committed with, so comparing deeper ones with today's columns would refuse
+    a group above a column add.
+  - **`checkRedo` doesn't check `schema_ver`:** redo doesn't (`editor_impl_txn.h`, redo
+    checks only the version), so the check would refuse a redo that passes.
+  - **The column-set check can't be reached from outside today:** a column added outside
+    the editor moves the complex's version, so `journal_stale()` answers first. Kept as a
+    guard that mirrors the editor; its mutant survives, as equivalent.
+  - **A missing cell can't be reached either:** a record's `HistoryBlock` pins the block,
+    and the block holds the cell. Kept as a guard; not tested.
+- **Behaviour change:** a refusal that used to come from the act (and clear the journal,
+  `clears.refused`) now comes from the preflight as HistoryLost: undo returns ok, stops at a
+  barrier with a notice, and nothing is cleared. The barrier releases the record, which
+  drops its transactions from the bottom of the journal. `test_dcc_commands`'s uncommanded,
+  outside-write, NoUndo-release, composite-failure and drag-outside-write cases now expect
+  that (`expect_lost`). `Rig::undo` / `redo` skip the hash chain on an ok with a notice;
+  `test_dcc_random` counts those as "lost" and requires an expected undo or redo to pass
+  without one.
+- **Tests** (`test_dcc_datapath`): two unfolded sets on one complex in a group undo and redo
+  (twice); `[set on X, delete X]` and `[duplicate X, set on the copy]` undo and redo; a group
+  over two complexes with a transaction open on one is refused by the preflight (the message
+  says "can't be undone", not "redone"), with both hashes and journals unchanged, and undoes
+  once it is closed; each reachable HistoryLost cause on A in a group `[set A, set B]` (a
+  cleared journal, an uncommanded commit, an outside write, an outside column add) stops at a
+  barrier with a notice naming it, with both hashes, generations and refusal counts
+  unchanged.
+- **Mutants** (`test_dcc_datapath`, `_commands`, `_random`): caught: the offset ignored
+  (the plan's), a Live check in the preflight (the plan's), the counter not advanced, no
+  generation check, no id check, no stale check, stale as a plain refusal, `checkUndo`
+  unbound, and no depth check (caught by the message check added for it). Survived: no
+  column-set check (equivalent, above).

@@ -552,12 +552,14 @@ struct Rig {
     }
     return nullptr;
   }
-  /* undo and redo, checking the hash chain when they succeed */
+  /* undo and redo, checking the hash chain when they succeed. An ok with a
+   * notice is HistoryLost (datapath-undo D3, D4): nothing was undone or
+   * redone, and the history set a barrier or dropped the redo side. */
   cd::Status undo()
   {
     Probe *p = probe_at(history.cursor() - 1);
     cd::Status s = ex.undo(ctx);
-    if (s.ok() && p && p->chain_holds()) {
+    if (s.ok() && history.lastNotice().empty() && p && p->chain_holds()) {
       UT_CHECK(content_hash(*p->k) == p->pre);
     }
     return s;
@@ -566,7 +568,7 @@ struct Rig {
   {
     Probe *p = probe_at(history.cursor());
     cd::Status s = ex.redo(ctx);
-    if (s.ok() && p && p->has_post && p->chain_holds()) {
+    if (s.ok() && history.lastNotice().empty() && p && p->has_post && p->chain_holds()) {
       UT_CHECK(content_hash(*p->k) == p->post);
     }
     return s;

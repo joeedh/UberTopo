@@ -39,6 +39,8 @@ struct Suspect {
 struct Stats {
   int steps[20] = {};
   int undo_ok = 0, undo_fail = 0, redo_ok = 0, redo_fail = 0;
+  /* ok with a notice: the preflight answered HistoryLost (datapath-undo D4) */
+  int undo_lost = 0, redo_lost = 0;
   int drag_commit = 0, drag_cancel = 0, drag_poisoned = 0, drag_clear_mid = 0;
   int expected = 0; /* undos and redos the oracle required to succeed */
   int evicted = 0, clears = 0, max_blocks = 0, max_history = 0;
@@ -251,12 +253,16 @@ struct World {
         const bool expect = expect_record(r.history.cursor() - 1, false);
         const std::set<const Cell *> cells = cells_of_record(r.history.cursor() - 1);
         const cd::Status s = r.undo();
-        UT_CHECK(s.ok() || !expect);
+        const bool lost = s.ok() && !r.history.lastNotice().empty();
+        UT_CHECK((s.ok() && !lost) || !expect);
+        if (lost && expect) {
+          fprintf(stderr, "  step %d: undo stopped: %s\n", i, std::string(r.history.lastNotice()).c_str());
+        }
         UT_CHECK(can || !s.ok());
         if (!s.ok() && expect) {
           fprintf(stderr, "  step %d: undo failed: %s\n", i, s.message());
         }
-        (s.ok() ? st.undo_ok : st.undo_fail)++;
+        (lost ? st.undo_lost : s.ok() ? st.undo_ok : st.undo_fail)++;
         st.expected += expect;
         if (!s.ok() && can) {
           allow = cells; /* a refusal clears the journals of its own commands */
@@ -268,12 +274,16 @@ struct World {
         const bool expect = expect_record(r.history.cursor(), true);
         const std::set<const Cell *> cells = cells_of_record(r.history.cursor());
         const cd::Status s = r.redo();
-        UT_CHECK(s.ok() || !expect);
+        const bool lost = s.ok() && !r.history.lastNotice().empty();
+        UT_CHECK((s.ok() && !lost) || !expect);
+        if (lost && expect) {
+          fprintf(stderr, "  step %d: redo stopped: %s\n", i, std::string(r.history.lastNotice()).c_str());
+        }
         UT_CHECK(can || !s.ok());
         if (!s.ok() && expect) {
           fprintf(stderr, "  step %d: redo failed: %s\n", i, s.message());
         }
-        (s.ok() ? st.redo_ok : st.redo_fail)++;
+        (lost ? st.redo_lost : s.ok() ? st.redo_ok : st.redo_fail)++;
         st.expected += expect;
         if (!s.ok() && can) {
           allow = cells;
@@ -517,9 +527,9 @@ void run(uint64_t seed, int steps)
     }
   }
   const Stats &s = w.st;
-  printf("seed %llu: undo %d/%d redo %d/%d (ok/failed), %d required; drags: %d committed, %d cancelled, %d poisoned, "
+  printf("seed %llu: undo %d/%d/%d redo %d/%d/%d (ok/failed/lost), %d required; drags: %d committed, %d cancelled, %d poisoned, "
          "%d cleared mid-drag; %d evicted; %d clears; up to %d blocks, %d records\n",
-         (unsigned long long)seed, s.undo_ok, s.undo_fail, s.redo_ok, s.redo_fail, s.expected, s.drag_commit, s.drag_cancel,
+         (unsigned long long)seed, s.undo_ok, s.undo_fail, s.undo_lost, s.redo_ok, s.redo_fail, s.redo_lost, s.expected, s.drag_commit, s.drag_cancel,
          s.drag_poisoned, s.drag_clear_mid, s.evicted, s.clears, s.max_blocks, s.max_history);
   /* coverage: the run must have reached every kind of step that matters */
   UT_CHECK(s.undo_ok > 0 && s.undo_fail > 0 && s.redo_ok > 0 && s.redo_fail > 0);

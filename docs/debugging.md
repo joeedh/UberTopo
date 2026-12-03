@@ -1247,3 +1247,15 @@ Entry format:
 - **Cause:** the blocks were deleted (an undoable delete leaves the handle in the test's
   list). A deleted block answers no interfaces.
 - **Fix / technique:** check `live(h)` before querying, as `test_dcc_random` does.
+
+## An undo or redo returns ok but nothing changed
+
+- **Symptom:** after the coredcc pin moved past D3 (`b2b1d84`), a test's hash-chain check
+  after `ex.redo(ctx).ok()` failed: the content hash wasn't the command's post hash. Tests
+  that expected an undo to fail ("fails by generation") saw ok instead.
+- **Cause:** since D3 and UberTopo's D4 preflight, an undo or redo whose preflight answers
+  HistoryLost returns **ok** with nothing undone or redone. The history sets a barrier
+  (undo) or drops the redo side (redo), and `history.lastNotice()` holds the reason.
+- **Fix / technique:** treat "ok with a non-empty `lastNotice()`" as its own outcome.
+  `Rig::undo` / `redo` skip the hash chain then; `test_dcc_commands`'s `expect_lost`
+  checks the barrier, the notice, unchanged hashes and no journal clear.

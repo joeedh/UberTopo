@@ -351,6 +351,37 @@ public:
   }
 
   /**
+   * The preflight (plan 2026-11-30-datapath-undo §3.3.6): whether undo (redo)
+   * would pass, without changing anything. coredcc asks every record of an
+   * undo step before any acts, so a step that would fail on one complex
+   * changes none.
+   * - The journal is reached through the weak cell, not held(): an earlier
+   *   step of the same pass may restore the block (a group [set X, delete
+   *   X]). With the block not Live, the act's own check decides.
+   * - Records on one journal earlier in the pass are undone (redone) before
+   *   this one, so its handles are checked below theirs: the pass's counter
+   *   for this journal says how many transactions they hold.
+   * - HistoryLost (the step becomes a barrier): the cell is gone, the journal
+   *   was cleared (generation), another transaction is where this one's should
+   *   be, the complex was written outside the editor (the act would clear the
+   *   journal), or the top transaction's column sets differ from the
+   *   complex's (undo clears on that). A transaction left open is an ordinary
+   *   refusal: closing it lets the undo pass.
+   */
+  coredcc::Status checkUndo(coredcc::Context &ctx) const
+  {
+    /* Open or Poisoned: undo is a cancel, which always acts */
+    if (state_ == State::Open || state_ == State::Poisoned) {
+      return coredcc::Status();
+    }
+    return check(ctx, false);
+  }
+  coredcc::Status checkRedo(coredcc::Context &ctx) const
+  {
+    return check(ctx, true);
+  }
+
+  /**
    * One live update of an Open command (§3.4): roll back the last update's
    * savepoint, then run @p fn(editor) -> EditCode in a new one, applying the
    * edit from the drag's start. A write from outside the editor since the
@@ -662,6 +693,69 @@ private:
     return b;
   }
 
+  coredcc::Status lost(const char *why) const
+  {
+    return error(coredcc::StatusCode::HistoryLost, why);
+  }
+
+  /** checkUndo and checkRedo; see checkUndo. */
+  coredcc::Status check(coredcc::Context &ctx, bool redo) const
+  {
+    /* a command with no transactions does nothing (§3.3) */
+    if (h_.empty()) {
+      return coredcc::Status();
+    }
+    const std::shared_ptr<JournalCell<C>> cell = cell_.lock();
+    if (!cell) {
+      return lost("its complex's undo history is gone");
+    }
+    const ComplexBlock<C> *b = data();
+    if (b) {
+      if (b->cell.get() != cell.get()) {
+        return lost("its complex's undo history is gone");
+      }
+      if (b->ed.depth() != 0) {
+        return error(coredcc::StatusCode::FailedPrecondition, "a transaction is open on this complex");
+      }
+      if (b->ed.journal_stale()) {
+        return lost("the complex was changed outside its undo history");
+      }
+    }
+    int64_t none = 0;
+    int64_t &d = ctx.preflight() ? ctx.preflight()->counter(cell.get()) : none;
+    const topo::Journal<C> &j = cell->journal;
+    for (const TxnHandle &h : h_) {
+      if (h.gen != j.generation()) {
+        return lost("the complex's undo history was cleared");
+      }
+    }
+    const uint32_t count = redo ? j.redo_count() : j.undo_count();
+    if (d < 0 || uint64_t(d) + h_.size() > count) {
+      return lost("its transactions are no longer in the complex's undo history");
+    }
+    for (size_t k = 0; k < h_.size(); k++) {
+      const TxnHandle &h = redo ? h_[k] : h_[h_.size() - 1 - k];
+      const uint32_t at = count - 1 - uint32_t(d) - uint32_t(k);
+      const topo::Txn<C> &t = redo ? j.undone_txn(at) : j.txn(at);
+      if (t.id != h.id) {
+        return lost("another change to the complex is in the way");
+      }
+      /* Undo compares the top transaction's column sets with the complex's
+       * and clears the journal if they differ. Only the first undone in the
+       * pass meets today's columns; each undo restores the columns the next
+       * one was committed with. Redo doesn't compare them. */
+      if (!redo && b && d == 0 && k == 0) {
+        for (uint32_t g = 0; g < topo::kGroupCount; g++) {
+          if (topo::group_of(b->complex(), topo::Grp(g)).schema_version() != t.schema_ver[g]) {
+            return lost("the complex's attribute columns changed outside its undo history");
+          }
+        }
+      }
+    }
+    d += int64_t(h_.size());
+    return coredcc::Status();
+  }
+
   /** The histories disagree: nothing older on this complex can be undone, so
    * clear its journal, and fail loudly. */
   coredcc::Status refused(JournalCell<C> &cell, const char *what)
@@ -714,6 +808,8 @@ private:
   BIND_STRUCT_METHOD(st, exec, MARGS("ctx"));                                            \
   BIND_STRUCT_METHOD(st, undo, MARGS("ctx"));                                            \
   BIND_STRUCT_METHOD(st, redo, MARGS("ctx"));                                            \
+  BIND_STRUCT_METHOD(st, checkUndo, MARGS("ctx"));                                       \
+  BIND_STRUCT_METHOD(st, checkRedo, MARGS("ctx"));                                       \
   BIND_STRUCT_METHOD(st, byteSize, MARGS());                                             \
   BIND_STRUCT_METHOD(st, discard, MARGS())
 
