@@ -1584,8 +1584,8 @@ coredcc session (see "Waiting on coredcc" below).
 
 ### D5 (2026-12-02): coredcc PR #10, by the coredcc-2 session
 
-- **Where:** https://github.com/joeedh/coredcc/pull/10, on master `b2b1d84`. Open; CI
-  running. coredcc-2's local gate passed (native-clang-release 182 tests, MSVC debug
+- **Where:** https://github.com/joeedh/coredcc/pull/10, on master `b2b1d84`. Merged
+  2026-12-02 as coredcc master `26a6f59`; `UBERTOPO_COREDCC_TAG` moves there. coredcc-2's local gate passed (native-clang-release 182 tests, MSVC debug
   command and bind tests, wasm-st-debug 179), and the tests caught all 16 mutants of the
   new logic. D5b (`rewindGroup`) follows; it will probably split `executor.h` (~32 KB) in
   its own commit.
