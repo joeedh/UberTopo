@@ -1378,14 +1378,20 @@ Phase 1:
         UVs are stored bit for bit;
       - materials go to a face-side `uint32` column `test.material`, until design 03's
         `MaterialRef` exists.
-    - **Open:**
-      - Corners the editor makes with no source get `coord` (0, 0), which reads as set:
-        `make_face`, `imprint`, `connect_loops`, `add_hole`, and the inner vertices of a
-        `split_face` path. Is a NaN default (unset) wanted for `coord`?
-      - CSG copies no coedge columns (`csg/attributes.cc`), so layouts don't survive a
-        Boolean yet.
-      - Should a joined seam be a seam if either half was? That needs a `Custom` mix on
-        `BoolColumn`.
+    - **Decided by the owner (2026-12-02):**
+      - **`coord` defaults to "unset", the canonical quiet NaN (`0x7FC00000` in both
+        components).** Corners the editor makes with no source (`make_face`, `imprint`,
+        `connect_loops`, `add_hole`, the inner vertices of a `split_face` path) used to
+        get (0, 0), which reads as set.
+        - Why NaN and not inf: NaN never compares equal, so unset corners never join
+          islands. It stays unset under interpolation, whereas `0·inf` gives NaN anyway.
+          And inf is also what an overflow produces.
+        - `is_unset_uv()` compares bits. Any other non-finite UV is a fault, which
+          readers treat as unset and the metrics report.
+      - **A joined edge is a seam if either half was** (a `Custom` OR mix on the seam
+        column), so a join never erases a chart boundary.
+      - **CSG copies no coedge columns, so layouts don't survive a Boolean yet:**
+        OI-UV-9, for phase 3.
 - **W3a `uv/chart/` for phase 1:**
   - `ChartSet` (§4.4a), from seams and from islands. No cuts yet.
   - Tests on hand-built charts, one per step of §4.4a:
@@ -1520,6 +1526,9 @@ Phase 3 (outline; v3 details it):
 - **OI-UV-7** Charts per face side, for lightmaps of two-sided walls: a side-domain
   layout, or corners keyed by (coedge, side).
 - **OI-UV-8** A true peak-memory counter in litestl's allocator.
+- **OI-UV-9** CSG copies no coedge columns (`csg/attributes.cc`), so UV layouts don't
+  survive a Boolean. Fix in phase 3: carry coedge columns through CSG with the layouts'
+  propagation rules.
 
 ## 12. Review (fresh context, 2026-12-02, of v1)
 
