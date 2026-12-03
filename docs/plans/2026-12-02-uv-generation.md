@@ -1320,6 +1320,72 @@ Phase 1:
     - two layouts on one complex;
     - propagation through split edge and split face in the editor;
     - pin semantics and non-finite inputs.
+  - **Built 2026-12-02 on branch `uv-w2`** (`uv/layout.h`, `.cc`, library `ubertopo_uv`;
+    `tests/support/uv_mesh.h`; test `test_uv_layout`, and the compile checks
+    `compile_uv_role_domain` and `compile_uv_role_control`). What the code settled or
+    changed:
+    - **The editor changed:** `split_edge` used to send the corner that moves from a
+      coedge to its new twin as an `Interp` event of weight 1, together with the corner
+      at the new vertex. Then no per-column rule could clear pins on new corners only:
+      clearing on `Interp` also cleared the moved corner's pin. The moved corner is now a
+      `Split` event of weight 1, as in `join_edge` and `split_face`, and runs before the
+      `Interp` batch. For other columns nothing changes: a single source of weight 1
+      gives the same value under `CopyFirst` and `Interpolate`, except that NaN payloads
+      are now kept. `propagate.h` says so.
+    - A role's tag is the schema of its domain (`CoedgeSchema`, `EdgeSchema`,
+      `FaceSchema`). `uv::ensure<R>(k, L)` and `uv::find<R>(k, L)` pick the group from the
+      tag. The overloads that take a domain `static_assert` that the role lives there.
+      That check is a build test (`ut_build_check`), because the `-fsyntax-only` tests
+      are skipped under clang-cl and MSVC.
+    - Defaults: `chart` is `NONE` until a solve sets it; `page` is 0. `create_layout`
+      makes `coord`, `seam` and `pin`; `chart` and `page` are made when they are first
+      written. A conflict adds nothing. Any non-empty name is valid.
+      `create_layout(Editor&, L)` adds the columns through `Editor::ensure_column`, one
+      barrier transaction per column. There is no editor path for `remove_layout`,
+      because the editor can't remove a column yet.
+    - `uv::Layout::propagation_rules(L)` became the free functions
+      `propagation_rules(L)` and `add_propagation_rules(rules, L)`. The layout's rules are
+      appended, so the caller's own rule for a column wins. Every role gets an explicit
+      rule, so CSG (which reads only `split`) sees them too:
+      - `coord`: `Split` and `Reverse` copy, `Interp` interpolates;
+      - `seam`: `Split` and `Merge` copy. A joined edge keeps the survivor's flag;
+      - `pin`: `Split`, `Merge` and `Reverse` copy, and `Interp` clears;
+      - `chart` and `page`: `Split` and `Merge` copy.
+    - Reading: `LayoutView` treats a non-finite UV as unset and a missing seam or pin
+      column as all false. `resolve_pin(view, coedges)` is the per-UV-vertex rule of §4.2
+      that W3a calls: `Hard` when the finite targets agree (as floats, so -0 = +0),
+      `Soft` at their mean (summed in double in the order given) when they don't, and a
+      count of pins ignored for non-finite targets.
+    - `UvTestMesh`:
+      - positions are world `double`, converted to tile-local `C` through a
+        `TileFrame`;
+      - corners are loops back to back (`loop_start`), and each polygon is a run of
+        consecutive loops, outer loop first;
+      - per layout: UVs and pins per corner (each may be empty), and seams as pairs of
+        position indices;
+      - per polygon: front and back material and `face_flags`.
+    - `build_complex<C>(mesh, out, report, frame)` follows `Builder::build`'s pattern
+      rather than returning a complex:
+      - position i is vertex key i and polygon p is face key p, so the builder's report
+        names them;
+      - it checks the mesh first (`UvMeshCode`): loops, polygons, corner indices,
+        non-finite or unrepresentable positions, layout names, sizes, and seams that
+        name no edge;
+      - all or nothing: a failure leaves `out` empty;
+      - the report maps every position, polygon and corner to its row. Corner i maps to
+        the coedge of its face that starts at the corner's vertex;
+      - layouts are written directly, because `Editor::set_attr_bulk` is W17. Non-finite
+        UVs are stored bit for bit;
+      - materials go to a face-side `uint32` column `test.material`, until design 03's
+        `MaterialRef` exists.
+    - **Open:**
+      - Corners the editor makes with no source get `coord` (0, 0), which reads as set:
+        `make_face`, `imprint`, `connect_loops`, `add_hole`, and the inner vertices of a
+        `split_face` path. Is a NaN default (unset) wanted for `coord`?
+      - CSG copies no coedge columns (`csg/attributes.cc`), so layouts don't survive a
+        Boolean yet.
+      - Should a joined seam be a seam if either half was? That needs a `Custom` mix on
+        `BoolColumn`.
 - **W3a `uv/chart/` for phase 1:**
   - `ChartSet` (§4.4a), from seams and from islands. No cuts yet.
   - Tests on hand-built charts, one per step of §4.4a:
