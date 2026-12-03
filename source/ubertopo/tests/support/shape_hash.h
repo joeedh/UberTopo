@@ -1,6 +1,8 @@
 #pragma once
 
-#include "support/legacy_fixture.h"
+/* by its own name: this header's directory is support/, and gcc looks for a
+ * quoted include there before the -I paths, not in the includer's directory */
+#include "legacy_fixture.h"
 #include "ubertopo/topo/complex.h"
 
 namespace ubertopo::test {
