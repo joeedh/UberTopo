@@ -155,7 +155,7 @@ bool add_face_volume(
   }
   bool ok = true;
   if (!fans) {
-    ok = tess.build(k, f, sk);
+    ok = tess.build(k, f, sk) == TessStatus::Ok;
     for (const geom::Triangle &t : tess.triangles()) {
       vol.add(tess.corner(t, 0), tess.corner(t, 1), tess.corner(t, 2));
     }

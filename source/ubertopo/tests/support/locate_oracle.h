@@ -51,7 +51,7 @@ template <geom::CoordType C> struct Oracle {
     FaceTess<C> tess;
     tris.resize(k.faces.capacity());
     k.faces.for_each_live([&](uint32_t f) {
-      if (tess.build(k, FaceRef(f), sk)) {
+      if (tess.build(k, FaceRef(f), sk) == topo::TessStatus::Ok) {
         for (const auto &t : tess.triangles()) {
           tris[f].push_back({tess.corner(t, 0), tess.corner(t, 1), tess.corner(t, 2)});
         }

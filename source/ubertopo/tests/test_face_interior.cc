@@ -286,7 +286,7 @@ void test_gap()
       UT_CHECK(g > 0 && g < 1);
       worst_bound = std::max(worst_bound, g);
       FaceTess<double> tess;
-      UT_CHECK(tess.build(k, f, sk));
+      UT_CHECK(tess.build(k, f, sk) == topo::TessStatus::Ok);
       double seen = 0;
       for (const geom::Triangle &t : tess.triangles()) {
         const auto &p = tess.corner(t, 0), &q = tess.corner(t, 1), &r = tess.corner(t, 2);
@@ -320,7 +320,7 @@ uint32_t interior_count(Complex<double> &k, FaceRef f)
 {
   Skeleton<double> sk(k);
   FaceTess<double> tess;
-  UT_CHECK(tess.build(k, f, sk));
+  UT_CHECK(tess.build(k, f, sk) == topo::TessStatus::Ok);
   return uint32_t(tess.points().pts.size()) - tess.points().loop_end();
 }
 

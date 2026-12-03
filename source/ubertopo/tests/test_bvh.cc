@@ -452,7 +452,7 @@ template <geom::CoordType C> int check_bvh(const Complex<C> &k, const FaceBvh<C>
   uint32_t failed = 0;
   size_t tris = 0;
   k.faces.for_each_live([&](uint32_t f) {
-    if (!tess.build(k, FaceRef(f), sk)) {
+    if (tess.build(k, FaceRef(f), sk) != topo::TessStatus::Ok) {
       failed++;
       auto it = bad_block.find(f);
       if (it == bad_block.end()) {

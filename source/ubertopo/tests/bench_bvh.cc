@@ -59,7 +59,7 @@ bool triangulate(const Complex<double> &k, Tris &out)
   FaceTess<double> tess;
   bool ok = true;
   k.faces.for_each_live([&](uint32_t f) {
-    ok = tess.build(k, FaceRef(f), sk) && ok;
+    ok = tess.build(k, FaceRef(f), sk) == topo::TessStatus::Ok && ok;
     for (const geom::Triangle &x : tess.triangles()) {
       Box b;
       for (int i = 0; i < 3; i++) {

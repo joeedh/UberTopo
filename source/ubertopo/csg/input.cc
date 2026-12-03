@@ -174,7 +174,7 @@ struct Reader {
     }
     /* a projected face: its T(f), in corners of tess.points(), which are
      * fp's (the same gather). A planar face whose points aren't is refused. */
-    if (k.face_proj_axis(f) < 0 || !tess.build(k, f, sk) || tess.triangles().empty()) {
+    if (k.face_proj_axis(f) < 0 || tess.build(k, f, sk) != topo::TessStatus::Ok || tess.triangles().empty()) {
       return CsgCode::BadOperand;
     }
     const topo::FacePoints<Lattice> &tp = tess.points();

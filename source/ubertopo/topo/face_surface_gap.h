@@ -45,7 +45,7 @@ template <geom::CoordType C> double face_surface_gap(const Complex<C> &k, FaceRe
   }
   const auto ev = curves::surface(k.geom, sr);
   FaceTess<C> tess;
-  if (!ev || !tess.build(k, f, sk) || tess.triangles().empty()) {
+  if (!ev || tess.build(k, f, sk) != TessStatus::Ok || tess.triangles().empty()) {
     return -1;
   }
   const FacePoints<C> &fp = tess.points();

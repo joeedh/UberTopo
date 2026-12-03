@@ -155,7 +155,7 @@ bool face_checks_and_tris(const Complex<C> &k,
   using VC = ValidateCode;
   tris.clear();
   FaceTess<C> tess;
-  const bool ok = tess.build(k, FaceRef(f), sk);
+  const bool ok = tess.build(k, FaceRef(f), sk) == TessStatus::Ok;
   const FacePoints<C> &fp = tess.points();
   const auto v = fp.view();
   const int axis = tess.axis();

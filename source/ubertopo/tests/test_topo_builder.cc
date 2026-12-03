@@ -482,7 +482,7 @@ template <geom::CoordType C> static void test_projectable_faces()
       flagged++;
       Skeleton<C> sk(k);
       FaceTess<C> tess;
-      UT_CHECK(tess.build(k, FaceRef(f), sk) && tess.triangles().size() == 2);
+      UT_CHECK(tess.build(k, FaceRef(f), sk) == topo::TessStatus::Ok && tess.triangles().size() == 2);
     }
   }
   UT_CHECK(flagged == 1);

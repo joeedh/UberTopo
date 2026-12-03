@@ -320,6 +320,9 @@ template <geom::CoordType C> struct FacePoints {
   }
 
 private:
+  /* False if a loop walk fails (a corrupt complex). The walk stops there,
+   * keeping what it gathered: off closes the loop it was in, so the offsets
+   * cover every point. */
   bool gather_impl(const Complex<C> &k, FaceRef f, Skeleton<C> *sk)
   {
     pts.clear();
@@ -327,16 +330,21 @@ private:
     ids.clear();
     owner.clear();
     off.append(0);
-    bool ok = k.for_each_loop(f, [&](LoopRef l) {
-      k.for_each_coedge(l, [&](CoedgeRef c) { append_run(k, c, sk); });
+    bool ok = true;
+    const bool loops_ok = k.for_each_loop(f, [&](LoopRef l) {
+      if (!ok) {
+        return;
+      }
+      ok = k.for_each_coedge(l, [&](CoedgeRef c) { append_run(k, c, sk); });
       off.append(uint32_t(pts.size()));
     });
-    return ok;
+    return ok && loops_ok;
   }
 
 public:
   /** As gather(k, f, sk), then the face's interior points (Skeleton::
-   * face_points), with their ids and owner NONE: T(f)'s corners. */
+   * face_points), with their ids and owner NONE: T(f)'s corners. False if
+   * the loop walk fails; then there are no interior points. */
   bool gather_all(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
   {
     if (!gather_impl(k, f, &sk)) {

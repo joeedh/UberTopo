@@ -133,7 +133,7 @@ template <geom::CoordType C> void FaceGrid::update_face(const Complex<C> &k, uin
   bool by_tris = false;
   if (cell_count(r.box) > kLargeCells) {
     FaceTess<C> tess;
-    if (tess.build(k, FaceRef(f), sk)) {
+    if (tess.build(k, FaceRef(f), sk) == TessStatus::Ok) {
       by_tris = true;
       for (const geom::Triangle &x : tess.triangles()) {
         const geom::Triangle t = tess.ids(x);

@@ -139,11 +139,11 @@ inline void include(coredcc::Box3d &b, const d3 &p)
   b.include(p[0], p[1], p[2]);
 }
 
-/** The stamps of every column the cache reads (§2.3): FaceBvh's, and the
+/** The stamps of every column the cache reads (§2.3): T(f)'s (tess_stamps), and the
  * vertices' and edges' `.live`, for lone vertices and wires. */
 template <geom::CoordType C> std::array<uint64_t, 17> spatial_stamps(const topo::Complex<C> &k)
 {
-  const topo::BvhStamps b = topo::bvh_stamps(k);
+  const topo::TessStamps b = topo::tess_stamps(k);
   std::array<uint64_t, 17> s{};
   std::copy(b.begin(), b.end(), s.begin());
   s[15] = k.verts.template get<".live">().version();
@@ -361,7 +361,7 @@ template <geom::CoordType C> SpatialCache<C> &current_faces(const ComplexBlock<C
       r.tess_pts.append(q);
       include(r.tess_box, q);
     };
-    if (tess.build(k, topo::FaceRef(f), *sc.sk) && !tess.triangles().empty()) {
+    if (tess.build(k, topo::FaceRef(f), *sc.sk) == topo::TessStatus::Ok && !tess.triangles().empty()) {
       r.tris = true;
       for (const geom::Triangle &t : tess.triangles()) {
         for (int i = 0; i < 3; i++) {

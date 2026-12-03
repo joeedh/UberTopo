@@ -353,7 +353,7 @@ template <geom::CoordType C> void test_crossed_strip()
 
   Skeleton<C> sk(fx.k);
   FaceTess<C> tess;
-  UT_CHECK(!tess.build(fx.k, f, sk) && fx.k.face_proj_axis(f) < 0);
+  UT_CHECK(tess.build(fx.k, f, sk) != topo::TessStatus::Ok && fx.k.face_proj_axis(f) < 0);
   const auto pts = tess.points().view().loop(0);
   UT_CHECK(pts.size() > 6);
   SignedVolume<C> got, want;

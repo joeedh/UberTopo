@@ -145,7 +145,7 @@ template <geom::CoordType C> void tile_case(const dr::Plan &plan)
     FaceTess<C> ft;
     const double t_tess = once_ms([&] {
       m.k.faces.for_each_live([&](uint32_t f) {
-        if (ft.build(m.k, FaceRef(f), sk)) {
+        if (ft.build(m.k, FaceRef(f), sk) == TessStatus::Ok) {
           tris += ft.triangles().size();
         }
       });

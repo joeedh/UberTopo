@@ -69,7 +69,7 @@ void brute_nearest(const Complex<C> &k, const cd::NearQuery &q, cd::NearSink &si
       k.faces.for_each_live([&](uint32_t f) {
         FaceTess<C> tess;
         std::vector<d3> pts;
-        bool tris = tess.build(k, FaceRef(f), sk) && !tess.triangles().empty();
+        bool tris = tess.build(k, FaceRef(f), sk) == topo::TessStatus::Ok && !tess.triangles().empty();
         if (tris) {
           for (const geom::Triangle &t : tess.triangles()) {
             for (int i = 0; i < 3; i++) {
@@ -507,7 +507,7 @@ void test_kept_entries()
     Skeleton<C> sk(k);
     k.faces.for_each_live([&](uint32_t f) {
       FaceTess<C> tess;
-      no_tf += !(tess.build(k, FaceRef(f), sk) && !tess.triangles().empty());
+      no_tf += !(tess.build(k, FaceRef(f), sk) == topo::TessStatus::Ok && !tess.triangles().empty());
     });
     UT_CHECK(no_tf > 0);
     all_fresh(sp, b, "square made a bowtie");

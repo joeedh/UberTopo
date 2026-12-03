@@ -23,7 +23,7 @@ namespace ubertopo::test {
 template <geom::CoordType C> int check_tess(const topo::Complex<C> &k, topo::FaceRef f, topo::Skeleton<C> &sk)
 {
   topo::FaceTess<C> tess;
-  if (!tess.build(k, f, sk)) {
+  if (tess.build(k, f, sk) != topo::TessStatus::Ok) {
     return 1;
   }
   int bad = 0;
@@ -76,7 +76,7 @@ template <geom::CoordType C> int check_volumes(const topo::Complex<C> &k)
     topo::SignedVolume<C> got, want;
     topo::BBox box;
     bad += !topo::add_face_volume<C>(k, topo::FaceRef(f), sk, tess, got, box);
-    bad += !tess.build(k, topo::FaceRef(f), sk);
+    bad += tess.build(k, topo::FaceRef(f), sk) != topo::TessStatus::Ok;
     for (const geom::Triangle &t : tess.triangles()) {
       want.add(tess.corner(t, 0), tess.corner(t, 1), tess.corner(t, 2));
     }

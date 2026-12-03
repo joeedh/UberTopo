@@ -217,7 +217,7 @@ void test_tess()
     for (int j = 0; j < TerrainSheet::kBlocks; j++) {
       const FaceRef f = ts.f[i][j];
       UT_CHECK(k.face_proj_axis(f) == 2);
-      UT_CHECK(tess.build(k, f, sk));
+      UT_CHECK(tess.build(k, f, sk) == topo::TessStatus::Ok);
       const FacePoints<double> &fp = tess.points();
       const uint32_t le = fp.loop_end();
       UT_CHECK(fp.pts.size() - le == 16);

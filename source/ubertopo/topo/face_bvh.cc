@@ -154,7 +154,7 @@ template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_
 {
   *this = FaceBvh();
   treelet_blocks_ = treelet_blocks;
-  stamps_ = bvh_stamps(k); /* first, on this thread: version() writes mutable fields */
+  stamps_ = tess_stamps(k); /* first, on this thread: version() writes mutable fields */
   built_ = true;
   Skeleton<C> sk(k);
   sk.warm(); /* then threads only read it */
@@ -172,7 +172,7 @@ template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_
       if (!k.faces.live(uint32_t(f))) {
         continue;
       }
-      const bool ok = tess.build(k, FaceRef(uint32_t(f)), sk);
+      const bool ok = tess.build(k, FaceRef(uint32_t(f)), sk) == TessStatus::Ok;
       bad[ci] += !ok;
       face_blocks<C>(uint32_t(f), tess, ok, parts[ci]);
     }
@@ -229,7 +229,7 @@ BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> face
     rep.full = true;
     return rep;
   }
-  stamps_ = bvh_stamps(k); /* first, on this thread: version() writes mutable fields */
+  stamps_ = tess_stamps(k); /* first, on this thread: version() writes mutable fields */
   const uint32_t cap = k.faces.capacity();
   const auto live = [&](uint32_t f) { return f < cap && k.faces.live(f); };
   /* the changed faces' edges flattened and interior points found here, so
@@ -247,7 +247,7 @@ BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> face
     FaceTess<C> tess;
     for (const int i : r) {
       if (live(fs[i])) {
-        const bool ok = tess.build(k, FaceRef(fs[i]), sk);
+        const bool ok = tess.build(k, FaceRef(fs[i]), sk) == TessStatus::Ok;
         face_blocks<C>(fs[i], tess, ok, parts[i]);
       }
     }

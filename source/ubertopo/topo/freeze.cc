@@ -158,7 +158,7 @@ template <geom::CoordType C> void build_caches(Complex<C> &k)
   Skeleton<C> sk(k);
   FaceTess<C> tess;
   for (uint32_t f = 0; f < F; f++) {
-    if (k.faces.live(f) && k.face_proj_axis(FaceRef(f)) >= 0 && tess.build(k, FaceRef(f), sk)) {
+    if (k.faces.live(f) && k.face_proj_axis(FaceRef(f)) >= 0 && tess.build(k, FaceRef(f), sk) == TessStatus::Ok) {
       for (const geom::Triangle &x : tess.triangles()) {
         c.tris.append(x);
       }

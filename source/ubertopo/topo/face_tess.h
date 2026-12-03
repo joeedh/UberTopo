@@ -15,7 +15,7 @@
  * face_volume.h and side_winding.h, which need sums over faces and not where
  * a face is, also accept faces that have no T(f).
  *
- * Contract, if build() is true:
+ * Contract, if build() is Ok:
  *  - the triangles have disjoint interiors and cover exactly the face;
  *  - none is degenerate, and all wind with the face's front;
  *  - along an edge they match those of the other faces on it;
@@ -25,10 +25,11 @@
  *  - a z-projected face with a sampled surface (a heightfield) also has
  *    interior points, after the loops' (plan P4c §5.4): corners with owner
  *    NONE that lie on no loop.
- * If the face has no such triangulation (a loop crosses or touches itself or
- * another one), build() is false and there are no triangles. The builder
- * accepts some such faces, and validate(Global) reports them. */
+ * If the face has no such triangulation, build() says why (TessStatus) and
+ * there are no triangles. The builder accepts some such faces (loops that
+ * cross or touch), and validate(Global) reports them. */
 
+#include <array>
 #include <cstdint>
 #include <span>
 
@@ -42,18 +43,67 @@
 
 namespace ubertopo::topo {
 
+/** Why FaceTess::build has no T(f) for a face, or Ok. */
+enum class TessStatus : uint8_t {
+  Ok,
+  BadLoops,        /* a loop walk didn't close (a corrupt complex) */
+  NoAxis,          /* degenerate: no axis projects the face to nonzero area */
+  NotProjectable,  /* loops cross, touch or repeat a point (geom::CdtStatus) */
+  HoleOrientation, /* a hole winds like the outer loop (geom::CdtStatus) */
+};
+
+inline const char *tess_status_name(TessStatus s)
+{
+  switch (s) {
+    case TessStatus::Ok: return "Ok";
+    case TessStatus::BadLoops: return "BadLoops";
+    case TessStatus::NoAxis: return "NoAxis";
+    case TessStatus::NotProjectable: return "NotProjectable";
+    case TessStatus::HoleOrientation: return "HoleOrientation";
+  }
+  return "?";
+}
+
+/** The version stamps of every column T(f) and its corner-to-coedge map
+ * (FacePoints::owner) read, in a fixed order. No attribute column is among
+ * them: an attribute write changes no triangle. FaceBvh, TessCache and dcc's
+ * Spatial compare them to tell whether they are current. */
+using TessStamps = std::array<uint64_t, 15>;
+template <geom::CoordType C> TessStamps tess_stamps(const Complex<C> &k)
+{
+  const auto &e = k.edges;
+  const auto &c = k.coedges;
+  return {k.verts.template get<"pos">().version(),
+          e.template get<".e.vs">().version(),
+          e.template get<".e.curve">().version(),
+          e.template get<".e.range">().version(),
+          c.template get<".c.e">().version(),
+          c.template get<".c.v">().version(),
+          c.template get<".c.next">().version(),
+          c.template get<".c.flags">().version(),
+          k.loops.template get<".l.c">().version(),
+          k.loops.template get<".l.next">().version(),
+          k.faces.template get<".live">().version(),
+          k.faces.template get<".f.l">().version(),
+          k.faces.template get<".f.flags">().version(),
+          k.faces.template get<".f.surface">().version(), /* T(f)'s interior points (plan P4c §5.4) */
+          k.global.template get<".g.skeleton_tol">().version()};
+}
+
 /** T(f) of one face (see the header comment). Reusable: build() again for
  * another face keeps the memory. */
 template <geom::CoordType C> class FaceTess {
 public:
-  /** False, with no triangles, if face @p f doesn't triangulate. points() is
-   * valid either way, and so is axis(). Only reads @p sk once it is warm. */
-  bool build(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
+  /** Ok, or why face @p f doesn't triangulate (then there are no
+   * triangles). points() is valid either way, and so is axis(); after
+   * BadLoops, points() holds what was gathered before the walk failed. Only
+   * reads @p sk once it is warm. */
+  TessStatus build(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
   {
     tris_.clear();
     axis_ = -1;
     if (!pts_.gather_all(k, f, sk)) {
-      return false;
+      return status_ = TessStatus::BadLoops;
     }
     const geom::PolyView<C> v = pts_.view();
     axis_ = k.face_proj_axis(f);
@@ -61,10 +111,16 @@ public:
       axis_ = planar_tess_axis<C>(v);
     }
     if (axis_ < 0 || axis_ > 2) {
-      return false;
+      return status_ = TessStatus::NoAxis;
     }
     /* with the face's interior points (plan P4c §5.4) as free points */
-    return geom::triangulate_poly<C>(pts_.all_view(), axis_, tris_) == geom::CdtStatus::Ok;
+    switch (geom::triangulate_poly<C>(pts_.all_view(), axis_, tris_)) {
+      case geom::CdtStatus::Ok: return status_ = TessStatus::Ok;
+      case geom::CdtStatus::HoleOrientation: status_ = TessStatus::HoleOrientation; break;
+      default: status_ = TessStatus::NotProjectable; break;
+    }
+    tris_.clear();
+    return status_;
   }
 
   /** Only points(), the loops' (no interior points): no triangles,
@@ -73,7 +129,13 @@ public:
   {
     tris_.clear();
     axis_ = -1;
+    status_ = TessStatus::Ok;
     return pts_.gather(k, f, sk);
+  }
+  /** What the last build() returned; Ok after gather(). */
+  TessStatus status() const
+  {
+    return status_;
   }
 
   /** Corner indices into points(). */
@@ -106,6 +168,7 @@ private:
   FacePoints<C> pts_;
   litestl::util::Vector<geom::Triangle> tris_;
   int axis_ = -1;
+  TessStatus status_ = TessStatus::Ok;
 };
 
 /** Calls fn(p) for exact points strictly inside the face, given times 4,

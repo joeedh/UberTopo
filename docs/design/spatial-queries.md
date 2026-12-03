@@ -222,10 +222,11 @@ instead of the whole tree.
 
 ## 4. Staleness
 
-- The tree keeps the version stamps of the 14 columns it reads (`bvh_stamps`): `pos`;
-  `.e.vs`, `.e.curve`, `.e.range`; `.c.e`, `.c.v`, `.c.next`, `.c.flags`; `.l.c`,
-  `.l.next`; faces' `.live`, `.f.l`, `.f.flags`; `.g.skeleton_tol`.
-- `current(k)` is true when all 14 are equal. Not their maximum, and not `geom.version()`:
+- The tree keeps the version stamps of the 15 columns T(f) reads (`tess_stamps`, in
+  `face_tess.h`, shared with `TessCache` and dcc's Spatial): `pos`; `.e.vs`, `.e.curve`,
+  `.e.range`; `.c.e`, `.c.v`, `.c.next`, `.c.flags`; `.l.c`, `.l.next`; faces' `.live`,
+  `.f.l`, `.f.flags`, `.f.surface`; `.g.skeleton_tol`.
+- `current(k)` is true when all 15 are equal. Not their maximum, and not `geom.version()`:
   undoing a barrier puts old columns back, and a maximum could return to an old value over
   other geometry.
 - The geometry store needs no stamp. An entry a live edge refers to can't change, and

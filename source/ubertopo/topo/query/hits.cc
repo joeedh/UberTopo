@@ -453,7 +453,7 @@ OffsetStatus FaceQuery<C>::offset_to_side(FaceRef f, int side, const Point &p, d
   }
   Skeleton<C> sk(k_);
   FaceTess<C> tess;
-  if (!tess.build(k_, f, sk)) {
+  if (tess.build(k_, f, sk) != TessStatus::Ok) {
     return OffsetStatus::Incomplete;
   }
   const double3 pd = geom::to_double3<C>(p);

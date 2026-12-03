@@ -110,7 +110,7 @@
   - A fresh `Skeleton` per refill flattens and samples only what changed, and the lazy face
     fill uses it.
 - **Keyed on column stamps**, like FaceBvh's `current()` (face_bvh.h:15-21, 48-67):
-  `bvh_stamps(k)` plus the `.live` columns of vertices and edges (lone vertices and wires,
+  `tess_stamps(k)` (named `bvh_stamps` until the UV plan's W1) plus the `.live` columns of vertices and edges (lone vertices and wires,
   which no face reads). A refill happens when any differs.
   - Not `Complex::version()`: it is a maximum of stamps, and undo can bring it back to an
     old value over other geometry.

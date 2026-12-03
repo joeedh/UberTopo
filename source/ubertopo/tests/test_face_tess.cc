@@ -154,7 +154,7 @@ template <geom::CoordType C> void test_random()
         continue;
       }
       Skeleton<C> sk2(k2);
-      heads += !tess.build(k2, FaceRef(0), sk2) || triples<C>(tess) != want;
+      heads += tess.build(k2, FaceRef(0), sk2) != topo::TessStatus::Ok || triples<C>(tess) != want;
     }
   }
   UT_CHECK(bad == 0);
@@ -173,7 +173,7 @@ template <geom::CoordType C> void test_not_simple()
     }
     Skeleton<C> sk(k);
     FaceTess<C> tess;
-    return !tess.build(k, FaceRef(0), sk) && tess.triangles().empty() &&
+    return tess.build(k, FaceRef(0), sk) != topo::TessStatus::Ok && tess.triangles().empty() &&
            size_t(tess.points().pts.size()) == k.verts.live_count() && tess.axis() >= 0;
   };
   /* a pentagram: five strict turns of one sign */
@@ -204,8 +204,8 @@ template <geom::CoordType C> void test_not_simple()
   UT_CHECK(build_face<C>({{{0, 100, 0}, {59, -81, 0}, {-95, 31, 0}, {95, 31, 0}, {-59, -81, 0}}}, bad, false));
   Skeleton<C> sg(good), sb(bad);
   FaceTess<C> tess;
-  UT_CHECK(tess.build(good, FaceRef(0), sg) && tess.triangles().size() == 2);
-  UT_CHECK(!tess.build(bad, FaceRef(0), sb) && tess.triangles().empty());
+  UT_CHECK(tess.build(good, FaceRef(0), sg) == topo::TessStatus::Ok && tess.triangles().size() == 2);
+  UT_CHECK(tess.build(bad, FaceRef(0), sb) != topo::TessStatus::Ok && tess.triangles().empty());
 }
 
 /* gather() leaves no triangles of the face before */
@@ -216,7 +216,7 @@ void test_gather()
   UT_CHECK(build_face<double>(random_face(r, false), k, false));
   Skeleton<double> sk(k);
   FaceTess<double> tess;
-  UT_CHECK(tess.build(k, FaceRef(0), sk) && !tess.triangles().empty() && tess.axis() >= 0);
+  UT_CHECK(tess.build(k, FaceRef(0), sk) == topo::TessStatus::Ok && !tess.triangles().empty() && tess.axis() >= 0);
   const size_t n = tess.points().pts.size();
   UT_CHECK(tess.gather(k, FaceRef(0), sk) && tess.triangles().empty() && tess.axis() < 0);
   UT_CHECK(tess.points().pts.size() == n);
@@ -240,7 +240,7 @@ template <geom::CoordType C> void test_interior_points()
     }
     Skeleton<C> sk(k);
     FaceTess<C> tess;
-    bad += !tess.build(k, FaceRef(0), sk);
+    bad += tess.build(k, FaceRef(0), sk) != topo::TessStatus::Ok;
     int n = 0;
     const bool stopped = face_interior_points<C>(tess, [&](const geom::Point<C> &p) {
       n++;
@@ -278,7 +278,7 @@ template <geom::CoordType C> void test_container()
   UT_CHECK(build_face<C>({quad}, plain, true) && plain.face_proj_axis(FaceRef(0)) == 2);
   Skeleton<C> sk(plain);
   FaceTess<C> tess;
-  UT_CHECK(tess.build(plain, FaceRef(0), sk) && tess.triangles().size() == 2);
+  UT_CHECK(tess.build(plain, FaceRef(0), sk) == topo::TessStatus::Ok && tess.triangles().size() == 2);
   for (const geom::Triangle &t : tess.triangles()) {
     /* (a + b + 2c) / 4 in grid units: every coordinate is divisible by 4 */
     I3 p{0, 0, 0};

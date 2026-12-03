@@ -163,7 +163,7 @@ bool projected_third_vertices(const Complex<C> &k,
                               Skeleton<C> &sk)
 {
   FaceTess<C> tess;
-  if (!half_planes_from_tess<C>(k, f, sk) || !tess.build(k, f, sk)) {
+  if (!half_planes_from_tess<C>(k, f, sk) || tess.build(k, f, sk) != TessStatus::Ok) {
     return false;
   }
   const FacePoints<C> &fp = tess.points();

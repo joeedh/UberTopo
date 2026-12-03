@@ -12,13 +12,13 @@
  * other label is stored: region indices change with every rebuild, so a
  * query reads them from the complex when it reports.
  *
- * Staleness: the tree keeps the version stamp of every column it reads, and
- * is current while all are equal (current()). Not their maximum: undoing a
- * barrier puts old columns back, and a maximum could come back to an old
- * value over other geometry. The geometry store needs no stamp, as an entry
- * that a live edge refers to can't change. pos and .e.vs are whole columns,
- * so moving or adding any vertex makes the tree stale. Region rebuilds
- * don't.
+ * Staleness: the tree keeps the version stamp of every column T(f) reads
+ * (tess_stamps, face_tess.h), and is current while all are equal
+ * (current()). Not their maximum: undoing a barrier puts old columns back,
+ * and a maximum could come back to an old value over other geometry. The
+ * geometry store needs no stamp, as an entry that a live edge refers to
+ * can't change. pos and .e.vs are whole columns, so moving or adding any
+ * vertex makes the tree stale. Region rebuilds don't.
  *
  * Updates (plan 2026-11-26-bvh-stage-b W11a): update() takes the face rows
  * that may have changed and rebuilds only the treelets they touch; the caller
@@ -39,34 +39,12 @@
 #include "ubertopo/spatial/tree.h"
 #include "ubertopo/spatial/treelets.h"
 #include "ubertopo/topo/complex.h"
+#include "ubertopo/topo/face_tess.h"
 
 namespace ubertopo::topo {
 
 /** How a coordinate is stored in a block: Lattice by its raw value. */
 template <geom::CoordType C> using BlockScalar = std::conditional_t<std::is_same_v<C, geom::Lattice>, int32_t, C>;
-
-/** The version stamps of the columns a FaceBvh reads, in a fixed order. */
-using BvhStamps = std::array<uint64_t, 15>;
-template <geom::CoordType C> BvhStamps bvh_stamps(const Complex<C> &k)
-{
-  const auto &e = k.edges;
-  const auto &c = k.coedges;
-  return {k.verts.template get<"pos">().version(),
-          e.template get<".e.vs">().version(),
-          e.template get<".e.curve">().version(),
-          e.template get<".e.range">().version(),
-          c.template get<".c.e">().version(),
-          c.template get<".c.v">().version(),
-          c.template get<".c.next">().version(),
-          c.template get<".c.flags">().version(),
-          k.loops.template get<".l.c">().version(),
-          k.loops.template get<".l.next">().version(),
-          k.faces.template get<".live">().version(),
-          k.faces.template get<".f.l">().version(),
-          k.faces.template get<".f.flags">().version(),
-          k.faces.template get<".f.surface">().version(), /* T(f)'s interior points (plan P4c §5.4) */
-          k.global.template get<".g.skeleton_tol">().version()};
-}
 
 /** How FaceBvh::update decides on a full build. */
 struct BvhUpdateOptions {
@@ -119,7 +97,7 @@ public:
   /** True if @p k's columns are those the tree was built from. */
   bool current(const Complex<C> &k) const
   {
-    return built_ && stamps_ == bvh_stamps(k);
+    return built_ && stamps_ == tess_stamps(k);
   }
   /** The treelets, their blocks and the top tree, for traversals. */
   const Layout &treelets() const
@@ -195,7 +173,7 @@ private:
 
   Layout tl_;
   uint32_t bad_ = 0, treelet_blocks_ = Layout::kDefaultBlocks;
-  BvhStamps stamps_{};
+  TessStamps stamps_{};
   bool built_ = false;
 };
 
