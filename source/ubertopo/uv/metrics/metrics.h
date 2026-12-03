@@ -130,8 +130,10 @@ struct LayoutMetrics {
   uint32_t self_cross = 0, self_touch = 0;      /* summed over charts */
   uint32_t pairs_cross = 0, pairs_touch = 0, pairs_contain = 0; /* chart pairs with each kind */
   uint32_t skipped_segments = 0;
+  uint32_t segment_hits = 0;      /* boundary segment pairs that cross or touch */
+  uint32_t overlap_truncated = 0; /* OverlapReport::truncated_chunks: if set, the overlap counts are lower bounds */
 };
-static_assert(sizeof(LayoutMetrics) == 80 * kMetricCount + 64 + 48 + 48);
+static_assert(sizeof(LayoutMetrics) == 80 * kMetricCount + 64 + 48 + 56);
 
 /** The per-triangle record, struct-of-arrays, indexed like ChartSet::judge. */
 struct TriMetrics {

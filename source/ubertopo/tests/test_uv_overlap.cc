@@ -6,7 +6,8 @@
  *    and exactly one with its ends on top of each other (touching); a chart
  *    folded back over itself;
  *  - the even-odd point test with a hole, and segments with unset ends;
- *  - the report doesn't depend on the thread count. */
+ *  - the report doesn't depend on the thread count;
+ *  - stacked charts: the hit cap per chunk truncates deterministically. */
 
 #include <cmath>
 
@@ -235,12 +236,73 @@ template <geom::CoordType C> void test_thread_counts()
   }
 }
 
+/* Stacked charts: every quad of a grid, each its own chart, mapped to the
+ * same unit square, so every pair of charts touches and the hits grow
+ * quadratically. A chunk stops at max_hits_per_chunk; the truncated report is
+ * a subset of the full one, skips containment, and is the same for any
+ * thread count. */
+template <geom::CoordType C> void test_stacked()
+{
+  UvTestMesh m;
+  const uint32_t n = 6;
+  const test::uvc::Grid g = test::uvc::grid(m, n, n);
+  UvTestLayout &l = m.layout("main");
+  for (uint32_t y = 0; y <= n; y++) {
+    for (uint32_t x = 0; x < n; x++) {
+      l.seams.append({g.v(x, y), g.v(x + 1, y)});
+      l.seams.append({g.v(y, x), g.v(y, x + 1)});
+    }
+  }
+  for (uint32_t p = 0; p < uint32_t(m.polygons.size()); p++) {
+    for (uint32_t k = 0; k < 4; k++) {
+      l.uv[int(m.corner(p, 0, k))] = float2((k == 1 || k == 2) ? 1.0f : 0.0f, k >= 2 ? 1.0f : 0.0f);
+    }
+  }
+  Measured<C> full(m, ChartMode::Seams);
+  UT_CHECK(full.ok && full.cs.chart_count() == n * n);
+  if (!full.ok) {
+    return;
+  }
+  const uv::OverlapReport &f = full.rep.overlap;
+  UT_CHECK(f.truncated_chunks == 0 && full.rep.layout.overlap_truncated == 0);
+  UT_CHECK(f.chart_pairs.size() == n * n * (n * n - 1) / 2); /* every pair touches */
+  UT_CHECK(full.rep.layout.segment_hits == uint32_t(f.hits.size()));
+  uv::MetricOptions o;
+  o.overlap.max_hits_per_chunk = 16;
+  util::Vector<uv::OverlapReport> reps;
+  for (const int bands : {1, 3, 16}) {
+    litestl::task::ScopedBandCount sb(bands);
+    Measured<C> r(m, ChartMode::Seams, o);
+    UT_CHECK(r.ok);
+    if (!r.ok) {
+      return;
+    }
+    const uv::OverlapReport &t = r.rep.overlap;
+    UT_CHECK(t.truncated_chunks > 0 && r.rep.layout.overlap_truncated == t.truncated_chunks);
+    UT_CHECK(t.hits.size() > 0 && t.hits.size() < f.hits.size());
+    UT_CHECK(r.rep.layout.pairs_contain == 0);
+    /* a subset: every truncated hit is a hit of the full report */
+    int j = 0;
+    for (const uv::SegmentHit &h : t.hits) {
+      while (j < f.hits.size() && (f.hits[j].a < h.a || (f.hits[j].a == h.a && f.hits[j].b < h.b))) {
+        j++;
+      }
+      UT_CHECK(j < f.hits.size() && f.hits[j].a == h.a && f.hits[j].b == h.b && f.hits[j].kind == h.kind);
+    }
+    reps.append(t);
+  }
+  for (int i = 1; i < reps.size(); i++) {
+    UT_CHECK(reps[i].same_as(reps[0]));
+  }
+}
+
 template <geom::CoordType C> void run()
 {
   test_pairs<C>();
   test_self<C>();
   test_point_in_chart<C>();
   test_thread_counts<C>();
+  test_stacked<C>();
 }
 
 } // namespace

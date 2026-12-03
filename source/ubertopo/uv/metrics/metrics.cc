@@ -525,6 +525,8 @@ MeasureCode measure(const topo::ComplexBase &k, const ChartSet &cs, std::span<co
     L.pairs_contain += (p.kind & overlap_kind::Contain) != 0;
   }
   L.skipped_segments = out.overlap.skipped_segments;
+  L.segment_hits = uint32_t(out.overlap.hits.size());
+  L.overlap_truncated = out.overlap.truncated_chunks;
   return MeasureCode::Ok;
 }
 

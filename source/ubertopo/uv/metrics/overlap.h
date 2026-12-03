@@ -32,7 +32,8 @@
  * Candidate pairs come from a uniform grid over the segments' boxes; a pair is
  * tested once, in the first cell the two boxes share, so each is found
  * exactly once. The cells run in fixed chunks in parallel, and the hits are
- * sorted at the end: the report doesn't depend on the thread count. */
+ * sorted at the end: the report doesn't depend on the thread count. A chunk
+ * stops at OverlapOptions::max_hits_per_chunk hits (see there). */
 
 #include <cstdint>
 #include <span>
@@ -56,6 +57,14 @@ struct OverlapOptions {
    * UVs); off for charts still in their solved frames, which all sit at the
    * origin */
   bool between_charts = true;
+  /* At most this many hits are recorded per chunk of grid cells. Stacked
+   * charts (a layout that maps thousands of faces to one square, as some
+   * real meshes do) make every pair of their segments touch, and the hits
+   * grow quadratically. A chunk that reaches the cap stops testing; the
+   * report counts it in truncated_chunks, its hits are then a subset (so
+   * every count is a lower bound), and containment isn't tested. The cap is
+   * per chunk so the report still doesn't depend on the thread count. */
+  uint32_t max_hits_per_chunk = 8192;
 };
 
 /** Two boundary segments that meet; a < b (indices into loop_uv). */
@@ -77,6 +86,7 @@ struct OverlapReport {
   litestl::util::Vector<uint32_t> self_cross;      /* per chart: crossing hits within it */
   litestl::util::Vector<uint32_t> self_touch;      /* per chart: touching hits within it */
   uint32_t skipped_segments = 0;                   /* an endpoint's UV isn't set */
+  uint32_t truncated_chunks = 0; /* chunks that reached max_hits_per_chunk */
 
   /** Every array equal, byte for byte. */
   bool same_as(const OverlapReport &o) const;

@@ -149,7 +149,7 @@ bool OverlapReport::same_as(const OverlapReport &o) const
 {
   return same_vec(hits, o.hits) && same_vec(seg_flags, o.seg_flags) && same_vec(chart_pairs, o.chart_pairs) &&
          same_vec(self_cross, o.self_cross) && same_vec(self_touch, o.self_touch) &&
-         skipped_segments == o.skipped_segments;
+         skipped_segments == o.skipped_segments && truncated_chunks == o.truncated_chunks;
 }
 
 int point_in_chart(const ChartSet &cs, std::span<const float2> uv, uint32_t c, const float2 &p)
@@ -277,12 +277,19 @@ void find_overlaps(const ChartSet &cs, std::span<const float2> uv, const Overlap
 
     const int nchunks = (ncell + kCellChunk - 1) / kCellChunk;
     util::Vector<util::Vector<SegmentHit>> staged;
+    util::Vector<uint8_t> truncated;
     staged.resize(nchunks);
+    truncated.resize(nchunks);
+    const uint32_t cap = opt.max_hits_per_chunk ? opt.max_hits_per_chunk : 1;
     task::parallel_for_chunks(util::IndexRange(0, ncell), kCellChunk, [&](int ci, util::IndexRange r) {
       util::Vector<SegmentHit> &st = staged[ci];
+      truncated[ci] = 0;
       for (const int cell : r) {
+        if (truncated[ci]) {
+          break;
+        }
         const int ci_x = cell % g.n, ci_y = cell / g.n;
-        for (uint32_t p = cell_off[cell]; p < cell_off[cell + 1]; p++) {
+        for (uint32_t p = cell_off[cell]; p < cell_off[cell + 1] && !truncated[ci]; p++) {
           const Seg &s = segs[int(entries[int(p)])];
           for (uint32_t q = p + 1; q < cell_off[cell + 1]; q++) {
             const Seg &t = segs[int(entries[int(q)])];
@@ -303,11 +310,18 @@ void find_overlaps(const ChartSet &cs, std::span<const float2> uv, const Overlap
               h.b = (std::max)(s.id, t.id);
               h.kind = kind;
               st.append(h);
+              if (uint32_t(st.size()) >= cap) {
+                truncated[ci] = 1;
+                break;
+              }
             }
           }
         }
       }
     });
+    for (const uint8_t t : truncated) {
+      out.truncated_chunks += t;
+    }
     for (const auto &st : staged) {
       for (const SegmentHit &h : st) {
         hits.append(h);
@@ -344,7 +358,7 @@ void find_overlaps(const ChartSet &cs, std::span<const float2> uv, const Overlap
   }
   out.hits = std::move(hits);
 
-  if (opt.between_charts && nch > 1) {
+  if (opt.between_charts && nch > 1 && out.truncated_chunks == 0) {
     /* containment, for chart pairs whose boxes meet and whose boundaries
      * don't */
     util::Vector<ChartBox> box;
