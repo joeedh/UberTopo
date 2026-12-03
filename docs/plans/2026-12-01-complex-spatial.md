@@ -242,6 +242,14 @@
 - **Failed curved edges** can stick out of the bounds (§2.2). Validation reports them; a
   certified curve box (`curves::bounds`, approx.h:29) could cover them in SP2 if a host
   needs it.
+- **The cache will move into a shared one (owner, 2026-12-02, OI-UV-5 of
+  `2026-12-02-uv-generation.md`, relayed by forge-planner):** one `topo::TessCache` in
+  `dcc/`, owned and updated only by the complex's block, read as const copies by this
+  Spatial and by the render source for coredcc's render-geometry capability. Not built yet:
+  it is the UV plan's W1, and the refresh without an editor that Spatial needs is W1b, built
+  from this plan's per-edge and per-face keys (§2.3; the end positions in the edge key,
+  review 2). Until W1b lands, `SpatialCache` keeps its own copy. Whether it also replaces
+  FrozenCaches', FaceGrid's and FaceBvh's copies is undecided.
 
 ## 8. Pressure test record
 
