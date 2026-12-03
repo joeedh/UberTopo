@@ -93,6 +93,10 @@ add_library(ubertopo_csg STATIC
 )
 target_link_libraries(ubertopo_csg PUBLIC ubertopo_topo)
 
+# uv/: UV layouts, charts, parameterization and packing (plan 2026-12-02-uv-generation).
+add_library(ubertopo_uv STATIC uv/layout.cc)
+target_link_libraries(ubertopo_uv PUBLIC ubertopo_topo)
+
 # dcc/: Editor transactions as coredcc commands (plan 2026-11-29-delegated-undo).
 if (UBERTOPO_COREDCC)
   add_library(ubertopo_dcc INTERFACE)

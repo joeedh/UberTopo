@@ -1,0 +1,148 @@
+#include "ubertopo/uv/layout.h"
+
+#include <string>
+
+namespace ubertopo::uv {
+
+using litestl::attr::MixPolicy;
+using litestl::util::string;
+using litestl::util::Vector;
+using topo::ColumnRule;
+using topo::Grp;
+
+Vector<string> layouts(const topo::ComplexBase &k)
+{
+  return UvFamily::instances(role_group<"coord">(k));
+}
+
+bool has_layout(const topo::ComplexBase &k, std::string_view name)
+{
+  return find<"coord">(k, name) != nullptr;
+}
+
+namespace {
+
+/* ensure<R>, remembering in @p added whether it made the column */
+template <StrLiteral R> bool ensure_noting(topo::ComplexBase &k, std::string_view name, bool &added)
+{
+  const string col = UvFamily::column_name<R>(name);
+  added = role_group<R>(k).find_any(std::string_view(col)) == nullptr;
+  return ensure<R>(k, name) != nullptr;
+}
+
+template <StrLiteral R> void remove_role(topo::ComplexBase &k, std::string_view name)
+{
+  role_group<R>(k).remove(std::string_view(UvFamily::column_name<R>(name)));
+}
+
+template <StrLiteral R> std::string rule_name(std::string_view name)
+{
+  return std::string(std::string_view(UvFamily::column_name<R>(name)));
+}
+
+} // namespace
+
+bool create_layout(topo::ComplexBase &k, std::string_view name)
+{
+  if (name.empty()) {
+    return false;
+  }
+  bool added[3] = {false, false, false};
+  if (ensure_noting<"coord">(k, name, added[0]) && ensure_noting<"seam">(k, name, added[1]) &&
+      ensure_noting<"pin">(k, name, added[2]))
+  {
+    return true;
+  }
+  /* a conflict: take back what this call added */
+  if (added[0]) {
+    remove_role<"coord">(k, name);
+  }
+  if (added[1]) {
+    remove_role<"seam">(k, name);
+  }
+  return false;
+}
+
+uint32_t remove_layout(topo::ComplexBase &k, std::string_view name)
+{
+  return UvFamily::remove_instance(k.coedges.group(), name) + UvFamily::remove_instance(k.edges.group(), name) +
+         UvFamily::remove_instance(k.faces.group(), name);
+}
+
+void add_propagation_rules(topo::PropagationRules &rules, std::string_view name)
+{
+  if (name.empty()) {
+    return;
+  }
+  constexpr MixPolicy copy = MixPolicy::CopyFirst;
+  rules.add(ColumnRule{Grp::Coedges, rule_name<"coord">(name), copy, {}, MixPolicy::Interpolate, copy});
+  rules.add(ColumnRule{Grp::Edges, rule_name<"seam">(name), copy, copy, {}, {}});
+  rules.add(ColumnRule{Grp::Coedges, rule_name<"pin">(name), copy, copy, MixPolicy::SetDefault, copy});
+  rules.add(ColumnRule{Grp::Faces, rule_name<"chart">(name), copy, copy, {}, {}});
+  rules.add(ColumnRule{Grp::Faces, rule_name<"page">(name), copy, copy, {}, {}});
+}
+
+topo::PropagationRules propagation_rules(std::string_view name)
+{
+  topo::PropagationRules rules;
+  add_propagation_rules(rules, name);
+  return rules;
+}
+
+LayoutView LayoutView::of(const topo::ComplexBase &k, std::string_view name)
+{
+  LayoutView v;
+  v.coord = find<"coord">(k, name);
+  if (v.coord) {
+    v.seam = find<"seam">(k, name);
+    v.pin = find<"pin">(k, name);
+  }
+  return v;
+}
+
+PinTarget resolve_pin(const LayoutView &v, std::span<const uint32_t> coedges)
+{
+  PinTarget out;
+  if (!v) {
+    return out;
+  }
+  bool agree = true;
+  float2 first(0.0f, 0.0f);
+  double2 sum(0.0, 0.0);
+  for (const uint32_t c : coedges) {
+    switch (v.pin_state(c)) {
+      case PinState::Unpinned:
+        break;
+      case PinState::NonFinite:
+        out.ignored++;
+        break;
+      case PinState::Pinned: {
+        const float2 &t = v.uv(c);
+        if (out.pinned == 0) {
+          first = t;
+        }
+        else if (!(t[0] == first[0] && t[1] == first[1])) {
+          agree = false;
+        }
+        sum[0] += double(t[0]);
+        sum[1] += double(t[1]);
+        out.pinned++;
+        break;
+      }
+    }
+  }
+  if (out.pinned == 0) {
+    return out;
+  }
+  if (agree) {
+    out.kind = PinTarget::Kind::Hard;
+    out.target = double2(double(first[0]), double(first[1]));
+  }
+  else {
+    out.kind = PinTarget::Kind::Soft;
+    out.target = double2(sum[0] / double(out.pinned), sum[1] / double(out.pinned));
+  }
+  return out;
+}
+
+} // namespace ubertopo::uv
