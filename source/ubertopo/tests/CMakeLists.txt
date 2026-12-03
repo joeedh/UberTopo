@@ -133,6 +133,11 @@ target_include_directories(ut_uv_cases PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMA
 ut_test(test_uv_cases.cc ut_uv_cases)
 add_test(NAME test_uv_cases_long COMMAND test_uv_cases --long)
 ut_test(test_uvlab_methods.cc ut_uv_cases)
+ut_test(test_uv_json.cc util)
+# The owner's converted .blend meshes are local only (OI-UV-1): the test reads
+# UBERTOPO_BLEND_DIR and is skipped (exit 77) when it is unset.
+ut_test(test_blend_mesh.cc ubertopo_uv)
+set_tests_properties(test_blend_mesh PROPERTIES SKIP_RETURN_CODE 77)
 # Compile checks built with the real flags, so they run under every compiler
 # (the -fsyntax-only ones above are skipped for clang-cl and MSVC): each snippet
 # is an object library left out of the default build, and its test builds it.
