@@ -1135,8 +1135,9 @@ These are exact for the free-boundary methods. Tutte on a circle is not exact on
 Phase 1:
 
 - **W0 litestl prerequisites** (**done 2026-12-02** on litestl branch `ubertopo/uv-w0`:
-  `3569c7d` png, `1e28ab6` detmath, `feacd87` AttrFamily; the submodule pointer moves
-  when UberTopo first uses them, in W1/W2). What changed from the plan:
+  `dc772bf` png, `a847d00` detmath, `fb5fef5` AttrFamily; litestl PR #27. The submodule
+  pointer moves to litestl `master` once the PR is merged and UberTopo first uses them,
+  in W1/W2.) What changed from the plan:
   - `detmath` also gained `atan` and `asin`. The bounds are 3 ulp for `atan`/`atan2` and
     4 ulp for `asin`/`acos`.
   - A `Role`'s domain is an opaque tag that litestl doesn't interpret. UberTopo checks it
