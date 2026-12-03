@@ -14,7 +14,19 @@
  *  - invariants after every step: Rig::check_block on every block with data,
  *    LinearHistory::validate(), no sticky error, no interactive command open
  *    and none pushed Open, memoryUsed() >= every journal's bytes, and each
- *    block's Spatial bounds equal a fresh scan (complex-spatial plan). */
+ *    block's Spatial bounds equal a fresh scan (complex-spatial plan).
+ * Datapath-undo D6 adds datapath sets, gestures and their cancels, groups over
+ * one and two complexes, drags by path (one and two paths per tick), and
+ * injected undo faults (dcc_rig.h's ut.fault, in groups beside the sets), with
+ * D3's, D4's and D5's rules:
+ *  - an undo stopped by HistoryLost (ok with a notice) or refused by a
+ *    preflight leaves every hash unchanged;
+ *  - an undo whose fault fired rolls forward: every hash is as before it (but
+ *    the complex the fault wrote from outside), and an unchecked fault's record
+ *    becomes a barrier;
+ *  - a failed undo or redo clears no journal, except the one a fault wrote
+ *    from outside;
+ *  - a drag by path commits every path it wrote, at its last value. */
 
 #include "dcc_rig.h"
 #include "spatial_check.h"
@@ -23,6 +35,8 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
+#include <string>
 #include <vector>
 
 namespace {
@@ -43,6 +57,9 @@ struct Stats {
   int undo_lost = 0, redo_lost = 0;
   int drag_commit = 0, drag_cancel = 0, drag_poisoned = 0, drag_clear_mid = 0;
   int expected = 0; /* undos and redos the oracle required to succeed */
+  /* D6 */
+  int sets = 0, gestures = 0, gesture_cancels = 0, groups = 0, groups_two = 0;
+  int path_drags = 0, path_drags_two = 0, faults = 0, fault_rolled = 0, fault_partial = 0, fault_barriers = 0;
   int evicted = 0, clears = 0, max_blocks = 0, max_history = 0;
 };
 
@@ -60,6 +77,62 @@ struct World {
   explicit World(uint64_t seed) : rng(seed)
   {
     blocks = {r.a, r.b};
+    g_fault_arm = 0;
+  }
+
+  /* a datapath Context rooted at block @p h */
+  std::unique_ptr<cd::Context> ctx_for(cd::BlockHandle h)
+  {
+    auto c = std::make_unique<cd::Context>(&r.rt, &r.lib, dcc::complex_ref(r.lib, h));
+    c->setExecutor(&r.ex);
+    return c;
+  }
+  /* the weight of a random live face of @p h */
+  std::string weight_path(cd::BlockHandle h)
+  {
+    const Complex<C> &k = r.data(h).complex();
+    const uint32_t row = dcc::datapath_detail::nth_live(k, Grp::Faces, int64_t(rng.below(k.faces.live_count())));
+    return "faces[\"" + dcc::id_key(k.faces.template get<".id">()[row]) + "\"].weight";
+  }
+  double get_f(cd::Context &c, const std::string &path)
+  {
+    cd::Result<cd::PropValue> v = cd::getValue(c, path);
+    UT_CHECK(v.ok());
+    return v.ok() ? v->asFloat() : -1;
+  }
+  std::map<cd::BlockHandle, ident::PersistentId> live_hashes()
+  {
+    std::map<cd::BlockHandle, ident::PersistentId> m;
+    for (cd::BlockHandle b : blocks) {
+      if (r.live(b)) {
+        m[b] = content_hash(r.data(b).complex());
+      }
+    }
+    return m;
+  }
+  /* every block in @p before still has its hash, but @p skip */
+  void same_hashes(const std::map<cd::BlockHandle, ident::PersistentId> &before, int i, const char *what,
+                   const Complex<C> *skip = nullptr)
+  {
+    for (auto &[b, hh] : before) {
+      if (!r.live(b) || &r.data(b).complex() == skip) {
+        continue;
+      }
+      const bool same = content_hash(r.data(b).complex()) == hh;
+      UT_CHECK(same);
+      if (!same) {
+        fprintf(stderr, "  step %d: %s changed a complex\n", i, what);
+      }
+    }
+  }
+  cd::BlockHandle block_of(const Complex<C> *k)
+  {
+    for (cd::BlockHandle b : blocks) {
+      if (r.data_or_null(b) && &r.data(b).complex() == k) {
+        return b;
+      }
+    }
+    return cd::BlockHandle();
   }
 
   const Cell *cell_of(cd::BlockHandle h)
@@ -88,6 +161,23 @@ struct World {
     return true;
   }
 
+  /* whether an EditCommand with @p hs on @p c must undo (or redo) */
+  bool expect_handles(const std::vector<TxnHandle> &hs, const std::shared_ptr<Cell> &c, bool redo)
+  {
+    if (hs.empty()) {
+      return true;
+    }
+    if (!c) {
+      return false;
+    }
+    for (const TxnHandle &t : hs) {
+      if (t.gen != c->journal.generation()) {
+        return false;
+      }
+    }
+    const Suspect s = sus[c.get()];
+    return !s.done && !(redo && s.redo);
+  }
   /* whether the live EditCommand at @p key must undo (or redo) */
   bool expect_cmd(const void *key, bool redo)
   {
@@ -95,17 +185,38 @@ struct World {
     if (it == live_commands().end()) {
       return false;
     }
-    std::shared_ptr<Cell> c = it->second.cell();
-    if (!c) {
-      return false;
+    return expect_handles(*it->second.handles, it->second.cell(), redo);
+  }
+  /* the record and its sub-commands (groups, composites) */
+  bool expect_rec(const cd::CommandRecord &rec, bool redo)
+  {
+    cd::Command &c = const_cast<cd::CommandRecord &>(rec).command();
+    bool ok = true;
+    if (AddVertex *p = c.as<AddVertex>()) {
+      ok = expect_cmd(p, redo);
     }
-    for (const TxnHandle &t : *it->second.handles) {
-      if (t.gen != c->journal.generation()) {
-        return false;
-      }
+    else if (AddTwo *p = c.as<AddTwo>()) {
+      ok = expect_cmd(p, redo);
     }
-    const Suspect s = sus[c.get()];
-    return !s.done && !(redo && s.redo);
+    else if (Nest *p = c.as<Nest>()) {
+      ok = expect_cmd(p, redo);
+    }
+    else if (Drag *p = c.as<Drag>()) {
+      ok = expect_cmd(p, redo);
+    }
+    else if (const dcc::ComplexSet *p = c.as<dcc::ComplexSet>()) {
+      ok = expect_handles(p->handles(), p->cell(), redo);
+    }
+    else if (const dcc::ComplexDrag *p = c.as<dcc::ComplexDrag>()) {
+      ok = expect_handles(p->handles(), p->cell(), redo);
+    }
+    else if (c.as<Fault>() || c.as<CheckedFault>()) {
+      ok = redo || g_fault_arm == 0;
+    }
+    for (int k = 0; k < rec.subCount(); k++) {
+      ok = expect_rec(rec.sub(k), redo) && ok;
+    }
+    return ok;
   }
   bool expect_record(int i, bool redo)
   {
@@ -116,67 +227,13 @@ struct World {
     if (i < 0 || i >= r.history.size()) {
       return false;
     }
-    cd::Command &c = const_cast<cd::CommandRecord &>(r.history.at(i)).command();
-    if (AddVertex *p = c.as<AddVertex>()) {
-      return expect_cmd(p, redo);
-    }
-    if (AddTwo *p = c.as<AddTwo>()) {
-      return expect_cmd(p, redo);
-    }
-    if (Nest *p = c.as<Nest>()) {
-      return expect_cmd(p, redo);
-    }
-    if (Drag *p = c.as<Drag>()) {
-      return expect_cmd(p, redo);
-    }
-    if (Pair *p = c.as<Pair>()) {
-      for (const void *s : p->subs) {
-        if (!expect_cmd(s, redo)) {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-
-  /* the journal cells of the EditCommands in the record at @p i */
-  std::set<const Cell *> cells_of_record(int i)
-  {
-    std::set<const Cell *> out;
-    if (i < 0 || i >= r.history.size()) {
-      return out;
-    }
-    std::vector<const void *> keys;
-    cd::Command &c = const_cast<cd::CommandRecord &>(r.history.at(i)).command();
-    if (AddVertex *p = c.as<AddVertex>()) {
-      keys.push_back(p);
-    }
-    if (AddTwo *p = c.as<AddTwo>()) {
-      keys.push_back(p);
-    }
-    if (Nest *p = c.as<Nest>()) {
-      keys.push_back(p);
-    }
-    if (Drag *p = c.as<Drag>()) {
-      keys.push_back(p);
-    }
-    if (Pair *p = c.as<Pair>()) {
-      keys.insert(keys.end(), p->subs.begin(), p->subs.end());
-    }
-    for (const void *k : keys) {
-      auto it = live_commands().find(k);
-      if (it != live_commands().end()) {
-        if (std::shared_ptr<Cell> cell = it->second.cell()) {
-          out.insert(cell.get());
-        }
-      }
-    }
-    return out;
+    return expect_rec(r.history.at(i), redo);
   }
 
   void step(int i)
   {
-    static const int kWeights[] = {25, 8, 8, 5, 1, 1, 15, 12, 2, 3, 1, 2, 2, 2, 10, 2, 2, 1, 1};
+    /* 19-23: D6's datapath set, gesture, group, drag by path, armed fault */
+    static const int kWeights[] = {25, 8, 8, 5, 1, 1, 15, 12, 2, 3, 1, 2, 2, 2, 10, 2, 2, 1, 1, 8, 3, 5, 4, 2};
     int total = 0;
     for (int w : kWeights) {
       total += w;
@@ -203,6 +260,8 @@ struct World {
     std::set<const Cell *> allow, must_clear, set_done, set_redo;
     std::map<const Cell *, uint64_t> new_uncommanded; /* applied after the clears */
     cd::BlockHandle h;
+    const int fired0 = g_fault_fired.n;
+    bool partial_step = false;
 
     switch (kind) {
       case 0: /* an edit */
@@ -251,7 +310,7 @@ struct World {
       case 6: {
         const bool can = r.history.canUndo();
         const bool expect = expect_record(r.history.cursor() - 1, false);
-        const std::set<const Cell *> cells = cells_of_record(r.history.cursor() - 1);
+        const auto before = live_hashes();
         const cd::Status s = r.undo();
         const bool lost = s.ok() && !r.history.lastNotice().empty();
         UT_CHECK((s.ok() && !lost) || !expect);
@@ -264,15 +323,39 @@ struct World {
         }
         (lost ? st.undo_lost : s.ok() ? st.undo_ok : st.undo_fail)++;
         st.expected += expect;
-        if (!s.ok() && can) {
-          allow = cells; /* a refusal clears the journals of its own commands */
+        if (g_fault_fired.n != fired0) {
+          /* D5: rolled forward. Every hash is as before the undo, but the
+           * complex the fault wrote from outside; with that write, redoing
+           * what was undone on that complex fails (Partial) */
+          const std::string msg = s.ok() ? "" : s.message();
+          UT_CHECK(!s.ok());
+          const bool partial = msg.find("a redo failed too") != std::string::npos;
+          UT_CHECK(!partial || g_fault_fired.wrote);
+          if (!partial) {
+            UT_CHECK(msg.find("redone") != std::string::npos);
+            same_hashes(before, i, "a rolled-forward undo", g_fault_fired.wrote);
+          }
+          (partial ? st.fault_partial : st.fault_rolled)++;
+          partial_step = partial;
+          /* Partial: what is applied is unknown, and LinearHistory drops the
+           * record and every one after it (plan §4). Releasing their
+           * transactions from the middle of another complex's journal clears
+           * it, so any journal may clear */
+          allow_all = allow_all || partial;
+          if (!partial && !g_fault_fired.checked) {
+            UT_CHECK(!r.history.canUndo()); /* an unchecked roll-forward is a barrier */
+            st.fault_barriers++;
+          }
+        }
+        else if (!s.ok() || lost) {
+          same_hashes(before, i, lost ? "an undo stopped by HistoryLost" : "a refused undo");
         }
         break;
       }
       case 7: {
         const bool can = r.history.canRedo();
         const bool expect = expect_record(r.history.cursor(), true);
-        const std::set<const Cell *> cells = cells_of_record(r.history.cursor());
+        const auto before = live_hashes();
         const cd::Status s = r.redo();
         const bool lost = s.ok() && !r.history.lastNotice().empty();
         UT_CHECK((s.ok() && !lost) || !expect);
@@ -285,8 +368,8 @@ struct World {
         }
         (lost ? st.redo_lost : s.ok() ? st.redo_ok : st.redo_fail)++;
         st.expected += expect;
-        if (!s.ok() && can) {
-          allow = cells;
+        if (!s.ok() || lost) {
+          same_hashes(before, i, lost ? "a redo stopped by HistoryLost" : "a refused redo");
         }
         break;
       }
@@ -410,6 +493,82 @@ struct World {
           set_redo.insert(cell_of(h));
         }
         break;
+      case 19: /* a datapath set */
+        if (pick_live(&h)) {
+          set_weight(h, 0, i);
+        }
+        break;
+      case 20: /* a gesture: one record; a third are cancelled */
+        if (pick_live(&h)) {
+          auto c = ctx_for(h);
+          const std::string p = weight_path(h);
+          const uint64_t g = cd::beginGesture(r.rt);
+          const int cur0 = r.history.cursor();
+          const int ticks = 2 + int(rng.below(4));
+          bool all_ok = true;
+          for (int t = 0; t < ticks; t++) {
+            all_ok = cd::setValueUndo(*c, p, cd::PropValue::ofFloat(double(take_n())), g).ok() && all_ok;
+          }
+          UT_CHECK(all_ok);
+          /* after the first tick's exec: an outside write it found is
+           * cleared, so the cancel's hash is this one's */
+          st.gestures++;
+          UT_CHECK(r.history.cursor() == cur0 + 1); /* folded */
+          if (rng.below(3) == 0) {
+            const cd::Status s = cd::cancelGesture(r.ctx, g);
+            st.gesture_cancels++;
+            UT_CHECK(s.ok() || g_fault_fired.n != fired0);
+            if (!s.ok()) {
+              fprintf(stderr, "  step %d: cancelGesture: %s\n", i, s.message());
+            }
+            allow_all = !s.ok();
+          }
+        }
+        break;
+      case 21: { /* a group of sets, edits and faults over one or two complexes */
+        UT_CHECK(r.ex.beginGroup(r.ctx, "ut.group").ok());
+        const int n = 2 + int(rng.below(3));
+        std::set<cd::BlockHandle> touched;
+        for (int k = 0; k < n && pick_live(&h); k++) {
+          const uint64_t what = rng.below(10);
+          if (what < 5) {
+            set_weight(h, 0, i);
+          }
+          else if (what < 8) {
+            UT_CHECK(r.run(r.add, h, take_n()).ok());
+          }
+          else {
+            const cd::CommandDef *def = what == 9 ? r.fault_checked : r.fault;
+            cd::PropertyBag in = def->newInputs();
+            UT_CHECK(in.set("block", block_ptr(r.lib, h)).ok());
+            UT_CHECK(in.set("outside", cd::PropValue::ofInt(rng.below(3) == 0 ? 1 : 0)).ok());
+            UT_CHECK(r.ex.run(r.ctx, *def, std::move(in)).ok());
+            st.faults++;
+          }
+          touched.insert(h);
+        }
+        UT_CHECK(r.ex.endGroup(r.ctx).ok());
+        st.groups++;
+        st.groups_two += touched.size() > 1;
+        break;
+      }
+      case 22: /* a drag by path, one or two paths per tick */
+        if (pick_live(&h)) {
+          drag_by_path(h, i);
+        }
+        break;
+      case 23: /* arm one undo fault */
+        if (g_fault_arm == 0) {
+          g_fault_arm = 1;
+        }
+        break;
+    }
+    /* a fault that fired wrote from outside: like case 15 */
+    if (g_fault_fired.n != fired0 && g_fault_fired.wrote) {
+      if (const cd::BlockHandle x = block_of(g_fault_fired.wrote)) {
+        allow.insert(cell_of(x));
+        set_done.insert(cell_of(x));
+      }
     }
     st.steps[kind]++;
     if (trace) {
@@ -436,7 +595,9 @@ struct World {
         const bool ok = allow_all || allow.count(c) || sus[c].done;
         UT_CHECK(ok);
         if (!ok) {
-          fprintf(stderr, "  step %d (kind %d): an unexpected clear\n", i, kind);
+          fprintf(stderr, "  step %d (kind %d): an unexpected clear (refused %u, fault fired %d, wrote %d, partial %d)\n",
+                  i, kind, c->clears.refused, int(g_fault_fired.n != fired0), int(g_fault_fired.wrote != nullptr),
+                  int(partial_step));
         }
         sus[c] = Suspect{};
         uncommanded[c].clear();
@@ -497,6 +658,66 @@ struct World {
     st.max_history = std::max(st.max_history, r.history.size());
   }
 
+  /* one complex.set, as a top-level command or into an open group */
+  void set_weight(cd::BlockHandle h, uint64_t gesture, int i)
+  {
+    auto c = ctx_for(h);
+    const cd::Status s = cd::setValueUndo(*c, weight_path(h), cd::PropValue::ofFloat(double(take_n())), gesture);
+    UT_CHECK(s.ok());
+    if (!s.ok()) {
+      fprintf(stderr, "  step %d: set: %s\n", i, s.message());
+    }
+    st.sets++;
+  }
+
+  /* ubertopo.complex.drag: 1-4 ticks writing one or two paths; commit,
+   * cancel, or an undo (which cancels) */
+  void drag_by_path(cd::BlockHandle h, int i)
+  {
+    auto c = ctx_for(h);
+    const std::string p1 = weight_path(h), p2 = weight_path(h);
+    const bool two = p1 != p2 && rng.below(2) == 0;
+    const ident::PersistentId h0 = content_hash(r.data(h).complex());
+    const int size0 = r.history.size();
+    const cd::CommandDef *def = r.rt.ext<cd::CommandRegistry>().find(dcc::kComplexDragCommand);
+    cd::PropertyBag in = def->newInputs();
+    UT_CHECK(in.set("block", block_ptr(r.lib, h)).ok());
+    const cd::Status b = r.ex.beginInteractive(*c, *def, std::move(in));
+    UT_CHECK(b.ok());
+    if (!b.ok()) {
+      fprintf(stderr, "  step %d: drag by path: %s\n", i, b.message());
+      return;
+    }
+    /* begin cleared a journal an outside write made stale: this is the hash a
+     * cancel comes back to */
+    const ident::PersistentId h1 = content_hash(r.data(h).complex());
+    (void)h0;
+    double v1 = 0, v2 = 0;
+    const int ticks = 1 + int(rng.below(4));
+    for (int t = 0; t < ticks; t++) {
+      v1 = double(take_n());
+      UT_CHECK(cd::writeInteractive(*c, p1, cd::PropValue::ofFloat(v1)).ok());
+      if (two) {
+        v2 = double(take_n());
+        UT_CHECK(cd::writeInteractive(*c, p2, cd::PropValue::ofFloat(v2)).ok());
+      }
+    }
+    const uint64_t e = rng.below(20);
+    if (e < 12) {
+      UT_CHECK(r.ex.commit(*c).ok());
+      /* every path it wrote, at its last value */
+      UT_CHECK(get_f(*c, p1) == v1 && (!two || get_f(*c, p2) == v2));
+      UT_CHECK(r.history.cursor() == r.history.size());
+      st.path_drags++;
+      st.path_drags_two += two;
+    }
+    else {
+      UT_CHECK((e < 17 ? r.ex.cancel(*c) : r.ex.undo(*c)).ok());
+      UT_CHECK(content_hash(r.data(h).complex()) == h1 && r.history.size() == size0);
+    }
+    UT_CHECK(!r.ex.interactiveOpen());
+  }
+
   /* a new cell may reuse a destroyed one's address */
   void forget(const Cell *c)
   {
@@ -535,6 +756,12 @@ void run(uint64_t seed, int steps)
   UT_CHECK(s.undo_ok > 0 && s.undo_fail > 0 && s.redo_ok > 0 && s.redo_fail > 0);
   UT_CHECK(s.drag_commit > 0 && s.drag_cancel > 0 && s.drag_poisoned > 0 && s.drag_clear_mid > 0);
   UT_CHECK(s.evicted > 0 && s.max_blocks > 2);
+  printf("  D6: %d sets, %d gestures (%d cancelled), %d groups (%d over two complexes), %d drags by path (%d with "
+         "two paths), %d faults: %d rolled forward (%d barriers), %d partial\n",
+         s.sets, s.gestures, s.gesture_cancels, s.groups, s.groups_two, s.path_drags, s.path_drags_two, s.faults,
+         s.fault_rolled, s.fault_barriers, s.fault_partial);
+  UT_CHECK(s.sets > 0 && s.gestures > 0 && s.gesture_cancels > 0 && s.groups_two > 0);
+  UT_CHECK(s.path_drags_two > 0 && s.fault_rolled > 0 && s.fault_barriers > 0 && s.fault_partial > 0);
 }
 
 } // namespace

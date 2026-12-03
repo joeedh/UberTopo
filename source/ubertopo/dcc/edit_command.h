@@ -30,6 +30,7 @@
 
 #include "coredcc/api/change_bus.h"
 #include "coredcc/command/command.h"
+#include "coredcc/command/executor.h" /* UndoPreflight */
 #include "coredcc/command/history_block.h"
 
 #include <memory>

@@ -325,6 +325,86 @@ struct FailAfterSub {
   }
 };
 
+/* An injected undo fault (plan 2026-11-30-datapath-undo D6): while
+ * g_fault_arm > 0, its undo uses one up and fails, after an outside write to
+ * its `block` when its `outside` input is 1. Its redo always passes, so D5
+ * rolls it forward. Checked = true gives it a checkUndo that passes, so
+ * LinearHistory keeps the record after one roll-forward (D5's barrier rule). */
+int g_fault_arm = 0;
+struct FaultFired {
+  int n = 0;                        /* firings so far */
+  bool checked = false;             /* of the last one */
+  const Complex<C> *wrote = nullptr; /* the last one's outside write, or null */
+};
+FaultFired g_fault_fired;
+
+template <bool Checked> struct FaultT {
+  cd::BlockId block;
+  bool outside = false;
+  cd::Status canRun(cd::Context &) const
+  {
+    return cd::Status();
+  }
+  cd::Status exec(cd::Context &ctx)
+  {
+    const cd::PropValue *v = ctx.inputs()->get("block");
+    const cd::StableRef *ref = v ? v->tryPointer() : nullptr;
+    if (ref) {
+      block = ref->owner.block;
+    }
+    outside = input_int(ctx, "outside") != 0;
+    return cd::Status();
+  }
+  cd::Status checkUndo(cd::Context &) const
+  {
+    return cd::Status();
+  }
+  void undo(cd::Context &ctx)
+  {
+    if (g_fault_arm <= 0) {
+      return;
+    }
+    g_fault_arm--;
+    g_fault_fired.n++;
+    g_fault_fired.checked = Checked;
+    g_fault_fired.wrote = nullptr;
+    if (outside && ctx.library()) {
+      if (ComplexBlock<C> *b = dcc::complex_block<C>(*ctx.library(), ctx.library()->find(block))) {
+        auto k = dcc::test_access::mutable_complex(*b);
+        k->verts.group().template find<litestl::attr::Column<int32_t>>("tag")->set(0, -7);
+        unowned_writes()[&b->complex()]++;
+        g_fault_fired.wrote = &b->complex();
+      }
+    }
+    ctx.runtime().setStickyError(cd::Status::error(cd::StatusCode::Internal, "ut.fault: an injected undo fault"));
+  }
+  cd::Status redo(cd::Context &)
+  {
+    return cd::Status();
+  }
+  uint64_t byteSize() const
+  {
+    return sizeof(*this);
+  }
+  void discard() {}
+  static cd::lbt::Struct<FaultT> *defineBindings()
+  {
+    auto *st = new cd::lbt::Struct<FaultT>(Checked ? "ut::CheckedFault" : "ut::Fault", sizeof(FaultT));
+    BIND_STRUCT_METHOD(st, canRun, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, exec, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, undo, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, redo, MARGS("ctx"));
+    if constexpr (Checked) {
+      BIND_STRUCT_METHOD(st, checkUndo, MARGS("ctx"));
+    }
+    BIND_STRUCT_METHOD(st, byteSize, MARGS());
+    BIND_STRUCT_METHOD(st, discard, MARGS());
+    return st;
+  }
+};
+using Fault = FaultT<false>;
+using CheckedFault = FaultT<true>;
+
 /* ---- the world ---- */
 
 cd::PropValue block_ptr(cd::Library &lib, cd::BlockHandle h)
@@ -354,7 +434,7 @@ struct Rig {
   cd::Context ctx{&rt, &lib, cd::PointerRef()};
   const cd::CommandDef *add = nullptr, *add_noundo = nullptr, *add_barrier = nullptr, *two = nullptr,
                        *nest = nullptr, *move = nullptr, *fail_after_sub = nullptr, *pair = nullptr,
-                       *drag_def = nullptr;
+                       *drag_def = nullptr, *fault = nullptr, *fault_checked = nullptr;
   cd::BlockHandle a, b; /* two complex blocks */
 
   Rig()
@@ -388,6 +468,13 @@ struct Rig {
                                            .input(cd::PropertyDef::pointerProp("b", cd::StructId()))
                                            .input(cd::PropertyDef::intProp("n"))
                                            .input(cd::PropertyDef::intProp("fail")));
+    auto fault_def = [](const char *id) {
+      return cd::CommandDef(id)
+          .input(cd::PropertyDef::pointerProp("block", cd::StructId()))
+          .input(cd::PropertyDef::intProp("outside"));
+    };
+    fault = *cd::addNativeCommand<Fault>(rt, fault_def("ut.fault"));
+    fault_checked = *cd::addNativeCommand<CheckedFault>(rt, fault_def("ut.faultChecked"));
     UT_CHECK(cd::registerBlockCommands(rt).ok());
     a = make_block("A");
     b = make_block("B");
@@ -597,17 +684,21 @@ struct Rig {
         }
       }
     }
-    /* ubertopo.complex.set commands (plan 2026-11-30-datapath-undo D1) aren't
-     * TestEdits: find them in the history, subs included */
+    /* ubertopo.complex.set and .drag commands (plan 2026-11-30-datapath-undo
+     * D1, D6) aren't TestEdits: find them in the history, subs included */
     std::function<void(const cd::CommandRecord &)> visit = [&](const cd::CommandRecord &rec) {
-      const dcc::ComplexSet *cs = const_cast<cd::CommandRecord &>(rec).command().as<dcc::ComplexSet>();
-      if (cs && cs->cell().get() == &cb->journal_cell()) {
-        for (const TxnHandle &t : cs->handles()) {
-          if (t.gen == j.generation()) {
-            held.insert(t.id);
+      cd::Command &cmd = const_cast<cd::CommandRecord &>(rec).command();
+      auto take = [&](const auto *c) {
+        if (c && c->cell().get() == &cb->journal_cell()) {
+          for (const TxnHandle &t : c->handles()) {
+            if (t.gen == j.generation()) {
+              held.insert(t.id);
+            }
           }
         }
-      }
+      };
+      take(cmd.as<dcc::ComplexSet>());
+      take(cmd.as<dcc::ComplexDrag>());
       for (int i = 0; i < rec.subCount(); i++) {
         visit(rec.sub(i));
       }

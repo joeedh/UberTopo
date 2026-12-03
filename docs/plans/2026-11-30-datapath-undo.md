@@ -1,9 +1,9 @@
 # Datapath writes into complexes, undo groups, preflight and roll-forward
 
-- **Status:** draft v3, after two fresh-context reviews (§9). D8 and D1 are implemented
-  (§10); coredcc's D0 and D1's two additions are on coredcc master. The owner has decided
-  every open question that blocks implementation (§8); OQ-D8 waits on the deferred D7
-  stage, and OQ-D10 is for a separate coredcc plan.
+- **Status:** v3, after two fresh-context reviews (§9). **Implemented through D6** (§10):
+  D8, D1, D4 and D6 in UberTopo (branch `delegated-undo`); D0, D2, D3, D5 and D5b on coredcc
+  master (`82c9899`, which UberTopo pins). D7 is deferred (OQ-D8 waits on it). OQ-D10 is
+  coredcc's plan `2026-12-02-rerun-determinism.md` (docs PR #13).
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
   S0–S4 are on branch `delegated-undo`. This plan changes some of its rules (§3.1) and answers
@@ -1715,3 +1715,51 @@ coredcc session (see "Waiting on coredcc" below).
   generation check, no id check, no stale check, stale as a plain refusal, `checkUndo`
   unbound, and no depth check (caught by the message check added for it). Survived: no
   column-set check (equivalent, above).
+
+### D6 (2026-12-02): drags by path, and the random test over everything
+
+- **Code:** `ubertopo.complex.drag` (`dcc/complex_drag.h`, registered by
+  `register_complex`): Interactive, input `block`, an `EditCommand` with a `writeInteractive`
+  slot.
+  - Each write resolves the path and requires its canonical owner to be the dragged block
+    (else InvalidArgument), then keeps its value under the canonical address, in the order
+    paths were first written.
+  - It then calls `update`, which rolls back the previous tick's savepoint and opens the write
+    scope, and sets every kept path again with a plain `setValue`.
+  - A write that fails after its path was kept (a value of the wrong kind) puts the kept values
+    back and applies them again, so the drag stays at the last good tick.
+  - Commit is one transaction, one record; cancel, and undo during the drag, roll it all back.
+- **Fixed on the way:** `edit_command.h` now includes `coredcc/command/executor.h` for
+  `UndoPreflight`; D4 compiled only because of include order.
+- **Tests:**
+  - `test_dcc_datapath`: two paths per tick for five ticks keep both, one path written
+    alone keeps the other's latest value, the drag is one record and one transaction, and
+    undo and redo follow the hash chain; cancel and undo-during-drag restore the hash; a path
+    into another complex is refused and the drag commits its last good tick; an unknown ID
+    and a value of the wrong kind leave the kept values and the complex as they were; an
+    outside write poisons the drag and its commit cancels it.
+  - `dcc_rig.h`: `ut.fault` and `ut.faultChecked` (`FaultT<Checked>`): while `g_fault_arm`
+    is set, undo fails once, after an outside write to its block when `outside` is 1; redo
+    always passes; the checked one has a `checkUndo` that passes. `Rig::check_block` finds
+    `ComplexDrag` handles in the history, as it does `ComplexSet`'s.
+  - `test_dcc_random` (four seeds, 10,000 steps): new steps for a datapath set, a gesture of
+    2-5 ticks (one record; a third cancelled with `cancelGesture`), a group of 2-4 sets, edits
+    and faults over one or two complexes, a drag by path of 1-4 ticks writing one or two paths
+    (commit, cancel or undo), and arming a fault. The expectation walks a record's sub-commands
+    (groups, composites). An undo stopped by HistoryLost or refused leaves every hash
+    unchanged. An undo whose fault fired rolls forward with every hash as before (but the
+    complex the fault wrote), and an unchecked fault's record becomes a barrier. A failed undo
+    or redo clears no journal, except the one the fault wrote and, on Partial, any (below). A
+    committed drag by path holds every path at its last value. Each seed must reach every new
+    step kind, two-complex groups, two-path drags, roll-forwards, barriers and Partials; a seed
+    has about 1,200 sets, 230 gestures, 400 groups, 200 drags by path, 25 roll-forwards and
+    1-3 Partials.
+- **Departure:** on a Partial undo the oracle allows any journal to clear. A Partial undo
+  (a fault's outside write made redoing a sub on that complex refuse) makes LinearHistory
+  drop the record and every one after it (plan §4, today's rule), and releasing their
+  transactions from the middle of another complex's journal clears it. Found by the run:
+  two such clears, on complexes the fault hadn't written.
+- **Mutants** (`test_dcc_datapath`, `test_dcc_random`): caught: only the newest path set
+  each tick (both tests), a failed write keeping its value (caught after the wrong-kind case
+  was added), no owner check, a new value appended instead of replacing the kept one, and
+  D4's offset ignored and stale check removed (the random test catches the offset too).

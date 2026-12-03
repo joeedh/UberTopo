@@ -627,6 +627,141 @@ void test_preflight_history_lost()
   }
 }
 
+/* ---- D6: ubertopo.complex.drag (§3.3.7) ---- */
+
+cd::Status begin_drag(Dp &d, cd::BlockHandle h)
+{
+  const cd::CommandDef *def = d.r.rt.ext<cd::CommandRegistry>().find(dcc::kComplexDragCommand);
+  UT_CHECK(def != nullptr);
+  cd::PropertyBag in = def->newInputs();
+  UT_CHECK(in.set("block", block_ptr(d.r.lib, h)).ok());
+  return d.r.ex.beginInteractive(*d.ctx, *def, std::move(in));
+}
+cd::Status write_f(Dp &d, const std::string &path, double v)
+{
+  return cd::writeInteractive(*d.ctx, path, cd::PropValue::ofFloat(v));
+}
+cd::Status write_co(Dp &d, const std::string &path, double x, double y, double z)
+{
+  const double c[3] = {x, y, z};
+  return cd::writeInteractive(*d.ctx, path, cd::PropValue::ofComponents(cd::valueTypeFor(cd::PropKind::Vec3), c));
+}
+double co_x(Dp &d, const std::string &path)
+{
+  cd::Result<cd::PropValue> v = cd::getValue(*d.ctx, path);
+  UT_CHECK(v.ok());
+  return v.ok() ? v->component(0) : -1;
+}
+const dcc::ComplexDrag *open_drag(Dp &d)
+{
+  cd::Command *c = d.r.ex.interactiveCommand();
+  return c ? c->as<dcc::ComplexDrag>() : nullptr;
+}
+
+/* Two paths per tick: both are kept; the drag is one record and one
+ * transaction; undo and redo go along the hash chain. */
+void test_drag_two_paths()
+{
+  Dp d;
+  const std::string fa = d.face_path("a", d.face_id(d.r.a));
+  const std::string vp = d.vert_path("a", d.free_vert(d.r.a));
+  const Hashes h0 = hashes(d);
+  const int size0 = d.r.history.size();
+  const uint32_t txns0 = d.r.journal(d.r.a).undo_count();
+  dd::setter_calls = 0;
+  UT_CHECK(begin_drag(d, d.r.a).ok());
+  for (int tick = 1; tick <= 5; tick++) {
+    UT_CHECK(write_f(d, fa, tick).ok());
+    UT_CHECK(write_co(d, vp, 0.1 * tick, 0.25, 0.125).ok());
+    /* the face's weight wasn't lost when the vertex was written */
+    UT_CHECK(d.get(fa) == double(tick) && std::abs(co_x(d, vp) - 0.1 * tick) < 1e-12);
+  }
+  /* one path written alone keeps the other's latest value */
+  UT_CHECK(write_f(d, fa, 9).ok());
+  UT_CHECK(d.get(fa) == 9.0 && std::abs(co_x(d, vp) - 0.5) < 1e-12);
+  UT_CHECK(open_drag(d) && open_drag(d)->kept_count() == 2);
+  UT_CHECK(d.r.ex.commit(*d.ctx).ok());
+  const Hashes h1 = hashes(d);
+  UT_CHECK(d.r.history.size() == size0 + 1 && std::string(d.head_name()) == dcc::kComplexDragCommand);
+  UT_CHECK(d.r.journal(d.r.a).undo_count() == txns0 + 1);
+  d.r.check();
+  UT_CHECK(d.r.undo().ok() && hashes(d) == h0 && d.get(fa) == 0.0);
+  UT_CHECK(d.r.redo().ok() && hashes(d) == h1 && d.get(fa) == 9.0);
+  d.r.check();
+  d.no_clears(d.r.a);
+}
+
+/* cancel, undo during the drag, a path into another complex, an outside
+ * write */
+void test_drag_ends()
+{
+  {
+    Dp d;
+    const std::string fa = d.face_path("a", d.face_id(d.r.a));
+    const Hashes h0 = hashes(d);
+    const int size0 = d.r.history.size();
+    UT_CHECK(begin_drag(d, d.r.a).ok() && write_f(d, fa, 3).ok());
+    UT_CHECK(d.r.ex.cancel(*d.ctx).ok());
+    UT_CHECK(hashes(d) == h0 && d.r.history.size() == size0);
+    d.r.check();
+    /* undo during the drag cancels it */
+    UT_CHECK(begin_drag(d, d.r.a).ok() && write_f(d, fa, 4).ok());
+    UT_CHECK(d.r.ex.undo(*d.ctx).ok());
+    UT_CHECK(!d.r.ex.interactiveOpen() && hashes(d) == h0 && d.r.history.size() == size0);
+    d.r.check();
+    d.no_clears(d.r.a);
+  }
+  {
+    /* a path into another complex is refused; the drag stays where its last
+     * good tick left it, and commits that */
+    Dp d;
+    const std::string fa = d.face_path("a", d.face_id(d.r.a));
+    const std::string fb = d.face_path("b", d.face_id(d.r.b));
+    const ident::PersistentId hb = content_hash(d.k(d.r.b));
+    UT_CHECK(begin_drag(d, d.r.a).ok() && write_f(d, fa, 2).ok());
+    const cd::Status s = write_f(d, fb, 5);
+    UT_CHECK(s.code() == cd::StatusCode::InvalidArgument);
+    UT_CHECK(d.get(fa) == 2.0 && content_hash(d.k(d.r.b)) == hb);
+    UT_CHECK(d.r.ex.commit(*d.ctx).ok() && d.get(fa) == 2.0 && d.get(fb) == 0.0);
+    d.r.check();
+  }
+  {
+    /* writes that fail leave the kept values, and the complex, as the last
+     * good tick left them: an unknown ID (refused while resolving), and a
+     * value of the wrong kind for a kept path (refused by setValue, after the
+     * path was kept: the command must put the old value back) */
+    Dp d;
+    const std::string fa = d.face_path("a", d.face_id(d.r.a));
+    const std::string fa2 = d.face_path("a", d.face_id(d.r.a, 1));
+    UT_CHECK(begin_drag(d, d.r.a).ok() && write_f(d, fa, 6).ok() && write_f(d, fa2, 8).ok());
+    const std::string bad = d.face_path("a", ident::PersistentId{0x1234, 0x5678});
+    UT_CHECK(!write_f(d, bad, 1).ok());
+    UT_CHECK(d.get(fa) == 6.0 && d.get(fa2) == 8.0);
+    UT_CHECK(!cd::writeInteractive(*d.ctx, fa, cd::PropValue::ofString("not a float")).ok());
+    UT_CHECK(d.get(fa) == 6.0 && d.get(fa2) == 8.0);
+    UT_CHECK(open_drag(d) && open_drag(d)->kept_count() == 2);
+    UT_CHECK(write_f(d, fa2, 9).ok() && d.get(fa) == 6.0 && d.get(fa2) == 9.0);
+    UT_CHECK(d.r.ex.commit(*d.ctx).ok() && d.get(fa) == 6.0);
+    d.r.check();
+  }
+  {
+    /* an outside write poisons the drag: commit fails and cancels */
+    Dp d;
+    const std::string fa = d.face_path("a", d.face_id(d.r.a));
+    const int size0 = d.r.history.size();
+    UT_CHECK(begin_drag(d, d.r.a).ok() && write_f(d, fa, 2).ok());
+    dcc::test_access::mutable_complex(d.r.data(d.r.a))
+        ->verts.group()
+        .template find<litestl::attr::Column<int32_t>>("tag")
+        ->set(0, 7);
+    UT_CHECK(!write_f(d, fa, 3).ok());
+    UT_CHECK(!d.r.ex.commit(*d.ctx).ok());
+    UT_CHECK(!d.r.ex.interactiveOpen() && d.r.history.size() == size0);
+    UT_CHECK(d.get(fa) == 0.0 && d.r.tag(d.r.a) == 7);
+    d.r.rt.takeStickyError().ignore();
+  }
+}
+
 } // namespace
 
 int main()
@@ -645,6 +780,8 @@ int main()
   test_preflight_duplicate_then_set();
   test_preflight_open_txn();
   test_preflight_history_lost();
+  test_drag_two_paths();
+  test_drag_ends();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

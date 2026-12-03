@@ -21,6 +21,7 @@
  * Only C = double: `ubertopo.Complex` is the double complex's block type.
  */
 
+#include "ubertopo/dcc/complex_drag.h"
 #include "ubertopo/dcc/complex_object.h"
 #include "ubertopo/dcc/complex_spatial.h"
 #include "ubertopo/dcc/edit_command.h"
@@ -364,7 +365,8 @@ inline coredcc::Status add_struct(coredcc::ApiRegistry &reg, coredcc::ApiStruct 
 } // namespace datapath_detail
 
 /** Registers the `ubertopo.Complex` block type with its datapath: the structs,
- * `ubertopo.complex.set`, `ubertopo.complex.newObject` and the handler. */
+ * `ubertopo.complex.set`, `ubertopo.complex.drag`, `ubertopo.complex.newObject` and
+ * the handler. */
 inline coredcc::Status register_complex(coredcc::Runtime &rt)
 {
   namespace dd = datapath_detail;
@@ -457,6 +459,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
     return s;
   }
   CDCC_TRY(register_complex_object<C>(rt));
+  CDCC_TRY(register_complex_drag(rt));
   return register_complex_type<C>(rt, coredcc::StructId::of(kComplexStruct), complex_set_undo);
 }
 
