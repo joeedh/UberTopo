@@ -1630,7 +1630,8 @@ coredcc session (see "Waiting on coredcc" below).
 ### D5b (2026-12-02): coredcc PR #11, by the coredcc-2 session
 
 - **Where:** https://github.com/joeedh/coredcc/pull/11, head `f35859a`, on master
-  `26a6f59`. Open; CI running. coredcc-2's local gate passed (native-clang-release, 182
+  `26a6f59`. Merged 2026-12-02 as coredcc master `82c9899`, on top of `e083f4a` (PR #12, a
+  test-app-only change); `UBERTOPO_COREDCC_TAG` moves to `82c9899`. coredcc-2's local gate passed (native-clang-release, 182
   tests), and the tests caught all 12 mutants of the new code. After it, coredcc-2 writes
   the OQ-D10 plan (locked contexts and deterministic ids) as a coredcc plan.
 - **Departures from the stage text:**
