@@ -122,6 +122,16 @@ ut_test(test_uv_metrics_probe.cc ubertopo_uv)
 ut_test(test_uv_overlap.cc ubertopo_uv)
 ut_test(test_uv_debug_raster.cc ubertopo_uv_debug)
 ut_test(test_uv_debug_views.cc ubertopo_uv_debug)
+# the pathological UV cases (plan 2026-12-02-uv-generation §7, W5): the
+# generators, and the suite that builds every case; the heavy points run
+# under the long label
+add_library(ut_uv_cases STATIC gen/uv_cases/registry.cc gen/uv_cases/shapes.cc gen/uv_cases/cases_gn.cc
+            gen/uv_cases/cases_t.cc gen/uv_cases/cases_f.cc gen/uv_cases/cases_sd.cc gen/uv_cases/cases_pc.cc
+            gen/uv_cases/cases_kz.cc)
+target_link_libraries(ut_uv_cases PUBLIC ubertopo_uv detmath)
+target_include_directories(ut_uv_cases PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
+ut_test(test_uv_cases.cc ut_uv_cases)
+add_test(NAME test_uv_cases_long COMMAND test_uv_cases --long)
 # Compile checks built with the real flags, so they run under every compiler
 # (the -fsyntax-only ones above are skipped for clang-cl and MSVC): each snippet
 # is an object library left out of the default build, and its test builds it.
@@ -142,6 +152,7 @@ set_tests_properties(test_edit_random PROPERTIES LABELS long)
 set_tests_properties(test_topo_determinism PROPERTIES LABELS long)
 set_tests_properties(test_road_terrain PROPERTIES LABELS long)
 set_tests_properties(test_tess_cache_road PROPERTIES LABELS long)
+set_tests_properties(test_uv_cases_long PROPERTIES LABELS long)
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)
 set_tests_properties(test_daylit_road PROPERTIES LABELS long TIMEOUT 3600)
