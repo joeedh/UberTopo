@@ -13,6 +13,7 @@
 #include "coredcc/lib/block_io.h"
 #include "coredcc/lib/io/library_io.h"
 #include "coredcc/lib/io/load.h"
+#include "coredcc/scene/active_attributes.h"
 #include "coredcc/scene/commands.h"
 
 #include <algorithm>
@@ -245,6 +246,28 @@ void test_round_trip()
     }
   });
   UT_CHECK(objects == 1);
+}
+
+/* ---- active attributes: coredcc keeps them with the block, and saves them
+ * with its payload; the complex's payload doesn't carry them ---- */
+void test_active_attributes()
+{
+  Doc d;
+  const cd::BlockHandle h = d.add("K", rich(false));
+  UT_CHECK(cd::setActiveAttribute(d.rig.lib, h, cd::GeometryRole::Uv, "UVMap.001").ok());
+  cd::Result<litestl::util::Vector<uint8_t>> file = cd::saveLibrary(d.rig.lib);
+  UT_CHECK(file.ok());
+  if (!file.ok()) {
+    return;
+  }
+  Loaded e;
+  UT_CHECK(cd::detail::loadLibrary(e.lib, std::span<const uint8_t>(file->data(), file->size()), {}).ok());
+  const cd::BlockHandle got = block_handle_named(e.lib, "K");
+  UT_CHECK(std::string(cd::activeAttribute(e.lib, got, cd::GeometryRole::Uv)) == "UVMap.001");
+  UT_CHECK(cd::activeAttribute(e.lib, got, cd::GeometryRole::Color).empty());
+  std::string name;
+  cd::resolveGeometryName(e.lib, got, "uv", name);
+  UT_CHECK(name == "uv:UVMap.001");
 }
 
 /* ---- T2: use after a load ---- */
@@ -584,6 +607,7 @@ int main()
       {"registration", test_registration}, {"round trip", test_round_trip},     {"use after load", test_use_after_load},
       {"busy", test_busy},                 {"damaged", test_damaged},           {"unhashed fuzz", test_unhashed_fuzz},
       {"crafted", test_crafted},           {"load limits", test_load_limits},
+      {"active attributes", test_active_attributes},
   };
   for (const auto &[name, fn] : tests) {
     printf("%s\n", name);

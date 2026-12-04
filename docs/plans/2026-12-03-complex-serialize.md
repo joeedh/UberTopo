@@ -234,7 +234,8 @@ taken into v2:
   - **A frozen complex with dirty regions is refused** (with `validate`). The fuzz found it: the validator
     checks shells only when regions are current, and `freeze()` never makes such a complex, so a stream that
     says both is crafted or damaged.
-  - **Active attributes not tested:** the pinned coredcc predates them. The test waits for a tag bump.
+  - **Active attributes not tested:** the pinned coredcc predated them. Tested since the tag moved to coredcc
+    `c78209c` (2026-12-03, `test_active_attributes`): the UV set round-trips with no code of UberTopo's.
   - **No `try_write` test with a broken store:** the mutation that swaps `try_write`'s result is caught by
     the round trip, and a store that fails to canonicalize can't be made through the editor.
   - **Bench in `bench_dcc_spatial`**, not a new `bench_dcc_io`: it already builds the road.

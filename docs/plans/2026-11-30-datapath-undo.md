@@ -2,7 +2,7 @@
 
 - **Status:** v3, after two fresh-context reviews (§9). **Implemented through D6** (§10):
   D8, D1, D4 and D6 in UberTopo (branch `delegated-undo`); D0, D2, D3, D5 and D5b on coredcc
-  master (`82c9899`, which UberTopo pins). D7 is deferred (OQ-D8 waits on it). OQ-D10 is
+  master (`82c9899`, which UberTopo pinned until 2026-12-03; now `c78209c`). D7 is deferred (OQ-D8 waits on it). OQ-D10 is
   coredcc's plan `2026-12-02-rerun-determinism.md` (docs PR #13).
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
