@@ -137,7 +137,7 @@ enforces the contract:
 - the run is Failed if any chart failed, else Refused if any was refused or the method
   set `no_input`, else Ok.
 
-``MethodTraits` gives the chart mode and whether the output is packed. W8 onward adds
+`MethodTraits` gives the chart mode and whether the output is packed. Phase 3 (W10b onward) adds
 solvers as further `Method`s. `baseline_methods()` lists the two baselines, and
 `blender_methods()` (`tests/uvlab/blender.h`) the three Blender imports.
 

@@ -2,7 +2,7 @@
 
 /* The method interface (plan 2026-12-02-uv-generation §4.6, §6.4, W6): what
  * the uvlab runner calls to turn a chart set into UVs, and what the
- * parameterizers of phase 3 (LSCM, ABF++, ARAP, Tutte+SD; W10 onward) plug
+ * parameterizers of phase 3 (LSCM, ABF++, ARAP, Tutte+SD; W10b onward) plug
  * into. The two baselines of phase 1 are in baseline.h.
  *
  * A method reads:

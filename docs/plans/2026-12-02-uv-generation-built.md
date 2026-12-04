@@ -835,27 +835,44 @@ Blender comparison runs.
 
 ## W8
 
-Expectations. **Drafted 2026-12-03 on branch `uv-w8`; awaiting the owner's review (plan
-§15) and the fresh-context review of v3.**
+Expectations. **Drafted 2026-12-03 on branch `uv-w8`, and revised after the
+fresh-context review of v3 (plan §16: 31 findings, all accepted); awaiting the owner's
+review (plan §15).**
 
 - **Code:**
   - `tests/gen/uv_cases/expect.h`, `expect.cc` and six group tables (`expect_gn.cc`,
     `expect_t.cc`, `expect_f.cc`, `expect_sd.cc`, `expect_pc.cc`, `expect_kz.cc`), in
-    `ut_uv_cases`: 212 entries over the 62 cases (plan §8.3 has the counts).
+    `ut_uv_cases`: 216 entries over the 62 cases after the review (plan §8.3 has the
+    counts).
   - `uv/param/defaults.h`: the triangle classes, policy, acceptance bound, feedback
-    rounds, budgets and solver tolerances. Nothing reads it yet.
+    rounds, budgets, convergence order, solver tolerances and the soft-pin tolerance.
+    Nothing reads it yet.
   - `test_uv_expect`: coverage of every case point, well-formed entries, `Refuse`
-    entries' faces, no "match Blender", ordered defaults; `--list` prints the table.
+    entries' faces, no "match Blender", ordered defaults; and, after the review, every
+    point a Blender entry covers is one Blender represents and is solved by all three
+    methods in the stored manifest. `--list` prints the table.
   - uvlab: the expected column on the contact sheet, the entries with their reasons on
     each run's page (bold where they rest on the run's kind of evidence), and
     `expected` in `metrics.json`. Nothing is graded.
-- **Docs:** plan v3 (the header, §4.6's classes, §8.3, §10, §11, §15); this log; the
-  phase 3 file; `docs/uvlab.md`.
+- **Docs:** plan v3 (the header, §4.4, §4.6, §4.8, §5.3, §8.3, §9–§11, §15, §16); this
+  log; the phase 3 file; `docs/uvlab.md`.
+- **The review's main changes:** ABF++ clamps weights, not targets; near-degenerate
+  stand-ins per recipe; the Exact floor 2⁻²¹·U/h; a feedback round splits every failing
+  piece; the convergence order with a stall rule; pin rules; the "no worse than
+  Blender" margin of 25 %; the default bound 2.0 / 2.5; W10 split into W10a and W10b;
+  W8b; W1b and W1c before W17.
 - **Measurements (2026-12-03):**
   - uvlab, default sweep: both baselines (400 runs, 32 MB) in 55 s, against W6's 29 s
     (OI-UV-11); with Blender's three methods (1000 runs, 75 MB) in 98 to 134 s over two runs; the .blend
     meshes in 12.4 s.
   - Eigen's simplicial LDLᵀ, single-threaded, for the wall-time targets (plan §8.3).
+  - For the review, Eigen's CG against LDLᵀ on LSCM at 10⁵ triangles (101 246 unknowns):
+    7 156–11 893 iterations and 43–78 s with IC(0), 7 450–10 183 iterations and 19–26 s
+    with Jacobi, against 0.50 s direct; up to 4.6 % off at a residual of 2⁻²⁰. CG is
+    ruled out for XL (plan §8.3, §15 item 25).
+  - For the review, the proposed bound against the .blend meshes' layouts, per chart:
+    at 1.0 / 2.0, charts holding 94 % of the artists' main-layout triangles fail; at
+    2.0 / 2.5, 11 % (plan §15 item 8 has the table).
 - **Found while drafting:**
   - Blender's Angle Based and Conformal collapse P1 kind=2's island silently (32
     zero-area triangles, no warning); W7 had noted only Minimum Stretch there.
@@ -863,11 +880,12 @@ Expectations. **Drafted 2026-12-03 on branch `uv-w8`; awaiting the owner's revie
     its own way (`docs/debugging.md`).
   - The local .blend meshes' Blender data was stale after W6's `DegenerateLoop` change
     (Nami, MakeHuman and Toon); regenerated with `blender_compare.mjs --blend`.
-  - Packing into [0, 1] costs up to 2.9·10⁻⁴ in `float2` (K2), so Exact is measured
+  - Packing into [0, 1] costs up to 4.4·10⁻⁴ in `float2` (K2), so Exact is measured
     before packing.
   - K4's parameters can't fit four charts on a page with any padding (plan §15).
   - The artists' own layouts flip triangles (Ace 4, MakeHuman 18), and Blender's Angle
     Based flips 56 to 112 on Ace and MakeHuman.
 - **Not built:** the Failed rule for Blender's unsolved islands (plan §15, item 1); the
-  zero-length-edge check in `classify_face` (item 5); K4's density change (item 14, in
-  W16); grading in uvlab (phase 3).
+  zero-length-edge check in `classify_face` (item 5); the heat maps' clamp markers (item
+  18); these three are W8b. K4's density change (item 14, in W16); grading in uvlab
+  (phase 3).

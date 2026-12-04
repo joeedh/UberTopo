@@ -148,7 +148,7 @@ inline constexpr double kPivotRel = 0x1p-40;
 inline constexpr double kRegularize = 0x1p-30;
 inline constexpr int32_t kRegularizeRetries = 3;
 
-/* ---- Flips (§4.3, W10) ---- */
+/* ---- Flips (§4.3, W10a) ---- */
 
 /** A planar face's Lawson flips are capped at kFlipsPerEdge times its
  * interior edge count. Lawson's algorithm terminates, but its worst case is

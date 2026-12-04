@@ -1488,3 +1488,43 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   flip some of T(f)'s thin triangles.
 - **Fix / technique:** don't use Blender's numbers as evidence on such faces (W8's table
   uses theory for F5). To compare like with like, triangulate the face before export.
+
+## A translation probe isn't bit-identical although the translation is exact
+
+- **Symptom:** translating a case by a representable power of two (N1, by 2²⁴) changes
+  the normalized UVs in the last bits, in `double` and `float`, though every input
+  coordinate moved exactly. `Lattice` keeps them identical.
+- **Cause:** the chart's frame is centred on the mean of its positions
+  (`chart_set.cc`). The sum of the translated positions rounds differently from the sum
+  of the originals, so the centre moves by the translation plus a rounding error (N1's
+  mean z, 57.375/81, translated by 2²⁴ rounds at 2⁻²⁸).
+- **Fix / technique:** centre on a point that moves exactly with the chart: the box
+  midpoint (min and max are exact), rounded to a coarse power-of-two grid. Phase 3's
+  W10a does this. Any statistic that sums positions breaks bit-identity under
+  translation.
+
+## A solver reports "converged" on a stalled line search, or never converges on an exact chart
+
+- **Symptom:** (found in review, before the solver exists) a relative-decrease test
+  |ΔE| ≤ τ·E declares convergence after an iteration that made no progress, so the stall
+  escalation never fires; and on a chart whose exact map has energy 0, the test becomes
+  0/0.
+- **Cause:** a line search that finds no decrease returns ΔE = 0, which passes any
+  relative-decrease test. An exact chart's energy reaches 0 or a denormal.
+- **Fix / technique:** check in order: non-finite values; an energy floor relative to
+  the first iterate (2⁻⁸⁰); a small gradient; then a small but positive decrease together
+  with a small gradient. An iteration without a decrease is a stall, never convergence
+  (`uv/param/defaults.h`).
+
+## Preconditioned CG is far slower than a direct solve on LSCM
+
+- **Symptom:** Eigen's CG on LSCM's normal equations at 10⁵ triangles takes 7 000–12 000
+  iterations and 19–78 s, against 0.5 s for a simplicial LDLᵀ. At a loose tolerance
+  (2⁻²⁰) its solution is still up to 4.6 % off.
+- **Cause:** LSCM's system with two pins is badly conditioned (κ grows with the mesh
+  size), and IC(0) doesn't help on it: it took about as many iterations as Jacobi (more
+  at the tighter tolerances), each about twice as expensive. The residual tolerance bounds the residual, not the error, which is up
+  to κ times larger.
+- **Fix / technique:** use a factorization; for very large charts, a better ordering
+  and a supernodal factor (plan OI-UV-10). Measure a solution against a direct one, not
+  only by its residual.

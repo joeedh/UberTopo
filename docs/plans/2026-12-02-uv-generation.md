@@ -11,14 +11,15 @@
   - [design 03](../design/core-data-model/03-attributes.md) (open attribute system).
   - The owner's decisions of 2026-12-02 (§2).
 - **Status:**
-  - **v3 (W8, 2026-12-03): drafted, awaiting the owner's review (§15) and a
-    fresh-context review.** v3 adds the expectation table (`tests/gen/uv_cases/expect.h`),
+  - **v3 (W8, 2026-12-03): drafted and revised after a fresh-context review (§16);
+    awaiting the owner's review (§15).** v3 adds the expectation table (`tests/gen/uv_cases/expect.h`),
     the budgets and thresholds (§8.3, `uv/param/defaults.h`), and phase 3's work items in
     detail, in their own file: [2026-12-03-uv-phase3.md](2026-12-03-uv-phase3.md). The
     work items' built notes moved verbatim to
     [2026-12-02-uv-generation-built.md](2026-12-02-uv-generation-built.md).
   - v2, after a fresh-context review of v1 (§12).
-  - Phases 1 and 2 (§1.2) are built (W0–W7) and drafted (W8). Phase 3 (the methods,
+  - Phases 1 and 2 (§1.2) are built (W0–W7, except W1b and W1c, which phase 3 schedules
+    before W17) and drafted (W8). Phase 3 (the methods,
     charting and packing) is planned as architecture here (§4) and as work items in the
     phase 3 file.
   - **The owner decided P1–P7 on 2026-12-02** (§3).
@@ -456,7 +457,7 @@
   - The choice between the two is made inside UberTopo's implementation of coredcc's
     render-geometry capability, so forgedcc sees one mesh. `changed_since` reports a face
     that switches layers (forge-planner, 2026-12-02).
-- **The overlay (D3, built in W10):**
+- **The overlay (D3, built in W10a):**
   - `TessOverlay` holds a const copy of a base cache, so the owner can update the base
     mid-solve without tearing the overlay's reads. Each face reads through to the base
     until it is written. Writing clones that one face's entry into overlay-owned storage.
@@ -464,7 +465,7 @@
     of an `Ok` face is exactly T(f): the same triangles on every machine, and the
     triangles UV quality is judged on (P3). The report records which faces were cloned.
   - The solver assembles from the overlay. T(f) is what is judged (P3).
-- **Flips (built in W10):**
+- **Flips (built in W10a):**
   - Lawson flips on interior diagonals of `Ok` faces only: triangle edges inside a face,
     never loop edges.
   - The test is cot α + cot β < −ε·(|cot α| + |cot β|), with ε = 2⁻⁴⁰. A relative ε is
@@ -564,8 +565,9 @@
     - a chart over the distortion bound.
   - It is split in two by region growing from two far-apart seeds placed in its worst
     area. Both halves are checked again and solved again.
-  - The number of rounds per chart is bounded. A chart that still fails takes the last
-    fallback (§4.6).
+  - A round splits every piece that still fails, so r rounds make at most 2^r pieces.
+    The rounds per chart are bounded by min(⌈log₂ faces⌉, 12) (W8). A piece that still
+    fails takes the chain's step 4 (§4.6).
 
 ### 4.4a Building the chart mesh (`uv/chart/chart_set.h`)
 
@@ -712,8 +714,11 @@ The core knows nothing about UVs.
 ### 4.6 Parameterization (`uv/param/`)
 
 - **Preparing a chart:**
-  - Translate the chart to its centroid and scale it to mean edge length 1, by a power of
-    two so the scaling is exact. The result is mapped back at the end.
+  - Translate the chart to a centre that moves with the chart under a translation (v3:
+    its box midpoint rounded to a power-of-two grid; the mean, which W3a uses, rounds
+    differently once the chart is translated, so N1 wouldn't be bit-identical). Scale it
+    to mean edge length 1, by a power of two so the scaling is exact. The result is
+    mapped back at the end.
   - Build each triangle's isometric 2-D frame from its 3-D edge lengths. Areas use
     Kahan's stable form of Heron's formula.
 - **Triangle classes** (thresholds set in W8, `uv/param/defaults.h`; L1 ≥ L2 ≥ L3 are the
@@ -735,12 +740,25 @@ The core knows nothing about UVs.
   `Lattice` triangle.
 - **Per-triangle tailoring:** a policy table maps each class to term substitutions. It is
   part of the recipe, so tests can vary it. Examples:
-  - **Near-degenerate triangles** lose their distortion terms. They get a weak spring
-    on each edge instead (weight 2⁻¹⁰ of the chart's mean term weight), so their vertices
-    stay attached and finite. They keep a flip guard row.
-  - **Needles and caps** get a lower weight (2⁻⁴). In ABF, their target angles are
-    clamped to [ε, π − 2ε] with ε = 2⁻⁶ rad. Mean-value weights at caps are clamped the
-    same way.
+  - **Near-degenerate triangles** lose their full-weight distortion terms, and a weak
+    stand-in (weight 2⁻¹⁰ of the chart's mean term weight) keeps their vertices attached
+    and finite. The stand-in depends on the recipe (v3, owner review in §15):
+    - linear recipes (LSCM, Tutte, ABF++'s reconstruction): the triangle's own LSCM or
+      Tutte term at that weight. A rest-length spring would make the stage nonlinear,
+      and a zero-rest-length spring would pull an exact map off the isometry;
+    - ABF++'s angle stage: the triangle's angle-error terms at that weight, with the true
+      angles as targets, so the diagonal that ABF++'s elimination inverts stays
+      positive;
+    - nonlinear recipes (ARAP, Tutte+SD): a spring on each edge, rest length the 3-D
+      length.
+
+    They keep a flip guard row.
+  - **Needles and caps** get a lower weight (2⁻⁴). In ABF, the weight of a corner's
+    angle error, 1/α², uses max(α, ε) with ε = 2⁻⁶ rad, so near-zero angles don't
+    dominate; the targets stay the true angles. (v3: v2 clamped the targets to
+    [ε, π − 2ε], which would push error into good neighbours and make ABF++ inexact on
+    planar charts with thin triangles; owner review in §15.) Mean-value weights at caps
+    are clamped the same way.
 - **UV-space term kinds:**
   - LSCM, a linear conformal residual;
   - Tutte, with uniform or mean-value weights;
@@ -769,8 +787,24 @@ The core knows nothing about UVs.
   | **Tutte+SD** | Tutte onto a circle parameterized by boundary arc length, then symmetric-Dirichlet Newton under the flip guard (SLIM-like) | Tutte ignores pins. The SD stage adds them as soft pin terms, kept back by the guard, so pins that would need a flip stay unmet and are reported. |
 
   - **Anchors** (no pins): the boundary pair with the largest 3-D distance, ties broken
-    by persistent ID. Afterwards the chart is rescaled so its UV area equals its 3-D
-    area, and optionally rotated to its principal axes.
+    by persistent ID. Distances are compared exactly (squared, in exact arithmetic), so
+    an axis permutation, which reorders the sums, can't change the pair. Afterwards the
+    chart is rescaled so its UV area equals its 3-D area, and optionally rotated to its
+    principal axes.
+  - **Pin rules added in v3** (W10b–W12):
+    - **Hard and soft pins.** A hard pin is a fixed variable. Soft pins (a UV vertex
+      whose pins disagree, §4.2) count toward the rules below only if the chart has no
+      two hard pins; then they are weighted least-squares terms, and with fewer than two
+      distinct pins of either kind the chart is solved as unpinned (anchors) and
+      translated onto its one pin.
+    - **Reflection.** With three or more non-collinear hard pins, the best
+      orientation-keeping and the best reflecting similarity are both fitted to them
+      (Procrustes). If the reflecting fit's residual is smaller, the chart is solved
+      with one UV axis negated and reported as mirrored (P4; owner review in §15).
+    - **ARAP without hard pins** fixes one anchor vertex in the global step, so its
+      Laplacian is nonsingular, and places the result as LSCM does.
+    - **Unmet pins.** Hard pins are always met. A soft pin farther than 2⁻¹⁰ of the
+      chart's UV diameter from its target is reported unmet (`PinsUnmet`).
 - **Acceptance:**
   - every value is finite;
   - the strategy converged, or ended its iteration budget while still decreasing;
@@ -779,7 +813,8 @@ The core knows nothing about UVs.
   - no chart of zero UV area (W8: Blender collapses P1 kind=2's chart silently);
   - an overlap test that hit its cap counts as not injective;
   - a distortion bound, on by default in `unwrap`: area-weighted p95 of the angle
-    distortion log₂(σ₁/σ₂) ≤ 1.0 and of |log₂(σ₁σ₂)| ≤ 2.0 (W8, owner review in §15).
+    distortion log₂(σ₁/σ₂) ≤ 2.0 and of |log₂(σ₁σ₂)| ≤ 2.5 (W8 after its review; owner
+    review in §15).
 
   Near-degenerate triangles that are flipped are counted separately and don't by
   themselves reject a result.
@@ -797,7 +832,12 @@ The core knows nothing about UVs.
       in `double`, and more often in the stored `float2`;
     - the symmetric-Dirichlet stage can overlap free hole boundaries.
   - Every rejection is recorded in the report.
-  - A distortion-bound failure goes back to charting (§4.4) before step 4.
+  - **The order against feedback (v3).** A chart rejected for a non-finite value, a
+    flip, a failed or stalled solve, or zero area tries steps 2 and 3 first. A chart
+    rejected only for the distortion bound or for overlapping itself goes straight to
+    feedback (§4.4): LSCM and Tutte+SD rarely reduce distortion that ABF++ couldn't, and
+    they can't remove a self-overlap that comes from the chart's shape. Feedback's pieces
+    each run the chain again. A piece still failing after the last round takes step 4.
 - **Charts that can't be made disks or disks with holes** take step 4 directly. No path
   leaves UVs non-finite.
 
@@ -850,7 +890,8 @@ The core knows nothing about UVs.
   - budgets;
   - `determinism`: `Strict` (the default) or `Relaxed` (P1);
   - `include_apertures`;
-  - pack mode and its parameters;
+  - pack mode and its parameters, including `None` (v3), which leaves each chart where
+    the solver put it, for tests that measure before packing;
   - `write_added_seams`, `write_chart_ids`.
 - **Excluded faces:** each is reported with a code:
   - `NoTess` (D2);
@@ -898,7 +939,7 @@ The core knows nothing about UVs.
   - **Large arrays that live in long-lived objects** (per-chart variables, CSR arrays,
     the occupancy bitmap) keep the default or a small inline size, so they don't make the
     object that holds them bigger.
-  - **Inline sizes are chosen from measurements,** not guessed. W3a and W10 record the
+  - **Inline sizes are chosen from measurements,** not guessed. W3a and W10a record the
     distribution of fan sizes and face corner counts on the case suite.
 
 ## 5. Quality metrics (phase 1, `uv/metrics/`)
@@ -977,7 +1018,14 @@ orientation sign (§4.4) is applied.
       for every coordinate).
   - Order changes: permute vertex, face and loop-head order.
   - Ties break by persistent ID (§4.4), so every probe must give the same UVs up to the
-    applied similarity, within a tolerance set in phase 2.
+    applied similarity, within the tolerance of §8.3 (2⁻³⁰ of the diameter, or bit for bit
+    under power-of-two scales and representable translations). The probes keep each
+    element's persistent ID when they renumber it: the test meshes derive IDs from
+    indices, so a renumbering would otherwise change every tie-break (v3).
+  - Faces in the probed cases are triangles, or the comparison is per face: an axis
+    permutation can change a non-planar quad's T(f) diagonal (`docs/debugging.md`), and
+    in-face flips don't change that (they apply to planar faces and to the solver's
+    operator only).
   - Rotations that aren't exact are a separate sensitivity probe, with no invariance
     claim.
 - **Sensitivity:** jitter the positions by ε·L and report the change in UVs relative to ε.
@@ -1204,8 +1252,8 @@ These are exact for the free-boundary methods. Tutte on a circle is not exact on
 
 ### 8.3 Outputs (W8)
 
-W8 drafted these on 2026-12-03. Every number is provisional until the owner's review
-(§15).
+W8 drafted these on 2026-12-03 and revised them after a fresh-context review (§16). Every
+number is provisional until the owner's review (§15).
 
 #### The expectation table
 
@@ -1220,7 +1268,9 @@ W8 drafted these on 2026-12-03. Every number is provisional until the owner's re
   - Theory: analysis, cited in the reason;
   - Blender: W7's measurements, as context only. No entry says "match Blender"; "no
     worse than Blender" appears only where Blender's result is clearly acceptable
-    (injective and low distortion);
+    (injective and low distortion), and its bound is Blender's value plus 25 %, rounded
+    up to two digits (`kBlenderMargin`; §15). Every point such an entry covers has
+    Blender data, solved by every method;
   - Baseline: the phase-1 baselines measured it;
   - Judgement: a choice for the owner's review (§15).
 - **Exact, precisely:** max |log₂ σ| ≤ tol over the chart's **good** triangles (§4.6's
@@ -1229,31 +1279,40 @@ W8 drafted these on 2026-12-03. Every number is provisional until the owner's re
   - Thin triangles are left out of the bound, because they dominate a maximum: G1's
     sliver reaches 31.6 under Blender's Angle Based on an exact map. They must still not
     flip, unless they are near-degenerate.
-  - The bound is max(tol, 2⁻²¹·R/l), where R is the chart's UV radius and l its shortest
-    UV edge: a `float2` can't do better.
+  - The bound is max(tol, 2⁻²¹·U/h), where U is the chart's largest |u| and h the
+    smallest altitude 2A/L1 of its good triangles. Rounding to `float2` moves a corner by
+    up to 2⁻²⁴·U, and σ changes by that over the altitude, not over the shortest edge.
+  - "Before packing" means where the solver leaves the chart: an unpinned chart centred
+    on its own origin at 3-D scale, a pinned one where its pins put it. The pipeline's
+    entries are measured through pack mode `None` (§4.8).
   - tol is 2⁻¹⁴ by default and 2⁻¹⁰ where the theory gives a looser bound (Tutte on N3,
-    D5's spirals). Probes of exact transforms use 2⁻³⁰, or 0 where the result must be
-    bit-identical.
-- **Counts:** 212 entries over the 62 cases, covering every point of every sweep (the
-  heavy points included).
+    D5's strips at 100 and 1000 turns). Probes of exact transforms use 2⁻³⁰, or 0 where
+    the result must be bit-identical.
+- **`Cut(n)`** means that the case's chart ends in at most n pieces after cuts and
+  feedback, with at least one cut or split. Most such charts are disks that feedback
+  splits, not charts that topology forces to be cut.
+- **Counts** (after the review): 216 entries over the 62 cases, covering every point of
+  every sweep (the heavy points included).
 
   | Class | Entries | | Evidence | Entries |
   |---|---|---|---|---|
-  | Exact | 57 | | Theory | 146 |
-  | Bounded | 105 | | Blender | 18 |
+  | Exact | 58 | | Theory | 144 |
+  | Bounded | 108 (3 of them probes) | | Blender | 18 |
   | Refuse | 22 | | Baseline | 3 |
-  | Cut | 19 | | Judgement | 45 |
+  | Cut | 19 | | Judgement | 51 (C6's TBD among them) |
   | Fallback | 5 | | | |
   | Survive | 3 | | | |
   | TBD (owner) | 1 (C6) | | | |
 
-  By family: Tutte 40, LSCM 116, ABF++ 122, ARAP 107, Tutte+SD 45, `unwrap` 88,
+  By family: Tutte 40, LSCM 118, ABF++ 124, ARAP 109, Tutte+SD 46, `unwrap` 89,
   automatic charting 8, packing 18. `test_uv_expect --list` prints every entry.
 - **`test_uv_expect`** checks that every point of every case has an entry, that every
   entry is well formed (a known case, points in its sweep, a family, a sane number, a
   reason, Blender evidence only where Blender applies, a valid reference run for
-  probes), that every `Refuse` entry's faces exist at every point it covers, that no
-  reason asks to match Blender, and that the defaults below are ordered.
+  probes), that every `Refuse` entry's faces exist at every point it covers, that every
+  point a Blender entry covers is one Blender can represent and is solved by all three
+  methods in the stored manifest, that no reason asks to match Blender, and that the
+  defaults below are ordered.
 - **uvlab** shows the entries in its expected column and on each run's page, as
   evidence for the baselines and the `blender-*` imports (nothing is graded until phase
   3's methods exist).
@@ -1273,14 +1332,22 @@ and gradient evaluation; each backtracking step is one.
 | Gradient descent | 1000 | 2000 | escalation |
 
 - **Escalation** after 3 iterations without an energy decrease. L-BFGS keeps 8 pairs.
-- **Convergence:** the gradient's max norm at most 2⁻³⁰ of the first iterate's, or a
-  relative energy decrease of at most 2⁻⁴⁰; ARAP at a relative decrease of 2⁻²⁰.
+- **Convergence,** checked in this order: a non-finite value escalates; converged if
+  the energy is at most 2⁻⁸⁰ of the first iterate's (exact charts reach 0, where a
+  relative decrease is 0/0), or the gradient's max norm is at most 2⁻³⁰ of the first's,
+  or the energy decreased by at most 2⁻⁴⁰ of itself with a gradient at most 2⁻¹⁵ of the
+  first's. An iteration without a decrease is a stall, never convergence. ARAP converges
+  at a relative decrease of 2⁻²⁰.
 - **Line search:** Armijo constant 2⁻¹³, step halved up to 30 times, the first step
   0.8 × min `max_step`.
 - **Linear solvers:** a pivot with |d| ≤ 2⁻⁴⁰ × max |diagonal| is near zero. ABF++
-  regularizes by 2⁻³⁰ × max |diagonal|, ×2¹⁰ per retry, at most 3 retries. PCG stops at a
-  relative residual of 2⁻⁴⁰ or after max(200, 20·√n) iterations.
-- **Flips:** at most 64 × a face's interior edges.
+  regularizes by 2⁻³⁰ × max |diagonal|, ×2¹⁰ per retry, at most 3 retries. PCG, if it is
+  ever used, stops at a relative residual of 2⁻⁴⁰ or after max(200, 20·√n) iterations;
+  the review measured it unfit for the large charts (below).
+- **Flips:** at most 64 × a face's interior edges. Lawson's worst case is quadratic, so
+  the cap can bind on a sheared n-gon; the face then keeps its valid partial result, and
+  W10a measures how often that happens.
+- **Pins:** a soft pin is unmet beyond 2⁻¹⁰ of the chart's UV diameter.
 
 #### Triangle classes, policy, acceptance and feedback
 
@@ -1289,10 +1356,10 @@ and gradient evaluation; each backtracking step is one.
 | Near-degenerate | 2A ≤ 2⁻²⁰·L1² | A `float2` can't hold the shape below it: planar's stored G1 sliver is off by 0.024 at h = 10⁻⁶ and has zero area at 10⁻⁸; cotangent weights reach 2²⁰ |
 | Thin (needle or cap) | sin of the smallest angle ≤ 2⁻⁶ (0.9°) | Thin enough to dominate a maximum, as G1–G4 show; wide enough to keep ordinary meshes' triangles good |
 | Thin triangles' weight | 2⁻⁴ | Their shape still counts, but can't dominate |
-| Near-degenerate springs | 2⁻¹⁰ of the mean term weight | Keep the vertices attached and finite, nothing more |
-| ABF angle clamp ε | 2⁻⁶ rad | Matches the thin threshold, so a clamped angle is a thin one |
-| Distortion bound | angle p95 ≤ 1.0, area p95 ≤ 2.0 | Fails what is plainly unusable (T11's open boxes: 9.49 under Angle Based; C2's annulus: 2.6), passes D1's hemisphere (Angle Based: angle 0.38, area 0.89) and D3's saddles (at most 0.30 and 0.56) |
-| Feedback rounds | min(⌈log₂ faces⌉, 12) | Enough for D5's helix at 100 turns |
+| Near-degenerate stand-ins | 2⁻¹⁰ of the mean term weight, per recipe (§4.6) | Keep the vertices attached and finite, nothing more, and keep linear recipes linear |
+| ABF weight clamp ε | 2⁻⁶ rad, on the weight 1/α², not the target | Matches the thin threshold; true targets keep ABF++ exact on planar charts (§15) |
+| Distortion bound | angle p95 ≤ 2.0, area p95 ≤ 2.5 | On the .blend meshes' main layouts, charts holding 89 % of the artists' triangles and 84 % of Blender's Angle Based pass (at 1.0 / 2.0, only 6 % and 8 %; §15). Still fails what the table cuts: T11's open boxes (9.49), C2's annulus (2.61), D4's spikes (≥ 2.8), Z1's cut sphere (area 2.58–2.85) |
+| Feedback rounds | min(⌈log₂ faces⌉, 12); a round splits every failing piece | Up to 4096 pieces, enough for D5's helix at 1000 turns |
 
 #### Wall-time targets
 
@@ -1302,20 +1369,26 @@ release build), checked by benchmarks (W19), not tests. Size classes count trian
 
 | Stage | M (10⁴) | L (10⁵) | XL (10⁶) | v2 target | Basis |
 |---|---|---|---|---|---|
-| LSCM (assembly, factor, solve) | 0.05 s | **0.6 s** | 10 s, with PCG (W9b) | 0.3 s at L | Measured, Eigen simplicial LDLᵀ: 0.020–0.025 s at M, 0.53–0.65 s at L (factor 0.45–0.54 s), 68–75 s at XL |
-| ABF++ (to convergence) | 0.5 s | **5 s** | after W9b | 2 s at L | Derived: each Newton step factors a matrix of LSCM's size (about 0.55 s at L), and ABF++ takes 5–8 steps, plus the reconstruction |
-| ARAP, 20 iterations, without the initializer | 0.1 s | 1 s | 15 s | 1 s at L | Measured, Laplacian: factor 0.07–0.085 s and 20 iterations 0.12–0.15 s at L; factor 7.6–9.4 s and iterations 4.8–5.5 s at XL |
+| LSCM (assembly, factor, solve) | 0.05 s | **0.8 s** (goal 0.5 s) | set by W9b's first step | 0.3 s at L | Measured, Eigen simplicial LDLᵀ: 0.020–0.025 s at M, 0.50–0.65 s at L (factor 0.42–0.54 s), 68–75 s at XL. 0.8 s allows W9a 1.5× Eigen's factor |
+| ABF++ (to convergence) | 0.5 s | **5 s** | set by W9b's first step | 2 s at L | Derived: each Newton step factors a matrix of LSCM's size (about 0.55 s at L), and ABF++ takes 5–8 steps, plus the reconstruction |
+| ARAP, 20 iterations, without the initializer | 0.1 s | 1 s | set by W9b's first step | 1 s at L | Measured, Laplacian: factor 0.07–0.085 s and 20 iterations 0.12–0.15 s at L; factor 7.6–9.4 s and iterations 4.8–5.5 s at XL (12.4–14.9 s in all) |
 | Tutte+SD (to convergence) | 0.5 s | 5 s | after W9b | none | Judgement: Newton steps like ABF++'s |
 | Charting from seams | 0.02 s | 0.2 s | 2 s | none | Judgement: linear passes |
 | Automatic charting | 0.2 s | 2 s | 20 s | none | Judgement |
 | Packing, per 10⁴ charts | 1 s | | | none | Judgement |
 | Every case, whole `unwrap` | 10 s | | | 10 s | Kept, except Z1 and Z2 at XL, which take the XL column |
 
-- **The LSCM target moves from 0.3 s to 0.6 s at L,** because a simplicial LDLᵀ
-  (W9a) measures 0.53–0.65 s. 0.3 s stays the goal of a supernodal or vertex-blocked
-  factorization (OI-UV-10).
-- **XL needs more than a simplicial factor:** 70 s for LSCM at 10⁶. W9b adds PCG; its
-  targets are confirmed once W9a and W9b are measured.
+- **The LSCM target moves from 0.3 s to 0.8 s at L,** because a simplicial LDLᵀ
+  measures 0.50–0.65 s with Eigen, and W9a's done criterion allows 1.5× Eigen's
+  factorization. 0.5 s stays the goal of a supernodal or vertex-blocked factorization
+  (OI-UV-10).
+- **XL needs more than a simplicial factor:** 70 s for LSCM at 10⁶. The XL column has no
+  number until W9b's first step measures the factorization the owner picks (OI-UV-10).
+- **CG is not the way to XL** (measured in the review, 2026-12-03): on the same LSCM
+  system at 10⁵, Eigen's CG took 7 156–11 893 iterations and 43–78 s with IC(0), and
+  7 450–10 183 iterations and 19–26 s with Jacobi, for relative residuals of 2⁻²⁰ to
+  2⁻⁴⁰. At 2⁻²⁰ its solution was still up to 4.6 % off the direct one, so a loose
+  tolerance doesn't rescue it. The direct solve took 0.50 s.
 - **How it was measured (2026-12-03):** Eigen's `SimplicialLDLT` with AMD ordering,
   single-threaded, clang-cl `/O2`, on LSCM matrices of square grids (the 10⁵ case has
   101 000 unknowns and 1.41 M nonzeros) and on their Laplacians. Turning off Eigen's
@@ -1359,10 +1432,11 @@ Phase 1:
     - an entry that grows moves and leaves its neighbours' entries byte-identical;
     - `update` with unchanged faces reports nothing and keeps their generations;
     - staleness.
-  - The overlay and flips move to W10, where the solver first needs them.
+  - The overlay and flips move to W10 (W10a in v3), where the solver first needs them.
   - **Built 2026-12-02 on branch `uv-w1`.** What the code settled, the owner's decisions
     and the open questions are in the [built notes](2026-12-02-uv-generation-built.md#w1).
-- **W1b, shared-cache extras (scheduled: OI-UV-5 is decided):**
+- **W1b, shared-cache extras (scheduled: OI-UV-5 is decided; not built yet, a prerequisite
+  of phase 3's W17):**
   - Prerequisite: `PoolStore::ref_version()` (litestl PR #28, by ubertopo-1, which also
     bumps the gitlink).
   - `refresh(k)` with per-face keys (coedge rows included) and per-edge flattening, as
@@ -1380,7 +1454,8 @@ Phase 1:
       reuses a slot does;
     - a vertex drag on the daylit road rebuilds only the faces Spatial rebuilds today,
       within Spatial's time; the first fill is measured too.
-- **W1c, one cache for its readers (OI-UV-5):**
+- **W1c, one cache for its readers (OI-UV-5; not built yet, a prerequisite of phase 3's
+  W17):**
   - `EditTess` in the editor, with every `EditBvh` hook (§4.3). It flushes before
     `EditBvh`.
   - `FaceBvh::build` and `update` take a current `TessCache`. `EditBvh` reads
@@ -1455,8 +1530,9 @@ Phase 2:
     and Blender needn't be open.
   - **Built 2026-12-03 on branch `uv-w7`.** What the code settled, the owner's decisions
     and the open questions are in the [built notes](2026-12-02-uv-generation-built.md#w7).
-- **W8 Expectations** (**drafted 2026-12-03 on branch `uv-w8`; awaiting the owner's
-  review (§15) and the fresh-context review of v3**; not done until both are recorded):
+- **W8 Expectations** (**drafted 2026-12-03 on branch `uv-w8`; the fresh-context review
+  of v3 is applied (§16); awaiting the owner's review (§15)**; not done until it is
+  recorded):
   - The table (§8.3), the budgets and the thresholds.
   - Owner review.
   - Plan v3, with phase 3 detailed and a fresh-context review of it.
@@ -1466,19 +1542,22 @@ Phase 2:
 Phase 3 is detailed in [2026-12-03-uv-phase3.md](2026-12-03-uv-phase3.md), with its
 order, dependencies and the lessons of phases 1 and 2. In one line each:
 
+- **W8b** the follow-ups the owner accepts from §15 (new in v3).
 - **W9a** litestl `solve/ldlt.h`: simplicial LDLᵀ with AMD, Eigen as its oracle, the
   determinism hash.
 - **W9** litestl `solve/`: term kinds, gather assembly, strategies, line search.
-- **W9b** PCG and large systems (new in v3).
-- **W10** the overlay and in-face flips, chart frames, triangle classes, LSCM, Tutte,
-  acceptance, and the evaluator that reads the table.
+- **W9b** the factorization for very large charts, chosen through OI-UV-10 (new in v3).
+- **W10a** the overlay and in-face flips, chart frames, triangle classes, and the
+  evaluator that reads the table (no solver needed).
+- **W10b** LSCM, Tutte, the pin rules and acceptance.
 - **W11** ABF++.
 - **W12** ARAP, Tutte+SD, the flip guard, the T(f) guard rows.
 - **W13** the fallback chain and the report.
 - **W14** cuts, feedback (moved from W15 in v3) and the seam pipeline.
 - **W15** automatic charting.
 - **W16** packing: texture (UDIM, groups), lightmap, multi-page, fast mode, pinned charts.
-- **W17** `Editor::set_attr_bulk` (P5) and the `unwrap` API over `EditTess`.
+- **W17** `Editor::set_attr_bulk` (P5) and the `unwrap` API over `EditTess`; needs W1b
+  and W1c.
 - **W17b** CSG keeps UV layouts (OI-UV-9; new in v3).
 - **W18** invariance probes and determinism.
 - **W19** benchmarks, the .blend meshes, a mutation run, the design doc and a DEC entry.
@@ -1508,18 +1587,18 @@ order, dependencies and the lessons of phases 1 and 2. In one line each:
   their own file; packing (W16) and automatic charting (W15) are the natural cut points if
   phase 3 must become separate plans.
 - **Factorization speed (W8).** A simplicial LDLᵀ meets the revised L targets but not XL:
-  Eigen's takes 68–75 s for LSCM on 10⁶ triangles. W9b adds PCG, and a supernodal or
-  vertex-blocked factorization is OI-UV-10. Until then the XL targets are provisional.
-- **The table is partly judgement (W8).** 45 of its 212 entries, and C6's TBD, are
-  proposals rather than theory. Phase 3 records each failure against one with its
+  Eigen's takes 68–75 s for LSCM on 10⁶ triangles, and CG is slower still (§8.3). The
+  factorization for XL is OI-UV-10, decided before W9b; until then XL has no targets.
+- **The table is partly judgement (W8).** 51 of its 216 entries (C6's TBD among them)
+  are proposals rather than theory. Phase 3 records each failure against one with its
   evidence; an entry changes only with the owner's agreement.
 - **Blender's evidence is thin where it matters most (W8).** It fails or collapses on the
   closed charts and on coincident pins, Minimum Stretch is exact nowhere at its default
   10 iterations, its n-gon triangulation differs from T(f), and it has no data above
   16 384 corners. Blender supports 18 entries, all bounds on smooth, injective results.
-- **Exact is limited by `float2` on large charts.** The bound is max(tol, 2⁻²¹·R/l). On
-  Z1's 10⁶ grid R/l is about 500, so the floor is about 2⁻¹², looser than the default
-  2⁻¹⁴. The table states the floor; W10's evaluator applies it.
+- **Exact is limited by `float2` on large charts.** The bound is max(tol, 2⁻²¹·U/h). On
+  Z1's 10⁶ grid U/h is about 500, so the floor is about 2⁻¹², looser than the default
+  2⁻¹⁴. The table states the floor; W10a's evaluator applies it.
 - **Storing UVs as `float2`** limits precision at high UDIM tiles (N4). Storage stays
   `float2` (P2). N4 measures the limit, and the packer's documentation states it, for
   example as the largest tile index and resolution at which a texel still spans enough
@@ -1599,9 +1678,10 @@ order, dependencies and the lessons of phases 1 and 2. In one line each:
 - **OI-UV-9** CSG copies no coedge columns (`csg/attributes.cc`), so UV layouts don't
   survive a Boolean. Fix in phase 3: carry coedge columns through CSG with the layouts'
   propagation rules. v3 schedules it as W17b, which depends only on W2.
-- **OI-UV-10 (W8)** A faster factorization for XL charts: a supernodal or vertex-blocked
-  LDLᵀ (2×2 blocks for UV vertices), PCG (W9b), or Eigen's vectorized solver in `Relaxed`
-  mode (P1). W9a and W9b measure; the owner chooses before W19 fixes the XL targets.
+- **OI-UV-10 (W8)** A faster factorization for XL charts: a nested-dissection ordering
+  with a supernodal or 2×2-blocked LDLᵀ, or Eigen's solver in `Relaxed` mode (P1).
+  Preconditioned CG was measured in the review and ruled out (§8.3). The owner chooses
+  before W9b, whose first step measures the choice and sets the XL targets (§15).
 - **OI-UV-11 (W8)** uvlab's default report (400 runs, the two baselines) took 55 s on
   2026-12-03, with nothing else running, where W6 measured 29 s. One view alone took
   41 s. Not diagnosed: W6's fixes, W7's import and the larger reports are suspects. It
@@ -1682,17 +1762,19 @@ corners for seams, slits, bow-ties and mixed fronts.
 
 W8 is drafted, not done. Each item below is a decision for the owner, with W8's
 recommendation and its evidence. The numbers are in §8.3, `uv/param/defaults.h` and
-`tests/gen/uv_cases/expect.h`. Items 1–5 were raised during W6 and W7; the rest come from
-drafting the table.
+`tests/gen/uv_cases/expect.h`. Items 1–5 were raised during W6 and W7, items 6–20 come
+from drafting the table, and items 21–27 from the fresh-context review (§16). The
+accepted follow-ups of items 1, 5 and 18 are phase 3's W8b.
 
 ### Raised before W8
 
 1. **Blender's "failed to solve" islands: mark the run Failed, with Blender's warning as
-   the reason.** (Recommended. Not implemented in W8.)
+   the reason.** (Recommended. Not implemented in W8; W8b.)
    - Today uvlab measures the island's leftover UVs, which are Blender's reset layout. They
      measure as degenerate and pollute the group aggregates (§9, W7's comparison table).
    - The warning ("Unwrap failed to solve 1 of 1 island(s)") is stored per method in the
-     manifest, so the import can read it.
+     manifest, so the import can read it. `test_uv_expect` already reads it, so that no
+     Blender entry rests on a failed run.
    - It covers T1, T2 seams=0, T7 base=1, C3 kind=2 and C4 at five points, for every
      method; and P1 kind=2 and P6 targets=4 for Minimum Stretch.
    - **It doesn't cover a silent collapse.** On P1 kind=2, Blender's Angle Based and
@@ -1702,14 +1784,16 @@ drafting the table.
      W8 recommends adding it with the first.
 2. **Minimum Stretch keeps Blender's default of 10 iterations.** (Recommended.)
    - It is context, not a target: no entry of the table rests on Minimum Stretch being
-     exact, and only D6's Tutte+SD bound cites it (0.693, injective).
+     exact, and only D6's Tutte+SD bound cites it (0.693 plus the margin of item 23,
+     injective).
    - More iterations would make the stored data depend on a non-default setting, which
      the comparison was meant to avoid.
 3. **The 16 384-corner limit on stored Blender data stays.** (Recommended.)
    - The stored data is 2.8 MB. Six points are skipped (K1-p1, Z2-p1 twice, G5-p3, Z1-p1,
      Z1-p5).
    - No entry needs them: the table's Blender entries on Z1 use the 10³ point, and the
-     larger points' claims rest on theory.
+     larger points' claims rest on theory or judgement. `test_uv_expect` now checks that
+     every point a Blender entry covers has stored, solved data.
 4. **ARAP uses chart-relative σ₂ in mirrored charts.** (Recommended: yes.)
    - Since W6's fixes, flips are counted against the chart's orientation, and a chart
      reversed as a whole is counted as mirrored, not as flipped.
@@ -1718,7 +1802,7 @@ drafting the table.
      the whole chart. Fitted in the chart's frame, a mirrored chart (P4's) is as easy as
      any other.
 5. **The zero-length-edge check also moves into the editor's `classify_face`.**
-   (Recommended: yes, as a small follow-up. Not implemented in W8.)
+   (Recommended: yes, as a small follow-up. Not implemented in W8; W8b.)
    - W6's fixes made the bulk builder report a face with two corners at one position as
      `DegenerateLoop`, before `classify_face`. The editor's `classify_face` is unchanged.
    - So an edit that brings two corners of a face together (a move, a weld) can make a
@@ -1728,29 +1812,49 @@ drafting the table.
 
 6. **The definition of Exact** (§8.3): max |log₂ σ| over good triangles only, measured
    normalized, on the stored `float2` before packing, with the `float2` floor
-   max(tol, 2⁻²¹·R/l). tol = 2⁻¹⁴, or 2⁻¹⁰ where the theory is looser. (Recommended.)
+   max(tol, 2⁻²¹·U/h) (U the chart's largest |u|, h its smallest good altitude).
+   tol = 2⁻¹⁴, or 2⁻¹⁰ where the theory is looser. (Recommended.)
    - Thin triangles dominate a maximum even on exact maps: G1's sliver reaches 31.6 under
      Blender's Angle Based.
    - Measured on planar charts, the planar baseline's stored `float2` UVs are within
-     1.6·10⁻⁷, except F5's 64-gon (1.5·10⁻⁵), all inside 2⁻¹⁴ (6.1·10⁻⁵).
-   - After packing into [0, 1], `float2` costs up to 2.9·10⁻⁴ (K2), so Exact can't be
-     measured after packing.
+     2·10⁻⁵ (the largest are D5's planar spiral at 1.9·10⁻⁵ and F5's 64-gon at
+     1.5·10⁻⁵; N3 is at 7.2·10⁻⁷), all inside 2⁻¹⁴ (6.1·10⁻⁵).
+   - After packing into [0, 1], `float2` costs up to 4.4·10⁻⁴ (K2's second point), so
+     Exact can't be measured after packing. The pipeline's entries use pack mode `None`.
 7. **The triangle-class thresholds** (§4.6, §8.3): near-degenerate at 2A ≤ 2⁻²⁰·L1²;
    thin at sin θ_min ≤ 2⁻⁶; caps have a second small angle. (Recommended.)
    - At these values G3's needle face is entirely near-degenerate at its three thinnest
      points, so it is excluded as `AllNearDegenerate` (a Judgement entry). G1's and G4's
      faces follow from theory.
    - v2's description of a needle ("two small angles") was a cap's; v3 corrects it.
-8. **A default distortion bound in `unwrap`:** angle p95 ≤ 1.0 and area p95 ≤ 2.0,
-   on by default, sending failing charts to feedback. (Recommended.)
-   - Every pipeline `Cut` entry that asks for more pieces than topology needs (T1, T2
-     seams=1, T7, C2's cylinder, D2, D4, D5, Z1's cut sphere) follows from it.
-   - It fails what is plainly unusable (T11's open boxes: angle 9.49 and L2 stretch 162
-     under Angle Based; C2's annulus: 2.6 with flips) and passes D1's hemisphere (0.38)
-     and D3's saddles (≤ 0.30).
-   - Without it, those entries become `Survive`.
+8. **A default distortion bound in `unwrap`:** angle p95 ≤ 2.0 and area p95 ≤ 2.5, on by
+   default, sending failing charts to feedback. (Recommended. The draft proposed 1.0 and
+   2.0; the review asked for evidence on real meshes, and the measurement moved it.)
+   - **Measured** on the local .blend meshes' layouts, per chart, normalized (aggregates
+     only; the meshes stay private):
+
+     | Layouts | Charts (triangles) | Fail at 1.0 / 2.0 | Fail at 2.0 / 2.5 |
+     |---|---|---|---|
+     | Artists', main | 57 (46 463) | 38 charts, 94 % of triangles | 12 charts, 11 % |
+     | Blender's Angle Based, main | 57 (46 463) | 35 charts, 92 % | 13 charts, 16 % |
+     | Artists', other UV maps | 3 042 (31 315) | 1 280 charts, 79 % | 259 charts, 5 % |
+     | Blender's Angle Based, other | 708 (57 872) | 420 charts, 82 % | 126 charts, 45 % |
+
+   - At 1.0 / 2.0 the pipeline would split nearly every chart an artist made; at 2.0 /
+     2.5 it passes most of them. In the last row, 20 large charts over the area bound
+     hold 43 % of the triangles: Blender's Angle Based, run on the secondary maps'
+     seams, stretches a few large charts heavily.
+   - Every pipeline `Cut` entry that asks for more pieces than topology needs still
+     follows from it: T11's open boxes (angle 9.49 under Angle Based), C2's annulus
+     (2.61, with flips), D4's spikes (≥ 2.8), Z1's cut sphere (area 2.58–2.85), and T1,
+     T2 seams=1, T7, D2, D5 by their shape. D1's hemisphere (0.38) and D3's saddles
+     (≤ 0.30) pass.
+   - Without a default bound, those entries become `Survive`.
 9. **Pins that demand a reflection** (P4): solve the chart mirrored (one UV axis negated)
    and report it as one mirrored chart. (Recommended.)
+   - The rule (§4.6): with three or more non-collinear hard pins, compare the best
+     orientation-keeping and the best reflecting similarity fit; mirror if the reflecting
+     one fits better. Fewer pins never demand a reflection.
    - The alternative is to report the pins unmet. Blender's Angle Based and Conformal flip
      a triangle and overlap there; its Minimum Stretch mirrors the chart.
    - Tutte+SD keeps Tutte's orientation, so it reports `PinsUnmet` either way.
@@ -1760,16 +1864,26 @@ drafting the table.
       it can't be exact, and its pins pull against the energy.
     - Blender's Minimum Stretch leaves S5 k=2 at 4.1.
 11. **The default method of `unwrap` is ABF++,** then the §4.6 chain. (Recommended.)
-    - On curved charts ABF++ is at least as good as LSCM in every Blender measurement (D1,
-      D3), and the artists' layouts in the .blend corpus match Blender's Angle Based to
-      within 0.02–0.8 %.
-12. **The wall-time targets** (§8.3): LSCM at 10⁵ from 0.3 s to 0.6 s, ABF++ at 10⁵
-    from 2 s to 5 s, ARAP unchanged, the XL column provisional until W9a and W9b measure.
-    (Recommended.)
-    - Measured: Eigen's simplicial LDLᵀ takes 0.53–0.65 s for LSCM at 10⁵ and 68–75 s at
-      10⁶.
-13. **The budgets and the other provisional defaults** (`defaults.h`). (Recommended as
-    starting values; W10–W13 report any that bind.)
+    - Blender's measurements are mixed, not one-sided. On D3's saddles Angle Based is
+      better than Conformal in angle at all four points (0.299 against 0.364 at the
+      steepest). On D1's hemisphere it is slightly worse (0.383 against 0.353, and 0.096
+      against 0.095).
+    - The artists' main layouts are within 0.02–2.8 % of Blender's Angle Based in angle
+      distortion (all but one within 0.8 %).
+    - LSCM stays the chain's step 2, so a chart ABF++ can't solve still gets LSCM.
+12. **The wall-time targets** (§8.3): LSCM at 10⁵ from 0.3 s to 0.8 s (goal 0.5 s),
+    ABF++ at 10⁵ from 2 s to 5 s, ARAP unchanged at 1 s; no XL targets until W9b's first
+    step measures the factorization of item 25. (Recommended.)
+    - Measured: Eigen's simplicial LDLᵀ takes 0.50–0.65 s for LSCM at 10⁵ and 68–75 s at
+      10⁶; ARAP's 20 iterations take 12.4–14.9 s at 10⁶. 0.8 s allows W9a 1.5× Eigen's
+      factorization, which is W9a's done criterion.
+    - Measured in the review: preconditioned CG is no way to XL (§8.3). At 10⁵, Eigen's
+      CG with IC(0) took 7 156–11 893 iterations and 43–78 s; with Jacobi, 7 450–10 183
+      iterations and 19–26 s; the direct solve took 0.50 s. At a residual of 2⁻²⁰, CG's
+      solution was still up to 4.6 % off the direct one.
+13. **The budgets and the other provisional defaults** (`defaults.h`), including the
+    convergence order of §8.3 and the soft-pin tolerance 2⁻¹⁰. (Recommended as starting
+    values; W10a–W13 report any that bind.)
 14. **K4's density changes from 1024 to 1000 texels a metre** (W16). (Recommended.)
     - K4's charts are 2 m × 2 m. At 1024 they are 2048 texels wide, so four fill a 4096
       page exactly and no padding fits. At 1000, two charts take 4000 texels of a row, which
@@ -1781,20 +1895,113 @@ drafting the table.
     (Recommended: an `unwrap` given only the edited faces leaves every chart it doesn't
     touch bit for bit; a full re-unwrap is deterministic but may differ.)
 17. **Phase 3's changes from the outline** (phase 3 file §5): feedback moves from W15 to
-    W14; W9b (PCG) and W17b (CSG keeps layouts) are new; W18 splits into W18 and W19.
-    (Recommended.)
+    W14; W8b, W9b (the XL factorization) and W17b (CSG keeps layouts) are new; W10 splits
+    into W10a and W10b, and W18 into W18 and W19; W1b and W1c become prerequisites of
+    W17. (Recommended.)
 
 ### Still open from W4 and W5
 
 18. **The heat maps' fixed metric ranges** (W4 left them for W8). (Recommended: keep
     the ranges, and light a clamp marker only for values beyond a range end by more than
-    2⁻²⁰ relative. Not implemented in W8.)
-    - The ranges fit the table: the angle map's 0–2 puts the default bound (1.0) at
-      mid-scale, and the area map's ±2 ends at the area bound.
+    2⁻²⁰ relative. Not implemented in W8; W8b.)
+    - The ranges fit the table: the angle map's 0–2 ends at the default bound (2.0), and
+      the area map's ±2 sits just inside the area bound (2.5).
     - MIPS (≥ 2) and stretch (≥ 1) sit at their lower ends on exact maps, so rounding
       just below the end can light the marker on good triangles.
 19. Is a voxel massing model good enough for C4? (Recommended: yes for W15. C4's entries
     are a chart count and the bound, which a voxel model tests well.)
 20. Should Lattice cases use a finer quantum, so that G1–G4 reach 10⁻¹²? (Recommended: not
-    yet. The table's G entries hold in every coordinate type; W10's class tests show
-    whether Lattice needs it.)
+    yet. The table's G entries hold in every coordinate type; W10a's class tests, which
+    run in Lattice, show whether Lattice needs it.)
+
+### From the review (§16)
+
+21. **ABF++ clamps weights, not target angles** (finding 1). (Recommended; provisional in
+    §4.6 and `defaults.h`.)
+    - Clamping a thin triangle's target angles to [2⁻⁶, π − 2·2⁻⁶] makes the targets
+      inconsistent with the sum constraints, which push the error into good neighbours.
+      ABF++ couldn't then be exact at G1's points 2–3, G3's 1–3, G4's 1–2 or F5's point 7.
+    - Blender's Angle Based, which clamps its targets, shows the effect: on G1's points
+      2–6 its angle p95, an area-weighted measure dominated by good triangles, is
+      0.0094–0.0097, about 150 times 2⁻¹⁴.
+    - With the true angles as targets, an exact chart satisfies every constraint with zero
+      error whatever the weights. Clamping the weight 1/α² at α = 2⁻⁶ still keeps
+      near-zero angles from dominating the system.
+    - Alternatives: clamp targets only below the near-degenerate threshold; or keep the
+      clamp and turn those Exact entries into bounds.
+22. **Near-degenerate stand-ins depend on the recipe** (finding 2). (Recommended.)
+    - A rest-length spring is nonlinear, so it can't sit in LSCM's, Tutte's or ABF++'s
+      reconstruction's single linear stage. ABF++'s elimination inverts a diagonal, so an
+      angle with weight 0 makes it singular.
+    - The draft: linear recipes keep the triangle's own LSCM or Tutte term at weight
+      2⁻¹⁰; ABF++'s angle stage keeps its angle terms at 2⁻¹⁰; ARAP and Tutte+SD use
+      rest-length springs (§4.6).
+    - Alternative: a zero-rest-length spring in linear recipes. It is linear, but pulls
+      the triangle toward a point, so an exact map would no longer be a minimum.
+23. **"No worse than Blender" means Blender's value plus 25 %** (finding 10).
+    (Recommended.)
+    - The draft's bounds sat 0.4–5 % above Blender's values, which is "match Blender" in
+      practice. Our solvers differ legitimately (anchors, the thin-triangle policy).
+    - A relative margin scales with the value. 25 % still fails a real regression; the
+      bounds are rounded up to two digits (`kBlenderMargin`).
+    - Alternatives: an absolute margin (+0.05), which is loose on the small values of D3
+      and tight on D6; or Judgement entries with no Blender tie.
+24. **`Relaxed` mode is not built in phase 3** (finding 16). (Recommended.)
+    - No consumer needs it yet, `Strict` is the default, and the XL factorization (item
+      25) may remove its main motive, Eigen's vectorized solver.
+    - W9's interfaces keep room for it. If the owner wants it, it joins W9b (the Eigen
+      backend, timed budgets) and W19 (Strict against Relaxed).
+25. **OI-UV-10, the factorization for XL charts, is decided before W9b** (finding 14).
+    (Recommended: a nested-dissection ordering with a supernodal LDLᵀ, or a 2×2-blocked
+    one for UV vertices, measured by W9b's first step.)
+    - The simplicial factorization takes 68–75 s for LSCM at 10⁶, and CG is slower than
+      it at every tolerance tried (item 12). Fill-reducing orderings and supernodes are
+      the standard route for 2-D meshes of this size.
+26. **OI-UV-2, TypeScript bindings for UV generation, waits until after W17.**
+    (Recommended.)
+    - The API settles in W17; bindings before it would be rewritten. uvlab already
+      drives the methods from C++.
+27. **OI-UV-6, per-chart texel-density weights, is not in phase 3.** (Recommended.)
+    - Nothing in the cases or the table drives it, and packing takes a uniform density.
+      It is a packing option to add when a consumer asks for one.
+
+## 16. Review (fresh context, 2026-12-03, of v3)
+
+A fresh-context agent reviewed W8's draft (§4, §8.3, §15, the phase 3 file, the table and
+`defaults.h`) against the code. It made 31 findings: 3 blocking, 20 should-fix, 8 minor.
+All were accepted, none rejected. Where a finding offered a choice, the choice made is
+recorded here and put to the owner in §15.
+
+| # | Severity | Finding | Resolution |
+|---|---|---|---|
+| 1 | Blocking | ABF++'s clamp of thin triangles' target angles contradicts its Exact entries (G1, G3, G4, F5) | Fixed provisionally: weights clamped, targets kept (§4.6, `defaults.h`); in §15 item 21 |
+| 2 | Blocking | Rest-length springs on near-degenerate triangles are nonlinear, and a zero angle weight makes ABF++'s elimination singular | Fixed: stand-ins per recipe (§4.6, `defaults.h`); in §15 item 22 |
+| 3 | Blocking | W17 reads `EditTess` and `changed_since`, which W1b and W1c build, but they are neither built nor scheduled | Fixed: the header and §9 say so; phase 3 schedules W1b and W1c before W17 |
+| 4 | Should-fix | Probes renumber elements, so their persistent IDs and every tie-break change; anchors compare rounded distances | Fixed: probes keep IDs; anchors compare exactly (§4.6, §5.3, W10b, W18) |
+| 5 | Should-fix | N1's bit-identical claim fails in `double`: the chart's centre is a mean | Fixed: a centre that moves with the chart (§4.6, W10a); N1's reason points at it |
+| 6 | Should-fix | The Exact floor used the shortest edge and an undefined radius, and pre-pack placement was unstated | Fixed: max(tol, 2⁻²¹·U/h), placement stated (`expect.h`, §8.3, phase 3 §1) |
+| 7 | Should-fix | T2 point 0 had an ABF++ Blender bound on a chart ABF++ refuses; Blender applicability was checked per case | Fixed: the bound covers point 2; point 0's unwrap entry is Judgement; `test_uv_expect` checks every covered point against the manifest |
+| 8 | Should-fix | T11's chart count (≤ 3) contradicts its distortion bound in the pipeline | Fixed: the count covers single stages only |
+| 9 | Should-fix | Z1's Blender entry covered points without Blender data | Fixed: Blender at point 4; points 5–7 are Judgement (the free-boundary methods, Tutte+SD) or Theory (unwrap) |
+| 10 | Should-fix | "No worse than Blender" bounds sat 0.4–5 % above Blender, effectively "match Blender" | Fixed: Blender's value × 1.25, rounded up (`kBlenderMargin`); in §15 item 23 |
+| 11 | Should-fix | One split per feedback round contradicts the `Cut` counts | Fixed: a round splits every failing piece (`defaults.h`, §4.4, W14) |
+| 12 | Should-fix | Theory labels on claims about undesigned algorithms; `Cut(n)` defined for non-disks | Fixed: G2, T4, T9's cuts and C4's Exact are Judgement; `Cut(n)` counts pieces after cuts and feedback; the no-overlap claims stay Theory, citing acceptance and the chain |
+| 13 | Should-fix | A stalled solver reports converged, and an exact chart's relative decrease is 0/0 | Fixed: an energy floor, a stall rule and a check order (`defaults.h`, §8.3, W9) |
+| 14 | Should-fix | The targets contradict the measurements, and PCG for XL was unmeasured | Fixed: L targets match W9a's criterion; CG measured and ruled out; no XL targets until W9b; in §15 items 12 and 25 |
+| 15 | Should-fix | W9a's 2⁻⁴⁰ agreement with Eigen can't hold on ill-conditioned matrices | Fixed: a backward-error test and a κ-scaled solution check |
+| 16 | Should-fix | No work item builds `Relaxed` mode | In §15 item 24 (recommended: defer); W9 and W19 state it |
+| 17 | Should-fix | Phase 3's tests dropped Lattice | Fixed: W10a and W10b test double, float and Lattice |
+| 18 | Should-fix | The lesson "flips make quads axis-independent" is false | Fixed: the claim is dropped; probes use triangle faces or compare per face (§5.3, W18) |
+| 19 | Should-fix | Reflection detection, soft pins, ARAP without pins and an unmet-pin tolerance are missing | Fixed: §4.6's pin rules, `kPinUnmetRel`, W10b–W12 |
+| 20 | Should-fix | The pipeline's Exact entries can't be measured on packed UVs; the pin residual includes soft pins | Fixed: pack mode `None` (§4.8, W17); the evaluator counts hard pins only |
+| 21 | Should-fix | §15 item 11's evidence is wrong: Angle Based is worse than Conformal on D1 | Fixed: evidence restated; the recommendation stands |
+| 22 | Should-fix | The default bound has no evidence from real meshes | Measured on the .blend meshes; the bound moves to 2.0 / 2.5; in §15 item 8 |
+| 23 | Should-fix | The order of the fallback chain against feedback is undefined | Fixed: stated in §4.6 |
+| 24 | Minor | Unclear who builds the zero-area and truncated-overlap checks | Fixed: W10b |
+| 25 | Minor | W10's done criterion included entries other items deliver | Fixed: W10b excludes `ProbeDiff` entries and report-only codes |
+| 26 | Minor | W10 is too large, and half of it needs no solver | Fixed: split into W10a and W10b |
+| 27 | Minor | The flip cap's justification is wrong: Lawson's worst case is quadratic | Fixed: stated in `defaults.h` and §8.3; W10a measures how often it binds |
+| 28 | Minor | The cross-compiler hash check runs only locally | Fixed: committed goldens that every CI job checks (W9a, W18) |
+| 29 | Minor | Several numbers were wrong (planar floor, K2's packing cost, N2's bound, D5's tolerance, the Judgement count) | Fixed in `expect*.cc`, `expect.h`, §8.3 and §15 item 6 |
+| 30 | Minor | Scope no item owns: some term kinds, the principal-axis rotation, §15's follow-ups, OI-UV-2 and OI-UV-6 | Fixed: log area and seam length leave phase 3; axis alignment in W16, the rotation in W10b; W8b; §15 items 26 and 27 |
+| 31 | Minor | `docs/uvlab.md` says W8 adds solvers, with a doubled backtick | Fixed |
