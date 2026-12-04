@@ -836,8 +836,8 @@ Blender comparison runs.
 ## W8
 
 Expectations. **Drafted 2026-12-03 on branch `uv-w8`, and revised after the
-fresh-context review of v3 (plan §16: 31 findings, all accepted); awaiting the owner's
-review (plan §15).**
+fresh-context review of v3 (plan §16: 31 findings, all accepted). The owner accepted
+every recommendation in plan §15 on 2026-12-03, so W8 is done.**
 
 - **Code:**
   - `tests/gen/uv_cases/expect.h`, `expect.cc` and six group tables (`expect_gn.cc`,

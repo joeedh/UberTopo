@@ -11,8 +11,8 @@
   - [design 03](../design/core-data-model/03-attributes.md) (open attribute system).
   - The owner's decisions of 2026-12-02 (§2).
 - **Status:**
-  - **v3 (W8, 2026-12-03): drafted and revised after a fresh-context review (§16);
-    awaiting the owner's review (§15).** v3 adds the expectation table (`tests/gen/uv_cases/expect.h`),
+  - **v3 (W8, 2026-12-03): revised after a fresh-context review (§16); the owner
+    accepted every recommendation in §15 on 2026-12-03.** v3 adds the expectation table (`tests/gen/uv_cases/expect.h`),
     the budgets and thresholds (§8.3, `uv/param/defaults.h`), and phase 3's work items in
     detail, in their own file: [2026-12-03-uv-phase3.md](2026-12-03-uv-phase3.md). The
     work items' built notes moved verbatim to
@@ -1530,9 +1530,8 @@ Phase 2:
     and Blender needn't be open.
   - **Built 2026-12-03 on branch `uv-w7`.** What the code settled, the owner's decisions
     and the open questions are in the [built notes](2026-12-02-uv-generation-built.md#w7).
-- **W8 Expectations** (**drafted 2026-12-03 on branch `uv-w8`; the fresh-context review
-  of v3 is applied (§16); awaiting the owner's review (§15)**; not done until it is
-  recorded):
+- **W8 Expectations** (**done 2026-12-03:** built on branch `uv-w8`, the fresh-context
+  review of v3 applied (§16), and every recommendation in §15 accepted by the owner):
   - The table (§8.3), the budgets and the thresholds.
   - Owner review.
   - Plan v3, with phase 3 detailed and a fresh-context review of it.
@@ -1760,7 +1759,10 @@ corners for seams, slits, bow-ties and mixed fronts.
 
 ## 15. For owner review (W8)
 
-W8 is drafted, not done. Each item below is a decision for the owner, with W8's
+**Decided by the owner (2026-12-03): every recommendation below is accepted as written.**
+Each item is now a decision.
+
+W8 was drafted before this review. Each item below is a decision for the owner, with W8's
 recommendation and its evidence. The numbers are in §8.3, `uv/param/defaults.h` and
 `tests/gen/uv_cases/expect.h`. Items 1–5 were raised during W6 and W7, items 6–20 come
 from drafting the table, and items 21–27 from the fresh-context review (§16). The
