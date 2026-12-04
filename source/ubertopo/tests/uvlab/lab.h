@@ -34,6 +34,7 @@
 #include <string_view>
 
 #include "blender.h"
+#include "gen/uv_cases/expect.h"
 #include "gen/uv_cases/registry.h"
 #include "litestl/util/string.h"
 #include "litestl/util/vector.h"
@@ -181,6 +182,18 @@ int export_blender(const Lab &lab);
 
 /** Runs the lab (see the header comment); the process exit code. */
 int run_lab(const Options &o);
+
+/* ---- expectations (W8, gen/uv_cases/expect.h) ---- */
+
+/** The expectations of a generated case's point, in table order; none for a
+ * .blend mesh. They are phase 3's targets: no method uvlab runs today is a
+ * phase-3 method, so uvlab shows them next to the evidence, not as pass or
+ * fail. */
+void case_expects(const CaseInfo &c, util::Vector<const uvcases::expect::Expect *> &out);
+
+/** The evidence a method's runs contribute to the table: Blender for the
+ * blender-* imports, Baseline for reference and planar. */
+uvcases::expect::Evidence method_evidence(const uv::Method &m);
 
 /* ---- one run (run.cc) ---- */
 

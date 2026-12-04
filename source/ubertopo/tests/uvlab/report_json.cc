@@ -323,8 +323,24 @@ void write_metrics_json(const RunData &d, util::Vector<char> &out)
     w.end_object();
   }
   w.end_array();
+  /* W8: the case point's phase-3 targets. This run is evidence for them, not
+   * graded against them (no method here is a phase-3 method). */
   w.key("expected");
-  w.null(); /* phase 2 (W8): the case's expectation and whether it held */
+  {
+    namespace ue = uvcases::expect;
+    util::Vector<const ue::Expect *> ex;
+    case_expects(*d.in->info, ex);
+    w.begin_array();
+    for (const ue::Expect *e : ex) {
+      w.begin_object();
+      w.field_str("families", std::string_view(ue::family_names(e->families)));
+      w.field_str("claim", std::string_view(ue::claim_text(e->claim)));
+      w.field_cstr("evidence", ue::evidence_name(e->ev));
+      w.field_cstr("why", e->why);
+      w.end_object();
+    }
+    w.end_array();
+  }
   w.key("images");
   w.begin_array(true);
   for (const util::string &s : d.res->images) {

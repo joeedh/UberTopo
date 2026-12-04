@@ -9,6 +9,20 @@ namespace ubertopo::test::uvlab {
 using uv::Metric;
 using uv::debug::ViewKind;
 
+void case_expects(const CaseInfo &c, util::Vector<const uvcases::expect::Expect *> &out)
+{
+  out.clear();
+  if (c.source == Source::Generated && c.run.def) {
+    uvcases::expect::find(c.run.def->id, c.run.point, out);
+  }
+}
+
+uvcases::expect::Evidence method_evidence(const uv::Method &m)
+{
+  return std::string_view(m.name()).substr(0, 8) == "blender-" ? uvcases::expect::Evidence::Blender
+                                                               : uvcases::expect::Evidence::Baseline;
+}
+
 namespace {
 
 /* The rendered views of a run. A run with no set UV draws nothing. */

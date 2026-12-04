@@ -17,12 +17,12 @@ Open `OUT/index.html` in a browser.
 Common runs:
 
 - Every generated case, both baselines, double coordinates (phase 1's report):
-  `ut_uvlab --out=OUT` (about 30 s and 31 MB for 400 runs).
+  `ut_uvlab --out=OUT` (400 runs and 32 MB; 55 s on 2026-12-03, where W6 had measured 29 s).
 - Some cases in every coordinate type: `ut_uvlab --out=OUT --cases=S1,P,T3 --coords=all`.
 - One method, every view: `ut_uvlab --out=OUT --cases=D --methods=planar --views=all`.
 - The local .blend meshes:
   `ut_uvlab --out=OUT --cases=blend --blend-dir=C:/dev/uv-blend-meshes`.
-- With Blender's unwraps next to the baselines (about 90 s for the generated cases):
+- With Blender's unwraps next to the baselines (1000 runs, 74 MB, 134 s for the generated cases):
   `ut_uvlab --out=OUT --methods=reference,planar,blender-abf,blender-conformal,blender-minstretch`.
 - What exists: `ut_uvlab --list`.
 
@@ -105,7 +105,13 @@ A .blend run's directory is `blend-<id>-<coord>-L<layout>-<method>`.
   only when its orientation disagrees with its chart's. The rule is in
   `uv/metrics/metrics.h`: the chart's signed UV area, summed over its triangles, is
   negative. The Charts and Flags views outline a mirrored chart in teal.
-- The **expected** column is empty until phase 2 (W8) fills it.
+- The **expected** column lists phase 3's targets for the case point, from the expectation table
+  (`tests/gen/uv_cases/expect.h`, W8). Each line gives the method families, the claim and its
+  evidence (Theory, Blender, Baseline or Judgement); hover for the reason. No method uvlab runs
+  is a phase-3 method, so the targets aren't marked pass or fail: the runs are their evidence.
+  A run's page lists the same entries with their reasons, in bold where they rest on the run's
+  kind of evidence (Blender's for `blender-*`, Baseline for `reference` and `planar`).
+  `metrics.json` carries them as `expected`. A .blend mesh has none.
 
 ### A run's page (`report.html`)
 
@@ -305,5 +311,4 @@ The cap is per chunk, so the report still doesn't depend on the thread count.
 ## Not built yet
 
 - 3-D views (§6.3 makes these tooling).
-- The expected column (W8).
 - Packing, so `planar`'s charts all sit at the origin (W16).

@@ -21,7 +21,8 @@ const char *kCss =
     ".thumbs img{border:1px solid #bbb;margin:1px}.small{font-size:11px;color:#555}"
     ".grid{display:flex;flex-wrap:wrap;gap:10px}.grid figure{margin:0}"
     ".grid figcaption{font-size:11px;max-width:260px}"
-    "td.case{min-width:200px}tr.err td{background:#f6f6f6}";
+    "td.case{min-width:200px}tr.err td{background:#f6f6f6}"
+    "td.expected{min-width:280px;font-size:11px}.expect{margin:1px 0}";
 
 const char *group_title(std::string_view g)
 {
@@ -89,6 +90,34 @@ void overlap_title(Text &t, const RunResult &r)
   }
 }
 
+/* Expectations (W8), one per line: "families: claim [evidence]", the reason
+ * as a tooltip (or below, with @p why). Entries resting on @p bold's kind of
+ * evidence are bold. */
+void expect_list(Text &t, std::span<const uvcases::expect::Expect *const> ex, const uvcases::expect::Evidence *bold,
+                 bool why)
+{
+  namespace ue = uvcases::expect;
+  for (const ue::Expect *e : ex) {
+    const bool b = bold && e->ev == *bold;
+    t << "<div class=\"expect\"" << (why ? "" : " title=\"");
+    if (!why) {
+      t.esc(e->why);
+      t << "\"";
+    }
+    t << ">" << (b ? "<b>" : "");
+    t.esc(std::string_view(ue::family_names(e->families)));
+    t << ": ";
+    t.esc(std::string_view(ue::claim_text(e->claim)));
+    t << (b ? "</b>" : "") << " <span class=\"muted\">[" << ue::evidence_name(e->ev) << "]</span>";
+    if (why) {
+      t << " <span class=\"small\">";
+      t.esc(e->why);
+      t << "</span>";
+    }
+    t << "</div>";
+  }
+}
+
 } // namespace
 
 /* ---- report.html of one run ---- */
@@ -140,7 +169,23 @@ void write_report_html(const RunData &d, util::Vector<char> &out)
   status_text(t, r);
   t.f("; %u charts: %u ok, %u refused, %u failed; %u injective; %u mirrored", r.charts, r.charts_ok,
       r.charts_refused, r.charts_failed, r.charts_injective, r.charts_mirrored);
-  t << "</td></tr>\n<tr><th>expected</th><td class=\"muted\">phase 2 (W8)</td></tr>\n</table>\n";
+  t << "</td></tr>\n<tr><th>expected</th><td>";
+  {
+    util::Vector<const uvcases::expect::Expect *> ex;
+    case_expects(c, ex);
+    const uvcases::expect::Evidence mine = method_evidence(*in.method);
+    if (ex.size() == 0) {
+      t << "<span class=\"muted\">no expectations (a .blend mesh)</span>";
+    }
+    else {
+      t << "<span class=\"small\">Phase 3's targets for this case point (<code>tests/gen/uv_cases/expect.h</code>). "
+           "This method isn't a phase-3 method, so nothing here is pass or fail for it; it is evidence. "
+           "The entries in bold rest on its kind of evidence ("
+        << uvcases::expect::evidence_name(mine) << ").</span>";
+      expect_list(t, std::span<const uvcases::expect::Expect *const>(ex.data(), ex.size()), &mine, true);
+    }
+  }
+  t << "</td></tr>\n</table>\n";
 
   /* images */
   if (r.images.size()) {
@@ -379,8 +424,11 @@ void write_index_html(const Lab &lab, util::Vector<char> &out)
        "|log2(s1 s2)|, and Sander's global L2 stretch. <span class=\"bad\">Red</span> marks a refusal, a "
        "failure, a flip or an overlap; &ldquo;no input&rdquo; (grey) means the layout has no UVs to measure. "
        "The planar baseline leaves every chart at the origin (no packing), so only overlaps within a chart "
-       "count for it. The &ldquo;expected&rdquo; column fills in phase 2 (W8). <a href=\"summary.json\">summary.json</a> "
-       "has every run.</p>\n";
+       "count for it. The &ldquo;expected&rdquo; column lists phase 3's targets for the case point, from "
+       "<code>tests/gen/uv_cases/expect.h</code> (W8): the families they apply to, the claim and its evidence "
+       "(hover for the reason). No method here is a phase-3 method, so they are not marked pass or fail; the "
+       "runs are the evidence. Every case point also owes Survive (finite output, within budget). "
+       "<a href=\"summary.json\">summary.json</a> has every run.</p>\n";
   if (lab.blend_message.size()) {
     t << "<p class=\"warn\">";
     t.esc(std::string_view(lab.blend_message));
@@ -497,7 +545,16 @@ void write_index_html(const Lab &lab, util::Vector<char> &out)
           }
         }
       }
-      t << "<td class=\"muted\">&ndash;</td></tr>\n";
+      util::Vector<const uvcases::expect::Expect *> ex;
+      case_expects(c, ex);
+      if (ex.size() == 0) {
+        t << "<td class=\"muted\">&ndash;</td></tr>\n";
+      }
+      else {
+        t << "<td class=\"expected\">";
+        expect_list(t, std::span<const uvcases::expect::Expect *const>(ex.data(), ex.size()), nullptr, false);
+        t << "</td></tr>\n";
+      }
     }
     t << "</table>\n";
   }
