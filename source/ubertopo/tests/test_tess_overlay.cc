@@ -378,6 +378,8 @@ template <geom::CoordType C> void test_threads_and_stale()
     }
     else {
       UT_CHECK(r.flips <= r.interior_edges && (r.faces_capped == 0 || r.flips == r.interior_edges));
+      /* the 64-gon needs about 3 flips per edge, so a cap of 1 binds */
+      UT_CHECK(r1.flips > r1.interior_edges && r.faces_capped == 1 && r.flips == r.interior_edges);
     }
   }
   /* a stale base: the overlay of another complex's cache does nothing */

@@ -1557,3 +1557,27 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   at the vertex before anything else. The builder, `make_face` and moves agree (plan
   §15 item 5). To find such a case, print the face's loop positions: two neighbours
   are identical.
+
+## A planar test face is skipped by the flip pass
+
+- **Symptom:** a hand-made convex n-gon on a tilted plane got 0 flips and 0 interior
+  edges from `TessOverlay::flip`, although its CDT plainly isn't 3-D Delaunay.
+- **Cause:** the plane was z = 0.9·x, and 0.9·x rounds. The corners therefore aren't
+  exactly coplanar, and the exact predicates call the face non-planar. Its T(f) is
+  then projected (`face_proj_axis(f) ≥ 0`), and the flip pass skips projected faces by
+  design.
+- **Fix / technique:** build planar fixtures on planes whose equations are exact in
+  double, such as z = x or z = x/2, or on a coordinate plane. If `FlipReport` shows
+  `faces_projected` > 0 or `interior_edges` == 0, the face wasn't tested at all.
+
+## A chart's centred positions change when the mesh is translated
+
+- **Symptom:** under W3a's rule, a chart translated by a representable amount (N1
+  against N2) could get different centred positions in the last bits, and so different
+  frames and solver input.
+- **Cause:** the mean of the vertices rounds differently after a translation, and so
+  does p − centre.
+- **Fix / technique:** centre on the box midpoint rounded to a power-of-two grid
+  between E/16 and E/8 (`uv/param/frame.h`). A translation by a multiple of the step
+  then moves the centre exactly, and p − centre is exact for both. `test_uv_classes`
+  checks this bit for bit.

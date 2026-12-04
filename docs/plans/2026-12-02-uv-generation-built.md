@@ -978,3 +978,124 @@ Follow-ups from W8's review: plan §15 items 1, 5 and 18, all accepted by the ow
   - No other `blender-*` island has zero UV area, so the silent collapse is P1
     kind=2's alone. Some solved Blender runs have a few zero-UV triangles (F5 p4, D6
     p0 and p1: 1 to 8), which the rule leaves alone.
+
+## W10a
+
+The tessellation overlay with in-face Lawson flips, chart frames, triangle classes, and
+the expectation evaluator. **Built 2026-12-03 on branch `uv-w10a`.**
+
+- **Code:**
+  - `topo/tess_overlay.h`, `.cc` (in `ubertopo_topo`): `TessOverlay<C>` and `flip()`.
+  - `uv/param/frame.h`, `.cc` and `uv/param/classes.h`, `.cc` (in `ubertopo_uv`).
+  - `uv/chart/chart_set`: the new centre, `ChartBuildCode::TooLarge` with
+    `ChartOptions::max_corners`, and `apply_overlay()`.
+  - `tests/support/uv_expect_eval.h`, `.cc` (library `ut_uv_eval`);
+    `tests/support/tess_check.h` gains `check_tess_tris`.
+  - Tests: `test_tess_overlay` (plus `test_tess_overlay_long`, labelled `long`),
+    `test_uv_classes` and `test_uv_expect_eval`.
+- **The overlay:**
+  - It holds a copy of the base `TessCache` (pages are shared, so the copy is
+    O(pages)) and never writes it.
+  - A face's triangles are cloned into the overlay's arena on its first write. Points,
+    coedges and loops stay the base's, because flips change only triangles.
+  - Reads go through the overlay: `face(f)`, `triangles(f)`, `cloned(f)`,
+    `cloned_count()`.
+- **The flip pass (`flip(k, faces, opt)`):**
+  - It returns `Stale` if the base isn't current for `k`.
+  - Only planar `Ok` faces are flipped (`face_proj_axis(f) < 0`), and only interior
+    edges.
+  - The test is cot α + cot β < −2⁻⁴⁰·(|cot α| + |cot β|), on 3-D double vectors. It is
+    symmetric bit for bit in the two triangles, and an angle of 0 or π is decided by
+    its dot product's sign.
+  - A flip also needs the quad to be strictly convex: two exact `orient2d_proj` signs in
+    the face's tessellation axis, nonzero and opposite.
+  - The queue is a min-heap of edges keyed by their corners' ranks, where a corner's
+    rank comes from sorting the face's vertices by persistent ID (ties by corner
+    index). The order therefore doesn't depend on loop heads or rows.
+  - The cap is `flips_per_edge` (64) × the face's interior edges, which is
+    (3T − corners) / 2.
+  - Faces run in parallel over fixed chunks of 32, and results are written in row
+    order. The result is the same at 1, 2 and 8 threads.
+  - `FlipReport` gives counts per run and per face (flips, interior edges, edges still
+    failing, capped).
+- **Chart frames (`frame.h`):**
+  - The centre is the box midpoint rounded to a power-of-two grid, replacing W3a's
+    mean:
+    - E is the box's largest extent, and the step G = 2^(e − 4), where E ∈
+      [2^(e−1), 2^e), so G lies between E/16 and E/8.
+    - Per axis, the midpoint is rounded to a multiple of G, ties up, computed exactly
+      from lo/G and hi/G.
+    - A translation by a multiple of G moves the centre by exactly that much, so the
+      centred positions, the scale and the frames are bit-identical.
+    - A zero extent centres on lo.
+  - The scale is still the power of two that brings the mean edge length into
+    [0.75, 1.5).
+  - The triangle frame (dot/cross form, as in W3a) moved here from `chart_set.cc`. Also
+    here: `kahan_twice_area` (Kahan's Heron) and `tri_shape`.
+- **Triangle classes (`classes.h`):**
+  - Classes are tested in order: NearDegenerate if 2A ≤ 2⁻²⁰·L1², then thin if
+    2A ≤ 2⁻⁶·L1·L2. A thin triangle is a Cap if also 2A ≤ 2⁻⁶·L1·L3, else a Needle.
+    Everything else is Good.
+  - 2A comes from Kahan's Heron on the 3-D lengths of the chart's scaled positions.
+  - `classify_tris` runs in parallel.
+  - `default_policy(RecipeKind)` gives the table from `defaults.h`:
+    - Good: weight 1.
+    - Needle and Cap: weight `kThinWeight`.
+    - NearDegenerate: weight 0, with a stand-in at `kSpringWeight`. The stand-in is
+      `OwnTerm` for linear recipes, `AngleTerms` for ABF and `EdgeSprings` for
+      nonlinear ones.
+    - Every class keeps a guard row.
+- **The evaluator (`uv_expect_eval.h`):**
+  - `evaluate(EvalInput, entries, EvalResult&)` gives one verdict per entry: pass, fail
+    or not measured, with a message.
+  - `EvalResult::failures()` and `text()` print the results.
+  - `run_case(run, coord, method, family, out, report)` generates, builds, charts, runs
+    and evaluates in one call.
+  - `RunReport` carries what the metrics can't see: refusals, pieces and cuts, the
+    fallback step, chart count, `nondelaunay`, `cloned` and budget.
+  - A claim whose measure isn't supplied is not measured, never passed. Packing and
+    probe quantities are not measured until W16 and W18.
+  - Exact follows plan §8.3:
+    - max log₂σ over Good triangles, normalized, on the stored `float2`;
+    - the bound is max(tol, 2⁻²¹·U/h);
+    - it also fails on any flipped triangle that isn't near-degenerate.
+- **Measurements (2026-12-03, `test_tess_overlay`):**
+  - Default sweep, every case point × coordinate type, 569 runs:
+    - 263 382 `Ok` faces, of which 34 143 are projected;
+    - 70 623 faces tested and 384 flipped, with 384 flips over 110 396 interior edges;
+    - the cap bound on no face, and no edge still fails.
+  - Heavy points (`--long`, 24 runs, 29 s): 3 994 611 `Ok` faces and 2 712 flips. Again
+    no cap bound and nothing still failing.
+  - On the cases, the worst face needs 1 flip per interior edge. **The cap of 64 never
+    binds there.**
+  - A dedicated 64-gon (cocircular in projection, on the plane z = x) needs about 3
+    flips per edge: 184, 153 and 168 flips over 61 interior edges in double, float and
+    Lattice. A cap of 1 binds on it (61 flips, the face reported capped), and the
+    result is still a valid tiling.
+  - The loop-head permutation probe gives identical flipped triangles on all 199
+    default-sweep runs it applies to, and on the 64-gon.
+- **Classes found on G1–G4** (identical in double and float; Lattice holds only the
+  first one or two points of each):
+
+  | Case | Points (parameter → class) |
+  | --- | --- |
+  | G1 (h) | 0.1 Good, 0.01 Needle, 10⁻⁴ and 10⁻⁶ Cap, ≤ 10⁻⁸ NearDegenerate |
+  | G2 | all Good |
+  | G3 (s) | 0.1 Good, 0.01 to 10⁻⁶ Needle, ≤ 10⁻⁸ NearDegenerate |
+  | G4 (ε) | 0.1 Good, 0.01 and 10⁻⁴ Cap, ≤ 10⁻⁶ NearDegenerate |
+
+- **Goldens:** none changed.
+  - The new centre leaves every existing test passing, including `test_uv_chart_set`'s
+    centre (1.5, 1.5, 0) and scale −6, the debug-view goldens and uvlab's.
+  - No W3a or W3 expectation changed.
+- **Deviations from the phase-3 file:**
+  - Frames stay in W3a's dot/cross form. Kahan's Heron is used for the classes' areas,
+    not for the frames.
+  - The overlay clones only a face's triangles, not its points or coedges.
+  - Excluding faces whose triangles are all near-degenerate (`AllNearDegenerate`) is
+    left to W10b's solver scope. The evaluator reads that code from a run report.
+  - Added `apply_overlay()`: it rebuilds the chart set's operator triangles from an
+    overlay, keeping the judge set.
+- **Open:**
+  - The flip cap could be lowered (the cases never exceed 1 flip per edge). It is kept
+    at 64 until W10b's pipeline runs on the .blend meshes.
