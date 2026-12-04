@@ -1,0 +1,834 @@
+# UV generation: what each work item built
+
+- **Companion to** [the UV generation plan](2026-12-02-uv-generation.md) (§9, its work items)
+  and [its phase 3 work items](2026-12-03-uv-phase3.md).
+- **What this is:** the "Built" notes of each finished work item: what the code settled
+  where the plan was silent, what changed from it, the owner's decisions taken during the
+  build, and what was left for later.
+- **History:** plan v3 (W8, 2026-12-03) moved the notes of W0–W7 here verbatim, to keep
+  the plan readable. Section references (§n) are to the plan. New notes are added here
+  as work items finish, and the plan's work item links to them.
+
+## W0
+
+litestl prerequisites. **Done 2026-12-02** on litestl branch `ubertopo/uv-w0`. What changed
+from the plan:
+
+- `detmath` also gained `atan` and `asin`. The bounds are 3 ulp for `atan`/`atan2` and
+  4 ulp for `asin`/`acos`.
+- A `Role`'s domain is an opaque tag that litestl doesn't interpret. UberTopo checks it
+  with `static_assert`.
+- There is no rename of an instance, because `AttrGroup` has no column rename yet.
+
+## W1
+
+`topo/tess_cache.h`.
+
+- **Built 2026-12-02 on branch `uv-w1`** (`topo/tess_cache.h`, `.cc`; tests
+  `test_tess_cache`, and `test_tess_cache_road`, labelled long). What the code settled
+  or changed:
+  - `FaceTess::build` returns `TessStatus` instead of a bool, and every caller compares
+    it with `Ok`. `FaceTess::status()` repeats it.
+  - A failed loop walk stops gathering, and `off` closes the loop it was in, so the
+    loop offsets cover every gathered point. `FacePoints::gather(k, f)`, without a
+    skeleton, now also returns false on a broken walk.
+  - Storage is one pool of 64 KiB byte pages; an entry over 64 KiB gets a page of its
+    own. An entry is laid out as positions, triangles, coedges, then `loop_off`. The
+    per-face table is `TessSlot` (32 bytes: page, offset, the three counts, status,
+    reason and generation) in pages of 512, so the "status arrays" of §4.3 are the
+    table itself.
+  - An entry that is no bigger than before is rewritten where it is. A bigger one is
+    appended to the last page, and its old place becomes a hole.
+  - Compaction repacks the entries in row order without re-triangulating. `update`
+    runs it once the holes exceed the live bytes and 256 KiB. It moves the cache
+    generation and sets `rebuilt_at()`, which W1b's `changed_since` reads to answer
+    "all". `TessUpdate::compacted` flags it, while `changed` stays the exact list of
+    changed contents.
+  - `update` on a cache that was never built builds it (`full`), where FaceBvh
+    refuses.
+  - The cache generation moves only when an entry changes.
+  - The corner-to-coedge map is stored for every status. On a `Curved` face a
+    flattening point maps to its edge's coedge, so several corners share one.
+    Consumers that asked for no map on curved faces (§13, coredcc-2) gate on the
+    status instead.
+  - The builder refuses `HoleOrientation`, `NoAxis` and `BadLoops` faces, so their
+    tests write the columns by hand. `NotProjectable` comes from a pentagram, which the
+    builder accepts.
+  - Every face of the daylit road is `Surfaced`, because the road's faces carry its
+    surface. All of them have curved edges, so `Curved` is tested on the strip fixture
+    and on a terrain-sheet face whose surface was cleared.
+  - Measured on the daylit road (clang-cl Release, 4 bands; 1897 faces, 259 488
+    corners, 383 431 triangles, 11.9 MB in 193 pages): `build` 1.74 s, the same as
+    `FaceBvh::build`. An `update` given every row with nothing changed takes as long,
+    because it re-triangulates every row before comparing; that is W1b's `refresh`
+    problem. An update of the 4 faces at a moved vertex takes 3 ms.
+
+## W2
+
+`uv/layout.h` and `UvTestMesh`.
+
+- **Built 2026-12-02 on branch `uv-w2`** (`uv/layout.h`, `.cc`, library `ubertopo_uv`;
+  `tests/support/uv_mesh.h`; test `test_uv_layout`, and the compile checks
+  `compile_uv_role_domain` and `compile_uv_role_control`). What the code settled or
+  changed:
+  - **The editor changed:** `split_edge` used to send the corner that moves from a
+    coedge to its new twin as an `Interp` event of weight 1, together with the corner
+    at the new vertex. Then no per-column rule could clear pins on new corners only:
+    clearing on `Interp` also cleared the moved corner's pin. The moved corner is now a
+    `Split` event of weight 1, as in `join_edge` and `split_face`, and runs before the
+    `Interp` batch. For other columns nothing changes: a single source of weight 1
+    gives the same value under `CopyFirst` and `Interpolate`, except that NaN payloads
+    are now kept. `propagate.h` says so.
+  - A role's tag is the schema of its domain (`CoedgeSchema`, `EdgeSchema`,
+    `FaceSchema`). `uv::ensure<R>(k, L)` and `uv::find<R>(k, L)` pick the group from the
+    tag. The overloads that take a domain `static_assert` that the role lives there.
+    That check is a build test (`ut_build_check`), because the `-fsyntax-only` tests
+    are skipped under clang-cl and MSVC.
+  - Defaults: `chart` is `NONE` until a solve sets it; `page` is 0. `create_layout`
+    makes `coord`, `seam` and `pin`; `chart` and `page` are made when they are first
+    written. A conflict adds nothing. Any non-empty name is valid.
+    `create_layout(Editor&, L)` adds the columns through `Editor::ensure_column`, one
+    barrier transaction per column. There is no editor path for `remove_layout`,
+    because the editor can't remove a column yet.
+  - `uv::Layout::propagation_rules(L)` became the free functions
+    `propagation_rules(L)` and `add_propagation_rules(rules, L)`. The layout's rules are
+    appended, so the caller's own rule for a column wins. Every role gets an explicit
+    rule, so CSG (which reads only `split`) sees them too:
+    - `coord`: `Split` and `Reverse` copy, `Interp` interpolates;
+    - `seam`: `Split` copies; `Merge` is an OR (see the owner's decision below,
+      built on `uv-w2b`);
+    - `pin`: `Split`, `Merge` and `Reverse` copy, and `Interp` clears;
+    - `chart` and `page`: `Split` and `Merge` copy.
+  - Reading: `LayoutView` treats a non-finite UV as not set and a missing seam or pin
+    column as all false. `resolve_pin(view, coedges)` is the per-UV-vertex rule of §4.2
+    that W3a calls: `Hard` when the set targets agree (as floats, so -0 = +0),
+    `Soft` at their mean (summed in double in the order given) when they don't, and a
+    count of pins ignored because their target is unset or a fault.
+  - `UvTestMesh`:
+    - positions are world `double`, converted to tile-local `C` through a
+      `TileFrame`;
+    - corners are loops back to back (`loop_start`), and each polygon is a run of
+      consecutive loops, outer loop first;
+    - per layout: UVs and pins per corner (each may be empty), and seams as pairs of
+      position indices;
+    - per polygon: front and back material and `face_flags`.
+  - `build_complex<C>(mesh, out, report, frame)` follows `Builder::build`'s pattern
+    rather than returning a complex:
+    - position i is vertex key i and polygon p is face key p, so the builder's report
+      names them;
+    - it checks the mesh first (`UvMeshCode`): loops, polygons, corner indices,
+      non-finite or unrepresentable positions, layout names, sizes, and seams that
+      name no edge;
+    - all or nothing: a failure leaves `out` empty;
+    - the report maps every position, polygon and corner to its row. Corner i maps to
+      the coedge of its face that starts at the corner's vertex;
+    - layouts are written directly, because `Editor::set_attr_bulk` is W17. Non-finite
+      UVs are stored bit for bit;
+    - materials go to a face-side `uint32` column `test.material`, until design 03's
+      `MaterialRef` exists.
+  - **Decided by the owner (2026-12-02):**
+    - **`coord` defaults to "unset", the canonical quiet NaN (`0x7FC00000` in both
+      components).** Corners the editor makes with no source (`make_face`, `imprint`,
+      `connect_loops`, `add_hole`, the inner vertices of a `split_face` path) used to
+      get (0, 0), which reads as set.
+      - Why NaN and not inf: NaN never compares equal, so unset corners never join
+        islands. It stays unset under interpolation, whereas `0·inf` gives NaN anyway.
+        And inf is also what an overflow produces.
+      - `is_unset_uv()` compares bits. Any other non-finite UV is a fault, which
+        readers treat as unset and the metrics report.
+    - **A joined edge is a seam if either half was** (a `Custom` OR mix on the seam
+      column), so a join never erases a chart boundary.
+    - **CSG copies no coedge columns, so layouts don't survive a Boolean yet:**
+      OI-UV-9, for phase 3.
+  - **The first two decisions, built 2026-12-03 on branch `uv-w2b`.** What the code
+    settled:
+    - **Unset:**
+      - `uv::CoordRole` shadows `default_value()` to return `unset_uv()`.
+        `kUnsetUvBits` is `0x7FC00000`. `is_unset_uv()` compares both components to
+        it bit for bit.
+      - `uv_state()` (and `LayoutView::uv_state(c)`) returns `UvState::Set`,
+        `Unset` or `Fault`. `has_uv()` and `finite_uv()` stay: they mean `Set`.
+      - `PinState` follows `UvState`: `Unpinned`, `Pinned`, `Unset` and `Fault`.
+        `NonFinite` is gone.
+    - **Corners the editor makes, checked per path in `test_uv_layout_edit`:**
+      - Unset: `make_face` (all its corners), `add_hole` (the hole loop), a closed
+        `imprint` (the hole loop and the island face), and an open `imprint` at its
+        inner vertices.
+      - Copied from the parent's corner at the same vertex: the ends of an open
+        `imprint`, and every new corner of `split_face` and `connect_loops`. Their
+        chords end at existing vertices. So the list above was wrong to name
+        `connect_loops`: it makes no corner without a source.
+      - No editor path wrote a zeroed value, so no fix was needed.
+    - **Interpolation needs no custom coord mix.** litestl's `Interpolate` turns
+      every arithmetic NaN result into `0x7FC00000`, one component at a time
+      (`attr/value_ops.h`). Interpolating from an unset corner, or from a pair of
+      NaNs with any payloads, therefore gives exactly `unset_uv()`, even at weight 0.
+      The results that are not unset:
+      - an infinity stays a fault, `(inf, y)`;
+      - a pair that is NaN in only one component gives a fault;
+      - `Split` and `Reverse` copy, so a moved corner keeps its payload.
+    - **The seam OR runs in the editor** (`topo/edit/propagate.h`). litestl's
+      `BoolColumn` has no `Custom` mix, and litestl needed no change:
+      - `ColumnRule` gained `custom`, a `CustomMixFn`.
+      - When an event's policy is `Custom` and `custom` is set, the editor leaves
+        the column out of the group mix and then runs the function on it. Its
+        sources still hold their old values at that point.
+      - The seam rule is `Merge = Custom` with an OR over the sources, so it covers
+        `join_edge` and the edge fusing of `weld`.
+      - CSG reads only `split`, which still copies, and doesn't run `custom`.
+    - **`UvTestMesh`:** an empty UV list means all unset. `layout()` fills
+      `unset_uv()` instead of (0, 0).
+    - **Compatibility:** `AttrGroup::ensure` compares defaults by bytes. A coord
+      column made before this change (default (0, 0)) now conflicts, and
+      `create_layout` refuses it. No stored data holds one yet.
+    - **Tests:** `test_uv_layout` is split in two, because the new tests took it past
+      40 KB:
+      - `test_uv_layout_edit` holds the editor tests;
+      - `tests/support/uv_layout_check.h` holds the helpers both files share.
+
+## W3a
+
+`uv/chart/` for phase 1.
+
+- **Built 2026-12-03 on branch `uv-w3a`** (`uv/chart/chart_set.h`, `.cc`, in
+  `ubertopo_uv`; tests `test_uv_chart_set` and `test_uv_chart_islands`, with
+  `tests/support/uv_chart_check.h`). What the code settled where §4.4a was silent:
+  - **API:** `build_chart_set<C>(k, layout, opts, out, faces = {}, cache = nullptr)`
+    returns `ChartBuildCode::Ok` or `NoLayout`.
+    - An empty `faces` means every live face.
+    - The layout must exist in both modes.
+    - The caller's cache is read only if `current(k)`. Otherwise a private one is
+      built. The caller's cache is never written.
+  - **Exclusion codes:** `NotLive` (a dead row in the given faces), `Virtual`,
+    `Aperture`, `Unbuilt` (no cache entry), `NoTess` with its `TessStatus`,
+    `CurvedEdge`, `Surfaced`, and `BadTess`.
+    - `BadTess` is an `Ok` entry whose loop corners aren't the face's coedges, one
+      each. That would be an internal error; it is checked rather than asserted.
+    - `AllNearDegenerate` waits for phase 2's thresholds.
+  - **Forced seams:** an edge with more than two coedges is listed when two or more
+    of them are on faces in scope.
+  - **Islands:**
+    - An edge joins its faces only if they agree at both ends. Corners join only
+      across such edges, so every UV vertex of an island holds one UV (±0 aside).
+    - The seam column isn't read.
+    - Unset and faulty corners are listed in `uv_issues`. Their faces stay in scope:
+      they just don't join across those corners.
+  - **Orientation:** the BFS runs from the chart's smallest face row, as planned.
+    Then an orientable chart is flipped, if needed, so that the face with the
+    smallest persistent ID keeps its front. A chart's orientation then doesn't
+    depend on row order (§5.3's permutation probes). `conflicts` counts the chart
+    edges whose faces' signs disagree with their coedges.
+    **The owner confirmed this rule (2026-12-03).**
+  - **Numbering:** corners are numbered chart by chart, faces in row order, corners
+    in `TessCache` order. A class's smallest corner is then its first appearance,
+    and that corner names the UV vertex.
+  - **Geometry:**
+    - Positions are tile-local `double`, which is exact for every `C`.
+    - The chart is centred on the mean of its UV vertices, so a seam vertex counts
+      once per UV vertex.
+    - `ChartInfo::centre` is the world point (frame origin plus local centre).
+      Centring in local coordinates avoids cancelling against a large origin. This
+      differs from "convert to world, then centre" only by rounding.
+    - The scale is 2^k, from `frexp` (no `log2`). It brings the mean length of the
+      unique UV edges into [0.75, 1.5).
+    - Each triangle's frame comes from dot and cross products of its edge vectors,
+      not from the law of cosines. It is the same isometric frame, more accurate on
+      needles. Frames are in the scaled chart frame.
+  - **Boundary:**
+    - Edges are counted on the judge set by sorting each chart's triangle edges.
+    - A loop starts at the smallest unused boundary edge, run the way its triangle
+      winds it, so on an orientable chart every loop runs with its triangles.
+    - `ChartInfo::irregular` counts UV edges with more than two triangles, boundary
+      vertices without exactly two boundary edges, and chains that don't close. It
+      is 0 on every chart that manifold input gives. A face diagonal that coincides
+      with another face's edge could raise it; nothing separates that case yet.
+  - **Classes:** `NonOrientable` comes first. Then `Handles` if g > 0, whatever b
+    is; then `Closed` (b = 0), `Disk` (b = 1) and `DiskWithHoles` (b > 1). For a
+    non-orientable chart, `g` holds the crosscap count 2 − χ − b.
+  - **Pins:** `resolve_pin` runs over each UV vertex's coedges in corner order. The
+    chart counts hard pins, soft pins (conflicts) and ignored pins.
+  - **Storage:** struct-of-arrays with per-chart CSR ranges, as in §4.4a.
+    - The per-chart summary (`ChartInfo`: class, χ, b, g, conflicts, centre, scale,
+      pin counts) is one record per chart, because it is cold data.
+    - Row-indexed `chart_of_face` and `slot_of_face` map faces to charts and slots.
+    - `uv_coedges` (CSR) lists each UV vertex's coedges.
+    - The operator set is a copy of the judge set, in its own arrays.
+  - **Threads:** edge classification, the face union-find and corner numbering run
+    on the calling thread, and are linear. Two parallel passes over fixed chunks of
+    16 charts follow:
+    - orientation, the corner union-find and the class count;
+    - then, after prefix sums, UV vertices, pins, triangles, geometry and boundary.
+
+    Boundary loops are staged per chunk and placed in chart order. `same_as`
+    compares every array, and the tests run 1, 2, 3, 8 and 16 bands.
+  - **Not built:**
+    - Step 8 (writing back), because nothing produces UVs yet.
+      `corner_coedge` and `corner_uv` are the map it will use.
+    - Inline sizes from measured fan and corner distributions: there is no case
+      suite until W5.
+
+## W3
+
+`uv/metrics/`.
+
+- **Built 2026-12-03 on branch `uv-w3`** (`uv/metrics/tri_metrics.h`, `overlap.h`,
+  `metrics.h`, `probe.h`, in `ubertopo_uv`; tests `test_uv_metrics_tri`,
+  `test_uv_metrics`, `test_uv_metrics_probe` and `test_uv_overlap`, with
+  `tests/support/uv_metrics_check.h` and `uv_probe.h`). What the code settled where §5
+  was silent, and where it changed §5:
+  - **Input: one stored `float2` per UV vertex,** not one per corner. That is what a
+    solve writes (step 8 of §4.4a), and the boundary loops and seams are in UV
+    vertices too. `gather_uvs(k, L, cs, out)` reads a layout: each UV vertex takes its
+    first coedge's UV, bit for bit, and a UV vertex whose coedges disagree is counted
+    as a mismatch. That only happens for input UVs that don't follow the chart's
+    seams; islands never disagree.
+  - **API:** `measure(k, cs, uv, opts, report)` returns `Ok` or `BadUvCount`. The
+    report holds:
+    - `TriMetrics`, struct-of-arrays indexed like the judge set: raw σ₁ and signed
+      σ₂, A_3d, signed A_uv, the three corner errors, flags, and one value column per
+      `Metric` with a `valid` bit mask. A missing value is 0 with its bit clear. W4
+      colours by `value[m]` and draws the rest from the flags.
+    - `ChartMetrics` per chart, `LayoutMetrics` for the layout, `SeamEdge` per seam,
+      and the `OverlapReport`. `same_as` compares everything byte for byte.
+  - **Formulas** (`tri_metrics.cc`):
+    - The frame is TriFrame's, in the chart's scaled frame. J = [[a, b], [c, d]] with
+      a = du₁/x₁, c = dv₁/x₁, b = (du₂x₁ − du₁x₂)/(x₁y₂), d = (dv₂x₁ − dv₁x₂)/(x₁y₂).
+      Then σ₁ = Q + R and σ₂ = det J/σ₁, as planned, with Q and R scaled by a power of
+      two against overflow. Both are scaled to world units by 2^scale_log2, exactly.
+    - **2 A_uv:** the sign is `orient2d` on the floats. The magnitude is the exact
+      expansion of the six float products (each exact in double), summed once. So
+      det J = 2A_uv/(x₁y₂) is accurate on UV triangles of any thinness.
+    - **The metrics** (`Metric`): `Angle` log₂(σ₁/|σ₂|); `Mips` σ₁/|σ₂| + |σ₂|/σ₁;
+      `AngleError`; `Area` log₂(σ₁|σ₂|); `LogSigma` max(|log₂σ₁|, |log₂|σ₂||);
+      `StretchL2` √((σ₁⁻² + σ₂⁻²)/2), computed as √((1 + (|σ₂|/σ₁)²)/2)/|σ₂|;
+      `StretchLinf` 1/|σ₂|; `Arap`; and `SymDirichlet`. Logs are `detmath::log` times
+      1/ln 2. A quotient or product that would overflow is taken as a difference or
+      sum of logs instead.
+    - `Mips` and `LogSigma` are additions. `LogSigma` is what §8.2's `Exact(tol)`
+      bounds.
+    - **ARAP uses the signed σ₂:** (σ₁ − 1)² + (σ₂ − 1)². A rotation can't undo a
+      reflection, so a flip costs.
+    - **Angle error:** θ = atan2(|2A|, dot) at each corner (`detmath::atan2`), using
+      the accurate |2A_uv| in UV and the frame in 3-D. The triangle's value is the
+      worst corner. A UV edge of zero length makes it missing (`BadCorner`).
+    - **`Area` is aggregated as its magnitude.** The per-triangle value stays signed
+      for the diverging colour map.
+  - **Flags and missing values:**
+    - `Unset` and `Fault` (a corner): no values.
+    - `Degenerate3d`: the frame has zero area, so J is undefined. There are no values,
+      but A_uv and the flip flag are still measured.
+    - `NonFinite`: J overflows (no values), or one value overflows (that value only).
+    - `ZeroUv`: the metrics that divide by σ₂ have no value. §5.1 listed angle,
+      stretch and symmetric Dirichlet; `Area` and `LogSigma` take log σ₂, so they are
+      missing too. `Arap` and `AngleError` stay.
+    - `NearZeroUv` uses the mean |A_uv| over the chart's triangles with set UVs.
+    - `NoNorm` marks a normalized chart whose Σ|A_uv| (or A_3d) is 0, as in K7.
+    - Nothing is ever NaN or infinite: every output is checked in the tests.
+  - **Normalization:**
+    - λ = √(A_3d/Σ|A_uv|) uses the 3-D area of the triangles with set UVs only.
+    - `Default` is raw for a chart with two or more pinned UV vertices
+      (`pins_hard + pins_soft`), and normalized otherwise. §4.6's "pins that don't
+      coincide" is the solver's rule; the metrics just count.
+    - Values carry λ; σ₁ and σ₂ stay raw.
+  - **Aggregates:**
+    - Weights are A_3d. Each metric's values are sorted by (value, triangle). p50,
+      p95 and p99 are the first values whose cumulative weight reaches the fraction.
+      The mean, the "above" fractions and Sander's global L² are sums over fixed
+      chunks of 4096 in that order.
+    - Thresholds are per metric, three each. `default_thresholds()` is provisional
+      until phase 2.
+  - **Overlaps** (`overlap.h`), which §5 left open:
+    - **Cross:** proper crossings only.
+    - **Touch:** an endpoint on the other segment, two UV vertices at one point, or a
+      collinear overlap. Two neighbours in a loop, which share a UV vertex, touch only
+      if they fold back over each other.
+    - **Touches count against injectivity,** but separately from crossings. A chart
+      is `injective` if it has no flipped, zero-UV, unset, faulty or non-finite
+      triangle and no crossing or touching segment pair. **The owner confirmed (2026-12-03)
+      that touches between charts also count against injectivity:** packed UVs that
+      touch bleed when textured.
+    - **Contain:** between charts, a chart wholly inside another is found by an exact
+      even-odd test of one of its vertices. Boundary tests alone miss it.
+    - Candidate pairs come from a uniform grid, each pair tested once in the first
+      cell the two boxes share. Cells run in fixed chunks, and the hits are sorted.
+    - `between_charts` is on by default, because stored UVs are the packed result. A
+      caller holding charts still in their solved frames turns it off.
+  - **Seams:** an edge with exactly two coedges in scope whose sides map to different
+    UV vertices at either end. That is mode-independent, so it covers island borders
+    and slits too. The value is |log₂(L₀/L₁)|. `ZeroLength` and `NotSet` are flags.
+  - **Packing (§5.2):** each chart has a texel density, √(Σ|A_uv|/A_3d) in UV units
+    per world unit. The layout has its area-weighted mean and coefficient of
+    variation. Occupancy and the smallest gap in texels need pages and conservative
+    coverage, so they wait for W4's rasterizer and W16's pages.
+  - **Reference (§5.2):** `compare_to_reference(cs, uv, ref, out)` takes the reference
+    one per UV vertex of the same chart set (`gather_uvs` from its layout; the
+    mismatch count tells whether it has one island per chart). It reports the closed
+    complex-number Procrustes fit (no reflection), the RMS relative to the
+    reference's box diagonal, and the fit's scale.
+  - **Determinism:** P1's Strict rules hold. There is no `Relaxed` path in the
+    metrics, because fixed chunks cost nothing measurable here.
+    - Per-triangle passes run over fixed chunks of 4096 triangles, and per-chart
+      passes over chunks of 16 charts.
+    - A sum takes `parallel_reduce` above 8 chunks. Below that it runs on the calling
+      thread with the same chunks and fold, so per-chart passes spawn no nested work.
+    - Tested: `same_as` at 1, 2, 3, 8 and 16 bands, on 7200 triangles in many charts
+      and on one chart of 33 800 triangles.
+  - **§5.3 probes, what exists now:**
+    - **Invariance:** `tests/support/uv_probe.h` holds the transforms. They are the
+      power-of-two scale, axis permutations with sign changes, translations, and
+      permuted positions, polygons and loop heads. Layouts move with their corners.
+    - The metrics pass them. Under a power-of-two scale every normalized value is
+      bit-identical and the raw σ scales exactly. Under the others the aggregates
+      agree to rounding. These probes use triangle faces: a quad's diagonal can change
+      with the axes (`docs/debugging.md`).
+    - **Speed and work:** `StageProbe` (`probe.h`) samples wall time and allocator
+      bytes at stage boundaries, with −1 under `NO_DEBUG_ALLOC`.
+    - **Not yet possible:**
+      - comparing UVs up to the applied similarity, and the sensitivity probe, which
+        need a solver (W10 onward);
+      - bit-identical attribute pages, which need the write path (W17);
+      - iterations, energies and factorization nonzeros, which come from the solver's
+        report (W9 onward).
+
+## W4
+
+`uv/debug/`.
+
+- **Built 2026-12-03 on branch `uv-w4`** (`uv/debug/image.h`, `raster.h`,
+  `colormap.h`, `views.h`, in a library of their own, `ubertopo_uv_debug`, so the core
+  doesn't carry them; tests `test_uv_debug_raster` and `test_uv_debug_views`). What the
+  code settled where §6 was silent:
+  - **API (for uvlab, W6):** `render(in, opt, image)` returns `Ok` or an error code
+    (`NoChartSet`, `BadUvCount`, `NoMetrics`, `BadSize`, `BadRect`).
+    - `RenderInput` holds the `ChartSet`, one `float2` per UV vertex, and optionally
+      the `MetricsReport`, the complex (for the seam overlay) and added cuts.
+    - `ViewOptions` holds the view, the metric, the size, the supersampling (1, 2 or 4
+      samples per axis), the UV rectangle (`fit_rect` by default, or `udim_rect`),
+      the legend height, an optional custom range and the overlays.
+    - The output is an RGBA8 `Image`. `Image::hash()` gives the golden value, and
+      `write_png` writes it through `io/png.h`.
+  - **Fixed point:** a UV maps to a grid cell coordinate with 8 fractional bits,
+    `floor((u - u0) * w * 256 / (u1 - u0) + 0.5)`, in IEEE double. That is the only
+    floating point on the fill path. Coordinates are clamped to ±2^28 (2^20 cells), so
+    every edge-function product fits in int64. A vertex beyond the clamp moves, and
+    its triangle is drawn clamped.
+  - **Fill rule:**
+    - A triangle covers a cell if its centre is inside, by exact int64 edge
+      functions.
+    - A centre on an edge belongs to the triangle only for a top or left edge (D3D's
+      top-left rule, after winding the triangle positive).
+    - A triangle with zero area in fixed point covers nothing.
+    - Triangles draw in order. A cell keeps the last triangle and a count of all of
+      them, so a count above one is a real overlap, because shared edges are covered
+      once.
+    - Bands of 16 rows are binned up front and run in parallel, each in triangle
+      order.
+    - "4× supersampling" is 2×2 samples per pixel on an ordered grid, averaged in
+      integers. 4×4 is also accepted.
+  - **Lines:** §6.1's Wu algorithm, in integers.
+    - The line steps through the pixel centres along its major axis. The minor
+      coordinate is computed exactly at each step, and the two straddling pixels
+      get 256 − f and f.
+    - There is no endpoint weighting, so a segment shorter than a pixel draws the
+      pixel at its midpoint.
+    - Dashes count whole pixels along the major axis. Lines are one pixel wide.
+  - **Points** (pins) are 5×5 squares with a black border.
+  - **Colour maps:**
+    - Viridis is matplotlib's 256-entry table (CC0).
+    - Cool–warm is matplotlib's `coolwarm`, which is Moreland's 33 control points,
+      interpolated to 256 entries.
+    - Both are rounded to 8 bits and embedded as tables. A value takes entry
+      `floor(255 t + 0.5)`.
+    - The fixed ranges are in `metric_range` and are provisional until phase 2:
+      - Angle [0, 2];
+      - Mips [2, 6];
+      - AngleError [0, 0.5] rad;
+      - Area [−2, 2], diverging;
+      - LogSigma [0, 2];
+      - StretchL2 [1, 4];
+      - StretchLinf [1, 8];
+      - Arap [0, 1];
+      - SymDirichlet [4, 12].
+  - **The legend strip** sits below a metric view. It is the colour bar between two
+    marker squares, and a marker is filled with its end colour when some value was
+    clamped at that end. There is no text, as §6.1 says.
+    - Rounding noise counts: an isometric chart's StretchL2 values of 1 − 1 ulp fill
+      the low marker.
+  - **Reserved colours, beyond §6.2:**
+    - A missing value (its `valid` bit clear) is grey diagonal hatching, which no
+      colour map contains.
+    - In the metric and flags views, flipped and zero-UV triangles are drawn after the
+      rest, so nothing hides them.
+    - A zero-UV triangle has no area, so it is also outlined in black.
+    - A triangle with an unset or faulty corner has no position and isn't drawn.
+  - **Views:**
+    - **Metric:** one per `Metric`.
+    - **Charts:** a palette of 12 colours by chart id.
+    - **Flags:** the most severe flag of each triangle.
+    - **Overlap:** the coverage count, which needs no metrics.
+    - **Checker.** §6.3 says "a checkerboard in UV space". Drawn in UV space, a UV
+      checker would look the same for every map, so the view instead pulls a 3-D
+      checker (cubes of the world grid) back through the map. The checks are square
+      where the map is isometric on an axis-aligned plane, and stretch or shear where
+      it distorts. A case has the same surface pattern under every method, so the
+      images differ only by the map. Flipped triangles get magenta checks.
+    - **The page atlas** is the charts view on a `udim_rect` with the tile overlay.
+      No page attribute is read yet (W16).
+  - **Overlays,** drawn in this order:
+    - tile borders;
+    - boundaries;
+    - seams, coloured from green through yellow to orange-red as |log₂ ratio| goes
+      from 0 to 1, and black if flagged;
+    - dashed cuts, which the caller passes until W14 makes them;
+    - zero-UV outlines;
+    - overlap hits, and the boundaries of `Contain` pairs, in red;
+    - pins: hard pins yellow, soft pins orange.
+  - **Determinism:** tested by identical hashes at 1, 2, 3, 8 and 16 bands for every
+    view. The goldens use cases built from exact inputs, an octagonal prism and a
+    warped two-chart grid, so they don't depend on libm.
+  - **Not built:**
+    - 3-D views: §6.3 makes them tooling, through W6's Blender export.
+    - Occupancy and the smallest gap in texels (§5.2). They need W16's pages and a
+      conservative coverage rule; the fill here covers centres only.
+  - **Decided by the owner (2026-12-03):**
+    - The 3-D world-grid checker seen through the map is the checker view.
+    - The metric ranges, and how sensitive the clamp markers are to rounding at the
+      range ends, are revisited in phase 2 (W8).
+
+## W5
+
+Case generators.
+
+- **Built 2026-12-03 on branch `uv-w5`** (`tests/gen/uv_cases/`: `registry.h`, `.cc`,
+  `shapes.h`, `.cc`, and six files of generators, `cases_gn.cc`, `cases_t.cc`,
+  `cases_f.cc`, `cases_sd.cc`, `cases_pc.cc` and `cases_kz.cc`, built as the static
+  library `ut_uv_cases`; test `test_uv_cases`, and `test_uv_cases_long`, labelled long,
+  for the heavy points). What the code settled where §7 was silent, and where it changed
+  §7:
+  - **Registry API:**
+    - A `CaseDef` holds the id, the group, a title, up to three named parameters and a
+      sweep of `Point`s, the coordinate types it is meant for, Blender's applicability
+      with a reason (P4), a status with a note, a `seeded` flag and the generator.
+    - A point marked `heavy` runs only in the long sweep.
+    - The generator fills a `CaseOut`: the `UvTestMesh`, the coordinate types this point
+      applies to (it may narrow the case's, never widen them), the frame for Lattice
+      builds, and the expectations.
+    - `all_cases()`, `find_case(id)`, `enumerate(Sweep)` (each case × point × seed),
+      `generate(run, out)`, `label(run)` and `mesh_hash(mesh)`.
+    - Seeded cases run with seeds 1 and 2.
+  - **Statuses:** every case of §7.2 is generated, so none is `Deferred`. Two are
+    `Partial`:
+    - **C4:** the meshes for automatic charting (W15). The massing model is a voxel union
+      (a block with a tower), not `tests/gen/buildings.h`, whose rooms emit to
+      `topo::Builder` and not to a `UvTestMesh`.
+    - **C6:** the starting mesh only. The unwrap needs a solver (W10) and the write path
+      (W17), and the edits are a test procedure rather than a mesh.
+  - **No `expect` entry in the registry,** although §7.1 asked for one. §8.3 puts phase
+    2's table in `tests/gen/uv_cases/expect.h`, so W8 keys that table by case id and the
+    registry stays as it is.
+  - **What a case expects, and the W5 test checks in every type the point applies to:**
+    - the builder accepts the mesh (`CaseOut::builds`; true for every case, as §7.1
+      says);
+    - the faces with no T(f) are exactly the case's NoTess faces, each with its
+      `TessStatus`, and every other face is `Ok`;
+    - per `ChartExpect` (a layout, a mode and the options): the chart count, the excluded
+      faces (exactly, with their codes), forced seams, UV issues, and the class, χ, b, g
+      and pin counts of the charts named by a polygon in them, or of every chart.
+      `check_chart_set`'s invariants run on chart sets of up to 20 000 triangles, because
+      that check is quadratic in a chart's size;
+    - `nondelaunay`, the interior T(f) edges that fail the 3-D Delaunay test, for F3;
+    - generating again gives the same bytes, and each case's hash over its default sweep
+      equals a golden. Generators are single-threaded, so there is no thread count to
+      vary.
+  - **Coordinate types:** §7.1 asked for every case in double and a marked subset in
+    Lattice. Almost every case builds in double, float and Lattice. The generators put
+    thin features at the origin, so a float holds 10⁻¹² there as well as a double does.
+    A point narrows its types where:
+    - a feature is below the lattice quantum: G1, G3 and G4 under 10⁻², G2 under 10⁻³,
+      D2 under 10⁻²;
+    - a float can't hold the positions: N1 at 2²⁰ and 2²⁴, D2 under 10⁻²;
+    - only a double holds them exactly: G6;
+    - no lattice range is wide enough: N3 spans 2⁻²⁰ to 2¹⁰.
+
+    N1 builds in Lattice with the frame's origin at the translation, and N2 with the
+    quantum scaled with the chart (2⁻¹³⁺ᵏ).
+  - **Blender:** n/a as P4 lists it (N1–N3, G3, G4; the face-with-holes variants of T3
+    and T8; F6), and also for T12 (no `Virtual` or `Aperture` faces), F2 and C5 (Blender
+    triangulates crossing loops its own way, while the case is D2's exclusion) and C6
+    (the edits run in our editor).
+  - **How the catalogue was read:**
+    - **G1 and G4** are one family. G1 is the asymmetric near-collinear triangle,
+      parameterised by its apex height; G4 is the symmetric cap, parameterised by its
+      angle, with h = (L/2) tan(ε/2) through detmath.
+    - **G2** is a ring of eight cells broken by a gap d, so two pairs of vertices are d
+      apart and share no edge.
+    - **N4's tile t** is UDIM 1001 + t, so tile 99 is (9, 9), UDIM 1100.
+    - **T2** sweeps 0, 1 and 2 seam loops: a handle, an annulus, a disk.
+    - **T3** has both forms: cells left out of a grid, and one face with h hole loops.
+      P4 lists T3 as n/a only because of the second.
+    - **T11's wall** has three faces on each of its four edges, so they are forced seams
+      and the wall is a chart of its own. Charts per side remain OI-UV-7.
+    - **F2** has six forms: a pentagram; a loop touching itself (a vertex on one of its
+      own edges); a hole touching the outer loop; a hole crossing it; two holes crossing;
+      two vertices of one loop at the same point.
+      - All six end as `NotProjectable`. No other reason can occur in a built case: the
+        builder refuses `HoleOrientation`, `NoAxis` and `BadLoops` faces (W1's note), and
+        a projected face always has its CDT.
+    - **F3** uses rhombi with sides (1, ±q) on the plane z = a x. Projecting along z
+      shortens x by √(1 + a²), and q lies between 1 and that factor. So T(f) takes the
+      projection's Delaunay diagonal, which fails the 3-D test on every quad. A
+      parameter moves the plane's normal to each axis. Every value is dyadic, so the
+      plane is exact in every type.
+    - **S3 "without the apex"** is a frustum cut along a ruling.
+    - **D6's cusp** is z = h√ρ about a pole, with rings down to ρ = 2⁻⁸.
+    - **The K cases' packing settings** (density, page size, resolution, padding) are
+      parameters for W16 to read. The meshes don't depend on them.
+    - **C3** is a torus with a patch cut out (genus 1, one boundary), and a genus-2 voxel
+      slab with and without a seam around one hole's rim.
+    - **Z1's sphere** has radius 64 m, so the cells by its poles stay above the lattice
+      quantum at 10⁶ triangles.
+  - **Measured (clang-cl Release):**
+    - The default sweep is 200 runs and 569 builds, in 1.4 s.
+    - The long sweep is 8 runs and 24 builds (D5 at 1000 turns, Z1 at 10⁵ and 10⁶,
+      Z2 at 10⁵), in 20 s.
+    - For §4.9's inline sizes (W3a's open item), the test prints two distributions over
+      the default sweep. They count the `UvTestMesh`, not T(f).
+      - Corners per polygon: p50 3, p90 4, p99 8, max 1000 (F5).
+      - Corners per position, the fan at a vertex: p50 4, p90 6, p99 8, max 10 000 (G5's
+        centre).
+  - **Not built:** the optional dumps through `UBERTOPO_UV_DEBUG_DIR`. Most cases carry
+    no UVs, so there is nothing to draw before W6's planar baseline.
+  - **Open questions for the owner:**
+    - Is a voxel massing model good enough for C4, or should `buildings.h` learn to emit
+      to a `UvTestMesh`?
+    - Should Lattice cases use a finer quantum, so that G1–G4 reach 10⁻¹²? With the
+      default frame they stop at 10⁻² (10⁻³ for G2).
+
+## W6
+
+`uvlab` and the baselines.
+
+- **Built 2026-12-03 on branch `uv-w6`.** How to run it is in `docs/uvlab.md`.
+  - **Code:**
+    - `uv/param/method.h`, `.cc`: the method interface (`Method`, `MethodTraits`,
+      `MethodInput`, `MethodOutput`, `run_method`).
+    - `uv/param/baseline.h`, `.cc`: `reference` and `planar`.
+    - `uv/debug/deflate.h`, `.cc`: compressed PNGs (fixed Huffman), since litestl's
+      writer stores deflate blocks uncompressed.
+    - `tests/uvlab/`: the runner, as the library `ut_uvlab_lib` and the executable
+      `ut_uvlab`. It is a directory rather than §6.4's single `tests/uvlab.cc`.
+    - `tests/support/json.h`: a small JSON reader and writer.
+    - `tests/support/blend_mesh.h`: the OI-UV-1 reader.
+    - `tools/uv/blend_convert.mjs`: converts the corpus with blendex.
+  - **Tests:** `test_uvlab_methods`, `test_uvlab_output` (byte-identical reruns, PNGs
+    decoded), `test_uv_json`, `test_blend_mesh` (skipped without
+    `UBERTOPO_BLEND_DIR`), and a stacked-charts case in `test_uv_overlap`.
+  - **Changed in W3's overlap test.** `OverlapOptions::max_hits_per_chunk` (8192)
+    bounds the hits. A layout that stacks thousands of quads on one tile (Ace's
+    `ArmSymbolMap`) made the hits grow quadratically and ran out of memory. When the cap
+    is reached:
+    - `OverlapReport::truncated_chunks` and `LayoutMetrics::overlap_truncated` are
+      set;
+    - the counts are lower bounds;
+    - containment isn't tested.
+
+    `LayoutMetrics` also gained `segment_hits`.
+  - **The phase-1 report.** Every generated case, default sweep, double, both
+    baselines: 200 rows and 400 runs in 29 s, with no errors.
+    - `reference`: 176 of the 200 runs are "no input", because most generated cases
+      carry no UVs.
+      - P: 4 runs flip and 5 overlap, as the cases intend. P4 is mirrored (32 of 32
+        triangles flipped), P1/P3/P6 carry folded or conflicting UVs, and P7 has unset
+        corners (4 of 5 charts refused). Since the mirrored-chart decision below, P4
+        has 0 flips and 1 mirrored chart, and is no longer marked red.
+      - K7 stacks its input on a line (overlaps).
+    - `planar`:
+      - **Exact** on every S1, F1 and P2 run: angle and area p95 are 0 to 10⁻⁷, L2
+        stretch is 1.
+      - **Refuses** 19 runs whose seam chart is closed or balanced ("area-weighted
+        normal vanishes"): T1 (2), T2 (3), T7 (2), S2 (2), C2, C3 (2), C4 (5), Z1 (2).
+      - **Folds** where a chart turns away from its normal: D2 flips 50–70 %, C2 and C3
+        about half, T6.
+      - **Self-overlaps** without flips on S3 (a cut frustum) and D5 (the coil: 168 790
+        touching pairs at 100 turns).
+      - **G2** (slivers of 10⁻⁸ to 10⁻¹²) touches itself: the sliver collapses in
+        float.
+  - **The .blend report:** 7 meshes, 12 layouts, all three coordinate types, 72 runs in
+    12 s, with no errors.
+    - `reference` is injective on Nami's `UVTex` and HHHead.
+    - Toon's `UVMap` has two islands mirrored as a whole (2095 of 5422 triangles
+      flipped). Since the mirrored-chart decision below: 4 mirrored charts and 44 flipped
+      triangles (46 in Lattice).
+    - Toon's `ContourUVS`/`TintUVS` and Ace's `ArmSymbolMap` stack thousands of
+      islands on a few tiles (truncated overlap counts).
+    - `planar` flips on every mesh, as expected for curved charts.
+  - **Not built:**
+    - 3-D views and the Blender export (W7);
+    - the expected column (W8);
+    - packing, so planar's charts all sit at the origin (W16).
+  - **Decided by the owner (2026-12-03):**
+    - **Mirrored islands are counted on their own, not as flips.**
+      - A chart is *mirrored* when its UV orientation is reversed as a whole, which is
+        usually a deliberate choice.
+      - A triangle counts as flipped only when its orientation disagrees with its
+        chart's.
+      - Mirrored charts are reported per layout as a separate count.
+    - **The builder reports a face with two corners at one position as
+      `DegenerateLoop`,** not as `InternalError` on the edge. The reader then stops
+      dropping such faces itself.
+    - **The overlap cap stays at 8192 hits per chunk** for now.
+  - **Built 2026-12-03 on branch `uv-w6-fixes`** (the two decisions above):
+    - **Mirrored charts** (`uv/metrics/metrics.h`):
+      - **The rule** (`mirrored_rule`): S is the sum of the signed A_uv of the chart's
+        judge triangles with set UVs, and A the sum of their |A_uv|. The chart is
+        mirrored when S < −2⁻²⁰ A (`kMirrorMargin`).
+      - S is the area the chart's boundary winds, because interior edges cancel. A few
+        folds don't change its sign, so a chart is mirrored only when more of its UV
+        area runs reversed than forward.
+      - The margin only absorbs rounding. A chart with |S| ≤ 2⁻²⁰ A (folded about half
+        over itself), or with A = 0, isn't mirrored, and its reversed triangles count as
+        flipped.
+      - Both sums are fixed-chunk sums in triangle order, so the answer doesn't depend
+        on the thread count.
+      - `Flipped` now means "against the chart": A_uv < 0 in a chart that isn't
+        mirrored, A_uv > 0 in one that is. `measure_triangle` still flags A_uv < 0, as
+        the triangle on its own. `ZeroUv` is unchanged.
+      - In a mirrored chart the metric values take σ₂ with the chart's sign, so `Arap`
+        doesn't charge the reflection. `TriMetrics::sigma2` and `area_uv` stay raw.
+      - Injectivity is unchanged in form (no flips, nothing zero or unset, no crossing
+        or touching boundary), so a mirrored chart without folds is injective.
+      - Reported as `ChartMetrics::mirrored` and `area_uv_signed`, and
+        `LayoutMetrics::charts_mirrored`. `mirrored_charts(cs, uv, out)` applies the same
+        rule to the same sums without a `MetricsReport`. `find_overlaps` never looked at
+        orientation, so it is unchanged.
+      - **Rendering:** a mirrored chart's triangles are magenta only where they are
+        flipped against it. The Charts and Flags views outline its boundary loops in
+        solid teal (0, 160, 160), drawn right after the boundaries (overlay
+        `Overlays::mirrored`, on by default). No other overlay uses teal. The outline
+        is solid because dashes read as a cut. The Checker view's magenta follows the
+        same rule, from the metrics if given, else from `mirrored_charts`.
+      - **Goldens:** no existing golden changed, because neither fixture has a mirrored
+        chart. A third fixture, "mirrored" ("warped" with u negated), adds 15 goldens
+        for every view.
+      - **uvlab:** the console line, `index.html` (the flipped cell and a summary
+        column), `report.html` (status line, a chart column, the legend) and both JSON
+        files report mirrored charts.
+      - **Tests:**
+        - `test_uv_metrics`: the reflection is mirrored, with 0 flips, and injective;
+          a few flips inside a positive chart count; the same chart mirrored is
+          mirrored, and the same triangles count as flipped; two triangles whose signed
+          areas cancel exactly make a chart that isn't mirrored.
+        - `test_uv_metrics_probe`: the noisy grid mirrored, the same at 1, 2, 3, 8 and
+          16 bands. Mirror symmetry: u → −u flips every chart's `mirrored` flag and
+          leaves every flag and value the same, bit for bit.
+        - `test_uv_debug_views`: the outline, magenta only for flips, and the same
+          Charts and Checker images with and without metrics.
+      - **W5:** `test_uv_cases` builds and charts but measures nothing, so no case
+        expectation encoded the old meaning. In uvlab's default sweep, P4 is now
+        "mirrored 1" with no flips. P7 is unchanged. No other generated run has a
+        mirrored chart: `planar` can't make one, because its projected signed area is
+        the length of the chart's area vector.
+    - **`DegenerateLoop` for coincident corners** (`topo/builder.*`):
+      - **The trigger:** two consecutive corners of a loop at one position: distinct
+        vertices whose coordinates are exactly equal (`lex_compare` = 0), so the edge
+        between them has zero length. It is checked after the combinatorial checks
+        and before `classify_face`, and reported as `DegenerateLoop`, keyed by the face
+        (each face that uses such an edge).
+      - Equal positions that aren't consecutive (W5's F2 kind 5) are still accepted,
+        and FaceTess refuses them (`NotProjectable`). The builder has no tolerance, so
+        close positions (W5's G2) build as before. Under `weld_equal_positions` such
+        vertices weld, and the loop is a `RepeatedVertexInLoop`, as before.
+      - `build_code_keys_face(c)` says which codes key a face.
+      - The editor's `classify_face` is unchanged.
+      - The .blend reader no longer drops faces with coincident corners
+        (`ReadReport::coincident_faces` is gone). `build_blend_complex` drops only on
+        face-keyed codes, and any other error ends the build, so an edge row is never
+        read as a polygon index.
+      - **Nami:** before, the reader dropped 8 faces and the builder 4 (`NotProjectable`).
+        Now the reader drops none and the builder 12 (8 `DegenerateLoop`, 4
+        `NotProjectable`). The same 34 faces are built, in double and float. MakeHuman
+        (2) and Toon (4) move from the reader to `DegenerateLoop` the same way.
+
+## W7
+
+Blender comparison runs.
+
+- **Built 2026-12-03 on branch `uv-w7`.** How to regenerate is in `docs/uvlab.md`.
+  - **Code:**
+    - `tests/uvlab/blender.h`, `.cc`: the export (`ut_uvlab --export-blender=DIR`),
+      the results reader, and the methods `blender-abf`, `blender-conformal` and
+      `blender-minstretch`. The formats are in the header.
+    - `tools/uv/blender_compare.py`: the script, run in headless Blender.
+    - `tools/uv/blender_compare.mjs`: one command for export, Blender and results.
+    - uvlab: `RunInput::layout`, so a Blender run reads its imported layout; the case
+      loader is shared with the export.
+  - **How the import works.** Each layout L gains a layout `L@blender-abf` (and so on)
+    with Blender's per-corner UVs and L's pins and seams, before the mesh is built. The
+    method then reads it like `reference`: per island, bit for bit, packed. Corners
+    need no map: polygon p is Blender's polygon p, and Blender's loop i is our corner
+    i.
+  - **Settings,** fixed for every case and stored with the results: Blender 5.3's
+    defaults (`fill_holes=False`, `margin=0.001` scaled, `no_flip=False`,
+    `iterations=10`, no weights, re-packed), except `correct_aspect=False`. Pins are
+    set per corner through `MeshUVLoopLayer.pin_ensure()`; each method starts from the
+    input UVs.
+  - **Stored data:** `source/ubertopo/tests/data/uv/blender/`, 2.8 MB, Blender 5.3.0
+    (02f0899d78e3). Of the 200 default-sweep points, 153 are ok, 41 n/a (P4) and 6
+    skipped for size (over 16 384 corners: K1-p1, Z2-p1 ×2, G5-p3, Z1-p1, Z1-p5).
+    Two runs give the same bytes. The .blend meshes' results are in
+    `C:/dev/uv-blend-meshes/blender/`, local only (OI-UV-1).
+  - **Checks.** Every exported mesh's input UVs read back from Blender bit for bit.
+    Blender changed no topology, and `Mesh.validate()` would change none of the meshes.
+  - **Tests:** `test_uvlab_blender` (the import round trip, bit for bit; the stored
+    data against the sweep, including the pins' corner order; no data). It doesn't
+    need Blender.
+  - **The comparison** (generated cases, double; "flips" and "overlaps" count runs;
+    the angle and area columns are the median and max over measured runs of the
+    area-weighted p95):
+
+    | Group | Method | Measured / not | Flips | Overlaps | Angle p95 | Area p95 |
+    |---|---|---|---|---|---|---|
+    | S | planar | 17 / 2 refused | 0 | 2 | 0 / 1.18 | 0 / 2.5e-7 |
+    | S | blender-abf | 19 / 0 | 0 | 0 | 8.8e-7 / 2.7e-6 | 1.4e-6 / 6 |
+    | S | blender-conformal | 19 / 0 | 0 | 0 | 9.7e-7 / 2.7e-6 | 1.6e-6 / 6 |
+    | S | blender-minstretch | 19 / 0 | 0 | 0 | 0.0019 / 4.15 | 0.0016 / 8.35 |
+    | D | planar | 20 / 0 | 4 | 2 | 1.9 / 9 | 0.86 / 3.96 |
+    | D | blender-abf | 20 / 0 | 6 | 2 | 0.34 / 9.4 | 0.85 / 6.43 |
+    | D | blender-conformal | 20 / 0 | 8 | 2 | 0.36 / 9.73 | 1.04 / 6.43 |
+    | D | blender-minstretch | 20 / 0 | 3 | 0 | 2.06 / 12.8 | 0.63 / 4.4 |
+    | G | blender-abf / conformal / minstretch | 18 / 15 | 0 / 2 / 0 | 3 / 3 / 0 | 1.6e-6, 1.6e-6, 0.038 (median) | |
+    | T | blender-abf / conformal / minstretch | 25 / 5 | 4 / 6 / 4 | 5 / 5 / 2 | 6.7e-7, 5.8e-7, 0.0015 (median) | |
+    | F | blender-abf / conformal / minstretch | 21 / 8 | 3 / 3 / 4 | 1 / 1 / 1 | 9.8e-7, 1.1e-6, 0.0013 (median) | |
+    | P | blender-abf / conformal / minstretch | 14 / 0 | 1 / 1 / 4 | 4 / 5 / 5 | 4.4e-7, 6.9e-7, 0.048 (median) | |
+    | C | blender-abf / conformal / minstretch | 15 / 3 | 4 / 4 / 3 | 2 / 2 / 0 | 8.6e-7, 1.0e-6, 1.5e-6 (median) | |
+    | K | blender-abf / conformal / minstretch | 14 / 1 | 0 | 0 | 1.2e-6, 1.1e-6, 0.013 (median) | |
+    | Z | blender-abf / conformal / minstretch | 4 / 4 | 0 | 0 | 2.8e-6, 2.8e-6, 0.0024 (median) | |
+
+    - **Developable (S):** Angle Based and Conformal are exact to float precision (angle
+      p95 ≤ 2.7·10⁻⁶). The area p95 of 6 is S5's pinned chart, which keeps its pinned
+      scale (metrics leave charts with two or more pins unnormalized), as `reference`
+      does.
+    - **Planar charts (S1, F1, P2):** Conformal is exact to float precision, except F1
+      kind=2 n=32 (1.9·10⁻⁴).
+    - **Minimum Stretch** at 10 iterations is not exact anywhere: about 10⁻³ on S1, and
+      up to 4.5 on F1 kind=2 n=32. With pins it mirrors P2's chart (32 of 32 flipped)
+      and leaves S5 k=2 at 4.1.
+    - **Blender fails to solve** the closed charts without seams ("Unwrap failed to
+      solve 1 of 1 island(s)"): T1, T2 seams=0, T7 base=1, C3 kind=2, C4 (5 points), for
+      every method; and, with Minimum Stretch only, P1 kind=2 and P6 targets=4, whose
+      pins it then moves. The islands keep their reset UVs, so they measure as
+      degenerate.
+    - **Pins:** Angle Based and Conformal keep every pin within an ulp; an island with
+      one pin is translated onto it, which can round by an ulp (P7, S5).
+    - The flips on mirrored P charts (P2, P4 with Minimum Stretch) will move to the
+      mirrored-chart count once that lands.
+  - **The .blend meshes** (7 meshes, 12 layouts; private report): Blender's Angle
+    Based unwrap is within 0.02 % to 0.8 % (RMS over the island's diameter, after the
+    best similarity) of the stored UVs on the main map of every mesh but Nami's
+    46-face smoke test (2.8 %): HHHead 0.0002, Dragon 0.001, Suzuku and MakeHuman
+    0.003, Ace 0.004, Toon 0.008. So the artists used
+    Blender's unwrap (most likely Angle Based, which is closer than Conformal on
+    HHHead and Dragon). Minimum Stretch is 0.02 to 0.06. The stacked layouts (Toon's
+    `ContourUVS`/`TintUVS`, Ace's `ArmSymbolMap`) don't follow the mesh's seams, so
+    Blender's islands there have nothing to do with the artist's.
+  - **Not built:** a "no worse than Blender" expectation column (W8).
