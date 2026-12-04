@@ -18,8 +18,8 @@
     work items' built notes moved verbatim to
     [2026-12-02-uv-generation-built.md](2026-12-02-uv-generation-built.md).
   - v2, after a fresh-context review of v1 (§12).
-  - Phases 1 and 2 (§1.2) are built (W0–W7, except W1b and W1c, which phase 3 schedules
-    before W17) and drafted (W8). Phase 3 (the methods,
+  - Phases 1 and 2 (§1.2) are built (W0–W7, except W1c, which phase 3 schedules
+    before W17; W1b was built on 2026-12-04) and drafted (W8). Phase 3 (the methods,
     charting and packing) is planned as architecture here (§4) and as work items in the
     phase 3 file.
   - **The owner decided P1–P7 on 2026-12-02** (§3).
@@ -1458,8 +1458,7 @@ Phase 1:
   - The overlay and flips move to W10 (W10a in v3), where the solver first needs them.
   - **Built 2026-12-02 on branch `uv-w1`.** What the code settled, the owner's decisions
     and the open questions are in the [built notes](2026-12-02-uv-generation-built.md#w1).
-- **W1b, shared-cache extras (scheduled: OI-UV-5 is decided; not built yet, a prerequisite
-  of phase 3's W17):**
+- **W1b, shared-cache extras (a prerequisite of phase 3's W17):**
   - Prerequisite: `PoolStore::ref_version()` (litestl PR #28, by ubertopo-1, which also
     bumps the gitlink).
   - `refresh(k)` with per-face keys (coedge rows included) and per-edge flattening, as
@@ -1477,6 +1476,9 @@ Phase 1:
       reuses a slot does;
     - a vertex drag on the daylit road rebuilds only the faces Spatial rebuilds today,
       within Spatial's time; the first fill is measured too.
+  - **Built 2026-12-04 on branch `uv-w1b`.** What the code settled, the measurements
+    against Spatial and the questions left for W1c are in the
+    [built notes](2026-12-02-uv-generation-built.md#w1b).
 - **W1c, one cache for its readers (OI-UV-5; not built yet, a prerequisite of phase 3's
   W17):**
   - `EditTess` in the editor, with every `EditBvh` hook (§4.3). It flushes before

@@ -1264,6 +1264,10 @@ Entry format:
   (`bench_dcc_spatial` prints these). A cache that must refill often should keep each
   edge's flattening keyed on what `flatten_edge` reads, its curve ref and `.e.range`, not
   the vertex positions, as the Spatial cache does (plan 2026-12-01-complex-spatial §2.3).
+  The end vertex positions belong in that key too, because a rounded point equal to an
+  end is dropped. `TessCache::refresh` keeps such a key per edge (W1b), and
+  `flatten_edge_points` flattens an edge without a Skeleton, so a cache can flatten
+  its edges in parallel and hand them to one with `Skeleton::set_interior`.
 
 ## A Spatial query on a block returns a null interface
 
@@ -1628,3 +1632,35 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   `test_edges` expects it). Its edges are on three faces, and on an edge of each box, so
   they are merged edges (W17b: the seam OR applies to them).
 - **Fix / technique:** expected; count it in. `test_uv_csg`'s merge test does.
+
+## Flattening a road's edges in parallel is barely faster than serially
+
+- **Symptom:** `TessCache::build` on the daylit road, with its curved edges flattened
+  through `parallel_for_chunks` (chunks of 4 edges) on 4 bands, flattened in 1.12 s
+  against 1.84 s on one band: 1.6× instead of nearly 4×.
+- **Cause:** `parallel_for` gives each band one contiguous run of chunks. A curved
+  edge's flattening costs anything from microseconds (a short drape) to milliseconds (a
+  long road edge), and the expensive edges sit together in row order, so one band got
+  most of the work while the others sat idle.
+- **Fix / technique:** when the work items' costs are this uneven and each item's result
+  depends only on the item, let every band pull the next index from an atomic counter
+  (`for_each_pulled` in `topo/tess_refresh.cc`). The result doesn't depend on the
+  schedule, so determinism holds. Flattening then took 0.50 s on 4 bands (3.6×). To find
+  such a case, time the serial phase at 1 band and at N: a speedup well below N with
+  idle cores means unbalanced bands.
+
+## A cache refreshed without row marks keeps a stale corner-to-coedge map
+
+- **Symptom:** none in the tests; found by the plan's review (§14, finding 4) and
+  confirmed by mutation in W1b. With the coedge rows left out of `TessCache::refresh`'s
+  per-face key, a face deleted and made again over the same edges kept its old
+  corner-to-coedge map, naming coedge rows that now belonged to other faces.
+- **Cause:** a key built from what T(f)'s points and triangles depend on (positions,
+  edges and senses, the edges' flattenings) misses what the entry also stores: the
+  coedge rows. A remade face reuses its face row (the lowest free one), but its coedge
+  rows can come from anywhere, for example after a `split_edge` took the freed ones.
+  dcc's Spatial key has the same gap, which is harmless there because it stores no map.
+- **Fix / technique:** a per-face key must cover everything the cached entry stores, not
+  only what its geometry depends on. `test_tess_refresh`'s `test_remade` builds the case:
+  kill the face, split an edge elsewhere, make the face again, and check that the
+  positions match but the coedge rows don't.

@@ -1225,3 +1225,126 @@ rules from `add_propagation_rules` do the rest.
     there are both cut edges) is taken as inside: unset;
   - in a repair round, read_rounded keeps one source edge per point pair. The other
     edges of points that merged are lost to `also`.
+
+## W1b
+
+The shared cache's extras (plan §4.3 "Changes without an editor", `changed_since`).
+**Built 2026-12-04 on branch `uv-w1b`.**
+
+- **Files:** `topo/tess_cache.h`, `.cc`; `topo/tess_refresh.cc` (new: `refresh`, its
+  keys, the parallel flattening); `topo/face_skeleton.h` (`flatten_edge_points`,
+  `Skeleton::set_interior`). Tests: `test_tess_refresh` (new), refresh in
+  `test_tess_cache_road`, and `dcc/test_dcc_tess_refresh` (new, labelled long) against
+  dcc's Spatial. The fixtures shared with `test_tess_cache` moved to
+  `tests/support/tess_cache_fixtures.h`.
+- **API added to `TessCache`:**
+  - `refresh(k)` → `TessRefresh` (`full`, `dropped`, `compacted`, `rebuilt`, `changed`,
+    `flattened`);
+  - `changed_since(g)` → `TessChanges` (`all`, `changed`, `added`, `deleted`,
+    `generation`);
+  - `drop()`; `born(f)`;
+  - `TessFace::box_min`, `box_max` and `normal`.
+- **The per-face key** is the surface ref, `face_proj_axis`, the gathered stored loop
+  points (one per coedge, bit for bit) and offsets, whether the loop walk closed, and per
+  coedge its row, `edge << 1 | sense`, and its edge's flattening generation. It is taken
+  with `FacePoints::gather(k, f)`, which flattens nothing.
+  - The keys of every row are rebuilt on each refresh into flat arrays and compared with
+    the last ones; that costs well under 1 ms on the daylit road.
+  - A face whose key changed is triangulated again and then compared with its entry as
+    `update` does, so `changed` lists only real changes.
+- **The per-edge flattening cache** keeps each edge's points from `flatten_edge_points`,
+  keyed on the curve ref, `.e.range` (bit for bit) and, for a curved edge, its end
+  positions. A changed key gets a new generation at once; the edge is flattened again
+  only when a face that is rebuilt reads it, so wires aren't flattened.
+  - The flattenings are handed to a fresh `Skeleton` with `set_interior`, so T(f) comes
+    out bit for bit as `build()` makes it. Ids differ, but no entry stores ids.
+- **Drop rules:** the keys are dropped, and the cache built from nothing (`full`,
+  `dropped`, "all"), when `k.geom.ref_version()` or the version of `.g.skeleton_tol`
+  moves. An intern moves neither. A refresh returns at once when neither moved and the
+  refresh's own `tess_stamps` snapshot is unchanged. It keeps its own snapshot rather
+  than reading `current()`, which an `update` may have made true.
+- **Generation bookkeeping:** `TessSlot` gained `born`, the generation at which the row
+  gained its entry, so it is now 40 bytes (it was 32).
+  - `changed_since(g)` reads every slot whose generation is above g. A row with no entry
+    is `deleted`; a row born after g is `added`; any other row is `changed`.
+  - It answers "all" if the cache isn't built, if g is below `rebuilt_at()` (after a
+    build, a refresh or update that built, `drop()`, or a compaction), or if g is above
+    `generation()` (not this cache's).
+  - `drop()` moves the generation and sets `rebuilt_at()`, so "all" holds at once, not
+    only after the next build.
+- **Box and normal:** each entry starts with a 72-byte head (for double: the normal as
+  three doubles, then the box as two points). The normal is half the sum of the
+  triangles' cross products, taken about the first position. A face without triangles
+  (`NoTess`) uses its loops' Newell sum instead. The test checks the two agree to
+  rounding on every face with triangles, holes and heightfield faces included.
+- **Parallel flattening, also in `build()` and `update()`:** the curved edges of the
+  faces being built are flattened in parallel, then handed to the skeleton in a fixed
+  order. Each thread pulls the next edge from an atomic counter, because fixed bands left
+  threads idle (`docs/debugging.md`). The bytes are the same at 1, 2, 4 and 12 bands.
+  - Interior-point sampling (`Skeleton::face_points`) is still serial: about 0.17 s of
+    the first fill on the daylit road.
+- **Measured** on the daylit road (clang-cl Release, 4 bands, two other builds running;
+  three runs, low–high):
+  - `build` 720–770 ms, down from 1.66 s before W1b on the same machine (W1
+    measured 1.74 s). `FaceBvh::build`, which still flattens serially,
+    took 1.76–2.08 s. An `update` of every row with nothing changed took 0.70–1.07 s
+    (2.56 s before).
+  - **First fill:** `refresh` 670–720 ms, against 1.91–2.23 s for Spatial's refill plus
+    its T(f) at the first Face query. In the road test, `refresh` took 695–793 ms.
+  - **Drag** (best of 6 ticks, moves and undos, through the block's editor):
+    - the bench's middle vertex: 0.89–1.01 ms for `refresh`, against 1.82–1.90 ms for
+      Spatial (a 1.39–1.47 ms refill, then T(f));
+    - a terrain grid vertex: 1.14–1.26 ms, against 3.17–3.35 ms (a 2.61–2.73 ms refill).
+    - In both cases `rebuilt` is exactly the set of faces Spatial made again: 2 faces for
+      the middle vertex, 4 for the grid vertex. 3 and 4 curved edges were flattened.
+  - A refresh with nothing changed takes 3–6 µs (the stamp check).
+- **What changed from the plan:**
+  - `rebuilt` is empty when `full`.
+  - A cache that has no keys refreshes by triangulating every row and comparing. Such a
+    cache is either built by `build()` or a copy, since copies drop the keys to stay
+    O(pages). It reports exactly what changed, not "all".
+  - `update` forgets the keys of the rows it is given, so mixing it with `refresh` stays
+    correct.
+  - `added` also lists a row deleted and made again since g, so that a reader drops
+    what it held for that row. `deleted` also lists a face made and deleted since g,
+    which that reader never saw. Exact lists would need each row's history; these
+    lists are supersets that need no history.
+  - A collect or tolerance drop rebuilds everything, as §4.3 says. Comparing entries
+    after a drop would cost the same and give an exact list. That alternative is open
+    if renderers find "all" after a collect too costly.
+- **Tests:**
+  - The first refresh is bit for bit a `build()` (`same_as`), at 1, 2, 4 and 12 bands,
+    on curved and heightfield fixtures. The same holds after an edit.
+  - A vertex move triangulates and reports exactly the faces at the vertex. The face's
+    box then holds the vertex's new position.
+  - A face deleted and made again with new coedge rows is reported with its new map,
+    while its positions and loops match. The case is a box edge split that takes the
+    freed coedge rows.
+  - Two readers at different generations get exact answers against snapshots, across
+    a split edge, a deleted face, a split face whose new face takes the deleted row,
+    and an undo.
+  - Every "all" trigger at this layer answers "all": the first build, `build()`, an
+    update or refresh that builds, `drop()`, `compact()`, an update that compacts, a
+    collect or tolerance drop, and a generation from the future. An ordinary refresh,
+    an update and an undo give exact lists.
+  - A new curve interned and set doesn't drop the keys and flattens one edge. A collect
+    plus an intern that reuses the freed slot for the mirror arc (the same ref and
+    range) drops them.
+  - Moving the arc's end vertex onto its last flattening point drops that point.
+  - Three mutations were each caught: no coedge rows in the key, no end positions in
+    the edge key, and no drop on `ref_version()`.
+- **For W1c:**
+  - The editor's "all" triggers (Global marks, `rebuild_if_used`,
+    `invalidate`/`check_index_stamp`) are `EditTess`'s to wire. It calls `build()` or
+    `drop()`, which this work item tests.
+  - `update` has no `given_above` threshold for switching to a full build. W1c decides
+    whether `EditTess` needs one now that `update` flattens in parallel.
+  - `changed_since` is O(rows()). A per-slot-page maximum generation would let it skip
+    unchanged pages, if a reader needs that.
+  - A generation means something only for the cache that gave it, and for that
+    cache's copies. A reader that switches to another cache instance must start from
+    0. Only generations above the current one are caught.
+  - `TessOverlay::face` returns the base entry's box and normal for a flipped face. The
+    vector area is unchanged by flips, but the sum's rounding may differ.
+  - Spatial still keeps its own T(f) and keys. Moving it onto the editor's cache is
+    W1c.
