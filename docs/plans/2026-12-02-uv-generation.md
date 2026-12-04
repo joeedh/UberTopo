@@ -1898,7 +1898,8 @@ Phase 1:
         carry no UVs.
         - P: 4 runs flip and 5 overlap, as the cases intend. P4 is mirrored (32 of 32
           triangles flipped), P1/P3/P6 carry folded or conflicting UVs, and P7 has unset
-          corners (4 of 5 charts refused).
+          corners (4 of 5 charts refused). Since the mirrored-chart decision below, P4
+          has 0 flips and 1 mirrored chart, and is no longer marked red.
         - K7 stacks its input on a line (overlaps).
       - `planar`:
         - **Exact** on every S1, F1 and P2 run: angle and area p95 are 0 to 10⁻⁷, L2
@@ -1915,7 +1916,8 @@ Phase 1:
       12 s, with no errors.
       - `reference` is injective on Nami's `UVTex` and HHHead.
       - Toon's `UVMap` has two islands mirrored as a whole (2095 of 5422 triangles
-        flipped).
+        flipped). Since the mirrored-chart decision below: 4 mirrored charts and 44 flipped
+        triangles (46 in Lattice).
       - Toon's `ContourUVS`/`TintUVS` and Ace's `ArmSymbolMap` stack thousands of
         islands on a few tiles (truncated overlap counts).
       - `planar` flips on every mesh, as expected for curved charts.
@@ -1934,6 +1936,77 @@ Phase 1:
         `DegenerateLoop`,** not as `InternalError` on the edge. The reader then stops
         dropping such faces itself.
       - **The overlap cap stays at 8192 hits per chunk** for now.
+    - **Built 2026-12-03 on branch `uv-w6-fixes`** (the two decisions above):
+      - **Mirrored charts** (`uv/metrics/metrics.h`):
+        - **The rule** (`mirrored_rule`): S is the sum of the signed A_uv of the chart's
+          judge triangles with set UVs, and A the sum of their |A_uv|. The chart is
+          mirrored when S < −2⁻²⁰ A (`kMirrorMargin`).
+        - S is the area the chart's boundary winds, because interior edges cancel. A few
+          folds don't change its sign, so a chart is mirrored only when more of its UV
+          area runs reversed than forward.
+        - The margin only absorbs rounding. A chart with |S| ≤ 2⁻²⁰ A (folded about half
+          over itself), or with A = 0, isn't mirrored, and its reversed triangles count as
+          flipped.
+        - Both sums are fixed-chunk sums in triangle order, so the answer doesn't depend
+          on the thread count.
+        - `Flipped` now means "against the chart": A_uv < 0 in a chart that isn't
+          mirrored, A_uv > 0 in one that is. `measure_triangle` still flags A_uv < 0, as
+          the triangle on its own. `ZeroUv` is unchanged.
+        - In a mirrored chart the metric values take σ₂ with the chart's sign, so `Arap`
+          doesn't charge the reflection. `TriMetrics::sigma2` and `area_uv` stay raw.
+        - Injectivity is unchanged in form (no flips, nothing zero or unset, no crossing
+          or touching boundary), so a mirrored chart without folds is injective.
+        - Reported as `ChartMetrics::mirrored` and `area_uv_signed`, and
+          `LayoutMetrics::charts_mirrored`. `mirrored_charts(cs, uv, out)` applies the same
+          rule to the same sums without a `MetricsReport`. `find_overlaps` never looked at
+          orientation, so it is unchanged.
+        - **Rendering:** a mirrored chart's triangles are magenta only where they are
+          flipped against it. The Charts and Flags views outline its boundary loops in
+          solid teal (0, 160, 160), drawn right after the boundaries (overlay
+          `Overlays::mirrored`, on by default). No other overlay uses teal. The outline
+          is solid because dashes read as a cut. The Checker view's magenta follows the
+          same rule, from the metrics if given, else from `mirrored_charts`.
+        - **Goldens:** no existing golden changed, because neither fixture has a mirrored
+          chart. A third fixture, "mirrored" ("warped" with u negated), adds 15 goldens
+          for every view.
+        - **uvlab:** the console line, `index.html` (the flipped cell and a summary
+          column), `report.html` (status line, a chart column, the legend) and both JSON
+          files report mirrored charts.
+        - **Tests:**
+          - `test_uv_metrics`: the reflection is mirrored, with 0 flips, and injective;
+            a few flips inside a positive chart count; the same chart mirrored is
+            mirrored, and the same triangles count as flipped; two triangles whose signed
+            areas cancel exactly make a chart that isn't mirrored.
+          - `test_uv_metrics_probe`: the noisy grid mirrored, the same at 1, 2, 3, 8 and
+            16 bands. Mirror symmetry: u → −u flips every chart's `mirrored` flag and
+            leaves every flag and value the same, bit for bit.
+          - `test_uv_debug_views`: the outline, magenta only for flips, and the same
+            Charts and Checker images with and without metrics.
+        - **W5:** `test_uv_cases` builds and charts but measures nothing, so no case
+          expectation encoded the old meaning. In uvlab's default sweep, P4 is now
+          "mirrored 1" with no flips. P7 is unchanged. No other generated run has a
+          mirrored chart: `planar` can't make one, because its projected signed area is
+          the length of the chart's area vector.
+      - **`DegenerateLoop` for coincident corners** (`topo/builder.*`):
+        - **The trigger:** two consecutive corners of a loop at one position: distinct
+          vertices whose coordinates are exactly equal (`lex_compare` = 0), so the edge
+          between them has zero length. It is checked after the combinatorial checks
+          and before `classify_face`, and reported as `DegenerateLoop`, keyed by the face
+          (each face that uses such an edge).
+        - Equal positions that aren't consecutive (W5's F2 kind 5) are still accepted,
+          and FaceTess refuses them (`NotProjectable`). The builder has no tolerance, so
+          close positions (W5's G2) build as before. Under `weld_equal_positions` such
+          vertices weld, and the loop is a `RepeatedVertexInLoop`, as before.
+        - `build_code_keys_face(c)` says which codes key a face.
+        - The editor's `classify_face` is unchanged.
+        - The .blend reader no longer drops faces with coincident corners
+          (`ReadReport::coincident_faces` is gone). `build_blend_complex` drops only on
+          face-keyed codes, and any other error ends the build, so an edge row is never
+          read as a polygon index.
+        - **Nami:** before, the reader dropped 8 faces and the builder 4 (`NotProjectable`).
+          Now the reader drops none and the builder 12 (8 `DegenerateLoop`, 4
+          `NotProjectable`). The same 34 faces are built, in double and float. MakeHuman
+          (2) and Toon (4) move from the reader to `DegenerateLoop` the same way.
 
 Phase 2:
 
