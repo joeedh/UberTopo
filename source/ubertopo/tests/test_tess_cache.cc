@@ -32,6 +32,7 @@
 #include "support/edit_fixture.h"
 #include "support/splitmix64.h"
 #include "support/tess_cache_check.h"
+#include "support/tess_cache_fixtures.h"
 #include "support/terrain_sheet.h"
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/tess_cache.h"
@@ -40,85 +41,17 @@
 using namespace ubertopo;
 using namespace ubertopo::topo;
 using litestl::test::SplitMix64;
+using test::all_rows;
+using test::build_model;
+using test::faces_at;
 using test::I3;
+using test::same_face;
+using test::sp;
 namespace util = litestl::util;
 
 namespace {
 
 using Loops = std::vector<std::vector<I3>>;
-
-template <geom::CoordType C> util::Vector<uint32_t> all_rows(const Complex<C> &k)
-{
-  util::Vector<uint32_t> out;
-  for (uint32_t f = 0; f < k.faces.capacity(); f++) {
-    out.append(f);
-  }
-  return out;
-}
-std::span<const uint32_t> sp(const util::Vector<uint32_t> &v)
-{
-  return std::span<const uint32_t>(v.data(), v.size());
-}
-
-/* rooms with windows, or a terrain of projected quads */
-template <geom::CoordType C> bool build_model(Complex<C> &k, int model)
-{
-  test::gen::Model<C> m(ident::derive(ident::tag::TestOnly, std::string_view("tess-cache")));
-  if (model == 0) {
-    test::gen::GridOpts g;
-    g.nx = 6;
-    g.ny = 5;
-    g.windows = 1;
-    test::gen::room_grid(m, {0, 0, 0}, g);
-  }
-  else {
-    m.policy.allow_projectable_faces = true;
-    SplitMix64 r(7);
-    std::vector<int64_t> h(21 * 21);
-    for (int64_t &z : h) {
-      z = int64_t(r.below(40));
-    }
-    for (int j = 0; j < 20; j++) {
-      for (int i = 0; i < 20; i++) {
-        const auto p = [&](int a, int b) { return I3{a * 100, b * 100, h[size_t(b) * 21 + a]}; };
-        m.face({{p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)}}, m.outside(), m.outside());
-      }
-    }
-  }
-  BuildReport br;
-  RegionReport rr;
-  return m.b.build(k, br, m.policy) && build_regions(k, rr);
-}
-
-/* a box, and a strip with an arc on one edge: the strip is Curved */
-template <geom::CoordType C> bool build_strip(test::Fixture<C> &fx, FaceRef *strip)
-{
-  if (!fx.box({0, 0, 0}, {256, 256, 256})) {
-    return false;
-  }
-  Editor<C> ed(fx.k, &fx.j);
-  ed.options().validate = ValidateMode::None;
-  VertRef v[4];
-  const double xy[4][2] = {{600, 0}, {900, 0}, {900, 40}, {600, 40}};
-  for (int i = 0; i < 4; i++) {
-    EXPECT_EDIT(ed, ed.make_vertex(test::fpt<C>(xy[i][0], xy[i][1], 500), test::pid(7800 + uint64_t(i)), &v[i]),
-                EditCode::Ok);
-  }
-  ed.begin("strip");
-  EdgeRef e;
-  EXPECT_EDIT(ed, ed.make_edge(v[0], v[1], ident::kNoId, &e), EditCode::Ok);
-  for (int i = 1; i < 4; i++) {
-    EXPECT_EDIT(ed, ed.make_edge(v[i], v[(i + 1) % 4]), EditCode::Ok);
-  }
-  const uint32_t sizes[1] = {4};
-  EXPECT_EDIT(ed, ed.make_face(v, sizes, test::pid(7900), 0, ident::kNoId, ident::kNoId, strip), EditCode::Ok);
-  UT_CHECK(ed.commit() == EditCode::Ok);
-  litestl::attr::PoolRef arc;
-  double s = 0;
-  EXPECT_EDIT(ed, test::arc_carrier(ed, v[0], v[1], 1.2, &arc, &s), EditCode::Ok);
-  EXPECT_EDIT(ed, ed.set_edge_curve(e, arc, 0, s), EditCode::Ok);
-  return true;
-}
 
 template <geom::CoordType C> bool build_loops(Complex<C> &k, const std::vector<Loops> &faces, bool projectable)
 {
@@ -149,8 +82,9 @@ template <geom::CoordType C> void test_fixtures()
   }
   {
     test::Fixture<C> fx;
-    FaceRef strip;
-    UT_CHECK(build_strip<C>(fx, &strip));
+    test::Strip st;
+    UT_CHECK(test::build_strip<C>(fx, &st));
+    const FaceRef strip = st.face;
     TessCache<C> tc;
     tc.build(fx.k);
     test::TessCounts n;
@@ -421,29 +355,6 @@ void test_grow()
 
 /* ---- what update reports ---- */
 
-template <geom::CoordType C> util::Vector<uint32_t> faces_at(const Complex<C> &k, VertRef v)
-{
-  util::Vector<uint32_t> out;
-  k.faces.for_each_live([&](uint32_t f) {
-    bool at = false;
-    k.for_each_loop(FaceRef(f), [&](LoopRef l) { k.for_each_coedge(l, [&](CoedgeRef c) { at = at || k.start_vert(c) == v; }); });
-    if (at) {
-      out.append(f);
-    }
-  });
-  return out;
-}
-
-template <geom::CoordType C> bool same_face(const TessCache<C> &a, const TessCache<C> &b, uint32_t f)
-{
-  const TessFace<C> x = a.face(f), y = b.face(f);
-  const auto eq = [](auto s, auto t) {
-    return s.size() == t.size() && (s.empty() || memcmp(s.data(), t.data(), s.size_bytes()) == 0);
-  };
-  return x.status == y.status && x.reason == y.reason && eq(x.pts, y.pts) && eq(x.tris, y.tris) &&
-         eq(x.coedges, y.coedges) && eq(x.loop_off, y.loop_off);
-}
-
 template <geom::CoordType C> void test_update()
 {
   Complex<C> k;
@@ -527,7 +438,9 @@ void test_auto_compact()
       compacted = tc.update(k, std::span<const uint32_t>(&f, 1)).compacted;
     }
   }
-  UT_CHECK(compacted && tc.dead_bytes() == 0 && tc.page_count() == 1 && test::check_cache<C>(k, tc) == 0);
+  TessCache<C> fresh;
+  fresh.build(k);
+  UT_CHECK(compacted && tc.dead_bytes() == 0 && tc.page_count() == fresh.page_count() && test::check_cache<C>(k, tc) == 0);
 }
 
 /* ---- staleness ---- */

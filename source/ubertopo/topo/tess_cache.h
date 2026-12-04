@@ -14,6 +14,11 @@
  *    interior points. For an Ok face every loop corner maps to exactly one
  *    coedge; on a curved edge's flattening points several map to one.
  *
+ *  - its box (the positions' min and max, empty if there are none) and its
+ *    area-weighted normal: half the sum of T(f)'s triangles' cross products
+ *    (its length is T(f)'s area), or for a face without triangles the
+ *    same sum over its loops (Newell), both in to_double3 units.
+ *
  * Status, defined from data (TessFaceStatus): Unbuilt (no entry: a dead or
  * never-built row), NoTess (FaceTess failed; reason() says why), Surfaced
  * (.f.surface set), Curved (an edge has .e.curve, the face no surface), Ok
@@ -44,11 +49,19 @@
  *
  * Generations: the cache has a generation, which moves forward whenever an
  * entry changes. Each face keeps the generation of its entry's last real
- * change; rebuilt_at() is that of the last full build or compaction. */
+ * change, and the one at which its row last gained an entry; rebuilt_at() is
+ * that of the last full build, drop or compaction. changed_since(g) reads
+ * them, so any number of readers, each keeping its own generation, learn what
+ * changed since they last read (plan §4.3, W1b).
+ *
+ * Without an editor: refresh(k) finds the changed faces itself, by per-face
+ * keys, and keeps each curved edge's flattening between calls (W1b; see
+ * refresh). A cache that refreshes should be updated by nothing else. */
 
 #include <cstdint>
 #include <span>
 
+#include "litestl/math/vector.h"
 #include "litestl/util/rc_buffer.h"
 #include "litestl/util/vector.h"
 #include "ubertopo/geom/cdt/cdt.h"
@@ -72,6 +85,7 @@ const char *tess_face_status_name(TessFaceStatus s);
  * paged like the entries. */
 struct TessSlot {
   uint64_t generation = 0; /* the cache generation of the entry's last real change */
+  uint64_t born = 0;       /* the cache generation at which the row gained its entry; 0 without one */
   uint32_t page = NONE;    /* NONE: no entry */
   uint32_t offset = 0;     /* bytes into the page */
   uint32_t corners = 0;    /* positions: loop corners, then interior points */
@@ -81,7 +95,7 @@ struct TessSlot {
   uint8_t reason = uint8_t(TessStatus::Ok);
   uint16_t pad = 0;
 };
-static_assert(sizeof(TessSlot) == 32);
+static_assert(sizeof(TessSlot) == 40);
 
 /** One face's entry, as views into the cache's pages. Valid while the cache
  * (or the copy read) is neither updated nor destroyed. */
@@ -93,6 +107,10 @@ template <geom::CoordType C> struct TessFace {
   std::span<const uint32_t> loop_off;    /* loops + 1; empty if Unbuilt */
   std::span<const geom::Triangle> tris;  /* indices into pts */
   std::span<const uint32_t> coedges;     /* per corner; NONE for interior points */
+  /** The positions' box (both zero if there are none). */
+  geom::Point<C> box_min{}, box_max{};
+  /** The area-weighted normal (see the header comment); zero if Unbuilt. */
+  litestl::math::double3 normal{0, 0, 0};
 
   /** The end of the loop corners: interior points, if any, follow. */
   uint32_t loop_end() const
@@ -135,6 +153,87 @@ struct TessUpdate {
   litestl::util::Vector<uint32_t> changed;
 };
 
+/** What changed since a reader's generation (TessCache::changed_since). */
+struct TessChanges {
+  /** Read everything again: the cache was rebuilt, dropped or compacted
+   * since (or the generation isn't this cache's). The lists are empty. */
+  bool all = false;
+  /** Faces with an entry then and now, whose entry changed. */
+  litestl::util::Vector<uint32_t> changed;
+  /** Faces whose row gained its entry since: new faces. A row deleted and
+   * made again since is listed here, so a reader drops what it held for it. */
+  litestl::util::Vector<uint32_t> added;
+  /** Rows that lost their entry since: deleted faces. A face made and
+   * deleted since is listed too, though the reader never saw it. */
+  litestl::util::Vector<uint32_t> deleted;
+  /** The cache's generation: the reader's next one. */
+  uint64_t generation = 0;
+};
+
+/** What TessCache::refresh did. */
+struct TessRefresh {
+  /** Built from nothing: the first refresh, or one after a drop. Every row
+   * may have changed (changed_since answers "all"), and changed is empty. */
+  bool full = false;
+  /** The keys were dropped: k.geom's ref_version() or .g.skeleton_tol's
+   * version moved, so a kept curve ref might name another curve. full too. */
+  bool dropped = false;
+  bool compacted = false;
+  /** Rows whose key changed, so whose T(f) was made again, ascending (empty
+   * if full: every row was). */
+  litestl::util::Vector<uint32_t> rebuilt;
+  /** Rows whose entries changed, ascending: a subset of rebuilt. */
+  litestl::util::Vector<uint32_t> changed;
+  /** Curved edges flattened. */
+  uint32_t flattened = 0;
+};
+
+/** refresh's state: the per-face keys and the per-edge flattenings
+ * (tess_refresh.cc). */
+template <geom::CoordType C> struct TessKeys;
+
+/** Owns a cache's TessKeys. A copy starts without them: copies are for
+ * readers, and copying stays O(pages). */
+template <geom::CoordType C> class TessKeysHolder {
+public:
+  TessKeysHolder() = default;
+  TessKeysHolder(const TessKeysHolder &) {}
+  TessKeysHolder(TessKeysHolder &&o) noexcept : p_(o.p_)
+  {
+    o.p_ = nullptr;
+  }
+  TessKeysHolder &operator=(const TessKeysHolder &o)
+  {
+    if (this != &o) {
+      reset();
+    }
+    return *this;
+  }
+  TessKeysHolder &operator=(TessKeysHolder &&o) noexcept
+  {
+    if (this != &o) {
+      reset();
+      p_ = o.p_;
+      o.p_ = nullptr;
+    }
+    return *this;
+  }
+  ~TessKeysHolder()
+  {
+    reset();
+  }
+  TessKeys<C> *get() const
+  {
+    return p_;
+  }
+  /** The keys, made empty if there are none. */
+  TessKeys<C> &make();
+  void reset();
+
+private:
+  TessKeys<C> *p_ = nullptr;
+};
+
 template <geom::CoordType C> class TessCache {
 public:
   using Point = geom::Point<C>;
@@ -159,6 +258,25 @@ public:
    * doesn't depend on the number of threads. Builds instead if the cache was
    * never built. */
   TessUpdate update(const Complex<C> &k, std::span<const uint32_t> faces);
+  /** Brings the cache up to @p k with no row marks, for a complex held
+   * without an editor (plan §4.3 "Changes without an editor"):
+   *  - each face's key is its surface ref, face_proj_axis, its loops' stored
+   *    points and offsets, and per coedge its row, (edge << 1 | sense) and
+   *    its edge's flattening generation. A face whose key changed is
+   *    triangulated again, and reported only if its entry changed;
+   *  - each curved edge's flattening is kept, keyed on its curve ref,
+   *    .e.range and end vertex positions, and made again (in parallel) only
+   *    when the key changes and a face needs it;
+   *  - the keys are dropped, and the cache built from nothing, when k.geom's
+   *    ref_version() or .g.skeleton_tol's version moves: a collect may have
+   *    reused a curve's slot. Interns don't move ref_version();
+   *  - returns at once if no stamped column (tess_stamps), ref_version() or
+   *    the tolerance moved since the last refresh.
+   * Builds on the first call. A cache built or copied without keys makes
+   * them, triangulating every face, and reports only real changes. update()
+   * forgets the keys of the rows it is given, so mixing the two stays
+   * correct, but a refreshing cache should have no other updater. */
+  TessRefresh refresh(const Complex<C> &k);
   /** True if @p k's columns are those the cache was last built or updated
    * from (tess_stamps). */
   bool current(const Complex<C> &k) const
@@ -218,11 +336,27 @@ public:
   {
     return gen_;
   }
-  /** The generation of the last full build or compaction. */
+  /** The generation of the last full build, drop or compaction. */
   uint64_t rebuilt_at() const
   {
     return rebuilt_at_;
   }
+  /** The generation at which row @p f gained its entry (0: it has none). */
+  uint64_t born(uint32_t f) const
+  {
+    return f < rows_ ? slot_ref(f).born : 0;
+  }
+  /** What changed since a reader's generation @p since (the generation()
+   * it last read at; 0 if it never read). Reads only: each reader keeps its
+   * own generation. "All" if the cache was built, dropped or compacted
+   * since, if it isn't built, or if @p since is beyond generation(); else
+   * exact lists, by the per-face generations. O(rows()). */
+  TessChanges changed_since(uint64_t since) const;
+  /** Drops every entry (and refresh's keys): the next update or refresh
+   * builds, and changed_since answers "all" from now on for any earlier
+   * generation. For an owner whose complex changed in ways it can't list
+   * (W1c's EditTess: a Global mark, invalidate, check_index_stamp). */
+  void drop();
   /** Prefix offsets of the triangles and corners in face-row order. */
   void numbering(TessNumbering &out) const;
   /** Rewrites every entry, in row order, into new pages, dropping the holes
@@ -272,6 +406,16 @@ public:
   bool same_entries(const TessCache &o) const;
 
 private:
+  /* build and update with a skeleton that already holds every flattening
+   * and interior point they read (then frozen) */
+  void build_from(const Complex<C> &k, Skeleton<C> &sk);
+  TessUpdate update_from(const Complex<C> &k, std::span<const uint32_t> sorted_rows, Skeleton<C> &sk);
+  /* freezes @p sk holding what the live faces of @p rows (or every live
+   * face, if @p all) read: their curved edges flattened in parallel, their
+   * interior points (tess_refresh.cc) */
+  static void warm_faces(const Complex<C> &k, Skeleton<C> &sk, std::span<const uint32_t> rows, bool all);
+  /* refresh's keys of these rows are forgotten (update was given them) */
+  void forget_keys(std::span<const uint32_t> rows);
   const TessSlot &slot_ref(uint32_t f) const
   {
     return slot_pages_[f / kSlotsPerPage].data()[f % kSlotsPerPage];
@@ -293,8 +437,12 @@ private:
   uint64_t gen_ = 0, rebuilt_at_ = 0;
   TessStamps stamps_{};
   bool built_ = false;
+  TessKeysHolder<C> keys_;
 };
 
+extern template class TessKeysHolder<double>;
+extern template class TessKeysHolder<float>;
+extern template class TessKeysHolder<geom::Lattice>;
 extern template class TessCache<double>;
 extern template class TessCache<float>;
 extern template class TessCache<geom::Lattice>;

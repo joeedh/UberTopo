@@ -6,8 +6,12 @@
  *  - the same bytes at 1 and 4 bands;
  *  - an update with every row and nothing changed reports nothing; a
  *    terrain vertex moved by hand reports exactly the faces at it, and the
- *    cache then equals a fresh build.
- * Prints the build and update times next to FaceBvh::build's. */
+ *    cache then equals a fresh build;
+ *  - refresh (W1b): the first one equals build() byte for byte, at 1 and 4
+ *    bands; one with nothing changed does nothing; after a terrain vertex
+ *    or a road vertex moved it triangulates exactly the faces at the vertex,
+ *    flattens only the curved edges at it, and equals a fresh build.
+ * Prints the build, update and refresh times next to FaceBvh::build's. */
 
 #include <algorithm>
 #include <chrono>
@@ -141,5 +145,67 @@ int main()
   printf("TessCache::build %.1f ms (FaceBvh::build %.1f ms); update of every row, unchanged, %.1f ms; of the %zu "
          "faces at a vertex %.2f ms\n",
          1e3 * t_build, 1e3 * t_bvh, 1e3 * t_same, size_t(at.size()), 1e3 * t_up);
+
+  /* refresh: the first fill, as build() makes it */
+  TessCache<double> rc;
+  double t_first = 1e30;
+  for (int i = 0; i < 3; i++) {
+    TessCache<double> t;
+    clk.lap();
+    const TessRefresh r = t.refresh(k);
+    t_first = std::min(t_first, clk.lap());
+    UT_CHECK(r.full && t.same_as(fresh));
+    rc = std::move(t);
+  }
+  {
+    litestl::task::ScopedBandCount one(1);
+    TessCache<double> t1;
+    t1.refresh(k);
+    UT_CHECK(t1.same_as(rc));
+  }
+  clk.lap();
+  const TessRefresh none = rc.refresh(k);
+  const double t_none = clk.lap();
+  UT_CHECK(!none.full && none.rebuilt.size() == 0 && none.changed.size() == 0);
+  /* a terrain vertex, then a vertex on a curved edge, each moved up and back */
+  const auto &ecv = k.edges.template get<".e.curve">();
+  VertRef road;
+  for (uint32_t e = 0; e < k.edges.capacity() && road.i == NONE; e++) {
+    if (k.edges.live(e) && !ecv[e].none()) {
+      road = k.edge_verts(EdgeRef(e))[0];
+    }
+  }
+  const VertRef moved[2] = {m.grid(2, 2), road};
+  const char *names[2] = {"terrain", "road"};
+  for (int which = 0; which < 2; which++) {
+    const VertRef w = moved[which];
+    const util::Vector<uint32_t> fw = faces_at(k, w);
+    uint32_t curved_at = 0;
+    for (uint32_t e = 0; e < k.edges.capacity(); e++) {
+      if (k.edges.live(e) && !ecv[e].none()) {
+        const auto vs = k.edge_verts(EdgeRef(e));
+        curved_at += vs[0] == w || vs[1] == w;
+      }
+    }
+    double t_drag = 1e30;
+    uint32_t flattened = 0;
+    for (int step = 0; step < 6; step++) {
+      auto q = k.pos(w);
+      q[2] += step % 2 == 0 ? 0.25 : -0.25;
+      k.verts.template get<"pos">().set(w.i, q);
+      clk.lap();
+      const TessRefresh r = rc.refresh(k);
+      t_drag = std::min(t_drag, clk.lap());
+      UT_CHECK(!r.full && r.rebuilt.size() == fw.size() && std::equal(fw.begin(), fw.end(), r.rebuilt.begin()));
+      UT_CHECK(r.changed.size() == fw.size() && r.flattened == curved_at);
+      flattened = r.flattened;
+    }
+    TessCache<double> f2;
+    f2.build(k);
+    UT_CHECK(rc.same_entries(f2) && test::check_cache<double>(k, rc) == 0);
+    printf("refresh after a %s vertex moved: %.2f ms (%zu faces, %u curved edges flattened)\n", names[which],
+           1e3 * t_drag, size_t(fw.size()), flattened);
+  }
+  printf("refresh: first fill %.1f ms; nothing changed %.3f ms\n", 1e3 * t_first, 1e3 * t_none);
   return ut_test_end();
 }

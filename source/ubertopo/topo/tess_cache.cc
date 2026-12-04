@@ -37,14 +37,80 @@ constexpr int kUpdateChunk = 16;
 
 static_assert(sizeof(geom::Triangle) == 3 * sizeof(uint32_t) && alignof(geom::Triangle) == alignof(uint32_t));
 
-/* An entry's layout, from offset 0 (16-aligned): positions, triangles,
- * coedges (one per corner), loop_off (loops + 1). */
+/* An entry's layout, from offset 0 (16-aligned): the head (the normal, then
+ * the box), positions, triangles, coedges (one per corner), loop_off
+ * (loops + 1). */
+template <geom::CoordType C> struct EntryHead {
+  double normal[3];
+  geom::Point<C> lo, hi;
+};
+template <geom::CoordType C> constexpr uint32_t kHeadBytes = uint32_t(3 * sizeof(double) + 2 * sizeof(geom::Point<C>));
+static_assert(sizeof(EntryHead<double>) == kHeadBytes<double> && sizeof(EntryHead<float>) == kHeadBytes<float> &&
+                  sizeof(EntryHead<geom::Lattice>) == kHeadBytes<geom::Lattice>,
+              "the head has no padding, so entries compare as bytes");
+
 template <geom::CoordType C> uint32_t entry_bytes(uint32_t corners, uint32_t tris, uint32_t loops)
 {
   static_assert(sizeof(geom::Point<C>) == 3 * sizeof(C), "positions are copied as bytes");
-  static_assert(sizeof(geom::Point<C>) % alignof(uint32_t) == 0);
-  return uint32_t(corners * sizeof(geom::Point<C>) + tris * sizeof(geom::Triangle) +
+  static_assert(sizeof(geom::Point<C>) % alignof(uint32_t) == 0 && kHeadBytes<C> % alignof(C) == 0);
+  return uint32_t(kHeadBytes<C> + corners * sizeof(geom::Point<C>) + tris * sizeof(geom::Triangle) +
                   (size_t(corners) + loops + 1) * sizeof(uint32_t));
+}
+
+/* The entry's head: the box of every position, and half the sum of the
+ * triangles' cross products, or without triangles of the loops' (Newell),
+ * taken about the first position. */
+template <geom::CoordType C>
+EntryHead<C> make_head(std::span<const geom::Point<C>> pts, uint32_t loop_end, std::span<const uint32_t> off,
+                       std::span<const geom::Triangle> tris)
+{
+  EntryHead<C> h;
+  memset(static_cast<void *>(&h), 0, sizeof(h)); /* every byte, as entries compare as bytes */
+  if (pts.empty()) {
+    return h;
+  }
+  h.lo = h.hi = pts[0];
+  for (const geom::Point<C> &p : pts) {
+    for (int a = 0; a < 3; a++) {
+      if (geom::CoordTraits<C>::compare(p, h.lo, a) < 0) {
+        h.lo[a] = p[a];
+      }
+      if (geom::CoordTraits<C>::compare(p, h.hi, a) > 0) {
+        h.hi[a] = p[a];
+      }
+    }
+  }
+  const litestl::math::double3 o = geom::to_double3<C>(pts[0]);
+  const auto rel = [&](uint32_t i) {
+    const litestl::math::double3 q = geom::to_double3<C>(pts[i]);
+    return litestl::math::double3(q[0] - o[0], q[1] - o[1], q[2] - o[2]);
+  };
+  double n[3] = {0, 0, 0};
+  const auto add = [&](const litestl::math::double3 &u, const litestl::math::double3 &v) {
+    n[0] += u[1] * v[2] - u[2] * v[1];
+    n[1] += u[2] * v[0] - u[0] * v[2];
+    n[2] += u[0] * v[1] - u[1] * v[0];
+  };
+  if (!tris.empty()) {
+    for (const geom::Triangle &t : tris) {
+      const litestl::math::double3 a = rel(t[0]);
+      const litestl::math::double3 b = rel(t[1]), c = rel(t[2]);
+      add(litestl::math::double3(b[0] - a[0], b[1] - a[1], b[2] - a[2]),
+          litestl::math::double3(c[0] - a[0], c[1] - a[1], c[2] - a[2]));
+    }
+  }
+  else {
+    for (size_t l = 0; l + 1 < off.size(); l++) {
+      const uint32_t lo = off[l], hi = std::min(off[l + 1], loop_end);
+      for (uint32_t i = lo; i < hi; i++) {
+        add(rel(i), rel(i + 1 < hi ? i + 1 : lo));
+      }
+    }
+  }
+  for (int a = 0; a < 3; a++) {
+    h.normal[a] = 0.5 * n[a];
+  }
+  return h;
 }
 uint32_t padded(uint32_t bytes)
 {
@@ -108,6 +174,9 @@ void stage(const Complex<C> &k, uint32_t f, Skeleton<C> &sk, FaceTess<C> &tess, 
     }
     p += n;
   };
+  const EntryHead<C> head = make_head<C>(std::span<const geom::Point<C>>(fp.pts.data(), fp.pts.size()), fp.loop_end(),
+                                         std::span<const uint32_t>(fp.off.data(), fp.off.size()), tess.triangles());
+  put(&head, sizeof(head));
   put(fp.pts.data(), s.corners * sizeof(geom::Point<C>));
   put(tess.triangles().data(), s.tris * sizeof(geom::Triangle));
   put(fp.owner.data(), s.corners * sizeof(uint32_t));
@@ -148,6 +217,12 @@ template <geom::CoordType C> TessFace<C> TessCache<C>::face(uint32_t f) const
     return out;
   }
   const uint8_t *p = pages_[s.page].data() + s.offset;
+  EntryHead<C> head;
+  memcpy(&head, p, sizeof(head));
+  out.normal = litestl::math::double3(head.normal[0], head.normal[1], head.normal[2]);
+  out.box_min = head.lo;
+  out.box_max = head.hi;
+  p += sizeof(head);
   out.pts = std::span<const Point>(reinterpret_cast<const Point *>(p), s.corners);
   p += s.corners * sizeof(Point);
   out.tris = std::span<const geom::Triangle>(reinterpret_cast<const geom::Triangle *>(p), s.tris);
@@ -218,13 +293,19 @@ template <geom::CoordType C> void TessCache<C>::clear_storage()
 
 template <geom::CoordType C> void TessCache<C>::build(const Complex<C> &k)
 {
+  keys_.reset();
+  (void)tess_stamps(k); /* first, on this thread: version() writes mutable fields */
+  Skeleton<C> sk(k);
+  warm_faces(k, sk, {}, true); /* then threads only read it */
+  build_from(k, sk);
+}
+
+template <geom::CoordType C> void TessCache<C>::build_from(const Complex<C> &k, Skeleton<C> &sk)
+{
   clear_storage();
-  stamps_ = tess_stamps(k); /* first, on this thread: version() writes mutable fields */
+  stamps_ = tess_stamps(k);
   built_ = true;
   const uint64_t g = gen_ + 1;
-  Skeleton<C> sk(k);
-  sk.warm(); /* then threads only read it */
-  sk.freeze();
   const int F = int(k.faces.capacity());
   const int nchunks = (F + kFaceChunk - 1) / kFaceChunk;
   util::Vector<util::Vector<uint8_t>> blobs;
@@ -246,7 +327,7 @@ template <geom::CoordType C> void TessCache<C>::build(const Complex<C> &k)
     }
     const uint32_t bytes = padded(entry_bytes<C>(st.slot.corners, st.slot.tris, st.slot.loops));
     st.slot.page = alloc(bytes, st.slot.offset);
-    st.slot.generation = g;
+    st.slot.generation = st.slot.born = g;
     live_ += bytes;
     slot_mut(uint32_t(f)) = st.slot;
   }
@@ -268,25 +349,29 @@ template <geom::CoordType C> void TessCache<C>::build(const Complex<C> &k)
 
 template <geom::CoordType C> TessUpdate TessCache<C>::update(const Complex<C> &k, std::span<const uint32_t> faces)
 {
-  TessUpdate rep;
   if (!built_) {
     build(k);
+    TessUpdate rep;
     rep.full = true;
     return rep;
   }
   const util::Vector<uint32_t> fs = unique_rows(faces);
-  const int n = int(fs.size());
-  stamps_ = tess_stamps(k); /* first, on this thread: version() writes mutable fields */
-  ensure_rows(k.faces.capacity());
-  /* the faces' edges flattened and interior points found here, so threads
-   * only read */
+  forget_keys(std::span<const uint32_t>(fs.data(), fs.size()));
+  (void)tess_stamps(k); /* first, on this thread: version() writes mutable fields */
+  /* the faces' edges flattened (in parallel) and interior points found
+   * here, so threads only read */
   Skeleton<C> sk(k);
-  for (const uint32_t f : fs) {
-    if (k.faces.live(f)) {
-      sk.prepare_face(FaceRef(f));
-    }
-  }
-  sk.freeze();
+  warm_faces(k, sk, std::span<const uint32_t>(fs.data(), fs.size()), false);
+  return update_from(k, std::span<const uint32_t>(fs.data(), fs.size()), sk);
+}
+
+template <geom::CoordType C>
+TessUpdate TessCache<C>::update_from(const Complex<C> &k, std::span<const uint32_t> fs, Skeleton<C> &sk)
+{
+  TessUpdate rep;
+  const int n = int(fs.size());
+  stamps_ = tess_stamps(k);
+  ensure_rows(k.faces.capacity());
   util::Vector<util::Vector<uint8_t>> blobs;
   util::Vector<Staged> staged;
   blobs.resize(size_t((n + kUpdateChunk - 1) / kUpdateChunk));
@@ -318,6 +403,7 @@ template <geom::CoordType C> TessUpdate TessCache<C>::update(const Complex<C> &k
     const uint32_t old_pad = padded_bytes<C>(old), new_pad = padded(new_bytes);
     TessSlot s = st.slot;
     s.generation = g;
+    s.born = had ? old.born : g;
     if (!st.entry) {
       s = TessSlot();
       s.generation = g;
@@ -370,6 +456,42 @@ template <geom::CoordType C> void TessCache<C>::compact()
     w.offset = offset;
     live_ += bytes;
   }
+  gen_++;
+  rebuilt_at_ = gen_;
+}
+
+template <geom::CoordType C> TessChanges TessCache<C>::changed_since(uint64_t since) const
+{
+  TessChanges out;
+  out.generation = gen_;
+  if (!built_ || since < rebuilt_at_ || since > gen_) {
+    out.all = true;
+    return out;
+  }
+  for (uint32_t f = 0; f < rows_; f++) {
+    const TessSlot &s = slot_ref(f);
+    if (s.generation <= since) {
+      continue;
+    }
+    if (s.page == NONE) {
+      out.deleted.append(f);
+    }
+    else if (s.born > since) {
+      out.added.append(f);
+    }
+    else {
+      out.changed.append(f);
+    }
+  }
+  return out;
+}
+
+template <geom::CoordType C> void TessCache<C>::drop()
+{
+  keys_.reset();
+  clear_storage();
+  built_ = false;
+  stamps_ = TessStamps{};
   gen_++;
   rebuilt_at_ = gen_;
 }

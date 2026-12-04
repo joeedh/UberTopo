@@ -4,8 +4,10 @@
  * status (derived here from the columns, independently of the cache),
  * reason, positions, loop offsets and triangles; the corner-to-coedge map
  * equal to FacePoints::owner, NONE for interior points, and for an Ok face
- * the loops' coedges in walk order, each once. */
+ * the loops' coedges in walk order, each once; the box (the positions' min
+ * and max) and the area-weighted normal (check_head). */
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -47,6 +49,72 @@ topo::TessFaceStatus expected_status(const topo::Complex<C> &k, topo::FaceRef f,
     });
   });
   return curved ? TessFaceStatus::Curved : TessFaceStatus::Ok;
+}
+
+/** Problems of an entry's box and normal, 0 if none:
+ *  - the box is the positions' min and max, bit for bit;
+ *  - the normal is half the sum of the triangles' cross products about the
+ *    first position, bit for bit (or without triangles, of the loops':
+ *    Newell), summed here in the same order;
+ *  - with triangles, it also agrees with the loops' Newell normal to
+ *    rounding: a surface's vector area depends only on its boundary, so the
+ *    two differ only by rounding when T(f) covers the face. */
+template <geom::CoordType C> int check_head(const topo::TessFace<C> &e)
+{
+  using d3 = litestl::math::double3;
+  int bad = 0;
+  if (e.pts.empty()) {
+    const geom::Point<C> z{};
+    bad += memcmp(&e.box_min, &z, sizeof(z)) != 0 || memcmp(&e.box_max, &z, sizeof(z)) != 0;
+    bad += e.normal[0] != 0 || e.normal[1] != 0 || e.normal[2] != 0;
+    return bad;
+  }
+  geom::Point<C> lo = e.pts[0], hi = e.pts[0];
+  for (const geom::Point<C> &p : e.pts) {
+    for (int a = 0; a < 3; a++) {
+      if (geom::CoordTraits<C>::compare(p, lo, a) < 0) {
+        lo[a] = p[a];
+      }
+      if (geom::CoordTraits<C>::compare(p, hi, a) > 0) {
+        hi[a] = p[a];
+      }
+    }
+  }
+  bad += memcmp(&e.box_min, &lo, sizeof(lo)) != 0 || memcmp(&e.box_max, &hi, sizeof(hi)) != 0;
+  const d3 o = geom::to_double3<C>(e.pts[0]);
+  const auto rel = [&](uint32_t i) {
+    const d3 q = geom::to_double3<C>(e.pts[i]);
+    return d3(q[0] - o[0], q[1] - o[1], q[2] - o[2]);
+  };
+  const auto cross_add = [](double *n, const d3 &u, const d3 &v) {
+    n[0] += u[1] * v[2] - u[2] * v[1];
+    n[1] += u[2] * v[0] - u[0] * v[2];
+    n[2] += u[0] * v[1] - u[1] * v[0];
+  };
+  double tri[3] = {0, 0, 0}, loops[3] = {0, 0, 0};
+  for (const geom::Triangle &t : e.tris) {
+    const d3 a = rel(t[0]), b = rel(t[1]), c = rel(t[2]);
+    cross_add(tri, d3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), d3(c[0] - a[0], c[1] - a[1], c[2] - a[2]));
+  }
+  for (uint32_t l = 0; l < e.loop_count(); l++) {
+    const uint32_t a = e.loop_off[l], b = std::min(e.loop_off[l + 1], e.loop_end());
+    for (uint32_t i = a; i < b; i++) {
+      cross_add(loops, rel(i), rel(i + 1 < b ? i + 1 : a));
+    }
+  }
+  const double *want = e.tris.empty() ? loops : tri;
+  for (int a = 0; a < 3; a++) {
+    bad += e.normal[a] != 0.5 * want[a];
+  }
+  if (!e.tris.empty()) {
+    const d3 dl = geom::to_double3<C>(lo), dh = geom::to_double3<C>(hi);
+    const double diag2 = (dh[0] - dl[0]) * (dh[0] - dl[0]) + (dh[1] - dl[1]) * (dh[1] - dl[1]) + (dh[2] - dl[2]) * (dh[2] - dl[2]);
+    const double tol = 1e-12 * diag2 * double(e.tris.size() + e.pts.size());
+    for (int a = 0; a < 3; a++) {
+      bad += !(std::fabs(tri[a] - loops[a]) <= tol);
+    }
+  }
+  return bad;
 }
 
 /** Problems of @p tc against FaceTess on every row of @p k, 0 if none. */
@@ -96,6 +164,7 @@ int check_cache(const topo::Complex<C> &k, const topo::TessCache<C> &tc, TessCou
       bad += e.tris[i] != tess.triangles()[i];
     }
     bad += e.loop_end() != fp.loop_end();
+    bad += check_head<C>(e);
     if (want == TessFaceStatus::Ok) {
       /* one corner per coedge, in walk order, and no interior points */
       bad += e.loop_end() != e.pts.size();

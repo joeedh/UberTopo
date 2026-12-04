@@ -52,6 +52,7 @@ add_library(ubertopo_topo STATIC
   topo/face_grid.cc
   topo/face_bvh.cc
   topo/tess_cache.cc
+  topo/tess_refresh.cc
   topo/tess_overlay.cc
   topo/query/batch.cc
   topo/query/hits.cc

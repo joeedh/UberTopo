@@ -70,6 +70,7 @@ ut_test(test_bvh_update.cc ubertopo_topo)
 ut_test(test_edit_bvh.cc ubertopo_topo)
 ut_test(test_tess_cache.cc ubertopo_topo)
 ut_test(test_tess_cache_road.cc ubertopo_topo)
+ut_test(test_tess_refresh.cc ubertopo_topo)
 ut_test(test_topo_determinism.cc ubertopo_topo)
 ut_test(test_edit_primitives.cc ubertopo_topo)
 ut_test(test_edit_primitives_b.cc ubertopo_topo)
@@ -231,6 +232,7 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_pick.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_region.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_serialize.cc ubertopo_dcc ubertopo_uv)
+  ut_test(dcc/test_dcc_tess_refresh.cc ubertopo_dcc)
   # Compile-fail tests (plan 2026-11-30-datapath-undo D8): host code can't get a
   # mutable complex or editor from a ComplexBlock. Each snippet is an object
   # library left out of the default build; its test builds it and expects the
@@ -253,6 +255,7 @@ if (UBERTOPO_COREDCC)
   ut_compile_check(mutable_editor "private member")
   ut_compile_check(const_view "drops 'const' qualifier|cannot convert|discards qualifiers")
   set_tests_properties(test_dcc_random PROPERTIES LABELS long)
+  set_tests_properties(test_dcc_tess_refresh PROPERTIES LABELS long)
   # benchmark: built, not run by ctest
   add_executable(bench_dcc_spatial dcc/bench_dcc_spatial.cc)
   target_link_libraries(bench_dcc_spatial PRIVATE ubertopo_dcc platform)
