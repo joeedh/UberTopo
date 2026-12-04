@@ -15,9 +15,11 @@ PersistentId evaluation_key(const CsgTree &t, const BoolOptions &o)
     h.f64_canonical(o.frame.origin[i]);
   }
   h.i32(o.frame.quantum_log2).u64(o.frame.frame_id).i32(o.max_quantum_shift).i32(o.max_repair_rounds);
-  /* (in the order they were given: the first rule of a column counts) */
+  /* (in the order they were given: the first rule of a column counts; what
+   * CSG reads of it: split, interp, merge, and whether it has a custom mix) */
   for (const topo::ColumnRule &r : o.rules ? o.rules->rules() : std::span<const topo::ColumnRule>()) {
     h.u32(uint32_t(r.group)).str(r.name).i32(r.split ? int32_t(*r.split) : -1);
+    h.i32(r.interp ? int32_t(*r.interp) : -1).i32(r.merge ? int32_t(*r.merge) : -1).u32(r.custom ? 1u : 0u);
   }
   return h.finish();
 }

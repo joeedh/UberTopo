@@ -530,8 +530,10 @@ struct Namer {
   /* pieces of operands' edges */
   void find_edges()
   {
+    Vector<uint32_t, 4> found;
+    out.edge_also_off.append(0);
     for (const ResultEdge &re : res.edges) {
-      uint32_t best = kNone;
+      found.clear();
       for (const EdgeUse &u : re.uses) {
         const ResultFace &r = res.faces[int(u.facet)];
         const Polygon &g0 = a.in.polygons[int(r.source)];
@@ -555,17 +557,23 @@ struct Namer {
           const PlanarGraph pg(a.in, g.plane, g.axis);
           for (uint32_t x : g.edges) {
             const SrcEdge &se = a.in.edges[int(x)];
-            if (se.edge == kNone || (best != kNone && !edge_before(x, best))) {
+            if (se.edge == kNone || std::find(found.begin(), found.end(), x) != found.end()) {
               continue;
             }
             /* (p is in the plane of each triangle that it is a corner of only) */
             if (r.whole ? (re.a == se.a && re.b == se.b) : (on(pg, se, re.a) && on(pg, se, re.b))) {
-              best = x;
+              found.append(x);
             }
           }
         }
       }
-      out.edge_src.append(best);
+      /* (stable: of equals, the first found, as before) */
+      std::stable_sort(found.begin(), found.end(), [&](uint32_t x, uint32_t y) { return edge_before(x, y); });
+      out.edge_src.append(found.size() > 0 ? found[0] : kNone);
+      for (int i = 1; i < int(found.size()); i++) {
+        out.edge_also.append(found[i]);
+      }
+      out.edge_also_off.append(uint32_t(out.edge_also.size()));
     }
   }
   bool same_face(uint32_t s, uint32_t t) const

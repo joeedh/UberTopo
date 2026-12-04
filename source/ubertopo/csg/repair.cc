@@ -154,6 +154,10 @@ struct Reader {
     g.off.append(0);
     bool touched = false;
     litestl::util::Map<uint64_t, uint32_t> sides; /* the face's own edges */
+    /* by point of g: the corner it was (of the first, where points came together) */
+    Vector<CornerSource, 8> corner;
+    const auto &from = r.provenance.corners;
+    const uint32_t first_corner = r.provenance.corner_off.size() > fi ? r.provenance.corner_off[int(fi)] : kNone;
     for (int l = 0; l + 1 < int(f.off.size()); l++) {
       const uint32_t b = uint32_t(g.pts.size());
       for (uint32_t i = f.off[l]; i < f.off[l + 1]; i++) {
@@ -161,13 +165,16 @@ struct Reader {
         touched = touched || shared[int(p)];
         if (g.pts.size() == b || g.pts[int(g.pts.size()) - 1] != p) {
           g.pts.append(p);
+          corner.append(first_corner != kNone ? from[int(first_corner + i)] : CornerSource());
         }
       }
       while (g.pts.size() > b + 1 && g.pts[int(g.pts.size()) - 1] == g.pts[int(b)]) {
         g.pts.resize(g.pts.size() - 1);
+        corner.resize(g.pts.size());
       }
       if (g.pts.size() < b + 3) {
         g.pts.resize(b);
+        corner.resize(b);
         continue;
       }
       for (uint32_t i = b; i < g.pts.size(); i++) {
@@ -204,7 +211,15 @@ struct Reader {
       g.for_each_edge([&](uint32_t i, uint32_t j) {
         g.edges.append(edge(real, g.pts[int(i)], g.pts[int(j)], kNone));
       });
+      g.corners = uint32_t(in.corner_src.size());
+      for (const CornerSource &c : corner) {
+        in.corner_src.append(c);
+      }
       return add(g, n) ? CsgCode::Ok : CsgCode::Inconsistent;
+    }
+    litestl::util::Map<uint32_t, uint32_t> corner_at; /* by point: in corner */
+    for (uint32_t i = 0; i < g.pts.size(); i++) {
+      corner_at.add(g.pts[int(i)], i);
     }
     Vector<PointTriangle> moved;
     if (ok) {
@@ -236,8 +251,11 @@ struct Reader {
       h.outline = outline;
       h.off.append(0);
       h.off.append(3);
+      h.corners = uint32_t(in.corner_src.size());
       for (int i = 0; i < 3; i++) {
         h.pts.append(t[i]);
+        const uint32_t *c = corner_at.lookup_ptr(t[i]);
+        in.corner_src.append(c ? corner[int(*c)] : CornerSource());
       }
       for (int i = 0; i < 3; i++) {
         const uint32_t p = t[i], q = t[(i + 1) % 3];

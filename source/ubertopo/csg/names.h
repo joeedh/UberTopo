@@ -41,6 +41,11 @@ struct Names {
   /* what elements of the result are in an operand; kNone for none */
   litestl::util::Vector<uint32_t> vertex_src; /* by point: in Input::verts */
   litestl::util::Vector<uint32_t> edge_src;   /* by result edge: in Input::edges */
+  /* the other Input::edges that a result edge is on, in the order edge_src
+   * would pick them: result edge x's are from edge_also_off[x] to
+   * edge_also_off[x + 1] */
+  litestl::util::Vector<uint32_t> edge_also;
+  litestl::util::Vector<uint32_t> edge_also_off;
   uint32_t ordinals = 0; /* vertices that share a name with others, beyond the first */
   uint32_t weak = 0;     /* vertices whose sources don't fix a point */
   uint32_t collisions = 0; /* faces that share a name with others, beyond the first */

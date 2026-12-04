@@ -369,9 +369,30 @@ struct Writer {
     for (const Provenance::Face &f : rep.provenance.faces) {
       rep.sources.append({n.leaf_ids[f.leaf], n.operands[f.leaf].k->face_id(topo::FaceRef(f.face)), f.reversed});
     }
+    /* the coedge at each corner: of its face, from its vertex to the next */
+    Vector<uint32_t> coedge_of;
+    litestl::util::Map<uint64_t, uint32_t> coedge;
+    for (uint32_t i = 0; i < rep.result.faces.size(); i++) {
+      const ResultFace &f = rep.result.faces[int(i)];
+      coedge.clear();
+      k.for_each_loop(topo::FaceRef(rep.face_of[int(i)]), [&](topo::LoopRef l) {
+        k.for_each_coedge(l, [&](topo::CoedgeRef c) {
+          coedge.add((uint64_t(k.start_vert(c).i) << 32) | k.start_vert(k.next(c)).i, c.i);
+        });
+      });
+      for (int l = 0; l + 1 < int(f.off.size()); l++) {
+        const uint32_t b = f.off[l], n = f.off[l + 1] - b;
+        for (uint32_t j = 0; j < n; j++) {
+          const uint32_t p = rep.vert_of[int(f.pts[int(b + j)])], q = rep.vert_of[int(f.pts[int(b + (j + 1) % n)])];
+          const uint32_t *c = coedge.lookup_ptr((uint64_t(p) << 32) | q);
+          coedge_of.append(c ? *c : kNone);
+        }
+      }
+    }
     const ElementMap map{{rep.vert_of.data(), size_t(rep.vert_of.size())},
                          {rep.edge_of.data(), size_t(rep.edge_of.size())},
                          {rep.face_of.data(), size_t(rep.face_of.size())},
+                         {coedge_of.data(), size_t(coedge_of.size())},
                          {rep.regions.data(), size_t(rep.regions.size())}};
     return copy_attributes(rep.provenance, n, map, options.rules, k, &rep.bad_leaf);
   }

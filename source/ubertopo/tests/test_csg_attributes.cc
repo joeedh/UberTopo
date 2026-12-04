@@ -50,6 +50,22 @@ void paint(LComplex &k, int operand)
   put(k.faces.group(), 3);
   put(k.faces.sides().group(), 4);
   put(k.regions.group(), 5);
+  put(k.coedges.group(), 6);
+}
+
+constexpr double kNoCorner = 1e30;
+
+/* by coedge: the position of its corner, placed, one double per axis */
+void paint_corners(LComplex &k, const csg::GridPlacement &place)
+{
+  const char *names[3] = {"cx", "cy", "cz"};
+  for (int i = 0; i < 3; i++) {
+    auto *c = k.coedges.group().ensure<DoubleCol>(names[i], kNoCorner);
+    k.coedges.for_each_live([&](uint32_t e) {
+      const auto &p = k.pos(k.start_vert(topo::CoedgeRef(e)));
+      c->set(e, double(place.apply(csg::I3(p[0].raw, p[1].raw, p[2].raw))[i]));
+    });
+  }
 }
 
 /* a value, or null */
@@ -207,6 +223,189 @@ void test_marks()
          reversed, verts, no_vert, edges, no_edge, parts, regions);
   UT_CHECK(faces > 800 && reversed > 30 && verts > 600 && no_vert > 100 && edges > 1000 && no_edge > 100 && parts > 100 &&
            regions > 100);
+}
+
+/* corners of random trees (any coedge column, not only UVs): the position
+ * column of paint_corners is where the corner is, exactly at a corner of the
+ * source face (a Split of weight 1), to a quantum on an edge of it (an Interp
+ * of its two corners, by length); a corner with no source has the default.
+ * The int column (copied, also by an Interp) names a coedge of the face that
+ * the result face comes from. Half of the trees may not refine the quantum,
+ * so that some results are repaired (corners through read_rounded and
+ * compose_provenance). */
+void test_corners()
+{
+  SplitMix64 r(83);
+  uint32_t copied = 0, between = 0, none = 0, repaired = 0;
+  double worst = 0;
+  for (int s = 0; s < 300; s++) {
+    World w;
+    w.op(1, 0, Op(1 + s % 3));
+    std::map<uint64_t, const LComplex *> of;
+    std::map<uint64_t, csg::GridPlacement> place;
+    const int n = 2 + int(r.below(4));
+    for (int i = 0; i < n; i++) {
+      Operands o;
+      add_random(r, 3, o);
+      LComplex k = *o.k.back();
+      paint(k, i);
+      CsgLeaf l;
+      l.thin = r.below(2);
+      l.kind = r.below(4) ? LabelKind::Solid : LabelKind::Air;
+      l.place = random_placement(r);
+      for (int j = 0; j < 3; j++) {
+        l.place.offset[j] = int64_t(r.below(3));
+      }
+      paint_corners(k, l.place);
+      l.operand = w.store.add(std::move(k));
+      of[uint64_t(i)] = w.store.find(l.operand);
+      place[uint64_t(i)] = l.place;
+      w.put(10 + uint64_t(i), 1, l);
+    }
+    BoolOptions opt;
+    opt.max_quantum_shift = s % 2 ? 14 : 0; /* (0: rounding needs repairs) */
+    const Out a = test::run(w.t, w.store, opt);
+    repaired += a.rep.output.repair.rounds > 0;
+    const double scale = std::ldexp(1.0, a.rep.quantum_shift);
+    const auto &g = a.k.coedges.group();
+    auto placed = [&](int32_t operand, topo::VertRef v) {
+      const auto &p = of[uint64_t(operand)]->pos(v);
+      const csg::I3 q = place[uint64_t(operand)].apply(csg::I3(p[0].raw, p[1].raw, p[2].raw));
+      return std::array<double, 3>{double(q[0]) * scale, double(q[1]) * scale, double(q[2]) * scale};
+    };
+    a.k.coedges.for_each_live([&](uint32_t c) {
+      const int32_t m = mark(g, c);
+      const auto &v = a.k.pos(a.k.start_vert(topo::CoedgeRef(c)));
+      const std::array<double, 3> here = {double(v[0].raw), double(v[1].raw), double(v[2].raw)};
+      const double x[3] = {*at<DoubleCol>(g, "cx", c), *at<DoubleCol>(g, "cy", c), *at<DoubleCol>(g, "cz", c)};
+      if (m < 0) {
+        none++;
+        UT_CHECK(x[0] == kNoCorner && x[1] == kNoCorner && x[2] == kNoCorner);
+        return;
+      }
+      UT_CHECK(m / 1000000 == 6);
+      const int32_t operand = (m / 1000) % 1000;
+      const LComplex &k = *of[uint64_t(operand)];
+      const topo::CoedgeRef sc(uint32_t(m % 1000));
+      const int32_t fm = mark(a.k.faces.group(), a.k.face_of(topo::CoedgeRef(c)).i);
+      UT_CHECK(fm / 1000 % 1000 == operand && k.face_of(sc).i == uint32_t(fm % 1000));
+      const bool exact = x[0] * scale == here[0] && x[1] * scale == here[1] && x[2] * scale == here[2];
+      if (exact && placed(operand, k.start_vert(sc)) == here) {
+        copied++;
+        return;
+      }
+      /* between the corner and the next one: the vertex near the segment, and
+       * the value near the vertex, by at most what rounding moved it (a cut
+       * point may round onto a source vertex's position) */
+      between++;
+      const auto p = placed(operand, k.start_vert(sc)), q = placed(operand, k.start_vert(k.next(sc)));
+      double d2 = 0, e2 = 0, t = 0, len2 = 0;
+      for (int i = 0; i < 3; i++) {
+        t += (here[i] - p[i]) * (q[i] - p[i]);
+        len2 += (q[i] - p[i]) * (q[i] - p[i]);
+      }
+      t /= len2;
+      for (int i = 0; i < 3; i++) {
+        const double d = p[i] + t * (q[i] - p[i]) - here[i], e = x[i] * scale - here[i];
+        d2 += d * d;
+        e2 += e * e;
+      }
+      worst = std::max(worst, std::sqrt(e2));
+      UT_CHECK(d2 <= 0.76 && e2 <= 0.76 && t >= 0 && t <= 1);
+    });
+  }
+  printf("corners: %u copied, %u between two, %u from nothing; %u results repaired; worst %.3f quanta off\n", copied,
+         between, none, repaired, worst);
+  UT_CHECK(copied > 3000 && between > 300 && none > 300 && repaired > 5);
+}
+
+/* a quantity on edges that edges of two operands make together (a Merge of
+ * the editor's: by default the mean of floats, the first int; by a rule; by a
+ * custom mix), and a custom split mix on corners */
+bool mix_max(litestl::attr::ColumnBase &col, const litestl::attr::MixBatch &b, const topo::PropEventInfo &info)
+{
+  UT_CHECK(info.event == topo::PropEvent::Merge && info.group == Grp::Edges);
+  IntCol &c = static_cast<IntCol &>(col);
+  std::vector<int32_t> out;
+  for (size_t k = 0; k < b.targets.size(); k++) {
+    int32_t m = INT32_MIN;
+    for (uint32_t s = b.offsets[k]; s < b.offsets[k + 1]; s++) {
+      m = std::max(m, c[b.sources[s]]);
+    }
+    out.push_back(m);
+  }
+  for (size_t k = 0; k < b.targets.size(); k++) {
+    c.set(b.targets[k], out[k]);
+  }
+  return true;
+}
+bool plus_one(litestl::attr::ColumnBase &col, const litestl::attr::MixBatch &b, const topo::PropEventInfo &info)
+{
+  UT_CHECK(info.event == topo::PropEvent::Split && info.group == Grp::Coedges);
+  IntCol &c = static_cast<IntCol &>(col);
+  std::vector<int32_t> out;
+  for (size_t k = 0; k < b.targets.size(); k++) {
+    out.push_back(c[b.sources[b.offsets[k]]] + 1);
+  }
+  for (size_t k = 0; k < b.targets.size(); k++) {
+    c.set(b.targets[k], out[k]);
+  }
+  return true;
+}
+
+void test_merged()
+{
+  World w;
+  LComplex k[2] = {box_complex({0, 0, 0}, {10, 10, 10}), box_complex({10, 0, 0}, {20, 10, 10})};
+  paint(k[0], 0);
+  paint(k[1], 1);
+  w.op(1, 0, Op::Union);
+  const LComplex *box[2];
+  for (int i = 0; i < 2; i++) {
+    const PersistentId h = w.store.add(std::move(k[i]));
+    box[i] = w.store.find(h);
+    w.put(uint64_t(2 + i), 1, w.leaf(h));
+  }
+  topo::PropagationRules sum, custom;
+  sum.conserved(Grp::Edges, "amount");
+  custom.add({Grp::Edges, "mark", {}, MixPolicy::Custom, {}, {}, mix_max});
+  custom.add({Grp::Coedges, "mark", MixPolicy::Custom, {}, {}, {}, plus_one});
+  for (int rule = 0; rule < 3; rule++) {
+    BoolOptions opt;
+    opt.rules = rule == 1 ? &sum : rule == 2 ? &custom : nullptr;
+    const Out a = test::run(w.t, w.store, opt);
+    const csg::Provenance &from = a.rep.output.provenance;
+    uint32_t merged = 0;
+    for (uint32_t x = 0; x < from.edges.size(); x++) {
+      const topo::EdgeRef e(a.rep.output.edge_of[int(x)]);
+      const double amount = *at<DoubleCol>(a.k.edges.group(), "amount", e.i);
+      const int32_t m = mark(a.k.edges.group(), e.i);
+      if (from.also_off[int(x)] == from.also_off[int(x + 1)]) {
+        UT_CHECK(m == 2000000 + int32_t(from.edges[int(x)].leaf) * 1000 + int32_t(from.edges[int(x)].edge));
+        continue;
+      }
+      /* one edge of each box */
+      merged++;
+      UT_CHECK(from.also_off[int(x + 1)] - from.also_off[int(x)] == 1);
+      const csg::Provenance::Edge &p = from.edges[int(x)], &q = from.also[int(from.also_off[int(x)])];
+      UT_CHECK(p.leaf == 0 && q.leaf == 1 && p.part == 1 && q.part == 1);
+      const double ap = 100.0 + p.edge, aq = 100.0 + q.edge;
+      UT_CHECK(amount == (rule == 1 ? ap + aq : (ap + aq) / 2));
+      UT_CHECK(m == 2000000 + (rule == 2 ? 1000 + int32_t(q.edge) : int32_t(p.edge)));
+    }
+    UT_CHECK(merged == 4);
+    uint32_t corners = 0;
+    /* every corner is a source corner: the custom mix adds one */
+    a.k.coedges.for_each_live([&](uint32_t c) {
+      const int32_t m = mark(a.k.coedges.group(), c) - (rule == 2 ? 1 : 0);
+      corners += m >= 0;
+      UT_CHECK(m / 1000000 == 6);
+      const LComplex &src = *box[(m / 1000) % 1000];
+      const topo::CoedgeRef sc(uint32_t(m % 1000));
+      UT_CHECK(src.pos(src.start_vert(sc)) == a.k.pos(a.k.start_vert(topo::CoedgeRef(c))));
+    });
+    UT_CHECK(corners == 44);
+  }
 }
 
 /* a conserved quantity: parts by area, by length */
@@ -777,6 +976,8 @@ int main()
 {
   const size_t baseline = litestl::alloc::getMemorySize();
   test_marks();
+  test_corners();
+  test_merged();
   test_conserved();
   test_projected();
   test_curved();

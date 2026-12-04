@@ -25,8 +25,13 @@
  * A rule may name MixPolicy::Custom for an event together with a CustomMixFn
  * (ColumnRule::custom). The editor then leaves the column out of the group
  * mix and runs the function on it afterwards, which gives a column type with
- * no Custom mix of its own (BoolColumn) a mix such as OR. CSG reads only the
- * split rule and doesn't run custom functions. */
+ * no Custom mix of its own (BoolColumn) a mix such as OR.
+ *
+ * CSG (csg/attributes.h) follows the same rules: pieces of faces and edges
+ * are Splits, a corner at a source corner a Split of weight 1, one on a
+ * source edge an Interp of its two corners, and an edge on edges of several
+ * operands a Merge of them. It runs custom functions on a scratch column
+ * that holds the sources. */
 
 #include <optional>
 #include <span>

@@ -8,7 +8,7 @@
 namespace ubertopo::csg {
 
 /** Part of every cache key: results can change when it does. */
-inline constexpr uint32_t kEngineVersion = 2;
+inline constexpr uint32_t kEngineVersion = 3; /* 3: coedge columns, merged edges (UV W17b) */
 
 struct BoolOptions {
   /** From the tree's frame to the output's, in quanta of the operands. */
@@ -22,7 +22,8 @@ struct BoolOptions {
    * (repair.h), at the finest of these quanta. What is smaller than a quantum
    * may vanish then; the report tells. 0: not at all. */
   int max_repair_rounds = 16;
-  /** How attributes of faces and edges are split (default: copied). */
+  /** How attributes are propagated (attributes.h; default: copied, and corners
+   * on an edge interpolated). */
   const topo::PropagationRules *rules = nullptr;
   bool validate_operands = true;
   bool validate_result = true;

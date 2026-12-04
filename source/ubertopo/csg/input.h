@@ -76,11 +76,22 @@ struct SrcEdge {
   uint32_t a, b; /* points */
 };
 
+/** What the corner of a face at a point is, in coedges of the operand that the
+ * face is of: (1 - t) times the corner of @p from plus t times the corner of
+ * @p next, from's next coedge on its loop. A coedge's corner is the face's
+ * corner at its start vertex. t 0: from's own corner (next may be kNone).
+ * from kNone: nothing, a point inside the face. */
+struct CornerSource {
+  uint32_t from = kNone, next = kNone;
+  double t = 0;
+};
+
 /** A planar face, or a triangle of T(f). Loops run with the interior on the
  * left, seen from the front. */
 struct Polygon {
   uint32_t leaf = kNone, face = kNone, plane = kNone;
   uint32_t outline = kNone; /* of a triangle: its face's */
+  uint32_t corners = kNone; /* Input::corner_src of pts[0], then of the others in order; kNone: none */
   uint32_t region[2] = {kNone, kNone}; /* front, back */
   int8_t sign = 0;                     /* the front normal along (+1) or against the plane's */
   int8_t axis = 0;                     /* a projection axis: the plane's normal is non-zero there */
@@ -127,6 +138,7 @@ struct Input {
   litestl::util::Vector<SrcEdge> edges;
   litestl::util::Vector<Polygon> polygons;
   litestl::util::Vector<Outline> outlines;
+  litestl::util::Vector<CornerSource> corner_src; /* of the polygons' corners (Polygon::corners) */
   litestl::util::Vector<uint32_t> leaf_begin; /* first polygon of each leaf, and the end */
   I3 shift{0, 0, 0};                          /* added to all coordinates */
   bool self = false;                          /* polygons of one leaf may cross */

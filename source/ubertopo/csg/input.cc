@@ -1,6 +1,7 @@
 #include "ubertopo/csg/input.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 
 #include "litestl/util/map.h"
@@ -94,12 +95,56 @@ struct Reader {
     return true;
   }
 
+  /* by point of @p p: the corner it is (CornerSource). A point of a coedge's
+   * run that isn't its start vertex is on its edge, at the run's length up to
+   * it over the whole run's. */
+  litestl::util::Vector<CornerSource, 32> corner_of;
+  void find_corners(const topo::FacePoints<Lattice> &p)
+  {
+    corner_of.clear();
+    corner_of.resize(p.pts.size());
+    auto length = [&](uint32_t i, uint32_t j) {
+      double s = 0;
+      for (int x = 0; x < 3; x++) {
+        const double d = double(p.pts[int(j)][x].raw) - double(p.pts[int(i)][x].raw);
+        s += d * d;
+      }
+      return std::sqrt(s);
+    };
+    for (uint32_t l = 0; l + 1 < p.off.size(); l++) {
+      const uint32_t b = p.off[int(l)], e = p.off[int(l) + 1];
+      for (uint32_t s = b; s < e;) {
+        const uint32_t c = p.owner[int(s)];
+        uint32_t end = s + 1;
+        while (end < e && p.owner[int(end)] == c) {
+          end++;
+        }
+        const uint32_t next = k.next(topo::CoedgeRef(c)).i;
+        corner_of[int(s)] = {c, next, 0.0};
+        if (end > s + 1) {
+          /* a curved edge's points */
+          double total = 0;
+          for (uint32_t i = s; i < end; i++) {
+            total += length(i, i + 1 < e ? i + 1 : b);
+          }
+          double run = 0;
+          for (uint32_t i = s + 1; i < end; i++) {
+            run += length(i - 1, i);
+            corner_of[int(i)] = {c, next, total > 0 ? run / total : 0.0};
+          }
+        }
+        s = end;
+      }
+    }
+  }
+
   /* corners [i, n) of one loop, given as indices into fp.pts */
   template <typename IdOf> void add_loop(Polygon &g, uint32_t n, IdOf &&id_of, bool diagonals)
   {
     const uint32_t base = uint32_t(g.pts.size());
     for (uint32_t i = 0; i < n; i++) {
       g.pts.append(point(fp.pts[int(id_of(mirrored ? n - 1 - i : i))]));
+      in.corner_src.append(corner_of[int(id_of(mirrored ? n - 1 - i : i))]);
     }
     for (uint32_t i = 0; i < n; i++) {
       /* the edge from corner i to the next, in the loop's own order */
@@ -140,7 +185,9 @@ struct Reader {
     g.region[1] = k.region(f, 1).i;
     bool degenerate = false;
     if (k.face_proj_axis(f) < 0 && topo::face_points_planar<Lattice>(fp.view(), &degenerate)) {
+      find_corners(fp);
       g.whole = true;
+      g.corners = uint32_t(in.corner_src.size());
       g.off.append(0);
       for (uint32_t l = 0; l + 1 < fp.off.size(); l++) {
         const uint32_t b = fp.off[int(l)];
@@ -178,6 +225,7 @@ struct Reader {
       return CsgCode::BadOperand;
     }
     const topo::FacePoints<Lattice> &tp = tess.points();
+    find_corners(tp);
     Outline o;
     o.first = uint32_t(in.polygons.size());
     o.count = uint32_t(tess.triangles().size());
@@ -194,6 +242,7 @@ struct Reader {
     for (const geom::Triangle &t : tess.triangles()) {
       Polygon h = g;
       h.whole = false;
+      h.corners = uint32_t(in.corner_src.size());
       h.off.append(0);
       add_loop(h, 3, [&](uint32_t i) { return t[int(i)]; }, true);
       if (!finish(h, tp.pts[int(t[0])], tp.pts[int(t[1])], tp.pts[int(t[2])])) {
