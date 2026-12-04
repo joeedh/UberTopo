@@ -22,7 +22,7 @@ Common runs:
 - One method, every view: `ut_uvlab --out=OUT --cases=D --methods=planar --views=all`.
 - The local .blend meshes:
   `ut_uvlab --out=OUT --cases=blend --blend-dir=C:/dev/uv-blend-meshes`.
-- With Blender's unwraps next to the baselines (1000 runs, 74 MB, 134 s for the generated cases):
+- With Blender's unwraps next to the baselines (1000 runs, 75 MB, 98 to 134 s for the generated cases):
   `ut_uvlab --out=OUT --methods=reference,planar,blender-abf,blender-conformal,blender-minstretch`.
 - What exists: `ut_uvlab --list`.
 

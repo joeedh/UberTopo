@@ -853,7 +853,7 @@ Expectations. **Drafted 2026-12-03 on branch `uv-w8`; awaiting the owner's revie
   phase 3 file; `docs/uvlab.md`.
 - **Measurements (2026-12-03):**
   - uvlab, default sweep: both baselines (400 runs, 32 MB) in 55 s, against W6's 29 s
-    (OI-UV-11); with Blender's three methods (1000 runs, 74 MB) in 134 s; the .blend
+    (OI-UV-11); with Blender's three methods (1000 runs, 75 MB) in 98 to 134 s over two runs; the .blend
     meshes in 12.4 s.
   - Eigen's simplicial LDLᵀ, single-threaded, for the wall-time targets (plan §8.3).
 - **Found while drafting:**
