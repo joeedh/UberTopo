@@ -47,6 +47,54 @@
 
 namespace ubertopo::topo {
 
+/** The interior points of edge @p e's certified flattening at @p tol, rounded
+ * to C, in edge order (vs[0] -> vs[1]), by the rules in the header comment: a
+ * rounded point equal to its predecessor or to either end vertex is dropped.
+ * They depend only on the edge's curve ref, its .e.range, its end vertices'
+ * positions and @p tol, so a cache keyed on those may keep them (TessCache::
+ * refresh). Empty and true for a straight edge; empty and false if the
+ * carrier doesn't flatten. Reads @p k only, so threads may run it at once. */
+template <geom::CoordType C>
+bool flatten_edge_points(const Complex<C> &k, EdgeRef e, double tol, litestl::util::Vector<geom::Point<C>> &pts)
+{
+  pts.clear();
+  const litestl::attr::PoolRef ref = k.edges.template get<".e.curve">()[e.i];
+  if (ref.none()) {
+    return true;
+  }
+  const auto rg = k.edges.template get<".e.range">()[e.i];
+  const auto c = curves::curve3(k.geom, ref);
+  const double lo = std::min(rg[0], rg[1]), hi = std::max(rg[0], rg[1]);
+  litestl::util::Vector<double> ts;
+  if (!c || !(lo < hi) || !curves::flatten<3>(*c, lo, hi, tol, ts) || ts.size() < 2) {
+    return false;
+  }
+  if (rg[0] > rg[1]) {
+    std::reverse(ts.begin(), ts.end());
+  }
+  const auto vs = k.edge_verts(e);
+  const geom::Point<C> &a = k.pos(vs[0]), &b = k.pos(vs[1]);
+  geom::Point<C> prev = a;
+  for (int i = 1; i + 1 < ts.size(); i++) {
+    curves::Vec<3> out[1];
+    c->eval(ts[i], 0, out, curves::Side::Above);
+    geom::Point<C> p;
+    if (!round_point<C>(litestl::math::double3(out[0][0], out[0][1], out[0][2]), p)) {
+      pts.clear();
+      return false;
+    }
+    if (geom::lex_compare<C>(p, prev) == 0 || geom::lex_compare<C>(p, a) == 0) {
+      continue;
+    }
+    pts.append(p);
+    prev = p;
+  }
+  while (pts.size() > 0 && geom::lex_compare<C>(pts[pts.size() - 1], b) == 0) {
+    pts.pop_back();
+  }
+  return true;
+}
+
 template <geom::CoordType C> class Skeleton {
 public:
   using Point = geom::Point<C>;
@@ -196,48 +244,40 @@ public:
   {
     return uint32_t(extra_.size());
   }
+  double tolerance() const
+  {
+    return tol_;
+  }
+  /** Gives curved edge @p e the interior points @p pts (or none, and failed,
+   * if @p failed), as flatten_edge_points made them for this complex and
+   * tolerance, instead of flattening it here. A no-op for a straight edge or
+   * one already flattened; aborts after freeze(). */
+  void set_interior(EdgeRef e, std::span<const Point> pts, bool failed)
+  {
+    if (k_.edges.template get<".e.curve">()[e.i].none() || span_.find(e.i) != span_.end()) {
+      return;
+    }
+    if (frozen_) {
+      fprintf(stderr, "ubertopo::Skeleton: set_interior of edge %u after freeze()\n", e.i);
+      abort();
+    }
+    span_.emplace(e.i, add_interior(e, failed ? std::span<const Point>() : pts, failed));
+  }
 
 private:
   std::pair<uint32_t, uint32_t> flatten_edge(EdgeRef e)
   {
+    litestl::util::Vector<Point> pts;
+    const bool ok = flatten_edge_points<C>(k_, e, tol_, pts);
+    return add_interior(e, std::span<const Point>(pts.data(), pts.size()), !ok);
+  }
+  std::pair<uint32_t, uint32_t> add_interior(EdgeRef e, std::span<const Point> pts, bool failed)
+  {
     const uint32_t off = uint32_t(ids_.size());
-    const litestl::attr::PoolRef ref = k_.edges.template get<".e.curve">()[e.i];
-    if (ref.none()) {
-      return {off, 0};
-    }
-    const auto rg = k_.edges.template get<".e.range">()[e.i];
-    const auto c = curves::curve3(k_.geom, ref);
-    const double lo = std::min(rg[0], rg[1]), hi = std::max(rg[0], rg[1]);
-    litestl::util::Vector<double> ts;
-    if (!c || !(lo < hi) || !curves::flatten<3>(*c, lo, hi, tol_, ts) || ts.size() < 2) {
+    if (failed) {
       failed_ = true;
       failed_edges_.append(e.i);
       return {off, 0};
-    }
-    if (rg[0] > rg[1]) {
-      std::reverse(ts.begin(), ts.end());
-    }
-    const auto vs = k_.edge_verts(e);
-    const Point &a = k_.pos(vs[0]), &b = k_.pos(vs[1]);
-    Point prev = a;
-    litestl::util::Vector<Point> pts;
-    for (int i = 1; i + 1 < ts.size(); i++) {
-      curves::Vec<3> out[1];
-      c->eval(ts[i], 0, out, curves::Side::Above);
-      Point p;
-      if (!round_point<C>(litestl::math::double3(out[0][0], out[0][1], out[0][2]), p)) {
-        failed_ = true;
-        failed_edges_.append(e.i);
-        return {off, 0};
-      }
-      if (geom::lex_compare<C>(p, prev) == 0 || geom::lex_compare<C>(p, a) == 0) {
-        continue;
-      }
-      pts.append(p);
-      prev = p;
-    }
-    while (pts.size() > 0 && geom::lex_compare<C>(pts[pts.size() - 1], b) == 0) {
-      pts.pop_back();
     }
     for (const Point &p : pts) {
       ids_.append(nv_ + uint32_t(extra_.size()));
