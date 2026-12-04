@@ -28,11 +28,15 @@
  *  4. Triangles: each T(f) triangle's corners mapped to UV vertices, wound
  *     backwards where the face's sign is -1. Two sets over the same UV
  *     vertices (P3): the judge set is T(f); the operator set is what the
- *     solver assembles, which is also T(f) until W10's overlay flips it.
- *  5. Geometry: each UV vertex at its source vertex, in double, centred on
- *     the mean of the chart's UV vertices and scaled by 2^scale_log2 so the
- *     mean edge length falls in [0.75, 1.5). Each triangle's isometric 2-D
- *     frame comes from these positions.
+ *     solver assembles. It is built as a copy of T(f); apply_overlay() puts
+ *     a TessOverlay's flipped triangles in it (W10a).
+ *  5. Geometry (uv/param/frame.h): each UV vertex at its source vertex, in
+ *     double, centred on the chart's box midpoint rounded to a power-of-two
+ *     grid (a centre that moves with the chart, so a translation by a
+ *     multiple of the grid step leaves the centred positions bit for bit;
+ *     W10a, replacing W3a's mean) and scaled by 2^scale_log2 so the mean edge
+ *     length falls in [0.75, 1.5). Each triangle's isometric 2-D frame comes
+ *     from these positions.
  *  6. Boundary and topology: a boundary edge is an unordered pair of UV
  *     vertices used by exactly one judge triangle. Boundary edges chain into
  *     loops. chi = V - E + F over UV vertices, unique edges and judge
@@ -48,6 +52,10 @@
  * in order of first appearance among those corners. UV vertex, corner and
  * loop indices are global (into the ChartSet's arrays).
  *
+ * Size: corners, UV vertices and triangles are numbered in uint32_t, so a
+ * scope with more than ChartOptions::max_corners (2^32 - 1) corners or
+ * triangles is refused (TooLarge), never wrapped.
+ *
  * Determinism: union-finds keep the smallest index as a class's
  * representative; the per-chart work runs in parallel over fixed chunks of
  * charts and writes only its own ranges, so the result is the same, byte for
@@ -62,7 +70,9 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/tess_cache.h"
+#include "ubertopo/topo/tess_overlay.h"
 #include "ubertopo/uv/layout.h"
+#include "ubertopo/uv/param/frame.h"
 
 namespace ubertopo::uv {
 
@@ -134,13 +144,6 @@ struct ChartInfo {
 };
 static_assert(sizeof(ChartInfo) == 64);
 
-/** A triangle's isometric 2-D frame: corner 0 at the origin, corner 1 at
- * (x1, 0) with x1 >= 0, corner 2 at (x2, y2) with y2 >= 0. In the chart's
- * scaled frame. All zero for a triangle whose first edge has zero length. */
-struct TriFrame {
-  double x1 = 0.0, x2 = 0.0, y2 = 0.0;
-};
-
 /** One triangle set, struct-of-arrays. A chart's triangles are
  * [chart_off[c], chart_off[c + 1]), its faces' in its face order, each face's
  * in T(f) order. */
@@ -176,14 +179,22 @@ struct ChartView {
   }
 };
 
+/** The most corners (and triangles) a chart set may number: uint32_t
+ * indices, with NONE kept free. */
+inline constexpr uint64_t kMaxChartCorners = 0xFFFFFFFFull;
+
 struct ChartOptions {
   ChartMode mode = ChartMode::Seams;
   bool include_apertures = false;
+  /* the scope's corners and triangles may not exceed this; lowered only by
+   * tests of the limit */
+  uint64_t max_corners = kMaxChartCorners;
 };
 
 enum class ChartBuildCode : uint8_t {
   Ok,
   NoLayout, /* the complex has no such layout: nothing was built */
+  TooLarge, /* the scope has more corners or triangles than max_corners: nothing was built */
 };
 
 /** The chart mesh (see the header comment). Fields are public for reading;
@@ -221,7 +232,7 @@ struct ChartSet {
 
   /* ---- triangles (P3) ---- */
   ChartTris judge; /* T(f): guard rows, acceptance and metrics read these */
-  ChartTris op;    /* what the solver assembles (T(f) until W10's overlay) */
+  ChartTris op;    /* what the solver assembles: T(f), or a TessOverlay's triangles (apply_overlay) */
 
   /* ---- boundary loops ---- */
   litestl::util::Vector<uint32_t> loop_off; /* loops + 1, into loop_uv */
@@ -270,7 +281,8 @@ struct ChartSet {
 /** Builds @p out (see the header comment) for layout @p layout of @p k.
  * @p faces is the scope; empty means every live face. Reads @p cache if it
  * is current for @p k, and otherwise builds a private one; never writes it.
- * NoLayout, with @p out empty, if the layout doesn't exist. */
+ * NoLayout, with @p out empty, if the layout doesn't exist; TooLarge, with
+ * @p out empty, if the scope numbers too many corners or triangles. */
 template <geom::CoordType C>
 ChartBuildCode build_chart_set(const topo::Complex<C> &k, std::string_view layout, const ChartOptions &opt,
                                ChartSet &out, std::span<const uint32_t> faces = {},
@@ -286,5 +298,17 @@ extern template ChartBuildCode build_chart_set<geom::Lattice>(const topo::Comple
                                                               std::string_view, const ChartOptions &, ChartSet &,
                                                               std::span<const uint32_t>,
                                                               const topo::TessCache<geom::Lattice> *);
+
+/** Rebuilds @p cs's operator set from @p ov: each face's triangles as the
+ * overlay has them (its flipped triangles where it cloned the face, T(f)
+ * elsewhere), mapped to UV vertices and wound like the judge set, with their
+ * frames. @p ov's base must hold the entries @p cs was built from. False,
+ * with the operator set a copy of the judge set, if a face's triangle count
+ * differs from the chart set's. */
+template <geom::CoordType C> bool apply_overlay(const topo::TessOverlay<C> &ov, ChartSet &cs);
+
+extern template bool apply_overlay<double>(const topo::TessOverlay<double> &, ChartSet &);
+extern template bool apply_overlay<float>(const topo::TessOverlay<float> &, ChartSet &);
+extern template bool apply_overlay<geom::Lattice>(const topo::TessOverlay<geom::Lattice> &, ChartSet &);
 
 } // namespace ubertopo::uv

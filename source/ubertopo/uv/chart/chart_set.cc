@@ -1,8 +1,8 @@
 /* ChartSet (plan 2026-12-02-uv-generation §4.4a, W3a). The scope, the chart
  * edges, the charts and the corner numbering are found on the calling
- * thread; orientation, UV vertices, triangles, geometry, boundary and pins
- * run in parallel over fixed chunks of charts, each chart writing only its
- * own ranges. Boundary loops, whose sizes aren't known in advance, are staged
+ * thread; orientation, UV vertices, triangles, geometry (uv/param/frame.h),
+ * boundary and pins run in parallel over fixed chunks of charts, each chart
+ * writing only its own ranges. Boundary loops, whose sizes aren't known in advance, are staged
  * per chunk and placed in chart order at the end. */
 
 #include "ubertopo/uv/chart/chart_set.h"
@@ -159,34 +159,6 @@ double dist(const double3 &a, const double3 &b)
   return std::sqrt(x * x + y * y + z * z);
 }
 
-TriFrame tri_frame(const double3 &p0, const double3 &p1, const double3 &p2)
-{
-  const double ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2];
-  const double bx = p2[0] - p0[0], by = p2[1] - p0[1], bz = p2[2] - p0[2];
-  const double l = std::sqrt(ax * ax + ay * ay + az * az);
-  if (!(l > 0.0)) {
-    return TriFrame();
-  }
-  const double cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
-  TriFrame t;
-  t.x1 = l;
-  t.x2 = (ax * bx + ay * by + az * bz) / l;
-  t.y2 = std::sqrt(cx * cx + cy * cy + cz * cz) / l;
-  return t;
-}
-
-/* the power of two that brings a mean edge length @p mean into [0.75, 1.5);
- * 0 for a zero or non-finite mean. frexp is exact. */
-int32_t scale_log2_for(double mean)
-{
-  if (!(mean > 0.0) || !std::isfinite(mean)) {
-    return 0;
-  }
-  int e = 0;
-  const double m = std::frexp(mean, &e); /* mean = m * 2^e, m in [0.5, 1) */
-  return m >= 0.75 ? -e : 1 - e;
-}
-
 /* a triangle edge in a chart: (lo << 32 | hi) of chart-local UV vertices,
  * and whether the triangle runs it hi -> lo */
 struct EdgeRec {
@@ -221,9 +193,12 @@ public:
   {
   }
 
-  void run(std::span<const uint32_t> faces)
+  ChartBuildCode run(std::span<const uint32_t> faces)
   {
     scope(faces);
+    if (!within_limit()) {
+      return ChartBuildCode::TooLarge;
+    }
     classify_edges();
     find_charts();
     number_corners();
@@ -247,9 +222,24 @@ public:
       }
     });
     place_loops(staged);
+    return ChartBuildCode::Ok;
   }
 
 private:
+  /* the scope's corners and triangles fit uint32_t numbering, counted in
+   * uint64_t before anything is numbered */
+  bool within_limit() const
+  {
+    uint64_t corners = 0, tris = 0;
+    for (uint32_t f = 0; f < uint32_t(in_scope_.size()); f++) {
+      if (in_scope_[int(f)]) {
+        corners += tc_.loop_end(f);
+        tris += tc_.triangles(f).size();
+      }
+    }
+    return corners <= opt_.max_corners && tris <= opt_.max_corners;
+  }
+
   CoedgeRef corner_at(CoedgeRef c, VertRef v) const
   {
     return k_.start_vert(c) == v ? c : k_.next(c);
@@ -641,16 +631,18 @@ private:
       info.pins_ignored += t.ignored;
     }
 
-    /* step 5: positions, centred on the UV vertices' mean */
-    double3 sum(0.0, 0.0, 0.0);
+    /* step 5: positions, centred on the box midpoint rounded to a
+     * power-of-two grid (frame.h) */
+    double3 box_lo(0.0, 0.0, 0.0), box_hi(0.0, 0.0, 0.0);
     for (uint32_t u = u0; u < u0 + nuv; u++) {
       const double3 p = local_pos(k_, VertRef(out_.uv_vert[int(u)]));
       out_.uv_pos[int(u)] = p;
-      sum[0] += p[0];
-      sum[1] += p[1];
-      sum[2] += p[2];
+      for (int i = 0; i < 3; i++) {
+        box_lo[i] = u == u0 ? p[i] : std::min(box_lo[i], p[i]);
+        box_hi[i] = u == u0 ? p[i] : std::max(box_hi[i], p[i]);
+      }
     }
-    const double3 centre(sum[0] / double(nuv), sum[1] / double(nuv), sum[2] / double(nuv));
+    const double3 centre = chart_centre(box_lo, box_hi);
     for (uint32_t u = u0; u < u0 + nuv; u++) {
       double3 &p = out_.uv_pos[int(u)];
       p = double3(p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]);
@@ -846,8 +838,51 @@ ChartBuildCode build_chart_set(const topo::Complex<C> &k, std::string_view layou
     own.build(k);
     cache = &own;
   }
-  Builder<C>(k, view, *cache, opt, out).run(faces);
-  return ChartBuildCode::Ok;
+  const ChartBuildCode code = Builder<C>(k, view, *cache, opt, out).run(faces);
+  if (code != ChartBuildCode::Ok) {
+    out = ChartSet();
+    out.mode = opt.mode;
+  }
+  return code;
+}
+
+template <geom::CoordType C> bool apply_overlay(const topo::TessOverlay<C> &ov, ChartSet &cs)
+{
+  ChartTris &op = cs.op;
+  const ChartTris &judge = cs.judge;
+  op.verts = judge.verts;
+  op.face = judge.face;
+  op.frame = judge.frame;
+  op.chart_off = judge.chart_off;
+  for (uint32_t s = 0; s < uint32_t(cs.faces.size()); s++) {
+    const uint32_t f = cs.faces[int(s)];
+    if (!ov.cloned(f)) {
+      continue;
+    }
+    const std::span<const geom::Triangle> tris = ov.triangles(f);
+    const uint32_t t0 = cs.face_tri_off[int(s)], base = cs.face_corner_off[int(s)];
+    const uint32_t nc = cs.face_corner_off[int(s) + 1] - base;
+    if (tris.size() != cs.face_tri_off[int(s) + 1] - t0) {
+      op.verts = judge.verts;
+      op.frame = judge.frame;
+      return false;
+    }
+    const bool rev = cs.face_sign[int(s)] < 0;
+    for (uint32_t i = 0; i < uint32_t(tris.size()); i++) {
+      const geom::Triangle &tri = tris[i];
+      if (tri[0] >= nc || tri[1] >= nc || tri[2] >= nc) {
+        op.verts = judge.verts;
+        op.frame = judge.frame;
+        return false;
+      }
+      const uint32_t a = cs.corner_uv[int(base + tri[0])], b = cs.corner_uv[int(base + tri[1])],
+                     c = cs.corner_uv[int(base + tri[2])];
+      const std::array<uint32_t, 3> v = rev ? std::array<uint32_t, 3>{a, c, b} : std::array<uint32_t, 3>{a, b, c};
+      op.verts[int(t0 + i)] = v;
+      op.frame[int(t0 + i)] = tri_frame(cs.uv_pos[int(v[0])], cs.uv_pos[int(v[1])], cs.uv_pos[int(v[2])]);
+    }
+  }
+  return true;
 }
 
 template ChartBuildCode build_chart_set<double>(const topo::Complex<double> &, std::string_view,
@@ -859,5 +894,8 @@ template ChartBuildCode build_chart_set<float>(const topo::Complex<float> &, std
 template ChartBuildCode build_chart_set<geom::Lattice>(const topo::Complex<geom::Lattice> &, std::string_view,
                                                        const ChartOptions &, ChartSet &, std::span<const uint32_t>,
                                                        const topo::TessCache<geom::Lattice> *);
+template bool apply_overlay<double>(const topo::TessOverlay<double> &, ChartSet &);
+template bool apply_overlay<float>(const topo::TessOverlay<float> &, ChartSet &);
+template bool apply_overlay<geom::Lattice>(const topo::TessOverlay<geom::Lattice> &, ChartSet &);
 
 } // namespace ubertopo::uv

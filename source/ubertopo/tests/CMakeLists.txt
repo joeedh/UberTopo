@@ -133,6 +133,10 @@ target_link_libraries(ut_uv_cases PUBLIC ubertopo_uv detmath)
 target_include_directories(ut_uv_cases PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
 ut_test(test_uv_cases.cc ut_uv_cases)
 add_test(NAME test_uv_cases_long COMMAND test_uv_cases --long)
+# W10a: the overlay and flips, frames and classes, the expectation evaluator
+ut_test(test_tess_overlay.cc ut_uv_cases)
+add_test(NAME test_tess_overlay_long COMMAND test_tess_overlay --long)
+ut_test(test_uv_classes.cc ut_uv_cases)
 ut_test(test_uv_expect.cc ut_uvlab_lib)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
@@ -174,6 +178,7 @@ set_tests_properties(test_topo_determinism PROPERTIES LABELS long)
 set_tests_properties(test_road_terrain PROPERTIES LABELS long)
 set_tests_properties(test_tess_cache_road PROPERTIES LABELS long)
 set_tests_properties(test_uv_cases_long PROPERTIES LABELS long)
+set_tests_properties(test_tess_overlay_long PROPERTIES LABELS long)
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)
 set_tests_properties(test_daylit_road PROPERTIES LABELS long TIMEOUT 3600)

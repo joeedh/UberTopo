@@ -96,7 +96,7 @@ target_link_libraries(ubertopo_csg PUBLIC ubertopo_topo)
 
 # uv/: UV layouts, charts, parameterization and packing (plan 2026-12-02-uv-generation).
 add_library(ubertopo_uv STATIC uv/layout.cc uv/chart/chart_set.cc uv/metrics/tri_metrics.cc uv/metrics/overlap.cc
-            uv/metrics/metrics.cc uv/param/method.cc uv/param/baseline.cc)
+            uv/metrics/metrics.cc uv/param/method.cc uv/param/baseline.cc uv/param/frame.cc uv/param/classes.cc)
 target_link_libraries(ubertopo_uv PUBLIC ubertopo_topo)
 
 # uv/debug/: the debug renders (§6): rasterizer, colour maps, views. Kept out of
