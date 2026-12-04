@@ -70,7 +70,12 @@ void usage()
   printf("\n"
          "  --size=N         image size in pixels (32..1024); default 256\n"
          "  --blend-dir=DIR  the converted .blend meshes (default: UBERTOPO_BLEND_DIR)\n"
-         "  --timing         also write timing.json (wall times; the only file that varies)\n"
+         "  --blender-data=DIR  Blender's stored results for the generated cases (default: the\n"
+         "                   repository's tests/data/uv/blender)\n"
+         "  --export-blender=DIR  write the selected cases for tools/uv/blender_compare.py, and exit\n"
+         "  --blender-max-corners=N  with --export-blender, skip case points above N corners\n"
+         "                   (summed over the layouts); 0: no limit; default 16384\n"
+         "  --timing        also write timing.json (wall times; the only file that varies)\n"
          "  --quiet          no progress lines\n"
          "  --list           list the cases, methods and views, and exit\n");
 }
@@ -173,6 +178,24 @@ bool parse_args(int argc, const char *const *argv, Options &o, util::string &err
       }
       o.blend_dir = to_string(value);
     }
+    else if (name == "--blender-data") {
+      if (!need()) {
+        return false;
+      }
+      o.blender_data = to_string(value);
+    }
+    else if (name == "--export-blender") {
+      if (!need()) {
+        return false;
+      }
+      o.export_blender = to_string(value);
+    }
+    else if (name == "--blender-max-corners") {
+      if (!need()) {
+        return false;
+      }
+      o.blender_max_corners = uint32_t(strtoul(util::string(to_string(value)).c_str(), nullptr, 10));
+    }
     else if (name == "--size") {
       if (!need()) {
         return false;
@@ -208,6 +231,9 @@ bool parse_args(int argc, const char *const *argv, Options &o, util::string &err
   }
   for (const util::string &m : methods) {
     const uv::Method *p = uv::find_baseline(std::string_view(m));
+    if (!p) {
+      p = find_blender_method(std::string_view(m));
+    }
     if (!p) {
       err = "unknown method ";
       err += m;
@@ -262,7 +288,10 @@ bool parse_args(int argc, const char *const *argv, Options &o, util::string &err
       return false;
     }
   }
-  if (!o.list && o.out.size() == 0) {
+  if (o.blender_data.size() == 0) {
+    o.blender_data = UT_UV_BLENDER_DATA_DIR;
+  }
+  if (!o.list && o.out.size() == 0 && o.export_blender.size() == 0) {
     err = "--out is required";
     return false;
   }
@@ -395,7 +424,10 @@ void list_all(const Lab &lab)
 {
   printf("methods:\n");
   for (const uv::Method *m : uv::baseline_methods()) {
-    printf("  %-10s %s\n", m->name(), m->description());
+    printf("  %-18s %s\n", m->name(), m->description());
+  }
+  for (const uv::Method *m : blender_methods()) {
+    printf("  %-18s %s\n", m->name(), m->description());
   }
   printf("views:\n");
   for (const ViewSpec &v : kViews) {
@@ -417,14 +449,6 @@ const char *coord_slug(Coord c)
 {
   return c == Coord::Double ? "double" : c == Coord::Float ? "float" : "lattice";
 }
-
-struct CaseMesh {
-  UvTestMesh mesh;
-  geom::TileFrame lattice_frame;
-  uint8_t coords = kAllCoords;
-  util::string note; /* the reader's drops */
-  util::string error;
-};
 
 /* The layout's input UVs per UV vertex of @p cs, for comparing a method with
  * them (§5.2): empty if the layout has no set UV. A chart where an input UV
@@ -466,6 +490,42 @@ void gather_reference(const topo::ComplexBase &k, std::string_view layout, const
   }
 }
 
+/* One blender-* run: measured per island of the imported layout if Blender's
+ * UVs were loaded, and compared with the row's input UVs on the islands where
+ * those follow Blender's (compare_to_reference); otherwise refused, over the
+ * seam charts of the row's layout, so the report still has charts to show. */
+template <geom::CoordType C>
+void run_blender(const Lab &lab, const CaseInfo &info, const Row &row, const topo::Complex<C> &k,
+                 const topo::TessCache<C> &tc, const BlenderMethod &proto, ImportCode code, RunResult &res)
+{
+  const BlenderMethod bound(proto.kind(), code);
+  const util::string imported = imported_layout_name(std::string_view(row.layout_name), proto.kind());
+  const bool ok = code == ImportCode::Ok;
+  uv::ChartOptions copt;
+  copt.mode = ok ? uv::ChartMode::Islands : uv::ChartMode::Seams;
+  uv::ChartSet cs;
+  const std::string_view lname = ok ? std::string_view(imported) : std::string_view(row.layout_name);
+  if (uv::build_chart_set(k, lname, copt, cs, {}, &tc) != uv::ChartBuildCode::Ok) {
+    res.error = "build_chart_set failed";
+    return;
+  }
+  /* the artist's (input) UVs over Blender's islands, for the comparison */
+  util::Vector<litestl::math::float2> ref;
+  if (ok) {
+    gather_reference(k, std::string_view(row.layout_name), cs, ref);
+  }
+  RunInput in;
+  in.lab = &lab;
+  in.info = &info;
+  in.row = &row;
+  in.k = &k;
+  in.cs = &cs;
+  in.method = &bound;
+  in.layout = lname;
+  in.ref = std::span<const litestl::math::float2>(ref.data(), ref.size());
+  run_one(in, res);
+}
+
 template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh &cm, Coord coord)
 {
   const CaseInfo &info = lab.cases[int(ci)];
@@ -496,7 +556,7 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
       }
     });
   }
-  const uint32_t nl = uint32_t(built.layouts.size());
+  const uint32_t nl = cm.layouts; /* the mesh's own; Blender's imported layouts follow them */
   for (uint32_t li = 0; li < (nl ? nl : 1); li++) {
     Row row;
     row.case_index = ci;
@@ -560,10 +620,19 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
     uv::ChartSet cs[2];
     bool have[2] = {false, false};
     util::Vector<litestl::math::float2> ref[2];
+    uint32_t blender_index = 0;
     for (const uv::Method *m : lab.opt.methods) {
       const int mode = int(m->traits().charts);
       RunResult res;
       res.method = to_string(m->name());
+      if (const BlenderMethod *bm = as_blender_method(m)) {
+        const ImportCode code = cm.imported.size() ? cm.imported[int(li * uint32_t(lab.blender_kinds.size()) + blender_index)]
+                                                   : ImportCode::Missing;
+        blender_index++;
+        run_blender(lab, info, row, k, tc, *bm, code, res);
+        row.runs.append(std::move(res));
+        continue;
+      }
       if (!have[mode]) {
         uv::ChartOptions copt;
         copt.mode = m->traits().charts;
@@ -608,6 +677,8 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
   }
 }
 
+} // namespace
+
 bool load_case(const Lab &lab, const CaseInfo &info, CaseMesh &cm)
 {
   if (info.source == Source::Generated) {
@@ -622,6 +693,11 @@ bool load_case(const Lab &lab, const CaseInfo &info, CaseMesh &cm)
     if (o.note) {
       cm.note = to_string(o.note);
     }
+    cm.blender_na = o.blender == Blender::NotApplicable;
+    if (o.blender_note) {
+      cm.blender_note = to_string(o.blender_note);
+    }
+    cm.layouts = uint32_t(cm.mesh.layouts.size());
     return true;
   }
   const blend::ManifestEntry &e = lab.manifest[int(info.blend)];
@@ -641,8 +717,11 @@ bool load_case(const Lab &lab, const CaseInfo &info, CaseMesh &cm)
              rr.short_faces, rr.repeated_faces, rr.nonfinite_faces, rr.seams_loose, rr.seams_dropped);
     cm.note = to_string(buf);
   }
+  cm.layouts = uint32_t(cm.mesh.layouts.size());
   return true;
 }
+
+namespace {
 
 bool write_out(const Lab &lab, const char *name, const util::Vector<char> &text)
 {
@@ -669,6 +748,28 @@ int run_lab(const Options &o)
     list_all(lab);
     return 0;
   }
+  if (o.export_blender.size()) {
+    if (lab.blend_message.size()) {
+      printf("uvlab: %s\n", lab.blend_message.c_str());
+    }
+    return export_blender(lab);
+  }
+  for (const uv::Method *m : o.methods) {
+    if (const BlenderMethod *bm = as_blender_method(m)) {
+      lab.blender_kinds.append(bm->kind());
+    }
+  }
+  if (lab.blender_kinds.size()) {
+    if (!read_store(std::string_view(o.blender_data), lab.blender_gen)) {
+      printf("uvlab: Blender's results for the generated cases: %s\n", lab.blender_gen.error.c_str());
+    }
+    if (lab.blend_dir.size()) {
+      const util::string d = blend::join_path(std::string_view(lab.blend_dir), "blender");
+      if (!read_store(std::string_view(d), lab.blender_blend)) {
+        printf("uvlab: Blender's results for the .blend meshes: %s\n", lab.blender_blend.error.c_str());
+      }
+    }
+  }
   if (lab.blend_message.size()) {
     printf("uvlab: %s\n", lab.blend_message.c_str());
   }
@@ -686,6 +787,20 @@ int run_lab(const Options &o)
       fprintf(stderr, "uvlab: %s: %s\n", lab.cases[int(ci)].label.c_str(), cm.error.c_str());
       lab.rows.append(std::move(row));
       continue;
+    }
+    if (lab.blender_kinds.size()) {
+      CaseInfo &info = lab.cases[int(ci)];
+      const BlenderStore &store = info.source == Source::Blend ? lab.blender_blend : lab.blender_gen;
+      util::string note;
+      add_imported_layouts(cm.mesh, cm.layouts, &store, std::string_view(info.slug),
+                           std::span<const BlenderKind>(lab.blender_kinds.data(), lab.blender_kinds.size()),
+                           cm.imported, note);
+      if (note.size()) {
+        if (info.note.size()) {
+          info.note += "; ";
+        }
+        info.note += note;
+      }
     }
     const uint8_t coords = cm.coords & o.coords;
     if (coords & kDouble) {

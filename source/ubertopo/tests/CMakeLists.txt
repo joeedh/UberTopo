@@ -134,9 +134,11 @@ ut_test(test_uv_cases.cc ut_uv_cases)
 add_test(NAME test_uv_cases_long COMMAND test_uv_cases --long)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
-add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc)
+add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc uvlab/blender.cc)
 target_link_libraries(ut_uvlab_lib PUBLIC ut_uv_cases ubertopo_uv_debug)
 target_include_directories(ut_uvlab_lib PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
+# Blender's stored results for the generated cases (W7; tools/uv/blender_compare.mjs)
+target_compile_definitions(ut_uvlab_lib PUBLIC UT_UV_BLENDER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/uv/blender")
 add_executable(ut_uvlab uvlab/main.cc)
 target_link_libraries(ut_uvlab PRIVATE ut_uvlab_lib platform)
 ut_test(test_uvlab_methods.cc ut_uv_cases)

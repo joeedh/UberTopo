@@ -33,6 +33,7 @@
 #include <span>
 #include <string_view>
 
+#include "blender.h"
 #include "gen/uv_cases/registry.h"
 #include "litestl/util/string.h"
 #include "litestl/util/vector.h"
@@ -65,6 +66,11 @@ struct Options {
   uvcases::Sweep sweep = uvcases::Sweep::Default;
   util::string out;
   util::string blend_dir; /* --blend-dir, else UBERTOPO_BLEND_DIR */
+  /* Blender's stored results for the generated cases (--blender-data); the
+   * .blend meshes' are in <blend_dir>/blender */
+  util::string blender_data;
+  util::string export_blender; /* --export-blender: write the Blender export and exit */
+  uint32_t blender_max_corners = kStoredCornerLimit; /* --blender-max-corners; 0: no limit */
   util::Vector<const ViewSpec *> views;
   int size = 256;
   bool timing = false;
@@ -139,6 +145,21 @@ struct Row {
   util::Vector<RunResult> runs;
 };
 
+/** A case point's mesh, as loaded (load_case). */
+struct CaseMesh {
+  UvTestMesh mesh;
+  geom::TileFrame lattice_frame;
+  uint8_t coords = uvcases::kAllCoords;
+  util::string note; /* the reader's drops */
+  util::string error;
+  bool blender_na = false;  /* P4: Blender's comparison doesn't apply */
+  util::string blender_note; /* why not */
+  /* the mesh's own layouts; layouts after them are Blender's imported ones */
+  uint32_t layouts = 0;
+  /* per own layout and selected Blender method (layout-major) */
+  util::Vector<ImportCode> imported;
+};
+
 struct Lab {
   Options opt;
   util::Vector<CaseInfo> cases;
@@ -146,7 +167,17 @@ struct Lab {
   util::Vector<blend::ManifestEntry> manifest;
   util::string blend_dir;
   util::string blend_message; /* why .blend cases were skipped, if they were */
+  util::Vector<BlenderKind> blender_kinds; /* the selected blender-* methods */
+  BlenderStore blender_gen, blender_blend;  /* read only if a blender-* method is selected */
 };
+
+/** Loads case @p info's mesh into @p cm. False, with cm.error set, if it
+ * can't. */
+bool load_case(const Lab &lab, const CaseInfo &info, CaseMesh &cm);
+
+/** --export-blender: writes the selected cases for Blender (blender.h); the
+ * process exit code. */
+int export_blender(const Lab &lab);
 
 /** Runs the lab (see the header comment); the process exit code. */
 int run_lab(const Options &o);
@@ -161,6 +192,8 @@ struct RunInput {
   const topo::ComplexBase *k = nullptr;
   const uv::ChartSet *cs = nullptr;
   const uv::Method *method = nullptr;
+  /* the layout the method reads, if not the row's (Blender's imported one) */
+  std::string_view layout;
   /* the same layout's input UVs per UV vertex of cs, for the reference
    * comparison; empty if the layout has none or they don't follow cs */
   std::span<const litestl::math::float2> ref;

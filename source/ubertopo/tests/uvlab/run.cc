@@ -68,7 +68,7 @@ void run_one(const RunInput &in, RunResult &out)
 
   uv::MethodInput mi;
   mi.k = in.k;
-  mi.layout = std::string_view(in.row->layout_name);
+  mi.layout = in.layout.size() ? in.layout : std::string_view(in.row->layout_name);
   mi.cs = in.cs;
   uv::MethodOutput mo;
   uv::run_method(*in.method, mi, mo);
