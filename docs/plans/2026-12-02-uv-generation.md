@@ -1923,17 +1923,25 @@ Phase 1:
       - 3-D views and the Blender export (W7);
       - the expected column (W8);
       - packing, so planar's charts all sit at the origin (W16).
-    - **Open questions for the owner:**
-      - Should a wholly mirrored island (Toon) count as flipped, or should
-        `reference` measure each island in its own orientation?
-      - Should the builder report a face with two corners at one position as
-        `DegenerateLoop`? Today it reports `InternalError` on the edge (see
-        docs/debugging.md), so the reader drops such faces itself (8 of Nami's 46).
+    - **Decided by the owner (2026-12-03):**
+      - **Mirrored islands are counted on their own, not as flips.**
+        - A chart is *mirrored* when its UV orientation is reversed as a whole, which is
+          usually a deliberate choice.
+        - A triangle counts as flipped only when its orientation disagrees with its
+          chart's.
+        - Mirrored charts are reported per layout as a separate count.
+      - **The builder reports a face with two corners at one position as
+        `DegenerateLoop`,** not as `InternalError` on the edge. The reader then stops
+        dropping such faces itself.
+      - **The overlap cap stays at 8192 hits per chunk** for now.
 
 Phase 2:
 
-- **W7 Blender comparison runs:** the Blender MCP script (`tools/uv/blender_compare.py`),
+- **W7 Blender comparison runs:** the Blender script (`tools/uv/blender_compare.py`),
   the stored data, and the `blender-*` import into `uvlab`.
+  - The script runs in headless Blender (`blender --background --python`), not through
+    the interactive MCP connection. That way one command regenerates the stored data,
+    and Blender needn't be open.
 - **W8 Expectations:**
   - The table (§8.3), the budgets and the thresholds.
   - Owner review.
