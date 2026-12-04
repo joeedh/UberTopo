@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <set>
+#include <span>
 #include <utility>
 
 #include "ubertopo/topo/face_tess.h"
@@ -15,12 +16,16 @@
 
 namespace ubertopo::test {
 
-/** Problems of T(f), 0 if its contract holds. Every triangle winds with the
+/** Problems of triangles @p tris over face @p f's T(f) corners (FaceTess's
+ * points, which a TessCache entry and a TessOverlay's flipped triangles
+ * index), 0 if T(f)'s contract holds for them. Every triangle winds with the
  * front; every directed edge occurs once; and what is left of the directed
  * edges after opposite ones cancel is exactly the loops'. So the triangles
  * wind around each point as often as the loops do: once inside the face and
  * never outside. */
-template <geom::CoordType C> int check_tess(const topo::Complex<C> &k, topo::FaceRef f, topo::Skeleton<C> &sk)
+template <geom::CoordType C>
+int check_tess_tris(const topo::Complex<C> &k, topo::FaceRef f, topo::Skeleton<C> &sk,
+                    std::span<const geom::Triangle> tris)
 {
   topo::FaceTess<C> tess;
   if (tess.build(k, f, sk) != topo::TessStatus::Ok) {
@@ -32,7 +37,12 @@ template <geom::CoordType C> int check_tess(const topo::Complex<C> &k, topo::Fac
   bad += front == 0;
   std::set<std::pair<uint32_t, uint32_t>> directed;
   std::map<std::pair<uint32_t, uint32_t>, int> net;
-  for (const geom::Triangle &t : tess.triangles()) {
+  const uint32_t n = uint32_t(tess.points().pts.size());
+  for (const geom::Triangle &t : tris) {
+    if (t[0] >= n || t[1] >= n || t[2] >= n) {
+      bad++;
+      continue;
+    }
     bad += geom::orient2d_proj<C>(tess.corner(t, 0), tess.corner(t, 1), tess.corner(t, 2), tess.axis()) != front;
     const geom::Triangle id = tess.ids(t);
     for (int i = 0; i < 3; i++) {
@@ -50,11 +60,22 @@ template <geom::CoordType C> int check_tess(const topo::Complex<C> &k, topo::Fac
       net[{b, a}]++;
     }
   }
-  for (const auto &[e, n] : net) {
-    bad += n != 0;
+  for (const auto &[e, c] : net) {
+    bad += c != 0;
   }
-  bad += tess.triangles().size() != v.pts.size() + 2 * size_t(v.loop_count() - 1) - 2;
+  bad += tris.size() != v.pts.size() + 2 * size_t(v.loop_count() - 1) - 2;
   return bad;
+}
+
+/** Problems of T(f), 0 if its contract holds (check_tess_tris on FaceTess's
+ * own triangles). */
+template <geom::CoordType C> int check_tess(const topo::Complex<C> &k, topo::FaceRef f, topo::Skeleton<C> &sk)
+{
+  topo::FaceTess<C> tess;
+  if (tess.build(k, f, sk) != topo::TessStatus::Ok) {
+    return 1;
+  }
+  return check_tess_tris<C>(k, f, sk, tess.triangles());
 }
 
 /** check_tess on every live face. */
