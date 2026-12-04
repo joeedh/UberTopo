@@ -21,7 +21,13 @@
  *
  * Faces must be exactly planar unless BuildPolicy::allow_projectable_faces is
  * set (amendment A1); projected faces carry face_flags::ProjAxisMask and the
- * complex records the opt-in (allows_projectable). */
+ * complex records the opt-in (allows_projectable).
+ *
+ * A loop with two consecutive corners at one position (distinct vertices,
+ * exactly equal coordinates) is a DegenerateLoop of its face: the edge
+ * between them has zero length. There is no tolerance: vertices that are
+ * merely close are accepted, and so are equal positions that aren't
+ * consecutive (a loop touching itself, which FaceTess refuses later). */
 
 #include <cstdint>
 #include <initializer_list>
@@ -72,7 +78,7 @@ enum class BuildCode : uint16_t {
   RepeatedVertexInLoop,
   VertexSharedBetweenLoops,
   EdgeUsedTwice,
-  DegenerateLoop, /* collinear or zero area */
+  DegenerateLoop, /* collinear, zero area, or two consecutive corners at one position */
   NonPlanarFace,
   HoleOrientation, /* a hole wound like its outer loop */
   DegenerateWire,  /* both ends weld to one vertex */
@@ -89,6 +95,11 @@ enum class BuildCode : uint16_t {
 
 const char *build_code_name(BuildCode c);
 bool build_code_is_error(BuildCode c);
+/** Whether an issue with code @p c names a face: its key is a face key and its
+ * id the face's ID. The per-face checks (LooplessFace to NotProjectable,
+ * except EdgeUsedTwice), DuplicateFaceId and ReservedFaceFlags do. Other
+ * codes key a vertex, a wire or (InternalError, RadialTie) an edge row. */
+bool build_code_keys_face(BuildCode c);
 
 struct BuildIssue {
   BuildCode code;

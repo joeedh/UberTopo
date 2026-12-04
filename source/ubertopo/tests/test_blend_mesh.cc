@@ -9,7 +9,8 @@
  * blendex's own output; the mesh is consistent (corners, loops, layouts the
  * size of the corners). Then the 46-face Nami mesh builds in double and in
  * float, and every face the reader and the builder didn't drop is a live
- * face of the complex. */
+ * face of the complex. Nami's faces with two consecutive corners at one
+ * position reach the builder, which drops them as DegenerateLoop. */
 
 #include <cstdio>
 #include <cstring>
@@ -55,7 +56,7 @@ void check_entry(const util::string &dir, const blend::ManifestEntry &e, UvTestM
     UT_CHECK(rr.layouts[i].nonfinite == e.layouts[i].nonfinite);
   }
   /* the mesh: what was kept, consistently */
-  const uint32_t dropped = rr.short_faces + rr.repeated_faces + rr.nonfinite_faces + rr.coincident_faces;
+  const uint32_t dropped = rr.short_faces + rr.repeated_faces + rr.nonfinite_faces;
   UT_CHECK(uint32_t(mesh.polygons.size()) + dropped == rr.faces);
   UT_CHECK(uint32_t(rr.face_of_polygon.size()) == uint32_t(mesh.polygons.size()));
   UT_CHECK(uint32_t(rr.point_of_position.size()) == uint32_t(mesh.positions.size()));
@@ -98,8 +99,19 @@ template <geom::CoordType C> void build_nami(const UvTestMesh &read, const blend
   for (const UvTestLayout &l : mesh.layouts) {
     UT_CHECK(uv::find<"coord">(k, sv(l.name)) != nullptr);
   }
-  printf("nami (%s): %u faces built, %u dropped by the builder, %u by the reader\n",
-         sizeof(C) == 8 ? "double" : "float", live, uint32_t(dropped.size()),
+  /* every drop names a face, with a code that keys one */
+  uint32_t degenerate = 0, notproj = 0;
+  for (const blend::DroppedFace &d : dropped) {
+    UT_CHECK(topo::build_code_keys_face(d.code) && d.polygon < uint32_t(read.polygons.size()));
+    degenerate += d.code == topo::BuildCode::DegenerateLoop;
+    notproj += d.code == topo::BuildCode::NotProjectable;
+  }
+  /* Nami has faces with two consecutive corners at one position: the reader
+   * keeps them and the builder reports them as DegenerateLoop */
+  UT_CHECK(degenerate > 0);
+  printf("nami (%s): %u faces built, %u dropped by the builder (%u DegenerateLoop, %u NotProjectable), %u by the "
+         "reader\n",
+         sizeof(C) == 8 ? "double" : "float", live, uint32_t(dropped.size()), degenerate, notproj,
          rr.faces - uint32_t(read.polygons.size()));
 }
 

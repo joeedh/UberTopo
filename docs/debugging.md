@@ -1347,11 +1347,22 @@ Entry format:
   off the edge's axis and `radial_order` fails. The builder reports that as
   `InternalError` on the edge (`topo/builder.cc`, step 5), not as `DegenerateLoop` on the
   face. Nami has 8 such faces out of 46.
-- **Fix / technique:** the reader (`tests/support/blend_mesh.h`) drops faces with two
-  corners at one position and counts them in `ReadReport::coincident_faces`. To find
-  such a case, print the face's positions and the coedge's axis where the half-plane
-  fails: the two axis points come out identical. Open question for the builder: it
-  could report the face as `DegenerateLoop`.
+- **Fix / technique:**
+  - First (W6): the reader (`tests/support/blend_mesh.h`) dropped faces with two corners at
+    one position.
+  - Now (owner decision, 2026-12-03): the builder checks each loop for two consecutive
+    corners at one position (distinct vertices, exactly equal coordinates) before
+    `classify_face`, and reports the face as `DegenerateLoop`, keyed by the face. The
+    reader keeps such faces, and `build_blend_complex` drops them through the builder's
+    report. It drops only on codes for which `build_code_keys_face` is true; any other
+    error ends the build, so an edge row is never read as a polygon index.
+  - Nami now reads 46 faces with none dropped by the reader. The builder drops 12 (8
+    `DegenerateLoop`, 4 `NotProjectable`), and 34 faces are built, as before.
+  - Equal positions that aren't consecutive (a loop touching itself, W5's F2 kind 5) are
+    still accepted; FaceTess gives them no T(f). Close but unequal positions (W5's G2)
+    are accepted too: the builder has no tolerance.
+  - To find such a case, print the face's positions and the coedge's axis where the
+    half-plane fails: the two axis points come out identical.
 
 ## The UV overlap test runs out of memory on stacked charts
 

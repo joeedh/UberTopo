@@ -631,14 +631,11 @@ bool load_case(const Lab &lab, const CaseInfo &info, CaseMesh &cm)
   }
   cm.coords = kAllCoords;
   char buf[256];
-  if (rr.short_faces || rr.repeated_faces || rr.nonfinite_faces || rr.coincident_faces || rr.seams_loose ||
-      rr.seams_dropped)
-  {
+  if (rr.short_faces || rr.repeated_faces || rr.nonfinite_faces || rr.seams_loose || rr.seams_dropped) {
     snprintf(buf, sizeof(buf),
              "the reader dropped %u faces with under 3 corners, %u with a repeated vertex, %u with a "
-             "non-finite position, %u with two corners at one position, %u loose seams, %u seams of dropped faces",
-             rr.short_faces, rr.repeated_faces, rr.nonfinite_faces, rr.coincident_faces, rr.seams_loose,
-             rr.seams_dropped);
+             "non-finite position, %u loose seams, %u seams of dropped faces",
+             rr.short_faces, rr.repeated_faces, rr.nonfinite_faces, rr.seams_loose, rr.seams_dropped);
     cm.note = to_string(buf);
   }
   return true;

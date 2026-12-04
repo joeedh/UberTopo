@@ -255,6 +255,57 @@ template <geom::CoordType C> static void test_rejections()
     expect_error(b, BuildCode::DegenerateLoop, "collinear loop");
   }
   {
+    /* two consecutive corners at one position, distinct vertices: a
+     * zero-length edge, shared by two faces. Each face is a DegenerateLoop,
+     * keyed by its face key; nothing is keyed by the edge (it was an
+     * InternalError from the radial order). A third face away from the
+     * edge is fine. */
+    Builder<C> b;
+    auto v = quad(b);
+    const uint32_t dup = b.vertex(pid(9), pt<C>({10, 0, 0})); /* v[1]'s position */
+    const uint32_t below = b.vertex(pid(8), pt<C>({10, -10, 0}));
+    const uint32_t f0 = b.face(pid(50), {{v[0], v[1], dup, v[2], v[3]}});
+    const uint32_t f1 = b.face(pid(51), {{v[1], below, dup}});
+    b.face(pid(52), {{v[0], v[3], b.vertex(pid(7), pt<C>({-10, 5, 0}))}});
+    Complex<C> k;
+    BuildReport rep;
+    UT_CHECK(!b.build(k, rep));
+    UT_CHECK(rep.errors == 2 && rep.count(BuildCode::DegenerateLoop) == 2 && rep.count(BuildCode::InternalError) == 0);
+    for (const BuildIssue &i : rep.issues) {
+      UT_CHECK(build_code_keys_face(i.code) && (i.key == f0 || i.key == f1));
+      UT_CHECK(i.id == (i.key == f0 ? pid(50) : pid(51)));
+    }
+    /* without those two faces the rest builds */
+    Builder<C> ok;
+    auto w = quad(ok);
+    ok.vertex(pid(9), pt<C>({10, 0, 0}));
+    ok.face(pid(52), {{w[0], w[3], ok.vertex(pid(7), pt<C>({-10, 5, 0}))}});
+    BuildReport rep2;
+    UT_CHECK(ok.build(k, rep2) && rep2.issues.size() == 0);
+  }
+  {
+    /* the same positions, not consecutive (a loop touching itself): accepted
+     * by the builder, which doesn't test simplicity; and close but unequal
+     * consecutive positions are accepted too (no tolerance) */
+    Builder<C> b;
+    auto v = quad(b);
+    const uint32_t m0 = b.vertex(pid(20), pt<C>({5, 5, 0})), m1 = b.vertex(pid(21), pt<C>({5, 5, 0}));
+    b.face(pid(50), {{v[0], v[1], m0, v[2], v[3], m1}});
+    const uint32_t n0 = b.vertex(pid(30), pt<C>({0, 0, 1})), n1 = b.vertex(pid(31), pt<C>({10, 0, 1})),
+                   n2 = b.vertex(pid(32), pt<C>({10, 1, 1}));
+    b.face(pid(60), {{n0, n1, n2}});
+    Complex<C> k;
+    BuildReport rep;
+    UT_CHECK(b.build(k, rep) && rep.count(BuildCode::DegenerateLoop) == 0);
+  }
+  {
+    /* build_code_keys_face */
+    UT_CHECK(build_code_keys_face(BuildCode::DegenerateLoop) && build_code_keys_face(BuildCode::NotProjectable) &&
+             build_code_keys_face(BuildCode::DuplicateFaceId));
+    UT_CHECK(!build_code_keys_face(BuildCode::InternalError) && !build_code_keys_face(BuildCode::BadVertexKey) &&
+             !build_code_keys_face(BuildCode::RadialTie) && !build_code_keys_face(BuildCode::DegenerateWire));
+  }
+  {
     Builder<C> b;
     auto v = quad(b);
     const uint32_t up = b.vertex(pid(9), pt<C>({0, 10, 1}));

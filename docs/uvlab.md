@@ -177,10 +177,11 @@ every repository, and nothing from them is committed.
   refuses them:
   - faces with fewer than 3 corners;
   - faces that use a vertex twice;
-  - faces with a non-finite position;
-  - faces with two corners at one position.
+  - faces with a non-finite position.
+
   `build_blend_complex` then drops the faces the builder refuses (`DegenerateLoop`,
-  `NotProjectable` and the like) and builds again.
+  `NotProjectable` and the like) and builds again. A face with two consecutive corners
+  at one position is one of those: the builder reports it as `DegenerateLoop`.
 - **The source.** uvlab reads the meshes as the `blend` source, from `--blend-dir` or
   `UBERTOPO_BLEND_DIR`. When neither is set, the index says so and no blend case runs.
 - **The test.** `test_blend_mesh` checks every manifest entry's counts and builds the

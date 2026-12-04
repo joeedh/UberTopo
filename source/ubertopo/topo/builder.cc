@@ -74,6 +74,25 @@ bool build_code_is_error(BuildCode c)
   return c != BuildCode::RadialTie;
 }
 
+bool build_code_keys_face(BuildCode c)
+{
+  switch (c) {
+    case BuildCode::DuplicateFaceId:
+    case BuildCode::LooplessFace:
+    case BuildCode::LoopTooShort:
+    case BuildCode::RepeatedVertexInLoop:
+    case BuildCode::VertexSharedBetweenLoops:
+    case BuildCode::DegenerateLoop:
+    case BuildCode::NonPlanarFace:
+    case BuildCode::HoleOrientation:
+    case BuildCode::NotProjectable:
+    case BuildCode::ReservedFaceFlags:
+      return true;
+    default:
+      return false;
+  }
+}
+
 template <geom::CoordType C> uint32_t Builder<C>::vertex(PersistentId id, const Point &p, ContainerHint c)
 {
   verts_.append({id, p, c});
@@ -338,6 +357,18 @@ template <geom::CoordType C> bool Builder<C>::build(Complex<C> &out, BuildReport
         if ((vv[i] >> 32) == (vv[i - 1] >> 32)) {
           fail(uint32_t(vv[i]) == uint32_t(vv[i - 1]) ? BuildCode::RepeatedVertexInLoop
                                                        : BuildCode::VertexSharedBetweenLoops);
+        }
+      }
+      /* two consecutive corners of a loop at one position (distinct
+       * vertices): the edge between them has zero length, so no radial
+       * order can be formed about it (step 5) */
+      for (uint32_t l = l0; l < l1 && err < 0; l++) {
+        const uint32_t b = l_vert0[l], m = l_vert0[l + 1] - b;
+        for (uint32_t j = 0; j < m; j++) {
+          if (geom::lex_compare<C>(vpos(lv[b + j]), vpos(lv[b + (j + 1) % m])) == 0) {
+            fail(BuildCode::DegenerateLoop);
+            break;
+          }
         }
       }
       if (err >= 0) {

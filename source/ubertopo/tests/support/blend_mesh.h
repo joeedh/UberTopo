@@ -26,11 +26,12 @@
  *    a loose edge (no face corner uses it) is dropped and counted.
  * Blender doesn't validate meshes on load, so the reader checks:
  *  - faces with fewer than three corners, faces that use a vertex twice,
- *    faces with a non-finite position, and faces with two corners at the
- *    same position (distinct points) are dropped and counted. The builder
- *    refuses the first two, build_complex the third, and the fourth makes a
- *    zero-length edge whose radial order the builder can't form (it reports
- *    InternalError keyed by edge, so build_blend_complex can't drop it);
+ *    and faces with a non-finite position are dropped and counted. The
+ *    builder refuses the first two, build_complex the third. Faces with two
+ *    corners at one position (distinct points) are kept: the builder reports
+ *    consecutive ones as DegenerateLoop, keyed by the face, and
+ *    build_blend_complex drops them; it accepts the others, and FaceTess
+ *    gives them no T(f);
  *  - points no kept face uses are left out, so positions are renumbered;
  *  - seams whose edge only dropped faces use are dropped and counted;
  *  - non-finite UVs are counted per layout.
@@ -41,7 +42,8 @@
  * build_blend_complex<C>() builds such a mesh, dropping the faces the
  * builder refuses (DegenerateLoop and NotProjectable faces occur in real
  * meshes) and building again, up to four rounds. Each dropped face is
- * listed with the builder's code. */
+ * listed with the builder's code. Only issues that name a face
+ * (topo::build_code_keys_face) drop one; any other error ends the build. */
 
 #include <bit>
 #include <cmath>
@@ -85,7 +87,6 @@ struct ReadReport {
   uint32_t short_faces = 0;     /* fewer than three corners */
   uint32_t repeated_faces = 0;  /* a vertex used twice */
   uint32_t nonfinite_faces = 0; /* a non-finite position */
-  uint32_t coincident_faces = 0; /* two corners at one position */
   uint32_t unused_points = 0;   /* used by no kept face */
   uint32_t seams_dropped = 0;   /* not loose, but used only by dropped faces */
   /* polygon -> Blender face; position -> Blender point */
@@ -533,26 +534,12 @@ inline bool read_mesh(const char *json_path, const char *buffer_path, std::strin
       const double3 &p = out.positions[int(v)];
       nonfinite = nonfinite || !(std::isfinite(p[0]) && std::isfinite(p[1]) && std::isfinite(p[2]));
     }
-    /* two corners at the same position (distinct points): the edge between
-     * them has no length and the builder can't order its radial cycle */
-    bool coincident = false;
-    for (uint32_t c = b; c < e && !repeated && !coincident; c++) {
-      const double3 &p = out.positions[int(corner_vert[int(c)])];
-      for (uint32_t d = c + 1; d < e && !coincident; d++) {
-        const double3 &q = out.positions[int(corner_vert[int(d)])];
-        coincident = p[0] == q[0] && p[1] == q[1] && p[2] == q[2];
-      }
-    }
     if (repeated) {
       rep.repeated_faces++;
       keep[int(f)] = 0;
     }
     else if (nonfinite) {
       rep.nonfinite_faces++;
-      keep[int(f)] = 0;
-    }
-    else if (coincident) {
-      rep.coincident_faces++;
       keep[int(f)] = 0;
     }
   }
@@ -607,7 +594,13 @@ bool build_blend_complex(UvTestMesh &mesh, topo::Complex<C> &k, UvBuildReport &r
     }
     uint32_t n = 0;
     for (const topo::BuildIssue &i : rep.build.issues) {
-      if (topo::build_code_is_error(i.code) && i.key < uint32_t(keep.size()) && keep[int(i.key)]) {
+      if (!topo::build_code_is_error(i.code)) {
+        continue;
+      }
+      if (!topo::build_code_keys_face(i.code) || i.key >= uint32_t(keep.size())) {
+        return false; /* an error that names no face of the mesh */
+      }
+      if (keep[int(i.key)]) {
         keep[int(i.key)] = 0;
         dropped.append({kept_of[int(i.key)], i.code});
         n++;
