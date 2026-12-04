@@ -1587,3 +1587,17 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Symptom:** with `attr::ReadBudget` wired into `deserialize`, a document with a four-vertex complex needed a `LoadLimits::maxBytes` of about 1.1 MB instead of about 60 KB.
 - **Cause:** the column writer emits runs shorter than `kRunMin` (8) as Dense runs, so nearly every column of a small group has one Dense run, and the reader charged each dense page at its full size (4 096 elements: 98 KB for a `double3` column) although the page holds only the group's few live elements.
 - **Fix / technique:** charge a dense page by its live elements (`PagedStore::dense_page_bytes(p)`). To see what a read charges, log each `charge_dense` call with the run kind, position and count in `Column::read_data`.
+
+## An existing build keeps the old coredcc after the tag moves
+
+- **Symptom:** after pulling a commit that moves `UBERTOPO_COREDCC_TAG` in the root
+  `CMakeLists.txt`, an existing build directory fails with a missing coredcc header
+  (for example `'coredcc/scene/active_attributes.h' file not found`). A fresh build
+  directory works.
+- **Cause:** the tag is a `CACHE STRING`, so the build directory's `CMakeCache.txt`
+  keeps the old value, and FetchContent checks out the old commit in
+  `_deps/coredcc-src`. Re-running CMake alone doesn't change a cached value.
+- **Fix / technique:** reconfigure with the new tag:
+  `cmake -S . -B <dir> -DUBERTOPO_COREDCC_TAG=<new sha>`. Check with
+  `git -C <dir>/_deps/coredcc-src log -1`. Seen 2026-12-04 when the tag moved to
+  c78209c.
