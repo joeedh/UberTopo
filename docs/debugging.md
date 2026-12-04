@@ -1413,3 +1413,59 @@ Entry format:
   initializers in `test_uv_debug_views.cc` to name every field. When a golden changes
   unexpectedly, write the views with `UBERTOPO_UV_DEBUG_DIR` and look before printing new
   goldens.
+
+## Blender's unwrap warnings don't reach the Python script
+
+- **Symptom:** `bpy.ops.uv.unwrap` returns `{'FINISHED'}` on a closed mesh, but the
+  console shows "Warning: Unwrap failed to solve 1 of 1 island(s)". Python sees no
+  report, and the island's UVs are left as they were before the call.
+- **Cause:** in background mode Blender prints operator reports with C `printf` to the
+  process's stdout. They never pass through Python's `sys.stdout`, and the C runtime
+  buffers them when stdout is a pipe.
+- **Fix / technique:** `tools/uv/blender_compare.py` redirects file descriptor 1 to a
+  temporary file around the call (`os.dup2`), and flushes the C runtime's stdout before
+  and after (`ctypes.CDLL("ucrtbase").fflush(None)` on Windows). The captured text goes
+  into the results as the method's `warnings`, and uvlab shows it in the case note.
+
+## A Blender pin doesn't keep its UV bit for bit
+
+- **Symptom:** in W7's stored results, `pins_kept` is below `pins` for some layouts,
+  even with Angle Based, where pins are hard constraints.
+- **Cause:** Blender solves an island with a single pin without it and then translates
+  the island onto the pin, which can round the pinned UV by an ulp (P7, S5 k=5, most
+  .blend layouts). Minimum Stretch also moves every pin of an island it fails to solve
+  (P1 kind=2, P6 targets=4).
+- **Fix / technique:** none needed; it is Blender's behaviour. `test_uvlab_blender`
+  checks that Angle Based and Conformal keep every pin within 10⁻⁶, and that the count
+  of bit-exact pins, taken in our corner order, equals the script's count in Blender's
+  loop order. The second check is what catches a corner-order mismatch.
+
+## Other Blender API surprises (W7)
+
+Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
+
+- `Mesh.validate()` deletes faces it doesn't like (it is not a check). The script
+  never calls it on the mesh it unwraps; it validates a copy only to report
+  `validate_would_change`.
+- The per-corner pin attribute `.pn.<map>` disappears after an edit-mode round trip
+  when no corner is pinned. Call `MeshUVLoopLayer.pin_ensure()` before every write.
+- Writing `loop_start` with `foreach_set` is enough to define the faces in Blender 5.x
+  (faces are offsets); `Mesh.update(calc_edges=True)` builds the edges without merging
+  vertices, so Blender's loop i is the export's corner i.
+- `--factory-startup` still loads the default scene, whose cube is selected. Edit mode
+  takes every selected mesh (multi-object editing), so the script removes every object
+  before it builds a case.
+- Minimum Stretch (SLIM) runs `iterations` steps (10 by default) and is not exact on
+  planar charts: an angle p95 of about 10⁻³ on S1, where Angle Based and Conformal
+  reach 10⁻⁶.
+
+## blender-* runs are refused as "stale Blender data"
+
+- **Symptom:** uvlab refuses `blender-abf` and the others on a generated case with
+  "stale Blender data: the mesh changed since it was stored".
+- **Cause:** the case's generator changed, so its `mesh_hash` (or its counts) no longer
+  match `source/ubertopo/tests/data/uv/blender/manifest.json`. The stored UVs are per
+  corner, so they can't be applied to a different mesh.
+- **Fix / technique:** regenerate with `node tools/uv/blender_compare.mjs --generated`
+  and commit the data with the generator change. `test_uvlab_blender` fails on the same
+  mismatch, naming the case.

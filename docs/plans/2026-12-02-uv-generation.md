@@ -2015,6 +2015,85 @@ Phase 2:
   - The script runs in headless Blender (`blender --background --python`), not through
     the interactive MCP connection. That way one command regenerates the stored data,
     and Blender needn't be open.
+  - **Built 2026-12-03 on branch `uv-w7`.** How to regenerate is in `docs/uvlab.md`.
+    - **Code:**
+      - `tests/uvlab/blender.h`, `.cc`: the export (`ut_uvlab --export-blender=DIR`),
+        the results reader, and the methods `blender-abf`, `blender-conformal` and
+        `blender-minstretch`. The formats are in the header.
+      - `tools/uv/blender_compare.py`: the script, run in headless Blender.
+      - `tools/uv/blender_compare.mjs`: one command for export, Blender and results.
+      - uvlab: `RunInput::layout`, so a Blender run reads its imported layout; the case
+        loader is shared with the export.
+    - **How the import works.** Each layout L gains a layout `L@blender-abf` (and so on)
+      with Blender's per-corner UVs and L's pins and seams, before the mesh is built. The
+      method then reads it like `reference`: per island, bit for bit, packed. Corners
+      need no map: polygon p is Blender's polygon p, and Blender's loop i is our corner
+      i.
+    - **Settings,** fixed for every case and stored with the results: Blender 5.3's
+      defaults (`fill_holes=False`, `margin=0.001` scaled, `no_flip=False`,
+      `iterations=10`, no weights, re-packed), except `correct_aspect=False`. Pins are
+      set per corner through `MeshUVLoopLayer.pin_ensure()`; each method starts from the
+      input UVs.
+    - **Stored data:** `source/ubertopo/tests/data/uv/blender/`, 2.8 MB, Blender 5.3.0
+      (02f0899d78e3). Of the 200 default-sweep points, 153 are ok, 41 n/a (P4) and 6
+      skipped for size (over 16 384 corners: K1-p1, Z2-p1 ×2, G5-p3, Z1-p1, Z1-p5).
+      Two runs give the same bytes. The .blend meshes' results are in
+      `C:/dev/uv-blend-meshes/blender/`, local only (OI-UV-1).
+    - **Checks.** Every exported mesh's input UVs read back from Blender bit for bit.
+      Blender changed no topology, and `Mesh.validate()` would change none of the meshes.
+    - **Tests:** `test_uvlab_blender` (the import round trip, bit for bit; the stored
+      data against the sweep, including the pins' corner order; no data). It doesn't
+      need Blender.
+    - **The comparison** (generated cases, double; "flips" and "overlaps" count runs;
+      the angle and area columns are the median and max over measured runs of the
+      area-weighted p95):
+
+      | Group | Method | Measured / not | Flips | Overlaps | Angle p95 | Area p95 |
+      |---|---|---|---|---|---|---|
+      | S | planar | 17 / 2 refused | 0 | 2 | 0 / 1.18 | 0 / 2.5e-7 |
+      | S | blender-abf | 19 / 0 | 0 | 0 | 8.8e-7 / 2.7e-6 | 1.4e-6 / 6 |
+      | S | blender-conformal | 19 / 0 | 0 | 0 | 9.7e-7 / 2.7e-6 | 1.6e-6 / 6 |
+      | S | blender-minstretch | 19 / 0 | 0 | 0 | 0.0019 / 4.15 | 0.0016 / 8.35 |
+      | D | planar | 20 / 0 | 4 | 2 | 1.9 / 9 | 0.86 / 3.96 |
+      | D | blender-abf | 20 / 0 | 6 | 2 | 0.34 / 9.4 | 0.85 / 6.43 |
+      | D | blender-conformal | 20 / 0 | 8 | 2 | 0.36 / 9.73 | 1.04 / 6.43 |
+      | D | blender-minstretch | 20 / 0 | 3 | 0 | 2.06 / 12.8 | 0.63 / 4.4 |
+      | G | blender-abf / conformal / minstretch | 18 / 15 | 0 / 2 / 0 | 3 / 3 / 0 | 1.6e-6, 1.6e-6, 0.038 (median) | |
+      | T | blender-abf / conformal / minstretch | 25 / 5 | 4 / 6 / 4 | 5 / 5 / 2 | 6.7e-7, 5.8e-7, 0.0015 (median) | |
+      | F | blender-abf / conformal / minstretch | 21 / 8 | 3 / 3 / 4 | 1 / 1 / 1 | 9.8e-7, 1.1e-6, 0.0013 (median) | |
+      | P | blender-abf / conformal / minstretch | 14 / 0 | 1 / 1 / 4 | 4 / 5 / 5 | 4.4e-7, 6.9e-7, 0.048 (median) | |
+      | C | blender-abf / conformal / minstretch | 15 / 3 | 4 / 4 / 3 | 2 / 2 / 0 | 8.6e-7, 1.0e-6, 1.5e-6 (median) | |
+      | K | blender-abf / conformal / minstretch | 14 / 1 | 0 | 0 | 1.2e-6, 1.1e-6, 0.013 (median) | |
+      | Z | blender-abf / conformal / minstretch | 4 / 4 | 0 | 0 | 2.8e-6, 2.8e-6, 0.0024 (median) | |
+
+      - **Developable (S):** Angle Based and Conformal are exact to float precision (angle
+        p95 ≤ 2.7·10⁻⁶). The area p95 of 6 is S5's pinned chart, which keeps its pinned
+        scale (metrics leave charts with two or more pins unnormalized), as `reference`
+        does.
+      - **Planar charts (S1, F1, P2):** Conformal is exact to float precision, except F1
+        kind=2 n=32 (1.9·10⁻⁴).
+      - **Minimum Stretch** at 10 iterations is not exact anywhere: about 10⁻³ on S1, and
+        up to 4.5 on F1 kind=2 n=32. With pins it mirrors P2's chart (32 of 32 flipped)
+        and leaves S5 k=2 at 4.1.
+      - **Blender fails to solve** the closed charts without seams ("Unwrap failed to
+        solve 1 of 1 island(s)"): T1, T2 seams=0, T7 base=1, C3 kind=2, C4 (5 points), for
+        every method; and, with Minimum Stretch only, P1 kind=2 and P6 targets=4, whose
+        pins it then moves. The islands keep their reset UVs, so they measure as
+        degenerate.
+      - **Pins:** Angle Based and Conformal keep every pin within an ulp; an island with
+        one pin is translated onto it, which can round by an ulp (P7, S5).
+      - The flips on mirrored P charts (P2, P4 with Minimum Stretch) will move to the
+        mirrored-chart count once that lands.
+    - **The .blend meshes** (7 meshes, 12 layouts; private report): Blender's Angle
+      Based unwrap is within 0.02 % to 0.8 % (RMS over the island's diameter, after the
+      best similarity) of the stored UVs on the main map of every mesh but Nami's
+      46-face smoke test (2.8 %): HHHead 0.0002, Dragon 0.001, Suzuku and MakeHuman
+      0.003, Ace 0.004, Toon 0.008. So the artists used
+      Blender's unwrap (most likely Angle Based, which is closer than Conformal on
+      HHHead and Dragon). Minimum Stretch is 0.02 to 0.06. The stacked layouts (Toon's
+      `ContourUVS`/`TintUVS`, Ace's `ArmSymbolMap`) don't follow the mesh's seams, so
+      Blender's islands there have nothing to do with the artist's.
+    - **Not built:** a "no worse than Blender" expectation column (W8).
 - **W8 Expectations:**
   - The table (§8.3), the budgets and the thresholds.
   - Owner review.

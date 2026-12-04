@@ -2,7 +2,8 @@
 
 `ut_uvlab` runs UV methods over the pathological cases and the local .blend meshes, and
 writes a static HTML report for people to read. It is plan 2026-12-02-uv-generation §6.4,
-work item W6. It is a tool, not a ctest: tests assert on metrics, and uvlab shows them.
+work item W6; the Blender comparison is W7. It is a tool, not a ctest: tests assert on
+metrics, and uvlab shows them.
 
 ## Building and running
 
@@ -21,6 +22,8 @@ Common runs:
 - One method, every view: `ut_uvlab --out=OUT --cases=D --methods=planar --views=all`.
 - The local .blend meshes:
   `ut_uvlab --out=OUT --cases=blend --blend-dir=C:/dev/uv-blend-meshes`.
+- With Blender's unwraps next to the baselines (about 90 s for the generated cases):
+  `ut_uvlab --out=OUT --methods=reference,planar,blender-abf,blender-conformal,blender-minstretch`.
 - What exists: `ut_uvlab --list`.
 
 ## Options
@@ -35,6 +38,9 @@ Common runs:
 | `--views=LIST` | `default`, `all`, or view names | checker, flags, charts, overlap, angle, area, stretch_l2 |
 | `--size=N` | image size in pixels, 32 to 1024 | 256 |
 | `--blend-dir=DIR` | the converted .blend meshes | `UBERTOPO_BLEND_DIR` |
+| `--blender-data=DIR` | Blender's stored results for the generated cases | the repository's `source/ubertopo/tests/data/uv/blender` |
+| `--export-blender=DIR` | write the selected cases for Blender, and exit (see below) | |
+| `--blender-max-corners=N` | with `--export-blender`, skip case points above N corners (summed over layouts); 0 for no limit | 16384 |
 | `--timing` | also write `timing.json` | off |
 | `--quiet` | no progress lines | off |
 | `--list` | list the cases, methods and views, then exit | |
@@ -125,8 +131,9 @@ enforces the contract:
 - the run is Failed if any chart failed, else Refused if any was refused or the method
   set `no_input`, else Ok.
 
-`MethodTraits` gives the chart mode and whether the output is packed. W8 onward adds
-solvers as further `Method`s. `baseline_methods()` lists the two baselines.
+``MethodTraits` gives the chart mode and whether the output is packed. W8 onward adds
+solvers as further `Method`s. `baseline_methods()` lists the two baselines, and
+`blender_methods()` (`tests/uvlab/blender.h`) the three Blender imports.
 
 ### `reference`
 
@@ -160,6 +167,80 @@ float.
 - **Exact or folded.** The projection is exact (an isometry) on a planar chart. A curved
   chart folds where it turns more than 90° from its mean normal. Because one tangent
   direction always keeps its length, angle and area distortion are equal for `planar`.
+
+### `blender-abf`, `blender-conformal`, `blender-minstretch` (W7)
+
+Blender's Angle Based, Conformal and Minimum Stretch unwraps, made offline and stored
+(below). They are context, never a target (P4): no expectation is "match Blender".
+
+- **Import.** Before a case is built, each of its layouts L gains a layout
+  `L@blender-abf` (and so on) holding Blender's per-corner UVs, with L's pins and seams.
+  The method reads that layout like `reference`: per island (`ChartMode::Islands`), bit
+  for bit, and as packed output, since Blender packs its islands into the unit square.
+- **Comparison.** On the islands where L's input UVs follow Blender's, the report gives
+  the RMS distance between them after the best similarity, as for `planar`. On the .blend
+  meshes this shows whether the artist used Blender's unwrap.
+- **No data.** A run without Blender's UVs is Refused, and every chart with it:
+  - "no Blender data": no results directory, case, layout or method;
+  - "stale Blender data": the case's mesh hash or counts changed since the results were
+    made, so they must be regenerated;
+  - "Blender failed on this case": Blender raised an error or changed the topology;
+  - "Blender n/a for this case (P4)" and "too large to store" show as no input (grey).
+- **Blender's warnings.** "Unwrap failed to solve N of M island(s)" (closed charts with
+  no seam: T1, T2, T7, C3, C4) is shown in the run's case note. Those islands keep the
+  UVs they were reset to, so they measure as degenerate rather than as refusals.
+
+## Blender's stored results (W7)
+
+One command regenerates them (Blender 5.3, about 10 s for the generated cases and 10 s
+for the .blend meshes):
+
+```
+node tools/uv/blender_compare.mjs [--generated] [--blend] [--blend-dir DIR] [--blender PATH] [--build DIR]
+```
+
+With neither `--generated` nor `--blend` it does both, the .blend meshes only if
+`--blend-dir` or `UBERTOPO_BLEND_DIR` names them. Commit the new
+`source/ubertopo/tests/data/uv/blender/` with the change that made it stale.
+
+What it does:
+
+1. `ut_uvlab --export-blender=TMP` writes each case point (default sweep) as
+   `export.json` and `<key>.bin`: positions, polygons, and per layout the input UVs,
+   pins and seams. Cases Blender can't represent (P4's float32 positions, faces with
+   holes, Virtual faces, editor steps) are listed as n/a with the registry's reason.
+   Points above 16 384 corners are listed as skipped, to keep the stored data small
+   (K1-p1, Z2-p1, G5-p3, Z1-p1, Z1-p5).
+2. `blender --background --factory-startup --python tools/uv/blender_compare.py -- --in
+   TMP --out OUT` builds each mesh exactly as exported (Blender's loop i is our corner
+   i), sets the seams, the input UVs and the pins (`MeshUVLoopLayer.pin_ensure()`, the
+   per-corner `.pn.<map>` attribute), selects every face but Virtual and Aperture ones,
+   and runs `bpy.ops.uv.unwrap` once per method from the same input. The settings are
+   fixed and stored in the manifest: Blender 5.3's defaults (`fill_holes=False`,
+   `margin_method='SCALED'`, `margin=0.001`, `no_flip=False`, `iterations=10`, no
+   weights, no subdivision, re-packed) except `correct_aspect=False`.
+3. The script checks, per case, that the input UVs read back bit for bit
+   (`roundtrip`), that the topology is unchanged after each unwrap (an error if not),
+   and counts the pinned corners that kept their UV bit for bit (`pins_kept`).
+4. It writes `OUT/manifest.json` (Blender's version and build hash, the settings, and
+   per case and layout each method's status, warnings and offset) and `OUT/<key>.bin`
+   (float32 UVs per corner).
+
+Where the results go:
+
+- generated cases: `source/ubertopo/tests/data/uv/blender/` (2.8 MB, in the repository);
+- .blend meshes: `<blend dir>/blender/`, local only (the corpus is private, OI-UV-1).
+  The script refuses a directory inside a git work tree and deletes the meshes' export
+  afterwards.
+
+The formats are in `tests/uvlab/blender.h`. Two runs give the same bytes.
+
+What Blender's pins do (seen in the stored data):
+
+- Angle Based and Conformal keep every pin to within an ulp. An island with a single pin
+  is translated onto it, which can round the pinned UV by an ulp.
+- Minimum Stretch moves the pins of an island it fails to solve (P1 kind=2, P6
+  targets=4), and is far from exact on planar charts at 10 iterations.
 
 ## The .blend meshes (OI-UV-1)
 
@@ -218,10 +299,11 @@ The cap is per chunk, so the report still doesn't depend on the thread count.
 | `test_uvlab_output` | Two runs give the same bytes in every file; the pages are self-contained; every PNG decodes, checked with a small inflater; argument parsing |
 | `test_uv_json` | The JSON reader and writer |
 | `test_blend_mesh` | The reader against the manifest, and Nami building in double and float (skipped without `UBERTOPO_BLEND_DIR`) |
+| `test_uvlab_blender` | The import round trip: input UVs through the export encoding and back are `reference`'s, bit for bit (−0 and a subnormal included); the stored results agree with the default sweep (every point once, hashes, counts, layouts, `roundtrip`), and the pins kept, counted in our corner order, match the script's count in Blender's loop order; no data gives Missing, Stale or NotApplicable and refuses without crashing; uvlab runs with and without the data. Blender isn't needed. |
 | `test_uv_overlap` | Includes the hit cap on stacked charts |
 
 ## Not built yet
 
-- 3-D views and the Blender export (§6.3 makes these tooling; W7).
+- 3-D views (§6.3 makes these tooling).
 - The expected column (W8).
 - Packing, so `planar`'s charts all sit at the origin (W16).
