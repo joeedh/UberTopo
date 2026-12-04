@@ -26,7 +26,12 @@
   - §4.3, W1b and OI-UV-5 take in the T(f) consumers' feedback of 2026-12-02 (§13).
   - §4.3, §4.4a and W1–W1c were reviewed again by a fresh-context agent (§14).
   - **The owner decided OI-UV-5 on 2026-12-02:** one shared `TessCache` in `dcc/`, and
-    `FaceBvh` reads it too. `FrozenCaches` and `FaceGrid` keep their own copies.
+    `FaceBvh` reads it too.
+  - **The owner revised OI-UV-5 on 2026-12-04:** the default is one cache, and a second
+    copy needs a strong reason recorded here.
+    - `FaceGrid` moves to the cache in W1c.
+    - `FrozenCaches`' copy is deleted.
+    - The cache type stays in `topo/`, and the editor owns the instance.
 
 ## 1. Scope
 
@@ -493,8 +498,26 @@
   - **For coredcc,** FaceBvh keeps per-tree bounds (an empty tree as min above max) and
     the tree count. It also gains the per-tree "bounds changed" signal coredcc needs.
     That signal doesn't exist yet: `TreeletUpdate` holds only counts (W1c adds it).
-  - **`FrozenCaches`** (projected faces) and **`FaceGrid`** (faces spanning more than
-    64 cells) keep their own copies.
+  - **One cache is the rule** (owner, 2026-12-04). A second copy needs a strong reason
+    recorded here; none is recorded.
+  - **`FaceGrid`** (faces spanning more than 64 cells) moves to the cache in W1c, as
+    FaceBvh does.
+    - It keeps its own structure (its cells and its per-triangle boxes) and reads the
+      triangles by index from `EditTess`.
+    - Its contact test recognises shared vertices by id, so W1c maps loop corners to
+      vertices through the corner-to-coedge map.
+    - Curved faces already re-read their triangles by index, so they need no change.
+    - Filtered validation's per-pass triangulation (`validate_geom.cc`,
+      `face_checks_and_tris`) reads the cache in the editor too.
+  - **`FrozenCaches`' T(f) copy is deleted** (W1c).
+    - `freeze()` rebuilt it on every call, for projected faces only, and no production
+      code read it. Only `test_topo_freeze` and the journal's accounting touched it.
+    - A frozen complex that needs T(f) later uses a `TessCache` through `refresh(k)`
+      (W1b).
+  - **Where the cache lives** (owner, 2026-12-04): the type is `topo/tess_cache.h`, and
+    the editor owns the instance. Each editor's `EditTess` is its one cache and its only
+    updater. dcc reaches it through the editor its block owns. A complex held without
+    an editor uses `refresh(k)`.
 - **Editor integration (W1c):** `EditTess` keeps a cache in step with the editor and is
   its only updater.
   - It copies every `EditBvh` hook: the `restore` marks, the three `rebuild_if_used`
@@ -1464,6 +1487,12 @@ Phase 1:
   - FaceBvh's per-tree "bounds changed" signal for coredcc: `Treelets::update` and the
     top refit report the treelets whose bounds changed. A "tree" for coredcc is one
     FaceBvh.
+  - `FaceGrid` reads `EditTess`'s triangles by index and keeps only its cells and
+    per-triangle boxes. Loop corners map to vertices through the corner-to-coedge map,
+    for the contact test's shared-vertex check. Filtered validation's
+    `face_checks_and_tris` reads the cache in the editor.
+  - `FrozenCaches`' T(f) copy (`tri_off`, `tris`) is deleted, with its pass in
+    `freeze()`, the journal's accounting and `test_topo_freeze`'s count.
   - dcc: the block flushes `EditTess` on its owning thread. `complex_spatial.h` drops
     `FaceEntry::tess_pts` and its keyed refill, and reads const copies of the editor's
     cache. Its loop-segment fallback for `NoTess` faces reads the stored positions and
@@ -1658,6 +1687,17 @@ order, dependencies and the lessons of phases 1 and 2. In one line each:
     recommendation, which the owner accepted in that session and confirmed here; coredcc's
     strategy §8 "Render geometry" records it too. `FaceBvh` also reads the shared cache.
     `FrozenCaches` and `FaceGrid` keep their own copies. Work: W1b, W1c (§4.3).
+  - **Revised by the owner on 2026-12-04.** The message came through ubertopo-2; the
+    owner then decided each consumer here.
+    - **One cache is the default.** A second copy needs a strong reason, recorded in
+      §4.3.
+    - **`FaceGrid` moves to the cache in W1c.** It keeps its own cells and
+      per-triangle boxes, alongside the shared triangles.
+    - **`FrozenCaches`' copy is deleted.** It had no production reader.
+    - **The type stays in `topo/`, and the editor owns the instance.** dcc reaches it
+      through its block's editor.
+    - W1b and W1c are already in phase 3's dependency graph, before W17. They no longer
+      wait on anything.
   - Consumer feedback that led to it (§13):
     - forge-planner (owner of coredcc's A3 render geometry): yes, at least in `dcc/`. The
       block implements the capability, so the block owns the one instance, and
@@ -1718,6 +1758,10 @@ The session ubertopo-ee asked the ubertopo, coredcc and forgedcc sessions what t
 from T(f) and its caches. Replies so far are from coredcc-f4, coredcc-2, coredcc-76,
 ubertopo-1, forgedcc-1 and forgedcc-2b. Still awaited: ubertopo-37, ubertopo-94,
 ubertopo-2, coredcc-3 and coredcc-a3.
+
+**Update, 2026-12-04:** the owner revised OI-UV-5. One cache is now the default. FaceGrid
+also moves to it, FrozenCaches' copy is deleted, and the cache stays in `topo/` with the
+editor as owner (§4.3, OI-UV-5).
 
 | From | What it reads today | What it asked for | Plan change |
 |---|---|---|---|
