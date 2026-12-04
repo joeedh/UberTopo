@@ -1581,3 +1581,9 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   between E/16 and E/8 (`uv/param/frame.h`). A translation by a multiple of the step
   then moves the centre exactly, and p − centre is exact for both. `test_uv_classes`
   checks this bit for bit.
+
+## A tiny complex needs about 1 MB of load limits after the read budget
+
+- **Symptom:** with `attr::ReadBudget` wired into `deserialize`, a document with a four-vertex complex needed a `LoadLimits::maxBytes` of about 1.1 MB instead of about 60 KB.
+- **Cause:** the column writer emits runs shorter than `kRunMin` (8) as Dense runs, so nearly every column of a small group has one Dense run, and the reader charged each dense page at its full size (4 096 elements: 98 KB for a `double3` column) although the page holds only the group's few live elements.
+- **Fix / technique:** charge a dense page by its live elements (`PagedStore::dense_page_bytes(p)`). To see what a read charges, log each `charge_dense` call with the run kind, position and count in `Column::read_data`.

@@ -349,28 +349,59 @@ template <geom::CoordType C> struct ComplexProvider {
     return coredcc::Status();
   }
   /** A new block from serialize's blob: read with limits, and validated before
-   * anything uses or freezes it (§2.2). coredcc's readPayload refuses a
-   * payload the reader failed on or didn't read to its end; bytes after the
-   * complex's stream inside the blob are checked here. */
+   * anything uses or freezes it (§2.2). The read charges what it allocates to
+   * the load's limits as it goes (BlockReader::charge, through an
+   * attr::ReadBudget), and caps the cells it hashes. coredcc's readPayload
+   * refuses a payload the reader failed on or didn't read to its end; bytes
+   * after the complex's stream inside the blob are checked here. */
   coredcc::Status deserialize(const coredcc::Datablock &, coredcc::BlockReader &in)
   {
     const std::span<const uint8_t> blob = in.bytes().blob();
-    if (!in.charge(blob.size())) {
+    litestl::attr::ReadBudget budget;
+    budget.max_cells = kMaxCells;
+    budget.charge = [&](uint64_t bytes) { return in.charge(bytes); };
+    topo::Complex<C> k;
+    const char *err = nullptr;
+    const bool ok = read_blob(blob, budget, k, &err);
+    if (budget.refused) {
       return coredcc::Status::error(coredcc::StatusCode::OutOfRange,
                                     "ubertopo.Complex: the load's limits leave no room for the complex");
     }
-    litestl::io::ByteReader r(blob.data(), blob.size());
-    topo::Complex<C> k;
-    const char *err = nullptr;
-    if (!topo::read(k, r, read_options(), &err) || !r.at_end()) {
+    if (!ok) {
       return coredcc::Status::error(coredcc::StatusCode::InvalidArgument,
-                                    (std::string("ubertopo.Complex: ") + (err ? err : "bytes after the complex")).c_str());
+                                    (std::string("ubertopo.Complex: ") + (err ? err : "?")).c_str());
     }
     in.setData(litestl::alloc::New<ComplexBlock<C>>("ubertopo::dcc::ComplexBlock", std::move(k)));
     return coredcc::Status();
   }
+  /** deserialize's read of a blob: read_options() with @p budget charged by
+   * every group and the geometry store, and nothing after the stream. */
+  static bool read_blob(std::span<const uint8_t> blob,
+                        litestl::attr::ReadBudget &budget,
+                        topo::Complex<C> &k,
+                        const char **err)
+  {
+    topo::ReadOptions o = read_options();
+    o.limits.budget = &budget;
+    o.pool.budget = &budget;
+    litestl::io::ByteReader r(blob.data(), blob.size());
+    if (!topo::read(k, r, o, err)) {
+      return false;
+    }
+    if (!r.at_end()) {
+      if (err) {
+        *err = "bytes after the complex";
+      }
+      return false;
+    }
+    return true;
+  }
+  /** Cells (the sum of column sizes over the complex's groups) a load may
+   * read and hash: a large tile has a few million. */
+  static constexpr uint64_t kMaxCells = uint64_t(1) << 30;
   /** What deserialize reads with: limits far above any tile UberTopo makes
-   * (2^26 is coredcc's render limit for vertices), and validation. */
+   * (2^26 is coredcc's render limit for vertices), and validation. The budget
+   * is deserialize's, per load. */
   static topo::ReadOptions read_options()
   {
     topo::ReadOptions o;

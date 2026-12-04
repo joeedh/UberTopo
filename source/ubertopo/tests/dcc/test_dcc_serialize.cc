@@ -572,7 +572,7 @@ void test_load_limits()
     return;
   }
   /* the least maxBytes that loads it: coredcc's own estimate (loadBytes) plus
-   * the complex's charge, which is about the blob's size */
+   * what the complex's read charges as it allocates */
   auto load = [&](uint64_t max) {
     Loaded e;
     cd::LoadOptions o;
@@ -598,6 +598,84 @@ void test_load_limits()
   UT_CHECK(hi >= rep.loadBytes + blob / 2);
 }
 
+/* ---- S2: a small stream that asks for much memory or hashing ---- */
+
+/* A hash-valid complex whose vertex group holds 2^20 dead slots, with one
+ * custom value in every page: a few KB of stream, every page dense on load. */
+Complex<C> amplified()
+{
+  Complex<C> k = rich(false);
+  constexpr uint32_t n = 1u << 20;
+  k.verts.group().resize(n);
+  auto *amp = k.verts.group().template ensure<litestl::attr::Column<float>>("my.amp");
+  const uint32_t page = 1u << amp->page_shift();
+  for (uint32_t i = 0; i < n; i += page) {
+    amp->set(i, 1.0f);
+  }
+  return k;
+}
+
+void test_amplified()
+{
+  Doc d;
+  d.add("K", amplified());
+  cd::SaveReport rep;
+  cd::Result<litestl::util::Vector<uint8_t>> file = cd::saveLibrary(d.rig.lib, &rep);
+  UT_CHECK(file.ok());
+  if (!file.ok()) {
+    return;
+  }
+  auto load = [&](uint64_t max, cd::StatusCode *code) {
+    Loaded e;
+    cd::LoadOptions o;
+    o.limits.maxBytes = max;
+    cd::Result<cd::LoadReport> lr =
+        cd::detail::loadLibrary(e.lib, std::span<const uint8_t>(file->data(), file->size()), o);
+    /* a block that fails to load is an issue of the load, not its status */
+    *code = !lr.ok() ? lr.status().code() : lr->issues.first.size() ? lr->issues.first[0].why.code() : cd::StatusCode::Ok;
+    return lr.ok() && lr->missingType == 0 && block_named(e.lib, "K") != nullptr;
+  };
+  /* the dense pages alone: 2^20 floats */
+  const uint64_t dense = (uint64_t(1) << 20) * sizeof(float);
+  printf("  file %zu bytes, coredcc's estimate %llu, dense pages %llu\n", size_t(file->size()),
+         (unsigned long long)rep.loadBytes, (unsigned long long)dense);
+  UT_CHECK(file->size() * 64 < dense); /* the stream is small next to what it asks for */
+  cd::StatusCode code = cd::StatusCode::Ok;
+  /* room for coredcc's estimate and many times the file, not for the pages */
+  UT_CHECK(!load(rep.loadBytes + 16 * uint64_t(file->size()), &code));
+  UT_CHECK(code == cd::StatusCode::OutOfRange);
+  UT_CHECK(load(rep.loadBytes + 8 * dense + (uint64_t(1) << 24), &code));
+}
+
+/* the cell cap, read directly: it also bounds hashing time */
+void test_max_cells()
+{
+  litestl::io::ByteWriter w;
+  topo::write(amplified(), w);
+  for (const uint64_t cap : {uint64_t(1) << 20, Provider::kMaxCells}) {
+    litestl::attr::ReadBudget b;
+    b.max_cells = cap;
+    Complex<C> got;
+    const bool ok = Provider::read_blob(std::span<const uint8_t>(w.data(), size_t(w.size())), b, got, nullptr);
+    UT_CHECK(ok == (cap == Provider::kMaxCells));
+    UT_CHECK(b.refused == !ok);
+  }
+}
+
+/* the geometry store is read first, so a budget that says no at once is
+ * refused by the pool's charge: the store is budgeted too */
+void test_pool_budget()
+{
+  litestl::io::ByteWriter w;
+  topo::write(rich(false), w); /* an arc carrier: a pool entry */
+  litestl::attr::ReadBudget b;
+  b.charge = [](uint64_t) { return false; };
+  Complex<C> got;
+  const char *err = nullptr;
+  UT_CHECK(!Provider::read_blob(std::span<const uint8_t>(w.data(), size_t(w.size())), b, got, &err));
+  UT_CHECK(b.refused && err && std::string_view(err) == "pool read: over the read budget");
+}
+
 } // namespace
 
 int main()
@@ -606,8 +684,8 @@ int main()
   const std::pair<const char *, Test> tests[] = {
       {"registration", test_registration}, {"round trip", test_round_trip},     {"use after load", test_use_after_load},
       {"busy", test_busy},                 {"damaged", test_damaged},           {"unhashed fuzz", test_unhashed_fuzz},
-      {"crafted", test_crafted},           {"load limits", test_load_limits},
-      {"active attributes", test_active_attributes},
+      {"crafted", test_crafted},           {"load limits", test_load_limits},   {"amplified", test_amplified},
+      {"max cells", test_max_cells},       {"pool budget", test_pool_budget},   {"active attributes", test_active_attributes},
   };
   for (const auto &[name, fn] : tests) {
     printf("%s\n", name);

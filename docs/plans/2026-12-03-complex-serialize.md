@@ -1,7 +1,7 @@
 # Plan: saving and loading complexes (`serialize` / `deserialize`)
 
 - **Status:** v2, after one fresh-context review (§6). **S1 implemented** (§6, "Implementation of S1");
-  S2 (the litestl read budget) not started.
+  **S2 implemented** ("Implementation of S2"; litestl PR #30 merged as `3e9bbb9`).
 - **Why now:** coredcc's save refuses a block type that neither serializes nor says it is Transient
   (`docs/embedding.md`, "Files"), and `ubertopo.Complex` does neither. So no document with geometry can be
   saved, which blocks forgedcc's milestone 1 ("saves it"). The owner chose `serialize` over a Transient
@@ -256,3 +256,32 @@ taken into v2:
 - **Bench** (daylit road, Release): payload 2.25 MB (the complex 5.37 MB in memory); `serialize` 9.5 ms;
   `deserialize` 28.7 ms; `topo::read` 23.3 ms, 29.4 ms with validation; `saveLibrary` 134 ms for a 0.69 MB
   file; `loadLibrary` 37 ms.
+
+### Implementation of S2 (2026-12-03)
+
+- **litestl** (PR joeedh/litestl#30, branch `ubertopo/read-budget`):
+  - `attr::ReadBudget` (`attr/read_budget.h`): `max_cells`, a `charge(bytes)` callback, counters, and a
+    `refused` flag, shared through `ReadLimits::budget` and `PoolReadLimits::budget`.
+  - Charged before allocating: each column's cells and page table (`AttrGroup::read`, through a new
+    `ColumnBase::resize_bytes`), each page a run makes dense (`Column::read_data`, charged by its live
+    elements), each pool entry (`InternPool::read_entries`).
+- **UberTopo:** `deserialize` makes one budget per load (`kMaxCells` = 2^30, `charge` = `BlockReader::charge`)
+  and wires it into both limits; a refusal is `OutOfRange`. It replaces S1's flat charge of the blob size.
+- **Departure from v2:** a budget object shared by pointer, not a `charge` function and `max_cells` in each
+  `ReadLimits`, since the cells must add up across the nine groups.
+- **Tests** (`test_dcc_serialize`):
+  - `amplified`: a hash-valid 7 KB file asking for 4 MB of dense pages (2^20 dead vertex slots, one custom
+    value per page) is refused with `OutOfRange` under limits of coredcc's estimate plus 16 times the file,
+    and loads under ample limits.
+  - `max cells`: the cell cap refuses that stream read directly, and `kMaxCells` admits it.
+  - The small document's least `maxBytes` that loads is now 63 964 (S1's flat charge: 58 600).
+- **Mutation check:**
+  - litestl, 6 mutants (each charge site, the `refused` flag): all caught.
+  - UberTopo, 6 mutants: the group budget unwired, the pool budget unwired, the charge ignored, the
+    `at_end` check, a refusal reported as `InvalidArgument`: caught. `deserialize` without `max_cells`
+    survives: catching it takes a stream of more than 2^30 cells, minutes of hashing. `test_max_cells`
+    tests the cap itself through `read_blob`.
+- **`read_blob`:** `deserialize`'s read moved into a static `ComplexProvider::read_blob(blob, budget, k, err)`,
+  so tests can see which reader refused (the pool-budget test needs the error, which `loadLibrary` hides).
+- **litestl gitlink:** `3e9bbb9`, #30 as rebase-merged onto litestl master (the same tree as the tested PR
+  commit `755640e`).
