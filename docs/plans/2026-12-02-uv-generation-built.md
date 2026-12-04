@@ -832,3 +832,42 @@ Blender comparison runs.
     `ContourUVS`/`TintUVS`, Ace's `ArmSymbolMap`) don't follow the mesh's seams, so
     Blender's islands there have nothing to do with the artist's.
   - **Not built:** a "no worse than Blender" expectation column (W8).
+
+## W8
+
+Expectations. **Drafted 2026-12-03 on branch `uv-w8`; awaiting the owner's review (plan
+§15) and the fresh-context review of v3.**
+
+- **Code:**
+  - `tests/gen/uv_cases/expect.h`, `expect.cc` and six group tables (`expect_gn.cc`,
+    `expect_t.cc`, `expect_f.cc`, `expect_sd.cc`, `expect_pc.cc`, `expect_kz.cc`), in
+    `ut_uv_cases`: 212 entries over the 62 cases (plan §8.3 has the counts).
+  - `uv/param/defaults.h`: the triangle classes, policy, acceptance bound, feedback
+    rounds, budgets and solver tolerances. Nothing reads it yet.
+  - `test_uv_expect`: coverage of every case point, well-formed entries, `Refuse`
+    entries' faces, no "match Blender", ordered defaults; `--list` prints the table.
+  - uvlab: the expected column on the contact sheet, the entries with their reasons on
+    each run's page (bold where they rest on the run's kind of evidence), and
+    `expected` in `metrics.json`. Nothing is graded.
+- **Docs:** plan v3 (the header, §4.6's classes, §8.3, §10, §11, §15); this log; the
+  phase 3 file; `docs/uvlab.md`.
+- **Measurements (2026-12-03):**
+  - uvlab, default sweep: both baselines (400 runs, 32 MB) in 55 s, against W6's 29 s
+    (OI-UV-11); with Blender's three methods (1000 runs, 74 MB) in 134 s; the .blend
+    meshes in 12.4 s.
+  - Eigen's simplicial LDLᵀ, single-threaded, for the wall-time targets (plan §8.3).
+- **Found while drafting:**
+  - Blender's Angle Based and Conformal collapse P1 kind=2's island silently (32
+    zero-area triangles, no warning); W7 had noted only Minimum Stretch there.
+  - Blender's numbers on F5's non-planar n-gons aren't comparable: it triangulates them
+    its own way (`docs/debugging.md`).
+  - The local .blend meshes' Blender data was stale after W6's `DegenerateLoop` change
+    (Nami, MakeHuman and Toon); regenerated with `blender_compare.mjs --blend`.
+  - Packing into [0, 1] costs up to 2.9·10⁻⁴ in `float2` (K2), so Exact is measured
+    before packing.
+  - K4's parameters can't fit four charts on a page with any padding (plan §15).
+  - The artists' own layouts flip triangles (Ace 4, MakeHuman 18), and Blender's Angle
+    Based flips 56 to 112 on Ace and MakeHuman.
+- **Not built:** the Failed rule for Blender's unsolved islands (plan §15, item 1); the
+  zero-length-edge check in `classify_face` (item 5); K4's density change (item 14, in
+  W16); grading in uvlab (phase 3).
