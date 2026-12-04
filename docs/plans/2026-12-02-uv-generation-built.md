@@ -1099,3 +1099,34 @@ the expectation evaluator. **Built 2026-12-03 on branch `uv-w10a`.**
 - **Open:**
   - The flip cap could be lowered (the cases never exceed 1 flip per edge). It is kept
     at 64 until W10b's pipeline runs on the .blend meshes.
+
+## W9a
+
+litestl `solve/`: simplicial LDLᵀ with AMD. **Built 2026-12-04 on litestl branch
+`ubertopo/solve-ldlt`, open as litestl PR #31.** The gitlink is bumped once it merges.
+
+- **Files:** `solve/csr.h`, `amd.h`, `ldlt.h` (each with a `.cc`);
+  `documentation/solve.md`; `util::Vector::reserve_exact` (its own commit).
+- **API:**
+  - `CsrView` in `Full` or `Upper` storage.
+  - `amd_order` gives the elimination order, ties broken by index.
+  - `Ldlt` has `analyze`, then `factorize(a, shift_rel)`, then `solve(b, x, nrhs)`, plus
+    `inverse_norm1_estimate`.
+  - The statuses are `Ok`, `Singular`, `Indefinite`, `NotFinite` and `InvalidInput`. A
+    failed solve zeroes x.
+- **Serial throughout.** The golden
+  `{0x94567b9cad065f8a, 0xb338ae91bfd1d33d}` is the same on clang-cl, gcc 14, clang and
+  clang `-march=x86-64-v3`.
+- **Measured** (single thread, best of 5, against Eigen's `SimplicialLDLT`):
+  - LSCM at 10⁵ takes 0.57 s against Eigen's 0.52 s; the factorization is 1.10× Eigen's.
+    The target is 0.8 s.
+  - The Laplacian at 10⁵ (factor plus 20 solves) takes 0.30 s against Eigen's 0.44 s.
+    The target is 1 s.
+  - At 10⁶, LSCM takes 95 s against 67 s, and the Laplacian 13.5 s against 12.4 s.
+- **AMD's fill against Eigen's** is 0.96–1.03 on small matrices, 1.003 at 10⁵ and 1.07
+  at 10⁶. Given Eigen's permutation, the symbolic analysis matches Eigen's nnz(L)
+  exactly, so the difference is in AMD's tie order alone. W9b replaces AMD at XL sizes.
+- **Not built:** skipping zeros in sparse right-hand sides during forward substitution.
+  Eigen is faster on LSCM's solve for that reason (0.009 s against 0.013 s at 10⁵).
+  Keeping several right-hand sides bit-identical to one then needs care with signed
+  zeros.
