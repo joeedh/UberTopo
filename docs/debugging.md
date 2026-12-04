@@ -1469,3 +1469,22 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Fix / technique:** regenerate with `node tools/uv/blender_compare.mjs --generated`
   and commit the data with the generator change. `test_uvlab_blender` fails on the same
   mismatch, naming the case.
+- **The .blend meshes go stale too,** when a change to the builder or the reader changes
+  which faces are built. W6's `DegenerateLoop` change did it to Nami, MakeHuman and Toon
+  (18 refused runs in the blend report). Their data is local, so no test catches it:
+  regenerate with `UBERTOPO_BLEND_DIR=... node tools/uv/blender_compare.mjs --blend` after
+  any such change.
+
+## Blender's unwrap of an n-gon measures far from exact on a face that should be
+
+- **Symptom:** a `blender-*` run on one large or non-planar n-gon shows distortion or
+  flips that theory rules out: F5's planar 1000-gon flips 132 triangles under Angle Based
+  and Conformal, and the wavy 64-gon flips 2 where the planar baseline flips none.
+- **Cause:** Blender triangulates an n-gon itself before it solves, and its triangles
+  differ from T(f)'s. The UVs come back per corner, and uvlab measures them on T(f)'s
+  triangles. A map that is exact or injective on Blender's triangles need not be on ours:
+  a non-planar face has a different shape on each triangulation. On the planar 1000-gon
+  Blender's own solve isn't exact (angle p95 6.5·10⁻⁴), and that small error is enough to
+  flip some of T(f)'s thin triangles.
+- **Fix / technique:** don't use Blender's numbers as evidence on such faces (W8's table
+  uses theory for F5). To compare like with like, triangulate the face before export.
