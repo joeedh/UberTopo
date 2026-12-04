@@ -1601,3 +1601,30 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   `cmake -S . -B <dir> -DUBERTOPO_COREDCC_TAG=<new sha>`. Check with
   `git -C <dir>/_deps/coredcc-src log -1`. Seen 2026-12-04 when the tag moved to
   c78209c.
+
+## A corner's attribute after a Boolean isn't what its rounded position says
+- **Symptom:** in `test_csg_attributes`' `test_corners`, a corner sat exactly on a
+  source vertex's position but held an interpolated value, about a quarter of a quantum
+  off that vertex. A test that matched corners to source corners by position called it
+  a wrong copy.
+- **Cause:** the corner was not that vertex. It was a cut point on the vertex's edge,
+  0.27 quanta away, and it rounded onto the vertex's position. The vertex itself was not
+  in the result. CSG interpolates a corner on a source edge at the exact cut point
+  (`t` from `floor_at` 2⁻²⁰ lengths, `csg/provenance.cc`), not at the rounded vertex.
+  So a corner's UV, or any coedge value, can be up to half a quantum per axis from what
+  its rounded position would give. The same holds through repair rounds: a rounded
+  polygon's corners keep their exact-cut records.
+- **Fix / technique:** none in CSG; this is intended. An oracle that works by position
+  must classify a corner by its value and allow √3/2 quanta (rounding) on corners
+  between two source corners. Classifying by position alone is wrong where a cut point
+  rounds onto a vertex. A wrong copy is still caught, because it is at least one quantum
+  off. `test_uv_csg`'s repaired case allows one quantum along the edge for the same
+  reason.
+
+## A Boolean's result has a face between two touching solids
+- **Symptom:** the union of two boxes side by side gave 11 faces, not 10.
+- **Cause:** each leaf's solid gets its own label, so the shared face separates two
+  different solids and stays, as a wall between regions (`test_csg_attributes`'
+  `test_edges` expects it). Its edges are on three faces, and on an edge of each box, so
+  they are merged edges (W17b: the seam OR applies to them).
+- **Fix / technique:** expected; count it in. `test_uv_csg`'s merge test does.

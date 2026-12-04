@@ -93,7 +93,7 @@ from the plan:
   - `uv::Layout::propagation_rules(L)` became the free functions
     `propagation_rules(L)` and `add_propagation_rules(rules, L)`. The layout's rules are
     appended, so the caller's own rule for a column wins. Every role gets an explicit
-    rule, so CSG (which reads only `split`) sees them too:
+    rule, so CSG (which read only `split` until W17b) sees them too:
     - `coord`: `Split` and `Reverse` copy, `Interp` interpolates;
     - `seam`: `Split` copies; `Merge` is an OR (see the owner's decision below,
       built on `uv-w2b`);
@@ -175,7 +175,8 @@ from the plan:
         sources still hold their old values at that point.
       - The seam rule is `Merge = Custom` with an OR over the sources, so it covers
         `join_edge` and the edge fusing of `weld`.
-      - CSG reads only `split`, which still copies, and doesn't run `custom`.
+      - CSG reads only `split`, which still copies, and doesn't run `custom` (until W17b,
+        which runs every event and the custom functions).
     - **`UvTestMesh`:** an empty UV list means all unset. `layout()` fills
       `unset_uv()` instead of (0, 0).
     - **Compatibility:** `AttrGroup::ensure` compares defaults by bytes. A coord
@@ -1130,3 +1131,97 @@ litestl `solve/`: simplicial LDLᵀ with AMD. **Built 2026-12-04 on litestl bran
   Eigen is faster on LSCM's solve for that reason (0.009 s against 0.013 s at 10⁵).
   Keeping several right-hand sides bit-identical to one then needs care with signed
   zeros.
+
+## W17b
+
+CSG keeps UV layouts (OI-UV-9). **Built 2026-12-04 on branch `uv-w17b`.** CSG now
+carries coedge columns, so every layout survives a Boolean. Nothing in CSG knows about
+UVs: it applies the editor's propagation events to any coedge column, and the layout's
+rules from `add_propagation_rules` do the rest.
+
+- **How a result corner maps to its source** (`csg/provenance.h`, `input.h`):
+  - **Reading:** each polygon corner gets a `CornerSource`, in the coedges of its
+    operand: `(from, next, t)` means `(1 - t)` times `from`'s corner plus `t` times
+    `next`'s, where `next` is `from`'s next coedge on its loop.
+    - A vertex is `t = 0`.
+    - A point of a curved edge's skeleton is `t` along the run, by length.
+    - A T(f) interior point has `from = kNone`.
+    - These live in `Input::corner_src`. `Polygon::corners` indexes a polygon's first
+      corner there.
+  - **Finding:** `find_provenance` gives every corner of every result face a
+    `CornerSource` (`Provenance::corners`, by `corner_off`):
+    - a point that the face's polygons have is that polygon corner's source. Polygons of
+      one face are consecutive, so a whole face, T(f)'s triangles and a joined face's
+      pieces are searched together;
+    - otherwise, a point on a source edge of the face, between two adjacent corners,
+      is interpolated by length. The source edge is found from the result edge on
+      either side: its `edge_src`, or any `edge_also`. "Adjacent" means the two
+      records are on one coedge's run (same `from`, or one ends where the other
+      starts). That is checked on the records, so a chord between non-adjacent
+      corners gives nothing;
+    - otherwise nothing: the point is inside the face.
+  - **Repair:** `read_rounded` hands each rounded polygon the corners of the result face
+    it was (`Rounded::provenance`). `compose_provenance` then finds corners as the
+    first pass does. Records are always in operand coedges, so nothing needs composing.
+  - **Coedges in the complex:** `build_output` maps each corner to the coedge of its
+    face that runs from its vertex to the next one (`ElementMap::coedge_of`). That
+    coedge is unique even when the Builder rebuilds the loop, and when a vertex appears
+    twice in a face.
+- **Events** (`csg/attributes.h`, as in `topo/edit/propagate.h`):
+  - a corner at a source corner is a `Split` of weight 1, under the split rule. A
+    reversed face (a difference's walls) keeps each vertex's corner, which is what the
+    editor's `Reverse` does;
+  - a corner on a source edge is an `Interp` of the two corners, with weights
+    `(1 - t, t)` and the interp rule. With no rule, a column uses its own default
+    policy (floats interpolate, other types copy the first);
+  - a corner from nothing has the column's default;
+  - **edges:** a result edge on edges of several operands (coplanar neighbours, shared
+    edges) is a `Merge`. Each part is first split from its edge, then the parts are
+    merged with weight 1 each. The default is the editor's: `CopyFirst` when all
+    parts are equal, else `WeightedMean` for floats, else `CopyFirst` of the first
+    (the old behaviour). `Names` gained `edge_also` and `Provenance` gained `also`,
+    which record the other edges. Before this, the first edge alone counted;
+  - **custom mixes** (`ColumnRule::custom`) run in CSG now. The sources are gathered
+    into a scratch column (`new_like`), the function mixes there, and the results are
+    copied back. This works for a merge across operands and for a custom split or
+    interp. A merge whose policy is `Custom` without a function copies, because a
+    column's own `Custom` mix needs the target group's snapshot. Merges leave columns
+    of refs as their first part has them.
+- **What each layout role gets:**
+
+  | Role | Kept face (all corners copied) | Face split by the cut | New face on the cut |
+  |---|---|---|---|
+  | `coord` | bit for bit, NaN payloads included | source corners copied; corners on source edges interpolated (unset if either end is); corners inside unset | it is a piece of the other operand's face: its UVs as in the middle column, or all unset if that operand has no such layout |
+  | `pin` | copied | copied at source corners, cleared elsewhere | as for `coord` |
+  | `seam` | edges kept: copied | pieces of a seam stay seams; cut edges aren't seams | an edge on edges of several operands is a seam if any is (OR) |
+  | `chart`, `page` | copied (face Split) | copied to every piece | the other operand's |
+
+- **Interpolation weight:** `t` is the length from the edge's first corner to the exact
+  cut point, over the edge's length. Lengths are computed with `floor_at` 2⁻²⁰, as
+  provenance measures are. So a corner's UV is the UV at the exact cut, which can be up
+  to half a quantum per axis from the rounded vertex (`test_csg_attributes` measures
+  0.71 quanta at most). On a curved edge, `t` is the length along the skeleton polyline,
+  not the curve parameter that `split_edge` is given.
+- **Evaluation key:** it now hashes each rule's `interp` and `merge` policy and whether
+  it has a custom function. `kEngineVersion` goes to 3, because results now carry
+  coedge columns and merged edges.
+- **Tests:**
+  - `test_uv_csg` (new) checks every corner and edge of the result against the
+    operands by position. It covers a union and a difference of two unwrapped boxes,
+    a tunnel (walls on the cutter's edges; a cutter without the layout, and one with
+    another layout), the OR merge of two boxes side by side (without the rules, the
+    first operand's value wins), and a result that rounding repairs. CSG runs on
+    `Lattice` only, so there is no double or float variant.
+  - `test_csg_attributes` adds:
+    - `test_corners`: 300 random trees with an int and a double-per-axis coedge column
+      (not UVs). Half of them don't refine the quantum, so 14 results are repaired;
+    - `test_merged`: an edge merge with the default, a conserved `Sum` rule, a custom
+      max mix, and a custom split mix on coedges.
+- **Open:**
+  - a joined face (repair) finds corners only among the polygons of the face its
+    source polygon was. Pieces that came from another face with the same root get
+    unset corners;
+  - a corner where the cut only touches a source edge at a point (the face's neighbours
+    there are both cut edges) is taken as inside: unset;
+  - in a repair round, read_rounded keeps one source edge per point pair. The other
+    edges of points that merged are lost to `also`.

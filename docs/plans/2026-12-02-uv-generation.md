@@ -1586,7 +1586,8 @@ order, dependencies and the lessons of phases 1 and 2. In one line each:
 - **W16** packing: texture (UDIM, groups), lightmap, multi-page, fast mode, pinned charts.
 - **W17** `Editor::set_attr_bulk` (P5) and the `unwrap` API over `EditTess`; needs W1b
   and W1c.
-- **W17b** CSG keeps UV layouts (OI-UV-9; new in v3).
+- **W17b** CSG keeps UV layouts (OI-UV-9; new in v3). Built 2026-12-04
+  ([built log](2026-12-02-uv-generation-built.md#w17b)).
 - **W18** invariance probes and determinism.
 - **W19** benchmarks, the .blend meshes, a mutation run, the design doc and a DEC entry.
 
@@ -1714,9 +1715,10 @@ order, dependencies and the lessons of phases 1 and 2. In one line each:
 - **OI-UV-7** Charts per face side, for lightmaps of two-sided walls: a side-domain
   layout, or corners keyed by (coedge, side).
 - **OI-UV-8** A true peak-memory counter in litestl's allocator.
-- **OI-UV-9** CSG copies no coedge columns (`csg/attributes.cc`), so UV layouts don't
-  survive a Boolean. Fix in phase 3: carry coedge columns through CSG with the layouts'
-  propagation rules. v3 schedules it as W17b, which depends only on W2.
+- **OI-UV-9 (resolved, W17b, 2026-12-04)** CSG copied no coedge columns
+  (`csg/attributes.cc`), so UV layouts didn't survive a Boolean. CSG now carries coedge
+  columns with the editor's propagation events and the layouts' rules, and merges edges
+  that lie on edges of several operands (the seam OR). See the built log's W17b note.
 - **OI-UV-10 (W8)** A faster factorization for XL charts: a nested-dissection ordering
   with a supernodal or 2×2-blocked LDLᵀ, or Eigen's solver in `Relaxed` mode (P1).
   Preconditioned CG was measured in the review and ruled out (§8.3). The owner chooses
