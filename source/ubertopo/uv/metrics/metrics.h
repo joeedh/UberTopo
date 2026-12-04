@@ -18,6 +18,24 @@
  *  - per seam edge (SeamEdge): log2 of the ratio of its two sides' UV
  *    lengths.
  *
+ * Orientation (owner decision 2026-12-03): a chart is mirrored when its UV
+ * orientation is reversed as a whole, which is usually deliberate. The rule
+ * (mirrored_rule): S, the sum of the signed A_uv of the chart's judge
+ * triangles with set UVs, is below -kMirrorMargin times A, the sum of their
+ * |A_uv|. Both are fixed-chunk sums in triangle order, so the answer is the
+ * same for any thread count. S is the area the chart's boundary winds
+ * (interior edges cancel), so a few folds don't change its sign: a chart is
+ * mirrored only when more of its UV area runs reversed than forward, not
+ * when some of its triangles are. The margin only absorbs rounding: a chart
+ * with |S| within it (folded about half over itself), or with A = 0, isn't
+ * mirrored, and its reversed triangles count as flipped. A triangle is
+ * Flipped when its orientation disagrees with its chart's: A_uv < 0 in a
+ * chart that isn't mirrored, A_uv > 0 in one that is; ZeroUv stays its own
+ * flag. In a mirrored chart the metric values take
+ * sigma2 with the chart's sign (-sigma2), so Arap doesn't charge the
+ * reflection; TriMetrics::sigma2 and area_uv stay raw. A mirrored chart with
+ * no flipped triangle can be injective.
+ *
  * Normalization (§5.1): each chart's UVs are scaled by
  * sqrt(A_3d / sum |A_uv|) (absolute areas, so flips don't cancel), unless
  * Raw is asked for, or by default when two or more of the chart's UV
@@ -112,9 +130,11 @@ struct ChartMetrics {
   uint32_t self_touch = 0;    /* ... that touch */
   uint8_t normalized = 0;     /* the values are normalized (norm_scale applied) */
   uint8_t injective = 0;      /* no flips, nothing zero or unset in UV, no crossing or touching boundary */
-  uint8_t pad[6] = {0, 0, 0, 0, 0, 0};
+  uint8_t mirrored = 0;       /* the chart's UV orientation is reversed as a whole (mirrored_rule) */
+  uint8_t pad[5] = {0, 0, 0, 0, 0};
+  double area_uv_signed = 0.0; /* sum of signed A_uv over triangles with set UVs, raw UV units^2 */
 };
-static_assert(sizeof(ChartMetrics) == 80 * kMetricCount + 64 + 32 + 16 + 8);
+static_assert(sizeof(ChartMetrics) == 80 * kMetricCount + 64 + 32 + 16 + 8 + 8);
 
 struct LayoutMetrics {
   MetricStats stat[kMetricCount];
@@ -132,8 +152,10 @@ struct LayoutMetrics {
   uint32_t skipped_segments = 0;
   uint32_t segment_hits = 0;      /* boundary segment pairs that cross or touch */
   uint32_t overlap_truncated = 0; /* OverlapReport::truncated_chunks: if set, the overlap counts are lower bounds */
+  uint32_t charts_mirrored = 0;   /* charts reversed as a whole: not counted as flips */
+  uint32_t pad = 0;
 };
-static_assert(sizeof(LayoutMetrics) == 80 * kMetricCount + 64 + 48 + 56);
+static_assert(sizeof(LayoutMetrics) == 80 * kMetricCount + 64 + 48 + 64);
 
 /** The per-triangle record, struct-of-arrays, indexed like ChartSet::judge. */
 struct TriMetrics {
@@ -190,6 +212,25 @@ struct MetricsReport {
   /** Every array and record equal, byte for byte. */
   bool same_as(const MetricsReport &o) const;
 };
+
+/** The margin of the mirrored rule: |S| up to this fraction of A is
+ * rounding, not orientation. */
+inline constexpr double kMirrorMargin = 0x1p-20;
+
+/** Whether a chart whose triangles' signed UV areas sum to @p signed_sum,
+ * and whose |A_uv| sum to @p abs_sum, is mirrored (see the header comment):
+ * signed_sum < -kMirrorMargin * abs_sum. */
+inline bool mirrored_rule(double signed_sum, double abs_sum)
+{
+  return signed_sum < -kMirrorMargin * abs_sum;
+}
+
+/** Whether each chart of @p cs is mirrored at UVs @p uv, one per UV vertex:
+ * the sums and rule measure() uses, so the two agree bit for bit. @p out
+ * gets one byte per chart; it is empty if uv has the wrong size. For the
+ * views that draw without a MetricsReport. */
+void mirrored_charts(const ChartSet &cs, std::span<const litestl::math::float2> uv,
+                     litestl::util::Vector<uint8_t> &out);
 
 enum class MeasureCode : uint8_t {
   Ok,

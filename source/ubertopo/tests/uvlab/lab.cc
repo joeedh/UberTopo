@@ -595,6 +595,9 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
         if (r.counts.flipped) {
           printf(" flips %u", r.counts.flipped);
         }
+        if (r.charts_mirrored) {
+          printf(" mirrored %u", r.charts_mirrored);
+        }
         if (r.overlaps()) {
           printf(" overlaps %u", r.overlaps());
         }

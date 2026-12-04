@@ -15,9 +15,11 @@
  *    images compare across methods and versions. Values outside it are
  *    clamped, and the legend strip marks the end that clamped.
  *  - Reserved colours (§6.2): flipped is magenta, zero or near-degenerate in
- *    UV is black, overlap is a red outline. A value that is missing (its
- *    TriMetrics::valid bit is clear) is drawn as grey diagonal hatching, which
- *    no colour map contains. A triangle with an unset or faulty corner has no
+ *    UV is black, overlap is a red outline. A mirrored chart (reversed as a
+ *    whole, not a flip; metrics.h) gets a solid teal outline, which nothing
+ *    else uses (dashes would read as a cut). A value that is missing (its
+ *    TriMetrics::valid bit is clear) is drawn as grey diagonal hatching,
+ *    which no colour map contains. A triangle with an unset or faulty corner has no
  *    position and isn't drawn; the report lists it. */
 
 #include <cstdint>
@@ -41,6 +43,8 @@ inline constexpr Rgba kPinHard{255, 215, 0, 255};
 inline constexpr Rgba kPinSoft{255, 128, 0, 255};
 inline constexpr Rgba kPinBorder{0, 0, 0, 255};
 inline constexpr Rgba kSeamFlagged{0, 0, 0, 255}; /* a seam side of zero length, or not set */
+inline constexpr Rgba kMirrored{0, 160, 160, 255}; /* a mirrored chart's boundary, solid */
+inline constexpr int kMirroredDash = 0; /* solid: dashes read as a cut */
 /* Flags view, most severe first; flipped and zero UV use the colours above */
 inline constexpr Rgba kDegenerate3d{255, 140, 0, 255};
 inline constexpr Rgba kNonFinite{0, 200, 255, 255};

@@ -79,13 +79,14 @@ A .blend run's directory is `blend-<id>-<coord>-L<layout>-<method>`.
 ### The contact sheet (`index.html`)
 
 - A summary table per group and method: runs, ok, refused, no input, failed, errors, runs
-  with flips, runs with overlaps, and runs with every chart injective.
+  with flips, runs with mirrored charts, runs with overlaps, and runs with every chart
+  injective.
 - A table per group, with one row per case, point, coordinate type and layout. Per method
   it shows:
   - two thumbnails (checker and flags), which link to the run's report;
   - the status;
   - injective charts / charts;
-  - flipped triangles;
+  - flipped triangles, with the count of mirrored charts below it;
   - overlapping boundary pairs (hover for the kinds; "+" means the count is a lower
     bound, see below);
   - the area-weighted p95 of the angle distortion log2(σ1/|σ2|) and of |log2(σ1σ2)|;
@@ -93,6 +94,11 @@ A .blend run's directory is `blend-<id>-<coord>-L<layout>-<method>`.
 - **Red** marks a refusal, a failure, a flip or an overlap. "No input" is grey: the
   layout has no UVs for `reference` to measure, which is the usual state of a generated
   case.
+- **Flipped and mirrored.** A chart whose UV orientation is reversed as a whole is
+  *mirrored*, which is usually deliberate and isn't marked red. A triangle is flipped
+  only when its orientation disagrees with its chart's. The rule is in
+  `uv/metrics/metrics.h`: the chart's signed UV area, summed over its triangles, is
+  negative. The Charts and Flags views outline a mirrored chart in teal.
 - The **expected** column is empty until phase 2 (W8) fills it.
 
 ### A run's page (`report.html`)

@@ -93,6 +93,7 @@ void write_run_summary(Writer &w, const RunResult &r)
   w.field_int("charts_refused", r.charts_refused);
   w.field_int("charts_failed", r.charts_failed);
   w.field_int("charts_injective", r.charts_injective);
+  w.field_int("charts_mirrored", r.charts_mirrored);
   w.field_int("excluded", r.excluded);
   w.field_int("tris", r.counts.tris);
   w.field_int("flipped", r.counts.flipped);
@@ -258,6 +259,7 @@ void write_metrics_json(const RunData &d, util::Vector<char> &out)
   w.field("seam_max", lm.seam_max);
   w.field_int("charts", lm.charts);
   w.field_int("charts_injective", lm.charts_injective);
+  w.field_int("charts_mirrored", lm.charts_mirrored);
   w.field_int("pins", lm.pins);
   w.field_int("pins_unset", lm.pins_unset);
   w.field_int("seams", lm.seams);
@@ -303,6 +305,8 @@ void write_metrics_json(const RunData &d, util::Vector<char> &out)
     w.field_str("status", uv::method_status_name(mo.chart[int(c)].status));
     w.field_cstr("reason", mo.chart[int(c)].reason);
     w.field_bool("injective", cm.injective != 0);
+    w.field_bool("mirrored", cm.mirrored != 0);
+    w.field("area_uv_signed", cm.area_uv_signed);
     w.field_int("flipped", cm.counts.flipped);
     w.field_int("zero_uv", cm.counts.zero_uv);
     w.field_int("unset", cm.counts.unset + cm.counts.fault);

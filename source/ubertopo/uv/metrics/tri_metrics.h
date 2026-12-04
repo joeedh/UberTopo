@@ -18,7 +18,9 @@
  * sigma2 is not Q - R, which cancels when sigma2 << sigma1. 2 A_uv takes its
  * sign from the exact orient2d on the stored floats and its magnitude from an
  * exact expansion of the six float products, rounded once, so it is accurate
- * however thin the UV triangle. sigma2 < 0 is a flip.
+ * however thin the UV triangle. sigma2 < 0 is a flip of the triangle on its
+ * own; measure() judges flips against the chart's orientation instead
+ * (metrics.h), so a chart mirrored as a whole has none.
  *
  * Metric values (Metric) come from sigma1 and sigma2, scaled to the chart's
  * normalization, and from the corner angles; the angle and log forms use
@@ -67,7 +69,7 @@ enum : uint16_t {
   Fault = 1 << 1,        /* a corner's UV is a fault (non-finite, not unset): no metrics */
   Degenerate3d = 1 << 2, /* the 3-D frame has zero area: J is undefined, no metrics */
   NonFinite = 1 << 3,    /* a value overflowed (sigma or a metric): that value is missing */
-  Flipped = 1 << 4,      /* A_uv < 0, exactly */
+  Flipped = 1 << 4,      /* A_uv < 0, exactly; in measure(), against the chart's orientation (metrics.h) */
   ZeroUv = 1 << 5,       /* A_uv = 0, exactly: metrics that need sigma2 are missing */
   NearZeroUv = 1 << 6,   /* 0 < |A_uv| <= near_zero_rel * the chart's mean |A_uv| */
   NoNorm = 1 << 7,       /* normalized metrics asked for, but the chart's sum |A_uv| (or A_3d) is 0 */

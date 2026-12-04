@@ -92,6 +92,7 @@ void run_one(const RunInput &in, RunResult &out)
   const uv::LayoutMetrics &lm = rep.layout;
   out.counts = lm.counts;
   out.charts_injective = lm.charts_injective;
+  out.charts_mirrored = lm.charts_mirrored;
   out.self_cross = lm.self_cross;
   out.self_touch = lm.self_touch;
   out.pairs_cross = lm.pairs_cross;

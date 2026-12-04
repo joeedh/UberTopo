@@ -1,9 +1,11 @@
 /* Quality metrics of a UV layout (plan 2026-12-02-uv-generation §5, W3).
  * See metrics.h. The passes:
  *  1. per triangle (parallel, fixed chunks): measure_triangle, raw;
- *  2. per chart (parallel, fixed chunks of charts): the area sums, the
- *     normalization scale and the near-zero threshold;
- *  3. per triangle: the flags that need the chart, and the metric values;
+ *  2. per chart (parallel, fixed chunks of charts): the area sums, whether
+ *     the chart is mirrored, the normalization scale and the near-zero
+ *     threshold;
+ *  3. per triangle: the flags that need the chart (Flipped against the
+ *     chart's orientation, NearZeroUv, NoNorm), and the metric values;
  *  4. per chart: the aggregates, counts and pins;
  *  5. the boundary tests (overlap.h), the seams, and the layout's
  *     aggregates. */
@@ -210,6 +212,18 @@ double uv_dist(const float2 &a, const float2 &b)
   return norm2(double(a[0]) - double(b[0]), double(a[1]) - double(b[1]));
 }
 
+/* the signed and absolute sums of a chart's A_uv, @p area(t) over its judge
+ * triangles [b, e), as the mirrored rule reads them */
+template <typename F> bool chart_mirrored(uint32_t b, uint32_t e, F &&area, double *signed_out = nullptr)
+{
+  const double s = chunk_sum(b, e, area);
+  const double a = chunk_sum(b, e, [&](uint32_t t) { return std::fabs(area(t)); });
+  if (signed_out) {
+    *signed_out = s;
+  }
+  return mirrored_rule(s, a);
+}
+
 void measure_seams(const topo::ComplexBase &k, const ChartSet &cs, std::span<const float2> uv,
                    util::Vector<SeamEdge> &out)
 {
@@ -321,13 +335,14 @@ MeasureCode measure(const topo::ComplexBase &k, const ChartSet &cs, std::span<co
     }
   });
 
-  /* 2. per chart: sums, the normalization and the near-zero threshold */
+  /* 2. per chart: sums, the orientation, the normalization and the near-zero threshold */
   out.chart.resize(int(nch));
   util::Vector<double> lambda, near_thr;
-  util::Vector<uint8_t> no_norm;
+  util::Vector<uint8_t> no_norm, mirrored;
   lambda.resize(int(nch));
   near_thr.resize(int(nch));
   no_norm.resize(int(nch));
+  mirrored.resize(int(nch));
   task::parallel_for_chunks(util::IndexRange(0, int(nch)), kChartChunk, [&](int, util::IndexRange r) {
     for (const int c : r) {
       const ChartView ch = cs.chart(uint32_t(c));
@@ -343,6 +358,8 @@ MeasureCode measure(const topo::ComplexBase &k, const ChartSet &cs, std::span<co
       ChartMetrics &cm = out.chart[c];
       cm.counts.area3d = a3;
       cm.counts.area_uv = auv;
+      cm.mirrored = chart_mirrored(b, e, [&](uint32_t t) { return T.area_uv[int(t)]; }, &cm.area_uv_signed);
+      mirrored[c] = cm.mirrored;
       const ChartInfo &info = cs.info[c];
       const bool normalized = opt.norm == Normalization::Normalized ||
                               (opt.norm == Normalization::Default && info.pins_hard + info.pins_soft < 2);
@@ -366,6 +383,11 @@ MeasureCode measure(const topo::ComplexBase &k, const ChartSet &cs, std::span<co
     for (const int i : r) {
       const uint32_t c = chart_of_tri(uint32_t(i));
       uint16_t f = T.flags[i];
+      const bool rev = mirrored[int(c)] != 0;
+      if (rev) {
+        /* flipped means against the chart: here A_uv > 0 */
+        f = uint16_t((f & ~tri_flag::Flipped) | (T.area_uv[i] > 0.0 ? tri_flag::Flipped : 0));
+      }
       const double a = std::fabs(T.area_uv[i]);
       if (!(f & (tri_flag::Unset | tri_flag::Fault)) && a != 0.0 && a <= near_thr[int(c)]) {
         f |= tri_flag::NearZeroUv;
@@ -377,7 +399,8 @@ MeasureCode measure(const topo::ComplexBase &k, const ChartSet &cs, std::span<co
         }
         else {
           const double lam = lambda[int(c)];
-          const double s1 = T.sigma1[i] * lam, s2 = T.sigma2[i] * lam;
+          /* sigma2's sign relative to the chart's orientation */
+          const double s1 = T.sigma1[i] * lam, s2 = (rev ? -T.sigma2[i] : T.sigma2[i]) * lam;
           const std::array<double, 3> &ce = T.corner_err[i];
           const bool angle_ok = !(f & tri_flag::BadCorner);
           const double angle_err = (std::max)((std::max)(ce[0], ce[1]), ce[2]);
@@ -472,6 +495,7 @@ MeasureCode measure(const topo::ComplexBase &k, const ChartSet &cs, std::span<co
     }
     add_counts(L.counts, cm.counts);
     L.charts_injective += cm.injective;
+    L.charts_mirrored += cm.mirrored;
     L.pins += cm.pins;
     L.pins_unset += cm.pins_unset;
     L.pin_residual = (std::max)(L.pin_residual, cm.pin_residual);
@@ -528,6 +552,31 @@ MeasureCode measure(const topo::ComplexBase &k, const ChartSet &cs, std::span<co
   L.segment_hits = uint32_t(out.overlap.hits.size());
   L.overlap_truncated = out.overlap.truncated_chunks;
   return MeasureCode::Ok;
+}
+
+void mirrored_charts(const ChartSet &cs, std::span<const float2> uv, util::Vector<uint8_t> &out)
+{
+  out.clear();
+  if (uv.size() != cs.uv_count()) {
+    return;
+  }
+  const uint32_t nch = cs.chart_count();
+  out.resize(int(nch));
+  task::parallel_for_chunks(util::IndexRange(0, int(nch)), kChartChunk, [&](int, util::IndexRange r) {
+    for (const int c : r) {
+      const ChartView ch = cs.chart(uint32_t(c));
+      /* A_uv as measure_triangle computes it: 0 unless every corner is set */
+      out[c] = chart_mirrored(ch.judge_begin, ch.judge_end, [&](uint32_t t) {
+        const std::array<uint32_t, 3> &v = cs.judge.verts[int(t)];
+        for (const uint32_t u : v) {
+          if (uv_state(uv[u]) != UvState::Set) {
+            return 0.0;
+          }
+        }
+        return 0.5 * uv_area2(uv[v[0]], uv[v[1]], uv[v[2]]);
+      });
+    }
+  });
 }
 
 bool gather_uvs(const topo::ComplexBase &k, std::string_view layout, const ChartSet &cs,

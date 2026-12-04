@@ -1399,3 +1399,17 @@ Entry format:
 - **Symptom:** a fresh `UBERTOPO_COREDCC=ON` build fails in coredcc's `scene/` sources with `clang frontend command failed due to signal`, `LLVM ERROR: out of memory`, while instantiating binding structs (`Struct<coredcc::TransformModel>`).
 - **Cause:** ninja's default parallelism, while other sessions build at the same time. Those translation units are heavy; nothing is wrong with the code.
 - **Fix / technique:** rebuild with `cmake --build <dir> -j 6`. Seen 2026-12-03 in `build/sp3-rel`.
+
+## A UV debug golden changes after adding an overlay
+
+- **Symptom:** after adding a field to `uv::debug::Overlays`, the golden
+  `warped-charts-bare` changed and `test_reserved` found black pixels in a render that
+  should have none.
+- **Cause:** the tests build `Overlays` positionally (`Overlays{false, false, ...}`). A
+  field inserted in the middle shifted every later value by one, and the last field
+  (`pins`) fell back to its default, `true`. The pins' black borders were the black
+  pixels.
+- **Fix / technique:** add new `Overlays` fields at the end, and extend the positional
+  initializers in `test_uv_debug_views.cc` to name every field. When a golden changes
+  unexpectedly, write the views with `UBERTOPO_UV_DEBUG_DIR` and look before printing new
+  goldens.

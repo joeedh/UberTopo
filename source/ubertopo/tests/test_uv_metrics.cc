@@ -7,7 +7,11 @@
  *  - unset, faulty and mismatched UVs, a degenerate 3-D frame and a chart
  *    zero in UV (K7) are flagged and counted, never NaN;
  *  - pins (residual, and the default normalization of a pinned chart), seam
- *    length ratios, and the comparison with a reference. */
+ *    length ratios, and the comparison with a reference;
+ *  - mirrored charts: a chart reversed as a whole has no flips and can be
+ *    injective; flips are counted against the chart's orientation, inside a
+ *    positive chart and inside a mirrored one; a chart whose signed area sums
+ *    to 0 isn't mirrored. */
 
 #include <cmath>
 #include <limits>
@@ -70,7 +74,7 @@ template <geom::CoordType C> void test_affine()
     uint32_t bad = 0;
     for (uint32_t t = 0; t < T.size(); t++) {
       const bool ok = rel_near(T.sigma1[int(t)], mp.s1, 1e-14) && rel_near(T.sigma2[int(t)], mp.s2, 1e-14) &&
-                      T.flags[int(t)] == (mp.s2 < 0 ? tf::Flipped : 0) && T.valid[int(t)] == uv::kAllMetrics &&
+                      T.flags[int(t)] == 0 && T.valid[int(t)] == uv::kAllMetrics &&
                       T.area3d[int(t)] == 0.5;
       bad += !ok;
     }
@@ -97,9 +101,14 @@ template <geom::CoordType C> void test_affine()
     UT_CHECK(rel_near(cm.texel_density, std::sqrt(mp.s1 * std::fabs(mp.s2)), 1e-14));
     UT_CHECK(cm.normalized == 0 && cm.norm_scale == 1.0);
     UT_CHECK(cm.counts.tris == 32 && cm.counts.area3d == 16.0 && rel_near(cm.counts.area_uv, 16 * mp.s1 * std::fabs(mp.s2), 1e-14));
-    UT_CHECK(cm.counts.flipped == (mp.s2 < 0 ? 32u : 0u) && cm.counts.flipped_area3d == (mp.s2 < 0 ? 16.0 : 0.0));
-    UT_CHECK(cm.injective == (mp.s2 > 0) && cm.self_cross == 0 && cm.self_touch == 0);
-    UT_CHECK(L.charts == 1 && L.charts_injective == (mp.s2 > 0 ? 1u : 0u) && L.stat[int(Metric::Angle)].count == 32);
+    /* the reflection mirrors the chart as a whole: not a flip, and still
+     * injective; Arap takes sigma2 with the chart's sign */
+    UT_CHECK(cm.counts.flipped == 0 && cm.counts.flipped_area3d == 0.0);
+    UT_CHECK(cm.mirrored == (mp.s2 < 0) && rel_near(cm.area_uv_signed, 16 * mp.s1 * mp.s2, 1e-14));
+    UT_CHECK(cm.injective == 1 && cm.self_cross == 0 && cm.self_touch == 0);
+    UT_CHECK(std::fabs(T.get(Metric::Arap, 0) - ((mp.s1 - 1) * (mp.s1 - 1) + (std::fabs(mp.s2) - 1) * (std::fabs(mp.s2) - 1))) < 1e-13);
+    UT_CHECK(L.charts == 1 && L.charts_injective == 1 && L.charts_mirrored == (mp.s2 < 0 ? 1u : 0u) &&
+             L.stat[int(Metric::Angle)].count == 32);
     UT_CHECK(rel_near(L.stretch_l2, cm.stretch_l2, 1e-15) && L.texel_density_cv == 0.0);
     UT_CHECK(L.seams == 0 && raw.rep.seams.size() == 0);
 
@@ -478,8 +487,102 @@ template <geom::CoordType C> void test_reference()
   UT_CHECK(!out[0].ok && out[0].rms_rel == 0.0);
 }
 
+/* a 4 by 4 grid of triangle pairs with UV (x, y), except vertex (2, 2),
+ * which is pulled right across (3, 2), folding the triangles about it; @p
+ * mirror negates u */
+UvTestMesh folded_grid(bool mirror)
+{
+  UvTestMesh m;
+  const uint32_t n = 4;
+  for (uint32_t y = 0; y <= n; y++) {
+    for (uint32_t x = 0; x <= n; x++) {
+      m.vertex(double(x), double(y), 0.0);
+    }
+  }
+  auto v = [&](uint32_t x, uint32_t y) { return y * (n + 1) + x; };
+  for (uint32_t y = 0; y < n; y++) {
+    for (uint32_t x = 0; x < n; x++) {
+      m.polygon({{v(x, y), v(x + 1, y), v(x + 1, y + 1)}});
+      m.polygon({{v(x, y), v(x + 1, y + 1), v(x, y + 1)}});
+    }
+  }
+  UvTestLayout &l = m.layout("main");
+  for (uint32_t c = 0; c < m.corner_count(); c++) {
+    const double3 &p = m.positions[int(m.corner_vert[int(c)])];
+    double u = p[0], w = p[1];
+    if (p[0] == 2.0 && p[1] == 2.0) {
+      u = 3.5;
+      w = 2.25;
+    }
+    l.uv[int(c)] = float2(float(mirror ? -u : u), float(w));
+  }
+  return m;
+}
+
+template <geom::CoordType C> void test_mirrored()
+{
+  /* a few flips inside a positive chart, and the same chart mirrored: the
+   * same triangles count as flipped, by the opposite sign */
+  uint32_t neg = 0;
+  for (const bool mirror : {false, true}) {
+    Measured<C> r(folded_grid(mirror), ChartMode::Islands);
+    UT_CHECK(r.ok && r.cs.chart_count() == 1 && r.rep.tri.size() == 32);
+    if (!r.ok) {
+      continue;
+    }
+    const uv::TriMetrics &T = r.rep.tri;
+    uint32_t below = 0, above = 0, flipped = 0;
+    for (uint32_t t = 0; t < T.size(); t++) {
+      below += T.area_uv[int(t)] < 0.0;
+      above += T.area_uv[int(t)] > 0.0;
+      const bool against = mirror ? T.area_uv[int(t)] > 0.0 : T.area_uv[int(t)] < 0.0;
+      UT_CHECK(((T.flags[int(t)] & tf::Flipped) != 0) == against);
+      flipped += (T.flags[int(t)] & tf::Flipped) != 0;
+    }
+    const uint32_t few = mirror ? above : below;
+    UT_CHECK(few > 0 && few < 8 && below + above == 32);
+    if (!mirror) {
+      neg = below;
+    }
+    else {
+      UT_CHECK(above == neg); /* u -> -u negates every area exactly */
+    }
+    const uv::ChartMetrics &cm = r.rep.chart[0];
+    UT_CHECK(cm.mirrored == uint8_t(mirror) && (cm.area_uv_signed < 0.0) == mirror);
+    UT_CHECK(cm.counts.flipped == few && flipped == few && cm.injective == 0);
+    UT_CHECK(r.rep.layout.charts_mirrored == (mirror ? 1u : 0u) && r.rep.layout.counts.flipped == few);
+    /* mirrored_charts applies the same rule to the same sums */
+    util::Vector<uint8_t> mc;
+    uv::mirrored_charts(r.cs, r.uvs(), mc);
+    UT_CHECK(mc.size() == 1 && mc[0] == cm.mirrored);
+  }
+  /* two triangles with opposite signed UV areas of the same size: the sum is
+   * exactly 0, so the chart isn't mirrored and the negative one is flipped */
+  {
+    UvTestMesh m;
+    const uint32_t a = m.vertex(0, 0, 0), b = m.vertex(1, 0, 0), c = m.vertex(1, 1, 0), d = m.vertex(0, 1, 0);
+    m.polygon({{a, b, c}});
+    m.polygon({{a, c, d}});
+    UvTestLayout &l = m.layout("main");
+    const float2 at[4] = {float2(0, 0), float2(1, 0), float2(1, 1), float2(2, 1)};
+    for (uint32_t k = 0; k < m.corner_count(); k++) {
+      l.uv[int(k)] = at[int(m.corner_vert[int(k)])];
+    }
+    Measured<C> r(m, ChartMode::Islands);
+    UT_CHECK(r.ok && r.cs.chart_count() == 1);
+    if (r.ok) {
+      const uv::ChartMetrics &cm = r.rep.chart[0];
+      UT_CHECK(cm.area_uv_signed == 0.0 && cm.mirrored == 0 && cm.counts.flipped == 1);
+      UT_CHECK(r.rep.layout.charts_mirrored == 0);
+    }
+  }
+  UT_CHECK(uv::mirrored_rule(-1.0, 1.0) && !uv::mirrored_rule(0.0, 1.0) && !uv::mirrored_rule(0.0, 0.0) &&
+           !uv::mirrored_rule(-0x1p-21, 1.0) && !uv::mirrored_rule(1.0, 1.0));
+}
+
 template <geom::CoordType C> void run()
 {
+  test_mirrored<C>();
   test_affine<C>();
   test_cylinder<C>();
   test_conformal<C>();

@@ -2,7 +2,10 @@
  * double, float and Lattice:
  *  - determinism: every output is the same, bit for bit, at 1, 2, 3, 8 and
  *    16 bands, on a grid of over 4096 triangles (several sum chunks) with
- *    random seams, flips and unset UVs;
+ *    random seams, flips and unset UVs, and on the same grid mirrored;
+ *  - mirror symmetry: u -> -u negates every signed area exactly, so each
+ *    chart that wasn't mirrored is (and the reverse), and every flag and value
+ *    stays the same, bit for bit;
  *  - invariance: a power-of-two scale of the positions leaves every
  *    normalized value unchanged bit for bit and scales the raw sigmas
  *    exactly (double and float); axis permutations with sign changes,
@@ -37,8 +40,8 @@ template <typename V> bool same_vec(const V &a, const V &b)
 
 /* an n by n grid with @p seam_pct % of its inner edges seams, UVs at the
  * positions plus a jitter per position (large on 3% of them, which flips
- * triangles), and 1% of the positions unset */
-UvTestMesh noisy_grid(uint32_t n, uint32_t seam_pct)
+ * triangles), and 1% of the positions unset; @p mirror negates u */
+UvTestMesh noisy_grid(uint32_t n, uint32_t seam_pct, bool mirror = false)
 {
   UvTestMesh m;
   const test::uvc::Grid g = test::uvc::grid(m, n, n);
@@ -60,7 +63,8 @@ UvTestMesh noisy_grid(uint32_t n, uint32_t seam_pct)
     const uint64_t r = rng.below(100);
     const double j = r < 3 ? 1.5 : 0.1;
     const double dx = j * (double(rng.below(1001)) / 1000.0 - 0.5), dy = j * (double(rng.below(1001)) / 1000.0 - 0.5);
-    at.append(rng.below(100) == 0 ? uv::unset_uv() : float2(float(p[0] + dx), float(p[1] + dy)));
+    const float u = float(p[0] + dx);
+    at.append(rng.below(100) == 0 ? uv::unset_uv() : float2(mirror ? -u : u, float(p[1] + dy)));
   }
   for (uint32_t c = 0; c < m.corner_count(); c++) {
     l.uv[int(c)] = at[int(m.corner_vert[int(c)])];
@@ -70,9 +74,9 @@ UvTestMesh noisy_grid(uint32_t n, uint32_t seam_pct)
 
 /* 60 by 60 (7200 triangles, many charts); and, for double, 130 by 130 with
  * no seams: one chart of 33800 triangles, whose sums take parallel_reduce */
-template <geom::CoordType C> void test_thread_counts(uint32_t n, uint32_t seam_pct)
+template <geom::CoordType C> void test_thread_counts(uint32_t n, uint32_t seam_pct, bool mirror = false)
 {
-  const UvTestMesh m = noisy_grid(n, seam_pct);
+  const UvTestMesh m = noisy_grid(n, seam_pct, mirror);
   util::Vector<MetricsReport> reps;
   for (const int bands : {1, 2, 3, 8, 16}) {
     litestl::task::ScopedBandCount sb(bands);
@@ -85,6 +89,7 @@ template <geom::CoordType C> void test_thread_counts(uint32_t n, uint32_t seam_p
       const uv::TriCounts &cnt = r.rep.layout.counts;
       UT_CHECK(cnt.flipped > 0 && cnt.unset > 0 && non_finite_outputs(r.rep) == 0);
       UT_CHECK((r.cs.chart_count() > 1) == (seam_pct > 0));
+      UT_CHECK((r.rep.layout.charts_mirrored > 0) == mirror);
     }
     reps.append(std::move(r.rep));
   }
@@ -206,6 +211,47 @@ template <geom::CoordType C> void test_invariance()
   }
 }
 
+/* u -> -u (float negation, exact) negates every A_uv and every chart's sum
+ * exactly. A chart whose sum is clear of the margin changes its mirrored
+ * flag, and keeps its flags and values bit for bit: the triangles against
+ * its orientation are the same ones. */
+template <geom::CoordType C> void test_mirror_symmetry(uint32_t n, uint32_t seam_pct)
+{
+  Measured<C> a(noisy_grid(n, seam_pct, false), ChartMode::Seams);
+  Measured<C> b(noisy_grid(n, seam_pct, true), ChartMode::Seams);
+  UT_CHECK(a.ok && b.ok && a.cs.chart_count() == b.cs.chart_count());
+  if (!a.ok || !b.ok || a.cs.chart_count() != b.cs.chart_count()) {
+    return;
+  }
+  const uv::TriMetrics &A = a.rep.tri, &B = b.rep.tri;
+  uint32_t charts = 0, bad = 0;
+  for (uint32_t c = 0; c < a.cs.chart_count(); c++) {
+    const uv::ChartMetrics &ca = a.rep.chart[int(c)], &cb = b.rep.chart[int(c)];
+    bad += cb.area_uv_signed != -ca.area_uv_signed;
+    if (!uv::mirrored_rule(ca.area_uv_signed, ca.counts.area_uv) &&
+        !uv::mirrored_rule(-ca.area_uv_signed, ca.counts.area_uv))
+    {
+      continue; /* within the margin: not mirrored either way */
+    }
+    charts++;
+    bad += ca.mirrored == cb.mirrored;
+    bad += ca.counts.flipped != cb.counts.flipped || ca.injective != cb.injective;
+    const uv::ChartView v = a.cs.chart(c);
+    for (uint32_t t = v.judge_begin; t < v.judge_end; t++) {
+      bad += A.flags[int(t)] != B.flags[int(t)] || A.valid[int(t)] != B.valid[int(t)];
+      for (int m = 0; m < uv::kMetricCount; m++) {
+        bad += memcmp(&A.value[size_t(m)][int(t)], &B.value[size_t(m)][int(t)], sizeof(double)) != 0;
+      }
+    }
+  }
+  UT_CHECK(bad == 0 && charts > 0);
+  UT_CHECK(a.rep.layout.counts.flipped > 0 && a.rep.layout.counts.flipped == b.rep.layout.counts.flipped);
+  UT_CHECK(b.rep.layout.charts_mirrored > a.rep.layout.charts_mirrored);
+  if (bad) {
+    fprintf(stderr, "mirror symmetry: %u differences over %u charts\n", bad, charts);
+  }
+}
+
 void test_stage_probe()
 {
   uv::StageProbe probe;
@@ -230,6 +276,8 @@ void test_stage_probe()
 template <geom::CoordType C> void run()
 {
   test_thread_counts<C>(60, 30);
+  test_thread_counts<C>(60, 30, true);
+  test_mirror_symmetry<C>(40, 30);
   if constexpr (std::is_same_v<C, double>) {
     test_thread_counts<C>(130, 0);
   }

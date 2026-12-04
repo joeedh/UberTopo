@@ -138,8 +138,8 @@ void write_report_html(const RunData &d, util::Vector<char> &out)
   t << (in.method->traits().packed ? "; packed: overlaps between charts count" : "; unpacked: every chart near the origin, overlaps between charts not counted");
   t << "</td></tr>\n<tr><th>status</th><td" << (r.flagged() ? " class=\"bad\"" : "") << ">";
   status_text(t, r);
-  t.f("; %u charts: %u ok, %u refused, %u failed; %u injective", r.charts, r.charts_ok, r.charts_refused,
-      r.charts_failed, r.charts_injective);
+  t.f("; %u charts: %u ok, %u refused, %u failed; %u injective; %u mirrored", r.charts, r.charts_ok,
+      r.charts_refused, r.charts_failed, r.charts_injective, r.charts_mirrored);
   t << "</td></tr>\n<tr><th>expected</th><td class=\"muted\">phase 2 (W8)</td></tr>\n</table>\n";
 
   /* images */
@@ -159,7 +159,9 @@ void write_report_html(const RunData &d, util::Vector<char> &out)
       t.esc(v->title);
       t << "</figcaption></figure>";
     }
-    t << "</div>\n<p class=\"small\">Magenta: flipped. Black: zero or near zero in UV. Grey hatching: no value. "
+    t << "</div>\n<p class=\"small\">Magenta: flipped (against the chart's orientation). Teal outline: "
+         "a mirrored chart, reversed as a whole (not a flip). Black: zero or near zero in UV. Grey hatching: no "
+         "value. "
          "Red outlines: boundary segments that cross or touch. Yellow squares: pins (orange: conflicting). "
          "Metric views use fixed ranges (uv/debug/colormap.h); a filled end marker on the legend strip means "
          "values were clamped at that end.</p>\n";
@@ -235,7 +237,8 @@ void write_report_html(const RunData &d, util::Vector<char> &out)
     t.f("<p class=\"small\">The first %u charts; metrics.json lists up to 1000.</p>\n", listed);
   }
   t << "<table><tr><th>chart</th><th>class</th><th>&chi;, b, g</th><th>faces</th><th>tris</th><th>status</th>"
-       "<th>injective</th><th>flipped</th><th>self cross / touch</th><th>angle p95</th><th>|area| p95</th>"
+       "<th>injective</th><th>mirrored</th><th>flipped</th><th>self cross / touch</th><th>angle p95</th>"
+       "<th>|area| p95</th>"
        "<th>stretch L2</th><th>density</th></tr>\n";
   for (uint32_t ch = 0; ch < listed; ch++) {
     const uv::ChartInfo &ci = cs.info[int(ch)];
@@ -251,7 +254,7 @@ void write_report_html(const RunData &d, util::Vector<char> &out)
       t << ": ";
       t.esc(o.reason);
     }
-    t << "</td><td>" << (cm.injective ? "yes" : "no") << "</td>";
+    t << "</td><td>" << (cm.injective ? "yes" : "no") << "</td><td>" << (cm.mirrored ? "yes" : "") << "</td>";
     t.f("<td class=\"n%s\">%u</td><td class=\"n%s\">%u / %u</td>", cm.counts.flipped ? " bad" : "",
         cm.counts.flipped, cm.self_cross + cm.self_touch ? " bad" : "", cm.self_cross, cm.self_touch);
     for (const double x : {cm.stat[int(Metric::Angle)].p95, cm.stat[int(Metric::Area)].p95, cm.stretch_l2,
@@ -283,8 +286,8 @@ void write_report_html(const RunData &d, util::Vector<char> &out)
 namespace {
 
 struct Tally {
-  uint32_t runs = 0, ok = 0, refused = 0, no_input = 0, failed = 0, errors = 0, flips = 0, overlaps = 0,
-           injective = 0;
+  uint32_t runs = 0, ok = 0, refused = 0, no_input = 0, failed = 0, errors = 0, flips = 0, mirrored = 0,
+           overlaps = 0, injective = 0;
 };
 
 void run_cells(Text &t, const RunResult &r)
@@ -322,8 +325,11 @@ void run_cells(Text &t, const RunResult &r)
     return;
   }
   t.f("<td class=\"n\">%u/%u</td>", r.charts_injective, r.charts);
-  t.f("<td class=\"n%s\">%u</td>", r.counts.flipped ? " bad" : "", r.counts.flipped);
-  t << "<td class=\"n" << (r.overlaps() ? " bad" : "") << "\" title=\"";
+  t.f("<td class=\"n%s\">%u", r.counts.flipped ? " bad" : "", r.counts.flipped);
+  if (r.charts_mirrored) {
+    t.f("<br><span class=\"small\">%u mirrored</span>", r.charts_mirrored);
+  }
+  t << "</td><td class=\"n" << (r.overlaps() ? " bad" : "") << "\" title=\"";
   overlap_title(t, r);
   t.f("\">%u%s</td>", r.overlaps(), r.overlap_truncated ? "+" : "");
   if (r.angle_count) {
@@ -367,7 +373,8 @@ void write_index_html(const Lab &lab, util::Vector<char> &out)
   t << ". Sweep: " << (o.sweep == uvcases::Sweep::Default ? "default" : o.sweep == uvcases::Sweep::Heavy ? "heavy" : "all")
     << ".</p>\n";
   t << "<p class=\"small\">Rows are case, point, coordinate type and layout. Per method: thumbnails (click for "
-       "the report), the status, injective charts / charts, flipped triangles, overlapping boundary pairs "
+       "the report), the status, injective charts / charts, flipped triangles (with the count of mirrored "
+       "charts, which are reversed as a whole and not counted as flips), overlapping boundary pairs "
        "(hover for the kinds), and the area-weighted p95 of the angle distortion log2(s1/|s2|) and of "
        "|log2(s1 s2)|, and Sander's global L2 stretch. <span class=\"bad\">Red</span> marks a refusal, a "
        "failure, a flip or an overlap; &ldquo;no input&rdquo; (grey) means the layout has no UVs to measure. "
@@ -395,7 +402,8 @@ void write_index_html(const Lab &lab, util::Vector<char> &out)
 
   /* the summary */
   t << "<h2>Summary</h2>\n<table><tr><th>group</th><th>method</th><th>runs</th><th>ok</th><th>refused</th>"
-       "<th>no input</th><th>failed</th><th>errors</th><th>with flips</th><th>with overlaps</th>"
+       "<th>no input</th><th>failed</th><th>errors</th><th>with flips</th><th>with mirrored charts</th>"
+       "<th>with overlaps</th>"
        "<th>all charts injective</th></tr>\n";
   for (const util::string &g : groups) {
     for (uint32_t m = 0; m < nm; m++) {
@@ -417,6 +425,7 @@ void write_index_html(const Lab &lab, util::Vector<char> &out)
         s.refused += r.status == uv::MethodStatus::Refused && !r.no_input;
         s.failed += r.status == uv::MethodStatus::Failed;
         s.flips += r.counts.flipped != 0;
+        s.mirrored += r.charts_mirrored != 0;
         s.overlaps += r.overlaps() != 0;
         s.injective += !r.no_input && r.charts && r.charts_injective == r.charts;
       }
@@ -429,11 +438,11 @@ void write_index_html(const Lab &lab, util::Vector<char> &out)
       }
       t << "<td>" << o.methods[int(m)]->name() << "</td>";
       t.f("<td class=\"n\">%u</td><td class=\"n\">%u</td><td class=\"n%s\">%u</td><td class=\"n\">%u</td>"
-          "<td class=\"n%s\">%u</td><td class=\"n%s\">%u</td><td class=\"n%s\">%u</td><td class=\"n%s\">%u</td>"
-          "<td class=\"n\">%u</td></tr>\n",
+          "<td class=\"n%s\">%u</td><td class=\"n%s\">%u</td><td class=\"n%s\">%u</td><td class=\"n\">%u</td>"
+          "<td class=\"n%s\">%u</td><td class=\"n\">%u</td></tr>\n",
           s.runs, s.ok, s.refused ? " bad" : "", s.refused, s.no_input, s.failed ? " bad" : "", s.failed,
-          s.errors ? " bad" : "", s.errors, s.flips ? " bad" : "", s.flips, s.overlaps ? " bad" : "", s.overlaps,
-          s.injective);
+          s.errors ? " bad" : "", s.errors, s.flips ? " bad" : "", s.flips, s.mirrored, s.overlaps ? " bad" : "",
+          s.overlaps, s.injective);
     }
   }
   t << "</table>\n";

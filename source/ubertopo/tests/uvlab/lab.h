@@ -98,6 +98,7 @@ struct RunResult {
   const char *reason = nullptr;
   bool no_input = false;
   uint32_t charts = 0, charts_ok = 0, charts_refused = 0, charts_failed = 0, charts_injective = 0;
+  uint32_t charts_mirrored = 0; /* reversed as a whole: reported, not a flip */
   uint32_t excluded = 0, forced_seams = 0, uv_issues = 0;
   uv::TriCounts counts;
   uint32_t self_cross = 0, self_touch = 0, pairs_cross = 0, pairs_touch = 0, pairs_contain = 0;

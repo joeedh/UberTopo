@@ -102,12 +102,18 @@ struct Checker {
   util::Vector<Rgba> dark;
 };
 
-void setup_checker(const ChartSet &cs, std::span<const float2> uv, const UvRect &rect, double cells,
-                   Checker &ck)
+void setup_checker(const ChartSet &cs, std::span<const float2> uv, const MetricsReport *mr, const UvRect &rect,
+                   double cells, Checker &ck)
 {
   const ChartTris &J = cs.judge;
   ck.world.resize(int(J.size()));
   ck.dark.resize(int(J.size()));
+  /* flipped against the chart's orientation: the metrics' flag, or the same
+   * rule without them */
+  util::Vector<uint8_t> mirrored;
+  if (!mr) {
+    mirrored_charts(cs, uv, mirrored);
+  }
   double a_uv = 0.0, a_3d = 0.0;
   for (uint32_t c = 0; c < cs.chart_count(); c++) {
     const ChartInfo &ci = cs.info[int(c)];
@@ -125,7 +131,9 @@ void setup_checker(const ChartSet &cs, std::span<const float2> uv, const UvRect 
       const float2 &p0 = uv[v[0]], &p1 = uv[v[1]], &p2 = uv[v[2]];
       bool drawn = is_set(p0) && is_set(p1) && is_set(p2);
       const double a2 = drawn ? uv_area2(p0, p1, p2) : 0.0;
-      ck.dark[int(t)] = a2 < 0.0 ? colour::kFlipped : dark;
+      const bool flipped = mr ? (mr->tri.flags[int(t)] & tri_flag::Flipped) != 0
+                              : (mirrored.size() && mirrored[int(c)] ? a2 > 0.0 : a2 < 0.0);
+      ck.dark[int(t)] = flipped ? colour::kFlipped : dark;
       if (drawn) {
         const TriFrame &f = J.frame[int(t)];
         a_uv += std::fabs(a2) * 0.5;
@@ -386,7 +394,7 @@ RenderCode render(const RenderInput &in, const ViewOptions &opt, Image &out)
   }
   Checker ck;
   if (opt.kind == ViewKind::Checker) {
-    setup_checker(cs, in.uv, rect, opt.checker_cells, ck);
+    setup_checker(cs, in.uv, mr, rect, opt.checker_cells, ck);
   }
 
   /* ---- shade and resolve ---- */
@@ -470,6 +478,22 @@ RenderCode render(const RenderInput &in, const ViewOptions &opt, Image &out)
   if (ov.boundaries) {
     for (uint32_t l = 0; l < cs.loop_count(); l++) {
       draw_loop(l, LineStyle{colour::kBoundary});
+    }
+  }
+  if (ov.mirrored && (opt.kind == ViewKind::Charts || (opt.kind == ViewKind::Flags && mr))) {
+    util::Vector<uint8_t> own;
+    if (!mr) {
+      mirrored_charts(cs, in.uv, own);
+    }
+    for (uint32_t c = 0; c < cs.chart_count(); c++) {
+      const bool m = mr ? mr->chart.size() == cs.chart_count() && mr->chart[int(c)].mirrored
+                        : own.size() == cs.chart_count() && own[int(c)];
+      if (!m) {
+        continue;
+      }
+      for (uint32_t l = cs.loop_range_off[int(c)]; l < cs.loop_range_off[int(c) + 1]; l++) {
+        draw_loop(l, LineStyle{colour::kMirrored, 255, colour::kMirroredDash});
+      }
     }
   }
   if (ov.seams && mr && in.complex) {

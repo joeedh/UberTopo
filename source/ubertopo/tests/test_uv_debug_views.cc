@@ -5,7 +5,9 @@
  *    isometric, with its seam;
  *  - "warped": a grid of triangles in two charts, the right one sheared,
  *    shifted to overlap the left, with a flipped fan, a triangle zero in UV
- *    and a pinned corner.
+ *    and a pinned corner;
+ *  - "mirrored": "warped" with u negated, so both charts are mirrored as a
+ *    whole, the left one with its flipped fan inside.
  * Tests:
  *  - golden hashes of every view and overlay (LITESTL_PRINT_GOLDENS=1 prints
  *    them), and of one view's PNG bytes;
@@ -13,6 +15,9 @@
  *  - a missing value is hatched, flips are magenta, a zero-UV triangle is
  *    outlined in black, an injective layout has no overlap, two overlapping
  *    charts do; the legend's clamp markers;
+ *  - a mirrored chart isn't magenta, only the triangles against it are; the
+ *    Charts and Flags views outline it in teal, with or without the
+ *    metrics; the checker is the same with and without them;
  *  - fit_rect, udim_rect and the error codes.
  * UBERTOPO_UV_DEBUG_DIR=<dir> writes every view at 256 x 256 as PNG there,
  * for inspection. */
@@ -124,6 +129,19 @@ UvTestMesh warped()
   return m;
 }
 
+/* @p m with u negated in every layout: each chart mirrored as a whole */
+UvTestMesh mirror_u(UvTestMesh m)
+{
+  for (UvTestLayout &l : m.layouts) {
+    for (float2 &u : l.uv) {
+      if (uv::uv_state(u) == uv::UvState::Set) {
+        u[0] = -u[0];
+      }
+    }
+  }
+  return m;
+}
+
 struct Golden {
   const char *name;
   Hash128 h;
@@ -163,6 +181,21 @@ const Golden kGoldens[] = {
     {"warped-checker", {0xed651d240ee2b9c4ULL, 0xac1d96bbc7d03329ULL}},
     {"warped-charts-bare", {0xc312241dd51f2178ULL, 0x9e94b38af59298d6ULL}},
     {"warped-udim", {0x9c3579eb84d133a0ULL, 0x1b7a2661c41a0f7dULL}},
+    {"mirrored-metric-angle", {0x1022ca86b4682cf5ULL, 0x1b3d08dc8a9476cbULL}},
+    {"mirrored-metric-mips", {0x0254642cc7666a03ULL, 0x8c7b022467ae33c4ULL}},
+    {"mirrored-metric-angle_error", {0x4da298e8d095a79bULL, 0xe8881fc9b457c26cULL}},
+    {"mirrored-metric-area", {0x53e06bb75dbafb54ULL, 0x1f3b04a7e7661757ULL}},
+    {"mirrored-metric-log_sigma", {0x766339ddd1d6fcccULL, 0x4b501442b28c1cacULL}},
+    {"mirrored-metric-stretch_l2", {0xfeae387d595a718cULL, 0x537bf448aeab22edULL}},
+    {"mirrored-metric-stretch_linf", {0x5347544be15d0f96ULL, 0x5071052451a36556ULL}},
+    {"mirrored-metric-arap", {0xb32b9418dda6d046ULL, 0xeb199ab15a889dacULL}},
+    {"mirrored-metric-sym_dirichlet", {0x884319f0a127600cULL, 0x975ef7fd56b3f6e8ULL}},
+    {"mirrored-charts", {0x43b550a8006570f8ULL, 0x7f8afe7d424e78ffULL}},
+    {"mirrored-flags", {0x3788b276f9e02bd9ULL, 0x4b18d6780d14ee3aULL}},
+    {"mirrored-overlap", {0x67262e4d2498c81cULL, 0x8b5fc4475867665dULL}},
+    {"mirrored-checker", {0x537bc1fb4cd55262ULL, 0xed92e30469022fe1ULL}},
+    {"mirrored-charts-bare", {0x72e08202f692aac8ULL, 0xd71fbe23a4ff8cb3ULL}},
+    {"mirrored-udim", {0x7fa5667bb3a3246cULL, 0xce7eccbcc9f7433eULL}},
     {"png-prism-charts-24x16", {0x607e93e250eeb067ULL, 0xbfe4e80359963459ULL}},
 };
 
@@ -227,7 +260,7 @@ util::Vector<NamedView> all_views(const char *case_name, bool udim)
   }
   ViewOptions bare;
   bare.kind = ViewKind::Charts;
-  bare.overlays = Overlays{false, false, false, false, false, false, false};
+  bare.overlays = Overlays{false, false, false, false, false, false, false, false};
   add("charts-bare", bare);
   ViewOptions tiles = base;
   tiles.kind = ViewKind::Charts;
@@ -319,7 +352,7 @@ uint32_t count_pixels(const Image &img, Rgba c)
   return n;
 }
 
-const Overlays kNoOverlays{false, false, false, false, false, false, false};
+const Overlays kNoOverlays{false, false, false, false, false, false, false, false};
 
 void test_reserved(const Fixture &w, const Fixture &p)
 {
@@ -404,6 +437,52 @@ void test_reserved(const Fixture &w, const Fixture &p)
   ov.overlays = kNoOverlays;
   ov.overlays.pins = true;
   UT_CHECK(count_pixels(render_ok(w.input(), ov, 96, 96), colour::kPinHard) > 0);
+}
+
+void test_mirrored(const Fixture &w, const Fixture &m)
+{
+  const uv::LayoutMetrics &W = w.r.rep.layout, &M = m.r.rep.layout;
+  /* the same triangles are flipped: against the chart, not by sign */
+  UT_CHECK(W.charts_mirrored == 0 && M.charts_mirrored == 2 && M.counts.flipped == W.counts.flipped &&
+           M.counts.flipped > 0);
+  ViewOptions o;
+  o.supersample = 1;
+  o.overlays = kNoOverlays;
+  o.overlays.boundaries = true;
+  o.overlays.mirrored = true;
+  RenderInput bare = m.input();
+  bare.metrics = nullptr;
+  for (const ViewKind k : {ViewKind::Charts, ViewKind::Flags}) {
+    o.kind = k;
+    const Image a = render_ok(w.input(), o, 96, 96), b = render_ok(m.input(), o, 96, 96);
+    UT_CHECK(count_pixels(a, colour::kMirrored) == 0 && count_pixels(b, colour::kMirrored) > 0);
+    if (k == ViewKind::Flags) {
+      /* the flipped fan is still magenta in the mirrored chart */
+      UT_CHECK(count_pixels(b, colour::kFlipped) > 0);
+    }
+    else {
+      /* without metrics the Charts view finds the mirrored charts itself */
+      UT_CHECK(render_ok(bare, o, 96, 96).hash() == b.hash());
+    }
+    o.overlays.mirrored = false;
+    UT_CHECK(count_pixels(render_ok(m.input(), o, 96, 96), colour::kMirrored) == 0);
+    o.overlays.mirrored = true;
+  }
+  /* the checker's magenta comes from the same rule with and without metrics */
+  o.kind = ViewKind::Checker;
+  for (const Fixture *f : {&w, &m}) {
+    RenderInput none = f->input();
+    none.metrics = nullptr;
+    UT_CHECK(render_ok(f->input(), o, 96, 96).hash() == render_ok(none, o, 96, 96).hash());
+  }
+  /* a chart mirrored with no fold: nothing magenta at all */
+  Fixture pm("prism-mirrored", mirror_u(prism()));
+  UT_CHECK(pm.r.ok && pm.r.rep.layout.charts_mirrored == 1 && pm.r.rep.layout.counts.flipped == 0 &&
+           pm.r.rep.layout.charts_injective == 1);
+  for (const ViewKind k : {ViewKind::Metric, ViewKind::Flags, ViewKind::Checker}) {
+    o.kind = k;
+    UT_CHECK(count_pixels(render_ok(pm.input(), o, 96, 96), colour::kFlipped) == 0);
+  }
 }
 
 void test_legend(const Fixture &f)
@@ -530,24 +609,29 @@ int main()
 {
   Fixture p("prism", prism());
   Fixture w("warped", warped());
-  UT_CHECK(p.r.ok && w.r.ok);
-  if (!p.r.ok || !w.r.ok) {
+  Fixture m("mirrored", mirror_u(warped()));
+  UT_CHECK(p.r.ok && w.r.ok && m.r.ok);
+  if (!p.r.ok || !w.r.ok || !m.r.ok) {
     return ut_test_end();
   }
   UT_CHECK(p.r.cs.chart_count() == 1 && p.r.cs.info[0].cls == uv::ChartClass::Disk);
   /* a dashed cut across the warped left chart */
   const std::span<const uint32_t> l0 = w.r.cs.loop(0);
   w.cuts.append(CutSegment{l0[0], l0[l0.size() / 2]});
+  m.cuts = w.cuts;
 
   test_goldens(p, false);
   test_goldens(w, true);
+  test_goldens(m, false);
   test_png(p);
   if (print_goldens()) {
     return ut_test_end();
   }
   test_bands(p, false);
   test_bands(w, true);
+  test_bands(m, false);
   test_reserved(w, p);
+  test_mirrored(w, m);
   test_legend(w);
   test_api(p);
   return ut_test_end();

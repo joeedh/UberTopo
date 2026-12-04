@@ -21,6 +21,11 @@
  *    legend_height rows is added below: the colour bar, with an end marker
  *    filled in the end colour when some value was clamped at that end.
  *  - Charts: each chart in its chart_colour.
+ *
+ * A mirrored chart (ChartMetrics::mirrored: reversed as a whole) is not a
+ * flip: its triangles are flipped only where they disagree with it, so it
+ * isn't magenta in any view. The Charts and Flags views outline it instead
+ * (the mirrored overlay).
  *  - Flags: each triangle by its most severe flag: flipped, zero or
  *    near-zero UV, degenerate in 3-D, non-finite, NoNorm, BadCorner, else
  *    valid (colormap.h).
@@ -33,11 +38,15 @@
  *    plane, stretched or sheared where it distorts. The surface pattern is
  *    the same for every method on a case, so differences between images are
  *    the maps'. Dark checks take the chart's colour, darkened; on a flipped
- *    triangle they are magenta.
+ *    triangle (TriMetrics' Flipped flag, or without metrics the same rule
+ *    from mirrored_charts) they are magenta.
  *
  * Overlays (each optional), drawn in this order:
  *  - tiles: UDIM tile borders, at every integer u and v in the view;
  *  - boundaries: the chart boundary loops;
+ *  - mirrored: the boundary loops of mirrored charts, in teal (Charts
+ *    and Flags views; needs the metrics in Flags, and reads them in Charts
+ *    if given, else mirrored_charts);
  *  - seams: both sides of every SeamEdge, coloured by |log2| length ratio
  *    (seam_colour), black if flagged; needs the metrics and the complex;
  *  - cuts: caller-given UV vertex pairs, dashed (the added cuts of W14);
@@ -86,6 +95,7 @@ struct Overlays {
   bool degenerate = true;
   bool overlaps = true;
   bool pins = true;
+  bool mirrored = true; /* drawn right after the boundaries */
 };
 
 /** An added cut, as a pair of UV vertices; drawn dashed. */
