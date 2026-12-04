@@ -13,7 +13,11 @@
  *    clamped to [0, 1], in IEEE double: the same on every platform.
  *  - Each metric has a fixed range (metric_range), shared by every run so that
  *    images compare across methods and versions. Values outside it are
- *    clamped, and the legend strip marks the end that clamped.
+ *    clamped, and the legend strip marks the end that clamped. A value
+ *    beyond an end by at most kClampMarkerTol of the range's width takes the
+ *    end's colour but doesn't count as clamped: MIPS and stretch sit at their
+ *    lower ends on exact maps, and rounding just below must not light the
+ *    marker (plan §15 item 18, W8b).
  *  - Reserved colours (§6.2): flipped is magenta, zero or near-degenerate in
  *    UV is black, overlap is a red outline. A mirrored chart (reversed as a
  *    whole, not a flip; metrics.h) gets a solid teal outline, which nothing
@@ -77,8 +81,13 @@ struct MetricRange {
  *  Arap [0, 1], SymDirichlet [4, 12]. */
 MetricRange metric_range(Metric m);
 
+/** How far beyond a range end, relative to the range's width, a value may
+ * be without counting as clamped (see the header comment). */
+inline constexpr double kClampMarkerTol = 0x1p-20;
+
 /** The table entry of @p v in @p r (see the header comment); @p clamped gets
- * -1 if v < lo, +1 if v > hi, else 0. */
+ * -1 if v < lo - tol, +1 if v > hi + tol, else 0, with tol =
+ * kClampMarkerTol * (hi - lo). */
 int map_index(const MetricRange &r, double v, int *clamped = nullptr);
 
 /** The colour of @p v in @p r. */

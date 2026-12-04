@@ -14,7 +14,8 @@
  *  - the same images for 1, 2, 3, 8 and 16 bands;
  *  - a missing value is hatched, flips are magenta, a zero-UV triangle is
  *    outlined in black, an injective layout has no overlap, two overlapping
- *    charts do; the legend's clamp markers;
+ *    charts do; the legend's clamp markers, which rounding at a range end
+ *    doesn't light;
  *  - a mirrored chart isn't magenta, only the triangles against it are; the
  *    Charts and Flags views outline it in teal, with or without the
  *    metrics; the checker is the same with and without them;
@@ -156,7 +157,7 @@ const Golden kGoldens[] = {
     {"prism-metric-angle_error", {0x104e124e87c5408dULL, 0xd89b5ed0603006b2ULL}},
     {"prism-metric-area", {0x7095aa6d8ee0c808ULL, 0xb84db2d46c29f2c9ULL}},
     {"prism-metric-log_sigma", {0x104e124e87c5408dULL, 0xd89b5ed0603006b2ULL}},
-    {"prism-metric-stretch_l2", {0x8e82ded0cd983b90ULL, 0x3c1c1c478f086b20ULL}},
+    {"prism-metric-stretch_l2", {0x104e124e87c5408dULL, 0xd89b5ed0603006b2ULL}},
     {"prism-metric-stretch_linf", {0x104e124e87c5408dULL, 0xd89b5ed0603006b2ULL}},
     {"prism-metric-arap", {0x104e124e87c5408dULL, 0xd89b5ed0603006b2ULL}},
     {"prism-metric-sym_dirichlet", {0x104e124e87c5408dULL, 0xd89b5ed0603006b2ULL}},
@@ -515,6 +516,33 @@ void test_legend(const Fixture &f)
   UT_CHECK(render_ok(f.input(), o, W, H).height == H);
 }
 
+/* Rounding at a range end doesn't light a marker (plan §15 item 18): the
+ * isometric prism has StretchL2 values just below 1, its range's low end,
+ * and its low marker stays empty. */
+void test_legend_rounding(const Fixture &p)
+{
+  const uv::TriMetrics &t = p.r.rep.tri;
+  uint32_t below = 0;
+  for (uint32_t i = 0; i < t.size(); i++) {
+    if (t.has(uv::Metric::StretchL2, i)) {
+      const double v = t.value[int(uv::Metric::StretchL2)][int(i)];
+      UT_CHECK(v >= 1.0 - kClampMarkerTol * 3.0);
+      below += v < 1.0;
+    }
+  }
+  UT_CHECK(below > 0); /* the case still exercises the rounding */
+  ViewOptions o;
+  o.kind = ViewKind::Metric;
+  o.metric = uv::Metric::StretchL2;
+  o.overlays = kNoOverlays;
+  const int W = 64, H = 64;
+  const int side = o.legend_height - 4;
+  const int my = H + 2 + side / 2;
+  const Image img = render_ok(p.input(), o, W, H);
+  UT_CHECK(img.at(2 + side / 2, my) == colour::kBackground);
+  UT_CHECK(img.at(W - 2 - side / 2 - 1, my) == colour::kBackground);
+}
+
 void test_png(const Fixture &f)
 {
   ViewOptions o;
@@ -633,6 +661,7 @@ int main()
   test_reserved(w, p);
   test_mirrored(w, m);
   test_legend(w);
+  test_legend_rounding(p);
   test_api(p);
   return ut_test_end();
 }

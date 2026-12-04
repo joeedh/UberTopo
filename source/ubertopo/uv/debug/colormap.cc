@@ -147,12 +147,15 @@ int map_index(const MetricRange &r, double v, int *clamped)
 {
   int c = 0;
   int i = 0;
+  /* rounding noise at an end (an isometric chart's StretchL2 of 1 - 1 ulp)
+   * takes the end's colour but doesn't count as clamped */
+  const double tol = kClampMarkerTol * (r.hi - r.lo);
   if (!(v >= r.lo)) { /* also NaN, which metrics never produce */
-    c = v < r.lo ? -1 : 0;
+    c = v < r.lo - tol ? -1 : 0;
     i = 0;
   }
   else if (v > r.hi) {
-    c = 1;
+    c = v > r.hi + tol ? 1 : 0;
     i = 255;
   }
   else {

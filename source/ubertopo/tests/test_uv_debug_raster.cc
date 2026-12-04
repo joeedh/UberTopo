@@ -358,6 +358,16 @@ void test_colormaps()
   UT_CHECK(map_index(r, 1.0, &c) == 128 && c == 0);
   UT_CHECK(map_index(r, -0.1, &c) == 0 && c == -1);
   UT_CHECK(map_index(r, 5.0, &c) == 255 && c == 1);
+  /* within kClampMarkerTol of the width (2^-19 here) of an end: the end's
+   * entry, not clamped; just beyond it: clamped */
+  UT_CHECK(kClampMarkerTol == 0x1p-20);
+  UT_CHECK(map_index(r, -0x1p-19, &c) == 0 && c == 0);
+  UT_CHECK(map_index(r, 2.0 + 0x1p-19, &c) == 255 && c == 0);
+  UT_CHECK(map_index(r, std::nextafter(-0x1p-19, -1.0), &c) == 0 && c == -1);
+  UT_CHECK(map_index(r, std::nextafter(2.0 + 0x1p-19, 3.0), &c) == 255 && c == 1);
+  /* StretchL2's lower end: 1 - 1 ulp, an isometric chart's rounding */
+  const MetricRange rs = metric_range(uv::Metric::StretchL2);
+  UT_CHECK(map_index(rs, std::nextafter(1.0, 0.0), &c) == 0 && c == 0);
   /* diverging: 0 is the middle of Area's range */
   const MetricRange ra = metric_range(uv::Metric::Area);
   UT_CHECK(ra.diverging && map_index(ra, 0.0) == 128);
