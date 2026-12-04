@@ -11,6 +11,7 @@
 #include "lab.h"
 #include "text.h"
 #include "ubertopo/uv/metrics/metrics.h"
+#include "ubertopo/uv/metrics/tri_metrics.h"
 
 namespace ubertopo::test::uvlab {
 
@@ -61,6 +62,33 @@ const char *BlenderMethod::description() const
   return "?";
 }
 
+bool blender_failed_to_solve(std::string_view warnings)
+{
+  return warnings.find("failed to solve") != std::string_view::npos;
+}
+
+namespace {
+
+/* A, the sum of |A_uv| over the chart's judge triangles, is 0: every one is
+ * collinear in float (uv_area2 is 0 only then). A chart without judge
+ * triangles has nothing to judge, so it isn't. */
+bool zero_area_chart(const uv::ChartSet &cs, uint32_t c, std::span<const float2> uv)
+{
+  const uv::ChartView ch = cs.chart(c);
+  if (ch.judge_begin == ch.judge_end) {
+    return false;
+  }
+  for (uint32_t t = ch.judge_begin; t < ch.judge_end; t++) {
+    const std::array<uint32_t, 3> &v = cs.judge.verts[int(t)];
+    if (uv::uv_area2(uv[v[0]], uv[v[1]], uv[v[2]]) != 0.0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+} // namespace
+
 void BlenderMethod::run(const uv::MethodInput &in, uv::MethodOutput &out) const
 {
   const uv::ChartSet &cs = *in.cs;
@@ -89,6 +117,20 @@ void BlenderMethod::run(const uv::MethodInput &in, uv::MethodOutput &out) const
         out.chart[int(c)] = {uv::MethodStatus::Refused, "Blender left UVs unset or not finite"};
         break;
       }
+    }
+  }
+  /* Blender's failures (see the header comment) */
+  const std::span<const float2> uvs(out.uv.data(), size_t(out.uv.size()));
+  for (uint32_t c = 0; c < cs.chart_count(); c++) {
+    uv::ChartOutcome &o = out.chart[int(c)];
+    if (o.status != uv::MethodStatus::Ok) {
+      continue;
+    }
+    if (failed_) {
+      o = {uv::MethodStatus::Failed, failed_};
+    }
+    else if (zero_area_chart(cs, c, uvs)) {
+      o = {uv::MethodStatus::Failed, kZeroAreaIsland};
     }
   }
 }
@@ -175,6 +217,26 @@ const StoredCase *BlenderStore::find(std::string_view key) const
     }
   }
   return nullptr;
+}
+
+const StoredRun *BlenderStore::find_run(std::string_view key, std::string_view layout, BlenderKind k) const
+{
+  const StoredCase *c = find(key);
+  if (!c) {
+    return nullptr;
+  }
+  for (const StoredLayout &l : c->layouts) {
+    if (std::string_view(l.name) == layout) {
+      return &l.run[int(k)];
+    }
+  }
+  return nullptr;
+}
+
+const char *failed_warning(const BlenderStore *s, std::string_view key, std::string_view layout, BlenderKind k)
+{
+  const StoredRun *r = s ? s->find_run(key, layout, k) : nullptr;
+  return r && r->ok && blender_failed_to_solve(std::string_view(r->warnings)) ? r->warnings.c_str() : nullptr;
 }
 
 bool read_store(std::string_view dir, BlenderStore &s)

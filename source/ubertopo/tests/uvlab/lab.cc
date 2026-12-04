@@ -498,9 +498,15 @@ template <geom::CoordType C>
 void run_blender(const Lab &lab, const CaseInfo &info, const Row &row, const topo::Complex<C> &k,
                  const topo::TessCache<C> &tc, const BlenderMethod &proto, ImportCode code, RunResult &res)
 {
-  const BlenderMethod bound(proto.kind(), code);
-  const util::string imported = imported_layout_name(std::string_view(row.layout_name), proto.kind());
   const bool ok = code == ImportCode::Ok;
+  /* Blender's "failed to solve" warning fails the run (blender.h); it
+   * points into the store, which outlives the run's result */
+  const BlenderStore &store = info.source == Source::Blend ? lab.blender_blend : lab.blender_gen;
+  const char *failed = ok ? failed_warning(&store, std::string_view(info.slug), std::string_view(row.layout_name),
+                                           proto.kind())
+                          : nullptr;
+  const BlenderMethod bound(proto.kind(), code, failed);
+  const util::string imported = imported_layout_name(std::string_view(row.layout_name), proto.kind());
   uv::ChartOptions copt;
   copt.mode = ok ? uv::ChartMode::Islands : uv::ChartMode::Seams;
   uv::ChartSet cs;

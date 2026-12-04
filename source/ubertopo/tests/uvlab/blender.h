@@ -64,6 +64,18 @@
  * ImportCode; P4's n/a and skipped points are shown as "no input" (grey),
  * the rest as refusals.
  *
+ * Blender's failures (plan 2026-12-02-uv-generation §15 item 1, W8b). A run
+ * with data is Failed, rather than measured as if Blender had solved it:
+ *  - when Blender warned that it failed to solve islands ("Unwrap failed to
+ *    solve 1 of 1 island(s)"): those islands keep whatever UVs they were
+ *    reset to. The warning doesn't say which islands, so every chart fails,
+ *    with the warning as the reason;
+ *  - when an island has zero UV area: A, the sum of |A_uv| over its judge
+ *    triangles, is 0, so every triangle is collinear in float (Angle Based
+ *    and Conformal collapse P1 kind=2's island to a point and warn
+ *    nothing). That chart fails, with the reason "zero-area island".
+ * The UVs are still measured and drawn.
+ *
  * Size: the stored data for the generated cases is kept small (W7: well
  * under 5 MB), so the export skips a case point with more than
  * kStoredCornerLimit corners (summed over its layouts) unless told
@@ -103,12 +115,23 @@ enum class ImportCode : uint8_t {
 /** The refusal reason for @p c (a string literal; null for Ok). */
 const char *import_reason(ImportCode c);
 
+/** The reason of a chart with zero UV area (see the header comment). */
+inline constexpr const char *kZeroAreaIsland = "zero-area island";
+
+/** True if Blender's @p warnings say it failed to solve some island. */
+bool blender_failed_to_solve(std::string_view warnings);
+
 /** blender-abf, blender-conformal, blender-minstretch. uvlab binds a fresh
- * one per run, with the run's ImportCode; the prototypes
- * (blender_methods()) carry Missing. */
+ * one per run, with the run's ImportCode and, if Blender failed to solve
+ * islands, its warning (failed_warning(); it must outlive the run's output,
+ * whose reason points at it); the prototypes (blender_methods()) carry
+ * Missing. */
 class BlenderMethod final : public uv::Method {
 public:
-  explicit BlenderMethod(BlenderKind kind, ImportCode code = ImportCode::Missing) : kind_(kind), code_(code) {}
+  explicit BlenderMethod(BlenderKind kind, ImportCode code = ImportCode::Missing, const char *failed = nullptr)
+      : kind_(kind), code_(code), failed_(failed)
+  {
+  }
   const char *name() const override;
   const char *description() const override;
   uv::MethodTraits traits() const override
@@ -116,8 +139,11 @@ public:
     return {uv::ChartMode::Islands, true};
   }
   /** With ImportCode::Ok: Blender's UVs from in.layout (an imported layout),
-   * bit for bit; a chart with an unset UV is Refused. Otherwise every chart
-   * is Refused with import_reason(code), and n/a sets no_input. */
+   * bit for bit; a chart with an unset UV is Refused. Then, with a failed
+   * warning, every other chart is Failed with it as the reason; without
+   * one, a chart of zero UV area is Failed (kZeroAreaIsland). Otherwise
+   * every chart is Refused with import_reason(code), and n/a sets
+   * no_input. */
   void run(const uv::MethodInput &in, uv::MethodOutput &out) const override;
   BlenderKind kind() const
   {
@@ -127,6 +153,7 @@ public:
 private:
   BlenderKind kind_;
   ImportCode code_;
+  const char *failed_; /* Blender's "failed to solve" warning, or null */
 };
 
 /** The three prototypes, in BlenderKind order. */
@@ -171,7 +198,15 @@ struct BlenderStore {
     return error.size() == 0;
   }
   const StoredCase *find(std::string_view key) const;
+  /** The stored run of method @p k on layout @p layout of case @p key, or
+   * nullptr. */
+  const StoredRun *find_run(std::string_view key, std::string_view layout, BlenderKind k) const;
 };
+
+/** Blender's warning for method @p k on layout @p layout of case @p key if
+ * it says Blender failed to solve islands (blender_failed_to_solve), else
+ * nullptr. The pointer is into @p s, so it lives as long as the store. */
+const char *failed_warning(const BlenderStore *s, std::string_view key, std::string_view layout, BlenderKind k);
 
 /** Reads @p dir/manifest.json. False, with s.error set, if it can't. */
 bool read_store(std::string_view dir, BlenderStore &s);

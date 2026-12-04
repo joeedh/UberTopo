@@ -19,7 +19,12 @@
  *    above the size limit.
  *  - No data: a missing directory, case or layout gives Missing, a changed
  *    mesh Stale, an n/a case NotApplicable; blender-* then refuses every
- *    chart (n/a as no input) without crashing, and uvlab runs end to end. */
+ *    chart (n/a as no input) without crashing, and uvlab runs end to end.
+ *  - Blender's failures (W8b): T1, where Blender warns that it failed to
+ *    solve the island, is Failed under every method with the warning as the
+ *    reason; P1 kind=2 is Failed as a "zero-area island" under Angle Based
+ *    and Conformal (no warning) and with the warning under Minimum Stretch;
+ *    solved runs stay Ok. */
 
 #include <cmath>
 #include <cstdio>
@@ -468,6 +473,118 @@ void test_no_data()
   }
 }
 
+/* ---- Blender's failures (plan §15 item 1, W8b) ---- */
+
+/* blender-<kind> on the stored data of a generated case point, as uvlab runs
+ * it: the imported layout, per island, with the failed warning. False if the
+ * run couldn't be set up. */
+bool run_stored(const BlenderStore &store, std::string_view id, uint32_t point, uint64_t seed, BlenderKind kind,
+                uv::MethodOutput &out, uint32_t &charts)
+{
+  uvcases::CaseOut o;
+  if (!generated(id, point, seed, o) || o.mesh.layouts.size() == 0) {
+    return false;
+  }
+  const util::string key = case_slug({uvcases::find_case(id), point, seed});
+  UvTestMesh mesh = o.mesh;
+  const BlenderKind kinds[] = {kind};
+  util::Vector<ImportCode> codes;
+  util::string note;
+  add_imported_layouts(mesh, 1, &store, sv(key), kinds, codes, note);
+  if (codes.size() != 1 || codes[0] != ImportCode::Ok) {
+    return false;
+  }
+  topo::Complex<C> k;
+  UvBuildReport rep;
+  if (!build_complex<C>(mesh, k, rep)) {
+    return false;
+  }
+  topo::TessCache<C> tc;
+  tc.build(k);
+  const std::string_view src(o.mesh.layouts[0].name);
+  const util::string imp = imported_layout_name(src, kind);
+  uv::ChartOptions opt;
+  opt.mode = uv::ChartMode::Islands;
+  uv::ChartSet cs;
+  if (uv::build_chart_set(k, sv(imp), opt, cs, {}, &tc) != uv::ChartBuildCode::Ok) {
+    return false;
+  }
+  const BlenderMethod m(kind, ImportCode::Ok, failed_warning(&store, sv(key), src, kind));
+  uv::MethodInput in;
+  in.k = &k;
+  in.layout = sv(imp);
+  in.cs = &cs;
+  uv::run_method(m, in, out);
+  charts = cs.chart_count();
+  return true;
+}
+
+void test_failed()
+{
+  UT_CHECK(blender_failed_to_solve("Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"));
+  UT_CHECK(!blender_failed_to_solve(""));
+  UT_CHECK(!blender_failed_to_solve("Warning: something else"));
+  BlenderStore store;
+  if (!read_store(UT_UV_BLENDER_DATA_DIR, store)) {
+    UT_CHECK(!"read_store");
+    return;
+  }
+  /* each case point: Blender's three methods and the reason each must fail
+   * with (null: the run is Ok) */
+  const char *const kWarned = "failed to solve";
+  const struct {
+    const char *id;
+    uint32_t point;
+    const char *reason[kBlenderKinds]; /* abf, conformal, minstretch */
+  } cases[] = {
+      /* T1, a closed sphere without seams: Blender warns for every method */
+      {"T1", 0, {kWarned, kWarned, kWarned}},
+      /* P1 kind=2: Minimum Stretch warns; Angle Based and Conformal keep
+       * both pins, warn nothing and collapse the island to a point */
+      {"P1", 2, {kZeroAreaIsland, kZeroAreaIsland, kWarned}},
+      /* solved: nothing fails */
+      {"P1", 0, {nullptr, nullptr, nullptr}},
+      {"S1", 0, {nullptr, nullptr, nullptr}},
+  };
+  for (const auto &c : cases) {
+    const uvcases::CaseDef *d = uvcases::find_case(c.id);
+    const uint64_t seed = d && d->seeded ? 1 : 0;
+    for (int ki = 0; ki < kBlenderKinds; ki++) {
+      const BlenderKind kind = BlenderKind(ki);
+      uv::MethodOutput out;
+      uint32_t charts = 0;
+      const bool ran = run_stored(store, c.id, c.point, seed, kind, out, charts);
+      UT_CHECK(ran);
+      if (!ran) {
+        continue;
+      }
+      const char *want = c.reason[ki];
+      bool good;
+      if (!want) {
+        good = out.status == uv::MethodStatus::Ok && out.charts_failed == 0;
+      }
+      else if (want == kWarned) {
+        /* every chart fails, with the stored warning itself as the reason */
+        good = out.status == uv::MethodStatus::Failed && out.charts_failed == charts && out.reason &&
+               blender_failed_to_solve(out.reason) && strncmp(out.reason, "Warning: Unwrap", 15) == 0;
+      }
+      else {
+        good = out.status == uv::MethodStatus::Failed && out.charts_failed > 0 && out.reason &&
+               strcmp(out.reason, want) == 0;
+      }
+      UT_CHECK(good);
+      printf("failed: %s-p%u %s: %s, %u of %u charts failed (%s)\n", c.id, c.point, blender_kind_key(kind),
+             uv::method_status_name(out.status), out.charts_failed, charts, out.reason ? out.reason : "-");
+    }
+  }
+  /* the warning is looked up per case, layout and method */
+  UT_CHECK(failed_warning(&store, "T1-p0", "main", BlenderKind::Abf) != nullptr);
+  UT_CHECK(failed_warning(&store, "P1-p2", "main", BlenderKind::Abf) == nullptr);
+  UT_CHECK(failed_warning(&store, "P1-p2", "main", BlenderKind::MinStretch) != nullptr);
+  UT_CHECK(failed_warning(&store, "no-such-key", "main", BlenderKind::Abf) == nullptr);
+  UT_CHECK(failed_warning(nullptr, "T1-p0", "main", BlenderKind::Abf) == nullptr);
+}
+
 } // namespace
 
 int main()
@@ -475,5 +592,6 @@ int main()
   test_round_trip();
   test_stored();
   test_no_data();
+  test_failed();
   return ut_test_end();
 }

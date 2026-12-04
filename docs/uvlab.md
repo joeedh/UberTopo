@@ -192,9 +192,18 @@ Blender's Angle Based, Conformal and Minimum Stretch unwraps, made offline and s
     made, so they must be regenerated;
   - "Blender failed on this case": Blender raised an error or changed the topology;
   - "Blender n/a for this case (P4)" and "too large to store" show as no input (grey).
-- **Blender's warnings.** "Unwrap failed to solve N of M island(s)" (closed charts with
-  no seam: T1, T2, T7, C3, C4) is shown in the run's case note. Those islands keep the
-  UVs they were reset to, so they measure as degenerate rather than as refusals.
+- **Blender's failures (W8b).** A run with Blender's UVs is Failed, not measured as if
+  Blender had solved it, in two cases:
+  - Blender warned "Unwrap failed to solve N of M island(s)" (closed charts with no
+    seam: T1, T2, T7, C3, C4 under every method; P1 kind=2 and P6 targets=4 under Minimum
+    Stretch). The islands keep the UVs they were reset to, and the warning doesn't say
+    which, so every chart is Failed, with the warning as the reason. The warning is
+    also shown in the case note.
+  - An island has zero UV area: every one of its judge triangles is collinear in float.
+    That chart is Failed as a "zero-area island". This catches a silent collapse:
+    Angle Based and Conformal collapse P1 kind=2's island to a point and warn nothing.
+
+  The UVs are still measured and drawn, so the run's page shows what Blender left.
 
 ## Blender's stored results (W7)
 
