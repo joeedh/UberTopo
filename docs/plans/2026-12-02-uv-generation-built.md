@@ -453,7 +453,8 @@ from the plan:
     marker squares, and a marker is filled with its end colour when some value was
     clamped at that end. There is no text, as §6.1 says.
     - Rounding noise counts: an isometric chart's StretchL2 values of 1 − 1 ulp fill
-      the low marker.
+      the low marker. (No longer since W8b: values within 2⁻²⁰ of the range's width
+      of an end don't count.)
   - **Reserved colours, beyond §6.2:**
     - A missing value (its `valid` bit clear) is grey diagonal hatching, which no
       colour map contains.
@@ -887,5 +888,93 @@ every recommendation in plan §15 on 2026-12-03, so W8 is done.**
     Based flips 56 to 112 on Ace and MakeHuman.
 - **Not built:** the Failed rule for Blender's unsolved islands (plan §15, item 1); the
   zero-length-edge check in `classify_face` (item 5); the heat maps' clamp markers (item
-  18); these three are W8b. K4's density change (item 14, in W16); grading in uvlab
+  18); these three are W8b (built, below). K4's density change (item 14, in W16); grading in uvlab
   (phase 3).
+
+## W8b
+
+Follow-ups from W8's review: plan §15 items 1, 5 and 18, all accepted by the owner.
+
+- **Built 2026-12-03 on branch `uv-w8b`.**
+- **Blender's failures (item 1):** `tests/uvlab/blender.h`, `.cc`; `lab.cc`.
+  - A `blender-*` run with Blender's UVs is Failed in two cases:
+    - **Blender warned** that it failed to solve islands (`blender_failed_to_solve`: the
+      stored warnings contain "failed to solve"). The warning doesn't say which islands,
+      so every chart that isn't already Refused fails, with the stored warning as the
+      reason.
+    - **An island has zero UV area.** A, the sum of |A_uv| over its judge triangles, is
+      0. `uv_area2` is 0 only when the triangle is collinear in float, so this means
+      every triangle is. That chart fails as `kZeroAreaIsland` ("zero-area island"). A
+      chart without judge triangles has nothing to judge and doesn't fail.
+    - When both apply, the warning is the reason.
+  - `ChartOutcome::reason` is a `const char *` that outlives the method. So
+    `failed_warning(store, key, layout, kind)` returns a pointer into the
+    `BlenderStore`, which lives as long as the `Lab`, and uvlab passes it to the
+    `BlenderMethod` it binds per run. `BlenderStore::find_run` looks the run up.
+  - The UVs are still measured and drawn, so the run's page shows what Blender left.
+    Reference and planar are unchanged: neither rule applies to them.
+  - **Tests (`test_uvlab_blender`):**
+    - T1 p0 is Failed under all three methods, every chart, with the warning as the
+      reason.
+    - P1 kind=2 (p2) is Failed as a "zero-area island" under Angle Based and
+      Conformal, and with the warning under Minimum Stretch.
+    - P1 p0 and S1 p0 stay Ok under all three methods.
+    - `failed_warning` per case, layout and method, and with no store.
+- **Zero-length edges in `classify_face` (item 5):** `topo/face_geom.h`, `builder.cc`,
+  `edit/editor_impl_vertex_edge.h`.
+  - `loop_has_zero_length_edge(view)` is true when two consecutive points of a loop are
+    equal (`lex_compare` = 0). A loop of one point (a closed edge) has no pair. It is
+    `classify_face`'s first rule, on the stored vertices (not the curved-edge
+    skeleton), and gives `DegenerateLoop`.
+  - The builder's own loop is gone: `classify_face` now reports the same
+    `DegenerateLoop`, keyed by the face, at the same point in the build. The builder
+    has already refused repeated vertices, so equal consecutive points there are
+    distinct vertices.
+  - `make_face` maps `DegenerateLoop` to `EditCode::DegenerateLoop` on the face, as it
+    already did for the other degenerate cases.
+  - `set_position` doesn't call `classify_face`, so it runs `loop_has_zero_length_edge`
+    over every face at the vertex first, and fails with `DegenerateLoop` on the face.
+    - Before, a planar face got `DegenerateLoop` by accident, from the radial re-sort's
+      failed half-plane.
+    - A move in `test_projected`'s roof got `NonPlanarFace` from a wall checked first,
+      and a projected face alone would get `NotProjectable` (`docs/debugging.md`).
+  - CSG's three calls (`csg/output.cc`, `csg/repair.cc`) see the new rule too. The
+    builder already refused those faces, and every CSG test passes unchanged.
+  - **Tests (`test_edit_primitives`):**
+    - `test_zero_length_edge` (double and Lattice): a panel corner moved onto its
+      neighbour is `DegenerateLoop` on the face, as a bit-identical no-op; a move that
+      doesn't reach the corner is Ok.
+    - `make_face` over a loop with two coincident distinct vertices is
+      `DegenerateLoop`.
+    - `classify_face` and `loop_has_zero_length_edge` directly: consecutive equal
+      points fail; equal points that aren't consecutive, and a one-point loop, pass.
+    - `test_projected`: the roof corner moved onto its neighbour is `DegenerateLoop`,
+      no longer `NonPlanarFace`.
+- **Clamp markers (item 18):** `uv/debug/colormap.h`, `.cc`.
+  - `map_index` sets `clamped` only beyond an end by more than `kClampMarkerTol` (2⁻²⁰)
+    times the range's width. The value still takes the end's entry. The ranges are
+    unchanged.
+  - **Goldens:** one changed, `prism-metric-stretch_l2`. The isometric prism's StretchL2
+    values of 1 − 1 ulp no longer light the low marker, so its image is now the same as
+    the prism's other metric views, which were already flat. No other golden changed.
+  - **Tests:** `test_uv_debug_raster` checks `map_index` at ±2⁻¹⁹ (inside the tolerance on
+    [0, 2]) and one ulp beyond it, and StretchL2 at 1 − 1 ulp.
+    `test_uv_debug_views::test_legend_rounding` checks that the prism still has values
+    below 1, and that both of its markers are empty.
+- **The uvlab report** regenerated: generated cases, default sweep, double, all five
+  methods. That is 200 rows and 1000 runs, 75 MB, in 92 s.
+  - 37 runs moved from Ok to Failed, all `blender-*`:
+    - 35 on Blender's warning: T1 p0 and p1, T2 p0, T7 p1 (seeds 1 and 2), C3 p2,
+      and C4 p0–p3 and p5, under all three methods; P1 p2 and P6 p1 under Minimum
+      Stretch only.
+    - 2 as zero-area islands: P1 p2 under Angle Based and Conformal.
+  - No other run changed status. Each failed run had a single chart.
+  - The statuses are now: `blender-abf` 141 ok, 47 refused, 12 failed;
+    `blender-conformal` the same; `blender-minstretch` 140 ok, 47 refused, 13 failed.
+    Neither rule applies to `reference` or `planar`.
+  - Every island Blender warned about also has zero UV area (all its triangles are
+    zero in UV), so the zero-area rule alone would fail the same 37 runs; the warning
+    supplies the reason.
+  - No other `blender-*` island has zero UV area, so the silent collapse is P1
+    kind=2's alone. Some solved Blender runs have a few zero-UV triangles (F5 p4, D6
+    p0 and p1: 1 to 8), which the rule leaves alone.

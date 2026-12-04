@@ -1771,7 +1771,7 @@ accepted follow-ups of items 1, 5 and 18 are phase 3's W8b.
 ### Raised before W8
 
 1. **Blender's "failed to solve" islands: mark the run Failed, with Blender's warning as
-   the reason.** (Recommended. Not implemented in W8; W8b.)
+   the reason.** (Recommended. Not implemented in W8; built in W8b.)
    - Today uvlab measures the island's leftover UVs, which are Blender's reset layout. They
      measure as degenerate and pollute the group aggregates (§9, W7's comparison table).
    - The warning ("Unwrap failed to solve 1 of 1 island(s)") is stored per method in the
@@ -1804,7 +1804,7 @@ accepted follow-ups of items 1, 5 and 18 are phase 3's W8b.
      the whole chart. Fitted in the chart's frame, a mirrored chart (P4's) is as easy as
      any other.
 5. **The zero-length-edge check also moves into the editor's `classify_face`.**
-   (Recommended: yes, as a small follow-up. Not implemented in W8; W8b.)
+   (Recommended: yes, as a small follow-up. Not implemented in W8; built in W8b.)
    - W6's fixes made the bulk builder report a face with two corners at one position as
      `DegenerateLoop`, before `classify_face`. The editor's `classify_face` is unchanged.
    - So an edit that brings two corners of a face together (a move, a weld) can make a
@@ -1905,7 +1905,7 @@ accepted follow-ups of items 1, 5 and 18 are phase 3's W8b.
 
 18. **The heat maps' fixed metric ranges** (W4 left them for W8). (Recommended: keep
     the ranges, and light a clamp marker only for values beyond a range end by more than
-    2⁻²⁰ relative. Not implemented in W8; W8b.)
+    2⁻²⁰ relative. Not implemented in W8; built in W8b.)
     - The ranges fit the table: the angle map's 0–2 ends at the default bound (2.0), and
       the area map's ±2 sits just inside the area bound (2.5).
     - MIPS (≥ 2) and stretch (≥ 1) sit at their lower ends on exact maps, so rounding
