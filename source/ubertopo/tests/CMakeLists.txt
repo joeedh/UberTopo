@@ -133,7 +133,7 @@ target_link_libraries(ut_uv_cases PUBLIC ubertopo_uv detmath)
 target_include_directories(ut_uv_cases PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
 ut_test(test_uv_cases.cc ut_uv_cases)
 add_test(NAME test_uv_cases_long COMMAND test_uv_cases --long)
-ut_test(test_uv_expect.cc ut_uv_cases)
+ut_test(test_uv_expect.cc ut_uvlab_lib)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
 add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc uvlab/blender.cc)

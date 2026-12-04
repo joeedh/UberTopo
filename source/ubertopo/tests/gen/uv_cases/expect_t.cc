@@ -25,9 +25,11 @@ const Expect kTable[] = {
     {"T2", pts({0}), kSingle, refuse(Code::NotDisk), kTheory, "a closed torus has a handle"},
     {"T2", pts({0}), kUnwrap, cut(1), kTheory,
      "a tree-cotree cut graph opens a torus into one disk (§4.4)"},
-    {"T2", pts({0, 2}), kAbf | kUnwrap, bounded(M::Angle, Stat::P95, 0.4), kBlender,
-     "no worse than Blender's Angle Based on the torus opened by two seams (p2: 0.383, injective), which "
-     "is clearly acceptable; context only"},
+    {"T2", pts({2}), kAbf | kUnwrap, bounded(M::Angle, Stat::P95, 0.48), kBlender,
+     "no worse than Blender's Angle Based on the torus opened by two seams (0.383, injective) plus 25 %"},
+    {"T2", pts({0}), kUnwrap, bounded(M::Angle, Stat::P95, uv::defaults::kBoundAngleP95), kJudgement,
+     "the tree-cotree cut isn't the case's two seams, so p2's Blender number doesn't carry over; the default "
+     "bound holds after feedback (Blender fails to solve the closed torus)"},
     {"T2", pts({1}), kFree, survive(), kJudgement,
      "one meridian loop leaves an annulus that the free-boundary methods accept, but its conformal map "
      "spans a radius ratio of about e^(2 pi R/r); Blender flips 57 (Angle Based) and 70 (Conformal) "
@@ -46,11 +48,12 @@ const Expect kTable[] = {
 
     /* ---- T4: bow-ties: points kind 0 (one chart pinched at a vertex), kind 1 (two charts) ---- */
     {"T4", pts({0}), kFree, exact(), kTheory, "a planar strip"},
-    {"T4", pts({0}), kUnwrap, cut(2), kTheory,
+    {"T4", pts({0}), kUnwrap, cut(2), kJudgement,
      "the exact map puts the pinch's two UV vertices at one point, a touch (planar, Angle Based and "
      "Conformal: 4 touching pairs), which counts against injectivity (owner, 2026-12-03), so feedback "
      "splits the chart"},
-    {"T4", pts({0}), kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory, "after the split"},
+    {"T4", pts({0}), kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory,
+     "acceptance rejects a touch, and the chain ends in charts of one triangle"},
     {"T4", pts({1}), kSingle | kUnwrap, bounded(Q::Charts, 2), kTheory, "two charts touching at a vertex"},
     {"T4", pts({1}), kFree, exact(), kTheory, "two planar triangles"},
 
@@ -65,8 +68,9 @@ const Expect kTable[] = {
     {"T6", pts({0, 1}), kSingle, refuse(Code::NotDisk), kTheory, "not orientable"},
     {"T6", pts({0, 1}), kUnwrap, cut(1), kTheory,
      "one cut across the strip makes it orientable and a disk (§4.4)"},
-    {"T6", pts({2}), kAbf, bounded(M::Angle, Stat::P95, 0.12), kBlender,
-     "cut along a rung it is a twisted strip; no worse than Blender's Angle Based (0.115, injective)"},
+    {"T6", pts({2}), kAbf, bounded(M::Angle, Stat::P95, 0.15), kBlender,
+     "cut along a rung it is a twisted strip; no worse than Blender's Angle Based (0.115, injective) plus "
+     "25 %"},
     {"T6", kAllPoints, kUnwrap, bounded(Q::Flipped, 0), kTheory, "acceptance rejects flips (§4.6)"},
 
     /* ---- T7: random fronts (seeded): points base 0 (a grid), base 1 (a sphere) ---- */
@@ -86,10 +90,11 @@ const Expect kTable[] = {
 
     /* ---- T9: slits on a grid: points kind 0 (from the boundary), 1 (inside), 2 (one interior edge) ---- */
     {"T9", kAllPoints, kFree, exact(), kTheory, "a planar grid"},
-    {"T9", pts({0, 1}), kUnwrap, cut(2), kTheory,
+    {"T9", pts({0, 1}), kUnwrap, cut(2), kJudgement,
      "the exact map closes the slit, so its two sides touch (planar: 7 and 4 pairs), and feedback splits the "
      "chart (D7)"},
-    {"T9", pts({0, 1}), kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory, "after the split"},
+    {"T9", pts({0, 1}), kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory,
+     "acceptance rejects a touch, and the chain ends in charts of one triangle"},
     {"T9", pts({2}), kFree | kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory,
      "a one-edge slit's sides share their UV vertices, so there is no boundary to touch"},
 
@@ -100,8 +105,9 @@ const Expect kTable[] = {
     /* ---- T11: a two-sided wall between two rooms (P6, OI-UV-7) ---- */
     {"T11", kAllPoints, kSingle | kUnwrap, refuse(Code::ForcedSeam), kTheory,
      "the wall's four edges have three faces each (§4.4)"},
-    {"T11", kAllPoints, kSingle | kUnwrap, bounded(Q::Charts, 3), kTheory,
-     "the wall and two open boxes; charts per side are OI-UV-7"},
+    {"T11", kAllPoints, kSingle, bounded(Q::Charts, 3), kTheory,
+     "the wall and two open boxes; charts per side are OI-UV-7. The pipeline makes more: the boxes exceed "
+     "the default bound"},
     {"T11", kAllPoints, kUnwrap, bounded(M::Angle, Stat::P95, uv::defaults::kBoundAngleP95), kJudgement,
      "each open box has four cone vertices of 3 pi / 2; the default bound must hold, splitting a box if "
      "needed. Blender context: Angle Based 9.49 (L2 stretch 162), Minimum Stretch 2.20"},

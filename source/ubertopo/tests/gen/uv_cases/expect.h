@@ -14,15 +14,20 @@
  *  - Exact(tol): max |log2 sigma| <= tol over the chart's good triangles
  *    (uv/param/defaults.h's classes), measured normalized
  *    (uv::Normalization::Normalized, pinned charts too, so the claim is about
- *    shape), on the stored float2 UVs before packing. Thin and near-degenerate
- *    triangles are left out of the bound, but must not flip unless they are
- *    near-degenerate. The test uses max(tol, 2^-21 R / l), where R is the
- *    chart's UV radius and l its shortest UV edge: a float2 can't do better.
+ *    shape), on the stored float2 UVs before packing: an unpinned chart as
+ *    the solver leaves it (centred on its own origin, at 3-D scale), a pinned
+ *    one where its pins put it. Thin and near-degenerate triangles are left
+ *    out of the bound, but must not flip unless they are near-degenerate.
+ *    The test uses max(tol, 2^-21 U / h), where U is the chart's largest |u|
+ *    and h the smallest altitude 2A / L1 of its good triangles: a float2's
+ *    rounding moves a corner by up to 2^-24 U, which changes sigma by that
+ *    over the triangle's altitude, not its shortest edge.
  *  - Bounded(q <= v): a measured quantity, per family.
  *  - Refuse(code): a specific status in the report, for the faces or charts
  *    named (kCaseNamed: the faces the case's CaseOut names with that code).
- *  - Cut(n): the case's non-disk chart is cut (at least once), into at most
- *    n pieces.
+ *  - Cut(n): the case's chart ends in at most n pieces after cuts and
+ *    feedback, and at least one cut or split was made. (Most such charts are
+ *    disks that feedback splits, not charts that topology forces to be cut.)
  *  - Fallback(step): the accepted result comes from at most this step of
  *    §4.6's chain (1 the requested method, 2 LSCM, 3 Tutte+SD, 4 one face per
  *    chart, 5 one triangle per chart).
@@ -33,7 +38,10 @@
  *  - Theory: the reason is analysis (cited in `why`);
  *  - Blender: Blender's measured result (W7), as context only. No entry says
  *    "match Blender"; "no worse than Blender" appears only where Blender's
- *    result is clearly acceptable (P4);
+ *    result is clearly acceptable (P4), and its bound is Blender's value
+ *    times kBlenderMargin, rounded up to two digits, because our anchors
+ *    and thin-triangle policy differ from Blender's legitimately. Every
+ *    point such an entry covers has Blender data, checked by test_uv_expect;
  *  - Baseline: the phase-1 baselines (reference, planar) measured it;
  *  - Judgement: a choice that needs the owner's review.
  *
@@ -152,12 +160,16 @@ struct Expect {
 /* ---- the classes, as constructors ---- */
 
 /** Tolerances. kExactTol: 2^-14 = 6.1e-5 in log2 sigma. The planar baseline,
- * an isometry rounded to float2, stays below 1.5e-5 on good triangles of
- * every planar case (F5 n = 64 is the largest), and Blender's Angle Based and
- * Conformal below 5.1e-6 on S, T and F (context). */
+ * an isometry rounded to float2, stays below 2e-5 on every planar case (D5's
+ * 100-turn spiral, 1.9e-5, is the largest; F5's 64-gon 1.5e-5), and
+ * Blender's Angle Based and Conformal below 5.1e-6 on S, T and F (context). */
 inline constexpr double kExactTol = 0x1p-14;
-/** Looser, for long accumulations (D5's 100 turns) and the graded N3. */
+/** Looser, for long accumulations (D5's strips at 100 and 1000 turns) and
+ * the graded N3. */
 inline constexpr double kExactLoose = 0x1p-10;
+/** "No worse than Blender": the bound is Blender's value times this (review
+ * finding 10; owner review §15). */
+inline constexpr double kBlenderMargin = 1.25;
 /** §5.3's invariance probes. A power-of-two scale or a representable
  * translation gives bit-identical UVs (0). Other exact transforms (axis
  * permutations, reordering) change the order of sums, so they get

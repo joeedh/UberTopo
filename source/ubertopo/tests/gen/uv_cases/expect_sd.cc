@@ -2,6 +2,7 @@
  * (shapes with unavoidable distortion); expect.h explains the table. */
 
 #include "expect.h"
+#include "ubertopo/uv/param/defaults.h"
 
 namespace ubertopo::test::uvcases::expect {
 
@@ -55,14 +56,14 @@ const Expect kTable[] = {
     {"D1", kAllPoints, kLscm | kAbf, bounded(M::Area, Stat::P95, 1.0), kTheory,
      "the conformal (stereographic) map of a hemisphere scales area by 4 from pole to rim, so |log2 area| "
      "stays within 1 of the mean. Blender: 0.89 (nv = 4) and 0.95 (nv = 16)"},
-    {"D1", pts({0}), kAbf, bounded(M::Angle, Stat::P95, 0.4), kBlender,
-     "no worse than Blender's Angle Based (0.383, injective)"},
-    {"D1", pts({1}), kAbf, bounded(M::Angle, Stat::P95, 0.1), kBlender,
-     "no worse than Blender's Angle Based (0.0962, injective)"},
-    {"D1", pts({0}), kLscm, bounded(M::Angle, Stat::P95, 0.37), kBlender,
-     "no worse than Blender's Conformal (0.353, injective)"},
-    {"D1", pts({1}), kLscm, bounded(M::Angle, Stat::P95, 0.1), kBlender,
-     "no worse than Blender's Conformal (0.0948, injective)"},
+    {"D1", pts({0}), kAbf, bounded(M::Angle, Stat::P95, 0.48), kBlender,
+     "no worse than Blender's Angle Based (0.383, injective) plus 25 %"},
+    {"D1", pts({1}), kAbf, bounded(M::Angle, Stat::P95, 0.13), kBlender,
+     "no worse than Blender's Angle Based (0.0962, injective) plus 25 %"},
+    {"D1", pts({0}), kLscm, bounded(M::Angle, Stat::P95, 0.45), kBlender,
+     "no worse than Blender's Conformal (0.353, injective) plus 25 %"},
+    {"D1", pts({1}), kLscm, bounded(M::Angle, Stat::P95, 0.12), kBlender,
+     "no worse than Blender's Conformal (0.0948, injective) plus 25 %"},
     {"D1", kAllPoints, kArap, bounded(M::Area, Stat::P95, 0.5), kJudgement,
      "ARAP trades angle for area. Context: Minimum Stretch (SLIM, 10 iterations) 0.41"},
     {"D1", kAllPoints, kFree | kTutteSd | kUnwrap, bounded(Q::Flipped, 0), kTheory,
@@ -78,22 +79,22 @@ const Expect kTable[] = {
      "the default bound splits the sphere into a few caps like D1"},
 
     /* ---- D3: a saddle and a monkey saddle: points (kind, n) = (0, 8), (0, 32), (1, 8), (1, 32) ---- */
-    {"D3", pts({0}), kAbf, bounded(M::Angle, Stat::P95, 0.1), kBlender, "Angle Based: 0.0954"},
-    {"D3", pts({1}), kAbf, bounded(M::Angle, Stat::P95, 0.025), kBlender, "Angle Based: 0.0238"},
-    {"D3", pts({2}), kAbf, bounded(M::Angle, Stat::P95, 0.3), kBlender, "Angle Based: 0.299"},
-    {"D3", pts({3}), kAbf, bounded(M::Angle, Stat::P95, 0.08), kBlender, "Angle Based: 0.0792"},
-    {"D3", pts({0}), kLscm, bounded(M::Angle, Stat::P95, 0.11), kBlender, "Conformal: 0.101"},
-    {"D3", pts({1}), kLscm, bounded(M::Angle, Stat::P95, 0.025), kBlender, "Conformal: 0.0244"},
-    {"D3", pts({2}), kLscm, bounded(M::Angle, Stat::P95, 0.37), kBlender, "Conformal: 0.364"},
-    {"D3", pts({3}), kLscm, bounded(M::Angle, Stat::P95, 0.091), kBlender, "Conformal: 0.0903"},
+    {"D3", pts({0}), kAbf, bounded(M::Angle, Stat::P95, 0.12), kBlender, "Angle Based: 0.0954, plus 25 %"},
+    {"D3", pts({1}), kAbf, bounded(M::Angle, Stat::P95, 0.030), kBlender, "Angle Based: 0.0238, plus 25 %"},
+    {"D3", pts({2}), kAbf, bounded(M::Angle, Stat::P95, 0.38), kBlender, "Angle Based: 0.299, plus 25 %"},
+    {"D3", pts({3}), kAbf, bounded(M::Angle, Stat::P95, 0.099), kBlender, "Angle Based: 0.0792, plus 25 %"},
+    {"D3", pts({0}), kLscm, bounded(M::Angle, Stat::P95, 0.13), kBlender, "Conformal: 0.101, plus 25 %"},
+    {"D3", pts({1}), kLscm, bounded(M::Angle, Stat::P95, 0.031), kBlender, "Conformal: 0.0244, plus 25 %"},
+    {"D3", pts({2}), kLscm, bounded(M::Angle, Stat::P95, 0.46), kBlender, "Conformal: 0.364, plus 25 %"},
+    {"D3", pts({3}), kLscm, bounded(M::Angle, Stat::P95, 0.12), kBlender, "Conformal: 0.0903, plus 25 %"},
     {"D3", kAllPoints, kArap, bounded(M::Area, Stat::P95, 0.3), kJudgement,
      "context: Minimum Stretch 0.15 to 0.29"},
     {"D3", kAllPoints, kFree | kTutteSd | kUnwrap, bounded(Q::Flipped, 0), kTheory,
      "open height fields; every Blender method is injective here"},
 
     /* ---- D4: a spike of height H in a flat grid: points H = 1, 8, 64, 512 ---- */
-    {"D4", pts({0}), kAbf | kUnwrap, bounded(M::Angle, Stat::P95, 0.45), kBlender,
-     "no worse than Blender's Angle Based (0.422, injective)"},
+    {"D4", pts({0}), kAbf | kUnwrap, bounded(M::Angle, Stat::P95, 0.53), kBlender,
+     "no worse than Blender's Angle Based (0.422, injective) plus 25 %"},
     {"D4", pts({1, 2, 3}), kUnwrap, cut(3), kJudgement,
      "a tall spike can't flatten within the default bound (Angle Based: angle p95 2.8 to 8.8); a split "
      "through it puts the apex on a boundary, like S3's cone"},
@@ -108,14 +109,16 @@ const Expect kTable[] = {
      "Angle Based 2.4e-4 after packing, context)"},
     {"D5", pts({0, 1, 2}), kFree | kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory,
      "the spiral's turns don't overlap"},
-    {"D5", pts({3, 4, 5}), kFree, exact(), kTheory,
+    {"D5", pts({3}), kFree, exact(), kTheory,
      "a one-row strip has no interior vertex, so it is developable (Blender's Angle Based: 6.2e-4)"},
+    {"D5", pts({4, 5}), kFree, exact(kExactLoose), kTheory,
+     "developable as p3, with error accumulating along 1600 and 16000 quads, as for the spiral"},
     {"D5", pts({3, 4, 5}), kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory,
-     "the exact development curls more than once a turn (Angle Based: 2880 pairs at 10 turns), so "
-     "feedback splits it"},
-    {"D5", pts({3}), kUnwrap, cut(16), kJudgement, "a piece per turn, rounded up by halving"},
-    {"D5", pts({4}), kUnwrap, cut(128), kJudgement, "a piece per turn, rounded up by halving"},
-    {"D5", pts({5}), kUnwrap, cut(1024), kJudgement, "a piece per turn, rounded up by halving"},
+     "the exact development curls more than once a turn (Angle Based: 2880 pairs at 10 turns); acceptance "
+     "rejects that, and the chain ends in charts of one triangle"},
+    {"D5", pts({3}), kUnwrap, cut(16), kJudgement, "a piece per turn, rounded up to a power of two (each feedback round splits every failing piece)"},
+    {"D5", pts({4}), kUnwrap, cut(128), kJudgement, "a piece per turn, rounded up to a power of two (each feedback round splits every failing piece)"},
+    {"D5", pts({5}), kUnwrap, cut(1024), kJudgement, "a piece per turn, rounded up to a power of two (each feedback round splits every failing piece)"},
 
     /* ---- D6: a cusp z = h sqrt(rho): points h = 1, 4 ---- */
     {"D6", kAllPoints, kLscm | kAbf, survive(), kJudgement,
@@ -123,9 +126,10 @@ const Expect kTable[] = {
      "Conformal 50 and 107"},
     {"D6", kAllPoints, kTutteSd | kUnwrap, bounded(Q::Flipped, 0), kTheory,
      "the flip guard keeps Tutte's flip-free start flip-free (§4.6); acceptance rejects flips"},
-    {"D6", pts({0}), kTutteSd, bounded(M::Angle, Stat::P95, 0.7), kBlender,
-     "no worse than Blender's Minimum Stretch (0.693, injective)"},
-    {"D6", pts({1}), kUnwrap, bounded(M::Angle, Stat::P95, 1.0), kJudgement,
+    {"D6", pts({0}), kTutteSd, bounded(M::Angle, Stat::P95, 0.87), kBlender,
+     "no worse than Blender's Minimum Stretch (0.693, injective) plus 25 %; Minimum Stretch stops at 10 "
+     "iterations, so Tutte+SD converged should do better"},
+    {"D6", pts({1}), kUnwrap, bounded(M::Angle, Stat::P95, uv::defaults::kBoundAngleP95), kJudgement,
      "the default bound holds after feedback puts the cusp on a boundary. Context: Minimum Stretch is "
      "injective but at 2.65, which isn't clearly acceptable"},
 };

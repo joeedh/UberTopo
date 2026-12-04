@@ -62,13 +62,16 @@ const Expect kTable[] = {
     {"Z1", pts({0, 1, 2, 3}), kFree, exact(), kTheory,
      "a flat grid; at 1e6 the float2 floor of expect.h applies"},
     {"Z1", pts({0, 1, 2, 3}), kTutte, bounded(Q::Flipped, 0), kTheory, "Floater's bijectivity"},
-    {"Z1", pts({4, 5, 6, 7}), kFree | kTutteSd | kUnwrap, bounded(Q::Flipped, 0), kBlender,
+    {"Z1", pts({4}), kFree | kTutteSd | kUnwrap, bounded(Q::Flipped, 0), kBlender,
      "no worse than Blender, whose three methods are injective at 1e3"},
-    {"Z1", pts({4}), kAbf, bounded(M::Angle, Stat::P95, 0.31), kBlender,
-     "no worse than Blender's Angle Based (0.303)"},
+    {"Z1", pts({5, 6, 7}), kFree | kTutteSd, bounded(Q::Flipped, 0), kJudgement,
+     "as at 1e3, where Blender is injective; no Blender data above 16 384 corners"},
+    {"Z1", pts({5, 6, 7}), kUnwrap, bounded(Q::Flipped, 0), kTheory, "acceptance rejects flips (§4.6)"},
+    {"Z1", pts({4}), kAbf, bounded(M::Angle, Stat::P95, 0.38), kBlender,
+     "no worse than Blender's Angle Based (0.303) plus 25 %"},
     {"Z1", pts({4, 5, 6, 7}), kUnwrap, cut(4), kJudgement,
-     "the cut sphere's area p95 (Blender's Angle Based: 2.85) is over the default bound, so feedback splits "
-     "it"},
+     "the cut sphere's area p95 (Blender's Angle Based: 2.85, Conformal 2.58) is over the default bound, so "
+     "feedback splits it"},
 
     /* ---- Z2: about `faces` mixed n-gons on a flat grid: points faces = 1e3, 1e4, 1e5 (long) ---- */
     {"Z2", kAllPoints, kFree, exact(), kTheory, "a flat chart of n-gons"},

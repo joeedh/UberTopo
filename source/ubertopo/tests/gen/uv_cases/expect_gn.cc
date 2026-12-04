@@ -28,11 +28,13 @@ const Expect kTable[] = {
     {"G2", kAllPoints, kFree, exact(), kTheory, "planar disk: the free-boundary methods are exact"},
     {"G2", pts({0, 1, 2}), kFree | kUnwrap, bounded(Q::SelfOverlaps, 0), kBaseline,
      "the ends stay apart in float2 down to d = 1e-6: planar has no touching pair there"},
-    {"G2", pts({3, 4, 5}), kUnwrap, cut(2), kTheory,
+    {"G2", pts({3, 4, 5}), kUnwrap, cut(2), kJudgement,
      "an exact map makes the ends touch in float2 (planar, Angle Based and Conformal: 7 touching pairs), so "
-     "the chart overlaps its own boundary and feedback splits it (D7)"},
+     "the chart overlaps its own boundary and feedback splits it (D7); one split if W14's rule separates the "
+     "ends"},
     {"G2", pts({3, 4, 5}), kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory,
-     "after the split no piece touches itself"},
+     "acceptance rejects a chart that touches itself, and the chain ends in charts of one triangle, which "
+     "can't"},
 
     /* ---- G3: a needle (polygon 1) with a short edge s at the origin:
      * points s = 1e-1 ... 1e-12 as G1. Blender n/a (float32 positions). ---- */
@@ -72,8 +74,9 @@ const Expect kTable[] = {
     {"G6", kAllPoints, kUnwrap, fallback(1), kJudgement, "the requested method is accepted: no fallback"},
     /* ---- N1: the paraboloid chart translated by 2^k: points k = 10, 20, 24 ---- */
     {"N1", kAllPoints, kSingle | kUnwrap, probe("N2-p3", 0.0), kTheory,
-     "the chart is centred in local coordinates before solving (W3a), so its UVs are bit-identical to the "
-     "untranslated chart's (N2 k = 0)"},
+     "the chart is centred on a point that moves with the translation (W10a's frame: the box midpoint "
+     "rounded to a power-of-two grid), so its UVs are bit-identical to the untranslated chart's (N2 k = 0). "
+     "W3a's centre, the mean, rounds differently once translated, so W10a must change it"},
 
     /* ---- N2: the paraboloid chart scaled by 2^k:
      * points k = -40, -20, -10, 0, 10, 20, 40 ---- */
@@ -81,8 +84,8 @@ const Expect kTable[] = {
      "the chart is scaled by a power of two to a mean edge in [0.75, 1.5) (W3a), so the normalized UVs are "
      "bit-identical to k = 0's"},
     {"N2", pts({3}), kFree | kUnwrap, bounded(Q::Flipped, 0), kJudgement, "a mildly curved disk"},
-    {"N2", pts({3}), kAbf | kLscm, bounded(M::Angle, Stat::P95, 0.15), kBaseline,
-     "no worse than planar's 0.150; Blender n/a (float32)"},
+    {"N2", pts({3}), kAbf | kLscm, bounded(M::Angle, Stat::P95, 0.16), kBaseline,
+     "no worse than planar's 0.1502, rounded up; Blender n/a (float32)"},
 
     /* ---- N3: a graded planar disk, edges 4e-7 to 5e2 ---- */
     {"N3", kAllPoints, kFree, exact(), kTheory,

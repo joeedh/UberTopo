@@ -42,12 +42,24 @@ inline constexpr double kThinSin = 0x1p-6;
 
 /** Needles and caps: their distortion terms' weight. */
 inline constexpr double kThinWeight = 0x1p-4;
-/** Near-degenerate triangles lose their distortion terms and get a spring on
- * each edge (rest length the 3-D length), weighted kSpringWeight times the
- * chart's mean distortion-term weight. They keep a flip-guard row. */
+/** Near-degenerate triangles lose their full-weight distortion terms. What
+ * stands in for them depends on the recipe (plan §4.6; owner review §15):
+ *  - linear recipes (LSCM, Tutte, ABF++'s reconstruction): the triangle's own
+ *    LSCM (or Tutte) term at kSpringWeight times the chart's mean term
+ *    weight. A rest-length spring would make the stage nonlinear, and a
+ *    zero-rest-length spring would pull an exact map off the isometry;
+ *  - ABF++'s angle stage: the angle-error terms at kSpringWeight times the
+ *    usual weight, with the true angles as targets, so the diagonal that
+ *    ABF++'s elimination inverts stays positive;
+ *  - nonlinear recipes (ARAP, Tutte+SD): a spring on each edge, rest length
+ *    the 3-D length, at kSpringWeight.
+ * Every near-degenerate triangle keeps a flip-guard row. */
 inline constexpr double kSpringWeight = 0x1p-10;
-/** ABF++: target angles are clamped to [kAbfMinAngle, pi - 2 kAbfMinAngle]
- * radians, and mean-value weights at caps use the same clamp. */
+/** ABF++: the angle-error weight of a corner, 1 / alpha^2 for its 3-D angle
+ * alpha, uses max(alpha, kAbfMinAngle), so near-zero angles don't dominate.
+ * The targets stay the true angles: clamping them would make ABF++ inexact on
+ * planar charts with thin triangles (review finding 1; owner review §15).
+ * Mean-value weights at caps use the same clamp. */
 inline constexpr double kAbfMinAngle = 0x1p-6;
 
 /* ---- Acceptance (§4.6) and feedback (§4.4, D7) ---- */
@@ -55,11 +67,19 @@ inline constexpr double kAbfMinAngle = 0x1p-6;
 /** The default distortion bound of `unwrap` (on unless the options turn it
  * off): a chart whose area-weighted p95 of log2(sigma1 / sigma2) is above
  * kBoundAngleP95, or whose p95 of |log2(sigma1 sigma2)| (normalized) is above
- * kBoundAreaP95, goes back to charting and is split. */
-inline constexpr double kBoundAngleP95 = 1.0;
-inline constexpr double kBoundAreaP95 = 2.0;
+ * kBoundAreaP95, goes back to charting and is split.
+ *
+ * The draft had 1.0 and 2.0. Measured on the local .blend meshes' main
+ * layouts (W8 review), charts over 1.0 hold 92 % of the triangles of the
+ * artists' own layouts and 90 % of Blender's Angle Based unwraps, so 1.0 would
+ * split nearly every chart of a character. At 2.0 and 2.5 about 90 % of both
+ * pass (tri-weighted quantiles), and every Cut entry of the table still
+ * triggers. Owner review: plan §15. */
+inline constexpr double kBoundAngleP95 = 2.0;
+inline constexpr double kBoundAreaP95 = 2.5;
 /** Feedback rounds per chart: at most ceil(log2(faces)), and never more than
- * this. Each round splits one failing piece in two. */
+ * this. A round is one level of splitting: every piece that still fails is
+ * split in two, so after r rounds a chart has at most 2^r pieces. */
 inline constexpr int kMaxFeedbackRounds = 12;
 
 /* ---- Strategy budgets (§4.5) ----
@@ -81,18 +101,32 @@ inline constexpr int32_t kStallIterations = 3;
 /** L-BFGS history. */
 inline constexpr int32_t kLbfgsHistory = 8;
 
-/* ---- Convergence ---- */
+/* ---- Convergence ----
+ * The checks run in this order after each iteration:
+ *  1. a value that isn't finite escalates;
+ *  2. converged if the energy is at most kEnergyFloorRel of the first
+ *     iterate's (exact charts reach zero, where a relative decrease is 0/0);
+ *  3. converged if the gradient's max norm is at most kGradRel of the first
+ *     iterate's;
+ *  4. converged if the energy decreased, by at most kEnergyRel of itself,
+ *     and the gradient's max norm is at most kGradStallRel of the first's;
+ *  5. an iteration whose energy didn't decrease (the line search found no
+ *     step) is a stalled one, never a converged one; kStallIterations of them
+ *     in a row escalate. */
 
-/** Newton, Gauss-Newton and L-BFGS: converged when the gradient's max norm is
- * at most kGradRel of the first iterate's, or the energy's relative decrease
- * over an iteration is at most kEnergyRel. */
+/** Newton, Gauss-Newton and L-BFGS. */
+inline constexpr double kEnergyFloorRel = 0x1p-80;
 inline constexpr double kGradRel = 0x1p-30;
 inline constexpr double kEnergyRel = 0x1p-40;
+inline constexpr double kGradStallRel = 0x1p-15;
 /** ARAP local/global: converged when the energy's relative decrease over a
  * round is at most kArapEnergyRel. */
 inline constexpr double kArapEnergyRel = 0x1p-20;
 /** Preconditioned CG: relative residual, and its iteration cap as a
- * multiple of sqrt(n), at least kCgMinIterations. */
+ * multiple of sqrt(n), at least kCgMinIterations. A loose residual doesn't
+ * buy speed safely: on LSCM at 1e5 triangles (W8 review), Eigen's CG with
+ * IC(0) at a residual of 2^-20 still took 7156 iterations and was 4.6 % off
+ * the direct solution. CG is not the large-chart route (plan OI-UV-10). */
 inline constexpr double kCgResidualRel = 0x1p-40;
 inline constexpr int32_t kCgIterationsPerSqrtN = 20;
 inline constexpr int32_t kCgMinIterations = 200;
@@ -117,9 +151,18 @@ inline constexpr int32_t kRegularizeRetries = 3;
 /* ---- Flips (§4.3, W10) ---- */
 
 /** A planar face's Lawson flips are capped at kFlipsPerEdge times its
- * interior edge count. Lawson's algorithm terminates on a planar face in
- * O(n^2) flips, so the cap only guards against a bug; reaching it is
- * reported, and the face keeps the flips made so far. */
+ * interior edge count. Lawson's algorithm terminates, but its worst case is
+ * O(n^2) flips for n corners, so a sheared n-gon can legitimately need more
+ * than the cap. Reaching it is reported, the face keeps the flips made so far
+ * (a valid triangulation), and its remaining non-Delaunay edges are counted.
+ * W10a measures how often the cap binds on the cases. */
 inline constexpr int32_t kFlipsPerEdge = 64;
+
+/* ---- Pins (§4.6) ---- */
+
+/** A soft pin is unmet (reported, PinsUnmet) when its UV is farther than
+ * kPinUnmetRel times the chart's UV diameter from its target. Hard pins are
+ * fixed variables, so their residual is 0. */
+inline constexpr double kPinUnmetRel = 0x1p-10;
 
 } // namespace ubertopo::uv::defaults

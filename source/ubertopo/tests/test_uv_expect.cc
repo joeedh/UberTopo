@@ -13,7 +13,12 @@
  *      entry naming "the case's faces" has faces with that code in the
  *      case's CaseOut;
  *  (d) no reason asks to match Blender (P4);
- *  (e) the defaults are ordered and positive.
+ *  (e) the defaults are ordered and positive;
+ *  (f) every point a Blender-evidence entry covers has Blender data: the
+ *      case point is one Blender can represent, and the stored manifest has
+ *      it solved by every method (status ok, no "failed to solve" warning).
+ *      So a point skipped for size, a heavy point or a failed run can't back
+ *      a Blender entry.
  * It prints the counts per class, evidence and family; --list prints every
  * entry. */
 
@@ -24,6 +29,7 @@
 
 #include "gen/uv_cases/expect.h"
 #include "gen/uv_cases/registry.h"
+#include "support/json.h"
 #include "ubertopo/uv/param/defaults.h"
 #include "ut_test.h"
 
@@ -32,6 +38,7 @@ using namespace ubertopo::test::uvcases;
 namespace ex = ubertopo::test::uvcases::expect;
 namespace df = ubertopo::uv::defaults;
 namespace util = litestl::util;
+namespace json = ubertopo::test::json;
 
 namespace {
 
@@ -112,6 +119,82 @@ void test_refusals()
   }
 }
 
+/* (f): the manifest entry for @p key is solved by every method */
+bool blender_solved(json::Ref cases, std::string_view key, const char *&why)
+{
+  for (json::Ref c = cases.first(); c.valid(); c = c.next()) {
+    if (c.get("key").str() != key) {
+      continue;
+    }
+    if (c.get("status").str() != "ok") {
+      why = "not stored (n/a, skipped or an error)";
+      return false;
+    }
+    for (json::Ref l = c.get("layouts").first(); l.valid(); l = l.next()) {
+      for (json::Ref m = l.get("methods").first(); m.valid(); m = m.next()) {
+        if (m.get("status").str() != "ok") {
+          why = "a method failed";
+          return false;
+        }
+        if (m.get("warnings").str().find("failed") != std::string_view::npos) {
+          why = "Blender failed to solve an island";
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+  why = "not in the manifest (heavy or never exported)";
+  return false;
+}
+
+void test_blender_points()
+{
+  util::Vector<char> text;
+  util::string path = UT_UV_BLENDER_DATA_DIR;
+  path += "/manifest.json";
+  UT_CHECK(json::read_file(path.c_str(), text));
+  json::Doc doc;
+  UT_CHECK(doc.parse(std::string_view(text.data(), size_t(text.size()))));
+  const json::Ref cases = doc.root().get("cases");
+  UT_CHECK(cases.is_array());
+  for (const ex::Expect &e : ex::all_expects()) {
+    if (e.ev != ex::Evidence::Blender) {
+      continue;
+    }
+    const CaseDef *d = find_case(e.id);
+    if (!d) {
+      continue; /* test_entries reports it */
+    }
+    for (uint32_t p = 0; p < uint32_t(d->sweep.size()); p++) {
+      if ((e.points & (1u << p)) == 0) {
+        continue;
+      }
+      CaseOut o;
+      UT_CHECK(generate(CaseRun{d, p, d->seeded ? kSeeds[0] : 0}, o));
+      UT_CHECK(o.blender == Blender::Applies);
+      char key[64];
+      for (const uint64_t s : kSeeds) {
+        if (d->seeded) {
+          snprintf(key, sizeof(key), "%s-p%u-s%llu", d->id, p, (unsigned long long)s);
+        }
+        else {
+          snprintf(key, sizeof(key), "%s-p%u", d->id, p);
+        }
+        const char *why = "";
+        const bool ok = blender_solved(cases, key, why);
+        if (!ok) {
+          fprintf(stderr, "Blender entry on %s: %s (%s)\n", key, why, ex::describe(e).c_str());
+        }
+        UT_CHECK(ok);
+        if (!d->seeded) {
+          break;
+        }
+      }
+    }
+  }
+}
+
 void test_defaults()
 {
   /* near-degenerate implies thin: sin(smallest angle) <= 2 * 2A / L1^2,
@@ -130,8 +213,9 @@ void test_defaults()
     UT_CHECK(b.iterations >= 1 && b.evaluations >= b.iterations);
   }
   UT_CHECK(df::kStallIterations >= 1 && df::kLbfgsHistory >= 1);
-  for (const double t : {df::kGradRel, df::kEnergyRel, df::kArapEnergyRel, df::kCgResidualRel, df::kPivotRel,
-                         df::kRegularize})
+  UT_CHECK(df::kEnergyFloorRel < df::kEnergyRel && df::kGradRel < df::kGradStallRel);
+  for (const double t : {df::kEnergyFloorRel, df::kGradRel, df::kGradStallRel, df::kEnergyRel, df::kArapEnergyRel,
+                         df::kCgResidualRel, df::kPivotRel, df::kRegularize, df::kPinUnmetRel})
   {
     UT_CHECK(t > 0.0 && t < 1.0);
   }
@@ -142,6 +226,7 @@ void test_defaults()
   UT_CHECK(df::kRegularizeRetries >= 1 && df::kFlipsPerEdge >= 1);
   UT_CHECK(ex::kExactTol > 0.0 && ex::kExactTol < ex::kExactLoose && ex::kExactLoose < 1.0);
   UT_CHECK(ex::kProbeTol > 0.0 && ex::kProbeTol < ex::kExactTol);
+  UT_CHECK(ex::kBlenderMargin >= 1.0);
 }
 
 void print_counts()
@@ -206,6 +291,7 @@ int main(int argc, char **argv)
   test_coverage();
   test_entries();
   test_refusals();
+  test_blender_points();
   test_defaults();
   print_counts();
   return ut_test_end();

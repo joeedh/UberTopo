@@ -45,8 +45,8 @@ const Expect kTable[] = {
      "a strip of triangles has no interior vertex, so it is developable. Context: Blender's Angle Based and "
      "Conformal are exact at h = 1/16 and 1/4 (1.2e-6)"},
     {"F4", pts({2}), kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory,
-     "at h = 1 the exact unfolding overlaps itself (Angle Based and Conformal: 8 pairs), so feedback splits "
-     "it"},
+     "at h = 1 the exact unfolding overlaps itself (Angle Based and Conformal: 8 pairs); acceptance rejects "
+     "that, and the chain ends in charts of one triangle, which can't overlap themselves"},
     {"F4", pts({2}), kUnwrap, cut(4), kJudgement, "a few pieces suffice"},
 
     /* ---- F5: one regular n-gon: points planar n = 3, 4, 8, 64, 1000, then wavy n = 8, 64, 1000 ---- */

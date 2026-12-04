@@ -103,8 +103,9 @@ const Expect kTable[] = {
     /* ---- C4: meshes for automatic charting (W15): points cube, capped cylinder, sphere, torus,
      * terrain, massing model ---- */
     {"C4", pts({0}), kAutoChart, bounded(Q::Charts, 6), kJudgement, "a cube: one chart per side at most"},
-    {"C4", pts({0, 5}), kAutoChart, exact(), kTheory,
-     "every automatic chart of a box-like model is planar, so it takes the planar fast path"},
+    {"C4", pts({0, 5}), kAutoChart, exact(), kJudgement,
+     "if W15 never merges faces across a box's edges, every chart is planar and takes the planar fast "
+     "path; a chart around a cube corner has a cone of 3 pi / 2 and isn't developable"},
     {"C4", pts({1}), kAutoChart, bounded(Q::Charts, 4), kJudgement,
      "two caps and the side, cut once or twice"},
     {"C4", pts({2, 3}), kAutoChart, bounded(Q::Charts, 8), kJudgement, "a sphere or torus in a few charts"},
