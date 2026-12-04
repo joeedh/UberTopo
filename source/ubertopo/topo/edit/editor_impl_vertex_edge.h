@@ -110,6 +110,16 @@ template <geom::CoordType C> EditCode Editor<C>::set_position(VertRef v, const P
   if (faces.size()) {
     set_dirty();
   }
+  /* v moved onto a neighbour in a loop: a zero-length edge, which
+   * classify_face (and so the builder and make_face) refuses. Checked first,
+   * as classify_face does; otherwise the radial re-sort below would fail on
+   * the edge as DegenerateLoop or, for a projected face, NotProjectable */
+  for (uint32_t f : faces) {
+    FacePoints<C> fp;
+    if (fp.gather(k_, FaceRef(f)) && loop_has_zero_length_edge<C>(fp.view())) {
+      return pr.fail(EditCode::DegenerateLoop, ident::ElemKind::Face, f);
+    }
+  }
   for (uint32_t f : faces) {
     if (k_.face_proj_axis(FaceRef(f)) < 0) {
       FacePoints<C> fp;

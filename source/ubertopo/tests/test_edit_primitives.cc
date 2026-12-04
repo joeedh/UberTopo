@@ -2,6 +2,7 @@
  * rollback, undo/redo through the journal, propagation, IDs and lineage. */
 
 #include "ubertopo/topo/edit/editor.h"
+#include "ubertopo/topo/face_geom.h"
 #include "ubertopo/topo/io.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/validate.h"
@@ -281,6 +282,77 @@ template <geom::CoordType C> void test_propagation()
   UT_CHECK(h(fx.k) == hb);
 }
 
+/* ---- two corners of a face at one position (plan 2026-12-02-uv-generation
+ * §15 item 5): a zero-length edge is a DegenerateLoop of the face, as the
+ * builder reports it; the failure is a bit-identical no-op ---- */
+template <geom::CoordType C> void test_zero_length_edge()
+{
+  Fixture<C> fx;
+  UT_CHECK(fx.box());
+  Editor<C> ed(fx.k, &fx.j);
+  /* the fence panel of test_make_kill_face */
+  VertRef v[4];
+  const I3 ps[4] = {{8, 0, 0}, {12, 0, 0}, {12, 0, 4}, {8, 0, 4}};
+  for (int i = 0; i < 4; i++) {
+    EXPECT_EDIT(ed, ed.make_vertex(pt<C>(ps[i]), test::pid(2000 + i), &v[i]), EditCode::Ok);
+  }
+  for (int i = 0; i < 4; i++) {
+    EXPECT_EDIT(ed, ed.make_edge(v[i], v[(i + 1) % 4]), EditCode::Ok);
+  }
+  const uint32_t sz[1] = {4};
+  FaceRef f;
+  EXPECT_EDIT(ed, ed.make_face(v, sz, test::pid(3000), 0, ident::kNoId, ident::kNoId, &f), EditCode::Ok);
+  UT_CHECK(fx.valid());
+  const PersistentId h0 = h(fx.k);
+  /* move a corner onto its neighbour in the loop: still planar, but the
+   * edge between them has zero length */
+  EXPECT_EDIT(ed, ed.set_position(v[1], pt<C>(ps[0])), EditCode::DegenerateLoop);
+  UT_CHECK(ed.report().kind == ident::ElemKind::Face && ed.report().index == f.i);
+  UT_CHECK(h(fx.k) == h0);
+  /* a moved neighbour that stays off the corner is fine */
+  EXPECT_EDIT(ed, ed.set_position(v[1], pt<C>({10, 0, 0})), EditCode::Ok);
+  UT_CHECK(fx.valid());
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(h(fx.k) == h0);
+
+  /* make_face over a loop whose consecutive corners coincide: classify_face
+   * refuses it the way the builder does */
+  VertRef w[4];
+  const I3 qs[4] = {{20, 0, 0}, {20, 0, 0}, {24, 0, 4}, {20, 0, 4}};
+  for (int i = 0; i < 4; i++) {
+    EXPECT_EDIT(ed, ed.make_vertex(pt<C>(qs[i]), test::pid(2100 + i), &w[i]), EditCode::Ok);
+  }
+  bool wired = true;
+  for (int i = 0; i < 4; i++) {
+    wired = wired && ed.make_edge(w[i], w[(i + 1) % 4]) == EditCode::Ok;
+  }
+  UT_CHECK(wired);
+  if (wired) {
+    const PersistentId h1 = h(fx.k);
+    EXPECT_EDIT(ed, ed.make_face(w, sz, test::pid(3100)), EditCode::DegenerateLoop);
+    UT_CHECK(h(fx.k) == h1);
+  }
+  /* classify_face itself: the zero-length edge comes first, before
+   * planarity, even when the face would otherwise pass */
+  {
+    const geom::Point<C> q[4] = {pt<C>(qs[0]), pt<C>(qs[1]), pt<C>(qs[2]), pt<C>(qs[3])};
+    const uint32_t off[2] = {0, 4};
+    const geom::PolyView<C> view{std::span<const geom::Point<C>>(q, 4), std::span<const uint32_t>(off, 2)};
+    UT_CHECK(loop_has_zero_length_edge<C>(view));
+    int8_t axis = -1;
+    litestl::util::Vector<geom::Triangle> tris;
+    UT_CHECK(classify_face<C>(view, true, axis, tris) == FaceGeom::DegenerateLoop);
+    /* equal positions that aren't consecutive pass the rule */
+    const geom::Point<C> r[4] = {pt<C>({0, 0, 0}), pt<C>({4, 0, 0}), pt<C>({0, 0, 0}), pt<C>({0, 0, 4})};
+    const geom::PolyView<C> touch{std::span<const geom::Point<C>>(r, 4), std::span<const uint32_t>(off, 2)};
+    UT_CHECK(!loop_has_zero_length_edge<C>(touch));
+    /* a loop of one point (a closed edge) has no pair */
+    const uint32_t off1[2] = {0, 1};
+    const geom::PolyView<C> one{std::span<const geom::Point<C>>(q, 1), std::span<const uint32_t>(off1, 2)};
+    UT_CHECK(!loop_has_zero_length_edge<C>(one));
+  }
+}
+
 /* ---- make_face over wires, kill_face ---- */
 template <geom::CoordType C> void test_make_kill_face()
 {
@@ -383,6 +455,12 @@ template <geom::CoordType C> void test_projected()
   };
   /* the roof corners: (0,0,300) (500,0,300) (500,500,304) (0,500,300) */
   const VertRef q000 = vert_at({0, 0, 300}), q110 = vert_at({500, 500, 304}), q100 = vert_at({500, 0, 300});
+  /* a roof corner moved onto its neighbour: a zero-length edge in the
+   * projected roof (and a wall), DegenerateLoop before the walls' planarity
+   * (plan 2026-12-02-uv-generation §15 item 5) */
+  EXPECT_EDIT(ed, ed.set_position(q100, gpt<C>({0, 0, 300})), EditCode::DegenerateLoop);
+  UT_CHECK(ed.report().kind == ident::ElemKind::Face);
+  UT_CHECK(content_hash(k) == h0);
   /* a diagonal split leaves two planar triangles: both drop the axis */
   FaceRef other;
   EXPECT_EDIT(ed, ed.split_face(roof, q000, q110, &other), EditCode::Ok);
@@ -481,6 +559,8 @@ int main()
   test_propagation<double>();
   test_make_kill_face<double>();
   test_make_kill_face<geom::Lattice>();
+  test_zero_length_edge<double>();
+  test_zero_length_edge<geom::Lattice>();
   test_ids<double>();
   test_ids<geom::Lattice>();
   test_projected<double>();

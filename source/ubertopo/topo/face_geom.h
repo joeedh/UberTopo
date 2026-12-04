@@ -13,6 +13,13 @@
  * asks geom/cdt and not FaceTess. Along the stored axis both make the same
  * triangles, so the builder may use the returned ones as the face's T(f).
  *
+ * Before those rules, a loop with two consecutive corners at one position
+ * (exactly equal coordinates) is a DegenerateLoop: the edge between them has
+ * zero length, so no radial order can be formed about it. The builder and
+ * the editor share this rule (plan 2026-12-02-uv-generation §15 item 5).
+ * There is no tolerance, and equal positions that aren't consecutive (a loop
+ * touching itself) pass it.
+ *
  * The first failing rule decides the code, in the order above. */
 
 #include <cstdint>
@@ -24,6 +31,23 @@
 namespace ubertopo::topo {
 
 enum class FaceGeom : uint8_t { Ok, DegenerateLoop, NonPlanarFace, NotProjectable, HoleOrientation };
+
+/** True if some loop of @p view has two consecutive points at one position
+ * (lex_compare = 0), so the edge between them has zero length. A loop of one
+ * point (a closed edge) has no such pair. */
+template <geom::CoordType C> bool loop_has_zero_length_edge(const geom::PolyView<C> &view)
+{
+  for (uint32_t l = 0; l < view.loop_count(); l++) {
+    const auto pts = view.loop(l);
+    const size_t m = pts.size();
+    for (size_t j = 0; m > 1 && j < m; j++) {
+      if (geom::lex_compare<C>(pts[j], pts[(j + 1) % m]) == 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 /** The base triple of @p view's points, which spans their plane if they have
  * one: pts[0], the first point distinct from it, the first point off their
@@ -107,6 +131,9 @@ FaceGeom classify_face(const geom::PolyView<C> &verts,
                        litestl::util::Vector<geom::Triangle> &tris)
 {
   axis_out = -1;
+  if (loop_has_zero_length_edge<C>(verts)) {
+    return FaceGeom::DegenerateLoop;
+  }
   bool degenerate = false;
   const bool planar = face_planar_rule<C>(verts, skel, &degenerate);
   if (degenerate) {

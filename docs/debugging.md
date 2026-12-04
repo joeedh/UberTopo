@@ -1350,8 +1350,9 @@ Entry format:
   - First (W6): the reader (`tests/support/blend_mesh.h`) dropped faces with two corners at
     one position.
   - Now (owner decision, 2026-12-03): the builder checks each loop for two consecutive
-    corners at one position (distinct vertices, exactly equal coordinates) before
-    `classify_face`, and reports the face as `DegenerateLoop`, keyed by the face. The
+    corners at one position (distinct vertices, exactly equal coordinates) and reports
+    the face as `DegenerateLoop`, keyed by the face. Since W8b the check is
+    `classify_face`'s first rule, shared with the editor. The
     reader keeps such faces, and `build_blend_complex` drops them through the builder's
     report. It drops only on codes for which `build_code_keys_face` is true; any other
     error ends the build, so an edge row is never read as a polygon index.
@@ -1539,3 +1540,20 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Symptom:** a test that saves a library and loads it into a fresh `Rig` gets `loadLibrary: the library already has records`.
 - **Cause:** a load needs a library with no records, and the test `Rig` (`tests/dcc/dcc_rig.h`) makes two complex blocks in its constructor.
 - **Fix / technique:** load into a second `cd::Library` on the same runtime (`Loaded` in `test_dcc_serialize.cc`).
+
+## Moving a vertex onto its neighbour reports NonPlanarFace or NotProjectable
+
+- **Symptom:** before W8b, `Editor::set_position` moving a roof corner onto the next
+  corner of its loop failed with `NonPlanarFace` (on a wall, index 5 in
+  `test_projected`), and on a projected face alone it would fail with `NotProjectable`.
+  Neither names the real problem: the move makes a zero-length edge.
+- **Cause:** `set_position` checked planar faces' planarity first, then re-sorted the
+  radial cycles. A zero-length edge has no half-plane, so `radial_order` fails and the
+  editor reports `DegenerateLoop`, or `NotProjectable` when the failing face is
+  projected. Which error came out depended on which face and check came first.
+- **Fix / technique:** `classify_face` (`topo/face_geom.h`) now refuses two consecutive
+  corners at one position as `DegenerateLoop` before its other rules
+  (`loop_has_zero_length_edge`), and `set_position` runs the same check over every face
+  at the vertex before anything else. The builder, `make_face` and moves agree (plan
+  §15 item 5). To find such a case, print the face's loop positions: two neighbours
+  are identical.

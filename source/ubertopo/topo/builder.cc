@@ -359,23 +359,13 @@ template <geom::CoordType C> bool Builder<C>::build(Complex<C> &out, BuildReport
                                                        : BuildCode::VertexSharedBetweenLoops);
         }
       }
-      /* two consecutive corners of a loop at one position (distinct
-       * vertices): the edge between them has zero length, so no radial
-       * order can be formed about it (step 5) */
-      for (uint32_t l = l0; l < l1 && err < 0; l++) {
-        const uint32_t b = l_vert0[l], m = l_vert0[l + 1] - b;
-        for (uint32_t j = 0; j < m; j++) {
-          if (geom::lex_compare<C>(vpos(lv[b + j]), vpos(lv[b + (j + 1) % m])) == 0) {
-            fail(BuildCode::DegenerateLoop);
-            break;
-          }
-        }
-      }
       if (err >= 0) {
         f_err[f] = err;
         continue;
       }
-      /* geometry: planarity, non-degenerate loops, hole orientation */
+      /* geometry: two consecutive corners at one position (distinct
+       * vertices, so a zero-length edge, about which no radial order can be
+       * formed in step 5), planarity, non-degenerate loops, hole orientation */
       pts.clear();
       off.clear();
       off.append(0);
