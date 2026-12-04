@@ -30,7 +30,8 @@ bool all_none(const attr::Column<LegacyGeomRef> &c)
 
 } // namespace
 
-template <geom::CoordType C> bool read_legacy(Complex<C> &k, litestl::io::ByteReader &r, uint32_t format, const char **err)
+template <geom::CoordType C>
+bool read_legacy(Complex<C> &k, litestl::io::ByteReader &r, uint32_t format, const ReadOptions &opts, const char **err)
 {
   auto fail = [&](const char *m) {
     if (err) {
@@ -61,7 +62,7 @@ template <geom::CoordType C> bool read_legacy(Complex<C> &k, litestl::io::ByteRe
   auto &lf = lgs.faces;
   auto &lg = lgs.global;
   const char *gerr = nullptr;
-  if (!read_legacy_groups(s, lgs, r, &gerr)) {
+  if (!read_legacy_groups(s, lgs, r, &gerr, opts.limits)) {
     return fail(gerr ? gerr : "group read failed");
   }
   if (s.faces.sides().size() != 2 * lf.size() || lg.size() != 1) {
@@ -72,7 +73,7 @@ template <geom::CoordType C> bool read_legacy(Complex<C> &k, litestl::io::ByteRe
     ident::PersistentId want;
     want.lo = r.u64();
     want.hi = r.u64();
-    if (r.failed() || !(want == legacy_content_hash(s, lgs))) {
+    if (r.failed() || (opts.verify_hash && !(want == legacy_content_hash(s, lgs)))) {
       return fail("content hash mismatch");
     }
   }
@@ -90,23 +91,17 @@ template <geom::CoordType C> bool read_legacy(Complex<C> &k, litestl::io::ByteRe
   {
     return fail(gerr ? gerr : "legacy migration failed");
   }
-  rebuild_allocators(s);
-  k = std::move(s);
-  if (frozen) {
-    build_caches(k);
-    k.frozen_stamp = k.version();
-    k.frozen_geom_version = k.geom.version();
-  }
-  return true;
+  return finish_read(k, std::move(s), frozen, opts, err);
 }
 
 template <geom::CoordType C>
-bool read_legacy_groups(Complex<C> &s, LegacyGroups &lg, litestl::io::ByteReader &r, const char **err)
+bool read_legacy_groups(
+    Complex<C> &s, LegacyGroups &lg, litestl::io::ByteReader &r, const char **err, const attr::ReadLimits &lim)
 {
-  return s.verts.group().read(r, {}, err) && lg.edges.group().read(r, {}, err) &&
-         lg.coedges.group().read(r, {}, err) && s.loops.group().read(r, {}, err) &&
-         lg.faces.group().read(r, {}, err) && s.faces.sides().group().read(r, {}, err) &&
-         s.shells.group().read(r, {}, err) && s.regions.group().read(r, {}, err) && lg.global.group().read(r, {}, err);
+  return s.verts.group().read(r, lim, err) && lg.edges.group().read(r, lim, err) &&
+         lg.coedges.group().read(r, lim, err) && s.loops.group().read(r, lim, err) &&
+         lg.faces.group().read(r, lim, err) && s.faces.sides().group().read(r, lim, err) &&
+         s.shells.group().read(r, lim, err) && s.regions.group().read(r, lim, err) && lg.global.group().read(r, lim, err);
 }
 
 template <geom::CoordType C> void write_legacy_groups(const Complex<C> &s, const LegacyGroups &lg, litestl::io::ByteWriter &w)
@@ -135,7 +130,8 @@ template <geom::CoordType C> ident::PersistentId legacy_content_hash(const Compl
 }
 
 #define UT_LEGACY_INST(C)                                                                                    \
-  template bool read_legacy_groups<C>(Complex<C> &, LegacyGroups &, litestl::io::ByteReader &, const char **); \
+  template bool read_legacy_groups<C>(Complex<C> &, LegacyGroups &, litestl::io::ByteReader &, const char **,  \
+                                      const attr::ReadLimits &);                                                 \
   template void write_legacy_groups<C>(const Complex<C> &, const LegacyGroups &, litestl::io::ByteWriter &);    \
   template ident::PersistentId legacy_content_hash<C>(const Complex<C> &, const LegacyGroups &);
 UT_LEGACY_INST(double)
@@ -143,8 +139,8 @@ UT_LEGACY_INST(float)
 UT_LEGACY_INST(geom::Lattice)
 #undef UT_LEGACY_INST
 
-template bool read_legacy<double>(Complex<double> &, litestl::io::ByteReader &, uint32_t, const char **);
-template bool read_legacy<float>(Complex<float> &, litestl::io::ByteReader &, uint32_t, const char **);
-template bool read_legacy<geom::Lattice>(Complex<geom::Lattice> &, litestl::io::ByteReader &, uint32_t, const char **);
+template bool read_legacy<double>(Complex<double> &, litestl::io::ByteReader &, uint32_t, const ReadOptions &, const char **);
+template bool read_legacy<float>(Complex<float> &, litestl::io::ByteReader &, uint32_t, const ReadOptions &, const char **);
+template bool read_legacy<geom::Lattice>(Complex<geom::Lattice> &, litestl::io::ByteReader &, uint32_t, const ReadOptions &, const char **);
 
 } // namespace ubertopo::topo::detail

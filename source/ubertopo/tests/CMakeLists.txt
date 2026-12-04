@@ -220,6 +220,7 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_spatial.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_pick.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_region.cc ubertopo_dcc)
+  ut_test(dcc/test_dcc_serialize.cc ubertopo_dcc ubertopo_uv)
   # Compile-fail tests (plan 2026-11-30-datapath-undo D8): host code can't get a
   # mutable complex or editor from a ComplexBlock. Each snippet is an object
   # library left out of the default build; its test builds it and expects the

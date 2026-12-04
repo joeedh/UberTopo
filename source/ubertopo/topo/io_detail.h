@@ -6,6 +6,9 @@
 #include <cstdint>
 
 #include "ubertopo/topo/complex.h"
+#include "ubertopo/topo/freeze.h"
+#include "ubertopo/topo/io.h"
+#include "ubertopo/topo/validate.h"
 
 namespace ubertopo::topo::detail {
 
@@ -128,13 +131,49 @@ struct LegacyGroups {
 /** The nine groups in stream order: the unchanged ones into s, the changed
  * ones into lg. */
 template <geom::CoordType C>
-bool read_legacy_groups(Complex<C> &s, LegacyGroups &lg, litestl::io::ByteReader &r, const char **err);
+bool read_legacy_groups(
+    Complex<C> &s, LegacyGroups &lg, litestl::io::ByteReader &r, const char **err, const attr::ReadLimits &lim = {});
 template <geom::CoordType C> void write_legacy_groups(const Complex<C> &s, const LegacyGroups &lg, litestl::io::ByteWriter &w);
 /** The format-1/2 content hash (s supplies the header terms and floors). */
 template <geom::CoordType C> ident::PersistentId legacy_content_hash(const Complex<C> &s, const LegacyGroups &lg);
 
 /** Formats 1 and 2: the stream after magic, format and coordinate key. */
 template <geom::CoordType C>
-bool read_legacy(Complex<C> &k, litestl::io::ByteReader &r, uint32_t format, const char **err);
+bool read_legacy(Complex<C> &k, litestl::io::ByteReader &r, uint32_t format, const ReadOptions &opts, const char **err);
+
+/** The end of every read: allocators from ".live", the optional combinatorial
+ * validation (on the staged complex, before anything uses or freezes it),
+ * then the move into @p k and the freeze caches. @p k is untouched on a
+ * failure. */
+template <geom::CoordType C>
+bool finish_read(Complex<C> &k, Complex<C> &&s, bool frozen, const ReadOptions &opts, const char **err)
+{
+  rebuild_allocators(s);
+  if (opts.validate) {
+    /* freeze() refuses dirty regions, and the validator checks shells only
+     * when regions are current: a stream that says both would reach
+     * build_caches with unchecked shell links */
+    if (frozen && s.regions_dirty) {
+      if (err) {
+        *err = "a frozen complex with dirty regions";
+      }
+      return false;
+    }
+    const ValidationReport rep = validate(s, ValidateLevel::Combinatorial);
+    if (!rep.ok()) {
+      if (err) {
+        *err = "the complex's topology does not validate";
+      }
+      return false;
+    }
+  }
+  k = std::move(s);
+  if (frozen) {
+    build_caches(k);
+    k.frozen_stamp = k.version();
+    k.frozen_geom_version = k.geom.version();
+  }
+  return true;
+}
 
 } // namespace ubertopo::topo::detail

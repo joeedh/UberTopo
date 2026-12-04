@@ -138,14 +138,27 @@ template <geom::CoordType C> ident::PersistentId topology_hash(const Complex<C> 
 
 template <geom::CoordType C> void write(const Complex<C> &k, litestl::io::ByteWriter &w)
 {
+  const char *err = nullptr;
+  if (!try_write(k, w, &err)) {
+    fprintf(stderr, "topo::write: %s\n", err ? err : "?");
+    abort();
+  }
+}
+
+template <geom::CoordType C> bool try_write(const Complex<C> &k, litestl::io::ByteWriter &w, const char **err)
+{
+  auto fail = [&](const char *m) {
+    if (err) {
+      *err = m;
+    }
+    return false;
+  };
   /* from a canonicalised copy (07 §13): copy-on-write, so k is untouched */
   Complex<C> c = k;
   {
     const GeomMutRoots<C> roots(c);
-    const char *err = nullptr;
-    if (!c.geom.canonicalize(roots.roots(), nullptr, &err)) {
-      fprintf(stderr, "topo::write: the geometry store does not validate: %s\n", err ? err : "?");
-      abort();
+    if (!c.geom.canonicalize(roots.roots(), nullptr, nullptr)) {
+      return fail("the geometry store does not validate");
     }
   }
   w.u32(kComplexMagic);
@@ -164,8 +177,7 @@ template <geom::CoordType C> void write(const Complex<C> &k, litestl::io::ByteWr
   {
     const GeomRoots<C> roots(c);
     if (!c.geom.write(w, roots.roots())) {
-      fprintf(stderr, "topo::write: the geometry store is not canonical after canonicalize\n");
-      abort();
+      return fail("the geometry store is not canonical after canonicalize");
     }
   }
   c.verts.group().write(w);
@@ -180,10 +192,20 @@ template <geom::CoordType C> void write(const Complex<C> &k, litestl::io::ByteWr
   const ident::PersistentId h = content_hash(c);
   w.u64(h.lo);
   w.u64(h.hi);
+  return true;
 }
 
 template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r, const char **err)
 {
+  return read(k, r, ReadOptions{}, err);
+}
+
+template <geom::CoordType C>
+bool read(Complex<C> &k, litestl::io::ByteReader &r, const ReadOptions &options, const char **err)
+{
+  ReadOptions opts = options;
+  opts.limits.verify_hash = opts.limits.verify_hash && opts.verify_hash;
+  opts.pool.verify_hash = opts.pool.verify_hash && opts.verify_hash;
   auto fail = [&](const char *m) {
     if (err) {
       *err = m;
@@ -202,7 +224,7 @@ template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r
     return fail("coordinate type mismatch");
   }
   if (format < 3) {
-    return read_legacy(k, r, format, err);
+    return read_legacy(k, r, format, opts, err);
   }
   /* the strict owner sequence (plan P4a §4.3) */
   Complex<C> s;
@@ -221,7 +243,7 @@ template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r
     return fail("truncated header");
   }
   const char *gerr = nullptr;
-  if (!s.geom.read(r, {}, &gerr)) {
+  if (!s.geom.read(r, opts.pool, &gerr)) {
     return fail(gerr ? gerr : "geometry store read failed");
   }
   /* formats 3 and 4: older edge and global groups, migrated below (format
@@ -232,11 +254,12 @@ template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r
   const bool older = format <= 4;
   attr::AttrGroup &global = format == 3 ? g3.group() : format == 4 ? g4.group() : s.global.group();
   attr::AttrGroup &edges = older ? e4.group() : s.edges.group();
-  if (!s.verts.group().read(r, {}, &gerr) || !edges.read(r, {}, &gerr) ||
-      !s.coedges.group().read(r, {}, &gerr) || !s.loops.group().read(r, {}, &gerr) ||
-      !s.faces.group().read(r, {}, &gerr) || !s.faces.sides().group().read(r, {}, &gerr) ||
-      !s.shells.group().read(r, {}, &gerr) || !s.regions.group().read(r, {}, &gerr) ||
-      !global.read(r, {}, &gerr))
+  const attr::ReadLimits &lim = opts.limits;
+  if (!s.verts.group().read(r, lim, &gerr) || !edges.read(r, lim, &gerr) ||
+      !s.coedges.group().read(r, lim, &gerr) || !s.loops.group().read(r, lim, &gerr) ||
+      !s.faces.group().read(r, lim, &gerr) || !s.faces.sides().group().read(r, lim, &gerr) ||
+      !s.shells.group().read(r, lim, &gerr) || !s.regions.group().read(r, lim, &gerr) ||
+      !global.read(r, lim, &gerr))
   {
     return fail(gerr ? gerr : "group read failed");
   }
@@ -271,7 +294,7 @@ template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r
   if (older) {
     ident::PersistentId want;
     if (r.failed() || !older_content_hash(s, edges, global, format == 3 ? kFormat3Pools : kFormat4Pools, want) ||
-        !(h == want))
+        (opts.verify_hash && !(h == want)))
     {
       return fail("content hash mismatch");
     }
@@ -280,21 +303,16 @@ template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r
       return fail(gerr ? gerr : "global migration failed");
     }
   }
-  else if (r.failed() || !(h == content_hash(s))) {
+  else if (r.failed() || (opts.verify_hash && !(h == content_hash(s)))) {
     return fail("content hash mismatch");
   }
-  rebuild_allocators(s);
-  k = std::move(s);
-  if (frozen) {
-    build_caches(k);
-    k.frozen_stamp = k.version();
-    k.frozen_geom_version = k.geom.version();
-  }
-  return true;
+  return finish_read(k, std::move(s), frozen, opts, err);
 }
 
 #define UT_IO_INST(C)                                                                              \
   template void write<C>(const Complex<C> &, litestl::io::ByteWriter &);                          \
+  template bool try_write<C>(const Complex<C> &, litestl::io::ByteWriter &, const char **);       \
+  template bool read<C>(Complex<C> &, litestl::io::ByteReader &, const ReadOptions &, const char **); \
   template bool read<C>(Complex<C> &, litestl::io::ByteReader &, const char **);                  \
   template ident::PersistentId content_hash<C>(const Complex<C> &);                               \
   template ident::PersistentId topology_hash<C>(const Complex<C> &);

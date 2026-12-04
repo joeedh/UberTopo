@@ -1,6 +1,7 @@
 # Plan: saving and loading complexes (`serialize` / `deserialize`)
 
-- **Status:** v2, after one fresh-context review (§6). Not yet implemented.
+- **Status:** v2, after one fresh-context review (§6). **S1 implemented** (§6, "Implementation of S1");
+  S2 (the litestl read budget) not started.
 - **Why now:** coredcc's save refuses a block type that neither serializes nor says it is Transient
   (`docs/embedding.md`, "Files"), and `ubertopo.Complex` does neither. So no document with geometry can be
   saved, which blocks forgedcc's milestone 1 ("saves it"). The owner chose `serialize` over a Transient
@@ -213,3 +214,44 @@ taken into v2:
 - **Low:** 11 the frozen byte is unhashed (noted, harmless after validation); 12 peak memory has more
   copies (measured); 13 citations fixed; 14 `PoolReadLimits` passed deliberately; 15 the worktree's
   submodule initialised.
+
+### Implementation of S1 (2026-12-03)
+
+- **Code:**
+  - `topo/io.h`: `ReadOptions` (`limits`, `pool`, `verify_hash`, `validate`), `try_write`, and a `read`
+    overload taking options. The old `read` is `read(k, r, ReadOptions{})`, so its callers don't change.
+  - `topo/io.cc`, `io_legacy.cc`: the options reach every group read and the store read, and switch off the
+    complex's hash check and the legacy one; `write` calls `try_write` and aborts as before.
+  - `topo/io_detail.h`: `finish_read`, the shared end of every read. It runs the allocators, then (with
+    `validate`) refuses a frozen complex with dirty regions and runs `validate(Combinatorial)`, then moves the
+    complex in and builds the freeze caches.
+  - `dcc/complex_block.h`: `serialize`, `deserialize`, `read_options()`, the bindings, `storage = Payload`,
+    `payloadVersion = kComplexFormat`.
+- **Departures from v2:**
+  - **No `finished()` check.** The pinned coredcc (`UBERTOPO_COREDCC_TAG`) has no `BlockReader::finished`;
+    its `readPayload` already refuses a provider that read past a failure or stopped short of the end. The
+    `at_end()` check on the blob stays.
+  - **A frozen complex with dirty regions is refused** (with `validate`). The fuzz found it: the validator
+    checks shells only when regions are current, and `freeze()` never makes such a complex, so a stream that
+    says both is crafted or damaged.
+  - **Active attributes not tested:** the pinned coredcc predates them. The test waits for a tag bump.
+  - **No `try_write` test with a broken store:** the mutation that swaps `try_write`'s result is caught by
+    the round trip, and a store that fails to canonicalize can't be made through the editor.
+  - **Bench in `bench_dcc_spatial`**, not a new `bench_dcc_io`: it already builds the road.
+- **Tests:** `test_dcc_serialize`, 8 tests; Release and MSVC ASan (`build/ser-asan`) both clean. All 100
+  non-long tests pass.
+  - Damaged payloads with hashes on: every truncation and the grown blob refused; of 4 000 flips and spans,
+    1 loaded, valid.
+  - Hashes off through every layer: of 4 000 damaged streams, 820 loaded (all valid: damage in values the
+    validator can't judge), 257 were refused by validation alone, the rest by the readers.
+  - Crafted, hash-valid: a duplicate id, an edge to a vertex row past every row, a frozen complex with dirty
+    regions: all refused; a column over the element limit refused.
+  - LoadLimits: the least `maxBytes` that loads a small document is 58 600 against coredcc's estimate of
+    38 455 and a 6 299-byte blob, so the charge counts.
+- **Mutation check:** 8 mutants, all caught: the busy check, the `at_end` check, validation off, the charge,
+  limits not threaded through `topo::read`, the complex hash ignoring the switch, the frozen+dirty check, and
+  `try_write`'s result. The charge and the frozen+dirty check survived at first; the load-limits test now
+  searches for the least limit that loads, and a crafted frozen+dirty stream was added.
+- **Bench** (daylit road, Release): payload 2.25 MB (the complex 5.37 MB in memory); `serialize` 9.5 ms;
+  `deserialize` 28.7 ms; `topo::read` 23.3 ms, 29.4 ms with validation; `saveLibrary` 134 ms for a 0.69 MB
+  file; `loadLibrary` 37 ms.

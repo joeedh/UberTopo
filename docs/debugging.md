@@ -156,7 +156,6 @@ Entry format:
   face interior is to the left of every coedge. To check a hand-written loop, compute
   its shoelace sum in the face's own (u, w) coordinates.
 
-
 ## Crash in `build_regions()` after freeing elements
 - **Symptom:** a segfault in `build_regions()`, at the union-find `find`, on a complex from which a fence had been freed. Under ASan it showed up as a wild index into the face-side array.
 - **Causes**, both in a test helper:
@@ -1528,3 +1527,15 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Fix / technique:** use a factorization; for very large charts, a better ordering
   and a supernodal factor (plan OI-UV-10). Measure a solution against a direct one, not
   only by its residual.
+
+## A damaged complex stream crashes in build_caches when read without validation
+
+- **Symptom:** a fuzz of `topo::read` with hashes off crashed (heap-buffer-overflow, then an access violation) in `build_caches` (`freeze.cc`), walking shells or counting edges per vertex.
+- **Cause:** `topo::read` trusts its input past the hashes: a frozen stream builds the freeze caches over links nothing has checked. With hashes off, damaged links get that far. Separately, the validator checks shells only when regions are current, so a stream that is frozen with dirty regions (which `freeze()` never makes) reaches `build_caches` with unchecked shells even when validating.
+- **Fix / technique:** read untrusted bytes with `ReadOptions::validate` (`deserialize` does), which validates before the caches and refuses frozen with dirty regions. Never read a damaged stream with validation off, not even in a test; count validation refusals from the error message instead. Locate such crashes with the MSVC ASan build (`-DUT_SANITIZE=address` with `cl`), run through `configureEnv.mjs` with a Windows path to the exe.
+
+## loadLibrary fails with "the library already has records" in a dcc test
+
+- **Symptom:** a test that saves a library and loads it into a fresh `Rig` gets `loadLibrary: the library already has records`.
+- **Cause:** a load needs a library with no records, and the test `Rig` (`tests/dcc/dcc_rig.h`) makes two complex blocks in its constructor.
+- **Fix / technique:** load into a second `cd::Library` on the same runtime (`Loaded` in `test_dcc_serialize.cc`).

@@ -9,6 +9,8 @@
 #include "dcc_test_access.h"
 
 #include "coredcc/draw/view.h"
+#include "coredcc/lib/io/library_io.h"
+#include "coredcc/lib/io/load.h"
 #include "coredcc/scene/pick.h"
 
 #include <algorithm>
@@ -340,6 +342,77 @@ int main()
       fprintf(stderr, "culling changed a region's answer\n");
       return 1;
     }
+  }
+
+  /* saving and loading (plan 2026-12-03-complex-serialize §3): the payload,
+   * serialize and deserialize with and without validation, and a whole
+   * saveLibrary / loadLibrary */
+  {
+    constexpr int kIo = 5;
+    cd::Result<cd::BlockPayload> p = cd::writePayload(lib, *h);
+    if (!p.ok()) {
+      fprintf(stderr, "writePayload: %s\n", p.status().message());
+      return 1;
+    }
+    printf("payload: %.2f MB; the complex in memory: %.2f MB\n", double(p->bytes.size()) / 1e6,
+           double(dcc::complex_bytes(b.complex())) / 1e6);
+    clk.lap();
+    for (int i = 0; i < kIo; i++) {
+      (void)cd::writePayload(lib, *h);
+    }
+    printf("serialize: %.1f ms\n", 1e3 * clk.lap() / kIo);
+    double t_load = 0;
+    for (int i = 0; i < kIo; i++) {
+      cd::Result<cd::BlockHandle> e = lib.create(dcc::complex_type<C>(), "loaded", nullptr);
+      clk.lap();
+      const cd::Status s = cd::readPayload(lib, *e, *p);
+      t_load += clk.lap();
+      if (!s.ok()) {
+        fprintf(stderr, "readPayload: %s\n", s.message());
+        return 1;
+      }
+    }
+    printf("deserialize (with validation): %.1f ms\n", 1e3 * t_load / kIo);
+    {
+      const std::span<const uint8_t> stream(p->bytes.data() + 4, p->bytes.size() - 4);
+      topo::ReadOptions o = dcc::ComplexProvider<C>::read_options();
+      double t[2] = {0, 0};
+      for (int v = 0; v < 2; v++) {
+        o.validate = v == 1;
+        for (int i = 0; i < kIo; i++) {
+          topo::Complex<C> k;
+          litestl::io::ByteReader r(stream.data(), stream.size());
+          clk.lap();
+          if (!topo::read(k, r, o)) {
+            fprintf(stderr, "topo::read failed\n");
+            return 1;
+          }
+          t[v] += clk.lap();
+        }
+      }
+      printf("topo::read: %.1f ms; with validation %.1f ms\n", 1e3 * t[0] / kIo, 1e3 * t[1] / kIo);
+    }
+    cd::Library one(&rt);
+    cd::Result<cd::BlockHandle> h1 = dcc::create_complex_block<C>(one, "road", topo::Complex<C>(b.complex()));
+    one.setFlag(*h1, cd::BlockFlags::FakeUser, true);
+    clk.lap();
+    cd::Result<litestl::util::Vector<uint8_t>> file = cd::saveLibrary(one);
+    const double t_save = clk.lap();
+    if (!file.ok()) {
+      fprintf(stderr, "saveLibrary: %s\n", file.status().message());
+      return 1;
+    }
+    cd::Library two(&rt);
+    clk.lap();
+    cd::Result<cd::LoadReport> lr =
+        cd::detail::loadLibrary(two, std::span<const uint8_t>(file->data(), file->size()), {});
+    const double t_loadlib = clk.lap();
+    if (!lr.ok() || lr->missingType != 0) {
+      fprintf(stderr, "loadLibrary failed\n");
+      return 1;
+    }
+    printf("saveLibrary: %.1f ms (%.2f MB file); loadLibrary: %.1f ms\n", 1e3 * t_save, double(file->size()) / 1e6,
+           1e3 * t_loadlib);
   }
   return 0;
 }

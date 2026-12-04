@@ -46,15 +46,38 @@ inline constexpr uint32_t kFormat3Pools = 6;
 inline constexpr uint32_t kFormat4Pools = 9;
 inline constexpr uint32_t kComplexFormatMin = 1;
 
+/** How read() treats its input. The defaults are read()'s behaviour before
+ * these options existed; a reader of untrusted bytes (a document's payload,
+ * plan 2026-12-03-complex-serialize §2.2) sets limits and `validate`. */
+struct ReadOptions {
+  /** Every attribute group's read. */
+  attr::ReadLimits limits;
+  /** The geometry store's read. */
+  attr::PoolReadLimits pool;
+  /** Tests only: false skips every hash check (the store's, each group's and
+   * the complex's), so fuzzers reach what lies behind them. */
+  bool verify_hash = true;
+  /** Validate the combinatorial layer before the complex is used or frozen:
+   * a hash proves integrity, not that UberTopo wrote the stream. */
+  bool validate = false;
+};
+
 template <geom::CoordType C> void write(const Complex<C> &k, litestl::io::ByteWriter &w);
+/** write(), but false with a message where write() aborts: a geometry store
+ * that doesn't canonicalize. @p w may hold part of a stream then. */
+template <geom::CoordType C> bool try_write(const Complex<C> &k, litestl::io::ByteWriter &w, const char **err = nullptr);
 template <geom::CoordType C> bool read(Complex<C> &k, litestl::io::ByteReader &r, const char **err = nullptr);
+template <geom::CoordType C>
+bool read(Complex<C> &k, litestl::io::ByteReader &r, const ReadOptions &opts, const char **err = nullptr);
 
 template <geom::CoordType C> ident::PersistentId content_hash(const Complex<C> &k);
 template <geom::CoordType C> ident::PersistentId topology_hash(const Complex<C> &k);
 
 #define UT_IO_EXTERN(C)                                                                            \
   extern template void write<C>(const Complex<C> &, litestl::io::ByteWriter &);                   \
+  extern template bool try_write<C>(const Complex<C> &, litestl::io::ByteWriter &, const char **); \
   extern template bool read<C>(Complex<C> &, litestl::io::ByteReader &, const char **);           \
+  extern template bool read<C>(Complex<C> &, litestl::io::ByteReader &, const ReadOptions &, const char **); \
   extern template ident::PersistentId content_hash<C>(const Complex<C> &);                        \
   extern template ident::PersistentId topology_hash<C>(const Complex<C> &);
 UT_IO_EXTERN(double)

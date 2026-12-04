@@ -11,13 +11,15 @@
  *   command releases its transactions in any block state, and a command that
  *   outlives the block finds nothing to release (OQ-7).
  * - ComplexProvider<C> is the BlockProvider: data, forEachRef (a complex holds
- *   no RefCells), destroy, byteSize and duplicate.
+ *   no RefCells), destroy, byteSize, duplicate, and serialize / deserialize
+ *   through the complex's own stream (plan 2026-12-03-complex-serialize).
  * - SpatialCache<C> is what the block's Spatial answers from (complex_spatial.h;
  *   plan 2026-12-01-complex-spatial).
  */
 
 #include "coredcc/base/iface/registry.h"
 #include "coredcc/bvh/box.h"
+#include "coredcc/lib/block_io.h"
 #include "coredcc/lib/library.h"
 #include "coredcc/lib/provider.h"
 #include "coredcc/lib/registry.h"
@@ -27,12 +29,16 @@
 #include "ubertopo/topo/edit/editor.h"
 #include "ubertopo/topo/edit/journal.h"
 #include "ubertopo/topo/face_skeleton.h"
+#include "ubertopo/topo/io.h"
+
+#include "litestl/io/bytes.h"
 
 #include "litestl/math/vector.h"
 #include "litestl/util/vector.h"
 
 #include <array>
 #include <map>
+#include <span>
 #include <memory>
 #include <string>
 #include <utility>
@@ -307,6 +313,74 @@ template <geom::CoordType C> struct ComplexProvider {
     out.setData(cb);
     return coredcc::Status();
   }
+  /** The complex's stream (topo::write) as one blob. Refused while an edit is
+   * open on the block (a drag keeps a transaction open across ticks), so a
+   * save never holds uncommitted state; the host saves again after it. */
+  coredcc::Status serialize(const coredcc::Datablock &b, coredcc::BlockWriter &out) const
+  {
+    auto *cb = static_cast<ComplexBlock<C> *>(b.clientData());
+    if (!cb) {
+      return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, "ubertopo.Complex: no data to save");
+    }
+    if (cb->cell->in_exec || cb->ed.depth() > 0) {
+      return coredcc::Status::error(coredcc::StatusCode::Busy,
+                                    (std::string("ubertopo.Complex '") + b.name().c_str() +
+                                     "': an edit is open; save after it ends")
+                                        .c_str());
+    }
+    /* the stream is at most the complex's size in memory (runs only shrink
+     * it); checked first, since litestl's ByteWriter has int sizes */
+    const uint64_t size = complex_bytes(cb->k);
+    if (size > coredcc::BytesWriter::kMaxBytes) {
+      return coredcc::Status::error(coredcc::StatusCode::OutOfRange,
+                                    (std::string("ubertopo.Complex '") + b.name().c_str() + "': " +
+                                     std::to_string(size) + " bytes is more than a payload holds (" +
+                                     std::to_string(coredcc::BytesWriter::kMaxBytes) + ")")
+                                        .c_str());
+    }
+    litestl::io::ByteWriter w;
+    const char *err = nullptr;
+    if (!topo::try_write(cb->k, w, &err)) {
+      return coredcc::Status::error(coredcc::StatusCode::Internal,
+                                    (std::string("ubertopo.Complex '") + b.name().c_str() +
+                                        "': " + (err ? err : "the complex can't be written")).c_str());
+    }
+    out.bytes().blob(std::span<const uint8_t>(w.data(), size_t(w.size())));
+    return coredcc::Status();
+  }
+  /** A new block from serialize's blob: read with limits, and validated before
+   * anything uses or freezes it (§2.2). coredcc's readPayload refuses a
+   * payload the reader failed on or didn't read to its end; bytes after the
+   * complex's stream inside the blob are checked here. */
+  coredcc::Status deserialize(const coredcc::Datablock &, coredcc::BlockReader &in)
+  {
+    const std::span<const uint8_t> blob = in.bytes().blob();
+    if (!in.charge(blob.size())) {
+      return coredcc::Status::error(coredcc::StatusCode::OutOfRange,
+                                    "ubertopo.Complex: the load's limits leave no room for the complex");
+    }
+    litestl::io::ByteReader r(blob.data(), blob.size());
+    topo::Complex<C> k;
+    const char *err = nullptr;
+    if (!topo::read(k, r, read_options(), &err) || !r.at_end()) {
+      return coredcc::Status::error(coredcc::StatusCode::InvalidArgument,
+                                    (std::string("ubertopo.Complex: ") + (err ? err : "bytes after the complex")).c_str());
+    }
+    in.setData(litestl::alloc::New<ComplexBlock<C>>("ubertopo::dcc::ComplexBlock", std::move(k)));
+    return coredcc::Status();
+  }
+  /** What deserialize reads with: limits far above any tile UberTopo makes
+   * (2^26 is coredcc's render limit for vertices), and validation. */
+  static topo::ReadOptions read_options()
+  {
+    topo::ReadOptions o;
+    o.limits.max_elements = 1u << 26;
+    o.limits.max_columns = 1u << 12;
+    o.pool.max_slots = 1u << 26;
+    o.pool.max_entry_bytes = uint64_t(1) << 28;
+    o.validate = true;
+    return o;
+  }
   static coredcc::lbt::Struct<ComplexProvider> *defineBindings()
   {
     auto *st = new coredcc::lbt::Struct<ComplexProvider>(provider_struct_name(), sizeof(ComplexProvider));
@@ -315,6 +389,8 @@ template <geom::CoordType C> struct ComplexProvider {
     BIND_STRUCT_METHOD(st, destroy, MARGS("block"));
     BIND_STRUCT_METHOD(st, byteSize, MARGS("block"));
     BIND_STRUCT_METHOD(st, duplicate, MARGS("src", "out"));
+    BIND_STRUCT_METHOD(st, serialize, MARGS("block", "out"));
+    BIND_STRUCT_METHOD(st, deserialize, MARGS("block", "in"));
     return st;
   }
   static const char *provider_struct_name();
@@ -371,6 +447,8 @@ coredcc::Status register_complex_type(coredcc::Runtime &rt,
   info.client = client;
   info.dataStruct = data_struct;
   info.setUndo = std::move(set_undo);
+  info.storage = coredcc::BlockStorage::Payload;
+  info.payloadVersion = topo::kComplexFormat;
   return rt.ext<coredcc::BlockTypeRegistry>().add(info, std::move(p).value()).status();
 }
 
