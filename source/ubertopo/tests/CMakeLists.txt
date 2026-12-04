@@ -143,6 +143,9 @@ add_executable(ut_uvlab uvlab/main.cc)
 target_link_libraries(ut_uvlab PRIVATE ut_uvlab_lib platform)
 ut_test(test_uvlab_methods.cc ut_uv_cases)
 ut_test(test_uvlab_output.cc ut_uvlab_lib)
+# W7: the Blender import, the stored results (tests/data/uv/blender) and no
+# data; Blender itself isn't needed
+ut_test(test_uvlab_blender.cc ut_uvlab_lib)
 ut_test(test_uv_json.cc util)
 # The owner's converted .blend meshes are local only (OI-UV-1): the test reads
 # UBERTOPO_BLEND_DIR and is skipped (exit 77) when it is unset.

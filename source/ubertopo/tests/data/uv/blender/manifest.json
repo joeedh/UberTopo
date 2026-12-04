@@ -1,0 +1,7029 @@
+{
+ "format": "ubertopo-uv-blender-1",
+ "note": "Made by tools/uv/blender_compare.py; regenerate with tools/uv/blender_compare.mjs (docs/uvlab.md).",
+ "blender": {
+  "version": "5.3.0",
+  "hash": "02f0899d78e3"
+ },
+ "settings": {
+  "fill_holes": false,
+  "correct_aspect": false,
+  "use_subsurf_data": false,
+  "use_original_bounds": false,
+  "margin_method": "SCALED",
+  "margin": 0.001,
+  "no_flip": false,
+  "iterations": 10,
+  "use_weights": false
+ },
+ "methods": {
+  "abf": "ANGLE_BASED",
+  "conformal": "CONFORMAL",
+  "minstretch": "MINIMUM_STRETCH"
+ },
+ "sweep": "default",
+ "cases": [
+  {
+   "key": "G1-p0",
+   "label": "G1 h=0.1",
+   "status": "ok",
+   "reason": "",
+   "file": "G1-p0.bin",
+   "hash": "c546ed3a89a30ee7",
+   "polygons": 4,
+   "corners": 16,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G1-p1",
+   "label": "G1 h=0.01",
+   "status": "ok",
+   "reason": "",
+   "file": "G1-p1.bin",
+   "hash": "8d152d22b463ab00",
+   "polygons": 4,
+   "corners": 16,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G1-p2",
+   "label": "G1 h=0.0001",
+   "status": "ok",
+   "reason": "",
+   "file": "G1-p2.bin",
+   "hash": "59a5e45f6c4f7834",
+   "polygons": 4,
+   "corners": 16,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G1-p3",
+   "label": "G1 h=1e-06",
+   "status": "ok",
+   "reason": "",
+   "file": "G1-p3.bin",
+   "hash": "690cd909d263e86a",
+   "polygons": 4,
+   "corners": 16,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G1-p4",
+   "label": "G1 h=1e-08",
+   "status": "ok",
+   "reason": "",
+   "file": "G1-p4.bin",
+   "hash": "d7ff4d343cc6acfc",
+   "polygons": 4,
+   "corners": 16,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G1-p5",
+   "label": "G1 h=1e-10",
+   "status": "ok",
+   "reason": "",
+   "file": "G1-p5.bin",
+   "hash": "a7b118fcc99e0599",
+   "polygons": 4,
+   "corners": 16,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G1-p6",
+   "label": "G1 h=1e-12",
+   "status": "ok",
+   "reason": "",
+   "file": "G1-p6.bin",
+   "hash": "b54890af328ab345",
+   "polygons": 4,
+   "corners": 16,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G2-p0",
+   "label": "G2 d=0.001",
+   "status": "ok",
+   "reason": "",
+   "file": "G2-p0.bin",
+   "hash": "d2b1167ef563effc",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G2-p1",
+   "label": "G2 d=0.0001",
+   "status": "ok",
+   "reason": "",
+   "file": "G2-p1.bin",
+   "hash": "47a4a95bcf17653c",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G2-p2",
+   "label": "G2 d=1e-06",
+   "status": "ok",
+   "reason": "",
+   "file": "G2-p2.bin",
+   "hash": "e912fe370d731470",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G2-p3",
+   "label": "G2 d=1e-08",
+   "status": "ok",
+   "reason": "",
+   "file": "G2-p3.bin",
+   "hash": "a57ac16903842e08",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G2-p4",
+   "label": "G2 d=1e-10",
+   "status": "ok",
+   "reason": "",
+   "file": "G2-p4.bin",
+   "hash": "539ed2ef5c1d6da4",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G2-p5",
+   "label": "G2 d=1e-12",
+   "status": "ok",
+   "reason": "",
+   "file": "G2-p5.bin",
+   "hash": "fedfd10e055e6c3c",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G3-p0",
+   "label": "G3 s=0.1",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "cfd38ffd7ace77ac",
+   "polygons": 3,
+   "corners": 11
+  },
+  {
+   "key": "G3-p1",
+   "label": "G3 s=0.01",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "4fea8aeb607d52c1",
+   "polygons": 3,
+   "corners": 11
+  },
+  {
+   "key": "G3-p2",
+   "label": "G3 s=0.0001",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "a9a741b1895ab819",
+   "polygons": 3,
+   "corners": 11
+  },
+  {
+   "key": "G3-p3",
+   "label": "G3 s=1e-06",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "8beb25e3c79d500f",
+   "polygons": 3,
+   "corners": 11
+  },
+  {
+   "key": "G3-p4",
+   "label": "G3 s=1e-08",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "12385cf775bc3d41",
+   "polygons": 3,
+   "corners": 11
+  },
+  {
+   "key": "G3-p5",
+   "label": "G3 s=1e-10",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "3cce762c5f81e15a",
+   "polygons": 3,
+   "corners": 11
+  },
+  {
+   "key": "G3-p6",
+   "label": "G3 s=1e-12",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "5b4d52d574e5133e",
+   "polygons": 3,
+   "corners": 11
+  },
+  {
+   "key": "G4-p0",
+   "label": "G4 eps=0.1",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "4856df092a086784",
+   "polygons": 4,
+   "corners": 16
+  },
+  {
+   "key": "G4-p1",
+   "label": "G4 eps=0.01",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "d879b80e0241e7f6",
+   "polygons": 4,
+   "corners": 16
+  },
+  {
+   "key": "G4-p2",
+   "label": "G4 eps=0.0001",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "bd8de782bae1d8ae",
+   "polygons": 4,
+   "corners": 16
+  },
+  {
+   "key": "G4-p3",
+   "label": "G4 eps=1e-06",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "e84e3ce724c09fc2",
+   "polygons": 4,
+   "corners": 16
+  },
+  {
+   "key": "G4-p4",
+   "label": "G4 eps=1e-08",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "b79518c0541486e9",
+   "polygons": 4,
+   "corners": 16
+  },
+  {
+   "key": "G4-p5",
+   "label": "G4 eps=1e-10",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "40990f777edfdd54",
+   "polygons": 4,
+   "corners": 16
+  },
+  {
+   "key": "G4-p6",
+   "label": "G4 eps=1e-12",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "0e058870af8b4730",
+   "polygons": 4,
+   "corners": 16
+  },
+  {
+   "key": "G5-p0",
+   "label": "G5 n=10",
+   "status": "ok",
+   "reason": "",
+   "file": "G5-p0.bin",
+   "hash": "082fc47db80203ab",
+   "polygons": 10,
+   "corners": 30,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 240,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 480,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G5-p1",
+   "label": "G5 n=100",
+   "status": "ok",
+   "reason": "",
+   "file": "G5-p1.bin",
+   "hash": "f7d1fbea0e5064c2",
+   "polygons": 100,
+   "corners": 300,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 2400,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 4800,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G5-p2",
+   "label": "G5 n=1000",
+   "status": "ok",
+   "reason": "",
+   "file": "G5-p2.bin",
+   "hash": "0ac22501b7fafac6",
+   "polygons": 1000,
+   "corners": 3000,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 24000,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 48000,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G5-p3",
+   "label": "G5 n=10000",
+   "status": "skipped",
+   "reason": "30000 corners over the layouts, above the stored-data limit of 16384",
+   "hash": "bd2f0edf8403cd9f",
+   "polygons": 10000,
+   "corners": 30000
+  },
+  {
+   "key": "G6-p0-s1",
+   "label": "G6 seed=1",
+   "status": "ok",
+   "reason": "",
+   "file": "G6-p0-s1.bin",
+   "hash": "a48c40668a27e730",
+   "polygons": 280,
+   "corners": 1088,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 8704,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 17408,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "G6-p0-s2",
+   "label": "G6 seed=2",
+   "status": "ok",
+   "reason": "",
+   "file": "G6-p0-s2.bin",
+   "hash": "3e40d15263a11064",
+   "polygons": 286,
+   "corners": 1104,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 8832,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 17664,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "N1-p0",
+   "label": "N1 k=10",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "7f66a59fe079e224",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N1-p1",
+   "label": "N1 k=20",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "a6ac3e3ce0cb6c8f",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N1-p2",
+   "label": "N1 k=24",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "1f3214f0e8b446ed",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N2-p0",
+   "label": "N2 k=-40",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "6347b159615912b7",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N2-p1",
+   "label": "N2 k=-20",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "41f66625cdaae2ff",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N2-p2",
+   "label": "N2 k=-10",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "411232ca265e58bb",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N2-p3",
+   "label": "N2 k=0",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "860a0cb8310b954a",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N2-p4",
+   "label": "N2 k=10",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "20d63d07fe5ad737",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N2-p5",
+   "label": "N2 k=20",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "d4fd6ae0b6862684",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N2-p6",
+   "label": "N2 k=40",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "11980cb11f44ffdf",
+   "polygons": 128,
+   "corners": 384
+  },
+  {
+   "key": "N3-p0",
+   "label": "N3 segments=16",
+   "status": "n/a",
+   "reason": "Blender stores positions as float32 (P4)",
+   "hash": "25d41da9dfd1a957",
+   "polygons": 481,
+   "corners": 1936
+  },
+  {
+   "key": "N4-p0",
+   "label": "N4 tile=0 res=8192",
+   "status": "ok",
+   "reason": "",
+   "file": "N4-p0.bin",
+   "hash": "9bd6c7905e11118e",
+   "polygons": 64,
+   "corners": 256,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "N4-p1",
+   "label": "N4 tile=11 res=8192",
+   "status": "ok",
+   "reason": "",
+   "file": "N4-p1.bin",
+   "hash": "8b093a60deada48e",
+   "polygons": 64,
+   "corners": 256,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "N4-p2",
+   "label": "N4 tile=99 res=8192",
+   "status": "ok",
+   "reason": "",
+   "file": "N4-p2.bin",
+   "hash": "bbbad9a05953e84e",
+   "polygons": 64,
+   "corners": 256,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T1-p0",
+   "label": "T1 nv=4",
+   "status": "ok",
+   "reason": "",
+   "file": "T1-p0.bin",
+   "hash": "965ed6b674bb8e52",
+   "polygons": 32,
+   "corners": 112,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 896,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1792,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T1-p1",
+   "label": "T1 nv=16",
+   "status": "ok",
+   "reason": "",
+   "file": "T1-p1.bin",
+   "hash": "c3c8045f29c111ae",
+   "polygons": 512,
+   "corners": 1984,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 15872,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 31744,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T2-p0",
+   "label": "T2 seams=0",
+   "status": "ok",
+   "reason": "",
+   "file": "T2-p0.bin",
+   "hash": "7c36b9e30d2df691",
+   "polygons": 128,
+   "corners": 512,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 8192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T2-p1",
+   "label": "T2 seams=1",
+   "status": "ok",
+   "reason": "",
+   "file": "T2-p1.bin",
+   "hash": "9d4894bcc8245219",
+   "polygons": 128,
+   "corners": 512,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 8192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T2-p2",
+   "label": "T2 seams=2",
+   "status": "ok",
+   "reason": "",
+   "file": "T2-p2.bin",
+   "hash": "c7366626bb6a6ca9",
+   "polygons": 128,
+   "corners": 512,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 8192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T3-p0",
+   "label": "T3 h=1 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "T3-p0.bin",
+   "hash": "c7bf2645a85a19c4",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T3-p1",
+   "label": "T3 h=3 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "T3-p1.bin",
+   "hash": "09392114c13fd491",
+   "polygons": 18,
+   "corners": 72,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 576,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1152,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T3-p2",
+   "label": "T3 h=20 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "T3-p2.bin",
+   "hash": "94a30316c54c6cf2",
+   "polygons": 79,
+   "corners": 316,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 2528,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 5056,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T3-p3",
+   "label": "T3 h=1 kind=1",
+   "status": "n/a",
+   "reason": "Blender has no faces with holes (P4)",
+   "hash": "b6d16ce7ca4ef66f",
+   "polygons": 1,
+   "corners": 8
+  },
+  {
+   "key": "T3-p4",
+   "label": "T3 h=3 kind=1",
+   "status": "n/a",
+   "reason": "Blender has no faces with holes (P4)",
+   "hash": "dafc64aa151feaa3",
+   "polygons": 1,
+   "corners": 16
+  },
+  {
+   "key": "T3-p5",
+   "label": "T3 h=20 kind=1",
+   "status": "n/a",
+   "reason": "Blender has no faces with holes (P4)",
+   "hash": "2beaa38c7f9f7fe9",
+   "polygons": 1,
+   "corners": 84
+  },
+  {
+   "key": "T4-p0",
+   "label": "T4 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "T4-p0.bin",
+   "hash": "99f961edd04dfa40",
+   "polygons": 7,
+   "corners": 28,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 224,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 448,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T4-p1",
+   "label": "T4 kind=1",
+   "status": "ok",
+   "reason": "",
+   "file": "T4-p1.bin",
+   "hash": "c4a01edb20025695",
+   "polygons": 2,
+   "corners": 6,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 48,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 96,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T5-p0",
+   "label": "T5",
+   "status": "ok",
+   "reason": "",
+   "file": "T5-p0.bin",
+   "hash": "96c176dda0197d6a",
+   "polygons": 6,
+   "corners": 24,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 384,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T6-p0",
+   "label": "T6 n=8 cut=0",
+   "status": "ok",
+   "reason": "",
+   "file": "T6-p0.bin",
+   "hash": "d5632f163a1f1af6",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T6-p1",
+   "label": "T6 n=32 cut=0",
+   "status": "ok",
+   "reason": "",
+   "file": "T6-p1.bin",
+   "hash": "4acb3569a9f8a3db",
+   "polygons": 32,
+   "corners": 128,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T6-p2",
+   "label": "T6 n=8 cut=1",
+   "status": "ok",
+   "reason": "",
+   "file": "T6-p2.bin",
+   "hash": "b7fcfd00481011d6",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T7-p0-s1",
+   "label": "T7 base=0 seed=1",
+   "status": "ok",
+   "reason": "",
+   "file": "T7-p0-s1.bin",
+   "hash": "4e05d8d6df700aca",
+   "polygons": 128,
+   "corners": 384,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3072,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 6144,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T7-p0-s2",
+   "label": "T7 base=0 seed=2",
+   "status": "ok",
+   "reason": "",
+   "file": "T7-p0-s2.bin",
+   "hash": "1ac56ac85d46b34a",
+   "polygons": 128,
+   "corners": 384,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3072,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 6144,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T7-p1-s1",
+   "label": "T7 base=1 seed=1",
+   "status": "ok",
+   "reason": "",
+   "file": "T7-p1-s1.bin",
+   "hash": "b37719c8bb4c1e64",
+   "polygons": 128,
+   "corners": 480,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3840,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 7680,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T7-p1-s2",
+   "label": "T7 base=1 seed=2",
+   "status": "ok",
+   "reason": "",
+   "file": "T7-p1-s2.bin",
+   "hash": "68db4fa9ffab2b44",
+   "polygons": 128,
+   "corners": 480,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3840,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 7680,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T8-p0",
+   "label": "T8 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "T8-p0.bin",
+   "hash": "166f3823a268566d",
+   "polygons": 1,
+   "corners": 3,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 24,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 48,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T8-p1",
+   "label": "T8 kind=1",
+   "status": "ok",
+   "reason": "",
+   "file": "T8-p1.bin",
+   "hash": "462eb0055fb90f4e",
+   "polygons": 1,
+   "corners": 7,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 56,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 112,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T8-p2",
+   "label": "T8 kind=2",
+   "status": "n/a",
+   "reason": "Blender has no faces with holes (P4)",
+   "hash": "61f6af568e88936f",
+   "polygons": 1,
+   "corners": 8
+  },
+  {
+   "key": "T9-p0",
+   "label": "T9 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "T9-p0.bin",
+   "hash": "517baab38bcd9bb9",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T9-p1",
+   "label": "T9 kind=1",
+   "status": "ok",
+   "reason": "",
+   "file": "T9-p1.bin",
+   "hash": "730c91ff3f939739",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T9-p2",
+   "label": "T9 kind=2",
+   "status": "ok",
+   "reason": "",
+   "file": "T9-p2.bin",
+   "hash": "40c5697d266b969b",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T10-p0",
+   "label": "T10",
+   "status": "ok",
+   "reason": "",
+   "file": "T10-p0.bin",
+   "hash": "399b571ff5468061",
+   "polygons": 36,
+   "corners": 144,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1152,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2304,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T11-p0",
+   "label": "T11",
+   "status": "ok",
+   "reason": "",
+   "file": "T11-p0.bin",
+   "hash": "7f61b0127a271f84",
+   "polygons": 11,
+   "corners": 44,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 352,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 704,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "T12-p0",
+   "label": "T12",
+   "status": "n/a",
+   "reason": "Blender has no Virtual or Aperture faces",
+   "hash": "946a2bea647e6168",
+   "polygons": 16,
+   "corners": 64
+  },
+  {
+   "key": "F1-p0",
+   "label": "F1 kind=0 n=6",
+   "status": "ok",
+   "reason": "",
+   "file": "F1-p0.bin",
+   "hash": "9d99fd385bf8e1fe",
+   "polygons": 1,
+   "corners": 6,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 48,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 96,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F1-p1",
+   "label": "F1 kind=1 n=5",
+   "status": "ok",
+   "reason": "",
+   "file": "F1-p1.bin",
+   "hash": "c190971e452a9a2f",
+   "polygons": 1,
+   "corners": 10,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 80,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 160,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F1-p2",
+   "label": "F1 kind=1 n=16",
+   "status": "ok",
+   "reason": "",
+   "file": "F1-p2.bin",
+   "hash": "9d4dce10a3ec85e3",
+   "polygons": 1,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F1-p3",
+   "label": "F1 kind=2 n=4",
+   "status": "ok",
+   "reason": "",
+   "file": "F1-p3.bin",
+   "hash": "fe3286bfdebce9ed",
+   "polygons": 1,
+   "corners": 16,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F1-p4",
+   "label": "F1 kind=2 n=32",
+   "status": "ok",
+   "reason": "",
+   "file": "F1-p4.bin",
+   "hash": "4e1d19fa6b31e109",
+   "polygons": 1,
+   "corners": 128,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F2-p0",
+   "label": "F2 kind=0",
+   "status": "n/a",
+   "reason": "Blender triangulates crossing loops its own way; the case is D2's exclusion",
+   "hash": "efa367d2fcff24df",
+   "polygons": 1,
+   "corners": 5
+  },
+  {
+   "key": "F2-p1",
+   "label": "F2 kind=1",
+   "status": "n/a",
+   "reason": "Blender triangulates crossing loops its own way; the case is D2's exclusion",
+   "hash": "aa59ee3ffcf510a1",
+   "polygons": 2,
+   "corners": 9
+  },
+  {
+   "key": "F2-p2",
+   "label": "F2 kind=2",
+   "status": "n/a",
+   "reason": "Blender triangulates crossing loops its own way; the case is D2's exclusion",
+   "hash": "ae638018dbb789e9",
+   "polygons": 2,
+   "corners": 11
+  },
+  {
+   "key": "F2-p3",
+   "label": "F2 kind=3",
+   "status": "n/a",
+   "reason": "Blender triangulates crossing loops its own way; the case is D2's exclusion",
+   "hash": "bb4155f036acb055",
+   "polygons": 2,
+   "corners": 11
+  },
+  {
+   "key": "F2-p4",
+   "label": "F2 kind=4",
+   "status": "n/a",
+   "reason": "Blender triangulates crossing loops its own way; the case is D2's exclusion",
+   "hash": "76810dafe6dd8108",
+   "polygons": 2,
+   "corners": 14
+  },
+  {
+   "key": "F2-p5",
+   "label": "F2 kind=5",
+   "status": "n/a",
+   "reason": "Blender triangulates crossing loops its own way; the case is D2's exclusion",
+   "hash": "09ca7b81bb1689ca",
+   "polygons": 2,
+   "corners": 10
+  },
+  {
+   "key": "F3-p0",
+   "label": "F3 a=0.5 axis=2",
+   "status": "ok",
+   "reason": "",
+   "file": "F3-p0.bin",
+   "hash": "f580412a33c94800",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F3-p1",
+   "label": "F3 a=0.75 axis=2",
+   "status": "ok",
+   "reason": "",
+   "file": "F3-p1.bin",
+   "hash": "f5d6c39644206d9e",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F3-p2",
+   "label": "F3 a=0.9375 axis=2",
+   "status": "ok",
+   "reason": "",
+   "file": "F3-p2.bin",
+   "hash": "fe241d505154ac04",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F3-p3",
+   "label": "F3 a=0.75 axis=0",
+   "status": "ok",
+   "reason": "",
+   "file": "F3-p3.bin",
+   "hash": "cca78f52a130566e",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F3-p4",
+   "label": "F3 a=0.75 axis=1",
+   "status": "ok",
+   "reason": "",
+   "file": "F3-p4.bin",
+   "hash": "1b953c1246f91f56",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4-p0",
+   "label": "F4 h=0.0625",
+   "status": "ok",
+   "reason": "",
+   "file": "F4-p0.bin",
+   "hash": "8b69f91d27b9272a",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4-p1",
+   "label": "F4 h=0.25",
+   "status": "ok",
+   "reason": "",
+   "file": "F4-p1.bin",
+   "hash": "cd668a2c1508abca",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F4-p2",
+   "label": "F4 h=1",
+   "status": "ok",
+   "reason": "",
+   "file": "F4-p2.bin",
+   "hash": "fd5a0a0b862738ea",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F5-p0",
+   "label": "F5 n=3 planar=1",
+   "status": "ok",
+   "reason": "",
+   "file": "F5-p0.bin",
+   "hash": "27e5708bf96a628e",
+   "polygons": 1,
+   "corners": 3,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 24,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 48,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F5-p1",
+   "label": "F5 n=4 planar=1",
+   "status": "ok",
+   "reason": "",
+   "file": "F5-p1.bin",
+   "hash": "e2563b84fed018bd",
+   "polygons": 1,
+   "corners": 4,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 32,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 64,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F5-p2",
+   "label": "F5 n=8 planar=1",
+   "status": "ok",
+   "reason": "",
+   "file": "F5-p2.bin",
+   "hash": "ed9eb39659e612a8",
+   "polygons": 1,
+   "corners": 8,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 64,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F5-p3",
+   "label": "F5 n=64 planar=1",
+   "status": "ok",
+   "reason": "",
+   "file": "F5-p3.bin",
+   "hash": "7eb9c1fe25e3b1c6",
+   "polygons": 1,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F5-p4",
+   "label": "F5 n=1000 planar=1",
+   "status": "ok",
+   "reason": "",
+   "file": "F5-p4.bin",
+   "hash": "4823ae76a6ddfe06",
+   "polygons": 1,
+   "corners": 1000,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 8000,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 16000,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F5-p5",
+   "label": "F5 n=8 planar=0",
+   "status": "ok",
+   "reason": "",
+   "file": "F5-p5.bin",
+   "hash": "cd2a819ed083c205",
+   "polygons": 1,
+   "corners": 8,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 64,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F5-p6",
+   "label": "F5 n=64 planar=0",
+   "status": "ok",
+   "reason": "",
+   "file": "F5-p6.bin",
+   "hash": "63f275bed4e0d3ca",
+   "polygons": 1,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F5-p7",
+   "label": "F5 n=1000 planar=0",
+   "status": "ok",
+   "reason": "",
+   "file": "F5-p7.bin",
+   "hash": "4dcf1e66cf17c0e7",
+   "polygons": 1,
+   "corners": 1000,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 8000,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 16000,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "F6-p0",
+   "label": "F6 h=1",
+   "status": "n/a",
+   "reason": "Blender has no faces with holes (P4)",
+   "hash": "97a1252e535b3503",
+   "polygons": 9,
+   "corners": 40
+  },
+  {
+   "key": "F6-p1",
+   "label": "F6 h=2",
+   "status": "n/a",
+   "reason": "Blender has no faces with holes (P4)",
+   "hash": "53c83a7c42f28b21",
+   "polygons": 9,
+   "corners": 44
+  },
+  {
+   "key": "S1-p0-s1",
+   "label": "S1 n=4 random=0 seed=1",
+   "status": "ok",
+   "reason": "",
+   "file": "S1-p0-s1.bin",
+   "hash": "2505695a118f0c0d",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S1-p0-s2",
+   "label": "S1 n=4 random=0 seed=2",
+   "status": "ok",
+   "reason": "",
+   "file": "S1-p0-s2.bin",
+   "hash": "2505695a118f0c0d",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S1-p1-s1",
+   "label": "S1 n=16 random=0 seed=1",
+   "status": "ok",
+   "reason": "",
+   "file": "S1-p1-s1.bin",
+   "hash": "8c0c2b55f808b802",
+   "polygons": 256,
+   "corners": 1024,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 8192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 16384,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S1-p1-s2",
+   "label": "S1 n=16 random=0 seed=2",
+   "status": "ok",
+   "reason": "",
+   "file": "S1-p1-s2.bin",
+   "hash": "8c0c2b55f808b802",
+   "polygons": 256,
+   "corners": 1024,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 8192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 16384,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S1-p2-s1",
+   "label": "S1 n=4 random=1 seed=1",
+   "status": "ok",
+   "reason": "",
+   "file": "S1-p2-s1.bin",
+   "hash": "9e77cc071fd33711",
+   "polygons": 32,
+   "corners": 96,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 768,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1536,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S1-p2-s2",
+   "label": "S1 n=4 random=1 seed=2",
+   "status": "ok",
+   "reason": "",
+   "file": "S1-p2-s2.bin",
+   "hash": "ee417edfe0d47cb1",
+   "polygons": 32,
+   "corners": 96,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 768,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1536,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S1-p3-s1",
+   "label": "S1 n=16 random=1 seed=1",
+   "status": "ok",
+   "reason": "",
+   "file": "S1-p3-s1.bin",
+   "hash": "f215687c2162aac6",
+   "polygons": 512,
+   "corners": 1536,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 12288,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 24576,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S1-p3-s2",
+   "label": "S1 n=16 random=1 seed=2",
+   "status": "ok",
+   "reason": "",
+   "file": "S1-p3-s2.bin",
+   "hash": "704c7f190d132340",
+   "polygons": 512,
+   "corners": 1536,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 12288,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 24576,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S2-p0",
+   "label": "S2 nu=8",
+   "status": "ok",
+   "reason": "",
+   "file": "S2-p0.bin",
+   "hash": "50585c65629db807",
+   "polygons": 32,
+   "corners": 128,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S2-p1",
+   "label": "S2 nu=32",
+   "status": "ok",
+   "reason": "",
+   "file": "S2-p1.bin",
+   "hash": "721ead9c12f1d913",
+   "polygons": 128,
+   "corners": 512,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 8192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S3-p0",
+   "label": "S3 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "S3-p0.bin",
+   "hash": "39aae2b7008e2c72",
+   "polygons": 64,
+   "corners": 240,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1920,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 3840,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S3-p1",
+   "label": "S3 kind=1",
+   "status": "ok",
+   "reason": "",
+   "file": "S3-p1.bin",
+   "hash": "eb968f303f6202a4",
+   "polygons": 32,
+   "corners": 128,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S4-p0",
+   "label": "S4 kind=0 n=4",
+   "status": "ok",
+   "reason": "",
+   "file": "S4-p0.bin",
+   "hash": "80d5fc2c57ba43f7",
+   "polygons": 8,
+   "corners": 32,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S4-p1",
+   "label": "S4 kind=0 n=32",
+   "status": "ok",
+   "reason": "",
+   "file": "S4-p1.bin",
+   "hash": "dfbbce19f2514564",
+   "polygons": 64,
+   "corners": 256,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S4-p2",
+   "label": "S4 kind=1 n=4",
+   "status": "ok",
+   "reason": "",
+   "file": "S4-p2.bin",
+   "hash": "87fb22144cc47a3c",
+   "polygons": 32,
+   "corners": 96,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 768,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1536,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S4-p3",
+   "label": "S4 kind=1 n=8",
+   "status": "ok",
+   "reason": "",
+   "file": "S4-p3.bin",
+   "hash": "006580850b5e0d15",
+   "polygons": 128,
+   "corners": 384,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3072,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 6144,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S5-p0",
+   "label": "S5 k=2",
+   "status": "ok",
+   "reason": "",
+   "file": "S5-p0.bin",
+   "hash": "ed4920c606188910",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S5-p1",
+   "label": "S5 k=3",
+   "status": "ok",
+   "reason": "",
+   "file": "S5-p1.bin",
+   "hash": "2028de7aeb167667",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 3,
+       "pins_kept": 3,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 3,
+       "pins_kept": 3,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 3,
+       "pins_kept": 3,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "S5-p2",
+   "label": "S5 k=5",
+   "status": "ok",
+   "reason": "",
+   "file": "S5-p2.bin",
+   "hash": "17d4d36410dc6ab8",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 8,
+       "pins_kept": 4,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 8,
+       "pins_kept": 4,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 8,
+       "pins_kept": 4,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D1-p0",
+   "label": "D1 nv=4",
+   "status": "ok",
+   "reason": "",
+   "file": "D1-p0.bin",
+   "hash": "ffa12dc4b8fb1d8a",
+   "polygons": 64,
+   "corners": 240,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1920,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 3840,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D1-p1",
+   "label": "D1 nv=16",
+   "status": "ok",
+   "reason": "",
+   "file": "D1-p1.bin",
+   "hash": "fce06807f72f5c71",
+   "polygons": 1024,
+   "corners": 4032,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 32256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 64512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D2-p0",
+   "label": "D2 r=0.1",
+   "status": "ok",
+   "reason": "",
+   "file": "D2-p0.bin",
+   "hash": "4d8f99301a3fa5b3",
+   "polygons": 512,
+   "corners": 2016,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 16128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 32256,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D2-p1",
+   "label": "D2 r=0.01",
+   "status": "ok",
+   "reason": "",
+   "file": "D2-p1.bin",
+   "hash": "3a4815d6dddcf80a",
+   "polygons": 608,
+   "corners": 2400,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 19200,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 38400,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D2-p2",
+   "label": "D2 r=0.001",
+   "status": "ok",
+   "reason": "",
+   "file": "D2-p2.bin",
+   "hash": "998281ecfa37db94",
+   "polygons": 736,
+   "corners": 2912,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 23296,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 46592,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D2-p3",
+   "label": "D2 r=0.0001",
+   "status": "ok",
+   "reason": "",
+   "file": "D2-p3.bin",
+   "hash": "cd35cbc81de0004e",
+   "polygons": 832,
+   "corners": 3296,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 26368,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 52736,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D3-p0",
+   "label": "D3 kind=0 n=8",
+   "status": "ok",
+   "reason": "",
+   "file": "D3-p0.bin",
+   "hash": "230c1b7bb909457a",
+   "polygons": 128,
+   "corners": 384,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3072,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 6144,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D3-p1",
+   "label": "D3 kind=0 n=32",
+   "status": "ok",
+   "reason": "",
+   "file": "D3-p1.bin",
+   "hash": "4ad3d122617caf09",
+   "polygons": 2048,
+   "corners": 6144,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 49152,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 98304,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D3-p2",
+   "label": "D3 kind=1 n=8",
+   "status": "ok",
+   "reason": "",
+   "file": "D3-p2.bin",
+   "hash": "10d0e81f26a20a6a",
+   "polygons": 128,
+   "corners": 384,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3072,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 6144,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D3-p3",
+   "label": "D3 kind=1 n=32",
+   "status": "ok",
+   "reason": "",
+   "file": "D3-p3.bin",
+   "hash": "cfd06578be028035",
+   "polygons": 2048,
+   "corners": 6144,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 49152,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 98304,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D4-p0",
+   "label": "D4 H=1",
+   "status": "ok",
+   "reason": "",
+   "file": "D4-p0.bin",
+   "hash": "3d7bd3c51a2e537b",
+   "polygons": 128,
+   "corners": 384,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3072,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 6144,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D4-p1",
+   "label": "D4 H=8",
+   "status": "ok",
+   "reason": "",
+   "file": "D4-p1.bin",
+   "hash": "6de39932dc80690a",
+   "polygons": 128,
+   "corners": 384,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3072,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 6144,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D4-p2",
+   "label": "D4 H=64",
+   "status": "ok",
+   "reason": "",
+   "file": "D4-p2.bin",
+   "hash": "7f5bb646ce718b5a",
+   "polygons": 128,
+   "corners": 384,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3072,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 6144,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D4-p3",
+   "label": "D4 H=512",
+   "status": "ok",
+   "reason": "",
+   "file": "D4-p3.bin",
+   "hash": "731848e10b29c06a",
+   "polygons": 128,
+   "corners": 384,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3072,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 6144,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D5-p0",
+   "label": "D5 kind=0 turns=10",
+   "status": "ok",
+   "reason": "",
+   "file": "D5-p0.bin",
+   "hash": "9109ced3f1667717",
+   "polygons": 160,
+   "corners": 640,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 5120,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 10240,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D5-p1",
+   "label": "D5 kind=0 turns=100",
+   "status": "ok",
+   "reason": "",
+   "file": "D5-p1.bin",
+   "hash": "3b4fa6832c2abb08",
+   "polygons": 1600,
+   "corners": 6400,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 51200,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 102400,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D5-p3",
+   "label": "D5 kind=1 turns=10",
+   "status": "ok",
+   "reason": "",
+   "file": "D5-p3.bin",
+   "hash": "9de1ce52f1bc8164",
+   "polygons": 160,
+   "corners": 640,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 5120,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 10240,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D5-p4",
+   "label": "D5 kind=1 turns=100",
+   "status": "ok",
+   "reason": "",
+   "file": "D5-p4.bin",
+   "hash": "42695848daeea729",
+   "polygons": 1600,
+   "corners": 6400,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 51200,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 102400,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D6-p0",
+   "label": "D6 h=1",
+   "status": "ok",
+   "reason": "",
+   "file": "D6-p0.bin",
+   "hash": "01e1bd3e529d1d8e",
+   "polygons": 144,
+   "corners": 560,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 4480,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 8960,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "D6-p1",
+   "label": "D6 h=4",
+   "status": "ok",
+   "reason": "",
+   "file": "D6-p1.bin",
+   "hash": "d33cdcbd09ed1b12",
+   "polygons": 144,
+   "corners": 560,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 4480,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 8960,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P1-p0",
+   "label": "P1 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "P1-p0.bin",
+   "hash": "d02dafe973c084cd",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P1-p1",
+   "label": "P1 kind=1",
+   "status": "ok",
+   "reason": "",
+   "file": "P1-p1.bin",
+   "hash": "12e42b35d85acc7c",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 1,
+       "pins_kept": 1,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 1,
+       "pins_kept": 1,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 1,
+       "pins_kept": 1,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P1-p2",
+   "label": "P1 kind=2",
+   "status": "ok",
+   "reason": "",
+   "file": "P1-p2.bin",
+   "hash": "d89322d5ad39b085",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 2,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P2-p0",
+   "label": "P2 k=3",
+   "status": "ok",
+   "reason": "",
+   "file": "P2-p0.bin",
+   "hash": "f597ddebf6429030",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 5,
+       "pins_kept": 5,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 5,
+       "pins_kept": 5,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 5,
+       "pins_kept": 5,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P2-p1",
+   "label": "P2 k=5",
+   "status": "ok",
+   "reason": "",
+   "file": "P2-p1.bin",
+   "hash": "d3df044ae078c6b5",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 8,
+       "pins_kept": 8,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 8,
+       "pins_kept": 8,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 8,
+       "pins_kept": 8,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P3-p0",
+   "label": "P3 f=2",
+   "status": "ok",
+   "reason": "",
+   "file": "P3-p0.bin",
+   "hash": "f1d5dec408421677",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P3-p1",
+   "label": "P3 f=0.5",
+   "status": "ok",
+   "reason": "",
+   "file": "P3-p1.bin",
+   "hash": "83f905d6991fa657",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P4-p0",
+   "label": "P4",
+   "status": "ok",
+   "reason": "",
+   "file": "P4-p0.bin",
+   "hash": "5ea36f347696c084",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 3,
+       "pins_kept": 3,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 3,
+       "pins_kept": 3,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 3,
+       "pins_kept": 3,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P5-p0",
+   "label": "P5 k=1",
+   "status": "ok",
+   "reason": "",
+   "file": "P5-p0.bin",
+   "hash": "7c6e9edc91d48fbd",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 4,
+       "pins_kept": 4,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 4,
+       "pins_kept": 4,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 4,
+       "pins_kept": 4,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P5-p1",
+   "label": "P5 k=4",
+   "status": "ok",
+   "reason": "",
+   "file": "P5-p1.bin",
+   "hash": "4998ac9afc7a10cd",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 16,
+       "pins_kept": 16,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 16,
+       "pins_kept": 16,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 16,
+       "pins_kept": 16,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P6-p0",
+   "label": "P6 targets=2",
+   "status": "ok",
+   "reason": "",
+   "file": "P6-p0.bin",
+   "hash": "7513b284288014cd",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 4,
+       "pins_kept": 4,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 4,
+       "pins_kept": 4,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 4,
+       "pins_kept": 4,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P6-p1",
+   "label": "P6 targets=4",
+   "status": "ok",
+   "reason": "",
+   "file": "P6-p1.bin",
+   "hash": "8e14ea6adc75191d",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 4,
+       "pins_kept": 4,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 4,
+       "pins_kept": 4,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 4,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P7-p0",
+   "label": "P7",
+   "status": "ok",
+   "reason": "",
+   "file": "P7-p0.bin",
+   "hash": "0dbf505be1c21e9c",
+   "polygons": 9,
+   "corners": 36,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 1,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 288,
+       "pins": 1,
+       "pins_kept": 1,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 576,
+       "pins": 1,
+       "pins_kept": 1,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "P8-p0",
+   "label": "P8",
+   "status": "ok",
+   "reason": "",
+   "file": "P8-p0.bin",
+   "hash": "5f3372725497f643",
+   "polygons": 32,
+   "corners": 128,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 2,
+       "pins_kept": 2,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C1-p0",
+   "label": "C1 kind=0 n=4",
+   "status": "ok",
+   "reason": "",
+   "file": "C1-p0.bin",
+   "hash": "409c91747ef2bb65",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C1-p1",
+   "label": "C1 kind=0 n=16",
+   "status": "ok",
+   "reason": "",
+   "file": "C1-p1.bin",
+   "hash": "15e3eae5b678e254",
+   "polygons": 256,
+   "corners": 1024,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 8192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 16384,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C1-p2",
+   "label": "C1 kind=1 n=8",
+   "status": "ok",
+   "reason": "",
+   "file": "C1-p2.bin",
+   "hash": "219b985dfa74a7a4",
+   "polygons": 128,
+   "corners": 480,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3840,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 7680,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C2-p0",
+   "label": "C2 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "C2-p0.bin",
+   "hash": "6ca20d10d1736f8e",
+   "polygons": 64,
+   "corners": 256,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C2-p1",
+   "label": "C2 kind=1",
+   "status": "ok",
+   "reason": "",
+   "file": "C2-p1.bin",
+   "hash": "4b77409a39e592ad",
+   "polygons": 32,
+   "corners": 128,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2048,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C2-p2",
+   "label": "C2 kind=2",
+   "status": "ok",
+   "reason": "",
+   "file": "C2-p2.bin",
+   "hash": "aa82cc1ad174fc5b",
+   "polygons": 127,
+   "corners": 508,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 4064,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 8128,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C3-p0",
+   "label": "C3 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "C3-p0.bin",
+   "hash": "e73e72304f868f59",
+   "polygons": 128,
+   "corners": 512,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 4096,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 8192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C3-p1",
+   "label": "C3 kind=1",
+   "status": "ok",
+   "reason": "",
+   "file": "C3-p1.bin",
+   "hash": "d964fae0ab517a0b",
+   "polygons": 50,
+   "corners": 200,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1600,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 3200,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C3-p2",
+   "label": "C3 kind=2",
+   "status": "ok",
+   "reason": "",
+   "file": "C3-p2.bin",
+   "hash": "bce414c7c17189ff",
+   "polygons": 50,
+   "corners": 200,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1600,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 3200,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C4-p0",
+   "label": "C4 kind=0",
+   "status": "ok",
+   "reason": "",
+   "file": "C4-p0.bin",
+   "hash": "8612fc83e09aefb0",
+   "polygons": 54,
+   "corners": 216,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1728,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 3456,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C4-p1",
+   "label": "C4 kind=1",
+   "status": "ok",
+   "reason": "",
+   "file": "C4-p1.bin",
+   "hash": "d7a9591795b5b393",
+   "polygons": 64,
+   "corners": 224,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1792,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 3584,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C4-p2",
+   "label": "C4 kind=2",
+   "status": "ok",
+   "reason": "",
+   "file": "C4-p2.bin",
+   "hash": "424cf8d7afa54344",
+   "polygons": 128,
+   "corners": 480,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 3840,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 7680,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C4-p3",
+   "label": "C4 kind=3",
+   "status": "ok",
+   "reason": "",
+   "file": "C4-p3.bin",
+   "hash": "fbd4c1d8a7acddfd",
+   "polygons": 288,
+   "corners": 1152,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 9216,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 18432,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C4-p4",
+   "label": "C4 kind=4",
+   "status": "ok",
+   "reason": "",
+   "file": "C4-p4.bin",
+   "hash": "cfe1595c20dcf2fb",
+   "polygons": 512,
+   "corners": 1536,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 12288,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 24576,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C4-p5",
+   "label": "C4 kind=5",
+   "status": "ok",
+   "reason": "",
+   "file": "C4-p5.bin",
+   "hash": "e26c4d3652d6e9e3",
+   "polygons": 46,
+   "corners": 184,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1472,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2944,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": "Warning: Unwrap failed to solve 1 of 1 island(s), edge seams may need to be added"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "C5-p0",
+   "label": "C5 h=1",
+   "status": "n/a",
+   "reason": "Blender triangulates crossing loops its own way; the case is D2's exclusion",
+   "hash": "3d1fe0df62408277",
+   "polygons": 25,
+   "corners": 101
+  },
+  {
+   "key": "C5-p1",
+   "label": "C5 h=4",
+   "status": "n/a",
+   "reason": "Blender triangulates crossing loops its own way; the case is D2's exclusion",
+   "hash": "5c1692e9d8b22175",
+   "polygons": 25,
+   "corners": 104
+  },
+  {
+   "key": "C6-p0",
+   "label": "C6",
+   "status": "n/a",
+   "reason": "the edit steps run in UberTopo's editor",
+   "hash": "fb794c07ce45d2dd",
+   "polygons": 16,
+   "corners": 64
+  },
+  {
+   "key": "K1-p0",
+   "label": "K1 n=10",
+   "status": "ok",
+   "reason": "",
+   "file": "K1-p0.bin",
+   "hash": "8ccb043daa9e9706",
+   "polygons": 200,
+   "corners": 600,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 4800,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 9600,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K1-p1",
+   "label": "K1 n=100",
+   "status": "skipped",
+   "reason": "60000 corners over the layouts, above the stored-data limit of 16384",
+   "hash": "abca406bd02336ab",
+   "polygons": 20000,
+   "corners": 60000
+  },
+  {
+   "key": "K2-p0",
+   "label": "K2 count=50",
+   "status": "ok",
+   "reason": "",
+   "file": "K2-p0.bin",
+   "hash": "8f7fcc7b9b69afb0",
+   "polygons": 1074,
+   "corners": 4246,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 33968,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 67936,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K2-p1",
+   "label": "K2 count=500",
+   "status": "ok",
+   "reason": "",
+   "file": "K2-p1.bin",
+   "hash": "59ea65a3129d5d20",
+   "polygons": 1524,
+   "corners": 5596,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 44768,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 89536,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K3-p0",
+   "label": "K3",
+   "status": "ok",
+   "reason": "",
+   "file": "K3-p0.bin",
+   "hash": "0b6f8a20d560cb65",
+   "polygons": 203,
+   "corners": 812,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 6496,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 12992,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K4-p0",
+   "label": "K4 charts=64 density=1024 page=4096",
+   "status": "ok",
+   "reason": "",
+   "file": "K4-p0.bin",
+   "hash": "a775c199bd5fc257",
+   "polygons": 256,
+   "corners": 1024,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 8192,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 16384,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K5-p0",
+   "label": "K5 res=64 pad=2",
+   "status": "ok",
+   "reason": "",
+   "file": "K5-p0.bin",
+   "hash": "b04a2e23480413e1",
+   "polygons": 46,
+   "corners": 184,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1472,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2944,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K5-p1",
+   "label": "K5 res=64 pad=4",
+   "status": "ok",
+   "reason": "",
+   "file": "K5-p1.bin",
+   "hash": "b04a2e23480413e1",
+   "polygons": 46,
+   "corners": 184,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1472,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2944,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K5-p2",
+   "label": "K5 res=1024 pad=2",
+   "status": "ok",
+   "reason": "",
+   "file": "K5-p2.bin",
+   "hash": "b04a2e23480413e1",
+   "polygons": 46,
+   "corners": 184,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1472,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2944,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K5-p3",
+   "label": "K5 res=1024 pad=4",
+   "status": "ok",
+   "reason": "",
+   "file": "K5-p3.bin",
+   "hash": "b04a2e23480413e1",
+   "polygons": 46,
+   "corners": 184,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1472,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2944,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K5-p4",
+   "label": "K5 res=4096 pad=2",
+   "status": "ok",
+   "reason": "",
+   "file": "K5-p4.bin",
+   "hash": "b04a2e23480413e1",
+   "polygons": 46,
+   "corners": 184,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1472,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2944,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K5-p5",
+   "label": "K5 res=4096 pad=4",
+   "status": "ok",
+   "reason": "",
+   "file": "K5-p5.bin",
+   "hash": "b04a2e23480413e1",
+   "polygons": 46,
+   "corners": 184,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 1472,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 2944,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K6-p0",
+   "label": "K6",
+   "status": "ok",
+   "reason": "",
+   "file": "K6-p0.bin",
+   "hash": "fc4e51f3d14f5e0d",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K7-p0",
+   "label": "K7 line=0",
+   "status": "ok",
+   "reason": "",
+   "file": "K7-p0.bin",
+   "hash": "e618289a16f90c0d",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "K7-p1",
+   "label": "K7 line=1",
+   "status": "ok",
+   "reason": "",
+   "file": "K7-p1.bin",
+   "hash": "c9461850d4f15e0d",
+   "polygons": 16,
+   "corners": 64,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 512,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 1024,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "Z1-p0",
+   "label": "Z1 kind=0 tris=1000",
+   "status": "ok",
+   "reason": "",
+   "file": "Z1-p0.bin",
+   "hash": "c59dc5811568d997",
+   "polygons": 484,
+   "corners": 1936,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 15488,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 30976,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "Z1-p1",
+   "label": "Z1 kind=0 tris=10000",
+   "status": "skipped",
+   "reason": "20164 corners over the layouts, above the stored-data limit of 16384",
+   "hash": "91db68cfddd63c39",
+   "polygons": 5041,
+   "corners": 20164
+  },
+  {
+   "key": "Z1-p4",
+   "label": "Z1 kind=1 tris=1000",
+   "status": "ok",
+   "reason": "",
+   "file": "Z1-p4.bin",
+   "hash": "14bf313359d90a64",
+   "polygons": 512,
+   "corners": 1984,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 15872,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 31744,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "Z1-p5",
+   "label": "Z1 kind=1 tris=10000",
+   "status": "skipped",
+   "reason": "19800 corners over the layouts, above the stored-data limit of 16384",
+   "hash": "625c2bca79cf0c5b",
+   "polygons": 5000,
+   "corners": 19800
+  },
+  {
+   "key": "Z2-p0-s1",
+   "label": "Z2 faces=1000 seed=1",
+   "status": "ok",
+   "reason": "",
+   "file": "Z2-p0-s1.bin",
+   "hash": "0faed262bdbb6594",
+   "polygons": 949,
+   "corners": 3816,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 30528,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 61056,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "Z2-p0-s2",
+   "label": "Z2 faces=1000 seed=2",
+   "status": "ok",
+   "reason": "",
+   "file": "Z2-p0-s2.bin",
+   "hash": "4d64fab8d178eb4a",
+   "polygons": 992,
+   "corners": 3912,
+   "validate_would_change": false,
+   "layouts": [
+    {
+     "name": "main",
+     "roundtrip": "exact",
+     "methods": {
+      "abf": {
+       "status": "ok",
+       "error": "",
+       "offset": 0,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "conformal": {
+       "status": "ok",
+       "error": "",
+       "offset": 31296,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      },
+      "minstretch": {
+       "status": "ok",
+       "error": "",
+       "offset": 62592,
+       "pins": 0,
+       "pins_kept": 0,
+       "warnings": ""
+      }
+     }
+    }
+   ]
+  },
+  {
+   "key": "Z2-p1-s1",
+   "label": "Z2 faces=10000 seed=1",
+   "status": "skipped",
+   "reason": "40280 corners over the layouts, above the stored-data limit of 16384",
+   "hash": "f2929bd202910743",
+   "polygons": 10012,
+   "corners": 40280
+  },
+  {
+   "key": "Z2-p1-s2",
+   "label": "Z2 faces=10000 seed=2",
+   "status": "skipped",
+   "reason": "41240 corners over the layouts, above the stored-data limit of 16384",
+   "hash": "4658bbe626e4c930",
+   "polygons": 10451,
+   "corners": 41240
+  }
+ ]
+}
