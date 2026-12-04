@@ -137,6 +137,10 @@ add_test(NAME test_uv_cases_long COMMAND test_uv_cases --long)
 ut_test(test_tess_overlay.cc ut_uv_cases)
 add_test(NAME test_tess_overlay_long COMMAND test_tess_overlay --long)
 ut_test(test_uv_classes.cc ut_uv_cases)
+# The expectation evaluator (W10a): test support for the method families' tests and uvlab.
+add_library(ut_uv_eval STATIC support/uv_expect_eval.cc)
+target_link_libraries(ut_uv_eval PUBLIC ut_uv_cases)
+ut_test(test_uv_expect_eval.cc ut_uv_eval)
 ut_test(test_uv_expect.cc ut_uvlab_lib)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
