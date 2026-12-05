@@ -1865,3 +1865,20 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Fix / technique:** fit the similarity in the chart's own orientation, the way
   LSCM's reflection test does, and negate v only for the solve. When a mirrored chart
   is wrong by a constant factor, check which steps see v negated.
+
+## A rebased branch quietly reverts the litestl gitlink
+
+- **Symptom:** after rebasing a worktree branch onto a master that bumped litestl, the
+  build fails on a header the new litestl added (`'litestl/solve/gmres.h' file not
+  found`), and `git ls-tree HEAD source/litestl` names the old commit. One of the
+  branch's commits shows a `source/litestl` change it never made.
+- **Cause:** the worktree's submodule checkout was still at the old commit, and
+  resolving the rebase's conflicts with `git add -A source` staged that checkout as a
+  gitlink change. A worktree has its own submodule clone, so it may not even have the
+  new commit.
+- **Fix / technique:** while resolving conflicts, `git add` only the conflicted files,
+  never a directory that holds the submodule. Before building, run
+  `git submodule update` (fetch in the submodule first if it lacks the commit), and
+  check `git diff-tree -r <commit> -- source/litestl` on every rebased commit. To
+  repair it, check out the right commit in the submodule, `git commit --fixup` the
+  commit that changed it, then `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash`.

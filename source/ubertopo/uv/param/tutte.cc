@@ -451,7 +451,12 @@ void TutteMethod::run(const MethodInput &in, MethodOutput &out) const
   classify_tris(cs, cs.op, op_cls);
   classify_tris(cs, cs.judge, judge_cls);
   const std::span<const TriClass> ops(op_cls.data(), op_cls.size());
+  /* Plain Tutte isn't a recipe: it is Tutte+SD's first step, ARAP's fallback
+   * start and a baseline, and its job is a valid layout, not a low-distortion
+   * one (a square chart on a circle is over the bound by design). Every
+   * recipe applies the bound (owner, 2026-12-04). */
   AcceptOptions aopt;
+  aopt.bound = false;
   run_single_stage(in, out, std::span<const TriClass>(judge_cls.data(), judge_cls.size()), aopt,
                    [&](uint32_t c, util::Vector<double2> &uv, ChartReport &rep, const char *&reason) {
                      return tutte_chart(cs, c, ops, opt, uv, rep, reason);
