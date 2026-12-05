@@ -142,13 +142,32 @@ void exact_chart(const uv::ChartSet &cs, std::span<const litestl::math::float2> 
                  const uv::MetricsReport &normalized, const util::Vector<uv::TriClass> &cls, uint32_t c, double tol,
                  ExactChart &out);
 
+/** What run_case ran, for a caller that checks more than the table. */
+struct CaseKeep {
+  uv::ChartSet cs;
+  uv::MethodOutput mo;
+  RunReport report;
+  uv::MethodFlips flips;
+  uint32_t charts = 0;
+};
+
 /** Runs method @p m on case run @p run in coordinate type @p coord, and
  * evaluates the entries of family @p family: the case is generated and
- * built (the frame for its type), the chart set made in the method's mode
- * from the mesh's first layout, the method run, and the result evaluated
- * with @p report (if given). False, with @p out empty, if the point doesn't
+ * built (the frame for its type), the chart set made from the mesh's first
+ * layout by uv::build_method_chart_set (the method's mode; a phase-3 stage's
+ * exclusions and flip pass), the method run, and the result evaluated with
+ * @p report, or if none is given and the method is a phase-3 stage, the
+ * report derived from its output and the flip pass (report_from_output). @p keep, if given, gets
+ * the output and report. False, with @p out empty, if the point doesn't
  * apply to @p coord or doesn't build. */
 bool run_case(const uvcases::CaseRun &run, uvcases::Coord coord, const uv::Method &m, uint16_t family,
-              EvalResult &out, const RunReport *report = nullptr);
+              EvalResult &out, const RunReport *report = nullptr, CaseKeep *keep = nullptr);
+
+/** The RunReport of a phase-3 stage's output @p mo on @p cs: its per-chart
+ * codes as refusals on the chart (NotDisk, PinsCoincide, PinsUnmet), the
+ * chart count, whether every chart's solves stayed within their budgets,
+ * and the flip pass's NonDelaunay and Cloned counts from @p flips. */
+void report_from_output(const uv::ChartSet &cs, const uv::MethodOutput &mo, const uv::MethodFlips *flips,
+                        RunReport &out);
 
 } // namespace ubertopo::test::uvexpect

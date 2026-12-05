@@ -122,7 +122,10 @@ void eval_exact(Ctx &cx, const expect::Claim &c, EntryResult &r)
   }
 }
 
-bool code_from_chart_set(Code c)
+/* whether chart set @p cs shows code @p c (else only a run's report can).
+ * AllNearDegenerate only if the set was built to exclude such faces (a
+ * phase-3 stage's, uv::build_method_chart_set). */
+bool code_from_chart_set(Code c, const ChartSet &cs)
 {
   switch (c) {
     case Code::NoTess:
@@ -131,6 +134,7 @@ bool code_from_chart_set(Code c)
     case Code::ForcedSeam:
     case Code::PinConflict:
     case Code::PinIgnored: return true;
+    case Code::AllNearDegenerate: return cs.exclude_near_degenerate;
     default: return false;
   }
 }
@@ -164,6 +168,7 @@ bool has_code(const Ctx &cx, Code c, uint32_t face)
     case Code::NoTess: found = excluded_as(uv::ExcludeCode::NoTess); break;
     case Code::Virtual: found = excluded_as(uv::ExcludeCode::Virtual); break;
     case Code::Aperture: found = excluded_as(uv::ExcludeCode::Aperture); break;
+    case Code::AllNearDegenerate: found = excluded_as(uv::ExcludeCode::AllNearDegenerate); break;
     case Code::ForcedSeam: found = cs.forced_seams.size() != 0; break;
     case Code::PinConflict: found = chart_has([](const uv::ChartInfo &i) { return i.pins_soft != 0; }); break;
     case Code::PinIgnored: found = chart_has([](const uv::ChartInfo &i) { return i.pins_ignored != 0; }); break;
@@ -181,7 +186,7 @@ bool has_code(const Ctx &cx, Code c, uint32_t face)
 
 void eval_refuse(const Ctx &cx, const expect::Claim &c, EntryResult &r)
 {
-  if (!code_from_chart_set(c.code) && !cx.in.report) {
+  if (!code_from_chart_set(c.code, *cx.in.cs) && !cx.in.report) {
     r.verdict = Verdict::NotMeasured;
     r.msg = "the code comes from the run's report, and there is none";
     return;
@@ -542,7 +547,7 @@ namespace {
 
 template <geom::CoordType C>
 bool run_case_c(const uvcases::CaseRun &run, uvcases::Coord coord, const uv::Method &m, uint16_t family,
-                EvalResult &out, const RunReport *report)
+                EvalResult &out, const RunReport *report, CaseKeep *keep)
 {
   uvcases::CaseOut o;
   if (!uvcases::generate(run, o) || !(o.coords & uvcases::coord_bit(coord))) {
@@ -556,10 +561,9 @@ bool run_case_c(const uvcases::CaseRun &run, uvcases::Coord coord, const uv::Met
   topo::TessCache<C> tc;
   tc.build(k);
   const std::string_view layout = o.mesh.layouts.size() ? std::string_view(o.mesh.layouts[0].name.c_str()) : "main";
-  uv::ChartOptions opt;
-  opt.mode = m.traits().charts;
   ChartSet cs;
-  if (uv::build_chart_set(k, layout, opt, cs, {}, &tc) != uv::ChartBuildCode::Ok) {
+  uv::MethodFlips flips;
+  if (uv::build_method_chart_set(m, k, layout, tc, cs, &flips) != uv::ChartBuildCode::Ok) {
     return false;
   }
   uv::MethodInput mi;
@@ -570,6 +574,11 @@ bool run_case_c(const uvcases::CaseRun &run, uvcases::Coord coord, const uv::Met
   uv::run_method(m, mi, mo);
   util::Vector<const expect::Expect *> entries;
   entries_for(run, family, entries);
+  RunReport derived;
+  if (!report && m.traits().param) {
+    report_from_output(cs, mo, &flips, derived);
+    report = &derived;
+  }
   EvalInput in;
   in.k = &k;
   in.cs = &cs;
@@ -579,21 +588,57 @@ bool run_case_c(const uvcases::CaseRun &run, uvcases::Coord coord, const uv::Met
   in.case_out = &o;
   in.face_of = std::span<const uint32_t>(br.face_of.data(), br.face_of.size());
   evaluate(in, std::span<const expect::Expect *const>(entries.data(), entries.size()), out);
+  if (keep) {
+    keep->mo = std::move(mo);
+    keep->report = report ? *report : RunReport();
+    keep->flips = flips;
+    keep->charts = cs.chart_count();
+    keep->cs = std::move(cs);
+  }
   return true;
 }
 
 } // namespace
 
 bool run_case(const uvcases::CaseRun &run, uvcases::Coord coord, const uv::Method &m, uint16_t family,
-              EvalResult &out, const RunReport *report)
+              EvalResult &out, const RunReport *report, CaseKeep *keep)
 {
   out = EvalResult();
   switch (coord) {
-    case uvcases::Coord::Double: return run_case_c<double>(run, coord, m, family, out, report);
-    case uvcases::Coord::Float: return run_case_c<float>(run, coord, m, family, out, report);
-    case uvcases::Coord::Lattice: return run_case_c<geom::Lattice>(run, coord, m, family, out, report);
+    case uvcases::Coord::Double: return run_case_c<double>(run, coord, m, family, out, report, keep);
+    case uvcases::Coord::Float: return run_case_c<float>(run, coord, m, family, out, report, keep);
+    case uvcases::Coord::Lattice: return run_case_c<geom::Lattice>(run, coord, m, family, out, report, keep);
   }
   return false;
+}
+
+void report_from_output(const uv::ChartSet &cs, const uv::MethodOutput &mo, const uv::MethodFlips *flips,
+                        RunReport &out)
+{
+  out = RunReport();
+  out.charts = int32_t(cs.chart_count());
+  if (flips && flips->ran) {
+    out.nondelaunay = flips->nondelaunay;
+    out.cloned = flips->cloned;
+  }
+  for (uint32_t c = 0; c < uint32_t(mo.report.size()); c++) {
+    const uv::ChartReport &r = mo.report[int(c)];
+    const struct {
+      uv::ParamCode p;
+      Code e;
+    } map[] = {{uv::ParamCode::NotDisk, Code::NotDisk},
+               {uv::ParamCode::PinsCoincide, Code::PinsCoincide},
+               {uv::ParamCode::PinsUnmet, Code::PinsUnmet}};
+    for (const auto &m : map) {
+      if (r.codes & uv::param_code_bit(m.p)) {
+        Refusal f;
+        f.code = m.e;
+        f.chart = c;
+        out.refusals.append(f);
+      }
+    }
+    out.within_budget = out.within_budget && r.within_budget();
+  }
 }
 
 } // namespace ubertopo::test::uvexpect
