@@ -154,6 +154,12 @@ ut_test(test_uv_expect_abf.cc ut_uv_eval)
 ut_test(test_uv_abf.cc ut_uv_eval)
 add_test(NAME test_uv_expect_abf_long COMMAND test_uv_expect_abf --long)
 ut_test(test_uv_expect.cc ut_uvlab_lib)
+# W12: ARAP and Tutte+SD against the table, the flip guard and the nonlinear kinds
+ut_test(test_uv_expect_arap.cc ut_uv_eval)
+add_test(NAME test_uv_expect_arap_long COMMAND test_uv_expect_arap --long)
+ut_test(test_uv_expect_tutte_sd.cc ut_uv_eval)
+add_test(NAME test_uv_expect_tutte_sd_long COMMAND test_uv_expect_tutte_sd --long)
+ut_test(test_uv_flip_guard.cc ut_uv_eval)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
 add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc uvlab/blender.cc)
@@ -197,6 +203,8 @@ set_tests_properties(test_uv_cases_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_lscm_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_tutte_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_abf_long PROPERTIES LABELS long)
+set_tests_properties(test_uv_expect_arap_long PROPERTIES LABELS long)
+set_tests_properties(test_uv_expect_tutte_sd_long PROPERTIES LABELS long)
 set_tests_properties(test_tess_overlay_long PROPERTIES LABELS long)
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)
