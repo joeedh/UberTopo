@@ -149,6 +149,10 @@ add_test(NAME test_uv_expect_lscm_long COMMAND test_uv_expect_lscm --long)
 ut_test(test_uv_expect_tutte.cc ut_uv_eval)
 ut_test(test_uv_pins.cc ut_uv_eval)
 add_test(NAME test_uv_expect_tutte_long COMMAND test_uv_expect_tutte --long)
+# W11: ABF++ against the table
+ut_test(test_uv_expect_abf.cc ut_uv_eval)
+ut_test(test_uv_abf.cc ut_uv_eval)
+add_test(NAME test_uv_expect_abf_long COMMAND test_uv_expect_abf --long)
 ut_test(test_uv_expect.cc ut_uvlab_lib)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
@@ -192,6 +196,7 @@ set_tests_properties(test_tess_cache_road PROPERTIES LABELS long)
 set_tests_properties(test_uv_cases_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_lscm_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_tutte_long PROPERTIES LABELS long)
+set_tests_properties(test_uv_expect_abf_long PROPERTIES LABELS long)
 set_tests_properties(test_tess_overlay_long PROPERTIES LABELS long)
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)

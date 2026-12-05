@@ -98,6 +98,11 @@ inline FamilyTally run_family(const uv::Method &m, uint16_t family, const Family
         }
         else if (!cr.solved) {
           t.unsolved++;
+          if (args.verbose) {
+            const uv::ChartOutcome &co = keep.mo.chart[int(&cr - keep.mo.report.data())];
+            printf("UNSOLVED %s [%s] chart %d: %s\n", uvcases::label(run).c_str(), uvcases::coord_name(coord),
+                   int(&cr - keep.mo.report.data()), co.reason ? co.reason : "?");
+          }
         }
         else {
           t.accept[int(cr.accept)]++;
