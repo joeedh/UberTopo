@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "litestl/math/detmath.h"
+#include "litestl/solve/gmres.h"
 #include "litestl/solve/ldlt.h"
 #include "ubertopo/uv/param/accept.h"
 #include "ubertopo/uv/param/lscm.h"
@@ -57,205 +58,6 @@ struct Wt {
   int32_t i, j;
   double w;
 };
-
-/* a nonsymmetric CSR matrix, rows by reduced index */
-struct Csr {
-  int32_t n = 0;
-  util::Vector<int32_t> ptr, col;
-  util::Vector<double> val;
-
-  void multiply(const double *x, double *y) const
-  {
-    for (int32_t r = 0; r < n; r++) {
-      double s = 0.0;
-      for (int32_t k = ptr[r]; k < ptr[r + 1]; k++) {
-        s += val[k] * x[col[k]];
-      }
-      y[r] = s;
-    }
-  }
-};
-
-double dot(const double *a, const double *b, int32_t n)
-{
-  double s = 0.0;
-  for (int32_t i = 0; i < n; i++) {
-    s += a[i] * b[i];
-  }
-  return s;
-}
-
-struct GmresResult {
-  int32_t iterations = 0;
-  bool converged = false;
-  bool decreasing = false; /* the last restart lowered the residual */
-  bool failed = false;     /* the preconditioner's solve failed */
-};
-
-/* Right-preconditioned restarted GMRES with modified Gram-Schmidt; x holds
- * the start and the result. It stops when the componentwise backward error
- * (Oettli and Prager), max_i |r_i| / ((|A| |x|)_i + |b_i|), is at most
- * tol_rel: a residual relative to |b| has a rounding floor of about
- * eps |A| |x| / |b|, which a chart with short edges (large mean-value
- * weights) puts above any fixed tolerance, and a normwise backward error is
- * dominated by those large rows and lets the small ones go unsolved. Within
- * a restart the Arnoldi estimate is driven to 2^-8 tol_rel |b|: on an
- * ill-conditioned chart it drifts from the true residual, and stopping on
- * it ends restarts early without progress (G6). */
-GmresResult gmres(const Csr &a, const solve::Ldlt &m, const double *b, double *x, double tol_rel, int32_t max_iter,
-                  int32_t restart)
-{
-  GmresResult res;
-  const int32_t n = a.n;
-  const double bnorm = std::sqrt(dot(b, b, n));
-  util::Vector<double> r, w, z, t;
-  r.resize(n);
-  w.resize(n);
-  z.resize(n);
-  t.resize(n);
-  auto residual = [&]() {
-    a.multiply(x, r.data());
-    for (int32_t i = 0; i < n; i++) {
-      r[i] = b[i] - r[i];
-    }
-    return std::sqrt(dot(r.data(), r.data(), n));
-  };
-  if (!(bnorm > 0.0)) {
-    for (int32_t i = 0; i < n; i++) {
-      x[i] = 0.0;
-    }
-    res.converged = true;
-    return res;
-  }
-  /* r must hold the current residual */
-  auto omega = [&]() {
-    double worst = 0.0;
-    for (int32_t i = 0; i < n; i++) {
-      double s = std::fabs(b[i]);
-      for (int32_t k = a.ptr[i]; k < a.ptr[i + 1]; k++) {
-        s += std::fabs(a.val[k] * x[a.col[k]]);
-      }
-      const double e = s > 0.0 ? std::fabs(r[i]) / s : (r[i] == 0.0 ? 0.0 : INFINITY);
-      worst = e > worst || e != e ? e : worst;
-    }
-    return worst;
-  };
-  auto backward_ok = [&]() { return omega() <= tol_rel; };
-  const double tol = tol_rel * bnorm;
-  const int32_t m1 = std::max<int32_t>(1, restart);
-  util::Vector<double> V;
-  V.resize(size_t(m1 + 1) * size_t(n));
-  util::Vector<double> H, cs, sn, g, y;
-  H.resize((m1 + 1) * m1);
-  cs.resize(m1);
-  sn.resize(m1);
-  g.resize(m1 + 1);
-  y.resize(m1);
-  double beta = residual();
-  while (true) {
-    if (!std::isfinite(beta)) {
-      res.failed = true;
-      return res;
-    }
-    if (beta <= tol || backward_ok()) {
-      res.converged = true;
-      return res;
-    }
-    if (res.iterations >= max_iter) {
-      return res;
-    }
-    for (int32_t i = 0; i < n; i++) {
-      V[i] = r[i] / beta;
-    }
-    for (int32_t i = 0; i <= m1; i++) {
-      g[i] = 0.0;
-    }
-    g[0] = beta;
-    int32_t k = 0;
-    for (int32_t j = 0; j < m1 && res.iterations < max_iter; j++) {
-      double *vj = V.data() + size_t(j) * n;
-      if (m.solve(util::span<const double>(vj, size_t(n)), util::span<double>(z.data(), size_t(n))) !=
-          solve::Status::Ok)
-      {
-        res.failed = true;
-        return res;
-      }
-      a.multiply(z.data(), w.data());
-      res.iterations++;
-      for (int32_t i = 0; i <= j; i++) {
-        const double *vi = V.data() + size_t(i) * n;
-        const double h = dot(w.data(), vi, n);
-        H[i * m1 + j] = h;
-        for (int32_t q = 0; q < n; q++) {
-          w[q] -= h * vi[q];
-        }
-      }
-      const double hn = std::sqrt(dot(w.data(), w.data(), n));
-      H[(j + 1) * m1 + j] = hn;
-      for (int32_t i = 0; i < j; i++) {
-        const double h0 = H[i * m1 + j], h1 = H[(i + 1) * m1 + j];
-        H[i * m1 + j] = cs[i] * h0 + sn[i] * h1;
-        H[(i + 1) * m1 + j] = -sn[i] * h0 + cs[i] * h1;
-      }
-      const double hjj = H[j * m1 + j], hj1 = H[(j + 1) * m1 + j];
-      const double rho = std::sqrt(hjj * hjj + hj1 * hj1);
-      if (rho > 0.0) {
-        cs[j] = hjj / rho;
-        sn[j] = hj1 / rho;
-      }
-      else {
-        cs[j] = 1.0;
-        sn[j] = 0.0;
-      }
-      H[j * m1 + j] = rho;
-      H[(j + 1) * m1 + j] = 0.0;
-      g[j + 1] = -sn[j] * g[j];
-      g[j] = cs[j] * g[j];
-      k = j + 1;
-      if (hn > 0.0) {
-        double *vn = V.data() + size_t(j + 1) * n;
-        for (int32_t q = 0; q < n; q++) {
-          vn[q] = w[q] / hn;
-        }
-      }
-      if (std::fabs(g[j + 1]) <= 0x1p-8 * tol || !(hn > 0.0)) {
-        break;
-      }
-    }
-    /* y = H^-1 g, upper triangular */
-    for (int32_t i = k - 1; i >= 0; i--) {
-      double s = g[i];
-      for (int32_t q = i + 1; q < k; q++) {
-        s -= H[i * m1 + q] * y[q];
-      }
-      y[i] = H[i * m1 + i] != 0.0 ? s / H[i * m1 + i] : 0.0;
-    }
-    for (int32_t q = 0; q < n; q++) {
-      double s = 0.0;
-      for (int32_t i = 0; i < k; i++) {
-        s += y[i] * V[size_t(i) * n + q];
-      }
-      t[q] = s;
-    }
-    if (m.solve(util::span<const double>(t.data(), size_t(n)), util::span<double>(z.data(), size_t(n))) !=
-        solve::Status::Ok)
-    {
-      res.failed = true;
-      return res;
-    }
-    for (int32_t q = 0; q < n; q++) {
-      x[q] += z[q];
-    }
-    const double nb = residual();
-    res.decreasing = nb < beta;
-    if (!res.decreasing) {
-      /* stagnation: no restart can help */
-      res.converged = nb <= tol || backward_ok();
-      return res;
-    }
-    beta = nb;
-  }
-}
 
 /* tan(alpha / 2) at a corner with edges of lengths la and lb, |cross| and
  * dot; clamped to the angle range [eps, pi - eps] if asked */
@@ -493,10 +295,11 @@ bool tutte_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cl
       }
     }
 
-    /* A (nonsymmetric, full rows) and its right-hand sides */
-    Csr A;
-    A.n = nf;
-    A.ptr.resize(nf + 1);
+    /* A (nonsymmetric, full rows, the diagonal first) and its right-hand
+     * sides */
+    util::Vector<int32_t> aptr, acol;
+    util::Vector<double> aval;
+    aptr.resize(nf + 1);
     util::Vector<double> bu, bv;
     bu.resize(nf);
     bv.resize(nf);
@@ -510,28 +313,28 @@ bool tutte_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cl
           continue;
         }
         const int32_t r = red[i];
-        A.ptr[r] = A.col.size();
+        aptr[r] = acol.size();
         double diag = 0.0, su = 0.0, svv = 0.0;
-        const int d_at = A.col.size();
-        A.col.append(r);
-        A.val.append(0.0);
+        const int d_at = acol.size();
+        acol.append(r);
+        aval.append(0.0);
         while (k < w.size() && w[k].i == i) {
           const Wt &e = w[k++];
           diag += e.w;
           if (red[e.j] >= 0) {
-            A.col.append(red[e.j]);
-            A.val.append(-e.w);
+            acol.append(red[e.j]);
+            aval.append(-e.w);
           }
           else {
             su += e.w * x[e.j][0];
             svv += e.w * x[e.j][1];
           }
         }
-        A.val[d_at] = diag;
+        aval[d_at] = diag;
         bu[r] = su;
         bv[r] = svv;
       }
-      A.ptr[nf] = A.col.size();
+      aptr[nf] = acol.size();
     }
     /* M: the symmetrized system, upper storage, rows sorted */
     util::Vector<int32_t> mptr, mcol;
@@ -583,8 +386,7 @@ bool tutte_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cl
       reason = "Tutte's preconditioner (the symmetrized Laplacian) failed to factor";
       return false;
     }
-    /* the columns of A's rows needn't be sorted for the product; GMRES from
-     * the preconditioner's solution */
+    /* GMRES from the preconditioner's solution */
     util::Vector<double> xu, xv;
     xu.resize(nf);
     xv.resize(nf);
@@ -596,18 +398,32 @@ bool tutte_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cl
       reason = "Tutte's preconditioner failed to solve";
       return false;
     }
-    const GmresResult gu =
-        gmres(A, ldlt, bu.data(), xu.data(), opt.residual_rel, opt.budget.iterations, opt.restart);
-    const GmresResult gv =
-        gmres(A, ldlt, bv.data(), xv.data(), opt.residual_rel, opt.budget.iterations, opt.restart);
+    const solve::GeneralCsrView A{nf, aptr.data(), acol.data(), aval.data()};
+    const solve::LdltPreconditioner pre(ldlt);
+    solve::GmresOptions go;
+    go.tol_rel = opt.residual_rel;
+    go.max_iterations = opt.budget.iterations;
+    go.restart = opt.restart;
+    const solve::GmresResult gu =
+        solve::gmres(A, {bu.data(), size_t(nf)}, {xu.data(), size_t(nf)}, go, &pre);
+    const solve::GmresResult gv =
+        solve::gmres(A, {bv.data(), size_t(nf)}, {xv.data(), size_t(nf)}, go, &pre);
     rep.iterations += gu.iterations + gv.iterations;
     rep.evaluations += gu.iterations + gv.iterations;
-    if (gu.failed || gv.failed) {
-      reason = "Tutte's GMRES failed (a value isn't finite)";
+    /* Converged, IterationLimit and Stagnated leave a finite x */
+    auto failed = [](const solve::GmresResult &g) {
+      return g.status == solve::GmresStatus::PreconditionerFailed || g.status == solve::GmresStatus::NotFinite ||
+             g.status == solve::GmresStatus::InvalidInput;
+    };
+    if (failed(gu) || failed(gv)) {
+      const bool pf = gu.status == solve::GmresStatus::PreconditionerFailed ||
+                      gv.status == solve::GmresStatus::PreconditionerFailed;
+      reason = pf ? "Tutte's GMRES failed (the preconditioner's solve failed)" :
+                    "Tutte's GMRES failed (a value isn't finite)";
       return false;
     }
-    auto ok = [&](const GmresResult &g) {
-      return g.converged || (g.decreasing && g.iterations >= opt.budget.iterations);
+    auto ok = [&](const solve::GmresResult &g) {
+      return g.converged() || (g.decreasing && g.iterations >= opt.budget.iterations);
     };
     rep.converged = ok(gu) && ok(gv);
     for (int32_t i = 0; i < nuv; i++) {

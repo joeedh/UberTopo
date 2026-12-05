@@ -36,7 +36,8 @@
  *   mean-value weights w_ij != w_ji, so the system isn't symmetric and isn't
  *   an energy's: LDLT can't solve it directly (the plan assumed a direct
  *   solve; W10b's deviation). It is solved per coordinate by restarted
- *   GMRES (Saad and Schultz 1986), right-preconditioned by the LDLT of the
+ *   GMRES (Saad and Schultz 1986; litestl's solve::gmres, which has the
+ *   stopping rule's reasons), right-preconditioned by the LDLT of the
  *   symmetrized system (weights (w_ij + w_ji) / 2: an SPD Laplacian with
  *   the boundary fixed), from the preconditioner's solution, until the
  *   residual relative to |b| or the componentwise backward error is at most
