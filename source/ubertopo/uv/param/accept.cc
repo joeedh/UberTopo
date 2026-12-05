@@ -84,7 +84,8 @@ void accept_charts(const topo::ComplexBase &k, const ChartSet &cs, std::span<con
     }
     r.accept = code;
     if (code != AcceptCode::Ok && out.chart[int(c)].status == MethodStatus::Ok) {
-      out.chart[int(c)] = {MethodStatus::Failed, accept_code_name(code)};
+      const bool why = code == AcceptCode::NotConverged && r.not_converged_reason;
+      out.chart[int(c)] = {MethodStatus::Failed, why ? r.not_converged_reason : accept_code_name(code)};
     }
   }
 }

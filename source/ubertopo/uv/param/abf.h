@@ -68,6 +68,41 @@
  * confirm it; on a chart of 10^6 triangles that costs as much as the
  * reconstruction.
  *
+ * Two rules end a run that is chasing a minimum on the guard's boundary (an
+ * angle of 0; see the debugging guide), both NotConverged (W11b, the owner's
+ * decisions of 2026-12-04):
+ *  - Guard-bound. A step is an accepted Newton step: an iteration whose line
+ *    search accepted a trial, so the angles moved. A step is guarded (cut
+ *    short by the angle guard) when the guard capped its first trial, that
+ *    is, when the line search's first_step_of_max_step (0.8) times the
+ *    guard's step limit along the SQP step is below the full step 1; the
+ *    search may backtrack further from there. Iterations without an accepted
+ *    step count neither way. A run is guard-bound when it took at least one
+ *    step and every step was guarded. A guard-bound run that ends its budget
+ *    still decreasing is not converged (AbfStop::GuardBound); before W11b
+ *    "still decreasing" made it converged. A run that converged by the solver
+ *    core's own tests stays converged, guarded steps or not, and a run that
+ *    failed otherwise (stalled, a failed factorization) and is guard-bound
+ *    reports GuardBound as its reason.
+ *  - Collapse. At the start of every Newton iteration, before its step and
+ *    the reduced factorization, the constraint set checks the angles. A
+ *    watched triangle has collapsed when its angles would make a
+ *    near-degenerate frame: s0 s1 s2 <= kNearDegenerate max(s)^2 for their
+ *    sines, the class test of classes.h (2A <= kNearDegenerate L1^2) on the
+ *    shape the angles make, the same test abf_frame refuses. For a needle it
+ *    fires when the smallest angle's sine is about 2^-20. Watched triangles
+ *    are those that aren't NearDegenerate and whose start angles pass the
+ *    test, so a run never stops at its start. On a collapse the set returns
+ *    a failed status, which ends the solver core (FactorizationFailed) at the
+ *    current angles; the guard keeps them in (0, pi), so they are finite and
+ *    the reconstruction runs as usual (AbfStop::Collapsed). The check comes
+ *    before the solver's convergence tests at that iterate, so a collapse
+ *    wins over them.
+ * litestl's solver has no per-iteration hook, so both rules are counted and
+ * checked inside AbfConstraints::step, which the SQP calls once per
+ * iteration: the angles differ from the previous call's exactly when the
+ * previous iteration accepted a step.
+ *
  * The reconstruction: lscm_chart (lscm.h) with each operator triangle's frame
  * built from its angles by the law of sines (corner 1 at (sin a2, 0),
  * corner 2 at sin a1 (cos a0, sin a0)), scaled so its area is the 3-D
@@ -110,9 +145,25 @@ struct AbfOptions {
   /** The absolute convergence floor on max(stationarity, |C|_inf) (see the
    * header comment). */
   double residual_abs = defaults::kAbfResidualAbs;
+  /** End the angle stage when an angle collapses (see the header comment).
+   * Off only in tests, to reach the regularization and the guard-bound rule
+   * on charts where a collapse would end the run first. */
+  bool stop_on_collapse = true;
   /** The reconstruction: LSCM's options (its policy is the Linear recipe's). */
   LscmOptions recon;
 };
+
+/** Why the angle stage didn't converge (see the header comment). */
+enum class AbfStop : uint8_t {
+  None,       /* converged */
+  Solver,     /* the solver core's verdict: stalled, failed, or out of budget and not decreasing */
+  GuardBound, /* every step was cut short by the angle guard */
+  Collapsed,  /* an angle collapsed below the near-degenerate threshold: stopped early */
+};
+
+/** The NotConverged reason acceptance gives for @p s (a string literal), or
+ * null for None and Solver, which keep the code's own name. */
+const char *abf_stop_reason(AbfStop s);
 
 /** The angle stage's outcome on one chart. */
 struct AbfAngles {
@@ -123,8 +174,13 @@ struct AbfAngles {
   int32_t iterations = 0, evaluations = 0;
   int32_t factorizations = 0;
   int32_t regularizations = 0; /* retries with a regularized reduced matrix */
-  bool converged = false;      /* converged, or still decreasing when the budget ran out */
-  double violation = 0.0;      /* |C|_inf at the end */
+  int32_t steps = 0;           /* accepted Newton steps */
+  int32_t guarded_steps = 0;   /* of those, the ones the angle guard cut short */
+  /* converged by the solver's tests, or still decreasing when the budget ran
+   * out without being guard-bound, and no angle collapsed */
+  bool converged = false;
+  AbfStop stop = AbfStop::None;
+  double violation = 0.0; /* |C|_inf at the end */
 };
 
 /** The true 3-D angles of chart @p c's operator triangles, three per triangle
@@ -148,7 +204,8 @@ bool abf_frame(double a0, double a1, double a2, double twice_area, TriFrame &f);
 /** Solves chart @p c by ABF++ (see the header comment): the angle stage, then
  * the reconstruction. Fills @p uv and @p rep as lscm_chart does, adding the
  * angle stage's iterations, budget and regularizations; rep.converged is the
- * angle stage's and the reconstruction's together. */
+ * angle stage's and the reconstruction's together, and
+ * rep.not_converged_reason the angle stage's abf_stop_reason. */
 bool abf_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls, const AbfOptions &opt,
                litestl::util::Vector<double2> &uv, ChartReport &rep, const char *&reason);
 

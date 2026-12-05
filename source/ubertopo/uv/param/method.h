@@ -111,6 +111,9 @@ struct ChartReport {
   uint8_t mirrored = 0;               /* solved with one UV axis negated (pins demand a reflection) */
   AcceptCode accept = AcceptCode::NotSolved;
   int32_t regularizations = 0;        /* ABF++: retries with a regularized reduced matrix (abf.h) */
+  /* A string literal: why the stage didn't converge, acceptance's reason for a
+   * NotConverged verdict; null to give the code's own name (ABF++, W11b) */
+  const char *not_converged_reason = nullptr;
 
   bool within_budget() const
   {

@@ -8,7 +8,8 @@
  * first failure is its verdict (AcceptCode):
  *  1. NotFinite: every UV of the chart is finite;
  *  2. NotConverged: the solves converged, or ran out of their iteration
- *     budget while still decreasing (ChartReport::converged);
+ *     budget while still decreasing (ChartReport::converged). The chart's
+ *     reason is the stage's ChartReport::not_converged_reason, if it gave one;
  *  3. Flipped: no judge triangle (T(f), P3) that isn't near-degenerate is
  *     flipped or of zero area against the chart's orientation, by exact
  *     orient2d on the stored values. The orientation is the stage's: +1, or

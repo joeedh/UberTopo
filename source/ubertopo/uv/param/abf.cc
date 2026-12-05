@@ -30,6 +30,44 @@ constexpr double kPi = 3.14159265358979311600;
  * where log sin isn't finite. Only the start moves; the target stays. */
 constexpr double kStartMargin = 0x1p-40;
 
+/* The angle guard: the largest t for which angle a + t d stays in (0, pi).
+ * Shared by AbfAngleKind's max_step and AbfConstraints' count of guarded
+ * steps, so the two can't drift apart. */
+double angle_step_limit(double a, double d)
+{
+  if (d < 0.0) {
+    return a / -d;
+  }
+  if (d > 0.0) {
+    return (kPi - a) / d;
+  }
+  return std::numeric_limits<double>::infinity();
+}
+
+/* The class test of classes.h (2A <= kNearDegenerate L1^2) on the shape of a
+ * triangle whose angles have sines s0, s1, s2: with circumradius 1/2, twice
+ * its area is s0 s1 s2 and its longest edge max(s). */
+bool near_degenerate_shape(double s0, double s1, double s2)
+{
+  const double area = s2 * (s1 * s0);
+  const double l1 = std::max(s0, std::max(s1, s2));
+  return !(area > defaults::kNearDegenerate * (l1 * l1));
+}
+
+/* Whether a triangle with angles @p a would make a near-degenerate frame
+ * (abf_frame's refusal). Angles outside (0, pi) count as collapsed. */
+bool collapsed_angles(const double *a)
+{
+  if (!(a[0] > 0.0 && a[0] < kPi && a[1] > 0.0 && a[1] < kPi && a[2] > 0.0 && a[2] < kPi)) {
+    return true;
+  }
+  double s[3], co;
+  for (int k = 0; k < 3; k++) {
+    detmath::sincos(a[k], &s[k], &co);
+  }
+  return near_degenerate_shape(s[0], s[1], s[2]);
+}
+
 /* One row per angle: r = alpha - beta, energy 1/2 w r^2 (abf.h). Its step
  * limit keeps the angle in (0, pi). */
 class AbfAngleKind : public solve::ResidualKind<AbfAngleKind, 1, 1, 1> {
@@ -59,13 +97,7 @@ public:
       invalid = true;
       return std::numeric_limits<double>::infinity();
     }
-    if (d < 0.0) {
-      return a / -d;
-    }
-    if (d > 0.0) {
-      return (kPi - a) / d;
-    }
-    return std::numeric_limits<double>::infinity();
+    return angle_step_limit(a, d);
   }
 
 private:
@@ -104,6 +136,24 @@ public:
   }
   int32_t regularizations = 0;
   int32_t factorizations = 0;
+  /* W11b (abf.h): accepted steps, those the guard cut short, and whether a
+   * watched triangle collapsed (which ended the solve) */
+  int32_t steps = 0, guarded_steps = 0;
+  bool collapsed = false;
+  /* the line search's first_step_of_max_step, which decides whether the
+   * guard caps a step's first trial */
+  double first_step_of_max_step = 0.8;
+
+  /* The triangles the collapse check watches: those that aren't
+   * NearDegenerate (@p cls, the chart's operator classes) and whose start
+   * angles @p x0 don't already make a near-degenerate frame. */
+  void watch(std::span<const TriClass> cls, const double *x0)
+  {
+    watch_.resize(nt_);
+    for (int32_t t = 0; t < nt_; t++) {
+      watch_[t] = (cls[t] != TriClass::NearDegenerate && !collapsed_angles(x0 + 3 * t)) ? 1 : 0;
+    }
+  }
 
   void violation(const double *x, double &l1, double &linf) const override
   {
@@ -129,6 +179,32 @@ public:
       return res;
     }
     const double *g = in.gradient;
+
+    /* W11b: the SQP calls step() once per iteration, so the angles moved
+     * since the last call exactly when that iteration accepted its step. h.n
+     * is 3 nt, so no angle is eliminated and in.x, p and the line search's dx
+     * are the same vectors. */
+    if (int32_t(last_x_.size()) == n) {
+      if (!std::equal(in.x, in.x + n, last_x_.data())) {
+        steps++;
+        guarded_steps += last_capped_ ? 1 : 0;
+      }
+    }
+    else {
+      last_x_.resize(n);
+    }
+    std::copy(in.x, in.x + n, last_x_.data());
+    /* A collapsed angle ends the solve before this iteration's factorization;
+     * the solver core keeps the current, finite angles. Singular because that
+     * is where the reduced matrix is headed (the debugging guide). */
+    for (int32_t t = 0; t < int32_t(watch_.size()); t++) {
+      if (watch_[t] && collapsed_angles(in.x + 3 * t)) {
+        collapsed = true;
+        res.status = solve::Status::Singular;
+        return res;
+      }
+    }
+
     eval(in.x, true);
     u_.resize(n);
     for (int32_t a = 0; a < n; a++) {
@@ -231,6 +307,14 @@ public:
         stat = std::fmax(stat, std::fabs(gl));
       }
     }
+    /* W11b: whether the guard will cap this step's first trial (the line
+     * search's test: first_step_of_max_step times the limit below the SQP's
+     * full step, 1) */
+    double t_lim = std::numeric_limits<double>::infinity();
+    for (int32_t a = 0; a < n; a++) {
+      t_lim = std::fmin(t_lim, angle_step_limit(in.x[a], p[a]));
+    }
+    last_capped_ = std::isfinite(t_lim) && first_step_of_max_step * t_lim < 1.0;
     res.multiplier_max = lmax;
     res.stationarity = stat;
     return res;
@@ -579,6 +663,9 @@ private:
   mutable util::Vector<double> c_, ls_, cot_;
   solve::Ldlt ldlt_;
   bool analyzed_ = false;
+  util::Vector<uint8_t> watch_;  /* per triangle: checked for a collapse */
+  util::Vector<double> last_x_;  /* the angles at the last step() */
+  bool last_capped_ = false;     /* the guard caps the last step's first trial */
 };
 
 } // namespace
@@ -605,6 +692,19 @@ void abf_true_angles(const ChartSet &cs, uint32_t c, util::Vector<double> &beta)
   }
 }
 
+const char *abf_stop_reason(AbfStop s)
+{
+  switch (s) {
+    case AbfStop::None:
+    case AbfStop::Solver: return nullptr;
+    case AbfStop::GuardBound:
+      return "rejected: the solve didn't converge (every ABF++ step was cut short by the angle guard)";
+    case AbfStop::Collapsed:
+      return "rejected: the solve didn't converge (an ABF++ angle collapsed below the near-degenerate threshold)";
+  }
+  return nullptr;
+}
+
 bool abf_frame(double a0, double a1, double a2, double twice_area, TriFrame &f)
 {
   if (!(a0 > 0.0 && a0 < kPi && a1 > 0.0 && a1 < kPi && a2 > 0.0 && a2 < kPi)) {
@@ -616,11 +716,10 @@ bool abf_frame(double a0, double a1, double a2, double twice_area, TriFrame &f)
   detmath::sincos(a2, &s2, &c2);
   (void)c1;
   (void)c2;
-  const double area = s2 * (s1 * s0); /* twice the area of the frame with 2R = 1 */
-  const double l1 = std::max(s0, std::max(s1, s2));
-  if (!(area > defaults::kNearDegenerate * (l1 * l1)) || !(twice_area > 0.0)) {
+  if (near_degenerate_shape(s0, s1, s2) || !(twice_area > 0.0)) {
     return false;
   }
+  const double area = s2 * (s1 * s0); /* twice the area of the frame with 2R = 1 */
   const double k = std::sqrt(twice_area / area);
   TriFrame out;
   out.x1 = k * s2;
@@ -696,6 +795,10 @@ bool abf_angles(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
   solve::SolveOptions so;
   so.strategies.append({solve::StrategyKind::Newton, {opt.budget.iterations, opt.budget.evaluations}});
   so.convergence.grad_floor_abs = opt.residual_abs;
+  cons.first_step_of_max_step = so.line_search.first_step_of_max_step;
+  if (opt.stop_on_collapse) {
+    cons.watch(op_cls.subspan(v.op_begin, size_t(nt)), x.data());
+  }
   const solve::SolveReport r = solver.solve(util::span<double>(x.data(), size_t(x.size())), so);
   for (const solve::StrategyReport &s : r.strategies) {
     out.iterations += s.iterations;
@@ -703,7 +806,23 @@ bool abf_angles(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
   }
   out.factorizations = cons.factorizations;
   out.regularizations = cons.regularizations;
-  out.converged = r.converged_or_decreasing();
+  out.steps = cons.steps;
+  out.guarded_steps = cons.guarded_steps;
+  /* the two rules of W11b (abf.h): a collapse, then a guard-bound run */
+  const bool guard_bound = out.steps > 0 && out.guarded_steps == out.steps;
+  if (cons.collapsed) {
+    out.stop = AbfStop::Collapsed;
+  }
+  else if (r.converged()) {
+    out.stop = AbfStop::None;
+  }
+  else if (guard_bound) {
+    out.stop = AbfStop::GuardBound;
+  }
+  else {
+    out.stop = r.converged_or_decreasing() ? AbfStop::None : AbfStop::Solver;
+  }
+  out.converged = out.stop == AbfStop::None;
   out.violation = r.violation;
   out.alpha = std::move(x);
   return true;
@@ -743,6 +862,9 @@ bool abf_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls,
     return false;
   }
   rep.converged = (rep.converged && ang.converged) ? 1 : 0;
+  if (!ang.converged) {
+    rep.not_converged_reason = abf_stop_reason(ang.stop);
+  }
   return true;
 }
 
