@@ -2107,3 +2107,134 @@ tests. **Built 2026-12-04 on branch `uv-w12`.**
   - a "stalled at the guard" outcome, distinct from Stalled, so a constrained optimum
     can be told apart from a solver failure;
   - a nonsymmetric solver, as W10b noted (Tutte's start still uses W10b's GMRES).
+
+## Tutte+SD performance
+
+Why `test_uv_expect_tutte_sd --long` takes about two hours. Profiled 2026-12-05 on
+branch `uv-sd-perf` (master b581ca3, litestl 36a86c2), Release clang-cl with `/Z7`
+(the same code as Release), on Z1 in double.
+
+- **How it was measured:**
+  - temporary timers in `tutte_sd_chart`, not committed. They covered the start, the
+    setup, `Solver::prepare`, and each strategy's report (iterations, factorizations,
+    backtracks, guard caps, seconds, energy trace);
+  - the per-iteration kernels, timed again at the final iterate through
+    `Solver::assembler()`: `hessian`, `energy_gradient`, `max_step` and `dot`;
+  - a separate `Ldlt` analyze, factorize and solve of the last assembled Hessian, with
+    nnz(L), Σ (column count)² (the factorization's multiply-subtracts) and the
+    fundamental supernodes;
+  - VS's sampling profiler on Z1 at 10⁵, decoded with xperf (`docs/debugging.md`);
+  - runs: Z1 point 2 (grid, 10⁵ triangles), point 6 (sphere, 10⁵) and point 3 (grid,
+    10⁶), the last with Newton capped at 1 and 3 iterations and once in full.
+- **Where a run's time goes:**
+
+  | Phase | Grid 10⁵ | Sphere 10⁵ | Grid 10⁶ |
+  |---|---|---|---|
+  | Tutte start | 0.21 s | 0.34 s | 10.5–11.1 s |
+  | Setup (pins, guard rows, terms) | 0.04 s | 0.05 s | 0.5–0.6 s |
+  | `Solver::prepare` (variable map, pattern) | 0.12 s | 0.13 s | 1.7–2.3 s |
+  | Newton | 21 iterations, 19.8–26.7 s | 12 iterations, 8.2–9.3 s | 24 iterations, 1,540 s (64 s each) |
+  | L-BFGS, gradient descent | not run (Newton converged) | not run | not run |
+  | Acceptance | about 0.2 s | about 0.2 s | about 3.3 s |
+  | The harness (case, chart set, evaluation) | 0.4 s | 0.4 s | 6–8 s |
+  | Whole run | 20.8–27.8 s | 10.2–10.6 s | 1,563 s (W12: 2,344 s) |
+
+- **Inside one Newton iteration:**
+
+  | Step | 10⁵ (n = 101,247) | 10⁶ (n = 1,002,525) |
+  |---|---|---|
+  | Assembly (`Assembler::hessian`, projected) | 3 ms | 33 ms |
+  | Symbolic analysis (AMD, elimination tree), first iteration only | 0.06–0.10 s | 1.2–1.5 s |
+  | Numeric factorization | 0.95–1.6 s | 52–69 s |
+  | Solve | 16–29 ms | 0.22–0.26 s |
+  | Line search: energy and gradient, per trial | 0.6 ms | 10 ms |
+  | Guard (`max_step`) | 0.3 ms | 4 ms |
+  | Trials per iteration | 1 (no backtracks) | 1 |
+  | Heap allocations | 7 | 7 |
+
+  - The factorization is 97 % of an iteration at 10⁵ and 99 % at 10⁶. In the
+    profile at 10⁵, `Ldlt::factorize` has 90 % of the process's CPU samples (21.9 M of
+    24.5 M). Next come `Ldlt::solve_kernel` (1.5 %), metrics sorting in acceptance and
+    evaluation (1.6 %), and the assembly (under 1 %).
+  - The 7 allocations, counted from the code: one `parallel_reduce` results vector
+    each in `hessian`, `dot` and `max_step` per kind (2 kinds on Z1), the
+    `Ldlt::solve` work vector (n doubles), and per line-search trial two in
+    `energy_gradient` and `max_abs`. None is in the factorization. Heap functions
+    (ntdll, ucrtbase, vcruntime) have under 0.3 % of the samples.
+  - The factor at 10⁶: nnz(A) 7.5 M, nnz(L) 140 M (1.7 GB with its values), Σ (column
+    count)² 1.4·10¹¹. At 10⁵: nnz(L) 9.1 M, Σ 3.0·10⁹. That is 2.0–2.7·10⁹
+    multiply-subtracts a second, the speed of the simplicial scatter loop. litestl's
+    own benchmark agrees (LSCM at 10⁶: 94 s; Eigen's simplicial LDLᵀ 67 s).
+- **Findings, by cost:**
+  1. **The numeric factorization, once per Newton iteration** (W12's claim, confirmed):
+     97–99 % of the solve. The symbolic analysis is *not* redone: `Solver` keeps
+     `ldlt_analyzed_`, so AMD and the elimination tree run once per solve (1.2–1.5 s at
+     10⁶), and each later factorization only checks the pattern with a `memcmp`
+     (30 MB at 10⁶, a few ms). Newton never refactored for damping on Z1 (one
+     factorization per iteration, μ stayed 0).
+  2. **The iteration count, which the start sets.** Tutte puts the square grid on a
+     circle, which compresses triangles near the boundary. Newton then takes full
+     steps (no backtracks, no guard caps) and roughly halves the energy each time, for
+     17 of its 21 iterations at 10⁵ (ratios 0.49–0.54), before 4 quadratic ones.
+     That is Newton on SD's σ⁻² term: on f(σ) = σ⁻² a Newton step moves σ to 4σ/3, so
+     f falls to 9/16 per step. At 10⁶ the start's energy is 10 times larger, and
+     Newton took 24 iterations, 20 of them in the halving phase: log₂ 10 ≈ 3 more than
+     at 10⁵.
+  3. **Polishing iterations on curved charts.** On the sphere at 10⁵ the energy is
+     constant to 7 digits after iteration 7 of 12, and to 10 digits after iteration 8.
+     The last 4–5 iterations only drive ‖g‖∞ down to 2^-30 of its start (`kGradRel`).
+  4. **Everything else is small:** the Tutte start (itself one Laplacian
+     factorization, 0.5 % of a 10⁶ run), `Solver::prepare` (0.1 %), acceptance (0.1 %),
+     the allocations above and the pattern `memcmp` (each under 0.01 %).
+- **Fixed:** nothing. No obvious inefficiency in UberTopo's code costs more than
+  0.5 % of a run, and the factorization can't be made faster without changing its
+  summation order, so without changing the UVs. The branch's commits are docs only.
+- **Not fixed: they change results (estimates):**
+  - **Start from LSCM when its layout has no flips,** falling back to Tutte (as ARAP
+    does). Measured with a temporary switch:
+    - grid 10⁵: 1 Newton iteration in place of 21, 3.1 s in place of 27.8 s a run;
+    - grid 10⁶: 2 iterations, 231 s a run (LSCM's own factorization took 76 s), in
+      place of 1,563 s (2,344 s in W12's sweep). That run shared the machine with the
+      Tutte-start run, so both runs' times are somewhat high;
+    - sphere 10⁵: 10 iterations in place of 12, 9.1 s in place of 10.6 s, and the same
+      final energy to 10 digits;
+    - the long test's Z1 grid runs would go from about 87 min to about 12 min. The
+      sphere gains little, and LSCM costs about one Newton iteration;
+    - Tutte's start is what guarantees a bijective first iterate, so this is the
+      owner's call. W12's open questions already list a cheaper start.
+  - **A looser stopping test for SD,** such as a gradient tolerance of 2^-20 in place
+    of 2^-30: about 3–4 fewer factorizations a chart on curved charts (30–40 % on the
+    sphere), and little on the grid, whose tail is quadratic. The UVs would change at
+    about 10⁻⁷ relative.
+  - **An extrapolating line search** (also try t = 2, 4, … after a full step passes
+    Armijo) would shorten the halving phase of finding 2, by up to half its
+    iterations. Not measured. It needs a litestl option.
+  - **Run a heavy point's three coordinate types concurrently** in
+    `uv_family_test.h`. This changes no result (the solver core is bit-identical at
+    any thread count), and the factorization is serial. Z1's six 10⁶ runs would take
+    about 61 min of wall time in place of 124. It costs about 3 × 4 GB of memory at
+    10⁶, and it changes the shared harness for every family, so it is left as a
+    proposal.
+  - **Drop Z1's 10⁶ points from Tutte+SD's family test,** W12's other option: about
+    6 min in place of about two hours.
+- **What litestl should offer (not changed here):**
+  - **A supernodal (or vertex-blocked) numeric factorization** behind
+    `LinearSolver`. The pattern suits it: fundamental supernodes hold 97.8 % of the
+    factor's work in blocks 32 or more columns wide at 10⁶ (90 % at 10⁵), and u and v
+    of a vertex share their pattern (AMD merged 586 k supervariables). Dense block
+    kernels should be 3–5 times faster on one thread. Independent subtrees of the
+    elimination tree, and the blocks of large supernodes in a fixed order, could run
+    in parallel and stay deterministic. The bits would change, and with them the
+    LDLᵀ goldens. This is OI-UV-10 / W9b.
+  - **A nested-dissection ordering** for large 2-D meshes (also OI-UV-10). litestl's
+    AMD fills 7 % more than Eigen's at 10⁶.
+  - **Reuse of a factorization across Newton iterations:** refactor every k
+    iterations, or solve the new Hessian by CG preconditioned with the last factor and
+    refactor when CG slows down. That would cut factorizations 2–4 times, and it
+    changes the iterates.
+  - **An extrapolating option in the Armijo line search** (above).
+  - **Per-step timings in `StrategyReport`** (assembly, factorization, solve, line
+    search, guard), so callers can see this breakdown without a profiler.
+  - **Workspace reuse** in `task::parallel_reduce` and `Ldlt::solve`. It would remove
+    the 7 allocations per Newton iteration (and about 20 per L-BFGS iteration). They
+    cost nothing measurable today, so this is hygiene only.
