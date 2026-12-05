@@ -143,6 +143,7 @@ bool arap_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
       }
     }
   }
+  rep.start = tr.tutte_start ? StartKind::Tutte : StartKind::Lscm;
   util::Vector<uint8_t> mask0;
   count_invalid(guard, gspan, x.data(), &mask0);
 

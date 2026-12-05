@@ -216,6 +216,14 @@ void write_metrics_json(const RunData &d, util::Vector<char> &out)
   w.field_int("charts_ok", mo.charts_ok);
   w.field_int("charts_refused", mo.charts_refused);
   w.field_int("charts_failed", mo.charts_failed);
+  uint32_t starts[3] = {0, 0, 0};
+  for (const uv::ChartReport &cr : mo.report) {
+    starts[int(cr.start)]++;
+  }
+  if (starts[int(uv::StartKind::Lscm)] || starts[int(uv::StartKind::Tutte)]) {
+    w.field_int("starts_lscm", starts[int(uv::StartKind::Lscm)]);
+    w.field_int("starts_tutte", starts[int(uv::StartKind::Tutte)]);
+  }
   w.end_object();
 
   w.key("chart_set");
@@ -329,6 +337,9 @@ void write_metrics_json(const RunData &d, util::Vector<char> &out)
     w.field("stretch_l2", cm.stretch_l2);
     w.field("texel_density", cm.texel_density);
     w.field("pin_residual", cm.pin_residual);
+    if (c < uint32_t(mo.report.size()) && mo.report[int(c)].start != uv::StartKind::None) {
+      w.field_str("start", uv::start_kind_name(mo.report[int(c)].start)); /* ARAP, Tutte+SD */
+    }
     if (c < d.ref.size() && d.ref[c].ok) {
       w.field("reference_rms_rel", d.ref[c].rms_rel);
     }

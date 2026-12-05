@@ -39,6 +39,7 @@ struct FamilyTally {
   uint32_t runs = 0, pass = 0, fail = 0, known = 0, not_measured = 0, floor_fail = 0, known_passed = 0;
   /* the stage's charts: refused, failed to solve, and by acceptance code */
   uint64_t refused = 0, unsolved = 0, accept[8] = {};
+  uint64_t start[3] = {}; /* solved charts by ChartReport::start (ARAP, Tutte+SD) */
   int64_t max_iterations = 0;
 };
 
@@ -106,6 +107,7 @@ inline FamilyTally run_family(const uv::Method &m, uint16_t family, const Family
         }
         else {
           t.accept[int(cr.accept)]++;
+          t.start[int(cr.start)]++;
           if (args.verbose && cr.accept != uv::AcceptCode::Ok) {
             /* the chart's reason: the code's name, or the stage's own for NotConverged */
             const char *why = keep.mo.chart[int(&cr - keep.mo.report.data())].reason;
@@ -173,6 +175,10 @@ inline FamilyTally run_family(const uv::Method &m, uint16_t family, const Family
     }
   }
   printf("; most iterations of one chart %lld\n", (long long)t.max_iterations);
+  if (t.start[int(uv::StartKind::Lscm)] || t.start[int(uv::StartKind::Tutte)]) {
+    printf("%s starts: LSCM %llu, Tutte %llu\n", m.name(), (unsigned long long)t.start[int(uv::StartKind::Lscm)],
+           (unsigned long long)t.start[int(uv::StartKind::Tutte)]);
+  }
   UT_CHECK(t.known_passed == 0);
   return t;
 }

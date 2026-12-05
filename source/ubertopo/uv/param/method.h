@@ -96,6 +96,15 @@ enum class AcceptCode : uint8_t {
 };
 const char *accept_code_name(AcceptCode c);
 
+/** The layout a nonlinear stage started from (ARAP, Tutte+SD; W12): LSCM's,
+ * or Tutte's when LSCM's wasn't valid. None for the other stages. */
+enum class StartKind : uint8_t {
+  None,
+  Lscm,
+  Tutte,
+};
+const char *start_kind_name(StartKind s);
+
 /** What a phase-3 stage reports per chart (see the header comment). */
 struct ChartReport {
   uint32_t codes = 0;                 /* param_code_bit()s */
@@ -111,6 +120,7 @@ struct ChartReport {
   uint8_t mirrored = 0;               /* solved with one UV axis negated (pins demand a reflection) */
   AcceptCode accept = AcceptCode::NotSolved;
   int32_t regularizations = 0;        /* ABF++: retries with a regularized reduced matrix (abf.h) */
+  StartKind start = StartKind::None;  /* ARAP and Tutte+SD: the layout the solve started from */
   /* A string literal: why the stage didn't converge, acceptance's reason for a
    * NotConverged verdict; null to give the code's own name (ABF++, W11b) */
   const char *not_converged_reason = nullptr;

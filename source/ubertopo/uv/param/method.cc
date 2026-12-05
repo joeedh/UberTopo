@@ -45,6 +45,16 @@ const char *accept_code_name(AcceptCode c)
   return "?";
 }
 
+const char *start_kind_name(StartKind s)
+{
+  switch (s) {
+    case StartKind::None: return "none";
+    case StartKind::Lscm: return "lscm";
+    case StartKind::Tutte: return "tutte";
+  }
+  return "?";
+}
+
 void run_method(const Method &m, const MethodInput &in, MethodOutput &out)
 {
   out = MethodOutput();
