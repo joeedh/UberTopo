@@ -1,0 +1,36 @@
+/* The method registry (methods.h). */
+
+#include "ubertopo/uv/param/methods.h"
+
+#include "ubertopo/uv/param/baseline.h"
+#include "ubertopo/uv/param/lscm.h"
+#include "ubertopo/uv/param/tutte.h"
+
+namespace ubertopo::uv {
+
+namespace {
+const LscmMethod kLscm;
+const TutteMethod kTutte(TutteWeights::MeanValue);
+const TutteMethod kTutteUniform(TutteWeights::Uniform);
+const Method *const kParam[] = {&kLscm, &kTutte, &kTutteUniform};
+} // namespace
+
+std::span<const Method *const> param_methods()
+{
+  return kParam;
+}
+
+const Method *find_method(std::string_view name)
+{
+  if (const Method *m = find_baseline(name)) {
+    return m;
+  }
+  for (const Method *m : kParam) {
+    if (name == m->name()) {
+      return m;
+    }
+  }
+  return nullptr;
+}
+
+} // namespace ubertopo::uv
