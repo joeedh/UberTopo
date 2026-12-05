@@ -56,10 +56,9 @@ struct FrozenCaches {
   /* inclusions: container -> (index << 1) | is_edge, ascending */
   litestl::util::Vector<uint32_t> face_incl_off, face_incl;
   litestl::util::Vector<uint32_t> region_incl_off, region_incl;
-  /* copies of the projected faces' T(f) (face_tess.h): corner indices in
-   * FacePoints order; tri_off per face. None for planar faces. */
-  litestl::util::Vector<uint32_t> tri_off;
-  litestl::util::Vector<std::array<uint32_t, 3>> tris;
+  /* No copy of T(f) (deleted in plan 2026-12-02-uv-generation W1c): a
+   * frozen complex that needs it uses a TessCache (tess_cache.h) through
+   * refresh(k). */
 };
 
 class ComplexBase {

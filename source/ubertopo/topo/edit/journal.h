@@ -350,12 +350,10 @@ template <geom::CoordType C> uint64_t snapshot_bytes(const Complex<C> &s)
                         &fc.face_incl_off,
                         &fc.face_incl,
                         &fc.region_incl_off,
-                        &fc.region_incl,
-                        &fc.tri_off})
+                        &fc.region_incl})
   {
     n += uint64_t(v->size()) * sizeof(uint32_t);
   }
-  n += uint64_t(fc.tris.size()) * sizeof(fc.tris[0]);
   return n;
 }
 
@@ -369,12 +367,10 @@ inline void contract_caches(FrozenCaches &fc)
                   &fc.face_incl_off,
                   &fc.face_incl,
                   &fc.region_incl_off,
-                  &fc.region_incl,
-                  &fc.tri_off})
+                  &fc.region_incl})
   {
     v->contract();
   }
-  fc.tris.contract();
 }
 
 } // namespace edit_detail

@@ -173,13 +173,7 @@ template <geom::CoordType C> static void test_freeze_basics()
       incl++;
     }
   }
-  uint32_t proj_tris = 0;
-  for (uint32_t f = 0; f < k.faces.capacity(); f++) {
-    const uint32_t n = k.caches.tri_off[f + 1] - k.caches.tri_off[f];
-    ok = ok && (n > 0) == (k.face_proj_axis(FaceRef(f)) >= 0);
-    proj_tris += n;
-  }
-  UT_CHECK(ok && incl > 0 && proj_tris > 0);
+  UT_CHECK(ok && incl > 0);
 }
 
 template <geom::CoordType C> static void test_tombstones_and_generations()
