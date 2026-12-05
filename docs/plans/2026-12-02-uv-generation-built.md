@@ -1485,3 +1485,181 @@ integration", OI-UV-5). **Built 2026-12-04 on branch `uv-w1c`.**
     queries from another thread, so it may be timing-dependent.
   - Spatial's edge chains could take their flattenings from the cache's edge keys and
     flatten only wires, which would halve the first fill's flattening.
+
+## W10b
+
+LSCM, Tutte, pins and anchors, acceptance, and the first phase-3 stages in uvlab and in
+the table's family tests. **Built 2026-12-04 on branch `uv-w10b`.**
+
+- **Code (all in `ubertopo_uv`, which now links litestl's `solve`, `detmath` and
+  `predicates`):**
+  - `uv/param/pins.h`, `.cc`: `compare_sq_dist`, `find_anchors`, `fit_similarity`,
+    `PinMode`, `PinPlan` and `plan_pins`.
+  - `uv/param/lscm.h`, `.cc`:
+    - `LscmOptions` (policy, `principal_axes`, budget, `pivot_rel`, `soft_pin_weight`);
+    - `chart_areas`, `place_unpinned`, `mean_term_weight` and `lscm_chart`;
+    - `LscmMethod`, the uvlab method "lscm".
+  - `uv/param/tutte.h`, `.cc`:
+    - `TutteWeights` (Uniform, MeanValue) and `TutteOptions`;
+    - `tutte_outer_loop` and `tutte_chart`;
+    - `TutteMethod`, the methods "tutte" (mean-value) and "tutte-uniform".
+  - `uv/param/accept.h`, `.cc`: `AcceptOptions`, `count_flips`, `accept_charts` and
+    `run_single_stage`, the driver both stages share. It runs charts in parallel in
+    fixed chunks of 16, refuses charts that aren't disks as NotDisk, writes `float2`
+    world UVs, then runs acceptance.
+  - `uv/param/methods.h`, `.cc`: `param_methods()` and `find_method(name)`, which
+    covers the baselines and the phase-3 stages.
+  - `uv/param/method.h`, `.cc`:
+    - `MethodTraits::param`;
+    - `ParamCode` (NotDisk, PinsCoincide, PinsUnmet) and `AcceptCode` (Ok, NotSolved,
+      NotFinite, NotConverged, Flipped, ZeroArea, Overlaps, OverBound);
+    - a per-chart `ChartReport` in `MethodOutput::report`, and `MethodFlips`;
+    - `build_method_chart_set<C>`: the chart set in the method's mode. For a `param`
+      method it also applies the AllNearDegenerate exclusion and runs the flip pass
+      (`TessOverlay`, `apply_overlay`).
+  - `uv/chart/chart_set`:
+    - `ExcludeCode::AllNearDegenerate`, with
+      `ChartOptions::exclude_near_degenerate` (off by default) and `near_degenerate`;
+    - `ChartSet::exclude_near_degenerate`, which records whether the set was built
+      with the exclusion;
+    - `ChartSet::uv_id`: the persistent ID of each UV vertex's source vertex, for
+      tie-breaks.
+  - `uv/param/defaults.h`: `kSoftPinWeight`, `kTutteResidualRel`, `kTutteKrylov` and
+    `kTutteRestart`.
+  - `uv/metrics/overlap.cc`: a performance fix only (see Measurements).
+  - Tests and tooling:
+    - `tests/support/uv_family_test.h`: the family sweep with known failures;
+    - `tests/support/uv_expect_eval`: `run_case` builds through
+      `build_method_chart_set`, derives a `RunReport` from a stage's output
+      (`report_from_output`) and keeps its output (`CaseKeep`);
+    - `test_uv_expect_lscm` and `test_uv_expect_tutte`, plus `_long` variants
+      labelled `long`;
+    - `test_uv_pins`;
+    - uvlab grades `lscm` and `tutte`.
+- **What the code settled:**
+  - Anchors are the farthest pair of boundary UV vertices, compared exactly:
+    - the squared distances are exact expansions on the centred, scaled positions;
+    - exact ties go to the smaller (min ID, max ID) persistent-ID pair, then to the
+      smaller UV vertices;
+    - the anchor with the smaller ID comes first;
+    - a box-centre bound in double, with a 2^-30 margin, prunes the pairs.
+  - Pin plan:
+    - hard pins at one point keep the one with the smallest persistent ID, and the
+      rest are dropped and reported as PinsCoincide;
+    - two or more distinct hard pins make the chart Pinned, and soft pins don't count
+      (see Open);
+    - otherwise hard and soft pins merge: two or more distinct points make the chart
+      Pinned (soft pins become least-squares terms), one makes it Translate, and none
+      leaves it on Anchors.
+  - Reflection: three or more hard pins that aren't collinear (exact `orient2d`)
+    trigger the test. The chart is solved once on anchors, and the best
+    orientation-keeping and best reflecting similarity are fitted to the targets. If
+    the reflecting fit is strictly better, v is negated in the targets and in the
+    result, and the chart is reported mirrored. Acceptance then checks flips against
+    orientation -1.
+  - Unpinned placement: anchors at (0, 0) and (d, 0) in the scaled frame. Then the
+    layout is scaled so its UV area equals the 3-D area of the judge set, optionally
+    rotated to principal axes (off by default), and centred on its box midpoint. Tutte
+    uses the same placement.
+  - Translate solves the chart as unpinned, then moves it so the pin lands on its
+    target bit for bit.
+  - Units: the solve runs in the chart's scaled frame, and the result is scaled back by
+    a power of two. A hard pin's stored `float2` is therefore its target, bit for bit
+    (`test_uv_pins` checks this in double, float and Lattice).
+  - Near-degenerate stand-in (Linear recipe): the triangle keeps its own conformal
+    term, with `s = 1/L1` in place of `1/sqrt(2A)`, at `kSpringWeight` times the
+    chart's mean term weight.
+  - Tutte:
+    - the outer loop is the longest by 3-D length (ties to the loop holding the
+      smaller persistent ID);
+    - the circle starts at the vertex with the smallest ID, with angle `2 pi s / L`
+      through `detmath::sincos` and radius `L / 2 pi`;
+    - each other loop is filled with a fan to a virtual vertex at its mean;
+    - mean-value angles are clamped to `[abf_min_angle, pi - abf_min_angle]` at caps
+      and near-degenerate triangles only.
+  - Acceptance order: NotFinite, NotConverged, Flipped, ZeroArea, Overlaps
+    (self-crossings or touches, or a truncated test), then OverBound (normalized
+    angle p95 ≤ 2.0, area p95 ≤ 2.5). A rejected chart is Failed and keeps its UVs.
+  - The runner prepares the chart set (exclusion and flip pass), not the stage,
+    because `ComplexBase` has no coordinate type. uvlab therefore keeps a third
+    chart-set slot for the stages.
+- **Measurements (2026-12-04, Release, clang-cl):**
+  - LSCM, default sweep:
+    - 569 runs in 26 s; 816 entries pass, 0 fail;
+    - 34 entries not measured, all ProbeDiff (N2 p3, F3 p1);
+    - floor clean;
+    - charts: 34,015 accepted and 48 refused as NotDisk. 55 rejected: 8 Flipped (D6
+      h=4, C2 kind 1, T2 in float), 26 Overlaps (G2 d ≤ 1e-8, D4, D5 kind 1, F4, T9,
+      G6) and 21 OverBound (D2, D4 H=64, T2, T11);
+    - at most 2 direct solves per chart.
+  - Tutte (mean-value), default sweep:
+    - 569 runs in 35 s, uniform weights included; 274 entries pass, 0 fail;
+    - 3 known failures (F5, Lattice; see below) and 34 ProbeDiff not measured;
+    - floor clean;
+    - charts: 33,788 accepted. 279 OverBound: every square-ish chart, because a square
+      mapped onto a circle has angle p95 near 2.3 (P1–P8, S1–S5, K3, K5). 3 Flipped:
+      D5 kind 0 turns=100, a long spiral whose boundary on a big circle rounds in
+      `float2`;
+    - at most 96 Krylov iterations per chart (both coordinates), against a budget of
+      400.
+  - Tutte, uniform weights: no table entries; floor clean. The preconditioner is the
+    system, so it takes 0 iterations.
+  - Long sweep (`--long`): LSCM 27 of 27 entries pass, Tutte 12 of 12, floor clean.
+  - Pins (`test_uv_pins`):
+    - `find_anchors` agrees with brute force on 24 charts with many exact ties (G1,
+      F5, D1, N3, C1, T4, G5, F6);
+    - the anchors keep their persistent IDs under axis permutations, a translation and
+      power-of-two scales;
+    - 54 pin-plan runs over S5 and P1–P8;
+    - principal axes put a turned 1 × 8 strip's long side on u (sxy / trace 3.6e-18,
+      against 0.11 without).
+  - uvlab: two runs of `--cases=P,F5,G6,D1,K1 --methods=lscm,tutte,tutte-uniform` in
+    all three coordinate types give identical bytes.
+  - Overlap test: single stages leave every chart at the origin. On K1 at n = 100
+    (10,000 charts) that made the self-overlap pass O(n²) and the run hung. The inner
+    loop now stops at the first segment of another chart (a cell's entries are in chart
+    order), and the run takes 2.6 s. The evaluator's cross-chart overlap test on the
+    stacked charts takes another 5 s (`docs/debugging.md`).
+- **Failing table entries:**
+  - F5 points 2, 3 and 4 (the planar 8-, 64- and 1000-gons), Tutte, Exact, in Lattice
+    only:
+    - measured max log2 sigma 2.8e-4, 3.0e-2 and 2.74, against bounds of 6.1e-5,
+      9.8e-5 and 3.9e-3;
+    - cause: the Lattice build snaps the unit polygon to the 2^-13 m quantum, so its
+      sides differ by about a quantum, more than Exact's 2^-14. The snapped polygon
+      isn't regular, and arc-length placement on a circle can't reproduce it. LSCM is
+      exact on the same input;
+    - `test_uv_expect_tutte` lists them as known failures (a known failure that passes
+      is an error, so the list can't go stale).
+- **Deviations from the phase-3 file and the plan:**
+  - Tutte's mean-value system isn't symmetric, so it isn't solved by a direct solve
+    (the plan's `kDirect`). It uses restarted GMRES(16), right-preconditioned by the
+    LDLT of the symmetrized system.
+    - It stops when the residual relative to |b|, or the componentwise backward error,
+      is at most 2^-32.
+    - Iterations are capped at 200 per coordinate.
+    - Uniform weights need no iteration.
+    - The new defaults are `kTutteResidualRel`, `kTutteKrylov` and `kTutteRestart`.
+  - AllNearDegenerate is decided at chart-set build, on world double positions,
+    behind an opt-in flag. A face at the threshold could classify differently than its
+    in-chart triangles.
+  - The flip pass runs in `build_method_chart_set`, which the runner calls, not inside
+    the stage.
+  - `uv/metrics/overlap.cc` (W3) changed for speed. Results are unchanged.
+- **Open (for the owner):**
+  - F5 points 2–4 in Lattice: should the Tutte Exact entry be limited to double and
+    float, or its tolerance widened by the lattice quantum? The table is unchanged.
+  - Is GMRES for mean-value Tutte acceptable, or should Tutte use only symmetric
+    weights (uniform, or symmetrized mean-value) so the plan's direct solve holds?
+    Symmetrizing loses linear precision, and the N3 entry depends on it.
+  - Should single stages apply the distortion bound? With it on, plain Tutte rejects
+    every square-ish chart (279 charts on the default sweep). Tutte+SD (W12) is the
+    stage that should repair them.
+  - Soft pins are ignored when there are two or more hard pins (the literal reading of
+    §4.6). They are reported as PinsUnmet when left unmet.
+  - The near-degenerate stand-in's normalization `s = 1/L1`, and the soft-pin weight
+    1.0, are W10b's choices. The plan gives no numbers.
+  - Mean-value angles are clamped at caps and near-degenerate triangles only.
+  - litestl's `solve/` has no nonsymmetric solver (only LDLT). The GMRES in `tutte.cc`
+    is general-purpose and is a candidate for litestl, as a Krylov strategy or a
+    standalone solver.

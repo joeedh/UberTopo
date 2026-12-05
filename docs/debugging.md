@@ -1731,3 +1731,50 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   `flatten_edge_points` in parallel (`topo/for_each_pulled.h`, shared with the cache). The
   first fill then took 1.2 s, against 1.8–1.9 s before W1c. Taking the flattenings from
   the cache's entries would remove the second pass, but wires aren't in any face's entry.
+
+## A UV stage hangs on a case with thousands of charts
+
+- **Symptom:** `test_uv_expect_lscm` ran for minutes on K1 at n = 100 (10,000 charts of
+  two triangles) and grew to 1.6 GB. n = 10 took milliseconds.
+- **Cause:** single stages (LSCM, Tutte) leave every chart centred at the origin,
+  because packing comes later. The self-overlap test (`uv/metrics/overlap.cc`) bins
+  boundary segments into one grid over the whole layout. With every chart on top of
+  the others, all 30,000 segments fell into the same cells. With
+  `between_charts = false` the inner loop still visited every pair in a cell and only
+  then skipped the pairs from different charts: O(n²).
+- **Fix / technique:** a cell's entries are in segment order, and segments are in
+  chart order, so the inner loop stops at the first segment of another chart. K1 at
+  n = 100 now takes about 8 s per coordinate type, most of it the evaluator's own
+  overlap test across charts. To find a hang like this, put timing prints between a
+  run's stages (build, chart set, solve, acceptance, evaluation). The step that grows
+  with the chart count, not the triangle count, is the culprit.
+
+## GMRES on Tutte's mean-value system stalls short of its tolerance
+
+- **Symptom:** Tutte rejected G6 (seed 2, double) as NotConverged after 70 Krylov
+  iterations. The residual relative to |b| fell to 4e-9 and stayed there, against a
+  tolerance of 2^-40.
+- **Cause:** the system's rows differ in scale by orders of magnitude, because
+  mean-value weights go as 1 / edge length and G6 has very short edges. The residual
+  relative to |b| has a rounding floor near eps |A| |x| / |b|. Two more effects made it
+  worse:
+  - stopping a restart on the Arnoldi estimate ended restarts early, because on an
+    ill-conditioned system the estimate drifts from the true residual;
+  - a normwise backward error with |A|_F was far too loose: it stopped at a relative
+    residual of 1e-3, because the large rows dominate |A|.
+- **Fix / technique:** stop on the componentwise backward error,
+  max_i |r_i| / ((|A| |x|)_i + |b_i|), which reached 3e-12 here. Set the tolerance to
+  2^-32, which is 2^8 below float's resolution, the precision the UVs are stored in.
+  Drive the Arnoldi estimate 2^8 below the target within a restart. When an iterative
+  solve stalls, print the true residual and the componentwise backward error at every
+  restart. A stall in the first with progress in the second is a scaling problem, not
+  a solver bug.
+
+## A Python edit run through the Bash tool writes a newline into a C string
+
+- **Symptom:** after a scripted edit, the compiler reports "expected expression" on a
+  `printf` whose format string now ends at a line break.
+- **Cause:** the Bash tool collapses a doubled backslash (`\\`) to one (`\`) in the
+  command it runs, even inside a quoted heredoc. Python then sees `"\n"` and writes a real newline into the C source.
+- **Fix / technique:** for edits whose text contains backslashes, write the Python
+  script to a file with the Write tool and run the file, or use the Edit tool.
