@@ -204,7 +204,7 @@ set_tests_properties(test_uv_expect_lscm_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_tutte_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_abf_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_arap_long PROPERTIES LABELS long)
-set_tests_properties(test_uv_expect_tutte_sd_long PROPERTIES LABELS long)
+set_tests_properties(test_uv_expect_tutte_sd_long PROPERTIES LABELS long TIMEOUT 9000) # Z1 at 1e6 faces: about 18 min a run
 set_tests_properties(test_tess_overlay_long PROPERTIES LABELS long)
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)
