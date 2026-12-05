@@ -96,6 +96,28 @@ struct OverlapReport {
 void find_overlaps(const ChartSet &cs, std::span<const litestl::math::float2> uv, const OverlapOptions &opt,
                    OverlapReport &out);
 
+/** Chart @p c's boundary tested against itself alone: find_overlaps with
+ * between_charts off, for a layout that isn't stored with the others' (Tutte+SD
+ * tests its LSCM start with it). @p uv holds only the chart's UVs: uv[i] is
+ * UV vertex uv_begin + i. The pairs, their classification and the cap per
+ * chunk of grid cells are find_overlaps'. The grid covers only this chart's
+ * segments, so whether the cap is reached can differ from a test of the
+ * whole chart set. */
+struct ChartSelfOverlap {
+  uint32_t cross = 0, touch = 0;
+  uint32_t skipped_segments = 0; /* an endpoint's UV isn't set */
+  uint32_t truncated_chunks = 0;
+
+  /** The boundary crosses or touches itself, or the test was truncated
+   * (which counts as overlapping, as in acceptance). */
+  bool overlaps() const
+  {
+    return cross || touch || truncated_chunks;
+  }
+};
+void find_chart_overlaps(const ChartSet &cs, uint32_t c, std::span<const litestl::math::float2> uv,
+                         const OverlapOptions &opt, ChartSelfOverlap &out);
+
 /** Even-odd point-in-chart test against chart @p c's boundary loops, exact.
  * 1 inside, 0 outside, -1 on a loop. Loop segments with an unset endpoint are
  * skipped. */

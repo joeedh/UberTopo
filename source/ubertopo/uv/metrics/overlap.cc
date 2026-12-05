@@ -143,6 +143,153 @@ uint32_t probe_vertex(const ChartSet &cs, std::span<const float2> uv, uint32_t c
   return topo::NONE;
 }
 
+/* the segments of chart @p c's loops with both ends set, appended to
+ * @p segs; @p uv holds UV vertex u at uv[u - base] */
+void chart_segments(const ChartSet &cs, uint32_t c, std::span<const float2> uv, uint32_t base, util::Vector<Seg> &segs,
+                    uint32_t &skipped)
+{
+  const ChartView ch = cs.chart(c);
+  for (uint32_t l = ch.loop_begin; l < ch.loop_end; l++) {
+    const uint32_t b = cs.loop_off[int(l)], e = cs.loop_off[int(l) + 1];
+    for (uint32_t i = b; i < e; i++) {
+      Seg s;
+      s.ua = cs.loop_uv[int(i)] - base;
+      s.ub = cs.loop_uv[int(i + 1 < e ? i + 1 : b)] - base;
+      s.chart = c;
+      s.id = i;
+      if (uv_state(uv[s.ua]) != UvState::Set || uv_state(uv[s.ub]) != UvState::Set) {
+        skipped++;
+        continue;
+      }
+      const float2 &p = uv[s.ua], &q = uv[s.ub];
+      s.x0 = (std::min)(p[0], q[0]);
+      s.x1 = (std::max)(p[0], q[0]);
+      s.y0 = (std::min)(p[1], q[1]);
+      s.y1 = (std::max)(p[1], q[1]);
+      segs.append(s);
+    }
+  }
+}
+
+/* the pairs of @p segs that cross or touch (classify, on @p uv, indexed like
+ * the segments' ua and ub), sorted by (a, b); chunks that reached the cap are
+ * added to @p truncated_chunks */
+void segment_hits(const util::Vector<Seg> &segs, std::span<const float2> uv, const OverlapOptions &opt,
+                  util::Vector<SegmentHit> &hits, uint32_t &truncated_chunks)
+{
+  const int n = segs.size();
+  if (n <= 1) {
+    return;
+  }
+  Grid g;
+  double X0 = segs[0].x0, Y0 = segs[0].y0, X1 = segs[0].x1, Y1 = segs[0].y1;
+  for (const Seg &s : segs) {
+    X0 = (std::min)(X0, s.x0);
+    Y0 = (std::min)(Y0, s.y0);
+    X1 = (std::max)(X1, s.x1);
+    Y1 = (std::max)(Y1, s.y1);
+  }
+  g.n = std::clamp(int(std::sqrt(double(n))), 1, 1024);
+  g.x0 = X0;
+  g.y0 = Y0;
+  g.sx = X1 > X0 ? double(g.n) / (X1 - X0) : 0.0;
+  g.sy = Y1 > Y0 ? double(g.n) / (Y1 - Y0) : 0.0;
+  if (!std::isfinite(g.sx)) {
+    g.sx = 0.0;
+  }
+  if (!std::isfinite(g.sy)) {
+    g.sy = 0.0;
+  }
+  const int ncell = g.n * g.n;
+  util::Vector<uint32_t> cell_off;
+  cell_off.resize(ncell + 1);
+  for (int i = 0; i <= ncell; i++) {
+    cell_off[i] = 0;
+  }
+  auto for_cells = [&](const Seg &s, auto &&f) {
+    const int i0 = g.cx(s.x0), i1 = g.cx(s.x1), j0 = g.cy(s.y0), j1 = g.cy(s.y1);
+    for (int j = j0; j <= j1; j++) {
+      for (int i = i0; i <= i1; i++) {
+        f(j * g.n + i);
+      }
+    }
+  };
+  for (const Seg &s : segs) {
+    for_cells(s, [&](int cell) { cell_off[cell + 1]++; });
+  }
+  for (int i = 0; i < ncell; i++) {
+    cell_off[i + 1] += cell_off[i];
+  }
+  util::Vector<uint32_t> cursor, entries;
+  cursor.resize(ncell);
+  for (int i = 0; i < ncell; i++) {
+    cursor[i] = cell_off[i];
+  }
+  entries.resize(int(cell_off[ncell]));
+  for (int k = 0; k < n; k++) {
+    for_cells(segs[k], [&](int cell) { entries[int(cursor[cell]++)] = uint32_t(k); });
+  }
+
+  const int nchunks = (ncell + kCellChunk - 1) / kCellChunk;
+  util::Vector<util::Vector<SegmentHit>> staged;
+  util::Vector<uint8_t> truncated;
+  staged.resize(nchunks);
+  truncated.resize(nchunks);
+  const uint32_t cap = opt.max_hits_per_chunk ? opt.max_hits_per_chunk : 1;
+  task::parallel_for_chunks(util::IndexRange(0, ncell), kCellChunk, [&](int ci, util::IndexRange r) {
+    util::Vector<SegmentHit> &st = staged[ci];
+    truncated[ci] = 0;
+    for (const int cell : r) {
+      if (truncated[ci]) {
+        break;
+      }
+      const int ci_x = cell % g.n, ci_y = cell / g.n;
+      for (uint32_t p = cell_off[cell]; p < cell_off[cell + 1] && !truncated[ci]; p++) {
+        const Seg &s = segs[int(entries[int(p)])];
+        for (uint32_t q = p + 1; q < cell_off[cell + 1]; q++) {
+          const Seg &t = segs[int(entries[int(q)])];
+          /* a cell's entries are in segment order, so in chart order:
+           * the rest of the cell is other charts' (charts laid on top of
+           * each other, as single stages leave them, would otherwise make
+           * this quadratic) */
+          if (!opt.between_charts && s.chart != t.chart) {
+            break;
+          }
+          if (!boxes_meet(s, t)) {
+            continue;
+          }
+          /* test each pair once: in the first cell both boxes cover */
+          if ((std::max)(g.cx(s.x0), g.cx(t.x0)) != ci_x || (std::max)(g.cy(s.y0), g.cy(t.y0)) != ci_y) {
+            continue;
+          }
+          const uint32_t kind = classify(s, t, uv);
+          if (kind) {
+            SegmentHit h;
+            h.a = (std::min)(s.id, t.id);
+            h.b = (std::max)(s.id, t.id);
+            h.kind = kind;
+            st.append(h);
+            if (uint32_t(st.size()) >= cap) {
+              truncated[ci] = 1;
+              break;
+            }
+          }
+        }
+      }
+    }
+  });
+  for (const uint8_t t : truncated) {
+    truncated_chunks += t;
+  }
+  for (const auto &st : staged) {
+    for (const SegmentHit &h : st) {
+      hits.append(h);
+    }
+  }
+  util::sort_unique_keys(util::span<SegmentHit>(hits.data(), size_t(hits.size())),
+                         [](const SegmentHit &x, const SegmentHit &y) { return x.a != y.a ? x.a < y.a : x.b < y.b; });
+}
+
 } // namespace
 
 bool OverlapReport::same_as(const OverlapReport &o) const
@@ -200,140 +347,10 @@ void find_overlaps(const ChartSet &cs, std::span<const float2> uv, const Overlap
   /* the segments with both ends set */
   util::Vector<Seg> segs;
   for (uint32_t c = 0; c < nch; c++) {
-    const ChartView ch = cs.chart(c);
-    for (uint32_t l = ch.loop_begin; l < ch.loop_end; l++) {
-      const uint32_t b = cs.loop_off[int(l)], e = cs.loop_off[int(l) + 1];
-      for (uint32_t i = b; i < e; i++) {
-        Seg s;
-        s.ua = cs.loop_uv[int(i)];
-        s.ub = cs.loop_uv[int(i + 1 < e ? i + 1 : b)];
-        s.chart = c;
-        s.id = i;
-        if (uv_state(uv[s.ua]) != UvState::Set || uv_state(uv[s.ub]) != UvState::Set) {
-          out.skipped_segments++;
-          continue;
-        }
-        const float2 &p = uv[s.ua], &q = uv[s.ub];
-        s.x0 = (std::min)(p[0], q[0]);
-        s.x1 = (std::max)(p[0], q[0]);
-        s.y0 = (std::min)(p[1], q[1]);
-        s.y1 = (std::max)(p[1], q[1]);
-        segs.append(s);
-      }
-    }
+    chart_segments(cs, c, uv, 0, segs, out.skipped_segments);
   }
-  const int n = segs.size();
-
   util::Vector<SegmentHit> hits;
-  if (n > 1) {
-    Grid g;
-    double X0 = segs[0].x0, Y0 = segs[0].y0, X1 = segs[0].x1, Y1 = segs[0].y1;
-    for (const Seg &s : segs) {
-      X0 = (std::min)(X0, s.x0);
-      Y0 = (std::min)(Y0, s.y0);
-      X1 = (std::max)(X1, s.x1);
-      Y1 = (std::max)(Y1, s.y1);
-    }
-    g.n = std::clamp(int(std::sqrt(double(n))), 1, 1024);
-    g.x0 = X0;
-    g.y0 = Y0;
-    g.sx = X1 > X0 ? double(g.n) / (X1 - X0) : 0.0;
-    g.sy = Y1 > Y0 ? double(g.n) / (Y1 - Y0) : 0.0;
-    if (!std::isfinite(g.sx)) {
-      g.sx = 0.0;
-    }
-    if (!std::isfinite(g.sy)) {
-      g.sy = 0.0;
-    }
-    const int ncell = g.n * g.n;
-    util::Vector<uint32_t> cell_off;
-    cell_off.resize(ncell + 1);
-    for (int i = 0; i <= ncell; i++) {
-      cell_off[i] = 0;
-    }
-    auto for_cells = [&](const Seg &s, auto &&f) {
-      const int i0 = g.cx(s.x0), i1 = g.cx(s.x1), j0 = g.cy(s.y0), j1 = g.cy(s.y1);
-      for (int j = j0; j <= j1; j++) {
-        for (int i = i0; i <= i1; i++) {
-          f(j * g.n + i);
-        }
-      }
-    };
-    for (const Seg &s : segs) {
-      for_cells(s, [&](int cell) { cell_off[cell + 1]++; });
-    }
-    for (int i = 0; i < ncell; i++) {
-      cell_off[i + 1] += cell_off[i];
-    }
-    util::Vector<uint32_t> cursor, entries;
-    cursor.resize(ncell);
-    for (int i = 0; i < ncell; i++) {
-      cursor[i] = cell_off[i];
-    }
-    entries.resize(int(cell_off[ncell]));
-    for (int k = 0; k < n; k++) {
-      for_cells(segs[k], [&](int cell) { entries[int(cursor[cell]++)] = uint32_t(k); });
-    }
-
-    const int nchunks = (ncell + kCellChunk - 1) / kCellChunk;
-    util::Vector<util::Vector<SegmentHit>> staged;
-    util::Vector<uint8_t> truncated;
-    staged.resize(nchunks);
-    truncated.resize(nchunks);
-    const uint32_t cap = opt.max_hits_per_chunk ? opt.max_hits_per_chunk : 1;
-    task::parallel_for_chunks(util::IndexRange(0, ncell), kCellChunk, [&](int ci, util::IndexRange r) {
-      util::Vector<SegmentHit> &st = staged[ci];
-      truncated[ci] = 0;
-      for (const int cell : r) {
-        if (truncated[ci]) {
-          break;
-        }
-        const int ci_x = cell % g.n, ci_y = cell / g.n;
-        for (uint32_t p = cell_off[cell]; p < cell_off[cell + 1] && !truncated[ci]; p++) {
-          const Seg &s = segs[int(entries[int(p)])];
-          for (uint32_t q = p + 1; q < cell_off[cell + 1]; q++) {
-            const Seg &t = segs[int(entries[int(q)])];
-            /* a cell's entries are in segment order, so in chart order:
-             * the rest of the cell is other charts' (charts laid on top of
-             * each other, as single stages leave them, would otherwise make
-             * this quadratic) */
-            if (!opt.between_charts && s.chart != t.chart) {
-              break;
-            }
-            if (!boxes_meet(s, t)) {
-              continue;
-            }
-            /* test each pair once: in the first cell both boxes cover */
-            if ((std::max)(g.cx(s.x0), g.cx(t.x0)) != ci_x || (std::max)(g.cy(s.y0), g.cy(t.y0)) != ci_y) {
-              continue;
-            }
-            const uint32_t kind = classify(s, t, uv);
-            if (kind) {
-              SegmentHit h;
-              h.a = (std::min)(s.id, t.id);
-              h.b = (std::max)(s.id, t.id);
-              h.kind = kind;
-              st.append(h);
-              if (uint32_t(st.size()) >= cap) {
-                truncated[ci] = 1;
-                break;
-              }
-            }
-          }
-        }
-      }
-    });
-    for (const uint8_t t : truncated) {
-      out.truncated_chunks += t;
-    }
-    for (const auto &st : staged) {
-      for (const SegmentHit &h : st) {
-        hits.append(h);
-      }
-    }
-    util::sort_unique_keys(util::span<SegmentHit>(hits.data(), size_t(hits.size())),
-                           [](const SegmentHit &x, const SegmentHit &y) { return x.a != y.a ? x.a < y.a : x.b < y.b; });
-  }
+  segment_hits(segs, uv, opt, hits, out.truncated_chunks);
 
   /* per segment, per chart, and the chart pairs the hits give */
   util::Vector<uint32_t> seg_chart;
@@ -449,6 +466,23 @@ void find_overlaps(const ChartSet &cs, std::span<const float2> uv, const Overlap
     }
     out.chart_pairs.append(m);
     i = j;
+  }
+}
+
+void find_chart_overlaps(const ChartSet &cs, uint32_t c, std::span<const float2> uv, const OverlapOptions &opt,
+                         ChartSelfOverlap &out)
+{
+  out = ChartSelfOverlap();
+  const ChartView ch = cs.chart(c);
+  if (uv.size() != ch.uv_count()) {
+    return;
+  }
+  util::Vector<Seg> segs;
+  chart_segments(cs, c, uv, ch.uv_begin, segs, out.skipped_segments);
+  util::Vector<SegmentHit> hits;
+  segment_hits(segs, uv, opt, hits, out.truncated_chunks);
+  for (const SegmentHit &h : hits) {
+    (h.kind == overlap_kind::Cross ? out.cross : out.touch)++;
   }
 }
 
