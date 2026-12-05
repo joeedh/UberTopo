@@ -1662,7 +1662,9 @@ the table's family tests. **Built 2026-12-04 on branch `uv-w10b`.**
   - Mean-value angles are clamped at caps and near-degenerate triangles only.
   - litestl's `solve/` has no nonsymmetric solver (only LDLT). The GMRES in `tutte.cc`
     is general-purpose and is a candidate for litestl, as a Krylov strategy or a
-    standalone solver.
+    standalone solver. Done: litestl #34 (`solve::gmres`, a standalone function with
+    `Ldlt` as preconditioner), merged as 36a86c2; `tutte.cc` calls it, and Tutte's
+    UVs and iteration counts are bit-identical on the default sweep.
 
 ## W11
 
