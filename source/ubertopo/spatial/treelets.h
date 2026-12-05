@@ -95,6 +95,13 @@ struct TreeletUpdate {
   uint32_t merges = 0, dropped = 0, added = 0;
   bool refit = false;     /* the top tree was refit, not rebuilt */
   bool compacted = false; /* every treelet was repacked into one buffer */
+  /** The treelets whose box changed, ascending IDs: rebuilt ones whose box
+   * differs, added ones and dropped ones. The top tree's refit or rebuild
+   * took these (plan 2026-12-02-uv-generation W1c). */
+  litestl::util::Vector<uint32_t> moved;
+  /** bounds() changed: the signal coredcc reads, for which one tree is one
+   * primitive. */
+  bool bounds_changed = false;
 };
 
 template <typename B> class Treelets {

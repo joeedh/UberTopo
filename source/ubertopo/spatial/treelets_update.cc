@@ -361,6 +361,13 @@ TreeletUpdate Treelets<B>::update(std::span<const Change> changes, OwnerMap &map
     }
   });
 
+  /* the old boxes of the sets' treelets, and the old bounds: what moved */
+  util::Vector<Box> old_box;
+  for (const Work &w : work) {
+    old_box.append(w.id == OwnerMap::kNone ? Box() : entry(w.id).box);
+  }
+  const Box old_bounds = bounds_;
+
   /* 5. IDs and the new buffer. The new table is the one copy of the old,
    * with room to grow, edited in place */
   uint32_t nt = count_, cap = count_ + count_ / 16 + 16;
@@ -468,6 +475,33 @@ TreeletUpdate Treelets<B>::update(std::span<const Change> changes, OwnerMap &map
   }
   measure();
   generation_ = next_treelet_generation();
+  {
+    const auto same_box = [](const Box &a, const Box &b) {
+      if (a.empty() || b.empty()) {
+        return a.empty() == b.empty();
+      }
+      for (int i = 0; i < 3; i++) {
+        if (a.lo[i] != b.lo[i] || a.hi[i] != b.hi[i]) {
+          return false;
+        }
+      }
+      return true;
+    };
+    for (int s = 0; s < work.size(); s++) {
+      const uint32_t id = work[s].id;
+      if (id != OwnerMap::kNone && (entry(id).free() || !same_box(entry(id).box, old_box[s]))) {
+        rep.moved.append(id); /* dropped, or rebuilt with another box */
+      }
+    }
+    for (const Piece &p : pieces) {
+      if (p.group > 0 || work[p.work].id == OwnerMap::kNone) {
+        rep.moved.append(p.id); /* added: a split's piece or a new set */
+      }
+    }
+    std::sort(rep.moved.begin(), rep.moved.end());
+    rep.moved.resize(int(std::unique(rep.moved.begin(), rep.moved.end()) - rep.moved.begin()));
+    rep.bounds_changed = !same_box(bounds_, old_bounds);
+  }
 
   /* 8. the owner map */
   {
