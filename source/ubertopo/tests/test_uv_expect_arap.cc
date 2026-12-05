@@ -21,17 +21,6 @@ namespace ue = test::uvexpect;
 
 namespace {
 
-/* D3's monkey saddle at n = 8 (point 2): ARAP's minimizer has an area p95 of
- * 0.330 (local/global; 0.3297 with the guarded Newton stage run to
- * convergence), above the Judgement bound of 0.3, which was set from
- * Minimum Stretch's context (SLIM's symmetric Dirichlet, 0.15 to 0.29). ARAP
- * trades area for angle more than symmetric Dirichlet does. An open question
- * for the owner (W12's note); the table is unchanged. */
-constexpr const char *kD3Area = "ARAP's minimizer on the steep monkey saddle is above the Judgement bound";
-const ue::KnownFailure kKnown[] = {
-    {"D3", 2, uvcases::kAllCoords, expect::Kind::Bounded, expect::Quantity::Metric, kD3Area},
-};
-
 /* --trail: what arap_chart did on the charts that needed more than
  * local/global (see the usage) */
 void print_trails(const uv::ArapMethod &m, const ue::FamilyArgs &args)
@@ -103,6 +92,6 @@ int main(int argc, char **argv)
     print_trails(m, args);
     return ut_test_end();
   }
-  ue::run_family(m, expect::kArap, args, kKnown);
+  ue::run_family(m, expect::kArap, args, {});
   return ut_test_end();
 }

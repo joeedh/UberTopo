@@ -87,8 +87,11 @@ const Expect kTable[] = {
     {"D3", pts({1}), kLscm, bounded(M::Angle, Stat::P95, 0.031), kBlender, "Conformal: 0.0244, plus 25 %"},
     {"D3", pts({2}), kLscm, bounded(M::Angle, Stat::P95, 0.46), kBlender, "Conformal: 0.364, plus 25 %"},
     {"D3", pts({3}), kLscm, bounded(M::Angle, Stat::P95, 0.12), kBlender, "Conformal: 0.0903, plus 25 %"},
-    {"D3", kAllPoints, kArap, bounded(M::Area, Stat::P95, 0.3), kJudgement,
+    {"D3", pts({0, 1, 3}), kArap, bounded(M::Area, Stat::P95, 0.3), kJudgement,
      "context: Minimum Stretch 0.15 to 0.29"},
+    {"D3", pts({2}), kArap, bounded(M::Area, Stat::P95, 0.35), kJudgement,
+     "ARAP's minimizer on the steep saddle measures 0.330 (0.3297 with Newton run to convergence): it trades "
+     "area for angle more than Minimum Stretch (0.15 to 0.29) does. Widened from 0.3 (owner, 2026-12-05)"},
     {"D3", kAllPoints, kFree | kTutteSd | kUnwrap, bounded(Q::Flipped, 0), kTheory,
      "open height fields; every Blender method is injective here"},
 
