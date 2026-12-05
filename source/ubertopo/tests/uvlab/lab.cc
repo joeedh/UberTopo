@@ -10,6 +10,7 @@
 #include "text.h"
 #include "ubertopo/topo/tess_cache.h"
 #include "ubertopo/uv/param/baseline.h"
+#include "ubertopo/uv/param/methods.h"
 
 namespace ubertopo::test::uvlab {
 
@@ -230,7 +231,7 @@ bool parse_args(int argc, const char *const *argv, Options &o, util::string &err
     methods.append("planar");
   }
   for (const util::string &m : methods) {
-    const uv::Method *p = uv::find_baseline(std::string_view(m));
+    const uv::Method *p = uv::find_method(std::string_view(m));
     if (!p) {
       p = find_blender_method(std::string_view(m));
     }
@@ -424,6 +425,9 @@ void list_all(const Lab &lab)
 {
   printf("methods:\n");
   for (const uv::Method *m : uv::baseline_methods()) {
+    printf("  %-18s %s\n", m->name(), m->description());
+  }
+  for (const uv::Method *m : uv::param_methods()) {
     printf("  %-18s %s\n", m->name(), m->description());
   }
   for (const uv::Method *m : blender_methods()) {
@@ -623,12 +627,14 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
       continue;
     }
     const std::string_view lname(row.layout_name);
-    uv::ChartSet cs[2];
-    bool have[2] = {false, false};
-    util::Vector<litestl::math::float2> ref[2];
+    /* per chart mode (Islands, Seams), and the phase-3 stages' set */
+    uv::ChartSet cs[3];
+    bool have[3] = {false, false, false};
+    util::Vector<litestl::math::float2> ref[3];
+    uv::MethodFlips flips;
     uint32_t blender_index = 0;
     for (const uv::Method *m : lab.opt.methods) {
-      const int mode = int(m->traits().charts);
+      const int mode = m->traits().param ? 2 : int(m->traits().charts);
       RunResult res;
       res.method = to_string(m->name());
       if (const BlenderMethod *bm = as_blender_method(m)) {
@@ -642,7 +648,9 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
       if (!have[mode]) {
         uv::ChartOptions copt;
         copt.mode = m->traits().charts;
-        if (uv::build_chart_set(k, lname, copt, cs[mode], {}, &tc) != uv::ChartBuildCode::Ok) {
+        const uv::ChartBuildCode bc = mode == 2 ? uv::build_method_chart_set(*m, k, lname, tc, cs[mode], &flips)
+                                                : uv::build_chart_set(k, lname, copt, cs[mode], {}, &tc);
+        if (bc != uv::ChartBuildCode::Ok) {
           res.error = "build_chart_set failed";
           row.runs.append(std::move(res));
           continue;
@@ -660,6 +668,11 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
       if (m->traits().charts != uv::ChartMode::Islands) {
         in.ref = std::span<const litestl::math::float2>(ref[mode].data(), ref[mode].size());
       }
+      if (mode == 2) {
+        in.flips = &flips;
+        in.gen = info.source == Source::Generated ? &cm.gen : nullptr;
+        in.face_of = std::span<const uint32_t>(br.face_of.data(), br.face_of.size());
+      }
       run_one(in, res);
       row.runs.append(std::move(res));
     }
@@ -675,6 +688,9 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
         }
         if (r.overlaps()) {
           printf(" overlaps %u", r.overlaps());
+        }
+        if (r.graded) {
+          printf(" table %u/%u%s", r.grade.pass, r.grade.pass + r.grade.fail, r.grade.survive ? "" : " FLOOR");
         }
       }
       printf("\n");
@@ -704,6 +720,7 @@ bool load_case(const Lab &lab, const CaseInfo &info, CaseMesh &cm)
       cm.blender_note = to_string(o.blender_note);
     }
     cm.layouts = uint32_t(cm.mesh.layouts.size());
+    cm.gen = std::move(o);
     return true;
   }
   const blend::ManifestEntry &e = lab.manifest[int(info.blend)];

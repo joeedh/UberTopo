@@ -23,6 +23,18 @@ uvcases::expect::Evidence method_evidence(const uv::Method &m)
                                                                : uvcases::expect::Evidence::Baseline;
 }
 
+uint16_t method_family(const uv::Method &m)
+{
+  const std::string_view n(m.name());
+  if (n == "lscm") {
+    return uvcases::expect::kLscm;
+  }
+  if (n == "tutte") {
+    return uvcases::expect::kTutte;
+  }
+  return 0;
+}
+
 namespace {
 
 /* The rendered views of a run. A run with no set UV draws nothing. */
@@ -132,6 +144,26 @@ void run_one(const RunInput &in, RunResult &out)
       }
     }
     out.ref_rms = out.ref_charts ? sum / double(out.ref_charts) : -1.0;
+  }
+
+  /* a phase-3 stage on a generated case: the table's entries for its
+   * family, and the floor */
+  const uint16_t family = method_family(*in.method);
+  if (in.method->traits().param && family && in.gen && in.info->run.def) {
+    util::Vector<const uvcases::expect::Expect *> mine;
+    uvexpect::entries_for(in.info->run, family, mine);
+    uvexpect::RunReport report;
+    uvexpect::report_from_output(*in.cs, mo, in.flips, report);
+    uvexpect::EvalInput ei;
+    ei.k = in.k;
+    ei.cs = in.cs;
+    ei.uv = std::span<const litestl::math::float2>(mo.uv.data(), mo.uv.size());
+    ei.out = &mo;
+    ei.report = &report;
+    ei.case_out = in.gen;
+    ei.face_of = in.face_of;
+    uvexpect::evaluate(ei, std::span<const uvcases::expect::Expect *const>(mine.data(), mine.size()), out.grade);
+    out.graded = true;
   }
 
   render_views(in, mo, rep, dir, out);

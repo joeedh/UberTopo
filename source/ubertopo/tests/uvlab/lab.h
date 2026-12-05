@@ -8,12 +8,17 @@
  * For each selected case x point x coordinate type x layout x method it:
  *  1. builds the case's UvTestMesh into a complex (a .blend mesh drops the
  *     faces the builder refuses, blend_mesh.h) and its TessCache;
- *  2. builds the ChartSet in the method's chart mode (MethodTraits);
+ *  2. builds the ChartSet in the method's chart mode (MethodTraits); for a
+ *     phase-3 stage (MethodTraits::param, W10b), uv::build_method_chart_set,
+ *     with the stage's exclusions and flip pass;
  *  3. runs the method (uv/param/method.h) for one UV per UV vertex;
  *  4. measures them (uv/metrics/metrics.h; overlaps between charts only for
  *     packed output);
  *  5. renders the chosen views (uv/debug/views.h) as compressed PNGs;
- *  6. writes the run's metrics.json and report.html.
+ *  6. grades a phase-3 stage on a generated case against the expectation
+ *     table (support/uv_expect_eval.h: the entries of the method's family
+ *     and the floor);
+ *  7. writes the run's metrics.json and report.html.
  * Then it writes index.html, the contact sheet (a table per group: one row
  * per case, point, coordinate type and layout; per method a column of
  * thumbnails and one per metric summary; red marks on refusals, failures,
@@ -39,6 +44,7 @@
 #include "litestl/util/string.h"
 #include "litestl/util/vector.h"
 #include "support/blend_mesh.h"
+#include "support/uv_expect_eval.h"
 #include "ubertopo/uv/debug/views.h"
 #include "ubertopo/uv/metrics/metrics.h"
 #include "ubertopo/uv/param/method.h"
@@ -118,15 +124,20 @@ struct RunResult {
   uint32_t ref_charts = 0;
   util::Vector<util::string> images; /* file names, in view order */
   uint64_t ns = 0;
+  /* a phase-3 stage on a generated case: graded against the table */
+  bool graded = false;
+  uvexpect::EvalResult grade;
 
   uint32_t overlaps() const
   {
     return self_cross + self_touch + pairs_cross + pairs_touch + pairs_contain;
   }
-  /** Worth a red mark: a refusal (not a missing input), a failure, a flip or an overlap. */
+  /** Worth a red mark: a refusal (not a missing input), a failure, a flip,
+   * an overlap, or a failed table entry or floor. */
   bool flagged() const
   {
-    return (ran && status != uv::MethodStatus::Ok && !no_input) || counts.flipped != 0 || overlaps() != 0;
+    return (ran && status != uv::MethodStatus::Ok && !no_input) || counts.flipped != 0 || overlaps() != 0 ||
+           (graded && !grade.ok());
   }
 };
 
@@ -155,6 +166,9 @@ struct CaseMesh {
   util::string error;
   bool blender_na = false;  /* P4: Blender's comparison doesn't apply */
   util::string blender_note; /* why not */
+  /* a generated case: what the generator expects (its CaseOut, without the
+   * mesh), for the table's grading */
+  uvcases::CaseOut gen;
   /* the mesh's own layouts; layouts after them are Blender's imported ones */
   uint32_t layouts = 0;
   /* per own layout and selected Blender method (layout-major) */
@@ -195,6 +209,10 @@ void case_expects(const CaseInfo &c, util::Vector<const uvcases::expect::Expect 
  * blender-* imports, Baseline for reference and planar. */
 uvcases::expect::Evidence method_evidence(const uv::Method &m);
 
+/** The table family a method is graded on (lscm: kLscm, tutte: kTutte), or 0
+ * if it isn't graded (the baselines, Blender's, tutte-uniform). */
+uint16_t method_family(const uv::Method &m);
+
 /* ---- one run (run.cc) ---- */
 
 /** What a run reads. */
@@ -210,6 +228,12 @@ struct RunInput {
   /* the same layout's input UVs per UV vertex of cs, for the reference
    * comparison; empty if the layout has none or they don't follow cs */
   std::span<const litestl::math::float2> ref;
+  /* for grading a phase-3 stage: the flip pass of its chart set, the
+   * generator's expectations (null for a .blend mesh) and the build's
+   * polygon -> face rows */
+  const uv::MethodFlips *flips = nullptr;
+  const uvcases::CaseOut *gen = nullptr;
+  std::span<const uint32_t> face_of;
 };
 
 /** Runs, measures, renders and writes one run into @p out (and its

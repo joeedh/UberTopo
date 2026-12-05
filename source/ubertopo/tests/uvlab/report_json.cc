@@ -1,6 +1,9 @@
 /* uvlab's JSON: metrics.json per run, summary.json and timing.json. */
 
 #include "lab.h"
+
+#include <cmath>
+
 #include "text.h"
 #include "ubertopo/uv/param/baseline.h"
 
@@ -117,6 +120,15 @@ void write_run_summary(Writer &w, const RunResult &r)
   if (r.ref_rms >= 0.0) {
     w.field("reference_rms_rel", r.ref_rms);
     w.field_int("reference_charts", r.ref_charts);
+  }
+  if (r.graded) {
+    w.key("table");
+    w.begin_object();
+    w.field_int("pass", r.grade.pass);
+    w.field_int("fail", r.grade.fail);
+    w.field_int("not_measured", r.grade.not_measured);
+    w.field_bool("floor", r.grade.survive);
+    w.end_object();
   }
   w.end_object();
 }
@@ -323,8 +335,32 @@ void write_metrics_json(const RunData &d, util::Vector<char> &out)
     w.end_object();
   }
   w.end_array();
-  /* W8: the case point's phase-3 targets. This run is evidence for them, not
-   * graded against them (no method here is a phase-3 method). */
+  /* W10b: a phase-3 stage's grade against its family's entries */
+  if (d.res->graded) {
+    const uvexpect::EvalResult &g = d.res->grade;
+    w.key("graded");
+    w.begin_object();
+    w.field_bool("floor", g.survive);
+    w.field_str("floor_message", std::string_view(g.survive_msg));
+    w.key("entries");
+    w.begin_array();
+    for (const uvexpect::EntryResult &er : g.entries) {
+      w.begin_object();
+      w.field_str("claim", std::string_view(uvcases::expect::claim_text(er.e->claim)));
+      w.field_cstr("verdict", uvexpect::verdict_name(er.verdict));
+      if (er.verdict != uvexpect::Verdict::NotMeasured && std::isfinite(er.measured) && std::isfinite(er.bound)) {
+        w.field("measured", er.measured);
+        w.field("bound", er.bound);
+      }
+      w.field_str("message", std::string_view(er.msg));
+      w.end_object();
+    }
+    w.end_array();
+    w.end_object();
+  }
+  /* W8: the case point's phase-3 targets. A baseline's or Blender's run is
+   * evidence for them, not graded against them; a phase-3 stage's grade is
+   * "graded" above. */
   w.key("expected");
   {
     namespace ue = uvcases::expect;

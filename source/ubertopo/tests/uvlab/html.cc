@@ -79,6 +79,10 @@ void status_text(Text &t, const RunResult &r)
     t.esc(r.reason);
     t.f(" (%u of %u charts)", r.charts_refused + r.charts_failed, r.charts);
   }
+  if (r.graded) {
+    t.f("<br>table: %u pass, %u fail, %u not measured%s", r.grade.pass, r.grade.fail, r.grade.not_measured,
+        r.grade.survive ? "" : "; the floor fails");
+  }
 }
 
 void overlap_title(Text &t, const RunResult &r)
@@ -170,7 +174,32 @@ void write_report_html(const RunData &d, util::Vector<char> &out)
   t.f("; %u charts: %u ok, %u refused, %u failed; %u injective; %u mirrored", r.charts, r.charts_ok,
       r.charts_refused, r.charts_failed, r.charts_injective, r.charts_mirrored);
   t << "</td></tr>\n<tr><th>expected</th><td>";
-  {
+  if (r.graded) {
+    namespace ue = uvcases::expect;
+    t << "<span class=\"small\">Phase 3's targets for this case point and this method's family "
+         "(<code>tests/gen/uv_cases/expect.h</code>), graded on this run "
+         "(<code>tests/support/uv_expect_eval.h</code>).</span>";
+    t << "<div class=\"expect" << (r.grade.survive ? "" : " bad") << "\">floor: "
+      << (r.grade.survive ? "ok" : "fails: ");
+    t.esc(std::string_view(r.grade.survive_msg));
+    t << "</div>";
+    for (const uvexpect::EntryResult &er : r.grade.entries) {
+      const bool bad = er.verdict == uvexpect::Verdict::Fail;
+      t << "<div class=\"expect" << (bad ? " bad" : "") << "\"><b>" << uvexpect::verdict_name(er.verdict)
+        << "</b> ";
+      t.esc(std::string_view(ue::claim_text(er.e->claim)));
+      if (er.verdict != uvexpect::Verdict::NotMeasured) {
+        t.f(" (measured %.4g, bound %.4g)", er.measured, er.bound);
+      }
+      if (er.msg.size()) {
+        t << "<br><span class=\"small\">";
+        t.esc(std::string_view(er.msg));
+        t << "</span>";
+      }
+      t << "</div>";
+    }
+  }
+  else {
     util::Vector<const uvcases::expect::Expect *> ex;
     case_expects(c, ex);
     const uvcases::expect::Evidence mine = method_evidence(*in.method);
@@ -361,7 +390,8 @@ void run_cells(Text &t, const RunResult &r)
     t << "<a href=\"" << r.dir << "/report.html\" class=\"muted\">report</a>";
   }
   t << "</td>";
-  const bool bad_status = r.error.size() || (r.status != uv::MethodStatus::Ok && !r.no_input);
+  const bool bad_status =
+      r.error.size() || (r.status != uv::MethodStatus::Ok && !r.no_input) || (r.graded && !r.grade.ok());
   t << "<td class=\"" << (bad_status ? "bad" : r.no_input ? "muted" : "") << "\">";
   status_text(t, r);
   t << "</td>";
@@ -426,8 +456,9 @@ void write_index_html(const Lab &lab, util::Vector<char> &out)
        "The planar baseline leaves every chart at the origin (no packing), so only overlaps within a chart "
        "count for it. The &ldquo;expected&rdquo; column lists phase 3's targets for the case point, from "
        "<code>tests/gen/uv_cases/expect.h</code> (W8): the families they apply to, the claim and its evidence "
-       "(hover for the reason). No method here is a phase-3 method, so they are not marked pass or fail; the "
-       "runs are the evidence. Every case point also owes Survive (finite output, within budget). "
+       "(hover for the reason). The baselines and Blender are evidence for them, not graded; a phase-3 stage "
+       "(lscm, tutte) is graded on its family's entries, and its status cell counts what passes and fails "
+       "(the run's page lists them). Every case point also owes Survive (finite output, within budget). "
        "<a href=\"summary.json\">summary.json</a> has every run.</p>\n";
   if (lab.blend_message.size()) {
     t << "<p class=\"warn\">";
