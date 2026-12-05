@@ -242,7 +242,7 @@ double mean_term_weight(const ChartSet &cs, uint32_t c, std::span<const TriClass
 }
 
 bool lscm_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls, const LscmOptions &opt,
-                util::Vector<double2> &uv, ChartReport &rep, const char *&reason)
+                util::Vector<double2> &uv, ChartReport &rep, const char *&reason, std::span<const TriFrame> frames)
 {
   const ChartView v = cs.chart(c);
   const int32_t n = int32_t(v.uv_count());
@@ -254,7 +254,7 @@ bool lscm_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
   LscmKind kind;
   const double mean_w = mean_term_weight(cs, c, op_cls, opt.policy);
   for (uint32_t t = v.op_begin; t < v.op_end; t++) {
-    const TriFrame &f = cs.op.frame[int(t)];
+    const TriFrame &f = frames.empty() ? cs.op.frame[int(t)] : frames[t - v.op_begin];
     const ClassPolicy &p = opt.policy.of(op_cls[t]);
     const auto &tv = cs.op.verts[int(t)];
     const double twice_a = f.x1 * f.y2;

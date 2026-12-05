@@ -110,6 +110,7 @@ struct ChartReport {
   uint8_t converged = 0;              /* converged, or still decreasing when the budget ran out */
   uint8_t mirrored = 0;               /* solved with one UV axis negated (pins demand a reflection) */
   AcceptCode accept = AcceptCode::NotSolved;
+  int32_t regularizations = 0;        /* ABF++: retries with a regularized reduced matrix (abf.h) */
 
   bool within_budget() const
   {

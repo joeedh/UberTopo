@@ -82,9 +82,14 @@ double mean_term_weight(const ChartSet &cs, uint32_t c, std::span<const TriClass
  * classes of cs.op (classify_tris). On success @p uv gets one UV per UV
  * vertex of the chart, in its order, in world UV units, and @p rep the
  * solves' totals, codes, mirroring and convergence; false, with @p reason
- * set, if the chart can't be solved (no anchors, a failed factorization). */
+ * set, if the chart can't be solved (no anchors, a failed factorization).
+ * @p frames, if not empty, replaces the operator triangles' frames: one per
+ * operator triangle of the chart, in its order (frames[t - op_begin]), in
+ * the scaled frame. ABF++'s reconstruction (abf.h) passes the frames of its
+ * angles; the classes (and so the weights) stay @p op_cls's. */
 bool lscm_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls, const LscmOptions &opt,
-                litestl::util::Vector<double2> &uv, ChartReport &rep, const char *&reason);
+                litestl::util::Vector<double2> &uv, ChartReport &rep, const char *&reason,
+                std::span<const TriFrame> frames = {});
 
 /** The uvlab method "lscm": every seam chart by lscm_chart, refusing those
  * that aren't disks (NotDisk), then acceptance (accept.h). */

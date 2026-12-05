@@ -193,4 +193,17 @@ inline constexpr double kTutteResidualRel = 0x1p-32;
 inline constexpr Budget kTutteKrylov = {200, 200};
 inline constexpr int32_t kTutteRestart = 16;
 
+/* ---- ABF++'s angle stage (W11) ---- */
+
+/** The angle stage converges when max(stationarity, |C|_inf), in radians,
+ * is at most kAbfResidualAbs (the solver core's absolute floor,
+ * ConvergenceOptions::grad_floor_abs), as well as by the relative tests
+ * above. An exact chart starts at rounding noise: its constraints miss by a
+ * few ulp of 2 pi, and the weights (up to 2^12 / kThinWeight) magnify that
+ * in the stationarity to about 2^-38, which no iteration can reduce by
+ * kGradRel. At 2^-32 the angles are consistent to far better than Exact's
+ * 2^-14 needs (an angle error d changes sigma by about d cot(alpha), at
+ * most 2^6 d on a good triangle). The plan gives no number (W11's choice). */
+inline constexpr double kAbfResidualAbs = 0x1p-32;
+
 } // namespace ubertopo::uv::defaults
