@@ -1664,3 +1664,23 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   only what its geometry depends on. `test_tess_refresh`'s `test_remade` builds the case:
   kill the face, split an edge elsewhere, make the face again, and check that the
   positions match but the coedge rows don't.
+
+## A Boolean fails with BadOperand in Debug but passes in Release
+
+- **Symptom:** in a Debug build, `test_csg_attributes` and `test_csg_repair` fail. CSG
+  evaluation returns code 6 (`BadOperand`) partway through a run, and the repair golden
+  changes. Release passes. forgedcc's Debug build found it after W17b (70d8e72). The
+  attribute copy's `mix_from` reported "mix: source index out of range" for coedge
+  slot 6: a corner whose operand is leaf 1 (12 coedges) named coedges 23 and 20.
+- **Cause:** `csg/provenance.cc`'s `find_corners` built its per-polygon group with
+  `group.append(same ? group[s - 1] : s)`. litestl's `Vector::append(const T &)` grows
+  first, freeing the old buffer, and then copies from the reference, so an argument
+  that points into the vector itself reads freed memory. Release happened to read the
+  old value. Debug's heap fills freed memory with 0xDD, so the group became
+  0xDDDDDDDD, the corner lookup missed, and a corner took another face's source.
+- **Fix / technique:** size the vector first and assign by index. To find it, print
+  the corner sources from a Debug and a Release build and diff them. Then dump the
+  inputs of the first call that differs. A value of 0xDDDDDDDD (or 0xCDCDCDCD,
+  0xCCCCCCCC) in a Debug dump points to freed or uninitialized memory. Never pass a
+  litestl container an element of itself (`v.append(v[i])`) until `append` copies the
+  value before it grows.

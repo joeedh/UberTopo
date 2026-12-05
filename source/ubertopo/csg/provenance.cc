@@ -94,10 +94,12 @@ void find_corners(const Arrangement &a, const Result &result, const Names &names
   /* polygons of one face are consecutive: by polygon, the first of its face */
   const auto &polygons = a.in.polygons;
   litestl::util::Vector<uint32_t> group;
+  group.resize(int(polygons.size()));
   for (uint32_t s = 0; s < polygons.size(); s++) {
     const bool same = s > 0 && polygons[int(s)].leaf == polygons[int(s - 1)].leaf &&
                       polygons[int(s)].face == polygons[int(s - 1)].face;
-    group.append(same ? group[int(s - 1)] : s);
+    /* (sized first: append(group[s - 1]) would read freed memory when it grows) */
+    group[int(s)] = same ? group[int(s - 1)] : s;
   }
   /* (group, point): its corner in Input::corner_src; the first one, of a point
    * a face has twice */
