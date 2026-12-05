@@ -272,7 +272,9 @@ bool lscm_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
   }
 
   PinPlan plan;
-  plan_pins(cs, c, plan);
+  if (!opt.ignore_pins) {
+    plan_pins(cs, c, plan);
+  }
   if (plan.dropped.size()) {
     rep.codes |= param_code_bit(ParamCode::PinsCoincide);
     rep.unmet_pin = plan.dropped[0];

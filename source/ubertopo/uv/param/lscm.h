@@ -60,6 +60,9 @@ struct LscmOptions {
   defaults::Budget budget = defaults::kDirect; /* per solve */
   double pivot_rel = defaults::kPivotRel;
   double soft_pin_weight = defaults::kSoftPinWeight;
+  /** Solve every chart as unpinned (anchors, then placed), whatever its pins
+   * (W12: ARAP fits the pins' similarity to this layout). */
+  bool ignore_pins = false;
 };
 
 /** Twice the 3-D area of chart @p c's judge triangles (from their frames, in

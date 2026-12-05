@@ -206,4 +206,27 @@ inline constexpr int32_t kTutteRestart = 16;
  * most 2^6 d on a good triangle). The plan gives no number (W11's choice). */
 inline constexpr double kAbfResidualAbs = 0x1p-32;
 
+/* ---- The nonlinear recipes, ARAP and Tutte+SD (W12) ---- */
+
+/** The absolute energy floor of their solves, per unit of weighted 3-D area
+ * (the sum of policy weight times area over the distortion rows, in the
+ * chart's scaled frame): converged once E <= kNlEnergyFloor * that sum. Both
+ * energies are 0 on an isometry (ARAP at its target scale), and an exact
+ * start such as LSCM's layout of a developable chart has an energy of
+ * rounding noise, which no iteration lowers by kEnergyFloorRel, so without a
+ * floor it would stall (litestl solve.md, "Absolute floors"). 2^-72 per unit
+ * area is a sigma error of about 2^-37 (ARAP: (sigma - 1)^2 per singular
+ * value; symmetric Dirichlet: about 4 (sigma - 1)^2), 2^13 below the float2
+ * the UVs are stored in. The plan gives no number (W12's choice). */
+inline constexpr double kNlEnergyFloor = 0x1p-72;
+
+/** The flip guard's margin (guard.h): a guard row stays valid while its det
+ * is above kGuardMargin times its rest 2A (at the stage's target scale), so
+ * an energy without a barrier (ARAP) can't drive det down to rounding noise,
+ * where rounded positions flip it. A row starting at or below its margin
+ * gets half its start det. det = 2^-20 2A is sigma1 sigma2 = 2^-20, far
+ * outside any accepted layout, and 2^32 above the rounding of det for a
+ * triangle that isn't near-degenerate. W12's choice; the plan gives none. */
+inline constexpr double kGuardMargin = 0x1p-20;
+
 } // namespace ubertopo::uv::defaults

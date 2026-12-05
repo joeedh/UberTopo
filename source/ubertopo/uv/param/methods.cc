@@ -6,6 +6,8 @@
 #include "ubertopo/uv/param/lscm.h"
 #include "ubertopo/uv/param/tutte.h"
 #include "ubertopo/uv/param/abf.h"
+#include "ubertopo/uv/param/arap.h"
+#include "ubertopo/uv/param/tutte_sd.h"
 
 namespace ubertopo::uv {
 
@@ -14,7 +16,10 @@ const LscmMethod kLscm;
 const TutteMethod kTutte(TutteWeights::MeanValue);
 const TutteMethod kTutteUniform(TutteWeights::Uniform);
 const AbfMethod kAbf;
-const Method *const kParam[] = {&kLscm, &kTutte, &kTutteUniform, &kAbf};
+
+const ArapMethod kArap;
+const TutteSdMethod kTutteSd;
+const Method *const kParam[] = {&kLscm, &kTutte, &kTutteUniform, &kAbf, &kArap, &kTutteSd};
 } // namespace
 
 std::span<const Method *const> param_methods()
