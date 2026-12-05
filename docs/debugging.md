@@ -1882,3 +1882,52 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   check `git diff-tree -r <commit> -- source/litestl` on every rebased commit. To
   repair it, check out the right commit in the submodule, `git commit --fixup` the
   commit that changed it, then `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash`.
+
+## A per-function CPU profile from the command line, without admin rights
+
+- **Symptom:** WPR and xperf can't start a kernel sampling session, because the shell
+  isn't elevated. A per-function breakdown is still needed.
+- **Cause:** kernel ETW sessions need administrator rights. Visual Studio's collector
+  service doesn't: it runs elevated on the caller's behalf.
+- **Fix / technique:**
+  - Build Release with symbols in a separate build directory: configure with
+    `-DCMAKE_CXX_FLAGS_RELEASE=/O2 /Ob2 /DNDEBUG /Z7` and
+    `-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/DEBUG /OPT:REF /OPT:ICF`. Run that configure
+    from PowerShell, because Git Bash rewrites `/O2` inside a `-D` value into
+    `C:/Program Files/Git/O2`. `/Z7` doesn't change the generated code.
+  - Collect:
+    `VSDiagnostics.exe start <id> /launch:<exe> "/launchArgs:<args>" "/loadConfig:<VS>\Team Tools\DiagnosticsHub\Collector\AgentConfigs\CpuUsageHigh.json"`.
+    When the target exits, run `VSDiagnostics.exe stop <id> /output:<file>.diagsession`.
+  - Decode: the `.diagsession` is a zip. Extract it, set `_NT_SYMBOL_PATH` to the
+    directory that holds the PDB, and run
+    `xperf -i <dir>\sc.user_aux.etl -symbols -a profile -detail -o profile.txt`.
+    Then `grep` the process's lines and sort them by weight. xperf ships with the
+    Windows Performance Toolkit, and decoding needs no elevation.
+  - If a start fails ("Failed to enable provider ..."), the target is left suspended
+    with no CPU time. Kill it and start again with a new session id.
+  - The trace grows with the run's length. A 25 s run gave 60 MB. A 3-minute run at
+    10⁶ triangles filled the last 3 GB of C:, and `stop` then failed with 0x80070070.
+    Check the free space first, profile a size that runs in under a minute, and time
+    the large size with timers instead.
+
+## Tutte+SD takes half an hour on a chart of 10⁶ triangles
+
+- **Symptom:** `test_uv_expect_tutte_sd --long` takes about two hours. Z1 takes 6–22 s
+  a run at 10⁵ triangles but 461–2,344 s at 10⁶.
+- **Cause:** Newton's numeric LDLᵀ factorization, once per iteration, takes 97–99 % of
+  the solve. litestl's LDLᵀ is simplicial (a scalar scatter loop). At 10⁶ it does
+  Σ (column count)² ≈ 1.4·10¹¹ multiply-subtracts a factorization, which takes 52–69 s.
+  The symbolic analysis is not redone: `Solver` runs AMD and the elimination tree
+  once per solve. The iteration count multiplies that cost. From Tutte's circle, a
+  square chart's compressed triangles sit on SD's σ⁻² wall, where a full Newton step
+  only moves σ to 4σ/3. The energy then falls by about half per iteration, for 17 of
+  21 iterations at 10⁵.
+- **Fix / technique:** print each `StrategyReport` (seconds, factorizations,
+  backtracks, steps_capped, energy_trace). Time the kernels again at the final
+  iterate through `Solver::assembler()`. Factor `assembler().matrix()` with a
+  separate `Ldlt`, and read `nnz_l()` and Σ (column count)² from `l_col_ptr()`. An
+  energy trace that halves with no backtracks and no caps means the start, not the
+  line search or the guard, sets the iteration count. Starting from LSCM's layout,
+  when it has no flips, took the grid from 21 Newton iterations to 1, but that
+  changes results. See "Tutte+SD performance" in
+  `plans/2026-12-02-uv-generation-built.md`.
