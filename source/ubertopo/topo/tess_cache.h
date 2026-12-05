@@ -121,6 +121,13 @@ template <geom::CoordType C> struct TessFace {
   {
     return loop_off.empty() ? 0 : uint32_t(loop_off.size() - 1);
   }
+  /** Corner @p i is a vertex: the first corner of its coedge's run, so the
+   * coedge's start vertex (Complex::start_vert of coedges[i]). The other
+   * corners are curved edges' flattening points and interior points. */
+  bool is_vertex(uint32_t i) const
+  {
+    return i < loop_end() && (i == 0 || coedges[i] != coedges[i - 1]);
+  }
   /** The loops alone, as FacePoints::view(). */
   geom::PolyView<C> view() const
   {
@@ -151,6 +158,9 @@ struct TessUpdate {
   /** The rows whose entries changed (contents, status or reason, or an entry
    * gained or lost), ascending. */
   litestl::util::Vector<uint32_t> changed;
+  /** Rows triangulated again: those given whose key moved (W1c), or every
+   * row given that has no key yet. */
+  uint32_t triangulated = 0;
 };
 
 /** What changed since a reader's generation (TessCache::changed_since). */
@@ -256,7 +266,15 @@ public:
    * keeping its generation, and isn't reported. The faces' edges are
    * flattened on this thread, then T(f) is built in parallel; the result
    * doesn't depend on the number of threads. Builds instead if the cache was
-   * never built. */
+   * never built.
+   *
+   * Since W1c it keeps refresh's per-edge keys and flattenings for the edges
+   * of the rows it is given, and a per-face key for each row it writes: a
+   * row given again whose key is unchanged is skipped before triangulating,
+   * and a curved edge whose key is unchanged isn't flattened again. The
+   * editor's marks name more rows than change, so this is what keeps a drag
+   * near refresh's cost. The keys go with build(), drop(), a collect and a
+   * tolerance change, as refresh's do. */
   TessUpdate update(const Complex<C> &k, std::span<const uint32_t> faces);
   /** Brings the cache up to @p k with no row marks, for a complex held
    * without an editor (plan §4.3 "Changes without an editor"):
@@ -410,10 +428,17 @@ private:
    * and interior point they read (then frozen) */
   void build_from(const Complex<C> &k, Skeleton<C> &sk);
   TessUpdate update_from(const Complex<C> &k, std::span<const uint32_t> sorted_rows, Skeleton<C> &sk);
+  /* update() after sorting: keys the rows, then update_from on those whose
+   * key moved (tess_refresh.cc) */
+  TessUpdate update_rows(const Complex<C> &k, std::span<const uint32_t> sorted_rows);
   /* freezes @p sk holding what the live faces of @p rows (or every live
    * face, if @p all) read: their curved edges flattened in parallel, their
-   * interior points (tess_refresh.cc) */
-  static void warm_faces(const Complex<C> &k, Skeleton<C> &sk, std::span<const uint32_t> rows, bool all);
+   * interior points (tess_refresh.cc). For @p rows the flattenings are kept
+   * under refresh's per-edge keys and reused while a key holds (W1c) */
+  void warm_faces(const Complex<C> &k, Skeleton<C> &sk, std::span<const uint32_t> rows, bool all);
+  /* refresh's per-edge keys, made if missing, dropped first if a collect
+   * or a tolerance change came since they were taken */
+  TessKeys<C> &edge_keys(const Complex<C> &k);
   /* refresh's keys of these rows are forgotten (update was given them) */
   void forget_keys(std::span<const uint32_t> rows);
   const TessSlot &slot_ref(uint32_t f) const

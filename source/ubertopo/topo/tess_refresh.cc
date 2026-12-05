@@ -8,11 +8,12 @@
  * order, so the result doesn't depend on the number of threads. */
 
 #include <algorithm>
-#include <atomic>
 #include <cstring>
 
 #include "litestl/util/alloc.h"
+#include "litestl/util/map.h"
 #include "litestl/util/task.h"
+#include "ubertopo/topo/for_each_pulled.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/tess_cache.h"
 
@@ -20,32 +21,6 @@ namespace ubertopo::topo {
 
 namespace util = litestl::util;
 namespace task = litestl::task;
-
-namespace {
-
-/* Calls fn(i) for each i in [0, n) on several threads, each taking the next
- * index when it finishes one: curved edges differ in cost by orders of
- * magnitude, and fixed bands of them left threads idle. fn(i) writes only
- * what belongs to i and reads nothing another call writes, so the result
- * doesn't depend on the schedule or the number of threads. */
-template <typename Fn> void for_each_pulled(int n, Fn &&fn)
-{
-  constexpr int kPullers = 64; /* at least the bands; each pulls until none are left */
-  if (n <= 1) {
-    for (int i = 0; i < n; i++) {
-      fn(i);
-    }
-    return;
-  }
-  std::atomic<int> next{0};
-  task::parallel_for_chunks(util::IndexRange(0, kPullers), 1, [&](int, util::IndexRange) {
-    for (int i = next.fetch_add(1, std::memory_order_relaxed); i < n; i = next.fetch_add(1, std::memory_order_relaxed)) {
-      fn(i);
-    }
-  });
-}
-
-} // namespace
 
 template <geom::CoordType C> struct TessKeys {
   using Point = geom::Point<C>;
@@ -98,6 +73,13 @@ template <geom::CoordType C> struct TessKeys {
   util::Vector<Edge> edges; /* by edge row */
   uint64_t next_gen = 0;
   Set cur, next; /* the keys as of the last refresh, and those being taken */
+  /** update()'s keys of the rows it last wrote, each a Set of one face (W1c):
+   * a row given again whose key is unchanged isn't triangulated again. The
+   * editor's marks name more faces than change (a vertex move writes its
+   * edges' and coedges' other columns too). Refresh forgets the rows it
+   * writes; past kMaxRowKeys they are all dropped, which only costs work. */
+  util::Map<uint32_t, Set> row_keys;
+  static constexpr size_t kMaxRowKeys = size_t(1) << 16;
   bool valid = false; /* cur, the stamps and versions were taken by a refresh */
   TessStamps stamps{};
   uint64_t ref_version = 0, tol_version = 0;
@@ -106,44 +88,47 @@ template <geom::CoordType C> struct TessKeys {
    * and loses its flattening. */
   void key_edges(const Complex<C> &k)
   {
-    const auto &cv = k.edges.template get<".e.curve">();
-    const auto &rv = k.edges.template get<".e.range">();
     const uint32_t E = k.edges.capacity();
     edges.resize(int(E));
     for (uint32_t e = 0; e < E; e++) {
-      Edge &en = edges[int(e)];
-      if (!k.edges.live(e)) {
-        if (en.gen != 0) {
-          en = Edge();
-        }
-        continue;
-      }
-      const litestl::attr::PoolRef cr = cv[e];
-      const auto rg = rv[e];
-      const double range[2] = {rg[0], rg[1]};
-      bool same = en.gen != 0 && en.curve == cr && memcmp(en.range, range, sizeof(range)) == 0;
-      Point ends[2];
-      if (!cr.none()) {
-        const auto vs = k.edge_verts(EdgeRef(e));
-        ends[0] = k.pos(vs[0]);
-        ends[1] = k.pos(vs[1]);
-        same = same && memcmp(static_cast<const void *>(en.ends), static_cast<const void *>(ends), sizeof(ends)) == 0;
-      }
-      if (same) {
-        continue;
-      }
-      en.curve = cr;
-      en.range[0] = range[0];
-      en.range[1] = range[1];
-      if (!cr.none()) {
-        en.ends[0] = ends[0];
-        en.ends[1] = ends[1];
-      }
-      en.gen = ++next_gen;
-      en.flat = false;
-      en.failed = false;
-      en.pts.clear();
+      key_edge(k, e);
     }
+  }
+  /** Brings edge row @p e's key up to @p k (edges sized to the capacity). */
+  void key_edge(const Complex<C> &k, uint32_t e)
+  {
+    Edge &en = edges[int(e)];
+    if (!k.edges.live(e)) {
+      if (en.gen != 0) {
+        en = Edge();
+      }
+      return;
+    }
+    const litestl::attr::PoolRef cr = k.edges.template get<".e.curve">()[e];
+    const auto rg = k.edges.template get<".e.range">()[e];
+    const double range[2] = {rg[0], rg[1]};
+    bool same = en.gen != 0 && en.curve == cr && memcmp(en.range, range, sizeof(range)) == 0;
+    Point ends[2];
+    if (!cr.none()) {
+      const auto vs = k.edge_verts(EdgeRef(e));
+      ends[0] = k.pos(vs[0]);
+      ends[1] = k.pos(vs[1]);
+      same = same && memcmp(static_cast<const void *>(en.ends), static_cast<const void *>(ends), sizeof(ends)) == 0;
+    }
+    if (same) {
+      return;
+    }
+    en.curve = cr;
+    en.range[0] = range[0];
+    en.range[1] = range[1];
+    if (!cr.none()) {
+      en.ends[0] = ends[0];
+      en.ends[1] = ends[1];
+    }
+    en.gen = ++next_gen;
+    en.flat = false;
+    en.failed = false;
+    en.pts.clear();
   }
 
   /** Appends row @p f's key to @p out (key_edges first: it reads the gens). */
@@ -183,7 +168,30 @@ template <geom::CoordType C> struct TessKeys {
     if (f >= uint32_t(a.faces.size())) {
       return false;
     }
-    const Face &x = a.faces[int(f)], &y = b.faces[int(f)];
+    return same_run(a, f, b, f);
+  }
+  /** Row @p ib of @p b as a Set of its own. */
+  static Set one(const Set &b, uint32_t ib)
+  {
+    Set o;
+    Face y = b.faces[int(ib)];
+    for (uint32_t i = 0; i < y.corners; i++) {
+      o.pts.append(b.pts[int(y.corner0 + i)]);
+      o.coedges.append(b.coedges[int(y.corner0 + i)]);
+      o.les.append(b.les[int(y.corner0 + i)]);
+      o.gens.append(b.gens[int(y.corner0 + i)]);
+    }
+    for (uint32_t i = 0; i < y.offs; i++) {
+      o.offs.append(b.offs[int(y.off0 + i)]);
+    }
+    y.corner0 = y.off0 = 0;
+    o.faces.append(y);
+    return o;
+  }
+  /** True if key @p ia of @p a equals key @p ib of @p b. */
+  static bool same_run(const Set &a, uint32_t ia, const Set &b, uint32_t ib)
+  {
+    const Face &x = a.faces[int(ia)], &y = b.faces[int(ib)];
     if (x.state == kUnknown || x.state != y.state) {
       return false;
     }
@@ -296,14 +304,31 @@ void TessCache<C>::warm_faces(const Complex<C> &k, Skeleton<C> &sk, std::span<co
       });
     });
   });
-  util::Vector<util::Vector<geom::Point<C>>> pts;
-  util::Vector<uint8_t> ok;
-  pts.resize(list.size());
-  ok.resize(list.size());
   const double tol = sk.tolerance();
-  for_each_pulled(int(list.size()), [&](int i) { ok[i] = flatten_edge_points<C>(k, EdgeRef(list[i]), tol, pts[i]); });
-  for (int i = 0; i < list.size(); i++) {
-    sk.set_interior(EdgeRef(list[i]), std::span<const geom::Point<C>>(pts[i].data(), pts[i].size()), !ok[i]);
+  if (all) {
+    util::Vector<util::Vector<geom::Point<C>>> pts;
+    util::Vector<uint8_t> ok;
+    pts.resize(list.size());
+    ok.resize(list.size());
+    for_each_pulled(int(list.size()), [&](int i) { ok[i] = flatten_edge_points<C>(k, EdgeRef(list[i]), tol, pts[i]); });
+    for (int i = 0; i < list.size(); i++) {
+      sk.set_interior(EdgeRef(list[i]), std::span<const geom::Point<C>>(pts[i].data(), pts[i].size()), !ok[i]);
+    }
+  }
+  else {
+    /* an update: the edges keep their flattenings under refresh's per-edge
+     * keys (W1c), so a drag flattens only the edges whose curve, range or
+     * ends moved, not every curved edge of the faces it touches. The keys
+     * go with a collect or a tolerance change, as refresh's do */
+    TessKeys<C> &ks = edge_keys(k);
+    if (ks.edges.size() < int64_t(E)) {
+      ks.edges.resize(int(E));
+    }
+    for (const uint32_t e : list) {
+      ks.key_edge(k, e);
+    }
+    (void)ks.flatten(k, tol, list);
+    ks.seed(sk, list);
   }
   /* the faces' interior points, here, so threads only read them */
   for_faces([&](uint32_t f) {
@@ -312,6 +337,81 @@ void TessCache<C>::warm_faces(const Complex<C> &k, Skeleton<C> &sk, std::span<co
     }
   });
   sk.freeze();
+}
+
+template <geom::CoordType C> TessKeys<C> &TessCache<C>::edge_keys(const Complex<C> &k)
+{
+  const uint64_t rv = k.geom.ref_version();
+  const uint64_t tv = k.global.template get<".g.skeleton_tol">().version();
+  TessKeys<C> *had = keys_.get();
+  if (had && (had->ref_version != rv || had->tol_version != tv)) {
+    keys_.reset();
+    had = nullptr;
+  }
+  TessKeys<C> &ks = keys_.make();
+  if (!had) {
+    ks.ref_version = rv;
+    ks.tol_version = tv;
+  }
+  return ks;
+}
+
+template <geom::CoordType C>
+TessUpdate TessCache<C>::update_rows(const Complex<C> &k, std::span<const uint32_t> fs)
+{
+  using Keys = TessKeys<C>;
+  (void)tess_stamps(k); /* first, on this thread: version() writes mutable fields */
+  Keys &ks = edge_keys(k);
+  const uint32_t E = k.edges.capacity(), F = k.faces.capacity();
+  if (ks.edges.size() < int64_t(E)) {
+    ks.edges.resize(int(E));
+  }
+  /* the given faces' edges keyed first: a face's key holds their gens */
+  FacePoints<C> fp;
+  for (const uint32_t f : fs) {
+    if (f < F && k.faces.live(f)) {
+      (void)fp.gather(k, FaceRef(f));
+      for (const uint32_t c : fp.owner) {
+        const uint32_t e = k.edge_of(CoedgeRef(c)).i;
+        if (e < E) {
+          ks.key_edge(k, e);
+        }
+      }
+    }
+  }
+  /* the rows whose key differs from the one their entry was written under */
+  typename Keys::Set now;
+  util::Vector<uint32_t> todo, at;
+  for (const uint32_t f : fs) {
+    if (f >= F) {
+      todo.append(f); /* beyond the faces: update_from drops what it had */
+      at.append(UINT32_MAX);
+      continue;
+    }
+    const uint32_t i = uint32_t(now.faces.size());
+    ks.key_face(k, f, fp, now);
+    const typename Keys::Set *old = ks.row_keys.lookup_ptr(f);
+    if (!old || !Keys::same_run(*old, 0, now, i)) {
+      todo.append(f);
+      at.append(i);
+    }
+  }
+  const std::span<const uint32_t> rows(todo.data(), size_t(todo.size()));
+  forget_keys(rows);
+  /* their edges flattened (in parallel, reusing kept flattenings) and
+   * interior points found here, so threads only read */
+  Skeleton<C> sk(k);
+  warm_faces(k, sk, rows, false);
+  TessUpdate u = update_from(k, rows, sk);
+  if (size_t(ks.row_keys.size()) + size_t(todo.size()) > Keys::kMaxRowKeys) {
+    ks.row_keys = util::Map<uint32_t, typename Keys::Set>();
+  }
+  for (int i = 0; i < todo.size(); i++) {
+    if (at[i] != UINT32_MAX) {
+      ks.row_keys.add_overwrite(todo[i], Keys::one(now, at[i]));
+    }
+  }
+  return u;
 }
 
 template <geom::CoordType C> void TessCache<C>::forget_keys(std::span<const uint32_t> rows)
@@ -324,6 +424,7 @@ template <geom::CoordType C> void TessCache<C>::forget_keys(std::span<const uint
     if (f < uint32_t(ks->cur.faces.size())) {
       ks->cur.faces[int(f)].state = TessKeys<C>::kUnknown;
     }
+    ks->row_keys.remove(f);
   }
 }
 
@@ -339,9 +440,13 @@ template <geom::CoordType C> TessRefresh TessCache<C>::refresh(const Complex<C> 
   if (built_ && keyed && had->stamps == st && had->ref_version == rv && had->tol_version == tv) {
     return out;
   }
-  out.dropped = built_ && keyed && (had->ref_version != rv || had->tol_version != tv);
+  /* the edge keys may also come from update() (valid false): a collect or a
+   * tolerance change drops them too, but only refresh's own keys make a
+   * drop "all" */
+  const bool moved = had && (had->ref_version != rv || had->tol_version != tv);
+  out.dropped = built_ && keyed && moved;
   out.full = !built_ || out.dropped;
-  if (out.full) {
+  if (out.full || moved) {
     keys_.reset();
   }
   Keys &ks = keys_.make();
@@ -384,6 +489,9 @@ template <geom::CoordType C> TessRefresh TessCache<C>::refresh(const Complex<C> 
     build_from(k, sk);
   }
   else {
+    for (const uint32_t f : rows) {
+      ks.row_keys.remove(f); /* update's key no longer says what the entry holds */
+    }
     TessUpdate up = update_from(k, std::span<const uint32_t>(rows.data(), rows.size()), sk);
     out.changed = std::move(up.changed);
     out.compacted = up.compacted;
@@ -401,8 +509,10 @@ template <geom::CoordType C> TessRefresh TessCache<C>::refresh(const Complex<C> 
   template struct TessKeys<C>;                                                                                     \
   template class TessKeysHolder<C>;                                                                                \
   template TessRefresh TessCache<C>::refresh(const Complex<C> &);                                                  \
-  template void TessCache<C>::warm_faces(const Complex<C> &, Skeleton<C> &, std::span<const uint32_t>, bool);                                       \
-  template void TessCache<C>::forget_keys(std::span<const uint32_t>);
+  template void TessCache<C>::warm_faces(const Complex<C> &, Skeleton<C> &, std::span<const uint32_t>, bool);      \
+  template void TessCache<C>::forget_keys(std::span<const uint32_t>);                                              \
+  template TessKeys<C> &TessCache<C>::edge_keys(const Complex<C> &);                                              \
+  template TessUpdate TessCache<C>::update_rows(const Complex<C> &, std::span<const uint32_t>);
 UT_TESS_REFRESH(double)
 UT_TESS_REFRESH(float)
 UT_TESS_REFRESH(geom::Lattice)

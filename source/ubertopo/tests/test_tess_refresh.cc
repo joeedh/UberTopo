@@ -19,6 +19,11 @@
  *    invalidate/check_index_stamp) are W1c's EditTess, which reaches them
  *    through build() and drop(), both tested here;
  *  - update() and refresh() mixed, and a copy (which has no keys) refreshed;
+ *  - update()'s keys (W1c): a row given again whose key is unchanged isn't
+ *    triangulated; a row refresh wrote since isn't skipped on its old key,
+ *    even when the complex is back to that key; curve edits, a collect that
+ *    reuses a curve's slot and a tolerance change through update() match a
+ *    fresh build;
  *  - the box and the area-weighted normal of every entry (check_cache), and
  *    a moved face's box moves with it. */
 
@@ -571,6 +576,93 @@ template <geom::CoordType C> void test_mixed()
   UT_CHECK(same_list(ch.added, one) && ch.deleted.size() == 0 && matches_fresh<C>(k, tc));
 }
 
+/* ---- update()'s keys (W1c) ---- */
+
+template <geom::CoordType C> void test_keyed()
+{
+  Complex<C> k;
+  UT_CHECK(build_model<C>(k, 1));
+  TessCache<C> tc;
+  tc.build(k);
+  const VertRef v(30), w(31);
+  const util::Vector<uint32_t> at = faces_at<C>(k, v);
+  util::Vector<uint32_t> more = at;
+  for (const uint32_t f : faces_at<C>(k, w)) {
+    if (!contains(more, f)) {
+      more.append(f);
+    }
+  }
+  std::sort(more.begin(), more.end());
+  UT_CHECK(at.size() >= 2 && more.size() > at.size());
+  /* the first update of a row has no key: every row given is triangulated */
+  TessUpdate u = tc.update(k, sp(more));
+  UT_CHECK(u.triangulated == more.size() && u.changed.size() == 0);
+  /* v moved: of the rows given, only v's are triangulated again */
+  nudge<C>(k, v, 2);
+  u = tc.update(k, sp(more));
+  UT_CHECK(u.triangulated == at.size() && same_list(u.changed, at) && matches_fresh<C>(k, tc) && tc.current(k));
+  u = tc.update(k, sp(more));
+  UT_CHECK(u.triangulated == 0 && u.changed.size() == 0 && tc.current(k));
+  /* v moved on, refresh writes its rows, then v goes back to where the last
+   * update keyed it: the rows refresh wrote aren't skipped on that key */
+  const auto p = k.pos(v);
+  nudge<C>(k, v, 3);
+  const TessRefresh r = tc.refresh(k);
+  UT_CHECK(same_list(r.changed, at));
+  k.verts.template get<"pos">().set(v.i, p);
+  u = tc.update(k, sp(at));
+  UT_CHECK(u.triangulated == at.size() && same_list(u.changed, at) && matches_fresh<C>(k, tc));
+  /* a row whose entry was dropped by update stays keyed as dead */
+  attr::set_bool(k.faces.template get<".live">(), at[0], false);
+  u = tc.update(k, sp(at));
+  UT_CHECK(u.triangulated == 1 && same_list(u.changed, util::Vector<uint32_t>{at[0]}) && matches_fresh<C>(k, tc));
+  attr::set_bool(k.faces.template get<".live">(), at[0], true);
+  u = tc.update(k, sp(at));
+  UT_CHECK(u.triangulated == 1 && same_list(u.changed, util::Vector<uint32_t>{at[0]}) && matches_fresh<C>(k, tc));
+}
+
+/* the strip's arc through update(): kept flattenings, a collect that reuses
+ * the curve's slot, a tolerance change */
+template <geom::CoordType C> void test_keyed_curves()
+{
+  test::Fixture<C> fx;
+  test::Strip st;
+  UT_CHECK(test::build_strip<C>(fx, &st));
+  Complex<C> &k = fx.k;
+  TessCache<C> tc;
+  tc.build(k);
+  const uint32_t f = st.face.i;
+  const util::Vector<uint32_t> one = {f};
+  Editor<C> ed(k, &fx.j);
+  ed.options().validate = ValidateMode::None;
+  UT_CHECK(tc.update(k, sp(one)).triangulated == 1);
+  litestl::attr::PoolRef rb;
+  double sb = 0;
+  EXPECT_EDIT(ed, test::arc_carrier(ed, st.v[0], st.v[1], 0.6, &rb, &sb), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.set_edge_curve(st.arc, rb, 0, sb), EditCode::Ok);
+  TessUpdate u = tc.update(k, sp(one));
+  UT_CHECK(u.triangulated == 1 && same_list(u.changed, one) && matches_fresh<C>(k, tc));
+  /* B keyed; then, with no update between, B dropped by a collect and its
+   * slot reused for the mirror arc: the same ref, range and ends, another
+   * curve. Only ref_version tells, and the keys go with it */
+  const TessCache<C> b_arc = tc;
+  EXPECT_EDIT(ed, ed.set_edge_curve(st.arc, st.ref, 0, st.length), EditCode::Ok);
+  fx.j.clear();
+  EXPECT_EDIT(ed, ed.collect_geometry(), EditCode::Ok);
+  litestl::attr::PoolRef rc;
+  double sc = 0;
+  EXPECT_EDIT(ed, test::arc_carrier(ed, st.v[0], st.v[1], -0.6, &rc, &sc), EditCode::Ok);
+  UT_CHECK(rc == rb && sc == sb);
+  EXPECT_EDIT(ed, ed.set_edge_curve(st.arc, rc, 0, sc), EditCode::Ok);
+  u = tc.update(k, sp(one));
+  UT_CHECK(u.triangulated == 1 && same_list(u.changed, one) && !same_face<C>(b_arc, tc, f) && matches_fresh<C>(k, tc));
+  /* the tolerance */
+  const uint32_t n0 = uint32_t(tc.face(f).pts.size());
+  k.global.template get<".g.skeleton_tol">().set(0, k.global.template get<".g.skeleton_tol">()[0] * 0.5);
+  u = tc.update(k, sp(one));
+  UT_CHECK(u.triangulated == 1 && same_list(u.changed, one) && matches_fresh<C>(k, tc) && tc.face(f).pts.size() > n0);
+}
+
 template <geom::CoordType C> void all()
 {
   test_first<C>();
@@ -578,6 +670,8 @@ template <geom::CoordType C> void all()
   test_all<C>();
   test_curves<C>();
   test_mixed<C>();
+  test_keyed<C>();
+  test_keyed_curves<C>();
 }
 
 } // namespace

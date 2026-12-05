@@ -356,13 +356,7 @@ template <geom::CoordType C> TessUpdate TessCache<C>::update(const Complex<C> &k
     return rep;
   }
   const util::Vector<uint32_t> fs = unique_rows(faces);
-  forget_keys(std::span<const uint32_t>(fs.data(), fs.size()));
-  (void)tess_stamps(k); /* first, on this thread: version() writes mutable fields */
-  /* the faces' edges flattened (in parallel) and interior points found
-   * here, so threads only read */
-  Skeleton<C> sk(k);
-  warm_faces(k, sk, std::span<const uint32_t>(fs.data(), fs.size()), false);
-  return update_from(k, std::span<const uint32_t>(fs.data(), fs.size()), sk);
+  return update_rows(k, std::span<const uint32_t>(fs.data(), fs.size()));
 }
 
 template <geom::CoordType C>
@@ -370,6 +364,7 @@ TessUpdate TessCache<C>::update_from(const Complex<C> &k, std::span<const uint32
 {
   TessUpdate rep;
   const int n = int(fs.size());
+  rep.triangulated = uint32_t(n);
   stamps_ = tess_stamps(k);
   ensure_rows(k.faces.capacity());
   util::Vector<util::Vector<uint8_t>> blobs;
