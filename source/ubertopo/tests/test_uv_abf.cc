@@ -4,16 +4,25 @@
  *  - a hexagonal pyramid's angle stage converges to equilateral triangles
  *    (the apex angles must sum to 2 pi, and symmetry splits every angle);
  *  - abf_frame: the law-of-sines frame at the 3-D area, and its refusals;
- *  - a near-singular reduced matrix triggers the regularization and is
- *    reported: on T11's open boxes ABF's constrained minimum lies at an angle
- *    of 0, so the angle stage drives an angle toward 0, its wheel rows'
- *    cotangents grow without bound, and the reduced matrix becomes singular
- *    to working precision. The chart is reported NotConverged, with the
- *    regularizations counted, and its UVs stay finite (the reconstruction's
- *    fallback frames). */
+ *  - on T11's open boxes ABF's constrained minimum lies at an angle of 0, so
+ *    the angle stage drives an angle toward 0 with every step cut short by
+ *    the angle guard. By default it stops once an angle collapses below the
+ *    near-degenerate threshold (W11b), long before its budget, and the chart
+ *    is rejected NotConverged with that reason; its UVs stay finite (the
+ *    reconstruction's fallback frames);
+ *  - with that stop turned off, a near-singular reduced matrix triggers the
+ *    regularization and is reported: the wheel rows' cotangents grow without
+ *    bound, and the reduced matrix becomes singular to working precision.
+ *    The chart is rejected NotConverged as guard-bound, with the
+ *    regularizations counted;
+ *  - the guard-bound rule on its own (W11b): D2's sphere with a hole of
+ *    radius 0.01, in float, ends its budget still decreasing, which W11
+ *    accepted as converged; every step was guarded, so it is NotConverged. */
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
+#include <string_view>
 
 #include "gen/uv_cases/registry.h"
 #include "support/uv_expect_eval.h"
@@ -169,42 +178,122 @@ void test_frame()
   UT_CHECK(uv::abf_frame(1e-4, kPi / 2.0, kPi / 2.0 - 1e-4, 1.0, f));
 }
 
-void test_regularized_open_box()
+bool same_reason(const char *a, const char *b)
 {
-  printf("T11: regularized, not converged\n");
+  return a && b && std::strcmp(a, b) == 0;
+}
+
+/* The chart's angle stage, rerun with @p opt for its details. */
+uv::AbfAngles rerun_angles(const ue::CaseKeep &keep, int c, const uv::AbfOptions &opt)
+{
+  util::Vector<uv::TriClass> op_cls;
+  uv::classify_tris(keep.cs, keep.cs.op, op_cls);
+  uv::AbfAngles ang;
+  UT_CHECK(uv::abf_angles(keep.cs, uint32_t(c), std::span<const uv::TriClass>(op_cls.data(), op_cls.size()), opt,
+                          ang));
+  double amin = kPi;
+  bool finite = true;
+  for (const double a : ang.alpha) {
+    amin = std::fmin(amin, a);
+    finite = finite && a > 0.0 && a < kPi;
+  }
+  printf("  angle stage: converged %d, stop %d, iterations %d, factorizations %d, steps %d (guarded %d), "
+         "smallest angle %.3g, violation %.3g\n",
+         int(ang.converged), int(ang.stop), ang.iterations, ang.factorizations, ang.steps, ang.guarded_steps, amin,
+         ang.violation);
+  UT_CHECK(finite && amin < 1e-6);
+  return ang;
+}
+
+/* T11 point 0 in double, solved by @p m; checks charts 0 and 2 (the two
+ * boxes) reject NotConverged with @p stop's reason and finite UVs, and the
+ * wall between them, one planar quad, is accepted. */
+void run_open_box(const uv::AbfMethod &m, uv::AbfStop stop, ue::CaseKeep &keep)
+{
   uvcases::CaseRun run;
   run.def = uvcases::find_case("T11");
   run.point = 0;
-  const uv::AbfMethod m;
   ue::EvalResult r;
-  ue::CaseKeep keep;
   UT_CHECK(ue::run_case(run, uvcases::Coord::Double, m, expect::kAbf, r, nullptr, &keep));
   UT_CHECK(keep.mo.report.size() == 3);
-  util::Vector<uv::TriClass> op_cls;
-  uv::classify_tris(keep.cs, keep.cs.op, op_cls);
   for (const int c : {0, 2}) {
     const uv::ChartReport &rep = keep.mo.report[c];
-    printf("  chart %d: %s, iterations %d of %d, regularizations %d\n", c, uv::accept_code_name(rep.accept),
-           rep.iterations, rep.budget_iterations, rep.regularizations);
+    const char *why = keep.mo.chart[c].reason;
+    printf("  chart %d: %s, iterations %d of %d, regularizations %d\n", c, why ? why : "?", rep.iterations,
+           rep.budget_iterations, rep.regularizations);
     UT_CHECK(rep.solved && rep.accept == uv::AcceptCode::NotConverged && rep.within_budget());
-    UT_CHECK(rep.regularizations > 0);
+    UT_CHECK(same_reason(why, uv::abf_stop_reason(stop)));
     for (uint32_t u = keep.cs.uv_off[c]; u < keep.cs.uv_off[c + 1]; u++) {
       UT_CHECK(std::isfinite(keep.mo.uv[int(u)][0]) && std::isfinite(keep.mo.uv[int(u)][1]));
     }
-    /* the angle stage itself: an angle on its way to 0 */
-    uv::AbfAngles ang;
-    UT_CHECK(uv::abf_angles(keep.cs, uint32_t(c), std::span<const uv::TriClass>(op_cls.data(), op_cls.size()),
-                            uv::AbfOptions(), ang));
-    double amin = kPi;
-    for (const double a : ang.alpha) {
-      amin = std::fmin(amin, a);
-    }
-    printf("  angle stage: converged %d, smallest angle %.3g, violation %.3g\n", int(ang.converged), amin,
-           ang.violation);
-    UT_CHECK(!ang.converged && amin < 1e-6 && ang.regularizations == rep.regularizations);
   }
-  /* the wall between them is one planar quad */
   UT_CHECK(keep.mo.report[1].accept == uv::AcceptCode::Ok && keep.mo.report[1].regularizations == 0);
+}
+
+void test_collapsed_open_box()
+{
+  printf("T11: an angle collapses, stopped early\n");
+  const uv::AbfMethod m;
+  ue::CaseKeep keep;
+  run_open_box(m, uv::AbfStop::Collapsed, keep);
+  for (const int c : {0, 2}) {
+    const uv::AbfAngles ang = rerun_angles(keep, c, m.opt);
+    UT_CHECK(!ang.converged && ang.stop == uv::AbfStop::Collapsed);
+    /* stopped long before the budget, every step guarded; W11 used 27-30
+     * iterations and 42-50 factorizations here */
+    UT_CHECK(ang.steps > 0 && ang.guarded_steps == ang.steps && ang.iterations <= 15);
+    UT_CHECK(ang.factorizations == ang.iterations && ang.regularizations == 0);
+    /* the collapse: a triangle whose solved angles abf_frame refuses */
+    bool refused = false;
+    uv::TriFrame f;
+    for (int32_t t = 0; 3 * t < int32_t(ang.alpha.size()); t++) {
+      refused = refused || !uv::abf_frame(ang.alpha[3 * t], ang.alpha[3 * t + 1], ang.alpha[3 * t + 2], 1.0, f);
+    }
+    UT_CHECK(refused);
+  }
+}
+
+void test_regularized_open_box()
+{
+  printf("T11 without the collapse stop: regularized, guard-bound\n");
+  uv::AbfMethod m;
+  m.opt.stop_on_collapse = false;
+  ue::CaseKeep keep;
+  run_open_box(m, uv::AbfStop::GuardBound, keep);
+  for (const int c : {0, 2}) {
+    UT_CHECK(keep.mo.report[c].regularizations > 0);
+    const uv::AbfAngles ang = rerun_angles(keep, c, m.opt);
+    UT_CHECK(!ang.converged && ang.stop == uv::AbfStop::GuardBound);
+    UT_CHECK(ang.steps > 0 && ang.guarded_steps == ang.steps);
+    UT_CHECK(ang.regularizations == keep.mo.report[c].regularizations);
+  }
+}
+
+void test_guard_bound_sphere()
+{
+  printf("D2 r=0.01 [float] without the collapse stop: guard-bound, still decreasing\n");
+  uv::AbfMethod m;
+  m.opt.stop_on_collapse = false;
+  bool found = false;
+  for (const uvcases::CaseRun &run : uvcases::enumerate(uvcases::Sweep::Default)) {
+    if (std::string_view(uvcases::label(run).c_str()) != "D2 r=0.01") {
+      continue;
+    }
+    found = true;
+    ue::EvalResult r;
+    ue::CaseKeep keep;
+    UT_CHECK(ue::run_case(run, uvcases::Coord::Float, m, expect::kAbf, r, nullptr, &keep));
+    UT_CHECK(keep.mo.report.size() == 1);
+    const char *why = keep.mo.chart[0].reason;
+    printf("  chart 0: %s\n", why ? why : "?");
+    UT_CHECK(keep.mo.report[0].accept == uv::AcceptCode::NotConverged);
+    UT_CHECK(same_reason(why, uv::abf_stop_reason(uv::AbfStop::GuardBound)));
+    /* W11 took this run as converged: it used its whole budget, still decreasing */
+    const uv::AbfAngles ang = rerun_angles(keep, 0, m.opt);
+    UT_CHECK(!ang.converged && ang.stop == uv::AbfStop::GuardBound);
+    UT_CHECK(ang.iterations == m.opt.budget.iterations && ang.guarded_steps == ang.steps && ang.steps > 0);
+  }
+  UT_CHECK(found);
 }
 
 } // namespace
@@ -215,6 +304,8 @@ int main()
   test_planar_fan();
   test_pyramid();
   test_frame();
+  test_collapsed_open_box();
   test_regularized_open_box();
+  test_guard_bound_sphere();
   return ut_test_end();
 }

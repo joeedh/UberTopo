@@ -107,9 +107,11 @@ inline FamilyTally run_family(const uv::Method &m, uint16_t family, const Family
         else {
           t.accept[int(cr.accept)]++;
           if (args.verbose && cr.accept != uv::AcceptCode::Ok) {
+            /* the chart's reason: the code's name, or the stage's own for NotConverged */
+            const char *why = keep.mo.chart[int(&cr - keep.mo.report.data())].reason;
             printf("REJECT %s [%s] chart %d: %s (flipped %u, iterations %d)\n", uvcases::label(run).c_str(),
-                   uvcases::coord_name(coord), int(&cr - keep.mo.report.data()), uv::accept_code_name(cr.accept),
-                   cr.flipped, cr.iterations);
+                   uvcases::coord_name(coord), int(&cr - keep.mo.report.data()),
+                   why ? why : uv::accept_code_name(cr.accept), cr.flipped, cr.iterations);
           }
         }
         t.max_iterations = std::max<int64_t>(t.max_iterations, cr.iterations);
