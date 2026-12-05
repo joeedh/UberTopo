@@ -1809,3 +1809,108 @@ against the table and in uvlab. **Built 2026-12-04 on branch `uv-w11`.**
   equilibration and iterative refinement on top of `Ldlt`; a scaled factorization
   (`Ldlt` with a diagonal scaling option) and a refinement helper would let the next
   constraint set reuse them. litestl was not modified.
+
+## W11b
+
+ABF++'s angle stage ends a run that is chasing a minimum at an angle of 0, following the
+owner's two decisions on W11's questions (2026-12-04; phase-3 plan, W11). **Built
+2026-12-04 on branch `uv-w11b`.**
+
+- **What changed (in `uv/param/abf.h`, `.cc`):**
+  - Guard-bound runs. A step is an accepted Newton step: an iteration whose line
+    search accepted a trial. A step is guarded when the angle guard capped its first
+    trial: 0.8 (the line search's `first_step_of_max_step`) × the guard's step limit
+    is below the full SQP step of 1. A run is guard-bound when it took at least one
+    step and every step was guarded.
+    - A guard-bound run that ends its budget still decreasing is NotConverged, with
+      the reason "every ABF++ step was cut short by the angle guard"
+      (`AbfStop::GuardBound`). W11 accepted such a run as converged.
+    - A run that converged by the solver core's own tests stays converged, whatever
+      its guarded steps.
+    - A guard-bound run that failed for another reason (stalled, or a failed
+      factorization) gives the same reason.
+  - Collapse. Before each Newton iteration's step and reduced factorization, the
+    constraint set checks the angles. A triangle has collapsed when its angles
+    would make a near-degenerate frame: s0 s1 s2 ≤ `kNearDegenerate` · max(s)².
+    - This is the class test of `classes.h`, applied to the shape the angles make,
+      and the same test `abf_frame` refuses. No new constant.
+    - For a needle, the test fires when the smallest angle's sine is about 2^-20.
+    - Only triangles that aren't NearDegenerate, and whose start angles pass the
+      test, are watched, so a run never stops at its start.
+    - A collapse ends the stage early, NotConverged, with the reason "an ABF++ angle
+      collapsed below the near-degenerate threshold" (`AbfStop::Collapsed`). It
+      wins over the other outcomes.
+  - litestl's solver has no per-iteration hook, so both rules live in
+    `AbfConstraints::step`, which the SQP calls once per iteration.
+    - The angles differ from the previous call's exactly when that iteration
+      accepted a step, which is how accepted steps are counted.
+    - The guard's limit along the new step is computed there, with the same
+      function as `AbfAngleKind::row_max_step` (`angle_step_limit`).
+    - On a collapse, `step()` returns `Singular`, which ends the solve
+      (FactorizationFailed) at the current angles. The guard keeps those angles in
+      (0, π), so they are finite, and the reconstruction and acceptance run as
+      before.
+    - litestl was not modified. Its `StrategyReport::steps_capped` counts rejected
+      iterations too, so it can't answer "every accepted step".
+  - `AbfAngles` reports `steps`, `guarded_steps` and `stop`.
+  - `abf_stop_reason` gives the reason.
+  - `ChartReport::not_converged_reason` (new) carries the reason to acceptance, which
+    uses it, in place of the code's name, as a NotConverged chart's reason.
+  - `AbfOptions::stop_on_collapse` (default on) lets tests turn the collapse stop off,
+    to reach the regularization and the guard-bound rule.
+  - The family tests' `-v` REJECT line prints the chart's reason.
+  - Unchanged: `kAbfResidualAbs`, the log-form wheel and the equilibration.
+- **Chart outcomes, default sweep (`test_uv_expect_abf`):** 569 runs, 849 entries pass,
+  0 fail, 34 not measured (ProbeDiff), floor clean. Every entry gives the same verdict
+  as in W11.
+
+  | Charts | W11 | W11b |
+  |---|---|---|
+  | accepted | 34,006 | 34,006 |
+  | refused NotDisk | 48 | 48 |
+  | NotConverged | 12 | 15: T11 (both rooms, all three types), D2 r=0.01 (all), D6 h=1 and h=4 (all) |
+  | Flipped | 6 | 5: D6 h=4 Lattice moved to NotConverged |
+  | Overlaps | 25 | 25 |
+  | OverBound | 21 | 19: D2 r=0.01 float and Lattice moved to NotConverged |
+
+  - All 15 charts now stop with the reason Collapsed, every step of each run guarded.
+    GuardBound never fires on the sweep, because each guard-bound run collapses
+    first.
+  - The most iterations of one chart (the angle stage and the reconstruction
+    together) fall from 31 to 20 (D6 h=4 Lattice).
+- **Saved on the 15 charts (the angle stage alone, three coordinate types each):**
+
+  | Case | Iterations (W11 → W11b) | Factorizations | Regularizations |
+  |---|---|---|---|
+  | T11 (6 charts) | 171 → 66 | 276 → 66 | 102 → 0 |
+  | D2 r=0.01 | 87 → 27 | 150 → 27 | 61 → 0 |
+  | D6 h=1 | 82 → 22 | 138 → 22 | 55 → 0 |
+  | D6 h=4 | 88 → 31 | 144 → 31 | 55 → 0 |
+  | Total | 428 → 146 | 708 → 146 | 273 → 0 |
+
+  - That is 562 reduced factorizations saved (79 %). A run now factors once per
+    iteration, because it stops before the reduced matrix becomes singular.
+  - The time saved is small. The angle stage on these charts took about 0.13 s in
+    all, and now takes about 0.04 s, out of a 28 s sweep.
+  - No chart of the default sweep regularizes any more. The regularization stays
+    tested in `test_uv_abf` by turning `stop_on_collapse` off on T11.
+- **Long sweep (`--long`):** 22 of its 24 runs were run, and all pass with W11's
+  codes (D5 kind=1 Overlaps, Z1 kind=1 OverBound, the rest accepted), floor clean.
+  - The first full run was stopped after 16 runs, partway through Z1 kind=1 at 10^6;
+    Z2 (6 runs) was then run alone.
+  - Not rerun: Z1 kind=1 at 10^6 in float and Lattice, about 4.5 minutes each.
+    They converge in 4 iterations by the solver's tests, which neither rule
+    changes. Their double run passes.
+  - Times match W11 (Z1 kind=0 10^6: 67 s; kind=1 10^6 double: 251 s).
+- **Tests (`test_uv_abf`):**
+  - T11's two rooms reject NotConverged with the Collapsed reason, after 11
+    iterations and 11 factorizations (W11: 30 and 27 iterations, 50 and 42
+    factorizations). Every step was guarded, a triangle's solved angles are ones
+    `abf_frame` refuses, and the UVs are finite.
+  - With `stop_on_collapse` off, T11 regularizes 19 and 15 times, as in W11, and
+    rejects with the GuardBound reason.
+  - With `stop_on_collapse` off, D2 r=0.01 in float uses its whole budget still
+    decreasing, which W11 accepted. It is now NotConverged, with the GuardBound
+    reason (30 of 30 steps guarded).
+- **Open (for the owner):** none. `stop_on_collapse` is the only new option, and only
+  tests turn it off.

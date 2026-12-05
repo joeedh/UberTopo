@@ -1801,6 +1801,10 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   step the multipliers' max norm, the stationarity, |p|, the smallest variable and
   |C|: a variable shrinking by a constant factor while |C| stays put is a guard-bound
   iteration chasing a minimum on the boundary.
+- **Since W11b:** the angle stage stops as soon as a triangle's angles would make a
+  near-degenerate frame (NotConverged, "an ABF++ angle collapsed ..."), after 6–19
+  iterations instead of 25–30, before the reduced matrix needs regularizing. To see
+  the old run, set `AbfOptions::stop_on_collapse` to false.
 
 ## clang-cl fails with "The paging file is too small"
 
