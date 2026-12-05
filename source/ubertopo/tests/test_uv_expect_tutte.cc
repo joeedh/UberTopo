@@ -14,28 +14,12 @@ namespace uvcases = test::uvcases;
 namespace expect = test::uvcases::expect;
 namespace ue = test::uvexpect;
 
-namespace {
-
-/* F5's planar n-gons are regular only before the Lattice build snaps them to
- * the 2^-13 m quantum: the snapped polygon's sides differ by up to about a
- * quantum, more than Exact's 2^-14 tolerance allows, so placing it on a circle
- * by arc length doesn't reproduce it. LSCM, which needs no boundary, is
- * exact on the same input. An open question for the owner (W10b's note). */
-constexpr const char *kF5Lattice = "the Lattice snap makes the regular polygon irregular beyond Exact's tolerance";
-const ue::KnownFailure kKnown[] = {
-    {"F5", 2, uvcases::kLattice, expect::Kind::Exact, expect::Quantity::Metric, kF5Lattice},
-    {"F5", 3, uvcases::kLattice, expect::Kind::Exact, expect::Quantity::Metric, kF5Lattice},
-    {"F5", 4, uvcases::kLattice, expect::Kind::Exact, expect::Quantity::Metric, kF5Lattice},
-};
-
-} // namespace
-
 int main(int argc, char **argv)
 {
   topo::register_column_types();
   const ue::FamilyArgs args(argc, argv);
   const uv::TutteMethod m(uv::TutteWeights::MeanValue);
-  ue::run_family(m, expect::kTutte, args, kKnown);
+  ue::run_family(m, expect::kTutte, args, {});
   /* uniform weights have no entries of their own: the floor only */
   const uv::TutteMethod uniform(uv::TutteWeights::Uniform);
   ue::run_family(uniform, 0, args, {});

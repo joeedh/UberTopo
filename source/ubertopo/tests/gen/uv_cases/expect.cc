@@ -80,6 +80,9 @@ util::string check(const Expect &e)
   if (e.families == 0 || (e.families & ~kAllFamilies) != 0) {
     err += "no family; ";
   }
+  if ((e.coords & d->coords) == 0 || (e.coords & ~kAllCoords) != 0) {
+    err += "no coordinate type the case builds in; ";
+  }
   if (!e.why || !e.why[0]) {
     err += "no reason; ";
   }

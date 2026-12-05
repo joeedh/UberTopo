@@ -531,13 +531,14 @@ util::string EvalResult::text() const
   return s;
 }
 
-void entries_for(const uvcases::CaseRun &run, uint16_t families, util::Vector<const expect::Expect *> &out)
+void entries_for(const uvcases::CaseRun &run, uint16_t families, util::Vector<const expect::Expect *> &out,
+                 uint8_t coords)
 {
   util::Vector<const expect::Expect *> all;
   expect::find(run.def->id, run.point, all);
   out.clear();
   for (const expect::Expect *e : all) {
-    if (e->families & families) {
+    if ((e->families & families) && (e->coords & coords)) {
       out.append(e);
     }
   }
@@ -573,7 +574,7 @@ bool run_case_c(const uvcases::CaseRun &run, uvcases::Coord coord, const uv::Met
   uv::MethodOutput mo;
   uv::run_method(m, mi, mo);
   util::Vector<const expect::Expect *> entries;
-  entries_for(run, family, entries);
+  entries_for(run, family, entries, uvcases::coord_bit(coord));
   RunReport derived;
   if (!report && m.traits().param) {
     report_from_output(cs, mo, &flips, derived);

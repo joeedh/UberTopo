@@ -3,6 +3,8 @@
 
 #include "expect.h"
 
+#include "registry.h"
+
 namespace ubertopo::test::uvcases::expect {
 
 namespace {
@@ -52,8 +54,11 @@ const Expect kTable[] = {
     /* ---- F5: one regular n-gon: points planar n = 3, 4, 8, 64, 1000, then wavy n = 8, 64, 1000 ---- */
     {"F5", kAllPoints, kFree, exact(), kTheory,
      "a planar n-gon is a planar chart; a wavy one has no interior vertex in T(f), so it is developable"},
-    {"F5", pts({0, 1, 2, 3, 4}), kTutte, exact(), kTheory,
-     "a regular polygon is already on its circle, by arc length"},
+    {"F5", pts({0, 1}), kTutte, exact(), kTheory, "a regular polygon is already on its circle, by arc length"},
+    {"F5", pts({2, 3, 4}), kTutte, exact(), kTheory,
+     "a regular polygon is already on its circle, by arc length. Double and float only: the Lattice snap "
+     "moves the 8-, 64- and 1000-gon's corners beyond Exact's tolerance (owner, 2026-12-04)",
+     kDouble | kFloat},
     {"F5", kAllPoints, kFree | kUnwrap, bounded(Q::Flipped, 0), kTheory,
      "the exact map has no flip; at n = 1000 every triangle is thin. Context: Blender's Angle Based and "
      "Conformal flip 132 triangles of the planar 1000-gon"},

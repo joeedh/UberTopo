@@ -151,7 +151,7 @@ void run_one(const RunInput &in, RunResult &out)
   const uint16_t family = method_family(*in.method);
   if (in.method->traits().param && family && in.gen && in.info->run.def) {
     util::Vector<const uvcases::expect::Expect *> mine;
-    uvexpect::entries_for(in.info->run, family, mine);
+    uvexpect::entries_for(in.info->run, family, mine, uvcases::coord_bit(in.row->coord));
     uvexpect::RunReport report;
     uvexpect::report_from_output(*in.cs, mo, in.flips, report);
     uvexpect::EvalInput ei;

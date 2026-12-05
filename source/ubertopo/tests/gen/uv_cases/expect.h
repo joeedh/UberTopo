@@ -155,6 +155,9 @@ struct Expect {
   Claim claim;
   Evidence ev = Evidence::Judgement;
   const char *why = nullptr;
+  /* the coordinate types the claim covers (registry.h's coord bits), of
+   * those the case builds in; all by default */
+  uint8_t coords = 0x7;
 };
 
 /* ---- the classes, as constructors ---- */

@@ -121,8 +121,10 @@ struct EvalResult {
 void evaluate(const EvalInput &in, std::span<const expect::Expect *const> entries, EvalResult &out);
 
 /** The table's entries for case run @p run whose families include one of
- * @p families, in table order. */
-void entries_for(const uvcases::CaseRun &run, uint16_t families, util::Vector<const expect::Expect *> &out);
+ * @p families and whose coordinate types include one of @p coords, in table
+ * order. */
+void entries_for(const uvcases::CaseRun &run, uint16_t families, util::Vector<const expect::Expect *> &out,
+                 uint8_t coords = uvcases::kAllCoords);
 
 /** Exact's measure of one chart (see the header comment). */
 struct ExactChart {
