@@ -1914,3 +1914,196 @@ owner's two decisions on W11's questions (2026-12-04; phase-3 plan, W11). **Buil
     reason (30 of 30 steps guarded).
 - **Open (for the owner):** none. `stop_on_collapse` is the only new option, and only
   tests turn it off.
+
+    standalone solver.
+
+## W12
+
+ARAP, Tutte+SD and the flip guard, as phase-3 stages in uvlab and in the table's family
+tests. **Built 2026-12-04 on branch `uv-w12`.**
+
+- **Code (all in `ubertopo_uv`):**
+  - `uv/param/nonlinear.h`, `.cc` (an extra file, not in the plan; it holds what both
+    stages share):
+    - `signed_svd2`: the signed 2×2 SVD in complex form (σ₂ < 0 for a flipped
+      triangle);
+    - `IsoEnergy` (Arap, SymmetricDirichlet), `jacobian_coef` and `iso_derivs`;
+    - `IsoKind`: an isotropic energy as a `HessianKind<3, 2>`, with the analytic
+      projected Hessian of Smith, de Goes and Kim (eigenvalues clamped at 0). ARAP
+      takes a target scale `s`;
+    - `ArapLocalKind`: ARAP's local/global residual kind, whose local step fits each
+      triangle's rotation;
+    - `EdgeSpringKind` and `EdgeSpringLocalKind`: the near-degenerate edge springs, for
+      Newton and for local/global;
+    - `NlSoftPinKind`: soft pins;
+    - `add_chart_terms`: a chart's operator triangles as energy rows, with springs for
+      near-degenerate triangles (and for any triangle a caller masks out);
+    - helpers: `nl_solve_options`, `add_solve_totals`, `fit_keep_similarity`,
+      `add_gauge` and `check_pins_unmet`.
+  - `uv/param/guard.h`, `.cc`:
+    - `UvFlipGuard`, a guard kind with a margin per row (see the design choices);
+    - `add_guard_rows` (the operator triangles, then the T(f) rows), `cap_margins`,
+      `guard_det`, `count_invalid` and `count_new_flips`.
+  - `uv/param/arap.h`, `.cc`: `ArapNewton` (Off, IfNeeded, Always), `ArapOptions`,
+    `ArapTrail`, `arap_chart`, and `ArapMethod`, the uvlab method "arap".
+  - `uv/param/tutte_sd.h`, `.cc`: `TutteSdOptions`, `TutteSdTrail`, `tutte_sd_chart`,
+    and `TutteSdMethod`, the uvlab method "tutte-sd".
+  - `uv/param/lscm.h`: `LscmOptions::ignore_pins`, for ARAP's unpinned prefit.
+  - `uv/param/defaults.h`: `kNlEnergyFloor` (2^-72) and `kGuardMargin` (2^-20).
+  - `uv/param/methods.cc`: registers both stages.
+  - Tests and tooling:
+    - `test_uv_expect_arap` and `test_uv_expect_tutte_sd`, plus `_long` variants
+      labelled `long`. `test_uv_expect_arap` also takes `--newton off|ifneeded|always`
+      and `--trail`, which prints what each chart's stages did;
+    - `test_uv_flip_guard`;
+    - uvlab runs `arap` and `tutte-sd`.
+- **What the code settled:**
+  - ARAP:
+    - the start is LSCM's layout, with pins. If it flips a triangle that isn't
+      near-degenerate, Tutte's layout is tried, and used if it flips fewer. A pinned
+      Tutte start is moved onto the pins by the least-squares similarity, then its hard
+      pins are set to their targets;
+    - local/global runs under `kArapLocalGlobal`. The rotations are fitted before the
+      solve, because the solver core evaluates the starting energy before its first
+      local step;
+    - the guarded Newton stage (`kSdNewton`) runs by default only when local/global
+      flipped a triangle that was valid at the start, or didn't converge. It starts
+      from local/global's result if that flipped nothing, else from the start;
+    - with two or more counted pins, ARAP solves at the scale of the pins' similarity:
+      the least-squares orientation-keeping fit from LSCM's unpinned layout to the pin
+      targets. Soft pins count when there are fewer than two hard pins, as in LSCM;
+    - mirrored charts are solved with v negated, so the rotations use the chart's own
+      σ₂ sign. The prefit's similarity is fitted before the negation
+      (`docs/debugging.md`);
+    - unpinned charts fix the first anchor in the global step. The Newton stage also
+      keeps the second anchor on its line (`add_gauge`), because its Hessian has a
+      rotation null mode. The result is turned so the anchors lie along +u, then placed
+      as LSCM's.
+  - Tutte+SD:
+    - the start is Tutte's layout (mean-value), in the chart's scaled frame;
+    - Newton under `kSdNewton`, escalating to L-BFGS (`kLbfgs`) and gradient descent
+      (`kGradientDescent`);
+    - every counted pin (hard and soft) is a soft term, and the start is first moved
+      onto the pins by the similarity. Pins left farther than `kPinUnmetRel` are
+      reported as PinsUnmet. Tutte+SD never mirrors, so pins that demand a reflection
+      stay unmet;
+    - an operator triangle that Tutte's layout already flipped gets springs in place of
+      its SD term, because its SD energy would hold it mirrored. Acceptance rejects the
+      chart if it stays flipped.
+  - The flip guard:
+    - `UvFlipGuard`, not litestl's `FlipGuard2d`. Each row has a margin of
+      `kGuardMargin` times its rest 2A (at ARAP's target scale), and its limit is the
+      root of det − margin. A row at its margin blocks steps that shrink det. Only a row
+      with det ≤ 0 counts as invalid and sets no limit;
+    - without the margin, guarded ARAP flipped 6 good triangles in the test's 15 solves
+      (`docs/debugging.md`);
+    - a row whose start det is already at or below its margin gets half its start det;
+    - guard rows cover the operator triangles, plus the T(f) triangles that aren't
+      operator triangles (P3). Near-degenerate rows are kept, but their flips are
+      counted apart.
+  - Convergence: the solver core's tests, plus an absolute energy floor of
+    `kNlEnergyFloor` times the chart's weighted area. That lets an exact start (LSCM on
+    a developable chart) converge with no iterations.
+  - Both stages apply the distortion bound in acceptance, as W10b's single stages do.
+- **Measurements (2026-12-04, Release, clang-cl):**
+  - ARAP, default sweep:
+    - 569 runs in 31 s; 792 entries pass, 0 fail;
+    - 3 known failures (D3 point 2, all coordinate types; see below) and 34 ProbeDiff
+      not measured;
+    - floor clean;
+    - charts: 34,018 accepted and 48 refused as NotDisk. 52 rejected: 17 NotConverged
+      (D2, T2, D6 h=4, C2 kind 1), 20 Overlaps (G2, G6, D5, T9, F4) and 15 OverBound
+      (D4, T11);
+    - at most 151 iterations per chart;
+    - `--trail` (double): 11,368 solved charts. 2 used Tutte's start (D6 h=4, C2
+      kind 1). 12 ran the Newton stage, 8 of them from the start because local/global
+      flipped triangles. The 7 unconverged charts are all of those 8 except one: D2
+      (local/global flips 292 to 954 triangles), T2 seams=1, D6 h=4 and C2 kind 1.
+      Their Newton stage stops at the guard, short of a stationary point.
+  - Tutte+SD, default sweep:
+    - 569 runs in 28 s; 326 entries pass, 0 fail;
+    - 34 ProbeDiff not measured;
+    - floor clean;
+    - charts: 34,023 accepted and 48 refused. 47 rejected: 1 NotConverged (T2,
+      Lattice), 15 Overlaps (G2, G6, T4, T9, F4) and 31 OverBound (D2, D4, T11, T2, D5,
+      D6);
+    - plain Tutte rejects 279 charts OverBound on the same sweep, all square-ish.
+      Tutte+SD accepts every one of them;
+    - at most 1,632 iterations per chart, all strategies.
+  - Long sweep (`--long`, 24 runs each):
+    - ARAP: 27 of 27 entries pass, floor clean, 16 min. 21 charts accepted, 3 Overlaps
+      (D5 kind 1, turns=1000, as LSCM);
+    - Tutte+SD: 6 of 6 entries pass, floor clean, 111 to 128 min. 18 accepted, 3 NotConverged
+      (D5 kind 0, turns=1000, 425 flipped triangles left from Tutte's start) and 3
+      Overlaps (D5 kind 1);
+    - Z1 at 1e5 faces takes 6 to 22 s a run. At 1e6 faces it takes 461 to 2,344 s a
+      run, about 124 min for its six runs. Z2 at 1e5 takes 37 to 46 s. Newton refactors
+      the system every iteration, which LSCM (one solve) and ARAP's local/global (one
+      factorization) don't. `test_uv_expect_tutte_sd_long` therefore has a ctest
+      `TIMEOUT` of 14,400 s; the default of 1,500 s would fail it;
+    - the existing long tests still pass: LSCM 27 of 27 (6 min), Tutte 12 of 12 (4 min).
+  - uvlab: two runs of `--cases=P,F5,G6,D1,K1 --methods=arap,tutte-sd --coords=all`
+    give identical bytes, 78 s each.
+  - Flip guard (`test_uv_flip_guard`):
+    - signed SVD error 4.4e-16;
+    - the energies' gradients and Hessians against finite differences: SD 1.2e-8 and
+      2.9e-8; ARAP at scales 1 and 1/8, at most 2.9e-9; springs 3.5e-10. The projected
+      Hessians have no negative eigenvalue;
+    - ARAP's local/global energy at fitted rotations equals `IsoKind`'s to 7.4e-16;
+    - F3 points 0–2 add 96 T(f) guard rows beside the operator's;
+    - `max_step` against the exact smallest root of det J(x + t·dx) − margin, computed
+      in BigInt, on G1, G3, G4, F3, F5, N3 and D1: 4,932 rows, 3,067 limited. None is
+      unsafe and none is wrongly unlimited; worst relative error 7.6e-15;
+    - line searches on S1, D1, D4, G6 and F5 with random starts, 15 solves per energy
+      across Newton, L-BFGS and gradient descent. A witness guard records any row with
+      det ≤ 0 at any point the solver evaluates. Guarded: 0 witness hits and 0 flips,
+      for both energies. Unguarded: ARAP 1,208 hits and 924 flips; SD 743 and 46.
+      Under litestl's `FlipGuard2d`: ARAP 9 hits and 6 flips; SD 0.
+  - The full suite (`ctest -LE long`): 100 of 100 pass (`test_blend_mesh` skipped).
+- **Failing table entries:**
+  - D3 point 2 (the monkey saddle, n = 8), ARAP, area p95 ≤ 0.3 (Judgement), in all
+    three coordinate types:
+    - measured 0.3305 (local/global), and 0.3297 with the Newton stage forced on;
+    - cause: this is ARAP's minimizer, not a solver shortfall. The bound was set from
+      Minimum Stretch's context (SLIM's symmetric Dirichlet, 0.15 to 0.29), and ARAP
+      trades area for angle more than symmetric Dirichlet does;
+    - `test_uv_expect_arap` lists it as a known failure. The table is unchanged.
+- **Deviations from the phase-3 file and the plan:**
+  - An extra file, `uv/param/nonlinear.h`/`.cc`, for the energies and helpers both
+    stages share.
+  - The flip guard is UberTopo's `UvFlipGuard`, with a margin. litestl's
+    `FlipGuard2d` lets ARAP flip triangles, and litestl wasn't to be modified.
+  - The guarded Newton stage of ARAP runs only when needed (IfNeeded) by default. The
+    plan calls it optional.
+  - ARAP's prefit applies to any chart with two or more counted pins, hard or soft, not
+    only hard ones.
+  - `LscmOptions::ignore_pins` was added for the prefit's unpinned layout.
+  - Unpinned Newton solves fix the second anchor to a line (`add_gauge`) as well as
+    fixing the first anchor.
+  - `test_uv_expect_tutte_sd_long` has a ctest `TIMEOUT` of 14,400 s (see the long
+    sweep).
+- **Open (for the owner):**
+  - D3 point 2: should ARAP's area bound be widened to cover ARAP's minimizer (0.33),
+    or should the entry stay and ARAP be expected to fail it?
+  - ARAP leaves 17 charts NotConverged on the default sweep. The guarded Newton stage
+    stops at the guard because ARAP's unconstrained minimizer flips triangles there.
+    Should a stall at the guard count as converged and go to acceptance? Or should
+    those charts fall through to Tutte+SD in the chain (W13)?
+  - `kGuardMargin` (2^-20 of rest 2A) and `kNlEnergyFloor` (2^-72 per unit weighted
+    area) are W12's choices. The plan gives no numbers.
+  - Should ARAP's Newton stage default to IfNeeded (as built) or Always? Always
+    changes D3's area p95 only from 0.3305 to 0.3297.
+  - Tutte+SD's long sweep takes about two hours, almost all of it Z1 at 1e6 faces. Is that
+    acceptable for a `long` test? If not, the options are to drop Z1's 1e6 points from
+    Tutte+SD's family test, or to start Newton from a cheaper layout than Tutte's
+    circle (a square terrain mapped onto a circle needs many Newton steps to undo).
+  - Tutte+SD replaces a flipped start triangle's SD term with springs. The alternative
+    is to refuse the chart before solving.
+- **litestl features that would have helped (litestl was not modified):**
+  - a margin on `FlipGuard2d`, and a rule that a row at its limit blocks steps that
+    shrink it, instead of being counted as invalid and unlimited;
+  - a way to run the local step before the solver core evaluates E₀, so callers need
+    not fit local variables themselves;
+  - a "stalled at the guard" outcome, distinct from Stalled, so a constrained optimum
+    can be told apart from a solver failure;
+  - a nonsymmetric solver, as W10b noted (Tutte's start still uses W10b's GMRES).

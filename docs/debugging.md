@@ -1831,3 +1831,37 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory` (in KB). Rerun when
   it is several GB above the failing size. To separate pressure from a real bug,
   run a known-good binary under the same load.
+
+## A flip-guarded ARAP line search flips a good triangle
+
+- **Symptom:** `test_uv_flip_guard`'s guarded ARAP solves (Newton, L-BFGS and gradient
+  descent under litestl's `FlipGuard2d`) flipped 6 good triangles in 15 solves, even
+  though `max_step` matched the exact root of det J(x + t·dx) on every built triangle.
+  The final dets were clearly negative (down to -0.15), so it wasn't rounding at the
+  end. Guarded symmetric Dirichlet never flipped.
+- **Cause:** ARAP has no barrier at zero area. When the energy keeps pulling a
+  triangle toward a flip, each line search stops at 0.8 of the guard's limit, so det
+  shrinks geometrically until it rounds to 0 or below. `FlipGuard2d` then counts the
+  row as already invalid and sets no limit for it, and the next step carries the
+  triangle well past zero. Symmetric Dirichlet's energy is infinite at zero area, so
+  its line searches back off long before det gets that small.
+- **Fix / technique:** UberTopo's own guard kind, `UvFlipGuard` (`uv/param/guard.h`).
+  Each row has a margin (`kGuardMargin` times its rest 2A), and the limit is the root
+  of det − margin. A row already at its margin blocks any step that shrinks det
+  (limit 0), and only a row with det ≤ 0 counts as invalid. The test runs both guards
+  on the same solves and prints both flip counts. To find which rows a guard lets
+  through, put a witness guard kind in the problem: one that records any row with
+  det ≤ 0 at any point the solver evaluates. Then print each hit row's class and its
+  det at the start and at the end.
+
+## ARAP's pin similarity, fitted to a reflected layout, gives the wrong scale
+
+- **Symptom:** P4 (pins that demand a reflection) failed ARAP's Exact entry with a max
+  log2 sigma of 1.08. LSCM solved the same chart exactly.
+- **Cause:** ARAP fits the pins' similarity to an LSCM layout to choose its target
+  scale. The fit used the layout with v already negated for the mirrored solve. An
+  orientation-keeping similarity can't map a reflected layout onto the pins, so the
+  least-squares fit shrank the scale.
+- **Fix / technique:** fit the similarity in the chart's own orientation, the way
+  LSCM's reflection test does, and negate v only for the solve. When a mirrored chart
+  is wrong by a constant factor, check which steps see v negated.
