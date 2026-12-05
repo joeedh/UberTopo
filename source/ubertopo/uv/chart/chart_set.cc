@@ -37,6 +37,7 @@ const char *exclude_code_name(ExcludeCode c)
     case ExcludeCode::CurvedEdge: return "CurvedEdge";
     case ExcludeCode::Surfaced: return "Surfaced";
     case ExcludeCode::BadTess: return "BadTess";
+    case ExcludeCode::AllNearDegenerate: return "AllNearDegenerate";
   }
   return "?";
 }
@@ -90,12 +91,12 @@ bool same_tris(const ChartTris &a, const ChartTris &b)
 
 bool ChartSet::same_as(const ChartSet &o) const
 {
-  return mode == o.mode && same_vec(info, o.info) && same_vec(face_off, o.face_off) && same_vec(uv_off, o.uv_off) &&
+  return mode == o.mode && exclude_near_degenerate == o.exclude_near_degenerate && same_vec(info, o.info) && same_vec(face_off, o.face_off) && same_vec(uv_off, o.uv_off) &&
          same_vec(loop_range_off, o.loop_range_off) && same_vec(faces, o.faces) && same_vec(face_sign, o.face_sign) &&
          same_vec(face_corner_off, o.face_corner_off) && same_vec(face_tri_off, o.face_tri_off) &&
          same_vec(chart_of_face, o.chart_of_face) && same_vec(slot_of_face, o.slot_of_face) &&
          same_vec(corner_coedge, o.corner_coedge) && same_vec(corner_uv, o.corner_uv) &&
-         same_vec(uv_pos, o.uv_pos) && same_vec(uv_vert, o.uv_vert) && same_vec(uv_pin, o.uv_pin) &&
+         same_vec(uv_pos, o.uv_pos) && same_vec(uv_vert, o.uv_vert) && same_vec(uv_id, o.uv_id) && same_vec(uv_pin, o.uv_pin) &&
          same_vec(uv_pin_target, o.uv_pin_target) && same_vec(uv_coedge_off, o.uv_coedge_off) &&
          same_vec(uv_coedges, o.uv_coedges) && same_tris(judge, o.judge) && same_tris(op, o.op) &&
          same_vec(loop_off, o.loop_off) && same_vec(loop_uv, o.loop_uv) && same_vec(excluded, o.excluded) &&
@@ -276,6 +277,24 @@ private:
     return true;
   }
 
+  /* every T(f) triangle of face f is near-degenerate (classes.h's first
+   * test), on its corners' world positions */
+  bool all_near_degenerate(uint32_t f) const
+  {
+    const topo::TessFace<C> e = tc_.face(f);
+    for (const geom::Triangle &t : e.tris) {
+      double3 p[3];
+      for (int i = 0; i < 3; i++) {
+        p[i] = local_pos(k_, k_.start_vert(CoedgeRef(e.coedges[t[i]])));
+      }
+      const TriShape s = tri_shape(p[0], p[1], p[2]);
+      if (s.twice_area > 0.0 && s.twice_area > opt_.near_degenerate * s.l1 * s.l1) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   void scope(std::span<const uint32_t> given)
   {
     const uint32_t F = k_.faces.capacity();
@@ -337,6 +356,10 @@ private:
       }
       if (!entry_ok(f)) {
         exclude(f, ExcludeCode::BadTess);
+        continue;
+      }
+      if (opt_.exclude_near_degenerate && all_near_degenerate(f)) {
+        exclude(f, ExcludeCode::AllNearDegenerate);
         continue;
       }
       in_scope_[int(f)] = 1;
@@ -562,6 +585,7 @@ private:
     const uint32_t nuv = out_.uv_off[int(nch)];
     out_.uv_pos.resize(nuv);
     out_.uv_vert.resize(nuv);
+    out_.uv_id.resize(nuv);
     out_.uv_pin.resize(nuv);
     out_.uv_pin_target.resize(nuv);
     out_.uv_coedge_off.resize(nuv + 1);
@@ -595,6 +619,7 @@ private:
       if (r == i) {
         out_.corner_uv[int(i)] = next;
         out_.uv_vert[int(next)] = k_.start_vert(CoedgeRef(out_.corner_coedge[int(i)])).i;
+        out_.uv_id[int(next)] = k_.vert_id(VertRef(out_.uv_vert[int(next)]));
         next++;
       }
       else {
@@ -829,6 +854,7 @@ ChartBuildCode build_chart_set(const topo::Complex<C> &k, std::string_view layou
 {
   out = ChartSet();
   out.mode = opt.mode;
+  out.exclude_near_degenerate = opt.exclude_near_degenerate;
   const LayoutView view = LayoutView::of(k, layout);
   if (!view) {
     return ChartBuildCode::NoLayout;
@@ -842,6 +868,7 @@ ChartBuildCode build_chart_set(const topo::Complex<C> &k, std::string_view layou
   if (code != ChartBuildCode::Ok) {
     out = ChartSet();
     out.mode = opt.mode;
+    out.exclude_near_degenerate = opt.exclude_near_degenerate;
   }
   return code;
 }

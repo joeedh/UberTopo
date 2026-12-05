@@ -4,7 +4,9 @@
 #include "ubertopo/uv/param/method.h"
 
 #include "litestl/platform/time.h"
+#include "ubertopo/topo/tess_overlay.h"
 #include "ubertopo/uv/layout.h"
+#include "ubertopo/uv/param/classes.h"
 
 namespace ubertopo::uv {
 
@@ -14,6 +16,31 @@ const char *method_status_name(MethodStatus s)
     case MethodStatus::Ok: return "ok";
     case MethodStatus::Refused: return "refused";
     case MethodStatus::Failed: return "failed";
+  }
+  return "?";
+}
+
+const char *param_code_name(ParamCode c)
+{
+  switch (c) {
+    case ParamCode::NotDisk: return "NotDisk";
+    case ParamCode::PinsCoincide: return "PinsCoincide";
+    case ParamCode::PinsUnmet: return "PinsUnmet";
+  }
+  return "?";
+}
+
+const char *accept_code_name(AcceptCode c)
+{
+  switch (c) {
+    case AcceptCode::Ok: return "accepted";
+    case AcceptCode::NotSolved: return "not solved";
+    case AcceptCode::NotFinite: return "rejected: a UV isn't finite";
+    case AcceptCode::NotConverged: return "rejected: the solve didn't converge";
+    case AcceptCode::Flipped: return "rejected: flipped triangles";
+    case AcceptCode::ZeroArea: return "rejected: zero UV area";
+    case AcceptCode::Overlaps: return "rejected: the chart overlaps itself";
+    case AcceptCode::OverBound: return "rejected: over the distortion bound";
   }
   return "?";
 }
@@ -94,5 +121,42 @@ void run_method(const Method &m, const MethodInput &in, MethodOutput &out)
     out.reason = first_bad;
   }
 }
+
+template <geom::CoordType C>
+ChartBuildCode build_method_chart_set(const Method &m, const topo::Complex<C> &k, std::string_view layout,
+                                      const topo::TessCache<C> &cache, ChartSet &out, MethodFlips *flips)
+{
+  const MethodTraits tr = m.traits();
+  ChartOptions opt;
+  opt.mode = tr.charts;
+  opt.exclude_near_degenerate = tr.param;
+  const ChartBuildCode code = build_chart_set(k, layout, opt, out, {}, &cache);
+  if (code != ChartBuildCode::Ok || !tr.param) {
+    return code;
+  }
+  topo::TessOverlay<C> ov(cache);
+  const std::span<const uint32_t> faces(out.faces.data(), out.faces.size());
+  const topo::FlipReport fr = ov.flip(k, faces, default_flip_options());
+  if (fr.code == topo::FlipCode::Ok) {
+    apply_overlay(ov, out);
+  }
+  if (flips) {
+    flips->ran = fr.code == topo::FlipCode::Ok;
+    flips->nondelaunay = fr.nondelaunay;
+    flips->cloned = ov.cloned_count();
+    flips->flips = fr.flips;
+  }
+  return code;
+}
+
+template ChartBuildCode build_method_chart_set<double>(const Method &, const topo::Complex<double> &,
+                                                       std::string_view, const topo::TessCache<double> &, ChartSet &,
+                                                       MethodFlips *);
+template ChartBuildCode build_method_chart_set<float>(const Method &, const topo::Complex<float> &, std::string_view,
+                                                      const topo::TessCache<float> &, ChartSet &, MethodFlips *);
+template ChartBuildCode build_method_chart_set<geom::Lattice>(const Method &, const topo::Complex<geom::Lattice> &,
+                                                              std::string_view,
+                                                              const topo::TessCache<geom::Lattice> &, ChartSet &,
+                                                              MethodFlips *);
 
 } // namespace ubertopo::uv

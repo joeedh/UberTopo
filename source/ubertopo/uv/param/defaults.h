@@ -164,5 +164,33 @@ inline constexpr int32_t kFlipsPerEdge = 64;
  * kPinUnmetRel times the chart's UV diameter from its target. Hard pins are
  * fixed variables, so their residual is 0. */
 inline constexpr double kPinUnmetRel = 0x1p-10;
+/** The weight of a soft pin's least-squares term, 1/2 w |u - target|^2, in
+ * the chart's scaled frame (mean edge length near 1), relative to a good
+ * triangle's term (W10b). The plan gives no number. On a developable chart
+ * LSCM's energy is zero for every similarity of the isometry, so the soft
+ * terms alone pick the similarity (their least-squares fit) and the weight
+ * doesn't matter; elsewhere it trades pins against distortion. */
+inline constexpr double kSoftPinWeight = 1.0;
+
+/* ---- Tutte's linear solve (W10b) ----
+ * Mean-value weights aren't symmetric (w_ij != w_ji), so Tutte's system
+ * isn't an energy's and LDLT can't solve it directly. It is solved by
+ * restarted GMRES, preconditioned on the right by the LDLT of the
+ * symmetrized system (weights (w_ij + w_ji) / 2, an SPD Laplacian with the
+ * boundary fixed). With uniform weights the preconditioner is the system
+ * itself, and the first iterate is the solution. */
+
+/** GMRES stops, per coordinate, when ||b - A x|| <= kTutteResidualRel ||b||
+ * or the componentwise backward error, max_i |r_i| / ((|A| |x|)_i + |b_i|),
+ * is at most kTutteResidualRel. The second is what a chart with short edges
+ * can reach: on G6 (seed 2) the residual relative to |b| stalls at 4e-9 and
+ * the backward error at 3e-12, about 10^4 eps. 2^-32 is 2^8 below float's
+ * resolution, which the UVs are stored in. */
+inline constexpr double kTutteResidualRel = 0x1p-32;
+/** Inner iterations (one preconditioner solve and one product each) per
+ * coordinate, over all restarts; and the Krylov basis kept between
+ * restarts. */
+inline constexpr Budget kTutteKrylov = {200, 200};
+inline constexpr int32_t kTutteRestart = 16;
 
 } // namespace ubertopo::uv::defaults

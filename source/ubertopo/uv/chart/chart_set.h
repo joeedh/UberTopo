@@ -43,6 +43,8 @@
  *     triangles; b = loops; g from chi and b; the class from those and the
  *     orientability.
  *  7. Pins: each UV vertex's coedges through resolve_pin (layout.h).
+ * With ChartOptions::exclude_near_degenerate, step 1 also excludes a face
+ * whose T(f) triangles are all near-degenerate (AllNearDegenerate, §4.8). 
  * (Step 8, writing UVs back, belongs to the solve: nothing writes here.)
  *
  * Storage (§4.4a): one structure for every chart, struct-of-arrays, with
@@ -71,7 +73,9 @@
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/tess_cache.h"
 #include "ubertopo/topo/tess_overlay.h"
+#include "ubertopo/ident/id.h"
 #include "ubertopo/uv/layout.h"
+#include "ubertopo/uv/param/defaults.h"
 #include "ubertopo/uv/param/frame.h"
 
 namespace ubertopo::uv {
@@ -93,6 +97,7 @@ enum class ExcludeCode : uint8_t {
   CurvedEdge, /* an edge of the face is curved */
   Surfaced,   /* the face has a surface */
   BadTess,    /* an Ok entry whose corners aren't the face's coedges, one to one (an internal error) */
+  AllNearDegenerate, /* every T(f) triangle is near-degenerate (§4.8; ChartOptions::exclude_near_degenerate) */
 };
 const char *exclude_code_name(ExcludeCode c);
 
@@ -189,6 +194,13 @@ struct ChartOptions {
   /* the scope's corners and triangles may not exceed this; lowered only by
    * tests of the limit */
   uint64_t max_corners = kMaxChartCorners;
+  /* exclude a face whose T(f) triangles are all near-degenerate
+   * (AllNearDegenerate, plan §4.8): 2A <= near_degenerate * L1^2 on its
+   * corners' world positions in double, the test of uv/param/classes.h.
+   * Off by default, so the chart set is the seams' (W3a); the phase-3
+   * parameterizers turn it on (MethodTraits::exclude_near_degenerate). */
+  bool exclude_near_degenerate = false;
+  double near_degenerate = defaults::kNearDegenerate;
 };
 
 enum class ChartBuildCode : uint8_t {
@@ -201,6 +213,10 @@ enum class ChartBuildCode : uint8_t {
  * only build_chart_set writes them. */
 struct ChartSet {
   ChartMode mode = ChartMode::Seams;
+  /* ChartOptions::exclude_near_degenerate as built: whether a face can be
+   * excluded as AllNearDegenerate (a reader can tell "no such face" from
+   * "not checked") */
+  bool exclude_near_degenerate = false;
 
   /* ---- per chart ---- */
   litestl::util::Vector<ChartInfo> info;
@@ -225,6 +241,7 @@ struct ChartSet {
   /* ---- per UV vertex ---- */
   litestl::util::Vector<double3> uv_pos;   /* centred and scaled (ChartInfo) */
   litestl::util::Vector<uint32_t> uv_vert; /* source vertex row */
+  litestl::util::Vector<ident::PersistentId> uv_id; /* the source vertex's persistent ID, for tie-breaks (§4.4) */
   litestl::util::Vector<PinTarget::Kind> uv_pin;
   litestl::util::Vector<litestl::math::double2> uv_pin_target; /* in UV units; (0, 0) if unpinned */
   litestl::util::Vector<uint32_t> uv_coedge_off; /* UV vertices + 1, into uv_coedges */
