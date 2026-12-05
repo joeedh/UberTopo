@@ -2238,3 +2238,40 @@ branch `uv-sd-perf` (master b581ca3, litestl 36a86c2), Release clang-cl with `/Z
   - **Workspace reuse** in `task::parallel_reduce` and `Ldlt::solve`. It would remove
     the 7 allocations per Newton iteration (and about 20 per L-BFGS iteration). They
     cost nothing measurable today, so this is hygiene only.
+
+## W9b step 1
+
+Measurement for OI-UV-10, 2026-12-05, on branch `w9b-measure` (master e5e3735, litestl
+36a86c2). The full note, with every table, the design and the proposed XL targets, is
+[research/uv-xl-factorization.md](../research/uv-xl-factorization.md). Nothing was built
+in litestl; only docs were committed.
+
+- **What was done:**
+  - exported Z1's LSCM, ARAP (local/global), first SD Newton Hessian and Tutte's
+    symmetrized Laplacian at 10⁵ and 10⁶ triangles, grid and sphere, through a
+    temporary hook in `Run::factor` and `tutte.cc` (removed);
+  - timed litestl `Ldlt` + AMD, Eigen `SimplicialLDLT`, and CHOLMOD simplicial and
+    supernodal (AMD, METIS, NESDIS) with OpenBLAS, from sculptcore's deps, in a
+    benchmark outside the repo;
+  - wrote two throwaway prototypes outside the repo: a nested-dissection ordering
+    (level structures, no refinement) and a deterministic multifrontal LDLᵀ (8 × 4
+    kernel, panels of 64, subtree tasks and column-chunked fronts).
+- **Results at 10⁶ (grid LSCM, one thread):** `Ldlt` + AMD 65 s; `Ldlt` + ND 24 s (the
+  ordering alone, 2.8×); multifrontal + AMD 12 s (the supernodal factorization alone,
+  5.4×); both 5.1 s, or 4.3 s with AVX2 and the same bits; CHOLMOD + METIS + OpenBLAS
+  2.1 s. 16 threads: 1.2 s, with the same hash at every thread count.
+- **The prototype ND** is within 5 % of METIS's work on the grid, but 27–47 % worse on
+  the sphere. litestl's needs separator refinement.
+- **Found on the way:**
+  - ARAP's global matrix is L ⊗ I₂ with 3.5 M explicit zeros at 10⁶, so it costs as
+    much as LSCM to factor, about 8× the scalar Laplacian §8.3 assumed.
+  - `Ldlt`'s `Singular` test, relative to the largest diagonal, rejects a healthy pivot
+    (1.57 on a row with a_kk = 8.95) on the SD Hessian at 10⁶ under the ND ordering. The
+    diagonal spans 7 to 1.8·10¹². AMD passes with 17 % to spare.
+  - CHOLMOD's OpenMP build slows down past 8 threads on the hybrid CPU.
+- **Proposed (for the owner):** the litestl design and six steps in the note's §8; XL
+  targets LSCM 10 s, ARAP 20 iterations 15 s (5 s with a scalar Laplacian), ABF++ 60 s,
+  Tutte+SD 180 s (note §9); and the open questions in its §10.
+- **Not done:** CHOLMOD on the sphere's LSCM at 10⁶ ran out of memory for most
+  orderings (other sessions held the machine's commit charge); the sphere's ARAP, with
+  the same pattern, has the full row.

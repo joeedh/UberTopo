@@ -1932,3 +1932,70 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   when it has no flips, took the grid from 21 Newton iterations to 1, but that
   changes results. See "Tutte+SD performance" in
   `plans/2026-12-02-uv-generation-built.md`.
+
+## A benchmark linked against sculptcore's SuiteSparse fails to start, or OpenMP aborts
+
+- **Symptom:** an offline benchmark built with clang-cl against the SuiteSparse 7.12
+  and OpenBLAS static libraries in `sculptcore-deps/windows/clang-22-x64/relwithdebinfo`
+  links, then fails to start from Git Bash with "error while loading shared libraries:
+  libomp.dll". Pinned to one core (process affinity set after the start), it aborts
+  with "OMP: Error #135: Cannot set thread affinity mask".
+- **Cause:** CHOLMOD and OpenBLAS are built with OpenMP (`USE_OPENMP=ON`), so the
+  executable needs LLVM's `libomp.lib` at link time and `libomp.dll` at run time.
+  Neither is on the default paths. libomp also pins its own threads, and that fails
+  once the process's affinity mask has been changed under it.
+- **Fix / technique:**
+  - Link `cholmod_static.lib`, `amd_static.lib`, `camd_static.lib`,
+    `ccolamd_static.lib`, `colamd_static.lib`, `suitesparseconfig_static.lib`,
+    `openblas.lib` and `<VS>\VC\Tools\Llvm\x64\lib\libomp.lib`, with `/MD`. Include
+    `suitesparse/include/suitesparse`. No defines are needed.
+  - Copy `<VS>\VC\Tools\Llvm\x64\bin\libomp.dll` next to the executable.
+  - Set `KMP_AFFINITY=disabled` before running a pinned process.
+  - Thread counts: call `openblas_set_num_threads(T)` and `omp_set_num_threads(T)`,
+    and set `cholmod_common::nthreads_max`.
+  - These libraries are for offline measurement only (W9b). Never add them to a
+    CMakeLists in the repo.
+
+## Single-threaded timings vary by 1.5× between runs
+
+- **Symptom:** the same factorization, single-threaded, took 0.36–0.57 s from run to
+  run on the development machine.
+- **Cause:** the Core Ultra 9 386H is hybrid. Pinned runs measured logical processors
+  0–3 fastest (P-cores), 4–9 about 20 % slower and 10–15 about 35 % slower. An
+  unpinned single-threaded run lands on any of them, and can move.
+- **Fix / technique:** pin single-threaded benchmarks to a P-core and take the best of
+  several runs. From PowerShell: start the process with `Start-Process -PassThru`,
+  then set `$p.ProcessorAffinity = [IntPtr]8` (logical processor 3). Multithreaded runs
+  stay unpinned.
+
+## ARAP's global step costs as much to factor as LSCM
+
+- **Symptom:** on Z1 at 10⁵ triangles, the matrix of ARAP's local/global step had the
+  same n, nnz and nnz(L) as LSCM's (101 248 unknowns, 9.1 M entries in L with AMD), not
+  those of a scalar Laplacian (49 729 unknowns, 2.2 M).
+- **Cause:** the solver core assembles every problem with d × d blocks per vertex pair
+  (`Problem(n, 2)`), so ARAP's matrix is L ⊗ I₂ stored with its u–v couplings as
+  explicit zeros (all 352 572 of them). The symbolic analysis sees the zeros as
+  entries, which multiplies the factorization's work by about 8. LSCM's matrix is the
+  same apart from its boundary: its interior u–v couplings cancel exactly on a flat
+  chart and to below 2⁻⁴⁰ of the largest entry on a curved one.
+- **Fix / technique:** count a matrix's explicit zeros, and its u–v entries by the
+  parity of row and column (fixed variables are whole blocks, so parity holds). Not
+  fixed: dropping the zeros changes the factor and the bits. See
+  `research/uv-xl-factorization.md`.
+
+## `Ldlt` reports `Singular` on a healthy SD Hessian under another ordering
+
+- **Symptom:** Tutte+SD's first Newton Hessian on Z1's grid at 10⁶ factors with AMD
+  and METIS orderings, but `Ldlt` (and a supernodal prototype) report `Singular` at the
+  same step under a nested-dissection ordering. `LdltInfo` names a pivot of 1.57.
+- **Cause:** the pivot test is relative to the largest diagonal entry
+  (`pivot_rel · max |a_ii|`, 2⁻⁴⁰). At Tutte's start the squashed triangles near the
+  square's corners give a few hundred diagonal entries up to 1.8·10¹² (median 23), so
+  the threshold is 1.64. The rejected pivot's row has a_kk = 8.95: nothing singular
+  about it. Under AMD the smallest pivot is 1.92, which passes by 17 %.
+- **Fix / technique:** print `LdltInfo` (step, row, value, threshold, max_diag) and
+  compare the pivot with its own row's diagonal, not with the threshold. Check the
+  diagonal's range (min, median, max) before trusting a `Singular` on a barrier-like
+  energy. Not fixed: a per-column test is proposed in
+  `research/uv-xl-factorization.md` §7.2.

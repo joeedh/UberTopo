@@ -77,6 +77,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 - [research/uv-unwrapping.md](research/uv-unwrapping.md) — UV unwrapping: parameterization methods (Tutte, LSCM, ABF++, ARAP, SLIM, BFF), quality metrics, charting, packing, UDIM and lightmap conventions, with sources
 
 - [research/point-set-relaxation.md](research/point-set-relaxation.md) — Point-set relaxation (high-level survey, not scheduled): dart throwing followed by a kernel-based particle relaxation with anisotropy, blue or green noise by kernel shape and per-class-pair kernels, on general surfaces; prior art (SPH blue noise, spectrum-targeted optimization, anisotropic blue noise, farthest-point optimization, Lloyd/CCVT), industry practice, risks (lost guarantees, crystallization, partition-stable determinism), open items OI-PS-1 to -5
+- [research/uv-xl-factorization.md](research/uv-xl-factorization.md) — Factorizing very large UV charts (W9b step 1): nested dissection and a supernodal LDLᵀ measured against litestl, Eigen and CHOLMOD at 10⁵ and 10⁶ triangles; the proposed litestl design, steps and XL targets
 
 ### B-rep topology (`research/brep-topology/`)
 
