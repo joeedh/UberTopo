@@ -293,8 +293,12 @@ void find_overlaps(const ChartSet &cs, std::span<const float2> uv, const Overlap
           const Seg &s = segs[int(entries[int(p)])];
           for (uint32_t q = p + 1; q < cell_off[cell + 1]; q++) {
             const Seg &t = segs[int(entries[int(q)])];
+            /* a cell's entries are in segment order, so in chart order:
+             * the rest of the cell is other charts' (charts laid on top of
+             * each other, as single stages leave them, would otherwise make
+             * this quadratic) */
             if (!opt.between_charts && s.chart != t.chart) {
-              continue;
+              break;
             }
             if (!boxes_meet(s, t)) {
               continue;
