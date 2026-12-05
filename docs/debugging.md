@@ -1845,8 +1845,9 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   row as already invalid and sets no limit for it, and the next step carries the
   triangle well past zero. Symmetric Dirichlet's energy is infinite at zero area, so
   its line searches back off long before det gets that small.
-- **Fix / technique:** UberTopo's own guard kind, `UvFlipGuard` (`uv/param/guard.h`).
-  Each row has a margin (`kGuardMargin` times its rest 2A), and the limit is the root
+- **Fix / technique:** a margin per guard row. W12 built it as UberTopo's own guard
+  kind, `UvFlipGuard`; it has since moved into litestl's `FlipGuard2d` (litestl PR #35,
+  `uv/param/guard.h`). Each row has a margin (`kGuardMargin` times its rest 2A), and the limit is the root
   of det − margin. A row already at its margin blocks any step that shrinks det
   (limit 0), and only a row with det ≤ 0 counts as invalid. The test runs both guards
   on the same solves and prints both flip counts. To find which rows a guard lets
