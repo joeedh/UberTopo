@@ -15,6 +15,9 @@
  *   through the complex's own stream (plan 2026-12-03-complex-serialize).
  * - SpatialCache<C> is what the block's Spatial answers from (complex_spatial.h;
  *   plan 2026-12-01-complex-spatial).
+ * - The block's one T(f) cache is its editor's (Editor::tess, EditTess; plan
+ *   2026-12-02-uv-generation OI-UV-5, W1c), flushed by tess() on the block's
+ *   owning thread. Spatial and the render source read const copies of it.
  */
 
 #include "coredcc/base/iface/registry.h"
@@ -30,6 +33,7 @@
 #include "ubertopo/topo/edit/journal.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/io.h"
+#include "ubertopo/topo/tess_cache.h"
 
 #include "litestl/io/bytes.h"
 
@@ -105,11 +109,11 @@ template <geom::CoordType C> struct SpatialCache {
   litestl::util::Vector<Run> edges;      /* live edges, ascending; firsts index chain */
   litestl::util::Vector<d3> chain;
 
-  /* Flattening and sampling are what a refill costs (on the daylit road ~1.5 s
-   * and ~0.15 s for all of it), so both are kept per element across refills
-   * while what they are made from is unchanged (§2.3). Pool entries are
+  /* Flattening is what an edge refill costs, so it is kept per edge across
+   * refills while what it is made from is unchanged (§2.3). Pool entries are
    * immutable, so a ref names one value until a collect frees its slot; every
-   * entry is dropped when `k.geom`'s version or `.g.skeleton_tol` moves. */
+   * entry is dropped when `k.geom`'s version or `.g.skeleton_tol` moves.
+   * Faces keep nothing of their own: they read `tess`. */
 
   /** One edge's flattening points, kept while its curve ref, range and end
    * positions are (flattening drops points that round onto the ends). */
@@ -119,53 +123,25 @@ template <geom::CoordType C> struct SpatialCache {
     double range[2] = {0, 0};
     geom::Point<C> ends[2] = {};
     litestl::util::Vector<d3> interior; /* vs[0] -> vs[1] */
-    /** New each time the entry is made: the faces on the edge key on it, so
-     * a face is sampled again when one of its edges is flattened again. */
-    uint64_t gen = 0;
   };
   litestl::util::Vector<EdgeEntry> edge_entries; /* by edge row */
-  uint64_t next_gen = 0;
 
-  /** One face's work. Its key is what its interior points and T(f) are made
-   * from: the surface ref, the projection axis, and its loops' coedges (start
-   * vertex position, edge row and sense, and the edge entry's gen for its
-   * flattening). */
-  struct FaceEntry {
-    bool live = false;
-    /* the key */
-    litestl::attr::PoolRef surface;
-    int axis = -1;
-    bool gathered = false;
-    litestl::util::Vector<geom::Point<C>> loop_pts;
-    litestl::util::Vector<uint32_t> loop_off;
-    litestl::util::Vector<uint32_t> loop_edges; /* edge row << 1 | sense */
-    litestl::util::Vector<uint64_t> loop_gens;  /* the edges' entry gens */
-    /** The box of the face's interior points (empty without a surface). */
-    coredcc::Box3d sample_box;
-    /** T(f)'s triangles (three points each) or the loop segments (two each),
-     * filled by the first Face query that needs them. */
-    bool tess_filled = false;
-    bool tris = false;
-    litestl::util::Vector<d3> tess_pts;
-    coredcc::Box3d tess_box;
-  };
-  bool faces_filled = false;
-  /** By face row; capacity-sized after a refill. */
-  litestl::util::Vector<FaceEntry> face_entries;
+  /** A const copy of the block's editor's TessCache (W1c), taken at the last
+   * refill: a face is T(f) from its entry, or its loop segments when T(f)
+   * fails (its stored positions and loop_off). Never updated here. */
+  topo::TessCache<C> tess;
   uint64_t geom_stamp = 0, tol_stamp = 0;
-  /** The refill's Skeleton: it flattens and samples only what changed, and
-   * the lazy face fill uses it. */
+  /** The refill's Skeleton, for its tolerance: the edges whose key changed
+   * are flattened with it in parallel (flatten_edge_points). */
   std::unique_ptr<topo::Skeleton<C>> sk;
-  /** Refills, edges flattened and faces sampled so far, for tests and the
-   * bench. */
-  uint64_t fills = 0, edge_flattens = 0, face_samples = 0;
+  /** Refills and edges flattened so far, for tests and the bench. */
+  uint64_t fills = 0, edge_flattens = 0;
 
   void drop()
   {
     filled = false;
-    faces_filled = false;
     edge_entries.clear();
-    face_entries.clear();
+    tess = topo::TessCache<C>();
     sk.reset();
   }
 };
@@ -239,6 +215,14 @@ public:
   SpatialCache<C> &spatial_cache() const
   {
     return spatial;
+  }
+  /** The block's one TessCache: its editor's (Editor::tess), flushed now.
+   * Call on the block's owning thread; copy it to keep it past the next edit
+   * or to read it elsewhere. A cache, not complex data, so a const block
+   * flushes it: the flush writes nothing the document can see. */
+  const topo::TessCache<C> &tess() const
+  {
+    return const_cast<topo::Editor<C> &>(ed).tess();
   }
 
 private:

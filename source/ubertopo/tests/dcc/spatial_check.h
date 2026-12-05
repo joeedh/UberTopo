@@ -48,10 +48,11 @@ inline bool same_box(const coredcc::Box3d &a, const coredcc::Box3d &b)
 }
 
 /** True if every entry the block's SpatialCache keeps across refills equals
- * what a fresh skeleton makes now: each live edge's flattening points and
- * each live face's interior-point box (plan 2026-12-01-complex-spatial
- * §2.3). A kept entry whose key missed a change fails here even when the
- * bounds as a whole still match. Call it on a filled cache. */
+ * what a fresh skeleton makes now: each live edge's flattening points (plan
+ * 2026-12-01-complex-spatial §2.3), and the faces' copy of the editor's
+ * TessCache has a fresh build's entries and is current (W1c). A kept entry
+ * whose key missed a change fails here even when the bounds as a whole
+ * still match. Call it on a filled cache. */
 template <geom::CoordType C> bool entries_fresh(const dcc::ComplexBlock<C> &b)
 {
   const dcc::SpatialCache<C> &sc = b.spatial_cache();
@@ -76,19 +77,9 @@ template <geom::CoordType C> bool entries_fresh(const dcc::ComplexBlock<C> &b)
       }
     }
   });
-  k.faces.for_each_live([&](uint32_t f) {
-    if (f >= sc.face_entries.size() || !sc.face_entries[f].live) {
-      ok = false;
-      return;
-    }
-    coredcc::Box3d box;
-    for (uint32_t id : sk.face_points(topo::FaceRef(f))) {
-      const litestl::math::double3 p = geom::to_double3<C>(sk.pos(id));
-      box.include(p[0], p[1], p[2]);
-    }
-    ok = ok && same_box(box, sc.face_entries[f].sample_box);
-  });
-  return ok;
+  topo::TessCache<C> fresh;
+  fresh.build(k);
+  return ok && sc.tess.current(k) && sc.tess.same_entries(fresh);
 }
 
 } // namespace ubertopo::test

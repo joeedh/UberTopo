@@ -458,10 +458,12 @@ void test_kept_entries()
       const auto vs = k.edge_verts(EdgeRef(e));
       curved_at_v += !cv[e].none() && (vs[0] == v || vs[1] == v);
     });
-    const uint64_t s0 = sc.face_samples, e0 = sc.edge_flattens;
+    const uint64_t e0 = sc.edge_flattens;
     edit(b, [&](Editor<C> &ed) { return ed.set_position(v, p1); });
     all_fresh(sp, b, "terrain, vertex moved");
-    UT_CHECK(sc.face_samples > s0 && sc.face_samples - s0 < surfaced); /* its faces only */
+    /* the editor's cache made again its faces only (W1c) */
+    const topo::TessUpdate &tu = b.editor().tess_last_update();
+    UT_CHECK(!tu.full && tu.changed.size() > 0 && tu.changed.size() < surfaced);
     UT_CHECK(sc.edge_flattens == e0 + curved_at_v);
     undo(b);
     all_fresh(sp, b, "terrain, undone");

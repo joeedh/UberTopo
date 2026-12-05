@@ -1,15 +1,17 @@
-/* TessCache::refresh against the complex block's Spatial on the daylit road
- * (plan 2026-12-02-uv-generation §4.3, W1b). Spatial keeps its own keyed T(f)
- * copy today; refresh is meant to replace it (W1c), so on the same edits:
+/* The complex block's one TessCache (plan 2026-12-02-uv-generation §4.3,
+ * W1c) on the daylit road: Spatial reads a copy of the block's editor's
+ * EditTess, and TessCache::refresh (W1b) on a cache of its own stands as the
+ * oracle for what changed. On the same edits:
  *  - a vertex dragged through the block's editor (two vertices, each moved
- *    and undone): refresh triangulates exactly the faces whose Spatial
- *    entries were made again, and takes no longer than Spatial's refill
- *    plus its T(f) of those faces;
- *  - the first fill: refresh builds every T(f) eagerly, where Spatial fills
- *    T(f) at the first Face query, so both are measured to the end of T(f);
- *  - the cache then equals a fresh build.
- * Prints both times. The best of several rounds is compared, interleaved, as
- * other builds may load the machine. */
+ *    and undone): the editor's flush makes again exactly the faces whose
+ *    entries refresh finds changed, and Spatial's copy then equals the
+ *    editor's cache;
+ *  - the first fill: Spatial's first refill, which builds the editor's cache,
+ *    against refresh's first fill;
+ *  - the caches then equal a fresh build.
+ * Prints the times (W1b printed Spatial's own keyed refill and T(f) here,
+ * 1.8-1.9 ms and 3.2-3.3 ms a tick). The best of several rounds is taken,
+ * as other builds may load the machine. */
 
 #include "ubertopo/dcc/complex_api.h"
 #include "ubertopo/topo/tess_cache.h"
@@ -45,18 +47,6 @@ struct Clock {
 
 /* the live faces whose Spatial entry was made again by the last refill:
  * their T(f) isn't filled yet */
-util::Vector<uint32_t> spatial_rebuilt(const dcc::ComplexBlock<C> &b)
-{
-  util::Vector<uint32_t> out;
-  const auto &fe = b.spatial_cache().face_entries;
-  for (int f = 0; f < fe.size(); f++) {
-    if (fe[f].live && !fe[f].tess_filled) {
-      out.append(uint32_t(f));
-    }
-  }
-  return out;
-}
-
 bool same_list(const util::Vector<uint32_t> &a, const util::Vector<uint32_t> &b)
 {
   return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin());
@@ -107,14 +97,16 @@ int main()
   const topo::Complex<C> &k = b.complex();
   Clock clk;
 
-  /* the first fill, both to the end of T(f) */
-  double fill_spatial = 1e30, fill_refresh = 1e30;
+  /* the first fill: Spatial's first refill builds the editor's cache */
+  clk.lap();
+  (void)b.tess();
+  const double fill_cache = clk.lap();
+  (void)sd::current(b);
+  const double fill_spatial = fill_cache + clk.lap();
+  UT_CHECK(b.editor().tess_builds() == 1);
+  double fill_refresh = 1e30;
   topo::TessCache<C> tc;
   for (int round = 0; round < 3; round++) {
-    b.spatial_cache().drop();
-    clk.lap();
-    (void)sd::current_faces(b);
-    fill_spatial = std::min(fill_spatial, clk.lap());
     topo::TessCache<C> t;
     clk.lap();
     const topo::TessRefresh r = t.refresh(k);
@@ -122,18 +114,16 @@ int main()
     UT_CHECK(r.full);
     tc = std::move(t);
   }
-  printf("first fill: Spatial (refill, then T(f) at the first Face query) %.1f ms; refresh %.1f ms\n",
-         1e3 * fill_spatial, 1e3 * fill_refresh);
-  UT_CHECK(fill_refresh <= fill_spatial);
+  printf("first fill: Spatial %.1f ms (the editor's cache built %.1f ms, then the refill); refresh %.1f ms\n",
+         1e3 * fill_spatial, 1e3 * fill_cache, 1e3 * fill_refresh);
 
-  /* drags: each tick moves the vertex, then each cache catches up; the undo
-   * likewise */
+  /* drags: each tick moves the vertex, then Spatial refills (flushing the
+   * editor's cache) and the oracle refreshes; the undo likewise */
   for (int which = 0; which < 2; which++) {
     const topo::VertRef v = drag[which];
     const geom::Point<C> p0 = k.pos(v);
-    double t_spatial = 1e30, t_refill = 1e30, t_refresh = 1e30;
+    double t_spatial = 1e30, t_refresh = 1e30, t_flush = 0;
     size_t faces = 0;
-    uint32_t flattened = 0;
     int differ = 0;
     constexpr int kTicks = 6;
     for (int i = 0; i < 2 * kTicks; i++) {
@@ -165,31 +155,33 @@ int main()
           return ut_test_end();
         }
       }
+      /* the editor's flush first, timed apart; Spatial's refill then finds
+       * the cache flushed, so the sum is a refill's cost */
       clk.lap();
-      (void)sd::current(b);
-      const double refill = clk.lap();
-      const util::Vector<uint32_t> want = spatial_rebuilt(b);
-      clk.lap();
-      (void)sd::current_faces(b);
+      (void)b.tess();
       const double tf = clk.lap();
+      const dcc::SpatialCache<C> &sc = sd::current(b);
+      const double ts = tf + clk.lap();
       const topo::TessRefresh r = tc.refresh(k);
       const double tr = clk.lap();
-      t_refill = std::min(t_refill, refill);
-      t_spatial = std::min(t_spatial, refill + tf);
+      if (ts < t_spatial) {
+        t_flush = tf;
+      }
+      t_spatial = std::min(t_spatial, ts);
       t_refresh = std::min(t_refresh, tr);
-      differ += !same_list(r.rebuilt, want);
-      UT_CHECK(!r.full && r.changed.size() <= r.rebuilt.size() && want.size() > 0);
-      faces = want.size();
-      flattened = r.flattened;
+      const topo::TessUpdate &u = b.editor().tess_last_update();
+      differ += !same_list(u.changed, r.changed) || u.full || r.full;
+      differ += !sc.tess.same_as(b.tess()); /* the copy is the editor's cache */
+      faces = u.changed.size();
     }
     UT_CHECK(differ == 0);
-    printf("%s vertex (%zu faces, %u curved edges flattened): Spatial %.2f ms (refill %.2f ms, then T(f)); "
+    printf("%s vertex (%zu faces made again): Spatial %.2f ms (the editor's flush %.2f ms, then the refill); "
            "refresh %.2f ms\n",
-           names[which], faces, flattened, 1e3 * t_spatial, 1e3 * t_refill, 1e3 * t_refresh);
-    UT_CHECK(t_refresh <= t_spatial);
+           names[which], faces, 1e3 * t_spatial, 1e3 * t_flush, 1e3 * t_refresh);
   }
   topo::TessCache<C> fresh;
   fresh.build(k);
-  UT_CHECK(tc.same_entries(fresh) && test::check_cache<C>(k, tc) == 0);
+  UT_CHECK(tc.same_entries(fresh) && b.tess().same_entries(fresh) && test::check_cache<C>(k, b.tess()) == 0);
+  UT_CHECK(b.editor().tess_builds() == 1 && b.editor().face_bvh_stale_rebuilds() == 0);
   return ut_test_end();
 }

@@ -15,10 +15,12 @@
  *   vertices, the edges' flattening points and the faces' interior points
  *   (§2.2).
  * - Everything comes from the block's SpatialCache, refilled when the stamps
- *   of the columns it reads change (§2.3). A refill samples again only the
- *   faces whose loops or surface changed, so a drag doesn't resample a
- *   terrain. It reads the complex alone, never the editor, so a call changes
- *   nothing the document can see.
+ *   of the columns it reads change (§2.3). A refill flattens again only the
+ *   edges whose curve, range or ends changed. Faces come from a const copy
+ *   of the block's one TessCache, its editor's (ComplexBlock::tess, flushed
+ *   here on the owning thread; plan 2026-12-02-uv-generation W1c), which
+ *   triangulates again only the faces an edit touched. Neither writes
+ *   anything the document can see.
  * - Registered as one adaptor under the block's type name (§2.4).
  * - `pick` gives a pick's sink the same shapes, culled by the query's planes
  *   (plan 2026-12-02-complex-pick).
@@ -31,6 +33,8 @@
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/face_tess.h"
+#include "ubertopo/topo/for_each_pulled.h"
+#include "ubertopo/topo/tess_cache.h"
 
 #include "coredcc/base/iface/registry.h"
 #include "coredcc/bvh/kernels.h"
@@ -175,7 +179,6 @@ template <geom::CoordType C> void check_kept(SpatialCache<C> &sc, const topo::Co
   const uint64_t gs = k.geom.version(), ts = k.global.template get<".g.skeleton_tol">().version();
   if (gs != sc.geom_stamp || ts != sc.tol_stamp) {
     sc.edge_entries.clear();
-    sc.face_entries.clear();
     sc.geom_stamp = gs;
     sc.tol_stamp = ts;
   }
@@ -192,6 +195,9 @@ template <geom::CoordType C> void refill_edges(SpatialCache<C> &sc, const topo::
   sc.edge_entries.resize(E);
   sc.edges.clear();
   sc.chain.clear();
+  /* the keys first; the curved edges whose key changed are flattened in
+   * parallel (W1c: on the first fill, every one), as TessCache does */
+  litestl::util::Vector<uint32_t> todo;
   for (uint32_t e = 0; e < E; e++) {
     Entry &en = sc.edge_entries[e];
     if (!k.edges.live(e)) {
@@ -217,15 +223,28 @@ template <geom::CoordType C> void refill_edges(SpatialCache<C> &sc, const topo::
       en.range[1] = rg[1];
       en.ends[0] = ends[0];
       en.ends[1] = ends[1];
-      en.gen = ++sc.next_gen;
       if (!cr.none()) {
-        topo::Skeleton<C> &sk = *sc.sk;
-        for (uint32_t id : sk.interior(topo::EdgeRef(e))) {
-          en.interior.append(geom::to_double3<C>(sk.pos(id)));
-        }
-        sc.edge_flattens++;
+        todo.append(e);
       }
     }
+  }
+  const double tol = sc.sk->tolerance();
+  topo::for_each_pulled(int(todo.size()), [&](int i) {
+    /* the Skeleton's interior points exactly (face_skeleton.h); one entry per index */
+    litestl::util::Vector<geom::Point<C>> pts;
+    (void)topo::flatten_edge_points<C>(k, topo::EdgeRef(todo[i]), tol, pts);
+    Entry &en = sc.edge_entries[todo[i]];
+    for (const geom::Point<C> &p : pts) {
+      en.interior.append(geom::to_double3<C>(p));
+    }
+  });
+  sc.edge_flattens += todo.size();
+  for (uint32_t e = 0; e < E; e++) {
+    const Entry &en = sc.edge_entries[e];
+    if (!en.live) {
+      continue;
+    }
+    const auto vs = k.edge_verts(topo::EdgeRef(e));
     typename SpatialCache<C>::Run r;
     r.row = e;
     r.first = uint32_t(sc.chain.size());
@@ -244,78 +263,9 @@ template <geom::CoordType C> void refill_edges(SpatialCache<C> &sc, const topo::
   }
 }
 
-/** Brings the face entries up to the complex, sampling only the faces whose
- * key changed, and adds their interior points' boxes to the bounds. */
-template <geom::CoordType C> void refill_faces(SpatialCache<C> &sc, const topo::Complex<C> &k)
-{
-  using Entry = typename SpatialCache<C>::FaceEntry;
-  const auto &surf = k.faces.template get<".f.surface">();
-  const uint32_t F = k.faces.capacity();
-  sc.face_entries.resize(F);
-  topo::FacePoints<C> fp;
-  litestl::util::Vector<uint32_t, 32> les;
-  litestl::util::Vector<uint64_t, 32> gens;
-  for (uint32_t f = 0; f < F; f++) {
-    Entry &e = sc.face_entries[f];
-    if (!k.faces.live(f)) {
-      e = Entry();
-      continue;
-    }
-    const topo::FaceRef fr(f);
-    /* the loops' stored vertices only: nothing is flattened for the key */
-    const bool gathered = fp.gather(k, fr);
-    les.clear();
-    gens.clear();
-    for (uint32_t c : fp.owner) {
-      const topo::CoedgeRef cr(c);
-      const uint32_t ed = k.edge_of(cr).i;
-      les.append(ed << 1 | uint32_t(k.sense(cr)));
-      gens.append(sc.edge_entries[ed].gen);
-    }
-    const litestl::attr::PoolRef sr = surf[f];
-    const int axis = k.face_proj_axis(fr);
-    bool same = e.live && e.surface == sr && e.axis == axis && e.gathered == gathered &&
-                e.loop_off.size() == fp.off.size() && e.loop_pts.size() == fp.pts.size() &&
-                e.loop_edges.size() == les.size();
-    for (size_t i = 0; same && i < fp.off.size(); i++) {
-      same = e.loop_off[i] == fp.off[i];
-    }
-    for (size_t i = 0; same && i < les.size(); i++) {
-      same = e.loop_edges[i] == les[i] && e.loop_gens[i] == gens[i];
-    }
-    for (size_t i = 0; same && i < fp.pts.size(); i++) {
-      same = geom::lex_compare<C>(e.loop_pts[i], fp.pts[i]) == 0;
-    }
-    if (!same) {
-      e = Entry();
-      e.live = true;
-      e.surface = sr;
-      e.axis = axis;
-      e.gathered = gathered;
-      for (const auto &p : fp.pts) {
-        e.loop_pts.append(p);
-      }
-      for (uint32_t o : fp.off) {
-        e.loop_off.append(o);
-      }
-      for (size_t i = 0; i < les.size(); i++) {
-        e.loop_edges.append(les[i]);
-        e.loop_gens.append(gens[i]);
-      }
-      if (!sr.none()) {
-        topo::Skeleton<C> &sk = *sc.sk;
-        for (uint32_t id : sk.face_points(fr)) {
-          include(e.sample_box, geom::to_double3<C>(sk.pos(id)));
-        }
-        sc.face_samples++;
-      }
-    }
-    include(sc.box, e.sample_box);
-  }
-}
-
-/** Refills the vertices, edges and bounds if a stamp moved, flattening and
- * sampling again only the edges and faces whose keys changed (§2.3). */
+/** Refills the vertices, edges and bounds if a stamp moved, flattening again
+ * only the edges whose keys changed, and takes a copy of the block's
+ * TessCache for the faces (§2.3; W1c). */
 template <geom::CoordType C> SpatialCache<C> &current(const ComplexBlock<C> &b)
 {
   SpatialCache<C> &sc = b.spatial_cache();
@@ -325,11 +275,10 @@ template <geom::CoordType C> SpatialCache<C> &current(const ComplexBlock<C> &b)
     return sc;
   }
   sc.filled = false;
-  sc.faces_filled = false;
   sc.fills++;
   sc.stamps = st;
   check_kept(sc, k);
-  /* a fresh skeleton: it flattens and samples only what changed */
+  /* a fresh skeleton, for its tolerance */
   sc.sk = std::make_unique<topo::Skeleton<C>>(k);
   sc.pts.clear();
   sc.pts.resize(k.verts.capacity());
@@ -341,57 +290,84 @@ template <geom::CoordType C> SpatialCache<C> &current(const ComplexBlock<C> &b)
     include(sc.box, sc.pts[v]);
   });
   refill_edges(sc, k);
-  refill_faces(sc, k);
+  /* the faces: the block's one cache, flushed on this (the owning) thread
+   * and copied (O(pages)). Of their points only the interior ones aren't in
+   * the bounds yet: each such face adds its entry's box, which holds them,
+   * so a refill costs O(faces) here, not O(points) */
+  sc.tess = b.tess();
+  for (uint32_t f = 0; f < sc.tess.rows(); f++) {
+    const topo::TessFace<C> e = sc.tess.face(f);
+    if (e.pts.size() > e.loop_end()) {
+      include(sc.box, geom::to_double3<C>(e.box_min));
+      include(sc.box, geom::to_double3<C>(e.box_max));
+    }
+  }
   sc.filled = true;
   return sc;
 }
 
-/** current(), then the faces if they aren't filled yet. */
+/** current(): faces come with every refill since W1c. */
 template <geom::CoordType C> SpatialCache<C> &current_faces(const ComplexBlock<C> &b)
 {
-  SpatialCache<C> &sc = current(b);
-  if (sc.faces_filled) {
-    return sc;
-  }
-  const topo::Complex<C> &k = b.complex();
-  topo::FaceTess<C> tess;
-  for (uint32_t f = 0; f < uint32_t(sc.face_entries.size()); f++) {
-    auto &r = sc.face_entries[f];
-    if (!r.live || r.tess_filled) {
-      continue;
-    }
-    r.tess_filled = true;
-    r.tris = false;
-    r.tess_pts.clear();
-    r.tess_box = coredcc::Box3d();
-    auto add = [&](const geom::Point<C> &p) {
-      const d3 q = geom::to_double3<C>(p);
-      r.tess_pts.append(q);
-      include(r.tess_box, q);
-    };
-    if (tess.build(k, topo::FaceRef(f), *sc.sk) == topo::TessStatus::Ok && !tess.triangles().empty()) {
-      r.tris = true;
-      for (const geom::Triangle &t : tess.triangles()) {
-        for (int i = 0; i < 3; i++) {
-          add(tess.corner(t, i));
-        }
-      }
+  return current(b);
+}
+
+/** Face @p f as Spatial shows it (§2.2): T(f)'s triangles, or without them
+ * its loops' segments (the stored positions and loop_off), from the copy of
+ * the block's TessCache. */
+template <geom::CoordType C> struct FaceShapes {
+  topo::TessFace<C> e;
+  bool tris = false;
+  /** The box of every point given; empty if there are none. With T(f) the
+   * entry's box: every corner is a corner of a triangle. */
+  coredcc::Box3d box;
+
+  FaceShapes(const SpatialCache<C> &sc, uint32_t f) : e(sc.tess.face(f))
+  {
+    tris = e.status != topo::TessFaceStatus::NoTess && !e.tris.empty();
+    if (tris) {
+      include(box, geom::to_double3<C>(e.box_min));
+      include(box, geom::to_double3<C>(e.box_max));
     }
     else {
-      /* no T(f): the loops' segments (§2.2) */
-      const topo::FacePoints<C> &fp = tess.points();
-      for (uint32_t l = 0; l + 1 < fp.off.size(); l++) {
-        const uint32_t lo = fp.off[l], hi = fp.off[l + 1];
-        for (uint32_t i = lo; i < hi; i++) {
-          add(fp.pts[i]);
-          add(fp.pts[i + 1 < hi ? i + 1 : lo]);
+      for (uint32_t i = 0; i < e.loop_end(); i++) {
+        include(box, geom::to_double3<C>(e.pts[i]));
+      }
+    }
+  }
+  /** Points per shape. */
+  int step() const
+  {
+    return tris ? 3 : 2;
+  }
+  /** fn(const d3 *p) for each triangle (three points) or segment (two), in
+   * T(f)'s or the loops' order; fn returns false to stop. */
+  template <typename Fn> void each(Fn &&fn) const
+  {
+    d3 p[3];
+    if (tris) {
+      for (const geom::Triangle &t : e.tris) {
+        for (int i = 0; i < 3; i++) {
+          p[i] = geom::to_double3<C>(e.pts[t[i]]);
+        }
+        if (!fn(static_cast<const d3 *>(p))) {
+          return;
+        }
+      }
+      return;
+    }
+    for (uint32_t l = 0; l < e.loop_count(); l++) {
+      const uint32_t lo = e.loop_off[l], hi = e.loop_off[l + 1];
+      for (uint32_t i = lo; i < hi; i++) {
+        p[0] = geom::to_double3<C>(e.pts[i]);
+        p[1] = geom::to_double3<C>(e.pts[i + 1 < hi ? i + 1 : lo]);
+        if (!fn(static_cast<const d3 *>(p))) {
+          return;
         }
       }
     }
   }
-  sc.faces_filled = true;
-  return sc;
-}
+};
 
 /* ---- the slots ---- */
 
@@ -453,26 +429,31 @@ void closest_elements(const ComplexBlock<C> &b, const coredcc::NearQuery &query,
     }
     case coredcc::ElementDomain::Face: {
       const SpatialCache<C> &sc = current_faces(b);
-      for (uint32_t f = 0; f < uint32_t(sc.face_entries.size()); f++) {
+      for (uint32_t f = 0; f < sc.tess.rows(); f++) {
         if (f > uint32_t(INT32_MAX)) {
           break;
         }
-        const auto &r = sc.face_entries[f];
-        const auto &fp = r.tess_pts;
-        if (!r.live || fp.size() == 0 || far(r.tess_box)) {
+        const FaceShapes<C> r(sc, f);
+        if (r.box.empty() || far(r.box)) {
           continue;
         }
-        d3 best = fp[0];
-        double bd = dist2(best, q);
-        const size_t step = r.tris ? 3 : 2;
-        for (size_t i = 0; i + step <= fp.size(); i += step) {
-          const d3 c = r.tris ? closest_on_triangle(q, fp[i], fp[i + 1], fp[i + 2]) : closest_on_segment(q, fp[i], fp[i + 1]);
+        bool first = true;
+        d3 best(0, 0, 0);
+        double bd = INFINITY;
+        r.each([&](const d3 *p) {
+          if (first) { /* the first point given, as before W1c */
+            best = p[0];
+            bd = dist2(best, q);
+            first = false;
+          }
+          const d3 c = r.tris ? closest_on_triangle(q, p[0], p[1], p[2]) : closest_on_segment(q, p[0], p[1]);
           const double d = dist2(c, q);
           if (d < bd) {
             bd = d;
             best = c;
           }
-        }
+          return true;
+        });
         sink.add(int32_t(f), best);
       }
       break;
@@ -560,31 +541,30 @@ void pick(const ComplexBlock<C> &b, const coredcc::PickQuery &query, coredcc::Pi
     return;
   }
   const bool want_faces = query.wants(ElementDomain::Face);
-  for (uint32_t f = 0; f < uint32_t(sc.face_entries.size()); f++) {
+  for (uint32_t f = 0; f < sc.tess.rows(); f++) {
     if (f > uint32_t(INT32_MAX)) {
       break;
     }
-    const auto &r = sc.face_entries[f];
-    const auto &fp = r.tess_pts;
+    const FaceShapes<C> r(sc, f);
     /* loop segments are thin and never occlude, so only a wanted face gives them */
-    if (!r.live || fp.size() == 0 || r.tess_box.empty() || (!r.tris && !want_faces) || outside_any(planes, r.tess_box))
-    {
+    if (r.box.empty() || (!r.tris && !want_faces) || outside_any(planes, r.box)) {
       continue;
     }
     /* every time: the sink keeps a hit by the domain last set */
     sink.element(ElementDomain::Face, int32_t(f));
-    const int step = r.tris ? 3 : 2;
-    for (size_t i = 0; i + step <= fp.size(); i += step) {
-      if (outside_any(planes, &fp[i], step)) {
-        continue;
+    const int step = r.step();
+    r.each([&](const d3 *p) {
+      if (outside_any(planes, p, step)) {
+        return true;
       }
       if (r.tris) {
-        sink.triangle(fp[i], fp[i + 1], fp[i + 2]);
+        sink.triangle(p[0], p[1], p[2]);
       }
       else {
-        sink.segment(fp[i], fp[i + 1]);
+        sink.segment(p[0], p[1]);
       }
-    }
+      return true;
+    });
   }
 }
 
@@ -644,22 +624,22 @@ elements_in_region(const ComplexBlock<C> &b, const coredcc::RegionQuery &query, 
     }
     case ElementDomain::Face: {
       const SpatialCache<C> &sc = current_faces(b);
-      for (uint32_t f = 0; f < uint32_t(sc.face_entries.size()); f++) {
+      for (uint32_t f = 0; f < sc.tess.rows(); f++) {
         if (f > uint32_t(INT32_MAX)) {
           break;
         }
-        const auto &r = sc.face_entries[f];
-        const auto &fp = r.tess_pts;
+        const FaceShapes<C> r(sc, f);
         /* pick's guards, before any box is tested */
-        if (!r.live || fp.size() == 0 || r.tess_box.empty()) {
+        if (r.box.empty()) {
           continue;
         }
-        int in = by_box(r.tess_box);
-        const size_t step = r.tris ? 3 : 2;
-        for (size_t i = 0; in < 0 && i + step <= fp.size(); i += step) {
-          const bool hit = r.tris ? region::triangle_in(planes, fp[i], fp[i + 1], fp[i + 2])
-                                  : region::segment_in(planes, fp[i], fp[i + 1]);
-          in = hit ? 1 : -1;
+        int in = by_box(r.box);
+        if (in < 0) {
+          r.each([&](const d3 *p) {
+            const bool hit = r.tris ? region::triangle_in(planes, p[0], p[1], p[2]) : region::segment_in(planes, p[0], p[1]);
+            in = hit ? 1 : -1;
+            return in < 0;
+          });
         }
         if (in > 0) {
           out.append(int32_t(f));

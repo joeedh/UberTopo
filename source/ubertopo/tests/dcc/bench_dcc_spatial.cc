@@ -139,8 +139,9 @@ int main()
   printf("first Face query after it (T(f) of every face): %.3f ms\n", 1e3 * faces / kRounds);
   printf("cached localBounds (stamp check): %.4f ms\n", 1e3 * cached / kRounds);
 
-  /* a drag tick: one vertex moved through the editor, then the refill, which
-   * samples only the faces around it again; and the same after its undo */
+  /* a drag tick: one vertex moved through the editor, then the refill, whose
+   * flush of the editor's TessCache triangulates only the faces around it
+   * again; and the same after its undo */
   {
     dcc::ComplexBlock<C> &mb = *dcc::complex_block<C>(lib, *h);
     uint32_t mid = 0, seen = 0;
@@ -150,7 +151,8 @@ int main()
       }
     });
     const geom::Point<C> p0 = b.complex().pos(topo::VertRef(mid));
-    const uint64_t s0 = b.spatial_cache().face_samples, e0 = b.spatial_cache().edge_flattens;
+    const uint64_t e0 = b.spatial_cache().edge_flattens;
+    uint64_t retess = 0; /* faces the editor's TessCache made again (W1c) */
     double tick = 0, undo = 0;
     constexpr int kTicks = 10;
     for (int i = 0; i < kTicks; i++) {
@@ -176,6 +178,7 @@ int main()
       clk.lap();
       box = sp.localBounds();
       tick += clk.lap();
+      retess += b.editor().tess_last_update().changed.size();
       if (ed->undo() != topo::EditCode::Ok) {
         fprintf(stderr, "the undo failed\n");
         return 1;
@@ -183,10 +186,12 @@ int main()
       clk.lap();
       box = sp.localBounds();
       undo += clk.lap();
+      retess += b.editor().tess_last_update().changed.size();
     }
-    printf("refill after moving one vertex: %.3f ms (per refill: %.1f edges flattened, %.1f faces sampled)\n",
+    printf("refill after moving one vertex: %.3f ms (per refill: %.1f edges flattened, %.1f faces triangulated "
+           "again)\n",
            1e3 * tick / kTicks, double(b.spatial_cache().edge_flattens - e0) / (2 * kTicks),
-           double(b.spatial_cache().face_samples - s0) / (2 * kTicks));
+           double(retess) / (2 * kTicks));
     printf("refill after its undo: %.3f ms\n", 1e3 * undo / kTicks);
   }
 

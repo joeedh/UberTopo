@@ -400,16 +400,17 @@ std::vector<std::pair<int32_t, Truth>> oracle_rows(PickScene &s, std::span<const
   }
   else {
     const auto &sc = sd::current_faces(s.block());
-    for (uint32_t fr = 0; fr < uint32_t(sc.face_entries.size()); fr++) {
-      const auto &r = sc.face_entries[fr];
-      if (!r.live || r.tess_pts.size() == 0) {
+    for (uint32_t fr = 0; fr < sc.tess.rows(); fr++) {
+      const sd::FaceShapes<C> r(sc, fr);
+      if (r.box.empty()) {
         continue;
       }
-      const int step = r.tris ? 3 : 2;
+      const int step = r.step();
       element(int32_t(fr), [&](auto &&f) {
-        for (size_t i = 0; i + step <= r.tess_pts.size(); i += step) {
-          f(&r.tess_pts[i], step);
-        }
+        r.each([&](const d3 *p) {
+          f(p, step);
+          return true;
+        });
       });
     }
   }
@@ -494,7 +495,7 @@ void test_failed_tess()
   uint32_t face = UINT32_MAX;
   s.k().faces.for_each_live([&](uint32_t f) { face = f; });
   UT_CHECK(face != UINT32_MAX);
-  UT_CHECK(!sd::current_faces(s.block()).face_entries[face].tris);
+  UT_CHECK(!sd::FaceShapes<C>(sd::current_faces(s.block()), face).tris);
   /* inside its loop ((0, 0) (1, 2.5) (2, 2) (0, 2)), away from the loop: missed */
   UT_CHECK(region(s, region_over(view, d3(0.2, 1.4, 0), d3(0.35, 1.6, 0)), cd::ElementDomain::Face).empty());
   /* over its side (0, 2) -> (0, 0): found */
@@ -502,12 +503,20 @@ void test_failed_tess()
            Rows{int32_t(face)});
 
   /* two triangles, one face's shown geometry dropped from the cache: never
-   * returned, even under a box over everything */
+   * returned, even under a box over everything. The Spatial's copy is
+   * swapped for a cache of the complex without that face (its rows stay) */
   PickScene t(two_triangles());
   const uint32_t fa = face_with(t.k(), d3(2, 0, 0), d3(0, 2, 0));
-  auto &r = sd::current_faces(t.block()).face_entries[fa];
-  r.tess_pts.clear();
-  r.tess_box = cd::Box3d();
+  {
+    Complex<C> without = t.k();
+    Editor<C> ed(without);
+    ed.options().validate = ValidateMode::None;
+    UT_CHECK(ed.kill_face(FaceRef(fa)) == EditCode::Ok);
+    TessCache<C> tc;
+    tc.build(without);
+    sd::current_faces(t.block()).tess = tc;
+    UT_CHECK(sd::FaceShapes<C>(sd::current_faces(t.block()), fa).box.empty());
+  }
   const cd::ViewRegion all = region_over(view, d3(-1, -1, 0), d3(3, 3, 0));
   for (bool cull : {true, false}) {
     const Rows fs = region(t, all, cd::ElementDomain::Face, cull);
