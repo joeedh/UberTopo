@@ -93,7 +93,7 @@ bool arap_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
     }
   }
 
-  UvFlipGuard guard;
+  FlipGuard2d guard;
   util::Vector<TriClass> gcls;
   add_guard_rows(cs, c, op_cls, judge_cls, guard, gcls);
   const std::span<const TriClass> gspan(gcls.data(), gcls.size());
@@ -260,7 +260,7 @@ bool arap_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
     if (pk.rows()) {
       problem.add_kind(&pk);
     }
-    cap_margins(guard, xa.data());
+    guard.cap_margins(xa.data());
     problem.add_kind(&guard);
     if (plan.mode == PinMode::Pinned) {
       for (const uint32_t h : plan.hard) {

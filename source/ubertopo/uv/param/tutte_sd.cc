@@ -86,7 +86,7 @@ bool tutte_sd_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op
     }
   }
 
-  UvFlipGuard guard;
+  FlipGuard2d guard;
   util::Vector<TriClass> gcls;
   add_guard_rows(cs, c, op_cls, judge_cls, guard, gcls);
   util::Vector<uint8_t> mask0;
@@ -119,7 +119,7 @@ bool tutte_sd_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op
   if (pk.rows()) {
     problem.add_kind(&pk);
   }
-  cap_margins(guard, x.data());
+  guard.cap_margins(x.data());
   problem.add_kind(&guard);
   if (plan.mode != PinMode::Pinned) {
     add_gauge(problem, int32_t(anchor_a - u0), int32_t(anchor_b - u0), x.data());

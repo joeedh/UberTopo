@@ -17,8 +17,8 @@
  *    ARAP pulled by soft pins toward a scrambled layout, under Newton, L-BFGS
  *    and gradient descent, with a witness kind that sees every evaluated
  *    point (iterates and line-search trials); without the guard the same
- *    solves do flip triangles (the test has teeth). litestl's FlipGuard2d,
- *    which has no margin and lifts a row's limit once rounding puts its det
+ *    solves do flip triangles (the test has teeth). The same guard with
+ *    every margin 0, which lifts a row's limit once rounding puts its det
  *    at 0, is run too and its flips printed (guard.h has why).
  *
  * Usage: test_uv_flip_guard [-v] */
@@ -323,7 +323,7 @@ void test_guard_rows(const util::Vector<uvcases::CaseRun> &runs)
     }
     const uv::ChartSet &cs = b.keep.cs;
     for (uint32_t c = 0; c < cs.chart_count(); c++) {
-      uv::UvFlipGuard g;
+      uv::FlipGuard2d g;
       util::Vector<uv::TriClass> gc;
       const uint32_t added = uv::add_guard_rows(cs, c, std::span<const uv::TriClass>(b.op_cls.data(), b.op_cls.size()),
                                                 std::span<const uv::TriClass>(b.judge_cls.data(), b.judge_cls.size()),
@@ -440,7 +440,7 @@ void test_max_step_exact(const util::Vector<uvcases::CaseRun> &runs)
       if (!chart_finite(x)) {
         continue;
       }
-      uv::UvFlipGuard g;
+      uv::FlipGuard2d g;
       util::Vector<uv::TriClass> gc;
       uv::add_guard_rows(cs, c, std::span<const uv::TriClass>(b.op_cls.data(), b.op_cls.size()),
                          std::span<const uv::TriClass>(b.judge_cls.data(), b.judge_cls.size()), g, gc);
@@ -451,7 +451,7 @@ void test_max_step_exact(const util::Vector<uvcases::CaseRun> &runs)
           d = (rng.unit() * 2.0 - 1.0) * mag;
         }
         for (int32_t r = 0; r < g.rows(); r++) {
-          if (!(uv::guard_det(g, r, x.data()) > g.margin(r))) {
+          if (!(g.det(r, x.data()) > g.margin(r))) {
             continue;
           }
           const solve::StepLimit lim = g.max_step(util::IndexRange(r, 1), x.data(), dx.data());
@@ -591,7 +591,7 @@ struct LsTally {
   uint32_t solves = 0, witness_hits = 0, final_flips = 0, iterations = 0, capped = 0;
 };
 
-enum class GuardMode { Uv, Litestl, None };
+enum class GuardMode { Margin, NoMargin, None };
 
 void guarded_solve(const Built &b, uint32_t c, const util::Vector<double> &x0, uv::IsoEnergy energy,
                    solve::StrategyKind strategy, GuardMode mode, uint64_t seed, LsTally &t)
@@ -600,12 +600,12 @@ void guarded_solve(const Built &b, uint32_t c, const util::Vector<double> &x0, u
   const uv::ChartView v = cs.chart(c);
   const int32_t n = int32_t(v.uv_count());
   const std::span<const uv::TriClass> ops(b.op_cls.data(), b.op_cls.size());
-  uv::UvFlipGuard g;
+  uv::FlipGuard2d g;
   util::Vector<uv::TriClass> gc;
   uv::add_guard_rows(cs, c, ops, std::span<const uv::TriClass>(b.judge_cls.data(), b.judge_cls.size()), g, gc);
   util::Vector<uint8_t> mask;
   uv::count_invalid(g, std::span<const uv::TriClass>(gc.data(), gc.size()), x0.data(), &mask);
-  uv::cap_margins(g, x0.data());
+  g.cap_margins(x0.data());
   uv::IsoKind ik(energy);
   uv::EdgeSpringKind sk;
   util::Vector<uint8_t> skip;
@@ -639,10 +639,10 @@ void guarded_solve(const Built &b, uint32_t c, const util::Vector<double> &x0, u
   for (int32_t r = 0; r < g.rows(); r++) {
     lg.add(g.row_blocks(r)[0], g.row_blocks(r)[1], g.row_blocks(r)[2]);
   }
-  if (mode == GuardMode::Uv) {
+  if (mode == GuardMode::Margin) {
     problem.add_kind(&g);
   }
-  else if (mode == GuardMode::Litestl) {
+  else if (mode == GuardMode::NoMargin) {
     problem.add_kind(&lg);
   }
   solve::Solver solver;
@@ -667,7 +667,7 @@ void test_line_search(const util::Vector<uvcases::CaseRun> &runs)
     const char *id;
     uint32_t point;
   } cases[] = {{"S1", 0}, {"D1", 0}, {"D4", 1}, {"G6", 0}, {"F5", 2}};
-  LsTally on[2], off[2], lite[2]; /* by energy: ARAP, SD */
+  LsTally on[2], off[2], zero[2]; /* by energy: ARAP, SD */
   uint64_t seed = 61;
   for (const auto &k : cases) {
     Built b;
@@ -698,18 +698,18 @@ void test_line_search(const util::Vector<uvcases::CaseRun> &runs)
              {solve::StrategyKind::Newton, solve::StrategyKind::Lbfgs, solve::StrategyKind::GradientDescent})
         {
           seed++;
-          guarded_solve(b, c, x0, e, s, GuardMode::Uv, seed, on[int(e)]);
+          guarded_solve(b, c, x0, e, s, GuardMode::Margin, seed, on[int(e)]);
           guarded_solve(b, c, x0, e, s, GuardMode::None, seed, off[int(e)]);
-          guarded_solve(b, c, x0, e, s, GuardMode::Litestl, seed, lite[int(e)]);
+          guarded_solve(b, c, x0, e, s, GuardMode::NoMargin, seed, zero[int(e)]);
         }
       }
     }
   }
   for (int e = 0; e < 2; e++) {
     printf("line search, %s: guarded %u solves, %u iterations, %u first steps capped, %u witness hits, %u flips; "
-           "unguarded %u witness hits, %u flips; litestl's FlipGuard2d %u witness hits, %u flips\n",
+           "unguarded %u witness hits, %u flips; margin 0 %u witness hits, %u flips\n",
            uv::iso_energy_name(uv::IsoEnergy(e)), on[e].solves, on[e].iterations, on[e].capped, on[e].witness_hits,
-           on[e].final_flips, off[e].witness_hits, off[e].final_flips, lite[e].witness_hits, lite[e].final_flips);
+           on[e].final_flips, off[e].witness_hits, off[e].final_flips, zero[e].witness_hits, zero[e].final_flips);
     UT_CHECK(on[e].solves > 0);
     UT_CHECK(on[e].witness_hits == 0);
     UT_CHECK(on[e].final_flips == 0);
