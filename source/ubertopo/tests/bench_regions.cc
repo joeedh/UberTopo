@@ -280,10 +280,13 @@ void containers(Sensors where, int count)
       flt.verts.append(i);
     }
   });
+  TessCache<double> tc;
+  tc.build(k);
   FaceGrid grid;
-  grid.build(k);
+  grid.build(k, tc);
   for (const bool with_grid : {false, true}) {
     flt.grid = with_grid ? &grid : nullptr;
+    flt.tess = with_grid ? &tc : nullptr;
     std::vector<double> t;
     bool ok = true;
     for (int i = 0; i < 3 && (i == 0 || t[0] < 2000); i++) {

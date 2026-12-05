@@ -9,17 +9,20 @@
  *    k) covers [i, i + 1) * cell() on each axis. The size stays fixed until
  *    the next build().
  *  - A face spanning more than kLargeCells cells is entered by the boxes of
- *    its T(f) triangles (a copy of face_tess.h's, in its record), so a contact
- *    test or a ray touches only the nearby triangles; other faces by their
- *    box.
+ *    its T(f) triangles, so a contact test or a ray touches only the nearby
+ *    triangles; other faces by their box. The record keeps only the boxes:
+ *    the triangles are read by index from the TessCache the grid was built
+ *    from (plan 2026-12-02-uv-generation W1c), which keeps no second copy.
  *  - A wire is entered along its segment, piece by piece.
  *  - Boxes are padded by a tiny fraction of a cell before they are entered or
  *    queried, so exact contacts at cell boundaries are never lost to the
  *    rounding of coordinates to doubles.
  *
  * The grid is coordinate-independent; build() and update_*() read a
- * Complex<C> and are instantiated in face_grid.cc. The editor decides which
- * rows to update (editor_grid.h). */
+ * Complex<C> and a current TessCache<C> (face boxes and T(f) come from its
+ * entries; no T(f) is made here) and are instantiated in face_grid.cc. The
+ * editor decides which rows to update (editor_grid.h) and passes its
+ * EditTess. */
 
 #include <algorithm>
 #include <array>
@@ -30,6 +33,7 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/geom/coord.h"
 #include "ubertopo/topo/complex.h"
+#include "ubertopo/topo/tess_cache.h"
 
 namespace ubertopo::topo {
 
@@ -40,7 +44,7 @@ public:
   enum class Kind : uint8_t { Face, FaceTri, Wire };
   struct Entry {
     uint32_t elem = NONE; /* face or edge index */
-    uint32_t tri = NONE;  /* FaceTri: index into the face record's tris */
+    uint32_t tri = NONE;  /* FaceTri: the index of the triangle in the face's T(f) */
     Kind kind = Kind::Face;
     bool operator==(const Entry &o) const = default;
   };
@@ -67,12 +71,12 @@ public:
   };
   struct Rec {
     Box box{};
-    litestl::util::Vector<CellKey, 8> cells;                  /* sorted, unique */
-    litestl::util::Vector<std::array<uint32_t, 3>, 4> tris;   /* large faces: a copy of T(f), in skeleton ids */
+    litestl::util::Vector<CellKey, 8> cells; /* sorted, unique */
+    /* large faces: the boxes of T(f)'s triangles, by triangle index in the
+     * cache's entry (TessCache::triangles); empty for other faces */
     litestl::util::Vector<Box, 4> tri_boxes;
-    /* the face (or wire) had a curved edge when entered: its tris hold
-     * skeleton ids of that build's table, valid only by triangle index
-     * (T(f) comes in the same order each time); plan P4b §12 */
+    /* the face has a point that isn't a vertex (a curved edge's flattening
+     * point or an interior point), or the wire a curved edge; plan P4b §12 */
     bool curved = false;
   };
 
@@ -93,10 +97,13 @@ public:
     return cell_;
   }
 
-  /** Builds from scratch: O(faces + wires). */
+  /** Builds from scratch: O(faces + wires). @p tess must be current. */
+  template <geom::CoordType C> void build(const Complex<C> &k, const TessCache<C> &tess);
+  /** Without a cache: builds a private one first (tests). */
   template <geom::CoordType C> void build(const Complex<C> &k);
-  /** Re-reads face @p f: drops its entries, then enters it again if live. */
-  template <geom::CoordType C> void update_face(const Complex<C> &k, uint32_t f);
+  /** Re-reads face @p f from @p tess (current for f): drops its entries,
+   * then enters it again if live. */
+  template <geom::CoordType C> void update_face(const Complex<C> &k, const TessCache<C> &tess, uint32_t f);
   /** Re-reads edge @p e: entered only while it is a live wire. */
   template <geom::CoordType C> void update_wire(const Complex<C> &k, uint32_t e);
 
@@ -156,6 +163,7 @@ public:
    * rebuilt from scratch with the same cell size). */
   bool same_as(const FaceGrid &o) const;
   /** Rebuilds with a fixed cell size (tests). */
+  template <geom::CoordType C> void build_with_cell(const Complex<C> &k, const TessCache<C> &tess, double cell);
   template <geom::CoordType C> void build_with_cell(const Complex<C> &k, double cell);
 
 private:

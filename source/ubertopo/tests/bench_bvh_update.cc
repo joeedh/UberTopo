@@ -3,14 +3,15 @@
  * optional model-name prefix. `double`.
  *
  * Per model and treelet size (32, 96, 224 blocks):
- *  - a full build, for comparison (the fastest of 3);
+ *  - a full build from a built TessCache (W1c), for comparison (the fastest
+ *    of 3), and the cache's own build;
  *  - Treelets::update of n faces' blocks, each moved by a quarter unit in x,
  *    for n from 1 to 10^4, the faces clustered (a run in Morton order of
  *    their first block's centre) or scattered (random). The fastest and the
  *    median of several runs, each on a fresh copy of the tree and map (the
  *    copies aren't timed), and what the last one did;
- *  - FaceBvh::update of n faces that didn't change: T(f), and the
- *    comparison that drops them;
+ *  - FaceBvh::update of n faces that didn't change: their blocks from the
+ *    cache, and the comparison that drops them;
  *  - drift: 2000 updates of 10 clustered faces each, moved by up to 1 % of
  *    the model's size, one after another on one tree: time per update,
  *    quality against the build's, buffers and compactions. */
@@ -135,14 +136,21 @@ std::vector<uint32_t> pick(const std::vector<uint32_t> &order, SplitMix64 &r, si
 
 void report(const char *name, const Complex<double> &k)
 {
-  printf("%s: %u faces\n", name, k.faces.live_count());
+  TessCache<double> tc;
+  double cache = INFINITY;
+  for (int rep = 0; rep < 3; rep++) {
+    const auto t0 = Clock::now();
+    tc.build(k);
+    cache = std::min(cache, ms_since(t0));
+  }
+  printf("%s: %u faces; TessCache build %.0f ms\n", name, k.faces.live_count(), cache);
   for (const uint32_t size : {32u, 96u, 224u}) {
     Bvh bvh;
     OwnerMap map;
     double build = INFINITY;
     for (int rep = 0; rep < 3; rep++) {
       const auto t0 = Clock::now();
-      bvh.build(k, size, map);
+      bvh.build(k, tc, size, map);
       build = std::min(build, ms_since(t0));
     }
     printf("  %u blocks: %u treelets, full build %.0f ms\n", size, bvh.treelets().treelet_count(), build);
@@ -176,9 +184,9 @@ void report(const char *name, const Complex<double> &k)
         Bvh b = bvh;
         OwnerMap m = map;
         BvhUpdateOptions opt;
-        opt.full_above = opt.given_above = 2.0;
+        opt.full_above = 2.0;
         const auto t0 = Clock::now();
-        b.update(k, std::span<const uint32_t>(f.data(), f.size()), m, opt);
+        b.update(k, tc, std::span<const uint32_t>(f.data(), f.size()), m, opt);
         best = std::min(best, ms_since(t0));
       }
       printf("    %5zu unchanged faces through FaceBvh::update: %.3f ms\n", n, best);

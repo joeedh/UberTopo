@@ -9,7 +9,10 @@
  *    against brute force.
  *  - Staleness: each column of the stamps; region rebuilds; edits, undo,
  *    barriers, compact and the geometry store, checking that a current tree
- *    always equals a fresh one. */
+ *    always equals a fresh one.
+ *  - From a TessCache (plan 2026-12-02-uv-generation W1c): every tree here
+ *    equals one built as before W1c, from FaceTess face by face
+ *    (support/bvh_legacy.h), byte for byte; a stale cache isn't used. */
 
 #include <algorithm>
 #include <cmath>
@@ -23,6 +26,7 @@
 #include "support/curve_fixture.h"
 #include "support/edit_fixture.h"
 #include "support/exact_box.h"
+#include "support/bvh_legacy.h"
 #include "support/splitmix64.h"
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_tess.h"
@@ -542,6 +546,12 @@ template <geom::CoordType C> int check_segments(const FaceBvh<C> &b, SplitMix64 
   return met > n ? bad : bad + 1; /* and enough met */
 }
 
+/* built from a cache, @p b equals the tree built as before W1c */
+template <geom::CoordType C> bool same_as_legacy(const Complex<C> &k, const FaceBvh<C> &b)
+{
+  return b.same_as(test::legacy_face_bvh<C>(k, b.treelet_blocks()));
+}
+
 template <geom::CoordType C> void test_models()
 {
   /* rooms, and a terrain of projected quads */
@@ -580,6 +590,14 @@ template <geom::CoordType C> void test_models()
       UT_CHECK(check_bvh<C>(k, b, &pairs) == 0);
       UT_CHECK(pairs > int(b.block_count()) / 2 && b.bad_faces() == 0 && b.current(k));
       UT_CHECK(size != (1u << 30) || b.treelets().treelet_count() == 1);
+      UT_CHECK(same_as_legacy<C>(k, b));
+      {
+        TessCache<C> tc;
+        tc.build(k);
+        FaceBvh<C> from;
+        from.build(k, tc, size);
+        UT_CHECK(from.same_as(b));
+      }
       SplitMix64 r(11);
       UT_CHECK(check_segments<C>(b, r, 300) == 0);
       /* at any number of bands */
@@ -620,7 +638,7 @@ template <geom::CoordType C> void test_small()
     UT_CHECK(g.b.build(k, br));
     FaceBvh<C> b;
     b.build(k);
-    UT_CHECK(b.block_count() == uint32_t(faces) && check_bvh<C>(k, b) == 0);
+    UT_CHECK(b.block_count() == uint32_t(faces) && check_bvh<C>(k, b) == 0 && same_as_legacy<C>(k, b));
   }
   /* a pentagram: no T(f), one bad block */
   {
@@ -632,7 +650,7 @@ template <geom::CoordType C> void test_small()
     UT_CHECK(g.b.build(k, br));
     FaceBvh<C> b;
     b.build(k);
-    UT_CHECK(b.bad_faces() == 1 && b.block_count() == 2 && check_bvh<C>(k, b) == 0);
+    UT_CHECK(b.bad_faces() == 1 && b.block_count() == 2 && check_bvh<C>(k, b) == 0 && same_as_legacy<C>(k, b));
   }
   /* curved edges: a box with an arc on one edge of a strip */
   {
@@ -661,7 +679,18 @@ template <geom::CoordType C> void test_small()
     EXPECT_EDIT(ed, ed.set_edge_curve(e, arc, 0, s), EditCode::Ok);
     FaceBvh<C> b;
     b.build(fx.k);
-    UT_CHECK(check_bvh<C>(fx.k, b) == 0 && b.block_count() > 12 + 10);
+    UT_CHECK(check_bvh<C>(fx.k, b) == 0 && b.block_count() > 12 + 10 && same_as_legacy<C>(fx.k, b));
+    /* a cache made before the arc is stale: the build makes its own */
+    {
+      TessCache<C> stale;
+      stale.build(fx.k);
+      UT_CHECK(stale.current(fx.k));
+      EXPECT_EDIT(ed, ed.set_edge_curve(e, litestl::attr::PoolRef(), 0, 0), EditCode::Ok);
+      UT_CHECK(!stale.current(fx.k));
+      FaceBvh<C> c;
+      c.build(fx.k, stale);
+      UT_CHECK(c.current(fx.k) && same_as_legacy<C>(fx.k, c) && c.block_count() < b.block_count());
+    }
   }
 }
 

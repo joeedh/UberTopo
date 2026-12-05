@@ -11,7 +11,10 @@
  *    bands; one with nothing changed does nothing; after a terrain vertex
  *    or a road vertex moved it triangulates exactly the faces at the vertex,
  *    flattens only the curved edges at it, and equals a fresh build.
- * Prints the build, update and refresh times next to FaceBvh::build's. */
+ *  - FaceBvh built from the cache (W1c) equals one built as before, from
+ *    FaceTess face by face (support/bvh_legacy.h), byte for byte.
+ * Prints the build, update and refresh times next to FaceBvh::build's, from
+ * the built cache and as before W1c. */
 
 #include <algorithm>
 #include <chrono>
@@ -19,6 +22,7 @@
 
 #include "gen/daylit_road_place.h"
 #include "litestl/util/task.h"
+#include "support/bvh_legacy.h"
 #include "support/tess_cache_check.h"
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/tess_cache.h"
@@ -80,15 +84,22 @@ int main()
   printf("model: %u faces, %.1f s\n", k.faces.live_count(), clk.lap());
 
   TessCache<double> tc;
-  double t_build = 1e30, t_bvh = 1e30;
+  double t_build = 1e30, t_bvh = 1e30, t_legacy = 1e30;
+  bool same_bvh = true;
   for (int i = 0; i < 3; i++) {
     clk.lap();
     tc.build(k);
     t_build = std::min(t_build, clk.lap());
     FaceBvh<double> b;
-    b.build(k);
+    b.build(k, tc);
     t_bvh = std::min(t_bvh, clk.lap());
+    const FaceBvh<double> legacy = test::legacy_face_bvh<double>(k);
+    t_legacy = std::min(t_legacy, clk.lap());
+    same_bvh = same_bvh && b.same_as(legacy);
   }
+  UT_CHECK(same_bvh);
+  printf("FaceBvh from the cache %.1f ms; as before W1c (FaceTess, one thread) %.1f ms; the same tree: %d\n",
+         1e3 * t_bvh, 1e3 * t_legacy, int(same_bvh));
   test::TessCounts n;
   UT_CHECK(test::check_cache<double>(k, tc, &n) == 0);
   printf("statuses: Ok %u, Curved %u, Surfaced %u, NoTess %u; %u corners (%u interior, on %u faces), %u triangles\n",
@@ -142,7 +153,7 @@ int main()
   TessCache<double> fresh;
   fresh.build(k);
   UT_CHECK(tc.current(k) && tc.same_entries(fresh));
-  printf("TessCache::build %.1f ms (FaceBvh::build %.1f ms); update of every row, unchanged, %.1f ms; of the %zu "
+  printf("TessCache::build %.1f ms (FaceBvh::build from it %.1f ms); update of every row, unchanged, %.1f ms; of the %zu "
          "faces at a vertex %.2f ms\n",
          1e3 * t_build, 1e3 * t_bvh, 1e3 * t_same, size_t(at.size()), 1e3 * t_up);
 

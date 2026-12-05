@@ -1,7 +1,8 @@
 /* FaceBvh::build (plan 2026-11-24-bvh W5; 2026-11-26-bvh-stage-b W10): T(f)
- * of every live face in parallel chunks of faces, paired into blocks, then
- * the tree over the blocks' boxes, cut into treelets. FaceBvh::update (W11a):
- * the same for the faces given, then Treelets::update. */
+ * of every live face, read from a TessCache (plan 2026-12-02-uv-generation
+ * W1c) in parallel chunks of faces, paired into blocks, then the tree over
+ * the blocks' boxes, cut into treelets. FaceBvh::update (W11a): the same for
+ * the faces given, then Treelets::update. */
 
 #include "ubertopo/topo/face_bvh.h"
 
@@ -11,8 +12,6 @@
 #include "litestl/util/map.h"
 #include "litestl/util/task.h"
 #include "litestl/util/vector.h"
-#include "ubertopo/topo/face_skeleton.h"
-#include "ubertopo/topo/face_tess.h"
 
 namespace ubertopo::topo {
 
@@ -39,15 +38,16 @@ template <geom::CoordType C> void set_point(spatial::Block<BlockScalar<C>> &b, i
   }
 }
 
+} // namespace
+
 /* Face f's blocks: T(f)'s triangles paired greedily in their order, each with
  * the first later unpaired one across one of its edges (in edge order). */
 template <geom::CoordType C>
-void face_blocks(uint32_t f, const FaceTess<C> &tess, bool ok, util::Vector<spatial::Block<BlockScalar<C>>> &out)
+void FaceBvh<C>::append_blocks(uint32_t f, std::span<const geom::Point<C>> pts, std::span<const geom::Triangle> tris,
+                               bool ok, util::Vector<Block> &out)
 {
-  using Block = spatial::Block<BlockScalar<C>>;
   if (!ok) {
     /* a bad block: the box of the face's points */
-    const auto &pts = tess.points().pts;
     geom::Point<C> lo = pts.size() ? pts[0] : geom::Point<C>(), hi = lo;
     for (const auto &p : pts) {
       for (int i = 0; i < 3; i++) {
@@ -68,7 +68,6 @@ void face_blocks(uint32_t f, const FaceTess<C> &tess, bool ok, util::Vector<spat
     out.append(b);
     return;
   }
-  const auto tris = tess.triangles();
   const uint32_t n = uint32_t(tris.size());
   util::Vector<uint8_t, 32> used;
   used.resize(int(n));
@@ -124,9 +123,9 @@ void face_blocks(uint32_t f, const FaceTess<C> &tess, bool ok, util::Vector<spat
     const geom::Triangle &a = tris[t];
     if (u == spatial::Node::kNone) {
       for (int i = 0; i < 3; i++) {
-        set_point<C>(b, i, tess.points().pts[a[i]]);
+        set_point<C>(b, i, pts[a[i]]);
       }
-      set_point<C>(b, 3, tess.points().pts[a[2]]);
+      set_point<C>(b, 3, pts[a[2]]);
     }
     else {
       used[int(u)] = 1;
@@ -141,24 +140,24 @@ void face_blocks(uint32_t f, const FaceTess<C> &tess, bool ok, util::Vector<spat
       }
       const uint32_t at[4] = {p0, p1, p2, p3};
       for (int i = 0; i < 4; i++) {
-        set_point<C>(b, i, tess.points().pts[at[i]]);
+        set_point<C>(b, i, pts[at[i]]);
       }
     }
     out.append(b);
   }
 }
 
-} // namespace
 
-template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_t treelet_blocks)
+template <geom::CoordType C>
+void FaceBvh<C>::build(const Complex<C> &k, const TessCache<C> &tess, uint32_t treelet_blocks)
 {
-  *this = FaceBvh();
-  treelet_blocks_ = treelet_blocks;
-  stamps_ = tess_stamps(k); /* first, on this thread: version() writes mutable fields */
-  built_ = true;
-  Skeleton<C> sk(k);
-  sk.warm(); /* then threads only read it */
-  sk.freeze();
+  if (!tess.current(k)) {
+    /* not the complex's T(f): a private cache, so the tree is right */
+    TessCache<C> own;
+    own.build(k);
+    build(k, own, treelet_blocks);
+    return;
+  }
   const int F = int(k.faces.capacity());
   const int nchunks = (F + kFaceChunk - 1) / kFaceChunk;
   util::Vector<util::Vector<Block>> parts;
@@ -166,34 +165,61 @@ template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_
   parts.resize(nchunks);
   bad.resize(nchunks);
   task::parallel_for_chunks(util::IndexRange(0, F), kFaceChunk, [&](int ci, util::IndexRange r) {
-    FaceTess<C> tess;
     bad[ci] = 0;
     for (const int f : r) {
       if (!k.faces.live(uint32_t(f))) {
         continue;
       }
-      const bool ok = tess.build(k, FaceRef(uint32_t(f)), sk) == TessStatus::Ok;
+      const TessFace<C> e = tess.face(uint32_t(f));
+      const bool ok = e.status != TessFaceStatus::NoTess;
       bad[ci] += !ok;
-      face_blocks<C>(uint32_t(f), tess, ok, parts[ci]);
+      append_blocks(uint32_t(f), e.pts, e.tris, ok, parts[ci]);
     }
   });
   util::Vector<Block> all;
+  uint32_t nbad = 0;
   for (int c = 0; c < nchunks; c++) {
-    bad_ += bad[c];
-    for (const Block &b : parts[c]) {
-      all.append(b);
+    nbad += bad[c];
+    for (const Block &x : parts[c]) {
+      all.append(x);
     }
   }
+  build_from_blocks(k, std::span<const Block>(all.data(), size_t(all.size())), nbad, treelet_blocks);
+}
+
+template <geom::CoordType C>
+void FaceBvh<C>::build_from_blocks(const Complex<C> &k, std::span<const Block> all, uint32_t bad,
+                                   uint32_t treelet_blocks)
+{
+  *this = FaceBvh();
+  treelet_blocks_ = treelet_blocks;
+  stamps_ = tess_stamps(k); /* on this thread: version() writes mutable fields */
+  built_ = true;
+  bad_ = bad;
   util::Vector<spatial::Box> boxes;
-  boxes.resize(all.size());
-  task::parallel_for_chunks(util::IndexRange(0, all.size()), 4096, [&](int, util::IndexRange r) {
+  boxes.resize(int(all.size()));
+  task::parallel_for_chunks(util::IndexRange(0, int(all.size())), 4096, [&](int, util::IndexRange r) {
     for (const int i : r) {
-      boxes[i] = all[i].box();
+      boxes[i] = all[size_t(i)].box();
     }
   });
   spatial::BoxTree tree;
   tree.build(std::span<const spatial::Box>(boxes.data(), size_t(boxes.size())));
-  tl_.build(tree, std::span<const Block>(all.data(), size_t(all.size())), treelet_blocks);
+  tl_.build(tree, all, treelet_blocks);
+}
+
+template <geom::CoordType C>
+void FaceBvh<C>::build(const Complex<C> &k, const TessCache<C> &tess, uint32_t treelet_blocks, spatial::OwnerMap &map)
+{
+  build(k, tess, treelet_blocks);
+  tl_.fill_map(map, k.faces.capacity());
+}
+
+template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_t treelet_blocks)
+{
+  TessCache<C> own;
+  own.build(k);
+  build(k, own, treelet_blocks);
 }
 
 template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_t treelet_blocks, spatial::OwnerMap &map)
@@ -203,12 +229,31 @@ template <geom::CoordType C> void FaceBvh<C>::build(const Complex<C> &k, uint32_
 }
 
 template <geom::CoordType C>
-BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> faces, spatial::OwnerMap &map,
-                             const BvhUpdateOptions &opt)
+BvhUpdate FaceBvh<C>::update(const Complex<C> &k, const TessCache<C> &tess, std::span<const uint32_t> faces,
+                             spatial::OwnerMap &map, const BvhUpdateOptions &opt)
 {
   BvhUpdate rep;
-  if (!built_ || map.generation != tl_.generation()) {
+  if (!built_ || map.generation != tl_.generation() || !tess.current(k)) {
     rep.refused = true;
+    return rep;
+  }
+  const spatial::Box before = tl_.bounds();
+  const auto moved = [&] {
+    const spatial::Box &now = tl_.bounds();
+    if (now.empty() || before.empty()) {
+      return now.empty() != before.empty();
+    }
+    for (int i = 0; i < 3; i++) {
+      if (now.lo[i] != before.lo[i] || now.hi[i] != before.hi[i]) {
+        return true;
+      }
+    }
+    return false;
+  };
+  if (opt.global) {
+    build(k, tess, treelet_blocks_, map);
+    rep.full = true;
+    rep.bounds_changed = moved();
     return rep;
   }
   util::Vector<uint32_t> fs;
@@ -224,31 +269,14 @@ BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> face
   }
   fs.resize(n);
   const double live_faces = double(k.faces.live_count());
-  if (opt.global || double(n) > opt.given_above * live_faces) {
-    build(k, treelet_blocks_, map);
-    rep.full = true;
-    return rep;
-  }
-  stamps_ = tess_stamps(k); /* first, on this thread: version() writes mutable fields */
-  const uint32_t cap = k.faces.capacity();
-  const auto live = [&](uint32_t f) { return f < cap && k.faces.live(f); };
-  /* the changed faces' edges flattened and interior points found here, so
-   * threads only read */
-  Skeleton<C> sk(k);
-  for (const uint32_t f : fs) {
-    if (live(f)) {
-      sk.prepare_face(FaceRef(f));
-    }
-  }
-  sk.freeze();
+  stamps_ = tess_stamps(k); /* on this thread: version() writes mutable fields */
   util::Vector<util::Vector<Block>> parts;
   parts.resize(n);
-  task::parallel_for_chunks(util::IndexRange(0, n), 16, [&](int, util::IndexRange r) {
-    FaceTess<C> tess;
+  task::parallel_for_chunks(util::IndexRange(0, n), 64, [&](int, util::IndexRange r) {
     for (const int i : r) {
-      if (live(fs[i])) {
-        const bool ok = tess.build(k, FaceRef(fs[i]), sk) == TessStatus::Ok;
-        face_blocks<C>(fs[i], tess, ok, parts[i]);
+      const TessFace<C> e = tess.face(fs[i]);
+      if (e.status != TessFaceStatus::Unbuilt) {
+        append_blocks(fs[i], e.pts, e.tris, e.status != TessFaceStatus::NoTess, parts[i]);
       }
     }
   });
@@ -260,25 +288,29 @@ BvhUpdate FaceBvh<C>::update(const Complex<C> &k, std::span<const uint32_t> face
   const double limit = opt.full_above * live_faces;
   const uint32_t max_changed = limit >= double(0xffffffffu) ? 0xffffffffu : uint32_t(limit);
   util::Vector<Block> old;
+  uint32_t old_bad = 0;
   for (int i = 0; i < n; i++) { /* bad faces: the old blocks' out (read before the update moves them) */
     old.clear();
     tl_.owner_blocks(fs[i], map, old);
     for (const Block &b : old) {
-      bad_ -= b.bad();
+      old_bad += b.bad();
     }
   }
   rep.treelets = tl_.update(std::span<const typename Layout::Change>(changes.data(), size_t(changes.size())), map,
                             treelet_blocks_, max_changed);
   if (rep.treelets.over) {
-    build(k, treelet_blocks_, map); /* recounts bad_ */
+    build(k, tess, treelet_blocks_, map); /* recounts bad_ */
     rep.full = true;
+    rep.bounds_changed = moved();
     return rep;
   }
+  bad_ -= old_bad;
   for (int i = 0; i < n; i++) { /* and the new ones' in */
     for (const Block &b : parts[i]) {
       bad_ += b.bad();
     }
   }
+  rep.bounds_changed = rep.treelets.bounds_changed;
   return rep;
 }
 

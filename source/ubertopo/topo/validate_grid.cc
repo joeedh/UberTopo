@@ -86,6 +86,15 @@ struct Candidates {
 template <geom::CoordType C>
 void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const ValidateFilter &flt, const FaceGrid &grid)
 {
+  /* T(f) from the editor's cache (plan 2026-12-02-uv-generation W1c): the
+   * grid's large faces' triangles are read from it by index. A caller
+   * without one (not the editor) pays for a private cache */
+  const TessCache<C> *tc = vdetail::filter_tess<C>(&flt);
+  TessCache<C> own;
+  if (!tc || !tc->current(k)) {
+    own.build(k);
+    tc = &own;
+  }
   /* 1. the listed faces: loop checks and T(f); triangles in skeleton ids of
    * this pass's table (plan P4b §4.3) */
   Skeleton<C> sk(k);
@@ -95,7 +104,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     if (!k.faces.live(f)) {
       continue;
     }
-    if (!vdetail::face_checks_and_tris<C>(k, f, true, rep, tris[f], sk)) {
+    if (!vdetail::face_checks_and_tris<C>(k, f, true, rep, tris[f], sk, tc)) {
       fails[f] = true;
     }
   }
@@ -112,22 +121,31 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     }
     ValidationReport dummy;
     util::Vector<Tri> &slot = tris[g]; /* map nodes don't move: the pointer stays valid */
-    if (!vdetail::face_checks_and_tris<C>(k, g, false, dummy, slot, sk)) {
+    if (!vdetail::face_checks_and_tris<C>(k, g, false, dummy, slot, sk, tc)) {
       tris.erase(g);
       fails[g] = true; /* an unlisted face that doesn't triangulate isn't this edit's problem */
       return nullptr;
     }
     return &slot;
   };
-  /* triangle ti of a large face's grid record, in this pass's ids: a curved
-   * face's record holds another table's ids, so it is read by index from
-   * this pass's T(g), which comes in the same order each time */
+  /* triangle ti of a large face (its grid record has only the boxes), in
+   * this pass's ids: read by index from the cache's T(g). Every corner of a
+   * face that isn't curved is a vertex, its coedge's start; a curved face's
+   * are mapped through this pass's T(g), which reads the same entry */
+  Tri large_buf;
   auto large_tri = [&](uint32_t g, const FaceGrid::Rec &r, uint32_t ti) -> const Tri * {
-    if (!r.curved) {
-      return &r.tris[ti];
+    if (r.curved) {
+      const util::Vector<Tri> *t = tris_of(g);
+      return t && ti < uint32_t(t->size()) ? &(*t)[ti] : nullptr;
     }
-    const util::Vector<Tri> *t = tris_of(g);
-    return t && ti < uint32_t(t->size()) ? &(*t)[ti] : nullptr;
+    const TessFace<C> e = tc->face(g);
+    if (ti >= uint32_t(e.tris.size())) {
+      return nullptr;
+    }
+    for (int i = 0; i < 3; i++) {
+      large_buf[size_t(i)] = k.start_vert(CoedgeRef(e.coedges[e.tris[ti][i]])).i;
+    }
+    return &large_buf;
   };
   /* does triangle tf of face f meet triangle tg of face g away from shared
    * vertices and edges? (each triangle's edges against the other) */
@@ -199,7 +217,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       }
       for (const auto &[g, ti] : cand.tris) {
         const FaceGrid::Rec *r = grid.face_rec(g);
-        if (known_bad(g) || !r || ti >= uint32_t(r->tris.size())) {
+        if (known_bad(g) || !r || ti >= uint32_t(r->tri_boxes.size())) {
           continue;
         }
         const Tri *tg = large_tri(g, *r, ti);
@@ -262,7 +280,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
           continue;
         }
         const FaceGrid::Rec *r = grid.face_rec(g);
-        const bool large = r && r->tris.size() > 0;
+        const bool large = r && r->tri_boxes.size() > 0;
         const util::Vector<Tri> *tg_list = large ? nullptr : tris_of(g);
         if (!large && !tg_list) {
           continue;
@@ -285,7 +303,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
         };
         if (large) {
           for (const auto &[g2, ti] : cand.tris) {
-            if (g2 != g || ti >= uint32_t(r->tris.size())) {
+            if (g2 != g || ti >= uint32_t(r->tri_boxes.size())) {
               continue;
             }
             const Tri *t = large_tri(g, *r, ti);
@@ -355,53 +373,39 @@ template <geom::CoordType C> WindingResult Region0Winding<C>::winding(const geom
   });
   cand.finish();
   about_.clear();
-  /* T(g), kept if g has curved edges */
-  const auto tess_of = [&](uint32_t g, bool curved) -> const FaceTess<C> & {
-    const auto it = curved ? curved_.find(g) : curved_.end();
-    if (it != curved_.end()) {
-      return it->second;
+  const TessCache<C> *tc = tess_;
+  if (!tc || !tc->current(k_)) {
+    if (!own_.current(k_)) {
+      own_.build(k_);
     }
-    FaceTess<C> &t = curved ? curved_[g] : tess_;
-    t.build(k_, FaceRef(g), sk_);
-    return t;
-  };
+    tc = &own_;
+  }
   for (uint32_t g : cand.faces) {
     const FaceGrid::Rec *r = grid_.face_rec(g);
     if (!r || !k_.faces.live(g) || (k_.region(FaceRef(g), 0).i != 0 && k_.region(FaceRef(g), 1).i != 0)) {
       continue;
     }
-    const FaceTess<C> &tess = tess_of(g, r->curved);
+    const TessFace<C> e = tc->face(g);
     for (uint32_t s = 0; s < 2; s++) {
       if (k_.region(FaceRef(g), s).i == 0) {
-        about_.add(k_, 2 * g + s, tess);
+        about_.add(k_, 2 * g + s, e);
       }
     }
   }
   for (const auto &[g, ti] : cand.tris) {
     const FaceGrid::Rec *r = grid_.face_rec(g);
-    if (!r || ti >= uint32_t(r->tris.size()) || !k_.faces.live(g)) {
+    if (!r || ti >= uint32_t(r->tri_boxes.size()) || !k_.faces.live(g)) {
       continue;
     }
-    std::array<geom::Point<C>, 3> t;
-    if (r->curved) {
-      /* the record has ids of another table (FaceGrid::Rec), but T(f) comes
-       * in the same order each time */
-      const FaceTess<C> &tess = tess_of(g, true);
-      if (ti >= tess.triangles().size()) {
-        continue;
-      }
-      for (int i = 0; i < 3; i++) {
-        t[size_t(i)] = tess.corner(tess.triangles()[ti], i);
-      }
+    /* the grid's triangle ti is the cache's (the same T(g), by index) */
+    const TessFace<C> e = tc->face(g);
+    if (ti >= uint32_t(e.tris.size())) {
+      continue;
     }
-    else {
-      for (size_t i = 0; i < 3; i++) {
-        t[i] = k_.pos(VertRef(r->tris[ti][i]));
-      }
-    }
+    const geom::Triangle &t = e.tris[ti];
     for (uint32_t s = 0; s < 2; s++) {
       if (k_.region(FaceRef(g), s).i == 0) {
-        about_.add_triangle(2 * g + s, t[0], t[1], t[2]);
+        about_.add_triangle(2 * g + s, e.pts[t[0]], e.pts[t[1]], e.pts[t[2]]);
       }
     }
   }

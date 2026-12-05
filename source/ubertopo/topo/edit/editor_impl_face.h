@@ -790,8 +790,9 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64
   if (kind == OpKind::Compact) {
     idx_.invalidate();
     idx_.flush(k_);
-    grid_.rebuild_if_used(k_);
-    bvh_.rebuild_if_used(k_);
+    tess_.rebuild_if_used(k_);
+    grid_.rebuild_if_used(k_, tess_);
+    bvh_.rebuild_if_used(k_, tess_);
   }
   else if (kind == OpKind::RebuildRegions) {
     idx_.refresh_containers(k_);
@@ -839,8 +840,9 @@ template <geom::CoordType C> ValidationReport Editor<C>::validate_region_barrier
   /* region 0's ray through the grid only if it is already built: a barrier
    * never builds it (about as costly as the rebuild it saves) */
   if (grid_.valid()) {
-    grid_.flush(k_);
+    grid_.flush(k_, tess_);
     flt.grid = &grid_.grid();
+    flt.tess = &tess_.cache(); /* flushed with the grid */
   }
   validate_embedding(k_, r, &flt);
   return r;

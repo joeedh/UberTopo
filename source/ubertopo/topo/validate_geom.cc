@@ -85,7 +85,7 @@ void check_containers(const Complex<C> &k, ValidationReport &rep, const Validate
   std::sort(tests.begin(), tests.end(), [](const InRegion &a, const InRegion &b) { return a.region < b.region; });
   std::optional<vdetail::Region0Winding<C>> outside;
   if (flt && flt->grid) {
-    outside.emplace(k, sk, *flt->grid);
+    outside.emplace(k, *flt->grid, vdetail::filter_tess<C>(flt));
   }
   SideWinding<C> about;
   FaceTess<C> tess;
@@ -290,9 +290,13 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
       validate_global_grid<C>(k, rep, *flt, *flt->grid);
     }
     else {
+      TessCache<C> tess;
+      tess.build(k);
       FaceGrid g;
-      g.build(k);
-      validate_global_grid<C>(k, rep, *flt, g);
+      g.build(k, tess);
+      ValidateFilter with = *flt;
+      with.tess = &tess;
+      validate_global_grid<C>(k, rep, with, g);
     }
     return;
   }

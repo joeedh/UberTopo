@@ -208,9 +208,12 @@ template <geom::CoordType C> void test_scenes(int64_t offset)
     grids[0].build(k);
     grids[1].build_with_cell(k, 12 * unit<C>());
     grids[2].build_with_cell(k, 4096 * unit<C>());
-    k.faces.for_each_live([&](uint32_t f) { large += grids[1].face_rec(f)->tris.size() > 0; });
+    k.faces.for_each_live([&](uint32_t f) { large += grids[1].face_rec(f)->tri_boxes.size() > 0; });
+    TessCache<C> tc;
+    tc.build(k);
     for (int way = 0; way < 5; way++) {
       flt.grid = way >= 2 ? &grids[way - 2] : nullptr;
+      flt.tess = way >= 3 ? &tc : nullptr; /* way 2: the grid without a cache */
       ValidationReport rep;
       validate_embedding(k, rep, way == 0 ? nullptr : &flt);
       std::set<std::pair<ident::ElemKind, ident::PersistentId>> got;

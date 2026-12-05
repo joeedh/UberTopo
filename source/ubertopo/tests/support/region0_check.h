@@ -32,11 +32,13 @@ int check_region0(const topo::Complex<C> &k, int n, std::initializer_list<double
     else {
       grids.back().build(k);
     }
-    k.faces.for_each_live([&](uint32_t f) { *large += grids.back().face_rec(f)->tris.size() > 0; });
+    k.faces.for_each_live([&](uint32_t f) { *large += grids.back().face_rec(f)->tri_boxes.size() > 0; });
   }
+  TessCache<C> tc;
+  tc.build(k);
   std::vector<vdetail::Region0Winding<C>> about;
   for (const FaceGrid &g : grids) {
-    about.emplace_back(k, sk, g);
+    about.emplace_back(k, g, &tc);
   }
   int bad = 0;
   for (int t = 0; t < n; t++) {

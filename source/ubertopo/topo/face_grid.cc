@@ -6,7 +6,6 @@
 #include <cmath>
 
 #include "ubertopo/topo/face_skeleton.h"
-#include "ubertopo/topo/face_tess.h"
 
 namespace ubertopo::topo {
 
@@ -14,21 +13,21 @@ namespace util = litestl::util;
 
 namespace {
 
-/* the box of face f's refined skeleton and interior points (plan P4b §12
- * D, P4c §5.4), grown by skeleton_tol where the face has a curved edge, so
- * it covers the carriers */
-template <geom::CoordType C> bool face_box(const Complex<C> &k, uint32_t f, FaceGrid::Box &b, Skeleton<C> &sk)
+/* the box of face f's corners in its cache entry (its refined skeleton and
+ * interior points; plan P4b §12 D, P4c §5.4), grown by skeleton_tol where
+ * one of them isn't a vertex, so it covers the carriers. Sets @p curved so.
+ * False if the entry has no corners. */
+template <geom::CoordType C>
+bool face_box(const Complex<C> &k, const TessFace<C> &e, FaceGrid::Box &b, bool &curved)
 {
   for (int i = 0; i < 3; i++) {
     b.lo[i] = INFINITY;
     b.hi[i] = -INFINITY;
   }
-  FacePoints<C> fp;
-  fp.gather_all(k, FaceRef(f), sk);
-  bool curved = false;
-  for (int j = 0; j < fp.pts.size(); j++) {
-    const auto d = geom::to_double3<C>(fp.pts[j]);
-    curved = curved || !sk.is_vertex(fp.ids[j]);
+  curved = false;
+  for (uint32_t j = 0; j < uint32_t(e.pts.size()); j++) {
+    const auto d = geom::to_double3<C>(e.pts[j]);
+    curved = curved || !e.is_vertex(j);
     for (int i = 0; i < 3; i++) {
       b.lo[i] = std::min(b.lo[i], d[i]);
       b.hi[i] = std::max(b.hi[i], d[i]);
@@ -41,7 +40,24 @@ template <geom::CoordType C> bool face_box(const Complex<C> &k, uint32_t f, Face
       b.hi[i] += g;
     }
   }
-  return fp.pts.size() > 0;
+  return e.pts.size() > 0;
+}
+
+template <geom::CoordType C> FaceGrid::Box corners_box(std::span<const geom::Point<C>> pts, const geom::Triangle &t)
+{
+  FaceGrid::Box b;
+  for (int i = 0; i < 3; i++) {
+    b.lo[i] = INFINITY;
+    b.hi[i] = -INFINITY;
+  }
+  for (const uint32_t c : t) {
+    const auto d = geom::to_double3<C>(pts[c]);
+    for (int i = 0; i < 3; i++) {
+      b.lo[i] = std::min(b.lo[i], d[i]);
+      b.hi[i] = std::max(b.hi[i], d[i]);
+    }
+  }
+  return b;
 }
 
 template <geom::CoordType C> FaceGrid::Box points_box(const Skeleton<C> &k, std::span<const uint32_t> vs)
@@ -112,18 +128,17 @@ void FaceGrid::drop(util::Map<uint32_t, Rec> &recs, uint32_t elem, bool face)
   recs.remove(elem);
 }
 
-template <geom::CoordType C> void FaceGrid::update_face(const Complex<C> &k, uint32_t f)
+template <geom::CoordType C> void FaceGrid::update_face(const Complex<C> &k, const TessCache<C> &tess, uint32_t f)
 {
   drop(faces_, f, true);
   if (f >= k.faces.capacity() || !k.faces.live(f)) {
     return;
   }
   Rec r;
-  Skeleton<C> sk(k);
-  if (!face_box<C>(k, f, r.box, sk)) {
+  const TessFace<C> e = tess.face(f);
+  if (!face_box<C>(k, e, r.box, r.curved)) {
     return;
   }
-  r.curved = sk.extra_count() > 0;
   auto add_cells = [&](const Box &b, const Entry &x) {
     for_cells(b, [&](const CellKey &key) {
       add_entry(key, x);
@@ -131,17 +146,12 @@ template <geom::CoordType C> void FaceGrid::update_face(const Complex<C> &k, uin
     });
   };
   bool by_tris = false;
-  if (cell_count(r.box) > kLargeCells) {
-    FaceTess<C> tess;
-    if (tess.build(k, FaceRef(f), sk) == TessStatus::Ok) {
-      by_tris = true;
-      for (const geom::Triangle &x : tess.triangles()) {
-        const geom::Triangle t = tess.ids(x);
-        const Box tb = points_box<C>(sk, std::span<const uint32_t>(t.data(), 3));
-        add_cells(tb, Entry{f, uint32_t(r.tris.size()), Kind::FaceTri});
-        r.tris.append(t);
-        r.tri_boxes.append(tb);
-      }
+  if (cell_count(r.box) > kLargeCells && e.status != TessFaceStatus::NoTess && e.status != TessFaceStatus::Unbuilt) {
+    by_tris = true;
+    for (uint32_t t = 0; t < uint32_t(e.tris.size()); t++) {
+      const Box tb = corners_box<C>(e.pts, e.tris[t]);
+      add_cells(tb, Entry{f, t, Kind::FaceTri});
+      r.tri_boxes.append(tb);
     }
   }
   if (!by_tris) {
@@ -182,13 +192,18 @@ template <geom::CoordType C> void FaceGrid::update_wire(const Complex<C> &k, uin
   wires_.insert(e, std::move(r));
 }
 
-template <geom::CoordType C> void FaceGrid::build_with_cell(const Complex<C> &k, double cell)
+template <geom::CoordType C>
+void FaceGrid::build_with_cell(const Complex<C> &k, const TessCache<C> &tess, double cell)
 {
+  if (!tess.current(k)) {
+    build_with_cell(k, cell); /* a private cache */
+    return;
+  }
   invalidate();
   cell_ = cell;
   for (uint32_t f = 0; f < k.faces.capacity(); f++) {
     if (k.faces.live(f)) {
-      update_face(k, f);
+      update_face(k, tess, f);
     }
   }
   for (uint32_t e = 0; e < k.edges.capacity(); e++) {
@@ -199,18 +214,30 @@ template <geom::CoordType C> void FaceGrid::build_with_cell(const Complex<C> &k,
   valid_ = true;
 }
 
-template <geom::CoordType C> void FaceGrid::build(const Complex<C> &k)
+template <geom::CoordType C> void FaceGrid::build_with_cell(const Complex<C> &k, double cell)
 {
+  TessCache<C> tess;
+  tess.build(k);
+  build_with_cell(k, tess, cell);
+}
+
+template <geom::CoordType C> void FaceGrid::build(const Complex<C> &k, const TessCache<C> &tess)
+{
+  if (!tess.current(k)) {
+    build(k); /* a private cache */
+    return;
+  }
   /* the cell: the smallest power of two >= the median face-box extent */
   util::Vector<double> ext;
-  Skeleton<C> sk(k);
   for (uint32_t f = 0; f < k.faces.capacity(); f++) {
     Box b;
-    if (k.faces.live(f) && face_box<C>(k, f, b, sk)) {
+    bool curved = false;
+    if (k.faces.live(f) && face_box<C>(k, tess.face(f), b, curved)) {
       ext.append(std::max({b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]}));
     }
   }
   if (ext.size() == 0) {
+    Skeleton<C> sk(k);
     for (uint32_t e = 0; e < k.edges.capacity(); e++) {
       if (k.edges.live(e) && !k.edge_coedge(EdgeRef(e))) {
         const auto chain = wire_chain<C>(k, sk, e);
@@ -227,7 +254,14 @@ template <geom::CoordType C> void FaceGrid::build(const Complex<C> &k)
       cell = std::exp2(std::ceil(std::log2(m)));
     }
   }
-  build_with_cell(k, cell);
+  build_with_cell(k, tess, cell);
+}
+
+template <geom::CoordType C> void FaceGrid::build(const Complex<C> &k)
+{
+  TessCache<C> tess;
+  tess.build(k);
+  build(k, tess);
 }
 
 bool FaceGrid::same_as(const FaceGrid &o) const
@@ -240,7 +274,9 @@ bool FaceGrid::same_as(const FaceGrid &o) const
     for (auto &pr : a) {
       na++;
       const Rec *r = b.lookup_ptr(pr.key);
-      if (!r || r->cells.size() != pr.value.cells.size() || r->tris.size() != pr.value.tris.size()) {
+      if (!r || r->cells.size() != pr.value.cells.size() || r->tri_boxes.size() != pr.value.tri_boxes.size() ||
+          r->curved != pr.value.curved)
+      {
         return false;
       }
       for (int i = 0; i < r->cells.size(); i++) {
@@ -248,9 +284,11 @@ bool FaceGrid::same_as(const FaceGrid &o) const
           return false;
         }
       }
-      for (int i = 0; i < r->tris.size(); i++) {
-        if (r->tris[i] != pr.value.tris[i]) {
-          return false;
+      for (int i = 0; i < r->tri_boxes.size(); i++) {
+        for (int j = 0; j < 3; j++) {
+          if (r->tri_boxes[i].lo[j] != pr.value.tri_boxes[i].lo[j] || r->tri_boxes[i].hi[j] != pr.value.tri_boxes[i].hi[j]) {
+            return false;
+          }
         }
       }
       for (int i = 0; i < 3; i++) {
@@ -300,8 +338,10 @@ bool FaceGrid::same_as(const FaceGrid &o) const
 
 #define UT_GRID_INST(C)                                                                                               \
   template void FaceGrid::build<C>(const Complex<C> &);                                                               \
+  template void FaceGrid::build<C>(const Complex<C> &, const TessCache<C> &);                                         \
   template void FaceGrid::build_with_cell<C>(const Complex<C> &, double);                                             \
-  template void FaceGrid::update_face<C>(const Complex<C> &, uint32_t);                                               \
+  template void FaceGrid::build_with_cell<C>(const Complex<C> &, const TessCache<C> &, double);                       \
+  template void FaceGrid::update_face<C>(const Complex<C> &, const TessCache<C> &, uint32_t);                         \
   template void FaceGrid::update_wire<C>(const Complex<C> &, uint32_t);
 UT_GRID_INST(double)
 UT_GRID_INST(float)

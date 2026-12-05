@@ -288,8 +288,9 @@ template <geom::CoordType C> EditCode Editor<C>::rollback()
       if (barrier_kind_ != OpKind::RebuildRegions) {
         idx_.invalidate();
         idx_.flush(k_); /* eagerly, inside the barrier (C13) */
-        grid_.rebuild_if_used(k_);
-        bvh_.rebuild_if_used(k_);
+        tess_.rebuild_if_used(k_);
+        grid_.rebuild_if_used(k_, tess_);
+        bvh_.rebuild_if_used(k_, tess_);
       }
     }
     log_ = TxnLog{};
@@ -319,7 +320,7 @@ void Editor<C>::restore(TxnLog &log, uint32_t rows_mark, uint32_t alloc_mark, co
     litestl::attr::AttrGroup &g = group_of(k_, Grp(rc.g));
     idx_.mark(Grp(rc.g), rc.row);
     grid_.mark(Grp(rc.g), rc.row);
-    bvh_.mark(Grp(rc.g), rc.row);
+    tess_.mark(Grp(rc.g), rc.row);
     const uint8_t *p = log.bytes.data() + rc.off;
     for (uint32_t c = 0; c < g.column_count(); c++) {
       litestl::attr::ColumnBase &col = g.column(c);
@@ -343,7 +344,7 @@ void Editor<C>::restore(TxnLog &log, uint32_t rows_mark, uint32_t alloc_mark, co
     for (uint32_t r = sizes[g]; r < gr.size(); r++) {
       idx_.mark(Grp(g), r); /* appended rows, dropped */
       grid_.mark(Grp(g), r);
-      bvh_.mark(Grp(g), r);
+      tess_.mark(Grp(g), r);
     }
     if (gr.size() != sizes[g]) {
       gr.resize(sizes[g]);
@@ -424,8 +425,9 @@ template <geom::CoordType C> EditCode Editor<C>::undo_internal(uint64_t expect)
     else {
       idx_.invalidate();
       idx_.flush(k_);
-      grid_.rebuild_if_used(k_);
-      bvh_.rebuild_if_used(k_);
+      tess_.rebuild_if_used(k_);
+      grid_.rebuild_if_used(k_, tess_);
+      bvh_.rebuild_if_used(k_, tess_);
     }
   }
   else {
@@ -789,11 +791,12 @@ template <geom::CoordType C> EditCode Editor<C>::validate_now(const litestl::uti
     ValidateFilter flt;
     touched_filter(flt, touched);
     idx_.flush(k_);
-    grid_.flush(k_);
+    grid_.flush(k_, tess_);
     IndexIds ids;
     ids.idx = &idx_;
     flt.ids = &ids;
     flt.grid = &grid_.grid();
+    flt.tess = &tess_.cache(); /* flushed with the grid */
     r = validate_local(k_, flt);
   }
   else {
@@ -826,7 +829,7 @@ template <geom::CoordType C> void Editor<C>::touch(Grp g, uint32_t row)
   txn_touched_[uint32_t(g)].append(row);
   idx_.mark(g, row);
   grid_.mark(g, row);
-  bvh_.mark(g, row);
+  tess_.mark(g, row);
   const Savepoint &s = sp_.back();
   if (row >= s.size[uint32_t(g)]) {
     return; /* appended inside this savepoint: dropped by rollback */
@@ -869,7 +872,7 @@ template <geom::CoordType C> uint32_t Editor<C>::alloc(Grp g)
       txn_touched_[uint32_t(g)].append(i);
       idx_.mark(g, i);
       grid_.mark(g, i);
-      bvh_.mark(g, i);
+      tess_.mark(g, i);
     }
     out = d.alloc();
     after_write();

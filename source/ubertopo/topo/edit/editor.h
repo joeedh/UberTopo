@@ -62,6 +62,7 @@
 #include "ubertopo/topo/edit/edit_types.h"
 #include "ubertopo/topo/edit/editor_bvh.h"
 #include "ubertopo/topo/edit/editor_grid.h"
+#include "ubertopo/topo/edit/editor_tess.h"
 #include "ubertopo/topo/edit/editor_index.h"
 #include "ubertopo/topo/edit/editor_region_hints.h"
 #include "ubertopo/topo/edit/journal.h"
@@ -365,14 +366,54 @@ public:
   FaceBvh<C> face_bvh()
   {
     adopt_outside_writes();
-    bvh_.flush(k_, opt_.bvh_rebuild_degraded);
+    bvh_.flush(k_, tess_, opt_.bvh_rebuild_degraded);
     return bvh_.bvh();
   }
   /** Builds the face BVH in full now. */
   void rebuild_face_bvh()
   {
     adopt_outside_writes();
-    bvh_.build(k_);
+    bvh_.build(k_, tess_);
+  }
+  /** Moves whenever a flush or build changes the face BVH's bounds
+   * (EditBvh::bounds_version): coredcc's per-tree "bounds changed" signal.
+   * Read it after face_bvh(). */
+  uint64_t face_bvh_bounds_version() const
+  {
+    return bvh_.bounds_version();
+  }
+  /** Test hook: what the face BVH's last flush did to its treelets. */
+  const BvhUpdate &face_bvh_last_update() const
+  {
+    return bvh_.last_update();
+  }
+  /** The editor's TessCache (EditTess, plan 2026-12-02-uv-generation W1c):
+   * T(f) of every live face, built on first use and then kept by the faces
+   * each edit touched. The editor is its only updater; the face BVH, the
+   * face grid, filtered validation and dcc's Spatial read it. Outside a
+   * transaction, a write from outside the editor since its last operation
+   * invalidates it first (like face_bvh()); inside one, the marks are
+   * trusted, as validation trusts them. Call on the editor's thread. The
+   * reference is valid until the next edit: copy it (O(pages)) to keep it,
+   * or to read it on another thread. A reader learns what changed by
+   * keeping the generation it last read (TessCache::changed_since). */
+  const TessCache<C> &tess()
+  {
+    if (sp_.empty()) {
+      adopt_outside_writes();
+    }
+    return tess_.flush(k_);
+  }
+  /** Full builds of the editor's TessCache, and the stale ones among them
+   * (EditTess). */
+  uint32_t tess_builds() const
+  {
+    return tess_.builds();
+  }
+  /** Test hook: what the TessCache's last flush did. */
+  const TessUpdate &tess_last_update() const
+  {
+    return tess_.last_update();
   }
   /** Full builds of the face BVH so far, and the quality rebuilds among them. */
   uint32_t face_bvh_builds() const
@@ -383,17 +424,19 @@ public:
   {
     return bvh_.quality_rebuilds();
   }
-  /** Test hook: full builds of a tree found stale with nothing marked (EditBvh). */
+  /** Test hook: full builds of the TessCache (which the face BVH reads)
+   * found stale with nothing marked (EditTess). */
   uint32_t face_bvh_stale_rebuilds() const
   {
-    return bvh_.stale_rebuilds();
+    return tess_.stale_rebuilds();
   }
-  /** Test hook: the face BVH's marks waiting for a flush. */
+  /** Test hook: the TessCache's marks waiting for a flush (the face BVH
+   * keeps none of its own). */
   size_t face_bvh_marks() const
   {
-    return bvh_.marks();
+    return tess_.marks();
   }
-  /** Test hook: the faces the face BVH's last update was given. */
+  /** Test hook: the faces the face BVH's last flush found changed. */
   uint32_t face_bvh_last_faces() const
   {
     return bvh_.last_faces();
@@ -402,13 +445,23 @@ public:
   bool face_bvh_consistent()
   {
     adopt_outside_writes();
-    bvh_.flush(k_, opt_.bvh_rebuild_degraded);
+    bvh_.flush(k_, tess_, opt_.bvh_rebuild_degraded);
     return bvh_.same_as_fresh(k_);
+  }
+  /** Test hook: the kept TessCache has the entries of a fresh build
+   * (TessCache::same_entries) and is current. */
+  bool tess_consistent()
+  {
+    adopt_outside_writes();
+    const TessCache<C> &tc = tess_.flush(k_);
+    TessCache<C> fresh;
+    fresh.build(k_);
+    return tc.current(k_) && tc.same_entries(fresh);
   }
   /** Test hook: the kept face-box grid equals one rebuilt from scratch. */
   bool grid_consistent() const
   {
-    grid_.flush(k_);
+    grid_.flush(k_, tess_);
     return grid_.same_as_fresh(k_);
   }
   /** Test hook: the cached winning hints of regions, if current, equal fresh
@@ -622,6 +675,9 @@ private:
    * stay in it) */
   litestl::util::Vector<uint32_t> touched_[kGroupCount];
   litestl::util::Vector<uint32_t> txn_touched_[kGroupCount];
+  /* T(f) of every live face (editor_tess.h): the one cache the grid, the
+   * face BVH, filtered validation and dcc read, flushed before them */
+  mutable EditTess<C> tess_;
   /* the face-box grid (editor_grid.h), kept like the index */
   mutable EditGrid<C> grid_;
   /* the face BVH (editor_bvh.h), kept like the grid */
@@ -663,6 +719,7 @@ private:
   {
     if (k_.version() != idx_stamp_) {
       idx_.invalidate();
+      tess_.invalidate();
       grid_.invalidate();
       bvh_.invalidate();
     }

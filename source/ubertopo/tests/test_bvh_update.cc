@@ -9,6 +9,9 @@
  *    check_invariants; the map equals one refilled from the treelets; the tree
  *    is current. Every few steps all queries against a fresh tree. Splits,
  *    merges, drops, additions, refits and compactions must all happen.
+ *    The bounds signal (W1c): TreeletUpdate::moved names exactly the
+ *    treelets whose box or liveness changed, and bounds_changed (also in
+ *    BvhUpdate) exactly a change of the whole box.
  *  - The same edits at 1 band and at the default: the same trees, byte for
  *    byte, after every update.
  *  - Copies of the tree and the complex taken before updates answer as a
@@ -34,6 +37,7 @@
 #include "support/locate_oracle.h"
 #include "support/splitmix64.h"
 #include "ubertopo/topo/face_bvh.h"
+#include "ubertopo/topo/tess_cache.h"
 #include "ubertopo/topo/regions.h"
 #include "ut_test.h"
 
@@ -47,7 +51,15 @@ using namespace ubertopo::test::bvh_edits;
 
 namespace {
 
-constexpr BvhUpdateOptions kNoFull{false, 2.0, 2.0}; /* never a full build: updates even of small complexes */
+constexpr BvhUpdateOptions kNoFull{false, 2.0}; /* never a full build: updates even of small complexes */
+
+/* The test's TessCache, brought up to @p k: no editor here, so refresh finds
+ * what changed (plan 2026-12-02-uv-generation W1c: update reads a cache) */
+template <geom::CoordType C> const TessCache<C> &fresh_tess(TessCache<C> &tc, const Complex<C> &k)
+{
+  tc.refresh(k);
+  return tc;
+}
 
 template <geom::CoordType C> using Blk = typename FaceBvh<C>::Block;
 
@@ -122,9 +134,56 @@ std::vector<uint32_t> faces_to_give(const Complex<C> &k, const FaceBvh<C> &b, co
   return f;
 }
 
+/* every treelet ID's box (empty if free) and the whole box: before and after
+ * an update, what moved */
+struct Boxes {
+  std::vector<spatial::Box> id;
+  spatial::Box all;
+};
+template <geom::CoordType C> Boxes boxes_of(const FaceBvh<C> &b)
+{
+  Boxes x;
+  const auto &tl = b.treelets();
+  for (uint32_t i = 0; i < tl.id_count(); i++) {
+    x.id.push_back(tl.entry(i).free() ? spatial::Box() : tl.entry(i).box);
+  }
+  x.all = tl.bounds();
+  return x;
+}
+bool same_box(const spatial::Box &a, const spatial::Box &b)
+{
+  if (a.empty() || b.empty()) {
+    return a.empty() == b.empty();
+  }
+  return std::memcmp(a.lo, b.lo, sizeof(a.lo)) == 0 && std::memcmp(a.hi, b.hi, sizeof(a.hi)) == 0;
+}
+/* 0 if @p u's moved and bounds_changed are exactly what changed from @p x0
+ * to @p x1; a full build isn't checked (it reports no treelets) */
+int check_moved(const Boxes &x0, const Boxes &x1, const BvhUpdate &u)
+{
+  if (u.refused) {
+    return 0;
+  }
+  int bad = u.bounds_changed != !same_box(x0.all, x1.all);
+  bad += u.treelets.bounds_changed != u.bounds_changed && !u.full;
+  if (u.full) {
+    return bad;
+  }
+  std::vector<uint32_t> want;
+  for (size_t i = 0; i < std::max(x0.id.size(), x1.id.size()); i++) {
+    const spatial::Box e;
+    if (!same_box(i < x0.id.size() ? x0.id[i] : e, i < x1.id.size() ? x1.id[i] : e)) {
+      want.push_back(uint32_t(i));
+    }
+  }
+  const auto &m = u.treelets.moved;
+  bad += want.size() != size_t(m.size()) || !std::equal(want.begin(), want.end(), m.begin());
+  return bad;
+}
+
 struct Stats {
   uint32_t updates = 0, unchanged = 0, splits = 0, merges = 0, dropped = 0, added = 0, refits = 0, compactions = 0,
-           bad = 0;
+           bad = 0, moved = 0, moved_bad = 0, bounds_changed = 0;
 };
 
 template <geom::CoordType C> Stats test_random(uint32_t size, int steps)
@@ -133,6 +192,7 @@ template <geom::CoordType C> Stats test_random(uint32_t size, int steps)
   Complex<C> &k = city.fx.k;
   FaceBvh<C> b;
   OwnerMap map;
+  TessCache<C> tc;
   b.build(k, size, map);
   SplitMix64 r(size * 7 + 1);
   Stats st;
@@ -140,8 +200,14 @@ template <geom::CoordType C> Stats test_random(uint32_t size, int steps)
   for (int s = 0; s < steps; s++) {
     random_edit<C>(city.ed, r, city.next_id);
     const std::vector<uint32_t> f = faces_to_give<C>(k, b, map, r);
-    const BvhUpdate u = b.update(k, std::span<const uint32_t>(f.data(), f.size()), map, kNoFull);
+    const Boxes x0 = boxes_of<C>(b);
+    const BvhUpdate u = b.update(k, fresh_tess(tc, k), std::span<const uint32_t>(f.data(), f.size()), map, kNoFull);
     bad += u.refused || u.full;
+    const int mb = check_moved(x0, boxes_of<C>(b), u);
+    st.moved_bad += mb;
+    st.moved += uint32_t(u.treelets.moved.size());
+    st.bounds_changed += u.bounds_changed;
+    bad += mb;
     st.updates++;
     st.unchanged += u.treelets.unchanged;
     st.splits += u.treelets.splits;
@@ -161,6 +227,8 @@ template <geom::CoordType C> Stats test_random(uint32_t size, int steps)
          "compactions; %u faces, %u treelets, %u buffers; %d broken, %d queries differ\n",
          size, st.updates, st.unchanged, st.splits, st.merges, st.dropped, st.added, st.refits, st.compactions,
          k.faces.live_count(), b.treelets().treelet_count(), b.treelets().buffer_count(), bad, qbad);
+  printf("  size %u: %u treelets moved, %u updates moved the bounds, %u signals wrong\n", size, st.moved,
+         st.bounds_changed, st.moved_bad);
   UT_CHECK(bad == 0 && qbad == 0);
   return st;
 }
@@ -171,6 +239,7 @@ template <geom::CoordType C> void test_bands()
   City<C> a(9, 8), c(9, 8);
   FaceBvh<C> ba, bc;
   OwnerMap ma, mc;
+  TessCache<C> tca, tcc;
   ba.build(a.fx.k, 8, ma);
   {
     litestl::task::ScopedBandCount one(1);
@@ -183,10 +252,10 @@ template <geom::CoordType C> void test_bands()
     random_edit<C>(c.ed, rc, c.next_id);
     const auto fa = faces_to_give<C>(a.fx.k, ba, ma, sa);
     const auto fc = faces_to_give<C>(c.fx.k, bc, mc, sc);
-    ba.update(a.fx.k, std::span<const uint32_t>(fa.data(), fa.size()), ma, kNoFull);
+    ba.update(a.fx.k, fresh_tess(tca, a.fx.k), std::span<const uint32_t>(fa.data(), fa.size()), ma, kNoFull);
     {
       litestl::task::ScopedBandCount one(1);
-      bc.update(c.fx.k, std::span<const uint32_t>(fc.data(), fc.size()), mc, kNoFull);
+      bc.update(c.fx.k, fresh_tess(tcc, c.fx.k), std::span<const uint32_t>(fc.data(), fc.size()), mc, kNoFull);
     }
     differ += !ba.same_as(bc);
   }
@@ -201,12 +270,13 @@ template <geom::CoordType C> void test_copies()
   Complex<C> &k = city.fx.k;
   FaceBvh<C> b;
   OwnerMap map;
+  TessCache<C> tc;
   b.build(k, 96, map);
   SplitMix64 r(21);
   for (int s = 0; s < 6; s++) {
     random_edit<C>(city.ed, r, city.next_id);
     const auto f = faces_to_give<C>(k, b, map, r);
-    b.update(k, std::span<const uint32_t>(f.data(), f.size()), map, kNoFull);
+    b.update(k, fresh_tess(tc, k), std::span<const uint32_t>(f.data(), f.size()), map, kNoFull);
   }
   const Complex<C> kc = k;
   const FaceBvh<C> copy = b;
@@ -225,7 +295,7 @@ template <geom::CoordType C> void test_copies()
   for (int s = 0; s < 60; s++) {
     random_edit<C>(city.ed, r, city.next_id);
     const auto f = faces_to_give<C>(k, b, map, r);
-    compactions += b.update(k, std::span<const uint32_t>(f.data(), f.size()), map, kNoFull).treelets.compacted;
+    compactions += b.update(k, fresh_tess(tc, k), std::span<const uint32_t>(f.data(), f.size()), map, kNoFull).treelets.compacted;
   }
   while (rounds.load() == 0) {
     std::this_thread::yield(); /* under load the worker may not have run yet (docs/debugging.md) */
@@ -250,6 +320,7 @@ template <geom::CoordType C> void test_empty()
   uint64_t next_id = 1;
   FaceBvh<C> b;
   OwnerMap map;
+  TessCache<C> tc;
   b.build(k, 4, map);
   UT_CHECK(b.empty() && oracle<C>(k, b, map) == 0);
   const auto add = [&](std::vector<uint32_t> &fs, const I3 &c) {
@@ -261,12 +332,12 @@ template <geom::CoordType C> void test_empty()
   for (int i = 0; i < 3; i++) {
     add(near, {10 * i, 0, 0});
   }
-  const BvhUpdate u = b.update(k, std::span<const uint32_t>(near.data(), near.size()), map, kNoFull);
+  const BvhUpdate u = b.update(k, fresh_tess(tc, k), std::span<const uint32_t>(near.data(), near.size()), map, kNoFull);
   UT_CHECK(!u.full && u.treelets.added == 1 && b.treelets().treelet_count() == 1 && oracle<C>(k, b, map) == 0);
   for (int i = 0; i < 3; i++) {
     add(far, {5000 + 10 * i, 0, 0});
   }
-  const BvhUpdate v = b.update(k, std::span<const uint32_t>(far.data(), far.size()), map, kNoFull);
+  const BvhUpdate v = b.update(k, fresh_tess(tc, k), std::span<const uint32_t>(far.data(), far.size()), map, kNoFull);
   UT_CHECK(v.treelets.splits == 1 && b.treelets().treelet_count() == 2 && oracle<C>(k, b, map) == 0);
   OwnerMap::Ids ids;
   map.get(far[0], ids);
@@ -274,13 +345,13 @@ template <geom::CoordType C> void test_empty()
   for (const uint32_t f : far) {
     EXPECT_EDIT(ed, ed.kill_face(FaceRef(f)), EditCode::Ok);
   }
-  const BvhUpdate w = b.update(k, std::span<const uint32_t>(far.data(), far.size()), map, kNoFull);
+  const BvhUpdate w = b.update(k, fresh_tess(tc, k), std::span<const uint32_t>(far.data(), far.size()), map, kNoFull);
   UT_CHECK(w.treelets.dropped == 1 && b.treelets().treelet_count() == 1 && b.treelets().entry(far_id).free() &&
            oracle<C>(k, b, map) == 0);
   for (int i = 0; i < 2; i++) {
     add(more, {10 * i, 20, 0});
   }
-  const BvhUpdate x = b.update(k, std::span<const uint32_t>(more.data(), more.size()), map, kNoFull);
+  const BvhUpdate x = b.update(k, fresh_tess(tc, k), std::span<const uint32_t>(more.data(), more.size()), map, kNoFull);
   UT_CHECK(x.treelets.splits == 1 && b.treelets().treelet_count() == 2 && b.treelets().id_count() == 2 &&
            !b.treelets().entry(far_id).free() && oracle<C>(k, b, map) == 0);
 }
@@ -292,47 +363,49 @@ template <geom::CoordType C> void test_cases()
   Editor<C> &ed = city.ed;
   FaceBvh<C> b;
   OwnerMap map;
+  TessCache<C> tc;
   /* never built, then a map of another generation */
   {
     const uint32_t f[1] = {0};
-    UT_CHECK(b.update(k, f, map).refused);
+    UT_CHECK(b.update(k, fresh_tess(tc, k), f, map).refused);
     b.build(k, 8, map);
     const OwnerMap old = map;
     EXPECT_EDIT(ed, ed.kill_face(FaceRef(0)), EditCode::Ok);
-    UT_CHECK(!b.update(k, f, map, kNoFull).refused);
+    UT_CHECK(!b.update(k, fresh_tess(tc, k), f, map, kNoFull).refused);
     OwnerMap stale = old;
-    UT_CHECK(b.update(k, f, stale, kNoFull).refused && oracle<C>(k, b, map) == 0);
+    UT_CHECK(b.update(k, fresh_tess(tc, k), f, stale, kNoFull).refused && oracle<C>(k, b, map) == 0);
   }
   /* global, and over the threshold: full builds that refill the map */
   {
     const uint32_t f[1] = {1};
     BvhUpdateOptions g;
     g.global = true;
-    UT_CHECK(b.update(k, f, map, g).full && oracle<C>(k, b, map) == 0);
+    UT_CHECK(b.update(k, fresh_tess(tc, k), f, map, g).full && oracle<C>(k, b, map) == 0);
     /* a quarter of the faces given, none changed: under the threshold,
      * which counts changed faces */
     std::vector<uint32_t> many, all;
     for (uint32_t i = 0; i < k.faces.capacity(); i++) {
       (i < k.faces.capacity() / 4 ? many : all).push_back(i);
     }
-    const BvhUpdate u = b.update(k, std::span<const uint32_t>(many.data(), many.size()), map);
+    const BvhUpdate u = b.update(k, fresh_tess(tc, k), std::span<const uint32_t>(many.data(), many.size()), map);
     UT_CHECK(!u.full && u.treelets.rebuilt == 0 && u.treelets.unchanged > 0 && oracle<C>(k, b, map) == 0);
-    /* on copies, so the cases below keep their layout: over half given, a
-     * build at once; changed faces over the threshold (here any), a build
-     * after T(f) */
+    /* on copies, so the cases below keep their layout: every face given,
+     * none changed, is no build (W1c dropped given_above: T(f) comes from
+     * the cache); changed faces over the threshold (here any), a build */
     FaceBvh<C> b2 = b;
     OwnerMap m2 = map;
     all.insert(all.end(), many.begin(), many.end());
-    UT_CHECK(b2.update(k, std::span<const uint32_t>(all.data(), all.size()), m2).full && oracle<C>(k, b2, m2) == 0);
+    const BvhUpdate u2 = b2.update(k, fresh_tess(tc, k), std::span<const uint32_t>(all.data(), all.size()), m2);
+    UT_CHECK(!u2.full && u2.treelets.rebuilt == 0 && oracle<C>(k, b2, m2) == 0);
     BvhUpdateOptions z;
     z.full_above = 0;
     FaceBvh<C> b3 = b;
     OwnerMap m3 = map;
-    UT_CHECK(!b3.update(k, std::span<const uint32_t>(many.data(), many.size()), m3, z).full && oracle<C>(k, b3, m3) == 0);
+    UT_CHECK(!b3.update(k, fresh_tess(tc, k), std::span<const uint32_t>(many.data(), many.size()), m3, z).full && oracle<C>(k, b3, m3) == 0);
     const FaceRef t = add_triangle<C>(ed, {800, 40, 0}, city.next_id);
     const uint32_t one[1] = {t.i};
-    UT_CHECK(!t.is_none() && b3.update(k, one, m3, z).full && oracle<C>(k, b3, m3) == 0);
-    UT_CHECK(!b.update(k, one, map).full && oracle<C>(k, b, map) == 0);
+    UT_CHECK(!t.is_none() && b3.update(k, fresh_tess(tc, k), one, m3, z).full && oracle<C>(k, b3, m3) == 0);
+    UT_CHECK(!b.update(k, fresh_tess(tc, k), one, map).full && oracle<C>(k, b, map) == 0);
   }
   /* a lone vertex moved: no face changes, the tree is current again */
   {
@@ -341,7 +414,7 @@ template <geom::CoordType C> void test_cases()
     EXPECT_EDIT(ed, ed.set_position(v, test::pt<C>({998, 999, 999})), EditCode::Ok);
     UT_CHECK(!b.current(k) && changed_faces<C>(k, b, map).empty());
     const uint32_t f[2] = {2, 3};
-    const BvhUpdate u = b.update(k, f, map, kNoFull);
+    const BvhUpdate u = b.update(k, fresh_tess(tc, k), f, map, kNoFull);
     UT_CHECK(u.treelets.unchanged == 2 && u.treelets.rebuilt == 0 && b.current(k) && oracle<C>(k, b, map) == 0);
   }
   /* a quad that loses T(f) when a corner crosses over, and regains it */
@@ -360,13 +433,13 @@ template <geom::CoordType C> void test_cases()
     EXPECT_EDIT(ed, ed.make_face(v, sizes, test::pid(city.next_id++), 0, ident::kNoId, ident::kNoId, &q), EditCode::Ok);
     UT_CHECK(ed.commit() == EditCode::Ok);
     const uint32_t f[1] = {q.i};
-    b.update(k, f, map, kNoFull);
+    b.update(k, fresh_tess(tc, k), f, map, kNoFull);
     const uint32_t bad0 = b.bad_faces();
     EXPECT_EDIT(ed, ed.set_position(v[2], test::pt<C>({496, 8, 0})), EditCode::Ok); /* a bow tie */
-    b.update(k, f, map, kNoFull);
+    b.update(k, fresh_tess(tc, k), f, map, kNoFull);
     UT_CHECK(b.bad_faces() == bad0 + 1 && oracle<C>(k, b, map) == 0);
     EXPECT_EDIT(ed, ed.set_position(v[2], test::pt<C>({508, 8, 0})), EditCode::Ok);
-    b.update(k, f, map, kNoFull);
+    b.update(k, fresh_tess(tc, k), f, map, kNoFull);
     UT_CHECK(b.bad_faces() == bad0 && oracle<C>(k, b, map) == 0);
     /* moved far: it leaves its treelet */
     OwnerMap::Ids before, after;
@@ -374,7 +447,7 @@ template <geom::CoordType C> void test_cases()
     for (int i = 0; i < 4; i++) {
       EXPECT_EDIT(ed, ed.set_position(v[i], test::pt<C>({at[i][0] - 2000, at[i][1] + 3000, at[i][2]})), EditCode::Ok);
     }
-    b.update(k, f, map, kNoFull);
+    b.update(k, fresh_tess(tc, k), f, map, kNoFull);
     map.get(q.i, after);
     UT_CHECK(after.size() == 1 && before.size() == 1 && after[0] != before[0] && oracle<C>(k, b, map) == 0);
   }
@@ -400,7 +473,7 @@ template <geom::CoordType C> void test_cases()
         EXPECT_EDIT(ed, ed.set_position(VertRef(v), test::pt<C>(g)), EditCode::Ok);
       }
       const auto fs = changed_faces<C>(k, b, map);
-      b.update(k, std::span<const uint32_t>(fs.data(), fs.size()), map, kNoFull);
+      b.update(k, fresh_tess(tc, k), std::span<const uint32_t>(fs.data(), fs.size()), map, kNoFull);
     }
     const double r1 = b.treelets().quality();
     printf("  quality: %.2f at build, %.2f after scrambling; degraded %d\n", r0, r1, int(b.degraded()));
@@ -420,6 +493,8 @@ int main()
   UT_CHECK(a.unchanged + b.unchanged + c.unchanged > 0 && a.splits + b.splits + c.splits > 0);
   UT_CHECK(a.refits + b.refits + c.refits > 0 && a.compactions + b.compactions + c.compactions > 0);
   UT_CHECK(a.merges + c.merges > 0 && a.dropped + c.dropped > 0);
+  UT_CHECK(a.moved + b.moved + c.moved > 0 && a.bounds_changed + b.bounds_changed + c.bounds_changed > 0);
+  UT_CHECK(a.bounds_changed + b.bounds_changed + c.bounds_changed < a.updates + b.updates + c.updates);
   test_bands<double>();
   test_copies<double>();
   test_empty<double>();

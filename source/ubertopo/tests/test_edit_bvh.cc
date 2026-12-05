@@ -14,6 +14,10 @@
  *    compact, one for its undo and one for its redo; one after a write from outside the
  *    editor, and one after an outside write of the skeleton tolerance.
  *  - A sensor moved gives update no face.
+ *  - One cache (W1c): an attribute-only edit and its undo make no entry of
+ *    the editor's TessCache again and rebuild no treelet; a vertex move
+ *    makes exactly its faces again, and the BVH follows those rows only.
+ *    The random runs check the cache against a fresh build too.
  *  - Copies from face_bvh(), with copies of the complex, answer as fresh
  *    trees of the copies after many more edits, and while another thread
  *    queries one the editor keeps editing.
@@ -24,6 +28,7 @@
  *    tree says degraded() and the caller's rebuild_face_bvh() clears it. */
 
 #include <atomic>
+#include <cstring>
 #include <thread>
 #include <vector>
 
@@ -60,6 +65,7 @@ int random_run(Editor<C> &ed, uint64_t &next_id, uint64_t seed, int steps, int p
     kinds[random_edit<C>(ed, r, next_id)]++;
     if (s % per_flush == per_flush - 1) {
       bad += !ed.face_bvh_consistent();
+      bad += !ed.tess_consistent();
       if (s % (6 * per_flush) == 6 * per_flush - 1) {
         *qbad += queries_against_fresh<C>(k, ed.face_bvh(), uint64_t(s), 30);
       }
@@ -189,6 +195,48 @@ template <geom::CoordType C> void test_sensor()
   UT_CHECK(!ed.face_bvh().treelets().empty() && ed.face_bvh_consistent() && ed.face_bvh_builds() == 1);
 }
 
+/* an attribute T(f) doesn't read: no entry made again, no treelet rebuilt */
+template <geom::CoordType C> void test_attribute()
+{
+  City<C> city(29, 6);
+  Editor<C> &ed = city.ed;
+  Complex<C> &k = city.fx.k;
+  ed.face_bvh();
+  const uint32_t tb = ed.tess_builds(), bb = ed.face_bvh_builds();
+  const uint64_t gen = ed.tess().generation(), bv = ed.face_bvh_bounds_version();
+  const int ci = k.faces.group().index_of("tag");
+  UT_CHECK(ci >= 0);
+  const int32_t v = 7;
+  uint8_t bytes[sizeof(v)];
+  std::memcpy(bytes, &v, sizeof(v));
+  for (const bool undo : {false, true}) {
+    if (undo) {
+      EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+    }
+    else {
+      EXPECT_EDIT(ed, ed.set_attr(Grp::Faces, 2, uint32_t(ci), bytes), EditCode::Ok);
+    }
+    ed.face_bvh();
+    UT_CHECK(ed.tess_last_update().changed.size() == 0 && !ed.tess_last_update().full);
+    UT_CHECK(ed.tess().generation() == gen && ed.face_bvh_last_faces() == 0);
+    UT_CHECK(ed.face_bvh_last_update().treelets.rebuilt == 0 && ed.face_bvh_bounds_version() == bv);
+    UT_CHECK(ed.tess_builds() == tb && ed.face_bvh_builds() == bb && ed.face_bvh_consistent());
+  }
+  /* a lone triangle's vertex moved: that face only, in the cache and in the
+   * tree (a building's vertex would bend its walls) */
+  const FaceRef tri = add_triangle<C>(ed, {600, 600, 50}, city.next_id);
+  UT_CHECK(!tri.is_none());
+  ed.face_bvh();
+  const VertRef at(face_verts<C>(k, tri)[0]);
+  I3 g = grid_of<C>(k.pos(at));
+  g[2] += 1;
+  EXPECT_EDIT(ed, ed.set_position(at, test::pt<C>(g)), EditCode::Ok);
+  ed.face_bvh();
+  const size_t n = ed.tess_last_update().changed.size();
+  UT_CHECK(n == 1 && ed.tess_last_update().changed[0] == tri.i && ed.face_bvh_last_faces() == n && ed.face_bvh_last_update().treelets.rebuilt > 0);
+  UT_CHECK(ed.tess_builds() == tb && ed.face_bvh_builds() == bb && ed.face_bvh_consistent() && ed.tess_consistent());
+}
+
 template <geom::CoordType C> void test_copies()
 {
   City<C> city(17, 8);
@@ -241,14 +289,15 @@ template <geom::CoordType C> void test_global()
 {
   City<C> city(23, 4);
   const Complex<C> &k = city.fx.k;
+  EditTess<C> t; /* the marks are the cache's (W1c) */
   EditBvh<C> b;
-  b.flush(k, true);
-  b.mark(Grp::Global, 0);
-  b.flush(k, true);
-  UT_CHECK(b.builds() == 2 && b.same_as_fresh(k));
-  b.mark(Grp::Shells, 0); /* maps to no face */
-  b.flush(k, true);
-  UT_CHECK(b.builds() == 2 && b.last_faces() == 0 && b.same_as_fresh(k));
+  b.flush(k, t, true);
+  t.mark(Grp::Global, 0);
+  b.flush(k, t, true);
+  UT_CHECK(b.builds() == 2 && t.builds() == 2 && b.same_as_fresh(k));
+  t.mark(Grp::Shells, 0); /* maps to no face */
+  b.flush(k, t, true);
+  UT_CHECK(b.builds() == 2 && t.builds() == 2 && b.last_faces() == 0 && b.same_as_fresh(k));
 }
 
 template <geom::CoordType C> void test_quality(bool rebuild)
@@ -303,6 +352,8 @@ int main()
   test_builds<double>();
   test_builds<geom::Lattice>();
   test_sensor<double>();
+  test_attribute<double>();
+  test_attribute<geom::Lattice>();
   test_copies<double>();
   test_global<double>();
   test_quality<double>(true);

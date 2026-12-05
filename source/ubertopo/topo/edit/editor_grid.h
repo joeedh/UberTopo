@@ -13,7 +13,9 @@
  *    validation) and kept from then on; compact barriers and stale-stamp
  *    checks rebuild it eagerly when it exists (C13). rebuild_regions leaves
  *    it alone: it holds geometry only, which build_regions doesn't write
- *    (plan 2026-11-22 §2.3), so its cell size is re-tuned only by those. */
+ *    (plan 2026-11-22 §2.3), so its cell size is re-tuned only by those.
+ *  - Face boxes and large faces' triangles come from the editor's EditTess
+ *    (plan 2026-12-02-uv-generation W1c), flushed first. */
 
 #include <algorithm>
 #include <cstdint>
@@ -22,6 +24,7 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/edit/edit_types.h"
+#include "ubertopo/topo/edit/editor_tess.h"
 #include "ubertopo/topo/edit/rows_to_faces.h"
 #include "ubertopo/topo/face_grid.h"
 
@@ -45,19 +48,20 @@ public:
     }
   }
   /** Rebuilds now if the grid is in use (barriers, stale stamps). */
-  void rebuild_if_used(const Complex<C> &k)
+  void rebuild_if_used(const Complex<C> &k, EditTess<C> &tess)
   {
     if (grid_.valid()) {
       dirty_.clear();
-      grid_.build(k);
+      grid_.build(k, tess.flush(k));
     }
   }
-  /** Brings the grid up to date (builds it on first use). */
-  void flush(const Complex<C> &k)
+  /** Brings the grid up to date (builds it on first use), after @p tess. */
+  void flush(const Complex<C> &k, EditTess<C> &tess)
   {
+    const TessCache<C> &tc = tess.flush(k);
     if (!grid_.valid()) {
       dirty_.clear();
-      grid_.build(k);
+      grid_.build(k, tc);
       return;
     }
     if (dirty_.empty()) {
@@ -67,7 +71,7 @@ public:
     rows_to_faces(k, dirty_, faces, wires);
     dirty_.clear();
     for (uint32_t f : faces) {
-      grid_.update_face(k, f);
+      grid_.update_face(k, tc, f);
     }
     for (uint32_t e : wires) {
       grid_.update_wire(k, e);

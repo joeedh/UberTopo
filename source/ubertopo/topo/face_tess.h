@@ -4,8 +4,9 @@
  *
  * This is the only place that makes T(f), for planar and projected faces
  * alike. Radial order and the geometry of projected faces depend on it, so
- * topo owns it. Others may keep copies (FrozenCaches, FaceGrid), but don't
- * make their own.
+ * topo owns it. Others don't make their own: in an editor they read its
+ * TessCache (tess_cache.h, EditTess), the one copy (plan
+ * 2026-12-02-uv-generation OI-UV-5, W1c).
  *
  * T(f) triangulates the face's refined skeleton (face_skeleton.h), so it is
  * a piecewise linear surface with the same boundary as its neighbours'. It

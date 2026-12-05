@@ -18,11 +18,18 @@
 #include "ubertopo/topo/radial.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/side_winding.h"
+#include "ubertopo/topo/tess_cache.h"
 #include "ubertopo/topo/validate.h"
 
 namespace ubertopo::topo::vdetail {
 
 namespace util = litestl::util;
+
+/** The filter's TessCache (ValidateFilter::tess), or null. */
+template <geom::CoordType C> const TessCache<C> *filter_tess(const ValidateFilter *flt)
+{
+  return flt ? static_cast<const TessCache<C> *>(flt->tess) : nullptr;
+}
 
 /** The axis for 2D tests on a face's points that don't read its T(f): the
  * stored axis of a projected face, else the dominant Newell axis. (T(f) has
@@ -47,23 +54,22 @@ void add_region_sides(const Complex<C> &k, RegionRef r, Skeleton<C> &sk, FaceTes
 }
 
 /** Windings about region 0's sides, from the faces along one short segment
- * through a grid, which must be up to date (validate_grid.cc). For many
- * points: it keeps T(f) of the faces with curved edges, which is slow to make
- * (many points) and, for large faces, isn't in the grid's records. */
+ * through a grid, which must be up to date (validate_grid.cc). T(f) is read
+ * from @p tess, a current TessCache (the grid's large faces' triangles by
+ * index); without one, a private cache is built on first use. */
 template <geom::CoordType C> class Region0Winding {
 public:
-  Region0Winding(const Complex<C> &k, Skeleton<C> &sk, const FaceGrid &grid) : k_(k), sk_(sk), grid_(grid)
+  Region0Winding(const Complex<C> &k, const FaceGrid &grid, const TessCache<C> *tess) : k_(k), grid_(grid), tess_(tess)
   {
   }
   WindingResult winding(const geom::Point<C> &p);
 
 private:
   const Complex<C> &k_;
-  Skeleton<C> &sk_;
   const FaceGrid &grid_;
+  const TessCache<C> *tess_;
+  TessCache<C> own_;
   SideWinding<C> about_;
-  FaceTess<C> tess_;
-  std::unordered_map<uint32_t, FaceTess<C>> curved_;
 };
 extern template class Region0Winding<double>;
 extern template class Region0Winding<float>;
@@ -142,23 +148,52 @@ bool bad_contact(const Skeleton<C> &sk,
 /** Loop checks of face @p f (with @p checks: simple, disjoint, holes inside
  * the outer loop) and its T(f) (face_tess.h) as skeleton-id triples (vertex
  * indices when the face has no curved edge). False if the face fails a check
- * or doesn't triangulate. */
+ * or doesn't triangulate. With @p tess (a current TessCache), T(f) is read
+ * from its entry and only the loops are gathered here (plan
+ * 2026-12-02-uv-generation W1c); its corners map to @p sk's ids in order. */
 template <geom::CoordType C>
 bool face_checks_and_tris(const Complex<C> &k,
                           uint32_t f,
                           bool checks,
                           ValidationReport &rep,
                           util::Vector<std::array<uint32_t, 3>> &tris,
-                          Skeleton<C> &sk)
+                          Skeleton<C> &sk,
+                          const TessCache<C> *tess = nullptr)
 {
   using ident::ElemKind;
   using VC = ValidateCode;
   tris.clear();
-  FaceTess<C> tess;
-  const bool ok = tess.build(k, FaceRef(f), sk) == TessStatus::Ok;
-  const FacePoints<C> &fp = tess.points();
+  FaceTess<C> own;
+  FacePoints<C> gathered;
+  const FacePoints<C> *fpp = nullptr;
+  bool ok = false;
+  int axis = -1;
+  TessFace<C> e;
+  if (tess) {
+    e = tess->face(f);
+    if (e.status != TessFaceStatus::Unbuilt) {
+      /* T(f)'s corners in this pass's ids (FaceTess::build without the CDT) */
+      const bool walked = gathered.gather_all(k, FaceRef(f), sk);
+      if (gathered.pts.size() == e.pts.size()) {
+        fpp = &gathered;
+        ok = e.status != TessFaceStatus::NoTess;
+        if (walked) {
+          axis = k.face_proj_axis(FaceRef(f));
+          if (axis < 0) {
+            axis = planar_tess_axis<C>(gathered.view());
+          }
+        }
+      }
+    }
+  }
+  if (!fpp) {
+    /* no cache, or an entry that isn't this face's (no editor path) */
+    ok = own.build(k, FaceRef(f), sk) == TessStatus::Ok;
+    fpp = &own.points();
+    axis = own.axis();
+  }
+  const FacePoints<C> &fp = *fpp;
   const auto v = fp.view();
-  const int axis = tess.axis();
   if (checks && axis >= 0) {
     const uint32_t outer = geom::outer_loop_proj<C>(v, axis);
     /* a segment with a flattening point at either end belongs to a curved
@@ -207,8 +242,9 @@ bool face_checks_and_tris(const Complex<C> &k,
     }
     return false;
   }
-  for (const geom::Triangle &x : tess.triangles()) {
-    tris.append(tess.ids(x));
+  const std::span<const geom::Triangle> ts = fpp == &gathered ? e.tris : own.triangles();
+  for (const geom::Triangle &x : ts) {
+    tris.append({fp.ids[x[0]], fp.ids[x[1]], fp.ids[x[2]]});
   }
   return true;
 }

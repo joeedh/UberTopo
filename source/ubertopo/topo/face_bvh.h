@@ -12,6 +12,10 @@
  * other label is stored: region indices change with every rebuild, so a
  * query reads them from the complex when it reports.
  *
+ * Where T(f) comes from: a current TessCache (tess_cache.h); in an editor,
+ * the editor's EditTess (plan 2026-12-02-uv-generation W1c). FaceBvh makes
+ * no T(f) of its own; build(k) without a cache builds a private one.
+ *
  * Staleness: the tree keeps the version stamp of every column T(f) reads
  * (tess_stamps, face_tess.h), and is current while all are equal
  * (current()). Not their maximum: undoing a barrier puts old columns back,
@@ -21,12 +25,18 @@
  * vertex makes the tree stale. Region rebuilds don't.
  *
  * Updates (plan 2026-11-26-bvh-stage-b W11a): update() takes the face rows
- * that may have changed and rebuilds only the treelets they touch; the caller
- * keeps an OwnerMap (face -> treelets) alongside. The caller must name every
- * face whose T(f) may have changed: update() retakes the stamps, so a face
- * left out stays as it was in a tree that says it is current. Copies share their arrays, and any number of
- * threads may query one. current() reads version stamps, which are computed
- * lazily into mutable fields: call it on one thread, once per batch. */
+ * whose cache entries may have changed and rebuilds only the treelets they
+ * touch; the caller keeps an OwnerMap (face -> treelets) alongside. The
+ * caller must name every face whose entry changed since the tree last read
+ * the cache (TessCache::changed_since gives them): update() retakes the
+ * stamps, so a face left out stays as it was in a tree that says it is
+ * current. Copies share their arrays, and any number of threads may query
+ * one. current() reads version stamps, which are computed lazily into
+ * mutable fields: call it on one thread, once per batch.
+ *
+ * For coredcc (DEC-020's adapter rules) one FaceBvh is one tree: bounds()
+ * is its box (empty: lo above hi), and an update says whether that box
+ * changed (BvhUpdate::bounds_changed). */
 
 #include <array>
 #include <cmath>
@@ -40,6 +50,7 @@
 #include "ubertopo/spatial/treelets.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/face_tess.h"
+#include "ubertopo/topo/tess_cache.h"
 
 namespace ubertopo::topo {
 
@@ -51,17 +62,18 @@ struct BvhUpdateOptions {
   /** Every face may have changed (a `.g.skeleton_tol` write): build. */
   bool global = false;
   /** More changed faces than this fraction of the live ones (counted once
-   * T(f) shows which changed): build. */
+   * their blocks show which changed): build. There is no threshold on the
+   * faces given (given_above, removed in W1c): their T(f) comes from the
+   * cache, so their blocks cost little next to a build. */
   double full_above = 0.125;
-  /** More faces given than this fraction of the live ones: build at once,
-   * before making their T(f), which would cost as much as the build. */
-  double given_above = 0.5;
 };
 
 /** What FaceBvh::update did. */
 struct BvhUpdate {
-  bool refused = false; /* never built, or the map is of another generation */
+  bool refused = false; /* never built, the map of another generation, or the cache not current */
   bool full = false;    /* a full build, which refilled the map */
+  /** bounds() changed: coredcc refits this tree (W1c). */
+  bool bounds_changed = false;
   spatial::TreeletUpdate treelets;
 };
 
@@ -72,21 +84,24 @@ public:
 
   using Layout = spatial::Treelets<Block>;
 
-  /** Builds over every live face of @p k (in parallel; the result doesn't
-   * depend on the number of threads), in treelets of at most
-   * @p treelet_blocks blocks. */
-  void build(const Complex<C> &k, uint32_t treelet_blocks = Layout::kDefaultBlocks);
+  /** Builds over every live face of @p k from @p tess, in treelets of at
+   * most @p treelet_blocks blocks. @p tess should be current
+   * (TessCache::current); if it isn't, a private cache is built. In
+   * parallel; the result doesn't depend on the number of threads. */
+  void build(const Complex<C> &k, const TessCache<C> &tess, uint32_t treelet_blocks = Layout::kDefaultBlocks);
   /** The same, and fills @p map (face rows -> treelets) for update(). */
+  void build(const Complex<C> &k, const TessCache<C> &tess, uint32_t treelet_blocks, spatial::OwnerMap &map);
+  /** Without a cache: builds a private one first (tests, same_as_fresh). */
+  void build(const Complex<C> &k, uint32_t treelet_blocks = Layout::kDefaultBlocks);
   void build(const Complex<C> &k, uint32_t treelet_blocks, spatial::OwnerMap &map);
   /** Rebuilds the blocks of the face rows @p faces (any order, repeats
-   * allowed; rows dead or beyond the faces' capacity lose their blocks) and
-   * only the treelets they touch (spatial::Treelets::update), then retakes
-   * the stamps. A full build instead, which refills @p map, when @p opt says
-   * so. The changed faces' edges are flattened on this thread, then T(f) is
-   * built in parallel; the result doesn't depend on the band count. Refused
-   * if the tree was never built or @p map is of another generation. */
-  BvhUpdate update(const Complex<C> &k, std::span<const uint32_t> faces, spatial::OwnerMap &map,
-                   const BvhUpdateOptions &opt = {});
+   * allowed; rows without an entry in @p tess lose their blocks) from
+   * @p tess, and only the treelets they touch (spatial::Treelets::update),
+   * then retakes the stamps. A full build instead, which refills @p map,
+   * when @p opt says so. Refused if the tree was never built, @p map is of
+   * another generation or @p tess isn't current. */
+  BvhUpdate update(const Complex<C> &k, const TessCache<C> &tess, std::span<const uint32_t> faces,
+                   spatial::OwnerMap &map, const BvhUpdateOptions &opt = {});
   /** The treelets' quality has degraded since the last full build
    * (spatial::Treelets::degraded); the caller decides whether to build. */
   bool degraded() const
@@ -131,6 +146,13 @@ public:
   {
     return point_of(tl_.bounds().hi);
   }
+  /** The same box in block units (to_double; raw values for Lattice), empty
+   * (lo above hi) if there are no blocks: what coredcc reads as this tree's
+   * bounds. */
+  const spatial::Box &bounds() const
+  {
+    return tl_.bounds();
+  }
   /** Faces without T(f), each a bad block. */
   uint32_t bad_faces() const
   {
@@ -153,6 +175,19 @@ public:
   }
   /** Same tree and blocks, byte for byte. */
   bool same_as(const FaceBvh &o) const;
+
+  /* ---- from blocks: for a test oracle that makes T(f) its own way ---- */
+
+  /** Appends face @p f's blocks, from its corners @p pts and T(f) @p tris
+   * (corner indices), to @p out: the triangles paired greedily in their
+   * order, each with the first later unpaired one across one of its edges.
+   * Without T(f) (@p ok false), one bad block: the box of @p pts. */
+  static void append_blocks(uint32_t f, std::span<const geom::Point<C>> pts, std::span<const geom::Triangle> tris,
+                            bool ok, litestl::util::Vector<Block> &out);
+  /** Builds over @p blocks (every live face's, in face order), @p bad of
+   * them bad faces, and takes @p k's stamps: what build() does once it has
+   * the blocks. */
+  void build_from_blocks(const Complex<C> &k, std::span<const Block> blocks, uint32_t bad, uint32_t treelet_blocks);
 
 private:
   /* the bounds are exact values of block points */

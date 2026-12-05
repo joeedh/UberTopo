@@ -167,6 +167,12 @@ struct ValidateFilter {
   const FaceGrid *grid = nullptr;
   /** The editor's ID index (else the combinatorial layer runs in full). */
   const IdOracle *ids = nullptr;
+  /** The editor's TessCache<C> (EditTess), current: T(f) is read from it,
+   * not made again (plan 2026-12-02-uv-generation W1c), and a grid's large
+   * faces' triangles are read from it by index. Untyped, as the filter is
+   * coordinate-independent; vdetail::filter_tess<C> reads it. Null: a
+   * filtered pass with a grid builds a private cache. */
+  const void *tess = nullptr;
 
   static bool has(const litestl::util::Vector<uint32_t> &v, uint32_t i)
   {

@@ -1,29 +1,28 @@
 #pragma once
 
 /* The editor's face BVH (plan 2026-11-26-bvh-stage-b W11b, §3.3): a FaceBvh
- * kept in step with the complex by the rows the editor marks, like EditGrid.
+ * kept in step with the editor's TessCache (EditTess, editor_tess.h; plan
+ * 2026-12-02-uv-generation W1c).
  *
- *  - touch(), alloc() and restore() mark the rows they write, put back or
- *    drop. A flush maps them to faces (rows_to_faces.h): a face row that is
- *    dead or beyond the faces' capacity, an append undone or rolled back,
- *    stays in the list, so its blocks go. FaceBvh::update then drops the
- *    faces whose blocks didn't change, rebuilds the rest and restamps. A
- *    vertex with no edges (a sensor) maps to no face: its flush only
- *    restamps. A Global mark builds in full.
- *  - Marks wait for the next flush. Past a threshold, which doubles, they
- *    are sorted and made unique, so many writes between flushes hold at
- *    most twice the rows they touched.
+ *  - It keeps no marks and makes no T(f). A flush flushes EditTess first,
+ *    then asks its cache what changed since the generation the tree last
+ *    read (TessCache::changed_since) and gives FaceBvh::update exactly those
+ *    rows: an attribute write, which changes no entry, costs nothing. A row
+ *    without an entry (a dead face, an append undone or rolled back) loses
+ *    its blocks. "All" (a Global mark, a barrier that rebuilt the cache, a
+ *    drop) builds in full.
+ *  - With no changed rows but a stale tree (a lone vertex moved: pos is a
+ *    whole column) the update only restamps.
  *  - Built on first use and kept from then on. Where the grid rebuilds
  *    (rebuild_if_used: compact, its undo, a barrier's failed rollback) it
  *    rebuilds too; a write from outside the editor invalidates both
- *    (Editor::check_index_stamp). rebuild_regions writes no column the tree
- *    reads and marks no row, so it costs nothing here.
+ *    (Editor::check_index_stamp).
  *  - The OwnerMap (face rows -> treelets) lives here, not in the tree, and
  *    isn't copied with it: Editor::face_bvh() hands out copies of the tree,
  *    which later flushes never change.
- *  - A flush with nothing marked whose tree is stale builds in full and
- *    counts it (stale_rebuilds()): the marks and the stamp check should make
- *    that impossible, so the tests require none.
+ *  - bounds_version() moves whenever a build or update changes the tree's
+ *    bounds: coredcc's per-tree "bounds changed" signal, for a reader that
+ *    keeps the version it last saw.
  *  - Quality: with rebuild_degraded a flush that leaves the tree degraded()
  *    builds it in full, and counts it (quality_rebuilds()), so the pause is
  *    visible. */
@@ -37,7 +36,7 @@
 #include "ubertopo/spatial/treelets.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/edit/edit_types.h"
-#include "ubertopo/topo/edit/rows_to_faces.h"
+#include "ubertopo/topo/edit/editor_tess.h"
 #include "ubertopo/topo/face_bvh.h"
 
 namespace ubertopo::topo {
@@ -51,76 +50,56 @@ public:
   void invalidate()
   {
     valid_ = false;
-    dirty_.clear();
     bvh_ = FaceBvh<C>();
     map_.clear();
   }
-  void mark(Grp g, uint32_t row)
+  /** Rebuilds now if the tree is in use (barriers): after @p tess. */
+  void rebuild_if_used(const Complex<C> &k, EditTess<C> &tess)
   {
     if (valid_) {
-      dirty_.push_back({uint8_t(g), row});
-      if (dirty_.size() >= squeeze_at_) {
-        /* many writes between flushes: keep each row once, so the marks
-         * stay within the rows touched */
-        std::sort(dirty_.begin(), dirty_.end());
-        dirty_.erase(std::unique(dirty_.begin(), dirty_.end()), dirty_.end());
-        squeeze_at_ = std::max<size_t>(kSqueezeMin, 2 * dirty_.size());
-      }
+      build(k, tess);
     }
   }
-  /** Test hook: the marks waiting for a flush. */
-  size_t marks() const
+  /** Builds in full, from @p tess (flushed first). */
+  void build(const Complex<C> &k, EditTess<C> &tess)
   {
-    return dirty_.size();
+    build_from(k, tess.flush(k));
   }
-  /** Rebuilds now if the tree is in use (barriers). */
-  void rebuild_if_used(const Complex<C> &k)
+  /** Brings the tree up to date (builds it on first use), after @p tess. */
+  void flush(const Complex<C> &k, EditTess<C> &tess, bool rebuild_degraded)
   {
-    if (valid_) {
-      build(k);
-    }
-  }
-  /** Builds in full. */
-  void build(const Complex<C> &k)
-  {
-    dirty_.clear();
-    bvh_.build(k, FaceBvh<C>::Layout::kDefaultBlocks, map_);
-    valid_ = true;
-    builds_++;
-  }
-  /** Brings the tree up to date (builds it on first use). */
-  void flush(const Complex<C> &k, bool rebuild_degraded)
-  {
+    const TessCache<C> &tc = tess.flush(k);
     if (!valid_) {
-      build(k);
+      build_from(k, tc);
       return;
     }
-    if (dirty_.empty()) {
-      if (!bvh_.current(k)) {
-        /* nothing marked, yet stale: a write that neither marked rows nor
-         * moved the version past the editor's stamp. No editor path does
-         * this; the tests require stale_rebuilds() == 0 */
-        build(k);
-        stale_rebuilds_++;
+    const TessChanges ch = tc.changed_since(seen_);
+    if (ch.all) {
+      build_from(k, tc);
+      return;
+    }
+    litestl::util::Vector<uint32_t> rows;
+    for (const auto *v : {&ch.changed, &ch.added, &ch.deleted}) {
+      for (const uint32_t f : *v) {
+        rows.append(f);
       }
+    }
+    last_faces_ = uint32_t(rows.size());
+    seen_ = ch.generation;
+    last_ = BvhUpdate();
+    if (rows.size() == 0 && bvh_.current(k)) {
       return;
     }
-    litestl::util::Vector<uint32_t, 32> faces, wires;
-    bool global = false;
-    rows_to_faces(k, dirty_, faces, wires, &global);
-    dirty_.clear();
-    squeeze_at_ = kSqueezeMin;
-    last_faces_ = uint32_t(faces.size());
-    BvhUpdateOptions opt;
-    opt.global = global;
-    const BvhUpdate u = bvh_.update(k, std::span<const uint32_t>(faces.data(), size_t(faces.size())), map_, opt);
+    const BvhUpdate u = bvh_.update(k, tc, std::span<const uint32_t>(rows.data(), size_t(rows.size())), map_);
     if (u.refused) {
-      build(k);
+      build_from(k, tc);
       return;
     }
+    last_ = u;
     builds_ += u.full;
+    bounds_version_ += u.bounds_changed;
     if (rebuild_degraded && bvh_.degraded()) {
-      build(k);
+      build_from(k, tc);
       quality_rebuilds_++;
     }
   }
@@ -128,8 +107,8 @@ public:
   {
     return bvh_;
   }
-  /** Full builds so far: the first, barriers, global marks, updates over
-   * the threshold, quality rebuilds. */
+  /** Full builds so far: the first, barriers, "all" from the cache, updates
+   * over the threshold, quality rebuilds. */
   uint32_t builds() const
   {
     return builds_;
@@ -138,16 +117,23 @@ public:
   {
     return quality_rebuilds_;
   }
-  /** Full builds because the tree was stale with nothing marked: 0 unless
-   * something wrote around the editor's marks and stamp. */
-  uint32_t stale_rebuilds() const
-  {
-    return stale_rebuilds_;
-  }
-  /** The faces the last update was given. */
+  /** The faces the last flush found changed (and gave update, if any). */
   uint32_t last_faces() const
   {
     return last_faces_;
+  }
+  /** What the last flush's update did (default if it updated nothing or
+   * built in full). */
+  const BvhUpdate &last_update() const
+  {
+    return last_;
+  }
+  /** Moves whenever a build or update changes bounds() (a build after
+   * invalidate() always moves it): a reader that kept an older one refits
+   * this tree. */
+  uint64_t bounds_version() const
+  {
+    return bounds_version_;
   }
   /** Test hook: the kept tree equals a fresh build in what it holds (the
    * blocks, sorted; bounds; bad faces), its invariants hold, the map equals
@@ -177,13 +163,30 @@ public:
   }
 
 private:
+  void build_from(const Complex<C> &k, const TessCache<C> &tc)
+  {
+    const spatial::Box before = bvh_.bounds();
+    const bool had = valid_;
+    bvh_.build(k, tc, FaceBvh<C>::Layout::kDefaultBlocks, map_);
+    seen_ = tc.generation();
+    valid_ = true;
+    builds_++;
+    last_ = BvhUpdate();
+    const spatial::Box &now = bvh_.bounds();
+    bool same = had && now.empty() == before.empty();
+    for (int i = 0; same && !now.empty() && i < 3; i++) {
+      same = now.lo[i] == before.lo[i] && now.hi[i] == before.hi[i];
+    }
+    bounds_version_ += !same;
+  }
+
   FaceBvh<C> bvh_;
   spatial::OwnerMap map_;
-  static constexpr size_t kSqueezeMin = 4096;
-  RowMarks dirty_;
-  size_t squeeze_at_ = kSqueezeMin;
+  uint64_t seen_ = 0; /* the cache generation the tree was last brought to */
+  BvhUpdate last_;
   bool valid_ = false;
-  uint32_t builds_ = 0, quality_rebuilds_ = 0, stale_rebuilds_ = 0, last_faces_ = 0;
+  uint32_t builds_ = 0, quality_rebuilds_ = 0, last_faces_ = 0;
+  uint64_t bounds_version_ = 0;
 };
 
 } // namespace ubertopo::topo

@@ -39,7 +39,7 @@ template <geom::CoordType C> void test_records_and_queries()
   fx.k.faces.for_each_live([&](uint32_t f) {
     faces++;
     const FaceGrid::Rec *r = g.face_rec(f);
-    UT_CHECK(r && r->cells.size() > 0 && r->tris.size() == 0);
+    UT_CHECK(r && r->cells.size() > 0 && r->tri_boxes.size() == 0);
   });
   UT_CHECK(faces == 6);
   /* a query around one corner meets the three faces there */
@@ -90,25 +90,29 @@ template <geom::CoordType C> void test_large_faces_and_wires()
    * entered by its triangles */
   Fixture<C> fx;
   UT_CHECK(fx.box({0, 0, 0}, {8, 8, 8}));
+  /* the triangles are the cache's, by index (plan 2026-12-02-uv-generation W1c) */
+  TessCache<C> tc;
+  tc.build(fx.k);
   FaceGrid g;
-  g.build_with_cell(fx.k, u);
+  g.build_with_cell(fx.k, tc, u);
   uint32_t large = 0;
   fx.k.faces.for_each_live([&](uint32_t f) {
     const FaceGrid::Rec *r = g.face_rec(f);
     UT_CHECK(r != nullptr);
-    if (r && r->tris.size()) {
+    if (r && r->tri_boxes.size()) {
       large++;
-      UT_CHECK(r->tris.size() == 2 && r->tri_boxes.size() == 2);
+      const TessFace<C> e = tc.face(f);
+      UT_CHECK(e.tris.size() == 2 && r->tri_boxes.size() == 2);
       /* each triangle, with the box of its corners, is entered under its
        * index everywhere in that box */
-      for (int t = 0; t < r->tris.size() && t < r->tri_boxes.size(); t++) {
+      for (int t = 0; t < int(e.tris.size()) && t < r->tri_boxes.size(); t++) {
         FaceGrid::Box b{{INFINITY, INFINITY, INFINITY}, {-INFINITY, -INFINITY, -INFINITY}};
-        for (const uint32_t v : r->tris[t]) {
-          const auto p = geom::to_double3<C>(fx.k.pos(VertRef(v)));
+        for (const uint32_t c : e.tris[size_t(t)]) {
+          const auto p = geom::to_double3<C>(e.pts[c]);
           std::set<uint32_t> at;
           g.query({{p[0], p[1], p[2]}, {p[0], p[1], p[2]}}, [&](const FaceGrid::Entry &x) {
             if (x.elem == f) {
-              UT_CHECK(x.kind == FaceGrid::Kind::FaceTri && int(x.tri) < r->tris.size());
+              UT_CHECK(x.kind == FaceGrid::Kind::FaceTri && int(x.tri) < r->tri_boxes.size());
               at.insert(x.tri);
             }
           });

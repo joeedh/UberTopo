@@ -28,6 +28,7 @@
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/face_tess.h"
+#include "ubertopo/topo/tess_cache.h"
 
 namespace ubertopo::topo {
 
@@ -68,7 +69,12 @@ public:
     if (k.face_proj_axis(f) >= 0) {
       return;
     }
-    const geom::PolyView<C> v = tess.points().view();
+    add_loops(side, tess.points().view());
+  }
+  /** Fans of each loop's corners, without the triangles degenerate on every
+   * axis: a planar face without T(f). */
+  void add_loops(uint32_t side, const geom::PolyView<C> &v)
+  {
     for (uint32_t l = 0; l < v.loop_count(); l++) {
       const auto lp = v.loop(l);
       for (size_t i = 1; i + 1 < lp.size(); i++) {
@@ -81,6 +87,22 @@ public:
         }
       }
     }
+  }
+  /** The same, from the face's TessCache entry (plan 2026-12-02-uv-generation
+   * W1c): its triangles, or without them its loops, as add() reads a
+   * FaceTess. */
+  void add(const Complex<C> &k, uint32_t side, const TessFace<C> &e)
+  {
+    if (!e.tris.empty()) {
+      for (const geom::Triangle &t : e.tris) {
+        add_triangle(side, e.pts[t[0]], e.pts[t[1]], e.pts[t[2]]);
+      }
+      return;
+    }
+    if (k.face_proj_axis(FaceRef(side / 2)) >= 0) {
+      return;
+    }
+    add_loops(side, e.view());
   }
   /** add() for one triangle of T(f), in front winding: for a caller that has a
    * copy and needs only a part of the face (see crossings()). */
