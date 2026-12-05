@@ -1813,3 +1813,17 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   language server is using memory at the same time.
 - **Fix / technique:** rerun the build with `-j1`, or after the other job finishes. Don't
   change the sources.
+
+## A UV test or uvlab exits with code 127 and "allocation error"
+
+- **Symptom:** `test_uv_expect_tutte`, its `--long` variant or `ut_uvlab` stops
+  partway with `allocation error of size 2424060008 (Vector data)` (or a smaller
+  size) and exit code 127. The same binary passed minutes earlier.
+- **Cause:** the machine's commit charge, not the code. The run makes one 2.4 GB
+  allocation, and other worktrees' builds and UV tests running at the same time had
+  left about 2 GB of commit free. A binary from before the change failed the same
+  way at that moment, which ruled out the change.
+- **Fix / technique:** check free commit, not free RAM:
+  `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory` (in KB). Rerun when
+  it is several GB above the failing size. To separate pressure from a real bug,
+  run a known-good binary under the same load.
