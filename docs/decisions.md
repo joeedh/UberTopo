@@ -1003,6 +1003,43 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   - missed close switches;
   - planar surfaced faces that edits keep planar.
 
+## DEC-025 — Procedural core: scripting, cycles, feedback edges, determinism tiers, wired IDs
+
+- **Date:** 2026-12-05. Design [design/procedural-core.md](design/procedural-core.md) (draft
+  v0.3), §2.1 and §2.2. Builds on the research in
+  [research/procedural-systems/](research/procedural-systems/README.md).
+- **Owner, verbatim:** "1: yes to in-house scripting language. 3 is deferred. 2 is actually so we
+  can test cyclic vs noncyclic workflows. for 4 we do need determinism but more relaxed faster
+  code will likely be used most of the time. for 5 a hard error. also your region-keyed
+  dependencies is a good point."
+- **Scripting language:** built in-house (consistent with DEC-002).
+- **Persistent IDs are wired:** a literal `Ref` parameter is a compile error. IDs from outside
+  the network enter through resolve nodes only.
+- **Cycles:** off by default, on by a switch. Their purpose is to test cyclic against non-cyclic
+  workflows, so the switch is a document or run setting and both variants must be comparable.
+- **Feedback edges (owner, verbatim, after a fresh-context review of OI-PC-2):**
+  - "ok that makes sense. this would forcibly surface all implicit cycles that might normally
+    lead to network inputs being inconsistently 1 frame behind"
+  - "hrm. so for catching implicit cycles feedback edges will do that. really what we want is for
+    systems with a 1-frame delay (if cycles were on they'd run only once) we want them to model
+    the cycle explicitly with a feedback edge and not couple outside the graph."
+  - Asked whether a feedback edge's cycles-off value is a constant or the previous evaluation's
+    output: "I meant the second yes."
+  - Result: every back-edge is a tagged feedback edge, and an untagged cycle is an error in both
+    modes. With cycles off, a feedback edge reads an explicit, keyed **state input** holding the
+    previous evaluation's output (a frame delay made visible). With cycles on, it iterates,
+    warm-started from that state. Hidden cycles through the spatial index are a run-time error.
+  - The group property `has_feedback` is computed by the compiler (my reading of "that makes
+    sense"; see the design's §2.2), and the instance may assert `require_no_feedback`.
+  - My reading, to check: cycles on with `max_iterations = 1` equals cycles off.
+- **Determinism:** two tiers, fast by default and strict for fixtures. Thread-count independence
+  (D1) holds in both.
+- **Region-keyed dependencies:** accepted as a core requirement. Queries report what they read.
+- **Deferred:** where the graph evaluator lives, litestl or UberTopo (owner: "3 is deferred").
+- **Closed:** OI-PC-1, -2, -4 and -6.
+- **Open:** OI-PC-3, OI-PC-5, OI-PC-7 and OI-PC-8 (state chains, random access, identity inside
+  iterations) in the design's §6.
+
 ---
 
 ## Open questions
