@@ -35,6 +35,12 @@ uint16_t method_family(const uv::Method &m)
   if (n == "abf") {
     return uvcases::expect::kAbf;
   }
+  if (n == "arap") {
+    return uvcases::expect::kArap;
+  }
+  if (n == "tutte-sd") {
+    return uvcases::expect::kTutteSd;
+  }
   return 0;
 }
 

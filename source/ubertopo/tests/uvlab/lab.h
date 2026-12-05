@@ -209,7 +209,8 @@ void case_expects(const CaseInfo &c, util::Vector<const uvcases::expect::Expect 
  * blender-* imports, Baseline for reference and planar. */
 uvcases::expect::Evidence method_evidence(const uv::Method &m);
 
-/** The table family a method is graded on (lscm: kLscm, tutte: kTutte, abf: kAbf), or 0
+/** The table family a method is graded on (lscm: kLscm, tutte: kTutte, abf: kAbf, arap: kArap,
+ * tutte-sd: kTutteSd), or 0
  * if it isn't graded (the baselines, Blender's, tutte-uniform). */
 uint16_t method_family(const uv::Method &m);
 

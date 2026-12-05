@@ -457,7 +457,7 @@ void write_index_html(const Lab &lab, util::Vector<char> &out)
        "count for it. The &ldquo;expected&rdquo; column lists phase 3's targets for the case point, from "
        "<code>tests/gen/uv_cases/expect.h</code> (W8): the families they apply to, the claim and its evidence "
        "(hover for the reason). The baselines and Blender are evidence for them, not graded; a phase-3 stage "
-       "(lscm, tutte, abf) is graded on its family's entries, and its status cell counts what passes and fails "
+       "(lscm, tutte, abf, arap, tutte-sd) is graded on its family's entries, and its status cell counts what passes and fails "
        "(the run's page lists them). Every case point also owes Survive (finite output, within budget). "
        "<a href=\"summary.json\">summary.json</a> has every run.</p>\n";
   if (lab.blend_message.size()) {
