@@ -1663,3 +1663,147 @@ the table's family tests. **Built 2026-12-04 on branch `uv-w10b`.**
   - litestl's `solve/` has no nonsymmetric solver (only LDLT). The GMRES in `tutte.cc`
     is general-purpose and is a candidate for litestl, as a Krylov strategy or a
     standalone solver.
+
+## W11
+
+ABF++: the angle stage, its constraint set and the LSCM-like reconstruction, graded
+against the table and in uvlab. **Built 2026-12-04 on branch `uv-w11`.**
+
+- **Code (in `ubertopo_uv`):**
+  - `uv/param/abf.h`, `.cc`:
+    - `AbfOptions` (the AbfAngles policy, budget, `pivot_rel`, `regularize`,
+      `regularize_retries`, `residual_abs`, and the reconstruction's `LscmOptions`);
+    - `AbfAngles`, the angle stage's outcome (targets, solved angles, interior
+      vertices, iterations, factorizations, regularizations, convergence, violation);
+    - `abf_true_angles`, `abf_angles`, `abf_frame` and `abf_chart`;
+    - `AbfMethod`, the uvlab method "abf";
+    - internally `AbfAngleKind` (one residual row per angle, with a step limit that
+      keeps it in (0, pi)) and `AbfConstraints` (a `solve::ConstraintSet`).
+  - `uv/param/lscm.h`, `.cc`: `lscm_chart` takes optional replacement frames, one per
+    operator triangle of the chart. LSCM itself is unchanged.
+  - `uv/param/method.h`: `ChartReport::regularizations`.
+  - `uv/param/defaults.h`: `kAbfResidualAbs`.
+  - `uv/param/methods.cc`: "abf" is the fourth phase-3 stage.
+  - Tests and tooling: `test_uv_expect_abf` (and `_long`, labelled `long`),
+    `test_uv_abf`; uvlab grades `abf` on the ABF++ family; the family sweep prints
+    each unsolved chart's reason with `-v`.
+- **What the code settled:**
+  - Variables: three angles per operator triangle (the flip pass's triangles, P3), in
+    corner order. Targets are the true 3-D angles, atan2(|e1 × e2|, e1 · e2) through
+    `detmath`. The start is the targets, moved at least 2^-40 inside (0, pi), because a
+    collinear or collapsed triangle has angles of exactly 0 or pi.
+  - Energy: ½ w (α − β)² per angle, w = class weight / max(β, kAbfMinAngle)². Class
+    weights come from the AbfAngles policy: 1 for good triangles, kThinWeight for
+    needles and caps, and kSpringWeight × the chart's mean class weight for
+    near-degenerate ones (their own angle terms, the stand-in).
+  - Constraints: a sum of π per triangle; per interior vertex, a sum of 2π and the
+    wheel condition. An interior vertex is one on no boundary loop whose triangles
+    form one closed fan; any other vertex gets no constraints.
+  - The wheel condition is in log form, Σ log sin(next) − log sin(prev) = 0, as in
+    linear ABF, not ABF++'s product form. Its Jacobian is cot α, so with the weight
+    1/α² the reduced matrix's entries stay of order 1 at small angles.
+  - Step: the solver core's Newton strategy with a constraint set (SQP), ABF++'s
+    elimination inside `AbfConstraints::step`. The Hessian is the energy's diagonal
+    (the constraints' curvature is dropped, as in ABF++). The triangle multipliers are
+    eliminated in closed form; the reduced matrix, of size 2 × interior vertices, is a
+    sum of per-triangle 6 × 6 blocks, assembled serially in triangle order into an
+    Upper CSR pattern built once.
+  - The reduced matrix is scaled to a unit diagonal before LDLT. Unscaled, the wheel
+    rows of small angles (cot² up to 2^40) set the largest diagonal, so LDLT's
+    relative pivot test could call ordinary rows singular, and a shift of 2^-30 × that
+    diagonal would swamp them. On the sweep it changes no entry's verdict (below).
+    On a Singular or Indefinite factorization (S is positive semi-definite, so a
+    negative pivot is rounding) it is regularized by kRegularize × its largest
+    diagonal, ×2^10 per retry, at most kRegularizeRetries times, then refined twice
+    against the unshifted matrix.
+  - Convergence: the solver core's tests, plus the absolute floor kAbfResidualAbs =
+    2^-32 on max(stationarity, |C|∞). An exact chart starts at rounding noise
+    (stationarity about 2^-38 after the weights), which the relative tests can't
+    reduce by 2^-30.
+  - An exact start (every angle its target and |C|∞ within the floor: planar and
+    developable charts) is converged without calling the solver. The SQP would factor
+    the reduced matrix once only to confirm it: on Z1's planar 10^6 grid that took
+    46 s of 113.
+  - Reconstruction: `lscm_chart` with each operator triangle's frame from its solved
+    angles by the law of sines, scaled to the 3-D area. LSCM's coefficients s·(x1, x2,
+    y2) don't depend on the frame's scale, so the scale only keeps the frames in the
+    chart's units. Pins, anchors, soft pins, reflection detection and placement are
+    LSCM's. A near-degenerate triangle keeps its 3-D frame (the Linear recipe's
+    stand-in). So does a triangle whose solved angles would make a near-degenerate
+    frame, which only happens when the angle stage failed (see the debugging guide).
+  - Budgets: the angle stage reports against kAbfNewton (30, 120), and each
+    reconstruction solve against kDirect, as LSCM's do. `rep.converged` is the angle
+    stage's and the reconstruction's together.
+- **Measurements (2026-12-04, Release, clang-cl):**
+  - Default sweep:
+    - 569 runs in 28.7 s (LSCM: 26 s); 849 entries pass, 0 fail, 0 known failures;
+    - 34 entries not measured, all ProbeDiff (N2 p3, F3 p1);
+    - floor clean.
+
+    | Charts | Count | Cases |
+    |---|---|---|
+    | accepted | 34,006 | |
+    | refused NotDisk | 48 | as LSCM |
+    | NotConverged | 12 | T11 (both rooms, all three types), D2 r=0.01 double, D6 h=1 (all), D6 h=4 double and float |
+    | Flipped | 6 | T2 seams=1 float (1), D2 r=0.0001 double (154), D6 h=4 Lattice (16), C2 kind=1 (4, 2, 4) |
+    | Overlaps | 25 | G2 d ≤ 1e-8, G6, T2 seams=1, T4, T9, F4, D5 kind=1 |
+    | OverBound | 21 | D2 r ≥ 0.001 (and r = 0.01 in float and Lattice), D4 at every H, Z1 kind=1 |
+
+  - The angle stage took no iteration on 33,970 of the 34,070 solved charts (exact
+    starts). The others converged in 1–8 iterations, except the 15 charts of T11, D2
+    r=0.01 and D6, which used up to 30. At most 31 iterations a chart, angle stage
+    and reconstruction together.
+  - Regularization: only on those 15 charts (11–22 retries in a solve, as an angle
+    goes to 0). No converging chart of the sweep regularizes: as far as the cases
+    show, the constraints are independent wherever the angles are valid.
+  - Long sweep (`--long`): 24 runs in 18 min, 27 of 27 entries pass, floor clean. Charts: 15
+    accepted, 3 Overlaps (D5 kind=1 turns=1000), 6 OverBound (Z1 kind=1). Times per
+    run, including the build and the evaluator:
+
+    | Case | Triangles | Iterations | Seconds (double / float / Lattice) |
+    |---|---|---|---|
+    | Z1 kind=0 (planar grid) | 10^5 | 0 | 1.9 / 1.8 / 1.8 |
+    | Z1 kind=0 | 10^6 | 0 | 67 / 67 / 71 |
+    | Z1 kind=1 | 10^5 | 5–7 | 6.4 / 5.7 / 7.3 |
+    | Z1 kind=1 | 10^6 | 4 | 276 / 268 / 275 |
+    | Z2 (seeds 1, 2; planar) | 2 × 10^5 | 0 | 4.4–4.7 each |
+
+    The L target (ABF++ to convergence in 5 s at 10^5) is a benchmark's (W19); these
+    runs include the chart build, acceptance and the evaluator. XL has no target until
+    W9b.
+  - `test_uv_expect_lscm --long` and `test_uv_expect_tutte --long` still pass
+    (LSCM: 27 entries pass, 7 min 41 s; Tutte: 12 pass, 4 min 20 s).
+  - `test_uv_abf`: a planar regular hexagon fan is exact (edge ratio spread 1.4e-8 in
+    the stored float2); a hexagonal pyramid's angle stage converges in one iteration
+    to π/3 everywhere (6.7e-16) and the layout is equilateral (6.8e-9); T11's rooms
+    regularize 19 and 15 times, and are NotConverged with finite UVs.
+  - uvlab: `--cases=P,F5,G6,D1,K1,T11 --methods=lscm,abf --coords=all`, 83 abf runs,
+    175 entries pass, 0 fail; two runs give identical bytes.
+  - Equilibration, measured by turning it off: the same 15 charts fail either way.
+    Without it they stall after 10–14 iterations instead of using the budget, and D2
+    r=0.01 in float and Lattice is NotConverged instead of OverBound.
+- **Failing table entries:** none. No entry is listed as a known failure.
+- **Deviations from the phase-3 file and the plan:**
+  - The wheel constraint is in log form, not ABF++'s product form (above).
+  - The reduced matrix is equilibrated before LDLT, and regularized on an Indefinite
+    factorization as well as a Singular one. The shift is relative to the
+    equilibrated matrix's largest diagonal (1).
+  - An exact start skips the solver (above).
+  - `kAbfResidualAbs` is new.
+  - Charts on which ABF's minimum puts an angle at 0 (T11, D2 r=0.01, D6) are
+    rejected NotConverged. The plan expects ABF++ to fail on some charts and W13's
+    chain to take LSCM; the table has no ABF++ entry on them that fails.
+- **Open (for the owner):**
+  - `kAbfResidualAbs` = 2^-32 is W11's choice; the plan gives no number.
+  - "Still decreasing when the budget ran out" accepts D2 r=0.01 (float, Lattice) and
+    D6 h=4 (Lattice) as converged, though their smallest angle is decaying toward 0;
+    acceptance then rejects them as OverBound and Flipped. Should a guard-bound
+    iteration (every step cut by `max_step`) count as converging?
+  - Should ABF++ stop early when an angle falls below a threshold (say the
+    near-degenerate one), instead of spending its budget? It would save up to 30
+    reduced factorizations on charts that will be rejected anyway.
+  - The log-form wheel and the equilibration are W11's choices (above).
+- **Missing litestl features:** none blocking. The constraint set does its own
+  equilibration and iterative refinement on top of `Ldlt`; a scaled factorization
+  (`Ldlt` with a diagonal scaling option) and a refinement helper would let the next
+  constraint set reuse them. litestl was not modified.

@@ -1778,3 +1778,38 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   command it runs, even inside a quoted heredoc. Python then sees `"\n"` and writes a real newline into the C source.
 - **Fix / technique:** for edits whose text contains backslashes, write the Python
   script to a file with the Write tool and run the file, or use the Edit tool.
+
+## ABF++ drives an angle toward 0 and stops short of its constraints
+
+- **Symptom:** on T11's open boxes, D2's sphere with a hole of radius 0.01 and D6's cusp,
+  ABF++'s angle stage used its whole budget (or stalled). Every step was cut by the
+  angle guard, the smallest angle fell by a factor of 5 per iteration down to 1e-17,
+  the constraint violation stayed at 0.046 (T11), and the reconstruction's LDLT then
+  reported its system singular ("the LSCM solve failed").
+- **Cause:** ABF's energy has no barrier at 0, and on these charts its constrained
+  minimum lies at an angle of 0. Each Newton step asks for a negative angle; the guard
+  (`max_step`, which keeps angles in (0, pi)) allows 80 % of the way, so the angle
+  decays geometrically while the step's other components barely move. Adding the
+  constraints' projected curvature to the Hessian (an experiment) brought the violation
+  down to 4e-8 on T11, but the angle still went to 0, so it is the problem, not the
+  solver. A law-of-sines frame from such angles is near-degenerate, and its conformal
+  coefficients grow as 1/sqrt of its sines, so the reconstruction's matrix looked
+  singular to the pivot test.
+- **Fix / technique:** the reconstruction keeps a triangle's 3-D frame when its solved
+  angles would make a near-degenerate frame, so the chart gets finite UVs and is
+  rejected NotConverged, for W13's chain. To see where an SQP solve goes, print per
+  step the multipliers' max norm, the stationarity, |p|, the smallest variable and
+  |C|: a variable shrinking by a constant factor while |C| stays put is a guard-bound
+  iteration chasing a minimum on the boundary.
+
+## clang-cl fails with "The paging file is too small"
+
+- **Symptom:** a build at `-j2` fails on a few objects with `clang frontend command
+  failed due to signal` and `Couldn't execute program ... clang-cl.exe: The paging file
+  is too small for this operation to complete. (0x5AF)`. The same sources compile on a
+  rerun.
+- **Cause:** Windows ran out of commit charge (RAM plus page file), not a compiler or
+  source problem. It happens when another worktree's build, a long test sweep or a
+  language server is using memory at the same time.
+- **Fix / technique:** rerun the build with `-j1`, or after the other job finishes. Don't
+  change the sources.
