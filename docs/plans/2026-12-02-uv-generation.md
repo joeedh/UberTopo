@@ -18,8 +18,8 @@
     work items' built notes moved verbatim to
     [2026-12-02-uv-generation-built.md](2026-12-02-uv-generation-built.md).
   - v2, after a fresh-context review of v1 (§12).
-  - Phases 1 and 2 (§1.2) are built (W0–W7, except W1c, which phase 3 schedules
-    before W17; W1b was built on 2026-12-04) and drafted (W8). Phase 3 (the methods,
+  - Phases 1 and 2 (§1.2) are built (W0–W7; W1b and W1c were built on 2026-12-04,
+    before phase 3's W17) and drafted (W8). Phase 3 (the methods,
     charting and packing) is planned as architecture here (§4) and as work items in the
     phase 3 file.
   - **The owner decided P1–P7 on 2026-12-02** (§3).
@@ -497,7 +497,8 @@
       `same_as_fresh`.
   - **For coredcc,** FaceBvh keeps per-tree bounds (an empty tree as min above max) and
     the tree count. It also gains the per-tree "bounds changed" signal coredcc needs.
-    That signal doesn't exist yet: `TreeletUpdate` holds only counts (W1c adds it).
+    W1c built it: `TreeletUpdate::moved` and `bounds_changed`, `BvhUpdate::bounds_changed`,
+    and the editor's `face_bvh_bounds_version()`.
   - **One cache is the rule** (owner, 2026-12-04). A second copy needs a strong reason
     recorded here; none is recorded.
   - **`FaceGrid`** (faces spanning more than 64 cells) moves to the cache in W1c, as
@@ -523,9 +524,14 @@
   - It copies every `EditBvh` hook: the `restore` marks, the three `rebuild_if_used`
     sites, `invalidate`/`check_index_stamp`, and Global marks.
   - It flushes before `EditBvh` and hands FaceBvh the rows whose entries changed.
-  - `BvhUpdateOptions::given_above` exists so that FaceBvh doesn't triangulate the given
-    faces before it decides on a full build. With the cache doing the triangulation, that
-    reason goes, and W1c revisits the option.
+  - `BvhUpdateOptions::given_above` existed so that FaceBvh didn't triangulate the given
+    faces before it decided on a full build. With the cache doing the triangulation, that
+    reason went: W1c removed the option. `full_above`, on the faces whose blocks
+    changed, stays.
+  - The marks name more faces than change: `set_position` also writes other columns
+    of nearby edges and coedges. So `TessCache::update` keeps refresh's per-edge
+    flattenings and a per-face key for each row it writes, and skips a row whose key
+    is unchanged (W1c; see the built notes).
 
 ### 4.4 Charts (D5, D7)
 
@@ -1479,8 +1485,7 @@ Phase 1:
   - **Built 2026-12-04 on branch `uv-w1b`.** What the code settled, the measurements
     against Spatial and the questions left for W1c are in the
     [built notes](2026-12-02-uv-generation-built.md#w1b).
-- **W1c, one cache for its readers (OI-UV-5; not built yet, a prerequisite of phase 3's
-  W17):**
+- **W1c, one cache for its readers (OI-UV-5; a prerequisite of phase 3's W17):**
   - `EditTess` in the editor, with every `EditBvh` hook (§4.3). It flushes before
     `EditBvh`.
   - `FaceBvh::build` and `update` take a current `TessCache`. `EditBvh` reads
@@ -1505,6 +1510,8 @@ Phase 1:
     - the daylit-road drag keeps Spatial's time;
     - the bounds-changed signal reports exactly the trees whose bounds moved;
     - an attribute-only edit and an undo of it rebuild no FaceBvh treelets.
+  - **Built 2026-12-04 on branch `uv-w1c`.** What the code settled, the measurements and
+    the open questions are in the [built notes](2026-12-02-uv-generation-built.md#w1c).
 - **W2 `uv/layout.h` and `UvTestMesh`:**
   - Layout families, the name rules, enumeration and `propagation_rules`.
   - `build_complex<C>`.

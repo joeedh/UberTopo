@@ -1684,3 +1684,50 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   0xCCCCCCCC) in a Debug dump points to freed or uninitialized memory. Never pass a
   litestl container an element of itself (`v.append(v[i])`) until `append` copies the
   value before it grows.
+
+## A drag got slower when Spatial moved onto the editor's TessCache
+
+- **Symptom:** after W1c, a vertex drag on the daylit road refilled dcc's Spatial in
+  3.1–4.6 ms (middle vertex, 2 faces changed) and 5.4–7.0 ms (terrain vertex, 4 faces),
+  against 1.8 ms and 3.2 ms before. `TessCache::refresh` on the same edits took about
+  1 ms.
+- **Cause:** three costs, found by timing the editor's flush apart from the refill and
+  printing the flush's marks:
+  - the marks named 6 and 12 faces, not 2 and 4. `set_position` also writes columns of
+    nearby edges and coedges (ranges, pcurves) that T(f) doesn't read, and
+    `rows_to_faces` maps each of those rows to its faces;
+  - `TessCache::update` flattened every curved edge of every face it was given, so each
+    tick re-flattened the long road edges next to the vertex;
+  - the refill added every face's interior points to the bounds, O(points) per tick.
+- **Fix / technique:** `update` keeps `refresh`'s per-edge keys and flattenings for the
+  edges of the rows it is given, plus a per-face key for each row it writes. A row given
+  again whose key is unchanged is skipped before triangulating (`TessUpdate::triangulated`
+  counts the rest). The refill adds each face's entry box instead of its points. The drag
+  then took 1.6 ms and 2.2 ms. When a marked update costs more than a keyed refresh, count
+  the rows the marks give against the rows that change.
+
+## A kept per-row key must be forgotten by every other writer of that row
+
+- **Symptom:** none in the tests; found while adding `update`'s per-face keys (W1c) and
+  confirmed by mutation. Without the fix, a row written by `refresh` and then given to
+  `update` with the complex back in the state of `update`'s key was skipped, so the entry
+  kept `refresh`'s triangulation of a state that no longer held.
+- **Cause:** a key says "this entry was made from this state". `refresh` writes entries
+  too, so after it does, `update`'s key for that row describes an older entry. Comparing
+  the current state against that key is wrong once the state returns to it, as an undo
+  does.
+- **Fix / technique:** every path that writes an entry either refreshes its key or erases
+  it. `refresh` erases `update`'s keys for the rows it writes; `build` and `drop` reset all
+  keys. `test_tess_refresh`'s `test_keyed` builds the return-to-old-state case.
+
+## Spatial's first fill flattened every edge twice
+
+- **Symptom:** after W1c, the first refill of dcc's Spatial on the daylit road took
+  2.4–3.0 s, of which the editor's cache build was 0.75–0.83 s.
+- **Cause:** Spatial keeps its own per-edge flattenings for its edge chains, and made them
+  one edge at a time through a Skeleton. The cache had just flattened the same edges in
+  parallel.
+- **Fix / technique:** Spatial flattens the edges whose key changed with
+  `flatten_edge_points` in parallel (`topo/for_each_pulled.h`, shared with the cache). The
+  first fill then took 1.2 s, against 1.8–1.9 s before W1c. Taking the flattenings from
+  the cache's entries would remove the second pass, but wires aren't in any face's entry.

@@ -1348,3 +1348,140 @@ The shared cache's extras (plan §4.3 "Changes without an editor", `changed_sinc
     vector area is unchanged by flips, but the sum's rounding may differ.
   - Spatial still keeps its own T(f) and keys. Moving it onto the editor's cache is
     W1c.
+
+## W1c
+
+One triangulation cache for its readers (plan §4.3 "Copies of T(f)" and "Editor
+integration", OI-UV-5). **Built 2026-12-04 on branch `uv-w1c`.**
+
+- **What the code settled:**
+  - **`EditTess`** (`topo/edit/editor_tess.h`, new) is the editor's one `TessCache` and
+    its only updater. It takes every hook `EditBvh` had:
+    - the marks from `touch`, `alloc` and `restore`;
+    - the three `rebuild_if_used` sites;
+    - `invalidate` from `check_index_stamp`, which drops the cache;
+    - Global marks, which build in full.
+  - **The flush order** is `EditTess`, then `EditGrid` or `EditBvh`, each reading the
+    flushed cache. `EditBvh` keeps the cache generation it last read and passes
+    `FaceBvh::update` the rows of `changed_since` (changed, added, deleted). `EditBvh`
+    has no marks of its own any more.
+  - **`FaceBvh`** builds and updates from a current `TessCache`; a cache that isn't
+    current is refused by `update`, and `build` makes a private one. `build(k)` without
+    a cache stays, for tests and `same_as_fresh`. `append_blocks` and
+    `build_from_blocks` are public, so a test can build the tree from T(f) made another
+    way.
+  - **`given_above` is removed.** It existed so that FaceBvh didn't triangulate the
+    given faces before deciding on a full build; the cache does that work now.
+    `full_above` (on the faces whose blocks changed) stays.
+  - **The bounds signal:** `TreeletUpdate::moved` lists the treelets whose box or
+    liveness changed (ascending IDs), and `bounds_changed` says whether the whole box
+    changed. `BvhUpdate::bounds_changed` carries it, and `FaceBvh::bounds()` gives the
+    box (empty: lo above hi). The editor's `face_bvh_bounds_version()` moves whenever a
+    build or update changes the bounds. For coredcc one FaceBvh is one tree.
+  - **`FaceGrid`** keeps its cells, per-triangle boxes and a `curved` flag (an entry
+    corner that isn't a vertex). It reads triangles by index from the cache.
+    - `Rec::tris` is gone.
+    - The large-face contact test maps a corner to its vertex through the entry's
+      coedge map (`k.start_vert`). Curved faces still go through the skeleton ids, as
+      before.
+    - `TessFace::is_vertex(i)` is new.
+  - **Validation:** `ValidateFilter::tess` passes the editor's cache to filtered
+    validation. `face_checks_and_tris` and `Region0Winding` read it, and fall back to
+    `FaceTess` or a private cache when none is given. `SideWinding::add` takes a
+    `TessFace`.
+  - **`FrozenCaches`' T(f) copy** (`tri_off`, `tris`) is deleted, with its pass in
+    `freeze()`, the journal's accounting and `test_topo_freeze`'s count.
+  - **dcc:**
+    - `ComplexBlock::tess()` flushes the editor's cache on the owning thread.
+    - Spatial keeps a const copy of it (`SpatialCache::tess`, O(pages)) taken at each
+      refill. `FaceEntry` and its keyed refill are gone.
+    - `FaceShapes` gives a face's triangles, or its loop segments from the stored
+      positions and `loop_off` for `NoTess`.
+    - The counters are now `fills` and `edge_flattens`.
+  - **`TessCache::update` keeps keys (not in the plan; needed for the drag time):**
+    - It reuses refresh's per-edge keys and flattenings for the edges of the rows it
+      is given.
+    - It keeps a per-face key for each row it writes, and skips a row given again
+      whose key is unchanged. The editor's marks name 6 and 12 faces for drags that
+      change 2 and 4, because `set_position` writes other columns of nearby edges and
+      coedges.
+    - `TessUpdate::triangulated` counts the rows triangulated again.
+    - The keys go with `build`, `drop`, a collect and a tolerance change. `refresh`
+      erases `update`'s keys for the rows it writes. At most 65536 row keys are kept;
+      past that they are dropped, which only costs work.
+  - **Spatial's edge chains** still flatten their own edges, because wires aren't in
+    any face's entry. They now do it in parallel, with `topo/for_each_pulled.h` (new,
+    moved out of `tess_refresh.cc`).
+- **Measured** on the daylit road (clang-cl Release, 4 bands). The machine was quiet,
+  and before and after ran back to back, three runs each, low–high:
+  - **Drag:** Spatial's refill now includes the editor's flush. Best of 6 ticks, moves
+    and undos:
+
+    | Vertex | Before W1c | After W1c | Flush part | `refresh` alone |
+    |---|---|---|---|---|
+    | Middle (2 faces) | 1.80–1.87 ms | 1.26–1.51 ms | 0.67–0.81 ms | 0.90–1.01 ms |
+    | Terrain (4 faces) | 3.20–3.30 ms | 1.64–1.83 ms | 0.97–1.10 ms | 1.20–1.27 ms |
+
+    - The editor's update makes again exactly the faces `refresh` finds changed.
+  - **First fill:** 1.06–1.13 s, against 1.79–1.92 s before. The editor's cache build
+    is 0.65–0.68 s of that.
+  - **FaceBvh build:** 88 ms from a built cache, against 1.93 s as before W1c (FaceTess
+    face by face). The tree is the same, byte for byte.
+  - **Under load, before the fixes,** the drag took 3.1–7.0 ms and the first fill
+    2.4–3.0 s (`docs/debugging.md`).
+- **Tests:**
+  - `test_bvh`, `test_tess_cache_road`: every tree built from the cache is `same_as`
+    one built as before W1c (`tests/support/bvh_legacy.h`): models at five treelet
+    sizes, a pentagram, curved edges, the daylit road. A stale cache isn't used.
+  - `test_bvh_update`: after every random update, `moved` names exactly the treelets
+    whose box or liveness changed, and `bounds_changed` exactly a change of the whole
+    box. Over three runs, 52 treelets moved and 5 updates moved the bounds; none was
+    wrong.
+  - `test_edit_bvh`:
+    - the random runs check `tess_consistent()` as well;
+    - an attribute-only edit and its undo make no entry again, rebuild no treelet and
+      leave the bounds version alone (double and Lattice);
+    - a lone triangle's vertex move makes exactly that face again.
+  - `test_tess_refresh`:
+    - `update`'s keys skip unchanged rows;
+    - a row `refresh` wrote isn't skipped on `update`'s old key;
+    - a collect that reuses the curve's slot and a tolerance change are both caught
+      through `update`.
+    - Two mutations were each caught: no drop on `ref_version`, and no erase in
+      `refresh`.
+  - `test_dcc_tess_refresh` (long): the editor's update equals `refresh`'s changed
+    list on every tick, and Spatial's copy equals the editor's cache. The test reports
+    the times above.
+  - `test_dcc_spatial`, `test_dcc_region`: these suites are unchanged except where they
+    read the removed `FaceEntry`. `entries_fresh` now compares the copy with a fresh
+    build.
+  - **Runs:** the whole `-LE long` suite passes (106 tests), and so do the long tests
+    `test_tess_cache_road`, `test_dcc_tess_refresh`, `test_edit_random`,
+    `test_dcc_random`, `test_topo_determinism`, `test_road_terrain` and
+    `test_daylit_road`.
+  - Once, in a `ctest -j4` run, `test_edit_bvh` failed without its output being kept.
+    It passed alone three times, and six times under load
+    (`--repeat until-fail:6`), and in the next full run.
+- **Deviations from the plan:**
+  - `TessCache::update` keeps keys, and Spatial's edge flattening runs in parallel; both
+    were needed to keep the drag and the first fill within Spatial's old times.
+  - The render source lives in forgedcc and wasn't changed here. It still runs
+    `FaceTess` itself; its `FaceTess`/`Skeleton` signatures are unchanged.
+    `ComplexBlock::tess()` is there for it.
+  - A `Global` mark rebuilds the whole cache for any global column write, not only
+    `.g.skeleton_tol`. This is conservative; today no editor path writes the global
+    group.
+- **Open questions:**
+  - Should forgedcc's render source move onto `ComplexBlock::tess()`? That would remove
+    the last second triangulation in dcc.
+  - `ComplexBlock::tess()` is const and flushes through a `const_cast` on the block's
+    editor, as Spatial's cache is mutable state behind a const block.
+  - `point_on_face` and `add_region_sides` in validation still make their own T(f). They
+    were out of W1c's scope.
+  - `changed_since` is still O(rows). In the drag it is part of the 0.7–1.1 ms flush, so
+    no per-page maximum was added.
+  - `for_each_pulled` is general-purpose and could move to litestl.
+  - The one `test_edit_bvh` failure under `ctest -j4` wasn't reproduced. Its copies test
+    queries from another thread, so it may be timing-dependent.
+  - Spatial's edge chains could take their flattenings from the cache's edge keys and
+    flatten only wires, which would halve the first fill's flattening.
