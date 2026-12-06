@@ -813,7 +813,7 @@ The core knows nothing about UVs.
   | **LSCM** | One linear stage, solved directly | Two or more pins that don't coincide are hard and eliminated. One pin translates the result. No pins: two anchors are chosen (below). |
   | **ABF++** | An angle-space stage (Newton, ABF++ elimination), then an LSCM-like linear reconstruction | Pins enter only in the reconstruction, the same way as in LSCM |
   | **ARAP** | LSCM as the starting layout, or Tutte if LSCM flips, then local/global iterations. Optionally the flip guard, through a Newton strategy. | Fixed variables in the global step |
-  | **Tutte+SD** | Tutte onto a circle parameterized by boundary arc length, then symmetric-Dirichlet Newton under the flip guard (SLIM-like) | Tutte ignores pins. The SD stage adds them as soft pin terms, kept back by the guard, so pins that would need a flip stay unmet and are reported. |
+  | **Tutte+SD** | LSCM's layout as the start when it is valid (no flipped triangle, no self-overlap), else Tutte onto a circle parameterized by boundary arc length; then symmetric-Dirichlet Newton under the flip guard (SLIM-like). A chart whose solve from LSCM's start doesn't converge is solved again from Tutte's. | Both starts ignore pins and are moved onto them by a similarity fit. The SD stage adds them as soft pin terms, kept back by the guard, so pins that would need a flip stay unmet and are reported. |
 
   - **Anchors** (no pins): the boundary pair with the largest 3-D distance, ties broken
     by persistent ID. Distances are compared exactly (squared, in exact arithmetic), so
@@ -834,6 +834,20 @@ The core knows nothing about UVs.
       Laplacian is nonsingular, and places the result as LSCM does.
     - **Unmet pins.** Hard pins are always met. A soft pin farther than 2⁻¹⁰ of the
       chart's UV diameter from its target is reported unmet (`PinsUnmet`).
+  - **Tutte+SD's start (owner, 2026-12-05: "yes do the LSCM start for Tutte+SD").** W12
+    built the stage from Tutte's circle, which a square chart needs many Newton steps to
+    undo (21 on Z1's grid at 10⁵ faces; built log, "Tutte+SD performance"). The start is
+    now LSCM's layout when it is valid, and Tutte's otherwise:
+    - valid means no guard row flipped or of zero area (near-degenerate rows included)
+      and a boundary that neither crosses nor touches itself, by acceptance's overlap
+      test; a truncated test counts as overlapping. Tutte's start is globally bijective
+      in exact arithmetic, and LSCM's without flips only locally, hence the overlap test;
+    - Tutte's is used when LSCM fails, mirrors the chart, flips or overlaps;
+    - LSCM's start ignores the pins, and both starts are moved onto the counted pins by
+      the same similarity fit, so Tutte+SD still never mirrors;
+    - a chart whose solve from LSCM's start doesn't converge is solved again from
+      Tutte's (built log, "Tutte+SD LSCM start");
+    - `ChartReport::start` says which start each chart's result came from.
 - **Acceptance:**
   - every value is finite;
   - the strategy converged, or ended its iteration budget while still decreasing;
@@ -859,6 +873,8 @@ The core knows nothing about UVs.
   - Tutte+SD is not guaranteed valid:
     - Tutte clusters vertices exponentially toward the boundary, so triangles can collapse
       in `double`, and more often in the stored `float2`;
+    - its usual start, LSCM's layout, is only used when it has no flips and no
+      self-overlap, but the stage can still create overlaps from either start;
     - the symmetric-Dirichlet stage can overlap free hole boundaries.
   - Every rejection is recorded in the report.
   - **The order against feedback (v3).** A chart rejected for a non-finite value, a

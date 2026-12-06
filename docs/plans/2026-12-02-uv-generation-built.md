@@ -2275,3 +2275,122 @@ in litestl; only docs were committed.
 - **Not done:** CHOLMOD on the sphere's LSCM at 10⁶ ran out of memory for most
   orderings (other sessions held the machine's commit charge); the sphere's ARAP, with
   the same pattern, has the full row.
+
+## Tutte+SD LSCM start
+
+Tutte+SD now starts from LSCM's layout when that layout is valid, and from Tutte's
+otherwise. The owner approved it on 2026-12-05: "yes do the LSCM start for Tutte+SD".
+**Built 2026-12-05 on branch `uv-sd-lscm-start`** (master 5a59681, litestl f359f04,
+unchanged).
+
+- **The rule, as built** (`uv/param/tutte_sd.h`):
+  - LSCM's layout is the start when no guard row is flipped or of zero area in double
+    (near-degenerate rows included), and its boundary neither crosses nor touches
+    itself. The overlap test is acceptance's (`uv/metrics/overlap.h`), run on the
+    start's `float2` values, and a truncated test counts as overlapping;
+  - otherwise the start is Tutte's, as before. That covers LSCM failing, LSCM
+    mirroring the chart, flips and overlaps;
+  - **a chart whose solve from LSCM's start doesn't converge is solved again from
+    Tutte's**, and keeps that result. This was not in the approved rule; it was added
+    because two kinds of chart became NotConverged without it (below);
+  - `ChartReport::start` (`StartKind`: None, Lscm, Tutte) is the start of the kept
+    result. ARAP sets it too. `TutteSdTrail` says why LSCM's start wasn't used
+    (`SdLscmStart`);
+  - `TutteSdOptions::lscm_start = false` restores W12's stage.
+- **Pins:** LSCM's start ignores the pins (`LscmOptions::ignore_pins`, as ARAP's
+  prefit). Both starts are then moved onto the counted pins by the same similarity fit,
+  every counted pin stays a soft term, and Tutte+SD still never mirrors.
+  - Why: both starts then reach the pins the same way, and differ only in shape.
+    Honouring the pins makes LSCM mirror P4 (whose pins demand a reflection), which
+    then falls back to Tutte; on every other pinned case LSCM's pinned layout is a
+    similarity of its unpinned one, so honouring changes nothing.
+  - Measured on P1–P8 and S5, all three coordinate types (48 pinned chart runs), with
+    `--trail`: every chart accepted in all three modes (Tutte start; LSCM start, pins
+    ignored; LSCM start, pins honoured). PinsUnmet on 30 of the 48 in every mode. The
+    farthest pin from its target, relative to the chart's UV diameter, is better by
+    at most 2·10⁻⁴ in 12 runs and equal in 36, never worse. Iterations: 1,392 from
+    Tutte's start, 993 from LSCM's.
+- **Code:**
+  - `uv/param/tutte_sd.h`, `.cc`: the rule; `TutteSdOptions::lscm_start` and `lscm`
+    (`sd_lscm_options()`), `SdLscmStart`, and new `TutteSdTrail` fields;
+  - `uv/param/method.h`, `.cc`: `StartKind`, `start_kind_name`,
+    `ChartReport::start`; `arap.cc` sets it;
+  - `uv/metrics/overlap.h`, `.cc`: `find_chart_overlaps`, one chart's boundary
+    against itself, on that chart's UVs alone. It shares its segment building and pair
+    test with `find_overlaps`, whose results are unchanged;
+  - tests and tooling: `test_uv_expect_tutte_sd` takes `--start auto|tutte`,
+    `--lscm-pins ignore|honour` and `--trail`. The family tests print the starts by
+    kind. uvlab's `metrics.json` gives each chart's `start` and the run's
+    `starts_lscm` and `starts_tutte`;
+  - `test_uv_expect_tutte_sd_long`'s ctest timeout: 4,500 s, from 14,400 s.
+- **Default sweep (`test_uv_expect_tutte_sd`, 2026-12-05, Release clang-cl):**
+
+  | | Before (Tutte's start) | After |
+  |---|---|---|
+  | Entries | 326 pass, 0 fail, 34 not measured | the same |
+  | Floor | clean | clean |
+  | Accepted | 34,023 | 34,029 |
+  | Refused (NotDisk) | 48 | 48 |
+  | NotConverged | 1 (T2 seams=1, Lattice) | 1 (the same) |
+  | Overlaps | 15 | 12 |
+  | OverBound | 31 | 28 |
+  | Most iterations of one chart | 1,632 | 1,601 |
+  | Wall time | 27–34 s | 22 s |
+
+  - Changed outcomes, all improvements: D5 kind=0 turns=100 (OverBound to accepted) and
+    T4 kind=0 (Overlaps to accepted), each in all three coordinate types. No chart
+    went from accepted to rejected, or changed its rejection code.
+  - Starts: 34,032 charts from LSCM's layout, 38 from Tutte's:
+    - 8 because LSCM's layout flips (C2 kind=1 and D6 h=4 in all three types; T2
+      seams=1 and seams=2 in float);
+    - 26 because it overlaps (D4 H=8 and H=512; D5 kind=1 turns=10 and 100; F4 h=1;
+      G2 d=10⁻⁸, 10⁻¹⁰ and 10⁻¹² in double and float; G6 seeds 1 and 2 in double;
+      T9 kind=0);
+    - 4 solved again from Tutte's after the solve from LSCM's didn't converge: S3
+      kinds 0 and 1 in float, T2 seams=1 in double and Lattice.
+  - **Why the retry.** Without it, three charts went from accepted or OverBound to
+    NotConverged:
+    - S3 (the developable cone) in float: LSCM's layout is already at SD's minimum up
+      to the input's rounding (energy 4.9·10⁻¹⁵, minimum 3.1–3.4·10⁻¹⁵), so the
+      relative gradient test (2⁻³⁰ of a tiny first gradient) lies below rounding noise
+      and every strategy stalls (`docs/debugging.md`). The retry reaches the same
+      final energy from Tutte's start and is accepted, as before;
+    - T2 seams=1 in double: Newton from LSCM's start stalls at energy 4.9·10¹¹; from
+      Tutte's it converges to 2.3·10⁵ (rejected OverBound, as before).
+- **Long sweep (`--long`, 24 runs):**
+
+  | | Before (W12) | After |
+  |---|---|---|
+  | Entries | 6 of 6 pass, floor clean | the same |
+  | Charts | 18 accepted, 3 NotConverged (D5 kind=0 turns=1000), 3 Overlaps (D5 kind=1 turns=1000) | 21 accepted, 3 Overlaps (the same) |
+  | Z1 grid, 10⁵ | 6–22 s a run | 2.8–3.3 s |
+  | Z1 grid, 10⁶ | 461–2,344 s | 187–191 s |
+  | Z1 sphere, 10⁵ | about 10.5 s | 6.8–7.4 s |
+  | Z1 sphere, 10⁶ | (within 461–2,344 s) | 448–574 s |
+  | Z2, 10⁵ | 37–46 s | 5.8–11.5 s |
+  | Whole test | 111–128 min | 2,157 s (36 min) |
+
+  - D5 kind=0 turns=1000 is now accepted: Tutte's start left 425 flipped triangles
+    there, and LSCM's has none.
+  - Z1's sphere at 10⁶ is now 70 % of the test (1,511 s of 2,157). LSCM's layout of a
+    sphere cut pole to pole is far from SD's minimum, so Newton still takes about 10
+    factorizations (the profile measured 10 iterations at 10⁵).
+  - The first attempt stopped at Z1's grid at 10⁶ in float with an allocation error
+    (1.1 GB) while the machine had 2–3 GB of commit free (`docs/debugging.md`, "A UV
+    test or uvlab exits with code 127"). The rerun passed.
+- **Other tests:**
+  - `test_uv_expect_arap`: 795 entries pass, 0 fail; charts as before (34,018
+    accepted, 17 NotConverged, 20 Overlaps, 15 OverBound). Starts: 34,062 LSCM, 8 Tutte;
+  - `test_uv_pins` and `test_uv_flip_guard` pass;
+  - `ctest -LE long` at `-j2`: 100 of 102 passed and `test_blend_mesh` was skipped.
+    `test_uv_expect_abf` stopped on an allocation error (2.4 GB) under the same memory
+    pressure, and passed when rerun alone (849 entries pass).
+- **uvlab:** two runs of `--cases=P,F5,G6,D1,K1 --methods=tutte-sd --coords=all` give
+  identical bytes (722 files, 34–53 s a run).
+- **Open (for the owner):**
+  - The retry from Tutte's start goes beyond the approved rule. Keep it? The
+    alternative for S3 is an absolute gradient floor in `nl_solve_options`, which
+    needs a scale for SD's gradient; it wouldn't help T2 seams=1.
+  - Z1's sphere at 10⁶ faces now dominates the long test (448–574 s a run). W9b's
+    supernodal factorization is the remaining lever, or dropping Z1's 10⁶ points from
+    Tutte+SD's family test.

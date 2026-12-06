@@ -1931,7 +1931,8 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   line search or the guard, sets the iteration count. Starting from LSCM's layout,
   when it has no flips, took the grid from 21 Newton iterations to 1, but that
   changes results. See "Tutte+SD performance" in
-  `plans/2026-12-02-uv-generation-built.md`.
+  `plans/2026-12-02-uv-generation-built.md`. The owner approved the LSCM start
+  on 2026-12-05 (built log, "Tutte+SD LSCM start").
 
 ## A benchmark linked against sculptcore's SuiteSparse fails to start, or OpenMP aborts
 
@@ -1999,3 +2000,22 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   diagonal's range (min, median, max) before trusting a `Singular` on a barrier-like
   energy. Not fixed: a per-column test is proposed in
   `research/uv-xl-factorization.md` §7.2.
+
+## A nonlinear solve from an almost exact start stalls at its minimum
+
+- **Symptom:** with Tutte+SD starting from LSCM's layout, S3 (a developable cone) in
+  float is rejected NotConverged. Its energy goes from 4.9·10⁻¹⁵ to 3.4·10⁻¹⁵, the same
+  final energy the solve from Tutte's start reaches and accepts. Newton, L-BFGS and
+  gradient descent all end Stalled.
+- **Cause:** float input makes the cone only nearly developable, so SD's minimum is
+  about 3·10⁻¹⁵, not 0, and lies above the absolute energy floor (`kNlEnergyFloor`
+  times the weighted area). LSCM's layout is already at that minimum up to rounding,
+  so the first gradient is tiny, and the relative test (`kGradRel`, 2⁻³⁰ of the first
+  gradient) asks for a gradient below the rounding noise of its own evaluation. From
+  Tutte's start the first gradient is large, and the same test passes.
+- **Fix / technique:** print the trail (`test_uv_expect_tutte_sd --trail --case S3`)
+  and compare the start and final energies with `--start tutte`. A start energy within
+  a small factor of the final one, with every strategy stalled, means the relative
+  tests can't pass, not that the solve failed. Tutte+SD solves such a chart again from
+  Tutte's start. An absolute gradient floor (`ConvergenceOptions::grad_floor_abs`)
+  would also fix it, but needs a scale for SD's gradient, which W12 never chose.
