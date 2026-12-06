@@ -119,9 +119,9 @@ template <geom::CoordType C> coredcc::Status register_complex_object(coredcc::Ru
   def.uiName("Add Complex Object")
       .input(PropertyDef::stringProp("type").defaultValue(coredcc::PropValue::ofString(coredcc::kTrsTransform)))
       .input(PropertyDef::stringProp("name").defaultValue(coredcc::PropValue::ofString("Complex")))
-      .input(PropertyDef::pointerProp("parent", coredcc::StructId()))
+      .input(PropertyDef::pointerProp("parent", coredcc::StructId()).access(coredcc::PropAccess::Optional))
       .input(PropertyDef::pointerProp("data", coredcc::StructId()))
-      .input(PropertyDef::boolProp("select"))
+      .input(PropertyDef::boolProp("select").defaultValue(coredcc::PropValue::ofBool(false)))
       .output(PropertyDef::pointerProp("object", coredcc::StructId()));
   return coredcc::addNativeCommand<object_detail::ComplexNewObject<C>>(rt, std::move(def)).status();
 }

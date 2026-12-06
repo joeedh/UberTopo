@@ -444,8 +444,8 @@ struct Rig {
     auto edit_def = [](const char *id) {
       return cd::CommandDef(id)
           .input(cd::PropertyDef::pointerProp("block", cd::StructId()))
-          .input(cd::PropertyDef::intProp("n"))
-          .input(cd::PropertyDef::intProp("fail"));
+          .input(cd::PropertyDef::intProp("n").defaultValue(cd::PropValue::ofInt(0)))
+          .input(cd::PropertyDef::intProp("fail").defaultValue(cd::PropValue::ofInt(0)));
     };
     add = *cd::addNativeCommand<AddVertex>(rt, edit_def("ut.addVertex"));
     auto add_impl = [](cd::Runtime &r) {
@@ -459,19 +459,19 @@ struct Rig {
     nest = *cd::addNativeCommand<Nest>(rt, edit_def("ut.nest"));
     drag_def = *cd::addNativeCommand<Drag>(rt, edit_def("ut.drag").flags(cd::CommandFlags::Interactive));
     move = *cd::addNativeCommand<MoveObject>(
-        rt, cd::CommandDef("ut.move").input(cd::PropertyDef::intProp("by")).input(cd::PropertyDef::intProp("mem")));
+        rt, cd::CommandDef("ut.move").input(cd::PropertyDef::intProp("by").defaultValue(cd::PropValue::ofInt(0))).input(cd::PropertyDef::intProp("mem").defaultValue(cd::PropValue::ofInt(0))));
     fail_after_sub = *cd::addNativeCommand<FailAfterSub>(
         rt, cd::CommandDef("ut.failAfterSub").input(cd::PropertyDef::pointerProp("block", cd::StructId())));
     pair = *cd::addNativeCommand<Pair>(rt,
                                        cd::CommandDef("ut.pair")
                                            .input(cd::PropertyDef::pointerProp("a", cd::StructId()))
                                            .input(cd::PropertyDef::pointerProp("b", cd::StructId()))
-                                           .input(cd::PropertyDef::intProp("n"))
-                                           .input(cd::PropertyDef::intProp("fail")));
+                                           .input(cd::PropertyDef::intProp("n").defaultValue(cd::PropValue::ofInt(0)))
+                                           .input(cd::PropertyDef::intProp("fail").defaultValue(cd::PropValue::ofInt(0))));
     auto fault_def = [](const char *id) {
       return cd::CommandDef(id)
           .input(cd::PropertyDef::pointerProp("block", cd::StructId()))
-          .input(cd::PropertyDef::intProp("outside"));
+          .input(cd::PropertyDef::intProp("outside").defaultValue(cd::PropValue::ofInt(0)));
     };
     fault = *cd::addNativeCommand<Fault>(rt, fault_def("ut.fault"));
     fault_checked = *cd::addNativeCommand<CheckedFault>(rt, fault_def("ut.faultChecked"));
