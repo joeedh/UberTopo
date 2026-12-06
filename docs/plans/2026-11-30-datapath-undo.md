@@ -2,7 +2,7 @@
 
 - **Status:** v3, after two fresh-context reviews (§9). **Implemented through D6** (§10):
   D8, D1, D4 and D6 in UberTopo (branch `delegated-undo`); D0, D2, D3, D5 and D5b on coredcc
-  master (`82c9899`, which UberTopo pinned until 2026-12-03; then `c78209c`; since 2026-12-04 `0e5e51d`, which gives coredcc's hostile-layout tests more time in Debug and adds list, struct and bytes values). D7 is deferred (OQ-D8 waits on it). OQ-D10 is
+  master (`82c9899`, which UberTopo pinned until 2026-12-03; then `c78209c`; then `0e5e51d` (2026-12-04); since 2026-12-06 `8f6be7a`, coredcc's optional-props O3 with A2's P1a and P2). D7 is deferred (OQ-D8 waits on it). OQ-D10 is
   coredcc's plan `2026-12-02-rerun-determinism.md` (docs PR #13).
 - **Date:** 2026-11-30.
 - **Builds on:** `2026-11-29-delegated-undo.md` (below "the delegated-undo plan", or "DU"). Its
