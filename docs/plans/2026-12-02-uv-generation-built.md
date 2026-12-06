@@ -2292,7 +2292,8 @@ unchanged).
     mirroring the chart, flips and overlaps;
   - **a chart whose solve from LSCM's start doesn't converge is solved again from
     Tutte's**, and keeps that result. This was not in the approved rule; it was added
-    because two kinds of chart became NotConverged without it (below);
+    because two kinds of chart became NotConverged without it (below). The owner
+    approved it afterwards (2026-12-05);
   - `ChartReport::start` (`StartKind`: None, Lscm, Tutte) is the start of the kept
     result. ARAP sets it too. `TutteSdTrail` says why LSCM's start wasn't used
     (`SdLscmStart`);
@@ -2387,10 +2388,11 @@ unchanged).
     pressure, and passed when rerun alone (849 entries pass).
 - **uvlab:** two runs of `--cases=P,F5,G6,D1,K1 --methods=tutte-sd --coords=all` give
   identical bytes (722 files, 34–53 s a run).
-- **Open (for the owner):**
-  - The retry from Tutte's start goes beyond the approved rule. Keep it? The
-    alternative for S3 is an absolute gradient floor in `nl_solve_options`, which
-    needs a scale for SD's gradient; it wouldn't help T2 seams=1.
-  - Z1's sphere at 10⁶ faces now dominates the long test (448–574 s a run). W9b's
-    supernodal factorization is the remaining lever, or dropping Z1's 10⁶ points from
-    Tutte+SD's family test.
+- **Owner decisions (2026-12-05; "sounds good for the retry and sphere issues.
+  keeping them is a good idea"):**
+  - The retry from Tutte's start stays. (The alternative for S3 was an absolute
+    gradient floor in `nl_solve_options`, which needs a scale for SD's gradient and
+    wouldn't help T2 seams=1.)
+  - Z1's sphere at 10⁶ faces stays in Tutte+SD's long test, though it now dominates it
+    (448–574 s a run). W9b's supernodal factorization is the lever; tighten the
+    4,500 s timeout once it lands.
