@@ -139,9 +139,10 @@ inline constexpr double kFirstStepOfMaxStep = 0.8; /* §4.5: the first step is 0
 
 /* ---- Linear solvers (§4.5, W9a) ---- */
 
-/** LDLT: a pivot with |d| <= kPivotRel * max |diagonal| is near zero, and
- * the factorization reports the matrix singular (or, for ABF++'s reduced
- * matrix, regularizes and retries). */
+/** LDLT: pivot k with |d_k| <= max(kPivotRel * |a_kk|, 2^-60 * max |diagonal|)
+ * is near zero (litestl's per-column test; the floor is litestl's
+ * LdltOptions::pivot_floor_rel), and the factorization reports the matrix
+ * singular (or, for ABF++'s reduced matrix, regularizes and retries). */
 inline constexpr double kPivotRel = 0x1p-40;
 /** ABF++'s regularization: kRegularize * max |diagonal| added to the
  * diagonal, times 2^10 on each retry, at most kRegularizeRetries times. */
