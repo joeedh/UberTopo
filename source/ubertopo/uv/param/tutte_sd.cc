@@ -219,7 +219,8 @@ bool tutte_sd_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op
         {solve::StrategyKind::Lbfgs, {opt.lbfgs.iterations, opt.lbfgs.evaluations}},
         {solve::StrategyKind::GradientDescent, {opt.gradient_descent.iterations, opt.gradient_descent.evaluations}},
     };
-    const solve::SolveOptions so = nl_solve_options(specs, opt.pivot_rel, opt.energy_floor * wa);
+    UvLinearSolver linear(opt.linear, opt.pivot_rel);
+    const solve::SolveOptions so = nl_solve_options(specs, linear, opt.energy_floor * wa);
     r = solver.solve(util::span<double>(x.data(), size_t(x.size())), so);
     add_solve_totals(r, so, rep);
     tr.strategy = r.strategy;

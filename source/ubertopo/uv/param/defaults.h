@@ -148,6 +148,10 @@ inline constexpr double kPivotRel = 0x1p-40;
  * diagonal, times 2^10 on each retry, at most kRegularizeRetries times. */
 inline constexpr double kRegularize = 0x1p-30;
 inline constexpr int32_t kRegularizeRetries = 3;
+/** Ordering::Auto's threshold for the UV stages' supernodal LDLT: nested
+ * dissection from this many entries in the upper triangle, AMD below (W9b
+ * step 6; litestl's SupernodalOptions default). */
+inline constexpr int64_t kAutoNdMinNnz = 4000000;
 
 /* ---- Flips (§4.3, W10a) ---- */
 

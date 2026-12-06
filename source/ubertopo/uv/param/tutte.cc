@@ -8,6 +8,7 @@
 #include "litestl/math/detmath.h"
 #include "litestl/solve/gmres.h"
 #include "litestl/solve/ldlt.h"
+#include "ubertopo/uv/param/linear.h"
 #include "ubertopo/uv/param/accept.h"
 #include "ubertopo/uv/param/lscm.h"
 
@@ -379,9 +380,7 @@ bool tutte_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cl
     mv.cols = mcol.data();
     mv.vals = mval.data();
     mv.storage = solve::Storage::Upper;
-    solve::LdltOptions lo;
-    lo.pivot_rel = opt.pivot_rel;
-    solve::Ldlt ldlt(lo);
+    UvLinearSolver ldlt(opt.linear, opt.pivot_rel);
     if (ldlt.compute(mv) != solve::Status::Ok) {
       reason = "Tutte's preconditioner (the symmetrized Laplacian) failed to factor";
       return false;
@@ -399,7 +398,7 @@ bool tutte_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cl
       return false;
     }
     const solve::GeneralCsrView A{nf, aptr.data(), acol.data(), aval.data()};
-    const solve::LdltPreconditioner pre(ldlt);
+    const UvPreconditioner pre(ldlt);
     solve::GmresOptions go;
     go.tol_rel = opt.residual_rel;
     go.max_iterations = opt.budget.iterations;

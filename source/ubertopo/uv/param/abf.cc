@@ -11,6 +11,7 @@
 #include "litestl/math/detmath.h"
 #include "litestl/solve/csr.h"
 #include "litestl/solve/ldlt.h"
+#include "ubertopo/uv/param/linear.h"
 #include "litestl/solve/problem.h"
 #include "litestl/solve/strategy.h"
 #include "litestl/solve/terms.h"
@@ -108,7 +109,7 @@ private:
  * Rows: one per triangle, then two per interior vertex (sum, wheel). */
 class AbfConstraints final : public solve::ConstraintSet {
 public:
-  AbfConstraints(const ChartSet &cs, uint32_t c, const AbfOptions &opt) : opt_(opt), ldlt_(ldlt_options(opt))
+  AbfConstraints(const ChartSet &cs, uint32_t c, const AbfOptions &opt) : opt_(opt), ldlt_(opt.linear, opt.pivot_rel)
   {
     const ChartView v = cs.chart(c);
     nt_ = int32_t(v.op_end - v.op_begin);
@@ -330,13 +331,6 @@ private:
     double q[6];
     double s;
   };
-
-  static solve::LdltOptions ldlt_options(const AbfOptions &opt)
-  {
-    solve::LdltOptions o;
-    o.pivot_rel = opt.pivot_rel;
-    return o;
-  }
 
   void local(int32_t t, Local &L) const
   {
@@ -661,7 +655,7 @@ private:
   util::Vector<int32_t> row_ptr_, cols_, pos_;
   util::Vector<double> vals_, scaled_, scale_, r2_, b1_, lambda2_, rhs_, y_, res_, d_, u_;
   mutable util::Vector<double> c_, ls_, cot_;
-  solve::Ldlt ldlt_;
+  UvLinearSolver ldlt_;
   bool analyzed_ = false;
   util::Vector<uint8_t> watch_;  /* per triangle: checked for a collapse */
   util::Vector<double> last_x_;  /* the angles at the last step() */

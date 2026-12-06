@@ -90,6 +90,7 @@ struct TutteSdOptions {
   double soft_pin_weight = defaults::kSoftPinWeight;
   double energy_floor = defaults::kNlEnergyFloor; /* per unit of weighted area */
   double pivot_rel = defaults::kPivotRel;
+  LinearOptions linear; /* the SD solve's; lscm and tutte keep their own */
 };
 
 /** What became of the LSCM start (TutteSdTrail::lscm). */

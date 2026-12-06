@@ -357,7 +357,7 @@ void NlSoftPinKind::row_residual(int32_t row, const double *xs, double *r, doubl
 /* ---- shared by the nonlinear stages ---- */
 
 litestl::solve::SolveOptions nl_solve_options(std::span<const litestl::solve::StrategySpec> strategies,
-                                              double pivot_rel, double energy_floor_abs)
+                                              litestl::solve::LinearSolver &linear, double energy_floor_abs)
 {
   namespace solve = litestl::solve;
   solve::SolveOptions so;
@@ -376,7 +376,7 @@ litestl::solve::SolveOptions nl_solve_options(std::span<const litestl::solve::St
   so.line_search.max_backtracks = defaults::kMaxBacktracks;
   so.line_search.first_step_of_max_step = defaults::kFirstStepOfMaxStep;
   so.lbfgs_history = defaults::kLbfgsHistory;
-  so.ldlt.pivot_rel = pivot_rel;
+  so.linear_solver = &linear;
   return so;
 }
 

@@ -160,6 +160,8 @@ add_test(NAME test_uv_expect_arap_long COMMAND test_uv_expect_arap --long)
 ut_test(test_uv_expect_tutte_sd.cc ut_uv_eval)
 add_test(NAME test_uv_expect_tutte_sd_long COMMAND test_uv_expect_tutte_sd --long)
 ut_test(test_uv_flip_guard.cc ut_uv_eval)
+# W9b step 6: the UV stages' linear solver, its scalar mode and the Ldlt oracle
+ut_test(test_uv_linear.cc ut_uv_eval)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
 add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc uvlab/blender.cc)

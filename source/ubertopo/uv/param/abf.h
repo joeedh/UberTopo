@@ -49,7 +49,7 @@
  * triangle order. It is scaled symmetrically to a unit diagonal (Jacobi
  * equilibration: S's diagonal spans many orders of magnitude when thin
  * triangles meet interior vertices, and LDLT's pivot test is relative to the
- * largest diagonal entry), then factored by litestl's Ldlt. When the
+ * largest diagonal entry), then factored by `linear` (linear.h). When the
  * factorization reports a near-zero pivot (Singular), or a negative one
  * (Indefinite: S is positive semi-definite, so a negative pivot is rounding),
  * the scaled S is regularized by `regularize` times its largest diagonal,
@@ -118,8 +118,8 @@
  * finite, so the chart can still be measured and drawn.
  *
  * Determinism (P1): the angles come from detmath; the constraint set works
- * serially in triangle and vertex order; the solver core and Ldlt are
- * bit-identical for any thread count. */
+ * serially in triangle and vertex order; the solver core and the linear
+ * solver (linear.h) are bit-identical for any thread count. */
 
 #include <cstdint>
 #include <span>
@@ -140,6 +140,7 @@ struct AbfOptions {
   Policy policy = default_policy(RecipeKind::AbfAngles);
   defaults::Budget budget = defaults::kAbfNewton;
   double pivot_rel = defaults::kPivotRel;
+  LinearOptions linear; /* the reduced matrix's; recon keeps its own */
   double regularize = defaults::kRegularize;
   int32_t regularize_retries = defaults::kRegularizeRetries;
   /** The absolute convergence floor on max(stationarity, |C|_inf) (see the

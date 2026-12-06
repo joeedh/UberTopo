@@ -47,6 +47,7 @@
 #include "ubertopo/uv/chart/chart_set.h"
 #include "ubertopo/uv/param/classes.h"
 #include "ubertopo/uv/param/defaults.h"
+#include "ubertopo/uv/param/linear.h"
 #include "ubertopo/uv/param/method.h"
 
 namespace ubertopo::uv {
@@ -59,6 +60,7 @@ struct LscmOptions {
   bool principal_axes = false;
   defaults::Budget budget = defaults::kDirect; /* per solve */
   double pivot_rel = defaults::kPivotRel;
+  LinearOptions linear;
   double soft_pin_weight = defaults::kSoftPinWeight;
   /** Solve every chart as unpinned (anchors, then placed), whatever its pins
    * (W12: ARAP fits the pins' similarity to this layout). */

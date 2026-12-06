@@ -243,13 +243,14 @@ double add_chart_terms(const ChartSet &cs, uint32_t c, std::span<const TriClass>
 /* ---- shared by the nonlinear stages ---- */
 
 /** Solve options from defaults.h (convergence, line search, damping's
- * defaults, @p pivot_rel), with @p strategies, and the absolute energy floor
+ * defaults), with @p strategies, the linear solver @p linear (not owned; it
+ * must outlive the solve; linear.h), and the absolute energy floor
  * @p energy_floor_abs: a start exact apart from rounding (ARAP from an exact
  * LSCM layout) has an energy of rounding noise, which no iteration lowers by
  * the relative floor, so without it such a start would stall (solve.md,
  * "Absolute floors"). */
 litestl::solve::SolveOptions nl_solve_options(std::span<const litestl::solve::StrategySpec> strategies,
-                                              double pivot_rel, double energy_floor_abs);
+                                              litestl::solve::LinearSolver &linear, double energy_floor_abs);
 
 /** Adds @p r's strategy totals and @p opt's budgets to @p rep (iterations,
  * evaluations and their budgets; the first evaluation isn't counted, as in

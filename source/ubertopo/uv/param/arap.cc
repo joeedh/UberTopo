@@ -222,8 +222,9 @@ bool arap_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
     }
     const solve::StrategySpec spec{solve::StrategyKind::LocalGlobal,
                                    {opt.local_global.iterations, opt.local_global.evaluations}};
+    UvLinearSolver linear(opt.linear, opt.pivot_rel);
     const solve::SolveOptions so =
-        nl_solve_options(std::span<const solve::StrategySpec>(&spec, 1), opt.pivot_rel, opt.energy_floor * wa);
+        nl_solve_options(std::span<const solve::StrategySpec>(&spec, 1), linear, opt.energy_floor * wa);
     const solve::SolveReport r = solver.solve(util::span<double>(xa.data(), size_t(xa.size())), so);
     add_solve_totals(r, so, rep);
     lg_ok = r.converged_or_decreasing();
@@ -277,8 +278,9 @@ bool arap_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
       return false;
     }
     const solve::StrategySpec spec{solve::StrategyKind::Newton, {opt.newton.iterations, opt.newton.evaluations}};
+    UvLinearSolver linear(opt.linear, opt.pivot_rel);
     const solve::SolveOptions so =
-        nl_solve_options(std::span<const solve::StrategySpec>(&spec, 1), opt.pivot_rel, opt.energy_floor * wa);
+        nl_solve_options(std::span<const solve::StrategySpec>(&spec, 1), linear, opt.energy_floor * wa);
     const solve::SolveReport r = solver.solve(util::span<double>(xa.data(), size_t(xa.size())), so);
     add_solve_totals(r, so, rep);
     tr.newton_iterations = strategy_iterations(r);

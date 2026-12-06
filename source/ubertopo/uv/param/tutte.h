@@ -56,6 +56,7 @@
 #include "ubertopo/uv/chart/chart_set.h"
 #include "ubertopo/uv/param/classes.h"
 #include "ubertopo/uv/param/defaults.h"
+#include "ubertopo/uv/param/linear.h"
 #include "ubertopo/uv/param/method.h"
 
 namespace ubertopo::uv {
@@ -72,6 +73,7 @@ struct TutteOptions {
   defaults::Budget budget = defaults::kTutteKrylov; /* per coordinate */
   int32_t restart = defaults::kTutteRestart;
   double pivot_rel = defaults::kPivotRel;
+  LinearOptions linear; /* the preconditioner's factorization */
 };
 
 /** Chart @p c's outer loop (see the header comment), or NONE without one. */

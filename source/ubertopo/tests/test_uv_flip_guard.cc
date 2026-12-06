@@ -648,7 +648,8 @@ void guarded_solve(const Built &b, uint32_t c, const util::Vector<double> &x0, u
   solve::Solver solver;
   UT_CHECK(solver.prepare(problem) == solve::ProblemError::None);
   const solve::StrategySpec spec{strategy, {strategy == solve::StrategyKind::Newton ? 30 : 200, 800}};
-  const solve::SolveOptions so = uv::nl_solve_options(std::span<const solve::StrategySpec>(&spec, 1), 0x1p-40, 0.0);
+  uv::UvLinearSolver linear(uv::LinearOptions(), 0x1p-40);
+  const solve::SolveOptions so = uv::nl_solve_options(std::span<const solve::StrategySpec>(&spec, 1), linear, 0.0);
   util::Vector<double> x = x0;
   const solve::SolveReport r = solver.solve(util::span<double>(x.data(), size_t(x.size())), so);
   t.solves++;

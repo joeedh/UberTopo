@@ -145,9 +145,10 @@ bool solve_lscm(LscmKind &kind, int32_t n, std::span<const Fix> fixed, std::span
   if (solver.prepare(problem) != solve::ProblemError::None) {
     return false;
   }
+  UvLinearSolver linear(opt.linear, opt.pivot_rel);
   solve::SolveOptions so;
   so.strategies.append({solve::StrategyKind::Direct, {opt.budget.iterations, opt.budget.evaluations}});
-  so.ldlt.pivot_rel = opt.pivot_rel;
+  so.linear_solver = &linear;
   const solve::SolveReport r = solver.solve(util::span<double>(x.data(), size_t(x.size())), so);
   for (const solve::StrategyReport &s : r.strategies) {
     rep.iterations += s.iterations;
