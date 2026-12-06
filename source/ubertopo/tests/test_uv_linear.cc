@@ -9,6 +9,7 @@
  *    stats;
  *  - the oracle: every stage on a few cases with Factorization::Ldlt and
  *    Supernodal, the same acceptance and UVs within a tolerance;
+ *  - ARAP's local/global stage runs in the scalar mode on those cases;
  *  - LSCM's and ARAP's UVs on Z1's sphere at 10^4 triangles (where ARAP
  *    iterates) are bit-identical at max_threads 1 and the pool's default,
  *    under Ordering::Auto and with nested dissection forced.
@@ -447,7 +448,8 @@ Compare compare(const ue::CaseKeep &a, const ue::CaseKeep &b)
   return c;
 }
 
-/* The oracle: Ldlt against the supernodal factor, every stage. The tolerances are relative to the
+/* The oracle: Ldlt against the supernodal factor, every stage; and ARAP's
+ * local/global stage in the scalar mode. The tolerances are relative to the
  * layout's size (plan §4):
  *  - LSCM: rounding in another elimination order, c κ ε with κ up to about
  *    10^7 on Z1 at 10^4 (measured 2.6e-9);
@@ -487,6 +489,10 @@ void test_oracle()
     printf("oracle %s: worst UV difference %.3g of the layout (tolerance %.3g)\n", sn.method(i)->name(), worst[i],
            tol[i]);
   }
+  printf("ARAP local/global: %d scalar factorizations, %d fell back\n", sn.arap_stats.scalar,
+         sn.arap_stats.scalar_fallbacks);
+  UT_CHECK(sn.arap_stats.scalar > 0 && sn.arap_stats.scalar_fallbacks == 0);
+  UT_CHECK(ld.arap_stats.scalar > 0 && ld.arap_stats.scalar_fallbacks == 0);
 }
 
 /* the same bits at one thread and at the pool's default, on Z1's sphere at
@@ -508,6 +514,7 @@ void test_threads()
                  memcmp(ka.mo.uv.data(), kb.mo.uv.data(), sizeof(ka.mo.uv[0]) * size_t(ka.mo.uv.size())) == 0);
       }
     }
+    UT_CHECK(all.arap_stats.scalar > 0);
   }
 }
 

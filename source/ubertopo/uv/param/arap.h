@@ -20,7 +20,9 @@
  *  2. **Local/global** under kArapLocalGlobal (ArapLocalKind: the local step
  *     fits each triangle's rotation, the global step solves the constant
  *     Laplacian-like system, factored once), converged at a relative
- *     decrease of kArapEnergyRel.
+ *     decrease of kArapEnergyRel. That system is L ⊗ I₂, so it is factored
+ *     as the scalar L, with u and v as two right-hand sides (linear.h's
+ *     scalar mode; owner decision 3 of W9b).
  *  3. **The guarded Newton stage**, under kSdNewton (IsoKind's ARAP energy
  *     with its analytic projected Hessian and the flip guard's step limit).
  *     It runs when ArapOptions::newton says: by default (IfNeeded) when
@@ -87,7 +89,8 @@ struct ArapOptions {
   double soft_pin_weight = defaults::kSoftPinWeight;
   double energy_floor = defaults::kNlEnergyFloor; /* per unit of weighted area */
   double pivot_rel = defaults::kPivotRel;
-  /** Both of ARAP's own stages; lscm and tutte keep their own. */
+  /** Both of ARAP's own stages (local/global in the scalar mode, linear.h);
+   * lscm and tutte keep their own. */
   LinearOptions linear;
 };
 
@@ -101,6 +104,11 @@ struct ArapTrail {
   uint32_t local_global_flips = 0; /* rows local/global flipped that were valid at the start */
   int32_t local_global_iterations = 0;
   int32_t newton_iterations = 0;
+  bool local_global_scalar = false; /* local/global factored L, not L ⊗ I₂ (linear.h) */
+  /* wall times, reported only: building and preparing the local/global
+   * problem (its 2 x 2 pattern), and its solve */
+  double local_global_prepare_seconds = 0.0;
+  double local_global_seconds = 0.0;
 };
 
 /** Solves chart @p c by ARAP (see the header comment), as lscm_chart:

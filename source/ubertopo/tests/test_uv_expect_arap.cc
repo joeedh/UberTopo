@@ -6,7 +6,8 @@
  * [--trail] (--newton picks when the guarded Newton stage runs; the default
  * is ArapOptions's, IfNeeded. --trail prints, for the double runs of the
  * sweep, every chart whose start flipped or that ARAP left unconverged: its
- * ArapTrail.) */
+ * ArapTrail.) Local/global must factor the scalar Laplacian on every chart it
+ * factors (linear.h's scalar mode). */
 
 #include <string_view>
 
@@ -92,6 +93,13 @@ int main(int argc, char **argv)
     print_trails(m, args);
     return ut_test_end();
   }
+  /* local/global factors the scalar Laplacian (W9b step 6): no fallback to
+   * L ⊗ I₂ anywhere in the sweep */
+  uv::LinearStats lin;
+  m.opt.linear.stats = &lin;
   ue::run_family(m, expect::kArap, args, {});
+  printf("arap local/global: %d scalar factorizations, %d fell back to the whole matrix\n", lin.scalar,
+         lin.scalar_fallbacks);
+  UT_CHECK(lin.scalar > 0 && lin.scalar_fallbacks == 0);
   return ut_test_end();
 }

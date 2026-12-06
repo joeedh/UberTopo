@@ -3,6 +3,7 @@
 #include "ubertopo/uv/param/arap.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 #include "litestl/solve/problem.h"
@@ -188,6 +189,7 @@ bool arap_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
   util::Vector<double> xa = x;
   bool lg_ok = false, lg_converged = false;
   {
+    const auto t_prepare = std::chrono::steady_clock::now();
     solve::Problem problem(n, 2);
     ArapLocalKind ak(s);
     EdgeSpringLocalKind sk;
@@ -220,9 +222,12 @@ bool arap_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
       reason = "ARAP's problem failed to prepare";
       return false;
     }
+    tr.local_global_prepare_seconds =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - t_prepare).count();
     const solve::StrategySpec spec{solve::StrategyKind::LocalGlobal,
                                    {opt.local_global.iterations, opt.local_global.evaluations}};
-    UvLinearSolver linear(opt.linear, opt.pivot_rel);
+    /* the scalar mode: the global matrix is L ⊗ I₂ (linear.h) */
+    UvLinearSolver linear(opt.linear, opt.pivot_rel, true);
     const solve::SolveOptions so =
         nl_solve_options(std::span<const solve::StrategySpec>(&spec, 1), linear, opt.energy_floor * wa);
     const solve::SolveReport r = solver.solve(util::span<double>(xa.data(), size_t(xa.size())), so);
@@ -230,6 +235,8 @@ bool arap_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
     lg_ok = r.converged_or_decreasing();
     lg_converged = r.converged();
     tr.local_global_iterations = strategy_iterations(r);
+    tr.local_global_scalar = linear.stats().factorizations > 0 && linear.scalar();
+    tr.local_global_seconds = r.seconds;
   }
 
   /* 4. the guarded Newton stage */
