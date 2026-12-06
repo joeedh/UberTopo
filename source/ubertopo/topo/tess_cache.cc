@@ -553,8 +553,19 @@ template <geom::CoordType C> bool TessCache<C>::same_entries(const TessCache &o)
   return true;
 }
 
+/* refresh, update_rows, warm_faces, edge_keys and forget_keys are defined and
+ * instantiated member by member in tess_refresh.cc. A class instantiation here
+ * still names them, which MSVC reports as C4661; the class must be instantiated
+ * whole because tess_cache.h declares it extern, inline members included. */
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4661)
+#endif
 template class TessCache<double>;
 template class TessCache<float>;
 template class TessCache<geom::Lattice>;
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 } // namespace ubertopo::topo
