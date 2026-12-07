@@ -5,7 +5,8 @@
   2026-12-06 (§4's "Scope limits" and W13's "Narrowed" block). Implements
   [the UV plan](2026-12-02-uv-generation.md) §4.6 ("Fallback") and §4.8 (the per-chart
   report), at the narrowed scope.
-- **Status:** v2, revised after its fresh-context review ("Review" below).
+- **Status:** v2, revised after its fresh-context review ("Review" below); **built**
+  2026-12-07 (built log, W13).
 
 ## Owner direction (2026-12-06, verbatim)
 

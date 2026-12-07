@@ -2072,3 +2072,24 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Fix / technique:** when choosing between orderings for UV systems, use litestl's
   shuffled measurements, not its row-major ones: UberTopo never hands a solver a
   structured numbering.
+
+## One chart's truncated overlap test rejects every chart of a stage
+
+- **Symptom:** a chart whose own boundary is clean is rejected "the chart overlaps
+  itself" by a stage, but accepted when the stage runs on it alone.
+- **Cause:** acceptance (`uv/param/accept.cc`) runs one overlap test over the whole
+  chart set and reads its `overlap_truncated` once. If any chart's test hits the
+  per-chunk hit cap, every solved chart of that run is rejected Overlaps.
+- **Fix / technique:** test the chart with `find_chart_overlaps` on its own UVs. The
+  fallback chain (`uv/param/chain.h`) does this for every Overlaps rejection and re-runs
+  a leaked chart alone (`ParamReport::leak_reruns`), so one chart can't push another
+  down the chain. `accept.cc` itself is unchanged, so the single stages still behave
+  this way.
+
+## A fallback-chain test reports fewer attempts than steps it stubbed
+
+- **Symptom:** with the same stub method at steps 1, 2 and 3, a chart has two attempts,
+  not four, before step 4.
+- **Cause:** the chain skips a step whose method is the same object as an earlier
+  step's (so requesting LSCM doesn't run LSCM twice).
+- **Fix / technique:** give each stubbed step its own instance.

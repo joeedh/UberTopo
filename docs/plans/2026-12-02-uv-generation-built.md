@@ -2516,3 +2516,81 @@ litestl change.
      test is not relaxed.
   6. Tutte+SD's long-test timeout drops from 4,500 s to 1,500 s (it takes 146–166 s in
      Release). Built 2026-12-07.
+
+## W13
+
+The fallback chain and the report, at the owner's narrowed scope (2026-12-06). **Built
+2026-12-07 on branch `uv-w13`.** Plan: [2026-12-07-uv-w13-fallback.md](2026-12-07-uv-w13-fallback.md)
+(v2, after its fresh-context review).
+
+- **Code (all in `ubertopo_uv`):**
+  - `uv/param/chain.h`, `.cc`: `ChainOptions`, `ChainDebug`, `ParamResult`,
+    `run_chain`, `parameterize` (the stage entry point of §4.8), `FaceMethod` (step 4),
+    `ProjectionMethod` (step 5), `layout_plane`, `layout_axis`, `zero_if_not_finite`.
+  - `uv/report.h`, `.cc`: `ChainStep`, `ChainAttempt`, `ChainChartReport`,
+    `ParamReport`, `format_report`.
+  - `uv/chart/chart_set.h`, `.cc`: `ChartMode::Faces` (no edge joins two faces).
+  - `uv/param/method.h`: `MethodInput::solve`, an optional per-chart mask;
+    `run_single_stage` (`accept.cc`) refuses a masked-out chart without solving it.
+  - Tests: `test_uv_fallback` (stubs on small meshes, under a second) and
+    `test_uv_fallback_sweep` (the same binary with `--sweep`, label `long`, about 7 s).
+- **What the code settled:**
+  - Per chart, as the owner asked: later steps run only on pending charts (the mask),
+    and the chain copies only pending charts' results. Tested: a chart accepted at step
+    1 keeps its UVs bit for bit while the other chart is forced to steps 2, 3, 4 and 5,
+    or a method writes garbage over every chart, and they equal a run on its faces
+    alone.
+  - Non-disk charts skip steps 1–3 and take step 4 directly (§4.6).
+  - A step whose method is the same object as an earlier step's is skipped. A method
+    that doesn't read the seam chart set (or, at step 4, the Faces set) is refused for
+    every pending chart.
+  - Stub acceptance: a method that returns no `ChartReport` is judged by `accept_charts`
+    with `ChainOptions::stub_accept`. The real stages keep their own acceptance, bound
+    on.
+  - Overlap truncation leak: acceptance's overlap test is one per run, so a truncated
+    test rejects every chart (`docs/debugging.md`). The chain re-checks each Overlaps
+    rejection with `find_chart_overlaps` and re-runs a leaked chart alone.
+  - Steps 4 and 5 use acceptance with the bound off (validity only). Each face is laid
+    out front up. A seam chart's final step is the highest any of its faces needed.
+  - The last resort: a face whose UVs aren't finite after step 5 gets (0, 0); the final
+    per-corner layout is checked again. No path leaves a non-finite UV.
+- **Deviations from the plan:**
+  - Step 5 is not "one triangle per chart": UVs are stored per corner, so a face of
+    several triangles can't be split. Step 5 projects each face along T(f)'s own axis
+    (`face_proj_axis`, else `planar_tess_axis`), where T(f) is valid by its contract in
+    exact coordinates.
+  - §4.6's feedback order (OverBound or Overlaps at step 1 goes to feedback) waits for
+    W14: such charts are marked `wants_feedback` and go on to steps 2–3.
+  - The projections at steps 4 and 5 ignore pins (Tutte+SD at step 4 keeps them); the
+    report counts the pinned faces projected.
+  - The report holds status, attempts (step, method, status, acceptance code, stage
+    codes, reason) and final step per chart, as narrowed. Strategy trails and energies
+    stay in `ChainDebug` (each step's `MethodOutput`).
+  - Not in W13: the table's `Fallback` entries and the refusal codes that need the
+    report are `kUnwrap` entries, so they move to W14 with the pipeline.
+- **Results (recorded, not optimized):**
+  - `test_uv_fallback`: every step forced once (step 1 real LSCM; step 2 after a failing
+    stub; step 3 after a NaN stub, NotSolved, and after a mirrored-Ok stub, Flipped;
+    step 4 on planar faces, non-planar faces through Tutte+SD, a closed cube and a
+    face with a hole; step 5 on those four meshes in double, float and Lattice). Passes.
+  - Step 5 alone on every default-sweep case point under 10⁴ polygons (557 case points
+    over the three coordinate types; 4 skipped): 111,949 faces, every corner UV finite,
+    every face accepted, none zeroed.
+  - The default chain (ABF++ requested) on the same points: 4,109 charts ended at step
+    1: 3,997; 2: 9; 3: 10; 4: 93; 5: 0. None failed; 44 marked `wants_feedback`.
+    Every point listed below is counted per coordinate type.
+    - Step 4 because the chart isn't a disk (needs W14's cuts): C2 (3), C3 (9), C4
+      (15), T1 (6), T2 (3), T6 (6), T7 (6).
+    - Step 2, ABF++ rejected and LSCM accepted: D6 (3, NotConverged), Z1 (6, OverBound).
+    - Step 3: C2 (3, ABF++ Flipped), D5 kind=1 (5, Overlaps), G2 (2, Overlaps).
+    - Step 4 after steps 1–3 were rejected: D2 (8: OverBound, NotConverged, Flipped),
+      D4 (9, OverBound), D5 (1, Overlaps), D6 (3, NotConverged), F4 (3, Overlaps), G2
+      (4, Overlaps), G6 (2, Overlaps), T11 (2 of 3 charts at 3 points, NotConverged),
+      T2 (3, Flipped or Overlaps), T4 (3, Overlaps), T9 (3, Overlaps).
+    - G6 has a `kUnwrap` entry `Fallback(1)` ("the requested method is accepted"); in
+      W13's chain it ends at step 4 (seeds 1 and 2, double). For the owner (W14's
+      entry).
+    - The other `Fallback(1)` entries (S1, D1, T3, Z2) end at step 1.
+- **Existing results:** unchanged by construction. The mask is empty for every
+  existing caller, `ChartMode::Faces` is used only by the chain, and acceptance is
+  untouched. The existing long UV tests were not rerun.
