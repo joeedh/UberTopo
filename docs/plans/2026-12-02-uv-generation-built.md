@@ -2502,3 +2502,17 @@ litestl change.
     of about 2·10⁵ triangles). Not measured below that.
   - ARAP's scalar Laplacian and Tutte's matrix hold 2.0·10⁶ entries at 10⁶ triangles, so
     `Auto` picks AMD for them, as intended.
+- **Owner decisions (2026-12-07; "ok recommendations sound good"):**
+  1. ARAP's 6.1 s is accepted; 15 s is the binding target, and the scalar 5 s is
+     dropped. No scalar local/global loop is built.
+  2. The Newton stages (Tutte+SD's, ABF++'s, ARAP's Newton stage) use `Auto` with a
+     threshold of 1.5·10⁶ entries (`defaults::kAutoNdMinNnzNewton`). The stages that
+     factor once keep 4·10⁶. Built 2026-12-07.
+  3. The XL targets are judged on the `Sse2` kernel, not `Portable`.
+  4. A very large chart factored inside a pool worker (more than 16 charts) gets one
+     thread. Solving charts above a size limit on the calling thread is a later small
+     follow-up, not built now.
+  5. T4's bow-tie verdict, which now flips on rounding, is left to W14's cuts. The touch
+     test is not relaxed.
+  6. Tutte+SD's long-test timeout drops from 4,500 s to 1,500 s (it takes 146–166 s in
+     Release). Built 2026-12-07.

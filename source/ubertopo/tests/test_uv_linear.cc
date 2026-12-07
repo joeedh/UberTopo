@@ -403,6 +403,7 @@ struct Stages {
     set_linear(abf.opt.linear, k, threads, ord, nullptr);
     set_linear(abf.opt.recon.linear, k, threads, ord, nullptr);
     set_linear(arap.opt.linear, k, threads, ord, &arap_stats);
+    set_linear(arap.opt.newton_linear, k, threads, ord, nullptr);
     set_linear(arap.opt.lscm.linear, k, threads, ord, nullptr);
     set_linear(arap.opt.tutte.linear, k, threads, ord, nullptr);
     set_linear(sd.opt.linear, k, threads, ord, nullptr);
@@ -547,6 +548,20 @@ void test_threads()
 
 } // namespace
 
+/* the Newton stages take Auto's lower threshold; the single-factorization
+ * stages keep litestl's */
+void test_thresholds()
+{
+  namespace d = uv::defaults;
+  UT_CHECK(uv::LscmOptions().linear.auto_nd_min_nnz == d::kAutoNdMinNnz);
+  UT_CHECK(uv::TutteOptions().linear.auto_nd_min_nnz == d::kAutoNdMinNnz);
+  UT_CHECK(uv::ArapOptions().linear.auto_nd_min_nnz == d::kAutoNdMinNnz);
+  UT_CHECK(uv::ArapOptions().newton_linear.auto_nd_min_nnz == d::kAutoNdMinNnzNewton);
+  UT_CHECK(uv::AbfOptions().linear.auto_nd_min_nnz == d::kAutoNdMinNnzNewton);
+  UT_CHECK(uv::AbfOptions().recon.linear.auto_nd_min_nnz == d::kAutoNdMinNnz);
+  UT_CHECK(uv::TutteSdOptions().linear.auto_nd_min_nnz == d::kAutoNdMinNnzNewton);
+}
+
 int main(int argc, char **argv)
 {
   for (int i = 1; i < argc; i++) {
@@ -556,5 +571,6 @@ int main(int argc, char **argv)
   test_scalar_mode(Factorization::Ldlt);
   test_oracle();
   test_threads();
+  test_thresholds();
   return ut_test_end();
 }

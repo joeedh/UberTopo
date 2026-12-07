@@ -89,9 +89,11 @@ struct ArapOptions {
   double soft_pin_weight = defaults::kSoftPinWeight;
   double energy_floor = defaults::kNlEnergyFloor; /* per unit of weighted area */
   double pivot_rel = defaults::kPivotRel;
-  /** Both of ARAP's own stages (local/global in the scalar mode, linear.h);
-   * lscm and tutte keep their own. */
+  /** Local/global's (in the scalar mode, linear.h); lscm and tutte keep
+   * their own. */
   LinearOptions linear;
+  /** The Newton stage's. */
+  LinearOptions newton_linear = newton_linear_options();
 };
 
 /** What arap_chart did, beyond the ChartReport (for tests and uvlab). */

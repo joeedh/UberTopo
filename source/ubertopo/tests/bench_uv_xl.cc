@@ -254,6 +254,7 @@ int main(int argc, char **argv)
       else if (stage == "arap") {
         uv::ArapOptions o;
         set_linear(o.linear, a, &st_main);
+        set_linear(o.newton_linear, a, &st_main);
         set_linear(o.lscm.linear, a, &st_lscm);
         set_linear(o.tutte.linear, a, &st_tutte);
         o.lscm.linear.drop_zeros = a.drop_zeros;

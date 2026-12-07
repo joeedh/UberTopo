@@ -285,7 +285,7 @@ bool arap_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cls
       return false;
     }
     const solve::StrategySpec spec{solve::StrategyKind::Newton, {opt.newton.iterations, opt.newton.evaluations}};
-    UvLinearSolver linear(opt.linear, opt.pivot_rel);
+    UvLinearSolver linear(opt.newton_linear, opt.pivot_rel);
     const solve::SolveOptions so =
         nl_solve_options(std::span<const solve::StrategySpec>(&spec, 1), linear, opt.energy_floor * wa);
     const solve::SolveReport r = solver.solve(util::span<double>(xa.data(), size_t(xa.size())), so);

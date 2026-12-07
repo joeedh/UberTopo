@@ -152,6 +152,11 @@ inline constexpr int32_t kRegularizeRetries = 3;
  * dissection from this many entries in the upper triangle, AMD below (W9b
  * step 6; litestl's SupernodalOptions default). */
 inline constexpr int64_t kAutoNdMinNnz = 4000000;
+/** The threshold for a Newton stage (Tutte+SD's, ABF++'s, ARAP's Newton
+ * stage), which factors one analyzed pattern many times: nested dissection
+ * wins from about 4 factorizations at every size measured, down to 1.5e6
+ * entries (charts of about 2e5 triangles; owner, 2026-12-07). */
+inline constexpr int64_t kAutoNdMinNnzNewton = 1500000;
 
 /* ---- Flips (§4.3, W10a) ---- */
 

@@ -140,7 +140,7 @@ struct AbfOptions {
   Policy policy = default_policy(RecipeKind::AbfAngles);
   defaults::Budget budget = defaults::kAbfNewton;
   double pivot_rel = defaults::kPivotRel;
-  LinearOptions linear; /* the reduced matrix's; recon keeps its own */
+  LinearOptions linear = newton_linear_options(); /* the reduced matrix's; recon keeps its own */
   double regularize = defaults::kRegularize;
   int32_t regularize_retries = defaults::kRegularizeRetries;
   /** The absolute convergence floor on max(stationarity, |C|_inf) (see the

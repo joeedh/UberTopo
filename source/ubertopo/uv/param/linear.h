@@ -73,6 +73,14 @@ struct LinearOptions {
   LinearStats *stats = nullptr;
 };
 
+/** A Newton stage's options: Auto's threshold is kAutoNdMinNnzNewton. */
+inline LinearOptions newton_linear_options()
+{
+  LinearOptions o;
+  o.auto_nd_min_nnz = defaults::kAutoNdMinNnzNewton;
+  return o;
+}
+
 class UvLinearSolver final : public litestl::solve::LinearSolver {
 public:
   /** @p scalar_blocks enables the scalar mode (see the header comment). */
