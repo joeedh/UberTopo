@@ -2594,3 +2594,10 @@ The fallback chain and the report, at the owner's narrowed scope (2026-12-06). *
 - **Existing results:** unchanged by construction. The mask is empty for every
   existing caller, `ChartMode::Faces` is used only by the chain, and acceptance is
   untouched. The existing long UV tests were not rerun.
+- **Owner decisions (2026-12-07; "your decisions are fine"):**
+  1. Step 5 projects each face along T(f)'s axis instead of one triangle per chart.
+  2. The feedback order waits for W14; until then such charts go on to steps 2–3,
+     marked `wants_feedback`.
+  3. Steps 4 and 5's projections ignore pins; revisit if pinned charts end there.
+  4. G6 ending at step 4 against its `Fallback(1)` entry is decided in W14.
+  5. `test_uv_fallback_sweep` keeps Z1 at 10⁴ triangles (about 6 s).
