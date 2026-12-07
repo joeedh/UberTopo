@@ -5,7 +5,7 @@
   2026-12-06 (§4's "Scope limits" and W13's "Narrowed" block). Implements
   [the UV plan](2026-12-02-uv-generation.md) §4.6 ("Fallback") and §4.8 (the per-chart
   report), at the narrowed scope.
-- **Status:** draft, before its fresh-context review.
+- **Status:** v2, revised after its fresh-context review ("Review" below).
 
 ## Owner direction (2026-12-06, verbatim)
 
@@ -65,7 +65,7 @@ struct ChainChartReport {
   ChartClass cls; MethodStatus status; ChainStep step; // the step it ended on
   uint8_t attempts; std::array<ChainAttempt, 5> attempt;
   uint8_t wants_feedback;    // a step 1-3 rejection was OverBound or Overlaps only (§4.6)
-  uint8_t pins_dropped;      // had pins and ended at step 4 or 5 (pins ignored there)
+  uint32_t pinned_faces_projected; // faces with pins laid out by a projection (pins ignored)
 };
 struct ParamReport {
   Vector<ChainChartReport> chart;
@@ -76,7 +76,8 @@ struct ParamReport {
 struct ChainOptions {
   const Method *requested = nullptr; // null: ABF++
   const Method *lscm = nullptr, *tutte_sd = nullptr, *faces = nullptr; // null: built-in; tests stub them
-  AcceptOptions accept;   // for methods that return no ChartReport (stubs), steps 1-3
+  AcceptOptions stub_accept; // only for methods that return no ChartReport (test stubs); the real
+                             // stages run their own acceptance, bound on
   ChainDebug *debug = nullptr;
 };
 struct ParamResult {
@@ -86,7 +87,8 @@ struct ParamResult {
   Vector<float2> corner_uv;   // the final layout, per corner of `charts`
   ParamReport report;
 };
-template <C> void run_chain(const Complex<C>&, std::string_view layout, ChartSet &&cs, const ChainOptions&, ParamResult&);
+template <C> void run_chain(const Complex<C>&, std::string_view layout, const TessCache<C>&, ChartSet &&cs,
+                            const ChainOptions&, ParamResult&);
 template <C> ChartBuildCode parameterize(const Complex<C>&, std::string_view layout, const TessCache<C>&,
                                          const ChainOptions&, ParamResult&, std::span<const uint32_t> faces = {});
 ```
@@ -99,17 +101,35 @@ template <C> ChartBuildCode parameterize(const Complex<C>&, std::string_view lay
   (§4.6: they "take step 4 directly"; the single stages would refuse them NotDisk).
 - Steps 1–3: run the step's method (`run_method`) with `MethodInput::solve` = pending.
   For each pending chart: accepted iff its outcome is Ok. A method that returns no
-  `ChartReport` (a stub, a baseline) is judged by `accept_charts` with
-  `ChainOptions::accept`, as if solved and converged. Record the attempt; accepted charts
-  leave pending.
+  `ChartReport` (a test stub) is judged by `accept_charts` with
+  `ChainOptions::stub_accept`, as if solved and converged. Record the attempt; accepted
+  charts leave pending.
+  - A method at steps 1–3 must read the seam chart set (`traits()`: `charts == Seams`
+    and `param`); otherwise its step is skipped and every pending chart gets a Refused
+    attempt saying so. The step-4 method must have `charts == Faces` and `param`.
+  - Overlap truncation is per run, not per chart (`accept.cc`: one `overlap_truncated`
+    for the whole set), so one chart's truncated overlap test would reject every other
+    chart of the step as Overlaps. The chain re-checks each chart rejected Overlaps with
+    `find_chart_overlaps` on that chart alone; if that finds no overlap and isn't
+    truncated, it re-runs the step's method with that chart alone in the mask and takes
+    that verdict. `accept.cc` is unchanged, so existing results are too.
+  - Expected effect, recorded and not tuned: the real stages apply the distortion bound
+    themselves, so until W14's feedback a chart rejected OverBound at step 1 will mostly
+    be OverBound at steps 2–3 too, and end at step 4 as single faces. The sweep labels
+    these.
   - A step whose method is the same object as an earlier step's is skipped (requested =
     LSCM skips step 2).
   - Feedback order (§4.6): a chart rejected only for OverBound or Overlaps should go to
-    feedback, not to steps 2–3. Feedback is W14's, so W13 marks `wants_feedback` and
+    feedback, not to steps 2–3. Feedback is W14's, so W13 marks `wants_feedback` (from
+    step 1's verdict only) and
     continues to steps 2–3. W14 changes this one branch. (Going straight to step 4 would
     cut every such chart into faces until W14 lands.)
 - Step 4: build the Faces chart set over the pending charts' faces (`build_chart_set`,
-  mode Faces, same exclusion, no flip pass) and run the step-4 method on it. Per face:
+  mode Faces, same exclusion, no flip pass, the caller's `TessCache`) and run the step-4
+  method on it. Each face is laid out front up (sign +1, as `build_chart_set` orients a
+  one-face chart), even where its seam chart had reversed it; the final `corner_uv`
+  mixes both conventions, which is fine because each chart's orientation is its own.
+  Per face:
   - planar (`face_proj_axis < 0`): project the face's UV vertices onto the plane of its
     area vector (the sum of its judge triangles' cross products), oriented so the judge
     triangles wind positively, then `place_unpinned`. Isometric for a planar face;
@@ -117,12 +137,19 @@ template <C> ChartBuildCode parameterize(const Complex<C>&, std::string_view lay
   - Acceptance with the bound off (validity only: finite, no flips, non-zero area, no
     self-overlap). A seam chart's step-4 attempt is accepted iff all its faces are.
 - Step 5, on the faces rejected at step 4: the face's UV vertices projected along T(f)'s
-  axis (the axis whose projection gives every judge triangle the same non-zero
-  orientation, tried from the largest area-vector component), mirrored if needed to wind
-  positively, then `place_unpinned`. Acceptance as step 4. A face still rejected (float2
-  rounding, or no axis found, which T(f)'s contract rules out) keeps its finite UVs and
-  its chart ends Failed with the reason. UVs that aren't finite are replaced by the
-  face's centroid-projection so no path leaves a non-finite UV.
+  own axis, read from the complex as `FaceTess` chooses it (`face_proj_axis`, else
+  `planar_tess_axis` on the face's points), mirrored if needed to wind positively, then
+  `place_unpinned`. Acceptance as step 4. T(f)'s guarantee holds in C's exact
+  coordinates; `uv_pos` is already rounded (Lattice to double, centred) and the result
+  is stored as float2, so a very thin triangle can still be rejected. Such a face keeps
+  its finite UVs and its chart ends Failed with the reason.
+  - For a planar face, step 4's projection is an affine image of step 5's, so step 5
+    rarely rescues a planar face step 4 rejected. It matters for non-planar faces whose
+    Tutte+SD layout was rejected.
+  - Last resort: a UV that isn't finite after placement (an area ratio that overflows)
+    sets the face's UVs to (0, 0), finite and Failed. The helper is tested directly.
+- A seam chart's final step is the highest step any of its faces needed (5 if any face
+  went to step 5); its step-4 and step-5 attempts record pieces and pieces accepted.
 - The final layout: `corner_uv[i]` from the seam layout for charts accepted at 1–3, else
   from the face layout (each face's corners are in the same TessCache order in both
   sets, so slot-to-slot).
@@ -142,8 +169,9 @@ template <C> ChartBuildCode parameterize(const Complex<C>&, std::string_view lay
 ## Pins at steps 4 and 5
 
 - The projection ignores pins (a one-face chart's pins are seldom meaningful after the
-  chart they belonged to failed). Tutte+SD at step 4 keeps them as it does. A chart with
-  pins that ends at step 4 or 5 sets `pins_dropped`. Listed for the owner.
+  chart they belonged to failed). Tutte+SD at step 4 keeps them as it does. The report
+  counts, per chart, the faces with pins that were laid out by a projection
+  (`pinned_faces_projected`, replacing `pins_dropped`). Listed for the owner.
 
 ## Tests (`test_uv_fallback`, small meshes only, seconds)
 
@@ -167,26 +195,56 @@ template <C> ChartBuildCode parameterize(const Complex<C>&, std::string_view lay
     going directly);
   - step 5: steps 1–4 `FailAll`.
 - Per chart: two charts, chart A accepted at step 1, chart B forced down to 3 and to 5.
-  Chart A's UVs are bit-identical to a run where B also succeeds, and A has one attempt.
-  `WriteAll` at step 2 leaves A unchanged.
+  Chart A's UVs are bit-identical to a run where B also succeeds and to a run whose scope
+  is A's faces alone, and A has one attempt. `WriteAll` at step 2 leaves A unchanged.
+  (A `NanOk` chart is Failed before acceptance, so its attempt reads NotSolved.)
 - Report: attempts, reasons and codes per chart; `ended_at` counts; `format_report`
   prints.
 - Every run: no non-finite `corner_uv`.
-- Step 5 on every case: steps 1–4 `FailAll` on every default-sweep case point with fewer
-  than 10⁴ polygons, in double, float and Lattice. Check: every corner UV finite; count
-  (and print) faces whose step-5 layout acceptance rejects. Expected 0; any are recorded,
-  not fixed by tuning.
+- The last-resort helper turns non-finite UVs into (0, 0).
+- Not in W13: the table's `Fallback` entries and the refusal codes that need the report
+  are all `kUnwrap` entries, so they move to W14 with the pipeline.
 
 ## What is recorded
 
-- `test_uv_fallback --sweep` (ctest `test_uv_fallback_sweep`, label `long`): the default
-  chain (ABF++ requested) on every default-sweep case point under 10⁴ polygons, in the
-  three coordinate types. Prints per point the charts' final steps; the totals per step
-  and the points that end at 4 or 5 go to the built log. Not optimized.
+- `test_uv_fallback --sweep` (ctest `test_uv_fallback_sweep`, label `long`), on every
+  default-sweep case point under 10⁴ polygons, in the three coordinate types:
+  - step 5 alone (steps 1–4 `FailAll`): every corner UV finite; the faces step 5's
+    acceptance rejects are counted and printed;
+  - the default chain (ABF++ requested): the charts' final steps per point.
+  The totals per step and the points that end at 4 or 5 go to the built log. Not
+  optimized; the sweep is run once for the record.
 - Existing UV results: unchanged by construction (the mask is empty for every existing
-  caller; `Faces` is a new mode no existing caller uses). The long tests aren't rerun;
-  the short UV tests are.
+  caller; `Faces` is a new mode no existing caller uses; `accept.cc`'s acceptance is
+  untouched). The existing long UV tests aren't rerun; the short UV tests are.
 
 ## Review
 
-(pending)
+Fresh-context review, 2026-12-07 (read-only agent given this file, the phase-3 W13
+section, §4.6, §4.8 and the code). Findings and what changed:
+
+- **Must-fix:**
+  - Overlap truncation is per run, so one chart's truncated test rejects every chart of
+    the step: the chain re-checks Overlaps rejections per chart and re-runs a leaked one
+    alone (How the chain runs). Test added.
+  - Steps 1–3 must read the seam chart set; baselines read Islands: methods whose traits
+    don't match are refused; "a baseline" dropped.
+  - `run_chain` had no `TessCache` for step 4's chart set: it takes one.
+- **Should-fix:**
+  - Step 5 searched for an axis: it reads T(f)'s own axis; the rounding caveat widened;
+    step 5's limited value on planar faces stated.
+  - Non-finite guarantee not closed (area ratio overflow): (0, 0) last resort, tested.
+  - `ChainOptions::accept` only affects stubs: renamed `stub_accept`; the OverBound
+    effect until W14 stated.
+  - Faces flip orientation in the Faces set: the convention stated (front up); corner
+    mapping is through `slot_of_face` and `face_corner_off` in each set.
+  - Charts split between steps 4 and 5: final step is the highest; `pins_dropped`
+    replaced by a per-face count of projected pinned faces.
+  - Step 5 on every case conflicted with "small meshes, quick": moved to the `long`
+    sweep test.
+- **Nit:**
+  - `== Islands ? … : "seams"` in uvlab: only the chain uses Faces, so uvlab never sees
+    it; the Faces check goes first in `classify_edges`.
+  - Isolation test also against a run on A's faces alone: added.
+  - `wants_feedback` from step 1 only; `NanOk` attempts read NotSolved: adopted.
+  - The report's refusal-code tests: moved to W14 with the `kUnwrap` entries, stated.
