@@ -2396,3 +2396,109 @@ unchanged).
   - Z1's sphere at 10⁶ faces stays in Tutte+SD's long test, though it now dominates it
     (448–574 s a run). W9b's supernodal factorization is the lever; tighten the
     4,500 s timeout once it lands.
+
+## W9b step 6
+
+The supernodal LDLᵀ in the UV stages, 2026-12-06, on branch `uv-w9b6` (from a2695bb,
+litestl 38e1b9c). Plan: [2026-12-06-uv-w9b-step6.md](2026-12-06-uv-w9b-step6.md). No
+litestl change.
+
+- **What was built:**
+  - `uv/param/linear.h`, `.cc`: `LinearOptions` (one per stage), `UvLinearSolver` (a
+    `solve::LinearSolver` over `SupernodalLdlt`, the default, or `Ldlt`, the test
+    oracle, with timing stats and a scalar mode) and `UvPreconditioner` (Tutte's GMRES).
+  - Every factorization site uses it: LSCM, Tutte (start and preconditioner), ABF++'s
+    reduced matrix, ARAP's local/global and Newton stages, and Tutte+SD.
+    `nl_solve_options` takes the linear solver in place of `pivot_rel`.
+  - ARAP's local/global stage factors the scalar Laplacian L in place of L ⊗ I₂, and
+    solves u and v as two right-hand sides (owner decision 3). The scalar mode checks
+    the values at every factorization and factors the whole matrix if they aren't
+    L ⊗ I₂. It never fell back: 144 scalar factorizations on the default sweep and 24 on
+    the long one.
+  - `test_uv_linear` (the scalar mode, the oracle on seven cases with per-stage
+    tolerances, and the same bits at 1 and 12 threads); `bench_uv_xl` (not a ctest).
+- **Results that change** (measured against master with a temporary dump of each run's
+  float-UV hash, iterations and acceptance; the commit messages list them in full):
+  - UV bits change at rounding level in most runs. Against `Ldlt` on the oracle cases,
+    the UVs move by at most 2.6·10⁻⁹ of the layout (LSCM), 1.9·10⁻⁸ (Tutte), 2.0·10⁻⁸
+    (ABF++), 1·10⁻¹¹ (ARAP) and 2.1·10⁻⁵ (Tutte+SD).
+  - T4 kind=0 (the bow-tie pinched at a vertex) is now rejected as overlapping by LSCM,
+    ARAP and Tutte+SD in all three coordinate types. The pinch's two UV vertices are
+    meant to coincide, and acceptance's exact touch test is decided by their last bits
+    (`docs/debugging.md`).
+  - Tutte+SD also rejects D5 kind=1 turns=100 in Lattice as overlapping. Its iterations
+    change on 18 runs (net −106), and its most for one chart falls from 412 to 365.
+  - ARAP's iterations change on 33 runs (net −10), ABF++'s on 3 (net −1). ARAP's scalar
+    mode alone changes no iteration count and no verdict.
+- **Tests:** `ctest -LE long` 103 of 103 pass (`test_blend_mesh` skipped). `ctest -L
+  long` 12 of 12 pass in 1,120 s, with the same chart tallies as before. Tutte+SD's long
+  test takes 146 s, from 2,157 s.
+- **XL benchmarks** (owner decision 5; `bench_uv_xl`, Release clang-cl, one binary,
+  candidates interleaved, best of 3; one thread is the whole stage inside a pool task
+  with one band; 12 threads is the pool's default on 16 cores). The targets are judged
+  on the `Sse2` kernel (research §9's "portable (SSE2)").
+
+  | Stage, Z1 at 10⁶ | Target | 1 thread, Sse2 | Portable | Avx2 | 12 threads |
+  |---|---|---|---|---|---|
+  | LSCM, grid | 10 s | **8.3 s** | 9.4 s | 6.9 s | 3.2 s |
+  | LSCM, sphere | 10 s | **7.7 s** | 8.4 s | 6.5 s | 3.5 s |
+  | ARAP, sphere, 20 local/global iterations without the initializer | 15 s; 5 s scalar | **6.1 s** | 6.8 s | 5.4 s | 3.5 s |
+  | ABF++, sphere (5 Newton factorizations) | 60 s | **29.1 s** | | 21.8 s | 11.6 s |
+  | Tutte+SD, sphere, from LSCM (10 factorizations) | 180 s | **44.2 s** | | | 14.1 s |
+  | Tutte+SD, sphere, from Tutte (11) | 180 s | **45.9 s** | | | 16.9 s |
+  | Tutte+SD, grid, from Tutte (24) | 180 s | **96.2 s** | | | 22.8 s |
+
+  - Every target is met except ARAP's scalar figure: 6.1 s against 5 s at one thread
+    with `Sse2` (met with 12 threads).
+    - ARAP's figure: `Solver::prepare` 1.41 s, analysis 0.68 s, the scalar factorization
+      0.94 s, then 0.155 s an iteration (measured over 13; the sphere converges in 13).
+      Of each iteration, the two-column solve is 0.066 s; the rest is the local step and
+      the 2 × 2 energy and gradient.
+    - The whole ARAP stage with its LSCM start takes 14.0 s.
+    - What remains is the 2 × 2 assembly, which the scalar mode doesn't reduce (plan
+      §3.2). The fallback is an UberTopo-side scalar local/global loop, not built.
+  - Before: LSCM on the grid with `Ldlt` + AMD took 57.1 s at one thread (53.8 s of it
+    factorizing).
+  - At one thread the ordering is a large share: nested dissection's analysis is 3.1–3.3 s
+    of LSCM's 7.7–8.3 s.
+  - Tutte+SD and ABF++ factor several times per analysis, so the factorization dominates
+    them: 2.6–3.3 s per Newton factorization at one thread with `Sse2`.
+  - Single-threaded timings vary between repeats, by up to 1.5× (one ABF++ run took 35.9 s
+    against a best of 29.1 s; see `docs/debugging.md`). Best of 3 absorbs it.
+- **`drop_zeros` for LSCM: not adopted.** At one thread it takes the grid from 8.3 s to
+  5.7 s, but the sphere from 7.7 s to 13.2 s (its factor grows 7 % and its analysis
+  takes 2.5× as long; `docs/debugging.md`). The plan's rule was to adopt it only if the
+  sphere lost nothing. (One repeat each; the factor sizes are deterministic.)
+- **`Auto`'s threshold** (`auto_nd_min_nnz`, litestl's default 4·10⁶ upper entries).
+  - The chart set already numbers UV vertices effectively at random (the builder sorts
+    by hashed persistent IDs), so these are litestl's "shuffled" case.
+  - ND / AMD is the ratio of analysis plus one factorization, best of 3:
+
+  | Upper entries (triangles) | LSCM grid, 1 t | LSCM sphere, 1 t | LSCM grid, 12 t | LSCM sphere, 12 t |
+  |---|---|---|---|---|
+  | 1.5·10⁶ (2·10⁵) | 1.44 | 1.59 | 1.31 | 1.31 |
+  | 3.0·10⁶ (4·10⁵) | 1.17 | 1.38 | 1.07 | 1.16 |
+  | 4.1·10⁶ (5.5·10⁵) | 1.12 | 1.29 | 0.98 | 1.11 |
+  | 5.3·10⁶ (7·10⁵) | 0.99 | 1.26 | 0.96 | 1.11 |
+  | 7.5·10⁶ (10⁶) | 0.92 | 1.09 | 0.89 | 0.99 |
+
+  - SD's first Newton Hessians give the same picture (1 thread: grid 1.16, 1.08, 1.03 and
+    sphere 1.34, 1.26, 1.02 at 3.0, 5.3 and 7.5·10⁶; 12 threads: grid 1.12, 0.95, 0.97
+    and sphere 1.17, 1.08, 1.07).
+  - ND's factor is 13–25 % smaller at every size (LSCM at 10⁶: 1.10·10⁸ against
+    1.45·10⁸ entries on the grid), and its factorization 1.4–2.4× faster. Its ordering
+    is 1.3–3.3× slower than AMD's (the most at one thread).
+  - **For a stage that factors once** (LSCM, Tutte, ARAP's local/global), ND breaks even
+    at about 5·10⁶ entries on the grid and above 7.5·10⁶ on the sphere at one thread. At 12
+    threads it breaks even at 4·10⁶ on the grid and at about 7.5·10⁶ on the sphere.
+    litestl's 4·10⁶ costs at most 12 % at 12 threads and 29 % at one thread (sphere,
+    4.1·10⁶), and saves a fifth of the factor's memory. Keep it.
+  - **For a stage that factors k times per analysis** (Tutte+SD and ABF++'s Newton,
+    ARAP's Newton), the comparison is analysis + k factorizations. ND wins once k is
+    about 4 or more, at every size measured, down to 1.5·10⁶ entries. For example, at
+    10⁶ on the sphere with 10 factorizations at one thread: AMD 1.24 + 10 × 3.10 = 32.2 s,
+    ND 2.97 + 10 × 1.46 = 17.6 s.
+  - Proposed to the owner: a lower threshold for those stages, about 1.5·10⁶ (charts
+    of about 2·10⁵ triangles). Not measured below that.
+  - ARAP's scalar Laplacian and Tutte's matrix hold 2.0·10⁶ entries at 10⁶ triangles, so
+    `Auto` picks AMD for them, as intended.

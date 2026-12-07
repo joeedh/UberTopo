@@ -1981,8 +1981,10 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   same apart from its boundary: its interior u–v couplings cancel exactly on a flat
   chart and to below 2⁻⁴⁰ of the largest entry on a curved one.
 - **Fix / technique:** count a matrix's explicit zeros, and its u–v entries by the
-  parity of row and column (fixed variables are whole blocks, so parity holds). Not
-  fixed: dropping the zeros changes the factor and the bits. See
+  parity of row and column (fixed variables are whole blocks, so parity holds). Fixed
+  in W9b step 6: `UvLinearSolver`'s scalar mode (`uv/param/linear.h`) factors L alone
+  and solves u and v as two right-hand sides. `ArapTrail::local_global_scalar` and
+  `LinearStats::scalar_fallbacks` say whether it was used. See
   `research/uv-xl-factorization.md`.
 
 ## `Ldlt` reports `Singular` on a healthy SD Hessian under another ordering
@@ -2019,3 +2021,49 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   tests can't pass, not that the solve failed. Tutte+SD solves such a chart again from
   Tutte's start. An absolute gradient floor (`ConvergenceOptions::grad_floor_abs`)
   would also fix it, but needs a scale for SD's gradient, which W12 never chose.
+
+## A chart flips between accepted and rejected when the solve changes by rounding
+
+- **Symptom:** after a change that moves a layout only by rounding (another
+  elimination order, 1.5·10⁻¹⁵ of the layout's size), T4 kind=0 is rejected as "the
+  chart overlaps itself" by LSCM and ARAP, where it was accepted before.
+- **Cause:** the case sits on acceptance's boundary by construction. T4 kind=0 is a
+  bow-tie pinched at a vertex, and the pinch is two UV vertices that the exact layout
+  puts at the same point. In float they land about 10⁻¹⁵ apart, and acceptance's exact
+  touch test (`uv/metrics/overlap.h`) fires when one lies on a boundary segment through
+  the other. Which side of the segment it lands on is decided by the last bits of the
+  solve.
+- **Fix / technique:** list pairs of UV vertices closer than about 10⁻⁴ and print
+  their float bits (`%a`) under both solves. Two vertices meant to coincide, sitting a
+  few 10⁻¹⁵ apart, mean the verdict is rounding, not a regression. Such cases can't be
+  oracle cases for a test that asserts the same acceptance. W14's cuts are what should
+  resolve T4.
+
+## `drop_zeros` makes the sphere's LSCM factor bigger
+
+- **Symptom:** with `SupernodalOptions::drop_zeros` on, LSCM on Z1's grid at 10⁶ stores
+  42 % fewer entries in L (1.10·10⁸ to 6.4·10⁷) and runs in 5.7 s in place of 8.3 s
+  (one thread). On the sphere it stores 7 % more (9.9·10⁷ to 1.06·10⁸), the analysis
+  takes 8.1 s in place of 3.3 s, and the stage 13.2 s in place of 7.7 s.
+- **Cause (likely):** the orderings compress rows with identical patterns into
+  supervariables. Without dropping, every vertex's u and v rows share a pattern (full
+  2 × 2 blocks). On the sphere only about a third of the u–v couplings are exact zeros,
+  so dropping them leaves u and v with different patterns: the compression is lost,
+  and the ordering works on twice the rows and finds a worse one. On the grid every
+  interior coupling drops, which keeps the pairs alike and removes a third of A.
+- **Fix / technique:** compare `LinearStats::nnz_l` and the analysis time with and
+  without the option (`bench_uv_xl --drop-zeros`). W9b step 6 leaves it off for LSCM.
+
+## The UV stages see a random vertex numbering, whatever the mesh's order
+
+- **Symptom:** relabelling a test mesh's vertices and reordering its polygons at random
+  doesn't change the factor's size under AMD (9.560·10⁶ against 9.557·10⁶ entries for
+  LSCM on Z1's grid at 10⁵), although AMD depends strongly on the numbering.
+- **Cause:** the builder fills every domain in sorted persistent-ID order
+  (`topo/builder.h`), and the test meshes derive IDs by hashing indices
+  (`tests/support/uv_mesh.h`). A chart's UV vertices are numbered by first appearance
+  over its faces in row order (`uv/chart/chart_set.h`), so the numbering is
+  effectively random from the start.
+- **Fix / technique:** when choosing between orderings for UV systems, use litestl's
+  shuffled measurements, not its row-major ones: UberTopo never hands a solver a
+  structured numbering.
