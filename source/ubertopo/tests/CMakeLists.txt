@@ -162,6 +162,9 @@ add_test(NAME test_uv_expect_tutte_sd_long COMMAND test_uv_expect_tutte_sd --lon
 ut_test(test_uv_flip_guard.cc ut_uv_eval)
 # W9b step 6: the UV stages' linear solver, its scalar mode and the Ldlt oracle
 ut_test(test_uv_linear.cc ut_uv_eval)
+# W13: the fallback chain and the report, on small meshes; the sweep records the step each case ends on
+ut_test(test_uv_fallback.cc ut_uv_cases)
+add_test(NAME test_uv_fallback_sweep COMMAND test_uv_fallback --sweep)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
 add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc uvlab/blender.cc)
@@ -208,6 +211,7 @@ set_tests_properties(test_uv_expect_abf_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_arap_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_tutte_sd_long PROPERTIES LABELS long TIMEOUT 1500) # 146-166 s in Release with the supernodal LDLT (2026-12-06); Debug is 3.5-6x
 set_tests_properties(test_tess_overlay_long PROPERTIES LABELS long)
+set_tests_properties(test_uv_fallback_sweep PROPERTIES LABELS long TIMEOUT 3600)
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)
 set_tests_properties(test_daylit_road PROPERTIES LABELS long TIMEOUT 3600)
