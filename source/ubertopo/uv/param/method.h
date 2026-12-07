@@ -37,9 +37,11 @@
  * whether the chart was solved mirrored, and the acceptance verdict (§4.6,
  * accept.h). A chart that acceptance rejects is Failed with the verdict as
  * its reason, and keeps its finite UVs, so it can be measured and drawn.
- * W13 adds the options and the full report (§4.8). */
+ * The fallback chain (chain.h, W13) runs these stages per chart and keeps
+ * its own report (uv/report.h); unwrap's options are W17's. */
 
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 #include "litestl/math/vector.h"
@@ -135,6 +137,11 @@ struct MethodInput {
   const topo::ComplexBase *k = nullptr;
   std::string_view layout;
   const ChartSet *cs = nullptr; /* built from k and layout in traits().charts mode */
+  /* Optional, one per chart: a phase-3 stage solves only the charts whose
+   * entry is non-zero and refuses the others ("not in scope") without
+   * solving them. Empty: every chart. The fallback chain (chain.h, W13) uses
+   * it to run a step on the charts still pending. */
+  std::span<const uint8_t> solve;
 };
 
 struct MethodOutput {

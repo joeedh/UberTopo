@@ -396,6 +396,9 @@ private:
       if (rad.size() != 2 || n_in != 2 || face_of(rad[0]) == face_of(rad[1])) {
         return;
       }
+      if (opt_.mode == ChartMode::Faces) {
+        return;
+      }
       if (opt_.mode == ChartMode::Seams) {
         if (view_.is_seam(e)) {
           return;

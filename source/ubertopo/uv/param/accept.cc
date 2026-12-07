@@ -106,6 +106,10 @@ void run_single_stage(const MethodInput &in, MethodOutput &out, std::span<const 
       const uint32_t c = uint32_t(ci);
       ChartReport &rep = out.report[ci];
       rep = ChartReport();
+      if (!in.solve.empty() && !in.solve[size_t(ci)]) {
+        out.chart[ci] = {MethodStatus::Refused, "not in scope (MethodInput::solve)"};
+        continue;
+      }
       const ChartClass k = cs.info[ci].cls;
       if (k != ChartClass::Disk && k != ChartClass::DiskWithHoles) {
         rep.codes |= param_code_bit(ParamCode::NotDisk);

@@ -85,6 +85,7 @@ using litestl::math::double3;
 enum class ChartMode : uint8_t {
   Seams,   /* charts from the layout's seams */
   Islands, /* islands of the input UVs; the seam column is not read */
+  Faces,   /* every face in scope is its own chart (the fallback chain's step 4, W13) */
 };
 
 /** Why a face in the given scope is not in any chart (§4.8). */
