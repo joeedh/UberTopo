@@ -1831,6 +1831,11 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   `(Get-CimInstance Win32_OperatingSystem).FreeVirtualMemory` (in KB). Rerun when
   it is several GB above the failing size. To separate pressure from a real bug,
   run a known-good binary under the same load.
+- **Under ctest** the same failure can show as `Exit code 0xc0000409` (`abort()`,
+  fast-fail code 7 in the Application event log), with the allocation message only in
+  `Testing/Temporary/LastTest.log` or with `--output-on-failure`. At `-j4` the short
+  suite's family tests run together, and the 2.4 GB allocation fails when 9 GB of
+  commit is free (seen 2026-12-06); at `-j2`, or alone, they pass.
 
 ## A flip-guarded ARAP line search flips a good triangle
 

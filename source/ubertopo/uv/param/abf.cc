@@ -11,11 +11,11 @@
 #include "litestl/math/detmath.h"
 #include "litestl/solve/csr.h"
 #include "litestl/solve/ldlt.h"
-#include "ubertopo/uv/param/linear.h"
 #include "litestl/solve/problem.h"
 #include "litestl/solve/strategy.h"
 #include "litestl/solve/terms.h"
 #include "ubertopo/uv/param/accept.h"
+#include "ubertopo/uv/param/linear.h"
 
 namespace ubertopo::uv {
 
@@ -109,7 +109,7 @@ private:
  * Rows: one per triangle, then two per interior vertex (sum, wheel). */
 class AbfConstraints final : public solve::ConstraintSet {
 public:
-  AbfConstraints(const ChartSet &cs, uint32_t c, const AbfOptions &opt) : opt_(opt), ldlt_(opt.linear, opt.pivot_rel)
+  AbfConstraints(const ChartSet &cs, uint32_t c, const AbfOptions &opt) : opt_(opt), factor_(opt.linear, opt.pivot_rel)
   {
     const ChartView v = cs.chart(c);
     nt_ = int32_t(v.op_end - v.op_begin);
@@ -593,21 +593,21 @@ private:
     }
     const solve::CsrView sv = view(scaled_);
     if (!analyzed_) {
-      const solve::Status s = ldlt_.analyze(sv);
+      const solve::Status s = factor_.analyze(sv);
       if (s != solve::Status::Ok) {
         return s;
       }
       analyzed_ = true;
     }
     double shift = 0.0;
-    solve::Status s = ldlt_.factorize(sv, 0.0);
+    solve::Status s = factor_.factorize(sv, 0.0);
     res.factorizations++;
     factorizations++;
     for (int32_t retry = 0;
          (s == solve::Status::Singular || s == solve::Status::Indefinite) && retry < opt_.regularize_retries; retry++)
     {
       shift = retry == 0 ? opt_.regularize : shift * 0x1p10;
-      s = ldlt_.factorize(sv, shift);
+      s = factor_.factorize(sv, shift);
       res.factorizations++;
       res.regularizations++;
       factorizations++;
@@ -621,7 +621,7 @@ private:
       rhs_[r] = scale_[r] * r2_[r];
     }
     y_.resize(m2_);
-    s = ldlt_.solve({rhs_.data(), size_t(m2_)}, {y_.data(), size_t(m2_)});
+    s = factor_.solve({rhs_.data(), size_t(m2_)}, {y_.data(), size_t(m2_)});
     if (s != solve::Status::Ok) {
       return s;
     }
@@ -632,7 +632,7 @@ private:
       for (int32_t r = 0; r < m2_; r++) {
         res_[r] = rhs_[r] - res_[r];
       }
-      s = ldlt_.solve({res_.data(), size_t(m2_)}, {d_.data(), size_t(m2_)});
+      s = factor_.solve({res_.data(), size_t(m2_)}, {d_.data(), size_t(m2_)});
       if (s != solve::Status::Ok) {
         return s;
       }
@@ -655,7 +655,7 @@ private:
   util::Vector<int32_t> row_ptr_, cols_, pos_;
   util::Vector<double> vals_, scaled_, scale_, r2_, b1_, lambda2_, rhs_, y_, res_, d_, u_;
   mutable util::Vector<double> c_, ls_, cot_;
-  UvLinearSolver ldlt_;
+  UvLinearSolver factor_;
   bool analyzed_ = false;
   util::Vector<uint8_t> watch_;  /* per triangle: checked for a collapse */
   util::Vector<double> last_x_;  /* the angles at the last step() */

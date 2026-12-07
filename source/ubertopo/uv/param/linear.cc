@@ -137,6 +137,8 @@ bool UvLinearSolver::split_pattern(const solve::CsrView &a)
   s_uu_.clear();
   s_vv_.clear();
   couplings_.clear();
+  a_row_ptr_.clear();
+  a_cols_.clear();
   if (a.n <= 0 || (a.n & 1) || a.storage != solve::Storage::Upper || !a.row_ptr || !a.cols) {
     return false;
   }
@@ -176,6 +178,37 @@ bool UvLinearSolver::split_pattern(const solve::CsrView &a)
     s_row_ptr_[k + 1] = int32_t(s_cols_.size());
   }
   s_vals_.resize(s_cols_.size());
+  /* kept so factorize can check that its matrix has this pattern: the
+   * positions above index into its values */
+  a_row_ptr_.resize(a.n + 1);
+  for (int32_t i = 0; i <= a.n; i++) {
+    a_row_ptr_[i] = a.row_ptr[i];
+  }
+  const int32_t nnz = a.row_ptr[a.n];
+  a_cols_.resize(nnz);
+  for (int32_t p = 0; p < nnz; p++) {
+    a_cols_[p] = a.cols[p];
+  }
+  return true;
+}
+
+bool UvLinearSolver::same_pattern(const solve::CsrView &a) const
+{
+  if (a.n != n_ || a.storage != solve::Storage::Upper || !a.row_ptr || !a.cols ||
+      int32_t(a_row_ptr_.size()) != a.n + 1)
+  {
+    return false;
+  }
+  for (int32_t i = 0; i <= a.n; i++) {
+    if (a.row_ptr[i] != a_row_ptr_[i]) {
+      return false;
+    }
+  }
+  for (int32_t p = 0; p < int32_t(a_cols_.size()); p++) {
+    if (a.cols[p] != a_cols_[p]) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -236,7 +269,13 @@ solve::Status UvLinearSolver::factorize(const solve::CsrView &a, double shift_re
     mode_ = Mode::None;
     return solve::Status::InvalidInput;
   }
-  if (paired_ && a.n == n_ && split_values(a)) {
+  /* the scalar mode reads a's values at the positions analyze recorded, so a
+   * must have the pattern analyze saw (the inner solvers check their own) */
+  if (paired_ && !same_pattern(a)) {
+    mode_ = Mode::None;
+    return solve::Status::InvalidInput;
+  }
+  if (paired_ && split_values(a)) {
     if (!inner_scalar_) {
       solve::CsrView s = scalar_view();
       s.vals = nullptr;

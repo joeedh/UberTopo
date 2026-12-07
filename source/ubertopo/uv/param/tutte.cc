@@ -8,8 +8,8 @@
 #include "litestl/math/detmath.h"
 #include "litestl/solve/gmres.h"
 #include "litestl/solve/ldlt.h"
-#include "ubertopo/uv/param/linear.h"
 #include "ubertopo/uv/param/accept.h"
+#include "ubertopo/uv/param/linear.h"
 #include "ubertopo/uv/param/lscm.h"
 
 namespace ubertopo::uv {
@@ -380,8 +380,8 @@ bool tutte_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cl
     mv.cols = mcol.data();
     mv.vals = mval.data();
     mv.storage = solve::Storage::Upper;
-    UvLinearSolver ldlt(opt.linear, opt.pivot_rel);
-    if (ldlt.compute(mv) != solve::Status::Ok) {
+    UvLinearSolver factor(opt.linear, opt.pivot_rel);
+    if (factor.compute(mv) != solve::Status::Ok) {
       reason = "Tutte's preconditioner (the symmetrized Laplacian) failed to factor";
       return false;
     }
@@ -389,16 +389,16 @@ bool tutte_chart(const ChartSet &cs, uint32_t c, std::span<const TriClass> op_cl
     util::Vector<double> xu, xv;
     xu.resize(nf);
     xv.resize(nf);
-    if (ldlt.solve(util::span<const double>(bu.data(), size_t(nf)), util::span<double>(xu.data(), size_t(nf))) !=
+    if (factor.solve(util::span<const double>(bu.data(), size_t(nf)), util::span<double>(xu.data(), size_t(nf))) !=
             solve::Status::Ok ||
-        ldlt.solve(util::span<const double>(bv.data(), size_t(nf)), util::span<double>(xv.data(), size_t(nf))) !=
+        factor.solve(util::span<const double>(bv.data(), size_t(nf)), util::span<double>(xv.data(), size_t(nf))) !=
             solve::Status::Ok)
     {
       reason = "Tutte's preconditioner failed to solve";
       return false;
     }
     const solve::GeneralCsrView A{nf, aptr.data(), acol.data(), aval.data()};
-    const UvPreconditioner pre(ldlt);
+    const UvPreconditioner pre(factor);
     solve::GmresOptions go;
     go.tol_rel = opt.residual_rel;
     go.max_iterations = opt.budget.iterations;

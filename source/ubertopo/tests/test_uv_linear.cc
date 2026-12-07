@@ -3,7 +3,8 @@
  *  - the scalar mode on S ⊗ I₂: used, and its solution agrees with litestl's
  *    Ldlt on the whole matrix; the fallbacks (a nonzero coupling, a vv value
  *    off its uu value by one ulp, an unpaired pattern, odd n), and switching
- *    between the modes on refactorization;
+ *    between the modes on refactorization; a factorization with another
+ *    pattern than the analyzed one is refused (InvalidInput);
  *  - statuses through either mode and either factorization; several
  *    right-hand sides bit-identical to one at a time; the preconditioner; the
  *    stats;
@@ -271,6 +272,32 @@ void test_scalar_mode(Factorization k)
     UT_CHECK(lin.compute(c.view()) == solve::Status::Ok);
     UT_CHECK(!lin.scalar() && lin.stats().scalar_fallbacks == 0);
     UT_CHECK(rel_diff(solve_with(lin, b), reference(c, b)) < 0x1p-40);
+  }
+  /* factorize with the same n and another pattern than analyze saw: refused
+   * (the scalar mode reads the values at the analyzed positions), not
+   * counted as a fallback; the analyzed pattern still factors afterwards */
+  for (int variant = 0; variant < 2; variant++) {
+    Csr c;
+    c.n = a.n;
+    c.row_ptr.append(0);
+    const int32_t drop = a.at(0, 2), moved = a.at(0, 3);
+    for (int32_t i = 0; i < a.n; i++) {
+      for (int32_t p = a.row_ptr[i]; p < a.row_ptr[i + 1]; p++) {
+        if (variant == 0 && p == drop) {
+          continue; /* one entry fewer */
+        }
+        /* or as many entries, one in another column (row 0 stays sorted) */
+        c.cols.append(variant == 1 && p == moved ? 4 : a.cols[p]);
+        c.vals.append(a.vals[p]);
+      }
+      c.row_ptr.append(c.cols.size());
+    }
+    UvLinearSolver lin(options(k), 0x1p-40, true);
+    UT_CHECK(lin.analyze(a.view()) == solve::Status::Ok);
+    UT_CHECK(lin.factorize(c.view(), 0.0) == solve::Status::InvalidInput);
+    UT_CHECK(!lin.scalar() && lin.stats().factorizations == 0 && lin.stats().scalar_fallbacks == 0);
+    UT_CHECK(lin.factorize(a.view(), 0.0) == solve::Status::Ok && lin.scalar());
+    UT_CHECK(rel_diff(solve_with(lin, b), r) < 0x1p-40);
   }
   /* odd n */
   {

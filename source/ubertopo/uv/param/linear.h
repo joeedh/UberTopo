@@ -12,7 +12,9 @@
  * (u, v) and every u–v coupling exactly zero, is factored as S, and each solve
  * takes u and v as two right-hand sides of S. A matrix not of that form, as
  * its values show at factorize, is factored whole, and LinearStats says so.
- * Only the values decide: the check compares them exactly.
+ * Only the values decide: the check compares them exactly. factorize must get
+ * the pattern analyze saw (InvalidInput otherwise), as litestl's solvers
+ * require.
  *
  * Nothing here changes litestl: UvLinearSolver is a solve::LinearSolver,
  * which a stage passes as SolveOptions::linear_solver. */
@@ -110,6 +112,8 @@ private:
   int64_t inner_nnz_l() const;
   /** The scalar pattern of a paired matrix, or false. Pattern only. */
   bool split_pattern(const litestl::solve::CsrView &a);
+  /** a has the whole pattern that analyze split (a_row_ptr_, a_cols_). */
+  bool same_pattern(const litestl::solve::CsrView &a) const;
   /** Fills the scalar values when a's values are S ⊗ I₂, else false. */
   bool split_values(const litestl::solve::CsrView &a);
   litestl::solve::CsrView scalar_view() const;
@@ -126,7 +130,7 @@ private:
   bool inner_scalar_ = false;  /* the inner factorization is analyzed for S */
   bool inner_whole_ = false;   /* ... or for the whole matrix */
   int32_t n_ = 0;              /* the whole matrix's size */
-  litestl::util::Vector<int32_t> a_row_ptr_, a_cols_; /* the analyzed whole pattern */
+  litestl::util::Vector<int32_t> a_row_ptr_, a_cols_; /* the whole pattern split_pattern split */
   litestl::util::Vector<int32_t> s_row_ptr_, s_cols_;
   litestl::util::Vector<int32_t> s_uu_, s_vv_; /* per entry of S: its uu and vv positions in a.vals */
   litestl::util::Vector<int32_t> couplings_;   /* positions of the u–v entries */
