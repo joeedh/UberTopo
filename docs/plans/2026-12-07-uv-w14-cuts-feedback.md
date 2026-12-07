@@ -5,7 +5,7 @@
   2026-12-06)". Implements [the UV plan](2026-12-02-uv-generation.md) §4.4 (cuts, feedback),
   §4.6's feedback order and D7, on top of W13's chain
   ([2026-12-07-uv-w13-fallback.md](2026-12-07-uv-w13-fallback.md)).
-- **Status:** v1, for its fresh-context review.
+- **Status:** v2, revised after its fresh-context review ("Review" below).
 
 ## Owner direction that binds W14
 
@@ -225,3 +225,60 @@ bool write_added_seams(topo::ComplexBase&, std::string_view layout, std::span<co
 - Existing results: W13's chain is unchanged when `feedback` is empty and `added_seams`
   is empty, so the existing family tests and `test_uv_fallback` can't change; the short
   tests are rerun, the long ones aren't (stated in the log).
+
+## Review
+
+Fresh-context review, 2026-12-07 (agent given this file, phase-3 W13/W14, §4.4, §4.6,
+§4.8, §8.3 and the code). It confirmed the per-chart guarantee (a round's chart finishes
+whole or goes to feedback whole; signs come from the smallest face ID, so finished
+pieces rebuild identically), termination, and the conflict-edge cut. Findings and what
+changed:
+
+- **Must-fix:**
+  - Overlap hits from one `measure()` over the round set are capped per grid chunk across
+    charts, so one chart's split could depend on another's: hits are now found per chart
+    (`find_overlaps` on a UV array where only that chart's UVs are set, `between_charts`
+    off). A segment maps to the one judge triangle that uses its UV pair, then its face.
+    Empty or truncated W: seeds are the chart's farthest face pair.
+  - `pieces` for step-4/5 pieces: a root's pieces are its final charts, so each face of a
+    piece laid out face by face counts as one piece.
+  - No runner for `test_uv_expect_unwrap`: the test has its own loop (generate, build,
+    `TessCache`, pipeline, evaluate on the final set with `case_out`, `face_of` and
+    `out = nullptr`), reusing `KnownFailure` / `known_matches`.
+- **Should-fix:**
+  - A one-edge closed cut changes nothing (a one-edge slit's sides share their UV
+    vertices): chart edges are defined by seams (the layout's, `added_seams`, forced),
+    not by shared corners; a path of one edge is extended by one more edge from b; a
+    pass counts as progress only if it adds a new edge. Tetrahedron test added.
+  - The final set is built like round 0 (the caller's scope, Seams,
+    `exclude_near_degenerate`), so the evaluator reads exclusions and forced seams from it.
+  - Region growing can leave a pinch (A/B/A/B fans at a vertex): one pass after growing
+    moves each region's smaller fans at a pinched vertex to the other region; a pinch
+    that survives is left to the next round (recorded if it matters).
+  - Ties by face persistent ID (§4.4), not row; in `plan_cut`, UV vertex ties by
+    (persistent ID, UV vertex index).
+  - `SeamOptions::feedback = false` passes an empty span (W13's behaviour), not zeros;
+    the pipeline sets `chain.feedback` itself.
+  - `to_feedback` is a third state in `chain.cc`: out of steps 2–5, its corners (0, 0)
+    without counting `zeroed`, not counted in `failed`.
+  - Tree–cotree: pruning repeats until no degree-1 vertex is left. Deviations recorded:
+    no shortening of the cut graph beyond pruning; faces with holes as one dual node can
+    add extra cuts (harmless); the Orient cut is an edge set, not one path.
+  - `Fallback(step)` on a split root: the highest step any of its pieces ended on, so a
+    root whose pieces all pass at step 1 counts as 1. Stated for the owner with G6.
+  - Tests added: an Overlaps split on a real grid with a slit; `cuts` and `feedback` off
+    give `parameterize`'s layout bit for bit; a chart accepted in round 0 is unchanged
+    when a sibling chart is cut; the tetrahedron. A thread-count test is left out (no
+    thread control in the test harness; the code is sequential apart from the existing
+    deterministic stages).
+- **Nit:**
+  - A chart `plan_split` can't split spends one more round before step 4: noted, kept
+    (rare: single-region growth only).
+  - The feedback stub accepts charts of at most k faces.
+  - `cuts` is a total and `pieces` a maximum over roots; for multi-chart cases `Cut`
+    reads the worst root.
+  - OverBound's W compares each triangle with the chart-level thresholds; it can be
+    large and scattered, which only moves the seeds apart.
+  - Step-1 UVs come from `ChainDebug` (moved, not copied).
+  - `write_added_seams` writes every added seam (cut, split and face edges) and creates
+    the seam column if missing.
