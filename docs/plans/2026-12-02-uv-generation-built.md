@@ -3104,3 +3104,14 @@ review).
      and G5 (n = 10⁴) takes about 25–100 s per `pack()` (W16's code, measured here).
      `test_uv_api` therefore packs only the short list and the Pack cases.
      Recommendation: a W16 follow-up if a consumer packs such charts.
+- **Owner's decisions (2026-12-08):** "1: make a note of this in claude.md. go with your
+  recommendations for 1-6."
+  1. Accepted: an unwrap is one undo step for its values plus one per column it adds
+     (noted in `CLAUDE.md`).
+  2. Kept: partial unwraps seam their scope boundary; an option to widen the scope to
+     whole touched charts only if wanted later.
+  3. Accepted as a limit: a partial unwrap packs only its own charts (use pack `None` or
+     a separate `first_page`).
+  4. Kept: `uv.L.page` holds the UDIM tile index in UDIM mode, default 0.
+  5. `Determinism::Relaxed` stays an alias of Strict for now.
+  6. Slow packing of long strips is a W16 follow-up, done only if a consumer needs it.

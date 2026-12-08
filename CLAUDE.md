@@ -22,6 +22,15 @@ defense systems. See `docs/requirements.md`.
 * **Docs index:** maintain `docs/index.md`. Every time a doc is added, moved, renamed
   or removed under `docs/`, update the index in the same change.
 
+## Notes
+
+* **Adding a column is its own undo step.** The editor can't add an attribute column
+  inside a transaction, so each added column is a separate barrier transaction. An
+  operation that first adds columns (for example a layout's first UV `unwrap`, which may
+  add the seam, chart and page columns) takes one undo step per added column plus one
+  for its values, and a refusal after a barrier undoes the barriers. Accepted by the
+  owner (2026-12-08, W17; `uv/api.h`).
+
 ## Technology (see `docs/decisions.md`)
 
 * **C++20 on [litestl](https://github.com/joeedh/litestl)** (DEC-001), included as a git
