@@ -16,7 +16,9 @@
  *    PlaneMethod if it is coplanar, else ChainOptions::requested (null: the
  *    registry's ABF++), judged by its acceptance with the default bound (a
  *    stub without a ChartReport by stub_accept), through run_chain_step.
- *    Accepted iff the chart is Ok with AcceptCode::Ok. A rejected merge
+ *    Accepted iff the chart is Ok with AcceptCode::Ok and its normalized
+ *    angle and area p95 are within MergeOptions' own, stricter bound
+ *    (kChartMergeAngleP95, kChartMergeAreaP95). A rejected merge
  *    leaves both charts as they were.
  *  - Charts with a pinned UV vertex, and charts that are already not a disk
  *    or a disk with holes, take no part.

@@ -109,6 +109,14 @@ inline constexpr int kChartLloydPasses = 2;
 inline constexpr int kChartMergeAttemptsPerChart = 8;
 inline constexpr double kChartMergeWorkPerRow = 64.0;
 inline constexpr double kChartMergeMinWork = 0x1p26;
+/** The merge pass's own distortion bound, stricter than unwrap's (kBound*):
+ * a merged chart is kept only if its normalized area-weighted p95 of the
+ * angle distortion log2(sigma1 / sigma2) and of |log2(sigma1 sigma2)| are
+ * both at most these (about 1.4 : 1). kBound* decides when a chart is split;
+ * merging up to it made C4's cylinder, sphere and torus two visibly
+ * stretched charts each (owner, 2026-12-07). */
+inline constexpr double kChartMergeAngleP95 = 0.5;
+inline constexpr double kChartMergeAreaP95 = 0.5;
 
 /* ---- Strategy budgets (§4.5) ----
  * Per stage. An evaluation is one energy (and gradient) evaluation; each

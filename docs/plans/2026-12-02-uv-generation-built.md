@@ -2895,3 +2895,16 @@ fresh-context review).
   Short tests (`-LE long`, -j2): 107 of 108 pass, 1 skipped (`test_blend_mesh`, no local
   corpus). `-R "unwrap|fallback|cuts|auto"`: 7 of 7 pass, including
   `test_uv_expect_unwrap_long` (56 s).
+- **Owner decisions on W15b (2026-12-07; "ok for decisions 1-3"):**
+  1. Merging has its own, stricter bound: a merged chart is kept only if its
+     normalized angle and area p95 are both at most 0.5 (`kChartMergeAngleP95`,
+     `kChartMergeAreaP95`; unwrap's split bound stays 2.0 and 2.5). Merging up to 2.0
+     had left the cylinder, sphere and torus as two visibly stretched charts each.
+     With it, C4's charts (double / float / Lattice): cylinder 2 / 4 / 2 (the side
+     one undistorted rectangle, the caps joined by a strip), sphere 2 / 4 / 4, torus
+     4 / 3 / 4; cube 6 and massing 11 unchanged. The bound rejected 1–4 merges per
+     curved mesh. All 60 C4 checks still pass; the default sweep's `kUnwrap` is
+     unchanged (541 pass, 1 known failure, 37 not measured).
+  2. C4's limits (cylinder ≤ 4, torus ≤ 8) are kept.
+  3. A planar chart may merge into a curved one; two planar charts never merge across
+     a fold.

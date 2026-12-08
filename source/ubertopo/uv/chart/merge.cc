@@ -8,6 +8,7 @@
 
 #include "ubertopo/topo/tess_overlay.h"
 #include "ubertopo/uv/chart/cut.h"
+#include "ubertopo/uv/metrics/metrics.h"
 #include "ubertopo/uv/param/classes.h"
 #include "ubertopo/uv/param/methods.h"
 
@@ -277,6 +278,17 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
     mr.work += uni.size();
     const AcceptCode ac = mo.report.size() ? mo.report[0].accept : AcceptCode::NotSolved;
     if (mo.chart[0].status == MethodStatus::Ok && ac == AcceptCode::Ok) {
+      /* the merge pass's own, stricter bound (MergeOptions::angle_p95, area_p95) */
+      MetricOptions mopt;
+      mopt.norm = Normalization::Normalized;
+      mopt.overlap.between_charts = false;
+      MetricsReport mrep;
+      measure(k, cs, std::span<const litestl::math::float2>(mo.uv.data(), mo.uv.size()), mopt, mrep);
+      const ChartMetrics &cm = mrep.chart[0];
+      if (cm.stat[int(Metric::Angle)].p95 > opt.angle_p95 || cm.stat[int(Metric::Area)].p95 > opt.area_p95) {
+        mr.rejected_merge_bound++;
+        return Verdict::Accept;
+      }
       return Verdict::Merged;
     }
     if (ac == AcceptCode::NotSolved || ac == AcceptCode::Ok) {

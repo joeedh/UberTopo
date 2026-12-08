@@ -146,12 +146,13 @@ int main(int argc, char **argv)
              std::acos(std::min(1.0, pt.ar.worst_join_dot)) * 180.0 / 3.14159265358979323846, pt.worst_p95);
       const uv::MergeReport &mg = pt.ar.merge;
       printf("  merge: %u -> %u charts; attempts %u, merges %u; rejected: build %u, class %u, fold %u, status %u, "
-             "not converged %u, flipped %u, zero area %u, overlaps %u, over bound %u; excluded %u, left small %u; "
+             "not converged %u, flipped %u, zero area %u, overlaps %u, over bound %u, over merge bound %u; excluded %u, "
+             "left small %u; "
              "faces solved %llu, work %llu of %llu%s%s\n",
              mg.before, mg.after, mg.attempts, mg.merges, mg.rejected_build, mg.rejected_class, mg.rejected_fold,
              mg.rejected_status, mg.rejected_accept[int(uv::AcceptCode::NotConverged)],
              mg.rejected_accept[int(uv::AcceptCode::Flipped)], mg.rejected_accept[int(uv::AcceptCode::ZeroArea)],
-             mg.rejected_accept[int(uv::AcceptCode::Overlaps)], mg.rejected_accept[int(uv::AcceptCode::OverBound)],
+             mg.rejected_accept[int(uv::AcceptCode::Overlaps)], mg.rejected_accept[int(uv::AcceptCode::OverBound)], mg.rejected_merge_bound,
              mg.excluded, mg.left_small, (unsigned long long)mg.faces_solved, (unsigned long long)mg.work,
              (unsigned long long)mg.budget, mg.out_of_attempts ? ", out of attempts" : "",
              mg.out_of_work ? ", out of work" : "");
