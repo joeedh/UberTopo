@@ -164,6 +164,7 @@ ut_test(test_uv_flip_guard.cc ut_uv_eval)
 ut_test(test_uv_linear.cc ut_uv_eval)
 # W13: the fallback chain and the report, on small meshes; the sweep records the step each case ends on
 ut_test(test_uv_fallback.cc ut_uv_cases)
+ut_test(test_uv_cuts.cc ut_uv_cases)
 add_test(NAME test_uv_fallback_sweep COMMAND test_uv_fallback --sweep)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
