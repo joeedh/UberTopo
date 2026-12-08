@@ -11,7 +11,10 @@
  * cause. Per point it prints the chart counts the built log records: base
  * charts, automatic charts, charts after cuts, final charts, coplanar
  * charts, pieces per step, splits, charts sent to feedback by steps 2-3,
- * the worst join angle and the worst chart's angle p95.
+ * the worst join angle and the worst chart's angle p95; and the merge pass's
+ * counts (W15b): charts before and after it, attempts, merges, rejections by
+ * reason, faces solved and work against the budget. Every chart must end at
+ * step 1 with no split: a merge the pipeline then rejects would show here.
  *
  * Usage: test_uv_expect_auto [-v] [--case ID] [--reports] */
 
@@ -36,18 +39,9 @@ namespace util = litestl::util;
 
 namespace {
 
-/* Known failures (recorded in the built log's W15 section, for the owner). */
-using Q = expect::Quantity;
-using K = expect::Kind;
-const ue::KnownFailure kKnown[] = {
-    {"C4", 1, uvcases::kAllCoords, K::Bounded, Q::Charts,
-     "one proxy normal per chart can't hold the cylinder's side: 4-5 side charts within the effective cone "
-     "(about 56-64 degrees), plus the two caps (6-7). Meeting 4 needs cone proxies or a merge pass (a method "
-     "change), predicted in the plan"},
-    {"C4", 3, uvcases::kAllCoords, K::Bounded, Q::Charts,
-     "the torus's normals turn both ways, so the planar-proxy cone gives 18-20 charts, not 8 (predicted in "
-     "the plan)"},
-};
+/* Known failures, with their cause (none since W15b's merge pass: the
+ * cylinder's and torus's chart counts, W15's two, now pass). */
+const std::span<const ue::KnownFailure> kKnown;
 
 struct Point {
   uv::SeamResult sr;
@@ -150,6 +144,19 @@ int main(int argc, char **argv)
              sp.charted, pt.sr.charts.chart_count(), sp.planar, sp.ended_at[1], sp.ended_at[2], sp.ended_at[3],
              sp.ended_at[4], sp.ended_at[5], sp.splits, sp.feedback_late,
              std::acos(std::min(1.0, pt.ar.worst_join_dot)) * 180.0 / 3.14159265358979323846, pt.worst_p95);
+      const uv::MergeReport &mg = pt.ar.merge;
+      printf("  merge: %u -> %u charts; attempts %u, merges %u; rejected: build %u, class %u, fold %u, status %u, "
+             "not converged %u, flipped %u, zero area %u, overlaps %u, over bound %u; excluded %u, left small %u; "
+             "faces solved %llu, work %llu of %llu%s%s\n",
+             mg.before, mg.after, mg.attempts, mg.merges, mg.rejected_build, mg.rejected_class, mg.rejected_fold,
+             mg.rejected_status, mg.rejected_accept[int(uv::AcceptCode::NotConverged)],
+             mg.rejected_accept[int(uv::AcceptCode::Flipped)], mg.rejected_accept[int(uv::AcceptCode::ZeroArea)],
+             mg.rejected_accept[int(uv::AcceptCode::Overlaps)], mg.rejected_accept[int(uv::AcceptCode::OverBound)],
+             mg.excluded, mg.left_small, (unsigned long long)mg.faces_solved, (unsigned long long)mg.work,
+             (unsigned long long)mg.budget, mg.out_of_attempts ? ", out of attempts" : "",
+             mg.out_of_work ? ", out of work" : "");
+      UT_CHECK(mg.before < 2 || mg.ran == 1);
+      UT_CHECK(sp.splits == 0 && sp.ended_at[1] == uint32_t(sp.piece.size()));
       if (!r.survive) {
         floor_fail++;
         printf("FLOOR %s [%s]: %s\n", lab.c_str(), uvcases::coord_name(coord), r.survive_msg.c_str());

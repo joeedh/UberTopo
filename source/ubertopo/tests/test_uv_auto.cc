@@ -11,6 +11,11 @@
  *    in one chart, each chart edge-connected (round 0's roots are exactly the
  *    automatic charts);
  *  - a sphere: two runs give the same partition and UVs, byte for byte;
+ *  - the merge pass (W15b, docs/plans/2026-12-07-uv-w15b-chart-merge.md):
+ *    the cube's sides never merge (each candidate is a fold of two planar
+ *    charts); a capped cylinder merges to fewer charts, each accepted at
+ *    step 1 with no split; merging off equals a pass with no attempt
+ *    allowed, bit for bit; a pinned chart takes no part;
  *  - the pipeline's guarantees on each: UVs finite, inconsistent and
  *    uncovered 0. */
 
@@ -69,10 +74,12 @@ void check_result(const uv::SeamResult &r)
   }
 }
 
-bool run(const Built &b, uv::ChartingMode mode, uv::SeamResult &r, uv::AutoChartReport &ar)
+bool run(const Built &b, uv::ChartingMode mode, uv::SeamResult &r, uv::AutoChartReport &ar,
+         const uv::MergeOptions &merge = uv::MergeOptions())
 {
   uv::AutoOptions o;
   o.mode = mode;
+  o.merge = merge;
   if (!b.ok || uv::unwrap_auto(b.k, "main", b.tc, o, r, &ar) != uv::ChartBuildCode::Ok) {
     return false;
   }
@@ -111,6 +118,8 @@ void test_cube()
   UT_CHECK(r.charts.chart_count() == 6);
   UT_CHECK(r.report.planar == 6);
   UT_CHECK(r.report.piece.size() == 6);
+  /* the merge pass tried each pair of sides and rejected it as a fold */
+  UT_CHECK(ar.merge.ran == 1 && ar.merge.merges == 0 && ar.merge.attempts == 12 && ar.merge.rejected_fold == 12);
   for (const uv::SeamPiece &p : r.report.piece) {
     UT_CHECK(p.chain.step == uv::ChainStep::Requested && p.chain.status == uv::MethodStatus::Ok);
     UT_CHECK(p.chain.attempts == 1 && std::string_view(p.chain.attempt[0].method) == "plane");
@@ -193,6 +202,8 @@ void test_cylinder()
   uv::SeamResult r;
   uv::AutoChartReport ar;
   UT_CHECK(run(b, uv::ChartingMode::Auto, r, ar));
+  /* with merging the strips join; the whole tube (an annulus) is rejected */
+  UT_CHECK(ar.merge.ran == 1 && ar.merge.merges > 0);
   UT_CHECK(ar.charts >= 2);
   UT_CHECK(ar.worst_join_dot >= std::cos(uv::defaults::kChartMaxAngle) - 1e-12);
   uint32_t unlabeled = 0;
@@ -232,6 +243,96 @@ void test_sphere_deterministic()
   }
 }
 
+/* ---- the merge pass (W15b) ---- */
+
+test::UvTestMesh capped_cylinder(bool pin)
+{
+  test::UvTestMesh m;
+  const double2 prof[] = {{0, 0}, {1, 0}, {1, 1}, {1, 2}, {0, 2}};
+  uvcases::revolve(m, prof, 16);
+  test::UvTestLayout &l = m.layout("main");
+  if (pin) {
+    l.uv[0] = float2(0.0f, 0.0f); /* a pin needs a set UV */
+    l.pin.resize(int(m.corner_count()));
+    l.pin[0] = 1;
+  }
+  return m;
+}
+
+/* the charts of @p a whose faces are exactly one chart of @p b */
+uint32_t kept_charts(const Built &bt, const uv::AutoChartReport &a, const uv::AutoChartReport &b)
+{
+  uint32_t kept = 0;
+  for (uint32_t c = 0; c < a.charts; c++) {
+    uint32_t other = topo::NONE;
+    bool same = true;
+    bt.k.faces.for_each_live([&](uint32_t f) {
+      const bool in_a = a.chart_of_face[int(f)] == c;
+      if (in_a && other == topo::NONE) {
+        other = b.chart_of_face[int(f)];
+      }
+    });
+    bt.k.faces.for_each_live([&](uint32_t f) {
+      same = same && (a.chart_of_face[int(f)] == c) == (b.chart_of_face[int(f)] == other);
+    });
+    kept += same;
+  }
+  return kept;
+}
+
+void test_merge_cylinder()
+{
+  Built b;
+  build(capped_cylinder(false), b);
+  uv::SeamResult r, r_off, r_zero;
+  uv::AutoChartReport ar, a_off, a_zero;
+  UT_CHECK(run(b, uv::ChartingMode::Auto, r, ar));
+  uv::MergeOptions off;
+  off.enabled = false;
+  UT_CHECK(run(b, uv::ChartingMode::Auto, r_off, a_off, off));
+  uv::MergeOptions zero;
+  zero.attempts_per_chart = 0;
+  UT_CHECK(run(b, uv::ChartingMode::Auto, r_zero, a_zero, zero));
+  /* merging off is W15: no pass; no attempt allowed: the pass changes nothing */
+  UT_CHECK(a_off.merge.ran == 0 && a_off.merge.before == a_off.charts && a_off.merge.after == a_off.charts);
+  UT_CHECK(a_zero.merge.ran == 1 && a_zero.merge.attempts == 0 && a_zero.merge.out_of_attempts == 1);
+  UT_CHECK(a_zero.charts == a_off.charts && a_zero.edges == a_off.edges);
+  UT_CHECK(r_zero.charts.same_as(r_off.charts) && same_uv(r_zero.uv, r_off.uv));
+  /* merged: fewer charts, each a root, accepted at step 1 with no split */
+  UT_CHECK(ar.merge.before == a_off.charts && ar.charts == ar.merge.after);
+  UT_CHECK(ar.charts < a_off.charts && ar.merge.merges == a_off.charts - ar.charts);
+  UT_CHECK(r.report.charted == ar.charts && uint32_t(r.report.root.size()) == ar.charts);
+  UT_CHECK(r.report.splits == 0 && r.report.ended_at[1] == uint32_t(r.report.piece.size()));
+  UT_CHECK(r.auto_edges.size() == ar.edges);
+  uint32_t unlabeled = 0;
+  b.k.faces.for_each_live([&](uint32_t f) { unlabeled += ar.chart_of_face[int(f)] >= ar.charts; });
+  UT_CHECK(unlabeled == 0);
+  /* deterministic */
+  uv::SeamResult r2;
+  uv::AutoChartReport a2;
+  UT_CHECK(run(b, uv::ChartingMode::Auto, r2, a2));
+  UT_CHECK(r.charts.same_as(r2.charts) && same_uv(r.uv, r2.uv) && a2.merge.attempts == ar.merge.attempts);
+  if (verbose) {
+    printf("capped cylinder: %u -> %u charts, %u attempts\n", ar.merge.before, ar.charts, ar.merge.attempts);
+  }
+}
+
+void test_merge_pinned()
+{
+  Built b;
+  build(capped_cylinder(true), b);
+  uv::SeamResult r, r_off;
+  uv::AutoChartReport ar, a_off;
+  UT_CHECK(run(b, uv::ChartingMode::Auto, r, ar));
+  uv::MergeOptions off;
+  off.enabled = false;
+  UT_CHECK(run(b, uv::ChartingMode::Auto, r_off, a_off, off));
+  /* the pinned chart takes no part: it is a chart of both partitions */
+  UT_CHECK(ar.merge.excluded == 1);
+  UT_CHECK(kept_charts(b, a_off, ar) >= 1);
+  UT_CHECK(ar.charts >= 2);
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -245,5 +346,7 @@ int main(int argc, char **argv)
   test_pinned();
   test_cylinder();
   test_sphere_deterministic();
+  test_merge_cylinder();
+  test_merge_pinned();
   return ut_test_end();
 }
