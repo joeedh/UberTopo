@@ -3011,3 +3011,96 @@ fresh-context review).
      and marks the charts that don't fit `Overflow`; `keep_pinned_in_place` holds only in
      the first group (others are translated and counted `kept_demoted`).
   - After the table change: 114 `kPack` checks pass (long sweep), no known failures.
+
+## W17
+
+The API and the write path. **Built 2026-12-08 on branch `uv-w17`.** Plan:
+[2026-12-08-uv-w17-api.md](2026-12-08-uv-w17-api.md) (v2, after its fresh-context
+review).
+
+- **Code:**
+  - `topo/edit/`: `Editor::set_attr_bulk(g, column, rows, bytes)`, a new primitive
+    (`OpKind::SetAttrBulk`, appended). Dynamic, non-Topo, ref-free columns only. Rows are
+    captured for rollback and undo (`Editor::capture`, split out of `touch`) but not marked
+    for the index, grid or `EditTess`, and the write isn't validated, so an unwrap through
+    the editor costs no cache work. `apply_op` moved to `editor_impl_apply.h`, because
+    `editor_impl_txn.h` was over 40 KB.
+  - `uv/api.h`, `.cc`: `unwrap(Complex&, ...)` (bulk) and `unwrap(Editor&, ...)`, both
+    applying one `UnwrapPlan` that `plan_unwrap` computes. `UnwrapOptions` covers the
+    layout, the charting mode (`AutoOptions`, Seams by default), `include_apertures`,
+    `determinism`, `PackOptions` and the two write flags. `UnwrapReport` holds the code,
+    the pipeline, charting and pack reports, the flip counts, the excluded faces, the
+    counts written, the chart-id offset and the undo steps.
+  - `uv/pack/`: `PackMode::None`. `uv/seam_pipeline`: `SeamOptions::include_apertures`.
+- **What is written:**
+  - UVs on the final set's corners;
+  - chart ids (offset past stale ids, NONE on excluded faces in the scope);
+  - `uv.L.page` (the page number; NONE when a chart isn't placed or packing is off);
+  - seams, by the plan's seam rule:
+    - Auto mode clears the bits of edges whose faces are all charted;
+    - a partial unwrap seams its scope boundary;
+    - only bits that change are written.
+- **Both paths are identical:** `test_uv_api --all` unwraps every default-sweep case point
+  through the bulk path and the editor path on two complexes built alike. That is 693 runs
+  over three types, with pack `None` everywhere, plain packing on the short list and the
+  Pack cases, C4 in Auto mode, and C6 in Seams and Auto modes. The content hashes and the
+  layout bytes are equal on every run (0 differ). The test also checks, on every run:
+  - written corners are finite;
+  - the client cache is untouched and still current;
+  - the editor's cache isn't rebuilt and stays consistent;
+  - a rebuild from the layout gives the result's charts;
+  - pages match;
+  - undo and redo restore the hashes.
+
+  The kUnwrap entries on the read-back UVs give 541 pass, 1 known failure (T2 p1 float,
+  W14's) and 40 not measured. These are W14's numbers; the not-measured count rose from 37
+  to 40 because C6's single TBD became two entries per type.
+- **C6** (`test_uv_expect_edit`, the owner's decision): the procedure is:
+  1. a first unwrap;
+  2. `split_edge` (1, 1)–(1, 2) and `split_face` of cell (0, 0);
+  3. `changed_since` names exactly the 4 edited faces;
+  4. the partial unwrap gives 1 chart, offset 2, with 4 boundary seams set;
+  5. a full re-unwrap gives 4 charts. It differs from the partial result in 28 rows, as
+     the owner allowed, because the boundary seams stay.
+
+  UntouchedChanged is 0 and RerunDiff (editor against bulk on a fresh copy) is 0 in all
+  three types. All 27 entry checks pass.
+- **One fix attempt, spent on the editor path:** the first `set_attr_bulk` called
+  `after_write` once after the loop. The editor then read its own writes as foreign, and
+  the transaction wasn't journaled (`docs/debugging.md`).
+- **Tests:**
+  - `test_edit_attr_bulk` (new): refusals, undo/redo with `verify_redo`, rollback, a
+    duplicate row, float2, bool and side columns, all four validation modes, no cache work;
+  - `test_uv_api` (new): short, 128 runs in 12 s; `test_uv_api_long` (`--all`, label
+    `long`, TIMEOUT 3600) takes 133 s;
+  - `test_uv_expect_edit` (new; 0.5 s).
+- **Runs:**
+  - The short suite (`-LE long`, -j2): 113 of 113 pass; `test_blend_mesh` is skipped (no
+    local corpus).
+  - The full long suite (`-L long -j1`): 16 of 16 pass, including `test_edit_random`,
+    `test_topo_determinism`, `test_tess_cache_road`, `test_daylit_road`, the UV pipeline's
+    long tests and `test_uv_api_long`. `test_uv_api_long` took 1711 s in that run, before
+    its packed runs were limited; the limited test was rerun alone (133 s, all pass).
+- **Recorded for the owner:**
+  1. **Undo steps (deviation from P5):** an unwrap is one undo step for its values, plus
+     one barrier per column it had to add (seam, chart, page). The first unwrap of a
+     layout that has never been packed is usually 3 steps; later ones are 1. A refusal
+     after a barrier undoes the barriers. Recommendation: accept, since the columns can't
+     be added inside a transaction.
+  2. **Partial unwraps seam their scope boundary:** this keeps "rebuild from the layout =
+     result" true. The cost is that a hand-seamed chart stays split, and C6's re-unwrap
+     ends with 4 charts instead of 2. Recommendation: keep; add an option to widen the
+     scope to whole touched charts if wanted.
+  3. **A partial unwrap packs only its own charts**, onto the pages the options name, so
+     with packing on they can overlap the charts it doesn't touch. Recommendation: accept
+     as a limit; use pack `None` or a separate `first_page` for partial unwraps until
+     packing around fixed charts is needed.
+  4. **`uv.L.page`:** UDIM mode writes the tile index, although §4.2 says page is for
+     non-UDIM modes. The column's default stays 0, so a face never written reads page 0.
+     Recommendation: keep both, as documented in `api.h`.
+  5. `Determinism::Relaxed` is accepted but behaves as Strict; no stage has a relaxed
+     mode.
+  6. **Packing is slow on long strips:** packing D5 (spiral strips, 10 and 100 turns)
+     and G5 (n = 10⁴) takes about 25–100 s per `pack()` (W16's code, measured here).
+     `test_uv_api` therefore packs only the short list and the Pack cases.
+     Recommendation: a W16 follow-up if a consumer packs such charts.
