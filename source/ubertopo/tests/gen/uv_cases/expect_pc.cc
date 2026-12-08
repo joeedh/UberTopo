@@ -81,10 +81,11 @@ const Expect kTable[] = {
 
     /* ---- C2: no seams: points a grid (disk), a cylinder (annulus), a holed torus (handle) ---- */
     {"C2", pts({0}), kFree, exact(), kTheory, "a flat disk"},
-    {"C2", pts({1}), kUnwrap, cut(2), kJudgement,
-     "the cylinder's conformal annulus is far over the default bound (Blender's Angle Based: angle p95 "
-     "2.6 with flips, context), so feedback splits it into two developable halves"},
-    {"C2", pts({1}), kUnwrap, exact(), kTheory, "each half of a cylinder is developable"},
+    {"C2", pts({1}), kUnwrap, bounded(M::Angle, Stat::P95, uv::defaults::kBoundAngleP95), kJudgement,
+     "the default bound holds: Tutte+SD lays the uncut annulus out within it at step 3, so feedback never "
+     "splits it (W14; owner, 2026-12-07)"},
+    {"C2", pts({1}), kUnwrap, bounded(M::Area, Stat::P95, uv::defaults::kBoundAreaP95), kJudgement,
+     "as the angle entry"},
     {"C2", pts({2}), kSingle, refuse(Code::NotDisk), kTheory, "a handle"},
     {"C2", pts({2}), kUnwrap, cut(4), kJudgement,
      "a tree-cotree cut, then feedback. Context: Blender unwraps it uncut and flips 101 triangles"},

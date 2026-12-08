@@ -2712,6 +2712,17 @@ Cuts, feedback and the seam pipeline, under §4's scope limits (2026-12-06). **B
   `ChainOptions::feedback` are empty for every existing caller, and acceptance and the
   stages are untouched. The short tests pass (106 of 106, `test_blend_mesh` skipped);
   the existing long UV tests weren't rerun. `test_uv_expect_unwrap_long` passes (62 s).
+- **Owner decisions (2026-12-07; "Go with recommendations for w14 questions"):**
+  1. A chart that step 1 rejects for a flip or a stall, and steps 2–3 reject only for
+     the bound or an overlap, goes to feedback before step 4 (kept as built).
+  2. C2 p1's `Cut(2)` and `Exact` are replaced by the default angle and area p95 bounds:
+     Tutte+SD's uncut annulus is within them.
+  3. T9 p1's `Cut(2)` is dropped; its `SelfOverlaps` entry stays.
+  4. T2 p1 in float (8 pieces against `Cut(2)`) is an accepted known failure.
+  5. G6: the rule "a chart ends at the highest step any of its pieces reached" stays,
+     and no piece-count entry is added.
+  - After the table change the default sweep has 541 checks passing, 1 known failure
+    (T2 p1 float) and 37 not measured.
 
 ## W15
 

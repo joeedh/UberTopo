@@ -90,7 +90,7 @@ const Expect kTable[] = {
 
     /* ---- T9: slits on a grid: points kind 0 (from the boundary), 1 (inside), 2 (one interior edge) ---- */
     {"T9", kAllPoints, kFree, exact(), kTheory, "a planar grid"},
-    {"T9", pts({0, 1}), kUnwrap, cut(2), kJudgement,
+    {"T9", pts({0}), kUnwrap, cut(2), kJudgement,
      "the exact map closes the slit, so its two sides touch (planar: 7 and 4 pairs), and feedback splits the "
      "chart (D7)"},
     {"T9", pts({0, 1}), kUnwrap, bounded(Q::SelfOverlaps, 0), kTheory,

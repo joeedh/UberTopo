@@ -41,21 +41,14 @@ namespace util = litestl::util;
 
 namespace {
 
-/* Known failures (recorded in the built log's W14 section, for the owner). */
+/* Known failures (recorded in the built log's W14 section; accepted by the
+ * owner, 2026-12-07). */
 using Q = expect::Quantity;
 using K = expect::Kind;
 const ue::KnownFailure kKnown[] = {
     {"T2", 1, uvcases::kFloat, K::Cut, Q::Metric,
      "ABF++ and LSCM flip triangles; Tutte+SD's layout is over the bound, so feedback starts from it and splits "
      "the annulus into 8 pieces, not 2 (double and Lattice: 2)"},
-    {"T9", 1, uvcases::kAllCoords, K::Cut, Q::Metric,
-     "ABF++ is accepted at step 1: the inside slit's sides neither cross nor touch in its layout, so nothing "
-     "sends the chart to feedback (its SelfOverlaps entry passes)"},
-    {"C2", 1, uvcases::kAllCoords, K::Cut, Q::Metric,
-     "ABF++ and LSCM flip triangles and Tutte+SD's uncut annulus is within the default bound, so it is accepted "
-     "at step 3 and never split"},
-    {"C2", 1, uvcases::kAllCoords, K::Exact, Q::Metric,
-     "the cylinder stays one uncut annulus (Tutte+SD at step 3, within the bound), which isn't developable"},
 };
 
 /* the short test's cases: small meshes that carry the pipeline's entries */
