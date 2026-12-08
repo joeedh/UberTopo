@@ -3,6 +3,7 @@
 
 #include "lab.h"
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -13,6 +14,13 @@
 #include "ubertopo/uv/param/methods.h"
 
 namespace ubertopo::test::uvlab {
+
+uint64_t now_ns()
+{
+  return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                      std::chrono::steady_clock::now().time_since_epoch())
+                      .count());
+}
 
 using namespace ubertopo::test::uvcases;
 using uv::Metric;
@@ -546,6 +554,7 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
 {
   const CaseInfo &info = lab.cases[int(ci)];
   const geom::TileFrame frame = coord == Coord::Lattice ? cm.lattice_frame : geom::TileFrame{};
+  const uint64_t t_build = now_ns();
   topo::Complex<C> k;
   UvBuildReport br;
   UvTestMesh built = cm.mesh;
@@ -562,6 +571,9 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
   uint32_t faces = 0, tris = 0, notess = 0;
   if (ok) {
     tc.build(k);
+  }
+  lab.build_ns += now_ns() - t_build;
+  if (ok) {
     k.faces.for_each_live([&](uint32_t f) {
       faces++;
       if (tc.status(f) == topo::TessFaceStatus::Ok) {
@@ -658,6 +670,7 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
         continue;
       }
       if (!have[mode]) {
+        const uint64_t t_cs = now_ns();
         uv::ChartOptions copt;
         copt.mode = m->traits().charts;
         const uv::ChartBuildCode bc = mode == 2 ? uv::build_method_chart_set(*m, k, lname, tc, cs[mode], &flips)
@@ -669,6 +682,7 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
         }
         have[mode] = true;
         gather_reference(k, lname, cs[mode], ref[mode]);
+        lab.chartset_ns += now_ns() - t_cs;
       }
       RunInput in;
       in.lab = &lab;
@@ -812,9 +826,13 @@ int run_lab(const Options &o)
     fprintf(stderr, "uvlab: can't create %s\n", o.out.c_str());
     return 2;
   }
+  const uint64_t t_start = now_ns();
   for (uint32_t ci = 0; ci < uint32_t(lab.cases.size()); ci++) {
     CaseMesh cm;
-    if (!load_case(lab, lab.cases[int(ci)], cm)) {
+    const uint64_t t_load = now_ns();
+    const bool loaded = load_case(lab, lab.cases[int(ci)], cm);
+    lab.load_ns += now_ns() - t_load;
+    if (!loaded) {
       Row row;
       row.case_index = ci;
       row.slug = lab.cases[int(ci)].slug;
@@ -849,11 +867,14 @@ int run_lab(const Options &o)
     }
   }
   util::Vector<char> text;
+  const uint64_t t_index = now_ns();
   write_index_html(lab, text);
   bool ok = write_out(lab, "index.html", text);
   text.clear();
   write_summary_json(lab, text);
   ok = write_out(lab, "summary.json", text) && ok;
+  lab.index_ns = now_ns() - t_index;
+  lab.total_ns = now_ns() - t_start;
   if (o.timing) {
     text.clear();
     write_timing_json(lab, text);
@@ -866,6 +887,22 @@ int run_lab(const Options &o)
     for (const RunResult &x : r.runs) {
       errors += x.error.size() != 0;
     }
+  }
+  if (o.timing) {
+    uint64_t method = 0, measure = 0, grade = 0, render = 0, write = 0;
+    for (const Row &r : lab.rows) {
+      for (const RunResult &x : r.runs) {
+        method += x.ns;
+        measure += x.measure_ns;
+        grade += x.grade_ns;
+        render += x.render_ns;
+        write += x.write_ns;
+      }
+    }
+    printf("uvlab timing (s): total %.2f; load %.2f, build %.2f, chart sets %.2f, methods %.2f, metrics %.2f, "
+           "reference and grading %.2f, views %.2f, run files %.2f, index and summary %.2f\n",
+           lab.total_ns * 1e-9, lab.load_ns * 1e-9, lab.build_ns * 1e-9, lab.chartset_ns * 1e-9, method * 1e-9,
+           measure * 1e-9, grade * 1e-9, render * 1e-9, write * 1e-9, lab.index_ns * 1e-9);
   }
   if (!o.quiet) {
     printf("uvlab: %u rows, %u runs, %u errors; %s/index.html\n", uint32_t(lab.rows.size()), runs, errors,

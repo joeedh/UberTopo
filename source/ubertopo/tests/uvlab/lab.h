@@ -125,6 +125,9 @@ struct RunResult {
   uint32_t ref_charts = 0;
   util::Vector<util::string> images; /* file names, in view order */
   uint64_t ns = 0;
+  /* the run's other phases (--timing; W19, OI-UV-11), nanoseconds: metrics,
+   * the reference comparison and the table's grading, the views, the files */
+  uint64_t measure_ns = 0, grade_ns = 0, render_ns = 0, write_ns = 0;
   /* a phase-3 stage on a generated case: graded against the table */
   bool graded = false;
   uvexpect::EvalResult grade;
@@ -185,7 +188,14 @@ struct Lab {
   util::string blend_message; /* why .blend cases were skipped, if they were */
   util::Vector<BlenderKind> blender_kinds; /* the selected blender-* methods */
   BlenderStore blender_gen, blender_blend;  /* read only if a blender-* method is selected */
+  /* wall time by phase (--timing; W19, OI-UV-11), nanoseconds: loading or
+   * generating the cases, building complexes and caches (once per case and
+   * coordinate type), the chart sets, and the index and summary */
+  uint64_t load_ns = 0, build_ns = 0, chartset_ns = 0, index_ns = 0, total_ns = 0;
 };
+
+/** Nanoseconds on a steady clock, for the phase timers. */
+uint64_t now_ns();
 
 /** Loads case @p info's mesh into @p cm. False, with cm.error set, if it
  * can't. */

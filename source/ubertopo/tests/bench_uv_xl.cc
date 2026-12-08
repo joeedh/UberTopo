@@ -27,15 +27,12 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <mutex>
 #include <string_view>
 
-#include "gen/uv_cases/shapes.h"
-#include "litestl/util/task.h"
+#include "support/uv_bench.h"
 #include "support/uv_mesh.h"
 #include "ubertopo/topo/tess_cache.h"
 #include "ubertopo/uv/param/abf.h"
@@ -50,8 +47,7 @@
 using namespace ubertopo;
 namespace util = litestl::util;
 namespace solve = litestl::solve;
-namespace task = litestl::task;
-namespace uvcases = test::uvcases;
+namespace uvbench = test::uvbench;
 using litestl::math::double2;
 using test::UvTestMesh;
 
@@ -130,48 +126,17 @@ bool parse(int argc, char **argv, Args &a)
 
 void z1_mesh(const Args &a, UvTestMesh &m)
 {
-  if (!a.sphere) {
-    const uint32_t n = uint32_t(std::lround(std::sqrt(a.tris / 2.0)));
-    uvcases::flat_grid(m, n, n);
-    m.layout("main");
-  }
-  else {
-    /* 4 nv (nv - 1) = tris */
-    const uint32_t nv = uint32_t(std::lround(0.5 + std::sqrt(0.25 + a.tris / 4.0)));
-    util::Vector<double2> prof;
-    uvcases::sphere_profile(nv, 64.0, prof);
-    const uvcases::RevIdx r = uvcases::revolve(m, std::span<const double2>(prof.data(), prof.size()), 2 * nv);
-    uvcases::meridian_seam(r, m.layout("main"), 0, r.rings() - 1);
-  }
+  uvbench::z1_mesh(a.sphere, a.tris, m);
 }
 
-/* Runs fn on a pool worker with one band, so every litestl loop in it is
- * serial; waits for it. */
 template <typename Fn> void run_serial(Fn &&fn)
 {
-  std::mutex mu;
-  std::condition_variable cv;
-  bool done = false;
-  task::run([&]() {
-    {
-      task::ScopedBandCount one(1);
-      fn();
-    }
-    const std::lock_guard<std::mutex> lock(mu);
-    done = true;
-    cv.notify_one();
-  });
-  std::unique_lock<std::mutex> lock(mu);
-  cv.wait(lock, [&] { return done; });
+  uvbench::run_serial(fn);
 }
 
 void set_linear(uv::LinearOptions &o, const Args &a, uv::LinearStats *st)
 {
-  o.kind = a.solver;
-  o.ordering = a.ordering;
-  o.max_threads = a.threads == 1 ? 1 : 0;
-  o.kernel = a.kernel;
-  o.stats = st;
+  uvbench::set_linear(o, a.solver, a.ordering, a.threads, a.kernel, st);
 }
 
 void print_stats(const char *what, const uv::LinearStats &s)

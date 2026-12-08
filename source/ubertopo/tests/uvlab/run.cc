@@ -130,6 +130,7 @@ void run_one(const RunInput &in, RunResult &out)
   out.forced_seams = uint32_t(in.cs->forced_seams.size());
   out.uv_issues = uint32_t(in.cs->uv_issues.size());
 
+  uint64_t t0 = now_ns();
   uv::MetricOptions mopt;
   mopt.overlap.between_charts = in.method->traits().packed;
   uv::MetricsReport rep;
@@ -152,6 +153,8 @@ void run_one(const RunInput &in, RunResult &out)
   out.seams = lm.seams;
   out.seam_max = lm.seam_max;
 
+  out.measure_ns = now_ns() - t0;
+  t0 = now_ns();
   util::Vector<uv::RefCompare> cmp;
   if (in.ref.size() == mo.uv.size() && in.ref.size() != 0) {
     uv::compare_to_reference(*in.cs, std::span<const litestl::math::float2>(mo.uv.data(), mo.uv.size()), in.ref, cmp);
@@ -190,7 +193,11 @@ void run_one(const RunInput &in, RunResult &out)
     out.graded = true;
   }
 
+  out.grade_ns = now_ns() - t0;
+  t0 = now_ns();
   render_views(in, mo, rep, dir, out);
+  out.render_ns = now_ns() - t0;
+  t0 = now_ns();
 
   RunData d;
   d.in = &in;
@@ -210,6 +217,7 @@ void run_one(const RunInput &in, RunResult &out)
   if (!json::write_file(rh.c_str(), text.data(), text.size())) {
     out.error = "can't write report.html";
   }
+  out.write_ns = now_ns() - t0;
 }
 
 } // namespace ubertopo::test::uvlab

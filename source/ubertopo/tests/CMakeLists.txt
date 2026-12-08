@@ -267,6 +267,8 @@ target_include_directories(bench_csg_rounding PRIVATE ${PROJECT_SOURCE_DIR}/sour
 # W9b step 6: the UV stages on Z1's large charts (not a ctest)
 add_executable(bench_uv_xl bench_uv_xl.cc)
 target_link_libraries(bench_uv_xl PRIVATE ut_uv_eval platform)
+add_executable(bench_uv bench_uv.cc) # W19: the §8.3 wall-time targets; manual, not a ctest
+target_link_libraries(bench_uv PRIVATE ut_uv_eval platform)
 add_executable(bench_bvh bench_bvh.cc)
 target_link_libraries(bench_bvh PRIVATE ubertopo_topo platform)
 target_include_directories(bench_bvh PRIVATE ${PROJECT_SOURCE_DIR}/source)

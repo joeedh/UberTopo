@@ -438,7 +438,8 @@ void write_timing_json(const Lab &lab, util::Vector<char> &out)
   Writer w(out);
   w.begin_object();
   w.field_str("format", "uvlab-timing-1");
-  w.field_str("note", "wall times of Method::run in nanoseconds; informational, they vary from run to run");
+  w.field_str("note", "wall times in nanoseconds: ns is Method::run, the others the run's later phases; phases are "
+                      "the whole lab's; informational, they vary from run to run");
   w.key("runs");
   w.begin_array();
   for (const Row &row : lab.rows) {
@@ -446,10 +447,22 @@ void write_timing_json(const Lab &lab, util::Vector<char> &out)
       w.begin_object(true);
       w.field_str("dir", std::string_view(r.dir));
       w.field_int("ns", int64_t(r.ns));
+      w.field_int("measure_ns", int64_t(r.measure_ns));
+      w.field_int("grade_ns", int64_t(r.grade_ns));
+      w.field_int("render_ns", int64_t(r.render_ns));
+      w.field_int("write_ns", int64_t(r.write_ns));
       w.end_object();
     }
   }
   w.end_array();
+  w.key("phases");
+  w.begin_object();
+  w.field_int("total_ns", int64_t(lab.total_ns));
+  w.field_int("load_ns", int64_t(lab.load_ns));
+  w.field_int("build_ns", int64_t(lab.build_ns));
+  w.field_int("chartset_ns", int64_t(lab.chartset_ns));
+  w.field_int("index_ns", int64_t(lab.index_ns));
+  w.end_object();
   w.end_object();
   w.finish();
 }

@@ -108,7 +108,10 @@ void run_pipeline(const Lab &lab, const CaseInfo &info, const Row &row, const to
   uv::AutoOptions ao;
   ao.mode = m.mode();
   uv::SeamResult sr;
-  if (uv::unwrap_auto(k, std::string_view(row.layout_name), tc, ao, sr) != uv::ChartBuildCode::Ok) {
+  const uint64_t t0 = now_ns();
+  const uv::ChartBuildCode bc = uv::unwrap_auto(k, std::string_view(row.layout_name), tc, ao, sr);
+  const uint64_t pipeline_ns = now_ns() - t0;
+  if (bc != uv::ChartBuildCode::Ok) {
     res.method = to_string(m.name());
     res.error = "the pipeline's chart set failed to build";
     return;
@@ -117,6 +120,7 @@ void run_pipeline(const Lab &lab, const CaseInfo &info, const Row &row, const to
   /* the output: the pipeline's UVs; each final chart's status from the piece
    * that laid out its first face */
   uv::MethodOutput mo;
+  mo.ns = pipeline_ns; /* the whole pipeline, for timing.json */
   mo.uv = sr.uv;
   mo.chart.resize(cs.chart_count());
   for (uint32_t c = 0; c < cs.chart_count(); c++) {
