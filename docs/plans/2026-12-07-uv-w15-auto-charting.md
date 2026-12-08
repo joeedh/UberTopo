@@ -5,7 +5,7 @@
   2026-12-06)". Implements [the UV plan](2026-12-02-uv-generation.md) §4.4 "Automatic
   charting" on top of W14's seam pipeline
   ([2026-12-07-uv-w14-cuts-feedback.md](2026-12-07-uv-w14-cuts-feedback.md)).
-- **Status:** v1, before its fresh-context review.
+- **Status:** v2, revised after its fresh-context review ("Review" below).
 
 ## Owner direction that binds W15
 
@@ -53,8 +53,6 @@
   `ChartingMode`, `AutoOptions`, `unwrap_auto`.
 - `tests/support/uv_seam_report.h` (new): the `RunReport` of a `SeamResult`, moved out of
   `test_uv_expect_unwrap.cc` so the auto test and uvlab share it.
-- `tests/support/uv_mesh.h`: `build_complex` takes an optional polygon order (for the
-  tie test); empty keeps today's order.
 - `tests/test_uv_auto.cc` (unit tests), `tests/test_uv_expect_auto.cc` (C4), CMake.
 - `tests/uvlab/`: `PipelineMethod` (`auto`, `unwrap`), `RunInput::precomputed`,
   `display_uv`, the report and family for grading.
@@ -78,6 +76,7 @@ struct AutoChartReport {
   uint32_t seeds_first = 0; // charts before the Lloyd passes
   uint32_t passes = 0;      // Lloyd passes run (stops early when no seed moves)
   uint32_t edges = 0;       // auto seams
+  double worst_join_dot = 1; // the smallest n.N_c any face had when it joined (>= cos max_angle)
   util::Vector<uint32_t> chart_of_face; // per face row; NONE outside the scope
 };
 /** Partitions each chart of @p base into automatic charts; marks every chart edge of
@@ -91,9 +90,11 @@ template <C> bool chart_is_coplanar(const topo::Complex<C> &, const ChartSet &, 
 struct SeamOptions { ...;
   std::span<const uint8_t> initial_seams; // added seams before round 0 (auto charting's)
   bool ignore_layout_seams = false;       // Auto mode
-  bool planar_fast_path = false;          // coplanar charts take PlaneMethod at step 1
+  bool planar_fast_path = false;          // coplanar, unpinned charts take PlaneMethod at step 1
 };
-// SeamResult: Vector<uint32_t> auto_edges; added_seams() includes them
+// SeamResult: Vector<uint32_t> auto_edges (added_seams() includes them);
+//             Vector<uint32_t> piece_of_face (per face row: the piece that laid it out)
+// SeamReport: uint32_t charted (round 0's charts after its cut passes: "after charting and cuts")
 enum class ChartingMode : uint8_t { Seams, Auto, SeamsThenAuto };
 struct AutoOptions { ChartingMode mode = ChartingMode::Auto; AutoChartOptions charting; SeamOptions seam; };
 template <C> ChartBuildCode unwrap_auto(const Complex<C>&, std::string_view layout, const TessCache<C>&,
@@ -129,6 +130,11 @@ template <C> ChartBuildCode unwrap_auto(const Complex<C>&, std::string_view layo
     (0 if P′ ≤ 0);
   - new boundary: w_boundary · (P_f − 2l) / P_f (negative when f fills a notch).
   - f may join c only if n·N_c ≥ cos max_angle (or f has no normal) and cost ≤ max_cost.
+  - A chart whose summed vector area is zero has no proxy: the normal test and term are
+    skipped until a face with a normal joins. A seed joins its chart without a cost check.
+  - `l` and the perimeters count base chart edges only: a slit or forced seam inside a
+    base chart is boundary.
+  - `max_angle` must lie in (0, π/2]; outside it the default is used.
 - **Growth:** one heap over (cost, face rank, chart id). Popping (cost, f, c): skip if f
   is assigned; recompute the cost against c's current state; if it rose, push it again
   with the new cost (if still admissible); else assign f to c, update c, push f's
@@ -142,25 +148,41 @@ template <C> ChartBuildCode unwrap_auto(const Complex<C>&, std::string_view layo
   chart's boundary (dual Dijkstra from its faces that touch another chart or the base
   boundary; ties by rank; a chart with no boundary face keeps its seed). All charts regrow
   at once from the new seeds (proxies restart from the seeds' normals), then leftover faces
-  get farthest-point seeds as above. Stop early if no seed moved. The last pass's
-  partition is kept.
+  get farthest-point seeds as above. Stop early if the seed set equals the previous
+  pass's. The last pass's partition is kept. The boundary Dijkstra runs over the chart's
+  own faces only.
+- **What the rule guarantees:** every face was within `max_angle` of its chart's proxy
+  when it joined (`worst_join_dot`, tested). The proxy moves as later faces join, so a
+  face can end up farther from the final proxy; feedback catches a chart that is then
+  over the bound.
 - **Output:** chart ids by their seed's rank; an auto seam is a base chart edge whose two
   faces are in different charts.
 - **Defaults (fixed here, not tuned):**
-  - `kAutoMaxAngle` = 75°: a chart's normals stay within 75° of its proxy, a cone of
-    150°. A spherical cap of 75° half-angle has a conformal area ratio of
+  - `kChartMaxAngle` = 75°: a face joins only within 75° of its chart's proxy. A spherical cap of 75° half-angle has a conformal area ratio of
     1 / cos⁴(37.5°) ≈ 2.5 (|log2| 1.3) at its rim, inside the area bound (2.5) once
     normalized; and 75° < 90°, so faces across a box's edges never join (C4's Exact
     entry on the cube and the massing model).
-  - `kAutoMaxCost` = 1: with the weights below, the angle limit binds alone on a compact
-    chart, and an elongated chart stops earlier (about 55° for a face joined by one edge).
-  - `kAutoCompactWeight` = 0.5, `kAutoBoundaryWeight` = 0.5: each at most half the cost
-    budget, so neither can stop growth on its own on a planar region (a planar region is
-    always one chart: its cost is < 1).
-  - `kAutoLloydPasses` = 2 ("a few").
-- **Determinism:** sequential; every tie by persistent-ID rank, so a permutation of the
-  face rows that keeps IDs gives the same partition (tested). Sums run in the order faces
-  join, which the heap fixes.
+  - `kChartMaxCost` = 1. With the weights below the effective cone is narrower than the
+    angle limit: a quad joining a square chart by one edge pays about 0.25 (boundary) +
+    0.11 (compactness), leaving 0.64 for the normal term, about 58° (about 62° for
+    triangles, 64° on a round chart); only faces filling a notch (l ≥ P_f / 2) reach 75°.
+  - `kChartCompactWeight` = 0.5, `kChartBoundaryWeight` = 0.5: each at most half the
+    cost budget, so neither can stop growth on its own on a planar region (a planar base
+    chart is always one chart: its cost is < 1). After Lloyd's simultaneous regrowth a
+    curved neighbour within the cone could take faces of a planar region; the box-like
+    C4 meshes are safe because their edges are 90°.
+  - `kChartLloydPasses` = 2 ("a few").
+- **Predicted C4 outcomes (stated before running, so the one fix attempt isn't spent
+  on them):** one proxy normal per chart can't hold a whole cylinder side (360° at
+  about 58–75° a chart is at least 3 side charts, plus 2 caps), so C4 p1's `Charts ≤ 4`
+  is expected to be recorded: meeting it needs cone proxies (D-charts) or a merge pass,
+  a method change, not a tuning. The sphere and torus (≤ 8) are borderline (a 58° cap
+  covers about 1/4.3 of a sphere). Any fix to them would be tuning, so they are recorded
+  if they fail.
+- **Determinism:** sequential; every tie by persistent-ID rank. Sums run in the order
+  faces join, which the heap fixes. The builder fills rows in ID order, so on a freshly
+  built complex rank and row agree; a test can't make them differ without an editing path
+  that reuses rows, so rank-by-ID holds by construction and isn't separately tested.
 - **Cost:** O(F log F) per growth; each added seed's incremental Dijkstra only visits
   faces it brings closer. C4's meshes chart in well under a millisecond.
 
@@ -171,23 +193,36 @@ template <C> ChartBuildCode unwrap_auto(const Complex<C>&, std::string_view layo
   the chart is treated as not coplanar (conservative); else every UV vertex's source
   position passes C's exact `orient3d(a, b, c, v) == 0`.
 - In the pipeline (`planar_fast_path`), each round computes it per chart of the round's
-  set (pieces of a split can become coplanar) and passes `ChainOptions::planar`.
+  set (pieces of a split can become coplanar) and passes `ChainOptions::planar`. A chart
+  with any pinned UV vertex is left out (the projection ignores pins).
 - `PlaneMethod` (Seams, param): `layout_plane` (W13's projection onto the plane of the
   area vector, isometric on a planar chart), acceptance with the bound on. At step 1 the
-  chain runs it on the coplanar charts and the requested method on the rest (two runs,
-  merged per chart; the attempt names the method that ran). A coplanar chart it rejects
-  goes on as any step-1 rejection does (to feedback or steps 2–3).
+  chain runs it on the coplanar charts and the requested method on the rest, and merges
+  the two into one `MethodOutput` sized for every chart (uv, chart outcomes, reports):
+  `attempt_of`, `wants_feedback` and `opt.debug->step[0]` (which the pipeline reads to
+  split a chart) all read the merged output. The `any` count covers both groups; if the
+  requested method doesn't read the seam set, only its group is refused and the coplanar
+  group still runs the plane method. A coplanar chart the plane method rejects goes on
+  as any step-1 rejection does. If `requested` is the LSCM object, step 2 is skipped as
+  a duplicate for every chart, including such a chart (noted; the default requests
+  ABF++).
 
 ## How it feeds W14's pipeline
 
-- `unwrap_seams` with `initial_seams`: before round 0, each marked edge is set in its
-  added-seam bytes and listed in `auto_edges`. Round 0's set then has the automatic charts
-  as its charts, so each is a root: its cuts, rounds limit, feedback and pieces are its
-  own, and per chart as in W14.
+- `unwrap_seams` with `initial_seams`: the added-seam bytes are filled from it and the
+  root set `s0` is built with them (and with `ignore_layout_seams`), so `s0`'s charts are
+  the automatic charts and each is a root: its round limit, cuts, feedback and pieces are
+  its own, per chart as in W14. The edges are listed in `auto_edges`.
 - `ignore_layout_seams` reaches every chart-set build (rounds and the final set) and the
   `LayoutView` that cuts and splits read (its seam column dropped).
-- The final set's charts are what C4's `Charts` counts (charts after charting, cuts and
-  feedback).
+- `Charts` is defined as "charts after charting and cuts" (expect.h). For `kAutoChart` the
+  RunReport's `charts` is `SeamReport::charted`, round 0's chart count after its cut
+  passes; the final count (with feedback splits and step-4 faces) is printed beside it.
+  `kUnwrap`'s test keeps W14's final count (unchanged; its `Charts` entries are on cases
+  without feedback splits).
+- The C4 angle p95 entry is a layout aggregate and acceptance already holds every chart
+  accepted at steps 1–3 to the bound, so it mostly restates acceptance; the test also
+  prints the worst chart's p95.
 
 ## Tests
 
@@ -196,10 +231,9 @@ template <C> ChartBuildCode unwrap_auto(const Complex<C>&, std::string_view layo
     `Exact`;
   - a planar grid with a marked seam: `SeamsThenAuto` keeps it (no chart crosses it);
     `Auto` ignores it (one chart); `Seams` equals `unwrap_seams` bit for bit;
-  - a cylinder: every auto chart's normals lie within `max_angle` of its proxy (a direct
-    check of the growth rule), and every face is in exactly one chart;
-  - ties: the same mesh built with its polygons in reversed order (same persistent IDs)
-    gives the same partition by face ID, and the same chart count;
+  - a cylinder: `worst_join_dot` ≥ cos `max_angle` (the growth rule at join time), every
+    face is in exactly one chart, and each chart is edge-connected;
+  - determinism: two runs give byte-identical partitions and UVs;
   - the pipeline's guarantees on every test: UVs finite, `inconsistent` = 0,
     `uncovered` = 0.
 - `test_uv_expect_auto`: C4's six points in double, float and Lattice; `unwrap_auto`
@@ -211,10 +245,14 @@ template <C> ChartBuildCode unwrap_auto(const Complex<C>&, std::string_view layo
 
 ## uvlab
 
-- Pseudo-methods `auto` (Auto) and `unwrap` (Seams), listed with the others. `process()`
-  runs the pipeline for them, then `run_one` measures, grades (families `kAutoChart`,
-  `kUnwrap`) and renders the result's final set with the pipeline's UVs
-  (`RunInput::precomputed`), so every view and the contact sheet work unchanged.
+- Pseudo-methods `auto` (Auto) and `unwrap` (Seams): uvlab's own objects, found by the
+  option parser after `uv::find_method` and the Blender methods, and listed by `--list`;
+  `method_family` maps them to `kAutoChart` and `kUnwrap`. `process()` runs the pipeline
+  for them, then `run_one` with `in.cs` = the pipeline's final set, `in.ref` empty,
+  `RunInput::precomputed` = a `MethodOutput` built for that set (its UVs; each final
+  chart's status from the piece that laid out its faces, `SeamResult::piece_of_face`),
+  and `RunInput::report` = the shared `RunReport` (used instead of `report_from_output`).
+  Everything after `run_method` in `run_one` reads that output unchanged.
 - For the renders only (`RunInput::display_uv`), the charts are spread in rows by their
   bounding boxes, so each chart is visible in its colour and the count can be read off;
   metrics and grading use the unspread UVs.
@@ -232,4 +270,42 @@ template <C> ChartBuildCode unwrap_auto(const Complex<C>&, std::string_view layo
 
 ## Review
 
-(pending)
+Fresh-context review, 2026-12-07 (agent given this file, phase-3 W13–W15, §4.4, §4.6,
+W14's plan and built log, and the code). It confirmed: growth terminates and gives
+edge-connected charts; `ignore_layout_seams` reaches every seam reader once the
+pipeline's `LayoutView` drops its seam column (chart builds need the new flag); the exact
+coplanarity test is sound in double, float and Lattice; `kMaxAttempts` is safe if the
+plane method replaces the step-1 attempt; `added_seams()` and `ChainDebug` have no other
+readers that break. Findings and what changed:
+
+- **Must-fix:**
+  - The reversed-order tie test can't fail: the builder fills rows in ID order whatever
+    the emission order. Dropped; the plan says rank-by-ID holds by construction. A
+    determinism test (two runs byte-identical) stays.
+  - Roots must be the automatic charts: `s0` is now built with `initial_seams` (and
+    `ignore_layout_seams`), so each automatic chart has its own round limit and report.
+  - The two-run step 1 must give one merged, full-size `MethodOutput` for `attempt_of`,
+    `wants_feedback` and `ChainDebug::step[0]`; the refused-method branch and the `any`
+    count are spelled out.
+- **Should-fix:**
+  - The growth rule bounds a face's normal against the proxy when it joins, not the final
+    proxy: the test checks `worst_join_dot`, and the text says so.
+  - The defaults' rationale was numerically wrong (the effective cone is about 58–64°, not
+    75°): corrected; the constants are unchanged.
+  - C4's structural outcome is predicted up front: the cylinder's `Charts ≤ 4` is expected
+    to be recorded (one planar proxy per chart; cone proxies or merging would be a method
+    change); the sphere and torus are borderline.
+  - `Charts` means "after charting and cuts": `kAutoChart` now reads round 0's chart
+    count after its cut passes (`SeamReport::charted`); the final count is printed beside
+    it. `kUnwrap` keeps W14's final count.
+  - The planar fast path ignores pins: pinned charts are left out of it.
+  - A chart without a proxy normal is defined; a seed joins without a cost check.
+  - uvlab's precomputed path is spelled out (final set, empty `ref`, per-chart status via
+    `piece_of_face`, the given report, parsing, `--list`, `method_family`).
+  - With `requested` = LSCM, a coplanar chart the plane method rejects never gets LSCM
+    (duplicate skip): noted, not changed (the default requests ABF++).
+- **Nit:** Lloyd's early stop is "the same seed set"; the boundary Dijkstra is restricted
+  to the chart; `max_angle` is validated; `l` and perimeters count base chart edges only;
+  the angle-p95 entry mostly restates acceptance (the worst chart's p95 is printed); a
+  planar region is one chart only before Lloyd's regrowth (safe for 90° edges). All
+  taken.
