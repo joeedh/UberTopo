@@ -369,7 +369,7 @@ D1_nv=16|Lattice|none e05f370836ede111
 D2_r=0.1|double|none f1c02b6e21dd66ce
 D2_r=0.1|float|none 1d5939689fc30270
 D2_r=0.1|Lattice|none 097c60f20d9c3ae8
-D2_r=0.01|double|none 99a0677d853981bb
+D2_r=0.01|double|none cc7918a396a79d86
 D2_r=0.01|float|none f2432d4efd9e205f
 D2_r=0.01|Lattice|none 78301fd244813b19
 D2_r=0.001|double|none b9806870afcd91dd
@@ -407,7 +407,7 @@ D5_kind=0_turns=100|Lattice|none 6c214b91b6dd2a1b
 D5_kind=1_turns=10|double|none f190547ca215c28c
 D5_kind=1_turns=10|float|none 06099d8d145882d0
 D5_kind=1_turns=10|Lattice|none f6056a67ff569c98
-D5_kind=1_turns=100|double|none 7eeadddae155c59e
+D5_kind=1_turns=100|double|none 8f3b908b4929fb79
 D5_kind=1_turns=100|float|none 8fa9fb202a639cfc
 D5_kind=1_turns=100|Lattice|none 44ca88f1722bb0d7
 D6_h=1|double|none 2fb293ea32755b59
