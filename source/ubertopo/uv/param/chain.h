@@ -204,6 +204,16 @@ bool layout_plane(const ChartSet &cs, uint32_t c, litestl::util::Vector<double2>
  * @p axis isn't 0-2. */
 bool layout_axis(const ChartSet &cs, uint32_t c, int axis, litestl::util::Vector<double2> &uv);
 
+/** One step of the chain on the charts of @p mask (one byte per chart of
+ * @p cs): @p m runs once, a method without a ChartReport is judged by
+ * @p stub_accept, and a chart rejected Overlaps whose own boundary doesn't
+ * overlap is re-run alone (counted in @p leak_reruns). What run_chain does
+ * at each of steps 1-3; the merge pass (chart/merge.h) judges a candidate
+ * chart with it. @p judge_cls is classify_tris over cs.judge. */
+void run_chain_step(const Method &m, const topo::ComplexBase &k, std::string_view layout, const ChartSet &cs,
+                    std::span<const TriClass> judge_cls, std::span<const uint8_t> mask,
+                    const AcceptOptions &stub_accept, MethodOutput &out, uint32_t &leak_reruns);
+
 /** The last resort: if any UV in @p uv isn't finite, sets every one to
  * (0, 0) and returns true. */
 bool zero_if_not_finite(std::span<litestl::math::float2> uv);

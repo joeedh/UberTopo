@@ -9,6 +9,7 @@
 #include "ubertopo/topo/tess_overlay.h"
 #include "ubertopo/uv/chart/auto.h"
 #include "ubertopo/uv/chart/feedback.h"
+#include "ubertopo/uv/chart/merge.h"
 #include "ubertopo/uv/layout.h"
 #include "ubertopo/uv/metrics/metrics.h"
 #include "ubertopo/uv/param/classes.h"
@@ -416,6 +417,7 @@ ChartBuildCode unwrap_auto(const topo::Complex<C> &k, std::string_view layout, c
   AutoChartReport local;
   AutoChartReport &rep = charting ? *charting : local;
   auto_chart(k, view, base, opt.charting, seams, rep);
+  merge_charts(k, layout, cache, view, co, base, faces, opt.seam.chain, opt.merge, seams, rep);
   SeamOptions so = opt.seam;
   so.initial_seams = std::span<const uint8_t>(seams.data(), seams.size());
   so.ignore_layout_seams = ignore;

@@ -162,6 +162,8 @@ const char *charting_mode_name(ChartingMode m);
 struct AutoOptions {
   ChartingMode mode = ChartingMode::Auto;
   AutoChartOptions charting;
+  /* the merge pass after charting (chart/merge.h, W15b); on by default */
+  MergeOptions merge;
   /* the pipeline's options; unwrap_auto sets initial_seams,
    * ignore_layout_seams and planar_fast_path itself for Auto and
    * SeamsThenAuto */
@@ -173,8 +175,11 @@ struct AutoOptions {
  * opt.seam unchanged. Auto and SeamsThenAuto: the base set is built as
  * round 0's (Auto ignoring the layout's seams), auto_chart (chart/auto.h)
  * splits it, and unwrap_seams runs with its seams as initial_seams and the
- * planar fast path on, so each automatic chart is a root. @p charting, if
- * given, gets auto_chart's report (empty in Seams mode). */
+ * planar fast path on, so each automatic chart is a root. Between the
+ * two, the merge pass (chart/merge.h, W15b) merges neighbouring charts
+ * unless opt.merge.enabled is false; it reads opt.seam.chain's requested
+ * method and stub acceptance. @p charting, if given, gets auto_chart's
+ * report after merging (empty in Seams mode). */
 template <geom::CoordType C>
 ChartBuildCode unwrap_auto(const topo::Complex<C> &k, std::string_view layout, const topo::TessCache<C> &cache,
                            const AutoOptions &opt, SeamResult &out, AutoChartReport *charting = nullptr,

@@ -40,7 +40,9 @@
  *
  * What the rule guarantees: every face was within max_angle of its chart's
  * proxy when it joined (AutoChartReport::worst_join_dot); the proxy moves as
- * later faces join. Charts are edge-connected.
+ * later faces join. Charts are edge-connected. This is the growth phase's
+ * guarantee: the merge pass (chart/merge.h, W15b) that unwrap_auto runs
+ * after it joins charts by their layouts, not their normals.
  *
  * Ranks are by face persistent ID (§4.4). Sequential and deterministic: sums
  * run in the order faces join, which the heap fixes. */
@@ -64,6 +66,29 @@ struct AutoChartOptions {
   int lloyd_passes = defaults::kChartLloydPasses;
 };
 
+/** The merge pass (chart/merge.h, W15b). */
+struct MergeOptions {
+  bool enabled = true;
+  int attempts_per_chart = defaults::kChartMergeAttemptsPerChart;
+  double work_per_row = defaults::kChartMergeWorkPerRow;
+  double min_work = defaults::kChartMergeMinWork;
+};
+
+struct MergeReport {
+  uint32_t before = 0, after = 0; /* charts */
+  uint32_t attempts = 0, merges = 0;
+  uint32_t excluded = 0;       /* charts that took no part: pinned, or not a disk before merging */
+  uint32_t rejected_build = 0; /* the union wasn't one chart */
+  uint32_t rejected_class = 0; /* the union isn't a disk or a disk with holes */
+  uint32_t rejected_fold = 0;  /* two coplanar charts whose union isn't coplanar */
+  uint32_t rejected_status = 0; /* the method refused or failed it before acceptance */
+  uint32_t rejected_accept[8] = {}; /* by AcceptCode */
+  uint64_t faces_solved = 0, work = 0, budget = 0;
+  uint8_t ran = 0;             /* the pass ran (enabled, and the method reads the seam chart set) */
+  uint8_t out_of_attempts = 0, out_of_work = 0;
+  uint32_t left_small = 0;     /* charts of at most 2 faces after the pass */
+};
+
 struct AutoChartReport {
   uint32_t base = 0;        /* charts of the base set */
   uint32_t charts = 0;      /* automatic charts */
@@ -72,6 +97,7 @@ struct AutoChartReport {
   uint32_t edges = 0;       /* auto seams */
   double worst_join_dot = 1.0; /* the smallest n.N any face had against its chart's proxy when it joined */
   litestl::util::Vector<uint32_t> chart_of_face; /* per face row; NONE outside the base set */
+  MergeReport merge; /* the merge pass, if unwrap_auto ran it; charts, edges and chart_of_face are after it */
 };
 
 /** Partitions each chart of @p base (see the header comment). @p seams gets

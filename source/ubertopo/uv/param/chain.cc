@@ -164,6 +164,13 @@ const PlaneMethod kPlaneMethod;
 
 } // namespace
 
+void run_chain_step(const Method &m, const topo::ComplexBase &k, std::string_view layout, const ChartSet &cs,
+                    std::span<const TriClass> judge_cls, std::span<const uint8_t> mask,
+                    const AcceptOptions &stub_accept, MethodOutput &out, uint32_t &leak_reruns)
+{
+  run_step(m, k, layout, cs, judge_cls, mask, stub_accept, out, leak_reruns);
+}
+
 bool layout_plane(const ChartSet &cs, uint32_t c, util::Vector<double2> &uv)
 {
   const ChartView v = cs.chart(c);

@@ -98,6 +98,18 @@ inline constexpr double kChartCompactWeight = 0.5;
 inline constexpr double kChartBoundaryWeight = 0.5;
 inline constexpr int kChartLloydPasses = 2;
 
+/* ---- Chart merging (W15b; plan 2026-12-07-uv-w15b-chart-merge) ----
+ * Budgets of the merge pass, fixed before C4 was run. An attempt (one
+ * candidate build) costs R + n work, R the complex's face, edge and coedge
+ * capacities summed (the builds size arrays by capacity), n the union's
+ * faces if it is solved. The pass makes at most kChartMergeAttemptsPerChart
+ * attempts per chart it starts with, and stops before its work would pass
+ * max(kChartMergeWorkPerRow x R, kChartMergeMinWork): about 64 full-mesh
+ * passes on a large mesh, never binding on a small one. */
+inline constexpr int kChartMergeAttemptsPerChart = 8;
+inline constexpr double kChartMergeWorkPerRow = 64.0;
+inline constexpr double kChartMergeMinWork = 0x1p26;
+
 /* ---- Strategy budgets (§4.5) ----
  * Per stage. An evaluation is one energy (and gradient) evaluation; each
  * backtracking step of the line search is one. */
