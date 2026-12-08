@@ -62,6 +62,10 @@ struct ChainChartReport {
    * layout (its corners are (0, 0), not counted as zeroed), step None, not
    * counted as failed */
   uint8_t to_feedback = 0;
+  /* the step whose layout feedback splits: 1, or 2-3 for a chart that steps
+   * 2-3 rejected only for the bound or a self-overlap after step 1 rejected
+   * it for another reason (W14's reading of §4.6: feedback before step 4) */
+  uint8_t feedback_step = 0;
   uint32_t pinned_faces_projected = 0; /* faces with pins laid out by a projection (pins ignored) */
   std::array<ChainAttempt, kMaxAttempts> attempt;
 

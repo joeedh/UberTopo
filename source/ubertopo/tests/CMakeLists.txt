@@ -165,6 +165,8 @@ ut_test(test_uv_linear.cc ut_uv_eval)
 # W13: the fallback chain and the report, on small meshes; the sweep records the step each case ends on
 ut_test(test_uv_fallback.cc ut_uv_cases)
 ut_test(test_uv_cuts.cc ut_uv_cases)
+ut_test(test_uv_expect_unwrap.cc ut_uv_eval)
+add_test(NAME test_uv_expect_unwrap_long COMMAND test_uv_expect_unwrap --all)
 add_test(NAME test_uv_fallback_sweep COMMAND test_uv_fallback --sweep)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
@@ -213,6 +215,7 @@ set_tests_properties(test_uv_expect_arap_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_tutte_sd_long PROPERTIES LABELS long TIMEOUT 1500) # 146-166 s in Release with the supernodal LDLT (2026-12-06); Debug is 3.5-6x
 set_tests_properties(test_tess_overlay_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_fallback_sweep PROPERTIES LABELS long TIMEOUT 3600)
+set_tests_properties(test_uv_expect_unwrap_long PROPERTIES LABELS long TIMEOUT 1800) # about 60 s in Release (2026-12-07)
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)
 set_tests_properties(test_daylit_road PROPERTIES LABELS long TIMEOUT 3600)

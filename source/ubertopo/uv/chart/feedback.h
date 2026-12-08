@@ -60,7 +60,7 @@ struct SplitReport {
  * rows appended to @p edges (ascending, unique). @p uv is one per UV
  * vertex of @p cs (only chart c's are read); @p metrics a Normalized
  * measure() of them, read for OverBound only (its tri values). @p why is
- * the step-1 verdict: OverBound or Overlaps. False, with @p rep.fail set and
+ * the verdict that sent it to feedback: OverBound or Overlaps. False, with @p rep.fail set and
  * nothing appended, if the chart can't be split (one face, or no second
  * seed). */
 bool plan_split(const topo::ComplexBase &k, const LayoutView &view, std::span<const uint8_t> added,

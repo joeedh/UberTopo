@@ -358,6 +358,7 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
         if (fb && a.status != MethodStatus::Ok) {
           if (c < opt.feedback.size() && opt.feedback[c]) {
             cr.to_feedback = 1;
+            cr.feedback_step = 1;
             pending[int(c)] = 0;
           }
           else {
@@ -376,6 +377,24 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
     }
     if (opt.debug) {
       opt.debug->step[s] = std::move(mo);
+    }
+  }
+
+  /* ---- feedback before step 4 (W14): a chart steps 2-3 rejected only for
+   * the bound or a self-overlap, after step 1 rejected it for another reason ---- */
+  if (fb) {
+    for (uint32_t c = 0; c < nch; c++) {
+      ChainChartReport &cr = rep.chart[int(c)];
+      const ChainAttempt *last = cr.last();
+      if (!pending[int(c)] || skip23[int(c)] || !last || last->step == ChainStep::Requested ||
+          last->status == MethodStatus::Ok ||
+          (last->accept != AcceptCode::OverBound && last->accept != AcceptCode::Overlaps) ||
+          !(c < opt.feedback.size() && opt.feedback[c])) {
+        continue;
+      }
+      cr.to_feedback = 1;
+      cr.feedback_step = uint8_t(last->step);
+      pending[int(c)] = 0;
     }
   }
 

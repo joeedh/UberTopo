@@ -192,7 +192,7 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
       const uint32_t ri = root_of_face[int(rc.chart_faces(c)[0])];
       SeamRoot &r = rep.root[int(ri)];
       if (cr.to_feedback) {
-        any_bound |= cr.attempt[0].accept == AcceptCode::OverBound;
+        any_bound |= cr.last()->accept == AcceptCode::OverBound;
         continue;
       }
       const ChartView v = rc.chart(c);
@@ -227,14 +227,15 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
 
     /* 5. feedback */
     if (pr.report.to_feedback) {
-      const MethodOutput &m1 = dbg.step[0];
       util::Vector<float2> fuv;
       fuv.resize(int(rc.uv_count()));
       for (uint32_t u = 0; u < rc.uv_count(); u++) {
         fuv[int(u)] = unset_uv();
       }
       for (uint32_t c = 0; c < nch; c++) {
-        if (pr.report.chart[int(c)].to_feedback && uint32_t(m1.uv.size()) == rc.uv_count()) {
+        const ChainChartReport &cr = pr.report.chart[int(c)];
+        const MethodOutput &m1 = dbg.step[cr.feedback_step ? cr.feedback_step - 1 : 0];
+        if (cr.to_feedback && uint32_t(m1.uv.size()) == rc.uv_count()) {
           for (uint32_t u = rc.uv_off[int(c)]; u < rc.uv_off[int(c) + 1]; u++) {
             fuv[int(u)] = m1.uv[int(u)];
           }
@@ -261,7 +262,7 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
         r.rounds = uint8_t(round + 1);
         util::Vector<uint32_t> edges;
         SplitReport sr;
-        if (plan_split(k, view, added_span, rc, c, fs, any_bound ? &mr : nullptr, bound, cr.attempt[0].accept, edges,
+        if (plan_split(k, view, added_span, rc, c, fs, any_bound ? &mr : nullptr, bound, cr.last()->accept, edges,
                        sr)) {
           for (const uint32_t e : edges) {
             split.append(e);
@@ -366,6 +367,12 @@ void format_seam_report(const SeamReport &r, util::string &out)
              p.exhausted ? ", exhausted" : "", last && last->reason ? ": " : "",
              last && last->reason ? last->reason : "");
     out += buf;
+    for (int j = 0; j + 1 < p.chain.attempts; j++) {
+      const ChainAttempt &x = p.chain.attempt[size_t(j)];
+      snprintf(buf, sizeof(buf), "    %d %s: %s%s%s\n", int(x.step), x.method ? x.method : "?",
+               method_status_name(x.status), x.reason ? ": " : "", x.reason ? x.reason : "");
+      out += buf;
+    }
   }
   snprintf(buf, sizeof(buf),
            "pieces ended at: 1:%u 2:%u 3:%u 4:%u 5:%u; rounds %u, cuts %u, splits %u (failed %u), exhausted %u, "

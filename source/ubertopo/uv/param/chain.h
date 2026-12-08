@@ -96,8 +96,11 @@ struct ChainOptions {
    * that step 1 rejects only for the bound or a self-overlap
    * (wants_feedback) stops there and is left for feedback if its byte is 1
    * (ChainChartReport::to_feedback), or skips steps 2-3 and takes step 4 if
-   * it is 0 (its feedback rounds are spent). Empty: W13's order, steps 2-3
-   * first. The seam pipeline (seam_pipeline.h) sets it. */
+   * it is 0 (its feedback rounds are spent). A chart that step 1 rejected
+   * for another reason goes on to steps 2-3; if they reject it only for the
+   * bound or a self-overlap, it too is left for feedback (byte 1) before
+   * step 4 (ChainChartReport::feedback_step). Empty: W13's order, steps
+   * 2-3 first, no feedback. The seam pipeline (seam_pipeline.h) sets it. */
   std::span<const uint8_t> feedback;
 };
 

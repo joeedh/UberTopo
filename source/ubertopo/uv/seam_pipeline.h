@@ -17,14 +17,17 @@
  *     only for the bound or a self-overlap is left for feedback while its
  *     root has rounds left (round < min(ceil(log2 faces), max_rounds), the
  *     root's faces counted in round 0) and it has more than one face;
- *     otherwise it takes step 4 (§4.6). Every other chart runs W13's chain;
+ *     otherwise it takes step 4 (§4.6). Every other chart runs W13's chain,
+ *     except that a chart steps 2-3 then reject only for the bound or a
+ *     self-overlap is also left for feedback before step 4;
  *  4. a chart that ended (accepted at any step, or failed at step 5) is
  *     finished: its corner UVs are kept and its faces are never built or
  *     solved again. A piece laid out face by face (steps 4-5) has its chart
  *     edges added as seams (face_edges), so its faces are charts of the
  *     final set;
- *  5. each chart left for feedback is split (plan_split, feedback.h) on its
- *     step-1 layout; the split's edges are added seams, and its faces go to
+ *  5. each chart left for feedback is split (plan_split, feedback.h) on the
+ *     layout that sent it there (step 1's, or for a chart steps 2-3
+ *     rejected only for the bound or a self-overlap, theirs: chain.h); the split's edges are added seams, and its faces go to
  *     the next round. A chart that can't be split gets no more feedback.
  * The final set is built like round 0's (the caller's scope, Seams,
  * AllNearDegenerate excluded) with every added seam; each UV vertex takes
