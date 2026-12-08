@@ -3241,3 +3241,15 @@ Probes and determinism, measure only (the owner's narrowing, 2026-12-06). **Buil
   5. **T7 mirrored under renumbered IDs** (no claim): the orientation of a chart whose
      fronts disagree follows its lowest face ID. Recommendation: accept (it is the
      designed tie-break).
+- **Owner's decisions (2026-12-08):** "Yes push master and go with recommendations".
+  1. Feedback splits that follow the loop heads: one fix attempt in
+     `uv/chart/feedback.cc` (W18b): each face's sums start at its lowest-ID vertex and
+     the face graph's edges are added in edge-row order; then the loop-head probe is
+     rerun. If differences remain, they are recorded and accepted as a tie effect.
+  2. T(f) ties that follow the axes: accepted and recorded as a limit of P1's "same UVs
+     up to the similarity"; `triangulate_poly` is not changed.
+  3. `ProbeDiff` bounds are expressed in float ulps (W18b), since `kProbeTol` = 2^-30 is
+     below `float2` resolution.
+  4. Both hash files are kept; rerun `test_uv_determinism --all --record` after an
+     intended output change, and add the Linux files from CI.
+  5. T7 mirrored under renumbered IDs: accepted (the designed tie-break).
