@@ -133,6 +133,7 @@ ChainAttempt attempt_of(ChainStep step, const Method &m, const MethodOutput &out
   a.accept = out.report[int(c)].accept;
   a.codes = out.report[int(c)].codes;
   a.reason = a.status == MethodStatus::Ok ? nullptr : out.chart[int(c)].reason;
+  a.within_budget = uint8_t(out.report[int(c)].within_budget());
   return a;
 }
 
@@ -295,9 +296,11 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
   classify_tris(cs, cs.judge, judge_cls);
   const std::span<const TriClass> js(judge_cls.data(), judge_cls.size());
 
-  util::Vector<uint8_t> pending, mask;
+  util::Vector<uint8_t> pending, mask, skip23;
   pending.resize(nch);
   mask.resize(nch);
+  skip23.resize(nch);
+  const bool fb = !opt.feedback.empty();
   for (uint32_t c = 0; c < nch; c++) {
     pending[int(c)] = 1;
     rep.chart[int(c)].cls = cs.info[int(c)].cls;
@@ -320,7 +323,8 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
     uint32_t any = 0;
     for (uint32_t c = 0; c < nch; c++) {
       const ChartClass cls = cs.info[int(c)].cls;
-      mask[int(c)] = uint8_t(pending[int(c)] && (cls == ChartClass::Disk || cls == ChartClass::DiskWithHoles));
+      mask[int(c)] = uint8_t(pending[int(c)] && !skip23[int(c)] &&
+                             (cls == ChartClass::Disk || cls == ChartClass::DiskWithHoles));
       any += mask[int(c)];
     }
     if (!any) {
@@ -351,6 +355,15 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
       push(cr, a);
       if (s == 0 && (a.accept == AcceptCode::OverBound || a.accept == AcceptCode::Overlaps)) {
         cr.wants_feedback = 1;
+        if (fb && a.status != MethodStatus::Ok) {
+          if (c < opt.feedback.size() && opt.feedback[c]) {
+            cr.to_feedback = 1;
+            pending[int(c)] = 0;
+          }
+          else {
+            skip23[int(c)] = 1;
+          }
+        }
       }
       if (a.status == MethodStatus::Ok) {
         pending[int(c)] = 0;
@@ -534,6 +547,12 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
   for (uint32_t c = 0; c < nch; c++) {
     for (uint32_t s = cs.face_off[int(c)]; s < cs.face_off[int(c) + 1]; s++) {
       const uint32_t i0 = cs.face_corner_off[int(s)], i1 = cs.face_corner_off[int(s) + 1];
+      if (rep.chart[int(c)].to_feedback) {
+        for (uint32_t i = i0; i < i1; i++) {
+          out.corner_uv[int(i)] = float2(0.0f, 0.0f);
+        }
+        continue;
+      }
       if (!pending[int(c)]) {
         for (uint32_t i = i0; i < i1; i++) {
           out.corner_uv[int(i)] = out.uv[int(cs.corner_uv[int(i)])];
@@ -560,7 +579,8 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
   for (uint32_t c = 0; c < nch; c++) {
     const ChainChartReport &cr = rep.chart[int(c)];
     rep.ended_at[size_t(cr.step)]++;
-    rep.failed += cr.status != MethodStatus::Ok;
+    rep.failed += cr.status != MethodStatus::Ok && !cr.to_feedback;
+    rep.to_feedback += cr.to_feedback;
   }
 }
 

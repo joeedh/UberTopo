@@ -202,6 +202,11 @@ struct ChartOptions {
    * parameterizers turn it on (MethodTraits::exclude_near_degenerate). */
   bool exclude_near_degenerate = false;
   double near_degenerate = defaults::kNearDegenerate;
+  /* Seams mode: one byte per edge row (rows past its end read as 0); an
+   * edge whose byte is non-zero is a seam, as if the layout marked it. The
+   * seam pipeline's cuts and splits (uv/seam_pipeline.h, W14). Empty: none,
+   * so the chart set is the layout's seams alone. */
+  std::span<const uint8_t> added_seams;
 };
 
 enum class ChartBuildCode : uint8_t {

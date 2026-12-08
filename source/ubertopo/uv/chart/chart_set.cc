@@ -400,7 +400,7 @@ private:
         return;
       }
       if (opt_.mode == ChartMode::Seams) {
-        if (view_.is_seam(e)) {
+        if (view_.is_seam(e) || (e < opt_.added_seams.size() && opt_.added_seams[e])) {
           return;
         }
       }

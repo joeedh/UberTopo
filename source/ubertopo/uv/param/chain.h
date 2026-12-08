@@ -37,9 +37,11 @@
  * such a face keeps its finite UVs and its chart ends Failed.
  *
  * The feedback order of §4.6 (a chart rejected only for the bound or a
- * self-overlap goes to feedback, not to steps 2-3) needs W14's feedback.
- * Until then the chain marks such a chart (ChainChartReport::
- * wants_feedback, from step 1's verdict) and goes on to steps 2-3.
+ * self-overlap goes to feedback, not to steps 2-3): the chain marks such a
+ * chart (ChainChartReport::wants_feedback, from step 1's verdict). With
+ * ChainOptions::feedback (the seam pipeline, W14) it is left for feedback,
+ * or takes step 4 once its rounds are spent; without it, it goes on to
+ * steps 2-3 (W13).
  *
  * Overlap truncation: acceptance runs one overlap test over the whole chart
  * set, and a truncated test rejects every chart (accept.cc). So that one
@@ -90,6 +92,13 @@ struct ChainOptions {
    * own acceptance, bound on. */
   AcceptOptions stub_accept;
   ChainDebug *debug = nullptr;
+  /* §4.6's feedback order (W14), one byte per chart of the seam set. A chart
+   * that step 1 rejects only for the bound or a self-overlap
+   * (wants_feedback) stops there and is left for feedback if its byte is 1
+   * (ChainChartReport::to_feedback), or skips steps 2-3 and takes step 4 if
+   * it is 0 (its feedback rounds are spent). Empty: W13's order, steps 2-3
+   * first. The seam pipeline (seam_pipeline.h) sets it. */
+  std::span<const uint8_t> feedback;
 };
 
 struct ParamResult {

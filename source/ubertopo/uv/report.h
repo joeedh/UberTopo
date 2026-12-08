@@ -44,6 +44,7 @@ struct ChainAttempt {
   uint32_t codes = 0;           /* param_code_bit()s the stage set */
   const char *reason = nullptr; /* null when accepted */
   uint32_t pieces = 0, pieces_ok = 0; /* steps 4 and 5: faces run, faces accepted */
+  uint8_t within_budget = 1;          /* the stage stayed within its iteration and evaluation budgets */
 };
 
 inline constexpr int kMaxAttempts = 5;
@@ -56,6 +57,11 @@ struct ChainChartReport {
   /* step 1 rejected it only for the distortion bound or a self-overlap:
    * §4.6 sends such a chart to feedback (W14); W13 goes on to steps 2-3 */
   uint8_t wants_feedback = 0;
+  /* W14: with ChainOptions::feedback set for the chart, a wants_feedback
+   * chart stops after step 1 and is left for feedback (seam_pipeline.h): no
+   * layout (its corners are (0, 0), not counted as zeroed), step None, not
+   * counted as failed */
+  uint8_t to_feedback = 0;
   uint32_t pinned_faces_projected = 0; /* faces with pins laid out by a projection (pins ignored) */
   std::array<ChainAttempt, kMaxAttempts> attempt;
 
@@ -69,6 +75,7 @@ struct ParamReport {
   litestl::util::Vector<ChainChartReport> chart; /* one per seam chart */
   std::array<uint32_t, kChainSteps> ended_at{};  /* charts per final step */
   uint32_t failed = 0;    /* charts not accepted even at step 5 (their UVs are still finite) */
+  uint32_t to_feedback = 0; /* charts left for feedback (ChainChartReport::to_feedback) */
   uint32_t zeroed = 0;    /* faces whose UVs the last resort set to (0, 0) */
   uint32_t leak_reruns = 0; /* charts re-run alone after a truncated overlap test (chain.h) */
 };

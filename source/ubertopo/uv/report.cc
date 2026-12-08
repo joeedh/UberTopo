@@ -26,7 +26,7 @@ void format_report(const ParamReport &r, litestl::util::string &out)
     const ChainChartReport &cr = r.chart[c];
     snprintf(buf, sizeof(buf), "chart %d [%s]: %s at step %d (%s)%s\n", c, chart_class_name(cr.cls),
              method_status_name(cr.status), int(cr.step), chain_step_name(cr.step),
-             cr.wants_feedback ? ", wants feedback" : "");
+             cr.to_feedback ? ", left for feedback" : cr.wants_feedback ? ", wants feedback" : "");
     out += buf;
     for (int i = 0; i < cr.attempts; i++) {
       const ChainAttempt &a = cr.attempt[size_t(i)];
