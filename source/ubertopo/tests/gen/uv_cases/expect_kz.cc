@@ -28,8 +28,8 @@ const Expect kTable[] = {
     {"K3", kAllPoints, kFree, exact(), kTheory,
      "planar strips. Context: Blender's Minimum Stretch is off by 1.54 (angle p95) on them"},
     {"K3", kAllPoints, kPack, bounded(Q::PaddingViolations, 0), kTheory, "padding violations must be zero (§4.7)"},
-    {"K3", kAllPoints, kPack, bounded(Q::Waste, 0.5), kJudgement,
-     "long strips placed in their minimum-area-rectangle orientation (§4.7)"},
+    /* no Waste entry: the 625 m strip sets the density on a square page, so the strips cover about 1e-4
+     * of it whatever the packer does (W16; dropped by the owner, 2026-12-08) */
 
     /* ---- K4: 64 charts of 2 m x 2 m that overflow a page at a fixed density ---- */
     {"K4", kAllPoints, kPack, bounded(Q::Pages, 16), kJudgement,
@@ -43,7 +43,10 @@ const Expect kTable[] = {
     {"K5", kAllPoints, kPack, bounded(Q::PaddingViolations, 0), kTheory,
      "padding in texels, boundaries inset by half a texel (§4.7)"},
     {"K5", kAllPoints, kPack, bounded(Q::Pages, 1), kTheory, "a lightmap fits its density to one page"},
-    {"K5", pts({0, 1}), kPack, bounded(Q::Waste, 0.6), kJudgement, "at 64^2 padding takes much of the page"},
+    {"K5", pts({0}), kPack, bounded(Q::Waste, 0.6), kJudgement, "at 64^2 padding takes much of the page"},
+    {"K5", pts({1}), kPack, bounded(Q::Waste, 0.75), kJudgement,
+     "64^2 with 4 texels of padding: charts 2-20 texels across lose most of the page to coverage, the "
+     "half-texel inset and padding (measured 0.704; owner, 2026-12-08)"},
     {"K5", pts({2, 3, 4, 5}), kPack, bounded(Q::Waste, 0.35), kJudgement, "shape packing of 11 charts"},
 
     /* ---- K6: grouped texture sets (two materials on face sides) ---- */

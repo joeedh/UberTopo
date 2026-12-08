@@ -2999,3 +2999,15 @@ fresh-context review).
   110 pass, 1 skipped (`test_blend_mesh`, no local corpus). `-R
   "unwrap|fallback|cuts|auto|pack"`: 10 of 10 pass, including
   `test_uv_expect_pack_long` (30 s) and `test_uv_expect_unwrap_long` (21 s).
+- **Owner decisions (2026-12-08; "Yes use recommendations"):**
+  1. K3's `Waste <= 0.5` is dropped: on a square page the 625 m strip sets the density,
+     so the strips cover about 1e-4 of it whatever the packer does.
+  2. K5 at 64² with padding 4 gets `Waste <= 0.75` (measured 0.704); 64² padding 2 keeps
+     0.6.
+  3. Groups keep disjoint page ranges; no tile holds two groups.
+  4. Axis alignment stays a rigid rotation to the minimum-area rectangle; a solver term
+     is added when a recipe needs it.
+  5. Accepted as limits for now: overflow under a page limit uses Fit's smallest trial
+     and marks the charts that don't fit `Overflow`; `keep_pinned_in_place` holds only in
+     the first group (others are translated and counted `kept_demoted`).
+  - After the table change: 114 `kPack` checks pass (long sweep), no known failures.

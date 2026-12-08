@@ -17,6 +17,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <span>
 #include <string_view>
 
 #include "support/uv_family_test.h"
@@ -38,16 +39,9 @@ namespace {
 
 using Q = expect::Quantity;
 using K = expect::Kind;
-/* Known failures (recorded in the built log's W16 section). */
-const ue::KnownFailure kKnown[] = {
-    {"K3", -1, uvcases::kAllCoords, K::Bounded, Q::Waste,
-     "the 10^4:1 strip (625 m x 0.0625 m) sets the density on a square page, so the five strips cover about "
-     "1e-4 of it; geometrically impossible with square pages (plan, expected outcomes)"},
-    {"K5", 1, uvcases::kAllCoords, K::Bounded, Q::Waste,
-     "64^2 with 4 texels of padding: the 11 charts are 2-20 texels across, so the half-texel inset, the "
-     "conservative coverage and 4 texels of padding a chart take most of the page (0.704 against 0.6; the "
-     "review estimated 0.60-0.64 for a shelf layout)"},
-};
+/* Known failures: none. W16's two (K3's and K5 p1's Waste) became table
+ * changes (owner, 2026-12-08; built log, W16). */
+const std::span<const ue::KnownFailure> kKnown;
 
 /* the cases with kPack entries */
 const char *const kCases[] = {"K1", "K2", "K3", "K4", "K5", "K6", "K7", "P8", "T5", "N4"};
