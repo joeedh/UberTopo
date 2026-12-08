@@ -2142,3 +2142,21 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Cause:** `layout()` fills every corner's UV with `uv::unset_uv()`, and a pin whose
   target is unset is ignored (`ChartInfo::pins_ignored`), not applied.
 - **Fix / technique:** give the pinned corner a UV as well (`l.uv[c] = float2(...)`).
+
+## Packed charts take one texel more than their size
+- **Symptom:** K1's 10⁴ unit squares packed at 4096 with padding 4 wasted 0.275 of the
+  page, where 36-texel squares on a 40-texel pitch should waste 0.23; the density was
+  34.9 texels a metre, not 35.9.
+- **Cause:** each chart was rasterized with its box minimum at 0. With a coverage margin
+  e > 0, pixel −1 (the square [−1, 0)) grown by e then meets the chart, so every mask was
+  ⌈s + e⌉ + 1 texels wide instead of ⌈s + 2e⌉.
+- **Fix / technique:** move each chart so its box minimum sits at (e, e) before
+  rasterizing (`chart_mask` in `uv/pack/pack.cc`); integer offsets then move the mask
+  exactly. Found by comparing the measured density with the pitch arithmetic.
+
+## The packing scan spends seconds on a few large charts
+- **Symptom:** K5's 11 charts at 4096 texels took 14 s a run to pack.
+- **Cause:** `find_first` tested a candidate's mask rows from the bottom; for large charts
+  the collision is often near the top, so each skip cost hundreds of row tests.
+- **Fix / technique:** test the row that collided last first (`hot` in
+  `uv/pack/place.cc`); the order of the tests doesn't change the answer. 0.8 s a run.

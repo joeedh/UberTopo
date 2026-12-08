@@ -2908,3 +2908,94 @@ fresh-context review).
   2. C4's limits (cylinder ≤ 4, torus ≤ 8) are kept.
   3. A planar chart may merge into a curved one; two planar charts never merge across
      a fold.
+
+## W16
+
+Packing, under §4's scope limits (2026-12-06). **Built 2026-12-08 on branch `uv-w16`.**
+Plan: [2026-12-08-uv-w16-packing.md](2026-12-08-uv-w16-packing.md) (v2, after its
+fresh-context review).
+
+- **Code (all in `ubertopo_uv`, `uv/pack/`):**
+  - `raster.h`, `.cc`: conservative coverage of a chart's triangles as row runs (a pixel
+    grown by e, strict inequalities), Chebyshev dilation.
+  - `place.h`, `.cc`: 1-bit page bitmaps with per-row longest free runs and per-64-row
+    maxima, the bottom-left scan (`find_first`), the skyline, the minimum-area rectangle
+    (`min_area_rect_dir`, no trig).
+  - `pack.h`, `.cc`: `PackOptions` (Texture / Lightmap, UDIM / plain, Shape / Skyline,
+    Fixed / Fit, groups, `first_page`, `keep_pinned_in_place`), `pack()`. `udim.h` and
+    `lightmap.h` of the phase-3 file folded in here (the plan's change).
+  - `report.h`, `.cc`: `PackReport`, `measure_pack()` (the independent check on the
+    stored `float2`), `format_pack_report()`.
+  - Tests: `test_uv_pack` (unit, 0.5 s), `test_uv_expect_pack` (the table; short:
+    57 runs, 16 s; `test_uv_expect_pack_long` adds K1 p1, 60 runs, 30 s).
+    `support/uv_pack_input.h` reads a layout's UVs per UV vertex and the front material
+    as groups. The evaluator takes `EvalInput::pack` (`PackMeasure`) for Pages,
+    PaddingViolations, Waste, TexelQuant, MixedPages and PinnedRescaled; with it the
+    overlap test runs between charts and `NotInjective` adds chart pairs that cross,
+    touch or contain.
+  - K4's density is 1000 texels a metre (`cases_kz.cc`; the entry's reason updated). The
+    Blender manifest still labels K4 "density=1024": it is recorded Blender output and
+    the mesh (and its hash) didn't change, since the density is only a packing setting.
+- **Defaults** (fixed before any case ran): texture 4096 texels, padding 4; lightmap
+  padding 2; Fit to one page; ⌈p/2⌉ page border; 16 halvings and 8 bisections in Fit.
+- **One fix attempt, spent on K1 p1** (`Waste ≤ 0.25`, 0.275 at first): masks were
+  rasterized with the chart's box minimum at 0, so the coverage margin e always spilled
+  into pixel −1 and each chart covered one texel more than the plan's "box minimum at e".
+  Anchoring at e (as planned) gave 0.235. It also lowered waste on K1 p0, K5 at 64² and
+  T5; every other number was unchanged. Not a tuning: it implements the plan as written.
+- **Speed:** the scan first re-tests the mask row that collided last (the answer doesn't
+  change); K5 at 4096 went from 14 s to 0.8 s a run (`docs/debugging.md`).
+- **Results.** Every type (double, float, Lattice) gives the same numbers. 60 runs; 111
+  entry checks pass, 6 recorded (2 entries × 3 types), none not measured, no floor
+  failure. Padding violations are 0 on every run.
+
+  | Case (point) | Pages | Density (texels/m) | Waste | Texel CV | Smallest gap | Outcome |
+  |---|---|---|---|---|---|---|
+  | K1 n=10 | 1 | 404.8 | 0.023 | 2·10⁻¹⁵ | 4 | pass (padding, waste ≤ 0.25) |
+  | K1 n=100 (long) | 1 | 35.84 | 0.235 | 2·10⁻¹³ | 4 | pass |
+  | K2 count=50, 500 | 1 | 510.1 | 0.007 | ≤ 4·10⁻¹⁵ | 4 | pass (CV ≤ 2⁻¹⁰, padding) |
+  | K3 | 1 | 6.54 | 0.9999 | 0 | 4 | **recorded**: `Waste ≤ 0.5` (predicted) |
+  | K4 (1000/m) | 16 | 1000 | 0.046 | 0 | > 4 | pass (pages ≤ 16, padding) |
+  | K5 64², pad 2 | 1 | 2.31 | 0.463 | 0 | 2 | pass (≤ 0.6) |
+  | K5 64², pad 4 | 1 | 1.71 | 0.704 | 0 | 4 | **recorded**: `Waste ≤ 0.6` |
+  | K5 1 k², pad 2 / 4 | 1 | 42.35 / 42.15 | 0.292 / 0.298 | 0 | 2 / 4 | pass (≤ 0.35) |
+  | K5 4 k², pad 2 / 4 | 1 | 170.1 / 170.0 | 0.286 / 0.287 | 0 | 2 / 4 | pass |
+  | K6 (two groups) | 2 | 1020 | 0.504 | 0 | — | pass (mixed pages 0) |
+  | K7 point, line | 0 | — | — | — | — | pass (`ZeroAreaChart`) |
+  | P8 | 1 | 508.7 | 0.503 | 0 | 4 | pass (pinned rescaled 0, padding) |
+  | T5 | 1 | 1360 | 0.247 | 0 | 4 | pass (`NotInjective` 0 with pairs) |
+  | N4 tile 0 / 11 / 99, 8 k | 1 | 1021 | 0.006 | 0 | — | pass (texel quant 2.4·10⁻⁴ / 4.6·10⁻⁴ / 3.7·10⁻³ ≤ 2⁻⁷) |
+
+  - Fit took 10–16 trials (K3 16); K4 one (fixed density). Pack time per run: ≤ 0.07 s
+    for small cases, 0.8 s for K2, K5 at 4 k and the 4 k pages of K1 p0, 0.37 s for N4 at
+    8 k, 1.5 s for K1 p1's 10⁴ charts (its unwrap takes 2.7 s).
+- **Recorded for the owner:**
+  1. K3 `Waste ≤ 0.5`: impossible with square pages, as the plan predicted. The 10⁴:1
+     strip (625 m × 0.0625 m) sets the density, so the strips cover 10⁻⁴ of the page.
+     Recommendation: drop the entry, or measure K3's waste over the strips' bounding
+     boxes.
+  2. K5 at 64², padding 4, `Waste ≤ 0.6`: 0.704. The charts are 2–20 texels across, so
+     coverage, the half-texel inset and 4 texels of padding a chart dominate (the review
+     estimated 0.60–0.64 for a shelf layout). Recommendation: raise the bound for that
+     point to 0.75, or accept as a known failure.
+  3. Groups take disjoint page ranges (group 0 from `first_page`, the next after it), so
+     no tile holds two groups. The alternative, every group restarting at UDIM 1001 as
+     separate texture sets do in DCC tools, would need MixedPages and padding measured
+     per (group, tile). Recommendation: keep disjoint ranges until a consumer asks.
+  4. §4.6's "alignment to an axis, for packing" is built as a rigid rotation (the
+     minimum-area rectangle), not as a UV-space solver term that bends charts; nothing in
+     the table needs the term. Recommendation: keep; add the term when a recipe needs it.
+  5. Overflow under a page limit: if even Fit's smallest trial (d₀ / 2¹⁶) doesn't fit,
+     that trial is used and the charts that don't fit are `Overflow` (not placed). A
+     finer per-chart rule (the review's) isn't built. `keep_pinned_in_place` works for
+     the first group only; other groups' pinned charts are translated (counted
+     `kept_demoted`).
+- **Left for W17:** writing the UVs and `uv.L.page`, pack mode `None`, `unwrap()` end to
+  end.
+- **Existing results:** `pack()` is new and nothing else calls it. The evaluator changes
+  apply only when `EvalInput::pack` is set, and K4's density is read only by the pack
+  test (`gen_k4` ignores it), so the other families' results can't change; the long UV
+  tests other than the pipeline's weren't rerun. Short tests (`-LE long`, -j2): 109 of
+  110 pass, 1 skipped (`test_blend_mesh`, no local corpus). `-R
+  "unwrap|fallback|cuts|auto|pack"`: 10 of 10 pass, including
+  `test_uv_expect_pack_long` (30 s) and `test_uv_expect_unwrap_long` (21 s).
