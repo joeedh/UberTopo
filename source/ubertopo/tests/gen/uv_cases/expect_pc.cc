@@ -126,11 +126,16 @@ const Expect kTable[] = {
      "each face without T(f) is excluded and reported (D2)"},
     {"C5", kAllPoints, kFree, exact(), kTheory, "the rest is a planar disk with holes"},
 
-    /* ---- C6: unwrap, edit, unwrap again (the edits are W17's test procedure) ---- */
+    /* ---- C6: unwrap, edit, unwrap again (the edits are W17's test procedure, test_uv_expect_edit) ---- */
     {"C6", kAllPoints, kFree | kUnwrap, exact(), kTheory, "planar charts, before and after the edits"},
-    {"C6", kAllPoints, kUnwrap, tbd(), kJudgement,
-     "what the second unwrap must keep of the first (charts the edits didn't touch, bit for bit?) is for "
-     "the owner, with W17"},
+    {"C6", kAllPoints, kUnwrap, bounded(Q::UntouchedChanged, 0), kJudgement,
+     "the owner (2026-12-03, plan §15 item 16): an unwrap given only the edited faces leaves every chart it "
+     "doesn't touch bit for bit (coord, chart and page of the faces outside its scope, and the seams of edges "
+     "with no coedge in it)"},
+    {"C6", kAllPoints, kUnwrap, bounded(Q::RerunDiff, 0), kJudgement,
+     "the owner (2026-12-03, plan §15 item 16): a full re-unwrap is deterministic but may differ from the "
+     "first; through the editor (its kept cache) and in bulk on a fresh copy, the layouts are equal bit for "
+     "bit"},
 };
 
 } // namespace

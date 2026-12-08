@@ -346,11 +346,20 @@ void eval_bounded(Ctx &cx, const expect::Claim &c, EntryResult &r)
       measured = v >= 0.0;
       break;
     }
+    case Quantity::UntouchedChanged:
+    case Quantity::RerunDiff: {
+      const EditMeasure *em = cx.in.edit;
+      const int64_t x = !em ? -1 : c.q == Quantity::UntouchedChanged ? em->untouched_changed : em->rerun_diff;
+      measured = x >= 0;
+      v = double(x);
+      break;
+    }
     default: measured = false; break; /* probes (W18) */
   }
   if (!measured) {
     r.verdict = Verdict::NotMeasured;
     r.msg = c.q == Quantity::NonDelaunay || c.q == Quantity::Cloned ? "the run reported no flip pass" :
+            c.q >= Quantity::UntouchedChanged                        ? "the run had no edit procedure" :
             c.q >= Quantity::Pages                                   ? "the run wasn't packed" :
                                                                      "measured by a later work item";
     return;

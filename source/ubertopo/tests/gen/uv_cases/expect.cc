@@ -193,6 +193,8 @@ const char *quantity_name(Quantity q)
     case Quantity::TexelQuant: return "UV rounding (texels)";
     case Quantity::MixedPages: return "pages mixing groups";
     case Quantity::PinnedRescaled: return "pinned charts rescaled";
+    case Quantity::UntouchedChanged: return "untouched rows changed";
+    case Quantity::RerunDiff: return "rows differing between re-unwraps";
   }
   return "?";
 }

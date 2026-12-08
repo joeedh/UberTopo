@@ -30,8 +30,9 @@
  *    (soft pins are met within kPinUnmetRel or reported, not here); Charts
  *    is the report's count, else the chart set's; NonDelaunay and Cloned
  *    come from the report; the packing quantities from EvalInput::pack
- *    (NotMeasured without it); the probe quantities aren't measured yet
- *    (W18);
+ *    (NotMeasured without it); UntouchedChanged and RerunDiff from
+ *    EvalInput::edit (NotMeasured without it); the probe quantities aren't
+ *    measured yet (W18);
  *  - Refuse(code): the code on the faces the entry names (a polygon, the
  *    case's named faces, or, for kNoPoly, anywhere). Exclusions (NoTess,
  *    Virtual, Aperture), forced seams and pin conflicts or ignored pins are
@@ -95,6 +96,13 @@ struct PackMeasure {
   double texel_quant = -1.0; /* texels */
 };
 
+/** What C6's edit procedure measured (W17, test_uv_expect_edit). -1: not
+ * measured. */
+struct EditMeasure {
+  int64_t untouched_changed = -1;
+  int64_t rerun_diff = -1;
+};
+
 /** A result to evaluate (see the header comment). */
 struct EvalInput {
   const topo::ComplexBase *k = nullptr;
@@ -108,6 +116,8 @@ struct EvalInput {
    * charts too, so NotInjective adds the chart pairs that cross, touch or
    * contain one another */
   const PackMeasure *pack = nullptr;
+  /* C6's edit procedure (W17): UntouchedChanged and RerunDiff */
+  const EditMeasure *edit = nullptr;
 };
 
 struct EntryResult {

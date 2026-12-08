@@ -101,7 +101,10 @@ enum class Quantity : uint8_t {
   TexelCv,       /* coefficient of variation of texel density over charts */
   TexelQuant,    /* max float2 rounding of a packed UV, in texels */
   MixedPages,    /* pages that hold charts of two face-side groups */
-  PinnedRescaled /* pinned charts whose scale packing changed */
+  PinnedRescaled, /* pinned charts whose scale packing changed */
+  /* W17, C6 (the owner's decision, plan §15 item 16): */
+  UntouchedChanged, /* rows outside a partial unwrap's scope whose coord, chart, page or seam changed, bit for bit */
+  RerunDiff         /* rows whose coord, chart, page or seam differ, bit for bit, between two full re-unwraps */
 };
 
 enum class Stat : uint8_t { Max, P99, P95, P50, Mean };
