@@ -13,11 +13,17 @@
  *  - permuted_positions: the positions renumbered;
  *  - permuted_polygons: the polygons reordered;
  *  - rotated_loop_heads: each loop starts at another of its corners.
+ *  The renumberings keep each element's persistent ID with keep_ids (W18,
+ *  §5.3 v3), else IDs follow the new indices (W3's metric probes); the loop
+ *  head rotation always keeps them. The reorderings can return the corner
+ *  map (new corner -> old corner).
+ * The sensitivity probe: jittered, every coordinate moved by up to eps L.
  *
  * W3 uses them to check that the metrics don't depend on these; the solver's
  * probes (W10 onward) will compare UVs up to the applied similarity. */
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 
 #include "litestl/util/vector.h"
@@ -74,13 +80,32 @@ inline util::Vector<uint32_t> permutation(uint32_t n, uint64_t seed)
   return p;
 }
 
-/** Position i becomes position perm[i]. */
-inline UvTestMesh permuted_positions(const UvTestMesh &m, uint64_t seed)
+/* the key position @p i or polygon @p i derives its ID from (UvTestMesh's
+ * vert_key / face_key; the index when they are empty) */
+inline uint32_t key_of(const util::Vector<uint32_t> &keys, uint32_t i)
+{
+  return keys.size() ? keys[int(i)] : i;
+}
+
+/** Position i becomes position perm[i]. With @p keep_ids each position keeps
+ * its persistent ID (vert_key), so the built complex is the same: the builder
+ * orders rows by ID (topo/builder.h). Without, IDs follow the new indices, so
+ * every tie-break by ID can change. Corners keep their order. */
+inline UvTestMesh permuted_positions(const UvTestMesh &m, uint64_t seed, bool keep_ids = false)
 {
   const util::Vector<uint32_t> perm = permutation(uint32_t(m.positions.size()), seed);
   UvTestMesh o = m;
+  if (keep_ids) {
+    o.vert_key.resize(m.positions.size());
+  }
+  else {
+    o.vert_key.clear();
+  }
   for (uint32_t i = 0; i < uint32_t(m.positions.size()); i++) {
     o.positions[int(perm[int(i)])] = m.positions[int(i)];
+    if (keep_ids) {
+      o.vert_key[int(perm[int(i)])] = key_of(m.vert_key, i);
+    }
   }
   for (uint32_t &v : o.corner_vert) {
     v = perm[int(v)];
@@ -94,12 +119,16 @@ inline UvTestMesh permuted_positions(const UvTestMesh &m, uint64_t seed)
 }
 
 /* rebuilds @p m's corners polygon by polygon in the order @p order, each
- * loop's corners in the order @p corner_of(loop, i) gives */
+ * loop's corners in the order @p corner_of(loop, i) gives. With @p keep_ids
+ * polygon order[j] keeps its ID (face_key), else IDs follow the new indices.
+ * @p corner_src, if given, gets the old corner of each new corner. */
 template <typename CornerOf>
-UvTestMesh reordered(const UvTestMesh &m, const util::Vector<uint32_t> &order, CornerOf &&corner_of)
+UvTestMesh reordered(const UvTestMesh &m, const util::Vector<uint32_t> &order, CornerOf &&corner_of,
+                     bool keep_ids = false, util::Vector<uint32_t> *corner_src = nullptr)
 {
   UvTestMesh o;
   o.positions = m.positions;
+  o.vert_key = m.vert_key;
   o.loop_start.clear();
   o.loop_start.append(0u);
   util::Vector<uint32_t> src; /* new corner -> old corner */
@@ -117,6 +146,9 @@ UvTestMesh reordered(const UvTestMesh &m, const util::Vector<uint32_t> &order, C
       o.loop_start.append(o.corner_count());
     }
     o.polygons.append(poly);
+    if (keep_ids) {
+      o.face_key.append(key_of(m.face_key, p));
+    }
   }
   for (const UvTestLayout &l : m.layouts) {
     UvTestLayout n;
@@ -134,16 +166,23 @@ UvTestMesh reordered(const UvTestMesh &m, const util::Vector<uint32_t> &order, C
     }
     o.layouts.append(std::move(n));
   }
+  if (corner_src) {
+    *corner_src = std::move(src);
+  }
   return o;
 }
 
-inline UvTestMesh permuted_polygons(const UvTestMesh &m, uint64_t seed)
+inline UvTestMesh permuted_polygons(const UvTestMesh &m, uint64_t seed, bool keep_ids = false,
+                                    util::Vector<uint32_t> *corner_src = nullptr)
 {
   const util::Vector<uint32_t> order = permutation(uint32_t(m.polygons.size()), seed);
-  return reordered(m, order, [&](uint32_t l, uint32_t i) { return m.loop_start[int(l)] + i; });
+  return reordered(
+      m, order, [&](uint32_t l, uint32_t i) { return m.loop_start[int(l)] + i; }, keep_ids, corner_src);
 }
 
-inline UvTestMesh rotated_loop_heads(const UvTestMesh &m, uint64_t seed)
+/** Each loop starts at another of its corners; polygons keep their order and
+ * their IDs. */
+inline UvTestMesh rotated_loop_heads(const UvTestMesh &m, uint64_t seed, util::Vector<uint32_t> *corner_src = nullptr)
 {
   util::Vector<uint32_t> order, shift;
   for (uint32_t p = 0; p < uint32_t(m.polygons.size()); p++) {
@@ -153,10 +192,46 @@ inline UvTestMesh rotated_loop_heads(const UvTestMesh &m, uint64_t seed)
   for (uint32_t l = 0; l < m.loop_count(); l++) {
     shift.append(uint32_t(rng.below(m.loop_start[int(l + 1)] - m.loop_start[int(l)])));
   }
-  return reordered(m, order, [&](uint32_t l, uint32_t i) {
-    const uint32_t b = m.loop_start[int(l)], n = m.loop_start[int(l + 1)] - b;
-    return b + (i + shift[int(l)]) % n;
-  });
+  return reordered(
+      m, order,
+      [&](uint32_t l, uint32_t i) {
+        const uint32_t b = m.loop_start[int(l)], n = m.loop_start[int(l + 1)] - b;
+        return b + (i + shift[int(l)]) % n;
+      },
+      true, corner_src);
+}
+
+/** The mean length of the loops' edges (each edge once per loop side). */
+inline double mean_edge_length(const UvTestMesh &m)
+{
+  double sum = 0.0;
+  uint64_t n = 0;
+  for (uint32_t l = 0; l < m.loop_count(); l++) {
+    const uint32_t b = m.loop_start[int(l)], e = m.loop_start[int(l + 1)];
+    for (uint32_t c = b; c < e; c++) {
+      const double3 &p = m.positions[int(m.corner_vert[int(c)])];
+      const double3 &q = m.positions[int(m.corner_vert[int(c + 1 < e ? c + 1 : b)])];
+      const double dx = p[0] - q[0], dy = p[1] - q[1], dz = p[2] - q[2];
+      sum += std::sqrt(dx * dx + dy * dy + dz * dz);
+      n++;
+    }
+  }
+  return n ? sum / double(n) : 0.0;
+}
+
+/** The sensitivity probe (§5.3): every coordinate moved by up to
+ * @p eps * L, L the mean edge length, uniformly and seeded. Not exact: a
+ * planar face may become non-planar (the builder projects it). */
+inline UvTestMesh jittered(const UvTestMesh &m, double eps, uint64_t seed)
+{
+  UvTestMesh o = m;
+  const double h = eps * mean_edge_length(m);
+  litestl::test::SplitMix64 rng(seed);
+  for (double3 &p : o.positions) {
+    p = double3(p[0] + h * (2.0 * rng.unit() - 1.0), p[1] + h * (2.0 * rng.unit() - 1.0),
+                p[2] + h * (2.0 * rng.unit() - 1.0));
+  }
+  return o;
 }
 
 } // namespace ubertopo::test::uvprobe

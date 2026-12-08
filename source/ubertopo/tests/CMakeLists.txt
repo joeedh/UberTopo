@@ -179,6 +179,12 @@ add_test(NAME test_uv_fallback_sweep COMMAND test_uv_fallback --sweep)
 ut_test(test_uv_api.cc ut_uv_eval)
 add_test(NAME test_uv_api_long COMMAND test_uv_api --all)
 ut_test(test_uv_expect_edit.cc ut_uv_eval)
+# W18: probes and determinism, measure only (no difference fails a test)
+ut_test(test_uv_probes.cc ut_uv_eval)
+add_test(NAME test_uv_probes_long COMMAND test_uv_probes --all)
+ut_test(test_uv_determinism.cc ut_uv_eval)
+target_compile_definitions(test_uv_determinism PRIVATE UT_UV_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/uv")
+add_test(NAME test_uv_determinism_long COMMAND test_uv_determinism --all)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
 add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc uvlab/blender.cc
@@ -230,6 +236,8 @@ set_tests_properties(test_uv_fallback_sweep PROPERTIES LABELS long TIMEOUT 3600)
 set_tests_properties(test_uv_expect_pack_long PROPERTIES LABELS long TIMEOUT 1800)
 set_tests_properties(test_uv_expect_unwrap_long PROPERTIES LABELS long TIMEOUT 1800) # about 60 s in Release (2026-12-07)
 set_tests_properties(test_uv_api_long PROPERTIES LABELS long TIMEOUT 3600)
+set_tests_properties(test_uv_probes_long PROPERTIES LABELS long TIMEOUT 6000)
+set_tests_properties(test_uv_determinism_long PROPERTIES LABELS long TIMEOUT 3600)
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)
 set_tests_properties(test_daylit_road PROPERTIES LABELS long TIMEOUT 3600)

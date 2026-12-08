@@ -31,8 +31,9 @@
  *    is the report's count, else the chart set's; NonDelaunay and Cloned
  *    come from the report; the packing quantities from EvalInput::pack
  *    (NotMeasured without it); UntouchedChanged and RerunDiff from
- *    EvalInput::edit (NotMeasured without it); the probe quantities aren't
- *    measured yet (W18);
+ *    EvalInput::edit (NotMeasured without it); ProbeDiff from
+ *    EvalInput::probe (NotMeasured without it: test_uv_probes supplies it
+ *    and treats the verdict as a measurement, never a gate; W18);
  *  - Refuse(code): the code on the faces the entry names (a polygon, the
  *    case's named faces, or, for kNoPoly, anywhere). Exclusions (NoTess,
  *    Virtual, Aperture), forced seams and pin conflicts or ignored pins are
@@ -103,6 +104,14 @@ struct EditMeasure {
   int64_t rerun_diff = -1;
 };
 
+/** What a probe run measured (W18, test_uv_probes): ProbeDiff's max
+ * |u - u_ref| / D over corners, D the reference chart's UV diameter, after
+ * undoing the exact transform and the best 2-D rigid fit per chart. -1: not
+ * measured. */
+struct ProbeMeasure {
+  double diff = -1.0;
+};
+
 /** A result to evaluate (see the header comment). */
 struct EvalInput {
   const topo::ComplexBase *k = nullptr;
@@ -118,6 +127,8 @@ struct EvalInput {
   const PackMeasure *pack = nullptr;
   /* C6's edit procedure (W17): UntouchedChanged and RerunDiff */
   const EditMeasure *edit = nullptr;
+  /* a probe against the entry's reference run (W18): ProbeDiff */
+  const ProbeMeasure *probe = nullptr;
 };
 
 struct EntryResult {

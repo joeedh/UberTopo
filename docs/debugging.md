@@ -2181,3 +2181,31 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Fix / technique:** `set_attr_bulk` writes only dynamic columns and captures rows for
   undo without marking them for the index, grid or `EditTess` (`Editor::capture`).
   `test_edit_attr_bulk` checks `face_bvh_marks() == 0` and that `tess_builds` doesn't move.
+
+## A loop-head rotation changes the cut on a closed chart (W18)
+- **Symptom:** `test_uv_probes`, C2 kind=2 (the holed torus): rotating each loop's first
+  corner (`uvprobe::rotated_loop_heads`, IDs kept) gave the same chart count and steps
+  but a different set of cut edges and UVs 0.76 of the chart's diameter apart.
+- **Cause:** `ChartSet` numbers UV vertices in order of first appearance over the
+  corners, and a loop's corner order follows its head. `uv/chart/cut.cc` keyed and
+  sorted the chart graph's edges by those indices, so the cotree's BFS and the
+  adjacency order followed the loop heads, not the persistent IDs (§4.4).
+- **Fix / technique:** key the edges by their ends' ranks (persistent ID, then index).
+  In general, treat chart-local UV vertex indices as order-dependent: any tie-break or
+  traversal order over them must go through `uv_id`. The probe matrix's "E" (added
+  seams differ) finds this class of bug; "T" (T(f) triangles changed) separates it
+  from a change of triangulation.
+
+## A 180-degree rotation changes T(f) on planar rectangles (W18, not fixed)
+- **Symptom:** `test_uv_probes`, C2 kind=1 (an open cylinder of planar rectangles): the
+  probe (−x, −y, z) changes every face's T(f) diagonal (64 triangles), and the pipeline
+  then ends with 2 charts at step 1 instead of 1 at step 3.
+- **Cause (likely):** T(f) comes from `geom::triangulate_poly` in the face's projection
+  axis (`FaceTess`), whose 2-D picture an exact rotation mirrors or turns, so it can
+  pick the other diagonal. A rectangle's two diagonals tie in the 3-D Delaunay test
+  (its corners are cocircular), so the overlay's flips (`tess_overlay.h`, strict test)
+  leave either one; only the operator could change, and T(f), the judge set, never
+  does.
+- **Technique:** an axis map is exact, but T(f) of cocircular faces is not invariant
+  under it, so a different chart outcome there is a tessellation tie, not rounding.
+  Reported to the owner (W18's built log), not fixed.

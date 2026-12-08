@@ -18,6 +18,7 @@
  * build_complex<C>:
  *  - checks the mesh, then emits it to topo::Builder: position i is vertex
  *    key i and polygon p is face key p, so the BuildReport's keys name them.
+ *    IDs derive from vert_key / face_key when set, else from the indices;
  *    Non-planar polygons become projected faces (allow_projectable_faces).
  *    Positions are converted to tile-local C through @p frame;
  *  - all or nothing (§4.2): any mesh issue or builder error leaves @p out
@@ -70,6 +71,11 @@ struct UvTestMesh {
   litestl::util::Vector<uint32_t> loop_start{0u};
   litestl::util::Vector<UvTestPolygon> polygons;
   litestl::util::Vector<UvTestLayout> layouts;
+  /* the keys build_complex derives persistent IDs from: position i's is
+   * vert_key[i], polygon p's face_key[p]; empty: the index. The probes
+   * (uv_probe.h) set them so a renumbered element keeps its ID (§5.3, W18). */
+  litestl::util::Vector<uint32_t> vert_key;
+  litestl::util::Vector<uint32_t> face_key;
 
   uint32_t corner_count() const
   {
@@ -156,6 +162,7 @@ enum class UvMeshCode : uint8_t {
   SeamNotAnEdge,       /* layout; index: seam; its pair is no loop edge */
   Builder,             /* the builder refused the mesh: see UvBuildReport::build */
   Unmapped,            /* index: corner; no coedge found (an internal error) */
+  BadKeys,             /* vert_key or face_key is neither empty nor one per position / polygon */
 };
 
 struct UvMeshIssue {
@@ -240,6 +247,12 @@ inline void check(const UvTestMesh &m, UvBuildReport &rep)
     issue(UvMeshCode::BadPolygon, uint32_t(m.polygons.size()));
     return;
   }
+  if ((m.vert_key.size() != 0 && m.vert_key.size() != m.positions.size()) ||
+      (m.face_key.size() != 0 && m.face_key.size() != m.polygons.size()))
+  {
+    issue(UvMeshCode::BadKeys);
+    return;
+  }
   for (uint32_t c = 0; c < nc; c++) {
     if (m.corner_vert[int(c)] >= uint32_t(m.positions.size())) {
       issue(UvMeshCode::BadCornerVertex, c);
@@ -311,7 +324,7 @@ bool build_complex(const UvTestMesh &m, topo::Complex<C> &out, UvBuildReport &re
       rep.issues.append({UvMeshCode::PositionOutOfRange, i, topo::NONE});
       continue;
     }
-    vid.append(ident::derive_generator(r, "v", i));
+    vid.append(ident::derive_generator(r, "v", m.vert_key.size() ? m.vert_key[int(i)] : i));
     b.vertex(vid.last(), p);
   }
   if (rep.issues.size() != 0) {
@@ -326,7 +339,7 @@ bool build_complex(const UvTestMesh &m, topo::Complex<C> &out, UvBuildReport &re
     }
     const uint32_t c0 = m.loop_start[int(poly.first_loop)];
     const uint32_t c1 = m.loop_start[int(poly.first_loop + poly.loop_count)];
-    fid.append(ident::derive_generator(r, "f", p));
+    fid.append(ident::derive_generator(r, "f", m.face_key.size() ? m.face_key[int(p)] : p));
     b.face(fid.last(), std::span<const uint32_t>(m.corner_vert.data() + c0, c1 - c0),
            std::span<const uint32_t>(sizes.data(), sizes.size()), {}, {}, poly.flags);
   }

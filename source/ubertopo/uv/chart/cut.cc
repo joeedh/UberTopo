@@ -48,7 +48,7 @@ namespace {
 /* one UV edge of a chart: an unordered pair of its UV vertices, and the
  * coedges (sides) that run along it */
 struct Side {
-  uint64_t key;    /* lo << 32 | hi, chart-local UV vertices */
+  uint64_t key;    /* lo << 32 | hi, the ranks of its chart-local UV vertices */
   uint32_t coedge; /* the side's coedge */
   uint32_t slot;   /* its face slot, chart-local */
   bool operator<(const Side &o) const
@@ -70,6 +70,7 @@ struct ChartGraph {
   util::Vector<Side> sides;
   util::Vector<UvEdge> edges;
   util::Vector<uint32_t> rank; /* per UV vertex: by (persistent ID, index) */
+  util::Vector<uint32_t> by_rank; /* rank -> UV vertex */
   graph::Graph g;              /* primal: UV vertices, every UV edge; link = edge index */
 };
 
@@ -93,6 +94,21 @@ void build_graph(const topo::ComplexBase &k, const LayoutView &view, std::span<c
     const auto *it = std::lower_bound(corner_of.data(), corner_of.data() + corner_of.size(), key);
     return it != corner_of.data() + corner_of.size() && (*it)[0] == co ? (*it)[1] : graph::kNone;
   };
+  /* Edges are keyed and ordered by their ends' ranks, not by the UV vertex
+   * indices: UV vertices are numbered in order of first appearance over the
+   * corners, which follows the loop heads, so an index order would make the
+   * cotree (and the adjacency order) depend on them (W18's loop-head probe). */
+  graph::rank_by(
+      out.nu,
+      [&](uint32_t x, uint32_t y) {
+        const auto ix = cs.uv_id[int(out.u0 + x)], iy = cs.uv_id[int(out.u0 + y)];
+        return ix != iy ? ix < iy : x < y;
+      },
+      out.rank);
+  out.by_rank.resize(int(out.nu));
+  for (uint32_t u = 0; u < out.nu; u++) {
+    out.by_rank[int(out.rank[int(u)])] = u;
+  }
   out.sides.clear();
   for (uint32_t s = v.face_begin; s < v.face_end; s++) {
     for (uint32_t i = cs.face_corner_off[int(s)]; i < cs.face_corner_off[int(s) + 1]; i++) {
@@ -101,7 +117,7 @@ void build_graph(const topo::ComplexBase &k, const LayoutView &view, std::span<c
       if (ni == graph::kNone) {
         continue;
       }
-      uint32_t a = cs.corner_uv[int(i)] - v.uv_begin, b = cs.corner_uv[int(ni)] - v.uv_begin;
+      uint32_t a = out.rank[int(cs.corner_uv[int(i)] - v.uv_begin)], b = out.rank[int(cs.corner_uv[int(ni)] - v.uv_begin)];
       if (a == b) {
         continue;
       }
@@ -119,8 +135,8 @@ void build_graph(const topo::ComplexBase &k, const LayoutView &view, std::span<c
       j++;
     }
     UvEdge e;
-    e.a = uint32_t(out.sides[int(i)].key >> 32);
-    e.b = uint32_t(out.sides[int(i)].key & 0xFFFFFFFFu);
+    e.a = out.by_rank[int(out.sides[int(i)].key >> 32)];
+    e.b = out.by_rank[int(out.sides[int(i)].key & 0xFFFFFFFFu)];
     e.side0 = i;
     e.side1 = j - i >= 2 ? i + 1 : graph::kNone;
     e.users = j - i;
@@ -132,7 +148,7 @@ void build_graph(const topo::ComplexBase &k, const LayoutView &view, std::span<c
   for (uint32_t l = v.loop_begin; l < v.loop_end; l++) {
     const std::span<const uint32_t> lp = cs.loop(l);
     for (uint32_t i = 0; i < uint32_t(lp.size()); i++) {
-      uint32_t a = lp[i] - v.uv_begin, b = lp[(i + 1) % lp.size()] - v.uv_begin;
+      uint32_t a = out.rank[int(lp[i] - v.uv_begin)], b = out.rank[int(lp[(i + 1) % lp.size()] - v.uv_begin)];
       if (a > b) {
         std::swap(a, b);
       }
@@ -140,7 +156,7 @@ void build_graph(const topo::ComplexBase &k, const LayoutView &view, std::span<c
       uint32_t lo = 0, hi = uint32_t(out.edges.size());
       while (lo < hi) {
         const uint32_t mid = (lo + hi) / 2;
-        const uint64_t mk = (uint64_t(out.edges[int(mid)].a) << 32) | out.edges[int(mid)].b;
+        const uint64_t mk = out.sides[int(out.edges[int(mid)].side0)].key;
         if (mk < key) {
           lo = mid + 1;
         }
@@ -148,18 +164,11 @@ void build_graph(const topo::ComplexBase &k, const LayoutView &view, std::span<c
           hi = mid;
         }
       }
-      if (lo < uint32_t(out.edges.size()) && out.edges[int(lo)].a == a && out.edges[int(lo)].b == b) {
+      if (lo < uint32_t(out.edges.size()) && out.sides[int(out.edges[int(lo)].side0)].key == key) {
         out.edges[int(lo)].loop = l - v.loop_begin;
       }
     }
   }
-  graph::rank_by(
-      out.nu,
-      [&](uint32_t x, uint32_t y) {
-        const auto ix = cs.uv_id[int(out.u0 + x)], iy = cs.uv_id[int(out.u0 + y)];
-        return ix != iy ? ix < iy : x < y;
-      },
-      out.rank);
   out.g.reset(out.nu);
   for (uint32_t ei = 0; ei < uint32_t(out.edges.size()); ei++) {
     const UvEdge &e = out.edges[int(ei)];

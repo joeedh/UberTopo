@@ -354,11 +354,16 @@ void eval_bounded(Ctx &cx, const expect::Claim &c, EntryResult &r)
       v = double(x);
       break;
     }
-    default: measured = false; break; /* probes (W18) */
+    case Quantity::ProbeDiff:
+      v = cx.in.probe ? cx.in.probe->diff : -1.0;
+      measured = v >= 0.0;
+      break;
+    default: measured = false; break;
   }
   if (!measured) {
     r.verdict = Verdict::NotMeasured;
     r.msg = c.q == Quantity::NonDelaunay || c.q == Quantity::Cloned ? "the run reported no flip pass" :
+            c.q == Quantity::ProbeDiff                               ? "measured by test_uv_probes" :
             c.q >= Quantity::UntouchedChanged                        ? "the run had no edit procedure" :
             c.q >= Quantity::Pages                                   ? "the run wasn't packed" :
                                                                      "measured by a later work item";
