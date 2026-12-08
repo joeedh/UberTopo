@@ -13,6 +13,7 @@
 #include "ubertopo/topo/edit/editor_impl_unimprint.h"
 #include "ubertopo/topo/edit/editor_impl_weld.h"
 #include "ubertopo/topo/edit/editor_impl_txn.h"
+#include "ubertopo/topo/edit/editor_impl_apply.h"
 #include "ubertopo/topo/edit/editor_impl_vertex_edge.h"
 
 namespace ubertopo::topo {

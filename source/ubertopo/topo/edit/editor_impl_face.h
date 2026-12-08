@@ -619,6 +619,47 @@ EditCode Editor<C>::set_attr(Grp g, uint32_t row, uint32_t column, std::span<con
   return pr.finish();
 }
 
+template <geom::CoordType C>
+EditCode Editor<C>::set_attr_bulk(Grp g, uint32_t column, std::span<const uint32_t> rows, std::span<const uint8_t> bytes)
+{
+  Prim pr(*this, OpKind::SetAttrBulk);
+  if (pr.done) {
+    return pr.code;
+  }
+  pr.no_validate = true;
+  if (uint32_t(g) >= kGroupCount || g == Grp::Global) {
+    return pr.fail(EditCode::BadArgument);
+  }
+  litestl::attr::AttrGroup &gr = group_of(k_, g);
+  if (column >= gr.column_count() || column < gr.builtin_count()) {
+    return pr.fail(EditCode::BadArgument, ident::ElemKind::Vertex, NONE, "no such column, or a builtin one");
+  }
+  litestl::attr::ColumnBase &col = gr.column(column);
+  const uint64_t n = col.elem_size();
+  if (has_flag(col.flags(), litestl::attr::ColumnFlags::Topo) || col.holds_refs() ||
+      uint64_t(bytes.size()) != uint64_t(rows.size()) * n)
+  {
+    return pr.fail(EditCode::BadArgument, ident::ElemKind::Vertex, NONE, "Topo or ref column, or wrong size");
+  }
+  for (const uint32_t row : rows) {
+    if (!(g == Grp::Sides ? k_.faces.live(row / 2) : live(g, row))) {
+      return pr.fail(EditCode::DeadElement, ident::ElemKind::Vertex, row);
+    }
+  }
+  for (size_t i = 0; i < rows.size(); i++) {
+    capture(g, rows[i]);
+    col.set_bytes(rows[i], bytes.data() + i * n);
+    after_write(); /* each write: the next capture's before_write compares with it */
+  }
+  pr.op.u.append(uint32_t(g));
+  pr.op.u.append(column);
+  for (const uint32_t row : rows) {
+    pr.op.u.append(row);
+  }
+  pr.op.bytes.assign(bytes.begin(), bytes.end());
+  return pr.finish();
+}
+
 /* ---- barriers: regions (C7, C13) and compaction (P3b W2) ---- */
 
 template <geom::CoordType C> EditCode Editor<C>::rebuild_regions(uint64_t *id)

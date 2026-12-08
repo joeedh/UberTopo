@@ -128,6 +128,9 @@ enum class OpKind : uint8_t {
    * type key length, default length, schema stamp lo, hi (0 until it ran);
    * bytes: name, type key, default */
   AddColumn,
+  /* W17 (Editor::set_attr_bulk): u: group, column, then the rows; bytes:
+   * one value per row */
+  SetAttrBulk,
 };
 
 /** Arguments of one operation: indices, IDs, points and raw bytes. The

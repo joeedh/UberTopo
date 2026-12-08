@@ -254,6 +254,18 @@ public:
   EditCode set_side_hint(FaceRef f, uint32_t side, ident::PersistentId hint);
   /** Writes one non-Topo attribute value (raw bytes of column @p column). */
   EditCode set_attr(Grp g, uint32_t row, uint32_t column, std::span<const uint8_t> bytes);
+  /** Writes dynamic column @p column of group @p g on many rows at once
+   * (plan 2026-12-02-uv-generation P5, W17): row rows[i] gets bytes
+   * [i * elem, (i + 1) * elem) of @p bytes; a later duplicate row wins. One
+   * primitive, so one journal op and, outside a transaction, one undo step.
+   * Refused (BadArgument, nothing written) for the Global group, a builtin
+   * column (any of the group's builtin slots), a Topo column, a column that
+   * holds pool refs, or bytes.size() != rows.size() * elem; DeadElement for
+   * a dead row. The rows are captured for rollback and undo but not marked
+   * for the index, the grid or EditTess, and the write isn't validated: a
+   * dynamic attribute column is read by none of them, so the editor's caches
+   * stay as they are (P5's "re-stamp instead of throwing away"). */
+  EditCode set_attr_bulk(Grp g, uint32_t column, std::span<const uint32_t> rows, std::span<const uint8_t> bytes);
   /** Barrier: build_regions(), then validation; rolls back on failure.
    * @p id as in commit(). */
   EditCode rebuild_regions(uint64_t *id = nullptr);
@@ -488,6 +500,7 @@ private:
     OpRecord<C> op;
     EditCode code = EditCode::Ok;
     bool outer = false, done = false;
+    bool no_validate = false; /* set_attr_bulk: an attribute-only write */
     Prim(Editor &e, OpKind kind);
     ~Prim();
     EditCode fail(EditCode c, ident::ElemKind kind = ident::ElemKind::Vertex, uint32_t index = NONE, const char *detail = nullptr);
@@ -571,6 +584,9 @@ private:
     own_version_ = k_.version();
   }
   void touch(Grp g, uint32_t row);
+  /** touch() without the index, grid and EditTess marks or the touched
+   * lists: the row capture alone (set_attr_bulk's dynamic columns). */
+  void capture(Grp g, uint32_t row);
   uint32_t alloc(Grp g);
   void free(Grp g, uint32_t i);
   template <litestl::util::StrLiteral N, typename D, typename V> void put(D &d, Grp g, uint32_t row, const V &v)
