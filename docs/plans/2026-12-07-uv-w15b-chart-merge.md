@@ -5,7 +5,8 @@
   limits (owner, 2026-12-06)". Builds on W15's automatic charting
   ([2026-12-07-uv-w15-auto-charting.md](2026-12-07-uv-w15-auto-charting.md)) and W14's
   seam pipeline.
-- **Status:** v2, revised after its fresh-context review ("Review" below).
+- **Status:** v2, revised after its fresh-context review ("Review" below); **built**
+  2026-12-07 (built log, W15b). C4's cylinder and torus pass (2 charts each).
 
 ## The owner's decision (2026-12-07), verbatim
 

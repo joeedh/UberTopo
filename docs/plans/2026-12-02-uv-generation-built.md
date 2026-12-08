@@ -2818,3 +2818,80 @@ Automatic charting, under §4's scope limits (2026-12-06). **Built 2026-12-07 on
   the existing callers don't set them; `kMaxAttempts` and acceptance are untouched. The
   short tests were rerun; the long UV tests weren't (nothing they run takes the new
   paths).
+
+## W15b
+
+Chart merging, the owner's decision of 2026-12-07 ("For 1, 2 Lets do chart merging now.
+Recommendations for 3 are fine."). **Built 2026-12-07 on branch `uv-w15b`.** Plan:
+[2026-12-07-uv-w15b-chart-merge.md](2026-12-07-uv-w15b-chart-merge.md) (v2, after its
+fresh-context review).
+
+- **Code (all in `ubertopo_uv`):**
+  - `uv/chart/merge.h`, `.cc` (new): `merge_charts`, run by `unwrap_auto` between
+    `auto_chart` and `unwrap_seams`.
+  - `uv/chart/auto.h`: `MergeOptions`, `MergeReport`, `AutoChartReport::merge`; the
+    header says the join-angle guarantee is the growth phase's.
+  - `uv/param/defaults.h`: `kChartMergeAttemptsPerChart` (8), `kChartMergeWorkPerRow`
+    (64), `kChartMergeMinWork` (2²⁶), fixed before C4 was run.
+  - `uv/param/chain.h`, `.cc`: `run_chain_step`, the chain's per-step run made public so
+    a candidate is judged as step 1 judges it.
+  - `uv/seam_pipeline.h`, `.cc`: `AutoOptions::merge` (on by default).
+  - Tests: `test_uv_auto` gains the cube's fold rejections, a capped cylinder (merging
+    off equals a pass with no attempt allowed, bit for bit; merged charts are accepted at
+    step 1 with no split; determinism) and a pinned chart that takes no part.
+    `test_uv_expect_auto` prints the merge counts, checks that every piece ends at step 1
+    with no split, and has no known failures left.
+- **How it works:** a candidate (two neighbouring charts of one base chart) is built
+  alone, must be one chart that is a disk or a disk with holes, and two coplanar charts
+  must have a coplanar union; then it gets the pipeline's flip pass and step 1's method
+  (`PlaneMethod` if coplanar, else the requested method) with its acceptance and the
+  default bound. Smallest chart first (by faces, then id); neighbours by longest shared
+  boundary. Pinned charts and charts that are already not disks take no part.
+- **C4, before → after (double / float / Lattice).** 18 runs, 60 entry checks pass, no
+  known failure left, no floor failure; 0.2 s (0.1 s before).
+
+  | Mesh | Charts before | Charts after | Attempts | Merges | Rejections | Worst chart angle p95, before → after |
+  |---|---|---|---|---|---|---|
+  | cube | 6 / 6 / 6 | 6 / 6 / 6 | 12 / 12 / 12 | 0 | all folds | 0 → 0 |
+  | capped cylinder | 7 / 6 / 6 | 2 / 2 / 2 | 7 / 6 / 6 | 5 / 4 / 4 | class 1 each; over bound 1 (double), flipped 1 (float, Lattice) | 0 → 0.75 / 0.68 / 0.89 |
+  | sphere | 7 / 6 / 7 | 2 / 2 / 2 | 7 / 6 / 7 | 5 / 4 / 5 | class 1, flipped 1 each | 0.16 / 0.13 / 0.14 → 0.44 / 0.51 / 0.39 |
+  | torus | 20 / 18 / 18 | 2 / 2 / 2 | 20 / 18 / 18 | 18 / 16 / 16 | class 2 (double, Lattice); class 1, flipped 1 (float) | 0.11 / 0.12 / 0.12 → 0.33 / 0.38 / 0.36 |
+  | terrain | 1 | 1 | 0 | 0 | | 0.028 |
+  | massing | 11 / 11 / 11 | 11 / 11 / 11 | 24 each | 0 | all folds | 0 → 0 |
+
+  | C4 entry (kAutoChart) | Outcome |
+  |---|---|
+  | p0 cube: charts ≤ 6, `Exact` | pass (unchanged: every pair of sides is a fold) |
+  | p1 capped cylinder: charts ≤ 4 | **pass** (2 in every type; was recorded) |
+  | p2 sphere: charts ≤ 8 | pass (2) |
+  | p3 torus: charts ≤ 8 | **pass** (2 in every type; was recorded) |
+  | p4 terrain: charts ≤ 2 | pass (1) |
+  | p5 massing: charts ≤ 11, `Exact` | pass (unchanged) |
+  | every point: angle p95 ≤ 2.0, Flipped 0 | pass |
+
+  - Every merged chart was accepted at step 1 by the pipeline, with no cut and no split:
+    the one-chart build and the pipeline's agree, as the review predicted.
+  - The tiny torus charts are gone (each was absorbed); the massing model keeps 5 charts
+    of at most 2 faces, all planar, which only folds could merge.
+  - Faces solved: cylinder 134–176, sphere 279–288, torus 1,138–1,377. Work at most
+    41,458 of the 2²⁶ budget; no budget ran out.
+  - The cylinder's caps lost the planar fast path: each cap merged into a half of the side
+    (ABF++, not exact). No C4 entry asks for `Exact` there.
+- **For the owner:**
+  1. Merging goes as far as the default bound allows, so the counts land well under the
+     limits (2 charts for the cylinder, sphere and torus), and the worst chart's angle p95
+     rises from 0.11–0.16 to 0.33–0.89 (bound 2.0). Recommendation: review the renders
+     (`ut_uvlab --cases=C4 --methods=auto,abf --coords=double --out=<dir>`). If the
+     charts look too stretched, a stricter bound for merging alone is a one-constant
+     decision; it isn't tuned here.
+  2. C4's entries stay as they are (≤ 4 and ≤ 8 now pass); no table entry changed.
+  3. A planar chart can merge into a curved one (a cylinder cap here), which trades the
+     planar fast path's exact layout for fewer charts. Two planar charts never merge
+     across a fold. Recommendation: keep.
+- **Existing results:** the pass runs only in `unwrap_auto` (Auto and SeamsThenAuto);
+  W13's chain, W14's `unwrap_seams` and every single stage are unchanged (`run_chain_step`
+  only wraps the existing step). No long test calls `unwrap_auto`, so the long UV tests
+  can't change and weren't rerun; the short tests and the UV pipeline tests were.
+  Short tests (`-LE long`, -j2): 107 of 108 pass, 1 skipped (`test_blend_mesh`, no local
+  corpus). `-R "unwrap|fallback|cuts|auto"`: 7 of 7 pass, including
+  `test_uv_expect_unwrap_long` (56 s).

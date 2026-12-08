@@ -2133,3 +2133,12 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   that tied now differ in the last bits and the heap takes faces in another order.
 - **Fix / technique:** none needed: each run is deterministic for its coordinate type.
   Compare counts per type, not across types; `test_uv_expect_auto` prints each.
+
+## A pin in a test mesh has no effect
+
+- **Symptom:** a test sets `UvTestLayout::pin[c] = 1` on a mesh whose layout came from
+  `UvTestMesh::layout()`, but the chart set reports no pinned UV vertex (W15b's pinned
+  merge test saw `MergeReport::excluded` 0).
+- **Cause:** `layout()` fills every corner's UV with `uv::unset_uv()`, and a pin whose
+  target is unset is ignored (`ChartInfo::pins_ignored`), not applied.
+- **Fix / technique:** give the pinned corner a UV as well (`l.uv[c] = float2(...)`).
