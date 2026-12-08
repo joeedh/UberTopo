@@ -82,6 +82,22 @@ inline constexpr double kBoundAreaP95 = 2.5;
  * split in two, so after r rounds a chart has at most 2^r pieces. */
 inline constexpr int kMaxFeedbackRounds = 12;
 
+/* ---- Automatic charting (§4.4, W15; plan 2026-12-07-uv-w15-auto-charting) ----
+ * Fixed before C4 was run and not tuned to move a chart count (scope limits,
+ * 2026-12-06). A face joins a chart only if its normal is within
+ * kChartMaxAngle of the chart's proxy normal and its cost is at most
+ * kChartMaxCost; the cost is the normal term (1 at the angle limit) plus
+ * kChartCompactWeight x (1 - 4 pi A / P^2) plus kChartBoundaryWeight x the
+ * new boundary length over the face's perimeter. 75 degrees keeps faces
+ * across a box's 90-degree edges apart; with both weights at 0.5 the
+ * effective cone for a face joined by one edge is about 58-64 degrees, and a
+ * planar region always stays one chart (its cost is below 1). */
+inline constexpr double kChartMaxAngle = 1.3089969389957472; /* 75 degrees, radians */
+inline constexpr double kChartMaxCost = 1.0;
+inline constexpr double kChartCompactWeight = 0.5;
+inline constexpr double kChartBoundaryWeight = 0.5;
+inline constexpr int kChartLloydPasses = 2;
+
 /* ---- Strategy budgets (§4.5) ----
  * Per stage. An evaluation is one energy (and gradient) evaluation; each
  * backtracking step of the line search is one. */

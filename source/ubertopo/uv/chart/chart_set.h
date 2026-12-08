@@ -207,6 +207,10 @@ struct ChartOptions {
    * seam pipeline's cuts and splits (uv/seam_pipeline.h, W14). Empty: none,
    * so the chart set is the layout's seams alone. */
   std::span<const uint8_t> added_seams;
+  /* Seams mode: don't read the layout's seam column, so only added_seams,
+   * forced seams and the scope split charts (automatic charting's Auto mode,
+   * W15). Off by default. */
+  bool ignore_layout_seams = false;
 };
 
 enum class ChartBuildCode : uint8_t {

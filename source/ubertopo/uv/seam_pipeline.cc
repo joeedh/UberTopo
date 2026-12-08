@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "ubertopo/topo/tess_overlay.h"
+#include "ubertopo/uv/chart/auto.h"
 #include "ubertopo/uv/chart/feedback.h"
 #include "ubertopo/uv/layout.h"
 #include "ubertopo/uv/metrics/metrics.h"
@@ -50,6 +51,9 @@ bool same_bits(const float2 &a, const float2 &b)
 util::Vector<uint32_t> SeamResult::added_seams() const
 {
   util::Vector<uint32_t> all;
+  for (const uint32_t e : auto_edges) {
+    all.append(e);
+  }
   for (const uint32_t e : cut_edges) {
     all.append(e);
   }
@@ -72,16 +76,32 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
   ChartOptions co;
   co.mode = ChartMode::Seams;
   co.exclude_near_degenerate = true;
-  ChartSet s0;
-  const ChartBuildCode code = build_chart_set(k, layout, co, s0, faces, &cache);
-  if (code != ChartBuildCode::Ok) {
-    return code;
-  }
-  const LayoutView view = LayoutView::of(k, layout);
-  const uint32_t F = k.faces.capacity();
+  co.ignore_layout_seams = opt.ignore_layout_seams;
   util::Vector<uint8_t> added;
   added.resize(int(k.edges.capacity()));
   const std::span<const uint8_t> added_span(added.data(), added.size());
+  for (uint32_t e = 0; e < uint32_t(opt.initial_seams.size()) && e < uint32_t(added.size()); e++) {
+    if (opt.initial_seams[e]) {
+      added[int(e)] = 1;
+      out.auto_edges.append(e);
+    }
+  }
+  co.added_seams = added_span;
+  ChartSet s0;
+  const ChartBuildCode code = build_chart_set(k, layout, co, s0, faces, &cache);
+  if (code != ChartBuildCode::Ok) {
+    out.auto_edges.clear();
+    return code;
+  }
+  LayoutView view = LayoutView::of(k, layout);
+  if (opt.ignore_layout_seams) {
+    view.seam = nullptr;
+  }
+  const uint32_t F = k.faces.capacity();
+  out.piece_of_face.resize(int(F));
+  for (int i = 0; i < out.piece_of_face.size(); i++) {
+    out.piece_of_face[i] = topo::NONE;
+  }
 
   /* the roots */
   util::Vector<uint32_t> root_of_face;
@@ -152,6 +172,10 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
       }
     }
 
+    if (round == 0) {
+      rep.charted = cs.chart_count();
+    }
+
     /* 2. the flip pass, as parameterize() runs it */
     topo::TessOverlay<C> ov(cache);
     const std::span<const uint32_t> sf(cs.faces.data(), cs.faces.size());
@@ -177,6 +201,19 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
     }
     ChainOptions chain = opt.chain;
     chain.feedback = opt.feedback ? std::span<const uint8_t>(fbm.data(), fbm.size()) : std::span<const uint8_t>();
+    util::Vector<uint8_t> planar;
+    if (opt.planar_fast_path) {
+      planar.resize(int(nch));
+      for (uint32_t c = 0; c < nch; c++) {
+        bool pinned = false;
+        for (uint32_t u = cs.uv_off[int(c)]; u < cs.uv_off[int(c) + 1] && !pinned; u++) {
+          pinned = cs.uv_pin[int(u)] != PinTarget::Kind::None;
+        }
+        planar[int(c)] = uint8_t(!pinned && chart_is_coplanar(k, cs, c));
+        rep.planar += planar[int(c)];
+      }
+      chain.planar = std::span<const uint8_t>(planar.data(), planar.size());
+    }
     ChainDebug dbg;
     chain.debug = &dbg;
     ParamResult pr;
@@ -198,6 +235,9 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
       const ChartView v = rc.chart(c);
       for (uint32_t i = v.corner_begin; i < v.corner_end; i++) {
         coedge_uv[int(rc.corner_coedge[int(i)])] = pr.corner_uv[int(i)];
+      }
+      for (const uint32_t f : rc.chart_faces(c)) {
+        out.piece_of_face[int(f)] = uint32_t(rep.piece.size());
       }
       SeamPiece p;
       p.root = ri;
@@ -260,6 +300,7 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
         const uint32_t ri = root_of_face[int(rc.chart_faces(c)[0])];
         SeamRoot &r = rep.root[int(ri)];
         r.rounds = uint8_t(round + 1);
+        rep.feedback_late += cr.feedback_step >= 2;
         util::Vector<uint32_t> edges;
         SplitReport sr;
         if (plan_split(k, view, added_span, rc, c, fs, any_bound ? &mr : nullptr, bound, cr.last()->accept, edges,
@@ -292,6 +333,7 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
   }
 
   /* the final set */
+  append_unique(out.auto_edges);
   append_unique(out.cut_edges);
   append_unique(out.split_edges);
   append_unique(out.face_edges);
@@ -332,6 +374,53 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
     }
   }
   return code;
+}
+
+const char *charting_mode_name(ChartingMode m)
+{
+  switch (m) {
+    case ChartingMode::Seams: return "seams";
+    case ChartingMode::Auto: return "auto";
+    case ChartingMode::SeamsThenAuto: return "seams-then-auto";
+  }
+  return "?";
+}
+
+template <geom::CoordType C>
+ChartBuildCode unwrap_auto(const topo::Complex<C> &k, std::string_view layout, const topo::TessCache<C> &cache,
+                           const AutoOptions &opt, SeamResult &out, AutoChartReport *charting,
+                           std::span<const uint32_t> faces)
+{
+  if (charting) {
+    *charting = AutoChartReport();
+  }
+  if (opt.mode == ChartingMode::Seams) {
+    return unwrap_seams(k, layout, cache, opt.seam, out, faces);
+  }
+  const bool ignore = opt.mode == ChartingMode::Auto;
+  ChartOptions co;
+  co.mode = ChartMode::Seams;
+  co.exclude_near_degenerate = true;
+  co.ignore_layout_seams = ignore;
+  ChartSet base;
+  const ChartBuildCode code = build_chart_set(k, layout, co, base, faces, &cache);
+  if (code != ChartBuildCode::Ok) {
+    out = SeamResult();
+    return code;
+  }
+  LayoutView view = LayoutView::of(k, layout);
+  if (ignore) {
+    view.seam = nullptr;
+  }
+  util::Vector<uint8_t> seams;
+  AutoChartReport local;
+  AutoChartReport &rep = charting ? *charting : local;
+  auto_chart(k, view, base, opt.charting, seams, rep);
+  SeamOptions so = opt.seam;
+  so.initial_seams = std::span<const uint8_t>(seams.data(), seams.size());
+  so.ignore_layout_seams = ignore;
+  so.planar_fast_path = true;
+  return unwrap_seams(k, layout, cache, so, out, faces);
 }
 
 bool write_added_seams(topo::ComplexBase &k, std::string_view layout, std::span<const uint32_t> edges)
@@ -376,15 +465,20 @@ void format_seam_report(const SeamReport &r, util::string &out)
   }
   snprintf(buf, sizeof(buf),
            "pieces ended at: 1:%u 2:%u 3:%u 4:%u 5:%u; rounds %u, cuts %u, splits %u (failed %u), exhausted %u, "
-           "failed %u, zeroed %u, inconsistent %u, uncovered %u\n",
+           "failed %u, zeroed %u, inconsistent %u, uncovered %u; "
+           "charted %u, planar %u, feedback from steps 2-3 %u\n",
            r.ended_at[1], r.ended_at[2], r.ended_at[3], r.ended_at[4], r.ended_at[5], r.rounds, r.cuts, r.splits,
-           r.split_failed, r.exhausted, r.failed, r.zeroed, r.inconsistent, r.uncovered);
+           r.split_failed, r.exhausted, r.failed, r.zeroed, r.inconsistent, r.uncovered, r.charted, r.planar,
+           r.feedback_late);
   out += buf;
 }
 
 #define UT_SEAM_INST(C)                                                                                            \
   template ChartBuildCode unwrap_seams<C>(const topo::Complex<C> &, std::string_view, const topo::TessCache<C> &,  \
-                                          const SeamOptions &, SeamResult &, std::span<const uint32_t>);
+                                          const SeamOptions &, SeamResult &, std::span<const uint32_t>);         \
+  template ChartBuildCode unwrap_auto<C>(const topo::Complex<C> &, std::string_view, const topo::TessCache<C> &,   \
+                                         const AutoOptions &, SeamResult &, AutoChartReport *,                     \
+                                         std::span<const uint32_t>);
 UT_SEAM_INST(double)
 UT_SEAM_INST(float)
 UT_SEAM_INST(geom::Lattice)

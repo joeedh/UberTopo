@@ -160,6 +160,7 @@ template <geom::CoordType C> int tess_axis(const topo::Complex<C> &k, uint32_t f
 }
 
 const FaceMethod kFaceMethod;
+const PlaneMethod kPlaneMethod;
 
 } // namespace
 
@@ -259,6 +260,23 @@ void FaceMethod::run(const MethodInput &in, MethodOutput &out) const
   });
 }
 
+void PlaneMethod::run(const MethodInput &in, MethodOutput &out) const
+{
+  const ChartSet &cs = *in.cs;
+  util::Vector<TriClass> judge_cls;
+  classify_tris(cs, cs.judge, judge_cls);
+  run_single_stage(in, out, std::span<const TriClass>(judge_cls.data(), judge_cls.size()), AcceptOptions(),
+                   [&](uint32_t c, util::Vector<double2> &uv, ChartReport &rep, const char *&reason) {
+                     if (!layout_plane(cs, c, uv)) {
+                       reason = "the chart's area vector is zero";
+                       return false;
+                     }
+                     rep.solved = 1;
+                     rep.converged = 1;
+                     return true;
+                   });
+}
+
 void ProjectionMethod::run(const MethodInput &in, MethodOutput &out) const
 {
   const ChartSet &cs = *in.cs;
@@ -296,9 +314,10 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
   classify_tris(cs, cs.judge, judge_cls);
   const std::span<const TriClass> js(judge_cls.data(), judge_cls.size());
 
-  util::Vector<uint8_t> pending, mask, skip23;
+  util::Vector<uint8_t> pending, mask, pmask, skip23;
   pending.resize(nch);
   mask.resize(nch);
+  pmask.resize(nch);
   skip23.resize(nch);
   const bool fb = !opt.feedback.empty();
   for (uint32_t c = 0; c < nch; c++) {
@@ -320,17 +339,23 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
     if (dup) {
       continue;
     }
-    uint32_t any = 0;
+    uint32_t any = 0, any_plane = 0;
     for (uint32_t c = 0; c < nch; c++) {
       const ChartClass cls = cs.info[int(c)].cls;
       mask[int(c)] = uint8_t(pending[int(c)] && !skip23[int(c)] &&
                              (cls == ChartClass::Disk || cls == ChartClass::DiskWithHoles));
+      /* the planar fast path (W15): step 1 only, on its own charts */
+      pmask[int(c)] = uint8_t(s == 0 && mask[int(c)] && c < opt.planar.size() && opt.planar[c]);
+      if (pmask[int(c)]) {
+        mask[int(c)] = 0;
+      }
       any += mask[int(c)];
+      any_plane += pmask[int(c)];
     }
-    if (!any) {
+    if (!any && !any_plane) {
       break;
     }
-    if (!reads(*m, ChartMode::Seams)) {
+    if (any && !reads(*m, ChartMode::Seams)) {
       for (uint32_t c = 0; c < nch; c++) {
         if (mask[int(c)]) {
           ChainAttempt a;
@@ -339,19 +364,47 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
           a.status = MethodStatus::Refused;
           a.reason = "the method doesn't read the seam chart set";
           push(rep.chart[int(c)], a);
+          mask[int(c)] = 0;
         }
       }
-      continue;
+      any = 0;
+      if (!any_plane) {
+        continue;
+      }
     }
+    /* one step output over every chart: the requested method's, with the
+     * plane method's charts merged in */
     MethodOutput mo;
-    run_step(*m, k, layout, cs, js, std::span<const uint8_t>(mask.data(), mask.size()), opt.stub_accept, mo,
-             rep.leak_reruns);
+    if (any) {
+      run_step(*m, k, layout, cs, js, std::span<const uint8_t>(mask.data(), mask.size()), opt.stub_accept, mo,
+               rep.leak_reruns);
+    }
+    if (any_plane) {
+      MethodOutput mp;
+      run_step(kPlaneMethod, k, layout, cs, js, std::span<const uint8_t>(pmask.data(), pmask.size()),
+               opt.stub_accept, mp, rep.leak_reruns);
+      if (!any) {
+        mo = std::move(mp);
+      }
+      else {
+        for (uint32_t c = 0; c < nch; c++) {
+          if (!pmask[int(c)]) {
+            continue;
+          }
+          for (uint32_t u = cs.uv_off[int(c)]; u < cs.uv_off[int(c) + 1]; u++) {
+            mo.uv[int(u)] = mp.uv[int(u)];
+          }
+          mo.chart[int(c)] = mp.chart[int(c)];
+          mo.report[int(c)] = mp.report[int(c)];
+        }
+      }
+    }
     for (uint32_t c = 0; c < nch; c++) {
-      if (!mask[int(c)]) {
+      if (!mask[int(c)] && !pmask[int(c)]) {
         continue;
       }
       ChainChartReport &cr = rep.chart[int(c)];
-      const ChainAttempt a = attempt_of(step, *m, mo, c);
+      const ChainAttempt a = attempt_of(step, pmask[int(c)] ? static_cast<const Method &>(kPlaneMethod) : *m, mo, c);
       push(cr, a);
       if (s == 0 && (a.accept == AcceptCode::OverBound || a.accept == AcceptCode::Overlaps)) {
         cr.wants_feedback = 1;

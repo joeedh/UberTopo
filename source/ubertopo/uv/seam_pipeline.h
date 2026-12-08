@@ -39,7 +39,13 @@
  * moved, and its layout is what the chain gave it alone. Cuts and splits
  * add seams only inside the chart that needs them.
  *
- * With cuts and feedback off, the pipeline is parameterize() (bit for bit). */
+ * With cuts and feedback off, the pipeline is parameterize() (bit for bit).
+ *
+ * Automatic charting (W15, unwrap_auto below) feeds it through three
+ * options, all off by default: initial_seams (the automatic charts' seams,
+ * in the root set, so each automatic chart is a root), ignore_layout_seams
+ * (Auto mode) and planar_fast_path (coplanar, unpinned charts take
+ * PlaneMethod at step 1, chain.h). */
 
 #include <array>
 #include <cstdint>
@@ -50,6 +56,7 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/tess_cache.h"
+#include "ubertopo/uv/chart/auto.h"
 #include "ubertopo/uv/chart/chart_set.h"
 #include "ubertopo/uv/chart/cut.h"
 #include "ubertopo/uv/param/chain.h"
@@ -68,6 +75,16 @@ struct SeamOptions {
   bool feedback = true;
   int max_rounds = defaults::kMaxFeedbackRounds;
   int max_cut_passes = kMaxCutPasses;
+  /* W15 (all off by default, so the pipeline is W14's):
+   * seams added before round 0, one byte per edge row (automatic charting's);
+   * the root set is built with them, so each chart they make is a root */
+  std::span<const uint8_t> initial_seams;
+  /* the layout's seam column isn't read (ChartOptions::ignore_layout_seams;
+   * cuts and splits read the layout without it): automatic charting's Auto */
+  bool ignore_layout_seams = false;
+  /* each round's exactly coplanar, unpinned charts take the planar fast
+   * path at step 1 (ChainOptions::planar, chart_is_coplanar in auto.h) */
+  bool planar_fast_path = false;
 };
 
 /** One seam chart of the input (round 0, before cuts). */
@@ -106,6 +123,9 @@ struct SeamReport {
   uint32_t zeroed = 0;       /* faces or UVs set to (0, 0) by the chain's last resort, or here */
   uint32_t inconsistent = 0; /* UV vertices of the final set whose corners disagree (0 expected) */
   uint32_t uncovered = 0;    /* corners of the final set no piece wrote (0 expected) */
+  uint32_t charted = 0;      /* round 0's charts after its cut passes: charts after charting and cuts */
+  uint32_t planar = 0;       /* charts given the planar fast path, over all rounds */
+  uint32_t feedback_late = 0; /* charts sent to feedback by steps 2-3 (W14's "feedback before step 4") */
 };
 
 struct SeamResult {
@@ -113,10 +133,13 @@ struct SeamResult {
   litestl::util::Vector<litestl::math::float2> uv; /* per UV vertex of charts; all finite */
   /* added seams, ascending edge rows */
   litestl::util::Vector<uint32_t> cut_edges, split_edges, face_edges;
+  litestl::util::Vector<uint32_t> auto_edges; /* SeamOptions::initial_seams' edges (W15) */
+  /* per face row: the index into report.piece of the piece that laid it out; NONE outside the scope */
+  litestl::util::Vector<uint32_t> piece_of_face;
   MethodFlips flips; /* round 0's flip pass */
   SeamReport report;
 
-  /** Every added seam (cut, split and face edges), ascending, unique. */
+  /** Every added seam (auto, cut, split and face edges), ascending, unique. */
   litestl::util::Vector<uint32_t> added_seams() const;
 };
 
@@ -127,6 +150,35 @@ struct SeamResult {
 template <geom::CoordType C>
 ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, const topo::TessCache<C> &cache,
                             const SeamOptions &opt, SeamResult &out, std::span<const uint32_t> faces = {});
+
+/** How charts are made (§4.4 "Modes", W15). */
+enum class ChartingMode : uint8_t {
+  Seams,         /* the layout's seam charts: unwrap_seams as W14 built it */
+  Auto,          /* the layout's seams ignored; automatic charting over the scope's components */
+  SeamsThenAuto, /* the seam charts, each split further by automatic charting */
+};
+const char *charting_mode_name(ChartingMode m);
+
+struct AutoOptions {
+  ChartingMode mode = ChartingMode::Auto;
+  AutoChartOptions charting;
+  /* the pipeline's options; unwrap_auto sets initial_seams,
+   * ignore_layout_seams and planar_fast_path itself for Auto and
+   * SeamsThenAuto */
+  SeamOptions seam;
+};
+
+/** Automatic charting, then the seam pipeline (W15, plan
+ * docs/plans/2026-12-07-uv-w15-auto-charting.md). Seams: unwrap_seams with
+ * opt.seam unchanged. Auto and SeamsThenAuto: the base set is built as
+ * round 0's (Auto ignoring the layout's seams), auto_chart (chart/auto.h)
+ * splits it, and unwrap_seams runs with its seams as initial_seams and the
+ * planar fast path on, so each automatic chart is a root. @p charting, if
+ * given, gets auto_chart's report (empty in Seams mode). */
+template <geom::CoordType C>
+ChartBuildCode unwrap_auto(const topo::Complex<C> &k, std::string_view layout, const topo::TessCache<C> &cache,
+                           const AutoOptions &opt, SeamResult &out, AutoChartReport *charting = nullptr,
+                           std::span<const uint32_t> faces = {});
 
 /** Sets layout @p layout's seam bit on each edge row in @p edges, creating
  * the seam column if it is missing: an outside write (P5), as
@@ -139,7 +191,10 @@ void format_seam_report(const SeamReport &r, litestl::util::string &out);
 #define UT_SEAM_EXTERN(C)                                                                                          \
   extern template ChartBuildCode unwrap_seams<C>(const topo::Complex<C> &, std::string_view,                       \
                                                  const topo::TessCache<C> &, const SeamOptions &, SeamResult &,   \
-                                                 std::span<const uint32_t>);
+                                                 std::span<const uint32_t>);                                      \
+  extern template ChartBuildCode unwrap_auto<C>(const topo::Complex<C> &, std::string_view,                        \
+                                                const topo::TessCache<C> &, const AutoOptions &, SeamResult &,    \
+                                                AutoChartReport *, std::span<const uint32_t>);
 UT_SEAM_EXTERN(double)
 UT_SEAM_EXTERN(float)
 UT_SEAM_EXTERN(geom::Lattice)

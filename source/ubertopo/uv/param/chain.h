@@ -102,6 +102,13 @@ struct ChainOptions {
    * step 4 (ChainChartReport::feedback_step). Empty: W13's order, steps
    * 2-3 first, no feedback. The seam pipeline (seam_pipeline.h) sets it. */
   std::span<const uint8_t> feedback;
+  /* The planar fast path (§4.4, W15), one byte per chart of the seam set: a
+   * chart whose byte is 1 takes PlaneMethod at step 1 instead of the
+   * requested method (the two run on their own charts and are merged into
+   * one step-1 output, which ChainDebug::step[0] holds). A chart the plane
+   * method rejects goes on as any step-1 rejection does. Empty: none. The
+   * seam pipeline sets it for exactly coplanar, unpinned charts. */
+  std::span<const uint8_t> planar;
 };
 
 struct ParamResult {
@@ -133,6 +140,29 @@ public:
   {
     MethodTraits t;
     t.charts = ChartMode::Faces;
+    t.param = true;
+    return t;
+  }
+  void run(const MethodInput &in, MethodOutput &out) const override;
+};
+
+/** The planar fast path (W15): each chart projected onto the plane of its
+ * area vector (layout_plane: an isometry on a planar chart), acceptance with
+ * the bound on. Ignores pins. Reads the seam chart set. */
+class PlaneMethod final : public Method {
+public:
+  const char *name() const override
+  {
+    return "plane";
+  }
+  const char *description() const override
+  {
+    return "a coplanar chart projected onto its plane (the planar fast path, W15)";
+  }
+  MethodTraits traits() const override
+  {
+    MethodTraits t;
+    t.charts = ChartMode::Seams;
     t.param = true;
     return t;
   }
