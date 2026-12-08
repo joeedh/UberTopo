@@ -2093,3 +2093,33 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Cause:** the chain skips a step whose method is the same object as an earlier
   step's (so requesting LSCM doesn't run LSCM twice).
 - **Fix / technique:** give each stubbed step its own instance.
+
+## A composed `UvTestMesh` won't build (`build_complex` returns false)
+
+- **Symptom:** a test mesh made by copying one mesh and appending another's polygons
+  fails to build, with no other message; the pipeline under test reports nothing.
+- **Cause:** `UvTestMesh::layout()` stores one UV per corner that exists when it is
+  called. Copying a mesh copies its layout; the appended polygons' corners have no UV
+  slot, and `build_complex` rejects the size mismatch.
+- **Fix / technique:** clear the copied `layouts` and call `layout()` again after the
+  last polygon (`both()` in `tests/test_uv_cuts.cc`).
+
+## Cutting a closed chart along one edge leaves it closed
+
+- **Symptom:** a cut pass adds a seam to a closed chart (a tetrahedron, or any chart
+  whose two farthest vertices are adjacent), but the rebuilt chart is still `Closed`,
+  and the next pass picks the same edge.
+- **Cause:** a one-edge slit's two sides share their UV vertices at both ends, so the
+  chart set's topology (χ, boundary loops) doesn't change.
+- **Fix / technique:** `plan_cut` extends a one-edge path by one more edge from its far
+  end; a cut pass counts as progress only if it adds a new edge
+  (`uv/chart/cut.cc`, `uv/seam_pipeline.cc`).
+
+## The seam pipeline's long sweep spends 50 s on one case
+
+- **Symptom:** `test_uv_expect_unwrap --all` takes about a minute, 52 s of it on K1 n=100.
+- **Cause:** K1 n=100 has 10⁴ one-face charts, and ABF++ (step 1) is slow on that many
+  tiny charts: `test_uv_expect_abf --case K1` takes 20–27 s per coordinate type on its
+  own. This predates W14; the pipeline adds little on top.
+- **Fix / technique:** none in W14. The full sweep runs under the `long` label; the short
+  test runs a list of small cases (`kShortCases`).

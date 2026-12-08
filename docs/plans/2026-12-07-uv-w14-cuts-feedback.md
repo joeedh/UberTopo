@@ -5,7 +5,9 @@
   2026-12-06)". Implements [the UV plan](2026-12-02-uv-generation.md) §4.4 (cuts, feedback),
   §4.6's feedback order and D7, on top of W13's chain
   ([2026-12-07-uv-w13-fallback.md](2026-12-07-uv-w13-fallback.md)).
-- **Status:** v2, revised after its fresh-context review ("Review" below).
+- **Status:** v2, revised after its fresh-context review ("Review" below); **built**
+  2026-12-07 (built log, W14). One addition while building: a chart that steps 2–3
+  reject only for the bound or an overlap also goes to feedback before step 4 (built log).
 
 ## Owner direction that binds W14
 

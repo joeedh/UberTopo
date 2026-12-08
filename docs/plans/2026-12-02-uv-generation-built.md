@@ -2601,3 +2601,114 @@ The fallback chain and the report, at the owner's narrowed scope (2026-12-06). *
   3. Steps 4 and 5's projections ignore pins; revisit if pinned charts end there.
   4. G6 ending at step 4 against its `Fallback(1)` entry is decided in W14.
   5. `test_uv_fallback_sweep` keeps Z1 at 10⁴ triangles (about 6 s).
+
+## W14
+
+Cuts, feedback and the seam pipeline, under §4's scope limits (2026-12-06). **Built
+2026-12-07 on branch `uv-w14`.** Plan: [2026-12-07-uv-w14-cuts-feedback.md](2026-12-07-uv-w14-cuts-feedback.md)
+(v2, after its fresh-context review).
+
+- **Code (all in `ubertopo_uv`):**
+  - `uv/chart/chart_set.h`, `.cc`: `ChartOptions::added_seams` (per edge row; empty by
+    default).
+  - `uv/chart/cut.h`, `.cc`: `plan_cut` (closed: shortest path between far-apart UV
+    vertices; handles: tree–cotree cut graph, pruned; non-orientable: the orientation
+    conflict edges), `is_chart_edge`. `uv/chart/graph.h`: CSR graph and Dijkstra with
+    rank tie-breaks.
+  - `uv/chart/feedback.h`, `.cc`: `plan_split` (worst area, two far-apart seeds,
+    two-source region growing, one pinch-repair pass).
+  - `uv/param/chain.h`, `.cc`: `ChainOptions::feedback`; `ChainChartReport::to_feedback`
+    and `feedback_step`; `ChainAttempt::within_budget`; `ParamReport::to_feedback`.
+  - `uv/seam_pipeline.h`, `.cc`: `unwrap_seams` (rounds of cuts, chain and feedback, per
+    chart), `write_added_seams`, `format_seam_report`.
+  - Tests: `test_uv_cuts` (small meshes, well under a second); `test_uv_expect_unwrap`
+    (the `kUnwrap` entries: 16 small cases short, about 1 s;
+    `test_uv_expect_unwrap_long` runs the whole default sweep, about 62 s, label `long`).
+- **What the code settled:**
+  - Per chart: each round builds a chart set over the unfinished faces only, so a
+    finished chart is never rebuilt or re-solved. Tested: a strip accepted at step 1
+    beside a grid that is split and a cube that is cut keeps its UVs bit for bit, equal
+    to a run on its faces alone.
+  - With cuts and feedback off, the pipeline's layout equals `parameterize`'s bit for bit
+    (tested on three meshes).
+  - Every pipeline run in the tests: final-set UVs finite, `inconsistent` = 0,
+    `uncovered` = 0.
+  - `write_added_seams` writes cut, split and face edges; the layout's own seams then
+    rebuild the final set byte for byte (tested).
+- **Deviations from the plan, for the owner:**
+  - **Feedback before step 4 (W14's reading of §4.6; the one fix attempt for D2 and
+    T2).** §4.6 sends a chart that step 1 rejects for a flip or a stalled solve to steps
+    2–3, and says nothing about a chart that steps 2–3 then reject only for the bound or
+    a self-overlap. As built, such a chart also goes to feedback (split on the layout of
+    the step that rejected it) before step 4. Without it, D2 (r = 0.01, 10⁻⁴) ended at
+    step 4 in 608–832 pieces and T2 seams=1 (float) in 128; with it D2 passes `Cut(4)` and
+    T2 float ends in 8 pieces. **Recommend keeping it.**
+  - Tree–cotree isn't shortened beyond pruning dangling branches; the Orient cut is an
+    edge set, not one path; a face with holes is one dual node (can add extra cuts).
+  - Seeds and region ties break by face persistent ID; the dual tree's BFS order follows
+    UV vertex numbering (not permutation-invariant; W18's probes may want that).
+- **Results (recorded, not tuned).** Default sweep, three coordinate types, 569 runs:
+  535 entry checks pass, 10 known failures, 37 not measured (ProbeDiff: N1, N2, F3,
+  for W18; C6's Tbd); no floor failure. The heavy sweep (`--long`) wasn't run.
+
+  | Entry (kUnwrap) | Outcome |
+  |---|---|
+  | T1 `Cut(2)`, Flipped 0 | pass (one cut; the opened sphere is accepted whole) |
+  | T2 p0 `Cut(1)`, angle ≤ 2; p2 angle ≤ 0.48; Flipped 0 | pass |
+  | T2 p1 `Cut(2)` | pass in double and Lattice (2 pieces); **recorded** in float: 8 pieces (ABF++ and LSCM flip, Tutte+SD over the bound, feedback from its layout) |
+  | T3 `Fallback(1)`, T5/T11/T12 Refuse, T10 charts | pass |
+  | T4 p0 `Cut(2)`, SelfOverlaps 0; p1 charts ≤ 2 | pass (one split; no relaxed touch test) |
+  | T6 `Cut(1)`, Flipped 0 | pass (Orient cut) |
+  | T7 Mirrored 0, `Cut(2)` | pass |
+  | T9 p0 `Cut(2)`, SelfOverlaps 0; p2 SelfOverlaps 0 | pass |
+  | T9 p1 `Cut(2)` | **recorded**: ABF++ is accepted at step 1 (the inside slit's sides don't touch in its layout), so nothing is split |
+  | T11 angle ≤ 2, Flipped 0 | pass (max 0.67) |
+  | G1–G5 Flipped 0, Refuse AllNearDegenerate | pass |
+  | G2 p3–5 `Cut(2)`, SelfOverlaps 0 | pass |
+  | G6 Flipped 0, `Fallback(1)` | pass: every piece is accepted at step 1 after 6–7 Overlaps splits (7–8 pieces). See below |
+  | F1–F5 entries | pass (F4 p2: 2 pieces) |
+  | S1, D1, Z2 `Fallback(1)`; S3 SelfOverlaps | pass |
+  | D2 Flipped 0, `Cut(4)` | pass (2 pieces), after the feedback-before-step-4 reading above |
+  | D3, D6 Flipped 0; D6 p1 angle ≤ 2 | pass |
+  | D4 p0 angle ≤ 0.53; `Cut(3)`; Flipped 0 | pass (3 pieces at most) |
+  | D5 SelfOverlaps 0, `Cut(16)`, `Cut(128)` | pass (16 and 128 pieces; p5's `Cut(1024)` is in the heavy sweep, not run) |
+  | P1, P6, P7 Refuse; P2 Mirrored 0; P4 Exact, Mirrored ≤ 1 | pass |
+  | C1 charts; C3 `Cut(4)`, `Cut(8)`, Flipped 0; C5 Refuse; C6 Exact; K7 Exact | pass |
+  | C2 p1 `Cut(2)`, `Exact` | **recorded**: ABF++ and LSCM flip, Tutte+SD's uncut annulus is within the default bound and accepted at step 3, so it is never split |
+  | C2 p2 `Cut(4)`, Flipped 0 | pass |
+  | Z1 p4 Flipped 0, `Cut(4)` | pass (2 pieces) |
+  | N1, N2, F3 probes; C6 Tbd | not measured (W18; owner) |
+
+- **Where charts end, against W13** (points under 10⁴ polygons, the same 4,109 input
+  charts): W13 ended them at steps 1–5 as 3,997 / 9 / 10 / 93 / 0. W14's pipeline cuts 48
+  of them and splits 553 times, giving 4,662 final pieces, ended at 4,654 / 3 / 3 / 2 / 0.
+  - Step 2: D6 h=1 (3; ABF++ didn't converge, LSCM accepted).
+  - Step 3: C2 kind=1 (3; above).
+  - Step 4: one piece of D6 h=4 in double and float (48 faces: ABF++ and Tutte+SD don't
+    converge, LSCM flips), after 7 splits.
+  - No piece exhausted its feedback rounds; no chart failed to split.
+  - Whole default sweep (with K1 n=100, Z2 10⁴ and the others over 10⁴ polygons): 34,118
+    input charts, 34,671 pieces at 34,663 / 3 / 3 / 2 / 0.
+- **G6 (W13 decision 4):** with feedback, G6 no longer reaches step 4. Its step-1 layouts
+  are rejected Overlaps (a near-degenerate sliver on the boundary touching), feedback
+  splits it 6–7 times, and every piece is accepted at step 1. By the rule used
+  (`Fallback(step)` = the highest step any piece ended on), `Fallback(1)` passes.
+  **Recommend:** keep `Fallback(1)` with that meaning, and add a `Cut(8)` (or a charts
+  bound) to G6 if 7–8 pieces for a planar grid is more than the owner wants; the table is
+  unchanged here.
+- **For the owner:**
+  1. Keep "feedback before step 4" for charts steps 2–3 reject only for the bound or an
+     overlap? (Recommended: yes.)
+  2. C2 kind=1's `Cut(2)` and `Exact` assumed the uncut annulus is over the bound; with
+     ABF++ and LSCM flipping it, Tutte+SD's annulus is accepted within the bound.
+     Recommend changing them to Bounded(angle and area p95 ≤ the default bound), or
+     deciding that a step-3 result over some tighter limit should still be split.
+  3. T9 kind=1's `Cut(2)` assumed an exact (touching) layout; ABF++'s isn't touching
+     and is accepted. Recommend dropping that `Cut(2)` (its SelfOverlaps 0 entry passes).
+  4. T2 seams=1 in float: 8 pieces against `Cut(2)`. Recommend recording it as known
+     (feedback starts from Tutte+SD's layout there; double and Lattice give 2).
+  5. G6: as above.
+- **Existing results:** unchanged by construction: `added_seams` and
+  `ChainOptions::feedback` are empty for every existing caller, and acceptance and the
+  stages are untouched. The short tests pass (106 of 106, `test_blend_mesh` skipped);
+  the existing long UV tests weren't rerun. `test_uv_expect_unwrap_long` passes (62 s).
