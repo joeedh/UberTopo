@@ -168,6 +168,8 @@ ut_test(test_uv_cuts.cc ut_uv_cases)
 ut_test(test_uv_expect_unwrap.cc ut_uv_eval)
 ut_test(test_uv_auto.cc ut_uv_cases)
 ut_test(test_uv_expect_auto.cc ut_uv_eval)
+# W16: packing, on small inputs
+ut_test(test_uv_pack.cc ut_uv_cases)
 add_test(NAME test_uv_expect_unwrap_long COMMAND test_uv_expect_unwrap --all)
 add_test(NAME test_uv_fallback_sweep COMMAND test_uv_fallback --sweep)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
