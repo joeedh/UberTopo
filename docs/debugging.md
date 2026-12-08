@@ -2160,3 +2160,24 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   the collision is often near the top, so each skip cost hundreds of row tests.
 - **Fix / technique:** test the row that collided last first (`hot` in
   `uv/pack/place.cc`); the order of the tests doesn't change the answer. 0.8 s a run.
+
+## An editor primitive's commit pushes nothing to the journal
+- **Symptom:** `Editor::set_attr_bulk` (W17) wrote its rows, `commit(&id)` returned Ok,
+  but `id` was 0, the journal was empty, and undo said `NothingToUndo`.
+- **Cause:** the editor detects writes from outside an open transaction by comparing
+  `k.version()` before each write with the version it recorded after its own last write
+  (`before_write` / `after_write`). The bulk loop wrote every row and called
+  `after_write()` once at the end, so the second row's `before_write` saw the first row's
+  version bump as a foreign write; a transaction with a foreign write is not journaled.
+- **Fix / technique:** call `after_write()` after every column write, as the other write
+  helpers do. Check `fx.j.undo_count()` after a new primitive commits.
+
+## A full TessCache update after an attribute-only write
+- **Symptom (predicted by W17's plan review, avoided):** marking every coedge row an
+  unwrap writes would make the editor's next `tess()` re-triangulate every face.
+- **Cause:** `TessCache::build` drops the per-row keys, and `update` triangulates every
+  given row that has no key (W1c keeps at most 2^16 keys), so an attribute-only write
+  over all rows costs a full build, §2's `update` lesson.
+- **Fix / technique:** `set_attr_bulk` writes only dynamic columns and captures rows for
+  undo without marking them for the index, grid or `EditTess` (`Editor::capture`).
+  `test_edit_attr_bulk` checks `face_bvh_marks() == 0` and that `tess_builds` doesn't move.

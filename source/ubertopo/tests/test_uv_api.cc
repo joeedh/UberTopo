@@ -1,8 +1,9 @@
 /* The UV API and its write paths (plan 2026-12-03-uv-phase3 W17;
  * docs/plans/2026-12-08-uv-w17-api.md). For each case point (the short list,
  * or with --all the whole default sweep), in double, float and Lattice, and
- * in two runs, pack mode None and plain-page packing (C4 in Auto mode, C6
- * in Seams and Auto mode, the rest in Seams mode):
+ * with pack mode None, and with plain-page packing on the short list and the
+ * table's Pack cases (C4 in Auto mode, C6 in Seams and Auto mode, the rest in
+ * Seams mode):
  *  - the bulk path and the editor path, on two complexes built alike (equal
  *    hashes before), give equal content hashes and equal layout bytes;
  *  - every corner the unwrap wrote is finite, and all corners of a UV
@@ -55,6 +56,22 @@ const ue::KnownFailure kKnown[] = {
 
 /* small meshes: about 10 s in Release (T4, C1, C3 and C4 take 15-45 s each, so they run in the long test) */
 const char *const kShortCases[] = {"T1", "G2", "C2", "C5", "C6", "P1", "P7", "P8", "F4"};
+
+/* the packed run's cases besides the short list: the table's Pack cases.
+ * Packing the other long cases costs minutes (D5's strips and G5 take
+ * 25-100 s a pack(); built log, W17), and packing isn't what this test is
+ * about. */
+const char *const kPackCases[] = {"K1", "K2", "K3", "K4", "K5", "K6", "K7", "P8", "T5", "N4"};
+
+bool pack_case(std::string_view id)
+{
+  for (const char *c : kPackCases) {
+    if (id == c) {
+      return true;
+    }
+  }
+  return false;
+}
 
 bool short_case(std::string_view id)
 {
@@ -125,6 +142,7 @@ template <geom::CoordType C>
 bool run_point(const uvcases::CaseRun &run, uvcases::Coord coord, bool packed, bool automatic, Tally &t,
                bool verbose)
 {
+  const auto t_start = std::chrono::steady_clock::now();
   uvcases::CaseOut o;
   if (!uvcases::generate(run, o) || !(o.coords & uvcases::coord_bit(coord))) {
     return false;
@@ -277,8 +295,9 @@ bool run_point(const uvcases::CaseRun &run, uvcases::Coord coord, bool packed, b
     }
   }
   if (verbose) {
-    printf("%s [%s] %s%s: %u charts, %u corners, seams +%u -%u, %u undo steps\n", lab.c_str(), cn,
-           packed ? "packed" : "pack None", automatic ? ", auto" : "", r1.charts, r1.corners_written, r1.seams_set, r1.seams_cleared,
+    const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
+    printf("%s [%s] %s%s %.2fs: %u charts, %u corners, seams +%u -%u, %u undo steps\n", lab.c_str(), cn,
+           packed ? "packed" : "pack None", automatic ? ", auto" : "", secs, r1.charts, r1.corners_written, r1.seams_set, r1.seams_cleared,
            r2.undo_steps);
   }
   return true;
@@ -406,6 +425,9 @@ int main(int argc, char **argv)
       /* C4 in Auto mode; C6 (a layout with a seam) in Seams and Auto, for the seam rule */
       const std::string_view id(run.def->id);
       for (const bool packed : {false, true}) {
+        if (packed && !short_case(id) && !pack_case(id)) {
+          continue;
+        }
         if (id != "C4") {
           run_point(run, coord, packed, false, t, args.verbose);
         }

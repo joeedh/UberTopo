@@ -455,8 +455,8 @@ const CaseDef kC[] = {
     {.id = "C6", .group = Group::C, .title = "unwrap, split edges and faces in the editor, unwrap again",
      .sweep = kOne, .coords = kAllCoords, .blender = Blender::NotApplicable, .blender_note = kNotEditor,
      .status = Status::Partial,
-     .status_note = "the starting mesh only: the unwrap needs a solver (W10) and the write path (W17); the "
-                    "edits are a test procedure, not a mesh",
+     .status_note = "the starting mesh only: the edits and the second unwrap are test_uv_expect_edit's "
+                    "procedure (W17), not a mesh",
      .gen = gen_c6},
 };
 
