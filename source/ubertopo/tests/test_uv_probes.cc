@@ -711,7 +711,19 @@ int main(int argc, char **argv)
           }
           RunOut pr;
           if (!run_mesh(coord, pm, o.frame(coord), f, pr)) {
-            /* a probe mesh that doesn't build while its reference does */
+            if (p.claim == Claim::None) {
+              /* jitter and the inexact rotation move points off their
+               * planes, so a face can stop being planar or projectable:
+               * no claim, so not applicable */
+              pt[pi].na++;
+              row->cell[pi].na++;
+              if (args.verbose) {
+                printf("n/a %s [%s] %s %s: the moved mesh doesn't build\n", lab.c_str(),
+                       uvcases::coord_name(coord), fam_name(f), p.name);
+              }
+              continue;
+            }
+            /* an exact probe mesh that doesn't build while its reference does */
             probe_unbuilt++;
             printf("PROBE DOESN'T BUILD %s [%s] %s %s\n", lab.c_str(), uvcases::coord_name(coord), fam_name(f),
                    p.name);

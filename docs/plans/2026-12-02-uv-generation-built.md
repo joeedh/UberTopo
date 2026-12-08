@@ -3115,3 +3115,129 @@ review).
   4. Kept: `uv.L.page` holds the UDIM tile index in UDIM mode, default 0.
   5. `Determinism::Relaxed` stays an alias of Strict for now.
   6. Slow packing of long strips is a W16 follow-up, done only if a consumer needs it.
+
+## W18
+
+Probes and determinism, measure only (the owner's narrowing, 2026-12-06). **Built
+2026-12-08 on branch `uv-w18`.** Plan: [2026-12-08-uv-w18-probes.md](2026-12-08-uv-w18-probes.md)
+(v2, after its fresh-context review).
+
+- **Code:**
+  - Tests: `test_uv_probes` (short, about 2 s) and `test_uv_probes_long` (`--all`, label
+    `long`, about 310 s); `test_uv_determinism` (short, about 1 s) and
+    `test_uv_determinism_long` (`--all`, label `long`, about 430 s).
+  - Support: `UvTestMesh::vert_key` / `face_key` (IDs follow elements through a
+    renumbering), corner maps and `jittered` in `uv_probe.h`, `uv_probe_diff.h` (the
+    comparison), `EvalInput::probe` (`ProbeMeasure`) in the evaluator.
+  - `tests/data/uv/determinism/win-clang-cl.txt` and `win-msvc.txt`: 647 layout hashes
+    each, from the generated cases only.
+  - One fix in shared code, `uv/chart/cut.cc` (below).
+- **What doesn't gate:** no difference fails a test. `test_uv_probes` fails only if an
+  exact probe's mesh doesn't build while its reference does, or an ID-keeping
+  renumbering builds a different complex. `test_uv_determinism` fails only on a crash.
+- **ProbeDiff entries (N1, N2, F3) are measured.** `test_uv_probes` supplies
+  `EvalInput::probe`, and the entry gets an ordinary verdict; a Fail is printed as "over
+  the bound (measured, not gated)". The family tests don't supply it, so they still
+  count these entries as not measured ("measured by test_uv_probes"). The measure is
+  `direct` (after the known undo) for N1 and N2, and `aligned` (after the best rigid fit)
+  for F3. **Result: 204 of 204 within the bound** (six families, every type): N1 and N2
+  are bit-identical to N2-p3, and F3 p3 and p4 equal p1 within 2^-30.
+- **Thread counts (P1):** 647 runs (the default sweep, three types; pack `None`, plain
+  packing on the Pack cases, C4 in Auto mode too), each at 1, 2 and N = 12 threads.
+  **0 differ**, byte for byte over every layout column and the content hash.
+  - "1" runs the unwrap as one pool task (chunked loops serial, ordering and
+    factorization on one worker). "2" sets the band count to 2; the ordering and the
+    factorization use the pool's 12 workers there, as under N, so both of the solver's
+    extremes are compared but not two solver threads.
+- **Compilers:** clang-cl and MSVC (`cl` 14.52), both Release on Windows x64: **0 of 647
+  layout hashes differ.** Linux (gcc, clang, `-march=x86-64-v3`) wasn't run here; its CI
+  job reports against these files without gating.
+- **The probes** (pipeline in Seams mode on every default-sweep point; C4 in Auto mode
+  too; table: runs, bit-identical, then by the worst difference relative to the chart's
+  UV diameter):
+
+  | Probe | Types | Runs | Bit-identical | ≤ 2^-30 | ≤ 2^-20 | ≤ 2^-10 | larger | n/a |
+  |---|---|---|---|---|---|---|---|---|
+  | scale 2^-20, 2^20, 2^7 (each) | D, F | 406 | 406 | | | | | |
+  | translate | D | 119 | 119 | | | | | 87 (not exact) |
+  | rotate (y, z, x) | D, F | 406 | 371 | 25 | 2 | 1 | 7 | |
+  | (−x, −y, z) | D, F | 406 | 345 | 41 | | 3 | 17 | |
+  | mirror (x, z, y) | D, F | 406 | 346 | 44 | 6 | 2 | 8 | |
+  | loop heads | all | 587 | 148 | 386 | 27 | 2 | 24 | |
+  | positions, polygons (IDs kept; each) | all | 587 | 587 (same complex) | | | | | |
+  | IDs renumbered (no claim) | all | 587 | 83 | 296 | 118 | 3 | 87 | |
+  | jitter 2^-20 L (no claim) | D | 200 | 0 | | 149 | 10 | 41 | 13 don't build |
+  | rotation 0.3 rad (no claim) | D | 199 | 24 | 94 | 37 | 3 | 41 | 13 don't build |
+
+  - **Exact, as the plan promised:** power-of-two scales and representable translations
+    are bit-identical everywhere (P1's normalization); renumbering positions or polygons
+    with IDs kept builds the same complex (the builder sorts by ID).
+  - **Rounding:** most axis-map and loop-head differences are below 2^-40 of the
+    diameter (sums in another order), well inside `kProbeTol`.
+  - **No flip** changed under any exact probe, and no exact probe mirrored a chart.
+- **Candidates for the owner** (an exact probe that changed the chart structure, the
+  added seams, a fallback step or the flip count, or moved UVs more than 2^-10 of the
+  diameter):
+  1. **Loop heads (24 runs: D4, C4, Z1, D2, D6, D5, T2):** the feedback splits (and, in
+     C4's Auto mode, the automatic seams) differ when only the loop heads rotate. Chart
+     counts and steps are the same except D6 h=4 double (55 → 36 charts). Likely cause:
+     `plan_split` sums a face's corner positions in corner order (its centroid), and the
+     face graph is built in corner order, so rounding breaks the many exact ties of a
+     grid differently. Not fixed (the one fix attempt went to the cut, below).
+  2. **Axis maps (33 runs: C2, C3, C4, D2, D4, D6, F5, T11, Z1):** the same kind of
+     outcome change (seams or chart counts) under an exact rotation or reflection. Where
+     T(f) changed too, the cause is §5.3's known dependence of T(f) on the projection
+     axis: cocircular planar quads (C2 kind=1's cylinder, 1 → 2
+     charts and step 3 → 1) and non-planar faces (F5's wavy n-gons, up to 2^-6;
+     `docs/debugging.md`). Where it didn't (D2, D4, D6, Z1), the feedback splits differ,
+     as in item 1.
+  3. **T(f) ties with a rounding-level effect (72 runs):** T(f) triangles changed under an
+     axis map, UVs within 2^-20. Benign.
+  4. **IDs renumbered (no claim):** 58 runs change structure or seams, as expected when
+     tie-breaks move; T7 base=0 seed=1 comes out mirrored (its random fronts: the
+     orientation follows the lowest face ID, which the renumbering moves).
+  5. **Jitter and the inexact rotation (no claim):** where the outcome doesn't change, the
+     jitter moves UVs by 2^-21 to 2^-24 of the diameter, about 0.06–0.5 × ε (the probe
+     matrix); cases with exact ties (grids, C4, the D cases) can change their outcome. 13 moved meshes don't build (F2's crossing loops, C5, N3:
+     points leave their planes) and count as not applicable.
+- **One fix attempt (shared code), the cut graph's edge order:** the loop-head probe on C2
+  kind=2 (holed torus) cut a different set of edges with the same chart count, UVs 0.76
+  of the diameter apart. `uv/chart/cut.cc` ordered the chart graph's edges by
+  chart-local UV vertex indices, which `ChartSet` numbers in order of first appearance
+  over the corners (so by the loop heads); the cotree's BFS followed that order. Now the
+  edges are keyed by their ends' persistent-ID ranks. C2 kind=2's loop-head difference
+  fell to 2^-31. Every existing test result is unchanged (below).
+- **Runs:**
+  - Short suite (`-LE long`, -j2): 115 of 115 pass; `test_blend_mesh` skipped.
+  - Full long suite (`-L long -j1`, after the cut fix): 17 of 18 passed on the first run;
+    `test_uv_probes_long` failed its harness check because jittered and rotated meshes
+    (no claim) that don't build were counted as harness failures. Those now count as not
+    applicable, and the rerun of `test_uv_probes`, `test_uv_probes_long` and
+    `test_uv_determinism` passes (311 s for the long one; the numbers above are the
+    same in both runs). `test_uv_expect_unwrap_long` still gives
+    541 pass, 1 known failure, 40 not measured, as in W14 and W17.
+- **Plan deviations:** "2 threads" is two bands for the chunked loops only (above). The
+  plan's "hashes ... which every CI job checks" became per-platform files that report and
+  never gate (the owner's narrowing).
+- **For the owner:**
+  1. **Feedback splits depend on the loop heads** (candidate 1). Recommendation: one
+     follow-up attempt in `uv/chart/feedback.cc`: sum each face's corners from its
+     lowest-ID vertex and add the face graph's edges in edge-row order, then rerun the
+     loop-head probe. Or accept it as a tie effect, since chart counts and steps hold
+     except D6 h=4.
+  2. **T(f) of cocircular or non-planar faces depends on the axes** (candidate 2), so
+     an exact rotation can change the chart outcome (C2 kind=1: 1 → 2 charts).
+     Recommendation: accept and record it as a limit of P1's "same UVs up to the
+     similarity"; a fix would make `triangulate_poly`'s ties break by vertex ID, a
+     change to `topo` outside UV's scope.
+  3. **F3's bound `kProbeTol = 2^-30` is below `float2` resolution** (the review's
+     finding 2). It passes today because F3's results are bit-identical or within
+     2^-47, but any real reordering would fail it. Recommendation: express `ProbeDiff`
+     bounds in float ulps of the chart's largest |u| (the test already prints it), or
+     raise F3's bound to 2^-20.
+  4. **Per-platform hashes:** clang-cl and MSVC agree on all 647. Recommendation: keep
+     both files, rerun `test_uv_determinism --all --record` when an intended change
+     moves the output, and add the Linux files from CI when it next runs.
+  5. **T7 mirrored under renumbered IDs** (no claim): the orientation of a chart whose
+     fronts disagree follows its lowest face ID. Recommendation: accept (it is the
+     designed tie-break).

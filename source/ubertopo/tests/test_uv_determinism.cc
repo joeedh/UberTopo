@@ -437,7 +437,7 @@ int main(int argc, char **argv)
          runs, differ_2, differ_n, worst_rel, refused, secs);
   for (const Other &x : others) {
     printf("platform file %s: %u compared, %u differ, %u not in the file%s\n", x.name, x.compared, x.differ,
-           x.missing, std::string_view(x.name) == me ? " (this platform: changed since the recording)" : "");
+           x.missing, std::string_view(x.name) == me ? " (this platform: a difference is a change since the recording)" : "");
   }
   if (others.size() == 0) {
     printf("no platform files recorded\n");
