@@ -17,8 +17,10 @@
  *    applied similarity");
  *  - mirrored: charts that a fit with a reflection matches much better;
  *  - bit-identical: every corner's s u_probe equals u_ref bit for bit.
- *  - direct_ulps: direct in float ulps of the chart's largest |u| (the
- *    stored UVs are float2, so a reordered sum shows up as a few ulps).
+ *  - direct_ulps, aligned_ulps: the same differences (not divided by D) in
+ *    float ulps of D, ulp(D) = 2^(floor(log2 D) - 23). The stored UVs are
+ *    float2, so a reordered sum shows up as a few ulps; the table's
+ *    ProbeDiff bounds are in these units (expect.h, kProbeUlps; W18b).
  * Structure: chart counts, whether the reference chart -> probe chart map
  * is one to one, and corners in a chart on one side only. Flips: judge
  * triangles whose signed UV area is below -2^-20 D^2 on each side. T(f):
@@ -58,7 +60,7 @@ struct ProbeDiffResult {
   bool same_structure = true;  /* charts one to one, no one-sided corner */
   bool bit_identical = true;   /* every compared corner equal after the undo */
   double direct = 0.0, aligned = 0.0;
-  double direct_ulps = 0.0;
+  double direct_ulps = 0.0, aligned_ulps = 0.0; /* in float ulps of D */
   double worst_angle = 0.0;    /* |rotation| of the fit, radians, of the chart with the largest aligned */
   uint32_t mirrored = 0;
   uint32_t flipped_ref = 0, flipped_probe = 0;
@@ -283,17 +285,14 @@ inline void probe_diff(const ProbeSide &ref, const ProbeSide &probe, std::span<c
       continue;
     }
     const double d = rdiam[int(ch)] > 0.0 ? rdiam[int(ch)] : 1.0;
-    double direct = 0.0, umax = 0.0;
+    double direct = 0.0;
     for (const Pair &p : ps) {
       const double dx = p.ax - p.bx, dy = p.ay - p.by;
       direct = std::max(direct, std::sqrt(dx * dx + dy * dy));
-      umax = std::max({umax, std::fabs(p.bx), std::fabs(p.by)});
     }
+    const double ulp = std::ldexp(1.0, std::ilogb(d) - 23); /* float ulp of D */
     out.direct = std::max(out.direct, direct / d);
-    if (umax > 0.0) {
-      const double ulp = std::ldexp(1.0, std::ilogb(umax) - 23);
-      out.direct_ulps = std::max(out.direct_ulps, direct / ulp);
-    }
+    out.direct_ulps = std::max(out.direct_ulps, direct / ulp);
     double angle = 0.0, angle_m = 0.0;
     const std::span<const Pair> sp(ps.data(), ps.size());
     const double plain = std::min(fit(sp, false, angle), direct);
@@ -301,6 +300,7 @@ inline void probe_diff(const ProbeSide &ref, const ProbeSide &probe, std::span<c
     if (ps.size() >= 3 && plain > 0x1p-10 * d && mirrored < 0.5 * plain) {
       out.mirrored++;
     }
+    out.aligned_ulps = std::max(out.aligned_ulps, plain / ulp);
     if (plain / d >= out.aligned) {
       out.aligned = plain / d;
       out.worst_angle = plain < direct ? std::fabs(angle) : 0.0;

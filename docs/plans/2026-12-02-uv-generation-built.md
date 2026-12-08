@@ -3253,3 +3253,58 @@ Probes and determinism, measure only (the owner's narrowing, 2026-12-06). **Buil
   4. Both hash files are kept; rerun `test_uv_determinism --all --record` after an
      intended output change, and add the Linux files from CI.
   5. T7 mirrored under renumbered IDs: accepted (the designed tie-break).
+
+## W18b
+
+Follow-ups to W18: the owner's decisions 1 and 3 (2026-12-08, "Yes push master and go
+with recommendations"). **Built 2026-12-08 on branch `uv-w18b`.** Plan: the W18b section
+of [2026-12-08-uv-w18-probes.md](2026-12-08-uv-w18-probes.md).
+
+- **Decision 1, the one fix attempt** (`uv/chart/feedback.cc`, `plan_split`): each
+  face's centroid sums its corners in vertex-ID order (lowest first; all of a face's
+  loops, so faces with holes are covered too), and the face graph's edges are added in
+  edge-row order, each edge's ends ordered by face rank.
+- **The loop-head probe, before (W18) → after** (587 runs; bit-identical, then by the
+  worst aligned difference relative to the chart's diameter):
+
+  | | Bit-identical | ≤ 2^-30 | ≤ 2^-20 | ≤ 2^-10 | larger | Candidates |
+  |---|---|---|---|---|---|---|
+  | W18 | 148 | 386 | 27 | 2 | 24 | 24 (D4, C4, Z1, D2, D6, D5, T2) |
+  | W18b | 148 | 387 | 28 | 2 | 22 | 22 (D4, C4, Z1, D2, D6, T2) |
+
+  - D5 is no longer a candidate. The other 22 still split along different edges with
+    the same chart counts and steps, except D6 h=4 double, still 55 → 36 charts.
+  - **Outcome: not fixed. The remaining differences are accepted as a tie effect**, as
+    the owner decided; no second attempt. Likely remaining sources (not verified): the
+    pinch pass walks UV vertices in chart-local order, and the worst-area seed and the
+    overlap faces follow the solver's UVs, which differ by rounding
+    (`docs/debugging.md`).
+  - Other probes moved by one or two runs between buckets (mirror: 6 → 5 at ≤ 2^-20, 8 → 9
+    larger; rotate 0.3 rad: 94 → 93 at ≤ 2^-30; IDs renumbered: 83 → 82 identical, 87 → 88
+    larger), as expected when split tie-breaks change.
+- **Decision 3, `ProbeDiff` bounds in float ulps:**
+  - `uv_probe_diff.h`: `direct_ulps` and the new `aligned_ulps` are in float ulps of the
+    reference chart's UV diameter D, ulp(D) = 2^(floor(log2 D) − 23).
+  - `expect.h`: `kProbeTol` (2^-30, relative) is replaced by `kProbeUlps` = 8. The
+    reasoning sits beside it: one storage rounding of each coordinate of a UV within 4 D
+    of the origin is at most 4 ulp(D) per axis, under 6 ulp(D) in all, plus slack for
+    the rigid fit; about 2^-21 to 2^-20 of D. F3's entry uses it; N1 and N2 stay at 0.
+  - `test_uv_probes` passes the ulp measure to the evaluator. **ProbeDiff: 204 of 204
+    within the bound, every one at 0 ulps.** The probes still never gate.
+  - The per-probe summary keeps its relative buckets; its "worst" column is now in ulps
+    of D.
+- **Output changes:** 2 of 647 layout hashes changed (D2 r=0.01 and D5 kind=1 turns=100,
+  double). `win-clang-cl.txt` is re-recorded. **`win-msvc.txt` is not:** the worktree
+  has no MSVC build dir, so those 2 lines are stale until someone reruns
+  `test_uv_determinism --all --record` in an MSVC Release tree.
+- **Unchanged:** the kUnwrap table (541 pass, 1 known failure, 40 not measured; splits
+  553, could not split 0), C4's chart counts (cube 6, cylinder 2 / 4 / 2, sphere
+  2 / 4 / 4, torus 4 / 3 / 4, terrain 1, massing 11; 60 of 60 checks pass), and thread
+  determinism (647 runs, 0 differ at 1, 2 and 12 threads).
+- **Runs** (clang-cl Release):
+  - short suite (`-LE long`, -j2): 115 of 115 pass (`test_blend_mesh` skipped, no local
+    corpus);
+  - `test_uv_probes_long` (297 s) and `test_uv_determinism_long` (439 s) pass;
+  - UV long tests (`-L long -R "unwrap|fallback|cuts|auto|pack|api"`): 4 of 4 pass
+    (`test_uv_expect_pack_long`, `test_uv_expect_unwrap_long`, `test_uv_fallback_sweep`,
+    `test_uv_api_long`; no long test matches "cuts" or "auto").

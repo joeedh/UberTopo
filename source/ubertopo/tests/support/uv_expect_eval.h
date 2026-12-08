@@ -105,9 +105,10 @@ struct EditMeasure {
 };
 
 /** What a probe run measured (W18, test_uv_probes): ProbeDiff's max
- * |u - u_ref| / D over corners, D the reference chart's UV diameter, after
- * undoing the exact transform and the best 2-D rigid fit per chart. -1: not
- * measured. */
+ * |u - u_ref| over corners in float ulps of D, the reference chart's UV
+ * diameter (W18b; uv_probe_diff.h), after undoing the exact transform (and,
+ * where the entry's UV rotation is free, the best 2-D rigid fit per chart).
+ * -1: not measured. */
 struct ProbeMeasure {
   double diff = -1.0;
 };

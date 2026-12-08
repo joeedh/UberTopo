@@ -36,7 +36,7 @@ const Expect kTable[] = {
     {"F3", kAllPoints, kSingle | kUnwrap, bounded(Q::NonDelaunay, 0), kTheory,
      "Lawson flips on planar faces make every interior edge pass the 3-D test (W5 counts 16 failing edges "
      "before)"},
-    {"F3", pts({3, 4}), kSingle | kUnwrap, probe("F3-p1", kProbeTol), kTheory,
+    {"F3", pts({3, 4}), kSingle | kUnwrap, probe("F3-p1", kProbeUlps), kTheory,
      "the axis permutation is exact and ties break by persistent ID, so these equal p1 up to the "
      "permutation and the rounding of dot products summed in another order"},
 

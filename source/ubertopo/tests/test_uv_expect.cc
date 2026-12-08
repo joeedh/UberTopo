@@ -225,7 +225,7 @@ void test_defaults()
   UT_CHECK(df::kCgIterationsPerSqrtN >= 1 && df::kCgMinIterations >= 1);
   UT_CHECK(df::kRegularizeRetries >= 1 && df::kFlipsPerEdge >= 1);
   UT_CHECK(ex::kExactTol > 0.0 && ex::kExactTol < ex::kExactLoose && ex::kExactLoose < 1.0);
-  UT_CHECK(ex::kProbeTol > 0.0 && ex::kProbeTol < ex::kExactTol);
+  UT_CHECK(ex::kProbeUlps >= 1.0 && ex::kProbeUlps * 0x1p-23 < ex::kExactTol);
   UT_CHECK(ex::kBlenderMargin >= 1.0);
 }
 

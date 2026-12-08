@@ -94,7 +94,7 @@ enum class Quantity : uint8_t {
   PinResidual,   /* max |u - target| over hard pins, UV units */
   NonDelaunay,   /* interior T(f) edges of Ok planar faces that fail the 3-D test after the flip pass */
   Cloned,        /* faces cloned into the overlay (flipped) */
-  ProbeDiff,     /* max |u - u_ref| / diameter against `ref`, after undoing the exact transform */
+  ProbeDiff,     /* max |u - u_ref| in float ulps of the chart diameter against `ref`, after the undo */
   Pages,         /* atlas pages (UDIM tiles) used */
   PaddingViolations,
   Waste,         /* 1 - occupancy, over the pages used */
@@ -176,11 +176,17 @@ inline constexpr double kExactLoose = 0x1p-10;
 /** "No worse than Blender": the bound is Blender's value times this (review
  * finding 10; owner review §15). */
 inline constexpr double kBlenderMargin = 1.25;
-/** §5.3's invariance probes. A power-of-two scale or a representable
+/** §5.3's invariance probes. ProbeDiff bounds are in float ulps of the
+ * reference chart's UV diameter D, ulp(D) = 2^(floor(log2 D) - 23)
+ * (uv_probe_diff.h; the owner's decision, W18b): the UVs are stored as
+ * float2, so a relative bound below float resolution (W18's 2^-30) would fail
+ * on a single rounding flip. A power-of-two scale or a representable
  * translation gives bit-identical UVs (0). Other exact transforms (axis
  * permutations, reordering) change the order of sums, so they get
- * kProbeTol, relative to the chart's diameter. */
-inline constexpr double kProbeTol = 0x1p-30;
+ * kProbeUlps: one storage rounding of each coordinate of a UV within 4 D of
+ * the origin is at most 4 ulp(D) per axis, under 6 ulp(D) in all, plus slack
+ * for the rigid fit. That is about 2^-21 to 2^-20 of D. */
+inline constexpr double kProbeUlps = 8.0;
 
 constexpr Claim exact(double tol = kExactTol)
 {

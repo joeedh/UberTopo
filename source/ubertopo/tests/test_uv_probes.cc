@@ -296,7 +296,7 @@ void probe_entries(bool verbose, EntryTally &t)
   const util::Vector<uvcases::CaseRun> runs = uvcases::enumerate(uvcases::Sweep::Default);
   const Fam fams[] = {Fam::Tutte, Fam::Lscm, Fam::Abf, Fam::Arap, Fam::TutteSd, Fam::Unwrap};
   const uvcases::Coord coords[] = {uvcases::Coord::Double, uvcases::Coord::Float, uvcases::Coord::Lattice};
-  printf("ProbeDiff entries (aligned difference / chart diameter; direct beside it)\n");
+  printf("ProbeDiff entries (float ulps of the chart diameter: direct for N1, N2, aligned for F3)\n");
   for (const uvcases::CaseRun &run : runs) {
     const std::string_view id(run.def->id);
     if (id != "N1" && id != "N2" && id != "F3") {
@@ -371,7 +371,7 @@ void probe_entries(bool verbose, EntryTally &t)
                                      ue::RunReport &rep, const uv::MethodOutput *mo) {
                                    compare(a, r, {}, undo, d);
                                    ue::ProbeMeasure pm;
-                                   pm.diff = use_aligned ? d.aligned : d.direct;
+                                   pm.diff = use_aligned ? d.aligned_ulps : d.direct_ulps;
                                    ue::EvalInput in;
                                    in.k = &k;
                                    in.cs = &r.cs;
@@ -393,11 +393,11 @@ void probe_entries(bool verbose, EntryTally &t)
           t.pass += pass;
           t.over += !pass;
           if (!pass || verbose) {
-            printf("  %s %s [%s] %s vs %s: %s %.3g (bound %.3g); aligned %.3g, direct %.3g (%.3g float ulps), "
+            printf("  %s %s [%s] %s vs %s: %s %.3g ulps (bound %.3g); relative to D: aligned %.3g, direct %.3g, "
                    "bit-identical %s, charts %u/%u%s\n",
                    pass ? "pass" : "OVER THE BOUND (measured, not gated)", uvcases::label(run).c_str(),
                    uvcases::coord_name(coord), fam_name(f), x.e->claim.ref, use_aligned ? "aligned" : "direct",
-                   x.measured, x.bound, d.aligned, d.direct, d.direct_ulps, d.bit_identical ? "yes" : "no",
+                   x.measured, x.bound, d.aligned, d.direct, d.bit_identical ? "yes" : "no",
                    d.charts_ref, d.charts_probe, d.same_structure ? "" : ", structure differs");
           }
         }
@@ -557,13 +557,13 @@ void add(Cell &c, ProbeTally &t, const up::ProbeDiffResult &d, const RunOut &a, 
   t.runs++;
   t.identical += identical;
   if (!identical) {
-    t.tol += v <= expect::kProbeTol;
-    t.small += v > expect::kProbeTol && v <= 0x1p-20;
+    t.tol += v <= 0x1p-30;
+    t.small += v > 0x1p-30 && v <= 0x1p-20;
     t.medium += v > 0x1p-20 && v <= 0x1p-10;
     t.large += v > 0x1p-10;
   }
   t.worst = std::max(t.worst, v);
-  t.worst_ulps = std::max(t.worst_ulps, d.direct_ulps);
+  t.worst_ulps = std::max(t.worst_ulps, claim == Claim::Bits ? d.direct_ulps : d.aligned_ulps);
 }
 
 /* a probe whose mesh builds the reference's complex byte for byte (IDs
@@ -590,7 +590,7 @@ bool candidate(const up::ProbeDiffResult &d, const RunOut &a, const RunOut &b, C
 void print_run(const char *tag, const util::string &lab, uvcases::Coord coord, Fam f, const ProbeDef &p,
                const up::ProbeDiffResult &d, const RunOut &a, const RunOut &b, bool seams)
 {
-  printf("%s %s [%s] %s %s: aligned %.3g, direct %.3g (%.3g ulps, angle %.3g), %s; charts %u -> %u%s; steps", tag,
+  printf("%s %s [%s] %s %s: aligned %.3g, direct %.3g (%.3g ulps of D, angle %.3g), %s; charts %u -> %u%s; steps", tag,
          lab.c_str(), uvcases::coord_name(coord), fam_name(f), p.name, d.aligned, d.direct, d.direct_ulps, d.worst_angle,
          d.bit_identical ? "bit-identical" : "differs", d.charts_ref, d.charts_probe,
          d.same_structure ? "" : " (structure differs)");
@@ -779,8 +779,8 @@ int main(int argc, char **argv)
     }
     printf("\n");
   }
-  printf("\nper probe: runs; bit-identical (of which the same complex, not unwrapped); else <= 2^-30 (kProbeTol), "
-         "<= 2^-20, <= 2^-10, larger; candidates; not applicable; worst, and worst direct in float ulps\n");
+  printf("\nper probe: runs; bit-identical (of which the same complex, not unwrapped); else <= 2^-30, "
+         "<= 2^-20, <= 2^-10, larger; candidates; not applicable; worst, and worst in float ulps of the chart diameter\n");
   for (int pi = 0; pi < kNumProbes; pi++) {
     const ProbeTally &t = pt[pi];
     printf("  %-10s %5u runs; %5u identical (%u); %4u, %4u, %4u, %4u; %3u candidates; %3u n/a; worst %s, %.3g ulps\n",

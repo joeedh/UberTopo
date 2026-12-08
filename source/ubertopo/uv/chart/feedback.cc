@@ -3,6 +3,7 @@
 #include "ubertopo/uv/chart/feedback.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "ubertopo/uv/chart/cut.h"
@@ -89,13 +90,27 @@ bool plan_split(const topo::ComplexBase &k, const LayoutView &view, std::span<co
     rep.fail = "one face";
     return false;
   }
-  /* the face graph across chart edges, weighted by centroid distance */
+  /* the face graph across chart edges, weighted by centroid distance.
+   * Both are built independently of the loop heads (W18b): the corners are
+   * summed in order of their vertices' persistent IDs (lowest first), not
+   * in corner order, and the edges are added in edge-row order (rows are
+   * ordered by vertex IDs), not in coedge order. Otherwise rounding breaks a
+   * grid's exact distance ties by the loop heads. */
   util::Vector<double3> cen;
   cen.resize(int(nf));
+  util::Vector<uint32_t> order;
   for (uint32_t s = 0; s < nf; s++) {
     double3 p(0.0, 0.0, 0.0);
     const uint32_t i0 = cs.face_corner_off[int(v.face_begin + s)], i1 = cs.face_corner_off[int(v.face_begin + s) + 1];
+    order.clear();
     for (uint32_t i = i0; i < i1; i++) {
+      order.append(i);
+    }
+    std::sort(order.data(), order.data() + order.size(), [&](uint32_t x, uint32_t y) {
+      const auto ix = cs.uv_id[int(cs.corner_uv[int(x)])], iy = cs.uv_id[int(cs.corner_uv[int(y)])];
+      return ix != iy ? ix < iy : x < y;
+    });
+    for (const uint32_t i : order) {
       const double3 &q = cs.uv_pos[int(cs.corner_uv[int(i)])];
       p = double3(p[0] + q[0], p[1] + q[1], p[2] + q[2]);
     }
@@ -113,19 +128,28 @@ bool plan_split(const topo::ComplexBase &k, const LayoutView &view, std::span<co
       rank);
   const std::span<const uint32_t> rk(rank.data(), rank.size());
   auto slot_of = [&](uint32_t f) { return cs.slot_of_face[int(f)] - v.face_begin; };
-  graph::Graph g;
-  g.reset(nf);
+  /* (edge row, coedge) of each chart edge, once per radial pair */
+  util::Vector<std::array<uint32_t, 2>> chart_edges;
   for (uint32_t i = v.corner_begin; i < v.corner_end; i++) {
     const uint32_t co = cs.corner_coedge[int(i)];
     const CoedgeRef p = k.radial_next(CoedgeRef(co));
     if (p.i < co || !is_chart_edge(k, view, added, cs, co)) {
       continue;
     }
-    const uint32_t a = slot_of(k.face_of(CoedgeRef(co)).i), b = slot_of(k.face_of(p).i);
+    chart_edges.append({k.edge_of(CoedgeRef(co)).i, co});
+  }
+  std::sort(chart_edges.data(), chart_edges.data() + chart_edges.size());
+  graph::Graph g;
+  g.reset(nf);
+  for (const auto &[e, co] : chart_edges) {
+    uint32_t a = slot_of(k.face_of(CoedgeRef(co)).i), b = slot_of(k.face_of(k.radial_next(CoedgeRef(co))).i);
+    if (rank[int(b)] < rank[int(a)]) {
+      std::swap(a, b);
+    }
     const double3 &x = cen[int(a)], &y = cen[int(b)];
     const double w = std::sqrt((x[0] - y[0]) * (x[0] - y[0]) + (x[1] - y[1]) * (x[1] - y[1]) +
                                (x[2] - y[2]) * (x[2] - y[2]));
-    g.add(a, b, w, k.edge_of(CoedgeRef(co)).i);
+    g.add(a, b, w, e);
   }
   g.finish();
 

@@ -2209,3 +2209,23 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Technique:** an axis map is exact, but T(f) of cocircular faces is not invariant
   under it, so a different chart outcome there is a tessellation tie, not rounding.
   Reported to the owner (W18's built log), not fixed.
+
+## Feedback splits still follow the loop heads after W18b (accepted as a tie effect)
+- **Symptom:** `test_uv_probes_long`, the loop-head probe: 22 runs (T2, D2, D4, D6, C4,
+  Z1) keep their chart counts and steps but split along different edges ("E" in the
+  matrix, UVs 0.5–1 of the chart's diameter apart); D6 h=4 double goes from 55 to 36
+  charts.
+- **What W18b ruled out:** `plan_split` now sums each face's corners in vertex-ID order
+  and adds the face graph's edges in edge-row order, so its centroids, weights and
+  adjacency no longer depend on the loop heads. That removed 2 of W18's 24 runs (D5),
+  not the rest.
+- **Likely remaining sources (not verified, not fixed; the owner allowed one attempt):**
+  - the pinch pass in `plan_split` walks the chart's UV vertices in chart-local order
+    (first appearance over the corners, so by the loop heads) and relabels faces as it
+    goes, so the walk order can change the result;
+  - the worst-area seed and the overlap faces come from the solver's UVs and metrics,
+    which differ by rounding under the loop heads, and a grid has many exact ties for
+    the worst score.
+- **Technique:** to find which, rerun one case (`test_uv_probes --all --case D4 -v`)
+  with the split's seeds and labels printed on both sides; the first differing stage
+  is the source.
