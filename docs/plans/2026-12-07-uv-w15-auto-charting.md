@@ -5,7 +5,8 @@
   2026-12-06)". Implements [the UV plan](2026-12-02-uv-generation.md) §4.4 "Automatic
   charting" on top of W14's seam pipeline
   ([2026-12-07-uv-w14-cuts-feedback.md](2026-12-07-uv-w14-cuts-feedback.md)).
-- **Status:** v2, revised after its fresh-context review ("Review" below).
+- **Status:** v2, revised after its fresh-context review ("Review" below); **built**
+  2026-12-07 (built log, W15). C4: the cylinder and torus counts are recorded, as predicted.
 
 ## Owner direction that binds W15
 

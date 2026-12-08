@@ -2712,3 +2712,98 @@ Cuts, feedback and the seam pipeline, under §4's scope limits (2026-12-06). **B
   `ChainOptions::feedback` are empty for every existing caller, and acceptance and the
   stages are untouched. The short tests pass (106 of 106, `test_blend_mesh` skipped);
   the existing long UV tests weren't rerun. `test_uv_expect_unwrap_long` passes (62 s).
+
+## W15
+
+Automatic charting, under §4's scope limits (2026-12-06). **Built 2026-12-07 on branch
+`uv-w15`.** Plan: [2026-12-07-uv-w15-auto-charting.md](2026-12-07-uv-w15-auto-charting.md)
+(v2, after its fresh-context review).
+
+- **Code (all in `ubertopo_uv`):**
+  - `uv/chart/auto.h`, `.cc`: `auto_chart` (farthest-point seeds, growth by priority,
+    two Lloyd passes) and `chart_is_coplanar` (exact `orient3d` in C).
+  - `uv/param/defaults.h`: `kChartMaxAngle` (75°), `kChartMaxCost` (1),
+    `kChartCompactWeight` and `kChartBoundaryWeight` (0.5), `kChartLloydPasses` (2), fixed
+    before C4 was run.
+  - `uv/param/chain.h`, `.cc`: `PlaneMethod` and `ChainOptions::planar` (the planar fast
+    path at step 1, merged with the requested method's output into one step-1 output).
+  - `uv/chart/chart_set.h`, `.cc`: `ChartOptions::ignore_layout_seams`.
+  - `uv/seam_pipeline.h`, `.cc`: `SeamOptions::initial_seams`, `ignore_layout_seams`,
+    `planar_fast_path`; `SeamResult::auto_edges`, `piece_of_face`; `SeamReport::charted`
+    (charts after charting and cuts), `planar`, `feedback_late`; `ChartingMode`,
+    `AutoOptions`, `unwrap_auto`.
+  - Tests: `test_uv_auto` (small meshes, well under a second), `test_uv_expect_auto` (C4,
+    18 runs in 0.1 s, short). `support/uv_seam_report.h` holds the `RunReport` of a
+    pipeline result, now shared with `test_uv_expect_unwrap` and uvlab.
+  - uvlab: pseudo-methods `auto` and `unwrap` (`uvlab/pipeline.cc`) that run the
+    pipeline and render its final set with the charts spread apart.
+- **What the code settled:**
+  - Every new option is off by default, so W13's chain and W14's pipeline are unchanged
+    (tested: `unwrap_auto` in Seams mode equals `unwrap_seams` bit for bit).
+  - Each automatic chart is a root of W14's pipeline (the root set is built with the
+    auto seams), so cuts, feedback rounds and fallback stay per chart.
+  - Every face joins within 75° of its chart's proxy at the time it joins (tested on a
+    cylinder: worst 56.3°). The proxy moves afterwards; feedback would catch a chart then
+    over the bound (none on C4).
+  - Pinned charts don't take the planar fast path (the projection ignores pins; tested).
+  - Rank-by-ID isn't separately tested: the builder fills rows in ID order, so a fresh
+    complex can't have rows and IDs disagree (the review's finding). Two runs give the
+    same partition and UVs byte for byte (tested).
+- **C4 results (recorded, not tuned).** 18 runs, 54 entry checks pass, 6 recorded, no
+  floor failure.
+
+  | C4 entry (kAutoChart) | Outcome |
+  |---|---|
+  | p0 cube: charts ≤ 6, `Exact` | pass (6 planar charts, each by the planar fast path) |
+  | p1 capped cylinder: charts ≤ 4 | **recorded** in all three types: 7 (double), 6 (float, Lattice) |
+  | p2 sphere: charts ≤ 8 | pass (7, 6, 7) |
+  | p3 torus: charts ≤ 8 | **recorded** in all three types: 20 (double), 18 (float, Lattice) |
+  | p4 terrain: charts ≤ 2 | pass (1) |
+  | p5 massing: charts ≤ 11, `Exact` | pass (11 planar charts) |
+  | every point: angle p95 ≤ 2.0 | pass (worst chart's p95: 0.157, sphere in double) |
+  | every point: Flipped 0 | pass |
+
+- **Chart counts per mesh** (automatic charts = after cuts = final; double / float /
+  Lattice):
+
+  | Mesh | Faces | Charts | Coplanar | Notes |
+  |---|---|---|---|---|
+  | cube (3×3×3 voxels) | 54 | 6 / 6 / 6 | 6 | one per side |
+  | capped cylinder (16 segments) | 64 | 7 / 6 / 6 | 2 | two caps, 4–5 side strips |
+  | sphere (8 × 16) | 128 | 7 / 6 / 7 | 0 | |
+  | torus (24 × 12) | 288 | 20 / 18 / 18 | 0 | includes a few one- or two-face charts |
+  | terrain (16 × 16, triangles) | 512 | 1 / 1 / 1 | 0 | |
+  | massing model | 46 | 11 / 11 / 11 | 11 | equals K5's seams |
+
+  - No chart was cut or split, every chart was accepted at step 1 (ABF++ or the planar
+    fast path), and no chart went through "feedback before step 4": C4's results don't
+    depend on W14's pending decision 1.
+  - Counts differ between coordinate types on the symmetric meshes (cylinder, sphere,
+    torus): their costs tie exactly in double, and float or Lattice rounding of the
+    positions breaks the ties differently (`docs/debugging.md`).
+- **Why the two counts fail (predicted in the plan, so no fix attempt was spent):**
+  one proxy normal per chart (the §4.4 rule, as xatlas does it) gives a cone of about
+  56–64° for a face joined by one edge. A cylinder's side needs at least 3 such charts
+  (4–5 here), and a torus's normals turn both ways. Meeting 4 and 8 would need cone
+  proxies (D-charts) or a merge pass: a method change, not a tuning.
+- **For the owner:**
+  1. Review the counts on uvlab's renders:
+     `ut_uvlab --cases=C4 --methods=auto,abf --coords=double --out=<dir>`, then open
+     `<dir>/index.html`; each `auto` run's charts view shows the charts spread apart in
+     their colours. Add `unwrap` to compare W14's seam pipeline.
+  2. C4 p1 (cylinder ≤ 4) and p3 (torus ≤ 8): accept the measured counts (recommended:
+     raise the entries to the counts above, or to 8 and 20, since the charts are within
+     the bound and every one is accepted at step 1), or ask for a merge pass / cone
+     proxies as new work.
+  3. The torus's few one- and two-face charts come from leftover seeding after Lloyd's
+     regrowth. A merge pass would also absorb them; not done (not in §4.4).
+  4. `Charts` for `kAutoChart` now reads "charts after charting and cuts" (round 0's
+     count after its cut passes, as `expect.h` defines it); `kUnwrap` keeps W14's final
+     count. On C4 both are equal.
+  5. Auto mode over a layout that already has seams: `write_added_seams` adds the auto
+     seams but leaves the old ones, so rebuilding from the layout differs. Clearing them
+     is W17's (noted for W17).
+- **Existing results:** unchanged by construction: the new options default off and
+  the existing callers don't set them; `kMaxAttempts` and acceptance are untouched. The
+  short tests were rerun; the long UV tests weren't (nothing they run takes the new
+  paths).

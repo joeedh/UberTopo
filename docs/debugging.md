@@ -2123,3 +2123,13 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   own. This predates W14; the pipeline adds little on top.
 - **Fix / technique:** none in W14. The full sweep runs under the `long` label; the short
   test runs a list of small cases (`kShortCases`).
+
+## Automatic charting gives different chart counts in double, float and Lattice
+
+- **Symptom:** `test_uv_expect_auto` reports 7 charts for C4's cylinder in double and 6
+  in float and Lattice (the sphere and torus differ likewise).
+- **Cause:** on a symmetric mesh many growth costs tie exactly in double. Ties break by
+  persistent-ID rank, but in float or Lattice the positions round differently, so costs
+  that tied now differ in the last bits and the heap takes faces in another order.
+- **Fix / technique:** none needed: each run is deterministic for its coordinate type.
+  Compare counts per type, not across types; `test_uv_expect_auto` prints each.
