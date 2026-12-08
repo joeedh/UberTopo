@@ -5,7 +5,7 @@
   limits (owner, 2026-12-06)". Builds on W15's automatic charting
   ([2026-12-07-uv-w15-auto-charting.md](2026-12-07-uv-w15-auto-charting.md)) and W14's
   seam pipeline.
-- **Status:** v1, draft for its fresh-context review.
+- **Status:** v2, revised after its fresh-context review ("Review" below).
 
 ## The owner's decision (2026-12-07), verbatim
 
@@ -73,7 +73,16 @@ it:
 - No cheaper developability proxy first: the real solve is the only test (correctness
   over speed); the budgets below bound the cost.
 - If the requested method doesn't read the seam chart set, the pass does nothing and says
-  so in its report.
+  so in its report (deliberate: the pipeline would still run `PlaneMethod` on coplanar
+  charts, but a pass that merges only planar charts isn't worth a second code path).
+- **Pins:** a chart with a pinned UV vertex takes no part. Its pins were set for its own
+  island, and acceptance measures `Normalized`, so it wouldn't notice a merged chart that
+  meets two islands' pins badly.
+- **Where the inputs come from:** one chart set over the scope with the auto seams, built
+  once before the pass, gives each chart its coplanar flag (`chart_is_coplanar`), its class
+  (a chart that is already not a disk takes no part: the pipeline cuts it; counted), its
+  pins, and the shared edges between charts. Each accepted union's build gives the merged
+  chart's coplanar flag.
 
 ### Merge order
 
@@ -86,8 +95,12 @@ it:
   pushed again), though a later neighbour can still absorb it.
 - A pair that was rejected is not retried until one of the two charts changes (each side
   of the pair keeps the two charts' versions at rejection).
-- Chart ids are W15's (numbered by seed rank, which is by persistent ID), so every tie is
-  by persistent ID. Sequential and deterministic.
+- Chart ids are W15's: base chart by base chart (base charts by their smallest face row),
+  then by seed rank (persistent ID). On a freshly built complex rows follow IDs, so ties
+  are by persistent ID there; in general they are by W15's chart order. Sequential and
+  deterministic.
+- Shared boundary lengths are summed in ascending edge row, so equal sums tie the same way
+  on every run.
 - Merges never cross a base chart (adjacency is over the base set's chart edges), so
   SeamsThenAuto keeps every marked seam.
 - After the pass the surviving charts are renumbered in order of id; `chart_of_face`,
@@ -96,14 +109,18 @@ it:
 
 ### Cost bound
 
-- Attempts (candidate builds) ≤ `kChartMergeAttemptsPerChart` (8) × the charts before
-  merging.
-- Faces solved (summed over candidate solves) ≤ `kChartMergeFaceBudget` (64) × the faces
-  in scope.
-- When either runs out the pass stops; the charts as merged so far are kept; the report
-  says which budget ran out. Each attempt costs one chart-set build over the union (some of
-  its per-row arrays are sized by the complex's capacity: O(F) per attempt, noted for
-  large meshes) and at most one solve of the union.
+- An attempt is one candidate build (a class, fold or acceptance rejection all count).
+  Its work is counted as R + n, where R = the complex's face, edge and coedge capacities
+  summed (`build_chart_set`, the flip overlay and `measure` size arrays by capacity, so an
+  attempt touches O(R) rows whatever the union's size) and n = the union's faces when it is
+  solved.
+- Attempts ≤ `kChartMergeAttemptsPerChart` (8) × the charts before merging.
+- Work ≤ max(`kChartMergeWorkPerRow` (64) × R, `kChartMergeMinWork` (2²⁶)). So the pass
+  costs at most about 64 full-mesh passes on a large mesh, and never binds on small ones
+  (C4's torus: 160 attempts × about 3,000 rows ≪ 2²⁶).
+- Both are checked before an attempt (an attempt that would pass either isn't made), so
+  neither overshoots. When one runs out the pass stops; the charts merged so far are kept;
+  the report says which budget ran out.
 - Both numbers are budgets, fixed here before C4 is run; whether they bind is reported.
 
 ### Where it runs, and why feedback can't undo a merge in a loop
@@ -126,10 +143,12 @@ it:
   its longest-boundary neighbour whose union passes. A tiny chart no neighbour can take
   stays and is counted in the report (`left_small`: charts of at most 2 faces after the
   pass).
+- A planar cap that joins a curved chart loses the planar fast path (ABF++, not exact).
+  No C4 entry asks for `Exact` on the cylinder; the built log notes the trade.
 
 ### Options and defaults
 
-- `MergeOptions { bool enabled = true; int attempts_per_chart; int face_budget; }` in
+- `MergeOptions { bool enabled = true; int attempts_per_chart; ... }` in
   `AutoOptions::merge`; on by default in `unwrap_auto`. `enabled = false` gives W15's
   result bit for bit (tested).
 - Seams mode doesn't chart, so it doesn't merge.
@@ -144,7 +163,10 @@ it:
 
 - `uv/chart/merge.h`, `.cc` (new): `merge_charts<C>`.
 - `uv/chart/auto.h`: `MergeOptions`, `MergeReport`; `AutoChartReport::merge`.
-- `uv/param/defaults.h`: `kChartMergeAttemptsPerChart`, `kChartMergeFaceBudget`.
+- `uv/param/defaults.h`: `kChartMergeAttemptsPerChart`, `kChartMergeWorkPerRow`,
+  `kChartMergeMinWork`.
+- `uv/chart/auto.h`'s header comment: the join-angle guarantee (`worst_join_dot`) is the
+  growth phase's; merging can put faces farther from a chart's proxy.
 - `uv/param/chain.h`, `.cc`: `run_chain_step` (the chain's per-step run with stub
   acceptance and the overlap re-run, made public so the merge test judges a chart as
   step 1 does).
@@ -162,24 +184,30 @@ it:
 struct MergeOptions {
   bool enabled = true;
   int attempts_per_chart = defaults::kChartMergeAttemptsPerChart; // 8
-  int face_budget = defaults::kChartMergeFaceBudget;               // 64 x scope faces
+  double work_per_row = defaults::kChartMergeWorkPerRow;          // 64
+  double min_work = defaults::kChartMergeMinWork;                 // 2^26
 };
 struct MergeReport {
   uint32_t before = 0, after = 0;  // charts
   uint32_t attempts = 0, merges = 0;
-  uint32_t rejected_class = 0, rejected_fold = 0, rejected_accept = 0;
-  uint64_t faces_solved = 0;
-  uint8_t out_of_attempts = 0, out_of_faces = 0, skipped = 0; // skipped: the method can't run
+  uint32_t excluded = 0;           // charts that take no part: pinned, or not a disk before merging
+  uint32_t rejected_build = 0;     // the union isn't one chart
+  uint32_t rejected_class = 0, rejected_fold = 0;
+  uint32_t rejected_status = 0;    // the method refused or failed it before acceptance
+  uint32_t rejected_accept[8] = {}; // by AcceptCode
+  uint64_t faces_solved = 0, work = 0, budget = 0;
+  uint8_t out_of_attempts = 0, out_of_work = 0, skipped = 0; // skipped: the method can't run
   uint32_t left_small = 0;         // charts of <= 2 faces after the pass
 };
 // AutoChartReport: MergeReport merge;
 
 // chart/merge.h
-template <C>
+template <geom::CoordType C>
 void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo::TessCache<C> &cache,
                   const LayoutView &view, const ChartOptions &base_options, const ChartSet &base,
                   std::span<const uint32_t> faces, const ChainOptions &chain, const MergeOptions &opt,
                   util::Vector<uint8_t> &seams, AutoChartReport &rep);
+// plus extern template declarations and instantiations for double, float, Lattice
 ```
 
 ## Tests
@@ -192,8 +220,13 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
     exactly one edge-connected chart;
   - `enabled = false` equals W15's result bit for bit (partition and UVs);
   - budget: `attempts_per_chart = 0` makes no attempt and leaves the partition unchanged;
+  - pinned: a chart with a pin takes no part (counted in `excluded`);
+  - the open cylinder of W15's test: its expected outcome is stated (the strips merge; a
+    full tube, if ABF++ accepts it, is one chart: the test checks what is measured against
+    the rule, not a count);
   - determinism: two runs byte-identical;
-  - SeamsThenAuto with a marked seam: no merge crosses it;
+  - SeamsThenAuto with a marked seam: no merge crosses it (true by construction, since
+    merges stay inside a base chart; kept as a regression check);
   - the pipeline's guarantees on each: UVs finite, `inconsistent` = 0, `uncovered` = 0.
 - `test_uv_expect_auto`: C4 in double, float and Lattice; prints charts before and after
   merging, attempts, merges, rejections, faces solved, budget use, and pieces past step 1.
@@ -216,3 +249,37 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
   stricter merge bound is a decision for the owner, not a tuning here.
 - A cylinder's side can merge into a full tube (an annulus, `DiskWithHoles`) if ABF++
   lays it out within the bound; that is valid by the pipeline's own rules.
+
+## Review
+
+Fresh-context review, 2026-12-07 (agent given this file, phase-3 W13–W15, W15's plan and
+built log, the code and tests). It confirmed: the union-only build gives the same chart as
+the full build (centre, scale, UV order, orientation, pins, the per-face flip pass,
+per-chart normalization; the overlap truncation flag is covered by `run_step`'s re-run, so
+exposing it is right); cuts can't touch a merged Disk or DiskWithHoles and step 1 accepts
+it, so feedback doesn't reach it; the pass terminates (about 2 × charts pops); the
+rejected-pair versions work; the cube and massing stay at 6 and 11 with `Exact`; the
+existing tests are unaffected. Prospects: cylinder ≤ 4 likely; torus ≤ 8 plausible, not
+assured. Findings and what changed:
+
+- **Must-fix:**
+  - The budgets didn't bound cost on large meshes: each attempt's build, flip overlay and
+    `measure` size arrays by the complex's capacity, so attempts × charts grows as F².
+    Changed: attempts are charged R + n work units and the pass stops at max(64 R, 2²⁶)
+    work, so it costs at most about 64 full-mesh passes; the attempt cap stays.
+- **Should-fix:**
+  - Pinned charts take no part (their pins were set per island; `Normalized` acceptance
+    wouldn't notice). Tested.
+  - W15's join-angle guarantee is now stated as the growth phase's; `test_cylinder` states
+    its expected outcome with merging.
+  - Rejections are reported by `AcceptCode`, plus `rejected_build`, `rejected_status` and
+    `excluded` (pinned or already not a disk).
+  - Where each chart's coplanar flag, class, pins and neighbours come from: one build over
+    the scope with the auto seams before the pass; each accepted union updates its flag.
+  - Budget semantics: checked before each attempt, so neither overshoots; faces in scope
+    replaced by capacity rows; every candidate build counts as an attempt.
+- **Nits (all taken):** the tie wording (W15's chart order: persistent ID on a fresh
+  complex); boundary lengths summed in ascending edge row; `template <geom::CoordType C>`
+  and the extern/instantiation macros; "the pass does nothing if the method can't run" is
+  deliberate; the SeamsThenAuto test holds by construction (kept as a regression check); a
+  cap that joins a curved chart loses the planar fast path (noted for the built log).
