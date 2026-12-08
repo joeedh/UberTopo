@@ -3,15 +3,8 @@
  * and the floor on every case point of the sweep, in double, float and
  * Lattice. Each point runs uv::unwrap_seams with the default chain (ABF++
  * requested) and is evaluated on the pipeline's final chart set, with a
- * RunReport built from its report:
- *  - refusals: PinsCoincide / PinsUnmet from each piece's last attempt (the
- *    exclusions and forced seams are read from the final set itself);
- *  - charts: the final set's charts;
- *  - pieces: the most final charts of any one input chart (a piece laid out
- *    face by face counts each face); cuts: cuts plus splits;
- *  - fallback_step: the highest step any piece ended on;
- *  - NonDelaunay and Cloned: round 0's flip pass; within_budget: every
- *    attempt's.
+ * RunReport built from its report (support/uv_seam_report.h; charts: the
+ * final set's).
  * A failing entry is an error unless it is a known failure below, with its
  * cause (W10b's mechanism). It also prints the totals the built log records:
  * pieces per final step, roots cut, splits, exhausted pieces.
@@ -35,6 +28,7 @@
 
 #include "support/uv_family_test.h"
 #include "support/uv_mesh.h"
+#include "support/uv_seam_report.h"
 #include "ubertopo/topo/schema.h"
 #include "ubertopo/uv/seam_pipeline.h"
 
@@ -86,45 +80,6 @@ struct Tally {
   double secs = 0.0;
 };
 
-void report_of(const uv::SeamResult &r, ue::RunReport &out)
-{
-  out = ue::RunReport();
-  out.charts = int32_t(r.charts.chart_count());
-  if (r.flips.ran) {
-    out.nondelaunay = r.flips.nondelaunay;
-    out.cloned = r.flips.cloned;
-  }
-  int32_t pieces = 0, step = 0;
-  for (const uv::SeamRoot &x : r.report.root) {
-    pieces = std::max(pieces, int32_t(x.pieces));
-    step = std::max(step, int32_t(x.step));
-  }
-  out.pieces = pieces;
-  out.cuts = int32_t(r.report.cuts + r.report.splits);
-  out.fallback_step = step;
-  for (const uv::SeamPiece &p : r.report.piece) {
-    for (int i = 0; i < p.chain.attempts; i++) {
-      out.within_budget = out.within_budget && p.chain.attempt[size_t(i)].within_budget;
-    }
-    const uv::ChainAttempt *last = p.chain.last();
-    if (!last) {
-      continue;
-    }
-    const struct {
-      uv::ParamCode p;
-      expect::Code e;
-    } map[] = {{uv::ParamCode::PinsCoincide, expect::Code::PinsCoincide},
-               {uv::ParamCode::PinsUnmet, expect::Code::PinsUnmet}};
-    for (const auto &m : map) {
-      if (last->codes & uv::param_code_bit(m.p)) {
-        ue::Refusal f;
-        f.code = m.e;
-        out.refusals.append(f);
-      }
-    }
-  }
-}
-
 template <geom::CoordType C>
 bool run_point(const uvcases::CaseRun &run, uvcases::Coord coord, ue::EvalResult &er, uv::SeamResult &r,
                uint32_t under)
@@ -151,7 +106,7 @@ bool run_point(const uvcases::CaseRun &run, uvcases::Coord coord, ue::EvalResult
   util::Vector<const expect::Expect *> entries;
   ue::entries_for(run, expect::kUnwrap, entries, uvcases::coord_bit(coord));
   ue::RunReport rep;
-  report_of(r, rep);
+  ue::seam_run_report(r, rep);
   ue::EvalInput in;
   in.k = &k;
   in.cs = &r.charts;
