@@ -160,7 +160,7 @@ bool find_first(const PageBits &page, const Mask &m, int32_t border, int32_t max
     return false;
   }
   const int32_t wr = m.y0 + m.widest_row; /* the widest run's row, before moving */
-  int32_t Y = ylo;
+  int32_t Y = ylo, hot = 0;
   while (Y <= yhi) {
     const int32_t wy = wr + Y;
     if (page.blockmax[wy >> 6] < m.widest) {
@@ -174,13 +174,19 @@ bool find_first(const PageBits &page, const Mask &m, int32_t border, int32_t max
     int32_t X = xlo;
     while (X <= xhi) {
       bool hit = false;
-      for (int32_t r = 0; r < h && !hit; r++) {
+      /* the row that collided last first (the order doesn't change the answer, only the time) */
+      for (int32_t i = -1; i < h && !hit; i++) {
+        const int32_t r = i < 0 ? hot : i;
+        if (i == hot) {
+          continue;
+        }
         const int32_t y = m.y0 + r + Y;
         for (const Run &x : m.row(r)) {
           const int32_t c = page.first_set(y, x.x0 + X, x.x1 + X);
           if (c >= 0) {
             X = std::max(X + 1, page.next_clear(y, c) - x.x0);
             hit = true;
+            hot = r;
             break;
           }
         }

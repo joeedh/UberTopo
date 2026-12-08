@@ -33,8 +33,8 @@ const Expect kTable[] = {
 
     /* ---- K4: 64 charts of 2 m x 2 m that overflow a page at a fixed density ---- */
     {"K4", kAllPoints, kPack, bounded(Q::Pages, 16), kJudgement,
-     "four charts a page, spilling to UDIM 1002 and on; this needs the case's density lowered from 1024 to "
-     "1000 texels a metre, since four 2048-texel charts fill a 4096 page with no room for padding (§15)"},
+     "four charts a page, spilling to UDIM 1002 and on; the case's density is 1000 texels a metre (was 1024, "
+     "at which four 2048-texel charts fill a 4096 page with no room for padding; §15, W16)"},
     {"K4", kAllPoints, kPack, bounded(Q::PaddingViolations, 0), kTheory, "padding violations must be zero (§4.7)"},
 
     /* ---- K5: a lightmap of res^2 texels with pad texels of padding:

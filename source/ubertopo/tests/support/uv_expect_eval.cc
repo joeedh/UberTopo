@@ -74,7 +74,7 @@ struct Ctx {
   {
     uv::MetricOptions opt;
     opt.norm = n;
-    opt.overlap.between_charts = false; /* before packing: charts sit in their own frames */
+    opt.overlap.between_charts = in.pack != nullptr; /* before packing, charts sit in their own frames */
     uv::measure(*in.k, *in.cs, in.uv, opt, rep);
   }
 };
@@ -287,7 +287,12 @@ void eval_bounded(Ctx &cx, const expect::Claim &c, EntryResult &r)
       v = n;
       break;
     }
-    case Quantity::NotInjective: v = double(lm.charts - lm.charts_injective); break;
+    case Quantity::NotInjective:
+      v = double(lm.charts - lm.charts_injective);
+      if (cx.in.pack) {
+        v += double(lm.pairs_cross + lm.pairs_touch + lm.pairs_contain);
+      }
+      break;
     case Quantity::SelfOverlaps: v = double(lm.self_cross + lm.self_touch); break;
     case Quantity::Mirrored: v = lm.charts_mirrored; break;
     case Quantity::Charts: v = rep && rep->charts >= 0 ? rep->charts : cs.chart_count(); break;
@@ -324,11 +329,29 @@ void eval_bounded(Ctx &cx, const expect::Claim &c, EntryResult &r)
       measured = rep && rep->cloned >= 0;
       v = measured ? double(rep->cloned) : 0.0;
       break;
-    default: measured = false; break; /* packing (W16) and probes (W18) */
+    case Quantity::Pages:
+    case Quantity::PaddingViolations:
+    case Quantity::MixedPages:
+    case Quantity::PinnedRescaled:
+    case Quantity::Waste:
+    case Quantity::TexelQuant: {
+      const PackMeasure *pm = cx.in.pack;
+      v = !pm                                      ? -1.0 :
+          c.q == Quantity::Pages                   ? pm->pages :
+          c.q == Quantity::PaddingViolations       ? pm->padding_violations :
+          c.q == Quantity::MixedPages              ? pm->mixed_pages :
+          c.q == Quantity::PinnedRescaled          ? pm->pinned_rescaled :
+          c.q == Quantity::Waste                   ? pm->waste :
+                                                     pm->texel_quant;
+      measured = v >= 0.0;
+      break;
+    }
+    default: measured = false; break; /* probes (W18) */
   }
   if (!measured) {
     r.verdict = Verdict::NotMeasured;
     r.msg = c.q == Quantity::NonDelaunay || c.q == Quantity::Cloned ? "the run reported no flip pass" :
+            c.q >= Quantity::Pages                                   ? "the run wasn't packed" :
                                                                      "measured by a later work item";
     return;
   }

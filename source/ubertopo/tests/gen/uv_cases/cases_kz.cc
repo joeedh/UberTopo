@@ -81,7 +81,8 @@ void gen_k3(const Point &, uint64_t, CaseOut &o)
  * 64 separate 2 m x 2 m charts (2 x 2 quads each). At `density` texels a
  * metre a chart is (2 density)^2 texels, so a page of `page`^2 texels holds
  * (page / (2 density))^2 of them: 4 at the defaults, so the rest spill to
- * UDIM 1002 and on. */
+ * UDIM 1002 and on. The density is 1000, not 1024, so that two 2000-texel
+ * charts and the padding between them fit a 4096 row (plan §15, item 14). */
 void gen_k4(const Point &pt, uint64_t, CaseOut &o)
 {
   const uint32_t charts = uint32_t(pt.v[0]);
@@ -253,7 +254,7 @@ void gen_z2(const Point &pt, uint64_t seed, CaseOut &o)
 const Point kK1[] = {{{10}}, {{100}}};
 const Point kK2[] = {{{50}}, {{500}}};
 const Point kOne[] = {{{0}}};
-const Point kK4[] = {{{64, 1024, 4096}}};
+const Point kK4[] = {{{64, 1000, 4096}}};
 const Point kK5[] = {{{64, 2}}, {{64, 4}}, {{1024, 2}}, {{1024, 4}}, {{4096, 2}}, {{4096, 4}}};
 const Point kKind2[] = {{{0}}, {{1}}};
 const Point kZ1[] = {{{0, 1e3}},       {{0, 1e4}},       {{0, 1e5}, true}, {{0, 1e6}, true},

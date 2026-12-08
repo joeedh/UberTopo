@@ -29,8 +29,9 @@
  *    near-degenerate; PinResidual is the largest |u - target| over Hard pins
  *    (soft pins are met within kPinUnmetRel or reported, not here); Charts
  *    is the report's count, else the chart set's; NonDelaunay and Cloned
- *    come from the report; the packing and probe quantities aren't measured
- *    yet (W16, W18);
+ *    come from the report; the packing quantities from EvalInput::pack
+ *    (NotMeasured without it); the probe quantities aren't measured yet
+ *    (W18);
  *  - Refuse(code): the code on the faces the entry names (a polygon, the
  *    case's named faces, or, for kNoPoly, anywhere). Exclusions (NoTess,
  *    Virtual, Aperture), forced seams and pin conflicts or ignored pins are
@@ -83,6 +84,17 @@ struct RunReport {
   bool within_budget = true;  /* every stage within its iteration and evaluation budgets */
 };
 
+/** What a packed run measured (W16): the quantities of the table's Pack
+ * entries that the metrics can't see. -1: not measured. */
+struct PackMeasure {
+  int32_t pages = -1;
+  int32_t padding_violations = -1;
+  int32_t mixed_pages = -1;
+  int32_t pinned_rescaled = -1;
+  double waste = -1.0;
+  double texel_quant = -1.0; /* texels */
+};
+
 /** A result to evaluate (see the header comment). */
 struct EvalInput {
   const topo::ComplexBase *k = nullptr;
@@ -92,6 +104,10 @@ struct EvalInput {
   const RunReport *report = nullptr;
   const uvcases::CaseOut *case_out = nullptr; /* for kCaseNamed */
   std::span<const uint32_t> face_of;          /* polygon -> face row (UvBuildReport::face_of) */
+  /* a packed layout (W16): its measures, and the overlap test runs between
+   * charts too, so NotInjective adds the chart pairs that cross, touch or
+   * contain one another */
+  const PackMeasure *pack = nullptr;
 };
 
 struct EntryResult {

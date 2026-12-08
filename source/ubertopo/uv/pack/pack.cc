@@ -94,7 +94,8 @@ double2 orient_pt(const Prep &p, int o, const double2 &q)
 }
 
 /* chart @p c at orientation @p o and scale @p f, moved so its box minimum is
- * 0: its coverage at @p e into @p m, the move into @p shift */
+ * at (e, e), so its coverage starts at pixel 0 (plan: "bbox min at e"): its
+ * coverage at @p e into @p m, the move (subtracted) into @p shift */
 void chart_mask(Ctx &cx, uint32_t c, int o, double f, double e, Mask &m, double2 &shift)
 {
   const Prep &p = cx.prep[int(c)];
@@ -107,6 +108,8 @@ void chart_mask(Ctx &cx, uint32_t c, int o, double f, double e, Mask &m, double2
     mx = std::min(mx, s[0]);
     my = std::min(my, s[1]);
   }
+  mx -= e;
+  my -= e;
   for (double2 &s : cx.tmp) {
     s = double2(s[0] - mx, s[1] - my);
   }
@@ -281,7 +284,7 @@ void run_trial(Ctx &cx, double d, uint32_t limit, bool abort, bool shrink, Trial
           const double oy = (p.umin[1] - (cx.opt.udim() ? tv : 0.0)) * f;
           Cand b;
           b.page = uint32_t(tile);
-          b.pos = {int32_t(std::floor(ox)), int32_t(std::floor(oy))};
+          b.pos = {int32_t(std::floor(ox - cx.e_place)), int32_t(std::floor(oy - cx.e_place))};
           /* integer part only; the fraction stays in the UVs, so stamp one texel wider */
           Mask grown;
           packing::dilate(m, 1, grown);
