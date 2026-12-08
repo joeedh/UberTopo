@@ -166,11 +166,14 @@ ut_test(test_uv_linear.cc ut_uv_eval)
 ut_test(test_uv_fallback.cc ut_uv_cases)
 ut_test(test_uv_cuts.cc ut_uv_cases)
 ut_test(test_uv_expect_unwrap.cc ut_uv_eval)
+ut_test(test_uv_auto.cc ut_uv_cases)
+ut_test(test_uv_expect_auto.cc ut_uv_eval)
 add_test(NAME test_uv_expect_unwrap_long COMMAND test_uv_expect_unwrap --all)
 add_test(NAME test_uv_fallback_sweep COMMAND test_uv_fallback --sweep)
 # uvlab (§6.4, W6): the UV runner, a tool for people rather than a ctest. Its
 # code is a library so that tests can run it; ut_uvlab is the command line.
-add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc uvlab/blender.cc)
+add_library(ut_uvlab_lib STATIC uvlab/lab.cc uvlab/run.cc uvlab/report_json.cc uvlab/html.cc uvlab/blender.cc
+            uvlab/pipeline.cc)
 target_link_libraries(ut_uvlab_lib PUBLIC ut_uv_cases ut_uv_eval ubertopo_uv_debug)
 target_include_directories(ut_uvlab_lib PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
 # Blender's stored results for the generated cases (W7; tools/uv/blender_compare.mjs)

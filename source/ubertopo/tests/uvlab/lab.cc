@@ -236,6 +236,9 @@ bool parse_args(int argc, const char *const *argv, Options &o, util::string &err
       p = find_blender_method(std::string_view(m));
     }
     if (!p) {
+      p = find_pipeline_method(std::string_view(m));
+    }
+    if (!p) {
       err = "unknown method ";
       err += m;
       return false;
@@ -428,6 +431,9 @@ void list_all(const Lab &lab)
     printf("  %-18s %s\n", m->name(), m->description());
   }
   for (const uv::Method *m : uv::param_methods()) {
+    printf("  %-18s %s\n", m->name(), m->description());
+  }
+  for (const uv::Method *m : pipeline_methods()) {
     printf("  %-18s %s\n", m->name(), m->description());
   }
   for (const uv::Method *m : blender_methods()) {
@@ -642,6 +648,12 @@ template <geom::CoordType C> void process(Lab &lab, uint32_t ci, const CaseMesh 
                                                    : ImportCode::Missing;
         blender_index++;
         run_blender(lab, info, row, k, tc, *bm, code, res);
+        row.runs.append(std::move(res));
+        continue;
+      }
+      if (const PipelineMethod *pm = as_pipeline_method(m)) {
+        run_pipeline<C>(lab, info, row, k, tc, *pm, info.source == Source::Generated ? &cm.gen : nullptr,
+                        std::span<const uint32_t>(br.face_of.data(), br.face_of.size()), res);
         row.runs.append(std::move(res));
         continue;
       }

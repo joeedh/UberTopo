@@ -48,6 +48,7 @@
 #include "ubertopo/uv/debug/views.h"
 #include "ubertopo/uv/metrics/metrics.h"
 #include "ubertopo/uv/param/method.h"
+#include "ubertopo/uv/seam_pipeline.h"
 
 namespace ubertopo::test::uvlab {
 
@@ -235,11 +236,86 @@ struct RunInput {
   const uv::MethodFlips *flips = nullptr;
   const uvcases::CaseOut *gen = nullptr;
   std::span<const uint32_t> face_of;
+  /* a pipeline run (PipelineMethod): the output to use instead of running
+   * the method, the report to grade with, and UVs for the renders only (the
+   * charts spread apart); all optional */
+  const uv::MethodOutput *precomputed = nullptr;
+  const uvexpect::RunReport *report = nullptr;
+  std::span<const litestl::math::float2> display_uv;
 };
 
 /** Runs, measures, renders and writes one run into @p out (and its
  * directory under the output). */
 void run_one(const RunInput &in, RunResult &out);
+
+/* ---- the seam pipeline and automatic charting (pipeline.cc, W15) ---- */
+
+/** A pseudo-method that runs uv::unwrap_auto in one charting mode: "unwrap"
+ * (Seams, W14's pipeline) or "auto" (Auto, W15). uvlab runs the pipeline,
+ * then run_one on the pipeline's final chart set with its UVs (precomputed),
+ * graded with the pipeline's report (support/uv_seam_report.h; kUnwrap's
+ * charts the final count, kAutoChart's the count after charting and cuts).
+ * The renders draw the charts spread apart in rows by their bounding boxes,
+ * so each chart shows in its colour; metrics and grading use the unspread
+ * UVs. run() is never called. */
+class PipelineMethod final : public uv::Method {
+public:
+  PipelineMethod(const char *name, uv::ChartingMode mode, uint16_t family, const char *desc)
+      : name_(name), desc_(desc), mode_(mode), family_(family)
+  {
+  }
+  const char *name() const override
+  {
+    return name_;
+  }
+  const char *description() const override
+  {
+    return desc_;
+  }
+  uv::MethodTraits traits() const override
+  {
+    return {uv::ChartMode::Seams, true};
+  }
+  void run(const uv::MethodInput &, uv::MethodOutput &out) const override
+  {
+    out.status = uv::MethodStatus::Refused;
+    out.reason = "a pipeline method runs through uvlab's run_pipeline";
+  }
+  uv::ChartingMode mode() const
+  {
+    return mode_;
+  }
+  uint16_t family() const
+  {
+    return family_;
+  }
+
+private:
+  const char *name_;
+  const char *desc_;
+  uv::ChartingMode mode_;
+  uint16_t family_;
+};
+
+std::span<const PipelineMethod *const> pipeline_methods();
+const PipelineMethod *find_pipeline_method(std::string_view name);
+const PipelineMethod *as_pipeline_method(const uv::Method *m);
+
+/** Runs @p m's pipeline on @p k and writes the run into @p res (run_one). */
+template <geom::CoordType C>
+void run_pipeline(const Lab &lab, const CaseInfo &info, const Row &row, const topo::Complex<C> &k,
+                  const topo::TessCache<C> &tc, const PipelineMethod &m, const uvcases::CaseOut *gen,
+                  std::span<const uint32_t> face_of, RunResult &res);
+extern template void run_pipeline<double>(const Lab &, const CaseInfo &, const Row &, const topo::Complex<double> &,
+                                          const topo::TessCache<double> &, const PipelineMethod &,
+                                          const uvcases::CaseOut *, std::span<const uint32_t>, RunResult &);
+extern template void run_pipeline<float>(const Lab &, const CaseInfo &, const Row &, const topo::Complex<float> &,
+                                         const topo::TessCache<float> &, const PipelineMethod &,
+                                         const uvcases::CaseOut *, std::span<const uint32_t>, RunResult &);
+extern template void run_pipeline<geom::Lattice>(const Lab &, const CaseInfo &, const Row &,
+                                                 const topo::Complex<geom::Lattice> &,
+                                                 const topo::TessCache<geom::Lattice> &, const PipelineMethod &,
+                                                 const uvcases::CaseOut *, std::span<const uint32_t>, RunResult &);
 
 /* ---- HTML and JSON (html.cc) ---- */
 

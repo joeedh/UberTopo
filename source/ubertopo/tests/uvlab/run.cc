@@ -41,6 +41,9 @@ uint16_t method_family(const uv::Method &m)
   if (n == "tutte-sd") {
     return uvcases::expect::kTutteSd;
   }
+  if (const PipelineMethod *pm = as_pipeline_method(&m)) {
+    return pm->family();
+  }
   return 0;
 }
 
@@ -68,7 +71,9 @@ void render_views(const RunInput &in, const uv::MethodOutput &mo, const uv::Metr
     vo.overlays.seams = v->kind == ViewKind::Charts;
     uv::debug::RenderInput ri;
     ri.cs = in.cs;
-    ri.uv = std::span<const litestl::math::float2>(mo.uv.data(), mo.uv.size());
+    ri.uv = in.display_uv.size() == mo.uv.size()
+                ? in.display_uv
+                : std::span<const litestl::math::float2>(mo.uv.data(), mo.uv.size());
     ri.metrics = &rep;
     ri.complex = in.k;
     uv::debug::Image img;
@@ -106,7 +111,12 @@ void run_one(const RunInput &in, RunResult &out)
   mi.layout = in.layout.size() ? in.layout : std::string_view(in.row->layout_name);
   mi.cs = in.cs;
   uv::MethodOutput mo;
-  uv::run_method(*in.method, mi, mo);
+  if (in.precomputed) {
+    mo = *in.precomputed;
+  }
+  else {
+    uv::run_method(*in.method, mi, mo);
+  }
   out.ran = true;
   out.status = mo.status;
   out.reason = mo.reason;
@@ -162,7 +172,12 @@ void run_one(const RunInput &in, RunResult &out)
     util::Vector<const uvcases::expect::Expect *> mine;
     uvexpect::entries_for(in.info->run, family, mine, uvcases::coord_bit(in.row->coord));
     uvexpect::RunReport report;
-    uvexpect::report_from_output(*in.cs, mo, in.flips, report);
+    if (in.report) {
+      report = *in.report;
+    }
+    else {
+      uvexpect::report_from_output(*in.cs, mo, in.flips, report);
+    }
     uvexpect::EvalInput ei;
     ei.k = in.k;
     ei.cs = in.cs;
