@@ -85,6 +85,8 @@ struct SeamOptions {
   /* each round's exactly coplanar, unpinned charts take the planar fast
    * path at step 1 (ChainOptions::planar, chart_is_coplanar in auto.h) */
   bool planar_fast_path = false;
+  /* W17: Aperture faces are charted (ChartOptions::include_apertures) */
+  bool include_apertures = false;
 };
 
 /** One seam chart of the input (round 0, before cuts). */

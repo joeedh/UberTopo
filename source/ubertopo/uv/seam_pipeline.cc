@@ -78,6 +78,7 @@ ChartBuildCode unwrap_seams(const topo::Complex<C> &k, std::string_view layout, 
   co.mode = ChartMode::Seams;
   co.exclude_near_degenerate = true;
   co.ignore_layout_seams = opt.ignore_layout_seams;
+  co.include_apertures = opt.include_apertures;
   util::Vector<uint8_t> added;
   added.resize(int(k.edges.capacity()));
   const std::span<const uint8_t> added_span(added.data(), added.size());
@@ -403,6 +404,7 @@ ChartBuildCode unwrap_auto(const topo::Complex<C> &k, std::string_view layout, c
   co.mode = ChartMode::Seams;
   co.exclude_near_degenerate = true;
   co.ignore_layout_seams = ignore;
+  co.include_apertures = opt.seam.include_apertures;
   ChartSet base;
   const ChartBuildCode code = build_chart_set(k, layout, co, base, faces, &cache);
   if (code != ChartBuildCode::Ok) {

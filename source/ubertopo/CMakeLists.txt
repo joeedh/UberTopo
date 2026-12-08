@@ -102,7 +102,7 @@ add_library(ubertopo_uv STATIC uv/layout.cc uv/chart/chart_set.cc uv/metrics/tri
             uv/param/abf.cc uv/param/nonlinear.cc uv/param/guard.cc uv/param/arap.cc uv/param/tutte_sd.cc
             uv/param/linear.cc uv/param/chain.cc uv/report.cc uv/chart/cut.cc uv/chart/feedback.cc uv/chart/auto.cc
             uv/chart/merge.cc uv/seam_pipeline.cc uv/pack/raster.cc uv/pack/place.cc uv/pack/pack.cc
-            uv/pack/report.cc)
+            uv/pack/report.cc uv/api.cc)
 target_link_libraries(ubertopo_uv PUBLIC ubertopo_topo solve detmath predicates)
 
 # uv/debug/: the debug renders (§6): rasterizer, colour maps, views. Kept out of

@@ -77,7 +77,9 @@
 
 namespace ubertopo::uv {
 
-enum class PackMode : uint8_t { Texture, Lightmap };
+/* None (§4.8, W17): no packing; pack() returns the UVs as given, every
+ * chart unplaced (chart_page NONE), and an empty report */
+enum class PackMode : uint8_t { Texture, Lightmap, None };
 enum class PageKind : uint8_t { Udim, Plain }; /* Texture only; Lightmap is always Plain */
 enum class Placement : uint8_t { Shape, Skyline };
 enum class DensityMode : uint8_t { Fixed, Fit };

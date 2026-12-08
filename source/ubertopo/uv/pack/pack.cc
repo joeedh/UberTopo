@@ -630,6 +630,17 @@ void pack(const ChartSet &cs, std::span<const float2> uv, const PackOptions &opt
 {
   const auto t0 = std::chrono::steady_clock::now();
   out = PackResult();
+  if (opt.mode == PackMode::None) {
+    out.uv.resize(int(uv.size()));
+    for (size_t i = 0; i < uv.size(); i++) {
+      out.uv[int(i)] = uv[i];
+    }
+    out.chart_page.resize(int(cs.chart_count()));
+    for (int i = 0; i < out.chart_page.size(); i++) {
+      out.chart_page[i] = topo::NONE;
+    }
+    return;
+  }
   Ctx cx(cs, opt);
   cx.R = int32_t(std::clamp<uint32_t>(opt.resolution, 1, kPackMaxResolution));
   const double padding = std::max(0.0, opt.padding_texels());
