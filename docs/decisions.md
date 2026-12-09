@@ -1047,7 +1047,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 - **Date:** 2026-12-08 (W19). Design [design/uv.md](design/uv.md). Plans:
   [UV generation](plans/2026-12-02-uv-generation.md),
   [phase 3](plans/2026-12-03-uv-phase3.md); as built:
-  [the built log](plans/2026-12-02-uv-generation-built.md).
+  the built logs of [phases 1 and 2](plans/2026-12-02-uv-generation-built.md) and
+  [phase 3](plans/2026-12-03-uv-phase3-built.md).
 - **Shape:** `uv::unwrap()` runs charting (seams, automatic charting and merging),
   topology cuts, a five-step fallback chain per chart (requested method, LSCM, Tutte+SD,
   one chart per face, a projection per face), feedback splits for charts over the

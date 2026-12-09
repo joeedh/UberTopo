@@ -46,7 +46,8 @@ Common runs:
 | `--list` | list the cases, methods and views, then exit | |
 
 Options take `--x=v` or `--x v`. A case that doesn't apply to a coordinate type is skipped
-for that type. The exit code is 0, 1 if an output file couldn't be written, and 2 for bad
+for that type. The exit code is 0, 1 if a run had an error (its row couldn't be built, or
+its chart set couldn't) or an output file couldn't be written, and 2 for bad
 arguments, a case selection that fails, or an output directory it can't create.
 
 ## What one run does
@@ -56,12 +57,15 @@ For each selected case × point × coordinate type × layout × method:
 1. Build the case's `UvTestMesh` into a complex, then its `TessCache`. A .blend mesh drops
    the faces the builder refuses, and the report says how many.
 2. Build the `ChartSet` in the method's chart mode: islands for `reference`, seam charts
-   for `planar`.
+   for `planar`. For a phase-3 stage (`MethodTraits::param`), `uv::build_method_chart_set`
+   builds it, with the stage's exclusions and flip pass.
 3. Run the method through `uv::run_method`.
 4. Measure the result with `uv::measure`. Overlaps between charts count only for packed
    output (`MethodTraits::packed`).
 5. Render the views (`uv/debug/views.h`) as compressed PNGs.
-6. Write `metrics.json` and `report.html`.
+6. Grade a phase-3 method on a generated case against the expectation table: the entries
+   of the method's family and the floor (`tests/support/uv_expect_eval.h`).
+7. Write `metrics.json` and `report.html`.
 
 ## Output
 

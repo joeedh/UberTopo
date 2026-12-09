@@ -7,7 +7,9 @@
 - **Plans:** [UV generation](../plans/2026-12-02-uv-generation.md) (architecture, P1–P7,
   §8.3 targets, open issues), [phase 3](../plans/2026-12-03-uv-phase3.md) (W8b–W20), and
   the per-item plans under `docs/plans/2026-12-0*-uv-*.md`.
-- **What each item built:** [the built log](../plans/2026-12-02-uv-generation-built.md).
+- **What each item built:** the built logs of
+  [phases 1 and 2](../plans/2026-12-02-uv-generation-built.md) and
+  [phase 3](../plans/2026-12-03-uv-phase3-built.md).
 - **Research:** [uv-unwrapping.md](../research/uv-unwrapping.md),
   [uv-xl-factorization.md](../research/uv-xl-factorization.md).
 
@@ -95,8 +97,8 @@
 
 - **Strict is the only mode.** `Determinism::Relaxed` is accepted and behaves as
   Strict (W17 decision 5).
-- **Thread counts:** byte-identical layouts at 1, 2 and 12 threads on every default-sweep
-  run (W18).
+- **Thread counts:** byte-identical layouts at 1, 2 and all of the pool's threads (12 on
+  the measuring machine) on every default-sweep run (W18).
 - **Compilers:** clang-cl and MSVC give the same 647 layout hashes; the per-platform hash
   files under `tests/data/uv/determinism/` report and never gate (W18).
 - **Probes** (§5.3): power-of-two scales and representable translations are
@@ -131,8 +133,9 @@
 - Per-side charts for two-sided faces are later (P6, OI-UV-7).
 - Groups in packing take disjoint page ranges; `keep_pinned_in_place` holds in the first
   group only; overflow under a page limit uses Fit's smallest trial (W16).
-- Slow packing of long thin strips (D5, G5: 25–100 s a `pack()`) is a follow-up only if a
-  consumer needs it (W17 decision 6).
+- Slow packing of long thin strips (D5, G5: 25–100 s a `pack()` in W17; W19 measured
+  121 s for G5 and 252 s for D5 on a slow day) is a follow-up only if a consumer needs it
+  (W17 decision 6).
 - A partial unwrap packs only its own charts and seams its scope boundary (W17).
 - Tie effects under exact probes (feedback splits, T(f) of cocircular faces) are
   accepted (W18, W18b).

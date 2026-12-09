@@ -16,7 +16,8 @@
     the budgets and thresholds (§8.3, `uv/param/defaults.h`), and phase 3's work items in
     detail, in their own file: [2026-12-03-uv-phase3.md](2026-12-03-uv-phase3.md). The
     work items' built notes moved verbatim to
-    [2026-12-02-uv-generation-built.md](2026-12-02-uv-generation-built.md).
+    [2026-12-02-uv-generation-built.md](2026-12-02-uv-generation-built.md); phase 3's are in
+    [2026-12-03-uv-phase3-built.md](2026-12-03-uv-phase3-built.md) (split in W20).
   - v2, after a fresh-context review of v1 (§12).
   - Phases 1 and 2 (§1.2) are built (W0–W7; W1b and W1c were built on 2026-12-04,
     before phase 3's W17) and drafted (W8). Phase 3 (the methods,
@@ -1414,30 +1415,31 @@ Single-threaded, on the reference machine (the owner's development machine, clan
 release build), checked by benchmarks (W19), not tests. Size classes count triangles: XS
 ≤ 10², S ≤ 10³, M ≤ 10⁴, L ≤ 10⁵, XL ≤ 10⁶.
 
+The table shows the current targets. W8 set them; the owner set the XL column after W9b's
+first step (phase-3 plan, W9b, decision 5) and changed several after W19's measurements
+(phase-3 plan, W19, decision 1, 2026-12-08). Where a target changed, the Basis column
+gives W8's value.
+
 | Stage | M (10⁴) | L (10⁵) | XL (10⁶) | v2 target | Basis |
 |---|---|---|---|---|---|
-| LSCM (assembly, factor, solve) | 0.05 s | **0.8 s** (goal 0.5 s) | set by W9b's first step | 0.3 s at L | Measured, Eigen simplicial LDLᵀ: 0.020–0.025 s at M, 0.50–0.65 s at L (factor 0.42–0.54 s), 68–75 s at XL. 0.8 s allows W9a 1.5× Eigen's factor |
-| ABF++ (to convergence) | 0.5 s | **5 s** | set by W9b's first step | 2 s at L | Derived: each Newton step factors a matrix of LSCM's size (about 0.55 s at L), and ABF++ takes 5–8 steps, plus the reconstruction |
-| ARAP, 20 iterations, without the initializer | 0.1 s | 1 s | set by W9b's first step | 1 s at L | Measured, Laplacian: factor 0.07–0.085 s and 20 iterations 0.12–0.15 s at L; factor 7.6–9.4 s and iterations 4.8–5.5 s at XL (12.4–14.9 s in all) |
-| Tutte+SD (to convergence) | 0.5 s | 5 s | after W9b | none | Judgement: Newton steps like ABF++'s |
-| Charting from seams | 0.02 s | 0.2 s | 2 s | none | Judgement: linear passes |
-| Automatic charting | 0.2 s | 2 s | 20 s | none | Judgement |
-| Packing, per 10⁴ charts | 1 s | | | none | Judgement |
-| Every case, whole `unwrap` | 10 s | | | 10 s | Kept, except Z1 and Z2 at XL, which take the XL column |
+| LSCM (assembly, factor, solve) | 0.05 s | **1.0 s** (goal 0.5 s) | 10 s | 0.3 s at L | Measured, Eigen simplicial LDLᵀ: 0.020–0.025 s at M, 0.50–0.65 s at L (factor 0.42–0.54 s), 68–75 s at XL. W8's L target was 0.8 s (W9a 1.5× Eigen's factor); 1.0 s from W19. XL from W9b |
+| ABF++ (to convergence) | 0.5 s | **5 s** | 60 s | 2 s at L | Derived: each Newton step factors a matrix of LSCM's size (about 0.55 s at L), and ABF++ takes 5–8 steps, plus the reconstruction. XL from W9b |
+| ARAP, 20 iterations, without the initializer | 0.1 s | 1 s | 15 s | 1 s at L | Measured, Laplacian: factor 0.07–0.085 s and 20 iterations 0.12–0.15 s at L; factor 7.6–9.4 s and iterations 4.8–5.5 s at XL (12.4–14.9 s in all). XL from W9b (the scalar 5 s was dropped, W9b step 6 decision 1) |
+| Tutte+SD (to convergence) | 0.5 s | 8 s | 180 s | none | Judgement: Newton steps like ABF++'s. W8's L target was 5 s; 8 s from W19. XL from W9b |
+| Charting from seams | 0.02 s | 0.2 s | 3 s | none | Judgement: linear passes. W8's XL target was 2 s; 3 s from W19 |
+| Automatic charting | 0.2 s | 2 s | 20 s | none | Judgement. The merge pass: at most 10 whole-mesh solves of the requested method (W19) |
+| Packing, per 10⁴ small charts | 5 s | | | none | Judgement. W8's target was 1 s; 5 s from W19. Large or long charts: W17 decision 6's follow-up |
+| Every case, whole `unwrap` | 10 s | | | 10 s | `pack()` is judged separately (W19); Z1's sphere at 10⁵ 15 s; Z1 and Z2 at XL 180 s |
 
-- **Later changes to this table:** the owner set the XL column after W9b's first step
-  (LSCM 10 s, ABF++ 60 s, ARAP 15 s, Tutte+SD 180 s; phase-3 plan, W9b), and accepted
-  new targets after W19's measurements on 2026-12-08 (LSCM 1.0 s and Tutte+SD 8 s at L,
-  charting from seams 3 s at XL, a separate target for the merge pass, packing 5 s per
-  10⁴ small charts, and whole `unwrap` with `pack()` judged separately; phase-3 plan,
-  W19). The table above is the W8 version.
+- **The M and L rows are re-measured** on a day whose calibration matches W9b before
+  their misses are treated as real (phase-3 plan, W19, decision 3).
 
 - **The LSCM target moves from 0.3 s to 0.8 s at L,** because a simplicial LDLᵀ
   measures 0.50–0.65 s with Eigen, and W9a's done criterion allows 1.5× Eigen's
   factorization. 0.5 s stays the goal of a supernodal or vertex-blocked factorization
   (OI-UV-10).
-- **XL needs more than a simplicial factor:** 70 s for LSCM at 10⁶. The XL column has no
-  number until W9b's first step measures the factorization the owner picks (OI-UV-10).
+- **XL needs more than a simplicial factor:** 70 s for LSCM at 10⁶. The XL column was
+  set after W9b's first step measured the factorization the owner picked (OI-UV-10).
 - **CG is not the way to XL** (measured in the review, 2026-12-03): on the same LSCM
   system at 10⁵, Eigen's CG took 7 156–11 893 iterations and 43–78 s with IC(0), and
   7 450–10 183 iterations and 19–26 s with Jacobi, for relative residuals of 2⁻²⁰ to
@@ -1509,7 +1511,7 @@ Phase 1:
       within Spatial's time; the first fill is measured too.
   - **Built 2026-12-04 on branch `uv-w1b`.** What the code settled, the measurements
     against Spatial and the questions left for W1c are in the
-    [built notes](2026-12-02-uv-generation-built.md#w1b).
+    [built notes](2026-12-03-uv-phase3-built.md#w1b).
 - **W1c, one cache for its readers (OI-UV-5; a prerequisite of phase 3's W17):**
   - `EditTess` in the editor, with every `EditBvh` hook (§4.3). It flushes before
     `EditBvh`.
@@ -1536,7 +1538,7 @@ Phase 1:
     - the bounds-changed signal reports exactly the trees whose bounds moved;
     - an attribute-only edit and an undo of it rebuild no FaceBvh treelets.
   - **Built 2026-12-04 on branch `uv-w1c`.** What the code settled, the measurements and
-    the open questions are in the [built notes](2026-12-02-uv-generation-built.md#w1c).
+    the open questions are in the [built notes](2026-12-03-uv-phase3-built.md#w1c).
 - **W2 `uv/layout.h` and `UvTestMesh`:**
   - Layout families, the name rules, enumeration and `propagation_rules`.
   - `build_complex<C>`.
@@ -1621,7 +1623,7 @@ order, dependencies and the lessons of phases 1 and 2. In one line each:
 - **W17** `Editor::set_attr_bulk` (P5) and the `unwrap` API over `EditTess`; needs W1b
   and W1c.
 - **W17b** CSG keeps UV layouts (OI-UV-9; new in v3). Built 2026-12-04
-  ([built log](2026-12-02-uv-generation-built.md#w17b)).
+  ([built log](2026-12-03-uv-phase3-built.md#w17b)).
 - **W18** invariance probes and determinism.
 - **W19** benchmarks, the .blend meshes, a mutation run, the design doc and a DEC entry.
 - **W20** a review of the documentation and the tests (added by the owner, 2026-12-08).
