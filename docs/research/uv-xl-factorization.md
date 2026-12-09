@@ -9,6 +9,11 @@ LDLᵀ, written in litestl, deterministic in `Strict` mode. This note measures w
 buys on UberTopo's own matrices, and proposes the design, the steps and the XL targets.
 Nothing was built in litestl.
 
+Status (2026-12-08): the design was built afterwards. litestl has `SupernodalLdlt` and
+nested dissection (`solve/supernodal.h`, `solve/nd.h`), and every UberTopo UV stage
+factors through it since W9b step 6 (2026-12-06). The owner's answers to §10 and the
+measured XL results are in the phase-3 plan's W9b.
+
 ## 1. Summary
 
 - **At 10⁶ triangles, the factorization can go from about 65 s to about 5 s on one

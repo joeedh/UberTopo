@@ -21,7 +21,9 @@
   - Phases 1 and 2 (§1.2) are built (W0–W7; W1b and W1c were built on 2026-12-04,
     before phase 3's W17) and drafted (W8). Phase 3 (the methods,
     charting and packing) is planned as architecture here (§4) and as work items in the
-    phase 3 file.
+    phase 3 file. Phase 3's work items W8b–W19 are built and merged (2026-12-03 to
+    2026-12-08); W20, the review of the documentation and the tests, is in progress.
+    The design as built is [design/uv.md](../design/uv.md) (DEC-026).
   - **The owner decided P1–P7 on 2026-12-02** (§3).
   - §4.3, W1b and OI-UV-5 take in the T(f) consumers' feedback of 2026-12-02 (§13).
   - §4.3, §4.4a and W1–W1c were reviewed again by a fresh-context agent (§14).
@@ -1423,6 +1425,13 @@ release build), checked by benchmarks (W19), not tests. Size classes count trian
 | Packing, per 10⁴ charts | 1 s | | | none | Judgement |
 | Every case, whole `unwrap` | 10 s | | | 10 s | Kept, except Z1 and Z2 at XL, which take the XL column |
 
+- **Later changes to this table:** the owner set the XL column after W9b's first step
+  (LSCM 10 s, ABF++ 60 s, ARAP 15 s, Tutte+SD 180 s; phase-3 plan, W9b), and accepted
+  new targets after W19's measurements on 2026-12-08 (LSCM 1.0 s and Tutte+SD 8 s at L,
+  charting from seams 3 s at XL, a separate target for the merge pass, packing 5 s per
+  10⁴ small charts, and whole `unwrap` with `pack()` judged separately; phase-3 plan,
+  W19). The table above is the W8 version.
+
 - **The LSCM target moves from 0.3 s to 0.8 s at L,** because a simplicial LDLᵀ
   measures 0.50–0.65 s with Eigen, and W9a's done criterion allows 1.5× Eigen's
   factorization. 0.5 s stays the goal of a supernodal or vertex-blocked factorization
@@ -1615,6 +1624,10 @@ order, dependencies and the lessons of phases 1 and 2. In one line each:
   ([built log](2026-12-02-uv-generation-built.md#w17b)).
 - **W18** invariance probes and determinism.
 - **W19** benchmarks, the .blend meshes, a mutation run, the design doc and a DEC entry.
+- **W20** a review of the documentation and the tests (added by the owner, 2026-12-08).
+
+Every item from W8b to W19 is built and merged, together with the follow-ups W11b, W15b
+and W18b (2026-12-08); each item's status is in the phase-3 file.
 
 ## 10. Risks
 
@@ -1748,10 +1761,14 @@ order, dependencies and the lessons of phases 1 and 2. In one line each:
   with a supernodal or 2×2-blocked LDLᵀ, or Eigen's solver in `Relaxed` mode (P1).
   Preconditioned CG was measured in the review and ruled out (§8.3). The owner chooses
   before W9b, whose first step measures the choice and sets the XL targets (§15).
+  **Decided 2026-12-05 and built:** nested dissection and a supernodal LDLᵀ in litestl,
+  used by every UV stage since W9b step 6 (phase-3 plan, W9b).
 - **OI-UV-11 (W8)** uvlab's default report (400 runs, the two baselines) took 55 s on
   2026-12-03, with nothing else running, where W6 measured 29 s. One view alone took
   41 s. Not diagnosed: W6's fixes, W7's import and the larger reports are suspects. It
-  doesn't block phase 3, but W19 should profile it.
+  doesn't block phase 3, but W19 should profile it. **Profiled in W19:** the 55 s was
+  not reproduced (20 s, 83 % of it rendering views); the owner kept the views serial
+  (phase-3 plan, W19 decision 6).
 
 ## 12. Review (fresh context, 2026-12-02, of v1)
 

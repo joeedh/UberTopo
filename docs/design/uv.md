@@ -49,10 +49,10 @@
   3. **The flip pass.** Delaunay flips inside planar faces change only the solver's
      operator (P3); everything that judges a result runs on T(f).
   4. **The fallback chain, per chart** (W13): step 1 the requested method (ABF++ by
-     default; the planar fast path for coplanar, unpinned charts in Auto mode), step 2
-     LSCM, step 3 Tutte+SD, step 4 one chart per face (Tutte+SD on non-planar faces),
-     step 5 a projection of each face along T(f)'s axis. Later steps see only pending
-     charts; an accepted chart is never re-solved or moved.
+     default; the planar fast path for coplanar, unpinned charts in the Auto and
+     SeamsThenAuto modes), step 2 LSCM, step 3 Tutte+SD, step 4 one chart per face
+     (Tutte+SD on non-planar faces), step 5 a projection of each face along T(f)'s axis.
+     Later steps see only pending charts; an accepted chart is never re-solved or moved.
   5. **Acceptance** of each chart, in order: finite, converged, no flipped (non
      near-degenerate) triangle, non-zero area, no self-crossing or touch, then the
      distortion bound (angle p95 ≤ 2.0, area p95 ≤ 2.5). Steps 4–5 check validity only.
@@ -68,16 +68,17 @@
      layout's seams on charted faces; a partial unwrap seams its scope boundary).
 - **Guarantees** (`api.h`): never throws (an exception gives `Internal`), never writes a
   non-finite UV, never writes the client's `TessCache`, deterministic (below).
-  Rebuilding the chart set from the written layout gives the result's charts.
+  Rebuilding the chart set from the written layout gives the result's charts, except
+  in Auto mode with `write_added_seams` off.
 
 ## The stages
 
 | Stage | What it solves | Notes |
 |---|---|---|
-| LSCM | Conformal energy, one linear solve | Two anchors at their 3-D distance; pins as constraints; rotated to principal axes |
+| LSCM | Conformal energy, one linear solve | Two anchors at their 3-D distance; pins as constraints; optionally rotated to principal axes (off by default) |
 | Tutte | Mean-value or uniform weights, boundary on a circle | Bijective start; solved by GMRES with a factored preconditioner |
 | ABF++ | Angles by Newton on the reduced system, then an LSCM-like reconstruction | Up to 3 regularization retries; weights clamped at 2⁻⁶ rad |
-| ARAP | Local/global from LSCM's start (Tutte's if LSCM's isn't valid), then a guarded Newton stage | The local/global matrix is factored as the scalar Laplacian (W9b) |
+| ARAP | Local/global from LSCM's start (Tutte's if LSCM's isn't valid), then a guarded Newton stage if local/global flips a triangle or doesn't converge | The local/global matrix is factored as the scalar Laplacian (W9b) |
 | Tutte+SD | Symmetric Dirichlet by Newton under the flip guard, from LSCM's layout (else Tutte's) | Retried from Tutte's start if the LSCM start doesn't converge |
 
 - **Triangle classes** (`classes.h`): near-degenerate (2A ≤ 2⁻²⁰ L₁²), thin (needle or
@@ -107,7 +108,7 @@
 
 ## What is measured, and where
 
-- **The expectation table** (`tests/gen/uv_cases/expect*.cc`, §8.3): 216+ entries over
+- **The expectation table** (`tests/gen/uv_cases/expect*.cc`, §8.3): 219 entries over
   62 generated cases, per method family; checked by the `test_uv_expect_*` tests (short
   sweep, and `*_long` under the ctest label `long`).
 - **Benchmarks** (manual targets, not ctests):

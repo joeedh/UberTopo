@@ -1854,8 +1854,8 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
   kind, `UvFlipGuard`; it has since moved into litestl's `FlipGuard2d` (litestl PR #35,
   `uv/param/guard.h`). Each row has a margin (`kGuardMargin` times its rest 2A), and the limit is the root
   of det − margin. A row already at its margin blocks any step that shrinks det
-  (limit 0), and only a row with det ≤ 0 counts as invalid. The test runs both guards
-  on the same solves and prints both flip counts. To find which rows a guard lets
+  (limit 0), and only a row with det ≤ 0 counts as invalid. The test also runs the
+  same guard with every margin 0 on the same solves and prints its flips. To find which rows a guard lets
   through, put a witness guard kind in the problem: one that records any row with
   det ≤ 0 at any point the solver evaluates. Then print each hit row's class and its
   det at the start and at the end.

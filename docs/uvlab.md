@@ -46,7 +46,8 @@ Common runs:
 | `--list` | list the cases, methods and views, then exit | |
 
 Options take `--x=v` or `--x v`. A case that doesn't apply to a coordinate type is skipped
-for that type. The exit code is 0, 1 if any run had an error, and 2 for bad arguments.
+for that type. The exit code is 0, 1 if an output file couldn't be written, and 2 for bad
+arguments, a case selection that fails, or an output directory it can't create.
 
 ## What one run does
 
@@ -109,8 +110,10 @@ A .blend run's directory is `blend-<id>-<coord>-L<layout>-<method>`.
   negative. The Charts and Flags views outline a mirrored chart in teal.
 - The **expected** column lists phase 3's targets for the case point, from the expectation table
   (`tests/gen/uv_cases/expect.h`, W8). Each line gives the method families, the claim and its
-  evidence (Theory, Blender, Baseline or Judgement); hover for the reason. No method uvlab runs
-  is a phase-3 method, so the targets aren't marked pass or fail: the runs are their evidence.
+  evidence (Theory, Blender, Baseline or Judgement); hover for the reason. A phase-3 method's
+  run (a stage, `unwrap` or `auto`) is graded against its family's entries and the floor, and
+  each entry is marked pass, fail or not measured (`tests/uvlab/run.cc`). For the baselines
+  and the `blender-*` imports the entries aren't marked: the runs are their evidence.
   A run's page lists the same entries with their reasons, in bold where they rest on the run's
   kind of evidence (Blender's for `blender-*`, Baseline for `reference` and `planar`).
   `metrics.json` carries them as `expected`. A .blend mesh has none.
@@ -139,9 +142,11 @@ enforces the contract:
 - the run is Failed if any chart failed, else Refused if any was refused or the method
   set `no_input`, else Ok.
 
-`MethodTraits` gives the chart mode and whether the output is packed. Phase 3 (W10b onward) adds
-solvers as further `Method`s. `baseline_methods()` lists the two baselines, and
-`blender_methods()` (`tests/uvlab/blender.h`) the three Blender imports.
+`MethodTraits` gives the chart mode, whether the output is packed, and whether the method is
+a phase-3 stage (`param`). `--methods` takes the two baselines (`baseline_methods()`), the
+phase-3 stages (`uv::find_method`), the pipeline methods `unwrap` and `auto`
+(`tests/uvlab/pipeline.cc`) and the three Blender imports (`blender_methods()`,
+`tests/uvlab/blender.h`).
 
 ### `reference`
 
@@ -213,7 +218,7 @@ One command regenerates them (Blender 5.3, about 10 s for the generated cases an
 for the .blend meshes):
 
 ```
-node tools/uv/blender_compare.mjs [--generated] [--blend] [--blend-dir DIR] [--blender PATH] [--build DIR]
+node tools/uv/blender_compare.mjs [--generated] [--blend] [--blend-dir DIR] [--blender PATH] [--build DIR] [--cases LIST]
 ```
 
 With neither `--generated` nor `--blend` it does both, the .blend meshes only if
@@ -322,4 +327,6 @@ The cap is per chunk, so the report still doesn't depend on the thread count.
 ## Not built yet
 
 - 3-D views (§6.3 makes these tooling).
-- Packing, so `planar`'s charts all sit at the origin (W16).
+- Packing in uvlab: packing is built (W16, `uv/pack/`), but uvlab doesn't run it.
+  `planar`'s charts all sit at the origin, and the pipeline methods' charts are only moved
+  apart for the renders (`spread` in `tests/uvlab/pipeline.cc`).

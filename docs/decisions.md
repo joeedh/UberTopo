@@ -1051,7 +1051,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 - **Shape:** `uv::unwrap()` runs charting (seams, automatic charting and merging),
   topology cuts, a five-step fallback chain per chart (requested method, LSCM, Tutte+SD,
   one chart per face, a projection per face), feedback splits for charts over the
-  distortion bound, then packing and one write (bulk, or one editor transaction).
+  distortion bound or overlapping themselves, then packing and one write (bulk, or one
+  editor transaction).
 - **Per chart (owner, 2026-12-06):** a chart that is accepted is never re-solved, moved
   or demoted by another chart's failure.
 - **Robustness scope (owner, 2026-12-06):** "we might be aiming for too high of a
