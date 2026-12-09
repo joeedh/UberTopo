@@ -21,7 +21,9 @@
  * and a summary per probe.
  *
  * Usage: test_uv_probes [--all] [-v] [--case ID]
- *  - --all: every case of the default sweep (default: kShortCases);
+ *  - --all: every case of the default sweep (default: kShortCases); a
+ *    manual run, not a ctest (W20, P5: it measures only, and
+ *    test_uv_api_long runs the same cases end to end);
  *  - -v: one line per run. */
 
 #include <array>

@@ -9,10 +9,11 @@
  * cause (W10b's mechanism). It also prints the totals the built log records:
  * pieces per final step, roots cut, splits, exhausted pieces.
  *
- * The default sweep takes about a minute, so ctest runs it under the long
- * label (test_uv_expect_unwrap_long, --all); the short test runs the cases
- * of kShortCases, which hold most of the Cut, Fallback and overlap entries
- * on small meshes.
+ * The short test (ctest) runs the cases of kShortCases, which hold most of
+ * the Cut, Fallback and overlap entries on small meshes. --all, the whole
+ * default sweep (about a minute), is a manual run: test_uv_api_long checks
+ * the same kUnwrap entries on every default case through the written layout
+ * (W20, P2).
  *
  * Usage: test_uv_expect_unwrap [--all | --long] [-v] [--case ID] [--under N] [--reports]
  *  - --all: every case of the default sweep (default: kShortCases);

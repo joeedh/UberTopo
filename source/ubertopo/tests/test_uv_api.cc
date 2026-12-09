@@ -1,9 +1,10 @@
 /* The UV API and its write paths (plan 2026-12-03-uv-phase3 W17;
  * docs/plans/2026-12-08-uv-w17-api.md). For each case point (the short list,
  * or with --all the whole default sweep), in double, float and Lattice, and
- * with pack mode None, and with plain-page packing on the short list and the
- * table's Pack cases (C4 in Auto mode, C6 in Seams and Auto mode, the rest in
- * Seams mode):
+ * with pack mode None, and with plain-page packing (on three of the short
+ * cases, kShortPacked; with --all or --case on the short list and the table's
+ * Pack cases) (C4 in Auto mode, C6 in Seams and Auto mode, the rest in Seams
+ * mode):
  *  - the bulk path and the editor path, on two complexes built alike (equal
  *    hashes before), give equal content hashes and equal layout bytes;
  *  - every corner the unwrap wrote is finite, and all corners of a UV
@@ -57,6 +58,11 @@ const ue::KnownFailure kKnown[] = {
 /* small meshes: about 10 s in Release (T4, C1, C3 and C4 take 15-45 s each, so they run in the long test) */
 const char *const kShortCases[] = {"T1", "G2", "C2", "C5", "C6", "P1", "P7", "P8", "F4"};
 
+/* the short list's packed runs: packing was about 90 % of the short test's
+ * time with all nine (W20, P4). G2 is a plain chart, C6 a layout with a seam
+ * (Seams and Auto mode), P8 a pinned chart. --all packs the whole short list. */
+const char *const kShortPacked[] = {"G2", "C6", "P8"};
+
 /* the packed run's cases besides the short list: the table's Pack cases.
  * Packing the other long cases costs minutes (D5's strips and G5 take
  * 25-100 s a pack(); built log, W17), and packing isn't what this test is
@@ -66,6 +72,16 @@ const char *const kPackCases[] = {"K1", "K2", "K3", "K4", "K5", "K6", "K7", "P8"
 bool pack_case(std::string_view id)
 {
   for (const char *c : kPackCases) {
+    if (id == c) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool short_packed(std::string_view id)
+{
+  for (const char *c : kShortPacked) {
     if (id == c) {
       return true;
     }
@@ -425,7 +441,7 @@ int main(int argc, char **argv)
       /* C4 in Auto mode; C6 (a layout with a seam) in Seams and Auto, for the seam rule */
       const std::string_view id(run.def->id);
       for (const bool packed : {false, true}) {
-        if (packed && !short_case(id) && !pack_case(id)) {
+        if (packed && (all || args.only ? !short_case(id) && !pack_case(id) : !short_packed(id))) {
           continue;
         }
         if (id != "C4") {

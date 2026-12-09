@@ -10,7 +10,11 @@
  * recorded with its cause, and the table changes only with the owner's
  * agreement). A known failure that passes is reported too, so the list
  * can't go stale. ProbeDiff entries and codes only W13's report carries are
- * NotMeasured, and are counted, not failed. */
+ * NotMeasured, and are counted, not failed.
+ *
+ * K1 n=100 (10^4 charts) is a default-sweep point, but it is about 90 % of a
+ * family's default sweep, so the family tests run it with the heavy points
+ * (--long) instead (W20, P1; test_uv_expect_pack does the same). */
 
 #include <algorithm>
 #include <chrono>
@@ -51,7 +55,14 @@ inline bool known_matches(const KnownFailure &k, const uvcases::CaseRun &run, uv
          (k.kind != expect::Kind::Bounded || k.q == e.claim.q);
 }
 
-/** The command line of a family test: --long (the heavy sweep), -v (every
+/** A default-sweep point the family tests run with the heavy points: K1
+ * n=100 (see the header comment). */
+inline bool family_long_point(const uvcases::CaseRun &run)
+{
+  return std::string_view(run.def->id) == "K1" && run.point == 1;
+}
+
+/** The command line of a family test: --long (the heavy sweep and K1 n=100), -v (every
  * run, with its time) and --case ID (only that case). */
 struct FamilyArgs {
   bool heavy = false, verbose = false;
@@ -80,10 +91,14 @@ inline FamilyTally run_family(const uv::Method &m, uint16_t family, const Family
 {
   FamilyTally t;
   const bool verbose = args.verbose;
-  const uvcases::Sweep sweep = args.heavy ? uvcases::Sweep::Heavy : uvcases::Sweep::Default;
   const uvcases::Coord coords[] = {uvcases::Coord::Double, uvcases::Coord::Float, uvcases::Coord::Lattice};
-  for (const uvcases::CaseRun &run : uvcases::enumerate(sweep)) {
+  for (const uvcases::CaseRun &run : uvcases::enumerate(uvcases::Sweep::All)) {
     if (args.only && std::string_view(args.only) != run.def->id) {
+      continue;
+    }
+    /* --long: the heavy points and family_long_point; otherwise the rest */
+    const bool in_long = run.def->sweep[run.point].heavy || family_long_point(run);
+    if (in_long != args.heavy) {
       continue;
     }
     for (const uvcases::Coord coord : coords) {

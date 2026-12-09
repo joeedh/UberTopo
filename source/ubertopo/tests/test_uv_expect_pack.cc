@@ -11,9 +11,10 @@
  * cause. It prints, per run, the numbers the built log records.
  *
  * K1 p1 (10^4 charts, unwrapped in three types) runs under the long label
- * (test_uv_expect_pack_long, --all); the short test runs every other point.
+ * (test_uv_expect_pack_long, --long: K1 p1 alone); the short test runs every
+ * other point, and --all runs every point.
  *
- * Usage: test_uv_expect_pack [--all] [-v] [--case ID] */
+ * Usage: test_uv_expect_pack [--all | --long] [-v] [--case ID] */
 
 #include <chrono>
 #include <cstdio>
@@ -190,8 +191,9 @@ int main(int argc, char **argv)
     if (args.only ? std::string_view(args.only) != id : !pack_case(id)) {
       continue;
     }
-    if (!all && id == "K1" && run.point == 1) {
-      continue; /* 10^4 charts: long */
+    const bool k1_large = id == "K1" && run.point == 1; /* 10^4 charts: long */
+    if (args.heavy ? !k1_large : !all && k1_large) {
+      continue;
     }
     for (const uvcases::Coord coord : coords) {
       ue::EvalResult r;
