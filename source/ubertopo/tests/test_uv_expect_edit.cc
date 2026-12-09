@@ -14,7 +14,9 @@
  *     snapshot taken after the edits, the coord of each corner, the chart
  *     and page of each face outside the scope, and the seam of each edge
  *     with no coedge in it, compared bit for bit. The chart set rebuilt
- *     from the layout over every face holds the scope's charts as they are;
+ *     from the layout over every face holds the scope's charts as they are.
+ *     The scope's chart ids start one past the largest id outside it
+ *     (UnwrapReport::chart_offset), so none collides (W19, mutant M21);
  *  5. a full re-unwrap through the editor (its kept cache) and one through
  *     the bulk path on a copy taken before it (a fresh cache). RerunDiff:
  *     rows whose coord, chart, page or seam differ, bit for bit;
@@ -251,6 +253,25 @@ template <geom::CoordType C> void run_c6(const uvcases::CaseRun &run, uvcases::C
     k.for_each_radial(topo::EdgeRef(e), [&](topo::CoedgeRef c) { touches = touches || in_scope[k.face_of(c).i]; });
     em.untouched_changed += !touches && before.seam[e] != after.seam[e];
   });
+  /* the scope's chart ids start past every id outside it */
+  {
+    uint32_t mx = 0, clash = 0;
+    bool any = false;
+    k.faces.for_each_live([&](uint32_t f) {
+      if (!in_scope[f] && after.chart[f] != topo::NONE && (!any || after.chart[f] > mx)) {
+        mx = after.chart[f];
+        any = true;
+      }
+    });
+    k.faces.for_each_live([&](uint32_t f) {
+      clash += in_scope[f] && after.chart[f] != topo::NONE && any && after.chart[f] <= mx;
+    });
+    if (!any || r1.chart_offset != mx + 1 || clash) {
+      printf("FAIL C6 [%s]: chart offset %u, largest id outside the scope %u, %u scope faces at or below it\n", cn,
+             r1.chart_offset, mx, clash);
+    }
+    UT_CHECK(any && r1.chart_offset == mx + 1 && clash == 0);
+  }
   /* the rebuilt chart set holds the scope's charts as they are */
   {
     uv::ChartOptions co;

@@ -12,11 +12,14 @@
  *  - --trail prints, for every coordinate type, the charts that didn't start
  *    from LSCM (and why), the unconverged ones, and the pinned ones with
  *    their pins: the farthest counted pin from its target, relative to the
- *    chart's UV diameter. Then the starts by kind. */
+ *    chart's UV diameter. Then the starts by kind.
+ * Before the family: with the default options, a flat 4 x 2 strip starts
+ * from LSCM's layout (W19, mutant M27). */
 
 #include <cmath>
 #include <string_view>
 
+#include "support/uv_chart_check.h"
 #include "support/uv_family_test.h"
 #include "ubertopo/topo/schema.h"
 #include "ubertopo/uv/param/pins.h"
@@ -129,6 +132,46 @@ void print_trails(const uv::TutteSdMethod &m, const ue::FamilyArgs &args)
 
 } // namespace
 
+/* the default options start a flat strip, where LSCM's layout is valid, from it */
+void test_default_start()
+{
+  test::UvTestMesh m;
+  for (uint32_t j = 0; j <= 2; j++) {
+    for (uint32_t i = 0; i <= 4; i++) {
+      m.vertex(double(i), double(j), 0.0);
+    }
+  }
+  for (uint32_t j = 0; j < 2; j++) {
+    for (uint32_t i = 0; i < 4; i++) {
+      const uint32_t v = j * 5 + i;
+      m.polygon({{v, v + 1, v + 6, v + 5}});
+    }
+  }
+  m.layout("main");
+  test::uvc::Case<double> kc(m);
+  uv::ChartSet cs;
+  uv::ChartOptions co;
+  co.mode = uv::ChartMode::Seams;
+  UT_CHECK(kc.ok && kc.charts(cs, co) == uv::ChartBuildCode::Ok && cs.chart_count() == 1);
+  if (cs.chart_count() != 1) {
+    return;
+  }
+  litestl::util::Vector<uv::TriClass> op_cls, judge_cls;
+  uv::classify_tris(cs, cs.op, op_cls);
+  uv::classify_tris(cs, cs.judge, judge_cls);
+  litestl::util::Vector<double2> uvs;
+  uv::ChartReport rep;
+  const char *reason = nullptr;
+  uv::TutteSdTrail tr;
+  UT_CHECK(uv::tutte_sd_chart(cs, 0, std::span<const uv::TriClass>(op_cls.data(), op_cls.size()),
+                              std::span<const uv::TriClass>(judge_cls.data(), judge_cls.size()), uv::TutteSdOptions(),
+                              uvs, rep, reason, &tr));
+  if (tr.start != uv::StartKind::Lscm || tr.lscm != uv::SdLscmStart::Used) {
+    printf("FAIL default start: %s (LSCM: %s)\n", uv::start_kind_name(tr.start), uv::sd_lscm_start_name(tr.lscm));
+  }
+  UT_CHECK(tr.start == uv::StartKind::Lscm && tr.lscm == uv::SdLscmStart::Used && rep.start == uv::StartKind::Lscm);
+}
+
 int main(int argc, char **argv)
 {
   topo::register_column_types();
@@ -145,6 +188,7 @@ int main(int argc, char **argv)
       m.opt.lscm.ignore_pins = std::string_view(argv[i + 1]) != "honour";
     }
   }
+  test_default_start();
   if (trail) {
     print_trails(m, args);
     return ut_test_end();

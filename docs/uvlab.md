@@ -41,7 +41,7 @@ Common runs:
 | `--blender-data=DIR` | Blender's stored results for the generated cases | the repository's `source/ubertopo/tests/data/uv/blender` |
 | `--export-blender=DIR` | write the selected cases for Blender, and exit (see below) | |
 | `--blender-max-corners=N` | with `--export-blender`, skip case points above N corners (summed over layouts); 0 for no limit | 16384 |
-| `--timing` | also write `timing.json` | off |
+| `--timing` | also write `timing.json`, and print the wall time by phase (W19) | off |
 | `--quiet` | no progress lines | off |
 | `--list` | list the cases, methods and views, then exit | |
 
@@ -67,7 +67,9 @@ For each selected case × point × coordinate type × layout × method:
 ```
 OUT/index.html       the contact sheet
 OUT/summary.json     every run, for machines ("uvlab-summary-1")
-OUT/timing.json      wall times (only with --timing)
+OUT/timing.json      wall times (only with --timing): per run, the method (ns) and the
+                     later phases (measure_ns, grade_ns, render_ns, write_ns); the
+                     whole lab's phases (load, build, chart sets, index)
 OUT/runs/<case>-p<point>[-s<seed>]-<coord>-L<layout>-<method>/
     metrics.json     everything measured ("uvlab-run-1")
     report.html      the run's page

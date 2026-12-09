@@ -2229,3 +2229,25 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Technique:** to find which, rerun one case (`test_uv_probes --all --case D4 -v`)
   with the split's seeds and labels printed on both sides; the first differing stage
   is the source.
+
+## A benchmark runs 2–2.5 times slower than the same code did days before (W19)
+
+- **Symptom:** `bench_uv_xl --stage lscm --kind sphere --threads 1 --kernel sse2` took
+  18.4 s on 2026-12-08, against 7.7 s for the same stage, binary options and litestl
+  solver on 2026-12-06 (built log, W9b step 6). The threaded run was slower by the same
+  factor (8.2 s against 3.5 s). The machine was idle (no other process above 1 % CPU),
+  on AC power, and High priority changed nothing.
+- **Cause:** not found. The code is the same (no change under litestl `solve/` since),
+  so it is the machine's state (the hybrid CPU's clocks or core placement, the power
+  plan). The reported clock was the 2.1 GHz base.
+- **Technique:** before comparing a benchmark with an older figure, rerun the older
+  figure's own command as a calibration in the same session, and record both. Compare
+  figures only within one session; across days, compare ratios to the calibration run.
+
+## uvlab's `timing.json` gave 0 ns for the `unwrap` and `auto` runs (W19)
+
+- **Symptom:** the phase timers summed to a fraction of the lab's total on the .blend
+  meshes; the missing time was in the pipeline runs, whose `ns` was 0.
+- **Cause:** `run_pipeline` hands `run_one` a precomputed `MethodOutput`, and only
+  `run_method` sets `MethodOutput::ns`.
+- **Fix:** `run_pipeline` times `unwrap_auto` and sets `mo.ns` itself.

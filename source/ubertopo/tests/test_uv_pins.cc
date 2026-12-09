@@ -9,8 +9,11 @@
  *    Lattice: the mode, the kept, dropped and soft pins, the reflection
  *    test, hard and translated pins met bit for bit in the stored float2,
  *    mirrored only on P4, and every chart accepted;
- *  - the principal-axes option turns a rotated strip's long side onto u. */
+ *  - the principal-axes option turns a rotated strip's long side onto u;
+ *  - count_flips counts a UV triangle of zero area as flipped, in either
+ *    orientation (W19, mutant M02). */
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string_view>
@@ -398,6 +401,55 @@ void test_principal_axes()
   }
 }
 
+/* ---- count_flips: a triangle of zero area in UV is flipped ---- */
+
+void test_zero_area_flips()
+{
+  /* a 2 x 1 strip of unit quads, laid out by LSCM, then collapsed onto u */
+  test::UvTestMesh m;
+  for (uint32_t j = 0; j <= 1; j++) {
+    for (uint32_t i = 0; i <= 2; i++) {
+      m.vertex(double(i), double(j), 0.0);
+    }
+  }
+  m.polygon({{0, 1, 4, 3}});
+  m.polygon({{1, 2, 5, 4}});
+  m.layout("main");
+  test::uvc::Case<double> kc(m);
+  ChartSet cs;
+  uv::ChartOptions co;
+  co.mode = uv::ChartMode::Seams;
+  UT_CHECK(kc.ok && kc.charts(cs, co) == uv::ChartBuildCode::Ok && cs.chart_count() == 1);
+  if (cs.chart_count() != 1) {
+    return;
+  }
+  util::Vector<uv::TriClass> op_cls, judge_cls;
+  uv::classify_tris(cs, cs.op, op_cls);
+  uv::classify_tris(cs, cs.judge, judge_cls);
+  util::Vector<double2> uvs;
+  uv::ChartReport rep;
+  const char *reason = nullptr;
+  UT_CHECK(uv::lscm_chart(cs, 0, std::span<const uv::TriClass>(op_cls.data(), op_cls.size()), uv::LscmOptions(), uvs,
+                          rep, reason));
+  util::Vector<float2> uv;
+  for (const double2 &p : uvs) {
+    uv.append(float2(float(p[0]), float(p[1])));
+  }
+  const std::span<const uv::TriClass> js(judge_cls.data(), judge_cls.size());
+  const uint32_t n = cs.chart(0).judge_end - cs.chart(0).judge_begin;
+  uint32_t fp = 0, fn = 0, dp = 0, dn = 0;
+  uv::count_flips(cs, 0, std::span<const float2>(uv.data(), uv.size()), js, 1, fp, dp);
+  uv::count_flips(cs, 0, std::span<const float2>(uv.data(), uv.size()), js, -1, fn, dn);
+  UT_CHECK(n == 4 && dp == 0 && dn == 0 && std::min(fp, fn) == 0 && std::max(fp, fn) == n);
+  for (float2 &p : uv) {
+    p[1] = 0.0f;
+  }
+  uv::count_flips(cs, 0, std::span<const float2>(uv.data(), uv.size()), js, 1, fp, dp);
+  uv::count_flips(cs, 0, std::span<const float2>(uv.data(), uv.size()), js, -1, fn, dn);
+  printf("zero area: %u judge triangles, flipped %u (positive) %u (negative)\n", n, fp, fn);
+  UT_CHECK(fp == n && fn == n && dp == 0 && dn == 0);
+}
+
 } // namespace
 
 int main()
@@ -409,5 +461,6 @@ int main()
   test_anchors_invariant();
   test_pin_plans();
   test_principal_axes();
+  test_zero_area_flips();
   return ut_test_end();
 }

@@ -1042,6 +1042,31 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ---
 
+## DEC-026 — The UV system as built: a per-chart pipeline, measured rather than gated
+
+- **Date:** 2026-12-08 (W19). Design [design/uv.md](design/uv.md). Plans:
+  [UV generation](plans/2026-12-02-uv-generation.md),
+  [phase 3](plans/2026-12-03-uv-phase3.md); as built:
+  [the built log](plans/2026-12-02-uv-generation-built.md).
+- **Shape:** `uv::unwrap()` runs charting (seams, automatic charting and merging),
+  topology cuts, a five-step fallback chain per chart (requested method, LSCM, Tutte+SD,
+  one chart per face, a projection per face), feedback splits for charts over the
+  distortion bound, then packing and one write (bulk, or one editor transaction).
+- **Per chart (owner, 2026-12-06):** a chart that is accepted is never re-solved, moved
+  or demoted by another chart's failure.
+- **Robustness scope (owner, 2026-12-06):** "we might be aiming for too high of a
+  robustness level." One fix attempt per failing case, then it is recorded; no tuning
+  loops; slow tests under the ctest label `long`.
+- **Determinism:** Strict only (P1); `Determinism::Relaxed` is an alias of Strict for now
+  (W17). Thread-count identity is measured; probe and cross-compiler differences are
+  measured and reported, never a CI gate (W18).
+- **Solver:** every factorization goes through `UvLinearSolver` over litestl's
+  supernodal LDLᵀ (OI-UV-10, W9b); litestl's simplicial `Ldlt` stays as the oracle.
+- **Targets:** §8.3's wall-time targets are checked by `bench_uv` (a manual target, not a
+  ctest); W19 recorded the measurements and proposed new targets where they are missed.
+
+---
+
 ## Open questions
 
 - ~~Q-A — WASM target~~ → DEC-005 (native N-API in a Chromium shell).
@@ -1063,3 +1088,4 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   **moved** into litestl and generalised, with Sculptcore becoming a client? Or should
   litestl get a new implementation modelled on it, leaving Sculptcore untouched for now?
   See [research/sculptcore-brep-reference.md §3](research/sculptcore-brep-reference.md#3-proposed-reuse-path-input-to-the-core-data-model-design-doc).
+

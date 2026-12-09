@@ -4,7 +4,8 @@
  *    one float step, lie one inside the other, or coincide;
  *  - one chart wrapped past a full turn (crossing), short of one (injective),
  *    and exactly one with its ends on top of each other (touching); a chart
- *    folded back over itself;
+ *    folded back over itself; one triangle collapsed onto a line, whose only
+ *    touches are between neighbouring boundary segments (W19, mutant M28);
  *  - the even-odd point test with a hole, and segments with unset ends;
  *  - the report doesn't depend on the thread count;
  *  - stacked charts: the hit cap per chunk truncates deterministically. */
@@ -154,6 +155,22 @@ template <geom::CoordType C> void test_self()
     if (r.ok) {
       const uv::ChartMetrics &cm = r.rep.chart[0];
       UT_CHECK(cm.counts.flipped == 0 && cm.self_cross == 0 && cm.self_touch > 0 && cm.injective == 0);
+    }
+  }
+  /* one triangle collapsed onto u: every pair of its boundary segments are
+   * neighbours, and two of them fold back over each other */
+  {
+    UvTestMesh m;
+    m.vertex(0, 0, 0);
+    m.vertex(2, 0, 0);
+    m.vertex(1, 1, 0);
+    m.polygon({{0, 1, 2}});
+    uvs_from_positions(m, [](const double3 &p, uint32_t) { return float2(float(p[0]), 0.0f); });
+    Measured<C> r(m);
+    UT_CHECK(r.ok && r.cs.chart_count() == 1);
+    if (r.ok) {
+      const uv::ChartMetrics &cm = r.rep.chart[0];
+      UT_CHECK(cm.self_touch > 0 && cm.self_cross == 0 && cm.injective == 0);
     }
   }
   /* folded: the right quad mirrored onto the left one across x = 1 */

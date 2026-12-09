@@ -10,12 +10,17 @@
  *  - an open cylinder: every face joined within the angle limit, every face
  *    in one chart, each chart edge-connected (round 0's roots are exactly the
  *    automatic charts);
+ *  - two quads folded along their shared edge: one chart when the normals
+ *    are 50 degrees apart (within the 75 degree limit), two at 80 (W19,
+ *    mutant M16);
  *  - a sphere: two runs give the same partition and UVs, byte for byte;
  *  - the merge pass (W15b, docs/plans/2026-12-07-uv-w15b-chart-merge.md):
  *    the cube's sides never merge (each candidate is a fold of two planar
  *    charts); a capped cylinder merges to fewer charts, each accepted at
  *    step 1 with no split; merging off equals a pass with no attempt
- *    allowed, bit for bit; a pinned chart takes no part;
+ *    allowed, bit for bit; a bound below every layout's (-1) rejects every
+ *    merge that acceptance passes (W19, mutant M17); a pinned chart takes no
+ *    part;
  *  - the pipeline's guarantees on each: UVs finite, inconsistent and
  *    uncovered 0. */
 
@@ -217,6 +222,42 @@ void test_cylinder()
   }
 }
 
+/* two unit quads sharing the edge x = 1, the second turned up by @p deg */
+void test_fold_at(double deg, uint32_t expect)
+{
+  const double a = deg * 3.14159265358979323846 / 180.0;
+  test::UvTestMesh m;
+  m.vertex(0, 0, 0);
+  m.vertex(1, 0, 0);
+  m.vertex(1, 1, 0);
+  m.vertex(0, 1, 0);
+  m.vertex(1 + std::cos(a), 0, std::sin(a));
+  m.vertex(1 + std::cos(a), 1, std::sin(a));
+  m.polygon({{0, 1, 2, 3}});
+  m.polygon({{1, 4, 5, 2}});
+  m.layout("main");
+  Built b;
+  build(m, b);
+  /* only the angle test decides: no compactness or boundary cost, no merge */
+  uv::AutoOptions o;
+  o.charting.w_compact = 0.0;
+  o.charting.w_boundary = 0.0;
+  o.merge.enabled = false;
+  uv::SeamResult r;
+  uv::AutoChartReport ar;
+  UT_CHECK(b.ok && uv::unwrap_auto(b.k, "main", b.tc, o, r, &ar) == uv::ChartBuildCode::Ok);
+  if (ar.charts != expect) {
+    printf("FAIL fold %.0f deg: %u charts, expected %u\n", deg, ar.charts, expect);
+  }
+  UT_CHECK(ar.charts == expect);
+}
+
+void test_fold()
+{
+  test_fold_at(50.0, 1);
+  test_fold_at(80.0, 2);
+}
+
 void test_sphere_deterministic()
 {
   test::UvTestMesh m;
@@ -293,6 +334,13 @@ void test_merge_cylinder()
   uv::MergeOptions zero;
   zero.attempts_per_chart = 0;
   UT_CHECK(run(b, uv::ChartingMode::Auto, r_zero, a_zero, zero));
+  /* a bound below every layout's: acceptance passes merges, the bound rejects them all */
+  uv::MergeOptions neg;
+  neg.angle_p95 = -1.0;
+  uv::SeamResult r_neg;
+  uv::AutoChartReport a_neg;
+  UT_CHECK(run(b, uv::ChartingMode::Auto, r_neg, a_neg, neg));
+  UT_CHECK(a_neg.merge.merges == 0 && a_neg.merge.rejected_merge_bound > 0 && a_neg.charts == a_off.charts);
   /* merging off is W15: no pass; no attempt allowed: the pass changes nothing */
   UT_CHECK(a_off.merge.ran == 0 && a_off.merge.before == a_off.charts && a_off.merge.after == a_off.charts);
   UT_CHECK(a_zero.merge.ran == 1 && a_zero.merge.attempts == 0 && a_zero.merge.out_of_attempts == 1);
@@ -345,6 +393,7 @@ int main(int argc, char **argv)
   test_modes();
   test_pinned();
   test_cylinder();
+  test_fold();
   test_sphere_deterministic();
   test_merge_cylinder();
   test_merge_pinned();

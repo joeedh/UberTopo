@@ -3308,3 +3308,175 @@ of [2026-12-08-uv-w18-probes.md](2026-12-08-uv-w18-probes.md).
   - UV long tests (`-L long -R "unwrap|fallback|cuts|auto|pack|api"`): 4 of 4 pass
     (`test_uv_expect_pack_long`, `test_uv_expect_unwrap_long`, `test_uv_fallback_sweep`,
     `test_uv_api_long`; no long test matches "cuts" or "auto").
+
+## W19
+
+Benchmarks, the .blend meshes, a mutation run and the design doc, under §4's scope
+limits (measure and record; propose targets, don't optimize). **Built 2026-12-08 on
+branch `uv-w19`.** Plan: [2026-12-08-uv-w19.md](2026-12-08-uv-w19.md) (v2, after its
+fresh-context review). Design doc: [design/uv.md](../design/uv.md) (DEC-026).
+
+- **Code (tests and tools only; no shared code changed):**
+  - `tests/bench_uv.cc` (manual target, not a ctest): `--stages`, `--charting`,
+    `--unwrap [--all]`, each single-threaded (`--threads 1`: the call inside one pool
+    task with one band) and threaded (the pool's 12 workers). `tests/support/uv_bench.h`
+    holds Z1's mesh and `run_serial`, now shared with `bench_uv_xl`.
+  - uvlab `--timing`: wall time by phase, printed and in `timing.json`; pipeline runs
+    now record their time (`docs/debugging.md`).
+  - `tools/uv/mutate.mjs`: the mutation run (below).
+  - Seven small checks in six short tests, each killing a surviving mutant (below).
+- **Strict against Relaxed: skipped.** `Determinism::Relaxed` behaves as Strict (W17
+  decision 5), so the comparison would time the same code twice.
+- **How it was measured:** clang-cl Release, the reference machine, one benchmark process
+  at a time, nothing else running. Stages: `--kernel sse2` (W9b decision 3), best of 3.
+  **Caveat:** on this day the machine ran the same code 2.2–2.4× slower than on
+  2026-12-06: `bench_uv_xl --stage lscm --kind sphere --threads 1 --kernel sse2` took
+  18.4 s against W9b's 7.7 s, with no code change under litestl `solve/` and the
+  machine idle (`docs/debugging.md`). The M and L figures below may be high by a similar
+  factor; the XL stage figures are W9b's (same code), with today's check beside them.
+
+### §8.3's wall-time targets
+
+Single-threaded figures are judged (§8.3); threaded ones are given for reference. Z1 is
+a grid and a sphere cut pole to pole; on the grid LSCM is exact, so the nonlinear
+stages are judged on the sphere.
+
+| Stage | Size | Target | Measured, 1 thread | 12 threads | Verdict |
+|---|---|---|---|---|---|
+| LSCM (assembly, factor, solve) | M | 0.05 s | grid 0.024, sphere 0.020 | 0.022, 0.018 | met |
+| | L | 0.8 s (goal 0.5) | grid 0.37, sphere 0.88–0.90 | 0.24, 0.57 | **missed** (sphere) |
+| | XL | 10 s | W9b: grid 8.3, sphere 7.7; today 20.8, 18.6 | today 8.3, 8.2 | met on W9b's figure; missed today |
+| ABF++ (to convergence) | M | 0.5 s | sphere 0.089 (7 Newton factorizations) | 0.082 | met |
+| | L | 5 s | sphere 4.41–4.48 (6) | 2.33 | met |
+| | XL | 60 s | W9b: sphere 29.1 | 11.6 | met |
+| ARAP, 20 iterations, without the initializer | M | 0.1 s | sphere 0.025 | 0.025 | met |
+| | L | 1 s | sphere 0.93, grid 0.87 | 0.64, 0.61 | met |
+| | XL | 15 s | W9b: sphere 6.1 | 3.5 | met |
+| Tutte+SD (to convergence) | M | 0.5 s | sphere 0.10 (10 factorizations) | 0.086 | met |
+| | L | 5 s | sphere 6.23–6.24 (10) | 2.46–2.73 | **missed** |
+| | XL | 180 s | W9b: sphere 44.2 | 14.1 | met |
+| Charting from seams | M | 0.02 s | 0.004–0.005 | 0.004–0.005 | met |
+| | L | 0.2 s | 0.05–0.15 | 0.05–0.16 | met |
+| | XL | 2 s | 2.47–2.51 | 2.45–2.55 | **missed** |
+| Automatic charting (`auto_chart` + merge) | M | 0.2 s | grid 0.008, Z2 0.009; sphere 0.011 + merge 0.30 | similar | **missed** (sphere, the merge) |
+| | L | 2 s | grid 0.09, Z2 0.36; sphere 0.13 + merge 7.8 | sphere 0.41 + 8.5 | **missed** (sphere, the merge) |
+| | XL | 20 s | grid 4.9, Z2 6.1; sphere 6.6 + merge 207 | sphere 6.6 + 112 | **missed** (sphere, the merge) |
+| Packing, per 10⁴ charts | | 1 s | K1 n=100 (10⁴ charts): 4.35 s | 4.24 | **missed** |
+| Every case, whole `unwrap` | | 10 s | 191 default-sweep points (double): `unwrap` ≤ 8.4 s on every one; with `pack()`, 6 over 10 s | | met for `unwrap`; **missed** with packing |
+
+- **Sizes:** Z1 M/L/XL = 1.0·10⁴, 1.0·10⁵, 1.0·10⁶ triangles; Z2 at about 2 triangles a
+  face (9.9·10⁴ and 1.0·10⁶ at L and XL; the XL point is outside its sweep).
+- **Factor sizes** (`LinearStats`, L): LSCM grid nnz(L) 9.6·10⁶ (n = 101 246), sphere
+  8.3·10⁶; ARAP's scalar Laplacian 2.1–2.5·10⁶; Tutte+SD and ABF++ 8.2·10⁶. XL: LSCM
+  1.1·10⁸ (grid), 9.9·10⁷ (sphere).
+- **Iterations** (L, sphere): ABF++ 6 Newton iterations; ARAP 13 local/global (47 on the
+  grid); Tutte+SD 11 from LSCM's start.
+- **Where the misses come from:**
+  - **Automatic charting's merge pass** dominates on curved input: each candidate is
+    solved by the requested method (ABF++) and judged, so on the sphere it costs several
+    whole-mesh solves (7–8 attempts, 207 s at XL single-threaded). `auto_chart` itself is
+    within every target (4.9–6.6 s at XL against 20 s).
+  - **Packing** is slow on large or long charts, not on many small ones: one chart of
+    10⁵ triangles packs in 16 s, of 10⁶ in 70 s; G5 (n = 10⁴) 121 s; D5 kind=1 turns=100
+    252 s (W17 already recorded the strips). K1's 10⁴ charts take 4.4 s.
+  - **Charting from seams at XL** (2.5 s) and **LSCM and Tutte+SD at L** are within
+    1.1–1.25× of their targets, inside today's machine slowdown.
+- **Whole unwrap, Z and the largest point of each group** (`bench_uv --unwrap`, 1 thread
+  / 12 threads; `unwrap` then `pack`):
+  - Z1 grid: 10⁵ 2.2 / 1.8 s (+ pack 16 s); 10⁶ 37 / 25 s (+ pack 70 s).
+  - Z1 sphere: 10⁵ 10.1 / 7.0 s (ABF++ rejects the whole sphere, feedback splits it in 2,
+    3 solves); 10⁶ 150 / 76 s (+ pack 65–71 s).
+  - Z2: 10⁵ faces 4.7 / 3.9 s (+ pack 25 s).
+  - K1 n=100: 8.4 / 6.3 s (+ pack 4.4 s); per-chart overhead, about 0.8 ms a chart.
+  - Every other group's largest point: `unwrap` ≤ 5.8 s (D5 kind=0 turns=1000); packing
+    as above.
+- **Proposed targets for the owner** (each with the measured figure; no optimization was
+  done):
+  1. LSCM at L: 1.0 s (measured 0.88–0.90 s on the sphere); the 0.5 s goal stays.
+  2. Tutte+SD at L: 8 s (measured 6.2 s).
+  3. Charting from seams at XL: 3 s (measured 2.5 s).
+  4. Automatic charting: keep M 0.2 / L 2 / XL 20 s for `auto_chart`, and give the
+     merge pass its own target in whole-mesh solves of the requested method: at most 10
+     (measured 7–8 attempts on the sphere), or cap its work at XL.
+  5. Packing per 10⁴ small charts: 5 s (measured 4.4 s). Packing one large or long chart
+     (16–250 s) goes with W17 decision 6's follow-up, only if a consumer needs it.
+  6. Whole `unwrap` per case: keep 10 s for `unwrap` (met on every default point) and
+     judge `pack()` separately under item 5; Z1's sphere at 10⁵ (10.1 s) is a heavy
+     point: 15 s; Z1 and Z2 at XL: 180 s.
+  7. Re-measure the M and L rows on a day the calibration run matches W9b's.
+
+### The .blend meshes (OI-UV-1; private, local only)
+
+- **How to run** (the report stays outside the repo; nothing from it is committed):
+
+  ```
+  ut_uvlab --out=<local dir> --cases=blend --blend-dir=<converted meshes>
+           --methods=unwrap,auto,abf,lscm --coords=double,float --timing
+  ```
+
+  `test_blend_mesh` with `UBERTOPO_BLEND_DIR` set passes.
+- **Aggregate result, not graded:** every mesh of the local corpus ran, every layout, in
+  double and float; 0 errors. The pipeline in Seams mode (`unwrap`) and in Auto mode
+  (`auto`) accepted every chart: no flips, no overlaps, every chart injective, worst
+  angle p95 1.3 (the bound is 2.0). The single stages without the fallback (ABF++, LSCM)
+  fail on most layouts (flips and overlaps), as expected of artists' seams. The slowest
+  `unwrap` took under 8 s, on a mesh of under 2.5·10⁴ triangles.
+- Some charts come out mirrored as a whole; uvlab reports that, and it is not a flip.
+
+### uvlab's default report (OI-UV-11)
+
+- `ut_uvlab --out=<dir> --timing` (400 runs, the two baselines, double): **20 s** today,
+  not OI-UV-11's 55 s (and on a slow day for the machine, above), so the slowdown
+  OI-UV-11 saw is not reproduced.
+- Where the time goes: views (rendering and PNG compression) 16.7 s (83 %), run files
+  0.8 s, build 0.5 s, metrics 0.45 s, chart sets 0.27 s, the methods 0.01 s.
+- One case dominates the views: K1 n=100 (10⁴ charts) takes 2.6–5.9 s of rendering for
+  its planar run, 0.37 s a view; no other run takes over 0.25 s.
+- **Fix:** none needed in the renderer for OI-UV-11. The one cheap fix made was in the
+  timing itself (pipeline runs reported 0 ns). Rendering a run's views in parallel would
+  cut most of the 16.7 s; not done (not obvious, and the report is fast enough).
+
+### The mutation run
+
+- `node tools/uv/mutate.mjs [--only M01,M02] [--out file]`: 30 hand-made mutants over
+  `uv/` (acceptance, classes, the chain and feedback, cuts, charting and merging,
+  packing, the API, the nonlinear solves, metrics, the guard). Each is built and run
+  against the short UV tests (`-LE long -R "uv|tess_overlay|dcc_serialize" -E
+  compile_`, 40 tests, about 4 minutes a mutant); a journal in the build directory
+  restores the source if the run is interrupted. litestl's `solve/` was not mutated
+  (out of this run's scope; an option for the owner).
+- **Result: 20 killed, 10 survived, 0 invalid.** Baseline and the final clean run: 40 of
+  40 pass.
+- **Killed by a new small test (7),** each checked with `--only` (7 of 7 killed):
+  - M02 (accept.cc: a UV triangle of zero area isn't counted as flipped):
+    `test_uv_pins` counts a 2 × 1 strip collapsed onto u as all flipped, in either
+    orientation.
+  - M16 (auto.cc: charts join within half the angle limit): `test_uv_auto` folds two
+    quads by 50° (one chart) and 80° (two), with the cost terms and merging off.
+  - M17 (merge.cc: merging ignores its own bound): `test_uv_auto`'s capped cylinder
+    with `MergeOptions::angle_p95 = -1` merges nothing and counts
+    `rejected_merge_bound`.
+  - M21 (api.cc: chart ids of a partial unwrap start at the largest id outside the
+    scope, not one past it): C6 in `test_uv_expect_edit` checks `chart_offset` and
+    that no scope face's id is at or below the largest outside it.
+  - M27 (tutte_sd.cc: Tutte+SD always starts from Tutte): `test_uv_expect_tutte_sd`
+    checks a flat strip starts from LSCM's layout with the default options.
+  - M28 (overlap.cc: neighbouring boundary segments folded back over each other aren't
+    a touch): `test_uv_overlap` collapses one triangle onto a line, where every pair of
+    boundary segments are neighbours.
+  - M29 (metrics.cc: p95 computed as p90): `test_uv_metrics` measures a 12 × 1 strip
+    with its last cell stretched (1/12 of the area): p95 is 1, p90 would be 0.
+- **Explained (3):**
+  - M12 (chain.cc: the feedback before step 4 also takes charts whose last attempt was
+    step 1): equivalent. With feedback on, a step-1 rejection for the bound or an
+    overlap already went to feedback or was marked to skip steps 2–3, so the dropped
+    guard never decides anything.
+  - M15 (cut.cc: a closed chart's cut starts at the root, not at a vertex far from it):
+    the cut is valid from any start. Starting far away makes the second sweep find
+    the chart's approximate diameter, a quality heuristic that no test grades.
+  - M25 (nonlinear.cc: the gradient test loosened from 2⁻³⁰ to 10⁻³): the solves still
+    converge to layouts that pass acceptance and the expectation table. The
+    determinism test sees it (3 of 107 recorded clang-cl hashes change: C2 kind=1, in
+    every coordinate type) but doesn't fail, by the owner's W18 decision (measure
+    only). A test that pins a solve's iterations or final gradient would kill it;
+    not added (it would pin a tolerance, not a behaviour).

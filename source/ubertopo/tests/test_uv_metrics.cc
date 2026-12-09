@@ -1,7 +1,8 @@
 /* Layout metrics (plan 2026-12-02-uv-generation §5.1, §5.2, W3), through
  * ChartSet and measure(), for double, float and Lattice:
  *  - analytic maps: affine maps with known sigma on a grid (raw and
- *    normalized, aggregates and threshold fractions), a cylinder unrolled
+ *    normalized, aggregates and threshold fractions), the percentiles by
+ *    area on a strip with one stretched cell (W19, mutant M29), a cylinder unrolled
  *    (isometric), exp on an annulus sector (conformal: MIPS near 2);
  *  - near-degenerate triangles keep their sigma2;
  *  - unset, faulty and mismatched UVs, a degenerate 3-D frame and a chart
@@ -162,6 +163,29 @@ UvTestMesh cylinder(uint32_t n, uint32_t rows, double r, double h)
     }
   }
   return m;
+}
+
+/* a 12 x 1 strip whose last cell is stretched 2x along u: that cell (1/12
+ * of the area) has angle distortion 1, the rest 0; p50 and p90 are 0, p95
+ * and p99 are 1 */
+template <geom::CoordType C> void test_percentiles()
+{
+  UvTestMesh m;
+  test::uvc::grid(m, 12, 1);
+  uvs_from_positions(m, [](const double3 &p, uint32_t) {
+    const double u = p[0] <= 11.0 ? p[0] : 11.0 + 2.0 * (p[0] - 11.0);
+    return float2(float(u), float(p[1]));
+  });
+  Measured<C> r(m, ChartMode::Islands, with_norm(Normalization::Raw));
+  UT_CHECK(r.ok && r.cs.chart_count() == 1);
+  if (!r.ok) {
+    return;
+  }
+  const uv::MetricStats &sa = r.rep.chart[0].stat[int(Metric::Angle)];
+  if (!(sa.p50 < 1e-9 && std::fabs(sa.p95 - 1.0) < 1e-9 && std::fabs(sa.p99 - 1.0) < 1e-9)) {
+    fprintf(stderr, "percentiles: p50 %.17g p95 %.17g p99 %.17g\n", sa.p50, sa.p95, sa.p99);
+  }
+  UT_CHECK(sa.p50 < 1e-9 && std::fabs(sa.p95 - 1.0) < 1e-9 && std::fabs(sa.p99 - 1.0) < 1e-9);
 }
 
 template <geom::CoordType C> void test_cylinder()
@@ -584,6 +608,7 @@ template <geom::CoordType C> void run()
 {
   test_mirrored<C>();
   test_affine<C>();
+  test_percentiles<C>();
   test_cylinder<C>();
   test_conformal<C>();
   test_needles<C>();

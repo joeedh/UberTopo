@@ -34,6 +34,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 ### Procedural core
 
 - [procedural-core.md](design/procedural-core.md) — **Draft v0.3** (DEC-025). Core solver principles and layering for the procedural systems derived from UberTopo: the owner's requirements and decisions verbatim (2026-12-05), persistent IDs wired from node outputs (`Ref<Kind>`, resolve nodes, literal refs a hard error), one IR with graphs, scripts and groups as spellings of it, the in-house scripting language's constraints, instanceable node groups (instance paths in IDs, shared cache), cycles default-off as a run switch for comparing cyclic and non-cyclic workflows, with every back-edge an explicit feedback edge reading a keyed state input from the previous evaluation (a computed `has_feedback` group property, run-time detection of hidden cycles through the spatial index), fast and strict determinism tiers, region-keyed dynamic dependencies, the spatial query and shared sampling layers above the core; open items OI-PC-3, -5, -7 and -8
+- [uv.md](design/uv.md) — The UV system as built (DEC-026): where the code is, the pipeline (charting, cuts, the per-chart fallback chain, acceptance, feedback, packing, the write), the stages and their solver, determinism and probes, what is measured (the table, `bench_uv`, uvlab, the mutation script) and the limits the owner accepted
 
 ## Plans (`plans/`)
 
