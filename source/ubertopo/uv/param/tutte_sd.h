@@ -98,7 +98,10 @@ enum class SdLscmStart : uint8_t {
   Off,      /* TutteSdOptions::lscm_start is off */
   Used,     /* valid, and the start */
   Failed,   /* lscm_chart failed (no anchors, a failed factorization) */
-  Mirrored, /* LSCM mirrored the chart (pins honoured that demand a reflection) */
+  /* LSCM mirrored the chart: pins that demand a reflection, honoured only when
+   * TutteSdOptions::lscm doesn't ignore pins (not the default, sd_lscm_options;
+   * test_uv_expect_tutte_sd --lscm-pins honour) */
+  Mirrored,
   Flips,    /* a guard row flipped or of zero area */
   Overlaps, /* the boundary crosses or touches itself, or the test was truncated */
   Unconverged, /* used, but the solve from it didn't converge; solved again from Tutte's */

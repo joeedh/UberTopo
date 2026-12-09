@@ -215,14 +215,13 @@ void test_defaults()
   UT_CHECK(df::kStallIterations >= 1 && df::kLbfgsHistory >= 1);
   UT_CHECK(df::kEnergyFloorRel < df::kEnergyRel && df::kGradRel < df::kGradStallRel);
   for (const double t : {df::kEnergyFloorRel, df::kGradRel, df::kGradStallRel, df::kEnergyRel, df::kArapEnergyRel,
-                         df::kCgResidualRel, df::kPivotRel, df::kRegularize, df::kPinUnmetRel})
+                         df::kPivotRel, df::kRegularize, df::kPinUnmetRel})
   {
     UT_CHECK(t > 0.0 && t < 1.0);
   }
   UT_CHECK(df::kArmijo > 0.0 && df::kArmijo < 0.5);
   UT_CHECK(df::kBacktrack > 0.0 && df::kBacktrack < 1.0 && df::kMaxBacktracks >= 1);
   UT_CHECK(df::kFirstStepOfMaxStep > 0.0 && df::kFirstStepOfMaxStep < 1.0);
-  UT_CHECK(df::kCgIterationsPerSqrtN >= 1 && df::kCgMinIterations >= 1);
   UT_CHECK(df::kRegularizeRetries >= 1 && df::kFlipsPerEdge >= 1);
   UT_CHECK(ex::kExactTol > 0.0 && ex::kExactTol < ex::kExactLoose && ex::kExactLoose < 1.0);
   UT_CHECK(ex::kProbeUlps >= 1.0 && ex::kProbeUlps * 0x1p-23 < ex::kExactTol);

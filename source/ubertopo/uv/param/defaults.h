@@ -103,7 +103,8 @@ inline constexpr int kChartLloydPasses = 2;
  * candidate build) costs R + n work, R the complex's face, edge and coedge
  * capacities summed (the builds size arrays by capacity), n the union's
  * faces if it is solved. The pass makes at most kChartMergeAttemptsPerChart
- * attempts per chart it starts with, and stops before its work would pass
+ * times the number of charts it starts with attempts in all (one cap for the
+ * whole pass, not a cap per chart), and stops before its work would pass
  * max(kChartMergeWorkPerRow x R, kChartMergeMinWork): about 64 full-mesh
  * passes on a large mesh, never binding on a small one. */
 inline constexpr int kChartMergeAttemptsPerChart = 8;
@@ -158,14 +159,9 @@ inline constexpr double kGradStallRel = 0x1p-15;
 /** ARAP local/global: converged when the energy's relative decrease over a
  * round is at most kArapEnergyRel. */
 inline constexpr double kArapEnergyRel = 0x1p-20;
-/** Preconditioned CG: relative residual, and its iteration cap as a
- * multiple of sqrt(n), at least kCgMinIterations. A loose residual doesn't
- * buy speed safely: on LSCM at 1e5 triangles (W8 review), Eigen's CG with
- * IC(0) at a residual of 2^-20 still took 7156 iterations and was 4.6 % off
- * the direct solution. CG is not the large-chart route (plan OI-UV-10). */
-inline constexpr double kCgResidualRel = 0x1p-40;
-inline constexpr int32_t kCgIterationsPerSqrtN = 20;
-inline constexpr int32_t kCgMinIterations = 200;
+/* No CG constants: CG is not the large-chart route (plan OI-UV-10). On LSCM
+ * at 1e5 triangles (W8 review), Eigen's CG with IC(0) at a residual of 2^-20
+ * still took 7156 iterations and was 4.6 % off the direct solution. */
 
 /* ---- Line search (§4.5) ---- */
 inline constexpr double kArmijo = 0x1p-13;       /* sufficient decrease, about 1.2e-4 */
@@ -201,7 +197,8 @@ inline constexpr int64_t kAutoNdMinNnzNewton = 1500000;
  * O(n^2) flips for n corners, so a sheared n-gon can legitimately need more
  * than the cap. Reaching it is reported, the face keeps the flips made so far
  * (a valid triangulation), and its remaining non-Delaunay edges are counted.
- * W10a measures how often the cap binds on the cases. */
+ * W10a measured it: on the cases the worst face needs 1 flip per interior
+ * edge, so the cap never binds there (built log, W10a). */
 inline constexpr int32_t kFlipsPerEdge = 64;
 
 /* ---- Pins (§4.6) ---- */

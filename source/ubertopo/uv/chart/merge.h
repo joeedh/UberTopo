@@ -30,7 +30,8 @@
  *    absorb it. A rejected pair isn't tried again until one of its charts
  *    changes. Ids are auto_chart's, so ties follow its order (persistent ID
  *    on a freshly built complex). Sequential and deterministic.
- *  - Budgets (MergeOptions): attempts per starting chart, and work: R per
+ *  - Budgets (MergeOptions): attempts (attempts_per_chart times the starting
+ *    chart count, one cap for the whole pass), and work: R per
  *    attempt (R the face, edge and coedge capacities summed: the builds size
  *    arrays by capacity) plus the union's faces when it is solved, at most
  *    max(work_per_row R, min_work). Both are checked before an attempt.

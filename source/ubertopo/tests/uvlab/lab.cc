@@ -908,7 +908,8 @@ int run_lab(const Options &o)
     printf("uvlab: %u rows, %u runs, %u errors; %s/index.html\n", uint32_t(lab.rows.size()), runs, errors,
            o.out.c_str());
   }
-  return ok ? 0 : 1;
+  /* 1 if a run or a row had an error, or an output file couldn't be written (W20, D9) */
+  return ok && errors == 0 ? 0 : 1;
 }
 
 } // namespace ubertopo::test::uvlab
