@@ -4,7 +4,8 @@
  *    run's metrics.json, report.html and PNGs, found through summary.json);
  *  - the pages are self-contained: no scripts, no absolute links;
  *  - the compressed PNGs decode: a small inflater (fixed and stored blocks,
- *    which is all zlib_compress writes) and PNG unfiltering give back the
+ *    which is all litestl's deflate::zlibCompress writes) and PNG
+ *    unfiltering give back the
  *    image's pixels, on renders and on synthetic images that exercise long
  *    matches, far distances and incompressible data;
  *  - parse_args accepts the documented forms and rejects bad ones. */
@@ -14,7 +15,8 @@
 #include <string_view>
 
 #include "support/json.h"
-#include "ubertopo/uv/debug/deflate.h"
+#include "litestl/io/deflate.h"
+#include "ubertopo/uv/debug/image.h"
 #include "ut_test.h"
 #include "uvlab/lab.h"
 
@@ -118,7 +120,7 @@ bool zlib_inflate(const uint8_t *z, size_t n, util::Vector<uint8_t> &out)
       continue;
     }
     if (type != 1) {
-      return false; /* zlib_compress never writes dynamic blocks */
+      return false; /* zlibCompress never writes dynamic blocks */
     }
     for (;;) {
       const uint32_t s = fixed_symbol(r);
@@ -162,7 +164,7 @@ uint32_t be32(const uint8_t *p)
   return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | p[3];
 }
 
-/* An RGBA PNG with one IDAT (as encode_png_compressed writes) to pixels. */
+/* An RGBA PNG (as encode_png_compressed writes; IDAT chunks joined) to pixels. */
 bool decode_png(const uint8_t *d, size_t n, int &w, int &h, util::Vector<uint8_t> &px)
 {
   static const uint8_t sig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
@@ -261,11 +263,11 @@ void test_png_synthetic()
     const uint8_t v = i < 40000 ? rnd() : data[i - 32768];
     data.append(v);
   }
-  uv::debug::zlib_compress(data.data(), size_t(data.size()), z);
+  UT_CHECK(litestl::io::deflate::zlibCompress(data.data(), size_t(data.size()), z));
   UT_CHECK(zlib_inflate(z.data(), size_t(z.size()), back));
   UT_CHECK(back.size() == data.size() && memcmp(back.data(), data.data(), size_t(data.size())) == 0);
   UT_CHECK(z.size() < data.size() / 2);
-  uv::debug::zlib_compress(nullptr, 0, z);
+  UT_CHECK(litestl::io::deflate::zlibCompress(nullptr, 0, z));
   UT_CHECK(zlib_inflate(z.data(), size_t(z.size()), back) && back.size() == 0);
 }
 

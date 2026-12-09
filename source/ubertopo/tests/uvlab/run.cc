@@ -2,7 +2,7 @@
 
 #include "lab.h"
 #include "text.h"
-#include "ubertopo/uv/debug/deflate.h"
+#include "ubertopo/uv/debug/image.h"
 
 namespace ubertopo::test::uvlab {
 

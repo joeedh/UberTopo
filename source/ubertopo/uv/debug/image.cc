@@ -56,4 +56,14 @@ bool write_png(const Image &img, const char *path)
   return png::write(path, img.px.data(), img.width, img.height, 4);
 }
 
+bool encode_png_compressed(const Image &img, litestl::util::Vector<uint8_t> &out)
+{
+  return png::encode(img.px.data(), img.width, img.height, 4, out, png::Compression::Deflate);
+}
+
+bool write_png_compressed(const Image &img, const char *path)
+{
+  return png::write(path, img.px.data(), img.width, img.height, 4, png::Compression::Deflate);
+}
+
 } // namespace ubertopo::uv::debug

@@ -107,8 +107,7 @@ target_link_libraries(ubertopo_uv PUBLIC ubertopo_topo solve detmath predicates)
 
 # uv/debug/: the debug renders (§6): rasterizer, colour maps, views. Kept out of
 # ubertopo_uv so the core doesn't carry them; uvlab and the tests link it.
-add_library(ubertopo_uv_debug STATIC uv/debug/image.cc uv/debug/raster.cc uv/debug/colormap.cc uv/debug/views.cc
-            uv/debug/deflate.cc)
+add_library(ubertopo_uv_debug STATIC uv/debug/image.cc uv/debug/raster.cc uv/debug/colormap.cc uv/debug/views.cc)
 target_link_libraries(ubertopo_uv_debug PUBLIC ubertopo_uv)
 
 # dcc/: Editor transactions as coredcc commands (plan 2026-11-29-delegated-undo).

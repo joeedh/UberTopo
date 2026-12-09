@@ -63,4 +63,12 @@ bool encode_png(const Image &img, litestl::util::Vector<uint8_t> &out);
 /** Writes the image to @p path as PNG. */
 bool write_png(const Image &img, const char *path);
 
+/** The image as a compressed RGBA PNG (litestl io/png.h's Deflate option:
+ * per-row None/Sub/Up filters, one fixed-Huffman deflate block). False for an
+ * empty image. A pure function of the pixels: the same bytes everywhere. */
+bool encode_png_compressed(const Image &img, litestl::util::Vector<uint8_t> &out);
+
+/** Writes @p img to @p path as a compressed PNG. */
+bool write_png_compressed(const Image &img, const char *path);
+
 } // namespace ubertopo::uv::debug
