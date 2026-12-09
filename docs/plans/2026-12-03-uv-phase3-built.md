@@ -2617,3 +2617,24 @@ stages are judged on the sphere.
   5. M25: no test pinning a solve's final gradient, and the determinism hashes stay
      measure-only.
   6. uvlab's views are not rendered in parallel (20 s is fast enough).
+
+## W20
+
+The review of the documentation and the tests. **Built 2026-12-08 on branch `uv-w20`.**
+The review, with every phase-3 test's time, coverage, overlap and decision, is
+[2026-12-08-uv-w20-review.md](2026-12-08-uv-w20-review.md). The owner decided "Do p1-p7
+and d1-d9".
+
+- **Tests:**
+  - every phase-3 test is kept except two `long` ctests, which are removed:
+    `test_uv_expect_unwrap_long` (covered by `test_uv_api_long`) and
+    `test_uv_probes_long` (measure only; now a manual run);
+  - the family tests run K1 n=100 in their `_long` twins;
+  - `test_uv_expect_pack_long` runs K1 n=100 alone;
+  - `test_uv_api`'s short run packs three cases;
+  - the sanitizer presets exclude the `long` label.
+- **Docs:** this log is split from the phases 1–2 log, and the UV debugging entries move
+  to `docs/debugging-uv.md`. §8.3's table shows the current targets, W15's review is
+  closed, and the other D items are in the review's §4.
+- **Times:** the short suite goes from 476 s to 91 s (wall time, the same slow day). The
+  phase-3 UV tests' share goes from 822 s to 95 s.

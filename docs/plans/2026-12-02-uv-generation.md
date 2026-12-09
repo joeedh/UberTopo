@@ -23,7 +23,8 @@
     before phase 3's W17) and drafted (W8). Phase 3 (the methods,
     charting and packing) is planned as architecture here (§4) and as work items in the
     phase 3 file. Phase 3's work items W8b–W19 are built and merged (2026-12-03 to
-    2026-12-08); W20, the review of the documentation and the tests, is in progress.
+    2026-12-08); W20, the review of the documentation and the tests, is built (branch
+    `uv-w20`).
     The design as built is [design/uv.md](../design/uv.md) (DEC-026).
   - **The owner decided P1–P7 on 2026-12-02** (§3).
   - §4.3, W1b and OI-UV-5 take in the T(f) consumers' feedback of 2026-12-02 (§13).
