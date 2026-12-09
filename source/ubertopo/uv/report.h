@@ -55,7 +55,8 @@ struct ChainChartReport {
   ChainStep step = ChainStep::None;           /* the step it ended on (the highest any face needed) */
   uint8_t attempts = 0;
   /* step 1 rejected it only for the distortion bound or a self-overlap:
-   * §4.6 sends such a chart to feedback (W14); W13 goes on to steps 2-3 */
+   * §4.6 sends such a chart to feedback (W14); without
+   * ChainOptions::feedback the chain goes on to steps 2-3 */
   uint8_t wants_feedback = 0;
   /* W14: with ChainOptions::feedback set for the chart, a wants_feedback
    * chart stops after step 1 and is left for feedback (seam_pipeline.h): no

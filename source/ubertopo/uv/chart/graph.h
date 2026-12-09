@@ -1,9 +1,10 @@
 #pragma once
 
-/* A small weighted graph and Dijkstra for the cuts and the feedback splits
- * (cut.h, feedback.h; W14). Nodes are 0..n-1; each node has a rank that
- * breaks ties (the caller ranks by persistent ID), so results don't depend
- * on node order. Sequential and deterministic. */
+/* A small weighted graph and Dijkstra for the cuts, the feedback splits
+ * (cut.h, feedback.h; W14) and automatic charting (auto.h, W15). Nodes are
+ * 0..n-1; each node has a rank that breaks ties (the caller ranks by
+ * persistent ID), so results don't depend on node order. Sequential and
+ * deterministic. */
 
 #include <algorithm>
 #include <cmath>

@@ -5,10 +5,10 @@
  * acceptance bound and feedback, and the iteration and evaluation budgets of
  * each strategy.
  *
- * Every value is provisional until the owner reviews W8 (plan §15). Nothing
- * reads them yet: W9 to W16 do, as the defaults of their options, so tests
- * can still vary them (§4.6: the policy is part of the recipe). Budgets
- * count iterations and evaluations, never time (P1).
+ * The owner accepted W8's values (plan §15, 2026-12-03). The phase-3 stages
+ * read them as the defaults of their options, so tests can still vary them
+ * (§4.6: the policy is part of the recipe). Budgets count iterations and
+ * evaluations, never time (P1).
  *
  * Wall-time targets are not here: benchmarks check them, not tests (§8.3),
  * and the plan lists them. */

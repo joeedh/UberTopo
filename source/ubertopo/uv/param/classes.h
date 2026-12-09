@@ -85,7 +85,9 @@ enum class RecipeKind : uint8_t {
 enum class StandIn : uint8_t {
   None,        /* the triangle keeps its own terms */
   OwnTerm,     /* its own LSCM or Tutte term, at stand_in_weight times the chart's mean term weight */
-  AngleTerms,  /* its angle-error terms with the true angles as targets, at stand_in_weight */
+  /* its angle-error terms with the true angles as targets, at stand_in_weight
+   * times the chart's mean class weight */
+  AngleTerms,
   EdgeSprings, /* a spring on each edge, rest length the 3-D length, at stand_in_weight */
 };
 const char *stand_in_name(StandIn s);

@@ -58,7 +58,9 @@ inline bool pack_placed(PackStatus s)
 
 struct PackChart {
   PackStatus status = PackStatus::Placed;
-  uint8_t orient = 0;    /* 0-3: 90-degree turns of the input; 4: the minimum-area rectangle's */
+  /* 0-3: 90-degree turns of the input; 4: the minimum-area rectangle's; 5: that
+   * turned 90 degrees (Skyline) */
+  uint8_t orient = 0;
   uint8_t pinned = 0;
   uint8_t pad = 0;
   uint32_t group = 0;

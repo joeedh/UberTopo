@@ -1,8 +1,8 @@
 #pragma once
 
 /* ChartSet: the chart mesh of a layout (plan 2026-12-02-uv-generation §4.4,
- * §4.4a, W3a). No cuts yet: a chart that isn't a disk is classified and
- * reported, not cut.
+ * §4.4a, W3a). The build doesn't cut: a chart that isn't a disk is
+ * classified and reported here, and the seam pipeline cuts it (cut.h, W14).
  *
  * What build_chart_set does, in §4.4a's steps:
  *  1. Faces in scope (§4.4): the given faces, or all live faces; minus
@@ -199,7 +199,7 @@ struct ChartOptions {
    * (AllNearDegenerate, plan §4.8): 2A <= near_degenerate * L1^2 on its
    * corners' world positions in double, the test of uv/param/classes.h.
    * Off by default, so the chart set is the seams' (W3a); the phase-3
-   * parameterizers turn it on (MethodTraits::exclude_near_degenerate). */
+   * parameterizers turn it on (MethodTraits::param). */
   bool exclude_near_degenerate = false;
   double near_degenerate = defaults::kNearDegenerate;
   /* Seams mode: one byte per edge row (rows past its end read as 0); an

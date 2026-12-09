@@ -211,9 +211,9 @@ int run_lab(const Options &o);
 /* ---- expectations (W8, gen/uv_cases/expect.h) ---- */
 
 /** The expectations of a generated case's point, in table order; none for a
- * .blend mesh. They are phase 3's targets: no method uvlab runs today is a
- * phase-3 method, so uvlab shows them next to the evidence, not as pass or
- * fail. */
+ * .blend mesh. They are phase 3's targets: uvlab grades a phase-3 method's
+ * runs against them (tests/support/uv_expect_eval.h) and shows them to the
+ * other methods as evidence, not as pass or fail. */
 void case_expects(const CaseInfo &c, util::Vector<const uvcases::expect::Expect *> &out);
 
 /** The evidence a method's runs contribute to the table: Blender for the

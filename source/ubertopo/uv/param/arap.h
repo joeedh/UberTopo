@@ -25,7 +25,7 @@
  *     scalar mode; owner decision 3 of W9b).
  *  3. **The guarded Newton stage**, under kSdNewton (IsoKind's ARAP energy
  *     with its analytic projected Hessian and the flip guard's step limit).
- *     It runs when ArapOptions::newton says: by default (IfNeeded) when
+ *     It runs when ArapOptions::newton_stage says: by default (IfNeeded) when
  *     local/global flipped a triangle that was valid at the start, or didn't
  *     converge. It starts from local/global's result when that flipped
  *     nothing new, and from the start otherwise, so a valid start stays

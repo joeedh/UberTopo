@@ -5,8 +5,8 @@
  * texture pages (UDIM tiles or plain pages) or lightmap pages.
  *
  * pack() is a pure stage: a chart set and one float2 per UV vertex in, one
- * float2 per UV vertex, each chart's page and a report out. Writing the UVs
- * and uv.L.page to a complex is W17's (with pack mode None).
+ * float2 per UV vertex, each chart's page and a report out. unwrap() (api.h,
+ * W17) writes the UVs and uv.L.page to a complex.
  *
  * Scale. A chart is first brought to UV area = 3-D area (a solved chart is
  * already there; an input island, K7 and N4, gets it here). A chart whose
@@ -21,7 +21,8 @@
  * (0, 90, 180 and 270 degrees, and the minimum-area rectangle's, long side
  * along u; orientations whose masks repeat are dropped; pinned charts: 0
  * only) is scanned bottom-left on each page of its group in order (place.h),
- * and the lowest (page, row, column, orientation) wins. Placed charts are
+ * and the lowest (page, row, column) wins, ties to the orientation tried
+ * first (the rectangle's, then 0 to 270 degrees). Placed charts are
  * stamped dilated by the padding p, so at least p empty texels lie between
  * any two charts' coverage; coverage stays ceil(p / 2) from page edges.
  * Order: pinned charts first, then by texel area, then boundary length (both

@@ -61,7 +61,7 @@
  * step, so sines stay positive and log sin finite. The angle stage converges
  * by the solver core's tests, with the absolute floor `residual_abs` on
  * max(stationarity, |C|_inf): an exact chart starts at rounding noise, which
- * the relative tests can't reduce further (documentation/solve.md). A start
+ * the relative tests can't reduce further (litestl solve.md). A start
  * that is exact (every angle its target, and |C|_inf within that floor: a
  * planar or developable chart) is taken as converged without calling the
  * solver, because the SQP would factor the reduced matrix once only to
