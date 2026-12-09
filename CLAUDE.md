@@ -10,6 +10,7 @@ defense systems. See `docs/requirements.md`.
   later (e.g. `// CLAUDENOTE: remove once the BVH refit lands`).
 * **Debugging guide:** keep a running debugging guide in `docs/debugging.md`. Whenever
   you diagnose a non-obvious problem, add the symptom, cause and fix/technique there.
+  UV generation's entries (`uv/`, uvlab, the UV tests) go in `docs/debugging-uv.md`.
 * **Design docs** go in `docs/`.
 * **Research docs** go in `docs/research/`. If a research doc grows large, split it
   into smaller, topic-focused files.
