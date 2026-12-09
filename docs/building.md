@@ -38,6 +38,9 @@ Build trees go to `build/<preset>/`, which git ignores.
   - `LITESTL_TEST_NO_BREAK=1`: report every failure instead of trapping;
   - `LITESTL_TEST_SCALE_DIV=4` under the sanitizers: fewer randomized cases;
   - `UBSAN_OPTIONS=print_stacktrace=1` for UBSan.
+  - the sanitizer presets (`gcc-asan`, `gcc-ubsan`, `gcc-tsan`, `msvc-asan`) exclude
+    the ctest label `long`: under a sanitizer those tests outran the 90-minute CI job
+    (UV plan W20, P7). The release presets run every test.
 - **litestl's tests:** the Linux presets set `UT_LITESTL_TESTS=ON`, so litestl's
   own tests run in every Linux configuration too. The Windows presets leave it
   off. Its N-API conformance tests register only when the node-api headers have

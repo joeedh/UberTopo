@@ -137,7 +137,8 @@
       "name": "test-sanitized",
       "hidden": true,
       "inherits": "test-base",
-      "environment": { "LITESTL_TEST_NO_BREAK": "1", "LITESTL_TEST_SCALE_DIV": "4" }
+      "environment": { "LITESTL_TEST_NO_BREAK": "1", "LITESTL_TEST_SCALE_DIV": "4" },
+      "filter": { "exclude": { "label": "long" } }
     },
     { "name": "clang-rel", "inherits": "test-base", "configurePreset": "clang-rel" },
     { "name": "gcc-rel", "inherits": "test-base", "configurePreset": "gcc-rel" },
