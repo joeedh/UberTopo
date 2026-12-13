@@ -650,7 +650,7 @@ void test_scene()
     return *static_cast<cd::Object *>(r.lib.get(*ob)->clientData());
   };
   UT_CHECK(r.lib.writeRef(obj().data.cell(), r.lib.get(r.a)->id()).ok());
-  UT_CHECK(cd::Scene::of(r.lib, *scene)->add(r.lib, *ob).ok());
+  UT_CHECK(cd::Scene::of(r.lib, *scene)->add(r.lib, *scene, *ob).ok());
 
   cd::Spatial sp = r.lib.query<cd::Spatial>(r.a);
   auto evaluated = [&]() {

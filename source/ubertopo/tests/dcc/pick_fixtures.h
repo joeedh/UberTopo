@@ -93,7 +93,7 @@ struct PickScene {
     rt.ext<cd::ChangeBus>().notify(cd::OwnerKey::ofBlock(lib.get(ob)->id()));
     auto &obj = *static_cast<cd::Object *>(lib.get(ob)->clientData());
     UT_CHECK(lib.writeRef(obj.data.cell(), lib.get(data)->id()).ok());
-    UT_CHECK(cd::Scene::of(lib, scene)->add(lib, ob).ok());
+    UT_CHECK(cd::Scene::of(lib, scene)->add(lib, scene, ob).ok());
   }
   ComplexBlock<C> &block()
   {
