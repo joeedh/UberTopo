@@ -13,6 +13,17 @@ namespace ubertopo::uv {
 namespace util = litestl::util;
 using litestl::math::float2;
 
+/* The entry points turn an exception into Internal (api.h's guarantees).
+ * A host that builds with exceptions off (forgedcc: /EHs-c-) can't throw
+ * one, so the try and catch compile to a plain block there. */
+#if defined(__cpp_exceptions) || defined(_CPPUNWIND)
+#  define UT_UNWRAP_TRY try
+#  define UT_UNWRAP_CATCH_ALL catch (...)
+#else
+#  define UT_UNWRAP_TRY if (true)
+#  define UT_UNWRAP_CATCH_ALL else
+#endif
+
 const char *unwrap_code_name(UnwrapCode c)
 {
   switch (c) {
@@ -309,7 +320,7 @@ UnwrapCode unwrap(topo::Complex<C> &k, const UnwrapOptions &opt, UnwrapReport &r
                   const std::type_identity_t<topo::TessCache<C>> *cache, UnwrapResult *keep)
 {
   rep = UnwrapReport();
-  try {
+  UT_UNWRAP_TRY {
     util::Vector<uint32_t> scope;
     rep.code = precheck(k, opt, faces, scope, rep);
     if (rep.code != UnwrapCode::Ok) {
@@ -330,7 +341,7 @@ UnwrapCode unwrap(topo::Complex<C> &k, const UnwrapOptions &opt, UnwrapReport &r
     }
     apply_bulk(k, opt.layout, r.plan);
   }
-  catch (...) {
+  UT_UNWRAP_CATCH_ALL {
     rep.code = UnwrapCode::Internal;
   }
   return rep.code;
@@ -342,7 +353,7 @@ UnwrapCode unwrap(topo::Editor<C> &ed, const UnwrapOptions &opt, UnwrapReport &r
 {
   rep = UnwrapReport();
   util::Vector<uint64_t> barriers;
-  try {
+  UT_UNWRAP_TRY {
     topo::Complex<C> &k = ed.complex();
     util::Vector<uint32_t> scope;
     rep.code = precheck(k, opt, faces, scope, rep);
@@ -419,7 +430,7 @@ UnwrapCode unwrap(topo::Editor<C> &ed, const UnwrapOptions &opt, UnwrapReport &r
     }
     rep.undo_steps = rep.columns_added + (rep.txn_id != 0 ? 1 : 0);
   }
-  catch (...) {
+  UT_UNWRAP_CATCH_ALL {
     rep.code = UnwrapCode::Internal;
   }
   return rep.code;

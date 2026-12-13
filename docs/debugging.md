@@ -1611,3 +1611,15 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - **Fix / technique:** `set_attr_bulk` writes only dynamic columns and captures rows for
   undo without marking them for the index, grid or `EditTess` (`Editor::capture`).
   `test_edit_attr_bulk` checks `face_bvh_marks() == 0` and that `tess_builds` doesn't move.
+
+## A host with exceptions off can't build uv/api.cc
+
+- **Symptom:** forgedcc's build (clang-cl, `-D_HAS_EXCEPTIONS=0 /EHs-c- /GR-`) failed in
+  `uv/api.cc` with `cannot use 'try' with exceptions disabled`. UberTopo's own builds
+  passed.
+- **Cause:** UberTopo's presets build with exceptions on (`/EHsc`), and the two `unwrap`
+  entry points wrap their bodies in `try` / `catch (...)` to return `Internal` (W17 §4.8).
+- **Fix / technique:** `api.cc`'s `UT_UNWRAP_TRY` / `UT_UNWRAP_CATCH_ALL` become a plain
+  block when neither `__cpp_exceptions` nor `_CPPUNWIND` is defined. To check a file under a
+  host's flags without a second build tree, take its command from
+  `compile_commands.json`, swap the flags, and add `/Zs` (syntax only). Seen 2026-12-13.

@@ -53,7 +53,9 @@
  * Guarantees (§4.8): never throws (any exception gives Internal; an
  * exception in the middle of a bulk write can leave a partial write, and
  * the editor's own abort paths, a write outside a transaction or a locked
- * write guard, aren't exceptions); never writes a non-finite UV; never
+ * write guard, aren't exceptions; built with exceptions off, as forgedcc
+ * builds, nothing is caught and Internal is never returned); never writes
+ * a non-finite UV; never
  * writes the client's cache; deterministic (P1). Determinism::Relaxed is
  * accepted and behaves as Strict: no stage has a relaxed mode yet. */
 
