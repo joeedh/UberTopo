@@ -308,4 +308,49 @@
 
 ## Results
 
-- None yet.
+### Export counts (2026-12-16, `cmake -E __create_def` on every library object, before any DLL)
+
+- **clang-cl Debug:** 31,820 exports (193 of them data), from 155 objects. 49% of the limit, and
+  the estimate (about 31,500) was right.
+- **`msvc-asan`:** 34,714 exports, from 157 objects. 53% of the limit.
+- Both are under the 45,000 stop line (C1 holds so far). The count is of the static libraries'
+  objects; the DLL adds only `ut_shared_probe`'s three functions.
+- The count objects are the ones every library target builds: `ubertopo_curves`, `spatial`,
+  `topo`, `csg`, `uv`, `uv_debug`, `ut_uv_cases`, `ut_uv_eval`, `ut_uvlab_lib`, and litestl's
+  `platform`, `util`, `math`, `attr`, `predicates`, `detmath`, `solve`.
+
+### Static baseline (clang-cl Debug, preset `clang-cl-dbg`, `UT_TESTS_SHARED` not yet in the tree)
+
+- **Build:** the libraries first (1 m 22 s, for the export count), then everything else
+  (2 m 29 s): about 3 m 51 s in all on this machine. It is not one `cmake --build` from empty,
+  and the first part's link steps ran without the tests contending for cores.
+- **Tests:** `ctest --preset clang-cl-dbg` (excludes the label `long`): 115 tests, 100% passed,
+  `test_blend_mesh` skipped (no `UBERTOPO_BLEND_DIR`); 316 s of test time, 5 m 19 s wall with
+  start-up. The slowest: `test_csg_repair` 180 s, `test_uv_expect_pack` 150 s.
+  The Debug build passes everything on master, so "passes on master" is defined.
+- **Size by kind, whole build tree:**
+
+  | Kind | Files | Size |
+  |---|---|---|
+  | `.exe` | 132 (130 built, 2 are CMake's compiler checks) | 627 MB |
+  | `.pdb` | 130 | 3,332 MB |
+  | `.ilk` | 0 | 0 (the plan expected them with `/INCREMENTAL`; none were written) |
+  | `.dll` | 0 | 0 |
+  | `.lib` | 21 | 256 MB |
+  | `.obj` | 303 | 932 MB |
+
+- **Per executable** (`docs/plans/2026-12-16-tests-on-a-shared-library-sizes.csv`, sorted by
+  `.exe` plus `.pdb`):
+
+  | Group | Count | `.exe` | `.pdb` | Sum |
+  |---|---|---|---|---|
+  | tests (`test_*`) | 117 | 551 MB | 2,924 MB | 3,476 MB |
+  | benchmarks | 12 | 70 MB | 380 MB | 450 MB |
+  | `ut_uvlab` | 1 | 6 MB | 28 MB | 33 MB |
+
+  The largest: `test_uv_expect_edit` 53.8 MB, `test_uv_api` 53.6 MB, `test_uv_determinism`
+  53.3 MB, `test_csg_attributes` 48.4 MB; the smallest `test_ident` 0.9 MB. **Step 2's 20% of the
+  tests' `.exe` plus `.pdb` is 695 MB of the 3,476 MB.**
+- The benchmarks and `ut_uvlab` stay static under the option (they aren't tests; their
+  executables aren't in step 2's sum).
+- The baseline tree was deleted after measuring (disk).

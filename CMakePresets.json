@@ -1,6 +1,6 @@
 {
   "version": 6,
-  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "cmakeMinimumRequired": { "major": 3, "minor": 27, "patch": 0 },
   "configurePresets": [
     {
       "name": "base",
@@ -96,6 +96,16 @@
       }
     },
     {
+      "name": "clang-cl-dbg",
+      "displayName": "clang-cl, Debug (run under configureEnv.mjs)",
+      "inherits": "windows",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang-cl",
+        "CMAKE_CXX_COMPILER": "clang-cl",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
       "name": "msvc-rel",
       "displayName": "MSVC, Release (run under configureEnv.mjs)",
       "inherits": "windows",
@@ -122,6 +132,7 @@
     { "name": "gcc-ubsan", "configurePreset": "gcc-ubsan" },
     { "name": "gcc-tsan", "configurePreset": "gcc-tsan" },
     { "name": "clang-cl-rel", "configurePreset": "clang-cl-rel" },
+    { "name": "clang-cl-dbg", "configurePreset": "clang-cl-dbg" },
     { "name": "msvc-rel", "configurePreset": "msvc-rel" },
     { "name": "msvc-asan", "configurePreset": "msvc-asan" }
   ],
@@ -153,6 +164,12 @@
     },
     { "name": "gcc-tsan", "inherits": "test-sanitized", "configurePreset": "gcc-tsan" },
     { "name": "clang-cl-rel", "inherits": "test-base", "configurePreset": "clang-cl-rel" },
+    {
+      "name": "clang-cl-dbg",
+      "inherits": "test-base",
+      "configurePreset": "clang-cl-dbg",
+      "filter": { "exclude": { "label": "long" } }
+    },
     { "name": "msvc-rel", "inherits": "test-base", "configurePreset": "msvc-rel" },
     { "name": "msvc-asan", "inherits": "test-sanitized", "configurePreset": "msvc-asan" }
   ],
@@ -165,6 +182,7 @@
     { "name": "gcc-ubsan", "steps": [{ "type": "configure", "name": "gcc-ubsan" }, { "type": "build", "name": "gcc-ubsan" }, { "type": "test", "name": "gcc-ubsan" }] },
     { "name": "gcc-tsan", "steps": [{ "type": "configure", "name": "gcc-tsan" }, { "type": "build", "name": "gcc-tsan" }, { "type": "test", "name": "gcc-tsan" }] },
     { "name": "clang-cl-rel", "steps": [{ "type": "configure", "name": "clang-cl-rel" }, { "type": "build", "name": "clang-cl-rel" }, { "type": "test", "name": "clang-cl-rel" }] },
+    { "name": "clang-cl-dbg", "steps": [{ "type": "configure", "name": "clang-cl-dbg" }, { "type": "build", "name": "clang-cl-dbg" }, { "type": "test", "name": "clang-cl-dbg" }] },
     { "name": "msvc-rel", "steps": [{ "type": "configure", "name": "msvc-rel" }, { "type": "build", "name": "msvc-rel" }, { "type": "test", "name": "msvc-rel" }] },
     { "name": "msvc-asan", "steps": [{ "type": "configure", "name": "msvc-asan" }, { "type": "build", "name": "msvc-asan" }, { "type": "test", "name": "msvc-asan" }] }
   ]
