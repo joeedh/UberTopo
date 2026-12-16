@@ -69,3 +69,20 @@ defense systems. See `docs/requirements.md`.
   polymorphic column interface. Don't add central `switch`/trampoline dispatch over all
   attribute types; per-column virtual dispatch is fine, but keep per-element hot loops
   on typed columns.
+
+## UberTopo and coredcc (DEC-027)
+
+UberTopo must run without coredcc: generators run on worker threads, in batches, in
+simulations and in games, where there is no document. Only authoring needs coredcc.
+
+* **Nothing outside `dcc/` and its tests (`tests/dcc/`) includes or links coredcc.** A
+  scan test that enforces this is recommended but not built yet.
+* **Each procedural system has a run part and, if it needs one, an author part,** in
+  separate targets. Only the author part links coredcc. Build the run part first, with
+  tests that don't build coredcc. The graph evaluator is a run part in its own target,
+  depending on litestl and `ident/` only.
+* **A modeling operator** (extrude, make a box, cut an opening) **is a plain function over
+  `Editor<C>`.** Its coredcc command only checks the inputs and calls it.
+* **Generators name materials by meaning** ("brick", "asphalt"). They never refer to
+  `render.Material`. The kit `render` lives in forgedcc, so using it would make UberTopo and
+  forgedcc depend on each other.
