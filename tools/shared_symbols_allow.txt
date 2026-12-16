@@ -1,0 +1,44 @@
+# Data symbols that a test and the shared test library may both define
+# (tools/scan_shared_symbols.mjs; plan 2026-12-16-tests-on-a-shared-library).
+# One regular expression per line, matched against the mangled name. Each entry
+# is a copy whose identity nobody compares, or whose copies agree. Anything
+# else the scan prints is a static that must exist once per process.
+
+# string literals and the objects built from them (compared by content)
+^\?\?_C@
+^\?\?__N2U\?\$StrLiteral@
+^\?name@\?\$Attr(Def|Family)@
+# RTTI and vtables: type_info compares by decorated name across modules
+^\?\?_R[0-4]
+^\?\?_7
+^_CT\?\?_R0
+^_CTA3
+^_TI3
+# floating-point and integer constants the compiler materialises
+^__(real|xmm|ymm)@
+# read-only tables and constants, used by value
+^\?k[A-Z]\w*@
+^\?NONE@ident@
+^\?Unbounded@region_flags@
+^\?hex@\?1\?\?family_encode@
+# Column<T>::static_type()'s cached pointer and its guard: a cache of what the registry
+# returns, which is one per process
+^\?\$TSS0@\?1\?\?static_type@
+^\?t@\?1\?\?static_type@
+# util::typeKey<T>()'s cache (litestl 1bc7694, PR 53): util::detail::TypeKeyCache<T>::key, a static
+# inline atomic per type and per module, filled from typeKeyForName(), whose one table in
+# util.cc is what makes the address one per process
+^\?key@\?\$TypeKeyCache@
+# the standard library's own constants and the CRT's per-module state
+^\?\?\$(_Digit_pairs|__DIGIT_TABLE)@
+^\?_(Adjustment|Charconv_digits|Digit_from_byte|Large_power_indices|Max_shifted_mantissa|Min_buckets|Small_powers_of_ten)@
+^\?__(MIN_BLOCK_2|POW10_OFFSET|POW10_OFFSET_2)@
+^\?(data|iter_move|iter_swap|size|swap)@_Cpos@ranges@std@@
+^\?(next|prev|sort)@ranges@std@@
+^\?(equal|greater|less)@strong_ordering@std@@
+^\?(equivalent|greater|less|unordered)@partial_ordering@std@@
+^\?(in_place|piecewise_construct)@std@@
+^\?_OptionsStorage@\?1\?\?__local_stdio_printf_options@@
+^_Avx2WmemEnabledWeakValue$
+^_Fenv1$
+^__isa_available_default$

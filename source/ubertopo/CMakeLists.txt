@@ -68,6 +68,7 @@ add_library(ubertopo_topo STATIC
   topo/validate_curves.cc
   topo/validate_surfaces.cc
   topo/edit/editor.cc
+  topo/edit/journal.cc
 )
 target_link_libraries(ubertopo_topo PUBLIC ubertopo_spatial ubertopo_curves ubertopo_geom ubertopo_ident attr util)
 

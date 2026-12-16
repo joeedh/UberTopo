@@ -1,8 +1,9 @@
 # Tests on a shared library
 
 - **Date:** 2026-12-16.
-- **Status:** v2 after a fresh-context pressure test (§"Pressure test" records it). Nothing is
-  built.
+- **Status:** built; step 1 merged with litestl at `1bc7694` (litestl master after PRs 52 and
+  53, whose tree is the `8d09cad` measured in stage 5). Step 2 dropped by the owner (§"Owner's
+  decisions"). v2 after a fresh-context pressure test (§"Pressure test" records it).
 - **Owner's request** (relayed by forge-planner, coredcc's Track A session, and confirmed by the
   owner in this session on 2026-12-16): UberTopo and coredcc each try a shared library for their
   tests, each repository with its own Sonnet agent in its own worktree.
@@ -203,6 +204,7 @@
 
 ## Step 2: 20% smaller by removing tests
 
+- **Dropped by the owner** (§"Owner's decisions"). Kept below as it was planned.
 - **Input:** the per-test table from step 1, clang-cl Debug, measured after the refactor.
 - **Goal:** the sum of the tests' `.exe` and `.pdb` falls by 20%.
 - **A candidate is a whole test executable.** For each, record its size, what it asserts, which
@@ -306,6 +308,19 @@
   imported; `typeKeyOf`, `task.h`'s pool and flags, and `path.h`; a test that replaces
   `operator new` must stay static (UberTopo has none); disk space. All folded in above.
 
+## Owner's decisions
+
+- **2026-12-16, step 2 dropped and step 1 to master.** The question put to the owner: "Should
+  UberTopo drop its 20% test trim as well, and finish after step 1?" and then "Should UberTopo
+  drop the 20% trim, and should step 1 go to master once litestl PR #52 merges?" The owner's
+  answer: "Yes to both".
+  - The context: step 1 alone cut the tests' `.exe` and `.pdb` by 78% in clang-cl Debug; the
+    owner had already dropped coredcc's trim, whose coverage evidence forge-planner judged too
+    weak (tests that assert time bounds, independent models or distinct keys).
+  - litestl PR 52 merged without the cheaper type key, which became PR 53; step 1 pins PR 53's
+    merge, `1bc7694`. The branch's intermediate pins (`71065fd`, `8d09cad`, both only on litestl's
+    feature branch) were squashed out before the merge.
+
 ## Results
 
 ### Export counts (2026-12-16, `cmake -E __create_def` on every library object, before any DLL)
@@ -354,3 +369,217 @@
 - The benchmarks and `ut_uvlab` stay static under the option (they aren't tests; their
   executables aren't in step 2's sum).
 - The baseline tree was deleted after measuring (disk).
+
+### Stage 3: the DLL on litestl as it is (clang-cl Debug, 2026-12-16)
+
+- **What was built:** the option, the DLL, `ut_test`'s `$<COMPILE_ONLY:...>` links, the configure-time
+  link check, the post-build import check, the symbol scan (`check_shared_symbols`, allowlist
+  `tools/shared_symbols_allow.txt`), `test_shared_sentinel` and its probes
+  (`tests/support/shared_probe.*`), and `next_journal_id()` out of line (`topo/edit/journal.cc`).
+  `msvc-rel` sets `UT_TESTS_SHARED=OFF`. litestl is untouched.
+- **The DLL:** 17.5 MB, its PDB 51 MB, its import library 41 MB; 31,820 exports (the count
+  stage 1 predicted), 156 objects. Nothing needed an export annotation: export-all from
+  `$<TARGET_OBJECTS:...>` worked with clang-cl (C2 holds for what links; read-only data isn't
+  exported, see the scan below).
+- **`$<COMPILE_ONLY:...>`** passes the libraries' usage requirements through the interface
+  libraries: a test linking `ubertopo_uv` gets `LITESTL_WRITE_GUARD=1` (from `attr`, two levels
+  down) and `/clang:-ffp-contract=off`; `test_smoke_litestl` (no `attr`) gets no write guard, as
+  before.
+- **The link check** fires: a test that also linked `ubertopo_geom` was refused with one error per
+  library behind it (`util`, `math`, `predicates`).
+- **Sizes, 111 tests that exist in both builds** (the 6 that don't link and the sentinel are
+  left out; `docs/plans/2026-12-16-tests-on-a-shared-library-sizes.csv` has every row):
+
+  | | Static | Shared | Shared / static |
+  |---|---|---|---|
+  | `.exe` | 520 MB | 105 MB | 0.20 |
+  | `.pdb` | 2,756 MB | 606 MB | 0.22 |
+  | `.exe` + `.pdb` | 3,275 MB | 711 MB | 0.217 |
+
+  The largest test is now `test_bvh` at 12.9 MB (was 44.7 MB). **The tests' `.exe` plus `.pdb`
+  fell by 78%, so step 2's 20% is already met many times over** (C6 holds: header templates
+  landing in each test cost little next to the libraries' debug info). The whole tree:
+  `.exe` 181 MB (was 627), `.pdb` 1,065 MB (was 3,332), `.dll` 17 MB, `.lib` 297 MB (was 256),
+  `.obj` 933 MB (was 932). Benchmarks and `ut_uvlab` are unchanged, static (450 and 33 MB).
+- **Build time:** 3 m 12 s until ninja stopped at the first link failure, then 20 s and 14 s for
+  `-k 0` reruns. About the same as the static build; not a clean single-pass figure, because
+  the plan's failures stop it. Stage 4 measures the clean build.
+- **Tests, `ctest --preset clang-cl-dbg --timeout 75`:** 117 registered (the 115 of the baseline,
+  `check_shared_symbols` and `test_shared_sentinel`). 20 passed (17 tests, `check_pcurve_readers`
+  and the two `compile_*`: `test_ident`, `test_geom_predicates`, `test_segment_tri`, `test_geom_cdt`,
+  `test_csg_exact`, `test_curves_poly`, `test_uv_metrics_tri`, `test_uv_debug_raster`, `test_uv_expect`,
+  `test_uv_flip_guard`, `test_uv_json`, `test_uv_expect_lscm`, `test_uv_linear`, `test_uvlab_output`,
+  `test_uv_expect_abf`, `test_uv_expect_tutte`, `test_uv_expect_arap`), 96 failed, 1 skipped:
+  - **6 don't link** (`task::detail::pool`, the plan's finding 4): `test_smoke_litestl`,
+    `test_side_winding`, `test_locate`, `test_spans`, `test_batch`, `test_uv_determinism`.
+    Debug adds `test_smoke_litestl` to the Release list of five.
+  - **88 abort on `class_tag` or `InternPool::static_tag`** (findings 1 and 2): 79 with `a different
+    column class already owns this type key (...)` (`u32`, `u32[2]`, `f64x3`, `ref`) and 9 with
+    `PoolStore: pool id N is not of the requested class`. **49 of them hung** until ctest's timeout
+    instead of failing, because Debug's `abort()` opens a modal message box (`docs/debugging.md`);
+    39 failed at once.
+  - **`test_shared_sentinel`** fails exactly the three checks the plan predicted:
+    `ScopedBandCount(1)` and `(3)` don't reach the DLL's `parallel_for` (finding 5), and version
+    stamps from the test and the DLL aren't one sequence (finding 3). The journal-id check
+    passes: `next_journal_id` out of line works. In a static build (`UT_TESTS_SHARED=OFF`) the
+    sentinel passes.
+  - **`check_shared_symbols`** fails with the 32 symbols below.
+  - No failure was outside litestl's statics. The tests that passed don't register an attribute
+    column type, use no pool and no parallel loop with a band override.
+  - Test time isn't comparable (49 timeouts of 75 s).
+- **The symbol scan** (mutable and read-only data defined in both a test and the DLL; 118 tests,
+  32,013 allowlisted duplicates, 32 unallowed). The unallowed ones are exactly the plan's list:
+  `attr::next_version()`'s counter (100 tests), `class_tag<Col>()`'s `tag` (19 column types, 1
+  to 89 tests each), `InternPool<T>::static_tag()`'s `tag` (12 curve pools), and
+  `task::detail::tl_band_override` (25 tests) and `tl_in_pool_worker` (6). `next_journal_id`'s
+  counter is gone from it. The allowlist is the harmless families: string literals and
+  `StrLiteral`/`AttrDef::name`, RTTI and vtables, compiler constants, `kXxx`/`NONE`/`kNoId`
+  tables, `Column<T>::static_type()`'s cached pointer and guard, the standard library's tables
+  and the CRT (`_Fenv1`, `_OptionsStorage`, `_Avx2WmemEnabledWeakValue`). Note that `class_tag`'s
+  `tag` is `static const char`, read-only data (`R`): a scan that looked at writable data only
+  would have missed the worst one.
+- **Findings against the plan:**
+  - **The import check as written was wrong.** A test that calls nothing in the library
+    (`test_ident`) imports nothing from the DLL, and one that calls it without allocating
+    (`test_shared_sentinel`) doesn't import the allocator. The check now requires the allocator
+    import only when the test's objects reference `litestl::alloc::alloc` (`llvm-nm`).
+  - **`.ilk`:** none are written (the plan expected them).
+  - **A Debug abort hangs** (above); not in the plan.
+  - **`UT_TESTS_SHARED` ON by default** makes every Windows preset use the DLL, so until litestl's
+    fixes land `tools/check.mjs` fails; only `msvc-rel` is pinned to `OFF`.
+  - **Linux:** unchanged; the option errors on non-MSVC-style drivers.
+- **Disk:** the static baseline tree was about 5 GB and the DLL tree 2.5 GB (the `msvc-asan` library
+  objects for the export count, 0.7 GB, are extra). C: went from 53 GB free to 43 GB free at the
+  worst; the two Debug trees were deleted after measuring.
+- **Left for stage 4:**
+  - Move litestl to the fixing branch, rebuild, and run the clang-cl Debug suite: the 115 tests of
+    the baseline must pass, and the sentinel and `check_shared_symbols` too.
+  - Re-run the scan; review the `static_type` allowlist entries once `class_tag` is fixed.
+  - `msvc-asan` with the DLL (C8; the library objects already built there), the export count of
+    each DLL (clang-cl Release, MSVC Release, `msvc-asan`), `tools/check.mjs --clean`, and a
+    `UBERTOPO_COREDCC=ON` build with its `dcc/` tests.
+  - Measure again: sizes, a clean build's wall time, test time; replace the sizes CSV's shared
+    columns; check the exit hang (`TaskPool`'s destructor at process detach).
+
+### Stage 4: the DLL on litestl 71065fd (2026-12-16)
+
+- **litestl:** the submodule pointer is at 71065fd, coredcc's local draft (two commits on
+  20b5e1d: `util::typeKey`, the task pool and thread-locals behind functions, `path.h` inline;
+  then `class_tag`, `InternPool::static_tag` and `next_version()` on them). Never pushed: the
+  pointer commit says so. **The attr commit had no problem.** Every test that aborted on it
+  before passes, and no column or pool key collided. (The known weakness, two same-named types in
+  unnamed namespaces sharing a key, showed up nowhere: UberTopo's column and pool types are all
+  in named namespaces, and no registry error occurred in any configuration.)
+- **The dialog fix:** every `ut_test` executable compiles litestl's `tests/no_dialogs.cc`
+  (commit a7489b2, on its own so it can go to master). Not exercised by a failure this stage
+  (nothing aborts now); the 88 aborts of stage 3 were the reason for it.
+- **Clean clang-cl Debug build, one `cmake --build`, `UT_TESTS_SHARED=ON`:** 2 m 56 s, no
+  failures (the static baseline took about 3 m 51 s in two parts). All 6 tests that didn't link
+  in stage 3 link.
+- **Tests, `ctest --preset clang-cl-dbg --timeout 600`:** 117 registered, 116 passed, 1 skipped
+  (`test_blend_mesh`): all 115 of the baseline, `test_shared_sentinel` and `check_shared_symbols`.
+  The sentinel passes: `ScopedBandCount` reaches the DLL's `parallel_for`, version stamps and
+  journal ids are one sequence. **No hang at exit** in any of the runs here (clang-cl Debug twice,
+  clang-cl Release, `msvc-asan`).
+- **Test time:** the second, unloaded run took 4 m 03 s wall (240 s of ctest time); the first,
+  which overlapped my size and scan measurements, 6 m 13 s. The baseline was 5 m 19 s (316 s),
+  but ran while a CMake reconfigure (the `compile_*` tests) and other work overlapped, so wall
+  time isn't a fair comparison. **Per test it is slower:** summing the per-test seconds over the
+  tests in both runs gives 1,588 s static and 1,878 s shared, 18% more. The long CPU-bound ones
+  slow most: `test_csg_repair` 180 s to 224 s, `test_uv_expect_pack` 150 s to 188 s,
+  `test_edit_curves` 100 s to 133 s, `test_segment_tri` 49 s to 68 s. A few get faster
+  (`test_uv_chart_islands` 5.6 s to 0.5 s; startup is smaller). Not investigated; every call
+  into the library goes through an import thunk, which costs in Debug, where nothing inlines.
+  The long tests have time limits (`test_daylit_road`, 3,600 s), so check them if the cost
+  matters.
+- **Symbol scan:** clean in clang-cl Debug, clang-cl Release and `msvc-asan` (118 tests;
+  33,000-35,700 allowlisted duplicates). The 32 symbols of stage 3 are gone. litestl's draft adds
+  `util::typeKey<T>()`'s cached pointer and guard (`key`, `$TSS0`) in every test that uses a
+  column type or pool: 58 of them, allowlisted, since the address that matters comes from
+  `typeKeyForName`'s one table in `util.cc`. The `static_type` entries stay (a cache of what
+  the registry returns). MSVC adds five of its own: `partial_ordering`'s four constants and the
+  CRT's `__isa_available_default`; allowlisted.
+- **Sizes after** (clang-cl Debug, the stage 4 build; `docs/plans/...-sizes.csv` refreshed):
+
+  | | Static (117 tests) | Shared (118 tests, with the sentinel) |
+  |---|---|---|
+  | `.exe` | 551 MB | 114 MB |
+  | `.pdb` | 2,924 MB | 659 MB |
+  | `.exe` + `.pdb` | 3,476 MB | 773 MB (0.222 of static, minus 78%) |
+
+  The DLL is 17.6 MB, its PDB 51.7 MB, its import library 41.1 MB. The whole tree: `.exe` 191 MB
+  (627), `.pdb` 1,121 MB (3,332), `.dll` 18 MB, `.lib` 298 MB (256), `.obj` 938 MB (932; 424 files
+  against 303, the extra being `no_dialogs.cc` in each test). The largest tests are now
+  `test_spans` 14.4 MB, `test_locate` 13.9 MB, `test_bvh` 13.0 MB (static: 45 to 54 MB). Step 2's
+  20% of the tests' `.exe` + `.pdb` was 695 MB; the DLL took out 2,703 MB.
+- **Export counts** (the linked DLLs, `llvm-readobj --coff-exports`, less the DLL's own name):
+  clang-cl Debug 31,820; clang-cl Release 8,118; MSVC Release 34,788; `msvc-asan` 34,962. All under
+  the 45,000 line (C1). MSVC Debug isn't measured. (The MSVC Release DLL was built with
+  `-DUT_TESTS_SHARED=ON` in a throwaway tree, target `ubertopo_tests_shared` only.)
+- **`tools/check.mjs --clean`** (30 min): `clang-cl-rel`, 133 tests (the release presets include
+  `long`), all pass; `msvc-asan`, 116 of 117 pass with the DLL (C8 holds: ASan works with
+  the export-all DLL), the one failure being the symbol scan's five MSVC-only symbols above,
+  allowlisted afterwards and rescanned clean (I did not rerun the whole `msvc-asan` suite).
+  **Both presets report 4 warnings in `test_uv_pins.cc` (lines 312 to 315, a `printf` with
+  `size_t` for `%d`).** The file hasn't changed since 8 December, so they are on master too,
+  and `check.mjs` exits non-zero on them whatever this branch does. None come from the changes
+  here. I left them.
+- **`UT_TESTS_SHARED=OFF`** (clang-cl Release, clean): builds in 4 m 08 s; all 132 tests pass,
+  `long` included (10 m 44 s wall). **Its link lines match master's:** comparing
+  `build.ninja` against the main checkout's `build/dcc-pin` (clang-cl Release), 130 executables
+  have identical object lists, link flags and libraries once `no_dialogs.cc.obj` is set aside;
+  the only differences are the new `test_shared_sentinel` (and the dcc targets, not compared).
+- **`UBERTOPO_COREDCC=ON`** (clang-cl Release, `UT_TESTS_SHARED=ON`, coredcc from
+  `C:/dev/coredcc-shared-test-lib` read-only): 874 build steps in 6 m 52 s, no failures; 129 of
+  129 non-`long` tests pass, including the 8 `dcc/` tests, the 4 `compile_dcc_*`, and the two
+  `long` dcc tests run by name. The `dcc/` tests import nothing from the DLL (still static, as
+  planned); `test_topo_builder` does. Configuring and building wrote nothing into coredcc's tree.
+- **Not met:** the stale `exports.def` failure and the coverage (`__profc_`) failure coredcc
+  reported; every tree here was new and nothing was instrumented.
+- **Disk:** the lowest free space was 42 GB; each tree was deleted once measured. No tree is left
+  in `build/`.
+- **Left for the owner (step 1 is done; step 2 not started):** the litestl draft must be pushed
+  (by coredcc's side) and the pointer moved to it; `msvc-rel` is the one Windows preset on static
+  links; the 18% per-test slowdown; and the `test_uv_pins.cc` warnings.
+
+### Stage 5: litestl 8d09cad (the head of PR 52), a fair timing, `msvc-asan` in full (2026-12-16)
+
+- **litestl:** the pointer is at 8d09cad, the head of litestl PR 52 (branch
+  `coredcc/shared-test-lib`), pushed and not merged. Since 71065fd it adds 4c77781 (a litestl test)
+  and 8d09cad: `typeKey<T>()` keeps its answer in `detail::TypeKeyCache<T>::key`, a `static inline
+  std::atomic<const void *>`, not a function-local static. attr is unchanged.
+- **The scan:** the per-module duplicates are now `TypeKeyCache<T>::key` (allowlisted). The old
+  `typeKey`'s `key` and `$TSS0` entries no longer occur: with them removed, the scan of the
+  clang-cl Debug build is still clean (118 tests, 34,463 allowlisted duplicates), and I removed them.
+  `check_shared_symbols` passes in the ctest run.
+- **Timing, clang-cl Debug on 8d09cad, one after the other, nothing else running** (same ninja
+  default parallelism, `ctest --preset clang-cl-dbg --timeout 600`, `-j8`):
+
+  | | Static (`UT_TESTS_SHARED=OFF`) | Shared (ON) |
+  |---|---|---|
+  | Clean build (one `cmake --build`) | 3 m 19 s | 3 m 42 s |
+  | Test wall time (`real`) | 6 m 03 s (360 s ctest) | 5 m 02 s (297 s ctest) |
+  | Tests passed | 116 of 116 (1 skipped counted in the 116) | 117 of 117 (`check_shared_symbols` is the extra) |
+  | Sum of per-test seconds | 1,821 | 1,644 |
+
+  - The DLL build's link steps cost 23 s over the static one; the tests it saves in link and
+    PDB writing don't show in the clean build's wall time on this machine.
+  - **The shared tests were not slower.** Over the 114 tests both runs have, the sum is 1,811 s
+    static and 1,635 s shared (-10%). 28 tests are faster by more than half a second, and 3 are slower
+    by that much, none by more than 1 s: `test_containers` 39.9 s to 40.8 s, `test_bvh` 14.8 s to
+    15.4 s, `test_csg_names` 33.7 s to 34.3 s (+2% to +5%). The largest gains are the long tests:
+    `test_uv_expect_pack` 176.6 s to 126.0 s, `test_csg_repair` 215.2 s to 176.8 s,
+    `test_uv_metrics_probe` 80.1 s to 68.2 s, `test_edit_curves` 127.8 s to 116.9 s.
+  - **So stage 4's 18% slowdown was not the DLL.** The same tests changed by up to 20% between
+    runs of one configuration on this machine: `test_csg_repair` took 180 s (the first baseline),
+    215 s (static, today), 224 s and 224 s (shared, stage 4), 177 s (shared, today). Test times on
+    this machine move by 15 to 20% with whatever else is running, so a difference under that
+    needs several runs to mean anything. Whether the static thread-safety guard in `typeKey`
+    mattered can't be told from this. 8d09cad removed that guard, and the
+    shared run is no slower either way.
+  - Tests of 10 s or more (42 of them): 1,695 s static, 1,521 s shared.
+- **`msvc-asan` with the DLL, the full suite** (`tools/check.mjs --clean msvc-asan`, 17 m 41 s,
+  `UT_TESTS_SHARED` ON by default): 117 of 117 pass (`test_blend_mesh` is the skip), including
+  `check_shared_symbols` and `test_shared_sentinel`, with the allowlist as it now stands.
+  The warnings are the four in `test_uv_pins.cc` that are on master too (stage 4).
+- **Disk:** 46 GB free before the runs, 38 GB after; each tree was deleted once measured and none is left in `build/` (the 8 GB difference isn't from this worktree).

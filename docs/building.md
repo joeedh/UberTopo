@@ -28,7 +28,8 @@ Build trees go to `build/<preset>/`, which git ignores.
 | `gcc-ubsan` | Linux | gcc, Debug, UBSan | undefined behaviour; the first report fails the test |
 | `gcc-tsan` | Linux | gcc, RelWithDebInfo, TSan, `LITESTL_ATTR_CHECKS` | data races; attribute access checks |
 | `clang-cl-rel` | Windows | clang-cl, Release | the local baseline |
-| `msvc-rel` | Windows | MSVC, Release | a third compiler; no `__int128` |
+| `clang-cl-dbg` | Windows | clang-cl, Debug | Debug PDBs and the Debug code paths (`LITESTL_WRITE_GUARD`); excludes the label `long`, so not part of `tools/check.mjs` |
+| `msvc-rel` | Windows | MSVC, Release | a third compiler; no `__int128`; `UT_TESTS_SHARED=OFF`, so the tests still link the static libraries as hosts do |
 | `msvc-asan` | Windows | MSVC, RelWithDebInfo, ASan | memory errors locally |
 
 - **Sanitizers** are set with the `UT_SANITIZE` cache variable (`address`,
@@ -48,6 +49,35 @@ Build trees go to `build/<preset>/`, which git ignores.
 - **Under MSVC-style drivers** (`cl`, `clang-cl`), the compile-fail and compile-ok
   tests are skipped (`tests/CMakeLists.txt`), so Windows runs 62 tests where
   Linux runs 67.
+
+## Tests on a shared library (Windows)
+
+Plan `plans/2026-12-16-tests-on-a-shared-library.md`. With `UT_TESTS_SHARED=ON` every test
+executable links one DLL, `ubertopo_tests_shared`, instead of the static libraries, so the
+libraries' debug info is written once and not into each test's PDB.
+
+- **Default:** `ON` for MSVC-style drivers when UberTopo is the top-level project, `OFF`
+  otherwise. `-DUT_TESTS_SHARED=OFF` is the build as it was: the same targets and link lines.
+  Needs CMake 3.27 (`$<COMPILE_ONLY:...>`).
+- **The DLL** is made from `$<TARGET_OBJECTS:...>` of UberTopo's static libraries, the test-support
+  libraries and litestl's, with every symbol exported (`WINDOWS_EXPORT_ALL_SYMBOLS`). The static
+  libraries are unchanged. It sits beside the tests, so they find it. It is `EXCLUDE_FROM_ALL`,
+  built because the tests need it.
+- **Checks:** a configure-time error if a test would link a member library besides the DLL; a
+  post-build step per test that it imports litestl's allocator from the DLL; the ctest
+  `check_shared_symbols` (`tools/scan_shared_symbols.mjs`, allowlist
+  `tools/shared_symbols_allow.txt`), which fails on a data symbol defined in both a test's objects
+  and the DLL's; and `test_shared_sentinel`.
+- **Stay static:** the `dcc/` tests (with all their libraries), the benchmarks, `ut_uvlab` and the
+  compile-fail and compile-ok tests.
+- **`msvc-rel` sets it `OFF`**, so the static link that hosts use stays tested; the other Windows
+  presets use the DLL.
+- **Debug:** every test executable compiles litestl's `tests/no_dialogs.cc`, so a CRT `abort()`
+  or assert prints to stderr and fails the test instead of opening a modal box that hangs it
+  (`debugging.md`).
+- **litestl:** the DLL needs litestl's per-module statics made one per process (the type key by
+  name, the task pool and its thread-locals, `attr::next_version`). That is a litestl change not
+  yet on litestl's master; until it is, the submodule pointer is at coredcc's unpushed draft.
 
 ## coredcc (optional)
 

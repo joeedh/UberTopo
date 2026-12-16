@@ -1623,3 +1623,57 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   block when neither `__cpp_exceptions` nor `_CPPUNWIND` is defined. To check a file under a
   host's flags without a second build tree, take its command from
   `compile_commands.json`, swap the flags, and add `/Zs` (syntax only). Seen 2026-12-13.
+
+## A test on the shared test library hangs instead of failing (Debug)
+
+- **Symptom:** with `UT_TESTS_SHARED=ON` in clang-cl Debug, many tests start and never finish.
+  They use no CPU; `ctest` waits for its timeout (1800 s in the presets), so a full run takes
+  hours. Run directly, one printed `litestl::attr registry: a different column class already
+  owns this type key (f64x3)` and then sat there.
+- **Cause:** that message is `add_or_die` (`attr/registry.h`) calling `abort()`. The Debug C runtime
+  shows a modal "Microsoft Visual C++ Runtime Library" message box for `abort()`, even in a
+  console program in a non-interactive session; the process waits for a click. It had no
+  window you could see: `Get-Process <test> | Select MainWindowTitle` shows it. The abort is
+  the plan's `class_tag` problem: the DLL registered the builtin columns with its `class_tag`
+  address, and the test's own copy of `class_tag<Col>()` differs.
+- **Fix:** every `ut_test` executable now compiles litestl's `tests/no_dialogs.cc` (the same
+  start-up code coredcc uses): `SetErrorMode`, `_set_abort_behavior(0, _CALL_REPORTFAULT)` and
+  the CRT report modes to stderr, so an abort prints its message and the test exits non-zero.
+- **Technique (before the fix, or for a hang that isn't a CRT dialog):** run with
+  `ctest --preset clang-cl-dbg --timeout 75`, so a test
+  that opens the box fails in 75 s; a test that is slow and not hung (in Debug,
+  `test_csg_repair` about 180 s and `test_uv_expect_pack` about 150 s) fails the same way, so rerun
+  the timeouts one at a time. Seen 2026-12-16.
+
+## A header-only test doesn't import the shared test library
+
+- **Symptom:** the post-build import check failed `test_ident` ("doesn't import
+  ubertopo_tests_shared.dll"), and the same check on `test_shared_sentinel` failed for want of
+  litestl's allocator.
+- **Cause:** a test whose code calls nothing in the library gets no import of the DLL from
+  `lld-link` (`test_ident` includes only header-only `ident/`). One that calls the library
+  but doesn't allocate doesn't import the allocator either.
+- **Fix / technique:** `check_shared_imports.cmake` asks `llvm-nm` whether the test's own
+  objects reference `litestl::alloc::alloc` and requires the import only then. The decorated
+  name is `?alloc@0litestl@@YAPEAXPEBD_K@Z`: the `0` is a back reference to the name
+  `alloc`, so searching for `alloc@alloc@litestl` finds nothing.
+
+## ctest's compile_* tests rerun CMake
+
+- **Symptom (avoided):** a baseline measured with `ctest` while CMakeLists.txt files were edited
+  would have reconfigured the baseline tree with the new options half-way through.
+- **Cause:** `compile_uv_role_*` run `cmake --build` on the tree, and ninja checks whether
+  CMake's inputs changed first.
+- **Technique:** don't edit CMake files while a ctest run on the tree you are measuring is in
+  progress, or revert them first.
+
+## A POST_BUILD command with | in an argument fails with "'C:' is not recognized"
+
+- **Symptom:** every test link failed with `'C:' is not recognized as an internal or external
+  command` and exit code 255 once each test had two objects (adding `no_dialogs.cc`). The link
+  itself had succeeded; the failing part was the POST_BUILD import check.
+- **Cause:** `-DOBJS=$<JOIN:$<TARGET_OBJECTS:t>,|>` put `|` in a command that ninja hands to
+  `cmd.exe`, which reads it as a pipe. With one object there was no `|`.
+- **Fix / technique:** join with `*`, which is neither a path character nor special to cmd.exe
+  (`check_shared_imports.cmake` splits on it). Avoid `| & < > ^ %` in any argument built from a
+  generator expression.

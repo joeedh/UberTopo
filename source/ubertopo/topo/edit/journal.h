@@ -47,11 +47,7 @@ namespace ubertopo::topo {
 
 /** Transaction ids and journal generations: unique across the process. They
  * touch no content hash. */
-inline uint64_t next_journal_id()
-{
-  static std::atomic<uint64_t> counter{0};
-  return counter.fetch_add(1, std::memory_order_relaxed) + 1;
-}
+uint64_t next_journal_id(); /* out of line (journal.cc): one counter per process */
 
 /** What Journal::release did. */
 enum class ReleaseResult : uint8_t {

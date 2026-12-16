@@ -1,10 +1,70 @@
+# Tests on a shared library (UT_TESTS_SHARED, plan 2026-12-16-tests-on-a-shared-library).
+# The DLL, ubertopo_tests_shared, is made from the objects of these targets (the
+# static libraries stay as they are); a test links the DLL alone and takes its
+# libraries' compile settings through $<COMPILE_ONLY:...>. Interface libraries have
+# no objects: they only give usage requirements.
+set(UT_SHARED_MEMBERS
+  ubertopo_curves ubertopo_spatial ubertopo_topo ubertopo_csg ubertopo_uv ubertopo_uv_debug
+  ut_uv_cases ut_uv_eval ut_uvlab_lib ut_shared_probe
+  platform util math attr predicates detmath solve)
+set(UT_SHARED_INTERFACES ubertopo_geom ubertopo_ident)
+set_property(GLOBAL PROPERTY UT_SHARED_TESTS "")
+if (UT_TESTS_SHARED)
+  # llvm-readobj and llvm-nm ship with the Visual Studio LLVM component; dumpbin
+  # (next to link.exe) is the fallback for the import check.
+  get_filename_component(_ut_cxx_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  get_filename_component(_ut_link_dir "${CMAKE_LINKER}" DIRECTORY)
+  find_program(UT_LLVM_NM llvm-nm HINTS "${_ut_cxx_dir}")
+  find_program(UT_LLVM_READOBJ llvm-readobj HINTS "${_ut_cxx_dir}")
+  find_program(UT_DUMPBIN dumpbin HINTS "${_ut_link_dir}")
+  if (UT_LLVM_READOBJ)
+    set(UT_COFF_DUMP ${UT_LLVM_READOBJ})
+  elseif (UT_DUMPBIN)
+    set(UT_COFF_DUMP ${UT_DUMPBIN})
+  else()
+    message(WARNING "UT_TESTS_SHARED: no llvm-readobj or dumpbin, so the post-build import check is off")
+  endif()
+endif()
+
 # ut_test(<file.cc> [libs...]): one executable per test file, registered with ctest.
+#
+# With UT_TESTS_SHARED the executable links the DLL in place of the libraries. The
+# dcc/ tests stay static, with all their libraries: they link coredcc's static
+# libraries, which link litestl, so on the DLL they would have litestl twice.
 function(ut_test file)
   get_filename_component(name ${file} NAME_WE)
   add_executable(${name} ${file})
-  # platform is a litestl OBJECT library: its objects must be linked into the
-  # executable itself (static archives listed before util can't supply them).
-  target_link_libraries(${name} PRIVATE ${ARGN} platform)
+  # On Windows a failed CRT assert or abort() opens a modal dialog and the test hangs until
+  # someone clicks it (docs/debugging.md); litestl's no_dialogs.cc sends them to stderr.
+  # It is a source of the executable, not of a library, so it always runs.
+  if (WIN32)
+    target_sources(${name} PRIVATE ${PROJECT_SOURCE_DIR}/source/litestl/tests/no_dialogs.cc)
+  endif()
+  if (UT_TESTS_SHARED AND NOT "ubertopo_dcc" IN_LIST ARGN)
+    foreach(lib IN LISTS ARGN)
+      if (NOT lib IN_LIST UT_SHARED_MEMBERS AND NOT lib IN_LIST UT_SHARED_INTERFACES)
+        message(FATAL_ERROR "ut_test(${file}): ${lib} isn't in the shared test library; add it to "
+                            "UT_SHARED_MEMBERS or make this test static")
+      endif()
+      target_link_libraries(${name} PRIVATE $<COMPILE_ONLY:${lib}>)
+    endforeach()
+    # platform (an OBJECT library) is in the DLL; the test needs only its headers.
+    target_link_libraries(${name} PRIVATE $<COMPILE_ONLY:platform> ubertopo_tests_shared)
+    set_property(GLOBAL APPEND PROPERTY UT_SHARED_TESTS ${name})
+    if (UT_COFF_DUMP)
+      # A test that calls litestl's allocator must import it from the DLL (one
+      # allocator and leak tracker per process), not carry its own.
+      add_custom_command(TARGET ${name} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -DDUMP=${UT_COFF_DUMP} -DNM=${UT_LLVM_NM}
+                "-DOBJS=$<JOIN:$<TARGET_OBJECTS:${name}>,*>" -DEXE=$<TARGET_FILE:${name}>
+                -DDLL=$<TARGET_FILE_NAME:ubertopo_tests_shared> -P ${CMAKE_CURRENT_SOURCE_DIR}/check_shared_imports.cmake
+        VERBATIM)
+    endif()
+  else()
+    # platform is a litestl OBJECT library: its objects must be linked into the
+    # executable itself (static archives listed before util can't supply them).
+    target_link_libraries(${name} PRIVATE ${ARGN} platform)
+  endif()
   # "source/" is the include root: #include "litestl/..." and "ubertopo/..."
   target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/source)
   add_test(NAME ${name} COMMAND ${name})
@@ -20,6 +80,13 @@ ut_test(test_smoke_pools.cc attr util math platform)
 ut_test(test_geom_predicates.cc ubertopo_geom)
 ut_test(test_segment_tri.cc ubertopo_geom)
 ut_test(test_ident.cc ubertopo_ident)
+# The sentinel for the shared test library (UT_TESTS_SHARED): library-side probes
+# and a test that fails when its own copy of a header static isn't the library's.
+# It holds in a static build too.
+add_library(ut_shared_probe STATIC support/shared_probe.cc)
+target_link_libraries(ut_shared_probe PUBLIC ubertopo_topo)
+target_include_directories(ut_shared_probe PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
+ut_test(test_shared_sentinel.cc ut_shared_probe)
 
 # Compile-fail tests (litestl's pattern): each snippet must be rejected with
 # the expected diagnostic; the control snippets must compile.
@@ -239,6 +306,83 @@ set_tests_properties(test_uv_determinism_long PROPERTIES LABELS long TIMEOUT 360
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)
 set_tests_properties(test_daylit_road PROPERTIES LABELS long TIMEOUT 3600)
+
+# The shared test library (UT_TESTS_SHARED).
+if (UT_TESTS_SHARED)
+  set(_ut_objs)
+  foreach(m IN LISTS UT_SHARED_MEMBERS)
+    list(APPEND _ut_objs $<TARGET_OBJECTS:${m}>)
+  endforeach()
+  # EXCLUDE_FROM_ALL: built because the tests need it. Every symbol of these
+  # objects is exported (no annotations in the sources); it exports only the
+  # DLL's own objects, which is why they come from $<TARGET_OBJECTS:...> and not
+  # from linking the static libraries. The DLL sits beside the tests so they find it.
+  add_library(ubertopo_tests_shared SHARED EXCLUDE_FROM_ALL ${_ut_objs})
+  set_target_properties(ubertopo_tests_shared PROPERTIES
+    LINKER_LANGUAGE CXX
+    WINDOWS_EXPORT_ALL_SYMBOLS ON
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+
+  # The link check, at configure time: no test may have a member static library
+  # on its link line, directly or through an interface library (two allocators,
+  # two leak trackers and two of every registry otherwise). It follows
+  # INTERFACE_LINK_LIBRARIES, and skips what $<COMPILE_ONLY:...> wraps.
+  get_property(_ut_shared_tests GLOBAL PROPERTY UT_SHARED_TESTS)
+  foreach(t IN LISTS _ut_shared_tests)
+    set(_todo ${t})
+    set(_seen)
+    while (_todo)
+      list(POP_FRONT _todo cur)
+      if (cur IN_LIST _seen)
+        continue()
+      endif()
+      list(APPEND _seen ${cur})
+      if (cur STREQUAL t)
+        get_target_property(_items ${cur} LINK_LIBRARIES)
+      else()
+        get_target_property(_items ${cur} INTERFACE_LINK_LIBRARIES)
+      endif()
+      if (NOT _items)
+        continue()
+      endif()
+      string(REGEX REPLACE "\\$<COMPILE_ONLY:[^>]*>" "" _items "${_items}")
+      string(REGEX REPLACE "[\\$<>:,]" ";" _items "${_items}")
+      foreach(item IN LISTS _items)
+        if (TARGET ${item})
+          list(APPEND _todo ${item})
+        endif()
+      endforeach()
+    endwhile()
+    foreach(m IN LISTS UT_SHARED_MEMBERS UT_SHARED_INTERFACES)
+      if (m IN_LIST _seen)
+        message(SEND_ERROR "${t} links ${m} besides ubertopo_tests_shared: it would have its own copy of the library")
+      endif()
+    endforeach()
+  endforeach()
+
+  # The symbol scan: data defined in both a test's objects and the DLL's
+  # (tools/scan_shared_symbols.mjs). The manifest lists the objects.
+  set(_ut_dll_objs)
+  foreach(m IN LISTS UT_SHARED_MEMBERS)
+    list(APPEND _ut_dll_objs "$<JOIN:$<TARGET_OBJECTS:${m}>,\"$<COMMA>\">")
+  endforeach()
+  list(JOIN _ut_dll_objs "\"$<COMMA>\"" _ut_dll_json)
+  set(_ut_tests_json)
+  foreach(t IN LISTS _ut_shared_tests)
+    list(APPEND _ut_tests_json "\"${t}\":[\"$<JOIN:$<TARGET_OBJECTS:${t}>,\"$<COMMA>\">\"]")
+  endforeach()
+  list(JOIN _ut_tests_json "," _ut_tests_json)
+  file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/ut_shared_manifest.json
+       CONTENT "{\"dll\":[\"${_ut_dll_json}\"],\"tests\":{${_ut_tests_json}}}\n")
+  find_program(UT_NODE node)
+  if (UT_NODE AND UT_LLVM_NM)
+    add_test(NAME check_shared_symbols
+      COMMAND ${UT_NODE} ${PROJECT_SOURCE_DIR}/tools/scan_shared_symbols.mjs
+              ${CMAKE_BINARY_DIR}/ut_shared_manifest.json ${UT_LLVM_NM})
+  else()
+    message(WARNING "UT_TESTS_SHARED: no node or llvm-nm, so the symbol scan isn't a test")
+  endif()
+endif()
 
 # benchmarks: built, not run by ctest
 add_executable(bench_edit bench_edit.cc)

@@ -107,9 +107,14 @@
     },
     {
       "name": "msvc-rel",
-      "displayName": "MSVC, Release (run under configureEnv.mjs)",
+      "displayName": "MSVC, Release, static test links (run under configureEnv.mjs)",
       "inherits": "windows",
-      "cacheVariables": { "CMAKE_C_COMPILER": "cl", "CMAKE_CXX_COMPILER": "cl", "CMAKE_BUILD_TYPE": "Release" }
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "cl",
+        "CMAKE_CXX_COMPILER": "cl",
+        "CMAKE_BUILD_TYPE": "Release",
+        "UT_TESTS_SHARED": "OFF"
+      }
     },
     {
       "name": "msvc-asan",

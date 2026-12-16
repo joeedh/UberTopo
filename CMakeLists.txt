@@ -47,6 +47,28 @@ endif()
 include(CTest)
 enable_testing()
 
+# Tests on a shared library (plan 2026-12-16-tests-on-a-shared-library): with this
+# on, every test executable links one DLL, ubertopo_tests_shared, made from the
+# objects of UberTopo's and litestl's static libraries, instead of the libraries
+# themselves. The libraries' debug info is then written once, not into each test's
+# PDB. Windows (MSVC-style drivers) only, and by default only when UberTopo is the
+# top-level project. OFF is the build as it was: same targets, same link lines.
+if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" AND PROJECT_IS_TOP_LEVEL)
+  set(_ut_tests_shared_default ON)
+else()
+  set(_ut_tests_shared_default OFF)
+endif()
+option(UT_TESTS_SHARED "Tests link one shared library of the libraries' objects, not the static libraries"
+       ${_ut_tests_shared_default})
+if (UT_TESTS_SHARED)
+  if (NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+    message(FATAL_ERROR "UT_TESTS_SHARED needs an MSVC-style driver (cl or clang-cl); Linux can follow later")
+  endif()
+  if (CMAKE_VERSION VERSION_LESS 3.27)
+    message(FATAL_ERROR "UT_TESTS_SHARED needs CMake 3.27 ($<COMPILE_ONLY:...>); this is ${CMAKE_VERSION}")
+  endif()
+endif()
+
 # litestl (git submodule, DEC-003). Its own tests are built only on request
 # (CI does, so litestl changes get the same configurations as UberTopo).
 option(UT_LITESTL_TESTS "Also build and register litestl's own tests" OFF)
