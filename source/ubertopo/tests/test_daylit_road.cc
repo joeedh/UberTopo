@@ -29,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -538,8 +539,13 @@ const char *plan_reprofile(const dr::Plan &plan, dr::Plan &plan2)
 
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
+  /* --quick: the plan section only (about a second); ctest's daylit gate (CMakeLists.txt) */
+  bool quick = false;
+  for (int i = 1; i < argc; i++) {
+    quick |= std::string_view(argv[i]) == "--quick";
+  }
   dr::Plan plan;
   {
     litestl::task::ScopedBandCount scope(4);
@@ -576,6 +582,9 @@ int main()
   }
   /* the switches move */
   UT_CHECK(!same_fit(plan2.fit[0], plan.fit[0]));
+  if (quick) {
+    return ut_test_end();
+  }
   Result d, l;
   {
     litestl::task::ScopedBandCount scope(4);
