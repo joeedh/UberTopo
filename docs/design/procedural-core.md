@@ -1,7 +1,7 @@
 # Procedural core: solver principles and layering
 
-Status: **draft v0.3** (2026-12-05; v0.2 recorded the owner's decisions of §2.1, v0.3 those of
-§2.2 on feedback edges and state). Principles only, with no API and no plan yet. Per `CLAUDE.md`,
+Status: **draft v0.4** (2026-12-16; v0.2 recorded the owner's decisions of §2.1, v0.3 those of
+§2.2 on feedback edges and state, v0.4 those of §2.3 on where the evaluator lives). Principles only, with no API and no plan yet. Per `CLAUDE.md`,
 a plan written from this must be pressure-tested by a fresh-context agent before implementation.
 
 Grounding: [research/procedural-systems/](../research/procedural-systems/README.md), especially
@@ -50,7 +50,7 @@ The numbers refer to the questions in the first draft's summary.
 |---|---|---|---|
 | 1 | Script language | In-house. | OI-PC-1 closed; §3.3 |
 | 2 | Why cycles | To test cyclic against non-cyclic workflows. | §3.5 revised; OI-PC-2 closed by §2.2 |
-| 3 | Where the core lives | Deferred. | OI-PC-5 stays open |
+| 3 | Where the core lives | Deferred. | Later decided: UberTopo (§2.3, DEC-027); OI-PC-5 closed |
 | 4 | Determinism | Needed, but relaxed, faster code will be used most of the time. | §3.11 revised; OI-PC-6 closed |
 | 5 | Literal `Ref` parameter | Hard error. | §3.1; OI-PC-4 closed |
 | — | Region-keyed dependencies (§3.8) | Accepted. | §3.8 |
@@ -85,6 +85,24 @@ My readings, open to correction:
   something else, §3.5's table is the part to correct.
 - **The group property** (has feedback) is computed by the compiler, not declared by authors.
   The owner's "ok that makes sense" followed my explanation of that. I read it as agreement.
+
+### 2.3 Owner decisions on where the evaluator lives (2026-12-16)
+
+Decided in forgedcc-af's session on the boundary report
+(`forgedcc/docs/research/2026-12-16-repository-boundaries.md`, §3 and §6), and confirmed by the
+owner in UberTopo's session: "I confirm the 4 decisions yes". Recorded as DEC-027.
+
+1. Running a generator has to work without coredcc. Authoring needs it; running doesn't.
+2. The graph evaluator (L1) lives in UberTopo ("Having the evaluator in Ubertopo is a good idea"),
+   in its own directory and target, depending on litestl and `ident/` only.
+3. coredcc's `GraphDef` is the only graph that people edit. A bridge in `dcc/` translates it into
+   the IR as a compiled graph kind.
+4. UberTopo stays one repository for now: "we'll reevaluate that after a few procedural
+   generators are implemented".
+
+So each procedural system has a run part, tested without coredcc, and an optional author part
+that links it. The report's §3 and §7 list what the bridge has to handle; a spike of it comes
+first in the evaluator's plan (its §5, step 8).
 
 ## 3. Core solver principles (L1)
 
@@ -360,9 +378,9 @@ My readings, open to correction:
   them later without touching the cycle machinery.
 - ~~**OI-PC-4: hard error or warning** for a literal `Ref` parameter?~~ Closed: hard error
   (owner, 2026-12-05).
-- **OI-PC-5: where does L1 live?** **Deferred (owner, 2026-12-05).** CLAUDE.md puts
-  general-purpose additions in litestl. Until it is decided, the plan should keep L1's code behind
-  its own directory and depend only on litestl and `ident/`, so it can move either way.
+- ~~**OI-PC-5: where does L1 live?**~~ Closed: in UberTopo, in its own directory and target,
+  depending only on litestl and `ident/` (owner, 2026-12-16; §2.3, DEC-027). It was deferred on
+  2026-12-05 with the same dependency rule, so a later move to litestl stays cheap.
 - ~~**OI-PC-6: determinism for scripts.**~~ Closed: two tiers, fast by default (§3.11).
 - **OI-PC-7: BVH read regions.** See §4.1.
 - **OI-PC-8: state chains and identity inside iterations.** Opened by §3.5.
@@ -379,10 +397,11 @@ My readings, open to correction:
 
 ## 7. Next steps
 
-- Owner answers OI-PC-3 (low priority, with a default above) and OI-PC-5 (when ready).
+- Owner answers OI-PC-3 (low priority, with a default above). OI-PC-5 is closed (§2.3).
 - Stage the feedback work: acyclic IR first, then feedback edges with state (cycles off), then
   iteration (cycles on), then the `max_iterations = 1` equivalence test.
-- Then a plan in `docs/plans/`, in the order of research §4.4: IR and query engine on simple values
+- Then a plan in `docs/plans/`. Its first step is the bridge spike of §2.3: from a `GraphDef`
+  to IR text to a result, then the same text run by a program without coredcc. After it, the order of research §4.4: IR and query engine on simple values
   first, then groups, then the script front-end, then cycles, then L2's read-region reporting
   and the sampler.
 - The plan gets a fresh-context pressure test before any code.

@@ -1069,6 +1069,40 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ---
 
+## DEC-027 — Procedural systems: the evaluator in UberTopo, runs without coredcc, `GraphDef` as the edited graph
+
+- **Date:** 2026-12-16. Decided by the owner in forgedcc-af's session, on the boundary report
+  `forgedcc/docs/research/2026-12-16-repository-boundaries.md` (§3, §6), and confirmed by the
+  owner in UberTopo's session the same day ("I confirm the 4 decisions yes").
+- **Supersedes** DEC-025's "Deferred: where the graph evaluator lives". Closes OI-PC-5 in
+  [design/procedural-core.md](design/procedural-core.md).
+- **The four decisions:**
+  1. **Running a generator has to work without coredcc.** Running happens on worker threads, in
+     batches, in simulations and in games, where there is no document. Authoring (parameters in a
+     UI, undo, node graphs, overrides) does need coredcc.
+  2. **The graph evaluator lives in UberTopo.** Owner, as quoted in the report: "Having the
+     evaluator in Ubertopo is a good idea". The report reads this as its own directory and
+     target, depending on litestl and `ident/` only, which is the rule OI-PC-5 already set. A
+     later move to litestl stays cheap if a second user appears.
+  3. **coredcc's `GraphDef` is the only graph that people edit.** A bridge in UberTopo's coredcc
+     side (`dcc/`) translates it into the evaluator's IR, as a compiled graph kind.
+  4. **UberTopo stays one repository for now.** Owner, as quoted: "we'll reevaluate that after a
+     few procedural generators are implemented".
+- **What follows:**
+  - Each procedural system has a run part, with tests that don't build coredcc, and, if it needs
+    one, an author part. Only the author part links coredcc.
+  - coredcc's own graph evaluator stays what it is (small graphs that drive a scene each frame).
+    The two share the edited graph, not the engine.
+  - The bridge is unproven. The report's §5 step 8 recommends a spike as the first step of the
+    evaluator's plan; its §3 and §7 list what the spike has to cover (groups shared between
+    instances, scripts as definitions, feedback pairs, inputs from the document, a fixed IR text
+    order).
+- **Recommended, not decided** (the report's §5; UberTopo's to schedule): a scan that nothing
+  outside `dcc/` includes coredcc, a CI job with `UBERTOPO_COREDCC=ON`, a guard so a parent
+  project can supply coredcc, and the report's rules for UberTopo in `CLAUDE.md`.
+
+---
+
 ## Open questions
 
 - ~~Q-A — WASM target~~ → DEC-005 (native N-API in a Chromium shell).
