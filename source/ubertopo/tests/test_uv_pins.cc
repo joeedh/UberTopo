@@ -309,7 +309,7 @@ void test_pin_plans()
                       bool(rep.codes & uv::param_code_bit(uv::ParamCode::PinsCoincide)) == w.coincide &&
                       !(rep.codes & uv::param_code_bit(uv::ParamCode::PinsUnmet)) && rep.accept == uv::AcceptCode::Ok;
       if (!ok) {
-        printf("%s p%u [%s] chart %u: mode %s hard %d soft %d dropped %d unused %d reflect_test %d mirrored %d "
+        printf("%s p%u [%s] chart %u: mode %s hard %zu soft %zu dropped %zu unused %zu reflect_test %d mirrored %d "
                "codes %x accept %s\n",
                w.id, w.point, cn, w.chart, uv::pin_mode_name(p.mode), p.hard.size(), p.soft.size(),
                p.dropped.size(), p.unused.size(), int(p.reflect_test), int(rep.mirrored), unsigned(rep.codes),
