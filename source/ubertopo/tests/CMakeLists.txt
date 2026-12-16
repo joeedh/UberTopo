@@ -211,6 +211,9 @@ ut_test(test_uv_classes.cc ut_uv_cases)
 add_library(ut_uv_eval STATIC support/uv_expect_eval.cc)
 target_link_libraries(ut_uv_eval PUBLIC ut_uv_cases)
 ut_test(test_uv_expect_eval.cc ut_uv_eval)
+# The UV gate (plan 2026-12-16-ci-gate-tests): a few seconds of every method on small cases.
+# Its failure stops the long UV tests ("the gates" below).
+ut_test(test_uv_gate.cc ut_uv_eval)
 # W10b: LSCM and Tutte against the table, and the pin rules
 ut_test(test_uv_expect_lscm.cc ut_uv_eval)
 add_test(NAME test_uv_expect_lscm_long COMMAND test_uv_expect_lscm --long)
@@ -306,6 +309,29 @@ set_tests_properties(test_uv_determinism_long PROPERTIES LABELS long TIMEOUT 360
 # About 1350 s unloaded in Debug (every phase 3.5-6x Release), so ctest's
 # default 1500 s fails it under any load (docs/debugging.md)
 set_tests_properties(test_daylit_road PROPERTIES LABELS long TIMEOUT 3600)
+
+# The gates (plan 2026-12-16-ci-gate-tests): a cheap test whose failure makes ctest report the slow
+# tests it guards "Not Run" instead of running them. They save time only on a broken tree.
+# - uv_gate: test_uv_gate guards every long UV test (a name test_uv* or test_tess_overlay* with the
+#   long label, so the fast UV tests still run and show which method broke).
+# - daylit_gate: test_daylit_road --quick (the plan alone, about a second) guards the tests that
+#   build the daylit road. It has no long label, so the presets that exclude long run it and it
+#   guards nothing there.
+set_tests_properties(test_uv_gate PROPERTIES FIXTURES_SETUP uv_gate)
+add_test(NAME test_daylit_road_quick COMMAND test_daylit_road --quick)
+set_tests_properties(test_daylit_road_quick PROPERTIES FIXTURES_SETUP daylit_gate TIMEOUT 600
+  ENVIRONMENT "LSAN_OPTIONS=suppressions=${PROJECT_SOURCE_DIR}/source/litestl/tests/lsan.supp")
+set_tests_properties(test_daylit_road test_tess_cache_road PROPERTIES FIXTURES_REQUIRED daylit_gate)
+# This loop must stay after the last set_tests_properties(... LABELS long) above: it reads the labels.
+get_directory_property(ut_all_tests TESTS)
+foreach(t IN LISTS ut_all_tests)
+  if (t MATCHES "^test_(uv|tess_overlay)" AND NOT t STREQUAL "test_uv_gate")
+    get_test_property(${t} LABELS t_labels)
+    if ("long" IN_LIST t_labels)
+      set_property(TEST ${t} APPEND PROPERTY FIXTURES_REQUIRED uv_gate)
+    endif()
+  endif()
+endforeach()
 
 # The shared test library (UT_TESTS_SHARED).
 if (UT_TESTS_SHARED)
