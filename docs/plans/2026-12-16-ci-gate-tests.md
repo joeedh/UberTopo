@@ -129,10 +129,10 @@ Findings and what changed (v1 -> v2):
   `main(int argc, char **argv)`, and `--quick` returns `ut_test_end()` right after the "the switches
   move" check, before `test_daylit<double>`. The prefix is self-contained (it uses only `plan` and
   `plan2`).
-- **Quick test properties:** `test_daylit_road_quick` carries `FIXTURES_SETUP daylit_gate` and **no
-  `long` label**, because `add_test` does not copy `test_daylit_road`'s properties. Consequence: the
-  sanitized and `clang-cl-dbg` presets exclude `long`, so there the gate runs and protects nothing.
-  That costs about 1-2 s in Release and a few times that under a sanitizer, and is accepted.
+- **Quick test properties:** `test_daylit_road_quick` carries `FIXTURES_SETUP daylit_gate`. `add_test`
+  does not copy `test_daylit_road`'s properties, so they are set explicitly. *(v2 said "no `long`
+  label", accepted because the gate would then run uselessly in the presets that exclude `long`.
+  Superseded in v3, below.)*
 - **Missing family setup:** the gate also runs `test_default_start()` (Tutte+SD, cheap, 4x2 strip)
   and the Tutte uniform-weights pass (family 0, floor only), as the family mains do.
 - **Thin cells:** on S2 and D1, Tutte and Tutte+SD have no table entries, so the gate checks only
@@ -153,3 +153,13 @@ Findings and what changed (v1 -> v2):
 - Left out of the gate, as planned: Tutte+SD's `test_default_start` (a local function of that test's file, so
   not callable from the gate), ARAP's scalar-factorization count, and the trail printers.
 - Not verified: the sanitizer, MSVC, gcc and `UT_TESTS_SHARED` builds. CI is the check for those.
+
+## v3: both gates carry the `long` label (after CI run 49868785591)
+
+- The review's point (a gate without `long` runs in the presets that exclude `long` and guards
+  nothing there) was accepted as harmless on an estimate of "a few times the Release time". CI
+  measured it: `test_uv_gate` 25-53 s and `test_daylit_road_quick` 37-60 s in each of the four sanitizer
+  jobs (gcc-asan, gcc-tsan, gcc-ubsan, msvc-asan), where `test-sanitized` excludes `long`, so none
+  of the guarded tests run (no `test_daylit_road` or `*_long` test appears in those logs).
+- Both gates now carry `LABELS long`, so a preset that excludes `long` excludes the gates with the
+  tests they guard. `-L long` selects both. Release jobs are unchanged.
