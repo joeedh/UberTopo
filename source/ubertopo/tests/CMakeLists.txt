@@ -315,11 +315,13 @@ set_tests_properties(test_daylit_road PROPERTIES LABELS long TIMEOUT 3600)
 # - uv_gate: test_uv_gate guards every long UV test (a name test_uv* or test_tess_overlay* with the
 #   long label, so the fast UV tests still run and show which method broke).
 # - daylit_gate: test_daylit_road --quick (the plan alone, about a second) guards the tests that
-#   build the daylit road. It has no long label, so the presets that exclude long run it and it
-#   guards nothing there.
-set_tests_properties(test_uv_gate PROPERTIES FIXTURES_SETUP uv_gate)
+#   build the daylit road.
+# Both gates carry the long label, like the tests they guard: the presets that exclude long (the
+# sanitizers, clang-cl-dbg) skip the gates too, which would otherwise cost 1-2 minutes there and
+# guard nothing (CI run 49868785591).
+set_tests_properties(test_uv_gate PROPERTIES FIXTURES_SETUP uv_gate LABELS long)
 add_test(NAME test_daylit_road_quick COMMAND test_daylit_road --quick)
-set_tests_properties(test_daylit_road_quick PROPERTIES FIXTURES_SETUP daylit_gate TIMEOUT 600
+set_tests_properties(test_daylit_road_quick PROPERTIES FIXTURES_SETUP daylit_gate LABELS long TIMEOUT 600
   ENVIRONMENT "LSAN_OPTIONS=suppressions=${PROJECT_SOURCE_DIR}/source/litestl/tests/lsan.supp")
 set_tests_properties(test_daylit_road test_tess_cache_road PROPERTIES FIXTURES_REQUIRED daylit_gate)
 # This loop must stay after the last set_tests_properties(... LABELS long) above: it reads the labels.
