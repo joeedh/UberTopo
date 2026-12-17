@@ -1677,3 +1677,17 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - **Fix / technique:** join with `*`, which is neither a path character nor special to cmd.exe
   (`check_shared_imports.cmake` splits on it). Avoid `| & < > ^ %` in any argument built from a
   generator expression.
+
+## UT_TESTS_SHARED fails to generate under Ninja Multi-Config
+
+- **Symptom:** a host using a multi-config generator (forgedcc, Ninja Multi-Config) configured
+  with `UT_TESTS_SHARED=ON` stopped at generate: "Evaluation file to be written multiple times
+  with different content" for `ut_shared_manifest.json`. Our presets are single-config Ninja, so
+  they never showed it.
+- **Cause:** the symbol scan's manifest is written with `file(GENERATE)` and holds
+  `$<TARGET_OBJECTS:...>`, whose paths differ per config. A multi-config generator evaluates it
+  once per config, into the same file name.
+- **Fix / technique:** put `$<CONFIG>` in the output name (`ut_shared_manifest_$<CONFIG>.json`)
+  and in the `add_test` command, which `ctest -C <config>` resolves. Any `file(GENERATE)` whose
+  content has a per-config generator expression needs a per-config name. To check, configure
+  with `-G "Ninja Multi-Config"`.

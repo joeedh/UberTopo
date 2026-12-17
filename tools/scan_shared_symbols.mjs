@@ -5,7 +5,8 @@
 //
 //   node tools/scan_shared_symbols.mjs <manifest.json> <llvm-nm> [allowlist]
 //
-// The manifest is written by CMake at generate time (build/<preset>/ut_shared_manifest.json):
+// The manifest is written by CMake at generate time, one per config, beside the tests
+// (ut_shared_manifest_<config>.json):
 //   { "dll": [object paths], "tests": { "<test>": [object paths] } }
 // The allowlist is tools/shared_symbols_allow.txt: one regular expression per
 // line, matched against the mangled name; '#' starts a comment. Exit status is

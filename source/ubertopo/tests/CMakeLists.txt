@@ -389,7 +389,10 @@ if (UT_TESTS_SHARED)
   endforeach()
 
   # The symbol scan: data defined in both a test's objects and the DLL's
-  # (tools/scan_shared_symbols.mjs). The manifest lists the objects.
+  # (tools/scan_shared_symbols.mjs). The manifest lists the objects. There is one
+  # per config, because the object paths differ by config under a multi-config
+  # generator (Ninja Multi-Config, as forgedcc uses); the test reads the one for
+  # the config ctest runs (ctest -C).
   set(_ut_dll_objs)
   foreach(m IN LISTS UT_SHARED_MEMBERS)
     list(APPEND _ut_dll_objs "$<JOIN:$<TARGET_OBJECTS:${m}>,\"$<COMMA>\">")
@@ -400,13 +403,13 @@ if (UT_TESTS_SHARED)
     list(APPEND _ut_tests_json "\"${t}\":[\"$<JOIN:$<TARGET_OBJECTS:${t}>,\"$<COMMA>\">\"]")
   endforeach()
   list(JOIN _ut_tests_json "," _ut_tests_json)
-  file(GENERATE OUTPUT ${CMAKE_BINARY_DIR}/ut_shared_manifest.json
+  file(GENERATE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ut_shared_manifest_$<CONFIG>.json
        CONTENT "{\"dll\":[\"${_ut_dll_json}\"],\"tests\":{${_ut_tests_json}}}\n")
   find_program(UT_NODE node)
   if (UT_NODE AND UT_LLVM_NM)
     add_test(NAME check_shared_symbols
       COMMAND ${UT_NODE} ${PROJECT_SOURCE_DIR}/tools/scan_shared_symbols.mjs
-              ${CMAKE_BINARY_DIR}/ut_shared_manifest.json ${UT_LLVM_NM})
+              ${CMAKE_CURRENT_BINARY_DIR}/ut_shared_manifest_$<CONFIG>.json ${UT_LLVM_NM})
   else()
     message(WARNING "UT_TESTS_SHARED: no node or llvm-nm, so the symbol scan isn't a test")
   endif()
