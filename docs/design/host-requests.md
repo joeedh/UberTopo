@@ -13,16 +13,24 @@ an entry up, the entry points to the plan. When the work is built, the entry is 
 - **What:** when B3's render tessellation is built, every vertex carries the number of the
   face it belongs to, and there is a way from that number to the face's `PersistentId`.
   forgedcc uses it for a face id output (which face is under a pixel) and for outlines.
-- **Attribute name:** forge-planner chooses it, as a standard name in coredcc's
-  render-geometry capability. T(f) supplies the same attribute where a face has no render
-  layer (`plans/2026-12-02-uv-generation.md`, "Render layer (B3, not in this plan)").
+- **The attribute (settled in coredcc master `c5b229e`, `scene/render_geometry.h`):**
+  `GeometryRole::Face`, named `face`.
+  - One float per vertex: a whole number from 0, or −1 for no face.
+  - At most `kGeometryMaxFace` (2^24 − 1 = 16,777,215). `GeometryBuffers` refuses
+    anything else with `InvalidArgument`.
+  - coredcc does not check that a triangle's three vertices carry the same number. B3's
+    source must get that right.
+  - T(f) supplies the same attribute where a face has no render layer
+    (`plans/2026-12-02-uv-generation.md`, "Render layer (B3, not in this plan)").
 - **Fits the design:** each face's entry in the cache has its own corners, so a vertex
   belongs to exactly one face.
-- **Open for B3's plan:**
+- **For B3's plan:**
   - A face number is valid only for the mesh it came with. An edit can renumber faces,
     so a reader that keeps one across an edit has to go through the persistent id.
-  - forgedcc's plan stores the number in one float per vertex, which is exact only up to
-    2^24 (about 16.7 million faces). An integer attribute would avoid the limit.
+    forgedcc assumes the same.
+  - A complex with more than 16,777,215 faces can't be numbered within the limit. B3
+    must decide what it does then (refuse, or number only some faces). Whether coredcc
+    later needs an integer attribute is forge-planner's call.
 
 ## Clearance, overlap and wall thickness between solids (proposal; not accepted)
 
