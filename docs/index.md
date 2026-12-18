@@ -40,6 +40,10 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [uv.md](design/uv.md) — The UV system as built (DEC-026): where the code is, the pipeline (charting, cuts, the per-chart fallback chain, acceptance, feedback, packing, the write), the stages and their solver, determinism and probes, what is measured (the table, `bench_uv`, uvlab, the mutation script) and the limits the owner accepted
 
+### Requests from host projects
+
+- [host-requests.md](design/host-requests.md) — What forgedcc and coredcc have asked UberTopo for that isn't built: face numbers on the render mesh's vertices with a way to the face's persistent id (accepted, for B3; open: renumbering across edits, float precision past 2^24 faces), and queries for clearance, overlap and wall thickness between solids (forgedcc's proposal, not accepted; recommended as its own plan, overlap and clearance first)
+
 ## Plans (`plans/`)
 
 Plans must be pressure-tested by a fresh-context agent before implementation.
