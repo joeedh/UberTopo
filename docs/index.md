@@ -31,6 +31,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 ### Spatial queries
 
+- [nurbs-surfaces.md](design/nurbs-surfaces.md) — **Draft v0.1**, not reviewed: B-spline and analytic surface kinds, a "parametric" face class for faces that project onto no axis, the `ssi3` procedural intersection edge (certified segments, precision-independent parameter), tangent and singular cases, tolerant edges, operators, order of work with STEP and IGES import last; open items OI-NS-1 to -7
 - [spatial-queries.md](design/spatial-queries.md) — The face BVH (plan 2026-11-24-bvh, Stage A, W5–W9; Stage B W10a–W11b): the box tree in `spatial/` (128-byte 4-wide nodes, binned SAH, independent of thread count), cut into treelets under a top tree and updated for the faces that changed, kept by the editor (`Editor::face_bvh()`), leaf blocks of exact `T(f)` triangles, `FaceBvh` and staleness by 14 column stamps; `FaceQuery` with exact crossings, `locate` by telescoping sums, ordered hits with an accurate t and Eulerian reordering of ties, spans, near-first blocking queries, `offset_to_side`, `merge_spans` by the client's ranks, batches; measurements, with what queries read in a cache model, other node layouts, treelet sizes and update costs
 
 ### Procedural core
@@ -105,6 +106,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 
 - [research/uv-unwrapping.md](research/uv-unwrapping.md) — UV unwrapping: parameterization methods (Tutte, LSCM, ABF++, ARAP, SLIM, BFF), quality metrics, charting, packing, UDIM and lightmap conventions, with sources
 
+- [research/surface-intersection.md](research/surface-intersection.md) — Certified surface–surface intersection (research, not scheduled): a procedural intersection edge evaluated on demand, what certification must cover, method families, Hohmeyer's loop-free criterion and precision-independent parameterization, degenerate cases, exact quadric pairs, alternatives, a proposed curve kind for UberTopo, open items OI-SSI-1 to -5
 - [research/point-set-relaxation.md](research/point-set-relaxation.md) — Point-set relaxation (high-level survey, not scheduled): dart throwing followed by a kernel-based particle relaxation with anisotropy, blue or green noise by kernel shape and per-class-pair kernels, on general surfaces; prior art (SPH blue noise, spectrum-targeted optimization, anisotropic blue noise, farthest-point optimization, Lloyd/CCVT), industry practice, risks (lost guarantees, crystallization, partition-stable determinism), open items OI-PS-1 to -5
 - [research/uv-xl-factorization.md](research/uv-xl-factorization.md) — Factorizing very large UV charts (W9b step 1): nested dissection and a supernodal LDLᵀ measured against litestl, Eigen and CHOLMOD at 10⁵ and 10⁶ triangles; the proposed litestl design, steps and XL targets (since built: litestl's `SupernodalLdlt`, used by the UV stages from W9b step 6)
 
