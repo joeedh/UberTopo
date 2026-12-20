@@ -429,7 +429,30 @@ below decides how much test time is left, and whether the sanitizer presets need
 
 ### Results
 
-Pending: a cold run, which fills the caches, then a warm run.
+**Cold run, CI run 50672678987** (`2c64a37`, empty caches):
+
+| Preset | Job (s) | Build (s) | ctest (s) | Cache hits | Cache after (GB) |
+|---|---|---|---|---|---|
+| clang-cl-rel | 537 | 422 | 65 | 0% | 0.04 |
+| gcc-ubsan | 654 | 535 | 72 | 0% | 0.29 |
+| gcc-asan | 673 | 525 | 127 | 0% | 0.25 |
+| clang-rel | 705 | 572 | 76 | 0% | 0.04 |
+| clang-noint128 | 854 | 735 | 96 | 0% | 0.04 |
+| msvc-asan | 883 | 744 | 97 | 25% | 0.28 |
+| clang-v3 | 1014 | 881 | 106 | 0% | 0.04 |
+| gcc-tsan | 1055 | 916 | 98 | 0% | 0.37 |
+| gcc-rel | 1094 | 948 | 105 | 0% | 0.04 |
+| msvc-rel | 1275 | 1095 | 134 | 26% | 0.08 |
+
+- Setup (checkout, apt or the ccache download, cache restores) took 15–40 s, and configure
+  1–15 s.
+- Saving the cache took 1–12 s.
+- **The test budget is met everywhere:** ctest took 65–134 s per job. The sanitizer presets
+  went from 215–313 s to 72–128 s with the occupancy tests relabelled.
+- `check_shared_symbols` passed on clang-cl-rel and msvc-asan, skipping the unbuilt tests.
+- The clang release presets still fail `test_occupancy_random`, the failure already on master.
+
+**Warm run:** pending (the commit that records this table).
 
 ## Follow-ups (not in this plan)
 
