@@ -128,7 +128,8 @@ build included. Tests too slow for that carry a ctest label and run in the
   them by name instead.
 - **Budget report:** both workflows run `tools/ci_budget.mjs` on ctest's JUnit file after the
   tests. It prints the wall time and the 10 slowest tests to the log and the job summary. In
-  push CI it adds a warning annotation over 240 s. It never fails a job.
+  push CI it adds a warning annotation over 150 s, the tests' share of a 4-minute job (setup
+  and a warm build take 30–90 s). It never fails a job.
 - **Test order:** CI caches ctest's measured costs (`Testing/Temporary/CTestCostData.txt`) per
   preset and tier, so the slowest tests start first. The `san_slow` tests also have `COST 100`
   for a tree without that file.

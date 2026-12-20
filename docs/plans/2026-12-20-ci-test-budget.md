@@ -1,6 +1,6 @@
 # CI test budget: four minutes per job on push, the rest on a schedule
 
-Status: **v2, stage 1 implemented and run on CI; stage 2 (the whole job in 4 minutes) being measured.** v1 was revised after a fresh-context pressure test; see
+Status: **v2, implemented.** Stage 1 (the test budget) and stage 2 (the whole job in 4 minutes, with a warm cache) are both run on CI. v1 was revised after a fresh-context pressure test; see
 "Pressure test (v1 → v2)".
 
 ## Goal (owner, 2026-12-20)
@@ -452,7 +452,39 @@ below decides how much test time is left, and whether the sanitizer presets need
 - `check_shared_symbols` passed on clang-cl-rel and msvc-asan, skipping the unbuilt tests.
 - The clang release presets still fail `test_occupancy_random`, the failure already on master.
 
-**Warm run:** pending (the commit that records this table).
+**Warm run, CI run 50675050296** (`932fd71`):
+
+| Preset | Job (s) | Build (s) | ctest (s) | Cache hits |
+|---|---|---|---|---|
+| clang-rel | 116 | 11 | 84 | 100% |
+| gcc-rel | 139 | 19 | 87 | 100% |
+| clang-v3 | 155 | 15 | 105 | 100% |
+| clang-noint128 | 157 | 15 | 113 | 100% |
+| msvc-asan | 164 | 37 | 76 | 99.5% |
+| gcc-tsan | 168 | 47 | 98 | 100% |
+| clang-cl-rel | 170 | 23 | 84 | 99% |
+| gcc-ubsan | 190 | 54 | 86 | 100% |
+| msvc-rel | 217 | 28 | 138 | 99.5% |
+| gcc-asan | **241** | 46 | 173 | 100% |
+
+- **Every job is within 4 minutes except gcc-asan, 1 s over.**
+- Its tests were 35% slower than on the cold run (1,319 s summed against 977 s). Runner speed
+  varies that much between runs.
+  - `test_treelets` took 107 s and `test_curves_heightfield` 86 s, against 56 s and 43 s
+    before.
+  - → Both are now `san_slow`.
+- A warm build takes 11–54 s, configure 1–23 s (Windows runs vcvars), and setup 15–40 s. That
+  leaves about 150 s for the tests: the budget report now warns over 150 s.
+- No cache was saved where every compile hit. The Windows jobs missed 2–4 compiles and saved in
+  3–13 s.
+- **What still breaks the budget:**
+  - a change to a widely included header, which misses on most test objects (a cold build is
+    9–18 minutes);
+  - the first run after GitHub evicts a preset's cache;
+  - a branch's first run before master has saved its caches.
+
+  A shared precompiled header for the tests (57% of compile time) is the follow-up that would
+  shrink those.
 
 ## Follow-ups (not in this plan)
 
