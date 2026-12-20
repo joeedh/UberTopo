@@ -32,7 +32,7 @@ an entry up, the entry points to the plan. When the work is built, the entry is 
     must decide what it does then (refuse, or number only some faces). Whether coredcc
     later needs an integer attribute is forge-planner's call.
 
-## Solid or empty, per region (accepted; needs a plan)
+## Solid or empty, per region (accepted; planned)
 
 - **From:** forgedcc-1, the cut view plan (forgedcc branch `cut-view-1`,
   `docs/plans/2026-12-19-cut-view.md`, "For ubertopo"). The owner accepted it on
@@ -52,9 +52,7 @@ an entry up, the entry points to the plan. When the work is built, the entry is 
   - Whatever makes the complex states it. Booleans come first, then generators and
     modeling operators.
   - Full materials (brick, soil, water) come later.
-- **For the plan:**
-  - The attribute must not conflict with the later medium.
-  - What an edit that splits or merges regions does with the value.
+- **Plan:** [2026-12-19-region-occupancy.md](../plans/2026-12-19-region-occupancy.md).
 
 ## Clearance, overlap and wall thickness between solids (proposal; not accepted)
 
