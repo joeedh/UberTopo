@@ -32,6 +32,30 @@ an entry up, the entry points to the plan. When the work is built, the entry is 
     must decide what it does then (refuse, or number only some faces). Whether coredcc
     later needs an integer attribute is forge-planner's call.
 
+## Solid or empty, per region (accepted; needs a plan)
+
+- **From:** forgedcc-1, the cut view plan (forgedcc branch `cut-view-1`,
+  `docs/plans/2026-12-19-cut-view.md`, "For ubertopo"). The owner accepted it on
+  2026-12-19. It isn't urgent: the cut view is built without it.
+- **What:** a way to say for each region of a complex whether it is solid or empty.
+- **Why:** a section that fills solids, a volume and a weight all need it. Faces can't
+  tell a room inside thick walls from a solid block inside another.
+- **What UberTopo has:**
+  - The design gives a region a medium, and a solid is a region whose medium isn't air
+    (`core-data-model/01-cell-complex.md`). No code stores a medium yet.
+  - `csg::evaluate` knows the answer for its result, but gives it only in the report
+    (`BoolReport::output.regions`, `RegionSides::solid`), not in the complex.
+  - Region columns that aren't `Topo` are carried through a region rebuild by id.
+- **Accepted approach:**
+  - A region attribute with three values: solid, empty and unknown. Unknown is for a
+    complex whose maker didn't say, so that nothing guesses.
+  - Whatever makes the complex states it. Booleans come first, then generators and
+    modeling operators.
+  - Full materials (brick, soil, water) come later.
+- **For the plan:**
+  - The attribute must not conflict with the later medium.
+  - What an edit that splits or merges regions does with the value.
+
 ## Clearance, overlap and wall thickness between solids (proposal; not accepted)
 
 - **From:** forgedcc-1, the same plan and section. A suggestion from forgedcc, not yet a
