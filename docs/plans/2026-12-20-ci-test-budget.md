@@ -473,6 +473,8 @@ below decides how much test time is left, and whether the sanitizer presets need
   - `test_treelets` took 107 s and `test_curves_heightfield` 86 s, against 56 s and 43 s
     before.
   - → Both are now `san_slow`.
+  - **Confirmed in CI run 50675627346** (`20835aa`): every job took 137–211 s, gcc-asan 183 s;
+    99–100% cache hits.
 - A warm build takes 11–54 s, configure 1–23 s (Windows runs vcvars), and setup 15–40 s. That
   leaves about 150 s for the tests: the budget report now warns over 150 s.
 - No cache was saved where every compile hit. The Windows jobs missed 2–4 compiles and saved in
