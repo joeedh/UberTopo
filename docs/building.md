@@ -149,7 +149,8 @@ these:
   Or run the whole tier with `node tools/check.mjs --full` (see "The local check").
 - **On CI, by commit message:** push a commit whose message contains `[ci full]`. `ci-full.yml`
   then runs the whole full tier on that branch, in every configuration. This needs no Actions
-  API access.
+  API access. The marker counts anywhere in the message, body included, so don't quote it in a
+  commit that shouldn't trigger the full tier.
 - **On CI, by dispatch**, where the GitHub API allows it (agent sessions may be refused):
   ```
   gh api -X POST repos/joeedh/ubertopo/actions/workflows/ci-full.yml/dispatches \
