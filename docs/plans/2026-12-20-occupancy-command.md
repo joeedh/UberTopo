@@ -1,7 +1,7 @@
 # A document command that marks a space as solid or empty
 
 Status: **v2** (2026-12-20), after a pressure test by reading (see "Pressure test"). Approved by the owner on
-2026-12-20. Being built.
+2026-12-20, and built the same day (see "As built").
 
 - **Builds on** [region occupancy](2026-12-19-region-occupancy.md) (DEC-028).
 - **Read at:** UberTopo `7d1fa3c`, coredcc `a1b0e39` (the pin).
@@ -145,3 +145,31 @@ checked in the code again.
 - The face is resolved and its type checked.
 - `canRun`, `target()`, "nothing to change" and the messages are specified.
 - More tests, and what the random test needs.
+
+## As built
+
+- `dcc/complex_occupancy.h` has the command, `side_occupancy()` and the registration. `complex_api.h` has the
+  two properties, and `edit_command.h` has `EditSession::ensure_column<Def>(Grp)`.
+- `kFaceStruct` moved to `complex_block.h`, since both headers need it.
+- **The column check (step 2) is only in `canRun`.** coredcc asks `canRun` before every `exec`, so a second
+  check in `edit()` could never refuse anything.
+- The column check also refuses a `uint8` column with other flags or another default, because the
+  editor won't add or write through one.
+
+**Tests:**
+- `test_dcc_occupancy` covers the cases above, and two marks in one undo group and regions that can't be
+  rebuilt.
+- `test_dcc_random` marks random sides, and adds sheets that leave the regions dirty. In its 40,000 steps
+  it made 1,668 marks, 370 of them on dirty regions. 1,209 were refused, 18 of those on dirty regions with
+  edits to redo, and no refusal cost a redo.
+- **Rules broken on purpose:** 16 single changes, one at a time.
+  - 14 were caught, most by the new test alone.
+  - One was the second column check, now removed. Without the check that is left, the test fails.
+  - One took away the properties' read-only flag, which changes nothing: coredcc treats a property without a
+    setter as read-only.
+- **MSVC:** the address sanitizer build of `test_dcc_spatial.cc` needs `/bigobj`. This isn't new, and the
+  build files don't set it.
+- **Runs on the final code:**
+  - clang-cl Release: the 15 document tests and the 4 occupancy tests pass.
+  - MSVC with the address sanitizer and litestl's write guard: the 11 document tests pass.
+  - Not run: the rest of the suite, since outside `dcc/` only a comment changed; gcc and clang on Linux.

@@ -124,6 +124,49 @@ struct AddVertex : TestEdit<AddVertex> {
   }
 };
 
+/* A triangle outside everything, sheet_face(n); the regions are dirty after it. */
+ident::PersistentId sheet_face(int64_t n)
+{
+  return test::pid(uint64_t(10000000 + 10 * n));
+}
+
+EditCode add_sheet(Editor<C> &ed, int64_t n)
+{
+  const uint64_t id = uint64_t(10000000 + 10 * n);
+  std::vector<VertRef> v(3);
+  const int64_t z = 100 + n;
+  const test::I3 p[3] = {{3, 3, z}, {4, 3, z}, {3, 4, z}};
+  for (int i = 0; i < 3; i++) {
+    if (EditCode c = ed.make_vertex(test::pt<C>(p[i]), test::pid(id + 1 + uint64_t(i)), &v[size_t(i)]);
+        c != EditCode::Ok)
+    {
+      return c;
+    }
+  }
+  for (int i = 0; i < 3; i++) {
+    if (EditCode c = ed.make_edge(v[size_t(i)], v[size_t((i + 1) % 3)], test::pid(id + 4 + uint64_t(i))); c != EditCode::Ok) {
+      return c;
+    }
+  }
+  const uint32_t three = 3;
+  return ed.make_face(v, {&three, 1}, sheet_face(n));
+}
+
+struct AddSheet : TestEdit<AddSheet> {
+  static constexpr const char *kLabel = "ut.addSheet";
+  cd::Status body(dcc::EditSession<C> &s, cd::Context &ctx)
+  {
+    const int64_t n = input_int(ctx, "n");
+    return s.txn("sheet", [&](Editor<C> &ed) { return add_sheet(ed, n); });
+  }
+  static cd::lbt::Struct<AddSheet> *defineBindings()
+  {
+    auto *st = new cd::lbt::Struct<AddSheet>("ut::AddSheet", sizeof(AddSheet));
+    UBERTOPO_BIND_EDIT_COMMAND(st);
+    return st;
+  }
+};
+
 /* Three transactions: a vertex, a barrier, a vertex; with fail = 1 it fails
  * after the second. */
 struct AddTwo : TestEdit<AddTwo> {
@@ -434,7 +477,7 @@ struct Rig {
   cd::Context ctx{&rt, &lib, cd::PointerRef()};
   const cd::CommandDef *add = nullptr, *add_noundo = nullptr, *add_barrier = nullptr, *two = nullptr,
                        *nest = nullptr, *move = nullptr, *fail_after_sub = nullptr, *pair = nullptr,
-                       *drag_def = nullptr, *fault = nullptr, *fault_checked = nullptr;
+                       *drag_def = nullptr, *sheet = nullptr, *fault = nullptr, *fault_checked = nullptr;
   cd::BlockHandle a, b; /* two complex blocks */
 
   Rig()
@@ -456,6 +499,7 @@ struct Rig {
     add_barrier = *rt.ext<cd::CommandRegistry>().add(
         edit_def("ut.addVertexBarrier").flags(cd::CommandFlags::UndoBarrier).impl("ut.addVertex#impl", add_impl));
     two = *cd::addNativeCommand<AddTwo>(rt, edit_def("ut.addTwo"));
+    sheet = *cd::addNativeCommand<AddSheet>(rt, edit_def("ut.addSheet"));
     nest = *cd::addNativeCommand<Nest>(rt, edit_def("ut.nest"));
     drag_def = *cd::addNativeCommand<Drag>(rt, edit_def("ut.drag").flags(cd::CommandFlags::Interactive));
     move = *cd::addNativeCommand<MoveObject>(
@@ -550,6 +594,34 @@ struct Rig {
     UT_CHECK(in.set("fail", cd::PropValue::ofInt(fail)).ok());
     return ex.run(ctx, *def, std::move(in)).status();
   }
+  /* ubertopo.complex.setOccupancy on face @p face of @p h. When it succeeds, its
+   * hashes are kept for probe_at: it isn't a TestEdit, which keeps its own. */
+  cd::Status run_occupancy(cd::BlockHandle h, ident::PersistentId face, int side, topo::Occupancy v)
+  {
+    const cd::CommandDef *def = rt.ext<cd::CommandRegistry>().find(dcc::kComplexSetOccupancyCommand);
+    cd::StableRef f;
+    f.owner = cd::OwnerKey::ofBlock(lib.get(h)->id());
+    f.key.append(cd::KeySegment::member("faces"));
+    f.key.append(cd::KeySegment::stringKey(dcc::id_key(face)));
+    f.type = cd::StructId::of(dcc::kFaceStruct);
+    cd::PropertyBag in = def->newInputs();
+    UT_CHECK(in.set("face", cd::PropValue::ofPointer(f)).ok());
+    UT_CHECK(in.set("side", cd::PropValue::ofEnum(side)).ok());
+    UT_CHECK(in.set("value", cd::PropValue::ofEnum(int64_t(v))).ok());
+    Probe p;
+    p.probe_start(data(h).complex());
+    const cd::Status s = ex.run(ctx, *def, std::move(in)).status();
+    if (s.ok()) {
+      p.post = content_hash(data(h).complex());
+      p.has_post = true;
+      UT_CHECK(history.head() != nullptr);
+      const auto *c = history.head() ? history.head()->command().as<dcc::ComplexSetOccupancy>() : nullptr;
+      UT_CHECK(c != nullptr);
+      occupancy_probes[c] = p;
+    }
+    return s;
+  }
+  std::map<const dcc::ComplexSetOccupancy *, Probe> occupancy_probes;
   cd::Status run_move(int64_t by, int64_t mem = 0)
   {
     cd::PropertyBag in = move->newInputs();
@@ -637,6 +709,13 @@ struct Rig {
     if (Drag *p = c.as<Drag>()) {
       return p;
     }
+    if (AddSheet *p = c.as<AddSheet>()) {
+      return p;
+    }
+    if (const auto *p = c.as<dcc::ComplexSetOccupancy>()) {
+      auto it = occupancy_probes.find(p);
+      return it == occupancy_probes.end() ? nullptr : &it->second;
+    }
     return nullptr;
   }
   /* undo and redo, checking the hash chain when they succeed. An ok with a
@@ -684,8 +763,8 @@ struct Rig {
         }
       }
     }
-    /* ubertopo.complex.set and .drag commands (plan 2026-11-30-datapath-undo
-     * D1, D6) aren't TestEdits: find them in the history, subs included */
+    /* ubertopo.complex.set, .drag (plan 2026-11-30-datapath-undo D1, D6) and
+     * .setOccupancy commands aren't TestEdits: find them in the history, subs included */
     std::function<void(const cd::CommandRecord &)> visit = [&](const cd::CommandRecord &rec) {
       cd::Command &cmd = const_cast<cd::CommandRecord &>(rec).command();
       auto take = [&](const auto *c) {
@@ -699,6 +778,7 @@ struct Rig {
       };
       take(cmd.as<dcc::ComplexSet>());
       take(cmd.as<dcc::ComplexDrag>());
+      take(cmd.as<dcc::ComplexSetOccupancy>());
       for (int i = 0; i < rec.subCount(); i++) {
         visit(rec.sub(i));
       }

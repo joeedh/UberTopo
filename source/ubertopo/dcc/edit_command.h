@@ -161,6 +161,19 @@ public:
     record(id);
     return coredcc::Status();
   }
+  /** Adds @p Def's column if it is missing; a barrier like those above. */
+  template <litestl::attr::AttrDefinition Def> coredcc::Status ensure_column(topo::Grp g)
+  {
+    uint64_t id = 0;
+    if (topo::EditCode c = b_.ed.template ensure_column<typename Def::column_type>(
+            g, Def::name, Def::default_value(), Def::flags, &id);
+        c != topo::EditCode::Ok)
+    {
+      return edit_status(who_, c, b_.ed.report());
+    }
+    record(id);
+    return coredcc::Status();
+  }
 
 private:
   void record(uint64_t id)

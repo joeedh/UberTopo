@@ -40,8 +40,13 @@ inline const attr::Column<uint8_t> *occupancy_column(const ComplexBase &k)
   return attr::find<RegionOccupancy>(k.regions.group());
 }
 
-/** Region 0, the outside, is always Empty. Unknown if nobody stated it, for a
- * dead region, and while the regions are dirty. */
+/** Region 0, the outside, is always Empty, also while the regions are dirty.
+ * Any other region is Unknown if nobody stated it, if it is dead, and while the
+ * regions are dirty.
+ *
+ * `.f.region` is out of date while they are dirty, so a face side can still name
+ * region 0 and read Empty: whoever looks a region up there checks
+ * k.regions_dirty first. */
 inline Occupancy occupancy(const ComplexBase &k, RegionRef r)
 {
   if (r.i == 0) {

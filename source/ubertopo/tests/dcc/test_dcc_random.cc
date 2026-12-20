@@ -26,7 +26,11 @@
  *    becomes a barrier;
  *  - a failed undo or redo clears no journal, except the one a fault wrote
  *    from outside;
- *  - a drag by path commits every path it wrote, at its last value. */
+ *  - a drag by path commits every path it wrote, at its last value.
+ * ubertopo.complex.setOccupancy (plan 2026-12-20-occupancy-command) marks a side of
+ * a random face, with regions that sheets and edits leave dirty:
+ *  - it succeeds exactly on the inside of the box, and the face reads the value;
+ *  - a refusal changes no hash and costs no redo (set_redo isn't told of it). */
 
 #include "dcc_rig.h"
 #include "spatial_check.h"
@@ -51,7 +55,7 @@ struct Suspect {
 };
 
 struct Stats {
-  int steps[20] = {};
+  int steps[26] = {};
   int undo_ok = 0, undo_fail = 0, redo_ok = 0, redo_fail = 0;
   /* ok with a notice: the preflight answered HistoryLost (datapath-undo D4) */
   int undo_lost = 0, redo_lost = 0;
@@ -60,6 +64,7 @@ struct Stats {
   /* D6 */
   int sets = 0, gestures = 0, gesture_cancels = 0, groups = 0, groups_two = 0;
   int path_drags = 0, path_drags_two = 0, faults = 0, fault_rolled = 0, fault_partial = 0, fault_barriers = 0;
+  int marks = 0, marks_dirty = 0, marks_refused = 0, marks_refused_dirty_redo = 0;
   int evicted = 0, clears = 0, max_blocks = 0, max_history = 0;
 };
 
@@ -210,6 +215,12 @@ struct World {
     else if (const dcc::ComplexDrag *p = c.as<dcc::ComplexDrag>()) {
       ok = expect_handles(p->handles(), p->cell(), redo);
     }
+    else if (const dcc::ComplexSetOccupancy *p = c.as<dcc::ComplexSetOccupancy>()) {
+      ok = expect_handles(p->handles(), p->cell(), redo);
+    }
+    else if (AddSheet *p = c.as<AddSheet>()) {
+      ok = expect_cmd(p, redo);
+    }
     else if (c.as<Fault>() || c.as<CheckedFault>()) {
       ok = redo || g_fault_arm == 0;
     }
@@ -232,8 +243,9 @@ struct World {
 
   void step(int i)
   {
-    /* 19-23: D6's datapath set, gesture, group, drag by path, armed fault */
-    static const int kWeights[] = {25, 8, 8, 5, 1, 1, 15, 12, 2, 3, 1, 2, 2, 2, 10, 2, 2, 1, 1, 8, 3, 5, 4, 2};
+    /* 19-23: D6's datapath set, gesture, group, drag by path, armed fault;
+     * 24, 25: a mark, a sheet */
+    static const int kWeights[] = {25, 8, 8, 5, 1, 1, 15, 12, 2, 3, 1, 2, 2, 2, 10, 2, 2, 1, 1, 8, 3, 5, 4, 2, 10, 4};
     int total = 0;
     for (int w : kWeights) {
       total += w;
@@ -562,6 +574,16 @@ struct World {
           g_fault_arm = 1;
         }
         break;
+      case 24:
+        if (pick_live(&h)) {
+          mark(h, i);
+        }
+        break;
+      case 25: /* dirties the regions */
+        if (pick_live(&h)) {
+          UT_CHECK(r.run(r.sheet, h, take_n()).ok());
+        }
+        break;
     }
     /* a fault that fired wrote from outside: like case 15 */
     if (g_fault_fired.n != fired0 && g_fault_fired.wrote) {
@@ -670,6 +692,43 @@ struct World {
     st.sets++;
   }
 
+  /* ubertopo.complex.setOccupancy on a random side. The box's faces have four
+   * vertices and point outwards; a sheet's have three, and the outside on both
+   * sides. */
+  void mark(cd::BlockHandle h, int i)
+  {
+    const Complex<C> &k = r.data(h).complex();
+    uint32_t row = dcc::datapath_detail::nth_live(k, Grp::Faces, int64_t(rng.below(k.faces.live_count())));
+    if (rng.below(2) == 0) {
+      row = dcc::datapath_detail::nth_live(k, Grp::Faces, int64_t(rng.below(6)));
+    }
+    int corners = 0;
+    k.for_each_loop(FaceRef(row), [&](LoopRef l) { k.for_each_coedge(l, [&](CoedgeRef) { corners++; }); });
+    const int side = int(rng.below(4) != 0); /* mostly the back */
+    const bool inside = corners == 4 && side == 1;
+    const topo::Occupancy v = topo::Occupancy(rng.below(3));
+    const bool dirty = k.regions_dirty;
+    const ident::PersistentId before = content_hash(k);
+    const ident::PersistentId id = k.faces.template get<".id">()[row];
+    const cd::Status s = r.run_occupancy(h, id, side, v);
+    UT_CHECK(s.ok() == inside);
+    if (s.ok() != inside) {
+      fprintf(stderr, "  step %d: mark: %s\n", i, s.ok() ? "ok" : s.message());
+    }
+    if (s.ok()) {
+      auto c = ctx_for(h);
+      const cd::Result<cd::PropValue> got = cd::getValue(*c, "faces[\"" + dcc::id_key(id) + "\"].occupancyBack");
+      UT_CHECK(got.ok() && got->asEnum() == int64_t(v));
+      st.marks++;
+      st.marks_dirty += dirty;
+    }
+    else {
+      UT_CHECK(content_hash(k) == before && k.regions_dirty == dirty);
+      st.marks_refused++;
+      st.marks_refused_dirty_redo += dirty && r.history.canRedo() && r.journal(h).redo_count() > 0;
+    }
+  }
+
   /* ubertopo.complex.drag: 1-4 ticks writing one or two paths; commit,
    * cancel, or an undo (which cancels) */
   void drag_by_path(cd::BlockHandle h, int i)
@@ -761,6 +820,9 @@ void run(uint64_t seed, int steps)
          s.sets, s.gestures, s.gesture_cancels, s.groups, s.groups_two, s.path_drags, s.path_drags_two, s.faults,
          s.fault_rolled, s.fault_barriers, s.fault_partial);
   UT_CHECK(s.sets > 0 && s.gestures > 0 && s.gesture_cancels > 0 && s.groups_two > 0);
+  printf("  marks: %d (%d on dirty regions), %d refused (%d on dirty regions with edits to redo)\n", s.marks,
+         s.marks_dirty, s.marks_refused, s.marks_refused_dirty_redo);
+  UT_CHECK(s.marks > 0 && s.marks_dirty > 0 && s.marks_refused > 0 && s.marks_refused_dirty_redo > 0);
   UT_CHECK(s.path_drags_two > 0 && s.fault_rolled > 0 && s.fault_barriers > 0 && s.fault_partial > 0);
 }
 

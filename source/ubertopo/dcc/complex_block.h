@@ -146,6 +146,9 @@ template <geom::CoordType C> struct SpatialCache {
   }
 };
 
+/** The datapath struct of a face (complex_api.h registers it). */
+inline constexpr const char *kFaceStruct = "ubertopo.Face";
+
 /** A datapath collection item: an element of a held complex, by persistent ID
  * (plan 2026-11-30-datapath-undo §3.3.1). The block keeps one per element the
  * datapath has reached (ComplexBlock::item), so a PointerRef to it stays valid

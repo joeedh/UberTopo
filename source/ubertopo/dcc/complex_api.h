@@ -5,7 +5,8 @@
  *
  * - Structs: `ubertopo.Complex` (the block's data struct) with `faces` and
  *   `verts` collections keyed by persistent ID; `ubertopo.Face` exposes the
- *   custom float column `weight`; `ubertopo.Vertex` exposes `co`.
+ *   custom float column `weight` and, read-only, what is on each side
+ *   (`occupancyFront`, `occupancyBack`); `ubertopo.Vertex` exposes `co`.
  * - Keys are exactly 32 lowercase hex digits (the ID's hi then lo word). A
  *   collection item is addressed by ID, never by row, so a path keeps naming
  *   its element after rows are freed and reused, and after undo and redo.
@@ -23,6 +24,7 @@
 
 #include "ubertopo/dcc/complex_drag.h"
 #include "ubertopo/dcc/complex_object.h"
+#include "ubertopo/dcc/complex_occupancy.h"
 #include "ubertopo/dcc/complex_spatial.h"
 #include "ubertopo/dcc/edit_command.h"
 
@@ -42,7 +44,6 @@
 namespace ubertopo::dcc {
 
 inline constexpr const char *kComplexStruct = "ubertopo.Complex";
-inline constexpr const char *kFaceStruct = "ubertopo.Face";
 inline constexpr const char *kVertexStruct = "ubertopo.Vertex";
 inline constexpr const char *kComplexSetCommand = "ubertopo.complex.set";
 /** The face column the datapath exposes; made before the editor runs. */
@@ -365,8 +366,8 @@ inline coredcc::Status add_struct(coredcc::ApiRegistry &reg, coredcc::ApiStruct 
 } // namespace datapath_detail
 
 /** Registers the `ubertopo.Complex` block type with its datapath: the structs,
- * `ubertopo.complex.set`, `ubertopo.complex.drag`, `ubertopo.complex.newObject` and
- * the handler. */
+ * `ubertopo.complex.set`, `ubertopo.complex.drag`, `ubertopo.complex.setOccupancy`,
+ * `ubertopo.complex.newObject` and the handler. */
 inline coredcc::Status register_complex(coredcc::Runtime &rt)
 {
   namespace dd = datapath_detail;
@@ -406,6 +407,19 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
                                               std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(&f), sizeof(f))));
     };
     face.add(coredcc::PropertyDef::floatProp("weight"), std::move(a));
+    /* no setter: a write would mark a whole region through one of its faces;
+     * ubertopo.complex.setOccupancy says that */
+    for (const uint32_t side : {0u, 1u}) {
+      coredcc::ValueAccessor o;
+      o.get = [side](const coredcc::PointerRef &self, coredcc::Context &) {
+        const ElementItem<C> &it = dd::item_of<C>(self);
+        const coredcc::Result<uint32_t> row = dd::row_of(it);
+        return coredcc::PropValue::ofEnum(
+            int64_t(row.ok() ? side_occupancy(it.block->complex(), *row, side) : topo::Occupancy::Unknown));
+      };
+      face.add(occupancy_prop(side == 0 ? "occupancyFront" : "occupancyBack").access(coredcc::PropAccess::ReadOnly),
+               std::move(o));
+    }
   }
   coredcc::ApiStruct vert(kVertexStruct);
   {
@@ -460,6 +474,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   }
   CDCC_TRY(register_complex_object<C>(rt));
   CDCC_TRY(register_complex_drag(rt));
+  CDCC_TRY(register_complex_occupancy(rt));
   return register_complex_type<C>(rt, coredcc::StructId::of(kComplexStruct), complex_set_undo);
 }
 

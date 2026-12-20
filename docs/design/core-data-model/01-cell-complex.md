@@ -239,6 +239,11 @@ a medium, an optional region column, `medium.occupancy`, says whether a region i
   (`topo/edit/edit_occupancy.h`).
 - **Read it with `occupancy(k, region)`.** Region 0 is always `Empty`. Everything else is
   `Unknown` without the column and while regions are dirty.
+- **In a document** (`dcc/complex_occupancy.h`; plan
+  [2026-12-20-occupancy-command](../../plans/2026-12-20-occupancy-command.md)), the command
+  `ubertopo.complex.setOccupancy` marks the space on one side of a face, as one undo step.
+  A face's read-only `occupancyFront` and `occupancyBack` read it. Both are `UNKNOWN` while
+  regions are dirty, for the outside too.
 - **A rebuild keeps a value only if every older face side of the region agrees on it.** New
   faces don't vote, and a side that was outside votes `Unknown`. So a cut or extended solid
   stays `Solid`, and a solid merged with a room becomes `Unknown`.
