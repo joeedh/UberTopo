@@ -99,7 +99,7 @@ jobs:
 
       - name: Test budget report
         if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
-        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 240 --title ${{ matrix.preset }}
+        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 150 --title ${{ matrix.preset }}
 
       - name: Save ctest's test costs
         if: ${{ !cancelled() && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}
@@ -207,7 +207,7 @@ jobs:
 
       - name: Test budget report
         if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
-        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 240 --title ${{ matrix.preset }}
+        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 150 --title ${{ matrix.preset }}
 
       - name: Save ctest's test costs
         if: ${{ !cancelled() && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}
