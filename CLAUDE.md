@@ -81,8 +81,10 @@ simulations and in games, where there is no document. Only authoring needs cored
   separate targets. Only the author part links coredcc. Build the run part first, with
   tests that don't build coredcc. The graph evaluator is a run part in its own target,
   depending on litestl and `ident/` only.
-* **A modeling operator** (extrude, make a box, cut an opening) **is a plain function over
-  `Editor<C>`.** Its coredcc command only checks the inputs and calls it.
+* **A modeling operator** (extrude, make a box, cut an opening) **is a plain function.** One
+  that changes a body works over `Editor<C>`; one that makes a new body may use the bulk
+  `Builder<C>` (PD-005, `docs/procedural-decisions.md`). Its coredcc command only checks the
+  inputs and calls it.
 * **Generators name materials by meaning** ("brick", "asphalt"). They never refer to
   `render.Material`. The kit `render` lives in forgedcc, so using it would make UberTopo and
   forgedcc depend on each other.

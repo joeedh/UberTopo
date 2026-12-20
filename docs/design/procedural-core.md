@@ -246,8 +246,11 @@ first in the evaluator's plan (its §5, step 8).
 
 - IDs are `H128(parent_id, op_site_id, discriminator)`, and each op declares which discriminator
   it uses (research §3.2). They share one naming scheme with the B-rep kernel.
-- Randomness is counter-based (Philox, already in litestl) and keyed by world seed, op site,
+- Randomness is counter-based (Philox, already in litestl) and keyed by seed, op site,
   named stream and element ID. No node holds an RNG state.
+  - **Inside a group** the seed is an explicit input of the group, and the instance's path is not
+    part of the key (owner, 2026-12-20; PD-002 in
+    [procedural-decisions.md](../procedural-decisions.md)). So equal instances can share results.
 - Both already have a layout in DEC-009 and design 04, which the procedural layer extends.
 
 ### 3.7 Incremental, demand-driven, early cutoff, keyed collections
