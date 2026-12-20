@@ -1,12 +1,15 @@
 // The local check (docs/building.md): runs CMake workflow presets one after
 // another under litestl's configureEnv.mjs and prints one line per preset.
 //
-//   node tools/check.mjs [--clean] [preset...]
+//   node tools/check.mjs [--clean] [--full] [preset...]
 //
 // The default presets are clang-cl-rel and msvc-asan on Windows, clang-rel and
 // gcc-asan elsewhere. --clean deletes each preset's build directory first;
 // use it for a phase gate, since an incremental build only reports warnings
-// for the files it recompiles. Output goes to build/<preset>.log. The exit
+// for the files it recompiles. --full runs each preset's full test tier (the
+// workflow preset <name>-full, which adds the tests labelled long and san_slow;
+// docs/building.md, "Test tiers") in the same build tree. A phase gate uses
+// --clean --full. Output goes to build/<preset>.log. The exit
 // status is non-zero if any preset fails or warns in UberTopo's sources.
 
 import fs from 'fs'
@@ -20,7 +23,8 @@ const DEFAULTS = process.platform === 'win32' ? ['clang-cl-rel', 'msvc-asan'] : 
 
 const args = process.argv.slice(2)
 const clean = args.includes('--clean')
-const presets = args.filter((a) => !a.startsWith('--'))
+const full = args.includes('--full') || args.some((a) => a.endsWith('-full'))
+const presets = args.filter((a) => !a.startsWith('--')).map((a) => a.replace(/-full$/, ''))
 if (presets.length === 0) {
   presets.push(...DEFAULTS)
 }
@@ -31,16 +35,18 @@ if (presets.length === 0) {
 const OWN_WARNING = /source[\\/]ubertopo[\\/].*\bwarning\b/
 
 function runPreset(preset) {
+  // A -full workflow preset builds in its base preset's tree, build/<name>.
   const bdir = Path.join(ROOT, 'build', preset)
+  const workflow = full ? `${preset}-full` : preset
   if (clean) {
     fs.rmSync(bdir, {recursive: true, force: true})
   }
   fs.mkdirSync(Path.join(ROOT, 'build'), {recursive: true})
-  const logPath = Path.join(ROOT, 'build', `${preset}.log`)
+  const logPath = Path.join(ROOT, 'build', `${workflow}.log`)
   const started = Date.now()
   const r = child_process.spawnSync(
     process.execPath,
-    [ENV_SCRIPT, 'cmake', '--workflow', '--preset', preset],
+    [ENV_SCRIPT, 'cmake', '--workflow', '--preset', workflow],
     {cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 30}
   )
   const log = (r.stdout || '') + (r.stderr || '')
@@ -51,7 +57,7 @@ function runPreset(preset) {
   const ok = r.status === 0 && warnings.size === 0
   const secs = Math.round((Date.now() - started) / 1000)
   console.log(
-    `${ok ? 'PASS' : 'FAIL'} ${preset}: ${summary.trim()}; ${warnings.size} UberTopo warning(s); ${secs}s` +
+    `${ok ? 'PASS' : 'FAIL'} ${workflow}: ${summary.trim()}; ${warnings.size} UberTopo warning(s); ${secs}s` +
       (ok ? '' : ` (see ${Path.relative(ROOT, logPath)})`)
   )
   for (const w of [...warnings].slice(0, 10)) {

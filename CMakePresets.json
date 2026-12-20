@@ -143,18 +143,32 @@
   ],
   "testPresets": [
     {
-      "name": "test-base",
+      "name": "test-full",
       "hidden": true,
-      "output": { "outputOnFailure": true },
+      "output": { "outputOnFailure": true, "outputJUnitFile": "ctest-junit.xml" },
       "execution": { "jobs": 8, "timeout": 1800 },
       "environment": { "LITESTL_TEST_NO_BREAK": "1" }
     },
     {
-      "name": "test-sanitized",
+      "name": "test-base",
       "hidden": true,
-      "inherits": "test-base",
+      "inherits": "test-full",
+      "filter": { "exclude": { "label": "long" } }
+    },
+    {
+      "name": "test-sanitized-full",
+      "hidden": true,
+      "inherits": "test-full",
       "environment": { "LITESTL_TEST_NO_BREAK": "1", "LITESTL_TEST_SCALE_DIV": "4" },
       "filter": { "exclude": { "label": "long" } }
+    },
+    {
+      "name": "test-sanitized",
+      "hidden": true,
+      "inherits": "test-sanitized-full",
+      "filter": {
+        "exclude": { "label": "long|san_slow", "name": "^test_solve_(nd|supernodal|ldlt|sn_symbolic)\\.cc_out$" }
+      }
     },
     { "name": "clang-rel", "inherits": "test-base", "configurePreset": "clang-rel" },
     { "name": "gcc-rel", "inherits": "test-base", "configurePreset": "gcc-rel" },
@@ -165,18 +179,28 @@
       "name": "gcc-ubsan",
       "inherits": "test-sanitized",
       "configurePreset": "gcc-ubsan",
-      "environment": { "LITESTL_TEST_NO_BREAK": "1", "LITESTL_TEST_SCALE_DIV": "4", "UBSAN_OPTIONS": "print_stacktrace=1" }
+      "environment": { "UBSAN_OPTIONS": "print_stacktrace=1" }
     },
     { "name": "gcc-tsan", "inherits": "test-sanitized", "configurePreset": "gcc-tsan" },
     { "name": "clang-cl-rel", "inherits": "test-base", "configurePreset": "clang-cl-rel" },
-    {
-      "name": "clang-cl-dbg",
-      "inherits": "test-base",
-      "configurePreset": "clang-cl-dbg",
-      "filter": { "exclude": { "label": "long" } }
-    },
+    { "name": "clang-cl-dbg", "inherits": "test-base", "configurePreset": "clang-cl-dbg" },
     { "name": "msvc-rel", "inherits": "test-base", "configurePreset": "msvc-rel" },
-    { "name": "msvc-asan", "inherits": "test-sanitized", "configurePreset": "msvc-asan" }
+    { "name": "msvc-asan", "inherits": "test-sanitized", "configurePreset": "msvc-asan" },
+    { "name": "clang-rel-full", "inherits": "test-full", "configurePreset": "clang-rel" },
+    { "name": "gcc-rel-full", "inherits": "test-full", "configurePreset": "gcc-rel" },
+    { "name": "clang-v3-full", "inherits": "test-full", "configurePreset": "clang-v3" },
+    { "name": "clang-noint128-full", "inherits": "test-full", "configurePreset": "clang-noint128" },
+    { "name": "gcc-asan-full", "inherits": "test-sanitized-full", "configurePreset": "gcc-asan" },
+    {
+      "name": "gcc-ubsan-full",
+      "inherits": "test-sanitized-full",
+      "configurePreset": "gcc-ubsan",
+      "environment": { "UBSAN_OPTIONS": "print_stacktrace=1" }
+    },
+    { "name": "gcc-tsan-full", "inherits": "test-sanitized-full", "configurePreset": "gcc-tsan" },
+    { "name": "clang-cl-rel-full", "inherits": "test-full", "configurePreset": "clang-cl-rel" },
+    { "name": "msvc-rel-full", "inherits": "test-full", "configurePreset": "msvc-rel" },
+    { "name": "msvc-asan-full", "inherits": "test-sanitized-full", "configurePreset": "msvc-asan" }
   ],
   "workflowPresets": [
     { "name": "clang-rel", "steps": [{ "type": "configure", "name": "clang-rel" }, { "type": "build", "name": "clang-rel" }, { "type": "test", "name": "clang-rel" }] },
@@ -189,6 +213,16 @@
     { "name": "clang-cl-rel", "steps": [{ "type": "configure", "name": "clang-cl-rel" }, { "type": "build", "name": "clang-cl-rel" }, { "type": "test", "name": "clang-cl-rel" }] },
     { "name": "clang-cl-dbg", "steps": [{ "type": "configure", "name": "clang-cl-dbg" }, { "type": "build", "name": "clang-cl-dbg" }, { "type": "test", "name": "clang-cl-dbg" }] },
     { "name": "msvc-rel", "steps": [{ "type": "configure", "name": "msvc-rel" }, { "type": "build", "name": "msvc-rel" }, { "type": "test", "name": "msvc-rel" }] },
-    { "name": "msvc-asan", "steps": [{ "type": "configure", "name": "msvc-asan" }, { "type": "build", "name": "msvc-asan" }, { "type": "test", "name": "msvc-asan" }] }
+    { "name": "msvc-asan", "steps": [{ "type": "configure", "name": "msvc-asan" }, { "type": "build", "name": "msvc-asan" }, { "type": "test", "name": "msvc-asan" }] },
+    { "name": "clang-rel-full", "steps": [{ "type": "configure", "name": "clang-rel" }, { "type": "build", "name": "clang-rel" }, { "type": "test", "name": "clang-rel-full" }] },
+    { "name": "gcc-rel-full", "steps": [{ "type": "configure", "name": "gcc-rel" }, { "type": "build", "name": "gcc-rel" }, { "type": "test", "name": "gcc-rel-full" }] },
+    { "name": "clang-v3-full", "steps": [{ "type": "configure", "name": "clang-v3" }, { "type": "build", "name": "clang-v3" }, { "type": "test", "name": "clang-v3-full" }] },
+    { "name": "clang-noint128-full", "steps": [{ "type": "configure", "name": "clang-noint128" }, { "type": "build", "name": "clang-noint128" }, { "type": "test", "name": "clang-noint128-full" }] },
+    { "name": "gcc-asan-full", "steps": [{ "type": "configure", "name": "gcc-asan" }, { "type": "build", "name": "gcc-asan" }, { "type": "test", "name": "gcc-asan-full" }] },
+    { "name": "gcc-ubsan-full", "steps": [{ "type": "configure", "name": "gcc-ubsan" }, { "type": "build", "name": "gcc-ubsan" }, { "type": "test", "name": "gcc-ubsan-full" }] },
+    { "name": "gcc-tsan-full", "steps": [{ "type": "configure", "name": "gcc-tsan" }, { "type": "build", "name": "gcc-tsan" }, { "type": "test", "name": "gcc-tsan-full" }] },
+    { "name": "clang-cl-rel-full", "steps": [{ "type": "configure", "name": "clang-cl-rel" }, { "type": "build", "name": "clang-cl-rel" }, { "type": "test", "name": "clang-cl-rel-full" }] },
+    { "name": "msvc-rel-full", "steps": [{ "type": "configure", "name": "msvc-rel" }, { "type": "build", "name": "msvc-rel" }, { "type": "test", "name": "msvc-rel-full" }] },
+    { "name": "msvc-asan-full", "steps": [{ "type": "configure", "name": "msvc-asan" }, { "type": "build", "name": "msvc-asan" }, { "type": "test", "name": "msvc-asan-full" }] }
   ]
 }

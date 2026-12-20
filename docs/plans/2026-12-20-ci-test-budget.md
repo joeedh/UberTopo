@@ -1,0 +1,333 @@
+# CI test budget: four minutes per job on push, the rest on a schedule
+
+Status: **v2, implemented; CI pending.** v1 was revised after a fresh-context pressure test; see
+"Pressure test (v1 → v2)".
+
+## Goal (owner, 2026-12-20)
+
+- The tests a push runs must take **at most 4 minutes** (ctest wall time) per CI job.
+- Tests pruned from push CI move to a **scheduled CI workflow** that runs about four times a day.
+- Agents run the pruned tests by hand when they bear on their current work.
+
+"4 minutes" here means the test phase of each job (ctest's `Total Test time (real)`). Each job's
+build, which takes 10–20 minutes, is out of scope and is listed under "Follow-ups". This reading
+still needs the owner's confirmation.
+
+## Where the time goes today
+
+Measured from the job logs of the two most recent green runs on `master`: 50575856655
+(2026-12-20) and 50390311451 (2026-12-18). Each job runs `ctest -j8` on a 4-vCPU runner.
+
+| Preset | Tests | ctest wall time (s) | Sum of test times (s) | Effective parallelism |
+|---|---|---|---|---|
+| clang-rel | 212 | 969 / 953 | 7160 | 7.4 |
+| gcc-rel | 212 | 1007 / 926 | 7445 | 7.4 |
+| clang-v3 | 212 | 853 / 1109 | 6278 | 7.4 |
+| clang-noint128 | 212 | 1247 / 1061 | 9159 | 7.3 |
+| msvc-rel | 134 | 1194 / 1190 | 8591 | 7.2 |
+| clang-cl-rel | 135 | 1381 / 1329 | 9929 | 7.2 |
+| gcc-asan | 188 | 866 / 943 | 5606 | 6.5 |
+| gcc-ubsan | 188 | 701 / 1309 | 4605 | 6.6 |
+| gcc-tsan | 188 | 976 / 949 | 6477 | 6.6 |
+| msvc-asan | 117 | 993 / 988 | 6853 | 6.9 |
+
+There are two separate problems:
+
+1. **Release presets.** The `long` tests take 90% of the time:
+   - `test_daylit_road` takes 790–1330 s.
+   - The eight `test_uv_*_long` tests take 430–1120 s each.
+   - `test_tess_cache_road` takes 180–340 s.
+
+   Without the `long` tests, the remaining tests sum to 470–860 s, which is an estimated 65–120 s
+   of wall time.
+2. **Sanitizer presets.** These already exclude `long` and still take 12–22 minutes. Ordinary
+   tests run 10–50× slower under a sanitizer; `test_csg_repair` alone takes 616–846 s. Removing
+   the `long` label does nothing for these presets.
+
+How the estimates are made: for each test, take the slower of the two runs. Sum the kept tests,
+then divide by the preset's measured effective parallelism. Tests measured under today's
+contention will run somewhat faster when fewer slow tests share the machine, so the estimate errs
+high.
+
+## Design
+
+### Labels: two tiers
+
+| Label | Push CI | Scheduled CI |
+|---|---|---|
+| (none) | every preset | every preset |
+| `san_slow` (new) | release presets only | every preset |
+| `long` (existing) | none | release presets (as today; sanitizers still skip it) |
+
+- `long` keeps its meaning of "too slow for the sanitizers at all", and now also means "not run on
+  push". The 29 tests already labelled `long` are unchanged, including the litestl ones (labelled
+  in litestl's `tests/CMakeLists.txt` through `test_long`) and the two gates (`test_uv_gate`,
+  `test_daylit_road_quick`), which carry `long` like the tests they guard.
+- `san_slow` is new: the test is cheap in Release but takes too long for the sanitizers' push
+  budget.
+
+### Which tests get `san_slow`
+
+The selection is greedy: repeatedly take the slowest remaining test on the preset whose estimate
+is furthest over budget, until every sanitizer preset's estimate is at most **150 s**. The 150 s
+target, rather than 240 s, leaves room for the 1.9× run-to-run noise measured on gcc-ubsan.
+
+The result is 40 tests. Their slower time in seconds is shown for each sanitizer preset (– means
+the test isn't built there; litestl's tests don't run on Windows):
+
+| Test | gcc-asan | gcc-ubsan | gcc-tsan | msvc-asan |
+|---|---|---|---|---|
+| `test_csg_repair` | 616 | 846 | 642 | 710 |
+| `test_uv_metrics_probe` | 394 | 494 | 150 | 121 |
+| `test_uv_expect_pack` | 297 | 437 | 344 | 295 |
+| `test_edit_bvh` | 182 | 401 | 214 | 172 |
+| `test_csg_attributes` | 213 | 279 | 207 | 305 |
+| `test_csg_names_oracle` | 192 | 260 | 206 | 283 |
+| `test_uv_cases` | 266 | 258 | 112 | 83 |
+| `test_uv_expect_arap` | 184 | 240 | 286 | 212 |
+| `test_containers` | 176 | 235 | 239 | 296 |
+| `test_uv_expect_tutte_sd` | 165 | 230 | 274 | 216 |
+| `test_csg_repair_parts` | 150 | 217 | 109 | 218 |
+| `test_uv_expect_tutte` | 184 | 212 | 269 | 197 |
+| `test_validate_heightfield` | 121 | 194 | 99 | 93 |
+| `test_uv_expect_abf` | 164 | 193 | 221 | 186 |
+| `test_edit_connect_random` | 148 | 188 | 194 | 177 |
+| `test_csg_names` | 132 | 187 | 149 | 199 |
+| `test_face_interior` | 114 | 183 | 96 | 92 |
+| `test_uv_expect_lscm` | 137 | 166 | 192 | 148 |
+| `test_curves_daylight` | 73 | 166 | 69 | 70 |
+| `test_solve_nd.cc_out` | 80 | 163 | 89 | – |
+| `test_solve_supernodal.cc_out` | 69 | 159 | 172 | – |
+| `test_uv_linear` | 107 | 156 | 190 | 137 |
+| `test_csg_output` | 126 | 155 | 139 | 183 |
+| `test_csg_tree` | 115 | 143 | 113 | 158 |
+| `test_uv_api` | 89 | 137 | 164 | 127 |
+| `test_solve_ldlt.cc_out` | 105 | 127 | 184 | – |
+| `test_edit_curves` | 163 | 117 | 21 | 376 |
+| `test_edit_region_hints` | 30 | 91 | 8 | 9 |
+| `test_tess_overlay` | 62 | 81 | 107 | 83 |
+| `test_uv_probes` | 48 | 76 | 103 | 79 |
+| `test_solve_sn_symbolic.cc_out` | 31 | 74 | 60 | – |
+| `test_bvh` | 76 | 73 | 19 | 122 |
+| `test_csg_arrangement` | 62 | 73 | 39 | 86 |
+| `test_segment_tri` | 54 | 66 | 27 | 46 |
+| `test_geom_cdt` | 43 | 53 | 53 | 106 |
+| `test_uvlab_output` | 40 | 63 | 124 | 67 |
+| `test_face_skeleton` | 52 | 61 | 40 | 82 |
+| `test_tess_refresh` | 43 | 61 | 47 | 34 |
+| `test_edit_surfaces` | 44 | 58 | 58 | 58 |
+| `test_tess_cache` | 33 | 58 | 41 | 32 |
+
+Estimates with these tests moved:
+
+| Preset | Estimated ctest wall time (s) | Slowest kept test |
+|---|---|---|
+| gcc-asan | 112 | `test_treelets`, 56 s |
+| gcc-ubsan | 146 | about 60 s |
+| gcc-tsan | 116 | `test_uv_determinism`, 66 s |
+| msvc-asan | 147 | `test_treelets`, 98 s |
+
+The release presets, with `long` excluded, come to 65–120 s by sum ÷ parallelism.
+
+That figure is only a lower bound: no run can finish before its slowest test does. msvc-rel
+keeps `test_csg_repair`, at 150 s, and clang-cl-rel keeps `test_uv_expect_pack`, at 121 s. In a
+fresh tree ctest starts tests in declaration order, and `test_uv_expect_pack` started 118th of
+134. Hence the costs below (COST, cached cost data), which start the slow tests first. With
+those, the expected wall time is the greater of the two figures: 150–160 s for msvc-rel and
+clang-cl-rel, and under 120 s for the other release presets.
+
+Four tests were added after the measured runs (`test_occupancy`, `test_occupancy_edit`,
+`test_occupancy_random` and `test_csg_occupancy`), so they have no measurements. The first
+push's budget report will show their cost.
+
+**What this costs:** sanitizer coverage of CSG, the UV methods, the BVHs and the sparse solvers on
+every push. The release presets still run these tests on every push, so only memory, UB and race
+errors in them are caught later: up to about 6 hours later, by the scheduled run. See
+"Follow-ups" for a way to bring them back.
+
+**Where the labels are set:**
+- **UberTopo's 36 tests:** in `source/ubertopo/tests/CMakeLists.txt`, in one list just before the
+  gate loop (which reads labels).
+  - `set_property(TEST ... APPEND PROPERTY LABELS san_slow)`, so the label never replaces
+    `long`.
+  - `COST 100`, so a tree with no cost data starts them first.
+- **litestl's four tests** (`test_solve_*.cc_out`): skipped by name in the sanitized push
+  presets (`filter.exclude.name`). ctest applies the name and label excludes together.
+  - Their `add_test` lives in litestl's directory, and labelling them from UberTopo would need
+    `set_property(TEST ... DIRECTORY ...)`, which needs CMake 3.28; the presets require 3.27.
+
+### Presets
+
+Every test preset and workflow preset keeps its name and becomes the **push tier**. A new `-full`
+variant becomes the **scheduled tier**.
+
+| Preset kind | Push (`<name>`) excludes | Scheduled (`<name>-full`) excludes |
+|---|---|---|
+| Release (clang-rel, gcc-rel, clang-v3, clang-noint128, clang-cl-rel, msvc-rel) | `long` | nothing |
+| Sanitized (gcc-asan, gcc-ubsan, gcc-tsan, msvc-asan) | `long`, `san_slow` | `long` |
+| clang-cl-dbg | `long` (as today) | no `-full` variant |
+
+How the hidden test presets inherit from one another:
+
+| Preset | Inherits | Adds |
+|---|---|---|
+| `test-full` | – | `jobs` 8, `timeout` 1800, the JUnit file `ctest-junit.xml`, no filter |
+| `test-base` | `test-full` | excludes `long` |
+| `test-sanitized-full` | `test-full` | `LITESTL_TEST_SCALE_DIV=4`, excludes `long` |
+| `test-sanitized` | `test-sanitized-full` | excludes `long\|san_slow`, and litestl's `test_solve_*` by name |
+
+- `gcc-ubsan` and `gcc-ubsan-full` each add `UBSAN_OPTIONS`. Environment maps merge through
+  `inherits`, so that line is the only one repeated.
+- A child preset's `filter` replaces its parent's whole filter. This was checked with ctest 3.28
+  on a scratch project.
+- `-full` workflow presets reuse the same configure and build presets, so a local `-full` run
+  reuses the push build tree `build/<name>/`.
+
+### Push CI (`ci.yml`)
+
+- The test step is unchanged. Two steps are added around it:
+  - **Before it**, `actions/cache/restore` brings back `Testing/Temporary/CTestCostData.txt`
+    from an earlier run of the same preset, so ctest starts the slowest tests first. After the
+    tests, `actions/cache/save` stores the new file, keyed by run.
+  - **After it**, a **budget report**: `tools/ci_budget.mjs` reads the JUnit file that the test
+    presets write (`build/<preset>/ctest-junit.xml`). Its suite `time` is ctest's wall time,
+    truncated to whole seconds; this was checked locally.
+    - It prints the wall time and the 10 slowest tests, to the log and to the job summary.
+    - It adds a `::warning::` annotation over 240 s.
+    - It never fails the job: noisy runners would make a hard limit flaky.
+- No `tee` and no shell change.
+- The 90-minute job timeout stays.
+
+### Scheduled CI (`ci-full.yml`, new)
+
+- **Triggers:**
+  - `schedule: cron '23 1,7,13,19 * * *'` (UTC), four times a day, on `master` (GitHub runs
+    schedules on the default branch). The minute is off the hour to avoid GitHub's top-of-hour
+    delays.
+  - **A push whose head commit message contains `[ci full]`**, on that branch. This is how an
+    agent gets the full tier on CI without the Actions API, which this container's proxy partly
+    refuses (`/actions/caches` answers 403).
+    - Every push therefore also creates a `CI full` run whose jobs are skipped.
+  - `workflow_dispatch`, with three optional inputs:
+    - `linux_presets` and `windows_presets`: JSON lists of base preset names. Empty means all;
+      `[]` skips that host.
+    - `tests`: a ctest `-R` regex. Empty means the whole tier.
+    - With `tests` set, a job runs configure, build and `ctest --preset <p>-full -R <tests>`.
+- **No skip-when-unchanged:** the repository is public, so runner minutes are free. Dropping the
+  skip avoids its failure modes, for example a cancelled run stopping the full tier for a SHA.
+- **Jobs:** the same Linux and Windows matrices as `ci.yml`, running the `-full` workflow presets.
+  They have their own ctest-cost cache keys (`ctest-cost-full-<preset>`), saved only from
+  whole-tier runs.
+- **Timeout:** 90 minutes per job, as today. Today's full runs take 35–48 minutes.
+- **Concurrency:** group `ci-full-<ref>-<event>`, with `cancel-in-progress: false`.
+- **Failure:** uploads `LastTest.log`, like `ci.yml`. GitHub emails failures of scheduled
+  workflows only to the last person who edited the cron. The docs therefore give agents a
+  `gh api` command for the latest runs, and CLAUDE.md tells them to check it.
+
+### Agents running pruned tests
+
+- **`CLAUDE.md`** gets a short "Tests" section:
+  - Push CI runs the fast tier, and it must stay within 4 minutes per job.
+  - Pruned tests carry the label `long` or `san_slow`.
+  - Before finishing work in an area, run the pruned tests that bear on it: locally with
+    `ctest --preset <name>-full -R <regex>` (first choice), or on CI with a `[ci full]` commit.
+    A dispatch is for people or sessions whose API access allows it.
+  - Check the latest scheduled `ci-full` run before trusting master.
+  - A new test that pushes a job over budget gets one of the labels, with a measurement.
+- **`docs/building.md`** gets:
+  - the tier table above;
+  - the `[ci full]` commit trigger, and the `gh api` command to dispatch `ci-full` with `tests`;
+  - the command to see the latest scheduled run;
+  - a table mapping source areas to their pruned tests (`uv/` → `test_uv_*`; `gen/daylit*`,
+    `topo/` heightfield → `test_daylit_road`, `test_tess_cache_road`, `test_road_terrain`;
+    `csg/` → `test_csg_*`; litestl `solve/` → `test_solve_*`; `edit/` → `test_edit_random`,
+    `test_topo_determinism`).
+- **`tools/check.mjs`** gets `--full`, which runs the `-full` workflow presets.
+  - The build tree stays `build/<name>`, so `--clean` deletes the right one. The log goes to
+    `build/<name>-full.log`.
+  - A preset named `<name>-full` implies `--full`.
+  - The docs' "phase gate" advice becomes `--clean --full`.
+
+## Verification
+
+1. Locally (Linux, this container):
+   - Configure `clang-rel` and `gcc-asan`.
+   - `ctest --preset <p> -N` and `ctest --preset <p>-full -N`: check the counts and that each
+     tier's list is right.
+   - Check that `test_daylit_road_quick` and `test_uv_gate` don't appear in the push tier.
+   - Run the push tier of `clang-rel` and time it.
+2. Push the branch. `ci.yml` runs the push tier on all 10 presets. Read each job's budget report.
+3. Dispatch `ci-full` on the branch: once with `tests` empty for one Linux preset, once with a
+   `tests` regex. Confirm that the skip-when-unchanged job does nothing for a dispatch.
+4. Record the measured times in this plan.
+
+### Results so far (2026-12-20)
+
+- **Tier lists** (configured in this container, CMake 3.28):
+
+  | Preset | Push tier | Full tier |
+  |---|---|---|
+  | clang-rel | 192 tests | 216 tests |
+  | gcc-asan | 152 tests | 192 tests |
+
+  - gcc-asan's push tier leaves out 36 `san_slow` tests and litestl's four `test_solve_*`.
+  - `gcc-asan-full -R daylit` selects nothing, which is right: `long` stays out under the
+    sanitizers.
+- **clang-rel push tier, run locally:** 84 s of ctest wall time on 4 cores (CI took about 950 s
+  for this preset before).
+  - One test failed: `test_occupancy_random`. It fails in the same way on master (CI run
+    50611997847, at 7d1fa3c, which this change doesn't touch).
+- **Preset inheritance:** checked on a scratch project. A child's `filter` replaces its parent's,
+  and `environment` merges key by key.
+- **Workflows:** `actionlint` 1.7.7 reports nothing on either workflow.
+- CI on the pushed branch: pending.
+
+## Pressure test (v1 → v2)
+
+A fresh-context agent reviewed v1 against the presets, the CMake files, the workflow and the raw
+logs. Its findings, and what v2 does about each:
+
+1. **Blocker:** `tee build/<preset>/ctest.log` would fail every job, because the directory doesn't
+   exist until configure runs, and GitHub's bash runs with `pipefail`. → The reporter reads
+   ctest's JUnit file instead; no `tee`.
+2. The estimates were sum ÷ parallelism, a lower bound that ignores the slowest test.
+   msvc-rel and clang-cl-rel keep 121–150 s tests, and a fresh tree starts them late. → `COST`
+   on the `san_slow` tests, plus a cache of ctest's cost data. The estimates are restated
+   above.
+3. Skip-when-unchanged could stop the full tier for good after a cancelled run. → Dropped;
+   minutes are free on a public repository.
+4. One `presets` input can't feed two matrices, and schedule events have no inputs. → Separate
+   `linux_presets` and `windows_presets` inputs, with defaults in the expressions.
+5. Inheriting the `-full` sanitizer presets from the push presets' bases would lose
+   `UBSAN_OPTIONS`. → The base hierarchy above; `gcc-ubsan-full` sets it.
+6. `check.mjs` derives the build directory from the preset name, so `--full` would build in, or
+   `--clean`, the wrong tree. → Mapped back to `build/<name>`.
+7. Excluding litestl's four tests by name is simpler than `DIRECTORY` with CMake 3.28. → Adopted.
+8. Agents may not be able to dispatch workflows from their containers. → The local run comes
+   first, the `[ci full]` commit trigger is added, and dispatch is marked as optional.
+9. Scheduled failures are nearly invisible. → The `gh api` check is in building.md, and a
+   CLAUDE.md rule tells agents to use it.
+10. Labels should be added with `APPEND` before the gate loop. → Done.
+11. Stale docs. → building.md (the configurations notes, the `clang-cl-dbg` row, CI, the local
+    check, phase gates) and docs/index.md are updated.
+12. The estimates rest on two samples. → The 240 s warning and the per-job report stay as the
+    safety net.
+13. "4 minutes" might have meant the whole job. → The plan reads it as ctest time, pending the
+    owner's confirmation.
+
+The review confirmed that:
+- fixtures behave: excluding `long` drops both gates and every test that requires them, and `-R`
+  pulls a gate in;
+- the label regex is valid;
+- the workflow presets follow the one-configure-preset rule.
+
+## Follow-ups (not in this plan)
+
+- **Bring sanitizer coverage back:** make the heaviest `san_slow` tests honour
+  `LITESTL_TEST_SCALE_DIV`, which the sanitizer presets already set to 4 but only six tests read.
+  Start with `test_csg_repair`, `test_uv_metrics_probe`, `test_uv_expect_pack` and
+  `test_edit_bvh`, which account for a third of the sanitizer time. Then drop their `san_slow`
+  label.
+- **Shorten the scheduled tier:** split `test_daylit_road` into `double` and `Lattice` tests and
+  move its 1-band rebuild into its own test.
+- **Build time:** 10–20 minutes per job, untouched here (ccache or sccache with `actions/cache`).

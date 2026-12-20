@@ -7,6 +7,9 @@ workflow preset configures, builds and runs ctest in one command:
 cmake --workflow --preset <name>
 ```
 
+Each preset `<name>` runs the **push tier** of the tests. `<name>-full` runs the **full tier** in
+the same build tree (see "Test tiers").
+
 On Windows, run CMake inside litestl's build environment, which applies vcvars64
 from the newest Visual Studio (`cl`, `clang-cl`, CMake and Ninja):
 
@@ -28,7 +31,7 @@ Build trees go to `build/<preset>/`, which git ignores.
 | `gcc-ubsan` | Linux | gcc, Debug, UBSan | undefined behaviour; the first report fails the test |
 | `gcc-tsan` | Linux | gcc, RelWithDebInfo, TSan, `LITESTL_ATTR_CHECKS` | data races; attribute access checks |
 | `clang-cl-rel` | Windows | clang-cl, Release | the local baseline |
-| `clang-cl-dbg` | Windows | clang-cl, Debug | Debug PDBs and the Debug code paths (`LITESTL_WRITE_GUARD`); excludes the label `long`, so not part of `tools/check.mjs` |
+| `clang-cl-dbg` | Windows | clang-cl, Debug | Debug PDBs and the Debug code paths (`LITESTL_WRITE_GUARD`); excludes the label `long` and has no `-full` preset, so not part of `tools/check.mjs` |
 | `msvc-rel` | Windows | MSVC, Release | a third compiler; no `__int128`; `UT_TESTS_SHARED=OFF`, so the tests still link the static libraries as hosts do |
 | `msvc-asan` | Windows | MSVC, RelWithDebInfo, ASan | memory errors locally |
 
@@ -39,9 +42,8 @@ Build trees go to `build/<preset>/`, which git ignores.
   - `LITESTL_TEST_NO_BREAK=1`: report every failure instead of trapping;
   - `LITESTL_TEST_SCALE_DIV=4` under the sanitizers: fewer randomized cases;
   - `UBSAN_OPTIONS=print_stacktrace=1` for UBSan.
-  - the sanitizer presets (`gcc-asan`, `gcc-ubsan`, `gcc-tsan`, `msvc-asan`) exclude
-    the ctest label `long`: under a sanitizer those tests outran the 90-minute CI job
-    (UV plan W20, P7). The release presets run every test.
+  - the ctest label filters and the JUnit file (`build/<preset>/ctest-junit.xml`) are
+    described in "Test tiers".
 - **litestl's tests:** the Linux presets set `UT_LITESTL_TESTS=ON`, so litestl's
   own tests run in every Linux configuration too. The Windows presets leave it
   off. Its N-API conformance tests register only when the node-api headers have
@@ -104,10 +106,89 @@ node source/litestl/configureEnv.mjs cmake --preset clang-cl-rel -B build/dcc-cl
   coredcc's `/W4` translation units print about 90 distinct warnings from litestl's
   headers. None are in UberTopo's sources, which `tools/check.mjs` counts.
 
+## Test tiers
+
+Plan `plans/2026-12-20-ci-test-budget.md`. **Push CI must keep each job's tests within 4
+minutes** of ctest wall time. Tests too slow for that carry a ctest label and run in the
+**full tier**, which a scheduled workflow runs four times a day.
+
+| Label | Push tier (`<name>`, `ci.yml`) | Full tier (`<name>-full`, `ci-full.yml`) |
+|---|---|---|
+| none | every preset | every preset |
+| `san_slow` | release presets only | every preset |
+| `long` | none | release presets only (under a sanitizer these outran the 90-minute job; UV plan W20, P7) |
+
+- **`long`:** the UV `_long` tests, `test_daylit_road` and its gate, `test_tess_cache_road`,
+  `test_road_terrain`, `test_edit_random`, `test_topo_determinism`, `test_uv_fallback_sweep`,
+  `test_uv_gate`, the `dcc` random tests, and litestl's heavy randomized suites (litestl's
+  `test_long`).
+- **`san_slow`:** tests that are cheap in Release but take 30–850 s each under a sanitizer. They
+  are set in one list in `source/ubertopo/tests/CMakeLists.txt`. litestl's `test_solve_*` belong
+  here too, but their `add_test` is in litestl's directory, so the sanitized push presets skip
+  them by name instead.
+- **Budget report:** both workflows run `tools/ci_budget.mjs` on ctest's JUnit file after the
+  tests. It prints the wall time and the 10 slowest tests to the log and the job summary. In
+  push CI it adds a warning annotation over 240 s. It never fails a job.
+- **Test order:** CI caches ctest's measured costs (`Testing/Temporary/CTestCostData.txt`) per
+  preset and tier, so the slowest tests start first. The `san_slow` tests also have `COST 100`
+  for a tree without that file.
+- **A new or grown test that pushes a job over budget** gets `long` (slow everywhere) or
+  `san_slow` (slow only under a sanitizer), with its measured time in the comment or the commit.
+  Read the budget report to find it.
+
+### Running the full tier
+
+Run the full-tier tests that bear on your change before you call the work done. Use one of
+these:
+
+- **Locally**, on an already-built tree. `-R` picks tests by name, `-L` by label:
+  ```
+  ctest --preset clang-rel-full -R "test_uv_expect_(lscm|abf)_long"
+  ctest --preset clang-rel-full -L long
+  ```
+  Or run the whole tier with `node tools/check.mjs --full` (see "The local check").
+- **On CI, by commit message:** push a commit whose message contains `[ci full]`. `ci-full.yml`
+  then runs the whole full tier on that branch, in every configuration. This needs no Actions
+  API access.
+- **On CI, by dispatch**, where the GitHub API allows it (agent sessions may be refused):
+  ```
+  gh api -X POST repos/joeedh/ubertopo/actions/workflows/ci-full.yml/dispatches \
+    -f ref=<branch> -f 'inputs[tests]=daylit' -f 'inputs[windows_presets]=[]'
+  ```
+  The inputs are `linux_presets` and `windows_presets` (JSON lists of preset names without
+  `-full`; empty means all and `[]` means none) and `tests` (a ctest `-R` regex; empty runs the
+  whole tier). A regex that matches nothing in a configuration passes there; litestl's tests,
+  for example, aren't built on Windows.
+
+Full-tier tests take a while. In Release on a CI runner, each of these takes 10–20 minutes:
+`test_daylit_road` and the eight `test_uv_*_long` tests. `test_tess_cache_road` takes 3–6
+minutes.
+
+| If you changed | Run at least |
+|---|---|
+| `uv/`, `solve/` (litestl), UV tests or data | `-R "^test_uv_.*_long$\|test_uv_fallback_sweep\|test_tess_overlay_long"`, and `-L san_slow -R uv` under `gcc-asan-full` |
+| `gen/daylit*`, `curves/` daylighting, heightfields, `topo/` validation | `-R "daylit\|tess_cache_road\|road_terrain"` |
+| `edit/`, undo, IDs, determinism | `-R "test_edit_random\|test_topo_determinism"` |
+| `csg/` | `-R test_csg_` under `gcc-asan-full` (the CSG tests are `san_slow`) |
+| litestl containers, hashing, wide integers, predicates | `-L long -R "\.cc_out$"` |
+
+### Is master green on the full tier?
+
+The scheduled runs show only in the Actions tab, and GitHub emails a failure only to whoever
+last edited the cron. Check the latest runs before relying on master:
+
+```
+gh api "repos/joeedh/ubertopo/actions/workflows/ci-full.yml/runs?branch=master&per_page=5" \
+  --jq '.workflow_runs[] | "\(.event) \(.head_sha[0:7]) \(.status) \(.conclusion) \(.html_url)"'
+```
+
+Every push also creates a `CI full` run that is skipped unless the commit message contains
+`[ci full]`. Read the `event` column: `schedule` rows are the scheduled runs.
+
 ## The local check
 
 ```
-node tools/check.mjs [--clean] [preset...]
+node tools/check.mjs [--clean] [--full] [preset...]
 ```
 
 - It runs workflow presets one after another, by default `clang-cl-rel` and
@@ -116,6 +197,8 @@ node tools/check.mjs [--clean] [preset...]
   number of distinct warnings in UberTopo's own sources, and the time. The full
   output goes to `build/<preset>.log`.
 - **Exit status:** non-zero if any preset fails or warns.
+- **`--full`** runs each preset's full test tier (`<name>-full`) in the same build tree,
+  logging to `build/<name>-full.log`. A preset named `<name>-full` implies it.
 - **`--clean`** deletes each build directory first. Use it for a phase gate,
   because an incremental build only reports warnings for the files it
   recompiles.
@@ -124,11 +207,21 @@ node tools/check.mjs [--clean] [preset...]
 
 ## CI
 
-`.github/workflows/ci.yml` runs every preset: the seven Linux ones on
-`ubuntu-24.04` and the three Windows ones on `windows-latest`.
+Two workflows run the same ten configurations, the seven Linux ones on `ubuntu-24.04` and the
+three Windows ones on `windows-latest`:
 
-- **Triggers:** a push to any branch, pull requests to `master`, or by hand.
-- A newer push to the same ref cancels the run in progress.
+- **`.github/workflows/ci.yml`** runs the push tier (`<name>` presets).
+  - **Triggers:** a push to any branch, pull requests to `master`, or by hand.
+  - A newer push to the same ref cancels the run in progress.
+- **`.github/workflows/ci-full.yml`** runs the full tier (`<name>-full` presets; "Test tiers").
+  - **Triggers:**
+    - a schedule, at 01:23, 07:23, 13:23 and 19:23 UTC, on `master`;
+    - a push whose head commit message contains `[ci full]`;
+    - by hand, with the inputs described under "Running the full tier".
+  - Runs are never cancelled by newer ones.
+
+Both:
+
 - On failure, a job uploads `LastTest.log`.
 - **The litestl submodule:** CI fetches the pinned commit from
   github.com/joeedh/litestl, so a litestl commit must be pushed before an
@@ -140,7 +233,8 @@ node tools/check.mjs [--clean] [preset...]
 
 ## When a phase is done
 
-- `node tools/check.mjs --clean` passes locally.
+- `node tools/check.mjs --clean --full` passes locally.
+- The latest `CI full` run on the branch is green: push a commit marked `[ci full]`, or dispatch it.
 - CI is green on the pushed branch, in all ten configurations.
 - Branches are pushed by, or at the request of, the owner. Until CI has run,
   phase notes say "local check passed; CI pending".

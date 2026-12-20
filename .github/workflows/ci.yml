@@ -1,5 +1,7 @@
 # The configuration matrix (docs/building.md). Every configuration is a
 # CMake workflow preset in CMakePresets.json, so a job is one command.
+# This is the push tier: each job's tests should take at most 4 minutes. The
+# tests labelled long or san_slow run in ci-full.yml (docs/building.md, "Test tiers").
 name: CI
 
 on:
@@ -37,8 +39,28 @@ jobs:
         if: matrix.preset == 'gcc-tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
 
+      # ctest's measured test times from earlier runs, so a fresh tree starts the
+      # slowest tests first instead of in declaration order.
+      - name: Restore ctest's test costs
+        uses: actions/cache/restore@v4
+        with:
+          path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
+          key: ctest-cost-${{ matrix.preset }}-${{ github.run_id }}
+          restore-keys: ctest-cost-${{ matrix.preset }}-
+
       - name: Configure, build and test
         run: cmake --workflow --preset ${{ matrix.preset }}
+
+      - name: Test budget report
+        if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
+        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 240 --title ${{ matrix.preset }}
+
+      - name: Save ctest's test costs
+        if: ${{ !cancelled() && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
+          key: ctest-cost-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload the test log
         if: failure()
@@ -67,8 +89,28 @@ jobs:
 
       # configureEnv.mjs applies vcvars64 from the newest Visual Studio, which
       # brings cl, clang-cl, CMake and Ninja.
+      # ctest's measured test times from earlier runs, so a fresh tree starts the
+      # slowest tests first instead of in declaration order.
+      - name: Restore ctest's test costs
+        uses: actions/cache/restore@v4
+        with:
+          path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
+          key: ctest-cost-${{ matrix.preset }}-${{ github.run_id }}
+          restore-keys: ctest-cost-${{ matrix.preset }}-
+
       - name: Configure, build and test
         run: node source/litestl/configureEnv.mjs cmake --workflow --preset ${{ matrix.preset }}
+
+      - name: Test budget report
+        if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
+        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 240 --title ${{ matrix.preset }}
+
+      - name: Save ctest's test costs
+        if: ${{ !cancelled() && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
+          key: ctest-cost-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Upload the test log
         if: failure()

@@ -1,0 +1,170 @@
+# The full test tier (docs/building.md, "Test tiers"): every preset's "-full" test
+# preset, which adds the tests that push CI (ci.yml) leaves out, labelled long or
+# san_slow. It runs:
+#   - on a schedule, four times a day, on master;
+#   - by hand (workflow_dispatch), on any ref, optionally for some presets or tests;
+#   - on a push whose head commit message contains "[ci full]", on that branch.
+name: CI full
+
+on:
+  schedule:
+    - cron: '23 1,7,13,19 * * *'
+  workflow_dispatch:
+    inputs:
+      linux_presets:
+        description: 'Linux presets as a JSON list, e.g. ["clang-rel"]; empty for all, [] for none'
+        required: false
+        default: ''
+      windows_presets:
+        description: 'Windows presets as a JSON list, e.g. ["msvc-rel"]; empty for all, [] for none'
+        required: false
+        default: ''
+      tests:
+        description: 'ctest -R regex; empty runs the whole full tier'
+        required: false
+        default: ''
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+# GitHub keeps one pending run per group, so a push without "[ci full]" (whose jobs
+# are skipped) gets a group of its own and can't replace a pending full run.
+concurrency:
+  group: >-
+    ci-full-${{ github.ref }}-${{ github.event_name }}${{
+    (github.event_name == 'push' && !contains(github.event.head_commit.message, '[ci full]'))
+    && format('-skip-{0}', github.run_id) || '' }}
+  cancel-in-progress: false
+
+jobs:
+  linux:
+    if: >-
+      (github.event_name != 'push' || contains(github.event.head_commit.message, '[ci full]')) &&
+      inputs.linux_presets != '[]'
+    name: ${{ matrix.preset }}-full
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: ${{ fromJSON(inputs.linux_presets || '["clang-rel","gcc-rel","clang-v3","clang-noint128","gcc-asan","gcc-ubsan","gcc-tsan"]') }}
+    env:
+      P: ${{ matrix.preset }}
+      TESTS: ${{ inputs.tests }}
+    steps:
+      # The pinned litestl commit must already be on github.com/joeedh/litestl.
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - name: Install ninja
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+
+      # gcc's TSan runtime can't map its shadow memory with the runner
+      # kernel's 32 bits of mmap randomisation.
+      - name: Reduce mmap randomisation for TSan
+        if: matrix.preset == 'gcc-tsan'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Restore ctest's test costs
+        uses: actions/cache/restore@v4
+        with:
+          path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
+          key: ctest-cost-full-${{ matrix.preset }}-${{ github.run_id }}
+          restore-keys: ctest-cost-full-${{ matrix.preset }}-
+
+      - name: Configure, build and test
+        run: |
+          if [ -n "$TESTS" ]; then
+            cmake --preset "$P"
+            cmake --build --preset "$P"
+            ctest --preset "$P-full" -R "$TESTS"
+          else
+            cmake --workflow --preset "$P-full"
+          fi
+
+      - name: Test report
+        if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
+        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 5400 --title ${{ matrix.preset }}-full
+
+      - name: Save ctest's test costs
+        if: ${{ !cancelled() && inputs.tests == '' && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
+          key: ctest-cost-full-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload the test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log-${{ matrix.preset }}-full
+          path: build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
+
+  windows:
+    if: >-
+      (github.event_name != 'push' || contains(github.event.head_commit.message, '[ci full]')) &&
+      inputs.windows_presets != '[]'
+    name: ${{ matrix.preset }}-full
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: ${{ fromJSON(inputs.windows_presets || '["clang-cl-rel","msvc-rel","msvc-asan"]') }}
+    env:
+      P: ${{ matrix.preset }}
+      TESTS: ${{ inputs.tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore ctest's test costs
+        uses: actions/cache/restore@v4
+        with:
+          path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
+          key: ctest-cost-full-${{ matrix.preset }}-${{ github.run_id }}
+          restore-keys: ctest-cost-full-${{ matrix.preset }}-
+
+      # configureEnv.mjs applies vcvars64 from the newest Visual Studio, which
+      # brings cl, clang-cl, CMake and Ninja.
+      - name: Configure, build and test
+        run: |
+          if ($env:TESTS) {
+            node source/litestl/configureEnv.mjs cmake --preset $env:P
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            node source/litestl/configureEnv.mjs cmake --build --preset $env:P
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            node source/litestl/configureEnv.mjs ctest --preset "$($env:P)-full" -R $env:TESTS
+            exit $LASTEXITCODE
+          } else {
+            node source/litestl/configureEnv.mjs cmake --workflow --preset "$($env:P)-full"
+            exit $LASTEXITCODE
+          }
+
+      - name: Test report
+        if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
+        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 5400 --title ${{ matrix.preset }}-full
+
+      - name: Save ctest's test costs
+        if: ${{ !cancelled() && inputs.tests == '' && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: build/${{ matrix.preset }}/Testing/Temporary/CTestCostData.txt
+          key: ctest-cost-full-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload the test log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-log-${{ matrix.preset }}-full
+          path: build/${{ matrix.preset }}/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore
