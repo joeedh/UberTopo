@@ -96,7 +96,9 @@ instead of the whole tree.
 - **Traversals:** `for_each_leaf` (segment or box), `traverse(meets, fn)`, and
   `for_each_leaf_near(st, cutoff, fn)`, each giving `fn(const B *first, count)`. Near-first
   is nested: the top tree by `near_nodes`, each treelet met by `near_nodes` on its own
-  stack, all reading the one cutoff.
+  stack, all reading the one cutoff. `traverse_near(entry, cutoff, fn)` is the same order
+  by any distance, such as a box's distance from a point (used by `dcc/face_rows.h`, plan
+  `2026-12-20-spatial-face-bvh.md`).
 - **Checks:** `check_invariants(max_blocks)` counts broken invariants: every block reached
   once, treelets within the bound, local references in range, lanes containing what is
   below them, table entries inside their buffers and apart, `bounds()` the union, one

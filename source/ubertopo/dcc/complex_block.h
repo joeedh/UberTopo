@@ -31,6 +31,7 @@
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/edit/editor.h"
 #include "ubertopo/topo/edit/journal.h"
+#include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/io.h"
 #include "ubertopo/topo/tess_cache.h"
@@ -92,6 +93,13 @@ template <geom::CoordType C> class ComplexBlock;
  * points in tile-local doubles, filled from the complex alone and kept while
  * the stamps of the columns it read are unchanged. Adapter state, so a const
  * block may refill it; complex_spatial.h fills and reads it. */
+/** How Spatial's Face queries find the faces to test (face_rows.h). */
+enum class FaceSearch : uint8_t {
+  Auto, /* the tree when it is likely to pay for itself */
+  Scan, /* every row: the reference, for tests and the bench */
+  Tree, /* always the tree, for tests and the bench */
+};
+
 template <geom::CoordType C> struct SpatialCache {
   using d3 = litestl::math::double3;
   /** An edge's chain in `chain`: vs[0], its flattening points, vs[1]. */
@@ -130,6 +138,17 @@ template <geom::CoordType C> struct SpatialCache {
    * refill: a face is T(f) from its entry, or its loop segments when T(f)
    * fails (its stored positions and loop_off). Never updated here. */
   topo::TessCache<C> tess;
+  /** The editor's face BVH over the same faces as `tess` (DEC-023), taken by
+   * a Face query when it wants one (face_rows.h) and dropped by a refill. */
+  topo::FaceBvh<C> faces;
+  bool has_faces = false;
+  /** Face queries scanned since the last refill, and since the block was
+   * made: what decides when the tree is worth taking, and worth building. */
+  uint32_t face_scans = 0;
+  uint64_t all_face_scans = 0;
+  /** The triangles of `tess`. */
+  uint64_t tris = 0;
+  FaceSearch face_search = FaceSearch::Auto;
   uint64_t geom_stamp = 0, tol_stamp = 0;
   /** The refill's Skeleton, for its tolerance: the edges whose key changed
    * are flattened with it in parallel (flatten_edge_points). */
@@ -137,9 +156,16 @@ template <geom::CoordType C> struct SpatialCache {
   /** Refills and edges flattened so far, for tests and the bench. */
   uint64_t fills = 0, edge_flattens = 0;
 
+  void drop_faces()
+  {
+    faces = topo::FaceBvh<C>();
+    has_faces = false;
+    face_scans = 0;
+  }
   void drop()
   {
     filled = false;
+    drop_faces();
     edge_entries.clear();
     tess = topo::TessCache<C>();
     sk.reset();
@@ -226,6 +252,12 @@ public:
   const topo::TessCache<C> &tess() const
   {
     return const_cast<topo::Editor<C> &>(ed).tess();
+  }
+  /** A copy of the editor's face BVH (Editor::face_bvh), flushed now: the
+   * tree over tess()'s faces. The same rules as tess(). */
+  topo::FaceBvh<C> face_bvh() const
+  {
+    return const_cast<topo::Editor<C> &>(ed).face_bvh();
   }
 
 private:

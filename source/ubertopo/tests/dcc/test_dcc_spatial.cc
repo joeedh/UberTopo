@@ -282,6 +282,8 @@ void test_nearest()
       const double radius = i % 3 == 0 ? INFINITY : span * (0.05 + 0.5 * (u(rng) + 1));
       for (cd::ElementDomain d : {cd::ElementDomain::Point, cd::ElementDomain::Edge, cd::ElementDomain::Face}) {
         for (int32_t max_count : {1, 5}) {
+          /* faces by scanning them all, and through the face BVH */
+          w.block(h).spatial_cache().face_search = i % 2 ? dcc::FaceSearch::Tree : dcc::FaceSearch::Scan;
           cd::NearestOptions o;
           o.domain = d;
           o.maxCount = max_count;

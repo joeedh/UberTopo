@@ -26,11 +26,13 @@
  *   (plan 2026-12-02-complex-pick).
  * - `elementsInRegion` gives the rows of a domain that touch a region, for box
  *   select (plan 2026-12-03-complex-region).
+ * - The Face queries find their faces in the editor's face BVH once it pays
+ *   for itself (face_rows.h; plan 2026-12-20-spatial-face-bvh).
  */
 
 #include "ubertopo/dcc/complex_block.h"
+#include "ubertopo/dcc/face_rows.h"
 #include "ubertopo/dcc/region_clip.h"
-#include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/face_tess.h"
 #include "ubertopo/topo/for_each_pulled.h"
@@ -275,6 +277,7 @@ template <geom::CoordType C> SpatialCache<C> &current(const ComplexBlock<C> &b)
     return sc;
   }
   sc.filled = false;
+  sc.drop_faces();
   sc.fills++;
   sc.stamps = st;
   check_kept(sc, k);
@@ -295,8 +298,10 @@ template <geom::CoordType C> SpatialCache<C> &current(const ComplexBlock<C> &b)
    * the bounds yet: each such face adds its entry's box, which holds them,
    * so a refill costs O(faces) here, not O(points) */
   sc.tess = b.tess();
+  sc.tris = 0;
   for (uint32_t f = 0; f < sc.tess.rows(); f++) {
     const topo::TessFace<C> e = sc.tess.face(f);
+    sc.tris += e.tris.size();
     if (e.pts.size() > e.loop_end()) {
       include(sc.box, geom::to_double3<C>(e.box_min));
       include(sc.box, geom::to_double3<C>(e.box_max));
@@ -428,14 +433,11 @@ void closest_elements(const ComplexBlock<C> &b, const coredcc::NearQuery &query,
       break;
     }
     case coredcc::ElementDomain::Face: {
-      const SpatialCache<C> &sc = current_faces(b);
-      for (uint32_t f = 0; f < sc.tess.rows(); f++) {
-        if (f > uint32_t(INT32_MAX)) {
-          break;
-        }
+      SpatialCache<C> &sc = current_faces(b);
+      auto test = [&](uint32_t f) {
         const FaceShapes<C> r(sc, f);
         if (r.box.empty() || far(r.box)) {
-          continue;
+          return;
         }
         bool first = true;
         d3 best(0, 0, 0);
@@ -455,7 +457,11 @@ void closest_elements(const ComplexBlock<C> &b, const coredcc::NearQuery &query,
           return true;
         });
         sink.add(int32_t(f), best);
-      }
+      };
+      /* the sink's order doesn't depend on the order of the calls, and its
+       * radius shrinks as they come: the tree is read as far as it reaches */
+      for_each_near_face_row(
+          b, sc, [&](const coredcc::Box3d &box) { return box_distance(box, q); }, [&] { return sink.radius(); }, test);
       break;
     }
     default:
@@ -507,7 +513,7 @@ void pick(const ComplexBlock<C> &b, const coredcc::PickQuery &query, coredcc::Pi
   using coredcc::ElementDomain;
   const std::span<const coredcc::BvhPlane> planes = cull ? query.planes() : std::span<const coredcc::BvhPlane>();
   const bool faces = query.wants(ElementDomain::Face) || query.occlusion();
-  const SpatialCache<C> &sc = faces ? current_faces(b) : current(b);
+  SpatialCache<C> &sc = faces ? current_faces(b) : current(b);
   if (query.wants(ElementDomain::Point)) {
     for (uint32_t v : sc.verts) {
       if (v > uint32_t(INT32_MAX)) {
@@ -541,14 +547,11 @@ void pick(const ComplexBlock<C> &b, const coredcc::PickQuery &query, coredcc::Pi
     return;
   }
   const bool want_faces = query.wants(ElementDomain::Face);
-  for (uint32_t f = 0; f < sc.tess.rows(); f++) {
-    if (f > uint32_t(INT32_MAX)) {
-      break;
-    }
+  auto give = [&](uint32_t f) {
     const FaceShapes<C> r(sc, f);
     /* loop segments are thin and never occlude, so only a wanted face gives them */
     if (r.box.empty() || (!r.tris && !want_faces) || outside_any(planes, r.box)) {
-      continue;
+      return;
     }
     /* every time: the sink keeps a hit by the domain last set */
     sink.element(ElementDomain::Face, int32_t(f));
@@ -565,6 +568,13 @@ void pick(const ComplexBlock<C> &b, const coredcc::PickQuery &query, coredcc::Pi
       }
       return true;
     });
+  };
+  if (cull) {
+    for_each_face_row(
+        b, sc, [&](const coredcc::Box3d &box) { return outside_any(planes, box); }, give);
+  }
+  else {
+    scan_face_rows(sc, give);
   }
 }
 
@@ -623,15 +633,12 @@ elements_in_region(const ComplexBlock<C> &b, const coredcc::RegionQuery &query, 
       break;
     }
     case ElementDomain::Face: {
-      const SpatialCache<C> &sc = current_faces(b);
-      for (uint32_t f = 0; f < sc.tess.rows(); f++) {
-        if (f > uint32_t(INT32_MAX)) {
-          break;
-        }
+      SpatialCache<C> &sc = current_faces(b);
+      auto test = [&](uint32_t f) {
         const FaceShapes<C> r(sc, f);
         /* pick's guards, before any box is tested */
         if (r.box.empty()) {
-          continue;
+          return;
         }
         int in = by_box(r.box);
         if (in < 0) {
@@ -644,6 +651,13 @@ elements_in_region(const ComplexBlock<C> &b, const coredcc::RegionQuery &query, 
         if (in > 0) {
           out.append(int32_t(f));
         }
+      };
+      if (cull) {
+        for_each_face_row(
+            b, sc, [&](const coredcc::Box3d &box) { return outside_any(planes, box); }, test);
+      }
+      else {
+        scan_face_rows(sc, test);
       }
       break;
     }

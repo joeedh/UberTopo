@@ -233,6 +233,7 @@
   - a warm pick over the road: 0.07-0.08 ms, 5.4 hits kept;
   - a warm pick over the terrain alone: 0.05 ms, 6 hits kept;
   - an unculled pick: 29-41 ms. So culling, per element and per shape, is what keeps a
-    pick under a tenth of a millisecond; no BVH is needed at this size (§4).
+    pick under a tenth of a millisecond; no BVH is needed at this size (§4). (Added later by
+    `2026-12-20-spatial-face-bvh.md`, for complexes with more faces.)
   - culled == unculled at 48 of 48 cursors, 36 with hits.
 - **Suites:** Release 86 of 86 (`test_dcc_pick` new). Debug: `test_dcc_pick` (9 s) and `test_dcc_spatial` (29 s) pass.

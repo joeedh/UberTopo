@@ -138,6 +138,53 @@ template <typename Fn> void near_nodes(const Node *nodes, const SegmentTest &s, 
   }
 }
 
+/** The same for any distance: entry(node, child) is at most the distance to
+ * whatever lies in that child, and cutoff() the distance beyond which nothing
+ * is wanted, read at every step. A child is skipped unless
+ * entry <= cutoff(), so a NaN skips it. */
+template <typename Entry, typename Cutoff, typename Fn>
+void near_nodes_by(const Node *nodes, Entry &&entry, Cutoff &&cutoff, Fn &&fn)
+{
+  struct Item {
+    double t;
+    uint32_t ref, count;
+  };
+  Item stack[256]; /* as near_nodes */
+  uint32_t top = 0;
+  stack[top++] = {0.0, 0, 0};
+  while (top) {
+    const Item it = stack[--top];
+    if (!(it.t <= cutoff())) {
+      continue;
+    }
+    if (it.count) {
+      fn(it.ref, it.count);
+      continue;
+    }
+    const Node &n = nodes[it.ref];
+    const double limit = cutoff();
+    Item kids[4];
+    int nk = 0;
+    for (int c = 0; c < 4; c++) {
+      if (n.count[c] == 0 && n.ref[c] == Node::kNone) {
+        continue;
+      }
+      const double t = entry(n, c);
+      if (!(t <= limit)) {
+        continue;
+      }
+      int j = nk++;
+      for (; j > 0 && kids[j - 1].t <= t; j--) {
+        kids[j] = kids[j - 1];
+      }
+      kids[j] = {t, n.ref[c], n.count[c]};
+    }
+    for (int j = 0; j < nk; j++) {
+      stack[top++] = kids[j];
+    }
+  }
+}
+
 class BoxTree {
 public:
   static constexpr uint32_t kLeafSize = 4;

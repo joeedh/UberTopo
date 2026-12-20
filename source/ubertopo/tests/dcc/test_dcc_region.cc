@@ -450,6 +450,8 @@ void against_oracle(const char *name, Complex<C> &&k, int rounds, uint64_t seed)
     const cd::ViewRegion r = view.regionFromRect(x - hw, y - hh, x + hw, y + hh);
     const cd::RegionQuery q(r, identity());
     for (cd::ElementDomain d : {cd::ElementDomain::Point, cd::ElementDomain::Edge, cd::ElementDomain::Face}) {
+      /* culled by scanning every face and through the face BVH, in turn */
+      s.block().spatial_cache().face_search = round % 2 ? dcc::FaceSearch::Tree : dcc::FaceSearch::Scan;
       const Rows culled = region(s, r, d, true), all = region(s, r, d, false);
       if (culled != all) {
         if (disagree++ < 3) {

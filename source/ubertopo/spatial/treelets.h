@@ -289,6 +289,23 @@ public:
     });
   }
 
+  /** fn(const B *first, uint32_t count) for each leaf no farther than
+   * cutoff(), near-first, by any distance (near_nodes_by): the treelets in
+   * the top tree's near order, each on its own stack. */
+  template <typename Entry, typename Cutoff, typename Fn>
+  void traverse_near(Entry &&entry, Cutoff &&cutoff, Fn &&fn) const
+  {
+    if (empty()) {
+      return;
+    }
+    near_nodes_by(top_.nodes(), entry, cutoff, [&](uint32_t first, uint32_t count) {
+      for (uint32_t p = first; p < first + count; p++) {
+        const Ref &r = ref_at(p);
+        near_nodes_by(r.nodes, entry, cutoff, [&](uint32_t f, uint32_t c) { fn(r.blocks + f, c); });
+      }
+    });
+  }
+
   /** Bytes of the buffers, the table, the top tree's nodes and the Refs. */
   size_t bytes() const;
   /** Same treelets, byte for byte, the same IDs and the same top tree. */

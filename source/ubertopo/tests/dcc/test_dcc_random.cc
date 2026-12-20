@@ -674,10 +674,45 @@ struct World {
       const cd::Spatial sp = r.lib.query<cd::Spatial>(b);
       UT_CHECK(bool(sp) && test::same_box(sp.localBounds(), test::fresh_bounds(r.data(b).complex())));
       UT_CHECK(test::entries_fresh(r.data(b)));
+      UT_CHECK(faces_by_tree(r.data(b)) == faces_by_scan(r.data(b)));
     }
     UT_CHECK(r.history.memoryUsed() >= bytes);
     st.max_blocks = std::max(st.max_blocks, int(blocks.size()));
     st.max_history = std::max(st.max_history, r.history.size());
+  }
+
+  /* every face and its distance from a corner of the bounds, by scanning the
+   * faces and through the editor's face BVH (plan 2026-12-20-spatial-face-bvh) */
+  using Near = std::vector<std::pair<int32_t, double>>;
+  static Near near_faces(const ComplexBlock<C> &b, dcc::FaceSearch how)
+  {
+    const cd::Box3d box = dcc::spatial_detail::local_bounds(b);
+    Near out;
+    if (box.empty()) {
+      return out;
+    }
+    cd::NearestOptions o;
+    o.domain = cd::ElementDomain::Face;
+    o.maxCount = 1 << 20;
+    cd::mat4d w;
+    w.identity();
+    const cd::NearQuery q(litestl::math::double3(box.min[0], box.min[1], box.min[2]), 1e9, o, w);
+    cd::NearSink sink(q);
+    b.spatial_cache().face_search = how;
+    dcc::spatial_detail::closest_elements(b, q, sink);
+    b.spatial_cache().face_search = dcc::FaceSearch::Auto;
+    for (const cd::NearHit &h : sink.hits()) {
+      out.emplace_back(h.element, h.distance);
+    }
+    return out;
+  }
+  static Near faces_by_scan(const ComplexBlock<C> &b)
+  {
+    return near_faces(b, dcc::FaceSearch::Scan);
+  }
+  static Near faces_by_tree(const ComplexBlock<C> &b)
+  {
+    return near_faces(b, dcc::FaceSearch::Tree);
   }
 
   /* one complex.set, as a top-level command or into an open group */

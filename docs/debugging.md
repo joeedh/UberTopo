@@ -1691,3 +1691,19 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   and in the `add_test` command, which `ctest -C <config>` resolves. Any `file(GENERATE)` whose
   content has a per-config generator expression needs a per-config name. To check, configure
   with `-G "Ninja Multi-Config"`.
+
+## A nearest query with an infinite radius tests every face
+
+- **Symptom:** `closest_elements` through the face BVH was slower than a scan when the query's
+  radius was infinite (25 ms against 6 on 10^5 faces), and fast for any finite radius.
+- **Cause:** coredcc's `NearSink::radius()` takes `inf - inf` for its rounding room, so it stays
+  infinite even when the sink is full, and no box is ever too far.
+- **Fix / technique:** `for_each_near_face_row` (`dcc/face_rows.h`) scans while `radius()` is
+  infinite; the fix belongs in coredcc. When a search through a tree is slow, print the radius
+  it prunes by before looking at the tree.
+
+## fatal error C1128 in a dcc test under MSVC ASan
+
+- **Symptom:** "number of sections exceeded object file format limit" for `test_dcc_spatial.cc`,
+  with `cl` and `/fsanitize=address` only.
+- **Fix / technique:** `/bigobj` on that target (`tests/CMakeLists.txt`).

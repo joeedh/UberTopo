@@ -278,6 +278,9 @@ void culling_is_exact(const char *name, Complex<C> &&k, int rounds, uint64_t see
     o.occlusion = coin();
     const double mvd = coin() ? INFINITY : dist * uni(0.5, 2.0);
     Direct d(view, x, y, o, mvd, coin());
+    /* culled by scanning every face and through the face BVH, in turn */
+    (void)sd::current(s.block());
+    s.block().spatial_cache().face_search = round % 2 ? dcc::FaceSearch::Tree : dcc::FaceSearch::Scan;
     cd::PickSink culled(d.query), all(d.query);
     sd::pick(s.block(), d.query, culled, true);
     sd::pick(s.block(), d.query, all, false);
