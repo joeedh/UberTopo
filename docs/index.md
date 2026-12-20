@@ -42,7 +42,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 ### Requests from host projects
 
-- [host-requests.md](design/host-requests.md) — What forgedcc and coredcc have asked UberTopo for that isn't built: face numbers on the render mesh's vertices with a way to the face's persistent id (accepted, for B3; coredcc's `GeometryRole::Face`, one float per vertex up to 2^24 − 1; valid only for the mesh it came with), and queries for clearance, overlap and wall thickness between solids (forgedcc's proposal, not accepted; recommended as its own plan, overlap and clearance first)
+- [host-requests.md](design/host-requests.md) — What forgedcc and coredcc have asked UberTopo for that isn't built: face numbers on the render mesh's vertices with a way to the face's persistent id (accepted, for B3; coredcc's `GeometryRole::Face`, one float per vertex up to 2^24 − 1; valid only for the mesh it came with), whether each region is solid or empty (accepted, needs a plan), and queries for clearance, overlap and wall thickness between solids (forgedcc's proposal, not accepted; recommended as its own plan, overlap and clearance first)
 
 ## Plans (`plans/`)
 
