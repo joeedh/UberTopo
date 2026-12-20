@@ -1,7 +1,9 @@
-# The configuration matrix (docs/building.md). Every configuration is a
-# CMake workflow preset in CMakePresets.json, so a job is one command.
-# This is the push tier: each job's tests should take at most 4 minutes. The
-# tests labelled long or san_slow run in ci-full.yml (docs/building.md, "Test tiers").
+# The configuration matrix (docs/building.md). Every configuration is a CMake
+# preset in CMakePresets.json.
+# This is the push tier: each job should take at most 4 minutes. The tests
+# labelled long or san_slow run in ci-full.yml, and the programs only they run
+# aren't built here (UT_BUILD_FULL_TIER=OFF; docs/building.md, "Test tiers").
+# ccache keeps compiles between runs (docs/building.md, "Compiler cache").
 name: CI
 
 on:
@@ -24,20 +26,35 @@ jobs:
       fail-fast: false
       matrix:
         preset: [clang-rel, gcc-rel, clang-v3, clang-noint128, gcc-asan, gcc-ubsan, gcc-tsan]
+    env:
+      P: ${{ matrix.preset }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 1G
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       # The pinned litestl commit must already be on github.com/joeedh/litestl.
       - uses: actions/checkout@v4
         with:
           submodules: true
 
-      - name: Install ninja
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+      - name: Install ninja and ccache
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build ccache
 
       # gcc's TSan runtime can't map its shadow memory with the runner
       # kernel's 32 bits of mmap randomisation.
       - name: Reduce mmap randomisation for TSan
         if: matrix.preset == 'gcc-tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
+
+      # Shared with ci-full.yml, which builds a superset of the same objects.
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.preset }}-
 
       # ctest's measured test times from earlier runs, so a fresh tree starts the
       # slowest tests first instead of in declaration order.
@@ -48,12 +65,31 @@ jobs:
           key: ctest-cost-${{ matrix.preset }}-${{ github.run_id }}
           restore-keys: ctest-cost-${{ matrix.preset }}-
 
-      - name: Configure, build and test
-        run: cmake --workflow --preset ${{ matrix.preset }}
+      - name: Configure
+        run: |
+          ccache --zero-stats
+          cmake --preset "$P" -DUT_BUILD_FULL_TIER=OFF
+
+      - name: Build
+        run: cmake --build --preset "$P"
+
+      - name: Test
+        run: ctest --preset "$P"
+
+      - name: Compiler cache statistics
+        if: ${{ !cancelled() }}
+        run: ccache --show-stats
 
       - name: Test budget report
         if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
         run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 240 --title ${{ matrix.preset }}
+
+      - name: Save the compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save ctest's test costs
         if: ${{ !cancelled() && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}
@@ -78,6 +114,12 @@ jobs:
       fail-fast: false
       matrix:
         preset: [clang-cl-rel, msvc-rel, msvc-asan]
+    env:
+      P: ${{ matrix.preset }}
+      CCACHE_VERSION: 4.10.2
+      CCACHE_DIR: ${{ github.workspace }}\.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 1G
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,10 +129,25 @@ jobs:
         with:
           node-version: 22
 
-      # configureEnv.mjs applies vcvars64 from the newest Visual Studio, which
-      # brings cl, clang-cl, CMake and Ninja.
-      # ctest's measured test times from earlier runs, so a fresh tree starts the
-      # slowest tests first instead of in declaration order.
+      # The launcher is set by its full path, so it doesn't depend on PATH after
+      # configureEnv.mjs merges in vcvars64's environment.
+      - name: Install ccache
+        run: |
+          $name = "ccache-$env:CCACHE_VERSION-windows-x86_64"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile "$env:RUNNER_TEMP\ccache.zip"
+          Expand-Archive "$env:RUNNER_TEMP\ccache.zip" -DestinationPath $env:RUNNER_TEMP
+          $exe = "$env:RUNNER_TEMP\$name\ccache.exe"
+          "CCACHE_EXE=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "CMAKE_C_COMPILER_LAUNCHER=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "CMAKE_CXX_COMPILER_LAUNCHER=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.preset }}-
+
       - name: Restore ctest's test costs
         uses: actions/cache/restore@v4
         with:
@@ -98,12 +155,38 @@ jobs:
           key: ctest-cost-${{ matrix.preset }}-${{ github.run_id }}
           restore-keys: ctest-cost-${{ matrix.preset }}-
 
-      - name: Configure, build and test
-        run: node source/litestl/configureEnv.mjs cmake --workflow --preset ${{ matrix.preset }}
+      # configureEnv.mjs applies vcvars64 from the newest Visual Studio, which
+      # brings cl, clang-cl, CMake and Ninja.
+      - name: Configure
+        run: |
+          & $env:CCACHE_EXE --zero-stats
+          node source/litestl/configureEnv.mjs cmake --preset $env:P -DUT_BUILD_FULL_TIER=OFF
+          exit $LASTEXITCODE
+
+      - name: Build
+        run: |
+          node source/litestl/configureEnv.mjs cmake --build --preset $env:P
+          exit $LASTEXITCODE
+
+      - name: Test
+        run: |
+          node source/litestl/configureEnv.mjs ctest --preset $env:P
+          exit $LASTEXITCODE
+
+      - name: Compiler cache statistics
+        if: ${{ !cancelled() }}
+        run: '& $env:CCACHE_EXE --show-stats'
 
       - name: Test budget report
         if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
         run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 240 --title ${{ matrix.preset }}
+
+      - name: Save the compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save ctest's test costs
         if: ${{ !cancelled() && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}

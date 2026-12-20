@@ -108,8 +108,8 @@ node source/litestl/configureEnv.mjs cmake --preset clang-cl-rel -B build/dcc-cl
 
 ## Test tiers
 
-Plan `plans/2026-12-20-ci-test-budget.md`. **Push CI must keep each job's tests within 4
-minutes** of ctest wall time. Tests too slow for that carry a ctest label and run in the
+Plan `plans/2026-12-20-ci-test-budget.md`. **Each push CI job must take at most 4 minutes**,
+build included. Tests too slow for that carry a ctest label and run in the
 **full tier**, which a scheduled workflow runs four times a day.
 
 | Label | Push tier (`<name>`, `ci.yml`) | Full tier (`<name>-full`, `ci-full.yml`) |
@@ -135,6 +135,30 @@ minutes** of ctest wall time. Tests too slow for that carry a ctest label and ru
 - **A new or grown test that pushes a job over budget** gets `long` (slow everywhere) or
   `san_slow` (slow only under a sanitizer), with its measured time in the comment or the commit.
   Read the budget report to find it.
+
+- **The push build** configures with `-DUT_BUILD_FULL_TIER=OFF`. That leaves out of `all`:
+  - the programs that only `long` tests run (`test_daylit_road`, `test_uv_gate`, litestl's
+    long suites and the rest);
+  - the benchmarks, which no test runs;
+  - `ut_uvlab`.
+
+  Together these are about 11% of the compile time. The list is in the top-level
+  `CMakeLists.txt`. The option defaults to `ON`, so a local tree builds everything and can run
+  either tier.
+
+### Compiler cache
+
+Both workflows compile through **ccache** (`CMAKE_<LANG>_COMPILER_LAUNCHER`):
+- Linux installs it from apt; Windows downloads ccache's release zip.
+- Its directory, `.ccache` in the workspace (at most 1 GB), is kept with `actions/cache` under
+  `ccache-<preset>-<run>`, and restored from the newest entry for that preset.
+- `ci.yml` and `ci-full.yml` share it: same flags, and the full build is a superset.
+- **MSVC:** with a launcher, Debug and RelWithDebInfo embed debug info in each object (`/Z7`,
+  policy CMP0141 in the top-level `CMakeLists.txt`). `/Zi`'s shared PDB can't be cached. Local
+  builds without a launcher are unchanged.
+- **Reading it:** the "Compiler cache statistics" step prints the hit rate. A job whose cache
+  was evicted, or a change to a widely included header, compiles from scratch: 10–20 minutes,
+  over budget.
 
 ### Running the full tier
 
@@ -211,10 +235,12 @@ node tools/check.mjs [--clean] [--full] [preset...]
 Two workflows run the same ten configurations, the seven Linux ones on `ubuntu-24.04` and the
 three Windows ones on `windows-latest`:
 
-- **`.github/workflows/ci.yml`** runs the push tier (`<name>` presets).
+- **`.github/workflows/ci.yml`** runs the push tier: it configures `<name>` with
+  `UT_BUILD_FULL_TIER=OFF`, then builds and runs `ctest --preset <name>`, as separate steps.
   - **Triggers:** a push to any branch, pull requests to `master`, or by hand.
   - A newer push to the same ref cancels the run in progress.
-- **`.github/workflows/ci-full.yml`** runs the full tier (`<name>-full` presets; "Test tiers").
+- **`.github/workflows/ci-full.yml`** runs the full tier: it builds everything and runs
+  `ctest --preset <name>-full` ("Test tiers").
   - **Triggers:**
     - a schedule, at 01:23, 07:23, 13:23 and 19:23 UTC, on `master`;
     - a push whose head commit message contains `[ci full]`;

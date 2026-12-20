@@ -53,20 +53,33 @@ jobs:
     env:
       P: ${{ matrix.preset }}
       TESTS: ${{ inputs.tests }}
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 1G
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
       # The pinned litestl commit must already be on github.com/joeedh/litestl.
       - uses: actions/checkout@v4
         with:
           submodules: true
 
-      - name: Install ninja
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+      - name: Install ninja and ccache
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build ccache
 
       # gcc's TSan runtime can't map its shadow memory with the runner
       # kernel's 32 bits of mmap randomisation.
       - name: Reduce mmap randomisation for TSan
         if: matrix.preset == 'gcc-tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
+
+      # The same compiler cache as ci.yml's (same flags; this build is a superset).
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.preset }}-
 
       - name: Restore ctest's test costs
         uses: actions/cache/restore@v4
@@ -75,19 +88,36 @@ jobs:
           key: ctest-cost-full-${{ matrix.preset }}-${{ github.run_id }}
           restore-keys: ctest-cost-full-${{ matrix.preset }}-
 
-      - name: Configure, build and test
+      - name: Configure
+        run: |
+          ccache --zero-stats
+          cmake --preset "$P"
+
+      - name: Build
+        run: cmake --build --preset "$P"
+
+      - name: Test
         run: |
           if [ -n "$TESTS" ]; then
-            cmake --preset "$P"
-            cmake --build --preset "$P"
             ctest --preset "$P-full" -R "$TESTS"
           else
-            cmake --workflow --preset "$P-full"
+            ctest --preset "$P-full"
           fi
+
+      - name: Compiler cache statistics
+        if: ${{ !cancelled() }}
+        run: ccache --show-stats
 
       - name: Test report
         if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
         run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 5400 --title ${{ matrix.preset }}-full
+
+      - name: Save the compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save ctest's test costs
         if: ${{ !cancelled() && inputs.tests == '' && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}
@@ -118,6 +148,10 @@ jobs:
     env:
       P: ${{ matrix.preset }}
       TESTS: ${{ inputs.tests }}
+      CCACHE_VERSION: 4.10.2
+      CCACHE_DIR: ${{ github.workspace }}\.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 1G
     steps:
       - uses: actions/checkout@v4
         with:
@@ -126,6 +160,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Install ccache
+        run: |
+          $name = "ccache-$env:CCACHE_VERSION-windows-x86_64"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile "$env:RUNNER_TEMP\ccache.zip"
+          Expand-Archive "$env:RUNNER_TEMP\ccache.zip" -DestinationPath $env:RUNNER_TEMP
+          $exe = "$env:RUNNER_TEMP\$name\ccache.exe"
+          "CCACHE_EXE=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "CMAKE_C_COMPILER_LAUNCHER=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "CMAKE_CXX_COMPILER_LAUNCHER=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      # The same compiler cache as ci.yml's (same flags; this build is a superset).
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.run_id }}
+          restore-keys: ccache-${{ matrix.preset }}-
 
       - name: Restore ctest's test costs
         uses: actions/cache/restore@v4
@@ -136,23 +188,40 @@ jobs:
 
       # configureEnv.mjs applies vcvars64 from the newest Visual Studio, which
       # brings cl, clang-cl, CMake and Ninja.
-      - name: Configure, build and test
+      - name: Configure
+        run: |
+          & $env:CCACHE_EXE --zero-stats
+          node source/litestl/configureEnv.mjs cmake --preset $env:P
+          exit $LASTEXITCODE
+
+      - name: Build
+        run: |
+          node source/litestl/configureEnv.mjs cmake --build --preset $env:P
+          exit $LASTEXITCODE
+
+      - name: Test
         run: |
           if ($env:TESTS) {
-            node source/litestl/configureEnv.mjs cmake --preset $env:P
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            node source/litestl/configureEnv.mjs cmake --build --preset $env:P
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
             node source/litestl/configureEnv.mjs ctest --preset "$($env:P)-full" -R $env:TESTS
-            exit $LASTEXITCODE
           } else {
-            node source/litestl/configureEnv.mjs cmake --workflow --preset "$($env:P)-full"
-            exit $LASTEXITCODE
+            node source/litestl/configureEnv.mjs ctest --preset "$($env:P)-full"
           }
+          exit $LASTEXITCODE
+
+      - name: Compiler cache statistics
+        if: ${{ !cancelled() }}
+        run: '& $env:CCACHE_EXE --show-stats'
 
       - name: Test report
         if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
         run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 5400 --title ${{ matrix.preset }}-full
+
+      - name: Save the compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save ctest's test costs
         if: ${{ !cancelled() && inputs.tests == '' && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}

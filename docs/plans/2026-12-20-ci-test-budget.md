@@ -1,6 +1,6 @@
 # CI test budget: four minutes per job on push, the rest on a schedule
 
-Status: **v2, implemented; CI pending.** v1 was revised after a fresh-context pressure test; see
+Status: **v2, stage 1 implemented and run on CI; stage 2 (the whole job in 4 minutes) being measured.** v1 was revised after a fresh-context pressure test; see
 "Pressure test (v1 → v2)".
 
 ## Goal (owner, 2026-12-20)
@@ -320,6 +320,81 @@ The review confirmed that:
   pulls a gate in;
 - the label regex is valid;
 - the workflow presets follow the one-configure-preset rule.
+
+## Stage 2: the whole job in 4 minutes (owner, 2026-12-20)
+
+The owner clarified that the 4 minutes cover **the whole job**: one build preset, build
+included.
+
+### Measurements
+
+- **Push tier, CI run 50666846374** (stage 1, before the two occupancy tests were relabelled):
+
+  | Preset | ctest time (s) | Job (min) |
+  |---|---|---|
+  | clang-rel | 73 | 13 |
+  | clang-v3 | 78 | 15 |
+  | gcc-rel | 102 | 20 |
+  | msvc-rel | 107 | 18 |
+  | clang-cl-rel | 117 | 14 |
+  | clang-noint128 | 121 | 21 |
+  | msvc-asan | 209 | 16 |
+  | gcc-asan | 215 | 13 |
+  | gcc-tsan | 260 | 23 |
+  | gcc-ubsan | 313 | 21 |
+
+  - Over 240 s: gcc-ubsan and gcc-tsan. The two new tests, `test_occupancy_random` (235–282 s)
+    and `test_csg_occupancy` (118–217 s), caused it. They are now `san_slow`.
+- **Full tier, CI run 50666653357** (set off by the stage-1 commit's message):
+  - All ten configurations ran, with ctest times of 698–1829 s and jobs of 24–47 minutes.
+  - The only failure is `test_occupancy_random`, the master failure noted above.
+- **Local clang-rel build** (Ninja log, 4 cores): 651 s of wall time for 3,891 s of compile time
+  over 713 steps.
+
+  | What | Compile time (s) | Share |
+  |---|---|---|
+  | UberTopo test objects (138 at about 16 s each) | 2211 | 57% |
+  | UberTopo libraries | 723 | 19% |
+  | litestl tests | 338 | 9% |
+  | Benchmarks | 212 | 5% |
+  | litestl header checks | 143 | 4% |
+  | litestl libraries | 128 | 3% |
+  | uvlab | 99 | 3% |
+
+  - The slowest single compile is `topo/edit/editor.cc`, at 61 s.
+
+### Changes
+
+1. **The occupancy tests are `san_slow`.**
+2. **A compiler cache.** ccache comes from apt on Linux and from ccache's release zip on
+   Windows, and is set as `CMAKE_<LANG>_COMPILER_LAUNCHER`.
+   - Its directory is kept with `actions/cache` per preset, and `ci.yml` and `ci-full.yml`
+     share it.
+   - With a launcher, MSVC's Debug and RelWithDebInfo use `/Z7` (CMP0141), because `/Zi` can't
+     be cached.
+   - Size: 184 MB of objects uncompressed for clang-rel, with a 1 GB cap per preset, so ten
+     presets fit in the repository's 10 GB cache.
+3. **A smaller push build.** With `UT_BUILD_FULL_TIER=OFF` (push CI only), `all` leaves out the
+   programs only `long` tests run, all benchmarks (UberTopo's and litestl's) and `ut_uvlab`.
+   - That is 711 → 655 build commands, and 418 s (11%) of the compile time.
+4. **Separate configure, build and test steps**, so GitHub reports each one's time.
+
+### What 4 minutes needs
+
+A job is roughly:
+- **Setup:** checkout with the submodule, apt or the ccache download, and two cache restores;
+  about 30–60 s.
+- **Configure:** about 10 s.
+- **Build.**
+- **Tests:** 73–215 s now.
+
+A cold build cannot fit. Even all-hit builds still link about 200 executables. The measurement
+below decides how much test time is left, and whether the sanitizer presets need more
+`san_slow` tests.
+
+### Results
+
+Pending: a cold run, which fills the caches, then a warm run.
 
 ## Follow-ups (not in this plan)
 
