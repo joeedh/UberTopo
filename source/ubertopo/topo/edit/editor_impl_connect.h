@@ -362,6 +362,7 @@ template <geom::CoordType C> EditCode Editor<C>::disconnect_loops(EdgeRef e, Fac
     free(Grp::Edges, se.i);
   }
   free(Grp::Loops, la.i);
+  join_side_regions(fs, fa);
   free(Grp::Faces, fa.i);
   const bool was_projected = k_.face_proj_axis(fs) >= 0;
   fix_projection(fs);

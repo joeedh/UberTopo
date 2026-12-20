@@ -490,6 +490,7 @@ template <geom::CoordType C> EditCode Editor<C>::join_faces(EdgeRef e, FaceRef *
   free(Grp::Coedges, cx.i);
   free(Grp::Edges, e.i);
   free(Grp::Loops, la.i);
+  join_side_regions(fs, fa);
   free(Grp::Faces, fa.i);
   const bool was_projected = k_.face_proj_axis(fs) >= 0;
   fix_projection(fs);
@@ -544,6 +545,7 @@ template <geom::CoordType C> EditCode Editor<C>::flip_face(FaceRef f)
   const ident::PersistentId h0 = k_.side_hint(f, 0), h1 = k_.side_hint(f, 1);
   setS<".fs.hint">(2 * f.i, h1);
   setS<".fs.hint">(2 * f.i + 1, h0);
+  swap_side_regions(f);
   setF<".f.flags">(f, uint8_t(k_.face_flags(f) ^ face_flags::Reversed));
   if (!propagate(Grp::Coedges, PropEvent::Reverse, corners) || !propagate(Grp::Sides, PropEvent::Reverse, sides)) {
     return pr.fail(EditCode::PropagationFailed, ident::ElemKind::Face, f.i);

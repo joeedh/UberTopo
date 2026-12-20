@@ -3,6 +3,7 @@
  * ctest: run by hand. With an argument, only the models whose name starts
  * with it.
  *  - build_regions on each model, at the default band count and at 1 band;
+ *  - the same with every region stated solid (topo/occupancy.h; city only);
  *  - the editor's rebuild_regions barrier after one edit (Local and None
  *    validation) and its undo, against the edit itself, per kind of edit:
  *    an interior wall split, an exterior wall split, a wall removed (two
@@ -32,6 +33,7 @@
 #include "support/splitmix64.h"
 #include "ubertopo/topo/edit/editor.h"
 #include "ubertopo/topo/face_grid.h"
+#include "ubertopo/topo/occupancy.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/validate.h"
 
@@ -239,6 +241,14 @@ void city(int n)
   char name[64];
   snprintf(name, sizeof(name), "city %dx%d", n, n);
   report_build(name, k);
+  {
+    Complex<double> stated = k;
+    for (uint32_t r = 1; r < stated.regions.capacity(); r++) {
+      set_occupancy(stated, RegionRef(r), Occupancy::Solid);
+    }
+    const double plain = time_build(k, 9);
+    printf("  build_regions %.2f ms, with occupancy %.2f ms\n", plain, time_build(stated, 9));
+  }
   Journal<double> j;
   Ed ed(k, &j, nullptr, options());
   run_edits(ed, "interior wall split", split(0), 10, true);

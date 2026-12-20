@@ -26,6 +26,7 @@
 #include "litestl/util/task.h"
 #include "litestl/util/vector.h"
 #include "ubertopo/topo/hint_votes.h"
+#include "ubertopo/topo/occupancy.h"
 #include "ubertopo/topo/radial.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/regions/region_geometry.h"
@@ -78,6 +79,7 @@ private:
    * @p vb), or else an interior point of a face of it. Returns the point's
    * scale for SideWinding, or -1 if there is none. */
   int test_point(uint32_t a, std::span<const uint32_t> va, std::span<const uint32_t> vb, Point &p);
+  void vote_occupancy(const util::Vector<uint32_t> &shell_region, util::Vector<Occupancy> &value) const;
   void write_faces(const util::Vector<uint32_t> &shell_region);
   void write_shells(const util::Vector<uint32_t> &shell_region, util::Vector<uint32_t> &region_first);
   void write_regions(const util::Vector<uint32_t> &region_first);

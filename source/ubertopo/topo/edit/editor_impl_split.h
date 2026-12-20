@@ -406,6 +406,7 @@ EditCode Editor<C>::split_core(FaceRef f,
   setF<".id">(f, id_l);
   setF<".id">(fr, id_r);
   setF<".f.flags">(fr, k_.face_flags(f));
+  copy_side_regions(f, fr);
   setF<".f.surface">(fr, k_.faces.template get<".f.surface">()[f.i]);
   setS<".fs.hint">(2 * fr.i, k_.side_hint(f, 0));
   setS<".fs.hint">(2 * fr.i + 1, k_.side_hint(f, 1));

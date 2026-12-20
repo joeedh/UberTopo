@@ -64,6 +64,12 @@ struct CsgLeaf {
   litestl::util::Vector<LabelRule> rules;
 };
 
+/** Rules that make each region that @p operand states Empty (topo/occupancy.h)
+ * air: for a leaf that is a building with rooms. Without them a leaf's regions
+ * are solid, rooms too. If the walls are single faces the leaf needs thin as
+ * well: one whose regions are all air has no faces in the result otherwise. */
+litestl::util::Vector<LabelRule> occupancy_rules(const topo::Complex<geom::Lattice> &operand);
+
 /** The label name of a region that isn't given one. */
 PersistentId default_label(PersistentId leaf, PersistentId region);
 
@@ -155,13 +161,18 @@ struct Compiled {
   litestl::util::Vector<PersistentId> leaf_ids;  /* by leaf */
   litestl::util::Vector<PersistentId> labels;    /* names, by label; kNoId for void */
   litestl::util::Vector<LabelSource> label_source; /* the first region with the label */
+  /* by label: 1 if it is solid here, but an operand states one of its regions
+   * Empty (topo/occupancy.h). The result's region is then Unknown */
+  litestl::util::Vector<uint8_t> doubtful;
 
   NameSource names() const
   {
     return {{operands.data(), size_t(operands.size())},
             {leaf_ids.data(), size_t(leaf_ids.size())},
             {labels.data(), size_t(labels.size())},
-            {label_source.data(), size_t(label_source.size())}};
+            {label_source.data(), size_t(label_source.size())},
+            nullptr,
+            {doubtful.data(), size_t(doubtful.size())}};
   }
 };
 

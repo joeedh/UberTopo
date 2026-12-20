@@ -13,6 +13,7 @@
 
 #include "support/csg_surface.h"
 #include "support/csg_world.h"
+#include "ubertopo/topo/occupancy.h"
 #include "ubertopo/csg/diff.h"
 
 using namespace ubertopo;
@@ -801,7 +802,7 @@ void test_hopeless()
 void test_golden()
 {
   SplitMix64 r(97);
-  ident::Hasher128 h(ident::tag::BoolTree);
+  ident::Hasher128 h(ident::tag::BoolTree), plain(ident::tag::BoolTree);
   uint32_t repaired = 0;
   for (int s = 0; s < 30; s++) {
     World w;
@@ -813,6 +814,9 @@ void test_golden()
     Out a = test::run(w.t, w.store, opt);
     const Out again = test::run(w.t, w.store, opt);
     repaired += a.rep.output.repair.rounds > 0;
+    LComplex without = a.k;
+    without.regions.group().remove(topo::RegionOccupancy::name);
+    plain.h128(topo::content_hash(without));
     const PersistentId x = w.store.add(std::move(a.k));
     LComplex k2 = again.k;
     UT_CHECK(w.store.add(std::move(k2)) == x);
@@ -829,7 +833,9 @@ void test_golden()
    * for P4c W1: the store gained the heightfield pool, which the content
    * hash covers; with the store hashed over its first kFormat4Pools pools
    * the old value {0x4a75803fda524665, 0x6590c80674ba1b52} passed */
-  UT_CHECK((got == PersistentId{0x17e1b3541d34b567, 0x225094bca42f5c3f}));
+  UT_CHECK((plain.finish() == PersistentId{0x17e1b3541d34b567, 0x225094bca42f5c3f}));
+  /* with what the regions state (topo/occupancy.h), since engine version 4 */
+  UT_CHECK((got == PersistentId{0x80de7cda7d00494d, 0xcb7fcad3f6cb0021}));
 }
 
 } // namespace

@@ -6,6 +6,7 @@
 #include "litestl/util/alloc.h"
 #include "litestl/util/map.h"
 #include "ubertopo/topo/io.h"
+#include "ubertopo/topo/occupancy.h"
 #include "ubertopo/topo/validate.h"
 
 namespace ubertopo::csg {
@@ -120,6 +121,17 @@ bool OperandStore::read(litestl::io::ByteReader &r)
 }
 
 /* ---- tree ---- */
+
+Vector<LabelRule> occupancy_rules(const LComplex &operand)
+{
+  Vector<LabelRule> rules;
+  operand.regions.for_each_live([&](uint32_t r) {
+    if (r != 0 && topo::occupancy(operand, topo::RegionRef(r)) == topo::Occupancy::Empty) {
+      rules.append({operand.regions.get<".id">()[r], LabelKind::Air, kNoId});
+    }
+  });
+  return rules;
+}
 
 PersistentId default_label(PersistentId leaf, PersistentId region)
 {
@@ -544,6 +556,7 @@ CsgCode compile(const CsgTree &t, const OperandStore &store, Compiled &out, Pers
   };
   out.expr.add_label(LabelKind::Void);
   out.labels.append(kNoId);
+  out.doubtful.append(0);
   out.label_source.append({kNone, kNone});
   litestl::util::Map<PersistentId, uint32_t> label_of;
   PersistentId bad = kNoId;
@@ -596,10 +609,14 @@ CsgCode compile(const CsgTree &t, const OperandStore &store, Compiled &out, Pers
       if (kind == LabelKind::Void) {
         return;
       }
+      /* (a rule may only give a name, so it doesn't say that the region is solid) */
+      const bool doubtful =
+          kind == LabelKind::Solid && topo::occupancy(*k, topo::RegionRef(r)) == topo::Occupancy::Empty;
       name = name == kNoId ? default_label(id, region) : name;
       const uint32_t *known = label_of.lookup_ptr(name);
       if (known) {
         labels[int(r)] = *known;
+        out.doubtful[int(*known)] |= uint8_t(doubtful);
         if (out.expr.kinds[int(*known)] != kind) {
           code = CsgCode::BadLabel; /* one name, solid and air */
         }
@@ -608,6 +625,7 @@ CsgCode compile(const CsgTree &t, const OperandStore &store, Compiled &out, Pers
       labels[int(r)] = out.expr.add_label(kind);
       label_of.add(name, labels[int(r)]);
       out.labels.append(name);
+      out.doubtful.append(uint8_t(doubtful));
       out.label_source.append({leaf, r});
     });
     if (code != CsgCode::Ok) {

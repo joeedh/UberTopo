@@ -32,6 +32,7 @@ struct NameSource {
   std::span<const PersistentId> labels;   /* by label */
   std::span<const LabelSource> label_source; /* by label: the first region with it */
   const PreviousNames *previous = nullptr; /* instead of the operands'; elements that stay keep theirs */
+  std::span<const uint8_t> doubtful = {};  /* by label: Compiled::doubtful; none: no label is */
 };
 
 struct Names {

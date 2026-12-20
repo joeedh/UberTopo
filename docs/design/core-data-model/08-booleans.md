@@ -54,6 +54,15 @@
   - Vertices lie within a few quanta of the exact surface (3 at most in the tests, 1 as a rule).
     There is no proof of a bound.
   - A result that rounds without trouble is the same with repair on or off.
+- **Solid or empty.** Every bounded region of a result states it (`topo/occupancy.h`,
+  [01 §6](01-cell-complex.md#6-shells-and-regions-maintenance-model)):
+  - `Solid` if its label is solid, `Empty` for air and for a gap that no leaf has a region for.
+  - `Unknown` if its label is solid but the operand states the region `Empty`. A leaf's regions are solid
+    unless a rule says otherwise, so a house's rooms would be filled by default.
+  - To keep rooms, give the leaf `occupancy_rules(operand)` as its rules. A building with one-face walls
+    needs `thin` as well, or it has no faces in the result.
+  - **Limit:** only the label that wins is looked at. Without the rules, a block intersected with an
+    `Empty` room is `Solid` if the block comes first in the tree, and `Unknown` if the house does.
 - **Deterministic.** The bytes of a result depend on the tree and the options only (`evaluation_key`).
 - **Local.** A leaf that adds no face and meets no other leaf changes no byte of a result. One that
   meets others can change names at what it touches, if it comes before them in the tree. Repair keeps

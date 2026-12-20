@@ -229,6 +229,25 @@ replace them with their own truncation boundaries.
   [2026-11-24-bvh](../../plans/2026-11-24-bvh.md) W4a). A test point on a face of the
   other shell is an error, since the contact isn't recorded.
 
+**Solid or empty** (`topo/occupancy.h`, DEC-028; plan
+[2026-12-19-region-occupancy](../../plans/2026-12-19-region-occupancy.md)). Until regions have
+a medium, an optional region column, `medium.occupancy`, says whether a region is
+`Solid` (anything but air, so water too), `Empty` (air) or `Unknown`.
+- **Nothing guesses.** Whatever makes the complex states the values: Booleans do
+  ([08 §3](08-booleans.md#3-contracts)), generators call `state_occupancy` after
+  `build_regions()`, and operators call `set_occupancy` on the editor
+  (`topo/edit/edit_occupancy.h`).
+- **Read it with `occupancy(k, region)`.** Region 0 is always `Empty`. Everything else is
+  `Unknown` without the column and while regions are dirty.
+- **A rebuild keeps a value only if every older face side of the region agrees on it.** New
+  faces don't vote, and a side that was outside votes `Unknown`. So a cut or extended solid
+  stays `Solid`, and a solid merged with a room becomes `Unknown`.
+- **An operator that adds, attaches or removes a solid must state the result** after its
+  rebuild. The vote can't always know it: a new pillar standing on a room's floor reads
+  `Empty`, and of two solids put together to share a wall, one becomes `Unknown`.
+- **The ground below an open terrain sheet** is part of region 0, so it reads as `Empty`
+  until the world box makes it a region.
+
 ## 7. Primitive operations
 
 **Public construction** goes through **bulk builders**:

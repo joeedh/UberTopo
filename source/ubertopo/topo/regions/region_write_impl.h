@@ -7,6 +7,7 @@
  * and their (shared) pages alone. The comparison is with whatever the complex
  * holds, however stale. The shell and region domains are replaced. */
 
+#include "ubertopo/topo/occupancy.h"
 #include "ubertopo/topo/regions/region_builder.h"
 
 namespace ubertopo::topo::region_detail {
@@ -27,9 +28,23 @@ template <geom::CoordType C> void RegionBuilder<C>::write()
     shell_region[sh] = preg_final_[shell_preg_[sh]];
   }
   util::Vector<uint32_t> region_first;
+  const bool occupied = occupancy_column(k_) != nullptr;
+  util::Vector<Occupancy> value; /* by region */
+  if (occupied) {
+    vote_occupancy(shell_region, value); /* before .f.region is replaced */
+  }
   write_faces(shell_region);
   write_shells(shell_region, region_first);
   write_regions(region_first);
+  if (occupied) {
+    /* instead of what write_regions carried by ID: a solid cut in two has a
+     * new ID, and one merged with a room has the ID of one of them */
+    auto *c = attr::find<RegionOccupancy>(k_.regions.group());
+    c = c ? c : attr::ensure<RegionOccupancy>(k_.regions.group());
+    for (uint32_t r = 0; r < R_; r++) {
+      c->set(r, uint8_t(value[r]));
+    }
+  }
   for (auto &[v, cr] : vcont_) {
     set_if_changed(k_.verts.template get<".v.container">(), v, cr);
   }
@@ -37,6 +52,35 @@ template <geom::CoordType C> void RegionBuilder<C>::write()
     set_if_changed(k_.edges.template get<".e.container">(), e, cr);
   }
   k_.regions_dirty = false;
+}
+
+/* A region keeps a value only if all its sides agree on it (plan
+ * 2026-12-19-region-occupancy). A side votes with the value of the region it
+ * was in; one that was outside votes Unknown, as nobody said what the outside
+ * became. New faces have no region, and no vote: without that, every cut and
+ * extrusion would lose its value. Region 0 stays Unknown in the column. */
+template <geom::CoordType C>
+void RegionBuilder<C>::vote_occupancy(const util::Vector<uint32_t> &shell_region, util::Vector<Occupancy> &value) const
+{
+  const auto &old_region = k_.faces.template get<".f.region">();
+  const auto &old_value = *occupancy_column(k_);
+  util::Vector<uint8_t> voted;
+  voted.resize(R_);
+  value.resize(R_);
+  for (uint32_t r = 0; r < R_; r++) {
+    voted[r] = 0;
+    value[r] = Occupancy::Unknown;
+  }
+  for (uint32_t s = 0; s < 2 * F_; s++) {
+    const uint32_t old = k_.faces.live(s / 2) ? old_region[s / 2][s & 1] : NONE;
+    const uint32_t r = old == NONE ? 0 : shell_region[side_shell_[s]];
+    if (r == 0) {
+      continue;
+    }
+    const Occupancy v = old == 0 || old >= old_value.size() ? Occupancy::Unknown : occupancy_value(old_value[old]);
+    value[r] = !voted[r] || value[r] == v ? v : Occupancy::Unknown;
+    voted[r] = 1;
+  }
 }
 
 /* region and shell of each side; face-side shell chains */

@@ -5,6 +5,7 @@
 
 #include "ubertopo/topo/builder.h"
 #include "ubertopo/topo/face_geom.h"
+#include "ubertopo/topo/occupancy.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/validate.h"
 
@@ -394,7 +395,33 @@ struct Writer {
                          {rep.face_of.data(), size_t(rep.face_of.size())},
                          {coedge_of.data(), size_t(coedge_of.size())},
                          {rep.regions.data(), size_t(rep.regions.size())}};
-    return copy_attributes(rep.provenance, n, map, options.rules, k, &rep.bad_leaf);
+    const CsgCode c = copy_attributes(rep.provenance, n, map, options.rules, k, &rep.bad_leaf);
+    return c == CsgCode::Ok ? occupancy(k) : c;
+  }
+
+  /* each region's label says whether it is solid (topo/occupancy.h), whatever
+   * was copied. Not if an operand states it Empty: that was taken for solid by
+   * default (Compiled::doubtful) */
+  CsgCode occupancy(LComplex &k)
+  {
+    const NameSource &n = *options.names;
+    for (uint32_t r = 1; r < rep.regions.size(); r++) {
+      const uint32_t label = rep.regions[int(r)].solid;
+      const bool doubtful = label < n.doubtful.size() && n.doubtful[label] != 0;
+      const topo::Occupancy v = label == kVoid ? topo::Occupancy::Empty
+                                : doubtful     ? topo::Occupancy::Unknown
+                                               : topo::Occupancy::Solid;
+      if (!topo::set_occupancy(k, topo::RegionRef(r), v)) {
+        /* (an operand's column of the name is another) */
+        for (uint32_t leaf = 0; leaf < n.operands.size() && rep.bad_leaf == kNone; leaf++) {
+          const topo::ComplexBase &o = *n.operands[leaf].k;
+          const bool other = o.regions.group().find_any(topo::RegionOccupancy::name) && !topo::occupancy_column(o);
+          rep.bad_leaf = other ? leaf : kNone;
+        }
+        return CsgCode::BadOperand;
+      }
+    }
+    return CsgCode::Ok;
   }
 
   CsgCode merge(std::span<const uint8_t> split)

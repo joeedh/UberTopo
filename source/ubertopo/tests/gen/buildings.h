@@ -48,6 +48,7 @@ template <geom::CoordType C> geom::Point<C> gpt(const I3 &v)
 /** Ground truth of a generated model. */
 struct Truth {
   std::set<PersistentId> labels;   /* bounded region labels (unbounded excluded) */
+  std::set<PersistentId> solid;    /* those that are solid; the others are empty (topo/occupancy.h) */
   uint32_t sheet_faces = 0;        /* faces with both sides in one region */
   std::vector<PersistentId> vertex_containers; /* expected container label per contained vertex id */
   std::vector<PersistentId> contained_vertex_ids;
@@ -79,6 +80,13 @@ template <geom::CoordType C> struct Model {
   {
     const PersistentId id = ident::derive_generator(root, "region", what, a, b, c);
     truth.labels.insert(id);
+    return id;
+  }
+
+  PersistentId solid_label(std::string_view what, int64_t a = 0, int64_t b = 0, int64_t c = 0)
+  {
+    const PersistentId id = label(what, a, b, c);
+    truth.solid.insert(id);
     return id;
   }
 
@@ -164,7 +172,7 @@ template <geom::CoordType C> void room_grid(Model<C> &m, const I3 &origin, const
   const PersistentId out = m.outside();
   const int64_t W = o.cell, H = o.height;
   if (o.thick) {
-    const PersistentId wall = m.label("wall", bid);
+    const PersistentId wall = m.solid_label("wall", bid);
     const int64_t t = o.wall;
     const I3 lo = origin, hi = {origin[0] + o.nx * W + t, origin[1] + o.ny * W + t, origin[2] + o.floors * H + t};
     m.box(lo, hi, wall, out);
@@ -264,7 +272,7 @@ template <geom::CoordType C> void courtyard(Model<C> &m, const I3 &o, int64_t bi
 /** A thin-walled room with a free-standing pillar (a solid not touching it). */
 template <geom::CoordType C> void pillar_room(Model<C> &m, const I3 &o, int64_t bid = 0)
 {
-  const PersistentId out = m.outside(), room = m.label("proom", bid), pillar = m.label("pillar", bid);
+  const PersistentId out = m.outside(), room = m.label("proom", bid), pillar = m.solid_label("pillar", bid);
   m.box(o, {o[0] + 600, o[1] + 600, o[2] + 300}, room, out);
   m.box({o[0] + 250, o[1] + 250, o[2] + 50}, {o[0] + 350, o[1] + 350, o[2] + 250}, pillar, room);
 }
@@ -274,7 +282,7 @@ template <geom::CoordType C> void pillar_room(Model<C> &m, const I3 &o, int64_t 
  * so only the *innermost* containing shell gives the right region. */
 template <geom::CoordType C> void nested_solids(Model<C> &m, const I3 &o, int64_t bid = 0)
 {
-  const PersistentId out = m.outside(), room = m.label("nroom", bid), pillar = m.label("npillar", bid),
+  const PersistentId out = m.outside(), room = m.label("nroom", bid), pillar = m.solid_label("npillar", bid),
                      voidr = m.label("nvoid", bid);
   m.box(o, {o[0] + 900, o[1] + 900, o[2] + 600}, room, out);
   m.box({o[0] + 200, o[1] + 200, o[2] + 100}, {o[0] + 700, o[1] + 700, o[2] + 500}, pillar, room);
@@ -284,7 +292,7 @@ template <geom::CoordType C> void nested_solids(Model<C> &m, const I3 &o, int64_
 /** A solid block with a sealed void inside it. */
 template <geom::CoordType C> void sealed_cavity(Model<C> &m, const I3 &o, int64_t bid = 0)
 {
-  const PersistentId out = m.outside(), solid = m.label("solid", bid), voidr = m.label("void", bid);
+  const PersistentId out = m.outside(), solid = m.solid_label("solid", bid), voidr = m.label("void", bid);
   m.box(o, {o[0] + 500, o[1] + 500, o[2] + 500}, solid, out);
   m.box({o[0] + 100, o[1] + 100, o[2] + 100}, {o[0] + 300, o[1] + 400, o[2] + 200}, voidr, solid);
 }

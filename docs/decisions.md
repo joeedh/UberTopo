@@ -1103,6 +1103,25 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ---
 
+## DEC-028 — Regions say whether they are solid, empty or unknown
+
+- **Date:** 2026-12-19 (the requirement) and 2026-12-20 (the plan), by the owner. Asked for by
+  forgedcc, for its cut view, volumes and weights. Plan:
+  [2026-12-19-region-occupancy.md](plans/2026-12-19-region-occupancy.md).
+- **Decided:** an optional region attribute with three values. Whatever makes a complex states it,
+  and nothing guesses. Materials come later, beside it.
+- **The four behaviours the owner accepted with the plan:**
+  1. **Doubt gives unknown.** After an edit a region keeps its value only if all its older faces
+     agree.
+  2. **Operators that add, attach or remove a solid state the result.** The rebuild can't always
+     work it out.
+  3. **Booleans don't fill rooms silently.** A room stated empty that the tree treats as solid comes
+     out unknown. One case is missed: an intersection can still give solid, depending on the order of
+     its children. A leaf with `csg::occupancy_rules` avoids both.
+  4. **Water counts as solid.** Solid means anything but air.
+
+---
+
 ## Open questions
 
 - ~~Q-A — WASM target~~ → DEC-005 (native N-API in a Chromium shell).

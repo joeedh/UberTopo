@@ -8,7 +8,7 @@
 namespace ubertopo::csg {
 
 /** Part of every cache key: results can change when it does. */
-inline constexpr uint32_t kEngineVersion = 3; /* 3: coedge columns, merged edges (UV W17b) */
+inline constexpr uint32_t kEngineVersion = 4; /* 4: regions state whether they are solid (topo/occupancy.h) */
 
 struct BoolOptions {
   /** From the tree's frame to the output's, in quanta of the operands. */
@@ -41,8 +41,11 @@ struct BoolReport {
   litestl::util::Vector<PersistentId> leaf_ids;    /* by leaf */
 };
 
-/** The tree's solid as a complex with regions. @p out is written only if the
- * result is Ok. */
+/** The tree's solid as a complex with regions. Each bounded region states
+ * whether it is solid (topo/occupancy.h): Solid, or Empty for air and enclosed
+ * gaps, or Unknown if it is solid only because the leaf doesn't say that a
+ * region its operand states Empty is air (occupancy_rules, tree.h). @p out is
+ * written only if the result is Ok. */
 CsgCode evaluate(const CsgTree &t, const OperandStore &store, const BoolOptions &options,
                  topo::Complex<geom::Lattice> &out, BoolReport &report);
 

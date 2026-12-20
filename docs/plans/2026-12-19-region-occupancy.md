@@ -1,7 +1,7 @@
 # Region occupancy: whether each region is solid or empty
 
 Status: **v3** (2026-12-19), after two rounds of pressure testing (see "Pressure test"). Approved by the
-owner on 2026-12-20. Nothing is built yet.
+owner on 2026-12-20 (DEC-028), and built the same day (see "As built").
 
 ## Why
 
@@ -180,6 +180,38 @@ replaces `.f.region`. It too runs only if the old region group has the column.
 | O5 | Docs: design 01, 03 and 08, a decision record, host-requests.md, index.md; tell forgedcc-1 | |
 
 Order: O1, O2, then O3 and O4 in either order, then O5.
+
+## As built (2026-12-20)
+
+Built as planned. What the plan left open, or that came out of the work:
+
+- **Files:** `topo/occupancy.h` (attribute, `occupancy`, `set_occupancy`, `state_occupancy`),
+  `topo/edit/edit_occupancy.h` (the editor function), `topo/edit/editor_impl_occupancy.h` (`.f.region` on
+  splits, joins and flips), the vote in `topo/regions/region_write_impl.h`, `csg/tree.h`
+  (`occupancy_rules`, `Compiled::doubtful`) and `csg/output.cc`.
+- **`state_occupancy` returns a bool.** The number of hints that no region won is an optional output. Of two
+  values for one hint, the later counts. `kNoId` is refused like the unbounded hint.
+- **Frozen complexes** refuse all three ways of stating a value.
+- **Inside a transaction** the editor function works if the column is there already. If it isn't, the result
+  is `OpenTransaction`, because adding a column is a barrier.
+- **Tests:** `test_occupancy`, `test_occupancy_edit`, `test_occupancy_random`, `test_csg_occupancy`.
+  `test_csg_repair` now pins two hashes: with the column (new), and with it removed (the old value, which
+  still passes).
+- **Each rule was broken on purpose, to see a test fail.** Two breaks got past the hand-written tests at
+  first: the join rule, and a new face joined with an old one. `test_middle_absorbed` and `test_new_joined`
+  were added for them.
+- **Cost of a rebuild** (`bench_regions city`, two runs, clang-cl Release, medians of 9):
+
+  | Faces | Without the column | With it |
+  |---|---|---|
+  | 11,360 | 5.1, 4.6 ms | 5.3, 5.1 ms |
+  | 36,576 | 13.3, 13.5 ms | 18.3, 14.3 ms |
+  | 111,636 | 43.9, 39.7 ms | 44.6, 42.5 ms |
+
+  2 to 10% more in five of the six pairs. The 18.3 ms wasn't repeated in the second run.
+- **Suites:** clang-cl Release (139 tests) and MSVC with the address sanitizer (121) pass; each skips
+  `test_blend_mesh`. The ten coredcc tests pass against the pinned coredcc.
+- **Not run:** gcc and clang on Linux.
 
 ## Not in this plan
 

@@ -621,6 +621,10 @@ private:
   }
   void set_disk(EdgeRef e, uint32_t entry, uint32_t packed);
   void set_dirty();
+  /* .f.region for the occupancy vote (editor_impl_occupancy.h) */
+  void copy_side_regions(FaceRef from, FaceRef to);
+  void join_side_regions(FaceRef survivor, FaceRef absorbed);
+  void swap_side_regions(FaceRef f);
 
   /* ---- propagation (editor.cc) ---- */
   bool propagate(Grp g, PropEvent ev, const MixBuild &mb);

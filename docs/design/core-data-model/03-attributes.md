@@ -290,6 +290,10 @@ struct Schema {
 - **Namespaces** follow the research: `geom.*`, `topo.*`, `sem.*`, `mat.*`,
   `acoustic.*`, `optical.*`, `ir.*`, `rf.*`, `medium.*`, `road.*`, `proc.*`, `survey.*`,
   `src.*`.
+  - *Built in `medium.*`:* `medium.occupancy`, a `uint8` column on regions: 0 unknown,
+    1 solid, 2 empty ([01 §6](01-cell-complex.md#6-shells-and-regions-maintenance-model)).
+    A later medium goes beside it: air means empty, any other medium solid, and a region
+    without one keeps its occupancy.
 - **Material lookup.** Material properties live in a **material table**, which is
   itself a columnar table. Elements carry a `MaterialRef` on the FaceSide or Region.
   Per-element spectra are overrides only. The schema's `default_src` resolves

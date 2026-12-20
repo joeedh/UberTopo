@@ -189,6 +189,7 @@ template <geom::CoordType C> EditCode Editor<C>::unimprint(EdgeRef e, FaceRef *s
     }
     free(Grp::Loops, lg.i);
     const ident::PersistentId gid = k_.face_id(g);
+    join_side_regions(f, g);
     free(Grp::Faces, g.i);
     drop_hole(f, lh);
     const bool was_projected = k_.face_proj_axis(f) >= 0;
@@ -334,6 +335,7 @@ template <geom::CoordType C> EditCode Editor<C>::unimprint(EdgeRef e, FaceRef *s
     free(Grp::Coedges, run_a[i]);
   }
   free(Grp::Loops, la.i);
+  join_side_regions(fs, fa);
   free(Grp::Faces, fa.i);
   const bool was_projected = k_.face_proj_axis(fs) >= 0;
   fix_projection(fs);

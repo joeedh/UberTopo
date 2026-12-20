@@ -275,6 +275,7 @@ EditCode Editor<C>::island_core(FaceRef f,
     setF<".f.l">(g, lg.i);
     setF<".id">(g, gid);
     setF<".f.flags">(g, k_.face_flags(f));
+    copy_side_regions(f, g);
     setF<".f.surface">(g, k_.faces.template get<".f.surface">()[f.i]);
     setS<".fs.hint">(2 * g.i, k_.side_hint(f, 0));
     setS<".fs.hint">(2 * g.i + 1, k_.side_hint(f, 1));
