@@ -153,6 +153,14 @@ Both workflows compile through **ccache** (`CMAKE_<LANG>_COMPILER_LAUNCHER`):
 - Its directory, `.ccache` in the workspace (at most 1 GB), is kept with `actions/cache` under
   `ccache-<preset>-<run>`, and restored from the newest entry for that preset.
 - `ci.yml` and `ci-full.yml` share it: same flags, and the full build is a superset.
+- **Saving:** after the build, a job evicts the entries it didn't use (a hit refreshes an entry's
+  time; checked with ccache 4.9), and it saves the cache only when something missed. The save
+  also runs on a cancelled job, so an interrupted cold build keeps what it compiled. Feature
+  branches can restore master's caches, but master can't restore theirs.
+- `compiler_check=content` (so a runner-image update doesn't miss everything) and depend mode
+  (no separate preprocessor run on a miss).
+- **`check_shared_symbols`** (Windows, `UT_TESTS_SHARED`) skips the tests the push build leaves
+  out, and prints them.
 - **MSVC:** with a launcher, Debug and RelWithDebInfo embed debug info in each object (`/Z7`,
   policy CMP0141 in the top-level `CMakeLists.txt`). `/Zi`'s shared PDB can't be cached. Local
   builds without a launcher are unchanged.

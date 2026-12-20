@@ -379,6 +379,41 @@ included.
    - That is 711 → 655 build commands, and 418 s (11%) of the compile time.
 4. **Separate configure, build and test steps**, so GitHub reports each one's time.
 
+### Stage 2 review
+
+A fresh-context agent reviewed the stage-2 commit against ccache 4.10.2's source, CMake's
+modules, a local configure and the CI logs. Its findings, and what changed:
+
+1. **Blocker:** `check_shared_symbols` reads the objects of every shared test, including those
+   the push build no longer builds. On clang-cl-rel and msvc-asan, llvm-nm would fail on the
+   missing files. → `tools/scan_shared_symbols.mjs` skips tests whose objects don't exist, and
+   names them.
+2. Saving on every run churns the 10 GB cache. Saves are skipped on cancelled runs, so a cache
+   could never warm under rapid pushes. Each save costs 15–40 s of the budget. → The cache is
+   saved only when ccache missed; unused entries are evicted first; the save runs on
+   cancellation too.
+   - A local check (ccache 4.9.1) showed that a hit refreshes an entry's time, so an entry hit
+     two hours after it was made survived `--evict-older-than 1h`, and an unused one didn't.
+3. Even warm, 4 minutes isn't reachable for every preset. The reviewer's estimate:
+   - Release presets: about 2.5–3.5 minutes.
+   - gcc-asan and msvc-asan: about 6 minutes, with 209–215 s of tests.
+   - A change to a widely included header misses on most test objects: about 9 minutes of
+     compiling.
+   - Options: shard the sanitizer jobs, move more tests out, a shared precompiled header for
+     the tests (57% of compile time), fewer test executables. → The warm-run measurement will
+     decide; these are listed under "What 4 minutes needs".
+4. → `CCACHE_COMPILERCHECK=content`: runner-image updates change the compiler's mtime.
+5. → `CCACHE_DEPEND=1`: misses no longer run the preprocessor separately.
+
+The review confirmed:
+- ccache handles MSVC under Ninja (`/showIncludes`, `/Fd`, `/FS`, response files; it refuses
+  only `/Zi`).
+- CMP0141 is read once, at `project()`, so litestl's targets get `/Z7` too.
+- The launcher check before `project()` is reliable.
+- `EXCLUDE_FROM_ALL` from the top directory works on litestl's targets.
+- Every push-tier test's program is still built.
+- The PowerShell steps are sound.
+
 ### What 4 minutes needs
 
 A job is roughly:

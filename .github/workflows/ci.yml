@@ -31,6 +31,8 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 1G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_DEPEND: '1'
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
     steps:
@@ -40,7 +42,9 @@ jobs:
           submodules: true
 
       - name: Install ninja and ccache
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build ccache
+        run: |
+          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build ccache
 
       # gcc's TSan runtime can't map its shadow memory with the runner
       # kernel's 32 bits of mmap randomisation.
@@ -73,23 +77,29 @@ jobs:
       - name: Build
         run: cmake --build --preset "$P"
 
-      - name: Test
-        run: ctest --preset "$P"
-
+      # Keep only what this job used (a hit refreshes an entry's time), and save
+      # only when something missed: an all-hit cache is already saved.
       - name: Compiler cache statistics
-        if: ${{ !cancelled() }}
-        run: ccache --show-stats
-
-      - name: Test budget report
-        if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
-        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 240 --title ${{ matrix.preset }}
+        id: ccache
+        if: ${{ always() }}
+        run: |
+          ccache --show-stats
+          ccache --evict-older-than "$(( $(date +%s) - JOB_START + 60 ))s"
+          echo "misses=$(ccache --print-stats | awk -F'\t' '$1 == "cache_miss" { print $2 }')" >> "$GITHUB_OUTPUT"
 
       - name: Save the compiler cache
-        if: ${{ !cancelled() }}
+        if: ${{ always() && steps.ccache.outputs.misses != '0' }}
         uses: actions/cache/save@v4
         with:
           path: .ccache
           key: ccache-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Test
+        run: ctest --preset "$P"
+
+      - name: Test budget report
+        if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
+        run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 240 --title ${{ matrix.preset }}
 
       - name: Save ctest's test costs
         if: ${{ !cancelled() && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}
@@ -120,6 +130,8 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}\.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 1G
+      CCACHE_COMPILERCHECK: content
+      CCACHE_DEPEND: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,6 +145,7 @@ jobs:
       # configureEnv.mjs merges in vcvars64's environment.
       - name: Install ccache
         run: |
+          "JOB_START=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           $name = "ccache-$env:CCACHE_VERSION-windows-x86_64"
           Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$name.zip" -OutFile "$env:RUNNER_TEMP\ccache.zip"
           Expand-Archive "$env:RUNNER_TEMP\ccache.zip" -DestinationPath $env:RUNNER_TEMP
@@ -168,25 +181,33 @@ jobs:
           node source/litestl/configureEnv.mjs cmake --build --preset $env:P
           exit $LASTEXITCODE
 
+      # Keep only what this job used (a hit refreshes an entry's time), and save
+      # only when something missed: an all-hit cache is already saved.
+      - name: Compiler cache statistics
+        id: ccache
+        if: ${{ always() }}
+        run: |
+          & $env:CCACHE_EXE --show-stats
+          $age = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [int64]$env:JOB_START + 60
+          & $env:CCACHE_EXE --evict-older-than "$($age)s"
+          $line = & $env:CCACHE_EXE --print-stats | Where-Object { $_ -match '^cache_miss\t' }
+          "misses=$(($line -split '\t')[1])" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+
+      - name: Save the compiler cache
+        if: ${{ always() && steps.ccache.outputs.misses != '0' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Test
         run: |
           node source/litestl/configureEnv.mjs ctest --preset $env:P
           exit $LASTEXITCODE
 
-      - name: Compiler cache statistics
-        if: ${{ !cancelled() }}
-        run: '& $env:CCACHE_EXE --show-stats'
-
       - name: Test budget report
         if: ${{ !cancelled() && hashFiles(format('build/{0}/ctest-junit.xml', matrix.preset)) != '' }}
         run: node tools/ci_budget.mjs build/${{ matrix.preset }}/ctest-junit.xml --budget 240 --title ${{ matrix.preset }}
-
-      - name: Save the compiler cache
-        if: ${{ !cancelled() }}
-        uses: actions/cache/save@v4
-        with:
-          path: .ccache
-          key: ccache-${{ matrix.preset }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save ctest's test costs
         if: ${{ !cancelled() && hashFiles(format('build/{0}/Testing/Temporary/CTestCostData.txt', matrix.preset)) != '' }}

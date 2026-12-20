@@ -64,7 +64,15 @@ console.log(`shared library: ${manifest.dll.length} objects, ${dllData.size} dat
 
 const bad = new Map() // symbol -> tests that define their own copy
 let allowed = 0
+// A test left out of the build (EXCLUDE_FROM_ALL: push CI's UT_BUILD_FULL_TIER=OFF, see
+// docs/building.md "Test tiers") has no objects to scan. It is skipped, not failed; a test
+// that should have been built fails its own build first.
+const skipped = []
 for (const [test, objects] of Object.entries(manifest.tests)) {
+  if (!objects.every((o) => fs.existsSync(o))) {
+    skipped.push(test)
+    continue
+  }
   for (const [sym] of definedData(objects)) {
     if (!dllData.has(sym)) {
       continue
@@ -80,7 +88,10 @@ for (const [test, objects] of Object.entries(manifest.tests)) {
   }
 }
 
-console.log(`${Object.keys(manifest.tests).length} tests, ${allowed} allowlisted duplicates`)
+console.log(
+  `${Object.keys(manifest.tests).length - skipped.length} tests, ${allowed} allowlisted duplicates` +
+    (skipped.length ? `; ${skipped.length} not built, skipped (${skipped.join(', ')})` : '')
+)
 if (bad.size === 0) {
   console.log('symbol scan: clean')
   process.exit(0)
