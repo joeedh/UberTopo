@@ -32,6 +32,13 @@
  * compaction reclaims the holes once they outweigh the live bytes. Copying
  * the cache copies page handles only: O(pages), not O(faces).
  *
+ * Page sizes: a small complex gets a small cache (plan
+ * 2026-12-21-tess-cache-small). The first entry page holds kFirstPageBytes,
+ * and each later one is as large as all the shared pages before it, up to
+ * kPageBytes; no entry moves when a page is added. The first slot page holds
+ * kFirstSlots and doubles as rows are added. It reaches kSlotsPerPage before
+ * there is a second page, and every later page has kSlotsPerPage.
+ *
  * Copy-on-write: an update writes a page (entry or table) in place only if
  * its handle is unique(), else it writes a copy of the page. A copy taken
  * before an update keeps seeing the old pages, bit for bit.
@@ -248,12 +255,20 @@ template <geom::CoordType C> class TessCache {
 public:
   using Point = geom::Point<C>;
 
-  /** Bytes per entry page. A bigger entry gets a page of its own. */
+  /** The most bytes an entry page shared by several entries holds. A bigger
+   * entry gets a page of its own. */
   static constexpr uint32_t kPageBytes = 1u << 16;
-  /** Slots per page of the per-face table (16 KiB). */
+  /** Bytes of the first entry page. */
+  static constexpr uint32_t kFirstPageBytes = 1u << 11;
+  /** Slots per page of the per-face table (20 KiB), but for the first page
+   * of a table with fewer rows. */
   static constexpr uint32_t kSlotsPerPage = 512;
-  /** Holes are compacted once they exceed the live bytes and this. */
-  static constexpr uint64_t kCompactMin = uint64_t(4) * kPageBytes;
+  /** Slots of the smallest first page: a power of two, as kSlotsPerPage is. */
+  static constexpr uint32_t kFirstSlots = 16;
+  /** Holes are compacted once they exceed the live bytes and reach 4 times
+   * them, but no less than kCompactMin and no more than kCompactMax. */
+  static constexpr uint64_t kCompactMin = uint64_t(1) << 14;
+  static constexpr uint64_t kCompactMax = uint64_t(4) * kPageBytes;
 
   /** Builds an entry for every live face of @p k (in parallel; the result,
    * byte for byte, doesn't depend on the number of threads) and takes the
@@ -399,6 +414,16 @@ public:
   {
     return pages_[p].id();
   }
+  /** Bytes entry page @p p has room for. */
+  uint32_t page_bytes(uint32_t p) const
+  {
+    return pages_[p].capacity();
+  }
+  /** Rows slot page @p p has room for. */
+  uint32_t slot_page_slots(uint32_t p) const
+  {
+    return slot_pages_[p].capacity();
+  }
   uint32_t slot_page_count() const
   {
     return uint32_t(slot_pages_.size());
@@ -448,7 +473,7 @@ private:
   TessSlot &slot_mut(uint32_t f);
   void ensure_rows(uint32_t n);
   uint8_t *page_mut(uint32_t p);
-  /* room for @p bytes (a multiple of 16) at the end of the last page, or on
+  /* room for @p bytes (a multiple of 16) at the end of the tail page, or on
    * a new page; returns the page, sets @p offset */
   uint32_t alloc(uint32_t bytes, uint32_t &offset);
   void clear_storage();
@@ -456,6 +481,7 @@ private:
   litestl::util::Vector<litestl::util::RcBuffer<uint8_t>> pages_;
   litestl::util::Vector<uint32_t> page_used_; /* bytes in use per page */
   uint32_t tail_ = NONE;                      /* the page new entries go to */
+  uint64_t shared_ = 0;                       /* capacity of the pages that are or were the tail */
   litestl::util::Vector<litestl::util::RcBuffer<TessSlot>> slot_pages_;
   uint32_t rows_ = 0;
   uint64_t live_ = 0, dead_ = 0;

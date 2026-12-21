@@ -1,6 +1,6 @@
 # A small triangle cache for a small complex
 
-Status: **v2** (2026-12-21), revised after its fresh-context review. Waits for the owner. Nothing is built.
+Status: **built** (2026-12-21), approved by the owner. v2, revised after its fresh-context review. See "As built".
 
 - **Asked for by:** forgedcc. It will read complexes through `RenderGeometry`, so each complex it draws keeps a
   `TessCache`.
@@ -15,6 +15,20 @@ Status: **v2** (2026-12-21), revised after its fresh-context review. Waits for t
 - **Edited:** the first `update` adds 34.6 KiB of keys (`TessKeys`), which tell it which faces really changed. `refresh`
   adds 36.5 KiB. Most of it is a hash map that keeps 64 large slots inline, even when empty.
 - 1,000 boxes take about 84 MB today, or 119 MB if each was edited.
+
+## As built
+
+- **One box:** 2.8 KiB built, 12.3 KiB after one edit, 11.5 KiB after a `refresh`.
+- **99,856 faces:** the same bytes built, and 23% less once every face has a key (109 MiB, from 142).
+- **Speed, old to new, alternating runs:** building 99,856 faces 34.2 to 34.6 ms; moving all of them 256 to 218 ms; an update
+  of 16 rows the same. Building 1,000 boxes 31 to 7.5 ms, and building and updating them 72 to 25 ms.
+- **`edges` is sized exactly only the first time.** The edges' capacity is their row count, which grows by one, so sizing
+  it exactly each time would copy every edge's key for each edge added.
+- **The list of keys gets its space before a batch is added.** Without that, moving all 99,856 faces was 4 to 7% slower.
+- **`test_tess_cache_small`** (1.4 s) holds the new tests. The polygons in it are made through the editor, because the bulk
+  builder doesn't keep the order faces are given in.
+- **Mutants:** the five planned and three more (a shared slot page written in place, and the compaction limit without its
+  lower or its upper bound) are all caught.
 
 ## Entry pages
 

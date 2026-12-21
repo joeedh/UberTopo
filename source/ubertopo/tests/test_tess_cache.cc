@@ -301,7 +301,7 @@ void test_grow()
   Complex<double> &k = ts.k();
   TessCache<double> tc;
   tc.build(k);
-  UT_CHECK(test::check_cache<double>(k, tc) == 0 && tc.page_count() == 1);
+  UT_CHECK(test::check_cache<double>(k, tc) == 0 && tc.dead_bytes() == 0);
   const FaceRef f = ts.f[1][2];
   const TessCache<double> before = tc;
   const auto set_surface = [&](litestl::attr::PoolRef sr) {
@@ -311,7 +311,7 @@ void test_grow()
     EXPECT_EDIT(ed, ed.set_face_surface(f, sr, false), EditCode::Ok);
     EXPECT_EDIT(ed, ed.commit(), EditCode::Ok);
   };
-  /* gains interior points: moves to the end of the page */
+  /* gains interior points: moves to the last page */
   set_surface(ts.intern_field());
   const uint64_t g0 = tc.generation();
   const TessUpdate up = tc.update(k, sp(all_rows(k)));
@@ -319,7 +319,7 @@ void test_grow()
   UT_CHECK(tc.generation() == g0 + 1 && tc.generation(f.i) == g0 + 1);
   const TessSlot a = before.slot(f.i), b = tc.slot(f.i);
   UT_CHECK(b.corners > a.corners && b.status == uint8_t(TessFaceStatus::Surfaced));
-  UT_CHECK(b.page == a.page && b.offset > a.offset && b.offset >= before.live_bytes());
+  UT_CHECK(b.page == tc.page_count() - 1 && (b.page != a.page || b.offset > a.offset));
   int same = 0;
   for (uint32_t g = 0; g < tc.rows(); g++) {
     if (g == f.i) {
@@ -333,8 +333,12 @@ void test_grow()
             (bytes == 0 || memcmp(ex.pts.data(), ey.pts.data(), bytes) == 0);
   }
   UT_CHECK(same == int(tc.rows()) - 1);
-  /* its old place is a hole: the cache held one page, filled to live_bytes */
-  UT_CHECK(b.offset == before.live_bytes() && tc.dead_bytes() >= a.corners * sizeof(geom::Point<double>));
+  /* its old place is a hole of its old size: the normal and box, then per
+   * corner a position and a coedge, the triangles and the loop offsets,
+   * padded to 16 bytes */
+  const uint64_t was = 9 * sizeof(double) + a.corners * (sizeof(geom::Point<double>) + sizeof(uint32_t)) +
+                       a.tris * sizeof(geom::Triangle) + (a.loops + 1) * sizeof(uint32_t);
+  UT_CHECK(tc.dead_bytes() == (was + 15) / 16 * 16);
   /* the copy still holds the old entry */
   UT_CHECK(before.face(f.i).pts.size() == a.corners && before.status(f.i) == TessFaceStatus::Ok);
   UT_CHECK(test::check_cache<double>(k, tc) == 0);
@@ -416,7 +420,8 @@ template <geom::CoordType C> void test_update()
   UT_CHECK(ok && num.tri_off[0] == 0 && num.tri_off[int(tc.rows())] > 0);
 }
 
-/* updates that leave holes past kCompactMin and the live bytes compact */
+/* updates that leave holes past the compaction limit compact (the limit
+ * itself: test_tess_cache_small) */
 void test_auto_compact()
 {
   using C = double;

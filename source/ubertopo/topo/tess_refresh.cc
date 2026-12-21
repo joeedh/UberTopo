@@ -77,19 +77,95 @@ template <geom::CoordType C> struct TessKeys {
    * a row given again whose key is unchanged isn't triangulated again. The
    * editor's marks name more faces than change (a vertex move writes its
    * edges' and coedges' other columns too). Refresh forgets the rows it
-   * writes; past kMaxRowKeys they are all dropped, which only costs work. */
-  util::Map<uint32_t, Set> row_keys;
+   * writes; past kMaxRowKeys they are all dropped, which only costs work.
+   * The map gives a row's place in a list, not its Set: a map keeps its first
+   * slots inline, which for Sets is 34 KiB even when empty. */
+  class RowKeys {
+  public:
+    size_t size() const
+    {
+      return at_.size();
+    }
+    const Set *find(uint32_t row) const
+    {
+      const uint32_t *i = at_.lookup_ptr(row);
+      return i ? &sets_[int(*i)] : nullptr;
+    }
+    /** Room for @p n more rows: exactly, if there are none yet. */
+    void reserve(size_t n)
+    {
+      at_.reserve(at_.size() + n);
+      if (sets_.size() == 0) {
+        sets_.reserve_exact(n);
+      }
+      else if (n > free_.size()) {
+        sets_.ensure_capacity(sets_.size() + n - free_.size());
+      }
+    }
+    void put(uint32_t row, Set &&s)
+    {
+      if (const uint32_t *had = at_.lookup_ptr(row)) {
+        sets_[int(*had)] = std::move(s);
+        return;
+      }
+      uint32_t i = uint32_t(sets_.size());
+      if (free_.size()) { /* a place a removed row left */
+        i = free_[int(free_.size()) - 1];
+        free_.resize(free_.size() - 1);
+        sets_[int(i)] = std::move(s);
+      }
+      else {
+        sets_.append(std::move(s));
+      }
+      at_.add_overwrite(row, i);
+    }
+    void remove(uint32_t row)
+    {
+      uint32_t i = 0;
+      if (!at_.remove(row, &i)) {
+        return;
+      }
+      if (at_.size() == 0) { /* the last one: every place is free */
+        clear();
+        return;
+      }
+      sets_[int(i)] = Set(); /* frees its arrays */
+      free_.append(i);
+    }
+    void clear()
+    {
+      *this = RowKeys();
+    }
+
+  private:
+    util::Map<uint32_t, uint32_t> at_; /* row -> index into sets_ */
+    util::Vector<Set> sets_;
+    util::Vector<uint32_t> free_; /* places in sets_ not in use */
+  };
+  RowKeys row_keys;
   static constexpr size_t kMaxRowKeys = size_t(1) << 16;
   bool valid = false; /* cur, the stamps and versions were taken by a refresh */
   TessStamps stamps{};
   uint64_t ref_version = 0, tol_version = 0;
 
+  /** Makes room for @p E edge rows: exactly that many at first, then as a
+   * vector grows, so that adding edges one at a time stays cheap. */
+  void size_edges(uint32_t E)
+  {
+    if (edges.size() == 0) {
+      edges.reserve_exact(E);
+    }
+    if (edges.size() < size_t(E)) {
+      edges.resize(E);
+    }
+  }
   /** Brings every edge row's key up to @p k: a changed key gets a new gen
    * and loses its flattening. */
   void key_edges(const Complex<C> &k)
   {
     const uint32_t E = k.edges.capacity();
-    edges.resize(int(E));
+    size_edges(E);
+    edges.resize(E); /* fewer, if rows were given up */
     for (uint32_t e = 0; e < E; e++) {
       key_edge(k, e);
     }
@@ -321,9 +397,7 @@ void TessCache<C>::warm_faces(const Complex<C> &k, Skeleton<C> &sk, std::span<co
      * ends moved, not every curved edge of the faces it touches. The keys
      * go with a collect or a tolerance change, as refresh's do */
     TessKeys<C> &ks = edge_keys(k);
-    if (ks.edges.size() < int64_t(E)) {
-      ks.edges.resize(int(E));
-    }
+    ks.size_edges(E);
     for (const uint32_t e : list) {
       ks.key_edge(k, e);
     }
@@ -363,9 +437,7 @@ TessUpdate TessCache<C>::update_rows(const Complex<C> &k, std::span<const uint32
   (void)tess_stamps(k); /* first, on this thread: version() writes mutable fields */
   Keys &ks = edge_keys(k);
   const uint32_t E = k.edges.capacity(), F = k.faces.capacity();
-  if (ks.edges.size() < int64_t(E)) {
-    ks.edges.resize(int(E));
-  }
+  ks.size_edges(E);
   /* the given faces' edges keyed first: a face's key holds their gens */
   FacePoints<C> fp;
   for (const uint32_t f : fs) {
@@ -390,7 +462,7 @@ TessUpdate TessCache<C>::update_rows(const Complex<C> &k, std::span<const uint32
     }
     const uint32_t i = uint32_t(now.faces.size());
     ks.key_face(k, f, fp, now);
-    const typename Keys::Set *old = ks.row_keys.lookup_ptr(f);
+    const typename Keys::Set *old = ks.row_keys.find(f);
     if (!old || !Keys::same_run(*old, 0, now, i)) {
       todo.append(f);
       at.append(i);
@@ -403,12 +475,13 @@ TessUpdate TessCache<C>::update_rows(const Complex<C> &k, std::span<const uint32
   Skeleton<C> sk(k);
   warm_faces(k, sk, rows, false);
   TessUpdate u = update_from(k, rows, sk);
-  if (size_t(ks.row_keys.size()) + size_t(todo.size()) > Keys::kMaxRowKeys) {
-    ks.row_keys = util::Map<uint32_t, typename Keys::Set>();
+  if (ks.row_keys.size() + size_t(todo.size()) > Keys::kMaxRowKeys) {
+    ks.row_keys.clear();
   }
+  ks.row_keys.reserve(size_t(todo.size()));
   for (int i = 0; i < todo.size(); i++) {
     if (at[i] != UINT32_MAX) {
-      ks.row_keys.add_overwrite(todo[i], Keys::one(now, at[i]));
+      ks.row_keys.put(todo[i], Keys::one(now, at[i]));
     }
   }
   return u;

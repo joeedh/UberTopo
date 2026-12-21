@@ -6,6 +6,7 @@
 #include "ubertopo/topo/tess_cache.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstring>
 
 #include "litestl/util/task.h"
@@ -237,7 +238,7 @@ template <geom::CoordType C> TessSlot &TessCache<C>::slot_mut(uint32_t f)
 {
   util::RcBuffer<TessSlot> &b = slot_pages_[f / kSlotsPerPage];
   if (!b.unique()) {
-    b = util::RcBuffer<TessSlot>::copy_of(b.data(), kSlotsPerPage, kSlotsPerPage);
+    b = util::RcBuffer<TessSlot>::copy_of(b.data(), b.capacity(), b.capacity());
   }
   return b.data()[f % kSlotsPerPage];
 }
@@ -246,10 +247,25 @@ template <geom::CoordType C> void TessCache<C>::ensure_rows(uint32_t n)
 {
   /* slots at or beyond rows_ are default ones: pages are filled when made,
    * and the table never shrinks between builds */
-  while (uint64_t(slot_pages_.size()) * kSlotsPerPage < n) {
-    util::RcBuffer<TessSlot> b = util::RcBuffer<TessSlot>::make(kSlotsPerPage);
-    std::fill(b.data(), b.data() + kSlotsPerPage, TessSlot());
-    slot_pages_.append(std::move(b));
+  const auto make = [](const util::RcBuffer<TessSlot> &from, uint32_t slots) {
+    const uint32_t had = from.capacity();
+    util::RcBuffer<TessSlot> b = util::RcBuffer<TessSlot>::copy_of(from.data(), had, slots);
+    std::fill(b.data() + had, b.data() + slots, TessSlot());
+    return b;
+  };
+  const uint32_t first = slot_pages_.size() ? slot_pages_[0].capacity() : 0;
+  if (n > first && first < kSlotsPerPage) {
+    /* the first page grows, up to a full one; copies keep the old buffer */
+    const uint32_t slots = std::bit_ceil(std::clamp(n, kFirstSlots, kSlotsPerPage));
+    if (first == 0) {
+      slot_pages_.append(make(util::RcBuffer<TessSlot>(), slots));
+    }
+    else {
+      slot_pages_[0] = make(slot_pages_[0], slots);
+    }
+  }
+  while (uint64_t(slot_pages_.size()) * kSlotsPerPage < n) { /* only once the first page is full-sized */
+    slot_pages_.append(make(util::RcBuffer<TessSlot>(), kSlotsPerPage));
   }
   rows_ = std::max(rows_, n);
 }
@@ -271,8 +287,11 @@ template <geom::CoordType C> uint32_t TessCache<C>::alloc(uint32_t bytes, uint32
     offset = 0;
     return uint32_t(pages_.size()) - 1;
   }
-  if (tail_ == NONE || page_used_[tail_] + bytes > kPageBytes) {
-    pages_.append(util::RcBuffer<uint8_t>::make(kPageBytes));
+  if (tail_ == NONE || page_used_[tail_] + bytes > pages_[tail_].capacity()) {
+    const uint32_t next = uint32_t(std::clamp(shared_, uint64_t(kFirstPageBytes), uint64_t(kPageBytes)));
+    const uint32_t size = std::max(next, bytes); /* an entry that doesn't fit: a page of its size */
+    pages_.append(util::RcBuffer<uint8_t>::make(size));
+    shared_ += size;
     page_used_.append(0);
     tail_ = uint32_t(pages_.size()) - 1;
   }
@@ -286,6 +305,7 @@ template <geom::CoordType C> void TessCache<C>::clear_storage()
   pages_.clear();
   page_used_.clear();
   tail_ = NONE;
+  shared_ = 0;
   slot_pages_.clear();
   rows_ = 0;
   live_ = dead_ = 0;
@@ -423,7 +443,7 @@ TessUpdate TessCache<C>::update_from(const Complex<C> &k, std::span<const uint32
   if (rep.changed.size()) {
     gen_ = g;
   }
-  if (dead_ > live_ && dead_ >= kCompactMin) {
+  if (dead_ > live_ && dead_ >= std::clamp(4 * live_, kCompactMin, kCompactMax)) {
     compact();
     rep.compacted = true;
   }
@@ -436,6 +456,7 @@ template <geom::CoordType C> void TessCache<C>::compact()
   pages_ = util::Vector<util::RcBuffer<uint8_t>>();
   page_used_.clear();
   tail_ = NONE;
+  shared_ = 0;
   live_ = dead_ = 0;
   for (uint32_t f = 0; f < rows_; f++) {
     const TessSlot &s = slot_ref(f);
