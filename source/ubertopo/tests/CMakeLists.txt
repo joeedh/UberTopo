@@ -498,6 +498,10 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_occupancy.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_occupancy_at.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_unwrap.cc ubertopo_dcc)
+  ut_test(dcc/test_dcc_render.cc ubertopo_dcc)
+  if (MSVC)
+    target_compile_options(test_dcc_render PRIVATE /bigobj) # as test_dcc_spatial
+  endif()
   # 10 s in Release (packing at the ends of the ranges), 58 s under msvc-asan
   set_property(TEST test_dcc_unwrap APPEND PROPERTY LABELS san_slow)
   # Compile-fail tests (plan 2026-11-30-datapath-undo D8): host code can't get a
@@ -524,7 +528,7 @@ if (UBERTOPO_COREDCC)
   set_tests_properties(test_dcc_random PROPERTIES LABELS long)
   set_tests_properties(test_dcc_tess_refresh PROPERTIES LABELS long)
   # benchmarks: built, not run by ctest
-  foreach(name bench_dcc_spatial bench_dcc_faces)
+  foreach(name bench_dcc_spatial bench_dcc_faces bench_dcc_render)
     add_executable(${name} dcc/${name}.cc)
     target_link_libraries(${name} PRIVATE ubertopo_dcc platform)
     target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/source)

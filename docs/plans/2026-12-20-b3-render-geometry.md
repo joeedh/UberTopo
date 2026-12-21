@@ -1,6 +1,7 @@
 # The complex as render geometry (B3, first half)
 
-Status: **v2** (2026-12-20), after a pressure test (see "Pressure test"). Nothing is built; it waits for the owner.
+Status: **v2** (2026-12-20), after a pressure test (see "Pressure test"). Approved by the owner on 2026-12-20, with both
+recommendations ("yes to all 3"; the third was a CI job for `dcc/`, a plan of its own). Stage 1 is built ("As built").
 
 - **Asked by** forgedcc (its `docs/plans/2026-12-20-c4b-image-textures.md`, "For ubertopo-1"), after the
   [unwrap command](2026-12-20-uv-commands.md).
@@ -114,6 +115,8 @@ it.
 
 ## For the owner
 
+Answered on 2026-12-20: yes to both.
+
 1. **The regions query and the report are extra.** forgedcc didn't ask for them, but reads the same from its extractor.
    Recommended.
 2. **Terrain gets smooth normals inside a face,** where forgedcc shades each face with one normal today. Its reference
@@ -135,3 +138,27 @@ the version, through undo, redo, barriers, load and duplicate.
 
 **Not verified:** the time of a fill, and of rebuilding regions after each edit; that every way coredcc replaces a
 block's data makes a new `ComplexBlock`.
+
+## As built (stage 1, 2026-12-20)
+
+- **Files:** `topo/face_mesh.h`, `uv/face_uvs.h`, `dcc/complex_render.h`; the shared registration is
+  `register_complex_capabilities` in `dcc/complex_api.h`.
+- **`render_face_ref`** takes the number as the `float` that `face` holds.
+- **`render_spaces`** stops at the last face that has a number.
+- **Tests:** `test_dcc_render`, which triangulates each face again to compare; and `test_dcc_random`, where each block
+  keeps buffers that are updated only now and then. Eight rules broken on purpose were all caught.
+- **Not tested:** a complex too large to draw is tested only through the function that checks the sizes, and faces
+  past the largest number only through the function that makes the number.
+
+Times in Release (clang-cl, `bench_dcc_render`), with `normal`, `face` and one layout. The fill is on one thread. It
+excludes triangulating, and the renderer's own upload.
+
+| Model | Faces | Triangles | First triangulation | Each fill | Version unchanged |
+|---|---|---|---|---|---|
+| City 12 | 1,056 | 2,112 | 0.75 ms | 0.28 ms | 0.001 ms |
+| City 38 | 10,260 | 20,520 | 5.9 ms | 3.0 ms | 0.006 ms |
+| Sheet 316 | 99,856 | 199,712 | 102 ms | 52 ms | 0.011 ms |
+| Daylit road | 1,897 | 383,431 | 2,248 ms | 21 ms | 0.010 ms |
+
+- **What that says about stage 2:** buildings of 10,000 faces don't need it. A drag on the daylit road spends 21 ms of
+  each step on the fill, more than a frame at 60 Hz.

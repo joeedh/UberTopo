@@ -34,13 +34,17 @@
  * ubertopo.complex.setOccupancyAt (plan 2026-12-20-occupancy-at-point) marks the
  * space at a point, against an oracle over the regions (mark_at).
  * ubertopo.complex.unwrap (plan 2026-12-20-uv-commands) unwraps into one of
- * three layouts (unwrap): it always succeeds, and undo gives the hash before. */
+ * three layouts (unwrap): it always succeeds, and undo gives the hash before.
+ * RenderGeometry (plan 2026-12-20-b3-render-geometry): each block keeps buffers
+ * that are updated only now and then, and then equal buffers filled afresh. */
 
 #include "dcc_rig.h"
 #include "spatial_check.h"
 
 #include "../support/locate_oracle.h"
 #include "../support/splitmix64.h"
+
+#include "coredcc/scene/geometry_buffers.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -699,10 +703,50 @@ struct World {
       UT_CHECK(bool(sp) && test::same_box(sp.localBounds(), test::fresh_bounds(r.data(b).complex())));
       UT_CHECK(test::entries_fresh(r.data(b)));
       UT_CHECK(faces_by_tree(r.data(b)) == faces_by_scan(r.data(b)));
+      if ((i + int(b.index)) % 5 == 0) {
+        check_render(b);
+      }
     }
     UT_CHECK(r.history.memoryUsed() >= bytes);
     st.max_blocks = std::max(st.max_blocks, int(blocks.size()));
     st.max_history = std::max(st.max_history, r.history.size());
+  }
+
+  /* a block's kept buffers, brought up to date, against fresh ones: a version
+   * that came back with other content would leave the kept ones stale */
+  std::map<cd::BlockId, std::unique_ptr<cd::GeometryBuffers>> kept;
+  static void init_render(cd::GeometryBuffers &g)
+  {
+    static const struct {
+      const char *name;
+      int n;
+    } kWant[] = {{"normal", 3}, {"face", 1}, {"uv:main", 2}, {"uv:light", 2}, {"uv:UVMap.001", 2}};
+    cd::GeometryAttribute want[5];
+    for (int a = 0; a < 5; a++) {
+      want[a].name = kWant[a].name;
+      want[a].componentCount = kWant[a].n;
+    }
+    UT_CHECK(g.init(want).ok());
+  }
+  void check_render(cd::BlockHandle h)
+  {
+    std::unique_ptr<cd::GeometryBuffers> &g = kept[r.lib.get(h)->id()];
+    if (!g) {
+      g = std::make_unique<cd::GeometryBuffers>();
+      init_render(*g);
+    }
+    cd::GeometryBuffers fresh;
+    init_render(fresh);
+    UT_CHECK(g->update(r.ctx, h).ok() && fresh.update(r.ctx, h).ok() && fresh.validate().ok());
+    const auto same = [](const auto &x, const auto &y) {
+      return x.size() == y.size() && std::equal(x.begin(), x.end(), y.begin());
+    };
+    bool ok = same(g->positions(), fresh.positions()) && same(g->indices(), fresh.indices()) &&
+              g->skipped() == fresh.skipped() && g->approximated() == fresh.approximated();
+    for (int a = 0; a < 5; a++) {
+      ok = ok && same(g->attribute(a), fresh.attribute(a)) && g->attributeSource(a) == fresh.attributeSource(a);
+    }
+    UT_CHECK(ok);
   }
 
   /* every face and its distance from a corner of the bounds, by scanning the

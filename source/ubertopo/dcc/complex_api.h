@@ -26,6 +26,7 @@
 #include "ubertopo/dcc/complex_object.h"
 #include "ubertopo/dcc/complex_occupancy.h"
 #include "ubertopo/dcc/complex_occupancy_at.h"
+#include "ubertopo/dcc/complex_render.h"
 #include "ubertopo/dcc/complex_unwrap.h"
 #include "ubertopo/dcc/complex_spatial.h"
 #include "ubertopo/dcc/edit_command.h"
@@ -328,6 +329,22 @@ inline coredcc::Status add_struct(coredcc::ApiRegistry &reg, coredcc::ApiStruct 
 
 } // namespace datapath_detail
 
+/** Registers what coredcc asks a complex block for: Spatial, Invalidation and
+ * RenderGeometry. They are one adaptor under the block's type name, and coredcc
+ * keeps the first binding made under a name, so it must hold every slot: one
+ * bound later would be missing, and an optional one without an error. */
+template <geom::CoordType C> coredcc::Status register_complex_capabilities(coredcc::Runtime &rt)
+{
+  const auto bind = [](coredcc::lbt::Struct<ComplexBlock<C>> *st) {
+    bind_complex_spatial<C>(st);
+    bind_complex_render<C>(st);
+  };
+  const char *name = complex_type_name<C>();
+  CDCC_TRY((coredcc::registerAdaptor<coredcc::Spatial, ComplexBlock<C>>(rt, name, bind)));
+  CDCC_TRY((coredcc::registerAdaptor<coredcc::Invalidation, ComplexBlock<C>>(rt, name, bind)));
+  return coredcc::registerAdaptor<coredcc::RenderGeometry, ComplexBlock<C>>(rt, name, bind);
+}
+
 /** Registers the `ubertopo.Complex` block type with its datapath: the structs,
  * `ubertopo.complex.set`, `ubertopo.complex.drag`, `ubertopo.complex.setOccupancy`,
  * `ubertopo.complex.newObject` and the handler. */
@@ -432,7 +449,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(coredcc::addNativeCommand<ComplexSet>(
                rt, coredcc::CommandDef(kComplexSetCommand).uiName("Set Complex Property").flags(coredcc::CommandFlags::Private))
                .status());
-  if (coredcc::Status s = register_complex_spatial<C>(rt); !s.ok()) {
+  if (coredcc::Status s = register_complex_capabilities<C>(rt); !s.ok()) {
     return s;
   }
   CDCC_TRY(register_complex_object<C>(rt));

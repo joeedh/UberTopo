@@ -21,7 +21,8 @@
  *   here on the owning thread; plan 2026-12-02-uv-generation W1c), which
  *   triangulates again only the faces an edit touched. Neither writes
  *   anything the document can see.
- * - Registered as one adaptor under the block's type name (§2.4).
+ * - Registered in complex_api.h, with RenderGeometry, as one adaptor under the
+ *   block's type name (§2.4).
  * - `pick` gives a pick's sink the same shapes, culled by the query's planes
  *   (plan 2026-12-02-complex-pick).
  * - `elementsInRegion` gives the rows of a domain that touch a region, for box
@@ -703,25 +704,17 @@ template <geom::CoordType C> struct Slots {
 
 } // namespace spatial_detail
 
-/** Registers Spatial and Invalidation for complex blocks under the block's
- * type name (one adaptor, so the first registration binds every slot). */
-template <geom::CoordType C> coredcc::Status register_complex_spatial(coredcc::Runtime &rt)
+/** Adds Spatial's and Invalidation's slots to the block type's one adaptor
+ * (register_complex_capabilities, complex_api.h). */
+template <geom::CoordType C> void bind_complex_spatial(coredcc::lbt::Struct<ComplexBlock<C>> *st)
 {
   using S = spatial_detail::Slots<C>;
-  auto bind = [](coredcc::lbt::Struct<ComplexBlock<C>> *st) {
-    BIND_ADAPTOR_METHOD(st, localBounds, S::localBounds, MARGS());
-    BIND_ADAPTOR_METHOD(st, domains, S::domainsOf, MARGS());
-    BIND_ADAPTOR_METHOD(st, closestElements, S::closestElements, MARGS("query", "sink"));
-    BIND_ADAPTOR_METHOD(st, pick, S::pickShapes, MARGS("query", "sink"));
-    BIND_ADAPTOR_METHOD(st, elementsInRegion, S::regionElements, MARGS("query", "domain"));
-    BIND_ADAPTOR_METHOD(st, invalidate, S::invalidateKinds, MARGS("kinds"));
-  };
-  if (coredcc::Status s = coredcc::registerAdaptor<coredcc::Spatial, ComplexBlock<C>>(rt, complex_type_name<C>(), bind);
-      !s.ok())
-  {
-    return s;
-  }
-  return coredcc::registerAdaptor<coredcc::Invalidation, ComplexBlock<C>>(rt, complex_type_name<C>(), bind);
+  BIND_ADAPTOR_METHOD(st, localBounds, S::localBounds, MARGS());
+  BIND_ADAPTOR_METHOD(st, domains, S::domainsOf, MARGS());
+  BIND_ADAPTOR_METHOD(st, closestElements, S::closestElements, MARGS("query", "sink"));
+  BIND_ADAPTOR_METHOD(st, pick, S::pickShapes, MARGS("query", "sink"));
+  BIND_ADAPTOR_METHOD(st, elementsInRegion, S::regionElements, MARGS("query", "domain"));
+  BIND_ADAPTOR_METHOD(st, invalidate, S::invalidateKinds, MARGS("kinds"));
 }
 
 } // namespace ubertopo::dcc
