@@ -111,6 +111,27 @@ template <geom::CoordType C> void test_one_ring()
     x.verts.template get<".v.e">().set(v.i, NONE);
     expect_local(x, f, VC::VertexEdge, "corner without .v.e");
   }
+  /* an edge of the listed face is skipped by the disk cycle of its end, whose
+   * links stay consistent */
+  {
+    Complex<C> x = base;
+    const uint32_t f = 0;
+    const CoedgeRef c0 = x.first_coedge(x.first_loop(FaceRef(f)));
+    const VertRef v = x.start_vert(c0);
+    const EdgeRef gone = x.edge_of(c0);
+    const auto slot = [&](EdgeRef e) { return x.edge_verts(e)[0] == v ? 0u : 1u; };
+    auto &disk = x.edges.template get<".e.disk">();
+    const auto g = disk[gone.i];
+    const uint32_t p = g[2 * slot(gone)], n = g[2 * slot(gone) + 1];
+    auto dp = disk[disk_edge(p)];
+    dp[2 * disk_slot(p) + 1] = n;
+    disk.set(disk_edge(p), dp);
+    auto dn = disk[disk_edge(n)];
+    dn[2 * disk_slot(n)] = p;
+    disk.set(disk_edge(n), dn);
+    x.verts.template get<".v.e">().set(v.i, disk_edge(p));
+    expect_local(x, f, VC::DiskMembership, "edge skipped by the disk cycle");
+  }
   /* a neighbour face's coedge on one of the listed face's edges flips its
    * sense: its start vertex no longer matches */
   {

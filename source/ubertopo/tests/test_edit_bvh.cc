@@ -215,6 +215,10 @@ template <geom::CoordType C> void test_attribute()
     }
     else {
       EXPECT_EDIT(ed, ed.set_attr(Grp::Faces, 2, uint32_t(ci), bytes), EditCode::Ok);
+      UT_CHECK(ed.face_bvh_marks() == 0); /* the write marks nothing; its undo does */
+      ed.face_bvh();
+      UT_CHECK(ed.tess().generation() == gen && ed.tess_builds() == tb && ed.face_bvh_builds() == bb);
+      continue;
     }
     ed.face_bvh();
     UT_CHECK(ed.tess_last_update().changed.size() == 0 && !ed.tess_last_update().full);

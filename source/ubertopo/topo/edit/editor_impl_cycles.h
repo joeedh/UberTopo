@@ -99,6 +99,9 @@ template <geom::CoordType C> void Editor<C>::disk_remove(EdgeRef e, uint32_t slo
   const uint32_t me = disk_pack(e.i, slot);
   const U32x4 d = k_.edges.template get<".e.disk">()[e.i];
   const uint32_t p = d[2 * slot], n = d[2 * slot + 1];
+  if (k_.edges.template get<".e.tol">()[e.i] > 0) {
+    recheck_vert(v); /* its other edges may have relied on this tolerance */
+  }
   if (p == me) {
     setV<".v.e">(v, NONE);
   }
@@ -153,7 +156,10 @@ template <geom::CoordType C> void Editor<C>::link_radial(EdgeRef e, std::span<co
 }
 
 template <geom::CoordType C>
-EditCode Editor<C>::resort_radial(EdgeRef e, std::span<const uint32_t> extra, edit_detail::HalfPlanes<C> *shared)
+EditCode Editor<C>::resort_radial(EdgeRef e,
+                                  std::span<const uint32_t> extra,
+                                  edit_detail::HalfPlanes<C> *shared,
+                                  bool only_changes)
 {
   litestl::util::Vector<uint32_t, 8> in, order;
   k_.for_each_radial(e, [&](CoedgeRef c) { in.append(c.i); });
@@ -176,6 +182,10 @@ EditCode Editor<C>::resort_radial(EdgeRef e, std::span<const uint32_t> extra, ed
     rep_.kind = ident::ElemKind::Edge;
     rep_.index = e.i;
     return EditCode::RadialTie;
+  }
+  /* `in` is the cycle as stored, from .e.c */
+  if (only_changes && extra.empty() && std::equal(in.begin(), in.end(), order.begin(), order.end())) {
+    return EditCode::Ok;
   }
   link_radial(e, std::span<const uint32_t>(order.data(), order.size()));
   return EditCode::Ok;
@@ -219,14 +229,14 @@ template <geom::CoordType C> void Editor<C>::refresh_ec(EdgeRef e)
   }
 }
 
-template <geom::CoordType C> EditCode Editor<C>::resort_face_edges(FaceRef f)
+template <geom::CoordType C> EditCode Editor<C>::resort_face_edges(FaceRef f, bool only_changes)
 {
   EditCode code = EditCode::Ok;
   edit_detail::HalfPlanes<C> hp(k_); /* one cache: the geometry doesn't change here */
   k_.for_each_loop(f, [&](LoopRef l) {
     k_.for_each_coedge(l, [&](CoedgeRef c) {
       if (code == EditCode::Ok) {
-        code = resort_radial(k_.edge_of(c), {}, &hp);
+        code = resort_radial(k_.edge_of(c), {}, &hp, only_changes);
       }
     });
   });

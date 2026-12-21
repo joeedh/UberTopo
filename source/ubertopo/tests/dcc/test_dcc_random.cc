@@ -714,6 +714,11 @@ struct World {
       UT_CHECK(!d || !d->is_open());
     }
     UT_CHECK(r.history.validate().ok());
+    if (i % 50 == 49) { /* edits check only what they touch: now the whole */
+      for (cd::BlockHandle b : blocks) {
+        UT_CHECK(topo::validate(r.data(b).complex()).ok());
+      }
+    }
     UT_CHECK(!r.rt.hasStickyError());
     if (r.rt.hasStickyError()) {
       fprintf(stderr, "  step %d (kind %d): sticky error %s\n", i, kind, r.rt.takeStickyError().message());

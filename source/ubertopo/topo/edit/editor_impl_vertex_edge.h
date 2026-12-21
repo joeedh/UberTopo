@@ -130,7 +130,7 @@ template <geom::CoordType C> EditCode Editor<C>::set_position(VertRef v, const P
     fix_projection(FaceRef(f));
   }
   for (uint32_t f : faces) {
-    const EditCode c = resort_face_edges(FaceRef(f));
+    const EditCode c = resort_face_edges(FaceRef(f), true);
     if (c != EditCode::Ok) {
       return pr.fail(c, rep_.kind, rep_.index);
     }

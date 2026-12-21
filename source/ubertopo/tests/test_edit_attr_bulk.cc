@@ -106,6 +106,41 @@ template <geom::CoordType C> void test_refusals()
   UT_CHECK(content_hash(fx.k) == hf);
 }
 
+/* one value of a custom column: no validation and no marks, as in bulk, and
+ * undo, redo and rollback restore it */
+template <geom::CoordType C> void test_single(ValidateMode mode)
+{
+  Fixture<C> fx;
+  UT_CHECK(fx.box());
+  const auto *weight = fx.k.faces.group().template ensure<litestl::attr::Column<float>>("weight", 1.0f);
+  const uint32_t ci = uint32_t(fx.k.faces.group().index_of("weight"));
+  EditorOptions eo;
+  eo.validate = mode;
+  eo.verify_redo = true;
+  Editor<C> ed(fx.k, &fx.j, nullptr, eo);
+  const auto put = [&](float x) {
+    return ed.set_attr(Grp::Faces, 2, ci, std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(&x), sizeof(x)));
+  };
+  const auto got = [&] { return (*weight)[2]; };
+  const ident::PersistentId h0 = content_hash(fx.k);
+  EXPECT_EDIT(ed, put(2.0f), EditCode::Ok);
+  UT_CHECK(ed.tess_builds() == 0); /* nothing was validated, so nothing was built */
+  (void)ed.tess();
+  (void)ed.face_bvh();
+  EXPECT_EDIT(ed, put(3.0f), EditCode::Ok);
+  UT_CHECK(ed.face_bvh_marks() == 0 && got() == 3.0f);
+  EXPECT_EDIT(ed, ed.begin("rolled back"), EditCode::Ok);
+  EXPECT_EDIT(ed, put(4.0f), EditCode::Ok);
+  ed.rollback();
+  UT_CHECK(got() == 3.0f);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(content_hash(fx.k) == h0 && got() == 1.0f);
+  EXPECT_EDIT(ed, ed.redo(), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.redo(), EditCode::Ok);
+  UT_CHECK(got() == 3.0f && fx.valid());
+}
+
 template <geom::CoordType C> void test_write_undo_redo(ValidateMode mode)
 {
   Fixture<C> fx;
@@ -204,6 +239,8 @@ int main()
   test_refusals<double>();
   test_refusals<float>();
   for (const ValidateMode m : {ValidateMode::Full, ValidateMode::Local, ValidateMode::None, ValidateMode::OnCommit}) {
+    test_single<double>(m);
+    test_single<geom::Lattice>(m);
     test_write_undo_redo<double>(m);
     test_write_undo_redo<float>(m);
   }

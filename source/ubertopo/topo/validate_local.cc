@@ -347,6 +347,14 @@ struct LocalChecker {
 
   void check_verts()
   {
+    /* the in-scope edges by end vertex, so that a vertex reads only its own */
+    util::Vector<std::pair<uint32_t, uint32_t>> ends;
+    for (uint32_t e : E) {
+      const auto vs = k.edge_verts(EdgeRef(e));
+      ends.append({vs[0].i, e});
+      ends.append({vs[1].i, e});
+    }
+    std::sort(ends.data(), ends.data() + ends.size());
     for (uint32_t i : V) {
       const EdgeRef first(v.e[i]);
       bool on_face = false;
@@ -372,9 +380,12 @@ struct LocalChecker {
       if (std::adjacent_find(disk.begin(), disk.end()) != disk.end()) {
         rep.add(VC::DiskMembership, ElemKind::Vertex, i);
       }
-      for (uint32_t e : E) {
-        const auto vs = k.edge_verts(EdgeRef(e));
-        if ((vs[0].i == i || vs[1].i == i) && !std::binary_search(disk.begin(), disk.end(), e)) {
+      const std::pair<uint32_t, uint32_t> *begin = ends.data(), *stop = begin + ends.size();
+      for (const auto *it = std::lower_bound(begin, stop, std::pair<uint32_t, uint32_t>(i, 0));
+           it != stop && it->first == i;
+           ++it)
+      {
+        if (!std::binary_search(disk.begin(), disk.end(), it->second)) {
           rep.add(first ? VC::DiskMembership : VC::VertexEdge, ElemKind::Vertex, i);
           break;
         }

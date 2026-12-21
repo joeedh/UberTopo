@@ -278,6 +278,43 @@ void test_drag_commit()
   r.check();
 }
 
+/* validation refuses an update that breaks the complex, and the drag goes on
+ * (plan 2026-12-21-dcc-edit-validation) */
+void test_drag_refused_update()
+{
+  for (const int at : {1, 2}) { /* in the middle; as the last update */
+    Rig r;
+    UT_CHECK(r.run(r.add, r.a, 1).ok());
+    DragPlan p;
+    p.updates = 3;
+    p.pierce_at = at;
+    UT_CHECK(r.drag(r.a, 10, p).ok());
+    UT_CHECK(!r.ex.interactiveOpen() && validate(r.data(r.a).complex()).ok());
+    /* refused last: nothing is left to commit */
+    UT_CHECK(r.journal(r.a).undo_count() == (at == 1 ? 2u : 1u));
+    r.check();
+    UT_CHECK(r.undo().ok() && r.undo().ok());
+    r.check();
+  }
+}
+
+/* a new block's editor checks what each primitive touched, whichever way the
+ * block was made; the helpers that take any handle check its type */
+void test_block_access()
+{
+  Rig r;
+  UT_CHECK(dcc::test_access::mutable_editor(r.data(r.a))->options().validate == ValidateMode::Local);
+  ComplexBlock<C> bare;
+  UT_CHECK(dcc::test_access::mutable_editor(bare)->options().validate == ValidateMode::Local);
+
+  UT_CHECK(cd::registerSceneTypes(r.rt).ok());
+  cd::Result<cd::BlockHandle> ob = cd::newObject(r.lib, "Ob", cd::kTrsTransform);
+  UT_CHECK(ob.ok() && r.lib.data(*ob));
+  UT_CHECK(!dcc::complex_block<C>(r.lib, *ob) && !dcc::complex_ref(r.lib, *ob).data);
+  UT_CHECK(!dcc::complex_block<C>(r.lib, cd::BlockHandle()));
+  UT_CHECK(dcc::complex_block<C>(r.lib, r.a) && dcc::complex_ref(r.lib, r.a).data);
+}
+
 /* an outside write during a drag poisons it: commit fails, and the journal
  * clears after the rollback; the write stays */
 void test_drag_outside_write()
@@ -363,6 +400,8 @@ int main()
   test_nesting();
   test_drag_cancel();
   test_drag_commit();
+  test_drag_refused_update();
+  test_block_access();
   test_drag_outside_write();
   test_drag_clear_mid();
   test_duplicate();

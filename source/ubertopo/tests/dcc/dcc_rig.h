@@ -246,10 +246,24 @@ struct Drag : dcc::EditCommand<C, Drag>, Probe {
     }
     return s;
   }
-  /* one live update; @p fail makes it fail after its edit */
-  cd::Status move_to(cd::Context &ctx, int pos, bool fail)
+  /* one live update; @p fail makes it fail after its edit, @p pierce runs a
+   * wire through the rig's box, which only validation refuses */
+  cd::Status move_to(cd::Context &ctx, int pos, bool fail, bool pierce = false)
   {
     return update(ctx, [&](Editor<C> &ed) {
+      if (pierce) {
+        VertRef a, b;
+        EditCode c = ed.make_vertex(test::pt<C>({1, -5, 1}), test::pid(id_), &a);
+        c = c == EditCode::Ok ? ed.make_vertex(test::pt<C>({1, 50, 1}), test::pid(id_ + 500), &b) : c;
+        UT_CHECK(c == EditCode::Ok);
+        c = ed.make_edge(a, b);
+        bool crosses = false;
+        for (const auto &x : ed.report().validation.issues) {
+          crosses = crosses || x.code == ValidateCode::WireCrossesFace;
+        }
+        UT_CHECK(c == EditCode::Invalid && crosses);
+        return c;
+      }
       const EditCode c = ed.make_vertex(test::pt<C>({20 + pos, 1, 0}), test::pid(id_));
       return c == EditCode::Ok && fail ? EditCode::BadArgument : c;
     });
@@ -467,6 +481,7 @@ cd::PropValue block_ptr(cd::Library &lib, cd::BlockHandle h)
 struct DragPlan {
   int updates = 3;
   bool fail_odd = false;
+  int pierce_at = -1; /* this update is refused by validation */
   int outside_at = -1;
   bool raw_outside = false; /* the outside write skips the backdoor: the guard aborts it */
   int clear_at = -1;
@@ -748,8 +763,10 @@ struct Rig {
         break;
       }
       const bool fail = p.fail_odd && (i % 2 == 1);
-      (void)ex.updateInteractive(
-          ctx, [&](cd::Context &c, cd::Command &cmd) { return cmd.as<Drag>()->move_to(c, int(n) + i, fail); });
+      const bool pierce = i == p.pierce_at;
+      const cd::Status st = ex.updateInteractive(
+          ctx, [&](cd::Context &c, cd::Command &cmd) { return cmd.as<Drag>()->move_to(c, int(n) + i, fail, pierce); });
+      UT_CHECK(!pierce || (!st.ok() && ex.interactiveOpen()));
     }
     switch (p.end) {
       case DragPlan::Commit:

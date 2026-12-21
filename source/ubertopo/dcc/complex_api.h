@@ -475,11 +475,12 @@ inline coredcc::KitDef ubertopo_kit()
   return def;
 }
 
-/** The PointerRef of a complex block's data, for a datapath root. */
+/** The PointerRef of a complex block's data, for a datapath root; null for a
+ * block that isn't Live or isn't a complex. */
 inline coredcc::PointerRef complex_ref(const coredcc::Library &lib, coredcc::BlockHandle h)
 {
   const coredcc::Datablock *d = lib.get(h);
-  if (!d || !d->clientData()) {
+  if (!d || !d->clientData() || d->type() != complex_type<double>()) {
     return coredcc::PointerRef();
   }
   return coredcc::PointerRef{d->clientData(), coredcc::StructId::of(kComplexStruct), coredcc::OwnerKey::ofBlock(d->id())};

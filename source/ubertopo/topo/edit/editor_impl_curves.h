@@ -298,6 +298,13 @@ template <geom::CoordType C> EditCode Editor<C>::set_edge_tol(EdgeRef e, double 
   if (!(tol >= 0 && tol <= k_.global.template get<".g.max_edge_tol">()[0])) {
     return pr.fail(EditCode::BadArgument, ident::ElemKind::Edge, e.i, "tolerance outside [0, .g.max_edge_tol]");
   }
+  if (tol < k_.edges.template get<".e.tol">()[e.i]) {
+    /* the checks at a vertex use the largest tolerance of its edges, so its
+     * other edges and faces may have relied on this one */
+    const auto vs = k_.edge_verts(e);
+    recheck_vert(vs[0]);
+    recheck_vert(vs[1]);
+  }
   setE<".e.tol">(e, tol == 0 ? 0.0 : tol);
   pr.op.u.append(e.i);
   edit_detail::put_f64(pr.op.u, tol);

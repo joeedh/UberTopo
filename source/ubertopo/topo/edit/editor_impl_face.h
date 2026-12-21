@@ -611,7 +611,14 @@ EditCode Editor<C>::set_attr(Grp g, uint32_t row, uint32_t column, std::span<con
   {
     return pr.fail(EditCode::BadArgument, ident::ElemKind::Vertex, row, "Topo column, pos, or wrong size");
   }
-  touch(g, row);
+  if (column >= gr.builtin_count() && !col.holds_refs()) {
+    /* a custom column: no validation or cache reads it (as set_attr_bulk) */
+    pr.no_validate = true;
+    capture(g, row);
+  }
+  else {
+    touch(g, row);
+  }
   col.set_bytes(row, bytes.data());
   after_write();
   pr.op.u.append(uint32_t(g));

@@ -548,6 +548,55 @@ void test_pool_roots()
 
 } // namespace
 
+/* three triangles around one edge: moving an apex re-sorts them if it passes
+ * another, and writes nothing but the vertex if it doesn't, so no neighbour
+ * is marked (plan 2026-12-21-dcc-edit-validation) */
+template <geom::CoordType C> void test_move_resorts(ValidateMode mode)
+{
+  Fixture<C> fx;
+  UT_CHECK(fx.box());
+  EditorOptions eo;
+  eo.validate = mode;
+  Editor<C> ed(fx.k, &fx.j, nullptr, eo);
+  VertRef a, b, apex[3];
+  const auto vert = [&](test::I3 p, uint64_t id, VertRef *v) {
+    EXPECT_EDIT(ed, ed.make_vertex(test::pt<C>(p), test::pid(id), v), EditCode::Ok);
+  };
+  vert({100, 100, 100}, 8001, &a);
+  vert({100, 100, 110}, 8002, &b);
+  vert({110, 100, 105}, 8003, &apex[0]);
+  vert({100, 110, 105}, 8004, &apex[1]);
+  vert({90, 100, 105}, 8005, &apex[2]);
+  EdgeRef hinge;
+  EXPECT_EDIT(ed, ed.make_edge(a, b, ident::kNoId, &hinge), EditCode::Ok);
+  for (int i = 0; i < 3; i++) {
+    EXPECT_EDIT(ed, ed.make_edge(b, apex[i]), EditCode::Ok);
+    EXPECT_EDIT(ed, ed.make_edge(apex[i], a), EditCode::Ok);
+    const VertRef vs[3] = {a, b, apex[i]};
+    const uint32_t sizes[1] = {3};
+    EXPECT_EDIT(ed, ed.make_face(vs, sizes, test::pid(8010 + uint64_t(i))), EditCode::Ok);
+  }
+  UT_CHECK(fx.valid());
+  const auto cycle = [&] {
+    std::vector<uint32_t> out;
+    fx.k.for_each_radial(hinge, [&](CoedgeRef c) { out.push_back(c.i); });
+    return out;
+  };
+  const std::vector<uint32_t> c0 = cycle();
+  UT_CHECK(c0.size() == 3);
+  ed.face_bvh(); /* takes the marks */
+  EXPECT_EDIT(ed, ed.set_position(apex[0], test::pt<C>({111, 101, 105})), EditCode::Ok);
+  UT_CHECK(cycle() == c0 && fx.valid());
+  if (mode == ValidateMode::None) { /* a validation would take them */
+    UT_CHECK(ed.face_bvh_marks() == 1);
+  }
+  /* past the second one: between it and the third */
+  EXPECT_EDIT(ed, ed.set_position(apex[0], test::pt<C>({92, 108, 105})), EditCode::Ok);
+  UT_CHECK(cycle() != c0 && fx.valid());
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(cycle() == c0 && fx.valid());
+}
+
 int main()
 {
   topo::register_column_types();
@@ -566,6 +615,10 @@ int main()
   test_projected<double>();
   test_projected<geom::Lattice>();
   test_pool_roots();
+  for (const ValidateMode m : {ValidateMode::Full, ValidateMode::Local, ValidateMode::None}) {
+    test_move_resorts<double>(m);
+    test_move_resorts<geom::Lattice>(m);
+  }
   UT_CHECK(litestl::alloc::getMemorySize() == baseline);
   return ut_test_end();
 }

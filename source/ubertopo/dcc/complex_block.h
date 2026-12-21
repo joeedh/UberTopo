@@ -319,6 +319,11 @@ private:
 
   void hold()
   {
+    /* Each primitive is checked around what it touched, not over the whole
+     * complex (EditorOptions' default, a test oracle). Not OnCommit: a drag
+     * keeps its transaction open, so a bad update would show, and lose the
+     * whole drag at its end (plan 2026-12-21-dcc-edit-validation). */
+    ed.options().validate = topo::ValidateMode::Local;
     k.bind_write_guard(&guard);
     ed.set_write_guard(&guard);
     guard.lock();
@@ -543,7 +548,10 @@ coredcc::Status register_complex_type(coredcc::Runtime &rt,
   return rt.ext<coredcc::BlockTypeRegistry>().add(info, std::move(p).value()).status();
 }
 
-/** A new complex block in @p lib, taking @p k. */
+/** A new complex block in @p lib, taking @p k. @p k should be valid: edits
+ * check only around what they touch, so a fault elsewhere stays unreported.
+ * validate(k, ValidateLevel::Global) finds it. The same goes for a block read
+ * from a file, whose topology is checked on reading but whose geometry isn't. */
 template <geom::CoordType C>
 coredcc::Result<coredcc::BlockHandle>
 create_complex_block(coredcc::Library &lib, std::string_view name, topo::Complex<C> k)
@@ -556,10 +564,12 @@ create_complex_block(coredcc::Library &lib, std::string_view name, topo::Complex
   return h;
 }
 
-/** The block data behind @p h, or null when it isn't Live. */
+/** The block data behind @p h, or null when it isn't Live or isn't a
+ * complex of coordinate type C. */
 template <geom::CoordType C> ComplexBlock<C> *complex_block(const coredcc::Library &lib, coredcc::BlockHandle h)
 {
-  return static_cast<ComplexBlock<C> *>(lib.data(h));
+  const coredcc::Datablock *d = lib.get(h);
+  return d && d->type() == complex_type<C>() ? static_cast<ComplexBlock<C> *>(lib.data(h)) : nullptr;
 }
 
 } // namespace ubertopo::dcc

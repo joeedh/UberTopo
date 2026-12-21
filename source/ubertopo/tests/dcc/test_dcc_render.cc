@@ -346,6 +346,10 @@ void test_face_refs()
   const auto none = [&](double version, float number) {
     return dcc::render_face_ref(w.r.lib, w.h, version, number).key.size() == 0;
   };
+  /* another type of block has no faces */
+  UT_CHECK(cd::registerSceneTypes(w.r.rt).ok());
+  cd::Result<cd::BlockHandle> ob = cd::newObject(w.r.lib, "Ob", cd::kTrsTransform);
+  UT_CHECK(ob.ok() && dcc::render_face_ref(w.r.lib, *ob, v, 0.0f).key.size() == 0);
   UT_CHECK(none(v, -1.0f) && none(v, 1.5f) && none(v, 6.0f) && none(v, NAN) && none(v, 2e7f) && none(v + 1, 0.0f));
   /* an edit ends the numbers; its undo needn't give them back */
   UT_CHECK(w.r.run(w.r.sheet, w.h, 1).ok());

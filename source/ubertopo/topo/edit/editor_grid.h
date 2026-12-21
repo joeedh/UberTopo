@@ -39,19 +39,24 @@ public:
   void invalidate()
   {
     grid_.invalidate();
-    dirty_.clear();
+    clear_marks();
   }
   void mark(Grp g, uint32_t row)
   {
     if (grid_.valid()) {
       dirty_.push_back({uint8_t(g), row});
+      if (dirty_.size() >= squeeze_at_) { /* as EditTess: undo and redo mark, and never flush */
+        std::sort(dirty_.begin(), dirty_.end());
+        dirty_.erase(std::unique(dirty_.begin(), dirty_.end()), dirty_.end());
+        squeeze_at_ = std::max<size_t>(kSqueezeMin, 2 * dirty_.size());
+      }
     }
   }
   /** Rebuilds now if the grid is in use (barriers, stale stamps). */
   void rebuild_if_used(const Complex<C> &k, EditTess<C> &tess)
   {
     if (grid_.valid()) {
-      dirty_.clear();
+      clear_marks();
       grid_.build(k, tess.flush(k));
     }
   }
@@ -60,7 +65,7 @@ public:
   {
     const TessCache<C> &tc = tess.flush(k);
     if (!grid_.valid()) {
-      dirty_.clear();
+      clear_marks();
       grid_.build(k, tc);
       return;
     }
@@ -69,7 +74,7 @@ public:
     }
     litestl::util::Vector<uint32_t, 32> faces, wires;
     rows_to_faces(k, dirty_, faces, wires);
-    dirty_.clear();
+    clear_marks();
     for (uint32_t f : faces) {
       grid_.update_face(k, tc, f);
     }
@@ -93,9 +98,23 @@ public:
     return grid_.same_as(fresh);
   }
 
+  /** Test hook: the marks waiting for a flush. */
+  size_t marks() const
+  {
+    return dirty_.size();
+  }
+
 private:
+  static constexpr size_t kSqueezeMin = 4096;
+  void clear_marks()
+  {
+    dirty_.clear();
+    squeeze_at_ = kSqueezeMin;
+  }
+
   FaceGrid grid_;
   RowMarks dirty_;
+  size_t squeeze_at_ = kSqueezeMin;
 };
 
 } // namespace ubertopo::topo

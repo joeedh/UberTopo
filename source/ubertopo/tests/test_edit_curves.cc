@@ -540,8 +540,56 @@ template <geom::CoordType C> void test_edge_tol()
   }
 }
 
+/* the checks at a vertex use the largest tolerance of its edges, so lowering
+ * or removing one is refused if a neighbour relied on it, in every mode */
+template <geom::CoordType C> void test_edge_tol_neighbour(ValidateMode mode)
+{
+  Fixture<C> fx;
+  UT_CHECK(fx.box({0, 0, 0}, {256, 256, 256}));
+  fx.k.global.template get<".g.max_edge_tol">().set(0, 8.0);
+  EditorOptions eo;
+  eo.validate = mode;
+  Editor<C> ed(fx.k, &fx.j, nullptr, eo);
+  const double A[3] = {600, 0, 300}, B[3] = {900, 120, 340};
+  const Air<C> w = wire(ed, A, B, 6001); /* curved */
+  PoolRef arc;
+  double s = 0;
+  EXPECT_EDIT(ed, test::arc_carrier(ed, w.a, w.b, 0.3, &arc, &s), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.set_edge_curve(w.e, arc, 0, s), EditCode::Ok);
+  VertRef far;
+  EdgeRef straight;
+  /* other wires on both sides of the straight one in b's disk cycle: removing
+   * it writes only their links, so the curved one is reached by the vertex */
+  const auto spoke = [&](double x, uint64_t id) {
+    VertRef u;
+    EXPECT_EDIT(ed, ed.make_vertex(fpt<C>(x, 700, 340), test::pid(id), &u), EditCode::Ok);
+    EXPECT_EDIT(ed, ed.make_edge(w.b, u, ident::kNoId, nullptr, EmbedTarget::region(RegionRef(0))), EditCode::Ok);
+  };
+  spoke(800, 6020);
+  EXPECT_EDIT(ed, ed.make_vertex(fpt<C>(900, 700, 340), test::pid(6010), &far), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.make_edge(w.b, far, ident::kNoId, &straight, EmbedTarget::region(RegionRef(0))), EditCode::Ok);
+  spoke(1000, 6021);
+  EXPECT_EDIT(ed, ed.set_edge_tol(straight, 6), EditCode::Ok);
+  /* the curved edge's end leaves its carrier by 4, within the straight one's 6 */
+  EXPECT_EDIT(ed, ed.set_position(w.b, fpt<C>(904, 120, 340)), EditCode::Ok);
+  UT_CHECK(fx.valid());
+  const PersistentId h0 = h(fx.k);
+  EXPECT_EDIT(ed, ed.set_edge_tol(straight, 1), EditCode::Invalid);
+  UT_CHECK(first_issue(ed) == ValidateCode::CurveEndpoint);
+  EXPECT_EDIT(ed, ed.kill_edge(straight), EditCode::Invalid);
+  UT_CHECK(first_issue(ed) == ValidateCode::CurveEndpoint);
+  UT_CHECK(h(fx.k) == h0);
+  EXPECT_EDIT(ed, ed.set_edge_tol(straight, 5), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.set_edge_tol(w.e, 5), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.kill_edge(straight), EditCode::Ok);
+  UT_CHECK(fx.valid());
+}
+
 template <geom::CoordType C> void all()
 {
+  for (const ValidateMode m : {ValidateMode::Full, ValidateMode::Local, ValidateMode::OnCommit}) {
+    test_edge_tol_neighbour<C>(m);
+  }
   test_validate_direct<C>();
   test_set_and_split<C>();
   test_face_edge<C>();

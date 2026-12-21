@@ -158,7 +158,9 @@ template <geom::CoordType C> EditCode Editor<C>::commit(uint64_t *id)
     sp_.pop_back();
     return EditCode::Ok;
   }
-  if (opt_.validate == ValidateMode::OnCommit && !redoing_ && !barrier_snapshot_) {
+  /* nothing touched (custom values only): nothing to check */
+  const bool touched = std::any_of(std::begin(txn_touched_), std::end(txn_touched_), [](const auto &t) { return t.size() != 0; });
+  if (opt_.validate == ValidateMode::OnCommit && touched && !redoing_ && !barrier_snapshot_) {
     const EditCode v = validate_now(txn_touched_);
     if (v != EditCode::Ok) {
       const EditReport keep = rep_;
@@ -716,6 +718,12 @@ template <geom::CoordType C> EditCode Editor<C>::validate_now(const litestl::uti
 /* ------------------------------------------------------------------------ */
 /* writes                                                                   */
 /* ------------------------------------------------------------------------ */
+
+template <geom::CoordType C> void Editor<C>::recheck_vert(VertRef v)
+{
+  touched_[uint32_t(Grp::Verts)].append(v.i);
+  txn_touched_[uint32_t(Grp::Verts)].append(v.i);
+}
 
 template <geom::CoordType C> void Editor<C>::touch(Grp g, uint32_t row)
 {

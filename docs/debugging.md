@@ -1745,3 +1745,13 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   children with `validate_local` in a transaction and rolls back a bad split. To find the first
   bad edit, validate globally after every step and print the seed and step; reproduce a Linux
   clang failure in WSL with `cmake --preset clang-rel`.
+
+## One small edit takes seconds on a large complex
+
+- **Symptom:** through a coredcc block, setting one face's `weight` on a cylinder with 1,000 sides took 0.4 s, and
+  35 s with 10,000. Triangulating the same complex took 0.2 s.
+- **Cause:** the block's `Editor` ran with `EditorOptions`' default, `ValidateMode::Full`: the whole complex is validated
+  after every primitive. The self-intersection check of a face tests every pair of its sides, so it is quadratic.
+- **Fix / technique:** `ComplexBlock` now uses `ValidateMode::Local`. Anything that makes its own `Editor` outside a test
+  must choose a mode. To see where an edit's time goes, repeat it with `ValidateMode::None`: the difference is
+  validation. Debug builds also hash the whole complex at every commit (`verify_redo`), so time a release build.

@@ -253,7 +253,9 @@ public:
    * (coincident distinct vertices) to a valid one (plan P3b C3). */
   EditCode weld(std::span<const std::pair<VertRef, VertRef>> pairs);
   EditCode set_side_hint(FaceRef f, uint32_t side, ident::PersistentId hint);
-  /** Writes one non-Topo attribute value (raw bytes of column @p column). */
+  /** Writes one non-Topo attribute value (raw bytes of column @p column). A
+   * custom column that holds no pool refs is treated as by set_attr_bulk: not
+   * validated, and not marked for the caches, since none of them reads it. */
   EditCode set_attr(Grp g, uint32_t row, uint32_t column, std::span<const uint8_t> bytes);
   /** Writes dynamic column @p column of group @p g on many rows at once
    * (plan 2026-12-02-uv-generation P5, W17): row rows[i] gets bytes
@@ -573,6 +575,9 @@ private:
   }
   bool edge_surfaced(EdgeRef e) const;
   bool vert_surfaced(VertRef v) const;
+  /** Validation also covers @p v's edges and the faces around it: for a
+   * change there that writes no column of v (a lower edge tolerance). */
+  void recheck_vert(VertRef v);
   void touched_filter(ValidateFilter &flt, const litestl::util::Vector<uint32_t> *touched) const;
 
   /* ---- write helpers: capture first, then write (editor.cc) ---- */
@@ -644,11 +649,17 @@ private:
    * no position, loop or carrier changes, and needed by callers that re-sort
    * many edges of one face, since a projected face's cache entry costs its
    * T(f). */
-  EditCode resort_radial(EdgeRef e, std::span<const uint32_t> extra = {}, edit_detail::HalfPlanes<C> *hp = nullptr);
+  EditCode resort_radial(EdgeRef e,
+                         std::span<const uint32_t> extra = {},
+                         edit_detail::HalfPlanes<C> *hp = nullptr,
+                         bool only_changes = false);
   void radial_remove(CoedgeRef c);
   void refresh_ec(EdgeRef e);
   void link_radial(EdgeRef e, std::span<const uint32_t> order);
-  EditCode resort_face_edges(FaceRef f);
+  /* @p only_changes: a cycle whose order stays isn't written, so the faces
+   * across f's edges aren't marked for validation. Only for a caller that has
+   * marked every face whose geometry changed (set_position: the vertex) */
+  EditCode resort_face_edges(FaceRef f, bool only_changes = false);
   /** Clears the projection axis of a projected face that is now planar (C5). */
   void fix_projection(FaceRef f);
 
