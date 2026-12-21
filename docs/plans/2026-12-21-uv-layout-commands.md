@@ -125,7 +125,7 @@ transactions, stamps, hashes and the render geometry's version all stay right.
 
 ## As built (2026-12-21)
 
-- **litestl:** branch `attr-group-rename`.
+- **litestl:** `da28365`, on its `master`.
 - **Caches:** `test_edit_columns` compares the kept triangles with fresh ones after every edit, undo and redo, and
   requires that the triangles and the BVH aren't built again.
 - **Active names need coredcc's scene types.** In a host that hasn't registered them, no block has an active set, and the
