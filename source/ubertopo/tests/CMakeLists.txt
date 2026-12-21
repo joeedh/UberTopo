@@ -328,7 +328,28 @@ add_test(NAME test_daylit_road_quick COMMAND test_daylit_road --quick)
 set_tests_properties(test_daylit_road_quick PROPERTIES FIXTURES_SETUP daylit_gate LABELS long TIMEOUT 600
   ENVIRONMENT "LSAN_OPTIONS=suppressions=${PROJECT_SOURCE_DIR}/source/litestl/tests/lsan.supp")
 set_tests_properties(test_daylit_road test_tess_cache_road PROPERTIES FIXTURES_REQUIRED daylit_gate)
-# This loop must stay after the last set_tests_properties(... LABELS long) above: it reads the labels.
+# The CI test budget (plans/2026-12-20-ci-test-budget.md, docs/building.md "Test tiers"): push CI
+# gives each job 4 minutes of ctest time. "long" tests run only in the scheduled ci-full workflow.
+# "san_slow" tests are cheap in Release but too slow under a sanitizer for that budget, so the
+# sanitized push presets skip them and ci-full runs them. Chosen from CI runs 50575856655 and
+# 50390311451 (each one's slower time; 33-846 s each under a sanitizer). litestl's test_solve_*
+# are skipped by name in the sanitized push presets (their add_test is in litestl's directory).
+# APPEND, so a label never replaces "long". COST makes a fresh tree start them first.
+set(ut_san_slow
+  test_csg_repair test_uv_metrics_probe test_uv_expect_pack test_edit_bvh test_csg_attributes
+  test_csg_names_oracle test_uv_cases test_uv_expect_arap test_containers test_uv_expect_tutte_sd
+  test_csg_repair_parts test_uv_expect_tutte test_validate_heightfield test_uv_expect_abf
+  test_edit_connect_random test_csg_names test_face_interior test_uv_expect_lscm test_curves_daylight
+  test_uv_linear test_csg_output test_csg_tree test_uv_api test_edit_curves test_edit_region_hints
+  test_tess_overlay test_uv_probes test_bvh test_csg_arrangement test_segment_tri test_geom_cdt
+  test_uvlab_output test_face_skeleton test_tess_refresh test_edit_surfaces test_tess_cache
+  # CI run 50666846374: 235-282 s and 118-217 s under gcc-tsan and gcc-ubsan
+  test_occupancy_random test_csg_occupancy
+  # CI run 50675050296: 107 s and 86 s under gcc-asan, on a slow runner
+  test_treelets test_curves_heightfield)
+set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
+set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
+# This loop must stay after the last label assignment above (long or san_slow): it reads the labels.
 get_directory_property(ut_all_tests TESTS)
 foreach(t IN LISTS ut_all_tests)
   if (t MATCHES "^test_(uv|tess_overlay)" AND NOT t STREQUAL "test_uv_gate")

@@ -1,4 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
+# A compiler cache (ccache in CI, through CMAKE_<LANG>_COMPILER_LAUNCHER; docs/building.md) can't
+# cache MSVC's /Zi, which writes one shared PDB from every compile. With a launcher, Debug and
+# RelWithDebInfo embed debug info in each object (/Z7) instead. Set before project(), which reads it.
+if (CMAKE_CXX_COMPILER_LAUNCHER OR DEFINED ENV{CMAKE_CXX_COMPILER_LAUNCHER})
+  cmake_policy(SET CMP0141 NEW)
+  set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
+endif()
 project(UberTopo C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -118,3 +125,33 @@ if (UBERTOPO_COREDCC)
 endif()
 
 add_subdirectory(source/ubertopo)
+
+# The push tier's build (docs/building.md, "Test tiers"): push CI configures with
+# UT_BUILD_FULL_TIER=OFF and skips the programs only the full tier runs (every one of their
+# tests is labelled long) and the benchmarks, which no test runs. The default builds everything,
+# so a local tree can run either tier. A non-long test added to one of these programs fails push
+# CI with "Could not find executable": take the program off this list.
+option(UT_BUILD_FULL_TIER "Build the programs only the full test tier runs, and the benchmarks" ON)
+if (NOT UT_BUILD_FULL_TIER)
+  set(_ut_full_only
+    test_daylit_road test_edit_random test_road_terrain test_tess_cache_road test_topo_determinism
+    test_uv_gate ut_uvlab
+    # litestl's long suites (UT_LITESTL_TESTS)
+    test_attr_model.cc_out test_attr_pool_model.cc_out test_predicates.cc_out
+    test_solve_core_large.cc_out test_solve_ldlt_large.cc_out test_wideint.cc_out)
+  get_directory_property(_ut_test_targets DIRECTORY source/ubertopo/tests BUILDSYSTEM_TARGETS)
+  if (UT_LITESTL_TESTS)
+    get_directory_property(_ut_litestl_targets DIRECTORY source/litestl/tests BUILDSYSTEM_TARGETS)
+    list(APPEND _ut_test_targets ${_ut_litestl_targets})
+  endif()
+  foreach(t IN LISTS _ut_test_targets)
+    if (t MATCHES "^bench_")
+      list(APPEND _ut_full_only ${t})
+    endif()
+  endforeach()
+  foreach(t IN LISTS _ut_full_only)
+    if (TARGET ${t})
+      set_target_properties(${t} PROPERTIES EXCLUDE_FROM_ALL ON)
+    endif()
+  endforeach()
+endif()

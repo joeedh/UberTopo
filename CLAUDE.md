@@ -23,6 +23,21 @@ defense systems. See `docs/requirements.md`.
 * **Docs index:** maintain `docs/index.md`. Every time a doc is added, moved, renamed
   or removed under `docs/`, update the index in the same change.
 
+## Tests and CI tiers (`docs/building.md`, "Test tiers")
+
+* **Push CI runs the push tier: at most 4 minutes per job, build included.** Tests labelled `long`
+  (slow everywhere) or `san_slow` (slow under sanitizers) run only in the full tier: the
+  `ci-full.yml` workflow, four times a day on master.
+* **Before calling work done, run the full-tier tests that bear on it.** Run them locally, e.g.
+  `ctest --preset clang-rel-full -R <regex>`, or on CI with a commit whose message contains
+  `[ci full]`. building.md has a table of areas and their tests. Some take 10–20 minutes each.
+* **Check the latest scheduled `CI full` run** before trusting master. A red scheduled run is
+  nobody else's alert.
+* **Keep the push tier within budget.** If a new or grown test pushes a job's tests over their
+  share (the budget report in each job's summary warns), label it `long` or `san_slow`, giving
+  its measured time. A program whose tests are all `long` goes on `UT_BUILD_FULL_TIER`'s list
+  in the top-level `CMakeLists.txt`.
+
 ## Notes
 
 * **Adding a column is its own undo step.** The editor can't add an attribute column
