@@ -648,3 +648,11 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Cause:** `run_pipeline` hands `run_one` a precomputed `MethodOutput`, and only
   `run_method` sets `MethodOutput::ns`.
 - **Fix:** `run_pipeline` times `unwrap_auto` and sets `mo.ns` itself.
+
+## Packing at a high density uses gigabytes (2026-12-20)
+
+- **Symptom:** `pack()` at a fixed density that makes one chart far larger than a page takes memory and time that grow
+  with the density. Found by reading, in the pressure test of plan 2026-12-20-uv-commands.
+- **Cause:** a chart was rasterized at full scale, one run per texel row and triangle, before anything asked whether
+  it fits a page.
+- **Fix:** `over_page` compares the chart's box with the page first. `test_dcc_unwrap` packs at 10⁶ texels per unit.

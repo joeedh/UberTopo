@@ -174,6 +174,26 @@ public:
     record(id);
     return coredcc::Status();
   }
+  /** The same for an attribute family's column, whose name is known at run
+   * time (@p name; @p Def gives its type, default and flags). */
+  template <typename Def> coredcc::Status ensure_named_column(topo::Grp g, std::string_view name)
+  {
+    uint64_t id = 0;
+    if (topo::EditCode c = b_.ed.template ensure_column<typename Def::column_type>(g, name, Def::default_value(),
+                                                                                    Def::flags, &id);
+        c != topo::EditCode::Ok)
+    {
+      return edit_status(who_, c, b_.ed.report());
+    }
+    record(id);
+    return coredcc::Status();
+  }
+  /** Takes over a transaction committed through editor() by a function that
+   * runs its own. Call it for each, oldest first, right after they commit. */
+  void adopt(uint64_t id)
+  {
+    record(id);
+  }
 
 private:
   void record(uint64_t id)

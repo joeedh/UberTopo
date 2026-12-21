@@ -81,7 +81,7 @@ void debug_check(const UnwrapPlan &p)
 {
 #ifndef NDEBUG
   for (const float2 &v : p.coord) {
-    if (!finite_uv(v)) {
+    if (!finite_uv(v) && !is_unset_uv(v)) {
       fprintf(stderr, "ubertopo::uv::unwrap: a non-finite UV in the write set\n");
       abort();
     }
@@ -211,8 +211,12 @@ UnwrapCode plan_unwrap(const topo::Complex<C> &k, const UnwrapOptions &opt, cons
 
   UnwrapPlan &p = out.plan;
   /* coord */
+  auto unplaced = [&](uint32_t c) {
+    return opt.clear_unplaced && opt.pack.mode != PackMode::None &&
+           (c >= uint32_t(out.pack.chart_page.size()) || out.pack.chart_page[int(c)] == topo::NONE);
+  };
   for (uint32_t c = 0; c < fs.chart_count(); c++) {
-    if (bad[int(c)]) {
+    if (bad[int(c)] || unplaced(c)) {
       continue;
     }
     const ChartView v = fs.chart(c);
@@ -222,6 +226,23 @@ UnwrapCode plan_unwrap(const topo::Complex<C> &k, const UnwrapOptions &opt, cons
     }
   }
   rep.corners_written = uint32_t(p.coord_rows.size());
+  if (opt.clear_unplaced) {
+    const LayoutView view = LayoutView::of(k, opt.layout);
+    for (uint32_t f = 0; f < F; f++) {
+      if (!in_scope[int(f)] || (charted(f) && !unplaced(fs.chart_of_face[int(f)]))) {
+        continue;
+      }
+      k.for_each_loop(topo::FaceRef(f), [&](topo::LoopRef l) {
+        k.for_each_coedge(l, [&](topo::CoedgeRef co) {
+          if (!is_unset_uv(view.uv(co.i)) && !view.is_pinned(co.i)) {
+            p.coord_rows.append(co.i);
+            p.coord.append(unset_uv());
+            rep.corners_cleared++;
+          }
+        });
+      });
+    }
+  }
 
   /* chart ids and pages: the scope's faces in row order */
   p.need_chart = opt.write_chart_ids;
@@ -353,6 +374,7 @@ UnwrapCode unwrap(topo::Editor<C> &ed, const UnwrapOptions &opt, UnwrapReport &r
 {
   rep = UnwrapReport();
   util::Vector<uint64_t> barriers;
+  const auto depth0 = ed.depth();
   UT_UNWRAP_TRY {
     topo::Complex<C> &k = ed.complex();
     util::Vector<uint32_t> scope;
@@ -429,8 +451,20 @@ UnwrapCode unwrap(topo::Editor<C> &ed, const UnwrapOptions &opt, UnwrapReport &r
       return rep.code;
     }
     rep.undo_steps = rep.columns_added + (rep.txn_id != 0 ? 1 : 0);
+    rep.txns = barriers;
+    if (rep.txn_id != 0) {
+      rep.txns.append(rep.txn_id);
+    }
   }
   UT_UNWRAP_CATCH_ALL {
+    while (ed.depth() > depth0) {
+      ed.rollback();
+    }
+    if (rep.txn_id != 0) {
+      ed.undo_expect(rep.txn_id);
+    }
+    undo_barriers(ed, barriers);
+    rep = UnwrapReport();
     rep.code = UnwrapCode::Internal;
   }
   return rep.code;

@@ -13,7 +13,8 @@
  *
  * What is written (the plan's "Stages" and "The seam rule"):
  *  - coord: every corner of the final chart set gets its UV vertex's UV;
- *    corners of excluded faces and of faces outside the scope are left;
+ *    corners of excluded faces and of faces outside the scope are left
+ *    (clear_unplaced unsets the first);
  *  - chart (write_chart_ids): offset + chart index on each charted face of
  *    the scope, NONE on an excluded one; offset is 1 + the largest non-NONE
  *    id on a live face outside the scope (0 if none), so ids never collide;
@@ -50,12 +51,13 @@
  * the client's cache; UV columns aren't stamped (tess_stamps), so a cache
  * current before the write is current after it.
  *
- * Guarantees (§4.8): never throws (any exception gives Internal; an
- * exception in the middle of a bulk write can leave a partial write, and
+ * Guarantees (§4.8): never throws (any exception gives Internal; the editor
+ * path then takes back what it did, but an exception in the middle of a bulk
+ * write can leave a partial write, and
  * the editor's own abort paths, a write outside a transaction or a locked
  * write guard, aren't exceptions; built with exceptions off, as forgedcc
  * builds, nothing is caught and Internal is never returned); never writes
- * a non-finite UV; never
+ * a non-finite UV other than unset_uv() (clear_unplaced); never
  * writes the client's cache; deterministic (P1). Determinism::Relaxed is
  * accepted and behaves as Strict: no stage has a relaxed mode yet. */
 
@@ -98,6 +100,11 @@ struct UnwrapOptions {
   PackOptions pack; /* PackMode::None: no packing */
   bool write_added_seams = true;
   bool write_chart_ids = true;
+  /* Unset the UVs of the scope's faces that end without a place: the excluded
+   * ones and, when packing, those of charts pack() couldn't place. Off, an
+   * excluded face keeps its UVs and an unplaced chart gets unpacked ones.
+   * Pinned corners keep theirs, which are the pins' targets. */
+  bool clear_unplaced = false;
 
   UnwrapOptions()
   {
@@ -117,6 +124,7 @@ struct UnwrapReport {
   uint32_t charts = 0;
   uint32_t chart_offset = 0;
   uint32_t corners_written = 0, faces_written = 0;
+  uint32_t corners_cleared = 0; /* clear_unplaced: corners that had a UV */
   uint32_t seams_set = 0, seams_cleared = 0;
   uint32_t nonfinite_charts = 0; /* charts not written for a non-finite UV (0 expected) */
   bool private_cache = false;    /* the bulk path built its own TessCache */
@@ -124,6 +132,8 @@ struct UnwrapReport {
   uint32_t columns_added = 0; /* barrier transactions before the write */
   uint32_t undo_steps = 0;    /* columns_added, plus 1 for the values */
   uint64_t txn_id = 0;        /* the values' transaction */
+  /* every transaction committed, oldest first (undo_steps ids); empty unless Ok */
+  litestl::util::Vector<uint64_t> txns;
 };
 
 /** What an unwrap writes: rows and values per column. need_* says which

@@ -197,6 +197,9 @@ bool has_layout(const topo::ComplexBase &k, std::string_view name);
  * name it needs holds a column of another type, default or flags. chart and
  * page are made by ensure<"chart"> / ensure<"page"> when a solve writes them. */
 bool create_layout(topo::ComplexBase &k, std::string_view name);
+/** Whether every column of layout @p name is missing or has its role's type,
+ * default and flags, so that no ensure_column for the layout is refused. */
+bool layout_columns_ok(const topo::ComplexBase &k, std::string_view name);
 /** Removes every column of layout @p name on the coedge, edge and face
  * groups, whatever its role or type. Returns how many were removed. */
 uint32_t remove_layout(topo::ComplexBase &k, std::string_view name);

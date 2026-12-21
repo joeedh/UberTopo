@@ -119,6 +119,24 @@ void chart_mask(Ctx &cx, uint32_t c, int o, double f, double e, Mask &m, double2
                     e, m);
 }
 
+/* whether chart @p c's box at orientation @p o and scale @p f is larger than a
+ * page: then no page takes it, since its coverage is at least as wide and high
+ * as the box. Asked before rasterizing, whose cost grows with the scale */
+bool over_page(const Ctx &cx, uint32_t c, int o, double f)
+{
+  const Prep &p = cx.prep[int(c)];
+  double lx = HUGE_VAL, ly = HUGE_VAL, hx = -HUGE_VAL, hy = -HUGE_VAL;
+  for (uint32_t i = p.pt_begin; i < p.pt_end; i++) {
+    const double2 q = orient_pt(p, o, cx.pts[int(i)]);
+    lx = std::min(lx, q[0]);
+    ly = std::min(ly, q[1]);
+    hx = std::max(hx, q[0]);
+    hy = std::max(hy, q[1]);
+  }
+  const double side = double(cx.R - 2 * cx.border);
+  return !((hx - lx) * f <= side && (hy - ly) * f <= side);
+}
+
 PageBits &group_page(Ctx &cx, util::Vector<util::Vector<uint32_t>> &gp, uint32_t g, uint32_t i)
 {
   return cx.bits[int(gp[int(g)][int(i)])];
@@ -181,6 +199,9 @@ void best_on_pages(Ctx &cx, util::Vector<util::Vector<uint32_t>> &gp, uint32_t c
       }
     }
     for (int i = 0; i < n; i++) {
+      if (over_page(cx, c, list[i], f)) {
+        continue;
+      }
       Mask m;
       double2 sh;
       chart_mask(cx, c, list[i], f, cx.e_place, m, sh);
@@ -648,6 +669,10 @@ void pack(const ChartSet &cs, std::span<const float2> uv, const PackOptions &opt
   cx.border = (cx.pad + 1) / 2;
   const PageKind kind = opt.mode == PackMode::Lightmap ? PageKind::Plain : opt.pages;
   cx.cap_total = kind == PageKind::Udim ? (opt.first_page < 999 ? 999 - opt.first_page : 0) : kPackMaxPages;
+  if (opt.placement == Placement::Shape) {
+    const uint64_t page_bytes = uint64_t((cx.R + 63) / 64) * 8 * uint64_t(cx.R);
+    cx.cap_total = uint32_t(std::min<uint64_t>(cx.cap_total, std::max<uint64_t>(1, kPackMaxBitmapBytes / page_bytes)));
+  }
   /* q: the largest float2 rounding of a written UV, in texels */
   const double U = kind == PageKind::Udim ? std::max(10.0, std::ceil(double(opt.first_page + cx.cap_total) / 10.0)) : 1.0;
   int ex = 0;

@@ -625,7 +625,7 @@ struct Rig {
     }
     return s;
   }
-  /* by command: setOccupancy's and setOccupancyAt's */
+  /* by command: setOccupancy's, setOccupancyAt's and unwrap's */
   std::map<const void *, Probe> occupancy_probes;
 
   /* A scene, made on first use, and an object showing each complex that a
@@ -779,6 +779,7 @@ struct Rig {
     }
     const void *occ = c.as<dcc::ComplexSetOccupancy>();
     occ = occ ? occ : c.as<dcc::ComplexSetOccupancyAt>();
+    occ = occ ? occ : c.as<dcc::ComplexUnwrap>();
     if (occ) {
       auto it = occupancy_probes.find(occ);
       return it == occupancy_probes.end() ? nullptr : &it->second;
@@ -847,6 +848,7 @@ struct Rig {
       take(cmd.as<dcc::ComplexDrag>());
       take(cmd.as<dcc::ComplexSetOccupancy>());
       take(cmd.as<dcc::ComplexSetOccupancyAt>());
+      take(cmd.as<dcc::ComplexUnwrap>());
       for (int i = 0; i < rec.subCount(); i++) {
         visit(rec.sub(i));
       }

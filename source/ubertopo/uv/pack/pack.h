@@ -58,8 +58,9 @@
  * Groups (face_group, per face row; a chart takes its first face's): each
  * group has its own, disjoint run of pages, in ascending group order, so no
  * page or tile holds two groups. Pages per group are capped (UDIM: 999 -
- * first_page tiles in all; plain: kPackMaxPages); a chart past the cap is
- * Overflow.
+ * first_page tiles in all; plain: kPackMaxPages), and under Shape by memory
+ * (kPackMaxBitmapBytes: over 999 pages at 4096 texels, 64 at 16384); a chart
+ * past the cap is Overflow.
  *
  * Per chart (owner, 2026-12-06): a chart that can't be placed is reported
  * for that chart; nothing is re-parameterized, and only Fit's shared density
@@ -87,6 +88,7 @@ enum class DensityMode : uint8_t { Fixed, Fit };
 
 inline constexpr uint32_t kPackMaxResolution = 16384;
 inline constexpr uint32_t kPackMaxPages = 4096; /* plain pages per layout */
+inline constexpr uint64_t kPackMaxBitmapBytes = uint64_t(1) << 31; /* Shape's page bitmaps together */
 inline constexpr int kPackFitHalvings = 16;
 inline constexpr int kPackFitTrials = 8;
 inline constexpr double kPackTexturePadding = 4.0;  /* texels */

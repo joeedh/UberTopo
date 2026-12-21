@@ -263,6 +263,10 @@ bool run_point(const uvcases::CaseRun &run, uvcases::Coord coord, bool packed, b
   /* undo and redo */
   {
     UT_CHECK(r2.undo_steps >= 1);
+    UT_CHECK(uint32_t(r2.txns.size()) == r2.undo_steps && r1.txns.size() == 0);
+    for (uint32_t i = 0; i < uint32_t(r2.txns.size()); i++) {
+      UT_CHECK(i < j.undo_count() && j.txn(j.undo_count() - r2.undo_steps + i).id == r2.txns[int(i)]);
+    }
     for (uint32_t i = 0; i < r2.undo_steps; i++) {
       UT_CHECK(ed.undo() == topo::EditCode::Ok);
     }
@@ -364,6 +368,7 @@ void test_refusals()
     UT_CHECK(ed.begin("outer") == topo::EditCode::Ok);
     UT_CHECK(uv::unwrap(ed, opt, rep) == uv::UnwrapCode::EditRefused &&
              rep.edit.code == topo::EditCode::OpenTransaction);
+    UT_CHECK(rep.txns.size() == 0);
     UT_CHECK(ed.rollback() == topo::EditCode::Ok);
     UT_CHECK(topo::content_hash(k) == h0 && j.undo_count() == 0);
   }
@@ -389,6 +394,44 @@ void test_refusals()
     UT_CHECK(uv::unwrap(k, opt, rep, {}, &tc) == uv::UnwrapCode::Ok && rep.private_cache);
     UT_CHECK(!tc.current(k));
   }
+}
+
+/** clear_unplaced: a face excluded since the last unwrap, and charts packing
+ * can't place, lose their UVs; pinned corners keep theirs. */
+void test_clear_unplaced()
+{
+  topo::Complex<double> k;
+  UT_CHECK(c6_complex(k));
+  uv::UnwrapOptions opt;
+  opt.layout = "main";
+  uv::UnwrapReport rep;
+  UT_CHECK(uv::unwrap(k, opt, rep) == uv::UnwrapCode::Ok && rep.corners_cleared == 0);
+  uint32_t f0 = topo::NONE;
+  k.faces.for_each_live([&](uint32_t f) { f0 = f0 == topo::NONE ? f : f0; });
+  auto &flags = k.faces.get<".f.flags">();
+  flags.set(f0, uint8_t(flags[f0] | topo::face_flags::Aperture));
+  util::Vector<uint32_t> cs;
+  k.for_each_loop(topo::FaceRef(f0), [&](topo::LoopRef l) {
+    k.for_each_coedge(l, [&](topo::CoedgeRef c) { cs.append(c.i); });
+  });
+  auto unset = [&] {
+    uint32_t n = 0;
+    for (const uint32_t c : cs) {
+      n += uv::is_unset_uv((*uv::find<"coord">(k, "main"))[c]);
+    }
+    return n;
+  };
+  UT_CHECK(uv::unwrap(k, opt, rep) == uv::UnwrapCode::Ok && rep.corners_cleared == 0 && unset() == 0);
+  opt.clear_unplaced = true;
+  uv::ensure<"pin">(k, "main")->set(cs[0], 1);
+  UT_CHECK(uv::unwrap(k, opt, rep) == uv::UnwrapCode::Ok);
+  UT_CHECK(rep.corners_cleared == uint32_t(cs.size()) - 1 && unset() == uint32_t(cs.size()) - 1);
+  uv::ensure<"pin">(k, "main")->set(cs[0], 0);
+  /* no texel is left on a page: nothing can be placed */
+  opt.pack.resolution = 4;
+  UT_CHECK(uv::unwrap(k, opt, rep) == uv::UnwrapCode::Ok);
+  UT_CHECK(rep.pack.placed == 0 && rep.charts > 0 && rep.corners_written == 0);
+  k.coedges.for_each_live([&](uint32_t c) { UT_CHECK(uv::is_unset_uv((*uv::find<"coord">(k, "main"))[c])); });
 }
 
 void test_udim()
@@ -430,6 +473,7 @@ int main(int argc, char **argv)
   }
   test_refusals();
   test_udim();
+  test_clear_unplaced();
   Tally t;
   const uvcases::Coord coords[] = {uvcases::Coord::Double, uvcases::Coord::Float, uvcases::Coord::Lattice};
   const auto t0 = std::chrono::steady_clock::now();

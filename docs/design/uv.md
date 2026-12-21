@@ -133,6 +133,8 @@
 - Per-side charts for two-sided faces are later (P6, OI-UV-7).
 - Groups in packing take disjoint page ranges; `keep_pinned_in_place` holds in the first
   group only; overflow under a page limit uses Fit's smallest trial (W16).
+- Shape packing keeps at most 2 GiB of page bitmaps: over 999 pages at 4096 texels, 64 at 16384. Charts past that
+  are Overflow (plan 2026-12-20-uv-commands; not yet seen by the owner).
 - Slow packing of long thin strips (D5, G5: 25–100 s a `pack()` in W17; W19 measured
   121 s for G5 and 252 s for D5 on a slow day) is a follow-up only if a consumer needs it
   (W17 decision 6).

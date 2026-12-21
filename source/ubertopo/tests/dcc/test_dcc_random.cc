@@ -32,7 +32,9 @@
  *  - it succeeds exactly on the inside of the box, and the face reads the value;
  *  - a refusal changes no hash and costs no redo (set_redo isn't told of it).
  * ubertopo.complex.setOccupancyAt (plan 2026-12-20-occupancy-at-point) marks the
- * space at a point, against an oracle over the regions (mark_at). */
+ * space at a point, against an oracle over the regions (mark_at).
+ * ubertopo.complex.unwrap (plan 2026-12-20-uv-commands) unwraps into one of
+ * three layouts (unwrap): it always succeeds, and undo gives the hash before. */
 
 #include "dcc_rig.h"
 #include "spatial_check.h"
@@ -59,7 +61,7 @@ struct Suspect {
 };
 
 struct Stats {
-  int steps[26] = {};
+  int steps[27] = {};
   int undo_ok = 0, undo_fail = 0, redo_ok = 0, redo_fail = 0;
   /* ok with a notice: the preflight answered HistoryLost (datapath-undo D4) */
   int undo_lost = 0, redo_lost = 0;
@@ -70,6 +72,7 @@ struct Stats {
   int path_drags = 0, path_drags_two = 0, faults = 0, fault_rolled = 0, fault_partial = 0, fault_barriers = 0;
   int marks = 0, marks_dirty = 0, marks_refused = 0, marks_refused_dirty_redo = 0;
   int at_marks = 0, at_dirty = 0, at_refused = 0, at_refused_dirty_redo = 0, at_inside_refused = 0;
+  int unwraps = 0, unwraps_created = 0;
   int evicted = 0, clears = 0, max_blocks = 0, max_history = 0;
 };
 
@@ -226,6 +229,9 @@ struct World {
     else if (const dcc::ComplexSetOccupancyAt *p = c.as<dcc::ComplexSetOccupancyAt>()) {
       ok = expect_handles(p->handles(), p->cell(), redo);
     }
+    else if (const dcc::ComplexUnwrap *p = c.as<dcc::ComplexUnwrap>()) {
+      ok = expect_handles(p->handles(), p->cell(), redo);
+    }
     else if (AddSheet *p = c.as<AddSheet>()) {
       ok = expect_cmd(p, redo);
     }
@@ -252,8 +258,8 @@ struct World {
   void step(int i)
   {
     /* 19-23: D6's datapath set, gesture, group, drag by path, armed fault;
-     * 24, 25: a mark, a sheet */
-    static const int kWeights[] = {25, 8, 8, 5, 1, 1, 15, 12, 2, 3, 1, 2, 2, 2, 10, 2, 2, 1, 1, 8, 3, 5, 4, 2, 10, 4};
+     * 24, 25, 26: a mark, a sheet, an unwrap */
+    static const int kWeights[] = {25, 8, 8, 5, 1, 1, 15, 12, 2, 3, 1, 2, 2, 2, 10, 2, 2, 1, 1, 8, 3, 5, 4, 2, 10, 4, 4};
     int total = 0;
     for (int w : kWeights) {
       total += w;
@@ -597,6 +603,11 @@ struct World {
           UT_CHECK(r.run(r.sheet, h, take_n()).ok());
         }
         break;
+      case 26:
+        if (pick_live(&h)) {
+          unwrap(h, i);
+        }
+        break;
     }
     /* a fault that fired wrote from outside: like case 15 */
     if (g_fault_fired.n != fired0 && g_fault_fired.wrote) {
@@ -738,6 +749,36 @@ struct World {
       fprintf(stderr, "  step %d: set: %s\n", i, s.message());
     }
     st.sets++;
+  }
+
+  /* ubertopo.complex.unwrap into one of three layouts, on a small page */
+  void unwrap(cd::BlockHandle h, int i)
+  {
+    static const char *const kNames[] = {"main", "light", "UVMap.001"};
+    const char *name = kNames[rng.below(3)];
+    const bool had = uv::has_layout(r.data(h).complex(), name);
+    const cd::CommandDef *def = r.rt.ext<cd::CommandRegistry>().find(dcc::kComplexUnwrapCommand);
+    cd::PropertyBag in = def->newInputs();
+    UT_CHECK(in.set("block", block_ptr(r.lib, h)).ok());
+    UT_CHECK(in.set("layout", cd::PropValue::ofString(name)).ok());
+    UT_CHECK(in.set("charting", cd::PropValue::ofEnum(int64_t(rng.below(3)))).ok());
+    UT_CHECK(in.set("pack", cd::PropValue::ofEnum(int64_t(rng.below(3)))).ok());
+    UT_CHECK(in.set("resolution", cd::PropValue::ofInt(64)).ok());
+    UT_CHECK(in.set("padding", cd::PropValue::ofFloat(1)).ok());
+    Probe p;
+    p.probe_start(r.data(h).complex());
+    cd::Result<cd::PropertyBag> out = r.ex.run(r.ctx, *def, std::move(in));
+    UT_CHECK(out.ok());
+    if (!out.ok()) {
+      fprintf(stderr, "  step %d: unwrap: %s\n", i, out.status().message());
+      return;
+    }
+    p.post = content_hash(r.data(h).complex());
+    p.has_post = true;
+    r.occupancy_probes[r.history.head()->command().as<dcc::ComplexUnwrap>()] = p;
+    UT_CHECK(out->get("created")->asBool() == !had && uv::has_layout(r.data(h).complex(), name));
+    st.unwraps++;
+    st.unwraps_created += !had;
   }
 
   /* ubertopo.complex.setOccupancy on a random side. The box's faces have four
@@ -920,6 +961,8 @@ struct World {
 /* fault_partial over all seeds: a fault that fires part way through a group is
  * rare, 0 to 5 in a seed's steps, so one seed can miss it */
 int g_fault_partial = 0;
+/* marks_refused_dirty_redo over all seeds: 0 to a few in a seed's steps */
+int g_marks_refused_dirty_redo = 0;
 
 void run(uint64_t seed, int steps)
 {
@@ -948,11 +991,14 @@ void run(uint64_t seed, int steps)
   UT_CHECK(s.sets > 0 && s.gestures > 0 && s.gesture_cancels > 0 && s.groups_two > 0);
   printf("  marks: %d (%d on dirty regions), %d refused (%d on dirty regions with edits to redo)\n", s.marks,
          s.marks_dirty, s.marks_refused, s.marks_refused_dirty_redo);
-  UT_CHECK(s.marks > 0 && s.marks_dirty > 0 && s.marks_refused > 0 && s.marks_refused_dirty_redo > 0);
+  UT_CHECK(s.marks > 0 && s.marks_dirty > 0 && s.marks_refused > 0);
+  g_marks_refused_dirty_redo += s.marks_refused_dirty_redo;
   printf("  marks at points: %d (%d on dirty regions), %d refused (%d on dirty regions with edits to redo, %d "
          "inside)\n",
          s.at_marks, s.at_dirty, s.at_refused, s.at_refused_dirty_redo, s.at_inside_refused);
   UT_CHECK(s.at_marks > 0 && s.at_dirty > 0 && s.at_refused > 0 && s.at_refused_dirty_redo > 0);
+  printf("  unwraps: %d (%d into a new layout)\n", s.unwraps, s.unwraps_created);
+  UT_CHECK(s.unwraps > s.unwraps_created && s.unwraps_created > 0);
   UT_CHECK(s.path_drags_two > 0 && s.fault_rolled > 0 && s.fault_barriers > 0);
   g_fault_partial += s.fault_partial;
 }
@@ -966,6 +1012,7 @@ int main()
     run(seed, 10000);
   }
   UT_CHECK(g_fault_partial > 0);
+  UT_CHECK(g_marks_refused_dirty_redo > 0);
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

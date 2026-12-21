@@ -497,6 +497,9 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_tess_refresh.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_occupancy.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_occupancy_at.cc ubertopo_dcc)
+  ut_test(dcc/test_dcc_unwrap.cc ubertopo_dcc)
+  # 10 s in Release (packing at the ends of the ranges), 58 s under msvc-asan
+  set_property(TEST test_dcc_unwrap APPEND PROPERTY LABELS san_slow)
   # Compile-fail tests (plan 2026-11-30-datapath-undo D8): host code can't get a
   # mutable complex or editor from a ComplexBlock. Each snippet is an object
   # library left out of the default build; its test builds it and expects the

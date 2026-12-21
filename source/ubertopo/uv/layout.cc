@@ -1,5 +1,6 @@
 #include "ubertopo/uv/layout.h"
 
+#include <cstring>
 #include <string>
 
 namespace ubertopo::uv {
@@ -28,6 +29,24 @@ template <StrLiteral R> bool ensure_noting(topo::ComplexBase &k, std::string_vie
   const string col = UvFamily::column_name<R>(name);
   added = role_group<R>(k).find_any(std::string_view(col)) == nullptr;
   return ensure<R>(k, name) != nullptr;
+}
+
+/* as Editor::add_column compares */
+template <StrLiteral R> bool column_ok(const topo::ComplexBase &k, std::string_view name)
+{
+  using D = RoleDef<R>;
+  const string col = UvFamily::column_name<R>(name);
+  if (!role_group<R>(k).find_any(std::string_view(col))) {
+    return true;
+  }
+  const auto *c = find<R>(k, name);
+  if (!c || c->flags() != D::flags) {
+    return false;
+  }
+  typename D::column_type::value_type have{};
+  const typename D::column_type::value_type want = D::default_value();
+  c->default_bytes(reinterpret_cast<uint8_t *>(&have));
+  return std::memcmp(&have, &want, sizeof(want)) == 0;
 }
 
 template <StrLiteral R> void remove_role(topo::ComplexBase &k, std::string_view name)
@@ -85,6 +104,12 @@ bool create_layout(topo::ComplexBase &k, std::string_view name)
     remove_role<"seam">(k, name);
   }
   return false;
+}
+
+bool layout_columns_ok(const topo::ComplexBase &k, std::string_view name)
+{
+  return column_ok<"coord">(k, name) && column_ok<"seam">(k, name) && column_ok<"pin">(k, name) &&
+         column_ok<"chart">(k, name) && column_ok<"page">(k, name);
 }
 
 uint32_t remove_layout(topo::ComplexBase &k, std::string_view name)
