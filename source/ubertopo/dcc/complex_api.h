@@ -25,6 +25,7 @@
 #include "ubertopo/dcc/complex_drag.h"
 #include "ubertopo/dcc/complex_object.h"
 #include "ubertopo/dcc/complex_occupancy.h"
+#include "ubertopo/dcc/complex_occupancy_at.h"
 #include "ubertopo/dcc/complex_spatial.h"
 #include "ubertopo/dcc/edit_command.h"
 
@@ -49,46 +50,7 @@ inline constexpr const char *kComplexSetCommand = "ubertopo.complex.set";
 /** The face column the datapath exposes; made before the editor runs. */
 inline constexpr const char *kFaceWeightColumn = "weight";
 
-/* ---- keys ---- */
-
-/** A persistent ID as its key: 32 lowercase hex digits, hi word first. */
-inline std::string id_key(ident::PersistentId id)
-{
-  static const char *digits = "0123456789abcdef";
-  std::string s(32, '0');
-  for (int i = 0; i < 16; i++) {
-    s[15 - i] = digits[(id.hi >> (4 * i)) & 15];
-    s[31 - i] = digits[(id.lo >> (4 * i)) & 15];
-  }
-  return s;
-}
-
-/** Parses a key spelled exactly as id_key spells it; false for any other
- * spelling (uppercase, a 0x prefix, fewer or more digits). */
-inline bool parse_id_key(std::string_view s, ident::PersistentId *out)
-{
-  if (s.size() != 32) {
-    return false;
-  }
-  ident::PersistentId id;
-  for (int i = 0; i < 32; i++) {
-    const char c = s[size_t(i)];
-    uint64_t d;
-    if (c >= '0' && c <= '9') {
-      d = uint64_t(c - '0');
-    }
-    else if (c >= 'a' && c <= 'f') {
-      d = uint64_t(c - 'a' + 10);
-    }
-    else {
-      return false;
-    }
-    uint64_t &w = i < 16 ? id.hi : id.lo;
-    w = (w << 4) | d;
-  }
-  *out = id;
-  return true;
-}
+/* ---- keys: id_key and parse_id_key are in complex_block.h ---- */
 
 namespace datapath_detail {
 
@@ -475,6 +437,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(register_complex_object<C>(rt));
   CDCC_TRY(register_complex_drag(rt));
   CDCC_TRY(register_complex_occupancy(rt));
+  CDCC_TRY(register_complex_occupancy_at(rt));
   return register_complex_type<C>(rt, coredcc::StructId::of(kComplexStruct), complex_set_undo);
 }
 

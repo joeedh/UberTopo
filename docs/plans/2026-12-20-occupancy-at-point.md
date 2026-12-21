@@ -1,6 +1,6 @@
 # Marking a space by a point in it
 
-Status: **v2** (2026-12-20), after a pressure test (see "Pressure test"). The owner chose (a) for solids
+Status: **v2** (2026-12-20), after a pressure test (see "Pressure test"), built the same day (see "As built"). The owner chose (a) for solids
 that cross on 2026-12-20: "Go with (a)."
 
 - **Builds on** the [occupancy command](2026-12-20-occupancy-command.md) and
@@ -207,3 +207,48 @@ the transform's rounding with throwaway scripts. It changed no file.
 - `eps` and the separating-axis margins are written exactly.
 - The description notes objects not made by `newObject`, mirroring and curved faces.
 - The rig work is budgeted.
+
+## As built
+
+Built 2026-12-20 on UberTopo `0993fae` with coredcc `d4f718a` (the pin then).
+
+**Where:**
+- `dcc/complex_occupancy_at.h`: the command. Registered by `register_complex` (`complex_api.h`).
+- `dcc/complex_occupancy.h`: the column check, the rebuild error and the steps after the side is known
+  (`occupancy_detail::apply_occupancy`) are shared by both commands now.
+- `topo/query/near.cc`, declared in `face_query.h`: `FaceQuery::any_within` and `NearStatus`.
+- `dcc/complex_block.h`: `id_key` and `parse_id_key` moved here from `complex_api.h`, beside
+  `kFaceStruct`, so the new header can name a face.
+- Tests: `tests/test_near.cc`, `tests/dcc/test_dcc_occupancy_at.cc`; the rig gained an object per
+  complex, made on first use (`Rig::object_for`, `run_occupancy_at`), and `test_dcc_random` marks
+  by points half the times it marks.
+
+**Differences from v2:**
+- **The output face** is the first hit of `ordered_hits` from the point to the exit point beyond the
+  tree's box, with `start` the located region. A result that isn't `Ok`, or whose first hit doesn't
+  come from that region, is refused as claimed by several spaces.
+- **Not finite:** coredcc refuses NaN in a vec3 input when it is set, so the command never sees it.
+  Infinity reaches the command and is refused there, and so is a world point that overflows on the
+  way into the complex.
+- **The test's coverage check of partial faults** counts over all four seeds now. Such a fault is
+  rare (0 to 5 in a seed's 10,000 steps), and the new operation moved seed 2's random stream to 0.
+
+**Checks run** (clang-cl Release, `build/rel` in a sibling worktree):
+- All 137 push-tier tests pass (`ctest -LE long`; `test_blend_mesh` skipped for want of data);
+  `test_dcc_random` (full tier) passes all four seeds: 202 marks by point, 50 of them on dirty
+  regions, and 1,211 refusals, 17 of them on dirty regions with edits to redo. No point that the
+  oracle put inside one region, off every face, was refused for anything but nearness.
+- `test_near`: a random city, random tetrahedra (every slant) and grid points, for the three
+  coordinate types, against the Euclidean distance to every triangle.
+- **Rules broken on purpose: 22, of which 18 are caught.** The four that aren't:
+  - `Inconsistent` passed on: still refused, with the same message. The region is then NONE, and
+    `ordered_hits` answers `WrongStart`.
+  - The block's tree not checked for currency over the scratch copy: it always is, because a rebuild
+    writes no column the tree's stamps read. A test pins that, and the fallback build stays for the
+    day it doesn't hold.
+  - The separating-axis margins removed, or made a fraction of eps: they cover rounding, which
+    no test here reaches. They stand on the bound in near.cc's comment, not on a test.
+
+**Not run:** gcc and clang on Linux, and the sanitizer builds. The new tests take under a second in
+Release, so they stay in the push tier.
+

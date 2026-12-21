@@ -44,6 +44,68 @@ template <geom::CoordType C> topo::Occupancy side_occupancy(const topo::Complex<
   return k.regions_dirty ? topo::Occupancy::Unknown : topo::occupancy(k, k.region(topo::FaceRef(face), side));
 }
 
+namespace occupancy_detail {
+
+/** A Status with the command's name in front, as EditCommand::error. */
+inline coredcc::Status error(const char *who, coredcc::StatusCode code, const char *msg)
+{
+  return coredcc::Status::error(code, (std::string(who) + ": " + msg).c_str());
+}
+
+/** Refuses a column of the name that isn't the one occupancy.h declares. */
+inline coredcc::Status check_column(const char *who, const topo::Complex<double> &k)
+{
+  using Def = topo::RegionOccupancy;
+  const litestl::attr::ColumnBase *any = k.regions.group().find_any(Def::name);
+  if (!any) {
+    return coredcc::Status();
+  }
+  const auto *c = topo::occupancy_column(k);
+  uint8_t def = 0;
+  if (c) {
+    c->default_bytes(&def);
+  }
+  if (c && c->flags() == Def::flags && def == Def::default_value()) {
+    return coredcc::Status();
+  }
+  return error(who, coredcc::StatusCode::FailedPrecondition,
+               "the complex has a region column 'medium.occupancy' of another kind");
+}
+
+inline coredcc::Status regions_error(const char *who, const topo::RegionReport &rr)
+{
+  std::string why = "the complex's regions are out of date and can't be rebuilt";
+  for (const topo::RegionIssue &i : rr.issues) {
+    if (topo::region_code_is_error(i.code)) {
+      why += std::string(" (") + topo::region_code_name(i.code) + ")";
+      break;
+    }
+  }
+  return error(who, coredcc::StatusCode::FailedPrecondition, why.c_str());
+}
+
+/** Steps the two commands share once the side is known and every refusal is
+ * behind them: rebuild dirty regions, stop if the value is there, add the
+ * column, set the value. */
+inline coredcc::Status apply_occupancy(EditSession<double> &s, topo::FaceRef f, uint32_t side, topo::Occupancy value)
+{
+  const topo::Complex<double> &k = s.complex();
+  if (k.regions_dirty) {
+    CDCC_TRY(s.rebuild_regions());
+  }
+  const topo::RegionRef r = k.region(f, side);
+  if (topo::occupancy(k, r) == value) {
+    return coredcc::Status();
+  }
+  CDCC_TRY(s.ensure_column<topo::RegionOccupancy>(topo::Grp::Regions));
+  return s.txn("set occupancy", [&](topo::Editor<double> &ed) {
+    const std::pair<topo::RegionRef, topo::Occupancy> v[] = {{r, value}};
+    return topo::set_occupancy<double>(ed, v);
+  });
+}
+
+} // namespace occupancy_detail
+
 struct ComplexSetOccupancy : EditCommand<double, ComplexSetOccupancy> {
   using Base = EditCommand<double, ComplexSetOccupancy>;
   static constexpr const char *kLabel = "ubertopo.complex.setOccupancy";
@@ -67,7 +129,7 @@ struct ComplexSetOccupancy : EditCommand<double, ComplexSetOccupancy> {
   {
     CDCC_TRY(Base::canRun(ctx)); /* so the target is a live complex */
     CDCC_TRY(face_row(ctx).status());
-    return check_column(complex_block<double>(*ctx.library(), *target(ctx))->complex());
+    return occupancy_detail::check_column(kLabel, complex_block<double>(*ctx.library(), *target(ctx))->complex());
   }
 
   coredcc::Status edit(EditSession<double> &s, coredcc::Context &ctx)
@@ -88,21 +150,11 @@ struct ComplexSetOccupancy : EditCommand<double, ComplexSetOccupancy> {
       topo::Complex<double> scratch(k);
       topo::RegionReport rr;
       if (!topo::build_regions(scratch, rr)) {
-        return regions_error(rr);
+        return occupancy_detail::regions_error(kLabel, rr);
       }
       CDCC_TRY(check_region(scratch.region(f, side), side));
-      CDCC_TRY(s.rebuild_regions());
     }
-
-    const topo::RegionRef r = k.region(f, side);
-    if (topo::occupancy(k, r) == value) {
-      return coredcc::Status();
-    }
-    CDCC_TRY(s.ensure_column<topo::RegionOccupancy>(topo::Grp::Regions));
-    return s.txn("set occupancy", [&](topo::Editor<double> &ed) {
-      const std::pair<topo::RegionRef, topo::Occupancy> v[] = {{r, value}};
-      return topo::set_occupancy<double>(ed, v);
-    });
+    return occupancy_detail::apply_occupancy(s, f, side, value);
   }
 
   static coredcc::lbt::Struct<ComplexSetOccupancy> *defineBindings()
@@ -144,26 +196,6 @@ private:
     return l.row;
   }
 
-  /** Refuses a column of the name that isn't the one occupancy.h declares. */
-  coredcc::Status check_column(const topo::Complex<double> &k) const
-  {
-    using Def = topo::RegionOccupancy;
-    const litestl::attr::ColumnBase *any = k.regions.group().find_any(Def::name);
-    if (!any) {
-      return coredcc::Status();
-    }
-    const auto *c = topo::occupancy_column(k);
-    uint8_t def = 0;
-    if (c) {
-      c->default_bytes(&def);
-    }
-    if (c && c->flags() == Def::flags && def == Def::default_value()) {
-      return coredcc::Status();
-    }
-    return error(coredcc::StatusCode::FailedPrecondition,
-                 "the complex has a region column 'medium.occupancy' of another kind");
-  }
-
   coredcc::Status check_region(topo::RegionRef r, uint32_t side) const
   {
     if (r.i != 0) {
@@ -172,18 +204,6 @@ private:
     return error(coredcc::StatusCode::InvalidArgument,
                  side == 0 ? "the space in front of this face is the outside, which is always empty" :
                              "the space behind this face is the outside, which is always empty");
-  }
-
-  coredcc::Status regions_error(const topo::RegionReport &rr) const
-  {
-    std::string why = "the complex's regions are out of date and can't be rebuilt";
-    for (const topo::RegionIssue &i : rr.issues) {
-      if (topo::region_code_is_error(i.code)) {
-        why += std::string(" (") + topo::region_code_name(i.code) + ")";
-        break;
-      }
-    }
-    return error(coredcc::StatusCode::FailedPrecondition, why.c_str());
   }
 };
 

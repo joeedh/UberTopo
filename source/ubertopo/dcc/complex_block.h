@@ -175,6 +175,47 @@ template <geom::CoordType C> struct SpatialCache {
 /** The datapath struct of a face (complex_api.h registers it). */
 inline constexpr const char *kFaceStruct = "ubertopo.Face";
 
+/* ---- keys ---- */
+
+/** A persistent ID as its key: 32 lowercase hex digits, hi word first. */
+inline std::string id_key(ident::PersistentId id)
+{
+  static const char *digits = "0123456789abcdef";
+  std::string s(32, '0');
+  for (int i = 0; i < 16; i++) {
+    s[15 - i] = digits[(id.hi >> (4 * i)) & 15];
+    s[31 - i] = digits[(id.lo >> (4 * i)) & 15];
+  }
+  return s;
+}
+
+/** Parses a key spelled exactly as id_key spells it; false for any other
+ * spelling (uppercase, a 0x prefix, fewer or more digits). */
+inline bool parse_id_key(std::string_view s, ident::PersistentId *out)
+{
+  if (s.size() != 32) {
+    return false;
+  }
+  ident::PersistentId id;
+  for (int i = 0; i < 32; i++) {
+    const char c = s[size_t(i)];
+    uint64_t d;
+    if (c >= '0' && c <= '9') {
+      d = uint64_t(c - '0');
+    }
+    else if (c >= 'a' && c <= 'f') {
+      d = uint64_t(c - 'a' + 10);
+    }
+    else {
+      return false;
+    }
+    uint64_t &w = i < 16 ? id.hi : id.lo;
+    w = (w << 4) | d;
+  }
+  *out = id;
+  return true;
+}
+
 /** A datapath collection item: an element of a held complex, by persistent ID
  * (plan 2026-11-30-datapath-undo §3.3.1). The block keeps one per element the
  * datapath has reached (ComplexBlock::item), so a PointerRef to it stays valid

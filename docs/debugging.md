@@ -1707,3 +1707,23 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - **Symptom:** "number of sections exceeded object file format limit" for `test_dcc_spatial.cc`,
   with `cl` and `/fsanitize=address` only.
 - **Fix / technique:** `/bigobj` on that target (`tests/CMakeLists.txt`).
+
+## A randomized test's coverage check fails after an unrelated operation is added
+
+- **Symptom:** `test_dcc_random` failed one coverage check ("fault_partial > 0") for seed 2 after
+  `setOccupancyAt` was added as one more kind of step. Every correctness check passed.
+- **Cause:** a new operation draws from the same random stream, so every later step of a seed
+  changes. A per-seed count of a rare event (0 to 5 partial faults in 10,000 steps) can then be 0.
+- **Fix / technique:** count rare events over all seeds, not per seed. When only a coverage check
+  fails after a change to the mix of steps, compare the counts printed for each seed before
+  suspecting the code.
+
+## A vec3 input of NaN never reaches a command
+
+- **Symptom:** a test that a command refuses a NaN point passed through the command's success
+  path: the run used the point set before.
+- **Cause:** coredcc's `PropertyBag::set` refuses NaN in a vec3 and keeps the old value; it lets
+  infinity through.
+- **Fix / technique:** check `set`'s status in tests. Refuse what isn't finite in the command anyway,
+  for infinity and for values that overflow on their way through a transform.
+

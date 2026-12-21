@@ -13,6 +13,10 @@
 #include "coredcc/command/block_commands.h"
 #include "coredcc/command/executor.h"
 #include "coredcc/command/library_commands.h"
+#include "coredcc/scene/scene.h"
+#include "coredcc/scene/object.h"
+#include "coredcc/scene/commands.h"
+#include "coredcc/scene/builtins.h"
 
 #include "../support/edit_fixture.h"
 #include "../ut_test.h"
@@ -621,7 +625,68 @@ struct Rig {
     }
     return s;
   }
-  std::map<const dcc::ComplexSetOccupancy *, Probe> occupancy_probes;
+  /* by command: setOccupancy's and setOccupancyAt's */
+  std::map<const void *, Probe> occupancy_probes;
+
+  /* A scene, made on first use, and an object showing each complex that a
+   * point names (setOccupancyAt). Not commands: no history. */
+  cd::BlockHandle scene;
+  std::map<cd::BlockId, cd::BlockHandle> objects;
+  cd::BlockHandle object_for(cd::BlockHandle h)
+  {
+    if (!scene) {
+      UT_CHECK(cd::registerSceneTypes(rt).ok());
+      cd::Result<cd::BlockHandle> s = cd::newScene(lib, "Scene");
+      UT_CHECK(s.ok());
+      scene = *s;
+      ctx.setScene(scene);
+    }
+    const cd::BlockId id = lib.get(h)->id();
+    auto it = objects.find(id);
+    if (it != objects.end() && lib.get(it->second)) {
+      return it->second;
+    }
+    cd::Result<cd::BlockHandle> o = cd::newObject(lib, "Ob", cd::kTrsTransform);
+    UT_CHECK(o.ok());
+    rt.ext<cd::ChangeBus>().notify(cd::OwnerKey::ofBlock(lib.get(*o)->id()));
+    auto &obj = *static_cast<cd::Object *>(lib.get(*o)->clientData());
+    UT_CHECK(lib.writeRef(obj.data.cell(), id).ok());
+    lib.setFlag(*o, cd::BlockFlags::FakeUser, true);
+    objects[id] = *o;
+    return *o;
+  }
+  /* ubertopo.complex.setOccupancyAt at @p world through @p h's object; its
+   * outputs in @p face and @p side when it succeeds, its hashes kept as
+   * run_occupancy keeps them */
+  cd::Status run_occupancy_at(cd::BlockHandle h, const litestl::math::double3 &world, topo::Occupancy v,
+                              ident::PersistentId *face = nullptr, int *side = nullptr)
+  {
+    const cd::BlockHandle ob = object_for(h);
+    const cd::CommandDef *def = rt.ext<cd::CommandRegistry>().find(dcc::kComplexSetOccupancyAtCommand);
+    cd::PropertyBag in = def->newInputs();
+    UT_CHECK(in.set("object", cd::detail::pointerTo(lib, ob)).ok());
+    UT_CHECK(in.set("point", cd::PropValue::ofVec3(world[0], world[1], world[2])).ok());
+    UT_CHECK(in.set("value", cd::PropValue::ofEnum(int64_t(v))).ok());
+    Probe p;
+    p.probe_start(data(h).complex());
+    cd::Result<cd::PropertyBag> out = ex.run(ctx, *def, std::move(in));
+    if (out.ok()) {
+      p.post = content_hash(data(h).complex());
+      p.has_post = true;
+      const auto *c = history.head() ? history.head()->command().as<dcc::ComplexSetOccupancyAt>() : nullptr;
+      UT_CHECK(c != nullptr);
+      occupancy_probes[c] = p;
+      const cd::StableRef *ref = out->get("face")->tryPointer();
+      UT_CHECK(ref && ref->key.size() == 2);
+      if (face && ref && ref->key.size() == 2) {
+        UT_CHECK(dcc::parse_id_key(std::string_view(ref->key[1].text.c_str()), face));
+      }
+      if (side) {
+        *side = int(out->get("side")->asEnum());
+      }
+    }
+    return out.status();
+  }
   cd::Status run_move(int64_t by, int64_t mem = 0)
   {
     cd::PropertyBag in = move->newInputs();
@@ -712,8 +777,10 @@ struct Rig {
     if (AddSheet *p = c.as<AddSheet>()) {
       return p;
     }
-    if (const auto *p = c.as<dcc::ComplexSetOccupancy>()) {
-      auto it = occupancy_probes.find(p);
+    const void *occ = c.as<dcc::ComplexSetOccupancy>();
+    occ = occ ? occ : c.as<dcc::ComplexSetOccupancyAt>();
+    if (occ) {
+      auto it = occupancy_probes.find(occ);
       return it == occupancy_probes.end() ? nullptr : &it->second;
     }
     return nullptr;
@@ -779,6 +846,7 @@ struct Rig {
       take(cmd.as<dcc::ComplexSet>());
       take(cmd.as<dcc::ComplexDrag>());
       take(cmd.as<dcc::ComplexSetOccupancy>());
+      take(cmd.as<dcc::ComplexSetOccupancyAt>());
       for (int i = 0; i < rec.subCount(); i++) {
         visit(rec.sub(i));
       }

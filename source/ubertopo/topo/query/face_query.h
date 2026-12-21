@@ -18,6 +18,7 @@
  *    order along it, each with the regions before and after it, which chain.
  *    hits, first_blocking, spans and any_blocking build on them, with an
  *    action per face side (Pass or Block).
+ *  - any_within(p, eps): does a face come within eps of p (by cube).
  *  - offset_to_side(f, s, p, ...): a point on face f moved off it to side s,
  *    for segments that start or end on a face.
  *  - batches (§4.11): locate, any_blocking, first_blocking and spans over
@@ -80,6 +81,16 @@ struct Located {
 };
 
 const char *locate_status_name(LocateStatus s);
+
+enum class NearStatus : uint8_t {
+  Clear,      /* no face within eps */
+  Near,       /* a triangle of T(f) within eps, or perhaps just beyond it */
+  Incomplete, /* a face without T(f) may be within eps */
+  Stale,      /* the tree isn't current */
+  OutOfRange, /* p or eps isn't finite, or eps is negative */
+};
+
+const char *near_status_name(NearStatus s);
 
 /** What a segment does at a face side it meets. Pass still changes the region
  * (apertures, virtual faces). */
@@ -231,6 +242,13 @@ public:
 
   /** The region holding @p p. */
   Located locate(const Point &p) const;
+
+  /** Whether a face comes within @p eps of @p p: a triangle of T(f) meets the
+   * closed cube of half-width @p eps about it (plan
+   * 2026-12-20-occupancy-at-point, "Near a face"). Errs toward Near: each
+   * separating-axis test needs a margin that bounds its rounding. A face
+   * without T(f) whose box meets the cube gives Incomplete. */
+  NearStatus any_within(const Point &p, double eps) const;
 
   /** The crossings of [p, q) in order along it (plan §4.8), into @p out:
    *  - by t, then (face ID, side, triangle). A group of neighbours whose order breaks

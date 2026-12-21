@@ -244,6 +244,12 @@ a medium, an optional region column, `medium.occupancy`, says whether a region i
   `ubertopo.complex.setOccupancy` marks the space on one side of a face, as one undo step.
   A face's read-only `occupancyFront` and `occupancyBack` read it. Both are `UNKNOWN` while
   regions are dirty, for the outside too.
+- **By a point** (`dcc/complex_occupancy_at.h`; plan
+  [2026-12-20-occupancy-at-point](../../plans/2026-12-20-occupancy-at-point.md)),
+  `ubertopo.complex.setOccupancyAt` marks the space holding a world point, through an object
+  showing the complex. It refuses the outside, a point on or within a rounding distance of a face
+  (`FaceQuery::any_within`), and one that several spaces claim. It returns a face of the space and
+  its side. Where solids cross and a shell is nested wrongly it trusts the regions.
 - **A rebuild keeps a value only if every older face side of the region agrees on it.** New
   faces don't vote, and a side that was outside votes `Unknown`. So a cut or extended solid
   stays `Solid`, and a solid merged with a room becomes `Unknown`.

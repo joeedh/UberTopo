@@ -57,6 +57,7 @@ add_library(ubertopo_topo STATIC
   topo/query/batch.cc
   topo/query/hits.cc
   topo/query/locate.cc
+  topo/query/near.cc
   topo/validate_grid.cc
   topo/validate_local.cc
   topo/compact.cc

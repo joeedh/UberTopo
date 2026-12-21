@@ -30,11 +30,14 @@
  * ubertopo.complex.setOccupancy (plan 2026-12-20-occupancy-command) marks a side of
  * a random face, with regions that sheets and edits leave dirty:
  *  - it succeeds exactly on the inside of the box, and the face reads the value;
- *  - a refusal changes no hash and costs no redo (set_redo isn't told of it). */
+ *  - a refusal changes no hash and costs no redo (set_redo isn't told of it).
+ * ubertopo.complex.setOccupancyAt (plan 2026-12-20-occupancy-at-point) marks the
+ * space at a point, against an oracle over the regions (mark_at). */
 
 #include "dcc_rig.h"
 #include "spatial_check.h"
 
+#include "../support/locate_oracle.h"
 #include "../support/splitmix64.h"
 
 #include <cstdio>
@@ -46,6 +49,7 @@
 namespace {
 
 using Cell = dcc::JournalCell<C>;
+using d3 = litestl::math::double3;
 
 /* What may make a block's history disagree with coredcc's, until the
  * journal next clears. */
@@ -65,6 +69,7 @@ struct Stats {
   int sets = 0, gestures = 0, gesture_cancels = 0, groups = 0, groups_two = 0;
   int path_drags = 0, path_drags_two = 0, faults = 0, fault_rolled = 0, fault_partial = 0, fault_barriers = 0;
   int marks = 0, marks_dirty = 0, marks_refused = 0, marks_refused_dirty_redo = 0;
+  int at_marks = 0, at_dirty = 0, at_refused = 0, at_refused_dirty_redo = 0, at_inside_refused = 0;
   int evicted = 0, clears = 0, max_blocks = 0, max_history = 0;
 };
 
@@ -216,6 +221,9 @@ struct World {
       ok = expect_handles(p->handles(), p->cell(), redo);
     }
     else if (const dcc::ComplexSetOccupancy *p = c.as<dcc::ComplexSetOccupancy>()) {
+      ok = expect_handles(p->handles(), p->cell(), redo);
+    }
+    else if (const dcc::ComplexSetOccupancyAt *p = c.as<dcc::ComplexSetOccupancyAt>()) {
       ok = expect_handles(p->handles(), p->cell(), redo);
     }
     else if (AddSheet *p = c.as<AddSheet>()) {
@@ -576,7 +584,12 @@ struct World {
         break;
       case 24:
         if (pick_live(&h)) {
-          mark(h, i);
+          if (rng.below(2) == 0) {
+            mark(h, i);
+          }
+          else {
+            mark_at(h, i);
+          }
         }
         break;
       case 25: /* dirties the regions */
@@ -764,6 +777,80 @@ struct World {
     }
   }
 
+  /* ubertopo.complex.setOccupancyAt at a random point of the box's
+   * neighbourhood: on half-integer grid points mostly, on integer ones (often on
+   * faces) sometimes. The object's transform is the identity. Checked against
+   * the oracle over the regions (rebuilt on a copy when dirty):
+   *  - a success marks the region the oracle finds, through the output face
+   *    side, and nothing claims the point twice;
+   *  - the outside, a face and a point two regions claim are refused;
+   *  - a refusal changes no hash and costs no redo. */
+  void mark_at(cd::BlockHandle h, int i)
+  {
+    const Complex<C> &k = r.data(h).complex();
+    const double u = test::unit<C>();
+    d3 g;
+    for (int j = 0; j < 3; j++) {
+      g[j] = double(int64_t(rng.below(7)) - 1) + (rng.below(4) == 0 ? 0.0 : 0.5);
+    }
+    const d3 world(g[0] * u, g[1] * u, g[2] * u);
+    const topo::Occupancy v = topo::Occupancy(rng.below(3));
+    const bool dirty = k.regions_dirty;
+    const ident::PersistentId before = content_hash(k);
+    /* the oracle, on clean regions */
+    Complex<C> copy(k);
+    bool built = true;
+    if (copy.regions_dirty) {
+      RegionReport rr;
+      built = build_regions(copy, rr);
+    }
+    uint32_t want = NONE;
+    bool touching = false;
+    if (built) {
+      const test::Oracle<C> o(copy);
+      const geom::Point<C> p(world[0], world[1], world[2]);
+      touching = !o.touching(p).empty();
+      want = touching ? NONE : o.region(p);
+    }
+    const ident::PersistentId want_id = want == NONE ? ident::kNoId : copy.regions.template get<".id">()[want];
+    ident::PersistentId face{};
+    int side = -1;
+    const cd::Status s = r.run_occupancy_at(h, world, v, &face, &side);
+    const bool may = built && !touching && want != NONE && want != 0;
+    UT_CHECK(!s.ok() || may);
+    if (s.ok() && !may) {
+      fprintf(stderr, "  step %d: mark at (%g, %g, %g): ok, the oracle says %u\n", i, g[0], g[1], g[2], want);
+    }
+    if (s.ok()) {
+      const topo::IdLookup l = r.data(h).editor().find_id(Grp::Faces, face);
+      UT_CHECK(l.count == 1 && (side == 0 || side == 1));
+      if (l.count == 1) {
+        const RegionRef rg = r.data(h).complex().region(FaceRef(l.row), uint32_t(side));
+        UT_CHECK(r.data(h).complex().regions.template get<".id">()[rg.i] == want_id);
+        auto c = ctx_for(h);
+        const cd::Result<cd::PropValue> got = cd::getValue(
+            *c, "faces[\"" + dcc::id_key(face) + "\"]." + (side == 0 ? "occupancyFront" : "occupancyBack"));
+        UT_CHECK(got.ok() && got->asEnum() == int64_t(v));
+      }
+      st.at_marks++;
+      st.at_dirty += dirty;
+    }
+    else {
+      UT_CHECK(content_hash(k) == before && k.regions_dirty == dirty);
+      st.at_refused++;
+      st.at_refused_dirty_redo += dirty && r.history.canRedo() && r.journal(h).redo_count() > 0;
+      /* inside one region, off every face: only nearness may refuse it */
+      if (may) {
+        st.at_inside_refused++;
+        const bool near = std::string(s.message()).find("too near a face") != std::string::npos;
+        UT_CHECK(near);
+        if (!near) {
+          fprintf(stderr, "  step %d: mark at (%g, %g, %g): %s\n", i, g[0], g[1], g[2], s.message());
+        }
+      }
+    }
+  }
+
   /* ubertopo.complex.drag: 1-4 ticks writing one or two paths; commit,
    * cancel, or an undo (which cancels) */
   void drag_by_path(cd::BlockHandle h, int i)
@@ -830,6 +917,10 @@ struct World {
   }
 };
 
+/* fault_partial over all seeds: a fault that fires part way through a group is
+ * rare, 0 to 5 in a seed's steps, so one seed can miss it */
+int g_fault_partial = 0;
+
 void run(uint64_t seed, int steps)
 {
   World w(seed);
@@ -858,7 +949,12 @@ void run(uint64_t seed, int steps)
   printf("  marks: %d (%d on dirty regions), %d refused (%d on dirty regions with edits to redo)\n", s.marks,
          s.marks_dirty, s.marks_refused, s.marks_refused_dirty_redo);
   UT_CHECK(s.marks > 0 && s.marks_dirty > 0 && s.marks_refused > 0 && s.marks_refused_dirty_redo > 0);
-  UT_CHECK(s.path_drags_two > 0 && s.fault_rolled > 0 && s.fault_barriers > 0 && s.fault_partial > 0);
+  printf("  marks at points: %d (%d on dirty regions), %d refused (%d on dirty regions with edits to redo, %d "
+         "inside)\n",
+         s.at_marks, s.at_dirty, s.at_refused, s.at_refused_dirty_redo, s.at_inside_refused);
+  UT_CHECK(s.at_marks > 0 && s.at_dirty > 0 && s.at_refused > 0 && s.at_refused_dirty_redo > 0);
+  UT_CHECK(s.path_drags_two > 0 && s.fault_rolled > 0 && s.fault_barriers > 0);
+  g_fault_partial += s.fault_partial;
 }
 
 } // namespace
@@ -869,6 +965,7 @@ int main()
   for (uint64_t seed : {1, 2, 3, 4}) {
     run(seed, 10000);
   }
+  UT_CHECK(g_fault_partial > 0);
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }
