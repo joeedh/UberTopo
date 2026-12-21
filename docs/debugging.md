@@ -1727,3 +1727,21 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - **Fix / technique:** check `set`'s status in tests. Refuse what isn't finite in the command anyway,
   for infinity and for values that overflow on their way through a transform.
 
+
+## A random test fails on clang only, with RadialOrder after a split
+
+- **Symptom:** `test_occupancy_random` failed validation (`RadialOrder` on four edges,
+  `ContainerGeometry` on one) on every Linux clang CI job and passed with gcc, MSVC and clang-cl.
+  The printed edit counts differed by compiler.
+- **Cause:** two things.
+  - `split()` called `r.below()` twice in one argument list. The order in which arguments are
+    evaluated is up to the compiler (gcc right to left, clang left to right), so each compiler ran
+    a different sequence of edits.
+  - The test's editor runs with `ValidateMode::None`, and `split_face` leaves a chord that touches
+    the face's own loop or leaves the face to validation (plan P3 §3.4). Clang's sequence asked for
+    a chord through another vertex of the loop, which the editor accepted.
+- **Fix / technique:** draw random values in separate statements. A test that edits without
+  validation must check what the editor leaves to validation: `split()` now validates the two
+  children with `validate_local` in a transaction and rolls back a bad split. To find the first
+  bad edit, validate globally after every step and print the seed and step; reproduce a Linux
+  clang failure in WSL with `cmake --preset clang-rel`.

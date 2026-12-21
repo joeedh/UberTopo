@@ -303,11 +303,39 @@ template <geom::CoordType C> struct Run {
     const Key id = key(q);
     const Sides s = m.face[id];
     FaceRef other;
-    if (ed.split_face(q, vs[r.below(vs.size())], vs[r.below(vs.size())], &other) == EditCode::Ok) {
-      m.face.erase(id);
-      m.face[key(q)] = m.face[key(other)] = s;
-      done();
+    /* two statements: arguments are evaluated in an order the compiler picks */
+    const VertRef a = vs[r.below(vs.size())];
+    const VertRef b = vs[r.below(vs.size())];
+    EDIT_OK(ed, ed.begin("split"));
+    if (ed.split_face(q, a, b, &other) != EditCode::Ok || !split_valid(q, other)) {
+      EDIT_OK(ed, ed.rollback());
+      return;
     }
+    EDIT_OK(ed, ed.commit());
+    m.face.erase(id);
+    m.face[key(q)] = m.face[key(other)] = s;
+    done();
+  }
+  /* The editor doesn't validate here, and split_face leaves a chord that
+   * touches the face's loop or leaves the face to validation (plan P3 §3.4),
+   * so the children of a random split are checked. */
+  bool split_valid(FaceRef a, FaceRef b) const
+  {
+    ValidateFilter flt;
+    for (const FaceRef q : {a, b}) {
+      flt.faces.append(q.i);
+      k.for_each_loop(q, [&](LoopRef l) {
+        k.for_each_coedge(l, [&](CoedgeRef c) {
+          flt.edges.append(k.edge_of(c).i);
+          flt.verts.append(k.start_vert(c).i);
+        });
+      });
+    }
+    for (auto *v : {&flt.faces, &flt.edges, &flt.verts}) {
+      std::sort(v->begin(), v->end());
+      v->resize(int64_t(std::unique(v->begin(), v->end()) - v->begin()));
+    }
+    return validate_local(k, flt).ok();
   }
   void flip()
   {
