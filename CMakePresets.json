@@ -47,6 +47,12 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
+      "name": "gcc-dcc",
+      "displayName": "gcc, Release, dcc/ against coredcc",
+      "inherits": "gcc-rel",
+      "cacheVariables": { "UBERTOPO_COREDCC": "ON", "UT_LITESTL_TESTS": "OFF" }
+    },
+    {
       "name": "clang-v3",
       "displayName": "clang, Release, x86-64-v3",
       "inherits": "linux-clang",
@@ -131,6 +137,7 @@
   "buildPresets": [
     { "name": "clang-rel", "configurePreset": "clang-rel" },
     { "name": "gcc-rel", "configurePreset": "gcc-rel" },
+    { "name": "gcc-dcc", "configurePreset": "gcc-dcc", "targets": ["ut_dcc_tests"] },
     { "name": "clang-v3", "configurePreset": "clang-v3" },
     { "name": "clang-noint128", "configurePreset": "clang-noint128" },
     { "name": "gcc-asan", "configurePreset": "gcc-asan" },
@@ -172,6 +179,13 @@
     },
     { "name": "clang-rel", "inherits": "test-base", "configurePreset": "clang-rel" },
     { "name": "gcc-rel", "inherits": "test-base", "configurePreset": "gcc-rel" },
+    {
+      "name": "gcc-dcc",
+      "inherits": "test-base",
+      "configurePreset": "gcc-dcc",
+      "filter": { "include": { "label": "^dcc$" } },
+      "execution": { "noTestsAction": "error" }
+    },
     { "name": "clang-v3", "inherits": "test-base", "configurePreset": "clang-v3" },
     { "name": "clang-noint128", "inherits": "test-base", "configurePreset": "clang-noint128" },
     { "name": "gcc-asan", "inherits": "test-sanitized", "configurePreset": "gcc-asan" },
@@ -188,6 +202,12 @@
     { "name": "msvc-asan", "inherits": "test-sanitized", "configurePreset": "msvc-asan" },
     { "name": "clang-rel-full", "inherits": "test-full", "configurePreset": "clang-rel" },
     { "name": "gcc-rel-full", "inherits": "test-full", "configurePreset": "gcc-rel" },
+    {
+      "name": "gcc-dcc-full",
+      "inherits": "test-full",
+      "configurePreset": "gcc-dcc",
+      "filter": { "include": { "label": "^dcc$" } }
+    },
     { "name": "clang-v3-full", "inherits": "test-full", "configurePreset": "clang-v3" },
     { "name": "clang-noint128-full", "inherits": "test-full", "configurePreset": "clang-noint128" },
     { "name": "gcc-asan-full", "inherits": "test-sanitized-full", "configurePreset": "gcc-asan" },
@@ -205,6 +225,7 @@
   "workflowPresets": [
     { "name": "clang-rel", "steps": [{ "type": "configure", "name": "clang-rel" }, { "type": "build", "name": "clang-rel" }, { "type": "test", "name": "clang-rel" }] },
     { "name": "gcc-rel", "steps": [{ "type": "configure", "name": "gcc-rel" }, { "type": "build", "name": "gcc-rel" }, { "type": "test", "name": "gcc-rel" }] },
+    { "name": "gcc-dcc", "steps": [{ "type": "configure", "name": "gcc-dcc" }, { "type": "build", "name": "gcc-dcc" }, { "type": "test", "name": "gcc-dcc" }] },
     { "name": "clang-v3", "steps": [{ "type": "configure", "name": "clang-v3" }, { "type": "build", "name": "clang-v3" }, { "type": "test", "name": "clang-v3" }] },
     { "name": "clang-noint128", "steps": [{ "type": "configure", "name": "clang-noint128" }, { "type": "build", "name": "clang-noint128" }, { "type": "test", "name": "clang-noint128" }] },
     { "name": "gcc-asan", "steps": [{ "type": "configure", "name": "gcc-asan" }, { "type": "build", "name": "gcc-asan" }, { "type": "test", "name": "gcc-asan" }] },
@@ -216,6 +237,7 @@
     { "name": "msvc-asan", "steps": [{ "type": "configure", "name": "msvc-asan" }, { "type": "build", "name": "msvc-asan" }, { "type": "test", "name": "msvc-asan" }] },
     { "name": "clang-rel-full", "steps": [{ "type": "configure", "name": "clang-rel" }, { "type": "build", "name": "clang-rel" }, { "type": "test", "name": "clang-rel-full" }] },
     { "name": "gcc-rel-full", "steps": [{ "type": "configure", "name": "gcc-rel" }, { "type": "build", "name": "gcc-rel" }, { "type": "test", "name": "gcc-rel-full" }] },
+    { "name": "gcc-dcc-full", "steps": [{ "type": "configure", "name": "gcc-dcc" }, { "type": "build", "name": "gcc-dcc" }, { "type": "test", "name": "gcc-dcc-full" }] },
     { "name": "clang-v3-full", "steps": [{ "type": "configure", "name": "clang-v3" }, { "type": "build", "name": "clang-v3" }, { "type": "test", "name": "clang-v3-full" }] },
     { "name": "clang-noint128-full", "steps": [{ "type": "configure", "name": "clang-noint128" }, { "type": "build", "name": "clang-noint128" }, { "type": "test", "name": "clang-noint128-full" }] },
     { "name": "gcc-asan-full", "steps": [{ "type": "configure", "name": "gcc-asan" }, { "type": "build", "name": "gcc-asan" }, { "type": "test", "name": "gcc-asan-full" }] },

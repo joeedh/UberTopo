@@ -124,18 +124,20 @@ if (UBERTOPO_COREDCC)
   endif()
 endif()
 
-add_subdirectory(source/ubertopo)
-
 # The push tier's build (docs/building.md, "Test tiers"): push CI configures with
 # UT_BUILD_FULL_TIER=OFF and skips the programs only the full tier runs (every one of their
 # tests is labelled long) and the benchmarks, which no test runs. The default builds everything,
 # so a local tree can run either tier. A non-long test added to one of these programs fails push
 # CI with "Could not find executable": take the program off this list.
 option(UT_BUILD_FULL_TIER "Build the programs only the full test tier runs, and the benchmarks" ON)
+
+add_subdirectory(source/ubertopo)
+
 if (NOT UT_BUILD_FULL_TIER)
   set(_ut_full_only
     test_daylit_road test_edit_random test_road_terrain test_tess_cache_road test_topo_determinism
     test_uv_gate ut_uvlab
+    test_dcc_random test_dcc_tess_refresh # UBERTOPO_COREDCC
     # litestl's long suites (UT_LITESTL_TESTS)
     test_attr_model.cc_out test_attr_pool_model.cc_out test_predicates.cc_out
     test_solve_core_large.cc_out test_solve_ldlt_large.cc_out test_wideint.cc_out)

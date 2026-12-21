@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: ${{ fromJSON(inputs.linux_presets || '["clang-rel","gcc-rel","clang-v3","clang-noint128","gcc-asan","gcc-ubsan","gcc-tsan"]') }}
+        preset: ${{ fromJSON(inputs.linux_presets || '["clang-rel","gcc-rel","gcc-dcc","clang-v3","clang-noint128","gcc-asan","gcc-ubsan","gcc-tsan"]') }}
     env:
       P: ${{ matrix.preset }}
       TESTS: ${{ inputs.tests }}

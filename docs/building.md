@@ -25,6 +25,7 @@ Build trees go to `build/<preset>/`, which git ignores.
 |---|---|---|---|
 | `clang-rel` | Linux | clang, Release | the baseline |
 | `gcc-rel` | Linux | gcc, Release | a second compiler and standard library |
+| `gcc-dcc` | Linux | gcc, Release, `UBERTOPO_COREDCC` | `dcc/` against the pinned coredcc: builds and runs only the tests labelled `dcc` |
 | `clang-v3` | Linux | clang, Release, `-march=x86-64-v3` | AVX2 codegen; FMA stays off (`-ffp-contract=off`) |
 | `clang-noint128` | Linux | clang, Release, `LITESTL_NO_INT128` | litestl's portable wide integers |
 | `gcc-asan` | Linux | gcc, Debug, ASan | memory errors, with assertions on |
@@ -84,7 +85,8 @@ libraries' debug info is written once and not into each test's PDB.
 ## coredcc (optional)
 
 `ubertopo_dcc` (plan `plans/2026-11-29-delegated-undo.md`) builds against a coredcc
-checkout. No preset turns it on: pass the cache variables to any configure.
+checkout. The Linux preset `gcc-dcc` turns it on, and CI runs that. For another
+configuration, pass the cache variables to its configure.
 
 ```
 node source/litestl/configureEnv.mjs cmake --preset clang-cl-rel -B build/dcc-clang-cl-rel ^
@@ -204,6 +206,7 @@ minutes.
 | `gen/daylit*`, `curves/` daylighting, heightfields, `topo/` validation | `-R "daylit\|tess_cache_road\|road_terrain"` |
 | `edit/`, undo, IDs, determinism | `-R "test_edit_random\|test_topo_determinism"` |
 | `csg/` | `-R test_csg_` under `gcc-asan-full` (the CSG tests are `san_slow`) |
+| `dcc/`, the coredcc pin | `ctest --preset gcc-dcc-full`, or `-L dcc` in a local tree with coredcc on |
 | litestl containers, hashing, wide integers, predicates | `-L long -R "\.cc_out$"` |
 
 ### Is master green on the full tier?
@@ -241,7 +244,7 @@ node tools/check.mjs [--clean] [--full] [preset...]
 
 ## CI
 
-Two workflows run the same ten configurations, the seven Linux ones on `ubuntu-24.04` and the
+Two workflows run the same eleven configurations, the eight Linux ones on `ubuntu-24.04` and the
 three Windows ones on `windows-latest`:
 
 - **`.github/workflows/ci.yml`** runs the push tier: it configures `<name>` with
@@ -271,6 +274,6 @@ Both:
 
 - `node tools/check.mjs --clean --full` passes locally.
 - The latest `CI full` run on the branch is green: push a commit marked `[ci full]`, or dispatch it.
-- CI is green on the pushed branch, in all ten configurations.
+- CI is green on the pushed branch, in all eleven configurations.
 - Branches are pushed by, or at the request of, the owner. Until CI has run,
   phase notes say "local check passed; CI pending".

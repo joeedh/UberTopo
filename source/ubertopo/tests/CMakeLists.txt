@@ -522,11 +522,23 @@ if (UBERTOPO_COREDCC)
     endif()
   endfunction()
   ut_compile_check(control "")
-  ut_compile_check(mutable_complex "private member")
-  ut_compile_check(mutable_editor "private member")
+  # clang's and MSVC's wording, then gcc's
+  set(_private "private member|is private within this context")
+  ut_compile_check(mutable_complex "${_private}")
+  ut_compile_check(mutable_editor "${_private}")
   ut_compile_check(const_view "drops 'const' qualifier|cannot convert|discards qualifiers")
-  set_tests_properties(test_dcc_random PROPERTIES LABELS long)
-  set_tests_properties(test_dcc_tess_refresh PROPERTIES LABELS long)
+  set_property(TEST test_dcc_random test_dcc_tess_refresh APPEND PROPERTY LABELS long)
+  # Every dcc test has the label dcc, and ut_dcc_tests builds their programs:
+  # the gcc-dcc preset's tests and target (docs/building.md). The push tier
+  # leaves out the programs that only long tests run.
+  get_directory_property(_tests TESTS)
+  list(FILTER _tests INCLUDE REGEX "^(test|compile)_dcc_")
+  set_property(TEST ${_tests} APPEND PROPERTY LABELS dcc)
+  list(FILTER _tests INCLUDE REGEX "^test_dcc_")
+  if (NOT UT_BUILD_FULL_TIER)
+    list(REMOVE_ITEM _tests test_dcc_random test_dcc_tess_refresh)
+  endif()
+  add_custom_target(ut_dcc_tests DEPENDS ${_tests})
   # benchmarks: built, not run by ctest
   foreach(name bench_dcc_spatial bench_dcc_faces bench_dcc_render)
     add_executable(${name} dcc/${name}.cc)

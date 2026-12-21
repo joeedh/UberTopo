@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [clang-rel, gcc-rel, clang-v3, clang-noint128, gcc-asan, gcc-ubsan, gcc-tsan]
+        preset: [clang-rel, gcc-rel, gcc-dcc, clang-v3, clang-noint128, gcc-asan, gcc-ubsan, gcc-tsan]
     env:
       P: ${{ matrix.preset }}
       CCACHE_DIR: ${{ github.workspace }}/.ccache
