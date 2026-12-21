@@ -6,6 +6,8 @@ an entry up, the entry points to the plan. When the work is built, the entry is 
 
 ## Face numbers in the render mesh (accepted; for B3)
 
+- **Taken up by** [the plan for B3's first half](../plans/2026-12-20-b3-render-geometry.md) (2026-12-20, not built).
+
 - **From:** forgedcc-1, the renderer plan (forgedcc
   `docs/plans/2026-12-17-renderer-pipeline.md`, "For ubertopo", Proposal 2; PR
   joeedh/forgedcc#13). The owner took the proposal on 2026-12-17 and asked on 2026-12-18
