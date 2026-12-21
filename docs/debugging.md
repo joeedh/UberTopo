@@ -1698,9 +1698,9 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   radius was infinite (25 ms against 6 on 10^5 faces), and fast for any finite radius.
 - **Cause:** coredcc's `NearSink::radius()` takes `inf - inf` for its rounding room, so it stays
   infinite even when the sink is full, and no box is ever too far.
-- **Fix / technique:** `for_each_near_face_row` (`dcc/face_rows.h`) scans while `radius()` is
-  infinite; the fix belongs in coredcc. When a search through a tree is slow, print the radius
-  it prunes by before looking at the tree.
+- **Fix / technique:** fixed in coredcc `d4f718a`; UberTopo pins it or later. Until the pin moved,
+  `for_each_near_face_row` (`dcc/face_rows.h`) scanned while `radius()` was infinite. When a
+  search through a tree is slow, print the radius it prunes by before looking at the tree.
 
 ## fatal error C1128 in a dcc test under MSVC ASan
 

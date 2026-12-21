@@ -170,14 +170,12 @@ void for_each_face_row(const ComplexBlock<C> &b, SpatialCache<C> &sc, Outside &&
 /** fn(f), each once, in any order but near-first through the tree, for the
  * face rows with a point no farther than radius(): all of them, or those with
  * a block in a leaf whose box is at distance(const Box3d &) <= radius(), which
- * may shrink as fn is called. An infinite radius() scans. */
+ * may shrink as fn is called. */
 template <geom::CoordType C, typename Distance, typename Radius, typename Fn>
 void for_each_near_face_row(const ComplexBlock<C> &b, SpatialCache<C> &sc, Distance &&distance, Radius &&radius, Fn &&fn)
 {
   using Block = typename topo::FaceBvh<C>::Block;
-  /* coredcc's NearSink::radius() stays infinite for an infinite query even
-   * once the sink is full, so the tree couldn't skip anything */
-  const topo::FaceBvh<C> *tree = std::isfinite(radius()) ? face_tree(b, sc) : nullptr;
+  const topo::FaceBvh<C> *tree = face_tree(b, sc);
   if (!tree) {
     scan_face_rows(sc, fn);
     return;

@@ -72,7 +72,7 @@
 - **The budget:** a search visits at most one node for `kRowsPerNode` (8) rows, then scans.
   Without it, a search that meets most of the tree costs far more than a scan where a few
   faces have most of the blocks (the daylit road: 1,897 faces, 204k blocks).
-- **An infinite radius scans** (§2.4).
+- **An infinite radius** went through a scan until coredcc fixed `NearSink::radius()` (§2.4).
 - `SpatialCache::face_search` forces a scan, or a tree without a budget, for tests and
   benches.
 
@@ -81,8 +81,10 @@
 - With an infinite query radius, `NearSink::radius()` computes `inf - inf` for its rounding
   room and returns infinity even when the sink is full (`nearest.cc`). No tree can skip
   anything then, so an unbounded nearest query scans, as before.
-- Reported to coredcc-1. Once it is fixed, the `std::isfinite(radius())` test in
-  `for_each_near_face_row` should go.
+- Reported to coredcc-1, and fixed in coredcc `d4f718a` (2026-12-20): the sink's radius now
+  shrinks once it holds `maxCount` hits, even for an infinite query.
+- UberTopo's pin moved from `a1b0e39` to `d4f718a`, and the `std::isfinite(radius())` test in
+  `for_each_near_face_row` was removed, so unbounded nearest queries now use the tree too.
 
 ## 3. Tests
 
@@ -151,6 +153,7 @@
   | region, 200 px | 0.042 / 0.019 | 0.36 / 0.10 | 3.7 / 3.7 | 0.31 / 0.25 |
   | region, everything | 0.037 / 0.034 | 0.29 / 0.30 | 4.2 / 4.5 | 0.07 / 0.10 |
   | nearest, finite radius | 0.024 / 0.001 | 0.22 / 0.001 | 3.0 / 0.002 | 0.14 / 0.03 |
+  | nearest, unbounded (after the pin moved to `d4f718a`) | 0.042 / 0.002 | 0.37 / 0.002 | 3.9 / 0.003 | 0.14 / 0.016 |
   | the tree's update after one vertex moved | 0.02 | 0.12 | 0.44 | 1.2 |
   | the tree's first build | 0.87 | 5.5 | 56 | 150 |
 
@@ -159,6 +162,8 @@
   - On the road the tree isn't built until about 1,700 queries have scanned.
   - `bench_dcc_spatial`, old and new binaries in turn, 8 runs each: no difference beyond the
     noise in any pick, region, nearest or refill. Its queries on the road all scan.
+- **After the pin moved to `d4f718a`:** Release, the same 29 tests pass; MSVC ASan,
+  `test_dcc_face_rows`, `test_dcc_spatial` and `test_dcc_random`.
 - **Suites:** Release, the 29 tests of dcc, the BVH and T(f). MSVC ASan, 14 of them (not the
   long road tests). Not run: the full suite, the other compilers and CI.
 - **Build:** `test_dcc_spatial` needs `/bigobj` under MSVC's AddressSanitizer.
