@@ -124,10 +124,8 @@ enum class OpKind : uint8_t {
   DisconnectLoops, /* u: e */
   /* P4c W2 */
   SetEdgeTol, /* u: e, tol lo, tol hi */
-  /* plan 2026-11-30-datapath-undo D8: a barrier. u: group, flags, name length,
-   * type key length, default length, schema stamp lo, hi (0 until it ran);
-   * bytes: name, type key, default */
-  AddColumn,
+  /* a barrier (column_edit.h; its encoding is in editor_impl_columns.h) */
+  EditColumns,
   /* W17 (Editor::set_attr_bulk): u: group, column, then the rows; bytes:
    * one value per row */
   SetAttrBulk,

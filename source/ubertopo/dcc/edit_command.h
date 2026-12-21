@@ -34,6 +34,7 @@
 #include "coredcc/command/history_block.h"
 
 #include <memory>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -174,15 +175,11 @@ public:
     record(id);
     return coredcc::Status();
   }
-  /** The same for an attribute family's column, whose name is known at run
-   * time (@p name; @p Def gives its type, default and flags). */
-  template <typename Def> coredcc::Status ensure_named_column(topo::Grp g, std::string_view name)
+  /** Adds, removes and renames columns, as one barrier. */
+  coredcc::Status edit_columns(std::span<const topo::ColumnEdit> edits)
   {
     uint64_t id = 0;
-    if (topo::EditCode c = b_.ed.template ensure_column<typename Def::column_type>(g, name, Def::default_value(),
-                                                                                    Def::flags, &id);
-        c != topo::EditCode::Ok)
-    {
+    if (topo::EditCode c = b_.ed.edit_columns(edits, &id); c != topo::EditCode::Ok) {
       return edit_status(who_, c, b_.ed.report());
     }
     record(id);

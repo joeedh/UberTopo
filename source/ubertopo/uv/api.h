@@ -39,9 +39,9 @@
  *    k.version(), unfreezes the complex, and, for an editor holding it,
  *    drops its caches and journal at its next operation;
  *  - editor: one transaction ("unwrap") of set_attr_bulk calls, one undo
- *    step, after one barrier transaction per column the unwrap had to add
- *    (seam, chart, page; UnwrapReport::undo_steps counts both). A refusal
- *    after a barrier undoes the barriers (when the editor has a journal).
+ *    step, after one barrier transaction for all the columns the unwrap had
+ *    to add (seam, chart, page; UnwrapReport::undo_steps counts both). A
+ *    refusal after the barrier undoes it (when the editor has a journal).
  * Both create the same columns in the same order, so the complexes come out
  * byte for byte equal (content_hash).
  *
@@ -129,12 +129,19 @@ struct UnwrapReport {
   uint32_t nonfinite_charts = 0; /* charts not written for a non-finite UV (0 expected) */
   bool private_cache = false;    /* the bulk path built its own TessCache */
   /* editor path */
-  uint32_t columns_added = 0; /* barrier transactions before the write */
-  uint32_t undo_steps = 0;    /* columns_added, plus 1 for the values */
+  uint32_t columns_added = 0; /* in one barrier transaction, before the write */
+  uint32_t undo_steps = 0;    /* transactions: the barrier, if any, and the values */
   uint64_t txn_id = 0;        /* the values' transaction */
   /* every transaction committed, oldest first (undo_steps ids); empty unless Ok */
   litestl::util::Vector<uint64_t> txns;
 };
+
+/** The columns an unwrap adds to its layout if they are missing. The layout
+ * itself (coord) must exist. */
+inline LayoutColumns unwrap_columns(const UnwrapOptions &opt)
+{
+  return {.seam = opt.write_added_seams, .chart = opt.write_chart_ids, .page = opt.pack.mode != PackMode::None};
+}
 
 /** What an unwrap writes: rows and values per column. need_* says which
  * columns the appliers create if missing. */

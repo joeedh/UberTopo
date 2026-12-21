@@ -59,6 +59,7 @@
 #include "ubertopo/curves/surface.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/geom_store.h"
+#include "ubertopo/topo/edit/column_edit.h"
 #include "ubertopo/topo/edit/edit_types.h"
 #include "ubertopo/topo/edit/editor_bvh.h"
 #include "ubertopo/topo/edit/editor_grid.h"
@@ -323,15 +324,20 @@ public:
    * outside write is dropped first. */
   EditCode collect_geometry(std::span<litestl::attr::RefRoot *const> extra = {});
 
-  /** Adds a dynamic column to group @p g, as a barrier transaction (plan
-   * 2026-11-30-datapath-undo §3.3.8): a column added from outside the editor
-   * is an outside write and clears the journal. Undo restores the snapshot,
-   * schema stamp included. Redo adds the column again and restores the exact
-   * schema stamp the add produced, so the stamps later transactions recorded
-   * still match. @p def holds type.value_size bytes. Ok with no transaction
-   * (*id 0) if the same column exists; BadArgument if the name holds a
-   * different column, or for a bad default size; OpenTransaction inside a
-   * transaction. */
+  /** Adds, removes and renames dynamic columns as one barrier transaction
+   * (column_edit.h): a column changed from outside the editor is an outside
+   * write and clears the journal. All or nothing: check_columns runs first.
+   * Undo restores the snapshot, schema stamps included. Redo makes the edits
+   * again and restores the exact schema stamps they produced, so the stamps
+   * later transactions recorded still match. Neither rebuilds the
+   * triangles, the grid or the BVH, which read no dynamic column. An Add whose
+   * column exists as asked is left out, and with no edit left the answer is Ok
+   * with no transaction (*id 0). OpenTransaction inside a transaction. */
+  EditCode edit_columns(std::span<const ColumnEdit> edits, uint64_t *id = nullptr);
+  /** Whether edit_columns takes @p edits now, open transactions and a frozen
+   * complex aside: Ok, or BadArgument with the reason in @p why. */
+  EditCode check_columns(std::span<const ColumnEdit> edits, const char **why = nullptr) const;
+  /** edit_columns with one Add. @p def holds type.value_size bytes. */
   EditCode add_column(Grp g,
                       std::string_view name,
                       const litestl::attr::ColumnType &type,
@@ -549,9 +555,9 @@ private:
                        FaceRef *island);
   void drop_hole(FaceRef f, LoopRef hole);
   /** rebuild_regions() / compact(): a snapshot transaction of its own. */
-  /** @p replay: the recorded op, for a barrier with arguments (AddColumn). */
+  /** @p replay: the recorded op, for a barrier with arguments (EditColumns). */
   EditCode run_barrier(OpKind kind, uint64_t *id = nullptr, const OpRecord<C> *replay = nullptr);
-  EditCode apply_add_column(OpRecord<C> &op);
+  EditCode apply_edit_columns(OpRecord<C> &op);
   /** k_ = snapshot, keeping the live geometry store (plan P4a §5.2). */
   void restore_snapshot(Complex<C> &&snapshot);
   /** The collect behind collect_geometry and barriers. */

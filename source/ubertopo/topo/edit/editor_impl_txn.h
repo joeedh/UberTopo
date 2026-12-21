@@ -284,8 +284,9 @@ template <geom::CoordType C> EditCode Editor<C>::rollback()
       restore_snapshot(std::move(*barrier_snapshot_));
       barrier_snapshot_.reset();
       /* a failed rebuild_regions rolls back before it touches the index or
-       * the grid (plan 2026-11-22 §2.2): the snapshot alone restores it */
-      if (barrier_kind_ != OpKind::RebuildRegions) {
+       * the grid (plan 2026-11-22 §2.2), and column edits never do: the
+       * snapshot alone restores them */
+      if (barrier_kind_ == OpKind::Compact) {
         idx_.invalidate();
         idx_.flush(k_); /* eagerly, inside the barrier (C13) */
         tess_.rebuild_if_used(k_);
@@ -422,6 +423,10 @@ template <geom::CoordType C> EditCode Editor<C>::undo_internal(uint64_t expect)
        * containers; the grid holds geometry only */
       idx_.refresh_containers(k_);
     }
+    else if (!t.ops.empty() && t.ops.front().kind == OpKind::EditColumns) {
+      /* only dynamic columns differ, which no cache reads. The topology
+       * columns get the stamps they had, so the caches stay current */
+    }
     else {
       idx_.invalidate();
       idx_.flush(k_);
@@ -479,7 +484,7 @@ template <geom::CoordType C> EditCode Editor<C>::redo_internal(uint64_t expect)
   const bool verify = opt_.verify_redo && !(t.post_hash == ident::PersistentId{});
   bool mismatch = false;
   if (t.ops.size() == 1 && (t.ops[0].kind == OpKind::RebuildRegions || t.ops[0].kind == OpKind::Compact ||
-                            t.ops[0].kind == OpKind::AddColumn))
+                            t.ops[0].kind == OpKind::EditColumns))
   {
     c = run_barrier(t.ops[0].kind, nullptr, &t.ops[0]);
     if (c == EditCode::Ok && verify && !(content_hash(k_) == t.post_hash)) {

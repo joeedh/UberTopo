@@ -33,15 +33,17 @@
  *
  * Writing outside an editor (create_layout(k, ...), ensure, column writes)
  * is an outside write: it moves k.version() and clears an editor's journal
- * (P5). create_layout(Editor&, ...) adds the columns as barrier
- * transactions instead. */
+ * (P5). create_layout(Editor&, ...) adds the columns as one barrier
+ * transaction instead. */
 
 #include <bit>
 #include <cmath>
 #include <cstdint>
 #include <span>
 #include <string_view>
+#include <string>
 #include <type_traits>
+#include <vector>
 
 #include "litestl/attr/bool_column.h"
 #include "litestl/attr/schema.h"
@@ -204,6 +206,24 @@ bool layout_columns_ok(const topo::ComplexBase &k, std::string_view name);
  * groups, whatever its role or type. Returns how many were removed. */
 uint32_t remove_layout(topo::ComplexBase &k, std::string_view name);
 
+namespace detail {
+template <StrLiteral R>
+void want_column(const topo::ComplexBase &k,
+                 std::string_view name,
+                 bool wanted,
+                 std::vector<topo::ColumnEdit> &edits,
+                 uint32_t &missing)
+{
+  using D = RoleDef<R>;
+  if (wanted) {
+    const litestl::util::string col = UvFamily::column_name<R>(name);
+    missing += role_group<R>(k).find_any(std::string_view(col)) ? 0 : 1;
+    edits.push_back(topo::ColumnEdit::add<typename D::column_type>(role_grp<R>(), std::string_view(col),
+                                                                   D::default_value(), D::flags));
+  }
+}
+} // namespace detail
+
 /** Role R's column of @p layout through Editor::ensure_column: added as a
  * barrier transaction (undo removes it), or Ok with no transaction if it
  * exists. BadArgument for an empty name or a conflicting column,
@@ -218,19 +238,76 @@ template <StrLiteral R, geom::CoordType C> topo::EditCode ensure_column(topo::Ed
   return ed.template ensure_column<typename D::column_type>(role_grp<R>(), std::string_view(col), D::default_value(),
                                                             D::flags);
 }
-/** create_layout through an editor: coord, seam and pin by ensure_column,
- * one barrier transaction per column added. Stops at the first refusal;
- * the columns added before it stay. */
+/** Some of a layout's columns. */
+struct LayoutColumns {
+  bool coord = false, seam = false, pin = false, chart = false, page = false;
+};
+/** Adds those of @p which that layout @p name lacks, all in one barrier
+ * transaction (@p id; 0 if none was missing). @p added counts them.
+ * BadArgument, with nothing added, for an empty name or a conflicting column;
+ * OpenTransaction inside a transaction. */
+template <geom::CoordType C>
+topo::EditCode ensure_columns(topo::Editor<C> &ed,
+                              std::string_view name,
+                              const LayoutColumns &which,
+                              uint64_t *id = nullptr,
+                              uint32_t *added = nullptr)
+{
+  if (id) {
+    *id = 0;
+  }
+  if (added) {
+    *added = 0;
+  }
+  if (name.empty()) {
+    return topo::EditCode::BadArgument;
+  }
+  std::vector<topo::ColumnEdit> edits;
+  uint32_t missing = 0;
+  const topo::ComplexBase &k = ed.complex();
+  detail::want_column<"coord">(k, name, which.coord, edits, missing);
+  detail::want_column<"seam">(k, name, which.seam, edits, missing);
+  detail::want_column<"pin">(k, name, which.pin, edits, missing);
+  detail::want_column<"chart">(k, name, which.chart, edits, missing);
+  detail::want_column<"page">(k, name, which.page, edits, missing);
+  const topo::EditCode c = ed.edit_columns(edits, id);
+  if (added && c == topo::EditCode::Ok) {
+    *added = missing;
+  }
+  return c;
+}
+/** create_layout through an editor: coord, seam and pin in one barrier
+ * transaction. */
 template <geom::CoordType C> topo::EditCode create_layout(topo::Editor<C> &ed, std::string_view name)
 {
-  topo::EditCode rc = ensure_column<"coord">(ed, name);
-  if (rc == topo::EditCode::Ok) {
-    rc = ensure_column<"seam">(ed, name);
+  return ensure_columns(ed, name, {.coord = true, .seam = true, .pin = true});
+}
+
+/** The edits that remove layout @p name: every column under its name, in any
+ * group and of any role. Empty if there is none. */
+template <geom::CoordType C>
+std::vector<topo::ColumnEdit> remove_edits(const topo::Complex<C> &k, std::string_view name)
+{
+  std::vector<topo::ColumnEdit> out;
+  for (uint32_t g = 0; g < topo::kGroupCount; g++) {
+    for (const litestl::util::string &c : UvFamily::instance_columns(topo::group_of(k, topo::Grp(g)), name)) {
+      out.push_back(topo::ColumnEdit::remove(topo::Grp(g), std::string_view(c)));
+    }
   }
-  if (rc == topo::EditCode::Ok) {
-    rc = ensure_column<"pin">(ed, name);
+  return out;
+}
+/** The edits that rename the same columns to layout @p to, which must not be
+ * empty. The editor refuses them if a new name is taken. */
+template <geom::CoordType C>
+std::vector<topo::ColumnEdit> rename_edits(const topo::Complex<C> &k, std::string_view name, std::string_view to)
+{
+  const litestl::util::string from_prefix = UvFamily::prefix(name), to_prefix = UvFamily::prefix(to);
+  std::vector<topo::ColumnEdit> out = remove_edits(k, name);
+  for (topo::ColumnEdit &e : out) {
+    e = topo::ColumnEdit::rename(e.group, e.name,
+                                 std::string(std::string_view(to_prefix)) + e.name.substr(size_t(from_prefix.size())));
   }
-  return rc;
+  return out;
 }
 
 /** Adds layout @p name's propagation rules (§4.2) after those already in

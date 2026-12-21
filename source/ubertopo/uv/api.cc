@@ -119,20 +119,6 @@ void apply_bulk(topo::ComplexBase &k, std::string_view layout, const UnwrapPlan 
   }
 }
 
-template <util::StrLiteral R, geom::CoordType C>
-topo::EditCode add_column(topo::Editor<C> &ed, std::string_view layout, util::Vector<uint64_t> &ids)
-{
-  using D = RoleDef<R>;
-  const util::string name = UvFamily::column_name<R>(layout);
-  uint64_t id = 0;
-  const topo::EditCode c = ed.template ensure_column<typename D::column_type>(
-      role_grp<R>(), std::string_view(name), D::default_value(), D::flags, &id);
-  if (id) {
-    ids.append(id);
-  }
-  return c;
-}
-
 template <util::StrLiteral R, geom::CoordType C, typename T>
 topo::EditCode bulk_write(topo::Editor<C> &ed, std::string_view layout, const util::Vector<uint32_t> &rows,
                           const util::Vector<T> &vals)
@@ -387,7 +373,7 @@ UnwrapCode unwrap(topo::Editor<C> &ed, const UnwrapOptions &opt, UnwrapReport &r
       rep.code = UnwrapCode::EditRefused;
       return rep.code;
     }
-    /* the columns first, as barriers: a refusal here (OpenTransaction)
+    /* the columns first, as one barrier: a refusal here (OpenTransaction)
      * writes nothing; the plan reads them as the bulk path reads them
      * missing (all default) */
     auto refused = [&](topo::EditCode c) {
@@ -400,13 +386,13 @@ UnwrapCode unwrap(topo::Editor<C> &ed, const UnwrapOptions &opt, UnwrapReport &r
       rep.code = UnwrapCode::EditRefused;
       return true;
     };
-    if ((opt.write_added_seams && refused(add_column<"seam">(ed, opt.layout, barriers))) ||
-        (opt.write_chart_ids && refused(add_column<"chart">(ed, opt.layout, barriers))) ||
-        (opt.pack.mode != PackMode::None && refused(add_column<"page">(ed, opt.layout, barriers))))
-    {
+    uint64_t added_by = 0;
+    if (refused(ensure_columns(ed, opt.layout, unwrap_columns(opt), &added_by, &rep.columns_added))) {
       return rep.code;
     }
-    rep.columns_added = uint32_t(barriers.size());
+    if (added_by != 0) {
+      barriers.append(added_by);
+    }
     UnwrapResult local;
     UnwrapResult &r = keep ? *keep : local;
     const UnwrapCode pc = plan_unwrap(k, opt, ed.tess(), std::span<const uint32_t>(scope.data(), scope.size()), r,
@@ -450,11 +436,11 @@ UnwrapCode unwrap(topo::Editor<C> &ed, const UnwrapOptions &opt, UnwrapReport &r
       rep.code = UnwrapCode::EditRefused;
       return rep.code;
     }
-    rep.undo_steps = rep.columns_added + (rep.txn_id != 0 ? 1 : 0);
     rep.txns = barriers;
     if (rep.txn_id != 0) {
       rep.txns.append(rep.txn_id);
     }
+    rep.undo_steps = uint32_t(rep.txns.size());
   }
   UT_UNWRAP_CATCH_ALL {
     while (ed.depth() > depth0) {

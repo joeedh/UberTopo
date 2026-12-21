@@ -40,12 +40,12 @@ defense systems. See `docs/requirements.md`.
 
 ## Notes
 
-* **Adding a column is its own undo step.** The editor can't add an attribute column
-  inside a transaction, so each added column is a separate barrier transaction. An
-  operation that first adds columns (for example a layout's first UV `unwrap`, which may
-  add the seam, chart and page columns) takes one undo step per added column plus one
-  for its values, and a refusal after a barrier undoes the barriers. Accepted by the
-  owner (2026-12-08, W17; `uv/api.h`).
+* **Changing columns is its own undo step.** The editor can't add, remove or rename an
+  attribute column inside a transaction. `Editor::edit_columns` makes a list of such
+  changes as one barrier transaction, so an operation that adds columns (for example a
+  layout's first UV `unwrap`) takes one undo step for all of them, plus one for its
+  values. A refusal after the barrier undoes it. Accepted by the owner (2026-12-21,
+  `docs/plans/2026-12-21-uv-layout-commands.md`; `uv/api.h`).
 
 ## Technology (see `docs/decisions.md`)
 

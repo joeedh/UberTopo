@@ -172,7 +172,7 @@ void test_defaults_and_undo()
   const ident::PersistentId h0 = w.hash();
   cd::Result<cd::PropertyBag> out = w.run(w.inputs("main"));
   UT_CHECK(out.ok() && out->get("created")->asBool() && num(*out, "charts") > 1 && num(*out, "pageCount") == 1);
-  UT_CHECK(w.r.journal(w.h).undo_count() == 6); /* five columns and the values */
+  UT_CHECK(w.r.journal(w.h).undo_count() == 2); /* the columns and the values */
   int set = 0, unset = 0;
   UT_CHECK(in_unit(w.k(), "main", set, unset) && set == 24 && unset == 0);
   w.one_step(h0, 0);
@@ -183,7 +183,7 @@ void test_defaults_and_undo()
   UT_CHECK(in.set("resolution", cd::PropValue::ofInt(64)).ok());
   out = w.run(std::move(in));
   UT_CHECK(out.ok() && !out->get("created")->asBool());
-  UT_CHECK(w.r.journal(w.h).undo_count() == 7);
+  UT_CHECK(w.r.journal(w.h).undo_count() == 3);
   w.one_step(h1, 1);
 
   /* a second layout leaves the first alone */
@@ -204,7 +204,7 @@ void test_refusals()
   Box w;
   UT_CHECK(w.run(w.inputs("main")).ok());
   UT_CHECK(w.r.ex.undo(w.r.ctx).ok()); /* so there is something to redo */
-  UT_CHECK(w.r.journal(w.h).redo_count() == 6);
+  UT_CHECK(w.r.journal(w.h).redo_count() == 2);
   w.refused(w.inputs(""), Code::InvalidArgument, "no name");
   cd::PropertyBag in = w.inputs("main");
   UT_CHECK(in.set("resolution", cd::PropValue::ofInt(4)).ok());

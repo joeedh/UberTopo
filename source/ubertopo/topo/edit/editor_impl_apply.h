@@ -113,7 +113,7 @@ template <geom::CoordType C> EditCode Editor<C>::apply_op(const OpRecord<C> &op)
       return set_edge_tol(EdgeRef(u[0]), edit_detail::get_f64(u.data() + 1));
     case OpKind::RebuildRegions:
     case OpKind::Compact:
-    case OpKind::AddColumn:
+    case OpKind::EditColumns:
       return EditCode::OpenTransaction; /* barriers are replayed on their own (redo) */
   }
   return EditCode::BadArgument;

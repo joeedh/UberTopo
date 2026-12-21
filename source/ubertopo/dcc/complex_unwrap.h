@@ -5,8 +5,8 @@
  * 2026-12-20-uv-commands; uv/api.h).
  *
  * - A layout that doesn't exist is made. The scope is every live face.
- * - One undo step: the command owns the transactions of the columns it adds
- *   and those uv::unwrap commits (UnwrapReport::txns).
+ * - One undo step: the command owns the transaction that adds a new layout's
+ *   columns and those uv::unwrap commits (UnwrapReport::txns).
  * - Faces that end without a place (excluded, or in a chart packing couldn't
  *   place) are left without UVs, so no old or unpacked UVs lie over the
  *   placed charts (UnwrapOptions::clear_unplaced).
@@ -98,9 +98,14 @@ struct ComplexUnwrap : EditCommand<double, ComplexUnwrap> {
     const uv::UnwrapOptions o = unwrap_detail::options(*ctx.inputs());
     const bool created = !uv::has_layout(s.complex(), o.layout);
     if (created) {
-      CDCC_TRY(add<"coord">(s, o.layout));
-      CDCC_TRY(add<"seam">(s, o.layout));
-      CDCC_TRY(add<"pin">(s, o.layout));
+      /* with the unwrap's own columns, so that there is one barrier */
+      uv::LayoutColumns which = uv::unwrap_columns(o);
+      which.coord = which.seam = which.pin = true;
+      uint64_t id = 0;
+      if (const topo::EditCode c = uv::ensure_columns(s.editor(), o.layout, which, &id); c != topo::EditCode::Ok) {
+        return edit_status(kLabel, c, s.editor().report());
+      }
+      s.adopt(id);
     }
     uv::UnwrapReport rep;
     const uv::UnwrapCode c = uv::unwrap(s.editor(), o, rep);
@@ -124,13 +129,6 @@ struct ComplexUnwrap : EditCommand<double, ComplexUnwrap> {
   }
 
 private:
-  template <litestl::util::StrLiteral R>
-  static coredcc::Status add(EditSession<double> &s, std::string_view layout)
-  {
-    const litestl::util::string name = uv::UvFamily::column_name<R>(layout);
-    return s.ensure_named_column<uv::RoleDef<R>>(uv::role_grp<R>(), std::string_view(name));
-  }
-
   static coredcc::Status write_outputs(coredcc::PropertyBag &out, const uv::UnwrapReport &rep, bool created)
   {
     using coredcc::PropValue;

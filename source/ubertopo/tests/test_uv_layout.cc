@@ -176,21 +176,17 @@ template <geom::CoordType C> void test_two_layouts()
   UT_CHECK(uv::remove_layout(k, "main") == 5); /* coord, pin, seam, chart, page */
   UT_CHECK(names_are(uv::layouts(k), {"Main", odd}));
 
-  /* through the editor: barrier transactions that undo removes */
+  /* through the editor: one barrier transaction, which undo removes */
   Journal<C> j;
   Editor<C> ed(k, &j);
-  UT_CHECK(uv::create_layout(ed, "UVMap.002") == EditCode::Ok && j.undo_count() == 3);
-  UT_CHECK(uv::create_layout(ed, "UVMap.002") == EditCode::Ok && j.undo_count() == 3);
+  UT_CHECK(uv::create_layout(ed, "UVMap.002") == EditCode::Ok && j.undo_count() == 1);
+  UT_CHECK(uv::create_layout(ed, "UVMap.002") == EditCode::Ok && j.undo_count() == 1);
   UT_CHECK(uv::has_layout(k, "UVMap.002") && uv::find<"seam">(k, "UVMap.002") && uv::find<"pin">(k, "UVMap.002"));
   k.coedges.for_each_live([&](uint32_t c) { UT_CHECK(uv::is_unset_uv((*uv::find<"coord">(k, "UVMap.002"))[c])); });
   UT_CHECK(uv::create_layout(ed, "") == EditCode::BadArgument);
-  for (int i = 0; i < 3; i++) {
-    UT_CHECK(ed.undo() == EditCode::Ok);
-  }
+  UT_CHECK(ed.undo() == EditCode::Ok);
   UT_CHECK(!uv::has_layout(k, "UVMap.002") && !k.edges.group().find_any("uv.UVMap%2E002.seam"));
-  for (int i = 0; i < 3; i++) {
-    UT_CHECK(ed.redo() == EditCode::Ok);
-  }
+  UT_CHECK(ed.redo() == EditCode::Ok);
   UT_CHECK(names_are(uv::layouts(k), {"Main", "UVMap.002", odd}));
 }
 /* ---- pins and non-finite input ---- */

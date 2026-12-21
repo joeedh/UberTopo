@@ -35,6 +35,9 @@
  * space at a point, against an oracle over the regions (mark_at).
  * ubertopo.complex.unwrap (plan 2026-12-20-uv-commands) unwraps into one of
  * three layouts (unwrap): it always succeeds, and undo gives the hash before.
+ * ubertopo.complex.deleteLayout and renameLayout (plan
+ * 2026-12-21-uv-layout-commands) do the same to one of them (change_layout),
+ * and the active UV set follows.
  * RenderGeometry (plan 2026-12-20-b3-render-geometry): each block keeps buffers
  * that are updated only now and then, and then equal buffers filled afresh. */
 
@@ -44,6 +47,7 @@
 #include "../support/locate_oracle.h"
 #include "../support/splitmix64.h"
 
+#include "coredcc/scene/active_attributes.h"
 #include "coredcc/scene/geometry_buffers.h"
 
 #include <cstdio>
@@ -77,6 +81,7 @@ struct Stats {
   int marks = 0, marks_dirty = 0, marks_refused = 0, marks_refused_dirty_redo = 0;
   int at_marks = 0, at_dirty = 0, at_refused = 0, at_refused_dirty_redo = 0, at_inside_refused = 0;
   int unwraps = 0, unwraps_created = 0;
+  int layout_deletes = 0, layout_renames = 0, layout_refused = 0, layout_active = 0;
   int evicted = 0, clears = 0, max_blocks = 0, max_history = 0;
 };
 
@@ -93,8 +98,20 @@ struct World {
 
   explicit World(uint64_t seed) : rng(seed)
   {
+    UT_CHECK(cd::registerSceneTypes(r.rt).ok());
     blocks = {r.a, r.b};
     g_fault_arm = 0;
+    for (cd::BlockHandle h : blocks) {
+      name_a_set(h);
+    }
+  }
+
+  /* So that the block has its active names' attachment from the start: a first
+   * name given later would keep earlier steps from restoring the block
+   * (coredcc, setActiveAttribute). */
+  void name_a_set(cd::BlockHandle h)
+  {
+    UT_CHECK(cd::setActiveAttribute(r.lib, h, cd::GeometryRole::Color, "keep").ok());
   }
 
   /* a datapath Context rooted at block @p h */
@@ -236,6 +253,12 @@ struct World {
     else if (const dcc::ComplexUnwrap *p = c.as<dcc::ComplexUnwrap>()) {
       ok = expect_handles(p->handles(), p->cell(), redo);
     }
+    else if (const dcc::ComplexDeleteLayout *p = c.as<dcc::ComplexDeleteLayout>()) {
+      ok = expect_handles(p->handles(), p->cell(), redo);
+    }
+    else if (const dcc::ComplexRenameLayout *p = c.as<dcc::ComplexRenameLayout>()) {
+      ok = expect_handles(p->handles(), p->cell(), redo);
+    }
     else if (AddSheet *p = c.as<AddSheet>()) {
       ok = expect_cmd(p, redo);
     }
@@ -262,8 +285,8 @@ struct World {
   void step(int i)
   {
     /* 19-23: D6's datapath set, gesture, group, drag by path, armed fault;
-     * 24, 25, 26: a mark, a sheet, an unwrap */
-    static const int kWeights[] = {25, 8, 8, 5, 1, 1, 15, 12, 2, 3, 1, 2, 2, 2, 10, 2, 2, 1, 1, 8, 3, 5, 4, 2, 10, 4, 4};
+     * 24, 25, 26, 27: a mark, a sheet, an unwrap, a layout deleted or renamed */
+    static const int kWeights[] = {25, 8, 8, 5, 1, 1, 15, 12, 2, 3, 1, 2, 2, 2, 10, 2, 2, 1, 1, 8, 3, 5, 4, 2, 10, 4, 4, 4};
     int total = 0;
     for (int w : kWeights) {
       total += w;
@@ -277,6 +300,7 @@ struct World {
     cd::BlockHandle any;
     if (!pick_live(&any)) {
       blocks.push_back(r.make_block("fresh"));
+      name_a_set(blocks.back());
       forget(cell_of(blocks.back()));
     }
 
@@ -612,6 +636,11 @@ struct World {
           unwrap(h, i);
         }
         break;
+      case 27:
+        if (pick_live(&h)) {
+          change_layout(h, i);
+        }
+        break;
     }
     /* a fault that fired wrote from outside: like case 15 */
     if (g_fault_fired.n != fired0 && g_fault_fired.wrote) {
@@ -823,6 +852,56 @@ struct World {
     UT_CHECK(out->get("created")->asBool() == !had && uv::has_layout(r.data(h).complex(), name));
     st.unwraps++;
     st.unwraps_created += !had;
+  }
+
+  /* a layout deleted or renamed, half the time after it was made active. It
+   * succeeds exactly if the layout exists and the new name is free */
+  void change_layout(cd::BlockHandle h, int i)
+  {
+    static const char *const kNames[] = {"main", "light", "UVMap.001"};
+    const std::string name = kNames[rng.below(3)], to = kNames[rng.below(3)];
+    const bool rename = rng.below(2) == 0;
+    const auto has = [&](const std::string &n) { return uv::has_layout(r.data(h).complex(), n); };
+    const auto active = [&] { return std::string(cd::activeAttribute(r.lib, h, cd::GeometryRole::Uv)); };
+    const cd::CommandRegistry &reg = r.rt.ext<cd::CommandRegistry>();
+    const bool had = has(name), free = !has(to);
+    if (had && active() != name && rng.below(2) == 0) {
+      const cd::CommandDef *set = reg.find(cd::kSetActiveAttributeCommand);
+      cd::PropertyBag in = set->newInputs();
+      UT_CHECK(in.set("block", block_ptr(r.lib, h)).ok() && in.set("set", cd::PropValue::ofString(name)).ok());
+      UT_CHECK(r.ex.run(r.ctx, *set, std::move(in)).ok());
+    }
+    const std::string was = active();
+    const cd::CommandDef *def = reg.find(rename ? dcc::kComplexRenameLayoutCommand : dcc::kComplexDeleteLayoutCommand);
+    cd::PropertyBag in = def->newInputs();
+    UT_CHECK(in.set("block", block_ptr(r.lib, h)).ok() && in.set("layout", cd::PropValue::ofString(name)).ok());
+    if (rename) {
+      UT_CHECK(in.set("name", cd::PropValue::ofString(to)).ok());
+    }
+    const bool want = had && (!rename || free);
+    Probe p;
+    p.probe_start(r.data(h).complex());
+    const int size = r.history.size(), cursor = r.history.cursor();
+    cd::Result<cd::PropertyBag> out = r.ex.run(r.ctx, *def, std::move(in));
+    UT_CHECK(out.ok() == want);
+    if (out.ok() != want) {
+      fprintf(stderr, "  step %d: %s: %s\n", i, def->name().c_str(), out.ok() ? "ok" : out.status().message());
+    }
+    const ident::PersistentId after = content_hash(r.data(h).complex());
+    if (!out.ok()) {
+      UT_CHECK(after == p.pre && active() == was && r.history.size() == size && r.history.cursor() == cursor);
+      st.layout_refused++;
+      return;
+    }
+    p.post = after;
+    p.has_post = true;
+    cd::Command c = r.history.head()->command();
+    r.occupancy_probes[rename ? static_cast<const void *>(c.as<dcc::ComplexRenameLayout>()) :
+                                static_cast<const void *>(c.as<dcc::ComplexDeleteLayout>())] = p;
+    UT_CHECK(!has(name) && (!rename || has(to)) && out->get("wasActive")->asBool() == (was == name));
+    UT_CHECK(active() == (was != name ? was : rename ? to : std::string()));
+    (rename ? st.layout_renames : st.layout_deletes)++;
+    st.layout_active += was == name;
   }
 
   /* ubertopo.complex.setOccupancy on a random side. The box's faces have four
@@ -1043,6 +1122,9 @@ void run(uint64_t seed, int steps)
   UT_CHECK(s.at_marks > 0 && s.at_dirty > 0 && s.at_refused > 0 && s.at_refused_dirty_redo > 0);
   printf("  unwraps: %d (%d into a new layout)\n", s.unwraps, s.unwraps_created);
   UT_CHECK(s.unwraps > s.unwraps_created && s.unwraps_created > 0);
+  printf("  layouts: %d deleted, %d renamed (%d active), %d refused\n", s.layout_deletes, s.layout_renames,
+         s.layout_active, s.layout_refused);
+  UT_CHECK(s.layout_deletes > 0 && s.layout_renames > 0 && s.layout_active > 0 && s.layout_refused > 0);
   UT_CHECK(s.path_drags_two > 0 && s.fault_rolled > 0 && s.fault_barriers > 0);
   g_fault_partial += s.fault_partial;
 }

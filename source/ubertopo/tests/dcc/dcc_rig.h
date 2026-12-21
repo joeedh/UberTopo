@@ -487,7 +487,11 @@ struct Rig {
   Rig()
   {
     ctx.setExecutor(&ex);
-    UT_CHECK(dcc::register_complex(rt).ok());
+    const cd::Status registered = dcc::register_complex(rt);
+    UT_CHECK(registered.ok());
+    if (!registered.ok()) {
+      fprintf(stderr, "  register_complex: %s\n", registered.message());
+    }
     auto edit_def = [](const char *id) {
       return cd::CommandDef(id)
           .input(cd::PropertyDef::pointerProp("block", cd::StructId()))
@@ -780,6 +784,8 @@ struct Rig {
     const void *occ = c.as<dcc::ComplexSetOccupancy>();
     occ = occ ? occ : c.as<dcc::ComplexSetOccupancyAt>();
     occ = occ ? occ : c.as<dcc::ComplexUnwrap>();
+    occ = occ ? occ : c.as<dcc::ComplexDeleteLayout>();
+    occ = occ ? occ : c.as<dcc::ComplexRenameLayout>();
     if (occ) {
       auto it = occupancy_probes.find(occ);
       return it == occupancy_probes.end() ? nullptr : &it->second;
@@ -849,6 +855,8 @@ struct Rig {
       take(cmd.as<dcc::ComplexSetOccupancy>());
       take(cmd.as<dcc::ComplexSetOccupancyAt>());
       take(cmd.as<dcc::ComplexUnwrap>());
+      take(cmd.as<dcc::ComplexDeleteLayout>());
+      take(cmd.as<dcc::ComplexRenameLayout>());
       for (int i = 0; i < rec.subCount(); i++) {
         visit(rec.sub(i));
       }

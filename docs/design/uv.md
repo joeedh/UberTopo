@@ -37,8 +37,8 @@
 ## The pipeline
 
 - **Entry point:** `uv::unwrap(Complex&, opts, report)` (bulk) or
-  `uv::unwrap(Editor&, ...)` (one undo step for the values, plus one barrier per column
-  it adds). Both apply one `UnwrapPlan` from `plan_unwrap` and write the same bytes.
+  `uv::unwrap(Editor&, ...)` (one undo step for the values, plus one barrier for
+  the columns it adds). Both apply one `UnwrapPlan` from `plan_unwrap` and write the same bytes.
 - **Stages, in order:**
   1. **Charts.** `ChartingMode::Seams` (default: the layout's seam charts),
      `Auto` (the layout's seams ignored) or `SeamsThenAuto`. Automatic charting grows

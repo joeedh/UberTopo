@@ -1,6 +1,6 @@
 # Commands that list, delete and rename UV layouts
 
-Status: **v2** (2026-12-21), after a pressure test. Nothing is built; it waits for the owner.
+Status: **v2, built** (2026-12-21), after a pressure test and the owner's approval ("yes to 1 and 2.").
 
 - **Asked by** forgedcc (`docs/plans/2026-12-20-c4b-image-textures.md`, "For ubertopo-1", 2). This is stage 2 of
   [the UV commands](2026-12-20-uv-commands.md).
@@ -92,20 +92,20 @@ One stage, in this order: `AttrGroup::rename` in litestl, with its tests; `edit_
   Lists that mix all three kinds and several groups; each refusal, with the redo side kept; later transactions undone
   and redone across it; an attribute's values kept by a rename.
 - **Caches:** adding, removing and renaming a column, with undo and redo, triangulates nothing.
-- **The editor's random test** (full tier) gets the three kinds in a sequence of their own, so that its recorded hashes
-  stay.
+- **A random sequence** of column edits, value writes, new vertices, undo and redo, in `test_edit_columns` (push tier).
+  It is apart from the editor's random test, whose recorded hashes stay.
 - **Existing tests that count transactions** change: `test_uv_layout` and `test_dcc_unwrap`.
 - **The commands:** one undo step each, with the active set, and without; both refusals and outputs; names to escape;
   save and load after a rename; a
-  host that never registered `setActive`; an active name that no layout has; a layout whose name holds a NUL.
+  host without coredcc's scene types; an active name that no layout has; a layout whose name holds a NUL.
 - **RenderGeometry:** after a delete, `uv:<name>` is no longer given; after a rename, the new name has the same values.
 - **`test_dcc_random`** (full tier) deletes and renames layouts between its other steps.
 - **Bytes:** a first unwrap holds one snapshot.
 
-## For the owner
+## The owner's decisions (2026-12-21)
 
-1. **The litestl change:** add `AttrGroup::rename` and push it to a feature branch there. Recommended.
-2. **`CLAUDE.md`:** change the note on undo steps as given above. Recommended.
+1. **The litestl change:** add `AttrGroup::rename` and push it to a feature branch there. Approved.
+2. **`CLAUDE.md`:** change the note on undo steps. Approved.
 
 ## Pressure test (2026-12-21)
 
@@ -123,4 +123,14 @@ transactions, stamps, hashes and the render geometry's version all stay right.
 | M6 | Major | The cost to coredcc's history wasn't stated | Stated |
 | m1–m9 | Minor | Tests and comments that count transactions, pinned hashes, unread and stale active names, other groups, file sizes | Taken |
 
-**Not verified:** that keeping the caches is safe was read from the code, not run.
+## As built (2026-12-21)
+
+- **litestl:** branch `attr-group-rename`.
+- **Caches:** `test_edit_columns` compares the kept triangles with fresh ones after every edit, undo and redo, and
+  requires that the triangles and the BVH aren't built again.
+- **Active names need coredcc's scene types.** In a host that hasn't registered them, no block has an active set, and the
+  commands work without one.
+- **`listLayouts`** has `undo`, `byteSize` and `discard` slots that do nothing, because coredcc wants them of every
+  command.
+- **Checked** on Windows: the push tier; the full-tier tests this bears on (`test_dcc_random`, `test_dcc_tess_refresh`,
+  `test_uv_api_long`, `test_uv_gate`, `test_edit_random`); the new and changed tests under MSVC's ASan.
