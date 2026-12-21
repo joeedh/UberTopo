@@ -118,6 +118,11 @@ inline constexpr double kChartMergeMinWork = 0x1p26;
  * stretched charts each (owner, 2026-12-07). */
 inline constexpr double kChartMergeAngleP95 = 0.5;
 inline constexpr double kChartMergeAreaP95 = 0.5;
+/** A chart lies flat without stretch if no triangle's angle or area
+ * distortion (as above) is over this, about 1.4%. Two such charts merge only
+ * if their union is one too (plan 2026-12-21-uv-merge-unstretched). 0.001 to
+ * 0.1 gave the same charts on the shapes tried. */
+inline constexpr double kChartFlat = 0.02;
 
 /* ---- Strategy budgets (§4.5) ----
  * Per stage. An evaluation is one energy (and gradient) evaluation; each

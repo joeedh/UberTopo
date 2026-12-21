@@ -20,6 +20,14 @@
  *    angle and area p95 are within MergeOptions' own, stricter bound
  *    (kChartMergeAngleP95, kChartMergeAreaP95). A rejected merge
  *    leaves both charts as they were.
+ *  - Two charts that each lie flat without stretch merge only if the union
+ *    does (MergeOptions::keep_flat, kChartFlat; plan
+ *    2026-12-21-uv-merge-unstretched). A coplanar chart lies flat. Another
+ *    does if its solve is accepted and no triangle's angle or area
+ *    distortion is over kChartFlat, near-degenerate triangles left out (the
+ *    solve gives them almost no weight). A merged chart's answer comes from
+ *    its union's solve. The starting charts are solved together, the first
+ *    time a stretched union passes every other check.
  *  - Charts with a pinned UV vertex, and charts that are already not a disk
  *    or a disk with holes, take no part.
  *  - Order: a heap of charts by (faces, id); the smallest is popped and its
@@ -35,6 +43,8 @@
  *    attempt (R the face, edge and coedge capacities summed: the builds size
  *    arrays by capacity) plus the union's faces when it is solved, at most
  *    max(work_per_row R, min_work). Both are checked before an attempt.
+ *    The starting charts' solve costs R plus their faces. If that would pass
+ *    the budget, the pass stops and the union isn't accepted.
  *
  * Feedback can't undo a merge in a loop: the pass runs once, before the
  * pipeline, which never calls it; and a merged chart was accepted under the

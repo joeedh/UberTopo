@@ -1,6 +1,7 @@
 # UV charts that lie flat aren't merged into a stretched one
 
-Status: **v2** (2026-12-21), revised after its fresh-context review. Waits for the owner. Nothing is built.
+Status: **implemented** (2026-12-21), from v2, revised after a fresh-context review and approved by the owner, with the
+change to W15b's decision 3. See "As built".
 
 - **Asked for by:** forgedcc, whose house (a pitched-roof prism of 7 faces) had a visibly bent grid on one flat wall, with
   the default options.
@@ -97,6 +98,22 @@ stretches if either chart was flat.
 - **Mutants** go in `tools/uv/mutate.mjs`: the rule off, p95 for the maximum, the answer not renewed, a failed solve read
   as flat. M17 and M18 match lines of `merge.cc` exactly and must still apply.
 - **Recorded hashes:** the C4 `auto` lines in `tests/data/uv/determinism/` are recorded again if they change.
+
+## As built
+
+- **As planned, except:** the first question solves only the starting charts that haven't merged yet. A merged one has
+  its answer from its union.
+- **`test_uv_auto` has:** the house (also turned, in triangles, in all three coordinate types), the prisms, a bend in a
+  small area (two strips along a crease with one vertex moved), a staircase of three strips (a merged chart answers from
+  its own solve), a sliver in each of the house's walls, and every budget in steps of 100.
+- **Time:** merging takes about 25% longer where the question comes up: 1.03 s in place of 0.82 on a sphere of 10,000
+  triangles, 11.1 s in place of 8.8 on one of 100,000 (one run each).
+- **Recorded hashes:** C4's capped cylinder changed in double and Lattice, as measured before. No other C4 hash did.
+- **Threads** are covered by `test_uv_determinism`'s automatic cases, not by `test_uv_auto`.
+- **Mutants M31–M35** in `tools/uv/mutate.mjs`, and M17 and M18, are all killed by `test_uv_auto`.
+- **Three safeguards have no test that notices when they are gone:** a starting chart whose solve was rejected isn't flat;
+  near-degenerate triangles are left out; a coplanar union always counts as flat. The slivers tried came out without
+  measurable distortion.
 
 ## Docs
 

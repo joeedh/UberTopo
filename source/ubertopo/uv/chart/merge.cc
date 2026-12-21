@@ -40,6 +40,7 @@ struct Chart {
   bool alive = true;
   bool excluded = false;
   bool coplanar = false;
+  bool flat = false;            /* lies flat without stretch; for a starting chart, once start_flat has run */
   util::Vector<uint32_t> pairs; /* indices into the pair list; may hold stale ones */
 };
 
@@ -67,7 +68,30 @@ double dist3(const double3 &p, const double3 &q)
   return std::sqrt(x * x + y * y + z * z);
 }
 
-enum class Verdict : uint8_t { Merged, Build, Class, Fold, Status, Accept };
+enum class Verdict : uint8_t { Merged, Build, Class, Fold, Status, Accept, NoWork };
+
+/* whether chart c of cs lies flat without stretch: @p q measures it,
+ * normalized, and @p cls classes its judge triangles */
+bool lies_flat(const ChartSet &cs, uint32_t c, const MetricsReport &q, const util::Vector<TriClass> &cls)
+{
+  constexpr int kAngle = int(Metric::Angle), kArea = int(Metric::Area);
+  constexpr uint16_t kBoth = uint16_t(1u << kAngle | 1u << kArea);
+  const ChartView v = cs.chart(c);
+  bool any = false;
+  for (uint32_t t = v.judge_begin; t < v.judge_end; t++) {
+    if (cls[int(t)] == TriClass::NearDegenerate) {
+      continue;
+    }
+    if ((q.tri.valid[int(t)] & kBoth) != kBoth ||
+        !(std::fabs(q.tri.value[size_t(kAngle)][int(t)]) <= defaults::kChartFlat) ||
+        !(std::fabs(q.tri.value[size_t(kArea)][int(t)]) <= defaults::kChartFlat))
+    {
+      return false;
+    }
+    any = true;
+  }
+  return any;
+}
 
 } // namespace
 
@@ -95,9 +119,10 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
   /* the charts, from one build over the scope with the auto seams */
   util::Vector<Chart> ch;
   ch.resize(int(n));
+  ChartSet full;
+  util::Vector<uint32_t> full_id; /* chart of full -> chart id */
   {
     co.added_seams = seam_span;
-    ChartSet full;
     if (build_chart_set(k, layout, co, full, faces, &cache) != ChartBuildCode::Ok) {
       mr.ran = 0;
       return;
@@ -117,6 +142,7 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
         return;
       }
       seen[int(id)] = 1;
+      full_id.append(id);
       Chart &x = ch[int(id)];
       for (const uint32_t f : cf) {
         x.faces.append(f);
@@ -128,7 +154,7 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
       }
       const ChartClass cls = full.info[int(c)].cls;
       x.excluded = pinned || !(cls == ChartClass::Disk || cls == ChartClass::DiskWithHoles);
-      x.coplanar = chart_is_coplanar(k, full, c);
+      x.coplanar = x.flat = chart_is_coplanar(k, full, c);
       mr.excluded += x.excluded;
     }
     for (uint32_t id = 0; id < n; id++) {
@@ -224,8 +250,64 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
   util::Vector<uint32_t> uni;
   util::Vector<TriClass> judge_cls;
 
+  /* Sets `flat` of the starting charts that may still ask for it, in one
+   * solve; false if the budget can't pay. A merged chart has its answer
+   * already (version > 0). */
+  bool start_solved = false;
+  auto start_flat = [&]() -> bool {
+    if (start_solved) {
+      return true;
+    }
+    util::Vector<uint8_t> mask;
+    mask.resize(int(n));
+    util::Vector<uint32_t> fs;
+    uint32_t count = 0;
+    for (uint32_t c = 0; c < n; c++) {
+      const Chart &x = ch[int(full_id[int(c)])];
+      mask[int(c)] = x.alive && x.version == 0 && !x.coplanar && !x.excluded;
+      if (mask[int(c)]) {
+        count++;
+        for (const uint32_t f : full.chart_faces(c)) {
+          fs.append(f);
+        }
+      }
+    }
+    if (count) {
+      if (mr.work + R + uint64_t(fs.size()) > mr.budget) {
+        return false;
+      }
+      mr.work += R + uint64_t(fs.size());
+      mr.faces_solved += uint64_t(fs.size());
+      mr.flat_solved = count;
+      topo::TessOverlay<C> ov(cache);
+      if (ov.flip(k, std::span<const uint32_t>(fs.data(), fs.size()), default_flip_options()).code ==
+          topo::FlipCode::Ok)
+      {
+        apply_overlay(ov, full);
+      }
+      util::Vector<TriClass> cls;
+      classify_tris(full, full.judge, cls);
+      MethodOutput mo;
+      uint32_t reruns = 0;
+      run_chain_step(*m, k, layout, full, std::span<const TriClass>(cls.data(), cls.size()),
+                     std::span<const uint8_t>(mask.data(), mask.size()), chain.stub_accept, mo, reruns);
+      MetricOptions mopt;
+      mopt.norm = Normalization::Normalized;
+      mopt.overlaps = false; /* acceptance has tested them */
+      MetricsReport q;
+      measure(k, full, std::span<const litestl::math::float2>(mo.uv.data(), mo.uv.size()), mopt, q);
+      for (uint32_t c = 0; c < n; c++) {
+        if (mask[int(c)]) {
+          ch[int(full_id[int(c)])].flat = mo.chart[int(c)].status == MethodStatus::Ok && mo.report.size() &&
+                                          mo.report[int(c)].accept == AcceptCode::Ok && lies_flat(full, c, q, cls);
+        }
+      }
+    }
+    start_solved = true;
+    return true;
+  };
   /* one candidate: a and b merged along pair p */
-  auto attempt = [&](const Pair &p, bool &coplanar) -> Verdict {
+  auto attempt = [&](const Pair &p, bool &coplanar, bool &flat) -> Verdict {
     const Chart &A = ch[int(p.a)], &B = ch[int(p.b)];
     uni.clear();
     {
@@ -288,6 +370,16 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
       if (cm.stat[int(Metric::Angle)].p95 > opt.angle_p95 || cm.stat[int(Metric::Area)].p95 > opt.area_p95) {
         mr.rejected_merge_bound++;
         return Verdict::Accept;
+      }
+      flat = coplanar || lies_flat(cs, 0, mrep, judge_cls);
+      if (opt.keep_flat && !flat) {
+        if (!start_flat()) {
+          return Verdict::NoWork;
+        }
+        if (A.flat && B.flat) {
+          mr.rejected_stretch++;
+          return Verdict::Accept;
+        }
       }
       return Verdict::Merged;
     }
@@ -352,8 +444,13 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
       }
       mr.attempts++;
       mr.work += R;
-      bool coplanar = false;
-      const Verdict v = attempt(p0, coplanar);
+      bool coplanar = false, flat = false;
+      const Verdict v = attempt(p0, coplanar, flat);
+      if (v == Verdict::NoWork) {
+        mr.out_of_work = 1;
+        stop = true;
+        break;
+      }
       Pair &p = pairs[int(pi)];
       if (v != Verdict::Merged) {
         mr.rejected_build += v == Verdict::Build;
@@ -389,6 +486,7 @@ void merge_charts(const topo::Complex<C> &k, std::string_view layout, const topo
       H.alive = false;
       parent[int(hi)] = lo;
       L.coplanar = coplanar;
+      L.flat = flat;
       L.version++;
       /* lo's live pairs get their failure stamps reset (lo changed) */
       for (const uint32_t qi : L.pairs) {

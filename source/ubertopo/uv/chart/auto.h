@@ -75,6 +75,8 @@ struct MergeOptions {
   /* the merged chart's own bound (normalized p95), on top of acceptance's */
   double angle_p95 = defaults::kChartMergeAngleP95;
   double area_p95 = defaults::kChartMergeAreaP95;
+  /* two charts that each lie flat (kChartFlat) merge only if the union does */
+  bool keep_flat = true;
 };
 
 struct MergeReport {
@@ -87,6 +89,8 @@ struct MergeReport {
   uint32_t rejected_status = 0; /* the method refused or failed it before acceptance */
   uint32_t rejected_accept[8] = {}; /* by AcceptCode */
   uint32_t rejected_merge_bound = 0; /* accepted, but over MergeOptions' bound */
+  uint32_t rejected_stretch = 0; /* within the bound, but stretched, and both charts lie flat (keep_flat) */
+  uint32_t flat_solved = 0;      /* starting charts solved to learn whether they lie flat */
   uint64_t faces_solved = 0, work = 0, budget = 0;
   uint8_t ran = 0;             /* the pass ran (enabled, and the method reads the seam chart set) */
   uint8_t out_of_attempts = 0, out_of_work = 0;

@@ -55,6 +55,11 @@ const kMutants = [
   ['M28', 'metrics/overlap.cc', 'if (so != to && pred::orient2d(v, a, b) == 0 && same_side(v, a, b)) {', 'if (false) {', 'a vertex touching a segment is not a touch'],
   ['M29', 'metrics/metrics.cc', 'const double frac[3] = {0.5, 0.95, 0.99};', 'const double frac[3] = {0.5, 0.9, 0.99};', 'p95 is p90'],
   ['M30', 'param/guard.cc', 'if (std::binary_search(keys.data(), keys.data() + keys.size(), sorted(tv))) {', 'if (true) {', "the guard skips the judge set's own triangles"],
+  ['M31', 'chart/merge.cc', 'if (A.flat && B.flat) {', 'if (false) {', 'flat charts merge into a stretched one'],
+  ['M32', 'chart/merge.cc', 'L.flat = flat;', '', 'a merged chart keeps its old answer to whether it lies flat'],
+  ['M33', 'chart/merge.cc', 'if (mr.work + R + uint64_t(fs.size()) > mr.budget) {', 'if (false) {', "the starting charts' solve can pass the merge budget"],
+  ['M34', 'param/defaults.h', 'inline constexpr double kChartFlat = 0.02;', 'inline constexpr double kChartFlat = 0.2;', 'a chart stretched by 15% counts as flat'],
+  ['M35', 'chart/merge.cc', 'bool any = false;', 'bool any = q.chart[int(c)].stat[kAngle].p95 <= 0.02 && q.chart[int(c)].stat[kArea].p95 <= 0.02; if (any) { return true; }', "a chart's p95 decides whether it lies flat, not its worst triangle"],
 ];
 
 function arg(name, dflt) {

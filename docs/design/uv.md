@@ -44,7 +44,10 @@
      `Auto` (the layout's seams ignored) or `SeamsThenAuto`. Automatic charting grows
      charts from farthest-point seeds within 75° of a proxy normal, with two Lloyd
      passes, then merges neighbours whose union stays a disk and within a stricter
-     bound (angle and area p95 ≤ 0.5). Two planar charts never merge across a fold.
+     bound (angle and area p95 ≤ 0.5). Two planar charts never merge across a fold. Two charts
+     that each lie flat without stretch (no triangle distorted over 1.4%) merge only if the
+     union does too, so a pitched-roof house unwraps without stretch
+     (`docs/plans/2026-12-21-uv-merge-unstretched.md`).
   2. **Cuts.** A chart that isn't a disk (closed, handles, non-orientable) gets cut:
      a shortest path between far-apart vertices, a pruned tree–cotree cut graph, or the
      orientation-conflict edges. Up to 4 passes.

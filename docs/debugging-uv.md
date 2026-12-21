@@ -5,6 +5,17 @@ and benchmarks, Blender as an oracle, the .blend meshes, and the UV solver stage
 here verbatim in W20 (2026-12-08); the entry format is the guide's. Add new UV entries
 here.
 
+## A grid texture bends on a flat wall
+
+- **Symptom:** a house of 7 flat faces, unwrapped with the default options, had a visibly bent
+  grid on one wall. Every chart was accepted, with a distortion of up to 1.36:1.
+- **Cause:** the merge pass accepted any union within 1.4:1. Automatic charting had made 5
+  charts without stretch, and merging joined them into bent ones. The rule for coplanar charts
+  didn't help, because a wall and a roof slope already shared a chart.
+- **Fix / technique:** `MergeOptions::keep_flat`. To see whether merging bends a chart, compare
+  the unwrap with `keep_flat` off, or with merging off, and look at the largest `Angle` and
+  `Area` values. The p95 misses a bend in a small area.
+
 ## A UvTestMesh test finds polygon p's chart at the wrong face row
 
 - **Symptom:** `test_uv_chart_set`'s seam test, as first written, expected polygon 0 in
