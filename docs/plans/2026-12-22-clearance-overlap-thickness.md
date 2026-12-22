@@ -529,3 +529,69 @@ No critical findings. Checked in the code: `Skeleton::failed()` and the chord fa
 containment complete once boundaries are disjoint, with a sound box prefilter; the tangent-plane exclusion;
 the fit test's monotonicity; `face_surface_gap`; pruning for d_low; stages 1 and 2 each shippable on stage 0
 alone (stage 2 needs only `nearest.h` and `shape.h`).
+
+## As built: stages 0 and 1 (2026-12-22)
+
+Built: `geom/tri_distance.h`, `geom/tri_meet.h`, `spatial/near_pairs.h`, `topo/query/shape.h`,
+`topo/query/placed.h`, `topo/query/clearance.h` / `clearance_impl.h` / `clearance.cc`,
+`dcc/complex_clearance.h` (registered in `complex_api.h`). Tests: `test_tri_distance`, `test_tri_meet`,
+`test_near_pairs`, `test_clearance`, `dcc/test_dcc_clearance`; the two random ones also as
+`test_tri_distance_long` and `test_clearance_long` (label `long`).
+
+### Where it differs from the plan, and why
+
+- **The triangle distance interval comes from a separating axis, not a shape-factor bound.** d_high is
+  |p − q| plus the witnesses' rounding (128 u M). d_low projects both triangles on r = p − q: (min_A r·x −
+  max_B r·y) / |r|, less the rounding of the dot products. That holds for any p and q, so slivers need no
+  shape factor and no fallback to edges; a bad witness only widens the interval. Everything is relative to
+  A's first corner, and M is the local magnitude. On well-shaped triangles the width is within 2⁻⁴⁰ M.
+- **The oracle uses `BigInt`** (`tests/support/bigint_oracle.h`): exact squared distances of disjoint
+  triangles as rationals, not `WideInt<N>`. The meet oracle is an exact separating-axis test on small
+  integer corners.
+- **Placement code is in `topo/query/placed.h`,** not `shape.h`: `PlaceMap`, `placed_triangles`,
+  `PlacedTree`.
+- **The work frame needs a similarity.** One complex under one similarity placement works in its own frame.
+  Otherwise the smaller set goes into the larger one's frame only if the larger one's placement is a
+  similarity (|MᵀM − s²I| ≤ 2⁻³⁰ s²) and its inverse is certified (residual ρ < 1/2; place_eps grows by
+  |Inv| / (1 − ρ)). Otherwise both go to the common frame. Under a shear the plan's choice would measure
+  distances in a frame that distorts them. Distances in a local frame are scaled by σ_lo and σ_hi.
+- **Statuses with options:** `Beyond` only with `max_distance`; `Under`, `NotUnder`, `Straddles` only with a
+  threshold, and they replace `Meeting`, `Apart` and `Contact`. `Inside` comes first under every option.
+- **The reported `low` is clamped to ≥ 0.**
+- **`face_gap` includes `.e.tol` on every face,** not only on curved ones: a tolerant edge is a gap
+  wherever it is.
+- **Containment components are joined through edges only** (breadth-first through radial cycles), so two
+  sheets touching at a vertex are two components. A finer partition is still correct: each part is
+  connected and disjoint from the other surface.
+- **A `Meeting` witness is an approximate point of the meeting** (where an edge crosses the other
+  triangle), for reporting only.
+- **Command:** `faceA` and `faceB` are Optional inputs and outputs (a pointer can't default to null).
+  `maxDistance` and `threshold` are off when negative. The outputs `faceA` and `faceB` are unset without a
+  witness. A refused input or a face of the other object's complex is refused with a sentence; the
+  outside, named as a solid by a face and side, is refused too.
+
+### Not done
+
+- The "faceted pin in a hole of rotated arcs" case and an arc-edge sheet case: no arc fixture in
+  `test_clearance` yet. Curved edges are covered only through `face_gap`'s code.
+- `nearest.h` (stage 2) and a clearance benchmark (`bench_clearance.cc`).
+- An MSVC `/bigobj` for `test_dcc_clearance`, if MSVC ASan needs it (see `docs/debugging.md`, C1128).
+
+### Tests and mutants
+
+- **Local runs (Windows, clang Release):** `test_tri_distance` 0.37 s, `test_tri_meet` 0.77 s,
+  `test_near_pairs` 0.32 s, `test_clearance` 0.30 s (60 random prism pairs against brute force),
+  `test_dcc_clearance` 0.13 s. `--long`: `test_tri_distance` 12.5 s, `test_clearance` 6.3 s (2000 pairs);
+  these two are labelled `long`.
+- **Mutants, one at a time, all killed:**
+
+| Mutant | Killed by |
+|---|---|
+| partition faces included (`surface_of_solid` keeps faces with both sides solid) | `test_clearance` |
+| containment skipped | `test_clearance` |
+| mirrors not rewound in `placed_triangles` | `test_clearance` |
+| error bound 0, d_high (`hi = n`) | `test_tri_distance` (`test_clearance` passes) |
+| error bound 0, d_low (no rounding margins) | `test_tri_distance` (`test_clearance` passes) |
+| surface gap left out of d_high | `test_clearance` |
+| placement not applied to the smaller input | `test_clearance` |
+| `NoUndo` dropped from the command | `test_dcc_clearance` |

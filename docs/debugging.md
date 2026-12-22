@@ -1755,3 +1755,22 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - **Fix / technique:** `ComplexBlock` now uses `ValidateMode::Local`. Anything that makes its own `Editor` outside a test
   must choose a mode. To see where an edit's time goes, repeat it with `ValidateMode::None`: the difference is
   validation. Debug builds also hash the whole complex at every commit (`verify_redo`), so time a release build.
+
+## A command with an optional pointer input or output is refused before it runs
+
+- **Symptom:** `'ubertopo.complex.clearance' needs input 'faceA'` when no face was given, or `left its output
+  'faceA' unset, and it isn't Optional and has no default` after `exec` returned ok.
+- **Cause:** coredcc requires every command input and output that has no explicit default. A pointer can't
+  take a null default, so "no face" has to be declared.
+- **Fix / technique:** add `.access(PropAccess::Optional)` (it ORs into the flags, so it can follow
+  `NotRemembered`). In `exec`, test `isUndefined()` before `tryPointer()`; a test reading the output does the
+  same.
+
+## clearance() reports Contact for boxes that look flush
+
+- **Symptom:** two boxes with a common face, placed by one rotation that doesn't round exactly, give
+  `Contact` with `low == 0` and a small `high`, not `Meeting`.
+- **Cause:** that is the definition: placing rounds the corners differently, so the triangles' exact test can
+  find them apart by about 2⁻⁵² of their magnitude, while d_low, lowered by `place_eps`, is 0.
+- **Fix / technique:** none needed. `Apart` here would be a bug. To see where an interval came from, compare
+  `place_eps`, the faces' gaps (`SurfaceSet::gap`) and `tri_distance`'s `hi − lo`; the widest is the cause.

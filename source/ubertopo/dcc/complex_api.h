@@ -22,6 +22,7 @@
  * Only C = double: `ubertopo.Complex` is the double complex's block type.
  */
 
+#include "ubertopo/dcc/complex_clearance.h"
 #include "ubertopo/dcc/complex_drag.h"
 #include "ubertopo/dcc/complex_layouts.h"
 #include "ubertopo/dcc/complex_object.h"
@@ -459,6 +460,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(register_complex_occupancy_at(rt));
   CDCC_TRY(register_complex_unwrap(rt));
   CDCC_TRY(register_complex_layouts(rt));
+  CDCC_TRY(register_complex_clearance(rt));
   return register_complex_type<C>(rt, coredcc::StructId::of(kComplexStruct), complex_set_undo);
 }
 
