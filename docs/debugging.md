@@ -1795,9 +1795,13 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   class from a far contact. This happens near a large coplanar face, or where the tangent-plane rule was
   disabled.
 - **Cause:** fit tests near the true radius fail but not certifiably (the contact lies within the sphere's
-  error), so high never moves. Separately, a large coplanar triangle's point-triangle bound has an error of
-  about 2⁻⁴⁶ of its size, which can exceed a small triangle's slack and fail every ball.
-- **Fix / technique:** `ball()` probes 1 + `rel_width`/4 above an uncertain failure. `fit()` bounds coplanar
-  triangles (by orient3d) by c's distance to p's plane. To debug, print each fit test's r, `fits`, `fails`,
-  `contact.d` and `contact.hi`. A run of "fails 0" at one radius is the first cause; failures at every
-  radius from a coplanar face are the second.
+  error), so high never moves. Separately, a large triangle that is coplanar or nearly so has a
+  point-triangle bound with an error of about 12u of its size. That error can exceed a small triangle's
+  slack and fail every ball.
+- **Fix / technique:**
+  - `ball()` probes 1 + `rel_width`/4 above an uncertain failure.
+  - `fit()` also bounds every triangle by its plane's distance from c, through orient3d's value, whose
+    error is relative to the distance. An exemption for exactly coplanar triangles wasn't enough: a turn
+    rounds the corners off the plane.
+  - To debug, print each fit test's r, `fits`, `fails`, `contact.d` and `contact.hi`. A run of "fails 0" at
+    one radius is the first cause; failures at every radius from a flat neighbour are the second.

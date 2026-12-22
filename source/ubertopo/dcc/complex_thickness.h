@@ -26,7 +26,7 @@
  *   corner it is moved a little inside its triangle (`moved`).
  * - Refused, as sentences: those of clearance's inputs, a matrix that isn't a
  *   similarity, a face to sample that isn't on the solid's boundary, a point
- *   that isn't finite.
+ *   that isn't finite, a cornerAngle outside (0, 180].
  */
 
 #include "ubertopo/dcc/complex_clearance.h"
@@ -93,6 +93,17 @@ inline coredcc::PropValue vec(const litestl::math::double3 &v)
   return coredcc::PropValue::ofVec3(v[0], v[1], v[2]);
 }
 
+/** cornerAngle must be in (0, 180] degrees. */
+inline coredcc::Status corner_angle(coredcc::Context &ctx, const char *who)
+{
+  const double a = ctx.inputs()->get("cornerAngle")->asFloat();
+  if (!(a > 0 && a <= 180)) {
+    return clearance_detail::error_of(who, coredcc::StatusCode::InvalidArgument,
+                                      "cornerAngle: it must be over 0 and at most 180 degrees");
+  }
+  return coredcc::Status();
+}
+
 } // namespace thickness_detail
 
 /** Changes nothing (see the file comment). */
@@ -104,6 +115,7 @@ struct ComplexThickness {
     if (!ctx.library()) {
       return clearance_detail::error_of(kLabel, coredcc::StatusCode::FailedPrecondition, "no library");
     }
+    CDCC_TRY(thickness_detail::corner_angle(ctx, kLabel));
     auto s = std::make_unique<clearance_detail::Shape>();
     CDCC_TRY(thickness_detail::solid(ctx, kLabel, *s, false));
     std::vector<uint32_t> rows;
@@ -113,6 +125,7 @@ struct ComplexThickness {
   {
     using coredcc::PropValue;
     namespace td = thickness_detail;
+    CDCC_TRY(td::corner_angle(ctx, kLabel));
     auto s = std::make_unique<clearance_detail::Shape>();
     CDCC_TRY(td::solid(ctx, kLabel, *s, true));
     std::vector<uint32_t> rows;

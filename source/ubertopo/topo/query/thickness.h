@@ -14,21 +14,32 @@
  *    is left out of the minimum unless corners_as_zero (then a corner reads
  *    0) and isn't refined.
  *  - Ray thickness (the option): the distance along n to the first boundary
- *    triangle; not certified.
+ *    triangle; not certified. A ray that hits nothing gives an unconverged
+ *    sample that is neither a wall nor in the minimum.
  *
  * What is certified, and how:
  *  - Each sample has a bracket [low, high] of diameters, on T(f) (surface gaps
  *    aren't in it; gap_known and max_gap are beside it).
- *  - The fit test for radius r at p: c = p + r n, rounded. The ball fits if
- *    every triangle's distance from c is at least r - eta, eta an absolute
- *    slack of 2^-42 times the local magnitude (|p|, p's triangle's size and
- *    r); then the ball of radius r - eta about c fits, and low = 2 (r - eta).
- *    No relative slack. A triangle exactly in the plane of p's triangle
- *    (orient3d: p's own and its coplanar neighbours) is left out, and c's
- *    distance to that plane, less c's rounding, counts for it instead: so a
- *    large coplanar neighbour, whose point-triangle bound has an error
- *    proportional to its size, can't fail the ball. Any other triangle counts
- *    by its point-triangle bound (geom/tri_distance.h).
+ *  - The fit test for radius r at p: c = p + r n, rounded, is within eps_c
+ *    of c* = p* + r n*, p* the exact point and n* the exact normal (eps_c
+ *    holds n's error, large on slivers, and the roundings of p and c). The
+ *    ball fits if every triangle is at least need = r - eta - eps_c from c,
+ *    eta an absolute slack of 2^-42 times the local magnitude (|p|, p's
+ *    triangle's size and r); then the ball of radius need - eps_c about c*
+ *    fits, and that radius is the low. A triangle counts by the larger of its
+ *    point-triangle bound (geom/tri_distance.h) and its plane's distance from
+ *    c (orient3d's value, so its error is relative to that distance): so p's
+ *    own triangle and coplanar or nearly coplanar neighbours of any size
+ *    don't fail a ball whose exact centre is r above p's plane.
+ *  - A wall's low is certified: a ball of radius rho about c* fitting means
+ *    the ball touching p fits at rho - (r - rho) / (1 - cos(pcq)) at worst,
+ *    within the low for pcq over 120 degrees, to first order in the opposite
+ *    face's curvature. A corner's low is not (the factor 1 / (1 - cos) is
+ *    unbounded for a near-tangent contact); corners are out of the minimum,
+ *    or read 0.
+ *  - The floor: a wall thinner than about eta (a fin of two coincident faces,
+ *    say) reads thick, because its faces are within eta of p's plane. "The
+ *    minimum is never wrongly no" holds above that floor.
  *  - A ball fails certifiably if a triangle's high, plus a bound on how far c
  *    is from the exact p + r n*, is below r: only then is high = 2 r.
  *  - Shrinking balls (Ma et al. 2012) give the guesses; a step is a fit test,
@@ -49,8 +60,8 @@
  * dominant one (spacing h sqrt(|n_dom|), so about area / h^2 per triangle,
  * and the triangles of one face share it); a triangle with none gets its
  * centroid. Never on an edge: a sample nearer than 10^-6 h to an edge of its
- * triangle moves to the centroid of the part of the triangle away from that
- * edge. Refinement in rounds, each reading only the previous round's values:
+ * triangle moves along the height to 2 10^-6 h from it (at most a third of
+ * the way). Refinement in rounds, each reading only the previous round's values:
  * a triangle's spacing is halved where a wall sample on it and a wall sample
  * on it or on a neighbour across an edge, within 1.5 times their spacing,
  * differ by more than a quarter, or where a bracket of it straddles the

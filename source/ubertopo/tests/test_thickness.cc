@@ -26,6 +26,8 @@
  * result; a shear is refused; thickness_at, and its move off an edge;
  * Lattice and float. */
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -41,6 +43,7 @@
 #include "ubertopo/topo/query/nearest.h"
 #include "ubertopo/topo/query/placed.h"
 #include "ubertopo/topo/query/thickness.h"
+#include "ubertopo/topo/query/thickness_impl.h"
 #include "ubertopo/topo/regions.h"
 #include "ut_test.h"
 
@@ -62,16 +65,18 @@ template <geom::CoordType C> struct Model {
   FaceBvh<C> bvh;
   SurfaceSet<C> set;
 
-  Model(test::GridBuilder<C> &g, const I3 &inside)
+  Model(test::GridBuilder<C> &g, const I3 &inside) : Model(g, test::pt<C>(inside), 0) {}
+  /* @p inside any point inside */
+  Model(test::GridBuilder<C> &g, const geom::Point<C> &inside, int, const BuildPolicy &policy = {})
   {
     BuildReport br;
-    UT_CHECK(g.b.build(k, br));
+    UT_CHECK(g.b.build(k, br, policy));
     RegionReport rr;
     UT_CHECK(build_regions(k, rr));
     tess.build(k);
     bvh.build(k, tess);
     test::Oracle<C> o(k);
-    const uint32_t r = o.region(test::pt<C>(inside));
+    const uint32_t r = o.region(inside);
     set = surface_of_solid(solid_of_region<C>(k, tess, RegionRef(r)));
     UT_CHECK(set.ok());
   }
@@ -88,7 +93,8 @@ template <geom::CoordType C> std::unique_ptr<Model<C>> box(const I3 &lo, const I
 
 /** A prism over @p loops (outer counter-clockwise, holes clockwise), z in
  * [0, h]; @p inside a grid point inside it. */
-std::unique_ptr<Model<double>> prism(const std::vector<std::vector<UV>> &loops, int64_t h, const I3 &inside)
+template <geom::CoordType C = double>
+std::unique_ptr<Model<C>> prism(const std::vector<std::vector<UV>> &loops, int64_t h, const I3 &inside)
 {
   Prism p;
   p.loops = loops;
@@ -98,9 +104,9 @@ std::unique_ptr<Model<double>> prism(const std::vector<std::vector<UV>> &loops, 
       p.m[i][j] = i == j;
     }
   }
-  test::GridBuilder<double> g;
-  test::prisms::add_prism<double>(g, p);
-  return std::make_unique<Model<double>>(g, inside);
+  test::GridBuilder<C> g;
+  test::prisms::add_prism<C>(g, p);
+  return std::make_unique<Model<C>>(g, inside);
 }
 
 ThicknessOptions opts(uint32_t n, bool keep = true)
@@ -205,11 +211,12 @@ template <geom::CoordType C> int check_convex(const Model<C> &m, const Thickness
   for (const ThicknessSample &s : r.samples) {
     const Truth t = truth(pl, fs, s.side / 2, s.point);
     const double want = ray ? t.ray : 2 * t.r;
-    const double tol = 1e-9 * (want + 1);
-    bool ok = s.low <= want + tol;
-    if (s.converged) {
-      ok = ok && s.high >= want - tol;
-    }
+    /* the oracle's own rounding, a few u of the answer: far below the fit
+     * test's slack (2^-42 of the local magnitude), so a low that leaves out
+     * the slack shows */
+    const double tol = 1e-15 * want;
+    const bool ok0 = s.low <= want + tol && s.high >= want - tol;
+    bool ok = ok0;
     if (!ray && s.converged && t.second > 1.02 * t.r && std::fabs(t.cos_sep + 0.5) > 0.01) {
       classed++;
       ok = ok && s.wall == (t.cos_sep < -0.5);
@@ -278,6 +285,11 @@ void long_plate()
   const auto m = box<double>({0, 0, 0}, {1000, 1000, 2});
   const Thickness r = thickness<double>(m->set, Placement(), opts(2000, false), &m->bvh);
   UT_CHECK(r.has_max && r.max.low <= 2 * kU && r.ball_diameter <= 2 * kU && r.min.low >= 0.98 * 2 * kU);
+  /* thickness_at on a triangle 700 times the wall: its size is in the fit
+   * test's slack, as in thickness() */
+  const ThicknessAt a = thickness_at<double>(m->set, Placement(), double3(2 * kU, 2 * kU, 3 * kU), NONE, {}, &m->bvh);
+  UT_CHECK(a.status == ThicknessStatus::Ok && a.sample.wall && a.sample.converged && a.sample.low <= 2 * kU &&
+           a.sample.low >= 0.98 * 2 * kU && a.sample.high >= 2 * kU);
 }
 
 void box_ball()
@@ -551,6 +563,33 @@ void other_types()
     const Thickness r = thickness<float>(m->set, Placement(), opts(400), &m->bvh);
     UT_CHECK(r.status == ThicknessStatus::Ok && r.min.low <= 4 * kU && r.min.low >= 0.98 * 4 * kU);
   }
+  /* the knife-edge wedge in both */
+  {
+    const auto m = prism<geom::Lattice>({{{0, 0}, {64, -11}, {64, 11}}}, 64, {40, 0, 32});
+    const Thickness r = thickness<geom::Lattice>(m->set, Placement(), opts(600), &m->bvh);
+    UT_CHECK(r.status == ThicknessStatus::Ok && check_convex(*m, r, false, "lattice wedge") > 50);
+  }
+  {
+    const auto m = prism<float>({{{0, 0}, {64, -11}, {64, 11}}}, 64, {40, 0, 32});
+    const Thickness r = thickness<float>(m->set, Placement(), opts(600), &m->bvh);
+    UT_CHECK(r.status == ThicknessStatus::Ok && check_convex(*m, r, false, "float wedge") > 50);
+  }
+}
+
+/* no two samples at one point, even where a face's edges lie on the
+ * lattice's lines */
+void distinct_samples()
+{
+  for (const uint32_t n : {96u, 100u, 384u, 1536u}) {
+    const auto m = box<double>({0, 0, 0}, {64, 64, 4});
+    const Thickness r = thickness<double>(m->set, Placement(), opts(n), &m->bvh);
+    std::vector<std::array<double, 3>> ps;
+    for (const ThicknessSample &s : r.samples) {
+      ps.push_back({s.point[0], s.point[1], s.point[2]});
+    }
+    std::sort(ps.begin(), ps.end());
+    UT_CHECK(std::adjacent_find(ps.begin(), ps.end()) == ps.end());
+  }
 }
 
 /* nearest() against every triangle */
@@ -576,17 +615,143 @@ void nearest_brute()
     }
     const NearestPoint a = nearest<double>(m->set, m->bvh, x);
     const NearestPoint b = nearest<double>(m->set, pt, turn.apply(x));
-    const double tol = 1e-13;
-    const bool ok = a.found && b.found && a.low <= best + tol && best <= a.high + tol && b.low <= best + tol &&
-                    best <= b.high + tol && a.high - a.low < 1e-12 && std::fabs(a.distance - best) < 1e-12;
+    /* the rounding level of these magnitudes (under a metre) */
+    const double tol = 0x1p-48;
+    const bool ok = a.found && b.found && a.low <= best && best <= a.high && b.low <= best + tol &&
+                    best <= b.high + tol && a.high - a.low < 0x1p-46 && std::fabs(a.distance - best) < tol;
     if (!ok && bad++ < 3) {
       fprintf(stderr, "  nearest: %.17g [%.17g, %.17g] placed [%.17g, %.17g]\n", best, a.low, a.high, b.low, b.high);
     }
     /* within a max_distance below it: not found, and low says so */
     const NearestPoint z = nearest<double>(m->set, m->bvh, x, best * 0.5);
-    UT_CHECK(!z.found || z.distance <= best * 0.5 + tol);
+    UT_CHECK(!z.found && z.low <= best && z.low >= best * 0.5 - tol);
   }
   UT_CHECK(bad == 0);
+}
+
+/* sliver triangles in the wedge's slanted face, evaluated directly with a
+ * tight bracket. A triangle with an angle of about 10^-6 may have a normal
+ * off by eps_n, about 10^-8, so the ball's centre leaves the exact normal
+ * line by that much of r, and the opposite face, at 160 degrees, moves at
+ * first order. These corners are exact, so their computed normal isn't off:
+ * it is set off by 0.9 eps_n, in a random direction across the face, the
+ * worst the bound allows. The low must still be below the oracle's and the
+ * high above it */
+void sliver()
+{
+  namespace d = thickness_detail;
+  const auto m = wedge();
+  const std::vector<Plane> pl = planes(*m);
+  const std::vector<uint32_t> fs = faces_of(*m);
+  uint32_t own = NONE, own_side = 0;
+  for (const uint32_t sd : m->set.sides) {
+    if (pl[sd / 2].m[1] > 0.5) {
+      own = sd / 2;
+      own_side = sd;
+    }
+  }
+  UT_CHECK(own != NONE);
+  const sides::BvhSide<double> side(m->set, m->bvh);
+  d::Ctx cx;
+  cx.opt.rel_width = 1e-13;
+  cx.opt.max_steps = 400;
+  cx.r_max = 11 * kU;
+  SplitMix64 rng(11);
+  int bad = 0;
+  /* a point (64 s, -11 s, z) units is exactly on the face */
+  const auto at = [](double s_, double z_) { return double3(64 * s_ * kU, -11 * s_ * kU, z_ * kU); };
+  for (int it = 0; it < 40; it++) {
+    const double sa = 0.125 + double(rng.below(64)) / 128;
+    const double za = 8 + double(rng.below(48));
+    const double eps = (rng.below(2) ? 1 : -1) * std::ldexp(1.0, -14 - int(rng.below(4)));
+    double3 q[3] = {at(sa, za), at(sa + 0.25, za), at(sa + 0.25, za + eps)};
+    if (rng.below(2)) {
+      std::swap(q[1], q[2]);
+    }
+    d::BTri b = d::make_btri(q, own_side, 0);
+    if (d::dot(b.n, pl[own].m) < 0) {
+      b = d::make_btri(q, own_side ^ 1, 0);
+    }
+    {
+      const double3 t1 = double3(64, -11, 0) * (1 / std::sqrt(64.0 * 64 + 11 * 11)), t2(0, 0, 1);
+      const double a = double(rng.below(1 << 20)) / (1 << 20) * 2 * std::numbers::pi;
+      const double3 off = (t1 * std::cos(a) + t2 * std::sin(a)) * (0.9 * b.eps_n);
+      b.n = b.n + off;
+      b.n = b.n * (1 / d::norm(b.n));
+    }
+    const double3 p = (q[0] + q[1] + q[2]) * (1.0 / 3);
+    const Truth t = truth(pl, fs, own, p);
+    const d::Eval ev = d::evaluate(side, cx, b, p);
+    /* a ball just under the truth can't fail certifiably, however its
+     * centre is off */
+    const d::FitResult f = d::fit(side, b, p, t.r * (1 - 1e-12));
+    const bool ok = ev.lo <= t.r * (1 + 1e-15) && ev.hi >= t.r * (1 - 1e-15) && ev.lo >= t.r * (1 - 1e-6) && !f.fails;
+    if (!ok && bad++ < 3) {
+      fprintf(stderr, "  sliver: [%.17g, %.17g] want %.17g (eps_n %g)\n", ev.lo, ev.hi, t.r, b.eps_n);
+    }
+  }
+  UT_CHECK(bad == 0);
+  /* a ray out of the solid misses: no value, not a wall */
+  {
+    const auto bx = box<double>({0, 0, 0}, {8, 8, 8});
+    const sides::BvhSide<double> bs(bx->set, bx->bvh);
+    const double3 c3[3] = {double3(0, 0, 8 * kU), double3(8 * kU, 0, 8 * kU), double3(0, 8 * kU, 8 * kU)};
+    d::BTri tb = d::make_btri(c3, 0, 0);
+    tb.n = double3(0, 0, 1); /* up, out of the box */
+    d::Ctx rc;
+    rc.opt.method = ThicknessMethod::Ray;
+    rc.r_max = 4 * kU;
+    const d::Eval ev = d::evaluate(bs, rc, tb, double3(2 * kU, 2 * kU, 8 * kU));
+    UT_CHECK(!ev.wall && !ev.converged && !ev.contact.has);
+  }
+}
+
+/* coplanar_neighbour turned by 0.3 rad about z, its corners rounded: the big
+ * face is no longer exactly in the small one's plane, and its point-triangle
+ * bound's error (about 12 u of 16 m) is above the small triangle's slack, so
+ * only the plane's bound, whose error is relative to the distance, lets the
+ * ball fit */
+void rotated_neighbour()
+{
+  test::GridBuilder<double> g;
+  const int64_t L = 2048;
+  const double cs = std::cos(0.3), sn = std::sin(0.3);
+  const auto rot = [&](const double3 &x) { return double3(cs * x[0] - sn * x[1], sn * x[0] + cs * x[1], x[2]); };
+  const auto at = [&](int64_t x, int64_t y, bool top) {
+    const I3 k{x, y, x + (top ? 2 : 0)};
+    if (!g.vkeys.count(k)) {
+      const double3 v = rot(double3(double(k[0]) * kU, double(k[1]) * kU, double(k[2]) * kU));
+      g.vkeys[k] = g.b.vertex(ident::derive_generator(g.root, "v", k[0], k[1], k[2]), geom::Point<double>(v[0], v[1], v[2]));
+    }
+    return k;
+  };
+  g.face({{at(-L, -L, 1), at(L, -L, 1), at(L, L, 1), at(-L, L, 1)}, {at(0, 0, 1), at(0, 1, 1), at(1, 1, 1), at(1, 0, 1)}});
+  g.face({{at(0, 0, 1), at(1, 0, 1), at(1, 1, 1), at(0, 1, 1)}});
+  g.face({{at(-L, -L, 0), at(-L, L, 0), at(L, L, 0), at(L, -L, 0)}});
+  g.face({{at(-L, -L, 0), at(L, -L, 0), at(L, -L, 1), at(-L, -L, 1)}});
+  g.face({{at(-L, L, 0), at(-L, L, 1), at(L, L, 1), at(L, L, 0)}});
+  g.face({{at(-L, -L, 0), at(-L, -L, 1), at(-L, L, 1), at(-L, L, 0)}});
+  g.face({{at(L, -L, 0), at(L, L, 0), at(L, L, 1), at(L, -L, 1)}});
+  BuildPolicy pol;
+  pol.allow_projectable_faces = true; /* the rounded corners aren't exactly planar */
+  Model<double> m(g, rot(double3(5 * kU, 5 * kU, 6 * kU)), 0, pol);
+  uint32_t small = NONE;
+  double least = INFINITY;
+  for (const uint32_t sd : m.set.sides) {
+    const TessFace<double> e = m.tess.face(sd / 2);
+    const double size = e.box_max[0] - e.box_min[0];
+    if (size < least) {
+      least = size;
+      small = sd / 2;
+    }
+  }
+  const double w = std::sqrt(2.0) * kU;
+  const ThicknessAt a = thickness_at<double>(m.set, Placement(), rot(double3(0.5 * kU, 0, 3.5 * kU)), small, {}, &m.bvh);
+  UT_CHECK(a.status == ThicknessStatus::Ok && a.sample.low <= w * (1 + 1e-12) && a.sample.low >= 0.98 * w &&
+           a.sample.wall);
+  if (!(a.sample.low >= 0.98 * w)) {
+    fprintf(stderr, "  rotated: [%.17g, %.17g] want %.17g\n", a.sample.low, a.sample.high, w);
+  }
 }
 
 } // namespace
@@ -608,5 +773,8 @@ int main()
   at_a_point();
   coplanar_neighbour();
   other_types();
+  distinct_samples();
+  sliver();
+  rotated_neighbour();
   return ut_test_end();
 }

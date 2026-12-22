@@ -25,10 +25,15 @@ using dcc::id_key;
 
 constexpr double kU = 1.0 / 256; /* a grid unit */
 
-Complex<C> plate(bool regions = true)
+Complex<C> plate(bool regions = true, bool stacked = false)
 {
   test::GridBuilder<C> g;
   g.box({0, 0, 0}, {32, 32, 4});
+  if (stacked) {
+    g.box({0, 0, 4}, {32, 32, 8}); /* a second solid on top: z = 4 is inside */
+    /* a sheet inside the lower one, its region on both sides */
+    g.face({{{8, 8, 2}, {24, 8, 2}, {24, 24, 2}, {8, 24, 2}}});
+  }
   Complex<C> k;
   BuildReport br;
   UT_CHECK(g.b.build(k, br));
@@ -288,12 +293,42 @@ void test_refusals()
   litestl::util::Vector<cd::PropValue> fl;
   fl.append(cd::PropValue::ofPointer(gone));
   UT_CHECK(in.set("faces", cd::PropValue::ofList(std::move(fl))).ok());
-  UT_CHECK(!s.run(*s.def, std::move(in)).ok());
+  UT_CHECK(refused(s.run(*s.def, std::move(in)), "faces[0]: resolve: no item"));
+  /* a null item in faces */
+  in = s.inputs(*s.def);
+  litestl::util::Vector<cd::PropValue> nl;
+  nl.append(cd::PropValue::ofPointer(cd::StableRef()));
+  UT_CHECK(in.set("faces", cd::PropValue::ofList(std::move(nl))).ok());
+  UT_CHECK(refused(s.run(*s.def, std::move(in)), "faces[0]: no face given"));
+  /* cornerAngle outside (0, 180] */
+  for (const double a : {0.0, -10.0, 200.0}) {
+    in = s.inputs(*s.def);
+    UT_CHECK(in.set("cornerAngle", cd::PropValue::ofFloat(a)).ok());
+    UT_CHECK(refused(s.run(*s.def, std::move(in)), "cornerAngle: it must be over 0"));
+  }
+  in = s.inputs(*s.def);
+  UT_CHECK(!in.set("cornerAngle", cd::PropValue::ofFloat(NAN)).ok()); /* the bag refuses NaN */
   /* a point that isn't finite: the bag refuses it already */
   in = s.inputs(*s.at);
   UT_CHECK(!in.set("point", cd::PropValue::ofVec3(NAN, 0, 0)).ok());
   /* no object */
   UT_CHECK(!s.run(*s.def, s.def->newInputs()).ok());
+  /* two solids stacked: their common face at z = 4 is inside the solid */
+  Site t(plate(true, true));
+  const uint32_t mid = t.face_at(2, 4);
+  UT_CHECK(mid != NONE);
+  litestl::util::Vector<cd::PropValue> ml;
+  ml.append(cd::PropValue::ofPointer(t.face(mid)));
+  in = t.inputs(*t.def);
+  UT_CHECK(in.set("faces", cd::PropValue::ofList(std::move(ml))).ok());
+  UT_CHECK(refused(t.run(*t.def, std::move(in)), "faces[0]: this face isn't on the solid's boundary"));
+  const uint32_t sheet = t.face_at(2, 2);
+  UT_CHECK(sheet != NONE);
+  in = t.inputs(*t.at);
+  UT_CHECK(in.set("face", cd::PropValue::ofPointer(t.face(sheet))).ok());
+  UT_CHECK(in.set("side", cd::PropValue::ofEnum(0)).ok());
+  UT_CHECK(in.set("point", cd::PropValue::ofVec3(0, 0, 0)).ok());
+  UT_CHECK(refused(t.run(*t.at, std::move(in)), "the solid is on both sides of it"));
 }
 
 } // namespace

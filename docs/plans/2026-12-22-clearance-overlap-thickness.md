@@ -662,16 +662,25 @@ moved out of `clearance_impl.h` so nearest points share them), `topo/query/thick
 
 ### Where it differs from the plan, and why
 
-- **The fit test's slack.** A ball fits if every triangle is at least r − η from c, η = 2⁻⁴² (|p| + the
-  size of p's triangle + 2r), an absolute bound, about 16 times the roundings it covers. The reported low
-  is 2 (r − η). Without it, the rounded c dips through p's plane and no ball fits, as the plan says.
-- **The tangent-plane rule is exact.** A triangle counts as lying in p's tangent plane only if orient3d puts
-  all its corners in the plane of p's triangle. For those, c's distance to that plane counts, less p's
-  offset and c's rounding (the normal's tilt enters squared). A first version bounded every triangle by a
-  half-space test instead; its mutant survived, because η already clears p's own triangle and flat,
-  axis-aligned boxes prune coplanar ones. The exact rule matters where a large coplanar neighbour meets a
-  small triangle near the frame's origin: the neighbour's point-triangle bound has an error of about 2⁻⁴⁶
-  of its size, above the small triangle's η. The test `coplanar_neighbour` builds that on a tilted plate.
+- **The fit test's slack.** (Revised after the review below.) The rounded centre c is within eps_c of the
+  exact one c\* = p\* + r n\*; eps_c holds the normal's error, which is large on slivers. A ball fits if
+  every triangle is at least need = r − η − eps_c from c, with η = 2⁻⁴² (|p| + the size of p's triangle +
+  2r), an absolute slack. The reported radius is need − eps_c, the radius of a ball about c\* that fits.
+  Without η, the rounded c dips through p's plane and no ball fits, as the plan says.
+- **The tangent-plane rule is a plane bound.** (Revised after the review below.) Each triangle counts by
+  the larger of its point-triangle bound and its plane's distance from c. The plane's distance comes from
+  orient3d's value, so its error is relative to the distance (2⁻⁴⁵), not to the triangle's size. So p's
+  own triangle and coplanar or nearly coplanar neighbours of any size don't fail a ball whose exact centre
+  is r above p's plane. Two earlier versions were weaker:
+  - The first, a half-space bound on every triangle, had a surviving mutant.
+  - The second exempted only exactly coplanar triangles (by orient3d), which left a large neighbour that
+    was off-plane by rounding failing every ball.
+  - `coplanar_neighbour` (exact) and `rotated_neighbour` (rounded by a turn) test both cases.
+- **What is certified.** A wall's low is certified. If a ball of radius ρ about c\* fits, the touching
+  ball fits at ρ − (r − ρ)/(1 − cos ∠pcq) at worst, and for a wall (over 120°) that is within the low. A
+  corner's low is not certified, because the factor is unbounded for a near-tangent contact. Corners are
+  left out of the minimum or read 0. A wall thinner than about η (a fin of two coincident faces, say)
+  reads thick, so "never wrongly no" holds only above that floor. `thickness.h` says both.
 - **Samples are a lattice, not a grid per triangle.** A grid of spacing h on each triangle put up to
   13 times too many samples on long thin triangles (59 000 for a target of 10⁴ on a faceted prism). Each
   triangle now takes the points of a square lattice, anchored at the frame's origin, in the plane of the
@@ -694,7 +703,9 @@ moved out of `clearance_impl.h` so nearest points share them), `topo/query/thick
   one more test at high (1 + `rel_width`) finds it.
 - **The ray method** casts its own ray through the face BVH (Möller–Trumbore, hits within 2⁻³⁰ of p left
   out) instead of `FaceQuery::first_blocking`. That works for every coordinate type without rounding p to
-  `Lattice`, and needs no regions. Like the plan's, it isn't certified.
+  `Lattice`, and needs no regions. Like the plan's, it isn't certified. Its barycentric test reaches
+  2⁻³⁰ past each edge, so a ray through a shared edge can't slip between the two triangles. A ray that
+  still misses gives an unconverged sample that is neither a wall nor in the minimum.
 - **The largest ball** steps its centre away from the nearest point, growing the step when the certified
   distance grows and halving it when not; each step is shorter than that distance, so the ball stays
   inside. There is no separate re-centring between two contacts.
@@ -713,19 +724,20 @@ moved out of `clearance_impl.h` so nearest points share them), `topo/query/thick
 ### Not done
 
 - Cases: the drill-point cone, the sharp-rimmed void and the slot. Ray against ball is tested on the
-  knife-edge wedge, against the convex oracle. Lattice and float are tested on a plate only.
+  knife-edge wedge, against the convex oracle.
 - `bench_clearance.cc`: the measurements below came from a scratch program outside the repository.
 - `thickness_at` misses its target (below).
 
 ### Tests, mutants and performance
 
-- **Local runs (Windows, clang Release):** `test_thickness` 0.73 s, `test_dcc_thickness` 0.11 s;
-  `test_clearance` 1.7 s and `test_dcc_clearance` 0.13 s after the `sides.h` move, unchanged.
+- **Local runs (Windows, clang Release), after the review fixes:** `test_thickness` 1.0 s,
+  `test_dcc_thickness` 0.17 s, `test_clearance` 1.75 s, `test_dcc_clearance` 0.19 s.
 - **The convex oracle** (boxes, the knife-edge wedge, a hexagonal prism): the ball touching p inside every
   half-space has radius min over the other planes of h / (1 − n·m), its contact on that plane. Every
-  sample's bracket must hold it, every converged sample's class must agree but near ties, and every ray must
-  equal min h / (−n·m). The normals come from the centroid, not from the code's winding.
-- **Mutants, one at a time, all killed:**
+  sample's bracket, converged or not, must hold it within 10⁻¹⁵ of it (the oracle's own rounding, far
+  below η). Every converged sample's class must agree except near ties, and every ray must equal
+  min h / (−n·m). The normals come from the centroid, not from the code's winding.
+- **Mutants of the first build, one at a time, all killed:**
 
 | Mutant | Killed by |
 |---|---|
@@ -741,11 +753,65 @@ moved out of `clearance_impl.h` so nearest points share them), `topo/query/thick
 
 | Case | Measured | Target |
 |---|---|---|
-| `thickness`, 8 bands | 570 ms: 30 µs a sample, so about 300 ms for 10⁴ samples | < 300 ms for 10⁴ |
-| `thickness`, 1 band | 2.5 s | |
-| `thickness_at` | 235 µs | < 100 µs |
+| `thickness`, 8 bands | 570 ms (610 ms after the review's plane bound): 30–32 µs a sample, so 300–325 ms for 10⁴ samples | < 300 ms for 10⁴ |
+| `thickness`, 1 band | 2.5 s (2.7 s) | |
+| `thickness_at` | 235 µs (276 µs) | < 100 µs |
 
   - A sample takes about 8 fit tests, each about 16 µs: 5 leaves, 34 triangles and 15 point–triangle
     distances.
   - `thickness_at` is one sample and a projection. Meeting its target needs fewer fit tests a sample,
     for instance a first ball nearer than half the box.
+
+### Review of the stage 2 build (fresh context, 2026-12-22)
+
+Every finding was checked in the code first. All of them held, and all were fixed.
+
+| # | Finding | Fix |
+|---|---|---|
+| M1 | `thickness_at` never set `BTri::longest`, so η was smaller than in `thickness()` | `make_btri` builds every boundary triangle in both places |
+| M2 | η didn't cover the normal's error, so on a sliver the rounded centre leaves the normal line by more than η and the low could overstate | need = r − η − eps_c, and the low is need − eps_c, a ball about the exact centre |
+| M3 | a large neighbour that is nearly but not exactly coplanar was measured by its point-triangle bound, whose error (about 12 u of its size) can exceed η, so every fit was uncertain | every triangle counts by the larger of its point-triangle bound and its plane's distance from c, through orient3d's value, whose error is relative to the distance. This replaces the exact-coplanar exemption |
+| L1 | corner brackets aren't certified: the radius error is η/(1 − cos ∠pcq) | documented in `thickness.h`: walls are certified (the factor is under 1 over 120°), corners aren't, and they are left out of the minimum or read 0 |
+| L2 | walls thinner than about η read thick | documented in `thickness.h` as the floor of "never wrongly no" |
+| L3 | a ray miss counted as a wall with low 0, so the minimum was 0; Möller–Trumbore isn't watertight on shared edges | the barycentric test reaches 2⁻³⁰ past each edge; a miss is unconverged and not a wall |
+| L4 | every sample near an edge moved to one barycentric point, so samples could coincide | the sample moves along the height to 2·10⁻⁶ h from the edge, taking the move from the other two coordinates |
+| L5 | `cornerAngle` wasn't checked | refused outside (0, 180]; the bag already refuses NaN |
+| nit | `thin_faces` compared the low without the reported (1 − 4u) factor | the same factor in both |
+
+New and tightened tests:
+- `test_thickness`:
+  - `check_convex` checks low ≤ want and high ≥ want for every sample, converged or not, within 10⁻¹⁵;
+  - `long_plate`: `thickness_at` on 3.9 m triangles (M1);
+  - `sliver`: forty sliver triangles (angles 0.5–4 µrad) in the wedge's face, evaluated directly, with the
+    normal set off by 0.9 eps_n, because exact corners give an exact normal. The bracket must hold the
+    oracle, and a fit just under the truth must not fail certifiably (M2). It also checks that a ray out of a
+    box misses and gives a sample that isn't a wall (L3);
+  - `rotated_neighbour`: `coplanar_neighbour` turned by 0.3 rad, its corners rounded, built as projectable
+    faces (M3);
+  - `distinct_samples`: no two samples at one point, at four sample counts (L4);
+  - float and Lattice on the knife-edge wedge, against the oracle;
+  - `nearest_brute`: brackets exact, width under 2⁻⁴⁶, distance within 2⁻⁴⁸; with a `max_distance` below
+    the answer, nothing found and low between that distance and the answer.
+- `test_dcc_thickness`:
+  - a gone face (checks the message);
+  - a null `faces` item;
+  - a `faces` item inside the solid (two stacked solid boxes);
+  - `thicknessAt` on a sheet inside a solid ("both sides");
+  - `cornerAngle` of 0, −10, 200 and NaN.
+
+Mutants after the review, one at a time:
+
+| Mutant | Result |
+|---|---|
+| the 7 mutants of the first build (the tangent-plane one now drops the plane bound) | all killed, as before |
+| low taken as r, with no slack | killed (plate, convex oracle) |
+| need without eps_c (M2) | killed (`sliver`) |
+| a ray miss counted as a wall | killed (`sliver`'s ray check) |
+| `cornerAngle` unchecked | killed (`test_dcc_thickness`) |
+| `thickness_at` without `longest` (M1) | survives: since the M3 fix, the plane bound clears p's own triangle and its neighbours whatever η is, so `longest` in η no longer decides a fit. The fix is kept for consistency |
+| `fails` without eps_c | survives, and is equivalent: a contact needs d < need = r − η − eps_c, so hi + eps_c < r already holds, up to hi − d, which is below η |
+| the low as need, not need − eps_c | survives: for a wall, the first eps_c already covers the centre's offset projected on the contact direction (at most sin 60° of it). The second is needed for the proof through c\*, and for corners |
+| the plane bound without its error terms | survives: the error is 2⁻⁴⁵ of the distance, below the oracle's resolution (10⁻¹⁵), and η is 8 times larger |
+
+Cost: the plane bound makes `thickness` about 6% slower and `thickness_at` about 17% slower (see the
+performance table above).

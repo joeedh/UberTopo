@@ -108,16 +108,32 @@ struct Ctx {
   double cos_corner = -0.5;  /* cos(corner_angle) */
 };
 
+/** A boundary triangle from its corners (in metres) and its side. */
+inline BTri make_btri(const double3 p[3], uint32_t side, uint32_t tri)
+{
+  BTri b;
+  for (int c = 0; c < 3; c++) {
+    b.p[c] = p[c];
+  }
+  inward_normal(b.p, side, b.n, b.eps_n, b.area);
+  b.longest = std::max({norm(b.p[1] - b.p[0]), norm(b.p[2] - b.p[1]), norm(b.p[0] - b.p[2])});
+  b.side = side;
+  b.tri = tri;
+  return b;
+}
+
 /** The absolute slack of the fit test at radius @p r about sample @p p of
  * @p bt: 2^-42 of the local magnitude (p's coordinates, its triangle's size
- * and the ball's). The roundings it covers are about 2^-46 of that. */
+ * and the ball's). It covers the error of measuring a distance from c, which
+ * is relative to that distance (below 2^-44 of it). */
 inline double eta_of(const BTri &bt, const double3 &p, double r)
 {
   return 0x1p-42 * (inf_norm(p) + bt.longest + 2 * r);
 }
 
-/** How far c = p + r n can be from p* + r n*, p* the exact sample point on
- * the triangle: the normal's error, p's own and the rounding of c. */
+/** How far c = p + r n can be from c* = p* + r n*, p* the exact sample point
+ * on the triangle and n* its exact normal: the normal's error, p's own and
+ * the rounding of c. */
 inline double eps_c(const BTri &bt, const double3 &p, double r)
 {
   const double mag = std::max({inf_norm(bt.p[0]), inf_norm(bt.p[1] - bt.p[0]), inf_norm(bt.p[2] - bt.p[0])});
@@ -127,33 +143,35 @@ inline double eps_c(const BTri &bt, const double3 &p, double r)
 struct FitResult {
   bool fits = false;
   bool fails = false; /* certifiably */
+  double lo = 0;      /* when it fits: a ball of this radius about c* fits */
   Contact contact;
 };
 
+/** A lower bound on the distance from @p x to the plane of @p t, with an
+ * error relative to that distance: orient3d's value (relative error 2^-45)
+ * over an upper bound on |ab x ac|. 0 for a degenerate triangle. */
+inline double plane_below(const Tri &t, const double3 &x)
+{
+  const double3 ab = t.p[1] - t.p[0], ac = t.p[2] - t.p[0];
+  const double len = norm(cross(ab, ac));
+  const double up = len * (1 + 8 * kU) + 16 * kU * norm(ab) * norm(ac);
+  if (!(up > 0)) {
+    return 0;
+  }
+  const double v = std::fabs(geom::vol3_value_ext<double>(t.p[0], t.p[1], t.p[2], x));
+  return v * (1 - geom::vol3_value_rel) / up * (1 - 4 * kU);
+}
+
 /** The fit test for radius @p r at sample @p p of @p bt (see thickness.h).
- * A triangle exactly in the plane of p's (by orient3d, so p's own and its
- * coplanar neighbours) is bounded by c's distance to that plane: c = p + r n
- * rounded, p within eps_p of the plane and n within eps_n of its normal, so
- * that distance is at least r (1 - eps_n^2 / 2) less the roundings, whatever
- * the triangle's size. Any other triangle by its point-triangle bound. */
+ * A triangle counts by the larger of its point-triangle bound and its plane's
+ * distance from c. The plane's bound has an error relative to the distance,
+ * so p's own triangle, its coplanar neighbours and nearly coplanar ones of
+ * any size clear a ball whose exact centre is r above p's plane. */
 template <typename Side> FitResult fit(const Side &side, const BTri &bt, const double3 &p, double r)
 {
-  const double eta = eta_of(bt, p, r);
-  const double need = r - eta;
-  const double3 n = bt.n;
-  const double3 c = p + n * r;
-  /* the plane's bound: p's offset from it (a + v ab + w ac, rounded), c's
-   * rounding, |n| within 4u of 1 and the tilt, quadratic in eps_n */
-  const double eps_p = 16 * kU * (inf_norm(bt.p[0]) + inf_norm(bt.p[1] - bt.p[0]) + inf_norm(bt.p[2] - bt.p[0]));
-  const double plane_lo = (r * (1 - 8 * kU - bt.eps_n * bt.eps_n) - 8 * kU * (inf_norm(p) + r) - eps_p) * (1 - 4 * kU);
-  const auto coplanar = [&](const Tri &t) {
-    for (int i = 0; i < 3; i++) {
-      if (geom::vol3<double>(bt.p[0], bt.p[1], bt.p[2], t.p[i]) != 0) {
-        return false;
-      }
-    }
-    return true;
-  };
+  const double ec = eps_c(bt, p, r);
+  const double need = r - eta_of(bt, p, r) - ec;
+  const double3 c = p + bt.n * r;
   FitResult out;
   const auto cutoff = [&]() { return out.contact.has ? std::min(need, out.contact.d) : need; };
   const auto lower = [&](const spatial::Box &b) { return nearest_detail::point_box_below(c, b); };
@@ -163,7 +181,7 @@ template <typename Side> FitResult fit(const Side &side, const BTri &bt, const d
         return; /* no nearer than its box */
       }
       const geom::ClosestPair cp = geom::point_triangle(c, t.p[0], t.p[1], t.p[2]);
-      if (cp.lo >= need || (plane_lo >= need && coplanar(t))) {
+      if (cp.lo >= need || plane_below(t, c) >= need) {
         return;
       }
       if (cp.d < out.contact.d) {
@@ -181,7 +199,9 @@ template <typename Side> FitResult fit(const Side &side, const BTri &bt, const d
     return true;
   });
   out.fits = !out.contact.has;
-  out.fails = out.contact.has && out.contact.hi + eps_c(bt, p, r) < r;
+  /* every triangle is need from c, so need - ec from c* */
+  out.lo = out.fits ? std::max(0.0, need - ec) : 0;
+  out.fails = out.contact.has && out.contact.hi + ec < r;
   return out;
 }
 
@@ -215,7 +235,7 @@ template <typename Side> Eval ball(const Side &side, const Ctx &cx, const BTri &
     const FitResult f = fit(side, bt, p, r);
     steps++;
     if (f.fits) {
-      lo = std::max(lo, r - eta_of(bt, p, r));
+      lo = std::max(lo, f.lo);
       break;
     }
     ub = std::min(ub, r);
@@ -224,7 +244,7 @@ template <typename Side> Eval ball(const Side &side, const Ctx &cx, const BTri &
       ev.contact = f.contact;
     }
     else if (!f.fails) {
-      above = r * (1 + opt.rel_width / 4) + eta_of(bt, p, r);
+      above = r * (1 + opt.rel_width / 4) + eta_of(bt, p, r) + 2 * eps_c(bt, p, r);
     }
     /* Ma et al.: the ball through p and q with its centre on the normal */
     const double3 d = f.contact.q - p;
@@ -261,7 +281,7 @@ template <typename Side> Eval ball(const Side &side, const Ctx &cx, const BTri &
     const FitResult f = fit(side, bt, p, m);
     steps++;
     if (f.fits) {
-      lo = std::max(lo, m - eta_of(bt, p, m));
+      lo = std::max(lo, f.lo);
       if (!(lo < ub)) {
         ub = hi;
       }
@@ -273,7 +293,7 @@ template <typename Side> Eval ball(const Side &side, const Ctx &cx, const BTri &
     }
     else {
       ub = std::min(ub, m);
-      above = m * (1 + opt.rel_width / 4) + eta_of(bt, p, m);
+      above = m * (1 + opt.rel_width / 4) + eta_of(bt, p, m) + 2 * eps_c(bt, p, m);
     }
     if (ub - lo <= 0x1p-40 * ub && !(above > lo && above < hi)) {
       break; /* an uncertain band at the error level, and nothing to certify above it */
@@ -333,13 +353,16 @@ template <typename Side> Eval ray(const Side &side, const Ctx &cx, const BTri &b
         return;
       }
       const double3 tv = p - t.p[0];
+      /* a little past the edges, so that a ray through a shared edge can't
+       * pass between its two triangles; the nearest hit wins anyway */
+      constexpr double kEdge = 0x1p-30;
       const double uu = dot(tv, pv) / det;
-      if (uu < 0 || uu > 1) {
+      if (uu < -kEdge || uu > 1 + kEdge) {
         return;
       }
       const double3 qv = cross(tv, e1);
       const double vv = dot(d, qv) / det;
-      if (vv < 0 || uu + vv > 1) {
+      if (vv < -kEdge || uu + vv > 1 + kEdge) {
         return;
       }
       const double tt = dot(e2, qv) / det;
@@ -357,9 +380,12 @@ template <typename Side> Eval ray(const Side &side, const Ctx &cx, const BTri &b
     return true;
   });
   if (!ev.contact.has) {
+    /* a miss (an open set can't give one): no value, so neither a wall
+     * nor counted in the minimum */
     ev.lo = 0;
     ev.hi = INFINITY;
     ev.converged = false;
+    ev.wall = false;
     return ev;
   }
   /* radii, as for the ball */
@@ -403,11 +429,15 @@ inline void sites_of(const BTri &bt, uint32_t t, double s, double h, litestl::ut
   }
   const auto add = [&](double l[3]) {
     for (int i = 0; i < 3; i++) {
-      if (l[i] * ht[i] < 1e-6 * h) {
-        /* the centroid of the part away from that edge */
-        l[i] = 2.0 / 3;
-        l[(i + 1) % 3] = l[(i + 2) % 3] = 1.0 / 6;
-        break;
+      const double want = ht[i] > 0 ? std::min(1.0 / 3, 2e-6 * h / ht[i]) : 1.0 / 3;
+      if (l[i] * ht[i] < 1e-6 * h && l[i] < want) {
+        /* along the height, to 2 10^-6 h from that edge, taking the move
+         * from the other two in proportion */
+        const double rest = l[(i + 1) % 3] + l[(i + 2) % 3];
+        const double k = rest > 0 ? (1 - want) / rest : 0;
+        l[(i + 1) % 3] = rest > 0 ? l[(i + 1) % 3] * k : (1 - want) / 2;
+        l[(i + 2) % 3] = rest > 0 ? l[(i + 2) % 3] * k : (1 - want) / 2;
+        l[i] = want;
       }
     }
     Site st;
@@ -730,16 +760,13 @@ Thickness thickness(const SurfaceSet<C> &set, const Placement &place, const Thic
   for (const uint32_t s : set.sides) {
     const TessFace<C> e = set.tess->face(s / 2);
     for (uint32_t t = 0; t < uint32_t(e.tris.size()); t++) {
-      d::BTri b;
+      double3 q[3];
       for (int c = 0; c < 3; c++) {
-        b.p[c] = to_metres<C>(k, e.pts[e.tris[t][c]]);
-        const double x[3] = {b.p[c][0], b.p[c][1], b.p[c][2]};
+        q[c] = to_metres<C>(k, e.pts[e.tris[t][c]]);
+        const double x[3] = {q[c][0], q[c][1], q[c][2]};
         box.add(x);
       }
-      d::inward_normal(b.p, s, b.n, b.eps_n, b.area);
-      b.longest = std::max({d::norm(b.p[1] - b.p[0]), d::norm(b.p[2] - b.p[1]), d::norm(b.p[0] - b.p[2])});
-      b.side = s;
-      b.tri = t;
+      d::BTri b = d::make_btri(q, s, t);
       b.sampled = (want.isEmpty() || want[int(s / 2)]) && b.area > 0;
       if (b.sampled) {
         area += b.area;
@@ -909,7 +936,7 @@ Thickness thickness(const SurfaceSet<C> &set, const Placement &place, const Thic
     if (counts && (imin < 0 || v < (vals[imin].wall ? vals[imin].lo : 0))) {
       imin = int(i);
     }
-    if (has_t && e.wall && 2 * e.lo * scale < opt.target) {
+    if (has_t && e.wall && 2 * e.lo * scale * (1 - 4 * d::kU) < opt.target) {
       thin[int(bt[int(sites[int(i)].t)].side / 2)] = 1;
     }
     if (opt.keep_samples) {
@@ -999,20 +1026,18 @@ ThicknessAt thickness_at(const SurfaceSet<C> &set, const Placement &place, const
   }
   /* its triangle, as T(f) has it */
   const TessFace<C> e = set.tess->face(np.side / 2);
-  d::BTri b;
-  spatial::Box box;
+  double3 q[3];
   for (int c = 0; c < 3; c++) {
-    b.p[c] = to_metres<C>(k, e.pts[e.tris[np.tri][c]]);
+    q[c] = to_metres<C>(k, e.pts[e.tris[np.tri][c]]);
   }
+  const d::BTri b = d::make_btri(q, np.side, np.tri);
   /* r_max from the tree's box, which holds the solid's */
+  spatial::Box box;
   const double unit = metres_per_unit<C>(k);
   for (int c = 0; c < 3; c++) {
     box.lo[c] = bvh->bounds().lo[c] * unit;
     box.hi[c] = bvh->bounds().hi[c] * unit;
   }
-  d::inward_normal(b.p, np.side, b.n, b.eps_n, b.area);
-  b.side = np.side;
-  b.tri = np.tri;
   /* barycentrics of the nearest point; at least 10^-6 each */
   const double3 ab = b.p[1] - b.p[0], ac = b.p[2] - b.p[0], aq = np.point - b.p[0];
   const double d00 = d::dot(ab, ab), d01 = d::dot(ab, ac), d11 = d::dot(ac, ac);
