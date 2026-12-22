@@ -1,10 +1,13 @@
 /* ubertopo.complex.unwrap (plan 2026-12-20-uv-commands), against the UV API's
  * bulk path on a copy of the complex. The complex is a box, whose six faces
- * AUTO charting unwraps. */
+ * AUTO charting unwraps. With scene types, a block with no active UV set gets
+ * the layout as its active one (plan 2026-12-22-unwrap-active-uv-set). */
 
 #include "dcc_rig.h"
 
 #include "coredcc/lib/io/load.h"
+#include "coredcc/scene/active_attributes.h"
+#include "coredcc/scene/builtins.h"
 
 #include <chrono>
 #include <cmath>
@@ -22,8 +25,13 @@ struct Box {
   cd::BlockHandle h;
   const cd::CommandDef *def = nullptr;
 
-  explicit Box(const std::function<void(Complex<C> &)> &prepare = {}, bool faces = true)
+  /* with @p scene, a host that has coredcc's scene types, so blocks have
+   * active names; without, as the rig is */
+  explicit Box(const std::function<void(Complex<C> &)> &prepare = {}, bool faces = true, bool scene = false)
   {
+    if (scene) {
+      UT_CHECK(cd::registerSceneTypes(r.rt).ok());
+    }
     Complex<C> k;
     if (faces) {
       test::GridBuilder<C> g;
@@ -50,6 +58,15 @@ struct Box {
   ident::PersistentId hash()
   {
     return content_hash(k());
+  }
+  std::string active()
+  {
+    return std::string(cd::activeAttribute(r.lib, h, cd::GeometryRole::Uv));
+  }
+  /* sub-commands of the last step: setActive's */
+  int subs()
+  {
+    return r.history.head() ? r.history.head()->subCount() : -1;
   }
   cd::PropertyBag inputs(std::string_view layout)
   {
@@ -293,6 +310,80 @@ void test_names_and_files()
   UT_CHECK(content_hash(read) == w.hash() && uv::layouts(read).size() == 5);
 }
 
+/* the layout becomes the active UV set, if the block has none and can keep one */
+void test_active_set()
+{
+  const auto scene = [](std::function<void(Complex<C> &)> prepare = {}) { return Box(prepare, true, true); };
+  {
+    Box w(scene());
+    const ident::PersistentId h0 = w.hash();
+    cd::Result<cd::PropertyBag> out = w.run(w.inputs("main"));
+    UT_CHECK(out.ok() && out->get("created")->asBool() && out->get("madeActive")->asBool() && w.active() == "main");
+    /* one step: the columns and the values in the journal, the name a sub-command */
+    UT_CHECK(w.r.history.size() == 1 && w.r.journal(w.h).undo_count() == 2 && w.subs() == 1);
+    const ident::PersistentId h1 = w.hash();
+    UT_CHECK(w.r.ex.undo(w.r.ctx).ok() && w.hash() == h0 && w.active().empty() && !uv::has_layout(w.k(), "main"));
+    UT_CHECK(w.r.ex.redo(w.r.ctx).ok() && w.hash() == h1 && w.active() == "main");
+    /* another layout, or the same again, doesn't take over */
+    for (const char *layout : {"light", "main"}) {
+      out = w.run(w.inputs(layout));
+      UT_CHECK(out.ok() && !out->get("madeActive")->asBool() && w.active() == "main" && w.subs() == 0);
+    }
+    /* deleted, it is no longer active; undo and redo put the name back and take it again */
+    const cd::CommandDef *del = w.r.rt.ext<cd::CommandRegistry>().find(dcc::kComplexDeleteLayoutCommand);
+    cd::PropertyBag in = del->newInputs();
+    UT_CHECK(in.set("block", block_ptr(w.r.lib, w.h)).ok() && in.set("layout", cd::PropValue::ofString("main")).ok());
+    out = w.r.ex.run(w.r.ctx, *del, std::move(in));
+    UT_CHECK(out.ok() && out->get("wasActive")->asBool() && w.active().empty());
+    UT_CHECK(w.r.ex.undo(w.r.ctx).ok() && w.active() == "main");
+    for (int i = 0; i < 3; i++) {
+      UT_CHECK(w.r.ex.undo(w.r.ctx).ok());
+    }
+    UT_CHECK(w.hash() == h0 && w.active().empty());
+    for (int i = 0; i < 3; i++) {
+      UT_CHECK(w.r.ex.redo(w.r.ctx).ok() && w.active() == "main");
+    }
+    UT_CHECK(w.r.ex.redo(w.r.ctx).ok() && w.active().empty());
+  }
+  {
+    /* a name already set stays, even one no layout has */
+    Box w(scene());
+    UT_CHECK(cd::setActiveAttribute(w.r.lib, w.h, cd::GeometryRole::Uv, "ghost").ok());
+    cd::Result<cd::PropertyBag> out = w.run(w.inputs("main"));
+    UT_CHECK(out.ok() && !out->get("madeActive")->asBool() && w.active() == "ghost" && w.subs() == 0);
+  }
+  {
+    /* a layout that exists, unwrapped on a block with no name */
+    Box w(scene([](Complex<C> &k) { UT_CHECK(uv::create_layout(k, "main")); }));
+    cd::Result<cd::PropertyBag> out = w.run(w.inputs("main"));
+    UT_CHECK(out.ok() && !out->get("created")->asBool() && out->get("madeActive")->asBool() && w.active() == "main");
+  }
+  {
+    /* refused: no name */
+    Box w(scene());
+    w.refused(w.inputs(""), Code::InvalidArgument, "no name given");
+    UT_CHECK(w.active().empty());
+  }
+  {
+    /* names this build can't read are kept, and the unwrap still works */
+    Box w(scene());
+    cd::OpaqueAttachment unread;
+    unread.typeName = cd::kActiveAttributesType;
+    unread.payload.version = 99;
+    UT_CHECK(w.r.lib.attachOpaque(w.h, unread).ok());
+    cd::Result<cd::PropertyBag> out = w.run(w.inputs("main"));
+    const cd::TypeId t = cd::TypeId::of(cd::kActiveAttributesType);
+    UT_CHECK(out.ok() && !out->get("madeActive")->asBool() && w.subs() == 0);
+    UT_CHECK(w.r.lib.hasAttachment(w.h, t) && !w.r.lib.attachment(w.h, t));
+  }
+  {
+    /* a host without scene types: no name, and the unwrap works */
+    Box w;
+    cd::Result<cd::PropertyBag> out = w.run(w.inputs("main"));
+    UT_CHECK(out.ok() && !out->get("madeActive")->asBool() && w.active().empty() && w.subs() == 0);
+  }
+}
+
 } // namespace
 
 int main()
@@ -303,5 +394,6 @@ int main()
   test_refusals();
   test_extremes();
   test_names_and_files();
+  test_active_set();
   return ut_test_end();
 }

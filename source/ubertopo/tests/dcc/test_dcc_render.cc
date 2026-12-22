@@ -403,13 +403,17 @@ void test_spaces()
 }
 
 /* core.attribute.setActive works on a complex now, and a bare `uv` finds the
- * active layout */
+ * active layout. The unwrap made "main" active (plan
+ * 2026-12-22-unwrap-active-uv-set), so the command sets "light" */
 void test_active_set()
 {
   World w(box_complex());
   UT_CHECK(cd::registerSceneTypes(w.r.rt).ok());
   UT_CHECK(cd::registerActiveAttributeCommands(w.r.rt).ok());
-  UT_CHECK(w.run_unwrap("main").ok());
+  UT_CHECK(w.run_unwrap("main").ok() && w.run_unwrap("light").ok());
+  std::string name;
+  cd::resolveGeometryName(w.r.lib, w.h, "uv", name);
+  UT_CHECK(name == "uv:main");
   const cd::CommandDef *def = w.r.rt.ext<cd::CommandRegistry>().find(cd::kSetActiveAttributeCommand);
   UT_CHECK(def != nullptr);
   if (!def) {
@@ -417,15 +421,14 @@ void test_active_set()
   }
   cd::PropertyBag in = def->newInputs();
   UT_CHECK(in.set("block", cd::detail::pointerTo(w.r.lib, w.h)).ok());
-  UT_CHECK(in.set("set", cd::PropValue::ofString("main")).ok());
+  UT_CHECK(in.set("set", cd::PropValue::ofString("light")).ok());
   const cd::Status s = w.r.ex.run(w.r.ctx, *def, std::move(in)).status();
   UT_CHECK(s.ok());
   if (!s.ok()) {
     fprintf(stderr, "  setActive: %s\n", s.message());
   }
-  std::string name;
   cd::resolveGeometryName(w.r.lib, w.h, "uv", name);
-  UT_CHECK(name == "uv:main");
+  UT_CHECK(name == "uv:light");
 }
 
 void test_sizes()

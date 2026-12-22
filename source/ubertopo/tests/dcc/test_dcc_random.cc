@@ -843,6 +843,7 @@ struct World {
     UT_CHECK(in.set("pack", cd::PropValue::ofEnum(int64_t(rng.below(3)))).ok());
     UT_CHECK(in.set("resolution", cd::PropValue::ofInt(64)).ok());
     UT_CHECK(in.set("padding", cd::PropValue::ofFloat(1)).ok());
+    const std::string was(cd::activeAttribute(r.lib, h, cd::GeometryRole::Uv));
     Probe p;
     p.probe_start(r.data(h).complex());
     cd::Result<cd::PropertyBag> out = r.ex.run(r.ctx, *def, std::move(in));
@@ -855,6 +856,9 @@ struct World {
     p.has_post = true;
     r.occupancy_probes[r.history.head()->command().as<dcc::ComplexUnwrap>()] = p;
     UT_CHECK(out->get("created")->asBool() == !had && uv::has_layout(r.data(h).complex(), name));
+    /* a block with no active UV set gets this layout as its active one */
+    UT_CHECK(out->get("madeActive")->asBool() == was.empty());
+    UT_CHECK(cd::activeAttribute(r.lib, h, cd::GeometryRole::Uv) == (was.empty() ? std::string(name) : was));
     st.unwraps++;
     st.unwraps_created += !had;
   }

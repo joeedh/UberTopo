@@ -12,11 +12,19 @@
  *   placed charts (UnwrapOptions::clear_unplaced).
  * - canRun refuses what can be known before charting, so that a refusal costs
  *   no redo history. TooLarge is found later, and is taken back.
+ * - A block with no active UV set gets the layout as its active one, through
+ *   `core.attribute.setActive` as a sub-command, so the same undo takes it
+ *   back (plan 2026-12-22-unwrap-active-uv-set). A name already set stays, even
+ *   one no layout has. Skipped where the name can't be kept: a host without
+ *   coredcc's active attributes, or a block whose names this build can't read.
  */
 
 #include "ubertopo/dcc/edit_command.h"
 #include "ubertopo/uv/api.h"
 #include "ubertopo/uv/layout.h"
+
+#include "coredcc/lib/attachment.h"
+#include "coredcc/scene/active_attributes.h"
 
 #include <cmath>
 #include <string>
@@ -50,6 +58,21 @@ inline uv::UnwrapOptions options(const coredcc::PropertyBag &in)
   o.pack.max_pages = uint32_t(in.get("maxPages")->asInt());
   o.clear_unplaced = true;
   return o;
+}
+
+/** Whether the unwrap should make its layout block @p h's active UV set: the
+ * block has none, and can keep one. */
+inline bool should_activate(coredcc::Context &ctx, coredcc::BlockHandle h)
+{
+  const coredcc::TypeId type = coredcc::TypeId::of(coredcc::kActiveAttributesType);
+  if (!ctx.runtime().ext<coredcc::AttachmentTypeRegistry>().find(type)) {
+    return false; /* no scene types: no block has active names */
+  }
+  const coredcc::Library &lib = *ctx.library();
+  if (lib.hasAttachment(h, type) && !lib.attachment(h, type)) {
+    return false; /* unread names: setActive would refuse them, and they are kept */
+  }
+  return coredcc::activeAttribute(lib, h, coredcc::GeometryRole::Uv).empty();
 }
 
 } // namespace unwrap_detail
@@ -118,6 +141,19 @@ struct ComplexUnwrap : EditCommand<double, ComplexUnwrap> {
     for (const uint64_t id : rep.txns) {
       s.adopt(id);
     }
+    const bool activate = unwrap_detail::should_activate(ctx, *target(ctx));
+    if (activate) {
+      const coredcc::CommandDef *def =
+          ctx.runtime().ext<coredcc::CommandRegistry>().find(coredcc::kSetActiveAttributeCommand);
+      if (!def) {
+        return error(coredcc::StatusCode::FailedPrecondition, "core.attribute.setActive isn't registered");
+      }
+      coredcc::PropertyBag in = def->newInputs();
+      CDCC_TRY(in.set("block", *ctx.inputs()->get("block")));
+      CDCC_TRY(in.set("set", coredcc::PropValue::ofString(o.layout))); /* the role is UV when omitted */
+      CDCC_TRY(ctx.executor()->runSub(ctx, *def, std::move(in)).status());
+    }
+    CDCC_TRY(ctx.outputs()->set("madeActive", coredcc::PropValue::ofBool(activate)));
     return write_outputs(*ctx.outputs(), rep, created);
   }
 
@@ -145,7 +181,8 @@ private:
   }
 };
 
-/** Registers `ubertopo.complex.unwrap`. */
+/** Registers `ubertopo.complex.unwrap`, and coredcc's `core.attribute.setActive`,
+ * which a host need not have registered. */
 inline coredcc::Status register_complex_unwrap(coredcc::Runtime &rt)
 {
   using coredcc::PropAccess;
@@ -154,6 +191,7 @@ inline coredcc::Status register_complex_unwrap(coredcc::Runtime &rt)
   namespace ud = unwrap_detail;
   const uv::PackOptions pack;
   auto in = [](PropertyDef d) { return d.access(PropAccess::NotRemembered); };
+  CDCC_TRY(coredcc::registerActiveAttributeCommands(rt));
   return coredcc::addNativeCommand<ComplexUnwrap>(
              rt,
              coredcc::CommandDef(kComplexUnwrapCommand)
@@ -162,7 +200,7 @@ inline coredcc::Status register_complex_unwrap(coredcc::Runtime &rt)
                               "charting replaces the layout's seams; SEAMS keeps to them, and SEAMS_THEN_AUTO splits "
                               "their charts further. With density 0 the charts are scaled to fit maxPages pages (0: "
                               "one). Several PLAIN or LIGHTMAP pages all lie in 0 to 1. Faces that get no place are "
-                              "left without UVs")
+                              "left without UVs. A block with no active UV set gets this layout as its active one")
                  .input(in(PropertyDef::pointerProp("block", coredcc::StructId())))
                  .input(in(PropertyDef::stringProp("layout")))
                  .input(in(PropertyDef::enumProp("charting")
@@ -202,6 +240,7 @@ inline coredcc::Status register_complex_unwrap(coredcc::Runtime &rt)
                                .range(0, uv::kPackMaxPages)
                                .defaultValue(PropValue::ofInt(0))))
                  .output(PropertyDef::boolProp("created").description("Whether the layout was made"))
+                 .output(PropertyDef::boolProp("madeActive").description("Whether the layout became the active UV set"))
                  .output(PropertyDef::intProp("charts"))
                  .output(PropertyDef::intProp("faces").description("Faces in a chart"))
                  .output(PropertyDef::intProp("excluded").description("Faces in no chart"))
