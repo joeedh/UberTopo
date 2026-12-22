@@ -36,6 +36,8 @@
 
 #include "support/locate_oracle.h"
 #include "support/prisms.h"
+#include "support/road_sheet.h"
+#include "support/tri_oracle.h"
 #include "support/splitmix64.h"
 #include "support/topo_fixtures.h"
 #include "ubertopo/geom/tri_distance.h"
@@ -390,11 +392,182 @@ void mirrored_solid()
   UT_CHECK(run(sa, Placement(), sh, shear).status == ClearanceStatus::Inside);
 }
 
-/* random prisms against every triangle pair, both placed in the common frame */
+/* ---- review fixes (2026-12-22) ---- */
+
+/* A's edges carry a gap; A is placed scaled by 10, so its gap is 10 times
+ * larger in the world: in the local frame (A is the smaller set) and in the
+ * common frame (B sheared) */
+void scaled_gaps()
+{
+  const auto a = box<double>({0, 0, 0}, {4, 4, 4});
+  auto &tol = a->k.edges.template get<".e.tol">();
+  for (uint32_t e = 0; e < a->k.edges.capacity(); e++) {
+    tol.set(e, 0.1 * kU);
+  }
+  test::GridBuilder<double> g;
+  g.box({0, 0, 0}, {4, 4, 4});
+  g.box({4, 0, 0}, {8, 4, 4});
+  Model<double> b(g); /* 11 faces: the larger set */
+  const SurfaceSet<double> sa = a->surface(), sb = b.surface();
+  UT_CHECK(sb.triangles > sa.triangles);
+  Placement pa;
+  for (int i = 0; i < 3; i++) {
+    pa.m[i][i] = 10;
+  }
+  /* A is [0, 40] in x, B starts at 70: d = 30, the gap 1 in the world */
+  Placement pb = translate(70 * kU, 0, 0);
+  Placement shear = translate(70 * kU, 0, 0);
+  shear.m[1][0] = 0.25; /* y += x / 4: B's x = 0 face doesn't move */
+  for (const Placement *q : {&pb, &shear}) {
+    const Clearance c = run(sa, pa, sb, *q);
+    UT_CHECK(c.status == ClearanceStatus::Apart && c.gap_known);
+    UT_CHECK(c.low <= 29 * kU && c.high >= 31 * kU && c.high - c.low < 2.01 * kU);
+    if (!(c.low <= 29 * kU && c.high >= 31 * kU)) {
+      fprintf(stderr, "  scaled gaps: [%g, %g] units\n", c.low / kU, c.high / kU);
+    }
+    /* stopped early, the pairs left are bounded by the largest gap, which is
+     * stretched too */
+    for (const double t : {double(NAN), 100 * kU}) {
+      ClearanceOptions o;
+      o.threshold = t;
+      o.abs_err = 25 * kU;
+      const Clearance e = run(sa, pa, sb, *q, o);
+      UT_CHECK(e.low <= 29 * kU && e.high >= 31 * kU);
+    }
+    /* close enough that the gap could close it */
+    const Clearance n = run(sa, pa, sb, then(translate(-29.5 * kU, 0, 0), *q));
+    UT_CHECK(n.status == ClearanceStatus::Contact && n.low == 0);
+  }
+}
+
+/* A's gap is only on the faces at its bottom edge x = 40, z = 0 (scaled):
+ * the bottom face's gap counts even when that pair isn't measured */
+void scaled_gap_one_edge()
+{
+  const auto a = box<double>({0, 0, 0}, {4, 4, 4});
+  test::GridBuilder<double> g;
+  g.box({0, 0, 0}, {4, 4, 4});
+  g.box({4, 0, 0}, {8, 4, 4});
+  Model<double> b(g);
+  auto &tol = a->k.edges.template get<".e.tol">();
+  for (uint32_t e = 0; e < a->k.edges.capacity(); e++) {
+    if (!a->k.edges.live(e)) {
+      continue;
+    }
+    const auto vs = a->k.edge_verts(EdgeRef(e));
+    const auto p0 = a->k.pos(vs[0]), p1 = a->k.pos(vs[1]);
+    if (p0[2] == 0 && p1[2] == 0 && p0[1] == 0 && p1[1] == 0) {
+      tol.set(e, 0.1 * kU); /* the edge y = 0, z = 0: on the bottom and front faces */
+    }
+  }
+  const SurfaceSet<double> sa = a->surface(), sb = b.surface();
+  UT_CHECK(sa.max_gap > 0);
+  Placement pa;
+  for (int i = 0; i < 3; i++) {
+    pa.m[i][i] = 10;
+  }
+  for (const double t : {double(NAN), 100 * kU}) {
+    for (const double err : {0.0, 25 * kU}) {
+      ClearanceOptions o;
+      o.threshold = t;
+      o.abs_err = err;
+      const Clearance c = run(sa, pa, sb, translate(70 * kU, 0, 0), o);
+      UT_CHECK(c.low <= 29 * kU && c.high >= 30 * kU);
+      if (!(c.low <= 29 * kU)) {
+        fprintf(stderr, "  scaled gap on one edge (t %g, err %g): [%g, %g] units\n", t / kU, err / kU, c.low / kU,
+                c.high / kU);
+      }
+    }
+  }
+}
+
+/* two sheets: P at x = 0 with a known gap of 2, Q at x = -1 with an unknown
+ * gap; B from x = 10. Q's T(f) is within d's upper bound, 12, so its gap
+ * matters, whether Q is measured or not (a threshold stops at P) */
+void unknown_gaps()
+{
+  test::GridBuilder<double> g;
+  g.face({{{0, 0, 0}, {0, 4, 0}, {0, 4, 4}, {0, 0, 4}}});
+  g.face({{{-1, 6, 0}, {-1, 10, 0}, {-1, 10, 4}, {-1, 6, 4}}});
+  Model<double> m(g, false);
+  const auto b = box<double>({10, 0, 0}, {14, 10, 4});
+  const SurfaceSet<double> sb = b->solid({{12, 5, 2}});
+  for (int known = 0; known < 2; known++) {
+    SurfaceSet<double> sa = m.surface();
+    for (const uint32_t side : sa.sides) {
+      const uint32_t f = side / 2;
+      const bool p = m.tess.face(f).box_min[0] == 0;
+      sa.gap[int(f)] = p ? 2 * kU : (known ? 0 : -1);
+    }
+    sa.max_gap = 2 * kU;
+    sa.gaps_known = known;
+    for (const double t : {double(NAN), 100 * kU}) {
+      ClearanceOptions o;
+      o.threshold = t;
+      const Clearance c = run(sa, Placement(), sb, Placement(), o);
+      UT_CHECK(c.gap_known == bool(known));
+      UT_CHECK(c.low <= 8 * kU && c.high >= 10 * kU);
+    }
+  }
+  /* the road sheet: its surfaces have no gap bound yet */
+  test::Sheet sh;
+  UT_CHECK(test::build_sheet(sh));
+  TessCache<double> tc;
+  tc.build(sh.fx.k);
+  const SurfaceSet<double> road = surface_of_complex<double>(sh.fx.k, tc);
+  UT_CHECK(road.ok() && !road.gaps_known);
+  const Clearance c = run(road, Placement(), sb, Placement());
+  UT_CHECK(c.status != ClearanceStatus::Refused && !c.gap_known);
+}
+
+/* a quad (one block of two triangles) and a triangle: under a threshold the
+ * search stops at the first pair under it; the other pair of the leaf, nearer,
+ * must still bound low */
+void threshold_in_a_leaf()
+{
+  for (int flip = 0; flip < 2; flip++) {
+    test::GridBuilder<double> g;
+    g.face({{{0, 0, 0}, {8, 0, 0}, {8, 8, 0}, {0, 8, 0}}});
+    Model<double> quad(g, false);
+    /* a sloping triangle above the quad: its corner over one end is 1 above,
+     * the rest higher */
+    test::GridBuilder<double> h;
+    /* its low corner is off both diagonals, so over one quad triangle only */
+    if (flip) {
+      h.face({{{7, 3, 1}, {1, 7, 6}, {1, 1, 6}}});
+    }
+    else {
+      h.face({{{1, 5, 1}, {7, 1, 6}, {7, 7, 6}}});
+    }
+    Model<double> tri(h, false);
+    const SurfaceSet<double> sq = quad.surface(), st = tri.surface();
+    for (const double t : {50 * kU, 3 * kU}) {
+      ClearanceOptions o;
+      o.threshold = t;
+      const Clearance c = run(sq, Placement(), st, Placement(), o);
+      UT_CHECK(c.status == ClearanceStatus::Under && c.low <= kU && c.high >= kU);
+      if (!(c.low <= kU)) {
+        fprintf(stderr, "  threshold in a leaf: [%g, %g] units\n", c.low / kU, c.high / kU);
+      }
+    }
+    ClearanceOptions o;
+    o.abs_err = 10 * kU;
+    const Clearance c = run(sq, Placement(), st, Placement(), o);
+    UT_CHECK(c.low <= kU && c.high >= kU);
+  }
+}
+
+/* random prisms against brute force over every triangle pair placed in the
+ * common frame, under similarities (a local frame), a shear and a
+ * non-uniform scale (the common frame), and a scale of 10; with and without
+ * options. d_ex is the exact distance of the brute force's rounded triangles,
+ * within e of the true one. Checks: d_ex - e <= high and low <= d_ex + e; the
+ * width at most 8 (e + place_eps) + 2^-36 + 2^-28 d (the relative error of
+ * the scales and the triangle intervals); statuses agree with d_ex. */
 void brute_force(int n)
 {
   SplitMix64 r(0xb207e);
-  int checked = 0, apart = 0, meeting = 0;
+  int checked = 0, apart = 0, meeting = 0, common = 0;
   for (int t = 0; t < n; t++) {
     const test::prisms::Prism pa = test::prisms::random_prism(r, 0), pb = test::prisms::random_prism(r, 0);
     Complex<double> ka, kb;
@@ -408,48 +581,124 @@ void brute_force(int n)
     if (!sa.ok() || !sb.ok()) {
       continue;
     }
-    const double ang = 6.283 * double(r.next() >> 11) * 0x1p-53;
-    const Placement qa = rotation(0, 0, 0);
-    const Placement qb = then(translate(kU * double(r.range(-90, 90)), kU * double(r.range(-90, 90)),
-                                        kU * double(r.range(-30, 30))),
-                              turn_z(std::cos(ang), std::sin(ang), 0, 0));
-    const Clearance c = clearance<double, double>(sa, qa, sb, qb);
+    const double ang = 6.283 * r.unit();
+    const int kind = t % 3;
+    Placement qa = rotation(0, 0, 0), lin = turn_z(std::cos(ang), std::sin(ang), 0, 0);
+    if (kind == 1) {
+      lin.m[0][1] += 0.3 * r.unit(); /* a shear */
+      lin.m[2][2] = 0.5 + r.unit();  /* and a non-uniform scale */
+      common++;
+    }
+    else if (kind == 2) {
+      for (int i = 0; i < 3; i++) {
+        for (int j = 0; j < 3; j++) {
+          qa.m[i][j] *= 10;
+        }
+      }
+    }
+    const double sc = kind == 2 ? 10 : 1;
+    Placement qb = then(translate(sc * kU * double(r.range(-90, 90)), sc * kU * double(r.range(-90, 90)),
+                                        sc * kU * double(r.range(-30, 30))),
+                              lin);
+    ClearanceOptions o;
+    const int opt = int(r.below(4));
+    if (opt == 1) {
+      o.threshold = sc * kU * double(r.range(1, 60));
+    }
+    else if (opt == 2) {
+      o.abs_err = sc * kU * double(r.range(1, 20));
+    }
+    else if (opt == 3) {
+      o.max_distance = sc * kU * double(r.range(1, 60));
+    }
+    const Clearance c = clearance<double, double>(sa, qa, sb, qb, o);
     /* brute force in the common frame */
     std::vector<std::array<double3, 3>> wa, wb;
-    for (const auto &[s, q, out] : {std::tuple(&sa, &qa, &wa), std::tuple(&sb, &qb, &wb)}) {
+    double xa = 0, xb = 0;
+    for (const auto &[s, q, out, xm] : {std::tuple(&sa, &qa, &wa, &xa), std::tuple(&sb, &qb, &wb, &xb)}) {
       for (const uint32_t side : s->sides) {
         const TessFace<double> e = s->tess->face(side / 2);
         for (const geom::Triangle &tr : e.tris) {
           out->push_back({q->apply(e.pts[tr[0]]), q->apply(e.pts[tr[1]]), q->apply(e.pts[tr[2]])});
+          for (int k = 0; k < 3; k++) {
+            for (int i = 0; i < 3; i++) {
+              *xm = std::max(*xm, std::fabs(e.pts[tr[k]][i]));
+            }
+          }
         }
       }
     }
-    double lo = INFINITY, hi = INFINITY;
+    const double e = PlaceMap::common(qa).eps(xa) + PlaceMap::common(qb).eps(xb);
+    double hi = INFINITY;
+    for (const auto &x : wa) {
+      for (const auto &y : wb) {
+        hi = std::min(hi, geom::triangle_triangle(x.data(), y.data()).hi);
+      }
+    }
+    /* d_ex over the pairs that could be nearest */
     bool meets = false;
+    double lo_ex = INFINITY; /* the least pair lo, and is d_ex in [L, H]? */
+    const double L = std::max(0.0, c.low - e), H = c.high + e;
+    bool all_ge = true, some_le = false;
     for (const auto &x : wa) {
       for (const auto &y : wb) {
         const geom::ClosestPair cp = geom::triangle_triangle(x.data(), y.data());
-        lo = std::min(lo, cp.lo);
-        hi = std::min(hi, cp.hi);
-        if (cp.lo == 0 && !meets) {
-          meets = geom::triangles_meet<double>(x.data(), y.data());
+        lo_ex = std::min(lo_ex, cp.lo);
+        if (cp.lo > hi && cp.lo > H) {
+          continue; /* farther than some pair: not the nearest, and over H */
         }
+        if (cp.lo == 0 && geom::triangles_meet<double>(x.data(), y.data())) {
+          meets = true;
+          some_le = true;
+          all_ge = all_ge && L == 0;
+          continue;
+        }
+        test::D3a ta3[3], tb3[3];
+        for (int k = 0; k < 3; k++) {
+          ta3[k] = {x[k][0], x[k][1], x[k][2]};
+          tb3[k] = {y[k][0], y[k][1], y[k][2]};
+        }
+        const test::ExactTris ex(ta3, tb3, {L, H});
+        const test::Rat d2 = ex.dist2();
+        const test::BigInt l = ex.scaled(L), h = ex.scaled(H);
+        all_ge = all_ge && (l * l * d2.d).cmp(d2.n) <= 0;
+        some_le = some_le || d2.n.cmp(h * h * d2.d) <= 0;
       }
     }
     checked++;
-    const double slack = 2 * c.place_eps + 1e-12;
-    UT_CHECK(c.low <= hi + slack && lo - slack <= c.high);
-    if (meets) {
-      meeting++;
-      UT_CHECK(c.status == ClearanceStatus::Meeting || c.status == ClearanceStatus::Contact);
+    const bool contains = all_ge && some_le;
+    UT_CHECK(contains);
+    const double width = 8 * (e + c.place_eps) + 0x1p-36 + 0x1p-28 * hi;
+    const bool narrow = c.high - c.low <= width || c.status == ClearanceStatus::Beyond ||
+                        c.status == ClearanceStatus::Under || c.status == ClearanceStatus::NotUnder ||
+                        o.abs_err > 0;
+    UT_CHECK(narrow);
+    if (!contains || !narrow) {
+      fprintf(stderr, "  brute force %d (kind %d, option %d): %s [%.17g, %.17g], brute [%.17g, %.17g] e %g\n", t,
+              kind, opt, clearance_status_name(c.status), c.low, c.high, lo_ex, hi, e);
     }
-    else if (lo > slack) {
-      apart++;
-      UT_CHECK(c.status == ClearanceStatus::Apart);
-      UT_CHECK(std::fabs(c.distance - hi) <= (hi - lo) + slack + 1e-9);
+    if (o.abs_err > 0) {
+      UT_CHECK(c.high - c.low <= o.abs_err + width);
+    }
+    switch (c.status) {
+      case ClearanceStatus::Meeting:
+      case ClearanceStatus::Contact: meeting++; UT_CHECK(lo_ex <= c.high + e); break;
+      case ClearanceStatus::Apart:
+        apart++;
+        UT_CHECK(!meets);
+        break;
+      case ClearanceStatus::Under: UT_CHECK(lo_ex < o.threshold + e); break;
+      case ClearanceStatus::NotUnder: UT_CHECK(!meets && hi >= o.threshold - e); break;
+      case ClearanceStatus::Beyond: UT_CHECK(!meets && hi > o.max_distance - e); break;
+      default: break;
+    }
+    if (meets) {
+      UT_CHECK(c.status != ClearanceStatus::Apart && c.status != ClearanceStatus::NotUnder &&
+               c.status != ClearanceStatus::Beyond);
     }
   }
-  printf("test_clearance: %d brute-force cases, %d apart, %d meeting\n", checked, apart, meeting);
+  printf("test_clearance: %d brute-force cases (%d in the common frame), %d apart, %d meeting or contact\n", checked,
+         common, apart, meeting);
 }
 
 } // namespace
@@ -468,6 +717,10 @@ int main(int argc, char **argv)
   flush_boxes();
   degenerate_placed();
   mirrored_solid();
+  scaled_gaps();
+  scaled_gap_one_edge();
+  unknown_gaps();
+  threshold_in_a_leaf();
   brute_force(heavy ? 2000 : 60);
   return ut_test_end();
 }

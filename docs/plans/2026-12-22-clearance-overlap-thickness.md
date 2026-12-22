@@ -316,6 +316,9 @@ input is `NotRemembered`.
 | `ubertopo.complex.thicknessAt` | `object`, `face`, `point` (world) | `diameterLow`, `diameterHigh`, `centre`, `opposite`, `oppositeFace`, `class` |
 
 - Read-only as above.
+- **`sampleList`** (forgedcc's choice, 2026-12-22; open question 6): per sample its face index, its position,
+  its diameter interval and its corner/wall flag. forgedcc splats the samples onto the surface for a colour
+  map and uses the flag for the legend. No column is written; if one ever is, it is per corner.
 - **`face` and `side`** name the solid (one region), as in clearance; without them it is every region
   stated `Solid`. A `faces` list input restricts where samples are taken (SolidWorks' "faces for local
   analysis"); the whole solid still blocks the balls.
@@ -479,6 +482,9 @@ Nobody has asked for these; forgedcc works on `double` documents.
 5. **Dirty regions:** the commands refuse them. Should they rebuild on a scratch copy instead, as
    `setOccupancy` does? Recommendation: refuse; forgedcc rebuilds.
 6. **Colour maps:** is a list of samples enough for forgedcc, or does it want a column (an edit, with undo)?
+   - **Answered by forgedcc (2026-12-22): the list of samples.** It needs each sample's face index and
+     position, to splat it onto the surface, and the corner/wall flag, for a legend. If a column is ever
+     written, it is per corner. Stage 2's `thickness` output carries those fields.
 7. **Scope:** are stages 1 and 2 enough for now, with overlap after its own review, and the items under
    "Later, if asked" left until someone asks?
 
@@ -595,3 +601,52 @@ Built: `geom/tri_distance.h`, `geom/tri_meet.h`, `spatial/near_pairs.h`, `topo/q
 | surface gap left out of d_high | `test_clearance` |
 | placement not applied to the smaller input | `test_clearance` |
 | `NoUndo` dropped from the command | `test_dcc_clearance` |
+
+### Review of the build (fresh context, 2026-12-22)
+
+All seven findings were checked in the code and fixed.
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | face gaps, in each set's own metres, weren't scaled by the placement | `PlaceMap::stretch()`: σ_hi(S) in the common frame, σ_hi(S)/σ_lo(L) in a local one; per-face gaps and `max_gap` are multiplied by it |
+| 2 | a threshold stop left the rest of the leaf pair out of d_low | the leaf pair's box bound, less the largest slack, goes into d_low |
+| 3 | `gap_known` ignored faces with unknown gaps that were skipped | skipped pairs count when either set has an unknown gap. `gap_known` is false if a face with an unknown gap could be within d_high |
+| 4 | a `Meeting` witness could come from a pair that doesn't meet | a meeting pair is always the witness; d_high is still the least pair high |
+| 5 | `frame_placement`'s rounding isn't in place_eps | documented: the returned placement is the one measured by. Nothing uses it yet |
+| 6 | `tri_distance` read uninitialised witnesses on non-finite input | the witnesses are initialised; with a non-finite corner or witness, lo = 0 and hi = ∞ |
+| 7 | the command copied the face BVH in `canRun` and `exec` | only `exec` takes it. The copy shares the editor's buffers, so it was a flush rather than a deep copy |
+
+New tests:
+- `test_clearance`:
+  - `scaled_gaps`: a gap under a scale of 10, in a local and in the common frame, with early stops;
+  - `scaled_gap_one_edge`: the gap only on faces that aren't nearest, so `max_gap` decides;
+  - `unknown_gaps`: `gap_known` false, with and without a threshold stop, and on the road sheet;
+  - `threshold_in_a_leaf`: a quad's two triangles in one leaf.
+- The brute force now has three kinds of placement: a turn (a local frame), a shear with a non-uniform scale
+  (the common frame) and a scale of 10. Each run has a random option (threshold, `abs_err` or
+  `max_distance`).
+  - It checks that the exact distance of the placed triangles (BigInt), within their place_eps, is in
+    [low, high].
+  - It checks that the width is at most 8 (e + place_eps) + 2⁻³⁶ + 2⁻²⁸ d.
+  - It checks that each status agrees with the exact distance.
+- `test_tri_distance`: NaN and infinite corners.
+- `test_dcc_clearance`: a scaled object with gaps (`Apart`, then `Contact`); the refusal of a face without
+  triangles (a pentagram).
+
+Timings after the review:
+- `test_clearance`: 1.7 s (it was 0.3 s; the BigInt checks and the road sheet).
+- `test_clearance --long`: 52 s.
+- The other tests are unchanged.
+
+Mutants, after the review:
+- The eight above are still killed.
+- Six new mutants were planted. Five are killed:
+  - face gaps not stretched: `test_clearance`, `test_dcc_clearance`;
+  - `max_gap` not stretched: `test_clearance` (`scaled_gap_one_edge`);
+  - the leaf's box bound not counted after a threshold stop: `test_clearance` (`threshold_in_a_leaf`);
+  - skipped pairs with unknown gaps ignored: `test_clearance`;
+  - non-finite input certified: `test_tri_distance`.
+- **The meeting-witness mutant survives.** Choosing the witness by least high only differs from the fix when
+  a pair that doesn't meet, of a face with a smaller gap, is measured before a meeting pair in the same leaf.
+  Nearest-first order makes that rare, and no test builds it.
+- `/bigobj` was added for `test_dcc_clearance` under MSVC.

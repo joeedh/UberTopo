@@ -247,6 +247,20 @@ void point_segment_cases()
 
 } // namespace
 
+/* a NaN or an infinity anywhere: nothing certified */
+void non_finite_cases()
+{
+  for (const double bad : {double(NAN), double(INFINITY)}) {
+    for (int k = 0; k < 6; k++) {
+      litestl::math::double3 a[3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}}, b[3] = {{0, 0, 1}, {1, 0, 1}, {0, 1, 1}};
+      litestl::math::double3 &p = k < 3 ? a[k] : b[k - 3];
+      p = litestl::math::double3(bad, p[1], p[2]);
+      const geom::ClosestPair c = geom::triangle_triangle(a, b);
+      UT_CHECK(c.lo == 0 && c.hi == INFINITY);
+    }
+  }
+}
+
 int main(int argc, char **argv)
 {
   bool heavy = false;
@@ -259,6 +273,7 @@ int main(int argc, char **argv)
   degenerate_cases();
   meeting_cases();
   point_segment_cases();
+  non_finite_cases();
   UT_CHECK(narrow_fails == 0);
   printf("test_tri_distance: %d pairs against the oracle\n", checked);
   return ut_test_end();

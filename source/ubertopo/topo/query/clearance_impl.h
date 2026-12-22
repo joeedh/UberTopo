@@ -71,6 +71,7 @@ template <geom::CoordType C> struct BvhSide {
   const FaceBvh<C> *bvh = nullptr;
   double unit = 1;
   double eps = 0;
+  double stretch = 1; /* the work frame is its own */
   spatial::TreeletSource<Block> src;
 
   BvhSide(const SurfaceSet<C> &s, const FaceBvh<C> &t) : set(&s), bvh(&t), unit(metres_per_unit<C>(*s.k))
@@ -160,13 +161,14 @@ template <geom::CoordType C> struct PlacedSide {
   const SurfaceSet<C> *set = nullptr;
   const PlacedTree *pt = nullptr;
   double eps = 0;
+  double stretch = 1; /* its gaps, in its own metres, times this: the work frame's */
   spatial::BoxTreeSource src;
   /* per face row: its FaceInfo's index, made on demand */
   mutable litestl::util::Vector<uint32_t> slot;
   mutable litestl::util::Vector<FaceInfo> infos;
   mutable litestl::util::Vector<uint32_t> order; /* faces with infos */
 
-  PlacedSide(const SurfaceSet<C> &s, const PlacedTree &t) : set(&s), pt(&t), eps(t.eps)
+  PlacedSide(const SurfaceSet<C> &s, const PlacedTree &t) : set(&s), pt(&t), eps(t.eps), stretch(t.stretch)
   {
     src.tree = &t.tree;
   }
@@ -255,7 +257,8 @@ struct Ctx {
  * @p meet_only, only pairs whose boxes meet, and only for a meeting. */
 template <typename SA, typename SB> void search(const SA &a, const SB &b, const Ctx &cx, bool meet_only, Found &f)
 {
-  const double slack_max = (a.set->max_gap + b.set->max_gap + a.eps + b.eps) * (1 + 4 * kU);
+  /* gaps are in each set's own metres: stretched into the work frame */
+  const double slack_max = (a.set->max_gap * a.stretch + b.set->max_gap * b.stretch + a.eps + b.eps) * (1 + 4 * kU);
   const auto cutoff_world = [&]() {
     if (meet_only) {
       return 0.0;
@@ -289,10 +292,10 @@ template <typename SA, typename SB> void search(const SA &a, const SB &b, const 
       unknown = true;
       return 0.0;
     }
-    return g;
+    return g * side.stretch * (1 + 2 * kU);
   };
   double skipped_low = INFINITY;
-  const auto leaf = [&](const spatial::NearItem &la, const spatial::NearItem &lb, double) {
+  const auto leaf = [&](const spatial::NearItem &la, const spatial::NearItem &lb, double leaf_lower) {
     Tri ta[8], tb[8];
     int na = 0, nb = 0;
     a.tris(la, [&](const Tri &t) {
@@ -314,6 +317,9 @@ template <typename SA, typename SB> void search(const SA &a, const SB &b, const 
         const double tbox = spatial::box_distance_below(ba, tb[j].box());
         if (!(tbox <= cutoff_box())) {
           skipped_low = std::min(skipped_low, to_world_low(tbox, slack));
+          if (unknown) {
+            f.unknown_low = std::min(f.unknown_low, to_world_low(tbox, slack));
+          }
           continue;
         }
         const geom::ClosestPair cp = geom::triangle_triangle(ta[i].p, tb[j].p);
@@ -332,17 +338,20 @@ template <typename SA, typename SB> void search(const SA &a, const SB &b, const 
         if (unknown) {
           f.unknown_low = std::min(f.unknown_low, low);
         }
-        if (high < f.best_high) {
-          f.best_high = high;
+        /* the least high bounds d; a meeting pair is always the witness */
+        if (meets || high < f.best_high) {
           f.wa = ta[i];
           f.wb = tb[j];
           f.cp = cp;
         }
+        f.best_high = std::min(f.best_high, high);
         if (meets) {
           f.meeting = true;
           return false;
         }
         if (cx.has_t && high < cx.opt.threshold) {
+          /* the rest of this leaf pair isn't measured: its box bound counts */
+          skipped_low = std::min(skipped_low, to_world_low(leaf_lower, slack_max));
           return false;
         }
       }
@@ -355,6 +364,10 @@ template <typename SA, typename SB> void search(const SA &a, const SB &b, const 
   }
   if (!meet_only) {
     f.low = std::min(f.low, skipped_low);
+    /* a face with an unknown gap may be anywhere that was skipped */
+    if (!a.set->gaps_known || !b.set->gaps_known) {
+      f.unknown_low = std::min(f.unknown_low, skipped_low);
+    }
   }
   f.stopped = np.stopped;
 }
@@ -450,12 +463,10 @@ template <typename SA, typename SB> Found run(const SA &a, const SB &b, const Ct
     f.meet_tests += m.meet_tests;
     if (m.meeting) {
       f.meeting = true;
-      if (m.best_high < f.best_high) {
-        f.best_high = m.best_high;
-        f.wa = m.wa;
-        f.wb = m.wb;
-        f.cp = m.cp;
-      }
+      f.best_high = std::min(f.best_high, m.best_high);
+      f.wa = m.wa;
+      f.wb = m.wb;
+      f.cp = m.cp;
     }
   }
   bool inside = false;

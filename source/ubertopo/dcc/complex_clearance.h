@@ -55,11 +55,11 @@ struct Shape {
   const ComplexBlock<double> *block = nullptr;
   topo::Placement place;
   topo::SurfaceSet<double> set;
-  topo::FaceBvh<double> bvh;
+  topo::FaceBvh<double> bvh; /* a copy that shares the editor's buffers; exec only */
 };
 
-/** Input set @p x ("A" or "B"). */
-inline coredcc::Status resolve(coredcc::Context &ctx, const char *x, Shape &out)
+/** Input set @p x ("A" or "B"); its tree too if @p tree. */
+inline coredcc::Status resolve(coredcc::Context &ctx, const char *x, Shape &out, bool tree)
 {
   using coredcc::StatusCode;
   const std::string object = std::string("object") + x, face = std::string("face") + x;
@@ -165,7 +165,9 @@ inline coredcc::Status resolve(coredcc::Context &ctx, const char *x, Shape &out)
       return error(StatusCode::FailedPrecondition,
                    object + ": the shape can't be measured (" + topo::shape_status_name(out.set.status) + ")");
   }
-  out.bvh = out.block->face_bvh();
+  if (tree) {
+    out.bvh = out.block->face_bvh();
+  }
   return coredcc::Status();
 }
 
@@ -192,16 +194,16 @@ struct ComplexClearance {
       return clearance_detail::error(coredcc::StatusCode::FailedPrecondition, "no library");
     }
     auto a = std::make_unique<clearance_detail::Shape>(), b = std::make_unique<clearance_detail::Shape>();
-    CDCC_TRY(clearance_detail::resolve(ctx, "A", *a));
-    return clearance_detail::resolve(ctx, "B", *b);
+    CDCC_TRY(clearance_detail::resolve(ctx, "A", *a, false));
+    return clearance_detail::resolve(ctx, "B", *b, false);
   }
   coredcc::Status exec(coredcc::Context &ctx)
   {
     using coredcc::PropValue;
     namespace cd = clearance_detail;
     auto a = std::make_unique<cd::Shape>(), b = std::make_unique<cd::Shape>();
-    CDCC_TRY(cd::resolve(ctx, "A", *a));
-    CDCC_TRY(cd::resolve(ctx, "B", *b));
+    CDCC_TRY(cd::resolve(ctx, "A", *a, true));
+    CDCC_TRY(cd::resolve(ctx, "B", *b, true));
     topo::ClearanceOptions opt;
     const double md = ctx.inputs()->get("maxDistance")->asFloat(), t = ctx.inputs()->get("threshold")->asFloat();
     if (md >= 0) {

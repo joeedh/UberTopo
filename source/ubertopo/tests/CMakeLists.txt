@@ -517,6 +517,7 @@ if (UBERTOPO_COREDCC)
     target_compile_options(test_dcc_commands PRIVATE /bigobj)
     target_compile_options(test_dcc_datapath PRIVATE /bigobj)
     target_compile_options(test_dcc_random PRIVATE /bigobj)
+    target_compile_options(test_dcc_clearance PRIVATE /bigobj)
   endif()
   # 10 s in Release (packing at the ends of the ranges), 58 s under msvc-asan
   set_property(TEST test_dcc_unwrap APPEND PROPERTY LABELS san_slow)

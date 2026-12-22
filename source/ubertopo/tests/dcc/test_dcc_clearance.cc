@@ -25,13 +25,17 @@ using CS = topo::ClearanceStatus;
 
 constexpr double kU = 1.0 / 256; /* a grid unit */
 
-Complex<C> box(const test::I3 &lo, const test::I3 &hi, bool regions = true, bool solid = true)
+Complex<C> box(const test::I3 &lo, const test::I3 &hi, bool regions = true, bool solid = true, double tol = 0)
 {
   test::GridBuilder<C> g;
   g.box(lo, hi);
   Complex<C> k;
   BuildReport br;
   UT_CHECK(g.b.build(k, br));
+  auto &etol = k.edges.template get<".e.tol">();
+  for (uint32_t e = 0; tol > 0 && e < k.edges.capacity(); e++) {
+    etol.set(e, tol);
+  }
   if (regions) {
     RegionReport rr;
     UT_CHECK(build_regions(k, rr));
@@ -259,6 +263,33 @@ void test_inside()
   UT_CHECK(o.status.ok() && o.st == CS::Apart && near(o.d, 6 * kU));
 }
 
+/* A's edges carry a gap of 0.1; its object scales it by 10: the gap is 1 in
+ * the world, so a box 0.5 away isn't apart */
+void test_scaled_gaps()
+{
+  /* B has more triangles, so A is the one placed into the other's frame */
+  test::GridBuilder<C> g;
+  g.box({0, 0, 0}, {4, 4, 4});
+  g.box({4, 0, 0}, {8, 4, 4});
+  Complex<C> two;
+  BuildReport br;
+  RegionReport rr;
+  UT_CHECK(g.b.build(two, br) && build_regions(two, rr));
+  for (uint32_t r = 1; r < two.regions.capacity(); r++) {
+    if (two.regions.live(r)) {
+      UT_CHECK(topo::set_occupancy(two, RegionRef(r), topo::Occupancy::Solid));
+    }
+  }
+  Site s(box({0, 0, 0}, {4, 4, 4}, true, true, 0.1 * kU), std::move(two));
+  s.place(0, d3(0, 0, 0), 10);
+  s.place(1, d3(43 * kU, 0, 0)); /* A is [0, 40] */
+  Site::Out o = s.run(Site::In());
+  UT_CHECK(o.status.ok() && o.st == CS::Apart && o.lo <= 2 * kU && o.hi >= 4 * kU && o.gap_known);
+  s.place(1, d3(40.5 * kU, 0, 0));
+  o = s.run(Site::In());
+  UT_CHECK(o.status.ok() && o.st == CS::Contact && o.lo == 0);
+}
+
 bool refused(const Site::Out &o, const char *what)
 {
   const bool ok = !o.status.ok() && std::string(o.status.message()).find(what) != std::string::npos;
@@ -302,6 +333,21 @@ void test_refusals()
     UT_CHECK(!s.run(in).status.ok());
   }
   {
+    /* a face without triangles: a pentagram, which the builder accepts */
+    test::GridBuilder<C> g;
+    g.face({{{0, 100, 0}, {59, -81, 0}, {-95, 31, 0}, {95, 31, 0}, {-59, -81, 0}}});
+    Complex<C> star;
+    BuildReport br;
+    BuildPolicy opt;
+    opt.allow_projectable_faces = false;
+    UT_CHECK(g.b.build(star, br, opt));
+    Site s(box({0, 0, 0}, {4, 4, 4}), std::move(star));
+    s.place(1, d3(200 * kU, 0, 0));
+    Site::In in;
+    in.solid[1] = false;
+    UT_CHECK(refused(s.run(in), "has no triangles"));
+  }
+  {
     /* no region stated Solid */
     Site s(box({0, 0, 0}, {4, 4, 4}, true, false), box({0, 0, 0}, {4, 4, 4}));
     s.place(1, d3(7 * kU, 0, 0));
@@ -315,6 +361,7 @@ int main()
 {
   test_apart();
   test_inside();
+  test_scaled_gaps();
   test_refusals();
   return ut_test_end();
 }

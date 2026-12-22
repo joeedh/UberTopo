@@ -75,7 +75,7 @@ inline double clamp01(double v)
 
 /** A candidate pair, relative to the base corner. */
 struct Cand {
-  V p, q;
+  V p{{0, 0, 0}}, q{{0, 0, 0}};
   double d2 = INFINITY;
 };
 inline void keep(Cand &best, const V &p, const V &q)
@@ -190,6 +190,19 @@ inline ClosestPair finish(const Cand &best, const V *a, int na, const V *b, int 
 {
   using litestl::math::double3;
   ClosestPair out;
+  bool finite = std::isfinite(m);
+  for (int i = 0; i < na + nb + 2; i++) {
+    const V &x = i < na ? a[i] : (i < na + nb ? b[i - na] : (i == na + nb ? best.p : best.q));
+    finite = finite && std::isfinite(x[0]) && std::isfinite(x[1]) && std::isfinite(x[2]);
+  }
+  if (!finite) {
+    /* non-finite input: no witness, nothing certified */
+    out.p = out.q = double3(o[0], o[1], o[2]);
+    out.d = NAN;
+    out.lo = 0;
+    out.hi = INFINITY;
+    return out;
+  }
   out.p = double3(best.p[0] + o[0], best.p[1] + o[1], best.p[2] + o[2]);
   out.q = double3(best.q[0] + o[0], best.q[1] + o[1], best.q[2] + o[2]);
   const V r = sub(best.p, best.q);

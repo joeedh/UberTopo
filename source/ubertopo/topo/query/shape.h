@@ -97,7 +97,10 @@ struct Placement {
 };
 
 /** @p p after the frame's origin: tile-local metres into @p p's frame. The
- * sum of the translations is rounded once, like any placed point. */
+ * translation is rounded once (about u |M origin|), and that rounding isn't
+ * in place_eps: the returned placement is the one measured by, so a caller
+ * that composes frames this way accepts a shift of that size. Nothing uses
+ * it yet; ubertopo.complex.newObject puts the origin in the world matrix. */
 inline Placement frame_placement(const geom::TileFrame &f, const Placement &p)
 {
   Placement o = p;

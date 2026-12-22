@@ -44,6 +44,7 @@ public:
     m.mode_ = Mode::Common;
     m.s_ = s;
     m.mirror_ = det3(s.m) < 0;
+    m.stretch_ = placement_scale(s).hi;
     return m;
   }
   /** Into the tile-local frame of the complex placed by @p l. False if l's
@@ -84,6 +85,13 @@ public:
   /** A Euclidean bound on |computed - exact| for every placed point x with
    * |x|inf <= @p xmax: place_eps. 0 for Own. */
   double eps(double xmax) const;
+  /** A bound on how much the map stretches a length (its largest singular
+   * value): a surface gap of the placed set, in its own metres, times this is
+   * one in the work frame. 1 for Own. */
+  double stretch() const
+  {
+    return stretch_;
+  }
 
   static double det3(const double m[3][4])
   {
@@ -100,6 +108,7 @@ private:
   /* |S|inf (largest row sum), |s - l|inf bound, |Inv|inf, the inverse's
    * certified norm bound K and residual rho */
   double norm_s_ = 0, norm_t_ = 0, norm_inv_ = 0, k_ = 0, rho_ = 0;
+  double stretch_ = 1;
 };
 
 inline double row_norm(const double m[3][4], int cols)
@@ -165,6 +174,10 @@ inline bool PlaceMap::local(const Placement &s, const Placement &l, PlaceMap &ou
     t = std::max(t, std::fabs(s.m[r][3]) + std::fabs(a[r][3]));
   }
   m.norm_t_ = t;
+  /* sigma_max(S) / sigma_min(L), else |Inv|2 <= sqrt(3) K */
+  const PlacementScale ls = placement_scale(l);
+  const double inv2 = ls.lo > 0 ? 1 / ls.lo * (1 + 2 * u) : 1.7321 * m.k_;
+  m.stretch_ = placement_scale(s).hi * inv2 * (1 + 2 * u);
   out = m;
   return true;
 }
@@ -217,6 +230,7 @@ struct PlacedTree {
   litestl::util::Vector<PlacedTri> tris;
   spatial::BoxTree tree; /* over tris, one per leaf position: order() maps */
   double eps = 0;        /* place_eps of every corner */
+  double stretch = 1;    /* PlaceMap::stretch */
   bool mirror = false;
   spatial::Box bounds;
 };
@@ -247,6 +261,7 @@ template <geom::CoordType C> void placed_triangles(const SurfaceSet<C> &set, con
     }
   }
   out.eps = map.eps(xmax);
+  out.stretch = map.stretch();
   litestl::util::Vector<spatial::Box> boxes;
   boxes.reserve_exact(out.tris.size());
   for (const PlacedTri &t : out.tris) {
