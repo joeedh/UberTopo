@@ -56,13 +56,53 @@ struct Shape {
   topo::Placement place;
   topo::SurfaceSet<double> set;
   topo::FaceBvh<double> bvh; /* a copy that shares the editor's buffers; exec only */
+  uint32_t face = ident::NONE; /* the face named, if any */
 };
 
-/** Input set @p x ("A" or "B"); its tree too if @p tree. */
-inline coredcc::Status resolve(coredcc::Context &ctx, const char *x, Shape &out, bool tree)
+inline coredcc::Status error_of(const char *who, coredcc::StatusCode code, const std::string &what)
+{
+  return coredcc::Status::error(code, (std::string(who) + ": " + what).c_str());
+}
+
+/** The row of the face @p ref names, which must be of @p block's complex;
+ * @p name is the input, for the sentences. */
+inline coredcc::Status face_row(coredcc::Context &ctx, const char *who, const std::string &name, const std::string &object,
+                                const ComplexBlock<double> *block, const coredcc::StableRef &ref, uint32_t &row)
 {
   using coredcc::StatusCode;
-  const std::string object = std::string("object") + x, face = std::string("face") + x;
+  const auto error = [&](StatusCode code, const std::string &what) { return error_of(who, code, what); };
+  const coredcc::Result<coredcc::ResolvedPath> rp = coredcc::resolve(ctx, ref);
+  if (!rp.ok()) {
+    return error(rp.status().code(), name + ": " + rp.status().message());
+  }
+  if (rp->kind != coredcc::ResolvedPath::Kind::Struct || rp->ptr.type != coredcc::StructId::of(kFaceStruct)) {
+    return error(StatusCode::TypeMismatch, name + ": this isn't a face of a complex");
+  }
+  const ElementItem<double> &it = *static_cast<const ElementItem<double> *>(rp->ptr.data);
+  if (it.block != block) {
+    return error(StatusCode::InvalidArgument, name + ": this face isn't of " + object + "'s complex");
+  }
+  const topo::IdLookup l = block->editor().find_id(topo::Grp::Faces, it.id);
+  if (l.count != 1) {
+    return error(StatusCode::NotFound, name + ": no one face has this id");
+  }
+  row = l.row;
+  return coredcc::Status();
+}
+
+/** The names of one shape's inputs, and whether it is a solid. */
+struct ShapeInputs {
+  const char *who = kWho;
+  std::string object, face, side;
+  bool solid = false;
+};
+
+/** The shape @p in names; its tree too if @p tree. */
+inline coredcc::Status resolve_shape(coredcc::Context &ctx, const ShapeInputs &in, Shape &out, bool tree)
+{
+  using coredcc::StatusCode;
+  const auto error = [&](StatusCode code, const std::string &what) { return error_of(in.who, code, what); };
+  const std::string &object = in.object, &face = in.face;
   coredcc::Library &lib = *ctx.library();
   const coredcc::Result<coredcc::BlockHandle> ob = coredcc::detail::blockOf(ctx, object.c_str());
   if (!ob.ok()) {
@@ -109,25 +149,11 @@ inline coredcc::Status resolve(coredcc::Context &ctx, const char *x, Shape &out,
   const coredcc::StableRef *ref = fv && !fv->isUndefined() ? fv->tryPointer() : nullptr;
   uint32_t row = ident::NONE;
   if (ref && !ref->isNull()) {
-    const coredcc::Result<coredcc::ResolvedPath> rp = coredcc::resolve(ctx, *ref);
-    if (!rp.ok()) {
-      return error(rp.status().code(), face + ": " + rp.status().message());
-    }
-    if (rp->kind != coredcc::ResolvedPath::Kind::Struct || rp->ptr.type != coredcc::StructId::of(kFaceStruct)) {
-      return error(StatusCode::TypeMismatch, face + ": this isn't a face of a complex");
-    }
-    const ElementItem<double> &it = *static_cast<const ElementItem<double> *>(rp->ptr.data);
-    if (it.block != out.block) {
-      return error(StatusCode::InvalidArgument, face + ": this face isn't of " + object + "'s complex");
-    }
-    const topo::IdLookup l = out.block->editor().find_id(topo::Grp::Faces, it.id);
-    if (l.count != 1) {
-      return error(StatusCode::NotFound, face + ": no one face has this id");
-    }
-    row = l.row;
+    CDCC_TRY(face_row(ctx, in.who, face, object, out.block, *ref, row));
   }
-  const uint32_t side = ctx.inputs()->get(std::string("side") + x)->asEnum() == 0 ? 0 : 1;
-  const bool solid = ctx.inputs()->get(std::string("solid") + x)->asBool();
+  out.face = row;
+  const uint32_t side = ctx.inputs()->get(in.side)->asEnum() == 0 ? 0 : 1;
+  const bool solid = in.solid;
   const topo::TessCache<double> &tess = out.block->tess();
   if (solid) {
     if (k.regions_dirty) {
@@ -169,6 +195,17 @@ inline coredcc::Status resolve(coredcc::Context &ctx, const char *x, Shape &out,
     out.bvh = out.block->face_bvh();
   }
   return coredcc::Status();
+}
+
+/** Input set @p x ("A" or "B") of the clearance command. */
+inline coredcc::Status resolve(coredcc::Context &ctx, const char *x, Shape &out, bool tree)
+{
+  ShapeInputs in;
+  in.object = std::string("object") + x;
+  in.face = std::string("face") + x;
+  in.side = std::string("side") + x;
+  in.solid = ctx.inputs()->get(std::string("solid") + x)->asBool();
+  return resolve_shape(ctx, in, out, tree);
 }
 
 /** A reference to face @p f of @p s's block, the form `faceAt` writes. */

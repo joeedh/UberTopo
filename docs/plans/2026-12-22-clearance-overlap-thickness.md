@@ -1,7 +1,8 @@
 # Clearance, wall thickness and overlap
 
 Status: **v4 (2026-12-22), after three fresh-context reviews** (the third of stages 0–2 only; see the
-reviews at the end). Not approved.
+reviews at the end). The owner approved building stages 0–2; stages 0–2 are built (see the As built
+sections at the end).
 - Stages 1 (clearance) and 2 (thickness) are ready for the owner.
 - Stage 3 (overlap) is an outline. Its design needs its own focused review before it is built.
 
@@ -650,3 +651,101 @@ Mutants, after the review:
   a pair that doesn't meet, of a face with a smaller gap, is measured before a meeting pair in the same leaf.
   Nearest-first order makes that rare, and no test builds it.
 - `/bigobj` was added for `test_dcc_clearance` under MSVC.
+
+## As built: stage 2 (2026-12-22)
+
+Built: `topo/query/nearest.h` (stage 0's last primitive), `topo/query/sides.h` (the two input sides,
+moved out of `clearance_impl.h` so nearest points share them), `topo/query/thickness.h` /
+`thickness_impl.h` / `thickness.cc` (double, float, Lattice), `dcc/complex_thickness.h`
+(`ubertopo.complex.thickness`, `ubertopo.complex.thicknessAt`, registered in `complex_api.h`). Tests:
+`test_thickness`, `dcc/test_dcc_thickness` (with `/bigobj` under MSVC), both push tier.
+
+### Where it differs from the plan, and why
+
+- **The fit test's slack.** A ball fits if every triangle is at least r − η from c, η = 2⁻⁴² (|p| + the
+  size of p's triangle + 2r), an absolute bound, about 16 times the roundings it covers. The reported low
+  is 2 (r − η). Without it, the rounded c dips through p's plane and no ball fits, as the plan says.
+- **The tangent-plane rule is exact.** A triangle counts as lying in p's tangent plane only if orient3d puts
+  all its corners in the plane of p's triangle. For those, c's distance to that plane counts, less p's
+  offset and c's rounding (the normal's tilt enters squared). A first version bounded every triangle by a
+  half-space test instead; its mutant survived, because η already clears p's own triangle and flat,
+  axis-aligned boxes prune coplanar ones. The exact rule matters where a large coplanar neighbour meets a
+  small triangle near the frame's origin: the neighbour's point-triangle bound has an error of about 2⁻⁴⁶
+  of its size, above the small triangle's η. The test `coplanar_neighbour` builds that on a tilted plate.
+- **Samples are a lattice, not a grid per triangle.** A grid of spacing h on each triangle put up to
+  13 times too many samples on long thin triangles (59 000 for a target of 10⁴ on a faceted prism). Each
+  triangle now takes the points of a square lattice, anchored at the frame's origin, in the plane of the
+  two axes other than its normal's dominant one (spacing h √|n_dom|); one with none gets its centroid.
+  Faces share the lattice, so the count follows their area. A model of many thin triangles still gets
+  about one sample per triangle (18 773 for 10⁴ on the bench model below).
+- **Refinement halves a triangle's spacing; it doesn't split triangles.** "Neighbouring samples" are wall
+  samples on the triangle or an edge-neighbour within 1.5 times the coarser spacing (a cell hash), so a
+  smooth map stops being refined as spacing falls. Comparing all of a triangle's and its neighbours'
+  samples instead refined a V-notch plate to 190 000 samples.
+- **`max_samples` defaults to 4 `target_samples`** (the plan gave no number). Straddling triangles come
+  before the others.
+- **The shrinking ball starts at half the least extent of the solid's box,** not half its diagonal: a ball
+  inside the solid lies in its box. That is also the first certified high.
+- **Uncertain fit tests.** A ball that fails but not certifiably (a contact within the error of the sphere)
+  leaves high unchanged, so bisection could close on it with high still at its start and the class taken
+  from a far contact. The next probe then goes to 1 + `rel_width`/4 above it, which certifies high.
+- **`max_steps`** (40) counts shrinking steps and bisection steps together.
+- **The class's contact** is the nearest triangle inside the failing ball at high. When the first ball fits,
+  one more test at high (1 + `rel_width`) finds it.
+- **The ray method** casts its own ray through the face BVH (Möller–Trumbore, hits within 2⁻³⁰ of p left
+  out) instead of `FaceQuery::first_blocking`. That works for every coordinate type without rounding p to
+  `Lattice`, and needs no regions. Like the plan's, it isn't certified.
+- **The largest ball** steps its centre away from the nearest point, growing the step when the certified
+  distance grows and halving it when not; each step is shorter than that distance, so the ball stays
+  inside. There is no separate re-centring between two contacts.
+- **Commands.**
+  - `thicknessAt` takes `side` too: `face` and `side` name the solid, as for `thickness`, and the point is
+    projected onto `face` (any boundary face without one). A face with the solid on both sides is refused.
+  - Outputs beyond the plan's table:
+    - `thickness`: `minHigh` and `maxHigh` (the highs beside the lows), `ballCentre` and `ballDiameter`
+      (the plan's `ball`), `spacing` and `gapKnown`;
+    - `thicknessAt`: `point` (the projected point), `converged` and `moved`.
+  - `min` and `max` are −1 without a wall sample.
+  - A `sampleList` item is `{face (row), position, low, high, wall}`.
+  - `faces` is a list of Optional pointers with an empty default (coredcc's rules, `docs/debugging.md`).
+  - The shared input code of `complex_clearance.h` became `resolve_shape` and `face_row`.
+
+### Not done
+
+- Cases: the drill-point cone, the sharp-rimmed void and the slot. Ray against ball is tested on the
+  knife-edge wedge, against the convex oracle. Lattice and float are tested on a plate only.
+- `bench_clearance.cc`: the measurements below came from a scratch program outside the repository.
+- `thickness_at` misses its target (below).
+
+### Tests, mutants and performance
+
+- **Local runs (Windows, clang Release):** `test_thickness` 0.73 s, `test_dcc_thickness` 0.11 s;
+  `test_clearance` 1.7 s and `test_dcc_clearance` 0.13 s after the `sides.h` move, unchanged.
+- **The convex oracle** (boxes, the knife-edge wedge, a hexagonal prism): the ball touching p inside every
+  half-space has radius min over the other planes of h / (1 − n·m), its contact on that plane. Every
+  sample's bracket must hold it, every converged sample's class must agree but near ties, and every ray must
+  equal min h / (−n·m). The normals come from the centroid, not from the code's winding.
+- **Mutants, one at a time, all killed:**
+
+| Mutant | Killed by |
+|---|---|
+| inward normal flipped | `test_thickness` (plate) |
+| minimum taken from r_hi | `test_thickness` (plate; the minimum is the least low) |
+| r_lo raised by a shrinking step without a fit test | `test_thickness` (convex oracle) |
+| tangent-plane triangles not left out | `test_thickness` (`coplanar_neighbour`) |
+| separation angle replaced by the normal angle | `test_thickness` (V-notch under 60°) |
+| corner rule replaced by face adjacency | `test_thickness` (knife edge; convex oracle) |
+| `NoUndo` dropped from `thicknessAt` | `test_dcc_thickness` |
+
+- **Performance** (Release, the default options; a 2500-gon prism of 9 996 triangles, 18 773 samples):
+
+| Case | Measured | Target |
+|---|---|---|
+| `thickness`, 8 bands | 570 ms: 30 µs a sample, so about 300 ms for 10⁴ samples | < 300 ms for 10⁴ |
+| `thickness`, 1 band | 2.5 s | |
+| `thickness_at` | 235 µs | < 100 µs |
+
+  - A sample takes about 8 fit tests, each about 16 µs: 5 leaves, 34 triangles and 15 point–triangle
+    distances.
+  - `thickness_at` is one sample and a projection. Meeting its target needs fewer fit tests a sample,
+    for instance a first ball nearer than half the box.

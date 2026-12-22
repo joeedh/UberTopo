@@ -1774,3 +1774,30 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   find them apart by about 2⁻⁵² of their magnitude, while d_low, lowered by `place_eps`, is 0.
 - **Fix / technique:** none needed. `Apart` here would be a bug. To see where an interval came from, compare
   `place_eps`, the faces' gaps (`SurfaceSet::gap`) and `tri_distance`'s `hi − lo`; the widest is the cause.
+
+## thickness() takes many more samples than target_samples
+
+- **Symptom:** `Thickness::sample_count` is several times `target_samples` (59 000 for 10⁴), or refinement
+  runs to `max_samples` on a model whose thickness changes smoothly (190 000 on a V-notch plate).
+- **Cause:** two causes, now fixed.
+  - A grid of spacing h on each triangle gives a long thin triangle samples along its length at the
+    spacing of its width.
+  - Comparing every sample of a triangle and its neighbours compares a region that doesn't shrink as the
+    spacing falls, so a slope always looks like a jump.
+- **Fix / technique:** samples come from one world-anchored lattice (`sites_of`). A split compares only
+  wall samples within 1.5 times their spacing (`split_score`). To find the cause, print `sample_count`
+  and `rounds` per round. Many samples in round 0 means sampling; growth over the rounds means the split
+  test. A model made of many thin triangles still gets about one sample per triangle, by design.
+
+## thickness_at gives a bracket from 0 to the box on a flat face
+
+- **Symptom:** a sample on a flat face has `low` near the true radius but `high` at the start radius and the
+  class from a far contact. This happens near a large coplanar face, or where the tangent-plane rule was
+  disabled.
+- **Cause:** fit tests near the true radius fail but not certifiably (the contact lies within the sphere's
+  error), so high never moves. Separately, a large coplanar triangle's point-triangle bound has an error of
+  about 2⁻⁴⁶ of its size, which can exceed a small triangle's slack and fail every ball.
+- **Fix / technique:** `ball()` probes 1 + `rel_width`/4 above an uncertain failure. `fit()` bounds coplanar
+  triangles (by orient3d) by c's distance to p's plane. To debug, print each fit test's r, `fits`, `fails`,
+  `contact.d` and `contact.hi`. A run of "fails 0" at one radius is the first cause; failures at every
+  radius from a coplanar face are the second.
