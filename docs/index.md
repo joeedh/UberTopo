@@ -90,6 +90,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 - [2026-12-21-dcc-edit-validation.md](plans/2026-12-21-dcc-edit-validation.md) — Edits through a coredcc block check only what they touched, and `complex_block` checks the block's type
 - [2026-12-21-uv-merge-unstretched.md](plans/2026-12-21-uv-merge-unstretched.md) — UV charts that lie flat aren't merged into a stretched one, asked for by forgedcc (**implemented**)
 - [2026-12-22-unwrap-active-uv-set.md](plans/2026-12-22-unwrap-active-uv-set.md) — `ubertopo.complex.unwrap` makes its layout the block's active UV set when it has none, as Blender does with a first UV map; asked for by forgedcc (**built**)
+- [2026-12-22-clearance-overlap-thickness.md](plans/2026-12-22-clearance-overlap-thickness.md) — Clearance, wall thickness and overlap, asked for by forgedcc (**v4 after three pressure tests, not approved**): read-only queries with coredcc commands; clearance over surface sets and thickness by the largest inscribed ball (no FEM) each ship alone; overlap is an outline awaiting its own review
 - [2026-12-21-tess-cache-small.md](plans/2026-12-21-tess-cache-small.md) — Smaller first pages in `TessCache`, and smaller keys, so that a box takes under 4 KiB in place of 84 (under 16 once edited, in place of 119), asked for by forgedcc (**built**)
 - [2026-12-16-ci-gate-tests.md](plans/2026-12-16-ci-gate-tests.md) — CI gates (**implemented**; v2 after a fresh-context review): `test_uv_gate` and `test_daylit_road --quick` as ctest fixture setups that make the long UV and daylit tests "Not Run" when they fail; saves time only on a broken tree
 - [2026-12-20-ci-test-budget.md](plans/2026-12-20-ci-test-budget.md) — CI budget (**v2 after a fresh-context review; implemented; warm-cache jobs 116–241 s**): each push CI job within 4 minutes, build included; ccache with `actions/cache`, a smaller push build (`UT_BUILD_FULL_TIER=OFF`); `long` and the new `san_slow` label move slow tests to a full tier (`<name>-full` presets, `ci-full.yml` four times a day, `[ci full]` commits or a dispatch); a budget report per job and cached ctest costs
@@ -137,6 +138,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 
 - [README.md](research/cad-kernels/README.md) — CAD kernels, geometric representations and numerical robustness
 - [booleans-and-operations.md](research/cad-kernels/booleans-and-operations.md) — Modelling operations: Booleans, offsets, fillets, sweeps, intersection, trimming
+- [clearance-and-thickness.md](research/cad-kernels/clearance-and-thickness.md) — What CAD tools report for clearance, interference and wall thickness; rolling ball against ray; why thickness needs no FEM; algorithms to re-implement
 - [kernel-survey.md](research/cad-kernels/kernel-survey.md) — Survey and critique of geometry kernels
 - [recommendations.md](research/cad-kernels/recommendations.md) — Recommendations: representation, robustness, borrow vs build
 - [representations.md](research/cad-kernels/representations.md) — Geometric representations for multi-LOD environment modelling

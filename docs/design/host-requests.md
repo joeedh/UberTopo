@@ -22,6 +22,9 @@ an entry up, the entry points to the plan. When the work is built, the entry is 
 - **Already wanted here:** the research docs list clearance from a drone's path to the
   scene as a query type (`research/attributes-and-queries/query-types-and-api.md`;
   `research/cad-kernels/booleans-and-operations.md`, clearance envelopes).
+- **Plan:** the owner approved planning all three on 2026-12-22:
+  [2026-12-22-clearance-overlap-thickness.md](../plans/2026-12-22-clearance-overlap-thickness.md)
+  (v4 after three pressure tests, not approved). Clearance and thickness first; overlap after its own review. Thickness is the largest inscribed ball, which needs no FEM.
 - **Recommendation (not decided):** a small plan of its own, overlap and clearance first.
   Wall thickness needs a definition before it can be built (for example along a ray, or
   the largest sphere that fits).

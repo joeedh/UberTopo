@@ -1,0 +1,531 @@
+# Clearance, wall thickness and overlap
+
+Status: **v4 (2026-12-22), after three fresh-context reviews** (the third of stages 0–2 only; see the
+reviews at the end). Not approved.
+- Stages 1 (clearance) and 2 (thickness) are ready for the owner.
+- Stage 3 (overlap) is an outline. Its design needs its own focused review before it is built.
+
+- **Asked for by** forgedcc (cut view plan, forgedcc `docs/plans/2026-12-19-cut-view.md`, "For
+  ubertopo"); entry "Clearance, overlap and wall thickness between solids" in
+  [host-requests.md](../design/host-requests.md). forgedcc's reason: a CAD agent asks these; a picture
+  can suggest a gap, only the kernel can say how big it is.
+- **The owner approved planning all three** (2026-12-22): "ok let's do clearance, overlap and wall
+  thickness, for wall thickness largest sphere that fits inside sounds like a good definition, but have
+  the planning agent check what cad workflows need. if wall thickness requires a fem solver it should
+  be its own plan that will be scheduled by the forge-planner session."
+- **Research:** [research/cad-kernels/clearance-and-thickness.md](../research/cad-kernels/clearance-and-thickness.md).
+- **Read at:** UberTopo `origin/master` of 2026-12-22.
+
+## Goal
+
+Read-only queries, each a plain function in `topo/` with a thin coredcc command in `dcc/` (DEC-027):
+1. **Clearance:** the minimum distance between two shapes, and where it is.
+2. **Wall thickness:** how thick a solid is at each place, by the largest ball that fits inside.
+3. **Overlap:** whether two solids' interiors meet, and how deep.
+
+Clearance and thickness each ship alone. Overlap comes last.
+
+## No FEM, so thickness stays in this plan
+
+- **Every tool found measures thickness geometrically:** Onshape, Creo and NX by rolling ball and by ray;
+  Moldflow 3D by maximal ball; VGStudio by sphere and ray; Netfabb and Materialise by meshes or voxels
+  (research §3).
+- **Moldflow is the only FEM context.** There thickness is an input to the flow solver, measured
+  geometrically first.
+- **The academic definitions are geometric** (Hildebrand and Rüegsegger 1997; the medial axis; the shape
+  diameter function).
+- **So:** the largest inscribed ball comes from repeated nearest-point queries. No FEM solver is needed,
+  and forge-planner needs no separate plan. FEM would answer a different question (is the wall strong
+  enough), which nobody has asked.
+
+## What workflows need (research §1–3)
+
+| Query | Outputs tools give | Tolerance | Notes |
+|---|---|---|---|
+| Clearance | distance, two witness points; only pairs under a threshold | a minimum clearance | Dynamic clearance during drags must be fast. PQP makes "closer than t?" cheaper than distance |
+| Thickness | colour map; minimum and maximum with locations; regions under a target; a ball at a picked point (NX) | a target thickness | Rolling ball and ray are both offered everywhere. The ball reads 0 at sharp convex corners (SolidWorks: "treat corners as zero thickness") |
+| Overlap | pairs, volume (Creo, SolidWorks, Fusion), depth (Navisworks) | depth (Navisworks; 0.5 mm in Model Coordination) or volume (SolidWorks, Solibri) | Touching is its own outcome. Facet noise on coincident curved faces is the common complaint |
+
+A CAD agent asks: "how far is the pipe from the wall?", "does the door hit the frame?", "is any wall
+thinner than 2 mm?", "how thick is this slab?"
+
+## Inputs
+
+### What the content is made of
+
+- **Generated buildings aren't solids.** Their walls are meant to be single faces with a thickness
+  attribute, and their rooms are stated Empty (PD-004). No region of such a building is Solid.
+- **That attribute doesn't exist yet.** No thickness `AttrDef` is declared in `source/`, and the only
+  building generator is in `tests/gen/`. So nothing here reads it; walls offset by their thickness are
+  under "Later, if asked".
+- **Terrain is a sheet** inside the outside region, also not a solid.
+- **So clearance takes surface sets** (any face sides, sheets included), and thickness and overlap take
+  solids.
+
+### Surface sets and solids
+
+- **A surface set** is a set of face sides of one complex. Its geometry is the T(f) of those faces.
+  `surface_of_faces(k, sides)`, `surface_of_complex(k)`, `surface_of_solid(solid)`.
+- **A solid** is a set of regions of one complex, taken as the closure of their union.
+  - `solid_of_region(k, r)`, `solid_of_regions(k, list)`, `solid_of_occupancy(k)` (every region stated
+    `Solid`, DEC-028).
+  - **Its boundary:** every face side whose region is in the set while the other side's isn't. Faces with
+    both sides in the set (partitions, sheets inside) or neither are ignored.
+  - **Closed by construction:** regions of a valid complex are disjoint cells bounded by their faces.
+  - **Non-manifold is fine:** regions meeting at an edge or a point make one pinched solid.
+  - **Region 0** (the outside) can't be in a set.
+- **Refused:** `regions_dirty`; an empty set; `solid_of_occupancy` with no region stated `Solid`; a face of
+  the set without T(f) (`Incomplete`).
+- **The geometry is T(f),** as for regions, `locate` and the face BVH (DEC-020). How far T(f) can be from
+  the intended surface is reported beside each answer ("Accuracy").
+
+### Placement, frames and types
+
+- **The work type is `double`.** A `Lattice` input converts exactly (power-of-two quantum,
+  `TileFrame::to_local`), at the cost of a `double` tree for it. Placing a `double` input into a
+  `Lattice` frame would round to quanta, so it is never done.
+- **Positions are tile-local** in `Complex::frame`.
+- **In the API,** a placement is the frame followed by an affine map (3×4 `double`) into a common frame.
+- **In dcc,** the placement is the object's world matrix alone. `ubertopo.complex.newObject` already puts
+  the frame's origin there (`dcc/complex_object.h`), so the frame isn't added twice.
+- **Which frame the work is done in:** the input with fewer triangles *in its set* is placed into the
+  other's frame, so the other keeps its face BVH, filtered to its set. The answer is mapped back.
+  - A `FaceBvh<Lattice>` stores raw `int32` values (`BlockScalar`), which convert exactly, so a
+    node-source adapter reuses it. `float` inputs convert exactly too.
+- **No rounding** for one complex with one placement. **Same-complex shortcuts** (a shared face or region)
+  need the same object, or equal matrices: two objects can show one block at different places.
+- **Otherwise** each placed point is rounded. `place_eps`, the bound on that rounding, is derived in stage
+  0 from the matrices' entries and the coordinates' magnitude. It includes the error of computing
+  inverse(M_B) · M_A, which grows with the condition number of M_B. `near_eps` in
+  `dcc/complex_occupancy_at.h` is a 2⁻⁴⁰ heuristic, not a derived bound, so it isn't reused.
+- **Placed triangles can degenerate or flip** after rotation and rounding (T(f) is non-degenerate only in
+  its own frame, `face_tess.h`). Stage 1 drops none:
+  - distance and `tri_meet` don't need orientation, so flipped triangles stay;
+  - an exactly degenerate triangle counts as its three segments for distance and meeting;
+  - point location skips only exactly degenerate triangles. That is sound: a generically perturbed
+    segment never meets a zero-area triangle.
+  - Stage 3 refuses such placements (`BadPlacement`), since its exact tests need non-degenerate triangles.
+- **Mirrors** (determinant < 0) flip orientation. Placed triangles are rewound.
+- **Thickness** is measured in the complex's own frame and scaled. Its placement must be a similarity
+  (rotation, uniform scale, translation, mirror); others are refused.
+
+## Accuracy
+
+| Source | Size | Reported as |
+|---|---|---|
+| Arithmetic | derived bound per primitive, c · 2⁻⁵³ · local magnitude | in the interval |
+| Placement | `place_eps`; 0 for one complex, one placement | in the interval |
+| T(f) against the intended surface | per face, below | in the interval; `gap_known` |
+
+**How far T(f) can be from the intended surface, per face:**
+- planar, straight edges: 0;
+- curved edges: `skeleton_tol` plus the rounding of the carrier's points (`topo/face_skeleton.h`). In
+  `Lattice`, `skeleton_tol` is in quanta (default 2⁻⁶), so the rounding to a lattice point (up to √3/2
+  quantum) dominates;
+- an edge with `.e.tol` (a daylight line's certified gap): plus that;
+- a heightfield face: plus `face_surface_gap`;
+- road and slope surfaces: no bound yet, so `gap_known` is false;
+- a curved edge that didn't flatten (no evaluator, tolerance below the evaluation error, rounding out of
+  range; `Skeleton::failed()`, `topo/face_skeleton.h`): T(f) uses the chord, the gap is unbounded, and
+  `gap_known` is false;
+- a face without a surface whose edges are straight: 0. With curved edges, the curved-edge entry applies.
+  There is no cylinder surface kind; a "cylinder" is planar facets.
+
+## Stage 0: primitives
+
+| File | Contents |
+|---|---|
+| `geom/tri_distance.h` | point–triangle, segment–segment, triangle–triangle closest points in `double`, each with a derived error bound. Relative to one corner, so the error scales with the triangles' size |
+| `geom/tri_meet.h` | do two triangles meet (closed)? Exact, from `orient3d` and `orient2d` signs of their corners, without perturbation |
+| `spatial/near_pairs.h` | dual traversals of two trees, nearest box pairs first, with a cutoff `fn` may lower. Over a node-source interface, so they run on a `BoxTree` and on `Treelets` (the face BVH is a top tree over treelets). Box distances rounded down |
+| `topo/query/shape.h` | `SurfaceSet<C>`, `Solid<C>`, `Placement`, the constructors, `placed_triangles` (with face, side and triangle index), `PlacedTree`, `place_eps` |
+| `topo/query/nearest.h` | the closest point of a surface set to p, with its face and an error bound; over the face BVH (filtered) or a `PlacedTree` |
+
+- **Triangle distance** is 0 if they meet, else the least of six edge–triangle distances (Eberly; Ericson
+  ch. 5).
+- **Slivers:** closest-point formulas divide by about |ab × ac|², so the error grows by a shape factor of
+  about |ab| |ac| / |ab × ac|. The bound carries that factor, and the local magnitude includes the
+  distance between the two triangles' base corners. Past a shape-factor limit the triangle is measured by
+  its edges only. Barycentrics are clamped, so a witness point is always on the triangle (for d_high).
+- **`tri_meet` doesn't use `geom/segment_tri.h`,** which moves the segment's end by (e, e², e³). That is
+  right for counting crossings, wrong for deciding a touch.
+
+## Stage 1: clearance
+
+### Definition
+
+- **Value:** d = min |p − q| over p in A, q in B, as an interval [d_low, d_high].
+- **Witness:** p on A, q on B, their faces and triangles of T(f).
+- **Status,** first match wins:
+  1. `Inside`: the interiors overlap while the surfaces are disjoint. One solid, or a component of it, is
+     inside the other's material; d is the gap between the surfaces. For a solid against a surface set,
+     a component of the surface set inside the solid gives `Inside` too;
+  2. `Meeting`: `tri_meet` found a meeting pair. d is in [0, s], where s is the slack (`place_eps` plus the
+     gaps of the meeting faces): with s > 0, meeting triangles don't prove the intended surfaces meet.
+     Touching or overlapping is stage 3's question;
+  3. `Apart`: d_low > 0;
+  4. `Contact`: everything else (no meeting pair found, but d_low ≤ 0). Flush objects whose rounding left
+     a gap land here.
+  - With options, instead of 2–4: `Beyond` (d_low > `max_distance`), `Under` (d_high < t), `NotUnder`
+    (d_low ≥ t), `Straddles` (otherwise). `Inside` still comes first.
+- **Options:** `max_distance` (stop and say `Beyond`); `threshold` t (stop at the first pair under t, PQP's
+  tolerance query); `abs_err`, `rel_err` (stop when within this of the lower bound; 0 by default).
+- **Containment runs under every option.** It needs disjoint surfaces. A full search proves that; an early
+  stop doesn't, so after one the search goes on only to check that no unexamined pair has meeting boxes.
+- **Same complex, same placement:** two sets that share a face are `Meeting` without a search.
+
+### Algorithm
+
+1. Make the surface sets; take the larger one's face BVH, and a `PlacedTree` for the smaller.
+2. Dual traversal, nearest pairs first. The cutoff is the best distance so far, or `max_distance`, or t.
+   Each pair's bound is lowered by both faces' gaps, so faces with large gaps are searched further.
+3. Leaf pairs: `tri_meet` if the boxes meet (d = 0, stop), else the triangle distance.
+4. **Containment, when no pair meets** and at least one input is a solid: the surfaces are disjoint, so
+   each connected component of one input is wholly inside the other solid or wholly outside. Locate one
+   vertex of each component in the solid; inside means winding number exactly 1. Only components whose
+   box is inside the solid's box are tested. Point location is `SideWinding<double>::add_triangle` over
+   the placed triangles (it takes any points, `topo/side_winding.h`), by brute force: a few points per
+   query.
+5. **The interval:**
+   - d_high = d plus the arithmetic, placement and surface errors at the witness pair. The surface error
+     is included because the intended surface can be concave between T(f)'s points;
+   - d_low = the least, over pairs the search couldn't prune, of their T(f) distance minus their gaps and
+     errors;
+   - if `gap_known` is false for a face that matters, d_low isn't certified and the result says so.
+- **Worst case:** two large parallel walls a little apart test O(n) pairs. That is inherent.
+
+### Command
+
+`ubertopo.complex.clearance`, read-only (`CommandFlags::NoUndo`, as `ubertopo.complex.listLayouts`). Every
+input is `NotRemembered`.
+
+| Inputs | Outputs |
+|---|---|
+| `objectA`, `faceA`, `sideA`, `solidA` (bool), the same for B, `maxDistance`, `threshold` | `status` (`APART`, `MEETING`, `CONTACT`, `INSIDE`, `BEYOND`, `UNDER`, `NOT_UNDER`, `STRADDLES`), `distance`, `distanceLow`, `distanceHigh`, `pointA`, `pointB` (world), `faceA`, `faceB`, `gapKnown` |
+
+- **An input** is an object (block and matrix). With `solid`, a face and side name one region, or without
+  a face every region stated `Solid`. Without `solid`, a face names that face only, or without a face it is
+  the whole complex.
+- **Refusals** are sentences, as in the occupancy commands: dirty regions ("rebuild them first"), no solid
+  region, a face that is gone, a deleted block, a matrix that can't be inverted.
+- Regions aren't rebuilt: a query doesn't edit (open question 5).
+
+### Tests
+
+- **Oracles:**
+  - exact squared distances (vertex–vertex, vertex–edge, vertex–plane, edge–edge) on arbitrary `double`
+    triangles, read as dyadic rationals in litestl's `WideInt<N>` (about 280 bits, past `Int256`). The
+    `double` answer must be within its bound. `Lattice` alone can't test far from the origin (|raw| ≤
+    2²⁶). Adversarial cases: slivers, long thin triangles far from the origin, nearly parallel edges;
+  - brute force over every triangle pair on small models;
+  - analytic answers for boxes, rotated boxes, prisms and faceted tubes. Arcs with `skeleton_tol`: the
+    analytic answer lies in [d_low, d_high].
+- **Cases:**
+  - boxes at known gaps on each axis and diagonally, under rotation and mirror matrices;
+  - a box strictly inside another (`Inside`); a box in a room, from inside; a box inside another's cavity
+    (`Apart`);
+  - two regions of one complex sharing a face (`Meeting`); the same block shown by two objects at
+    different places (no shortcut);
+  - a solid with an inner partition (partition faces ignored);
+  - terrain sheet against a box; `Lattice` against `double`;
+  - `max_distance`, `threshold`, `Straddles`;
+  - flush boxes placed by matrices that don't round exactly (`Contact` or `Meeting`, never `Apart`);
+  - a faceted pin in a hole of rotated arcs;
+  - a sliver under rotation that degenerates or flips; B piercing a flipped triangle (`Meeting`);
+  - flush boxes 10⁻¹⁵ apart after placement (`Contact`);
+  - `Inside` under `max_distance` and `threshold`; a sheet inside a solid (`Inside`);
+  - B inside A near A's inner partition.
+- **Mutants:** partition faces included (killed by the last case); containment skipped; mirrors not
+  rewound (killed because inside means winding exactly 1); error bound 0; surface gap left out of d_high;
+  placement not applied to the smaller input. Each must fail a test.
+- **Command tests** (`tests/dcc/test_dcc_clearance.cc`): world matrices, faces as `faceAt` writes them,
+  every refusal, content hash and undo history unchanged.
+
+## Stage 2: wall thickness
+
+### Definition
+
+- **Local thickness at a boundary point p** (rolling ball): the diameter of the largest ball inside the
+  solid that touches p. Its centre lies on the inward normal n at p. This is the owner's "largest sphere
+  that fits inside" applied at each point, as Onshape, Creo, NX and Moldflow use it.
+- **Largest inscribed ball:** the largest ball in the whole solid, the maximum of the local thickness.
+  It is the other reading of the owner's words (open question 2).
+- **Ray thickness** (option): the distance along the inward normal to the first boundary face.
+- **Corners.** The local thickness goes to 0 at every convex crease, also between triangles of one faceted
+  face. A sample is classified by the **separation angle** ∠pcq: the angle at the ball's centre c between
+  p and the contact q that limits the ball.
+  - Over 120°: a **wall**. Its value counts.
+  - Otherwise a **corner**. It is left out of the minimum unless `corners_as_zero` (SolidWorks' option), and
+    isn't refined.
+  - When q is inside a face, ∠pcq equals the angle between the normals at p and q. It is also defined when
+    q is on an edge or a vertex: at the apex of a V-notch it is 180°, so the thin material above the notch
+    is a wall. A knife edge is a wall too.
+  - The 120° is arbitrary for chamfers, so it is an option (open question 3).
+- **Outputs:** minimum wall thickness with point, face and opposite point; maximum likewise; the largest
+  ball; with a target, the faces with a wall sample under it; the samples (point, face, bracket, class), if
+  asked; the number that didn't converge; a probe at one point (NX's "create ball at selected point").
+
+### Algorithm
+
+- **Samples:** spacing h = √(area / N), with N = `target_samples` (default 10⁴), so the count follows the
+  area, not the box. A grid of spacing h on each boundary triangle, at least one per triangle (its
+  centroid), never on an edge. A sample closer than 10⁻⁶ h to an edge of its triangle is moved to the
+  centroid of the part of the triangle away from that edge, so a near-coplanar neighbour on a projected
+  face doesn't fail every fit test.
+- **Refinement** in deterministic rounds: each round reads only the previous round's values, so the
+  result doesn't depend on the band count.
+  - A triangle is split where neighbouring samples (on it or across its edges) differ by more than a
+    quarter, or where a bracket straddles the target. A uniform wall under the target isn't refined.
+  - Spacing never goes below `min_spacing` (default h / 64). At most 6 rounds. Corners aren't refined.
+  - When `max_samples` would be passed, the triangles to split are taken in order of the largest
+    difference, ties by triangle index, until the cap.
+- **The fit test** for radius r at p: c = p + r n, rounded. The ball fits iff the distance from c to the
+  boundary, minus its derived absolute error bound, is at least r.
+  - Triangles lying in p's tangent plane are left out of that distance. They can't enter the open ball,
+    and without this every ball would touch p's own face and fail. As c is rounded, the ball could dip
+    through that plane by O(ulp · r), so the distance from c to the plane counts too.
+  - There is no relative slack. (v2 had one, and with it a 2 mm × 1 m plate passed a 0.7 m ball.)
+- **The bracket** [r_lo, r_hi]:
+  - shrinking ball for speed (Ma et al. 2012): from r = half the box diagonal, q = nearest(c); if q is
+    inside, r' = |p − q|² / (2 (q − p)·n). r' is computed from a rounded q and can have a tiny
+    denominator, so it becomes r_hi only if the ball of radius r' fails certifiably (distance from its
+    centre plus the error bound < r'). Otherwise it is only a guess for the bisection;
+  - "a step counts as a pass" means r_lo raised from a shrinking-ball step without a fit test. Never;
+  - r_lo starts at 0 and rises only by the fit test;
+  - bisection between them until r_hi − r_lo is under 1% of r_hi, or 40 steps. A sample that doesn't get
+    there is reported with its bracket as unconverged.
+- **The minimum is reported from r_lo,** so at the samples "thinner than t?" is never wrongly "no". Between
+  samples nothing is certified: a web between two holes can be thinnest between samples. The result
+  reports the spacing used. A sample whose bracket straddles t is reported as such.
+- **The maximum** is reported from r_lo too (a ball that fits); its r_hi is given beside it.
+- **The bracket is on T(f).** Surface gaps aren't added; `gap_known` and the largest gap of the solid are
+  reported beside it.
+- **The class** comes from the contact at r_hi.
+- **Largest inscribed ball:** from the best sample, move the centre away from its nearest point, then
+  re-centre between the two nearest contacts, until the ball stops growing. Each step is checked by the fit
+  test, so the result is a ball that fits.
+- **Ray method:** `FaceQuery::first_blocking` from p moved inside by `offset_to_side`, along n, with the
+  solid's boundary faces blocking and others passing. Thickness works in the complex's own frame, so the
+  face BVH and `FaceQuery` apply directly.
+
+### Commands
+
+| Command | Inputs | Outputs |
+|---|---|---|
+| `ubertopo.complex.thickness` | `object`, `face`, `side`, `faces`, `method` (`BALL`, `RAY`), `target`, `targetSamples`, `cornersAsZero`, `cornerAngle`, `maxSamples`, `samples` (bool) | `min`, `minPoint`, `minOpposite`, `minFace`, `max`, `maxPoint`, `ball` (centre, diameter), `thinFaces`, `sampleList`, `sampleCount`, `unconverged` |
+| `ubertopo.complex.thicknessAt` | `object`, `face`, `point` (world) | `diameterLow`, `diameterHigh`, `centre`, `opposite`, `oppositeFace`, `class` |
+
+- Read-only as above.
+- **`face` and `side`** name the solid (one region), as in clearance; without them it is every region
+  stated `Solid`. A `faces` list input restricts where samples are taken (SolidWorks' "faces for local
+  analysis"); the whole solid still blocks the balls.
+- **Similarity check:** the matrix's 3×3 part M must satisfy |MᵀM − s²I| ≤ 2⁻³⁰ s² entrywise. Otherwise
+  refused.
+- **`thicknessAt`:** the world point goes into the complex's frame and is projected onto the nearest point
+  of the named face's T(f). On an edge or a vertex of T(f) it is moved to the nearest triangle interior,
+  10⁻⁶ of that triangle's size inside, and the output says so.
+
+### Tests
+
+- **Oracles:** analytic answers carry the definition (plates, tubes, boxes, wedges). A bisection with a
+  brute-force nearest point shares the definition and the tangent-plane rule with the code, so it checks
+  only the tree search.
+- **Cases:**
+  - a plate of thickness w (w away from edges, corners near them); a 2 mm × 1 m plate (no huge ball);
+  - a faceted tube (R − r on its walls), with no thin readings on its convex creases;
+  - a V-notch from below with opening under 60° (the material above the apex is a wall, reported thin; at
+    90° the normal angle would already read a wall); a knife-edge wedge between two adjacent faces
+    (separation about 160°); a drill-point cone; a sharp-rimmed void;
+  - a web between two holes, thinnest between samples: the reported minimum is at or above the true one,
+    within what the reported spacing allows;
+  - a uniform 2 mm plate against a 3 mm target: no refinement explosion;
+  - an L-bracket (the inner corner isn't a corner); a slot (ray and ball differ as expected);
+  - a box's largest ball (its smallest side); a sliver triangle gets a sample;
+  - brackets contain the oracle's value; unconverged samples are counted; refinement stops at
+    `min_spacing`;
+  - the same result at any band count; non-similarity matrices refused.
+- **Mutants:**
+  - inward normal flipped;
+  - minimum taken from r_hi (killed by a test with bisection capped at a few steps, and by asserting that
+    the minimum equals the least r_lo of the samples);
+  - r_lo raised by a shrinking-ball step without a fit test;
+  - tangent-plane triangles not left out;
+  - the separation angle replaced by the normal angle (killed by the V-notch under 60°);
+  - the corner rule replaced by face adjacency (killed by the knife edge, whose faces are adjacent).
+- **Command tests** (`tests/dcc/test_dcc_thickness.cc`), as for clearance.
+
+## Stage 3: overlap (outline; needs its own focused review before it is built)
+
+Both reviews found the overlap test the hard part. v1's and v2's rules were each broken. This is the
+current outline, with what a design must settle.
+
+### Definition
+
+- **Overlapping:** the interiors meet. **Touching:** they meet, the interiors don't. **Apart:** they don't
+  meet.
+- **Within one complex and one placement,** disjoint region sets can't overlap (regions are disjoint
+  cells). Sets sharing a region overlap by that region.
+- **Depth:** the diameter of a ball found inside both, a certified lower bound. It isn't penetration depth
+  in general: a 2 mm pin pushed 50 mm into a plate gives 2 mm.
+- **Contact:** an overlap not certified deeper than the slack s (placement rounding plus surface gaps). No
+  upper bound on depth is computed, so `Contact` means "touching, or overlapping by an amount not shown to
+  exceed s". If `gap_known` is false, s is unknown, and every uncertified overlap is `Contact` with a flag.
+- **Tolerance** τ: a depth tolerance on top of s (open question 4).
+
+### Outline
+
+1. **Candidate pairs:** dual traversal for boxes that meet; `tri_meet`. Placements with degenerate placed
+   triangles are refused.
+2. **A star per vertex and edge of the placed boundary:** every boundary triangle at that vertex or edge,
+   across faces. T(f) conforms along edges, so equal coordinates match. At a non-manifold edge there are
+   four or more triangles, sorted radially (`HalfPlane`, `radial_class` in `geom/predicates.h`).
+3. **Local test** at each meeting: do the two solids' local cones at a point x of the meeting have
+   interiors that meet?
+   - Every cone's planes pass through x, so all signs come from `orient3d` on T(f) corners, never on the
+     rational point x (the predicates take `Point<C>` and power-of-two scaled points only).
+   - Cases to design and prove: face–face (half-spaces); edge–face; edge–edge, including edges that touch
+     at one point only (wedges {z ≤ −k|y|} about x and {z ≥ k|x|} about y meet only at the origin);
+     vertex–anything, where the cone is a general, possibly pinched, non-convex cone and the test is an
+     intersection of spherical polygons, with coplanar and shared rays.
+4. **Containment** only for components of one boundary that meet no triangle of the other. Then any vertex
+   works, located by `SideWinding::add_triangle`. Components that meet the other's boundary are decided by
+   the local tests. A component lying wholly on the other's boundary is decided by the coplanar case.
+5. **Depth:** from boundary points inside the other solid, grow a ball inward along n with the fit test
+   against both boundaries (stage 2's test). A ball of radius r > s/2 makes the overlap certain.
+6. **Clearance after stage 3:** `Meeting` from two solids runs the whole overlap test (not just the first
+   meeting pair's local test) and reports its status.
+
+### For the focused review
+
+- Prove: interiors meet ⇒ some local test says so, or a component's vertex is inside the other.
+- Design and test the vertex–vertex cone test.
+- **Test cases kept for it:** a cube resting edge-down on a face (touching); a cube's edge pushed into a face
+  (overlapping); crossed roof ridges meeting at one point (touching); a tetrahedron inscribed in a box with
+  its vertices on the box's faces (overlapping); pinched cubes; mirrors; flush placed boxes (`Contact`); a
+  faceted pin in a rotated-arc hole (`Contact`); identical solids.
+- **Oracle:** the exact Booleans on random `Lattice` operands. Their output is rounded and repair drops
+  slivers (DEC-022), so a disagreement is allowed only under area × 3 quanta, and counted.
+- **Mutants:** the perturbed `segment_tri` deciding touches; only one triangle's plane used at an edge.
+- **Sampled volume** (stratified points located in both) can follow if forgedcc asks. Its error must be
+  stated as absolute, or capped by samples and reported: a thin interference at 10⁻³ of the box needs about
+  10⁷ samples for 1% relative error.
+
+## Performance targets
+
+Single thread unless said; `double`; Release. Sizes from `design/spatial-queries.md` §6 (city 1.1·10⁵ faces,
+tree build 54 ms on the default bands, 125 ms on one, T(f) included).
+
+| Case | Target |
+|---|---|
+| Clearance, two parts of ~2000 triangles each, apart | < 0.5 ms with the larger's tree current; placing the smaller < 1 ms |
+| Clearance, a drone-sized solid against a city block (whole complex as a surface set), the block's tree current | < 1 ms |
+| The same, the first query after a load | plus the block's tree build |
+| Clearance, two parallel walls of 10⁴ triangles, 1 mm apart (worst case) | < 20 ms |
+| Clearance of a solid made by occupancy in a 10⁵-face complex | plus the boundary classification, O(faces), < 5 ms |
+| Thickness, 10⁴ samples (the default) on a 10⁴-triangle solid | < 300 ms on 8 bands (about 20 nearest queries a sample at 5–10 µs) |
+| `thickness_at` | < 100 µs |
+
+Benchmarks go in `bench_clearance.cc`, not in the test tiers.
+
+## Stages and order
+
+| Stage | Contents | Ships |
+|---|---|---|
+| 0 | `tri_distance.h`, `tri_meet.h`, `near_pairs.h`, `shape.h`, `nearest.h` | with 1 |
+| 1 | clearance and its command | alone |
+| 2 | thickness and its commands | alone, after 0 |
+| 3 | overlap: focused design review, then build | after its review |
+
+- Each stage gets a fresh-context review of its as-built code before it ships.
+- **Tiers:** unit, analytic and command tests go in the push tier. Random oracles at full size are labelled
+  `long` with their measured time. building.md's table of areas gets a row.
+
+## Later, if asked
+
+Nobody has asked for these; forgedcc works on `double` documents.
+- Exact overlap volume through the Booleans, for `Lattice` operands on the grid (`csg/`).
+- Full overlap depth (the largest ball in A ∩ B).
+- Sampled overlap volume (see stage 3).
+- One-face walls offset by their thickness, once the attribute exists. Open question 1 must say whether the
+  face is the wall's centre plane or a side. A distance minus half the thickness is a ball sweep, not a
+  slab: it rounds free ends and outer corners, so it can exceed the true distance by (√2 − 1) · t/2 (6 cm
+  for 30 cm walls).
+- Clearance from a drone's path (a polyline swept by a radius), named in host-requests.md.
+- Caching placed trees per block; one input against every object in a scene through coredcc's `SceneBvh`;
+  a thickness column for colour maps; Newton refinement on exact surfaces once NURBS land.
+
+## Risks
+
+- **Overlap** may stay hard: two designs were broken. That is why it is last and reviewed alone.
+- **Thin spots between thickness samples** can be missed. Brackets are certified only at the samples;
+  refinement and the reported spacing mitigate this.
+- **The corner angle** is a heuristic for chamfers.
+- **The slack** of placed documents hides real overlaps shallower than it, and road and slope faces have no
+  gap bound yet.
+
+## Open questions for the owner
+
+1. **One-face walls.** Generated walls are meant to be single faces with a thickness attribute (PD-004),
+   which doesn't exist yet. Clearance measures to the face itself for now. When the attribute lands, is the
+   face the wall's centre plane or one side, and should clearance offset walls? Recommendation: leave it
+   until the attribute exists.
+2. **Which number is "the" thickness?** The rolling ball at each point (a map, whose minimum answers "too
+   thin?"), or the single largest ball (the thickest place)? Recommendation: the rolling ball is the
+   definition; the largest ball is reported as the maximum.
+3. **Corners:** a separation angle over 120° is a wall, else a corner, and corners are left out of the
+   minimum by default (`cornersAsZero` as an option). Recommendation: yes.
+4. **Overlap tolerance** (stage 3): a depth tolerance on top of the slack, 0 by default? Recommendation: yes,
+   and leave volume tolerances to the caller.
+5. **Dirty regions:** the commands refuse them. Should they rebuild on a scratch copy instead, as
+   `setOccupancy` does? Recommendation: refuse; forgedcc rebuilds.
+6. **Colour maps:** is a list of samples enough for forgedcc, or does it want a column (an edit, with undo)?
+7. **Scope:** are stages 1 and 2 enough for now, with overlap after its own review, and the items under
+   "Later, if asked" left until someone asks?
+
+## Review of v1 (fresh context, 2026-12-22)
+
+All 15 findings and the low ones were checked in the code and taken. The main ones: `segment_tri` is
+perturbed, so it can't decide touches; containment needs more than one point per component; a solid inside
+another isn't apart; generated buildings aren't solids (PD-004); the exact volume route needs `Lattice` on
+the grid; creases read thin and an early-stopped shrinking ball overestimates; surface gaps were
+incomplete; `TileFrame` and the two-level face BVH were ignored.
+
+## Review of v2 (fresh context, 2026-12-22)
+
+All findings were checked in the code and taken; v3 restructured the plan around them. The main ones:
+overlap depth from boundary witnesses was always 0; a relative slack made the thickness fit test pass
+huge balls; vertex and point cone tests were underspecified (now left to stage 3's own review);
+placed triangles can degenerate; `SideWinding::add_triangle` already takes arbitrary points; the thickness
+attribute doesn't exist yet, and a wall offset is a ball sweep, not a slab; the corner rule became the
+separation angle ∠pcq, whose attribution to Ma et al. was wrong.
+
+## Review of v3 stages 0–2 (fresh context, 2026-12-22)
+
+No critical findings. Checked in the code: `Skeleton::failed()` and the chord fallback
+(`topo/face_skeleton.h`); `Lattice` raw ≤ 2²⁶ (`geom/coord.h`); `WideInt<N>` is generic, `Int256` is
+`WideInt<4>` (`litestl/math/wideint.h`); `FaceBvh<Lattice>` stores `int32` (`BlockScalar`, `face_bvh.h`).
+
+| # | Finding | Taken? | Change in v4, or why not |
+|---|---|---|---|
+| 1 | `Contact` could never be reported (d_high ≤ s needs d + err ≤ 0) | Taken | statuses as a partition with precedence: `Inside`, `Meeting`, `Apart`, else `Contact` |
+| 2 | dropping flipped placed triangles can hide a meeting and breaks disjointness | Taken | nothing dropped; degenerate triangles as segments; winding skips only exactly degenerate ones; a piercing test |
+| 3 | an edge that didn't flatten has an unbounded gap | Taken | `gap_known` false via `Skeleton::failed()` |
+| 4 | the distance bound fails for slivers; `Lattice` oracle can't test far from the origin; vertex–edge missing | Taken | shape factor and edge fallback; clamped barycentrics; dyadic `double` oracle in `WideInt<N>`; vertex–edge added |
+| 5 | r_hi from the shrinking ball isn't certified | Taken | accepted only if the ball fails certifiably |
+| 6 | "never wrongly no" holds only at samples | Taken | qualified; Risks agree; a web-between-holes test |
+| 7 | refinement misfires and explodes on uniform thin walls; `max_samples` order unspecified | Taken | neighbours and straddling brackets only; ordered by difference, ties by index |
+| 8 | default spacing gives ~10⁵ samples; target too low | Taken | spacing from area and a sample count; target 300 ms |
+| 9 | `Inside` skipped under options; early stops; sheets inside a solid | Taken | containment under every option, with a check after early stops; `Inside` defined by interiors; surface-set components located too |
+| 10 | `Meeting` isn't certified once placed | Taken | `Meeting` carries [0, s] |
+| 11 | mutants that can't be killed | Taken | box round-up mutant and its test dropped; r_hi mutant killed by capped bisection and an assertion; V-notch under 60°; knife edge kills the adjacency mutant; winding exactly 1; a partition case; the shrinking-ball mutant defined |
+| 12 | choose the placed input by set size | Taken | stated |
+| 13 | `Lattice` trees store `int32`; `float` | Taken | adapter reuses it; `float` mentioned |
+| 14 | rounded c can dip through the tangent plane | Taken | distance to that plane counts in the fit test |
+| 15 | spec gaps: similarity tolerance, `thicknessAt` projection, the `face` input, the maximum's bound, gaps in the bracket | Taken | all five specified |
+| 16 | sliver samples near edges on projected faces fail every fit | Taken | samples moved away from edges |
+| 17 | the bisection oracle shares the definition | Taken | analytic cases carry it; said so |
+
+**Confirmed by the review, unchanged:** `SideWinding::add_triangle` on arbitrary points; per-component
+containment complete once boundaries are disjoint, with a sound box prefilter; the tangent-plane exclusion;
+the fit test's monotonicity; `face_surface_gap`; pruning for d_low; stages 1 and 2 each shippable on stage 0
+alone (stage 2 needs only `nearest.h` and `shape.h`).
