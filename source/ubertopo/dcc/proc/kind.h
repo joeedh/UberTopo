@@ -1,0 +1,51 @@
+#pragma once
+
+/** \file
+ * Procedural graphs in a document: the coredcc graph kind, and node types made from an op table
+ * (plan 2026-12-23-bridge-spike §3.2). coredcc compiles such a graph (it has no kernels);
+ * translate.h turns it into the IR of proc/.
+ *
+ * register_complex doesn't call this, so no host sees the kind yet.
+ */
+
+#include "ubertopo/proc/op_table.h"
+
+#include "coredcc/base/runtime.h"
+#include "coredcc/graph/payload.h"
+
+namespace ubertopo::dcc {
+
+/** The kind of a procedural graph's GraphDef. */
+inline constexpr const char *kProcKind = "ubertopo.procedural";
+
+/** Before the name of an op or of a type without literals, where coredcc wants a name: node type
+ * `proc.num.add`, socket type `proc.body`. */
+inline constexpr const char *kProcPrefix = "proc.";
+
+/** What the link between a feedback read and its write carries: nothing. Only its socket type is
+ * used, which keeps the `pair` sockets from linking to anything else. */
+struct FeedbackPair {
+};
+
+/** The coredcc socket type of a type in the table; empty for one that no socket can have (an enum,
+ * a snapshot). */
+proc::string proc_socket_name(const proc::TypeDef &type);
+
+/**
+ * Registers the kind and a node type for every op in @p table. Adds no node type if it fails.
+ *
+ * - An opaque or `Ref` type of the table needs its socket type first: coredcc makes payload socket
+ *   types from C++ types only, so the caller calls `addPayloadType<T>()` with `PayloadTraits<T>`
+ *   naming `proc.` + the type's name. FailedPrecondition otherwise.
+ * - Unsupported for an op with an enum input or output, since coredcc has no enum sockets, and for
+ *   one with a snapshot parameter, which comes in stage 5 of the plan.
+ * - Calling it again with the same ops, or with more, is fine. AlreadyExists for an op that is
+ *   registered with another version.
+ */
+coredcc::Status register_proc_graphs(coredcc::Runtime &rt, const proc::OpTable &table);
+
+} // namespace ubertopo::dcc
+
+template <> struct coredcc::PayloadTraits<ubertopo::dcc::FeedbackPair> {
+  static constexpr const char *name = "proc.pair";
+};
