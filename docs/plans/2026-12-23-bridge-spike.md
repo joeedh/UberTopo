@@ -1,6 +1,6 @@
 # Bridge spike: from a `GraphDef` to IR text to a result
 
-Status: **draft 4** (2026-12-23), proposed, not approved. Pressure-tested twice; §9 records what broke. Plan 2 of the
+Status: **draft 4** (2026-12-23), approved by the owner, all four decisions as recommended. Pressure-tested twice; §9 records what broke. Plan 2 of the
 [procedural tasklist](procedural-tasklist.md).
 
 - **Decided already, not reopened here:** DEC-025, DEC-027, PD-002 and PD-005.
@@ -332,6 +332,7 @@ Each goes to a fresh builder agent. Each ends with its tests passing and a commi
 - **Other repositories:** no change is expected in coredcc or litestl. forgedcc only moves its UberTopo pin.
 
 ## 8. Decisions for the owner
+All four accepted as recommended (2026-12-23).
 
 1. **The id rule of §3.5** (levels). Recommended: test it as written. Alternative A only answers cost, and alternative
    B gives up sharing.
