@@ -705,4 +705,16 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 - **Cause:** the scalar mode cuts the factorization and the two-column solve (0.94 s and 0.066 s an iteration). What remains is `Solver::prepare` (1.41 s), which assembles the 2 × 2 pattern, the analysis (0.68 s), and the local step with the 2 × 2 energy and gradient (about 0.09 s an iteration).
 - **Fix / technique:** not built. The owner accepted 6.1 s against the 15 s target (W9b step 6, decision 1). A scalar local/global loop in UberTopo, with ARAP's rotations fitted by its own code, would remove `prepare`'s 2 × 2 assembly.
 
+## The UV family tests take minutes, and ASan jobs time out
+
+- **Symptom:** under `gcc-asan`, five family `_long` tests and the short `test_uv_expect_tutte` hit the 1,800 s timeout. The other family short tests took 1,000–1,600 s.
+- **Cause:** K1 at n = 100 (10⁴ charts of two triangles) was 88–93 % of each family short test. The cost is about 2.5 ms per chart, in every family and type, and was not profiled to find the stage.
+- **Fix / technique:** the family short tests leave K1 n = 100 to their `_long` twins (`family_long_point` in `uv_family_test.h`), and the sanitized presets exclude label `long`. To find a heavy point, run the test with `-v`, which prints each run's time.
+
+## A leak report under LSan in the long overlay and UV case tests (open)
+
+- **Symptom:** `gcc-asan` reports 224 bytes in 4 allocations in `test_tess_overlay_long` and `test_uv_cases_long`.
+- **Cause (suspected, not confirmed):** `TessCache::build_from`'s per-band staging vector (`topo/tess_cache.cc`, `stage<double>`), allocated on a pool worker, looks like a thread-local buffer that is never freed at exit. It is not a UV bug.
+- **Fix / technique:** none yet. Listed as open in [todos.md](../todos.md).
+
 

@@ -226,7 +226,7 @@ replace them with their own truncation boundaries.
   contains them, chosen by enclosed volume. P2 doesn't store an explicit containment
   tree of outer shells.
 - **Point-in-shell tests** have no degenerate directions and no retries (plan
-  [2026-11-24-bvh](../../plans/2026-11-24-bvh.md) W4a). A test point on a face of the
+  2026-11-24-bvh W4a). A test point on a face of the
   other shell is an error, since the contact isn't recorded.
 
 **Solid or empty** (`topo/occupancy.h`, DEC-028; plan

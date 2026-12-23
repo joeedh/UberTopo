@@ -196,7 +196,7 @@ The builder keeps:
 - **sorted lists:** (label, slot) and (region ID, outer slot).
 
 Triangles and vertex sets aren't kept. Vertex sets and `SideWinding`s (T(f) and its boxes;
-[2026-11-24-bvh](2026-11-24-bvh.md) W4a) are rebuilt for the shells a nesting test needs, at
+2026-11-24-bvh W4a) are rebuilt for the shells a nesting test needs, at
 most once per shell and build. A touched face's volume needs its triangles only if it is
 projected or has curved edges.
 
@@ -415,7 +415,7 @@ All but the first column are estimates.
 - **Nesting costs are on top.** An edit to an object inside a large outer shell
   triangulates that shell and builds its vertex set once per barrier. An edit to the
   outer shell itself retests every shell in it, as a full build does. Since
-  [2026-11-24-bvh](2026-11-24-bvh.md) W4a a test is a flat cull and a few exact crossings,
+  2026-11-24-bvh W4a a test is a flat cull and a few exact crossings,
   and all 2000 tests of the hall take a few ms.
 
 What remains is linear: the side lists, the compare, the coedge scan (moved vertices

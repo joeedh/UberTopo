@@ -332,3 +332,112 @@ struct Schema {
 - **Open extension:** a test-only custom column class registered from a test
   translation unit round-trips through serialise, permute, propagate and share without
   any change to core code. This guards DEC-007.
+
+## 11. Value pools (P1b, as built)
+
+Code: litestl `attr/pool_ref.h`, `pool_slots.h`, `pool.h`, `pool_store.{h,cc}`. Guide: litestl
+`documentation/attributes.md` ("Value pools"). Decision: [DEC-015](../../decisions.md).
+
+### Liveness and roots
+
+- A slot is live iff it holds a node. Only `collect` and `canonicalize` free slots. Unreachable
+  entries stay live until the next collect, and `intern` may resurrect one (it is equal and immutable).
+- `collect(roots)` marks from the ref columns of the root groups (Temp and Derived included), then
+  the extra `RefRoot`s (the P3 journal is one), then the inner refs of marked entries. It sweeps each
+  pool in ascending slot order.
+- Marking validates every ref. A dangling ref, a malformed one (`{0, s != 0}`), a ref refused by
+  `Roots::accept`, or a column default other than `kNoRef` fails the call and changes nothing.
+- **Rooting rule:** a `PoolRef` held outside a root must not survive a collect. Owners collect only at
+  operation boundaries and at deterministic points.
+- A `const T &` from `get` is valid until the next collect, canonicalize, read, assignment or
+  destruction of that store.
+- A ref embedded in a user struct inside `Column<UserStruct>` is invisible to mark. Arrays of refs
+  (`Column<std::array<PoolRef, N>>`) are a `static_assert`: use a custom column with the ref hooks.
+- Custom columns that store refs override the ref hooks (per-column virtual dispatch, DEC-007).
+- **Free-list order:** LIFO. `collect` pushes freed slots in descending index order, so the lowest
+  index is reused first. Slot reuse is deterministic if collect points are.
+- **Test quarantine:** `set_reuse_freed(false)` keeps freed slots unused, so a forgotten root still
+  shows up in `audit`. It is a runtime option, not tied to `LITESTL_ATTR_CHECKS`, so slot numbering
+  does not differ between build configurations.
+
+### Snapshots and memory
+
+- `PoolStore` is a value type. Copying it costs O(slot pages). Entry nodes are shared through an
+  atomic `holders` count, the number of slot pages that point at the node. A node is freed at 0.
+- Slot pages are atomically refcounted and copy-on-write. Freeing a slot in a shared page copies the
+  page first.
+- **Dedup index:** a base table plus a small delta, both copy-on-write. While the base is shared,
+  removals are lazy. Lookups verify each candidate against the current slot word, the node's full
+  hash and `equal`, so the index layout never changes a result.
+- The delta is materialised when it exceeds `max(1024, base_live / 8)`.
+- **Slot page size: 2^10 slots (8 KB).** See the benchmark below.
+
+### Entry values
+
+- `PoolTraits<T>` must define `has_refs`. Raw-byte traits exist only for arithmetic types,
+  `math::Vec`, `std::array` of arithmetic, and `util::string`. Every other type supplies
+  `hash_into`, `equal`, `write` and `read`.
+- `equal` must compare floats bitwise. `operator==` disagrees with the hash on -0.0 and NaN.
+- Entry hashes use the domain tag `litestl.attr.pool.v1`.
+- Every add interns. Ref equality is value equality within a pool.
+
+### Canonical form and I/O
+
+- `canonicalize` renumbers slots by first reference in three phases, each with its own inner-ref
+  closure: hashed columns (groups in the given order, columns in `canonical_column_order()`), then
+  Temp and Derived columns, then extra roots. It drops unreachable slots, so it implies collect.
+- Bytes and hashes cover only the hashed closure. Temp, Derived and extra-root data never reach them.
+- `write` and `hash_into` require `canonical(roots)`: the store stamp and every root group's
+  `version()` are unchanged since `canonicalize`.
+- **Owner write:** copy the owner (O(pages)), canonicalize the copy, then write the store and the
+  groups. The original is untouched.
+- **Owner read:** read into a fresh owner, `audit(require_reachable)`, then move-assign. Strict
+  mode rejects any stream that canonicalize would change, so read then write is byte-identical.
+- A group hash alone hashes slot numbers. It is not a content identity.
+
+### Cross-store rule
+
+- A raw `PoolRef` copied between stores resolves silently to the wrong entry, and the column layer
+  cannot detect it. Move entries with `import` (deep re-intern by key, memoised) or `import_rows`.
+  Cross-owner `mix_from` must go through `import_rows`.
+
+### Threading
+
+- Distinct snapshots may be used from different threads at once.
+- One writer per store. `intern`, `collect` and `canonicalize` are writes.
+
+### Benchmark (`bench_attr_pool`, clang 19 Release, WSL, `uint64` entries, slot page 2^10)
+
+| Entries | Intern miss (ns) | Intern hit (ns) | Find miss (ns) | Copy owner (µs) | Copy, then 1% edits: slot pages / index (KB) | Collect, 10% garbage (ms) | Canonicalize (ms) |
+|---|---|---|---|---|---|---|---|
+| 10³ | 110 | 31 | 34 | 0.2 | 8.0 / 0.5 | 0.01 | 0.04 |
+| 10⁴ | 104 | 33 | 37 | 0.3 | 8.0 / 2.5 | 0.14 | 0.78 |
+| 10⁵ | 144 | 37 | 41 | 2.3 | 16.0 / 42.5 | 1.40 | 4.8 |
+| 10⁶ | 200 | 120 | 84 | 47 | 88 / 170 | 20.5 | 73 |
+
+- Acceptance: intern hit at 10⁵ is 1.2× the 10³ time (bound 3×), met. `collect` at 10⁶ is 20.5 ms
+  (bound 50 ms), met. Index bytes copied stay within the bound at every size, met.
+- **Missed:** copy at 10⁶ is 17–20× the copy at 10⁵ (bound 15×). Copying is linear in pages (977
+  slot pages and 245 column pages at 10⁶), and at that size each page-header touch is a cache or TLB
+  miss. An O(1) copy needs a shared page directory, deferred (see todos.md).
+
+### Page-size decision
+
+- Kept 2^10. The planned rule (within 10% of the best intern hit, then least copy-on-write) would
+  pick 2^8. But 2^8 makes the snapshot copy 3–7× slower (16.7 µs against 2.3 µs at 10⁵), to save about
+  6 KB per 1% edit. Intern-hit timings across sizes fall within run-to-run noise.
+
+### Rejected alternative
+
+- **Refcounts with a column-to-store binding** (the design 05 funnel). Per-snapshot counts plus
+  binding caused blockers in review: reading into an owner, group assignment, snapshots inheriting
+  journal counts, unbound columns, and parallel permute races. The owner chose mark-and-sweep.
+
+### Tests
+
+- `test_attr_pool` (unit, with structural fuzz that re-signs the hash), `test_attr_pool_model`
+  (long, reference model across page shifts 2 and 10), `test_attr_pool_threads` (TSan, with a
+  `getMemorySize` baseline), `test_attr_pool_digest` (pinned `{0x73283dc9b10b45d0, 0x7a0914cd7544d6fa}`,
+  identical at both slot page shifts).
+- Owner pattern: `test_smoke_pools` in UberTopo. The owner contract for P4 is in
+  [07 §13](07-topology-api.md#13-pool-owner-contract-for-p4).

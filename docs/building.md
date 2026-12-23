@@ -216,6 +216,7 @@ minutes.
 | `topo/query/` thickness, `nearest.h` | `-R "test_thickness\|test_clearance"` (all push tier so far) |
 | `csg/` | `-R test_csg_` under `gcc-asan-full` (the CSG tests are `san_slow`) |
 | `dcc/`, the coredcc pin | `ctest --preset gcc-dcc-full`, or `-L dcc` in a local tree with coredcc on |
+| `spatial/`, `topo/face_bvh*`, `topo/query/` face queries, `topo/edit/editor_bvh.h` | `-R "test_treelets\|test_bvh\|test_batch\|test_spans\|test_locate\|test_edit_bvh"` |
 | litestl containers, hashing, wide integers, predicates | `-L long -R "\.cc_out$"` |
 
 ### Is master green on the full tier?

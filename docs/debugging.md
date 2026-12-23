@@ -680,7 +680,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   `far_point_box` only scales them up, so in a model 200 units wide the far point is 10⁶
   units off. `FaceGrid::query_segment` cuts the whole segment into pieces of a cell
   (5·10⁵ of them) and discards those outside the grid's bounds one at a time.
-- **Fix / technique:** fixed in W1 of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
+- **Fix / technique:** fixed in W1 of plans/2026-11-24-bvh.md:
   `query_segment` clips the segment to the grid's bounds before cutting it (4 ms), with a
   margin for the rounding of the clipped points. It returns the number of pieces, and
   `test_face_grid` checks that a far segment isn't walked. Since W4b container checks use
@@ -699,7 +699,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   concave face's fan covers its notch in the same way, so a fence on the ground beside an
   L-shaped building could be refused too, depending on the loop head and on which of the
   fence's vertices was the test point.
-- **Fix / technique:** fixed in W4a of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
+- **Fix / technique:** fixed in W4a of plans/2026-11-24-bvh.md:
   `SideWinding` sums over T(f). `ContainerGeometry` had the same bug (a sensor in the plane
   of a concave floor, but beside it, was refused), fixed in W4b.
 - **How to recognise it:** the result changes with a loop's first vertex, or when something
@@ -714,7 +714,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - **Cause:** with every vertex on the outer shell, nesting's `test_point` used an interior
   point of the first triangle of the sheet's loop *fan*. The fan of a concave loop leaves
   the face, so the point could be outside the room.
-- **Fix / technique:** fixed in W4a of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
+- **Fix / technique:** fixed in W4a of plans/2026-11-24-bvh.md:
   the point is from T(f) (`face_interior_points`). `validate(Global)`
   compares with a fresh build, so it can't see errors that the build repeats.
 
@@ -726,7 +726,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   of a D are collinear (or there are only two), so every point passes. The planarity rule
   of faces (`face_planar_rule`) falls back to the skeleton's points in this case; the
   container check doesn't.
-- **Fix / technique:** fixed in W4b of [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md):
+- **Fix / technique:** fixed in W4b of plans/2026-11-24-bvh.md:
   `point_on_face` takes its plane from `face_plane_points`, which follows
   `face_planar_rule`. `test_d_face` has the fixture. A loop over triples is true for every
   point when the triples are collinear: pick one spanning triple first, and fail if there
@@ -802,6 +802,26 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   isn't associative, so the two sums differed in the last place.
 - **Fix / technique:** both sum in block index order. Compare a float sum exactly only
   when both sides add the same terms in the same order.
+
+## Treelet traversal reports too few nodes
+
+- **Symptom:** the node count `Treelets::traverse` returned covered the top tree only.
+- **Cause:** the count was initialised from the call whose callback added to it.
+- **Fix / technique:** start the count at 0 and add to it with `+=`.
+
+## Unrelated pointers compared with `<` in `crossings`
+
+- **Symptom:** found in review, not by a failing test: `crossings` sorted leaf pointers from
+  different buffers with `<`.
+- **Cause:** C++ leaves the order of unrelated pointers unspecified.
+- **Fix / technique:** compare with `std::less`.
+
+## A box tree depth bound that is only an assert
+
+- **Symptom:** found in review: `BoxTree`'s depth bound was an `assert`, so a Release build
+  did not check it, though the traversal stacks rely on it.
+- **Cause:** `assert` is compiled out in release builds.
+- **Fix / technique:** check the bound in every build and abort on a breach.
 
 ## Test edits that the editor refuses without saying so
 
@@ -1872,3 +1892,83 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - **Symptom:** the journal's pool roots misread captured bytes once a barrier had run, because the captured bytes were matched by the group's schema version.
 - **Cause:** a barrier replaces the shell and region group objects, so their schema versions change legitimately, although the captured columns keep their layout.
 - **Fix / technique:** each committed transaction records its ref-holding columns (name, type and byte offset), and `JournalRoots` finds them again by name and type.
+
+## LeakSanitizer reports "failed to parse suppressions" under WSL
+- **Symptom:** litestl tests that consult `tests/lsan.supp` fail under WSL with a suppression parse
+  error. Other tests pass.
+- **Cause:** a Windows checkout writes `lsan.supp` with CRLF line endings. LSan reads the carriage
+  returns as part of the names.
+- **Fix / technique:** litestl's `.gitattributes` has `tests/lsan.supp eol=lf`. Existing working copies
+  keep CRLF until the file is re-checked out (or `git add --renormalize`). When a suppression file
+  fails only under WSL, check its line endings first.
+
+## A pool ref reads a different value after a collect, with no error
+- **Symptom:** a ref in a column resolves to another entry after `collect`. `audit` may still pass.
+- **Cause:** the owner did not list the column's group in `Roots`, or an extra `RefRoot` (such as the
+  journal) was not registered. `collect` freed the slot, and a later intern reused it. A forgotten
+  root is detected only before the slot is reused.
+- **Fix / technique:** pass every ref-holding group and extra root to each collect. In tests, call
+  `set_reuse_freed(false)` so dangling refs stay detectable. Do not call `canonicalize` in a
+  quarantine test, because it compacts the quarantined slots away.
+
+## `write` returns false after an intern hit following `canonicalize`
+- **Symptom:** `PoolStore::write` or `hash_into` refuses (or aborts) after `canonicalize`, even though
+  the store was not edited directly. An intern hit on a slot numbered past the hashed closure, assigned
+  into a hashed column, caused it.
+- **Cause:** the canonical state must cover the root groups, not only the store. A group changed after
+  `canonicalize`, so its ref numbering may be stale.
+- **Fix / technique:** call `canonical(roots)` to confirm, then run `canonicalize` again before writing.
+  This is the B1 regression case (litestl `test_attr_pool`).
+
+## Adaptive predicate tests never reach stages B to D
+
+- **Symptom:** the litestl predicate stage counters (`LITESTL_PRED_STATS`) show stage A for nearly every
+  case. Stages B, C and D stay near zero, so the exact code is untested.
+- **Cause:** uniform random inputs are far from degenerate. The static filter decides almost all of them.
+- **Fix / technique:** add generators that make exact degeneracies with inexact differences, then
+  check the counters: power-of-two multiples of base vectors (exact zeros for all four predicates),
+  lattice configurations with 1 to 4096 ulp perturbations (reaches B), and rational parametrisations
+  of co-circular and co-spherical sets. Require at least 10^4 hits per stage of each predicate.
+  See [numerics-foundations.md](design/numerics-foundations.md#test-design).
+
+
+## Complex's Spatial bounds are offset by the tile origin
+
+- **Symptom:** a complex made with `core.object.new` shows in the scene off by its tile origin;
+  its bounds, picks and nearest hits do not line up with the viewport or with forgedcc's meshes.
+- **Cause:** complex positions are tile-local and UberTopo never adds the frame origin. Only the
+  object's transform carries it, and `core.object.new` leaves `location` at zero.
+- **Fix / technique:** make the object with `ubertopo.complex.newObject`, which sets `location` to
+  the origin, or set `location` by hand. `test_new_object` (`test_dcc_spatial`) uses an origin of
+  (1000, -2000, 30); a mutant that drops the origin fails 7 checks.
+
+## A kept Spatial face is stale after only an edge's range changes
+
+- **Symptom:** after an arc's `.e.range` was halved with no vertex moving, the samples and T(f) of its
+  faces were the old ones.
+- **Cause:** the face key left out the flattening of its loop edges, so the key did not change.
+- **Fix / technique:** the face key includes each loop edge's entry `gen`, which a new flattening
+  bumps. Test: halve an arc's range, then undo it, and check every kept entry against a fresh skeleton
+  (`entries_fresh` in `spatial_check.h`).
+
+## Scene does not follow a complex after a live update or a refused undo or redo
+
+- **Symptom:** an object's bounds in coredcc's scene stayed at the old place during a live drag, or after
+  an undo or redo that was refused partway. Incremental evaluation never re-read the complex.
+- **Cause:** EditCommand changed the complex without a ChangeBus notice on four exits: `update()`,
+  exec's failure after a partial take-back, undo's refusal in pass 2, and redo's refusal after a
+  partial redo. The evaluator drops its kept box only on a notice.
+- **Fix / technique:** notify the block on every exit of exec, undo, redo and `update()` once the
+  block is resolved. Mutant to check: `update()` without its notice. Found by a fresh-context review
+  of the plan, not by a failing test.
+
+## A Spatial refill costs about 1.5 s after a curve is made
+
+- **Symptom:** a vertex drag on the daylit road is fast, but an edit that makes a new curve or surface
+  (a curve edit, splitting a curved edge) costs a full refill of about 1.6 s on the next query.
+- **Cause:** interning a new curve or surface moves `k.geom`'s pool version, which drops every kept
+  entry of the Spatial cache. The pool version also moves on any intern miss.
+- **Fix / technique:** not built. The planned fix is a collect counter on litestl's `PoolStore`, so
+  that only a collect that frees something drops the kept entries. Tracked in todos.md under Complex
+  Spatial.
+

@@ -2622,7 +2622,7 @@ stages are judged on the sphere.
 
 The review of the documentation and the tests. **Built 2026-12-08 on branch `uv-w20`.**
 The review, with every phase-3 test's time, coverage, overlap and decision, is
-[2026-12-08-uv-w20-review.md](2026-12-08-uv-w20-review.md). The owner decided "Do p1-p7
+2026-12-08-uv-w20-review.md. The owner decided "Do p1-p7
 and d1-d9".
 
 - **Tests:**

@@ -106,6 +106,8 @@ instead of the whole tree.
 - **Sizes:** `max_blocks` = 1 (in effect 4, a leaf) up to everything in one treelet, which
   is the flat tree of Stage A under a top tree of one node. The default, 96, and what each
   size costs are in §6.2 and §6.3.
+- **Not padded to pages:** treelets are contiguous without padding to 4 KB pages. Padding
+  would cost 25–50 % of the memory, and contiguity doesn't need it.
 
 ### 2.2 Updates (`Treelets::update`, `FaceBvh::update`, Stage B W11a)
 
@@ -193,6 +195,8 @@ instead of the whole tree.
   - a tree found stale with nothing marked, counted by `face_bvh_stale_rebuilds()`. The
     marks and the stamp check leave no path to this; the tests require none.
 - **The map** (face row → treelets) belongs to `EditBvh` and isn't copied with the tree.
+- **Why row marks, not a diff of the regions:** the incremental-regions diff isn't built,
+  and `update` takes a face list, so its source can be swapped later.
 - **Marks** wait for the next `face_bvh()`. Past a threshold, which doubles, they are
   sorted and made unique, so many writes between calls hold at most about twice the rows
   they touched.

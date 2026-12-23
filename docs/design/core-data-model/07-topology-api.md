@@ -404,6 +404,20 @@ their pages and versions alone.
      `NestingDegenerate`, `NoTestPoint`.
 
 **Precondition.** The complex passes the combinatorial validator.
+**Measured (BVH plan W4a, W4b, 2026-11-24/25):**
+- `build_regions`, hall (21 600 faces, 2000 cavity shells): 417–447 ms before, 18–20 ms after.
+  City (1.1·10⁵ faces) 41 → 41–48 ms; terrain 56 → 27–33 ms, as convex quads skip the CDT.
+- Container checks, 10⁴ sensors outdoors with a grid: 1 229 → 234 ms. 100 outdoors: 1 043 → 30 ms
+  without a grid, 11 → 0.6 ms with one.
+
+**Behaviour:** nesting and container checks sum over T(f) (§7.2), not over loop fans. A fan of
+a hole or a notch covers it, which gave false `TouchingShell` errors and sheets in the wrong
+region. Where the old build succeeded, a shell can move to another region, and a shell with no
+triangulated face gets `NoTestPoint`.
+
+**Limits:** test points depend on vertex order (IDs are hashed), so contact between two shells
+is found only when the test point lies on it, as before. Pointer: `docs/debugging.md`,
+"`TouchingShell` although the shells don't touch".
 
 ## 11. Freeze, thaw, serialisation, hashes
 

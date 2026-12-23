@@ -22,6 +22,10 @@ defense systems. See `docs/requirements.md`.
   intelligent subdirectory layout as needed. This does not apply to auto-generated files.
 * **Docs index:** maintain `docs/index.md`. Every time a doc is added, moved, renamed
   or removed under `docs/`, update the index in the same change.
+* When a **documentation file grows past 35KB** split it into smaller files.  Try to create/use 
+  an intelligent subdirectory tree.  When splitting plan files, create a master task list file that
+  links to individual post-split files.  When spitting debugging.md create a docs/debugging/ folder
+  and put split files there.
 
 ## Tests and CI tiers (`docs/building.md`, "Test tiers")
 

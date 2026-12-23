@@ -358,7 +358,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 ## DEC-009 — Hash, canonical tuple encoding and RNG layout (resolves OI-4)
 
 - **Date:** 2026-11-17, decided while pressure-testing the
-  [P0 plan](plans/2026-11-17-p0-litestl-foundations.md).
+  [numerics foundations](design/numerics-foundations.md).
 - **Hash:**
   - **SipHash-2-4 with 128-bit output**, as defined by the reference implementation, is
     re-implemented in litestl as `litestl::hash::Hash128` / `Hasher128`.
@@ -555,7 +555,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ## DEC-015 — P1b: value pools with mark-and-sweep liveness
 
-- **Date:** 2026-11-18. Implements the [P1b plan](plans/2026-11-18-p1b-value-pools.md)
+- **Date:** 2026-11-18. Implements the P1b plan
   (v3, after two fresh-context reviews). The code is in litestl `attr/`: `pool_ref.h`,
   `pool_slots.h`, `pool.h` and `pool_store.{h,cc}`. The guide is litestl
   `documentation/attributes.md` ("Value pools").
@@ -841,7 +841,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ## DEC-020 — Face BVH and region queries: who owns T(f), what the tree may hold
 
-- **Date:** 2026-11-24. The plan is [plans/2026-11-24-bvh.md](plans/2026-11-24-bvh.md),
+- **Date:** 2026-11-24. The plan is plans/2026-11-24-bvh.md,
   whose D1–D4 these are.
 - **Owner decisions:**
   - **What isn't a tessellation isn't presented as one** in the API (D4). `topo` owns
@@ -857,6 +857,14 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     (D2).
   - **Precedence between overlapping bodies** is provided by the client.
   - **`FaceGrid` is kept.** Whether the tree replaces it is decided later.
+- **Stage B alternative, rejected:** an overlay (the Stage A tree kept as an immutable base,
+  a small second tree for the changed faces, and a set of stale face rows that queries skip,
+  with the base rebuilt past a few percent of the faces) was the review's alternative. It needs
+  no placement, splits, merges, compaction or reverse map, but adds a set test per block and a
+  second traversal, and loses the treelets' cache gain (W9). The owner chose treelets after the
+  review of 2026-11-26.
+  - **Rejected:** the tree for nesting and container checks (a build of 30–50 ms to save under 40 ms); a float copy of each block as a first filter (STLB misses rise 193 → 282, and only the cities gain lines); interleaving traversals per thread (memory is a quarter of query time at 10⁶ faces, none at 1.1·10⁵); quantised 64 B nodes, for now. Measurements: `design/spatial-queries.md` §6.
+  - **Owner cost of D3:** a stored complex whose region moved reports `RegionsStale` until `rebuild_regions`. A vertex or wire off its face's plane fails `ContainerGeometry`, and a rebuild does not fix that, so it is moved or removed.
 - **Merged to master on 2026-11-28.**
 - **Implemented so far:** plan W0–W9 (Stage A), then all of Stage B (W10a, W10, W11a, W11b): the tree is cut into treelets of at most 96 blocks under a top tree (`spatial/treelets.h`), `FaceBvh::update` rebuilds only the treelets that the changed faces touch, and the editor keeps the tree by its row marks and hands out copies (`Editor::face_bvh()`). **D2 decided (owner, 2026-11-26): build Stage B,** as incremental rebuilding is wanted; detailed in `plans/2026-11-26-bvh-stage-b.md`. `FaceTess` (`topo/face_tess.h`) is the only producer
   of `T(f)`; `geom/segment_tri.h` has crossings without degenerate cases; region building
@@ -948,7 +956,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     This matches `FaceBvh::current()`, which must be called on one thread.
 - **Open:**
   - which `Spatial` slots the UberTopo block implements. `localBounds`, `domains` and
-    `closestElements` are required. `pick` and `elementsInRegion` are optional.
+    `closestElements` are required. `pick` and `elementsInRegion` are optional (both built; see DEC-029).
   - how a candidate maps back to a tree when one object holds trees of different coordinate
     types.
   - whether a tree should ever be split into several primitives, one per treelet, to give a
@@ -1068,6 +1076,9 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   supernodal LDLᵀ (OI-UV-10, W9b); litestl's simplicial `Ldlt` stays as the oracle.
 - **Targets:** §8.3's wall-time targets are checked by `bench_uv` (a manual target, not a
   ctest); W19 recorded the measurements and proposed new targets where they are missed.
+- **Tests (owner, 2026-12-08: "Do p1-p7 and d1-d9"):** the phase-3 test list is trimmed for the push budget. The test tiers and the manual-only runs are in [design/uv.md](design/uv.md#the-test-suite). The sanitized presets run no `long` test (`CMakePresets.json`, `test-sanitized`).
+- **Private corpus text (owner, 2026-12-08: "for 2 keep them"):** earlier entries that name the local .blend models or give per-model figures stay in the repo, and history is not rewritten. New corpus content stays out.
+- **Deflate lives in litestl (owner, 2026-12-08):** the zlib compressor is `io/deflate.h` in litestl, with a `Compression` option on `png::encode()` (litestl PR #45, merged as `e933bc5`). UberTopo's `uv/debug/image.h` wraps it.
 
 ---
 
@@ -1121,6 +1132,26 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
      out unknown. One case is missed: an intersection can still give solid, depending on the order of
      its children. A leaf with `csg::occupancy_rules` avoids both.
   4. **Water counts as solid.** Solid means anything but air.
+
+---
+
+## DEC-029 — Complex spatial: pick first, the frame origin in the object transform, stamp-keyed bounds
+
+- **Date:** 2026-12-01 to 2026-12-02. Plan: `docs/plans/2026-12-01-complex-spatial.md`. Builds on DEC-023.
+- **Owner decisions (2026-12-02):**
+  - Order of SP2 and SP3: `pick` first, then `elementsInRegion` (OQ-S2).
+  - The frame origin goes into the object's transform, put there by UberTopo in
+    `ubertopo.complex.newObject` (OQ-S3). Before this, nobody did it, so the bounds and forgedcc's
+    mesh extraction were both off by the origin whenever it was not zero.
+- **Decided in the plan:**
+  - Hits name rows, not persistent IDs (OQ-S1 is still open; the change needs coredcc's
+    `NearHit::element` widened).
+  - The cache is keyed on column stamps, as FaceBvh is, not on `Complex::version()`, which an undo
+    can return to an old value.
+  - Bounds are the warm skeleton's points, not lazily built T(f) corners.
+  - EditCommand notifies on every exit once the block is resolved. Four exits were silent before.
+- **Consequence:** the Spatial cache is per-block adapter state, filled without the editor. The shared
+  `TessCache` of the UV plan (W1c) will replace it (todos.md).
 
 ---
 

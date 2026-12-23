@@ -158,8 +158,8 @@
   generated cases, Blender's unwraps and the local .blend meshes, as a static HTML
   report; `--timing` adds wall times by phase.
 - **The .blend meshes** (OI-UV-1): private and local only. `test_blend_mesh` and uvlab
-  read them from `UBERTOPO_BLEND_DIR` and skip without it. Nothing derived from them is
-  committed.
+  read them from `UBERTOPO_BLEND_DIR` and skip without it. New content derived from them is not
+  committed. Earlier entries that name models or give per-model figures were kept by the owner's decision (DEC-026).
 - **The mutation script** (`tools/uv/mutate.mjs`): a bounded, hand-written mutant list
   over `uv/`, run against the short UV tests (W19).
 
@@ -176,6 +176,19 @@
 - **Automatic charting's defaults are fixed, not tuned.** A face joins within 75° of its chart's proxy normal, the cost budget is 1, the compactness and boundary weights are 0.5 each, and there are two Lloyd passes. The effective cone is about 58–64° for a face joined by one edge, and one proxy normal per chart cannot cover a cylinder's side with fewer than three charts. The merge pass is the fix, not a change to the growth weights.
 - **Merging** keeps a union only if the pipeline's own step-1 method, with its flip pass and acceptance, accepts it and its normalized angle and area p95 are both ≤ 0.5. The split bound stays at 2.0 and 2.5. Two planar charts merge only into a planar union. Budgets: 8 candidate builds per chart, and work ≤ max(64 × rows, 2²⁶) units; neither binds on C4. Merges stay inside one base chart, so `SeamsThenAuto` keeps its marked seams, and the pass runs once, so feedback cannot re-merge.
 - **Determinism.** Every tie breaks by persistent-ID rank. On symmetric meshes the chart counts differ between double and float or Lattice because the ties do ([debugging-uv.md](../debugging-uv.md)).
+
+## The test suite
+
+- **Tiers:** short tests (no label) run in the push tier. `_long` tests (label `long`) run in the full tier and in release CI. The sanitized presets (`test-sanitized`) exclude `long`, so no UV long test runs under ASan, UBSan, TSan or MSVC ASan.
+- **Family tests** (`test_uv_expect_<family>`): the short run skips K1 at n = 100 (10⁴ charts of two triangles), which was 88–93 % of each family's short time. That point runs in the `_long` twin. Without it a short family test takes 6–8 s, against 58–108 s with it (2026-12-08). The cost is about 2.5 ms per chart; see [debugging-uv.md](../debugging-uv.md).
+- **`test_uv_api`:** its short run packs only G2, C6 and P8 (`kShortPacked`), since packing was about 90 % of its time. `--all` and `--case` pack as before.
+- **`test_uv_expect_pack_long`** runs K1 n = 100 only (`--long`). `--all` runs every point.
+- **Manual, not ctests:**
+  - `test_uv_expect_unwrap_long`: `test_uv_api_long` checks the same `kUnwrap` entries on every default case, through both write paths. `--all`, `--reports` and `--under` remain for manual runs.
+  - `test_uv_probes_long`: it measures only, so it cannot fail on a difference, and `test_uv_api_long` already runs the same cases for crashes. Run `test_uv_probes --all` by hand.
+- **Kept as a ctest:** `test_uv_determinism_long` (the longest UV test; it measures only) runs in the release jobs only.
+- **Kept in full:** every phase-3 support file is in use. The W19 mutant-killing checks are small additions inside existing tests and cost nothing measurable.
+- **Times** (2026-12-08, a slow day, about 2.5–3× a normal one): the short suite (`ctest -j2 -LE long`) went from 476 s to 91 s of wall time, with 115 of 115 passing. The phase-3 UV tests' short time went from 822 s to 95 s.
 
 ## Limits the owner accepted
 

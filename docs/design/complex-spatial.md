@@ -1,7 +1,7 @@
 # Complex spatial queries: pick, box select and the face BVH
 
-- **Status:** pick (SP2), box select (SP3) and the face-BVH choice (2026-12-20) are built.
-  Bounds, the cache and the EditCommand notices (SP1) are not described here yet.
+- **Status:** bounds, the cache and the EditCommand notices (SP1), pick (SP2), box select (SP3) and
+  the face-BVH choice (2026-12-20) are built. §5 covers SP1.
 - **Where:** `dcc/complex_spatial.h` (slots), `dcc/region_clip.h` (shape tests),
   `dcc/face_rows.h` (candidate rows from the tree). Tests: `tests/dcc/test_dcc_pick.cc`,
   `test_dcc_region.cc`, `test_dcc_spatial.cc`, `test_dcc_random.cc`; timings in
@@ -103,3 +103,102 @@
 - Instances and AnyBvh splitting are out of scope (DEC-023 lists them as open).
 - Box select on a failed face misses boxes inside it (a rare case: `NoTess` faces).
 - Vertices and edges have no tree: pick and box select scan their cached arrays, with the cull above.
+
+## 5. Bounds, the cache and notices (SP1)
+
+- **Slots:** `Spatial` on `ubertopo.Complex` (`localBounds`, `domains`, `closestElements`) and
+  `Invalidation` (`invalidate` drops the cache). Registered in `dcc/complex_spatial.h`: `registerAdaptor`
+  for Spatial, then Invalidation, under `complex_type_name<C>()`. One bind function binds all four
+  slots, since coredcc keeps one descriptor per name. Only `C = double` is registered.
+- **Not a layout wrapper:** a wrapper like testapp's `BoxShape` would be unsound, because
+  `ComplexBlock` is not standard-layout.
+- **Elements are rows** of their group (vertex, edge or face). A hit names the row as the complex
+  was at the last `evaluateScene`. Rows are reused after a delete, and compact renumbers them.
+  Rows past `INT32_MAX` are not reported. Persistent IDs are not reported; read them through the
+  datapath. (Open: OQ-S1, in todos.md.)
+- **Space** is tile-local (`geom::to_double3` of stored points). The frame origin is **not** added
+  anywhere in UberTopo; the object transform carries it.
+  - `ubertopo.complex.newObject` (`dcc/complex_object.h`) sets `location` to the origin, no rotation,
+    unit scale. A host that calls `core.object.new` itself must do the same.
+  - coredcc's reserved `dataMatrix` takes the origin when it is built, so children are not shifted.
+  - `ubertopo.Complex` has `coredcc.ObjectData` as its parent struct; without it `core.object.new`
+    refuses a complex as an object's data.
+- **Bounds** are the box of: every live vertex; every live curved edge's flattening points; every
+  surfaced face's interior points (`Skeleton::face_points`). That set holds every T(f) corner and
+  every point `closestElements` can report, so each hit lies inside `localBounds`, as
+  `nearestInScene` requires. No live vertex: empty box, no hits. A non-finite position cannot be stored.
+  - A face whose T(f) fails is found by its loop segments.
+  - A curved edge that fails to flatten (`edge_failed`) has no interior points: it is reported as its
+    chord, and its carrier can lie outside the bounds.
+- **Closest queries:** scan the cached arrays in ascending row order. An element is skipped only when
+  its box is strictly farther than `sink.radius()`. No sticky error. Another domain adds nothing.
+  Face queries use the face BVH (§3).
+- **Cache** (`SpatialCache` in `complex_block.h`; filled in `complex_spatial.h`):
+  - Holds the stamps, the box, flat arrays for vertex rows and edge chains, one kept entry per edge
+    row and per face row, and face triangles built lazily on the first Face query. A bounds-only
+    scene never builds T(f).
+  - Filled from the complex alone (its const API and a local Skeleton). It never calls the editor,
+    so no editor cache is flushed.
+  - Refills when `tess_stamps(k)` or the `.live` columns of vertices and edges change. Not
+    `Complex::version()`: that is a maximum of stamps, so an undo can return it to an old value over
+    other geometry.
+  - **Edge entry key:** curve ref, `.e.range`, and both end vertices' positions. `flatten_edge` drops
+    rounded points equal to an end, so the positions are inputs.
+  - **Face entry key:** surface ref, projection axis, and each loop coedge's start vertex position,
+    edge row, sense and the edge entry's `gen`. It is built from `FacePoints::gather` without a
+    skeleton, so checking it flattens nothing.
+  - All entries drop when `k.geom`'s version or `.g.skeleton_tol`'s stamp moves. A pool ref cannot key
+    an entry across a collect: a collect frees a slot and a later intern reuses it. The pool version
+    moves on every collect that frees something and on every intern miss, so entries drop then too.
+  - **Threads:** one call at a time, from the thread that runs `evaluateScene`, `pickScene` and
+    `nearestInScene`. Neither the cache nor `Skeleton` is locked; a host calling from other threads
+    must serialise the calls.
+- **Cost** (Release, daylit road: 2,073 vertices, 3,969 edges, 1,897 faces; ms from
+  `bench_dcc_spatial`; runs varied by up to 2x):
+
+  | Case | ms |
+  |---|---|
+  | `Skeleton::warm()` alone (curved edges 1,490; face samples 140) | 1,590 |
+  | full refill; first Face query after it | 1,500; 250 |
+  | cached `localBounds` | 0.003 |
+  | refill after one vertex moved (3 curved edges, 2 faces) / after its undo | 1.6 / 1.5 |
+  | unbounded nearest Point / Edge / Face (before the face tree) | 0.011 / 0.28 / 4.5 |
+
+- **Notices** (EditCommand; coredcc's evaluator needs them, see below):
+  - The evaluator keeps a box only for a type with `Invalidation`, and drops it only on a ChangeBus
+    notice of the block with Topology or Positions aspects. So every change to a held complex must
+    notify.
+  - Notify on every exit of exec, undo, redo and `update()` once the block is resolved: `update()`
+    (live update) always; exec's failure after a partial take-back; undo's refusal in pass 2; redo's
+    refusal after a partial redo. An extra notice costs one re-read; a missing one leaves a stale scene.
+  - `setValue` notifies mid-transaction. With stamp keys, a rollback moves the stamps again, so a
+    listener's refill at those stamps is refilled after the rollback.
+- **Rejected alternatives:**
+  - Keying the cache on a dropped-on-notice flag (v1): it depended on the notices that were missing,
+    and on a mid-transaction notice. Replaced by stamp keys.
+  - Keying on `Complex::version()`: not monotone under undo.
+  - Boxing T(f) corners without building T(f) (v1): contradicted the lazy T(f). The box is now the
+    warm skeleton's points.
+  - Using the editor's FaceBvh or caches: they flush the editor's marks, and a `Spatial` call must
+    change nothing.
+  - Persistent IDs as hits: `NearHit::element` is an `int32_t`, so it would need a coredcc change.
+- **Assumptions** (checked against coredcc at SP1): slots are called with the block's data pointer;
+  the evaluator keeps a box only for an `Invalidation` type in `CapMode::Table`; `EditCommand::notify`
+  passes `kAllAspects`; no two Spatial slots run on different threads at once; a warm `Skeleton` has
+  every point a face or edge has, apart from failed edges.
+- **Tests:**
+  - `tests/dcc/test_dcc_spatial.cc`: bounds over five complexes (box, curved edge, loose vertex and
+    wire with dead rows, terrain, empty) including a nonzero origin; closest hits against a brute-force
+    oracle; the cache through exec, undo, redo, drags and a cancel; kept entries; notices; the scene;
+    `newObject`.
+  - `tests/dcc/spatial_check.h`: `fresh_bounds`, `same_box`, `entries_fresh`.
+  - `test_dcc_random.cc`: after each step, every live block's bounds and kept entries are checked.
+    Deleted blocks are skipped (they answer no interface).
+  - Mutants caught: `update()` without its notice; failed exec without its notice; cache never
+    refilled; bounds without face interior points; edges pruned at half the radius; face key missing
+    the gens, loop points or surface; edge key missing the range or end positions; no loop fallback.
+  - Kept as a guard, not a gap: refill stamps without `.live` (equivalent on every editor path, since
+    `free` touches the row).
+  - Not caught: no drop when `k.geom`'s version moves. Showing it needs a collect and a slot reuse
+    between two refills.
+
