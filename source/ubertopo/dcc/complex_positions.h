@@ -81,13 +81,7 @@ private:
     using coredcc::StatusCode;
     const coredcc::PropertyBag &in = *ctx.inputs();
     const ComplexBlock<C> &b = *complex_block<C>(*ctx.library(), *target(ctx));
-    const coredcc::PropValue *ev = in.get("expectVersion");
-    if (ev && !ev->isUndefined() && uint64_t(ev->asInt()) != b.complex().version()) {
-      return this->error(StatusCode::FailedPrecondition,
-                         ("the complex moved on: version " + std::to_string(b.complex().version()) + ", expected " +
-                          std::to_string(ev->asInt()))
-                             .c_str());
-    }
+    CDCC_TRY(check_version(kLabel, in, b.complex().version()));
     const coredcc::Result<std::vector<uint32_t>> rows = read_elements(kLabel, in, b, topo::Grp::Verts);
     if (!rows.ok()) {
       return rows.status();
@@ -134,9 +128,9 @@ template <geom::CoordType C> coredcc::Status register_complex_positions(coredcc:
                    "own frame, as co. A face the move bends is refused unless the complex was made projectable.")
       .input(PropertyDef::pointerProp("block", coredcc::StructId()).access(PropAccess::NotRemembered));
   add_element_inputs(def);
-  def.input(PropertyDef::bytesProp("positions").access(PropAccess::NotRemembered))
-      .input(PropertyDef::intProp("expectVersion").access(PropAccess::Optional).access(PropAccess::NotRemembered))
-      .output(PropertyDef::intProp("version"));
+  def.input(PropertyDef::bytesProp("positions").access(PropAccess::NotRemembered));
+  add_version_input(def);
+  def.output(PropertyDef::intProp("version"));
   return coredcc::addNativeCommand<ComplexSetPositions<C>>(rt, std::move(def)).status();
 }
 

@@ -113,6 +113,29 @@ inline void add_element_inputs(coredcc::CommandDef &def)
       .input(PropertyDef::bytesProp("ids").access(PropAccess::Optional).access(PropAccess::NotRemembered));
 }
 
+/** Adds the Optional input `expectVersion`. */
+inline void add_version_input(coredcc::CommandDef &def)
+{
+  using coredcc::PropAccess;
+  def.input(coredcc::PropertyDef::intProp("expectVersion")
+                .access(PropAccess::Optional)
+                .access(PropAccess::NotRemembered)
+                .description("Refused unless the complex is at this version"));
+}
+
+/** FailedPrecondition when `expectVersion` is given and isn't @p version: a
+ * script that read a view can be sure that nothing changed since. */
+inline coredcc::Status check_version(const char *who, const coredcc::PropertyBag &in, uint64_t version)
+{
+  const coredcc::PropValue *ev = in.get("expectVersion");
+  if (ev && !ev->isUndefined() && uint64_t(ev->asInt()) != version) {
+    return elements_detail::refused(who, coredcc::StatusCode::FailedPrecondition,
+                                    "the complex moved on: version " + std::to_string(version) + ", expected " +
+                                        std::to_string(ev->asInt()));
+  }
+  return coredcc::Status();
+}
+
 /** The rows of the elements of group @p g that `keys` or `ids` name, in input
  * order; @p who starts each refusal. */
 template <geom::CoordType C>

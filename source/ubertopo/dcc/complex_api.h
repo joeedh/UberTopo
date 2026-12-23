@@ -29,6 +29,7 @@
 #include "ubertopo/dcc/complex_drag.h"
 #include "ubertopo/dcc/complex_layouts.h"
 #include "ubertopo/dcc/complex_make.h"
+#include "ubertopo/dcc/complex_columns.h"
 #include "ubertopo/dcc/complex_positions.h"
 #include "ubertopo/dcc/complex_members.h"
 #include "ubertopo/dcc/complex_views.h"
@@ -368,6 +369,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(register_complex_object<C>(rt));
   CDCC_TRY(register_complex_make<C>(rt));
   CDCC_TRY(register_complex_positions<C>(rt));
+  CDCC_TRY(register_complex_columns<C>(rt));
   CDCC_TRY(register_complex_drag(rt));
   CDCC_TRY(register_complex_occupancy(rt));
   CDCC_TRY(register_complex_occupancy_at(rt));
