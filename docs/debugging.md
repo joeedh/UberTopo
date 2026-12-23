@@ -106,6 +106,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A missed precomputation that only shows as a race
 - A litestl Vector sorted with a bool comparator stays unsorted
 - A litestl Vector appended from itself reads freed memory
+- A litestl Map with 64-bit keys gets very slow
 
 ## [Numerics, curves and surfaces](debugging/numerics.md)
 
