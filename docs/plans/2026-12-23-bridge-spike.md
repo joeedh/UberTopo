@@ -156,6 +156,9 @@ def d1 group                             input spacing 2.5
   instance path, so equal instances share results without a cache for groups.
 - **A value's hash covers the levels of its ids** (§3.5) as well as its content. Two bodies can be equal in content
   and differ in who made their ids, and one must not be returned for the other.
+- **Values that leave or enter a group are cached too,** by the value's hash, the group node and the direction (added
+  after stage 4). The result depends on nothing else. Without it, an unchanged body that leaves a group is built again
+  in every run.
 - **`feedback.read` isn't cached.** Its result is the state value, whose hash then goes into the keys of what uses it.
 - **The run side checks the text itself,** because a file can hold anything: unknown ops or versions, missing nodes,
   wrong types, cycles, recursion, and a `Ref` given as a literal.

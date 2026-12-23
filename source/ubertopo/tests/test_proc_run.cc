@@ -265,6 +265,8 @@ void test_sharing()
   const Hash128 before = f.r.outputs[0].hash();
   f.run_ok();
   UT_CHECK(f.r.stats.op_runs == 0 && f.r.outputs[0].hash() == before);
+  /* nor is a body that leaves a group renamed again */
+  UT_CHECK(f.r.stats.renames.values == 0 && f.r.stats.rename_hits > 0);
 }
 
 void test_change()

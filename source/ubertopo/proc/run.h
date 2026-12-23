@@ -36,10 +36,13 @@ struct RunStats {
   Vector<int64_t> runs_of;
   Vector<int64_t> hits_of;
   int64_t state_reads = 0;
+  /** What was done, without what the cache had. */
   RenameCount renames;
+  /** Values that left or entered a group and that the cache had already. */
+  int64_t rename_hits = 0;
 };
 
-/** Results of ops, kept between runs. It has no limit and forgets nothing. Belongs to one OpTable. */
+/** Results of ops, and values as they are after leaving or entering a group, kept between runs. It has no limit and forgets nothing. Belongs to one OpTable. */
 class Cache {
 public:
   size_t size() const
