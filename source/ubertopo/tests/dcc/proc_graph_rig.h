@@ -18,6 +18,8 @@
 
 #include "../support/proc_rig.h"
 
+#include "ubertopo/proc/op_call.h"
+
 #include <initializer_list>
 #include <string>
 #include <vector>
@@ -71,7 +73,10 @@ inline proc::OpTable number_table(uint32_t scale_version = 2)
               {{"mode", m, true, proc::Value()}, {"factor", proc::kFloat, false, two}}),
       make_op("num.clamp", 1, {input("x", proc::kFloat), input("limit", proc::kFloat, true)}, {{"y", proc::kFloat}}),
   };
-  for (const proc::OpDef &op : ops) {
+  for (proc::OpDef op : ops) {
+    if (op.params.size() > 0) { /* the only one that a test runs */
+      op.fn = [](proc::OpCall &c) { c.give_number(0, c.number(0) * c.param(1).f[0] * (c.param(0).i ? -1 : 1)); };
+    }
     UT_CHECK(t.add_op(op, why) >= 0);
   }
   UT_CHECK(t.add_feedback(proc::kFloat, why) >= 0);
