@@ -237,3 +237,14 @@ Part of [the debugging guide](../debugging.md): compile and link errors, CMake, 
   elements of 1, 2, 4 and 8 bytes only. A `PersistentId` (`Hash128`) is 16 bytes.
 - **Fix / technique:** compare ids in a plain loop, or search a sorted container. The error names neither your file
   nor your line at first: look for the "in instantiation of" note below it.
+
+## A hand-made clang-cl ASan program prints nothing and exits with 0xC0000139
+
+- **Symptom:** a test compiled by hand with `clang-cl -fsanitize=address` (2026-12-23, `proc/`) prints nothing. In a
+  batch file `if errorlevel 1` reports no failure, so it looks as if it had passed.
+- **Cause:** Windows loads MSVC's `clang_rt.asan_dynamic-x86_64.dll`, which lacks functions that clang's code imports.
+  The program never starts. Its exit code is negative as a signed number, which `if errorlevel 1` doesn't catch.
+- **Fix / technique:** copy the DLL of the same name from `VC\Tools\Llvm\x64\lib\clang\<version>\lib\windows` next to the
+  program; putting that folder first in `PATH` was not enough. Print `%errorlevel%`, and check that the output is there.
+  To link a `util.lib` built without ASan, also define `_DISABLE_VECTOR_ANNOTATION`, `_DISABLE_STRING_ANNOTATION` and
+  `_DISABLE_OPTIONAL_ANNOTATION`.

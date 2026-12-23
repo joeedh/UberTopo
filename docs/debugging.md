@@ -64,6 +64,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - UT_TESTS_SHARED fails to generate under Ninja Multi-Config
 - fatal error C1128 in a dcc test under MSVC ASan
 - std::find over ids fails to compile with "static assertion failed: unexpected size"
+- A hand-made clang-cl ASan program prints nothing and exits with 0xC0000139
 
 ## [Tests and mutation checks](debugging/testing.md)
 
