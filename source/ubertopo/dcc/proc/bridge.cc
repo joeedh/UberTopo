@@ -69,7 +69,11 @@ bool ProcBridge::fail(Code code, int def, int64_t node, string message)
 
 bool ProcBridge::fail(const proc::Error &e)
 {
-  fail(Code::Ir, e.def, e.node, e.message);
+  int64_t node = e.node;
+  if (node == 0 && e.def >= 0 && out_.program.defs[e.def].is_script && kept_[e.def].graph->nodeCount() > 0) {
+    node = kept_[e.def].graph->nodeAt(0)->id().value; /* the IR has no node there */
+  }
+  fail(Code::Ir, e.def, node, e.message);
   error_.ir = e.code;
   return false;
 }
