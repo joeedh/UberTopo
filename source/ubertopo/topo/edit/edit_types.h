@@ -129,6 +129,9 @@ enum class OpKind : uint8_t {
   /* W17 (Editor::set_attr_bulk): u: group, column, then the rows; bytes:
    * one value per row */
   SetAttrBulk,
+  /* Editor::set_positions (forgedcc's script geometry plan §3.5): u: the
+   * vertices; pts: their positions */
+  SetPositions,
 };
 
 /** Arguments of one operation: indices, IDs, points and raw bytes. The

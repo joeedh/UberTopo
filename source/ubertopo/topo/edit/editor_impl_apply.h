@@ -22,6 +22,14 @@ template <geom::CoordType C> EditCode Editor<C>::apply_op(const OpRecord<C> &op)
       return kill_edge(EdgeRef(u[0]));
     case OpKind::SetPosition:
       return set_position(VertRef(u[0]), op.pts[0]);
+    case OpKind::SetPositions: { /* u: the vertices; pts: their positions */
+      litestl::util::Vector<VertRef, 32> vs;
+      for (const uint32_t v : u) {
+        vs.append(VertRef(v));
+      }
+      return set_positions(std::span<const VertRef>(vs.data(), vs.size()),
+                           std::span<const Point>(op.pts.data(), op.pts.size()));
+    }
     case OpKind::EmbedVertex:
       return embed_vertex(VertRef(u[0]), EmbedTarget{EmbedTarget::Kind(u[1]), u[2]});
     case OpKind::EmbedEdge:

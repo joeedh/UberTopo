@@ -197,23 +197,30 @@ inline coredcc::Status check_output_size(size_t verts, size_t faces, bool return
 }
 
 /** The inputs `create` and `make` share. */
+/** Every input of create and make is NotRemembered: a script's run fills an input it doesn't give from the
+ * last run's (LastUsedStore), so one make's ids or faceLoops would be another's. */
+inline coredcc::PropertyDef not_kept(coredcc::PropertyDef d)
+{
+  return d.access(coredcc::PropAccess::NotRemembered);
+}
+
 inline void add_array_inputs(coredcc::CommandDef &def)
 {
   using coredcc::PropAccess;
   using coredcc::PropertyDef;
   using coredcc::PropValue;
-  def.input(PropertyDef::bytesProp("positions"))
-      .input(PropertyDef::bytesProp("loops"))
-      .input(PropertyDef::bytesProp("loopSizes"))
-      .input(PropertyDef::bytesProp("faceLoops").access(PropAccess::Optional))
-      .input(PropertyDef::bytesProp("vertIds").access(PropAccess::Optional))
-      .input(PropertyDef::bytesProp("faceIds").access(PropAccess::Optional))
-      .input(PropertyDef::vecProp("origin", 3).defaultValue(PropValue::ofVec3(0.0, 0.0, 0.0)))
-      .input(PropertyDef::stringProp("name").defaultValue(PropValue::ofString("Complex")))
-      .input(PropertyDef::stringProp("seed").access(PropAccess::Optional))
-      .input(PropertyDef::boolProp("projectable").defaultValue(PropValue::ofBool(false)))
-      .input(PropertyDef::boolProp("weld").defaultValue(PropValue::ofBool(false)))
-      .input(PropertyDef::boolProp("returnIds").defaultValue(PropValue::ofBool(true)));
+  def.input(not_kept(PropertyDef::bytesProp("positions")))
+      .input(not_kept(PropertyDef::bytesProp("loops")))
+      .input(not_kept(PropertyDef::bytesProp("loopSizes")))
+      .input(not_kept(PropertyDef::bytesProp("faceLoops").access(PropAccess::Optional)))
+      .input(not_kept(PropertyDef::bytesProp("vertIds").access(PropAccess::Optional)))
+      .input(not_kept(PropertyDef::bytesProp("faceIds").access(PropAccess::Optional)))
+      .input(not_kept(PropertyDef::vecProp("origin", 3).defaultValue(PropValue::ofVec3(0.0, 0.0, 0.0))))
+      .input(not_kept(PropertyDef::stringProp("name").defaultValue(PropValue::ofString("Complex"))))
+      .input(not_kept(PropertyDef::stringProp("seed").access(PropAccess::Optional)))
+      .input(not_kept(PropertyDef::boolProp("projectable").defaultValue(PropValue::ofBool(false))))
+      .input(not_kept(PropertyDef::boolProp("weld").defaultValue(PropValue::ofBool(false))))
+      .input(not_kept(PropertyDef::boolProp("returnIds").defaultValue(PropValue::ofBool(true))));
 }
 
 inline void add_made_outputs(coredcc::CommandDef &def)
@@ -451,10 +458,10 @@ inline void add_object_inputs(coredcc::CommandDef &def)
   using coredcc::PropAccess;
   using coredcc::PropertyDef;
   using coredcc::PropValue;
-  def.input(PropertyDef::boolProp("object").defaultValue(PropValue::ofBool(true)))
+  def.input(not_kept(PropertyDef::boolProp("object").defaultValue(PropValue::ofBool(true))))
       .input(PropertyDef::pointerProp("parent", coredcc::StructId()).access(PropAccess::Optional))
-      .input(PropertyDef::boolProp("select").defaultValue(PropValue::ofBool(false)))
-      .input(PropertyDef::vecProp("location", 3).access(PropAccess::Optional))
+      .input(not_kept(PropertyDef::boolProp("select").defaultValue(PropValue::ofBool(false))))
+      .input(not_kept(PropertyDef::vecProp("location", 3).access(PropAccess::Optional)))
       .output(PropertyDef::pointerProp("object", coredcc::StructId()).access(PropAccess::Optional));
 }
 

@@ -59,6 +59,39 @@ inline coredcc::Status edit_status(const char *who, topo::EditCode c, const topo
   return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, msg.c_str());
 }
 
+/** edit_status, also naming the element the report names by its key, when it
+ * is a live vertex, edge or face of @p k (forgedcc's script geometry plan
+ * §3.8): "who: NonPlanarFace at face 3f2a…". For Invalid, the first issue's
+ * code too. Call it after the refusal's rollback: a row it freed isn't live, so
+ * a message never names an element that is gone. */
+template <geom::CoordType C>
+coredcc::Status edit_status_at(const char *who, topo::EditCode c, const topo::EditReport &rep, const topo::Complex<C> &k)
+{
+  std::string msg = std::string(who) + ": " + topo::edit_code_name(c);
+  if (c == topo::EditCode::Invalid && rep.validation.issues.size()) {
+    msg += std::string(" (") + topo::validate_code_name(rep.validation.issues[0].code) + ")";
+  }
+  const uint32_t i = rep.index;
+  ident::PersistentId id = ident::kNoId;
+  const char *word = nullptr;
+  if (rep.kind == ident::ElemKind::Vertex && i < k.verts.capacity() && k.verts.live(i)) {
+    id = k.vert_id(topo::VertRef(i)), word = "vertex";
+  }
+  else if (rep.kind == ident::ElemKind::Edge && i < k.edges.capacity() && k.edges.live(i)) {
+    id = k.edge_id(topo::EdgeRef(i)), word = "edge";
+  }
+  else if (rep.kind == ident::ElemKind::Face && i < k.faces.capacity() && k.faces.live(i)) {
+    id = k.face_id(topo::FaceRef(i)), word = "face";
+  }
+  if (word && id != ident::kNoId) {
+    msg += std::string(" at ") + word + " " + id_key(id);
+  }
+  if (rep.detail) {
+    msg += std::string(" (") + rep.detail + ")";
+  }
+  return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, msg.c_str());
+}
+
 /** Opens a block's write scope for its lifetime (plan 2026-11-30-datapath-undo
  * §3.3.2). Nests: an inner scope keeps the outer's session and owner. */
 template <geom::CoordType C> class WriteScopeOpen {
@@ -107,23 +140,41 @@ public:
     return who_;
   }
 
+  /** From now on, each transaction of this session is validated once, at its
+   * commit, over everything it touched (ValidateMode::OnCommit), rather than
+   * after each primitive; the block's own mode is back after each. A refusal
+   * also names its element by key (edit_status_at). For the commands of
+   * forgedcc's script geometry plan (§3.5, O3), whose operators pass through
+   * states that aren't valid on the way. */
+  void on_commit()
+  {
+    on_commit_ = true;
+  }
+
   /** One transaction: begin(@p label), @p fn(editor) returning an EditCode,
    * commit. A failure rolls it back and returns a Status. The body runs inside
    * the block's write scope, so datapath setters called from it write into
    * this transaction. */
   template <typename F> coredcc::Status txn(std::string_view label, F &&fn)
   {
-    return txn_status(label, [&](topo::Editor<C> &ed) -> coredcc::Status {
-      if (topo::EditCode c = fn(ed); c != topo::EditCode::Ok) {
-        return edit_status(who_, c, ed.report());
+    topo::EditCode failed = topo::EditCode::Ok;
+    topo::EditReport rep;
+    const coredcc::Status st = txn_status(label, [&](topo::Editor<C> &ed) -> coredcc::Status {
+      failed = fn(ed);
+      if (failed == topo::EditCode::Ok) {
+        return coredcc::Status();
       }
-      return coredcc::Status();
+      rep = ed.report();
+      return edit_status(who_, failed, rep);
     });
+    /* named after the transaction's rollback, which frees the rows it made */
+    return failed != topo::EditCode::Ok && on_commit_ ? edit_status_at(who_, failed, rep, b_.k) : st;
   }
   /** txn() whose body returns a Status (a datapath setValue). */
   template <typename F> coredcc::Status txn_status(std::string_view label, F &&fn)
   {
     topo::Editor<C> &ed = b_.ed;
+    ModeScope mode(ed, on_commit_);
     if (topo::EditCode c = ed.begin(label); c != topo::EditCode::Ok) {
       return edit_status(who_, c, ed.report());
     }
@@ -138,10 +189,15 @@ public:
     }
     uint64_t id = 0;
     if (topo::EditCode c = ed.commit(&id); c != topo::EditCode::Ok) {
-      return edit_status(who_, c, ed.report());
+      return refusal(c);
     }
     record(id);
     return coredcc::Status();
+  }
+  /** The Status for a refused edit, after its rollback. */
+  coredcc::Status refusal(topo::EditCode c) const
+  {
+    return on_commit_ ? edit_status_at(who_, c, b_.ed.report(), b_.k) : edit_status(who_, c, b_.ed.report());
   }
   /** The barriers, as transactions of this command. */
   coredcc::Status rebuild_regions()
@@ -193,6 +249,24 @@ public:
   }
 
 private:
+  /** ValidateMode::OnCommit for one transaction, when on_commit() was called. */
+  struct ModeScope {
+    topo::Editor<C> &ed;
+    topo::ValidateMode before;
+    ModeScope(topo::Editor<C> &e, bool on) : ed(e), before(e.options().validate)
+    {
+      if (on) {
+        ed.options().validate = topo::ValidateMode::OnCommit;
+      }
+    }
+    ~ModeScope()
+    {
+      ed.options().validate = before;
+    }
+    ModeScope(const ModeScope &) = delete;
+    ModeScope &operator=(const ModeScope &) = delete;
+  };
+
   void record(uint64_t id)
   {
     if (id == 0) {
@@ -207,6 +281,7 @@ private:
   std::vector<TxnHandle> &out_;
   const char *who_;
   const void *owner_;
+  bool on_commit_ = false;
 };
 
 template <geom::CoordType C, class Self> class EditCommand {

@@ -9,6 +9,7 @@
 #include "ubertopo/topo/io.h"
 
 #include "coredcc/command/block_commands.h"
+#include "coredcc/command/last_used.h"
 #include "coredcc/command/library_commands.h"
 #include "coredcc/lib/io/load.h"
 #include "coredcc/lib/io/library_io.h"
@@ -511,6 +512,33 @@ void test_locations()
   UT_CHECK(a[0] == -5 && a[1] == 0 && b[0] == 7 && b[2] == 9 && c[0] == 1 && c[1] == 2 && c[2] == 3);
 }
 
+/* A run fills an input it isn't given from the last run's (LastUsedStore), so
+ * none of make's are kept: one make's ids would be the next one's */
+void test_not_remembered()
+{
+  Doc d;
+  const Arrays a = box_arrays();
+  cd::PropertyBag in = d.inputs(a);
+  UT_CHECK(in.set("vertIds", ids_bytes(derived("explicit", "v", 8))).ok());
+  UT_CHECK(in.set("faceIds", ids_bytes(derived("explicit", "f", 6))).ok());
+  UT_CHECK(in.set("seed", cd::PropValue::ofString("kept?")).ok());
+  UT_CHECK(in.set("location", cd::PropValue::ofVec3(1, 2, 3)).ok());
+  UT_CHECK(in.set("weld", cd::PropValue::ofBool(true)).ok());
+  UT_CHECK(d.run(std::move(in)).ok());
+  const cd::LastUsedStore &lu = d.r.rt.ext<cd::LastUsedStore>();
+  for (int i = 0; i < d.make->inputCount(); i++) {
+    const std::string name(d.make->inputDef(i).apiName().c_str());
+    UT_CHECK(lu.get(*d.make, name) == nullptr);
+    if (lu.get(*d.make, name) != nullptr) {
+      fprintf(stderr, "  -> make kept %s\n", name.c_str());
+    }
+  }
+  cd::PropertyBag fresh = d.make->newInputs();
+  lu.apply(*d.make, fresh);
+  UT_CHECK(fresh.get("vertIds")->isUndefined() && fresh.get("location")->isUndefined());
+  UT_CHECK(lu.get(*d.object, "location") == nullptr);
+}
+
 } // namespace
 
 int main()
@@ -522,6 +550,7 @@ int main()
   test_parent();
   test_duplicate_and_save();
   test_locations();
+  test_not_remembered();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

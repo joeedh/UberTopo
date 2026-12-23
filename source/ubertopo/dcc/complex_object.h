@@ -131,7 +131,9 @@ template <geom::CoordType C> coredcc::Status register_complex_object(coredcc::Ru
       .input(PropertyDef::pointerProp("parent", coredcc::StructId()).access(coredcc::PropAccess::Optional))
       .input(PropertyDef::pointerProp("data", coredcc::StructId()))
       .input(PropertyDef::boolProp("select").defaultValue(coredcc::PropValue::ofBool(false)))
-      .input(PropertyDef::vecProp("location", 3).access(coredcc::PropAccess::Optional))
+      .input(PropertyDef::vecProp("location", 3)
+                 .access(coredcc::PropAccess::Optional)
+                 .access(coredcc::PropAccess::NotRemembered)) /* a later run without one is at the origin */
       .output(PropertyDef::pointerProp("object", coredcc::StructId()));
   return coredcc::addNativeCommand<object_detail::ComplexNewObject<C>>(rt, std::move(def)).status();
 }
