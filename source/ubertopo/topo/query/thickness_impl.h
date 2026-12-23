@@ -910,7 +910,7 @@ Thickness thickness(const SurfaceSet<C> &set, const Placement &place, const Thic
     }
     return o;
   };
-  int imin = -1, imax = -1;
+  int imin = -1, imax = -1, iball = -1; /* iball: the largest low of any class */
   litestl::util::Vector<uint8_t> thin;
   if (has_t) {
     thin.resize(k.faces.capacity());
@@ -921,6 +921,9 @@ Thickness thickness(const SurfaceSet<C> &set, const Placement &place, const Thic
     out.sample_count++;
     if (!e.converged) {
       out.unconverged++;
+    }
+    if (iball < 0 || e.lo > vals[iball].lo) {
+      iball = int(i);
     }
     if (e.wall) {
       out.walls++;
@@ -953,15 +956,15 @@ Thickness thickness(const SurfaceSet<C> &set, const Placement &place, const Thic
   if (imax >= 0) {
     out.has_max = true;
     out.max = sample_of(uint32_t(imax));
-    if (opt.largest_ball && opt.method == ThicknessMethod::Ball && vals[imax].lo > 0) {
-      const d::Site &s = sites[imax];
-      double3 c = s.p + bt[int(s.t)].n * vals[imax].lo;
-      const double rho = d::grow_ball(side, c);
-      if (rho > 0) {
-        out.has_ball = true;
-        out.ball_centre = place.apply(c);
-        out.ball_diameter = 2 * rho * scale * (1 - 4 * d::kU);
-      }
+  }
+  if (iball >= 0 && opt.largest_ball && opt.method == ThicknessMethod::Ball && vals[iball].lo > 0) {
+    const d::Site &s = sites[iball];
+    double3 c = s.p + bt[int(s.t)].n * vals[iball].lo;
+    const double rho = d::grow_ball(side, c);
+    if (rho > 0) {
+      out.has_ball = true;
+      out.ball_centre = place.apply(c);
+      out.ball_diameter = 2 * rho * scale * (1 - 4 * d::kU);
     }
   }
   for (uint32_t f = 0; f < uint32_t(thin.size()); f++) {

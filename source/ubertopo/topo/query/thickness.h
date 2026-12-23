@@ -50,9 +50,11 @@
  *    corners_as_zero), so "thinner than t?" is never wrongly "no" at the
  *    samples. Between samples nothing is certified; spacing says how far apart
  *    they were. The maximum is the largest low, with its high.
- *  - The largest ball grows from the sample with the largest low, by steps
- *    away from the nearest point, each checked against the certified distance
- *    to the boundary, so it fits.
+ *  - The largest ball grows from the sample with the largest low, a wall or a
+ *    corner, by steps away from the nearest point, each checked against the
+ *    certified distance to the boundary, so it fits. It starts from
+ *    that one sample and stops where such a step no longer helps, also where
+ *    two faces are equally near, so a larger ball may exist.
  *
  * Samples: spacing h = sqrt(area / target_samples) over the sampled faces. On
  * each triangle, the points inside it of a square lattice anchored at the
@@ -144,10 +146,12 @@ struct ThicknessSample {
 struct Thickness {
   ThicknessStatus status = ThicknessStatus::Refused;
   ShapeStatus refused = ShapeStatus::Ok;
-  /** The minimum and maximum samples (indices into samples when kept). */
+  /** The minimum and maximum samples. Neither exists without a wall sample,
+   * except the minimum with corners_as_zero. */
   bool has_min = false, has_max = false;
   ThicknessSample min, max;
-  /** The largest ball found: it fits. */
+  /** The largest ball found: it fits, and a larger one may exist. Ball only;
+   * it needs no wall. */
   bool has_ball = false;
   litestl::math::double3 ball_centre;
   double ball_diameter = 0;
