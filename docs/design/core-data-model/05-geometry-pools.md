@@ -41,77 +41,80 @@ The pool pattern is taken from Sculptcore's `DeformPool`.
 > - **Liveness is mark-and-sweep, not a refcount funnel.** `PoolStore::collect(roots)`
 >   frees entries that aren't reachable from the owner's ref columns, from `RefRoot`
 >   extras (the journal) and from inner refs. Ref columns are plain `Column<PoolRef>`.
-> - **`GeomRef` is `attr::PoolRef { pool, slot }`** (8 bytes; `pool == 0` means none).
+> - **`GeomRef` is `attr::PoolRef { pool, slot }`** (`topo::GeomRef`, 8 bytes; `pool == 0` means none).
 >   `pool` is the kind id, which is the store's registration order.
-> - **The `GeometryStore` (P4) is a `PoolStore` with one `InternPool<T>` per kind.** It is a
+> - **The geometry store (`Complex::geom`) is a `PoolStore` with one `InternPool<T>` per kind.** It is a
 >   value type: copying it is O(pages), and nodes are shared between snapshots.
 > - **Every add interns**, which covers design §2's "optional interning".
 > - **Variable-size entries**, refs inside entries (approximation caches → source),
 >   `audit(roots)`, three-phase canonical renumbering, `import` between stores and a
 >   two-level copy-on-write index (≥ 10⁵ entries benchmarked) are all provided.
-> - **Not yet:** curve and surface kinds, `GeomRef` columns on the complex, and the
->   choice of collect points in the primitives. Those are P4 (see
->   [07 §13](07-topology-api.md#13-pool-owner-contract-for-p4)).
+> - **Built since (P4a-P4c):** curve and surface kinds, the `GeomRef` columns on the
+>   complex, and the collect points (see
+>   [07 §13](07-topology-api.md#13-pool-owner-contract-for-p4)). The sections below are
+>   the original design; §2 is rewritten to match what was built.
+> - **Not built:** a packed 4-byte `PoolRef` and N-API exposure of pools (see
+>   [todos.md](../../../todos.md), "Value pools").
 
 ## 1. Attachment points
 
 | Element | Column | Carries | Default when NONE |
 |---|---|---|---|
 | Edge | `.e.curve` : `GeomRef` + `.e.range` : `f64×2` | 3D carrier curve and parameter interval | Straight segment between the endpoint positions |
-| Coedge | `.c.pcurve` : `GeomRef` | Curve in the face's (u, v) parameter space | Derived by projection when needed |
-| Face | `.f.surface` : `GeomRef` + `reversed` flag | Carrier surface | Plane through the loop (planar face) |
-| Included edge on a face | `geom.pcurve` attribute | pcurve on the container face, since there is no coedge | — |
-| Region | `medium.field` : `GeomRef` (optional) | Volumetric field such as vegetation density | Homogeneous medium from material |
+| Coedge | `.c.pcurve` : `GeomRef` | Curve in the face's (u, v) parameter space | None (not derived; pcurves exist on surfaced faces only) |
+| Face | `.f.surface` : `GeomRef` + `Reversed` bit in `.f.flags` | Carrier surface | Plane through the loop (planar face) |
+| Included edge on a face | `geom.pcurve` attribute (not built) | pcurve on the container face, since there is no coedge | — |
+| Region | `medium.field` : `GeomRef` (optional; not built) | Volumetric field such as vegetation density | Homogeneous medium from material |
 
-**Either the 3D curve or the pcurve can be primary.** A per-edge flag records which one is
-the definition.
+**Either the 3D curve or the pcurve can be primary.** (Design intent. Only the 3D curve is
+primary today: `.e.geom_flags` bit `PcurvePrimary` is reserved and always 0.)
 - **Roads:** the alignment is primary. It is defined in a road surface's (s, t)
   parameter space, and the 3D edge curve is derived from it.
 - **Building edges:** usually primary in 3D.
 
 ## 2. `GeomRef` and pools
 
+As built (P1b, DEC-015; P4a, DEC-018). Liveness is mark-and-sweep, not refcounts; the
+refcount design this section first described was replaced. Guide: litestl
+`documentation/attributes.md`; [03 §11](03-attributes.md).
+
 ```cpp
-namespace ubertopo::geom {
+// topo/types.h
+using GeomRef = litestl::attr::PoolRef;   // { uint32_t pool; uint32_t slot; }, 8 bytes, pool 0 = none
 
-struct GeomRef {               // 8 bytes, a column value type
-  uint32_t kind  : 8;          // registered geometry kind (open set, like attribute column types)
-  uint32_t pad   : 24;
-  uint32_t index;              // slot in that kind's pool
+// litestl attr/pool_store.h: one InternPool<T> per kind, registered in order
+class PoolStore {
+  // intern(...) -> PoolRef; try_get<P>(ref); collect(roots); audit(roots, require_reachable);
+  // canonicalize(roots); import(...) re-interns deeply between stores
 };
-
-template <typename G> class GeometryPool {   // one per kind; built on litestl::attr::InternPool
-public:
-  GeomRef add(G &&g);            // optional interning by canonical hash
-  const G &get(GeomRef r) const;
-  void retain(GeomRef r); void release(GeomRef r);
-  // entries are immutable once added; "editing" = add new + reassign the column
-};
-
-}  // namespace ubertopo::geom
 ```
 
-**What carries over from `DeformPool`:**
-- The column stays a plain value type, so reorder, swap, serialise and copy-on-write keep
-  working untouched.
-- Pool entries are **immutable** and **refcounted**. Many edges can share one carrier,
-  for example adjacent lanes sharing a single offset curve, so that they meet *by
-  sharing* rather than by tolerance.
-- A reference discipline is enforced by a funnel API. Column writes go through
-  `GeomColumn::assign(i, ref)`, which retains the new reference and releases the old.
-  An `audit_refcounts()` debug pass recomputes the counts from roots.
-
-**What changes:**
-- **Pools belong to a `GeometryStore`** that is shared by the snapshots of a complex.
-  The store itself is copy-on-write: a pool is paged like attribute columns, so
-  snapshots share it.
-- **Canonical renumbering** before freeze and serialise. Slots are reassigned in order
-  of first reference by canonical element order. This removes Sculptcore's
+- **Kinds** are registered in `curves::kinds()` (`curves/curve.h`); the pool id is the
+  registration index + 1, so `pool` doubles as the kind id. Each kind is a pool value type
+  plus a `KindOps` (curves) or `SurfaceKindOps` (surfaces). Dispatch is virtual per kind,
+  never a switch.
+- **The column stays a plain value type** (`Column<PoolRef>`), so reorder, swap, serialise
+  and copy-on-write work untouched. Copying a `PoolRef` does not keep its entry alive.
+- **Entries are immutable and interned.** Every add interns by canonical hash, so equal
+  definitions share a slot. Many edges can share one carrier, for example adjacent lanes
+  sharing a single offset curve, so that they meet *by sharing* rather than by tolerance.
+  "Editing" = intern a new entry and reassign the column.
+- **Liveness:** `collect(roots)` frees entries unreachable from the roots: the ref columns
+  of every domain group and the global group (`GeomRoots`, `topo/geom_store.h`), `RefRoot`
+  extras (the editor's journal), and inner refs (a `bspline` cache's `source`,
+  `offset2.base`, `drape3.field`, ...). `audit(roots)` checks the same reachability and
+  `PoolStore::version()` moves when slots may have been reused. Evaluators and refs must not
+  be held across collect or canonicalize.
+- **Accepted kinds per column** are enforced by `accept_geom_ref`: `.e.curve` 3D curves,
+  `.c.pcurve` `graph2`/`segment2`, `.f.surface` `road3`/`slope3`/`heightfield`.
+- **The store is a value type:** pools are paged like attribute columns, so copying it is
+  O(pages) and snapshots share nodes.
+- **Canonical renumbering** (`canonicalize`) before freeze and serialise reassigns slots in
+  order of first reference by canonical element order. This removes Sculptcore's
   shard-dependent nondeterminism ([04 §8](04-identity-versions-journal.md#8-determinism-contract)).
-- **Open set of kinds.** Kinds register like column types (DEC-007), so new curve or
-  surface families don't need core edits. Evaluation dispatch is per kind (virtual on a
-  `CurveKind`/`SurfaceKind` interface, or a typed visitor per batch). It is never a
-  switch over a closed list.
+- **Open set of kinds.** New curve or surface families need a `KindOps` and a registration,
+  not changes to the core columns (DEC-007).
+- **Pool ids are registration order,** so a reordered owner layout breaks old streams (todos.md).
 
 **Precision.** Pools are **not** templated on `Coord`. Curves and surfaces are evaluated
 in `double` in the tile frame ([02 §7](02-coordinates-and-predicates.md#7-what-is-not-templated-on-coord)).
@@ -143,6 +146,13 @@ this one follows the carriers at a consumer's tolerance and LOD. Shared
 edges are discretised once, so adjacent faces get crack-free tessellations.
 
 ## 4. Initial kinds
+
+**Status:** this table is the design list. Built kinds (registry keys `curves.<name>`):
+`cesaro2`, `offset2`, `alignment3`, `catenary3`, `polyline3`, `bspline`, `drape3`,
+`graph2`, `segment2` (curves/pcurves) and `road3`, `slope3`, `heightfield` (surfaces).
+Not built: `Line` as an entry (NONE is used), `CircularArc`, `BSplineSurface`, `Plane`,
+`Sweep`, `MeshSurface`, `Revolution`/`Cylinder`/`Sphere`. Names differ: `CurvatureLawCurve` is
+`cesaro2`, `SpaceAlignment` is `alignment3`, `RoadSurface` is `road3`.
 
 **Curves** (3D carriers or 2D pcurves):
 
@@ -212,5 +222,7 @@ template <typename K> concept CurveKind = requires(const K &k, double t) {
   `max_error` on random alignments, including near-zero curvature and very long spirals.
 - **Offsets:** lane-edge offsets agree with independent dense sampling; cusp locations
   are found.
-- **Pools:** refcount audit after random edit sequences; canonical renumbering gives
-  identical serialisation for different insertion orders.
+- **Pools:** `audit` after random edit sequences and after `collect` (no live entry freed,
+  no dead entry reachable); canonical renumbering gives identical serialisation for
+  different insertion orders. Covered by litestl `test_attr_pool*` and UberTopo
+  `test_geom_store.cc`.
