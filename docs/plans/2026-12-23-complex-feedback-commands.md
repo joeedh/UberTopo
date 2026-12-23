@@ -2,7 +2,7 @@
 
 Status: **draft 2 (2026-12-23), pressure-tested and revised.** Two parts, each built by its own agent:
 
-1. thickness, thicknessAt and clearance (Gap 1). See "As built, part 1".
+1. thickness, thicknessAt and clearance (Gap 1). **Built,** see "As built, part 1".
 2. The new commands `validate` and `contentHash` (Gap 2). Not built.
 
 - **Asked for by:** coredcc's strategy §10 (agents). An agent needs answers it can act on, UberTopo's
@@ -254,7 +254,7 @@ Descriptions that exist and aren't listed stay as they are. **Optional** marks a
 
 | Output | Description |
 |---|---|
-| `min` **Optional** | "The smallest wall thickness found, in world units, never above the true one at that point with BALL. Absent if no sample is a wall (wallCount 0), which means neither thin nor thick: read ballDiameter, or use method RAY" |
+| `min` **Optional** | "The smallest wall thickness found, in world units, never above the true one at that point with BALL. If no sample is a wall (wallCount 0) it is absent, or 0 with cornersAsZero, which means neither thin nor thick: read ballDiameter, or use method RAY" |
 | `minHigh` **Optional** | "The upper bound of the thickness at minPoint. Absent as min is" |
 | `minPoint` **Optional** | "Where min was measured, in the world. Absent as min is" |
 | `minOpposite` **Optional** | "The point on the far side of the wall at minPoint. Absent if there is none" |
@@ -263,7 +263,7 @@ Descriptions that exist and aren't listed stay as they are. **Optional** marks a
 | `maxHigh` **Optional** | "The upper bound of the thickness at maxPoint. Absent as max is" |
 | `maxPoint` **Optional** | "Where max was measured, in the world. Absent as max is" |
 | `ballDiameter` **Optional** | "The diameter of the largest ball found inside the solid, walls or not; a larger one may exist. Absent with method RAY" |
-| `ballCentre` **Optional** | "The centre of that ball, in the world. Absent as ballDiameter is" |
+| `ballCentre` **Optional** | "The centre of the ball of ballDiameter, in the world. Absent as ballDiameter is" |
 | `thinFaces` | "Faces with a wall thinner than target; empty without a target. BALL can miss thin bars and pins, which have few walls or none: use method RAY for them" |
 | `sampleList` | "With samples, each sample: its face's row, its position in the world, its thickness between low and high, and whether it is a wall. Else empty" |
 | `sampleCount` | "How many points were sampled" |
@@ -342,6 +342,7 @@ Both:
   - After `setPositions`, both commands answer as they do on a rebuilt complex, and nothing changes: the hash, the
     history and the journal stay, and the regions stay out of date.
   - A solid moved into another, so that what was stated is lost: refused with a sentence that says what to do.
+  - Regions that can't be rebuilt: refused, with the reason's name.
 - **`dcc/test_dcc_clearance.cc`**
   - BEYOND without a pair: `distance` and the points are Undefined, and `distanceLow` is right. The test's helper
     read them unconditionally, so it changes too.
@@ -358,7 +359,7 @@ Both:
     after a column is added.
   - Neither command changes the history, the journal or the hash.
 - **One check over the registry:** every input and output of the commands named in this plan has a description
-  (`described` in `dcc_rig.h`; part 2 calls it for its commands).
+  (`described` in `tests/dcc/command_checks.h`; part 2 calls it for its commands).
 - **`test_topo_validate.cc`:** `other_face` is set in both intersection cases, and every code in the
   appendix has a text.
 
@@ -377,6 +378,43 @@ Both:
 - **Part 2:** `test_dcc_validate`, `test_topo_validate`, and the three above only if they change.
 - **Leave to CI:** the rest of `-L dcc`, and the long tests that `docs/building.md` lists for validation
   (`daylit|tess_cache_road|road_terrain`). `validate.h` is included widely, so a full build is slow.
+
+## As built, part 1
+
+Built as planned. `test_thickness`, `test_dcc_thickness` and `test_dcc_clearance` pass (Windows, clang-cl Release).
+
+**The scratch copy**
+
+- `resolve_shape` (`dcc/complex_clearance.h`) copies the complex and runs `build_regions` on the copy, in `exec` only.
+  `canRun` leaves out the checks that need the regions, so that a run rebuilds once; `exec` makes all of them.
+- Only the choice of face sides comes from the copy. The set then points at the block's own complex: rows, triangles and
+  the tree are the same, and `clearance` still sees that two inputs are one complex. A test fails without this.
+- **What it costs,** on a box whose top is a grid, in ms:
+
+| Faces | Copy | Rebuild | `thickness` | `thicknessAt`, clean / out of date | `clearance` of a solid, clean / out of date |
+|---|---|---|---|---|---|
+| 905 | under 0.1 | 0.6 | 50 | 0.3 / 1.2 | 0.4 / 1.1 |
+| 10,005 | under 0.1 | 5 | 180 | 1.4 / 6.6 | 2.6 / 8.2 |
+| 90,005 | 0.15 | 66 | 1,500 | 14 / 87 | 30 / 102 |
+
+  - For `thickness` the difference is within the noise. Every call pays again, so many `thicknessAt` calls on a large
+    complex are cheaper after an edit that rebuilds the regions, such as `setOccupancy`.
+- **What was stated Solid can be lost,** which the plan hadn't seen. If a solid moves into another, the rebuild makes the
+  region around it Unknown, because the moved faces' outer sides were outside before (`region_write_impl.h`). "Every
+  region stated Solid" would then measure the inner solid only, without a word. The commands refuse this (`lost_solid`)
+  and say to state it again or to name one solid by face and side.
+  - A real rebuild loses it in the same way, and afterwards nothing tells. That isn't changed here.
+- Regions that can't be rebuilt are refused with "the complex's regions are out of date and can't be rebuilt" and the
+  reason's name (`occupancy_detail::regions_why`).
+
+**Other differences**
+
+- The refusal for "no region stated Solid" now says what to do: name the solid by face and side, or state it.
+- With `cornersAsZero`, `min` is 0 where no sample is a wall. Its description says so.
+- **The largest ball can be well below the true one.** The search stops where two faces are equally near, because a step
+  away from one doesn't gain on the other. On a 4×4×320 pin at 2,000 samples it found 3.19 in place of 4; on the block and
+  the bars tested it was within 4%. The description covers this ("a larger one may exist"). A better climb is a
+  possible later change.
 
 ## Pressure test
 
