@@ -1,6 +1,6 @@
 /* check(): is a program one that can be written and run? */
 
-#include "ubertopo/proc/ir.h"
+#include "ubertopo/proc/script.h"
 
 #include <algorithm>
 
@@ -99,6 +99,7 @@ private:
 
   bool order_definitions(Layout &layout);
   bool check_definition();
+  bool check_script();
   bool check_ids();
   bool check_params(const Node &node, const OpDef &op);
   bool check_inputs(const Node &node);
@@ -107,9 +108,10 @@ private:
   bool check_feedback();
   bool check_cycles();
 
+  /* The current one. A script's nodes are checked in its place. */
   Definition &def()
   {
-    return p_.defs[def_];
+    return p_.defs[def_].is_script && compiled_ ? script_ : p_.defs[def_];
   }
   const DefInfo &callee(const Node &n) const
   {
@@ -122,6 +124,8 @@ private:
   Error &error_;
   Vector<DefInfo> info_;
   int def_ = -1;
+  Definition script_;
+  bool compiled_ = false;
   /* The current definition's dependencies: for each input of each node, then each result, a
    * vertex (0 and up), kNothing, or -2 - i for input i of the interface. */
   static constexpr int kNothing = -1;
@@ -152,13 +156,18 @@ bool Checker::run(Layout &layout)
   if (p_.root < 0 || size_t(p_.root) >= p_.defs.size()) {
     return fail(ErrorCode::MissingDefinition, 0, "the program has no root definition");
   }
+  if (p_.defs[p_.root].is_script) {
+    def_ = p_.root;
+    return fail(ErrorCode::Script, 0, "the root can't be a script");
+  }
   info_.resize(p_.defs.size());
   if (!order_definitions(layout)) {
     return false;
   }
   for (int d : layout.order) {
     def_ = d;
-    if (!check_definition()) {
+    compiled_ = false;
+    if ((p_.defs[d].is_script && !check_script()) || !check_definition()) {
       return false;
     }
   }
@@ -220,6 +229,43 @@ bool Checker::order_definitions(Layout &layout)
     }
     top.node++;
   }
+  return true;
+}
+
+/* Reads the script, so that check_definition() can check its nodes. */
+bool Checker::check_script()
+{
+  const Definition &d = def();
+  if (d.nodes.size() > 0 || d.results.size() > 0) {
+    return fail(ErrorCode::Script, 0, "a script has no nodes and no results of its own");
+  }
+  if (!check_ids()) {
+    return false;
+  }
+  Vector<std::string_view> names;
+  for (const auto *side : {&d.ins, &d.outs}) {
+    for (const InterfaceSocket &s : *side) {
+      if (!is_identifier(view(s.name))) {
+        return fail(ErrorCode::Script, 0, string("a script can't use the name ") + quoted(view(s.name)));
+      }
+      if (s.type != kInt && s.type != kFloat) {
+        return fail(ErrorCode::Script, 0, string("a script only has numbers, and ") + s.name + " isn't one");
+      }
+      names.append(view(s.name));
+    }
+  }
+  names.sort([](std::string_view a, std::string_view b) { return a.compare(b); });
+  for (size_t i = 1; i < names.size(); i++) {
+    if (names[i] == names[i - 1]) {
+      return fail(ErrorCode::Script, 0, string("two of the script's sockets have the name ") + quoted(names[i]));
+    }
+  }
+  Error error;
+  Vector<Value, 1> values;
+  if (!compile_script(d, t_, script_, values, error)) {
+    return fail(error.code, 0, std::move(error.message));
+  }
+  compiled_ = true;
   return true;
 }
 
@@ -614,6 +660,11 @@ string Error::describe() const
     if (node != 0) {
       out += '/';
       append_int(out, node);
+    }
+    if (instance.size()) {
+      append(out, " (instance ");
+      append(out, view(instance));
+      out += ')';
     }
     append(out, ": ");
   }

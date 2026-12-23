@@ -1,5 +1,7 @@
 #include "ubertopo/proc/format.h"
 
+#include "ubertopo/proc/script.h"
+
 namespace ubertopo::proc {
 
 static void append_number(string &out, double v, bool first)
@@ -100,6 +102,22 @@ DefinitionText write_definition(const Definition &def, const OpTable &table)
   for (const InterfaceSocket &s : def.outs) {
     append_socket(body, "  out ", s, table);
   }
+  if (def.is_script) {
+    append(body, "  text ");
+    append_quoted(body, view(def.script));
+    body += '\n';
+    /* its result depends on the versions of the ops it is made of */
+    Definition nodes;
+    Vector<Value, 1> values;
+    Error error;
+    compile_script(def, table, nodes, values, error);
+    for (const Node &n : nodes.nodes) {
+      if (!used[n.op]) {
+        used[n.op] = 1;
+        out.ops.append(n.op);
+      }
+    }
+  }
   for (const Node &n : def.nodes) {
     append(body, "  node ");
     append_int(body, n.id);
@@ -186,7 +204,7 @@ GraphText assemble(const Program &program, const OpTable &table, const Layout &l
     const DefinitionText &t = texts[d];
     append(out.text, "def ");
     append_label(out.text, layout.number[d]);
-    append(out.text, d == program.root ? " root\n" : " group\n");
+    append(out.text, d == program.root ? " root\n" : program.defs[d].is_script ? " script\n" : " group\n");
 
     litestl::hash::Hasher128 h(ident::tag::ProcDefinition);
     Vector<int> own = t.ops;

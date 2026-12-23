@@ -1,0 +1,92 @@
+#pragma once
+
+/* A value on its way between nodes: a literal, or an object with a book that says which group each of
+ * its ids belongs to (proc/ids.h). */
+
+#include "ubertopo/proc/op_table.h"
+
+namespace ubertopo::proc {
+
+/** Where a value's ids come from. An id's level is the depth of the group that made it: 0 for the
+ * root, -1 for an id from the document. */
+struct IdBook {
+  struct Level {
+    PersistentId id;
+    int level = 0;
+  };
+  /** A completed id, the group node that completed it, and the id it had inside that group. */
+  struct Pair {
+    PersistentId id;
+    int64_t node = 0;
+    PersistentId inner;
+  };
+  /** Of the definition the value is in. Ids that aren't in `others` have this level. */
+  int depth = 0;
+  /** By id. */
+  Vector<Level, 1> others;
+  /** By id. For each id in the value that a group completed, and for the inner id if that was
+   * completed too, and so on. */
+  Vector<Pair, 1> pairs;
+
+  int level(PersistentId id) const;
+  const Pair *pair(PersistentId id) const;
+};
+
+/** A value, or `none`. Never changes, so copies share it. */
+class Datum {
+public:
+  Datum() = default;
+  /** @p v is a literal or a snapshot, or `none`. */
+  Datum(const OpTable &table, const Value &v);
+  /** @p with_levels is false only in tests (RuleSwitches). */
+  Datum(const OpTable &table, TypeId type, ObjectPtr object, IdBook book, bool has_ids, bool with_levels = true);
+
+  bool is_none() const
+  {
+    return !d_;
+  }
+  TypeId type() const
+  {
+    return d_ ? d_->type : kNoType;
+  }
+  /** Of a type with literals; `none` otherwise. */
+  const Value &value() const;
+  /** Of an opaque type or a Ref; null otherwise. */
+  const Object *object() const
+  {
+    return d_ ? d_->object.get() : nullptr;
+  }
+  ObjectPtr shared_object() const
+  {
+    return d_ ? d_->object : ObjectPtr();
+  }
+  const IdBook &book() const;
+  bool has_ids() const
+  {
+    return d_ && d_->has_ids;
+  }
+  /** Of the type and the content, ids included. The bits of a number count, so -0 isn't 0. */
+  Hash128 content_hash() const
+  {
+    return d_ ? d_->content : Hash128();
+  }
+  /** Of the content and the levels of its ids. Null for `none`. */
+  Hash128 hash() const
+  {
+    return d_ ? d_->hash : Hash128();
+  }
+
+private:
+  struct Data : Object {
+    TypeId type = kNoType;
+    Value value;
+    ObjectPtr object;
+    IdBook book;
+    bool has_ids = false;
+    Hash128 content;
+    Hash128 hash;
+  };
+  Shared<const Data> d_;
+};
+
+} // namespace ubertopo::proc

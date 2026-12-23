@@ -47,6 +47,14 @@ enum class ErrorCode : uint8_t {
   FeedbackPair,
   /** The values belong to another graph text. */
   WrongGraph,
+  /** A script that can't be read. The message has the line and column in the script. */
+  Script,
+  /** An op or a type that is used in a run and has no functions. */
+  NoFunction,
+  /** What an op's function reported, or an output it didn't give. */
+  OpFailed,
+  /** Ids that break the rule of proc/ids.h, such as two elements with one id. */
+  Ids,
 };
 
 struct Error {
@@ -57,6 +65,8 @@ struct Error {
   string def_label;
   /** The node, or for a result the interface output; 0 where neither applies. */
   int64_t node = 0;
+  /** In a run: the group nodes from the root to the node, and the node itself, as `30/9/41`. */
+  string instance;
   /** From 1; 0 when the error isn't about a line. */
   int line = 0;
   string message;

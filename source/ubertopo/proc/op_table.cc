@@ -72,6 +72,10 @@ TypeId OpTable::add_type(TypeDef def, string &why)
   if (find_type(name) != kNoType) {
     return refuse(why, name, "is a type already");
   }
+  const bool object = def.kind == TypeKind::Opaque || def.kind == TypeKind::Ref;
+  if (object ? !def.fns.empty() && !def.fns.complete() : !def.fns.empty()) {
+    return refuse(why, name, "has functions that its kind doesn't take, or only some of them");
+  }
   switch (def.kind) {
   case TypeKind::Opaque:
   case TypeKind::Ref:

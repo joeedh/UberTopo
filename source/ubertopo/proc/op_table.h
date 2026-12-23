@@ -6,6 +6,7 @@
  * makes coredcc node types from it, and the run side checks a text against it, so both read the
  * same signatures. proc/ knows no geometry: a body or a `Ref` to a face is a type with a name. */
 
+#include "ubertopo/proc/object.h"
 #include "ubertopo/proc/value.h"
 
 namespace ubertopo::proc {
@@ -39,6 +40,8 @@ struct TypeDef {
   /** Snapshot: what its lines start with, and how many numbers a row has (1 to 4). */
   string row;
   int columns = 0;
+  /** Opaque and Ref: all of them, or none if no graph with the type is run. */
+  TypeFns fns;
 };
 
 /** The types every table has. */
@@ -51,8 +54,8 @@ inline constexpr TypeId kVec3 = 5;
 inline constexpr TypeId kVec4 = 6;
 inline constexpr TypeId kPair = 7;
 
-/** What an op's function is called with. Stage 3 of the bridge spike (the evaluator) defines it. */
-struct OpCall;
+/** What an op's function is called with (proc/op_call.h). */
+class OpCall;
 using OpFn = void (*)(OpCall &call);
 
 struct InputDef {
