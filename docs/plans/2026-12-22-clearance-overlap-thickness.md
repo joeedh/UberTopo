@@ -207,9 +207,9 @@ input is `NotRemembered`.
 - **An input** is an object (block and matrix). With `solid`, a face and side name one region, or without
   a face every region stated `Solid`. Without `solid`, a face names that face only, or without a face it is
   the whole complex.
-- **Refusals** are sentences, as in the occupancy commands: dirty regions ("rebuild them first"), no solid
-  region, a face that is gone, a deleted block, a matrix that can't be inverted.
-- Regions aren't rebuilt: a query doesn't edit (open question 5).
+- **Refusals** are sentences, as in the occupancy commands: dirty regions
+  (rebuilt on a scratch copy since 2026-12-23), no solid region, a face that is gone, a deleted block, a matrix that can't be inverted.
+- The block's regions aren't rebuilt: a query doesn't edit (open question 5).
 
 ### Tests
 
@@ -482,6 +482,8 @@ Nobody has asked for these; forgedcc works on `double` documents.
    and leave volume tolerances to the caller.
 5. **Dirty regions:** the commands refuse them. Should they rebuild on a scratch copy instead, as
    `setOccupancy` does? Recommendation: refuse; forgedcc rebuilds.
+   - **Changed on 2026-12-23:** the commands rebuild on a scratch copy
+     ([2026-12-23-complex-feedback-commands.md](2026-12-23-complex-feedback-commands.md), "As built, part 1").
 6. **Colour maps:** is a list of samples enough for forgedcc, or does it want a column (an edit, with undo)?
    - **Answered by forgedcc (2026-12-22): the list of samples.** It needs each sample's face index and
      position, to splat it onto the surface, and the corner/wall flag, for a legend. If a column is ever
@@ -716,7 +718,8 @@ moved out of `clearance_impl.h` so nearest points share them), `topo/query/thick
     - `thickness`: `minHigh` and `maxHigh` (the highs beside the lows), `ballCentre` and `ballDiameter`
       (the plan's `ball`), `spacing` and `gapKnown`;
     - `thicknessAt`: `point` (the projected point), `converged` and `moved`.
-  - `min` and `max` are −1 without a wall sample.
+  - `min` and `max` are left out without a wall sample (they were −1 until 2026-12-23, see
+    [2026-12-23-complex-feedback-commands.md](2026-12-23-complex-feedback-commands.md)).
   - A `sampleList` item is `{face (row), position, low, high, wall}`.
   - `faces` is a list of Optional pointers with an empty default (coredcc's rules, `docs/debugging.md`).
   - The shared input code of `complex_clearance.h` became `resolve_shape` and `face_row`.

@@ -15,12 +15,15 @@
  *   that face alone, or without a face the whole complex.
  * - Refused, as sentences: no object, an object whose data isn't a complex, a
  *   deleted block, a matrix that can't be inverted, a face that is gone or
- *   isn't the object's, dirty regions for a solid ("rebuild them first"), the
- *   outside named as a solid, no region stated Solid, a face without
- *   triangles. Regions aren't rebuilt: a query doesn't edit.
+ *   isn't the object's, regions that are out of date and can't be rebuilt, a
+ *   move after which it isn't known what is solid (lost_solid), the outside named
+ *   as a solid, no region stated Solid, a face without triangles.
+ * - Out-of-date regions (after `ubertopo.complex.setPositions`) are rebuilt for
+ *   a solid on a scratch copy, in exec only. The block's complex doesn't
+ *   change: a query doesn't edit. canRun leaves out the checks that need them.
  * - `maxDistance` and `threshold` are off when negative.
  * - Outputs are in the world. Without a witness (`BEYOND` with nothing
- *   near), the faces are null and the points zero.
+ *   near), the distance, the points and the faces are left out.
  */
 
 #include "ubertopo/dcc/complex_occupancy.h"
@@ -34,6 +37,7 @@
 #include "litestl/math/transform.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 namespace ubertopo::dcc {
@@ -57,6 +61,9 @@ struct Shape {
   topo::SurfaceSet<double> set;
   topo::FaceBvh<double> bvh; /* a copy that shares the editor's buffers; exec only */
   uint32_t face = ident::NONE; /* the face named, if any */
+  /** False only from canRun, for a solid whose regions are out of date: set is
+   * empty then, and what needs it is checked by exec. */
+  bool resolved = false;
 };
 
 inline coredcc::Status error_of(const char *who, coredcc::StatusCode code, const std::string &what)
@@ -90,6 +97,27 @@ inline coredcc::Status face_row(coredcc::Context &ctx, const char *who, const st
   return coredcc::Status();
 }
 
+/** True if a face side was in a region stated Solid in @p old, whose regions are
+ * out of date, and is in one of no known occupancy in @p fresh, its rebuilt
+ * copy: a solid put into another, say. "Every region stated Solid" would leave
+ * that one out without a word. */
+inline bool lost_solid(const topo::Complex<double> &old, const topo::Complex<double> &fresh)
+{
+  const auto *c = topo::occupancy_column(old);
+  for (uint32_t f = 0; c && f < old.faces.capacity(); f++) {
+    for (uint32_t s = 0; old.faces.live(f) && s < 2; s++) {
+      const topo::RegionRef r = old.region(topo::FaceRef(f), s);
+      if (r.i != 0 && r.i < old.regions.capacity() && old.regions.live(r.i) &&
+          topo::occupancy_value((*c)[r.i]) == topo::Occupancy::Solid &&
+          topo::occupancy(fresh, fresh.region(topo::FaceRef(f), s)) == topo::Occupancy::Unknown)
+      {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /** The names of one shape's inputs, and whether it is a solid. */
 struct ShapeInputs {
   const char *who = kWho;
@@ -97,7 +125,8 @@ struct ShapeInputs {
   bool solid = false;
 };
 
-/** The shape @p in names; its tree too if @p tree. */
+/** The shape @p in names. exec passes @p tree: then the tree is given too, and
+ * out-of-date regions are rebuilt (see Shape::resolved). */
 inline coredcc::Status resolve_shape(coredcc::Context &ctx, const ShapeInputs &in, Shape &out, bool tree)
 {
   using coredcc::StatusCode;
@@ -156,24 +185,44 @@ inline coredcc::Status resolve_shape(coredcc::Context &ctx, const ShapeInputs &i
   const bool solid = in.solid;
   const topo::TessCache<double> &tess = out.block->tess();
   if (solid) {
-    if (k.regions_dirty) {
-      return error(StatusCode::FailedPrecondition, object + ": its regions are dirty; rebuild them first");
+    if (k.regions_dirty && !tree) {
+      return coredcc::Status();
     }
+    std::optional<topo::Complex<double>> scratch;
+    if (k.regions_dirty) {
+      scratch.emplace(k);
+      topo::RegionReport rr;
+      if (!topo::build_regions(*scratch, rr)) {
+        return error(StatusCode::FailedPrecondition, object + ": " + occupancy_detail::regions_why(rr));
+      }
+    }
+    const topo::Complex<double> &fresh = scratch ? *scratch : k;
     topo::Solid<double> s;
     if (row != ident::NONE) {
-      const topo::RegionRef r = k.region(topo::FaceRef(row), side);
+      const topo::RegionRef r = fresh.region(topo::FaceRef(row), side);
       if (r.i == 0) {
         return error(StatusCode::InvalidArgument, face + ": that side of the face is the outside, which isn't solid");
       }
-      s = topo::solid_of_region<double>(k, tess, r);
+      s = topo::solid_of_region<double>(fresh, tess, r);
     }
     else {
-      s = topo::solid_of_occupancy<double>(k, tess);
+      if (scratch && lost_solid(k, fresh)) {
+        return error(StatusCode::FailedPrecondition,
+                     object + ": its faces moved, and it is no longer known whether a part stated Solid still is; state "
+                              "it again with " + kComplexSetOccupancyCommand + ", or name one solid with " + face +
+                         " and " + in.side);
+      }
+      s = topo::solid_of_occupancy<double>(fresh, tess);
       if (s.status == topo::ShapeStatus::NoSolid) {
-        return error(StatusCode::FailedPrecondition, object + ": no region of its complex is stated Solid");
+        return error(StatusCode::FailedPrecondition,
+                     object + ": no region of its complex is stated Solid; name the solid with " + face + " and " +
+                         in.side + ", or state it with " + kComplexSetOccupancyCommand);
       }
     }
     out.set = topo::surface_of_solid(s);
+    /* The set holds all it took from the regions, and rows are the same in both.
+     * With the block's complex, two inputs of one block are still known as one. */
+    out.set.k = &k;
   }
   else if (row != ident::NONE) {
     const uint32_t one[1] = {2 * row + side};
@@ -191,6 +240,7 @@ inline coredcc::Status resolve_shape(coredcc::Context &ctx, const ShapeInputs &i
       return error(StatusCode::FailedPrecondition,
                    object + ": the shape can't be measured (" + topo::shape_status_name(out.set.status) + ")");
   }
+  out.resolved = true;
   if (tree) {
     out.bvh = out.block->face_bvh();
   }
@@ -255,14 +305,12 @@ struct ComplexClearance {
     }
     coredcc::PropertyBag &out = *ctx.outputs();
     CDCC_TRY(out.set("status", PropValue::ofEnum(int64_t(c.status))));
-    CDCC_TRY(out.set("distance", PropValue::ofFloat(c.distance)));
     CDCC_TRY(out.set("distanceLow", PropValue::ofFloat(c.low)));
     CDCC_TRY(out.set("distanceHigh", PropValue::ofFloat(c.high)));
-    const litestl::math::double3 pa = c.witness ? c.point_a : litestl::math::double3(0, 0, 0),
-                                 pb = c.witness ? c.point_b : litestl::math::double3(0, 0, 0);
-    CDCC_TRY(out.set("pointA", PropValue::ofVec3(pa[0], pa[1], pa[2])));
-    CDCC_TRY(out.set("pointB", PropValue::ofVec3(pb[0], pb[1], pb[2])));
     if (c.witness) {
+      CDCC_TRY(out.set("distance", PropValue::ofFloat(c.distance)));
+      CDCC_TRY(out.set("pointA", PropValue::ofVec3(c.point_a[0], c.point_a[1], c.point_a[2])));
+      CDCC_TRY(out.set("pointB", PropValue::ofVec3(c.point_b[0], c.point_b[1], c.point_b[2])));
       CDCC_TRY(out.set("faceA", cd::face_ref(*ctx.library(), *a, c.face_a)));
       CDCC_TRY(out.set("faceB", cd::face_ref(*ctx.library(), *b, c.face_b)));
     }
@@ -307,16 +355,26 @@ inline coredcc::Status register_complex_clearance(coredcc::Runtime &rt)
       .flags(coredcc::CommandFlags::NoUndo);
   for (const char *x : {"A", "B"}) {
     const std::string s(x);
-    def.input(PropertyDef::pointerProp("object" + s, coredcc::StructId()).access(PropAccess::NotRemembered))
+    def.input(PropertyDef::pointerProp("object" + s, coredcc::StructId())
+                  .description("An object that shows a complex")
+                  .access(PropAccess::NotRemembered))
         .input(PropertyDef::pointerProp("face" + s, coredcc::StructId::of(kFaceStruct))
+                   .description("With solid" + s + ", names the solid: the region on side" + s +
+                                " of this face. Else measures this face alone. Absent: the whole complex, or with solid" +
+                                s + " every region stated Solid")
                    .access(PropAccess::NotRemembered)
                    .access(PropAccess::Optional))
         .input(PropertyDef::enumProp("side" + s)
                    .item("FRONT", 0)
                    .item("BACK", 1)
                    .defaultValue(PropValue::ofEnum(0))
+                   .description("The side of face" + s + " the solid is on: FRONT is where its normal points. Used only "
+                                "with face" + s + " and solid" + s)
                    .access(PropAccess::NotRemembered))
-        .input(PropertyDef::boolProp("solid" + s).defaultValue(PropValue::ofBool(false)).access(PropAccess::NotRemembered));
+        .input(PropertyDef::boolProp("solid" + s)
+                   .defaultValue(PropValue::ofBool(false))
+                   .description("Measure a solid, so that a shape inside it is found (INSIDE)")
+                   .access(PropAccess::NotRemembered));
   }
   def.input(PropertyDef::floatProp("maxDistance")
                 .defaultValue(PropValue::ofFloat(-1))
@@ -335,15 +393,33 @@ inline coredcc::Status register_complex_clearance(coredcc::Runtime &rt)
                   .item("BEYOND", int64_t(topo::ClearanceStatus::Beyond))
                   .item("UNDER", int64_t(topo::ClearanceStatus::Under))
                   .item("NOT_UNDER", int64_t(topo::ClearanceStatus::NotUnder))
-                  .item("STRADDLES", int64_t(topo::ClearanceStatus::Straddles)))
-      .output(PropertyDef::floatProp("distance"))
-      .output(PropertyDef::floatProp("distanceLow"))
-      .output(PropertyDef::floatProp("distanceHigh"))
-      .output(PropertyDef::vecProp("pointA", 3))
-      .output(PropertyDef::vecProp("pointB", 3))
-      .output(PropertyDef::pointerProp("faceA", coredcc::StructId::of(kFaceStruct)).access(PropAccess::Optional))
-      .output(PropertyDef::pointerProp("faceB", coredcc::StructId::of(kFaceStruct)).access(PropAccess::Optional))
-      .output(PropertyDef::boolProp("gapKnown"));
+                  .item("STRADDLES", int64_t(topo::ClearanceStatus::Straddles))
+                  .description("APART: a gap. MEETING: the surfaces meet. CONTACT: a gap of 0 can't be ruled out. "
+                               "INSIDE: one is inside the other, a solid; distance is between their surfaces. BEYOND: "
+                               "farther than maxDistance. UNDER, NOT_UNDER, STRADDLES: closer than threshold, not "
+                               "closer, or too near it to tell"))
+      .output(PropertyDef::floatProp("distance")
+                  .description("The distance between pointA and pointB. Absent if the search stopped without a nearest "
+                               "pair, as BEYOND and NOT_UNDER can: then only distanceLow is known")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::floatProp("distanceLow").description("The distance is at least this"))
+      .output(PropertyDef::floatProp("distanceHigh")
+                  .description("The distance is at most this; Infinity if no nearest pair was found"));
+  for (const char *x : {"A", "B"}) {
+    const std::string s(x);
+    def.output(PropertyDef::vecProp("point" + s, 3)
+                   .description("The nearest point on " + s + ", in the world. Absent as distance is")
+                   .access(PropAccess::Optional));
+  }
+  for (const char *x : {"A", "B"}) {
+    const std::string s(x);
+    def.output(PropertyDef::pointerProp("face" + s, coredcc::StructId::of(kFaceStruct))
+                   .description("The face point" + s + " is on. Absent as distance is")
+                   .access(PropAccess::Optional));
+  }
+  def.output(PropertyDef::boolProp("gapKnown")
+                 .description("False if a curved face's distance from its triangles isn't known, so the result holds for "
+                              "the triangles only"));
   return coredcc::addNativeCommand<ComplexClearance>(rt, std::move(def)).status();
 }
 

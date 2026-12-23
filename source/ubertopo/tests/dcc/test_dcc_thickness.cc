@@ -6,10 +6,14 @@
  * world; the minimum's face as faceAt writes it; the sample list's fields;
  * thin faces under a target; the faces input; the ray method; a solid named
  * by a face and side; thicknessAt above the plate and beyond its corner;
- * every refusal; and that nothing changes: content hashes, the history, the
- * journal. */
+ * solids without walls, whose outputs without a value are left out; regions
+ * that are out of date after setPositions; every refusal; every input and
+ * output described; and that nothing changes: content hashes, the history,
+ * the journal. */
 
 #include "dcc_rig.h"
+
+#include "command_checks.h"
 
 #include "coredcc/scene/builtins.h"
 #include "coredcc/scene/object.h"
@@ -25,15 +29,9 @@ using dcc::id_key;
 
 constexpr double kU = 1.0 / 256; /* a grid unit */
 
-Complex<C> plate(bool regions = true, bool stacked = false)
+/* the complex of @p g; with @p regions, every one of them stated Solid */
+Complex<C> built(test::GridBuilder<C> &g, bool regions = true)
 {
-  test::GridBuilder<C> g;
-  g.box({0, 0, 0}, {32, 32, 4});
-  if (stacked) {
-    g.box({0, 0, 4}, {32, 32, 8}); /* a second solid on top: z = 4 is inside */
-    /* a sheet inside the lower one, its region on both sides */
-    g.face({{{8, 8, 2}, {24, 8, 2}, {24, 24, 2}, {8, 24, 2}}});
-  }
   Complex<C> k;
   BuildReport br;
   UT_CHECK(g.b.build(k, br));
@@ -47,6 +45,25 @@ Complex<C> plate(bool regions = true, bool stacked = false)
     }
   }
   return k;
+}
+
+Complex<C> plate(bool regions = true, bool stacked = false)
+{
+  test::GridBuilder<C> g;
+  g.box({0, 0, 0}, {32, 32, 4});
+  if (stacked) {
+    g.box({0, 0, 4}, {32, 32, 8}); /* a second solid on top: z = 4 is inside */
+    /* a sheet inside the lower one, its region on both sides */
+    g.face({{{8, 8, 2}, {24, 8, 2}, {24, 24, 2}, {8, 24, 2}}});
+  }
+  return built(g, regions);
+}
+
+Complex<C> box(const test::I3 &lo, const test::I3 &hi)
+{
+  test::GridBuilder<C> g;
+  g.box(lo, hi);
+  return built(g);
 }
 
 struct Site {
@@ -264,14 +281,118 @@ void test_at()
   UT_CHECK(o.ok() && std::fabs(vec(o->get("point"))[2] - (3 + w)) < 1e-9);
 }
 
+/* A thickness run on @p s with @p samples samples, and by rays if @p ray. */
+cd::Result<cd::PropertyBag> measure(Site &s, int samples, bool ray = false, double target = -1, bool zero = false)
+{
+  cd::PropertyBag in = s.inputs(*s.def);
+  UT_CHECK(in.set("targetSamples", cd::PropValue::ofInt(samples)).ok());
+  UT_CHECK(in.set("method", cd::PropValue::ofEnum(ray)).ok());
+  UT_CHECK(in.set("target", cd::PropValue::ofFloat(target)).ok());
+  UT_CHECK(in.set("cornersAsZero", cd::PropValue::ofBool(zero)).ok());
+  cd::Result<cd::PropertyBag> o = s.run(*s.def, std::move(in));
+  UT_CHECK(o.ok());
+  if (!o.ok()) {
+    fprintf(stderr, "  %s\n", o.status().message());
+  }
+  return o;
+}
+
+/* An output without a value is left out, not -1 or a zero point. Whether these
+ * solids have walls depends on targetSamples, so it is fixed. */
+void test_no_walls()
+{
+  Site s(box({0, 0, 0}, {128, 96, 96})); /* 4 x 3 x 3 */
+  const double w = 96 * kU;
+  cd::Result<cd::PropertyBag> o = measure(s, 2000);
+  if (!o.ok()) {
+    return;
+  }
+  for (const char *x : {"min", "minHigh", "minPoint", "minOpposite", "minFace", "max", "maxHigh", "maxPoint"}) {
+    UT_CHECK(!given(*o, x));
+  }
+  UT_CHECK(o->get("wallCount")->asInt() == 0 && o->get("sampleCount")->asInt() > 1000 && given(*o, "ballCentre"));
+  UT_CHECK(o->get("ballDiameter")->asFloat() <= w && o->get("ballDiameter")->asFloat() >= 0.96 * w);
+  /* corners as zero: a minimum, still no maximum */
+  o = measure(s, 2000, false, -1, true);
+  UT_CHECK(o.ok() && o->get("min")->asFloat() == 0 && given(*o, "minPoint") && !given(*o, "max"));
+  /* by rays: walls everywhere, and no ball */
+  o = measure(s, 2000, true);
+  UT_CHECK(o.ok() && std::fabs(o->get("min")->asFloat() - w) < 1e-9 && given(*o, "max") && !given(*o, "ballDiameter") &&
+           !given(*o, "ballCentre") && o->get("wallCount")->asInt() == o->get("sampleCount")->asInt());
+  /* a pin thinner than the target: its four sides by rays, none by the ball */
+  Site pin(box({0, 0, 0}, {4, 4, 320}));
+  o = measure(pin, 2000, true, 40 * kU);
+  UT_CHECK(o.ok() && o->get("thinFaces")->listSize() == 4 && std::fabs(o->get("min")->asFloat() - 4 * kU) < 1e-9);
+  o = measure(pin, 2000, false, 40 * kU);
+  UT_CHECK(o.ok() && o->get("wallCount")->asInt() == 0 && o->get("thinFaces")->listSize() == 0);
+  /* its ball can fall short of 4: the search stops where two sides are equally
+   * near, and it starts from the largest sample (3.19 here) */
+  UT_CHECK(o.ok() && o->get("ballDiameter")->asFloat() <= 4 * kU && o->get("ballDiameter")->asFloat() >= 0.75 * 4 * kU);
+}
+
+/* After setPositions the regions are out of date. Both commands answer as on a
+ * complex built that way, and Site::run checks that nothing changed. */
+void test_moved()
+{
+  Site s(plate());
+  move_vertices(s.r, s.h, [](d3 p) { return p[2] > 0 ? d3(p[0], p[1], 6 * kU) : p; });
+  const double w = 6 * kU;
+  cd::Result<cd::PropertyBag> o = measure(s, 300);
+  UT_CHECK(o.ok() && o->get("min")->asFloat() <= w && o->get("min")->asFloat() >= 0.98 * w);
+  UT_CHECK(o.ok() && row_of(s, o->get("minFace")) != NONE);
+  /* a face to sample, checked against the rebuilt solid */
+  const uint32_t top = s.face_at(2, 6);
+  cd::PropertyBag in = s.inputs(*s.def);
+  UT_CHECK(in.set("targetSamples", cd::PropValue::ofInt(300)).ok());
+  litestl::util::Vector<cd::PropValue> fl;
+  fl.append(cd::PropValue::ofPointer(s.face(top)));
+  UT_CHECK(in.set("faces", cd::PropValue::ofList(std::move(fl))).ok());
+  UT_CHECK(s.run(*s.def, std::move(in)).ok());
+  in = s.inputs(*s.at);
+  UT_CHECK(in.set("point", cd::PropValue::ofVec3(16 * kU, 15 * kU, 1)).ok());
+  o = s.run(*s.at, std::move(in));
+  UT_CHECK(o.ok() && o->get("diameterLow")->asFloat() <= w && o->get("diameterHigh")->asFloat() >= w &&
+           row_of(s, o->get("oppositeFace")) == s.face_at(2, 0));
+  /* the outside is still refused */
+  in = s.inputs(*s.def);
+  UT_CHECK(in.set("face", cd::PropValue::ofPointer(s.face(top))).ok());
+  UT_CHECK(refused(s.run(*s.def, std::move(in)), "the outside"));
+  UT_CHECK(s.k().regions_dirty);
+
+  /* a small solid moved into a big one: what is around it was stated Solid on
+   * one side only, so the big one may not be left out in silence */
+  test::GridBuilder<C> g;
+  g.box({0, 0, 0}, {16, 16, 16});
+  g.box({20, 4, 4}, {24, 8, 8});
+  Site t(built(g));
+  move_vertices(t.r, t.h, [](d3 p) { return p[0] > 18 * kU ? d3(p[0] - 14 * kU, p[1], p[2]) : p; });
+  UT_CHECK(refused(t.run(*t.def, t.inputs(*t.def)), "no longer known whether a part stated Solid still is"));
+  in = t.inputs(*t.def);
+  UT_CHECK(in.set("face", cd::PropValue::ofPointer(t.face(t.face_at(2, 16)))).ok());
+  UT_CHECK(in.set("side", cd::PropValue::ofEnum(1)).ok());
+  UT_CHECK(in.set("targetSamples", cd::PropValue::ofInt(300)).ok());
+  o = t.run(*t.def, std::move(in));
+  UT_CHECK(o.ok() && o->get("min")->asFloat() <= 4 * kU);
+}
+
 void test_refusals()
 {
   {
+    /* regions never built, so nothing is stated */
     Site s(plate(false));
-    UT_CHECK(refused(s.run(*s.def, s.inputs(*s.def)), "rebuild them first"));
+    UT_CHECK(refused(s.run(*s.def, s.inputs(*s.def)), "no region of its complex is stated Solid"));
     cd::PropertyBag in = s.inputs(*s.at);
     UT_CHECK(in.set("point", cd::PropValue::ofVec3(0, 0, 0)).ok());
-    UT_CHECK(refused(s.run(*s.at, std::move(in)), "rebuild them first"));
+    UT_CHECK(refused(s.run(*s.at, std::move(in)), "no region of its complex is stated Solid"));
+    UT_CHECK(s.k().regions_dirty);
+  }
+  {
+    /* regions that can't be built: a sheet whose corners lie on the box's walls */
+    test::GridBuilder<C> g;
+    g.box({0, 0, 0}, {16, 16, 16});
+    g.face({{{16, 8, 8}, {8, 16, 8}, {8, 8, 16}}});
+    Site s(built(g, false));
+    UT_CHECK(refused(s.run(*s.def, s.inputs(*s.def)), "out of date and can't be rebuilt (TouchingShell)"));
   }
   Site s(plate());
   /* not a similarity */
@@ -337,6 +458,12 @@ int main()
 {
   test_thickness();
   test_at();
+  test_no_walls();
+  test_moved();
   test_refusals();
+  {
+    Rig r;
+    UT_CHECK(described(r.rt, dcc::kComplexThicknessCommand) && described(r.rt, dcc::kComplexThicknessAtCommand));
+  }
   return ut_test_end();
 }

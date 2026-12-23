@@ -5,10 +5,14 @@
  * channels place them. Checks: the distance and witnesses in the world under
  * a translation and a scale, each kind of input (a solid by occupancy, a
  * solid by a face and side, one face, the whole complex), faces written as
- * faceAt writes them, Inside, maxDistance and threshold, every refusal, and
- * that nothing changes: content hashes, the history, the journals. */
+ * faceAt writes them, Inside, maxDistance and threshold, no values without a
+ * nearest pair, regions that are out of date after setPositions, every refusal,
+ * every input and output described, and that nothing changes: content hashes,
+ * the history, the journals. */
 
 #include "dcc_rig.h"
+
+#include "command_checks.h"
 
 #include "coredcc/scene/builtins.h"
 #include "coredcc/scene/object.h"
@@ -145,8 +149,8 @@ struct Site {
   struct Out {
     cd::Status status;
     CS st = CS::Refused;
-    double d = 0, lo = 0, hi = 0;
-    d3 pa, pb;
+    double d = NAN, lo = 0, hi = 0; /* d and the points NaN: not given */
+    d3 pa = d3(NAN, NAN, NAN), pb = d3(NAN, NAN, NAN);
     const cd::StableRef *fa = nullptr, *fb = nullptr;
     bool gap_known = false;
     cd::PropertyBag bag;
@@ -167,12 +171,18 @@ struct Site {
     if (out.ok()) {
       o.bag = std::move(*out);
       o.st = CS(o.bag.get("status")->asEnum());
-      o.d = o.bag.get("distance")->asFloat();
       o.lo = o.bag.get("distanceLow")->asFloat();
       o.hi = o.bag.get("distanceHigh")->asFloat();
-      const cd::PropValue *pa = o.bag.get("pointA"), *pb = o.bag.get("pointB");
-      o.pa = d3(pa->component(0), pa->component(1), pa->component(2));
-      o.pb = d3(pb->component(0), pb->component(1), pb->component(2));
+      const bool pair = given(o.bag, "distance");
+      for (const char *x : {"pointA", "pointB", "faceA", "faceB"}) {
+        UT_CHECK(given(o.bag, x) == pair);
+      }
+      if (pair) {
+        const cd::PropValue *pa = o.bag.get("pointA"), *pb = o.bag.get("pointB");
+        o.d = o.bag.get("distance")->asFloat();
+        o.pa = d3(pa->component(0), pa->component(1), pa->component(2));
+        o.pb = d3(pb->component(0), pb->component(1), pb->component(2));
+      }
       const cd::PropValue *fa = o.bag.get("faceA"), *fb = o.bag.get("faceB");
       o.fa = fa && !fa->isUndefined() ? fa->tryPointer() : nullptr;
       o.fb = fb && !fb->isUndefined() ? fb->tryPointer() : nullptr;
@@ -251,6 +261,62 @@ void test_apart()
   UT_CHECK(o.status.ok() && o.st == CS::Meeting && o.lo == 0);
 }
 
+/* The search stops without a nearest pair: only distanceLow is known. */
+void test_no_pair()
+{
+  Site s(box({0, 0, 0}, {4, 4, 4}), box({0, 0, 0}, {4, 4, 4}));
+  s.place(1, d3(50 * kU, 0, 0));
+  Site::In in;
+  in.max_distance = 5 * kU;
+  Site::Out o = s.run(in);
+  UT_CHECK(o.status.ok() && o.st == CS::Beyond && std::isnan(o.d) && !o.fa && !o.fb && o.hi == INFINITY);
+  UT_CHECK(o.lo >= 5 * kU && o.lo <= 46 * kU);
+  in = Site::In();
+  in.threshold = 5 * kU;
+  o = s.run(in);
+  UT_CHECK(o.status.ok() && o.st == CS::NotUnder && std::isnan(o.d) && o.lo >= 5 * kU && o.lo <= 46 * kU);
+}
+
+/* After setPositions the regions are out of date: a solid answers as on a
+ * complex built that way. */
+void test_moved()
+{
+  const auto wider = [](d3 p) { return p[0] > 0 ? d3(6 * kU, p[1], p[2]) : p; };
+  Site s(box({0, 0, 0}, {4, 4, 4}), box({0, 0, 0}, {4, 4, 4}));
+  s.place(1, d3(9 * kU, 0, 0));
+  move_vertices(s.r, s.h[0], wider);
+  Site::Out o = s.run(Site::In());
+  UT_CHECK(o.status.ok() && o.st == CS::Apart && near(o.d, 3 * kU) && row_of(s, 0, o.fa) == s.plus_x(0));
+  /* named by a face and side */
+  const cd::StableRef fa = s.face(0, s.plus_x(0));
+  Site::In in;
+  in.face[0] = &fa;
+  in.side[0] = 1;
+  o = s.run(in);
+  UT_CHECK(o.status.ok() && near(o.d, 3 * kU));
+  in.side[0] = 0;
+  UT_CHECK(!s.run(in).status.ok());
+  /* both out of date; and one inside the other, which needs the solid */
+  move_vertices(s.r, s.h[1], wider);
+  o = s.run(Site::In());
+  UT_CHECK(o.status.ok() && near(o.d, 3 * kU));
+  s.place(1, d3(1 * kU, 1 * kU, 1 * kU), 0.25);
+  o = s.run(Site::In());
+  UT_CHECK(o.status.ok() && o.st == CS::Inside);
+  UT_CHECK(s.k(0).regions_dirty && s.k(1).regions_dirty);
+  /* the same object twice, placed inexactly: its solid and one of its faces
+   * share that face, so the distance is exactly 0 */
+  s.place(0, d3(0.1, 0.2, 0.3), 0.7);
+  in = Site::In();
+  in.face[1] = &fa;
+  in.solid[1] = false;
+  cd::PropertyBag b = s.inputs(in);
+  UT_CHECK(b.set("objectB", cd::detail::pointerTo(s.r.lib, s.ob[0])).ok());
+  const cd::Result<cd::PropertyBag> same = s.r.ex.run(s.r.ctx, *s.def, std::move(b));
+  UT_CHECK(same.ok() && CS(same->get("status")->asEnum()) == CS::Meeting && same->get("distance")->asFloat() == 0 &&
+           same->get("distanceHigh")->asFloat() == 0);
+}
+
 void test_inside()
 {
   Site s(box({0, 0, 0}, {16, 16, 16}), box({0, 0, 0}, {4, 4, 4}));
@@ -304,7 +370,9 @@ void test_refusals()
   {
     Site s(box({0, 0, 0}, {4, 4, 4}), box({0, 0, 0}, {4, 4, 4}, false));
     s.place(1, d3(7 * kU, 0, 0));
-    UT_CHECK(refused(s.run(Site::In()), "rebuild them first"));
+    /* B's regions were never built, so nothing is stated */
+    UT_CHECK(refused(s.run(Site::In()), "objectB: no region of its complex is stated Solid"));
+    UT_CHECK(s.k(1).regions_dirty);
     Site::In in;
     in.solid[1] = false; /* a surface needs no regions */
     UT_CHECK(s.run(in).status.ok());
@@ -360,8 +428,14 @@ void test_refusals()
 int main()
 {
   test_apart();
+  test_no_pair();
+  test_moved();
   test_inside();
   test_scaled_gaps();
   test_refusals();
+  {
+    Rig r;
+    UT_CHECK(described(r.rt, dcc::kComplexClearanceCommand));
+  }
   return ut_test_end();
 }

@@ -16,8 +16,9 @@
  * - `thickness`: `faces` limits where samples are taken (each must be on the
  *   solid's boundary); the whole solid still limits the balls. `target` is
  *   off when negative; `maxSamples` 0 is 4 `targetSamples`. Diameters are in
- *   the world. `min` and `max` are negative without a wall sample (with
- *   `cornersAsZero`, a corner counts as 0). `sampleList`, with `samples`:
+ *   the world. Without a wall sample (`wallCount` 0) `min`, `max` and what
+ *   belongs to them are left out (with `cornersAsZero`, `min` is 0). The largest
+ *   ball needs no wall; the ray method has none. `sampleList`, with `samples`:
  *   per sample its face row (`face`), its `position` in the world, its
  *   diameter's bracket (`low`, `high`) and whether it is a wall (`wall`): what
  *   forgedcc splats for a colour map.
@@ -62,7 +63,7 @@ inline coredcc::Status solid(coredcc::Context &ctx, const char *who, clearance_d
   return coredcc::Status();
 }
 
-/** The rows of the `faces` input, each on @p s's boundary. */
+/** The rows of the `faces` input, each on @p s's boundary if that is resolved. */
 inline coredcc::Status faces(coredcc::Context &ctx, const char *who, const clearance_detail::Shape &s,
                              std::vector<uint32_t> &rows)
 {
@@ -79,7 +80,7 @@ inline coredcc::Status faces(coredcc::Context &ctx, const char *who, const clear
     }
     uint32_t row = ident::NONE;
     CDCC_TRY(clearance_detail::face_row(ctx, who, name, "object", s.block, *ref, row));
-    if (!s.set.has(row)) {
+    if (s.resolved && !s.set.has(row)) {
       return clearance_detail::error_of(who, coredcc::StatusCode::InvalidArgument,
                                         name + ": this face isn't on the solid's boundary");
     }
@@ -151,19 +152,24 @@ struct ComplexThickness {
     }
     coredcc::PropertyBag &out = *ctx.outputs();
     const coredcc::Library &lib = *ctx.library();
-    CDCC_TRY(out.set("min", PropValue::ofFloat(r.has_min ? r.min.low : -1)));
-    CDCC_TRY(out.set("minHigh", PropValue::ofFloat(r.has_min ? r.min.high : -1)));
-    CDCC_TRY(out.set("minPoint", td::vec(r.has_min ? r.min.point : litestl::math::double3(0, 0, 0))));
-    CDCC_TRY(out.set("minOpposite",
-                     td::vec(r.has_min && r.min.has_opposite ? r.min.opposite : litestl::math::double3(0, 0, 0))));
     if (r.has_min) {
+      CDCC_TRY(out.set("min", PropValue::ofFloat(r.min.low)));
+      CDCC_TRY(out.set("minHigh", PropValue::ofFloat(r.min.high)));
+      CDCC_TRY(out.set("minPoint", td::vec(r.min.point)));
+      if (r.min.has_opposite) {
+        CDCC_TRY(out.set("minOpposite", td::vec(r.min.opposite)));
+      }
       CDCC_TRY(out.set("minFace", clearance_detail::face_ref(lib, *s, r.min.face())));
     }
-    CDCC_TRY(out.set("max", PropValue::ofFloat(r.has_max ? r.max.low : -1)));
-    CDCC_TRY(out.set("maxHigh", PropValue::ofFloat(r.has_max ? r.max.high : -1)));
-    CDCC_TRY(out.set("maxPoint", td::vec(r.has_max ? r.max.point : litestl::math::double3(0, 0, 0))));
-    CDCC_TRY(out.set("ballCentre", td::vec(r.has_ball ? r.ball_centre : litestl::math::double3(0, 0, 0))));
-    CDCC_TRY(out.set("ballDiameter", PropValue::ofFloat(r.has_ball ? r.ball_diameter : 0)));
+    if (r.has_max) {
+      CDCC_TRY(out.set("max", PropValue::ofFloat(r.max.low)));
+      CDCC_TRY(out.set("maxHigh", PropValue::ofFloat(r.max.high)));
+      CDCC_TRY(out.set("maxPoint", td::vec(r.max.point)));
+    }
+    if (r.has_ball) {
+      CDCC_TRY(out.set("ballCentre", td::vec(r.ball_centre)));
+      CDCC_TRY(out.set("ballDiameter", PropValue::ofFloat(r.ball_diameter)));
+    }
     litestl::util::Vector<PropValue> thin;
     for (const uint32_t f : r.thin_faces) {
       thin.append(clearance_detail::face_ref(lib, *s, topo::FaceRef(f)));
@@ -181,6 +187,7 @@ struct ComplexThickness {
     }
     CDCC_TRY(out.set("sampleList", PropValue::ofList(std::move(list))));
     CDCC_TRY(out.set("sampleCount", PropValue::ofInt(r.sample_count)));
+    CDCC_TRY(out.set("wallCount", PropValue::ofInt(r.walls)));
     CDCC_TRY(out.set("unconverged", PropValue::ofInt(r.unconverged)));
     CDCC_TRY(out.set("spacing", PropValue::ofFloat(r.spacing)));
     return out.set("gapKnown", PropValue::ofBool(r.gap_known));
@@ -245,8 +252,8 @@ struct ComplexThicknessAt {
     CDCC_TRY(out.set("diameterHigh", PropValue::ofFloat(x.high)));
     CDCC_TRY(out.set("point", td::vec(x.point)));
     CDCC_TRY(out.set("centre", td::vec(r.centre)));
-    CDCC_TRY(out.set("opposite", td::vec(x.has_opposite ? x.opposite : litestl::math::double3(0, 0, 0))));
     if (x.has_opposite) {
+      CDCC_TRY(out.set("opposite", td::vec(x.opposite)));
       CDCC_TRY(out.set("oppositeFace",
                        clearance_detail::face_ref(*ctx.library(), *s, topo::FaceRef(x.opposite_side / 2))));
     }
@@ -281,7 +288,7 @@ private:
   /* the face named has the solid on one side only */
   static coredcc::Status on_boundary(const clearance_detail::Shape &s)
   {
-    if (s.face != ident::NONE && !s.set.has(s.face)) {
+    if (s.resolved && s.face != ident::NONE && !s.set.has(s.face)) {
       return clearance_detail::error_of(kLabel, coredcc::StatusCode::InvalidArgument,
                                         "face: the solid is on both sides of it, so it isn't on its boundary");
     }
@@ -305,7 +312,9 @@ inline coredcc::Status register_complex_thickness(coredcc::Runtime &rt)
   using coredcc::PropertyDef;
   using coredcc::PropValue;
   const auto solid_inputs = [](coredcc::CommandDef &def) {
-    def.input(PropertyDef::pointerProp("object", coredcc::StructId()).access(PropAccess::NotRemembered))
+    def.input(PropertyDef::pointerProp("object", coredcc::StructId())
+                  .description("An object that shows a complex; its transform may turn, mirror, move and scale uniformly")
+                  .access(PropAccess::NotRemembered))
         .input(PropertyDef::pointerProp("face", coredcc::StructId::of(kFaceStruct))
                    .description("With side, names the solid: the region on that side; else every region stated Solid")
                    .access(PropAccess::NotRemembered)
@@ -314,12 +323,16 @@ inline coredcc::Status register_complex_thickness(coredcc::Runtime &rt)
                    .item("FRONT", 0)
                    .item("BACK", 1)
                    .defaultValue(PropValue::ofEnum(0))
+                   .description("The side of face the solid is on: FRONT is where its normal points. Not used without face")
                    .access(PropAccess::NotRemembered));
   };
   coredcc::CommandDef def(kComplexThicknessCommand);
   def.uiName("Wall Thickness")
       .description("Measures the wall thickness of a solid by the largest ball that touches each sample point: the "
-                   "minimum and maximum, the largest ball, thin faces and, if asked, every sample. Changes nothing")
+                   "minimum and maximum, the largest ball, thin faces and, if asked, every sample. A wall is where the "
+                   "ball also touches a face on the far side. Blocks, bars and pins nearly as wide as they are deep "
+                   "usually have none, which can depend on targetSamples: read ballDiameter, or use method RAY. "
+                   "Changes nothing")
       .flags(coredcc::CommandFlags::NoUndo);
   solid_inputs(def);
   def.input(PropertyDef::listProp("faces", PropertyDef::pointerProp("face", coredcc::StructId::of(kFaceStruct))
@@ -331,43 +344,90 @@ inline coredcc::Status register_complex_thickness(coredcc::Runtime &rt)
                  .item("BALL", 0)
                  .item("RAY", 1)
                  .defaultValue(PropValue::ofEnum(0))
+                 .description("BALL: the largest ball inside the solid that touches the sample point. RAY: the distance "
+                              "straight through to the first face, which also measures bars and pins, but isn't "
+                              "certified")
                  .access(PropAccess::NotRemembered))
       .input(PropertyDef::floatProp("target")
                  .defaultValue(PropValue::ofFloat(-1))
                  .description("A target thickness: thinFaces, and refinement where a sample straddles it; off when "
                               "negative")
                  .access(PropAccess::NotRemembered))
-      .input(PropertyDef::intProp("targetSamples").defaultValue(PropValue::ofInt(10000)).access(PropAccess::NotRemembered))
+      .input(PropertyDef::intProp("targetSamples")
+                 .defaultValue(PropValue::ofInt(10000))
+                 .description("About how many points to sample, spread over the surface")
+                 .access(PropAccess::NotRemembered))
       .input(PropertyDef::intProp("maxSamples")
                  .defaultValue(PropValue::ofInt(0))
                  .description("Refinement stops before passing this; 0: four times targetSamples")
                  .access(PropAccess::NotRemembered))
-      .input(PropertyDef::boolProp("cornersAsZero").defaultValue(PropValue::ofBool(false)).access(PropAccess::NotRemembered))
+      .input(PropertyDef::boolProp("cornersAsZero")
+                 .defaultValue(PropValue::ofBool(false))
+                 .description("Count a corner as thickness 0 in min, in place of leaving it out")
+                 .access(PropAccess::NotRemembered))
       .input(PropertyDef::floatProp("cornerAngle")
                  .defaultValue(PropValue::ofFloat(120))
                  .description("Degrees: a sample whose ball's contact is at a wider angle is a wall, else a corner")
                  .access(PropAccess::NotRemembered))
-      .input(PropertyDef::boolProp("samples").defaultValue(PropValue::ofBool(false)).access(PropAccess::NotRemembered))
-      .output(PropertyDef::floatProp("min"))
-      .output(PropertyDef::floatProp("minHigh"))
-      .output(PropertyDef::vecProp("minPoint", 3))
-      .output(PropertyDef::vecProp("minOpposite", 3))
-      .output(PropertyDef::pointerProp("minFace", coredcc::StructId::of(kFaceStruct)).access(PropAccess::Optional))
-      .output(PropertyDef::floatProp("max"))
-      .output(PropertyDef::floatProp("maxHigh"))
-      .output(PropertyDef::vecProp("maxPoint", 3))
-      .output(PropertyDef::vecProp("ballCentre", 3))
-      .output(PropertyDef::floatProp("ballDiameter"))
+      .input(PropertyDef::boolProp("samples")
+                 .defaultValue(PropValue::ofBool(false))
+                 .description("Also give every sample in sampleList")
+                 .access(PropAccess::NotRemembered))
+      .output(PropertyDef::floatProp("min")
+                  .description("The smallest wall thickness found, in world units, never above the true one at that point "
+                               "with BALL. If no sample is a wall (wallCount 0) it is absent, or 0 with cornersAsZero, "
+                               "which means neither thin nor thick: read ballDiameter, or use method RAY")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::floatProp("minHigh")
+                  .description("The upper bound of the thickness at minPoint. Absent as min is")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::vecProp("minPoint", 3)
+                  .description("Where min was measured, in the world. Absent as min is")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::vecProp("minOpposite", 3)
+                  .description("The point on the far side of the wall at minPoint. Absent if there is none")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::pointerProp("minFace", coredcc::StructId::of(kFaceStruct))
+                  .description("The face minPoint is on. Absent as min is")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::floatProp("max")
+                  .description("The largest wall thickness found. Absent if no sample is a wall")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::floatProp("maxHigh")
+                  .description("The upper bound of the thickness at maxPoint. Absent as max is")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::vecProp("maxPoint", 3)
+                  .description("Where max was measured, in the world. Absent as max is")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::vecProp("ballCentre", 3)
+                  .description("The centre of the ball of ballDiameter, in the world. Absent as ballDiameter is")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::floatProp("ballDiameter")
+                  .description("The diameter of the largest ball found inside the solid, walls or not; a larger one may "
+                               "exist. Absent with method RAY")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::listProp("thinFaces", PropertyDef::pointerProp("face", coredcc::StructId::of(kFaceStruct))
+                                                     .access(PropAccess::Optional))
+                  .description("Faces with a wall thinner than target; empty without a target. BALL can miss thin bars "
+                               "and pins, which have few walls or none: use method RAY for them"))
       .output(PropertyDef::listProp(
-          "thinFaces", PropertyDef::pointerProp("face", coredcc::StructId::of(kFaceStruct)).access(PropAccess::Optional)))
-      .output(PropertyDef::listProp(
-          "sampleList", PropertyDef::structProp("sample", {PropertyDef::intProp("face"), PropertyDef::vecProp("position", 3),
-                                                           PropertyDef::floatProp("low"), PropertyDef::floatProp("high"),
-                                                           PropertyDef::boolProp("wall")})))
-      .output(PropertyDef::intProp("sampleCount"))
-      .output(PropertyDef::intProp("unconverged"))
-      .output(PropertyDef::floatProp("spacing"))
-      .output(PropertyDef::boolProp("gapKnown"));
+                  "sampleList",
+                  PropertyDef::structProp("sample", {PropertyDef::intProp("face"), PropertyDef::vecProp("position", 3),
+                                                     PropertyDef::floatProp("low"), PropertyDef::floatProp("high"),
+                                                     PropertyDef::boolProp("wall")}))
+                  .description("With samples, each sample: its face's row, its position in the world, its thickness "
+                               "between low and high, and whether it is a wall. Else empty"))
+      .output(PropertyDef::intProp("sampleCount").description("How many points were sampled"))
+      .output(PropertyDef::intProp("wallCount")
+                  .description("How many samples are walls. 0: max is absent, and min too without cornersAsZero"))
+      .output(PropertyDef::intProp("unconverged")
+                  .description("How many samples have a loose upper bound, or whose ray hit nothing"))
+      .output(PropertyDef::floatProp("spacing")
+                  .description("The distance between samples, in world units: a thin spot smaller than this can be "
+                               "missed"))
+      .output(PropertyDef::boolProp("gapKnown")
+                  .description("False if a curved face's distance from its triangles isn't known, so the results hold "
+                               "for the triangles only"));
   CDCC_TRY(coredcc::addNativeCommand<ComplexThickness>(rt, std::move(def)).status());
 
   coredcc::CommandDef at(kComplexThicknessAtCommand);
@@ -376,16 +436,25 @@ inline coredcc::Status register_complex_thickness(coredcc::Runtime &rt)
                    "largest ball that touches it. Changes nothing")
       .flags(coredcc::CommandFlags::NoUndo);
   solid_inputs(at);
-  at.input(PropertyDef::vecProp("point", 3).access(PropAccess::NotRemembered))
-      .output(PropertyDef::floatProp("diameterLow"))
-      .output(PropertyDef::floatProp("diameterHigh"))
-      .output(PropertyDef::vecProp("point", 3))
-      .output(PropertyDef::vecProp("centre", 3))
-      .output(PropertyDef::vecProp("opposite", 3))
-      .output(PropertyDef::pointerProp("oppositeFace", coredcc::StructId::of(kFaceStruct)).access(PropAccess::Optional))
-      .output(PropertyDef::enumProp("class").item("WALL", 0).item("CORNER", 1))
-      .output(PropertyDef::boolProp("converged"))
-      .output(PropertyDef::boolProp("moved"));
+  at.input(PropertyDef::vecProp("point", 3)
+               .description("A point in the world; the nearest point of the solid's boundary, or of face, is measured")
+               .access(PropAccess::NotRemembered))
+      .output(PropertyDef::floatProp("diameterLow").description("The thickness there, in world units, at least this"))
+      .output(PropertyDef::floatProp("diameterHigh").description("The thickness there, at most this"))
+      .output(PropertyDef::vecProp("point", 3).description("The boundary point that was measured, in the world"))
+      .output(PropertyDef::vecProp("centre", 3).description("The centre of the ball, in the world"))
+      .output(PropertyDef::vecProp("opposite", 3)
+                  .description("Where the ball touches another face. Absent if no contact was found")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::pointerProp("oppositeFace", coredcc::StructId::of(kFaceStruct))
+                  .description("The face it touches there. Absent as opposite is")
+                  .access(PropAccess::Optional))
+      .output(PropertyDef::enumProp("class").item("WALL", 0).item("CORNER", 1).description(
+          "WALL: the ball touches the far side, so the diameter is the wall's thickness. CORNER: it touches a "
+          "neighbouring face first, so the diameter falls to 0 towards the edge and isn't a wall's thickness"))
+      .output(PropertyDef::boolProp("converged").description("False if diameterHigh is only a loose bound"))
+      .output(PropertyDef::boolProp("moved")
+                  .description("True if the point was on an edge or a corner and was moved a little inside a face"));
   return coredcc::addNativeCommand<ComplexThicknessAt>(rt, std::move(at)).status();
 }
 

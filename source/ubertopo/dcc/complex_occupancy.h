@@ -72,7 +72,8 @@ inline coredcc::Status check_column(const char *who, const topo::Complex<double>
                "the complex has a region column 'medium.occupancy' of another kind");
 }
 
-inline coredcc::Status regions_error(const char *who, const topo::RegionReport &rr)
+/** Why build_regions refused, as a sentence: @p rr is its report. */
+inline std::string regions_why(const topo::RegionReport &rr)
 {
   std::string why = "the complex's regions are out of date and can't be rebuilt";
   for (const topo::RegionIssue &i : rr.issues) {
@@ -81,7 +82,12 @@ inline coredcc::Status regions_error(const char *who, const topo::RegionReport &
       break;
     }
   }
-  return error(who, coredcc::StatusCode::FailedPrecondition, why.c_str());
+  return why;
+}
+
+inline coredcc::Status regions_error(const char *who, const topo::RegionReport &rr)
+{
+  return error(who, coredcc::StatusCode::FailedPrecondition, regions_why(rr).c_str());
 }
 
 /** Steps the two commands share once the side is known and every refusal is
