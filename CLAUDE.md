@@ -29,6 +29,13 @@ defense systems. See `docs/requirements.md`.
   links to individual post-split files.  When spitting debugging.md create a docs/debugging/ folder
   and put split files there.
 
+### Subagents
+- Give each stage of work to a fresh subagent with a short written brief. Don't send the next stage to one that has
+  already finished: its whole old context is written to the cache again.
+- A subagent's prompt cache lasts 5 minutes. While waiting for a long build or test run, it must not end its turn and
+  sleep until the command finishes: wait in steps of under 5 minutes (for example a check with a 4 minute timeout)
+  until the command is done. Say so in the subagent's brief.
+
 ## Tests and CI tiers (`docs/building.md`, "Test tiers")
 
 * **Push CI runs the push tier: at most 4 minutes per job, build included.** Tests labelled `long`
