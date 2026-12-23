@@ -3,13 +3,15 @@
  * skeleton (face_skeleton.h). */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <map>
 #include <optional>
+#include <span>
 #include <unordered_map>
 
 #include "ubertopo/geom/cdt/cdt.h"
 #include "ubertopo/geom/predicates.h"
+#include "ubertopo/spatial/tree.h"
 #include "ubertopo/topo/radial.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/face_grid.h"
@@ -394,58 +396,41 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
     }
   }
 
-  /* candidate pairs: uniform grid over face bounding boxes */
-  double glo[3] = {INFINITY, INFINITY, INFINITY}, ghi[3] = {-INFINITY, -INFINITY, -INFINITY}, ext_sum = 0;
-  uint32_t nf = 0;
+  /* Candidate faces: a box tree over the faces' boxes. Its memory is linear in
+   * the faces; a grid's isn't, as one long sloped face among small ones has a
+   * box of millions of cells of their size. */
+  util::Vector<spatial::Box> boxes;
+  util::Vector<uint32_t> box_face; /* the face of each box, ascending */
   for (uint32_t f = 0; f < F; f++) {
     if (!k.faces.live(f)) {
       continue;
     }
-    nf++;
-    for (int i = 0; i < 3; i++) {
-      glo[i] = std::min(glo[i], mesh[f].lo[i]);
-      ghi[i] = std::max(ghi[i], mesh[f].hi[i]);
-      ext_sum += mesh[f].hi[i] - mesh[f].lo[i];
+    spatial::Box b;
+    std::copy_n(mesh[f].lo, 3, b.lo);
+    std::copy_n(mesh[f].hi, 3, b.hi);
+    if (b.lo[0] <= b.hi[0] && b.lo[1] <= b.hi[1] && b.lo[2] <= b.hi[2]) { /* else it has no points */
+      boxes.append(b);
+      box_face.append(f);
     }
   }
-  if (nf == 0) {
+  if (boxes.size() == 0) {
     return;
   }
-  const double cell = std::max(ext_sum / (3.0 * nf), 1e-300);
-  auto cell_of = [&](double x, int i) { return int64_t(std::floor((x - glo[i]) / cell)); };
-  std::map<std::array<int64_t, 3>, util::Vector<uint32_t>> grid;
-  for (uint32_t f = 0; f < F; f++) {
-    if (!k.faces.live(f)) {
-      continue;
-    }
-    const FaceMesh<C> &m = mesh[f];
-    for (int64_t x = cell_of(m.lo[0], 0); x <= cell_of(m.hi[0], 0); x++) {
-      for (int64_t y = cell_of(m.lo[1], 1); y <= cell_of(m.hi[1], 1); y++) {
-        for (int64_t z = cell_of(m.lo[2], 2); z <= cell_of(m.hi[2], 2); z++) {
-          grid[{x, y, z}].append(f);
+  spatial::BoxTree tree;
+  tree.build(std::span<const spatial::Box>(boxes.data(), size_t(boxes.size())));
+  /* the faces whose closed box meets b, ascending */
+  auto faces_near = [&](const spatial::Box &b, util::Vector<uint32_t, 16> &out) {
+    out.clear();
+    tree.for_each_leaf(b, [&](uint32_t first, uint32_t count) {
+      for (const uint32_t i : tree.order().subspan(first, count)) {
+        if (boxes[i].overlaps(b)) {
+          out.append(box_face[i]);
         }
       }
-    }
-  }
-  util::Vector<std::pair<uint32_t, uint32_t>> pairs;
-  for (auto &[c, fs] : grid) {
-    for (uint32_t i = 0; i < fs.size(); i++) {
-      for (uint32_t j = i + 1; j < fs.size(); j++) {
-        const FaceMesh<C> &a = mesh[fs[i]], &b = mesh[fs[j]];
-        bool overlap = true;
-        for (int d = 0; d < 3; d++) {
-          overlap = overlap && a.lo[d] <= b.hi[d] && b.lo[d] <= a.hi[d];
-        }
-        if (overlap && (!flt || flt->face(fs[i]) || flt->face(fs[j]))) {
-          pairs.append({std::min(fs[i], fs[j]), std::max(fs[i], fs[j])});
-        }
-      }
-    }
-  }
-  /* a pair whose boxes share several cells is listed once per cell */
-  std::sort(pairs.begin(), pairs.end());
-  pairs.resize(int(std::unique(pairs.begin(), pairs.end()) - pairs.begin()));
-  auto pos =[&](uint32_t v) -> const P & { return sk.pos(v); };
+    });
+    std::sort(out.begin(), out.end());
+  };
+  auto pos = [&](uint32_t v) -> const P & { return sk.pos(v); };
 
   /* does segment (p, q) of face f meet triangle t of face g other than at
    * shared vertices and along shared edges? */
@@ -454,9 +439,10 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
         sk, p, q, pq_boundary, t, [&](uint32_t v) { return sh.vert(v); }, [&](uint32_t a, uint32_t b) { return sh.edge(a, b); });
   };
 
-  for (auto &[f, g] : pairs) {
+  /* do faces f and g meet away from what they share? */
+  auto faces_meet = [&](uint32_t f, uint32_t g) {
     if (!ensure(f, false) || !ensure(g, false)) {
-      continue; /* an unlisted face that doesn't triangulate isn't this edit's problem */
+      return false;
     }
     const FaceMesh<C> &a = mesh[f], &b = mesh[g];
     Shared sh;
@@ -494,8 +480,16 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
         }
       }
     }
-    if (bad) {
-      rep.add(VC::FaceIntersection, ElemKind::Face, f);
+    return bad;
+  };
+  util::Vector<uint32_t, 16> cand;
+  for (int i = 0; i < boxes.size(); i++) {
+    const uint32_t f = box_face[i];
+    faces_near(boxes[i], cand);
+    for (const uint32_t g : cand) {
+      if (g > f && faces_meet(f, g)) {
+        rep.add(VC::FaceIntersection, ElemKind::Face, f, g);
+      }
     }
   }
 
@@ -504,7 +498,6 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
     const auto &ec = k.edges.template get<".e.c">();
     const auto &econt = k.edges.template get<".e.container">();
     const auto &vcont = k.verts.template get<".v.container">();
-    util::Vector<uint32_t, 16> cand;
     for (uint32_t w = 0; w < k.edges.capacity(); w++) {
       if (!k.edges.live(w) || ec[w] != NONE) {
         continue;
@@ -518,42 +511,16 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
         chain.append(id);
       }
       chain.append(q);
-      double lo[3] = {INFINITY, INFINITY, INFINITY}, hi[3] = {-INFINITY, -INFINITY, -INFINITY};
+      spatial::Box box;
       for (uint32_t id : chain) {
         const auto a = geom::to_double3<C>(pos(id));
-        for (int i = 0; i < 3; i++) {
-          lo[i] = std::min(lo[i], a[i]);
-          hi[i] = std::max(hi[i], a[i]);
-        }
+        const double d[3] = {a[0], a[1], a[2]};
+        box.add(d);
       }
-      /* candidate faces: the grid cells the wire's box covers */
-      cand.clear();
-      for (int64_t x = cell_of(lo[0], 0); x <= cell_of(hi[0], 0); x++) {
-        for (int64_t y = cell_of(lo[1], 1); y <= cell_of(hi[1], 1); y++) {
-          for (int64_t z = cell_of(lo[2], 2); z <= cell_of(hi[2], 2); z++) {
-            auto it = grid.find({x, y, z});
-            if (it == grid.end()) {
-              continue;
-            }
-            for (uint32_t f : it->second) {
-              cand.append(f);
-            }
-          }
-        }
-      }
-      std::sort(cand.begin(), cand.end());
-      cand.resize(int(std::unique(cand.begin(), cand.end()) - cand.begin()));
+      faces_near(box, cand);
       const ident::ContainerRef wc = econt[w];
       for (uint32_t f : cand) {
-        if (flt && !flt->edge(w) && !flt->face(f)) {
-          continue;
-        }
-        const FaceMesh<C> &m0 = mesh[f];
-        bool overlap = true;
-        for (int d = 0; d < 3; d++) {
-          overlap = overlap && m0.lo[d] <= hi[d] && lo[d] <= m0.hi[d];
-        }
-        if (!overlap || !ensure(f, false)) {
+        if (!ensure(f, false)) {
           continue;
         }
         const FaceMesh<C> &m = mesh[f];
@@ -582,7 +549,7 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
           }
         }
         if (bad) {
-          rep.add(VC::WireCrossesFace, ElemKind::Edge, w);
+          rep.add(VC::WireCrossesFace, ElemKind::Edge, w, f);
           break;
         }
       }

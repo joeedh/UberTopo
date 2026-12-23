@@ -15,6 +15,8 @@
 #include "ut_test.h"
 
 #include <functional>
+#include <set>
+#include <string>
 
 using namespace ubertopo;
 using namespace ubertopo::topo;
@@ -636,11 +638,114 @@ template <geom::CoordType C> static void test_geometric_layers()
   }
 }
 
+/* the face with a corner at every point of @p ps, or NONE */
+template <geom::CoordType C> static uint32_t face_with(const Complex<C> &k, const std::vector<I3> &ps)
+{
+  for (uint32_t f = 0; f < k.faces.capacity(); f++) {
+    size_t n = 0;
+    k.for_each_loop(FaceRef(f), [&](LoopRef l) {
+      k.for_each_coedge(l, [&](CoedgeRef c) {
+        for (const I3 &p : ps) {
+          n += geom::lex_compare<C>(k.pos(k.start_vert(c)), pt<C>(p)) == 0;
+        }
+      });
+    });
+    if (n == ps.size()) {
+      return f;
+    }
+  }
+  return NONE;
+}
+
+/* the one issue of @p rep: @p code at row @p i, with the second face @p other */
+static void expect_one(const ValidationReport &rep, VC code, uint32_t i, uint32_t other, const char *what)
+{
+  const bool ok = rep.total == 1 && rep.issues[0].code == code && rep.issues[0].index == i &&
+                  rep.issues[0].other_face == other && i != NONE && other != NONE;
+  if (!ok) {
+    fprintf(stderr, "%s: want %s index=%u other_face=%u; got ", what, validate_code_name(code), i, other);
+    rep.print(stderr);
+  }
+  UT_CHECK(ok);
+}
+
+/* an intersection names both faces, and a crossing wire its face, in the
+ * unfiltered layer and over the editor's grid */
+template <geom::CoordType C> static void test_other_face()
+{
+  test::GridBuilder<C> g;
+  g.face({{{0, 0, 0}, {10, 0, 0}, {10, 10, 0}, {0, 10, 0}}});
+  g.face({{{5, 5, -5}, {5, 5, 5}, {15, 5, 5}, {15, 5, -5}}}); /* pierces the first */
+  g.face({{{100, 0, 0}, {110, 0, 0}, {110, 10, 0}, {100, 10, 0}}});
+  for (const bool wire : {false, true}) {
+    test::GridBuilder<C> h;
+    if (wire) {
+      h.face({{{0, 0, 9}, {10, 0, 9}, {10, 10, 9}, {0, 10, 9}}}); /* the wire ends below it */
+      h.face({{{0, 0, 0}, {10, 0, 0}, {10, 10, 0}, {0, 10, 0}}});
+      h.b.wire(pid(501), h.v({4, 3, -6}), h.v({4, 3, 6}));
+    }
+    Complex<C> k;
+    BuildReport br;
+    UT_CHECK((wire ? h : g).b.build(k, br));
+    ValidateFilter every;
+    k.faces.for_each_live([&](uint32_t f) { every.faces.append(f); });
+    k.edges.for_each_live([&](uint32_t e) { every.edges.append(e); });
+    for (const ValidationReport &rep : {validate(k, ValidateLevel::Global), validate_local(k, every)}) {
+      if (wire) {
+        uint32_t w = NONE;
+        k.edges.for_each_live([&](uint32_t e) { w = k.edge_coedge(EdgeRef(e)) ? w : e; });
+        expect_one(rep, VC::WireCrossesFace, w, face_with<C>(k, {{0, 0, 0}}), "wire");
+      }
+      else {
+        const uint32_t a = face_with<C>(k, {{0, 0, 0}}), b = face_with<C>(k, {{5, 5, 5}});
+        expect_one(rep, VC::FaceIntersection, std::min(a, b), std::max(a, b), "faces");
+      }
+    }
+  }
+}
+
+/* Two large sloped faces among thousands of small ones: their boxes hold about
+ * 2.8e8 cells of the small faces' size, so a check that files a face in each
+ * cell of its box needs 28 GB. Don't run such a check on this at full size. */
+template <geom::CoordType C> static void test_large_sloped_faces()
+{
+  test::GridBuilder<C> g;
+  const int64_t s = 10, L = 1000 * s, R = 100 * s; /* a small face's side, the length and the rise */
+  g.face({{{0, 0, 0}, {L, 0, R}, {L, L, R}, {0, L, 0}}});
+  g.face({{{0, 0, 5 * R}, {L, 0, 6 * R}, {L, L, 6 * R}, {0, L, 5 * R}}});
+  for (int64_t i = 0; i < 6000; i++) {
+    const int64_t x = 2 * s * (i % 80), y = 2 * s * (i / 80), z = 3 * R;
+    g.face({{{x, y, z}, {x + s, y, z}, {x + s, y + s, z}, {x, y + s, z}}});
+  }
+  /* one small upright face through the lower slope, whose height there is R / 2 */
+  const int64_t m = L / 2, z = R / 2;
+  g.face({{{m, m, z - s}, {m, m + s, z - s}, {m, m + s, z + s}, {m, m, z + s}}});
+  Complex<C> k;
+  BuildReport br;
+  UT_CHECK(g.b.build(k, br));
+  const uint32_t a = face_with<C>(k, {{0, 0, 0}}), b = face_with<C>(k, {{m, m, z + s}});
+  expect_one(validate(k, ValidateLevel::Global), VC::FaceIntersection, std::min(a, b), std::max(a, b), "sloped");
+}
+
+/* every code has a name, and those that editing a shape can cause a text */
+static void test_code_texts()
+{
+  const std::set<VC> with = {VC::NonPlanarFace, VC::NotProjectable,   VC::HoleWinding,     VC::LoopIntersection,
+                             VC::HoleOutside,   VC::ContainerGeometry, VC::FaceIntersection, VC::WireCrossesFace,
+                             VC::RegionsStale,  VC::SkeletonDegenerate};
+  for (int c = 0; c <= int(VC::SurfaceGap); c++) {
+    UT_CHECK(std::string(validate_code_name(VC(c))) != "?");
+    UT_CHECK((validate_code_text(VC(c))[0] != 0) == (with.count(VC(c)) != 0));
+  }
+}
+
 template <geom::CoordType C> static void run_all()
 {
   test_valid_models<C>();
   test_corruptions<C>();
   test_geometric_layers<C>();
+  test_other_face<C>();
+  test_large_sloped_faces<C>();
 }
 
 int main()
@@ -648,6 +753,7 @@ int main()
   const size_t baseline = litestl::alloc::getMemorySize();
   run_all<geom::Lattice>();
   run_all<double>();
+  test_code_texts();
   UT_CHECK(litestl::alloc::getMemorySize() == baseline);
   return ut_test_end();
 }
