@@ -69,7 +69,7 @@ of §6 stops the plan, but two things a `GraphDef` can't carry are listed below.
 
 | Subject | Now | Why |
 |---|---|---|
-| Broken links | An error | The brief for this stage asked for it. §3.10 says "reported and ignored". Stage 5 has to settle it |
+| Broken links | An error | The brief for this stage asked for it, by mistake. The plan stands (§3.10): stage 5 reports a broken link as a warning and ignores it, as coredcc does |
 | An optional input without a link | `none`, unless a literal is set and in use; then `value` | See below |
 | `check()` in `proc/` | A write without a read is now `FeedbackPair`, not `NoLiteral` | The message was about literals. It now says that the input isn't linked to a feedback read |
 
