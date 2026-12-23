@@ -106,7 +106,9 @@ of §6 stops the plan, but two things a `GraphDef` can't carry are listed below.
 | Move both into a group * | The pair is whole inside. The loop closes through the group node, which coredcc allows, as that output doesn't depend on that input | ok |
 | Link a float read to an int write | coredcc accepts it | the feedback read it is paired with has another type |
 
-So half a pair is always found and never repaired. A paste or group command for these graphs should take both halves
+Undo and redo were also tested for moving one half with its link dropped, and not for the two other moves.
+
+Half a pair was found in every case tried, and is never repaired. A paste or group command for these graphs should take both halves
 together or refuse. No feedback mark on a link is needed from coredcc.
 
 **For stage 3:**
@@ -135,10 +137,11 @@ The values text also names the hash of the graph text, so its first lines change
 - **§3.6's table needs two more rows for a definition's text.** Besides the topology and the structural parameters, it
   depends on which unlinked inputs have a literal in use, and, for its group nodes, on which inner inputs have a default
   and which accept `none`. The last can change through an edit two levels further in that moves no version of the outer
-  definition (tested).
+  definition (tested for `contentVersion`).
 - **Which error comes first** can depend on ids when a graph has several, since links and nodes are visited by id.
-- **Not checked yet:** a node saved with another version of its op (`GraphNode::typeVersion()` has it). Snapshots,
-  scripts and a cache of definitions aren't there.
+- **Not checked yet:** a node saved with another version of its op (`GraphNode::typeVersion()` has it). Only the
+  registered node type's version is compared with the op table's. Snapshots, scripts and a cache of definitions aren't
+  there.
 - A link to a socket inside a group, and conversions such as `vec3` to `float`, work in coredcc and are refused here.
 
 **Tested:** `test_dcc_proc`, `test_dcc_proc_pairs`, the four `test_proc_*` and the scan `check_coredcc_includes`, with
