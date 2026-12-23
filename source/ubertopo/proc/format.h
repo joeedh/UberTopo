@@ -10,12 +10,14 @@
  *   op      = "op" NAME VERSION                       the ops that are used, by name
  *   def     = "def" LABEL ("group" | "root")          each after those it uses; the root last
  *             in* out* node* result*                  each kind by id
+ *           | "def" LABEL "script"  in* out* text
  *   in      =   "in" ID TYPE STRING                   (indented by 2)
  *   out     =   "out" ID TYPE STRING
  *   node    =   "node" ID (NAME | "group" LABEL)  param*  input*
  *   param   =     "param" NAME literal                structural ones, in the op table's order
  *   input   =     (NAME | ID) "=" source              (indented by 4) by the op table, or by id
  *   result  =   "result" ID "=" source
+ *   text    =   "text" STRING                         a script; the ops it needs have `op` lines too
  *   source  = "in" ID | ID (NAME | ID) | "value" | "none"
  *
  *   run     = "ubertopo-run 1"  "graph" HASH  value*  input*  snapshot*  "end"

@@ -1,6 +1,6 @@
 # The text of a procedural graph
 
-Status: **built** (2026-12-23), stage 1 of the [bridge spike](../plans/2026-12-23-bridge-spike.md). Version 1 carries no
+Status: **built** (2026-12-23), stages 1 and 3 (scripts) of the [bridge spike](../plans/2026-12-23-bridge-spike.md). Version 1 carries no
 promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
 
 A procedural graph is written as two texts:
@@ -60,6 +60,8 @@ end
 |---|---|---|
 | `op NAME VERSION` | An op that some node uses, and the version it was written for | By name. Unused ops aren't listed |
 | `def LABEL group` or `def LABEL root` | Starts a definition. Labels are `d1`, `d2`, ... | Depth first from the root, following group nodes by id; each after those it uses, so the root is last. Unused definitions aren't written |
+| `def LABEL script` | Starts a definition that is a script (see "Scripts"). It has no nodes and results | As above; never the root |
+| `text "SCRIPT"` | The script, one string in quotes | After the outputs |
 | `in ID TYPE "NAME"` | An interface input of the definition | By id, before the outputs |
 | `out ID TYPE "NAME"` | An interface output | By id, before the nodes |
 | `node ID OP` | A node that runs an op | Nodes go by id |
@@ -162,6 +164,30 @@ Every type that may be fed back has two ops, `feedback.read.TYPE` and `feedback.
   definition.
 - A write has no outputs, so the loop above is no cycle in the graph. The value goes back between two runs.
 
+## Scripts
+
+A definition can be a script instead of nodes. Whoever uses it can't tell: a group node stands for it as for any other.
+
+```
+def d1 script
+  in 1 float "width"
+  in 2 int "count"
+  out 8 float "gap"
+  text "posts = count + 1;\ngap = width / posts;"
+```
+
+- **The interface is the signature.** Inputs are read and outputs assigned by name. So names have to be identifiers
+  (letters, digits and `_`, not starting with a digit), and no two sockets of the script may have the same.
+- **Only numbers:** sockets of type `int` and `float`. The script computes with floats, and links convert as elsewhere.
+- **The text has one form,** the quoted string. Spaces inside the script count: two scripts that differ in a space have
+  different hashes, though their values are the same.
+- **It is turned into nodes** (`math.add`, `math.sub`, `math.mul`, `math.div`) when a program is checked and again when
+  it runs. The `op` lines list those ops, so the script's hash covers their versions.
+- **The language is the spike's and will be thrown away.** It has `name = expression;` with `+ - * /`, numbers and
+  parentheses. `proc/script.h` has its grammar.
+- **An error** names the definition and the line and column in the script: `line 9, d1: script line 2, column 13: ...`.
+- Files without scripts are written as before, with the same hashes.
+
 ## What is checked
 
 - **Where:** `check()` checks a program, whoever made it, and `read_graph()` calls it. `check_values()` does the same
@@ -170,7 +196,7 @@ Every type that may be fed back has two ops, `feedback.read.TYPE` and `feedback.
 - **Limits** (`proc::Limits`): 8 MB of text, 256 interface sockets on a side, groups nested 64 deep, 2^20 outputs in one
   definition. No function in `proc/` recurses, so neither nesting nor a long chain of nodes can use up the stack.
 - **Not limited:** how many instances a graph stands for. 64 definitions that each use the one before twice are a short,
-  correct text with 2^64 instances. The evaluator has to deal with that.
+  correct text with 2^64 instances. The evaluator counts its steps and stops at a limit (`proc::RunLimits`).
 
 ## Hashes
 

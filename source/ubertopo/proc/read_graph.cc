@@ -41,6 +41,7 @@ private:
   bool param_line();
   bool input_line();
   bool result_line();
+  bool text_line();
   bool read_source(size_t first, int node, int input, Source &out);
   bool read_id(std::string_view token, int64_t &out);
   bool end_definition();
@@ -83,6 +84,9 @@ bool GraphReader::read()
     }
     else if (r_.indent == 2 && in_def && (word == "in" || word == "out")) {
       ok = socket_line();
+    }
+    else if (r_.indent == 2 && in_def && def().is_script && word == "text") {
+      ok = text_line();
     }
     else if (r_.indent == 2 && in_def && word == "node") {
       ok = node_line();
@@ -133,8 +137,9 @@ bool GraphReader::def_line()
   append_int(label, int64_t(p_.defs.size()) + 1);
   r_.leave_definition();
   in_node_ = false;
-  if (r_.tokens.size() != 3 || (r_.tokens[2] != "group" && r_.tokens[2] != "root")) {
-    return r_.malformed("`def`, a label, and `group` or `root`");
+  if (r_.tokens.size() != 3 ||
+      (r_.tokens[2] != "group" && r_.tokens[2] != "root" && r_.tokens[2] != "script")) {
+    return r_.malformed("`def`, a label, and `group`, `script` or `root`");
   }
   if (r_.tokens[1] != view(label)) {
     return r_.malformed(view(string("the label ") + label));
@@ -146,6 +151,7 @@ bool GraphReader::def_line()
   r_.def_label = label;
   p_.defs.append(Definition());
   def().label = std::move(label);
+  def().is_script = r_.tokens[2] == "script";
   if (r_.tokens[2] == "root") {
     p_.root = r_.def;
   }
@@ -305,6 +311,16 @@ bool GraphReader::result_line()
     return false;
   }
   def().results.append(in);
+  return true;
+}
+
+bool GraphReader::text_line()
+{
+  r_.node = 0;
+  in_node_ = false;
+  if (r_.tokens.size() != 2 || !parse_quoted(r_.tokens[1], def().script)) {
+    return r_.malformed("the script in quotes");
+  }
   return true;
 }
 

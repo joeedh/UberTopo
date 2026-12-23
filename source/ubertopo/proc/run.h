@@ -1,0 +1,90 @@
+#pragma once
+
+/* The evaluator: runs a program once (docs/plans/2026-12-23-bridge-spike.md, 3.4 to 3.7).
+ *
+ * - It pulls single outputs, so an output of a group that doesn't depend on an input may feed it.
+ * - Results of ops are cached by what went into them. Equal instances of a group find each other's
+ *   results, because the ids inside don't say which instance they are from (proc/ids.h).
+ * - It keeps its own stack, so neither a long chain of nodes nor nesting can overflow the program's.
+ * - One thread. */
+
+#include "ubertopo/proc/ids.h"
+#include "ubertopo/proc/state.h"
+#include "ubertopo/proc/values.h"
+
+namespace ubertopo::proc {
+
+struct RunLimits {
+  /** Nodes and sockets of groups to evaluate, cached or not. A short text can stand for 2^64
+   * instances. Each takes up to about 200 bytes until the run ends. */
+  int64_t max_steps = 2'000'000;
+  /** Calls of an op's function. */
+  int64_t max_op_runs = 1'000'000;
+  int max_state = 1 << 20;
+  /** How deep groups may nest. */
+  int max_depth = 64;
+  /** Ids in one value. */
+  int64_t max_ids = 1 << 24;
+};
+
+struct RunStats {
+  int64_t steps = 0;
+  /** Calls of an op's function, and results that the cache had instead. */
+  int64_t op_runs = 0;
+  int64_t cache_hits = 0;
+  /** The same by index of the op in the table. */
+  Vector<int64_t> runs_of;
+  Vector<int64_t> hits_of;
+  int64_t state_reads = 0;
+  RenameCount renames;
+};
+
+/** Results of ops, kept between runs. It has no limit and forgets nothing. Belongs to one OpTable. */
+class Cache {
+public:
+  size_t size() const
+  {
+    return results_.size();
+  }
+  void clear()
+  {
+    results_ = {};
+  }
+
+private:
+  friend class Runner;
+  litestl::util::Map<Hash128, Vector<Datum, 1>> results_;
+};
+
+/** State that a run didn't take over. */
+struct DroppedState {
+  NodePath path;
+  string why;
+};
+
+struct RunResult {
+  /** One for each output of the root, in the order of their ids. Empty after an error. */
+  Vector<Datum> outputs;
+  /** For the next run. After an error it is the state that was given. */
+  State state;
+  Vector<DroppedState> dropped;
+  RunStats stats;
+  Error error;
+};
+
+struct RunOptions {
+  RunLimits limits;
+  /** For tests. */
+  RuleSwitches rule;
+};
+
+/** Runs a program that check() accepted, with values that check_values() accepted; @p layout is
+ * check()'s. The first error ends the run. @p state may not be @p result's own. */
+bool run(const Program &program, const OpTable &table, const Layout &layout, const RunValues &values,
+         const State &state, Cache &cache, const RunOptions &options, RunResult &result);
+
+/** @p v as a value of type @p to, to which its type converts. An int becomes the nearest float. A
+ * float loses its fraction, and one that no int can hold becomes the nearest int. */
+Value convert(const Value &v, TypeId to);
+
+} // namespace ubertopo::proc

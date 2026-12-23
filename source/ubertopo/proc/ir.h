@@ -84,6 +84,11 @@ struct InterfaceSocket {
 struct Definition {
   /** For error messages only: never written, and no part of a hash. */
   string label;
+  /** A script: `script` is its text, and there are no nodes and results. The interface is its
+   * signature: sockets of type int and float, whose names are identifiers and all differ
+   * (proc/script.h). */
+  bool is_script = false;
+  string script;
   Vector<InterfaceSocket, 1> ins;
   Vector<InterfaceSocket, 1> outs;
   Vector<Node, 1> nodes;
