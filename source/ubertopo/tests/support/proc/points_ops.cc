@@ -1,5 +1,6 @@
 #include "spike_ops.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ubertopo::proc_spike {

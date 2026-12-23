@@ -98,6 +98,7 @@ add_library(ut_proc_ops STATIC support/proc/types.cc support/proc/body.cc suppor
             support/proc/points_ops.cc)
 target_link_libraries(ut_proc_ops PUBLIC ubertopo_proc ubertopo_ops)
 target_include_directories(ut_proc_ops PUBLIC ${PROJECT_SOURCE_DIR}/source)
+ut_test(test_proc_body.cc ut_proc_ops ubertopo_proc)
 ut_test(test_proc_run.cc ut_proc_ops ubertopo_proc)
 target_compile_definitions(test_proc_run PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # The sentinel for the shared test library (UT_TESTS_SHARED): library-side probes
