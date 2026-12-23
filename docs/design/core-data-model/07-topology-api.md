@@ -1,8 +1,8 @@
 # 07 — Topology API (as implemented)
 
-- **Status:** P2 complete 2026-11-18 (plan [P2](../../plans/2026-11-18-p2-cell-complex.md):
+- **Status:** P2 complete 2026-11-18 (plan P2:
   P2a, then P2b with amendment A1). P3a editing complete 2026-11-18 (§14; plan
-  [P3](../../plans/2026-11-18-p3-editing.md)). P4a curves (§16) and P4b surfaces
+  P3). P4a curves (§16) and P4b surfaces
   (§17) complete 2026-11-21.
 - **Scope:** the realised API of `geom/`, `ident/` and `topo/`. The design rationale
   stays in [01](01-cell-complex.md), [02](02-coordinates-and-predicates.md) and
@@ -74,6 +74,7 @@ All of these are exact, written once over `CoordType`, and take point spans (nev
   `p + D·2^L`. `D` comes from a fixed table of 8 generic integer directions.
 - **Degeneracies.** Any degenerate contact moves on to the next direction, and the
   number of retries is reported.
+- **Lattice budget.** The segment test uses `orient3d<Bits=30>`, litestl's limit for that call, with a `static_assert` and a range check on the far point.
 - **Boundary.** If `p` lies on a triangle the result is `Boundary`.
 - **Who uses it:** only tests, as an independent oracle. The kernel uses `segment_tri`
   (below), through `SideWinding` (§7.2).
@@ -113,6 +114,11 @@ triangles come from `FaceTess` (§7.1), which calls it.
 - **Output:** stored corner indices, in front winding, canonically ordered.
 - **Test hook.** `cdt::detail::cdt_proj_ordered` takes vertex and constraint
   insertion orders.
+- **Known limits.**
+  - Sorted insertion can cost Θ(n²) flips when the points lie on a convex arc. Faces are
+    small, and a convex-arc performance test with a time budget guards the worst case.
+  - Terrain-scale general location needs a deterministic BRIO order (keyed RNG, then
+    lexicographic order within each round). Not built yet.
 
 ## 4. Identity (`ident/`)
 
@@ -526,7 +532,7 @@ the only writer of a complex during editing.
 | `flip_face(f)` | Reverses loops, swaps side rows and hints, toggles `Reversed`; regions go dirty |
 | `set_side_hint(f, side, h)` | Regions go dirty; refuses removing the last carrier of a used hint |
 | `set_attr(group, row, column, bytes)` | Journaled write of a non-`Topo` column (not `pos`) |
-| `rebuild_regions()` | A barrier: `build_regions`, then validation; it snapshots the complex for undo. `Full` mode validates to Embedding. `Local` and `OnCommit` run `validate_regions` (the combinatorial checks that read regions: containers, region IDs, shells, regions, invariant W) and `ContainerGeometry` on region-contained elements, the one geometric check that reads regions (plan [2026-11-22](../../plans/2026-11-22-region-barrier-cost.md)). Earlier commits validated the topology and geometry the barrier leaves unchanged. An editor never validates the complex it is given: validate a built or loaded complex before editing it in `Local` or `OnCommit` |
+| `rebuild_regions()` | A barrier: `build_regions`, then validation; it snapshots the complex for undo. `Full` mode validates to Embedding. `Local` and `OnCommit` run `validate_regions` (the combinatorial checks that read regions: containers, region IDs, shells, regions, invariant W) and `ContainerGeometry` on region-contained elements, the one geometric check that reads regions (plan 2026-11-22). Earlier commits validated the topology and geometry the barrier leaves unchanged. An editor never validates the complex it is given: validate a built or loaded complex before editing it in `Local` or `OnCommit` |
 
 **Regions are derived.** Only `rebuild_regions` writes region and shell columns.
 - Face edits (make, kill, split, join, flip, hints) set `regions_dirty`.
@@ -623,7 +629,7 @@ and both are redone by running them again.
     which hold geometry only. A failed `rebuild_regions` rolls back before touching any.
   - A write outside the editor invalidates all three, and they are rebuilt on next use.
 - **Winning hints** are rebuilt, in O(F), by the first embed into a region after
-  `.fs.hint` or `.f.region` changed (the cache remembers their version stamps).
+  `.fs.hint` or `.f.region` changed (the cache remembers their version stamps). On 1.1·10⁵ faces that first embed costs 11–16 ms; the barrier itself does not touch the votes.
 - **Grid cells** are the smallest power of two at least the median face-box extent.
 - **Large faces** spanning more than 64 cells are entered by a copy of their T(f)
   triangles (§7.1).
@@ -647,7 +653,7 @@ mismatch.
 
 ### 15.1 Cuts through holes
 
-Plan [2026-11-24-connect-loops.md](../../plans/2026-11-24-connect-loops.md); DEC-021.
+Plan 2026-11-24-connect-loops.md; DEC-021.
 
 - **`connect_loops(f, path)`** splits `f` along chords that run through its holes.
   - **The path:** a vertex of the outer loop, then two vertices of each hole the cut meets
@@ -664,6 +670,7 @@ Plan [2026-11-24-connect-loops.md](../../plans/2026-11-24-connect-loops.md); DEC
 - **`disconnect_loops(e)`** joins two faces that share m >= 2 separate edges, from any of
   those edges, and removes them.
   - The two loops become m: the new outer loop first, then the holes.
+  - The cycle count must be m, else `NotJoinable`: the union is not planar. Gluing two disks along m segments gives m − 2g cycles, and g > 0 only for overlapping projected faces.
   - It also joins a strip across a hole to the face around it.
   - Refused with `NotJoinable`: shared edges that meet (`unimprint`'s case), one shared
     edge (`join_faces`' case), a third face on a shared edge, a shared vertex elsewhere,
@@ -674,7 +681,7 @@ Plan [2026-11-24-connect-loops.md](../../plans/2026-11-24-connect-loops.md); DEC
 
 ## 16. Curves and the geometry store (P4a)
 
-Plan [2026-11-18-p4a-curves.md](../../plans/2026-11-18-p4a-curves.md); DEC-018.
+Plan 2026-11-18-p4a-curves.md; DEC-018.
 
 **The store** (`topo/complex.h`, `topo/geom_store.h`):
 - `ComplexBase::geom` is an `attr::PoolStore` with the curve kinds registered in plan
@@ -741,9 +748,27 @@ All four are Topo.
 - `CurveEndpoint`;
 - `GeometryUnsupported` (pcurves, surfaces, non-zero `.e.geom_flags`).
 
+**Transcendentals and bounds** (`math/detmath.h` in litestl):
+- Curve code calls no `std::` sin, cos, exp, cosh, sinh or asinh, because design 04 §8 forbids them on decision paths.
+- `detmath` gives the same bits under clang, gcc and MSVC. Each function has a stated ulp bound, which feeds `eval_error`.
+- `test_detmath` checks each function against the oracle values and a golden table. Throughput is reported by `bench_curves`, not gated.
+
+**Approximation** (`curves/approx.h`, `approximate`):
+- Pieces are quintic Hermite, from (r, r', r'') at each end (one-sided at special parameters).
+- Piece error: h⁶/(2⁶·6!)·√D·deriv_bound(6), plus Λ-weighted eval and derivative errors, plus the Bézier conversion rounding. Bisect while it exceeds tol.
+- Knot multiplicity at a join is 5 − min(continuity, 2): 3 at C2, 4 at a κ jump (C1), 5 at a polyline corner (C0).
+- `ApproxCache` is a weak map from (source ref, tol) to the B-spline ref. It is a `RefRoot` with `prune`, checked against `PoolStore::version()`. The editor keeps no approximations in P4a.
+
+**Oracle** (`tools/curve_oracle/`): a GCC-only tool using `__float128` and libquadmath, built in WSL. It runs composite Gauss–Legendre on e^{iθ(s)} in quad, at two panel counts that must agree to 10⁻²⁸. It writes `tests/data/curve_oracle.inc` (hex doubles, checked in). It is never linked and never in ctest; rerun it by hand when the fixture set changes.
+
+**Limits** (plan §9):
+- No automatic collect (OI-P4a-2): unreferenced entries stay until a barrier or `collect_geometry()`.
+- κ laws are degree ≤ 3 (OI-P4a-3). Arc length is exact only for `ArcLength` kinds.
+- `detmath` may be slower than libm (OI-P4a-4).
+
 ## 17. Surfaces, pcurves and the refined skeleton (P4b)
 
-Plan [2026-11-18-p4b-surfaces.md](../../plans/2026-11-18-p4b-surfaces.md); DEC-019.
+Plan 2026-11-18-p4b-surfaces.md; DEC-019.
 
 **Kinds** (`curves/`):
 - **`road3`** (`road.h`): a ruled road surface over a `cesaro2` reference. S(s, t) =
@@ -817,9 +842,20 @@ pcurves, and makes a fill face from the hole's boundary to the road's outline. I
 builds in `double` and `Lattice`, whose definitions differ only by an exact power-of-two
 scale.
 
+**Rejected alternatives** (DEC-019):
+- OpenDRIVE rotates t about the reference line by the superelevation angle. The road keeps t horizontal (owner, OI-P4b-3), so each border's footprint is exactly `offset2(reference, b_k)`.
+- Literal imprinting of the road into the terrain needs vertices on both a straight terrain edge and a road border, which exist only if the road follows the terrain exactly. The acceptance case uses hole and fill instead.
+
+**Limits** (plan §10):
+- Contacts and regions are decided on the refined skeleton, within `skeleton_tol` of the true geometry (OI-P4b-1).
+- `skeleton_tol` is in frame units, which are quanta for `Lattice`, so `Lattice` generators must set it (OI-P4b-5).
+- The fill face is the CDT of its boundary, not an embankment design (OI-P4b-4).
+- No inversion queries: nothing maps a point to (s, t) (OI-P4b-6).
+- Planarity is decided on stored vertices, so a planar face's curved carriers are not checked against its plane (OI-P4b-7).
+
 ## 18. Terrain, slopes and daylighting (P4c)
 
-Plan [2026-11-29-p4c-daylighting.md](../../plans/2026-11-29-p4c-daylighting.md); DEC-024.
+Plan 2026-11-29-p4c-daylighting.md; DEC-024.
 
 **Kinds** (`curves/`):
 - **`heightfield`** (`heightfield.h`): a grid (x0, y0, h, nx, ny) of heights. H is the
@@ -880,6 +916,11 @@ Plan [2026-11-29-p4c-daylighting.md](../../plans/2026-11-29-p4c-daylighting.md);
   surface (OI-P4c-7).
 - `road3` and `slope3` faces have no gap bound, so ray queries are certified on terrain
   only (OI-P4c-1).
+
+- Daylighting that cannot close (beyond d_max, or tangent) is an error, not a wall or a bridge (OI-P4c-2).
+- The road must cross its tile edge to edge; ends on terrain need junctions or ramps (OI-P4c-3).
+- Catmull–Rom is not the DEM's own interpolation, so importers resample (OI-P4c-5).
+- Two cut/fill switches within one sampling step are missed, and the generator avoids them (OI-P4c-6).
 
 **I/O:** UTCX format 5. Formats 3 and 4 read through a migration that adds `.e.tol` and
 `.g.max_edge_tol` at their defaults.

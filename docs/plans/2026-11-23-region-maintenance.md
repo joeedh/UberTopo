@@ -1,13 +1,13 @@
 # Plan: cheaper region rebuilds (OI-P3-1)
 
 Status: **v2**, after a fresh-context review (§7). **Stage A implemented** (§9), and
-B0 ([2026-11-24](2026-11-24-edit-index-regions.md)). Decision D1 is made: (c), sorted
+B0 (2026-11-24). Decision D1 is made: (c), sorted
 indices (§8). Stage B has its own plan,
 [2026-11-24](2026-11-24-incremental-regions.md), which replaces §4's outline.
 
 ## 1. Why and scope
 
-- **The need.** After the [2026-11-22](2026-11-22-region-barrier-cost.md) fixes, a
+- **The need.** After the 2026-11-22 fixes, a
   `rebuild_regions` barrier costs about what `build_regions` costs: 150–250 ms at
   1.1·10⁵ faces (`bench_regions`, clang-cl Release). Every face edit dirties the
   regions, so any interactive step that needs regions pays it. OI-P3-1 in the
@@ -246,7 +246,7 @@ The steps:
   line, the P3b plan's OI-P3-1 entry, 07's barrier row if its numbers change, the
   index, `docs/debugging.md` for anything non-obvious.
 - **B0:** the `EditIndex` rework of option (c), measured on the merge barrier and its
-  undo. Done in [2026-11-24](2026-11-24-edit-index-regions.md): the region-keyed state
+  undo. Done in 2026-11-24: the region-keyed state
   turned out not to be needed, so it was removed rather than remapped.
 - **B:** a separate plan for incremental maintenance.
 

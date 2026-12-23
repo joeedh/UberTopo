@@ -8,7 +8,7 @@
   note and §2), [03](../design/core-data-model/03-attributes.md),
   [04 §5–§8](../design/core-data-model/04-identity-versions-journal.md). Phase P1b in
   [06 §3](../design/core-data-model/06-modules-litestl-and-phasing.md). The requirements
-  come from the [P1 plan](2026-11-18-p1-attribute-core.md)'s §2 and its review findings
+  come from the P1 plan's §2 and its review findings
   2, 3, 15 and 16.
 - **Repos:**
   - Code goes in **litestl**, on branch `ubertopo/p1b-pools`, branched from master

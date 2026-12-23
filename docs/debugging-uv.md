@@ -15,6 +15,7 @@ here.
 - **Fix / technique:** `MergeOptions::keep_flat`. To see whether merging bends a chart, compare
   the unwrap with `keep_flat` off, or with merging off, and look at the largest `Angle` and
   `Area` values. The p95 misses a bend in a small area.
+- **Fixed (2026-12-21):** the flat-chart rule in `uv/chart/merge.cc`; see [design/uv.md](design/uv.md), the pipeline's first stage.
 
 ## A UvTestMesh test finds polygon p's chart at the wrong face row
 
@@ -663,7 +664,45 @@ Found while writing `tools/uv/blender_compare.py`, against Blender 5.3:
 ## Packing at a high density uses gigabytes (2026-12-20)
 
 - **Symptom:** `pack()` at a fixed density that makes one chart far larger than a page takes memory and time that grow
-  with the density. Found by reading, in the pressure test of plan 2026-12-20-uv-commands.
+  with the density. Found by reading the code, not by a test.
 - **Cause:** a chart was rasterized at full scale, one run per texel row and triangle, before anything asked whether
   it fits a page.
 - **Fix:** `over_page` compares the chart's box with the page first. `test_dcc_unwrap` packs at 10⁶ texels per unit.
+
+## An Auto-mode unwrap's layout rebuilds to different charts (W17)
+
+- **Symptom:** after `unwrap` in Auto mode, the chart set rebuilt from the written layout (Seams mode) had different charts from the unwrap's own result.
+- **Cause:** `write_added_seams` set the seams that automatic charting added, but left the layout's old seams, which Auto mode had ignored. The old seams still cut the rebuild.
+- **Fix / technique:** the write clears the seams the unwrap replaces (every edge whose coedges all lie on the final chart set), then sets the added ones (the seam rule in `uv/api.cc`). An edge with a coedge outside the final set keeps its bit, since a chart the unwrap did not touch may rely on it. With `write_added_seams = false`, Auto mode clears nothing, so the rebuild check cannot hold there.
+
+## A probe that permutes a test mesh changes its IDs too (W18)
+
+- **Symptom:** a probe that moves a test mesh's positions or polygons also changed the persistent IDs, so its UVs differed for a reason the probe did not intend.
+- **Cause:** `build_complex` derives each element's ID from its index (`derive_generator(root, "v", i)`), and the pipeline breaks ties by ID.
+- **Fix / technique:** `UvTestMesh` takes optional `vert_key` and `face_key` vectors. `permuted_positions` and `permuted_polygons` fill them, so IDs follow the elements (`tests/support/uv_probe.h`). The `renumber_ids` flag is only for the probe that deliberately changes IDs.
+
+## A merge pass joins a cube's flat sides into a cross
+
+- **Symptom (predicted in the W15b plan review, then ruled out by the rule):** with merging on, the six planar sides of a cube would merge into a cross, and C4's cube entries (`Charts <= 6`, `Exact`) would fail.
+- **Cause:** a fold between two flat charts is developable, so a solve of the union is accepted within the bound even though the union is not flat.
+- **Fix / technique:** two coplanar charts merge only into a coplanar union, which `chart_is_coplanar` decides with no solve. Counted as `MergeReport::rejected_fold`. A coplanar chart may still merge into a curved one.
+
+## A pin on a flat chart has no effect in Auto mode
+
+- **Symptom:** a chart with a pinned UV vertex lies wherever the planar projection puts it, not where the pin asks.
+- **Cause:** the planar fast path (`PlaneMethod`) and the projections of steps 4 and 5 ignore pins. Acceptance measures the chart normalized, so it does not notice.
+- **Fix / technique:** the pipeline leaves a chart with any pinned UV vertex out of the fast path (`ChainOptions::planar` stays 0 for it). Tutte+SD at step 4 still keeps pins; the report counts the pinned faces projected by a projection.
+
+## A very large chart among many small ones factors on one thread
+
+- **Symptom:** a stage with more than 16 charts, one of them huge, is slow at 12 threads, while the same chart alone is fast.
+- **Cause:** `run_single_stage` solves charts in `parallel_for_chunks`, 16 charts a chunk. A chunk that runs on a pool worker runs litestl's loops serially, so the huge chart's factorization gets one thread. With 16 charts or fewer, the calling thread runs the single chunk and the factorization is parallel.
+- **Fix / technique:** not built (W9b step 6, owner decision 4). The proposed fix solves charts above a size limit on the calling thread before the rest; it changes no bits.
+
+## ARAP stays near 6 s after the scalar mode
+
+- **Symptom:** on Z1's sphere at 10⁶ triangles, ARAP's local/global stage takes 6.1 s at one thread, against a 5 s target for the scalar Laplacian.
+- **Cause:** the scalar mode cuts the factorization and the two-column solve (0.94 s and 0.066 s an iteration). What remains is `Solver::prepare` (1.41 s), which assembles the 2 × 2 pattern, the analysis (0.68 s), and the local step with the 2 × 2 energy and gradient (about 0.09 s an iteration).
+- **Fix / technique:** not built. The owner accepted 6.1 s against the 15 s target (W9b step 6, decision 1). A scalar local/global loop in UberTopo, with ARAP's rotations fitted by its own code, would remove `prepare`'s 2 × 2 assembly.
+
+

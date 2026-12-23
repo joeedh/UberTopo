@@ -10,7 +10,7 @@ every edit would be a reason to return to them.
 - **The need.** A `rebuild_regions` barrier at 1.1·10⁵ faces costs about 80–86 ms without
   validation (`None`) and 113 ms with it (`Local`), whatever the edit. The edit itself
   takes 0.7–3.4 ms. [2026-11-23](2026-11-23-region-maintenance.md) Stage A made the full
-  build linear, and [2026-11-24 B0](2026-11-24-edit-index-regions.md) removed the
+  build linear, and 2026-11-24 B0 removed the
   editor's share. What is left is the full build and the region checks.
 - **Decided (D1, option (c)):** shells and regions keep their canonical sorted order.
   Passes over all faces, shells and regions are allowed if they are cheap.

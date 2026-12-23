@@ -5,7 +5,7 @@ Status: **v2** (2026-12-20), after a pressure test (see "Pressure test"). Stage 
 - **Asked by** forgedcc on 2026-12-20 (forgedcc `docs/plans/2026-12-20-c4b-image-textures.md`, "For
   ubertopo-1", commit `e396175` on branch `image-textures-4-plan`). That plan says the owner agreed the same day
   to have these ahead of UberTopo's current order. coredcc's strategy records it too (`f68b5e8`).
-- **Builds on** the UV API (`uv/api.h`, [W17](2026-12-08-uv-w17-api.md)) and `EditCommand`
+- **Builds on** the UV API (`uv/api.h`, W17) and `EditCommand`
   ([delegated undo](2026-11-29-delegated-undo.md)).
 - **Read at:** UberTopo `a73e372`, coredcc `d4f718a` (the pin).
 

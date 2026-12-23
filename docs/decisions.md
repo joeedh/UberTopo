@@ -390,7 +390,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ## DEC-010 — P1 attribute core: API decisions, shared-code fixes, pools to P1b, page size
 
-- **Date:** 2026-11-18, from the [P1 plan](plans/2026-11-18-p1-attribute-core.md)
+- **Date:** 2026-11-18, from the P1 plan
   (v3 with §4b amendments) and its implementation.
 - **API decisions** (see litestl `documentation/attributes.md`):
   - The page size is a runtime per-store setting. **The default is 4096 elements**: in
@@ -483,7 +483,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 ## DEC-013 — P2a: cell-complex core API decisions and goldens
 
 - **Date:** 2026-11-18. Implements P2a of the
-  [P2 plan](plans/2026-11-18-p2-cell-complex.md). The realised API is
+  P2 plan. The realised API is
   [design 07](design/core-data-model/07-topology-api.md).
 - **Decisions:**
   - **Link flags.** Every topology link column is `Topo`. litestl's `Derived` flag is
@@ -513,7 +513,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 ## DEC-014 — P2b: regions, validation, freeze, opt-in projected faces with a canonical CDT
 
 - **Date:** 2026-11-18. Implements P2b and amendment A1 of the
-  [P2 plan](plans/2026-11-18-p2-cell-complex.md). The realised API is
+  P2 plan. The realised API is
   [design 07](design/core-data-model/07-topology-api.md).
 - **Owner decisions:**
   - **Opt-in projectable faces.** Non-planar faces are accepted only when client code
@@ -610,7 +610,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 - **Date:** 2026-11-18
 - **Status:** accepted (implemented in P3a; plan
-  [2026-11-18-p3-editing.md](plans/2026-11-18-p3-editing.md) v2, fresh-context review
+  2026-11-18-p3-editing.md v2, fresh-context review
   recorded there).
 - **Decisions:**
   - **Physical undo.** Undo is physical (row pre-images, allocator events, group sizes);
@@ -700,7 +700,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 - **Date:** 2026-11-18
 - **Status:** accepted (implemented in P4a; plan
-  [2026-11-18-p4a-curves.md](plans/2026-11-18-p4a-curves.md) v2, fresh-context review
+  2026-11-18-p4a-curves.md v2, fresh-context review
   recorded there).
 - **Decisions:**
   - **The curves library** is `source/ubertopo/curves/`, namespace `ubertopo::curves`.
@@ -765,7 +765,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 - **Date:** 2026-11-21
 - **Status:** accepted (implemented in P4b; plan
-  [2026-11-18-p4b-surfaces.md](plans/2026-11-18-p4b-surfaces.md), fresh-context review
+  2026-11-18-p4b-surfaces.md, fresh-context review
   recorded there). The rest of P4a's "P4b" list moved to P4c (plan §1).
 - **Decisions:**
   - **The acceptance case is hole and fill (owner).** The terrain cells a buffer around
@@ -873,7 +873,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 ## DEC-021 — `connect_loops`: a cut through holes is one primitive
 
 - **Date:** 2026-11-24. Plan:
-  [2026-11-24-connect-loops.md](plans/2026-11-24-connect-loops.md). (DEC-020 is the BVH
+  2026-11-24-connect-loops.md. (DEC-020 is the BVH
   plan's.)
 - **Changed from design 01 §7.** That listed an edge from a hole to the outer loop, with
   one face on both sides, to be used only transiently. The validator, the radial order and
@@ -887,8 +887,10 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     longer depends on the cut's direction;
   - `unimprint` finds a face's outer loop geometrically rather than taking its first
     loop, and `remove_hole` can remove a hole that comes first.
-- **Open:** OI-CL-1 to OI-CL-3 (plan §6): cuts between holes only, cuts along wires or
-  curves, and surfaced faces.
+- **Open:**
+  - OI-CL-1: cuts between holes that avoid the outer loop. They give a child and a face with a merged hole, and telling which is which needs the winding.
+  - OI-CL-2: embedded wires or curved connectors. The core takes chains, so this is a matter of the interface and its checks.
+  - OI-CL-3: surfaced faces, with OI-P4b-2.
 
 ## DEC-022 — Exact Booleans: a CSG tree, exact arrangement, rounding
 
@@ -955,7 +957,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 ## DEC-024 — P4c: heightfield terrain, `slope3` slopes, certified daylighting
 
 - **Date:** 2026-11-29. Plan
-  [2026-11-29-p4c-daylighting.md](plans/2026-11-29-p4c-daylighting.md), §2 (D1–D7) and
+  2026-11-29-p4c-daylighting.md, §2 (D1–D7) and
   §12 (implementation notes). Builds on DEC-019 and DEC-020. The owner confirmed D1–D3,
   and chose the daylit road as the acceptance case.
 - **D1 — `heightfield` is a C1 bicubic through the samples (owner).** It is a Catmull–Rom
@@ -1107,7 +1109,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 - **Date:** 2026-12-19 (the requirement) and 2026-12-20 (the plan), by the owner. Asked for by
   forgedcc, for its cut view, volumes and weights. Plan:
-  [2026-12-19-region-occupancy.md](plans/2026-12-19-region-occupancy.md).
+  2026-12-19-region-occupancy.md.
 - **Decided:** an optional region attribute with three values. Whatever makes a complex states it,
   and nothing guesses. Materials come later, beside it.
 - **The four behaviours the owner accepted with the plan:**

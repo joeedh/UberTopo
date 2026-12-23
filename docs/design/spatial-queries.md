@@ -97,8 +97,8 @@ instead of the whole tree.
   `for_each_leaf_near(st, cutoff, fn)`, each giving `fn(const B *first, count)`. Near-first
   is nested: the top tree by `near_nodes`, each treelet met by `near_nodes` on its own
   stack, all reading the one cutoff. `traverse_near(entry, cutoff, fn)` is the same order
-  by any distance, such as a box's distance from a point (used by `dcc/face_rows.h`, plan
-  `2026-12-20-spatial-face-bvh.md`).
+  by any distance, such as a box's distance from a point (used by `dcc/face_rows.h`, see
+  [complex-spatial.md](complex-spatial.md) §3).
 - **Checks:** `check_invariants(max_blocks)` counts broken invariants: every block reached
   once, treelets within the bound, local references in range, lanes containing what is
   below them, table entries inside their buffers and apart, `bounds()` the union, one
@@ -358,6 +358,10 @@ instead of the whole tree.
   - **exact on t:** boundaries of different lists that are equal give no sliver, and nearly
     equal ones leave a short stretch between them. Snapping is the caller's choice;
   - `BadList` for a list whose spans aren't ordered (t0 ≤ t1 ≤ the next t0, finite).
+- **`any_within(p, eps)`** (`topo/query/near.cc`): whether any T(f) triangle meets the cube of
+  half-width eps about p. It walks the face box tree, then runs a separating-axis test per triangle.
+  Margins come from the coordinate magnitudes, so the test errs toward Near. A face without T(f)
+  whose box meets the cube also answers Near. Used to refuse points too close to a face.
 - **Batches** (W9, §4.11 of the plan): `locate`, `any_blocking`, `first_blocking` and
   `spans` also take arrays (`std::span`), one per argument, and an empty `start` for none:
   - they run in chunks of `kBatchChunk` (32) over the band pool, in the order of

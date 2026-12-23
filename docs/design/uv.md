@@ -44,10 +44,14 @@
      `Auto` (the layout's seams ignored) or `SeamsThenAuto`. Automatic charting grows
      charts from farthest-point seeds within 75° of a proxy normal, with two Lloyd
      passes, then merges neighbours whose union stays a disk and within a stricter
-     bound (angle and area p95 ≤ 0.5). Two planar charts never merge across a fold. Two charts
-     that each lie flat without stretch (no triangle distorted over 1.4%) merge only if the
-     union does too, so a pitched-roof house unwraps without stretch
-     (`docs/plans/2026-12-21-uv-merge-unstretched.md`).
+     bound (angle and area p95 ≤ 0.5). Two planar charts never merge across a fold. A chart
+     lies flat if it is coplanar, or its largest triangle distortion is at most `kChartFlat` = 0.02
+     (log2 of the normalized Angle or Area, about 1.4%). Two flat charts merge only if their union
+     is flat too; a coplanar union always passes. So a pitched-roof house unwraps without stretch.
+     Owner decision (2026-12-21), narrowing W15b's decision 3: a planar chart no longer joins a curved
+     one that lies flat, such as a cylinder's side, if the union is stretched; it may still join one
+     that is stretched itself, such as a piece of a torus. Pyramid roofs stay slightly stretched (1.15:1).
+     `MergeOptions::keep_flat` (default on) turns the rule off.
   2. **Cuts.** A chart that isn't a disk (closed, handles, non-orientable) gets cut:
      a shortest path between far-apart vertices, a pruned tree–cotree cut graph, or the
      orientation-conflict edges. Up to 4 passes.
@@ -96,6 +100,33 @@
   dissection above; 1.5·10⁶ for the Newton stages), the scalar mode for ARAP. Same bits at
   any thread count.
 
+## Layouts, commands and undo
+
+- **A layout** is the columns `uv.<name>.coord/seam/pin/chart/page` (`page` only when packing). A complex has no default layout.
+- **One undo step.** `uv::unwrap(Editor&, ...)` commits one transaction per barrier and one for the values. `UnwrapReport::txns` lists them, and `EditCommand` takes them back as one step.
+- **Column edits** go through `Editor::edit_columns`: a list of add, remove and rename edits, checked as a whole before anything is written, as one barrier with one snapshot. A first unwrap takes two transactions. The triangles, grid and BVH read no UV column, so they are kept across these edits.
+- **Rename** is `AttrGroup::rename` in litestl. It keeps the column's pages and mixing policy; a copy would double the layout's memory.
+- **Faces with no place** get no UV (`UnwrapOptions::clear_unplaced`), so excluded faces and unplaced charts can't overlap placed ones.
+- **Commands** (`dcc/complex_unwrap.h`, `dcc/complex_layouts.h`): `ubertopo.complex.unwrap`, `listLayouts` (no undo), `renameLayout`, `deleteLayout`. Delete and rename run `core.attribute.setActive` as a sub-command, so one undo takes back the layout and the active name.
+- **Active set:** an unwrap that finds the block's active UV set empty makes its layout active (`madeActive`). A name already set stays, even one that names no layout. The name is skipped, and the unwrap still succeeds, when the host has no coredcc scene types or the block's names are unread.
+- **NUL in a name:** coredcc stops the program on one, so `listLayouts` leaves such layouts out and counts them in `unnameable`. A rename of a layout doesn't rename a shader node that names it; forgedcc keeps that name as text.
+- **Undo cost:** each barrier snapshot counts as a whole copy of the complex in coredcc's 256 MB history, though most pages are shared. Over about 50 MB, a first unwrap can drop older undo steps; over about 250 MB, one delete or rename can. A record of only the changed columns would avoid that. It is not built.
+- **Time:** the unwrap command runs on the calling thread and can't be cancelled.
+
+## Packing and the write
+
+- **Coverage:** a chart's mask is conservative: a pixel is covered if its square, grown by the margin, meets a triangle (strict inequalities, so touching is not covering). Masks are stored as row runs.
+- **Padding:** each placed chart's mask is dilated by p on its page, and a candidate's undilated mask is tested against that, so at least p empty texels separate charts. The `float2` rounding of a packed UV is inside the placement margin, so `measure_pack` (on the stored UVs) never sees a chart larger than placement did.
+- **Placement (Shape):** five orientations (0°, 90°, 180°, 270°, and the minimum-area rectangle's angle, taken from hull edge directions with no trig). Charts go in order of UV area, then boundary length, then smallest persistent ID, each at the candidate with the lowest (page, top row, x, orientation). Pages are 1-bit bitmaps, reused across Fit trials. Skyline mode is the fast alternative: bounding boxes on a bottom-left skyline.
+- **Density:** texture density d is texels per world unit. Fixed uses d as given (a page limit lowers it). Fit, the default, takes the largest d at which every chart fits in `max_pages` pages per group: start from an area bound, halve until a trial fits (at most 16 halvings), then 8 bisection trials in log₂ d. One d covers every group, so texel density is uniform across texture sets. Pinned charts keep their scale and are left out of the area bound.
+- **Statuses:** `Placed`, `PinnedPlaced`, `PinnedKept`; `Shrunk` (larger than an empty page, placed alone at the largest scale that fits); `ZeroArea` (zero UV or 3-D area, or a non-finite UV; UVs kept as given); `Overflow` (past a page limit or the page cap; UVs kept as given, recorded as a limit).
+- **Pages:** UDIM page p is tile (p mod 10, ⌊p/10⌋), number 1001 + p counted from `first_page`. Each group takes its own disjoint page range, so no two groups share a tile. Shape packing caps pages per group (UDIM: 999 − `first_page`; plain: 4096). Lightmap: plain pages, padding 2, half-texel inset.
+- **Write** (`uv/api.h`): each corner gets its packed UV. Chart ids are offset past every id held by a face outside the scope. `uv.L.page` holds the page, or NONE when the chart is not placed. The page column defaults to 0, so a face never written reads page 0. A chart with a non-finite UV is dropped whole and counted (expected 0).
+- **Seams in the write:** Seams and SeamsThenAuto keep the layout's seams and set the added ones. Auto clears the seams the unwrap replaces (edges whose coedges all lie on the final chart set), then sets the added ones. A partial unwrap sets its scope boundary as seams, so a rebuild from the layout gives the same charts.
+- **Editor path:** one undo step for the values (`set_attr_bulk` once per column, in one transaction), plus one barrier per column it had to add (seam, chart, page): at most four steps. It refuses up front when the complex is frozen or a column is missing inside an open transaction.
+- **`Editor::set_attr_bulk`** (`OpKind::SetAttrBulk`): one journal op, dynamic columns only, no validation (an attribute-only write cannot change validity). Rows are captured for undo and rollback but not marked in the index, grid or `EditTess`. Marking them would make the next flush re-triangulate every face, because `TessCache::build` drops the row keys. Undo's restore still marks the rows it restores.
+- **Caches:** the editor path reads `ed.tess()`, so only rows marked since the last flush are re-triangulated. The bulk path reads the caller's cache if it is current for the complex, else builds a private one. Neither path writes the caller's cache, and UV columns do not stamp it, so it stays current.
+
 ## Determinism and robustness
 
 - **Strict is the only mode.** `Determinism::Relaxed` is accepted and behaves as
@@ -108,6 +139,7 @@
   bit-identical; axis maps and loop-head rotations agree within rounding except where
   ties break differently (feedback splits, T(f) of cocircular or non-planar faces),
   which the owner accepted as tie effects (W18, W18b). Probes measure; they don't gate.
+- **What a thread count controls:** chunked loops take their bands from `task::ScopedBandCount`, but the supernodal factorization uses the pool's workers, not the band count. Inside a pool worker both run serially. The determinism test therefore runs the whole unwrap as one pool task at one band (every loop serial), at two bands, and at the pool's full width, so both ends of the solver are compared (W18).
 - **The owner's scope (2026-12-06):** one fix attempt per failing case, then it is
   recorded; no tuning loops; the fallback is per chart.
 
@@ -131,17 +163,39 @@
 - **The mutation script** (`tools/uv/mutate.mjs`): a bounded, hand-written mutant list
   over `uv/`, run against the short UV tests (W19).
 
+## Why it is built this way
+
+- **Solver seam, not a litestl change.** `UvLinearSolver` is a `solve::LinearSolver`, the extension point `SolveOptions::linear_solver` provides, so the scalar mode and the preconditioner need no litestl change. `Ldlt` stays as the test oracle.
+- **ARAP's scalar mode.** It factors the scalar Laplacian L in place of L ⊗ I₂ and solves u and v as two right-hand sides. It is taken only when every v entry of the reduced matrix equals its u entry and every u–v coupling is exactly zero, checked at each factorization; otherwise the full matrix is factored. Not built: a scalar `Problem(n, 1)` (ARAP's rows and local steps are 2-D) and a scalar mode in litestl's `LocalGlobal`. The default sweep never fell back (144 scalar factorizations).
+- **Ordering threshold.** On the stages' matrices, nested dissection's factor is 13–25 % smaller than AMD's and factors 1.4–2.4× faster, but its ordering costs 1.3–3.3× more. A stage that factors once (LSCM, Tutte, ARAP's local/global) breaks even near 5·10⁶ upper entries on the grid at one thread, so 4·10⁶ stays. A stage that factors about four or more times per analysis (Tutte+SD, the Newton stages) gains from nested dissection from about 1.5·10⁶, hence `defaults::kAutoNdMinNnzNewton`.
+- **`drop_zeros` rejected for LSCM.** It speeds the grid (8.3 s to 5.7 s) and slows the sphere (7.7 s to 13.2 s); see [debugging-uv.md](../debugging-uv.md).
+- **XL figures** (Z1 at 10⁶ triangles, one thread, `Sse2`, 2026-12-06): LSCM 8.3 s grid and 7.7 s sphere; ARAP local/global 6.1 s; ABF++ on the sphere 29.1 s; Tutte+SD on the sphere from LSCM 44.2 s. The reference machine ran 2.2–2.4× slower on 2026-12-08, so compare ratios, not seconds, across days (W19 log).
+- **Feedback before step 4.** A chart that steps 2–3 reject only for the bound or an overlap is split before step 4 (owner, 2026-12-07). Without this, D2 (r = 0.01) ended at step 4 in 608–832 pieces and T2 in float in 128; with it, D2 has 2 pieces and T2 float 8.
+- **Step 5 projects along T(f)'s axis, not one triangle per chart.** UVs are stored per corner and the triangles of a face share corners, so a face cannot be split into triangle charts. Projecting along T(f)'s own axis keeps each of its triangles valid in exact arithmetic.
+- **Pins are ignored by the projections** (steps 4–5 and the planar fast path). Pinned charts are kept out of the fast path. Tutte+SD at step 4 keeps its pins.
+- **Automatic charting's defaults are fixed, not tuned.** A face joins within 75° of its chart's proxy normal, the cost budget is 1, the compactness and boundary weights are 0.5 each, and there are two Lloyd passes. The effective cone is about 58–64° for a face joined by one edge, and one proxy normal per chart cannot cover a cylinder's side with fewer than three charts. The merge pass is the fix, not a change to the growth weights.
+- **Merging** keeps a union only if the pipeline's own step-1 method, with its flip pass and acceptance, accepts it and its normalized angle and area p95 are both ≤ 0.5. The split bound stays at 2.0 and 2.5. Two planar charts merge only into a planar union. Budgets: 8 candidate builds per chart, and work ≤ max(64 × rows, 2²⁶) units; neither binds on C4. Merges stay inside one base chart, so `SeamsThenAuto` keeps its marked seams, and the pass runs once, so feedback cannot re-merge.
+- **Determinism.** Every tie breaks by persistent-ID rank. On symmetric meshes the chart counts differ between double and float or Lattice because the ties do ([debugging-uv.md](../debugging-uv.md)).
+
 ## Limits the owner accepted
 
 - Per-side charts for two-sided faces are later (P6, OI-UV-7).
+- Packing groups take disjoint page ranges. DCC tools restart each group at 1001 instead; that variant is not built (W16 review, finding 1).
 - Groups in packing take disjoint page ranges; `keep_pinned_in_place` holds in the first
   group only; overflow under a page limit uses Fit's smallest trial (W16).
 - Shape packing keeps at most 2 GiB of page bitmaps: over 999 pages at 4096 texels, 64 at 16384. Charts past that
-  are Overflow (plan 2026-12-20-uv-commands; not yet seen by the owner).
+  are Overflow (not yet put to the owner).
 - Slow packing of long thin strips (D5, G5: 25–100 s a `pack()` in W17; W19 measured
   121 s for G5 and 252 s for D5 on a slow day) is a follow-up only if a consumer needs it
   (W17 decision 6).
 - A partial unwrap packs only its own charts and seams its scope boundary (W17).
+- A partial unwrap's scope boundary splits a hand-seamed chart for good, and a remainder keeps its chart id even when it becomes disconnected. An option to widen the scope to whole touched charts is open (W17 review).
+- UDIM mode writes the tile index to `uv.L.page`, though the design says page is for non-UDIM modes. Kept, since it is the number pack reports (W17 review).
+
 - Tie effects under exact probes (feedback splits, T(f) of cocircular faces) are
   accepted (W18, W18b).
 - The wall-time targets and where they are missed: the built log, W19.
+- A stage's charts run in pool chunks of 16. A very large chart among more than 16 charts factors on one thread (not built; see debugging-uv.md).
+- ARAP's local/global is 6.1 s at 10⁶ on one thread, against the 5 s scalar target (accepted at the 15 s target).
+- Tree–cotree cuts are pruned but not shortened; the Orient cut is an edge set, not one path; a face with holes is one dual node and can add extra cuts.
+- A cylinder cap that merges into a side loses the planar fast path (ABF++, not exact). No C4 entry asks for `Exact` there.

@@ -1520,7 +1520,7 @@ unchanged).
 ## W9b step 6
 
 The supernodal LDLᵀ in the UV stages, 2026-12-06, on branch `uv-w9b6` (from a2695bb,
-litestl 38e1b9c). Plan: [2026-12-06-uv-w9b-step6.md](2026-12-06-uv-w9b-step6.md). No
+litestl 38e1b9c). Plan: 2026-12-06-uv-w9b-step6.md. No
 litestl change.
 
 - **What was built:**
@@ -1640,7 +1640,7 @@ litestl change.
 ## W13
 
 The fallback chain and the report, at the owner's narrowed scope (2026-12-06). **Built
-2026-12-07 on branch `uv-w13`.** Plan: [2026-12-07-uv-w13-fallback.md](2026-12-07-uv-w13-fallback.md)
+2026-12-07 on branch `uv-w13`.** Plan: 2026-12-07-uv-w13-fallback.md
 (v2, after its fresh-context review).
 
 - **Code (all in `ubertopo_uv`):**
@@ -1725,7 +1725,7 @@ The fallback chain and the report, at the owner's narrowed scope (2026-12-06). *
 ## W14
 
 Cuts, feedback and the seam pipeline, under §4's scope limits (2026-12-06). **Built
-2026-12-07 on branch `uv-w14`.** Plan: [2026-12-07-uv-w14-cuts-feedback.md](2026-12-07-uv-w14-cuts-feedback.md)
+2026-12-07 on branch `uv-w14`.** Plan: 2026-12-07-uv-w14-cuts-feedback.md
 (v2, after its fresh-context review).
 
 - **Code (all in `ubertopo_uv`):**
@@ -1847,7 +1847,7 @@ Cuts, feedback and the seam pipeline, under §4's scope limits (2026-12-06). **B
 ## W15
 
 Automatic charting, under §4's scope limits (2026-12-06). **Built 2026-12-07 on branch
-`uv-w15`.** Plan: [2026-12-07-uv-w15-auto-charting.md](2026-12-07-uv-w15-auto-charting.md)
+`uv-w15`.** Plan: 2026-12-07-uv-w15-auto-charting.md
 (v2, after its fresh-context review).
 
 - **Code (all in `ubertopo_uv`):**
@@ -1943,7 +1943,7 @@ Automatic charting, under §4's scope limits (2026-12-06). **Built 2026-12-07 on
 
 Chart merging, the owner's decision of 2026-12-07 ("For 1, 2 Lets do chart merging now.
 Recommendations for 3 are fine."). **Built 2026-12-07 on branch `uv-w15b`.** Plan:
-[2026-12-07-uv-w15b-chart-merge.md](2026-12-07-uv-w15b-chart-merge.md) (v2, after its
+2026-12-07-uv-w15b-chart-merge.md (v2, after its
 fresh-context review).
 
 - **Code (all in `ubertopo_uv`):**
@@ -2032,7 +2032,7 @@ fresh-context review).
 ## W16
 
 Packing, under §4's scope limits (2026-12-06). **Built 2026-12-08 on branch `uv-w16`.**
-Plan: [2026-12-08-uv-w16-packing.md](2026-12-08-uv-w16-packing.md) (v2, after its
+Plan: 2026-12-08-uv-w16-packing.md (v2, after its
 fresh-context review).
 
 - **Code (all in `ubertopo_uv`, `uv/pack/`):**
@@ -2135,7 +2135,7 @@ fresh-context review).
 ## W17
 
 The API and the write path. **Built 2026-12-08 on branch `uv-w17`.** Plan:
-[2026-12-08-uv-w17-api.md](2026-12-08-uv-w17-api.md) (v2, after its fresh-context
+2026-12-08-uv-w17-api.md (v2, after its fresh-context
 review).
 
 - **Code:**
@@ -2239,7 +2239,7 @@ review).
 ## W18
 
 Probes and determinism, measure only (the owner's narrowing, 2026-12-06). **Built
-2026-12-08 on branch `uv-w18`.** Plan: [2026-12-08-uv-w18-probes.md](2026-12-08-uv-w18-probes.md)
+2026-12-08 on branch `uv-w18`.** Plan: 2026-12-08-uv-w18-probes.md
 (v2, after its fresh-context review).
 
 - **Code:**
@@ -2378,7 +2378,7 @@ Probes and determinism, measure only (the owner's narrowing, 2026-12-06). **Buil
 
 Follow-ups to W18: the owner's decisions 1 and 3 (2026-12-08, "Yes push master and go
 with recommendations"). **Built 2026-12-08 on branch `uv-w18b`.** Plan: the W18b section
-of [2026-12-08-uv-w18-probes.md](2026-12-08-uv-w18-probes.md).
+of 2026-12-08-uv-w18-probes.md.
 
 - **Decision 1, the one fix attempt** (`uv/chart/feedback.cc`, `plan_split`): each
   face's centroid sums its corners in vertex-ID order (lowest first; all of a face's
@@ -2433,7 +2433,7 @@ of [2026-12-08-uv-w18-probes.md](2026-12-08-uv-w18-probes.md).
 
 Benchmarks, the .blend meshes, a mutation run and the design doc, under §4's scope
 limits (measure and record; propose targets, don't optimize). **Built 2026-12-08 on
-branch `uv-w19`.** Plan: [2026-12-08-uv-w19.md](2026-12-08-uv-w19.md) (v2, after its
+branch `uv-w19`.** Plan: 2026-12-08-uv-w19.md (v2, after its
 fresh-context review). Design doc: [design/uv.md](../design/uv.md) (DEC-026).
 
 - **Code (tests and tools only; no shared code changed):**

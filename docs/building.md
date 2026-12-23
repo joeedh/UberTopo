@@ -135,6 +135,13 @@ build included. Tests too slow for that carry a ctest label and run in the
 - **Test order:** CI caches ctest's measured costs (`Testing/Temporary/CTestCostData.txt`) per
   preset and tier, so the slowest tests start first. The `san_slow` tests also have `COST 100`
   for a tree without that file.
+- **Gates:** `test_uv_gate` and `test_daylit_road_quick` are ctest fixtures. When a gate fails,
+  the tests that require it (the `long` UV tests, `test_daylit_road`, `test_tess_cache_road`)
+  report "Not Run" and ctest exits non-zero, so the first failure in the log is the gate.
+  - Both gates carry `long`, so a preset that excludes `long` excludes them with the tests they guard.
+  - They save time only on a broken tree: a green run pays a few seconds for them.
+  - A new known failure in a UV family test must also go into `test_uv_gate.cc`, or the two disagree.
+  - `test_daylit_road_quick` covers only the fitter and reprofiler. Widen it if a break gets past it.
 - **A new or grown test that pushes a job over budget** gets `long` (slow everywhere) or
   `san_slow` (slow only under a sanitizer), with its measured time in the comment or the commit.
   Read the budget report to find it.

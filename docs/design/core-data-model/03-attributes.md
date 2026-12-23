@@ -113,6 +113,11 @@ public:
 - **Page size** (OI-3) is `kPage = 4096` initially, matching Sculptcore, and is a
   compile-time constant. Measure 1K–16K in Spike 1: smaller pages mean cheaper
   copy-on-write for scattered edits, larger pages mean less overhead.
+- **Page-size measurement (P1, clang Release, median of 5 runs):** shift 10 copies the
+  fewest bytes per scattered copy-on-write edit (3.6 KB) but reads about 30% slower.
+  Shifts 12 and 14 read equally fast (0.67 and 0.69 ns per element sequential, 4.3 ns
+  per element random gather). Shift 12 copies 10.4 KB per scattered edit, against 16.5 KB
+  for shift 14, so the default is 4096 elements (shift 12), per DEC-010.
 - **Page hashes** are cached and invalidated on write. They give the procedural cache
   content keys and cheap version diffs.
 - **Determinism.** Hashes use the stable 128-bit hash ([04 §3](04-identity-versions-journal.md#3-persistent-ids))

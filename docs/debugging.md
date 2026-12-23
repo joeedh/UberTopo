@@ -596,6 +596,11 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   `make_vertex`, whose ID check does), then the barrier. `test_edit_region_hints`
   (`test_face_container_hint`) does this.
 
+## An index consistency check passes with stale cached keys
+- **Symptom:** a row re-keyed by a barrier (or by its undo) passes `same_as` and `index_consistent()`, then a later edit erases a key that is not in the map, or fails to find one that is.
+- **Cause:** `EditIndex::same_as` compares the ID arrays and the maps, not the stored key arrays (`fkeys_`, `vkeys_`, `ekeys_`). A key left stale looks right until that row is next flushed.
+- **Fix / technique:** when a row's key changes in the maps, change its key array too. Test by editing the re-keyed rows after the barrier, not only by comparing right after it.
+
 ## `node configureEnv.mjs cmd /c ...` hangs under Git Bash
 
 - **Symptom:** the command prints the Windows banner and never returns.
@@ -1187,6 +1192,15 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   runs in one build tree at once can corrupt its logs. Check a compile-fail test's error
   once by hand: a regex can also match an unrelated error.
 
+## `compile_dcc_*` tests fail under gcc with a correct error
+
+- **Symptom:** `compile_dcc_mutable_complex` and `compile_dcc_mutable_editor` fail under gcc, though
+  their snippets do fail to compile.
+- **Cause:** each test expects the snippet to fail with a given message, and that regex matched
+  only clang's and MSVC's wording of the access error. gcc says "is private within this context".
+- **Fix / technique:** the regex accepts gcc's wording too. Check a compile-fail test's error once by
+  hand, since a regex can also match an unrelated error.
+
 ## A complex taken out of a held one aborts on its first column write
 
 - **Symptom:** in a Debug build, an `AttrGroup` (or a `Complex`) move-constructed out of a
@@ -1755,6 +1769,11 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - **Fix / technique:** `ComplexBlock` now uses `ValidateMode::Local`. Anything that makes its own `Editor` outside a test
   must choose a mode. To see where an edit's time goes, repeat it with `ValidateMode::None`: the difference is
   validation. Debug builds also hash the whole complex at every commit (`verify_redo`), so time a release build.
+- **Why `Local` and not `OnCommit` for a block:** an interactive drag keeps one outer transaction open
+  for its whole length. `OnCommit` would check nothing until the drag ends, then fail its commit and lose
+  the whole drag. `Local` refuses the bad update and leaves the drag open.
+- **A complex that is already invalid somewhere** can now be edited elsewhere. Reading a file checks
+  its topology, not its geometry, so call `validate(k, ValidateLevel::Global)` where that matters.
 
 ## A command with an optional pointer input or output is refused before it runs
 
@@ -1848,3 +1867,8 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   high word into `lo`. Ids cross the binding high word first (forgedcc's script geometry plan §3.2).
 - **Fix / technique:** set `id.hi` and `id.lo` by name when reading ids from bytes. Check an output's ids
   with `find_id`, not only by comparing two runs' bytes: both runs read them wrong in the same way.
+
+## Journal pool roots keyed on schema versions break after a barrier
+- **Symptom:** the journal's pool roots misread captured bytes once a barrier had run, because the captured bytes were matched by the group's schema version.
+- **Cause:** a barrier replaces the shell and region group objects, so their schema versions change legitimately, although the captured columns keep their layout.
+- **Fix / technique:** each committed transaction records its ref-holding columns (name, type and byte offset), and `JournalRoots` finds them again by name and type.

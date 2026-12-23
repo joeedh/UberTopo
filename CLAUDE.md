@@ -50,7 +50,7 @@ defense systems. See `docs/requirements.md`.
   changes as one barrier transaction, so an operation that adds columns (for example a
   layout's first UV `unwrap`) takes one undo step for all of them, plus one for its
   values. A refusal after the barrier undoes it. Accepted by the owner (2026-12-21,
-  `docs/plans/2026-12-21-uv-layout-commands.md`; `uv/api.h`).
+  `docs/design/uv.md`, "Layouts, commands and undo"; `uv/api.h`).
 
 ## Technology (see `docs/decisions.md`)
 

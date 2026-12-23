@@ -230,7 +230,7 @@ replace them with their own truncation boundaries.
   other shell is an error, since the contact isn't recorded.
 
 **Solid or empty** (`topo/occupancy.h`, DEC-028; plan
-[2026-12-19-region-occupancy](../../plans/2026-12-19-region-occupancy.md)). Until regions have
+2026-12-19-region-occupancy). Until regions have
 a medium, an optional region column, `medium.occupancy`, says whether a region is
 `Solid` (anything but air, so water too), `Empty` (air) or `Unknown`.
 - **Nothing guesses.** Whatever makes the complex states the values: Booleans do
@@ -239,17 +239,35 @@ a medium, an optional region column, `medium.occupancy`, says whether a region i
   (`topo/edit/edit_occupancy.h`).
 - **Read it with `occupancy(k, region)`.** Region 0 is always `Empty`. Everything else is
   `Unknown` without the column and while regions are dirty.
+- **Undo.** Stating a value in an editor takes up to four undo steps: the edit, the rebuild, the column and the values. Adding a column and rebuilding regions are barriers, which cannot sit inside a transaction.
+- **Carried through a rebuild.** A region keeps a value only if every face side that was there before agrees on it. Each side votes with the value of its old region (Unknown for region 0 or an Unknown region). New faces don't vote, and a region that lost every face leaves no vote. All Solid gives Solid, all Empty gives Empty, anything else Unknown. So an operator that adds, attaches or removes a solid states its regions after the rebuild.
+- **Known limit.** Ground below an open terrain sheet is part of region 0, so it reads `Empty`. The world box (§6) makes it a region of its own.
 - **In a document** (`dcc/complex_occupancy.h`; plan
-  [2026-12-20-occupancy-command](../../plans/2026-12-20-occupancy-command.md)), the command
+  2026-12-20-occupancy-command), the command
   `ubertopo.complex.setOccupancy` marks the space on one side of a face, as one undo step.
   A face's read-only `occupancyFront` and `occupancyBack` read it. Both are `UNKNOWN` while
   regions are dirty, for the outside too.
 - **By a point** (`dcc/complex_occupancy_at.h`; plan
-  [2026-12-20-occupancy-at-point](../../plans/2026-12-20-occupancy-at-point.md)),
+  2026-12-20-occupancy-at-point),
   `ubertopo.complex.setOccupancyAt` marks the space holding a world point, through an object
   showing the complex. It refuses the outside, a point on or within a rounding distance of a face
   (`FaceQuery::any_within`), and one that several spaces claim. It returns a face of the space and
   its side. Where solids cross and a shell is nested wrongly it trusts the regions.
+- **Refusals come before the first commit.** A commit drops the journal's redo history, so a
+  command that rebuilt regions and then refused would lose the redo of an earlier undo. Dirty
+  regions are therefore read on a scratch copy first (both commands).
+- **Crossing solids are accepted, not checked** (owner, 2026-12-20). Solids that cross in one
+  complex make it invalid (`FaceIntersection`). A point cannot see nesting that is wrong: a room
+  crossing an L-shaped solid can become a hole in the L, and a point in both is marked as the room.
+  Rejected: a face-intersection check around the point (costlier, and it still misses the nesting).
+- **Nearness:** a point is refused when it lies within `eps` of a face's triangulation,
+  eps = 2^-40 * max(1, |w|_inf, |y|_inf) * max(1, |A^-1|_inf), with w the world point, y the local
+  point, A^-1 the 3x3 part of the inverse (inf-norm = largest row sum). It covers the rounding of the
+  script's point and of the world-to-local transform; the margin measured against an exact solve was
+  at least 700. Tested by `FaceQuery::any_within`.
+- **Objects:** `side` is relative to the complex's normal, so under a mirroring object matrix the
+  world front is the back. An object not made by `ubertopo.complex.newObject` needs its frame origin
+  in its matrix set by the host (`complex_object.h`).
 - **A rebuild keeps a value only if every older face side of the region agrees on it.** New
   faces don't vote, and a side that was outside votes `Unknown`. So a cut or extended solid
   stays `Solid`, and a solid merged with a room becomes `Unknown`.
@@ -294,7 +312,7 @@ records ([04 §6](04-identity-versions-journal.md#6-journal)).
 | `transfer_ids` (journal only) | — | Records persistent-ID lineage ([04](04-identity-versions-journal.md)) |
 
 **As realised in P3a** ([07 §14](07-topology-api.md#14-editing-topoedit-p3a), plan
-[P3](../../plans/2026-11-18-p3-editing.md)):
+P3):
 - **Region primitives dropped.** `set_region`, `make_region` and `kill_region` are
   gone: regions stay derived (§6), and side hints (`set_side_hint`) name them.
 - **Different arguments.** `split_edge` takes an exact point rather than a parameter,
