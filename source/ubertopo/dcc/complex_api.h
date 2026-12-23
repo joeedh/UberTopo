@@ -3,10 +3,14 @@
 /** \file
  * The datapath of a held complex (plan 2026-11-30-datapath-undo §3.3.1-§3.3.4).
  *
- * - Structs: `ubertopo.Complex` (the block's data struct) with `faces` and
- *   `verts` collections keyed by persistent ID; `ubertopo.Face` exposes the
- *   custom float column `weight` and, read-only, what is on each side
- *   (`occupancyFront`, `occupancyBack`); `ubertopo.Vertex` exposes `co`.
+ * - Structs: `ubertopo.Complex` (the block's data struct) with `faces`,
+ *   `verts` and `edges` collections keyed by persistent ID (complex_items.h);
+ *   `ubertopo.Face` exposes the custom float column `weight` and, read-only,
+ *   what is on each side (`occupancyFront`, `occupancyBack`); `ubertopo.Vertex`
+ *   exposes `co`. The read-only members for reading a few elements live (keys,
+ *   a face's loops, an edge's faces, `origin`, `version`) are in
+ *   complex_members.h; `topology`, the topology as copied columns for walks,
+ *   is in complex_views.h.
  * - Keys are exactly 32 lowercase hex digits (the ID's hi then lo word). A
  *   collection item is addressed by ID, never by row, so a path keeps naming
  *   its element after rows are freed and reused, and after undo and redo.
@@ -24,6 +28,8 @@
 
 #include "ubertopo/dcc/complex_drag.h"
 #include "ubertopo/dcc/complex_layouts.h"
+#include "ubertopo/dcc/complex_members.h"
+#include "ubertopo/dcc/complex_views.h"
 #include "ubertopo/dcc/complex_object.h"
 #include "ubertopo/dcc/complex_occupancy.h"
 #include "ubertopo/dcc/complex_occupancy_at.h"
@@ -60,30 +66,6 @@ namespace datapath_detail {
 /** Calls of the setters, for tests: undo and redo must not call them. */
 inline uint64_t setter_calls = 0;
 
-template <geom::CoordType C> const ComplexBlock<C> &block_of(const coredcc::PointerRef &self)
-{
-  return *static_cast<const ComplexBlock<C> *>(self.data);
-}
-template <geom::CoordType C> const ElementItem<C> &item_of(const coredcc::PointerRef &self)
-{
-  return *static_cast<const ElementItem<C> *>(self.data);
-}
-
-/** The row holding the item's ID, or why there is none. */
-template <geom::CoordType C> coredcc::Result<uint32_t> row_of(const ElementItem<C> &it)
-{
-  const topo::IdLookup l = it.block->editor().find_id(it.g, it.id);
-  if (l.count == 1) {
-    return l.row;
-  }
-  if (l.count == 0) {
-    return coredcc::Status::error(coredcc::StatusCode::NotFound,
-                                  ("ubertopo.Complex: no element with ID " + id_key(it.id)).c_str());
-  }
-  return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition,
-                                ("ubertopo.Complex: ambiguous persistent ID " + id_key(it.id)).c_str());
-}
-
 /** The open write scope's editor, or the refusal (§3.3.2). */
 template <geom::CoordType C> coredcc::Result<topo::Editor<C> *> scope_editor(const ComplexBlock<C> &b)
 {
@@ -101,85 +83,6 @@ template <geom::CoordType C> coredcc::Status write_status(const ComplexBlock<C> 
     return coredcc::Status();
   }
   return edit_status(b.journal_cell().session->who(), c, b.editor().report());
-}
-
-template <geom::CoordType C> uint32_t live_in(const topo::Complex<C> &k, topo::Grp g)
-{
-  return g == topo::Grp::Faces ? k.faces.live_count() : k.verts.live_count();
-}
-
-/** The @p index-th live row of group @p g, or ~0u. */
-template <geom::CoordType C> uint32_t nth_live(const topo::Complex<C> &k, topo::Grp g, int64_t index)
-{
-  uint32_t found = ~0u;
-  int64_t n = 0;
-  auto visit = [&](uint32_t r) {
-    if (n++ == index) {
-      found = r;
-    }
-  };
-  if (g == topo::Grp::Faces) {
-    k.faces.for_each_live(visit);
-  }
-  else {
-    k.verts.for_each_live(visit);
-  }
-  return found;
-}
-
-template <geom::CoordType C> ident::PersistentId id_at(const topo::Complex<C> &k, topo::Grp g, uint32_t row)
-{
-  return g == topo::Grp::Faces ? k.faces.template get<".id">()[row] : k.verts.template get<".id">()[row];
-}
-
-/** A collection of the elements of group @p g, keyed by persistent ID. */
-template <geom::CoordType C> coredcc::CollectionAccessor collection(topo::Grp g, const char *item_struct)
-{
-  coredcc::CollectionAccessor a;
-  a.itemStruct = coredcc::StructId::of(item_struct);
-  a.length = [g](const coredcc::PointerRef &self, coredcc::Context &) {
-    return int64_t(live_in(block_of<C>(self).complex(), g));
-  };
-  a.at = [g, item_struct](const coredcc::PointerRef &self, coredcc::Context &, int64_t index) {
-    const ComplexBlock<C> &b = block_of<C>(self);
-    const uint32_t row = nth_live(b.complex(), g, index);
-    if (row == ~0u) {
-      return coredcc::PointerRef();
-    }
-    return coredcc::PointerRef{b.item(g, id_at(b.complex(), g, row)), coredcc::StructId::of(item_struct), {}};
-  };
-  /* find, not lookup, so a key can fail with its own Status: a badly spelled
-   * key is InvalidArgument, a duplicated ID is ambiguous, and only an ID no
-   * live element holds is NotFound (an ok null) */
-  a.find = [g, item_struct](const coredcc::PointerRef &self,
-                            coredcc::Context &,
-                            const coredcc::KeySegment &key) -> coredcc::Result<coredcc::PointerRef> {
-    ident::PersistentId id;
-    if (key.kind != coredcc::KeySegment::Kind::StringKey || !parse_id_key(key.text.c_str(), &id)) {
-      return coredcc::Status::error(coredcc::StatusCode::InvalidArgument,
-                                    "a complex element's key is its persistent ID as exactly 32 lowercase hex digits");
-    }
-    const ComplexBlock<C> &b = block_of<C>(self);
-    const uint32_t n = b.editor().find_id(g, id).count;
-    if (n == 0) {
-      return coredcc::PointerRef();
-    }
-    if (n > 1) {
-      return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition,
-                                    ("ambiguous persistent ID " + id_key(id) + ": " + std::to_string(n) +
-                                     " live elements hold it")
-                                        .c_str());
-    }
-    return coredcc::PointerRef{b.item(g, id), coredcc::StructId::of(item_struct), {}};
-  };
-  a.keyOf = [](const coredcc::PointerRef &, coredcc::Context &, const coredcc::PointerRef &item) {
-    const ElementItem<C> &it = item_of<C>(item);
-    if (it.id == ident::kNoId) {
-      return coredcc::KeySegment::member(""); /* no key: canonicalising fails */
-    }
-    return coredcc::KeySegment::stringKey(id_key(it.id));
-  };
-  return a;
 }
 
 } // namespace datapath_detail
@@ -388,6 +291,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
                                               std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(&f), sizeof(f))));
     };
     face.add(coredcc::PropertyDef::floatProp("weight"), std::move(a));
+    add_face_members<C>(face);
     /* no setter: a write would mark a whole region through one of its faces;
      * ubertopo.complex.setOccupancy says that */
     for (const uint32_t side : {0u, 1u}) {
@@ -435,7 +339,9 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
       return dd::write_status(*it.block, (*ed)->set_position(topo::VertRef(*row), p));
     };
     vert.add(coredcc::PropertyDef::vecProp("co", 3), std::move(a));
+    add_vert_members<C>(vert);
   }
+  coredcc::ApiStruct edge = edge_struct<C>();
   coredcc::ApiStruct cx(kComplexStruct);
   /* so core.object.new takes a complex as an object's data */
   cx.parent(coredcc::StructId::of(coredcc::kObjectDataStruct));
@@ -443,9 +349,15 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
                    dd::collection<C>(topo::Grp::Faces, kFaceStruct));
   cx.addCollection(coredcc::PropertyDef::collectionProp("verts", coredcc::StructId::of(kVertexStruct)),
                    dd::collection<C>(topo::Grp::Verts, kVertexStruct));
+  cx.addCollection(coredcc::PropertyDef::collectionProp("edges", coredcc::StructId::of(kEdgeStruct)),
+                   dd::collection<C>(topo::Grp::Edges, kEdgeStruct));
+  add_complex_members<C>(cx);
+  add_topology_pointer(cx);
 
   CDCC_TRY(dd::add_struct(reg, std::move(face)));
   CDCC_TRY(dd::add_struct(reg, std::move(vert)));
+  CDCC_TRY(dd::add_struct(reg, std::move(edge)));
+  CDCC_TRY(dd::add_struct(reg, topology_struct()));
   CDCC_TRY(dd::add_struct(reg, std::move(cx)));
   CDCC_TRY(coredcc::addNativeCommand<ComplexSet>(
                rt, coredcc::CommandDef(kComplexSetCommand).uiName("Set Complex Property").flags(coredcc::CommandFlags::Private))
