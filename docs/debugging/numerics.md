@@ -1,0 +1,242 @@
+# Debugging: Numerics, curves and surfaces
+
+Part of [the debugging guide](../debugging.md): predicates, determinism, certified bounds, root finding, pcurves.
+
+## Predicate oracle mismatches only on subnormal inputs
+- **Symptom:** rare `incircle` failures in `test_predicates` near-filter cases; every
+  failing case contained a subnormal coordinate (`0x0.000...p-1022`).
+- **Cause:** the generator perturbed a coordinate that was exactly 0 by "k ulps",
+  producing subnormals. These lie outside the documented exact domain (0 or |x| in
+  [2⁻¹⁵⁰, 2²⁰⁰]), where products underflow.
+- **Fix / technique:** generators never perturb zero coordinates. Debug builds of the
+  predicates abort on out-of-domain inputs; run the predicate tests in Debug once when
+  changing generators.
+
+## Attribute model suite diverges only in Release: NaN payloads
+- **Symptom:** `test_attr_model` passed in Debug, under all sanitizers, and with gcc,
+  but failed in clang Release. The only differing values were NaNs with different
+  payloads (e.g. `0x7fc0000e` vs `0x7fc00001`).
+- **Cause:** when arithmetic combines NaNs, IEEE 754 leaves the result's payload
+  unspecified. On x86 the first operand's payload propagates, and an optimiser may
+  legally swap the operands of commutative operations. The payload produced by
+  Interpolate, WeightedMean or Sum therefore depends on the compiler and optimisation
+  level.
+- **Fix / technique:** arithmetic mix kernels canonicalise NaN results to the default
+  quiet NaN (`0x7fc00000` / `0x7ff8000000000000`). Copy policies still preserve
+  payloads. Any deterministic floating-point output must canonicalise NaNs produced by
+  arithmetic. The model suite now prints the first differing index and the raw bytes
+  on a content mismatch, which made this a one-run diagnosis.
+
+## A curve's pieces bisect forever ("too many pieces")
+- **Symptom:** `Cesaro2::make` refused simple curves (a 60 m cubic spiral, a 10 km chain) with "too many pieces", after bisecting to the depth limit.
+- **Cause:** pieces were accepted only when their whole certified error was at most `kPieceTol·h`. Some terms are proportional to h, chiefly the heading uncertainty at the piece midpoint (δθ·h), so bisection cannot make them smaller relative to h. Once δθ is about 1e-14 rad, which a heading of 2.5 rad reaches through rounding alone, no piece can pass.
+- **Fix / technique:** split an error budget into the terms bisection reduces faster than h (Taylor tail, coefficient uncertainty, recurrence rounding) and the terms proportional to h. Accept a piece on the first group, and keep both groups in the certified bound.
+
+## A carrier fails `CurveEndpoint` at the end the test didn't build
+- **Symptom:** a clothoid wire built as `make_vertex(a)`, `make_vertex(b)` at c(L),
+  `make_edge(a, b)`, `set_edge_curve(e, ref, 0, L)` fails `CurveEndpoint` for some seeds,
+  although b lies exactly on c(L).
+- **Cause:** `make_edge` stores the ends in its own order, so `edge_verts(e)[0]` is not
+  always `a`. The range (t0, t1) refers to `vs[0]` and `vs[1]`.
+- **Fix / technique:** read `k.edge_verts(e)` and pass (L, 0) when `vs[0] != a`. To
+  diagnose, print the carrier at both range ends next to both stored vertices: the end
+  that matches exactly is not the failing one.
+
+## Root clusters just inside a segment end make sliver pieces
+- **Symptom:** the approximation of a curve gave pieces a few ulps long next to a
+  segment join.
+- **Cause:** the root partition cut at every root of the derivative polynomials,
+  including clusters of roots within rounding of the segment end, where nothing
+  changes.
+- **Fix / technique:** cut only at the curve's breaks (continuity < `kSmooth`).
+  Features (C∞ special parameters) are places, not cuts (plan P4a §11, W3).
+
+## A certified bound that is secretly NaN
+- **Symptom:** `test_piece_terms` (the white-box test of `cesaro2`'s error terms)
+  found `tail` and `local_err` NaN on long pieces: `slow_spiral`'s 5 km piece, and a
+  1.5 km clothoid. The oracle test had passed on the same fixtures for weeks.
+- **Cause:**
+  - The majorant series multiplied a coefficient c_k (underflowing to 0) by rr^k
+    (overflowing to ∞), and 0·∞ = NaN.
+  - The NaN then hid twice:
+    1. `std::max(max_piece, p.err)` keeps the left operand when the right is NaN, so
+       the curve's `eval_error` came out finite;
+    2. `err > bound` is false when the bound is NaN.
+- **Fix / technique:**
+  - Carry such series scaled (`c_k rr^k`, bounded by e^bend).
+  - Refuse non-finite bounds where they are assembled.
+  - In tests, check `std::isfinite` before any comparison with a bound. Every
+    comparison against NaN passes vacuously.
+
+## A vertex on a break fails `PcurveVertex` although S matches it bit for bit
+- **Symptom:** in the road-on-terrain case, road faces failed `PcurveVertex` at
+  vertices on a profile or width break (s = 200, 350, 820 m). S at the pcurve's
+  end, the carrier and the vertex agreed to the last bit.
+- **Cause:** two faults combined.
+  - `Fn1D::range(s, s)` at a break returned the empty range [inf, -inf]. A
+    padding of a few ulps around the break rounded back to the break itself, and
+    the pieces at `Side::Above` and `Side::Below` came out in the wrong order.
+  - `road3`'s `deriv_bound_piece` built from that empty range came out +inf or
+    NaN, and the validator's tolerance multiplied it by the pcurve's error. When
+    that error is 0 (a constant border), inf * 0 is NaN, and a NaN tolerance
+    fails every comparison.
+- **Fix / technique:**
+  - A point range at a break now covers both one-sided pieces.
+  - The validator's bound-times-error terms skip a zero weight (`weighted`).
+  - To find it, print the distance and each input of the tolerance at one
+    failing vertex. Matching values with a failing check point at the
+    tolerance.
+  - Test fixtures whose stations avoid every break never reach this.
+
+## A certified approximation misses by the size of a derivative jump
+
+- **Symptom:** `approximate` on a `drape3` succeeded at tolerance 10⁻⁶, but the spline
+  was off by up to 2·10⁻³ at some parameters. Every one of the curve's own bounds
+  (`eval_error`, `deriv_eval_error`, `deriv_bound`) held against the oracle.
+- **Cause:** the crossing a drape reports is the largest double at or below the true one,
+  so at that parameter the exact point still lies in the cell before the crossing. `eval`
+  with `Side::Above` returned that cell's derivatives. The Hermite fit on the piece
+  starting there then took its end data from the wrong cell, giving an error of about the
+  second-derivative jump times h².
+- **Fix / technique:** at a reported special parameter, `Side` must pick the piece that
+  the range on that side uses, even when the exact break lies just past the reported
+  value. Bound the small difference this makes in `eval_error`, as `drape.h` does. To
+  find this class of bug, check an approximation against an oracle, not only the curve's
+  bounds: each bound can hold on its own while the pieces' end data disagree.
+
+## An edge on a domain's boundary is reported outside it
+
+- **Symptom:** the first heightfield sheet reported `PcurveRange` on every coedge of
+  its boundary blocks. Those edges are `drape3` segments lying exactly on the grid's
+  boundary lines.
+- **Cause:** `curves::bounds(c, t0, t1)` pads its box in every coordinate by the curve's
+  second-derivative bound, which is a norm. A drape along x = 0 has a constant x, but
+  its z'' is large, so its certified x range reached about 0.1 m below 0.
+- **Fix / technique:** don't test a certified box against a closed domain whose boundary
+  the curve may lie on. The validator checks the vertices exactly against the grid, and
+  checks an implicit pcurve's box against the domain plus the surface's `margin()`,
+  where `eval` and the bounds still hold (one cell for a heightfield).
+
+## A certified bound is far looser than the quantity it bounds
+
+- **Symptom:** `face_surface_gap` on the terrain sheet came out at 30 m for 5 m
+  triangles, while the vertical gap seen at random points was under 0.1 m. Every bound
+  held; it was just useless.
+- **Cause:** three separate losses multiplied.
+  - `partial_bounds` summed the absolute values of each cell's power-basis coefficients.
+    Catmull–Rom coefficients are large and cancel, so the sum ran about 40 times the
+    true second derivative.
+  - Boxes lying exactly on the grid's outer lines took the margin path, because the
+    cell test padded q by 2⁻⁴⁰ and so placed the box's end just outside its cell.
+  - The Taylor term used ½·M·ℓ², with M = |H_uu| + 2|H_uv| + |H_vv|.
+- **Fix / technique:**
+  - Bound each cell by the largest Bernstein coefficient of the derivative, wherever
+    the box stays within the cell's lines. Those weights are exact small dyadics.
+  - Decide "within the cell's lines" exactly (`detail::side_of_line`), not with a
+    padded quotient.
+  - Use the identity Σwᵢ|cᵢ − p|² = R² − |p − o|², so the Taylor term is at most
+    ½·M·ℓ²/3, with M = max(|H_uu|, |H_vv|) + |H_uv|.
+  - Together these brought the bound to 0.39 m, five times the gap seen.
+  - To find this class of problem, print each term of a bound on the worst case. A
+    test that only checks that a bound holds will never flag one that is too loose.
+
+## A root finder reports every simple root as a grazing contact
+
+- **Symptom:** `daylight_root` returned `Tangent` on planar terrain, where every root is
+  simple and |f′| is about 0.43.
+- **Cause:** root isolation excludes an interval when |f(a)| + |f(b)| > L·(b − a), with L
+  a Lipschitz bound. For an interval that ends just before a simple root, the sum is
+  about |f′|·(b − a), and L is only a little larger than |f′|. So no interval next to the
+  root can be excluded, and bisection reaches a leaf with no sign change. The first
+  version reported that leaf as a tangent.
+- **Fix / technique:** an unresolved leaf counts as a grazing contact only if no
+  bracketed root follows within a few leaf widths. Leaves next to a simple root lie
+  within about (L/|f′|)·leaf of it. Keep the `|f′| ≥ min_slope_gap` test at the root for
+  near-tangents that do change sign.
+
+## A pinned end makes the fit fail however finely it is refined
+
+- **Symptom:** `build_daylight` at tol 2⁻¹⁴ could not certify the edge ending at a
+  cut/fill switch. Each round halved every fit piece under that edge, and after 8 rounds
+  the ground side still returned +inf.
+- **Cause:** to make d exactly 0 at the switch, the last Hermite piece was made to end
+  at 0 at s* − λ, and a power-of-two piece of length λ followed. With λ ≈ 2⁻¹⁰ m, the
+  true d at s* − λ is |d′|·λ ≈ 10⁻⁴, so the fit was off by more than tol there. No amount
+  of halving moves that point.
+- **Fix / technique:**
+  - Take λ a few ulps of the station (2⁻⁴⁸ of its magnitude), with s* − λ checked to be
+    exact. The error |d′|·λ is then negligible.
+  - That fix in turn caused `SkeletonDegenerate`; see "A kink a few ulps long" below.
+    The micro-piece is now only a fallback.
+  - When refinement doesn't converge, print each round's failing edges and their
+    bounds. A failure that never moves comes from a construction step, not from the
+    fit's resolution.
+
+## An edge never certifies, but only next to a surface break
+
+- **Symptom:** `build_daylight` gave up after 8 rounds on one edge, whose ends were at
+  the road's breaks. The certifier's subrange cap was hit on subranges a few ulps
+  wide at the break, with `Mss` = +inf.
+- **Cause:** `deviation_bound` cuts the edge at the surface's breaks in u, so no
+  subrange should straddle one. But `PcurveGeom::components` padded the pcurve's box by
+  the pcurve's error in both u and v. For a graph2, u is λ exactly. The padded box
+  reached across the slope3's reference break, where `deriv_bound` is +inf. Halving
+  can't help, because the padding doesn't shrink with the subrange.
+- **Fix / technique:**
+  - Don't pad a coordinate that is exact. For a graph2, pad only v.
+  - When a certifier fails, print the box and every derivative bound of the subrange
+    it gave up on. An infinite bound at a cut point means the box reaches past the cut.
+
+## A kink a few ulps long makes a face degenerate
+
+- **Symptom:** `place_daylit` failed with `SkeletonDegenerate` on the slope faces next
+  to each cut/fill switch.
+- **Cause:** to end exactly at 0 at the switch, the fit's last piece ended a few ulps
+  early, and a short linear piece followed. The daylight edge then had a curvature
+  break a few ulps from its end. The face skeleton puts a point at every break, so it
+  had a segment of near-zero length.
+- **Fix / technique:**
+  - Get the exact 0 without a break. Make the last interval a power of two long. Then
+    move the piece's c1 by a few ulps until the Horner value at the end is exactly 0
+    (`zero_end` in `curves/daylight.cc`).
+  - An exactness trick that adds a break moves the problem to whatever samples breaks.
+    Count how often a fallback is used (`DaylightWork::end_pieces`), and assert that it
+    isn't.
+
+## A heightfield face's gap bound is metres, not centimetres
+
+- **Symptom:** in the daylit-road test, `face_surface_gap` was about 14 m on some
+  terrain blocks and 0.4 m on others. The test skipped every oblique segment, because
+  each one came within twice the largest bound of the terrain.
+- **Cause:** interior samples went only to faces projected along z. A block whose four
+  corners are coplanar is planar and has no projection axis. Its T(f) is built along z
+  anyway (`planar_tess_axis`), but with no interior points, so the gap bound covered
+  the whole 50 m block.
+- **Fix / technique:**
+  - Decide "T(f) is along z" the way the tessellator does: the projection axis, or
+    `planar_tess_axis` for a planar face. Use it in `Skeleton::face_points` and in the
+    editor's dirtying.
+  - Print the gap bound per face, not just the maximum. Outliers point to a class of
+    face that took a different path.
+
+## A pcurve fails at every vertex of one side
+
+- **Symptom:** `place_daylit` failed with about a hundred `PcurveVertex` issues, on
+  coedges of the cross edges on one side of the road only.
+- **Cause:** `build_daylight` interns each cross pcurve as a segment2 from the hinge
+  to the daylight. On the side where the cross edge was made from the daylight vertex to
+  the hinge, the pcurve ran backwards along it.
+- **Fix / technique:** reverse the segment2 when the edge's first vertex isn't the
+  hinge. A pcurve failure on only one side of a symmetric construction is usually a
+  direction mismatch.
+
+## Adaptive predicate tests never reach stages B to D
+
+- **Symptom:** the litestl predicate stage counters (`LITESTL_PRED_STATS`) show stage A for nearly every
+  case. Stages B, C and D stay near zero, so the exact code is untested.
+- **Cause:** uniform random inputs are far from degenerate. The static filter decides almost all of them.
+- **Fix / technique:** add generators that make exact degeneracies with inexact differences, then
+  check the counters: power-of-two multiples of base vectors (exact zeros for all four predicates),
+  lattice configurations with 1 to 4096 ulp perturbations (reaches B), and rational parametrisations
+  of co-circular and co-spherical sets. Require at least 10^4 hits per stage of each predicate.
+  See [numerics-foundations.md](../design/numerics-foundations.md#test-design).

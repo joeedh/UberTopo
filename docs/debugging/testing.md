@@ -1,0 +1,201 @@
+# Debugging: Tests and mutation checks
+
+Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mutants that survive, benches.
+
+## litestl leak report lists objects at `test_end()`
+- **Symptom:** a new attribute test printed "Vector data", "RcBuffer" and
+  "attr::Column" blocks and exited 1, although nothing actually leaked.
+- **Cause:** `test_end()` runs the litestl leak tracker. Objects declared in `main()`
+  are still alive at that point.
+- **Fix / technique:** put test bodies in functions or blocks, so every object is
+  destroyed before `test_end()`. Threaded tests also compare `alloc::getMemorySize()`
+  with a baseline, because the per-thread tracker lists can't see worker-thread
+  allocations.
+
+## Sanitizer configurations fail only when mutation checks run at the same time
+- **Symptom:** in a matrix run, gcc-ubsan segfaulted and gcc-tsan failed in `test_edit_primitives`. The release and ASan configurations had passed, and rerunning the two configurations alone passed.
+- **Cause:** the mutation script edits the shared source files in place while it builds in `ut-clang-rel`. The sanitizer configurations, compiling in parallel, built the mutated sources.
+- **Fix / technique:** never run mutation checks while any matrix configuration is still building. Run them before or after the matrix, or in a separate worktree.
+
+## A mutation "survives" because the test binary was never rebuilt
+- **Symptom:** a planted bug in the grid's rollback path left `test_edit_random` passing, so the new grid check looked useless.
+- **Cause:** an earlier edit had broken the test file. A heredoc turned a `\n` escape into a real line break, so the file no longer compiled. The command sent ninja's output to `/dev/null` and then ran the test anyway, which executed the previous binary: no grid check and no mutant.
+- **Fix / technique:** make every build-then-run command stop when the build fails. For example, `(ninja t > /tmp/b.log 2>&1 || { echo BUILD FAILED; exit 1; }) && ./t`. Treat a mutation that survives as a reason to check the build first, before concluding anything about the test.
+
+## A mutant that removes a bounds check survives on another refusal's code
+- **Symptom:** the mutant that dropped `set_face_surface`'s "not a coedge of the
+  face" check survived. The test expected `BadArgument` for a foreign coedge and
+  still got it.
+- **Cause:** without the check, the search index equals the coedge count, so
+  `listed[j]` reads one past the end of a `util::Vector` (inside its inline
+  buffer, so nothing crashes in release). The stale byte there was nonzero, and the
+  call failed as "a coedge is listed twice", which is also `BadArgument`.
+- **Fix / technique:** when several refusals share an `EditCode`, check the
+  report's detail text too (`detail_has` in `test_edit_surfaces`). To see why a
+  mutant survives, apply it by hand and print `ed.report().detail` after the call.
+
+## A test takes minutes under MSVC's ASan but seconds in Release
+- **Symptom:** `test_geom_cdt` took 808 s in `msvc-asan`, against 113 s in
+  gcc-asan and 9 s in Release. Every other test took under 50 s.
+- **Cause:** its exact oracle (`tests/support/bigint_oracle.h`) copied
+  `std::vector` limbs on every determinant expansion. Heap churn is what MSVC's
+  ASan allocator handles worst. litestl had already fixed its own copy of the
+  oracle (`9a2cd92`), but UberTopo's hand-kept copy was older.
+- **Fix / technique:** sync the copy from litestl. To find the slow test, sort
+  ctest's per-test times from the log, then compare the same test across the
+  configurations.
+
+## A mutant killed on Linux survives on Windows: `long double` oracles
+- **Symptom:** setting `segment2`'s `eval_error` to 0 was killed by
+  `test_curves_pcurve` under gcc, but survived the native clang-cl mutation run.
+- **Cause:** the test recomputed the point in `long double` and measured the
+  error against that. Under MSVC's ABI, which clang-cl follows, `long double` is
+  `double`. The "oracle" then rounds exactly like the evaluator, measures an
+  error of 0, and a zero bound passes.
+- **Fix / technique:**
+  - For a short expression, compute the exact residual with error-free
+    transformations: `std::fma(a, b, -p)` is the product's rounding error, and
+    TwoSum gives a sum's. `test_curves_pcurve`'s `segment2` check does this.
+  - For anything longer, use the quad or BigInt oracles.
+  - Other tests that use `long double` (`using LD`) only test their bounds on
+    Linux. A mutant they alone kill must be confirmed there (CI), not by the
+    native run.
+
+## A test of the editor index across a barrier passes whatever the code does
+
+- **Symptom:** a test writes a column directly (to make a state the editor can't), then
+  runs `rebuild_regions()` and checks `index_consistent()`. It passes even with the
+  index's refresh deleted.
+- **Cause:** the direct write bumps `version()`. The barrier's `begin_internal` sees that
+  the index stamp is stale and invalidates the index, so it is rebuilt from scratch and
+  the refresh never runs. A new `Editor` starts in the same state.
+- **Fix:** after the write, run an editor primitive that flushes the index (for example
+  `make_vertex`, whose ID check does), then the barrier. `test_edit_region_hints`
+  (`test_face_container_hint`) does this.
+
+## Every mutant is killed, all at once
+
+- **Cause:** the test fails without any mutant too, so each one counts as killed.
+- **Technique:** run the test on unchanged sources right before the mutants, and don't believe a
+  perfect score after an edit of the test until that run is green.
+
+## Test edits that the editor refuses without saying so
+
+- **Symptom:** in `test_bvh_update`, scrambling faces left the tree's quality exactly
+  unchanged, and no face changed.
+- **Cause:** `Editor::set_position` refuses a move that makes a face non-planar
+  (`NonPlanarFace`), even with `ValidateMode::None`, and the test discarded the code. Every
+  vertex of a city building is on walls that it would bend.
+- **Fix / technique:** move the corners of loose triangles, which stay planar, and check
+  edit codes (`EXPECT_EDIT`) wherever an edit is meant to happen. When a random test's
+  coverage counters stay at zero, print the edit codes first.
+
+## test_edit_bvh fails "rounds > 0" on a loaded machine
+
+- **Symptom:** `test_edit_bvh` fails at `tbad == 0 && rounds > 0 && ...` in `test_copies`,
+  printing "copies: 0 rounds on another thread". It passes when run again.
+- **Cause:** the check needs the query thread to finish at least one round while the main
+  thread makes 60 edits. When every core is busy (a parallel build, say), the thread may
+  not be scheduled in time. On an idle machine it gets 170 to 450 rounds.
+- **Technique:** rerun the test alone on an idle machine before suspecting the BVH or the
+  editor. Seen 2026-11-29 while a Debug build ran alongside the tests.
+- **Fixed (P4c, merged after this entry was written):** the test now waits for the
+  worker's first round before stopping it. See the next entry.
+
+## A test that needs another thread to have run fails only under load
+
+- **Symptom:** `test_edit_bvh` failed at its "queried on another thread" check under
+  `ctest -j8` while another preset was building, and passed when run alone.
+- **Cause:** the check asserted `rounds > 0`, the number of query rounds a worker thread
+  completed while the main thread made 60 edits. On a loaded machine the edits finished
+  before the worker was scheduled, so `stop` was set before its first round.
+- **Fix / technique:** don't assert that a concurrent thread made progress within a
+  fixed amount of work on another thread. Wait for the progress the check needs (here,
+  one round) before stopping it.
+- `test_bvh_update`'s "copies on another thread" check had the same pattern and
+  failed the same way under `ctest -j8` (P4c W6); it waits for one round too.
+
+## A query bench reports no hits in a few nanoseconds
+
+- **Symptom:** `bench_daylight` timed 10⁴ vertical rays at 0.01 µs each, with 0 hits.
+  The same rays in `test_daylit_road` each hit one face.
+- **Cause:** the bench queried before `rebuild_regions`. On dirty regions,
+  `FaceQuery::ordered_hits` returns at once with a status other than `Ok`, and no hits.
+  The bench ignored the status.
+- **Fix / technique:** rebuild regions before querying. A query bench should count the
+  statuses that aren't `Ok` and print them next to the time. A time that looks too good
+  usually means the work wasn't done.
+
+## A mutant survives because the check and the code share a rule
+
+- **Symptom:** the mutation run's *`set_face_surface` not re-sorting* survived, even on
+  a wall-on-terrain model built so that the surface changes the face's T(f) at an edge
+  of radial degree 3.
+- **Cause:** the radial sort used the planar half-plane rule for every face without a
+  projection axis. A planar heightfield face has interior points, so its T(f) leaves its
+  plane, but it was still sorted by the plane. The editor and the validator share
+  `radial_order` and its half-plane rule, so they agreed with each other. The sort
+  result never changed, so skipping the re-sort changed nothing either.
+- **Fix / technique:**
+  - Sort a planar face by its T(f) once that has interior points
+    (`half_planes_from_tess` in `topo/radial.h`).
+  - When a check and the code it checks share a helper, a test must also assert the
+    geometric fact independently. Here that is "the radial order changed".
+
+## Death tests and compile-fail tests on Windows (clang-cl)
+
+- **Symptom:** a death test hangs on an "abort() has been called" dialog; litestl's
+  `compile_fail` tests never run in the clang-cl builds.
+- **Cause:** the debug CRT shows a dialog on `abort()`; litestl's `compile_fail` macro is
+  skipped when the compiler frontend is MSVC-like, which clang-cl is.
+- **Fix / technique:** `litestl/tests/death_test.h` runs each case in a child of the test
+  binary (`--death=<name>`) and turns off the abort dialog and crash reporting there
+  (`_set_abort_behavior`, `_CrtSetReportMode`). For compile-fail checks with the real flags,
+  UberTopo builds each snippet as an `EXCLUDE_FROM_ALL` object library and the test runs
+  `cmake --build --target` on it with `PASS_REGULAR_EXPRESSION`
+  (`tests/CMakeLists.txt`, `ut_compile_check`). Those tests are `RUN_SERIAL`, since two ninja
+  runs in one build tree at once can corrupt its logs. Check a compile-fail test's error
+  once by hand: a regex can also match an unrelated error.
+
+## test_daylit_road times out in Debug
+
+- **Symptom:** in the clang-cl Debug tree, `test_daylit_road` hits ctest's 1500 s timeout,
+  run alone or with `-j8`; the rest of the suite passes.
+- **Cause:** load, not a regression. Unloaded it takes about 1420 s in Debug, near the
+  limit, so other work on the machine pushes it over. On 2026-12-01 the Release binary took
+  461 s without that day's changes and 436 s and 420 s with them, against 237 s on a quieter
+  machine.
+- **Fix / technique:** before blaming a change, time the Release binary with and without it
+  back to back (`git stash push -u`, build the one target, time it, `git stash pop`, build,
+  time it). Compare the two runs with each other, never with an earlier day's numbers.
+- **Tracked down (2026-12-02, master `4cae17c`):** the test is big, not broken.
+  - Unloaded, the Debug binary passes in 1346 s. The test's own `seconds:` line, Debug /
+    Release, for f64: terrain 70.9 / 13.3, validate 37.4 / 7.7, place 101.8 / 27.3, validate
+    74.6 / 14.4, regions 9.4 / 2.8, queries 83.6 / 14.0, edits 194.1 / 43.2, io 20.7 / 3.8.
+    Lattice is the same within 2%. Every phase is 3.5-6x slower in Debug: no phase has a
+    Debug-only cost (the D8 write guard included). It builds, places, validates, queries and
+    edits the road once per coordinate type, then rebuilds it at one band.
+  - UBSan and ASan (`gcc-ubsan`, `gcc-asan` in WSL) ran it for 10 minutes each, through the
+    f64 build, placement, both validations and regions, with no report.
+  - → `TIMEOUT 3600` on this test (`tests/CMakeLists.txt`); ctest's `--timeout` and the
+    presets' 1800 s apply only to tests without the property.
+- **Run it under a sanitizer in WSL:** pipe stdout through `stdbuf -oL`, or nothing shows
+  until exit (a pipe is fully buffered). Under ASan add `verify_asan_link_order=0` to
+  `ASAN_OPTIONS`: stdbuf preloads a library, and ASan refuses to start when its runtime isn't
+  first.
+
+## A test fails right after a mutation run, with no change to its source
+
+- **Symptom:** after a mutation script finishes and restores the sources, the test binary fails once; rebuilt, it passes.
+- **Cause:** the script restores each source after its run but doesn't rebuild, so the binary on disk is the last mutant's.
+- **Fix / technique:** end a mutation script with a rebuild of the restored sources, or rebuild before trusting the next run. Seen in SP3 (2026-12-03), where the last mutant removed the plane slack.
+
+## A randomized test's coverage check fails after an unrelated operation is added
+
+- **Symptom:** `test_dcc_random` failed one coverage check ("fault_partial > 0") for seed 2 after
+  `setOccupancyAt` was added as one more kind of step. Every correctness check passed.
+- **Cause:** a new operation draws from the same random stream, so every later step of a seed
+  changes. A per-seed count of a rare event (0 to 5 partial faults in 10,000 steps) can then be 0.
+- **Fix / technique:** count rare events over all seeds, not per seed. When only a coverage check
+  fails after a change to the mix of steps, compare the counts printed for each seed before
+  suspecting the code.
