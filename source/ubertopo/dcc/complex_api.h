@@ -251,9 +251,15 @@ template <geom::CoordType C> coredcc::Status register_complex_capabilities(cored
   return coredcc::registerAdaptor<coredcc::RenderGeometry, ComplexBlock<C>>(rt, name, bind);
 }
 
-/** Registers the `ubertopo.Complex` block type with its datapath: the structs,
- * `ubertopo.complex.set`, `ubertopo.complex.drag`, `ubertopo.complex.setOccupancy`,
- * `ubertopo.complex.newObject` and the handler. */
+/** Registers the `ubertopo.Complex` block type with its datapath: the structs, the
+ * capabilities, the handler, and every `ubertopo.complex.*` command:
+ * - editing members and dragging: `set`, `drag`;
+ * - objects and new complexes: `newObject`, `create`, `make`, `box`, `prism`;
+ * - vertices and columns: `setPositions`, `listColumns`, `readColumn`, `setColumn`,
+ *   `addColumn`;
+ * - operators: `extrude`, `cutHole`;
+ * - occupancy: `setOccupancy`, `setOccupancyAt`;
+ * - UV layouts: `unwrap`, `listLayouts`, `renameLayout`, `deleteLayout`. */
 inline coredcc::Status register_complex(coredcc::Runtime &rt)
 {
   namespace dd = datapath_detail;
