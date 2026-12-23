@@ -8,6 +8,7 @@
  * register_complex doesn't call this, so no host sees the kind yet.
  */
 
+#include "ubertopo/dcc/proc/snapshot.h"
 #include "ubertopo/proc/op_table.h"
 
 #include "coredcc/base/runtime.h"
@@ -22,6 +23,12 @@ inline constexpr const char *kProcKind = "ubertopo.procedural";
  * `proc.num.add`, socket type `proc.body`. */
 inline constexpr const char *kProcPrefix = "proc.";
 
+/** The node type of a script. A graph whose only node is one is a script: its interface is the
+ * signature. The node has no sockets, and its one parameter is the text. */
+inline constexpr const char *kProcScript = "proc.script";
+inline constexpr const char *kProcScriptText = "text";
+inline constexpr uint32_t kProcScriptVersion = 1;
+
 /** What the link between a feedback read and its write carries: nothing. Only its socket type is
  * used, which keeps the `pair` sockets from linking to anything else. */
 struct FeedbackPair {
@@ -32,17 +39,21 @@ struct FeedbackPair {
 proc::string proc_socket_name(const proc::TypeDef &type);
 
 /**
- * Registers the kind and a node type for every op in @p table. Adds no node type if it fails.
+ * Registers the kind, a node type for every op in @p table, and that of scripts. Adds no node type if
+ * it fails.
  *
  * - An opaque or `Ref` type of the table needs its socket type first: coredcc makes payload socket
  *   types from C++ types only, so the caller calls `addPayloadType<T>()` with `PayloadTraits<T>`
  *   naming `proc.` + the type's name. FailedPrecondition otherwise.
+ * - A snapshot parameter becomes a pointer to a block, of the type that its kind in @p snapshots names.
+ *   The node keeps that block alive.
  * - Unsupported for an op with an enum input or output, since coredcc has no enum sockets, and for
- *   one with a snapshot parameter, which comes in stage 5 of the plan.
+ *   one with a snapshot parameter whose type has no kind.
  * - Calling it again with the same ops, or with more, is fine. AlreadyExists for an op that is
- *   registered with another version.
+ *   registered with another version, and for one that is named `script`.
  */
-coredcc::Status register_proc_graphs(coredcc::Runtime &rt, const proc::OpTable &table);
+coredcc::Status register_proc_graphs(coredcc::Runtime &rt, const proc::OpTable &table,
+                                     const ProcSnapshots &snapshots = ProcSnapshots());
 
 } // namespace ubertopo::dcc
 

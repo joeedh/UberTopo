@@ -316,18 +316,23 @@ void test_errors()
     UT_CHECK(!s.ramp.def->insertNode(n).ok());
     UT_CHECK(ok(s.ramp.def->restoreNode(n)));
   });
-  expect("a link from no such output", Code::BrokenLink, kNone, "ramp", 11, [](Doc &, const Sample &s) {
-    UT_CHECK(ok(s.ramp.def->unlink(link_into(s.ramp, 11, "a"))));
-    cd::LinkState l;
+  expect("a node of an older version", Code::OpVersion, kNone, "main", 50, [](Doc &, const Sample &s) {
+    cd::NodeState n = node_state(50, "proc.num.scale");
+    n.typeVersion = 1;
+    UT_CHECK(ok(s.root.def->insertNode(n)));
+  });
+  expect("a feedback read without a write", Code::Ir, proc::ErrorCode::FeedbackPair, "ramp", 10,
+         [](Doc &, const Sample &s) { UT_CHECK(ok(s.ramp.def->removeNode(cd::NodeId{12}))); });
+  expect("a cycle", Code::Ir, proc::ErrorCode::Cycle, "ramp", 11, [](Doc &, const Sample &s) {
+    UT_CHECK(ok(s.ramp.def->insertNode(node_state(50, "proc.num.add"))));
+    UT_CHECK(ok(s.ramp.def->link({cd::NodeId{50}, "sum"}, {cd::NodeId{11}, "b"}).status()));
+    cd::LinkState l; /* link() refuses it */
     l.id = cd::LinkId{s.ramp.def->newId()};
-    l.from = cd::NodeId{10};
-    l.fromKey = "gone";
-    l.to = cd::NodeId{11};
+    l.from = cd::NodeId{11};
+    l.fromKey = "sum";
+    l.to = cd::NodeId{50};
     l.toKey = "a";
     UT_CHECK(ok(s.ramp.def->insertLink(l)));
-  });
-  expect("an interface input removed", Code::BrokenLink, kNone, "ramp", 13, [](Doc &, const Sample &s) {
-    UT_CHECK(ok(s.ramp.def->removeInterface(8)));
   });
   expect("a link into a group", Code::InteriorLink, kNone, "main", 23, [](Doc &, const Sample &s) {
     UT_CHECK(ok(s.root.def->link({cd::NodeId{20}, "@11.sum"}, {cd::NodeId{23}, "a"}).status()));
@@ -348,6 +353,42 @@ void test_errors()
   const Sample s = make_sample(d);
   d.table = number_table(3);
   UT_CHECK(d.text(s.root.h).error.code == Code::OpVersion && d.text(s.root.h).error.node == 22);
+}
+
+/* A link that doesn't work counts as no link, and is reported. */
+void test_broken_links()
+{
+  Doc d;
+  const Sample s = make_sample(d);
+  UT_CHECK(d.good(s.root.h).warnings.empty());
+  UT_CHECK(ok(s.ramp.def->unlink(link_into(s.ramp, 11, "a"))));
+  const Text without = d.good(s.root.h);
+  UT_CHECK(without.graph.find("  node 11 num.add\n    a = value\n") != std::string::npos);
+  cd::LinkState l;
+  l.id = cd::LinkId{s.ramp.def->newId()};
+  l.from = cd::NodeId{10};
+  l.fromKey = "gone";
+  l.to = cd::NodeId{11};
+  l.toKey = "a";
+  UT_CHECK(ok(s.ramp.def->insertLink(l)));
+  Text t = d.good(s.root.h);
+  UT_CHECK(t.graph == without.graph && t.run == without.run);
+  UT_CHECK(same(t.warnings, "ramp/11: the link to input a is ignored: node 10 (proc.feedback.read.float) has no output "
+                            "'gone'\n"));
+
+  /* The interface input that the clamp's limit is linked to. The link from outside goes too, as the
+   * group node has no such input any more. */
+  UT_CHECK(ok(s.ramp.def->removeInterface(8)));
+  t = d.good(s.root.h);
+  UT_CHECK(t.graph.find("    limit = none\n") != std::string::npos);
+  UT_CHECK(t.warnings.find("ramp/13: the link to input limit is ignored: ") != std::string::npos);
+  printf("%s", t.warnings.c_str());
+
+  /* An output that a group has lost, two definitions of warnings: the root's come first. */
+  UT_CHECK(ok(s.ramp.def->removeInterface(6)));
+  t = d.good(s.root.h);
+  UT_CHECK(t.warnings.compare(0, 5, "main/") == 0 && t.warnings.find("\nramp/") != std::string::npos);
+  printf("%s", t.warnings.c_str());
 }
 
 struct Body {
@@ -379,6 +420,8 @@ void test_registration()
   const cd::NodeType *of_int = types.find("proc.feedback.write.int");
   UT_CHECK(write && of_int && write->outputs.size() == 0 && write->inputs[0].type == of_int->inputs[0].type);
   const int count = types.size();
+  const cd::NodeType *script = types.find(dcc::kProcScript);
+  UT_CHECK(script && script->inputs.size() == 0 && script->outputs.size() == 0 && script->params.size() == 1);
   UT_CHECK(ok(dcc::register_proc_graphs(d.rt, d.table)) && types.size() == count);
   UT_CHECK(dcc::register_proc_graphs(d.rt, number_table(3)).code() == cd::StatusCode::AlreadyExists);
 
@@ -413,6 +456,21 @@ void test_registration()
   const cd::Status refused = dcc::register_proc_graphs(d.rt, table);
   UT_CHECK(refused.code() == cd::StatusCode::Unsupported && types.size() == count + 2);
   printf("registration: %s\n", refused.message());
+
+  /* A snapshot parameter needs a kind of snapshot. An op can't be named as a script's node is. */
+  proc::OpTable other;
+  def = proc::TypeDef();
+  def.name = "path";
+  def.kind = proc::TypeKind::Snapshot;
+  def.row = "point";
+  def.columns = 3;
+  const proc::TypeId path = other.add_type(def, why);
+  UT_CHECK(other.add_op(make_op("doc.path", 1, {}, {{"x", proc::kFloat}}, {{"block", path, false, {}}}), why) >= 0);
+  UT_CHECK(dcc::register_proc_graphs(d.rt, other).code() == cd::StatusCode::Unsupported);
+  proc::OpTable script_op;
+  UT_CHECK(script_op.add_op(make_op("script", 1, {}, {{"x", proc::kFloat}}), why) >= 0);
+  UT_CHECK(dcc::register_proc_graphs(d.rt, script_op).code() == cd::StatusCode::AlreadyExists);
+  UT_CHECK(types.size() == count + 2);
 }
 
 } // namespace
@@ -425,6 +483,7 @@ int main()
   test_versions();
   test_unlinked();
   test_errors();
+  test_broken_links();
   test_registration();
   return ut_test_end();
 }

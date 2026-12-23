@@ -1,0 +1,199 @@
+#pragma once
+
+/** \file
+ * The bridge: translates a procedural GraphDef again and again, and keeps what an edit didn't change
+ * (plan 2026-12-23-bridge-spike §3.6). Its result is always what a new bridge would give.
+ *
+ * Kept, and made again when:
+ * - A definition: its topology() has another serial, or a structural parameter, a script's text, or
+ *   whether a literal is in use differs. The last three move only contentVersion(), so they are
+ *   compared when that moved.
+ * - What an input of a group node without a link and a literal is (`value` or `none`): looked at in
+ *   every translation, since it depends on the definitions further in.
+ * - A definition's text: one of the two above changed.
+ * - A definition's values: its contentVersion() or that of a definition it uses directly moved, or
+ *   its text was made again.
+ * - The order, the labels and the check of the whole program: any text was made again, or the root is
+ *   another one.
+ * - A snapshot: the content hash of its block differs.
+ * The Library's epoch isn't in this list: every reference is looked up in every translation.
+ */
+
+#include "ubertopo/dcc/proc/read_definition.h"
+
+namespace ubertopo::dcc {
+
+/** A reason for making something again. Tests switch them off one by one, to show that each is needed. */
+enum class ProcReason : uint8_t {
+  Topology,
+  StructuralParam,
+  ScriptText,
+  LiteralInUse,
+  /** An inner input got a default or lost it. */
+  InnerDefault,
+  /** An inner input accepts `none` now, or doesn't any more. */
+  InnerNone,
+  /** Values: the definition's own contentVersion(). */
+  OwnContent,
+  /** Values: that of a definition it uses directly. */
+  InnerContent,
+  /** Values: its text was made again. */
+  NewText,
+  /** The whole program is checked although the root's own text and the list of definitions are the same. */
+  InnerCheck,
+  SnapshotContent,
+  /** Names of blocks, which errors use, are read in every translation. */
+  BlockName,
+  Count,
+};
+
+/** What a bridge has done since it was made. */
+struct ProcCounts {
+  int64_t translations = 0;
+  /** Definitions whose graph was read, and texts of definitions that were made. */
+  int64_t definitions_read = 0;
+  int64_t texts_made = 0;
+  /** Definitions whose values were collected. */
+  int64_t values_collected = 0;
+  int64_t programs_checked = 0;
+  int64_t snapshots_made = 0;
+};
+
+class ProcBridge {
+public:
+  /** @p table and @p snapshots must be those that the node types were registered from. All of them, and
+   * @p lib, must outlive the bridge. */
+  ProcBridge(const coredcc::Library &lib, const proc::OpTable &table, const ProcSnapshots &snapshots,
+             const proc::Limits &limits = proc::Limits());
+
+  /** Brings the result up to date with the document. Any graph may be the root, and another one than
+   * last time; what only the last one used is forgotten. */
+  bool translate(coredcc::BlockHandle root);
+
+  /** The result. Only valid when the last translate() returned true. */
+  const ProcGraph &graph() const
+  {
+    return out_;
+  }
+  ProcGraph take()
+  {
+    return std::move(out_);
+  }
+  const ProcError &error() const
+  {
+    return error_;
+  }
+  /** The links that don't work, by definition (the root first) and then by link id. After an error, only
+   * those of the definitions that were reached before it. */
+  const proc::Vector<ProcPlace> &warnings() const
+  {
+    return warnings_;
+  }
+  const ProcCounts &counts() const
+  {
+    return counts_;
+  }
+
+  /** For tests: from now on, that isn't a reason. */
+  void ignore(ProcReason reason)
+  {
+    ignored_ |= 1u << int(reason);
+  }
+
+private:
+  /* A parameter that points to a block. */
+  struct Pointer {
+    int slot; /* in the definition's values */
+    int64_t node;
+    int param;
+    coredcc::BlockId block;
+    proc::Hash128 content;
+    bool read = false;
+  };
+  struct Open : detail::ReadDefinition::Open {
+    bool had_default = false;
+  };
+  /* What is kept of a definition. Its index is that in Program::defs. */
+  struct Kept {
+    coredcc::BlockId block;
+    /* The last translation that reached it, and its graph then. */
+    int64_t round = 0;
+    const coredcc::GraphDef *graph = nullptr;
+
+    uint64_t topology = 0;
+    uint64_t content = 0;
+    detail::DefinitionFacts facts;
+    proc::Vector<Open> opens;
+    proc::Vector<detail::Note> warnings;
+    ProcError::Code code = ProcError::Code::None;
+    detail::Note why;
+    /* By input, sorted as Definition::ins: whether everything it feeds accepts `none`. */
+    proc::Vector<uint8_t> accepts_none;
+
+    bool text_stale = true;
+
+    bool collected = false, values_stale = true;
+    uint64_t values_content = 0;
+    proc::Vector<uint64_t> values_inner;
+    proc::Vector<Pointer> pointers;
+  };
+  struct KeptSnapshot {
+    proc::TypeId type;
+    coredcc::BlockId block;
+    int64_t round = 0;
+    bool ok = false;
+    proc::Hash128 content;
+    proc::Vector<proc::SnapshotRow, 1> rows;
+    /* why it can't be used */
+    proc::string why;
+  };
+
+  bool counts_as(ProcReason reason) const
+  {
+    return !(ignored_ & (1u << int(reason)));
+  }
+  bool fail(ProcError::Code code, int def, int64_t node, proc::string message);
+  bool fail(const proc::Error &e);
+  int index_of(const coredcc::GraphDef &graph);
+  proc::string name_of(int def) const;
+
+  bool walk(coredcc::BlockHandle root);
+  void refresh(int def, const coredcc::GraphDef &graph, const detail::ProcSockets &sockets);
+  void find_accepts_none();
+  void close_open_inputs(const detail::ProcSockets &sockets);
+  bool check();
+  void collect_values(const detail::ProcSockets &sockets);
+  void collect(int def, const detail::ProcSockets &sockets);
+  void collect_inputs(const detail::ProcSockets &sockets);
+  bool take_snapshots();
+  KeptSnapshot &snapshot(proc::TypeId type, coredcc::BlockId block);
+  void forget_unreached();
+
+  const coredcc::Library &lib_;
+  const proc::OpTable &table_;
+  const ProcSnapshots &snapshots_;
+  const proc::Limits limits_;
+  uint32_t ignored_ = 0;
+
+  ProcGraph out_;
+  ProcError error_;
+  proc::Vector<ProcPlace> warnings_;
+  ProcCounts counts_;
+
+  proc::Vector<Kept> kept_;
+  proc::Vector<proc::DefinitionText> texts_; /* by the same index */
+  litestl::util::Map<coredcc::BlockId, int> index_;
+  proc::Vector<int> free_;
+  proc::Vector<KeptSnapshot> kept_snapshots_;
+  /* The definitions of this translation, the root first, each when a group node names it first. */
+  proc::Vector<int> reached_;
+  /* What the kept layout is of. */
+  proc::Vector<int> checked_reached_;
+  bool checked_ = false;
+  /* Some definition was read since find_accepts_none(). */
+  bool accepts_stale_ = true;
+  /* The two texts, and the check of the values. */
+  bool graph_stale_ = true, run_stale_ = true;
+};
+
+} // namespace ubertopo::dcc
