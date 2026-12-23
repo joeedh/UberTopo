@@ -194,7 +194,7 @@ bool enter_group(const OpTable &table, const RuleSwitches &rule, const Datum &v,
   return cross(table, rule, v, node, false, out, count, why);
 }
 
-/* The level of an id that came in with two. */
+/* The level of an id that came in with two of the graph, which only a wrong rename can cause. */
 static constexpr int kTwoLevels = INT32_MIN;
 
 OutputBook::OutputBook(const OpTable &table, const RuleSwitches &rule, int depth, const Vector<Datum, 4> &inputs,
@@ -223,6 +223,11 @@ void OutputBook::add(PersistentId id, int level)
   int *known = levels_.lookup_ptr(id);
   if (!known) {
     levels_.insert(id, level);
+  }
+  else if (*known == -1 || level == -1) {
+    /* the document has a copy of an element that the graph made: the same element, so the graph's
+     * level counts, which goes with the pair */
+    *known = std::max(*known, level);
   }
   else if (*known != level) {
     *known = kTwoLevels;
@@ -253,7 +258,7 @@ bool OutputBook::give(TypeId type, ObjectPtr object, int64_t max_ids, Datum &out
   for (const PersistentId &id : ids) {
     const int *level = levels_.lookup_ptr(id);
     if (!level || *level == kTwoLevels) {
-      why = level ? "it came in with two levels, so it is from the document and from the graph too: "
+      why = level ? "it came in with two levels of the graph: "
                   : "the op gave an id that it neither got nor made: ";
       append_hash(why, id);
       return false;

@@ -175,6 +175,8 @@ body which only passes through a group, and a `Ref` taken before the group then 
   again, at level d. Without this, an element that leaves a group and comes back has two ids. That happens when a
   group's output feeds its own input, directly or through a feedback pair.
 - **Ids from the document** have level −1, so nothing ever completes them.
+- **One id from the document and from the graph** is one element, of which the document has a copy. An op that gets
+  both gives it the graph's level and pair (added after stage 3).
 - **State** is saved with the levels and pairs of its ids and read back with them. It is keyed by path, so the depth
   is the same.
 - A value stores its own depth, a list of the ids at any other level, and the pairs.
@@ -186,6 +188,7 @@ body which only passes through a group, and a `Ref` taken before the group then 
 | Two instances read state with the same relative ids | The ids are completed with each instance's group node, as in the run before |
 | State holds an id from an input that is gone | Its level was saved, so nothing has to look for it |
 | A group finds each point's last position by id, with the feedback pair outside the group | The ids become the inner ones again on the way in, so they match |
+| A group gets a copy of its own elements from the document | **They aren't recognised.** The copy has completed ids, the group has inner ones, and a copy has no pairs. In the root they are recognised |
 | A duplicated definition has the same `NodeId`s, and one copy's body goes into the other | The depth is part of the hash, so the ids differ. Instances at different depths share nothing |
 
 - **One body that reaches a merge by two routes** brings the same ids twice: a box and the same box extruded, or a
@@ -200,6 +203,9 @@ body which only passes through a group, and a `Ref` taken before the group then 
   their feedback state is kept under. Whatever names those elements by id from outside the graph then loses its
   target: a manual override, a saved selection. State starts again from `initial`. Renaming a group node, or moving it
   on the canvas, changes nothing.
+- **Consequence for names kept outside the graph:** whatever is to find an element *inside* a group again, such as a
+  resolve node for a manual override (procedural-core §3.1), has to keep the element's pairs beside its id, as state
+  does. The id alone is enough only in the root. The spike has no resolve nodes.
 - **How a body is renamed:** the spike builds it again through `build_from_arrays`, since the builder orders rows by
   id. That keeps positions, loops and ids only. A body with anything else is refused, not silently reduced: attribute
   columns, wires, curves, surfaces, face flags, side hints, a tolerance or frame that isn't the default. Row order and
@@ -244,8 +250,9 @@ The bridge keeps each definition's text and its table of values, and what they w
 - **A run with an error** returns the state it was given. Errors aren't cached, so each names its own instance.
 
 ### 3.8 Scripts
-- A script is a definition whose only node is `proc.script`, with the text as a structural parameter. The interface is
-  the signature, and sockets are used by name.
+- A script is a definition that has a text and no nodes: `def LABEL script` in the graph text. In coredcc it is a graph
+  whose only node is `proc.script`, with the text as a structural parameter. The interface is the signature, and
+  sockets are used by name.
 - The run side parses it into the same IR nodes that a person would have wired.
 - The spike's language has `name = expression;` with `+ - * /`, numbers and parentheses. **It is thrown away.** It
   says nothing about the real language.
