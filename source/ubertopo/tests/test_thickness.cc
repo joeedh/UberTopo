@@ -12,7 +12,8 @@
  *    near ties. The normals are taken toward the solid's centroid, not from
  *    the code's winding;
  *  - analytic values: a plate (w), a 2 x 1000 plate (no ball above 2), a
- *    box's largest ball (its least side), a faceted tube (no thin reading on
+ *    box's largest ball (its least side), the largest ball of solids whose
+ *    samples are corners or whose only walls are a fin's, a faceted tube (no thin reading on
  *    its creases), an L-bracket (its inner corner reads the leg), a V-notch
  *    under 60 degrees (the material above the apex is a wall, read thin), a
  *    web between two holes (the minimum is at or above the true one, within
@@ -299,6 +300,57 @@ void box_ball()
   UT_CHECK(r.has_ball && r.ball_diameter <= 8 * kU && r.ball_diameter >= 0.98 * 8 * kU);
   check_convex(*m, r, false, "box");
   check_min(r);
+}
+
+/* the largest ball lies in the solid: its centre is inside, and no triangle is
+ * nearer than its radius */
+void check_ball(const Model<double> &m, const Thickness &r, double least, double most, const char *what)
+{
+  UT_CHECK(r.status == ThicknessStatus::Ok && r.has_ball);
+  double near = INFINITY;
+  for (const uint32_t sd : m.set.sides) {
+    const TessFace<double> e = m.tess.face(sd / 2);
+    for (const auto &t : e.tris) {
+      near = std::min(near, geom::point_triangle(r.ball_centre, e.pts[t[0]], e.pts[t[1]], e.pts[t[2]]).d);
+    }
+  }
+  const uint32_t region = test::Oracle<double>(m.k).region(r.ball_centre);
+  const bool inside = region != NONE && region != 0 && r.ball_diameter / 2 <= near * (1 + 1e-12);
+  const bool ok = inside && r.ball_diameter >= least && r.ball_diameter <= most;
+  UT_CHECK(ok);
+  if (!ok) {
+    fprintf(stderr, "  %s: a ball of %g units, %g from the boundary, %u walls\n", what, r.ball_diameter / kU, near / kU,
+            r.walls);
+  }
+}
+
+/* The largest ball needs no wall. Whether these solids have walls depends on
+ * where the samples fall, so target_samples is fixed. */
+void ball_without_walls()
+{
+  /* 4 x 3 x 3 */
+  const auto block = box<double>({0, 0, 0}, {128, 96, 96});
+  Thickness r = thickness<double>(block->set, Placement(), opts(2000, false), &block->bvh);
+  UT_CHECK(r.walls == 0 && r.corners == r.sample_count && !r.has_min && !r.has_max);
+  check_ball(*block, r, 0.967 * 96 * kU, 96 * kU, "block");
+  /* a corner counts as 0 in the minimum; the ball is the same */
+  ThicknessOptions o = opts(2000, false);
+  o.corners_as_zero = true;
+  const Thickness z = thickness<double>(block->set, Placement(), o, &block->bvh);
+  UT_CHECK(z.has_min && z.min.low == 0 && !z.has_max && z.ball_diameter == r.ball_diameter);
+  /* the ray method measures it, and has no ball */
+  o = opts(2000, false);
+  o.method = ThicknessMethod::Ray;
+  const Thickness ray = thickness<double>(block->set, Placement(), o, &block->bvh);
+  UT_CHECK(ray.has_min && near_rel(ray.min.low, 96 * kU, 1e-12) && !ray.has_ball);
+  /* a square bar */
+  const auto bar = box<double>({0, 0, 0}, {320, 32, 32});
+  check_ball(*bar, thickness<double>(bar->set, Placement(), opts(2000, false), &bar->bvh), 0.96 * 32 * kU, 32 * kU, "bar");
+  /* a block with a thin fin: the only walls are the fin's */
+  const auto fin = prism({{{0, 0}, {96, 0}, {96, 40}, {160, 40}, {160, 46}, {96, 46}, {96, 96}, {0, 96}}}, 96, {30, 30, 30});
+  r = thickness<double>(fin->set, Placement(), opts(2000, false), &fin->bvh);
+  UT_CHECK(r.has_max && r.max.low < 10 * kU);
+  check_ball(*fin, r, 0.9 * 96 * kU, 96 * kU, "fin");
 }
 
 /* a knife-edge wedge: a tip of about 19.5 degrees, the separation about 160 */
@@ -762,6 +814,7 @@ int main()
   plate();
   long_plate();
   box_ball();
+  ball_without_walls();
   knife_edge();
   hexagon();
   v_notch();
