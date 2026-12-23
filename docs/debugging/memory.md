@@ -193,3 +193,12 @@ Part of [the debugging guide](../debugging.md): ASan, UBSan, TSan, leak reports,
   reference into the old buffer dangles before the value is copied.
 - **Fix / technique:** copy to a local first: `const uint8_t v = out[i]; out.append(v);`.
   The same goes for any `append` or `insert` whose argument refers into the same vector.
+
+## A litestl Map with 64-bit keys gets very slow
+
+- **Symptom:** `proc/`'s evaluator took 60 s for 200,000 steps. Its map had `uint64_t` keys, a frame's number in the
+  upper 32 bits and a small number in the lower ones (2026-12-23).
+- **Cause:** `hash::hash(int)` is the overload that a `uint64_t` gets, so the upper half of the key is cut off before
+  `mixHash` sees it. All frames fell into the same few places, and each lookup went through the whole chain.
+- **Fix / technique:** mix the key before it goes into the map (`Runner::key_of()` in `proc/run.cc`), or use a struct
+  with `computeHash()`. litestl's hash is unchanged. Time a loop of growing length when a map's key has two parts.

@@ -89,6 +89,10 @@ ut_test(test_proc_ops.cc ubertopo_proc)
 ut_test(test_proc_text.cc ubertopo_proc)
 ut_test(test_proc_check.cc ubertopo_proc)
 ut_test(test_proc_hostile.cc ubertopo_proc)
+ut_test(test_proc_eval.cc ubertopo_proc)
+ut_test(test_proc_script.cc ubertopo_proc)
+ut_test(test_proc_random.cc ubertopo_proc)
+add_test(NAME test_proc_random_long COMMAND test_proc_random --long)
 # The sentinel for the shared test library (UT_TESTS_SHARED): library-side probes
 # and a test that fails when its own copy of a header static isn't the library's.
 # It holds in a static build too.
@@ -325,6 +329,7 @@ set_tests_properties(test_road_terrain PROPERTIES LABELS long)
 set_tests_properties(test_tess_cache_road PROPERTIES LABELS long)
 set_tests_properties(test_uv_cases_long PROPERTIES LABELS long)
 set_tests_properties(test_tri_distance_long PROPERTIES LABELS long)
+set_tests_properties(test_proc_random_long PROPERTIES LABELS long)
 set_tests_properties(test_clearance_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_lscm_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_tutte_long PROPERTIES LABELS long)
