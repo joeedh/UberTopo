@@ -18,12 +18,12 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-None is written yet. Each row is one plan; its file name gets the date it is written.
+Only plan 2 is written, as a draft. Each row is one plan; its file name gets the date it is written.
 
 | # | Plan | Covers | Needs | Status |
 |---|---|---|---|---|
 | 1 | [Road builder extraction](2026-12-20-road-builder-extraction.md) (not written yet) | Move the road and daylight builders from `curves/` to `gen/road/`; rename `road3` to `corridor3` if saved files and content hashes allow it | — | to plan |
-| 2 | Bridge spike | From a `GraphDef` to IR text to a result, then the same text run without coredcc (DEC-027) | — | to plan |
+| 2 | [Bridge spike](2026-12-23-bridge-spike.md) | From a `GraphDef` to IR text to a result, then the same text run without coredcc (DEC-027) | — | draft, not approved |
 | 3 | Evaluator core | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes | 2 | to plan |
 | 4 | Placement record | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance | — | to plan |
 | 5 | Simple building (G1) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3 | 3, 4 | to plan |
