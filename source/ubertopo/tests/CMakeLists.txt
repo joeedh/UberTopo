@@ -5,7 +5,7 @@
 # no objects: they only give usage requirements.
 set(UT_SHARED_MEMBERS
   ubertopo_curves ubertopo_spatial ubertopo_topo ubertopo_ops ubertopo_csg ubertopo_uv ubertopo_uv_debug
-  ubertopo_proc
+  ubertopo_proc ut_proc_ops
   ut_uv_cases ut_uv_eval ut_uvlab_lib ut_shared_probe
   platform util math attr predicates detmath solve)
 set(UT_SHARED_INTERFACES ubertopo_geom ubertopo_ident)
@@ -93,6 +93,13 @@ ut_test(test_proc_eval.cc ubertopo_proc)
 ut_test(test_proc_script.cc ubertopo_proc)
 ut_test(test_proc_random.cc ubertopo_proc)
 add_test(NAME test_proc_random_long COMMAND test_proc_random --long)
+# The spike's geometry ops: under tests/, as plan 5 writes the real ones. No coredcc.
+add_library(ut_proc_ops STATIC support/proc/types.cc support/proc/body.cc support/proc/body_ops.cc
+            support/proc/points_ops.cc)
+target_link_libraries(ut_proc_ops PUBLIC ubertopo_proc ubertopo_ops)
+target_include_directories(ut_proc_ops PUBLIC ${PROJECT_SOURCE_DIR}/source)
+ut_test(test_proc_run.cc ut_proc_ops ubertopo_proc)
+target_compile_definitions(test_proc_run PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # The sentinel for the shared test library (UT_TESTS_SHARED): library-side probes
 # and a test that fails when its own copy of a header static isn't the library's.
 # It holds in a static build too.
@@ -596,7 +603,10 @@ if (UBERTOPO_COREDCC)
   if (NOT UT_BUILD_FULL_TIER)
     list(REMOVE_ITEM _tests test_dcc_random test_dcc_tess_refresh)
   endif()
-  add_custom_target(ut_dcc_tests DEPENDS ${_tests})
+  # test_proc_run doesn't use coredcc, but the two sides of the bridge spike have to be compared in
+  # one build, and the gcc-dcc preset has no other tests.
+  set_property(TEST test_proc_run APPEND PROPERTY LABELS dcc)
+  add_custom_target(ut_dcc_tests DEPENDS ${_tests} test_proc_run)
   # benchmarks: built, not run by ctest
   foreach(name bench_dcc_spatial bench_dcc_faces bench_dcc_render)
     add_executable(${name} dcc/${name}.cc)
