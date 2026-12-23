@@ -4,7 +4,7 @@
 # libraries' compile settings through $<COMPILE_ONLY:...>. Interface libraries have
 # no objects: they only give usage requirements.
 set(UT_SHARED_MEMBERS
-  ubertopo_curves ubertopo_spatial ubertopo_topo ubertopo_csg ubertopo_uv ubertopo_uv_debug
+  ubertopo_curves ubertopo_spatial ubertopo_topo ubertopo_ops ubertopo_csg ubertopo_uv ubertopo_uv_debug
   ut_uv_cases ut_uv_eval ut_uvlab_lib ut_shared_probe
   platform util math attr predicates detmath solve)
 set(UT_SHARED_INTERFACES ubertopo_geom ubertopo_ident)
@@ -110,6 +110,7 @@ if (NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
 endif()
 ut_test(test_topo_domain.cc ubertopo_topo)
 ut_test(test_topo_builder.cc ubertopo_topo)
+ut_test(test_ops_arrays.cc ubertopo_ops)
 ut_test(test_topo_radial.cc ubertopo_topo)
 ut_test(test_topo_validate.cc ubertopo_topo)
 ut_test(test_region_precheck.cc ubertopo_topo)
@@ -504,10 +505,12 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_render.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_members.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_views.cc ubertopo_dcc)
+  ut_test(dcc/test_dcc_make.cc ubertopo_dcc)
   if (MSVC)
     target_compile_options(test_dcc_render PRIVATE /bigobj) # as test_dcc_spatial
     target_compile_options(test_dcc_members PRIVATE /bigobj)
     target_compile_options(test_dcc_views PRIVATE /bigobj)
+    target_compile_options(test_dcc_make PRIVATE /bigobj)
     target_compile_options(test_dcc_layouts PRIVATE /bigobj)
     target_compile_options(test_dcc_commands PRIVATE /bigobj)
     target_compile_options(test_dcc_datapath PRIVATE /bigobj)

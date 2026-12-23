@@ -73,6 +73,11 @@ add_library(ubertopo_topo STATIC
 )
 target_link_libraries(ubertopo_topo PUBLIC ubertopo_spatial ubertopo_curves ubertopo_geom ubertopo_ident attr util)
 
+# ops/: modeling operators as plain functions, and a complex from flat arrays (forgedcc's
+# docs/plans/2026-12-22-script-geometry.md §3.7). A run part: no coredcc.
+add_library(ubertopo_ops STATIC ops/mesh_arrays.cc)
+target_link_libraries(ubertopo_ops PUBLIC ubertopo_topo)
+
 # csg/: exact Booleans from a CSG tree.
 add_library(ubertopo_csg STATIC
   csg/arrangement.cc
@@ -115,7 +120,7 @@ target_link_libraries(ubertopo_uv_debug PUBLIC ubertopo_uv)
 # dcc/: Editor transactions as coredcc commands (plan 2026-11-29-delegated-undo).
 if (UBERTOPO_COREDCC)
   add_library(ubertopo_dcc INTERFACE)
-  target_link_libraries(ubertopo_dcc INTERFACE ubertopo_topo ubertopo_uv coredcc_command coredcc_scene)
+  target_link_libraries(ubertopo_dcc INTERFACE ubertopo_topo ubertopo_ops ubertopo_uv coredcc_command coredcc_scene)
   # coredcc's headers use __VA_OPT__, which MSVC accepts only with /Zc:preprocessor.
   # coredcc sets it PRIVATE on its own targets; clang-cl rejects it.
   target_compile_options(ubertopo_dcc INTERFACE $<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>)

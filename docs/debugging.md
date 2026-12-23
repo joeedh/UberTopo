@@ -1755,3 +1755,13 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - **Fix / technique:** `ComplexBlock` now uses `ValidateMode::Local`. Anything that makes its own `Editor` outside a test
   must choose a mode. To see where an edit's time goes, repeat it with `ValidateMode::None`: the difference is
   validation. Debug builds also hash the whole complex at every commit (`verify_redo`), so time a release build.
+
+## std::find over ids fails to compile with "static assertion failed: unexpected size"
+
+- **Symptom:** clang-cl stops in MSVC's `<xutility>` with `static_assert(false, "unexpected size")`, from
+  `std::_Find_vectorized<litestl::hash::Hash128, ...>`. The source line is an ordinary `std::find` over a
+  `std::vector<ident::PersistentId>` (`tests/dcc/test_dcc_make.cc`, 2026-12-23).
+- **Cause:** MSVC's STL sends `std::find` over trivially comparable elements to its vectorized search, which knows
+  elements of 1, 2, 4 and 8 bytes only. A `PersistentId` (`Hash128`) is 16 bytes.
+- **Fix / technique:** compare ids in a plain loop, or search a sorted container. The error names neither your file
+  nor your line at first: look for the "in instantiation of" note below it.

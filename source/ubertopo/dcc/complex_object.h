@@ -11,6 +11,9 @@
  * - It runs `core.object.new` as a sub-command, with `location` = the origin
  *   in the world, and returns its `object`. Undo and redo are the
  *   sub-command's.
+ * - `location`, when given, is where the object goes instead, in the world
+ *   (core.object.new's `location`). So several objects can show one complex
+ *   in several places.
  * - When coredcc gives objects a `dataMatrix` (an offset of the data that
  *   children don't have; reserved in coredcc's object.h), the origin belongs
  *   there instead, so children of the object aren't moved by it.
@@ -67,8 +70,13 @@ template <geom::CoordType C> struct ComplexNewObject {
     }
     const coredcc::PropertyBag &in = *ctx.inputs();
     coredcc::PropertyBag sub = def->newInputs();
-    const litestl::math::double3 o = frame_origin((*b)->complex());
-    CDCC_TRY(sub.set("location", coredcc::PropValue::ofVec3(o[0], o[1], o[2])));
+    if (const coredcc::PropValue *at = in.get("location"); at && !at->isUndefined()) {
+      CDCC_TRY(sub.set("location", *at));
+    }
+    else {
+      const litestl::math::double3 o = frame_origin((*b)->complex());
+      CDCC_TRY(sub.set("location", coredcc::PropValue::ofVec3(o[0], o[1], o[2])));
+    }
     for (const char *name : {"type", "name", "parent", "data", "select"}) {
       CDCC_TRY(sub.set(name, *in.get(name)));
     }
@@ -110,8 +118,9 @@ template <geom::CoordType C> struct ComplexNewObject {
 } // namespace object_detail
 
 /** Registers `ubertopo.complex.newObject` for the complex of @p C. Inputs
- * are core.object.new's, less `location`, `rotation` and `scale`: `data`
- * (the complex block), `type`, `name`, `parent`, `select`. Output `object`. */
+ * are core.object.new's, less `rotation` and `scale`: `data` (the complex
+ * block), `type`, `name`, `parent`, `select`, and `location` (optional; the
+ * frame's origin by default). Output `object`. */
 template <geom::CoordType C> coredcc::Status register_complex_object(coredcc::Runtime &rt)
 {
   using coredcc::PropertyDef;
@@ -122,6 +131,7 @@ template <geom::CoordType C> coredcc::Status register_complex_object(coredcc::Ru
       .input(PropertyDef::pointerProp("parent", coredcc::StructId()).access(coredcc::PropAccess::Optional))
       .input(PropertyDef::pointerProp("data", coredcc::StructId()))
       .input(PropertyDef::boolProp("select").defaultValue(coredcc::PropValue::ofBool(false)))
+      .input(PropertyDef::vecProp("location", 3).access(coredcc::PropAccess::Optional))
       .output(PropertyDef::pointerProp("object", coredcc::StructId()));
   return coredcc::addNativeCommand<object_detail::ComplexNewObject<C>>(rt, std::move(def)).status();
 }

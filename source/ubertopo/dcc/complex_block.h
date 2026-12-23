@@ -174,6 +174,8 @@ template <geom::CoordType C> struct SpatialCache {
 
 /** The datapath struct of a face (complex_api.h registers it). */
 inline constexpr const char *kFaceStruct = "ubertopo.Face";
+/** The face column the datapath exposes (`faces[k].weight`); made before the editor runs. */
+inline constexpr const char *kFaceWeightColumn = "weight";
 
 /* ---- keys ---- */
 

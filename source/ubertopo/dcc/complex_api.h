@@ -28,6 +28,7 @@
 
 #include "ubertopo/dcc/complex_drag.h"
 #include "ubertopo/dcc/complex_layouts.h"
+#include "ubertopo/dcc/complex_make.h"
 #include "ubertopo/dcc/complex_members.h"
 #include "ubertopo/dcc/complex_views.h"
 #include "ubertopo/dcc/complex_object.h"
@@ -56,8 +57,6 @@ namespace ubertopo::dcc {
 inline constexpr const char *kComplexStruct = "ubertopo.Complex";
 inline constexpr const char *kVertexStruct = "ubertopo.Vertex";
 inline constexpr const char *kComplexSetCommand = "ubertopo.complex.set";
-/** The face column the datapath exposes; made before the editor runs. */
-inline constexpr const char *kFaceWeightColumn = "weight";
 
 /* ---- keys: id_key and parse_id_key are in complex_block.h ---- */
 
@@ -366,6 +365,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
     return s;
   }
   CDCC_TRY(register_complex_object<C>(rt));
+  CDCC_TRY(register_complex_make<C>(rt));
   CDCC_TRY(register_complex_drag(rt));
   CDCC_TRY(register_complex_occupancy(rt));
   CDCC_TRY(register_complex_occupancy_at(rt));
