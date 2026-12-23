@@ -23,11 +23,16 @@
  * (Private) makes the block and holds it in a CreatedBlocks; `make` runs
  * `create` and then `newObject` as sub-commands, and its own redo does
  * nothing, so redo makes the block first and undo takes the object first.
+ *
+ * `ubertopo.complex.box` and `ubertopo.complex.prism` (plan stage 6) are make
+ * with ops/primitives.h's arrays: they take make's inputs less the arrays and
+ * ids, and run `create` and `newObject` the same way.
  */
 
 #include "ubertopo/dcc/complex_object.h"
 #include "ubertopo/dcc/complex_views.h"
 #include "ubertopo/ops/mesh_arrays.h"
+#include "ubertopo/ops/primitives.h"
 #include "ubertopo/topo/regions.h"
 
 #include "coredcc/command/block_commands.h"
@@ -35,6 +40,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstring>
 #include <string>
 
@@ -42,6 +48,8 @@ namespace ubertopo::dcc {
 
 inline constexpr const char *kComplexCreateCommand = "ubertopo.complex.create";
 inline constexpr const char *kComplexMakeCommand = "ubertopo.complex.make";
+inline constexpr const char *kComplexBoxCommand = "ubertopo.complex.box";
+inline constexpr const char *kComplexPrismCommand = "ubertopo.complex.prism";
 
 namespace make_detail {
 
@@ -452,6 +460,122 @@ struct ComplexMake {
   }
 };
 
+/* ---- ubertopo.complex.box and prism: create with an operator's arrays ---- */
+
+/** The inputs `box` and `prism` pass on to `create` (make's, less the arrays and ids). */
+inline constexpr const char *kShapeInputs[] = {"origin", "name", "seed", "projectable", "weld", "returnIds"};
+
+/** InvalidArgument, from the command @p who. */
+inline coredcc::Status shape_refused(const char *who, const std::string &what)
+{
+  return coredcc::Status::error(coredcc::StatusCode::InvalidArgument, (std::string(who) + ": " + what).c_str());
+}
+
+/** A solid of ops/primitives.h: its arrays from the command's own inputs, or a
+ * refusal. Shape::kCommand, Shape::kBinding, Shape::arrays(in, out). */
+template <class Shape> struct ComplexShape {
+  coredcc::Status canRun(coredcc::Context &ctx) const
+  {
+    if (!ctx.library() || !ctx.scene()) {
+      return shape_refused(Shape::kCommand, "there is no scene to add a complex to");
+    }
+    ops::MeshArrays a;
+    return Shape::arrays(*ctx.inputs(), a);
+  }
+  coredcc::Status exec(coredcc::Context &ctx)
+  {
+    const coredcc::CommandDef *create = ctx.runtime().ext<coredcc::CommandRegistry>().find(kComplexCreateCommand);
+    if (create == nullptr) {
+      return shape_refused(Shape::kCommand, "ubertopo.complex.create isn't registered");
+    }
+    ops::MeshArrays a;
+    CDCC_TRY(Shape::arrays(*ctx.inputs(), a));
+    coredcc::PropertyBag sub = create->newInputs();
+    CDCC_TRY(sub.set("positions", bytes_of(a.positions)));
+    CDCC_TRY(sub.set("loops", bytes_of(a.loops)));
+    CDCC_TRY(sub.set("loopSizes", bytes_of(a.loop_sizes)));
+    for (const char *name : kShapeInputs) {
+      CDCC_TRY(sub.set(name, *ctx.inputs()->get(name)));
+    }
+    return make_with_object(ctx, std::move(sub));
+  }
+  /* as make's: the sub-commands undo and redo themselves */
+  void undo(coredcc::Context &)
+  {
+  }
+  coredcc::Status redo(coredcc::Context &)
+  {
+    return coredcc::Status();
+  }
+  uint64_t byteSize() const
+  {
+    return sizeof(*this);
+  }
+  void discard()
+  {
+  }
+
+  static coredcc::lbt::Struct<ComplexShape> *defineBindings()
+  {
+    auto *st = new coredcc::lbt::Struct<ComplexShape>(Shape::kBinding, sizeof(ComplexShape));
+    BIND_STRUCT_METHOD(st, canRun, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, exec, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, undo, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, redo, MARGS("ctx"));
+    BIND_STRUCT_METHOD(st, byteSize, MARGS());
+    BIND_STRUCT_METHOD(st, discard, MARGS());
+    return st;
+  }
+
+private:
+  template <class T> static coredcc::PropValue bytes_of(const Vector<T> &v)
+  {
+    return coredcc::PropValue::ofBytes(
+        std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(v.data()), v.size() * sizeof(T)));
+  }
+};
+
+inline bool positive(double v)
+{
+  return std::isfinite(v) && v > 0;
+}
+
+struct BoxShape {
+  static constexpr const char *kCommand = kComplexBoxCommand;
+  static constexpr const char *kBinding = "ubertopo::dcc::ComplexBox";
+  static coredcc::Status arrays(const coredcc::PropertyBag &in, ops::MeshArrays &out)
+  {
+    const coredcc::PropValue &s = *in.get("size");
+    const double x = s.component(0), y = s.component(1), z = s.component(2);
+    if (!positive(x) || !positive(y) || !positive(z)) {
+      return shape_refused(kCommand, "each side of size is a finite length above 0");
+    }
+    out = ops::box_arrays(x, y, z);
+    return coredcc::Status();
+  }
+};
+
+/** prism's sides: 3 at least; at most what one positions Bytes holds (24 bytes a corner, two corners a side). */
+inline constexpr int64_t kPrismMaxSides = int64_t(coredcc::kBytesMaxSize / 48);
+
+struct PrismShape {
+  static constexpr const char *kCommand = kComplexPrismCommand;
+  static constexpr const char *kBinding = "ubertopo::dcc::ComplexPrism";
+  static coredcc::Status arrays(const coredcc::PropertyBag &in, ops::MeshArrays &out)
+  {
+    const int64_t sides = in.get("sides")->asInt();
+    const double radius = in.get("radius")->asFloat(), height = in.get("height")->asFloat();
+    if (sides < 3 || sides > kPrismMaxSides) {
+      return shape_refused(kCommand, "sides is " + std::to_string(sides) + "; it is 3 to " + std::to_string(kPrismMaxSides));
+    }
+    if (!positive(radius) || !positive(height)) {
+      return shape_refused(kCommand, "radius and height are finite lengths above 0");
+    }
+    out = ops::prism_arrays(int(sides), radius, height);
+    return coredcc::Status();
+  }
+};
+
 /** `make`'s object inputs, as newObject's. */
 inline void add_object_inputs(coredcc::CommandDef &def)
 {
@@ -489,7 +613,39 @@ template <geom::CoordType C> coredcc::Status register_complex_make(coredcc::Runt
   make_detail::add_array_inputs(make);
   make_detail::add_object_inputs(make);
   make_detail::add_made_outputs(make);
-  return coredcc::addNativeCommand<make_detail::ComplexMake>(rt, std::move(make)).status();
+  CDCC_TRY(coredcc::addNativeCommand<make_detail::ComplexMake>(rt, std::move(make)).status());
+
+  using coredcc::PropAccess;
+  using coredcc::PropertyDef;
+  using coredcc::PropValue;
+  using make_detail::not_kept;
+  const auto shape_inputs = [](coredcc::CommandDef &def, const char *name) {
+    def.input(not_kept(PropertyDef::vecProp("origin", 3).defaultValue(PropValue::ofVec3(0.0, 0.0, 0.0))))
+        .input(not_kept(PropertyDef::stringProp("name").defaultValue(PropValue::ofString(name))))
+        .input(not_kept(PropertyDef::stringProp("seed").access(PropAccess::Optional)))
+        .input(not_kept(PropertyDef::boolProp("projectable").defaultValue(PropValue::ofBool(false))))
+        .input(not_kept(PropertyDef::boolProp("weld").defaultValue(PropValue::ofBool(false))))
+        .input(not_kept(PropertyDef::boolProp("returnIds").defaultValue(PropValue::ofBool(true))));
+    make_detail::add_object_inputs(def);
+    make_detail::add_made_outputs(def);
+  };
+  coredcc::CommandDef box(kComplexBoxCommand);
+  box.uiName("Box")
+      .description("Makes a box from origin to origin + size, as make does (6 quads, corner i at x = i & 1, "
+                   "y = i >> 1 & 1, z = i >> 2 & 1 of size), and an object for it unless object is false.")
+      .input(not_kept(PropertyDef::vecProp("size", 3).defaultValue(PropValue::ofVec3(1.0, 1.0, 1.0))));
+  shape_inputs(box, "Box");
+  CDCC_TRY(coredcc::addNativeCommand<make_detail::ComplexShape<make_detail::BoxShape>>(rt, std::move(box)).status());
+  coredcc::CommandDef prism(kComplexPrismCommand);
+  prism.uiName("Prism")
+      .description("Makes an upright prism of sides around the origin's z axis, its corners on a circle of radius, "
+                   "from the origin up to height, as make does: a cylinder for many sides. Every face is exactly "
+                   "planar.")
+      .input(not_kept(PropertyDef::intProp("sides").defaultValue(PropValue::ofInt(8))))
+      .input(not_kept(PropertyDef::floatProp("radius").defaultValue(PropValue::ofFloat(1.0))))
+      .input(not_kept(PropertyDef::floatProp("height").defaultValue(PropValue::ofFloat(1.0))));
+  shape_inputs(prism, "Prism");
+  return coredcc::addNativeCommand<make_detail::ComplexShape<make_detail::PrismShape>>(rt, std::move(prism)).status();
 }
 
 } // namespace ubertopo::dcc

@@ -75,7 +75,7 @@ target_link_libraries(ubertopo_topo PUBLIC ubertopo_spatial ubertopo_curves uber
 
 # ops/: modeling operators as plain functions, and a complex from flat arrays (forgedcc's
 # docs/plans/2026-12-22-script-geometry.md §3.7). A run part: no coredcc.
-add_library(ubertopo_ops STATIC ops/mesh_arrays.cc)
+add_library(ubertopo_ops STATIC ops/mesh_arrays.cc ops/primitives.cc ops/extrude.cc ops/hole.cc)
 target_link_libraries(ubertopo_ops PUBLIC ubertopo_topo)
 
 # csg/: exact Booleans from a CSG tree.

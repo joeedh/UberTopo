@@ -36,6 +36,7 @@
 #include "ubertopo/dcc/complex_object.h"
 #include "ubertopo/dcc/complex_occupancy.h"
 #include "ubertopo/dcc/complex_occupancy_at.h"
+#include "ubertopo/dcc/complex_ops.h"
 #include "ubertopo/dcc/complex_render.h"
 #include "ubertopo/dcc/complex_unwrap.h"
 #include "ubertopo/dcc/complex_spatial.h"
@@ -370,6 +371,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(register_complex_make<C>(rt));
   CDCC_TRY(register_complex_positions<C>(rt));
   CDCC_TRY(register_complex_columns<C>(rt));
+  CDCC_TRY(register_complex_ops<C>(rt));
   CDCC_TRY(register_complex_drag(rt));
   CDCC_TRY(register_complex_occupancy(rt));
   CDCC_TRY(register_complex_occupancy_at(rt));

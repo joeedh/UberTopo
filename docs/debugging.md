@@ -1787,3 +1787,14 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
   undo and redo hashes is a second such list.
 - **Fix / technique:** add the type to both lists (`take(cmd.as<...>())` and the `occ` chain), and to
   `random/world.h`'s `expect_rec` if the random test runs it.
+
+## Ids read back from a command's Bytes name nothing
+
+- **Symptom:** a test reads `vertIds` from a command's output and `find_id` finds none of them, though the
+  command's own checks pass and the complex holds the new elements. Printed side by side, each id has its two
+  halves swapped.
+- **Cause:** `PersistentId` is `litestl::util::Hash128`, which declares `lo` before `hi`. Aggregate
+  initialization, `PersistentId{a, b}`, sets `lo = a`, so `{get_u64_be(d), get_u64_be(d + 8)}` puts the
+  high word into `lo`. Ids cross the binding high word first (forgedcc's script geometry plan §3.2).
+- **Fix / technique:** set `id.hi` and `id.lo` by name when reading ids from bytes. Check an output's ids
+  with `find_id`, not only by comparing two runs' bytes: both runs read them wrong in the same way.
