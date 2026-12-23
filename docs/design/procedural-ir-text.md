@@ -1,0 +1,180 @@
+# The text of a procedural graph
+
+Status: **built** (2026-12-23), stage 1 of the [bridge spike](../plans/2026-12-23-bridge-spike.md). Version 1 carries no
+promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
+
+A procedural graph is written as two texts:
+
+- **The graph text** says which ops run and how they are linked.
+- **The values text** has everything a user changes without changing the graph: parameters, literals, the inputs of the
+  run, and curves or terrain taken from a document. It names the graph text it belongs to by hash.
+
+## One text for a program
+
+- Two programs that mean the same have the same bytes. The order in which someone made nodes or links doesn't show.
+- The reader enforces this. It reads a text, checks it, writes it again and compares. A text in another order, with
+  another spacing or with `1.50` for `1.5` is refused, and the error shows the line as it should be.
+- So any text the reader accepts comes back unchanged, and a hash of the text can stand for the graph.
+
+## Lines
+
+- Every line ends with a newline (never with a carriage return), also the last one.
+- Tokens are separated by exactly one space. A line that belongs to a definition is indented by 2, one that belongs to
+  a node by 4.
+- There are no comments and no empty lines.
+- Both texts end with the line `end`. A text that was cut off is therefore always noticed.
+
+## The graph text
+
+```
+ubertopo-proc 1
+op body.make 1
+op num.clamp 1
+op num.scale 2
+def d1 group
+  in 811 float "height"
+  in 812 float "limit"
+  out 902 body "body"
+  out 903 float "a \"quoted\" name"
+  node 41 body.make
+    size = 57 y
+  node 57 num.scale
+    param mode up
+    x = in 811
+  node 60 num.clamp
+    x = value
+    limit = in 812
+  result 902 = 41 body
+  result 903 = 60 y
+def d2 root
+  in 2 int "count"
+  out 3 body "body"
+  node 20 group d1
+    811 = in 2
+    812 = none
+  result 3 = 20 902
+end
+```
+
+| Line | Meaning | Order |
+|---|---|---|
+| `op NAME VERSION` | An op that some node uses, and the version it was written for | By name. Unused ops aren't listed |
+| `def LABEL group` or `def LABEL root` | Starts a definition. Labels are `d1`, `d2`, ... | Depth first from the root, following group nodes by id; each after those it uses, so the root is last. Unused definitions aren't written |
+| `in ID TYPE "NAME"` | An interface input of the definition | By id, before the outputs |
+| `out ID TYPE "NAME"` | An interface output | By id, before the nodes |
+| `node ID OP` | A node that runs an op | Nodes go by id |
+| `node ID group LABEL` | A node that stands for a whole definition | |
+| `param NAME LITERAL` | A structural parameter | In the op table's order, before the inputs |
+| `NAME = SOURCE` | An input of an op's node | In the op table's order |
+| `ID = SOURCE` | An input of a group node, by the definition's interface id | By id |
+| `result ID = SOURCE` | What an interface output gives | By id, after the nodes |
+
+A source is one of:
+
+| Source | Meaning |
+|---|---|
+| `in 811` | The definition's own input 811 |
+| `57 y` | Output `y` of node 57 |
+| `20 902` | Output 902 of the group node 20 |
+| `value` | A literal. The values text has it |
+| `none` | Nothing is given |
+
+- **Every input, structural parameter and output has its line.** Nothing is left to a default, so a default that
+  changes in the op table can't change an old graph without anyone noticing.
+- **Value parameters have no line** in the graph text. The op table says that they exist, and the values text has them.
+- **Ids** go from 1 to 2^52 - 1. Nodes and interface sockets of one definition share them, as in coredcc.
+
+## The values text
+
+```
+ubertopo-run 1
+graph efd8d0b881c9bb4c14c049f2421629a2
+value d1/57.factor 1.5
+value d1/60.x -0
+value d3/21.812 0.1
+value d3/4 3
+input 1 2.5
+input 7 none
+curve d3/31.block 5b2c...
+  point 00000000000000010000000000000002 0 0 0
+  point 00000000000000010000000000000003 4 0.5 -1e-09
+end
+```
+
+The example belongs to the graph `kSampleGraph` in `source/ubertopo/tests/support/proc_rig.h`. The curve's hash is cut
+short here.
+
+| Line | Meaning |
+|---|---|
+| `graph HASH` | The hash of the exact graph text. Another graph's values are refused |
+| `value ADDRESS LITERAL` | A value parameter, or an input or result whose source is `value` |
+| `input ID LITERAL` or `input ID none` | An input of the root, by its interface id. All of them are listed |
+| `TYPE ADDRESS HASH` | A snapshot parameter: data copied from a document. The hash is checked on reading |
+| `ROW ID NUMBER...` | One element of the snapshot above it, with its persistent id |
+
+- **Addresses:** `d1/57.factor` is a parameter or an input of node 57, `d3/21.812` an input of a group node, and
+  `d3/4` the result 4.
+- **Order:** the `value` lines follow the graph text; the parameters of a node come before its inputs. Then come the
+  inputs, then the snapshots in the graph text's order.
+- **All of them are there.** A missing value is an error, as is one the graph has no place for.
+
+## Literals
+
+| Type | Form |
+|---|---|
+| `bool` | `true` or `false` |
+| `int` | Decimal, 64 bits |
+| `float` | The shortest decimal form that reads back to the same bits, as `std::to_chars` writes it: `0.1`, `-0`, `1e-04`. NaN, infinity and numbers beyond a double's range are refused |
+| `string` | In quotes, see below |
+| `vec2`, `vec3`, `vec4` | Their floats, separated by a space |
+| an enum | The item's name |
+
+- **In quotes,** `"` and `\` get a backslash, a newline is `\n`, a tab `\t`, and any other control character `\xNN`. All
+  other bytes stay as they are, so UTF-8 can be read. Nothing else may be escaped.
+- **Other types have no literals.** A value of theirs only comes from a node. A `Ref` can't be a parameter either
+  (DEC-025).
+
+## Types and links
+
+- Built in: `bool`, `int`, `float`, `string`, `vec2`, `vec3`, `vec4`, and `pair`, which only feedback nodes use.
+- Registered in the op table by name: enums, opaque types such as a body, `Ref` types, and snapshot types (a row name and
+  1 to 4 numbers a row). `proc/` knows nothing else about them.
+- A link needs the same type at both ends. The only conversions are int to float and float to int, done by the run side.
+- `none` is allowed for an op's optional input. An input of a definition accepts `none` when everything it feeds does.
+  A result is never `none`.
+
+## Feedback
+
+Every type that may be fed back has two ops, `feedback.read.TYPE` and `feedback.write.TYPE`:
+
+```
+  node 10 feedback.read.float
+    initial = in 5
+  node 11 num.add
+    a = 10 value
+    b = in 5
+  node 12 feedback.write.float
+    pair = 10 pair
+    value = 11 sum
+```
+
+- The `pair` link says which write belongs to which read. Each read needs exactly one write, of its type, in the same
+  definition.
+- A write has no outputs, so the loop above is no cycle in the graph. The value goes back between two runs.
+
+## What is checked
+
+- **Where:** `check()` checks a program, whoever made it, and `read_graph()` calls it. `check_values()` does the same
+  for the values. An error names the definition and the node, and the line if it is about one.
+- **Cycles are per socket.** An output of a group that doesn't depend on one of its inputs may feed that input.
+- **Limits** (`proc::Limits`): 8 MB of text, 256 interface sockets on a side, groups nested 64 deep, 2^20 outputs in one
+  definition. No function in `proc/` recurses, so neither nesting nor a long chain of nodes can use up the stack.
+- **Not limited:** how many instances a graph stands for. 64 definitions that each use the one before twice are a short,
+  correct text with 2^64 instances. The evaluator has to deal with that.
+
+## Hashes
+
+- **Of the graph text:** over its exact bytes. The values text uses it, since its addresses contain labels.
+- **Of a definition:** over its text without labels, the versions of its ops, and for each group node the hash of the
+  definition it uses. It stays the same when the numbering shifts, and changes with anything inside.
+- **Of a snapshot:** over the type's name, the ids, and the bits of the numbers.

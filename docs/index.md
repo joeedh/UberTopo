@@ -51,6 +51,8 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-core.md](design/procedural-core.md) — **Draft v0.4** (DEC-025, DEC-027): the procedural core's requirements, persistent IDs, one IR, node groups, feedback cycles, determinism tiers; open items OI-PC-3, -7, -8
 
+- [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, literals, what is checked, limits, hashes
+
 - [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted; node lists are proposals): the minimum set of five generators, helper nodes, assemblies
 
 ### UV generation
