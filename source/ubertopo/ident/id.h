@@ -39,6 +39,10 @@ inline constexpr DomainTag BoolLabel = DomainTag(264);
 inline constexpr DomainTag BoolVertex = DomainTag(265);
 inline constexpr DomainTag BoolFace = DomainTag(266);
 inline constexpr DomainTag BoolRegion = DomainTag(267);
+/* the procedural IR (proc/) */
+inline constexpr DomainTag ProcText = DomainTag(268);
+inline constexpr DomainTag ProcDefinition = DomainTag(269);
+inline constexpr DomainTag ProcSnapshot = DomainTag(270);
 } // namespace tag
 
 namespace detail {

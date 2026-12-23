@@ -1,0 +1,68 @@
+#pragma once
+
+/* What is wrong with a graph or a text. A function that can fail returns false and fills an
+ * Error: the first thing it found. */
+
+#include "ubertopo/proc/text.h"
+
+namespace ubertopo::proc {
+
+enum class ErrorCode : uint8_t {
+  None,
+  /** The text ends before its `end` line. */
+  Truncated,
+  /** A line that isn't one of the format's. */
+  Malformed,
+  /** Correct, but not written the one way the format allows (order, spacing, number form). */
+  NotCanonical,
+  /** Over one of the Limits. */
+  TooLarge,
+  UnknownOp,
+  /** The op table has another version of the op. */
+  OpVersion,
+  UnknownType,
+  MissingDefinition,
+  MissingNode,
+  /** No input, output, parameter or interface socket of that name or id. */
+  MissingSocket,
+  /** An input, parameter or result that has to be given and isn't. */
+  MissingInput,
+  /** A literal that isn't one of its type. */
+  WrongType,
+  /** A link between types that don't convert. */
+  NoConversion,
+  /** `value` on an input whose type has no literals. */
+  NoLiteral,
+  /** `value` on an input that takes a Ref: a Ref only comes from a node (DEC-025). */
+  RefLiteral,
+  /** `none` for something that needs a value. */
+  NoneNotAllowed,
+  /** NaN, infinity, or a number no double can hold. */
+  NotFinite,
+  DuplicateId,
+  Cycle,
+  /** A definition that contains itself. */
+  Recursion,
+  /** A feedback node without exactly one partner of its type. */
+  FeedbackPair,
+  /** The values belong to another graph text. */
+  WrongGraph,
+};
+
+struct Error {
+  ErrorCode code = ErrorCode::None;
+  /** Index into Program::defs, or -1. */
+  int def = -1;
+  /** Definition::label of it. */
+  string def_label;
+  /** The node, or for a result the interface output; 0 where neither applies. */
+  int64_t node = 0;
+  /** From 1; 0 when the error isn't about a line. */
+  int line = 0;
+  string message;
+
+  /** For people: `line 12, d1/41: ...`. */
+  string describe() const;
+};
+
+} // namespace ubertopo::proc
