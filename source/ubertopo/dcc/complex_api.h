@@ -41,6 +41,7 @@
 #include "ubertopo/dcc/complex_ops.h"
 #include "ubertopo/dcc/complex_render.h"
 #include "ubertopo/dcc/complex_unwrap.h"
+#include "ubertopo/dcc/complex_validate.h"
 #include "ubertopo/dcc/complex_spatial.h"
 #include "ubertopo/dcc/edit_command.h"
 
@@ -262,7 +263,8 @@ template <geom::CoordType C> coredcc::Status register_complex_capabilities(cored
  * - operators: `extrude`, `cutHole`;
  * - occupancy: `setOccupancy`, `setOccupancyAt`;
  * - UV layouts: `unwrap`, `listLayouts`, `renameLayout`, `deleteLayout`;
- * - queries: `clearance`, `thickness`, `thicknessAt`. */
+ * - queries: `clearance`, `thickness`, `thicknessAt`;
+ * - the whole complex: `validate`, `contentHash`. */
 inline coredcc::Status register_complex(coredcc::Runtime &rt)
 {
   namespace dd = datapath_detail;
@@ -388,6 +390,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(register_complex_layouts(rt));
   CDCC_TRY(register_complex_clearance(rt));
   CDCC_TRY(register_complex_thickness(rt));
+  CDCC_TRY(register_complex_validate<C>(rt));
   return register_complex_type<C>(rt, coredcc::StructId::of(kComplexStruct), complex_set_undo);
 }
 

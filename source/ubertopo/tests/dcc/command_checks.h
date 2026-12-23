@@ -14,8 +14,9 @@
 namespace {
 
 /** True if the command @p id and each of its inputs and outputs has a
- * description; names those that don't. */
-[[maybe_unused]] bool described(cd::Runtime &rt, const char *id)
+ * description; names those that don't. With @p fields, also each field of an
+ * output that is a list of structs. */
+[[maybe_unused]] bool described(cd::Runtime &rt, const char *id, bool fields = false)
 {
   const cd::CommandDef *d = rt.ext<cd::CommandRegistry>().find(id);
   if (!d) {
@@ -34,6 +35,11 @@ namespace {
   }
   for (int i = 0; i < d->outputCount(); i++) {
     check(d->outputDef(i), "output");
+    const cd::ListMeta *list = d->outputDef(i).listMeta();
+    const cd::StructMeta *item = list && fields ? list->item->structMeta() : nullptr;
+    for (int j = 0; item && j < item->count(); j++) {
+      check(item->at(j), "output field");
+    }
   }
   return ok;
 }
