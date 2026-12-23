@@ -658,11 +658,20 @@ void brute_force(int n)
           ta3[k] = {x[k][0], x[k][1], x[k][2]};
           tb3[k] = {y[k][0], y[k][1], y[k][2]};
         }
-        const test::ExactTris ex(ta3, tb3, {L, H});
+        /* H is infinite when the query stopped early (NotUnder, Beyond): every distance is under it, and
+         * BigInt has no infinity, so it stays out of the exact numbers. */
+        const bool h_finite = std::isfinite(H);
+        const test::ExactTris ex(ta3, tb3, h_finite ? std::vector<double>{L, H} : std::vector<double>{L});
         const test::Rat d2 = ex.dist2();
-        const test::BigInt l = ex.scaled(L), h = ex.scaled(H);
+        const test::BigInt l = ex.scaled(L);
         all_ge = all_ge && (l * l * d2.d).cmp(d2.n) <= 0;
-        some_le = some_le || d2.n.cmp(h * h * d2.d) <= 0;
+        if (h_finite) {
+          const test::BigInt h = ex.scaled(H);
+          some_le = some_le || d2.n.cmp(h * h * d2.d) <= 0;
+        }
+        else {
+          some_le = true;
+        }
       }
     }
     checked++;
