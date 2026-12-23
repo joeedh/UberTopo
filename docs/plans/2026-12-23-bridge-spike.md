@@ -223,10 +223,13 @@ The bridge keeps each definition's text and its table of values, and what they w
 | Kept | Made again when |
 |---|---|
 | A definition's text | its `topology()` has another serial, or one of these differs: a structural parameter, a script's text, which unlinked inputs have a literal in use, and for its group nodes, which inner inputs have a default or accept `none` |
-| A definition's values | its `contentVersion` moved, that of a definition it uses directly moved, the Library's epoch moved, or its text was made again |
-| The order and labels of definitions, and the hashes without labels | any text was made again, or the Library's epoch moved |
-| The check for recursion and cycles, for every definition reached | any text was made again, or the Library's epoch moved |
+| A definition's values | its `contentVersion` moved, that of a definition it uses directly moved, or its text was made again |
+| The order and labels of definitions, the hashes without labels, and the check for recursion and cycles, for every definition reached | any text was made again, the root is another one, or the last check failed |
+| The names of blocks, for errors and warnings | in every translation: a rename moves no version of the graph |
 | A curve's snapshot | the content hash of its block differs |
+
+Corrected in stage 5: the Library's epoch was a reason here and isn't needed, as every reference is looked up in each
+translation.
 
 - **`structureVersion` isn't enough.** `setParam` moves only `contentVersion`, also for a structural parameter such as
   a script's text. So when `contentVersion` moves, the bridge compares the structural parameters with those it used.

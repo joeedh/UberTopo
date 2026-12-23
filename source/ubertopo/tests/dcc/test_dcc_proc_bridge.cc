@@ -186,6 +186,20 @@ void test_roots()
   UT_CHECK(n.k.translate(n.root) && n.k.good && str(n.k.b.graph().graph.text) == kNumbers);
 }
 
+/* The registries can change under a kept definition too. */
+void test_late_type()
+{
+  Numbers n;
+  UT_CHECK(ok(n.def("d4").insertNode(node_state(50, "proc.late"))));
+  UT_CHECK(n.k.translate(n.root) && !n.k.good && n.k.b.error().code == Code::UnknownType);
+  const std::string before = n.k.got;
+  cd::NodeTypeDef def("proc.late");
+  def.kind(dcc::kProcKind).output("x", "float");
+  UT_CHECK(ok(n.d.rt.ext<cd::NodeTypeRegistry>().add(std::move(def)).status()));
+  UT_CHECK(n.k.translate(n.root) && !n.k.good && n.k.got != before);
+  printf("late type: %slate type: %s", before.c_str(), n.k.got.c_str());
+}
+
 /* ---- scripts ---- */
 
 void test_scripts()
@@ -425,6 +439,7 @@ int main()
   test_epoch();
   test_names();
   test_roots();
+  test_late_type();
   test_scripts();
   test_path_order();
   test_path_refusals();

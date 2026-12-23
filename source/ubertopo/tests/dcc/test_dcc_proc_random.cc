@@ -668,7 +668,7 @@ struct Counts {
   int64_t applied[kKinds] = {}, refused[kKinds] = {};
   int64_t good = 0, failed = 0, warned = 0;
   std::map<std::string, int64_t> errors;
-  /* A cycle in another definition than the one that was edited, and further up than its users. */
+  /* Edits that closed a cycle in another definition, and in one that doesn't use the edited one directly. */
   int64_t cycles_up = 0, cycles_two_up = 0;
   /* What the kept bridge did, and what a new one did each time. */
   dcc::ProcCounts kept, fresh;
@@ -759,6 +759,7 @@ Difference run_document(uint64_t seed, const dcc::ProcReason *ignored, bool prin
   Difference diff;
   /* False when there is a difference. */
   auto compare = [&](const char *after) {
+    const bool was_good = main.good;
     if (!main.translate(w.root_handle())) {
       diff = {after, main.got, main.want};
       return false;
@@ -774,7 +775,7 @@ Difference run_document(uint64_t seed, const dcc::ProcReason *ignored, bool prin
       const dcc::ProcError &e = main.b.error();
       c.errors[error_name(e)]++;
       if (e.ir == proc::ErrorCode::Cycle) {
-        if (!w.edited.isNull() && !(w.edited == e.block)) {
+        if (was_good && !w.edited.isNull() && !(w.edited == e.block)) {
           c.cycles_up++;
           c.cycles_two_up += !uses_directly(w, e.block, w.edited);
         }
@@ -843,7 +844,7 @@ void print_counts(const Counts &c)
   for (const auto &[what, n] : c.errors) {
     printf("  error: %-21s %d\n", what.c_str(), int(n));
   }
-  printf("  cycles outside the definition edited: %d, two or more up: %d\n", int(c.cycles_up), int(c.cycles_two_up));
+  printf("  cycles closed in another definition than the edited one: %d, two or more up: %d\n", int(c.cycles_up), int(c.cycles_two_up));
   printf("made by the kept bridge, and by new ones: definitions read %d of %d, texts %d of %d, values %d of %d, "
          "programs checked %d of %d, snapshots %d of %d\n",
          int(c.kept.definitions_read), int(c.fresh.definitions_read), int(c.kept.texts_made), int(c.fresh.texts_made),
