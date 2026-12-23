@@ -5,6 +5,7 @@
 # no objects: they only give usage requirements.
 set(UT_SHARED_MEMBERS
   ubertopo_curves ubertopo_spatial ubertopo_topo ubertopo_ops ubertopo_csg ubertopo_uv ubertopo_uv_debug
+  ubertopo_proc
   ut_uv_cases ut_uv_eval ut_uvlab_lib ut_shared_probe
   platform util math attr predicates detmath solve)
 set(UT_SHARED_INTERFACES ubertopo_geom ubertopo_ident)
@@ -83,6 +84,11 @@ ut_test(test_tri_distance.cc ubertopo_geom)
 add_test(NAME test_tri_distance_long COMMAND test_tri_distance --long)
 ut_test(test_tri_meet.cc ubertopo_geom)
 ut_test(test_ident.cc ubertopo_ident)
+# proc/: the IR of procedural graphs and its text (plan 2026-12-23-bridge-spike)
+ut_test(test_proc_ops.cc ubertopo_proc)
+ut_test(test_proc_text.cc ubertopo_proc)
+ut_test(test_proc_check.cc ubertopo_proc)
+ut_test(test_proc_hostile.cc ubertopo_proc)
 # The sentinel for the shared test library (UT_TESTS_SHARED): library-side probes
 # and a test that fails when its own copy of a header static isn't the library's.
 # It holds in a static build too.
@@ -197,6 +203,9 @@ ut_test(test_daylit_road.cc ubertopo_topo)
 # a static check: pcurves are read as geometry only through coedge_pcurve
 add_test(NAME check_pcurve_readers
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}/source/ubertopo -P ${CMAKE_CURRENT_SOURCE_DIR}/check_pcurve_readers.cmake)
+# a static check (DEC-027): only dcc/ and tests/dcc/ include coredcc
+add_test(NAME check_coredcc_includes
+  COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}/source/ubertopo -P ${CMAKE_CURRENT_SOURCE_DIR}/check_coredcc_includes.cmake)
 ut_test(test_edit_surfaces.cc ubertopo_topo)
 ut_test(test_road_terrain.cc ubertopo_topo)
 ut_test(test_edit_random.cc ubertopo_topo)

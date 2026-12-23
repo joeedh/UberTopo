@@ -11,6 +11,12 @@ add_library(ubertopo_ident INTERFACE)
 target_include_directories(ubertopo_ident INTERFACE ${PROJECT_SOURCE_DIR}/source)
 target_link_libraries(ubertopo_ident INTERFACE util)
 
+# proc/: the procedural graph's IR, its text form and the op table (plan
+# 2026-12-23-bridge-spike). A run part: no coredcc, and no geometry either (DEC-027).
+add_library(ubertopo_proc STATIC proc/check.cc proc/line_reader.cc proc/op_table.cc proc/read_graph.cc
+            proc/text.cc proc/values.cc proc/write_graph.cc)
+target_link_libraries(ubertopo_proc PUBLIC ubertopo_ident util)
+
 # curves/: exact curves with certified bounds (plan P4a); evaluated in double,
 # not templated on the coordinate type. detmath: deterministic transcendentals.
 add_library(ubertopo_curves STATIC
