@@ -1,0 +1,17 @@
+ubertopo-run 1
+graph 4df2ee5a289e1a7958fec353381a76ab
+value d3/12.distance 0.1
+value d4/10.distance 0.05
+value d6/12.distance 2
+value d6/13.distance 0
+value d6/14.distance -2
+value d6/33.1 0.8
+value d6/35.distance 0.2
+input 1 1.2
+input 2 2.5
+curve d6/10.block 7d53c1c2b6e2df0a83ad938054c21bb5
+  point 0000000000000fce0000000000000001 0 0 0
+  point 0000000000000fce0000000000000002 12 0 0
+  point 0000000000000fce0000000000000003 20 6 0
+  point 0000000000000fce0000000000000004 30 6 1
+end

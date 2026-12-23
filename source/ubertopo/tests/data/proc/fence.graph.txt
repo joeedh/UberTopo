@@ -1,0 +1,116 @@
+ubertopo-proc 1
+op body.box 1
+op body.extrude 1
+op body.merge 1
+op body.place 1
+op curve.stations 1
+op doc.curve 1
+op feedback.read.points 1
+op feedback.write.points 1
+op math.add 1
+op math.mul 1
+op points.follow 1
+op points.offset 1
+def d1 group
+  in 1 points "points"
+  out 2 points "points"
+  node 10 feedback.read.points
+    initial = in 1
+  node 11 points.follow
+    last = 10 value
+    target = in 1
+  node 12 feedback.write.points
+    pair = 10 pair
+    value = 11 points
+  result 2 = 11 points
+def d2 script
+  in 1 float "height"
+  out 2 float "width"
+  text "width = height * 0.1 + 0.05;"
+def d3 group
+  in 1 float "height"
+  out 2 body "body"
+  out 3 ref.face "top"
+  node 10 group d2
+    1 = in 1
+  node 11 body.box
+    size_x = 10 2
+    size_y = 10 2
+    size_z = in 1
+  node 12 body.extrude
+    body = 11 body
+    face = 11 top
+    distance = value
+  result 2 = 12 body
+  result 3 = 12 top
+def d4 group
+  in 1 body "body"
+  in 2 ref.face "top"
+  out 3 body "body"
+  node 10 body.extrude
+    body = in 1
+    face = in 2
+    distance = value
+  result 3 = 10 body
+def d5 group
+  in 1 float "height"
+  out 2 body "body"
+  out 3 ref.face "top"
+  node 10 group d3
+    1 = in 1
+  node 11 group d4
+    1 = 10 2
+    2 = 10 3
+  result 2 = 11 3
+  result 3 = 10 3
+def d6 root
+  in 1 float "height"
+  in 2 float "spacing"
+  out 3 body "body"
+  node 10 doc.curve
+  node 11 curve.stations
+    path = 10 path
+    spacing = in 2
+  node 12 points.offset
+    points = 11 points
+    distance = value
+  node 13 points.offset
+    points = 11 points
+    distance = value
+  node 14 points.offset
+    points = 11 points
+    distance = value
+  node 21 group d1
+    1 = 12 points
+  node 22 group d1
+    1 = 13 points
+  node 31 group d5
+    1 = in 1
+  node 32 group d5
+    1 = in 1
+  node 33 group d3
+    1 = value
+  node 34 group d4
+    1 = 33 2
+    2 = 33 3
+  node 35 body.extrude
+    body = 34 3
+    face = 33 3
+    distance = value
+  node 41 body.place
+    body = 31 2
+    points = 21 2
+  node 42 body.place
+    body = 32 2
+    points = 22 2
+  node 43 body.place
+    body = 35 body
+    points = 14 points
+  node 51 body.merge
+    a = 41 body
+    b = 42 body
+  node 52 body.merge
+    a = 51 body
+    b = 43 body
+  result 3 = 52 body
+end
