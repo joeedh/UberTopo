@@ -1,7 +1,7 @@
 # Bridge spike: from a `GraphDef` to IR text to a result
 
-Status: **draft 4** (2026-12-23), proposed, not approved. Pressure-tested twice; §9 records what broke.
-Plan 2 of the [procedural tasklist](procedural-tasklist.md).
+Status: **draft 4** (2026-12-23), proposed, not approved. Pressure-tested twice; §9 records what broke. Plan 2 of the
+[procedural tasklist](procedural-tasklist.md).
 
 - **Decided already, not reopened here:** DEC-025, DEC-027, PD-002 and PD-005.
 - **Sources:** [procedural-core.md](../design/procedural-core.md) §2.3 and §3;
@@ -12,17 +12,16 @@ Plan 2 of the [procedural tasklist](procedural-tasklist.md).
 
 ## 1. What the spike answers
 
-1. Can a `GraphDef` of a compiled kind be translated, one definition at a time, into text that is the same every
-   time?
+1. Can a `GraphDef` of a compiled kind be translated, one definition at a time, into text that is the same every time?
 2. Does a program without coredcc get an equal result from that text?
 3. Can equal group instances share cached results while every element keeps an id of its own?
 4. Can a parameter change without translating anything again?
 5. Can feedback, scripts and input from the document all be expressed this way?
 
-**Not in the spike:** the evaluator's final API, cycles on (iteration), threads, region-keyed dependencies,
-`switch`, `group.map`, attributes, random numbers, the script language's design, UI, commands, and showing a result
-in forgedcc. PD-008 has generators build in Lattice coordinates; the operators used here exist only for `double`, so
-the spike uses `double`.
+**Not in the spike:** the evaluator's final API, cycles on (iteration), threads, region-keyed dependencies, `switch`,
+`group.map`, attributes, random numbers, the script language's design, UI, commands, and showing a result in forgedcc.
+PD-008 has generators build in Lattice coordinates; the operators used here exist only for `double`, so the spike uses
+`double`.
 
 ## 2. The proof
 
@@ -56,8 +55,7 @@ before its ops exist. They need more than the fence does:
   height in G2).
 - **Collections** (points, placements) are value types with named columns, so the text only names their type.
 - **Lists of records** (profile points, alignment segments, lanes) are chains of nodes, one for each record. If that
-  is
-  unusable, the finding goes to plan 3.
+  is unusable, the finding goes to plan 3.
 - **Merges** have two body inputs and are chained, since a coredcc node type has fixed sockets.
 - **Terrain samples** are a second kind of snapshot, with a content hash like the curve's.
 - **Connector names** are strings that an op looks up in a body made in the graph, so no id comes from outside.
@@ -107,14 +105,14 @@ Equal hashes would also hold if both sides were wrong in the same way. So the te
 - `proc/` doesn't know geometry. A value type is registered with a name and functions to hash a value, list its ids
   and rename its ids. This tests generators §6.6's first risk.
 - `register_complex` doesn't call the bridge's registration, so no host sees the kind yet.
-- A CMake scan, modelled on `check_pcurve_readers.cmake`, fails when a file outside `dcc/` and `tests/dcc/` includes
-  a coredcc header. It is recommended in DEC-027 and doesn't exist yet.
+- A CMake scan, modelled on `check_pcurve_readers.cmake`, fails when a file outside `dcc/` and `tests/dcc/` includes a
+  coredcc header. It is recommended in DEC-027 and doesn't exist yet.
 
 ### 3.2 The op table
 - One entry per op: name, version, inputs, outputs, parameters, and a function. A parameter is *structural* or a
   *value*.
-- The bridge makes the coredcc node types from this table: `payloadInput` for value types without a literal,
-  `param` for structural parameters, `valueParam` for the rest.
+- The bridge makes the coredcc node types from this table: `payloadInput` for value types without a literal, `param`
+  for structural parameters, `valueParam` for the rest.
 - A `Ref` parameter is refused when the table is built (DEC-025).
 
 ### 3.3 The IR text
@@ -136,8 +134,8 @@ def d1 group                             input spacing 2.5
   result 902 = 57 body
 ```
 
-- **Order:** definitions depth first from the root, following group nodes by `NodeId`, each after those it uses.
-  Nodes go by `NodeId`, interface sockets by id, inputs in the op table's order.
+- **Order:** definitions depth first from the root, following group nodes by `NodeId`, each after those it uses. Nodes
+  go by `NodeId`, interface sockets by id, inputs in the op table's order.
 - **Not in it:** `BlockId`s, labels, positions, link ids, and the order of edits.
 - **Numbers** use the shortest decimal form that reads back to the same bits (`std::to_chars`). NaN and infinity are
   refused.
@@ -153,13 +151,11 @@ def d1 group                             input spacing 2.5
 ### 3.4 The evaluator
 - **It pulls single sockets, not nodes.** A group with feedback can have an output that doesn't depend on its input.
   coredcc then lets that output feed the input, which looks like a cycle if a group is evaluated as one node.
-- **The cache key** of a node: op and version, structural parameters, values, the hashes of its inputs, its
-  `NodeId`, how deeply its definition is nested, and the determinism tier, of which the spike has one. It doesn't
-  contain the instance path, so equal instances share
-  results without a cache for groups.
+- **The cache key** of a node: op and version, structural parameters, values, the hashes of its inputs, its `NodeId`,
+  how deeply its definition is nested, and the determinism tier, of which the spike has one. It doesn't contain the
+  instance path, so equal instances share results without a cache for groups.
 - **A value's hash covers the levels of its ids** (§3.5) as well as its content. Two bodies can be equal in content
-  and
-  differ in who made their ids, and one must not be returned for the other.
+  and differ in who made their ids, and one must not be returned for the other.
 - **`feedback.read` isn't cached.** Its result is the state value, whose hash then goes into the keys of what uses it.
 - **The run side checks the text itself,** because a file can hold anything: unknown ops or versions, missing nodes,
   wrong types, cycles, recursion, and a `Ref` given as a literal.
@@ -174,8 +170,7 @@ body which only passes through a group, and a `Ref` taken before the group then 
 - **A node at depth d** makes ids `H(d, NodeId, what the op adds)`, at level d. Ids that an op keeps also keep their
   level.
 - **A value leaves a group** at depth d through group node g: ids at level d become `H(g, id)` at level d − 1. All
-  other
-  ids stay as they are, with their level. The value remembers for each completed id the pair (g, inner id).
+  other ids stay as they are, with their level. The value remembers for each completed id the pair (g, inner id).
 - **A value enters a group** at depth d through g: an id at level d − 1 that g itself completed becomes the inner id
   again, at level d. Without this, an element that leaves a group and comes back has two ids. That happens when a
   group's output feeds its own input, directly or through a feedback pair.
@@ -194,24 +189,19 @@ body which only passes through a group, and a `Ref` taken before the group then 
 | A duplicated definition has the same `NodeId`s, and one copy's body goes into the other | The depth is part of the hash, so the ids differ. Instances at different depths share nothing |
 
 - **One body that reaches a merge by two routes** brings the same ids twice: a box and the same box extruded, or a
-  body
-  and its own earlier state. That is an error which names the merge. The graph has to say what tells them apart.
+  body and its own earlier state. That is an error which names the merge. The graph has to say what tells them apart.
 - **Derived ids:** an edge id is a hash of its vertex ids, and a region id depends on the smallest face-side id. A
   rename changes vertices and faces, and derives the rest again. A `Ref` to an edge holds its two vertex ids. The
-  spike
-  has no `Ref` to a region.
+  spike has no `Ref` to a region.
 - **`body.place` isn't this rename.** It makes new elements: every id becomes `H(d, place node, point id, id)` at
-  level
-  d, whatever its level was. Without the node in the hash, two place nodes on the same points would collide.
+  level d, whatever its level was. Without the node in the hash, two place nodes on the same points would collide.
 - **Every rename checks for equal ids** and fails if two elements get one.
 - **Consequence:** moving nodes into a group, or out of one, changes the ids of what they make, and the path that
-  their
-  feedback state is kept under. Whatever names those elements by id from outside the graph then loses its target: a
-  manual override, a saved selection. State starts again from `initial`. Renaming a group node, or moving it on the
-  canvas, changes nothing.
+  their feedback state is kept under. Whatever names those elements by id from outside the graph then loses its
+  target: a manual override, a saved selection. State starts again from `initial`. Renaming a group node, or moving it
+  on the canvas, changes nothing.
 - **How a body is renamed:** the spike builds it again through `build_from_arrays`, since the builder orders rows by
-  id.
-  That keeps positions, loops and ids only. A body with anything else is refused, not silently reduced: attribute
+  id. That keeps positions, loops and ids only. A body with anything else is refused, not silently reduced: attribute
   columns, wires, curves, surfaces, face flags, side hints, a tolerance or frame that isn't the default. Row order and
   the traces of deleted rows, which an extruded body has, are lost without a refusal. So `content_hash` is compared
   between runs, never between a body and its renamed copy.
@@ -230,32 +220,29 @@ The bridge keeps each definition's text and its table of values, and what they w
 | A curve's snapshot | the content hash of its block differs |
 
 - **`structureVersion` isn't enough.** `setParam` moves only `contentVersion`, also for a structural parameter such as
-  a
-  script's text. So when `contentVersion` moves, the bridge compares the structural parameters with those it used.
+  a script's text. So when `contentVersion` moves, the bridge compares the structural parameters with those it used.
 - **An edit in an inner definition can close a cycle** in one that uses it, and moves no version of the outer one. So
-  the
-  check covers every definition, not only the changed one.
+  the check covers every definition, not only the changed one.
 - **`topology()` already checks** the interfaces of the definitions it uses, and the registries.
 - **A definition's values depend on the ones it uses:** an unlinked input of a group node takes the default of the
-  inner
-  definition's interface.
+  inner definition's interface.
 
 ### 3.7 Feedback
 - Two node types for each value type, since a coredcc socket has one fixed type: `feedback.read` (input `initial`;
-  outputs `value` and `pair`) and `feedback.write` (inputs `pair`
-  and `value`; no outputs). `pair` has a socket type of its own.
+  outputs `value` and `pair`) and `feedback.write` (inputs `pair` and `value`; no outputs). `pair` has a socket type
+  of its own.
 - The bridge refuses a read or write without exactly one partner.
 - A run is `run(graph, values, state in) → (outputs, state out)`. State is keyed by the path of group `NodeId`s and
   the read's `NodeId`.
 - **Which writes run:** the write of every read that was evaluated, repeated until no new read appears. Nothing else
   pulls a write, since it has no output.
-- **State of a read that wasn't evaluated** is kept as it was. State whose read no longer
-  exists, or has another type, is dropped and reported.
+- **State of a read that wasn't evaluated** is kept as it was. State whose read no longer exists, or has another type,
+  is dropped and reported.
 - **A run with an error** returns the state it was given. Errors aren't cached, so each names its own instance.
 
 ### 3.8 Scripts
-- A script is a definition whose only node is `proc.script`, with the text as a structural parameter. The interface
-  is the signature, and sockets are used by name.
+- A script is a definition whose only node is `proc.script`, with the text as a structural parameter. The interface is
+  the signature, and sockets are used by name.
 - The run side parses it into the same IR nodes that a person would have wired.
 - The spike's language has `name = expression;` with `+ - * /`, numbers and parentheses. **It is thrown away.** It
   says nothing about the real language.
@@ -267,15 +254,13 @@ The bridge keeps each definition's text and its table of values, and what they w
   their vertex ids, and a content hash.
 - It refuses a branching or closed chain, a curved edge and a missing block.
 - This makes `doc.curve` one of DEC-025's resolve nodes: ids from outside enter through it and nowhere else. An op
-  that
-  gets a `Ref` which its body doesn't have fails, naming the link and the node that made the `Ref`.
+  that gets a `Ref` which its body doesn't have fails, naming the link and the node that made the `Ref`.
 
 ### 3.10 What the bridge refuses
 Each with the definition and node it concerns, and each with a test: unknown type, a node of another kind, a group
 that is missing, of another kind or recursive, a cycle (`graphCycles`), a link to an interior socket, a conversion the
-IR doesn't have, an unpaired feedback node, a script beside other nodes, a
-node saved with another version of its op. Broken links are reported and ignored, as
-coredcc ignores them.
+IR doesn't have, an unpaired feedback node, a script beside other nodes, a node saved with another version of its op.
+Broken links are reported and ignored, as coredcc ignores them.
 
 ## 4. What stays and what is thrown away
 
@@ -299,13 +284,11 @@ coredcc ignores them.
 
 Two tests on random graphs with nested groups, feedback and pass-through:
 - **Against a reference evaluator:** no cache, and every id holds its full path from the root. The graphs must include
-  groups whose output comes back to their own input. The two results must have
-  the same geometry and a one-to-one match between ids, and each `Ref` must name the matching element.
+  groups whose output comes back to their own input. The two results must have the same geometry and a one-to-one
+  match between ids, and each `Ref` must name the matching element.
 - **Against a fresh translation:** after each random edit, the bridge's text and values must equal those of a new
-  bridge.
-  The edits include links that close a cycle two definitions up, interface defaults, names and types of inner
-  definitions, links onto inputs with a literal, and
-  undo.
+  bridge. The edits include links that close a cycle two definitions up, interface defaults, names and types of inner
+  definitions, links onto inputs with a literal, and undo.
 
 **Measured, without a limit set beforehand:** the time to translate, read and evaluate the fence at 10 and 1,000
 stations, and the time to rename a body against the time to make it.
@@ -327,16 +310,13 @@ Each goes to a fresh builder agent. Each ends with its tests passing and a commi
 1. **IR and text:** `proc/` with the op table, IR, reader, writer and checks; the include scan. Tests with number ops
    only.
 2. **First bridge:** whether a `GraphDef` can be translated at all is the least proven part, so it comes before
-   anything
-   that depends on it. No evaluation, geometry or snapshots.
+   anything that depends on it. No evaluation, geometry or snapshots.
    - Node types made from the op table for a few number ops, one group used twice, one feedback pair.
    - The text is the same, byte for byte, for the same graph built in another order, after undo and redo, and after
-     save
-     and load.
+     save and load.
    - A structural parameter changed with `setParam` changes the text, although only `contentVersion` moves.
    - What copy, paste, duplicate, delete and undo do to a feedback pair, and to half of one. The result is recorded
-     here.
-     If a pair can't be kept intact, §6 applies before stage 3 starts.
+     here. If a pair can't be kept intact, §6 applies before stage 3 starts.
 3. **Evaluator:** pull, cache, state, scripts, and the id rules on a small test value type that has ids and no
    geometry. The reference evaluator and the random graphs come here, before any geometry depends on the rules.
 4. **Geometry:** the spike's ops, renaming a body, the fence as hand-written text, and `test_proc_run`.
@@ -354,21 +334,17 @@ Each goes to a fresh builder agent. Each ends with its tests passing and a commi
 ## 8. Decisions for the owner
 
 1. **The id rule of §3.5** (levels). Recommended: test it as written. Alternative A only answers cost, and alternative
-   B
-   gives up sharing.
+   B gives up sharing.
    - **The price, with this rule and with alternative B:** when someone moves nodes into a group or out of one, a
-     manual
-     override on an element those nodes made loses its target. Overrides aren't built yet (procedural-core §3.1 only
-     reserves a place for them).
+     manual override on an element those nodes made loses its target. Overrides aren't built yet (procedural-core §3.1
+     only reserves a place for them).
    - The command that groups nodes knows the old and the new place, so it could correct the overrides. That isn't
      designed, and isn't part of the spike. It belongs to the plan for overrides.
 2. **Where the code goes.** Recommended: `proc/` and `dcc/proc/` from the start, on a branch, with the spike's ops
-   under
-   `tests/`. A separate `spikes/` folder would leave the target split untested.
+   under `tests/`. A separate `spikes/` folder would leave the target split untested.
 3. **The path as a chain of wires in a complex.** Recommended: yes, since there is no curve block to use.
 4. **G2 and G3 are translated but not run.** Recommended: yes. Running them needs the ops of plans 5 and later. It
-   adds
-   literals, `none` and a second kind of snapshot to the text.
+   adds literals, `none` and a second kind of snapshot to the text.
 
 ## 9. Pressure test record
 
@@ -416,9 +392,8 @@ graphs with a reference that has no cache and full-path ids. The bodies are sets
 
 **Held:**
 - With the fix, 150,000 graphs of five runs each gave no difference from the reference: nesting to depth 4,
-  definitions
-  used at two depths, duplicated definitions, state across runs. I ran 20,000 more with other seeds: 39 failed without
-  the fix and none with it.
+  definitions used at two depths, duplicated definitions, state across runs. I ran 20,000 more with other seeds: 39
+  failed without the fix and none with it.
 - The cache gave no wrong result in 1.5 million hits. Leaving out the depth, the `NodeId` or the levels in state each
   made graphs fail, so each is needed.
 - Extruding the same face twice keeps its id, and an extruded box carries nothing that a rename refuses (read, not
