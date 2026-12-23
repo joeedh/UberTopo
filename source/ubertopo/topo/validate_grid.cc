@@ -196,7 +196,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       auto report = [&](uint32_t g) {
         const std::pair<uint32_t, uint32_t> pr{std::min(f, g), std::max(f, g)};
         if (bad_pairs.insert(pr).second) {
-          rep.add(VC::FaceIntersection, ElemKind::Face, pr.first);
+          rep.add(VC::FaceIntersection, ElemKind::Face, pr.first, pr.second);
         }
       };
       auto known_bad = [&](uint32_t g) { return bad_pairs.count({std::min(f, g), std::max(f, g)}) != 0; };
@@ -246,6 +246,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     const auto chain = wire_chain<C>(k, sk, w);
     const ident::ContainerRef wc = econt[w];
     bool bad = false;
+    uint32_t bad_face = NONE;
     for (int si = 0; si + 1 < chain.size() && !bad; si++) {
       const uint32_t a = chain[si], b = chain[si + 1];
       const auto pd3 = geom::to_double3<C>(sk.pos(a)), qd3 = geom::to_double3<C>(sk.pos(b));
@@ -279,6 +280,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
         if (!k.faces.live(g)) {
           continue;
         }
+        bad_face = g; /* the last one tested: the face crossed, once bad is set */
         const FaceGrid::Rec *r = grid.face_rec(g);
         const bool large = r && r->tri_boxes.size() > 0;
         const util::Vector<Tri> *tg_list = large ? nullptr : tris_of(g);
@@ -324,7 +326,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       }
     }
     if (bad) {
-      rep.add(VC::WireCrossesFace, ElemKind::Edge, w);
+      rep.add(VC::WireCrossesFace, ElemKind::Edge, w, bad_face);
     }
   }
 

@@ -83,11 +83,19 @@ enum class ValidateCode : uint16_t {
 };
 
 const char *validate_code_name(ValidateCode c);
+/** What is wrong and, where it isn't plain, what to do about it: a sentence for
+ * people and scripts, for the faults that building or editing a shape can
+ * cause. Empty for the others: faults in how the complex is stored, and those
+ * of curves and surfaces. */
+const char *validate_code_text(ValidateCode c);
 
 struct ValidationIssue {
   ValidateCode code;
   ident::ElemKind kind;
   uint32_t index;
+  /** A second face involved, or NONE: the other face of a FaceIntersection
+   * (the one with the larger index), the face a wire crosses. */
+  uint32_t other_face = ident::NONE;
 };
 
 struct ValidationReport {
@@ -95,10 +103,10 @@ struct ValidationReport {
   uint32_t total = 0;                  /* including issues past the cap */
   static constexpr uint32_t kCap = 256; /* issues recorded */
 
-  void add(ValidateCode c, ident::ElemKind k, uint32_t index)
+  void add(ValidateCode c, ident::ElemKind k, uint32_t index, uint32_t other_face = ident::NONE)
   {
     if (issues.size() < kCap) {
-      issues.append({c, k, index});
+      issues.append({c, k, index, other_face});
     }
     total++;
   }

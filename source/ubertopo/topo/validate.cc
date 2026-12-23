@@ -73,6 +73,36 @@ const char *validate_code_name(ValidateCode c)
   return "?";
 }
 
+const char *validate_code_text(ValidateCode c)
+{
+  switch (c) {
+    case VC::NonPlanarFace:
+      return "the face isn't flat: its corners must all lie exactly in one plane. Move them into one, or split the "
+             "face into triangles";
+    case VC::NotProjectable:
+      return "the face overlaps itself seen along its projection axis. Split it into smaller faces";
+    case VC::HoleWinding:
+      return "a hole in the face runs the same way round as its outline. Reverse the order of the hole's corners";
+    case VC::ContainerGeometry:
+      return "it lies outside the face or region that is said to contain it";
+    case VC::LoopIntersection:
+      return "the face's outline crosses or touches itself or a hole";
+    case VC::HoleOutside:
+      return "a hole isn't inside the face's outline";
+    case VC::FaceIntersection:
+      return "two faces cross or touch where they share no edge or vertex; solids that only touch count too. Put them "
+             "in separate complexes, leave a gap, or make them share faces";
+    case VC::WireCrossesFace:
+      return "a loose edge meets a face away from a shared vertex. Move it away, or join the two at a vertex";
+    case VC::RegionsStale:
+      return "the stored regions aren't what the faces enclose";
+    case VC::SkeletonDegenerate:
+      return "a curved edge touches another edge of its face, or can't be turned into straight segments";
+    default:
+      return "";
+  }
+}
+
 void ValidationReport::print(FILE *out) const
 {
   fprintf(out, "validation: %u issue(s)\n", total);
