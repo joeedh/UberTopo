@@ -1,7 +1,7 @@
 # Bridge spike: from a `GraphDef` to IR text to a result
 
 Status: **draft 4** (2026-12-23), approved by the owner, all four decisions as recommended. Pressure-tested twice; §9
-records what broke. Stage 1 is built (§10). Plan 2 of the [procedural tasklist](procedural-tasklist.md).
+records what broke. Stages 1 and 2 are built (§10). Plan 2 of the [procedural tasklist](procedural-tasklist.md).
 
 - **Decided already, not reopened here:** DEC-025, DEC-027, PD-002 and PD-005.
 - **Sources:** [procedural-core.md](../design/procedural-core.md) §2.3 and §3;
