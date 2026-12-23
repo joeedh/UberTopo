@@ -285,3 +285,19 @@ taken into v2:
   so tests can see which reader refused (the pool-budget test needs the error, which `loadLibrary` hides).
 - **litestl gitlink:** `3e9bbb9`, #30 as rebase-merged onto litestl master (the same tree as the tested PR
   commit `755640e`).
+
+### Repeated saves (2026-12-23)
+
+From forgedcc's plan `docs/plans/2026-12-23-large-scene-speed.md`, stage 2. Headless forgedcc saves the document to memory after
+every change, and writing each complex again took most of that.
+
+- **A repeated save** (coredcc's `SaveOptions::repeated`) keeps each block's stream (`KeptStream` in `dcc/complex_block.h`), and the
+  next one writes it again while the complex's `topo::stream_stamp` is the same. Other saves neither keep streams nor use them.
+- **The stamp** (`topo/stream_stamp.h`) has everything `topo::write` reads: each group's `version()` and `schema_version()`, the
+  geometry store's version, and the frame, the flags and the generation floors by value. A new field in the stream must go
+  into it too.
+- **`version()` alone isn't enough:** a redo puts back a column list's old schema stamp, so the group's version, the newest of
+  all stamps, can be the same for two names of a layout. `test_dcc_repeated_save` fails without `schema_version()`.
+- **Memory:** the kept bytes count in `byteSize`. A complex that an undo step holds therefore counts them against the
+  history's budget too, and undo steps may be dropped somewhat earlier.
+

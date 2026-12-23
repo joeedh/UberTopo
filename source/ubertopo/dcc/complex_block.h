@@ -34,6 +34,7 @@
 #include "ubertopo/topo/face_bvh.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/io.h"
+#include "ubertopo/topo/stream_stamp.h"
 #include "ubertopo/topo/tess_cache.h"
 
 #include "litestl/io/bytes.h"
@@ -46,6 +47,7 @@
 #include <span>
 #include <memory>
 #include <string>
+#include <vector>
 #include <utility>
 
 namespace ubertopo::dcc {
@@ -228,6 +230,12 @@ template <geom::CoordType C> struct ElementItem {
   ident::PersistentId id;
 };
 
+/** What the last repeated save wrote of a complex, and its stamp then. */
+struct KeptStream {
+  topo::StreamStamp stamp{};
+  std::vector<uint8_t> bytes;
+};
+
 /** The data of an `ubertopo.Complex` block. Neither copyable nor movable. */
 template <geom::CoordType C, class Self> class EditCommand;
 template <geom::CoordType C> struct ComplexProvider;
@@ -318,6 +326,8 @@ private:
   mutable std::map<std::pair<uint8_t, ident::PersistentId>, ElementItem<C>> items;
   /** After the complex: its Skeleton refers to it. */
   mutable SpatialCache<C> spatial;
+  /** Null until a repeated save (BlockWriter::repeated) writes the complex. */
+  mutable std::unique_ptr<KeptStream> kept;
 
   void hold()
   {
@@ -362,7 +372,7 @@ template <geom::CoordType C> struct ComplexProvider {
   uint64_t byteSize(const coredcc::Datablock &b) const
   {
     auto *cb = static_cast<ComplexBlock<C> *>(b.clientData());
-    return cb ? complex_bytes(cb->k) : 0;
+    return cb ? complex_bytes(cb->k) + (cb->kept ? uint64_t(cb->kept->bytes.size()) : 0) : 0;
   }
   /** A copy with an empty journal; its geometry store is collected, since its
    * copy holds entries only the source's journal roots (§3.7). */
@@ -382,7 +392,11 @@ template <geom::CoordType C> struct ComplexProvider {
   }
   /** The complex's stream (topo::write) as one blob. Refused while an edit is
    * open on the block (a drag keeps a transaction open across ticks), so a
-   * save never holds uncommitted state; the host saves again after it. */
+   * save never holds uncommitted state; the host saves again after it.
+   *
+   * A repeated save (BlockWriter::repeated) keeps the stream, and the next one
+   * writes it again while the complex's stamp is the same. Other saves neither
+   * keep one nor use it. */
   coredcc::Status serialize(const coredcc::Datablock &b, coredcc::BlockWriter &out) const
   {
     auto *cb = static_cast<ComplexBlock<C> *>(b.clientData());
@@ -394,6 +408,10 @@ template <geom::CoordType C> struct ComplexProvider {
                                     (std::string("ubertopo.Complex '") + b.name().c_str() +
                                      "': an edit is open; save after it ends")
                                         .c_str());
+    }
+    if (out.repeated() && cb->kept && cb->kept->stamp == topo::stream_stamp(cb->k)) {
+      out.bytes().blob(cb->kept->bytes);
+      return coredcc::Status();
     }
     /* the stream is at most the complex's size in memory (runs only shrink
      * it); checked first, since litestl's ByteWriter has int sizes */
@@ -412,7 +430,15 @@ template <geom::CoordType C> struct ComplexProvider {
                                     (std::string("ubertopo.Complex '") + b.name().c_str() +
                                         "': " + (err ? err : "the complex can't be written")).c_str());
     }
-    out.bytes().blob(std::span<const uint8_t>(w.data(), size_t(w.size())));
+    const std::span<const uint8_t> stream(w.data(), size_t(w.size()));
+    out.bytes().blob(stream);
+    if (out.repeated()) {
+      if (!cb->kept) {
+        cb->kept = std::make_unique<KeptStream>();
+      }
+      cb->kept->stamp = topo::stream_stamp(cb->k);
+      cb->kept->bytes.assign(stream.begin(), stream.end());
+    }
     return coredcc::Status();
   }
   /** A new block from serialize's blob: read with limits, and validated before

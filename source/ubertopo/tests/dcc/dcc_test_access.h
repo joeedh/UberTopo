@@ -24,6 +24,11 @@ struct Access {
   {
     return b.guard;
   }
+  /** What the last repeated save kept, or null. */
+  template <geom::CoordType C> static KeptStream *kept(const ComplexBlock<C> &b)
+  {
+    return b.kept.get();
+  }
 };
 
 /** A mutable reference that holds a write scope open for its lifetime. */
