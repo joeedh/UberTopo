@@ -49,6 +49,7 @@ inline constexpr DomainTag ProcNode = DomainTag(273);
 inline constexpr DomainTag ProcGroup = DomainTag(274);
 inline constexpr DomainTag ProcKey = DomainTag(275);
 inline constexpr DomainTag ProcState = DomainTag(276);
+inline constexpr DomainTag ProcCross = DomainTag(277);
 } // namespace tag
 
 namespace detail {

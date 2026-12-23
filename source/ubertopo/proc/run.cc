@@ -103,6 +103,8 @@ private:
   bool step_group(Task t, int node, int output);
   bool step_op(Task t, int node);
   bool call_op(Task t, int node, OpCall &call, Vector<Datum, 1> &out);
+  /* leave_group() or enter_group(), or its result from the cache. */
+  bool cross(const Datum &v, int64_t node, bool leaving, Datum &out, string &why);
   string origin(int frame, const Source &source) const;
   void done(Task t, Vector<Datum, 1> values);
   void done(Task t, Datum value)
@@ -365,7 +367,7 @@ bool Runner::step_input(Task t, int input)
   }
   Datum inside;
   string why;
-  if (!enter_group(table_, rule_, v, node.id, inside, result_.stats.renames, why)) {
+  if (!cross(v, node.id, false, inside, why)) {
     return fail(f.parent, node.id, ErrorCode::Ids, string("a value that enters the group: ") + why);
   }
   done(t, std::move(inside));
@@ -389,10 +391,35 @@ bool Runner::step_group(Task t, int node, int output)
   }
   Datum outside;
   string why;
-  if (!leave_group(table_, rule_, v, id, outside, result_.stats.renames, why)) {
+  if (!cross(v, id, true, outside, why)) {
     return fail(t.frame, id, ErrorCode::Ids, string("a value that leaves the group: ") + why);
   }
   done(t, std::move(outside));
+  return true;
+}
+
+/* The key has all that the result depends on: the value's hash covers its content, its depth and the
+ * levels of its ids, and an id's pair follows from the id. */
+bool Runner::cross(const Datum &v, int64_t node, bool leaving, Datum &out, string &why)
+{
+  const auto run = leaving ? leave_group : enter_group;
+  if (!v.has_ids()) {
+    return run(table_, rule_, v, node, out, result_.stats.renames, why);
+  }
+  Hasher128 h(ident::tag::ProcCross);
+  h.h128(v.hash()).i64(node).boolean(leaving);
+  const Hash128 key = h.finish();
+  if (const Vector<Datum, 1> *known = cache_.results_.lookup_ptr(key)) {
+    result_.stats.rename_hits++;
+    out = (*known)[0];
+    return true;
+  }
+  if (!run(table_, rule_, v, node, out, result_.stats.renames, why)) {
+    return false;
+  }
+  Vector<Datum, 1> values;
+  values.append(out);
+  cache_.results_.insert(key, std::move(values));
   return true;
 }
 

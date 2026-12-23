@@ -220,7 +220,7 @@ have level 0.
 | A rename that gives wrong ids | The ids are listed again after a rename and compared with what was asked for | A type's own function does the renaming, and a wrong one would only show much later |
 | Ids an op gives | Each has to come from an input or a snapshot, or be made with `make_id()`. Any other is an error | Its level would be unknown |
 | Pairs of an inner id | Kept too, when the inner id was itself completed further in | Else an element that comes back through two groups isn't recognised in the second |
-| Cached results | An op's results only. Leaving and entering groups is done again in each run and instance | The plan has no cache for groups |
+| Cached results | An op's results only. Leaving and entering groups is done again in each run and instance (changed after stage 4) | The plan has no cache for groups |
 | Converting a float to an int | Drops the fraction; beyond the range it is the nearest int | It is coredcc's rule |
 | Scripts | `def LABEL script` with the interface and one `text` line, not a `proc.script` node | The brief for this stage; there is nothing else such a definition could hold |
 | A script's `op` lines | List the ops the script is made of | Its hash then covers their versions |
@@ -267,9 +267,9 @@ random graphs have no copy of generated ids in the document and no scripts.
 **Result:** geometry works with the id rule. The fence of §2 runs from text without coredcc, and its three frames pass
 Global validation. The ids and positions of one post, worked out by hand, match in all three.
 
-**One thing for the owner to decide:** a single rename costs less than making the body, so §6's case isn't met as it is
-written. But renames aren't cached, so a large body that leaves a group is built again in every run, even if nothing
-changed. See "Measurements".
+**Renaming a body** costs less than making it, so §6's case isn't met. Renames weren't cached at first, so a large body
+that left a group was built again in every run, even if nothing had changed. They are cached since the review of this
+stage. See "Measurements".
 
 **Built:**
 
@@ -315,10 +315,17 @@ machine, so the times at 1,000 stations differ by up to a factor of two. The pat
 
 - "Made in" is what the op adds to a first run. At 10 stations the ratio for `body.place` was 0.6 to 0.9.
 - `body.place` and `body.merge` end with the same build as a rename, so a rename can't be much cheaper than they are.
-- In the fence itself only single posts leave a group, so the renames of every run take a few milliseconds.
-- In a group, the unchanged fence takes about half as long as a first run without the group. Each further level of
-  groups should add about as much again; that is inferred from one level, not measured.
-- Two ways out: keep renamed values in the cache (stage 3, "For stage 4"), or §6's alternative A. Neither was built.
+- **Renames are cached now** (`Runner::cross` in `run.cc`), by the value's hash, the group node and the direction. The
+  two tables were measured before that. Afterwards, in one run of the program at 1,000 stations:
+
+  | | Before | After |
+  |---|---|---|
+  | Nothing changed | 4.9 ms | 0.07 ms |
+  | Whole fence in one more group: nothing changed | 565 ms | 0.06 ms |
+  | Whole fence in one more group: first run | 1,579 ms | 1,412 ms |
+
+- What stays: a body that did change is built once more for each level of groups that it leaves. If that shows with real
+  generators, §6's alternative A is the way out. The cache also keeps a copy of the body for each level.
 - An extrusion of a box takes about 2 ms, some 15 times a rename of the result. Why wasn't looked into.
 
 **For stage 5:**
