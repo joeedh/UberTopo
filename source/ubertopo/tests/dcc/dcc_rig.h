@@ -803,6 +803,11 @@ struct Rig {
     occ = occ ? occ : c.as<dcc::ComplexUnwrap>();
     occ = occ ? occ : c.as<dcc::ComplexDeleteLayout>();
     occ = occ ? occ : c.as<dcc::ComplexRenameLayout>();
+    occ = occ ? occ : c.as<dcc::ComplexSetPositions<C>>();
+    occ = occ ? occ : c.as<dcc::ComplexAddColumn<C>>();
+    occ = occ ? occ : c.as<dcc::ComplexSetColumn<C>>();
+    occ = occ ? occ : c.as<dcc::ComplexExtrude<C>>();
+    occ = occ ? occ : c.as<dcc::ComplexCutHole<C>>();
     if (occ) {
       auto it = occupancy_probes.find(occ);
       return it == occupancy_probes.end() ? nullptr : &it->second;
@@ -874,6 +879,11 @@ struct Rig {
       take(cmd.as<dcc::ComplexUnwrap>());
       take(cmd.as<dcc::ComplexDeleteLayout>());
       take(cmd.as<dcc::ComplexRenameLayout>());
+      take(cmd.as<dcc::ComplexSetPositions<C>>());
+      take(cmd.as<dcc::ComplexAddColumn<C>>());
+      take(cmd.as<dcc::ComplexSetColumn<C>>());
+      take(cmd.as<dcc::ComplexExtrude<C>>());
+      take(cmd.as<dcc::ComplexCutHole<C>>());
       for (int i = 0; i < rec.subCount(); i++) {
         visit(rec.sub(i));
       }

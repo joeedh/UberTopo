@@ -1805,3 +1805,46 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
     rounds the corners off the plane.
   - To debug, print each fit test's r, `fits`, `fails`, `contact.d` and `contact.hi`. A run of "fails 0" at
     one radius is the first cause; failures at every radius from a flat neighbour are the second.
+
+## std::find over ids fails to compile with "static assertion failed: unexpected size"
+
+- **Symptom:** clang-cl stops in MSVC's `<xutility>` with `static_assert(false, "unexpected size")`, from
+  `std::_Find_vectorized<litestl::hash::Hash128, ...>`. The source line is an ordinary `std::find` over a
+  `std::vector<ident::PersistentId>` (`tests/dcc/test_dcc_make.cc`, 2026-12-23).
+- **Cause:** MSVC's STL sends `std::find` over trivially comparable elements to its vectorized search, which knows
+  elements of 1, 2, 4 and 8 bytes only. A `PersistentId` (`Hash128`) is 16 bytes.
+- **Fix / technique:** compare ids in a plain loop, or search a sorted container. The error names neither your file
+  nor your line at first: look for the "in instantiation of" note below it.
+
+## A script's command gets an input from the call before
+
+- **Symptom:** a script's `ubertopo.complex.make` without ids gave a complex the keys of the one made before it
+  (`addBox` passes explicit ids), or was refused with "vertIds has 8 ids for 12 vertices"; a make without a
+  `location` put its object where the last one went (forgedcc's script geometry plan, stage 4).
+- **Cause:** coredcc's TS `run` (and `invoke`) fills every input a call doesn't give from the command's last
+  successful run (`LastUsedStore`), and remembers every input but Pointers, Collections and NotRemembered ones.
+  Optional inputs are remembered too.
+- **Fix / technique:** mark a command's inputs `PropAccess::NotRemembered` unless remembering one is the point (a
+  tool's settings in a UI). To check, run the command once and ask `rt.ext<LastUsedStore>().get(def, name)` for each
+  input (`test_dcc_make`, `test_dcc_positions`). A native test that runs through `CommandExecutor::run` doesn't
+  apply the store, so it never shows the symptom.
+
+## The dcc rig reports "commands hold 0 ids, the journal N"
+
+- **Symptom:** `Rig::check` fails with `held == in_j` after a new EditCommand ran successfully.
+- **Cause:** the rig finds a command's journal handles by trying each command type it knows
+  (`tests/dcc/dcc_rig.h`), and the new one isn't listed, so its transactions look unowned. Its probe lookup for
+  undo and redo hashes is a second such list.
+- **Fix / technique:** add the type to both lists (`take(cmd.as<...>())` and the `occ` chain), and to
+  `random/world.h`'s `expect_rec` if the random test runs it.
+
+## Ids read back from a command's Bytes name nothing
+
+- **Symptom:** a test reads `vertIds` from a command's output and `find_id` finds none of them, though the
+  command's own checks pass and the complex holds the new elements. Printed side by side, each id has its two
+  halves swapped.
+- **Cause:** `PersistentId` is `litestl::util::Hash128`, which declares `lo` before `hi`. Aggregate
+  initialization, `PersistentId{a, b}`, sets `lo = a`, so `{get_u64_be(d), get_u64_be(d + 8)}` puts the
+  high word into `lo`. Ids cross the binding high word first (forgedcc's script geometry plan §3.2).
+- **Fix / technique:** set `id.hi` and `id.lo` by name when reading ids from bytes. Check an output's ids
+  with `find_id`, not only by comparing two runs' bytes: both runs read them wrong in the same way.

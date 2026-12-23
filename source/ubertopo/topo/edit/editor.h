@@ -200,6 +200,14 @@ public:
                      EmbedTarget in = {});
   EditCode kill_edge(EdgeRef e);
   EditCode set_position(VertRef v, const Point &p);
+  /** Moves many vertices as one primitive (editor_impl_positions.h). Writes every position, then checks each face at
+   * any of them once, as make_face classifies a new face: a zero-length edge refuses with DegenerateLoop; a face that
+   * is no longer exactly planar takes a projection axis if the complex allows projectable faces or the face was
+   * projected already, and refuses with NonPlanarFace otherwise; a projected face that became planar drops its axis.
+   * Then the faces' radial cycles are re-sorted, as set_position does. All or nothing; the report names the first
+   * face that failed, which exists before and after. BadArgument: no vertices, spans of different lengths, or a
+   * vertex listed twice; DeadElement: a dead vertex. One journal op, so one undo step outside a transaction. */
+  EditCode set_positions(std::span<const VertRef> verts, std::span<const Point> positions);
   /** Embeds an isolated vertex or a wire (EmbedTarget::Kind::None unembeds). */
   EditCode embed_vertex(VertRef v, EmbedTarget t);
   EditCode embed_edge(EdgeRef e, EmbedTarget t);

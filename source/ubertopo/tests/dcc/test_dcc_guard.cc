@@ -90,7 +90,28 @@ void test_editor_writes_pass()
   UT_CHECK(r.drag(r.a, 10, p).ok());
   p.end = DragPlan::Cancel;
   UT_CHECK(r.drag(r.a, 20, p).ok());
-  UT_CHECK(r.undo().ok() && r.undo().ok() && r.redo().ok() && r.redo().ok());
+  /* a move by positions (forgedcc's script geometry plan §3.5): every vertex up a unit */
+  {
+    const Complex<C> &k = r.data(r.a).complex();
+    std::vector<uint8_t> ids;
+    std::vector<double> ps;
+    k.verts.for_each_live([&](uint32_t v) {
+      uint8_t b[16];
+      dcc::views_detail::put_id(b, k.vert_id(VertRef(v)));
+      ids.insert(ids.end(), b, b + 16);
+      const auto q = k.pos(VertRef(v));
+      ps.insert(ps.end(), {q[0], q[1], q[2] + 1.0 / 256});
+    });
+    const cd::CommandDef *def = r.rt.ext<cd::CommandRegistry>().find(dcc::kComplexSetPositionsCommand);
+    cd::PropertyBag in = def->newInputs();
+    UT_CHECK(in.set("block", block_ptr(r.lib, r.a)).ok());
+    UT_CHECK(in.set("ids", cd::PropValue::ofBytes(std::span<const uint8_t>(ids.data(), ids.size()))).ok());
+    UT_CHECK(in.set("positions", cd::PropValue::ofBytes(std::span<const uint8_t>(
+                                     reinterpret_cast<const uint8_t *>(ps.data()), ps.size() * sizeof(double))))
+                 .ok());
+    UT_CHECK(r.ex.run(r.ctx, *def, std::move(in)).ok());
+  }
+  UT_CHECK(r.undo().ok() && r.undo().ok() && r.undo().ok() && r.redo().ok() && r.redo().ok() && r.redo().ok());
   r.check();
 #if LITESTL_WRITE_GUARD
   const Complex<C> &k = r.data(r.a).complex();
