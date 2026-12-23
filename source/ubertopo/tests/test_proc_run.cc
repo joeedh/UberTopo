@@ -8,6 +8,8 @@
 
 #include "support/proc/spike_bench.h"
 
+#include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstring>
 
@@ -348,6 +350,239 @@ void test_state_as_text()
   UT_CHECK(!(h.r.outputs[0].hash() == f.r.outputs[0].hash()));
 }
 
+/* ---- The order of ids ---- */
+
+/* The faces of a body by the positions of their corners, each loop from its least corner. */
+std::multiset<std::vector<std::array<double, 3>>> shape_of(const Complex &k)
+{
+  std::multiset<std::vector<std::array<double, 3>>> out;
+  k.faces.for_each_live([&](uint32_t i) {
+    std::vector<std::array<double, 3>> loop;
+    k.for_each_coedge(k.first_loop(topo::FaceRef(i)), [&](topo::CoedgeRef c) {
+      const double3 p = k.pos(k.start_vert(c));
+      loop.push_back({p[0], p[1], p[2]});
+    });
+    std::rotate(loop.begin(), std::min_element(loop.begin(), loop.end()), loop.end());
+    out.insert(loop);
+  });
+  return out;
+}
+
+/* With other ids in the document, in another order, all ids are others and the shape is the same to
+ * the last bit. */
+void test_order_of_ids()
+{
+  Fence f;
+  for (int salt = 1; salt <= 5; salt++) {
+    Fence g;
+    for (int i = 0; i < 2; i++) {
+      f.frame(i);
+      g.load_values(read_file(values_name(i)));
+      for (Vector<Value, 1> &def : g.values.defs) {
+        for (Value &v : def) {
+          for (SnapshotRow &row : v.rows) {
+            row.id = derive(ident::tag::TestOnly, salt, row.id);
+          }
+        }
+      }
+      g.run_ok();
+      UT_CHECK(good_fence(g.body(0), kStations[i]));
+      UT_CHECK(shape_of(g.body(0)) == shape_of(f.body(0)));
+      UT_CHECK(!(g.r.outputs[0].hash() == f.r.outputs[0].hash()));
+    }
+    f.state = State();
+  }
+}
+
+/* ---- Times ---- */
+
+double ms_since(std::chrono::steady_clock::time_point start)
+{
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
+/** The median time of @p rounds calls. */
+template <typename F> double median_ms(int rounds, F &&f)
+{
+  std::vector<double> times;
+  for (int i = 0; i < rounds; i++) {
+    const auto start = std::chrono::steady_clock::now();
+    f();
+    times.push_back(ms_since(start));
+  }
+  std::sort(times.begin(), times.end());
+  return times[times.size() / 2];
+}
+
+/** Gives the fence a straight path with this many stations. */
+void straight(Fence &f, int stations, double end_y = 0)
+{
+  f.load_values(read_file(values_name(0)));
+  for (Vector<Value, 1> &def : f.values.defs) {
+    for (Value &v : def) {
+      if (v.rows.size() > 0) {
+        v.rows.resize(2);
+        v.rows[1].v[0] = 2.5 * (stations - 1);
+        v.rows[1].v[1] = end_y;
+      }
+    }
+  }
+  /* a little less than 2.5, so that no rounding costs a step */
+  f.values.inputs[1] = number(2.5 * (1 - 1e-9));
+}
+
+/** The fence's root as a group in another root, so that the whole fence leaves a group. */
+std::string wrapped(std::string text)
+{
+  text.replace(text.find("def d6 root"), 11, "def d6 group");
+  text.replace(text.rfind("end\n"), 4, R"(def d7 root
+  in 1 float "height"
+  in 2 float "spacing"
+  out 3 body "body"
+  node 10 group d6
+    1 = in 1
+    2 = in 2
+  result 3 = 10 3
+end
+)");
+  return text;
+}
+
+/* A Fence of the wrapped text with the values of the plain one. */
+void copy_values(const Fence &from, Fence &to)
+{
+  for (size_t d = 0; d < from.values.defs.size(); d++) {
+    for (size_t e = 0; e < to.program.defs.size(); e++) {
+      if (view(to.program.defs[e].label) == view(from.program.defs[d].label)) {
+        to.values.defs[e] = from.values.defs[d];
+      }
+    }
+  }
+  to.values.inputs = from.values.inputs;
+}
+
+void fence_times(int stations, int rounds)
+{
+  Fence f;
+  auto line = [](const char *what, double ms) { printf("  %-58s %10.3f ms\n", what, ms); };
+  printf("%d stations\n", stations);
+  straight(f, stations);
+  const State none;
+  line("first run", median_ms(rounds, [&] {
+         f.cache.clear();
+         f.state = none;
+         f.run_ok();
+       }));
+  UT_CHECK(good_fence(f.body(0), uint32_t(stations)));
+  f.run_ok(); /* the state has settled */
+  line("nothing changed", median_ms(rounds, [&] { f.run_ok(); }));
+  UT_CHECK(f.r.stats.op_runs == 0);
+  double y = 0;
+  line("the end of the path moved", median_ms(rounds, [&] {
+         straight(f, stations, y += 1e-3);
+         f.run_ok();
+       }));
+
+  Fence g(wrapped(read_file("fence.graph.txt")));
+  straight(f, stations);
+  copy_values(f, g);
+  line("in a group: first run", median_ms(rounds, [&] {
+         g.cache.clear();
+         g.state = none;
+         g.run_ok();
+       }));
+  g.run_ok();
+  line("in a group: nothing changed", median_ms(rounds, [&] { g.run_ok(); }));
+  UT_CHECK(g.r.stats.op_runs == 0);
+
+  /* the parts of a rename, on the whole fence */
+  const Complex &k = f.body(0);
+  proc_spike::BodyArrays a;
+  string why;
+  Complex out;
+  IdMap map;
+  auto add = [&](PersistentId id) { map.set(id, derive(ident::tag::TestOnly, id)); };
+  k.verts.for_each_live([&](uint32_t i) { add(k.vert_id(topo::VertRef(i))); });
+  k.faces.for_each_live([&](uint32_t i) { add(k.face_id(topo::FaceRef(i))); });
+  line("the fence's rename", median_ms(rounds, [&] {
+         out = Complex();
+         UT_CHECK(proc_spike::rename_body(k, map, out, why));
+       }));
+  line("  of it read_body", median_ms(rounds, [&] { UT_CHECK(proc_spike::read_body(k, a, why)); }));
+  line("  of it build_body, which also makes the fence", median_ms(rounds, [&] {
+         out = Complex();
+         UT_CHECK(proc_spike::build_body(a, out, why));
+       }));
+  line("content_hash of the fence", median_ms(rounds, [&] { UT_CHECK(!(topo::content_hash(k) == Hash128())); }));
+}
+
+/** The time that each op adds to a first run, against the time to rename what it makes. */
+void op_times(int stations, int rounds)
+{
+  const char *const lines[] = {
+      "  node 5 body.box\n    size_x = value\n    size_y = value\n    size_z = value\n",
+      "  node 6 body.extrude\n    body = 5 body\n    face = 5 top\n    distance = value\n",
+      "  node 7 doc.curve\n  node 8 curve.stations\n    path = 7 path\n    spacing = value\n"
+      "  node 9 points.offset\n    points = 8 points\n    distance = value\n",
+      "  node 10 body.place\n    body = 6 body\n    points = 8 points\n",
+      "  node 11 body.place\n    body = 6 body\n    points = 9 points\n",
+      "  node 12 body.merge\n    a = 10 body\n    b = 11 body\n"};
+  const char *const results[] = {"5 body", "6 body", "6 body", "10 body", "11 body", "12 body"};
+  const char *const names[] = {"body.box", "body.extrude of a box", nullptr, "body.place of 8+4 vertices", nullptr,
+                               "body.merge of two rows"};
+  std::string nodes;
+  double before = 0;
+  for (int n = 0; n < 6; n++) {
+    nodes += lines[n];
+    SpikeBench b(graph_text("def d1 root\n  out 1 body \"body\"\n" + nodes + "  result 1 = " + results[n] + "\n", {}));
+    for (int c = 0; c < 3; c++) {
+      b.set("d1", 5, number(1), ValueSlot::Kind::Input, c);
+    }
+    if (n >= 1) {
+      b.set("d1", 6, number(0.5), ValueSlot::Kind::Input, 2);
+    }
+    if (n >= 2) {
+      Value path;
+      path.rows.append(SnapshotRow{path_id(0), {0, 0, 0, 0}});
+      path.rows.append(SnapshotRow{path_id(1), {2.5 * (stations - 1), 0, 0, 0}});
+      b.set("d1", 7, path);
+      b.set("d1", 8, number(2.5 * (1 - 1e-9)), ValueSlot::Kind::Input, 1);
+      b.set("d1", 9, number(3), ValueSlot::Kind::Input, 1);
+    }
+    const double all = median_ms(rounds, [&] {
+      b.cache.clear();
+      b.run_ok();
+    });
+    if (names[n]) {
+      const Complex &k = b.body(0);
+      const IdMap map;
+      Complex out;
+      string why;
+      const double rename = median_ms(rounds, [&] {
+        out = Complex();
+        UT_CHECK(proc_spike::rename_body(k, map, out, why));
+      });
+      printf("  %-30s %8u vertices: made in %8.3f ms, renamed in %8.3f ms (%.2f)\n", names[n], k.verts.live_count(),
+             all - before, rename, rename / (all - before));
+    }
+    before = all;
+  }
+}
+
+void print_times()
+{
+  const std::string graph = read_file("fence.graph.txt"), text = read_file(values_name(0));
+  printf("reading the texts: %.3f ms\n", median_ms(101, [&] {
+           Fence f(graph);
+           f.load_values(text);
+         }));
+  fence_times(10, 51);
+  fence_times(1000, 7);
+  for (int stations : {10, 1000}) {
+    printf("each op, at %d stations\n", stations);
+    op_times(stations, stations == 10 ? 101 : 9);
+  }
+}
+
 /* ---- For people ---- */
 
 void write_obj(const std::string &path, const char *name, const Complex &k)
@@ -432,6 +667,10 @@ int main(int argc, char **argv)
     print_hashes();
     return ut_test_end();
   }
+  if (argc == 2 && !strcmp(argv[1], "--times")) {
+    print_times();
+    return ut_test_end();
+  }
   test_frames();
   test_paths();
   test_post_by_hand();
@@ -439,6 +678,7 @@ int main(int argc, char **argv)
   test_change();
   test_any_number();
   test_state_as_text();
+  test_order_of_ids();
   if (argc == 3 && !strcmp(argv[1], "--obj")) {
     write_objs(argv[2]);
   }

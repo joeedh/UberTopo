@@ -10,6 +10,7 @@
 #include "ubertopo/proc/op_call.h"
 #include "ubertopo/topo/complex.h"
 
+#include <initializer_list>
 #include <string_view>
 
 namespace ubertopo::proc_spike {

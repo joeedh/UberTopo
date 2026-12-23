@@ -2,7 +2,9 @@
 
 #include "ubertopo/topo/io.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace ubertopo::proc_spike {
 

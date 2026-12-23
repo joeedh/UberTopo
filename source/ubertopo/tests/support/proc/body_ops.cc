@@ -4,6 +4,7 @@
 #include "ubertopo/ops/primitives.h"
 
 #include <cmath>
+#include <span>
 
 namespace ubertopo::proc_spike {
 
