@@ -356,17 +356,34 @@ static void test_other_levels()
     UT_CHECK(b.runs("t.offset") == (levels ? 2 : 1));
   }
 
-  /* An op that gets both has one id with two levels, and the rule doesn't say which counts. */
+  /* An op that gets both sees one element, with the graph's level and pair, whichever comes first.
+   * So the points it gives get their first ids on the way back into node 10, also those that it took
+   * from the document. */
   b.options.rule.levels_in_hash = true;
   const std::string text = graph_text(kCopied);
-  std::string both = replaced(text, "  result 1 = 8 201",
-                              "  node 11 t.join_points\n    a = 7 out\n    b = 10 201\n  result 1 = 11 out");
-  both = replaced(both, "op t.offset 1\n", "op t.join_points 1\nop t.offset 1\n");
-  b.use(both);
+  for (bool document_first : {true, false}) {
+    std::string both = replaced(text, "    101 = 7 out", "    101 = 11 out");
+    both = replaced(both, "  node 10 group d2\n    101 = 9 201\n",
+                    std::string("  node 10 group d2\n    101 = 11 out\n  node 11 t.join_points\n") +
+                        (document_first ? "    a = 7 out\n    b = 10 201\n" : "    a = 10 201\n    b = 7 out\n"));
+    both = replaced(both, "op t.offset 1\n", "op t.join_points 1\nop t.offset 1\n");
+    b.use(both);
+    b.set("d2", 1, whole(1));
+    b.set("d3", 7, rows);
+    b.run_ok();
+    UT_CHECK(b.ids(1) == b.ids(2) && b.ids(2) == b.ids(3) && b.ids(0) == b.ids(2));
+    const uint64_t geo = b.out(2).items[0].geo;
+    UT_CHECK(b.out(1).items[0].geo == mix(geo, geo, 8));
+  }
+
+  /* The copy alone has no pairs. In the root its ids are those of the graph's points, but inside
+   * node 10 those have their short ids, so nothing is found there. */
+  b.use(replaced(text, "    101 = 9 201", "    101 = 7 out"));
   b.set("d2", 1, whole(1));
   b.set("d3", 7, rows);
-  UT_CHECK(b.fails(ErrorCode::Ids, "two levels"));
-  UT_CHECK(b.r.error.node == 11);
+  b.run_ok();
+  UT_CHECK(b.ids(1) == b.ids(2) && b.ids(2) == b.ids(3));
+  UT_CHECK(b.out(1).items[0].geo == mix(b.out(3).items[0].geo, 0, 8));
 }
 
 /* A graph whose text is short and which has 2^40 instances. */

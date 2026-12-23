@@ -157,8 +157,7 @@ reference that has neither a cache nor levels: the same values, ids that match o
 elements, and ids that stay the same between runs exactly where the reference's do. Without any one part of the rule or
 of the key, some graphs differ.
 
-One case that the rule doesn't answer is below. It ends in an error, not in a wrong result. If it has to work, it is
-§6's third case (the rule is wrong somewhere) and the owner decides. No other case of §6 came up.
+One case that the plan didn't answer came up and was decided in the review, below. No case of §6 came up.
 
 **Built:** in `source/ubertopo/proc/`, linking `ubertopo_ident` and litestl's `util` only.
 
@@ -170,24 +169,25 @@ One case that the rule doesn't answer is below. It ends in an error, not in a wr
 | `state.h` | The state, its text form and its hash |
 | `script.h`, `number_ops.h` | The spike's script language and the four ops it is made of |
 
-**The question left open: an id that is from the document and from the graph too.**
-- **How it comes about:** a generated body is copied into the document with its ids, and a later run of the same graph
-  reads the copy. The copy's ids have level -1, and those the graph makes again have level 0.
-- **What happens:** an op that gets both sees one id with two levels, and the plan doesn't say which counts. It is an
-  error now that names the op (`test_other_levels` in `test_proc_eval.cc` has the graph).
-- **Why it matters:** a generator that compares itself with its own copy in the document fails. So does one that looks
-  up earlier positions there.
-- **It is also why a value's hash has to cover the levels** (§3.4). Two such values have equal content, and with a hash
-  of the content alone one took the other's cached result and lost its ids on the way back into its group.
-- **Not changed here.** Two ways out: ids that enter from a document get a new id made from the old one, or the level
-  of the graph's own id wins. The first gives up that ids from the document stay as they are (§3.5).
+**Copies in the document (decided in the review of this stage).** A generated body is copied into the document with
+its ids, and a later run of the same graph reads the copy. The copy's ids have level -1, and those the graph makes again
+have level 0.
+- **An op that gets both** first ended in an error, as one id had two levels. It is one element, so the graph's level
+  and pair count now. Nothing is lost by that: nothing ever completes an id of the root, so the two levels differ only
+  in whether there is a pair.
+- **Inside a group the copy isn't recognised,** and nothing reports it. The copy has completed ids, the group has inner
+  ones, and only a pair connects them. Whoever needs it has to save the pairs with the copy, as state does. A feedback
+  pair does this already, and is what the design has for reading the graph's own earlier result.
+- **A value's hash has to cover the levels** (§3.4) for the same reason. With a hash of the content alone, a value took
+  the copy's cached result and lost its pairs on the way back into its group.
+- `test_other_levels` in `test_proc_eval.cc` has all three.
 
 **What each part is for.** Each was switched off alone, over 5,000 of the same graphs:
 
 | Switched off | Graphs that differ |
 |---|---|
 | Completing ids on leaving a group | 1,647 |
-| Levels in the saved state | 383 |
+| Levels in the saved state | 368 |
 | Depth in the cache key | 205 |
 | `NodeId` in the cache key | 128 |
 | Depth in an id | 66 |
