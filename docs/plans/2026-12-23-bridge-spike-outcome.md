@@ -108,8 +108,8 @@ of §6 stops the plan, but two things a `GraphDef` can't carry are listed below.
 
 Undo and redo were also tested for moving one half with its link dropped, and not for the two other moves.
 
-Half a pair was found in every case tried, and is never repaired. A paste or group command for these graphs should take both halves
-together or refuse. No feedback mark on a link is needed from coredcc.
+Half a pair was found in every case tried, and is never repaired. A paste or group command for these graphs should
+take both halves together or refuse. No feedback mark on a link is needed from coredcc.
 
 **For stage 3:**
 - Nothing here changes the evaluator's design. It can take `ProcGraph::program`, `layout` and `values` as they are, or
