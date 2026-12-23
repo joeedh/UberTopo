@@ -221,7 +221,8 @@ inline coredcc::Result<uint32_t> column_input(const char *who,
   return uint32_t(i);
 }
 
-/* coredcc wants these of every command; NoUndo keeps the readers out of the history */
+/* coredcc wants these of every command; NoUndo keeps the readers out of the
+ * history. Also for the readers of complex_validate.h. */
 #define UBERTOPO_COLUMN_READER_SLOTS(Self)                                                 \
   void undo(coredcc::Context &)                                                            \
   {                                                                                        \
@@ -369,8 +370,6 @@ private:
     return r;
   }
 };
-
-#undef UBERTOPO_COLUMN_READER_SLOTS
 
 /** Adds a column to verts, edges or faces, as its own undo step. */
 template <geom::CoordType C> struct ComplexAddColumn : EditCommand<C, ComplexAddColumn<C>> {

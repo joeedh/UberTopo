@@ -3,7 +3,7 @@
 Status: **draft 2 (2026-12-23), pressure-tested and revised.** Two parts, each built by its own agent:
 
 1. thickness, thicknessAt and clearance (Gap 1). **Built,** see "As built, part 1".
-2. The new commands `validate` and `contentHash` (Gap 2). Not built.
+2. The new commands `validate` and `contentHash` (Gap 2). **Built,** see "As built, part 2".
 
 - **Asked for by:** coredcc's strategy §10 (agents). An agent needs answers it can act on, UberTopo's
   validation, and its content hash.
@@ -416,6 +416,53 @@ Built as planned. `test_thickness`, `test_dcc_thickness` and `test_dcc_clearance
   the bars tested it was within 4%. The description covers this ("a larger one may exist"). A better climb is a
   possible later change.
 
+## As built, part 2
+
+Built as planned, in `dcc/complex_validate.h`, except as below.
+
+**The memory bound: a box tree, neither of the plan's two ways**
+
+- `validate_global` now finds the faces near each other in a `spatial::BoxTree` over the faces' boxes. Its memory is
+  linear in the faces, and it stores no pairs. Every fault and their order are the same as before.
+- `validate_global_grid` doesn't bound the memory: `FaceGrid` files a large face by its triangles' boxes, and the box
+  of a sloped triangle is as full of cells. It is also what the unfiltered check is compared with in tests.
+- Capping the cells and testing the large faces against all others takes quadratic time when many faces are large.
+- Measured on one machine (clang-cl Release), `validate_global` alone; the sloped case is the plan's, with its two large
+  faces made smaller for the old code. "Memory" is the peak of the process, which needs about 18 MB for the model.
+
+| Model | Faces | Before | After |
+|---|---|---|---|
+| sloped faces of 10 m | 6,002 | 0.46 s, 89 MB | 0.02 s, 18 MB |
+| of 20 m | 6,002 | 2.8 s, 534 MB | 0.02 s, 18 MB |
+| of 30 m | 6,002 | 8.4 s, 1,574 MB | 0.02 s, 18 MB |
+| of 100 m | 6,002 | not run | 0.02 s, 18 MB |
+| rooms with windows | 5,380 | 1.02 s, 15 MB | 1.03 s, 15 MB |
+| terrain of triangles | 80,000 | 3.5 s, 118 MB | 3.2 s, 104 MB |
+
+- **The editor's grid still has the problem.** `FaceGrid::build` on the sloped case took 23, 37 and 180 MB for faces of 5, 10
+  and 20 m, so 100 m would need about 20 GB (by calculation). An edit on such a complex builds it. Not changed here.
+
+**`validate`**
+
+- The whole check takes about 4 s for the 80,000 triangles, and 1.1 s for the rooms.
+- **Out-of-date regions:** the links are checked first, because the rebuild needs sound ones. Then the regions are rebuilt on
+  a scratch copy, and the copy is checked.
+- **Regions that can't be rebuilt** are a fault, not a refusal: the first in the list, with the code `RegionsStale` and
+  `regions_why`'s sentence. The block's own complex is checked without its regions, so the other faults are listed too.
+- **`RegionsStale` has no key.** It is about all regions, so naming a face would mislead.
+- A coedge whose edge link is bad is named by its face, if that one is sound. The strings are empty only if both are bad.
+- `setPositions` and the operators already refuse to make two faces cross; `make` doesn't check.
+
+**`contentHash` hashes the complex as it is,** also when its regions are out of date:
+
+- It answers "did anything change": `setPositions` did change the complex, and a rebuild would hide that the regions have to
+  be made again.
+- It is the hash a save writes, and it can't fail. A rebuild can.
+- It costs 35 ms for the 80,000 triangles.
+- The price is known: vertices moved away and back give another hash. The description says so.
+
+**Tests:** `dcc/test_dcc_validate.cc` is new. The sloped case is in `test_topo_validate.cc`, at full size.
+
 ## Pressure test
 
 Done on 2026-12-23 by a fresh agent.
@@ -438,23 +485,23 @@ Done on 2026-12-23 by a fresh agent.
 | A different hash means other elements, keys, order or values | it can also mean only another edit history | recommended for "did anything change", not for "is the shape the same" |
 | `FaceIntersection` means crossing faces | touching solids count too. `make` accepts two stacked boxes that touch without shared faces, and extruding one is then refused | its text says so, and what to do |
 
-**Still to check:** that every `ElemKind` maps to a key without following a bad link, and how
-`Infinity` in `distanceHigh` reaches a JSON client. Part 2 tests the first; forgedcc has to check the second.
+**Still to check:** how `Infinity` in `distanceHigh` reaches a JSON client; forgedcc has to. That a row maps to a key without
+following a bad link is tested by `test_dcc_validate.cc`, with links broken by hand.
 
 ## Appendix: texts for `validate_code_text`
 
-Only for faults that an agent's own building or editing can cause. The builder checks each text against the code that
-reports it.
+Only for faults that an agent's own building or editing can cause. These are the texts as built, checked against the code
+that reports each.
 
 | Code | Text |
 |---|---|
-| NonPlanarFace | "the face isn't flat" |
-| NotProjectable | "the face overlaps itself seen along its projection axis" |
-| HoleWinding | "a hole in the face runs the same way as its outline" |
+| NonPlanarFace | "the face isn't flat: its corners must all lie exactly in one plane. Move them into one, or split the face into triangles" |
+| NotProjectable | "the face overlaps itself seen along its projection axis. Split it into smaller faces" |
+| HoleWinding | "a hole in the face runs the same way round as its outline. Reverse the order of the hole's corners" |
 | LoopIntersection | "the face's outline crosses or touches itself or a hole" |
 | HoleOutside | "a hole isn't inside the face's outline" |
-| ContainerGeometry | "it lies outside the element that is said to contain it" |
+| ContainerGeometry | "it lies outside the face or region that is said to contain it" |
 | FaceIntersection | "two faces cross or touch where they share no edge or vertex; solids that only touch count too. Put them in separate complexes, leave a gap, or make them share faces" |
-| WireCrossesFace | "a loose edge meets a face away from a shared vertex" |
-| SkeletonDegenerate | "the curved edge touches another edge of its face, or can't be flattened" |
+| WireCrossesFace | "a loose edge meets a face away from a shared vertex. Move it away, or join the two at a vertex" |
+| SkeletonDegenerate | "a curved edge touches another edge of its face, or can't be turned into straight segments" |
 | RegionsStale | "the stored regions aren't what the faces enclose" |
