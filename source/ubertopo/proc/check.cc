@@ -301,6 +301,9 @@ bool Checker::check_source(int64_t node, string name, TypeId type, bool optional
   Definition &d = def();
   TypeId from = kNoType;
   int dep = kNothing;
+  if (type == kPair && (source.kind == Source::Kind::None || source.kind == Source::Kind::Value)) {
+    return fail(ErrorCode::FeedbackPair, node, name + " isn't linked to a feedback read");
+  }
   switch (source.kind) {
   case Source::Kind::None:
     if (!optional) {

@@ -1,0 +1,168 @@
+#include "ubertopo/dcc/proc/kind.h"
+
+#include "coredcc/graph/kind.h"
+#include "coredcc/graph/node_type.h"
+#include "coredcc/graph/socket_type.h"
+#include "coredcc/props/def.h"
+
+namespace ubertopo::dcc {
+
+namespace cd = coredcc;
+using proc::string;
+using proc::TypeKind;
+using proc::view;
+
+string proc_socket_name(const proc::TypeDef &type)
+{
+  switch (type.kind) {
+  case TypeKind::Bool:
+  case TypeKind::Int:
+  case TypeKind::Float:
+  case TypeKind::String:
+  case TypeKind::Vec2:
+  case TypeKind::Vec3:
+  case TypeKind::Vec4:
+    return type.name; /* coredcc has the same names */
+  case TypeKind::Enum:
+  case TypeKind::Snapshot:
+    return string();
+  case TypeKind::Opaque:
+  case TypeKind::Ref:
+  case TypeKind::Pair:
+    return string(kProcPrefix) + type.name;
+  }
+  return string();
+}
+
+namespace {
+
+cd::Status refuse(cd::StatusCode code, const string &op, const string &what, const char *why)
+{
+  return cd::Status::error(code, string("op ") + op + ", " + what + ": " + why);
+}
+
+/* The property of a literal type. @p v is its default, or none for the type's zero. */
+cd::PropertyDef property_of(const proc::TypeDef &type, const string &name, const proc::Value &v)
+{
+  const std::string_view n = view(name);
+  switch (type.kind) {
+  case TypeKind::Bool:
+    return cd::PropertyDef::boolProp(n).defaultValue(cd::PropValue::ofBool(v.b));
+  case TypeKind::Int:
+    return cd::PropertyDef::intProp(n).defaultValue(cd::PropValue::ofInt(v.i));
+  case TypeKind::Float:
+    return cd::PropertyDef::floatProp(n).defaultValue(cd::PropValue::ofFloat(v.f[0]));
+  case TypeKind::Vec2:
+    return cd::PropertyDef::vecProp(n, 2).defaultValue(cd::PropValue::ofVec2(v.f[0], v.f[1]));
+  case TypeKind::Vec3:
+    return cd::PropertyDef::vecProp(n, 3).defaultValue(cd::PropValue::ofVec3(v.f[0], v.f[1], v.f[2]));
+  case TypeKind::Vec4:
+    return cd::PropertyDef::vecProp(n, 4)
+        .defaultValue(cd::PropValue::ofVec4(v.f[0], v.f[1], v.f[2], v.f[3]));
+  case TypeKind::Enum: {
+    cd::PropertyDef def = cd::PropertyDef::enumProp(n);
+    for (size_t i = 0; i < type.items.size(); i++) {
+      def.item(view(type.items[i]), int64_t(i));
+    }
+    return def.defaultValue(cd::PropValue::ofEnum(v.i));
+  }
+  default:
+    return cd::PropertyDef::stringProp(n).defaultValue(cd::PropValue::ofString(view(v.s)));
+  }
+}
+
+cd::Status check_socket(const cd::SocketTypeRegistry &sockets, const proc::OpTable &table, const string &op,
+                        const string &socket, proc::TypeId id)
+{
+  const proc::TypeDef &type = *table.type(id);
+  const string name = proc_socket_name(type);
+  if (name.size() == 0) {
+    return refuse(cd::StatusCode::Unsupported, op, socket, "coredcc has no socket for an enum or a snapshot");
+  }
+  if (type.kind != TypeKind::Pair && !sockets.find(view(name))) {
+    return refuse(cd::StatusCode::FailedPrecondition, op, socket,
+                  (string("the socket type ") + name + " has to be registered first").c_str());
+  }
+  return cd::Status();
+}
+
+cd::Status check_op(const cd::Runtime &rt, const proc::OpTable &table, const proc::OpDef &op)
+{
+  const cd::SocketTypeRegistry &sockets = const_cast<cd::Runtime &>(rt).ext<cd::SocketTypeRegistry>();
+  for (const proc::InputDef &in : op.inputs) {
+    CDCC_TRY(check_socket(sockets, table, op.name, string("input ") + in.name, in.type));
+  }
+  for (const proc::OutputDef &out : op.outputs) {
+    CDCC_TRY(check_socket(sockets, table, op.name, string("output ") + out.name, out.type));
+  }
+  for (const proc::ParamDef &param : op.params) {
+    if (!table.has_literal(param.type)) {
+      return refuse(cd::StatusCode::Unsupported, op.name, string("parameter ") + param.name,
+                    "its type has no literals");
+    }
+  }
+  return cd::Status();
+}
+
+cd::NodeTypeDef node_type(const proc::OpTable &table, const proc::OpDef &op)
+{
+  cd::NodeTypeDef def(view(string(kProcPrefix) + op.name));
+  def.kind(kProcKind).version(op.version);
+  for (const proc::InputDef &in : op.inputs) {
+    const proc::TypeDef &type = *table.type(in.type);
+    if (table.has_literal(in.type)) {
+      def.input(property_of(type, in.name, in.default_value));
+    }
+    else {
+      def.payloadInput(view(in.name), view(proc_socket_name(type)));
+    }
+  }
+  for (const proc::OutputDef &out : op.outputs) {
+    def.output(view(out.name), view(proc_socket_name(*table.type(out.type))));
+  }
+  for (const proc::ParamDef &param : op.params) {
+    cd::PropertyDef prop = property_of(*table.type(param.type), param.name, param.default_value);
+    if (param.structural) {
+      def.param(std::move(prop));
+    }
+    else {
+      def.valueParam(std::move(prop));
+    }
+  }
+  return def;
+}
+
+} // namespace
+
+cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table)
+{
+  cd::NodeTypeRegistry &types = rt.ext<cd::NodeTypeRegistry>();
+  proc::Vector<int> fresh;
+  for (int i = 0; i < table.op_count(); i++) {
+    const proc::OpDef &op = *table.op(i);
+    CDCC_TRY(check_op(rt, table, op));
+    const cd::NodeType *known = types.find(view(string(kProcPrefix) + op.name));
+    if (!known) {
+      fresh.append(i);
+    }
+    else if (known->version != op.version || !known->belongsTo(kProcKind)) {
+      return refuse(cd::StatusCode::AlreadyExists, op.name, "node type",
+                    "it is registered with another version or kind");
+    }
+  }
+
+  cd::GraphKindRegistry &kinds = rt.ext<cd::GraphKindRegistry>();
+  if (!kinds.has(kProcKind)) {
+    CDCC_TRY(kinds.add(kProcKind));
+  }
+  CDCC_TRY(rt.ext<cd::SocketTypeRegistry>().addPayloadType<FeedbackPair>().status());
+  for (int i : fresh) {
+    CDCC_TRY(types.checkDef(node_type(table, *table.op(i))));
+  }
+  for (int i : fresh) {
+    CDCC_TRY(types.add(node_type(table, *table.op(i))).status());
+  }
+  return cd::Status();
+}
+
+} // namespace ubertopo::dcc
