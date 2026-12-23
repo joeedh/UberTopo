@@ -1,6 +1,6 @@
 # Bridge spike: from a `GraphDef` to IR text to a result
 
-Status: **draft 4** (2026-12-23), approved by the owner, all four decisions as recommended. Pressure-tested twice; §9
+Status: **approved** (draft 4, 2026-12-23) by the owner, all four decisions as recommended. Pressure-tested twice; §9
 records what broke. Stages 1 and 2 are built (§10). Plan 2 of the [procedural tasklist](procedural-tasklist.md).
 
 - **Decided already, not reopened here:** DEC-025, DEC-027, PD-002 and PD-005.
@@ -213,7 +213,7 @@ The bridge keeps each definition's text and its table of values, and what they w
 
 | Kept | Made again when |
 |---|---|
-| A definition's text | its `topology()` has another serial, or a structural parameter or a script's text differs |
+| A definition's text | its `topology()` has another serial, or one of these differs: a structural parameter, a script's text, which unlinked inputs have a literal in use, and for its group nodes, which inner inputs have a default or accept `none` |
 | A definition's values | its `contentVersion` moved, that of a definition it uses directly moved, the Library's epoch moved, or its text was made again |
 | The order and labels of definitions, and the hashes without labels | any text was made again, or the Library's epoch moved |
 | The check for recursion and cycles, for every definition reached | any text was made again, or the Library's epoch moved |
@@ -223,6 +223,9 @@ The bridge keeps each definition's text and its table of values, and what they w
   a script's text. So when `contentVersion` moves, the bridge compares the structural parameters with those it used.
 - **An edit in an inner definition can close a cycle** in one that uses it, and moves no version of the outer one. So
   the check covers every definition, not only the changed one.
+- **An optional input without a link** means `none` until someone sets a literal (decided in stage 2). So the first
+  literal changes the text. Whether an inner input accepts `none` can change through an edit two levels further in,
+  which moves no version of the outer definition. So it is compared, not concluded from versions.
 - **`topology()` already checks** the interfaces of the definitions it uses, and the registries.
 - **A definition's values depend on the ones it uses:** an unlinked input of a group node takes the default of the
   inner definition's interface.
