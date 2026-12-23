@@ -3,8 +3,8 @@
 /* For test_dcc_proc*: a document with graphs, the commands on them, a table of number ops, and a
  * graph with one group used twice and one feedback pair, its ids given. */
 
+#include "ubertopo/dcc/proc/bridge.h"
 #include "ubertopo/dcc/proc/kind.h"
-#include "ubertopo/dcc/proc/translate.h"
 
 #include "coredcc/api/context.h"
 #include "coredcc/api/library_io.h"
@@ -90,25 +90,42 @@ struct Text {
   bool ok = false;
   std::string graph, run;
   dcc::ProcError error;
+  /* One line for each. */
+  std::string warnings;
   dcc::ProcGraph all;
 };
 
+inline std::string lines(const proc::Vector<dcc::ProcPlace> &places)
+{
+  std::string out;
+  for (const dcc::ProcPlace &p : places) {
+    out += str(p.describe()) + "\n";
+  }
+  return out;
+}
+
 /* Declared in the order they must be destroyed in, backwards. */
 struct Doc {
-  proc::OpTable table = number_table();
+  proc::OpTable table;
+  dcc::ProcSnapshots snapshots;
   cd::Runtime rt;
   cd::Library lib;
   cd::LinearHistory history;
   cd::CommandExecutor executor;
   cd::Context ctx;
 
-  Doc() : lib(&rt), executor(&rt, &history), ctx(&rt, &lib, cd::PointerRef())
+  Doc() : Doc(number_table()) {}
+  /* @p setup registers what the table's types need. */
+  explicit Doc(proc::OpTable t, dcc::ProcSnapshots kinds = {}, cd::Status (*setup)(cd::Runtime &) = nullptr)
+      : table(std::move(t)), snapshots(std::move(kinds)), lib(&rt), executor(&rt, &history),
+        ctx(&rt, &lib, cd::PointerRef())
   {
     ctx.setExecutor(&executor);
     lib.setAuditRelations(true);
     UT_CHECK(ok(cd::registerGraphBlocks(rt)) && ok(cd::registerGraphCommands(rt)) &&
              ok(cd::registerBlockCommands(rt)));
-    UT_CHECK(ok(dcc::register_proc_graphs(rt, table)));
+    UT_CHECK(!setup || ok(setup(rt)));
+    UT_CHECK(ok(dcc::register_proc_graphs(rt, table, snapshots)));
   }
   ~Doc()
   {
@@ -169,12 +186,16 @@ struct Doc {
     UT_CHECK(ok(out.status()));
     return out;
   }
-  static cd::PropValue pointer(const Graph &g)
+  static cd::PropValue pointer(cd::BlockId id, const char *type)
   {
     cd::StableRef r;
-    r.owner = cd::OwnerKey::ofBlock(g.id);
-    r.type = cd::StructId::of(cd::kGraphDefType);
+    r.owner = cd::OwnerKey::ofBlock(id);
+    r.type = cd::StructId::of(type);
     return cd::PropValue::ofPointer(r);
+  }
+  static cd::PropValue pointer(const Graph &g)
+  {
+    return pointer(g.id, cd::kGraphDefType);
   }
   bool remove(const Graph &g, int64_t node)
   {
@@ -184,7 +205,9 @@ struct Doc {
   Text text(cd::BlockHandle root)
   {
     Text t;
-    t.ok = dcc::translate_proc_graph(lib, root, table, proc::Limits(), t.all, t.error);
+    proc::Vector<dcc::ProcPlace> warnings;
+    t.ok = dcc::translate_proc_graph(lib, root, table, proc::Limits(), t.all, t.error, snapshots, &warnings);
+    t.warnings = lines(warnings);
     if (t.ok) {
       t.graph = str(t.all.graph.text);
       t.run = str(t.all.run);

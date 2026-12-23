@@ -1,0 +1,565 @@
+#include "ubertopo/dcc/proc/bridge.h"
+
+#include "ubertopo/dcc/proc/kind.h"
+#include "ubertopo/proc/script.h"
+
+#include "coredcc/graph/provider.h"
+#include "coredcc/graph/socket_type.h"
+
+namespace ubertopo::dcc {
+
+namespace cd = coredcc;
+using Code = ProcError::Code;
+using proc::Source;
+using proc::string;
+using proc::Vector;
+using proc::view;
+
+string ProcPlace::describe() const
+{
+  string out = graph;
+  if (node != 0) {
+    out += '/';
+    proc::append_int(out, node);
+  }
+  return out + ": " + message;
+}
+
+namespace {
+
+/* The index of an interface input, or -1. */
+int input_index(const cd::GraphDef &graph, int64_t id)
+{
+  const auto &sockets = graph.interfaceSockets(cd::SocketSide::Input);
+  for (int i = 0; i < int(sockets.size()); i++) {
+    if (sockets[i].id == id) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+proc::Value zero(proc::TypeId type)
+{
+  proc::Value v;
+  v.type = type;
+  return v;
+}
+
+} // namespace
+
+ProcBridge::ProcBridge(const cd::Library &lib, const proc::OpTable &table, const ProcSnapshots &snapshots,
+                       const proc::Limits &limits)
+    : lib_(lib), table_(table), snapshots_(snapshots), limits_(limits)
+{
+}
+
+bool ProcBridge::fail(Code code, int def, int64_t node, string message)
+{
+  error_ = ProcError();
+  error_.code = code;
+  if (def >= 0) {
+    error_.block = out_.blocks[def];
+    error_.graph = out_.program.defs[def].label;
+  }
+  error_.node = node;
+  error_.message = std::move(message);
+  return false;
+}
+
+bool ProcBridge::fail(const proc::Error &e)
+{
+  fail(Code::Ir, e.def, e.node, e.message);
+  error_.ir = e.code;
+  return false;
+}
+
+/* ---- which definitions there are ---- */
+
+/* A definition's index in Program::defs, which it keeps until it is forgotten. */
+int ProcBridge::index_of(const cd::GraphDef &graph)
+{
+  if (const int *known = index_.lookup_ptr(graph.self())) {
+    return *known;
+  }
+  int index = int(kept_.size());
+  if (free_.size() > 0) {
+    index = free_.pop_back();
+  }
+  else {
+    kept_.append(Kept());
+    out_.program.defs.append(proc::Definition());
+    out_.values.defs.append(Vector<proc::Value, 1>());
+    out_.blocks.append(cd::BlockId());
+    texts_.append(proc::DefinitionText());
+  }
+  index_.add(graph.self(), index);
+  kept_[index].block = graph.self();
+  out_.blocks[index] = graph.self();
+  out_.program.defs[index].label = name_of(index);
+  return index;
+}
+
+string ProcBridge::name_of(int d) const
+{
+  const cd::Datablock *block = lib_.get(lib_.find(kept_[d].block));
+  return block ? block->name() : string();
+}
+
+/* Reads a definition's graph if something it was made from has changed. */
+void ProcBridge::refresh(int d, const cd::GraphDef &graph, const detail::ProcSockets &sockets)
+{
+  const std::shared_ptr<const cd::GraphTopology> topology = graph.topology();
+  bool stale = kept_[d].topology == 0 ||
+               (kept_[d].topology != topology->serial && counts_as(ProcReason::Topology));
+  if (!stale && kept_[d].content != graph.contentVersion()) {
+    const detail::DefinitionFacts &old = kept_[d].facts;
+    const detail::DefinitionFacts now = detail::read_facts(graph, *topology, table_);
+    stale = (counts_as(ProcReason::StructuralParam) && !same_params(old, now)) ||
+            (counts_as(ProcReason::ScriptText) && !(old.script == now.script)) ||
+            (counts_as(ProcReason::LiteralInUse) && !same_literals(old, now));
+  }
+  kept_[d].content = graph.contentVersion();
+  if (!stale) {
+    return;
+  }
+  detail::ReadDefinition read = detail::read_definition(
+      graph, *topology, table_, sockets, [this](const cd::GraphDef &inner) { return index_of(inner); });
+  counts_.definitions_read++;
+  Kept &k = kept_[d]; /* index_of() may have moved them */
+  k.topology = topology->serial;
+  k.facts = detail::read_facts(graph, *topology, table_);
+  k.code = read.code;
+  k.why = std::move(read.why);
+  k.warnings = std::move(read.warnings);
+  k.opens.clear();
+  for (const detail::ReadDefinition::Open &o : read.opens) {
+    k.opens.append(Open{{o.node, o.input}, false});
+  }
+  k.text_stale = true;
+  read.def.label = name_of(d);
+  out_.program.defs[d] = std::move(read.def);
+  accepts_stale_ = true;
+}
+
+/* Finds the definitions the root reaches, and brings each up to date. */
+bool ProcBridge::walk(cd::BlockHandle root)
+{
+  reached_.clear();
+  const cd::GraphDef *root_graph = cd::graphDefOf(lib_, root);
+  if (!root_graph) {
+    return fail(Code::NotAGraph, -1, 0, "the block isn't a graph");
+  }
+  const detail::ProcSockets sockets(root_graph->runtime().ext<cd::SocketTypeRegistry>(), table_);
+  const int first = index_of(*root_graph);
+  accepts_stale_ = accepts_stale_ || out_.program.root != first;
+  out_.program.root = first;
+  kept_[first].round = counts_.translations;
+  reached_.append(first);
+  for (size_t at = 0; at < reached_.size(); at++) {
+    const int d = reached_[at];
+    const cd::GraphDef *graph = cd::graphDefOf(lib_, lib_.find(kept_[d].block));
+    if (!graph) {
+      return fail(Code::NotAGraph, d, 0, "the graph is gone"); /* without ProcReason::Topology */
+    }
+    kept_[d].graph = graph;
+    if (counts_as(ProcReason::BlockName)) {
+      out_.program.defs[d].label = name_of(d);
+    }
+    if (d == first && view(graph->kind()) != kProcKind) {
+      return fail(Code::WrongKind, d, 0, "the graph isn't a procedural one");
+    }
+    refresh(d, *graph, sockets);
+    if (kept_[d].code != Code::None) {
+      return fail(kept_[d].code, d, kept_[d].why.node, kept_[d].why.message);
+    }
+    for (const detail::Note &w : kept_[d].warnings) {
+      warnings_.append(ProcPlace{kept_[d].block, out_.program.defs[d].label, w.node, w.message});
+    }
+    for (const proc::Node &n : out_.program.defs[d].nodes) {
+      if (n.group >= 0 && kept_[n.group].round != counts_.translations) {
+        kept_[n.group].round = counts_.translations;
+        reached_.append(n.group);
+      }
+    }
+  }
+  if (accepts_stale_) {
+    find_accepts_none();
+  }
+  close_open_inputs(sockets);
+  return true;
+}
+
+/* ---- inputs of group nodes that nothing gives a value ---- */
+
+/* An interface input accepts `none` until something it feeds doesn't, so this repeats until nothing
+ * changes, which also ends for a graph that check() will refuse as recursive. */
+void ProcBridge::find_accepts_none()
+{
+  Vector<proc::Definition> &defs = out_.program.defs;
+  /* a script's inputs feed the nodes that it stands for; one that can't be read is check()'s */
+  Vector<proc::Definition> scripts;
+  scripts.resize(defs.size());
+  for (int d : reached_) {
+    Vector<proc::Value, 1> values;
+    proc::Error error;
+    if (defs[d].is_script && !proc::compile_script(defs[d], table_, scripts[d], values, error)) {
+      scripts[d] = proc::Definition();
+    }
+    kept_[d].accepts_none.clear();
+    for (size_t i = 0; i < defs[d].ins.size(); i++) {
+      kept_[d].accepts_none.append(1);
+    }
+  }
+  auto accepts = [&](int d, int64_t input) {
+    for (size_t i = 0; i < defs[d].ins.size(); i++) {
+      if (defs[d].ins[i].id == input) {
+        return kept_[d].accepts_none[i] != 0;
+      }
+    }
+    return true;
+  };
+  bool changed = true;
+  auto refuse = [&](int d, const Source &s) {
+    for (size_t i = 0; s.kind == Source::Kind::In && i < defs[d].ins.size(); i++) {
+      if (defs[d].ins[i].id == s.id && kept_[d].accepts_none[i]) {
+        kept_[d].accepts_none[i] = 0;
+        changed = true;
+      }
+    }
+  };
+  while (changed) {
+    changed = false;
+    for (int at = int(reached_.size()) - 1; at >= 0; at--) {
+      const int d = reached_[at];
+      const proc::Definition &def = defs[d].is_script ? scripts[d] : defs[d];
+      for (const proc::Node &n : def.nodes) {
+        for (const proc::Input &in : n.inputs) {
+          if (!(n.group >= 0 ? accepts(n.group, in.key) : table_.op(n.op)->inputs[int(in.key)].optional)) {
+            refuse(d, in.source);
+          }
+        }
+      }
+      for (const proc::Input &r : def.results) {
+        refuse(d, r.source);
+      }
+    }
+  }
+  accepts_stale_ = false;
+}
+
+void ProcBridge::close_open_inputs(const detail::ProcSockets &sockets)
+{
+  for (int d : reached_) {
+    for (Open &o : kept_[d].opens) {
+      Vector<proc::Node, 1> &nodes = out_.program.defs[d].nodes;
+      proc::Node &node = nodes[proc::find_node(out_.program.defs[d], o.node) - nodes.data()];
+      const cd::GraphDef &inner = *kept_[node.group].graph;
+      const auto &ins = out_.program.defs[node.group].ins;
+      size_t i = 0;
+      while (i < ins.size() && ins[i].id != o.input) {
+        i++;
+      }
+      const int index = input_index(inner, o.input);
+      if (i == ins.size() || index < 0) {
+        continue; /* without ProcReason::Topology */
+      }
+      cd::GraphValue unused;
+      const bool literal = table_.has_literal(ins[i].type);
+      const bool has_default =
+          literal && cd::usableInterfaceDefault(inner, index, *sockets.socket_of(ins[i].type), unused);
+      const bool value = has_default || (literal && !kept_[node.group].accepts_none[i]);
+      for (proc::Input &in : node.inputs) {
+        if (in.key == o.input && (in.source.kind == Source::Kind::Value) != value) {
+          const ProcReason reason =
+              o.had_default != has_default ? ProcReason::InnerDefault : ProcReason::InnerNone;
+          if (kept_[d].text_stale || counts_as(reason)) {
+            in.source = value ? Source::value() : Source::none();
+            kept_[d].text_stale = true;
+          }
+        }
+      }
+      o.had_default = has_default;
+    }
+  }
+}
+
+/* ---- the program ---- */
+
+bool ProcBridge::check()
+{
+  bool changed = false, same_definitions = reached_.size() == checked_reached_.size();
+  for (size_t i = 0; i < reached_.size(); i++) {
+    changed = changed || kept_[reached_[i]].text_stale;
+    same_definitions = same_definitions && reached_[i] == checked_reached_[i];
+  }
+  const bool root_changed = !same_definitions || kept_[reached_[0]].text_stale;
+  if (changed || root_changed || !checked_) {
+    const bool inner_only = checked_ && !root_changed;
+    if (!inner_only || counts_as(ProcReason::InnerCheck)) {
+      checked_ = false;
+      proc::Error e;
+      counts_.programs_checked++;
+      if (!proc::check(out_.program, table_, limits_, out_.layout, e)) {
+        return fail(e);
+      }
+      checked_ = true;
+      checked_reached_ = reached_;
+    }
+    graph_stale_ = true;
+  }
+  return true;
+}
+
+/* ---- values ---- */
+
+/* The values of one definition, by its slots. Snapshots stay empty here. */
+void ProcBridge::collect(int d, const detail::ProcSockets &sockets)
+{
+  const proc::Definition &def = out_.program.defs[d];
+  const cd::GraphDef &graph = *kept_[d].graph;
+  const std::shared_ptr<const cd::GraphTopology> topology = graph.topology();
+  Vector<proc::ValueSlot> slots;
+  proc::value_slots(out_.program, table_, d, slots);
+  Vector<proc::Value, 1> &values = out_.values.defs[d];
+  values.clear();
+  kept_[d].pointers.clear();
+  for (const proc::ValueSlot &s : slots) {
+    const cd::GraphNode *node = nullptr;
+    const proc::OpDef *op = nullptr;
+    if (s.kind != proc::ValueSlot::Kind::Result) {
+      node = graph.node(cd::NodeId{def.nodes[s.at].id});
+      op = table_.op(def.nodes[s.at].op);
+    }
+    else if (topology->outputNode >= 0) {
+      node = topology->nodes[topology->outputNode].node;
+    }
+    if (s.kind == proc::ValueSlot::Kind::Param) {
+      const proc::ParamDef &param = op->params[int(s.key)];
+      if (!table_.has_literal(param.type)) {
+        kept_[d].pointers.append(
+            Pointer{int(values.size()), def.nodes[s.at].id, int(s.key), cd::BlockId(), proc::Hash128()});
+        values.append(zero(s.type));
+      }
+      else {
+        values.append(node ? detail::value_of(graph.paramValue(*node, view(param.name)), table_, s.type) :
+                             zero(s.type));
+      }
+      continue;
+    }
+    const string key = op ? op->inputs[int(s.key)].name : cd::interfaceKey(s.key);
+    const cd::SocketType &socket = *sockets.socket_of(s.type);
+    const cd::GraphValue v = node ? graph.literalValue(*node, view(key), socket) : socket.defaultValue;
+    values.append(detail::value_of(v.toProp(), table_, s.type));
+  }
+}
+
+/* What the root's inputs are when nobody says a value: the interface's defaults. */
+void ProcBridge::collect_inputs(const detail::ProcSockets &sockets)
+{
+  const cd::GraphDef &root = *kept_[out_.program.root].graph;
+  const proc::Definition &def = out_.program.defs[out_.program.root];
+  out_.values.inputs.clear();
+  for (size_t i = 0; i < def.ins.size(); i++) {
+    const proc::InterfaceSocket &in = def.ins[i];
+    if (!table_.has_literal(in.type)) {
+      out_.values.inputs.append(proc::Value());
+      continue;
+    }
+    const cd::SocketType &socket = *sockets.socket_of(in.type);
+    cd::GraphValue v = socket.defaultValue;
+    const int index = input_index(root, in.id);
+    const bool given = index >= 0 && cd::usableInterfaceDefault(root, index, socket, v) != nullptr;
+    out_.values.inputs.append(!given && out_.layout.root_accepts_none[i] ? proc::Value() :
+                                                                           detail::value_of(v.toProp(), table_, in.type));
+  }
+}
+
+void ProcBridge::collect_values(const detail::ProcSockets &sockets)
+{
+  for (int d : out_.layout.order) {
+    Kept &k = kept_[d];
+    Vector<uint64_t> inner;
+    for (const proc::Node &n : out_.program.defs[d].nodes) {
+      if (n.group >= 0) {
+        inner.append(kept_[n.group].graph->contentVersion());
+      }
+    }
+    bool inner_moved = inner.size() != k.values_inner.size();
+    for (size_t i = 0; i < inner.size() && !inner_moved; i++) {
+      inner_moved = inner[i] != k.values_inner[i];
+    }
+    const uint64_t content = k.graph->contentVersion();
+    if (!k.collected || (k.values_content != content && counts_as(ProcReason::OwnContent)) ||
+        (inner_moved && counts_as(ProcReason::InnerContent)) ||
+        (k.values_stale && counts_as(ProcReason::NewText)))
+    {
+      collect(d, sockets);
+      counts_.values_collected++;
+      k.collected = true;
+      run_stale_ = true;
+    }
+    else if (k.values_stale) {
+      /* without ProcReason::NewText: the old values, made to fit */
+      Vector<proc::ValueSlot> slots;
+      proc::value_slots(out_.program, table_, d, slots);
+      Vector<proc::Value, 1> &values = out_.values.defs[d];
+      values.resize(slots.size());
+      for (size_t i = 0; i < slots.size(); i++) {
+        values[i] = values[i].type == slots[i].type ? values[i] : zero(slots[i].type);
+      }
+    }
+    k.values_content = content;
+    k.values_inner = std::move(inner);
+    k.values_stale = false;
+  }
+}
+
+/* ---- snapshots ---- */
+
+/* The snapshot of a block, made if it hasn't been yet or the block's content differs. */
+ProcBridge::KeptSnapshot &ProcBridge::snapshot(proc::TypeId type, cd::BlockId block)
+{
+  int at = -1;
+  for (int i = 0; i < int(kept_snapshots_.size()); i++) {
+    if (kept_snapshots_[i].type == type && kept_snapshots_[i].block == block) {
+      at = i;
+    }
+  }
+  const bool fresh = at < 0;
+  if (fresh) {
+    at = int(kept_snapshots_.size());
+    kept_snapshots_.append(KeptSnapshot{type, block});
+  }
+  KeptSnapshot &s = kept_snapshots_[at];
+  if (s.round == counts_.translations) {
+    return s;
+  }
+  s.round = counts_.translations;
+  const proc::TypeDef &def = *table_.type(type);
+  const ProcSnapshotKind *kind = snapshots_.find(def.name);
+  const cd::BlockHandle h = block.isNull() ? cd::BlockHandle() : lib_.find(block);
+  const cd::Datablock *record = lib_.get(h);
+  const void *data = record ? lib_.data(h) : nullptr;
+  if (!kind || !data || record->type() != cd::TypeId::of(view(kind->block))) {
+    s.ok = false;
+    s.content = proc::Hash128();
+    s.why = !kind             ? string("nothing says how a snapshot of type ") + def.name + " is made" :
+            block.isNull()    ? string("no block is set") :
+            !data             ? string("the block is gone") :
+                                string("the block isn't a ") + kind->block;
+    return s;
+  }
+  const proc::Hash128 content = kind->content(data);
+  if (fresh || s.content == proc::Hash128() || (!(s.content == content) && counts_as(ProcReason::SnapshotContent))) {
+    s.content = content;
+    s.rows.clear();
+    s.why = string();
+    s.ok = kind->read(data, s.rows, s.why);
+    counts_.snapshots_made++;
+  }
+  return s;
+}
+
+bool ProcBridge::take_snapshots()
+{
+  for (int d : out_.layout.order) {
+    for (Pointer &p : kept_[d].pointers) {
+      proc::Value &value = out_.values.defs[d][p.slot];
+      const proc::Node &n = *proc::find_node(out_.program.defs[d], p.node);
+      const string &name = table_.op(n.op)->params[p.param].name;
+      const cd::GraphNode *node = kept_[d].graph->node(cd::NodeId{p.node});
+      const cd::BlockId block = node ? node->blockTarget(view(name)) : cd::BlockId();
+      const KeptSnapshot &s = snapshot(value.type, block);
+      if (!s.ok) {
+        return fail(Code::Snapshot, d, p.node, string("parameter ") + name + ": " + s.why);
+      }
+      if (!p.read || !(p.block == block) || !(p.content == s.content)) {
+        value.rows = s.rows;
+        p.block = block;
+        p.content = s.content;
+        p.read = true;
+        run_stale_ = true;
+      }
+    }
+  }
+  return true;
+}
+
+/* ---- all of it ---- */
+
+/* The definitions that the checked program doesn't use. */
+void ProcBridge::forget_unreached()
+{
+  for (int d = 0; d < int(kept_.size()); d++) {
+    if (kept_[d].round == counts_.translations || kept_[d].block.isNull()) {
+      continue;
+    }
+    index_.remove(kept_[d].block);
+    kept_[d] = Kept();
+    out_.program.defs[d] = proc::Definition();
+    out_.values.defs[d].clear();
+    out_.blocks[d] = cd::BlockId();
+    texts_[d] = proc::DefinitionText();
+    free_.append(d);
+  }
+}
+
+bool ProcBridge::translate(cd::BlockHandle root)
+{
+  counts_.translations++;
+  error_ = ProcError();
+  warnings_.clear();
+  if (!walk(root) || !check()) {
+    return false;
+  }
+  forget_unreached();
+  for (int d : out_.layout.order) {
+    Kept &k = kept_[d];
+    if (k.text_stale) {
+      texts_[d] = proc::write_definition(out_.program.defs[d], table_);
+      k.text_stale = false;
+      k.values_stale = true;
+      counts_.texts_made++;
+    }
+  }
+  const detail::ProcSockets sockets(kept_[out_.program.root].graph->runtime().ext<cd::SocketTypeRegistry>(), table_);
+  collect_values(sockets);
+  collect_inputs(sockets);
+  if (!take_snapshots()) {
+    return false;
+  }
+  for (int i = int(kept_snapshots_.size()) - 1; i >= 0; i--) {
+    if (kept_snapshots_[i].round != counts_.translations) {
+      kept_snapshots_.remove_at(i);
+    }
+  }
+  proc::Error e;
+  if (!proc::check_values(out_.program, table_, out_.layout, out_.values, e)) {
+    return fail(e);
+  }
+  if (graph_stale_) {
+    out_.graph = proc::assemble(out_.program, table_, out_.layout, texts_);
+  }
+  if (graph_stale_ || run_stale_) {
+    out_.run = proc::write_values(out_.program, table_, out_.layout, out_.values, out_.graph.hash);
+  }
+  graph_stale_ = run_stale_ = false;
+  return true;
+}
+
+bool translate_proc_graph(const cd::Library &lib, cd::BlockHandle root, const proc::OpTable &table,
+                          const proc::Limits &limits, ProcGraph &out, ProcError &error, const ProcSnapshots &snapshots,
+                          Vector<ProcPlace> *warnings)
+{
+  ProcBridge bridge(lib, table, snapshots, limits);
+  const bool ok = bridge.translate(root);
+  error = bridge.error();
+  if (warnings) {
+    *warnings = bridge.warnings();
+  }
+  out = bridge.take();
+  return ok;
+}
+
+} // namespace ubertopo::dcc

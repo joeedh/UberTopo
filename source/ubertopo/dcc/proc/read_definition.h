@@ -1,0 +1,81 @@
+#pragma once
+
+/** \file
+ * One GraphDef as one proc::Definition. For bridge.cc, which puts definitions together and knows
+ * which have to be read again.
+ */
+
+#include "ubertopo/dcc/proc/translate.h"
+
+#include "coredcc/graph/def.h"
+#include "coredcc/graph/topology.h"
+
+#include "litestl/util/function.h"
+
+namespace ubertopo::dcc::detail {
+
+/** The socket types of the types in an op table. */
+class ProcSockets {
+public:
+  ProcSockets(const coredcc::SocketTypeRegistry &registry, const proc::OpTable &table);
+  /** kNoType if the table hasn't got it. */
+  proc::TypeId type_of(const coredcc::SocketType *socket) const;
+  /** Null if the type has none. */
+  const coredcc::SocketType *socket_of(proc::TypeId type) const;
+
+private:
+  struct Pair {
+    const coredcc::SocketType *socket;
+    proc::TypeId type;
+  };
+  proc::Vector<Pair> pairs_;
+};
+
+/** What a definition's text is made from besides the topology of its graph. An edit of it moves only
+ * GraphDef::contentVersion(), like that of any value. */
+struct DefinitionFacts {
+  /** The structural parameters of ops, by node and parameter. */
+  proc::Vector<proc::Value> params;
+  /** By input without a link: whether a literal is in use. Only the inputs where that is in the text:
+   * the optional ones of ops, and those of group nodes. */
+  proc::Vector<uint8_t> literals;
+  /** Of a script. */
+  proc::string script;
+};
+bool same_params(const DefinitionFacts &a, const DefinitionFacts &b);
+bool same_literals(const DefinitionFacts &a, const DefinitionFacts &b);
+
+DefinitionFacts read_facts(const coredcc::GraphDef &graph, const coredcc::GraphTopology &topology,
+                           const proc::OpTable &table);
+
+struct Note {
+  int64_t node = 0;
+  proc::string message;
+};
+
+struct ReadDefinition {
+  /** An input of a group node with neither a link nor a literal. The definition has `none` there; what
+   * it has to be depends on the group's own definition. */
+  struct Open {
+    int64_t node = 0;
+    /** The id in the group's interface. */
+    int64_t input = 0;
+  };
+  /** Without a label, and sorted. */
+  proc::Definition def;
+  proc::Vector<Open> opens;
+  proc::Vector<Note> warnings;
+  /** None if the graph could be read. Otherwise only `why` counts. */
+  ProcError::Code code = ProcError::Code::None;
+  Note why;
+};
+
+/** @p index_of gives the index in Program::defs of the graph that a group node uses. */
+ReadDefinition read_definition(const coredcc::GraphDef &graph, const coredcc::GraphTopology &topology,
+                               const proc::OpTable &table, const ProcSockets &sockets,
+                               litestl::util::function<int(const coredcc::GraphDef &)> index_of);
+
+/** A coredcc value as one of type @p id. */
+proc::Value value_of(const coredcc::PropValue &v, const proc::OpTable &table, proc::TypeId id);
+
+} // namespace ubertopo::dcc::detail

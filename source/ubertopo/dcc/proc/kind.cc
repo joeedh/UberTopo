@@ -34,6 +34,27 @@ string proc_socket_name(const proc::TypeDef &type)
   return string();
 }
 
+void ProcSnapshots::add(ProcSnapshotKind kind)
+{
+  for (ProcSnapshotKind &known : kinds_) {
+    if (known.type == kind.type) {
+      known = std::move(kind);
+      return;
+    }
+  }
+  kinds_.append(std::move(kind));
+}
+
+const ProcSnapshotKind *ProcSnapshots::find(const string &type) const
+{
+  for (const ProcSnapshotKind &kind : kinds_) {
+    if (kind.type == type) {
+      return &kind;
+    }
+  }
+  return nullptr;
+}
+
 namespace {
 
 cd::Status refuse(cd::StatusCode code, const string &op, const string &what, const char *why)
@@ -86,7 +107,8 @@ cd::Status check_socket(const cd::SocketTypeRegistry &sockets, const proc::OpTab
   return cd::Status();
 }
 
-cd::Status check_op(const cd::Runtime &rt, const proc::OpTable &table, const proc::OpDef &op)
+cd::Status check_op(const cd::Runtime &rt, const proc::OpTable &table, const ProcSnapshots &snapshots,
+                    const proc::OpDef &op)
 {
   const cd::SocketTypeRegistry &sockets = const_cast<cd::Runtime &>(rt).ext<cd::SocketTypeRegistry>();
   for (const proc::InputDef &in : op.inputs) {
@@ -96,15 +118,15 @@ cd::Status check_op(const cd::Runtime &rt, const proc::OpTable &table, const pro
     CDCC_TRY(check_socket(sockets, table, op.name, string("output ") + out.name, out.type));
   }
   for (const proc::ParamDef &param : op.params) {
-    if (!table.has_literal(param.type)) {
+    if (!table.has_literal(param.type) && !snapshots.find(table.type(param.type)->name)) {
       return refuse(cd::StatusCode::Unsupported, op.name, string("parameter ") + param.name,
-                    "its type has no literals");
+                    "nothing says how snapshots of its type are made");
     }
   }
   return cd::Status();
 }
 
-cd::NodeTypeDef node_type(const proc::OpTable &table, const proc::OpDef &op)
+cd::NodeTypeDef node_type(const proc::OpTable &table, const ProcSnapshots &snapshots, const proc::OpDef &op)
 {
   cd::NodeTypeDef def(view(string(kProcPrefix) + op.name));
   def.kind(kProcKind).version(op.version);
@@ -121,6 +143,11 @@ cd::NodeTypeDef node_type(const proc::OpTable &table, const proc::OpDef &op)
     def.output(view(out.name), view(proc_socket_name(*table.type(out.type))));
   }
   for (const proc::ParamDef &param : op.params) {
+    if (!table.has_literal(param.type)) {
+      const ProcSnapshotKind &kind = *snapshots.find(table.type(param.type)->name);
+      def.param(cd::PropertyDef::pointerProp(view(param.name), cd::StructId::of(view(kind.block))));
+      continue;
+    }
     cd::PropertyDef prop = property_of(*table.type(param.type), param.name, param.default_value);
     if (param.structural) {
       def.param(std::move(prop));
@@ -132,16 +159,28 @@ cd::NodeTypeDef node_type(const proc::OpTable &table, const proc::OpDef &op)
   return def;
 }
 
+cd::NodeTypeDef script_type()
+{
+  cd::NodeTypeDef def(kProcScript);
+  def.kind(kProcKind).version(kProcScriptVersion);
+  def.param(cd::PropertyDef::stringProp(kProcScriptText).defaultValue(cd::PropValue::ofString("")));
+  return def;
+}
+
 } // namespace
 
-cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table)
+cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table, const ProcSnapshots &snapshots)
 {
   cd::NodeTypeRegistry &types = rt.ext<cd::NodeTypeRegistry>();
   proc::Vector<int> fresh;
   for (int i = 0; i < table.op_count(); i++) {
     const proc::OpDef &op = *table.op(i);
-    CDCC_TRY(check_op(rt, table, op));
-    const cd::NodeType *known = types.find(view(string(kProcPrefix) + op.name));
+    CDCC_TRY(check_op(rt, table, snapshots, op));
+    const string name = string(kProcPrefix) + op.name;
+    if (view(name) == kProcScript) {
+      return refuse(cd::StatusCode::AlreadyExists, op.name, "node type", "the name is that of a script's node");
+    }
+    const cd::NodeType *known = types.find(view(name));
     if (!known) {
       fresh.append(i);
     }
@@ -157,10 +196,13 @@ cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table)
   }
   CDCC_TRY(rt.ext<cd::SocketTypeRegistry>().addPayloadType<FeedbackPair>().status());
   for (int i : fresh) {
-    CDCC_TRY(types.checkDef(node_type(table, *table.op(i))));
+    CDCC_TRY(types.checkDef(node_type(table, snapshots, *table.op(i))));
   }
   for (int i : fresh) {
-    CDCC_TRY(types.add(node_type(table, *table.op(i))).status());
+    CDCC_TRY(types.add(node_type(table, snapshots, *table.op(i))).status());
+  }
+  if (!types.find(kProcScript)) {
+    CDCC_TRY(types.add(script_type()).status());
   }
   return cd::Status();
 }

@@ -1,11 +1,8 @@
 #pragma once
 
 /** \file
- * From a procedural GraphDef to the two texts of proc/ (plan 2026-12-23-bridge-spike §3.3).
- *
- * Reads the root and each group definition it uses once, from GraphDef::topology(), into a
- * proc::Program, and leaves everything the IR has a rule for to proc::check(). Nothing is kept
- * between calls: what has to be read again after an edit is stage 5's.
+ * From a procedural GraphDef to the two texts of proc/ (plan 2026-12-23-bridge-spike §3.3): the
+ * results and the errors, and a translation that keeps nothing. bridge.h has the one that does.
  *
  * What an input without a link gives:
  * - An input that needs a value: `value`, with the literal set on the node, or else the default.
@@ -18,8 +15,12 @@
  * So setting the first literal of an optional input changes the graph text, though only
  * contentVersion() moves; and what an input feeds inside a group can change the text of a definition
  * that uses the group.
+ *
+ * A link to or from a socket that isn't there counts as no link, as it does in coredcc, and gives a
+ * warning.
  */
 
+#include "ubertopo/dcc/proc/snapshot.h"
 #include "ubertopo/proc/format.h"
 
 #include "coredcc/base/block_id.h"
@@ -29,38 +30,19 @@ namespace ubertopo::dcc {
 
 /** What a GraphDef gives. */
 struct ProcGraph {
+  /** Its definitions may include some that the root doesn't reach. */
   proc::Program program;
   proc::Layout layout;
   proc::RunValues values;
-  /** The block of each definition of `program`. */
+  /** The block of each definition of `program`; null where there is none. */
   proc::Vector<coredcc::BlockId> blocks;
   proc::GraphText graph;
   /** The values text. */
   proc::string run;
 };
 
-/** Why a GraphDef has no text. */
-struct ProcError {
-  enum class Code : uint8_t {
-    None,
-    /** The block isn't a graph, or not a live one. */
-    NotAGraph,
-    /** A node, group or root of another kind. */
-    WrongKind,
-    /** A node type, or an interface socket's type, that isn't registered or isn't in the op table. */
-    UnknownType,
-    /** The node type was made from another version of the op. */
-    OpVersion,
-    MissingGroup,
-    /** A link that coredcc reports as not working. */
-    BrokenLink,
-    /** A link to a socket inside a group (coredcc's graph/interior.h), which the IR doesn't have. */
-    InteriorLink,
-    /** proc::check() or check_values() refused it; `ir` says why. */
-    Ir,
-  };
-  Code code = Code::None;
-  proc::ErrorCode ir = proc::ErrorCode::None;
+/** Where something is in a document. */
+struct ProcPlace {
   /** The definition: its block and the block's name. */
   coredcc::BlockId block;
   proc::string graph;
@@ -72,9 +54,37 @@ struct ProcError {
   proc::string describe() const;
 };
 
-/** @p table must be the one the node types were registered from. @p out is only complete when it
- * returns true. */
+/** Why a GraphDef has no text. */
+struct ProcError : ProcPlace {
+  enum class Code : uint8_t {
+    None,
+    /** The block isn't a graph, or not a live one. */
+    NotAGraph,
+    /** A node, group or root of another kind. */
+    WrongKind,
+    /** A node type, or an interface socket's type, that isn't registered or isn't in the op table. */
+    UnknownType,
+    /** The node was saved with another version of its op, or its type was made from one. */
+    OpVersion,
+    MissingGroup,
+    /** A script beside other nodes. */
+    Script,
+    /** A link to a socket inside a group (coredcc's graph/interior.h), which the IR doesn't have. */
+    InteriorLink,
+    /** proc::check() or check_values() refused it; `ir` says why. */
+    Ir,
+    /** A parameter points to no block, or to one that can't be read. */
+    Snapshot,
+  };
+  Code code = Code::None;
+  proc::ErrorCode ir = proc::ErrorCode::None;
+};
+
+/** @p table and @p snapshots must be those that the node types were registered from. @p out is only
+ * complete when it returns true. @p warnings, when given, gets the links that don't work. */
 bool translate_proc_graph(const coredcc::Library &lib, coredcc::BlockHandle root, const proc::OpTable &table,
-                          const proc::Limits &limits, ProcGraph &out, ProcError &error);
+                          const proc::Limits &limits, ProcGraph &out, ProcError &error,
+                          const ProcSnapshots &snapshots = ProcSnapshots(),
+                          proc::Vector<ProcPlace> *warnings = nullptr);
 
 } // namespace ubertopo::dcc
