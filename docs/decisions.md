@@ -1110,6 +1110,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
     evaluator's plan; its §3 and §7 list what the spike has to cover (groups shared between
     instances, scripts as definitions, feedback pairs, inputs from the document, a fixed IR text
     order).
+  - **2026-12-23: the bridge is proven** by the [spike](plans/2026-12-23-bridge-spike-outcome.md), and the scan `check_coredcc_includes` and the CI job `gcc-dcc`, recommended below, exist.
 - **Recommended, not decided** (the report's §5; UberTopo's to schedule): a scan that nothing
   outside `dcc/` includes coredcc, a CI job with `UBERTOPO_COREDCC=ON`, a guard so a parent
   project can supply coredcc, and the report's rules for UberTopo in `CLAUDE.md`.
