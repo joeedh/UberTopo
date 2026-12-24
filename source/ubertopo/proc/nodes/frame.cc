@@ -248,7 +248,7 @@ TypeFns frame_fns()
     w.put(as_frame(v).turn, sizeof(Frame::turn));
     append(out, std::string_view(reinterpret_cast<const char *>(w.data()), w.size()));
   };
-  f.read = [](std::string_view bytes, string &why) {
+  f.read = [](const ReadContext &, std::string_view bytes, string &why) {
     if (bytes.size() != sizeof(Frame::at) + sizeof(Frame::turn)) {
       why = "a frame has 56 bytes";
       return ObjectPtr();

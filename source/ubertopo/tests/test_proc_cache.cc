@@ -6,6 +6,7 @@
 
 #include "support/proc/fence.h"
 #include "support/proc_graphs.h"
+#include "support/proc_sizes.h"
 
 #include "ubertopo/proc/data_source.h"
 
@@ -54,7 +55,7 @@ void test_order()
   UT_CHECK(b.cache.size() == 4 && b.cache.limit() == 3 * each);
   b.run_ok();
   UT_CHECK(b.r.stats.op_runs == 0 && b.r.stats.thrown_out.entries == 1 && b.r.stats.thrown_out.bytes == each);
-  UT_CHECK(b.cache.size() == 3 && b.cache.bytes() == 3 * each && !b.cache.remove(first[1]));
+  UT_CHECK(b.cache.size() == 3 && b.cache.bytes() == 3 * each && !b.cache.remove(*b.table, first[1]));
   b.set("d1", 12, whole(0));
   b.run_ok();
   UT_CHECK(b.r.stats.op_runs == 1 && b.cache.size() == 3);
@@ -165,57 +166,21 @@ SpikeBench instances(int count, int posts, bool different)
   return b;
 }
 
-struct Size {
-  int64_t counted = 0, real = 0;
-  bool good() const
-  {
-    return counted > real * 3 / 4 && counted < real * 5 / 4;
-  }
-};
-
-/** What the cache says it takes, and what litestl gets back when it is cleared. */
-Size measure(Bench &b)
-{
-  b.r = RunResult();
-  b.state = State();
-  Size s;
-  s.counted = b.cache.bytes();
-  const size_t before = litestl::alloc::getMemorySize();
-  b.cache.clear();
-  s.real = int64_t(before - litestl::alloc::getMemorySize());
-  return s;
-}
-
-void print(const char *what, Size s)
-{
-  printf("  %-52s %10.3f MB counted, %10.3f MB real (%.2f)\n", what, double(s.counted) * 1e-6, double(s.real) * 1e-6,
-         double(s.counted) / double(s.real));
-}
-
-bool good_size(const char *what, Bench &b)
-{
-  const Size s = measure(b);
-  if (!s.good()) {
-    print(what, s);
-  }
-  return s.good();
-}
-
 void test_sizes()
 {
   for (int stations : {10, 100}) {
     Fence f;
     straight(f, stations);
     f.run_ok();
-    UT_CHECK(good_size("the fence", f));
+    UT_CHECK(good_size("the fence", measure(f)));
     Fence g(wrapped(read_file("fence.graph.txt")));
     copy_values(f, g);
     g.run_ok();
-    UT_CHECK(good_size("the fence in a group", g));
+    UT_CHECK(good_size("the fence in a group", measure(g)));
   }
   SpikeBench boxes = instances(200, 0, true);
   boxes.run_ok();
-  UT_CHECK(boxes.cache.size() == 600 && good_size("200 boxes", boxes));
+  UT_CHECK(boxes.cache.size() == 600 && good_size("200 boxes", measure(boxes)));
 
   /* one body in 1,000 instances: one object, and an unchanged run repeats nothing */
   SpikeBench one = instances(1000, 25, false);
@@ -229,7 +194,7 @@ void test_sizes()
   UT_CHECK(shared);
   one.run_ok();
   UT_CHECK(one.r.stats.op_runs == 0 && one.r.stats.rename_hits == 2000 && one.r.stats.renames.values == 0);
-  UT_CHECK(good_size("one body in 1000 instances", one));
+  UT_CHECK(good_size("one body in 1000 instances", measure(one)));
 
   /* it goes with its last holder */
   SpikeBench few = instances(3, 25, false);
@@ -239,7 +204,7 @@ void test_sizes()
   int64_t largest = 0;
   for (size_t i = 0; i < keys.size(); i++) {
     const int64_t before = few.cache.bytes();
-    UT_CHECK(few.cache.remove(keys[int(i)]) && !few.cache.remove(keys[int(i)]));
+    UT_CHECK(few.cache.remove(*few.table, keys[int(i)]) && !few.cache.remove(*few.table, keys[int(i)]));
     const int64_t gone = before - few.cache.bytes();
     UT_CHECK(gone > 0 && (gone > object) == (i + 1 == keys.size()));
     largest = std::max(largest, gone);
@@ -395,7 +360,7 @@ void test_grids()
   UT_CHECK(b.r.stats.op_runs == 0 && b.r.stats.given_bytes < 4000);
   /* the results of the two grid ops, one after the other */
   for (int i = 0; i < 2; i++) {
-    b.cache.remove(b.cache.keys()[i]);
+    b.cache.remove(*b.table, b.cache.keys()[i]);
     UT_CHECK(b.fails(ErrorCode::Data, "the run has no source of data") && b.r.error.node == 5 + i);
     b.options.data = &b.data;
     b.run_ok();
@@ -529,7 +494,7 @@ void test_lost_entries(int graphs)
     used++;
     for (const Hash128 &key : keys) {
       entries++;
-      UT_CHECK(cache.remove(key));
+      UT_CHECK(cache.remove(table, key));
       const bool good = run_once();
       const int64_t missed = lookups_missed(r.stats, full);
       ops += int(r.stats.op_runs);
@@ -640,7 +605,7 @@ void print_trim_times()
     copy.set_limit(0);
     b.cache.clear();
     const auto start = std::chrono::steady_clock::now();
-    const Cache::Thrown all = copy.trim();
+    const Cache::Thrown all = copy.trim(*b.table);
     const double one = ms_since(start);
     printf("%8d entries, %6.1f MB: 1000 lookups in %.3f ms; 1000 new results, with 1000 thrown out, in %.3f ms; "
            "all %lld thrown out in %.1f ms\n",

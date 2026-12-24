@@ -97,6 +97,7 @@ ut_test(test_proc_switch.cc ubertopo_proc)
 ut_test(test_proc_columns.cc ubertopo_proc)
 ut_test(test_proc_collections.cc ubertopo_proc)
 ut_test(test_proc_coll_types.cc ubertopo_proc)
+ut_test(test_proc_parts.cc ubertopo_proc)
 ut_test(test_proc_frames.cc ubertopo_proc)
 # the proof graph of plan 2026-12-23-evaluator-core, without coredcc
 ut_test(test_proc_facade.cc ubertopo_proc)

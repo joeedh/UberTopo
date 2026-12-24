@@ -7,6 +7,7 @@
  *   test_proc_facade --times     measures; nothing is compared with a limit */
 
 #include "support/proc_facade.h"
+#include "support/proc_sizes.h"
 
 #include <cstring>
 
@@ -251,6 +252,37 @@ void test_depths()
   UT_CHECK(different.size() > 10);
 }
 
+/* ---- The size of the cache ---- */
+
+/** The plan's four walls, again and again. */
+std::vector<WallEntry> many_walls(int walls)
+{
+  std::vector<WallEntry> entries;
+  for (int i = 0; i < walls; i++) {
+    entries.push_back(kPlanWalls[i % 4]);
+    entries.back().key = i + 1;
+  }
+  return entries;
+}
+
+/** Of the cache after a run with that many walls. */
+Size facade_size(int walls)
+{
+  Facade f;
+  f.load();
+  f.set(kFacade, kWalls, wall_values(many_walls(walls)));
+  f.level(1);
+  return measure(f);
+}
+
+void test_size()
+{
+  /* measured 0.99 and 1.00; 1.62 and 1.80 when each table counted the columns that it shares with others */
+  for (const int walls : {4, 100}) {
+    UT_CHECK(good_size("the cache of the facade", facade_size(walls)));
+  }
+}
+
 /* ---- By hand ---- */
 
 void print_records()
@@ -274,14 +306,9 @@ void line(const char *what, double ms, const Facade &f)
   printf("  %-44s %10.4f ms, %4d ops run, %4d found\n", what, ms, int(f.r.stats.op_runs), int(f.r.stats.cache_hits));
 }
 
-/** The plan's four walls, again and again. */
 void times(int walls, int rounds)
 {
-  std::vector<WallEntry> entries;
-  for (int i = 0; i < walls; i++) {
-    entries.push_back(kPlanWalls[i % 4]);
-    entries.back().key = i + 1;
-  }
+  std::vector<WallEntry> entries = many_walls(walls);
   const Value list = wall_values(entries);
   entries[0].width = 13;
   const Value wider = wall_values(entries);
@@ -341,11 +368,15 @@ int main(int argc, char **argv)
   if (argc == 2 && !strcmp(argv[1], "--times")) {
     times(4, 501);
     times(1000, 21);
+    for (int walls : {4, 100, 1000}) {
+      print(("the cache with " + std::to_string(walls) + " walls").c_str(), facade_size(walls));
+    }
     return ut_test_end();
   }
   test_files();
   test_level();
   test_walls();
   test_depths();
+  test_size();
   return ut_test_end();
 }

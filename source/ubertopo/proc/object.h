@@ -13,6 +13,8 @@ namespace ubertopo::proc {
 
 using litestl::hash::Hasher128;
 
+class OpTable;
+
 /** The content of a value that ops make, such as a body. Nobody changes it after an op gave it:
  * the cache, the state and other nodes hold the same object. Make one with make_object(). */
 class Object {
@@ -135,6 +137,21 @@ private:
   litestl::util::Map<PersistentId, PersistentId> map_;
 };
 
+/** What a saved value is read with. */
+struct ReadContext {
+  /** Has the types of what the value holds. */
+  const OpTable &table;
+  /** Limits::max_depth: no id in the value comes from a deeper group. */
+  int max_depth = 0;
+};
+
+/** An object that a value holds and that other values can hold too, such as a column of a table. */
+struct Part {
+  const Object *object = nullptr;
+  /** An estimate for this object alone, without its own parts. It is called only if nobody has the number yet. */
+  int64_t (*bytes)(const Object &object) = nullptr;
+};
+
 /** For a type of kind Opaque or Ref; a list type gets its own from proc/. The functions get objects that the type's ops made. */
 struct TypeFns {
   /** Everything in the value, its ids included. Equal hashes have to mean equal values. */
@@ -148,18 +165,24 @@ struct TypeFns {
    * the same bytes. */
   void (*write)(const Object &v, string &out) = nullptr;
   /** Null, with a reason, if the bytes are wrong. They may come from anywhere. */
-  ObjectPtr (*read)(std::string_view bytes, string &why) = nullptr;
-  /** An estimate of the memory it takes, the object itself included (proc/bytes.h). It should be within a
-   * quarter of the truth, and quick: it is called once for each value that an op or a rename gives. */
+  ObjectPtr (*read)(const ReadContext &from, std::string_view bytes, string &why) = nullptr;
+  /** An estimate of the memory it takes, the object itself included (proc/bytes.h), but without what parts()
+   * lists. It should be within a quarter of the truth, and quick: it is called once for each value that an op or a
+   * rename gives. */
   int64_t (*bytes)(const Object &v) = nullptr;
+  /** Optional: adds the parts of the value to @p out, those inside other parts too. Each part counts once, however
+   * many values hold it. Has to be quick: every run calls it for each of its values, and the cache calls it when it
+   * takes a value and when it gives one up. Both times it has to list the same parts. */
+  void (*parts)(const Object &v, Vector<Part> &out) = nullptr;
 
+  /** Without parts(), a value has none. */
   bool complete() const
   {
     return hash && ids && rename && write && read && bytes;
   }
   bool empty() const
   {
-    return !hash && !ids && !rename && !write && !read && !bytes;
+    return !hash && !ids && !rename && !write && !read && !bytes && !parts;
   }
 };
 

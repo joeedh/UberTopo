@@ -88,7 +88,8 @@ The new cell type `Prototype` holds each different prototype once, in the order 
 
 ## The cache counts parts
 
-**The problem:** the cache counts each object once, but a collection counts all its columns as its own. Two collections that share columns count them twice, which made the facade's estimate 29% too high (plan 3).
+**The problem:** before stage 2 the cache counted each object once, but a collection counted all its columns as its own. Two collections that share columns counted them twice. That made the estimate 29% too high for a cache with
+5 tables of 5,000 rows (plan 3), and 62 to 80% too high for the facade (measured in stage 2).
 With prototypes it would be far worse: five collections with the same poles would count the poles' bodies five times.
 
 **The change:**

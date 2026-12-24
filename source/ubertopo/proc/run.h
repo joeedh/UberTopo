@@ -32,8 +32,8 @@ struct RunLimits {
   /** Ids in one value. */
   int64_t max_ids = 1 << 24;
   /** Bytes of all values in the run, by estimate: literals, inputs, state, what ops and renames gave, whether
-   * now or from the cache, and grids from the data source. All of them stay until the run ends. Each object
-   * and each Datum counts once. The run's own tables aren't in it (see max_steps). */
+   * now or from the cache, and grids from the data source. All of them stay until the run ends. Each object,
+   * each part of one (TypeFns::parts) and each Datum counts once. The run's own tables aren't in it (see max_steps). */
   int64_t max_bytes = int64_t(2) << 30;
 };
 

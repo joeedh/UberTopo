@@ -382,7 +382,7 @@ inline TypeFns element_fns()
       put_bytes(out, PersistentId{e.geo, 0});
     }
   };
-  f.read = [](std::string_view bytes, string &why) {
+  f.read = [](const ReadContext &, std::string_view bytes, string &why) {
     Elements v;
     if (bytes.size() % 48 != 0) {
       why = "not a whole number of elements";
@@ -412,7 +412,7 @@ inline TypeFns ref_fns()
     return make_object(std::move(v));
   };
   f.write = [](const Object &o, string &out) { put_bytes(out, static_cast<const ElementRef &>(o).id); };
-  f.read = [](std::string_view bytes, string &why) {
+  f.read = [](const ReadContext &, std::string_view bytes, string &why) {
     if (bytes.size() != 16) {
       why = "not an id";
       return ObjectPtr();

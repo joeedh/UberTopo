@@ -158,9 +158,11 @@ private:
   Vector<Task> reads_;
   /* What data_ gave, for other ops with the same grid. */
   litestl::util::Map<Hash128, GridPtr> grids_;
-  /* Values and objects that were counted. A slot, a literal or grids_ holds each until the end, so no other
-   * one gets its address. */
+  /* Values, their objects and the parts of those that were counted. A slot, a literal or grids_ holds each until
+   * the end, so no other one gets its address. */
   litestl::util::Set<const void *> counted_;
+  /* Of the value that is being counted; here so that its memory is used again. */
+  Vector<Part> parts_;
 };
 
 static constexpr const char *kTooManyBytes = "the values of the run take too many bytes";
@@ -362,8 +364,15 @@ bool Runner::count(const Datum &v, int64_t &bytes)
   }
   bytes += v.own_bytes();
   const Object *object = v.held_object();
+  /* the parts of an object that was counted, itself as a part or not, were counted with it */
   if (object && counted_.add(object)) {
     bytes += cache_.object_bytes(table_, v.type(), *object);
+    list_parts(table_, v, parts_);
+    for (const Part &part : parts_) {
+      if (counted_.add(part.object)) {
+        bytes += cache_.part_bytes(part);
+      }
+    }
   }
   return within_bytes();
 }
@@ -943,7 +952,7 @@ bool run(const Program &program, const OpTable &table, const Layout &layout, con
     started = runner.started();
   }
   if (started) {
-    result.stats.thrown_out = cache.trim();
+    result.stats.thrown_out = cache.trim(table);
   }
   if (ok) {
     return true;

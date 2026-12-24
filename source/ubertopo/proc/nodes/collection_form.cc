@@ -1,4 +1,4 @@
-/* The TypeFns of `coll` and `column`: their hash, their ids, and the form in which a state saves them. */
+/* The TypeFns of `coll` and `column`: their hash, their ids, their parts, and the form in which a state saves them. */
 
 #include "ubertopo/proc/nodes/collection.h"
 #include "ubertopo/proc/nodes/frame.h"
@@ -242,6 +242,12 @@ static const ColumnValues &as_column(const Object &v)
   return static_cast<const ColumnValues &>(v);
 }
 
+/* @p T is IdArray or Cells. The ids in a column of refs are in the bytes of its cells: nothing shares them. */
+template <typename T> static Part part_of(const T &object)
+{
+  return Part{&object, [](const Object &v) { return static_cast<const T &>(v).bytes(); }};
+}
+
 TypeFns coll_fns()
 {
   TypeFns f;
@@ -282,7 +288,7 @@ TypeFns coll_fns()
     }
     append_bytes(w, out);
   };
-  f.read = [](std::string_view bytes, string &why) {
+  f.read = [](const ReadContext &, std::string_view bytes, string &why) {
     ByteReader r(bytes.data(), bytes.size());
     int rows = 0;
     if (!read_count(r, 32, rows, why)) {
@@ -299,6 +305,14 @@ TypeFns coll_fns()
     return make_object(std::move(out));
   };
   f.bytes = [](const Object &v) { return as_coll(v).bytes(); };
+  f.parts = [](const Object &v, Vector<Part> &out) {
+    const Collection &c = as_coll(v);
+    out.append(part_of(*c.ids()));
+    out.append(part_of(*c.draw_keys()));
+    for (const Collection::Column &column : c.columns()) {
+      out.append(part_of(*column.cells));
+    }
+  };
   return f;
 }
 
@@ -326,7 +340,7 @@ TypeFns column_fns()
     write_cells(w, c.cells());
     append_bytes(w, out);
   };
-  f.read = [](std::string_view bytes, string &why) {
+  f.read = [](const ReadContext &, std::string_view bytes, string &why) {
     ByteReader r(bytes.data(), bytes.size());
     int rows = 0;
     if (!read_count(r, 16, rows, why)) {
@@ -343,6 +357,10 @@ TypeFns column_fns()
     return make_object(ColumnValues(std::move(ids), std::move(cells)));
   };
   f.bytes = [](const Object &v) { return as_column(v).bytes(); };
+  f.parts = [](const Object &v, Vector<Part> &out) {
+    out.append(part_of(*as_column(v).rows()));
+    out.append(part_of(as_column(v).cells()));
+  };
   return f;
 }
 

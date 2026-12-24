@@ -232,7 +232,7 @@ TypeFns list_fns()
   f.ids = [](const Object &, IdList &) {};
   f.rename = [](const Object &v, const IdMap &, string &) { return ObjectPtr(&v); };
   f.write = [](const Object &, string &) {};
-  f.read = [](std::string_view, string &why) {
+  f.read = [](const ReadContext &, std::string_view, string &why) {
     why = "a list has no form as bytes";
     return ObjectPtr();
   };

@@ -63,7 +63,8 @@ Each file says what was built, how it differs from the plan, what was measured, 
 - **After a change, the bridge reads a grid's samples several times:** about 100 ms for 2,000 × 2,000. (4)
 
 **Memory**
-- **A column that several tables share counts once for each.** The cache throws results out earlier than it has to: in one test it counted 29% too much. (7)
+- **A column that several tables share counted once for each.** The cache threw results out earlier than it had to: in one test it counted 29% too much. (7) Plan 4 fixed it: the cache now counts
+  [parts](2026-12-24-placement-record/prototypes.md#the-cache-counts-parts).
 - **Pages that two bodies share count twice.** (6)
 - **The estimate for a body** contains a measured constant, 13.8 kB. It wasn't compared with the real size for bodies with curves or extra attribute columns. (6)
 
