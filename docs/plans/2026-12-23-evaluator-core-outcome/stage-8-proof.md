@@ -101,8 +101,7 @@ How it was measured: instrumented copies of `ids.cc` and `run.cc` in a program o
 
 ## The tests that tests.md lists
 
-All of them exist, for every stage. Three are narrower than their text:
-- **"Hashes of every op":** `math.sub`, `math.div` and `choice.add` have no committed hash. Their results are tested by value.
+All of them exist, for every stage. Two are narrower than their text:
 - **"1,000 bodies of 8 vertices":** the test uses 200. `test_proc_cache --measure`, run by hand, has the case with 1,000.
 - **Threads under the sanitizer** run only in CI.
 

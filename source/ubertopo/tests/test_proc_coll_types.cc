@@ -404,6 +404,9 @@ const char *const kEveryOp = R"(def d1 group
   out 919 float "vec.split3 x"
   out 920 float "vec.split3 y"
   out 921 float "vec.split3 z"
+  out 922 choice "choice.add"
+  out 923 float "math.sub"
+  out 924 float "math.div"
   node 1 cell.rows
     before = none
   node 2 attr.get
@@ -483,6 +486,16 @@ const char *const kEveryOp = R"(def d1 group
     z = value
   node 22 vec.split3
     value = 21 value
+  node 23 choice.add
+    before = none
+    item = value
+    weight = value
+  node 24 math.sub
+    a = in 801
+    b = value
+  node 25 math.div
+    a = in 801
+    b = value
   result 901 = 1 items
   result 902 = 3 items
   result 903 = 4 items
@@ -504,6 +517,9 @@ const char *const kEveryOp = R"(def d1 group
   result 919 = 22 x
   result 920 = 22 y
   result 921 = 22 z
+  result 922 = 23 items
+  result 923 = 24 value
+  result 924 = 25 value
 )";
 
 /* The same on every machine and compiler. A change of one is a change of what graphs give, or of how their values are
@@ -530,6 +546,9 @@ const char *const kHashes[] = {
     "de248f2a3d35351a1de203debb82ee64",
     "02c613af7fa0659b918d48383a7d6115",
     "616ceaa9e22919541e68f9412f799ce3",
+    "af00fe5bca88046ad97cd687e10f232d",
+    "2acc08754bb3ec710523ad9357b16326",
+    "045b3fe298b7617ae9a3eafd5f4ab161",
     "ab130bfd5d0756005ac97674a12cc523",
     "f2031716b6587d1273e285526f075933",
 };
@@ -559,6 +578,12 @@ CollBench every_op()
   b.set("d1", 20, number(-0.0), Kind::Input, 1);
   b.set("d1", 21, number(1.0 / 3), Kind::Input, 1);
   b.set("d1", 21, number(-5e-324), Kind::Input, 2);
+  Value niche;
+  niche.s = "niche";
+  b.set("d1", 23, niche, Kind::Input, 1);
+  b.set("d1", 23, number(0.1), Kind::Input, 2);
+  b.set("d1", 24, number(0.1), Kind::Input, 1);
+  b.set("d1", 25, number(3), Kind::Input, 1);
   b.options.tier = RunTier::Strict; /* all are exact */
   return b;
 }
@@ -582,10 +607,10 @@ void test_hashes()
   b.run_ok();
   const std::vector<std::string> first = hashes_of(b);
   const int64_t runs = b.r.stats.op_runs;
-  /* each op of the stage is in the graph, except choice.add, which the lists' tests cover */
+  /* each op of the stage is in the graph */
   for (const char *op : {"vec.make2", "vec.make3", "vec.split3", "cell.rows", "series", "series.each", "attr.get", "attr.set",
                          "attr.join", "column.math", "column.floor", "column.vec3", "column.compare", "column.is", "filter",
-                         "random.pick"}) {
+                         "random.pick", "choice.add", "math.sub", "math.div"}) {
     UT_CHECK(b.runs(op) > 0);
   }
   UT_CHECK(b.coll(3).size() == 9);
