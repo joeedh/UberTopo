@@ -9,6 +9,15 @@
 
 using namespace ubertopo::test;
 
+/* Through the library: Hash128::hex() is inline and holds a table, and a test may not have data that the
+ * shared test library has too (check_shared_symbols). */
+static std::string hex(Hash128 h)
+{
+  string out;
+  append_hash(out, h);
+  return out.c_str();
+}
+
 static std::string text_of(Program &p, const OpTable &t)
 {
   Layout layout;
@@ -34,8 +43,8 @@ static void test_sample()
   UT_CHECK(view(again.text) == kSampleGraph);
   UT_CHECK(again.hash == hash_graph_text(kSampleGraph));
   /* pinned: the values file names this hash */
-  if (view(again.hash.hex()) != "efd8d0b881c9bb4c14c049f2421629a2") {
-    fprintf(stderr, "the sample's hash is %s\n", again.hash.hex().c_str());
+  if (hex(again.hash) != "efd8d0b881c9bb4c14c049f2421629a2") {
+    fprintf(stderr, "the sample's hash is %s\n", hex(again.hash).c_str());
     UT_CHECK(false);
   }
 
@@ -310,8 +319,8 @@ static void test_values()
   Error error;
   UT_CHECK(check_values(a.program, t, a.layout, v, error));
 
-  std::string expected = std::string("ubertopo-run 1\ngraph ") + hash.hex().c_str() + "\n" + kSampleValues;
-  expected = replaced(expected, "@SNAP@", view(snapshot_hash(*t.type(r.curve), curve).hex()));
+  std::string expected = std::string("ubertopo-run 1\ngraph ") + hex(hash) + "\n" + kSampleValues;
+  expected = replaced(expected, "@SNAP@", hex(snapshot_hash(*t.type(r.curve), curve)));
   const string text = write_values(a.program, t, a.layout, v, hash);
   UT_CHECK(view(text) == expected);
   if (view(text) != expected) {

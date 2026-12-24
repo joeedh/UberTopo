@@ -385,7 +385,9 @@ set(ut_san_slow
   # CI run 50666846374: 235-282 s and 118-217 s under gcc-tsan and gcc-ubsan
   test_occupancy_random test_csg_occupancy
   # CI run 50675050296: 107 s and 86 s under gcc-asan, on a slow runner
-  test_treelets test_curves_heightfield)
+  test_treelets test_curves_heightfield
+  # CI run 51467535719: 41-57 s under gcc-asan and gcc-ubsan
+  test_proc_random test_proc_run test_proc_hostile)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.

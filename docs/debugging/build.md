@@ -228,6 +228,15 @@ Part of [the debugging guide](../debugging.md): compile and link errors, CMake, 
   with `cl` and `/fsanitize=address` only.
 - **Fix / technique:** `/bigobj` on that target (`tests/CMakeLists.txt`).
 
+## check_shared_symbols fails after a library joins the shared test library
+
+- **Symptom:** the Windows jobs with the shared test library fail with "1 data symbols defined in both a test and the
+  shared library: `?digits@?1??hex@Hash128@...`", and name a test that nobody touched (`test_proc_text`, 2026-12-23).
+- **Cause:** an inline function in a header with a `static` table (litestl's `Hash128::hex()`). Each program that calls
+  it gets its own copy of the table. It showed only when an object of the shared library began to define it too.
+- **Fix / technique:** let the test call a function of the library instead (here `proc::append_hash`). Locally, build
+  all tests and run `ctest -R check_shared_symbols`; it needs every test's objects.
+
 ## std::find over ids fails to compile with "static assertion failed: unexpected size"
 
 - **Symptom:** clang-cl stops in MSVC's `<xutility>` with `static_assert(false, "unexpected size")`, from
