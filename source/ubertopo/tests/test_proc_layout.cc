@@ -1,5 +1,5 @@
-/* proc/nodes: layout.grid (docs/plans/2026-12-24-simple-building/ops.md). Its reference is the group of 26 nodes in the
- * graph of the facade, data/proc/facade.graph.txt: both have to put every opening at the same place, to the last bit. */
+/* proc/nodes: layout.grid (docs/plans/2026-12-24-simple-building/ops.md). Its reference is the group of 26 nodes in
+ * data/proc/facade.graph.txt: both have to put every opening at the same place, to the last bit. */
 
 #include "support/proc_building.h"
 #include "support/proc_data.h"

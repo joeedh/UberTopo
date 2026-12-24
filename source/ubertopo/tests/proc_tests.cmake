@@ -53,3 +53,6 @@ target_compile_definitions(test_proc_placement_proof PRIVATE UT_PROC_DATA_DIR="$
 # Four runs at once. It has to run under gcc-tsan, so it may not get the label long or san_slow.
 ut_test(test_proc_threads.cc ut_proc_ops ubertopo_proc)
 target_compile_definitions(test_proc_threads PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# shape/: outlines (plan 2026-12-24-simple-building)
+ut_test(test_shape_profile.cc ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_shape_profile PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

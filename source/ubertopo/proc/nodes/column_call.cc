@@ -100,7 +100,8 @@ void fail_no_column(OpCall &call, int input, std::string_view name)
   call.fail(std::move(message), input);
 }
 
-static void fail_column_type(OpCall &call, int input, std::string_view name, const Cells &cells, std::string_view wanted)
+static void fail_column_type(OpCall &call, int input, std::string_view name, const Cells &cells,
+                             std::string_view wanted)
 {
   string message = op_says(call);
   append(message, "the column ");
