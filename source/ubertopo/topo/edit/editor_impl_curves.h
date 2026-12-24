@@ -104,6 +104,9 @@ template <geom::CoordType C> EditCode Editor<C>::split_edge_at(EdgeRef e, double
   if (!round_point<C>(litestl::math::double3(x[0], x[1], x[2]), p)) {
     return pr.fail(EditCode::BadArgument, ident::ElemKind::Edge, e.i, "the point is not representable");
   }
+  if (!geom::to_input<C>(p)) {
+    return pr.fail(EditCode::BadCoordinate, ident::ElemKind::Edge, e.i, edit_detail::kBadCoordinate);
+  }
   const auto vs = k_.edge_verts(e);
   if (geom::lex_compare<C>(p, k_.pos(vs[0])) == 0 || geom::lex_compare<C>(p, k_.pos(vs[1])) == 0) {
     return pr.fail(EditCode::NotOnEdge, ident::ElemKind::Edge, e.i, "the point rounds onto an end vertex");

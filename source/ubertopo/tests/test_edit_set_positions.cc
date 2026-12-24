@@ -228,6 +228,56 @@ template <geom::CoordType C> void test_in_transaction()
   UT_CHECK(h(fx.k) == h0 && fx.valid());
 }
 
+/* ---- coordinates the exact predicates can't take ---- */
+void test_coordinate_range()
+{
+  const double big = 0x1.0p200, small = 0x1.0p-150, over = std::nextafter(big, INFINITY), under = small / 2;
+  Fixture<double> fx;
+  UT_CHECK(fx.box());
+  Editor<double> ed(fx.k, &fx.j);
+  const PersistentId h0 = h(fx.k);
+  const uint32_t undo0 = fx.j.undo_count();
+  const VertRef v = fx.vert_at({0, 0, 4}), w = fx.vert_at({4, 0, 4});
+  const EdgeRef e = ed.find_edge(v, w);
+  for (const double x : {over, -over, 1e300, double(INFINITY), double(NAN)}) {
+    const Pt<double> p(0, x, 4);
+    EXPECT_EDIT(ed, ed.set_position(v, p), EditCode::BadCoordinate);
+    UT_CHECK(ed.report().index == v.i);
+    EXPECT_EDIT(ed, move(ed, {w, v}, {fx.k.pos(w), p}), EditCode::BadCoordinate);
+    UT_CHECK(ed.report().index == v.i);
+    EXPECT_EDIT(ed, ed.make_vertex(p, test::pid(900)), EditCode::BadCoordinate);
+    EXPECT_EDIT(ed, ed.split_edge(e, p), EditCode::BadCoordinate);
+  }
+  UT_CHECK(h(fx.k) == h0 && fx.j.undo_count() == undo0);
+
+  /* the limits themselves are taken, and a smaller size is stored as 0 */
+  VertRef n;
+  EXPECT_EDIT(ed, ed.make_vertex(Pt<double>(big, -big, small), test::pid(901), &n), EditCode::Ok);
+  UT_CHECK(fx.k.pos(n)[0] == big && fx.k.pos(n)[1] == -big && fx.k.pos(n)[2] == small);
+  EXPECT_EDIT(ed, ed.set_position(n, Pt<double>(under, -under, 9)), EditCode::Ok);
+  UT_CHECK(fx.k.pos(n)[0] == 0 && fx.k.pos(n)[1] == 0 && fx.k.pos(n)[2] == 9);
+  /* a whole face, its zeros replaced by noise: the box stays as it was */
+  const std::vector<VertRef> top = {fx.vert_at({0, 0, 4}), fx.vert_at({4, 0, 4}), fx.vert_at({4, 4, 4}),
+                                    fx.vert_at({0, 4, 4})};
+  /* the same move without the noise first: any move marks the regions dirty, which the hash holds */
+  EXPECT_EDIT(ed, move(ed, top, {{0, 0, 4}, {4, 0, 4}, {4, 4, 4}, {0, 4, 4}}), EditCode::Ok);
+  const PersistentId h1 = h(fx.k);
+  EXPECT_EDIT(ed, move(ed, top, {{under, -under, 4}, {4, under, 4}, {4, 4, 4}, {-under, 4, 4}}), EditCode::Ok);
+  UT_CHECK(h(fx.k) == h1);
+  UT_CHECK(ed.undo() == EditCode::Ok && ed.redo() == EditCode::Ok && h(fx.k) == h1);
+
+  /* float takes every finite value, subnormals included; the lattice has its own limit */
+  geom::Point<float> f(std::numeric_limits<float>::denorm_min(), std::numeric_limits<float>::max(), 0);
+  UT_CHECK(geom::to_input<float>(f) && f[0] != 0);
+  f[2] = INFINITY;
+  UT_CHECK(!geom::to_input<float>(f));
+  const int64_t lim = int64_t(1) << geom::CoordTraits<geom::Lattice>::input_bits;
+  Pt<geom::Lattice> l = pt<geom::Lattice>({lim, -lim, 0});
+  UT_CHECK(geom::to_input<geom::Lattice>(l));
+  l = pt<geom::Lattice>({lim + 1, 0, 0});
+  UT_CHECK(!geom::to_input<geom::Lattice>(l));
+}
+
 } // namespace
 
 int main()
@@ -241,6 +291,7 @@ int main()
   test_rotation();
   test_in_transaction<double>();
   test_in_transaction<geom::Lattice>();
+  test_coordinate_range();
   UT_CHECK(litestl::alloc::getMemorySize() == baseline);
   return ut_test_end();
 }

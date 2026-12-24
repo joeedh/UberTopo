@@ -304,6 +304,17 @@ back_hint, flags)`, `wire(id, a, b, ContainerHint)`, then
 `build(out, report, policy)`.
 
 **Output** is a function of the emitted *set* only:
+- **Coordinate range.** The exact predicates take 0 and sizes from 2^-150 to 2^200 (about 1.6e60).
+  The builder and the editor keep every position they store within that (`geom::to_input`), in
+  Release builds too:
+  - A NaN, an infinity or a larger size is refused: `BuildCode::BadCoordinate` from `build()`,
+    `EditCode::BadCoordinate` from an edit.
+  - A smaller size that isn't 0 is stored as 0. Rounding in a rotation can leave such a value where
+    0 was meant, so refusing it would fail harmless edits.
+  - Positions that are computed (an extrude's offset, `split_edge_at`) are checked after the
+    computation. `extrude` checks them before it changes anything.
+  - `float` takes every finite value. The lattice's limit is 2^26 quanta.
+  - Not covered: a file that is loaded, a complex's frame origin, and points given to queries.
 - **Welding.** Vertices weld by ID. `weld_equal_positions` also welds bitwise-equal
   positions, keeping the smaller ID.
 - **Ordering.** Every domain is dense and in sorted-key order:
@@ -532,7 +543,7 @@ the only writer of a complex during editing.
 - **Frozen complexes are refused.** Columns may not be added or removed inside a
   transaction.
 
-**Primitives:**
+**Primitives** (one that stores a position refuses a coordinate out of range with `BadCoordinate`; §8, "Coordinate range"):
 
 | Primitive | Notes |
 |---|---|

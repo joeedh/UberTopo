@@ -33,6 +33,7 @@ enum class EditCode : uint16_t {
   DeadElement,  /* an argument names a freed or out-of-range slot */
   DuplicateId,  /* a new element's persistent ID is already used */
   BadArgument,  /* malformed argument (side, column, sizes) */
+  BadCoordinate, /* a position isn't finite, or is too large for the exact predicates (geom::to_input) */
   /* preconditions */
   NotIsolated,       /* kill_vertex / embed: the vertex has edges */
   NotWire,           /* the edge has coedges */
@@ -77,6 +78,11 @@ enum class EditCode : uint16_t {
 };
 
 const char *edit_code_name(EditCode c);
+
+namespace edit_detail {
+/** The report's detail for BadCoordinate. */
+inline constexpr const char *kBadCoordinate = "a coordinate isn't finite, or is too large to compute with exactly";
+} // namespace edit_detail
 
 /** Details of the last failure. */
 struct EditReport {

@@ -40,7 +40,11 @@ EditCode Editor<C>::set_positions(std::span<const VertRef> verts, std::span<cons
     }
   }
   for (size_t i = 0; i < verts.size(); i++) {
-    setV<"pos">(verts[i], positions[i]);
+    Point p = positions[i];
+    if (!geom::to_input<C>(p)) {
+      return pr.fail(EditCode::BadCoordinate, ident::ElemKind::Vertex, verts[i].i, edit_detail::kBadCoordinate);
+    }
+    setV<"pos">(verts[i], p);
   }
 
   /* the faces at any of the vertices, each once */
@@ -98,8 +102,8 @@ EditCode Editor<C>::set_positions(std::span<const VertRef> verts, std::span<cons
   for (const VertRef v : verts) {
     pr.op.u.append(v.i);
   }
-  for (const Point &p : positions) {
-    pr.op.pts.append(p);
+  for (const VertRef v : verts) {
+    pr.op.pts.append(k_.pos(v)); /* as stored: to_input may have changed it */
   }
   return pr.finish();
 }

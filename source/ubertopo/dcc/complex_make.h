@@ -146,6 +146,8 @@ inline coredcc::Status arrays_refusal(const ops::ArraysIssue &i)
       return refused("positions has " + std::to_string(i.count) + " values, not 3 a vertex");
     case ArraysCode::NonFinite:
       return refused("vertex " + n + "'s position isn't finite");
+    case ArraysCode::TooLarge:
+      return refused("vertex " + n + "'s position is too large: a coordinate is at most 2^200, about 1.6e60");
     case ArraysCode::LoopSizes:
       return refused("loopSizes add up to " + std::to_string(i.count) + " corners, but loops has " +
                      std::to_string(i.expected));

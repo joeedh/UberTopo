@@ -199,6 +199,8 @@ void test_refusals()
   std::vector<double> nan = Pos::top_at(5);
   nan[7] = std::numeric_limits<double>::quiet_NaN();
   UT_CHECK(has(p.by_ids(top, nan), SC::InvalidArgument, "vertex 2's position isn't finite"));
+  nan[7] = 1e61;
+  UT_CHECK(has(p.by_ids(top, nan), SC::InvalidArgument, "vertex 2's position is too large"));
 
   /* a block that isn't a complex */
   UT_CHECK(cd::registerSceneCommands(p.r.rt).ok());

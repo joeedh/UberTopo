@@ -29,6 +29,7 @@ EditCode cut_hole(topo::Editor<C> &ed,
                   std::string_view seed,
                   HoleResult &out)
 {
+  using Point = typename topo::Editor<C>::Point;
   const topo::Complex<C> &k = ed.complex();
   out = HoleResult{};
   const auto refuse = [&](EditCode c, ElemKind kind, PersistentId id, const char *detail) {
@@ -45,6 +46,9 @@ EditCode cut_hole(topo::Editor<C> &ed,
   for (const auto &p : polygon) {
     if (!std::isfinite(double(p[0])) || !std::isfinite(double(p[1])) || !std::isfinite(double(p[2]))) {
       return refuse(EditCode::BadArgument, ElemKind::Face, fid, "a corner isn't finite");
+    }
+    if (Point q = p; !geom::to_input<C>(q)) {
+      return refuse(EditCode::BadCoordinate, ElemKind::Face, fid, "a corner is too far to compute with exactly");
     }
   }
   if (!k.faces.template get<".f.surface">()[f.i].none()) {

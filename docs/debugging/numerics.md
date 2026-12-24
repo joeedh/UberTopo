@@ -10,7 +10,8 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   [2⁻¹⁵⁰, 2²⁰⁰]), where products underflow.
 - **Fix / technique:** generators never perturb zero coordinates. Debug builds of the
   predicates abort on out-of-domain inputs; run the predicate tests in Debug once when
-  changing generators.
+  changing generators. The builder and the editor keep stored positions inside the domain
+  (`geom::to_input`), so an abort now means a constructed or loaded point.
 
 ## A test passes in Release and aborts in Debug and the sanitizer jobs: a huge coordinate
 - **Symptom:** `test_face_grid` passed in every Release job and aborted under ASan and UBSan with

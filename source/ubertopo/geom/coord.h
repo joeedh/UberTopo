@@ -93,9 +93,18 @@ concept CoordType = CoordScalar<T> && requires {
   { CoordTraits<T>::compare(p, p, int{}) } -> std::same_as<int>;
   { CoordTraits<T>::ext_ok(p) } -> std::same_as<bool>;
 } && requires(T a, T &out) {
+  { CoordTraits<T>::to_input(out) } -> std::same_as<bool>;
   { CoordTraits<T>::from_int_pow2(int64_t{}, int{}, out) } -> std::same_as<bool>;
   { CoordTraits<T>::add_exact(a, a, out) } -> std::same_as<bool>;
 };
+
+/** Makes @p p a point the exact predicates take, by CoordTraits::to_input on
+ * each coordinate. False if one is too large or not finite; @p p is then
+ * unspecified. Whatever stores a vertex position calls this first. */
+template <CoordType T> bool to_input(typename CoordTraits<T>::Point &p)
+{
+  return CoordTraits<T>::to_input(p[0]) && CoordTraits<T>::to_input(p[1]) && CoordTraits<T>::to_input(p[2]);
+}
 
 /** Coordinates whose additions are exact (constructions need no rounding). */
 template <typename T>
@@ -176,6 +185,23 @@ template <> struct CoordTraits<double> {
   {
     return std::isfinite(p[0]) && std::isfinite(p[1]) && std::isfinite(p[2]);
   }
+  /** The predicates are exact for 0 and for sizes in [min_input, max_input]
+   * (litestl/math/predicates.h). */
+  static constexpr double min_input = 0x1.0p-150, max_input = 0x1.0p200;
+  /** Makes v a coordinate the predicates take. A size below min_input (7e-46)
+   * becomes 0: rounding in a rotation leaves such values where 0 was meant.
+   * False if v is NaN or its size is above max_input (1.6e60). */
+  static bool to_input(double &v)
+  {
+    const double a = std::fabs(v);
+    if (!(a <= max_input)) {
+      return false;
+    }
+    if (a < min_input) {
+      v = a == 0 ? v : 0.0;
+    }
+    return true;
+  }
   /** a + b, false unless the sum is exact (TwoSum error term is zero). */
   static bool add_exact(double a, double b, double &out)
   {
@@ -250,6 +276,11 @@ template <> struct CoordTraits<float> {
   static bool ext_ok(const Point &p)
   {
     return std::isfinite(p[0]) && std::isfinite(p[1]) && std::isfinite(p[2]);
+  }
+  /** Every finite float, subnormals included, is within the predicates' range. */
+  static bool to_input(float &v)
+  {
+    return std::isfinite(v);
   }
   /** a + b, false unless the sum is exact (TwoSum error term is zero). */
   static bool add_exact(float a, float b, float &out)
@@ -340,6 +371,11 @@ template <> struct CoordTraits<Lattice> {
     }
     out = Lattice(d * (int64_t(1) << k));
     return true;
+  }
+  static bool to_input(const Lattice &v)
+  {
+    const int64_t lim = int64_t(1) << input_bits;
+    return v.raw <= lim && v.raw >= -lim;
   }
   static bool ext_ok(const Point &p)
   {
