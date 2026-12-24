@@ -27,6 +27,7 @@ string proc_socket_name(const proc::TypeDef &type)
     return type.name; /* coredcc has the same names */
   case TypeKind::Enum:
   case TypeKind::Snapshot:
+  case TypeKind::Grid:
     return string();
   case TypeKind::Opaque:
   case TypeKind::Ref:
@@ -175,6 +176,10 @@ cd::Status check_op(const cd::Runtime &rt, const proc::OpTable &table, const Pro
     CDCC_TRY(check_socket(sockets, table, op.name, string("output ") + out.name, out.type));
   }
   for (const proc::ParamDef &param : op.params) {
+    if (table.type(param.type)->kind == TypeKind::Grid) {
+      return refuse(cd::StatusCode::Unsupported, op.name, string("parameter ") + param.name,
+                    "the bridge can't make grids yet");
+    }
     if (table.type(param.type)->kind == TypeKind::Snapshot && !snapshots.find(table.type(param.type)->name)) {
       return refuse(cd::StatusCode::Unsupported, op.name, string("parameter ") + param.name,
                     "nothing says how snapshots of its type are made");

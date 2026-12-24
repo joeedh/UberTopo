@@ -1,5 +1,7 @@
 #include "ubertopo/proc/datum.h"
 
+#include "ubertopo/proc/grid.h"
+
 namespace ubertopo::proc {
 
 static Hash128 hash_value(const TypeDef &type, const Value &v)
@@ -48,6 +50,11 @@ static Hash128 hash_value(const TypeDef &type, const Value &v)
     h.h128(list ? list->hash() : type.list->empty_hash);
     break;
   }
+  case TypeKind::Grid:
+    /* with the size, though the hash covers the right one: a text with a wrong size must not find the
+     * results for the right one in the cache */
+    h.h128(grid_hash(v)).i64(v.grid.rows).i64(v.grid.columns);
+    break;
   default:
     break;
   }

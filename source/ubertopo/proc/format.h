@@ -20,13 +20,16 @@
  *   text    =   "text" STRING                         a script; the ops it needs have `op` lines too
  *   source  = "in" ID | ID (NAME | ID) | "value" | "none"
  *
- *   run     = "ubertopo-run 1"  "graph" HASH  (value | list)*  input*  snapshot*  "end"
+ *   run     = "ubertopo-run 1"  "graph" HASH  (value | list)*  input*  (snapshot | grid)*  "end"
  *   value   = "value" ADDRESS literal                 in the graph text's order, with the lists
  *   list    = "list" ADDRESS TYPE COUNT FIELD+  entry*    a parameter; the fields as the type has them
  *   entry   =   "row" literal+                        (indented by 2) COUNT of them, a literal by field
  *   input   = "input" ID (literal | "none")           every input of the root
  *   snapshot = TYPE ADDRESS HASH  row*                snapshot parameters, in the graph text's order
  *   row     =   NAME HASH number+                     (indented by 2) one element: its id, its numbers
+ *   grid    = "grid" ADDRESS TYPE HASH ROWS COLUMNS  line*    among the snapshots
+ *   line    =   "row" number+                         (indented by 2) ROWS of them, a number by column;
+ *                                                     none for a grid of more than 4096 samples
  *   ADDRESS = LABEL "/" ID "." (NAME | ID)            a parameter or input of a node
  *           | LABEL "/" ID                            a result
  *

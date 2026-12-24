@@ -1,3 +1,4 @@
+#include "ubertopo/proc/grid.h"
 #include "ubertopo/proc/line_reader.h"
 
 #include <algorithm>
@@ -83,6 +84,11 @@ static bool is_list(const OpTable &table, TypeId type)
   return table.type(type)->kind == TypeKind::List;
 }
 
+static bool is_grid(const OpTable &table, TypeId type)
+{
+  return table.type(type)->kind == TypeKind::Grid;
+}
+
 static bool has_equal_ids(const Value &v)
 {
   Vector<PersistentId> ids;
@@ -111,6 +117,12 @@ bool check_values(const Program &program, const OpTable &table, const Layout &la
     return false;
   };
   auto check_one = [&](int def, int64_t node, const string &name, const Value &v, TypeId type) {
+    if (is_grid(table, type) && v.type == type) {
+      const char *why = nullptr;
+      const ValueFault fault = check_grid(v, why);
+      const ErrorCode code = fault == ValueFault::TooLarge ? ErrorCode::TooLarge : ErrorCode::WrongType;
+      return fault == ValueFault::Ok || fail(code, def, node, name + ": " + why);
+    }
     switch (check_value(table, v, type)) {
     case ValueFault::Ok:
       break;
@@ -199,13 +211,38 @@ static void append_list(string &out, const OpTable &table, const TypeDef &type, 
   }
 }
 
+/* `grid d3/10.heights samples HASH 5 9`, and its rows if it is small enough */
+static void append_grid(string &out, const TypeDef &type, std::string_view address, const Value &v)
+{
+  append(out, "grid ");
+  append(out, address);
+  out += ' ';
+  append(out, view(type.name));
+  out += ' ';
+  append_hash(out, grid_hash(v));
+  out += ' ';
+  append_int(out, v.grid.rows);
+  out += ' ';
+  append_int(out, v.grid.columns);
+  out += '\n';
+  const Grid *grid = as_grid(v.object.get());
+  for (int r = 0; grid && grid_in_text(v.grid) && r < grid->rows(); r++) {
+    append(out, "  row");
+    for (int c = 0; c < grid->columns(); c++) {
+      out += ' ';
+      append_float(out, grid->at(r, c));
+    }
+    out += '\n';
+  }
+}
+
 string write_values(const Program &program, const OpTable &table, const Layout &layout, const RunValues &values,
                     Hash128 graph)
 {
   string out = "ubertopo-run 1\ngraph ";
   append_hash(out, graph);
   out += '\n';
-  string snapshots;
+  string snapshots; /* and grids */
   Vector<ValueSlot> slots;
   for (int d : layout.order) {
     slots.clear();
@@ -215,6 +252,10 @@ string write_values(const Program &program, const OpTable &table, const Layout &
       const string address = slot_address(program.defs[d], table, layout.number[d], slots[i]);
       if (is_list(table, slots[i].type)) {
         append_list(out, table, *table.type(slots[i].type), view(address), as_list(v.object.get()));
+        continue;
+      }
+      if (is_grid(table, slots[i].type)) {
+        append_grid(snapshots, *table.type(slots[i].type), view(address), v);
         continue;
       }
       if (!is_snapshot(table, slots[i].type)) {
@@ -263,6 +304,20 @@ string write_values(const Program &program, const OpTable &table, const Layout &
   return out;
 }
 
+/* The number at token @p at. */
+static bool read_number(LineReader &r, size_t at, double &out)
+{
+  switch (parse_float(r.tokens[at], out)) {
+  case NumberResult::Ok:
+    break;
+  case NumberResult::NotFinite:
+    return r.fail(ErrorCode::NotFinite, "NaN, infinity and numbers out of a double's range aren't allowed");
+  case NumberResult::Malformed:
+    return r.malformed("a number");
+  }
+  return true;
+}
+
 /* Reads the snapshot whose first line is the current one, and goes to the line after it. */
 static bool read_snapshot(LineReader &r, const TypeDef &type, TypeId id, Value &out)
 {
@@ -286,16 +341,64 @@ static bool read_snapshot(LineReader &r, const TypeDef &type, TypeId id, Value &
       return r.malformed("a row of the snapshot: its name, an id and its numbers");
     }
     for (int c = 0; c < type.columns; c++) {
-      switch (parse_float(r.tokens[size_t(c) + 2], row.v[c])) {
-      case NumberResult::Ok:
-        break;
-      case NumberResult::NotFinite:
-        return r.fail(ErrorCode::NotFinite, "NaN, infinity and numbers out of a double's range aren't allowed");
-      case NumberResult::Malformed:
-        return r.malformed("a number");
+      if (!read_number(r, size_t(c) + 2, row.v[c])) {
+        return false;
       }
     }
     out.rows.append(row);
+  }
+  return false;
+}
+
+/* The same for a grid. One that has no rows in the text keeps only its name: whether its size is the
+ * right one shows when an op gets the samples. */
+static bool read_grid(LineReader &r, const TypeDef &type, TypeId id, Value &out)
+{
+  GridName name;
+  if (r.tokens.size() != 6 || r.tokens[2] != view(type.name) || !parse_hash(r.tokens[3], name.hash) ||
+      !parse_int(r.tokens[4], name.rows) || !parse_int(r.tokens[5], name.columns)) {
+    string message = "the grid's type, its hash and its numbers of rows and columns: `";
+    append(message, view(type.name));
+    append(message, " HASH ROWS COLUMNS`");
+    return r.malformed(view(message));
+  }
+  const ValueFault fault = check_grid_size(name.rows, name.columns);
+  if (fault != ValueFault::Ok) {
+    return r.fail(fault == ValueFault::TooLarge ? ErrorCode::TooLarge : ErrorCode::Malformed, grid_size_text(fault));
+  }
+  if (!grid_in_text(name)) {
+    out = grid_value(id, name);
+    return r.next() && (r.indent == 0 || r.malformed("no rows, as a grid of more than 4096 samples isn't in the text"));
+  }
+  Vector<double, 1> samples;
+  const int line = r.line;
+  int64_t rows = 0;
+  while (r.next()) {
+    if (r.indent != 2 || rows == name.rows) {
+      if (r.indent == 2 || rows != name.rows) {
+        r.line = line;
+        return r.malformed("as many rows as the grid's first line says");
+      }
+      string why;
+      const GridPtr grid = Grid::make(name.rows, name.columns, std::move(samples), why);
+      if (!grid || grid->hash() != name.hash) {
+        r.line = line;
+        return r.fail(ErrorCode::WrongType, "the grid's rows don't have the hash in its first line");
+      }
+      out = grid_value(id, grid);
+      return true;
+    }
+    if (!r.is(2, "row", size_t(name.columns) + 1)) {
+      return r.malformed("a row of the grid: `row` and a number for each column");
+    }
+    for (int64_t c = 0; c < name.columns; c++) {
+      double v = 0;
+      if (!read_number(r, size_t(c) + 1, v)) {
+        return false;
+      }
+      samples.append(v);
+    }
+    rows++;
   }
   return false;
 }
@@ -415,15 +518,23 @@ static bool read_lines(LineReader &r, const Program &program, const OpTable &tab
       values.defs[d].resize(slots.size());
       for (size_t i = 0; i < slots.size(); i++) {
         const TypeDef &type = *table.type(slots[i].type);
-        if (is_snapshot(table, slots[i].type) != snapshots) {
+        const bool grid = type.kind == TypeKind::Grid;
+        if ((grid || is_snapshot(table, slots[i].type)) != snapshots) {
           continue;
         }
         enter(d, slot_node(def, slots[i]));
         const string address = slot_address(def, table, layout.number[d], slots[i]);
         Value &v = values.defs[d][i];
         const bool list = type.kind == TypeKind::List;
-        if (!expect(snapshots ? view(type.name) : std::string_view(list ? "list" : "value"), view(address))) {
+        const std::string_view word = grid ? "grid" : snapshots ? view(type.name) : list ? "list" : "value";
+        if (!expect(word, view(address))) {
           return false;
+        }
+        if (grid) {
+          if (!read_grid(r, type, slots[i].type, v)) {
+            return false;
+          }
+          continue;
         }
         if (list) {
           if (!read_list(r, table, slots[i].type, v)) {

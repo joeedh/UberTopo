@@ -49,7 +49,7 @@ public:
   Runner(const Program &program, const OpTable &table, const Layout &layout, const RunValues &values,
          const State &state, Cache &cache, const RunOptions &options, RunResult &result)
       : program_(program), table_(table), layout_(layout), values_(values), state_(state), cache_(cache),
-        limits_(options.limits), rule_(options.rule), result_(result)
+        limits_(options.limits), rule_(options.rule), data_(options.data), result_(result)
   {
   }
 
@@ -103,6 +103,7 @@ private:
   bool step_group(Task t, int node, int output);
   bool step_op(Task t, int node);
   bool call_op(Task t, int node, OpCall &call, Vector<Datum, 1> &out);
+  bool fetch_grid(int frame, int64_t node, const ParamDef &param, const Value &v, GridPtr &out);
   /* leave_group() or enter_group(), or its result from the cache. */
   bool cross(const Datum &v, int64_t node, bool leaving, Datum &out, string &why);
   string origin(int frame, const Source &source) const;
@@ -122,6 +123,7 @@ private:
   Cache &cache_;
   const RunLimits &limits_;
   const RuleSwitches &rule_;
+  const DataSource *data_;
   RunResult &result_;
 
   Vector<Plan> plans_;
@@ -132,6 +134,8 @@ private:
   Vector<Task> stack_;
   /* Feedback reads that were evaluated. */
   Vector<Task> reads_;
+  /* What data_ gave, for other ops with the same grid. */
+  litestl::util::Map<Hash128, GridPtr> grids_;
 };
 
 bool Runner::fail(int frame, int64_t node, ErrorCode code, string message)
@@ -482,6 +486,62 @@ bool Runner::step_op(Task t, int n)
   return true;
 }
 
+/* The samples of a parameter. The hash and the size of what a source gives are compared with the
+ * values: a text may have a right hash and a wrong size, which its reader can't notice. */
+bool Runner::fetch_grid(int frame, int64_t node, const ParamDef &param, const Value &v, GridPtr &out)
+{
+  string why;
+  if (v.object) {
+    out = GridPtr(as_grid(v.object.get()));
+    return true;
+  }
+  if (v.grid.empty()) {
+    out = Grid::make(0, 0, {}, why);
+    return true;
+  }
+  const GridPtr *known = grids_.lookup_ptr(v.grid.hash);
+  if (known) {
+    out = *known;
+  }
+  else if (!data_) {
+    why = "the run has no source of data";
+  }
+  else {
+    out = data_->find(v.grid.hash, why);
+    if (!out && why.size() == 0) {
+      why = "the source of data doesn't have it";
+    }
+    if (out && out->hash() != v.grid.hash) {
+      why = string("the source of data gave one with the hash ") + out->hash().hex();
+      out = GridPtr();
+    }
+    if (out) {
+      grids_.insert(v.grid.hash, out);
+    }
+  }
+  auto append_size = [](string &s, int64_t rows, int64_t columns) {
+    append_int(s, rows);
+    append(s, " x ");
+    append_int(s, columns);
+  };
+  if (out && (out->rows() != v.grid.rows || out->columns() != v.grid.columns)) {
+    why = "the grid with that hash has ";
+    append_size(why, out->rows(), out->columns());
+    append(why, " samples");
+    out = GridPtr();
+  }
+  if (out) {
+    return true;
+  }
+  string message = string("parameter ") + param.name + ": no data for the grid ";
+  append_hash(message, v.grid.hash);
+  append(message, " of ");
+  append_size(message, v.grid.rows, v.grid.columns);
+  append(message, " samples: ");
+  append(message, view(why));
+  return fail(frame, node, ErrorCode::Data, std::move(message));
+}
+
 bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
 {
   const Plan &p = plan(t.frame);
@@ -520,6 +580,19 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
   }
   if (stats.op_runs >= limits_.max_op_runs) {
     return fail(t.frame, node.id, ErrorCode::TooLarge, "the run calls too many ops");
+  }
+  call.grids_.resize(op.params.size());
+  literal = p.first_literal[n];
+  for (size_t i = 0; i < op.params.size(); i++) {
+    const ParamDef &param = op.params[i];
+    if (param.structural) {
+      continue;
+    }
+    const Datum &v = p.literals[literal++];
+    if (table_.type(param.type)->kind == TypeKind::Grid &&
+        !fetch_grid(t.frame, node.id, param, v.value(), call.grids_[i])) {
+      return false;
+    }
   }
   stats.op_runs++;
   stats.runs_of[node.op]++;
@@ -573,7 +646,7 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
     case ValueFault::NotFinite:
       return fail(t.frame, node.id, ErrorCode::NotFinite, name + " isn't a finite number");
     case ValueFault::WrongType:
-    case ValueFault::TooLarge: /* only lists */
+    case ValueFault::TooLarge: /* only lists and grids */
       return fail(t.frame, node.id, ErrorCode::OpFailed, name + " wasn't given, or has another type");
     }
   }

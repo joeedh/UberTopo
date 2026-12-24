@@ -1,5 +1,7 @@
 #include "ubertopo/proc/op_table.h"
 
+#include "ubertopo/proc/grid.h"
+
 #include <cmath>
 
 namespace ubertopo::proc {
@@ -79,6 +81,7 @@ TypeId OpTable::add_type(TypeDef def, string &why)
   switch (def.kind) {
   case TypeKind::Opaque:
   case TypeKind::Ref:
+  case TypeKind::Grid:
     break;
   case TypeKind::Enum:
     if (def.items.size() == 0) {
@@ -245,7 +248,7 @@ int OpTable::insert(OpDef op, string &why)
   const bool plain = op.role == OpRole::Plain;
   auto socket_ok = [&](TypeId id) {
     const TypeDef *t = type(id);
-    return t && t->kind != TypeKind::Snapshot && (t->kind != TypeKind::Pair || !plain);
+    return t && t->kind != TypeKind::Snapshot && t->kind != TypeKind::Grid && (t->kind != TypeKind::Pair || !plain);
   };
   for (size_t i = 0; i < op.inputs.size(); i++) {
     const InputDef &in = op.inputs[i];
@@ -275,9 +278,9 @@ int OpTable::insert(OpDef op, string &why)
     if (t && t->kind == TypeKind::Ref) {
       return refuse(why, view(p.name), "is a Ref parameter: a Ref has to come from a node (DEC-025)");
     }
-    const bool snapshot = t && t->kind == TypeKind::Snapshot && !p.structural;
+    const bool data = t && (t->kind == TypeKind::Snapshot || t->kind == TypeKind::Grid) && !p.structural;
     const bool list = t && t->kind == TypeKind::List && !p.structural;
-    if ((!has_literal(p.type) && !snapshot && !list) ||
+    if ((!has_literal(p.type) && !data && !list) ||
         !(list ? valid_list_default(p.default_value, p.type) : valid_default(p.default_value, p.type))) {
       return refuse(why, view(p.name), "has a type or a default that a parameter can't have");
     }
@@ -289,7 +292,8 @@ int OpTable::insert(OpDef op, string &why)
 int OpTable::add_feedback(TypeId value, string &why)
 {
   const TypeDef *t = type(value);
-  if (!t || t->kind == TypeKind::Snapshot || t->kind == TypeKind::Pair || t->kind == TypeKind::List) {
+  if (!t || t->kind == TypeKind::Snapshot || t->kind == TypeKind::Pair || t->kind == TypeKind::List ||
+      t->kind == TypeKind::Grid) {
     return refuse(why, t ? view(t->name) : std::string_view(), "can't be fed back");
   }
   OpDef read, write;
@@ -353,6 +357,10 @@ ValueFault check_value(const OpTable &table, const Value &v, TypeId type)
       return ValueFault::Ok; /* the empty one */
     }
     return &list->type() == t->list.get() ? list->fault() : ValueFault::WrongType;
+  }
+  case TypeKind::Grid: {
+    const char *why = nullptr;
+    return check_grid(v, why);
   }
   default:
     return ValueFault::WrongType;

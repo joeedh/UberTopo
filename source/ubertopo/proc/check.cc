@@ -293,6 +293,10 @@ bool Checker::check_ids()
         return fail(ErrorCode::WrongType, 0,
                     string("interface socket ") + number(s.id) + " is a snapshot, which only a parameter can be");
       }
+      if (t->kind == TypeKind::Grid) {
+        return fail(ErrorCode::WrongType, 0,
+                    string("interface socket ") + number(s.id) + " is a grid, which only a parameter can be");
+      }
     }
   }
   for (const Node &n : d.nodes) {

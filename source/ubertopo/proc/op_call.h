@@ -3,6 +3,7 @@
 /* What the function of an op gets and gives. */
 
 #include "ubertopo/proc/datum.h"
+#include "ubertopo/proc/grid.h"
 
 namespace ubertopo::proc {
 
@@ -51,7 +52,7 @@ public:
   {
     return static_cast<const T &>(*inputs_[input].object());
   }
-  /** By index in OpDef::params, both kinds. */
+  /** By index in OpDef::params, both kinds. For a grid, see grid(). */
   const Value &param(int i) const
   {
     return *params_[i];
@@ -60,6 +61,12 @@ public:
    * (-1: there is none). Two entries with one key, or too many entries, are an error: the result is
    * then false, and the function has to return. */
   Records records(int param, int before = -1);
+  /** The samples of a grid parameter, by index in OpDef::params. Read the size here and not in param(),
+   * which may have no samples. A grid that isn't given has 0 rows and 0 columns. */
+  const Grid &grid(int param) const
+  {
+    return *grids_[param];
+  }
 
   const OpDef &op() const
   {
@@ -135,6 +142,8 @@ private:
   const OpDef *op_ = nullptr;
   Vector<Datum, 4> inputs_;
   Vector<const Value *> params_;
+  /* by parameter; null for other types */
+  Vector<GridPtr, 1> grids_;
   Vector<Given, 1> given_;
   Vector<PersistentId> made_;
   int id_depth_ = 0;

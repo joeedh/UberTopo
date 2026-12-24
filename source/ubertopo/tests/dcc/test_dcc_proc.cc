@@ -467,6 +467,14 @@ void test_registration()
   const proc::TypeId path = other.add_type(def, why);
   UT_CHECK(other.add_op(make_op("doc.path", 1, {}, {{"x", proc::kFloat}}, {{"block", path, false, {}}}), why) >= 0);
   UT_CHECK(dcc::register_proc_graphs(d.rt, other).code() == cd::StatusCode::Unsupported);
+  /* Nor can the bridge make a grid (until stage 4 of plan 2026-12-23-evaluator-core). */
+  proc::OpTable grids;
+  def = proc::TypeDef();
+  def.name = "samples";
+  def.kind = proc::TypeKind::Grid;
+  const proc::TypeId samples = grids.add_type(def, why);
+  UT_CHECK(grids.add_op(make_op("doc.grid", 1, {}, {{"x", proc::kFloat}}, {{"heights", samples, false, {}}}), why) >= 0);
+  UT_CHECK(dcc::register_proc_graphs(d.rt, grids).code() == cd::StatusCode::Unsupported);
   proc::OpTable script_op;
   UT_CHECK(script_op.add_op(make_op("script", 1, {}, {{"x", proc::kFloat}}), why) >= 0);
   UT_CHECK(dcc::register_proc_graphs(d.rt, script_op).code() == cd::StatusCode::AlreadyExists);

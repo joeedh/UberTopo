@@ -8,6 +8,7 @@
  * - It keeps its own stack, so neither a long chain of nodes nor nesting can overflow the program's.
  * - One thread. */
 
+#include "ubertopo/proc/data_source.h"
 #include "ubertopo/proc/ids.h"
 #include "ubertopo/proc/state.h"
 #include "ubertopo/proc/values.h"
@@ -77,6 +78,10 @@ struct RunResult {
 
 struct RunOptions {
   RunLimits limits;
+  /** Has the grids whose samples aren't in the values. Null: there are none, and an op that needs one
+   * fails with ErrorCode::Data. It isn't asked for a grid of an op that isn't called, because the cache
+   * has its result or because nothing uses it. */
+  const DataSource *data = nullptr;
   /** For tests. */
   RuleSwitches rule;
 };

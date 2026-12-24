@@ -92,6 +92,8 @@ ut_test(test_proc_hostile.cc ubertopo_proc)
 ut_test(test_proc_eval.cc ubertopo_proc)
 ut_test(test_proc_script.cc ubertopo_proc)
 ut_test(test_proc_lists.cc ubertopo_proc)
+ut_test(test_proc_grids.cc ubertopo_proc)
+target_compile_definitions(test_proc_grids PRIVATE UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_proc_grids_files_$<CONFIG>")
 ut_test(test_proc_random.cc ubertopo_proc)
 add_test(NAME test_proc_random_long COMMAND test_proc_random --long)
 # The spike's geometry ops: under tests/, as plan 5 writes the real ones. No coredcc.
