@@ -32,7 +32,7 @@ to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3).
 | 6 | Barriers and power lines (G2) | Stage 2: stations, sweep, revolve, mirror, arrays, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | to plan |
 | 7 | Terrain tile with a road (G3) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 1, 6 | to plan |
 | 8 | Vegetation stand (G4) | Stage 4: scatter, noise, distance queries, and queries that report the region they read (OI-PC-7) | 7 | to plan |
-| 9 | Small fenced site (G5) | Stage 5: the moving types of `place.mate`, with limits, profile inset, `group.map`, nested groups and seeds | 8 | to plan |
+| 9 | Small fenced site (G5) | Stage 5: the moving types of `place.mate`, with limits, profile inset, `group.map`, nested groups and seeds, assemblies that are copied as one part (PD-018) | 8 | to plan |
 | 10 | Straight skeleton | Roofs on any footprint, full inset, parcels | after 9 (PD-006) | to plan |
 | 11 | Water | Lakes and rivers; shorelines need surface intersection queries (P4d) | after 10 (PD-007) | to plan |
 
@@ -68,6 +68,12 @@ What the [evaluator core](2026-12-23-evaluator-core-outcome.md) left for each pl
 - **9, small site:**
   - `merge` has to decide what happens to draw keys: rows from two `series` can have the same.
   - `group.map` needs a rule for ids, since an element's id takes the place of a group's node. `seed.derive` is missing too.
+
+### From plan 4
+
+The [placement record](2026-12-24-placement-record.md) isn't approved yet. One answer stands already:
+
+- **9, small site:** a finished assembly becomes one part that is copied as a whole (PD-018). [What it has to settle](2026-12-24-placement-record/prototypes.md#assemblies-as-parts-plan-9).
 
 ## Later, not approved yet
 

@@ -137,3 +137,15 @@ The owner approved [plan 3](plans/2026-12-23-evaluator-core.md) with its five re
 
 **Shown to the owner with the questions, without an objection:** the rows of a collection keep the order in which they were made, and the default limits are
 512 MB for each worker's cache and 2 GB for each run.
+
+## PD-018: An assembly can be copied as a whole, from plan 9 on (2026-12-24)
+
+> presumably we are going to build assemblies right, the question is just when?
+
+The session recommended plan 9, and asked whether to write that into the plan and the tasklist. The owner:
+
+> yes
+
+- **Decided:** a finished assembly, such as a gate with its posts, can become one part and be copied as a whole. [Plan 9](plans/procedural-tasklist.md) builds it, together with the joints.
+- **Until then** an assembly is several tables that refer to each other ([plan 4](plans/2026-12-24-placement-record.md)). Plan 4 isn't approved yet; this answers one of its questions.
+- **Consequence:** coredcc's list of instances should leave room for it.

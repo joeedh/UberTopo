@@ -16,7 +16,7 @@ The opaque type `proto` has one object, `Prototype`:
 - **A host says what can be a prototype:** `add_prototypes(table, type)` adds the op `proto.make.TYPE`, as `add_switch` adds `switch.TYPE`. All such ops give the same type, `proto`, so one collection can
   hold prototypes with bodies and with something else. An op that needs a body says so if it gets something else.
 - **What it refuses as content:** `coll`, `column` and `proto`, lists, every kind that isn't `Opaque` (so also a `Ref`), and a type without functions, such as `body` in the table of G2 today.
-  - `coll` and `column` can have cells of prototypes, so they would allow prototypes inside prototypes ([question 2](../2026-12-24-placement-record.md#for-the-owner)), without an end when a file is read.
+  - `coll` and `column` can have cells of prototypes, so they would allow prototypes inside prototypes, without an end when a file is read. Plan 9 allows them in a limited form ([below](#assemblies-as-parts-plan-9)).
   - A type of the host's own that holds a prototype can't be noticed. That is the host's fault.
 - **Its hash** covers the content's type, the content with the levels of its ids, and the connectors.
 - **For sharing a mesh** a host uses the content's own hash. Two prototypes that differ only in their connectors then share one. The hash covers the ids too, so equal shapes made at two depths have two
@@ -137,3 +137,24 @@ prototypes once, and then the numbers.
 - **Size:** a state with prototypes contains their bodies. Growing plants over many runs with fed-back prototypes would write them each time. A graph should feed back the collection from before the prototypes were set, and set them again in each run.
 
 **Rejected: refusing prototypes in feedback.** Feedback is allowed for a type (`add_feedback`), and a `coll` with prototypes has the same type as one without. `write` can't report an error either, so the run would fail late.
+
+## Assemblies as parts (plan 9)
+
+The owner decided that a finished assembly can become one part and be copied as a whole, and that plan 9 builds it (PD-018). Nothing of it is built here. It wasn't part of the pressure test, so plan 9 has to
+check it.
+
+**What plan 9 has to settle:**
+
+| Topic | The question |
+|---|---|
+| Content | A prototype whose content is the tables of an assembly. Today `add_prototypes` refuses that |
+| Naming an element | A path: the instance of the assembly, the instance inside it, the element in its body. Now it is one pair |
+| Joints | Each copy needs its own values, for example how far its gate is open. So the values belong to the copy and not to the shared assembly |
+| Connectors | Which connectors of the inner parts the assembly offers to the outside, and under which names |
+| Reading a file | A greatest nesting, checked while reading |
+| Counting and drawing | Shared parts are counted once at every level. The host needs a list inside a list, or gets the instances written out ([host.md](host.md)) |
+
+**What this plan does so that it stays possible:**
+- `coll` as content is refused with an error. Allowing it later changes no graph that runs today.
+- An instance's row says nothing about what its prototype holds, so an assembly needs no other columns.
+- Prototypes keep the levels and pairs of their content's ids, so a longer path can be built from the same pairs.
