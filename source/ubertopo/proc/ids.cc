@@ -1,14 +1,20 @@
 #include "ubertopo/proc/ids.h"
 
 #include <algorithm>
+#include <functional>
 
 namespace ubertopo::proc {
 
 namespace {
 
-int compare(PersistentId a, PersistentId b)
+/* Sorts by the id that @p id_of finds in an item. Checking first costs little: a list that isn't in order
+ * shows that after a few items. Plain pointers, as Vector's own sort is slower. */
+template <typename V, typename IdOf> void sort_by_id(V &items, IdOf id_of)
 {
-  return a < b ? -1 : b < a ? 1 : 0;
+  auto *begin = items.data(), *end = begin + items.size();
+  if (!std::ranges::is_sorted(begin, end, std::less<>(), id_of)) {
+    std::ranges::sort(begin, end, std::less<>(), id_of);
+  }
 }
 
 template <typename V> const typename V::value_type *find_by_id(const V &items, PersistentId id)
@@ -31,7 +37,7 @@ bool list_ids(const TypeFns &fns, const Object &object, Vector<PersistentId> &ou
 {
   IdList list;
   fns.ids(object, list);
-  list.elements.sort(compare);
+  sort_by_id(list.elements, std::identity());
   for (size_t i = 0; i < list.elements.size(); i++) {
     if (list.elements[i] == ident::kNoId) {
       why = "an element has no id";
@@ -43,10 +49,16 @@ bool list_ids(const TypeFns &fns, const Object &object, Vector<PersistentId> &ou
       return false;
     }
   }
-  list.elements.concat(list.mentions);
-  list.elements.sort(compare);
+  if (list.mentions.size() == 0) {
+    out = std::move(list.elements);
+    return true;
+  }
+  sort_by_id(list.mentions, std::identity());
+  const PersistentId *a = list.elements.data(), *a_end = a + list.elements.size();
+  const PersistentId *b = list.mentions.data(), *b_end = b + list.mentions.size();
   out.clear();
-  for (const PersistentId &id : list.elements) {
+  while (a != a_end || b != b_end) {
+    const PersistentId id = b == b_end || (a != a_end && *a < *b) ? *a++ : *b++;
     if (out.size() == 0 || !(out[out.size() - 1] == id)) {
       out.append(id);
     }
@@ -59,7 +71,7 @@ using Pair = IdBook::Pair;
 
 void sort_pairs(Vector<Pair, 1> &pairs)
 {
-  pairs.sort([](const Pair &a, const Pair &b) { return compare(a.id, b.id); });
+  sort_by_id(pairs, &Pair::id);
   size_t kept = 0;
   for (size_t i = 0; i < pairs.size(); i++) {
     if (kept == 0 || !(pairs[kept - 1].id == pairs[i].id)) {
@@ -126,7 +138,7 @@ bool cross(const OpTable &table, const RuleSwitches &rule, const Datum &v, int64
     }
     now.append(l);
   }
-  now.sort([](const Level &a, const Level &b) { return compare(a.id, b.id); });
+  sort_by_id(now, &Level::id);
   for (size_t i = 0; i < now.size(); i++) {
     if (i > 0 && now[i].id == now[i - 1].id) {
       why = "two elements get the id ";
