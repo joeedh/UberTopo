@@ -39,8 +39,8 @@ public:
     results_ += "  result " + id + " = " + from + "\n";
   }
 
-  /** Adds a node and returns its first output. An input that @p given doesn't name is `none` if it is optional, and
-   * otherwise has its default. All structural parameters have to be there. */
+  /** Adds a node and returns its first output, or `none` if the op has no output. An input that @p given doesn't name
+   * is `none` if it is optional, and otherwise has its default. All structural parameters have to be there. */
   std::string add(const char *name, const std::map<std::string, From> &given)
   {
     const OpDef *op = table_->op(table_->find_op(name));
@@ -89,7 +89,7 @@ public:
       UT_CHECK(false);
     }
     body_ += "  node " + std::to_string(id) + " " + name + "\n" + params + inputs;
-    return std::to_string(id) + " " + op->outputs[0].name.c_str();
+    return op->outputs.size() == 0 ? "none" : std::to_string(id) + " " + op->outputs[0].name.c_str();
   }
 
   /** Adds a node for the group @p label and returns its outputs. */
