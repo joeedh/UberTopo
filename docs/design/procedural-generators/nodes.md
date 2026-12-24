@@ -105,6 +105,9 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 
 ### Stage 1. Buildings (completes G1)
 
+**[Plan 5](../../plans/2026-12-24-simple-building.md) builds this stage, with other in- and outputs than this table:** the ops work on a light `shape`, and
+`body.finish` makes the `Body` at the end (PD-024). [Its ops](../../plans/2026-12-24-simple-building/ops.md) count where the two differ.
+
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
 | `profile.make` | Op | points or width and depth → Profile | Builds and checks polygons: winding, crossings, tiny edges | Corner key from the input; else index, flagged unstable | all | No (checks partly: `geom/predicates.h`) | M |
@@ -137,7 +140,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `connector.add` | Op | list, name, kind, point, directions → list | Adds a connector to the list that `proto.make` takes. Only for calculated numbers; constants are entries of a parameter | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
 | `place.at`, `place.connectors`, `place.mate` (fastened) | Op | See stage 0 | Put parts on frames, give their connectors as frames, and attach parts to them | See stage 0 | G2–G5 | Yes, in stage 0 | M |
 | `wire.span` | Op | Coll with `frame` and `to_frame`, sag, radius → Body | Catenary wires with a radius attribute | (pair key, wire number) | G2 | Partly: `curves/catenary.h`, `Editor::make_edge`, `set_edge_curve` | S |
-| `body.realize` | Op | Place → Body | Copies instances into one complex, for analysis that needs it | (instance id, element id) | G2, G5, export | Tests only, for test bodies: `tests/support/proc/placement_ops.h`. Plan 5 builds the real one | M |
+| `body.realize` | Op | Place → Body | Copies instances into one complex, for analysis that needs it | (instance id, element id) | G2, G5, export | Tests only, for test bodies: `tests/support/proc/placement_ops.h`. Plan 6 builds the real one (PD-025) | M |
 
 - **Mirroring an instance** costs nothing: the placement record carries a mirrored flag. `body.mirror` is only
   for building one symmetric part, such as a tower's cross-arm.

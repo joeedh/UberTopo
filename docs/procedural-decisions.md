@@ -183,3 +183,24 @@ The session asked whether to build plan 4 on a new branch, and whether to make t
 
 - **Decided:** draft 3 of [plan 4](plans/2026-12-24-placement-record.md) is built, in its six stages.
 - The owner knew that the changes of draft 3 had no further check by a fresh agent.
+
+## PD-023 to PD-026: Plan 5, the simple building (2026-12-24)
+
+> yes begin plan 5 with those recommendations
+
+The questions are in [plan 5](plans/2026-12-24-simple-building.md), under "For the owner". The session gave them in the chat with its recommendations, and the owner accepted all three.
+
+### PD-023: One building for each run of a graph, for now
+- **Decided:** a graph makes one building. Plan 9 repeats a graph for each row of a table (`group.map`).
+- **Until then** a scene with ten buildings uses the group ten times. This narrows G1's description, which takes a collection of footprints.
+
+### PD-024: A `shape` while a part is made, a `body` at the end
+- **Decided:** ops that make geometry work on the type `shape`: points, faces and tables. `body.finish` makes the cell complex once, as the type `body`. A prototype takes only a `body`.
+- **Known to the owner:** it is one more type to learn, and a last step that must not be left out.
+
+### PD-025: Copying placed parts into one body moves to plan 6
+- **Decided:** `body.realize` is built in [plan 6](plans/procedural-tasklist.md), whose poles and cross-arms are the first parts that touch.
+- **Why:** parts that touch can't simply be put into one body. They have to be joined by a Boolean, or refused.
+
+### PD-026: Plan 5 is approved
+- **Decided:** draft 2 is built, in its five stages. The owner knew that no fresh agent had checked the changes of draft 2.

@@ -8,7 +8,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 |---|---|
 | [requirements.md](requirements.md) | Project requirements |
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
-| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-022), from 2026-12-20 |
+| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-026), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
 | [debugging/shell-and-git.md](debugging/shell-and-git.md) | Debugging: Shell, scripts, git and the workstation |
@@ -97,7 +97,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
   - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
   - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
-- [2026-12-24-simple-building.md](plans/2026-12-24-simple-building.md) — Procedural plan 5, the simple building (G1), **draft 2, not approved**: decisions, what was tried, stages, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-simple-building/`:
+- [2026-12-24-simple-building.md](plans/2026-12-24-simple-building.md) — Procedural plan 5, the simple building (G1), **approved, being built**: decisions, what was tried, stages, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-simple-building/`:
   - [shape.md](plans/2026-12-24-simple-building/shape.md) — The types `shape` and `body`: points, faces and spaces as tables, ids, draw keys, names of classes and materials
   - [ops.md](plans/2026-12-24-simple-building/ops.md) — Every op with inputs, outputs, checks and errors
   - [proof.md](plans/2026-12-24-simple-building/proof.md) — The graph of the last stage, what it has to show, the other tests, the measurements
