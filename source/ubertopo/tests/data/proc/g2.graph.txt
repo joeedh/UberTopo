@@ -2,6 +2,7 @@ ubertopo-proc 1
 op attr.get 1
 op attr.join 1
 op attr.set 1
+op body.empty 1
 op body.finish 1
 op body.merge 1
 op body.mirror 1
@@ -446,14 +447,15 @@ def d10 root
     3 = value
   node 23 switch.body
     choice = in 3
+    no = 24 body
     yes = 22 4
-    no = none
+  node 24 body.empty
   node 30 body.merge
     a = 20 6
     b = 21 4
   node 31 body.merge
     a = 30 body
-    b = 23 body
+    b = 23 value
   node 50 body.finish
     body = 31 body
     before = none
