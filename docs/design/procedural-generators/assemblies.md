@@ -1,7 +1,7 @@
 # Procedural generators: assemblies
 
-Part of [procedural-generators.md](../procedural-generators.md): its section 5, with the sources it cites. A **proposal**: nothing
-of it is built. Plan 4 of the [tasklist](../../plans/procedural-tasklist.md) starts with the placement record.
+Part of [procedural-generators.md](../procedural-generators.md): its section 5, with the sources it cites. A **proposal**: only a part
+of the placement record is built. It is plan 4 of the [tasklist](../../plans/procedural-tasklist.md), which is in progress.
 
 ## 5. Assemblies
 

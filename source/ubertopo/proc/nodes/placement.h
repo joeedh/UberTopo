@@ -1,0 +1,109 @@
+#pragma once
+
+/* Placements: rows of a collection that say where things stand (docs/plans/2026-12-24-placement-record/record.md).
+ * A row is an instance of a prototype, or only a frame, such as a station or a connector. Some columns have an agreed
+ * name and type. All others belong to the user, and the ops carry them along.
+ *
+ * A frame is always in the space of the collection, and never relative to another row. */
+
+#include "ubertopo/proc/nodes/column_call.h"
+#include "ubertopo/proc/nodes/prototype.h"
+
+namespace ubertopo::proc {
+
+/** A `frame`. The only column that every placement has. */
+inline constexpr const char *kFrameColumn = "frame";
+/** A `prototype`. An instance has it. */
+inline constexpr const char *kPrototypeColumn = "prototype";
+/** A `bool`: left and right are swapped before the frame applies. Without the column nothing is mirrored. */
+inline constexpr const char *kMirroredColumn = "mirrored";
+/** A `ref` to the instance on whose connector the row stands, and the name of that connector. They belong together. */
+inline constexpr const char *kConnectorOfColumn = "connector_of";
+inline constexpr const char *kConnectorColumn = "connector";
+/** The connector's kind. It can be there alone. */
+inline constexpr const char *kConnectorKindColumn = "connector_kind";
+/** What place.mate writes. The four belong together: a `ref` to the parent (null: not attached), the names of the
+ * parent's connector and of the part's own, and the gap between the two in metres. */
+inline constexpr const char *kAttachedToColumn = "attached_to";
+inline constexpr const char *kAttachedConnectorColumn = "attached_connector";
+inline constexpr const char *kMateConnectorColumn = "mate_connector";
+inline constexpr const char *kMateOffsetColumn = "mate_offset";
+
+/** A collection of placements whose agreed columns were checked. It points into the collection, which has to stay. */
+struct Placements {
+  /** Null if the check failed. */
+  const Collection *items = nullptr;
+  const Cells *frames = nullptr;
+  /** Each of the others is null if the collection doesn't have the column. */
+  const Cells *prototypes = nullptr;
+  const Cells *mirrored = nullptr;
+  const Cells *connector_of = nullptr;
+  const Cells *connector = nullptr;
+  const Cells *connector_kind = nullptr;
+  const Cells *attached_to = nullptr;
+  const Cells *attached_connector = nullptr;
+  const Cells *mate_connector = nullptr;
+  const Cells *mate_offset = nullptr;
+
+  explicit operator bool() const
+  {
+    return items != nullptr;
+  }
+  int size() const
+  {
+    return items->size();
+  }
+  PersistentId id(int row) const
+  {
+    return (*items->ids())[row];
+  }
+  Frame frame(int row) const
+  {
+    return frame_in(*frames, row);
+  }
+  bool is_mirrored(int row) const
+  {
+    return mirrored && mirrored->boolean(row);
+  }
+  /** Only if there is a column of prototypes. */
+  const Prototype &prototype(int row) const
+  {
+    return prototype_in(*prototypes, row);
+  }
+  /** Where the points of the prototype go. For a mirrored row the determinant is negative. */
+  FrameMatrix matrix(int row) const;
+  /** Where the connector @p c of the row's prototype is, in the space of the collection. It isn't finite if the
+   * position is too large. The mirrored flag of such a frame is that of the row. */
+  Frame connector_frame(int row, const Connector &c) const;
+};
+
+/** Whether every row has to have a prototype. */
+enum class PlacementRows : uint8_t { FramesOnly, Instances };
+
+/** Finds the agreed columns of @p items and checks them: their types, columns that belong together, and names that are
+ * reserved for later. @p name is what the message calls the collection. If something is wrong, the result is false and
+ * @p why says it. */
+bool read_placements(const Collection &items, std::string_view name, PlacementRows rows, Placements &out, string &why);
+/** The same for the collection of @p input. If something is wrong, the call fails and the result is false. */
+Placements read_placements(OpCall &call, int input, PlacementRows rows);
+
+/** The run ends with `OP: row 3 (id …): ` and then @p what. */
+void fail_placement(OpCall &call, const Placements &items, int row, std::string_view what, int input);
+
+/** For an op that changes frames: whether `frame` is the only column of frames in @p input. Another one would stay
+ * where it is. If there is one, the call fails and names it. */
+bool only_one_frame(OpCall &call, int input);
+
+/** The connector @p name of the row's prototype. The call fails, and the result is null, if there is none. The items
+ * have prototypes and come from @p input. */
+const Connector *needs_connector(OpCall &call, const Placements &items, int row, std::string_view name, int input);
+
+/** Adds a frame that an op calculated for a row of @p items, which come from @p input. The call fails, and the result
+ * is false, if the frame isn't finite. */
+bool add_new_frame(OpCall &call, CellsBuilder &frames, const Placements &items, int row, const Frame &f, int input);
+
+/** Adds the ops place.set, place.at, place.connectors and place.move. The table needs the types `coll`, `frame` and
+ * `proto` first (add_prototype_ops()). */
+bool add_placement_ops(OpTable &table, string &why);
+
+} // namespace ubertopo::proc

@@ -65,6 +65,10 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `proto.make.TYPE` | Op | content, list of connectors → Proto | A part that can be placed many times, with named places on it. The ids inside stay as they are in every group | – | G2 |
 | `proto.entry` | Op | Coll, name, Proto → Coll | Adds one row to a table of prototypes by name | The name | G2 |
 | `column.lookup` | Op | column of texts, Coll, names of two columns → column | Finds each text in one column of the table and gives the value of another | Kept | G2 |
+| `place.set` | Op | Proto, frame, flag, key → Coll | One placement, for a part that stands alone | The given key is in the draw key; the id is the node's | G1 |
+| `place.at` | Op | Coll of frames, Proto (or a column of them) → Coll | One instance for each frame. Other columns are carried along | (frame's id) | G2–G5 |
+| `place.connectors` | Op | Coll of placements, name → Coll | The connectors of all instances as frames, one by name or all | (instance id, name) | G2, G5 |
+| `place.move` | Op | Coll with frames, frame, flag → Coll | Moves all rows by one frame, or mirrors them all | Kept | G5 |
 | `filter` | Op | Coll, column of flags → two Colls | Splits into matching and the rest | Kept | all |
 | `random.pick` | Op | Coll, seed, name, choices with weights → column of texts | A weighted choice for each row, by the row's **draw key** and not by its id | Kept | G1, G4 |
 
@@ -105,7 +109,7 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `face.openings` | Op | Body, face Refs, rectangles, depth → Body | Rebuilds each wall with holes; adds reveals and panes | (rectangle key, pane or reveal side) | G1 | Partly: `Editor::make_face` with holes, `kill_face` | M |
 | `roof.pitched` | Op | Body, kind, pitch → Body | Gable, hip or shed on a rectangular plan; refuses others | (eave edge key) | G1 | Tests only: `tests/support/csg_buildings.h` | S |
 | `body.finish` | Op | Body, occupancy by tag → Body | Builds regions, states solid or empty, validates | Kept | all | Yes: `topo/regions.h`, `topo/occupancy.h` | S |
-| `place.set` | Op | Body or Proto, transform, parent → Place | One placement record | Given key | all | No | S |
+| `place.set` | Op | Proto, frame, flag, key → Place | One placement record | See stage 0 | all | Yes, in stage 0 | S |
 
 - **A parapet needs no node of its own.** It is one more extrusion level above the roof with its cap turned
   off, which gives a sheet standing on the roof's edge.
@@ -124,9 +128,9 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `body.mirror` | Op | Body, plane → Body | Adds the mirrored half; what lies on the plane is shared, not copied | ("mirror"), parent is the source element | G2 | No (Boolean operands can be mirrored: `csg/input.h`) | M |
 | `proto.make` | Op | Body → Proto | Makes a shared part | – | G2, G4, G5 | Yes, as `proto.make.TYPE` in stage 0. A type for bodies comes with plan 5 | S |
 | `connector.add` | Op | list, name, kind, point, directions → list | Adds a named attachment frame to the list that `proto.make` takes | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
-| `place.at` | Op | Coll of frames, Proto (or a choice column), parent → Place | One instance per frame; attributes carry over | Frame key | G2–G5 | No | M |
+| `place.at` | Op | Coll of frames, Proto (or a column of them) → Place | One instance per frame; attributes carry over | (frame's id) | G2–G5 | Yes, in stage 0 | M |
 | `place.mate` (fastened) | Op | Place, connector, parent connector, offset → Place | Positions a part so that two connectors meet. The only mate type until stage 5 | Kept | G2, G5 | No | S |
-| `place.connectors` | Op | Place, name → Coll of frames | Connectors of all instances in world space | (instance id, name) | G2, G5 | No | S |
+| `place.connectors` | Op | Place, name → Coll of frames | Connectors of all instances in world space | (instance id, name) | G2, G5 | Yes, in stage 0 | S |
 | `wire.span` | Op | pairs of frames, sag → Body | Catenary wires with a radius attribute | (pair key, wire number) | G2 | Partly: `curves/catenary.h`, `Editor::make_edge`, `set_edge_curve` | S |
 | `body.realize` | Op | Place → Body | Copies instances into one complex, for analysis that needs it | (instance id, element id) | G5, export | No | M |
 
