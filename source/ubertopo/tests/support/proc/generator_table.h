@@ -2,12 +2,14 @@
 
 /* The ops that generators G2 (barriers and power lines) and G3 (terrain with a road) need, after
  * docs/design/procedural-generators.md, sections 3 and 4. Each has a signature and no function, so a graph
- * can be translated, checked and written, but not run. Plans 3 to 7 write the real ones.
+ * can be translated, checked and written, but not run. Plans 3 to 7 write the real ones. Those of proc/ itself
+ * are real: math.*, switch.body and NAME.add.
  *
  * One line is an op: its name, inputs, outputs and parameters, as "name:type". A ? after an input says
  * that it may be none, a ! after a parameter that it is structural. An op that takes a list has it as a
  * parameter, and an input for the entries that come from nodes and stand before the parameter's. */
 
+#include "ubertopo/proc/nodes/compare.h"
 #include "ubertopo/proc/number_ops.h"
 #include "ubertopo/proc/op_table.h"
 
@@ -34,7 +36,6 @@ struct EnumLine {
 };
 inline const EnumLine kEnums[] = {
     {"math_op", {"add", "sub", "mul", "div"}},
-    {"compare_op", {"less", "equal", "greater"}},
     {"corner_style", {"mitre", "round"}},
     {"plane", {"xy", "yz", "zx"}},
     {"mate", {"fastened", "revolute", "slider"}},
@@ -69,8 +70,8 @@ inline const OpLine kOps[] = {
     {"column.compare", "a:column b:float", "flags:column", "op:compare_op!"},
     {"filter", "items:coll flags:column", "match:coll rest:coll", ""},
     {"resolve", "proto:proto name:string", "connector:ref.connector status:int", ""},
-    {"switch.body", "choice:bool yes:body? no:body?", "body:body", ""},
     /* stage 1 */
+    {"body.empty", "", "body:body", ""},
     {"profile.make", "before:corner? closed:bool", "profile:profile", "corners:corner"},
     {"profile.from_curve", "curve:curve", "profile:profile", ""},
     {"extrude", "profile:profile levels:coll cap_bottom:bool cap_top:bool", "body:body", ""},
@@ -142,7 +143,7 @@ inline proc::OpTable make_table()
       UT_CHECK(false);
     }
   };
-  UT_CHECK(proc::add_number_ops(t, why));
+  UT_CHECK(proc::add_number_ops(t, why) && proc::add_compare_op(t, why));
   auto add_type = [&](const char *name, proc::TypeKind kind) {
     proc::TypeDef def;
     def.name = name;
@@ -180,6 +181,7 @@ inline proc::OpTable make_table()
     }
     check(t.add_list(def, why));
   }
+  check(t.add_switch(t.find_type("body"), why));
   for (const OpLine &line : kOps) {
     proc::OpDef op;
     op.name = line.name;

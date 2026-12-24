@@ -414,9 +414,10 @@ inline Recipe g2_recipe()
   root.group(20, "pole_line", {{key(1), at(11, "curve")}, {key(2), from_in(1)}, {key(3), from_in(2)}, {key(4), from_in(4)}, {key(5), from_in(5)}});
   root.group(21, "sheet_fence", {{key(1), at(11, "curve")}});
   root.group(22, "noise_wall", {{key(1), at(11, "curve")}, {key(2), lit(3.5)}});
-  root.node(23, "switch.body", {{"choice", from_in(3)}, {"yes", at(22, 4)}});
+  root.node(24, "body.empty");
+  root.node(23, "switch.body", {{"choice", from_in(3)}, {"no", at(24, "body")}, {"yes", at(22, 4)}});
   root.node(30, "body.merge", {{"a", at(20, 6)}, {"b", at(21, 4)}});
-  root.node(31, "body.merge", {{"a", at(30, "body")}, {"b", at(23, "body")}});
+  root.node(31, "body.merge", {{"a", at(30, "body")}, {"b", at(23, "value")}});
   finish_body(root, 50, at(31, "body"), {{"pole", "solid"}, {"arm", "solid"}, {"wall", "solid"}, {"outside", "empty"}});
   root.result(6, at(50, "body"));
   return r;
