@@ -8,6 +8,8 @@
  * reference evaluator (proc_reference.h) call it, each with ids of its own. So a kernel may compare
  * ids, and nothing in its result may depend on their values or their order. */
 
+#include "ubertopo/proc/ids.h"
+#include "ubertopo/proc/nodes/prototype.h"
 #include "ubertopo/proc/number_ops.h"
 #include "ubertopo/proc/op_call.h"
 #include "ubertopo/proc/run.h"
@@ -390,6 +392,10 @@ inline TypeFns element_fns()
     }
     while (!bytes.empty()) {
       const PersistentId id = take_id(bytes), other = take_id(bytes), geo = take_id(bytes);
+      if (geo.hi != 0) {
+        why = "an element has two numbers";
+        return ObjectPtr();
+      }
       v.items.push_back(Element{id, other, geo.lo});
     }
     return make_object(std::move(v));
@@ -532,6 +538,65 @@ inline const ElementTable &element_table()
 inline PersistentId document_id(int i)
 {
   return ident::derive(ident::tag::TestOnly, "document", i);
+}
+
+/** Makes the values of the column `prototype` that test.prototypes gives: a body with one element and no connectors.
+ * Each @p i gives another one. The element is as if made in the root, or with @p levels from the document. */
+inline ObjectPtr test_prototype(const OpTable &table, int i, bool levels = false)
+{
+  Elements body;
+  body.items.push_back(Element{document_id(i), {}, uint64_t(i) + 1});
+  const TypeId type = table.find_type("body");
+  ObjectPtr object = make_object(std::move(body));
+  IdBook book;
+  if (levels) {
+    book.others.append(IdBook::Level{document_id(i), -1});
+  }
+  bool has_ids = false;
+  string why;
+  UT_CHECK(check_book(table, type, *object, book, has_ids, why));
+  return make_object(Prototype(table, Datum(table, type, std::move(object), std::move(book), has_ids), {}));
+}
+
+namespace detail {
+
+inline void test_prototypes(OpCall &c)
+{
+  const int64_t count = c.input(0).value().i;
+  if (count < 0 || count > c.max_ids()) {
+    return c.fail("test.prototypes: the count is negative or too large", 0);
+  }
+  Rows rows{int(count)};
+  CellsBuilder names(CellType::String, int(count)), prototypes(CellType::Prototype, int(count));
+  for (int i = 0; i < int(count); i++) {
+    string name;
+    append_int(name, i);
+    rows.add(c.make_id(view(name)), ident::derive(ident::tag::ProcDraw, "name", view(name)));
+    names.add_text(view(name));
+    prototypes.add_prototype(test_prototype(c.table(), i, c.param(0).b));
+  }
+  string why;
+  Collection out(std::move(rows));
+  out.set("name", names.finish(why));
+  out.set("prototype", prototypes.finish(why));
+  c.give(0, make_object(std::move(out)));
+}
+
+} // namespace detail
+
+/** Adds `test.prototypes`: a collection with the columns `name` and `prototype` and a row for each number below
+ * `count`, each with a prototype of its own. `levels` is test_prototype()'s. The table needs
+ * add_prototype_ops() first. */
+inline bool add_test_prototypes(OpTable &t, string &why)
+{
+  OpDef op;
+  op.name = "test.prototypes";
+  op.inputs.append(input("count", kInt, false));
+  op.outputs.append(OutputDef{"items", t.find_type(kCollType)});
+  op.params.append(ParamDef{"levels", kBool, false, Value()});
+  op.fn = detail::test_prototypes;
+  op.tier = OpTier::Exact;
+  return t.add_op(std::move(op), why) >= 0;
 }
 
 } // namespace ubertopo::test

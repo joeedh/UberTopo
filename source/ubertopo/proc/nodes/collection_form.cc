@@ -2,6 +2,7 @@
 
 #include "ubertopo/proc/nodes/collection.h"
 #include "ubertopo/proc/nodes/frame.h"
+#include "ubertopo/proc/nodes/prototype.h"
 
 #include "litestl/io/bytes.h"
 #include "litestl/util/set.h"
@@ -62,9 +63,26 @@ static void write_ids(ByteWriter &w, const IdArray &ids)
   w.put(ids.all().data(), size_t(ids.size()) * sizeof(PersistentId));
 }
 
+/* A column of prototypes: their number, each as a string of bytes, and then for each row the place of its own. */
+static void write_prototypes(ByteWriter &w, const Cells &cells)
+{
+  w.u64(cells.prototypes().size());
+  for (const ObjectPtr &prototype : cells.prototypes()) {
+    string bytes;
+    proto_fns().write(*prototype, bytes);
+    w.str(view(bytes));
+  }
+  for (int row = 0; row < cells.size(); row++) {
+    w.u32(uint32_t(cells.place(row)));
+  }
+}
+
 static void write_cells(ByteWriter &w, const Cells &cells)
 {
   w.u8(uint8_t(cells.type()));
+  if (cells.type() == CellType::Prototype) {
+    return write_prototypes(w, cells);
+  }
   for (int row = 0; row < cells.size(); row++) {
     switch (cells.type()) {
     case CellType::Bool:
@@ -133,14 +151,65 @@ static bool check_rows(const IdArray &ids, string &why)
   return true;
 }
 
-static CellsPtr read_cells(ByteReader &r, int rows, string &why)
+/* It accepts only the form that write_prototypes() gives, or two texts could have one hash. */
+static CellsPtr read_prototypes(ByteReader &r, const ReadContext &from, int rows, string &why)
+{
+  const uint64_t count = r.u64();
+  if (r.failed() || count > uint64_t(rows) || count > r.remaining() / 8) {
+    why = "a column has more prototypes than rows, or fewer bytes than they need";
+    return CellsPtr();
+  }
+  Vector<ObjectPtr, 1> prototypes;
+  litestl::util::Set<Hash128> seen;
+  for (uint64_t i = 0; i < count; i++) {
+    const std::string_view bytes = r.str();
+    if (r.failed()) {
+      why = "a prototype goes beyond the end";
+      return CellsPtr();
+    }
+    ObjectPtr prototype = proto_fns().read(from, bytes, why);
+    if (!prototype) {
+      return CellsPtr();
+    }
+    if (!seen.add(as_prototype(*prototype).hash())) {
+      why = "two prototypes of a column are equal";
+      return CellsPtr();
+    }
+    prototypes.append(std::move(prototype));
+  }
+  if (r.remaining() / 4 < size_t(rows)) {
+    why = "a column has fewer bytes than its rows need";
+    return CellsPtr();
+  }
+  CellsBuilder b(CellType::Prototype, rows);
+  uint32_t used = 0;
+  for (int row = 0; row < rows; row++) {
+    const uint32_t place = r.u32();
+    if (place > used || place >= count) {
+      why = "a row has a prototype that isn't there, or they aren't in the order of their first use";
+      return CellsPtr();
+    }
+    used += place == used;
+    b.add_prototype(prototypes[int(place)]);
+  }
+  if (used != count) {
+    why = "a column has a prototype that no row uses";
+    return CellsPtr();
+  }
+  return b.finish(why);
+}
+
+static CellsPtr read_cells(ByteReader &r, const ReadContext &from, int rows, string &why)
 {
   const uint8_t number = r.u8();
-  if (r.failed() || number > uint8_t(CellType::Frame)) {
+  if (r.failed() || number > uint8_t(CellType::Prototype)) {
     why = "a column has a type that isn't known";
     return CellsPtr();
   }
   const CellType type = CellType(number);
+  if (type == CellType::Prototype) {
+    return read_prototypes(r, from, rows, why);
+  }
   const int numbers = cell_numbers(type);
   const size_t each = numbers > 0 ? size_t(numbers) * 8 : type == CellType::Bool ? 1 : type == CellType::Ref ? 16 : 8;
   if (r.remaining() / each < size_t(rows)) {
@@ -196,7 +265,7 @@ static CellsPtr read_cells(ByteReader &r, int rows, string &why)
   return b.finish(why);
 }
 
-static bool read_columns(ByteReader &r, Collection &out, string &why)
+static bool read_columns(ByteReader &r, const ReadContext &from, Collection &out, string &why)
 {
   /* a name's length and a type */
   const uint64_t columns = r.u64();
@@ -214,7 +283,7 @@ static bool read_columns(ByteReader &r, Collection &out, string &why)
       why = "the columns aren't sorted by name";
       return false;
     }
-    CellsPtr cells = read_cells(r, out.size(), why);
+    CellsPtr cells = read_cells(r, from, out.size(), why);
     if (!cells) {
       return false;
     }
@@ -246,6 +315,17 @@ static const ColumnValues &as_column(const Object &v)
 template <typename T> static Part part_of(const T &object)
 {
   return Part{&object, [](const Object &v) { return static_cast<const T &>(v).bytes(); }};
+}
+
+/* The cells, and of a column of prototypes also each of them with its own parts. */
+static void cells_parts(const Cells &cells, Vector<Part> &out)
+{
+  out.append(part_of(cells));
+  const TypeFns fns = proto_fns();
+  for (const ObjectPtr &prototype : cells.prototypes()) {
+    out.append(Part{prototype.get(), fns.bytes});
+    fns.parts(*prototype, out);
+  }
 }
 
 TypeFns coll_fns()
@@ -288,7 +368,7 @@ TypeFns coll_fns()
     }
     append_bytes(w, out);
   };
-  f.read = [](const ReadContext &, std::string_view bytes, string &why) {
+  f.read = [](const ReadContext &from, std::string_view bytes, string &why) {
     ByteReader r(bytes.data(), bytes.size());
     int rows = 0;
     if (!read_count(r, 32, rows, why)) {
@@ -299,7 +379,7 @@ TypeFns coll_fns()
       return ObjectPtr();
     }
     Collection out = CollectionForm::make(std::move(ids), std::move(draw_keys));
-    if (!read_columns(r, out, why) || !check_end(r, why)) {
+    if (!read_columns(r, from, out, why) || !check_end(r, why)) {
       return ObjectPtr();
     }
     return make_object(std::move(out));
@@ -310,7 +390,7 @@ TypeFns coll_fns()
     out.append(part_of(*c.ids()));
     out.append(part_of(*c.draw_keys()));
     for (const Collection::Column &column : c.columns()) {
-      out.append(part_of(*column.cells));
+      cells_parts(*column.cells, out);
     }
   };
   return f;
@@ -340,7 +420,7 @@ TypeFns column_fns()
     write_cells(w, c.cells());
     append_bytes(w, out);
   };
-  f.read = [](const ReadContext &, std::string_view bytes, string &why) {
+  f.read = [](const ReadContext &from, std::string_view bytes, string &why) {
     ByteReader r(bytes.data(), bytes.size());
     int rows = 0;
     if (!read_count(r, 16, rows, why)) {
@@ -350,7 +430,7 @@ TypeFns column_fns()
     if (!check_rows(*ids, why)) {
       return ObjectPtr();
     }
-    CellsPtr cells = read_cells(r, rows, why);
+    CellsPtr cells = read_cells(r, from, rows, why);
     if (!cells || !check_end(r, why)) {
       return ObjectPtr();
     }
@@ -359,7 +439,7 @@ TypeFns column_fns()
   f.bytes = [](const Object &v) { return as_column(v).bytes(); };
   f.parts = [](const Object &v, Vector<Part> &out) {
     out.append(part_of(*as_column(v).rows()));
-    out.append(part_of(as_column(v).cells()));
+    cells_parts(as_column(v).cells(), out);
   };
   return f;
 }

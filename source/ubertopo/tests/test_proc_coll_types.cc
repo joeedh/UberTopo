@@ -313,7 +313,7 @@ void test_hostile_bytes(int changes)
   }
   UT_CHECK(refused(kCollType, head + number_bytes(0) + "x", "bytes are left over"));
   const std::string row = number_bytes(1) + ids({1});
-  UT_CHECK(refused(kColumnType, row + '\x9' + "12345678", "a column has a type that isn't known"));
+  UT_CHECK(refused(kColumnType, row + '\xa' + "12345678", "a column has a type that isn't known"));
   UT_CHECK(refused(kColumnType, row + '\0' + '\2', "a bool is neither 0 nor 1"));
   UT_CHECK(refused(kColumnType, row + '\1' + "1234567", "a column has fewer bytes than its rows need"));
   UT_CHECK(refused(kColumnType, row + '\2' + number_bytes(0x7ff0000000000000), "a number in a column isn't finite"));

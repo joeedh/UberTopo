@@ -11,21 +11,6 @@ namespace ubertopo::proc {
 
 constexpr int64_t kMost = std::numeric_limits<int64_t>::max();
 
-/* Before anything is allocated for the rows. */
-static bool check_row_count(OpCall &call, int64_t rows)
-{
-  const int64_t most = std::min<int64_t>(call.max_ids(), kMaxRows);
-  if (rows <= most) {
-    return true;
-  }
-  string message = op_says(call);
-  append(message, "more than ");
-  append_int(message, most);
-  append(message, " rows");
-  call.fail(std::move(message));
-  return false;
-}
-
 /* ---- Ops that make rows ---- */
 
 static void series(OpCall &call)
@@ -179,29 +164,6 @@ static void list_rows(OpCall &call)
 
 /* ---- Columns of a collection ---- */
 
-/* It names the columns that there are. */
-static void fail_no_column(OpCall &call, int input, std::string_view name)
-{
-  constexpr int kMostNames = 20;
-  const Collection &items = call.object<Collection>(input);
-  string message = op_says(call);
-  append(message, view(call.op().inputs[input].name));
-  append(message, " has no column ");
-  append_excerpt(message, name);
-  const int count = int(items.columns().size());
-  append(message, count == 0 ? ", as it has none" : "; it has ");
-  for (int i = 0; i < std::min(count, kMostNames); i++) {
-    append(message, i == 0 ? "" : ", ");
-    append_excerpt(message, view(items.columns()[i].name));
-  }
-  if (count > kMostNames) {
-    append(message, " and ");
-    append_int(message, count - kMostNames);
-    append(message, " more");
-  }
-  call.fail(std::move(message), input);
-}
-
 static void attr_get(OpCall &call)
 {
   const Collection &items = call.object<Collection>(0);
@@ -258,19 +220,11 @@ static void attr_join(OpCall &call)
   Collection out = call.object<Collection>(kItems);
   const Collection &from = call.object<Collection>(kFrom);
   const std::string_view by = view(call.param(0).s), prefix = view(call.param(1).s);
-  const Cells *refs = out.find(by);
+  const Cells *refs = typed_column(call, kItems, by, CellType::Ref);
   if (!refs) {
-    return fail_no_column(call, kItems, by);
+    return;
   }
   string message = op_says(call);
-  if (refs->type() != CellType::Ref) {
-    append(message, "the column ");
-    append_excerpt(message, by);
-    append(message, " has values of the type ");
-    append(message, cell_type_name(refs->type()));
-    append(message, ", not ref");
-    return call.fail(std::move(message), kItems);
-  }
   Vector<string> names;
   for (const Collection::Column &c : from.columns()) {
     names.append(make_string(prefix) + c.name);

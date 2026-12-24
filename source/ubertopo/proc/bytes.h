@@ -26,6 +26,12 @@ template <typename T, int kInlined> int64_t heap_bytes(const Vector<T, kInlined>
   return kBlockBytes + room * int64_t(sizeof(T));
 }
 
+/** The same for one with exactly the room it needs. */
+template <typename T, int kInlined> int64_t exact_bytes(const Vector<T, kInlined> &v)
+{
+  return v.hasStaticStorage() ? 0 : kBlockBytes + int64_t(v.size() * sizeof(T));
+}
+
 inline int64_t heap_bytes(const string &s)
 {
   return s.capacity() > string().capacity() ? kBlockBytes + int64_t(s.capacity()) + 1 : 0;

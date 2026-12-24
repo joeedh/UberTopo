@@ -109,7 +109,7 @@ struct TypeFns {
 };
 ```
 
-- **`coll`** lists its ids, its draw keys and the cells of each column; for a column of prototypes also each prototype and its content. **`proto`** lists its content. **`column`** lists its rows and cells.
+- **`coll`** lists its ids, its draw keys and the cells of each column; for a column of prototypes also each prototype and its content. **`proto`** lists its content, and the content's book if that has levels or pairs, because several prototypes and the value on the link can share it. **`column`** lists its rows and cells.
 - **The cache** counts a part like an object it holds: with the first holder its bytes are added, with the last they go. When it throws out an entry it lists the parts again, while the entry still holds them. A `Datum` has
   only the number of its type, so `Cache::remove`, `Cache::trim` and the private `remove_at` get the op table, as `insert` does.
 - **`max_bytes`** counts in the same way, with the set of objects it has already.
@@ -117,9 +117,19 @@ struct TypeFns {
 - **The cost** is one lookup for each part: about 5 to 25 for a collection.
   - **In the cache** once when a value is stored, and once when it goes.
   - **For `max_bytes`** once for each different value of each run, also if the cache had it: `Runner::count` starts every run with an empty set.
-  - A table with 10,000 different prototypes needs about 20,000 lookups, in an unchanged run too, and so does every other table that shares the column. Stage 3 measures it.
+  - A table with 10,000 different prototypes needs about 20,000 lookups, in an unchanged run too, and so does every other table that shares the column.
+  - **Measured in stage 3** with `test_proc_prototypes --measure`, an unchanged run in ms, from two rounds. "With levels" means that the ids of each content come from outside the group, so its book is a third part:
+
+    | Different prototypes | One table | One table and ten that share its column |
+    |---|---|---|
+    | 1,000 | 0.14 | 0.6 |
+    | 10,000 | 1.9 to 2.1 | 8.5 to 15.8 |
+    | 10,000 with levels | 4.2 to 4.6 | 16 to 21 |
+
+    The first run with 10,000 takes 45 ms, and 170 ms with the ten tables.
 - **If that is too slow:** parts list their own parts, and these are looked up only if the part itself is new in the run. The cells of a column of prototypes would be such a part. Tables that share the column then pay
   for it once. Counting a whole palette as one part isn't a way out: two palettes with one pole would count its body twice.
+  It isn't built. It needs a function in `Part` that lists the parts of a part, and the recursion in `Cache::insert`, `Cache::remove_at` and `Runner::count`: small, but a change of the interface of `object.h`.
 - **Refs** stay in the bytes of their cells. No op shares them with anything else [read].
 
 ## Saved states
@@ -133,6 +143,7 @@ prototypes once, and then the numbers.
 - **`write` needs no table,** because a prototype holds the functions of its content.
 - **What `read` checks:** the type exists and has an op `proto.make.TYPE`; the content's own `read` accepts the bytes; the depth is from 0 to the greatest depth; the levels and pairs fit the ids, with the check that `read_state` uses
   (`check_book`); the names of the connectors are sorted, different and not empty; the frames are in their one form; the numbers of the column are in range.
+  - A content without ids has the depth 0, whatever the depth of its group. Its hash doesn't have the depth, so two texts would have one hash otherwise.
 - **One form for a column:** every prototype is used, they stand in the order of first use, and no two are equal. Otherwise two different texts would have one hash.
 - **It can't nest without end:** none of the types of this plan that can hold a prototype is allowed as content, so reading goes one step down.
 - **Size:** a state with prototypes contains their bodies. Growing plants over many runs with fed-back prototypes would write them each time. A graph should feed back the collection from before the prototypes were set, and set them again in each run.

@@ -157,7 +157,7 @@ One after the other, each for one fresh agent. Each ends with its tests passing,
 | An author makes prototypes deep inside groups, and each depth stores its own | If the measurement of stage 6 shows that it matters, the run's report can count prototypes with equal shapes. That needs a hash over the shape, which has to be built |
 | A user column has the name of an agreed one, for example `connector` | The type is checked, and columns that belong together have to come together, so most cases fail. None of the ops that exist uses one of the names by itself [read]. The names are in the documents |
 | A graph moves parents after their parts were attached, and nobody looks at the reports | The reader for hosts finds it, but that helps only if the host shows the reports. An editor should show them as warnings of the graph ([host.md](2026-12-24-placement-record/host.md#what-the-reader-reports)) |
-| A collection with thousands of different prototypes makes counting parts slow, in unchanged runs too | Measured in stage 3 with 10,000 prototypes. A way out: parts list their own parts, looked up only if the part is new in the run ([prototypes.md](2026-12-24-placement-record/prototypes.md#the-cache-counts-parts)) |
+| A collection with thousands of different prototypes makes counting parts slow, in unchanged runs too | Measured in stage 3: 2 ms with 10,000 prototypes, and up to 16 ms if ten more tables share them. A way out that isn't built: parts list their own parts, looked up only if the part is new in the run ([prototypes.md](2026-12-24-placement-record/prototypes.md#the-cache-counts-parts)) |
 | An author turns or lifts placed parts on purpose, and the reader keeps reporting them | One report for each table and reason, however many rows it has. `attr.remove` of two columns ends it ([record.md](2026-12-24-placement-record/record.md#parts-that-were-moved-on-purpose)) |
 | Later bodies can't be turned freely on their grid | Then only `body.realize` is limited, not the record: drawing and simulation use the frame |
 | coredcc's instance list looks different from what [host.md](2026-12-24-placement-record/host.md) assumes | The reader for hosts is the only place that changes |
@@ -187,7 +187,7 @@ Scripts outside the repository, in JavaScript and Python. JavaScript's numbers a
 
 ## 9. Claims this plan depends on
 
-Claims 1 to 20 are those of draft 1, so that the results fit. 16 survived, 1 broke, 3 can't be decided before something is built. The second check found nothing against them. Claims 21 to 24 are new in draft 3, and only the author checked them.
+Claims 1 to 20 are those of draft 1, so that the results fit. 17 survived, 1 broke, 2 can't be decided before something is built. The second check found nothing against them. Claims 21 to 24 are new in draft 3, and only the author checked them.
 
 | # | Claim | Shown by | Pressure test |
 |---|---|---|---|
@@ -206,7 +206,7 @@ Claims 1 to 20 are those of draft 1, so that the results fit. 16 survived, 1 bro
 | 13 | A payload type needs a C++ type and a name that the host lists, and has no literal | [read] `dcc/proc/payload.h`; coredcc `graph/socket_type.h` | Survived |
 | 14 | A list type's key refuses two entries with one name and names both | [read] `name_entries` in `proc/list.h`. An empty key counts as none, so `proto.make` has to refuse it itself | Survived |
 | 15 | The links and positions of the proof graph are right | [run] for three seeds, and again for the graph of draft 2, with a second calculation | Survived; the second check calculated it a third time |
-| 16 | Listing the parts of a value is quick enough to do for each value of every run, unchanged runs included | Stage 2: [run] an unchanged run of the facade with 1,000 walls takes 0.17 ms instead of 0.14 to 0.15. Storing a collection with 10,000 parts in the cache takes about 1.5 ms. Stage 3 measures 10,000 prototypes | Not decidable yet |
+| 16 | Listing the parts of a value is quick enough to do for each value of every run, unchanged runs included | Stage 2: [run] an unchanged run of the facade with 1,000 walls takes 0.17 ms instead of 0.14 to 0.15. Storing a collection with 10,000 parts in the cache takes about 1.5 ms. Stage 3: [run] an unchanged run with 10,000 different prototypes takes 2 ms, and 8 to 16 ms if ten more tables share the column. With 1,000 it is 0.14 and 0.6 ms | Survived up to about 1,000 different prototypes. [The way out](2026-12-24-placement-record/prototypes.md#the-cache-counts-parts) for more isn't built |
 | 17 | Plan 5 can give the faces of a body keys that don't depend on the depth, and that are unique in the body | **Not checked.** Only the later remedy for position 3 needs it | Not decidable yet |
 | 18 | A body on a grid can be turned freely and rounded again without breaking its flat faces | **Not checked, and doubtful.** Plan 5 has to decide what `body.realize` does then | Not decidable yet |
 | 19 | Generators need no prototype inside a prototype, and no size for single instances, up to plan 7. Plan 8 adds the size | [read] G1 to G3 in the generators document. For the trees of G4 it is an assumption | Survived for G1 to G3 |

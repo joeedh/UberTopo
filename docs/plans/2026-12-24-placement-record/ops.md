@@ -193,7 +193,7 @@ trees     = place.turn(trees, each turns)
 | Op | Inputs | Outputs |
 |---|---|---|
 | `body.realize` | items: coll | body: all instances copied. Ids from (instance id, inner id), triangles of mirrored instances turned over. It refuses a prototype that doesn't hold a body |
-| `test.prototypes` | count: int | items: coll with `name` and `prototype`, a row for each number from 0. Each prototype holds a different element of the tests' small element type. With it stage 3 gets 10,000 prototypes in one table |
+| `test.prototypes` | count: int; the parameter levels: bool | items: coll with `name` and `prototype`, a row for each number from 0. Each prototype holds a different element of the tests' small element type, with `levels` one from the document. With it stage 3 gets 10,000 prototypes in one table |
 | `test.stations` | count: int; gap: float; turn_at: int | items: coll with `frame`, `number`, `next` (ref or null) and `is_last`. The path starts at 0 along x, and turns left by a quarter at station `turn_at`. The draw key comes from the number |
 
 `body.realize` and `test.stations` are in `source/ubertopo/tests/support/proc/`, `test.prototypes` in `tests/support/proc_elements.h`.

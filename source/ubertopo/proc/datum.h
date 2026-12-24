@@ -75,6 +75,12 @@ public:
   }
   /** An estimate of the memory it takes with its string, rows and book, and without held_object(). */
   int64_t own_bytes() const;
+  /** The same memory as a part, for a type that holds a Datum (TypeFns::parts): copies of a value share it. Not for
+   * `none`. */
+  Part own_part() const
+  {
+    return Part{d_.get(), data_bytes};
+  }
   bool has_ids() const
   {
     return d_ && d_->has_ids;
@@ -100,6 +106,7 @@ private:
     Hash128 content;
     Hash128 hash;
   };
+  static int64_t data_bytes(const Object &data);
   Shared<const Data> d_;
 };
 
