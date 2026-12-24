@@ -1,7 +1,7 @@
 # Bridge spike: from a `GraphDef` to IR text to a result
 
-Status: **approved** (draft 4, 2026-12-23) by the owner, all four decisions as recommended. Pressure-tested twice; §9
-records what broke. Stages 1 and 2 are built (§10). Plan 2 of the [procedural tasklist](procedural-tasklist.md).
+Status: **done** (2026-12-23), all six stages ([outcome](2026-12-23-bridge-spike-outcome.md)). Draft 4 was approved by
+the owner, all four decisions as recommended. Pressure-tested twice; §9 records what broke. Plan 2 of the [procedural tasklist](procedural-tasklist.md).
 
 - **Decided already, not reopened here:** DEC-025, DEC-027, PD-002 and PD-005.
 - **Sources:** [procedural-core.md](../design/procedural-core.md) §2.3 and §3;
@@ -429,4 +429,5 @@ Also Global validation of the merged fence, equal hashes across compilers, and s
 - **The effect of grouping on overrides** is now stated in §3.5 and next to decision 1. The rule itself is unchanged.
 
 ## 10. Outcome
-Recorded stage by stage in [2026-12-23-bridge-spike-outcome.md](2026-12-23-bridge-spike-outcome.md).
+In [2026-12-23-bridge-spike-outcome.md](2026-12-23-bridge-spike-outcome.md): the answers to §1, what goes to the next
+plans, what is for the owner, and links to a report for each stage.

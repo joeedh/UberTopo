@@ -122,7 +122,7 @@ How to read the tables:
 
 ### Stage 0. Graph basics (no geometry)
 
-None of these exist as nodes. `proc/` isn't started.
+The [bridge spike](../plans/2026-12-23-bridge-spike-outcome.md) built `input`, `output` and `group`, not the others.
 
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Effort |
 |---|---|---|---|---|---|---|
@@ -146,8 +146,8 @@ None of these exist as nodes. `proc/` isn't started.
   hash.
 - There is no sort node, because collections are always in key order. Ranking by a column waits until
   something needs it.
-- Work that isn't a node: op table, text form of the IR, cache, and the bridge from `GraphDef`. The bridge
-  spike comes first (DEC-027).
+- Work that isn't a node: op table, text form of the IR, cache, and the bridge from `GraphDef`. The spike has a
+  first version of each.
 
 ### Stage 1. Buildings (completes G1)
 
@@ -344,12 +344,14 @@ need the evaluator only when they become nodes. G1 is finished when it runs from
 ### 6.5 Ids inside groups and instances
 - Cached results can be shared between equal groups (PD-002) only if their ids don't contain the caller's
   path.
-- **Proposed:** ids are relative inside a group and completed at its border. This is the same as (instance id,
-  id inside the prototype), so one mechanism serves both. A wired `Ref` then has to carry that pair.
+- **Proven by the spike, with a change:** ids are relative inside a group and completed at its border, but only
+  those made in that group. Others keep theirs ([procedural-core §3.4](procedural-core.md)).
+- Every value with ids carries the pairs (group node, inner id), not only a `Ref`. A placement can use the same
+  pair: (instance id, id inside the prototype).
 
 ### 6.6 Other risks
 - **The evaluator can't know geometry types.** `proc/` may link only litestl and `ident/`, so geometry
-  operators and value types have to register from their own target.
+  operators and value types register from their own target. The spike does this, and it works.
 - **Generalising the road** is the largest single item. The test code assumes one road and a fixed grid of
   blocks.
 - **Instances don't touch the ground topologically.** A pole and its wire meet by position, not by a shared

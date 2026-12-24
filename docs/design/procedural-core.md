@@ -1,8 +1,9 @@
 # Procedural core: solver principles and layering
 
-Status: **draft v0.4** (2026-12-16; v0.2 recorded the owner's decisions of §2.1, v0.3 those of
-§2.2 on feedback edges and state, v0.4 those of §2.3 on where the evaluator lives). Principles only, with no API and no plan yet. Per `CLAUDE.md`,
-a plan written from this must be pressure-tested by a fresh-context agent before implementation.
+Status: **draft v0.4** (2026-12-16; v0.2 recorded the owner's decisions of §2.1, v0.3 those of §2.2 on feedback edges
+and state, v0.4 those of §2.3 on where the evaluator lives). Corrected on 2026-12-23 after the [bridge
+spike](../plans/2026-12-23-bridge-spike-outcome.md): §3.1, §3.4 to §3.6, §7. Principles only, with no API and no plan
+yet. Per `CLAUDE.md`, a plan written from this must be pressure-tested by a fresh-context agent before implementation.
 
 Grounding: [research/procedural-systems/](../research/procedural-systems/README.md), especially
 [critique-and-recommendations.md](../research/procedural-systems/critique-and-recommendations.md)
@@ -122,6 +123,9 @@ first in the evaluator's plan (its §5, step 8).
   - These enter through a visible **resolve** node family (`by_external_id`, `by_override`,
     `by_selection`). Each outputs a `Ref` plus a status: resolved, re-anchored or orphaned
     (P9 in the research).
+- **An id alone isn't enough inside a group** (bridge spike). An element made in a group has one id inside and another
+  outside (§3.4). So an override or a saved selection that is to find it inside again has to keep the pairs (group
+  node, inner id) beside the id. In the root the id is enough.
 - **Consequences:**
   - A dangling `Ref` is reported at the edge it travels, with the producing node named.
   - Only the resolve nodes need orphan handling. Everything else can assume its refs are live.
@@ -160,11 +164,17 @@ first in the evaluator's plan (its §5, step 8).
 
 - **Definition and instance are separate.** A definition has a typed interface (inputs, outputs,
   exposed parameters). An instance is a reference to it, not a copy.
-- **Identity:** an instance's path is part of the op-site ID (research §3.2). A node inside a group
-  gets `H(instance path, inner node ID)`. Two instances of one group never collide, and
-  renaming or moving an instance does not change its inner IDs.
-- **Caching:** the key is the definition version plus the input hashes. Two instances with equal
-  inputs share one cache entry.
+- **Identity** (corrected by the [bridge spike](../plans/2026-12-23-bridge-spike-outcome.md); the rule is in its
+  [plan, §3.5](../plans/2026-12-23-bridge-spike.md)): inside a group, ids don't contain the instance path, since equal
+  instances couldn't share results otherwise.
+  - A node's ids are made from its depth in nested groups, its node ID and the discriminator.
+  - When a value leaves a group, the ids made in that group become `H(group node, id)`, and the value keeps the pair.
+    When it enters the group again, they are changed back. Ids made elsewhere stay as they are.
+  - Two instances of one group never collide outside it. Renaming an instance, or moving it on the canvas, changes no
+    ids. **Moving nodes into a group or out of one does,** and also the place of their feedback state.
+- **Caching:** the key of an op is its version, node ID, depth, parameters and determinism tier, and the hashes of its
+  inputs, which cover the depths of their ids. There is no version of the definition in it. Two instances with equal
+  inputs at the same depth share the results.
 - **Versioning:** an instance pins a definition version or follows the head. Editing a definition
   invalidates exactly the instances that follow it.
 - **Per-instance variation:** exposed parameters, and a "make unique" that forks the definition.
@@ -193,8 +203,8 @@ first in the evaluator's plan (its §5, step 8).
   the first one. This is a true frame-to-frame delay, as in a stepped simulation.
   - It stays pure because the state is an **explicit, keyed value**, not a hidden cache. An
     evaluation is `run(inputs, state_in) -> (outputs, state_out)`.
-  - The state is keyed by the feedback edge's op-site ID (instance path plus edge ID) and holds
-    elements under their stable IDs. Its content hash is part of the cache key, so equal state
+  - The state is keyed by the path of group nodes plus the feedback edge's ID, and holds elements under their stable
+    IDs, with the depths and pairs of §3.4 (bridge spike). Its content hash is part of the cache key, so equal state
     gives a cache hit, and early cutoff applies when `state_out` equals `state_in`.
   - A feedback edge that carries `Ref`s behaves like a resolve node (§3.1). Each entry
     is checked on the way in and reported as resolved, re-anchored or orphaned, because the
@@ -244,8 +254,9 @@ first in the evaluator's plan (its §5, step 8).
 
 ### 3.6 Identity and randomness belong to the solver, not to nodes
 
-- IDs are `H128(parent_id, op_site_id, discriminator)`, and each op declares which discriminator
-  it uses (research §3.2). They share one naming scheme with the B-rep kernel.
+- IDs are `H128(op site, discriminator)`, where the op site is a node ID with its depth (§3.4), and the discriminator
+  can hold ids of parents. Each op declares which discriminator it uses (research §3.2). They share one naming scheme
+  with the B-rep kernel.
 - Randomness is counter-based (Philox, already in litestl) and keyed by seed, op site,
   named stream and element ID. No node holds an RNG state.
   - **Inside a group** the seed is an explicit input of the group, and the instance's path is not
@@ -403,8 +414,9 @@ first in the evaluator's plan (its §5, step 8).
 - Owner answers OI-PC-3 (low priority, with a default above). OI-PC-5 is closed (§2.3).
 - Stage the feedback work: acyclic IR first, then feedback edges with state (cycles off), then
   iteration (cycles on), then the `max_iterations = 1` equivalence test.
-- Then a plan in `docs/plans/`. Its first step is the bridge spike of §2.3: from a `GraphDef`
-  to IR text to a result, then the same text run by a program without coredcc. After it, the order of research §4.4: IR and query engine on simple values
+- The bridge spike of §2.3 is done ([outcome](../plans/2026-12-23-bridge-spike-outcome.md)): from a
+  `GraphDef` to IR text to a result, then the same text run by a program without coredcc.
+- Next is the evaluator's plan in `docs/plans/`, in the order of research §4.4: IR and query engine on simple values
   first, then groups, then the script front-end, then cycles, then L2's read-region reporting
   and the sampler.
 - The plan gets a fresh-context pressure test before any code.
