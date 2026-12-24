@@ -5,7 +5,6 @@
 #include "proc_list_edits.h"
 #include "proc_spike_dcc.h"
 
-#include "ubertopo/dcc/proc/payload.h"
 #include "ubertopo/proc/list.h"
 #include "ubertopo/proc/run.h"
 
@@ -113,12 +112,6 @@ dcc::ProcSnapshots block_kinds()
   return kinds;
 }
 
-cd::Status add_types(cd::Runtime &rt)
-{
-  CDCC_TRY((dcc::add_proc_payloads<"corner", "width">(rt)));
-  return dcc::add_proc_payloads<"corner">(rt); /* a name twice is fine */
-}
-
 cd::PropValue record(std::initializer_list<cd::PropValue::Field> fields)
 {
   litestl::util::Vector<cd::PropValue::Field> all;
@@ -150,7 +143,7 @@ cd::PropValue corner(double x, double y, int64_t key_value, const char *style = 
 const char *const kCorners = "nodes[#10].params.corners";
 
 struct ListDoc : Doc {
-  explicit ListDoc(const Build &build = {}) : Doc(list_table(build), block_kinds(), add_types) {}
+  explicit ListDoc(const Build &build = {}) : Doc(list_table(build), block_kinds()) {}
 
   /* "main", with the node 10 of an op whose output is the result. */
   Graph make_main(const char *op, const char *output, const char *type)
@@ -269,7 +262,7 @@ void test_texts()
   proc::OpDef op = ubertopo::test::make_op("corner.given", 1, {}, {{"names", proc::kString}},
                                            {{"corners", type, false, proc::list_value(type, b.finish())}});
   UT_CHECK(more.add_op(op, why) >= 0);
-  Doc f(more, block_kinds(), add_types);
+  Doc f(more, block_kinds());
   const Graph given = f.make("main");
   UT_CHECK(ok(given.def->insertNode(node_state(10, "proc.corner.given"))));
   UT_CHECK(has(f.good(given.h).run, "corner 1 at key style\n  row 0 7 5 mitre\n"));
@@ -437,30 +430,10 @@ void test_groups()
   UT_CHECK(!g.def->link({cd::NodeId{16}, "items"}, {cd::NodeId{10}, "before"}).ok());
 }
 
-/* ---- registering ---- */
-
-void test_missing_types()
-{
-  cd::Runtime rt;
-  UT_CHECK(ok(cd::registerGraphBlocks(rt)));
-  const proc::OpTable table = list_table();
-  auto refuses = [&](const char *name) {
-    const cd::Status s = dcc::register_proc_graphs(rt, table, block_kinds());
-    return s.code() == cd::StatusCode::FailedPrecondition && has(s.message(), std::string("the socket type ") + name + " has to be registered first");
-  };
-  UT_CHECK(refuses("proc.corner"));
-  UT_CHECK(ok(dcc::add_proc_payloads<"corner">(rt)) && refuses("proc.width"));
-  UT_CHECK(ok(dcc::add_proc_payloads<"width">(rt)) && ok(dcc::register_proc_graphs(rt, table, block_kinds())));
-
-  /* two names, two types; one name, one type */
-  UT_CHECK((!std::is_same_v<dcc::ProcPayloadOf<"corner">, dcc::ProcPayloadOf<"width">>));
-  UT_CHECK(litestl::binding::types::typeKeyOf<dcc::ProcPayloadOf<"corner">>() != litestl::binding::types::typeKeyOf<dcc::ProcPayloadOf<"corneR">>());
-  UT_CHECK(std::string_view(cd::PayloadTraits<dcc::ProcPayloadOf<"ref.face">>::name) == "proc.ref.face");
-}
-
 /* ---- stored values that don't fit (PD-016) ---- */
 
-/* A field is gone: the error, and what an edit does. */
+/* A field is gone: the error, and what an edit does. coredcc refuses to change a part of such a list, as that would
+ * drop the rest. Setting the whole list replaces it. */
 void test_lost_field()
 {
   Build old;
@@ -477,16 +450,36 @@ void test_lost_field()
   UT_CHECK(stored.listSize() == 2);
   auto broken = [&] {
     UT_CHECK(k.translate(g.h) && !k.good && k.b.error().code == Code::Param && k.b.error().node == 10);
-    UT_CHECK(has(k.got, "main/10: parameter corners: the stored list doesn't fit the type corner; editing it here "
-                        "replaces the stored value (corners[0]: no field \"bulge\")"));
+    UT_CHECK(has(k.got, "main/10: parameter corners: the stored list doesn't fit the type corner; only setting the "
+                        "whole list again can change it (corners[0]: no field \"bulge\")"));
     UT_CHECK(g.def->node(cd::NodeId{10})->param("corners")->value == stored);
   };
   broken();
   broken(); /* nothing changed, and it says so again */
 
-  /* what coredcc's command does: the two entries are gone */
-  UT_CHECK(d.insert(g, 0));
-  UT_CHECK(k.translate(g.h) && k.good && has(k.got, "list d1/10.corners corner 1 at key style\n  row 0 0 0 round\n"));
+  auto refused = [&](const cd::Status &s) {
+    UT_CHECK(s.code() == cd::StatusCode::FailedPrecondition && has(s.message(), "doesn't fit its definition"));
+    UT_CHECK(!d.history.canUndo());
+    broken();
+  };
+  auto run = [&](const char *command, std::initializer_list<Doc::Arg> args) {
+    cd::Context c = inside(d, g);
+    const cd::CommandDef *def = d.rt.ext<cd::CommandRegistry>().find(command);
+    cd::PropertyBag in = def->newInputs();
+    UT_CHECK(ok(in.set("path", cd::PropValue::ofString(kCorners))));
+    for (const Doc::Arg &a : args) {
+      UT_CHECK(ok(in.set(a.name, a.value)));
+    }
+    return d.executor.run(c, *def, std::move(in)).status();
+  };
+  refused(run(cd::kListInsertCommand, {{"index", whole(0)}}));
+  refused(run(cd::kListRemoveCommand, {{"index", whole(0)}}));
+  refused(run(cd::kListMoveCommand, {{"from", whole(0)}, {"to", whole(1)}}));
+  cd::Context c = inside(d, g);
+  refused(cd::setValueUndo(c, std::string(kCorners) + "[0].key", whole(5)));
+
+  UT_CHECK(d.set(g, kCorners, list({corner(4, 0, 1)})));
+  UT_CHECK(k.translate(g.h) && k.good && has(k.got, "list d1/10.corners corner 1 at key style\n  row 4 0 1 mitre\n"));
   UT_CHECK(d.undo());
   broken();
   UT_CHECK(d.redo(g));
@@ -522,8 +515,9 @@ void test_other_misfits()
   a.make_corners({corner(0, 0, 1), corner(1, 0, 2, "flat")});
   ListDoc b;
   load(a, b);
-  UT_CHECK(has(b.says(b.named("main").h), "main/10: parameter corners: the stored list doesn't fit the type corner; editing it "
-                                          "here replaces the stored value (corners[1].style: no item 'flat')"));
+  UT_CHECK(has(b.says(b.named("main").h),
+               "main/10: parameter corners: the stored list doesn't fit the type corner; only setting the whole list "
+               "again can change it (corners[1].style: no item 'flat')"));
 
   ListDoc c(old);
   const Graph saved = c.make_main("num.pick", "value", "float");
@@ -638,7 +632,6 @@ int main()
   test_commands();
   test_no_key();
   test_groups();
-  test_missing_types();
   test_lost_field();
   test_new_field();
   test_other_misfits();

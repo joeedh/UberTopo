@@ -5,11 +5,12 @@
  * (plan 2026-12-23-bridge-spike §3.6). Its result is always what a new bridge would give.
  *
  * Kept, and made again when:
- * - A definition: its topology() has another serial, or a structural parameter, a script's text, or
- *   whether a literal is in use differs. The last three move only contentVersion(), so they are
- *   compared when that moved.
+ * - A definition: its topology() has another serial, or a structural parameter, a script's text, whether
+ *   a literal is in use, or what is wrong with a stored key of an enum differs. The last four move only
+ *   contentVersion(), so they are compared when that moved. Registering types gives another serial.
  * - What an input of a group node without a link and a literal is (`value` or `none`): looked at in
- *   every translation, since it depends on the definitions further in.
+ *   every translation, since it depends on the definitions further in. So are the interfaces' defaults
+ *   that are used, whose keys may not be items of their enum.
  * - A definition's text: one of the two above changed.
  * - A definition's values: its contentVersion() or that of a definition it uses directly moved, or
  *   its text was made again.
@@ -30,6 +31,8 @@ enum class ProcReason : uint8_t {
   StructuralParam,
   ScriptText,
   LiteralInUse,
+  /** A stored key isn't an item of its enum, or is one again. */
+  BadKey,
   /** An inner input got a default or lost it. */
   InnerDefault,
   /** An inner input accepts `none` now, or doesn't any more. */
@@ -179,17 +182,18 @@ private:
   }
   bool fail(ProcError::Code code, int def, int64_t node, proc::string message);
   bool fail(const proc::Error &e);
+  bool check_default(int def, int64_t input);
   int index_of(const coredcc::GraphDef &graph);
   proc::string name_of(int def) const;
 
   bool walk(coredcc::BlockHandle root);
   void refresh(int def, const coredcc::GraphDef &graph, const detail::ProcSockets &sockets);
   void find_accepts_none();
-  void close_open_inputs(const detail::ProcSockets &sockets);
+  bool close_open_inputs(const detail::ProcSockets &sockets);
   bool check();
   bool collect_values(const detail::ProcSockets &sockets);
   bool collect(int def, const detail::ProcSockets &sockets);
-  void collect_inputs(const detail::ProcSockets &sockets);
+  bool collect_inputs(const detail::ProcSockets &sockets);
   bool take_snapshots();
   KeptSnapshot &snapshot(proc::TypeId type, coredcc::BlockId block);
   void read_block(KeptSnapshot &s, const ProcSnapshotKind &kind, const void *data);

@@ -104,8 +104,8 @@ public:
   int add_op(OpDef op, string &why);
   /** Adds a list type, and the op `NAME.add` that adds an entry to a list: the optional input
    * `before` of the type, an input for each field, and the output `items`. An enum field is a value
-   * parameter of the op, as coredcc has no enum sockets yet (PD-011). An op that takes a list has a
-   * value parameter of the type and an optional input `before` (OpCall::records()). */
+   * parameter of the op and not an input. An op that takes a list has a value parameter of the type
+   * and an optional input `before` (OpCall::records()). */
   TypeId add_list(ListDef def, string &why);
   /** Adds `feedback.read.<type>` (input `initial`; outputs `value`, `pair`) and
    * `feedback.write.<type>` (inputs `pair`, `value`). Returns the index of the read; the write

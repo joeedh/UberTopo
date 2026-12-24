@@ -75,20 +75,8 @@ proc::OpTable placement_table()
   return t;
 }
 
-/* Everything that the table needs apart from the types `frame`, `proto` and `connector`. */
-cd::Status register_others(cd::Runtime &rt)
-{
-  CDCC_TRY(register_spike(rt));
-  return dcc::add_proc_payloads<"coll", "column", "choice", "column_name", "stand">(rt);
-}
-cd::Status register_placements(cd::Runtime &rt)
-{
-  CDCC_TRY(register_others(rt));
-  return dcc::add_proc_payloads<"frame", "proto", "connector">(rt);
-}
-
 struct PlacementDoc : Doc {
-  PlacementDoc() : Doc(placement_table(), path_snapshots(), register_placements) {}
+  PlacementDoc() : Doc(placement_table(), path_snapshots(), register_spike) {}
 };
 
 /* The strict run of a document's graph. */
@@ -518,28 +506,6 @@ void test_links()
   UT_CHECK(is_text(names(2), "string hook second") && is_at(2, 0, 0, 1, 7) && is_at(2, 1, -1, 0, 7));
 }
 
-/* A host that forgot one of the types. */
-void test_missing_types()
-{
-  using Add = cd::Status (*)(cd::Runtime &);
-  const struct {
-    const char *name;
-    Add type, rest;
-  } types[] = {{"frame", dcc::add_proc_payloads<"frame">, dcc::add_proc_payloads<"proto", "connector">},
-               {"proto", dcc::add_proc_payloads<"proto">, dcc::add_proc_payloads<"frame", "connector">},
-               {"connector", dcc::add_proc_payloads<"connector">, dcc::add_proc_payloads<"frame", "proto">}};
-  const proc::OpTable table = placement_table();
-  for (const auto &t : types) {
-    cd::Runtime rt;
-    UT_CHECK(ok(cd::registerGraphBlocks(rt)) && ok(register_others(rt)) && ok(t.rest(rt)));
-    const cd::Status s = dcc::register_proc_graphs(rt, table, path_snapshots());
-    const std::string want = std::string("the socket type proc.") + t.name + " has to be registered first";
-    UT_CHECK(s.code() == cd::StatusCode::FailedPrecondition &&
-             std::string(s.message()).find(want) != std::string::npos);
-    UT_CHECK(ok(t.type(rt)) && ok(dcc::register_proc_graphs(rt, table, path_snapshots())));
-  }
-}
-
 /* ---- G2 ---- */
 
 /* The text from a document, after reading and writing it once more. */
@@ -584,12 +550,7 @@ struct ProofDoc : Doc {
   proc::Cache caches[2];
   proc::RunResult r, from_text;
 
-  ProofDoc() : Doc(test::make_proof_table(), path_snapshots(), register_types) {}
-  static cd::Status register_types(cd::Runtime &rt)
-  {
-    CDCC_TRY(register_spike(rt));
-    return dcc::add_proc_payloads<"coll", "column", "choice", "column_name", "frame", "proto", "connector">(rt);
-  }
+  ProofDoc() : Doc(test::make_proof_table(), path_snapshots(), register_spike) {}
   /* Translates the document and runs it in both ways, strictly. */
   bool run()
   {
@@ -693,7 +654,6 @@ int main(int argc, char **argv)
   test_no_rows();
   test_stations();
   test_links();
-  test_missing_types();
   test_power_line();
   test_proof();
   return ut_test_end();

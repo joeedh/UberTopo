@@ -29,10 +29,10 @@ string proc_socket_name(const proc::TypeDef &type)
   case TypeKind::Vec3:
   case TypeKind::Vec4:
     return type.name; /* coredcc has the same names */
-  case TypeKind::Enum:
   case TypeKind::Snapshot:
   case TypeKind::Grid:
     return string();
+  case TypeKind::Enum:
   case TypeKind::Opaque:
   case TypeKind::Ref:
   case TypeKind::Pair:
@@ -160,30 +160,58 @@ cd::PropertyDef property_of(const proc::TypeDef &type, const string &name, const
   return literal_property(type.kind, type.items, name, v);
 }
 
+/* The items of an enum's socket type, with the first one as its default. */
+cd::PropertyDef enum_items(const proc::TypeDef &type)
+{
+  return literal_property(TypeKind::Enum, type.items, "item", proc::Value());
+}
+
+bool same_items(const cd::SocketType &known, const proc::TypeDef &type)
+{
+  const cd::EnumMeta *meta = known.enumMeta();
+  if (!meta || size_t(meta->items.size()) != type.items.size()) {
+    return false;
+  }
+  bool same = known.defaultValue.asString() == type.items[0];
+  for (size_t i = 0; i < type.items.size(); i++) {
+    same = same && meta->items[i].key == type.items[i] && meta->items[i].value == int64_t(i);
+  }
+  return same;
+}
+
+/* Marks the type as one whose socket type is needed. */
 cd::Status check_socket(const cd::SocketTypeRegistry &sockets, const proc::OpTable &table, const string &op,
-                        const string &socket, proc::TypeId id)
+                        const string &socket, proc::TypeId id, proc::Vector<uint8_t> &used)
 {
   const proc::TypeDef &type = *table.type(id);
   const string name = proc_socket_name(type);
   if (name.size() == 0) {
-    return refuse(cd::StatusCode::Unsupported, op, socket, "coredcc has no socket for an enum, a snapshot or a grid");
+    return refuse(cd::StatusCode::Unsupported, op, socket, "coredcc has no socket for a snapshot or a grid");
   }
-  if (type.kind != TypeKind::Pair && !sockets.find(view(name))) {
-    return refuse(cd::StatusCode::FailedPrecondition, op, socket,
-                  (string("the socket type ") + name + " has to be registered first (dcc/proc/payload.h)").c_str());
+  used[id] = 1;
+  const cd::SocketType *known = sockets.find(view(name));
+  if (known && type.kind == TypeKind::Enum && !same_items(*known, type)) {
+    return refuse(cd::StatusCode::AlreadyExists, op, socket,
+                  (string("the socket type ") + name +
+                   (known->enumMeta() ? " is registered with other items" : " is registered, and isn't an enum"))
+                      .c_str());
+  }
+  if (known && !table.has_literal(id) && known->hasLiteral()) {
+    return refuse(cd::StatusCode::AlreadyExists, op, socket,
+                  (string("the socket type ") + name + " is registered with a literal").c_str());
   }
   return cd::Status();
 }
 
 cd::Status check_op(const cd::Runtime &rt, const proc::OpTable &table, const ProcSnapshots &snapshots,
-                    const proc::OpDef &op)
+                    const proc::OpDef &op, proc::Vector<uint8_t> &used)
 {
   const cd::SocketTypeRegistry &sockets = const_cast<cd::Runtime &>(rt).ext<cd::SocketTypeRegistry>();
   for (const proc::InputDef &in : op.inputs) {
-    CDCC_TRY(check_socket(sockets, table, op.name, string("input ") + in.name, in.type));
+    CDCC_TRY(check_socket(sockets, table, op.name, string("input ") + in.name, in.type, used));
   }
   for (const proc::OutputDef &out : op.outputs) {
-    CDCC_TRY(check_socket(sockets, table, op.name, string("output ") + out.name, out.type));
+    CDCC_TRY(check_socket(sockets, table, op.name, string("output ") + out.name, out.type, used));
   }
   for (const proc::ParamDef &param : op.params) {
     const proc::TypeDef &type = *table.type(param.type);
@@ -201,13 +229,25 @@ cd::Status check_op(const cd::Runtime &rt, const proc::OpTable &table, const Pro
   return cd::Status();
 }
 
-cd::NodeTypeDef node_type(const proc::OpTable &table, const ProcSnapshots &snapshots, const proc::OpDef &op)
+/* With @p stand_ins the def needs neither the kind nor a socket type to be registered: other sockets and an
+ * output stand in for them. So coredcc can check the rest of it before anything is registered. */
+cd::NodeTypeDef node_type(const proc::OpTable &table, const ProcSnapshots &snapshots, const proc::OpDef &op,
+                          bool stand_ins = false)
 {
   cd::NodeTypeDef def(view(string(kProcPrefix) + op.name));
-  def.kind(kProcKind).version(op.version);
+  def.kind(stand_ins ? "" : kProcKind).version(op.version);
+  if (stand_ins && op.outputs.size() == 0) {
+    def.output("out", "float"); /* only a kind of its own may have nodes without one */
+  }
   for (const proc::InputDef &in : op.inputs) {
     const proc::TypeDef &type = *table.type(in.type);
-    if (table.has_literal(in.type)) {
+    if (stand_ins && proc_socket_name(type) != type.name) {
+      def.input(cd::PropertyDef::floatProp(view(in.name)));
+    }
+    else if (type.kind == TypeKind::Enum) {
+      def.enumInput(view(in.name), view(proc_socket_name(type)), view(type.items[size_t(in.default_value.i)]));
+    }
+    else if (table.has_literal(in.type)) {
       def.input(property_of(type, in.name, in.default_value));
     }
     else {
@@ -215,7 +255,9 @@ cd::NodeTypeDef node_type(const proc::OpTable &table, const ProcSnapshots &snaps
     }
   }
   for (const proc::OutputDef &out : op.outputs) {
-    def.output(view(out.name), view(proc_socket_name(*table.type(out.type))));
+    const proc::TypeDef &type = *table.type(out.type);
+    const string socket = proc_socket_name(type);
+    def.output(view(out.name), stand_ins && socket != type.name ? "float" : view(socket));
   }
   for (const proc::ParamDef &param : op.params) {
     if (detail::is_block(*table.type(param.type))) {
@@ -248,15 +290,21 @@ cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table, con
 {
   cd::NodeTypeRegistry &types = rt.ext<cd::NodeTypeRegistry>();
   proc::Vector<int> fresh;
+  proc::Vector<uint8_t> used; /* by type: whether an op has a socket of it */
+  used.resize(size_t(table.type_count()));
+  for (uint8_t &u : used) {
+    u = 0;
+  }
   for (int i = 0; i < table.op_count(); i++) {
     const proc::OpDef &op = *table.op(i);
-    CDCC_TRY(check_op(rt, table, snapshots, op));
+    CDCC_TRY(check_op(rt, table, snapshots, op, used));
     const string name = string(kProcPrefix) + op.name;
     if (view(name) == kProcScript) {
       return refuse(cd::StatusCode::AlreadyExists, op.name, "node type", "the name is that of a script's node");
     }
     const cd::NodeType *known = types.find(view(name));
     if (!known) {
+      CDCC_TRY(types.checkDef(node_type(table, snapshots, op, true)));
       fresh.append(i);
     }
     else if (known->version != op.version || !known->belongsTo(kProcKind)) {
@@ -269,7 +317,17 @@ cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table, con
   if (!kinds.has(kProcKind)) {
     CDCC_TRY(kinds.add(kProcKind));
   }
-  CDCC_TRY(rt.ext<cd::SocketTypeRegistry>().addPayloadType<FeedbackPair>().status());
+  cd::SocketTypeRegistry &sockets = rt.ext<cd::SocketTypeRegistry>();
+  for (proc::TypeId t = 0; t < table.type_count(); t++) {
+    const proc::TypeDef &type = *table.type(t);
+    const string name = proc_socket_name(type);
+    if (!used[t] || (table.has_literal(t) && type.kind != TypeKind::Enum)) {
+      continue;
+    }
+    CDCC_TRY((type.kind == TypeKind::Enum ? sockets.addEnumType(view(name), enum_items(type)) :
+                                            sockets.addNamedPayloadType(view(name)))
+                 .status());
+  }
   for (int i : fresh) {
     CDCC_TRY(types.checkDef(node_type(table, snapshots, *table.op(i))));
   }

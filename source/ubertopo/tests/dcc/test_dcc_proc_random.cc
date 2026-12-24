@@ -36,6 +36,7 @@ op num.add 1
 op num.clamp 1
 op num.scale 2
 op points.offset 1
+op side.number 1
 def d1 script
   in 1 float "height"
   out 2 float "width"
@@ -102,7 +103,19 @@ def d6 group
     points = 11 points
     distance = in 2
   result 3 = 12 points
-def d7 root
+def d7 group
+  in 1 side "side"
+  out 2 float "number"
+  out 3 side "said"
+  node 10 side.number
+    side = in 1
+    or = none
+  node 11 side.number
+    side = value
+    or = value
+  result 2 = 10 number
+  result 3 = value
+def d8 root
   in 1 float "height"
   in 2 float "spacing"
   out 3 float "y"
@@ -124,10 +137,29 @@ def d7 root
   node 15 group d6
     1 = in 2
     2 = 14 sum
+  node 16 group d7
+    1 = value
   result 3 = 14 sum
   result 4 = 15 3
 end
 )";
+
+/* number_table(), and an op with inputs of an enum. */
+proc::OpTable random_table()
+{
+  using ubertopo::test::input;
+  proc::OpTable t = number_table();
+  proc::string why;
+  proc::TypeDef side;
+  side.name = "side";
+  side.kind = proc::TypeKind::Enum;
+  side.items = proc::Vector<proc::string>{"left", "right"};
+  const proc::TypeId s = t.add_type(side, why);
+  UT_CHECK(t.add_op(ubertopo::test::make_op("side.number", 1, {input("side", s), input("or", s, true)},
+                                            {{"number", proc::kFloat}}),
+                    why) >= 0);
+  return t;
+}
 
 enum Kind {
   kValueParam,
@@ -137,6 +169,7 @@ enum Kind {
   kLiteralAgain,
   kResetLiteral,
   kUseLiteral,
+  kBadKey,
   kLink,
   kLinkOntoLiteral,
   kUnlink,
@@ -181,6 +214,7 @@ constexpr KindInfo kInfo[kKinds] = {
     {"literal again", 3},
     {"literal back to never set", 3},
     {"useLiteral on or off", 4},
+    {"key that isn't an item", 5},
     {"link", 6},
     {"link onto a literal", 3},
     {"unlink", 5},
@@ -218,9 +252,11 @@ struct NodeSocket {
   std::string key, type;
 };
 
+constexpr const char *kSide = "proc.side";
+
 struct World {
   Random rng;
-  SpikeDoc d{number_table()};
+  SpikeDoc d{random_table()};
   std::vector<cd::BlockId> graphs, paths;
   cd::BlockId root, two_ways;
   /* The graph that the last edit changed; null for undo and the like. */
@@ -320,7 +356,8 @@ struct World {
   }
   static bool has_literal(const std::string &type)
   {
-    return type == "float" || type == "int" || type == "bool" || type == "vec3";
+    return type == "float" || type == "int" || type == "bool" || type == "vec3" || type == kSide ||
+           type == "string";
   }
   /* Of a socket type that has literals. */
   cd::PropValue value(const std::string &type)
@@ -330,6 +367,8 @@ struct World {
            type == "int"   ? cd::PropValue::ofInt(rng.below(5)) :
            type == "bool"  ? cd::PropValue::ofBool(chance(50)) :
            type == "vec3"  ? cd::PropValue::ofVec3(v, 1, 2) :
+           type == kSide   ? cd::PropValue::ofString(chance(50) ? "left" : "right") :
+           type == "string" ? cd::PropValue::ofString(chance(50) ? "left" : "flat") :
                              cd::PropValue();
   }
 
@@ -403,6 +442,7 @@ struct World {
   }
 
   bool apply(Kind kind);
+  bool bad_key(cd::GraphDef &g);
   bool edit_values(Kind kind, cd::GraphDef &g);
   bool edit_links(Kind kind, cd::GraphDef &g);
   bool edit_interface(Kind kind, cd::GraphDef &g);
@@ -450,6 +490,26 @@ bool World::edit_values(Kind kind, cd::GraphDef &g)
   return edit(g, [&](cd::GraphEdit &e) { return e.setLiteral(id, s.key, v); });
 }
 
+/* An output that was a string with a text, and is an enum now. coredcc refuses to set such a key. */
+bool World::bad_key(cd::GraphDef &g)
+{
+  std::vector<int64_t> outputs;
+  for (const cd::InterfaceSocket &s : g.interfaceSockets(cd::SocketSide::Output)) {
+    if (str(s.typeName) == kSide && g.node(cd::NodeId{kOutputNode})) {
+      outputs.push_back(s.id);
+    }
+  }
+  if (outputs.empty()) {
+    return false;
+  }
+  const int64_t id = any(outputs);
+  return edit(g, [&](cd::GraphEdit &e) {
+    CDCC_TRY(e.setInterfaceType(id, "string"));
+    CDCC_TRY(e.setLiteral(cd::NodeId{kOutputNode}, key(id), cd::PropValue::ofString("flat")));
+    return e.setInterfaceType(id, kSide);
+  });
+}
+
 bool World::edit_links(Kind kind, cd::GraphDef &g)
 {
   std::vector<NodeSocket> inputs = sockets(g, cd::SocketSide::Input);
@@ -485,12 +545,12 @@ bool World::edit_links(Kind kind, cd::GraphDef &g)
 
 bool World::edit_interface(Kind kind, cd::GraphDef &g)
 {
-  const char *const types[] = {"float", "float", "float", "int", "proc.points", "vec3"};
+  const char *const types[] = {"float", "float", "float", "int", "proc.points", "vec3", kSide, "string"};
   const char *const names[] = {"x", "y", "height", "width", "limit"};
   const cd::SocketSide side = chance(60) ? cd::SocketSide::Input : cd::SocketSide::Output;
   if (kind == kAddInterface) {
     return g.interfaceSockets(side).size() < 5 && edit(g, [&](cd::GraphEdit &e) {
-             return e.addInterface(side, names[rng.below(5)], types[rng.below(6)]).status();
+             return e.addInterface(side, names[rng.below(5)], types[rng.below(8)]).status();
            });
   }
   std::vector<cd::InterfaceSocket> all;
@@ -508,7 +568,7 @@ bool World::edit_interface(Kind kind, cd::GraphDef &g)
   return edit(g, [&](cd::GraphEdit &e) {
     return kind == kRemoveInterface ? e.removeInterface(s.id) :
            kind == kRenameInterface ? e.setInterfaceName(s.id, names[rng.below(5)]) :
-           kind == kRetypeInterface ? e.setInterfaceType(s.id, types[rng.below(6)]) :
+           kind == kRetypeInterface ? e.setInterfaceType(s.id, types[rng.below(8)]) :
            kind == kMoveInterface   ? e.moveInterface(s.id, rng.below(int(all.size()))) :
            kind == kDefault         ? e.setInterfaceDefault(s.id, v) :
                                       e.setInterfaceDefault(s.id, cd::PropValue());
@@ -599,6 +659,8 @@ bool World::apply(Kind kind)
       return e.setParam(id, dcc::kProcScriptText, cd::PropValue::ofString(texts[rng.below(5)]));
     });
   }
+  case kBadKey:
+    return bad_key(g);
   case kCloseCycle: {
     cd::GraphDef *two = graph(two_ways);
     return two && two->node(cd::NodeId{kInputNode}) && two->node(cd::NodeId{10}) &&
@@ -608,8 +670,8 @@ bool World::apply(Kind kind)
   case kOldNode: {
     const char *const types[] = {"proc.num.add",  "proc.num.scale",     "proc.num.clamp",
                                  "proc.math.div", "proc.points.offset", "proc.points.follow",
-                                 cd::kGraphGroupType};
-    cd::NodeState s = node_state(rng.id(), types[rng.below(7)]);
+                                 "proc.side.number", cd::kGraphGroupType};
+    cd::NodeState s = node_state(rng.id(), types[rng.below(8)]);
     s.typeVersion = kind == kOldNode ? 9 : 0;
     if (g.nodeCount() > 12 || script_node(g)) {
       return false;
@@ -679,6 +741,7 @@ const char *const kReasons[] = {"topology()",
                                 "a structural parameter",
                                 "a script's text",
                                 "whether a literal is in use",
+                                "a stored key that isn't an item",
                                 "an inner input's default",
                                 "whether an inner input accepts none",
                                 "values: the definition's contentVersion",
@@ -722,6 +785,8 @@ std::string error_name(const dcc::ProcError &e)
     return "path";
   case Code::Param:
     return "stored value";
+  case Code::Key:
+    return "stored key";
   default:
     break;
   }

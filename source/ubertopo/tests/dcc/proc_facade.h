@@ -7,7 +7,6 @@
 
 #include "../support/proc_facade.h"
 
-#include "ubertopo/dcc/proc/payload.h"
 
 namespace {
 
@@ -162,13 +161,9 @@ struct FacadeDoc : Doc {
   Graph root;
 
   explicit FacadeDoc(const std::vector<Wall> &walls = plan_walls(), uint64_t seed = 0)
-      : Doc(ubertopo::test::make_facade_table(), dcc::ProcSnapshots(), register_types), recipe(facade_recipe(walls)),
+      : Doc(ubertopo::test::make_facade_table(), dcc::ProcSnapshots()), recipe(facade_recipe(walls)),
         root(author.build(seed))
   {
-  }
-  static cd::Status register_types(cd::Runtime &rt)
-  {
-    return dcc::add_proc_payloads<"coll", "column", "choice", "column_name", "wall">(rt);
   }
   void set_level(int level)
   {

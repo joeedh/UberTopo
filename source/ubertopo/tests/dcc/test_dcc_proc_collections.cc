@@ -1,5 +1,4 @@
-/* The ops on collections and columns as node types: the bridge has them with nothing of its own, once the host has
- * registered a payload for each of their types (docs/plans/2026-12-23-evaluator-core/collections.md). What the ops do is
+/* The ops on collections and columns as node types: the bridge has them with nothing of its own (docs/plans/2026-12-23-evaluator-core/collections.md). What the ops do is
  * in test_proc_collections.cc and test_proc_columns.cc, without coredcc. */
 
 #include "proc_author.h"
@@ -8,8 +7,6 @@
 #include "../support/proc_collections.h"
 
 #include "coredcc/graph/node_type.h"
-
-#include "ubertopo/dcc/proc/payload.h"
 
 namespace {
 
@@ -37,26 +34,9 @@ proc::OpTable wall_table()
   return t;
 }
 
-cd::Status register_walls(cd::Runtime &rt)
-{
-  return dcc::add_proc_payloads<"coll", "column", "choice", "column_name", "wall">(rt);
-}
-
 struct WallDoc : Doc {
-  WallDoc() : Doc(wall_table(), dcc::ProcSnapshots(), register_walls) {}
+  WallDoc() : Doc(wall_table()) {}
 };
-
-/* A host that doesn't know the list type of attr.remove yet. */
-void test_missing_type()
-{
-  cd::Runtime rt;
-  UT_CHECK(ok(cd::registerGraphBlocks(rt)) && ok(dcc::add_proc_payloads<"coll", "column", "choice", "wall">(rt)));
-  const proc::OpTable table = wall_table();
-  const cd::Status s = dcc::register_proc_graphs(rt, table, dcc::ProcSnapshots());
-  UT_CHECK(s.code() == cd::StatusCode::FailedPrecondition &&
-           std::string(s.message()).find("the socket type proc.column_name has to be registered first") != std::string::npos);
-  UT_CHECK(ok(dcc::add_proc_payloads<"column_name">(rt)) && ok(dcc::register_proc_graphs(rt, table, dcc::ProcSnapshots())));
-}
 
 void test_types()
 {
@@ -209,7 +189,6 @@ void test_street()
 int main()
 {
   test_types();
-  test_missing_type();
   test_street();
   return ut_test_end();
 }

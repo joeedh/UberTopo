@@ -31,6 +31,11 @@ private:
   proc::Vector<Pair> pairs_;
 };
 
+struct Note {
+  int64_t node = 0;
+  proc::string message;
+};
+
 /** What a definition's text is made from besides the topology of its graph. An edit of it moves only
  * GraphDef::contentVersion(), like that of any value. */
 struct DefinitionFacts {
@@ -41,19 +46,17 @@ struct DefinitionFacts {
   /** By input without a link: whether a literal is in use. Only the inputs where that is in the text:
    * the optional ones of ops, and those of group nodes. */
   proc::Vector<uint8_t> literals;
+  /** The stored keys that aren't items of their enum (bad_key()), at any input without a link. */
+  proc::Vector<Note> bad_keys;
   /** Of a script. */
   proc::string script;
 };
 bool same_params(const DefinitionFacts &a, const DefinitionFacts &b);
 bool same_literals(const DefinitionFacts &a, const DefinitionFacts &b);
+bool same_bad_keys(const DefinitionFacts &a, const DefinitionFacts &b);
 
 DefinitionFacts read_facts(const coredcc::GraphDef &graph, const coredcc::GraphTopology &topology,
                            const proc::OpTable &table);
-
-struct Note {
-  int64_t node = 0;
-  proc::string message;
-};
 
 struct ReadDefinition {
   /** An input of a group node with neither a link nor a literal. The definition has `none` there; what
@@ -77,7 +80,8 @@ ReadDefinition read_definition(const coredcc::GraphDef &graph, const coredcc::Gr
                                const proc::OpTable &table, const ProcSockets &sockets,
                                litestl::util::function<int(const coredcc::GraphDef &)> index_of);
 
-/** A coredcc value as one of type @p id, a list included. */
+/** A coredcc value as one of type @p id, a list included. An enum's is an Enum from a parameter, and from a
+ * socket the item's name; the index is -1 for a name that the type hasn't got. */
 proc::Value value_of(const coredcc::PropValue &v, const proc::OpTable &table, proc::TypeId id);
 
 /** Whether a parameter of this type points to a block, which is read by a ProcSnapshotKind. */

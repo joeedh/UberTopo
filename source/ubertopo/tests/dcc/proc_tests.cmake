@@ -5,6 +5,7 @@ ut_test(dcc/test_dcc_proc.cc ubertopo_dcc_proc ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_pairs.cc ubertopo_dcc_proc ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_bridge.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_lists.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_enums.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_random.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 add_test(NAME test_dcc_proc_random_long COMMAND test_dcc_proc_random --long)
 set_property(TEST test_dcc_proc_random_long APPEND PROPERTY LABELS long)
@@ -26,7 +27,8 @@ if (MSVC)
   # more sections than cl's default object format holds
   foreach(name test_dcc_proc test_dcc_proc_pairs test_dcc_proc_bridge test_dcc_proc_lists test_dcc_proc_fence
                test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_switch test_dcc_proc_collections
-               test_dcc_proc_random test_dcc_proc_grids test_dcc_proc_facade test_dcc_proc_placement)
+               test_dcc_proc_random test_dcc_proc_grids test_dcc_proc_facade test_dcc_proc_placement
+               test_dcc_proc_enums)
     target_compile_options(${name} PRIVATE /bigobj)
   endforeach()
 endif()

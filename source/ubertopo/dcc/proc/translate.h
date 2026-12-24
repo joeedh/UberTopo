@@ -25,6 +25,11 @@
  * document keeps it. GraphDef::paramValue() would give the default without saying so. A field that a list's
  * entries don't have yet isn't one: they get the field's default.
  *
+ * A stored name that isn't an item of its enum is an error in the same way, at an input without a link, an
+ * optional one too, and in the interface's default where it is used. coredcc would take the default there, or
+ * say that nothing is set. Literals of other types have no such error: coredcc keeps one for each kind of value,
+ * and one of another kind than the socket's isn't in use.
+ *
  * A parameter that points to no block is an error for a snapshot type. For a grid type it is the grid without
  * samples, and the op decides whether that is an error.
  *
@@ -89,6 +94,9 @@ struct ProcError : ProcPlace {
     Snapshot,
     /** A parameter's stored value doesn't fit its definition. */
     Param,
+    /** A stored name isn't an item of the enum: an input's literal, with the node, or an interface's default,
+     * with the socket's id. */
+    Key,
     /** Only with ProcBridge::check_stamps(): a block's content is another one, and its stamp is the same. */
     Stamp,
   };
