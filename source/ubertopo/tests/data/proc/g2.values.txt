@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph 974d6869270e1677260510cd03eb370e
+graph a6329c0c98c524ab95263ccbd693631a
 value d1/10.b 0.6
 value d1/11.y 0
 value d1/13.x 0
@@ -8,6 +8,7 @@ value d1/20.key 1
 value d1/21.key 2
 value d1/22.key 3
 value d1/23.key 4
+list d1/30.corners corner 0 at key
 value d1/30.closed false
 value d1/33.b 0.3
 value d1/34.x 0
@@ -24,8 +25,8 @@ value d3/20.at 0 -0.06
 value d3/20.key 1
 value d3/21.key 2
 value d3/22.key 3
-value d3/23.at 0 0.06
-value d3/23.key 4
+list d3/30.corners corner 1 at key
+  row 0 0.06 4
 value d3/30.closed true
 value d3/31.1 0.12
 value d3/32.cap_bottom true
@@ -40,22 +41,15 @@ value d3/36.turn 0 0 0 1
 value d3/37.name "earth"
 value d3/37.at 0 0 0
 value d3/37.turn 0 0 0 1
-value d4/20.at 0 0
-value d4/20.key 1
-value d4/21.at 0.03 0
-value d4/21.key 2
-value d4/22.at 0.03 0.05
-value d4/22.key 3
-value d4/23.at 0.07 0.06
-value d4/23.key 4
-value d4/24.at 0.03 0.09
-value d4/24.key 5
-value d4/25.at 0.06 0.1
-value d4/25.key 6
-value d4/26.at 0.02 0.14
-value d4/26.key 7
-value d4/27.at 0 0.14
-value d4/27.key 8
+list d4/30.corners corner 8 at key
+  row 0 0 1
+  row 0.03 0 2
+  row 0.03 0.05 3
+  row 0.07 0.06 4
+  row 0.03 0.09 5
+  row 0.06 0.1 6
+  row 0.02 0.14 7
+  row 0 0.14 8
 value d4/30.closed false
 value d4/31.segments 16
 value d4/32.material "porcelain"
@@ -105,20 +99,18 @@ value d9/21.key 2
 value d9/22.key 3
 value d9/23.key 4
 value d9/24.key 5
+list d9/30.corners corner 0 at key
 value d9/30.closed true
 value d10/11.closed false
 value d10/21.2 2
 value d10/21.3 0.6
 value d10/22.2 3.5
 value d10/22.3 0.2
-value d10/40.state solid
-value d10/40.tag "pole"
-value d10/41.state solid
-value d10/41.tag "arm"
-value d10/42.state solid
-value d10/42.tag "wall"
-value d10/43.state empty
-value d10/43.tag "outside"
+list d10/50.rules rule 4 tag state
+  row "pole" solid
+  row "arm" solid
+  row "wall" solid
+  row "outside" empty
 input 1 40
 input 2 9
 input 3 true

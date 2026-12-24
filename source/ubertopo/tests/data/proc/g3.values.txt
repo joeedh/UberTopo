@@ -1,58 +1,35 @@
 ubertopo-run 1
-graph 027909ed2ed3043a7dd8e1cba6d8e5ed
-value d1/10.extent 120
-value d1/10.start_radius 0
-value d1/10.end_radius 0
-value d1/10.key 1
-value d1/11.extent 40
-value d1/11.start_radius 0
-value d1/11.end_radius 180
-value d1/11.key 2
-value d1/12.extent 80
-value d1/12.start_radius 180
-value d1/12.end_radius 180
-value d1/12.key 3
-value d1/13.extent 40
-value d1/13.start_radius 180
-value d1/13.end_radius 0
-value d1/13.key 4
-value d1/14.extent 120
-value d1/14.start_radius 0
-value d1/14.end_radius 0
-value d1/14.key 5
-value d1/20.station 0
-value d1/20.height 2.5
-value d1/20.curve 0
-value d1/21.station 130
-value d1/21.height 4
-value d1/21.curve 60
-value d1/22.station 270
-value d1/22.height 3
-value d1/22.curve 80
-value d1/23.station 400
-value d1/23.height 5.5
-value d1/23.curve 0
+graph 3abf3268748ac7e1f26ac539a3b9141f
+list d1/30.segments segment 5 kind extent start_radius end_radius key
+  row line 120 0 0 1
+  row clothoid 40 0 180 2
+  row arc 80 180 180 3
+  row clothoid 40 180 0 4
+  row line 120 0 0 5
+list d1/30.grades grade 4 station height curve
+  row 0 2.5 0
+  row 130 4 60
+  row 270 3 80
+  row 400 5.5 0
 value d2/10.station 0
 value d2/11.station 400
 value d2/20.station 120
 value d2/20.width 0
 value d2/21.station 160
 value d2/22.station 240
-value d2/23.station 280
-value d2/23.width 0
-value d2/30.station 0
-value d2/30.width 1.5
-value d2/31.station 120
-value d2/31.width 1
-value d2/32.station 280
-value d2/32.width 1
-value d2/33.station 400
-value d2/33.width 1.5
 value d2/40.b 2
+list d2/41.widths width 0 station width
 value d2/41.key "main"
 value d2/41.material "asphalt"
+list d2/42.widths width 1 station width
+  row 280 0
 value d2/42.key "turning"
 value d2/42.material "asphalt"
+list d2/43.widths width 4 station width
+  row 0 1.5
+  row 120 1
+  row 280 1
+  row 400 1.5
 value d2/43.key "shoulder"
 value d2/43.material "gravel"
 value d3/10.origin 0 0 100
@@ -68,12 +45,10 @@ value d3/30.3 -0.025
 value d3/31.1 1
 value d3/31.2 3.75
 value d3/31.3 -0.025
-value d3/50.state solid
-value d3/50.tag "ground"
-value d3/51.state solid
-value d3/51.tag "road"
-value d3/52.state empty
-value d3/52.tag "air"
+list d3/60.rules rule 3 tag state
+  row "ground" solid
+  row "road" solid
+  row "air" empty
 input 1 10
 input 2 0.67
 input 3 0.5

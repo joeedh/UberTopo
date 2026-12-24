@@ -9,27 +9,11 @@
 
 #include "../support/proc/generator_table.h"
 
+#include "ubertopo/dcc/proc/payload.h"
+
 #include "coredcc/lib/block_io.h"
 
-#include <array>
-
 namespace ubertopo::proc_generators {
-
-/* coredcc makes socket types from C++ types only, so each type of the table needs one, even here where no
- * value of it is ever made. */
-template <int> struct Nothing {
-};
-inline constexpr int kPayloads = int(std::size(kOpaque)) + 1;
-constexpr auto payload_name(int i)
-{
-  std::array<char, 24> out{'p', 'r', 'o', 'c', '.'};
-  const std::string_view name = i + 1 == kPayloads ? kConnector : kOpaque[i];
-  for (size_t c = 0; c < name.size(); c++) {
-    out[5 + c] = name[c];
-  }
-  return out;
-}
-template <int I> inline constexpr auto kPayloadName = payload_name(I);
 
 /* ---- height samples as a block ---- */
 
@@ -124,28 +108,16 @@ inline dcc::ProcSnapshots snapshots()
 
 } // namespace ubertopo::proc_generators
 
-template <int I> struct coredcc::PayloadTraits<ubertopo::proc_generators::Nothing<I>> {
-  static constexpr const char *name = ubertopo::proc_generators::kPayloadName<I>.data();
-  static bool equal(const ubertopo::proc_generators::Nothing<I> &, const ubertopo::proc_generators::Nothing<I> &)
-  {
-    return true;
-  }
-};
-
 namespace {
 
 namespace gen = ubertopo::proc_generators;
 
-template <int... I> cd::Status add_payloads(cd::Runtime &rt, std::integer_sequence<int, I...>)
-{
-  cd::Status s;
-  ((s = s.ok() ? rt.ext<cd::SocketTypeRegistry>().addPayloadType<gen::Nothing<I>>().status() : s), ...);
-  return s;
-}
-
 inline cd::Status register_generators(cd::Runtime &rt)
 {
-  CDCC_TRY(add_payloads(rt, std::make_integer_sequence<int, gen::kPayloads>()));
+  /* kOpaque, kConnector and kLists */
+  CDCC_TRY((dcc::add_proc_payloads<"coll", "column", "profile", "curve", "body", "proto", "place", "terrain",
+                                   "section", "corridor", "lanes", "ref.connector">(rt)));
+  CDCC_TRY((dcc::add_proc_payloads<"corner", "rule", "segment", "grade", "width">(rt)));
   CDCC_TRY(dcc::register_complex_type<double>(rt));
   CDCC_TRY((cd::registerImpl<cd::BlockProvider, gen::HeightGridProvider>(rt, "ut.HeightGrid#provider")));
   cd::Result<cd::Owned<cd::BlockProvider>> provider = cd::own<cd::BlockProvider>(
@@ -161,32 +133,73 @@ inline cd::Status register_generators(cd::Runtime &rt)
 
 /* ---- what both generators use ---- */
 
-/* A list of corners: one node for each. The returned node has the whole list. */
-inline Arg corner_chain(RecipeDef &d, int64_t first, const std::vector<Arg> &points)
+/* An entry of a list, by field. An enum's literal is the name of its item. */
+using Entry = std::vector<NamedArg>;
+
+/* A list as an author gives it to a node: the entries up to the last one with a link are nodes in a
+ * chain, and the others are the parameter. */
+struct EntryList {
+  std::vector<NamedArg> before; /* the input for the chain, or nothing */
+  NamedValue rest;
+};
+/* @p first is the id of the first entry's node. The fields of enums must be parameters of `NAME.add`:
+ * none of these lists has one in an entry with a link. */
+inline EntryList entry_list(RecipeDef &d, int64_t first, const std::string &type, const char *param,
+                            const std::vector<Entry> &entries, const char *input = "before")
 {
-  for (size_t i = 0; i < points.size(); i++) {
-    std::vector<NamedArg> in = {{"at", points[i]}, {"key", lit(int(i) + 1)}};
-    if (i > 0) {
-      in.push_back({"before", at(first + int64_t(i) - 1, "corners")});
-    }
-    d.node(first + int64_t(i), "profile.corner", in);
+  auto linked = [](const NamedArg &field) { return field.arg.kind != Arg::Kind::Literal; };
+  size_t nodes = entries.size();
+  while (nodes > 0 && std::none_of(entries[nodes - 1].begin(), entries[nodes - 1].end(), linked)) {
+    nodes--;
   }
-  return at(first + int64_t(points.size()) - 1, "corners");
+  EntryList out;
+  for (size_t i = 0; i < nodes; i++) {
+    std::vector<NamedArg> in = entries[i];
+    if (i > 0) {
+      in.push_back({"before", at(first + int64_t(i) - 1, "items")});
+    }
+    d.node(first + int64_t(i), (type + ".add").c_str(), in);
+    out.before = {{input, at(first + int64_t(i), "items")}};
+  }
+  litestl::util::Vector<cd::PropValue> rest;
+  for (size_t i = nodes; i < entries.size(); i++) {
+    litestl::util::Vector<cd::PropValue::Field> fields;
+    for (const NamedArg &f : entries[i]) {
+      fields.append(cd::PropValue::Field{f.name.c_str(), f.arg.value});
+    }
+    rest.append(cd::PropValue::ofStruct(std::move(fields)));
+  }
+  out.rest = {param, cd::PropValue::ofList(std::move(rest))};
+  return out;
+}
+
+inline std::vector<NamedArg> joined(std::vector<NamedArg> inputs, const std::vector<NamedArg> &more)
+{
+  inputs.insert(inputs.end(), more.begin(), more.end());
+  return inputs;
+}
+
+/* profile.make with its corners, whose keys count from 1. */
+inline void make_profile(RecipeDef &d, int64_t node, int64_t first, const std::vector<Arg> &points, bool closed)
+{
+  std::vector<Entry> entries;
+  for (const Arg &point : points) {
+    entries.push_back({{"at", point}, {"key", lit(int(entries.size()) + 1)}});
+  }
+  const EntryList corners = entry_list(d, first, "corner", "corners", entries);
+  d.node(node, "profile.make", joined({{"closed", lit(closed)}}, corners.before), {corners.rest});
 }
 
 struct Rule {
   const char *tag, *state;
 };
-inline Arg rule_chain(RecipeDef &d, int64_t first, const std::vector<Rule> &rules)
+inline void finish_body(RecipeDef &d, int64_t node, const Arg &body, const std::vector<Rule> &rules)
 {
-  for (size_t i = 0; i < rules.size(); i++) {
-    std::vector<NamedArg> in = {{"tag", lit(rules[i].tag)}};
-    if (i > 0) {
-      in.push_back({"before", at(first + int64_t(i) - 1, "rules")});
-    }
-    d.node(first + int64_t(i), "occupancy.rule", in, {{"state", cd::PropValue::ofString(rules[i].state)}});
+  std::vector<Entry> entries;
+  for (const Rule &r : rules) {
+    entries.push_back({{"tag", lit(r.tag)}, {"state", lit(r.state)}});
   }
-  return at(first + int64_t(rules.size()) - 1, "rules");
+  d.node(node, "body.finish", {{"body", body}}, {entry_list(d, 0, "rule", "rules", entries).rest});
 }
 
 /* ---- G2, barriers and power lines ---- */
@@ -234,8 +247,7 @@ inline Recipe g2_recipe()
   pole.node(11, "vec.make2", {{"x", from_in(2)}, {"y", lit(0.0)}});
   pole.node(12, "vec.make2", {{"x", at(10, "value")}, {"y", from_in(1)}});
   pole.node(13, "vec.make2", {{"x", lit(0.0)}, {"y", from_in(1)}});
-  const Arg outline = corner_chain(pole, 20, {lit(0.0, 0.0), at(11, "value"), at(12, "value"), at(13, "value")});
-  pole.node(30, "profile.make", {{"corners", outline}, {"closed", lit(false)}});
+  make_profile(pole, 30, 20, {lit(0.0, 0.0), at(11, "value"), at(12, "value"), at(13, "value")}, false);
   pole.node(31, "revolve", {{"profile", at(30, "profile")}, {"segments", from_in(3)}});
   pole.node(32, "proto.make", {{"body", at(31, "body")}, {"material", from_in(4)}});
   pole.node(33, "math.sub", {{"a", from_in(1)}, {"b", lit(0.3)}});
@@ -250,8 +262,7 @@ inline Recipe g2_recipe()
   arm.node(10, "math.mul", {{"a", from_in(1)}, {"b", lit(0.5)}});
   arm.node(11, "vec.make2", {{"x", at(10, "value")}, {"y", lit(-0.04)}});
   arm.node(12, "vec.make2", {{"x", at(10, "value")}, {"y", lit(0.04)}});
-  const Arg half = corner_chain(arm, 20, {lit(0.0, -0.06), at(11, "value"), at(12, "value"), lit(0.0, 0.06)});
-  arm.node(30, "profile.make", {{"corners", half}, {"closed", lit(true)}});
+  make_profile(arm, 30, 20, {lit(0.0, -0.06), at(11, "value"), at(12, "value"), lit(0.0, 0.06)}, true);
   arm.group(31, "two_levels", {{key(1), lit(0.12)}});
   arm.node(32, "extrude", {{"profile", at(30, "profile")}, {"levels", at(31, 2)}, {"cap_bottom", lit(true)}, {"cap_top", lit(true)}});
   arm.node(33, "body.mirror", {{"body", at(32, "body")}}, {{"plane", cd::PropValue::ofString("yz")}});
@@ -272,10 +283,10 @@ inline Recipe g2_recipe()
 
   RecipeDef &insulator = r.def("insulator");
   insulator.out(1, "proto", "proto");
-  const Arg sheds = corner_chain(insulator, 20,
-                                 {lit(0.0, 0.0), lit(0.03, 0.0), lit(0.03, 0.05), lit(0.07, 0.06), lit(0.03, 0.09),
-                                  lit(0.06, 0.1), lit(0.02, 0.14), lit(0.0, 0.14)});
-  insulator.node(30, "profile.make", {{"corners", sheds}, {"closed", lit(false)}});
+  make_profile(insulator, 30, 20,
+               {lit(0.0, 0.0), lit(0.03, 0.0), lit(0.03, 0.05), lit(0.07, 0.06), lit(0.03, 0.09), lit(0.06, 0.1),
+                lit(0.02, 0.14), lit(0.0, 0.14)},
+               false);
   insulator.node(31, "revolve", {{"profile", at(30, "profile")}, {"segments", lit(16)}});
   insulator.node(32, "proto.make", {{"body", at(31, "body")}, {"material", lit("porcelain")}});
   insulator.node(33, "connector.add", {{"proto", at(32, "proto")}, {"name", lit("foot")}, {"at", lit(0.0, 0.0, 0.0)}, {"turn", lit(1.0, 0.0, 0.0, 0.0)}});
@@ -359,8 +370,7 @@ inline Recipe g2_recipe()
   wall.node(15, "vec.make2", {{"x", at(10, "value")}, {"y", from_in(2)}});
   wall.node(16, "vec.make2", {{"x", lit(0.0)}, {"y", at(12, "value")}});
   wall.node(17, "vec.make2", {{"x", at(11, "value")}, {"y", from_in(2)}});
-  const Arg gable = corner_chain(wall, 20, {at(13, "value"), at(14, "value"), at(15, "value"), at(16, "value"), at(17, "value")});
-  wall.node(30, "profile.make", {{"corners", gable}, {"closed", lit(true)}});
+  make_profile(wall, 30, 20, {at(13, "value"), at(14, "value"), at(15, "value"), at(16, "value"), at(17, "value")}, true);
   wall.node(31, "sweep", {{"profile", at(30, "profile")}, {"curve", from_in(1)}}, {{"corner", cd::PropValue::ofString("mitre")}});
   wall.result(4, at(31, "body"));
 
@@ -379,8 +389,7 @@ inline Recipe g2_recipe()
   root.node(23, "switch.body", {{"choice", from_in(3)}, {"yes", at(22, 4)}});
   root.node(30, "body.merge", {{"a", at(20, 6)}, {"b", at(21, 4)}});
   root.node(31, "body.merge", {{"a", at(30, "body")}, {"b", at(23, "body")}});
-  const Arg rules = rule_chain(root, 40, {{"pole", "solid"}, {"arm", "solid"}, {"wall", "solid"}, {"outside", "empty"}});
-  root.node(50, "body.finish", {{"body", at(31, "body")}, {"rules", rules}});
+  finish_body(root, 50, at(31, "body"), {{"pole", "solid"}, {"arm", "solid"}, {"wall", "solid"}, {"outside", "empty"}});
   root.result(6, at(50, "body"));
   return r;
 }
@@ -391,16 +400,15 @@ struct Width {
   double station;
   Arg width;
 };
-inline Arg width_chain(RecipeDef &d, int64_t first, const std::vector<Width> &widths)
+/* A lane, with its widths by station. */
+inline void add_lane(RecipeDef &d, int64_t node, std::vector<NamedArg> inputs, int64_t first, const std::vector<Width> &widths)
 {
-  for (size_t i = 0; i < widths.size(); i++) {
-    std::vector<NamedArg> in = {{"station", lit(widths[i].station)}, {"width", widths[i].width}};
-    if (i > 0) {
-      in.push_back({"before", at(first + int64_t(i) - 1, "widths")});
-    }
-    d.node(first + int64_t(i), "road.width", in);
+  std::vector<Entry> entries;
+  for (const Width &w : widths) {
+    entries.push_back({{"station", lit(w.station)}, {"width", w.width}});
   }
-  return at(first + int64_t(widths.size()) - 1, "widths");
+  const EntryList list = entry_list(d, first, "width", "widths", entries, "widths_before");
+  d.node(node, "road.lane", joined(std::move(inputs), list.before), {list.rest});
 }
 
 inline Recipe g3_recipe()
@@ -414,13 +422,13 @@ inline Recipe g3_recipe()
   half.in(2, "lane_width", "float", lit(3.5));
   half.in(3, "crossfall", "float", lit(-0.025));
   half.out(4, "lanes", "lanes");
-  const Arg main = width_chain(half, 10, {{0, from_in(2)}, {400, from_in(2)}});
-  const Arg turning = width_chain(half, 20, {{120, lit(0.0)}, {160, from_in(2)}, {240, from_in(2)}, {280, lit(0.0)}});
-  const Arg shoulder = width_chain(half, 30, {{0, lit(1.5)}, {120, lit(1.0)}, {280, lit(1.0)}, {400, lit(1.5)}});
   half.node(40, "math.mul", {{"a", from_in(3)}, {"b", lit(2.0)}});
-  half.node(41, "road.lane", {{"key", lit("main")}, {"material", lit("asphalt")}, {"widths", main}, {"crossfall", from_in(3)}, {"side", from_in(1)}});
-  half.node(42, "road.lane", {{"before", at(41, "lanes")}, {"key", lit("turning")}, {"material", lit("asphalt")}, {"widths", turning}, {"crossfall", from_in(3)}, {"side", from_in(1)}});
-  half.node(43, "road.lane", {{"before", at(42, "lanes")}, {"key", lit("shoulder")}, {"material", lit("gravel")}, {"widths", shoulder}, {"crossfall", at(40, "value")}, {"side", from_in(1)}});
+  add_lane(half, 41, {{"key", lit("main")}, {"material", lit("asphalt")}, {"crossfall", from_in(3)}, {"side", from_in(1)}},
+           10, {{0, from_in(2)}, {400, from_in(2)}});
+  add_lane(half, 42, {{"before", at(41, "lanes")}, {"key", lit("turning")}, {"material", lit("asphalt")}, {"crossfall", from_in(3)}, {"side", from_in(1)}},
+           20, {{120, lit(0.0)}, {160, from_in(2)}, {240, from_in(2)}, {280, lit(0.0)}});
+  add_lane(half, 43, {{"before", at(42, "lanes")}, {"key", lit("shoulder")}, {"material", lit("gravel")}, {"crossfall", at(40, "value")}, {"side", from_in(1)}},
+           30, {{0, lit(1.5)}, {120, lit(1.0)}, {280, lit(1.0)}, {400, lit(1.5)}});
   half.result(4, at(43, "lanes"));
 
   RecipeDef &line = r.def("centre_line");
@@ -432,23 +440,16 @@ inline Recipe g3_recipe()
     double length, start_radius, end_radius; /* a radius of 0 is straight */
   };
   const Segment segments[] = {{"line", 120, 0, 0}, {"clothoid", 40, 0, 180}, {"arc", 80, 180, 180}, {"clothoid", 40, 180, 0}, {"line", 120, 0, 0}};
-  for (int i = 0; i < 5; i++) {
-    const Segment &s = segments[i];
-    std::vector<NamedArg> in = {{"extent", lit(s.length)}, {"start_radius", lit(s.start_radius)}, {"end_radius", lit(s.end_radius)}, {"key", lit(i + 1)}};
-    if (i > 0) {
-      in.push_back({"before", at(9 + i, "segments")});
-    }
-    line.node(10 + i, "alignment.segment", in, {{"kind", cd::PropValue::ofString(s.kind)}});
+  std::vector<Entry> course, profile;
+  for (const Segment &s : segments) {
+    course.push_back({{"kind", lit(s.kind)}, {"extent", lit(s.length)}, {"start_radius", lit(s.start_radius)}, {"end_radius", lit(s.end_radius)}, {"key", lit(int(course.size()) + 1)}});
   }
   const double grades[4][3] = {{0, 2.5, 0}, {130, 4, 60}, {270, 3, 80}, {400, 5.5, 0}};
-  for (int i = 0; i < 4; i++) {
-    std::vector<NamedArg> in = {{"station", lit(grades[i][0])}, {"height", lit(grades[i][1])}, {"curve", lit(grades[i][2])}};
-    if (i > 0) {
-      in.push_back({"before", at(19 + i, "grades")});
-    }
-    line.node(20 + i, "alignment.grade", in);
+  for (const double *g : grades) {
+    profile.push_back({{"station", lit(g[0])}, {"height", lit(g[1])}, {"curve", lit(g[2])}});
   }
-  line.node(30, "curve.alignment", {{"segments", at(14, "segments")}, {"grades", at(23, "grades")}, {"start", from_in(1)}, {"heading", from_in(2)}});
+  line.node(30, "curve.alignment", {{"start", from_in(1)}, {"heading", from_in(2)}},
+            {entry_list(line, 0, "segment", "segments", course).rest, entry_list(line, 0, "grade", "grades", profile).rest});
   line.result(3, at(30, "curve"));
 
   RecipeDef &root = r.def("road");
@@ -469,8 +470,7 @@ inline Recipe g3_recipe()
   root.node(33, "road.section", {{"lanes", at(32, "lanes")}});
   root.node(40, "corridor.fit", {{"alignment", at(20, 3)}, {"section", at(33, "section")}, {"terrain", at(10, "terrain")}, {"stations", at(21, "frames")}, {"cut", from_in(2)}, {"fill", from_in(3)}, {"limit", from_in(4)}});
   root.node(41, "corridor.place", {{"ground", at(11, "body")}, {"corridor", at(40, "corridor")}});
-  const Arg rules = rule_chain(root, 50, {{"ground", "solid"}, {"road", "solid"}, {"air", "empty"}});
-  root.node(60, "body.finish", {{"body", at(41, "body")}, {"rules", rules}});
+  finish_body(root, 60, at(41, "body"), {{"ground", "solid"}, {"road", "solid"}, {"air", "empty"}});
   root.result(6, at(60, "body"));
   root.result(7, at(21, "frames"));
   return r;

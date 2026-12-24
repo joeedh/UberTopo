@@ -5,7 +5,8 @@
  * can be translated, checked and written, but not run. Plans 3 to 7 write the real ones.
  *
  * One line is an op: its name, inputs, outputs and parameters, as "name:type". A ? after an input says
- * that it may be none, a ! after a parameter that it is structural. */
+ * that it may be none, a ! after a parameter that it is structural. An op that takes a list has it as a
+ * parameter, and an input for the entries that come from nodes and stand before the parameter's. */
 
 #include "ubertopo/proc/number_ops.h"
 #include "ubertopo/proc/op_table.h"
@@ -21,11 +22,10 @@ struct OpLine {
   const char *name, *inputs, *outputs, *params;
 };
 
-/* Values that only nodes make. The design's Coll is `coll`, one of its columns `column`. The five after
- * `rules` are lists that the design has as one input and that a graph has to build node by node. */
-inline constexpr const char *kOpaque[] = {"coll",  "column",  "profile", "curve",    "body",   "proto",
-                                          "place", "terrain", "section", "corridor", "rules",  "corners",
-                                          "segments", "grades", "widths", "lanes"};
+/* Values that only nodes make. The design's Coll is `coll`, one of its columns `column`. `lanes` is a list
+ * that a graph builds node by node, as each lane has a list of widths (PD-014). */
+inline constexpr const char *kOpaque[] = {"coll",  "column",  "profile", "curve",    "body", "proto",
+                                          "place", "terrain", "section", "corridor", "lanes"};
 inline constexpr const char *kConnector = "ref.connector";
 
 struct EnumLine {
@@ -35,11 +35,23 @@ struct EnumLine {
 inline const EnumLine kEnums[] = {
     {"math_op", {"add", "sub", "mul", "div"}},
     {"compare_op", {"less", "equal", "greater"}},
-    {"corner", {"mitre", "round"}},
+    {"corner_style", {"mitre", "round"}},
     {"plane", {"xy", "yz", "zx"}},
     {"mate", {"fastened", "revolute", "slider"}},
     {"occupancy", {"solid", "empty"}},
-    {"segment", {"line", "clothoid", "arc"}},
+    {"segment_kind", {"line", "clothoid", "arc"}},
+};
+
+/* A list type: its fields, and the one that is the key. */
+struct ListLine {
+  const char *name, *fields, *key;
+};
+inline const ListLine kLists[] = {
+    {"corner", "at:vec2 key:int", "key"},
+    {"rule", "tag:string state:occupancy", "tag"},
+    {"segment", "kind:segment_kind extent:float start_radius:float end_radius:float key:int", "key"},
+    {"grade", "station:float height:float curve:float", ""},
+    {"width", "station:float width:float", ""},
 };
 
 inline const OpLine kOps[] = {
@@ -59,19 +71,17 @@ inline const OpLine kOps[] = {
     {"resolve", "proto:proto name:string", "connector:ref.connector status:int", ""},
     {"switch.body", "choice:bool yes:body? no:body?", "body:body", ""},
     /* stage 1 */
-    {"profile.corner", "before:corners? at:vec2 key:int", "corners:corners", ""},
-    {"profile.make", "corners:corners closed:bool", "profile:profile", ""},
+    {"profile.make", "before:corner? closed:bool", "profile:profile", "corners:corner"},
     {"profile.from_curve", "curve:curve", "profile:profile", ""},
     {"extrude", "profile:profile levels:coll cap_bottom:bool cap_top:bool", "body:body", ""},
     {"body.tag", "body:body name:string value:float", "body:body", ""},
     {"body.merge", "a:body b:body", "body:body", ""},
-    {"occupancy.rule", "before:rules? tag:string", "rules:rules", "state:occupancy"},
-    {"body.finish", "body:body rules:rules?", "body:body", ""},
+    {"body.finish", "body:body before:rule?", "body:body", "rules:rule"},
     /* stage 2 */
     {"doc.path", "", "points:coll", "block:path"},
     {"curve.polyline", "points:coll closed:bool", "curve:curve", ""},
     {"curve.stations", "curve:curve spacing:float anchor:float corners:bool marks:coll?", "frames:coll", ""},
-    {"sweep", "profile:profile curve:curve", "body:body", "corner:corner!"},
+    {"sweep", "profile:profile curve:curve", "body:body", "corner:corner_style!"},
     {"revolve", "profile:profile segments:int", "body:body", ""},
     {"body.mirror", "body:body", "body:body", "plane:plane!"},
     {"proto.make", "body:body material:string", "proto:proto", ""},
@@ -85,12 +95,10 @@ inline const OpLine kOps[] = {
     /* stage 3 */
     {"terrain.grid", "origin:vec3 spacing:float columns:int", "terrain:terrain", "samples:samples"},
     {"terrain.body", "terrain:terrain block:int", "body:body", ""},
-    {"alignment.segment", "before:segments? extent:float start_radius:float end_radius:float key:int",
-     "segments:segments", "kind:segment!"},
-    {"alignment.grade", "before:grades? station:float height:float curve:float", "grades:grades", ""},
-    {"curve.alignment", "segments:segments grades:grades start:vec2 heading:float", "curve:curve", ""},
-    {"road.width", "before:widths? station:float width:float", "widths:widths", ""},
-    {"road.lane", "before:lanes? key:string material:string widths:widths crossfall:float side:int", "lanes:lanes", ""},
+    {"curve.alignment", "segments_before:segment? grades_before:grade? start:vec2 heading:float", "curve:curve",
+     "segments:segment grades:grade"},
+    {"road.lane", "before:lanes? key:string material:string widths_before:width? crossfall:float side:int",
+     "lanes:lanes", "widths:width"},
     {"lanes.merge", "a:lanes b:lanes", "lanes:lanes", ""},
     {"road.section", "lanes:lanes", "section:section", ""},
     {"corridor.fit", "alignment:curve section:section terrain:terrain stations:coll cut:float fill:float limit:float?",
@@ -154,12 +162,21 @@ inline proc::OpTable make_table()
     }
     check(t.add_type(def, why));
   }
+  proc::string name;
+  proc::TypeId type;
+  char mark;
+  for (const ListLine &line : kLists) {
+    proc::ListDef def;
+    def.name = line.name;
+    def.key = line.key;
+    for (std::string_view l = line.fields; next_socket(l, t, name, type, mark);) {
+      def.fields.append(proc::FieldDef{name, type, proc::Value()});
+    }
+    check(t.add_list(def, why));
+  }
   for (const OpLine &line : kOps) {
     proc::OpDef op;
     op.name = line.name;
-    proc::string name;
-    proc::TypeId type;
-    char mark;
     for (std::string_view l = line.inputs; next_socket(l, t, name, type, mark);) {
       op.inputs.append(proc::InputDef{name, type, mark == '?', proc::Value()});
     }
