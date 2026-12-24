@@ -1,13 +1,12 @@
 /* Placements in the evaluator (docs/plans/2026-12-24-placement-record/record.md): the check of the agreed columns,
- * place.set, place.at, place.connectors and place.move, refs that follow, ids and draw keys.
+ * place.set, place.at, place.connectors and place.move, refs that follow, ids and draw keys. The other ops are in
+ * test_proc_mate.cc and test_proc_turn.cc, and the reader for hosts is in test_proc_assembly.cc.
  *
  *   test_proc_placements            the tests
  *   test_proc_placements --measure  times with 100,000 rows */
 
-#include "support/proc_placements.h"
+#include "support/proc_op_times.h"
 
-#include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -517,19 +516,10 @@ void test_second_frame()
   }
 }
 
-/** Where a point of a row's prototype is, in @p out. */
-void point_of(const Placements &items, int row, int point, double out[3])
-{
-  constexpr double kPoints[][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.5, -2, 4}};
-  items.matrix(row).point(kPoints[point], out);
-}
-
 /** tests.md, P3: an assembly of three levels is mirrored as a whole. */
 void test_mirror_assembly()
 {
-  const std::vector<Station> skew = {{1, {1, 2, 3}, {3, 1, 0.5}, {0.1, -0.2, 1}},
-                                     {2, {-40, 7, 0.1}, {-1, 2, 0.1}, {0.3, 0.3, -1}, true}};
-  for (const auto *stations : {&kLine, &skew}) {
+  for (const auto *stations : {&kLine, &kSkew}) {
     const double most = stations == &kLine ? 0 : 1e-12;
     DefMaker d = root_def();
     const Assembly a = add_assembly(d, add_stations(d, *stations));
@@ -556,7 +546,7 @@ void test_mirror_assembly()
       UT_CHECK(before.size() == image.size() && before.size() > 0);
       for (int row = 0; row < before.size(); row++) {
         UT_CHECK(before.is_mirrored(row) != image.is_mirrored(row));
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < kPoints; i++) {
           double from[3], to[3], beside[3];
           point_of(before, row, i, from);
           point_of(image, row, i, to);
@@ -568,7 +558,7 @@ void test_mirror_assembly()
     const Placements one = b.placements(9), other = b.placements(10);
     for (int row = 0; row < one.size(); row++) {
       UT_CHECK(one.is_mirrored(row) == other.is_mirrored(row));
-      for (int i = 0; i < 5; i++) {
+      for (int i = 0; i < kPoints; i++) {
         double p[3], q[3];
         point_of(one, row, i, p);
         point_of(other, row, i, q);
@@ -801,7 +791,8 @@ void test_table()
   string why;
   UT_CHECK(!add_placement_ops(t, why));
   UT_CHECK(is_text(why.c_str(), "placements need the types coll, frame and proto in the table first"));
-  for (const char *name : {"place.set", "place.at", "place.connectors", "place.move"}) {
+  for (const char *name :
+       {"place.set", "place.at", "place.connectors", "place.mate", "place.move", "place.offset", "place.turn"}) {
     UT_CHECK(table().op(table().find_op(name))->tier == OpTier::Exact);
   }
   const Value &mirror = table().op(table().find_op("place.at"))->inputs[2].default_value;
@@ -810,34 +801,13 @@ void test_table()
 
 /* ---- Times ---- */
 
-OpFn timed_fn = nullptr;
-double timed_ms = 0;
-void timed(OpCall &call)
-{
-  const auto start = std::chrono::steady_clock::now();
-  timed_fn(call);
-  timed_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-}
-
 /** The op alone, and a run in which only it runs and the cache has the rest. */
 void print_time(const char *name, const char *what, std::map<std::string, From> given)
 {
-  constexpr int kRows = 100'000, kRuns = 15;
-  OpTable t = placement_table();
-  OpDef op = *t.op(t.find_op(name));
-  timed_fn = op.fn;
-  op.name = "timed";
-  op.inputs.append(InputDef{"again", kInt, false, Value()}); /* another number makes it run again */
-  const int again = int(op.inputs.size()) - 1;
-  op.fn = timed;
-  string why;
-  UT_CHECK(t.add_op(std::move(op), why) >= 0);
-
-  DefMaker d(t, "d1");
-  std::string items = d.add("x.next", {{"items", d.add("series", {{"count", whole(kRows)}})}});
-  const std::string x = get_column(d, items, "number");
-  const std::string at = d.add("column.vec3", {{"x", x}, {"y", x}, {"z", x}});
-  items = set_column(d, items, "frame", d.add("column.frame", {{"at", at}}));
+  constexpr int kRows = 100'000;
+  OpTimer timer(name);
+  DefMaker d(timer.table(), "d1");
+  const std::string items = add_many_frames(d, kRows);
   const std::string part = add_part(d, 1, kArmConnectors), by = d.add("frame.make", {{"at", vector_value(1, 2, 3)}});
   const bool places = !strcmp(name, "place.at");
   given.emplace(places ? "frames" : "items", places ? items : add_instances(d, items, part));
@@ -849,23 +819,7 @@ void print_time(const char *name, const char *what, std::map<std::string, From> 
   }
   const std::string made = d.add("timed", given);
   d.out("coll", made);
-  PlaceBench b;
-  b.table = &t;
-  use_defs(b, {&d});
-  std::vector<double> alone, all;
-  for (int i = 0; i <= kRuns; i++) {
-    b.set("d1", std::stoi(made), whole(i), ValueSlot::Kind::Input, again);
-    const auto start = std::chrono::steady_clock::now();
-    b.run_ok();
-    if (i > 0) { /* the first one makes the inputs too */
-      all.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
-      alone.push_back(timed_ms);
-      UT_CHECK(b.r.stats.op_runs == 1);
-    }
-  }
-  std::sort(alone.begin(), alone.end());
-  std::sort(all.begin(), all.end());
-  printf("  %-17s %-20s %8.2f ms in the op, %8.2f ms the run\n", name, what, alone[kRuns / 2], all[kRuns / 2]);
+  timer.print(d, made, what);
 }
 
 void print_times()

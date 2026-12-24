@@ -1,6 +1,6 @@
 # Procedural plan 4, the placement record: outcome
 
-What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: where it differs from the plan, what was measured, and what is open. **In progress:** stages 1 to 3 and the first half of stage 4 are done.
+What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: where it differs from the plan, what was measured, and what is open. **In progress:** stages 1 to 4 are done.
 
 ## Stage 1: frames
 
@@ -25,7 +25,7 @@ What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: wher
 ## Stage 4, first half
 
 - **Built:** `nodes/placement.*` with the check of the agreed columns, and `place.set`, `place.at`, `place.connectors` and `place.move`. `add_placement_ops` adds them, apart from `add_collection_ops` like the ops on frames.
-- **Not built yet:** `place.mate`, `place.offset`, `place.turn` and the reader for hosts, with their tests. `read_placements` also works without an op's call, so the reader can use it.
+- **Left for the second half:** `place.mate`, `place.offset`, `place.turn` and the reader for hosts, with their tests. `read_placements` also works without an op's call, so the reader can use it.
 - **Tests:** `test_proc_placements.cc`. It covers P4, and P3 for an assembly that was placed and not attached.
 
 **What the plan left open**
@@ -46,6 +46,34 @@ What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: wher
 | `attr.join` of plan 3, on the same day | 0.4 ms | 262 ms |
 
 - The plan expected up to 250 ms. `place.connectors` takes longer. The runner takes most of the time in every row, and plan 3 found that it [sorts ids](2026-12-23-evaluator-core-outcome/stage-8-proof.md#where-a-run-with-100000-rows-spends-its-time).
+
+## Stage 4, second half
+
+- **Built:** `place.mate` in `nodes/place_mate.cc`; `place.offset` and `place.turn` in `nodes/place_move.cc`, to which `place.move` went too; the reader for hosts, `read_assembly`, in `nodes/assembly.*`.
+- **Tests:** `test_proc_mate.cc` (also P3 for an attached assembly), `test_proc_turn.cc` and `test_proc_assembly.cc`. 24 deliberate faults were tried by hand: a mirror flag ignored or applied twice, no inverse, an offset to the wrong side, rows matched by place, tolerances of zero or far too large, and others. At least one test failed for each.
+- **The 1,000 moves of the reader's test** use the same formulas as `place.move` directly, and not 1,000 nodes.
+
+**What the plan left open**
+- **`place.mate`:** the enum is an unlinkable parameter called `type`. A parent that is among the items is refused also if `parents` doesn't have it. The error for a missing connector of the parent names both rows.
+- **`offsets`, `by`, `heights` and `each`** may have values for rows that `items` doesn't have, like the column of `attr.set`. An int isn't taken for a float.
+- **`place.offset` with neither input** gives back the same object. A second column of frames is an error even then.
+- **The reader has five reasons:** a parent that is in no table, a missing connector and connectors that are apart for attached parts, and the last two again for placed parts. A row gets one reason only.
+- **The reader's list** has a parent only for attached parts. It points into the tables, so the tables have to live as long as it does.
+- **One id in two rows** is an error of the whole call, and the list is then empty. The same goes for a table that no op would take.
+
+**Times with 100,000 rows** (medians, measured as in the first half)
+
+| What | In the op | The whole run |
+|---|---|---|
+| `place.mate`, one offset | 82 ms | 480 ms |
+| `place.mate`, `offsets` | 79 to 82 ms | 520 ms |
+| `place.turn` with `by` | 20 ms | 220 ms |
+| `place.turn` with `each` | 21 ms | 260 ms |
+| `place.offset` | 11 to 12 ms | 250 ms |
+| `read_assembly`, 50,000 poles and 50,000 placed parts | 32 to 38 ms | – |
+| The same with attached parts, with none or all of them reported | 44 to 46 ms | – |
+
+- `place.mate` takes about twice the 250 ms that the plan expected. Most of it is spent outside the op.
 
 ## Open
 

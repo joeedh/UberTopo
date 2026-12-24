@@ -1,12 +1,14 @@
 #pragma once
 
-/* For the tests of placements: a table with their ops, stations and parts with connectors for a graph, and an assembly
- * of three levels: poles, arms and insulators. */
+/* For the tests of placements: a table with their ops, stations and parts with connectors for a graph, an assembly of
+ * three levels (poles, arms and insulators), and functions that read a result. */
 
 #include "proc_graph_maker.h"
 #include "proc_prototypes.h"
 
-#include "ubertopo/proc/nodes/placement.h"
+#include "ubertopo/proc/nodes/assembly.h"
+
+#include <cmath>
 
 namespace ubertopo::test {
 
@@ -183,6 +185,38 @@ inline Assembly add_assembly(DefMaker &d, const std::string &stations)
   return a;
 }
 
+/** @p items attached by their connector @p own, each to the connector of @p parents that its columns name. */
+inline std::string add_mate(DefMaker &d, const std::string &items, const std::string &parents, const char *own,
+                            std::map<std::string, From> more = {})
+{
+  more.emplace("items", items);
+  more.emplace("parents", parents);
+  more.emplace("connector", text_value(own));
+  more.emplace("type", "fastened");
+  return d.add("place.mate", more);
+}
+
+/** The same assembly with the arms attached to the poles and the insulators to the arms. The connectors are those of
+ * @p pole, @p arm and @p insulator, with the names of the three lists above. */
+inline Assembly add_mated_assembly(DefMaker &d, const std::string &stations,
+                                   const std::vector<ConnectorEntry> &pole = kPoleConnectors,
+                                   const std::vector<ConnectorEntry> &arm = kArmConnectors,
+                                   const std::vector<ConnectorEntry> &insulator = kInsulatorConnectors)
+{
+  Assembly a;
+  a.poles = add_instances(d, stations, add_part(d, 1, pole));
+  a.seats = add_connectors(d, a.poles, "seat");
+  a.arms = add_mate(d, add_instances(d, a.seats, add_part(d, 2, arm)), a.poles, "base");
+  a.ends = add_filter(d, add_connectors(d, a.arms), kConnectorKindColumn, "insulator");
+  a.insulators = add_mate(d, add_instances(d, a.ends, add_part(d, 3, insulator)), a.arms, "foot");
+  return a;
+}
+/** Every row moved by @p by, and mirrored first if @p mirrored. */
+inline std::string add_move(DefMaker &d, const std::string &items, const std::string &by, bool mirrored = false)
+{
+  return d.add("place.move", {{"items", items}, {"by", by}, {"mirrored", flag_value(mirrored)}});
+}
+
 /** A row for each connector `wire` that has a next one: `frame` is one end of the wire and `to_frame` the other. */
 inline std::string add_wires(DefMaker &d, const std::string &insulators)
 {
@@ -245,6 +279,67 @@ inline std::string frames_text(const Placements &items)
   std::string out;
   for (int row = 0; row < items.size(); row++) {
     out += (row > 0 ? "\n" : "") + frame_text(items.frame(row)) + (items.is_mirrored(row) ? " mirrored" : "");
+  }
+  return out;
+}
+
+/** Where the point @p number of a row's prototype is, in @p out. There are kPoints of them. */
+inline constexpr int kPoints = 5;
+inline void point_of(const Placements &items, int row, int number, double out[3])
+{
+  constexpr double kPlaces[kPoints][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.5, -2, 4}};
+  items.matrix(row).point(kPlaces[number], out);
+}
+inline bool is_near(const double a[3], const double b[3], double most)
+{
+  return std::fabs(a[0] - b[0]) <= most && std::fabs(a[1] - b[1]) <= most && std::fabs(a[2] - b[2]) <= most;
+}
+/** Whether the points of all rows are at the same places, and the same rows are mirrored. */
+inline bool same_places(const Placements &a, const Placements &b, double most)
+{
+  bool same = a.size() == b.size();
+  for (int row = 0; same && row < a.size(); row++) {
+    same = a.is_mirrored(row) == b.is_mirrored(row);
+    for (int i = 0; same && i < kPoints; i++) {
+      double p[3], q[3];
+      point_of(a, row, i, p);
+      point_of(b, row, i, q);
+      same = is_near(p, q, most);
+    }
+  }
+  return same;
+}
+
+/** Stations that aren't turned along the axes. The second is mirrored. */
+inline const std::vector<Station> kSkew = {{1, {1, 2, 3}, {3, 1, 0.5}, {0.1, -0.2, 1}},
+                                           {2, {-40, 7, 0.1}, {-1, 2, 0.1}, {0.3, 0.3, -1}, true}};
+
+/** The tables with the names `t0`, `t1` …, as read_assembly() takes them. */
+inline std::vector<AssemblyTable> tables_of(const std::vector<const Collection *> &items)
+{
+  constexpr const char *kNames[] = {"t0", "t1", "t2", "t3"};
+  std::vector<AssemblyTable> out;
+  for (const Collection *c : items) {
+    out.push_back({kNames[out.size()], c});
+  }
+  return out;
+}
+/** What read_assembly() reports, a line for each: the table, the fault and the rows, `1 apart: 0 1 3`. */
+inline std::string reports_text(const std::vector<const Collection *> &items)
+{
+  constexpr const char *kFaults[] = {"no parent", "no connector", "apart", "placed, no connector", "placed, apart"};
+  static_assert(std::size(kFaults) == kAssemblyFaults);
+  AssemblyList list;
+  string why;
+  if (!read_assembly(tables_of(items), list, why)) {
+    return std::string("error: ") + why.c_str();
+  }
+  std::string out;
+  for (const AssemblyReport &r : list.reports) {
+    out += (out.empty() ? "" : "\n") + std::to_string(r.table) + " " + kFaults[int(r.fault)] + ":";
+    for (const int row : r.rows) {
+      out += " " + std::to_string(row);
+    }
   }
   return out;
 }

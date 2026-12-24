@@ -1,0 +1,89 @@
+#pragma once
+
+/* The reader for hosts: what a program needs that shows the placements of a graph
+ * (docs/plans/2026-12-24-placement-record/record.md, "The reader for hosts"). It takes all tables that are shown
+ * together, such as poles, arms and insulators. It is called after a run, so nothing that it finds stops one.
+ *
+ * An op that moves instances sees only its own table. Here parts are found that were left behind. */
+
+#include "ubertopo/proc/nodes/placement.h"
+
+#include <span>
+
+namespace ubertopo::proc {
+
+struct AssemblyTable {
+  /** What the messages call it. */
+  std::string_view name;
+  /** Not null. */
+  const Collection *items = nullptr;
+};
+
+/** A row of one of the tables. */
+struct AssemblyInstance {
+  PersistentId id;
+  /** The table has it. */
+  const Prototype *prototype = nullptr;
+  /** Where it stands, never relative to its parent. */
+  Frame frame;
+  /** Left and right are swapped before the frame applies. */
+  bool mirrored = false;
+  int table = 0, row = 0;
+  /** The instance that it is attached to, or the null id. A part that was only placed has none. */
+  PersistentId parent;
+  /** Where the parent is in AssemblyList::instances, or -1 if it isn't there. */
+  int parent_at = -1;
+
+  /** Where the points of the prototype go. If the instance is mirrored, the determinant is negative, and its triangles
+   * have to be wound the other way. */
+  FrameMatrix matrix() const
+  {
+    return placement_matrix(frame, mirrored);
+  }
+};
+
+/** Why a part may be in the wrong place. The first three are about attached parts, and a host should show them as
+ * warnings. The others are about parts that were only placed. They can be meant, so they are hints. */
+enum class AssemblyFault : uint8_t {
+  /** Its parent isn't in any of the tables. */
+  ParentMissing,
+  /** Its prototype or that of its parent doesn't have the connector. */
+  ConnectorMissing,
+  /** The two connectors don't meet. */
+  ConnectorsApart,
+  /** The prototype of the instance on which it was placed doesn't have the connector. */
+  PlacedConnectorMissing,
+  /** It doesn't stand on the connector on which it was placed. */
+  PlacedApart,
+};
+inline constexpr int kAssemblyFaults = 5;
+
+/** All rows of one table with one fault. */
+struct AssemblyReport {
+  AssemblyFault fault;
+  int table = 0;
+  /** At least one, from the first to the last. */
+  Vector<int, 1> rows;
+  /** For a person. It has the number of rows and names the first one. */
+  string text;
+};
+
+/** The prototypes belong to the tables, which have to stay as long as this. */
+struct AssemblyList {
+  /** By table, then by row. */
+  Vector<AssemblyInstance, 1> instances;
+  /** By table, then by fault. At most one for each table and fault. */
+  Vector<AssemblyReport, 1> reports;
+};
+
+/** How far apart the origins of two connectors that meet may be in each coordinate, in metres, and how much their
+ * directions may differ in each component. Rounding in place.move stays far below both. */
+inline constexpr double kMostApart = 0x1p-14;
+inline constexpr double kMostTurned = 0x1p-20;
+
+/** Lists the instances of all @p tables, and reports parts that no longer stand on their connectors. A part that is
+ * reported is in the list too. The result is false, with a reason and an empty list, if a table isn't one of instances,
+ * or if one id is there twice. */
+bool read_assembly(std::span<const AssemblyTable> tables, AssemblyList &out, string &why);
+
+} // namespace ubertopo::proc

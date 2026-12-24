@@ -1,5 +1,5 @@
-/* The check of the agreed columns, and the ops place.*. All ops are exact: they copy, hash, and calculate frames with
- * the functions of frame.h. */
+/* The check of the agreed columns, what the ops place.* share, and place.set, place.at and place.connectors. All ops
+ * are exact: they copy, hash, and calculate frames with the functions of frame.h. */
 
 #include "ubertopo/proc/nodes/placement.h"
 
@@ -140,10 +140,10 @@ Placements read_placements(OpCall &call, int input, PlacementRows rows)
   return out;
 }
 
-FrameMatrix Placements::matrix(int row) const
+FrameMatrix placement_matrix(const Frame &f, bool mirrored)
 {
-  FrameMatrix out = matrix_of(frame(row));
-  if (is_mirrored(row)) {
+  FrameMatrix out = matrix_of(f);
+  if (mirrored) {
     for (auto &line : out.m) {
       line[1] = 0 - line[1]; /* no -0 */
     }
@@ -151,9 +151,9 @@ FrameMatrix Placements::matrix(int row) const
   return out;
 }
 
-Frame Placements::connector_frame(int row, const Connector &c) const
+Frame Placements::frame_on(int row, const Frame &own) const
 {
-  return compose(frame(row), is_mirrored(row) ? mirror_image(c.frame) : c.frame);
+  return compose(frame(row), is_mirrored(row) ? mirror_image(own) : own);
 }
 
 /* ---- What the ops share ---- */
@@ -184,28 +184,41 @@ bool only_one_frame(OpCall &call, int input)
   return true;
 }
 
+void append_no_connector(string &out, const Prototype &prototype, std::string_view name)
+{
+  constexpr int kMostNames = 20;
+  const int count = int(prototype.connectors().size());
+  append(out, "no connector ");
+  append_excerpt(out, name);
+  append(out, count == 0 ? ", as it has none" : "; it has ");
+  for (int i = 0; i < std::min(count, kMostNames); i++) {
+    append(out, i == 0 ? "" : ", ");
+    append_excerpt(out, view(prototype.connectors()[i].name));
+  }
+  if (count > kMostNames) {
+    append(out, " and ");
+    append_int(out, count - kMostNames);
+    append(out, " more");
+  }
+}
+
 const Connector *needs_connector(OpCall &call, const Placements &items, int row, std::string_view name, int input)
 {
   const Prototype &prototype = items.prototype(row);
   if (const Connector *found = prototype.find(name)) {
     return found;
   }
-  constexpr int kMostNames = 20;
-  const int count = int(prototype.connectors().size());
-  string what("its prototype has no connector ");
-  append_excerpt(what, name);
-  append(what, count == 0 ? ", as it has none" : "; it has ");
-  for (int i = 0; i < std::min(count, kMostNames); i++) {
-    append(what, i == 0 ? "" : ", ");
-    append_excerpt(what, view(prototype.connectors()[i].name));
-  }
-  if (count > kMostNames) {
-    append(what, " and ");
-    append_int(what, count - kMostNames);
-    append(what, " more");
-  }
+  string what("its prototype has ");
+  append_no_connector(what, prototype, name);
   fail_placement(call, items, row, view(what), input);
   return nullptr;
+}
+
+Frame with_gap(const Connector &c, double gap)
+{
+  Frame along;
+  along.at[2] = gap;
+  return compose(c.frame, along);
 }
 
 bool add_new_frame(OpCall &call, CellsBuilder &frames, const Placements &items, int row, const Frame &f, int input)
@@ -432,32 +445,20 @@ static void place_connectors(OpCall &call)
   call.give(0, make_object(std::move(out)));
 }
 
-static void place_move(OpCall &call)
-{
-  constexpr int kItems = 0, kBy = 1, kMirrored = 2;
-  const Placements in = read_placements(call, kItems, PlacementRows::FramesOnly);
-  if (!in || !only_one_frame(call, kItems)) {
-    return;
-  }
-  const Frame &by = call.object<FrameValue>(kBy).frame;
-  const bool mirror = call.input(kMirrored).value().b;
-  CellsBuilder frames(CellType::Frame, in.size()), mirrored(CellType::Bool, in.size());
-  for (int row = 0; row < in.size(); row++) {
-    const Frame old = in.frame(row);
-    if (!add_new_frame(call, frames, in, row, compose(by, mirror ? mirror_image(old) : old), kItems)) {
-      return;
-    }
-    mirrored.add_bool(in.is_mirrored(row) != mirror);
-  }
-  string why;
-  Collection out = *in.items;
-  out.set(kFrameColumn, frames.finish(why));
-  /* also if nothing is mirrored, so that the names of the columns don't depend on the flag */
-  out.set(kMirroredColumn, mirrored.finish(why));
-  call.give(0, make_object(std::move(out)));
-}
-
 /* ---- The table ---- */
+
+bool add_place_op(OpTable &table, const char *name, Vector<InputDef> inputs, OpFn fn, string &why,
+                  Vector<ParamDef> params)
+{
+  OpDef op;
+  op.name = name;
+  op.inputs = std::move(inputs);
+  op.outputs.append(OutputDef{"items", table.find_type(kCollType)});
+  op.params = std::move(params);
+  op.fn = fn;
+  op.tier = OpTier::Exact;
+  return table.add_op(std::move(op), why) >= 0;
+}
 
 bool add_placement_ops(OpTable &table, string &why)
 {
@@ -473,20 +474,14 @@ bool add_placement_ops(OpTable &table, string &why)
   const auto in = [](const char *name, TypeId type, bool optional = false) {
     return InputDef{name, type, optional, Value()};
   };
-  const auto add = [&](const char *name, Vector<InputDef> inputs, OpFn fn) {
-    OpDef op;
-    op.name = name;
-    op.inputs = std::move(inputs);
-    op.outputs.append(OutputDef{"items", coll});
-    op.fn = fn;
-    op.tier = OpTier::Exact;
-    return table.add_op(std::move(op), why) >= 0;
-  };
-  return add("place.set", {in("prototype", proto), in("frame", frame), in("mirrored", kBool), in("key", kInt)},
-             place_set) &&
-         add("place.at", {in("frames", coll), in("prototype", proto, true), {"mirror", kBool, false, yes}}, place_at) &&
-         add("place.connectors", {in("items", coll), in("name", kString)}, place_connectors) &&
-         add("place.move", {in("items", coll), in("by", frame), in("mirrored", kBool)}, place_move);
+  return add_place_op(table, "place.set",
+                      {in("prototype", proto), in("frame", frame), in("mirrored", kBool), in("key", kInt)}, place_set,
+                      why) &&
+         add_place_op(table, "place.at",
+                      {in("frames", coll), in("prototype", proto, true), {"mirror", kBool, false, yes}},
+                      place_at, why) &&
+         add_place_op(table, "place.connectors", {in("items", coll), in("name", kString)}, place_connectors, why) &&
+         add_place_mate(table, why) && add_place_moves(table, why);
 }
 
 } // namespace ubertopo::proc
