@@ -25,6 +25,8 @@ enum class TypeKind : uint8_t {
   Snapshot,
   /** Records of literals (proc/list.h). A value parameter, or a value on links; no literal. */
   List,
+  /** Rows and columns of numbers without ids (proc/grid.h). Only a value parameter can be one. */
+  Grid,
   /** What ties a feedback.read to its feedback.write. */
   Pair,
 };
@@ -39,6 +41,19 @@ struct SnapshotRow {
   double v[4] = {0, 0, 0, 0};
 };
 
+/** Which grid a value is: the hash of the samples, and their size. */
+struct GridName {
+  Hash128 hash;
+  int64_t rows = 0;
+  int64_t columns = 0;
+
+  /** The grid without samples. Its hash may be left out here. */
+  bool empty() const
+  {
+    return rows == 0 && columns == 0;
+  }
+};
+
 /** A value of one of the types in an OpTable. Which member holds it follows from the type's
  * kind. A Value without a type is `none`. */
 struct Value {
@@ -51,7 +66,10 @@ struct Value {
   string s;
   /** Snapshot. */
   Vector<SnapshotRow, 1> rows;
-  /** List: a List (proc/list.h), which the value shares with its copies. Null is the empty list. */
+  /** Grid. An op doesn't rely on it: OpCall::grid() has the size of the samples that are there. */
+  GridName grid;
+  /** List: a List (proc/list.h), which the value shares with its copies. Null is the empty list.
+   * Grid: a Grid (proc/grid.h), or null if there is only its name. */
   ObjectPtr object;
 
   bool is_none() const
@@ -82,7 +100,7 @@ enum class ValueFault : uint8_t {
   Ok,
   WrongType,
   NotFinite,
-  /** A list with too many entries. */
+  /** A list with too many entries, or a grid with too many samples. */
   TooLarge,
 };
 

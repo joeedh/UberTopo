@@ -40,6 +40,7 @@ bool append_literal(string &out, const OpTable &table, const Value &v)
   case TypeKind::Ref:
   case TypeKind::Snapshot:
   case TypeKind::List:
+  case TypeKind::Grid:
   case TypeKind::Pair:
     break;
   }

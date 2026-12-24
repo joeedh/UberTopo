@@ -22,7 +22,8 @@ struct ValueSlot {
 void value_slots(const Program &program, const OpTable &table, int def, Vector<ValueSlot> &out);
 
 struct RunValues {
-  /** By definition: a value for each of its slots. Empty for one the root doesn't reach. */
+  /** By definition: a value for each of its slots. Empty for one the root doesn't reach. A large grid that
+   * was read from a text has no samples (proc/data_source.h). */
   Vector<Vector<Value, 1>> defs;
   /** One for each input of the root. `none` where the input accepts it. */
   Vector<Value> inputs;

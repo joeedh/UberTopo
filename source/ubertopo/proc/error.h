@@ -56,6 +56,8 @@ enum class ErrorCode : uint8_t {
   OpFailed,
   /** Ids that break the rule of proc/ids.h, such as two elements with one id. */
   Ids,
+  /** A grid that an op needs and that RunOptions::data didn't give: none, or another one. */
+  Data,
 };
 
 struct Error {

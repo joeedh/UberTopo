@@ -153,6 +153,7 @@ bool read_literal(LineReader &r, const OpTable &table, TypeId type, size_t first
   case TypeKind::Ref:
   case TypeKind::Snapshot:
   case TypeKind::List:
+  case TypeKind::Grid:
   case TypeKind::Pair: /* no literals */
     return wrong();
   }

@@ -81,8 +81,8 @@ public:
   /** The add functions return the new index, or -1 and say why in @p why. */
   TypeId add_type(TypeDef type, string &why);
   /** Refused: a `Ref` parameter, a parameter of a type without literals (a value parameter may
-   * be a snapshot or a list), a snapshot or pair socket, a default for a list input, a name that is
-   * taken or isn't an identifier. */
+   * be a snapshot, a list or a grid), a snapshot, grid or pair socket, a default for a list input, a
+   * default for a snapshot or grid parameter, a name that is taken or isn't an identifier. */
   int add_op(OpDef op, string &why);
   /** Adds a list type, and the op `NAME.add` that adds an entry to a list: the optional input
    * `before` of the type, an input for each field, and the output `items`. An enum field is a value
@@ -91,7 +91,7 @@ public:
   TypeId add_list(ListDef def, string &why);
   /** Adds `feedback.read.<type>` (input `initial`; outputs `value`, `pair`) and
    * `feedback.write.<type>` (inputs `pair`, `value`). Returns the index of the read; the write
-   * is the one after it. Refused for a list, which a state can't hold. */
+   * is the one after it. Refused for a list or a grid, which a state can't hold. */
   int add_feedback(TypeId type, string &why);
 
   const TypeDef *type(TypeId id) const
@@ -131,7 +131,8 @@ private:
 };
 
 /** Whether @p v is a value of @p type that a text can hold: the enum item exists, every number is
- * finite, a list isn't too long. `none` isn't. Equal keys in a list are for check_values(). */
+ * finite, a list isn't too long, a grid has a correct size and the samples that its hash and size name
+ * (or none, if it is a large one). `none` isn't. Equal keys in a list are for check_values(). */
 ValueFault check_value(const OpTable &table, const Value &v, TypeId type);
 
 } // namespace ubertopo::proc

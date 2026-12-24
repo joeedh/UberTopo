@@ -36,7 +36,8 @@ struct IdBook {
 class Datum {
 public:
   Datum() = default;
-  /** @p v is a literal, a snapshot or a list, or `none`. A list isn't copied. */
+  /** @p v is a literal, a snapshot, a list or a grid, or `none`. Lists and grids aren't copied, and a
+   * grid isn't read: the value has its hash. */
   Datum(const OpTable &table, const Value &v);
   /** @p with_levels is false only in tests (RuleSwitches). */
   Datum(const OpTable &table, TypeId type, ObjectPtr object, IdBook book, bool has_ids, bool with_levels = true);
