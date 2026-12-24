@@ -6,7 +6,9 @@
 
 Status: **draft**, 2026-12-20. The owner accepted the recommendations of §8 (PD-003 to PD-008 in
 [procedural-decisions.md](../procedural-decisions.md)). The nodes of stage 0 are built (2026-12-23, [plan
-3](../plans/2026-12-23-evaluator-core-outcome.md)). The other node lists and the rest are still proposals. This is
+3](../plans/2026-12-23-evaluator-core-outcome.md)), and so are frames, prototypes and placements (2026-12-24, [plan
+4](../plans/2026-12-24-placement-record-outcome.md), described in [procedural-placements.md](procedural-placements.md)). The other node lists and
+the rest are still proposals. This is
 not an implementation plan.
 
 | Sections | File |
@@ -64,7 +66,9 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **Why it is in the set:** R13 (wires) and R1 (sheets and wires beside solids). Wires endanger drones, and
   noise walls add diffracting edges. Poles are also places to mount sensors.
 - **Depends on:** stages 0 to 2. Ground height is an optional column, so it works on flat ground before G3
-  exists.
+  exists. The column has a value for each station, so it is made from the line's own stations.
+- **State:** its placement ops are built. The curves, sweeps and wires aren't. The tests have its whole graph as text (`g2.graph.txt` in
+  `source/ubertopo/tests/data/proc/`), with guessed signatures for what is missing.
 - **Proves:** instancing, the placement record, connectors, and sweep. It is the smallest generator that does.
 
 ### G3. Terrain tile with a road
@@ -146,13 +150,14 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
   path.
 - **Proven by the spike, with a change:** ids are relative inside a group and completed at its border, but only
   those made in that group. Others keep theirs ([procedural-core §3.4](procedural-core.md)).
-- Every value with ids carries the pairs (group node, inner id), not only a `Ref`. A placement can use the same
-  pair: (instance id, id inside the prototype).
+- Every value with ids carries the pairs (group node, inner id), not only a `Ref`.
+- **Built for instances:** an element of an instance is named by the instance's id and the id inside the prototype. The ids inside a
+  prototype stay as they are in every group ([procedural-placements.md](procedural-placements.md#ids-inside-a-prototype-are-sealed)).
 
 ### 6.6 Other risks
 - **The evaluator can't know geometry types.** `proc/` may link only litestl and `ident/`, so geometry
-  operators and value types register from their own target. The spike does this, and it works. Collections and columns are
-  in `proc/nodes/`, since they need no geometry.
+  operators and value types register from their own target. The spike does this, and it works. Collections, columns
+  and placements are in `proc/nodes/`, since they need no geometry.
 - **Generalising the road** is the largest single item. The test code assumes one road and a fixed grid of
   blocks.
 - **Instances don't touch the ground topologically.** A pole and its wire meet by position, not by a shared

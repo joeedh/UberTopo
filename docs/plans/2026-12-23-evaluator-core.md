@@ -1,7 +1,7 @@
 # Procedural plan 3: the evaluator core
 
-- **Status:** approved by the owner on 2026-12-23 with all five recommendations (PD-013 to PD-017), after two pressure tests. **Built** on the branch
-  `procedural/evaluator-core`, not merged. The [outcome](2026-12-23-evaluator-core-outcome.md) says what it can do and what is open.
+- **Status:** approved by the owner on 2026-12-23 with all five recommendations (PD-013 to PD-017), after two pressure tests. **Built**, and
+  merged as [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10). The [outcome](2026-12-23-evaluator-core-outcome.md) says what it can do and what is open.
 - **Row 3** of the [tasklist](procedural-tasklist.md). It starts from the [bridge spike](2026-12-23-bridge-spike.md) and its
   [outcome](2026-12-23-bridge-spike-outcome.md), merged as [UberTopo#7](https://github.com/joeedh/UberTopo/pull/7).
 - **Owner decisions it follows:** DEC-025, DEC-027, PD-001 to PD-017. PD-010 (lists), PD-011 (enum inputs) and PD-012 (large

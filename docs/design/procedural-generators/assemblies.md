@@ -1,7 +1,9 @@
 # Procedural generators: assemblies
 
-Part of [procedural-generators.md](../procedural-generators.md): its section 5, with the sources it cites. A **proposal**: only a part
-of the placement record is built. It is plan 4 of the [tasklist](../../plans/procedural-tasklist.md), which is in progress.
+Part of [procedural-generators.md](../procedural-generators.md): its section 5, with the sources it cites. The
+placement record, connectors and fastening are **built** ([plan 4](../../plans/2026-12-24-placement-record-outcome.md), 2026-12-24, not merged yet), and
+[procedural-placements.md](../procedural-placements.md) describes them. Joints and whole assemblies as parts are still a **proposal**, for plan 9 of
+the [tasklist](../../plans/procedural-tasklist.md).
 
 ## 5. Assemblies
 
@@ -40,14 +42,23 @@ of the placement record is built. It is plan 4 of the [tasklist](../../plans/pro
   one.
 
 ### Minimum version
-- **One placement record:** id, parent, prototype, transform, mirrored flag, attributes. Instances, assemblies
-  and joints all use it. Scattered objects use the same record in flat arrays, usually with one shared parent.
-- **Mates:** fastened (stage 2), then revolute and slider with values and limits (stage 5). The other types
-  differ only in which motions are free, so they can be added as data.
-- **Directed:** each part has one parent. A value outside its limits is an error.
-- **Loops are reported** with the path of parts, like untagged cycles in a graph.
+**Built:**
+- **One placement record:** a row of a collection with an id, a prototype, a frame, a mirrored flag, any other columns, and the parent if the part is
+  attached. Instances and assemblies use it, and joints will. Scattered objects use the same rows, without a parent.
+- **The frame is never relative to the parent.** A parent that is moved later leaves its parts behind, so a graph moves first and attaches afterwards.
+- **An assembly is several collections that refer to each other,** such as poles, arms and insulators.
+- **One type of mate:** `fastened`. Two connectors meet face to face, with an optional gap between them.
+- **Directed:** each part has one parent, which is a row of an earlier collection. `place.mate` refuses a parent among its own items.
+- **A missing connector** stops the run. The error names the row and the connectors that there are.
+
+**For plan 9:**
+- **Mates that move:** revolute and slider, with values and limits. A value outside its limits is an error. The other types differ only in which
+  motions are free, so they can be added as data. [The columns for them](../../plans/2026-12-24-placement-record/record.md#room-for-joints-plan-9) have
+  reserved names.
+- **Loops are reported** with the path of parts, like untagged cycles in a graph. Today nobody notices a loop through two collections, and it does no harm.
 - **Joint motion is an input of the run.** The skeletal system in coredcc (PD-001) or a simulation can supply
   it.
+- **An assembly as one part** that is copied as a whole (PD-018).
 
 ### What waits
 - A solver for closed loops, relations such as gears, tangent and width mates.

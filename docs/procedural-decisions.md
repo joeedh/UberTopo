@@ -147,7 +147,7 @@ The session recommended plan 9, and asked whether to write that into the plan an
 > yes
 
 - **Decided:** a finished assembly, such as a gate with its posts, can become one part and be copied as a whole. [Plan 9](plans/procedural-tasklist.md) builds it, together with the joints.
-- **Until then** an assembly is several tables that refer to each other ([plan 4](plans/2026-12-24-placement-record.md)). Plan 4 isn't approved yet; this answers one of its questions.
+- **Until then** an assembly is several tables that refer to each other ([plan 4](plans/2026-12-24-placement-record.md)). This answered one of plan 4's questions before the plan was approved (PD-022).
 - **Consequence:** coredcc's list of instances should leave room for it.
 
 ## PD-019 to PD-021: The placement record's other questions (2026-12-24)

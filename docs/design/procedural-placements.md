@@ -1,0 +1,294 @@
+# Placements: parts that stand in many places
+
+Status: **built** (2026-12-24) by [procedural plan 4](../plans/2026-12-24-placement-record.md), on the branch `procedural/placement-record`, not merged yet.
+The [outcome](../plans/2026-12-24-placement-record-outcome.md) has the measurements and what is open.
+
+This page is for people who write an op, a generator or a host. It says what exists and what to watch out for. The reasons are in the plan, whose
+[ops.md](../plans/2026-12-24-placement-record/ops.md) also lists every error and has graphs for common tasks. The evaluator itself is described in
+[procedural-core.md](procedural-core.md).
+
+## The idea
+
+A power line has a thousand poles but only two kinds of pole. A graph makes each kind once and then says where the copies stand.
+
+- **A prototype** is a finished part, such as a pole, with its connectors.
+- **A connector** is a named place on the part where another part can be attached. It has a position, a direction that points out of the part (z), and a
+  direction that lines up with the other part's (x).
+- **A frame** is a position and a turn.
+- **An instance** is one copy of a prototype at one place. It is a row of a collection, and its id is the row's id. The body isn't copied.
+- **A placement** is any row with a frame. It can be an instance, or only a frame, such as a station along a path or a connector.
+
+```
+poles = place.at(stations, pole)
+seats = place.connectors(poles, "seat")
+arms  = place.at(seats, arm)
+arms  = place.mate(arms, poles, connector "base")
+```
+
+The collections are those of the evaluator core, so `filter`, `attr.join`, `random.pick` and all other ops on collections work on instances too.
+
+## Where the code is
+
+Everything is in `source/ubertopo/proc/nodes/`. It knows no geometry and doesn't need coredcc.
+
+| File | What it has | Function that adds it to an op table |
+|---|---|---|
+| `frame.*` | The type `frame`, its arithmetic, `frame.make`, `frame.split`, `column.frame`, `column.split_frame` | `add_frame_ops` |
+| `prototype.*` | The types `proto` and `connector`, `connector.add`, `proto.entry`, `column.lookup`, `switch.proto` | `add_prototype_ops` |
+| `prototype.*` | `proto.make.TYPE`, once for each type that can be a prototype | `add_prototypes` |
+| `placement.*`, `place_mate.cc`, `place_move.cc` | The agreed columns and their check, the enum `mate`, the seven `place.*` ops | `add_placement_ops` |
+| `assembly.*` | `read_assembly`, the reader for hosts. It isn't an op | – |
+
+- **The order:** `add_compare_op` and `add_collection_ops` come first, then the functions in the order of the table.
+- **They are separate** so that a host needs the types for frames and prototypes only if it uses them.
+- **A host with coredcc** has to name the socket types `frame`, `proto` and `connector`, besides `coll`, `column`, `choice` and `column_name`:
+  `add_proc_payloads<"frame", "proto", "connector", …>(rt)`, before `register_proc_graphs`. An op whose type is missing is refused there. The enum
+  `mate` needs no name, because only a parameter has it.
+
+## Frames
+
+A frame moves a point v to `at` + R(`turn`) · v. Positions are in metres. x is forward, y is left, z is up. A frame has no scale.
+
+| Op | Inputs → outputs | Notes |
+|---|---|---|
+| `frame.make` | `at`, `x` = 1 0 0, `z` = 0 0 1 → `frame` | The directions may have any length. z is kept, and x loses its part along z. A direction that is 0 or not finite is an error, and so are parallel directions |
+| `frame.split` | `frame` → `at`, `x`, `z` | |
+| `column.frame` | `at`: column; `x`, `z`: columns, optional; `x_axis`, `z_axis`: one value for all rows, used without the column → `values` | The columns `x` and `z` need exactly the rows of `at` |
+| `column.split_frame` | `values` → `at`, `x`, `z`: columns | |
+
+- **Quarter turns are exact:** the 24 turns along the axes, their products and their mirror images have the same bits on every machine, however they were
+  reached.
+- **Other turns are rounded.** The same turn, reached in two ways, can have two forms and so two hashes. Compare such frames through `matrix_of`, not by
+  their hash.
+- **In C++:** `compose(a, b)` applies b first and then a. An op has to check every frame that it calculates with `is_finite`; `add_new_frame` does that and
+  names the row.
+
+## Prototypes
+
+| Op | Inputs → outputs | Notes |
+|---|---|---|
+| `proto.make.TYPE` | `content`: TYPE, `before`: connectors, optional; parameter `connectors`: a list → `prototype` | Errors: a connector without a name, two with one name, directions that make no frame |
+| `connector.add` | `before`, `name`, `kind`, `at`, `x`, `z` → `items` | For a connector with a calculated number. Constants go into the parameter `connectors` |
+| `proto.entry` | `before`: collection, optional; `name`, `prototype` → `items` | Adds a row to a table with the columns `name` and `prototype`. Errors: an empty name, a name that is there already, other columns in `before` |
+| `column.lookup` | `keys`: column of strings, `from`: collection; parameters `key`, `value`: names of two columns of `from` → `values` | Finds each string in the column `key` and gives the cell of the column `value`. Errors: a string that isn't there, two equal ones in `from` |
+| `switch.proto` | `choice`, `no`, `yes` → `value` | As for every other type |
+
+- **Several kinds of part in one table:** `random.pick` gives each row a name, `column.lookup` finds the prototype of that name in a table from
+  `proto.entry`, and `attr.set` writes it into the column `prototype`.
+- **The content's type** has to be opaque and have functions (`TypeFns`). `coll`, `column` and `proto` are refused, so there are no prototypes inside
+  prototypes. Plan 9 builds
+  [assemblies as parts](../plans/2026-12-24-placement-record/prototypes.md#assemblies-as-parts-plan-9).
+- **Any opaque type fits into the one type `proto`.** An op that needs a body has to check `Prototype::type_name()`.
+
+### Ids inside a prototype are sealed
+
+- A prototype lists no ids, so the evaluator never renames what is inside. It passes any number of groups as the same object.
+- **Inner ids aren't unique outside.** Two prototypes can hold different bodies whose faces have the same ids. So an element of an instance is always named
+  by two ids: the instance's id, and the id inside the prototype.
+- **No op gives the content back.** A generator that others build on gives what they need, for example its footprint, as a further output beside the
+  prototype. A place on the part is declared as a connector.
+
+### Prototypes at several depths
+
+- The depth of a node in nested groups is part of the ids that it makes. So a group that makes an arm, used at two depths, gives two arms of the same shape
+  with different ids. They share neither the body nor a mesh.
+- **Make prototypes in one place and pass them into the groups as inputs.** Then there is one body, however deep the groups are nested.
+- Instances of a group at the *same* depth share everything already.
+- Measured with a line of poles at three depths: 8 bodies if the arm and the insulator are made inside the line, and 4 if they are passed in.
+
+## The agreed columns
+
+A placement is a row of a collection (`coll`). These columns have an agreed name, cell type and meaning. All others belong to the user, and the ops carry
+them along.
+
+| Column | Cells | Needed | Meaning |
+|---|---|---|---|
+| `frame` | frame | Yes | Where the row stands and how it is turned, in the space of the collection. It is never relative to another row |
+| `prototype` | prototype | For an instance | What stands there |
+| `mirrored` | bool | No; missing means false | Left and right are swapped before the frame applies |
+| `connector_of` | ref | No | The instance on whose connector the row stands |
+| `connector` | string | With `connector_of` | The name of that connector |
+| `connector_kind` | string | No | The kind of that connector, for choosing rows |
+| `attached_to` | ref | No | The instance to which this one is attached, its *parent*. Null: not attached |
+| `attached_connector` | string | With `attached_to` | The name of the parent's connector |
+| `mate_connector` | string | With `attached_to` | The name of the part's own connector |
+| `mate_offset` | float | With `attached_to` | The gap between the two connectors, in metres |
+
+**Who writes them:**
+
+| Op | `frame` | `prototype` | `mirrored` | `connector_of`, `connector` | `connector_kind` | The four columns of an attachment |
+|---|---|---|---|---|---|---|
+| `place.set` | Writes | Writes | Writes | – | – | – |
+| `place.at` | Keeps | Writes, or keeps the column | Keeps. With `mirror` = false it sets an existing column to false | Keeps | Keeps | Drops |
+| `place.connectors` | Writes | Drops | Writes the instance's flag | Writes | Writes | Drops |
+| `place.mate` | Writes | Keeps | Keeps | Drops | Keeps | Writes |
+| `place.move` | Writes | Keeps | Writes, always | Keeps | Keeps | Keeps |
+| `place.offset`, `place.turn` | Writes | Keeps | Keeps | Keeps | Keeps | Keeps |
+
+- **Attached and placed are different things.** Only `place.mate` attaches. A part that `place.at` puts on a connector stands there, but it isn't attached.
+- **Refused by every op that reads placements:** a wrong cell type, one column of a group that belongs together without the others, and both `connector_of`
+  and `attached_to` in one table.
+- **Reserved names,** also refused: `scale` (plan 8), `mate`, and every name that starts with `mate_` except the two above (plan 9).
+
+## Mirroring
+
+**The order:** first y becomes −y if the row is mirrored, and then the frame turns and moves the points.
+
+- x is forward and z is up, so mirroring swaps left and right in the part's own space.
+- The matrix of a mirrored row has a negative determinant. Its triangles have to be wound the other way.
+- **A part that is placed on a mirrored instance's connector is mirrored too.** `place.at` with `mirror` = false switches that off, for example for a sign
+  with text.
+- **To mirror single instances,** set the column `mirrored` with `attr.set` before `place.at`.
+- **`place.mate` never changes the flag.** Connectors meet in all four combinations of a mirrored or unmirrored part and parent.
+- **`place.move` with `mirrored`** mirrors the whole collection first: every frame becomes its mirror image and every flag is turned over. Then `by` moves it.
+
+## The placement ops
+
+All of them are exact (`OpTier::Exact`), and their only output is `items`.
+
+| Op | Inputs | What it does | What it refuses |
+|---|---|---|---|
+| `place.set` | `prototype`, `frame`, `mirrored`, `key`: int | Places one part. `key` only decides the row's random choices, and the id comes from the node | |
+| `place.at` | `frames`: collection, `prototype`: optional, `mirror` = true | Makes a new instance for each row of `frames`. The prototype comes from the input or from the column `prototype` | Both the input and the column, or neither |
+| `place.connectors` | `items`, `name` | Gives the connectors of the instances as rows: the one called `name`, or all if `name` is empty | An instance without a connector of that name |
+| `place.mate` | `items`, `parents`, `connector`, `parent_connector`, `offset`, `offsets`: column, optional; parameter `type` = `fastened` | Moves and turns each part so that its `connector` meets the parent's | See below |
+| `place.move` | `items`, `by`: frame, `mirrored` | Mirrors the collection if asked to, and then puts `by` before each frame | |
+| `place.offset` | `items`, `by`: column of vectors, `heights`: column of floats, both optional | Shifts each row in the space of the collection. Both inputs add up. Without either it gives `items` back | A row without a value |
+| `place.turn` | `items`, `by`: frame, `each`: column of frames | Turns each part in its own space and then places it as before. It needs exactly one of `by` and `each`. The turn is mirrored with the instance | An attached row, and a row without a value |
+
+- **A second column of frames** is refused by `place.mate`, `place.move`, `place.offset` and `place.turn`. Such a column, for example `to_frame` from an
+  `attr.join`, would stay where it was. Take it out with `attr.remove`, or do the join later.
+- **Rows without a prototype,** such as stations, are fine for `place.at`, `place.move`, `place.offset` and `place.turn`.
+
+**`place.mate` in detail:**
+- **The two connectors meet face to face:** their z directions are opposite, their x directions are equal, and their origins are `offset` metres apart
+  along the parent's z. `offsets` gives each row a gap of its own and replaces `offset`.
+- **The parent** is the row of `parents` that `connector_of` names. If the part is attached already, it is the one that `attached_to` names. So attached
+  parts can be attached again, for example to poles that were moved.
+- **The parent's connector** is `parent_connector`. If that is empty, the column `connector` or `attached_connector` names it.
+- **It refuses** a table with neither `connector_of` nor `attached_to`, a null ref, a parent that isn't in `parents` or is among `items`, a connector that
+  the part or the parent doesn't have, and a row without a value in `offsets`. The error names the row and the connectors there are.
+- **The part's old frame doesn't matter.** A turn before `place.mate` is lost.
+
+### Parts don't follow a parent that is moved later
+
+A frame is never relative to a parent, and an op sees only its own tables. If `place.offset` moves the poles after the arms were attached, the arms stay
+behind. No op notices.
+
+- **Move and turn first, then attach.** For ground heights, shift the stations and place the poles on them.
+- **Or move all tables of an assembly alike,** each by the same `place.move`.
+- **Or attach again:** `place.mate` with the arms and the moved poles, and then again for everything that stands on the arms.
+- If an *input* of the graph changes, for example the height of the poles, everything after it runs again and is right.
+- The reader for hosts reports parts that were left behind.
+
+### Detaching and copying
+
+- **To detach a part,** take out `attached_to`, `attached_connector`, `mate_connector` and `mate_offset` with `attr.remove`. Its frame and its id stay.
+- **To copy an assembly,** use its group again. All rows get new ids, and every ref names a row of the same copy. A table and its moved version have the
+  same ids, so they can't both be shown.
+
+## Ids, refs and draw keys
+
+| Rows from | Id | Draw key |
+|---|---|---|
+| `place.set` | From the node | From `key` |
+| `place.at` | New, from the id of the row in `frames` | That of the row |
+| `place.connectors` | New, from the instance's id and the connector's name | From the instance's draw key and the connector's name |
+| `proto.entry` | From the node and the name | From the name |
+| `place.mate`, `place.move`, `place.offset`, `place.turn` | Kept | Kept |
+
+- **Refs follow.** In `place.at` and `place.connectors` a ref that names a row of the input is changed to what was made from that row. So a station's
+  `next` becomes the pole's `next`, and then the `next` of the pole's connector. Any other ref stays.
+  - If the next instance has no connector of the same name, the ref becomes null. `column.has_ref` finds such rows.
+- **Wires** use this: `attr.join` by `next` with the prefix `to_` gives a row with both ends, `frame` and `to_frame`.
+- **Filter first, then place.** A `next` whose row was filtered out isn't changed, and `attr.join` stops there.
+- **A pole and a sign at one station have the same draw key.** Two `random.pick` nodes choose alike for them if their `seed` and `name` are equal.
+  Different names make them independent.
+
+## For hosts: listing and drawing
+
+A host calls `read_assembly` (`nodes/assembly.h`) after a run, with all tables that it shows together:
+
+```cpp
+const AssemblyTable tables[] = {{"poles", poles}, {"arms", arms}}; /* const Collection * */
+AssemblyList list;
+string why;
+if (!read_assembly(tables, list, why)) {
+  /* no list; why says what is wrong */
+}
+for (const AssemblyInstance &i : list.instances) {
+  /* draw the content of *i.prototype with i.matrix() */
+}
+```
+
+- **The matrix** (3 × 4) has the frame and the mirroring in it. If its determinant is negative, wind the triangles the other way.
+- **One mesh for each prototype.** Rows that share a prototype have the same `Prototype` object within a column. Two prototypes that differ only in their
+  connectors have the same `content().content_hash()`, so they can share a mesh.
+  That hash covers the ids inside, so equal shapes that were made at two depths have two.
+- **What a selection or an override stores** is the instance's id and, for a face, also the id inside the prototype. The place in the list changes when the
+  graph does.
+- **The parent** (`parent`, `parent_at`) is there only for attached parts. Drawing doesn't need it.
+- **The list points into the tables,** so they have to stay alive as long as it does.
+- **It fails, with an empty list,** if one id is there twice, or if a table isn't one of instances.
+
+**What it reports,** beside the list. A reported part is in the list too:
+
+| Fault | About | Show it as |
+|---|---|---|
+| `ParentMissing` | An attached part whose parent is in none of the tables | A warning |
+| `ConnectorMissing` | An attached part whose connector, or its parent's, is no longer there | A warning |
+| `ConnectorsApart` | An attached part whose connectors don't meet | A warning |
+| `PlacedConnectorMissing` | A part that was only placed on a connector that is no longer there | A hint |
+| `PlacedApart` | A part that was only placed and no longer stands on its connector | A hint |
+
+- There is at most one report for each table and fault, with all its rows.
+- **Hints can be meant,** for example a lamp that was tilted on its pole. `attr.remove` of `connector_of` and `connector` ends the report.
+- **Not reported:** a part that was only placed, if its instance is in none of the tables; and a parent that was mirrored after its parts were attached, if
+  the connector lies in the plane y = 0.
+
+coredcc has no list of instances yet. [host.md](../plans/2026-12-24-placement-record/host.md) says what one needs.
+
+## For people who write an op
+
+- **Read placements with `read_placements`** (`nodes/placement.h`). It checks the agreed columns and gives the id, the prototype, the flag and the matrix
+  of each row. `fail_placement` ends the run with the row's number and id in the message.
+- **Use `Placements::matrix` or `frame_on`** and not the frame alone, or mirrored rows come out wrong.
+- **Match columns by the ids of their rows,** never by place (`nodes/column_call.h`).
+- **Name what you make by both ids,** `make_id(instance, inner id)`, if you copy the content of prototypes. Turn the loops of mirrored instances round.
+- **An op that changes frames** calls `only_one_frame`, so that no second column of frames is left behind.
+- **A pole has another id than its station,** because `place.at` makes new ones. So a column with values for the stations, such as ground heights, fits the
+  stations and not the poles.
+
+### Types whose values share objects
+
+The cache and `RunLimits::max_bytes` count an object once, however many values hold it. They can do that only if the type says which objects its values share.
+
+- **`TypeFns::parts`** adds every such object to a list, also those inside other parts. **`TypeFns::bytes`** then gives the size *without* them.
+- **An op does nothing itself.** If it returns a collection that shares columns with its input, `coll` lists them. Only someone who adds a value type has
+  to write `parts`.
+- **It has to list the same parts every time** for one value. The cache asks when it takes the value and again when it gives it up.
+- **It has to be quick.** Every run calls it for every value, also if nothing changed.
+- **Without `parts`** a shared object is counted once for each value that holds it, and the cache throws results out too early.
+- `coll` lists its ids, its draw keys, the cells of each column, and each prototype with its content. `proto` lists its content, and the levels and pairs
+  of its ids if there are any.
+- **Many different prototypes are slow:** an unchanged run takes 2 ms with a table of 10,000 different prototypes, and 8 to 16 ms if ten more tables share
+  its column.
+  The [way out](../plans/2026-12-24-placement-record/prototypes.md#the-cache-counts-parts) isn't built.
+
+## What runs again after an edit
+
+- **A changed prototype runs every op again that gets a table of its instances,** also ops that read another column, because the prototypes are a column of
+  the table. In the proof graph with 1,000 poles in each line, 49 of 71 ops run if one kind of pole gets taller.
+- The ops before that column stay: stations, random picks, and the bodies of the other parts.
+
+## Not built
+
+| What | Who has it |
+|---|---|
+| `body.realize`, which copies instances into one body. A version for test bodies exists in `tests/support/proc/placement_ops.*` | Plan 5 |
+| Stations, wires, sweeps and arrays | Plan 6 |
+| A size for each instance | Plan 8 |
+| Joints, checks for loops, and assemblies that are copied as one part | Plan 9 |
+| A list of instances in coredcc, and drawing them in forgedcc | Not planned yet |
+
+The [tasklist](../plans/procedural-tasklist.md#from-plan-4) has what plan 4 found for these plans.

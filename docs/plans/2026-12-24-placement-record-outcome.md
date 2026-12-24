@@ -1,6 +1,49 @@
 # Procedural plan 4, the placement record: outcome
 
-What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: where it differs from the plan, what was measured, and what is open. **In progress:** all six stages are built and measured. The full documentation is still to be written.
+- **Status:** all six stages are built, measured and documented (2026-12-24), on the branch `procedural/placement-record`. Not merged, and no pull request yet.
+- The plan is [2026-12-24-placement-record.md](2026-12-24-placement-record.md). [procedural-placements.md](../design/procedural-placements.md) says how to use what was built.
+
+## Summary
+
+**What was built,** all in `source/ubertopo/proc/nodes/`, without geometry and without coredcc:
+- **Frames:** a position and a turn, exact for quarter turns, as a value and as a column.
+- **Prototypes:** a finished part with named connectors, which is made once and placed many times. The ids inside stay as they are in every group.
+- **Placements:** rows of a collection with agreed columns, and seven ops that place, attach, move, shift and turn parts.
+- **A reader for hosts,** which lists the instances with their matrices and reports parts that no longer stand on their connectors.
+- **A cache that counts shared parts once,** and two small ops, `attr.remove` and `column.has_ref`.
+- **For the tests only:** `body.realize`, which copies instances into a test body, and `test.stations`.
+
+**The stop rule's two measurements hold** ([stage 6](#stage-6-the-proof)):
+
+| What | Limit | Measured |
+|---|---|---|
+| An unchanged run of the proof graph with 1,000 poles in each line | 1 ms | 0.10 to 0.17 ms |
+| The cache's estimate against the measured size | 25% off | Within 1% |
+
+No stage needed a change of the rule of levels, of the graph text's grammar, of an owner decision, or in coredcc or litestl. The files `fence.*` and `facade.*` are unchanged.
+
+**What differs from the plan:**
+- **Slower with 100,000 rows:** a whole run takes 362 to 867 ms for `place.connectors` and 480 to 520 ms for `place.mate`, where the plan expected up to 250 ms. Most of it is spent outside the op.
+- **More memory for instances that leave groups:** up to 45 MB for 100,000 rows that left three groups, not 30 MB.
+- **The ops are added by three functions of their own,** and `place.*` is in three files instead of one.
+- **G2 makes its stations in the root,** and not in the group for the line, so that heights of the ground can fit them.
+
+**What is open:**
+- Copies in a turn that isn't along the axes have faces that aren't exactly flat. What the real `body.realize` does then belongs to plan 5.
+- More than about 1,000 different prototypes in one table make every run slower. The way out isn't built.
+- A saved state can lack a pair without an error ([Open](#open)).
+- G2 isn't run in a test, because most of its other ops don't exist yet.
+- What the plan's later owners have to know is in the [tasklist](procedural-tasklist.md#from-plan-4).
+
+**What CI has tested** (looked at once, 2026-12-24, 20:31 UTC):
+
+| Commit | What it has | Result |
+|---|---|---|
+| `e40e7f2` | Stages 1 to 4 | The full tier passed in all 11 jobs: gcc, clang, clang-cl and MSVC, the three sanitizers, and coredcc's bridge among them |
+| `ff12102` | Stage 5 | The push tier passed in all 11 jobs. The full tier was still running |
+| `bd3db58` | Stage 6, the proof | Not finished in either tier. So the proof had been run only on the machine it was written on |
+
+- **The times were measured without** the faster sorting of ids that is on `master` since 2026-12-24 ([UberTopo#12](https://github.com/joeedh/UberTopo/pull/12)). This branch starts before it.
 
 ## Stage 1: frames
 
