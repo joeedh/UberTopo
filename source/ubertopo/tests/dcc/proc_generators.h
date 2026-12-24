@@ -151,10 +151,10 @@ inline cd::Status register_height_grid(cd::Runtime &rt)
 
 inline cd::Status register_generators(cd::Runtime &rt)
 {
-  /* kOpaque, kConnector and kLists */
+  /* those of proc/, kOpaque, kConnector and kLists */
   CDCC_TRY((dcc::add_proc_payloads<"coll", "column", "profile", "curve", "body", "proto", "place", "terrain",
                                    "section", "corridor", "lanes", "ref.connector">(rt)));
-  CDCC_TRY((dcc::add_proc_payloads<"corner", "rule", "segment", "grade", "width">(rt)));
+  CDCC_TRY((dcc::add_proc_payloads<"choice", "corner", "rule", "segment", "grade", "width">(rt)));
   CDCC_TRY(dcc::register_complex_type<double>(rt));
   return register_height_grid(rt);
 }
@@ -242,7 +242,7 @@ inline Recipe g2_recipe()
   levels.out(2, "levels", "coll");
   levels.node(10, "series", {{"first", lit(0)}, {"count", lit(2)}});
   levels.node(11, "attr.get", {{"items", at(10, "items")}}, {{"name", cd::PropValue::ofString("number")}});
-  levels.node(12, "column.scale", {{"values", at(11, "values")}, {"factor", from_in(1)}, {"offset", lit(0.0)}});
+  levels.node(12, "column.math", {{"a", at(11, "values")}, {"number", from_in(1)}}, {{"op", cd::PropValue::ofString("mul")}});
   levels.node(13, "attr.set", {{"items", at(10, "items")}, {"values", at(12, "values")}},
               {{"name", cd::PropValue::ofString("level")}});
   levels.result(2, at(13, "items"));
@@ -258,7 +258,8 @@ inline Recipe g2_recipe()
   array.node(12, "vec.split3", {{"value", from_in(3)}});
   const char *const axes[] = {"x", "y", "z"};
   for (int i = 0; i < 3; i++) {
-    array.node(13 + i, "column.scale", {{"values", at(11, "values")}, {"factor", at(12, axes[i])}, {"offset", lit(0.0)}});
+    array.node(13 + i, "column.math", {{"a", at(11, "values")}, {"number", at(12, axes[i])}},
+               {{"op", cd::PropValue::ofString("mul")}});
   }
   array.node(16, "column.vec3", {{"x", at(13, "values")}, {"y", at(14, "values")}, {"z", at(15, "values")}});
   array.node(17, "attr.set", {{"items", at(10, "items")}, {"values", at(16, "values")}},
@@ -322,7 +323,7 @@ inline Recipe g2_recipe()
   insulator.result(1, at(34, "proto"));
 
   /* Wires between the connectors of one name, from each station to the next. The stations carry their
-   * successor in the column `next`, and `is_last`. */
+   * successor in the column `next`, and the flag `is_last`: the wires are for the rest. */
   RecipeDef &wires = r.def("conductors");
   wires.in(1, "place", "place");
   wires.in(2, "connector", "string");
@@ -331,9 +332,8 @@ inline Recipe g2_recipe()
   wires.out(5, "body", "body");
   wires.node(10, "place.connectors", {{"place", from_in(1)}, {"name", from_in(2)}});
   wires.node(11, "attr.get", {{"items", at(10, "frames")}}, {{"name", cd::PropValue::ofString("is_last")}});
-  wires.node(12, "column.compare", {{"a", at(11, "values")}, {"b", lit(0.5)}}, {{"op", cd::PropValue::ofString("less")}});
-  wires.node(13, "filter", {{"items", at(10, "frames")}, {"flags", at(12, "flags")}});
-  wires.node(14, "attr.join", {{"items", at(13, "match")}, {"from", at(10, "frames")}},
+  wires.node(13, "filter", {{"items", at(10, "frames")}, {"flags", at(11, "values")}});
+  wires.node(14, "attr.join", {{"items", at(13, "rest")}, {"from", at(10, "frames")}},
              {{"by", cd::PropValue::ofString("next")}, {"prefix", cd::PropValue::ofString("to_")}});
   wires.node(15, "wire.span", {{"pairs", at(14, "items")}, {"sag", from_in(3)}, {"radius", from_in(4)}});
   wires.result(5, at(15, "body"));

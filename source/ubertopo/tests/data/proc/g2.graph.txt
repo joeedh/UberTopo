@@ -8,8 +8,7 @@ op body.merge 1
 op body.mirror 1
 op body.realize 1
 op body.tag 1
-op column.compare 1
-op column.scale 1
+op column.math 1
 op column.vec3 1
 op connector.add 1
 op corner.add 1
@@ -101,10 +100,11 @@ def d2 group
   node 11 attr.get
     param name "number"
     items = 10 items
-  node 12 column.scale
-    values = 11 values
-    factor = in 1
-    offset = value
+  node 12 column.math
+    param op mul
+    a = 11 values
+    b = none
+    number = in 1
   node 13 attr.set
     param name "level"
     items = 10 items
@@ -201,18 +201,21 @@ def d5 group
     items = 10 items
   node 12 vec.split3
     value = in 3
-  node 13 column.scale
-    values = 11 values
-    factor = 12 x
-    offset = value
-  node 14 column.scale
-    values = 11 values
-    factor = 12 y
-    offset = value
-  node 15 column.scale
-    values = 11 values
-    factor = 12 z
-    offset = value
+  node 13 column.math
+    param op mul
+    a = 11 values
+    b = none
+    number = 12 x
+  node 14 column.math
+    param op mul
+    a = 11 values
+    b = none
+    number = 12 y
+  node 15 column.math
+    param op mul
+    a = 11 values
+    b = none
+    number = 12 z
   node 16 column.vec3
     x = 13 values
     y = 14 values
@@ -234,17 +237,13 @@ def d6 group
   node 11 attr.get
     param name "is_last"
     items = 10 frames
-  node 12 column.compare
-    param op less
-    a = 11 values
-    b = value
   node 13 filter
     items = 10 frames
-    flags = 12 flags
+    flags = 11 values
   node 14 attr.join
     param by "next"
     param prefix "to_"
-    items = 13 match
+    items = 13 rest
     from = 10 frames
   node 15 wire.span
     pairs = 14 items
