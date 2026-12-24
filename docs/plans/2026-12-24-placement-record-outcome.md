@@ -1,6 +1,6 @@
 # Procedural plan 4, the placement record: outcome
 
-- **Status:** all six stages are built, measured and documented (2026-12-24), on the branch `procedural/placement-record`. Not merged yet: [UberTopo#13](https://github.com/joeedh/UberTopo/pull/13).
+- **Status:** all six stages are built, measured and documented (2026-12-24), and merged on 2026-12-24: [UberTopo#13](https://github.com/joeedh/UberTopo/pull/13).
 - The plan is [2026-12-24-placement-record.md](2026-12-24-placement-record.md). [procedural-placements.md](../design/procedural-placements.md) says how to use what was built.
 
 ## Summary

@@ -1,6 +1,6 @@
 # Placements: parts that stand in many places
 
-Status: **built** (2026-12-24) by [procedural plan 4](../plans/2026-12-24-placement-record.md), on the branch `procedural/placement-record`, not merged yet.
+Status: **built** by [procedural plan 4](../plans/2026-12-24-placement-record.md), merged on 2026-12-24 ([UberTopo#13](https://github.com/joeedh/UberTopo/pull/13)).
 The [outcome](../plans/2026-12-24-placement-record-outcome.md) has the measurements and what is open.
 
 This page is for people who write an op, a generator or a host. It says what exists and what to watch out for. The reasons are in the plan, whose
