@@ -1,6 +1,6 @@
 /* column.math, column.floor, column.vec3, column.compare and column.is (docs/plans/2026-12-23-evaluator-core/
- * collections.md, "Types, results and errors of column.*"). All are exact: integers, comparisons, and on
- * doubles one + - * / each, std::floor, and the conversion from 64 bits, which rounds to nearest. */
+ * collections.md, "Types, results and errors of column.*"), and column.has_ref. All are exact: integers, comparisons,
+ * and on doubles one + - * / each, std::floor, and the conversion from 64 bits, which rounds to nearest. */
 
 #include "ubertopo/proc/nodes/collection_ops.h"
 #include "ubertopo/proc/nodes/column_call.h"
@@ -251,6 +251,21 @@ static void column_is(OpCall &call)
   give_column(call, 0, a.rows(), flags.finish(why));
 }
 
+/* It doesn't look for the row that a ref names. */
+static void column_has_ref(OpCall &call)
+{
+  if (!needs_type(call, 0, CellType::Ref)) {
+    return;
+  }
+  const ColumnValues &a = call.object<ColumnValues>(0);
+  CellsBuilder flags(CellType::Bool, a.cells().size());
+  for (const PersistentId &id : a.cells().refs()->all()) {
+    flags.add_bool(!(id == ident::kNoId));
+  }
+  string why;
+  give_column(call, 0, a.rows(), flags.finish(why));
+}
+
 /* ---- The table ---- */
 
 bool add_column_ops(OpTable &table, string &why)
@@ -286,7 +301,8 @@ bool add_column_ops(OpTable &table, string &why)
          add("column.vec3", {in("x", column), in("y", column), in("z", column)}, "values", kNoType, column_vec3) &&
          add("column.compare", {in("a", column), in("b", column, true), in("number", kFloat)}, "flags", compare,
              column_compare) &&
-         add("column.is", {in("a", column), in("text", kString)}, "flags", kNoType, column_is);
+         add("column.is", {in("a", column), in("text", kString)}, "flags", kNoType, column_is) &&
+         add("column.has_ref", {in("a", column)}, "flags", kNoType, column_has_ref);
 }
 
 } // namespace ubertopo::proc

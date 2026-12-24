@@ -28,7 +28,7 @@ template <typename T> static void hash_array(Hasher128 &h, const Vector<T, 1> &v
 
 const char *cell_type_name(CellType type)
 {
-  constexpr const char *kNames[] = {"bool", "int", "float", "string", "vec2", "vec3", "vec4", "ref"};
+  constexpr const char *kNames[] = {"bool", "int", "float", "string", "vec2", "vec3", "vec4", "ref", "frame"};
   return kNames[int(type)];
 }
 
@@ -43,6 +43,8 @@ int cell_numbers(CellType type)
     return 3;
   case CellType::Vec4:
     return 4;
+  case CellType::Frame:
+    return kMaxCellNumbers;
   default:
     return 0;
   }
@@ -280,6 +282,15 @@ void Collection::set(std::string_view name, CellsPtr cells)
   for (int i = int(columns_.size()) - 1; i > at; i--) {
     std::swap(columns_[i], columns_[i - 1]);
   }
+}
+
+bool Collection::remove(std::string_view name)
+{
+  if (!find(name)) {
+    return false;
+  }
+  columns_.remove_at(place_of(name));
+  return true;
 }
 
 Collection Collection::some_rows(const Vector<int, 1> &rows) const

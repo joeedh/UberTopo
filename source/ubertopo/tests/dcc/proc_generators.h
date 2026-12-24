@@ -154,7 +154,7 @@ inline cd::Status register_generators(cd::Runtime &rt)
   /* those of proc/, kOpaque, kConnector and kLists */
   CDCC_TRY((dcc::add_proc_payloads<"coll", "column", "profile", "curve", "body", "proto", "place", "terrain",
                                    "section", "corridor", "lanes", "ref.connector">(rt)));
-  CDCC_TRY((dcc::add_proc_payloads<"choice", "corner", "rule", "segment", "grade", "width">(rt)));
+  CDCC_TRY((dcc::add_proc_payloads<"choice", "column_name", "corner", "rule", "segment", "grade", "width">(rt)));
   CDCC_TRY(dcc::register_complex_type<double>(rt));
   return register_height_grid(rt);
 }

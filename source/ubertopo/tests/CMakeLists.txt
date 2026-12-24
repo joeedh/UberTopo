@@ -97,6 +97,7 @@ ut_test(test_proc_switch.cc ubertopo_proc)
 ut_test(test_proc_columns.cc ubertopo_proc)
 ut_test(test_proc_collections.cc ubertopo_proc)
 ut_test(test_proc_coll_types.cc ubertopo_proc)
+ut_test(test_proc_frames.cc ubertopo_proc)
 # the proof graph of plan 2026-12-23-evaluator-core, without coredcc
 ut_test(test_proc_facade.cc ubertopo_proc)
 target_compile_definitions(test_proc_facade PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

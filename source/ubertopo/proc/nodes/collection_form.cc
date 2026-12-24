@@ -1,6 +1,7 @@
 /* The TypeFns of `coll` and `column`: their hash, their ids, and the form in which a state saves them. */
 
 #include "ubertopo/proc/nodes/collection.h"
+#include "ubertopo/proc/nodes/frame.h"
 
 #include "litestl/io/bytes.h"
 #include "litestl/util/set.h"
@@ -135,7 +136,7 @@ static bool check_rows(const IdArray &ids, string &why)
 static CellsPtr read_cells(ByteReader &r, int rows, string &why)
 {
   const uint8_t number = r.u8();
-  if (r.failed() || number > uint8_t(CellType::Ref)) {
+  if (r.failed() || number > uint8_t(CellType::Frame)) {
     why = "a column has a type that isn't known";
     return CellsPtr();
   }
@@ -170,8 +171,19 @@ static CellsPtr read_cells(ByteReader &r, int rows, string &why)
       b.add_ref(id);
       break;
     }
+    case CellType::Frame: {
+      Frame f;
+      r.get(f.at, sizeof(f.at));
+      r.get(f.turn, sizeof(f.turn));
+      if (!has_one_form(f)) {
+        why = "a frame isn't in its one form";
+        return CellsPtr();
+      }
+      add_frame(b, f);
+      break;
+    }
     default: {
-      double v[4];
+      double v[kMaxCellNumbers];
       r.get(v, size_t(numbers) * sizeof(double));
       b.add_vector(v);
     }

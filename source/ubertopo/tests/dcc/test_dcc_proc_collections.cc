@@ -39,12 +39,24 @@ proc::OpTable wall_table()
 
 cd::Status register_walls(cd::Runtime &rt)
 {
-  return dcc::add_proc_payloads<"coll", "column", "choice", "wall">(rt);
+  return dcc::add_proc_payloads<"coll", "column", "choice", "column_name", "wall">(rt);
 }
 
 struct WallDoc : Doc {
   WallDoc() : Doc(wall_table(), dcc::ProcSnapshots(), register_walls) {}
 };
+
+/* A host that doesn't know the list type of attr.remove yet. */
+void test_missing_type()
+{
+  cd::Runtime rt;
+  UT_CHECK(ok(cd::registerGraphBlocks(rt)) && ok(dcc::add_proc_payloads<"coll", "column", "choice", "wall">(rt)));
+  const proc::OpTable table = wall_table();
+  const cd::Status s = dcc::register_proc_graphs(rt, table, dcc::ProcSnapshots());
+  UT_CHECK(s.code() == cd::StatusCode::FailedPrecondition &&
+           std::string(s.message()).find("the socket type proc.column_name has to be registered first") != std::string::npos);
+  UT_CHECK(ok(dcc::add_proc_payloads<"column_name">(rt)) && ok(dcc::register_proc_graphs(rt, table, dcc::ProcSnapshots())));
+}
 
 void test_types()
 {
@@ -57,7 +69,8 @@ void test_types()
              {"series", 2, 1, 0},         {"series.each", 3, 1, 0},   {"attr.get", 1, 1, 1},    {"attr.set", 2, 1, 1},
              {"attr.join", 2, 1, 2},      {"column.math", 3, 1, 1},   {"column.floor", 1, 1, 0}, {"column.vec3", 3, 1, 0},
              {"column.compare", 3, 1, 1}, {"column.is", 2, 1, 0},     {"filter", 2, 2, 0},      {"random.pick", 3, 1, 2},
-             {"choice.add", 3, 1, 0},     {"switch.coll", 3, 1, 0}};
+             {"choice.add", 3, 1, 0},     {"switch.coll", 3, 1, 0},   {"attr.remove", 2, 1, 1},  {"column.has_ref", 1, 1, 0},
+             {"column_name.add", 2, 1, 0}};
   for (const auto &op : ops) {
     const cd::NodeType *type = types.find((std::string("proc.") + op.name).c_str());
     const bool good = type && int(type->inputs.size()) == op.inputs && int(type->outputs.size()) == op.outputs &&
@@ -103,6 +116,8 @@ Recipe street()
   d.out(2, "openings", "coll");
   d.out(3, "kinds", "column");
   d.out(4, "middle", "column");
+  d.out(5, "on a wall", "column");
+  d.out(6, "without wall", "coll");
   d.node(10, "wall.rows", {}, {{"items", entries({wall(4, "street", 3), wall(2, "party", 9), wall(1, "street", 0), wall(3, "street", 2)})}});
   d.node(11, "attr.get", {{"items", at(10, "items")}}, {{"name", name("use")}});
   d.node(12, "column.is", {{"a", at(11, "values")}, {"text", lit("street")}});
@@ -118,6 +133,13 @@ Recipe street()
   d.result(2, at(16, "items"));
   d.result(3, at(19, "values"));
   d.result(4, at(18, "values"));
+  d.node(20, "attr.get", {{"items", at(16, "items")}}, {{"name", name("parent")}});
+  d.node(21, "column.has_ref", {{"a", at(20, "values")}});
+  d.node(22, "column_name.add", {{"name", lit("wall_bays")}});
+  d.node(23, "attr.remove", {{"items", at(16, "items")}, {"before", at(22, "items")}},
+         {{"names", entries({entry({{"name", name("wall_key")}}), entry({{"name", name("parent")}})})}});
+  d.result(5, at(21, "flags"));
+  d.result(6, at(23, "items"));
   return r;
 }
 
@@ -160,6 +182,8 @@ void test_street()
   UT_CHECK(is_text(cells_text(*openings.find("wall_key")), "int 4 4 4 3 3"));
   UT_CHECK(is_text(cells_text(*openings.find("wall_use")), "string street street street street street"));
   UT_CHECK(is_text(column(2), "float 0.5 1.5 2.5 0.5 1.5"));
+  UT_CHECK(is_text(column(3), "bool true true true true true"));
+  UT_CHECK(is_text(names_text(static_cast<const proc::Collection &>(*r.outputs[4].object())), "number wall_use"));
   /* some seed picks something else, and the one from before gives the same again */
   const std::string before = column(1);
   std::set<std::string> picks = {before};
@@ -185,6 +209,7 @@ void test_street()
 int main()
 {
   test_types();
+  test_missing_type();
   test_street();
   return ut_test_end();
 }
