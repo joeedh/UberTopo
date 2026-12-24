@@ -1,6 +1,6 @@
 # Placement record: tests
 
-Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2. The number in brackets is the [stage](../2026-12-24-placement-record.md#5-stages) that adds the test.
+Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 3. The number in brackets is the [stage](../2026-12-24-placement-record.md#5-stages) that adds the test.
 
 ## Those that would show that the design is wrong
 
@@ -18,7 +18,7 @@ Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2. The num
 | Test | The failure it catches |
 |---|---|
 | `frame.make` with directions of any length along the axes, from 5·10⁻³²⁴ to 1.7·10³⁰⁸, compared with a table written by hand | A sign in one of the four formulas for the quaternion; squares that overflow or become 0 |
-| (3, 4, 0) times 3·10⁻¹⁶² gives (0.6, 0.8, 0) | A direction that comes out wrong without an error, because its squares lost their digits |
+| (3, 4, 0) times 3·10⁻¹⁶² gives (0.6, 0.8, 0) within 10⁻¹⁵ | A direction that comes out wrong without an error, because its squares lost their digits |
 | Random directions: the matrix has x and z where they were asked for. Cases that need each of the four formulas | A formula that no quarter turn uses |
 | x and z parallel, nearly parallel, 0, NaN and infinity: errors | A frame of NaN, or one that depends on rounding |
 | The same turn reached in two ways through quarter turns has one hash. −0 in a position | A result that isn't found in the cache, or two files that differ |
@@ -26,6 +26,17 @@ Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2. The num
 | A product whose position overflows: an error with the row | An infinite number in a result |
 | Columns of frames through `filter`, `attr.join`, groups and a saved state | A cell type that was forgotten in a `switch` |
 | `column.frame` with a column for x, for z, for both and for none, with rows in another order | Rows matched by place and not by id |
+
+## `attr.remove` and `column.has_ref` (1)
+
+| Test | The failure it catches |
+|---|---|
+| `attr.remove` of one, of several and of all columns: ids, draw keys, their order and the other columns stay. The input still has them | Rows that are made again; a shared table that is changed |
+| A name that isn't there; a name twice, once as an entry and once through `before`; an empty name | A misspelt name that does nothing |
+| Set a column and remove it: the hash is that of the table before | A result that isn't found in the cache |
+| `series.each`, then `attr.join` with an empty prefix, with and without `attr.remove` of the names that both have | The way that [ops.md](ops.md#several-parts-on-each-connector) describes is closed |
+| `column.has_ref` with null, with a ref to a row and with one to a row that was filtered out: false, true, true. Another cell type: an error | A null that counts as a ref; an op that looks for the row |
+| Both behind a group's border and in a graph from a coredcc document. `column_name` missing in the host's list: the error names it | A list type that only works without coredcc |
 
 ## Parts and `read` (2)
 
@@ -70,10 +81,24 @@ Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2. The num
 | `place.mate` again with moved parents | A parent that is lost after the first mate |
 | `place.mate` with a parent among the items, with `connector_of` set to a row of its own table by `attr.set` | Results that depend on the order of rows |
 | A filtered-out parent: `place.mate` and `attr.join` stop and name the row | A silent null |
-| `place.move`, `place.offset` and `place.mate` with a second column of frames: each refuses | Wires that stay behind at one end |
+| `place.move`, `place.offset`, `place.turn` and `place.mate` with a second column of frames: each refuses and names it. After `attr.remove` it runs | Wires that stay behind at one end |
 | The reader for hosts on each case of [record.md](record.md#moving): moved poles, two of three tables moved, arms mated again without their insulators: it reports the rows. All three moved: it reports nothing | Parts that hang in the air without a message |
 | The reader with one id in two tables: an error. Without the parents' table: the parts are listed and reported | An id that means two things; a filter that stops a host |
-| The reader after 1,000 moves of all tables by up to 10 km: nothing reported | A tolerance that is too small |
+| The reader after 1,000 moves of all tables by up to 10 km, for attached and for placed parts: nothing reported | A tolerance that is too small |
+| The reader with parts that are shifted by 2⁻¹³ m, and with parts that are turned by 2⁻¹⁹ about y, both attached and placed: reported. With 2⁻¹⁵ m and 2⁻²¹: not reported [run for these four] | A tolerance that is too large, or one that isn't used |
+| Signs that were only placed, then the poles are raised: reported. Each row of the [table with the lamps](record.md#parts-that-were-moved-on-purpose) | Placed parts that hang in the air without a message; reports about parts that stand right |
+| 1,000 parts with one fault: one report with 1,000 rows. Two reasons in one table: two reports | A host that is flooded |
+| Placed parts with `mirror` = false on mirrored poles, and placed parts whose poles aren't shown: nothing reported. A pole whose prototype lost the connector: reported | False alarms; a crash on a missing connector |
+| `place.turn` with quarter turns, mirrored and not: each corner is where the matrices put the part that was turned first, bit for bit. The origin stays | The turn on the wrong side of the frame, or not mirrored |
+| `place.turn` before and after `place.move` with `mirrored`: the same | A mirrored assembly that isn't the mirror image |
+| `place.turn` about a point of the part, by two nodes: the point stays, mirrored and not | A gate that turns beside its hinge |
+| `each` in another order than the rows; `by` and `each` together; neither; a row without a value; another cell type | Rows matched by place; a silent choice between two |
+| `place.turn` on an attached row: an error with its connector. After `attr.remove` of the four columns it runs, and the reader says nothing. A row whose `attached_to` is null: it runs | An attachment that no longer says where the part stands |
+| The turn of poles before their arms are attached: the arms follow | Connectors calculated from the old frame |
+| `place.mate` with `offsets`: a gap for each row, also in `mate_offset`. Several discs on each connector, as in [ops.md](ops.md#several-parts-on-each-connector) | Parts that all stand in one place |
+| Wires between arms with different connectors, as in [ops.md](ops.md#wires-between-poles-with-different-connectors) | A connector without a partner that stops the run |
+| `place.offset` with `by`, with `heights`, with both and with neither | An optional ground that a group can't pass on |
+| A random turn from a table of headings, as in [ops.md](ops.md#a-random-turn-for-each-tree); a tree is added: the others keep theirs | A turn that depends on a place |
 | A row is added in front: ids, draw keys and frames of the others stay | Ids made from places |
 | The same assembly at depths 1, 2 and 3 with one seed: equal picks and frames | A draw key with a depth in it |
 | More connectors than `max_ids` allows | Memory taken before the check |
@@ -86,7 +111,7 @@ Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2. The num
 | `body.realize` of one body in 8 turns, mirrored and not: volume positive, each corner where the matrix puts it | Triangles inside out |
 | `body.realize` of a prototype that holds something else | A cast to the wrong type |
 | A document with links of `frame`, `proto` and `connector`, and one with a type that the host didn't register | A socket type that is missing without an error |
-| G2's text is made from its document and read back | Signatures that don't fit a real generator |
+| G2's text is made from its document and read back, with and without a ground | Signatures that don't fit a real generator |
 
 ## The proof (6)
 
@@ -107,7 +132,7 @@ By hand and not in CI, on the machine that plan 3 used. They go into the outcome
 | One pole type gets taller, with 1,000 poles | Only the ops from the prototype on | Is work repeated that needn't be? |
 | `max_bytes`, the cache's estimate, and litestl's count | Within 25% | Stop rule |
 | Bytes for each instance, from 1,000 to 100,000 | About 180 inside its group, and about 60 more for each group it left | Claim 20 |
-| An unchanged run with a table of 10,000 different prototypes, and with ten tables that share its column (stage 3) | Not known; about 20,000 lookups for each table | `max_bytes` looks up all parts in every run. The [way out](prototypes.md#the-cache-counts-parts) is written down |
+| An unchanged run with a table of 10,000 different prototypes from `test.prototypes`, and with ten tables that share its column (stage 3) | Not known; about 20,000 lookups for each table | `max_bytes` looks up all parts in every run. The [way out](prototypes.md#the-cache-counts-parts) is written down |
 | The reader for hosts with 100,000 rows (stage 4) | Not known. One table of all ids | A host calls it after each run |
-| `place.at`, `place.connectors` and `place.mate` with 100,000 rows: the op alone and the whole run | The whole run like `attr.join` in plan 3: up to 250 ms | Plan 8 needs it |
+| `place.at`, `place.connectors`, `place.mate` and `place.turn` with 100,000 rows: the op alone and the whole run | The whole run like `attr.join` in plan 3: up to 250 ms | Plan 8 needs it |
 | The line at one depth and at three, with prototypes inside and passed in | Three times the bodies against once | Position 3 |

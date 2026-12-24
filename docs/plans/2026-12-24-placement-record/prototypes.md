@@ -1,6 +1,6 @@
 # Placement record: prototypes
 
-Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2.
+Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 3.
 
 ## The value
 
@@ -140,21 +140,23 @@ prototypes once, and then the numbers.
 
 ## Assemblies as parts (plan 9)
 
-The owner decided that a finished assembly can become one part and be copied as a whole, and that plan 9 builds it (PD-018). Nothing of it is built here. It wasn't part of the pressure test, so plan 9 has to
-check it.
+The owner decided that a finished assembly can become one part and be copied as a whole, and that plan 9 builds it (PD-018). Nothing of it is built here. The second check looked at it by reading:
+nothing in this plan's storage stands in the way. Plan 9 has to check it again.
 
 **What plan 9 has to settle:**
 
 | Topic | The question |
 |---|---|
-| Content | A prototype whose content is the tables of an assembly. Today `add_prototypes` refuses that |
+| Content | A prototype whose content is the tables of an assembly. Today `add_prototypes` refuses that. An assembly is several tables, but a prototype has one content: either `merge` comes first, or a new type that holds several tables |
 | Naming an element | A path: the instance of the assembly, the instance inside it, the element in its body. Now it is one pair |
-| Joints | Each copy needs its own values, for example how far its gate is open. So the values belong to the copy and not to the shared assembly |
-| Connectors | Which connectors of the inner parts the assembly offers to the outside, and under which names |
+| Joints | Each copy needs its own values, for example how far its gate is open. So the values belong to the copy and not to the shared assembly: as columns of the copy's row, or in a table beside it |
+| Connectors | Which connectors of the inner parts the assembly offers to the outside, and under which names. No op makes a list of connectors from the rows of a table yet |
+| Connectors on moving parts | A connector on an inner part that moves, such as a camera on a turning mast, stands elsewhere in each copy. `place.connectors`, `place.mate` and the reader for hosts take connectors from the prototype alone, so all three have to change |
 | Reading a file | A greatest nesting, checked while reading |
 | Counting and drawing | Shared parts are counted once at every level. The host needs a list inside a list, or gets the instances written out ([host.md](host.md)) |
 
 **What this plan does so that it stays possible:**
 - `coll` as content is refused with an error. Allowing it later changes no graph that runs today.
-- An instance's row says nothing about what its prototype holds, so an assembly needs no other columns.
+- An instance's row says nothing about what its prototype holds, so the agreed columns keep their meaning for an assembly. The joint values of each copy have to be added. All names that start with `mate_` are reserved, so there is room for them.
+- An attached row has `mate_connector` and `mate_offset`, from which the frames of the inner parts can be calculated again.
 - Prototypes keep the levels and pairs of their content's ids, so a longer path can be built from the same pairs.
