@@ -2,14 +2,12 @@
  * parameter that is a list, edited with coredcc's commands, and lists on links. Also stored values that
  * don't fit their parameter's definition (PD-016). proc/ alone is tested in test_proc_lists.cc. */
 
+#include "proc_list_edits.h"
 #include "proc_spike_dcc.h"
 
 #include "ubertopo/dcc/proc/payload.h"
 #include "ubertopo/proc/list.h"
 #include "ubertopo/proc/run.h"
-
-#include "coredcc/command/list_commands.h"
-#include "coredcc/command/set_property.h"
 
 #include <map>
 
@@ -172,43 +170,22 @@ struct ListDoc : Doc {
     UT_CHECK(ok(g.def->setParam(cd::NodeId{10}, "corners", list(corners))));
     return g;
   }
-  /* Paths start at the block of @p g. */
-  cd::Context inside(const Graph &g)
-  {
-    cd::PointerRef r;
-    r.data = lib.data(g.h);
-    r.type = cd::StructId::of(cd::kGraphDefType);
-    r.owner = cd::OwnerKey::ofBlock(g.id);
-    return cd::Context(&rt, &lib, r);
-  }
   /* A command on the corners of the node 10, as one undo step. */
   bool change(const Graph &g, const char *command, std::initializer_list<Arg> args)
   {
-    cd::Context c = inside(g);
-    c.setExecutor(&executor);
-    const cd::CommandDef *def = rt.ext<cd::CommandRegistry>().find(command);
-    cd::PropertyBag in = def->newInputs();
-    UT_CHECK(ok(in.set("path", cd::PropValue::ofString(kCorners))));
-    for (const Arg &a : args) {
-      UT_CHECK(ok(in.set(a.name, a.value)));
-    }
-    return ok(executor.run(c, *def, std::move(in)).status());
+    return edit_list(*this, g, kCorners, command, args);
   }
   bool insert(const Graph &g, int index, int from = -1)
   {
     return change(g, cd::kListInsertCommand, {{"index", whole(index)}, {"from", whole(from)}});
   }
-  /* A redo runs the command again, and so looks its path up. */
   bool redo(const Graph &g)
   {
-    cd::Context c = inside(g);
-    return ok(executor.redo(c));
+    return redo_inside(*this, g);
   }
   bool set(const Graph &g, const std::string &path, const cd::PropValue &v)
   {
-    cd::Context c = inside(g);
-    c.setExecutor(&executor);
-    return ok(cd::setValueUndo(c, path, v));
+    return set_value(*this, g, path, v);
   }
 };
 

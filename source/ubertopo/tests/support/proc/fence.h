@@ -5,32 +5,13 @@
 
 #include "spike_bench.h"
 
-#include <algorithm>
-#include <chrono>
+#include "../proc_data.h"
 
 namespace ubertopo::test {
 
 inline PersistentId path_id(int vertex)
 {
   return PersistentId{uint64_t(vertex + 1), 0xfce};
-}
-
-inline std::string read_file(const std::string &name)
-{
-  const std::string path = std::string(UT_PROC_DATA_DIR) + "/" + name;
-  std::string out;
-  FILE *f = fopen(path.c_str(), "rb");
-  if (!f) {
-    fprintf(stderr, "can't open %s\n", path.c_str());
-    UT_CHECK(false);
-    exit(1);
-  }
-  char buffer[4096];
-  for (size_t n; (n = fread(buffer, 1, sizeof(buffer), f)) > 0;) {
-    out.append(buffer, n);
-  }
-  fclose(f);
-  return out;
 }
 
 inline std::string values_name(int frame)
@@ -97,38 +78,6 @@ inline std::string wrapped(std::string text)
 end
 )");
   return text;
-}
-
-/* A Fence of the wrapped text with the values of the plain one. */
-inline void copy_values(const Fence &from, Fence &to)
-{
-  for (size_t d = 0; d < from.values.defs.size(); d++) {
-    for (size_t e = 0; e < to.program.defs.size(); e++) {
-      if (view(to.program.defs[e].label) == view(from.program.defs[d].label)) {
-        to.values.defs[e] = from.values.defs[d];
-      }
-    }
-  }
-  to.values.inputs = from.values.inputs;
-}
-
-/* ---- Times ---- */
-
-inline double ms_since(std::chrono::steady_clock::time_point start)
-{
-  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-}
-/** The median time of @p rounds calls. */
-template <typename F> double median_ms(int rounds, F &&f)
-{
-  std::vector<double> times;
-  for (int i = 0; i < rounds; i++) {
-    const auto start = std::chrono::steady_clock::now();
-    f();
-    times.push_back(ms_since(start));
-  }
-  std::sort(times.begin(), times.end());
-  return times[times.size() / 2];
 }
 
 } // namespace ubertopo::test

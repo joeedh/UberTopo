@@ -1,0 +1,203 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.join 1
+op attr.set 1
+op column.floor 1
+op column.is 1
+op column.math 1
+op filter 1
+op math.compare 1
+op math.mul 1
+op random.pick 1
+op series.each 1
+op switch.coll 1
+op wall.rows 1
+def d1 group
+  in 1 coll "walls"
+  in 2 float "module"
+  in 3 float "margin"
+  in 4 float "storey"
+  in 5 float "sill"
+  out 6 coll "openings"
+  node 101 math.mul
+    a = in 3
+    b = value
+  node 102 attr.get
+    param name "width"
+    items = in 1
+  node 103 column.math
+    param op add
+    a = 102 values
+    b = none
+    number = 101 value
+  node 104 column.math
+    param op div
+    a = 103 values
+    b = none
+    number = in 2
+  node 105 column.math
+    param op add
+    a = 104 values
+    b = none
+    number = value
+  node 106 column.math
+    param op max
+    a = 105 values
+    b = none
+    number = value
+  node 107 column.floor
+    a = 106 values
+  node 108 attr.set
+    param name "bays"
+    items = in 1
+    values = 107 values
+  node 109 attr.set
+    param name "usable"
+    items = 108 items
+    values = 103 values
+  node 110 series.each
+    parents = 109 items
+    first = value
+    counts = 107 values
+  node 111 attr.join
+    param by "parent"
+    param prefix "wall_"
+    items = 110 items
+    from = 109 items
+  node 112 attr.get
+    param name "wall_usable"
+    items = 111 items
+  node 113 attr.get
+    param name "wall_bays"
+    items = 111 items
+  node 114 column.math
+    param op div
+    a = 112 values
+    b = 113 values
+    number = value
+  node 115 attr.get
+    param name "number"
+    items = 111 items
+  node 116 column.math
+    param op add
+    a = 115 values
+    b = none
+    number = value
+  node 117 column.math
+    param op mul
+    a = 116 values
+    b = 114 values
+    number = value
+  node 118 column.math
+    param op add
+    a = 117 values
+    b = none
+    number = in 3
+  node 119 attr.set
+    param name "x"
+    items = 111 items
+    values = 118 values
+  node 120 attr.get
+    param name "wall_storeys"
+    items = 119 items
+  node 121 series.each
+    parents = 119 items
+    first = value
+    counts = 120 values
+  node 122 attr.join
+    param by "parent"
+    param prefix "bay_"
+    items = 121 items
+    from = 119 items
+  node 123 attr.get
+    param name "number"
+    items = 122 items
+  node 124 column.math
+    param op mul
+    a = 123 values
+    b = none
+    number = in 4
+  node 125 column.math
+    param op add
+    a = 124 values
+    b = none
+    number = in 5
+  node 126 attr.set
+    param name "z"
+    items = 122 items
+    values = 125 values
+  result 6 = 126 items
+def d2 group
+  in 1 int "seed"
+  in 2 int "level"
+  out 3 coll "records"
+  node 101 wall.rows
+    before = none
+  node 102 attr.get
+    param name "use"
+    items = 101 items
+  node 103 column.is
+    a = 102 values
+    text = value
+  node 104 filter
+    items = 101 items
+    flags = 103 flags
+  node 105 group d1
+    1 = 104 match
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+  node 106 random.pick
+    param name "window"
+    items = 105 6
+    seed = in 1
+    before = none
+  node 107 attr.set
+    param name "window"
+    items = 105 6
+    values = 106 values
+  node 108 math.compare
+    param op greater
+    a = in 2
+    b = value
+  node 109 switch.coll
+    choice = 108 flag
+    no = 104 match
+    yes = 107 items
+  result 3 = 109 value
+def d3 group
+  in 1 int "seed"
+  in 2 int "level"
+  out 3 coll "records"
+  node 101 group d2
+    1 = in 1
+    2 = in 2
+  result 3 = 101 3
+def d4 group
+  in 1 int "seed"
+  in 2 int "level"
+  out 3 coll "records"
+  node 101 group d3
+    1 = in 1
+    2 = in 2
+  result 3 = 101 3
+def d5 root
+  in 1 int "seed"
+  in 2 int "level"
+  out 3 coll "facade"
+  out 4 coll "floor"
+  out 5 coll "tower"
+  node 101 group d2
+    1 = in 1
+    2 = in 2
+  node 102 group d3
+    1 = in 1
+    2 = in 2
+  node 103 group d4
+    1 = in 1
+    2 = in 2
+  result 3 = 101 3
+  result 4 = 102 3
+  result 5 = 103 3
+end
