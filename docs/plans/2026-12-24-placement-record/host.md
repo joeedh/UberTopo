@@ -1,0 +1,68 @@
+# Placement record: for forge-planner
+
+Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 1. It says what a list of instances needs from coredcc's render-geometry capability, which has no plan for them yet, and which socket types a document needs.
+coredcc was read at `bd20970`.
+
+## What a generator has to show
+
+- **Collections of instances,** such as 1,000 poles, 1,000 arms and 2,000 insulators, with 4 prototypes in all, and bodies of their own (walls, wires).
+- **Each instance:** an id of 128 bits, a prototype, a position and turn in doubles, a mirrored flag, and named attributes.
+- **They are derived.** The document holds the graph, not the instances. They would be shown through a Transient block, as the strategy says (07-ubertopo-kernel.md).
+- **Decided already** (strategy, decision 15): the capability carries instances as a list of transforms over a prototype's mesh, for forgedcc's renderer and for Unreal.
+
+## What the list should have
+
+| Topic | What the record needs | Why |
+|---|---|---|
+| **The mesh of a prototype** | A block gives a list of prototypes, each with the same functions as a block's own geometry now (`version`, `fill`, `changes`). It doesn't have to be a block of the document | A prototype is a value of a run. As a block it would have a name, an undo history and a user count that nobody wants |
+| **A key for each mesh** | 128 bits, equal for equal content, also in two blocks | Two tiles or two generators with the same pole should upload one mesh. UberTopo has such a hash |
+| **The transform** | 3 × 4 `float` for each instance, relative to one origin in `double` for the list | At 1,000 km from the origin a `float` is off by 3 cm. UberTopo's frame is made into this matrix |
+| **Mirroring** | Only the determinant's sign, no flag beside it. The list's documentation says that a negative one turns the winding over | One fact in one place. forgedcc's renderer goes by the determinant already |
+| **Keys and order** | For each instance a key of 128 bits. The order is the graph's and can shift by one when a row is added | A selection, an override and an upload of only what changed all need the key |
+| **Changes** | Between two versions: which keys came, went, moved, or got other attributes. "Everything" is a valid answer | A gate that moves shouldn't upload 100,000 trees |
+| **Attributes for each instance** | Named arrays of `float` with 1 to 4 numbers, and integers. A material reads them by name, like a mesh's attributes. Text stays with the block | Color variation, age, wetness. A material by name is the host's matter |
+| **Materials** | A prototype can have several: a number for each face and names for the numbers. An instance can replace all of them by one | A pole of timber with a steel cap. Now one block has one material |
+| **Bounds** | Of each prototype. The renderer calculates those of the instances | Otherwise 100,000 boxes are passed for nothing |
+| **Large numbers** | Arrays, not a call for each instance. 100,000 in one block should work, and more in several blocks (tiles) | A stand of trees (G4). With 48 bytes for a matrix and 16 for a key, 100,000 take 6.4 MB |
+| **Several lists in one block** | Allowed, or the block joins them. Keys differ between lists | Poles, arms and insulators are three collections |
+
+**Not needed now:** instances of instances, and scaling. A 3 × 4 matrix can hold a scale later. Whether the list should allow lists inside prototypes depends on [question 2](../2026-12-24-placement-record.md#for-the-owner).
+
+## Picking
+
+- `PickHit::instance` and `PickSink::instance` exist, as a number of 32 bits. The block says which number is which instance, as with faces.
+- **What it has to mean:** `instance` is the place in the list of the version that was drawn, and `element` the face in the numbering of the *prototype's* mesh. The block turns both into the pair (instance id, id in the prototype).
+- **Points and normals** are calculated in the object's space, says `pick.h`. For an instance they have to go through its matrix too, and a mirrored one turns the normal over. That is the place for a test.
+- **Boxes:** picking by a rectangle has to give instances without going through all faces of all of them.
+- **The question for the capability's plan:** can an instance be selected in the editor, and what does the selection store? This record offers the key. Something that stores the place would select another pole after an edit.
+
+## Faces on the screen
+
+A block's mesh can have face numbers up to 16,777,215 (coredcc `docs/render-geometry.md`). With instances a pixel has to give the object, the instance and the face. How the renderer stores that is its own matter
+(Track C) and doesn't affect the record.
+
+## Socket types
+
+All are payloads without a literal, registered under names with the prefix `proc.`:
+
+| Socket type | What | State |
+|---|---|---|
+| `proc.coll`, `proc.column` | Collections, instances among them, and columns | Used since plan 3 |
+| `proc.frame` | A position and a turn | New |
+| `proc.proto` | A prototype, whatever it holds | New |
+| `proc.connector` | A list of connectors, on links between `connector.add` and `proto.make` | New, a list type |
+| `proc.body` | A body | Test type now, real in plan 5 |
+
+- **No socket type for one connector and none for an instance:** a connector is found by its name, a string, and an instance is a row.
+- **`mate` is an enum parameter,** not a socket.
+- **Now each needs a C++ type** that `add_proc_payloads<"frame", "proto", "connector">` makes, and the host has to list the names. The plan for payload sockets registered by name, which is being written, would end that. What it has to allow for this
+  record: a name that comes from an op table at run time, a list type and an opaque type alike, no literal, and an error if a second kit registers the same name for something else.
+- **`mat4` and `quat` aren't used,** though coredcc has them with a literal. `mat4` can hold shear, `quat` has no position and usually length 1, and `proc/` has neither type. A gizmo that writes a position and two directions into the
+  inputs of `frame.make` would do.
+
+## What this plan assumes, and would change if it were otherwise
+
+1. An instance can be found again by a key of 128 bits, not only by its place in the list.
+2. The mesh of a prototype can come from something that isn't a block of the document.
+
+If one of them can't be had, UberTopo can still draw instances: one block for each prototype, and a table in the block from places to ids. Selections would then have to be translated after each run.

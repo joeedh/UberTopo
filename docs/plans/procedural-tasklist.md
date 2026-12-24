@@ -18,7 +18,7 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plan 2 is done. Plan 3 is built. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plan 2 is done. Plan 3 is built. Plan 4 is a draft. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
 to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3).
 
@@ -27,7 +27,7 @@ to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3).
 | 1 | [Road builder extraction](2026-12-20-road-builder-extraction.md) (not written yet) | Move the road and daylight builders from `curves/` to `gen/road/`; rename `road3` to `corridor3` if saved files and content hashes allow it | — | to plan |
 | 2 | [Bridge spike](2026-12-23-bridge-spike.md) | From a `GraphDef` to IR text to a result, then the same text run without coredcc (DEC-027). [Outcome](2026-12-23-bridge-spike-outcome.md) | — | done |
 | 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache. [Outcome](2026-12-23-evaluator-core-outcome.md) | 2 | built (2026-12-23), [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10) |
-| 4 | Placement record | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type | — | to plan |
+| 4 | [Placement record](2026-12-24-placement-record.md) | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type | — | draft (2026-12-24) |
 | 5 | Simple building (G1) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation | 3, 4 | to plan |
 | 6 | Barriers and power lines (G2) | Stage 2: stations, sweep, revolve, mirror, arrays, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | to plan |
 | 7 | Terrain tile with a road (G3) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 1, 6 | to plan |
@@ -82,4 +82,4 @@ What the [evaluator core](2026-12-23-evaluator-core-outcome.md) left for each pl
 
 ## Open questions for the owner
 
-None at the moment. Plan 3's five were answered on 2026-12-23 (PD-013 to PD-017).
+Plan 4 asks three: the size of single instances, parts made from parts, and how connectors meet ([questions](2026-12-24-placement-record.md#for-the-owner)). Plan 3's five were answered on 2026-12-23 (PD-013 to PD-017).
