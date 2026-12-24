@@ -1,6 +1,6 @@
 # Placement record: frames
 
-Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 1.
+Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2.
 
 ## What a frame is
 
@@ -45,12 +45,14 @@ All use only + − × ÷, comparisons, and scaling by powers of two, so they are
 | From directions x and z | Below |
 
 **From directions:**
-1. Scale z to length 1, and x too. An error if a length is 0 or isn't finite.
-2. Subtract from x its part along z. If what is left has a squared length under 10⁻¹², the two are parallel: an error.
-3. Scale x to length 1 again; y = z × x.
-4. Read the quaternion from the matrix without a `sqrt`: of the four usual formulas take the one with the largest first number, and the first one if two are equal. The length doesn't matter.
+1. Scale z by the power of two that brings its largest number to 1 or more and below 2, and x too. An error if all three numbers are 0, or if one is NaN or infinite. Without this step the squares of very long or very
+   short directions overflow or become 0.
+2. Scale both to length 1.
+3. Subtract from x its part along z. If what is left has a squared length under 10⁻¹², the two are parallel: an error.
+4. Scale x to length 1 again; y = z × x.
+5. Read the quaternion from the matrix without a `sqrt`: of the four usual formulas take the one with the largest first number, and the first one if two are equal. The length doesn't matter.
 
-Directions along the axes, of any length, give one of the 24 exact turns [run].
+Directions along the axes, of any length that a `double` can hold, give one of the 24 exact turns [run for 12 lengths from 5·10⁻³²⁴ to 1.7·10³⁰⁸].
 
 **Attaching a part.** P is the parent's frame, C its connector, D the part's own connector, and F = (0, 1, 0, 0) the half turn about x that makes the two z directions face each other. O is a shift by `offset` along z.
 m(f) is the mirror image of f if the parent is mirrored, and n(f) if the part is:
@@ -59,7 +61,9 @@ m(f) is the mirror image of f if the parent is mirrored, and n(f) if the part is
 frame of the part = P ∘ m(C ∘ O ∘ F) ∘ inverse(n(D))
 ```
 
-The x directions of the two connectors then agree. With O = 0 their origins meet.
+The x directions of the two connectors then agree. With an offset of 0 their origins meet.
+
+**A result that isn't finite** is an error of the op, with the row. Positions near the largest `double` can overflow in a product.
 
 **A connector of an instance:** P ∘ m(C), with the instance's flag.
 
@@ -80,9 +84,12 @@ Bodies of generators have coordinates on a grid with a step of 2⁻¹³ m, about
 | The frame | Result on the grid |
 |---|---|
 | A quarter turn, a mirror or both, and a shift by whole steps | Exact. It is what `csg::GridPlacement` can hold, so a Boolean can take the prototype without a copy |
-| Any other shift | Each coordinate is off by at most half a step, 0.06 mm. All points of an instance move alike if the turn is a quarter turn, so flat faces stay flat |
+| A quarter turn, a mirror or both, and any other shift | The shift is rounded to whole steps **first**, and then added. So all points of an instance move alike, faces stay flat and thicknesses stay the same. Each coordinate is off by at most half a step, 0.06 mm |
 | Any other turn | Each point is rounded by itself. Flat faces with more than three corners are no longer exactly flat |
 
+- **Why the shift is rounded and not each point:** `TileFrame::to_lattice` uses `std::round`, which rounds halves away from zero. With a shift of half a step, a part from −1 to +1 would go to 0 and 2 or to −1 and 2, depending on the
+  signs, and could get a step thicker. Half steps are common: centring a part whose width is an odd number of steps gives one. With points rounded one by one, 88 of 4,000 shifts split an instance; with the shift rounded first, none did [run].
+- **This needs equal steps** in the prototype and in the target. For different steps plan 5 has to say what happens.
 - **The last case is open and belongs to plan 5:** refuse it, split the faces into triangles, or give each turned instance a tolerance. This plan only builds `body.realize` for test bodies, whose
   coordinates are doubles.
 - **Large coordinates:** the grid reaches ±8,192 m from its origin. A frame has no such limit. Going there and back at 1,000 km gives an error of 5 × 10⁻¹⁰ m [run]. Graphics cards
@@ -98,4 +105,9 @@ A script with these formulas [run]:
 | Quarter turns with shifts in steps of 2⁻¹³ m, with and without a mirror, there and back | On the grid, and the same bits after going back |
 | 100,000 random frames multiplied, then their inverses | The matrix is off from right angles by 2 × 10⁻¹⁶, the same as after 1,000. The position is off by 4 × 10⁻¹¹ m, after a way to 2,335 m |
 | 2,000 random mates, for mirrored and unmirrored parts and parents | The connectors' origins meet and their z directions are opposite, within 1.2 × 10⁻¹⁴ |
+| Parent and part moved alike, up to 1,000 times | How far their connectors drift apart: the table in [record.md](record.md#the-reader-for-hosts) |
 | A part whose `base` points down, on a `seat` that points up at a height of 5 m | Position (0, 0, 5) and no turn, exactly |
+
+**The pressure test ran the formulas in C++,** with clang-cl and cl, each with and without `/arch:AVX2`, with `/fp:precise` and, for clang, without contraction. All four programs gave the same bits. gcc and clang on Linux weren't tried.
+- With contraction switched on the bits differ, so the flag in `CMakeLists.txt` is needed.
+- **`frame.split` and `frame.make` aren't inverse to the bit:** of 10,000 random turns that were split and made again, all had other bits. The turn is the same within rounding. A graph that does this runs the ops after it once more.
