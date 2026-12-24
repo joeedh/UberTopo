@@ -1,0 +1,32 @@
+# dcc/proc/: the tests of procedural graphs in documents (test_dcc_proc_*). ../CMakeLists.txt includes this file if
+# UBERTOPO_COREDCC is on. Paths are relative to tests/. The label dcc is given there.
+
+ut_test(dcc/test_dcc_proc.cc ubertopo_dcc_proc ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_pairs.cc ubertopo_dcc_proc ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_bridge.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_lists.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_random.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+add_test(NAME test_dcc_proc_random_long COMMAND test_dcc_proc_random --long)
+set_property(TEST test_dcc_proc_random_long APPEND PROPERTY LABELS long)
+ut_test(dcc/test_dcc_proc_fence.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_runs.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_generators.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_switch.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_collections.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_facade.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_grids.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_placement.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+target_compile_definitions(test_dcc_proc_grids PRIVATE
+                           UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_dcc_proc_grids_files_$<CONFIG>")
+foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_grids
+             test_dcc_proc_facade)
+  target_compile_definitions(${name} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+endforeach()
+if (MSVC)
+  # more sections than cl's default object format holds
+  foreach(name test_dcc_proc test_dcc_proc_pairs test_dcc_proc_bridge test_dcc_proc_lists test_dcc_proc_fence
+               test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_switch test_dcc_proc_collections
+               test_dcc_proc_random test_dcc_proc_grids test_dcc_proc_facade test_dcc_proc_placement)
+    target_compile_options(${name} PRIVATE /bigobj)
+  endforeach()
+endif()

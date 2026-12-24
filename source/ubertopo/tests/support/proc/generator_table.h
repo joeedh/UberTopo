@@ -3,7 +3,8 @@
 /* The ops that generators G2 (barriers and power lines) and G3 (terrain with a road) need, after
  * docs/design/procedural-generators/nodes.md, sections 3 and 4. Each has a signature and no function, so a graph
  * can be translated, checked and written, but not run. Plans 5 to 7 write the real ones. Those that proc/ has
- * already are real: math.*, switch.body, NAME.add, vec.*, and the ops on collections and columns.
+ * already are real: math.*, switch.body, NAME.add, vec.*, and the ops on collections, columns, frames, prototypes and
+ * placements. The bodies are those of the tests, and so is body.realize (placement_ops.h).
  *
  * One line is an op: its name, inputs, outputs and parameters, as "name:type". A ? after an input says
  * that it may be none, a ! after a parameter that it is structural. An op that takes a list has it as a
@@ -15,6 +16,7 @@
 #include "ubertopo/proc/op_table.h"
 
 #include "../../ut_test.h"
+#include "placement_ops.h"
 
 #include <string>
 #include <string_view>
@@ -27,9 +29,7 @@ struct OpLine {
 
 /* Values that only nodes make. `lanes` is a list that a graph builds node by node, as each lane has a list of
  * widths (PD-014). */
-inline constexpr const char *kOpaque[] = {"profile", "curve",   "body",     "proto", "place",
-                                          "terrain", "section", "corridor", "lanes"};
-inline constexpr const char *kConnector = "ref.connector";
+inline constexpr const char *kOpaque[] = {"profile", "curve", "body", "terrain", "section", "corridor", "lanes"};
 
 struct EnumLine {
   const char *name;
@@ -38,7 +38,6 @@ struct EnumLine {
 inline const EnumLine kEnums[] = {
     {"corner_style", {"mitre", "round"}},
     {"plane", {"xy", "yz", "zx"}},
-    {"mate", {"fastened", "revolute", "slider"}},
     {"occupancy", {"solid", "empty"}},
     {"segment_kind", {"line", "clothoid", "arc"}},
 };
@@ -56,8 +55,6 @@ inline const ListLine kLists[] = {
 };
 
 inline const OpLine kOps[] = {
-    /* stage 0 */
-    {"resolve", "proto:proto name:string", "connector:ref.connector status:int", ""},
     /* stage 1 */
     {"body.empty", "", "body:body", ""},
     {"profile.make", "before:corner? closed:bool", "profile:profile", "corners:corner"},
@@ -73,14 +70,7 @@ inline const OpLine kOps[] = {
     {"sweep", "profile:profile curve:curve", "body:body", "corner:corner_style!"},
     {"revolve", "profile:profile segments:int", "body:body", ""},
     {"body.mirror", "body:body", "body:body", "plane:plane!"},
-    {"proto.make", "body:body material:string", "proto:proto", ""},
-    {"connector.add", "proto:proto name:string at:vec3 turn:vec4", "proto:proto", ""},
-    {"place.at", "frames:coll proto:proto parent:place? heights:column?", "place:place", ""},
-    {"place.mate", "part:place connector:ref.connector parent:place parent_connector:ref.connector offset:float",
-     "place:place", "type:mate"},
-    {"place.connectors", "place:place name:string", "frames:coll", ""},
     {"wire.span", "pairs:coll sag:float radius:float", "body:body", ""},
-    {"body.realize", "place:place", "body:body", ""},
     /* stage 3 */
     {"terrain.grid", "origin:vec3 spacing:float", "terrain:terrain", "samples:samples"},
     {"terrain.body", "terrain:terrain block:int", "body:body", ""},
@@ -140,12 +130,14 @@ inline proc::OpTable make_table()
       def.row = "point";
       def.columns = 3;
     }
+    if (std::string_view(name) == "body") {
+      def.fns = proc_spike::body_fns(); /* proto.make.body needs them */
+    }
     check(t.add_type(def, why));
   };
   for (const char *name : kOpaque) {
     add_type(name, proc::TypeKind::Opaque);
   }
-  add_type(kConnector, proc::TypeKind::Ref);
   add_type("path", proc::TypeKind::Snapshot);
   add_type("samples", proc::TypeKind::Grid);
   for (const EnumLine &e : kEnums) {
@@ -170,6 +162,7 @@ inline proc::OpTable make_table()
     check(t.add_list(def, why));
   }
   check(t.add_switch(t.find_type("body"), why));
+  check(proc_spike::add_body_placements(t, t.find_type("body"), why) ? 0 : -1);
   for (const OpLine &line : kOps) {
     proc::OpDef op;
     op.name = line.name;
