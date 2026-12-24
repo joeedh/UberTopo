@@ -54,6 +54,8 @@ inline constexpr DomainTag ProcList = DomainTag(278);
 inline constexpr DomainTag ProcEntry = DomainTag(279);
 inline constexpr DomainTag ProcGrid = DomainTag(280);
 inline constexpr DomainTag ProcStamp = DomainTag(281);
+inline constexpr DomainTag ProcDraw = DomainTag(282);
+inline constexpr DomainTag ProcColumn = DomainTag(283);
 } // namespace tag
 
 namespace detail {
