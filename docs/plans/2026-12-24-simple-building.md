@@ -1,6 +1,6 @@
 # Procedural plan 5: the simple building (G1)
 
-- **Status:** draft 2 (2026-12-24), after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. Nothing is built. It waits for the owner's approval.
+- **Status:** draft 2 (2026-12-24), after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. Nothing is built. Approved by the owner on 2026-12-24 with its three recommendations ([PD-023 to PD-026](../procedural-decisions.md#pd-023-to-pd-026-plan-5-the-simple-building-2026-12-24)).
 - **Covers** row 5 of the [tasklist](procedural-tasklist.md): the nodes of stage 1 in [nodes.md](../design/procedural-generators/nodes.md), and the generator G1 in
   [procedural-generators.md](../design/procedural-generators.md#g1-simple-building).
 - **Details by topic:** [shapes and bodies](2026-12-24-simple-building/shape.md), [the ops](2026-12-24-simple-building/ops.md), [the proof graph and the tests](2026-12-24-simple-building/proof.md),
@@ -21,9 +21,9 @@ A graph turns the outline of a building, a list of storeys and a few numbers int
 
 | What | Who has it |
 |---|---|
-| Several buildings from one table of footprints in one run | Question 1 below. A graph makes one building; plan 9 repeats a graph for each row (`group.map`) |
+| Several buildings from one table of footprints in one run | PD-023: a graph makes one building; plan 9 repeats a graph for each row (`group.map`) |
 | Buildings that share a wall | Later. Two faces in one place make the body invalid [run] |
-| `body.realize`, which copies placed parts into one body. Plan 4 left it to this plan | Plan 6, whose poles and cross-arms touch. Question 3 below |
+| `body.realize`, which copies placed parts into one body. Plan 4 left it to this plan | Plan 6, whose poles and cross-arms touch (PD-025) |
 | Volume, normals and bounds from `measure`, edges and regions from `body.elements`, a split for columns of vectors | The first plan that needs them. G1 doesn't |
 | Pitched roofs on other than rectangular plans | The straight skeleton (PD-006) |
 | Different outlines for different storeys, eaves that stick out, balconies, rooms, stairs | Later |
@@ -147,6 +147,8 @@ Stop, write down what was found, and ask, if:
 | 15 | New in draft 2: the columns `corner` and `number` are enough for the graph to find the wall with the door | [read] `column.is` compares texts and `column.compare` numbers. **Not tested** |
 
 ## For the owner
+
+**All three are answered with yes** (2026-12-24): PD-023, PD-024 and PD-025.
 
 1. **Is one building for each run enough for now?** G1's description takes a table of footprints. I recommend one building for each run: outlines with different numbers of storeys, frames and roofs would complicate every op, and plan 9 repeats a
    graph for each row anyway. Until then a scene with ten buildings uses the group ten times.
