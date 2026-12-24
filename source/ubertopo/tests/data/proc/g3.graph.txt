@@ -1,0 +1,214 @@
+ubertopo-proc 1
+op alignment.grade 1
+op alignment.segment 1
+op body.finish 1
+op corridor.fit 1
+op corridor.place 1
+op curve.alignment 1
+op curve.stations 1
+op lanes.merge 1
+op math.mul 1
+op occupancy.rule 1
+op road.lane 1
+op road.section 1
+op road.width 1
+op terrain.body 1
+op terrain.grid 1
+def d1 group
+  in 1 vec2 "start"
+  in 2 float "heading"
+  out 3 curve "curve"
+  node 10 alignment.segment
+    param kind line
+    before = none
+    extent = value
+    start_radius = value
+    end_radius = value
+    key = value
+  node 11 alignment.segment
+    param kind clothoid
+    before = 10 segments
+    extent = value
+    start_radius = value
+    end_radius = value
+    key = value
+  node 12 alignment.segment
+    param kind arc
+    before = 11 segments
+    extent = value
+    start_radius = value
+    end_radius = value
+    key = value
+  node 13 alignment.segment
+    param kind clothoid
+    before = 12 segments
+    extent = value
+    start_radius = value
+    end_radius = value
+    key = value
+  node 14 alignment.segment
+    param kind line
+    before = 13 segments
+    extent = value
+    start_radius = value
+    end_radius = value
+    key = value
+  node 20 alignment.grade
+    before = none
+    station = value
+    height = value
+    curve = value
+  node 21 alignment.grade
+    before = 20 grades
+    station = value
+    height = value
+    curve = value
+  node 22 alignment.grade
+    before = 21 grades
+    station = value
+    height = value
+    curve = value
+  node 23 alignment.grade
+    before = 22 grades
+    station = value
+    height = value
+    curve = value
+  node 30 curve.alignment
+    segments = 14 segments
+    grades = 23 grades
+    start = in 1
+    heading = in 2
+  result 3 = 30 curve
+def d2 group
+  in 1 int "side"
+  in 2 float "lane_width"
+  in 3 float "crossfall"
+  out 4 lanes "lanes"
+  node 10 road.width
+    before = none
+    station = value
+    width = in 2
+  node 11 road.width
+    before = 10 widths
+    station = value
+    width = in 2
+  node 20 road.width
+    before = none
+    station = value
+    width = value
+  node 21 road.width
+    before = 20 widths
+    station = value
+    width = in 2
+  node 22 road.width
+    before = 21 widths
+    station = value
+    width = in 2
+  node 23 road.width
+    before = 22 widths
+    station = value
+    width = value
+  node 30 road.width
+    before = none
+    station = value
+    width = value
+  node 31 road.width
+    before = 30 widths
+    station = value
+    width = value
+  node 32 road.width
+    before = 31 widths
+    station = value
+    width = value
+  node 33 road.width
+    before = 32 widths
+    station = value
+    width = value
+  node 40 math.mul
+    a = in 3
+    b = value
+  node 41 road.lane
+    before = none
+    key = value
+    material = value
+    widths = 11 widths
+    crossfall = in 3
+    side = in 1
+  node 42 road.lane
+    before = 41 lanes
+    key = value
+    material = value
+    widths = 23 widths
+    crossfall = in 3
+    side = in 1
+  node 43 road.lane
+    before = 42 lanes
+    key = value
+    material = value
+    widths = 33 widths
+    crossfall = 40 value
+    side = in 1
+  result 4 = 43 lanes
+def d3 root
+  in 1 float "spacing"
+  in 2 float "cut"
+  in 3 float "fill"
+  in 4 float "limit"
+  in 5 vec2 "start"
+  out 6 body "body"
+  out 7 coll "stations"
+  node 10 terrain.grid
+    origin = value
+    spacing = value
+    columns = value
+  node 11 terrain.body
+    terrain = 10 terrain
+    block = value
+  node 20 group d1
+    1 = in 5
+    2 = value
+  node 21 curve.stations
+    curve = 20 3
+    spacing = in 1
+    anchor = value
+    corners = value
+    marks = none
+  node 30 group d2
+    1 = value
+    2 = value
+    3 = value
+  node 31 group d2
+    1 = value
+    2 = value
+    3 = value
+  node 32 lanes.merge
+    a = 30 4
+    b = 31 4
+  node 33 road.section
+    lanes = 32 lanes
+  node 40 corridor.fit
+    alignment = 20 3
+    section = 33 section
+    terrain = 10 terrain
+    stations = 21 frames
+    cut = in 2
+    fill = in 3
+    limit = in 4
+  node 41 corridor.place
+    ground = 11 body
+    corridor = 40 corridor
+  node 50 occupancy.rule
+    before = none
+    tag = value
+  node 51 occupancy.rule
+    before = 50 rules
+    tag = value
+  node 52 occupancy.rule
+    before = 51 rules
+    tag = value
+  node 60 body.finish
+    body = 41 body
+    rules = 52 rules
+  result 6 = 60 body
+  result 7 = 21 frames
+end

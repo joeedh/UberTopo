@@ -1,0 +1,132 @@
+ubertopo-run 1
+graph 974d6869270e1677260510cd03eb370e
+value d1/10.b 0.6
+value d1/11.y 0
+value d1/13.x 0
+value d1/20.at 0 0
+value d1/20.key 1
+value d1/21.key 2
+value d1/22.key 3
+value d1/23.key 4
+value d1/30.closed false
+value d1/33.b 0.3
+value d1/34.x 0
+value d1/34.y 0
+value d1/35.name "arm"
+value d1/35.turn 0 0 0 1
+value d2/10.first 0
+value d2/10.count 2
+value d2/12.offset 0
+value d3/10.b 0.5
+value d3/11.y -0.04
+value d3/12.y 0.04
+value d3/20.at 0 -0.06
+value d3/20.key 1
+value d3/21.key 2
+value d3/22.key 3
+value d3/23.at 0 0.06
+value d3/23.key 4
+value d3/30.closed true
+value d3/31.1 0.12
+value d3/32.cap_bottom true
+value d3/32.cap_top true
+value d3/34.material "wood"
+value d3/35.name "pole"
+value d3/35.at 0 0 0
+value d3/35.turn 1 0 0 0
+value d3/36.name "top"
+value d3/36.at 0 0 0.12
+value d3/36.turn 0 0 0 1
+value d3/37.name "earth"
+value d3/37.at 0 0 0
+value d3/37.turn 0 0 0 1
+value d4/20.at 0 0
+value d4/20.key 1
+value d4/21.at 0.03 0
+value d4/21.key 2
+value d4/22.at 0.03 0.05
+value d4/22.key 3
+value d4/23.at 0.07 0.06
+value d4/23.key 4
+value d4/24.at 0.03 0.09
+value d4/24.key 5
+value d4/25.at 0.06 0.1
+value d4/25.key 6
+value d4/26.at 0.02 0.14
+value d4/26.key 7
+value d4/27.at 0 0.14
+value d4/27.key 8
+value d4/30.closed false
+value d4/31.segments 16
+value d4/32.material "porcelain"
+value d4/33.name "foot"
+value d4/33.at 0 0 0
+value d4/33.turn 1 0 0 0
+value d4/34.name "wire"
+value d4/34.at 0 0 0.12
+value d4/34.turn 0 0 0 1
+value d5/13.offset 0
+value d5/14.offset 0
+value d5/15.offset 0
+value d6/12.b 0.5
+value d7/10.anchor 0
+value d7/10.corners true
+value d7/11.2 0.15
+value d7/11.3 12
+value d7/12.1 2.4
+value d7/16.name "pole"
+value d7/17.name "arm"
+value d7/18.type fastened
+value d7/18.offset 0
+value d7/19.1 -1
+value d7/19.2 3
+value d7/19.3 1.1 0 0
+value d7/21.name "foot"
+value d7/22.name "top"
+value d7/23.type fastened
+value d7/23.offset 0.02
+value d7/24.2 "wire"
+value d7/24.3 1.2
+value d7/24.4 0.01
+value d7/25.2 "earth"
+value d7/25.3 0.8
+value d7/25.4 0.006
+value d8/12.cap_bottom false
+value d8/12.cap_top false
+value d8/13.name "porosity"
+value d9/10.b 0.5
+value d9/11.b -0.5
+value d9/12.b 0.1
+value d9/13.y 0
+value d9/14.y 0
+value d9/16.x 0
+value d9/20.key 1
+value d9/21.key 2
+value d9/22.key 3
+value d9/23.key 4
+value d9/24.key 5
+value d9/30.closed true
+value d10/11.closed false
+value d10/21.2 2
+value d10/21.3 0.6
+value d10/22.2 3.5
+value d10/22.3 0.2
+value d10/40.state solid
+value d10/40.tag "pole"
+value d10/41.state solid
+value d10/41.tag "arm"
+value d10/42.state solid
+value d10/42.tag "wall"
+value d10/43.state empty
+value d10/43.tag "outside"
+input 1 40
+input 2 9
+input 3 true
+input 4 none
+input 5 "wood \"treated\""
+path d10/10.block 554643d4c3794f9c92f886abca24ba38
+  point 0000000000000fce0000000000000001 0 0 0
+  point 0000000000000fce0000000000000002 120 10 0
+  point 0000000000000fce0000000000000003 200 80 2
+  point 0000000000000fce0000000000000004 320 90 3
+end

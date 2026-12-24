@@ -13,6 +13,7 @@
 
 #include "proc_graph_rig.h"
 
+#include <algorithm>
 #include <deque>
 #include <functional>
 #include <map>
@@ -85,7 +86,7 @@ struct RecipeDef {
     int64_t id;
     std::string name, type; /* as in the op table */
     bool has_default = false;
-    cd::PropValue value;
+    cd::PropValue value = {};
   };
   struct Node {
     int64_t id;
@@ -165,7 +166,8 @@ public:
   }
 
   /* All steps, in the recipe's order or, with a @p seed, in a random one: each step is chosen from those
-   * whose needs are met. With @p undoable, each edit of a graph is a command. Returns the root. */
+   * whose needs are met. With @p undoable, each edit of a graph is a command, and the graphs and their
+   * interface sockets, which can't be, come first. Returns the root. */
   Graph build(uint64_t seed = 0, bool undoable = false)
   {
     Random rng(seed);
@@ -176,8 +178,10 @@ public:
     }
     while (!left.empty()) {
       std::vector<size_t> ready;
+      const bool direct_first =
+          undoable && std::any_of(left.begin(), left.end(), [](const Step *s) { return !s->edit; });
       for (size_t i = 0; i < left.size() && (seed || ready.empty()); i++) {
-        bool met = true;
+        bool met = !(direct_first && left[i]->edit);
         for (const std::string &need : left[i]->needs) {
           met = met && there.count(need) > 0;
         }

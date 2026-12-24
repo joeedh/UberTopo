@@ -1,0 +1,510 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.join 1
+op attr.set 1
+op body.finish 1
+op body.merge 1
+op body.mirror 1
+op body.realize 1
+op body.tag 1
+op column.compare 1
+op column.scale 1
+op column.vec3 1
+op connector.add 1
+op curve.polyline 1
+op curve.stations 1
+op doc.path 1
+op extrude 1
+op filter 1
+op math.add 1
+op math.mul 1
+op math.sub 1
+op occupancy.rule 1
+op place.at 1
+op place.connectors 1
+op place.mate 1
+op profile.corner 1
+op profile.from_curve 1
+op profile.make 1
+op proto.make 1
+op resolve 1
+op revolve 1
+op series 1
+op sweep 1
+op switch.body 1
+op vec.make2 1
+op vec.make3 1
+op vec.split3 1
+op wire.span 1
+def d1 group
+  in 1 float "height"
+  in 2 float "radius"
+  in 3 int "segments"
+  in 4 string "material"
+  out 5 proto "proto"
+  node 10 math.mul
+    a = in 2
+    b = value
+  node 11 vec.make2
+    x = in 2
+    y = value
+  node 12 vec.make2
+    x = 10 value
+    y = in 1
+  node 13 vec.make2
+    x = value
+    y = in 1
+  node 20 profile.corner
+    before = none
+    at = value
+    key = value
+  node 21 profile.corner
+    before = 20 corners
+    at = 11 value
+    key = value
+  node 22 profile.corner
+    before = 21 corners
+    at = 12 value
+    key = value
+  node 23 profile.corner
+    before = 22 corners
+    at = 13 value
+    key = value
+  node 30 profile.make
+    corners = 23 corners
+    closed = value
+  node 31 revolve
+    profile = 30 profile
+    segments = in 3
+  node 32 proto.make
+    body = 31 body
+    material = in 4
+  node 33 math.sub
+    a = in 1
+    b = value
+  node 34 vec.make3
+    x = value
+    y = value
+    z = 33 value
+  node 35 connector.add
+    proto = 32 proto
+    name = value
+    at = 34 value
+    turn = value
+  result 5 = 35 proto
+def d2 group
+  in 1 float "height"
+  out 2 coll "levels"
+  node 10 series
+    first = value
+    count = value
+  node 11 attr.get
+    param name "number"
+    items = 10 items
+  node 12 column.scale
+    values = 11 values
+    factor = in 1
+    offset = value
+  node 13 attr.set
+    param name "level"
+    items = 10 items
+    values = 12 values
+  result 2 = 13 items
+def d3 group
+  in 1 float "width"
+  out 2 proto "proto"
+  node 10 math.mul
+    a = in 1
+    b = value
+  node 11 vec.make2
+    x = 10 value
+    y = value
+  node 12 vec.make2
+    x = 10 value
+    y = value
+  node 20 profile.corner
+    before = none
+    at = value
+    key = value
+  node 21 profile.corner
+    before = 20 corners
+    at = 11 value
+    key = value
+  node 22 profile.corner
+    before = 21 corners
+    at = 12 value
+    key = value
+  node 23 profile.corner
+    before = 22 corners
+    at = value
+    key = value
+  node 30 profile.make
+    corners = 23 corners
+    closed = value
+  node 31 group d2
+    1 = value
+  node 32 extrude
+    profile = 30 profile
+    levels = 31 2
+    cap_bottom = value
+    cap_top = value
+  node 33 body.mirror
+    param plane yz
+    body = 32 body
+  node 34 proto.make
+    body = 33 body
+    material = value
+  node 35 connector.add
+    proto = 34 proto
+    name = value
+    at = value
+    turn = value
+  node 36 connector.add
+    proto = 35 proto
+    name = value
+    at = value
+    turn = value
+  node 37 connector.add
+    proto = 36 proto
+    name = value
+    at = value
+    turn = value
+  result 2 = 37 proto
+def d4 group
+  out 1 proto "proto"
+  node 20 profile.corner
+    before = none
+    at = value
+    key = value
+  node 21 profile.corner
+    before = 20 corners
+    at = value
+    key = value
+  node 22 profile.corner
+    before = 21 corners
+    at = value
+    key = value
+  node 23 profile.corner
+    before = 22 corners
+    at = value
+    key = value
+  node 24 profile.corner
+    before = 23 corners
+    at = value
+    key = value
+  node 25 profile.corner
+    before = 24 corners
+    at = value
+    key = value
+  node 26 profile.corner
+    before = 25 corners
+    at = value
+    key = value
+  node 27 profile.corner
+    before = 26 corners
+    at = value
+    key = value
+  node 30 profile.make
+    corners = 27 corners
+    closed = value
+  node 31 revolve
+    profile = 30 profile
+    segments = value
+  node 32 proto.make
+    body = 31 body
+    material = value
+  node 33 connector.add
+    proto = 32 proto
+    name = value
+    at = value
+    turn = value
+  node 34 connector.add
+    proto = 33 proto
+    name = value
+    at = value
+    turn = value
+  result 1 = 34 proto
+def d5 group
+  in 1 int "first"
+  in 2 int "count"
+  in 3 vec3 "step"
+  out 4 coll "frames"
+  node 10 series
+    first = in 1
+    count = in 2
+  node 11 attr.get
+    param name "number"
+    items = 10 items
+  node 12 vec.split3
+    value = in 3
+  node 13 column.scale
+    values = 11 values
+    factor = 12 x
+    offset = value
+  node 14 column.scale
+    values = 11 values
+    factor = 12 y
+    offset = value
+  node 15 column.scale
+    values = 11 values
+    factor = 12 z
+    offset = value
+  node 16 column.vec3
+    x = 13 values
+    y = 14 values
+    z = 15 values
+  node 17 attr.set
+    param name "position"
+    items = 10 items
+    values = 16 values
+  result 4 = 17 items
+def d6 group
+  in 1 place "place"
+  in 2 string "connector"
+  in 3 float "sag"
+  in 4 float "radius"
+  out 5 body "body"
+  node 10 place.connectors
+    place = in 1
+    name = in 2
+  node 11 attr.get
+    param name "is_last"
+    items = 10 frames
+  node 12 column.compare
+    param op less
+    a = 11 values
+    b = value
+  node 13 filter
+    items = 10 frames
+    flags = 12 flags
+  node 14 attr.join
+    param by "next"
+    param prefix "to_"
+    items = 13 match
+    from = 10 frames
+  node 15 wire.span
+    pairs = 14 items
+    sag = in 3
+    radius = in 4
+  result 5 = 15 body
+def d7 group
+  in 1 curve "curve"
+  in 2 float "spacing"
+  in 3 float "height"
+  in 4 column "ground"
+  in 5 string "material"
+  out 6 body "body"
+  node 10 curve.stations
+    curve = in 1
+    spacing = in 2
+    anchor = value
+    corners = value
+    marks = none
+  node 11 group d1
+    1 = in 3
+    2 = value
+    3 = value
+    4 = in 5
+  node 12 group d3
+    1 = value
+  node 13 group d4
+  node 14 place.at
+    frames = 10 frames
+    proto = 11 5
+    parent = none
+    heights = in 4
+  node 15 place.at
+    frames = 10 frames
+    proto = 12 2
+    parent = 14 place
+    heights = none
+  node 16 resolve
+    proto = 12 2
+    name = value
+  node 17 resolve
+    proto = 11 5
+    name = value
+  node 18 place.mate
+    part = 15 place
+    connector = 16 connector
+    parent = 14 place
+    parent_connector = 17 connector
+    offset = value
+  node 19 group d5
+    1 = value
+    2 = value
+    3 = value
+  node 20 place.at
+    frames = 19 4
+    proto = 13 1
+    parent = 18 place
+    heights = none
+  node 21 resolve
+    proto = 13 1
+    name = value
+  node 22 resolve
+    proto = 12 2
+    name = value
+  node 23 place.mate
+    part = 20 place
+    connector = 21 connector
+    parent = 18 place
+    parent_connector = 22 connector
+    offset = value
+  node 24 group d6
+    1 = 23 place
+    2 = value
+    3 = value
+    4 = value
+  node 25 group d6
+    1 = 18 place
+    2 = value
+    3 = value
+    4 = value
+  node 26 body.realize
+    place = 14 place
+  node 27 body.realize
+    place = 18 place
+  node 28 body.realize
+    place = 23 place
+  node 30 body.merge
+    a = 26 body
+    b = 27 body
+  node 31 body.merge
+    a = 30 body
+    b = 28 body
+  node 32 body.merge
+    a = 31 body
+    b = 24 5
+  node 33 body.merge
+    a = 32 body
+    b = 25 5
+  result 6 = 33 body
+def d8 group
+  in 1 curve "curve"
+  in 2 float "height"
+  in 3 float "porosity"
+  out 4 body "body"
+  node 10 profile.from_curve
+    curve = in 1
+  node 11 group d2
+    1 = in 2
+  node 12 extrude
+    profile = 10 profile
+    levels = 11 2
+    cap_bottom = value
+    cap_top = value
+  node 13 body.tag
+    body = 12 body
+    name = value
+    value = in 3
+  result 4 = 13 body
+def d9 group
+  in 1 curve "curve"
+  in 2 float "height"
+  in 3 float "thickness"
+  out 4 body "body"
+  node 10 math.mul
+    a = in 3
+    b = value
+  node 11 math.mul
+    a = in 3
+    b = value
+  node 12 math.add
+    a = in 2
+    b = value
+  node 13 vec.make2
+    x = 11 value
+    y = value
+  node 14 vec.make2
+    x = 10 value
+    y = value
+  node 15 vec.make2
+    x = 10 value
+    y = in 2
+  node 16 vec.make2
+    x = value
+    y = 12 value
+  node 17 vec.make2
+    x = 11 value
+    y = in 2
+  node 20 profile.corner
+    before = none
+    at = 13 value
+    key = value
+  node 21 profile.corner
+    before = 20 corners
+    at = 14 value
+    key = value
+  node 22 profile.corner
+    before = 21 corners
+    at = 15 value
+    key = value
+  node 23 profile.corner
+    before = 22 corners
+    at = 16 value
+    key = value
+  node 24 profile.corner
+    before = 23 corners
+    at = 17 value
+    key = value
+  node 30 profile.make
+    corners = 24 corners
+    closed = value
+  node 31 sweep
+    param corner mitre
+    profile = 30 profile
+    curve = in 1
+  result 4 = 31 body
+def d10 root
+  in 1 float "spacing"
+  in 2 float "height"
+  in 3 bool "with_wall"
+  in 4 column "ground"
+  in 5 string "material"
+  out 6 body "body"
+  node 10 doc.path
+  node 11 curve.polyline
+    points = 10 points
+    closed = value
+  node 20 group d7
+    1 = 11 curve
+    2 = in 1
+    3 = in 2
+    4 = in 4
+    5 = in 5
+  node 21 group d8
+    1 = 11 curve
+    2 = value
+    3 = value
+  node 22 group d9
+    1 = 11 curve
+    2 = value
+    3 = value
+  node 23 switch.body
+    choice = in 3
+    yes = 22 4
+    no = none
+  node 30 body.merge
+    a = 20 6
+    b = 21 4
+  node 31 body.merge
+    a = 30 body
+    b = 23 body
+  node 40 occupancy.rule
+    before = none
+    tag = value
+  node 41 occupancy.rule
+    before = 40 rules
+    tag = value
+  node 42 occupancy.rule
+    before = 41 rules
+    tag = value
+  node 43 occupancy.rule
+    before = 42 rules
+    tag = value
+  node 50 body.finish
+    body = 31 body
+    rules = 43 rules
+  result 6 = 50 body
+end

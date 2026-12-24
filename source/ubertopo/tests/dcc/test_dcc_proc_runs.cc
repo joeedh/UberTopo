@@ -9,9 +9,11 @@
  * compared with each other and with the files that C reads, and has to agree with too.
  *
  *   test_dcc_proc_runs            the proof, and that a difference would be found
- *   test_dcc_proc_runs --obj DIR  also writes run A's three fences as OBJ files (z is up) */
+ *   test_dcc_proc_runs --obj DIR  also writes run A's three fences as OBJ files (z is up)
+ *   test_dcc_proc_runs --times    measures; nothing is compared with a limit */
 
 #include "proc_fence.h"
+#include "proc_times.h"
 
 #include "ubertopo/proc/run.h"
 
@@ -383,10 +385,86 @@ void test_differences()
   }
 }
 
+/* ---- by hand ---- */
+
+/* Translating, reading and evaluating a fence with this many stations, as run A does. */
+void fence_times(int stations, int rounds)
+{
+  printf("the fence with %d stations\n", stations);
+  FenceDoc d;
+  const cd::BlockId path = d.add_path("straight", make_path({{0, 0, 0}, {2.5 * (stations - 1), 0, 0}}, {{1, 2}}));
+  UT_CHECK(ok(d.root.def->setParam(cd::NodeId{10}, "block", d.path_pointer(path))));
+  /* a little less than 2.5, so that no rounding costs a step */
+  UT_CHECK(ok(d.root.def->setInterfaceDefault(2, number(2.5 * (1 - 1e-9)))));
+
+  bridge_times(
+      d, d.root.h, 101, [&](int i) { UT_CHECK(ok(d.root.def->setLiteral(cd::NodeId{35}, "distance", number(i % 2 ? 0.2 : 0.21)))); },
+      [&](int i) {
+        const Graph post = d.author.graph("post_width");
+        UT_CHECK(ok(post.def->setParam(cd::NodeId{10}, dcc::kProcScriptText,
+                                       cd::PropValue::ofString(i % 2 ? "width = height * 0.1 + 0.05;" : "width = height * 0.2;"))));
+      });
+
+  Run a(d.table);
+  dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
+  Frame out;
+  auto run = [&] {
+    const dcc::ProcGraph &g = bridge.graph();
+    if (!proc::run(g.program, a.table, g.layout, g.values, a.state, a.cache, proc::RunOptions(), a.r)) {
+      fprintf(stderr, "%s\n", a.r.error.describe().c_str());
+      UT_CHECK(false);
+      exit(1);
+    }
+    a.state = a.r.state;
+  };
+  UT_CHECK(bridge.translate(d.root.h));
+  line("evaluate, the first time", median_ms(rounds, [&](int) {
+         a.cache.clear();
+         a.state = proc::State();
+       }, run));
+  UT_CHECK(a.body().faces.live_count() == uint32_t(stations * 46));
+  run(); /* the state has settled */
+  line("evaluate, nothing changed", median_ms(rounds, run));
+  line("evaluate, after a change of the third row", median_ms(rounds, [&](int i) {
+         UT_CHECK(ok(d.root.def->setLiteral(cd::NodeId{35}, "distance", number(0.3 + 0.001 * i))) && bridge.translate(d.root.h));
+       }, run));
+  line("evaluate, after a change of the height", median_ms(rounds, [&](int i) {
+         UT_CHECK(ok(d.root.def->setInterfaceDefault(1, number(1.3 + 0.001 * i))) && bridge.translate(d.root.h));
+       }, run));
+  line("evaluate, after the end of the path moved", median_ms(rounds, [&](int i) {
+         UT_CHECK(d.move_point(path, 2, {2.5 * (stations - 1), 0.001 * (i + 1), 0}) && bridge.translate(d.root.h));
+       }, run));
+}
+
+/* Every translation hashes the blocks that the graph points to. */
+void hash_times()
+{
+  printf("content_hash of a path\n");
+  for (int vertices : {4, 1000, 100000}) {
+    std::vector<Point> points;
+    std::vector<Wire> wires;
+    for (int i = 0; i < vertices; i++) {
+      points.push_back({double(i), 0, 0});
+      if (i > 0) {
+        wires.push_back({uint64_t(i), uint64_t(i) + 1});
+      }
+    }
+    const Path k = make_path(points, wires);
+    line((std::to_string(vertices) + " vertices").c_str(),
+         median_ms(vertices > 1000 ? 11 : 101, [&] { UT_CHECK(!(topo::content_hash(k) == proc::Hash128())); }));
+  }
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
+  if (argc == 2 && !strcmp(argv[1], "--times")) {
+    fence_times(10, 21);
+    fence_times(1000, 5);
+    hash_times();
+    return ut_test_end();
+  }
   test_runs(argc == 3 && !strcmp(argv[1], "--obj") ? argv[2] : nullptr);
   test_orders();
   test_differences();
