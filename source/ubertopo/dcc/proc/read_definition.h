@@ -36,6 +36,8 @@ private:
 struct DefinitionFacts {
   /** The structural parameters of ops, by node and parameter. */
   proc::Vector<proc::Value> params;
+  /** What read_param() said about those, and a script's text, that don't fit their definition. */
+  proc::Vector<proc::string> misfits;
   /** By input without a link: whether a literal is in use. Only the inputs where that is in the text:
    * the optional ones of ops, and those of group nodes. */
   proc::Vector<uint8_t> literals;
@@ -75,7 +77,12 @@ ReadDefinition read_definition(const coredcc::GraphDef &graph, const coredcc::Gr
                                const proc::OpTable &table, const ProcSockets &sockets,
                                litestl::util::function<int(const coredcc::GraphDef &)> index_of);
 
-/** A coredcc value as one of type @p id. */
+/** A coredcc value as one of type @p id, a list included. */
 proc::Value value_of(const coredcc::PropValue &v, const proc::OpTable &table, proc::TypeId id);
+
+/** The value of a parameter that isn't a snapshot: the stored one, or the default if there is none. False
+ * if the stored one doesn't fit the definition (PD-016), and @p why then names the parameter. */
+bool read_param(const coredcc::GraphNode &node, const proc::string &name, const proc::OpTable &table, proc::TypeId type,
+                proc::Value &out, proc::string &why);
 
 } // namespace ubertopo::dcc::detail

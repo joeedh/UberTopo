@@ -718,6 +718,8 @@ std::string error_name(const dcc::ProcError &e)
     return "link into a group";
   case Code::Snapshot:
     return "path";
+  case Code::Param:
+    return "stored value";
   default:
     break;
   }

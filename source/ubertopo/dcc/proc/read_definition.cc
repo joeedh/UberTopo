@@ -1,6 +1,7 @@
 #include "ubertopo/dcc/proc/read_definition.h"
 
 #include "ubertopo/dcc/proc/kind.h"
+#include "ubertopo/proc/list.h"
 
 #include "coredcc/graph/socket_type.h"
 
@@ -16,6 +17,30 @@ using proc::Vector;
 using proc::view;
 
 /* ---- values ---- */
+
+namespace {
+
+/* The entries' fields are in the type's order: coerce() sees to that. */
+proc::ObjectPtr list_of(const cd::PropValue &v, const proc::OpTable &table, const proc::TypeDef &type)
+{
+  if (v.listSize() == 0) {
+    return proc::ObjectPtr(); /* the empty list */
+  }
+  proc::ListBuilder builder(type.list);
+  const Vector<proc::ListType::Field> &fields = type.list->fields;
+  Vector<proc::Value> entry;
+  v.listEach([&](size_t, const cd::PropValue &item) {
+    entry.clear();
+    for (size_t f = 0; f < fields.size(); f++) {
+      entry.append(value_of(item.structValue(f), table, fields[f].type));
+    }
+    builder.append(entry.data());
+    return true;
+  });
+  return proc::ObjectPtr(builder.finish().get());
+}
+
+} // namespace
 
 proc::Value value_of(const cd::PropValue &v, const proc::OpTable &table, proc::TypeId id)
 {
@@ -37,6 +62,9 @@ proc::Value value_of(const cd::PropValue &v, const proc::OpTable &table, proc::T
   case proc::TypeKind::Enum:
     out.i = v.asEnum(); /* the items' values are their indices (kind.cc) */
     break;
+  case proc::TypeKind::List:
+    out.object = list_of(v, table, *table.type(id));
+    break;
   default:
     for (int i = 0; i < v.componentCount(); i++) {
       out.f[i] = v.component(i);
@@ -45,12 +73,51 @@ proc::Value value_of(const cd::PropValue &v, const proc::OpTable &table, proc::T
   return out;
 }
 
+bool read_param(const cd::GraphNode &node, const string &name, const proc::OpTable &table, proc::TypeId type,
+                proc::Value &out, string &why)
+{
+  out = proc::Value();
+  out.type = type;
+  const int index = node.type() ? node.type()->paramIndex(view(name)) : -1;
+  if (index < 0) {
+    return true; /* the node types aren't those of the table */
+  }
+  const cd::PropertyDef &def = node.type()->params[index].def;
+  const cd::NodeValue *stored = node.param(view(name));
+  if (!stored || stored->value.isUndefined()) {
+    if (!node.blockTarget(view(name)).isNull()) {
+      why = string("parameter ") + name + ": it holds a block, and its definition is a value now";
+      return false;
+    }
+    out = value_of(def.defaultValue(), table, type);
+    return true;
+  }
+  const cd::Result<cd::PropValue> fits = cd::coerce(def, stored->value);
+  if (fits.ok()) {
+    out = value_of(*fits, table, type);
+    return true;
+  }
+  why = string("parameter ") + name;
+  if (table.type(type)->kind == proc::TypeKind::List) {
+    why = why + ": the stored list doesn't fit the type " + table.type(type)->name +
+          "; editing it here replaces the stored value (";
+  }
+  else {
+    why = why + ": the stored value doesn't fit its definition (";
+  }
+  why = why + fits.status().message() + ")";
+  return false;
+}
+
 namespace {
 
-/* By bits: the text tells 0 from -0, and a NaN is equal to itself. */
+/* By bits: the text tells 0 from -0, and a NaN is equal to itself. Lists by their entries. */
 bool same_value(const proc::Value &a, const proc::Value &b)
 {
-  bool same = a.type == b.type && a.b == b.b && a.i == b.i && a.s == b.s;
+  bool same = a.type == b.type && a.b == b.b && a.i == b.i && a.s == b.s && !a.object == !b.object;
+  if (same && a.object && a.object.get() != b.object.get()) {
+    same = proc::as_list(a.object.get())->hash() == proc::as_list(b.object.get())->hash();
+  }
   for (int i = 0; i < 4; i++) {
     same = same && std::bit_cast<uint64_t>(a.f[i]) == std::bit_cast<uint64_t>(b.f[i]);
   }
@@ -77,6 +144,10 @@ bool same_params(const DefinitionFacts &a, const DefinitionFacts &b)
   for (size_t i = 0; same && i < a.params.size(); i++) {
     same = same_value(a.params[i], b.params[i]);
   }
+  same = same && a.misfits.size() == b.misfits.size();
+  for (size_t i = 0; same && i < a.misfits.size(); i++) {
+    same = a.misfits[i] == b.misfits[i];
+  }
   return same;
 }
 
@@ -92,12 +163,20 @@ bool same_literals(const DefinitionFacts &a, const DefinitionFacts &b)
 DefinitionFacts read_facts(const cd::GraphDef &g, const cd::GraphTopology &topo, const proc::OpTable &table)
 {
   DefinitionFacts facts;
+  auto read = [&](const cd::GraphTopology::Node &n, const string &name, proc::TypeId type) {
+    proc::Value value;
+    string why;
+    if (!read_param(*n.node, name, table, type, value, why)) {
+      facts.misfits.append(std::move(why));
+    }
+    return value;
+  };
   for (const cd::GraphTopology::Node &n : topo.nodes) {
     if (!n.type) {
       continue;
     }
     if (is_script(n)) {
-      facts.script = g.paramValue(*n.node, kProcScriptText).asString();
+      facts.script = read(n, kProcScriptText, proc::kString).s;
       continue;
     }
     const proc::OpDef *op = table.op(op_of(n, table));
@@ -107,7 +186,7 @@ DefinitionFacts read_facts(const cd::GraphDef &g, const cd::GraphTopology &topo,
     for (size_t i = 0; op && i < op->params.size(); i++) {
       const proc::ParamDef &p = op->params[i];
       if (p.structural) {
-        facts.params.append(value_of(g.paramValue(*n.node, view(p.name)), table, p.type));
+        facts.params.append(read(n, p.name, p.type));
       }
     }
     for (int i = 0; i < n.inCount; i++) {
@@ -179,6 +258,7 @@ private:
   }
 
   void check_node(const cd::GraphTopology::Node &n);
+  proc::Value param(const cd::GraphTopology::Node &n, const string &name, proc::TypeId type);
   bool check_script(int64_t &script);
   bool check_links();
   bool read_interface(cd::SocketSide side, Vector<proc::InterfaceSocket, 1> &out);
@@ -237,6 +317,17 @@ void Reader::check_node(const cd::GraphTopology::Node &n)
       return;
     }
   }
+}
+
+/* A parameter that is in the text. */
+proc::Value Reader::param(const cd::GraphTopology::Node &n, const string &name, proc::TypeId type)
+{
+  proc::Value value;
+  string why;
+  if (!read_param(*n.node, name, table_, type, value, why)) {
+    fail(Code::Param, n.id.value, std::move(why));
+  }
+  return value;
 }
 
 /* Gives the script's node id, or 0 if the graph isn't one. */
@@ -335,7 +426,7 @@ void Reader::read_op(const cd::GraphTopology::Node &n, proc::Node &out)
   for (size_t i = 0; i < op.params.size(); i++) {
     const proc::ParamDef &p = op.params[i];
     if (p.structural) {
-      out.params.append(proc::Param{int(i), value_of(g_.paramValue(*n.node, view(p.name)), table_, p.type)});
+      out.params.append(proc::Param{int(i), param(n, p.name, p.type)});
     }
   }
   for (int i = 0; i < n.inCount; i++) {
@@ -364,9 +455,9 @@ bool Reader::run(const litestl::util::function<int(const cd::GraphDef &)> &index
   }
   if (script != 0) {
     def.is_script = true;
-    def.script = g_.paramValue(*topo_.nodes[0].node, kProcScriptText).asString();
+    def.script = param(topo_.nodes[0], kProcScriptText, proc::kString).s;
     proc::sort_definition(def);
-    return true;
+    return out_.code == Code::None;
   }
 
   for (const cd::GraphTopology::Node &n : topo_.nodes) {
@@ -396,7 +487,7 @@ bool Reader::run(const litestl::util::function<int(const cd::GraphDef &)> &index
     def.results.append(proc::Input{def.outs[i].id, source});
   }
   proc::sort_definition(def);
-  return true;
+  return out_.code == Code::None;
 }
 
 } // namespace

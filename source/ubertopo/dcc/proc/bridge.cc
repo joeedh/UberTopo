@@ -1,6 +1,7 @@
 #include "ubertopo/dcc/proc/bridge.h"
 
 #include "ubertopo/dcc/proc/kind.h"
+#include "ubertopo/proc/list.h"
 #include "ubertopo/proc/script.h"
 
 #include "coredcc/graph/provider.h"
@@ -44,6 +45,31 @@ proc::Value zero(proc::TypeId type)
   proc::Value v;
   v.type = type;
   return v;
+}
+
+/* Which entries of a list have no key, for a warning; empty if all have one or the type has none. */
+string keyless_entries(const proc::List *list)
+{
+  constexpr int kNamed = 5;
+  int found = 0;
+  string entries;
+  for (int e = 0; list && list->type().key >= 0 && e < list->size(); e++) {
+    if (!list->has_key(e) && found++ < kNamed) {
+      entries += found > 1 ? ", " : "";
+      proc::append_int(entries, e);
+    }
+  }
+  if (found > kNamed) {
+    entries += " and ";
+    proc::append_int(entries, found - kNamed);
+    entries += " more";
+  }
+  if (found == 0) {
+    return entries;
+  }
+  return found == 1 ? string("entry ") + entries + " has no key, so its ids and random picks depend on its place in the list" :
+                      string("entries ") + entries +
+                          " have no key, so their ids and random picks depend on their place in the list";
 }
 
 } // namespace
@@ -317,8 +343,9 @@ bool ProcBridge::check()
 
 /* ---- values ---- */
 
-/* The values of one definition, by its slots. Snapshots stay empty here. */
-void ProcBridge::collect(int d, const detail::ProcSockets &sockets)
+/* The values of one definition, by its slots. Snapshots stay empty here. Fails at the first stored value
+ * that doesn't fit its parameter. */
+bool ProcBridge::collect(int d, const detail::ProcSockets &sockets)
 {
   const proc::Definition &def = out_.program.defs[d];
   const cd::GraphDef &graph = *kept_[d].graph;
@@ -328,6 +355,7 @@ void ProcBridge::collect(int d, const detail::ProcSockets &sockets)
   Vector<proc::Value, 1> &values = out_.values.defs[d];
   values.clear();
   kept_[d].pointers.clear();
+  kept_[d].keyless.clear();
   for (const proc::ValueSlot &s : slots) {
     const cd::GraphNode *node = nullptr;
     const proc::OpDef *op = nullptr;
@@ -340,14 +368,22 @@ void ProcBridge::collect(int d, const detail::ProcSockets &sockets)
     }
     if (s.kind == proc::ValueSlot::Kind::Param) {
       const proc::ParamDef &param = op->params[int(s.key)];
-      if (!table_.has_literal(param.type)) {
+      if (table_.type(param.type)->kind == proc::TypeKind::Snapshot) {
         kept_[d].pointers.append(
             Pointer{int(values.size()), def.nodes[s.at].id, int(s.key), cd::BlockId(), proc::Hash128()});
         values.append(zero(s.type));
       }
       else {
-        values.append(node ? detail::value_of(graph.paramValue(*node, view(param.name)), table_, s.type) :
-                             zero(s.type));
+        proc::Value value = zero(s.type);
+        string why;
+        if (node && !detail::read_param(*node, param.name, table_, s.type, value, why)) {
+          return fail(Code::Param, d, def.nodes[s.at].id, std::move(why));
+        }
+        why = keyless_entries(proc::as_list(value.object.get()));
+        if (why.size() > 0) {
+          kept_[d].keyless.append(detail::Note{def.nodes[s.at].id, string("parameter ") + param.name + ": " + why});
+        }
+        values.append(std::move(value));
       }
       continue;
     }
@@ -355,7 +391,18 @@ void ProcBridge::collect(int d, const detail::ProcSockets &sockets)
     const cd::SocketType &socket = *sockets.socket_of(s.type);
     const cd::GraphValue v = node ? graph.literalValue(*node, view(key), socket) : socket.defaultValue;
     values.append(detail::value_of(v.toProp(), table_, s.type));
+    if (op && op->fn == proc::add_list_entry) {
+      const proc::ListType &list = *table_.type(op->outputs[0].type)->list;
+      const proc::Value &value = values.last();
+      if (list.key >= 0 && list.fields[list.key].name == key && value.i == 0 && value.s.size() == 0) {
+        kept_[d].keyless.append(
+            detail::Note{def.nodes[s.at].id, string("input ") + key +
+                                                 ": the entry has no key, so its ids and random picks depend on its "
+                                                 "place in the list"});
+      }
+    }
   }
+  return true;
 }
 
 /* What the root's inputs are when nobody says a value: the interface's defaults. */
@@ -379,7 +426,7 @@ void ProcBridge::collect_inputs(const detail::ProcSockets &sockets)
   }
 }
 
-void ProcBridge::collect_values(const detail::ProcSockets &sockets)
+bool ProcBridge::collect_values(const detail::ProcSockets &sockets)
 {
   for (int d : out_.layout.order) {
     Kept &k = kept_[d];
@@ -398,10 +445,12 @@ void ProcBridge::collect_values(const detail::ProcSockets &sockets)
         (inner_moved && counts_as(ProcReason::InnerContent)) ||
         (k.values_stale && counts_as(ProcReason::NewText)))
     {
-      collect(d, sockets);
-      counts_.values_collected++;
-      k.collected = true;
       run_stale_ = true;
+      k.collected = collect(d, sockets);
+      if (!k.collected) {
+        return false; /* and the next translation tries again */
+      }
+      counts_.values_collected++;
     }
     else if (k.values_stale) {
       /* without ProcReason::NewText: the old values, made to fit */
@@ -417,6 +466,12 @@ void ProcBridge::collect_values(const detail::ProcSockets &sockets)
     k.values_inner = std::move(inner);
     k.values_stale = false;
   }
+  for (int d : reached_) {
+    for (const detail::Note &n : kept_[d].keyless) {
+      warnings_.append(ProcPlace{kept_[d].block, out_.program.defs[d].label, n.node, n.message});
+    }
+  }
+  return true;
 }
 
 /* ---- snapshots ---- */
@@ -528,7 +583,9 @@ bool ProcBridge::translate(cd::BlockHandle root)
     }
   }
   const detail::ProcSockets sockets(kept_[out_.program.root].graph->runtime().ext<cd::SocketTypeRegistry>(), table_);
-  collect_values(sockets);
+  if (!collect_values(sockets)) {
+    return false;
+  }
   collect_inputs(sockets);
   if (!take_snapshots()) {
     return false;
