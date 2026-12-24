@@ -84,7 +84,10 @@ Nothing here was decided. Each has a way that works for now.
 - So the fence's expected hashes hold with gcc and clang on Linux, and with cl and clang-cl on Windows.
 - `gcc-dcc` ran runs A and B, and the random edits, against UberTopo's own pin of coredcc.
 - The sanitizers found nothing in the `test_proc_*` programs. Tests with the label `san_slow` don't run there on a push.
-- The commit with G2 and G3 (run 51472417776) was still running when this was written.
+- For the commit with G2 and G3 (run 51472417776), 10 of the 11 jobs passed. The next push cancelled the last one,
+  `gcc-tsan`.
+- The branch was then rebased onto master `a10b843`, and its last commit starts the full tier (`[ci full]`). Its result
+  isn't recorded here.
 
 ## Not tested
 
