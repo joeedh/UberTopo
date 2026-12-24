@@ -172,9 +172,9 @@ first in the evaluator's plan (its §5, step 8).
     When it enters the group again, they are changed back. Ids made elsewhere stay as they are.
   - Two instances of one group never collide outside it. Renaming an instance, or moving it on the canvas, changes no
     ids. **Moving nodes into a group or out of one does,** and also the place of their feedback state.
-- **Caching:** the key of an op is its version, node ID, depth, parameters and determinism tier, and the hashes of its
-  inputs, which cover the depths of their ids. There is no version of the definition in it. Two instances with equal
-  inputs at the same depth share the results.
+- **Caching:** the key of an op is its version, node ID, depth, parameters and the hashes of its
+  inputs, which cover the depths of their ids. There is no version of the definition in it, and no determinism
+  tier yet (§3.11). Two instances with equal inputs at the same depth share the results.
 - **Versioning:** an instance pins a definition version or follows the head. Editing a definition
   invalidates exactly the instances that follow it.
 - **Per-instance variation:** exposed parameters, and a "make unique" that forks the definition.
@@ -209,6 +209,8 @@ first in the evaluator's plan (its §5, step 8).
   - A feedback edge that carries `Ref`s behaves like a resolve node (§3.1). Each entry
     is checked on the way in and reported as resolved, re-anchored or orphaned, because the
     elements it names may have changed upstream since the last evaluation.
+  - **Feedback behind a side of a `switch` that isn't chosen is frozen** (PD-013). Only the chosen side is evaluated, and the
+    other side's state stays as it is, so it goes on from there when it is chosen again.
   - States form a chain, so evaluating frame n needs state n-1. Random access needs
     checkpoints or baked states (OI-PC-8).
   - In cycles-on mode the state input is the **warm start** for iteration 0, so a changed input
@@ -321,10 +323,14 @@ first in the evaluator's plan (its §5, step 8).
   [determinism §1, "quantize before branching"](../research/procedural-systems/determinism-and-identity.md)).
   Continuous geometry may differ within tolerance across machines. A cross-machine difference
   then moves a vertex slightly and never adds or removes a tree.
-- **Tier is part of the cache key.** A strict result can serve a fast request, and the reverse
-  cannot. The tier is chosen per run, like the cycle flag, so the same document can be run both
-  ways and compared.
-- The determinism level a node meets is declared in its op signature (§3.9).
+- **The tier is chosen per run,** like the cycle flag (`RunOptions::tier`), so the same document can be run both ways and compared.
+- **An op declares whether it is exact** (`OpDef::tier`, §3.9). `Exact` means the same bits on every machine. `FastOnly` is the default, so no
+  op is called exact by accident.
+- **A strict run is refused before it starts** if a definition that the root uses has an op that isn't exact, also behind a side of a `switch` that
+  isn't chosen. The error names the node.
+- **The tier isn't in the cache key yet.** An exact op gives the same in both tiers, so a strict run may use a cache that a fast run filled. Once an op has a
+  strict and a fast version (the first one that needs `detmath`), the tier goes into the key. A strict result can then serve a fast request,
+  and the reverse cannot.
 
 ## 4. Above the core (L2)
 
