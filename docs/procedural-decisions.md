@@ -86,6 +86,12 @@ records the answers in its §7 (coredcc `1837af3`).
 ### PD-011: An enum can be an input of a group
 - **Decided:** coredcc gets enum sockets before G2 is built. forge-planner plans them.
 - **Until then** a graph uses a number, such as -1 or 1 for the side of a road.
+- **Done** (2026-12-24, coredcc `9f51321`): `register_proc_graphs` makes a socket type for each enum that an op has as an input or output. A group's
+  input can have such a type too. The document stores the item's name.
+  - **A stored name that is no item** is an error that names the definition, the node and the input, as for parameters (PD-016). An interface's
+    default counts only where it is used.
+  - **An enum is registered once.** Another op table with the same enum and other items is refused.
+  - **No op of `proc/nodes/` has an enum input yet.** The enum fields of `NAME.add` are still parameters, though they could be inputs now.
 
 #### For forge-planner: what the text needs from an enum socket
 Enum parameters already work this way in the spike. Points 1 to 5 are needed. The last is only a wish.
@@ -131,6 +137,7 @@ The owner approved [plan 3](plans/2026-12-23-evaluator-core.md) with its five re
 ### PD-016: A stored parameter that no longer fits its definition is an error
 - **Decided:** for every parameter, with the node and the parameter in the message. The stored value stays in the file.
 - **Consequence:** a graph that runs today with a default in place of such a value is refused until someone corrects it.
+- **Editing one** (since 2026-12-24, coredcc `4a895c4`): coredcc refuses edits inside a stored list that no longer fits. Only setting the whole list replaces it.
 
 ### PD-017: The promise to read old graph texts starts after plan 5
 - **Decided:** until then a text is made again from its document. A text that was kept without its document may become unreadable.

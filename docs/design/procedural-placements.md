@@ -41,9 +41,8 @@ Everything is in `source/ubertopo/proc/nodes/`. It knows no geometry and doesn't
 
 - **The order:** `add_compare_op` and `add_collection_ops` come first, then the functions in the order of the table.
 - **They are separate** so that a host needs the types for frames and prototypes only if it uses them.
-- **A host with coredcc** has to name the socket types `frame`, `proto` and `connector`, besides `coll`, `column`, `choice` and `column_name`:
-  `add_proc_payloads<"frame", "proto", "connector", …>(rt)`, before `register_proc_graphs`. An op whose type is missing is refused there. The enum
-  `mate` needs no name, because only a parameter has it.
+- **A host with coredcc** doesn't name any socket types. `register_proc_graphs` makes those that the ops use from the table: `proc.frame`, `proc.proto`,
+  `proc.connector` and so on. The enum `mate` gets none, because only a parameter has it.
 
 ## Frames
 

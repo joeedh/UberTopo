@@ -68,7 +68,7 @@ that DEC-027 calls unproven is proven for the fence of §2. No case of §6 stopp
 The spike left three questions. The owner answered them on 2026-12-23, in [procedural-decisions.md](../procedural-decisions.md):
 
 1. **Lists of records** can be parameters. An entry with a linked number stays a node (PD-010).
-2. **Enums** can be inputs of a group, once coredcc has sockets for them. Until then a group's user picks a road's side as −1 or 1 (PD-011).
+2. **Enums** can be inputs of a group, once coredcc has sockets for them. Until then a group's user picks a road's side as −1 or 1 (PD-011). It has them since 2026-12-24.
 3. **Samples of large terrain** are kept outside the text, which names them by hash (PD-012).
 
 UberTopo's `CLAUDE.md` now says that `check_coredcc_includes` enforces the rule for includes.

@@ -79,6 +79,7 @@ All are payloads without a literal, registered under names with the prefix `proc
 - **Now each needs a C++ type** that `add_proc_payloads<"frame", "proto", "connector", "column_name">` makes, and the host has to list the names. The plan for payload sockets registered by name, which is being written, would end that. What it has to allow for this
   record: a name that comes from an op table at run time, a list type and an opaque type alike, and no literal. What it can't do, says forge-planner: notice that two kits mean different types by one name, since such a type has only its name. The first kit owns the name, and a second registration gets
   the same type. If two op tables are ever registered in one host, UberTopo has to compare them itself, because only the op table knows what a type is. Nothing does that today, and this plan has one table.
+  **Done** (2026-12-24, after this plan): `register_proc_graphs` registers the types from the op table, and a host names none. For enums it compares the items. For the other types it compares nothing, as before.
 - **`mat4` and `quat` aren't used,** though coredcc has them with a literal. `mat4` can hold shear, `quat` has no position and usually length 1, and `proc/` has neither type. A gizmo that writes a position and two directions into the
   inputs of `frame.make` would do.
 
