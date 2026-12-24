@@ -68,7 +68,10 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `place.set` | Op | Proto, frame, flag, key → Coll | One placement, for a part that stands alone | The given key is in the draw key; the id is the node's | G1 |
 | `place.at` | Op | Coll of frames, Proto (or a column of them) → Coll | One instance for each frame. Other columns are carried along | (frame's id) | G2–G5 |
 | `place.connectors` | Op | Coll of placements, name → Coll | The connectors of all instances as frames, one by name or all | (instance id, name) | G2, G5 |
+| `place.mate` | Op | Coll of placements, Coll of parents, names of two connectors, type, offset (or a column of them) → Coll | Attaches each part to its parent, so that the two connectors meet. The only type is `fastened` | Kept | G2, G5 |
 | `place.move` | Op | Coll with frames, frame, flag → Coll | Moves all rows by one frame, or mirrors them all | Kept | G5 |
+| `place.offset` | Op | Coll with frames, column of vectors, column of heights → Coll | Shifts each row by its own vector, height or both | Kept | G2, G4 |
+| `place.turn` | Op | Coll with frames, frame (or a column of them) → Coll | Turns each instance in its own frame. Refuses attached parts | Kept | G4, G5 |
 | `filter` | Op | Coll, column of flags → two Colls | Splits into matching and the rest | Kept | all |
 | `random.pick` | Op | Coll, seed, name, choices with weights → column of texts | A weighted choice for each row, by the row's **draw key** and not by its id | Kept | G1, G4 |
 
@@ -129,7 +132,7 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `proto.make` | Op | Body → Proto | Makes a shared part | – | G2, G4, G5 | Yes, as `proto.make.TYPE` in stage 0. A type for bodies comes with plan 5 | S |
 | `connector.add` | Op | list, name, kind, point, directions → list | Adds a named attachment frame to the list that `proto.make` takes | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
 | `place.at` | Op | Coll of frames, Proto (or a column of them) → Place | One instance per frame; attributes carry over | (frame's id) | G2–G5 | Yes, in stage 0 | M |
-| `place.mate` (fastened) | Op | Place, connector, parent connector, offset → Place | Positions a part so that two connectors meet. The only mate type until stage 5 | Kept | G2, G5 | No | S |
+| `place.mate` (fastened) | Op | Place, connector, parent connector, offset → Place | Positions a part so that two connectors meet. The only mate type until stage 5 | Kept | G2, G5 | Yes, in stage 0 | S |
 | `place.connectors` | Op | Place, name → Coll of frames | Connectors of all instances in world space | (instance id, name) | G2, G5 | Yes, in stage 0 | S |
 | `wire.span` | Op | pairs of frames, sag → Body | Catenary wires with a radius attribute | (pair key, wire number) | G2 | Partly: `curves/catenary.h`, `Editor::make_edge`, `set_edge_curve` | S |
 | `body.realize` | Op | Place → Body | Copies instances into one complex, for analysis that needs it | (instance id, element id) | G5, export | No | M |

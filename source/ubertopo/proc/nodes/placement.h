@@ -29,6 +29,9 @@ inline constexpr const char *kAttachedConnectorColumn = "attached_connector";
 inline constexpr const char *kMateConnectorColumn = "mate_connector";
 inline constexpr const char *kMateOffsetColumn = "mate_offset";
 
+/** Where a frame puts the points of a prototype. If it is mirrored, y becomes -y first. */
+FrameMatrix placement_matrix(const Frame &f, bool mirrored);
+
 /** A collection of placements whose agreed columns were checked. It points into the collection, which has to stay. */
 struct Placements {
   /** Null if the check failed. */
@@ -71,10 +74,18 @@ struct Placements {
     return prototype_in(*prototypes, row);
   }
   /** Where the points of the prototype go. For a mirrored row the determinant is negative. */
-  FrameMatrix matrix(int row) const;
-  /** Where the connector @p c of the row's prototype is, in the space of the collection. It isn't finite if the
-   * position is too large. The mirrored flag of such a frame is that of the row. */
-  Frame connector_frame(int row, const Connector &c) const;
+  FrameMatrix matrix(int row) const
+  {
+    return placement_matrix(frame(row), is_mirrored(row));
+  }
+  /** Where a frame in the own space of the row's part is, in the space of the collection. It isn't finite if the
+   * position is too large. */
+  Frame frame_on(int row, const Frame &own) const;
+  /** The same for the connector @p c of the row's prototype. The mirrored flag of such a frame is that of the row. */
+  Frame connector_frame(int row, const Connector &c) const
+  {
+    return frame_on(row, c.frame);
+  }
 };
 
 /** Whether every row has to have a prototype. */
@@ -98,12 +109,29 @@ bool only_one_frame(OpCall &call, int input);
  * have prototypes and come from @p input. */
 const Connector *needs_connector(OpCall &call, const Placements &items, int row, std::string_view name, int input);
 
+/** For a message: `no connector "seat"; it has "base", "inner"`. */
+void append_no_connector(string &out, const Prototype &prototype, std::string_view name);
+
+/** The frame of a connector, moved by @p gap metres along its z direction, away from the part. place.mate puts the
+ * other connector there. */
+Frame with_gap(const Connector &c, double gap);
+
 /** Adds a frame that an op calculated for a row of @p items, which come from @p input. The call fails, and the result
  * is false, if the frame isn't finite. */
 bool add_new_frame(OpCall &call, CellsBuilder &frames, const Placements &items, int row, const Frame &f, int input);
 
-/** Adds the ops place.set, place.at, place.connectors and place.move. The table needs the types `coll`, `frame` and
- * `proto` first (add_prototype_ops()). */
+/** The enum of place.mate. Its only item is `fastened`. */
+inline constexpr const char *kMateType = "mate";
+
+/** Adds the enum `mate` and the ops place.set, place.at, place.connectors, place.mate, place.move, place.offset and
+ * place.turn. The table needs the types `coll`, `column`, `frame` and `proto` first (add_prototype_ops()). */
 bool add_placement_ops(OpTable &table, string &why);
+
+/* By file: place_mate.cc and place_move.cc. */
+bool add_place_mate(OpTable &table, string &why);
+bool add_place_moves(OpTable &table, string &why);
+/** Adds an exact op whose only output is the collection `items`. */
+bool add_place_op(OpTable &table, const char *name, Vector<InputDef> inputs, OpFn fn, string &why,
+                  Vector<ParamDef> params = {});
 
 } // namespace ubertopo::proc
