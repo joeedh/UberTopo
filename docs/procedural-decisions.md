@@ -69,3 +69,42 @@ The answer is to six questions put to the owner on [procedural-generators.md](de
 - This answers "should `place.fasten` and `place.mate` be one op?"
 - Stage 2 ships `place.mate` with the fastened type only. Stage 5 adds revolute and slider, with values and
   limits.
+
+## PD-010 to PD-012: The bridge spike's three questions (2026-12-23)
+
+The questions are in the spike's outcome, `docs/plans/2026-12-23-bridge-spike-outcome.md` (pull request #7), under "For
+the owner". The owner answered them in forge-planner's session, so the words here aren't theirs. The host strategy
+records the answers in its §7 (coredcc `1837af3`).
+
+### PD-010: Lists of records can be parameters
+- **Decided:** a list such as a road's lanes or a profile's corners can be one parameter of a node.
+- **Decided:** an entry that has a number linked to another node stays a node of its own.
+- **Why:** with a node for each entry, 25 of G2's 115 nodes and 25 of G3's 38 were list entries. A list could replace
+  15 of them in G2 and 18 in G3.
+- **Still to design,** in plan 3 (the evaluator core): lists in the graph's text, the op table and the bridge.
+
+### PD-011: An enum can be an input of a group
+- **Decided:** coredcc gets enum sockets before G2 is built. forge-planner plans them.
+- **Until then** a graph uses a number, such as -1 or 1 for the side of a road.
+
+#### For forge-planner: what the text needs from an enum socket
+Enum parameters already work this way in the spike. Points 1 to 5 are needed. The last is only a wish.
+
+1. **The text holds the item's name,** never its number. Hashes use the names of the enum and of the item too, since a
+   number depends on the order of the items. So the bridge has to get from a socket's value to the item's name.
+2. **The enum type needs a name of its own.** A group's input is written with the name of its type, and a link needs the
+   same type at both ends. Two enums with the same items but different names are different types.
+3. **An enum type has to be registered by name and list of items, at run time.** The bridge makes its node types from
+   the op table, so there is no C++ enum behind them. Payload sockets need a C++ type each, which wouldn't work here.
+4. **The items have to be readable from the socket type,** so that the bridge can compare them with those of the op
+   table and refuse a difference.
+5. **Every place that holds a value has to take an enum:** the literal of an input without a link, the default of an
+   input of a group, and the inputs and outputs of nodes and groups.
+6. **No conversion is wanted** between an enum and an int, or between two enums. `proc/` converts only int and float. If
+   coredcc allows such a link, the bridge will refuse it.
+
+### PD-012: The samples of large terrain are kept outside the text
+- **Decided:** the text names a large set of samples by its hash, and doesn't hold the samples.
+- **Consequence, known to the owner:** running such a graph needs the data as well as the text.
+- **Why:** as text, the samples reach the 8 MB limit at about 350 × 350.
+- **Still to design:** how the data is stored and found, and at what size a set of samples moves out of the text.
