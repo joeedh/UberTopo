@@ -242,6 +242,7 @@ public:
   bool remove(std::string_view name);
   /** Some of its rows with all columns, in the order of @p rows, which names none twice. */
   Collection some_rows(const Vector<int, 1> &rows) const;
+  /** Without the ids, the draw keys and the cells, which are its parts (TypeFns::parts). */
   int64_t bytes() const;
 
 private:
@@ -270,6 +271,7 @@ public:
   {
     return cells_;
   }
+  /** Without the rows and the cells, which are its parts. */
   int64_t bytes() const;
 
 private:

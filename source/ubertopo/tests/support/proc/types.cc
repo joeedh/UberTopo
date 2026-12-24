@@ -111,7 +111,7 @@ proc::TypeFns body_fns()
     topo::write(complex_of(v), w);
     append_bytes(w, out);
   };
-  f.read = [](std::string_view bytes, string &why) {
+  f.read = [](const proc::ReadContext &, std::string_view bytes, string &why) {
     Body out;
     ByteReader r(bytes.data(), bytes.size());
     topo::ReadOptions options;
@@ -170,7 +170,7 @@ proc::TypeFns points_fns()
     }
     append_bytes(w, out);
   };
-  f.read = [](std::string_view bytes, string &why) {
+  f.read = [](const proc::ReadContext &, std::string_view bytes, string &why) {
     constexpr size_t kRow = 16 + 3 * sizeof(double);
     if (bytes.size() % kRow != 0) {
       why = "not a whole number of points";
@@ -215,7 +215,7 @@ proc::TypeFns face_fns()
     put_id(w, static_cast<const FaceName &>(v).id);
     append_bytes(w, out);
   };
-  f.read = [](std::string_view bytes, string &why) {
+  f.read = [](const proc::ReadContext &, std::string_view bytes, string &why) {
     if (bytes.size() != 16) {
       why = "not an id";
       return ObjectPtr();

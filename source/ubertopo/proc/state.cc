@@ -119,7 +119,7 @@ static bool read_path(std::string_view token, const Limits &limits, NodePath &ou
 
 /* The lines after an object's first one, and the check of the whole. The current line afterwards is
  * the one after them. */
-static bool read_object(LineReader &r, const OpTable &table, TypeId type, int depth, Datum &out)
+static bool read_object(LineReader &r, const OpTable &table, const Limits &limits, TypeId type, int depth, Datum &out)
 {
   const TypeFns &fns = table.type(type)->fns;
   if (fns.empty()) {
@@ -129,7 +129,7 @@ static bool read_object(LineReader &r, const OpTable &table, TypeId type, int de
   if (r.tokens.size() != 4 || !parse_quoted(r.tokens[3], bytes)) {
     return r.malformed("the value's bytes in quotes");
   }
-  ObjectPtr object = fns.read(view(bytes), why);
+  ObjectPtr object = fns.read(ReadContext{table, limits.max_depth}, view(bytes), why);
   if (!object) {
     return r.fail(ErrorCode::WrongType, string("the bytes aren't a value of the type: ") + why);
   }
@@ -206,7 +206,7 @@ bool read_state(std::string_view text, const OpTable &table, const Limits &limit
     }
     const TypeKind kind = table.type(type)->kind;
     if (kind == TypeKind::Opaque || kind == TypeKind::Ref) {
-      if (!read_object(r, table, type, int(e.path.size()) - 1, e.value)) {
+      if (!read_object(r, table, limits, type, int(e.path.size()) - 1, e.value)) {
         return false;
       }
     }

@@ -370,6 +370,7 @@ void test_body_in_state()
 
   /* bytes that were changed are refused, or are a body in the one form it has */
   const TypeFns fns = body_fns();
+  const ReadContext from{spike_table().table, Limits().max_depth};
   string bytes;
   fns.write(*whole.r.outputs[0].object(), bytes);
   Random rng(7);
@@ -382,7 +383,7 @@ void test_body_in_state()
       bad[size_t(rng.below(int(bad.size())))] ^= char(1 << rng.below(8));
     }
     string why, again;
-    if (const ObjectPtr read = fns.read(bad, why)) {
+    if (const ObjectPtr read = fns.read(from, bad, why)) {
       fns.write(*read, again);
       UT_CHECK(view(again) == bad);
       accepted++;

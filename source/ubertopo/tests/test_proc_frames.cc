@@ -732,20 +732,21 @@ void test_everywhere()
   /* the bytes of one frame: other lengths, and other forms of the same turn */
   const TypeFns &fns = b.table->type(b.table->find_type(kFrameType))->fns;
   UT_CHECK(fns.complete());
+  const ReadContext context{*b.table, Limits().max_depth};
   const Frame quarter = moved(from(kTurns[4]), 1, 2, 3);
   string bytes, why;
   fns.write(FrameValue(quarter), bytes);
   const std::string whole(bytes.c_str(), bytes.size());
-  const ObjectPtr again = fns.read(whole, why);
+  const ObjectPtr again = fns.read(context, whole, why);
   UT_CHECK(whole.size() == 56 && again && same(static_cast<const FrameValue &>(*again).frame, quarter));
   for (size_t size = 0; size < whole.size(); size++) {
-    UT_CHECK(!fns.read(whole.substr(0, size), why));
+    UT_CHECK(!fns.read(context, whole.substr(0, size), why));
   }
-  UT_CHECK(!fns.read(whole + '\0', why) && view(why) == "a frame has 56 bytes");
+  UT_CHECK(!fns.read(context, whole + '\0', why) && view(why) == "a frame has 56 bytes");
   for (const double w : {-1.0, 0.0, 2.0, 1e300, HUGE_VAL, double(NAN)}) {
     std::string other = whole;
     memcpy(other.data() + 24, &w, 8);
-    const ObjectPtr v = fns.read(other, why);
+    const ObjectPtr v = fns.read(context, other, why);
     UT_CHECK(w == 0 ? bool(v) : !v && view(why) == "a frame isn't in its one form");
   }
 }

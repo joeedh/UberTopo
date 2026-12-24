@@ -6,6 +6,7 @@
  *   test_proc_coll_types --measure  sizes, and times with 100,000 rows */
 
 #include "support/proc_collections.h"
+#include "support/proc_sizes.h"
 
 #include "ubertopo/proc/state.h"
 
@@ -33,6 +34,10 @@ const TypeFns &fns_of(const char *type)
 {
   const OpTable &t = collection_table();
   return t.type(t.find_type(type))->fns;
+}
+ObjectPtr read_from(const char *type, std::string_view bytes, string &why)
+{
+  return fns_of(type).read(ReadContext{collection_table(), Limits().max_depth}, bytes, why);
 }
 Hash128 hash_of(const char *type, const Object &v)
 {
@@ -201,7 +206,7 @@ void test_values()
 bool reads(const char *type, const std::string &bytes, std::string *says = nullptr)
 {
   string why;
-  const ObjectPtr v = fns_of(type).read(std::string_view(bytes.data(), bytes.size()), why);
+  const ObjectPtr v = read_from(type, std::string_view(bytes.data(), bytes.size()), why);
   UT_CHECK(bool(v) == (why.size() == 0));
   if (v) {
     UT_CHECK(bytes_of(type, *v) == bytes);
@@ -238,7 +243,7 @@ void test_hostile_bytes(int changes)
   for (const Case &c : cases) {
     string why;
     UT_CHECK(reads(c.type, c.bytes));
-    const ObjectPtr again = fns_of(c.type).read(c.bytes, why);
+    const ObjectPtr again = read_from(c.type, c.bytes, why);
     UT_CHECK(bytes_of(c.type, *again) == c.bytes);
     UT_CHECK(!reads(c.type, c.bytes + '\0'));
     for (size_t size = 0; size < c.bytes.size(); size++) {
@@ -276,7 +281,7 @@ void test_hostile_bytes(int changes)
     }
   }
   string why;
-  UT_CHECK(hash_of(kCollType, *fns_of(kCollType).read(cases[0].bytes, why)) == hash_of(kCollType, sample()));
+  UT_CHECK(hash_of(kCollType, *read_from(kCollType, cases[0].bytes, why)) == hash_of(kCollType, sample()));
 
   /* each thing that is wrong */
   const auto ids = [](std::initializer_list<int> which) {
@@ -650,7 +655,7 @@ void test_hashes()
   const Vector<Hash128> keys = b.cache.keys();
   int alone = 0;
   for (const Hash128 &key : keys) {
-    UT_CHECK(b.cache.remove(key));
+    UT_CHECK(b.cache.remove(*b.table, key));
     b.run_ok();
     alone += b.r.stats.op_runs == 1;
     UT_CHECK(b.r.stats.op_runs <= 1 && hashes_of(b) == first);
@@ -662,23 +667,15 @@ void test_hashes()
 
 /* ---- Sizes ---- */
 
-struct Size {
-  int64_t estimate, real;
-  bool good() const
-  {
-    return estimate >= real * 3 / 4 && estimate <= real * 5 / 4;
-  }
-};
-
 /** Of a value that shares nothing. */
 Size size_of(const char *type, const Object &v)
 {
   const std::string bytes = bytes_of(type, v);
   string why;
-  const int64_t before = int64_t(litestl::alloc::getMemorySize());
-  const ObjectPtr alone = fns_of(type).read(bytes, why);
-  const int64_t real = int64_t(litestl::alloc::getMemorySize()) - before;
-  return Size{fns_of(type).bytes(*alone), real};
+  const int64_t before = allocated_bytes();
+  const ObjectPtr alone = read_from(type, bytes, why);
+  const int64_t real = allocated_bytes() - before;
+  return Size{estimate_with_parts(fns_of(type), *alone), real};
 }
 
 /** What an op gave, with its spare room. Everything else that held a part of it goes first. */
@@ -689,17 +686,9 @@ Size size_of_output(CollBench &b, int output)
   b.r = RunResult();
   b.state = State();
   b.cache.clear();
-  const int64_t estimate = fns.bytes(*v), before = int64_t(litestl::alloc::getMemorySize());
+  const int64_t counted = estimate_with_parts(fns, *v), before = allocated_bytes();
   v = ObjectPtr();
-  return Size{estimate, before - int64_t(litestl::alloc::getMemorySize())};
-}
-
-bool good_size(const char *what, const Size &s)
-{
-  if (!s.good()) {
-    fprintf(stderr, "%s: %lld bytes by estimate, really %lld\n", what, (long long)s.estimate, (long long)s.real);
-  }
-  return s.good();
+  return Size{counted, before - allocated_bytes()};
 }
 
 /** 100,000 rows of `cell.rows` are more than a list has, so they come from `series.each` and a join. */
@@ -761,13 +750,12 @@ CollBench many(int rows)
   return b;
 }
 
-void check_sizes(bool print)
+void check_sizes(bool print_all)
 {
   const auto check = [&](const std::string &what, const Size &s) {
     UT_CHECK(good_size(what.c_str(), s));
-    if (print) {
-      printf("  %-52s %10.4f MB by estimate, %10.4f really: %.3f\n", what.c_str(), double(s.estimate) * 1e-6,
-             double(s.real) * 1e-6, double(s.estimate) / double(s.real));
+    if (print_all) {
+      print(what.c_str(), s);
     }
   };
   check("coll, 3 rows, a column of each type", size_of(kCollType, sample()));
@@ -777,17 +765,9 @@ void check_sizes(bool print)
   for (const Collection::Column &c : all.columns()) {
     check("column of " + std::string(c.name.c_str()) + ", 3 rows", size_of(kColumnType, sample_column(c.name.c_str())));
   }
-  if (print) {
-    /* Values that share columns: each counts them, but they are there once. So a cache of such values is counted too high. */
-    CollBench b = many(5000);
-    b.r = RunResult();
-    b.state = State();
-    const int64_t counted = b.cache.bytes(), before = int64_t(litestl::alloc::getMemorySize());
-    b.cache.clear();
-    const int64_t real = before - int64_t(litestl::alloc::getMemorySize());
-    printf("  %-52s %10.4f MB by estimate, %10.4f really: %.3f\n", "a cache with 5 values of 5000 rows", double(counted) * 1e-6,
-           double(real) * 1e-6, double(counted) / double(real));
-  }
+  /* values that share columns, which count once: measured 1.00, and 1.29 when each value counted its columns */
+  CollBench shared = many(5000);
+  check("a cache with 5 values of 5000 rows", measure(shared));
   const char *const names[] = {"joined coll", "column of strings", "filtered coll", "picks", "series"};
   for (int rows : {20, 5000}) {
     for (int i = 0; i < 5; i++) {

@@ -52,8 +52,8 @@ Part of the [outcome of plan 3](../2026-12-23-evaluator-core-outcome.md). The sp
 | A cache with values that share columns: 5 results with 5,000 rows, and what they came from | 1.29 |
 
 - `TypeFns::bytes` adds up the sizes of arrays, so it takes the same time for any number of rows.
-- **A shared column counts for each collection that has it,** so a cache of collections is counted too high, and throws entries out earlier than it has to. The more ops add a column to
-  one collection, the more. Counting it right needs the cache to know the parts of an object.
+- **A shared column counted for each collection that has it,** so a cache of collections was counted too high, and threw entries out earlier than it had to. The more ops add a column to
+  one collection, the more. Plan 4 fixed it: the cache now knows the [parts](../2026-12-24-placement-record/prototypes.md#the-cache-counts-parts) of an object, and the 1.29 above is 1.00.
 
 **Times with 100,000 rows** (medians of 15)
 

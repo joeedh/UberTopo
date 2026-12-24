@@ -360,7 +360,7 @@ first in the evaluator's plan (its §5, step 8).
 - **A strict run is refused before it starts** if a definition that the root uses has an op that isn't exact, also behind a side of a `switch` that
   isn't chosen. The error names the node.
 - **The cache has a limit** (`proc/cache.h`, 512 MB by default), counted by estimate. A body or another object counts once, however many results share it.
-  - A column that several collections share counts for each of them, so collections are counted too high.
+  - The parts that a type lists (`TypeFns::parts`) count once as well, such as a column that several collections share.
   - Results are thrown out only when a run has ended, also with an error, the longest unused first. So the limit never changes a result.
   - Keys are made from content, so a lost result costs one call of its own op, or one rename, and what comes after it is found again. An op
     with a large grid needs the samples again for that, so the run needs its data source.

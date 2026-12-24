@@ -3,9 +3,10 @@
 /* The evaluator's cache: results of ops, and values as they are after leaving or entering a group, kept
  * between runs (docs/plans/2026-12-23-evaluator-core/runner.md, "The cache").
  *
- * - It counts bytes by estimate. An object, such as a body, counts once, however many entries hold it. A
- *   Datum with its book and the entry around it count for each entry. Pages that two different bodies
- *   share count twice, so the cache can hold less than its limit.
+ * - It counts bytes by estimate. An object, such as a body, counts once, however many entries hold it. So does
+ *   each part that a type lists (TypeFns::parts), such as a column that several tables share. A Datum with its
+ *   book and the entry around it count for each entry. Pages that two different bodies share count twice, so the
+ *   cache can hold less than its limit.
  * - A run never loses anything while it goes on. When it ends, also with an error, the entries that weren't
  *   looked up for the longest time are thrown out until the rest fits.
  * - A key is made from the content of what went into a result, so a lost entry costs one call of its own op,
@@ -14,6 +15,9 @@
 #include "ubertopo/proc/datum.h"
 
 namespace ubertopo::proc {
+
+/** The parts of the object that @p v holds, instead of what @p out had. */
+void list_parts(const OpTable &table, const Datum &v, Vector<Part> &out);
 
 /** Belongs to one OpTable and one thread. A copy shares the values. */
 class Cache {
@@ -45,7 +49,7 @@ public:
   /** The keys of all entries, the longest unused first. */
   Vector<Hash128> keys() const;
   /** Throws out one entry. False if there is none with that key. */
-  bool remove(const Hash128 &key);
+  bool remove(const OpTable &table, const Hash128 &key);
 
   /* ---- for the evaluator ---- */
 
@@ -53,15 +57,17 @@ public:
   const Vector<Datum, 1> *find(const Hash128 &key);
   /** @p key must not be there yet. */
   void insert(const OpTable &table, const Hash128 &key, const Vector<Datum, 1> &values);
-  /** The estimate for an object of a value of type @p type. Quick if an entry holds it. */
+  /** The estimate for an object of a value of type @p type, without its parts. Quick if an entry holds it. */
   int64_t object_bytes(const OpTable &table, TypeId type, const Object &object) const;
+  /** The same for a part. */
+  int64_t part_bytes(const Part &part) const;
 
   struct Thrown {
     int64_t entries = 0;
     int64_t bytes = 0;
   };
   /** At the end of a run: throws out what is over the limit. */
-  Thrown trim();
+  Thrown trim(const OpTable &table);
 
 private:
   /* All entries are in a list by their last use. A clock isn't needed: the order of the lookups is that of
@@ -74,13 +80,17 @@ private:
     int older = -1;
     int newer = -1;
   };
+  /* An object of a value, or a part of one. It has a holder for each value that holds it, in either way. */
   struct Held {
     int64_t bytes = 0;
     int holders = 0;
   };
   void link(int i);
   void unlink(int i);
-  void remove_at(int i);
+  void remove_at(const OpTable &table, int i);
+  /* One value more, or one less, holds the object. */
+  template <typename Bytes> void hold(const Object *object, const Bytes &bytes);
+  void let_go(const Object *object);
   void shrink();
 
   int64_t limit_ = kDefaultLimit;

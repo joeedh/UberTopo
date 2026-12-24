@@ -311,16 +311,16 @@ Collection Collection::some_rows(const Vector<int, 1> &rows) const
 
 int64_t Collection::bytes() const
 {
-  int64_t sum = kBlockBytes + int64_t(sizeof(Collection)) + ids_->bytes() + draw_keys_->bytes() + heap_bytes(columns_);
+  int64_t sum = kBlockBytes + int64_t(sizeof(Collection)) + heap_bytes(columns_);
   for (const Column &c : columns_) {
-    sum += heap_bytes(c.name) + c.cells->bytes();
+    sum += heap_bytes(c.name);
   }
   return sum;
 }
 
 int64_t ColumnValues::bytes() const
 {
-  return kBlockBytes + int64_t(sizeof(ColumnValues)) + rows_->bytes() + cells_->bytes();
+  return kBlockBytes + int64_t(sizeof(ColumnValues));
 }
 
 bool add_collection_types(OpTable &table, string &why)
