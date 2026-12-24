@@ -1,6 +1,6 @@
 # Procedural plan 4: the placement record
 
-- **Status:** draft 3, checked twice, waiting for the owner's approval (2026-12-24). Nothing of it is built.
+- **Status:** **approved by the owner (2026-12-24, [PD-022](../procedural-decisions.md#pd-022-plan-4-the-placement-record-is-approved-2026-12-24)), in progress.** Draft 3 is what is being built.
   - Two fresh agents checked drafts 1 and 2. The changes of draft 3 had no further check. What each check found and what changed: [pressure-test.md](2026-12-24-placement-record/pressure-test.md).
   - The owner has answered all four questions of the drafts ([below](#for-the-owner)).
 - **Row 4** of the [tasklist](procedural-tasklist.md). It builds on the [evaluator core](2026-12-23-evaluator-core-outcome.md) (plan 3, built).
@@ -218,7 +218,7 @@ Claims 1 to 20 are those of draft 1, so that the results fit. 16 survived, 1 bro
 
 ## For the owner
 
-All four questions of the drafts are answered. What is left is the approval of the plan.
+All four questions of the drafts are answered, and the plan is approved (PD-022).
 
 | # | Question | Answer | Decision |
 |---|---|---|---|

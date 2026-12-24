@@ -8,7 +8,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 |---|---|
 | [requirements.md](requirements.md) | Project requirements |
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
-| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-021), from 2026-12-20 |
+| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-022), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
 | [debugging/shell-and-git.md](debugging/shell-and-git.md) | Debugging: Shell, scripts, git and the workstation |
@@ -95,7 +95,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
   - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
   - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
-- [2026-12-24-placement-record.md](plans/2026-12-24-placement-record.md) — Procedural plan 4, the placement record (**draft 3, checked twice, waiting for the owner's approval**): instances, prototypes with named connectors, frames; decisions, stages, risks, claims, the owner's answers. The design, in `plans/2026-12-24-placement-record/`:
+- [2026-12-24-placement-record.md](plans/2026-12-24-placement-record.md) — Procedural plan 4, the placement record (**approved, in progress**): instances, prototypes with named connectors, frames; decisions, stages, risks, claims, the owner's answers. The design, in `plans/2026-12-24-placement-record/`:
   - [record.md](plans/2026-12-24-placement-record/record.md) — The columns of a placement, parents, moving, turning and copying, the reader for hosts, refs, ids, draw keys, mirroring, room for joints
   - [frames.md](plans/2026-12-24-placement-record/frames.md) — Position and turn with exact quarter turns, attaching parts, frames against a body's grid and how shifts are rounded
   - [prototypes.md](plans/2026-12-24-placement-record/prototypes.md) — Prototypes, connectors, ids inside them, depths, the cache's count of parts, saved states
