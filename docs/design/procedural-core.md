@@ -328,6 +328,12 @@ first in the evaluator's plan (its §5, step 8).
   op is called exact by accident.
 - **A strict run is refused before it starts** if a definition that the root uses has an op that isn't exact, also behind a side of a `switch` that
   isn't chosen. The error names the node.
+- **The cache has a limit** (`proc/cache.h`, 512 MB by default), counted by estimate. A body or another object counts once, however many results share it.
+  - Results are thrown out only when a run has ended, also with an error, the longest unused first. So the limit never changes a result.
+  - Keys are made from content, so a lost result costs one call of its own op, or one rename, and what comes after it is found again. An op
+    with a large grid needs the samples again for that, so the run needs its data source.
+- **A run has a limit of its own** (`RunLimits::max_bytes`, 2 GB by default) for all values that it holds, because none can go before the run ends. It fails with
+  `TooLarge` at the node that went over. Equal instances of a group share their objects, so each adds only its ids.
 - **The tier isn't in the cache key yet.** An exact op gives the same in both tiers, so a strict run may use a cache that a fast run filled. Once an op has a
   strict and a fast version (the first one that needs `detmath`), the tier goes into the key. A strict result can then serve a fast request,
   and the reverse cannot.
