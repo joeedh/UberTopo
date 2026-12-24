@@ -1,5 +1,6 @@
 #include "ubertopo/proc/datum.h"
 
+#include "ubertopo/proc/bytes.h"
 #include "ubertopo/proc/grid.h"
 
 namespace ubertopo::proc {
@@ -105,6 +106,15 @@ const Value &Datum::value() const
 {
   static const Value none;
   return d_ ? d_->value : none;
+}
+
+int64_t Datum::own_bytes() const
+{
+  if (!d_) {
+    return 0;
+  }
+  return kBlockBytes + int64_t(sizeof(Data)) + heap_bytes(d_->value.s) + heap_bytes(d_->value.rows) +
+         heap_bytes(d_->book.others) + heap_bytes(d_->book.pairs);
 }
 
 const IdBook &Datum::book() const

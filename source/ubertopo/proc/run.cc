@@ -3,6 +3,8 @@
 #include "ubertopo/proc/op_call.h"
 #include "ubertopo/proc/script.h"
 
+#include "litestl/util/set.h"
+
 #include <cmath>
 
 namespace ubertopo::proc {
@@ -36,6 +38,8 @@ struct Plan {
   /* The definition's literals, and by node where its own start: value parameters, then inputs. */
   Vector<Datum> literals;
   Vector<int> first_literal;
+  /* How many of them belong to nodes; those of the results follow. */
+  int node_literals = 0;
   /* By result: its literal, or -1. */
   Vector<int> result_literal;
   /* By node: for an op the part of the cache key that is the same in every instance, and for a
@@ -54,6 +58,11 @@ public:
   }
 
   bool run();
+  /** Whether it got as far as evaluating something. */
+  bool started() const
+  {
+    return frames_.size() > 0;
+  }
 
 private:
   /* An instance of a definition. */
@@ -109,12 +118,22 @@ private:
   /* leave_group() or enter_group(), or its result from the cache. */
   bool cross(const Datum &v, int64_t node, bool leaving, Datum &out, string &why);
   string origin(int frame, const Source &source) const;
-  void done(Task t, Vector<Datum, 1> values);
-  void done(Task t, Datum value)
+  /* The task on top of the stack has its values. @p bytes is the part of the statistics that they belong to;
+   * the node, one of the frame, is to blame if they are too many. */
+  bool done(Task t, Vector<Datum, 1> values, int64_t &bytes, int frame, int64_t node);
+  bool done(Task t, Datum value, int64_t &bytes, int frame, int64_t node)
   {
     Vector<Datum, 1> values;
     values.append(std::move(value));
-    done(t, std::move(values));
+    return done(t, std::move(values), bytes, frame, node);
+  }
+  bool count_given();
+  /* False if the run has too many bytes with it. */
+  bool count(const Datum &v, int64_t &bytes);
+  bool within_bytes() const
+  {
+    const RunStats &s = result_.stats;
+    return s.given_bytes + s.result_bytes + s.renamed_bytes <= limits_.max_bytes;
   }
 
   const Program &program_;
@@ -139,7 +158,12 @@ private:
   Vector<Task> reads_;
   /* What data_ gave, for other ops with the same grid. */
   litestl::util::Map<Hash128, GridPtr> grids_;
+  /* Values and objects that were counted. A slot, a literal or grids_ holds each until the end, so no other
+   * one gets its address. */
+  litestl::util::Set<const void *> counted_;
 };
+
+static constexpr const char *kTooManyBytes = "the values of the run take too many bytes";
 
 bool Runner::fail(int frame, int64_t node, ErrorCode code, string message)
 {
@@ -228,6 +252,7 @@ bool Runner::prepare(int d)
       p.write[index_of(*p.def, node.inputs[0].source.id)] = int(n);
     }
   }
+  p.node_literals = literal;
   for (const Input &r : p.def->results) {
     p.result_literal.append(r.source.kind == Source::Kind::Value ? literal++ : -1);
   }
@@ -330,12 +355,63 @@ Runner::Fetch Runner::fetch(int frame, const Source &source, int literal, TypeId
   return Fetch::Ready;
 }
 
-void Runner::done(Task t, Vector<Datum, 1> values)
+bool Runner::count(const Datum &v, int64_t &bytes)
 {
+  if (v.is_none() || !counted_.add(v.identity())) {
+    return true;
+  }
+  bytes += v.own_bytes();
+  const Object *object = v.held_object();
+  if (object && counted_.add(object)) {
+    bytes += cache_.object_bytes(table_, v.type(), *object);
+  }
+  return within_bytes();
+}
+
+/* The literals of all definitions and the inputs of the run. */
+bool Runner::count_given()
+{
+  int64_t &bytes = result_.stats.given_bytes;
+  for (const Datum &v : inputs_) {
+    if (!count(v, bytes)) {
+      return fail(0, 0, ErrorCode::TooLarge, kTooManyBytes);
+    }
+  }
+  for (int d : layout_.order) {
+    const Plan &p = plans_[d];
+    for (size_t i = 0; i < p.literals.size(); i++) {
+      if (count(p.literals[i], bytes)) {
+        continue;
+      }
+      Error &e = result_.error;
+      e.code = ErrorCode::TooLarge;
+      e.def = d;
+      e.def_label = program_.defs[d].label;
+      e.message = kTooManyBytes;
+      if (int(i) < p.node_literals && !program_.defs[d].is_script) {
+        /* the last node whose literals start here or before */
+        for (size_t n = 0; n < p.first_literal.size() && p.first_literal[n] <= int(i); n++) {
+          e.node = p.def->nodes[n].id;
+        }
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
+bool Runner::done(Task t, Vector<Datum, 1> values, int64_t &bytes, int frame, int64_t node)
+{
+  for (const Datum &v : values) {
+    if (!count(v, bytes)) {
+      return fail(frame, node, ErrorCode::TooLarge, kTooManyBytes);
+    }
+  }
   Slot &slot = slots_[key_of(t)];
   slot.done = true;
   slot.values = std::move(values);
   stack_.resize(stack_.size() - 1);
+  return true;
 }
 
 bool Runner::evaluate(Task first)
@@ -384,8 +460,7 @@ bool Runner::step_input(Task t, int input)
 {
   const Frame f = frames_[t.frame];
   if (f.parent < 0) {
-    done(t, inputs_[input]);
-    return true;
+    return done(t, inputs_[input], result_.stats.given_bytes, t.frame, 0);
   }
   const Plan &outer = plan(f.parent);
   const Node &node = outer.def->nodes[f.node];
@@ -401,8 +476,7 @@ bool Runner::step_input(Task t, int input)
   if (!cross(v, node.id, false, inside, why)) {
     return fail(f.parent, node.id, ErrorCode::Ids, string("a value that enters the group: ") + why);
   }
-  done(t, std::move(inside));
-  return true;
+  return done(t, std::move(inside), result_.stats.renamed_bytes, f.parent, node.id);
 }
 
 bool Runner::step_group(Task t, int node, int output)
@@ -425,8 +499,7 @@ bool Runner::step_group(Task t, int node, int output)
   if (!cross(v, id, true, outside, why)) {
     return fail(t.frame, id, ErrorCode::Ids, string("a value that leaves the group: ") + why);
   }
-  done(t, std::move(outside));
-  return true;
+  return done(t, std::move(outside), result_.stats.renamed_bytes, t.frame, id);
 }
 
 /* The key has all that the result depends on: the value's hash covers its content, its depth and the
@@ -440,7 +513,7 @@ bool Runner::cross(const Datum &v, int64_t node, bool leaving, Datum &out, strin
   Hasher128 h(ident::tag::ProcCross);
   h.h128(v.hash()).i64(node).boolean(leaving);
   const Hash128 key = h.finish();
-  if (const Vector<Datum, 1> *known = cache_.results_.lookup_ptr(key)) {
+  if (const Vector<Datum, 1> *known = cache_.find(key)) {
     result_.stats.rename_hits++;
     out = (*known)[0];
     return true;
@@ -450,7 +523,7 @@ bool Runner::cross(const Datum &v, int64_t node, bool leaving, Datum &out, strin
   }
   Vector<Datum, 1> values;
   values.append(out);
-  cache_.results_.insert(key, std::move(values));
+  cache_.insert(table_, key, values);
   return true;
 }
 
@@ -506,14 +579,9 @@ bool Runner::step_op(Task t, int n)
     reads_.append(Task{t.frame, n});
     out.append(call.inputs_[0]);
     out.append(Datum()); /* nothing reads the pair's value */
-    done(t, std::move(out));
-    return true;
+    return done(t, std::move(out), result_.stats.given_bytes, t.frame, node.id);
   }
-  if (!call_op(t, n, call, out)) {
-    return false;
-  }
-  done(t, std::move(out));
-  return true;
+  return call_op(t, n, call, out) && done(t, std::move(out), result_.stats.result_bytes, t.frame, node.id);
 }
 
 /* The value is that of the chosen side with its ids and levels, so it needs no entry in the cache. */
@@ -533,8 +601,7 @@ bool Runner::step_switch(Task t, int n)
     stack_.append(needed);
     return true;
   }
-  done(t, std::move(value));
-  return true;
+  return done(t, std::move(value), result_.stats.result_bytes, t.frame, node.id);
 }
 
 /* The samples of a parameter. The hash and the size of what a source gives are compared with the
@@ -568,6 +635,13 @@ bool Runner::fetch_grid(int frame, int64_t node, const ParamDef &param, const Va
     }
     if (out) {
       grids_.insert(v.grid.hash, out);
+      const Object *object = out.get();
+      if (counted_.add(object)) {
+        result_.stats.given_bytes += out->bytes();
+      }
+      if (!within_bytes()) {
+        return fail(frame, node, ErrorCode::TooLarge, kTooManyBytes);
+      }
     }
   }
   auto append_size = [](string &s, int64_t rows, int64_t columns) {
@@ -619,7 +693,7 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
     h.boolean(in.is_none()).h128(in.hash());
   }
   const Hash128 key = h.finish();
-  if (const Vector<Datum, 1> *known = cache_.results_.lookup_ptr(key)) {
+  if (const Vector<Datum, 1> *known = cache_.find(key)) {
     stats.cache_hits++;
     stats.hits_of[node.op]++;
     out = *known;
@@ -701,7 +775,7 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
       return fail(t.frame, node.id, ErrorCode::OpFailed, name + " wasn't given, or has another type");
     }
   }
-  cache_.results_.insert(key, out);
+  cache_.insert(table_, key, out);
   return true;
 }
 
@@ -779,6 +853,9 @@ bool Runner::run()
   Frame root;
   root.def = program_.root;
   frames_.append(root);
+  if (!count_given()) {
+    return false;
+  }
   const Plan &p = plans_[program_.root];
   for (size_t i = 0; i < p.def->results.size(); i++) {
     Datum v;
@@ -859,7 +936,16 @@ bool run(const Program &program, const OpTable &table, const Layout &layout, con
          const State &state, Cache &cache, const RunOptions &options, RunResult &result)
 {
   result = RunResult();
-  if (Runner(program, table, layout, values, state, cache, options, result).run()) {
+  bool ok = false, started = false;
+  {
+    Runner runner(program, table, layout, values, state, cache, options, result);
+    ok = runner.run();
+    started = runner.started();
+  }
+  if (started) {
+    result.stats.thrown_out = cache.trim();
+  }
+  if (ok) {
     return true;
   }
   result.outputs.clear();

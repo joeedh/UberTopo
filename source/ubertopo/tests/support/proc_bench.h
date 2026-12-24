@@ -42,6 +42,7 @@ inline Value whole(int64_t v)
 
 struct Bench {
   const OpTable *table = &element_table().table;
+  Limits limits;
   Program program;
   Layout layout;
   RunValues values;
@@ -62,7 +63,7 @@ struct Bench {
     Error error;
     program = Program();
     layout = Layout();
-    if (!read_graph(text, *table, Limits(), program, layout, error)) {
+    if (!read_graph(text, *table, limits, program, layout, error)) {
       fprintf(stderr, "%s\n%s\n", error.describe().c_str(), text.c_str());
       UT_CHECK(false);
       exit(1);

@@ -7,6 +7,7 @@
  * and only a value parameter can be one. A Value names it by hash and size and may not have the samples:
  * a text holds those of small grids only. A run gets the others from a DataSource (proc/data_source.h). */
 
+#include "ubertopo/proc/bytes.h"
 #include "ubertopo/proc/value.h"
 
 namespace ubertopo::proc {
@@ -59,6 +60,11 @@ public:
   Hash128 hash() const
   {
     return hash_;
+  }
+  /** An estimate of the memory it takes. */
+  int64_t bytes() const
+  {
+    return kBlockBytes + int64_t(sizeof(Grid)) + heap_bytes(samples_);
   }
 
 private:

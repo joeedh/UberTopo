@@ -12,6 +12,7 @@
  *   data source. A table belongs to the list because its defaults can hold lists, and the users of a list
  *   are counted without a lock. */
 
+#include "ubertopo/proc/cache.h"
 #include "ubertopo/proc/data_source.h"
 #include "ubertopo/proc/ids.h"
 #include "ubertopo/proc/state.h"
@@ -30,6 +31,10 @@ struct RunLimits {
   int max_depth = 64;
   /** Ids in one value. */
   int64_t max_ids = 1 << 24;
+  /** Bytes of all values in the run, by estimate: literals, inputs, state, what ops and renames gave, whether
+   * now or from the cache, and grids from the data source. All of them stay until the run ends. Each object
+   * and each Datum counts once. The run's own tables aren't in it (see max_steps). */
+  int64_t max_bytes = int64_t(2) << 30;
 };
 
 struct RunStats {
@@ -45,24 +50,13 @@ struct RunStats {
   RenameCount renames;
   /** Values that left or entered a group and that the cache had already. */
   int64_t rename_hits = 0;
-};
-
-/** Results of ops, and values as they are after leaving or entering a group, kept between runs. It has no
- * limit and forgets nothing. Belongs to one OpTable. */
-class Cache {
-public:
-  size_t size() const
-  {
-    return results_.size();
-  }
-  void clear()
-  {
-    results_ = {};
-  }
-
-private:
-  friend class Runner;
-  litestl::util::Map<Hash128, Vector<Datum, 1>> results_;
+  /** What RunLimits::max_bytes counts, in three parts. An object is in the part of the value that had it first,
+   * so a value that only passes through a group adds its book to renamed_bytes and not its content. */
+  int64_t given_bytes = 0; /* literals, inputs, state, grids from the data source */
+  int64_t result_bytes = 0;
+  int64_t renamed_bytes = 0;
+  /** What the cache threw out when the run had ended. */
+  Cache::Thrown thrown_out;
 };
 
 /** State that a run didn't take over. */
@@ -103,7 +97,10 @@ struct RunOptions {
 };
 
 /** Runs a program that check() accepted, with values that check_values() accepted; @p layout is
- * check()'s. The first error ends the run. @p state may not be @p result's own. */
+ * check()'s. The first error ends the run. @p state may not be @p result's own.
+ *
+ * At the end, also after an error, the cache throws out what is over its limit. A strict run that is refused
+ * leaves the cache as it was. */
 bool run(const Program &program, const OpTable &table, const Layout &layout, const RunValues &values,
          const State &state, Cache &cache, const RunOptions &options, RunResult &result);
 

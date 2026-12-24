@@ -149,14 +149,17 @@ struct TypeFns {
   void (*write)(const Object &v, string &out) = nullptr;
   /** Null, with a reason, if the bytes are wrong. They may come from anywhere. */
   ObjectPtr (*read)(std::string_view bytes, string &why) = nullptr;
+  /** An estimate of the memory it takes, the object itself included (proc/bytes.h). It should be within a
+   * quarter of the truth, and quick: it is called once for each value that an op or a rename gives. */
+  int64_t (*bytes)(const Object &v) = nullptr;
 
   bool complete() const
   {
-    return hash && ids && rename && write && read;
+    return hash && ids && rename && write && read && bytes;
   }
   bool empty() const
   {
-    return !hash && !ids && !rename && !write && !read;
+    return !hash && !ids && !rename && !write && !read && !bytes;
   }
 };
 

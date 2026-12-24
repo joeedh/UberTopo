@@ -1,5 +1,6 @@
 #include "spike_ops.h"
 
+#include "ubertopo/proc/bytes.h"
 #include "ubertopo/topo/io.h"
 
 #include <algorithm>
@@ -40,6 +41,51 @@ PersistentId take_id(ByteReader &r)
   uint8_t bytes[16];
   r.get(bytes, sizeof(bytes));
   return PersistentId::from_le_bytes(bytes);
+}
+
+/* What every body takes besides the pages of its columns and its own block: the columns themselves, the pools of
+ * its geometry, the sets of free slots. Measured with test_proc_cache --measure. */
+constexpr int64_t kComplexBytes = 13800;
+
+/* The allocated pages, not the rows: a body of 8 vertices has pages for 16 of each element. */
+int64_t column_bytes(const litestl::attr::ColumnBase &c)
+{
+  constexpr int64_t kPageHeader = proc::kBlockBytes + 32; /* RcBuffer's header and alignment */
+  int64_t sum = c.page_count() > 1 ? proc::kBlockBytes + int64_t(c.resize_bytes(c.size())) : 0;
+  const int64_t page = int64_t(1) << c.page_shift();
+  for (uint32_t p = 0; p < c.page_count(); p++) {
+    if (c.page_state(p) == litestl::attr::PageState::Dense) {
+      int64_t rows = page;
+      if (p + 1 == c.page_count()) {
+        rows = std::min<int64_t>(litestl::attr::kTailMinCapacity, page);
+        while (rows < int64_t(c.size()) - int64_t(p) * page) {
+          rows *= 2;
+        }
+      }
+      sum += kPageHeader + rows * c.elem_size();
+    }
+  }
+  return sum;
+}
+
+int64_t body_bytes(const topo::Complex<double> &k)
+{
+  int64_t sum = proc::kBlockBytes + int64_t(sizeof(Body)) + kComplexBytes;
+  for (const litestl::attr::AttrGroup *g :
+       {&k.verts.group(), &k.edges.group(), &k.coedges.group(), &k.loops.group(), &k.faces.group(),
+        &k.faces.sides().group(), &k.shells.group(), &k.regions.group(), &k.global.group()})
+  {
+    for (uint32_t i = 0; i < g->column_count(); i++) {
+      sum += column_bytes(g->column(i));
+    }
+  }
+  const topo::FrozenCaches &c = k.caches;
+  for (const Vector<uint32_t> *v : {&c.v2e_off, &c.v2e, &c.shell_off, &c.shell_sides, &c.face_incl_off, &c.face_incl,
+                                    &c.region_incl_off, &c.region_incl})
+  {
+    sum += proc::heap_bytes(*v);
+  }
+  return sum;
 }
 
 } // namespace
@@ -87,6 +133,7 @@ proc::TypeFns body_fns()
     }
     return proc::make_object(std::move(out));
   };
+  f.bytes = [](const Object &v) { return body_bytes(complex_of(v)); };
   return f;
 }
 
@@ -147,6 +194,9 @@ proc::TypeFns points_fns()
     }
     return proc::make_object(std::move(out));
   };
+  f.bytes = [](const Object &v) {
+    return proc::kBlockBytes + int64_t(sizeof(Points)) + proc::heap_bytes(static_cast<const Points &>(v).items);
+  };
   return f;
 }
 
@@ -175,6 +225,7 @@ proc::TypeFns face_fns()
     out.id = take_id(r);
     return proc::make_object(std::move(out));
   };
+  f.bytes = [](const Object &) { return proc::kBlockBytes + int64_t(sizeof(FaceName)); };
   return f;
 }
 
