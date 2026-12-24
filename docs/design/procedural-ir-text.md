@@ -243,6 +243,28 @@ Every type that may be fed back has two ops, `feedback.read.TYPE` and `feedback.
   definition.
 - A write has no outputs, so the loop above is no cycle in the graph. The value goes back between two runs.
 
+## Switches
+
+Every type that may be switched has an op `switch.TYPE` (`OpTable::add_switch`). The text shows it as any other op:
+
+```
+  node 12 math.compare
+    param op greater
+    a = in 1
+    b = value
+  node 13 switch.body
+    choice = 12 flag
+    no = 10 body
+    yes = 11 body
+```
+
+- `value` is `yes` if `choice` is true, and `no` otherwise. It is that value itself, with its ids.
+- **A run evaluates only the chosen side,** and `choice` first.
+- **The checks look at both sides.** Both need a link or a literal, and a cycle or a wrong type is refused on either.
+- **Feedback that only the other side needs is frozen:** its state stays as it is until the side is chosen again (PD-013).
+- More than two choices are a chain of switches.
+- Snapshots, grids and `pair` can't be switched. Lists can.
+
 ## Scripts
 
 A definition can be a script instead of nodes. Whoever uses it can't tell: a group node stands for it as for any other.
