@@ -1,6 +1,6 @@
 # Procedural plan 4, the placement record: outcome
 
-What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: where it differs from the plan, what was measured, and what is open. **In progress:** stages 1 to 4 are done.
+What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: where it differs from the plan, what was measured, and what is open. **In progress:** stages 1 to 5 are done.
 
 ## Stage 1: frames
 
@@ -74,6 +74,26 @@ What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: wher
 | The same with attached parts, with none or all of them reported | 44 to 46 ms | – |
 
 - `place.mate` takes about twice the 250 ms that the plan expected. Most of it is spent outside the op.
+
+## Stage 5: test bodies and the bridge
+
+- **Built:** `body.realize` and `test.stations` in `tests/support/proc/placement_ops.*`. `add_body_placements` there adds them to a table together with `proto.make.body` and the ops of stages 1 to 4 that a host adds itself.
+- **G2 has the real signatures,** and `g2.graph.txt` and `g2.values.txt` are made again. No other file in `tests/data/proc` changed.
+- **Tests:** `test_dcc_proc_placement.cc`. Three deliberate faults were tried by hand: loops of mirrored instances not turned round, the first prototype used for every row, and faces named by the inner id alone. The test failed for each.
+- **CMake:** the lines of these tests are now in `tests/proc_tests.cmake` and `tests/dcc/proc_tests.cmake`. They are two files because the tests with coredcc have to come after the shared test library. The list of tests is the same as before, in the same order, plus the new one.
+
+**What the plan left open**
+- **A host names three more types:** `frame`, `proto` and `connector`. The enum `mate` needs no payload, because only a parameter has it.
+- **Turns that aren't along the axes:** `body.realize` rounds nothing. A box in such a turn has sides that are no longer exactly flat, and then the op fails with `NonPlanarFace`.
+  So the test uses a box for 8 turns along the axes and a body of triangles for other turns, and it checks the error. What the real op does is [open](2026-12-24-placement-record/frames.md#frames-and-a-bodys-grid) and belongs to plan 5.
+- **No rows** are an error of `body.realize`, because a test body can't be empty.
+
+**What is different in G2**
+- **`curve.stations` is in the root now, and `pole_line` gets the stations.** The heights in `ground` belong to the stations by their ids. If the stations were made inside the group, no column from outside could match them.
+  The root lost its input `ground` for the same reason. A second recipe, `g2_recipe_on_ground`, makes the heights from the stations' numbers.
+- **The material is a column of the instances.** No op makes a column with one text in every row, so the group `with_material` uses `random.pick` with a single choice.
+- **The cross-arm has three connectors of the kind `insulator`,** and the group `array_linear` is gone.
+- **It ran once,** with stand-ins for the ops that don't exist yet, with and without a ground. The placement ops gave the expected number of wires, 9 and 3 for 4 stations. This isn't a test in the repository.
 
 ## Open
 

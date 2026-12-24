@@ -8,8 +8,9 @@ op body.merge 1
 op body.mirror 1
 op body.realize 1
 op body.tag 1
+op choice.add 1
+op column.is 1
 op column.math 1
-op column.vec3 1
 op connector.add 1
 op corner.add 1
 op curve.polyline 1
@@ -23,24 +24,23 @@ op math.sub 1
 op place.at 1
 op place.connectors 1
 op place.mate 1
+op place.offset 1
 op profile.from_curve 1
 op profile.make 1
-op proto.make 1
-op resolve 1
+op proto.make.body 1
+op random.pick 1
 op revolve 1
 op series 1
 op sweep 1
 op switch.body 1
 op vec.make2 1
 op vec.make3 1
-op vec.split3 1
 op wire.span 1
 def d1 group
   in 1 float "height"
   in 2 float "radius"
   in 3 int "segments"
-  in 4 string "material"
-  out 5 proto "proto"
+  out 4 proto "prototype"
   node 10 math.mul
     a = in 2
     b = value
@@ -75,22 +75,24 @@ def d1 group
   node 31 revolve
     profile = 30 profile
     segments = in 3
-  node 32 proto.make
-    body = 31 body
-    material = in 4
-  node 33 math.sub
+  node 32 math.sub
     a = in 1
     b = value
-  node 34 vec.make3
+  node 33 vec.make3
     x = value
     y = value
-    z = 33 value
-  node 35 connector.add
-    proto = 32 proto
+    z = 32 value
+  node 34 connector.add
+    before = none
     name = value
-    at = 34 value
-    turn = value
-  result 5 = 35 proto
+    kind = value
+    at = 33 value
+    x = value
+    z = value
+  node 35 proto.make.body
+    content = 31 body
+    before = 34 items
+  result 4 = 35 prototype
 def d2 group
   in 1 float "height"
   out 2 coll "levels"
@@ -112,7 +114,7 @@ def d2 group
   result 2 = 13 items
 def d3 group
   in 1 float "width"
-  out 2 proto "proto"
+  out 2 proto "prototype"
   node 10 math.mul
     a = in 1
     b = value
@@ -147,189 +149,140 @@ def d3 group
   node 33 body.mirror
     param plane yz
     body = 32 body
-  node 34 proto.make
-    body = 33 body
-    material = value
-  node 35 connector.add
-    proto = 34 proto
-    name = value
-    at = value
-    turn = value
-  node 36 connector.add
-    proto = 35 proto
-    name = value
-    at = value
-    turn = value
-  node 37 connector.add
-    proto = 36 proto
-    name = value
-    at = value
-    turn = value
-  result 2 = 37 proto
+  node 34 proto.make.body
+    content = 33 body
+    before = none
+  result 2 = 34 prototype
 def d4 group
-  out 1 proto "proto"
+  out 1 proto "prototype"
   node 30 profile.make
     before = none
     closed = value
   node 31 revolve
     profile = 30 profile
     segments = value
-  node 32 proto.make
-    body = 31 body
-    material = value
-  node 33 connector.add
-    proto = 32 proto
-    name = value
-    at = value
-    turn = value
-  node 34 connector.add
-    proto = 33 proto
-    name = value
-    at = value
-    turn = value
-  result 1 = 34 proto
+  node 32 proto.make.body
+    content = 31 body
+    before = none
+  result 1 = 32 prototype
 def d5 group
-  in 1 int "first"
-  in 2 int "count"
-  in 3 vec3 "step"
-  out 4 coll "frames"
-  node 10 series
-    first = in 1
-    count = in 2
-  node 11 attr.get
-    param name "number"
-    items = 10 items
-  node 12 vec.split3
-    value = in 3
-  node 13 column.math
-    param op mul
-    a = 11 values
-    b = none
-    number = 12 x
-  node 14 column.math
-    param op mul
-    a = 11 values
-    b = none
-    number = 12 y
-  node 15 column.math
-    param op mul
-    a = 11 values
-    b = none
-    number = 12 z
-  node 16 column.vec3
-    x = 13 values
-    y = 14 values
-    z = 15 values
-  node 17 attr.set
-    param name "position"
-    items = 10 items
-    values = 16 values
-  result 4 = 17 items
+  in 1 coll "items"
+  in 2 string "material"
+  out 3 coll "items"
+  node 10 choice.add
+    before = none
+    item = in 2
+    weight = value
+  node 11 random.pick
+    param name "material"
+    items = in 1
+    seed = value
+    before = 10 items
+  node 12 attr.set
+    param name "material"
+    items = in 1
+    values = 11 values
+  result 3 = 12 items
 def d6 group
-  in 1 place "place"
+  in 1 coll "items"
   in 2 string "connector"
   in 3 float "sag"
   in 4 float "radius"
   out 5 body "body"
   node 10 place.connectors
-    place = in 1
+    items = in 1
     name = in 2
   node 11 attr.get
     param name "is_last"
-    items = 10 frames
+    items = 10 items
   node 13 filter
-    items = 10 frames
+    items = 10 items
     flags = 11 values
   node 14 attr.join
     param by "next"
     param prefix "to_"
     items = 13 rest
-    from = 10 frames
+    from = 10 items
   node 15 wire.span
     pairs = 14 items
     sag = in 3
     radius = in 4
   result 5 = 15 body
 def d7 group
-  in 1 curve "curve"
-  in 2 float "spacing"
-  in 3 float "height"
-  in 4 column "ground"
-  in 5 string "material"
-  out 6 body "body"
-  node 10 curve.stations
-    curve = in 1
-    spacing = in 2
-    anchor = value
-    corners = value
-    marks = none
-  node 11 group d1
-    1 = in 3
+  in 1 coll "stations"
+  in 2 float "height"
+  in 3 column "ground"
+  in 4 string "material"
+  out 5 body "body"
+  node 10 group d1
+    1 = in 2
     2 = value
     3 = value
-    4 = in 5
-  node 12 group d3
+  node 11 group d3
     1 = value
-  node 13 group d4
+  node 12 group d4
+  node 13 place.offset
+    items = in 1
+    by = none
+    heights = in 3
   node 14 place.at
-    frames = 10 frames
-    proto = 11 5
-    parent = none
-    heights = in 4
-  node 15 place.at
-    frames = 10 frames
-    proto = 12 2
-    parent = 14 place
-    heights = none
-  node 16 resolve
-    proto = 12 2
+    frames = 13 items
+    prototype = 10 4
+    mirror = value
+  node 15 group d5
+    1 = 14 items
+    2 = in 4
+  node 16 place.connectors
+    items = 15 3
     name = value
-  node 17 resolve
-    proto = 11 5
-    name = value
+  node 17 place.at
+    frames = 16 items
+    prototype = 11 2
+    mirror = value
   node 18 place.mate
-    part = 15 place
-    connector = 16 connector
-    parent = 14 place
-    parent_connector = 17 connector
+    param type fastened
+    items = 17 items
+    parents = 15 3
+    connector = value
+    parent_connector = value
     offset = value
+    offsets = none
   node 19 group d5
-    1 = value
+    1 = 18 items
     2 = value
-    3 = value
-  node 20 place.at
-    frames = 19 4
-    proto = 13 1
-    parent = 18 place
-    heights = none
-  node 21 resolve
-    proto = 13 1
+  node 20 place.connectors
+    items = 19 3
     name = value
-  node 22 resolve
-    proto = 12 2
-    name = value
-  node 23 place.mate
-    part = 20 place
-    connector = 21 connector
-    parent = 18 place
-    parent_connector = 22 connector
+  node 21 attr.get
+    param name "connector_kind"
+    items = 20 items
+  node 22 column.is
+    a = 21 values
+    text = value
+  node 23 filter
+    items = 20 items
+    flags = 22 flags
+  node 24 place.at
+    frames = 23 match
+    prototype = 12 1
+    mirror = value
+  node 25 place.mate
+    param type fastened
+    items = 24 items
+    parents = 19 3
+    connector = value
+    parent_connector = value
     offset = value
-  node 24 group d6
-    1 = 23 place
-    2 = value
-    3 = value
-    4 = value
-  node 25 group d6
-    1 = 18 place
-    2 = value
-    3 = value
-    4 = value
+    offsets = none
   node 26 body.realize
-    place = 14 place
+    items = 15 3
   node 27 body.realize
-    place = 18 place
+    items = 19 3
   node 28 body.realize
-    place = 23 place
+    items = 29 3
+  node 29 group d5
+    1 = 25 items
+    2 = value
   node 30 body.merge
     a = 26 body
     b = 27 body
@@ -338,11 +291,21 @@ def d7 group
     b = 28 body
   node 32 body.merge
     a = 31 body
-    b = 24 5
+    b = 40 5
   node 33 body.merge
     a = 32 body
-    b = 25 5
-  result 6 = 33 body
+    b = 41 5
+  node 40 group d6
+    1 = 29 3
+    2 = value
+    3 = value
+    4 = value
+  node 41 group d6
+    1 = 19 3
+    2 = value
+    3 = value
+    4 = value
+  result 5 = 33 body
 def d8 group
   in 1 curve "curve"
   in 2 float "height"
@@ -423,19 +386,23 @@ def d10 root
   in 1 float "spacing"
   in 2 float "height"
   in 3 bool "with_wall"
-  in 4 column "ground"
-  in 5 string "material"
-  out 6 body "body"
+  in 4 string "material"
+  out 5 body "body"
   node 10 doc.path
   node 11 curve.polyline
     points = 10 points
     closed = value
+  node 12 curve.stations
+    curve = 11 curve
+    spacing = in 1
+    anchor = value
+    corners = value
+    marks = none
   node 20 group d7
-    1 = 11 curve
-    2 = in 1
-    3 = in 2
+    1 = 12 frames
+    2 = in 2
+    3 = none
     4 = in 4
-    5 = in 5
   node 21 group d8
     1 = 11 curve
     2 = value
@@ -450,7 +417,7 @@ def d10 root
     yes = 22 4
   node 24 body.empty
   node 30 body.merge
-    a = 20 6
+    a = 20 5
     b = 21 4
   node 31 body.merge
     a = 30 body
@@ -458,5 +425,5 @@ def d10 root
   node 50 body.finish
     body = 31 body
     before = none
-  result 6 = 50 body
+  result 5 = 50 body
 end

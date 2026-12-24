@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph f7da24c837497edabacd26e798144826
+graph c1008325fbb3468e83da0fd0a48bad3e
 value d1/10.b 0.6
 value d1/11.y 0
 value d1/13.x 0
@@ -10,11 +10,14 @@ value d1/22.key 3
 value d1/23.key 4
 list d1/30.corners corner 0 at key
 value d1/30.closed false
-value d1/33.b 0.3
-value d1/34.x 0
-value d1/34.y 0
-value d1/35.name "arm"
-value d1/35.turn 0 0 0 1
+value d1/32.b 0.3
+value d1/33.x 0
+value d1/33.y 0
+value d1/34.name "arm"
+value d1/34.kind ""
+value d1/34.x 1 0 0
+value d1/34.z 0 0 1
+list d1/35.connectors connector 0 name kind at x z
 value d2/10.first 0
 value d2/10.count 2
 value d3/10.b 0.5
@@ -30,16 +33,12 @@ value d3/30.closed true
 value d3/31.1 0.12
 value d3/32.cap_bottom true
 value d3/32.cap_top true
-value d3/34.material "wood"
-value d3/35.name "pole"
-value d3/35.at 0 0 0
-value d3/35.turn 1 0 0 0
-value d3/36.name "top"
-value d3/36.at 0 0 0.12
-value d3/36.turn 0 0 0 1
-value d3/37.name "earth"
-value d3/37.at 0 0 0
-value d3/37.turn 0 0 0 1
+list d3/34.connectors connector 5 name kind at x z
+  row "pole" "" 0 0 0 0 1 0 0 0 -1
+  row "earth" "" 0 0 0 0 1 0 0 0 -1
+  row "left" "insulator" -1.1 0 0.12 0 1 0 0 0 1
+  row "middle" "insulator" 0 0 0.12 0 1 0 0 0 1
+  row "right" "insulator" 1.1 0 0.12 0 1 0 0 0 1
 list d4/30.corners corner 8 at key
   row 0 0 1
   row 0.03 0 2
@@ -51,35 +50,35 @@ list d4/30.corners corner 8 at key
   row 0 0.14 8
 value d4/30.closed false
 value d4/31.segments 16
-value d4/32.material "porcelain"
-value d4/33.name "foot"
-value d4/33.at 0 0 0
-value d4/33.turn 1 0 0 0
-value d4/34.name "wire"
-value d4/34.at 0 0 0.12
-value d4/34.turn 0 0 0 1
-value d7/10.anchor 0
-value d7/10.corners true
-value d7/11.2 0.15
-value d7/11.3 12
-value d7/12.1 2.4
-value d7/16.name "pole"
-value d7/17.name "arm"
-value d7/18.type fastened
+list d4/32.connectors connector 2 name kind at x z
+  row "foot" "" 0 0 0 1 0 0 0 0 -1
+  row "wire" "" 0 0 0.12 1 0 0 0 0 1
+value d5/10.weight 1
+list d5/11.choices choice 0 item weight
+value d5/11.seed 0
+value d7/10.2 0.15
+value d7/10.3 12
+value d7/11.1 2.4
+value d7/14.mirror true
+value d7/16.name "arm"
+value d7/17.mirror true
+value d7/18.connector "pole"
+value d7/18.parent_connector ""
 value d7/18.offset 0
-value d7/19.1 -1
-value d7/19.2 3
-value d7/19.3 1.1 0 0
-value d7/21.name "foot"
-value d7/22.name "top"
-value d7/23.type fastened
-value d7/23.offset 0.02
-value d7/24.2 "wire"
-value d7/24.3 1.2
-value d7/24.4 0.01
-value d7/25.2 "earth"
-value d7/25.3 0.8
-value d7/25.4 0.006
+value d7/19.2 "wood"
+value d7/20.name ""
+value d7/22.text "insulator"
+value d7/24.mirror true
+value d7/25.connector "foot"
+value d7/25.parent_connector ""
+value d7/25.offset 0.02
+value d7/29.2 "porcelain"
+value d7/40.2 "wire"
+value d7/40.3 1.2
+value d7/40.4 0.01
+value d7/41.2 "earth"
+value d7/41.3 0.8
+value d7/41.4 0.006
 value d8/12.cap_bottom false
 value d8/12.cap_top false
 value d8/13.name "porosity"
@@ -97,6 +96,8 @@ value d9/24.key 5
 list d9/30.corners corner 0 at key
 value d9/30.closed true
 value d10/11.closed false
+value d10/12.anchor 0
+value d10/12.corners true
 value d10/21.2 2
 value d10/21.3 0.6
 value d10/22.2 3.5
@@ -109,8 +110,7 @@ list d10/50.rules rule 4 tag state
 input 1 40
 input 2 9
 input 3 true
-input 4 none
-input 5 "wood \"treated\""
+input 4 "wood \"treated\""
 path d10/10.block 554643d4c3794f9c92f886abca24ba38
   point 0000000000000fce0000000000000001 0 0 0
   point 0000000000000fce0000000000000002 120 10 0
