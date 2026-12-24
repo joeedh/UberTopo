@@ -11,14 +11,14 @@ Background: [procedural-core.md](../design/procedural-core.md), DEC-025 and DEC-
 [decisions.md](../decisions.md). New decisions are recorded in
 [procedural-decisions.md](../procedural-decisions.md).
 
-Statuses: **proposed** (the owner hasn't approved it), **to plan**, **planned**, **in progress**, **done**.
+Statuses: **proposed** (the owner hasn't approved it), **to plan**, **draft** (written, not pressure-tested or approved), **planned**, **in progress**, **done**.
 
 Decided so far: the minimum set of generators, buildings first (PD-003), and the order of what follows (PD-006,
 PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](../design/procedural-generators.md).
 
 ## Plans to write
 
-Only plan 2 is written, and it is done. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plan 2 is done, and plan 3 is written as a draft. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
 to cover.
 
@@ -26,7 +26,7 @@ to cover.
 |---|---|---|---|---|
 | 1 | [Road builder extraction](2026-12-20-road-builder-extraction.md) (not written yet) | Move the road and daylight builders from `curves/` to `gen/road/`; rename `road3` to `corridor3` if saved files and content hashes allow it | — | to plan |
 | 2 | [Bridge spike](2026-12-23-bridge-spike.md) | From a `GraphDef` to IR text to a result, then the same text run without coredcc (DEC-027). [Outcome](2026-12-23-bridge-spike-outcome.md) | — | done |
-| 3 | Evaluator core | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache | 2 | to plan |
+| 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache | 2 | draft |
 | 4 | Placement record | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type | — | to plan |
 | 5 | Simple building (G1) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation | 3, 4 | to plan |
 | 6 | Barriers and power lines (G2) | Stage 2: stations, sweep, revolve, mirror, arrays, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | to plan |
