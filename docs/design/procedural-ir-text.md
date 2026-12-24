@@ -1,7 +1,7 @@
 # The text of a procedural graph
 
 Status: **built** (2026-12-23), stages 1 and 3 (scripts) of the [bridge spike](../plans/2026-12-23-bridge-spike.md), and lists of
-records from stage 1 of the [evaluator core](../plans/2026-12-23-evaluator-core.md). Version 1 carries no promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
+records from stages 1 and 2 of the [evaluator core](../plans/2026-12-23-evaluator-core.md). Version 1 carries no promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
 
 A procedural graph is written as two texts:
 
