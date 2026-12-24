@@ -10,6 +10,7 @@
 #include "ubertopo/proc/state.h"
 
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cstring>
 
@@ -92,6 +93,14 @@ Collection sample()
     }
     out.set(cell_type_name(type), finished(std::move(b)));
   }
+  CellsBuilder frames(CellType::Frame, 3);
+  for (int i = 0; i < 3; i++) {
+    Frame f;
+    f.at[0] = i - 0.5;
+    f.turn[1 + i] = -1.5;
+    add_frame(frames, f);
+  }
+  out.set("frame", finished(std::move(frames)));
   return out;
 }
 
@@ -106,7 +115,7 @@ ColumnValues sample_column(const char *name)
 void test_values()
 {
   const Collection c = sample();
-  UT_CHECK(is_text(names_text(c), "flag float ref text vec2 vec3 vec4 whole"));
+  UT_CHECK(is_text(names_text(c), "flag float frame ref text vec2 vec3 vec4 whole"));
   UT_CHECK(c.find("flag") && !c.find("fla") && !c.find("flags") && !c.find("") && !c.find("zebra"));
 
   /* the hash is over the order, the draw keys, the names, the types and the cells */
@@ -299,11 +308,25 @@ void test_hostile_bytes(int changes)
   }
   UT_CHECK(refused(kCollType, head + number_bytes(0) + "x", "bytes are left over"));
   const std::string row = number_bytes(1) + ids({1});
-  UT_CHECK(refused(kColumnType, row + '\x8' + "12345678", "a column has a type that isn't known"));
+  UT_CHECK(refused(kColumnType, row + '\x9' + "12345678", "a column has a type that isn't known"));
   UT_CHECK(refused(kColumnType, row + '\0' + '\2', "a bool is neither 0 nor 1"));
   UT_CHECK(refused(kColumnType, row + '\1' + "1234567", "a column has fewer bytes than its rows need"));
   UT_CHECK(refused(kColumnType, row + '\2' + number_bytes(0x7ff0000000000000), "a number in a column isn't finite"));
   UT_CHECK(refused(kColumnType, row + '\2' + number_bytes(0x7ff8000000000001), "a number in a column isn't finite"));
+  const auto frame = [&](double x, double w, double qx) {
+    std::string out = row + '\x8';
+    for (const double v : {x, 0.0, 0.0, w, qx, 0.0, 0.0}) {
+      out += number_bytes(std::bit_cast<uint64_t>(v));
+    }
+    return out;
+  };
+  UT_CHECK(reads(kColumnType, frame(-2, 1, -1.5)) && reads(kColumnType, frame(0, 0, 1)));
+  UT_CHECK(refused(kColumnType, frame(0, 1, 0).substr(0, row.size() + 50), "a column has fewer bytes than its rows need"));
+  const double wrong_frames[][3] = {{0, 0, 0}, {0, 2, 0}, {0, 0.5, 0.5}, {0, -1, 1}, {0, 0, -1}, {-0.0, 1, 0},
+                                    {0, 1, -0.0}, {HUGE_VAL, 1, 0}, {0, HUGE_VAL, 0}, {0, 1, std::nan("")}};
+  for (const auto &f : wrong_frames) {
+    UT_CHECK(refused(kColumnType, frame(f[0], f[1], f[2]), "a frame isn't in its one form"));
+  }
   UT_CHECK(refused(kColumnType, row + '\3' + number_bytes(3) + "ab", "a string goes beyond the end"));
   UT_CHECK(refused(kColumnType, number_bytes(2) + ids({3, 3}) + std::string(3, '\0'), "two rows have one id"));
   UT_CHECK(refused(kColumnType, number_bytes(1) + ids({-1}) + std::string(2, '\0'), "a row has no id"));
@@ -380,7 +403,7 @@ def d2 root
 
 /* ---- What each op gives ---- */
 
-/** A graph with each op. The outputs are those of the nodes, from the first to the last. */
+/** A graph with each op of plan 3; attr.remove, column.has_ref and the ops on frames came later. The outputs are those of the nodes, from the first to the last. */
 const char *const kEveryOp = R"(def d1 group
   in 801 float "size"
   out 901 coll "cell.rows"

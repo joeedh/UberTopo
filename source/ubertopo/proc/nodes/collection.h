@@ -22,11 +22,24 @@ inline constexpr int kMaxRows = 1 << 26;
 inline constexpr int64_t kMaxColumnText = int64_t(1) << 28;
 
 /** The numbers are part of the saved form. */
-enum class CellType : uint8_t { Bool, Int, Float, String, Vec2, Vec3, Vec4, Ref };
-/** `bool`, `int` …, `ref`. */
+enum class CellType : uint8_t {
+  Bool,
+  Int,
+  Float,
+  String,
+  Vec2,
+  Vec3,
+  Vec4,
+  Ref,
+  /** A position and a turn (nodes/frame.h). */
+  Frame = 8,
+  /* 9 is for prototypes (docs/plans/2026-12-24-placement-record.md) */
+};
+/** `bool`, `int` …, `ref`, `frame`. */
 const char *cell_type_name(CellType type);
-/** How many numbers a cell has: 1 for Float, 2 to 4 for a vector, otherwise 0. */
+/** How many numbers a cell has: 1 for Float, 2 to 4 for a vector, 7 for a frame, otherwise 0. */
 int cell_numbers(CellType type);
+inline constexpr int kMaxCellNumbers = 7;
 
 /** The ids or the draw keys of rows, or what a column of refs has. */
 class IdArray : public Object {
@@ -76,7 +89,7 @@ public:
   {
     return wholes_[row];
   }
-  /** Of a float, or component @p c of a vector. */
+  /** Of a float, or component @p c of a vector or a frame. */
   double number(int row, int c = 0) const
   {
     return numbers_[row * cell_numbers(type_) + c];
@@ -225,6 +238,8 @@ public:
   const Cells *find(std::string_view name) const;
   /** Adds the column, or replaces the one with that name. @p cells has as many rows as the collection. */
   void set(std::string_view name, CellsPtr cells);
+  /** Takes the column out. False if there is none with that name. */
+  bool remove(std::string_view name);
   /** Some of its rows with all columns, in the order of @p rows, which names none twice. */
   Collection some_rows(const Vector<int, 1> &rows) const;
   int64_t bytes() const;

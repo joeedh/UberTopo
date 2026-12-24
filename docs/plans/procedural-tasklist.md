@@ -44,7 +44,7 @@ What the [evaluator core](2026-12-23-evaluator-core-outcome.md) left for each pl
   the group is nested. An id does, so it can't be the key.
 - **Every plan that adds a node:** say whether it gives the same bits on every machine (`Exact`). If a node gets a strict and a fast version, the tier has to go into the cache's key.
 - **4, placement record:**
-  - `resolve` for a connector's name, and a type for frames. Columns can hold vectors but no frames.
+  - `resolve` for a connector's name, and a type for frames, which stage 1 has built.
   - The same group at different depths shares no results: a facade at three depths costs three times as much. Prototypes should be made at one depth, or outside the groups.
 - **5, simple building:**
   - The body has to keep a draw key for each face. Until it does, windows can be chosen for the rows of `series.each`, as in the facade.

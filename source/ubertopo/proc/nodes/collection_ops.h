@@ -13,10 +13,13 @@ enum class MathOp : int64_t { Add, Sub, Mul, Div, Min, Max };
 /** The list type of random.pick: what to pick, a string `item`, and its `weight`. */
 inline constexpr const char *kChoiceType = "choice";
 
-/** Adds the types `coll`, `column`, `math_op` and `choice`, and the ops vec.make2, vec.make3, vec.split3, series,
- * series.each, attr.get, attr.set, attr.join, filter, column.math, column.floor, column.vec3, column.compare,
- * column.is, random.pick and choice.add. The table needs math.compare first (add_compare_op()), as
- * column.compare has its enum. */
+/** The list type of attr.remove: a string `name`, which is the key. */
+inline constexpr const char *kColumnNameType = "column_name";
+
+/** Adds the types `coll`, `column`, `math_op`, `choice` and `column_name`, and the ops vec.make2, vec.make3,
+ * vec.split3, series, series.each, attr.get, attr.set, attr.remove, attr.join, filter, column.math, column.floor,
+ * column.vec3, column.compare, column.is, column.has_ref, random.pick, choice.add and column_name.add. The table needs
+ * math.compare first (add_compare_op()), as column.compare has its enum. The ops on frames are in nodes/frame.h. */
 bool add_collection_ops(OpTable &table, string &why);
 
 /** Adds the op `NAME.rows`, which makes a collection from a list of the type @p list: a row for each entry and a

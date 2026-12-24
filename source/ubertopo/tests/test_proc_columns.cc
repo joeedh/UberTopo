@@ -330,6 +330,53 @@ void test_other_rows()
   }
 }
 
+/* The rows that b keeps: one whose next row is gone, one whose next row is there, and the last, which has none. In a
+ * group and outside it. */
+void test_has_ref()
+{
+  const std::string graph = R"(def d1 group
+  out 901 column "flags"
+  out 902 column "next"
+  node 1 cell.rows
+    before = none
+  node 2 x.next
+    items = 1 items
+  node 3 attr.get
+    param name "b"
+    items = 2 items
+  node 4 filter
+    items = 2 items
+    flags = 3 values
+  node 5 attr.get
+    param name "next"
+    items = 4 match
+  node 6 column.has_ref
+    a = 5 values
+  result 901 = 6 flags
+  result 902 = 5 values
+def d2 root
+  out 901 column "inside"
+  out 902 column "outside"
+  node 20 group d1
+  node 21 column.has_ref
+    a = 20 902
+  result 901 = 20 901
+  result 902 = 21 flags
+)";
+  CollBench b(graph);
+  b.options.tier = RunTier::Strict;
+  b.set("d1", 1, cell_list({{1, 0, 0, 0, 0, "", true}, {2}, {3, 0, 0, 0, 0, "", true}, {4, 0, 0, 0, 0, "", true}}));
+  b.run_ok();
+  UT_CHECK(is_text(cells_text(b.column(0).cells()), "bool true true false"));
+  UT_CHECK(b.r.outputs[1].hash() == b.r.outputs[0].hash() && b.r.outputs[1].content_hash() == b.r.outputs[0].content_hash());
+  b.set("d1", 1, cell_list({}));
+  b.run_ok();
+  UT_CHECK(is_text(cells_text(b.column(0).cells()), "bool"));
+
+  CollBench wrong(replaced(graph, "a = 5 values", "a = 3 values"));
+  UT_CHECK(wrong.fails(ErrorCode::OpFailed, "column.has_ref: a is a column of bool, not of ref; input a is from "));
+}
+
 void test_vectors()
 {
   CollBench b(R"(def d1 root
@@ -379,6 +426,7 @@ int main()
   test_compare();
   test_singles();
   test_other_rows();
+  test_has_ref();
   test_vectors();
   return ut_test_end();
 }

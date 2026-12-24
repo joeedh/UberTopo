@@ -1,4 +1,4 @@
-/* series, series.each, NAME.rows, attr.get, attr.set, attr.join and filter. All are exact: they count, hash and
+/* series, series.each, NAME.rows, attr.get, attr.set, attr.remove, attr.join and filter. All are exact: they count, hash and
  * copy. */
 
 #include "ubertopo/proc/nodes/collection_ops.h"
@@ -229,6 +229,29 @@ static void attr_set(OpCall &call)
   call.give(0, make_object(std::move(out)));
 }
 
+static void attr_remove(OpCall &call)
+{
+  constexpr int kItems = 0, kBefore = 1;
+  const Records names = call.records(0, kBefore);
+  if (!names) {
+    return;
+  }
+  const Collection &items = call.object<Collection>(kItems);
+  Collection out = items;
+  for (int i = 0; i < names.size(); i++) {
+    const std::string_view name = view(names.list->text(i, 0));
+    if (out.remove(name)) {
+      continue;
+    }
+    if (!items.find(name)) {
+      return fail_no_column(call, kItems, name);
+    }
+    /* records() finds other names that are there twice, but an empty one is no key */
+    return call.fail(op_says(call) + "the empty name is there twice", call.given(kBefore) ? kBefore : -1);
+  }
+  call.give(0, make_object(std::move(out)));
+}
+
 static void attr_join(OpCall &call)
 {
   constexpr int kItems = 0, kFrom = 1;
@@ -310,6 +333,28 @@ static bool add(OpTable &table, const char *name, Vector<InputDef> inputs, Vecto
   return table.add_op(std::move(op), why) >= 0;
 }
 
+/* The op, and the list type of its names. */
+static bool add_attr_remove(OpTable &table, string &why)
+{
+  ListDef def;
+  def.name = kColumnNameType;
+  def.fields.append(FieldDef{"name", kString, Value()});
+  def.key = "name";
+  const TypeId names = table.add_list(std::move(def), why), coll = table.find_type(kCollType);
+  if (names < 0) {
+    return false;
+  }
+  OpDef op;
+  op.name = "attr.remove";
+  op.inputs.append(InputDef{"items", coll, false, Value()});
+  op.inputs.append(InputDef{"before", names, true, Value()});
+  op.outputs.append(OutputDef{"items", coll});
+  op.params.append(ParamDef{"names", names, false, Value()});
+  op.fn = attr_remove;
+  op.tier = OpTier::Exact;
+  return table.add_op(std::move(op), why) >= 0;
+}
+
 bool add_collection_ops(OpTable &table, string &why)
 {
   if (!add_collection_types(table, why)) {
@@ -326,7 +371,8 @@ bool add_collection_ops(OpTable &table, string &why)
              why) &&
          add(table, "filter", {in("items", coll), in("flags", column)}, {{"match", coll}, {"rest", coll}}, {}, filter,
              why) &&
-         add_vector_ops(table, why) && add_column_ops(table, why) && add_random_pick(table, why);
+         add_vector_ops(table, why) && add_column_ops(table, why) && add_random_pick(table, why) &&
+         add_attr_remove(table, why);
 }
 
 int add_list_rows(OpTable &table, TypeId list, string &why)

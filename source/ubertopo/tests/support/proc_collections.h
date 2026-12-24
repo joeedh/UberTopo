@@ -8,6 +8,7 @@
 #include "ubertopo/proc/nodes/collection.h"
 #include "ubertopo/proc/nodes/collection_ops.h"
 #include "ubertopo/proc/nodes/compare.h"
+#include "ubertopo/proc/nodes/frame.h"
 
 namespace ubertopo::test {
 
@@ -67,14 +68,14 @@ inline void add_self(OpCall &c)
 
 } // namespace detail
 
-/** The ops `t.*` and `math.*` of proc_elements.h, those on collections, `cell.rows` and `other.rows`, and
+/** The ops `t.*` and `math.*` of proc_elements.h, those on collections and frames, `cell.rows`, and
  * `x.reverse`, `x.turn` (a column), `x.next` and `x.self`. */
 inline const OpTable &collection_table()
 {
   static const OpTable table = [] {
     OpTable t = element_table().table;
     string why;
-    UT_CHECK(add_compare_op(t, why) && add_collection_ops(t, why));
+    UT_CHECK(add_compare_op(t, why) && add_collection_ops(t, why) && add_frame_ops(t, why));
     TypeDef color;
     color.name = "color";
     color.kind = TypeKind::Enum;
@@ -93,7 +94,8 @@ inline const OpTable &collection_table()
     }
     const TypeId cells = t.add_list(cell, why);
     UT_CHECK(cells >= 0 && add_list_rows(t, cells, why) >= 0);
-    UT_CHECK(t.add_switch(coll, why) >= 0 && t.add_feedback(coll, why) >= 0 && t.add_feedback(column, why) >= 0);
+    UT_CHECK(t.add_switch(coll, why) >= 0 && t.add_feedback(coll, why) >= 0 && t.add_feedback(column, why) >= 0 &&
+             t.add_feedback(t.find_type(kFrameType), why) >= 0);
     auto add = [&](const char *name, TypeId type, OpFn fn) {
       OpDef op = make_op(name, 1, {input("items", type)}, {{"items", type}});
       op.fn = fn;
@@ -157,6 +159,21 @@ inline Value choice_list(const std::vector<std::pair<const char *, double>> &cho
     v[0].s = c.first;
     v[1] = number(c.second);
     b.append(v);
+  }
+  return list_value(type, b.finish());
+}
+
+/** What attr.remove takes. */
+inline Value name_list(const std::vector<const char *> &names)
+{
+  const OpTable &t = collection_table();
+  const TypeId type = t.find_type(kColumnNameType);
+  ListBuilder b(t.type(type)->list);
+  for (const char *name : names) {
+    Value v;
+    v.type = kString;
+    v.s = name;
+    b.append(&v);
   }
   return list_value(type, b.finish());
 }

@@ -3,6 +3,8 @@
 
 #include "support/proc_collections.h"
 
+#include <algorithm>
+#include <cstring>
 #include <limits>
 
 using namespace ubertopo;
@@ -430,6 +432,161 @@ void test_join()
   UT_CHECK(b.coll(0).size() == 0 && is_text(cells_of(b.coll(0), "p_s"), "string"));
 }
 
+/* ---- attr.remove ---- */
+
+/* Node 3 removes the names of its parameter, after those that column_name.add gives. */
+const char *const kRemove = R"(def d1 root
+  out 901 coll "before"
+  out 902 coll "after"
+  node 1 cell.rows
+    before = none
+  node 2 column_name.add
+    before = none
+    name = value
+  node 3 attr.remove
+    items = 1 items
+    before = none
+  result 901 = 1 items
+  result 902 = 3 items
+)";
+
+void test_remove()
+{
+  const Value cells = cell_list({{1, 2, 0, 0.5, 0, "a"}, {2, 0, 7, 0, 0, "b"}, {3, 1, 0, 0, 0, "c"}});
+  const std::vector<const char *> all = {"b", "color", "f", "g", "i", "j", "key", "s", "v2", "v3", "v4"};
+  CollBench b(kRemove);
+  b.set("d1", 1, cells);
+  /* the names in any order; the rows, their order and the other columns stay, and so does the input */
+  const auto check = [&](CollBench &c, const std::vector<const char *> &names) {
+    c.set("d1", 3, name_list(names), Kind::Param, 0);
+    c.run_ok();
+    const Collection &before = c.coll(0), &after = c.coll(1);
+    UT_CHECK(same_ids(*before.ids(), *after.ids()) && same_ids(*before.draw_keys(), *after.draw_keys()));
+    UT_CHECK(before.columns().size() == int(all.size()) && after.columns().size() == int(all.size() - names.size()));
+    for (const char *name : all) {
+      const bool gone = std::any_of(names.begin(), names.end(), [&](const char *n) { return !strcmp(n, name); });
+      UT_CHECK(before.find(name) && after.find(name) == (gone ? nullptr : before.find(name)));
+    }
+  };
+  check(b, {});
+  UT_CHECK(b.r.outputs[1].hash() == b.r.outputs[0].hash());
+  for (const char *name : all) {
+    check(b, {name});
+  }
+  check(b, {"s", "b", "key"});
+  check(b, {"v4", "b"});
+  check(b, all);
+  UT_CHECK(b.coll(1).size() == 3);
+
+  const auto fails = [&](const std::vector<const char *> &names, const char *says) {
+    b.set("d1", 3, name_list(names), Kind::Param, 0);
+    UT_CHECK(b.fails(ErrorCode::OpFailed, says));
+  };
+  fails({"s", "colour"}, "attr.remove: items has no column \"colour\"; it has \"b\", \"color\", \"f\"");
+  fails({"colour"}, "input items is from d1/1");
+  fails({"s", "S"}, "attr.remove: items has no column \"S\"");
+  fails({""}, "attr.remove: items has no column \"\"");
+  fails({"s", "i", "s"}, "entries 0 and 2 have the key \"s\"");
+
+  /* the names of the list that is linked come first */
+  CollBench c(replaced(kRemove, "items = 1 items\n    before = none", "items = 1 items\n    before = 2 items"));
+  c.set("d1", 1, cells);
+  c.set("d1", 2, text("s"), Kind::Input, 1);
+  c.set("d1", 3, name_list({"i"}), Kind::Param, 0);
+  c.run_ok();
+  UT_CHECK(is_text(names_text(c.coll(1)), "b color f g j key v2 v3 v4"));
+  c.set("d1", 3, name_list({"i", "s"}), Kind::Param, 0);
+  UT_CHECK(c.fails(ErrorCode::OpFailed, "entries 0 and 2 have the key \"s\" (the first 1 are those of before); input before is from d1/2"));
+
+  /* set and removed: the same as before. A column can have the empty name, too */
+  for (const char *name : {"zebra", "a", ""}) {
+    CollBench d(replaced(replaced(kRemove, "items = 1 items\n    before = none", "items = 5 items\n    before = none"), "  result 901",
+                         std::string("  node 4 attr.get\n    param name \"i\"\n    items = 1 items\n  node 5 attr.set\n    param name \"") +
+                             name + "\"\n    items = 1 items\n    values = 4 values\n  result 901"));
+    d.set("d1", 1, cells);
+    d.set("d1", 3, name_list({name}), Kind::Param, 0);
+    d.run_ok();
+    UT_CHECK(d.r.outputs[1].hash() == d.r.outputs[0].hash());
+    d.set("d1", 3, name_list({name, name}), Kind::Param, 0);
+    UT_CHECK(d.fails(ErrorCode::OpFailed, *name ? "entries 0 and 1 have the key" : "attr.remove: the empty name is there twice"));
+  }
+}
+
+/* Two series one after the other have the same column names, so the second can only take over the columns of the first
+ * without a prefix once those are gone. The same inside a group and outside it. */
+void test_remove_and_join()
+{
+  const std::string graph = R"(def d1 group
+  out 901 coll "joined"
+  out 902 coll "windows"
+  out 903 coll "storeys"
+  node 1 cell.rows
+    before = none
+  node 2 attr.get
+    param name "i"
+    items = 1 items
+  node 3 series.each
+    parents = 1 items
+    first = value
+    counts = 2 values
+  node 4 attr.join
+    param by "parent"
+    param prefix "wall_"
+    items = 3 items
+    from = 1 items
+  node 5 attr.get
+    param name "wall_j"
+    items = 4 items
+  node 6 series.each
+    parents = 4 items
+    first = value
+    counts = 5 values
+  node 7 attr.remove
+    items = 4 items
+    before = none
+  node 8 attr.join
+    param by "parent"
+    param prefix ""
+    items = 6 items
+    from = 7 items
+  result 901 = 8 items
+  result 902 = 6 items
+  result 903 = 4 items
+def d2 root
+  out 901 coll "inside"
+  out 902 coll "outside"
+  out 903 coll "storeys"
+  node 20 group d1
+  node 21 attr.remove
+    items = 20 903
+    before = none
+  node 22 attr.join
+    param by "parent"
+    param prefix ""
+    items = 20 902
+    from = 21 items
+  result 901 = 20 901
+  result 902 = 22 items
+  result 903 = 20 903
+)";
+  const auto fill = [](CollBench &b) {
+    b.set("d1", 1, cell_list({{1, 2, 1, 0, 0, "a"}, {2, 1, 3, 0, 0, "b"}}));
+    b.set("d1", 7, name_list({"parent", "number"}), Kind::Param, 0);
+    b.set("d2", 21, name_list({"number", "parent"}), Kind::Param, 0);
+  };
+  CollBench b(graph);
+  b.options.tier = RunTier::Strict;
+  fill(b);
+  b.run_ok();
+  UT_CHECK(is_text(cells_of(b.coll(0), "wall_s"), "string a a b b b") && is_text(cells_of(b.coll(0), "number"), "int 0 0 0 1 2"));
+  UT_CHECK(is_text(cells_of(b.coll(0), "parent", &b.coll(2)), "ref 0 1 2 2 2"));
+  UT_CHECK(b.r.outputs[1].hash() == b.r.outputs[0].hash() && b.r.outputs[1].content_hash() == b.r.outputs[0].content_hash());
+
+  CollBench without(replaced(graph, "    from = 7 items", "    from = 4 items"));
+  fill(without);
+  UT_CHECK(without.fails(ErrorCode::OpFailed, "attr.join: items has a column \"number\" already"));
+}
+
 /* ---- random.pick ---- */
 
 const char *const kPicks = R"(def d1 root
@@ -803,6 +960,8 @@ int main()
   test_attributes();
   test_missing_rows();
   test_join();
+  test_remove();
+  test_remove_and_join();
   test_picks();
   test_draw_keys();
   test_leave_and_enter();

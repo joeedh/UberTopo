@@ -168,7 +168,7 @@ struct FacadeDoc : Doc {
   }
   static cd::Status register_types(cd::Runtime &rt)
   {
-    return dcc::add_proc_payloads<"coll", "column", "choice", "wall">(rt);
+    return dcc::add_proc_payloads<"coll", "column", "choice", "column_name", "wall">(rt);
   }
   void set_level(int level)
   {

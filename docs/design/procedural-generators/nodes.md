@@ -25,7 +25,8 @@ How to read the tables:
   series per element of a collection (rows, then columns in each row), and `column.vec3` makes points from columns.
   - `layout.grid` is built as a group, in the graph that [proves plan 3](../../plans/2026-12-23-evaluator-core/proof.md).
     It takes 26 nodes. If that is unwieldy, plan 5 makes it an op.
-  - Nothing builds a frame yet. Plan 4 brings a frame type.
+  - Columns can hold frames since stage 1 of [plan 4](../../plans/2026-12-24-placement-record.md): `column.frame` makes them from
+    points and directions.
 - **One mate op (PD-009):** fastening is `place.mate` with the type fastened. Stage 2 ships only that type, and
   stage 5 adds the moving ones to the same op.
 
@@ -33,7 +34,7 @@ How to read the tables:
 
 Built by the [bridge spike](../../plans/2026-12-23-bridge-spike-outcome.md) and by [plan 3, the evaluator
 core](../../plans/2026-12-23-evaluator-core-outcome.md). [collections.md](../../plans/2026-12-23-evaluator-core/collections.md)
-has every op with its types, results and errors.
+has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops.md](../../plans/2026-12-24-placement-record/ops.md).
 
 **Built.** "Kept" means the ids and draw keys of the input's rows.
 
@@ -52,11 +53,15 @@ has every op with its types, results and errors.
 | `series` | Op | first, count → Coll | Records numbered from an anchor (storey −1, 0, 1 …) | The number | G1–G3 |
 | `series.each` | Op | Coll, first, column of counts → Coll | A series for each row, with a Ref to that row | (parent row, number) | G1 |
 | `attr.get`, `attr.set` | Op | Coll, name ↔ column | Reads or writes a named column | Kept | all |
+| `attr.remove` | Op | Coll, names → Coll | Takes columns out | Kept | all |
 | `attr.join` | Op | Coll, name of a Ref column, Coll, prefix → Coll | Copies all columns of the rows that the Refs name, with a prefix before their names | Kept | G1–G5 |
 | `column.math` | Op | column, column or number → column | + − × ÷, min and max, row by row | Kept | all |
 | `column.floor` | Op | column → column of ints | Rounds down | Kept | G1 |
 | `column.compare`, `column.is` | Op | column, column, number or text → column of flags | Compares numbers, or texts for equality | Kept | all |
 | `column.vec3` | Op | three columns → column of vectors | | Kept | G2 |
+| `column.has_ref` | Op | column of Refs → column of flags | Whether a Ref is set. It doesn't look for the row | Kept | all |
+| `frame.make`, `frame.split` | Op | point, directions x and z ↔ frame | A position and a turn. Without scale | – | all |
+| `column.frame`, `column.split_frame` | Op | the same with columns | A direction can be a column or one value for all rows | Kept | all |
 | `filter` | Op | Coll, column of flags → two Colls | Splits into matching and the rest | Kept | all |
 | `random.pick` | Op | Coll, seed, name, choices with weights → column of texts | A weighted choice for each row, by the row's **draw key** and not by its id | Kept | G1, G4 |
 
