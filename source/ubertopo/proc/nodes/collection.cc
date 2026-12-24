@@ -1,6 +1,7 @@
 #include "ubertopo/proc/nodes/collection.h"
 
 #include "ubertopo/proc/bytes.h"
+#include "ubertopo/proc/nodes/prototype.h"
 
 #include <algorithm>
 #include <cmath>
@@ -12,12 +13,6 @@ namespace ubertopo::proc {
  * for little-endian hosts only, so they are the same everywhere. */
 static_assert(sizeof(Hash128) == 16);
 
-/** The block of a vector with exactly the room it needs. */
-template <typename T> static int64_t exact_bytes(const Vector<T, 1> &v)
-{
-  return v.hasStaticStorage() ? 0 : kBlockBytes + int64_t(v.size() * sizeof(T));
-}
-
 template <typename T> static void hash_array(Hasher128 &h, const Vector<T, 1> &v)
 {
   h.u64(v.size());
@@ -28,7 +23,8 @@ template <typename T> static void hash_array(Hasher128 &h, const Vector<T, 1> &v
 
 const char *cell_type_name(CellType type)
 {
-  constexpr const char *kNames[] = {"bool", "int", "float", "string", "vec2", "vec3", "vec4", "ref", "frame"};
+  constexpr const char *kNames[] = {"bool", "int",  "float", "string", "vec2",
+                                    "vec3", "vec4", "ref",   "frame",  "prototype"};
   return kNames[int(type)];
 }
 
@@ -102,7 +98,8 @@ RowMap match_rows(const IdArray &ids, const IdArray &rows)
 int64_t Cells::bytes() const
 {
   return kBlockBytes + int64_t(sizeof(Cells)) + exact_bytes(flags_) + exact_bytes(wholes_) + exact_bytes(numbers_) +
-         exact_bytes(text_) + exact_bytes(ends_) + (refs_ ? refs_->bytes() : 0);
+         exact_bytes(text_) + exact_bytes(ends_) + exact_bytes(prototypes_) + exact_bytes(places_) +
+         (refs_ ? refs_->bytes() : 0);
 }
 
 CellsBuilder::CellsBuilder(CellType type, int rows) : cells_(type)
@@ -120,6 +117,9 @@ CellsBuilder::CellsBuilder(CellType type, int rows) : cells_(type)
     break;
   case CellType::Ref:
     refs_.reserve_exact(count);
+    break;
+  case CellType::Prototype:
+    cells_.places_.reserve_exact(count);
     break;
   default:
     cells_.numbers_.reserve_exact(count * size_t(cell_numbers(type)));
@@ -142,6 +142,23 @@ void CellsBuilder::add_text(std::string_view v)
     cells_.text_.concat(std::span<const char>(v.data(), v.size()));
   }
   cells_.ends_.append(uint32_t(cells_.text_.size()));
+}
+
+uint32_t CellsBuilder::place_of(const ObjectPtr &prototype)
+{
+  const Hash128 hash = as_prototype(*prototype).hash();
+  if (const uint32_t *known = places_.lookup_ptr(hash)) {
+    return *known;
+  }
+  const uint32_t place = uint32_t(cells_.prototypes_.size());
+  cells_.prototypes_.append(prototype);
+  places_.insert(hash, place);
+  return place;
+}
+
+void CellsBuilder::add_prototype(const ObjectPtr &v)
+{
+  cells_.places_.append(place_of(v));
 }
 
 void CellsBuilder::add_rows(const Cells &from, const Vector<int, 1> &rows)
@@ -167,6 +184,23 @@ void CellsBuilder::add_rows(const Cells &from, const Vector<int, 1> &rows)
       refs_.append((*from.refs_)[row]);
     }
     break;
+  case CellType::Prototype: {
+    /* each prototype is looked up once, however many rows have it */
+    constexpr uint32_t kNotYet = UINT32_MAX;
+    Vector<uint32_t, 1> places;
+    places.resize(from.prototypes_.size());
+    for (uint32_t &place : places) {
+      place = kNotYet;
+    }
+    for (const int row : rows) {
+      const uint32_t old = from.places_[row];
+      if (places[old] == kNotYet) {
+        places[old] = place_of(from.prototypes_[old]);
+      }
+      cells_.places_.append(places[old]);
+    }
+    break;
+  }
   default: {
     const int count = cell_numbers(from.type_);
     for (const int row : rows) {
@@ -197,6 +231,8 @@ CellsPtr CellsBuilder::finish(string &why)
   out.numbers_.contract();
   out.text_.contract();
   out.ends_.contract();
+  out.prototypes_.contract();
+  out.places_.contract();
   Hasher128 h(ident::tag::ProcColumn);
   h.str("cells").str(cell_type_name(out.type_));
   switch (out.type_) {
@@ -218,6 +254,16 @@ CellsPtr CellsBuilder::finish(string &why)
     out.refs_ = make_ids(std::move(refs_));
     h.h128(out.refs_->hash());
     break;
+  case CellType::Prototype: {
+    out.size_ = int(out.places_.size());
+    Vector<Hash128, 1> hashes;
+    hashes.reserve_exact(out.places_.size());
+    for (const uint32_t place : out.places_) {
+      hashes.append(as_prototype(*out.prototypes_[place]).hash());
+    }
+    hash_array(h, hashes);
+    break;
+  }
   default:
     out.size_ = int(out.numbers_.size()) / cell_numbers(out.type_);
     hash_array(h, out.numbers_);

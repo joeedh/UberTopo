@@ -33,9 +33,10 @@ enum class CellType : uint8_t {
   Ref,
   /** A position and a turn (nodes/frame.h). */
   Frame = 8,
-  /* 9 is for prototypes (docs/plans/2026-12-24-placement-record.md) */
+  /** A part that can be placed many times (nodes/prototype.h). */
+  Prototype = 9,
 };
-/** `bool`, `int` …, `ref`, `frame`. */
+/** `bool`, `int` …, `ref`, `frame`, `prototype`. */
 const char *cell_type_name(CellType type);
 /** How many numbers a cell has: 1 for Float, 2 to 4 for a vector, 7 for a frame, otherwise 0. */
 int cell_numbers(CellType type);
@@ -109,10 +110,22 @@ public:
   {
     return refs_;
   }
+  /** Of prototypes: each different one once, in the order in which the rows use them first. All are used. */
+  const Vector<ObjectPtr, 1> &prototypes() const
+  {
+    return prototypes_;
+  }
+  /** Of a prototype: where the row's is in prototypes(). */
+  int place(int row) const
+  {
+    return int(places_[row]);
+  }
+  /** Of prototypes: over that of each row, so the order of prototypes() isn't in it. */
   Hash128 hash() const
   {
     return hash_;
   }
+  /** Without the prototypes, which are parts of the value (TypeFns::parts). */
   int64_t bytes() const;
 
 private:
@@ -128,6 +141,8 @@ private:
   Vector<char, 1> text_;
   Vector<uint32_t, 1> ends_;
   IdArrayPtr refs_;
+  Vector<ObjectPtr, 1> prototypes_;
+  Vector<uint32_t, 1> places_;
 };
 using CellsPtr = Shared<const Cells>;
 
@@ -170,6 +185,8 @@ public:
   {
     refs_.append(v);
   }
+  /** @p v is a Prototype (nodes/prototype.h). One that is equal to an earlier one isn't kept twice. */
+  void add_prototype(const ObjectPtr &v);
   /** The rows @p rows of @p from, in that order. @p from has this builder's type. */
   void add_rows(const Cells &from, const Vector<int, 1> &rows);
   /** Null, with a reason, if a number isn't finite or if the strings are too long together. The builder
@@ -177,8 +194,11 @@ public:
   CellsPtr finish(string &why);
 
 private:
+  uint32_t place_of(const ObjectPtr &prototype);
   Cells cells_;
   Vector<PersistentId, 1> refs_;
+  /* where each prototype is in the list, by its hash */
+  litestl::util::Map<Hash128, uint32_t, 1> places_;
   bool too_long_ = false;
 };
 
@@ -279,7 +299,8 @@ private:
   CellsPtr cells_;
 };
 
-/** The ids of the rows are the value's elements, and those in columns of refs are mentions. */
+/** The ids of the rows are the value's elements, and those in columns of refs are mentions. The ids inside a prototype
+ * are neither: groups leave them as they are. */
 TypeFns coll_fns();
 /** All ids are mentions, those of the rows too. */
 TypeFns column_fns();

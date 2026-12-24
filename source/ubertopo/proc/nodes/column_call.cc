@@ -1,5 +1,7 @@
 #include "ubertopo/proc/nodes/column_call.h"
 
+#include <algorithm>
+
 namespace ubertopo::proc {
 
 string op_says(const OpCall &call)
@@ -56,6 +58,67 @@ bool needs_type(OpCall &call, int input, CellType type)
   }
   fail_type(call, input, cell_type_name(type));
   return false;
+}
+
+bool check_row_count(OpCall &call, int64_t rows)
+{
+  const int64_t most = std::min<int64_t>(call.max_ids(), kMaxRows);
+  if (rows <= most) {
+    return true;
+  }
+  string message = op_says(call);
+  append(message, "more than ");
+  append_int(message, most);
+  append(message, " rows");
+  call.fail(std::move(message));
+  return false;
+}
+
+void append_columns(string &out, const Collection &items)
+{
+  constexpr int kMostNames = 20;
+  const int count = int(items.columns().size());
+  append(out, count == 0 ? ", as it has none" : "; it has ");
+  for (int i = 0; i < std::min(count, kMostNames); i++) {
+    append(out, i == 0 ? "" : ", ");
+    append_excerpt(out, view(items.columns()[i].name));
+  }
+  if (count > kMostNames) {
+    append(out, " and ");
+    append_int(out, count - kMostNames);
+    append(out, " more");
+  }
+}
+
+void fail_no_column(OpCall &call, int input, std::string_view name)
+{
+  string message = op_says(call);
+  append(message, view(call.op().inputs[input].name));
+  append(message, " has no column ");
+  append_excerpt(message, name);
+  append_columns(message, call.object<Collection>(input));
+  call.fail(std::move(message), input);
+}
+
+const Cells *typed_column(OpCall &call, int input, std::string_view name, CellType type)
+{
+  const Cells *cells = call.object<Collection>(input).find(name);
+  if (!cells) {
+    fail_no_column(call, input, name);
+    return nullptr;
+  }
+  if (cells->type() == type) {
+    return cells;
+  }
+  string message = op_says(call);
+  append(message, "the column ");
+  append_excerpt(message, name);
+  append(message, " has values of the type ");
+  append(message, cell_type_name(cells->type()));
+  append(message, ", not ");
+  append(message, cell_type_name(type));
+  call.fail(std::move(message), input);
+  return nullptr;
 }
 
 bool match_column(OpCall &call, const IdArray &rows, int owner, int column, bool no_others, RowMap &out)

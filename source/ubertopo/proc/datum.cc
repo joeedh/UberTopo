@@ -108,13 +108,16 @@ const Value &Datum::value() const
   return d_ ? d_->value : none;
 }
 
+int64_t Datum::data_bytes(const Object &data)
+{
+  const Data &d = static_cast<const Data &>(data);
+  return kBlockBytes + int64_t(sizeof(Data)) + heap_bytes(d.value.s) + heap_bytes(d.value.rows) +
+         heap_bytes(d.book.others) + heap_bytes(d.book.pairs);
+}
+
 int64_t Datum::own_bytes() const
 {
-  if (!d_) {
-    return 0;
-  }
-  return kBlockBytes + int64_t(sizeof(Data)) + heap_bytes(d_->value.s) + heap_bytes(d_->value.rows) +
-         heap_bytes(d_->book.others) + heap_bytes(d_->book.pairs);
+  return d_ ? data_bytes(*d_) : 0;
 }
 
 const IdBook &Datum::book() const

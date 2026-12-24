@@ -19,6 +19,17 @@ bool needs_numbers(OpCall &call, int input);
 /** Whether it has values of @p type. If not, the call fails. */
 bool needs_type(OpCall &call, int input, CellType type);
 
+/** Whether an op may make that many rows. It has to ask before it allocates anything for them. If not, the call
+ * fails. */
+bool check_row_count(OpCall &call, int64_t rows);
+/** The names of the columns, for a message: `; it has "a", "b"`. */
+void append_columns(string &out, const Collection &items);
+/** The call fails, as the collection of @p input has no column @p name. */
+void fail_no_column(OpCall &call, int input, std::string_view name);
+/** The column @p name of the collection of @p input. The call fails, and the result is null, if there is none or if its
+ * values aren't of @p type. */
+const Cells *typed_column(OpCall &call, int input, std::string_view name, CellType type);
+
 /** Finds a value in the column of @p column for each of @p rows, which are those of the input @p owner. The
  * call fails if there is none for a row. Values for other rows are ignored, unless @p no_others. */
 bool match_column(OpCall &call, const IdArray &rows, int owner, int column, bool no_others, RowMap &out);

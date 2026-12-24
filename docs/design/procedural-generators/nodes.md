@@ -26,7 +26,7 @@ How to read the tables:
   - `layout.grid` is built as a group, in the graph that [proves plan 3](../../plans/2026-12-23-evaluator-core/proof.md).
     It takes 26 nodes. If that is unwieldy, plan 5 makes it an op.
   - Columns can hold frames since stage 1 of [plan 4](../../plans/2026-12-24-placement-record.md): `column.frame` makes them from
-    points and directions.
+    points and directions. Since stage 3 they can hold prototypes, which `column.lookup` finds by name.
 - **One mate op (PD-009):** fastening is `place.mate` with the type fastened. Stage 2 ships only that type, and
   stage 5 adds the moving ones to the same op.
 
@@ -62,6 +62,9 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `column.has_ref` | Op | column of Refs → column of flags | Whether a Ref is set. It doesn't look for the row | Kept | all |
 | `frame.make`, `frame.split` | Op | point, directions x and z ↔ frame | A position and a turn. Without scale | – | all |
 | `column.frame`, `column.split_frame` | Op | the same with columns | A direction can be a column or one value for all rows | Kept | all |
+| `proto.make.TYPE` | Op | content, list of connectors → Proto | A part that can be placed many times, with named places on it. The ids inside stay as they are in every group | – | G2 |
+| `proto.entry` | Op | Coll, name, Proto → Coll | Adds one row to a table of prototypes by name | The name | G2 |
+| `column.lookup` | Op | column of texts, Coll, names of two columns → column | Finds each text in one column of the table and gives the value of another | Kept | G2 |
 | `filter` | Op | Coll, column of flags → two Colls | Splits into matching and the rest | Kept | all |
 | `random.pick` | Op | Coll, seed, name, choices with weights → column of texts | A weighted choice for each row, by the row's **draw key** and not by its id | Kept | G1, G4 |
 
@@ -119,8 +122,8 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `sweep` | Op | Profile, polyline, corner rule → Body | Straight prisms with mitred corners; upright or minimally twisting | (profile edge, path segment) | G2, G5 | No; a curved `Sweep` surface is planned for P4d | M |
 | `revolve` | Op | Profile, segments → Body | Faceted turned shape: poles, trunks, tanks | (profile edge, segment) | G2, G4 | Tests only, on UV meshes: `tests/gen/uv_cases/shapes.h` | S |
 | `body.mirror` | Op | Body, plane → Body | Adds the mirrored half; what lies on the plane is shared, not copied | ("mirror"), parent is the source element | G2 | No (Boolean operands can be mirrored: `csg/input.h`) | M |
-| `proto.make` | Op | Body → Proto | Makes a shared part, named by its content | Content hash | G2, G4, G5 | Partly: `topo/freeze.h`, `content_hash` in `topo/io.h` | S |
-| `connector.add` | Op | Proto, name, frame → Proto | Declares a named attachment frame | (name) | G2, G5 | No | S |
+| `proto.make` | Op | Body → Proto | Makes a shared part | – | G2, G4, G5 | Yes, as `proto.make.TYPE` in stage 0. A type for bodies comes with plan 5 | S |
+| `connector.add` | Op | list, name, kind, point, directions → list | Adds a named attachment frame to the list that `proto.make` takes | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
 | `place.at` | Op | Coll of frames, Proto (or a choice column), parent → Place | One instance per frame; attributes carry over | Frame key | G2–G5 | No | M |
 | `place.mate` (fastened) | Op | Place, connector, parent connector, offset → Place | Positions a part so that two connectors meet. The only mate type until stage 5 | Kept | G2, G5 | No | S |
 | `place.connectors` | Op | Place, name → Coll of frames | Connectors of all instances in world space | (instance id, name) | G2, G5 | No | S |

@@ -202,7 +202,7 @@ struct CollBench : Bench {
 };
 
 /** The type and the values of a column, `int 1 2 3`. A ref is `-` if it is null and otherwise the place of the
- * row that it names in @p rows, or `?`. */
+ * row that it names in @p rows, or `?`. A prototype is its place in the column's list. */
 inline std::string cells_text(const Cells &cells, const IdArray *rows = nullptr)
 {
   string out(cell_type_name(cells.type()));
@@ -229,6 +229,9 @@ inline std::string cells_text(const Cells &cells, const IdArray *rows = nullptr)
       }
       break;
     }
+    case CellType::Prototype:
+      append_int(out, cells.place(row));
+      break;
     default:
       for (int c = 0; c < cell_numbers(cells.type()); c++) {
         append(out, c > 0 ? "," : "");

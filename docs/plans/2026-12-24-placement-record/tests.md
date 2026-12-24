@@ -132,7 +132,7 @@ By hand and not in CI, on the machine that plan 3 used. They go into the outcome
 | One pole type gets taller, with 1,000 poles | Only the ops from the prototype on | Is work repeated that needn't be? |
 | `max_bytes`, the cache's estimate, and litestl's count | Within 25% | Stop rule |
 | Bytes for each instance, from 1,000 to 100,000 | About 180 inside its group, and about 60 more for each group it left | Claim 20 |
-| An unchanged run with a table of 10,000 different prototypes from `test.prototypes`, and with ten tables that share its column (stage 3) | Not known; about 20,000 lookups for each table | `max_bytes` looks up all parts in every run. The [way out](prototypes.md#the-cache-counts-parts) is written down |
+| An unchanged run with a table of 10,000 different prototypes from `test.prototypes`, and with ten tables that share its column (stage 3) | Not known; about 20,000 lookups for each table. Measured: 2 ms, and 8 to 16 ms | `max_bytes` looks up all parts in every run. The [way out](prototypes.md#the-cache-counts-parts) is written down |
 | The reader for hosts with 100,000 rows (stage 4) | Not known. One table of all ids | A host calls it after each run |
 | `place.at`, `place.connectors`, `place.mate` and `place.turn` with 100,000 rows: the op alone and the whole run | The whole run like `attr.join` in plan 3: up to 250 ms | Plan 8 needs it |
 | The line at one depth and at three, with prototypes inside and passed in | Three times the bodies against once | Position 3 |
