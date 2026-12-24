@@ -150,7 +150,9 @@ static bool contains(const string &s, const std::string &part)
 }
 static std::string hex(Hash128 h)
 {
-  return h.hex().c_str();
+  string out;
+  append_hash(out, h); /* not hex(): check_shared_symbols */
+  return out.c_str();
 }
 
 /* ---- Sources ---- */
