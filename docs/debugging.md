@@ -165,6 +165,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 ## [Spatial queries and derived caches](debugging/spatial.md)
 
 - An index consistency check passes with stale cached keys
+- An unrelated edit is refused for a fault far along a wire
 - A ray from a point offset off a face misses that face
 - A maximum of column versions says "unchanged" after undoing a barrier
 - Near-first `first_blocking` misses a block that `ordered_hits` shows

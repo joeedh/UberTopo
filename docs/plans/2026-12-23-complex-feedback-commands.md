@@ -440,7 +440,8 @@ Built as planned, in `dcc/complex_validate.h`, except as below.
 | terrain of triangles | 80,000 | 3.5 s, 118 MB | 3.2 s, 104 MB |
 
 - **The editor's grid still has the problem.** `FaceGrid::build` on the sloped case took 23, 37 and 180 MB for faces of 5, 10
-  and 20 m, so 100 m would need about 20 GB (by calculation). An edit on such a complex builds it. Not changed here.
+  and 20 m, so 100 m would need about 20 GB (by calculation). An edit on such a complex builds it. Not changed here;
+  fixed since by [2026-12-23-face-grid-levels.md](2026-12-23-face-grid-levels.md).
 
 **`validate`**
 

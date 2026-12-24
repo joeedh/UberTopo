@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 #include "ubertopo/topo/face_skeleton.h"
 
@@ -77,6 +78,14 @@ template <geom::CoordType C> FaceGrid::Box points_box(const Skeleton<C> &k, std:
   return b;
 }
 
+void sort_unique(util::Vector<FaceGrid::LevelCell, 8> &cells)
+{
+  std::sort(cells.begin(), cells.end(), [](const FaceGrid::LevelCell &a, const FaceGrid::LevelCell &b) {
+    return std::tie(a.level, a.key.x, a.key.y, a.key.z) < std::tie(b.level, b.key.x, b.key.y, b.key.z);
+  });
+  cells.resize(int(std::unique(cells.begin(), cells.end()) - cells.begin()));
+}
+
 } // namespace
 
 void FaceGrid::grow_bounds(const Box &b)
@@ -92,15 +101,19 @@ void FaceGrid::grow_bounds(const Box &b)
   }
 }
 
-void FaceGrid::add_entry(const CellKey &key, const Entry &x)
+void FaceGrid::add_entry(const LevelCell &at, const Entry &x)
 {
-  if (auto *v = cells_.lookup_ptr(key)) {
+  if (at.level >= levels_.size()) {
+    levels_.resize(size_t(at.level) + 1);
+  }
+  Cells &cells = levels_[at.level];
+  if (auto *v = cells.lookup_ptr(at.key)) {
     v->append(x);
     return;
   }
   util::Vector<Entry, 4> v;
   v.append(x);
-  cells_.insert(key, std::move(v));
+  cells.insert(at.key, std::move(v));
 }
 
 void FaceGrid::drop(util::Map<uint32_t, Rec> &recs, uint32_t elem, bool face)
@@ -109,8 +122,9 @@ void FaceGrid::drop(util::Map<uint32_t, Rec> &recs, uint32_t elem, bool face)
   if (!r) {
     return;
   }
-  for (const CellKey &key : r->cells) {
-    auto *v = cells_.lookup_ptr(key);
+  for (const LevelCell &at : r->cells) {
+    Cells &cells = levels_[at.level];
+    auto *v = cells.lookup_ptr(at.key);
     if (!v) {
       continue;
     }
@@ -122,7 +136,7 @@ void FaceGrid::drop(util::Map<uint32_t, Rec> &recs, uint32_t elem, bool face)
       }
     }
     if (v->size() == 0) {
-      cells_.remove(key);
+      cells.remove(at.key);
     }
   }
   recs.remove(elem);
@@ -136,17 +150,18 @@ template <geom::CoordType C> void FaceGrid::update_face(const Complex<C> &k, con
   }
   Rec r;
   const TessFace<C> e = tess.face(f);
-  if (!face_box<C>(k, e, r.box, r.curved)) {
+  if (!face_box<C>(k, e, r.box, r.curved) || !finite(r.box)) {
     return;
   }
   auto add_cells = [&](const Box &b, const Entry &x) {
-    for_cells(b, [&](const CellKey &key) {
-      add_entry(key, x);
-      r.cells.append(key);
+    const uint32_t l = level_of(b);
+    for_cells(l, b, [&](const CellKey &key) {
+      add_entry({key, l}, x);
+      r.cells.append({key, l});
     });
   };
   bool by_tris = false;
-  if (cell_count(r.box) > kLargeCells && e.status != TessFaceStatus::NoTess && e.status != TessFaceStatus::Unbuilt) {
+  if (level_of(r.box) > 0 && e.status != TessFaceStatus::NoTess && e.status != TessFaceStatus::Unbuilt) {
     by_tris = true;
     for (uint32_t t = 0; t < uint32_t(e.tris.size()); t++) {
       const Box tb = corners_box<C>(e.pts, e.tris[t]);
@@ -157,10 +172,7 @@ template <geom::CoordType C> void FaceGrid::update_face(const Complex<C> &k, con
   if (!by_tris) {
     add_cells(r.box, Entry{f, NONE, Kind::Face});
   }
-  std::sort(r.cells.begin(), r.cells.end(), [](const CellKey &a, const CellKey &b) {
-    return a.x != b.x ? a.x < b.x : (a.y != b.y ? a.y < b.y : a.z < b.z);
-  });
-  r.cells.resize(int(std::unique(r.cells.begin(), r.cells.end()) - r.cells.begin()));
+  sort_unique(r.cells);
   grow_bounds(r.box);
   faces_.insert(f, std::move(r));
 }
@@ -175,18 +187,31 @@ template <geom::CoordType C> void FaceGrid::update_wire(const Complex<C> &k, uin
   Skeleton<C> sk(k);
   const auto chain = wire_chain<C>(k, sk, e);
   r.box = points_box<C>(sk, std::span<const uint32_t>(chain.data(), chain.size()));
+  if (!finite(r.box)) {
+    return;
+  }
   r.curved = chain.size() > 2;
+  double len = 0; /* the longest segment's largest extent */
   for (int j = 0; j + 1 < chain.size(); j++) {
     const auto p = geom::to_double3<C>(sk.pos(chain[j])), q = geom::to_double3<C>(sk.pos(chain[j + 1]));
     const double pd[3] = {p[0], p[1], p[2]}, qd[3] = {q[0], q[1], q[2]};
-    segment_boxes(pd, qd, [&](const Box &b) { for_cells(b, [&](const CellKey &key) { r.cells.append(key); }); });
+    len = std::max(len, max_extent(pd, qd));
   }
-  std::sort(r.cells.begin(), r.cells.end(), [](const CellKey &a, const CellKey &b) {
-    return a.x != b.x ? a.x < b.x : (a.y != b.y ? a.y < b.y : a.z < b.z);
-  });
-  r.cells.resize(int(std::unique(r.cells.begin(), r.cells.end()) - r.cells.begin()));
-  for (const CellKey &key : r.cells) {
-    add_entry(key, Entry{e, NONE, Kind::Wire});
+  int64_t lo[3], hi[3];
+  uint32_t level = 0; /* at most kLargeCells pieces a segment */
+  while (len > level_cell(level) * kLargeCells || !cell_range(level, r.box, lo, hi)) {
+    level++;
+  }
+  for (int j = 0; j + 1 < chain.size(); j++) {
+    const auto p = geom::to_double3<C>(sk.pos(chain[j])), q = geom::to_double3<C>(sk.pos(chain[j + 1]));
+    const double pd[3] = {p[0], p[1], p[2]}, qd[3] = {q[0], q[1], q[2]};
+    segment_boxes(pd, qd, level_cell(level), [&](const Box &b) {
+      for_cells(level, b, [&](const CellKey &key) { r.cells.append({key, level}); });
+    });
+  }
+  sort_unique(r.cells);
+  for (const LevelCell &at : r.cells) {
+    add_entry(at, Entry{e, NONE, Kind::Wire});
   }
   grow_bounds(r.box);
   wires_.insert(e, std::move(r));
@@ -307,33 +332,35 @@ bool FaceGrid::same_as(const FaceGrid &o) const
     return false;
   }
   auto key_of = [](const Entry &x) { return std::array<uint32_t, 3>{uint32_t(x.kind), x.elem, x.tri}; };
-  uint32_t na = 0, nb = 0;
-  for (auto &pr : cells_) {
-    na++;
-    const auto *v = o.cells_.lookup_ptr(pr.key);
-    if (!v || v->size() != pr.value.size()) {
+  const Cells none;
+  for (size_t l = 0; l < std::max(levels_.size(), o.levels_.size()); l++) {
+    const Cells &cells = l < levels_.size() ? levels_[l] : none;
+    const Cells &other = l < o.levels_.size() ? o.levels_[l] : none;
+    if (cells.size() != other.size()) {
       return false;
     }
-    util::Vector<std::array<uint32_t, 3>> a, b;
-    for (const Entry &x : pr.value) {
-      a.append(key_of(x));
-    }
-    for (const Entry &x : *v) {
-      b.append(key_of(x));
-    }
-    std::sort(a.begin(), a.end());
-    std::sort(b.begin(), b.end());
-    for (int i = 0; i < a.size(); i++) {
-      if (a[i] != b[i]) {
+    for (auto &pr : cells) {
+      const auto *v = other.lookup_ptr(pr.key);
+      if (!v || v->size() != pr.value.size()) {
         return false;
+      }
+      util::Vector<std::array<uint32_t, 3>> a, b;
+      for (const Entry &x : pr.value) {
+        a.append(key_of(x));
+      }
+      for (const Entry &x : *v) {
+        b.append(key_of(x));
+      }
+      std::sort(a.begin(), a.end());
+      std::sort(b.begin(), b.end());
+      for (int i = 0; i < a.size(); i++) {
+        if (a[i] != b[i]) {
+          return false;
+        }
       }
     }
   }
-  for (auto &pr : o.cells_) {
-    (void)pr;
-    nb++;
-  }
-  return na == nb;
+  return true;
 }
 
 #define UT_GRID_INST(C)                                                                                               \

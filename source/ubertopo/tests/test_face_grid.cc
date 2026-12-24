@@ -1,6 +1,7 @@
 /* FaceGrid (plan P3b W5, C7): records, queries, segments (clipped to the
  * grid's bounds), large faces by triangles, wires along their segment, and
- * same_as detecting a stale grid. */
+ * same_as detecting a stale grid; levels of cells for large faces and long
+ * wires (plan 2026-12-23-face-grid-levels). */
 
 #include <algorithm>
 #include <cmath>
@@ -299,6 +300,299 @@ template <geom::CoordType C> void test_segments()
   UT_CHECK(g.query_segment(a, b, [](const FaceGrid::Entry &) {}) == 0);
 }
 
+/* ---- levels ---- */
+
+/* 400 small faces, two slopes of 1,000 times their side around them, and, if
+ * asked, a small upright face through the lower slope */
+template <geom::CoordType C> bool slopes(Complex<C> &k, bool crossing)
+{
+  const int64_t s = 10, L = 1000 * s, R = 100 * s;
+  test::GridBuilder<C> g;
+  g.face({{{0, 0, 0}, {L, 0, R}, {L, L, R}, {0, L, 0}}});
+  g.face({{{0, 0, 5 * R}, {L, 0, 6 * R}, {L, L, 6 * R}, {0, L, 5 * R}}});
+  for (int64_t i = 0; i < 400; i++) {
+    const int64_t x = 2 * s * (i % 20), y = 2 * s * (i / 20), z = 3 * R;
+    g.face({{{x, y, z}, {x + s, y, z}, {x + s, y + s, z}, {x, y + s, z}}});
+  }
+  if (crossing) {
+    const int64_t m = L / 2, z = R / 2;
+    g.face({{{m, m, z - s}, {m, m + s, z - s}, {m, m + s, z + s}, {m, m, z + s}}});
+  }
+  BuildReport br;
+  return g.b.build(k, br);
+}
+
+/* A grid of one cell size needs about 2.8e8 cells for these slopes, 28 GB:
+ * don't run this on one. */
+template <geom::CoordType C> void test_slopes()
+{
+  for (const bool crossing : {false, true}) {
+    Complex<C> k;
+    UT_CHECK(slopes<C>(k, crossing));
+    FaceGrid g;
+    g.build(k);
+    std::vector<uint32_t> large, small_;
+    k.faces.for_each_live([&](uint32_t f) {
+      const FaceGrid::Rec *r = g.face_rec(f);
+      const int tris = r->tri_boxes.size();
+      UT_CHECK(r->cells.size() > 0 && r->cells.size() <= int(FaceGrid::kLargeCells) * std::max(1, tris));
+      (tris ? large : small_).push_back(f);
+    });
+    UT_CHECK(large.size() == 2 && small_.size() == size_t(400 + crossing));
+    /* through the editor: an edit is refused if and only if the unfiltered
+     * check finds a fault on the face edited */
+    std::set<uint32_t> faulty;
+    for (const ValidationIssue &x : validate(k, ValidateLevel::Global).issues) {
+      UT_CHECK(x.code == ValidateCode::FaceIntersection);
+      faulty.insert(x.index);
+      faulty.insert(x.other_face);
+    }
+    UT_CHECK(faulty.size() == (crossing ? 2u : 0u));
+    Journal<C> j;
+    EditorOptions o{ValidateMode::Local};
+    Editor<C> ed(k, &j, nullptr, o);
+    std::vector<uint32_t> edited = {small_[0], small_[1], small_[399], small_.back(), large[0], large[1]};
+    std::set<uint32_t> done;
+    for (const uint32_t f : edited) {
+      if (!done.insert(f).second) {
+        continue;
+      }
+      VertRef v[4];
+      int i = 0;
+      k.for_each_coedge(k.first_loop(FaceRef(f)), [&](CoedgeRef x) { v[i++ & 3] = k.start_vert(x); });
+      UT_CHECK(ed.split_face(FaceRef(f), v[0], v[2]) == (faulty.count(f) ? EditCode::Invalid : EditCode::Ok));
+    }
+  }
+}
+
+/* boxes of sides 1 to 4096, thin ones too, and wires, in the same rows
+ * whatever the seed */
+template <geom::CoordType C> bool mixed(Complex<C> &k, uint64_t seed, int64_t offset)
+{
+  litestl::test::SplitMix64 r(seed);
+  Builder<C> b;
+  const auto len = [&] { return int64_t(1) << r.below(13); };
+  for (int64_t i = 0; i < 40; i++) {
+    int64_t lo[3], hi[3];
+    for (int a = 0; a < 3; a++) {
+      lo[a] = offset + int64_t(r.below(6000)) * 2 - 6000;
+      hi[a] = lo[a] + len();
+    }
+    uint32_t key[8]; /* IDs from the numbers alone, as they decide the rows */
+    for (int c = 0; c < 8; c++) {
+      key[c] = b.vertex(ident::derive(ident::tag::TestOnly, uint64_t(1000 + 8 * i + c)),
+                        pt<C>({c & 1 ? hi[0] : lo[0], c & 2 ? hi[1] : lo[1], c & 4 ? hi[2] : lo[2]}));
+    }
+    const int quads[6][4] = {{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}};
+    for (int q = 0; q < 6; q++) {
+      b.face(ident::derive(ident::tag::TestOnly, uint64_t(5000 + 6 * i + q)),
+               {{key[quads[q][0]], key[quads[q][1]], key[quads[q][2]], key[quads[q][3]]}});
+    }
+    if (i % 4 == 0) {
+      uint32_t w[2];
+      for (int e = 0; e < 2; e++) {
+        w[e] = b.vertex(ident::derive(ident::tag::TestOnly, uint64_t(9000 + 2 * i + e)),
+                          pt<C>({lo[0] + e * len(), lo[1] + e * len(), lo[2] + e * len()}));
+      }
+      b.wire(ident::derive(ident::tag::TestOnly, uint64_t(9500 + i)), w[0], w[1]);
+    }
+  }
+  BuildReport br;
+  return b.build(k, br);
+}
+
+double extent(const FaceGrid::Box &b)
+{
+  return std::max({b.hi[0] - b.lo[0], b.hi[1] - b.lo[1], b.hi[2] - b.lo[2]});
+}
+
+FaceGrid::Box grown(FaceGrid::Box b, double by)
+{
+  for (int i = 0; i < 3; i++) {
+    b.lo[i] -= by;
+    b.hi[i] += by;
+  }
+  return b;
+}
+
+/* queries over boxes of mixed sizes: every entry whose box meets the query's is
+ * reported, and none further away than its own size or a cell; and a grid
+ * updated row by row, its faces and wires changing level, equals a fresh one */
+template <geom::CoordType C> void test_mixed_sizes(int64_t offset)
+{
+  const double u = unit<C>();
+  Complex<C> k, other;
+  UT_CHECK(mixed<C>(k, 3, offset) && mixed<C>(other, 4, offset));
+  TessCache<C> tc, other_tc;
+  tc.build(k);
+  other_tc.build(other);
+  for (const double cell : {0.0, 8 * u, 3.1 * u, 700.3 * u}) { /* 0: build()'s own */
+    FaceGrid g;
+    if (cell > 0) {
+      g.build_with_cell(k, tc, cell);
+    }
+    else {
+      g.build(k, tc);
+    }
+    struct Item {
+      std::array<uint32_t, 3> key;
+      FaceGrid::Box box;
+    };
+    std::vector<Item> items;
+    std::set<std::array<uint32_t, 3>> levels_seen;
+    k.faces.for_each_live([&](uint32_t f) {
+      const FaceGrid::Rec *r = g.face_rec(f);
+      for (int t = 0; t < r->tri_boxes.size(); t++) {
+        items.push_back({{uint32_t(FaceGrid::Kind::FaceTri), f, uint32_t(t)}, r->tri_boxes[t]});
+      }
+      if (!r->tri_boxes.size()) {
+        items.push_back({{uint32_t(FaceGrid::Kind::Face), f, NONE}, r->box});
+      }
+      for (const auto &c : r->cells) {
+        levels_seen.insert({c.level, 0, 0});
+      }
+    });
+    UT_CHECK(cell == 0 || cell > 100 * u || levels_seen.size() >= 4);
+    litestl::test::SplitMix64 r(29);
+    int missed = 0, far = 0, hits = 0;
+    for (int t = 0; t < 1500; t++) {
+      FaceGrid::Box b;
+      double p[3], q[3];
+      const double size = double(int64_t(1) << r.below(15)); /* to past the whole model */
+      for (int i = 0; i < 3; i++) {
+        b.lo[i] = (double(offset) + double(int64_t(r.below(16000)) - 7000)) * u;
+        b.hi[i] = b.lo[i] + double(r.below(3)) * 0.5 * size * u;
+        p[i] = b.lo[i];
+        q[i] = b.hi[i];
+      }
+      std::set<std::array<uint32_t, 3>> met, along;
+      g.query(b, [&](const FaceGrid::Entry &x) { met.insert({uint32_t(x.kind), x.elem, x.tri}); });
+      g.query_segment(p, q, [&](const FaceGrid::Entry &x) { along.insert({uint32_t(x.kind), x.elem, x.tri}); });
+      for (const Item &x : items) {
+        const bool in = b.overlaps(x.box);
+        hits += in;
+        missed += in && !met.count(x.key);
+        far += met.count(x.key) && !b.overlaps(grown(x.box, 1.001 * std::max(g.cell(), extent(x.box))));
+        /* points of the segment, in place of an exact test */
+        bool on = false;
+        for (int n = 0; n <= 16 && !on; n++) {
+          FaceGrid::Box at;
+          for (int i = 0; i < 3; i++) {
+            at.lo[i] = at.hi[i] = p[i] + (q[i] - p[i]) * (n / 16.0);
+          }
+          on = at.overlaps(x.box);
+        }
+        missed += on && !along.count(x.key);
+      }
+    }
+    UT_CHECK(missed == 0 && far == 0 && hits > 1000);
+    /* the same rows with the other complex's geometry */
+    FaceGrid fresh;
+    fresh.build_with_cell(other, other_tc, g.cell());
+    UT_CHECK(!g.same_as(fresh));
+    k.faces.for_each_live([&](uint32_t f) { g.update_face(other, other_tc, f); });
+    int wires = 0;
+    k.edges.for_each_live([&](uint32_t e) {
+      if (g.wire_rec(e)) {
+        wires++;
+        g.update_wire(other, e);
+      }
+    });
+    UT_CHECK(wires == 10 && g.same_as(fresh) && fresh.same_as(g));
+  }
+}
+
+/* a long wire crosses a face at its far end; an edit beside its start isn't
+ * refused for that, one of the face crossed is */
+template <geom::CoordType C> void test_far_fault()
+{
+  Fixture<C> fx;
+  test::GridBuilder<C> boxes;
+  boxes.box({0, 0, 0}, {4, 4, 4});
+  boxes.box({3900, 10, 10}, {3904, 14, 14});
+  BuildReport br;
+  RegionReport rr;
+  UT_CHECK(boxes.b.build(fx.k, br) && build_regions(fx.k, rr));
+  Editor<C> ed(fx.k, &fx.j);
+  ed.options().validate = ValidateMode::None;
+  VertRef a, b;
+  EdgeRef w;
+  EXPECT_EDIT(ed, ed.make_vertex(pt<C>({0, 12, 12}), ident::derive(ident::tag::TestOnly, 301u), &a), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.make_vertex(pt<C>({4000, 12, 12}), ident::derive(ident::tag::TestOnly, 302u), &b), EditCode::Ok);
+  EXPECT_EDIT(ed, ed.make_edge(a, b, ident::kNoId, &w), EditCode::Ok);
+  FaceGrid g;
+  g.build(fx.k);
+  /* the wire is reported around the near box, so the check has to leave it out */
+  const double u = unit<C>();
+  bool reported = false;
+  g.query({{0, 0, 0}, {4 * u, 4 * u, 4 * u}}, [&](const FaceGrid::Entry &x) { reported = reported || x.kind == FaceGrid::Kind::Wire; });
+  UT_CHECK(reported);
+  ed.options().validate = ValidateMode::Local;
+  uint32_t near_face = NONE, crossed = NONE;
+  fx.k.faces.for_each_live([&](uint32_t f) {
+    const FaceGrid::Box &x = g.face_rec(f)->box;
+    if (x.hi[0] <= 4 * u) {
+      near_face = f;
+    }
+    else if (x.lo[0] == x.hi[0]) {
+      crossed = f;
+    }
+  });
+  const auto split = [&](uint32_t f) {
+    VertRef v[4];
+    int i = 0;
+    fx.k.for_each_coedge(fx.k.first_loop(FaceRef(f)), [&](CoedgeRef x) { v[i++ & 3] = fx.k.start_vert(x); });
+    return ed.split_face(FaceRef(f), v[0], v[2]);
+  };
+  UT_CHECK(split(near_face) == EditCode::Ok);
+  UT_CHECK(split(crossed) == EditCode::Invalid);
+}
+
+/* coordinates past what a cell of level 0 can be numbered with */
+void test_far_coordinates()
+{
+  for (const double x : {-1e30, 1e30, 1e300}) {
+    Builder<double> b;
+    uint32_t v[4];
+    const double ps[4][2] = {{0, 0}, {x, 0}, {x, 1}, {0, 1}};
+    for (uint32_t i = 0; i < 4; i++) {
+      v[i] = b.vertex(ident::derive(ident::tag::TestOnly, 400u + i), {ps[i][0], ps[i][1], 0});
+    }
+    b.face(ident::derive(ident::tag::TestOnly, 410u), {{v[0], v[1], v[2], v[3]}});
+    Complex<double> k;
+    BuildReport br;
+    UT_CHECK(b.build(k, br));
+    FaceGrid g;
+    g.build_with_cell(k, 1.0);
+    UT_CHECK(g.face_rec(0) && g.face_rec(0)->cells.size() > 0);
+    int met = 0;
+    g.query({{x / 2, 0, 0}, {x / 2, 1, 0}}, [&](const FaceGrid::Entry &) { met++; });
+    UT_CHECK(met > 0);
+    met = 0;
+    const double p[3] = {x / 2, 0.5, -1}, q[3] = {x / 2, 0.5, 1}, far[3] = {2 * x, 0.5, 0}, near_[3] = {-x, 0.5, 0};
+    g.query_segment(p, q, [&](const FaceGrid::Entry &) { met++; });
+    UT_CHECK(met > 0);
+    met = 0;
+    g.query_segment(near_, far, [&](const FaceGrid::Entry &) { met++; });
+    UT_CHECK(met > 0);
+    /* a query that isn't finite ends */
+    g.query({{-INFINITY, -INFINITY, -INFINITY}, {INFINITY, INFINITY, INFINITY}}, [&](const FaceGrid::Entry &) { met++; });
+  }
+  /* a wire: far off, and not finite, which is left out */
+  for (const double x : {1e30, double(INFINITY)}) {
+    Builder<double> b;
+    const uint32_t p = b.vertex(ident::derive(ident::tag::TestOnly, 420u), {0, 0, 0});
+    const uint32_t q = b.vertex(ident::derive(ident::tag::TestOnly, 421u), {x, 0, 0});
+    b.wire(ident::derive(ident::tag::TestOnly, 422u), p, q);
+    Complex<double> k;
+    BuildReport br;
+    UT_CHECK(b.build(k, br));
+    FaceGrid g;
+    g.build_with_cell(k, 1.0);
+    UT_CHECK((g.wire_rec(0) != nullptr) == bool(std::isfinite(x)));
+  }
+}
+
 } // namespace
 
 int main()
@@ -311,5 +605,13 @@ int main()
   test_segments<double>();
   test_segments<float>();
   test_segments<geom::Lattice>();
+  test_slopes<double>();
+  test_slopes<geom::Lattice>();
+  test_mixed_sizes<double>(0);
+  test_mixed_sizes<double>(-1000000);
+  test_mixed_sizes<geom::Lattice>(0);
+  test_far_fault<double>();
+  test_far_fault<geom::Lattice>();
+  test_far_coordinates();
   return ut_test_end();
 }

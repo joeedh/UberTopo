@@ -4,16 +4,23 @@
  * C6, C7, C13), so a filtered validation finds the faces near an edit
  * without visiting every face.
  *
- *  - Cells are cubes of side cell() (a power of two, the smallest one at
- *    least the median face-box extent when the grid was built); cell (i, j,
- *    k) covers [i, i + 1) * cell() on each axis. The size stays fixed until
- *    the next build().
- *  - A face spanning more than kLargeCells cells is entered by the boxes of
- *    its T(f) triangles, so a contact test or a ray touches only the nearby
- *    triangles; other faces by their box. The record keeps only the boxes:
- *    the triangles are read by index from the TessCache the grid was built
- *    from (plan 2026-12-02-uv-generation W1c), which keeps no second copy.
- *  - A wire is entered along its segment, piece by piece.
+ *  - Cells are cubes in levels: those of level l have side cell() * 2^l, and
+ *    cell (i, j, k) covers [i, i + 1) sides on each axis. cell() is a power of
+ *    two, the smallest one at least the median face-box extent when the grid
+ *    was built, and stays fixed until the next build().
+ *  - A face spanning at most kLargeCells cells of level 0 is entered there by
+ *    its box. A larger one is entered by the boxes of its T(f) triangles, so
+ *    a contact test or a ray touches only the nearby triangles, each at the
+ *    finest level where its box spans at most kLargeCells cells. So memory
+ *    doesn't depend on how large a face is (plan 2026-12-23-face-grid-levels).
+ *    The record keeps only the boxes: the triangles are read by index from
+ *    the TessCache the grid was built from (plan 2026-12-02-uv-generation
+ *    W1c), which keeps no second copy.
+ *  - A wire is entered along its segments, piece by piece, at the finest
+ *    level that cuts none of them into more than kLargeCells pieces.
+ *  - A query reports entries as far away as a cell of their level, so the
+ *    caller tests their boxes.
+ *  - A face or wire with a coordinate that isn't finite is left out.
  *  - Boxes are padded by a tiny fraction of a cell before they are entered or
  *    queried, so exact contacts at cell boundaries are never lost to the
  *    rounding of coordinates to doubles.
@@ -28,6 +35,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 #include "litestl/util/map.h"
 #include "litestl/util/vector.h"
@@ -69,9 +77,14 @@ public:
              uint64_t(z) * 0x165667B19E3779F9ull;
     }
   };
+  struct LevelCell {
+    CellKey key;
+    uint32_t level = 0;
+    bool operator==(const LevelCell &o) const = default;
+  };
   struct Rec {
     Box box{};
-    litestl::util::Vector<CellKey, 8> cells; /* sorted, unique */
+    litestl::util::Vector<LevelCell, 8> cells; /* sorted, unique */
     /* large faces: the boxes of T(f)'s triangles, by triangle index in the
      * cache's entry (TessCache::triangles); empty for other faces */
     litestl::util::Vector<Box, 4> tri_boxes;
@@ -87,7 +100,7 @@ public:
   void invalidate()
   {
     valid_ = false;
-    cells_ = decltype(cells_)();
+    levels_ = decltype(levels_)();
     faces_ = decltype(faces_)();
     wires_ = decltype(wires_)();
     bounds_set_ = false;
@@ -111,18 +124,16 @@ public:
    * in several such cells is reported once per cell). */
   template <typename F> void query(const Box &b, F &&fn) const
   {
-    for_cells(b, [&](const CellKey &key) {
-      if (const auto *v = cells_.lookup_ptr(key)) {
-        for (const Entry &x : *v) {
-          fn(x);
-        }
-      }
-    });
+    for (uint32_t l = 0; l < uint32_t(levels_.size()); l++) {
+      query_level(l, b, fn);
+    }
   }
   /** fn(const Entry &) for the entries of the cells along segment (p, q)
    * (conservative: whole cells around each piece). The segment is clipped to
    * the grid's bounds first, so the cost doesn't depend on how far outside
-   * them it starts or ends. Returns the number of pieces walked. */
+   * them it starts or ends. Each occupied level is walked in pieces of its
+   * cell; one with fewer occupied cells than pieces is gone through by cell.
+   * Returns the number of pieces and cells visited. */
   template <typename F> uint64_t query_segment(const double p[3], const double q[3], F &&fn) const
   {
     if (!bounds_set_) {
@@ -134,14 +145,30 @@ public:
       return 0;
     }
     uint64_t pieces = 0;
-    segment_boxes(a, b, [&](Box piece) {
-      for (int i = 0; i < 3; i++) {
-        piece.lo[i] -= e;
-        piece.hi[i] += e;
+    for (uint32_t l = 0; l < uint32_t(levels_.size()); l++) {
+      if (levels_[l].size() == 0) {
+        continue;
       }
-      pieces++;
-      query(piece, fn);
-    });
+      if (max_extent(a, b) / level_cell(l) > double(levels_[l].size())) {
+        pieces += uint64_t(levels_[l].size());
+        for (const auto &pr : levels_[l]) {
+          if (segment_meets_cell(a, b, e, l, pr.key)) {
+            for (const Entry &x : pr.value) {
+              fn(x);
+            }
+          }
+        }
+        continue;
+      }
+      segment_boxes(a, b, level_cell(l), [&](Box piece) {
+        for (int i = 0; i < 3; i++) {
+          piece.lo[i] -= e;
+          piece.hi[i] += e;
+        }
+        pieces++;
+        query_level(l, piece, fn);
+      });
+    }
     return pieces;
   }
 
@@ -171,39 +198,109 @@ private:
   bool valid_ = false;
   Box bounds_{{0, 0, 0}, {0, 0, 0}};
   bool bounds_set_ = false;
-  litestl::util::Map<CellKey, litestl::util::Vector<Entry, 4>> cells_;
+  using Cells = litestl::util::Map<CellKey, litestl::util::Vector<Entry, 4>>;
+  std::vector<Cells> levels_; /* by level */
   litestl::util::Map<uint32_t, Rec> faces_, wires_;
 
   double pad() const
   {
     return cell_ * 1e-7;
   }
-  int64_t cell_of(double x) const
+  double level_cell(uint32_t l) const
   {
-    return int64_t(std::floor(x / cell_));
+    return std::ldexp(cell_, int(l));
   }
-  template <typename F> void for_cells(const Box &b, F &&fn) const
+  /* cell indices are kept within +-2^62 */
+  static constexpr double kMaxIndex = 4611686018427387904.0;
+  /** The first and last cell on each axis of level @p l that @p b meets,
+   * clamped to the indices a cell can have. Returns whether none was. */
+  bool cell_range(uint32_t l, const Box &b, int64_t lo[3], int64_t hi[3]) const
   {
-    const double d = pad();
-    const int64_t x0 = cell_of(b.lo[0] - d), x1 = cell_of(b.hi[0] + d);
-    const int64_t y0 = cell_of(b.lo[1] - d), y1 = cell_of(b.hi[1] + d);
-    const int64_t z0 = cell_of(b.lo[2] - d), z1 = cell_of(b.hi[2] + d);
-    for (int64_t x = x0; x <= x1; x++) {
-      for (int64_t y = y0; y <= y1; y++) {
-        for (int64_t z = z0; z <= z1; z++) {
+    const double d = pad(), c = level_cell(l);
+    bool fits = true;
+    const auto index = [&](double x) {
+      const double i = std::floor(x / c);
+      if (i > -kMaxIndex && i < kMaxIndex) {
+        return int64_t(i);
+      }
+      fits = false;
+      return int64_t(i > 0 ? kMaxIndex : -kMaxIndex);
+    };
+    for (int i = 0; i < 3; i++) {
+      lo[i] = index(b.lo[i] - d);
+      hi[i] = index(b.hi[i] + d);
+    }
+    return fits;
+  }
+  /** Finite, with finite extents: some level holds it. */
+  static bool finite(const Box &b)
+  {
+    for (int i = 0; i < 3; i++) {
+      if (!std::isfinite(b.lo[i]) || !std::isfinite(b.hi[i]) || !std::isfinite(b.hi[i] - b.lo[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  template <typename F> void for_cells(uint32_t l, const Box &b, F &&fn) const
+  {
+    int64_t lo[3], hi[3];
+    cell_range(l, b, lo, hi);
+    for (int64_t x = lo[0]; x <= hi[0]; x++) {
+      for (int64_t y = lo[1]; y <= hi[1]; y++) {
+        for (int64_t z = lo[2]; z <= hi[2]; z++) {
           fn(CellKey{x, y, z});
         }
       }
     }
   }
-  uint64_t cell_count(const Box &b) const
+  /** The cells of a range, in double, as the product can pass 2^64. */
+  static double range_size(const int64_t lo[3], const int64_t hi[3])
   {
-    const double d = pad();
-    uint64_t n = 1;
+    double n = 1;
     for (int i = 0; i < 3; i++) {
-      n *= uint64_t(cell_of(b.hi[i] + d) - cell_of(b.lo[i] - d) + 1);
+      n *= double(hi[i]) - double(lo[i]) + 1;
     }
     return n;
+  }
+  /** The finest level at which @p b (finite) meets at most kLargeCells cells. */
+  uint32_t level_of(const Box &b) const
+  {
+    int64_t lo[3], hi[3];
+    uint32_t l = 0;
+    while (!cell_range(l, b, lo, hi) || range_size(lo, hi) > kLargeCells) {
+      l++;
+    }
+    return l;
+  }
+  /** The cells of level @p l that @p b meets: looked up one by one, or, if
+   * there are more of them than occupied cells, found among those. */
+  template <typename F> void query_level(uint32_t l, const Box &b, F &&fn) const
+  {
+    const Cells &cells = levels_[l];
+    if (cells.size() == 0) {
+      return;
+    }
+    int64_t lo[3], hi[3];
+    cell_range(l, b, lo, hi);
+    if (range_size(lo, hi) <= double(cells.size())) {
+      for_cells(l, b, [&](const CellKey &key) {
+        if (const auto *v = cells.lookup_ptr(key)) {
+          for (const Entry &x : *v) {
+            fn(x);
+          }
+        }
+      });
+      return;
+    }
+    for (const auto &pr : cells) {
+      const CellKey &c = pr.key;
+      if (c.x >= lo[0] && c.x <= hi[0] && c.y >= lo[1] && c.y <= hi[1] && c.z >= lo[2] && c.z <= hi[2]) {
+        for (const Entry &x : pr.value) {
+          fn(x);
+        }
+      }
+    }
   }
   /** A bound on how far the points computed by clip_to_bounds and
    * segment_boxes are from segment (p, q). They err by fewer than 32 ulps
@@ -220,10 +317,37 @@ private:
    * of the entries and by the rounding error @p e; false if it is empty. */
   bool clip_to_bounds(const double p[3], const double q[3], double e, double a[3], double b[3]) const
   {
-    const double w = pad() + e;
-    double t0 = 0, t1 = 1;
+    double t0, t1;
+    if (!clip(p, q, bounds_, pad() + e, t0, t1)) {
+      return false;
+    }
     for (int i = 0; i < 3; i++) {
-      const double lo = bounds_.lo[i] - w, hi = bounds_.hi[i] + w, d = q[i] - p[i];
+      a[i] = t0 == 0 ? p[i] : p[i] + (q[i] - p[i]) * t0;
+      b[i] = t1 == 1 ? q[i] : p[i] + (q[i] - p[i]) * t1;
+    }
+    return true;
+  }
+  /** Does segment (p, q) meet the cell, widened like clip_to_bounds? */
+  bool segment_meets_cell(const double p[3], const double q[3], double e, uint32_t l, const CellKey &key) const
+  {
+    const double c = level_cell(l);
+    const Box b{{double(key.x) * c, double(key.y) * c, double(key.z) * c},
+                {(double(key.x) + 1) * c, (double(key.y) + 1) * c, (double(key.z) + 1) * c}};
+    double m = 0;
+    for (int i = 0; i < 3; i++) {
+      m = std::max({m, std::abs(b.lo[i]), std::abs(b.hi[i])});
+    }
+    double t0, t1;
+    return clip(p, q, b, pad() + std::max(e, std::ldexp(m, -48)), t0, t1);
+  }
+  /** The parameters [t0, t1] of the part of segment (p, q) in @p box widened
+   * by @p w; false if it is empty. */
+  static bool clip(const double p[3], const double q[3], const Box &box, double w, double &t0, double &t1)
+  {
+    t0 = 0;
+    t1 = 1;
+    for (int i = 0; i < 3; i++) {
+      const double lo = box.lo[i] - w, hi = box.hi[i] + w, d = q[i] - p[i];
       if (d == 0) {
         if (p[i] < lo || p[i] > hi) {
           return false;
@@ -234,24 +358,18 @@ private:
       t0 = std::max(t0, std::min(ta, tb));
       t1 = std::min(t1, std::max(ta, tb));
     }
-    if (t0 > t1) {
-      return false;
-    }
-    for (int i = 0; i < 3; i++) {
-      a[i] = t0 == 0 ? p[i] : p[i] + (q[i] - p[i]) * t0;
-      b[i] = t1 == 1 ? q[i] : p[i] + (q[i] - p[i]) * t1;
-    }
-    return true;
+    return t0 <= t1;
   }
-  /** Pieces of segment (p, q) no longer than a cell, as boxes: as many as its
-   * length in cells. */
-  template <typename F> void segment_boxes(const double p[3], const double q[3], F &&fn) const
+  static double max_extent(const double p[3], const double q[3])
   {
-    double len = 0;
-    for (int i = 0; i < 3; i++) {
-      len = std::max(len, std::abs(q[i] - p[i]));
-    }
-    const uint64_t n = std::max<uint64_t>(1, uint64_t(std::ceil(len / cell_)));
+    return std::max({std::abs(q[0] - p[0]), std::abs(q[1] - p[1]), std::abs(q[2] - p[2])});
+  }
+  /** Pieces of segment (p, q) no longer than @p cell, as boxes: as many as its
+   * length in cells. */
+  template <typename F> void segment_boxes(const double p[3], const double q[3], double cell, F &&fn) const
+  {
+    const double len = max_extent(p, q);
+    const uint64_t n = std::max<uint64_t>(1, uint64_t(std::ceil(len / cell)));
     for (uint64_t s = 0; s < n; s++) {
       const double t0 = double(s) / double(n), t1 = double(s + 1) / double(n);
       Box b;
@@ -264,7 +382,7 @@ private:
     }
   }
   void grow_bounds(const Box &b);
-  void add_entry(const CellKey &key, const Entry &x);
+  void add_entry(const LevelCell &at, const Entry &x);
   void drop(litestl::util::Map<uint32_t, Rec> &recs, uint32_t elem, bool face);
 };
 

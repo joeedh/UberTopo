@@ -7,6 +7,15 @@ Part of [the debugging guide](../debugging.md): BVH and treelets, ray and neares
 - **Cause:** `EditIndex::same_as` compares the ID arrays and the maps, not the stored key arrays (`fkeys_`, `vkeys_`, `ekeys_`). A key left stale looks right until that row is next flushed.
 - **Fix / technique:** when a row's key changes in the maps, change its key array too. Test by editing the re-keyed rows after the barrier, not only by comparing right after it.
 
+## An unrelated edit is refused for a fault far along a wire
+
+- **Symptom:** an edit beside one end of a long wire is `Invalid` with `WireCrossesFace`, for a face at the wire's other end
+  that the edit didn't touch.
+- **Cause:** `validate_global_grid` checks each wire near an edited face along its whole length, and took every wire that
+  `FaceGrid::query` reported. A query reports whole cells, and a long wire is in cells of a coarse level.
+- **Fix / technique:** test an entry's own boxes before acting on it: the grid's answer means "in the same cell", not "near".
+  `test_far_fault` in `test_face_grid.cc` covers it.
+
 ## A ray from a point offset off a face misses that face
 
 - **Symptom:** in `test_spans`, a segment from a point `offset_to_side` had moved off a

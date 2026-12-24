@@ -173,6 +173,18 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
   std::set<std::pair<uint32_t, uint32_t>> bad_pairs;
   util::Vector<uint32_t, 16> near_wires;
   Candidates cand;
+  auto wire_near = [&](uint32_t w, const Box &b) {
+    if (!k.edges.live(w) || k.edge_coedge(EdgeRef(w))) {
+      return false;
+    }
+    const auto chain = wire_chain<C>(k, sk, w);
+    for (int i = 0; i + 1 < chain.size(); i++) {
+      if (b.overlaps(tri_box<C>(sk, {chain[i], chain[i + 1], chain[i + 1]}))) {
+        return true;
+      }
+    }
+    return false;
+  };
   for (uint32_t f : flt.faces) {
     if (!k.faces.live(f)) {
       continue;
@@ -185,13 +197,26 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       const Box b = tri_box<C>(sk, tf);
       cand.clear();
       grid.query(b, [&](const FaceGrid::Entry &x) {
-        if (x.kind == FaceGrid::Kind::Wire || x.elem != f) {
-          cand.add(x);
+        if (x.kind != FaceGrid::Kind::Wire && x.elem == f) {
+          return;
         }
+        if (x.kind == FaceGrid::Kind::FaceTri) {
+          /* reported from as far as a cell of its level */
+          const FaceGrid::Rec *r = grid.face_rec(x.elem);
+          if (!r || x.tri >= uint32_t(r->tri_boxes.size()) || !b.overlaps(r->tri_boxes[x.tri])) {
+            return;
+          }
+        }
+        cand.add(x);
       });
       cand.finish();
       for (uint32_t w : cand.wires) {
-        near_wires.append(w);
+        /* a wire taken here is checked along its whole length, so take only
+         * those that can meet tf: a fault far along a wire that merely passes
+         * nearby isn't this edit's */
+        if (wire_near(w, b)) {
+          near_wires.append(w);
+        }
       }
       auto report = [&](uint32_t g) {
         const std::pair<uint32_t, uint32_t> pr{std::min(f, g), std::max(f, g)};

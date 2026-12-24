@@ -644,10 +644,13 @@ and both are redone by running them again.
   - A write outside the editor invalidates all three, and they are rebuilt on next use.
 - **Winning hints** are rebuilt, in O(F), by the first embed into a region after
   `.fs.hint` or `.f.region` changed (the cache remembers their version stamps). On 1.1·10⁵ faces that first embed costs 11–16 ms; the barrier itself does not touch the votes.
-- **Grid cells** are the smallest power of two at least the median face-box extent.
-- **Large faces** spanning more than 64 cells are entered by a copy of their T(f)
-  triangles (§7.1).
-- **Wires** are entered along their segment.
+- **Grid cells** come in levels: the side at level 0 is the smallest power of two at least
+  the median face-box extent, and doubles with each level.
+- **Large faces** spanning more than 64 cells of level 0 are entered by the boxes of their
+  T(f) triangles, each at the finest level where it spans at most 64. So the grid's memory
+  doesn't depend on how large a face is (plan `plans/2026-12-23-face-grid-levels.md`).
+- **Wires** are entered along their segments, at a level that cuts none into more than 64 pieces.
+- **Queries** report entries as far away as a cell of their level. Callers test the boxes.
 
 **Filtered validation:**
 - **Combinatorial** (`validate_local.cc`): the listed rows and their one-ring. The
