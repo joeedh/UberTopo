@@ -343,8 +343,8 @@ bool ProcBridge::check()
 
 /* ---- values ---- */
 
-/* The values of one definition, by its slots. Snapshots stay empty here. Fails at the first stored value
- * that doesn't fit its parameter. */
+/* The values of one definition, by its slots. Snapshots and grids stay empty here. Fails at the first stored
+ * value that doesn't fit its parameter. */
 bool ProcBridge::collect(int d, const detail::ProcSockets &sockets)
 {
   const proc::Definition &def = out_.program.defs[d];
@@ -368,7 +368,16 @@ bool ProcBridge::collect(int d, const detail::ProcSockets &sockets)
     }
     if (s.kind == proc::ValueSlot::Kind::Param) {
       const proc::ParamDef &param = op->params[int(s.key)];
-      if (table_.type(param.type)->kind == proc::TypeKind::Snapshot) {
+      const proc::TypeDef &type = *table_.type(param.type);
+      if (detail::is_block(type)) {
+        /* No block is a value of a grid, so a number that stands there must not pass for that. */
+        const cd::NodeValue *stored = node ? node->param(view(param.name)) : nullptr;
+        if (type.kind == proc::TypeKind::Grid && stored && !stored->value.isUndefined() &&
+            node->blockTarget(view(param.name)).isNull())
+        {
+          return fail(Code::Param, d, def.nodes[s.at].id,
+                      string("parameter ") + param.name + ": it holds a value, and its definition is a block now");
+        }
         kept_[d].pointers.append(
             Pointer{int(values.size()), def.nodes[s.at].id, int(s.key), cd::BlockId(), proc::Hash128()});
         values.append(zero(s.type));
@@ -476,7 +485,39 @@ bool ProcBridge::collect_values(const detail::ProcSockets &sockets)
 
 /* ---- snapshots ---- */
 
-/* The snapshot of a block, made if it hasn't been yet or the block's content differs. */
+/* Makes the rows or the grid again if the block's content differs. */
+void ProcBridge::read_block(KeptSnapshot &s, const ProcSnapshotKind &kind, const void *data)
+{
+  const proc::Hash128 none, stamp = kind.stamp ? kind.stamp(data) : none;
+  const bool known = s.content != none;
+  const bool same_stamp = known && stamp != none && stamp == s.stamp && data == s.data;
+  s.stamp_wrong = false;
+  if (same_stamp || (known && stamp != none && !counts_as(ProcReason::SnapshotStamp))) {
+    s.stamp_wrong = check_stamps_ && kind.content(data) != s.content;
+    return;
+  }
+  const proc::Hash128 content = kind.content(data);
+  counts_.blocks_hashed++;
+  s.data = data;
+  s.stamp = stamp;
+  if (known && (content == s.content || !counts_as(ProcReason::SnapshotContent))) {
+    return;
+  }
+  s.content = content;
+  s.rows.clear();
+  s.grid = proc::GridPtr();
+  s.why = string();
+  if (table_.type(s.type)->kind == proc::TypeKind::Grid) {
+    s.grid = kind.read_grid(data, s.why);
+    s.ok = bool(s.grid);
+  }
+  else {
+    s.ok = kind.read(data, s.rows, s.why);
+  }
+  counts_.snapshots_made++;
+}
+
+/* The snapshot or the grid of a block. */
 ProcBridge::KeptSnapshot &ProcBridge::snapshot(proc::TypeId type, cd::BlockId block)
 {
   int at = -1;
@@ -485,8 +526,7 @@ ProcBridge::KeptSnapshot &ProcBridge::snapshot(proc::TypeId type, cd::BlockId bl
       at = i;
     }
   }
-  const bool fresh = at < 0;
-  if (fresh) {
+  if (at < 0) {
     at = int(kept_snapshots_.size());
     kept_snapshots_.append(KeptSnapshot{type, block});
   }
@@ -496,27 +536,25 @@ ProcBridge::KeptSnapshot &ProcBridge::snapshot(proc::TypeId type, cd::BlockId bl
   }
   s.round = counts_.translations;
   const proc::TypeDef &def = *table_.type(type);
+  const bool grid = def.kind == proc::TypeKind::Grid;
   const ProcSnapshotKind *kind = snapshots_.find(def.name);
   const cd::BlockHandle h = block.isNull() ? cd::BlockHandle() : lib_.find(block);
   const cd::Datablock *record = lib_.get(h);
   const void *data = record ? lib_.data(h) : nullptr;
   if (!kind || !data || record->type() != cd::TypeId::of(view(kind->block))) {
-    s.ok = false;
-    s.content = proc::Hash128();
-    s.why = !kind             ? string("nothing says how a snapshot of type ") + def.name + " is made" :
+    s = KeptSnapshot{type, block, counts_.translations};
+    if (kind && grid && block.isNull()) {
+      s.ok = true; /* the grid without samples */
+      s.content = proc::empty_grid_hash();
+      return s;
+    }
+    s.why = !kind             ? string("nothing says how a value of type ") + def.name + " is made" :
             block.isNull()    ? string("no block is set") :
             !data             ? string("the block is gone") :
                                 string("the block isn't a ") + kind->block;
     return s;
   }
-  const proc::Hash128 content = kind->content(data);
-  if (fresh || s.content == proc::Hash128() || (!(s.content == content) && counts_as(ProcReason::SnapshotContent))) {
-    s.content = content;
-    s.rows.clear();
-    s.why = string();
-    s.ok = kind->read(data, s.rows, s.why);
-    counts_.snapshots_made++;
-  }
+  read_block(s, *kind, data);
   return s;
 }
 
@@ -530,11 +568,20 @@ bool ProcBridge::take_snapshots()
       const cd::GraphNode *node = kept_[d].graph->node(cd::NodeId{p.node});
       const cd::BlockId block = node ? node->blockTarget(view(name)) : cd::BlockId();
       const KeptSnapshot &s = snapshot(value.type, block);
+      if (s.stamp_wrong) {
+        return fail(Code::Stamp, d, p.node,
+                    string("parameter ") + name + ": the block's content is another one, and its stamp is the same");
+      }
       if (!s.ok) {
         return fail(Code::Snapshot, d, p.node, string("parameter ") + name + ": " + s.why);
       }
       if (!p.read || !(p.block == block) || !(p.content == s.content)) {
-        value.rows = s.rows;
+        if (table_.type(value.type)->kind == proc::TypeKind::Grid) {
+          value = proc::grid_value(value.type, s.grid);
+        }
+        else {
+          value.rows = s.rows;
+        }
         p.block = block;
         p.content = s.content;
         p.read = true;

@@ -80,8 +80,15 @@ ReadDefinition read_definition(const coredcc::GraphDef &graph, const coredcc::Gr
 /** A coredcc value as one of type @p id, a list included. */
 proc::Value value_of(const coredcc::PropValue &v, const proc::OpTable &table, proc::TypeId id);
 
-/** The value of a parameter that isn't a snapshot: the stored one, or the default if there is none. False
- * if the stored one doesn't fit the definition (PD-016), and @p why then names the parameter. */
+/** Whether a parameter of this type points to a block, which is read by a ProcSnapshotKind. */
+inline bool is_block(const proc::TypeDef &type)
+{
+  return type.kind == proc::TypeKind::Snapshot || type.kind == proc::TypeKind::Grid;
+}
+
+/** The value of a parameter that doesn't point to a block (is_block()): the stored one, or the default if
+ * there is none. False if the stored one doesn't fit the definition (PD-016), and @p why then names the
+ * parameter. */
 bool read_param(const coredcc::GraphNode &node, const proc::string &name, const proc::OpTable &table, proc::TypeId type,
                 proc::Value &out, proc::string &why);
 

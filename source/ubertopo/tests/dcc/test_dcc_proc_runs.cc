@@ -114,6 +114,7 @@ Proof prove(FenceDoc &d, int at = 0, const std::function<void(FenceDoc &)> &chan
   Proof out;
   Run a(d.table), b(d.table);
   dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
+  bridge.check_stamps();
   for (int i = 1; i <= kFrames; i++) {
     d.before_frame(i);
     if (i == at) {

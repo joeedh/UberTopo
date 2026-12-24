@@ -103,7 +103,8 @@ target_link_libraries(ut_proc_ops PUBLIC ubertopo_proc ubertopo_ops)
 target_include_directories(ut_proc_ops PUBLIC ${PROJECT_SOURCE_DIR}/source)
 ut_test(test_proc_body.cc ut_proc_ops ubertopo_proc)
 ut_test(test_proc_run.cc ut_proc_ops ubertopo_proc)
-target_compile_definitions(test_proc_run PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+target_compile_definitions(test_proc_run PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc"
+                           UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_proc_run_files_$<CONFIG>")
 # The sentinel for the shared test library (UT_TESTS_SHARED): library-side probes
 # and a test that fails when its own copy of a header static isn't the library's.
 # It holds in a static build too.
@@ -565,7 +566,9 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_proc_fence.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
   ut_test(dcc/test_dcc_proc_runs.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
   ut_test(dcc/test_dcc_proc_generators.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
-  foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators)
+  ut_test(dcc/test_dcc_proc_grids.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+  target_compile_definitions(test_dcc_proc_grids PRIVATE UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_dcc_proc_grids_files_$<CONFIG>")
+  foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_grids)
     target_compile_definitions(${name} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
   endforeach()
   if (MSVC)
@@ -577,6 +580,7 @@ if (UBERTOPO_COREDCC)
     target_compile_options(test_dcc_proc_runs PRIVATE /bigobj)
     target_compile_options(test_dcc_proc_generators PRIVATE /bigobj)
     target_compile_options(test_dcc_proc_random PRIVATE /bigobj)
+    target_compile_options(test_dcc_proc_grids PRIVATE /bigobj)
     target_compile_options(test_dcc_render PRIVATE /bigobj) # as test_dcc_spatial
     target_compile_options(test_dcc_members PRIVATE /bigobj)
     target_compile_options(test_dcc_views PRIVATE /bigobj)

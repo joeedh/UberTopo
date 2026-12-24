@@ -4,7 +4,8 @@
  * in which they can be made.
  *
  *   test_dcc_proc_generators               the test
- *   test_dcc_proc_generators --write DIR   writes the four texts to DIR
+ *   test_dcc_proc_generators --write DIR   writes the four texts to DIR, and the values of G3 with a terrain
+ *                                          of 1,000 x 1,000 samples (test_dcc_proc_grids, test_proc_run)
  *   test_dcc_proc_generators --count       what the graphs are made of
  *   test_dcc_proc_generators --times       measures; nothing is compared with a limit */
 
@@ -13,7 +14,6 @@
 
 #include "ubertopo/proc/run.h"
 
-#include <cmath>
 #include <cstring>
 
 using namespace ubertopo;
@@ -86,6 +86,7 @@ void test_texts(const Generator &g)
 
   /* the bridge that keeps definitions says the same */
   dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
+  bridge.check_stamps();
   UT_CHECK(bridge.translate(d.named(g.recipe().root.c_str()).h));
   UT_CHECK(str(bridge.graph().graph.text) == t.graph && str(bridge.graph().run) == t.run);
 
@@ -136,18 +137,17 @@ void test_undo_and_files(const Generator &g, const Text &want)
   UT_CHECK(same(t.graph, want.graph) && same(t.run, want.run));
 }
 
-/* One sample changes one line of the values and the snapshot's hash. Moving a sample to another place in
- * the grid can't be told from two changed samples. */
+/* One sample changes one line of the values and the grid's hash. */
 void test_samples()
 {
   GeneratorDoc d;
   const Recipe recipe = g3_recipe();
   Author author(d, recipe);
   const Graph root = author.build();
-  const cd::BlockHandle samples = d.give_samples(root, 10);
+  gen::HeightGrid &grid = heights_of(d, d.give_samples(root, 10));
   const Text first = d.good(root.h);
-  gen::HeightGrid &grid = *static_cast<gen::HeightGrid *>(d.lib.get(samples)->clientData());
   grid.heights[12] += 0.5;
+  grid.changed();
   const Text second = d.good(root.h);
   UT_CHECK(second.graph == first.graph && second.run != first.run);
   const auto split = [](const std::string &text) {
@@ -164,10 +164,6 @@ void test_samples()
     changed += a[i] != b[i];
   }
   UT_CHECK(changed == 2);
-
-  grid.columns = 0;
-  UT_CHECK(d.says(root.h).find("parameter samples: the grid has no cell") != std::string::npos);
-  grid.columns = 9;
 }
 
 /* Names that the op table takes and coredcc doesn't. The road's segments want one of them. */
@@ -185,20 +181,30 @@ void test_names()
 
 /* ---- by hand ---- */
 
+void write_file(const std::string &path, const std::string &text)
+{
+  FILE *f = fopen(path.c_str(), "wb");
+  UT_CHECK(f != nullptr);
+  if (f) {
+    fwrite(text.data(), 1, text.size(), f);
+    fclose(f);
+  }
+}
+
 void write_texts(const std::string &dir)
 {
   for (const Generator &g : kGenerators) {
     GeneratorDoc d;
     const Text t = make(d, g);
-    for (const auto &[part, text] : {std::pair{"graph", &t.graph}, std::pair{"values", &t.run}}) {
-      FILE *f = fopen(path_of_text(dir, g.file, part).c_str(), "wb");
-      UT_CHECK(f != nullptr);
-      if (f) {
-        fwrite(text->data(), 1, text->size(), f);
-        fclose(f);
-      }
-    }
+    write_file(path_of_text(dir, g.file, "graph"), t.graph);
+    write_file(path_of_text(dir, g.file, "values"), t.run);
   }
+  GeneratorDoc d;
+  const Recipe recipe = g3_recipe();
+  Author author(d, recipe);
+  const Graph root = author.build();
+  d.give_samples(root, 10, 1000, 1000);
+  write_file(path_of_text(dir, "g3.large", "values"), d.good(root.h).run);
 }
 
 void count()
@@ -270,31 +276,43 @@ void times()
         [&](int i) { UT_CHECK(ok(g.def->link({cd::NodeId{i % 2 ? 1 : 2}, "value"}, {cd::NodeId{3}, "a"}).status())); });
   }
 
-  /* height samples in the values text */
-  for (int side : {100, 300, 500}) {
+  /* a grid of heights */
+  for (int side : {500, 1000, 2000}) {
     GeneratorDoc d;
     const Recipe recipe = g3_recipe();
     Author author(d, recipe);
     const Graph root = author.build();
-    gen::HeightGrid &grid = *static_cast<gen::HeightGrid *>(d.lib.get(d.give_samples(root, 10))->clientData());
-    grid.rows = grid.columns = side;
-    grid.heights.resize(size_t(side) * size_t(side));
-    for (size_t i = 0; i < grid.heights.size(); i++) {
-      grid.heights[i] = 100 + 20 * std::sin(double(i) * 0.01);
-    }
+    gen::HeightGrid &grid = heights_of(d, d.give_samples(root, 10, side, side));
     printf("g3 with %d x %d samples\n", side, side);
-    dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
-    line("translate, the first time", median_ms(1, [&] { UT_CHECK(bridge.translate(root.h)); }));
-    line("translate, nothing changed", median_ms(5, [&] { UT_CHECK(bridge.translate(root.h)); }));
-    const proc::string &text = bridge.graph().run;
-    const dcc::ProcGraph &p = bridge.graph();
-    proc::RunValues values;
-    proc::Error error;
-    bool good = false;
-    line("read the values text", median_ms(1, [&] {
-           good = proc::read_values(text, p.program, d.table, p.layout, p.graph.hash, proc::Limits(), values, error);
+    auto must = [&](dcc::ProcBridge &b) { UT_CHECK(b.translate(root.h)); };
+    line("translate, the first time", median_ms(5, [&] {
+           dcc::ProcBridge fresh(d.lib, d.table, d.snapshots);
+           must(fresh);
          }));
-    printf("  %d bytes, %s\n", int(text.size()), good ? "read" : error.describe().c_str());
+    line("  of that, the block's hash", median_ms(5, [&] { UT_CHECK(gen::height_content(&grid) != proc::Hash128()); }));
+    line("  and the grid", median_ms(5, [&] {
+           proc::string why;
+           UT_CHECK(bool(gen::read_heights(&grid, why)));
+         }));
+    dcc::ProcBridge kept(d.lib, d.table, d.snapshots);
+    must(kept);
+    line("translate, nothing changed", median_ms(101, [&] { must(kept); }));
+    line("translate, one sample changed", median_ms(
+                                              5,
+                                              [&](int i) {
+                                                grid.heights[size_t(i)] += 1;
+                                                grid.changed();
+                                              },
+                                              [&] { must(kept); }));
+    line("translate, a new stamp and the same samples", median_ms(5, [&](int) { grid.changed(); }, [&] { must(kept); }));
+    dcc::ProcSnapshots kinds = d.snapshots;
+    dcc::ProcSnapshotKind plain = *kinds.find("samples");
+    plain.stamp = nullptr;
+    kinds.add(plain);
+    dcc::ProcBridge without(d.lib, d.table, kinds);
+    must(without);
+    line("translate, nothing changed, a kind without a stamp", median_ms(5, [&] { must(without); }));
+    printf("  values text %d bytes\n", int(kept.graph().run.size()));
   }
 }
 
