@@ -122,6 +122,51 @@ def d2 root
   UT_CHECK(b.r.stats.state_reads == 2 && b.runs("t.follow") == 1 && b.hits("t.follow") == 1);
 }
 
+/* A group with feedback inside a loop of its user: 20's output 2 is what the group gave last time, so it
+ * may feed 20's own input. 22 is the same group outside the loop. */
+static void test_feedback_in_a_loop()
+{
+  Bench b(graph_text(R"(def d1 group
+  in 1 float "in"
+  out 2 float "last"
+  out 3 float "sum"
+  node 10 feedback.read.float
+    initial = value
+  node 11 math.add
+    a = 10 value
+    b = in 1
+  node 12 feedback.write.float
+    pair = 10 pair
+    value = 11 value
+  result 2 = 10 value
+  result 3 = 11 value
+def d2 root
+  out 1 float "last"
+  out 2 float "sum"
+  out 3 float "outside"
+  node 20 group d1
+    1 = 21 value
+  node 21 math.add
+    a = 20 2
+    b = value
+  node 22 group d1
+    1 = value
+  result 1 = 20 2
+  result 2 = 20 3
+  result 3 = 22 3
+)"));
+  b.set("d2", 21, number(1), ValueSlot::Kind::Input, 1);
+  b.set("d2", 22, number(1), ValueSlot::Kind::Input, 1);
+  auto got = [&](int i) { return b.r.outputs[i].value().f[0]; };
+  double last = 0;
+  for (int run = 1; run <= 5; run++) { /* 0 1 3 7 15 */
+    b.run_ok();
+    UT_CHECK(got(0) == last && got(1) == 2 * last + 1 && got(2) == run);
+    last = got(1);
+  }
+  UT_CHECK(last == 31 && b.state.entries.size() == 2);
+}
+
 static const char *const kKeep = R"(def d1 group
   in 101 body "in"
   out 201 body "out"
@@ -626,6 +671,7 @@ int main()
 {
   test_through();
   test_state_in_instances();
+  test_feedback_in_a_loop();
   test_state_of_the_past();
   test_pair_outside();
   test_duplicate();

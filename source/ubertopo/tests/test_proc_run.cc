@@ -6,6 +6,7 @@
  *   test_proc_run --hashes       prints the hashes that the files have to name, after an edit
  *   test_proc_run --times        measures; nothing is compared with a limit */
 
+#include "support/proc/generator_table.h"
 #include "support/proc/spike_bench.h"
 
 #include <algorithm>
@@ -328,6 +329,26 @@ void test_any_number()
     f.load_values(replaced(text, change[0], change[1]));
     f.run_ok();
     UT_CHECK(hashes.insert(f.r.outputs[0].content_hash()).second);
+  }
+}
+
+/* ---- The generators' graphs, whose ops have no functions ---- */
+
+/* Written by test_dcc_proc_generators from documents. Here they are read without coredcc. */
+void test_generator_texts()
+{
+  const OpTable table = proc_generators::make_table();
+  for (const std::string name : {"g2", "g3"}) {
+    const std::string graph = read_file(name + ".graph.txt"), text = read_file(name + ".values.txt");
+    const Loaded g = load(graph, table);
+    RunValues values;
+    Error error;
+    UT_CHECK(g.ok && read_values(text, g.program, table, g.layout, hash_graph_text(graph), Limits(), values, error));
+    const GraphText again = write_graph(g.program, table, g.layout);
+    UT_CHECK(view(again.text) == graph && view(write_values(g.program, table, g.layout, values, again.hash)) == text);
+    Cache cache;
+    RunResult r;
+    UT_CHECK(!run(g.program, table, g.layout, values, State(), cache, RunOptions(), r) && r.error.code == ErrorCode::NoFunction);
   }
 }
 
@@ -681,6 +702,7 @@ int main(int argc, char **argv)
   test_any_number();
   test_state_as_text();
   test_order_of_ids();
+  test_generator_texts();
   if (argc == 3 && !strcmp(argv[1], "--obj")) {
     write_objs(argv[2]);
   }
