@@ -10,7 +10,9 @@
  * global) through AttrGroup::write (layout-checked on read), then the
  * trailing content hash. The allocator state is the ".live" columns; frozen
  * caches are rebuilt after read(). read() replaces the target only on
- * success.
+ * success. It refuses a vertex position that isn't finite or is too large
+ * for the exact predicates, and reads a coordinate too small for them as 0
+ * (geom::to_input), so such a stream's content_hash changes when it is read.
  *
  * content_hash covers everything serialised, the store's reachable entries
  * in canonical order included; both hashes see geometry refs through the

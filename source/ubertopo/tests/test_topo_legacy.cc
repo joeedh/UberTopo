@@ -5,12 +5,15 @@
  * geometry refs other than NONE are refused. */
 
 #include <bit>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 #include "support/legacy_fixture.h"
+#include "ubertopo/topo/builder.h"
 #include "ubertopo/topo/io.h"
 #include "ubertopo/topo/io_detail.h"
 #include "ubertopo/topo/validate.h"
@@ -36,6 +39,17 @@ template <geom::CoordType C> bool read_bytes(Complex<C> &k, const std::vector<ui
 {
   litestl::io::ByteReader r(b.data(), b.size());
   return read(k, r, err);
+}
+
+/* a coordinate the exact predicates can't take */
+template <geom::CoordType C> C out_of_range()
+{
+  if constexpr (std::is_same_v<C, geom::Lattice>) {
+    return geom::Lattice((int64_t(1) << geom::CoordTraits<geom::Lattice>::input_bits) + 1);
+  }
+  else {
+    return C(INFINITY);
+  }
 }
 
 /* the header of a legacy stream: magic, format, key, frame, two flags,
@@ -98,8 +112,8 @@ template <geom::CoordType C> void one(const test::LegacyFixture &f)
   }
   /* re-serialised unchanged, the stream reads; a legacy geometry ref other
    * than NONE is refused though the stream's hash is right; a wrong trailing
-   * hash on otherwise good data is refused */
-  for (const int mode : {0, 1, 2}) {
+   * hash on otherwise good data is refused, and so is a position out of range */
+  for (const int mode : {0, 1, 2, 3}) {
     const bool poke = mode == 1;
     const size_t hs = header_size(f.coord, f.format);
     litestl::io::ByteReader r(in.data() + hs, in.size() - hs);
@@ -108,6 +122,11 @@ template <geom::CoordType C> void one(const test::LegacyFixture &f)
     UT_CHECK(detail::read_legacy_groups(s, lg, r, &err));
     if (poke) {
       lg.edges.template get<".e.curve">().set(0, LegacyGeomRef{7});
+    }
+    if (mode == 3) {
+      geom::Point<C> p = s.verts.template get<"pos">()[0];
+      p[1] = out_of_range<C>();
+      s.verts.template get<"pos">().set(0, p);
     }
     /* the header terms of the hash */
     Complex<C> h;
@@ -132,6 +151,9 @@ template <geom::CoordType C> void one(const test::LegacyFixture &f)
     }
     else if (mode == 2) {
       UT_CHECK(err && std::string_view(err).find("hash") != std::string_view::npos);
+    }
+    else if (mode == 3) {
+      UT_CHECK(err && std::string_view(err).find("too large") != std::string_view::npos);
     }
     else {
       UT_CHECK(content_hash(x) == ch);
@@ -250,11 +272,48 @@ template <geom::CoordType C> void one_f4(const test::LegacyFixture &f)
   }
 }
 
+/* Today's format: a stream with a right hash and a position the exact
+ * predicates can't take. Too large or not finite is refused, without `validate`
+ * too, and leaves the target alone; too small is read as 0. */
+void test_position_range()
+{
+  Builder<double> b;
+  const auto id = [](uint32_t i) { return ident::derive(ident::tag::TestOnly, 500u + i); };
+  const uint32_t v[3] = {b.vertex(id(0), {0, 0, 0}), b.vertex(id(1), {1, 0, 0}), b.vertex(id(2), {0, 1, 0})};
+  b.face(id(3), {{v[0], v[1], v[2]}});
+  Complex<double> good;
+  BuildReport rep;
+  UT_CHECK(b.build(good, rep));
+  uint32_t zero = 0; /* the corner at the origin */
+  good.verts.for_each_live([&](uint32_t i) {
+    const auto &p = good.pos(VertRef(i));
+    zero = p[0] == 0 && p[1] == 0 ? i : zero;
+  });
+  const auto stream = [&](const geom::Point<double> &p) {
+    Complex<double> k = good;
+    k.verts.get<"pos">().set(zero, p);
+    return bytes_of(k);
+  };
+  const char *err = nullptr;
+  for (const double x : {1e61, -1e300, double(INFINITY), double(NAN)}) {
+    Complex<double> k = good;
+    UT_CHECK(!read_bytes(k, stream({0, 0, x}), &err));
+    UT_CHECK(err && std::string_view(err).find("too large") != std::string_view::npos);
+    UT_CHECK(content_hash(k) == content_hash(good));
+  }
+  Complex<double> k;
+  UT_CHECK(read_bytes(k, stream({0x1p200, 0x1p-150, 0}), &err));
+  UT_CHECK(k.pos(VertRef(zero))[0] == 0x1p200 && k.pos(VertRef(zero))[1] == 0x1p-150);
+  UT_CHECK(read_bytes(k, stream({1e-300, -1e-60, 0}), &err));
+  UT_CHECK(content_hash(k) == content_hash(good) && bytes_of(k) == bytes_of(good));
+}
+
 } // namespace
 
 int main()
 {
   register_column_types();
+  test_position_range();
   for (const test::LegacyFixture *f : kLegacyFixtures) {
     if (std::string_view(f->coord) == "f64") {
       one<double>(*f);

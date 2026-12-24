@@ -11,7 +11,7 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Fix / technique:** generators never perturb zero coordinates. Debug builds of the
   predicates abort on out-of-domain inputs; run the predicate tests in Debug once when
   changing generators. The builder and the editor keep stored positions inside the domain
-  (`geom::to_input`), so an abort now means a constructed or loaded point.
+  (`geom::to_input`), and so does `topo::read`, so an abort now means a constructed point.
 
 ## A test passes in Release and aborts in Debug and the sanitizer jobs: a huge coordinate
 - **Symptom:** `test_face_grid` passed in every Release job and aborted under ASan and UBSan with
@@ -21,8 +21,8 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   builds don't check.
 - **Fix / technique:** keep a test's coordinates within 1.6e60, and run a test with extreme coordinates in
   Debug before pushing.
-- The builder and the editor refuse such a coordinate now (`BadCoordinate`). A loaded file can still
-  hold one.
+- The builder and the editor refuse such a coordinate now (`BadCoordinate`), and
+  `topo::read` refuses a file that holds one.
 
 ## Attribute model suite diverges only in Release: NaN payloads
 - **Symptom:** `test_attr_model` passed in Debug, under all sanitizers, and with gcc,

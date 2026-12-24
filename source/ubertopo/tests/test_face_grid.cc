@@ -580,7 +580,7 @@ void test_far_coordinates()
     g.query({{-INFINITY, -INFINITY, -INFINITY}, {INFINITY, INFINITY, INFINITY}}, [&](const FaceGrid::Entry &) { met++; });
   }
   /* a wire: far off, and not finite, which is left out. The builder refuses the
-   * second, but a loaded file can hold it, so it is written into the column */
+   * second, and so does a load, so it is written into the column */
   for (const double x : {1e30, double(INFINITY)}) {
     Builder<double> b;
     const uint32_t p = b.vertex(ident::derive(ident::tag::TestOnly, 420u), {0, 0, 0});
