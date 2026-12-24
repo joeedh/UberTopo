@@ -1,6 +1,6 @@
 # Procedural plan 4, the placement record: outcome
 
-What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: where it differs from the plan, what was measured, and what is open. **In progress:** stages 1 to 5 are done.
+What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: where it differs from the plan, what was measured, and what is open. **In progress:** all six stages are built and measured. The full documentation is still to be written.
 
 ## Stage 1: frames
 
@@ -94,6 +94,58 @@ What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: wher
 - **The material is a column of the instances.** No op makes a column with one text in every row, so the group `with_material` uses `random.pick` with a single choice.
 - **The cross-arm has three connectors of the kind `insulator`,** and the group `array_linear` is gone.
 - **It ran once,** with stand-ins for the ops that don't exist yet, with and without a ground. The placement ops gave the expected number of wires, 9 and 3 for 4 stations. This isn't a test in the repository.
+
+## Stage 6: the proof
+
+- **The stop rule holds.** An unchanged run of the proof graph with 1,000 poles takes 0.10 to 0.17 ms (the limit is 1 ms), and the cache's estimate is within 1% of the measured size (the limit is 25%).
+- **Every number of [proof.md](2026-12-24-placement-record/proof.md) comes out bit for bit,** with and without coredcc, and both programs give the hashes of `placement.expected.txt`.
+- **Built:** the graph is in `tests/dcc/proc_placement_proof.h`, and its checks are in `tests/support/proc_placement_proof.h`. `test_dcc_proc_placement` makes it in a document and writes the files with `--write DIR`.
+  `test_proc_placement_proof` runs the files without coredcc.
+- **Faults:** the first eight of the plan's table and one more (every part on the wrong parent) were tried in `place.mate`. `test_proc_placement_proof` alone failed for each, and the wrong positions were those of the plan.
+  Four of them were counted: 24 wrong ends of wires without the mate and without the half turn, 8 without both mirrored flags and without the parent's.
+  With the wrong parents the run stops in `body.realize`, because insulators touch each other. The plan's three faults in the graph itself weren't tried.
+
+**What the plan left open**
+- **The checks don't depend on which poles are picked.** They take each pole's height from its body and compare it with 8 and 10. So the same table is also checked for the seeds 0 to 9. The files have the seed 1, which picks both types.
+- **The directions of the frames** aren't in the plan's tables. They were added by hand: the x direction of a pole and of its arm, with z up everywhere.
+- **The root has nine outputs:** the four tables of each line, and the body.
+- **The taller pole** has 8.5 m instead of 8.
+- **The body is also checked** by its 128 corners and its volume, so a face that is turned inside out is noticed.
+
+**Measurements** (medians, `--times` and `--bytes` of `test_proc_placement_proof`). "Poles" are those of each of the two lines. The body is a test op that makes and merges 4 boxes for each pole, so the times are also given without it.
+
+| What | Expected | Measured |
+|---|---|---|
+| First run, 4 poles | – | 6.6 to 6.9 ms, without the body 2.6 to 2.7 ms |
+| First run, 1,000 poles | Some hundred ms | 710 to 716 ms, without the body 211 to 215 ms |
+| Nothing changed, 4 poles | – | 0.17 ms |
+| Nothing changed, 1,000 poles | Under 1 ms (stop rule) | 0.10 to 0.17 ms, no op runs |
+| One pole type taller, 1,000 poles | Only the ops from the prototype on | 657 to 702 ms, without the body 197 to 202 ms. 49 of 71 ops run, without the body 44 of 66 |
+| `max_bytes`, estimate, litestl's count, 4 poles | Within 25% (stop rule) | 0.683, 0.681 and 0.682 MB |
+| The same, 1,000 poles | Within 25% (stop rule) | 37.75, 37.75 and 37.78 MB; without the body 10.20, 10.20 and 10.20 MB |
+| Bytes for each instance | About 180 in its group, and 60 more for each group it left | 119 to 207, and 28 to 120 more; the next table |
+| The line at three depths, prototypes made inside | Three times the bodies | 8 bodies instead of 4: 3 arms, 3 insulators and the 2 poles, which are passed in. 191 ms with 1,000 poles |
+| The line at three depths, prototypes passed in | Once the bodies | 4 bodies, 188 ms with 1,000 poles. At one depth it takes 52 to 54 ms in both ways |
+
+**Bytes for each row of a table,** measured by freeing the table alone:
+
+| Rows | Table | In its group | After 1 group | After 2 | After 3 |
+|---|---|---|---|---|---|
+| 1,000 | poles | 179 | 221 | 274 | 322 |
+| 1,000 | arms | 201 | 296 | 416 | 523 |
+| 1,000 | insulators | 207 | 271 | 350 | 422 |
+| 10,000 | poles | 124 | 173 | 233 | 288 |
+| 10,000 | arms | 169 | 278 | 332 | 414 |
+| 10,000 | insulators | 176 | 248 | 339 | 421 |
+| 100,000 | poles | 119 | 174 | 202 | 243 |
+| 100,000 | arms | 165 | 248 | 352 | 445 |
+| 100,000 | insulators | 172 | 255 | 297 | 359 |
+
+- **Leaving a group** costs a pair of ids for each different id that the table names. That is about 50 bytes with the spare room of the lists. A pole names itself, an arm also its pole, and two insulators share an arm.
+  So 100,000 arms that left three groups take 45 MB, and not the 30 MB of claim 20.
+- **Taller poles take nearly as long as a first run.** The poles' prototypes are a column of their table, so every op that gets this table runs again, also those that read another column. The stations and the picks don't run again.
+- **Passing the prototypes in** saves bodies, but no time with 1,000 poles, because a box is quick to make. With 4 poles it takes 2.1 instead of 3.0 ms.
+- **Not measured:** which part of a run sorts ids. The plan guessed that it is most of it.
 
 ## Open
 
