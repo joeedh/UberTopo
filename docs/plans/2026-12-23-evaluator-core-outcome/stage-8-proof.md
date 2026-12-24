@@ -86,12 +86,13 @@ How it was measured: instrumented copies of `ids.cc` and `run.cc` in a program o
 
 | Remedy | State | Effect |
 |---|---|---|
-| 1. Sort with `std::sort` on plain pointers, not at all if the list is in order already, and only once: sort the mentioned ids alone and merge them in | Tried in the copy outside the repository. All hashes stay the same | `attr.join` 234 → 132 ms, `filter` 136 → 87, `random.pick` 94 → 63, `column.math` 84 → 58, the facade with 1,000 walls 168 → 119 |
+| 1. Sort with `std::ranges::sort` on plain pointers, not at all if the list is in order already, and only once: sort the mentioned ids alone and merge them in | **Built** (2026-12-24). The proc tests pass, with the committed hashes unchanged | With 100,000 rows, before and after: `attr.join` 247 → 134 ms, `filter` 143 → 86, `random.pick` 100 → 66, `column.math` with a number 85 → 62. The facade with 1,000 walls, first run: 171 → 113 |
 | 2. Keep the sorted list with the shared list of ids, so that it is made once. An output with the rows of its input then sorts nothing. Compare the sorted lists side by side instead of filling a map | Not tried | By the numbers above, about 14 ms or less would be left of `column.math` with a number |
 
 - Both change only `proc/`, and neither changes an id, a key, a hash or a text.
 - Remedy 2 needs memory for the sorted list, up to 16 bytes for each id, and `TypeFns::bytes` has to count it.
-- **Recommendation:** both, before the first plan that makes 100,000 rows. That is plan 8, or plan 5 if a building's faces become rows.
+- **Recommendation:** remedy 2 as well, before the first plan that makes 100,000 rows. That is plan 8, or plan 5 if a building's faces become rows.
+- The table above has the times before remedy 1.
 
 ## Differences from the specification
 
@@ -108,5 +109,5 @@ All of them exist, for every stage. Two are narrower than their text:
 ## Not tested
 
 - With gcc and cl, on Linux, or under a sanitizer.
-- Remedy 2, and remedy 1 on anything but these ops and the facade.
+- Remedy 2.
 - The hashes of the facade with 1,000 walls aren't committed.
