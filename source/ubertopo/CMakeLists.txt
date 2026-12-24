@@ -93,6 +93,11 @@ target_link_libraries(ubertopo_topo PUBLIC ubertopo_spatial ubertopo_curves uber
 add_library(ubertopo_ops STATIC ops/mesh_arrays.cc ops/primitives.cc ops/extrude.cc ops/hole.cc)
 target_link_libraries(ubertopo_ops PUBLIC ubertopo_topo)
 
+# shape/: outlines, and later shapes and the bodies made of them, as values and ops of procedural graphs (plan
+# 2026-12-24-simple-building). A run part: no coredcc.
+add_library(ubertopo_shape STATIC shape/frame_fit.cc shape/outline.cc shape/profile.cc shape/profile_ops.cc)
+target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo)
+
 # csg/: exact Booleans from a CSG tree.
 add_library(ubertopo_csg STATIC
   csg/arrangement.cc

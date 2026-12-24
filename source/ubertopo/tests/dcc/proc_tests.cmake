@@ -17,6 +17,7 @@ ut_test(dcc/test_dcc_proc_collections.cc ubertopo_dcc_proc ut_proc_ops ubertopo_
 ut_test(dcc/test_dcc_proc_facade.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_grids.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_placement.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_shapes.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 target_compile_definitions(test_dcc_proc_grids PRIVATE
                            UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_dcc_proc_grids_files_$<CONFIG>")
 foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_grids
@@ -28,7 +29,7 @@ if (MSVC)
   foreach(name test_dcc_proc test_dcc_proc_pairs test_dcc_proc_bridge test_dcc_proc_lists test_dcc_proc_fence
                test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_switch test_dcc_proc_collections
                test_dcc_proc_random test_dcc_proc_grids test_dcc_proc_facade test_dcc_proc_placement
-               test_dcc_proc_enums)
+               test_dcc_proc_enums test_dcc_proc_shapes)
     target_compile_options(${name} PRIVATE /bigobj)
   endforeach()
 endif()

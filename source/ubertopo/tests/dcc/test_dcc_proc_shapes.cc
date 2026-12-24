@@ -1,0 +1,173 @@
+/* The ops of the simple building as node types: the enum of `logic`, the literals of `select`, the list `corner` as a
+ * parameter and the type `profile` as a socket. The bridge has them with nothing of its own. What the ops do is in
+ * test_proc_column_choice.cc, test_proc_layout.cc and test_shape_profile.cc, without coredcc. */
+
+#include "proc_author.h"
+#include "proc_spike_dcc.h"
+
+#include "../support/shape_bench.h"
+
+#include "coredcc/graph/node_type.h"
+
+namespace {
+
+using ubertopo::test::cells_text, ubertopo::test::is_text;
+
+/* What a host had before plan 5, and what a host has that takes everything. */
+proc::OpTable host_table(bool building)
+{
+  proc::OpTable t;
+  proc::string why;
+  UT_CHECK(proc::add_number_ops(t, why) && proc::add_compare_op(t, why) && proc::add_collection_ops(t, why) &&
+           proc::add_frame_ops(t, why));
+  if (building) {
+    UT_CHECK(proc::add_logic(t, why) && proc::add_select(t, why) && proc::add_column_text(t, why) &&
+             proc::add_layout_grid(t, why) && ubertopo::shape::add_profile_ops(t, why));
+  }
+  return t;
+}
+
+const struct {
+  const char *name;
+  int inputs, outputs, params;
+} kOps[] = {{"logic", 2, 1, 1},        {"select", 7, 1, 0},       {"column.text", 2, 1, 0}, {"layout.grid", 6, 1, 0},
+            {"profile.make", 1, 1, 1}, {"profile.rect", 2, 1, 0}, {"frame.fit", 1, 2, 0},   {"corner.add", 5, 1, 0}};
+
+void check_types(const cd::NodeTypeRegistry &types)
+{
+  for (const auto &op : kOps) {
+    const cd::NodeType *type = types.find((std::string("proc.") + op.name).c_str());
+    const bool good = type && int(type->inputs.size()) == op.inputs && int(type->outputs.size()) == op.outputs &&
+                      int(type->params.size()) == op.params;
+    if (!good) {
+      fprintf(stderr, "proc.%s: %d inputs, %d outputs, %d parameters\n", op.name, type ? int(type->inputs.size()) : -1,
+              type ? int(type->outputs.size()) : -1, type ? int(type->params.size()) : -1);
+    }
+    UT_CHECK(good);
+  }
+}
+
+/* A host without the ops has none of them, and can get them later in the same Runtime. */
+void test_hosts()
+{
+  Doc d(host_table(false));
+  const cd::NodeTypeRegistry &types = d.rt.ext<cd::NodeTypeRegistry>();
+  const cd::SocketTypeRegistry &sockets = d.rt.ext<cd::SocketTypeRegistry>();
+  const int before = types.size();
+  for (const auto &op : kOps) {
+    UT_CHECK(!types.find((std::string("proc.") + op.name).c_str()));
+  }
+  UT_CHECK(!sockets.find("proc.profile") && !sockets.find("proc.corner"));
+  UT_CHECK(ok(dcc::register_proc_graphs(d.rt, host_table(true))));
+  UT_CHECK(types.size() == before + int(std::size(kOps)));
+  UT_CHECK(sockets.find("proc.profile") && sockets.find("proc.corner"));
+  check_types(types);
+  /* and the other way round */
+  Doc all(host_table(true));
+  UT_CHECK(all.rt.ext<cd::NodeTypeRegistry>().size() == types.size());
+  UT_CHECK(ok(dcc::register_proc_graphs(all.rt, host_table(false))));
+  check_types(all.rt.ext<cd::NodeTypeRegistry>());
+}
+
+cd::PropValue corner(const char *key, double x, double y, int ring = 0)
+{
+  litestl::util::Vector<cd::PropValue::Field> fields;
+  fields.append(cd::PropValue::Field{"key", cd::PropValue::ofString(key)});
+  fields.append(cd::PropValue::Field{"x", cd::PropValue::ofFloat(x)});
+  fields.append(cd::PropValue::Field{"y", cd::PropValue::ofFloat(y)});
+  fields.append(cd::PropValue::Field{"ring", cd::PropValue::ofInt(ring)});
+  return cd::PropValue::ofStruct(std::move(fields));
+}
+
+/* A plan with a courtyard, of which one corner comes from corner.add; and openings on two walls, some of them doors. */
+Recipe house()
+{
+  const auto name = [](const char *s) { return cd::PropValue::ofString(s); };
+  Recipe r("house");
+  RecipeDef &d = r.def("house");
+  d.out(1, "plan", "profile");
+  d.out(2, "frame", "frame");
+  d.out(3, "openings", "coll");
+  d.out(4, "kinds", "column");
+  d.out(5, "wide", "column");
+  litestl::util::Vector<cd::PropValue> corners;
+  for (const cd::PropValue &c : {corner("b", 5, 14), corner("c", 1, 14), corner("d", 1, 4), corner("p", 2, 5, 1),
+                                 corner("q", 3, 5, 1), corner("r", 3, 6, 1)})
+  {
+    corners.append(c);
+  }
+  d.node(10, "corner.add", {{"key", lit("a")}, {"x", lit(5.0)}, {"y", lit(4.0)}, {"ring", lit(0)}});
+  d.node(11, "profile.make", {{"before", at(10, "items")}}, {{"corners", cd::PropValue::ofList(std::move(corners))}});
+  d.node(12, "frame.fit", {{"profile", at(11, "profile")}});
+  d.result(1, at(12, "profile"));
+  d.result(2, at(12, "frame"));
+
+  d.node(20, "series", {{"first", lit(8)}, {"count", lit(2)}});
+  d.node(21, "attr.get", {{"items", at(20, "items")}}, {{"name", name("number")}});
+  d.node(22, "attr.set", {{"items", at(20, "items")}, {"values", at(21, "values")}}, {{"name", name("length")}});
+  d.node(23, "attr.set", {{"items", at(22, "items")}, {"values", at(21, "values")}}, {{"name", name("height")}});
+  d.node(24, "layout.grid", {{"walls", at(23, "items")}, {"spacing", lit(2.5)}, {"margin", lit(0.5)}});
+  d.result(3, at(24, "openings"));
+  d.node(25, "attr.get", {{"items", at(24, "openings")}}, {{"name", name("number")}});
+  d.node(26, "column.compare", {{"a", at(25, "values")}, {"number", lit(0.0)}}, {{"op", name("equal")}});
+  d.node(27, "logic", {{"a", at(26, "flags")}}, {{"kind", name("not")}});
+  d.node(28, "select", {{"choice", at(27, "flags")}, {"no_text", lit("door")}, {"yes_text", lit("window")}});
+  d.result(4, at(28, "values"));
+  d.node(29, "attr.get", {{"items", at(24, "openings")}}, {{"name", name("width")}});
+  d.node(30, "select", {{"choice", at(27, "flags")}, {"no_number", lit(2.0)}, {"yes", at(29, "values")}});
+  d.result(5, at(30, "values"));
+  return r;
+}
+
+void test_house()
+{
+  Doc d(host_table(true));
+  const Recipe recipe = house();
+  Author author(d, recipe);
+  const Graph root = author.build();
+  d.good(root.h);
+  dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
+  proc::Cache cache;
+  proc::State state;
+  proc::RunResult r;
+  proc::RunOptions strict;
+  strict.tier = proc::RunTier::Strict;
+  const auto run = [&]() {
+    if (!bridge.translate(root.h)) {
+      fprintf(stderr, "%s\n", bridge.error().describe().c_str());
+      return false;
+    }
+    const dcc::ProcGraph &g = bridge.graph();
+    return proc::run(g.program, d.table, g.layout, g.values, state, cache, strict, r);
+  };
+  if (!run()) {
+    fprintf(stderr, "%s\n", r.error.describe().c_str());
+    UT_CHECK(false);
+    return;
+  }
+  UT_CHECK(is_text(ubertopo::test::corners_text(static_cast<const ubertopo::shape::Profile &>(*r.outputs[0].object())),
+                   "a 0,0 b 10,0 c 10,4 d 0,4 | p 1,3 r 2,2 q 1,2"));
+  const proc::Frame &frame = static_cast<const proc::FrameValue &>(*r.outputs[1].object()).frame;
+  UT_CHECK(frame.at[0] == 5 && frame.at[1] == 4 && frame.turn[0] == 1 && frame.turn[3] == 1);
+  const proc::Collection &openings = static_cast<const proc::Collection &>(*r.outputs[2].object());
+  UT_CHECK(is_text(cells_text(*openings.find("number")), "int 0 1 0 1 2"));
+  const auto column = [&](int output) {
+    return cells_text(static_cast<const proc::ColumnValues &>(*r.outputs[output].object()).cells());
+  };
+  UT_CHECK(is_text(column(3), "string door window door window window"));
+  UT_CHECK(is_text(column(4), "float 2 1.2 2 1.2 1.2"));
+
+  /* another item of the enum, whose missing operand is the op's error at that node */
+  UT_CHECK(ok(root.def->setParam(cd::NodeId{27}, "kind", cd::PropValue::ofString("and"))) && !run());
+  UT_CHECK(r.error.node == 27 && std::string(r.error.describe().c_str()).find("logic: and needs the operand b") !=
+                                     std::string::npos);
+}
+
+} // namespace
+
+int main()
+{
+  test_hosts();
+  test_house();
+  return ut_test_end();
+}

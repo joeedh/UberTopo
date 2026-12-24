@@ -129,7 +129,8 @@ void test_select()
     UT_CHECK(is_text(choose(turned, {{"no", turned.turned(c.no)}, {"yes", turned.turned(c.yes)}}), c.want));
   }
   Maker flags;
-  UT_CHECK(is_text(choose(flags, {{"no", flags.get("b")}, {"yes", flags.equals("i", 1)}}), "bool true false false false"));
+  UT_CHECK(is_text(choose(flags, {{"no", flags.get("b")}, {"yes", flags.equals("i", 1)}}),
+                   "bool true false false false"));
 
   /* numbers and texts for all rows */
   Maker a, b, c, e, f;
