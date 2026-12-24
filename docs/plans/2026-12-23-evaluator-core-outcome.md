@@ -1,6 +1,6 @@
 # Evaluator core: outcome
 
-- **Status:** all 8 stages are built (2026-12-23), on the branch `procedural/evaluator-core`. It isn't merged.
+- **Status:** all 8 stages are built (2026-12-23), on the branch `procedural/evaluator-core` ([UberTopo#10](https://github.com/joeedh/UberTopo/pull/10)).
 - The plan is [2026-12-23-evaluator-core.md](2026-12-23-evaluator-core.md).
 - No stage changed the graph text's grammar, or the committed files and hashes of the fence, the example graph of the [bridge spike](2026-12-23-bridge-spike-outcome.md).
 
@@ -83,8 +83,10 @@ Each file says what was built, how it differs from the plan, what was measured, 
 - **On Windows, a folder of grids** can't be opened if its name isn't in the process's code page. (3)
 - **The promise to read old texts** starts only after plan 5 (PD-017).
 
+**Other compilers and systems:** the stages were tested with clang-cl on Windows. CI's full tier then passed on the finished branch (2026-12-24, commit `20fcba2`): gcc, clang and cl, Linux and
+Windows, and the address, undefined-behavior and thread sanitizers. The "Not tested" lists of the single stages are from before that.
+
 **Not tested**
-- **On other compilers and systems:** everything here ran with clang-cl on Windows. CI has gcc, cl, Linux and the sanitizers. Only CI can show that the thread sanitizer finds nothing.
 - **An undoable command that changes samples,** as no such command exists. (4)
 - **`switch` for a list or an enum** in a run. (5)
 - **The default limit of 2 GB for a run,** and a column at its limit of 2^28 bytes. (6, 7)
