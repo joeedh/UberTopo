@@ -137,6 +137,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 
 - [research/uv-unwrapping.md](research/uv-unwrapping.md) — UV unwrapping: parameterization methods (Tutte, LSCM, ABF++, ARAP, SLIM, BFF), quality metrics, charting, packing, UDIM and lightmap conventions, with sources
 
+- [research/instance-transform-models.md](research/instance-transform-models.md) — Survey: what Maya, 3ds Max, Houdini, Fusion 360, SolidWorks, Onshape and USD store for the transform of an instance (pivots, scale, mirroring, order), and what that suggests for the placement record
 - [research/surface-intersection.md](research/surface-intersection.md) — Research, not scheduled: certified surface–surface intersection and a proposed curve kind; OI-SSI-1 to -5
 - [research/point-set-relaxation.md](research/point-set-relaxation.md) — Survey, not scheduled: dart throwing and particle relaxation for blue or green noise on surfaces; OI-PS-1 to -5
 - [research/uv-xl-factorization.md](research/uv-xl-factorization.md) — Factorizing very large UV charts (W9b step 1): measurements and the supernodal LDLᵀ design, since built
