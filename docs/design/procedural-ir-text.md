@@ -1,7 +1,7 @@
 # The text of a procedural graph
 
-Status: **built** (2026-12-23), stages 1 and 3 (scripts) of the [bridge spike](../plans/2026-12-23-bridge-spike.md). Version 1 carries no
-promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
+Status: **built** (2026-12-23), stages 1 and 3 (scripts) of the [bridge spike](../plans/2026-12-23-bridge-spike.md), and lists of
+records from stage 1 of the [evaluator core](../plans/2026-12-23-evaluator-core.md). Version 1 carries no promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
 
 A procedural graph is written as two texts:
 
@@ -110,15 +110,38 @@ short here.
 |---|---|
 | `graph HASH` | The hash of the exact graph text. Another graph's values are refused |
 | `value ADDRESS LITERAL` | A value parameter, or an input or result whose source is `value` |
+| `list ADDRESS TYPE COUNT FIELD...` | A parameter that is a list: its type, how many entries it has, and the names of the type's fields |
+| `row LITERAL...` | One entry of the list above it: a literal for each field |
 | `input ID LITERAL` or `input ID none` | An input of the root, by its interface id. All of them are listed |
 | `TYPE ADDRESS HASH` | A snapshot parameter: data copied from a document. The hash is checked on reading |
 | `ROW ID NUMBER...` | One element of the snapshot above it, with its persistent id |
 
 - **Addresses:** `d1/57.factor` is a parameter or an input of node 57, `d3/21.812` an input of a group node, and
   `d3/4` the result 4.
-- **Order:** the `value` lines follow the graph text; the parameters of a node come before its inputs. Then come the
+- **Order:** the `value` and `list` lines follow the graph text, mixed; the parameters of a node come before its inputs. Then come the
   inputs, then the snapshots in the graph text's order.
 - **All of them are there.** A missing value is an error, as is one the graph has no place for.
+
+### Lists
+
+```
+value d1/29.closed true
+list d1/30.corners corner 2 at key
+  row 0 0 1
+  row 0.5 0 2
+```
+
+The type `corner` has a field `at` of type `vec2` and a field `key` of type `int`.
+
+- **The names of the fields** stand in the type's order. They let a person read the rows. The reader refuses other names, another
+  order, another type and another number of rows.
+- **A list without entries** has its first line and no rows.
+- **At most 65,536 entries,** also after an op joined two lists.
+- **Keys:** a type may name one of its fields, an int or a string, as the key. Two entries with one key are an error that names both,
+  counted from 0: `d1/30.corners: entries 1 and 4 have the key 7`. The keys 0 and `""` mean that the entry has none.
+- **An input of the root** whose type is a list can only be `none`, as a list isn't a literal.
+- **Words that no snapshot type can have as its name:** `value`, `input`, `graph`, `end`, `list`, `grid` and `row`. The word `grid` is
+  kept free for grids of samples.
 
 ## Literals
 
@@ -139,8 +162,18 @@ short here.
 ## Types and links
 
 - Built in: `bool`, `int`, `float`, `string`, `vec2`, `vec3`, `vec4`, and `pair`, which only feedback nodes use.
-- Registered in the op table by name: enums, opaque types such as a body, `Ref` types, and snapshot types (a row name and
-  1 to 4 numbers a row). `proc/` knows nothing else about them.
+- Registered in the op table by name: enums, opaque types such as a body, `Ref` types, snapshot types (a row name and
+  1 to 4 numbers a row), and list types. `proc/` knows nothing else about them.
+- **A list type** (`OpTable::add_list`) has a name and fields. A field has a type with literals, so there are no lists in lists (PD-014)
+  and no `Ref` fields. No field can be called `length`, `active` or `before`.
+  - A list is a value parameter of an op, or a value on links, also through groups. It is never a structural parameter, and it
+    can't be fed back.
+  - Each list type has an op `NAME.add` with the optional input `before`, an input for each field and the output `items`. It adds one
+    entry to a list. A field that is an enum is a value parameter of that op.
+  - An op that works on a list has a parameter of the type and an optional input `before`. Its entries are those of `before`, then
+    its own (`OpCall::records()`).
+  - An entry's key names the elements that are made from it, or its place in the joined list if it has no key. Entries with keys can
+    be moved, added and removed, and the elements of the others keep their ids. This holds within one op's node.
 - A link needs the same type at both ends. The only conversions are int to float and float to int, done by the run side.
 - `none` is allowed for an op's optional input. An input of a definition accepts `none` when everything it feeds does.
   A result is never `none`.
@@ -204,3 +237,5 @@ def d1 script
 - **Of a definition:** over its text without labels, the versions of its ops, and for each group node the hash of the
   definition it uses. It stays the same when the numbering shifts, and changes with anything inside.
 - **Of a snapshot:** over the type's name, the ids, and the bits of the numbers.
+- **Of a list:** over the type's name, the names of the fields, the number of entries, and each value: the bits of a number, and
+  the name of an enum's item. The text doesn't have it. A list hashes the same as a parameter and on a link.
