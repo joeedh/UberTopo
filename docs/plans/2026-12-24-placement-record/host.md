@@ -1,6 +1,6 @@
 # Placement record: for forge-planner
 
-Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 1. It says what a list of instances needs from coredcc's render-geometry capability, which has no plan for them yet, and which socket types a document needs.
+Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2. It says what a list of instances needs from coredcc's render-geometry capability, which has no plan for them yet, and which socket types a document needs.
 coredcc was read at `bd20970`.
 
 ## What a generator has to show
@@ -15,7 +15,7 @@ coredcc was read at `bd20970`.
 | Topic | What the record needs | Why |
 |---|---|---|
 | **The mesh of a prototype** | A block gives a list of prototypes, each with the same functions as a block's own geometry now (`version`, `fill`, `changes`). It doesn't have to be a block of the document | A prototype is a value of a run. As a block it would have a name, an undo history and a user count that nobody wants |
-| **A key for each mesh** | 128 bits, equal for equal content, also in two blocks | Two tiles or two generators with the same pole should upload one mesh. UberTopo has such a hash |
+| **A key for each mesh** | 128 bits, equal for equal content, also in two blocks | Two tiles or two generators with the same pole should upload one mesh. UberTopo has a hash for this, with [a limit](#equal-shapes-with-different-keys) |
 | **The transform** | 3 × 4 `float` for each instance, relative to one origin in `double` for the list | At 1,000 km from the origin a `float` is off by 3 cm. UberTopo's frame is made into this matrix |
 | **Mirroring** | Only the determinant's sign, no flag beside it. The list's documentation says that a negative one turns the winding over | One fact in one place. forgedcc's renderer goes by the determinant already |
 | **Keys and order** | For each instance a key of 128 bits. The order is the graph's and can shift by one when a row is added | A selection, an override and an upload of only what changed all need the key |
@@ -24,9 +24,22 @@ coredcc was read at `bd20970`.
 | **Materials** | A prototype can have several: a number for each face and names for the numbers. An instance can replace all of them by one | A pole of timber with a steel cap. Now one block has one material |
 | **Bounds** | Of each prototype. The renderer calculates those of the instances | Otherwise 100,000 boxes are passed for nothing |
 | **Large numbers** | Arrays, not a call for each instance. 100,000 in one block should work, and more in several blocks (tiles) | A stand of trees (G4). With 48 bytes for a matrix and 16 for a key, 100,000 take 6.4 MB |
-| **Several lists in one block** | Allowed, or the block joins them. Keys differ between lists | Poles, arms and insulators are three collections |
+| **Several lists in one block** | Allowed, or the block joins them. Keys differ between lists: UberTopo's reader refuses one id in two tables | Poles, arms and insulators are three collections |
 
 **Not needed now:** instances of instances, and scaling. A 3 × 4 matrix can hold a scale later. Whether the list should allow lists inside prototypes depends on [question 2](../2026-12-24-placement-record.md#for-the-owner).
+
+### Equal shapes with different keys
+
+- **The hash of a body covers its ids,** and an id contains the depth of the group and the node that made it.
+- **So two prototypes with one shape have one key only if** the same definition made them, at the same depth, before they left a group as bodies. A pole made at depth 1 and the same pole made at depth 2 are two keys and two meshes.
+- **The way round it** in a graph is to make prototypes in one place and pass them in ([prototypes.md](prototypes.md#the-same-prototype-at-two-depths)). Two generators can't do that with each other.
+- **A key over the shape alone** would find all equal meshes. It doesn't exist and would have to be built, by UberTopo. The capability doesn't need to know which of the two hashes it gets.
+
+## What the reader reports
+
+UberTopo's reader for hosts takes all tables that are shown together ([record.md](record.md#the-reader-for-hosts)).
+- **It gives no list** if one id is in two tables.
+- **It reports,** together with the list, parts whose parent isn't there and parts whose connectors don't meet. An editor should show these reports as warnings of the graph. No interface in coredcc is asked for yet.
 
 ## Picking
 

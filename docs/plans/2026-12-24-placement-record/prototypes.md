@@ -1,6 +1,6 @@
 # Placement record: prototypes
 
-Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 1.
+Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2.
 
 ## The value
 
@@ -15,9 +15,12 @@ The opaque type `proto` has one object, `Prototype`:
 - **`proc/` doesn't know what a body is.** It only holds the value and calls the type's functions. So prototypes live in `proc/nodes/`.
 - **A host says what can be a prototype:** `add_prototypes(table, type)` adds the op `proto.make.TYPE`, as `add_switch` adds `switch.TYPE`. All such ops give the same type, `proto`, so one collection can
   hold prototypes with bodies and with something else. An op that needs a body says so if it gets something else.
-- **`coll` isn't allowed as content.** That would be a prototype inside a prototype ([question 2](../2026-12-24-placement-record.md#for-the-owner)).
+- **What it refuses as content:** `coll`, `column` and `proto`, lists, every kind that isn't `Opaque` (so also a `Ref`), and a type without functions, such as `body` in the table of G2 today.
+  - `coll` and `column` can have cells of prototypes, so they would allow prototypes inside prototypes ([question 2](../2026-12-24-placement-record.md#for-the-owner)), without an end when a file is read.
+  - A type of the host's own that holds a prototype can't be noticed. That is the host's fault.
 - **Its hash** covers the content's type, the content with the levels of its ids, and the connectors.
-- **For sharing a mesh** a host uses the content's own hash. Two prototypes that differ only in their connectors then share one.
+- **For sharing a mesh** a host uses the content's own hash. Two prototypes that differ only in their connectors then share one. The hash covers the ids too, so equal shapes made at two depths have two
+  ([below](#the-same-prototype-at-two-depths)).
 - **Materials** are not part of it. A face's material is an attribute of the body (plan 5), and a material for a whole instance is a column.
 
 **Rejected: a store of prototypes beside the values, and only a hash in the table.** A value in the cache or in a state would then depend on something it doesn't contain, and could outlive it.
@@ -47,9 +50,13 @@ A connector is an entry of the list type `connector`:
   together with an instance.
 - **An element of an instance is the pair (instance id, inner id).** The instance leads to the prototype, and the inner id to the element in it. This is the same kind of pair as at a group's border.
 - **`body.realize`** makes a new id for each element from this pair, with `make_id(instance, inner)`.
-- **A `Ref` to a face of the body** doesn't find it in the prototype once the `Ref` has left the group that made both, because the `Ref` was renamed and the sealed id wasn't. An op reports it as not
-  found; it can't meet a wrong face. Whoever needs a place on the part declares a connector.
-- **The content never comes out again.** No op gives back the body in a prototype. It would come back at another depth with ids of the wrong level.
+- **A `Ref` alone never addresses the inside of a prototype.** Only the pair (instance id, inner id) does. An op that gets a bare `Ref` and a prototype refuses, and doesn't look the id up. No op of this plan takes both.
+  - **It could find a wrong face.** Example: the group `pole` stands in a graph as node 1, with a height of 8 m, and as node 2, with 10 m. Node 1 has a further input, to which the prototype of node 2 is linked. Inside node 1 the
+    top face of the box has the id X. The sealed prototype of node 2 has X too, for the top of the other pole. A lookup would find that one.
+  - A body on a link doesn't have this problem, since its ids are renamed at each border.
+  - Whoever needs a place on the part declares a connector.
+- **The content never comes out again.** No op gives back the body in a prototype. It would come back at another depth with ids of the wrong level. So a generator that others build on gives what they need, such as
+  a footprint, as a further output beside the prototype.
 
 **What an override will need later** is all there: the instance's id with its levels and pairs is in the collection's book, and the content's book is in the prototype. The state text saves both.
 
@@ -65,7 +72,7 @@ A node's depth in nested groups is part of every id it makes. So one group that 
 | Make the prototypes in one place and pass them into the groups | One body, one mesh | The groups get an input more. **Recommended**, and stated in the guide for authors |
 | Instances of a group at the *same* depth | They share everything already | None |
 | Later: `proto.make` names inner elements by draw keys that don't depend on the depth, once plan 5 gives faces such keys | Equal content at every depth: one body, one mesh. The ops that make the body still run once per depth | The keys have to be unique in the body, which nobody has checked |
-| A host shares meshes by shape, without the ids | One mesh, several bodies | A second hash over the shape |
+| A host shares meshes by shape, without the ids | One mesh, several bodies | A second hash, over the shape alone. It doesn't exist and would have to be built |
 
 **What it costs otherwise:** for k depths, k times the work, the body and the mesh. For a part of 1,000 vertices that is about 0.4 MB for each further depth.
 
@@ -94,7 +101,7 @@ struct Part {
 };
 struct TypeFns {
   ...
-  /** The estimate without the parts. */
+  /** The estimate, without what parts() lists. */
   int64_t (*bytes)(const Object &v);
   /** All counted objects in it, also those inside other parts. Optional: a type without it has none. */
   void (*parts)(const Object &v, Vector<Part> &out);
@@ -102,21 +109,31 @@ struct TypeFns {
 ```
 
 - **`coll`** lists its ids, its draw keys and the cells of each column; for a column of prototypes also each prototype and its content. **`proto`** lists its content. **`column`** lists its rows and cells.
-- **The cache** counts a part like an object it holds: with the first holder its bytes are added, with the last they go. When it throws out an entry it lists the parts again, while the entry still holds them.
+- **The cache** counts a part like an object it holds: with the first holder its bytes are added, with the last they go. When it throws out an entry it lists the parts again, while the entry still holds them. A `Datum` has
+  only the number of its type, so `Cache::remove`, `Cache::trim` and the private `remove_at` get the op table, as `insert` does.
 - **`max_bytes`** counts in the same way, with the set of objects it has already.
 - **A body** that is both a value on a link and the content of a prototype is one object, and counts once.
-- **The cost** is one lookup for each part of each new value: about 5 to 25 for a collection. A collection with 10,000 different prototypes would need 20,000. Stage 2 measures that.
+- **The cost** is one lookup for each part: about 5 to 25 for a collection.
+  - **In the cache** once when a value is stored, and once when it goes.
+  - **For `max_bytes`** once for each different value of each run, also if the cache had it: `Runner::count` starts every run with an empty set.
+  - A table with 10,000 different prototypes needs about 20,000 lookups, in an unchanged run too, and so does every other table that shares the column. Stage 3 measures it.
+- **If that is too slow:** parts list their own parts, and these are looked up only if the part itself is new in the run. The cells of a column of prototypes would be such a part. Tables that share the column then pay
+  for it once. Counting a whole palette as one part isn't a way out: two palettes with one pole would count its body twice.
+- **Refs** stay in the bytes of their cells. No op shares them with anything else [read].
 
 ## Saved states
 
 A state is saved as text, and a collection in it as bytes. A prototype is saved as: the name of the content's type, the content's own bytes, the depth, levels and pairs of its ids, and the connectors. A column has its
 prototypes once, and then the numbers.
 
-- **`read` gets the op table:** `ObjectPtr (*read)(const OpTable &table, std::string_view bytes, string &why)`. It needs it to find the content's type by its name. The one caller has the table at hand.
+- **`read` gets two things more,** in one struct: `ObjectPtr (*read)(const ReadContext &from, std::string_view bytes, string &why)`.
+  - **The op table,** to find the content's type by its name.
+  - **The greatest depth,** `Limits::max_depth`, to check the depth that the bytes give for the content. `read_state` has both, and passes them on through `read_object`, which gets the limits for it.
 - **`write` needs no table,** because a prototype holds the functions of its content.
-- **What `read` checks:** the type exists and has an op `proto.make.TYPE`; the content's own `read` accepts the bytes; the levels and pairs fit the ids, with the check that `read_state` uses; the names of the connectors are
-  sorted, different and not empty; the frames are in their one form; the numbers of the column are in range, and every prototype is used.
-- **It can't nest without end:** `coll` isn't allowed as content, so reading goes one step down.
+- **What `read` checks:** the type exists and has an op `proto.make.TYPE`; the content's own `read` accepts the bytes; the depth is from 0 to the greatest depth; the levels and pairs fit the ids, with the check that `read_state` uses
+  (`check_book`); the names of the connectors are sorted, different and not empty; the frames are in their one form; the numbers of the column are in range.
+- **One form for a column:** every prototype is used, they stand in the order of first use, and no two are equal. Otherwise two different texts would have one hash.
+- **It can't nest without end:** none of the types of this plan that can hold a prototype is allowed as content, so reading goes one step down.
 - **Size:** a state with prototypes contains their bodies. Growing plants over many runs with fed-back prototypes would write them each time. A graph should feed back the collection from before the prototypes were set, and set them again in each run.
 
 **Rejected: refusing prototypes in feedback.** Feedback is allowed for a type (`add_feedback`), and a `coll` with prototypes has the same type as one without. `write` can't report an error either, so the run would fail late.
