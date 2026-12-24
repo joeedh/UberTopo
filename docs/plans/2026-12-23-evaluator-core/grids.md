@@ -1,6 +1,6 @@
 # Evaluator core: grids of samples
 
-Part of [procedural plan 3](../2026-12-23-evaluator-core.md), draft 2. Follows PD-012. Paths are in `source/ubertopo/`.
+Part of [procedural plan 3](../2026-12-23-evaluator-core.md), draft 3. Follows PD-012. Paths are in `source/ubertopo/`.
 
 ## The type
 
@@ -15,6 +15,10 @@ The new kind `Grid` is rows × columns of finite doubles.
 - `Grid::make(rows, columns, samples)` is the only way to get one. It refuses NaN and infinity, computes the hash, and keeps it.
 - The hash covers the size and the bits of the samples, hashed as one block of bytes. The type's name isn't in it, so one file can serve two types.
 - `Value` holds the hash, the size, and a pointer, which is null if only the text is there. Copying a value copies the pointer.
+- **An op never sees the size in the `Value`.** It gets the grid through `OpCall::grid(i)`, which the runner has fetched and compared, and reads the size there.
+  `OpCall::param()` gives the literal of the plan, which has no samples for a large grid.
+- **An empty grid** has 0 rows and 0 columns; one of them alone is refused. A parameter without a block has that value, and so has a `Value` made from
+  a type alone. Its hash is that of an empty grid, the runner doesn't ask for it, and the op decides whether it is an error.
 - So `check_values` compares a type and a size, and `Runner::prepare` takes the hash. Neither reads the samples. In draft 1 both did, in each
   translation and each run.
 
@@ -55,10 +59,11 @@ virtual GridPtr find(Hash128 hash, string &why) const = 0;
 - Only when it calls an op that has the grid. The op's key uses the hash in the text. So data for the side of a `switch` that isn't chosen, or
   for a result that the cache has, isn't needed, and an unchanged run succeeds without the folder.
 - **Once for each hash in a run.** The run keeps the pointer for other ops with the same grid.
-- **It compares the hash of the grid it got with the one it asked for.** Because only `Grid::make` makes grids and hashes what it gets, a
+- **It compares the hash, the rows and the columns of the grid it got with those in the values.** The hash alone isn't enough: a text can have the right hash
+  and a wrong size, and without the samples the reader can't notice. Because only `Grid::make` makes grids and hashes what it gets, a
   source can't give wrong samples under a right hash. This needs no list of sources that were checked.
 
-**Errors** have the new code `Data` and name the node, the hash and the reason: missing, cut off, or another hash. `FolderData` checks a file's
+**Errors** have the new code `Data` and name the node, the hash and the reason: missing, cut off, another hash, or another size. `FolderData` checks a file's
 length against its size before it allocates.
 
 ## The bridge without hashing in every translation
@@ -74,5 +79,5 @@ length against its size before it allocates.
   `Complex::version()` doesn't fit, because an undo can bring back an old one (DEC-029).
 - coredcc has nothing to use instead: the Library's change log has no entry for edited content, only for a replaced data pointer [read].
 - **A checked mode** calls `content` anyway and compares. The bridge's tests run in it, and one of them replaces a payload.
-- The bridge keeps its own copy of the samples, as today.
+- The bridge keeps its own copy of the samples, as today. `KeptSnapshot`, `snapshot()` and `take_snapshots()` keep rows now, and get a grid pointer beside them.
 - `HeightGridProvider` in `tests/dcc/proc_generators.h` reads at most 4,096 samples from a file. Stage 4 raises that, or its large grid can't be loaded.
