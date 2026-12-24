@@ -1,10 +1,10 @@
 # Procedural plan 3: the evaluator core
 
-- **Status:** draft 2, after a pressure test, not approved. The owner approved writing the plan, not building it.
+- **Status:** draft 3, after two pressure tests, not approved. The owner approved writing the plan, not building it.
 - **Row 3** of the [tasklist](procedural-tasklist.md). It starts from the [bridge spike](2026-12-23-bridge-spike.md) and its
-  [outcome](2026-12-23-bridge-spike-outcome.md), whose code is on the branch `procedural/bridge-spike` (pull request 7).
+  [outcome](2026-12-23-bridge-spike-outcome.md), merged as [UberTopo#7](https://github.com/joeedh/UberTopo/pull/7).
 - **Owner decisions it follows:** DEC-025, DEC-027, PD-001 to PD-012. PD-010 (lists), PD-011 (enum inputs) and PD-012 (large
-  samples) are in `docs/procedural-decisions.md` on the branch `procedural/owner-answers` and not on this one yet.
+  samples) are the answers to the spike's questions, in [procedural-decisions.md](../procedural-decisions.md).
 - **Marks:** [read] means read in the code, [run] or [measured] that a program showed it. What nobody has checked is listed in section 8.
 
 **The design by topic,** in [2026-12-23-evaluator-core/](2026-12-23-evaluator-core/):
@@ -48,6 +48,9 @@ saved file that doesn't use it, so leaving one out costs nothing.
 - **A grid is an object that was checked and hashed once** (C9). Stamps come from one counter for the process (C12).
 - **The stages** are one row, not three chains.
 - **The file** is split by topic.
+
+**Draft 3** changes no part of the design. It corrects how the cache and `max_bytes` count (objects once, ids and numbers too), compares a grid's size as well as
+its hash, defines empty lists and grids, completes the list of places in `lists.md`, and says what one op table for each worker costs.
 
 ## 3. What exists, and what happens to it
 
@@ -180,11 +183,25 @@ T2 with settled state, and "cycles on" in the table of section 4 are all correct
 - **The runner keeps no list of checked data sources.** Only `Grid::make` makes grids, and it hashes what it gets. Comparing that hash with the one asked for is enough.
 - **Runs at the same time don't share the op table either.** Its defaults can hold lists, whose count of users is a plain int.
 
-**New claims that nobody has checked:**
-1. A list as a counted object goes through the existing code for objects on links. Only the parameter side is new.
+**The second check** (another fresh agent, 2026-12-23, on what was new in draft 2) found nothing that breaks the design. It built a simplified proof graph with the real
+evaluator, without `math.compare`, `switch.coll` and list types: at depths 1, 2 and 3 the numbers were right, all 21 ids distinct and the picks equal,
+also after leaving a group and entering another.
+
+| Finding | Change in draft 3 |
+|---|---|
+| The cache counted a shared body once for each entry: 91 MB counted as 1.2 GB | A count of holders for each object |
+| `max_bytes` missed the lists of ids (0.44 MB for each instance), numbers and strings | It counts each distinct `Datum` too |
+| A right hash with a wrong size could make an op read outside a grid | Rows and columns are compared, and an op sees only the grid's own size |
+| Places missing in "literal or object" | Seven rows added |
+| An estimate from rows is up to 8 times too low for small bodies | Allocated pages and a base size |
+| One op table for each run | Said for each worker, with its cost |
+| Six small ones | Corrected in the topic files |
+
+**Claims that are still open:**
+1. A list as a counted object goes through the existing code for objects on links. The second check read the code and agrees, apart from the places now listed.
 2. With stamps and grids that know their hash, an unchanged translation takes under 1 ms at any grid size. It follows from the design; stage 4 measures it.
-3. The proof graph works with the real ops. Its types and numbers were checked with a small script only.
-4. An estimate of a body's bytes from its columns is within 25% of what litestl counts.
+3. The proof graph can be built as a `GraphDef` with sockets for lists. The payload types for that don't exist yet.
+4. An estimate of a body's bytes from its pages is within 25% of what litestl counts.
 5. The spike's fence ops are `Exact`. This rests on reading them and on the fence's hashes, which agree in CI.
 6. The signatures in `generator_table.h` are guesses, so the ops that G1 to G3 really need may still differ.
 
@@ -196,8 +213,10 @@ T2 with settled state, and "cycles on" in the table of section 4 are all correct
    - *Reset:* it starts again from the initial value. Switching off and on then loses what has grown.
    - *The hidden side runs too:* the state is always that of the previous run. `switch` then saves no work for such a side.
    - **Recommendation: frozen.** It is what the evaluator already does for reads that weren't evaluated. It follows that a value can be many runs old.
-2. **Is one level of lists enough for now?** PD-010 names a road's lanes as an example, and a lane has a list of widths inside.
+2. **Is one level of lists enough for now?** PD-010 names a road's lanes as an example of a list parameter, and a lane has a list of widths inside. So the
+   recommendation narrows that decision: lanes would not become a list yet.
    - *One level:* a lane stays a node, and its widths become a parameter.
+   - *Two flat lists:* the lanes, and all their widths with the lane's key in each. It needs nothing new, but the user has to keep the keys in step.
    - *Lists inside lists:* a road's lanes could be one parameter, at the cost of a second level in the text, the editor and the checks.
    - **Recommendation: one level.** In G3 every lane has a linked number and would stay a node anyway. A second level can be added without changing old texts.
 3. **At what size do samples leave the text?** (PD-012 left this open.)
@@ -209,11 +228,17 @@ T2 with settled state, and "cycles on" in the table of section 4 are all correct
 4. **What happens when a stored parameter no longer fits its definition?** Now the graph runs with the default and says nothing.
    - *An error for every parameter:* a graph that translates today may be refused after a definition changed.
    - *A warning, and the default:* the graph still runs, but a road may have lost all its lanes.
+   - *An error only if stored data would be lost:* a number of the wrong type would pass, a list would not. The rule is harder to explain.
    - **Recommendation: an error.** It names the node and the parameter, and the stored value stays in the file until someone edits it.
 5. **From when on do we promise to read old texts?**
    - *From now on:* every change of an op needs a conversion, while the ops are still guesses.
    - *After plan 5:* until then a text is made again from its document.
    - **Recommendation: after plan 5,** when a real generator has run. Texts that are kept without their document before that may become unreadable.
+
+**Two things that need no answer unless you disagree:**
+- **Rows of a collection keep the order in which they were made.** The generators document (draft) says key order. That would give another order
+  outside a group than inside, because ids change at its border. [collections.md](2026-12-23-evaluator-core/collections.md) has the reasons.
+- **Memory limits:** 512 MB for each cache and 2 GB for each run by default, both set by the host. Each worker thread has its own cache.
 
 ## For forge-planner
 
