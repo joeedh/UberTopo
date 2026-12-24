@@ -42,6 +42,17 @@ proc::ObjectPtr list_of(const cd::PropValue &v, const proc::OpTable &table, cons
 
 } // namespace
 
+/* The index of an item, or -1. */
+static int64_t item_index(const proc::TypeDef &type, const string &name)
+{
+  for (size_t i = 0; i < type.items.size(); i++) {
+    if (type.items[i] == name) {
+      return int64_t(i);
+    }
+  }
+  return -1;
+}
+
 proc::Value value_of(const cd::PropValue &v, const proc::OpTable &table, proc::TypeId id)
 {
   proc::Value out;
@@ -60,7 +71,8 @@ proc::Value value_of(const cd::PropValue &v, const proc::OpTable &table, proc::T
     out.s = v.asString();
     break;
   case proc::TypeKind::Enum:
-    out.i = v.asEnum(); /* the items' values are their indices (kind.cc) */
+    /* a socket's value is the item's name; a parameter's its number, which is the index (kind.cc) */
+    out.i = v.type() == cd::PropValue::Type::String ? item_index(*table.type(id), v.asString()) : v.asEnum();
     break;
   case proc::TypeKind::List:
     out.object = list_of(v, table, *table.type(id));
@@ -100,7 +112,7 @@ bool read_param(const cd::GraphNode &node, const string &name, const proc::OpTab
   why = string("parameter ") + name;
   if (table.type(type)->kind == proc::TypeKind::List) {
     why = why + ": the stored list doesn't fit the type " + table.type(type)->name +
-          "; editing it here replaces the stored value (";
+          "; only setting the whole list again can change it (";
   }
   else {
     why = why + ": the stored value doesn't fit its definition (";
@@ -129,11 +141,32 @@ bool is_script(const cd::GraphTopology::Node &n)
   return view(n.node->typeName()) == kProcScript;
 }
 
+/* Whether the node is the one that gives the interface's outputs their values. */
+bool is_output(const cd::GraphTopology &topo, const cd::GraphTopology::Node &n)
+{
+  return topo.outputNode >= 0 && &topo.nodes[topo.outputNode] == &n;
+}
+
 /* The node's op, or -1. */
 int op_of(const cd::GraphTopology::Node &n, const proc::OpTable &table)
 {
   const std::string_view name = view(n.node->typeName()), prefix = kProcPrefix;
   return n.role == cd::NodeRole::Kernel && name.starts_with(prefix) ? table.find_op(name.substr(prefix.size())) : -1;
+}
+
+/* An input without a link whose stored literal isn't an item of its enum. coredcc would give the default, and
+ * say that no literal is in use. False if there is nothing wrong. */
+bool bad_key(const cd::GraphDef &g, const cd::GraphTopology &topo, const cd::GraphTopology::Node &n,
+             const cd::GraphTopology::Input &in, string &why)
+{
+  const cd::Status fits = in.fromNode < 0 ? g.checkLiteral(*n.node, view(in.key)) : cd::Status();
+  if (fits.ok()) {
+    return false;
+  }
+  /* sockets of interfaces by their id, as in proc::check() */
+  const string name = in.key[0] == '#' ? string(in.key.c_str() + 1) : in.key;
+  why = string(is_output(topo, n) ? "result " : "input ") + name + ": " + fits.message();
+  return true;
 }
 
 } // namespace
@@ -160,6 +193,15 @@ bool same_literals(const DefinitionFacts &a, const DefinitionFacts &b)
   return same;
 }
 
+bool same_bad_keys(const DefinitionFacts &a, const DefinitionFacts &b)
+{
+  bool same = a.bad_keys.size() == b.bad_keys.size();
+  for (size_t i = 0; same && i < a.bad_keys.size(); i++) {
+    same = a.bad_keys[i].node == b.bad_keys[i].node && a.bad_keys[i].message == b.bad_keys[i].message;
+  }
+  return same;
+}
+
 DefinitionFacts read_facts(const cd::GraphDef &g, const cd::GraphTopology &topo, const proc::OpTable &table)
 {
   DefinitionFacts facts;
@@ -180,7 +222,8 @@ DefinitionFacts read_facts(const cd::GraphDef &g, const cd::GraphTopology &topo,
       continue;
     }
     const proc::OpDef *op = table.op(op_of(n, table));
-    if (!op && n.role != cd::NodeRole::Group) {
+    const bool output = is_output(topo, n);
+    if (!op && !output && n.role != cd::NodeRole::Group) {
       continue;
     }
     for (size_t i = 0; op && i < op->params.size(); i++) {
@@ -191,9 +234,13 @@ DefinitionFacts read_facts(const cd::GraphDef &g, const cd::GraphTopology &topo,
     }
     for (int i = 0; i < n.inCount; i++) {
       const cd::GraphTopology::Input &in = topo.inputs[n.inBegin + i];
-      const bool counts = !op || (size_t(i) < op->inputs.size() && op->inputs[i].optional);
+      const bool counts = op ? size_t(i) < op->inputs.size() && op->inputs[i].optional : !output;
       if (counts && in.fromNode < 0) {
         facts.literals.append(g.usesLiteral(*n.node, view(in.key)));
+      }
+      string why;
+      if (bad_key(g, topo, n, in, why)) {
+        facts.bad_keys.append(Note{n.id.value, std::move(why)});
       }
     }
   }
@@ -263,6 +310,7 @@ private:
   bool check_links();
   bool read_interface(cd::SocketSide side, Vector<proc::InterfaceSocket, 1> &out);
   Source source_of(const cd::GraphTopology::Input &in) const;
+  void check_key(const cd::GraphTopology::Node &n, const cd::GraphTopology::Input &in);
   void read_group(const cd::GraphTopology::Node &n, proc::Node &out);
   void read_op(const cd::GraphTopology::Node &n, proc::Node &out);
 
@@ -402,6 +450,14 @@ Source Reader::source_of(const cd::GraphTopology::Input &in) const
   }
 }
 
+void Reader::check_key(const cd::GraphTopology::Node &n, const cd::GraphTopology::Input &in)
+{
+  string why;
+  if (bad_key(g_, topo_, n, in, why)) {
+    fail(Code::Key, n.id.value, std::move(why));
+  }
+}
+
 void Reader::read_group(const cd::GraphTopology::Node &n, proc::Node &out)
 {
   const cd::GraphDef &inner = *g_.groupTarget(*n.node);
@@ -412,6 +468,7 @@ void Reader::read_group(const cd::GraphTopology::Node &n, proc::Node &out)
       out.inputs.append(proc::Input{key, source_of(in)});
       continue;
     }
+    check_key(n, in);
     const bool literal = g_.usesLiteral(*n.node, view(in.key));
     out.inputs.append(proc::Input{key, literal ? Source::value() : Source::none()});
     if (!literal) {
@@ -435,6 +492,7 @@ void Reader::read_op(const cd::GraphTopology::Node &n, proc::Node &out)
       out.inputs.append(proc::Input{i, source_of(in)});
       continue;
     }
+    check_key(n, in);
     const bool given =
         op.inputs[i].optional ? g_.usesLiteral(*n.node, view(in.key)) : table_.has_literal(op.inputs[i].type);
     out.inputs.append(proc::Input{i, given ? Source::value() : Source::none()});
@@ -479,7 +537,9 @@ bool Reader::run(const litestl::util::function<int(const cd::GraphDef &)> &index
   for (size_t i = 0; i < def.outs.size(); i++) {
     Source source = table_.has_literal(def.outs[i].type) ? Source::value() : Source::none();
     if (topo_.outputNode >= 0) {
-      const cd::GraphTopology::Input &in = topo_.inputs[topo_.nodes[topo_.outputNode].inBegin + int(i)];
+      const cd::GraphTopology::Node &n = topo_.nodes[topo_.outputNode];
+      const cd::GraphTopology::Input &in = topo_.inputs[n.inBegin + int(i)];
+      check_key(n, in);
       if (in.fromNode >= 0) {
         source = source_of(in);
       }

@@ -124,7 +124,7 @@ void test_orders_and_files()
   FacadeDoc d;
   cd::Result<litestl::util::Vector<uint8_t>> file = cd::saveLibrary(d.lib);
   UT_CHECK(ok(file.status()));
-  Doc e(test::make_facade_table(), dcc::ProcSnapshots(), FacadeDoc::register_types);
+  Doc e(test::make_facade_table());
   UT_CHECK(ok(cd::loadLibrary(e.ctx, std::span<const uint8_t>(file->data(), file->size())).status()));
   const Text t = e.good(e.named("root").h);
   UT_CHECK(same(t.graph, files.graph) && same(t.run, files.values));

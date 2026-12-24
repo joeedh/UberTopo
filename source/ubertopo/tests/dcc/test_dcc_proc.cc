@@ -425,7 +425,8 @@ void test_registration()
   UT_CHECK(ok(dcc::register_proc_graphs(d.rt, d.table)) && types.size() == count);
   UT_CHECK(dcc::register_proc_graphs(d.rt, number_table(3)).code() == cd::StatusCode::AlreadyExists);
 
-  /* A type without literals needs a C++ type in coredcc before its ops can be registered. */
+  /* Types without literals get their socket types from the table. A host's C++ type of the name is the same
+   * type, whether it comes before or after. */
   proc::OpTable table = number_table();
   proc::string why;
   proc::TypeDef def;
@@ -437,10 +438,11 @@ void test_registration()
   const proc::OpDef make = make_op("body.make", 1, {input("size", proc::kFloat)}, {{"body", body}, {"top", face}});
   const proc::OpDef cap = make_op("body.cap", 1, {input("body", body), input("face", face, true)}, {{"body", body}});
   UT_CHECK(table.add_op(make, why) >= 0 && table.add_op(cap, why) >= 0);
-  UT_CHECK(dcc::register_proc_graphs(d.rt, table).code() == cd::StatusCode::FailedPrecondition);
-  UT_CHECK(types.size() == count);
-  UT_CHECK(ok(d.rt.ext<cd::SocketTypeRegistry>().addPayloadType<Body>().status()));
-  UT_CHECK(ok(d.rt.ext<cd::SocketTypeRegistry>().addPayloadType<Face>().status()));
+  cd::SocketTypeRegistry &sockets = d.rt.ext<cd::SocketTypeRegistry>();
+  UT_CHECK(!sockets.find("proc.body") && !sockets.find("proc.ref.face") && sockets.find("proc.pair"));
+  UT_CHECK(ok(sockets.addPayloadType<Body>().status()));
+  UT_CHECK(ok(dcc::register_proc_graphs(d.rt, table)) && types.size() == count + 2);
+  UT_CHECK(sockets.find("proc.ref.face") && ok(sockets.addPayloadType<Face>().status()));
   UT_CHECK(ok(dcc::register_proc_graphs(d.rt, table)) && types.size() == count + 2);
   d.table = table;
   const Graph g = d.make("bodies");
@@ -450,12 +452,8 @@ void test_registration()
   UT_CHECK(ok(g.def->link({cd::NodeId{1}, "body"}, {cd::NodeId{2}, "body"}).status()));
   UT_CHECK(d.good(g.h).graph.find("    body = 1 body\n    face = none\n") != std::string::npos);
 
-  /* What coredcc's sockets can't say: an enum that is an input. */
-  const proc::TypeId mode = table.find_type("mode");
-  UT_CHECK(table.add_op(make_op("num.pick", 1, {input("mode", mode)}, {{"x", proc::kFloat}}), why) >= 0);
-  const cd::Status refused = dcc::register_proc_graphs(d.rt, table);
-  UT_CHECK(refused.code() == cd::StatusCode::Unsupported && types.size() == count + 2);
-  printf("registration: %s\n", refused.message());
+  /* A type that only parameters use has no socket type. test_dcc_proc_enums.cc has enums as sockets. */
+  UT_CHECK(!sockets.find("proc.mode"));
 
   /* A snapshot parameter needs a kind of snapshot. An op can't be named as a script's node is. */
   proc::OpTable other;

@@ -147,7 +147,8 @@ void ProcBridge::refresh(int d, const cd::GraphDef &graph, const detail::ProcSoc
     const detail::DefinitionFacts now = detail::read_facts(graph, *topology, table_);
     stale = (counts_as(ProcReason::StructuralParam) && !same_params(old, now)) ||
             (counts_as(ProcReason::ScriptText) && !(old.script == now.script)) ||
-            (counts_as(ProcReason::LiteralInUse) && !same_literals(old, now));
+            (counts_as(ProcReason::LiteralInUse) && !same_literals(old, now)) ||
+            (counts_as(ProcReason::BadKey) && !same_bad_keys(old, now));
   }
   kept_[d].content = graph.contentVersion();
   if (!stale) {
@@ -216,11 +217,23 @@ bool ProcBridge::walk(cd::BlockHandle root)
   if (accepts_stale_) {
     find_accepts_none();
   }
-  close_open_inputs(sockets);
-  return true;
+  return close_open_inputs(sockets);
 }
 
 /* ---- inputs of group nodes that nothing gives a value ---- */
+
+/* An interface's default that isn't used may be a key that its enum doesn't have. One that is used may not.
+ * coredcc has no default there then. */
+bool ProcBridge::check_default(int d, int64_t input)
+{
+  const cd::GraphDef &graph = *kept_[d].graph;
+  const cd::Status fits = graph.checkInterfaceDefault(input);
+  if (fits.ok()) {
+    return true;
+  }
+  const string &name = graph.interfaceSocket(input)->name;
+  return fail(Code::Key, d, input, string("the default of input ") + name + ": " + fits.message());
+}
 
 /* An interface input accepts `none` until something it feeds doesn't, so this repeats until nothing
  * changes, which also ends for a graph that check() will refuse as recursive. */
@@ -278,7 +291,7 @@ void ProcBridge::find_accepts_none()
   accepts_stale_ = false;
 }
 
-void ProcBridge::close_open_inputs(const detail::ProcSockets &sockets)
+bool ProcBridge::close_open_inputs(const detail::ProcSockets &sockets)
 {
   for (int d : reached_) {
     for (Open &o : kept_[d].opens) {
@@ -298,6 +311,9 @@ void ProcBridge::close_open_inputs(const detail::ProcSockets &sockets)
       const bool literal = table_.has_literal(ins[i].type);
       const bool has_default =
           literal && cd::usableInterfaceDefault(inner, index, *sockets.socket_of(ins[i].type), unused);
+      if (!has_default && !check_default(node.group, o.input)) {
+        return false;
+      }
       const bool value = has_default || (literal && !kept_[node.group].accepts_none[i]);
       for (proc::Input &in : node.inputs) {
         if (in.key == o.input && (in.source.kind == Source::Kind::Value) != value) {
@@ -312,6 +328,7 @@ void ProcBridge::close_open_inputs(const detail::ProcSockets &sockets)
       o.had_default = has_default;
     }
   }
+  return true;
 }
 
 /* ---- the program ---- */
@@ -415,7 +432,7 @@ bool ProcBridge::collect(int d, const detail::ProcSockets &sockets)
 }
 
 /* What the root's inputs are when nobody says a value: the interface's defaults. */
-void ProcBridge::collect_inputs(const detail::ProcSockets &sockets)
+bool ProcBridge::collect_inputs(const detail::ProcSockets &sockets)
 {
   const cd::GraphDef &root = *kept_[out_.program.root].graph;
   const proc::Definition &def = out_.program.defs[out_.program.root];
@@ -430,9 +447,13 @@ void ProcBridge::collect_inputs(const detail::ProcSockets &sockets)
     cd::GraphValue v = socket.defaultValue;
     const int index = input_index(root, in.id);
     const bool given = index >= 0 && cd::usableInterfaceDefault(root, index, socket, v) != nullptr;
+    if (!given && !check_default(out_.program.root, in.id)) {
+      return false;
+    }
     out_.values.inputs.append(!given && out_.layout.root_accepts_none[i] ? proc::Value() :
                                                                            detail::value_of(v.toProp(), table_, in.type));
   }
+  return true;
 }
 
 bool ProcBridge::collect_values(const detail::ProcSockets &sockets)
@@ -633,8 +654,7 @@ bool ProcBridge::translate(cd::BlockHandle root)
   if (!collect_values(sockets)) {
     return false;
   }
-  collect_inputs(sockets);
-  if (!take_snapshots()) {
+  if (!collect_inputs(sockets) || !take_snapshots()) {
     return false;
   }
   for (int i = int(kept_snapshots_.size()) - 1; i >= 0; i--) {

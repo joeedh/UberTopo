@@ -12,14 +12,13 @@
 #include "ubertopo/proc/op_table.h"
 
 #include "coredcc/base/runtime.h"
-#include "coredcc/graph/payload.h"
 
 namespace ubertopo::dcc {
 
 /** The kind of a procedural graph's GraphDef. */
 inline constexpr const char *kProcKind = "ubertopo.procedural";
 
-/** Before the name of an op or of a type without literals, where coredcc wants a name: node type
+/** Before the name of an op, or of a type that coredcc doesn't have itself, where coredcc wants a name: node type
  * `proc.num.add`, socket type `proc.body`. */
 inline constexpr const char *kProcPrefix = "proc.";
 
@@ -29,37 +28,32 @@ inline constexpr const char *kProcScript = "proc.script";
 inline constexpr const char *kProcScriptText = "text";
 inline constexpr uint32_t kProcScriptVersion = 1;
 
-/** What the link between a feedback read and its write carries: nothing. Only its socket type is
- * used, which keeps the `pair` sockets from linking to anything else. */
-struct FeedbackPair {
-};
-
-/** The coredcc socket type of a type in the table; empty for one that no socket can have (an enum,
- * a snapshot, a grid). A list type has one, `proc.` and its name, as links carry lists. */
+/** The coredcc socket type of a type in the table: coredcc's own for a number, a string and the like, and
+ * `proc.` and its name for an enum, an opaque type, a `Ref`, a list (links carry lists) and `pair`. Empty
+ * for a snapshot and a grid, which no socket can have. */
 proc::string proc_socket_name(const proc::TypeDef &type);
 
 /**
- * Registers the kind, a node type for every op in @p table, and that of scripts. Adds no node type if
- * it fails.
+ * Registers the kind, the socket types that the ops of @p table use, a node type for every op, and that of
+ * scripts. The checks come first: what can be known to fail before registering leaves nothing registered.
  *
- * - An opaque, `Ref` or list type of the table needs its socket type first: coredcc makes payload socket
- *   types from C++ types only. add_proc_payloads() (payload.h) makes them from a list of names; a caller
- *   with a C++ type of its own calls `addPayloadType<T>()` with `PayloadTraits<T>` naming `proc.` +
- *   the type's name. FailedPrecondition otherwise, with the name.
+ * - An opaque, `Ref` or list type, and `pair`, become payload types by name. A host that makes values of such
+ *   a type may register its C++ type under the same name, before or after.
+ * - An enum type becomes an enum socket type with its items in their order, whose numbers are their indices, and
+ *   the first item as default. An input has the op's own default. The document stores the item's name.
+ * - A type that only parameters use needs no socket type and gets none. An enum parameter is an Enum in
+ *   coredcc, whose numbers are the items' indices.
  * - A list parameter becomes a list of structs, with the type's fields and their defaults. So an author
  *   edits it with `core.list.insert`, `remove` and `move`, and sets a field by its path.
  * - A snapshot or grid parameter becomes a pointer to a block, of the type that its kind in @p snapshots
  *   names. The node keeps that block alive.
- * - Unsupported for an op with an enum input or output, since coredcc has no enum sockets, and for
- *   one with a snapshot or grid parameter whose type has no kind, or a kind that can't make it.
- * - Calling it again with the same ops, or with more, is fine. AlreadyExists for an op that is
- *   registered with another version, and for one that is named `script`.
+ * - Unsupported for an op with a snapshot or grid parameter whose type has no kind, or a kind that can't
+ *   make it.
+ * - Calling it again with the same ops, or with more, is fine, and two tables may have types in common.
+ *   AlreadyExists for an op that is registered with another version, for one that is named `script`, and for a
+ *   socket type of the name that has other items or is of another sort. It can't be replaced in one Runtime.
  */
 coredcc::Status register_proc_graphs(coredcc::Runtime &rt, const proc::OpTable &table,
                                      const ProcSnapshots &snapshots = ProcSnapshots());
 
 } // namespace ubertopo::dcc
-
-template <> struct coredcc::PayloadTraits<ubertopo::dcc::FeedbackPair> {
-  static constexpr const char *name = "proc.pair";
-};

@@ -1,15 +1,13 @@
 #pragma once
 
 /* Generators G2 and G3 (docs/design/procedural-generators/nodes.md, section 4) made node by node, as an author
- * would, with the ops of tests/support/proc/generator_table.h. Also what coredcc needs for them: payload
- * types, and a block type with height samples. */
+ * would, with the ops of tests/support/proc/generator_table.h. Also what coredcc needs for them: a
+ * block type with height samples. */
 
 #include "proc_author.h"
 #include "proc_spike_dcc.h"
 
 #include "../support/proc/generator_table.h"
-
-#include "ubertopo/dcc/proc/payload.h"
 
 #include "coredcc/lib/block_io.h"
 
@@ -151,10 +149,6 @@ inline cd::Status register_height_grid(cd::Runtime &rt)
 
 inline cd::Status register_generators(cd::Runtime &rt)
 {
-  /* those of proc/, kOpaque and kLists */
-  CDCC_TRY((dcc::add_proc_payloads<"coll", "column", "frame", "proto", "connector", "choice", "column_name">(rt)));
-  CDCC_TRY((dcc::add_proc_payloads<"profile", "curve", "body", "terrain", "section", "corridor", "lanes">(rt)));
-  CDCC_TRY((dcc::add_proc_payloads<"corner", "rule", "segment", "grade", "width">(rt)));
   CDCC_TRY(dcc::register_complex_type<double>(rt));
   return register_height_grid(rt);
 }
