@@ -23,7 +23,8 @@
 No stage needed a change of the rule of levels, of the graph text's grammar, of an owner decision, or in coredcc or litestl. The files `fence.*` and `facade.*` are unchanged.
 
 **What differs from the plan:**
-- **Slower with 100,000 rows:** a whole run takes 362 to 867 ms for `place.connectors` and 480 to 520 ms for `place.mate`, where the plan expected up to 250 ms. Most of it is spent outside the op.
+- **Slower with 100,000 rows:** a whole run takes 225 to 563 ms for `place.connectors` and 298 to 308 ms for `place.mate`, where the plan expected up to 250 ms. More than half of it is spent outside the op.
+  These times are [with the faster sorting of ids](#times-with-the-faster-sorting-of-ids).
 - **More memory for instances that leave groups:** up to 45 MB for 100,000 rows that left three groups, not 30 MB.
 - **The ops are added by three functions of their own,** and `place.*` is in three files instead of one.
 - **G2 makes its stations in the root,** and not in the group for the line, so that heights of the ground can fit them.
@@ -35,15 +36,17 @@ No stage needed a change of the rule of levels, of the graph text's grammar, of 
 - G2 isn't run in a test, because most of its other ops don't exist yet.
 - What the plan's later owners have to know is in the [tasklist](procedural-tasklist.md#from-plan-4).
 
-**What CI has tested** (looked at once, 2026-12-24, 20:31 UTC):
+**What CI has tested** (2026-12-24, 20:44 UTC):
 
 | Commit | What it has | Result |
 |---|---|---|
 | `e40e7f2` | Stages 1 to 4 | The full tier passed in all 11 jobs: gcc, clang, clang-cl and MSVC, the three sanitizers, and coredcc's bridge among them |
-| `ff12102` | Stage 5 | The push tier passed in all 11 jobs. The full tier was still running |
-| `bd3db58` | Stage 6, the proof | Not finished in either tier. So the proof had been run only on the machine it was written on |
+| `ff12102` | Stage 5 | The push tier passed in all 11 jobs. The full tier had passed in 10 of 11 jobs, and the last one was still running |
+| `bd3db58` | Stage 6, the proof | The push tier passed. The full tier hadn't started |
 
-- **The times were measured without** the faster sorting of ids that is on `master` since 2026-12-24 ([UberTopo#12](https://github.com/joeedh/UberTopo/pull/12)). This branch starts before it.
+- **These are the commits as they were before the branch was rebased** onto `master` at `cfd72e4`. There were no conflicts. The commits have other hashes now.
+- **Tested again after the rebase, on one machine:** all 27 `test_proc_*` and 12 `test_dcc_proc_*` that aren't labelled `long`, and both checks. They passed.
+- **The times in the sections below** were measured before the rebase, without the faster sorting of ids ([UberTopo#12](https://github.com/joeedh/UberTopo/pull/12)). The new ones are [at the end of stage 6](#times-with-the-faster-sorting-of-ids).
 
 ## Stage 1: frames
 
@@ -188,7 +191,31 @@ No stage needed a change of the rule of levels, of the graph text's grammar, of 
   So 100,000 arms that left three groups take 45 MB, and not the 30 MB of claim 20.
 - **Taller poles take nearly as long as a first run.** The poles' prototypes are a column of their table, so every op that gets this table runs again, also those that read another column. The stations and the picks don't run again.
 - **Passing the prototypes in** saves bodies, but no time with 1,000 poles, because a box is quick to make. With 4 poles it takes 2.1 instead of 3.0 ms.
-- **Not measured:** which part of a run sorts ids. The plan guessed that it is most of it.
+- **Which part of a run sorts ids** wasn't measured directly, but the next table shows what faster sorting saves.
+
+### Times with the faster sorting of ids
+
+[UberTopo#12](https://github.com/joeedh/UberTopo/pull/12) sorts the ids of a value once, and faster. The branch was rebased onto it, and the times were measured again on the same machine, one series each.
+
+| 100,000 rows, the whole run | Before | After |
+|---|---|---|
+| `place.at` | 242 ms | 145 ms |
+| `place.connectors`, one name | 362 ms | 225 ms |
+| `place.connectors`, all three | 867 ms | 563 ms |
+| `place.move` | 225 ms | 108 to 113 ms |
+| `place.mate` | 480 to 520 ms | 298 to 308 ms |
+| `place.turn` | 220 to 260 ms | 111 to 135 ms |
+| `place.offset` | 250 ms | 127 to 130 ms |
+
+| The proof graph, 1,000 poles in each line | Before | After |
+|---|---|---|
+| First run | 688 to 716 ms | 592 ms |
+| First run, without the body | 200 to 215 ms | 138 ms |
+| One pole type taller | 657 to 710 ms | 571 ms |
+| One pole type taller, without the body | 197 to 219 ms | 133 ms |
+| Nothing changed | 0.10 to 0.17 ms | 0.17 ms |
+
+The times inside the ops are nearly the same as before.
 
 ## Open
 
