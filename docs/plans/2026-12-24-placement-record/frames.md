@@ -120,3 +120,15 @@ A script with these formulas [run]:
 **The first check ran the formulas in C++,** with clang-cl and cl, each with and without `/arch:AVX2`, with `/fp:precise` and, for clang, without contraction. All four programs gave the same bits. gcc and clang on Linux weren't tried.
 - With contraction switched on the bits differ, so the flag in `CMakeLists.txt` is needed.
 - **`frame.split` and `frame.make` aren't inverse to the bit:** of 10,000 random turns that were split and made again, all had other bits. The turn is the same within rounding. A graph that does this runs the ops after it once more.
+
+## Compared with other programs
+
+A [survey](../../research/instance-transform-models.md) of Maya, 3ds Max, Houdini, Fusion 360, SolidWorks, Onshape and USD (2026-12-24, from their documentation) asked what each stores for an instance. What follows for the record is my inference.
+
+| Topic | What the survey found | Here |
+|---|---|---|
+| Pivots | The procedural instancers of Maya and 3ds Max don't use the full transform stack of their scene objects. Only Houdini has a pivot for each instance | None. The prototype's origin and its connectors do that job, and `place.turn` turns about any other point |
+| Size (plan 8, PD-019) | Houdini and USD apply the size first, then the rotation, then the position | The same order fits: size, mirror, `frame`. The connectors' positions scale along, their directions don't |
+| A size for each direction | Common in the animation programs. With a turned part on a scaled one it gives shear, which a frame can't hold | Plan 8 decides. One factor for all directions avoids the problem |
+| Mirroring | USD has negative sizes and no flag | An export to USD has to turn the flag into a negative size, or use a mirrored prototype |
+| Length of the quaternion | USD expects length 1 | An export scales it |
