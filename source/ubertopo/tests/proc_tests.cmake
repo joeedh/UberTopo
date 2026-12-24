@@ -23,6 +23,10 @@ ut_test(test_proc_placements.cc ubertopo_proc)
 ut_test(test_proc_mate.cc ubertopo_proc)
 ut_test(test_proc_turn.cc ubertopo_proc)
 ut_test(test_proc_assembly.cc ubertopo_proc)
+# proc/nodes: the ops that plan 2026-12-24-simple-building adds
+ut_test(test_proc_column_choice.cc ubertopo_proc)
+ut_test(test_proc_layout.cc ubertopo_proc)
+target_compile_definitions(test_proc_layout PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the proof graph of plan 2026-12-23-evaluator-core, without coredcc
 ut_test(test_proc_facade.cc ubertopo_proc)
 target_compile_definitions(test_proc_facade PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

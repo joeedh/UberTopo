@@ -100,6 +100,18 @@ void fail_no_column(OpCall &call, int input, std::string_view name)
   call.fail(std::move(message), input);
 }
 
+static void fail_column_type(OpCall &call, int input, std::string_view name, const Cells &cells, std::string_view wanted)
+{
+  string message = op_says(call);
+  append(message, "the column ");
+  append_excerpt(message, name);
+  append(message, " has values of the type ");
+  append(message, cell_type_name(cells.type()));
+  append(message, ", not ");
+  append(message, wanted);
+  call.fail(std::move(message), input);
+}
+
 const Cells *typed_column(OpCall &call, int input, std::string_view name, CellType type)
 {
   const Cells *cells = call.object<Collection>(input).find(name);
@@ -110,14 +122,21 @@ const Cells *typed_column(OpCall &call, int input, std::string_view name, CellTy
   if (cells->type() == type) {
     return cells;
   }
-  string message = op_says(call);
-  append(message, "the column ");
-  append_excerpt(message, name);
-  append(message, " has values of the type ");
-  append(message, cell_type_name(cells->type()));
-  append(message, ", not ");
-  append(message, cell_type_name(type));
-  call.fail(std::move(message), input);
+  fail_column_type(call, input, name, *cells, cell_type_name(type));
+  return nullptr;
+}
+
+const Cells *number_column(OpCall &call, int input, std::string_view name)
+{
+  const Cells *cells = call.object<Collection>(input).find(name);
+  if (!cells) {
+    fail_no_column(call, input, name);
+    return nullptr;
+  }
+  if (cells->type() == CellType::Int || cells->type() == CellType::Float) {
+    return cells;
+  }
+  fail_column_type(call, input, name, *cells, "int or float");
   return nullptr;
 }
 
