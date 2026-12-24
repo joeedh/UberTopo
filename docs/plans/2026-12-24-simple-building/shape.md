@@ -18,15 +18,17 @@ A value of the type `shape` has:
 | Column | Type | Meaning |
 |---|---|---|
 | `class` | text | `wall`, `floor`, `roof`, `parapet`, `gable`, `pane`, `reveal`, or a name that the graph gives |
-| `material` | text | A name such as `brick`. The host finds the material for it |
-| `thickness` | float | In metres. Missing means not stated |
-| `side` | ref | What the face was made from: a corner of the outline |
+| `material` | text | A name such as `brick`. The host finds the material for it. Empty means not stated |
+| `thickness` | float | In metres. 0 means not stated |
+| `corner` | text | The key of the outline's corner where the wall starts. Empty for floors and roofs. A graph finds a wall by it |
 | `storey` | ref | The row of the storey |
+| `number` | int | The storey's number, from the table of storeys |
 | `front`, `back` | ref | The space on each side. Null is the outside |
 | `fills` | bool | The face fills a hole of another face, as a pane does |
 
 - **A graph can add columns of its own.** `body.finish` drops them, and says in its documentation which it keeps.
-- **Empty shapes are allowed,** for `switch.shape`.
+- **A row that an op adds** gets the empty text, 0, false or no ref in every column that the op doesn't set, because a column can't have gaps.
+- **Empty shapes are allowed,** for `switch.shape`. `shape.empty` makes one.
 - **Limits:** a coordinate has at most 26 bits, so a shape reaches ±8,192 m.
 
 ### Checks when an op makes a shape
@@ -66,6 +68,6 @@ A value of the type `shape` has:
 A value of the type `body` has the frozen complex, on the grid, and the two lists of names. Nobody changes it.
 
 - **Its ids** are those of the points, edges, faces and regions. Inside a prototype they are sealed (plan 4).
-- **Renaming** a body that leaves a group outside a prototype builds the complex again, because its rows are sorted by id: about 5 ms for 786 faces. G1 doesn't need it, since its group gives a prototype.
+- **Renaming** a body that leaves a group outside a prototype builds the complex again, because its rows are sorted by id: about 5 ms for 786 faces, and the ids besides. G1 doesn't need it, since its group gives a prototype.
 - **Its hash** is made from the complex's content hash and the names.
 - **Its saved form** is that of `topo/io.h`, and the names.
