@@ -1,30 +1,40 @@
 # Plan 5: the ops
 
 Part of [the plan](../2026-12-24-simple-building.md). All are `Exact`. The names of in- and outputs are what a graph text has.
+The small ops, the outlines and `layout.grid` are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)). The other ops aren't built.
 
 ## Small ops on tables
 
 | Op | Inputs → outputs | What it does |
 |---|---|---|
-| `logic` | a, b (optional): columns of flags; kind: and, or, not → column | Rows are matched by id |
-| `select` | choice: column of flags; no, yes: columns, or a number or text for all rows → column | Chooses row by row |
-| `column.text` | rows: coll, text → column | The same text in every row |
+| `logic` | `a`, `b` (optional): columns of flags; the parameter `kind`: `and`, `or`, `not` → `flags` | Rows are matched by id. `b` is needed for `and` and `or`, and refused for `not` |
+| `select` | `choice`: column of flags; `no`, `no_number`, `no_text`, `yes`, `yes_number`, `yes_text` → `values` | Chooses row by row |
+| `column.text` | `rows`: coll, `text` → `values` | The same text in every row |
+
+- **`select` needs exactly one of the three inputs for each side:** a column, a number for all rows, or a text for all rows. A socket has one type, so one input can't take all three.
+  - Whole numbers on one side and numbers with fractions on the other give numbers with fractions. Any other two types have to be equal.
 
 ## Outlines
 
 | Op | Inputs → outputs |
 |---|---|
-| `profile.make` | `corners`: list of (key, x, y, ring) → `profile` |
-| `profile.rect` | width, depth → `profile`, with the corner keys `a` to `d` |
+| `profile.make` | the parameter `corners`: list of (key, x, y, ring), type `corner`; `before` (optional): further corners, put in front → `profile` |
+| `profile.rect` | `width`, `depth` → `profile`, with the corner keys `a` to `d` |
 | `frame.fit` | `profile` → `profile`, `frame` |
 
 - **A profile** is one outer ring and its holes, in metres as `double`s. It isn't rounded before `extrude`. `ring` is 0 for the outer ring.
-- **`profile.make` turns** the outer ring counter-clockwise and the holes clockwise. It refuses fewer than three corners, crossings, a hole outside, sides shorter than 1 cm, and a corner
+  Holes have any higher numbers. They are ordered by them and then numbered from 1.
+  - At most 4,096 corners, and coordinates of at most 2²⁶ m.
+- **`profile.make` turns** the outer ring counter-clockwise and the holes clockwise. It refuses fewer than three corners, an empty key, crossings, a hole outside or in another hole, sides shorter than 1 cm, and a corner
   closer than 1 cm to a side that it isn't an end of. So rounding can't make the outline touch itself.
+  - A ring that is turned keeps its first corner.
+  - A length may fall short of 1 cm by a tenth of a step, because of the rounding of `double`s.
 - **Each corner has a draw key,** made from its key in the list.
 - **`frame.fit`** puts the origin at the start of the longest side and x along it. Sides whose lengths differ by less than a tenth of a step count as equally long, and of those the one with
-  the smallest corner key counts. Without that, noise turned a rectangle by half a turn in 22 of 10,000 cases [run].
+  the smallest corner key at its start counts. Without that, noise turned a rectangle by half a turn in 22 of 10,000 cases [run]. The sides of holes don't count.
   - Coordinates that differ by less than a tenth of a step get one value. Otherwise the two ends of a straight wall could be rounded to different steps, and the wall would be slanted.
+    No coordinate moves by a tenth of a step or more.
+  - It doesn't round to the grid, and it keeps the ids and draw keys of the corners.
   - The frame carries the position in the world, so large world coordinates never reach the grid.
 
 ## `extrude`
@@ -47,8 +57,10 @@ Part of [the plan](../2026-12-24-simple-building.md). All are `Exact`. The names
 ## `layout.grid`
 
 - **Inputs:** `walls`: coll with `length` and `height`; `spacing`, `margin`, `width`, `height`, `sill`.
-- **Output:** a coll of openings with `wall` (ref), `number`, `x`, `y`, `width`, `height`.
-- As many bays as fit between the margins at the given spacing, spread evenly. A wall that is too short or too low gets none.
+- **Output:** `openings`, a coll with `wall` (ref), `number` (the bay, from 0), `x` (the middle), `y` (the sill), `width`, `height`.
+- As many bays as fit between the margins at the given spacing, spread evenly. A wall that is too short gets none, and also one that is lower than sill and height together.
+- **An opening's id** comes from its wall's id and the bay, and its draw key from its wall's draw key and the bay.
+- **Refuses** sizes that aren't above 0 (margin and sill may be 0), openings wider than the spacing, and walls without the columns. It doesn't check the 2 cm of `face.openings`.
 
 ## `face.openings`
 
