@@ -181,6 +181,9 @@ inline dcc::ProcSnapshots path_snapshots()
 
 enum class PathEdit { Move, Extend, Shorten, Branch, Close, Loose, Unlink, Count };
 
+/* The high word of the ids of a path that make_path() makes. */
+constexpr uint64_t kPathIds = 0xfce;
+
 /* One transaction on the block. `n` chooses vertices and positions. */
 struct EditPath : dcc::EditCommand<double, EditPath> {
   static constexpr const char *kLabel = "ut.path";
@@ -263,6 +266,37 @@ struct EditPath : dcc::EditCommand<double, EditPath> {
   }
 };
 
+/* Moves vertex `vertex_id(vertex)` of a path. */
+struct MovePathPoint : dcc::EditCommand<double, MovePathPoint> {
+  static constexpr const char *kLabel = "ut.path.move";
+
+  cd::Result<cd::BlockHandle> target(cd::Context &ctx) const
+  {
+    return block_input(ctx);
+  }
+  cd::Status edit(dcc::EditSession<double> &s, cd::Context &ctx)
+  {
+    const auto number = [&](const char *name) { return ctx.inputs()->get(name)->asFloat(); };
+    const Point p(number("x"), number("y"), number("z"));
+    const PersistentId id{uint64_t(ctx.inputs()->get("vertex")->asInt()), kPathIds};
+    return s.txn("move", [&](topo::Editor<double> &ed) {
+      topo::EditCode code = topo::EditCode::BadArgument;
+      ed.complex().verts.for_each_live([&](uint32_t v) {
+        if (ed.complex().vert_id(topo::VertRef(v)) == id) {
+          code = ed.set_position(topo::VertRef(v), p);
+        }
+      });
+      return code;
+    });
+  }
+  static cd::lbt::Struct<MovePathPoint> *defineBindings()
+  {
+    auto *st = new cd::lbt::Struct<MovePathPoint>("ut::MovePathPoint", sizeof(MovePathPoint));
+    UBERTOPO_BIND_EDIT_COMMAND(st);
+    return st;
+  }
+};
+
 /* ---- a document for the spike's ops ---- */
 
 inline cd::Status register_spike(cd::Runtime &rt)
@@ -272,6 +306,13 @@ inline cd::Status register_spike(cd::Runtime &rt)
   CDCC_TRY(sockets.addPayloadType<spike::Payload<spike::Body>>().status());
   CDCC_TRY(sockets.addPayloadType<spike::Payload<spike::Points>>().status());
   CDCC_TRY(sockets.addPayloadType<spike::Payload<spike::FaceName>>().status());
+  CDCC_TRY(cd::addNativeCommand<MovePathPoint>(rt, cd::CommandDef("ut.path.move")
+                                                      .input(cd::PropertyDef::pointerProp("block", cd::StructId()))
+                                                      .input(cd::PropertyDef::intProp("vertex"))
+                                                      .input(cd::PropertyDef::floatProp("x"))
+                                                      .input(cd::PropertyDef::floatProp("y"))
+                                                      .input(cd::PropertyDef::floatProp("z")))
+               .status());
   return cd::addNativeCommand<EditPath>(rt, cd::CommandDef("ut.path")
                                                 .input(cd::PropertyDef::pointerProp("block", cd::StructId()))
                                                 .input(cd::PropertyDef::intProp("what"))
@@ -297,7 +338,7 @@ struct Wire {
 /* Vertices 1, 2, … at these points, their ids `vertex_id(i)`, and wires between them. */
 inline PersistentId vertex_id(uint64_t i)
 {
-  return PersistentId{i, 0xfce};
+  return PersistentId{i, kPathIds};
 }
 inline Path make_path(const std::vector<Point> &points, const std::vector<Wire> &wires)
 {
@@ -307,7 +348,7 @@ inline Path make_path(const std::vector<Point> &points, const std::vector<Wire> 
     keys.push_back(b.vertex(vertex_id(i + 1), points[i]));
   }
   for (size_t i = 0; i < wires.size(); i++) {
-    b.wire(PersistentId{100 + i, 0xfce}, keys[wires[i].from - 1], keys[wires[i].to - 1]);
+    b.wire(PersistentId{100 + i, kPathIds}, keys[wires[i].from - 1], keys[wires[i].to - 1]);
   }
   Path k;
   topo::BuildReport report;
@@ -325,6 +366,11 @@ struct SpikeDoc : Doc {
       : Doc(spike_ops_table(std::move(start)), path_snapshots(), register_spike)
   {
   }
+  /* With exactly the ops of @p table, which has the spike's. */
+  struct Table {
+    proc::OpTable table;
+  };
+  explicit SpikeDoc(Table t) : Doc(std::move(t.table), path_snapshots(), register_spike) {}
   cd::BlockId add_path(const char *name, Path k)
   {
     cd::Result<cd::BlockHandle> h = dcc::create_complex_block<double>(lib, name, std::move(k));
@@ -334,6 +380,16 @@ struct SpikeDoc : Doc {
   static cd::PropValue path_pointer(cd::BlockId id)
   {
     return pointer(id, dcc::complex_type_name<double>());
+  }
+  /* A command, as when someone drags the vertex. */
+  bool move_point(cd::BlockId id, int vertex, const Point &to)
+  {
+    return run("ut.path.move", {{"block", path_pointer(id)},
+                                {"vertex", cd::PropValue::ofInt(vertex)},
+                                {"x", number(to[0])},
+                                {"y", number(to[1])},
+                                {"z", number(to[2])}})
+        .ok();
   }
   /* False if the path refuses the edit. */
   bool edit_path(cd::BlockId id, PathEdit what, uint64_t n)
