@@ -1,9 +1,10 @@
 # Procedural plan 3: the evaluator core
 
-- **Status:** draft 3, after two pressure tests, not approved. The owner approved writing the plan, not building it.
+- **Status:** approved by the owner on 2026-12-23 with all five recommendations (PD-013 to PD-017), after two pressure tests. In progress on the branch
+  `procedural/evaluator-core`.
 - **Row 3** of the [tasklist](procedural-tasklist.md). It starts from the [bridge spike](2026-12-23-bridge-spike.md) and its
   [outcome](2026-12-23-bridge-spike-outcome.md), merged as [UberTopo#7](https://github.com/joeedh/UberTopo/pull/7).
-- **Owner decisions it follows:** DEC-025, DEC-027, PD-001 to PD-012. PD-010 (lists), PD-011 (enum inputs) and PD-012 (large
+- **Owner decisions it follows:** DEC-025, DEC-027, PD-001 to PD-017. PD-010 (lists), PD-011 (enum inputs) and PD-012 (large
   samples) are the answers to the spike's questions, in [procedural-decisions.md](../procedural-decisions.md).
 - **Marks:** [read] means read in the code, [run] or [measured] that a program showed it. What nobody has checked is listed in section 8.
 
@@ -206,6 +207,8 @@ also after leaving a group and entering another.
 6. The signatures in `generator_table.h` are guesses, so the ops that G1 to G3 really need may still differ.
 
 ## For the owner
+
+**Answered on 2026-12-23:** every recommendation was accepted, as PD-013 to PD-017 in [procedural-decisions.md](../procedural-decisions.md).
 
 1. **Feedback behind a `switch`: what does it read after its side was off for a while?** DEC-025 says "the previous evaluation's output", but a side that
    isn't chosen has none.

@@ -108,3 +108,32 @@ Enum parameters already work this way in the spike. Points 1 to 5 are needed. Th
 - **Consequence, known to the owner:** running such a graph needs the data as well as the text.
 - **Why:** as text, the samples reach the 8 MB limit at about 350 × 350.
 - **Still to design:** how the data is stored and found, and at what size a set of samples moves out of the text.
+
+## PD-013 to PD-017: The evaluator core's five questions (2026-12-23)
+
+> Yes recommendations are good
+
+The owner approved [plan 3](plans/2026-12-23-evaluator-core.md) with its five recommendations. The alternatives are in the plan, under "For the owner".
+
+### PD-013: Feedback behind a side of a `switch` that isn't chosen is frozen
+- **Decided:** its state stays as it was when the side last ran, and goes on from there when the side is chosen again.
+- **Consequence:** a value that a read gives can be many runs old. This makes DEC-025's "the previous evaluation's output" more precise.
+
+### PD-014: One level of lists for now
+- **Decided:** a list parameter can't hold lists.
+- **Consequence:** this narrows PD-010. A road's lanes stay nodes, and the widths of a lane become a list parameter.
+- A second level can be added later without changing old texts.
+
+### PD-015: Samples leave the text above 4,096
+- **Decided:** a grid of up to 4,096 samples (64 × 64) stands in the text. A larger one is a file in a folder, named by its hash. The count alone decides.
+- This settles what PD-012 left open.
+
+### PD-016: A stored parameter that no longer fits its definition is an error
+- **Decided:** for every parameter, with the node and the parameter in the message. The stored value stays in the file.
+- **Consequence:** a graph that runs today with a default in place of such a value is refused until someone corrects it.
+
+### PD-017: The promise to read old graph texts starts after plan 5
+- **Decided:** until then a text is made again from its document. A text that was kept without its document may become unreadable.
+
+**Shown to the owner with the questions, without an objection:** the rows of a collection keep the order in which they were made, and the default limits are
+512 MB for each worker's cache and 2 GB for each run.
