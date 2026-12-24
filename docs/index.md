@@ -95,14 +95,15 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
   - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
   - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
-- [2026-12-24-placement-record.md](plans/2026-12-24-placement-record.md) — Procedural plan 4, the placement record (**draft 1, not pressure-tested**): instances, prototypes with named connectors, frames; decisions, stages, risks, claims, questions for the owner. The design, in `plans/2026-12-24-placement-record/`:
-  - [record.md](plans/2026-12-24-placement-record/record.md) — The columns of a placement, parents, refs, ids, draw keys, mirroring, room for joints
+- [2026-12-24-placement-record.md](plans/2026-12-24-placement-record.md) — Procedural plan 4, the placement record (**draft 2, pressure-tested, waiting for the owner**): instances, prototypes with named connectors, frames; decisions, stages, risks, claims, questions for the owner. The design, in `plans/2026-12-24-placement-record/`:
+  - [record.md](plans/2026-12-24-placement-record/record.md) — The columns of a placement, parents, moving and copying, the reader for hosts, refs, ids, draw keys, mirroring, room for joints
   - [frames.md](plans/2026-12-24-placement-record/frames.md) — Position and turn with exact quarter turns, attaching parts, frames against a body's grid
   - [prototypes.md](plans/2026-12-24-placement-record/prototypes.md) — Prototypes, connectors, ids inside them, depths, the cache's count of parts, saved states
   - [ops.md](plans/2026-12-24-placement-record/ops.md) — Every op with inputs, outputs, ids, draw keys and errors; what changes in G2
   - [proof.md](plans/2026-12-24-placement-record/proof.md) — The graph of poles, arms and insulators that the last stage builds, with the numbers it has to give
   - [tests.md](plans/2026-12-24-placement-record/tests.md) — The tests by stage with the failure each one catches, and the measurements
   - [host.md](plans/2026-12-24-placement-record/host.md) — For forge-planner: what a list of instances needs from render-geometry, picking, socket types
+  - [pressure-test.md](plans/2026-12-24-placement-record/pressure-test.md) — The 14 findings on draft 1, and what draft 2 changed for each
 - [2026-11-23-region-maintenance.md](plans/2026-11-23-region-maintenance.md) — Cheaper region rebuilds (OI-P3-1): Stage A **implemented** (2.6–3× faster `build_regions`); Stage B replaced by the incremental-regions plan
 - [2026-11-24-incremental-regions.md](plans/2026-11-24-incremental-regions.md) — Incremental region maintenance (Stage B, v2): **W0, W1, W4 implemented**; W2, W3, W5 **deferred**
 - [2026-11-25-boolean-repair.md](plans/2026-11-25-boolean-repair.md) — S7 of exact Booleans: repair after rounding by arranging the rounded faces again, with winding numbers per label
