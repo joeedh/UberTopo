@@ -12,6 +12,17 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   predicates abort on out-of-domain inputs; run the predicate tests in Debug once when
   changing generators.
 
+## A test passes in Release and aborts in Debug and the sanitizer jobs: a huge coordinate
+- **Symptom:** `test_face_grid` passed in every Release job and aborted under ASan and UBSan with
+  "litestl::math::pred: input ... outside the exact domain".
+- **Cause:** the test built a face with a coordinate of 1e300. The predicates are exact only for 0 and
+  sizes from 2^-150 to 2^200 (about 1.6e60). Builds with assertions check this and abort; Release
+  builds don't check.
+- **Fix / technique:** keep a test's coordinates within 1.6e60, and run a test with extreme coordinates in
+  Debug before pushing.
+- **Still open:** the editor and the commands check only that a coordinate is finite.
+  `Editor::set_position` with 1e300 aborts the same way in a Debug build.
+
 ## Attribute model suite diverges only in Release: NaN payloads
 - **Symptom:** `test_attr_model` passed in Debug, under all sanitizers, and with gcc,
   but failed in clang Release. The only differing values were NaNs with different

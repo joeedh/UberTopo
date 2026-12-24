@@ -112,6 +112,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 ## [Numerics, curves and surfaces](debugging/numerics.md)
 
 - Predicate oracle mismatches only on subnormal inputs
+- A test passes in Release and aborts in Debug and the sanitizer jobs: a huge coordinate
 - Attribute model suite diverges only in Release: NaN payloads
 - A curve's pieces bisect forever ("too many pieces")
 - A carrier fails `CurveEndpoint` at the end the test didn't build

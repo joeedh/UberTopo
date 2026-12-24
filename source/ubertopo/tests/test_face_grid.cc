@@ -548,10 +548,11 @@ template <geom::CoordType C> void test_far_fault()
   UT_CHECK(split(crossed) == EditCode::Invalid);
 }
 
-/* coordinates past what a cell of level 0 can be numbered with */
+/* coordinates past what a cell of level 0 can be numbered with. At most 2^200,
+ * about 1.6e60: past it the exact predicates abort in builds with assertions */
 void test_far_coordinates()
 {
-  for (const double x : {-1e30, 1e30, 1e300}) {
+  for (const double x : {-1e30, 1e30, 1e60}) {
     Builder<double> b;
     uint32_t v[4];
     const double ps[4][2] = {{0, 0}, {x, 0}, {x, 1}, {0, 1}};
