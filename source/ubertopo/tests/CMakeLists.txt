@@ -592,10 +592,10 @@ if (UBERTOPO_COREDCC)
   if (NOT UT_BUILD_FULL_TIER)
     list(REMOVE_ITEM _tests test_dcc_random test_dcc_tess_refresh)
   endif()
-  # test_proc_run and test_proc_facade don't use coredcc, but the two sides of each proof graph have to be
-  # compared in one build, and the gcc-dcc preset has no other tests.
-  set_property(TEST test_proc_run test_proc_facade APPEND PROPERTY LABELS dcc)
-  add_custom_target(ut_dcc_tests DEPENDS ${_tests} test_proc_run test_proc_facade)
+  # test_proc_run, test_proc_facade and test_proc_placement_proof don't use coredcc, but the two sides of each
+  # proof graph have to be compared in one build, and the gcc-dcc preset has no other tests.
+  set_property(TEST test_proc_run test_proc_facade test_proc_placement_proof APPEND PROPERTY LABELS dcc)
+  add_custom_target(ut_dcc_tests DEPENDS ${_tests} test_proc_run test_proc_facade test_proc_placement_proof)
   # benchmarks: built, not run by ctest
   foreach(name bench_dcc_spatial bench_dcc_faces bench_dcc_render)
     add_executable(${name} dcc/${name}.cc)

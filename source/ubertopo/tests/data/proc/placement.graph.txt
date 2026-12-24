@@ -1,0 +1,255 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.join 1
+op attr.set 1
+op body.box 1
+op body.merge 1
+op body.realize 1
+op column.compare 1
+op column.is 1
+op column.lookup 1
+op connector.add 1
+op filter 1
+op frame.make 1
+op math.sub 1
+op place.at 1
+op place.connectors 1
+op place.mate 1
+op place.move 1
+op proto.entry 1
+op proto.make.body 1
+op random.pick 1
+op test.stations 1
+op vec.make3 1
+def d1 group
+  in 1 float "height"
+  out 2 proto "prototype"
+  node 101 body.box
+    size_x = value
+    size_y = value
+    size_z = in 1
+  node 102 math.sub
+    a = in 1
+    b = value
+  node 103 vec.make3
+    x = value
+    y = value
+    z = 102 value
+  node 104 connector.add
+    before = none
+    name = value
+    kind = value
+    at = 103 value
+    x = value
+    z = value
+  node 105 proto.make.body
+    content = 101 body
+    before = 104 items
+  result 2 = 105 prototype
+def d2 group
+  out 1 proto "prototype"
+  node 101 body.box
+    size_x = value
+    size_y = value
+    size_z = value
+  node 102 proto.make.body
+    content = 101 body
+    before = none
+  result 1 = 102 prototype
+def d3 group
+  out 1 proto "prototype"
+  node 101 body.box
+    size_x = value
+    size_y = value
+    size_z = value
+  node 102 proto.make.body
+    content = 101 body
+    before = none
+  result 1 = 102 prototype
+def d4 group
+  in 1 coll "types"
+  in 2 int "seed"
+  out 3 coll "poles"
+  out 4 coll "arms"
+  out 5 coll "insulators"
+  node 101 test.stations
+    count = value
+    gap = value
+    turn_at = value
+  node 102 random.pick
+    param name "type"
+    items = 101 items
+    seed = in 2
+    before = none
+  node 103 column.lookup
+    param key "name"
+    param value "prototype"
+    keys = 102 values
+    from = in 1
+  node 104 attr.set
+    param name "prototype"
+    items = 101 items
+    values = 103 values
+  node 105 attr.get
+    param name "number"
+    items = 104 items
+  node 106 column.compare
+    param op equal
+    a = 105 values
+    b = none
+    number = value
+  node 107 attr.set
+    param name "mirrored"
+    items = 104 items
+    values = 106 flags
+  node 108 place.at
+    frames = 107 items
+    prototype = none
+    mirror = value
+  node 109 place.connectors
+    items = 108 items
+    name = value
+  node 110 group d2
+  node 111 place.at
+    frames = 109 items
+    prototype = 110 1
+    mirror = value
+  node 112 place.mate
+    param type fastened
+    items = 111 items
+    parents = 108 items
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+  node 113 place.connectors
+    items = 112 items
+    name = value
+  node 114 attr.get
+    param name "connector_kind"
+    items = 113 items
+  node 115 column.is
+    a = 114 values
+    text = value
+  node 116 filter
+    items = 113 items
+    flags = 115 flags
+  node 117 group d3
+  node 118 place.at
+    frames = 116 match
+    prototype = 117 1
+    mirror = value
+  node 119 place.mate
+    param type fastened
+    items = 118 items
+    parents = 112 items
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+  result 3 = 108 items
+  result 4 = 112 items
+  result 5 = 119 items
+def d5 group
+  in 1 coll "insulators"
+  out 2 coll "pairs"
+  node 101 place.connectors
+    items = in 1
+    name = value
+  node 102 attr.get
+    param name "is_last"
+    items = 101 items
+  node 103 filter
+    items = 101 items
+    flags = 102 values
+  node 104 attr.join
+    param by "next"
+    param prefix "to_"
+    items = 103 rest
+    from = 101 items
+  result 2 = 104 items
+def d6 group
+  in 1 coll "types"
+  in 2 int "seed"
+  out 3 coll "poles"
+  out 4 coll "arms"
+  out 5 coll "insulators"
+  out 6 coll "pairs"
+  node 101 group d4
+    1 = in 1
+    2 = in 2
+  node 102 frame.make
+    at = value
+    x = value
+    z = value
+  node 103 place.move
+    items = 101 3
+    by = 102 frame
+    mirrored = value
+  node 104 place.move
+    items = 101 4
+    by = 102 frame
+    mirrored = value
+  node 105 place.move
+    items = 101 5
+    by = 102 frame
+    mirrored = value
+  node 106 group d5
+    1 = 105 items
+  result 3 = 103 items
+  result 4 = 104 items
+  result 5 = 105 items
+  result 6 = 106 2
+def d7 root
+  in 1 int "seed"
+  out 2 coll "line_poles"
+  out 3 coll "line_arms"
+  out 4 coll "line_insulators"
+  out 5 coll "line_pairs"
+  out 6 coll "site_poles"
+  out 7 coll "site_arms"
+  out 8 coll "site_insulators"
+  out 9 coll "site_pairs"
+  out 10 body "body"
+  node 101 group d1
+    1 = value
+  node 102 group d1
+    1 = value
+  node 103 proto.entry
+    before = none
+    name = value
+    prototype = 101 2
+  node 104 proto.entry
+    before = 103 items
+    name = value
+    prototype = 102 2
+  node 105 group d4
+    1 = 104 items
+    2 = in 1
+  node 106 group d5
+    1 = 105 5
+  node 107 group d6
+    1 = 104 items
+    2 = in 1
+  node 108 body.realize
+    items = 105 3
+  node 109 body.realize
+    items = 105 4
+  node 110 body.realize
+    items = 105 5
+  node 111 body.merge
+    a = 108 body
+    b = 109 body
+  node 112 body.merge
+    a = 111 body
+    b = 110 body
+  result 2 = 105 3
+  result 3 = 105 4
+  result 4 = 105 5
+  result 5 = 106 2
+  result 6 = 107 3
+  result 7 = 107 4
+  result 8 = 107 5
+  result 9 = 107 6
+  result 10 = 112 body
+end

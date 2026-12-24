@@ -1,0 +1,57 @@
+ubertopo-run 1
+graph 6dd20992e68bc2938a33542dd27ff180
+value d1/101.size_x 0.25
+value d1/101.size_y 0.25
+value d1/102.b 0.25
+value d1/103.x 0
+value d1/103.y 0.125
+value d1/104.name "seat"
+value d1/104.kind "arm"
+value d1/104.x 0 0 1
+value d1/104.z 0 1 0
+list d1/105.connectors connector 0 name kind at x z
+value d2/101.size_x 2.5
+value d2/101.size_y 0.25
+value d2/101.size_z 0.25
+list d2/102.connectors connector 3 name kind at x z
+  row "base" "base" -1.25 0.0625 0.125 0 0 1 -1 0 0
+  row "inner" "insulator" -0.5 0 0.25 1 0 0 0 0 1
+  row "outer" "insulator" 1 0 0.25 1 0 0 0 0 1
+value d3/101.size_x 0.125
+value d3/101.size_y 0.125
+value d3/101.size_z 0.5
+list d3/102.connectors connector 2 name kind at x z
+  row "foot" "base" 0 0 0 1 0 0 0 0 -1
+  row "wire" "wire" 0 0 0.5 1 0 0 0 0 1
+value d4/101.count 4
+value d4/101.gap 10
+value d4/101.turn_at 2
+list d4/102.choices choice 2 item weight
+  row "timber" 1
+  row "steel" 1
+value d4/106.number 1
+value d4/108.mirror true
+value d4/109.name "seat"
+value d4/111.mirror true
+value d4/112.connector "base"
+value d4/112.parent_connector ""
+value d4/112.offset 0.125
+value d4/113.name ""
+value d4/115.text "insulator"
+value d4/118.mirror true
+value d4/119.connector "foot"
+value d4/119.parent_connector ""
+value d4/119.offset 0.0625
+value d5/101.name "wire"
+value d6/102.at 0 50 0
+value d6/102.x 1 0 0
+value d6/102.z 0 0 1
+value d6/103.mirrored true
+value d6/104.mirrored true
+value d6/105.mirrored true
+value d7/101.1 8
+value d7/102.1 10
+value d7/103.name "timber"
+value d7/104.name "steel"
+input 1 1
+end

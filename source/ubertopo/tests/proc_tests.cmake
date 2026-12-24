@@ -43,6 +43,9 @@ target_compile_definitions(test_proc_run PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRE
                            UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_proc_run_files_$<CONFIG>")
 ut_test(test_proc_cache.cc ut_proc_ops ubertopo_proc)
 target_compile_definitions(test_proc_cache PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# the proof graph of plan 2026-12-24-placement-record, without coredcc
+ut_test(test_proc_placement_proof.cc ut_proc_ops ubertopo_proc)
+target_compile_definitions(test_proc_placement_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # Four runs at once. It has to run under gcc-tsan, so it may not get the label long or san_slow.
 ut_test(test_proc_threads.cc ut_proc_ops ubertopo_proc)
 target_compile_definitions(test_proc_threads PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

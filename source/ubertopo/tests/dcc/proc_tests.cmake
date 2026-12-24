@@ -19,7 +19,7 @@ ut_test(dcc/test_dcc_proc_placement.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dc
 target_compile_definitions(test_dcc_proc_grids PRIVATE
                            UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_dcc_proc_grids_files_$<CONFIG>")
 foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_grids
-             test_dcc_proc_facade)
+             test_dcc_proc_facade test_dcc_proc_placement)
   target_compile_definitions(${name} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach()
 if (MSVC)

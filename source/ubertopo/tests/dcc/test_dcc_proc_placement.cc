@@ -1,15 +1,21 @@
 /* Placements in documents: the tests' bodies as prototypes, and the types `frame`, `proto` and `connector` as sockets
  * (docs/plans/2026-12-24-placement-record/tests.md, "Test bodies and the bridge"). What the ops on placements do is in
  * test_proc_placements.cc, test_proc_mate.cc, test_proc_turn.cc and test_proc_assembly.cc, without coredcc.
- * tests/support/proc/placement_ops.h has the tests' own ops. */
+ * tests/support/proc/placement_ops.h has the tests' own ops.
+ *
+ * Also the proof graph of docs/plans/2026-12-24-placement-record/proof.md. test_proc_placement_proof runs the same
+ * graph from tests/data/proc/placement.*, without coredcc, and has to agree with the same hashes.
+ *
+ *   test_dcc_proc_placement              all tests
+ *   test_dcc_proc_placement --write DIR  writes placement.graph.txt, placement.values.txt and placement.expected.txt */
 
 #include "proc_generators.h"
-
-#include "../support/proc_collections.h"
+#include "proc_placement_proof.h"
 
 #include "ubertopo/proc/run.h"
 
 #include <cmath>
+#include <cstring>
 
 namespace {
 
@@ -565,10 +571,122 @@ void test_power_line()
   UT_CHECK(flat.find("place.offset") != std::string::npos && flat.find("place.mate") != std::string::npos);
 }
 
+/* ---- the proof graph ---- */
+
+namespace test = ubertopo::test;
+
+/* A run of what the bridge gives, and one of its two texts, each with a cache of its own. */
+struct ProofDoc : Doc {
+  Recipe recipe = proof_recipe();
+  Author author{*this, recipe};
+  Graph root = author.build();
+  KeptBridge bridge{*this};
+  proc::Cache caches[2];
+  proc::RunResult r, from_text;
+
+  ProofDoc() : Doc(test::make_proof_table(), path_snapshots(), register_types) {}
+  static cd::Status register_types(cd::Runtime &rt)
+  {
+    CDCC_TRY(register_spike(rt));
+    return dcc::add_proc_payloads<"coll", "column", "choice", "column_name", "frame", "proto", "connector">(rt);
+  }
+  /* Translates the document and runs it in both ways, strictly. */
+  bool run()
+  {
+    UT_CHECK(bridge.translate(root.h) && bridge.good && bridge.b.warnings().size() == 0);
+    const dcc::ProcGraph &g = bridge.b.graph();
+    proc::RunOptions strict;
+    strict.tier = proc::RunTier::Strict;
+    const bool ran = proc::run(g.program, table, g.layout, g.values, proc::State(), caches[0], strict, r);
+    proc::Program program;
+    proc::Layout layout;
+    proc::RunValues values;
+    proc::Error error;
+    UT_CHECK(proc::read_graph(proc::view(g.graph.text), table, proc::Limits(), program, layout, error));
+    UT_CHECK(proc::read_values(proc::view(g.run), program, table, layout, g.graph.hash, proc::Limits(), values, error));
+    UT_CHECK(ran == proc::run(program, table, layout, values, proc::State(), caches[1], strict, from_text));
+    UT_CHECK(!ran || test::proof_hashes(r) == test::proof_hashes(from_text));
+    return ran;
+  }
+  bool run_ok()
+  {
+    const bool ran = run();
+    if (!ran) {
+      fprintf(stderr, "%s\n", r.error.describe().c_str());
+      UT_CHECK(false);
+    }
+    return ran;
+  }
+  /* One undo step. */
+  bool set_literal(const char *graph, int64_t node, const std::string &input, const cd::PropValue &v)
+  {
+    return edit(author.graph(graph), "Change",
+                [=](cd::GraphEdit &g) { return g.setLiteral(cd::NodeId{node}, input, v); });
+  }
+};
+
+void test_proof()
+{
+  ProofDoc d;
+  if (!d.run_ok()) {
+    return;
+  }
+  test::check_proof(d.r);
+  test::check_made_prototypes(d.r);
+  const std::string expected = test::read_file("placement.expected.txt");
+  UT_CHECK(same(str(d.bridge.b.graph().graph.text), test::read_file("placement.graph.txt")));
+  UT_CHECK(same(str(d.bridge.b.graph().run), test::read_file("placement.values.txt")));
+  UT_CHECK(same(test::proof_hashes(d.r), expected));
+
+  /* a taller pole */
+  const auto first = d.r.outputs;
+  UT_CHECK(d.set_literal("root", test::kTimberNode, key(1), number(8.5)) && d.run_ok());
+  test::check_proof(d.r, {8.5, 10});
+  test::check_only_timber_changed(first, d.r);
+  UT_CHECK(d.r.stats.runs_of[d.table.find_op("proto.make.body")] == 1);
+  UT_CHECK(d.undo() && d.run_ok() && same(test::proof_hashes(d.r), expected) && d.r.stats.op_runs == 0);
+
+  /* another name for the poles' connector, and the old one again */
+  UT_CHECK(d.set_literal("pole", test::kSeatNode, "name", text("saddle")) && !d.run());
+  for (const proc::RunResult *r : {&d.r, &d.from_text}) {
+    const std::string says = str(r->error.describe());
+    UT_CHECK(r->error.node == test::kSeatsNode && says.find("place.connectors: row 0 (id ") != std::string::npos);
+    UT_CHECK(says.find("its prototype has no connector \"seat\"; it has \"saddle\"") != std::string::npos);
+  }
+  UT_CHECK(d.set_literal("pole", test::kSeatNode, "name", text("seat")) && d.run_ok());
+  UT_CHECK(same(test::proof_hashes(d.r), expected) && d.r.stats.op_runs == 0);
+}
+
+/* By hand. */
+void write_proof(const std::string &dir)
+{
+  ProofDoc d;
+  if (!d.run_ok()) {
+    return;
+  }
+  test::check_proof(d.r);
+  test::check_made_prototypes(d.r);
+  const std::pair<const char *, std::string> files[] = {{"graph", str(d.bridge.b.graph().graph.text)},
+                                                        {"values", str(d.bridge.b.graph().run)},
+                                                        {"expected", test::proof_hashes(d.r)}};
+  for (const auto &[name, text] : files) {
+    FILE *f = fopen((dir + "/placement." + name + ".txt").c_str(), "wb");
+    UT_CHECK(f != nullptr);
+    if (f) {
+      fwrite(text.data(), 1, text.size(), f);
+      fclose(f);
+    }
+  }
+}
+
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
+  if (argc == 3 && !strcmp(argv[1], "--write")) {
+    write_proof(argv[2]);
+    return ut_test_end();
+  }
   test_equal_inner_ids();
   test_turns();
   test_other_content();
@@ -577,5 +695,6 @@ int main()
   test_links();
   test_missing_types();
   test_power_line();
+  test_proof();
   return ut_test_end();
 }
