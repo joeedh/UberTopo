@@ -63,18 +63,15 @@ that DEC-027 calls unproven is proven for the fence of §2. No case of §6 stopp
 **Plan 7, terrain with a road:**
 - Terrain samples (see plan 3). Lanes, widths and segments are the lists that cost most.
 
-## For the owner
+## The owner's answers
 
-Nothing here was decided. Each has a way that works for now.
+The spike left three questions. The owner answered them on 2026-12-23, in [procedural-decisions.md](../procedural-decisions.md):
 
-1. **Lists of records:** keep chains of nodes, or add list parameters? A list parameter can replace only records whose
-   numbers aren't linked: 15 of 25 in G2, 18 of 25 in G3.
-2. **Enums as inputs of a group:** ask coredcc for sockets of an enum type, or use ints and bools? Until then a group's
-   user picks a road's side as −1 or 1.
-3. **Large terrain:** raise the text's limit, or let the text name a file or block by hash and keep the samples outside?
-   The second means that a text alone is no longer enough to run a graph.
-4. **UberTopo's `CLAUDE.md`** still says that the scan for coredcc includes "is recommended but not built yet". It
-   exists (`check_coredcc_includes`).
+1. **Lists of records** can be parameters. An entry with a linked number stays a node (PD-010).
+2. **Enums** can be inputs of a group, once coredcc has sockets for them. Until then a group's user picks a road's side as −1 or 1 (PD-011).
+3. **Samples of large terrain** are kept outside the text, which names them by hash (PD-012).
+
+UberTopo's `CLAUDE.md` now says that `check_coredcc_includes` enforces the rule for includes.
 
 ## CI
 
@@ -86,8 +83,8 @@ Nothing here was decided. Each has a way that works for now.
 - The sanitizers found nothing in the `test_proc_*` programs. Tests with the label `san_slow` don't run there on a push.
 - For the commit with G2 and G3 (run 51472417776), 10 of the 11 jobs passed. The next push cancelled the last one,
   `gcc-tsan`.
-- The branch was then rebased onto master `a10b843`, and its last commit starts the full tier (`[ci full]`). Its result
-  isn't recorded here.
+- The branch was then rebased onto master `a10b843`, and its last commit started the full tier (`[ci full]`).
+  All its jobs passed, and the branch was merged as [UberTopo#7](https://github.com/joeedh/UberTopo/pull/7).
 
 ## Not tested
 

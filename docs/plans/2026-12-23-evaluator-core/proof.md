@@ -1,6 +1,6 @@
 # Evaluator core: the proof graph
 
-Part of [procedural plan 3](../2026-12-23-evaluator-core.md), draft 2. It is what the last stage builds: the openings of a facade as records, without
+Part of [procedural plan 3](../2026-12-23-evaluator-core.md), draft 3. It is what the last stage builds: the openings of a facade as records, without
 geometry. The walls are a literal list, the openings a collection.
 
 **How it was checked:** a small script outside the repository had the signatures of [collections.md](collections.md) as data and simple versions of the
@@ -20,13 +20,16 @@ facade ─ layout.grid
 
 ## `layout.grid` as a group, 26 nodes
 
+**How to read the tables:** `a`, `b`, `parents` and `counts` name the row whose output is linked. `number`, `first` and the numbers of `math.*` are literals.
+The one exception is row 3, where `(1)` is the output of row 1.
+
 Inputs: `walls`: coll with `width` (float) and `storeys` (int); `module`, `margin`, `storey`, `sill`: float. Output: `openings`: coll.
 
 | # | Op | Inputs and parameters | Gives |
 |---|---|---|---|
 | 1 | `math.mul` | margin, -2 | float |
 | 2 | `attr.get` | walls; "width" | float column |
-| 3 | `column.math` add | a = 2, number = 1 | float column: the usable width |
+| 3 | `column.math` add | a = 2, number = (1) | float column: the usable width |
 | 4 | `column.math` div | a = 3, number = module | float column. A module of 0 is an error |
 | 5 | `column.math` add | a = 4, number = 0.000001 | float column. The tolerance, since 1.2 / 0.4 is a little under 3 |
 | 6 | `column.math` max | a = 5, number = 0 | float column. A wall narrower than its margins gets 0 |

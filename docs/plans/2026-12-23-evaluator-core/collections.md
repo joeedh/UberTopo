@@ -1,6 +1,6 @@
 # Evaluator core: collections, columns and the stage 0 ops
 
-Part of [procedural plan 3](../2026-12-23-evaluator-core.md), draft 2. The code goes to `source/ubertopo/proc/nodes/`.
+Part of [procedural plan 3](../2026-12-23-evaluator-core.md), draft 3. The code goes to `source/ubertopo/proc/nodes/`.
 
 ## The two value types
 
@@ -30,8 +30,8 @@ picked other windows at depth 2 than at depth 1. PD-002 says that such instances
 |---|---|
 | `series` | H("number", number) |
 | `series.each` | H("each", the parent's draw key, number) |
-| `NAME.rows` | H("entry", the entry's discriminator, which says key or place) |
-| A document | The row's own id. Ids from a document are the same at every depth |
+| `NAME.rows` | H("entry", the entry's discriminator, which says key or place). Without a key, an insert changes the picks of the entries after it, as it changes their ids. The bridge's warning says both |
+| A document | The row's own id. Ids from a document are the same at every depth. No op of this plan makes such rows, so plan 6 tests it |
 | `filter`, `attr.*`, `switch` | That of the input row (`items`, not `from`) |
 
 - **`random.pick` draws from** the seed, its `name` and the draw key: a litestl `rng::Stream` keyed by H(seed, name), with the draw key as
@@ -89,6 +89,7 @@ picked other windows at depth 2 than at depth 1. PD-002 says that such instances
 - **`NAME.rows`** is the source op: it turns a list parameter into a collection with a column for each field. An enum field becomes a column of
   strings with the items' names. `add_list_rows()` adds it for a list type that needs it. Entries that repeat a key are refused as in
   [lists.md](lists.md).
+- **`attr.get`** with a name that the collection doesn't have is an error. It names the columns that exist.
 - **`attr.set`** on a name that exists replaces that column, also with another type.
 - **`attr.join`** copies all columns of `from`, with the prefix. `by` has to name a `ref` column. A null `ref`, a `ref` to a row that `from` doesn't
   have, or a name that is taken is an error.
@@ -123,6 +124,7 @@ If `b` is linked, `number` isn't used. `b` has to have the same rows as `a`; the
 - **min and max** keep `a` when both are equal, so -0 and +0 are decided.
 - **`column.floor` has no tolerance.** 1.2 / 0.4 is 2.9999999999999996, so three bays of 0.4 in a wall of 1.2 would come out as two. A graph that
   counts what fits adds a small number first, as the [proof](proof.md) does.
+- **The same trap on a link:** a float linked to an int input such as `series.count` loses its fraction without a message, so 1.2 / 0.4 gives 2 there.
 - **An empty column has a type** and gives an empty result of the type above.
 
 ## Stage 0 nodes not built here

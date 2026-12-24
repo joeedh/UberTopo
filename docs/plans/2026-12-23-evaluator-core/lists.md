@@ -1,6 +1,6 @@
 # Evaluator core: lists of records
 
-Part of [procedural plan 3](../2026-12-23-evaluator-core.md), draft 2. Follows PD-010. Paths are in `source/ubertopo/`.
+Part of [procedural plan 3](../2026-12-23-evaluator-core.md), draft 3. Follows PD-010. Paths are in `source/ubertopo/`.
 
 ## What coredcc can do
 
@@ -22,6 +22,9 @@ Part of [procedural plan 3](../2026-12-23-evaluator-core.md), draft 2. Follows P
 
 **Refused field names:** `length`, `active` and `before`. coredcc refuses the first two for sockets and parameters, and the third is an
 input of `NAME.add`. `proc/` refuses them itself, so the mistake shows before a host registers the types.
+
+**Names have to be free.** `add_type` refuses a second type of the same name, and `tests/dcc/proc_generators.h` has enums called `corner` and `segment`. Stage 2
+renames those enums.
 
 It adds:
 - **The type,** of the new kind `List`. It is allowed as a value parameter and on links, group interfaces included. An input of the type
@@ -112,4 +115,11 @@ changed or has a test that shows it needs no change:
 | `run.cc`: `prepare`, `call_op` | A parameter takes the pointer and its hash, without a copy. An output of a list type goes the way of objects |
 | `dcc/proc/bridge.cc`: `collect` | It takes every parameter without a literal for a block pointer. A list isn't one |
 | `dcc/proc/kind.cc`: `property_of`, `check_socket`, `node_type` | The list property; no snapshot kind is looked for |
+| `line_reader.cc`: `read_literal`; `write_graph.cc`: `append_literal` | Their default branch takes the new kinds, and the writer writes nothing and says nothing. Refuse them there |
+| `state.cc`: `read_state` | Refuse a list or grid type, with a hostile state text as the test. A text can name one though `add_feedback` refuses it |
+| `op_call.h`: `param()` | `grid(i)` for grids, see [grids.md](grids.md#the-type) |
+| `run.cc`: `call_op`, the document's ids from `rows` | No change; a test shows it |
+| Values made from a type alone: `zero()` in `dcc/proc/bridge.cc`, default `Value`s | A null list is the empty list, a null grid the empty grid. `hash_value` and `check_value` treat them so |
+| `dcc/proc/bridge.cc`: `KeptSnapshot`, `snapshot()`, `take_snapshots()` | A grid pointer beside the rows |
+| `dcc/proc/kind.cc`: `proc_socket_name` | A name for list types. Without it `check_socket` says that coredcc has no socket for the type |
 | `dcc/proc/read_definition.cc` | An open input of a list type is `none` |
