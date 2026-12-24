@@ -5,7 +5,7 @@ the owner, all four decisions as recommended. Pressure-tested twice; §9 records
 
 - **Decided already, not reopened here:** DEC-025, DEC-027, PD-002 and PD-005.
 - **Sources:** [procedural-core.md](../design/procedural-core.md) §2.3 and §3;
-  [procedural-generators.md](../design/procedural-generators.md) §3 and §6.5; forgedcc's
+  [procedural-generators §3](../design/procedural-generators/nodes.md) and [§6.5](../design/procedural-generators.md); forgedcc's
   `docs/research/2026-12-16-repository-boundaries.md` §3, §5 (step 8) and §7 ("the report"); coredcc's
   `docs/embedding.md`, "Graphs" and "Checking a graph without evaluating or flattening it".
 - **Read at:** UberTopo `9690290`, coredcc `e4f03c5`, litestl `818e036`.

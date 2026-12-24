@@ -49,11 +49,14 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 ### Procedural core
 
-- [procedural-core.md](design/procedural-core.md) — **Draft v0.4** (DEC-025, DEC-027): the procedural core's requirements, persistent IDs, one IR, node groups, feedback cycles, determinism tiers; open items OI-PC-3, -7, -8
+- [procedural-core.md](design/procedural-core.md) — **Draft v0.4** (DEC-025, DEC-027): the procedural core's requirements, persistent IDs, one IR, node groups, feedback cycles, determinism tiers, what is built of them; open items OI-PC-3, -7, -8
 
-- [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, literals, what is checked, limits, hashes
+- [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, lists, grids, literals, switches, what is checked, limits, hashes
 
-- [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted; node lists are proposals): the minimum set of five generators, helper nodes, assemblies
+- [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted): the minimum set of five generators, risks, questions for the owner. Its other sections, in `design/procedural-generators/`:
+  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stage 0 is built, the rest are proposals), and each generator's path through them
+  - [assemblies.md](design/procedural-generators/assemblies.md) — Onshape and SolidWorks compared, connectors and mates, the minimum version
+  - [houdini.md](design/procedural-generators/houdini.md) — What to take from Houdini, and what not
 
 ### UV generation
 
@@ -67,7 +70,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 Plans must be pressure-tested by a fresh-context agent before implementation.
 
-- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans to write, in order, with what each covers and needs; later tasks and open questions
+- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plan 3 found for the next ones; later tasks and open questions
 - [2026-12-23-bridge-spike.md](plans/2026-12-23-bridge-spike.md) — Procedural plan 2, the bridge spike (**done**): a coredcc `GraphDef` to IR text to a result, run again without coredcc; id rules for groups
 - [2026-12-23-bridge-spike-outcome.md](plans/2026-12-23-bridge-spike-outcome.md) — What the bridge spike showed: answers, what goes to plans 3 to 7, what is for the owner. The reports, in `plans/2026-12-23-bridge-spike-outcome/`:
   - [stages-1-2-text-and-bridge.md](plans/2026-12-23-bridge-spike-outcome/stages-1-2-text-and-bridge.md) — The text of a graph, a first bridge, and what editing does to a feedback pair
@@ -76,7 +79,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-5-bridge.md](plans/2026-12-23-bridge-spike-outcome/stage-5-bridge.md) — The bridge that keeps what an edit didn't change, and random edits
   - [stage-6-proof.md](plans/2026-12-23-bridge-spike-outcome/stage-6-proof.md) — Runs A, B and C, the tests for each question, times, and why extruding a box takes 2 ms
   - [stage-6-generators.md](plans/2026-12-23-bridge-spike-outcome/stage-6-generators.md) — Generators G2 and G3 as graphs, and where they had to be bent
-- [2026-12-23-evaluator-core-outcome.md](plans/2026-12-23-evaluator-core-outcome.md) — What each stage of plan 3 built (so far stages 1 to 7). The reports, in `plans/2026-12-23-evaluator-core-outcome/`, each with differences from the plan, measurements, and what wasn't tested:
+- [2026-12-23-evaluator-core-outcome.md](plans/2026-12-23-evaluator-core-outcome.md) — Plan 3 for a reader who doesn't know it: what the evaluator can and can't do, and the open points of all stages. The reports, in `plans/2026-12-23-evaluator-core-outcome/`, each with differences from the plan, measurements, and what wasn't tested:
   - [stage-1-lists.md](plans/2026-12-23-evaluator-core-outcome/stage-1-lists.md) — Lists of records in `proc/`
   - [stage-2-lists-in-the-bridge.md](plans/2026-12-23-evaluator-core-outcome/stage-2-lists-in-the-bridge.md) — Lists as parameters in a document, stored values that don't fit, G2 and G3 with lists
   - [stage-3-grids.md](plans/2026-12-23-evaluator-core-outcome/stage-3-grids.md) — Grids of samples, data sources, the file form
@@ -84,7 +87,8 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-5-switch-and-tiers.md](plans/2026-12-23-evaluator-core-outcome/stage-5-switch-and-tiers.md) — `switch`, exact ops and strict runs, several runs at once
   - [stage-6-cache.md](plans/2026-12-23-evaluator-core-outcome/stage-6-cache.md) — The cache's limit, `max_bytes`, estimates against measured sizes, times
   - [stage-7-collections.md](plans/2026-12-23-evaluator-core-outcome/stage-7-collections.md) — Collections, columns and their ops, draw keys, what was read to call them exact, times with 100,000 rows
-- [2026-12-23-evaluator-core.md](plans/2026-12-23-evaluator-core.md) — Procedural plan 3, the evaluator core (**approved, in progress**): goal, stages, risks, results of the pressure test, questions for the owner and forge-planner. The design, in `plans/2026-12-23-evaluator-core/`:
+  - [stage-8-proof.md](plans/2026-12-23-evaluator-core-outcome/stage-8-proof.md) — The facade graph with and without coredcc, its times with 4 and 1,000 walls, a profile of runs with 100,000 rows, and remedies
+- [2026-12-23-evaluator-core.md](plans/2026-12-23-evaluator-core.md) — Procedural plan 3, the evaluator core (**built, not merged**): goal, stages, risks, results of the pressure test, questions for the owner and forge-planner. The design, in `plans/2026-12-23-evaluator-core/`:
   - [lists.md](plans/2026-12-23-evaluator-core/lists.md) — Lists of records as parameters: keys and places, the values text, the bridge, payload types
   - [grids.md](plans/2026-12-23-evaluator-core/grids.md) — Grids of samples inside and outside the text, data sources, stamps
   - [collections.md](plans/2026-12-23-evaluator-core/collections.md) — Collections, columns, draw keys for `random.pick`, the stage 0 ops, column types and errors

@@ -2,8 +2,8 @@
 
 Status: **draft v0.4** (2026-12-16; v0.2 recorded the owner's decisions of §2.1, v0.3 those of §2.2 on feedback edges
 and state, v0.4 those of §2.3 on where the evaluator lives). Corrected on 2026-12-23 after the [bridge
-spike](../plans/2026-12-23-bridge-spike-outcome.md): §3.1, §3.4 to §3.6, §7. Principles only, with no API and no plan
-yet. Per `CLAUDE.md`, a plan written from this must be pressure-tested by a fresh-context agent before implementation.
+spike](../plans/2026-12-23-bridge-spike-outcome.md) and the [evaluator core](../plans/2026-12-23-evaluator-core-outcome.md):
+§3.1, §3.4 to §3.7, §3.11, §7. This page has the principles. §1.1 says which of them are built.
 
 Grounding: [research/procedural-systems/](../research/procedural-systems/README.md), especially
 [critique-and-recommendations.md](../research/procedural-systems/critique-and-recommendations.md)
@@ -26,6 +26,26 @@ and [determinism-and-identity.md](../research/procedural-systems/determinism-and
  -------------------------------------------------
  existing: topo/ B-rep, attr/, ident/, geom/, face BVH, litestl (hash, Philox, detmath)
 ```
+
+### 1.1 What is built (2026-12-23)
+
+On the branch `procedural/evaluator-core`, not merged yet. The code is `source/ubertopo/proc/` (it needs only litestl and `ident/`) and
+`source/ubertopo/dcc/proc/` (the bridge from coredcc's `GraphDef`).
+
+| Principle | State |
+|---|---|
+| Ids on links only (§3.1) | Built. No `resolve` op exists yet |
+| One text form (§3.2) | Built: [procedural-ir-text.md](procedural-ir-text.md) |
+| Script language (§3.3) | Only a temporary one, for arithmetic on numbers |
+| Groups (§3.4) | Built. Pinning a version of a definition isn't |
+| Feedback with cycles off (§3.5) | Built. Cycles on isn't |
+| Random choices from an explicit seed (§3.6) | Built, as `random.pick` |
+| Collections and columns, results found again by content (§3.7) | Built. A change of one row runs the ops on the whole collection again |
+| Reads of a region as dependencies (§3.8) | Not built |
+| What an op says about itself (§3.9) | Its version, its types and its tier. No cost, locality or GPU |
+| Diagnostics (§3.10) | Errors name the node, and for a bad input value also the op that made it. No diffs |
+| Two tiers, a cache with a limit (§3.11) | Built. No op has a strict and a fast version yet. Nothing runs on the GPU or in the background |
+| Spatial queries and sampling (§4) | The queries exist, but aren't ops. Sampling isn't built |
 
 ## 2. Owner requirements, verbatim (2026-12-05)
 
@@ -174,7 +194,8 @@ first in the evaluator's plan (its §5, step 8).
     ids. **Moving nodes into a group or out of one does,** and also the place of their feedback state.
 - **Caching:** the key of an op is its version, node ID, depth, parameters and the hashes of its
   inputs, which cover the depths of their ids. There is no version of the definition in it, and no determinism
-  tier yet (§3.11). Two instances with equal inputs at the same depth share the results.
+  tier yet (§3.11). Two instances with equal inputs at the same depth share the results. At another depth every op runs again,
+  though its rows differ only in their ids.
 - **Versioning:** an instance pins a definition version or follows the head. Editing a definition
   invalidates exactly the instances that follow it.
 - **Per-instance variation:** exposed parameters, and a "make unique" that forks the definition.
@@ -279,7 +300,8 @@ first in the evaluator's plan (its §5, step 8).
   - A row has an id, a draw key and named columns. Rows keep the order in which an op made them, and that order is part of the
     value. No id may come from a row's place.
   - A column on its own knows the ids of its rows, and ops match rows by id.
-  - The cache works on whole collections so far, not on their rows.
+  - The cache works on whole collections so far, not on their rows. With 100,000 rows, keeping their ids in order takes far longer than most
+    ops do ([times and a remedy](../plans/2026-12-23-evaluator-core-outcome/stage-8-proof.md)).
 
 ### 3.8 Dependencies are dynamic and region-keyed
 
@@ -338,6 +360,7 @@ first in the evaluator's plan (its §5, step 8).
 - **A strict run is refused before it starts** if a definition that the root uses has an op that isn't exact, also behind a side of a `switch` that
   isn't chosen. The error names the node.
 - **The cache has a limit** (`proc/cache.h`, 512 MB by default), counted by estimate. A body or another object counts once, however many results share it.
+  - A column that several collections share counts for each of them, so collections are counted too high.
   - Results are thrown out only when a run has ended, also with an error, the longest unused first. So the limit never changes a result.
   - Keys are made from content, so a lost result costs one call of its own op, or one rename, and what comes after it is found again. An op
     with a large grid needs the samples again for that, so the run needs its data source.
@@ -433,11 +456,11 @@ first in the evaluator's plan (its §5, step 8).
 ## 7. Next steps
 
 - Owner answers OI-PC-3 (low priority, with a default above). OI-PC-5 is closed (§2.3).
-- Stage the feedback work: acyclic IR first, then feedback edges with state (cycles off), then
-  iteration (cycles on), then the `max_iterations = 1` equivalence test.
+- Of the feedback work, the graph without cycles and feedback edges with state (cycles off) are done. Iteration (cycles on)
+  and the `max_iterations = 1` equivalence test remain.
 - The bridge spike of §2.3 is done ([outcome](../plans/2026-12-23-bridge-spike-outcome.md)): from a
   `GraphDef` to IR text to a result, then the same text run by a program without coredcc.
-- Next is the evaluator's plan in `docs/plans/`, in the order of research §4.4: IR and query engine on simple values
-  first, then groups, then the script front-end, then cycles, then L2's read-region reporting
-  and the sampler.
-- The plan gets a fresh-context pressure test before any code.
+- The evaluator's plan is done too ([outcome](../plans/2026-12-23-evaluator-core-outcome.md)). The [tasklist](../plans/procedural-tasklist.md) has
+  what follows: the placement record, then the generators.
+- Not planned yet: the script language, cycles on, and L2's sampler. Read regions belong to plan 8.
+- Each plan gets a fresh-context pressure test before any code.

@@ -18,15 +18,15 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plan 2 is done. Plan 3 is approved and in progress. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plan 2 is done. Plan 3 is built, on a branch that isn't merged. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
-to cover.
+to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3).
 
 | # | Plan | Covers | Needs | Status |
 |---|---|---|---|---|
 | 1 | [Road builder extraction](2026-12-20-road-builder-extraction.md) (not written yet) | Move the road and daylight builders from `curves/` to `gen/road/`; rename `road3` to `corridor3` if saved files and content hashes allow it | — | to plan |
 | 2 | [Bridge spike](2026-12-23-bridge-spike.md) | From a `GraphDef` to IR text to a result, then the same text run without coredcc (DEC-027). [Outcome](2026-12-23-bridge-spike-outcome.md) | — | done |
-| 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache | 2 | in progress: approved (2026-12-23), on branch `procedural/evaluator-core` |
+| 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache. [Outcome](2026-12-23-evaluator-core-outcome.md) | 2 | built (2026-12-23), on branch `procedural/evaluator-core`, not merged |
 | 4 | Placement record | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type | — | to plan |
 | 5 | Simple building (G1) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation | 3, 4 | to plan |
 | 6 | Barriers and power lines (G2) | Stage 2: stations, sweep, revolve, mirror, arrays, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | to plan |
@@ -35,6 +35,39 @@ to cover.
 | 9 | Small fenced site (G5) | Stage 5: the moving types of `place.mate`, with limits, profile inset, `group.map`, nested groups and seeds | 8 | to plan |
 | 10 | Straight skeleton | Roofs on any footprint, full inset, parcels | after 9 (PD-006) | to plan |
 | 11 | Water | Lakes and rivers; shorelines need surface intersection queries (P4d) | after 10 (PD-007) | to plan |
+
+### From plan 3
+
+What the [evaluator core](2026-12-23-evaluator-core-outcome.md) left for each plan, or found that it needs.
+
+- **Every plan with a node that makes rows (5, 6, 8, 9):** the node gives each row a *draw key*, which decides the row's random choices. It must not depend on how deep
+  the group is nested. An id does, so it can't be the key.
+- **Every plan that adds a node:** say whether it gives the same bits on every machine (`Exact`). If a node gets a strict and a fast version, the tier has to go into the cache's key.
+- **4, placement record:**
+  - `resolve` for a connector's name, and a type for frames. Columns can hold vectors but no frames.
+  - The same group at different depths shares no results: a facade at three depths costs three times as much. Prototypes should be made at one depth, or outside the groups.
+- **5, simple building:**
+  - The body has to keep a draw key for each face. Until it does, windows can be chosen for the rows of `series.each`, as in the facade.
+  - `layout.grid` works as a group of 26 nodes. If that is unwieldy, make it an op and keep the group as its reference in a test.
+  - An empty body for `switch`, attributes on a body, and a split for columns of vectors. `logic` and `select` if a graph needs them.
+  - Sizes for the cache are untested for bodies with extra attribute columns.
+  - The promise to read old graph texts starts after this plan (PD-017).
+- **6, barriers and power lines:**
+  - Draw keys for stations and connectors. Rows that take theirs from a document's ids are tested here for the first time.
+  - `place.connectors` has to give a `ref` to the matching connector of the next pole, or the join for the wires is refused.
+  - Sizes for the cache are untested for bodies with curves.
+- **7, terrain:**
+  - Grids are built, up to 4,096 × 4,096 samples. A change reads all samples several times, about 100 ms for 2,000 × 2,000.
+  - The three lanes of a road stay nodes, because a list can't hold lists (PD-014).
+  - `prism_arrays` uses sine and cosine, so a node that calls it isn't exact.
+- **8, vegetation:**
+  - Keeping track of ids costs far more than the work itself: 84 to 250 ms for each op with 100,000 rows. Apply the [remedies](2026-12-23-evaluator-core-outcome/stage-8-proof.md#where-a-run-with-100000-rows-spends-its-time) first.
+  - A column that several tables share counts once for each, so the cache fills up too early.
+  - A change of one row runs the ops on all rows again.
+  - `aggregate` and `random.value`. A collection has at most 2^26 rows.
+- **9, small site:**
+  - `merge` has to decide what happens to draw keys: rows from two `series` can have the same.
+  - `group.map` needs a rule for ids, since an element's id takes the place of a group's node. `seed.derive` is missing too.
 
 ## Later, not approved yet
 

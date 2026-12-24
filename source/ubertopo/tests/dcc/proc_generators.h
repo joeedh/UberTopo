@@ -1,6 +1,6 @@
 #pragma once
 
-/* Generators G2 and G3 (docs/design/procedural-generators.md, section 4) made node by node, as an author
+/* Generators G2 and G3 (docs/design/procedural-generators/nodes.md, section 4) made node by node, as an author
  * would, with the ops of tests/support/proc/generator_table.h. Also what coredcc needs for them: payload
  * types, and a block type with height samples. */
 
