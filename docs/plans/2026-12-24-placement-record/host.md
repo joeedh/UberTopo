@@ -77,7 +77,8 @@ All are payloads without a literal, registered under names with the prefix `proc
 - **No socket type for one connector and none for an instance:** a connector is found by its name, a string, and an instance is a row.
 - **`mate` is an enum parameter,** not a socket.
 - **Now each needs a C++ type** that `add_proc_payloads<"frame", "proto", "connector", "column_name">` makes, and the host has to list the names. The plan for payload sockets registered by name, which is being written, would end that. What it has to allow for this
-  record: a name that comes from an op table at run time, a list type and an opaque type alike, no literal, and an error if a second kit registers the same name for something else.
+  record: a name that comes from an op table at run time, a list type and an opaque type alike, and no literal. What it can't do, says forge-planner: notice that two kits mean different types by one name, since such a type has only its name. The first kit owns the name, and a second registration gets
+  the same type. If two op tables are ever registered in one host, UberTopo has to compare them itself, because only the op table knows what a type is. Nothing does that today, and this plan has one table.
 - **`mat4` and `quat` aren't used,** though coredcc has them with a literal. `mat4` can hold shear, `quat` has no position and usually length 1, and `proc/` has neither type. A gizmo that writes a position and two directions into the
   inputs of `frame.make` would do.
 
@@ -85,5 +86,11 @@ All are payloads without a literal, registered under names with the prefix `proc
 
 1. An instance can be found again by a key of 128 bits, not only by its place in the list.
 2. The mesh of a prototype can come from something that isn't a block of the document.
+
+**Forge-planner's answer** (2026-12-24, from reading coredcc `8e43524`): both can be had, and neither exists yet. The instance list has no plan in coredcc, and that plan will need the owner's approval.
+- **The key:** the list gives the key for a place. Whether a selection in the editor stores the key is still open there.
+- **The mesh:** two conditions for UberTopo's block. It keeps the prototypes alive and gives them again when asked, because nobody may store the interface. All calls come on the thread that owns the `Library`.
+- The renderer needs a second way in, since `GeometryBuffers::update` takes a block today.
+
 
 If one of them can't be had, UberTopo can still draw instances: one block for each prototype, and a table in the block from places to ids. Selections would then have to be translated after each run.
