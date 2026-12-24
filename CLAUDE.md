@@ -108,8 +108,8 @@ defense systems. See `docs/requirements.md`.
 UberTopo must run without coredcc: generators run on worker threads, in batches, in
 simulations and in games, where there is no document. Only authoring needs coredcc.
 
-* **Nothing outside `dcc/` and its tests (`tests/dcc/`) includes or links coredcc.** A
-  scan test that enforces this is recommended but not built yet.
+* **Nothing outside `dcc/` and its tests (`tests/dcc/`) includes or links coredcc.** The
+  test `check_coredcc_includes` enforces this for includes.
 * **Each procedural system has a run part and, if it needs one, an author part,** in
   separate targets. Only the author part links coredcc. Build the run part first, with
   tests that don't build coredcc. The graph evaluator is a run part in its own target,
