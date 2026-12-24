@@ -259,8 +259,11 @@ first in the evaluator's plan (its §5, step 8).
 - IDs are `H128(op site, discriminator)`, where the op site is a node ID with its depth (§3.4), and the discriminator
   can hold ids of parents. Each op declares which discriminator it uses (research §3.2). They share one naming scheme
   with the B-rep kernel.
-- Randomness is counter-based (Philox, already in litestl) and keyed by seed, op site,
-  named stream and element ID. No node holds an RNG state.
+- Randomness is counter-based (Philox, already in litestl). No node holds an RNG state.
+  - A stream is keyed by the seed and a name that the node has as a parameter. It isn't keyed by the op site, whose
+    depth would give a group other picks at another depth.
+  - Which number of the stream a row gets depends on its **draw key**. The op that makes a row gives it one, from a number,
+    an entry's key or the parent's draw key, and never from an id. Ids have a depth and a node in them.
   - **Inside a group** the seed is an explicit input of the group, and the instance's path is not
     part of the key (owner, 2026-12-20; PD-002 in
     [procedural-decisions.md](../procedural-decisions.md)). So equal instances can share results.
@@ -271,6 +274,12 @@ first in the evaluator's plan (its §5, step 8).
 - Research P2 and P5: verifying traces with early cutoff, content-addressed immutable values with
   structural sharing, incrementality at keyed-collection granularity and not only per node.
 - Determinism under parallelism: canonical order by stable key, never by completion order.
+- **Collections and columns are built** (`proc/nodes/`, value types `coll` and `column`; the ops are in
+  [collections.md](../plans/2026-12-23-evaluator-core/collections.md)).
+  - A row has an id, a draw key and named columns. Rows keep the order in which an op made them, and that order is part of the
+    value. No id may come from a row's place.
+  - A column on its own knows the ids of its rows, and ops match rows by id.
+  - The cache works on whole collections so far, not on their rows.
 
 ### 3.8 Dependencies are dynamic and region-keyed
 
