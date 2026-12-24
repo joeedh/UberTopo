@@ -12,41 +12,38 @@ static void append_number(string &out, double v, bool first)
   append_float(out, v);
 }
 
-void append_literal(string &out, const OpTable &table, const Value &v)
+bool append_literal(string &out, const OpTable &table, const Value &v)
 {
   const TypeDef &t = *table.type(v.type);
-  int numbers = 0;
   switch (t.kind) {
   case TypeKind::Bool:
     append(out, v.b ? "true" : "false");
-    break;
+    return true;
   case TypeKind::Int:
     append_int(out, v.i);
-    break;
+    return true;
   case TypeKind::String:
     append_quoted(out, view(v.s));
-    break;
+    return true;
   case TypeKind::Enum:
     append(out, view(t.items[int(v.i)]));
-    break;
+    return true;
   case TypeKind::Float:
-    numbers = 1;
-    break;
   case TypeKind::Vec2:
-    numbers = 2;
-    break;
   case TypeKind::Vec3:
-    numbers = 3;
-    break;
   case TypeKind::Vec4:
-    numbers = 4;
+    for (int c = 0; c < components(t.kind); c++) {
+      append_number(out, v.f[c], c == 0);
+    }
+    return true;
+  case TypeKind::Opaque:
+  case TypeKind::Ref:
+  case TypeKind::Snapshot:
+  case TypeKind::List:
+  case TypeKind::Pair:
     break;
-  default:
-    break; /* no literals */
   }
-  for (int c = 0; c < numbers; c++) {
-    append_number(out, v.f[c], c == 0);
-  }
+  return false;
 }
 
 static void append_socket(string &out, std::string_view word, const InterfaceSocket &s, const OpTable &table)

@@ -110,9 +110,12 @@ bool LineReader::finish()
 
 bool read_literal(LineReader &r, const OpTable &table, TypeId type, size_t first, Value &out)
 {
+  return read_literal(r, table, type, first, r.tokens.size() - first, out);
+}
+
+bool read_literal(LineReader &r, const OpTable &table, TypeId type, size_t first, size_t count, Value &out)
+{
   const TypeDef &t = *table.type(type);
-  const size_t count = r.tokens.size() - first;
-  size_t numbers = 0;
   out = Value();
   out.type = type;
   const std::string_view token = count > 0 ? r.tokens[first] : std::string_view();
@@ -142,20 +145,18 @@ bool read_literal(LineReader &r, const OpTable &table, TypeId type, size_t first
     }
     return wrong();
   case TypeKind::Float:
-    numbers = 1;
-    break;
   case TypeKind::Vec2:
-    numbers = 2;
-    break;
   case TypeKind::Vec3:
-    numbers = 3;
-    break;
   case TypeKind::Vec4:
-    numbers = 4;
     break;
-  default:
+  case TypeKind::Opaque:
+  case TypeKind::Ref:
+  case TypeKind::Snapshot:
+  case TypeKind::List:
+  case TypeKind::Pair: /* no literals */
     return wrong();
   }
+  const size_t numbers = size_t(components(t.kind));
   if (count != numbers) {
     return wrong();
   }

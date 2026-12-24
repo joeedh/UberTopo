@@ -42,6 +42,12 @@ static Hash128 hash_value(const TypeDef &type, const Value &v)
       }
     }
     break;
+  case TypeKind::List: {
+    /* as list_fns() hashes one that a node gave */
+    const List *list = as_list(v.object.get());
+    h.h128(list ? list->hash() : type.list->empty_hash);
+    break;
+  }
   default:
     break;
   }

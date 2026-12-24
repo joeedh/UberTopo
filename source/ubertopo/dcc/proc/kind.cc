@@ -25,6 +25,7 @@ string proc_socket_name(const proc::TypeDef &type)
     return type.name; /* coredcc has the same names */
   case TypeKind::Enum:
   case TypeKind::Snapshot:
+  case TypeKind::List: /* the bridge doesn't take lists yet: check_op() refuses the parameter */
     return string();
   case TypeKind::Opaque:
   case TypeKind::Ref:
@@ -98,7 +99,7 @@ cd::Status check_socket(const cd::SocketTypeRegistry &sockets, const proc::OpTab
   const proc::TypeDef &type = *table.type(id);
   const string name = proc_socket_name(type);
   if (name.size() == 0) {
-    return refuse(cd::StatusCode::Unsupported, op, socket, "coredcc has no socket for an enum or a snapshot");
+    return refuse(cd::StatusCode::Unsupported, op, socket, "coredcc has no socket for an enum, a list or a snapshot");
   }
   if (type.kind != TypeKind::Pair && !sockets.find(view(name))) {
     return refuse(cd::StatusCode::FailedPrecondition, op, socket,

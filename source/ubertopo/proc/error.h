@@ -39,6 +39,7 @@ enum class ErrorCode : uint8_t {
   NoneNotAllowed,
   /** NaN, infinity, or a number no double can hold. */
   NotFinite,
+  /** Also two entries of a list with one key. */
   DuplicateId,
   Cycle,
   /** A definition that contains itself. */

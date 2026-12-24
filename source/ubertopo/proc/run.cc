@@ -430,6 +430,8 @@ bool Runner::step_op(Task t, int n)
   const OpDef &op = *table_.op(node.op);
   int literal = p.first_literal[n];
   OpCall call;
+  call.table_ = &table_;
+  call.op_ = &op;
   for (const ParamDef &param : op.params) {
     call.params_.append(param.structural ? nullptr : &p.literals[literal++].value());
   }
@@ -545,7 +547,15 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
       if (!given.object) {
         return fail(t.frame, node.id, ErrorCode::OpFailed, name + " wasn't given");
       }
-      if (table_.type(def.type)->fns.empty()) {
+      const TypeDef &type = *table_.type(def.type);
+      if (type.kind == TypeKind::List) {
+        const ValueFault fault = check_value(table_, list_value(def.type, given.object), def.type);
+        if (fault != ValueFault::Ok) {
+          return fail(t.frame, node.id, fault == ValueFault::NotFinite ? ErrorCode::NotFinite : ErrorCode::OpFailed,
+                      name + ": " + list_fault_text(fault));
+        }
+      }
+      if (type.fns.empty()) {
         return fail(t.frame, node.id, ErrorCode::NoFunction, name + " has a type without functions");
       }
       Datum v;
@@ -563,6 +573,7 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
     case ValueFault::NotFinite:
       return fail(t.frame, node.id, ErrorCode::NotFinite, name + " isn't a finite number");
     case ValueFault::WrongType:
+    case ValueFault::TooLarge: /* only lists */
       return fail(t.frame, node.id, ErrorCode::OpFailed, name + " wasn't given, or has another type");
     }
   }

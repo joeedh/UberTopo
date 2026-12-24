@@ -6,6 +6,24 @@
 
 namespace ubertopo::proc {
 
+/** The entries that an op works on (OpCall::records()). */
+struct Records {
+  /** Null if records() found an error, which it has reported. */
+  ListPtr list;
+  /** By entry: what to give OpCall::make_id() for the ids that are made from it. It follows from the
+   * entry's key, so it stays when other entries come and go; without a key, from its place. */
+  Vector<PersistentId> names;
+
+  explicit operator bool() const
+  {
+    return bool(list);
+  }
+  int size() const
+  {
+    return list ? list->size() : 0;
+  }
+};
+
 /** One call of an op. A function reads the inputs and parameters, and then either gives every
  * output or calls fail(). Equal inputs and parameters have to give equal outputs, as results are
  * cached: it may not look at a clock, a file or anything it changed itself.
@@ -28,7 +46,7 @@ public:
   {
     return inputs_[input].value().f[0];
   }
-  /** Of an opaque or Ref input that is given. @p T is the class its type's ops make. */
+  /** Of an opaque, Ref or list input that is given. @p T is the class its type's ops make. */
   template <typename T> const T &object(int input) const
   {
     return static_cast<const T &>(*inputs_[input].object());
@@ -37,6 +55,19 @@ public:
   const Value &param(int i) const
   {
     return *params_[i];
+  }
+  /** The list of a parameter, after that of the optional input @p before, which has the same type
+   * (-1: there is none). Two entries with one key, or too many entries, are an error: the result is
+   * then false, and the function has to return. */
+  Records records(int param, int before = -1);
+
+  const OpDef &op() const
+  {
+    return *op_;
+  }
+  const OpTable &table() const
+  {
+    return *table_;
   }
 
   /** The id of an element that this node makes. @p what tells it apart from the others the node
@@ -67,11 +98,19 @@ public:
     given_[output].object = std::move(v);
     given_[output].set = true;
   }
+  /** ListBuilder::finish(), or Records::list. */
+  void give(int output, const ListPtr &v)
+  {
+    give(output, ObjectPtr(v.get()));
+  }
 
-  /** The run ends with this error. @p input is the one that is to blame, if any: the error then
-   * names the node its value is from. */
+  /** The run ends with this error, or with the one of an earlier call. @p input is the one that is
+   * to blame, if any: the error then names the node its value is from. */
   void fail(string message, int input = -1)
   {
+    if (failed_) {
+      return;
+    }
     failed_ = true;
     message_ = std::move(message);
     blamed_ = input;
@@ -84,11 +123,16 @@ public:
 
 private:
   friend class Runner;
+  friend void add_list_entry(OpCall &call);
+  Records join_records(const ListTypePtr &type, const List *own, int before);
+
   struct Given {
     Value value;
     ObjectPtr object;
     bool set = false;
   };
+  const OpTable *table_ = nullptr;
+  const OpDef *op_ = nullptr;
   Vector<Datum, 4> inputs_;
   Vector<const Value *> params_;
   Vector<Given, 1> given_;

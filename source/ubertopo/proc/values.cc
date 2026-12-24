@@ -1,5 +1,7 @@
 #include "ubertopo/proc/line_reader.h"
 
+#include <algorithm>
+
 namespace ubertopo::proc {
 
 using detail::LineReader;
@@ -76,6 +78,11 @@ static bool is_snapshot(const OpTable &table, TypeId type)
   return table.type(type)->kind == TypeKind::Snapshot;
 }
 
+static bool is_list(const OpTable &table, TypeId type)
+{
+  return table.type(type)->kind == TypeKind::List;
+}
+
 static bool has_equal_ids(const Value &v)
 {
   Vector<PersistentId> ids;
@@ -111,6 +118,15 @@ bool check_values(const Program &program, const OpTable &table, const Layout &la
       return fail(ErrorCode::NotFinite, def, node, name + " isn't finite");
     case ValueFault::WrongType:
       return fail(ErrorCode::WrongType, def, node, name + " isn't a " + table.type(type)->name);
+    case ValueFault::TooLarge:
+      return fail(ErrorCode::TooLarge, def, node, name + ": " + list_fault_text(ValueFault::TooLarge));
+    }
+    if (is_list(table, type) && v.object) {
+      Vector<PersistentId> names;
+      string why;
+      if (!name_entries(*as_list(v.object.get()), names, why)) {
+        return fail(ErrorCode::DuplicateId, def, node, name + ": " + why);
+      }
     }
     if (is_snapshot(table, type) && has_equal_ids(v)) {
       return fail(ErrorCode::DuplicateId, def, node, name + " has two rows with one id");
@@ -147,11 +163,40 @@ bool check_values(const Program &program, const OpTable &table, const Layout &la
       }
       continue;
     }
+    if (is_list(table, root.ins[i].type)) {
+      return fail(ErrorCode::NoLiteral, program.root, 0, name + " takes a list, so it can only be `none`");
+    }
     if (!check_one(program.root, 0, name, values.inputs[i], root.ins[i].type)) {
       return false;
     }
   }
   return true;
+}
+
+/* `list d1/30.corners corner 2 at key` and its rows */
+static void append_list(string &out, const OpTable &table, const TypeDef &type, std::string_view address,
+                        const List *list)
+{
+  const int size = list ? list->size() : 0;
+  append(out, "list ");
+  append(out, address);
+  out += ' ';
+  append(out, view(type.name));
+  out += ' ';
+  append_int(out, size);
+  for (const ListType::Field &f : type.list->fields) {
+    out += ' ';
+    append(out, view(f.name));
+  }
+  out += '\n';
+  for (int e = 0; e < size; e++) {
+    append(out, "  row");
+    for (int i = 0; i < int(type.list->fields.size()); i++) {
+      out += ' ';
+      append_literal(out, table, list->value(e, i));
+    }
+    out += '\n';
+  }
 }
 
 string write_values(const Program &program, const OpTable &table, const Layout &layout, const RunValues &values,
@@ -168,6 +213,10 @@ string write_values(const Program &program, const OpTable &table, const Layout &
     for (size_t i = 0; i < slots.size(); i++) {
       const Value &v = values.defs[d][i];
       const string address = slot_address(program.defs[d], table, layout.number[d], slots[i]);
+      if (is_list(table, slots[i].type)) {
+        append_list(out, table, *table.type(slots[i].type), view(address), as_list(v.object.get()));
+        continue;
+      }
       if (!is_snapshot(table, slots[i].type)) {
         append(out, "value ");
         append(out, view(address));
@@ -251,6 +300,69 @@ static bool read_snapshot(LineReader &r, const TypeDef &type, TypeId id, Value &
   return false;
 }
 
+/* The same for the list whose first line is the current one. The count in that line is only compared:
+ * it may be a lie, so nothing is allocated for it. */
+static bool read_list(LineReader &r, const OpTable &table, TypeId id, Value &out)
+{
+  const TypeDef &type = *table.type(id);
+  const Vector<ListType::Field> &fields = type.list->fields;
+  auto expected = [&]() {
+    string message = "the list's type, its number of entries and the names of its fields: `";
+    append(message, view(type.name));
+    append(message, " COUNT");
+    for (const ListType::Field &f : fields) {
+      message += ' ';
+      append(message, view(f.name));
+    }
+    message += '`';
+    return r.malformed(view(message));
+  };
+  int64_t count = 0;
+  bool ok = r.tokens.size() == fields.size() + 4 && r.tokens[2] == view(type.name) &&
+            parse_int(r.tokens[3], count) && count >= 0;
+  for (size_t i = 0; ok && i < fields.size(); i++) {
+    ok = r.tokens[i + 4] == view(fields[i].name);
+  }
+  if (!ok) {
+    return expected();
+  }
+  if (count > kMaxListEntries) {
+    return r.fail(ErrorCode::TooLarge, list_fault_text(ValueFault::TooLarge));
+  }
+  size_t width = 1;
+  for (const ListType::Field &f : fields) {
+    width += size_t(std::max(components(f.kind), 1));
+  }
+
+  ListBuilder builder(type.list);
+  Vector<Value> values;
+  values.resize(fields.size());
+  const int line = r.line;
+  while (r.next()) {
+    if (r.indent != 2 || builder.size() == count) {
+      if (r.indent == 2 || builder.size() != count) {
+        r.line = line;
+        return r.malformed("as many rows as the list's first line says");
+      }
+      out = list_value(id, builder.finish());
+      return true;
+    }
+    if (!r.is(2, "row", width)) {
+      return r.malformed("a row of the list: `row` and a value for each field");
+    }
+    size_t at = 1;
+    for (size_t i = 0; i < fields.size(); i++) {
+      const size_t tokens = size_t(std::max(components(fields[i].kind), 1));
+      if (!read_literal(r, table, fields[i].type, at, tokens, values[i])) {
+        return false;
+      }
+      at += tokens;
+    }
+    builder.append(values.data());
+  }
+  return false;
+}
+
 /* The lines have to be exactly those that the graph asks for, so the reader goes through the graph
  * and compares. `next` is called once a line is used up. */
 static bool read_lines(LineReader &r, const Program &program, const OpTable &table, const Layout &layout,
@@ -309,8 +421,15 @@ static bool read_lines(LineReader &r, const Program &program, const OpTable &tab
         enter(d, slot_node(def, slots[i]));
         const string address = slot_address(def, table, layout.number[d], slots[i]);
         Value &v = values.defs[d][i];
-        if (!expect(snapshots ? view(type.name) : std::string_view("value"), view(address))) {
+        const bool list = type.kind == TypeKind::List;
+        if (!expect(snapshots ? view(type.name) : std::string_view(list ? "list" : "value"), view(address))) {
           return false;
+        }
+        if (list) {
+          if (!read_list(r, table, slots[i].type, v)) {
+            return false;
+          }
+          continue;
         }
         if (snapshots ? !read_snapshot(r, type, slots[i].type, v)
                       : !read_literal(r, table, slots[i].type, 2, v) || !r.next()) {

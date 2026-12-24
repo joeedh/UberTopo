@@ -6,30 +6,9 @@
  * makes coredcc node types from it, and the run side checks a text against it, so both read the
  * same signatures. proc/ knows no geometry: a body or a `Ref` to a face is a type with a name. */
 
-#include "ubertopo/proc/object.h"
-#include "ubertopo/proc/value.h"
+#include "ubertopo/proc/list.h"
 
 namespace ubertopo::proc {
-
-enum class TypeKind : uint8_t {
-  Bool,
-  Int,
-  Float,
-  String,
-  Vec2,
-  Vec3,
-  Vec4,
-  /** One of a list of names. */
-  Enum,
-  /** Made by nodes only: a body, points. */
-  Opaque,
-  /** Names an element by persistent id. Made by nodes only, never a literal (DEC-025). */
-  Ref,
-  /** Rows of an id and numbers, taken from the document. Only a parameter can be one. */
-  Snapshot,
-  /** What ties a feedback.read to its feedback.write. */
-  Pair,
-};
 
 struct TypeDef {
   /** An identifier, or several joined by dots. */
@@ -40,7 +19,10 @@ struct TypeDef {
   /** Snapshot: what its lines start with, and how many numbers a row has (1 to 4). */
   string row;
   int columns = 0;
-  /** Opaque and Ref: all of them, or none if no graph with the type is run. */
+  /** List: its fields. Only add_list() makes these types. */
+  ListTypePtr list;
+  /** Opaque and Ref: all of them, or none if no graph with the type is run. A list type has them
+   * from add_list(). */
   TypeFns fns;
 };
 
@@ -99,11 +81,17 @@ public:
   /** The add functions return the new index, or -1 and say why in @p why. */
   TypeId add_type(TypeDef type, string &why);
   /** Refused: a `Ref` parameter, a parameter of a type without literals (a value parameter may
-   * be a snapshot), a snapshot or pair socket, a name that is taken or isn't an identifier. */
+   * be a snapshot or a list), a snapshot or pair socket, a default for a list input, a name that is
+   * taken or isn't an identifier. */
   int add_op(OpDef op, string &why);
+  /** Adds a list type, and the op `NAME.add` that adds an entry to a list: the optional input
+   * `before` of the type, an input for each field, and the output `items`. An enum field is a value
+   * parameter of the op, as coredcc has no enum sockets yet (PD-011). An op that takes a list has a
+   * value parameter of the type and an optional input `before` (OpCall::records()). */
+  TypeId add_list(ListDef def, string &why);
   /** Adds `feedback.read.<type>` (input `initial`; outputs `value`, `pair`) and
    * `feedback.write.<type>` (inputs `pair`, `value`). Returns the index of the read; the write
-   * is the one after it. */
+   * is the one after it. Refused for a list, which a state can't hold. */
   int add_feedback(TypeId type, string &why);
 
   const TypeDef *type(TypeId id) const
@@ -136,14 +124,14 @@ public:
 private:
   int insert(OpDef op, string &why);
   bool valid_default(const Value &v, TypeId type) const;
+  bool valid_list_default(const Value &v, TypeId type) const;
 
   Vector<TypeDef> types_;
   Vector<OpDef> ops_;
 };
 
 /** Whether @p v is a value of @p type that a text can hold: the enum item exists, every number is
- * finite. `none` isn't. */
-enum class ValueFault : uint8_t { Ok, WrongType, NotFinite };
+ * finite, a list isn't too long. `none` isn't. Equal keys in a list are for check_values(). */
 ValueFault check_value(const OpTable &table, const Value &v, TypeId type);
 
 } // namespace ubertopo::proc

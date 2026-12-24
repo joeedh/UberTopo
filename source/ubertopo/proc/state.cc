@@ -210,6 +210,9 @@ bool read_state(std::string_view text, const OpTable &table, const Limits &limit
         return false;
       }
     }
+    else if (!table.has_literal(type)) {
+      return r.fail(ErrorCode::WrongType, string("a state can't hold a value of type ") + table.type(type)->name);
+    }
     else {
       Value v;
       if (!read_literal(r, table, type, 3, v)) {
