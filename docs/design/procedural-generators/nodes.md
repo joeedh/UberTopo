@@ -1,7 +1,7 @@
 # Procedural generators: the nodes and their order
 
 Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stage 0 is built, except for the nodes that are
-listed there as missing. The nodes of the later stages are **proposals**, except where "Exists" says that stage 0 has them. "Exists" was
+listed there as missing, and so are the first nodes of stage 1. The other nodes of the later stages are **proposals**, except where "Exists" says that stage 0 has them. "Exists" was
 checked in the source on 2026-12-20, and on 2026-12-24 for placements.
 
 ## 3. Helper nodes by stage
@@ -23,10 +23,10 @@ How to read the tables:
   - **Group:** no op of its own. It is a graph of other nodes, shipped as a library group.
   - A node should be a group unless that would be slow or lose stable ids, because every op has a version to
     maintain.
-- **What the groups need from the ops:** `layout.grid` and the arrays work as groups because `series.each` makes one
+- **What the groups need from the ops:** a layout and the arrays work as groups because `series.each` makes one
   series per element of a collection (rows, then columns in each row), and `column.vec3` makes points from columns.
-  - `layout.grid` is built as a group, in the graph that [proves plan 3](../../plans/2026-12-23-evaluator-core/proof.md).
-    It takes 26 nodes. If that is unwieldy, plan 5 makes it an op.
+  - The graph that [proves plan 3](../../plans/2026-12-23-evaluator-core/proof.md) has `layout.grid` as a group of 26 nodes.
+    That was unwieldy, so plan 5 made it an op.
   - Columns can hold frames and prototypes ([plan 4](../../plans/2026-12-24-placement-record-outcome.md)). `column.frame` makes frames from
     points and directions, and `column.lookup` finds prototypes by name.
 - **One mate op (PD-009):** fastening is `place.mate` with the type fastened. That type is
@@ -62,6 +62,9 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `column.math` | Op | column, column or number → column | + − × ÷, min and max, row by row | Kept | all |
 | `column.floor` | Op | column → column of ints | Rounds down | Kept | G1 |
 | `column.compare`, `column.is` | Op | column, column, number or text → column of flags | Compares numbers, or texts for equality | Kept | all |
+| `logic` | Op | one or two columns of flags → column of flags | And, or, not | Kept | all |
+| `select` | Op | column of flags; for no and for yes a column, a number or a text → column | Chooses row by row | Kept | all |
+| `column.text` | Op | Coll, text → column | The same text in every row | Kept | G1 |
 | `column.vec3` | Op | three columns → column of vectors | | Kept | G2 |
 | `column.has_ref` | Op | column of Refs → column of flags | Whether a Ref is set. It doesn't look for the row | Kept | all |
 | `frame.make`, `frame.split` | Op | point, directions x and z ↔ frame | A position and a turn. Without scale | – | all |
@@ -83,8 +86,6 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Plan | Effort |
 |---|---|---|---|---|---|---|---|
-| `logic` | Op | columns of flags → same | And, or, not | Kept | all | The first that needs it, likely 5 | S |
-| `select` | Op | column of flags, a, b → column | Chooses per element | Kept | all | The first that needs it, likely 5 | S |
 | `resolve` | Op | external id → Ref, status | The only way for an id from outside to become a Ref. Connectors don't need it, because the ops find them by name | Kept | – | With overrides, which have no plan yet | M |
 | `aggregate` | Op | Coll, column, group key → Coll | Count, sum, min, max | Group key | G1, G4, G5 | 8 | S |
 | `random.value` | Op | Coll, seed, name, range → column | A random number for each row | Kept | G4 | 8 | S |
@@ -108,14 +109,22 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 **[Plan 5](../../plans/2026-12-24-simple-building.md) builds this stage, with other in- and outputs than this table:** the ops work on a light `shape`, and
 `body.finish` makes the `Body` at the end (PD-024). [Its ops](../../plans/2026-12-24-simple-building/ops.md) count where the two differ.
 
+**Built** ([outcome](../../plans/2026-12-24-simple-building-outcome.md)):
+
+| Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by |
+|---|---|---|---|---|---|
+| `profile.make` | Op | list of corners with keys → Profile | Checks an outline with holes and turns its rings the right way: crossings, short sides, corners close to a side | The corner's key | all |
+| `profile.rect` | Op | width, depth → Profile | A rectangle | The corner's key, `a` to `d` | G1 |
+| `frame.fit` | Op | Profile → Profile, frame | Moves a footprint into a frame of its own along its longest side | Kept | G1, G5 |
+| `layout.grid` | Op | Coll of walls, spacing, margin, width, height, sill → Coll of openings | Evenly spread openings on each wall, as data only | (wall, bay) | G1, G5 |
+
+**Not built yet:**
+
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
-| `profile.make` | Op | points or width and depth → Profile | Builds and checks polygons: winding, crossings, tiny edges | Corner key from the input; else index, flagged unstable | all | No (checks partly: `geom/predicates.h`) | M |
-| `frame.fit` | Op | Profile → Profile, frame | Moves a footprint into its own axis-aligned frame | Kept | G1, G5 | No | S |
 | `measure` | Op | Coll or Body → columns | Length, area, volume, normal, bounds | Kept | all | Partly: `topo/face_volume.h` | S |
 | `extrude` | Op | Profile, levels, caps on or off → Body | Walls, floors and ceilings for a stack of levels; an open profile gives a sheet | (side, level), (cap, level) | G1, G2, G4 | Tests only: `tests/support/prisms.h` | M |
 | `body.elements` | Op | Body, kind → Coll | Faces, edges or regions as records, to filter and tag; tags can be written back | Kept | all | No | S |
-| `layout.grid` | Group | walls, module, margin, storey height, sill → Coll of openings | Bays and windows on a wall, as data only | (wall, bay), then (bay, storey) | G1, G5 | In a test graph, `tests/data/proc/facade.graph.txt`: the middle and the sill of each opening, without its size | S |
 | `face.openings` | Op | Body, face Refs, rectangles, depth → Body | Rebuilds each wall with holes; adds reveals and panes | (rectangle key, pane or reveal side) | G1 | Partly: `Editor::make_face` with holes, `kill_face` | M |
 | `roof.pitched` | Op | Body, kind, pitch → Body | Gable, hip or shed on a rectangular plan; refuses others | (eave edge key) | G1 | Tests only: `tests/support/csg_buildings.h` | S |
 | `body.finish` | Op | Body, occupancy by tag → Body | Builds regions, states solid or empty, validates | Kept | all | Yes: `topo/regions.h`, `topo/occupancy.h` | S |
