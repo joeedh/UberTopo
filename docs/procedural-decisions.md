@@ -167,3 +167,12 @@ The questions are in [plan 4](plans/2026-12-24-placement-record.md), under "For 
 
 ### PD-021: A part on a mirrored parent is mirrored, unless the user says otherwise
 - **Decided:** mirrored is the default, and the user can switch it off for a part, such as a sign with text.
+
+## PD-022: Plan 4, the placement record, is approved (2026-12-24)
+
+The session asked whether to build plan 4 on a new branch, and whether to make the sorting of ids faster first, in a pull request of its own. The owner:
+
+> yes do the row id sorting fix then begin plan 4
+
+- **Decided:** draft 3 of [plan 4](plans/2026-12-24-placement-record.md) is built, in its six stages.
+- The owner knew that the changes of draft 3 had no further check by a fresh agent.
