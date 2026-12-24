@@ -1,7 +1,7 @@
 # The text of a procedural graph
 
 Status: **built** (2026-12-23), stages 1 and 3 (scripts) of the [bridge spike](../plans/2026-12-23-bridge-spike.md), and lists of
-records and grids of samples from stages 1 to 3 of the [evaluator core](../plans/2026-12-23-evaluator-core.md). Version 1 carries no promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
+records and grids of samples from stages 1 to 4 of the [evaluator core](../plans/2026-12-23-evaluator-core.md). Version 1 carries no promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
 
 A procedural graph is written as two texts:
 
@@ -177,7 +177,8 @@ size 1000 1000
 - After the newline of the second line come the samples, row by row, each as a double of 8 bytes, little-endian. Nothing follows them.
 - So the file has the same bytes on every platform. It has to be copied as a binary file, without converting line endings.
 - The file doesn't have the type's name, so one file can serve two types.
-- A saved run is a graph text, a values text and a folder with these files.
+- A saved run is a graph text, a values text and a folder with these files. An example of the two texts is `g3.graph.txt` with
+  `g3.large.values.txt` in `source/ubertopo/tests/data/proc/`; `test_proc_run` makes the folder.
 
 **When a run asks for the samples** (`RunOptions::data`):
 
