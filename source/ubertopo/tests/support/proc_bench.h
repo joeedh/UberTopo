@@ -156,4 +156,17 @@ struct Bench {
   }
 };
 
+/** Gives @p to the values of @p from, whose definitions it has too, by their labels. @p to may have more. */
+inline void copy_values(const Bench &from, Bench &to)
+{
+  for (size_t d = 0; d < from.values.defs.size(); d++) {
+    for (size_t e = 0; e < to.program.defs.size(); e++) {
+      if (view(to.program.defs[e].label) == view(from.program.defs[d].label)) {
+        to.values.defs[e] = from.values.defs[d];
+      }
+    }
+  }
+  to.values.inputs = from.values.inputs;
+}
+
 } // namespace ubertopo::test

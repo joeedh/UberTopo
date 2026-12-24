@@ -1,0 +1,28 @@
+ubertopo-run 1
+graph 58fcaa010ea5e7a6cbe360db7db286ad
+value d1/101.b -2
+value d1/105.number 1e-06
+value d1/106.number 0
+value d1/110.first 0
+value d1/114.number 0
+value d1/116.number 0.5
+value d1/117.number 0
+value d1/121.first 0
+list d2/101.items wall 4 key use width storeys
+  row 1 street 10 2
+  row 2 party 8 2
+  row 3 street 1.2 3
+  row 4 street 6.8 1
+value d2/103.text "street"
+value d2/105.2 3
+value d2/105.3 0.5
+value d2/105.4 3
+value d2/105.5 0.9
+list d2/106.choices choice 3 item weight
+  row "plain" 5
+  row "tall" 3
+  row "bay" 1
+value d2/108.b 0
+input 1 1
+input 2 1
+end
