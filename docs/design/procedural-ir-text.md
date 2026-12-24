@@ -1,13 +1,14 @@
 # The text of a procedural graph
 
 Status: **built** (2026-12-23), stages 1 and 3 (scripts) of the [bridge spike](../plans/2026-12-23-bridge-spike.md), and lists of
-records from stages 1 and 2 of the [evaluator core](../plans/2026-12-23-evaluator-core.md). Version 1 carries no promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
+records and grids of samples from stages 1 to 3 of the [evaluator core](../plans/2026-12-23-evaluator-core.md). Version 1 carries no promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
 
 A procedural graph is written as two texts:
 
 - **The graph text** says which ops run and how they are linked.
 - **The values text** has everything a user changes without changing the graph: parameters, literals, the inputs of the
-  run, and curves or terrain taken from a document. It names the graph text it belongs to by hash.
+  run, and curves or terrain taken from a document. It names the graph text it belongs to by hash. The samples of a large
+  grid are the exception: the text names them by hash, and they are in a file (see "Grids").
 
 ## One text for a program
 
@@ -115,11 +116,13 @@ short here.
 | `input ID LITERAL` or `input ID none` | An input of the root, by its interface id. All of them are listed |
 | `TYPE ADDRESS HASH` | A snapshot parameter: data copied from a document. The hash is checked on reading |
 | `ROW ID NUMBER...` | One element of the snapshot above it, with its persistent id |
+| `grid ADDRESS TYPE HASH ROWS COLUMNS` | A parameter that is a grid: its type, the hash of its samples, and its size |
+| `row NUMBER...` | One row of the grid above it, with a number for each column. Only a grid of at most 4,096 samples has them |
 
 - **Addresses:** `d1/57.factor` is a parameter or an input of node 57, `d3/21.812` an input of a group node, and
   `d3/4` the result 4.
 - **Order:** the `value` and `list` lines follow the graph text, mixed; the parameters of a node come before its inputs. Then come the
-  inputs, then the snapshots in the graph text's order.
+  inputs, then the snapshots and grids, mixed, in the graph text's order.
 - **All of them are there.** A missing value is an error, as is one the graph has no place for.
 
 ### Lists
@@ -140,8 +143,48 @@ The type `corner` has a field `at` of type `vec2` and a field `key` of type `int
 - **Keys:** a type may name one of its fields, an int or a string, as the key. Two entries with one key are an error that names both,
   counted from 0: `d1/30.corners: entries 1 and 4 have the key 7`. The keys 0 and `""` mean that the entry has none.
 - **An input of the root** whose type is a list can only be `none`, as a list isn't a literal.
-- **Words that no snapshot type can have as its name:** `value`, `input`, `graph`, `end`, `list`, `grid` and `row`. The word `grid` is
-  kept free for grids of samples.
+- **Words that no snapshot type can have as its name:** `value`, `input`, `graph`, `end`, `list`, `grid` and `row`.
+
+### Grids
+
+A grid is rows × columns of numbers without ids, such as heights, densities or masks (PD-012, PD-015).
+
+```
+grid d1/5.heights samples 38db011d1d8361281a4324e09c337406 2 3
+  row 1 2 3
+  row 4 5 6
+grid d1/6.heights samples 88aa... 1000 1000
+```
+
+The second hash is cut short here.
+
+- **A grid of up to 4,096 samples has its rows in the text, and a larger one never has.** The reader refuses a small grid
+  without rows and a large one with rows, so a program still has exactly one text.
+- **The size:** at most 2^24 samples (4,096 × 4,096). A grid without samples is `0 0`; only one of the two being 0 is refused. A parameter
+  that nobody set is that empty grid.
+- **What the reader checks:** the hash of the rows, if there are any. For a large grid it can't notice a wrong hash or size. The run
+  notices when it gets the samples.
+- **NaN and infinity** are refused, in the text and in a file.
+
+**The file of a large grid** is called `HASH.grid`, with the hash as it is in the text (32 hexadecimal digits). `write_grid()` makes one, and
+`FolderData` reads those of a folder (`proc/data_source.h`).
+
+```
+ubertopo-grid 1
+size 1000 1000
+```
+
+- After the newline of the second line come the samples, row by row, each as a double of 8 bytes, little-endian. Nothing follows them.
+- So the file has the same bytes on every platform. It has to be copied as a binary file, without converting line endings.
+- The file doesn't have the type's name, so one file can serve two types.
+- A saved run is a graph text, a values text and a folder with these files.
+
+**When a run asks for the samples** (`RunOptions::data`):
+
+- Only when it calls an op that has the grid, and once for each hash in a run. A result from the cache doesn't need them, nor does
+  an op that nothing uses.
+- It compares the hash and the size with the text. If they differ, or if there are no samples, the run fails with the error `Data`. The error
+  names the node, the hash and the reason, and nothing of that op is put into the cache.
 
 ## Literals
 
@@ -163,7 +206,7 @@ The type `corner` has a field `at` of type `vec2` and a field `key` of type `int
 
 - Built in: `bool`, `int`, `float`, `string`, `vec2`, `vec3`, `vec4`, and `pair`, which only feedback nodes use.
 - Registered in the op table by name: enums, opaque types such as a body, `Ref` types, snapshot types (a row name and
-  1 to 4 numbers a row), and list types. `proc/` knows nothing else about them.
+  1 to 4 numbers a row), list types, and grid types. `proc/` knows nothing else about them.
 - **A list type** (`OpTable::add_list`) has a name and fields. A field has a type with literals, so there are no lists in lists (PD-014)
   and no `Ref` fields. No field can be called `length`, `active` or `before`.
   - A list is a value parameter of an op, or a value on links, also through groups. It is never a structural parameter, and it
@@ -174,6 +217,8 @@ The type `corner` has a field `at` of type `vec2` and a field `key` of type `int
     its own (`OpCall::records()`).
   - An entry's key names the elements that are made from it, or its place in the joined list if it has no key. Entries with keys can
     be moved, added and removed, and the elements of the others keep their ids. This holds within one op's node.
+- **A grid type** has only a name. It is allowed only as a value parameter of an op, which reads it with `OpCall::grid()`. It is refused as a
+  structural parameter, on links, as an interface socket, as a list's field, in feedback and in a state.
 - A link needs the same type at both ends. The only conversions are int to float and float to int, done by the run side.
 - `none` is allowed for an op's optional input. An input of a definition accepts `none` when everything it feeds does.
   A result is never `none`.
@@ -239,3 +284,5 @@ def d1 script
 - **Of a snapshot:** over the type's name, the ids, and the bits of the numbers.
 - **Of a list:** over the type's name, the names of the fields, the number of entries, and each value: the bits of a number, and
   the name of an enum's item. The text doesn't have it. A list hashes the same as a parameter and on a link.
+- **Of a grid:** over the rows, the columns and the bits of the samples, without the type's name. `0` and `-0` are different samples. An op's
+  key in the cache has the type's name, this hash, and the size as the text says it.
