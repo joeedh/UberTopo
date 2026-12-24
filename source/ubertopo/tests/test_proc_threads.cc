@@ -156,7 +156,9 @@ private:
   }
   std::string hex(Hash128 h) const
   {
-    return h.hex().c_str();
+    proc::string out;
+    proc::append_hash(out, h); /* not hex(): check_shared_symbols */
+    return out.c_str();
   }
 
   bool read(const std::string &text, Program &program, Layout &layout)

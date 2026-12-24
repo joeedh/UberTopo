@@ -236,6 +236,8 @@ Part of [the debugging guide](../debugging.md): compile and link errors, CMake, 
   it gets its own copy of the table. It showed only when an object of the shared library began to define it too.
 - **Fix / technique:** let the test call a function of the library instead (here `proc::append_hash`). Locally, build
   all tests and run `ctest -R check_shared_symbols`; it needs every test's objects.
+- **Quick check:** `grep -rn "\.hex()" source/ubertopo/tests` should find nothing outside `tests/dcc/`. It came back with
+  `test_proc_grids` (2026-12-24).
 
 ## std::find over ids fails to compile with "static assertion failed: unexpected size"
 
