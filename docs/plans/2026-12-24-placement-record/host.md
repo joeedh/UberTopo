@@ -1,6 +1,6 @@
 # Placement record: for forge-planner
 
-Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2. It says what a list of instances needs from coredcc's render-geometry capability, which has no plan for them yet, and which socket types a document needs.
+Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 3. It says what a list of instances needs from coredcc's render-geometry capability, which has no plan for them yet, and which socket types a document needs.
 coredcc was read at `bd20970`.
 
 ## What a generator has to show
@@ -31,7 +31,8 @@ coredcc was read at `bd20970`.
 - **Two ways to draw it:** a prototype holds a list of instances instead of a mesh; or UberTopo writes out all inner instances, each with its own matrix, and the list stays flat.
 - **What has to fit either way:** a pick and a selection name an instance by a path of keys and not by exactly one, and each copy can have its own joint values.
 
-**Not needed now, and undecided:** scaling. A 3 × 4 matrix can hold a scale later.
+**Not needed now, but certain to come: a size for each instance,** in UberTopo's plan 8 (PD-019). It isn't decided whether that is one factor for all directions or one for each. The 3 × 4 matrix can hold both. With different factors the normals need a matrix of
+their own, and a mirrored flag that is read from the determinant still works.
 
 ### Equal shapes with different keys
 
@@ -44,7 +45,8 @@ coredcc was read at `bd20970`.
 
 UberTopo's reader for hosts takes all tables that are shown together ([record.md](record.md#the-reader-for-hosts)).
 - **It gives no list** if one id is in two tables.
-- **It reports,** together with the list, parts whose parent isn't there and parts whose connectors don't meet. An editor should show these reports as warnings of the graph. No interface in coredcc is asked for yet.
+- **It reports,** together with the list, attached parts whose parent isn't there, attached parts whose connectors don't meet, and parts that were only placed and no longer stand on their connector.
+- **One report for each table and reason,** with the rows. An editor should show those about attached parts as warnings of the graph, and the others as hints, since they can be [meant](record.md#parts-that-were-moved-on-purpose). No interface in coredcc is asked for yet.
 
 ## Picking
 
@@ -69,11 +71,12 @@ All are payloads without a literal, registered under names with the prefix `proc
 | `proc.frame` | A position and a turn | New |
 | `proc.proto` | A prototype, whatever it holds | New |
 | `proc.connector` | A list of connectors, on links between `connector.add` and `proto.make` | New, a list type |
+| `proc.choice`, `proc.column_name` | The list types of `random.pick` and `attr.remove` | The first is used since plan 3, the second is new. A host has to name them although most graphs have them only as parameters: `register_proc_graphs` refuses an op whose types aren't there |
 | `proc.body` | A body | Test type now, real in plan 5 |
 
 - **No socket type for one connector and none for an instance:** a connector is found by its name, a string, and an instance is a row.
 - **`mate` is an enum parameter,** not a socket.
-- **Now each needs a C++ type** that `add_proc_payloads<"frame", "proto", "connector">` makes, and the host has to list the names. The plan for payload sockets registered by name, which is being written, would end that. What it has to allow for this
+- **Now each needs a C++ type** that `add_proc_payloads<"frame", "proto", "connector", "column_name">` makes, and the host has to list the names. The plan for payload sockets registered by name, which is being written, would end that. What it has to allow for this
   record: a name that comes from an op table at run time, a list type and an opaque type alike, no literal, and an error if a second kit registers the same name for something else.
 - **`mat4` and `quat` aren't used,** though coredcc has them with a literal. `mat4` can hold shear, `quat` has no position and usually length 1, and `proc/` has neither type. A gizmo that writes a position and two directions into the
   inputs of `frame.make` would do.

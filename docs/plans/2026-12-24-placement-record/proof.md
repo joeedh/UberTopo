@@ -1,9 +1,9 @@
 # Placement record: the proof graph
 
-Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 2. It is what the last stage builds: a line of poles with cross-arms and insulators on test bodies (boxes), and the ends of the wires between them.
+Part of [procedural plan 4](../2026-12-24-placement-record.md), draft 3. It is what the last stage builds: a line of poles with cross-arms and insulators on test bodies (boxes), and the ends of the wires between them.
 
 **How it was checked:** a script outside the repository has the signatures of [ops.md](ops.md) as data and simple versions of the ops, with the rule of levels for ids. It checked the types of all 83 links and ran the graph
-with the seeds 1, 2 and 3 [run]. A second script worked out the same places from fractions and 3 × 3 matrices, without quaternions and without the formula of `place.mate`; the numbers are equal. It draws other random numbers than `random.pick`, so its choice of poles isn't the one that the test will see.
+with the seeds 1, 2 and 3 [run]. A second script worked out the same places from fractions and 3 × 3 matrices, without quaternions and without the formula of `place.mate`; the numbers are equal. The script was run again for draft 3, with the new versions of `place.mate`, `place.offset` and the reader, and gives the same numbers. It draws other random numbers than `random.pick`, so its choice of poles isn't the one that the test will see.
 
 ## The definitions
 
@@ -150,6 +150,7 @@ the site together.
 | The insulators are used without node 19 | 24 | (0.0625, 1, 8.375) |
 
 - **What it still can't show:** all connectors here point along axes, and parents and parts always have equal flags. Directions in general position, and a part and a parent with different flags, are left to the test of stage 4.
+- **The ops that draft 3 added** (`attr.remove`, `column.has_ref`, `place.turn`, the input `offsets`) aren't in this graph. The graphs of [ops.md](ops.md#what-a-graph-looks-like) are tests of stage 4.
 
 ## What the stage checks
 
