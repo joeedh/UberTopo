@@ -141,7 +141,28 @@ template <geom::CoordType C> ident::PersistentId legacy_content_hash(const Compl
 template <geom::CoordType C>
 bool read_legacy(Complex<C> &k, litestl::io::ByteReader &r, uint32_t format, const ReadOptions &opts, const char **err);
 
-/** The end of every read: allocators from ".live", the optional combinatorial
+/** Makes every live vertex's position one the exact predicates take
+ * (geom::to_input): a coordinate too small for them becomes 0. False if one is
+ * too large or isn't finite. */
+template <geom::CoordType C> bool positions_to_input(Complex<C> &s)
+{
+  auto &pos = s.verts.template get<"pos">();
+  bool ok = true;
+  s.verts.for_each_live([&](uint32_t v) {
+    const geom::Point<C> was = pos[v];
+    geom::Point<C> p = was;
+    if (!geom::to_input<C>(p)) {
+      ok = false;
+    }
+    else if (geom::lex_compare<C>(p, was) != 0) {
+      pos.set(v, p);
+    }
+  });
+  return ok;
+}
+
+/** The end of every read: allocators from ".live", the positions' range (the
+ * hash was checked before, over the positions as stored), the optional combinatorial
  * validation (on the staged complex, before anything uses or freezes it),
  * then the move into @p k and the freeze caches. @p k is untouched on a
  * failure. */
@@ -149,6 +170,12 @@ template <geom::CoordType C>
 bool finish_read(Complex<C> &k, Complex<C> &&s, bool frozen, const ReadOptions &opts, const char **err)
 {
   rebuild_allocators(s);
+  if (!positions_to_input(s)) {
+    if (err) {
+      *err = "a vertex position isn't finite, or is too large to compute with exactly";
+    }
+    return false;
+  }
   if (opts.validate) {
     /* freeze() refuses dirty regions, and the validator checks shells only
      * when regions are current: a stream that says both would reach

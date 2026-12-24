@@ -314,7 +314,10 @@ back_hint, flags)`, `wire(id, a, b, ContainerHint)`, then
   - Positions that are computed (an extrude's offset, `split_edge_at`) are checked after the
     computation. `extrude` checks them before it changes anything.
   - `float` takes every finite value. The lattice's limit is 2^26 quanta.
-  - Not covered: a file that is loaded, a complex's frame origin, and points given to queries.
+  - `read` checks every live vertex, in every format and with `validate` off too, after the hash. It
+    refuses a stream with a position out of range. A coordinate that is too small is read as 0, which
+    changes the content hash.
+  - Not covered: a complex's frame origin, and points given to queries.
 - **Welding.** Vertices weld by ID. `weld_equal_positions` also welds bitwise-equal
   positions, keeping the smaller ID.
 - **Ordering.** Every domain is dense and in sorted-key order:
