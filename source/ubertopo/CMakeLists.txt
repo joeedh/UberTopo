@@ -16,8 +16,8 @@ target_link_libraries(ubertopo_ident INTERFACE util)
 add_library(ubertopo_proc STATIC proc/cache.cc proc/check.cc proc/data_source.cc proc/datum.cc proc/grid.cc proc/ids.cc
             proc/line_reader.cc proc/list.cc proc/nodes/collection.cc proc/nodes/collection_form.cc
             proc/nodes/collection_ops.cc proc/nodes/column_call.cc proc/nodes/column_ops.cc proc/nodes/compare.cc
-            proc/nodes/frame.cc proc/nodes/prototype.cc proc/nodes/random_pick.cc proc/nodes/vector_ops.cc
-            proc/number_ops.cc proc/op_table.cc proc/read_graph.cc
+            proc/nodes/frame.cc proc/nodes/placement.cc proc/nodes/prototype.cc proc/nodes/random_pick.cc
+            proc/nodes/vector_ops.cc proc/number_ops.cc proc/op_table.cc proc/read_graph.cc
             proc/run.cc proc/script.cc proc/state.cc proc/text.cc proc/values.cc proc/write_graph.cc)
 target_link_libraries(ubertopo_proc PUBLIC ubertopo_ident util)
 

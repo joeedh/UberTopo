@@ -1,6 +1,6 @@
 # Procedural plan 4, the placement record: outcome
 
-What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: where it differs from the plan, what was measured, and what is open. **In progress:** stages 1 to 3 are done.
+What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: where it differs from the plan, what was measured, and what is open. **In progress:** stages 1 to 3 and the first half of stage 4 are done.
 
 ## Stage 1: frames
 
@@ -21,6 +21,31 @@ What was built of [plan 4](2026-12-24-placement-record.md), stage by stage: wher
 - **A content without ids** is stored with depth 0, so that one hash has one saved form.
 - **Unchanged runs:** 2 ms for a table with 10,000 different prototypes, and 8 to 16 ms if ten more tables share its column. With 1,000 it is 0.14 and 0.6 ms.
   The [way out](2026-12-24-placement-record/prototypes.md#the-cache-counts-parts) for more isn't built, because no generator up to plan 7 needs so many.
+
+## Stage 4, first half
+
+- **Built:** `nodes/placement.*` with the check of the agreed columns, and `place.set`, `place.at`, `place.connectors` and `place.move`. `add_placement_ops` adds them, apart from `add_collection_ops` like the ops on frames.
+- **Not built yet:** `place.mate`, `place.offset`, `place.turn` and the reader for hosts, with their tests. `read_placements` also works without an op's call, so the reader can use it.
+- **Tests:** `test_proc_placements.cc`. It covers P4, and P3 for an assembly that was placed and not attached.
+
+**What the plan left open**
+- **`place.move` always writes `mirrored`,** also if nothing is mirrored. So the names of the columns don't depend on a flag's value.
+- **`place.at` with `mirror` = false** sets an existing column `mirrored` to false. It adds none.
+- **`place.set`:** the key is only in the draw key. The id comes from the node.
+- **`connector_kind` may stand without the other two columns** of a connector. Only its type is checked.
+- **Reserved names** are `scale`, `mate`, and all that start with `mate_` except `mate_connector` and `mate_offset`. Every op that reads placements refuses them.
+
+**Times with 100,000 rows** (medians of 15; only the op named runs, and the cache has the rest)
+
+| Op | In the op | The whole run |
+|---|---|---|
+| `place.at` | 38 ms | 242 ms |
+| `place.connectors`, one by name | 103 ms | 362 ms |
+| `place.connectors`, all three, so 300,000 new rows | 276 ms | 867 ms |
+| `place.move` | 20 to 25 ms | 225 ms |
+| `attr.join` of plan 3, on the same day | 0.4 ms | 262 ms |
+
+- The plan expected up to 250 ms. `place.connectors` takes longer. The runner takes most of the time in every row, and plan 3 found that it [sorts ids](2026-12-23-evaluator-core-outcome/stage-8-proof.md#where-a-run-with-100000-rows-spends-its-time).
 
 ## Open
 
