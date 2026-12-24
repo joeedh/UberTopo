@@ -96,8 +96,11 @@ TypeId OpTable::add_type(TypeDef def, string &why)
       }
     }
     break;
+  case TypeKind::List:
+    return refuse(why, name, "is a list type, which only add_list makes");
   case TypeKind::Snapshot:
-    if (name == "value" || name == "input" || name == "graph" || name == "end") {
+    if (name == "value" || name == "input" || name == "graph" || name == "end" || name == "list" ||
+        name == "grid" || name == "row") {
       return refuse(why, name, "is a word of the values text, so no snapshot can have the name");
     }
     if (!is_identifier(view(def.row)) || def.columns < 1 || def.columns > 4) {
@@ -114,6 +117,95 @@ TypeId OpTable::add_type(TypeDef def, string &why)
 bool OpTable::valid_default(const Value &v, TypeId type) const
 {
   return v.is_none() || (has_literal(type) && check_value(*this, v, type) == ValueFault::Ok);
+}
+
+bool OpTable::valid_list_default(const Value &v, TypeId type) const
+{
+  Vector<PersistentId> names;
+  string why;
+  return v.is_none() || (check_value(*this, v, type) == ValueFault::Ok &&
+                         (!v.object || name_entries(*as_list(v.object.get()), names, why)));
+}
+
+TypeId OpTable::add_list(ListDef def, string &why)
+{
+  const std::string_view name = view(def.name);
+  if (!is_dotted_name(name)) {
+    return refuse(why, name, "isn't a type name");
+  }
+  if (find_type(name) != kNoType) {
+    return refuse(why, name, "is a type already");
+  }
+  const string op_name = def.name + ".add";
+  if (find_op(view(op_name)) >= 0) {
+    return refuse(why, view(op_name), "is an op already");
+  }
+  if (def.fields.size() == 0) {
+    return refuse(why, name, "is a list type without fields");
+  }
+
+  ListType list;
+  list.name = def.name;
+  OpDef add;
+  add.name = op_name;
+  add.fn = add_list_entry;
+  const TypeId id = TypeId(types_.size());
+  add.inputs.append(InputDef{"before", id, true, Value()});
+  add.outputs.append(OutputDef{"items", id});
+  for (const FieldDef &f : def.fields) {
+    const std::string_view field = view(f.name);
+    if (!is_identifier(field)) {
+      return refuse(why, field, "can't be the name of a field");
+    }
+    if (field == "length" || field == "active" || field == "before") {
+      /* the first two are words of coredcc's lists, and NAME.add has an input `before` */
+      return refuse(why, field, "is a word with another meaning, so no field can have the name");
+    }
+    for (const ListType::Field &other : list.fields) {
+      if (view(other.name) == field) {
+        return refuse(why, field, "is a field of the list twice");
+      }
+    }
+    const TypeDef *t = type(f.type);
+    if (t && t->kind == TypeKind::Ref) {
+      return refuse(why, field, "is a Ref field: a Ref has to come from a node (DEC-025)");
+    }
+    if (t && t->kind == TypeKind::List) {
+      return refuse(why, field, "is a list inside a list (PD-014)");
+    }
+    if (!has_literal(f.type) || !valid_default(f.default_value, f.type)) {
+      return refuse(why, field, "has a type or a default that a field can't have");
+    }
+    if (field == view(def.key)) {
+      if (t->kind != TypeKind::Int && t->kind != TypeKind::String) {
+        return refuse(why, field, "can't be the key: a key is an int or a string");
+      }
+      list.key = int(list.fields.size());
+    }
+    list.fields.append(ListType::Field{f.name, f.type, t->kind, t->items, f.default_value, 0});
+    if (t->kind == TypeKind::Enum) {
+      add.params.append(ParamDef{f.name, f.type, false, f.default_value});
+    }
+    else {
+      add.inputs.append(InputDef{f.name, f.type, false, f.default_value});
+    }
+  }
+  if (def.key.size() > 0 && list.key < 0) {
+    return refuse(why, view(def.key), "is the key and isn't a field");
+  }
+  finish_list_type(list);
+
+  TypeDef made;
+  made.name = def.name;
+  made.kind = TypeKind::List;
+  made.fns = list_fns();
+  made.list = ListTypePtr(litestl::alloc::New<ListType>("proc list type", std::move(list)));
+  types_.append(std::move(made));
+  if (insert(std::move(add), why) < 0) {
+    types_.pop_back();
+    return kNoType;
+  }
+  return id;
 }
 
 int OpTable::add_op(OpDef op, string &why)
@@ -184,7 +276,9 @@ int OpTable::insert(OpDef op, string &why)
       return refuse(why, view(p.name), "is a Ref parameter: a Ref has to come from a node (DEC-025)");
     }
     const bool snapshot = t && t->kind == TypeKind::Snapshot && !p.structural;
-    if ((!has_literal(p.type) && !snapshot) || !valid_default(p.default_value, p.type)) {
+    const bool list = t && t->kind == TypeKind::List && !p.structural;
+    if ((!has_literal(p.type) && !snapshot && !list) ||
+        !(list ? valid_list_default(p.default_value, p.type) : valid_default(p.default_value, p.type))) {
       return refuse(why, view(p.name), "has a type or a default that a parameter can't have");
     }
   }
@@ -195,7 +289,7 @@ int OpTable::insert(OpDef op, string &why)
 int OpTable::add_feedback(TypeId value, string &why)
 {
   const TypeDef *t = type(value);
-  if (!t || t->kind == TypeKind::Snapshot || t->kind == TypeKind::Pair) {
+  if (!t || t->kind == TypeKind::Snapshot || t->kind == TypeKind::Pair || t->kind == TypeKind::List) {
     return refuse(why, t ? view(t->name) : std::string_view(), "can't be fed back");
   }
   OpDef read, write;
@@ -253,6 +347,13 @@ ValueFault check_value(const OpTable &table, const Value &v, TypeId type)
       }
     }
     return ValueFault::Ok;
+  case TypeKind::List: {
+    const List *list = as_list(v.object.get());
+    if (!list) {
+      return ValueFault::Ok; /* the empty one */
+    }
+    return &list->type() == t->list.get() ? list->fault() : ValueFault::WrongType;
+  }
   default:
     return ValueFault::WrongType;
   }

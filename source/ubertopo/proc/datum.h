@@ -36,7 +36,7 @@ struct IdBook {
 class Datum {
 public:
   Datum() = default;
-  /** @p v is a literal or a snapshot, or `none`. */
+  /** @p v is a literal, a snapshot or a list, or `none`. A list isn't copied. */
   Datum(const OpTable &table, const Value &v);
   /** @p with_levels is false only in tests (RuleSwitches). */
   Datum(const OpTable &table, TypeId type, ObjectPtr object, IdBook book, bool has_ids, bool with_levels = true);
@@ -49,9 +49,9 @@ public:
   {
     return d_ ? d_->type : kNoType;
   }
-  /** Of a type with literals; `none` otherwise. */
+  /** Of a type with literals, or of a parameter; `none` otherwise. */
   const Value &value() const;
-  /** Of an opaque type or a Ref; null otherwise. */
+  /** Of an opaque type, a Ref, or a list that a node gave; null otherwise. */
   const Object *object() const
   {
     return d_ ? d_->object.get() : nullptr;

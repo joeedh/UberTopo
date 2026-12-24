@@ -20,8 +20,10 @@
  *   text    =   "text" STRING                         a script; the ops it needs have `op` lines too
  *   source  = "in" ID | ID (NAME | ID) | "value" | "none"
  *
- *   run     = "ubertopo-run 1"  "graph" HASH  value*  input*  snapshot*  "end"
- *   value   = "value" ADDRESS literal                 in the graph text's order
+ *   run     = "ubertopo-run 1"  "graph" HASH  (value | list)*  input*  snapshot*  "end"
+ *   value   = "value" ADDRESS literal                 in the graph text's order, with the lists
+ *   list    = "list" ADDRESS TYPE COUNT FIELD+  entry*    a parameter; the fields as the type has them
+ *   entry   =   "row" literal+                        (indented by 2) COUNT of them, a literal by field
  *   input   = "input" ID (literal | "none")           every input of the root
  *   snapshot = TYPE ADDRESS HASH  row*                snapshot parameters, in the graph text's order
  *   row     =   NAME HASH number+                     (indented by 2) one element: its id, its numbers
@@ -81,7 +83,8 @@ string write_values(const Program &program, const OpTable &table, const Layout &
 bool read_values(std::string_view text, const Program &program, const OpTable &table, const Layout &layout,
                  Hash128 graph, const Limits &limits, RunValues &values, Error &error);
 
-/** @p v, a literal of a type that has them. */
-void append_literal(string &out, const OpTable &table, const Value &v);
+/** Adds @p v, which is a correct value of its type. False, and nothing is added, if the type has no
+ * literals; the callers have checked that. */
+bool append_literal(string &out, const OpTable &table, const Value &v);
 
 } // namespace ubertopo::proc

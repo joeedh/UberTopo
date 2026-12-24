@@ -135,7 +135,7 @@ private:
   litestl::util::Map<PersistentId, PersistentId> map_;
 };
 
-/** For a type of kind Opaque or Ref. The functions get objects that the type's ops made. */
+/** For a type of kind Opaque or Ref; a list type gets its own from proc/. The functions get objects that the type's ops made. */
 struct TypeFns {
   /** Everything in the value, its ids included. Equal hashes have to mean equal values. */
   void (*hash)(const Object &v, Hasher128 &h) = nullptr;

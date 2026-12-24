@@ -39,8 +39,11 @@ private:
   Error &error_;
 };
 
-/** Reads a literal of @p type from tokens @p first and on, which it has to use up. */
+/** Reads a literal of @p type from tokens @p first and on, which it has to use up. Fails for a type
+ * without literals. */
 bool read_literal(LineReader &r, const OpTable &table, TypeId type, size_t first, Value &out);
+/** The same from exactly @p count tokens, which are there. */
+bool read_literal(LineReader &r, const OpTable &table, TypeId type, size_t first, size_t count, Value &out);
 
 /** Fails unless the text that was read is the one that would be written. */
 bool check_canonical(LineReader &r, std::string_view text, std::string_view written);
