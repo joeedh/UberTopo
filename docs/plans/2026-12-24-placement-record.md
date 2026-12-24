@@ -2,7 +2,7 @@
 
 **This is the plan as it was approved. What was built, where it differs and what was measured is in the [outcome](2026-12-24-placement-record-outcome.md). How to use it: [procedural-placements.md](../design/procedural-placements.md).**
 
-- **Status:** **built** (2026-12-24), on the branch `procedural/placement-record`, not merged yet: [UberTopo#13](https://github.com/joeedh/UberTopo/pull/13). The owner approved draft 3 ([PD-022](../procedural-decisions.md#pd-022-plan-4-the-placement-record-is-approved-2026-12-24)).
+- **Status:** **done**: built and merged on 2026-12-24, [UberTopo#13](https://github.com/joeedh/UberTopo/pull/13). The owner approved draft 3 ([PD-022](../procedural-decisions.md#pd-022-plan-4-the-placement-record-is-approved-2026-12-24)).
   - Two fresh agents checked drafts 1 and 2. The changes of draft 3 had no further check. What each check found and what changed: [pressure-test.md](2026-12-24-placement-record/pressure-test.md).
   - The owner has answered all four questions of the drafts ([below](#for-the-owner)).
 - **Row 4** of the [tasklist](procedural-tasklist.md). It builds on the [evaluator core](2026-12-23-evaluator-core-outcome.md) (plan 3, built).

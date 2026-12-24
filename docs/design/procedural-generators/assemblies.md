@@ -1,7 +1,7 @@
 # Procedural generators: assemblies
 
 Part of [procedural-generators.md](../procedural-generators.md): its section 5, with the sources it cites. The
-placement record, connectors and fastening are **built** ([plan 4](../../plans/2026-12-24-placement-record-outcome.md), 2026-12-24, not merged yet), and
+placement record, connectors and fastening are **built** ([plan 4](../../plans/2026-12-24-placement-record-outcome.md), merged 2026-12-24), and
 [procedural-placements.md](../procedural-placements.md) describes them. Joints and whole assemblies as parts are still a **proposal**, for plan 9 of
 the [tasklist](../../plans/procedural-tasklist.md).
 
