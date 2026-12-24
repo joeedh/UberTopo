@@ -75,10 +75,12 @@ Each file says what was built, how it differs from the plan, what was measured, 
 - **Cache keys that contain the tier,** once a node has a strict and a fast version. (5)
 
 **The document and its host**
-- **A constant that doesn't fit the type of its input** counts as not set, without an error. For parameters it is an error. (2)
+- **A constant that doesn't fit the type of its input** counts as not set, without an error. For parameters it is an error, and since 2026-12-24 also for the name of an enum's item. (2)
 - **A list that no longer fits its type** can be overwritten by the next edit of it. Undo brings it back. The change belongs in coredcc and is a request to forge-planner. (2)
-- **Socket types for lists come from a C++ template,** so a host has to name each one. Also a request to forge-planner. (2)
-- **Enums can't be sockets in a document** until coredcc has them (PD-011).
+  **Closed** (2026-12-24, coredcc `4a895c4`): such an edit is refused, and only setting the whole list replaces it.
+- **Socket types for lists come from a C++ template,** so a host has to name each one. Also a request to forge-planner. (2) **Closed** (2026-12-24):
+  `register_proc_graphs` registers them from the op table, and `payload.h` is gone.
+- **Enums can't be sockets in a document** until coredcc has them (PD-011). **Closed** (2026-12-24): they can.
 - **A block on the side of a `switch` that isn't chosen** is still read, and an error in it stops the translation. (4)
 - **No list of all the grids that a text needs.** A run asks for each when it gets there. (3)
 - **A process that is killed while it writes a grid** leaves a short file. Reading refuses it. (3)

@@ -129,7 +129,7 @@ No stage needed a change of the rule of levels, of the graph text's grammar, of 
 - **CMake:** the lines of these tests are now in `tests/proc_tests.cmake` and `tests/dcc/proc_tests.cmake`. They are two files because the tests with coredcc have to come after the shared test library. The list of tests is the same as before, in the same order, plus the new one.
 
 **What the plan left open**
-- **A host names three more types:** `frame`, `proto` and `connector`. The enum `mate` needs no payload, because only a parameter has it.
+- **A host names three more types:** `frame`, `proto` and `connector`. The enum `mate` needs no payload, because only a parameter has it. **Closed** (2026-12-24): `register_proc_graphs` registers the types itself.
 - **Turns that aren't along the axes:** `body.realize` rounds nothing. A box in such a turn has sides that are no longer exactly flat, and then the op fails with `NonPlanarFace`.
   So the test uses a box for 8 turns along the axes and a body of triangles for other turns, and it checks the error. What the real op does is [open](2026-12-24-placement-record/frames.md#frames-and-a-bodys-grid) and belongs to plan 5.
 - **No rows** are an error of `body.realize`, because a test body can't be empty.
