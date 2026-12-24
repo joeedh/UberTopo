@@ -61,6 +61,8 @@ const char *build_code_name(BuildCode c)
       return "ReservedFaceFlags";
     case BuildCode::WireOnProjectedFace:
       return "WireOnProjectedFace";
+    case BuildCode::BadCoordinate:
+      return "BadCoordinate";
     case BuildCode::InternalError:
       return "InternalError";
     case BuildCode::RadialTie:
@@ -95,7 +97,8 @@ bool build_code_keys_face(BuildCode c)
 
 template <geom::CoordType C> uint32_t Builder<C>::vertex(PersistentId id, const Point &p, ContainerHint c)
 {
-  verts_.append({id, p, c});
+  Point q = p;
+  verts_.append({id, geom::to_input<C>(q) ? q : p, c}); /* build() reports a bad one */
   return uint32_t(verts_.size() - 1);
 }
 
@@ -196,6 +199,17 @@ template <geom::CoordType C> bool Builder<C>::build(Complex<C> &out, BuildReport
 {
   out = Complex<C>();
   const uint32_t nvin = uint32_t(verts_.size());
+  bool in_range = true;
+  for (uint32_t i = 0; i < nvin; i++) {
+    Point p = verts_[i].p;
+    if (!geom::to_input<C>(p)) {
+      report.add(BuildCode::BadCoordinate, verts_[i].id, i);
+      in_range = false;
+    }
+  }
+  if (!in_range) {
+    return false; /* the checks below use the predicates */
+  }
 
   /* ---- 1. vertices: weld by ID ---- */
   util::Vector<uint32_t> vorder;

@@ -341,6 +341,7 @@ void test_refusals()
   const auto ex = [&](const std::vector<PersistentId> &faces, d3 o) { return p.run(*p.extrude, p.ex_inputs(faces, o)).status(); };
   UT_CHECK(has(ex({}, {0, 0, kU}), SC::InvalidArgument, "no faces given"));
   UT_CHECK(has(ex({top}, {0, 0, 0}), SC::InvalidArgument, "offset is zero"));
+  UT_CHECK(has(ex({top}, {0, 0, 1e61}), SC::FailedPrecondition, "BadCoordinate at vertex "));
   UT_CHECK(has(ex({top}, {0, 0, std::numeric_limits<double>::quiet_NaN()}), SC::FailedPrecondition, "needs input 'offset'"));
   UT_CHECK(has(ex({top, top}, {0, 0, kU}), SC::InvalidArgument, "is given twice"));
   const PersistentId nobody = ident::derive(ident::tag::TestOnly, std::string_view("nobody"));
@@ -357,6 +358,8 @@ void test_refusals()
   std::vector<double> nan = front_rect(1, 1, 2, 2);
   nan[4] = std::numeric_limits<double>::quiet_NaN();
   UT_CHECK(has(hl(front, nan), SC::InvalidArgument, "corner 1 isn't finite"));
+  nan[4] = 1e61;
+  UT_CHECK(has(hl(front, nan), SC::InvalidArgument, "corner 1 is too large"));
   UT_CHECK(has(hl(nobody, front_rect(1, 1, 2, 2)), SC::NotFound, "no face has the key"));
   cd::PropertyBag bad = p.hole_inputs(front, front_rect(1, 1, 2, 2));
   UT_CHECK(bad.set("key", cd::PropValue::ofString("3f2a")).ok());

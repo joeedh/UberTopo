@@ -267,6 +267,11 @@ private:
       for (int c = 0; c < 3; c++) {
         p[c] = d[c];
       }
+      if (Point q = p; !geom::to_input<C>(q)) {
+        return this->error(StatusCode::InvalidArgument, ("corner " + std::to_string(i / 24) +
+                                                         " is too large: a coordinate is at most 2^200, about 1.6e60")
+                                                            .c_str());
+      }
       poly.push_back(p);
     }
     return coredcc::Status();

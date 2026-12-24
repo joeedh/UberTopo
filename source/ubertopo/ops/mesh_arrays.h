@@ -50,6 +50,7 @@ enum class ArraysCode : uint8_t {
   NoFaces,
   PositionCount,   /* positions isn't a multiple of 3 */
   NonFinite,       /* index: the vertex */
+  TooLarge,        /* index: the vertex; a coordinate the exact predicates can't take */
   LoopSizes,       /* the loop sizes don't add up to the corners; count, expected */
   FaceLoops,       /* the face loops don't add up to the loops; count, expected */
   IndexOutOfRange, /* index: the corner; count: the index given */

@@ -688,9 +688,27 @@ template <geom::CoordType C> static void run_all()
   test_projected_fan<C>();
 }
 
+static void test_coordinate_range()
+{
+  for (const double x : {1e300, -1e61, double(INFINITY), double(NAN)}) {
+    Builder<double> b;
+    const uint32_t v[3] = {b.vertex(pid(1), {0, 0, 0}), b.vertex(pid(2), {x, 0, 0}), b.vertex(pid(3), {0, 1, 0})};
+    b.face(pid(50), {{v[0], v[1], v[2]}});
+    expect_error(b, BuildCode::BadCoordinate, "coordinate range");
+  }
+  /* too small: stored as 0, so the two are one position */
+  Builder<double> b;
+  b.vertex(pid(1), {1e-300, 0, 0});
+  b.vertex(pid(1), {0, 0, 0});
+  Complex<double> k;
+  BuildReport rep;
+  UT_CHECK(b.build(k, rep) && k.pos(VertRef(0))[0] == 0);
+}
+
 int main()
 {
   const size_t baseline = litestl::alloc::getMemorySize();
+  test_coordinate_range();
   run_all<geom::Lattice>();
   run_all<double>();
   UT_CHECK(litestl::alloc::getMemorySize() == baseline);

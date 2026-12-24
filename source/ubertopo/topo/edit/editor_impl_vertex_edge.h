@@ -46,7 +46,7 @@ double fraction(const geom::Point<C> &p, const geom::Point<C> &a, const geom::Po
 
 /* ---- vertices ---- */
 
-template <geom::CoordType C> EditCode Editor<C>::make_vertex(const Point &p, ident::PersistentId id, VertRef *out)
+template <geom::CoordType C> EditCode Editor<C>::make_vertex(const Point &p_in, ident::PersistentId id, VertRef *out)
 {
   Prim pr(*this, OpKind::MakeVertex);
   if (pr.done) {
@@ -57,6 +57,10 @@ template <geom::CoordType C> EditCode Editor<C>::make_vertex(const Point &p, ide
   }
   if (id_used(Grp::Verts, id)) {
     return pr.fail(EditCode::DuplicateId, ident::ElemKind::Vertex);
+  }
+  Point p = p_in;
+  if (!geom::to_input<C>(p)) {
+    return pr.fail(EditCode::BadCoordinate, ident::ElemKind::Vertex, NONE, edit_detail::kBadCoordinate);
   }
   const VertRef v(alloc(Grp::Verts));
   setV<"pos">(v, p);
@@ -86,7 +90,7 @@ template <geom::CoordType C> EditCode Editor<C>::kill_vertex(VertRef v)
   return pr.finish();
 }
 
-template <geom::CoordType C> EditCode Editor<C>::set_position(VertRef v, const Point &p)
+template <geom::CoordType C> EditCode Editor<C>::set_position(VertRef v, const Point &p_in)
 {
   Prim pr(*this, OpKind::SetPosition);
   if (pr.done) {
@@ -94,6 +98,10 @@ template <geom::CoordType C> EditCode Editor<C>::set_position(VertRef v, const P
   }
   if (!k_.verts.live(v.i)) {
     return pr.fail(EditCode::DeadElement, ident::ElemKind::Vertex, v.i);
+  }
+  Point p = p_in;
+  if (!geom::to_input<C>(p)) {
+    return pr.fail(EditCode::BadCoordinate, ident::ElemKind::Vertex, v.i, edit_detail::kBadCoordinate);
   }
   setV<"pos">(v, p);
   /* faces at v: their geometry changed (C5: a projected face that became
@@ -279,7 +287,7 @@ template <geom::CoordType C> EditCode Editor<C>::embed_impl(bool is_edge, uint32
 /* ---- split_edge / join_edge ---- */
 
 template <geom::CoordType C>
-EditCode Editor<C>::split_edge(EdgeRef e, const Point &p, VertRef *v_out, EdgeRef *e_out)
+EditCode Editor<C>::split_edge(EdgeRef e, const Point &p_in, VertRef *v_out, EdgeRef *e_out)
 {
   Prim pr(*this, OpKind::SplitEdge);
   if (pr.done) {
@@ -294,6 +302,10 @@ EditCode Editor<C>::split_edge(EdgeRef e, const Point &p, VertRef *v_out, EdgeRe
   /* a kept segment2 would be wrong after the split (plan P4b §5.2) */
   if (edge_surfaced(e)) {
     return pr.fail(EditCode::SurfacedFace, ident::ElemKind::Edge, e.i);
+  }
+  Point p = p_in;
+  if (!geom::to_input<C>(p)) {
+    return pr.fail(EditCode::BadCoordinate, ident::ElemKind::Edge, e.i, edit_detail::kBadCoordinate);
   }
   const auto vs = k_.edge_verts(e);
   const Point pa = k_.pos(vs[0]), pb = k_.pos(vs[1]);

@@ -258,6 +258,8 @@ void test_refusals()
     expect(a, none, ArraysCode::NonFinite, 4);
     a.positions[13] = std::numeric_limits<double>::infinity();
     expect(a, none, ArraysCode::NonFinite, 4);
+    a.positions[13] = 1e61;
+    expect(a, none, ArraysCode::TooLarge, 4);
   }
   {
     MeshArrays a = box;

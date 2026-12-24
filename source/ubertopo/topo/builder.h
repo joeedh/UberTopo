@@ -88,6 +88,7 @@ enum class BuildCode : uint16_t {
   NotProjectable,        /* non-planar and not projectable (amendment A1) */
   ReservedFaceFlags,     /* the client set the builder-owned projection bits */
   WireOnProjectedFace,   /* a wire included in a projected (folded) face */
+  BadCoordinate,         /* a position isn't finite, or is too large for the exact predicates; nothing else was checked */
   InternalError,
   /* warnings */
   RadialTie, /* exactly equal angles about an edge: overlapping coplanar faces */
@@ -147,6 +148,8 @@ public:
 
   explicit Builder(const geom::TileFrame &frame = {}) : frame_(frame) {}
 
+  /** Stores 0 for a coordinate too small for the exact predicates
+   * (geom::to_input). build() fails with BadCoordinate for one they can't take. */
   uint32_t vertex(ident::PersistentId id, const Point &p, ContainerHint c = {});
 
   /** A face: @p keys holds the loops back to back, @p loop_sizes their lengths.

@@ -21,6 +21,8 @@ const char *arrays_code_name(ArraysCode c)
       return "PositionCount";
     case ArraysCode::NonFinite:
       return "NonFinite";
+    case ArraysCode::TooLarge:
+      return "TooLarge";
     case ArraysCode::LoopSizes:
       return "LoopSizes";
     case ArraysCode::FaceLoops:
@@ -61,6 +63,9 @@ ArraysIssue check_arrays(const MeshArrays &a,
   for (size_t i = 0; i < a.positions.size(); i++) {
     if (!std::isfinite(a.positions[int(i)])) {
       return fail(ArraysCode::NonFinite, i / 3);
+    }
+    if (double x = a.positions[int(i)]; !geom::CoordTraits<double>::to_input(x)) {
+      return fail(ArraysCode::TooLarge, i / 3);
     }
   }
   uint64_t corners = 0;

@@ -187,7 +187,10 @@ public:
     return journal_ && k_.version() != journal_->expected_version_;
   }
 
-  /* ---- primitives (P3a) ---- */
+  /* ---- primitives (P3a) ----
+   * A primitive that stores a position refuses one that isn't finite or is
+   * too large for the exact predicates (BadCoordinate), and stores 0 for a
+   * coordinate too small for them (geom::to_input). */
   EditCode make_vertex(const Point &p, ident::PersistentId id, VertRef *out = nullptr);
   EditCode kill_vertex(VertRef v);
   /** A wire from @p a to @p b; @p id defaults to edge_id of the vertex IDs.
@@ -206,7 +209,7 @@ public:
    * projected already, and refuses with NonPlanarFace otherwise; a projected face that became planar drops its axis.
    * Then the faces' radial cycles are re-sorted, as set_position does. All or nothing; the report names the first
    * face that failed, which exists before and after. BadArgument: no vertices, spans of different lengths, or a
-   * vertex listed twice; DeadElement: a dead vertex. One journal op, so one undo step outside a transaction. */
+   * vertex listed twice; DeadElement: a dead vertex; BadCoordinate: names the vertex. One journal op, so one undo step outside a transaction. */
   EditCode set_positions(std::span<const VertRef> verts, std::span<const Point> positions);
   /** Embeds an isolated vertex or a wire (EmbedTarget::Kind::None unembeds). */
   EditCode embed_vertex(VertRef v, EmbedTarget t);

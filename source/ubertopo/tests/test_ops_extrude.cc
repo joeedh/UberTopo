@@ -200,6 +200,9 @@ void test_refusals()
   r = run(m, ed, {}, {0, 0, 1}, {}, EditCode::BadArgument);
   r = run(m, ed, {top}, {0, 0, 0}, {}, EditCode::BadArgument);
   r = run(m, ed, {top}, {0, 0, std::nan("")}, {}, EditCode::BadArgument);
+  /* a finite offset that takes a corner past what the predicates take */
+  r = run(m, ed, {top}, {0, 0, 1e61}, {}, EditCode::BadCoordinate);
+  UT_CHECK(r.issue.kind == ident::ElemKind::Vertex && ed.find_id(topo::Grp::Verts, r.issue.id).count == 1);
   r = run(m, ed, {top, top}, {0, 0, 1}, {}, EditCode::BadArgument);
   UT_CHECK(std::string(r.issue.detail) == "a face is given twice");
   r = run(m, ed, {FaceRef(999)}, {0, 0, 1}, {}, EditCode::DeadElement);

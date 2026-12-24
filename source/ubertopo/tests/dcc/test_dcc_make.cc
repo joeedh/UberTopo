@@ -250,6 +250,8 @@ void test_refusals()
     Arrays a = box_arrays();
     a.positions[13] = std::numeric_limits<double>::infinity();
     refused(d, d.inputs(a), "vertex 4's position isn't finite");
+    a.positions[13] = 1e61;
+    refused(d, d.inputs(a), "vertex 4's position is too large");
   }
   {
     Arrays a = box_arrays();

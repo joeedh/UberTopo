@@ -219,6 +219,18 @@ EditCode extrude(topo::Editor<C> &ed,
     }
   }
 
+  /* ---- the moved positions: an offset can take a vertex out of range ---- */
+  for (uint32_t i = 0; i < verts.size(); i++) {
+    Point &p = vert_pos[i];
+    for (int a = 0; a < 3; a++) {
+      p[a] = p[a] + offset[a];
+    }
+    if (!geom::to_input<C>(p)) {
+      return refuse(EditCode::BadCoordinate, ElemKind::Vertex, k.vert_id(verts[i]),
+                    "the offset moves it too far to compute with exactly");
+    }
+  }
+
   /* ---- the new ids, checked unused ---- */
   for (uint32_t i = 0; i < verts.size(); i++) {
     const PersistentId v = k.vert_id(verts[i]);
@@ -298,12 +310,8 @@ EditCode extrude(topo::Editor<C> &ed,
   }
   std::map<uint32_t, VertRef> moved; /* old vertex row -> its copy */
   for (uint32_t i = 0; i < verts.size(); i++) {
-    Point p = vert_pos[i];
-    for (int a = 0; a < 3; a++) {
-      p[a] = p[a] + offset[a];
-    }
     VertRef v;
-    if (const EditCode c = ed.make_vertex(p, out.vert_ids[i], &v); c != EditCode::Ok) {
+    if (const EditCode c = ed.make_vertex(vert_pos[i], out.vert_ids[i], &v); c != EditCode::Ok) {
       return fail(c);
     }
     moved[verts[i].i] = v;
