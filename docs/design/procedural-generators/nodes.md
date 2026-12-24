@@ -1,15 +1,17 @@
 # Procedural generators: the nodes and their order
 
-Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stage 0 is built, but for the nodes
-listed there. The nodes of the later stages are **proposals**, and "Exists" was checked in the source on 2026-12-20.
+Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stage 0 is built, except for the nodes that are
+listed there as missing. The nodes of the later stages are **proposals**, except where "Exists" says that stage 0 has them. "Exists" was
+checked in the source on 2026-12-20, and on 2026-12-24 for placements.
 
 ## 3. Helper nodes by stage
 
 How to read the tables:
 - **Types.** `Coll`: collection of records with ids and named columns (`coll` in a graph text), in the order in which its
   rows were made. A column that isn't part of a collection is a value of its own (`column`) and knows the ids of its rows. `Profile`: flat polygons with holes, or
-  open polylines, in a frame. `Body`: a cell complex. `Proto`: a reusable body with connectors. `Place`: a
-  collection of placements. `Ref`: a wired persistent id.
+  open polylines, in a frame. `Body`: a cell complex. `Proto`: a reusable part with connectors (`proto`). `Place`: a
+  collection of placements. It isn't a type of its own but a `coll` with [agreed columns](../procedural-placements.md#the-agreed-columns). `Ref`: a wired
+  persistent id.
 - **Ids.** Every new element is `H128(parent id, node id, discriminator)`, as `derive_generator` in
   `ident/id.h` already does. The "Id discriminator" column gives the last part. "Kept" means no new ids.
 - **Effort:** S, M or L, relative to each other.
@@ -25,16 +27,18 @@ How to read the tables:
   series per element of a collection (rows, then columns in each row), and `column.vec3` makes points from columns.
   - `layout.grid` is built as a group, in the graph that [proves plan 3](../../plans/2026-12-23-evaluator-core/proof.md).
     It takes 26 nodes. If that is unwieldy, plan 5 makes it an op.
-  - Columns can hold frames since stage 1 of [plan 4](../../plans/2026-12-24-placement-record.md): `column.frame` makes them from
-    points and directions. Since stage 3 they can hold prototypes, which `column.lookup` finds by name.
-- **One mate op (PD-009):** fastening is `place.mate` with the type fastened. Stage 2 ships only that type, and
-  stage 5 adds the moving ones to the same op.
+  - Columns can hold frames and prototypes ([plan 4](../../plans/2026-12-24-placement-record-outcome.md)). `column.frame` makes frames from
+    points and directions, and `column.lookup` finds prototypes by name.
+- **One mate op (PD-009):** fastening is `place.mate` with the type fastened. That type is
+  built, and stage 5 adds the moving ones to the same op.
 
 ### Stage 0. Graph basics (no geometry)
 
-Built by the [bridge spike](../../plans/2026-12-23-bridge-spike-outcome.md) and by [plan 3, the evaluator
-core](../../plans/2026-12-23-evaluator-core-outcome.md). [collections.md](../../plans/2026-12-23-evaluator-core/collections.md)
-has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops.md](../../plans/2026-12-24-placement-record/ops.md).
+Built by the [bridge spike](../../plans/2026-12-23-bridge-spike-outcome.md), by [plan 3, the evaluator
+core](../../plans/2026-12-23-evaluator-core-outcome.md), and by [plan 4, the placement record](../../plans/2026-12-24-placement-record-outcome.md).
+[collections.md](../../plans/2026-12-23-evaluator-core/collections.md)
+has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops.md](../../plans/2026-12-24-placement-record/ops.md),
+and [procedural-placements.md](../procedural-placements.md) says how to use them.
 
 **Built.** "Kept" means the ids and draw keys of the input's rows.
 
@@ -53,7 +57,7 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `series` | Op | first, count → Coll | Records numbered from an anchor (storey −1, 0, 1 …) | The number | G1–G3 |
 | `series.each` | Op | Coll, first, column of counts → Coll | A series for each row, with a Ref to that row | (parent row, number) | G1 |
 | `attr.get`, `attr.set` | Op | Coll, name ↔ column | Reads or writes a named column | Kept | all |
-| `attr.remove` | Op | Coll, names → Coll | Takes columns out | Kept | all |
+| `attr.remove` | Op | Coll, list of names → Coll | Takes columns out | Kept | all |
 | `attr.join` | Op | Coll, name of a Ref column, Coll, prefix → Coll | Copies all columns of the rows that the Refs name, with a prefix before their names | Kept | G1–G5 |
 | `column.math` | Op | column, column or number → column | + − × ÷, min and max, row by row | Kept | all |
 | `column.floor` | Op | column → column of ints | Rounds down | Kept | G1 |
@@ -62,15 +66,15 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `column.has_ref` | Op | column of Refs → column of flags | Whether a Ref is set. It doesn't look for the row | Kept | all |
 | `frame.make`, `frame.split` | Op | point, directions x and z ↔ frame | A position and a turn. Without scale | – | all |
 | `column.frame`, `column.split_frame` | Op | the same with columns | A direction can be a column or one value for all rows | Kept | all |
-| `proto.make.TYPE` | Op | content, list of connectors → Proto | A part that can be placed many times, with named places on it. The ids inside stay as they are in every group | – | G2 |
-| `proto.entry` | Op | Coll, name, Proto → Coll | Adds one row to a table of prototypes by name | The name | G2 |
-| `column.lookup` | Op | column of texts, Coll, names of two columns → column | Finds each text in one column of the table and gives the value of another | Kept | G2 |
-| `place.set` | Op | Proto, frame, flag, key → Coll | One placement, for a part that stands alone | The given key is in the draw key; the id is the node's | G1 |
-| `place.at` | Op | Coll of frames, Proto (or a column of them) → Coll | One instance for each frame. Other columns are carried along | (frame's id) | G2–G5 |
+| `proto.make.TYPE` | Op | content, list of connectors (a parameter, a link or both) → Proto | A part that can be placed many times, with named places on it. The ids inside stay as they are in every group | – | G2 |
+| `proto.entry` | Op | Coll or nothing, name, Proto → Coll | Adds one row to a table of prototypes by name | The name | – |
+| `column.lookup` | Op | column of texts, Coll, names of two columns → column | Finds each text in one column of the table and gives the value of another | Kept | – |
+| `place.set` | Op | Proto, frame, mirrored: flag, key: int → Coll | One placement, for a part that stands alone | None: the id is the node's. The key is only in the draw key | G1 |
+| `place.at` | Op | Coll of frames, Proto (or a column of them), mirror: flag → Coll | One instance for each frame. Other columns are carried along. With `mirror` = false no instance is mirrored | (frame's id) | G2–G5 |
 | `place.connectors` | Op | Coll of placements, name → Coll | The connectors of all instances as frames, one by name or all | (instance id, name) | G2, G5 |
-| `place.mate` | Op | Coll of placements, Coll of parents, names of two connectors, type, offset (or a column of them) → Coll | Attaches each part to its parent, so that the two connectors meet. The only type is `fastened` | Kept | G2, G5 |
-| `place.move` | Op | Coll with frames, frame, flag → Coll | Moves all rows by one frame, or mirrors them all | Kept | G5 |
-| `place.offset` | Op | Coll with frames, column of vectors, column of heights → Coll | Shifts each row by its own vector, height or both | Kept | G2, G4 |
+| `place.mate` | Op | Coll of placements, Coll of parents, names of two connectors, type, offset (or a column of them) → Coll | Attaches each part to its parent, so that the two connectors meet. Without a name for the parent's connector it takes the one on which the part was placed. The only type is `fastened` | Kept | G2, G5 |
+| `place.move` | Op | Coll with frames, frame, mirrored: flag → Coll | Mirrors all rows if asked to, and then moves them by one frame | Kept | G5 |
+| `place.offset` | Op | Coll with frames, column of vectors, column of heights (both optional) → Coll | Shifts each row by its own vector, height or both | Kept | G2, G4 |
 | `place.turn` | Op | Coll with frames, frame (or a column of them) → Coll | Turns each instance in its own frame. Refuses attached parts | Kept | G4, G5 |
 | `filter` | Op | Coll, column of flags → two Colls | Splits into matching and the rest | Kept | all |
 | `random.pick` | Op | Coll, seed, name, choices with weights → column of texts | A weighted choice for each row, by the row's **draw key** and not by its id | Kept | G1, G4 |
@@ -81,7 +85,7 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 |---|---|---|---|---|---|---|---|
 | `logic` | Op | columns of flags → same | And, or, not | Kept | all | The first that needs it, likely 5 | S |
 | `select` | Op | column of flags, a, b → column | Chooses per element | Kept | all | The first that needs it, likely 5 | S |
-| `resolve` | Op | external id or connector name → Ref, status | The only way for a name from outside to become a Ref | Kept | G2, G5 | 4 for connectors; ids from outside with overrides | M |
+| `resolve` | Op | external id → Ref, status | The only way for an id from outside to become a Ref. Connectors don't need it, because the ops find them by name | Kept | – | With overrides, which have no plan yet | M |
 | `aggregate` | Op | Coll, column, group key → Coll | Count, sum, min, max | Group key | G1, G4, G5 | 8 | S |
 | `random.value` | Op | Coll, seed, name, range → column | A random number for each row | Kept | G4 | 8 | S |
 | `merge` | Op | Colls → Coll | Union by key; equal keys from two inputs are an error | Kept | all | 9 | S |
@@ -112,7 +116,7 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | `face.openings` | Op | Body, face Refs, rectangles, depth → Body | Rebuilds each wall with holes; adds reveals and panes | (rectangle key, pane or reveal side) | G1 | Partly: `Editor::make_face` with holes, `kill_face` | M |
 | `roof.pitched` | Op | Body, kind, pitch → Body | Gable, hip or shed on a rectangular plan; refuses others | (eave edge key) | G1 | Tests only: `tests/support/csg_buildings.h` | S |
 | `body.finish` | Op | Body, occupancy by tag → Body | Builds regions, states solid or empty, validates | Kept | all | Yes: `topo/regions.h`, `topo/occupancy.h` | S |
-| `place.set` | Op | Proto, frame, flag, key → Place | One placement record | See stage 0 | all | Yes, in stage 0 | S |
+| `place.set` | Op | See stage 0 | One placement record | None | all | Yes, in stage 0 | S |
 
 - **A parapet needs no node of its own.** It is one more extrusion level above the roof with its cap turned
   off, which gives a sheet standing on the roof's edge.
@@ -124,22 +128,23 @@ has the ops of plan 3 with their types, results and errors. Plan 4's are in [ops
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
 | `curve.polyline` | Op | points → curve | Straight runs between points | Input keys | G2, G5 | Yes: `curves/polyline.h` | S |
-| `curve.stations` | Op | curve, spacing, anchor → Coll of frames | Points at regular distances, at corners, and at given marks | (mark key) or station number from the anchor | G2, G3, G5 | Partly: evaluators in `curves/curve.h`; no general arc-length sampling node | M |
-| `array.linear`, `array.radial` | Group | count, step → Coll of frames | Frames in a row, grid or ring | (i, j) | G2, G5 | No | S |
+| `curve.stations` | Op | curve, spacing, anchor → Coll of frames with `number`, `next`, `is_last` | Points at regular distances, at corners, and at given marks. The wires of G2 need `next` and `is_last` | (mark key) or station number from the anchor | G2, G3, G5 | Partly: evaluators in `curves/curve.h`; no general arc-length sampling node | M |
+| `array.linear`, `array.radial` | Group | count, step → Coll of frames | Frames in a row, grid or ring | (i, j) | G5 | No | S |
 | `sweep` | Op | Profile, polyline, corner rule → Body | Straight prisms with mitred corners; upright or minimally twisting | (profile edge, path segment) | G2, G5 | No; a curved `Sweep` surface is planned for P4d | M |
 | `revolve` | Op | Profile, segments → Body | Faceted turned shape: poles, trunks, tanks | (profile edge, segment) | G2, G4 | Tests only, on UV meshes: `tests/gen/uv_cases/shapes.h` | S |
 | `body.mirror` | Op | Body, plane → Body | Adds the mirrored half; what lies on the plane is shared, not copied | ("mirror"), parent is the source element | G2 | No (Boolean operands can be mirrored: `csg/input.h`) | M |
 | `proto.make` | Op | Body → Proto | Makes a shared part | – | G2, G4, G5 | Yes, as `proto.make.TYPE` in stage 0. A type for bodies comes with plan 5 | S |
-| `connector.add` | Op | list, name, kind, point, directions → list | Adds a named attachment frame to the list that `proto.make` takes | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
-| `place.at` | Op | Coll of frames, Proto (or a column of them) → Place | One instance per frame; attributes carry over | (frame's id) | G2–G5 | Yes, in stage 0 | M |
-| `place.mate` (fastened) | Op | Place, connector, parent connector, offset → Place | Positions a part so that two connectors meet. The only mate type until stage 5 | Kept | G2, G5 | Yes, in stage 0 | S |
-| `place.connectors` | Op | Place, name → Coll of frames | Connectors of all instances in world space | (instance id, name) | G2, G5 | Yes, in stage 0 | S |
-| `wire.span` | Op | pairs of frames, sag → Body | Catenary wires with a radius attribute | (pair key, wire number) | G2 | Partly: `curves/catenary.h`, `Editor::make_edge`, `set_edge_curve` | S |
-| `body.realize` | Op | Place → Body | Copies instances into one complex, for analysis that needs it | (instance id, element id) | G5, export | No | M |
+| `connector.add` | Op | list, name, kind, point, directions → list | Adds a connector to the list that `proto.make` takes. Only for calculated numbers; constants are entries of a parameter | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
+| `place.at`, `place.connectors`, `place.mate` (fastened) | Op | See stage 0 | Put parts on frames, give their connectors as frames, and attach parts to them | See stage 0 | G2–G5 | Yes, in stage 0 | M |
+| `wire.span` | Op | Coll with `frame` and `to_frame`, sag, radius → Body | Catenary wires with a radius attribute | (pair key, wire number) | G2 | Partly: `curves/catenary.h`, `Editor::make_edge`, `set_edge_curve` | S |
+| `body.realize` | Op | Place → Body | Copies instances into one complex, for analysis that needs it | (instance id, element id) | G2, G5, export | Tests only, for test bodies: `tests/support/proc/placement_ops.h`. Plan 5 builds the real one | M |
 
 - **Mirroring an instance** costs nothing: the placement record carries a mirrored flag. `body.mirror` is only
   for building one symmetric part, such as a tower's cross-arm.
 - **Arrays make frames, not geometry.** `place.at` then decides what stands on them.
+- **G2's graph in the tests** (`g2_recipe` in `source/ubertopo/tests/dcc/proc_generators.h`) also uses `profile.from_curve`, `body.tag`, `body.empty` and
+  `body.merge`. They
+  aren't in these tables yet. Their signatures, and those of the other missing ops, are guesses in `tests/support/proc/generator_table.h`.
 
 ### Stage 3. Terrain and roads (completes G3)
 
@@ -186,10 +191,14 @@ Each generator was walked through its nodes.
 | Generator | Path through the nodes | Latest stage |
 |---|---|---|
 | G1 | input → profile.make → frame.fit → series → extrude → roof.pitched → body.elements, filter, measure → layout.grid → random.pick → face.openings → attr.set → body.finish → place.set → output | 1 |
-| G2 | curve.polyline → curve.stations; revolve, extrude, body.mirror → proto.make → connector.add; array.linear (insulators along a cross-arm) → place.at → resolve (connector names) → place.mate (fastened) → place.connectors → attr.join → wire.span; extrude (fence) and sweep (wall) → body.finish → output | 2 |
+| G2 | connector.add; revolve, extrude, body.mirror → proto.make (pole, cross-arm, insulator); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; body.realize; extrude (fence) and sweep (wall) → body.finish → output | 2 |
 | G3 | input → terrain.grid → terrain.body; curve.alignment → curve.stations; road.section → corridor.fit → corridor.place → body.finish → output | 3 |
 | G4 | sample.lattice → field.noise → query.inside, query.distance → filter → prune.spacing → random.pick → ground.height → place.at (revolve, extrude, proto.make for the trees); aggregate → stand.record → output | 4 |
 | G5 | profile.inset → layout.grid → seed.derive → group.map (G1) → group (G2, G3, G4) → place.mate (gate, mast) → merge → output | 5 |
+
+**What is proven of G2's path:** plan 4 ran a graph with poles, cross-arms and insulators from a text without coredcc, with boxes as bodies, up to the
+pairs of frames for the wires ([proof.md](../../plans/2026-12-24-placement-record/proof.md)). It doesn't have the ground heights. In G2 the insulators
+sit on connectors of the cross-arm, so no array is needed, and the materials are a column of the instances.
 
 **What is proven of G1's path:** plan 3 ran its middle part from a text without coredcc, for walls that are given as a list:
 `wall.rows` → `filter` → `layout.grid` → `random.pick` → `attr.set`, behind a `switch` for the level of detail. The
@@ -200,7 +209,8 @@ What the walk changed:
   put in the world.
 - **Inset moved out of stage 1.** Parapets no longer need it.
 - **Revolve moved from stage 4 to stage 2,** because poles need it before trees do.
-- **G2 takes ground height as an optional column,** because `ground.height` arrives in stage 3.
+- **G2 takes ground height as an optional column,** because `ground.height` arrives in stage 3. The column has to be made from the line's own
+  stations, since a column fits rows only by their ids. So the group for the line takes the stations as an input.
 - **Simple fastening is in stage 2** and typed mates in stage 5, since crossarms and wires need only the
   first.
 

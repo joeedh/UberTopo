@@ -18,16 +18,16 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plan 2 is done. Plan 3 is built. Plan 4 is approved and in progress. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plans 2 and 3 are done. Plan 4 is built, but not merged. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
-to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3).
+to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is [what plan 4 found](#from-plan-4).
 
 | # | Plan | Covers | Needs | Status |
 |---|---|---|---|---|
 | 1 | [Road builder extraction](2026-12-20-road-builder-extraction.md) (not written yet) | Move the road and daylight builders from `curves/` to `gen/road/`; rename `road3` to `corridor3` if saved files and content hashes allow it | — | to plan |
 | 2 | [Bridge spike](2026-12-23-bridge-spike.md) | From a `GraphDef` to IR text to a result, then the same text run without coredcc (DEC-027). [Outcome](2026-12-23-bridge-spike-outcome.md) | — | done |
-| 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache. [Outcome](2026-12-23-evaluator-core-outcome.md) | 2 | built (2026-12-23), [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10) |
-| 4 | [Placement record](2026-12-24-placement-record.md) | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type | — | in progress, approved 2026-12-24 (PD-022) |
+| 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache. [Outcome](2026-12-23-evaluator-core-outcome.md) | 2 | done: merged 2026-12-24, [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10) |
+| 4 | [Placement record](2026-12-24-placement-record.md) | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type. [Outcome](2026-12-24-placement-record-outcome.md) | 3 | built (2026-12-24), on the branch `procedural/placement-record`, not merged, no pull request yet |
 | 5 | Simple building (G1) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation | 3, 4 | to plan |
 | 6 | Barriers and power lines (G2) | Stage 2: stations, sweep, revolve, mirror, arrays, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | to plan |
 | 7 | Terrain tile with a road (G3) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 1, 6 | to plan |
@@ -43,8 +43,8 @@ What the [evaluator core](2026-12-23-evaluator-core-outcome.md) left for each pl
 - **Every plan with a node that makes rows (5, 6, 8, 9):** the node gives each row a *draw key*, which decides the row's random choices. It must not depend on how deep
   the group is nested. An id does, so it can't be the key.
 - **Every plan that adds a node:** say whether it gives the same bits on every machine (`Exact`). If a node gets a strict and a fast version, the tier has to go into the cache's key.
-- **4, placement record:**
-  - `resolve` for a connector's name, and a type for frames, which stage 1 has built.
+- **4, placement record** (built):
+  - `resolve` for a connector's name turned out not to be needed, because the ops find connectors by name. The type for frames is built.
   - The same group at different depths shares no results: a facade at three depths costs three times as much. Prototypes should be made at one depth, or outside the groups.
 - **5, simple building:**
   - The body has to keep a draw key for each face. Until it does, windows can be chosen for the rows of `series.each`, as in the facade.
@@ -54,7 +54,7 @@ What the [evaluator core](2026-12-23-evaluator-core-outcome.md) left for each pl
   - The promise to read old graph texts starts after this plan (PD-017).
 - **6, barriers and power lines:**
   - Draw keys for stations and connectors. Rows that take theirs from a document's ids are tested here for the first time.
-  - `place.connectors` has to give a `ref` to the matching connector of the next pole, or the join for the wires is refused.
+  - `place.connectors` has to give a `ref` to the matching connector of the next pole, or the join for the wires is refused. Plan 4 built that.
   - Sizes for the cache are untested for bodies with curves.
 - **7, terrain:**
   - Grids are built, up to 4,096 × 4,096 samples. A change reads all samples several times, about 100 ms for 2,000 × 2,000.
@@ -70,13 +70,24 @@ What the [evaluator core](2026-12-23-evaluator-core-outcome.md) left for each pl
 
 ### From plan 4
 
-The [placement record](2026-12-24-placement-record.md) is in progress. What it leaves to others:
+What the [placement record](2026-12-24-placement-record-outcome.md) left for each plan, or found that it needs. How to use what it built: [procedural-placements.md](../design/procedural-placements.md).
 
-- **5, simple building:** copying instances into a body on a grid rounds the shift with [floor(s + ½)](2026-12-24-placement-record/frames.md#frames-and-a-bodys-grid), with a test for parts that touch. `logic` for columns of bools is also needed to
-  switch mirroring off for single rows.
-- **6, barriers and power lines:** [wires between poles with different connectors](2026-12-24-placement-record/ops.md#wires-between-poles-with-different-connectors) use `column.has_ref`.
+- **Every plan that places many parts (5 to 9):**
+  - A changed prototype makes every op run again that gets the instances' table, also those that read another column of it. With 1,000 poles in each of two lines, making one kind of pole taller took nearly as long as a first run.
+  - Make prototypes in one place and pass them into the groups. A group at another depth makes them again.
+- **5, simple building:**
+  - The real `body.realize`, which copies instances into a body. On a grid it rounds the shift with [floor(s + ½)](2026-12-24-placement-record/frames.md#frames-and-a-bodys-grid), with a test for parts that touch.
+  - **Placements that aren't turned along the axes give faces that aren't exactly flat.** The version for test bodies then fails with `NonPlanarFace`. The real op has to refuse such a turn, split the faces, or allow a tolerance.
+  - **No op makes a column with one text in every row,** for example one material for all instances. G2 uses `random.pick` with a single choice instead. An op for that is small, and materials are the first use.
+  - `logic` for columns of bools is also needed to switch mirroring off for single rows.
+- **6, barriers and power lines:**
+  - **Heights of the ground have to be made from the line's own stations,** because a column fits rows only by their ids. If a group makes the stations itself, no height from outside fits them. So the group for the line gets the stations as an input.
+  - `curve.stations` has to give the columns `frame`, `number`, `next` and `is_last`, which G2 reads.
+  - [Wires between poles with different connectors](2026-12-24-placement-record/ops.md#wires-between-poles-with-different-connectors) use `column.has_ref`.
+- **7, terrain:** `ground.height` has to give its column for the stations that it gets, with their ids.
 - **8, vegetation:**
   - Instances get a size of their own (PD-019). The column name `scale` is reserved for it.
+  - More than about 1,000 different prototypes in one table slow down every run, also an unchanged one. The [way out](2026-12-24-placement-record/prototypes.md#the-cache-counts-parts) isn't built.
   - `random.value` should be able to give evenly spread directions, for [a random turn for each tree](2026-12-24-placement-record/ops.md#a-random-turn-for-each-tree).
 - **9, small site:** a finished assembly becomes one part that is copied as a whole (PD-018). [What it has to settle](2026-12-24-placement-record/prototypes.md#assemblies-as-parts-plan-9).
 

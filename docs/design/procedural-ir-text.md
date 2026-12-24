@@ -1,8 +1,10 @@
 # The text of a procedural graph
 
 Status: **built** (2026-12-23), by the [bridge spike](../plans/2026-12-23-bridge-spike.md) and the [evaluator
-core](../plans/2026-12-23-evaluator-core-outcome.md). Version 1 carries no promise to read old files; that starts after plan 5 (PD-017). A whole
-example is `facade.graph.txt` with `facade.values.txt` in `source/ubertopo/tests/data/proc/`. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
+core](../plans/2026-12-23-evaluator-core-outcome.md). The [placement record](../plans/2026-12-24-placement-record-outcome.md) added types and ops
+(2026-12-24), and left the grammar as it was. Version 1 carries no promise to read old files; that starts after plan 5 (PD-017). A whole
+example is `facade.graph.txt` with `facade.values.txt` in `source/ubertopo/tests/data/proc/`, and one with placements is `placement.graph.txt`
+with `placement.values.txt`. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
 
 A procedural graph is written as two texts:
 
@@ -211,6 +213,19 @@ size 1000 1000
   1 to 4 numbers a row), list types, and grid types. The reader and the evaluator know nothing else about them.
 - **`coll` and `column`** are opaque types that come with `proc/nodes/` (`add_collection_ops`): a collection of rows with named columns, and
   the values of one column. They have no literals, so a collection never stands in a text. It comes from an op, for example `NAME.rows`.
+- **`frame` and `proto`** are opaque too (`add_frame_ops`, `add_prototype_ops`; [procedural-placements.md](procedural-placements.md)): a position with a
+  turn, and a part that can be placed many times. They have no literals. A frame that is known in advance is a node `frame.make` with literals of
+  type `vec3`.
+- **The list types `connector` and `column_name`** are for the parameters of `proto.make.TYPE` and `attr.remove`. A connector's `name` is its key. Its
+  position and its two directions are vectors:
+
+  ```
+  list d3/102.connectors connector 2 name kind at x z
+    row "foot" "base" 0 0 0 1 0 0 0 0 -1
+    row "wire" "wire" 0 0 0.5 1 0 0 0 0 1
+  ```
+
+- **The enum `mate`** has the one item `fastened`. It is a structural parameter of `place.mate`, so the graph text has the line `param type fastened`.
 - **A list type** (`OpTable::add_list`) has a name and fields. A field has a type with literals, so there are no lists in lists (PD-014)
   and no `Ref` fields. No field can be called `length`, `active` or `before`.
   - A list is a value parameter of an op, or a value on links, also through groups. It is never a structural parameter, and it

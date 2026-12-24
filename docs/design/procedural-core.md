@@ -2,8 +2,9 @@
 
 Status: **draft v0.4** (2026-12-16; v0.2 recorded the owner's decisions of §2.1, v0.3 those of §2.2 on feedback edges
 and state, v0.4 those of §2.3 on where the evaluator lives). Corrected on 2026-12-23 after the [bridge
-spike](../plans/2026-12-23-bridge-spike-outcome.md) and the [evaluator core](../plans/2026-12-23-evaluator-core-outcome.md):
-§3.1, §3.4 to §3.7, §3.11, §7. This page has the principles. §1.1 says which of them are built.
+spike](../plans/2026-12-23-bridge-spike-outcome.md) and the [evaluator core](../plans/2026-12-23-evaluator-core-outcome.md),
+and on 2026-12-24 after the [placement record](../plans/2026-12-24-placement-record-outcome.md):
+§1.1, §3.1, §3.4 to §3.7, §3.11, §7. This page has the principles. §1.1 says which of them are built.
 
 Grounding: [research/procedural-systems/](../research/procedural-systems/README.md), especially
 [critique-and-recommendations.md](../research/procedural-systems/critique-and-recommendations.md)
@@ -27,20 +28,22 @@ and [determinism-and-identity.md](../research/procedural-systems/determinism-and
  existing: topo/ B-rep, attr/, ident/, geom/, face BVH, litestl (hash, Philox, detmath)
 ```
 
-### 1.1 What is built (2026-12-23)
+### 1.1 What is built (2026-12-24)
 
-On the branch `procedural/evaluator-core`, not merged yet. The code is `source/ubertopo/proc/` (it needs only litestl and `ident/`) and
-`source/ubertopo/dcc/proc/` (the bridge from coredcc's `GraphDef`).
+The evaluator core is merged. What plan 4 added (placements, and the cache's count of shared parts) is on the branch `procedural/placement-record`,
+not merged yet. The code is `source/ubertopo/proc/` (it needs only litestl and `ident/`) and `source/ubertopo/dcc/proc/` (the bridge from
+coredcc's `GraphDef`).
 
 | Principle | State |
 |---|---|
-| Ids on links only (§3.1) | Built. No `resolve` op exists yet |
+| Ids on links only (§3.1) | Built. No `resolve` op exists yet. Connectors are found by name, inside the ops that need them |
 | One text form (§3.2) | Built: [procedural-ir-text.md](procedural-ir-text.md) |
 | Script language (§3.3) | Only a temporary one, for arithmetic on numbers |
 | Groups (§3.4) | Built. Pinning a version of a definition isn't |
 | Feedback with cycles off (§3.5) | Built. Cycles on isn't |
 | Random choices from an explicit seed (§3.6) | Built, as `random.pick` |
 | Collections and columns, results found again by content (§3.7) | Built. A change of one row runs the ops on the whole collection again |
+| Frames, prototypes with connectors, placements, a reader for hosts | Built (plan 4): [procedural-placements.md](procedural-placements.md) |
 | Reads of a region as dependencies (§3.8) | Not built |
 | What an op says about itself (§3.9) | Its version, its types and its tier. No cost, locality or GPU |
 | Diagnostics (§3.10) | Errors name the node, and for a bad input value also the op that made it. No diffs |
@@ -195,7 +198,8 @@ first in the evaluator's plan (its §5, step 8).
 - **Caching:** the key of an op is its version, node ID, depth, parameters and the hashes of its
   inputs, which cover the depths of their ids. There is no version of the definition in it, and no determinism
   tier yet (§3.11). Two instances with equal inputs at the same depth share the results. At another depth every op runs again,
-  though its rows differ only in their ids.
+  though its rows differ only in their ids. So [make prototypes in one place](procedural-placements.md#prototypes-at-several-depths) and pass
+  them into the groups.
 - **Versioning:** an instance pins a definition version or follows the head. Editing a definition
   invalidates exactly the instances that follow it.
 - **Per-instance variation:** exposed parameters, and a "make unique" that forks the definition.
@@ -361,6 +365,7 @@ first in the evaluator's plan (its §5, step 8).
   isn't chosen. The error names the node.
 - **The cache has a limit** (`proc/cache.h`, 512 MB by default), counted by estimate. A body or another object counts once, however many results share it.
   - The parts that a type lists (`TypeFns::parts`) count once as well, such as a column that several collections share.
+    [What a new type has to list](procedural-placements.md#types-whose-values-share-objects).
   - Results are thrown out only when a run has ended, also with an error, the longest unused first. So the limit never changes a result.
   - Keys are made from content, so a lost result costs one call of its own op, or one rename, and what comes after it is found again. An op
     with a large grid needs the samples again for that, so the run needs its data source.
@@ -460,7 +465,7 @@ first in the evaluator's plan (its §5, step 8).
   and the `max_iterations = 1` equivalence test remain.
 - The bridge spike of §2.3 is done ([outcome](../plans/2026-12-23-bridge-spike-outcome.md)): from a
   `GraphDef` to IR text to a result, then the same text run by a program without coredcc.
-- The evaluator's plan is done too ([outcome](../plans/2026-12-23-evaluator-core-outcome.md)). The [tasklist](../plans/procedural-tasklist.md) has
-  what follows: the placement record, then the generators.
+- The evaluator's plan is done too ([outcome](../plans/2026-12-23-evaluator-core-outcome.md)). The placement record is built
+  ([outcome](../plans/2026-12-24-placement-record-outcome.md)). The [tasklist](../plans/procedural-tasklist.md) has what follows: the generators.
 - Not planned yet: the script language, cycles on, and L2's sampler. Read regions belong to plan 8.
 - Each plan gets a fresh-context pressure test before any code.

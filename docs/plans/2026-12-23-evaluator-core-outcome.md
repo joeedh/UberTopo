@@ -1,6 +1,6 @@
 # Evaluator core: outcome
 
-- **Status:** all 8 stages are built (2026-12-23), on the branch `procedural/evaluator-core` ([UberTopo#10](https://github.com/joeedh/UberTopo/pull/10)).
+- **Status:** all 8 stages are built (2026-12-23) and merged (2026-12-24, [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10)).
 - The plan is [2026-12-23-evaluator-core.md](2026-12-23-evaluator-core.md).
 - No stage changed the graph text's grammar, or the committed files and hashes of the fence, the example graph of the [bridge spike](2026-12-23-bridge-spike-outcome.md).
 
@@ -31,7 +31,8 @@ program without coredcc reads them and gets the same result, with the same hash.
 | What | Who has it |
 |---|---|
 | Real building, fence and road geometry. The nodes for bodies are test code | Plans 5 to 7 |
-| Parts that are placed many times, and joints between them | Plan 4 |
+| Parts that are placed many times, and attached to each other | [Plan 4](2026-12-24-placement-record-outcome.md), built since |
+| Joints that move | Plan 9 |
 | Sums over groups of rows, random numbers, scatter | Plan 8 |
 | Run a group once for each row; join two tables into one | Plan 9 |
 | A node with a strict and a fast version | The first plan with such a node, 5 or 6 |

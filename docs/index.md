@@ -51,11 +51,13 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-core.md](design/procedural-core.md) — **Draft v0.4** (DEC-025, DEC-027): the procedural core's requirements, persistent IDs, one IR, node groups, feedback cycles, determinism tiers, what is built of them; open items OI-PC-3, -7, -8
 
-- [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, lists, grids, literals, switches, what is checked, limits, hashes
+- [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, lists, grids, literals, types, switches, what is checked, limits, hashes
+
+- [procedural-placements.md](design/procedural-placements.md) — Frames, prototypes with connectors, and placements: the agreed columns, mirroring, what each `place.*` op does and refuses, the reader for hosts, and what a type with shared parts tells the cache
 
 - [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted): the minimum set of five generators, risks, questions for the owner. Its other sections, in `design/procedural-generators/`:
-  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stage 0 is built, the rest are proposals), and each generator's path through them
-  - [assemblies.md](design/procedural-generators/assemblies.md) — Onshape and SolidWorks compared, connectors and mates, the minimum version
+  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stage 0 with the placement ops is built, the rest are proposals), and each generator's path through them
+  - [assemblies.md](design/procedural-generators/assemblies.md) — Onshape and SolidWorks compared, connectors and mates, what is built of the minimum version and what plan 9 adds
   - [houdini.md](design/procedural-generators/houdini.md) — What to take from Houdini, and what not
 
 ### UV generation
@@ -70,7 +72,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 Plans must be pressure-tested by a fresh-context agent before implementation.
 
-- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plan 3 found for the next ones; later tasks and open questions
+- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 and 4 found for the next ones; later tasks and open questions
 - [2026-12-23-bridge-spike.md](plans/2026-12-23-bridge-spike.md) — Procedural plan 2, the bridge spike (**done**): a coredcc `GraphDef` to IR text to a result, run again without coredcc; id rules for groups
 - [2026-12-23-bridge-spike-outcome.md](plans/2026-12-23-bridge-spike-outcome.md) — What the bridge spike showed: answers, what goes to plans 3 to 7, what is for the owner. The reports, in `plans/2026-12-23-bridge-spike-outcome/`:
   - [stages-1-2-text-and-bridge.md](plans/2026-12-23-bridge-spike-outcome/stages-1-2-text-and-bridge.md) — The text of a graph, a first bridge, and what editing does to a feedback pair
@@ -88,14 +90,15 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-6-cache.md](plans/2026-12-23-evaluator-core-outcome/stage-6-cache.md) — The cache's limit, `max_bytes`, estimates against measured sizes, times
   - [stage-7-collections.md](plans/2026-12-23-evaluator-core-outcome/stage-7-collections.md) — Collections, columns and their ops, draw keys, what was read to call them exact, times with 100,000 rows
   - [stage-8-proof.md](plans/2026-12-23-evaluator-core-outcome/stage-8-proof.md) — The facade graph with and without coredcc, its times with 4 and 1,000 walls, a profile of runs with 100,000 rows, and remedies
-- [2026-12-23-evaluator-core.md](plans/2026-12-23-evaluator-core.md) — Procedural plan 3, the evaluator core (**built, not merged**): goal, stages, risks, results of the pressure test, questions for the owner and forge-planner. The design, in `plans/2026-12-23-evaluator-core/`:
+- [2026-12-23-evaluator-core.md](plans/2026-12-23-evaluator-core.md) — Procedural plan 3, the evaluator core (**done**, merged 2026-12-24): goal, stages, risks, results of the pressure test, questions for the owner and forge-planner. The design, in `plans/2026-12-23-evaluator-core/`:
   - [lists.md](plans/2026-12-23-evaluator-core/lists.md) — Lists of records as parameters: keys and places, the values text, the bridge, payload types
   - [grids.md](plans/2026-12-23-evaluator-core/grids.md) — Grids of samples inside and outside the text, data sources, stamps
   - [collections.md](plans/2026-12-23-evaluator-core/collections.md) — Collections, columns, draw keys for `random.pick`, the stage 0 ops, column types and errors
   - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
   - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
   - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
-- [2026-12-24-placement-record.md](plans/2026-12-24-placement-record.md) — Procedural plan 4, the placement record (**approved, in progress**; [outcome so far](plans/2026-12-24-placement-record-outcome.md)): instances, prototypes with named connectors, frames; decisions, stages, risks, claims, the owner's answers. The design, in `plans/2026-12-24-placement-record/`:
+- [2026-12-24-placement-record-outcome.md](plans/2026-12-24-placement-record-outcome.md) — The outcome of plan 4: a summary, each stage with its differences from the plan and its measurements, what CI has tested, what is open
+- [2026-12-24-placement-record.md](plans/2026-12-24-placement-record.md) — Procedural plan 4, the placement record (**built, not merged**): instances, prototypes with named connectors, frames; decisions, stages, risks, claims, the owner's answers. The design, in `plans/2026-12-24-placement-record/`:
   - [record.md](plans/2026-12-24-placement-record/record.md) — The columns of a placement, parents, moving, turning and copying, the reader for hosts, refs, ids, draw keys, mirroring, room for joints
   - [frames.md](plans/2026-12-24-placement-record/frames.md) — Position and turn with exact quarter turns, attaching parts, frames against a body's grid and how shifts are rounded
   - [prototypes.md](plans/2026-12-24-placement-record/prototypes.md) — Prototypes, connectors, ids inside them, depths, the cache's count of parts, saved states
