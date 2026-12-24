@@ -62,6 +62,19 @@ public:
     return d_ ? d_->object : ObjectPtr();
   }
   const IdBook &book() const;
+  /** object(), or what a list or a grid among the literals holds; or null. */
+  const Object *held_object() const
+  {
+    const Object *own = object();
+    return own || !d_ ? own : d_->value.object.get();
+  }
+  /** The same for all copies of a value, and for no other one while one of them is there. */
+  const void *identity() const
+  {
+    return d_.get();
+  }
+  /** An estimate of the memory it takes with its string, rows and book, and without held_object(). */
+  int64_t own_bytes() const;
   bool has_ids() const
   {
     return d_ && d_->has_ids;

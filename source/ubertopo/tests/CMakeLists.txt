@@ -106,6 +106,8 @@ ut_test(test_proc_body.cc ut_proc_ops ubertopo_proc)
 ut_test(test_proc_run.cc ut_proc_ops ubertopo_proc)
 target_compile_definitions(test_proc_run PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc"
                            UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_proc_run_files_$<CONFIG>")
+ut_test(test_proc_cache.cc ut_proc_ops ubertopo_proc)
+target_compile_definitions(test_proc_cache PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # Four runs at once. It has to run under gcc-tsan, so it may not get the label long or san_slow.
 ut_test(test_proc_threads.cc ut_proc_ops ubertopo_proc)
 target_compile_definitions(test_proc_threads PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
@@ -395,7 +397,9 @@ set(ut_san_slow
   # CI run 50675050296: 107 s and 86 s under gcc-asan, on a slow runner
   test_treelets test_curves_heightfield
   # CI run 51467535719: 41-57 s under gcc-asan and gcc-ubsan
-  test_proc_random test_proc_run test_proc_hostile)
+  test_proc_random test_proc_run test_proc_hostile
+  # 2.9 s in RelWithDebInfo, where test_proc_run takes 2.1 s; not yet measured under a sanitizer
+  test_proc_cache)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.

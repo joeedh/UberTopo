@@ -1,5 +1,6 @@
 #include "ubertopo/proc/list.h"
 
+#include "ubertopo/proc/bytes.h"
 #include "ubertopo/proc/op_call.h"
 
 #include "litestl/util/map.h"
@@ -38,6 +39,15 @@ bool List::has_key(int entry) const
     return false;
   }
   return type_->fields[key].kind == TypeKind::Int ? whole(entry, key) != 0 : text(entry, key).size() > 0;
+}
+
+int64_t List::bytes() const
+{
+  int64_t sum = kBlockBytes + int64_t(sizeof(List)) + heap_bytes(wholes_) + heap_bytes(floats_) + heap_bytes(strings_);
+  for (const string &s : strings_) {
+    sum += heap_bytes(s);
+  }
+  return sum;
 }
 
 static Hasher128 start_hash(const ListType &type, int entries)
@@ -226,6 +236,7 @@ TypeFns list_fns()
     why = "a list has no form as bytes";
     return ObjectPtr();
   };
+  f.bytes = [](const Object &v) { return as_list(&v)->bytes(); };
   return f;
 }
 

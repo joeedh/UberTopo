@@ -97,6 +97,8 @@ public:
   {
     return hash_;
   }
+  /** An estimate of the memory it takes. */
+  int64_t bytes() const;
   /** What a value that was added to it had wrong. */
   ValueFault fault() const
   {

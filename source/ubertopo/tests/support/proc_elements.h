@@ -394,6 +394,10 @@ inline TypeFns element_fns()
     }
     return make_object(std::move(v));
   };
+  f.bytes = [](const Object &o) {
+    const Elements &v = static_cast<const Elements &>(o);
+    return kBlockBytes + int64_t(sizeof(Elements) + v.items.capacity() * sizeof(Element));
+  };
   return f;
 }
 
@@ -417,6 +421,7 @@ inline TypeFns ref_fns()
     v.id = take_id(bytes);
     return make_object(std::move(v));
   };
+  f.bytes = [](const Object &) { return kBlockBytes + int64_t(sizeof(ElementRef)); };
   return f;
 }
 
