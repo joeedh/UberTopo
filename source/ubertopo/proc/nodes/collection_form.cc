@@ -1,0 +1,337 @@
+/* The TypeFns of `coll` and `column`: their hash, their ids, and the form in which a state saves them. */
+
+#include "ubertopo/proc/nodes/collection.h"
+
+#include "litestl/io/bytes.h"
+#include "litestl/util/set.h"
+
+#include <cmath>
+
+namespace ubertopo::proc {
+
+using litestl::io::ByteReader;
+using litestl::io::ByteWriter;
+
+/** The parts that a Collection has no other way to be made from. */
+struct CollectionForm {
+  static Collection make(IdArrayPtr ids, IdArrayPtr draw_keys)
+  {
+    return Collection(std::move(ids), std::move(draw_keys));
+  }
+};
+
+/* ---- Renaming ---- */
+
+static IdArrayPtr rename_ids(const IdArray &ids, const IdMap &map)
+{
+  Vector<PersistentId, 1> out;
+  out.reserve_exact(size_t(ids.size()));
+  for (const PersistentId &id : ids.all()) {
+    out.append(map(id));
+  }
+  return make_ids(std::move(out));
+}
+
+static CellsPtr rename_cells(const CellsPtr &cells, const IdMap &map)
+{
+  if (cells->type() != CellType::Ref) {
+    return cells;
+  }
+  CellsBuilder b(CellType::Ref, cells->size());
+  for (const PersistentId &id : cells->refs()->all()) {
+    b.add_ref(map(id));
+  }
+  string why;
+  return b.finish(why);
+}
+
+static void mention_refs(const Cells &cells, IdList &out)
+{
+  if (cells.type() == CellType::Ref) {
+    for (const PersistentId &id : cells.refs()->all()) {
+      out.mention(id);
+    }
+  }
+}
+
+/* ---- Bytes ---- */
+
+static void write_ids(ByteWriter &w, const IdArray &ids)
+{
+  w.put(ids.all().data(), size_t(ids.size()) * sizeof(PersistentId));
+}
+
+static void write_cells(ByteWriter &w, const Cells &cells)
+{
+  w.u8(uint8_t(cells.type()));
+  for (int row = 0; row < cells.size(); row++) {
+    switch (cells.type()) {
+    case CellType::Bool:
+      w.u8(cells.boolean(row));
+      break;
+    case CellType::Int:
+      w.i64(cells.whole(row));
+      break;
+    case CellType::String:
+      w.str(cells.text(row));
+      break;
+    case CellType::Ref:
+      return write_ids(w, *cells.refs());
+    default:
+      for (int c = 0; c < cell_numbers(cells.type()); c++) {
+        const double v = cells.number(row, c);
+        w.put(&v, sizeof(v));
+      }
+    }
+  }
+}
+
+static void append_bytes(const ByteWriter &w, string &out)
+{
+  append(out, std::string_view(reinterpret_cast<const char *>(w.data()), w.size()));
+}
+
+/* @p each is what a row takes at least, so that no more is allocated than the bytes could be worth. */
+static bool read_count(ByteReader &r, size_t each, int &rows, string &why)
+{
+  const uint64_t count = r.u64();
+  if (r.failed() || count > uint64_t(kMaxRows) || count > r.remaining() / each) {
+    why = "it has fewer bytes than its rows need";
+    return false;
+  }
+  rows = int(count);
+  return true;
+}
+
+static IdArrayPtr read_ids(ByteReader &r, int rows)
+{
+  Vector<PersistentId, 1> ids;
+  ids.reserve_exact(size_t(rows));
+  for (int i = 0; i < rows; i++) {
+    PersistentId id;
+    r.get(&id, sizeof(id));
+    ids.append(id);
+  }
+  return make_ids(std::move(ids));
+}
+
+/* The ids of rows, of which each has one of its own. */
+static bool check_rows(const IdArray &ids, string &why)
+{
+  litestl::util::Set<PersistentId> seen;
+  for (const PersistentId &id : ids.all()) {
+    if (id == ident::kNoId) {
+      why = "a row has no id";
+      return false;
+    }
+    if (!seen.add(id)) {
+      why = "two rows have one id";
+      return false;
+    }
+  }
+  return true;
+}
+
+static CellsPtr read_cells(ByteReader &r, int rows, string &why)
+{
+  const uint8_t number = r.u8();
+  if (r.failed() || number > uint8_t(CellType::Ref)) {
+    why = "a column has a type that isn't known";
+    return CellsPtr();
+  }
+  const CellType type = CellType(number);
+  const int numbers = cell_numbers(type);
+  const size_t each = numbers > 0 ? size_t(numbers) * 8 : type == CellType::Bool ? 1 : type == CellType::Ref ? 16 : 8;
+  if (r.remaining() / each < size_t(rows)) {
+    why = "a column has fewer bytes than its rows need";
+    return CellsPtr();
+  }
+  CellsBuilder b(type, rows);
+  for (int row = 0; row < rows; row++) {
+    switch (type) {
+    case CellType::Bool: {
+      const uint8_t v = r.u8();
+      if (v > 1) {
+        why = "a bool is neither 0 nor 1";
+        return CellsPtr();
+      }
+      b.add_bool(v != 0);
+      break;
+    }
+    case CellType::Int:
+      b.add_int(r.i64());
+      break;
+    case CellType::String:
+      b.add_text(r.str());
+      break;
+    case CellType::Ref: {
+      PersistentId id;
+      r.get(&id, sizeof(id));
+      b.add_ref(id);
+      break;
+    }
+    default: {
+      double v[4];
+      r.get(v, size_t(numbers) * sizeof(double));
+      b.add_vector(v);
+    }
+    }
+  }
+  if (r.failed()) {
+    why = "a string goes beyond the end";
+    return CellsPtr();
+  }
+  return b.finish(why);
+}
+
+static bool read_columns(ByteReader &r, Collection &out, string &why)
+{
+  /* a name's length and a type */
+  const uint64_t columns = r.u64();
+  if (r.failed() || columns > r.remaining() / 9) {
+    why = "it has fewer bytes than its columns need";
+    return false;
+  }
+  for (uint64_t i = 0; i < columns; i++) {
+    const std::string_view name = r.str();
+    if (r.failed()) {
+      why = "the name of a column goes beyond the end";
+      return false;
+    }
+    if (i > 0 && !(view(out.columns()[int(i) - 1].name) < name)) {
+      why = "the columns aren't sorted by name";
+      return false;
+    }
+    CellsPtr cells = read_cells(r, out.size(), why);
+    if (!cells) {
+      return false;
+    }
+    out.set(name, std::move(cells));
+  }
+  return true;
+}
+
+static bool check_end(const ByteReader &r, string &why)
+{
+  if (!r.at_end()) {
+    why = "bytes are left over";
+  }
+  return r.at_end();
+}
+
+/* ---- The functions ---- */
+
+static const Collection &as_coll(const Object &v)
+{
+  return static_cast<const Collection &>(v);
+}
+static const ColumnValues &as_column(const Object &v)
+{
+  return static_cast<const ColumnValues &>(v);
+}
+
+TypeFns coll_fns()
+{
+  TypeFns f;
+  f.hash = [](const Object &v, Hasher128 &h) {
+    const Collection &c = as_coll(v);
+    h.h128(c.ids()->hash()).h128(c.draw_keys()->hash()).u64(c.columns().size());
+    for (const Collection::Column &column : c.columns()) {
+      h.str(view(column.name)).h128(column.cells->hash());
+    }
+  };
+  f.ids = [](const Object &v, IdList &out) {
+    const Collection &c = as_coll(v);
+    for (const PersistentId &id : c.ids()->all()) {
+      out.element(id);
+    }
+    for (const Collection::Column &column : c.columns()) {
+      mention_refs(*column.cells, out);
+    }
+  };
+  f.rename = [](const Object &v, const IdMap &map, string &) {
+    const Collection &c = as_coll(v);
+    Collection out = CollectionForm::make(rename_ids(*c.ids(), map), c.draw_keys());
+    for (const Collection::Column &column : c.columns()) {
+      out.set(view(column.name), rename_cells(column.cells, map));
+    }
+    return make_object(std::move(out));
+  };
+  f.write = [](const Object &v, string &out) {
+    const Collection &c = as_coll(v);
+    ByteWriter w;
+    w.u64(uint64_t(c.size()));
+    write_ids(w, *c.ids());
+    write_ids(w, *c.draw_keys());
+    w.u64(c.columns().size());
+    for (const Collection::Column &column : c.columns()) {
+      w.str(view(column.name));
+      write_cells(w, *column.cells);
+    }
+    append_bytes(w, out);
+  };
+  f.read = [](std::string_view bytes, string &why) {
+    ByteReader r(bytes.data(), bytes.size());
+    int rows = 0;
+    if (!read_count(r, 32, rows, why)) {
+      return ObjectPtr();
+    }
+    IdArrayPtr ids = read_ids(r, rows), draw_keys = read_ids(r, rows);
+    if (!check_rows(*ids, why)) {
+      return ObjectPtr();
+    }
+    Collection out = CollectionForm::make(std::move(ids), std::move(draw_keys));
+    if (!read_columns(r, out, why) || !check_end(r, why)) {
+      return ObjectPtr();
+    }
+    return make_object(std::move(out));
+  };
+  f.bytes = [](const Object &v) { return as_coll(v).bytes(); };
+  return f;
+}
+
+TypeFns column_fns()
+{
+  TypeFns f;
+  f.hash = [](const Object &v, Hasher128 &h) {
+    h.h128(as_column(v).rows()->hash()).h128(as_column(v).cells().hash());
+  };
+  f.ids = [](const Object &v, IdList &out) {
+    for (const PersistentId &id : as_column(v).rows()->all()) {
+      out.mention(id);
+    }
+    mention_refs(as_column(v).cells(), out);
+  };
+  f.rename = [](const Object &v, const IdMap &map, string &) {
+    const ColumnValues &c = as_column(v);
+    return make_object(ColumnValues(rename_ids(*c.rows(), map), rename_cells(c.shared_cells(), map)));
+  };
+  f.write = [](const Object &v, string &out) {
+    const ColumnValues &c = as_column(v);
+    ByteWriter w;
+    w.u64(uint64_t(c.rows()->size()));
+    write_ids(w, *c.rows());
+    write_cells(w, c.cells());
+    append_bytes(w, out);
+  };
+  f.read = [](std::string_view bytes, string &why) {
+    ByteReader r(bytes.data(), bytes.size());
+    int rows = 0;
+    if (!read_count(r, 16, rows, why)) {
+      return ObjectPtr();
+    }
+    IdArrayPtr ids = read_ids(r, rows);
+    if (!check_rows(*ids, why)) {
+      return ObjectPtr();
+    }
+    CellsPtr cells = read_cells(r, rows, why);
+    if (!cells || !check_end(r, why)) {
+      return ObjectPtr();
+    }
+    return make_object(ColumnValues(std::move(ids), std::move(cells)));
+  };
+  f.bytes = [](const Object &v) { return as_column(v).bytes(); };
+  return f;
+}
+
+} // namespace ubertopo::proc
