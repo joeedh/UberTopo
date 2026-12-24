@@ -213,6 +213,7 @@ private:
   {
     Value v;
     v.type = type;
+    v.b = rng_.below(2) != 0;
     v.i = rng_.below(4);
     v.f[0] = double(rng_.below(4));
     if (type == t_.rows) {
@@ -322,8 +323,11 @@ private:
     if (kind == 'n' && rng_.below(int(fitting.size()) + 1) == 0) {
       return Source::value();
     }
+    if (kind == 'c' && fitting.empty() && rng_.below(2)) {
+      return Source::value();
+    }
     if (fitting.empty()) {
-      add_op(kind == 'b' ? "t.box" : kind == 'p' ? "t.points" : "t.pick");
+      add_op(kind == 'c' ? "t.odd" : kind == 'b' ? "t.box" : kind == 'p' ? "t.points" : "t.pick");
       return want(kind);
     }
     const std::vector<Socket *> &from = !unused.empty() && rng_.below(4) ? unused : fitting;
@@ -440,10 +444,11 @@ private:
       def_.ins.append(InterfaceSocket{id, t_.type(kind), "in"});
       sources_.push_back({Source::in(id), kind});
     }
-    const char *const ops[] = {"t.box",   "t.points",  "t.document", "t.extrude",     "t.extrude", "t.cut",
-                               "t.move",  "t.offset",  "t.pick",     "t.look",        "t.link",    "t.place",
-                               "t.place", "t.merge",   "t.join",     "t.join_points", "t.follow",  "t.follow",
-                               "t.blend", "t.add",     "t.count",    "t.num"};
+    const char *const ops[] = {"t.box",     "t.points",    "t.document",    "t.extrude",  "t.extrude",   "t.extrude",
+                               "t.cut",     "t.move",      "t.offset",      "t.pick",     "t.look",      "t.link",
+                               "t.place",   "t.place",     "t.merge",       "t.join",     "t.join_points", "t.follow",
+                               "t.follow",  "t.blend",     "t.add",         "t.count",    "t.num",
+                               "switch.body", "switch.points", "switch.ref", "switch.float"};
     for (int i = (root ? 6 : 3) + rng_.below(root ? 9 : 5); i > 0; i--) {
       const int what = rng_.below(8);
       if (what < (root ? 4 : 3) && p_.defs.size() > 0) {

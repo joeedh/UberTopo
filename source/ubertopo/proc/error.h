@@ -58,6 +58,8 @@ enum class ErrorCode : uint8_t {
   Ids,
   /** A grid that an op needs and that RunOptions::data didn't give: none, or another one. */
   Data,
+  /** An op that isn't exact, in a strict run (RunOptions::tier). */
+  NotStrict,
 };
 
 struct Error {

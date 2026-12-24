@@ -149,6 +149,15 @@ private:
       }
       reads_.push_back(Read{at, n.id, path});
     }
+    else if (op.role == OpRole::Switch) {
+      const Val choice = pull(at, n.inputs[0].source, ValueSlot::Kind::Input, index, 0);
+      const int side = choice.n != 0 ? 2 : 1;
+      saw(side == 2 ? "a switch that takes yes" : "a switch that takes no");
+      if (at.depth && n.inputs[0].source.kind != Source::Kind::Value) {
+        saw("a switch in a group with a computed choice");
+      }
+      out.push_back(pull(at, n.inputs[side].source, ValueSlot::Kind::Input, index, side));
+    }
     else {
       out = run_op(at, n, op, index, path);
     }
@@ -196,8 +205,8 @@ private:
   {
     Val out;
     if (!v.is_none()) {
-      out.kind = 'n';
-      out.n = v.f[0];
+      out.kind = v.type == kBool ? 'c' : 'n';
+      out.n = v.type == kBool ? double(v.b) : v.f[0];
     }
     return out;
   }

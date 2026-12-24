@@ -152,6 +152,7 @@ TypeId OpTable::add_list(ListDef def, string &why)
   OpDef add;
   add.name = op_name;
   add.fn = add_list_entry;
+  add.tier = OpTier::Exact;
   const TypeId id = TypeId(types_.size());
   add.inputs.append(InputDef{"before", id, true, Value()});
   add.outputs.append(OutputDef{"items", id});
@@ -214,7 +215,7 @@ TypeId OpTable::add_list(ListDef def, string &why)
 int OpTable::add_op(OpDef op, string &why)
 {
   if (op.role != OpRole::Plain) {
-    return refuse(why, view(op.name), "has a feedback role: add_feedback makes those ops");
+    return refuse(why, view(op.name), "has a role that only the ops of add_feedback and add_switch have");
   }
   return insert(std::move(op), why);
 }
@@ -245,10 +246,10 @@ int OpTable::insert(OpDef op, string &why)
     }
     return false;
   };
-  const bool plain = op.role == OpRole::Plain;
+  const bool feedback = op.role == OpRole::FeedbackRead || op.role == OpRole::FeedbackWrite;
   auto socket_ok = [&](TypeId id) {
     const TypeDef *t = type(id);
-    return t && t->kind != TypeKind::Snapshot && t->kind != TypeKind::Grid && (t->kind != TypeKind::Pair || !plain);
+    return t && t->kind != TypeKind::Snapshot && t->kind != TypeKind::Grid && (t->kind != TypeKind::Pair || feedback);
   };
   for (size_t i = 0; i < op.inputs.size(); i++) {
     const InputDef &in = op.inputs[i];
@@ -299,6 +300,7 @@ int OpTable::add_feedback(TypeId value, string &why)
   OpDef read, write;
   read.name = string("feedback.read.") + t->name;
   read.role = OpRole::FeedbackRead;
+  read.tier = write.tier = OpTier::Exact;
   read.inputs.append(InputDef{"initial", value, false, Value()});
   read.outputs.append(OutputDef{"value", value});
   read.outputs.append(OutputDef{"pair", kPair});
@@ -314,6 +316,23 @@ int OpTable::add_feedback(TypeId value, string &why)
     insert(std::move(write), why);
   }
   return index;
+}
+
+int OpTable::add_switch(TypeId value, string &why)
+{
+  const TypeDef *t = type(value);
+  if (!t || t->kind == TypeKind::Snapshot || t->kind == TypeKind::Pair || t->kind == TypeKind::Grid) {
+    return refuse(why, t ? view(t->name) : std::string_view(), "can't be switched");
+  }
+  OpDef op;
+  op.name = string("switch.") + t->name;
+  op.role = OpRole::Switch;
+  op.tier = OpTier::Exact;
+  op.inputs.append(InputDef{"choice", kBool, false, Value()});
+  op.inputs.append(InputDef{"no", value, false, Value()});
+  op.inputs.append(InputDef{"yes", value, false, Value()});
+  op.outputs.append(OutputDef{"value", value});
+  return insert(std::move(op), why);
 }
 
 ValueFault check_value(const OpTable &table, const Value &v, TypeId type)

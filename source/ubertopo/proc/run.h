@@ -6,7 +6,11 @@
  * - Results of ops are cached by what went into them. Equal instances of a group find each other's
  *   results, because the ids inside don't say which instance they are from (proc/ids.h).
  * - It keeps its own stack, so neither a long chain of nodes nor nesting can overflow the program's.
- * - One thread. */
+ * - It evaluates only the side of a switch that is chosen.
+ * - A run uses one thread, though an op may use more inside. Several runs may go on at once, one for each
+ *   thread, if they share nothing: each thread has its own OpTable, Program, values, Cache, State, result and
+ *   data source. A table belongs to the list because its defaults can hold lists, and the users of a list
+ *   are counted without a lock. */
 
 #include "ubertopo/proc/data_source.h"
 #include "ubertopo/proc/ids.h"
@@ -43,7 +47,8 @@ struct RunStats {
   int64_t rename_hits = 0;
 };
 
-/** Results of ops, and values as they are after leaving or entering a group, kept between runs. It has no limit and forgets nothing. Belongs to one OpTable. */
+/** Results of ops, and values as they are after leaving or entering a group, kept between runs. It has no
+ * limit and forgets nothing. Belongs to one OpTable. */
 class Cache {
 public:
   size_t size() const
@@ -76,8 +81,19 @@ struct RunResult {
   Error error;
 };
 
+enum class RunTier : uint8_t {
+  /** Takes every op. */
+  Fast,
+  /** For fixtures that are compared between machines. Only ops that are OpTier::Exact: the same graph,
+   * values and state give the same bits everywhere. An op that isn't exact fails the run with
+   * ErrorCode::NotStrict before anything is evaluated, wherever a definition that the root uses has it,
+   * also behind the side of a switch that isn't chosen. */
+  Strict,
+};
+
 struct RunOptions {
   RunLimits limits;
+  RunTier tier = RunTier::Fast;
   /** Has the grids whose samples aren't in the values. Null: there are none, and an op that needs one
    * fails with ErrorCode::Data. It isn't asked for a grid of an op that isn't called, because the cache
    * has its result or because nothing uses it. */

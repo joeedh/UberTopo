@@ -49,7 +49,7 @@ public:
   Runner(const Program &program, const OpTable &table, const Layout &layout, const RunValues &values,
          const State &state, Cache &cache, const RunOptions &options, RunResult &result)
       : program_(program), table_(table), layout_(layout), values_(values), state_(state), cache_(cache),
-        limits_(options.limits), rule_(options.rule), data_(options.data), result_(result)
+        limits_(options.limits), tier_(options.tier), rule_(options.rule), data_(options.data), result_(result)
   {
   }
 
@@ -89,6 +89,7 @@ private:
   }
 
   bool prepare(int def);
+  bool check_tier(int def);
   bool finish_state();
   NodePath path_of(int frame, int64_t node) const;
   int child(int frame, int node);
@@ -102,6 +103,7 @@ private:
   bool step_input(Task t, int input);
   bool step_group(Task t, int node, int output);
   bool step_op(Task t, int node);
+  bool step_switch(Task t, int node);
   bool call_op(Task t, int node, OpCall &call, Vector<Datum, 1> &out);
   bool fetch_grid(int frame, int64_t node, const ParamDef &param, const Value &v, GridPtr &out);
   /* leave_group() or enter_group(), or its result from the cache. */
@@ -122,6 +124,7 @@ private:
   const State &state_;
   Cache &cache_;
   const RunLimits &limits_;
+  const RunTier tier_;
   const RuleSwitches &rule_;
   const DataSource *data_;
   RunResult &result_;
@@ -231,6 +234,24 @@ bool Runner::prepare(int d)
   return true;
 }
 
+/* For a strict run. A script counts as a whole, as its nodes have no ids that an author knows. */
+bool Runner::check_tier(int d)
+{
+  for (const Node &node : plans_[d].def->nodes) {
+    const OpDef *op = table_.op(node.op);
+    if (op && op->tier != OpTier::Exact) {
+      Error &e = result_.error;
+      e.code = ErrorCode::NotStrict;
+      e.def = d;
+      e.def_label = program_.defs[d].label;
+      e.node = program_.defs[d].is_script ? 0 : node.id;
+      e.message = string("op ") + op->name + " isn't exact, so a strict run can't have it";
+      return false;
+    }
+  }
+  return true;
+}
+
 /* Where the literal of a node's input is. */
 static int literal_of(const Plan &p, const OpTable &table, int node, int input)
 {
@@ -244,6 +265,12 @@ static int literal_of(const Plan &p, const OpTable &table, int node, int input)
     at += n.inputs[i].source.kind == Source::Kind::Value;
   }
   return at;
+}
+
+/* The input of a switch that its choice names. */
+static int chosen_side(const Datum &choice)
+{
+  return choice.value().b ? 2 : 1;
 }
 
 int Runner::child(int frame, int node)
@@ -432,6 +459,9 @@ bool Runner::step_op(Task t, int n)
   const Plan &p = plan(t.frame);
   const Node &node = p.def->nodes[n];
   const OpDef &op = *table_.op(node.op);
+  if (op.role == OpRole::Switch) {
+    return step_switch(t, n);
+  }
   int literal = p.first_literal[n];
   OpCall call;
   call.table_ = &table_;
@@ -483,6 +513,27 @@ bool Runner::step_op(Task t, int n)
     return false;
   }
   done(t, std::move(out));
+  return true;
+}
+
+/* The value is that of the chosen side with its ids and levels, so it needs no entry in the cache. */
+bool Runner::step_switch(Task t, int n)
+{
+  const Plan &p = plan(t.frame);
+  const Node &node = p.def->nodes[n];
+  Datum choice, value;
+  Task needed;
+  if (fetch(t.frame, node.inputs[0].source, literal_of(p, table_, n, 0), kBool, choice, needed) == Fetch::Pending) {
+    stack_.append(needed);
+    return true;
+  }
+  const int side = chosen_side(choice);
+  const TypeId type = table_.op(node.op)->outputs[0].type;
+  if (fetch(t.frame, node.inputs[side].source, literal_of(p, table_, n, side), type, value, needed) == Fetch::Pending) {
+    stack_.append(needed);
+    return true;
+  }
+  done(t, std::move(value));
   return true;
 }
 
@@ -552,7 +603,7 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
 
   Hasher128 h(ident::tag::ProcKey);
   h.h128(p.key[n]).i32(rule_.depth_in_key ? depth : 0);
-  h.u32(0); /* the determinism tier: there is only one so far */
+  h.u32(0); /* for ops with a strict and a fast version, once there are any */
   Vector<PersistentId> document;
   int literal = p.first_literal[n];
   for (const ParamDef &param : op.params) {
@@ -654,7 +705,7 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
   return true;
 }
 
-/* " is from d1/41 (instance 30/41)": the op that gave a value, looked for through the groups. */
+/* " is from d1/41 (instance 30/41)": the op that gave a value, looked for through groups and switches. */
 string Runner::origin(int frame, const Source &source) const
 {
   Source s = source;
@@ -670,7 +721,16 @@ string Runner::origin(int frame, const Source &source) const
       return s.kind == Source::Kind::In ? " is an input of the run" : " isn't linked to a node";
     }
     const int n = index_of(*p.def, s.id);
-    const int *inner = p.def->nodes[n].group < 0 ? nullptr : children_.lookup_ptr(key_of(Task{frame, n}));
+    const Node &node = p.def->nodes[n];
+    const OpDef *op = table_.op(node.op);
+    if (op && op->role == OpRole::Switch) {
+      Datum choice; /* there already, as the switch has given its value */
+      Task needed;
+      fetch(frame, node.inputs[0].source, literal_of(p, table_, n, 0), kBool, choice, needed);
+      s = node.inputs[chosen_side(choice)].source;
+      continue;
+    }
+    const int *inner = node.group < 0 ? nullptr : children_.lookup_ptr(key_of(Task{frame, n}));
     if (!inner) {
       string out = " is from ";
       append(out, view(program_.defs[f.def].label));
@@ -705,6 +765,11 @@ bool Runner::run()
   plans_.resize(program_.defs.size());
   for (int d : layout_.order) {
     if (!prepare(d)) {
+      return false;
+    }
+  }
+  for (int d : layout_.order) {
+    if (tier_ == RunTier::Strict && !check_tier(d)) {
       return false;
     }
   }

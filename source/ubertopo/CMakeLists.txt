@@ -14,7 +14,7 @@ target_link_libraries(ubertopo_ident INTERFACE util)
 # proc/: the procedural graph's IR, its text form and the op table (plan
 # 2026-12-23-bridge-spike). A run part: no coredcc, and no geometry either (DEC-027).
 add_library(ubertopo_proc STATIC proc/check.cc proc/data_source.cc proc/datum.cc proc/grid.cc proc/ids.cc
-            proc/line_reader.cc proc/list.cc proc/number_ops.cc proc/op_table.cc proc/read_graph.cc proc/run.cc
+            proc/line_reader.cc proc/list.cc proc/nodes/compare.cc proc/number_ops.cc proc/op_table.cc proc/read_graph.cc proc/run.cc
             proc/script.cc proc/state.cc proc/text.cc proc/values.cc proc/write_graph.cc)
 target_link_libraries(ubertopo_proc PUBLIC ubertopo_ident util)
 

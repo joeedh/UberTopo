@@ -2,6 +2,9 @@
 
 #include "support/proc_rig.h"
 
+#include "ubertopo/proc/nodes/compare.h"
+#include "ubertopo/proc/number_ops.h"
+
 using namespace ubertopo::test;
 
 static void refuses(OpTable &t, OpDef op, const char *what)
@@ -43,12 +46,59 @@ static void test_ops()
   OpDef forged = make_op("a.b", 1, {}, {});
   forged.role = OpRole::FeedbackRead;
   refuses(t, forged, "a feedback role from outside");
+  forged.role = OpRole::Switch;
+  refuses(t, forged, "the role of a switch from outside");
+  UT_CHECK(forged.tier == OpTier::FastOnly);
 
   string why;
   UT_CHECK(t.add_feedback(kFloat, why) < 0 && t.add_feedback(kPair, why) < 0 && t.add_feedback(r.curve, why) < 0);
   const int read = t.add_feedback(r.body, why);
   UT_CHECK(read >= 0 && read == t.find_op("feedback.read.body") && read + 1 == t.find_op("feedback.write.body"));
   UT_CHECK(t.add_op(make_op("a.b", 1, {}, {}), why) >= 0);
+}
+
+static void test_switch()
+{
+  RigTypes r;
+  OpTable t = make_table(&r);
+  string why;
+  ListDef list;
+  list.name = "corner";
+  list.fields.append(FieldDef{"at", kVec2, Value()});
+  const TypeId corner = t.add_list(list, why);
+  TypeDef grid;
+  grid.name = "samples";
+  grid.kind = TypeKind::Grid;
+  const TypeId samples = t.add_type(grid, why);
+  UT_CHECK(corner >= 0 && samples >= 0);
+
+  const int before = t.op_count();
+  for (TypeId type : {kPair, r.curve, samples, TypeId(99), kNoType}) {
+    why = string();
+    UT_CHECK(t.add_switch(type, why) < 0 && why.size() > 0);
+  }
+  UT_CHECK(t.op_count() == before);
+  for (TypeId type : {kBool, kFloat, kVec3, r.mode, r.body, r.face, corner}) {
+    const int index = t.add_switch(type, why);
+    UT_CHECK(index >= 0 && index == t.find_op(view(string("switch.") + t.type(type)->name)));
+    const OpDef &op = *t.op(index);
+    UT_CHECK(op.role == OpRole::Switch && op.tier == OpTier::Exact && op.version == 1 && !op.fn);
+    UT_CHECK(op.inputs.size() == 3 && op.outputs.size() == 1 && op.params.size() == 0);
+    UT_CHECK(view(op.inputs[0].name) == "choice" && op.inputs[0].type == kBool && !op.inputs[0].optional);
+    UT_CHECK(view(op.inputs[1].name) == "no" && op.inputs[1].type == type && !op.inputs[1].optional);
+    UT_CHECK(view(op.inputs[2].name) == "yes" && op.inputs[2].type == type && !op.inputs[2].optional);
+    UT_CHECK(view(op.outputs[0].name) == "value" && op.outputs[0].type == type);
+  }
+  UT_CHECK(t.add_switch(kFloat, why) < 0); /* there already */
+
+  /* what the table makes itself is exact */
+  UT_CHECK(t.op(t.find_op("corner.add"))->tier == OpTier::Exact);
+  UT_CHECK(t.op(t.find_op("feedback.read.float"))->tier == OpTier::Exact);
+  UT_CHECK(t.op(t.find_op("feedback.write.float"))->tier == OpTier::Exact);
+  UT_CHECK(add_number_ops(t, why) && add_compare_op(t, why) && !add_compare_op(t, why));
+  for (const char *name : {"math.add", "math.sub", "math.mul", "math.div", "math.compare"}) {
+    UT_CHECK(t.op(t.find_op(name))->tier == OpTier::Exact);
+  }
 }
 
 static void test_types()
@@ -94,6 +144,7 @@ static void test_types()
 int main()
 {
   test_ops();
+  test_switch();
   test_types();
   return ut_test_end();
 }
