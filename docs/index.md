@@ -76,13 +76,14 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-5-bridge.md](plans/2026-12-23-bridge-spike-outcome/stage-5-bridge.md) — The bridge that keeps what an edit didn't change, and random edits
   - [stage-6-proof.md](plans/2026-12-23-bridge-spike-outcome/stage-6-proof.md) — Runs A, B and C, the tests for each question, times, and why extruding a box takes 2 ms
   - [stage-6-generators.md](plans/2026-12-23-bridge-spike-outcome/stage-6-generators.md) — Generators G2 and G3 as graphs, and where they had to be bent
-- [2026-12-23-evaluator-core-outcome.md](plans/2026-12-23-evaluator-core-outcome.md) — What each stage of plan 3 built (so far stages 1 to 6). The reports, in `plans/2026-12-23-evaluator-core-outcome/`, each with differences from the plan, measurements, and what wasn't tested:
+- [2026-12-23-evaluator-core-outcome.md](plans/2026-12-23-evaluator-core-outcome.md) — What each stage of plan 3 built (so far stages 1 to 7). The reports, in `plans/2026-12-23-evaluator-core-outcome/`, each with differences from the plan, measurements, and what wasn't tested:
   - [stage-1-lists.md](plans/2026-12-23-evaluator-core-outcome/stage-1-lists.md) — Lists of records in `proc/`
   - [stage-2-lists-in-the-bridge.md](plans/2026-12-23-evaluator-core-outcome/stage-2-lists-in-the-bridge.md) — Lists as parameters in a document, stored values that don't fit, G2 and G3 with lists
   - [stage-3-grids.md](plans/2026-12-23-evaluator-core-outcome/stage-3-grids.md) — Grids of samples, data sources, the file form
   - [stage-4-grids-in-the-bridge.md](plans/2026-12-23-evaluator-core-outcome/stage-4-grids-in-the-bridge.md) — Grids as blocks in a document, stamps, G3's terrain
   - [stage-5-switch-and-tiers.md](plans/2026-12-23-evaluator-core-outcome/stage-5-switch-and-tiers.md) — `switch`, exact ops and strict runs, several runs at once
   - [stage-6-cache.md](plans/2026-12-23-evaluator-core-outcome/stage-6-cache.md) — The cache's limit, `max_bytes`, estimates against measured sizes, times
+  - [stage-7-collections.md](plans/2026-12-23-evaluator-core-outcome/stage-7-collections.md) — Collections, columns and their ops, draw keys, what was read to call them exact, times with 100,000 rows
 - [2026-12-23-evaluator-core.md](plans/2026-12-23-evaluator-core.md) — Procedural plan 3, the evaluator core (**approved, in progress**): goal, stages, risks, results of the pressure test, questions for the owner and forge-planner. The design, in `plans/2026-12-23-evaluator-core/`:
   - [lists.md](plans/2026-12-23-evaluator-core/lists.md) — Lists of records as parameters: keys and places, the values text, the bridge, payload types
   - [grids.md](plans/2026-12-23-evaluator-core/grids.md) — Grids of samples inside and outside the text, data sources, stamps
