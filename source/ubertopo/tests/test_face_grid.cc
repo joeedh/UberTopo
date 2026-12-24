@@ -549,7 +549,7 @@ template <geom::CoordType C> void test_far_fault()
 }
 
 /* coordinates past what a cell of level 0 can be numbered with. At most 2^200,
- * about 1.6e60: past it the exact predicates abort in builds with assertions */
+ * about 1.6e60: past it the builder refuses a position (BadCoordinate) */
 void test_far_coordinates()
 {
   for (const double x : {-1e30, 1e30, 1e60}) {
@@ -579,15 +579,18 @@ void test_far_coordinates()
     /* a query that isn't finite ends */
     g.query({{-INFINITY, -INFINITY, -INFINITY}, {INFINITY, INFINITY, INFINITY}}, [&](const FaceGrid::Entry &) { met++; });
   }
-  /* a wire: far off, and not finite, which is left out */
+  /* a wire: far off, and not finite, which is left out. The builder refuses the
+   * second, but a loaded file can hold it, so it is written into the column */
   for (const double x : {1e30, double(INFINITY)}) {
     Builder<double> b;
     const uint32_t p = b.vertex(ident::derive(ident::tag::TestOnly, 420u), {0, 0, 0});
-    const uint32_t q = b.vertex(ident::derive(ident::tag::TestOnly, 421u), {x, 0, 0});
+    const uint32_t q = b.vertex(ident::derive(ident::tag::TestOnly, 421u), {1e30, 0, 0});
     b.wire(ident::derive(ident::tag::TestOnly, 422u), p, q);
     Complex<double> k;
     BuildReport br;
     UT_CHECK(b.build(k, br));
+    const uint32_t end = k.pos(VertRef(0))[0] == 0 ? 1 : 0;
+    k.verts.get<"pos">().set(end, {x, 0, 0});
     FaceGrid g;
     g.build_with_cell(k, 1.0);
     UT_CHECK((g.wire_rec(0) != nullptr) == bool(std::isfinite(x)));

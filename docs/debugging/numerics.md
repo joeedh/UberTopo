@@ -21,8 +21,8 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   builds don't check.
 - **Fix / technique:** keep a test's coordinates within 1.6e60, and run a test with extreme coordinates in
   Debug before pushing.
-- **Still open:** the editor and the commands check only that a coordinate is finite.
-  `Editor::set_position` with 1e300 aborts the same way in a Debug build.
+- The builder and the editor refuse such a coordinate now (`BadCoordinate`). A loaded file can still
+  hold one.
 
 ## Attribute model suite diverges only in Release: NaN payloads
 - **Symptom:** `test_attr_model` passed in Debug, under all sanitizers, and with gcc,
