@@ -149,3 +149,21 @@ The session recommended plan 9, and asked whether to write that into the plan an
 - **Decided:** a finished assembly, such as a gate with its posts, can become one part and be copied as a whole. [Plan 9](plans/procedural-tasklist.md) builds it, together with the joints.
 - **Until then** an assembly is several tables that refer to each other ([plan 4](plans/2026-12-24-placement-record.md)). Plan 4 isn't approved yet; this answers one of its questions.
 - **Consequence:** coredcc's list of instances should leave room for it.
+
+## PD-019 to PD-021: The placement record's other questions (2026-12-24)
+
+> for 3, presumably that should be user-controllable but default to mirrored.  for 1 that's fine but explicitly pick a plan
+> to do size in (instances should support rotation too).  for 2 that's fine.
+
+The questions are in [plan 4](plans/2026-12-24-placement-record.md), under "For the owner". The numbers in the quote are those of the chat: 1 is question 1 there, 2 is question 3, 3 is question 4.
+
+### PD-019: Instances can be turned from plan 4 on, and get a size of their own in plan 8
+- **Decided:** each instance can have any rotation. A size of its own comes later, in a named plan.
+- **The plan I picked:** [plan 8](plans/procedural-tasklist.md), vegetation, whose trees are the first to need it.
+- **For plan 8 to settle:** one factor for all directions or one for each, and what a size does to connectors and to parts that are attached.
+
+### PD-020: Two connectors meet face to face
+- **Decided:** the direction of each connector points out of its own part, and a mate turns the two against each other.
+
+### PD-021: A part on a mirrored parent is mirrored, unless the user says otherwise
+- **Decided:** mirrored is the default, and the user can switch it off for a part, such as a sign with text.
