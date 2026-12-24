@@ -35,16 +35,19 @@ struct FeedbackPair {
 };
 
 /** The coredcc socket type of a type in the table; empty for one that no socket can have (an enum,
- * a snapshot). */
+ * a snapshot). A list type has one, `proc.` and its name, as links carry lists. */
 proc::string proc_socket_name(const proc::TypeDef &type);
 
 /**
  * Registers the kind, a node type for every op in @p table, and that of scripts. Adds no node type if
  * it fails.
  *
- * - An opaque or `Ref` type of the table needs its socket type first: coredcc makes payload socket
- *   types from C++ types only, so the caller calls `addPayloadType<T>()` with `PayloadTraits<T>`
- *   naming `proc.` + the type's name. FailedPrecondition otherwise.
+ * - An opaque, `Ref` or list type of the table needs its socket type first: coredcc makes payload socket
+ *   types from C++ types only. add_proc_payloads() (payload.h) makes them from a list of names; a caller
+ *   with a C++ type of its own calls `addPayloadType<T>()` with `PayloadTraits<T>` naming `proc.` +
+ *   the type's name. FailedPrecondition otherwise, with the name.
+ * - A list parameter becomes a list of structs, with the type's fields and their defaults. So an author
+ *   edits it with `core.list.insert`, `remove` and `move`, and sets a field by its path.
  * - A snapshot parameter becomes a pointer to a block, of the type that its kind in @p snapshots names.
  *   The node keeps that block alive.
  * - Unsupported for an op with an enum input or output, since coredcc has no enum sockets, and for

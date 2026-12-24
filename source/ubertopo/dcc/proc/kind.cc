@@ -1,5 +1,7 @@
 #include "ubertopo/dcc/proc/kind.h"
 
+#include "ubertopo/proc/list.h"
+
 #include "coredcc/graph/kind.h"
 #include "coredcc/graph/node_type.h"
 #include "coredcc/graph/socket_type.h"
@@ -25,11 +27,11 @@ string proc_socket_name(const proc::TypeDef &type)
     return type.name; /* coredcc has the same names */
   case TypeKind::Enum:
   case TypeKind::Snapshot:
-  case TypeKind::List: /* the bridge doesn't take lists yet: check_op() refuses the parameter */
     return string();
   case TypeKind::Opaque:
   case TypeKind::Ref:
   case TypeKind::Pair:
+  case TypeKind::List:
     return string(kProcPrefix) + type.name;
   }
   return string();
@@ -63,34 +65,88 @@ cd::Status refuse(cd::StatusCode code, const string &op, const string &what, con
   return cd::Status::error(code, string("op ") + op + ", " + what + ": " + why);
 }
 
-/* The property of a literal type. @p v is its default, or none for the type's zero. */
-cd::PropertyDef property_of(const proc::TypeDef &type, const string &name, const proc::Value &v)
+/* A literal of one kind, or none for the kind's zero. */
+cd::PropValue prop_value(TypeKind kind, const proc::Value &v)
+{
+  switch (kind) {
+  case TypeKind::Bool:
+    return cd::PropValue::ofBool(v.b);
+  case TypeKind::Int:
+    return cd::PropValue::ofInt(v.i);
+  case TypeKind::Float:
+    return cd::PropValue::ofFloat(v.f[0]);
+  case TypeKind::Vec2:
+    return cd::PropValue::ofVec2(v.f[0], v.f[1]);
+  case TypeKind::Vec3:
+    return cd::PropValue::ofVec3(v.f[0], v.f[1], v.f[2]);
+  case TypeKind::Vec4:
+    return cd::PropValue::ofVec4(v.f[0], v.f[1], v.f[2], v.f[3]);
+  case TypeKind::Enum:
+    return cd::PropValue::ofEnum(v.i);
+  default:
+    return cd::PropValue::ofString(view(v.s));
+  }
+}
+
+/* A literal's property. @p items are an enum's, and @p v is the default, or none for the kind's zero. */
+cd::PropertyDef literal_property(TypeKind kind, const proc::Vector<string> &items, const string &name,
+                                 const proc::Value &v)
 {
   const std::string_view n = view(name);
-  switch (type.kind) {
-  case TypeKind::Bool:
-    return cd::PropertyDef::boolProp(n).defaultValue(cd::PropValue::ofBool(v.b));
-  case TypeKind::Int:
-    return cd::PropertyDef::intProp(n).defaultValue(cd::PropValue::ofInt(v.i));
-  case TypeKind::Float:
-    return cd::PropertyDef::floatProp(n).defaultValue(cd::PropValue::ofFloat(v.f[0]));
-  case TypeKind::Vec2:
-    return cd::PropertyDef::vecProp(n, 2).defaultValue(cd::PropValue::ofVec2(v.f[0], v.f[1]));
-  case TypeKind::Vec3:
-    return cd::PropertyDef::vecProp(n, 3).defaultValue(cd::PropValue::ofVec3(v.f[0], v.f[1], v.f[2]));
-  case TypeKind::Vec4:
-    return cd::PropertyDef::vecProp(n, 4)
-        .defaultValue(cd::PropValue::ofVec4(v.f[0], v.f[1], v.f[2], v.f[3]));
-  case TypeKind::Enum: {
-    cd::PropertyDef def = cd::PropertyDef::enumProp(n);
-    for (size_t i = 0; i < type.items.size(); i++) {
-      def.item(view(type.items[i]), int64_t(i));
+  auto prop = [&] {
+    switch (kind) {
+    case TypeKind::Bool:
+      return cd::PropertyDef::boolProp(n);
+    case TypeKind::Int:
+      return cd::PropertyDef::intProp(n);
+    case TypeKind::Float:
+      return cd::PropertyDef::floatProp(n);
+    case TypeKind::Vec2:
+      return cd::PropertyDef::vecProp(n, 2);
+    case TypeKind::Vec3:
+      return cd::PropertyDef::vecProp(n, 3);
+    case TypeKind::Vec4:
+      return cd::PropertyDef::vecProp(n, 4);
+    case TypeKind::Enum:
+      return cd::PropertyDef::enumProp(n);
+    default:
+      return cd::PropertyDef::stringProp(n);
     }
-    return def.defaultValue(cd::PropValue::ofEnum(v.i));
+  }();
+  for (size_t i = 0; kind == TypeKind::Enum && i < items.size(); i++) {
+    prop.item(view(items[i]), int64_t(i));
   }
-  default:
-    return cd::PropertyDef::stringProp(n).defaultValue(cd::PropValue::ofString(view(v.s)));
+  prop.defaultValue(prop_value(kind, v));
+  return prop;
+}
+
+/* A list of structs. */
+cd::PropertyDef list_property(const proc::ListType &type, const string &name, const proc::List *entries)
+{
+  proc::Vector<cd::PropertyDef> fields;
+  for (const proc::ListType::Field &f : type.fields) {
+    fields.append(literal_property(f.kind, f.items, f.name, f.default_value));
   }
+  proc::Vector<cd::PropValue> items;
+  for (int e = 0; entries && e < entries->size(); e++) {
+    proc::Vector<cd::PropValue::Field> values;
+    for (size_t f = 0; f < type.fields.size(); f++) {
+      values.append(cd::PropValue::Field{type.fields[f].name, prop_value(type.fields[f].kind, entries->value(e, int(f)))});
+    }
+    items.append(cd::PropValue::ofStruct(std::move(values)));
+  }
+  cd::PropertyDef prop = cd::PropertyDef::listProp(view(name), cd::PropertyDef::structProp(view(type.name), std::move(fields)));
+  prop.countRange(0, proc::kMaxListEntries).defaultValue(cd::PropValue::ofList(std::move(items)));
+  return prop;
+}
+
+/* The property of a literal or list type. @p v is its default, or none for the type's zero. */
+cd::PropertyDef property_of(const proc::TypeDef &type, const string &name, const proc::Value &v)
+{
+  if (type.kind == TypeKind::List) {
+    return list_property(*type.list, name, proc::as_list(v.object.get()));
+  }
+  return literal_property(type.kind, type.items, name, v);
 }
 
 cd::Status check_socket(const cd::SocketTypeRegistry &sockets, const proc::OpTable &table, const string &op,
@@ -99,11 +155,11 @@ cd::Status check_socket(const cd::SocketTypeRegistry &sockets, const proc::OpTab
   const proc::TypeDef &type = *table.type(id);
   const string name = proc_socket_name(type);
   if (name.size() == 0) {
-    return refuse(cd::StatusCode::Unsupported, op, socket, "coredcc has no socket for an enum, a list or a snapshot");
+    return refuse(cd::StatusCode::Unsupported, op, socket, "coredcc has no socket for an enum or a snapshot");
   }
   if (type.kind != TypeKind::Pair && !sockets.find(view(name))) {
     return refuse(cd::StatusCode::FailedPrecondition, op, socket,
-                  (string("the socket type ") + name + " has to be registered first").c_str());
+                  (string("the socket type ") + name + " has to be registered first (dcc/proc/payload.h)").c_str());
   }
   return cd::Status();
 }
@@ -119,7 +175,7 @@ cd::Status check_op(const cd::Runtime &rt, const proc::OpTable &table, const Pro
     CDCC_TRY(check_socket(sockets, table, op.name, string("output ") + out.name, out.type));
   }
   for (const proc::ParamDef &param : op.params) {
-    if (!table.has_literal(param.type) && !snapshots.find(table.type(param.type)->name)) {
+    if (table.type(param.type)->kind == TypeKind::Snapshot && !snapshots.find(table.type(param.type)->name)) {
       return refuse(cd::StatusCode::Unsupported, op.name, string("parameter ") + param.name,
                     "nothing says how snapshots of its type are made");
     }
@@ -144,7 +200,7 @@ cd::NodeTypeDef node_type(const proc::OpTable &table, const ProcSnapshots &snaps
     def.output(view(out.name), view(proc_socket_name(*table.type(out.type))));
   }
   for (const proc::ParamDef &param : op.params) {
-    if (!table.has_literal(param.type)) {
+    if (table.type(param.type)->kind == TypeKind::Snapshot) {
       const ProcSnapshotKind &kind = *snapshots.find(table.type(param.type)->name);
       def.param(cd::PropertyDef::pointerProp(view(param.name), cd::StructId::of(view(kind.block))));
       continue;

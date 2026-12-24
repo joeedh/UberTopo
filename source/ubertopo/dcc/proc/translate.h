@@ -12,12 +12,21 @@
  * - An input of a group node: `value` if a literal is in use there or the inner interface has a
  *   default. Otherwise `none` if everything it feeds inside accepts `none`, else the type's zero.
  * - An input of the root: as one of a group node, without the literal.
+ * - An input of a list type is `none` in all of these places, as such a socket has no literal. A list that is
+ *   written down stands in a parameter.
  * So setting the first literal of an optional input changes the graph text, though only
  * contentVersion() moves; and what an input feeds inside a group can change the text of a definition
  * that uses the group.
  *
  * A link to or from a socket that isn't there counts as no link, as it does in coredcc, and gives a
  * warning.
+ *
+ * A stored value of a parameter that doesn't fit the parameter's definition is an error (PD-016), and the
+ * document keeps it. GraphDef::paramValue() would give the default without saying so. A field that a list's
+ * entries don't have yet isn't one: they get the field's default.
+ *
+ * An entry of a list without a key, in a parameter or made by `NAME.add`, gives a warning if the list's type
+ * has a key: the ids that are made from it, and its random picks, depend on its place in the list.
  */
 
 #include "ubertopo/dcc/proc/snapshot.h"
@@ -75,13 +84,15 @@ struct ProcError : ProcPlace {
     Ir,
     /** A parameter points to no block, or to one that can't be read. */
     Snapshot,
+    /** A parameter's stored value doesn't fit its definition. */
+    Param,
   };
   Code code = Code::None;
   proc::ErrorCode ir = proc::ErrorCode::None;
 };
 
 /** @p table and @p snapshots must be those that the node types were registered from. @p out is only
- * complete when it returns true. @p warnings, when given, gets the links that don't work. */
+ * complete when it returns true. @p warnings, when given, gets ProcBridge::warnings(). */
 bool translate_proc_graph(const coredcc::Library &lib, coredcc::BlockHandle root, const proc::OpTable &table,
                           const proc::Limits &limits, ProcGraph &out, ProcError &error,
                           const ProcSnapshots &snapshots = ProcSnapshots(),

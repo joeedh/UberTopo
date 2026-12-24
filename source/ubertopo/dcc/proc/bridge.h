@@ -83,8 +83,9 @@ public:
   {
     return error_;
   }
-  /** The links that don't work, by definition (the root first) and then by link id. After an error, only
-   * those of the definitions that were reached before it. */
+  /** The links that don't work, by definition (the root first) and then by link id; after them the entries of
+   * lists that have no key, by definition and node. After an error, only the links of the definitions that
+   * were reached before it. */
   const proc::Vector<ProcPlace> &warnings() const
   {
     return warnings_;
@@ -136,6 +137,8 @@ private:
     uint64_t values_content = 0;
     proc::Vector<uint64_t> values_inner;
     proc::Vector<Pointer> pointers;
+    /* About entries without a key. Made with the values. */
+    proc::Vector<detail::Note> keyless;
   };
   struct KeptSnapshot {
     proc::TypeId type;
@@ -162,8 +165,8 @@ private:
   void find_accepts_none();
   void close_open_inputs(const detail::ProcSockets &sockets);
   bool check();
-  void collect_values(const detail::ProcSockets &sockets);
-  void collect(int def, const detail::ProcSockets &sockets);
+  bool collect_values(const detail::ProcSockets &sockets);
+  bool collect(int def, const detail::ProcSockets &sockets);
   void collect_inputs(const detail::ProcSockets &sockets);
   bool take_snapshots();
   KeptSnapshot &snapshot(proc::TypeId type, coredcc::BlockId block);
