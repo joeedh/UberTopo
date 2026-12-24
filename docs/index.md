@@ -97,10 +97,11 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
   - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
   - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
-- [2026-12-24-simple-building.md](plans/2026-12-24-simple-building.md) — Procedural plan 5, the simple building (G1), **draft 1, not approved**: decisions, what was tried, stages, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-simple-building/`:
+- [2026-12-24-simple-building.md](plans/2026-12-24-simple-building.md) — Procedural plan 5, the simple building (G1), **draft 2, not approved**: decisions, what was tried, stages, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-simple-building/`:
   - [shape.md](plans/2026-12-24-simple-building/shape.md) — The types `shape` and `body`: points, faces and spaces as tables, ids, draw keys, names of classes and materials
   - [ops.md](plans/2026-12-24-simple-building/ops.md) — Every op with inputs, outputs, checks and errors
   - [proof.md](plans/2026-12-24-simple-building/proof.md) — The graph of the last stage, what it has to show, the other tests, the measurements
+  - [pressure-test.md](plans/2026-12-24-simple-building/pressure-test.md) — The 11 findings on draft 1, and what changed for each
 - [2026-12-24-placement-record-outcome.md](plans/2026-12-24-placement-record-outcome.md) — The outcome of plan 4: a summary, each stage with its differences from the plan and its measurements, what CI has tested, what is open
 - [2026-12-24-placement-record.md](plans/2026-12-24-placement-record.md) — Procedural plan 4, the placement record (**done**, merged 2026-12-24): instances, prototypes with named connectors, frames; decisions, stages, risks, claims, the owner's answers. The design, in `plans/2026-12-24-placement-record/`:
   - [record.md](plans/2026-12-24-placement-record/record.md) — The columns of a placement, parents, moving, turning and copying, the reader for hosts, refs, ids, draw keys, mirroring, room for joints
