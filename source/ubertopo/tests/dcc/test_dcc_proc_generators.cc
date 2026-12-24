@@ -27,11 +27,12 @@ struct Generator {
   void (*give)(GeneratorDoc &, const Graph &);
   /* The first op of a run that has no function, and where it is. */
   const char *error;
-  int64_t first_rule;
+  /* The root's body.finish, and two bodies that it could take. */
+  int64_t finish, bodies[2];
 };
 const Generator kGenerators[] = {
-    {"g2", g2_recipe, [](GeneratorDoc &d, const Graph &g) { d.give_path(g, 10); }, "power_line/10 (instance 10): op doc.path has no function", 40},
-    {"g3", g3_recipe, [](GeneratorDoc &d, const Graph &g) { d.give_samples(g, 10); }, "road/10 (instance 10): op terrain.grid has no function", 50},
+    {"g2", g2_recipe, [](GeneratorDoc &d, const Graph &g) { d.give_path(g, 10); }, "power_line/10 (instance 10): op doc.path has no function", 50, {30, 31}},
+    {"g3", g3_recipe, [](GeneratorDoc &d, const Graph &g) { d.give_samples(g, 10); }, "road/10 (instance 10): op terrain.grid has no function", 60, {11, 41}},
 };
 
 std::string path_of_text(const std::string &dir, const char *file, const char *part)
@@ -239,10 +240,12 @@ void times()
     const Graph root = author.build();
     g.give(d, root);
     printf("%s\n", g.file);
-    const cd::NodeId first{g.first_rule}, second{first.value + 1}, third{first.value + 2};
+    const cd::NodeId finish{g.finish};
+    const cd::PropValue rules = root.def->paramValue(*root.def->node(finish), "rules");
+    const cd::PropValue one = cd::PropValue::ofList({rules.listItem(0)});
     bridge_times(
-        d, root.h, 51, [&](int i) { UT_CHECK(ok(root.def->setLiteral(second, "tag", cd::PropValue::ofString(i % 2 ? "a" : "b")))); },
-        [&](int i) { UT_CHECK(ok(root.def->link({i % 2 ? first : second, "rules"}, {third, "before"}).status())); });
+        d, root.h, 51, [&](int i) { UT_CHECK(ok(root.def->setParam(finish, "rules", i % 2 ? rules : one))); },
+        [&](int i) { UT_CHECK(ok(root.def->link({cd::NodeId{g.bodies[i % 2]}, "body"}, {finish, "body"}).status())); });
   }
 
   /* one definition that is a chain of additions */

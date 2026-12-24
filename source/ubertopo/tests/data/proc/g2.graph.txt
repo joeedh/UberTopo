@@ -11,6 +11,7 @@ op column.compare 1
 op column.scale 1
 op column.vec3 1
 op connector.add 1
+op corner.add 1
 op curve.polyline 1
 op curve.stations 1
 op doc.path 1
@@ -19,11 +20,9 @@ op filter 1
 op math.add 1
 op math.mul 1
 op math.sub 1
-op occupancy.rule 1
 op place.at 1
 op place.connectors 1
 op place.mate 1
-op profile.corner 1
 op profile.from_curve 1
 op profile.make 1
 op proto.make 1
@@ -54,24 +53,24 @@ def d1 group
   node 13 vec.make2
     x = value
     y = in 1
-  node 20 profile.corner
+  node 20 corner.add
     before = none
     at = value
     key = value
-  node 21 profile.corner
-    before = 20 corners
+  node 21 corner.add
+    before = 20 items
     at = 11 value
     key = value
-  node 22 profile.corner
-    before = 21 corners
+  node 22 corner.add
+    before = 21 items
     at = 12 value
     key = value
-  node 23 profile.corner
-    before = 22 corners
+  node 23 corner.add
+    before = 22 items
     at = 13 value
     key = value
   node 30 profile.make
-    corners = 23 corners
+    before = 23 items
     closed = value
   node 31 revolve
     profile = 30 profile
@@ -122,24 +121,20 @@ def d3 group
   node 12 vec.make2
     x = 10 value
     y = value
-  node 20 profile.corner
+  node 20 corner.add
     before = none
     at = value
     key = value
-  node 21 profile.corner
-    before = 20 corners
+  node 21 corner.add
+    before = 20 items
     at = 11 value
     key = value
-  node 22 profile.corner
-    before = 21 corners
+  node 22 corner.add
+    before = 21 items
     at = 12 value
     key = value
-  node 23 profile.corner
-    before = 22 corners
-    at = value
-    key = value
   node 30 profile.make
-    corners = 23 corners
+    before = 22 items
     closed = value
   node 31 group d2
     1 = value
@@ -172,40 +167,8 @@ def d3 group
   result 2 = 37 proto
 def d4 group
   out 1 proto "proto"
-  node 20 profile.corner
-    before = none
-    at = value
-    key = value
-  node 21 profile.corner
-    before = 20 corners
-    at = value
-    key = value
-  node 22 profile.corner
-    before = 21 corners
-    at = value
-    key = value
-  node 23 profile.corner
-    before = 22 corners
-    at = value
-    key = value
-  node 24 profile.corner
-    before = 23 corners
-    at = value
-    key = value
-  node 25 profile.corner
-    before = 24 corners
-    at = value
-    key = value
-  node 26 profile.corner
-    before = 25 corners
-    at = value
-    key = value
-  node 27 profile.corner
-    before = 26 corners
-    at = value
-    key = value
   node 30 profile.make
-    corners = 27 corners
+    before = none
     closed = value
   node 31 revolve
     profile = 30 profile
@@ -428,28 +391,28 @@ def d9 group
   node 17 vec.make2
     x = 11 value
     y = in 2
-  node 20 profile.corner
+  node 20 corner.add
     before = none
     at = 13 value
     key = value
-  node 21 profile.corner
-    before = 20 corners
+  node 21 corner.add
+    before = 20 items
     at = 14 value
     key = value
-  node 22 profile.corner
-    before = 21 corners
+  node 22 corner.add
+    before = 21 items
     at = 15 value
     key = value
-  node 23 profile.corner
-    before = 22 corners
+  node 23 corner.add
+    before = 22 items
     at = 16 value
     key = value
-  node 24 profile.corner
-    before = 23 corners
+  node 24 corner.add
+    before = 23 items
     at = 17 value
     key = value
   node 30 profile.make
-    corners = 24 corners
+    before = 24 items
     closed = value
   node 31 sweep
     param corner mitre
@@ -491,20 +454,8 @@ def d10 root
   node 31 body.merge
     a = 30 body
     b = 23 body
-  node 40 occupancy.rule
-    before = none
-    tag = value
-  node 41 occupancy.rule
-    before = 40 rules
-    tag = value
-  node 42 occupancy.rule
-    before = 41 rules
-    tag = value
-  node 43 occupancy.rule
-    before = 42 rules
-    tag = value
   node 50 body.finish
     body = 31 body
-    rules = 43 rules
+    before = none
   result 6 = 50 body
 end
