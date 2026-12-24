@@ -40,6 +40,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A per-function CPU profile from the command line, without admin rights
 - Single-threaded timings vary by 1.5× between runs
 - LeakSanitizer reports "failed to parse suppressions" under WSL
+- cmd reports an unknown command for `ctest -R "a|b"` through devshell.cmd
 
 ## [Build and toolchain](debugging/build.md)
 
@@ -86,6 +87,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - test_daylit_road times out in Debug
 - A test fails right after a mutation run, with no change to its source
 - A randomized test's coverage check fails after an unrelated operation is added
+- An op takes 1 ms, but its run takes 100
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 

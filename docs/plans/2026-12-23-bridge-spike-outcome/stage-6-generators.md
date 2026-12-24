@@ -2,7 +2,7 @@
 
 Part of the [bridge spike's outcome](../2026-12-23-bridge-spike-outcome.md). The plan is
 [2026-12-23-bridge-spike.md](../2026-12-23-bridge-spike.md), section 2. The generators are those of
-[procedural-generators.md](../../design/procedural-generators.md), section 4.
+[procedural-generators/nodes.md](../../design/procedural-generators/nodes.md), section 4.
 
 **Result:** a `GraphDef` and the text carry both graphs. They are translated, checked, written and read back with the
 same bytes, in 12 random orders, after undo and redo of every edit, and after save and load. One thing is blocking:

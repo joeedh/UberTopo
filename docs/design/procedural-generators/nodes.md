@@ -1,0 +1,193 @@
+# Procedural generators: the nodes and their order
+
+Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stage 0 is built, but for the nodes
+listed there. The nodes of the later stages are **proposals**, and "Exists" was checked in the source on 2026-12-20.
+
+## 3. Helper nodes by stage
+
+How to read the tables:
+- **Types.** `Coll`: collection of records with ids and named columns (`coll` in a graph text), in the order in which its
+  rows were made. A column that isn't part of a collection is a value of its own (`column`) and knows the ids of its rows. `Profile`: flat polygons with holes, or
+  open polylines, in a frame. `Body`: a cell complex. `Proto`: a reusable body with connectors. `Place`: a
+  collection of placements. `Ref`: a wired persistent id.
+- **Ids.** Every new element is `H128(parent id, node id, discriminator)`, as `derive_generator` in
+  `ident/id.h` already does. The "Id discriminator" column gives the last part. "Kept" means no new ids.
+- **Effort:** S, M or L, relative to each other.
+- Every node takes whole collections, so one node handles one footprint or ten thousand.
+- **Kind** says what a node becomes in the IR (proposed):
+  - **Op:** an entry in the op table, with a version, typed inputs and outputs, an id rule and a C++ function.
+  - **Structural:** part of the IR itself, because the evaluator has to understand it. `switch` runs only the
+    chosen branch, and `group.map` runs a graph once per element.
+  - **Group:** no op of its own. It is a graph of other nodes, shipped as a library group.
+  - A node should be a group unless that would be slow or lose stable ids, because every op has a version to
+    maintain.
+- **What the groups need from the ops:** `layout.grid` and the arrays work as groups because `series.each` makes one
+  series per element of a collection (rows, then columns in each row), and `column.vec3` makes points from columns.
+  - `layout.grid` is built as a group, in the graph that [proves plan 3](../../plans/2026-12-23-evaluator-core/proof.md).
+    It takes 26 nodes. If that is unwieldy, plan 5 makes it an op.
+  - Nothing builds a frame yet. Plan 4 brings a frame type.
+- **One mate op (PD-009):** fastening is `place.mate` with the type fastened. Stage 2 ships only that type, and
+  stage 5 adds the moving ones to the same op.
+
+### Stage 0. Graph basics (no geometry)
+
+Built by the [bridge spike](../../plans/2026-12-23-bridge-spike-outcome.md) and by [plan 3, the evaluator
+core](../../plans/2026-12-23-evaluator-core-outcome.md). [collections.md](../../plans/2026-12-23-evaluator-core/collections.md)
+has every op with its types, results and errors.
+
+**Built.** "Kept" means the ids and draw keys of the input's rows.
+
+| Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by |
+|---|---|---|---|---|---|
+| `input`, `output` | Structural | name, type ↔ any | Named inputs and results of a run or group | Kept | all |
+| literal (`value` in the text) | Structural | → number, vector, text, flag, list | Not a node: any input can have a constant instead of a link. Refuses `Ref` (DEC-025) | – | all |
+| `group` | Structural | definition, inputs → outputs | Calls another graph. A seed is an ordinary input (PD-002) | See [§6.5](../procedural-generators.md) | G5 |
+| `switch.TYPE` | Op that the evaluator knows | choice: flag, no, yes → value | Chooses a whole value and evaluates only that side. More than two choices are a chain | Kept | all |
+| `feedback.read.TYPE`, `feedback.write.TYPE` | Ops that the evaluator knows | initial → value; value → | A value from the previous run | Kept | – |
+| `math.add`, `sub`, `mul`, `div` | Op | two numbers → number | Arithmetic on single numbers | – | all |
+| `math.compare` | Op | two numbers → flag | Less, equal or greater | – | G1 |
+| `vec.make2`, `vec.make3`, `vec.split3` | Op | numbers ↔ vector | | – | G2 |
+| `NAME.add` | Op | list, a value per field → list | Adds one entry to a list of the type NAME. For entries with a linked field | – | G2, G3 |
+| `NAME.rows` | Op | list → Coll | Makes a collection from a list, with a column per field | The entry's key, else its place | G1 |
+| `series` | Op | first, count → Coll | Records numbered from an anchor (storey −1, 0, 1 …) | The number | G1–G3 |
+| `series.each` | Op | Coll, first, column of counts → Coll | A series for each row, with a Ref to that row | (parent row, number) | G1 |
+| `attr.get`, `attr.set` | Op | Coll, name ↔ column | Reads or writes a named column | Kept | all |
+| `attr.join` | Op | Coll, name of a Ref column, Coll, prefix → Coll | Copies all columns of the rows that the Refs name, with a prefix before their names | Kept | G1–G5 |
+| `column.math` | Op | column, column or number → column | + − × ÷, min and max, row by row | Kept | all |
+| `column.floor` | Op | column → column of ints | Rounds down | Kept | G1 |
+| `column.compare`, `column.is` | Op | column, column, number or text → column of flags | Compares numbers, or texts for equality | Kept | all |
+| `column.vec3` | Op | three columns → column of vectors | | Kept | G2 |
+| `filter` | Op | Coll, column of flags → two Colls | Splits into matching and the rest | Kept | all |
+| `random.pick` | Op | Coll, seed, name, choices with weights → column of texts | A weighted choice for each row, by the row's **draw key** and not by its id | Kept | G1, G4 |
+
+**Not built yet**
+
+| Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Plan | Effort |
+|---|---|---|---|---|---|---|---|
+| `logic` | Op | columns of flags → same | And, or, not | Kept | all | The first that needs it, likely 5 | S |
+| `select` | Op | column of flags, a, b → column | Chooses per element | Kept | all | The first that needs it, likely 5 | S |
+| `resolve` | Op | external id or connector name → Ref, status | The only way for a name from outside to become a Ref | Kept | G2, G5 | 4 for connectors; ids from outside with overrides | M |
+| `aggregate` | Op | Coll, column, group key → Coll | Count, sum, min, max | Group key | G1, G4, G5 | 8 | S |
+| `random.value` | Op | Coll, seed, name, range → column | A random number for each row | Kept | G4 | 8 | S |
+| `merge` | Op | Colls → Coll | Union by key; equal keys from two inputs are an error | Kept | all | 9 | S |
+| `seed.derive` | Op | seed, name or id → seed | A separate seed per purpose or instance | – | all | 9 | S |
+
+- **An op for numbers and another for columns.** A socket has one fixed type, so `math.*` doesn't take columns, and
+  `column.math` does.
+- **Columns are matched by the ids of their rows,** never by their place.
+- **There is no sort node.** A collection keeps the order in which its rows were made, and that order is part of the value.
+  - It isn't the order of the ids: those change when a value leaves a group, and rows sorted by id would then change their
+    order.
+  - No op may make an id from a row's place. Ranking by a column waits until something needs it.
+- **Every row has a draw key** besides its id: a hash of what the row was made from, without the group's depth. So the same
+  group with the same seed picks the same windows wherever it stands. An op that makes rows has to supply it.
+- Work that isn't a node is built too: the op table, the text form, the checks, the cache with a limit, and the bridge from
+  `GraphDef`.
+
+### Stage 1. Buildings (completes G1)
+
+| Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
+|---|---|---|---|---|---|---|---|
+| `profile.make` | Op | points or width and depth → Profile | Builds and checks polygons: winding, crossings, tiny edges | Corner key from the input; else index, flagged unstable | all | No (checks partly: `geom/predicates.h`) | M |
+| `frame.fit` | Op | Profile → Profile, frame | Moves a footprint into its own axis-aligned frame | Kept | G1, G5 | No | S |
+| `measure` | Op | Coll or Body → columns | Length, area, volume, normal, bounds | Kept | all | Partly: `topo/face_volume.h` | S |
+| `extrude` | Op | Profile, levels, caps on or off → Body | Walls, floors and ceilings for a stack of levels; an open profile gives a sheet | (side, level), (cap, level) | G1, G2, G4 | Tests only: `tests/support/prisms.h` | M |
+| `body.elements` | Op | Body, kind → Coll | Faces, edges or regions as records, to filter and tag; tags can be written back | Kept | all | No | S |
+| `layout.grid` | Group | walls, module, margin, storey height, sill → Coll of openings | Bays and windows on a wall, as data only | (wall, bay), then (bay, storey) | G1, G5 | In a test graph, `tests/data/proc/facade.graph.txt`: the middle and the sill of each opening, without its size | S |
+| `face.openings` | Op | Body, face Refs, rectangles, depth → Body | Rebuilds each wall with holes; adds reveals and panes | (rectangle key, pane or reveal side) | G1 | Partly: `Editor::make_face` with holes, `kill_face` | M |
+| `roof.pitched` | Op | Body, kind, pitch → Body | Gable, hip or shed on a rectangular plan; refuses others | (eave edge key) | G1 | Tests only: `tests/support/csg_buildings.h` | S |
+| `body.finish` | Op | Body, occupancy by tag → Body | Builds regions, states solid or empty, validates | Kept | all | Yes: `topo/regions.h`, `topo/occupancy.h` | S |
+| `place.set` | Op | Body or Proto, transform, parent → Place | One placement record | Given key | all | No | S |
+
+- **A parapet needs no node of its own.** It is one more extrusion level above the roof with its cap turned
+  off, which gives a sheet standing on the roof's edge.
+- **Openings are planned as rectangles first and cut last.** The layout can then be inspected, overridden or
+  skipped at a coarse level of detail, without touching geometry.
+
+### Stage 2. Curves, sweeps and instancing (completes G2)
+
+| Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
+|---|---|---|---|---|---|---|---|
+| `curve.polyline` | Op | points → curve | Straight runs between points | Input keys | G2, G5 | Yes: `curves/polyline.h` | S |
+| `curve.stations` | Op | curve, spacing, anchor → Coll of frames | Points at regular distances, at corners, and at given marks | (mark key) or station number from the anchor | G2, G3, G5 | Partly: evaluators in `curves/curve.h`; no general arc-length sampling node | M |
+| `array.linear`, `array.radial` | Group | count, step → Coll of frames | Frames in a row, grid or ring | (i, j) | G2, G5 | No | S |
+| `sweep` | Op | Profile, polyline, corner rule → Body | Straight prisms with mitred corners; upright or minimally twisting | (profile edge, path segment) | G2, G5 | No; a curved `Sweep` surface is planned for P4d | M |
+| `revolve` | Op | Profile, segments → Body | Faceted turned shape: poles, trunks, tanks | (profile edge, segment) | G2, G4 | Tests only, on UV meshes: `tests/gen/uv_cases/shapes.h` | S |
+| `body.mirror` | Op | Body, plane → Body | Adds the mirrored half; what lies on the plane is shared, not copied | ("mirror"), parent is the source element | G2 | No (Boolean operands can be mirrored: `csg/input.h`) | M |
+| `proto.make` | Op | Body → Proto | Makes a shared part, named by its content | Content hash | G2, G4, G5 | Partly: `topo/freeze.h`, `content_hash` in `topo/io.h` | S |
+| `connector.add` | Op | Proto, name, frame → Proto | Declares a named attachment frame | (name) | G2, G5 | No | S |
+| `place.at` | Op | Coll of frames, Proto (or a choice column), parent → Place | One instance per frame; attributes carry over | Frame key | G2–G5 | No | M |
+| `place.mate` (fastened) | Op | Place, connector, parent connector, offset → Place | Positions a part so that two connectors meet. The only mate type until stage 5 | Kept | G2, G5 | No | S |
+| `place.connectors` | Op | Place, name → Coll of frames | Connectors of all instances in world space | (instance id, name) | G2, G5 | No | S |
+| `wire.span` | Op | pairs of frames, sag → Body | Catenary wires with a radius attribute | (pair key, wire number) | G2 | Partly: `curves/catenary.h`, `Editor::make_edge`, `set_edge_curve` | S |
+| `body.realize` | Op | Place → Body | Copies instances into one complex, for analysis that needs it | (instance id, element id) | G5, export | No | M |
+
+- **Mirroring an instance** costs nothing: the placement record carries a mirrored flag. `body.mirror` is only
+  for building one symmetric part, such as a tower's cross-arm.
+- **Arrays make frames, not geometry.** `place.at` then decides what stands on them.
+
+### Stage 3. Terrain and roads (completes G3)
+
+| Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
+|---|---|---|---|---|---|---|---|
+| `terrain.grid` | Op | height samples, frame → terrain | Wraps a height grid as a smooth surface | – | G3–G5 | Yes: `curves/heightfield.h` | S |
+| `terrain.body` | Op | terrain, block size → Body | The sheet, in blocks | (block i, j) | G3, G5 | Tests only: `tests/gen/daylit_road_place.h` | M |
+| `ground.height` | Op | terrain, points → height, normal | Puts things on the ground | Kept | G2–G5 | Yes as evaluation: `curves/heightfield.h` | S |
+| `curve.alignment` | Op | segments, height profile → curve | Lines, arcs and clothoids with a vertical profile | Segment key | G3, G5 | Yes: `curves/cesaro.h`, `curves/alignment.h` | S |
+| `road.section` | Op | lane widths and crossfalls by station → section | Cross-section; each lane has a key and a material name | Lane key | G3, G5 | Yes: `curves/road_build.h` | S |
+| `corridor.fit` | Op | alignment, section, terrain, slopes → corridor | Finds where cut and fill meet the ground | (side, station) | G3, G5 | Yes: `curves/daylight.h`, `daylight_build.h` | S |
+| `corridor.place` | Op | terrain Body, corridor → Body | Removes the terrain blocks in the way, adds road and slopes, closes the gap | (lane or slope, station interval) | G3, G5 | Tests only, one fixed layout: `daylit_road_place.h` | L |
+
+### Stage 4. Scatter (completes G4)
+
+| Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
+|---|---|---|---|---|---|---|---|
+| `field.noise` | Op | points, seed, scale → column | Smooth noise for natural variation | Kept | G4 | No; litestl has none | S |
+| `sample.lattice` | Op | area, spacing, seed → Coll of points | Jittered points on a fixed world grid | (cell, sub-index) | G4, G5 | No | S |
+| `query.inside` | Op | points, Profiles → flag, Ref | Which area a point is in | Kept | G4, G5 | Partly: `point_in_poly_proj`, `geom/predicates.h` | S |
+| `query.distance` | Op | points, curves, Profiles or Place → distance, Ref | Nearest thing, up to a limit | Kept | G4, G5 | No; the BVH answers segment and location queries | M |
+| `prune.spacing` | Op | points, radius, priority → Coll | Enforces spacing; ties go by id, not by order | Kept | G4 | No | M |
+| `stand.record` | Group | area, trees → Coll | Height, stem density and leaf-area profile per stand | Area key | G4 | No | S |
+
+### Stage 5. Sites and moving parts (completes G5)
+
+| Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
+|---|---|---|---|---|---|---|---|
+| `place.mate` (moving types) | Op | Place, two connectors, type, values, limits → Place | Adds revolute and slider to the stage 2 op; the free values are inputs | Kept | G5 | No | M |
+| `profile.inset` | Op | Profile, distance → Profile | Moves edges inward; refuses if an edge would vanish | (source edge) | G5 | No (`curves/offset.h` offsets road curves only) | M |
+| `group.map` | Structural | definition, Coll, seed column → outputs | Calls a graph once per element | Element key | G5 | No; coredcc's foreach isn't available to this graph kind | M |
+
+### After the minimum set
+- **Straight skeleton**, then general roofs, full inset and parcels.
+- **Boolean node** over `csg/`. The engine exists, so this is mostly a wrapper. No generator above needs it.
+- **Curved sweep**, **loft**, **thicken**, **bevel**, and a general **split face**. None of G1 to G5 uses
+  them.
+- **Mate solver** for closed loops, **attribute transfer by distance**, and the script language.
+
+## 4. Check of the order
+
+Each generator was walked through its nodes.
+
+| Generator | Path through the nodes | Latest stage |
+|---|---|---|
+| G1 | input → profile.make → frame.fit → series → extrude → roof.pitched → body.elements, filter, measure → layout.grid → random.pick → face.openings → attr.set → body.finish → place.set → output | 1 |
+| G2 | curve.polyline → curve.stations; revolve, extrude, body.mirror → proto.make → connector.add; array.linear (insulators along a cross-arm) → place.at → resolve (connector names) → place.mate (fastened) → place.connectors → attr.join → wire.span; extrude (fence) and sweep (wall) → body.finish → output | 2 |
+| G3 | input → terrain.grid → terrain.body; curve.alignment → curve.stations; road.section → corridor.fit → corridor.place → body.finish → output | 3 |
+| G4 | sample.lattice → field.noise → query.inside, query.distance → filter → prune.spacing → random.pick → ground.height → place.at (revolve, extrude, proto.make for the trees); aggregate → stand.record → output | 4 |
+| G5 | profile.inset → layout.grid → seed.derive → group.map (G1) → group (G2, G3, G4) → place.mate (gate, mast) → merge → output | 5 |
+
+**What is proven of G1's path:** plan 3 ran its middle part from a text without coredcc, for walls that are given as a list:
+`wall.rows` → `filter` → `layout.grid` → `random.pick` → `attr.set`, behind a `switch` for the level of detail. The
+longest chain of `column.*` nodes in it is 5.
+
+What the walk changed:
+- **The placement record moved from stage 2 to stage 1.** G1 builds in its own frame, so it needs one to be
+  put in the world.
+- **Inset moved out of stage 1.** Parapets no longer need it.
+- **Revolve moved from stage 4 to stage 2,** because poles need it before trees do.
+- **G2 takes ground height as an optional column,** because `ground.height` arrives in stage 3.
+- **Simple fastening is in stage 2** and typed mates in stage 5, since crossarms and wires need only the
+  first.
+
+Stages 0 and 1 can be built side by side. The stage 1 operators are plain functions with their own tests, and
+need the evaluator only when they become nodes. G1 is finished when it runs from IR text without coredcc.

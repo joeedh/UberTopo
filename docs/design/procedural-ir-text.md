@@ -1,7 +1,8 @@
 # The text of a procedural graph
 
-Status: **built** (2026-12-23), stages 1 and 3 (scripts) of the [bridge spike](../plans/2026-12-23-bridge-spike.md), and lists of
-records and grids of samples from stages 1 to 4 of the [evaluator core](../plans/2026-12-23-evaluator-core.md). Version 1 carries no promise to read old files. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
+Status: **built** (2026-12-23), by the [bridge spike](../plans/2026-12-23-bridge-spike.md) and the [evaluator
+core](../plans/2026-12-23-evaluator-core-outcome.md). Version 1 carries no promise to read old files; that starts after plan 5 (PD-017). A whole
+example is `facade.graph.txt` with `facade.values.txt` in `source/ubertopo/tests/data/proc/`. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
 
 A procedural graph is written as two texts:
 
@@ -207,13 +208,17 @@ size 1000 1000
 
 - Built in: `bool`, `int`, `float`, `string`, `vec2`, `vec3`, `vec4`, and `pair`, which only feedback nodes use.
 - Registered in the op table by name: enums, opaque types such as a body, `Ref` types, snapshot types (a row name and
-  1 to 4 numbers a row), list types, and grid types. `proc/` knows nothing else about them.
+  1 to 4 numbers a row), list types, and grid types. The reader and the evaluator know nothing else about them.
+- **`coll` and `column`** are opaque types that come with `proc/nodes/` (`add_collection_ops`): a collection of rows with named columns, and
+  the values of one column. They have no literals, so a collection never stands in a text. It comes from an op, for example `NAME.rows`.
 - **A list type** (`OpTable::add_list`) has a name and fields. A field has a type with literals, so there are no lists in lists (PD-014)
   and no `Ref` fields. No field can be called `length`, `active` or `before`.
   - A list is a value parameter of an op, or a value on links, also through groups. It is never a structural parameter, and it
     can't be fed back.
   - Each list type has an op `NAME.add` with the optional input `before`, an input for each field and the output `items`. It adds one
     entry to a list. A field that is an enum is a value parameter of that op.
+  - A list type can also have an op `NAME.rows` (`add_list_rows`). It makes a collection from a list, with a row for each entry and a column
+    for each field. An enum becomes a column of strings with the items' names.
   - An op that works on a list has a parameter of the type and an optional input `before`. Its entries are those of `before`, then
     its own (`OpCall::records()`).
   - An entry's key names the elements that are made from it, or its place in the joined list if it has no key. Entries with keys can

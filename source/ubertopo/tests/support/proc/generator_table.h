@@ -1,7 +1,7 @@
 #pragma once
 
 /* The ops that generators G2 (barriers and power lines) and G3 (terrain with a road) need, after
- * docs/design/procedural-generators.md, sections 3 and 4. Each has a signature and no function, so a graph
+ * docs/design/procedural-generators/nodes.md, sections 3 and 4. Each has a signature and no function, so a graph
  * can be translated, checked and written, but not run. Plans 5 to 7 write the real ones. Those that proc/ has
  * already are real: math.*, switch.body, NAME.add, vec.*, and the ops on collections and columns.
  *

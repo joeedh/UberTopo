@@ -229,3 +229,10 @@ Part of [the debugging guide](../debugging.md): shell quoting, PowerShell, line 
 - **Fix / technique:** litestl's `.gitattributes` has `tests/lsan.supp eol=lf`. Existing working copies
   keep CRLF until the file is re-checked out (or `git add --renormalize`). When a suppression file
   fails only under WSL, check its line endings first.
+
+## cmd reports an unknown command for `ctest -R "a|b"` through devshell.cmd
+
+- **Symptom:** `devshell.cmd ctest --preset ... -R "test_a|test_b"`, started from Git Bash or a script, fails with "'test_b' is not
+  recognized as an internal or external command".
+- **Cause:** the regex passes through `cmd /c` and a batch file's `%*`. The quotes are lost on the way, and `cmd` reads `|` as a pipe.
+- **Fix / technique:** write the whole command, with the regex in quotes, into a small `.cmd` file and run that. Or give `-R` a prefix without `|`.
