@@ -2,13 +2,14 @@
 
 /* The ops that generators G2 (barriers and power lines) and G3 (terrain with a road) need, after
  * docs/design/procedural-generators.md, sections 3 and 4. Each has a signature and no function, so a graph
- * can be translated, checked and written, but not run. Plans 3 to 7 write the real ones. Those of proc/ itself
- * are real: math.*, switch.body and NAME.add.
+ * can be translated, checked and written, but not run. Plans 5 to 7 write the real ones. Those that proc/ has
+ * already are real: math.*, switch.body, NAME.add, vec.*, and the ops on collections and columns.
  *
  * One line is an op: its name, inputs, outputs and parameters, as "name:type". A ? after an input says
  * that it may be none, a ! after a parameter that it is structural. An op that takes a list has it as a
  * parameter, and an input for the entries that come from nodes and stand before the parameter's. */
 
+#include "ubertopo/proc/nodes/collection_ops.h"
 #include "ubertopo/proc/nodes/compare.h"
 #include "ubertopo/proc/number_ops.h"
 #include "ubertopo/proc/op_table.h"
@@ -24,10 +25,10 @@ struct OpLine {
   const char *name, *inputs, *outputs, *params;
 };
 
-/* Values that only nodes make. The design's Coll is `coll`, one of its columns `column`. `lanes` is a list
- * that a graph builds node by node, as each lane has a list of widths (PD-014). */
-inline constexpr const char *kOpaque[] = {"coll",  "column",  "profile", "curve",    "body", "proto",
-                                          "place", "terrain", "section", "corridor", "lanes"};
+/* Values that only nodes make. `lanes` is a list that a graph builds node by node, as each lane has a list of
+ * widths (PD-014). */
+inline constexpr const char *kOpaque[] = {"profile", "curve",   "body",     "proto", "place",
+                                          "terrain", "section", "corridor", "lanes"};
 inline constexpr const char *kConnector = "ref.connector";
 
 struct EnumLine {
@@ -35,7 +36,6 @@ struct EnumLine {
   std::initializer_list<const char *> items;
 };
 inline const EnumLine kEnums[] = {
-    {"math_op", {"add", "sub", "mul", "div"}},
     {"corner_style", {"mitre", "round"}},
     {"plane", {"xy", "yz", "zx"}},
     {"mate", {"fastened", "revolute", "slider"}},
@@ -57,18 +57,6 @@ inline const ListLine kLists[] = {
 
 inline const OpLine kOps[] = {
     /* stage 0 */
-    {"vec.make2", "x:float y:float", "value:vec2", ""},
-    {"vec.make3", "x:float y:float z:float", "value:vec3", ""},
-    {"vec.split3", "value:vec3", "x:float y:float z:float", ""},
-    {"series", "first:int count:int", "items:coll", ""},
-    {"attr.get", "items:coll", "values:column", "name:string!"},
-    {"attr.set", "items:coll values:column", "items:coll", "name:string!"},
-    {"attr.join", "items:coll from:coll", "items:coll", "by:string! prefix:string!"},
-    {"column.math", "a:column b:column", "values:column", "op:math_op!"},
-    {"column.scale", "values:column factor:float offset:float", "values:column", ""},
-    {"column.vec3", "x:column y:column z:column", "values:column", ""},
-    {"column.compare", "a:column b:float", "flags:column", "op:compare_op!"},
-    {"filter", "items:coll flags:column", "match:coll rest:coll", ""},
     {"resolve", "proto:proto name:string", "connector:ref.connector status:int", ""},
     /* stage 1 */
     {"body.empty", "", "body:body", ""},
@@ -143,7 +131,7 @@ inline proc::OpTable make_table()
       UT_CHECK(false);
     }
   };
-  UT_CHECK(proc::add_number_ops(t, why) && proc::add_compare_op(t, why));
+  UT_CHECK(proc::add_number_ops(t, why) && proc::add_compare_op(t, why) && proc::add_collection_ops(t, why));
   auto add_type = [&](const char *name, proc::TypeKind kind) {
     proc::TypeDef def;
     def.name = name;

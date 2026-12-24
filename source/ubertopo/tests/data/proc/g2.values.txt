@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph a47f2d29d4ae2a007dba61197d062bb4
+graph f7da24c837497edabacd26e798144826
 value d1/10.b 0.6
 value d1/11.y 0
 value d1/13.x 0
@@ -17,7 +17,6 @@ value d1/35.name "arm"
 value d1/35.turn 0 0 0 1
 value d2/10.first 0
 value d2/10.count 2
-value d2/12.offset 0
 value d3/10.b 0.5
 value d3/11.y -0.04
 value d3/12.y 0.04
@@ -59,10 +58,6 @@ value d4/33.turn 1 0 0 0
 value d4/34.name "wire"
 value d4/34.at 0 0 0.12
 value d4/34.turn 0 0 0 1
-value d5/13.offset 0
-value d5/14.offset 0
-value d5/15.offset 0
-value d6/12.b 0.5
 value d7/10.anchor 0
 value d7/10.corners true
 value d7/11.2 0.15
