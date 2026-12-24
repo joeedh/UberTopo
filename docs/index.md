@@ -76,7 +76,13 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-5-bridge.md](plans/2026-12-23-bridge-spike-outcome/stage-5-bridge.md) — The bridge that keeps what an edit didn't change, and random edits
   - [stage-6-proof.md](plans/2026-12-23-bridge-spike-outcome/stage-6-proof.md) — Runs A, B and C, the tests for each question, times, and why extruding a box takes 2 ms
   - [stage-6-generators.md](plans/2026-12-23-bridge-spike-outcome/stage-6-generators.md) — Generators G2 and G3 as graphs, and where they had to be bent
-- [2026-12-23-evaluator-core.md](plans/2026-12-23-evaluator-core.md) — Procedural plan 3, the evaluator core (**draft 1, not pressure-tested, not approved**): lists as parameters, grids outside the text, `switch`, the cache's limit, the stage 0 nodes
+- [2026-12-23-evaluator-core.md](plans/2026-12-23-evaluator-core.md) — Procedural plan 3, the evaluator core (**draft 2, after a pressure test, not approved**): goal, stages, risks, results of the pressure test, questions for the owner and forge-planner. The design, in `plans/2026-12-23-evaluator-core/`:
+  - [lists.md](plans/2026-12-23-evaluator-core/lists.md) — Lists of records as parameters: keys and places, the values text, the bridge, payload types
+  - [grids.md](plans/2026-12-23-evaluator-core/grids.md) — Grids of samples inside and outside the text, data sources, stamps
+  - [collections.md](plans/2026-12-23-evaluator-core/collections.md) — Collections, columns, draw keys for `random.pick`, the stage 0 ops, column types and errors
+  - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
+  - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
+  - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
 - [2026-11-23-region-maintenance.md](plans/2026-11-23-region-maintenance.md) — Cheaper region rebuilds (OI-P3-1): Stage A **implemented** (2.6–3× faster `build_regions`); Stage B replaced by the incremental-regions plan
 - [2026-11-24-incremental-regions.md](plans/2026-11-24-incremental-regions.md) — Incremental region maintenance (Stage B, v2): **W0, W1, W4 implemented**; W2, W3, W5 **deferred**
 - [2026-11-25-boolean-repair.md](plans/2026-11-25-boolean-repair.md) — S7 of exact Booleans: repair after rounding by arranging the rounded faces again, with winding numbers per label
