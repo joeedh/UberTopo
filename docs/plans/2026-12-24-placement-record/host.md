@@ -26,7 +26,12 @@ coredcc was read at `bd20970`.
 | **Large numbers** | Arrays, not a call for each instance. 100,000 in one block should work, and more in several blocks (tiles) | A stand of trees (G4). With 48 bytes for a matrix and 16 for a key, 100,000 take 6.4 MB |
 | **Several lists in one block** | Allowed, or the block joins them. Keys differ between lists: UberTopo's reader refuses one id in two tables | Poles, arms and insulators are three collections |
 
-**Not needed now:** instances of instances, and scaling. A 3 × 4 matrix can hold a scale later. Whether the list should allow lists inside prototypes depends on [question 2](../2026-12-24-placement-record.md#for-the-owner).
+**Not needed now, but certain to come: assemblies as parts.** The owner decided that a finished assembly, such as a gate with its posts, can be copied as a whole, and that UberTopo's plan 9 builds it (PD-018).
+- The first version of the list doesn't have to support it. Its design should leave room, because a later change also touches the renderer.
+- **Two ways to draw it:** a prototype holds a list of instances instead of a mesh; or UberTopo writes out all inner instances, each with its own matrix, and the list stays flat.
+- **What has to fit either way:** a pick and a selection name an instance by a path of keys and not by exactly one, and each copy can have its own joint values.
+
+**Not needed now, and undecided:** scaling. A 3 × 4 matrix can hold a scale later.
 
 ### Equal shapes with different keys
 

@@ -2,7 +2,7 @@
 
 - **Status:** draft 2 (2026-12-24), pressure-tested, waiting for the owner. Nothing of it is built. What the test found and what changed: [pressure-test.md](2026-12-24-placement-record/pressure-test.md).
 - **Row 4** of the [tasklist](procedural-tasklist.md). It builds on the [evaluator core](2026-12-23-evaluator-core-outcome.md) (plan 3, built).
-- **Owner decisions it follows:** DEC-025, DEC-027 and DEC-029 in [decisions.md](../decisions.md); PD-001, PD-002, PD-008, PD-009 and PD-013 to PD-017 in
+- **Owner decisions it follows:** DEC-025, DEC-027 and DEC-029 in [decisions.md](../decisions.md); PD-001, PD-002, PD-008, PD-009 and PD-013 to PD-018 in
   [procedural-decisions.md](../procedural-decisions.md).
 - **Marks:** [read] means read in the code or a document, [run] that a script outside the repository showed it. Section 9 numbers the claims and says which nobody checked.
 
@@ -44,7 +44,7 @@ it is in `proc/nodes/`, which knows no geometry and doesn't need coredcc.
 | Real bodies as prototypes: the grid they are on, copies turned into one body, materials | Plan 5. Here a test body stands in for them |
 | Stations along a path, wires, sweeps, arrays | Plan 6. Here a test op makes the stations |
 | Many instances (100,000 and more) at good speed, and ground heights | Plan 8 |
-| Joints that move, their limits, loops of parts, joining two collections (`merge`) | Plan 9 |
+| Joints that move, their limits, loops of parts, joining two collections (`merge`), assemblies that are copied as a whole | Plan 9 |
 | Drawing and picking instances | coredcc's render-geometry capability and forgedcc's renderer ([host.md](2026-12-24-placement-record/host.md)) |
 | Overrides that name one element of one instance | A later plan. This one keeps what they need ([prototypes.md](2026-12-24-placement-record/prototypes.md#ids-inside-a-prototype)) |
 
@@ -85,7 +85,7 @@ The plan was asked to check nine positions.
 | Topic | Decision |
 |---|---|
 | Scaling instances | Left out; the column name `scale` is refused until it means something. [Question 1](#for-the-owner) |
-| Prototypes inside prototypes | Left out; an assembly is several collections. [Question 2](#for-the-owner) |
+| Prototypes inside prototypes | Not in this plan, where an assembly is several collections. Plan 9 builds it (PD-018). [What it needs](2026-12-24-placement-record/prototypes.md#assemblies-as-parts-plan-9) |
 | A mirrored parent | A part that is placed on its connectors becomes mirrored too, unless `place.at` has `mirror` = false. A mate moves a part and never mirrors it. [Question 4](#for-the-owner) |
 | A parent is filtered out | Its children stay where they are, and still name it. No run stops for that; the reader for hosts reports them. To remove them as well, join the parent's flag to the children before filtering |
 | Order of evaluation, loops | Parents are rows of an earlier collection, so the graph's order is enough. `place.mate` refuses a parent that is among its own items. A loop through two tables isn't noticed, and does no harm until plan 9 follows chains and checks for them |
@@ -198,11 +198,10 @@ The claims are those of draft 1, so that the results fit. 16 survived, 1 broke, 
    - *One factor for all directions:* a forest needs fewer prototypes. But a branch of 5 cm would become 7 cm, which matters to a simulation, and a scaled pole's connectors no
      longer fit an unscaled arm.
    - **Recommendation: not now.** The name of the column is reserved, so it can be added in plan 8 without changing the meaning of an old graph.
-2. **Can a part be built from other parts, as an assembly that is copied as a whole?** For example a pole with its arm and insulators, a thousand times.
-   - *Not now:* the poles, arms and insulators are three tables that refer to each other. Every part can be filtered, picked and replaced by itself. A thousand poles with one arm and two
-     insulators are 4,000 rows.
-   - *Yes:* the table has 1,000 rows. But choosing one insulator means naming a part inside a part, and coredcc and the renderer have to support that too.
-   - **Recommendation: not now.** It saves rows, not geometry, since the bodies are shared either way.
+2. **Can a part be built from other parts, as an assembly that is copied as a whole?** **Answered: yes, in plan 9** (PD-018 in [procedural-decisions.md](../procedural-decisions.md)).
+   - Until then a pole, its arm and its insulators are rows of three tables that refer to each other. A thousand poles with one arm and two insulators are 4,000 rows. The bodies are shared either way.
+   - Plan 9 needs it for a gate with its posts, or a mast with its camera, and builds the joints. Each copy needs its own joint values, so the two are designed together.
+   - This plan builds nothing for it, but must not block it ([prototypes.md](2026-12-24-placement-record/prototypes.md#assemblies-as-parts-plan-9)).
 3. **Do two connectors meet face to face?** Each connector has a direction that points out of its part, like the pins of a plug and the front of a socket.
    - *Face to face:* the two directions point at each other. An author describes a part without knowing what it will be attached to.
    - *The same way:* the two frames simply coincide. The calculation is shorter, but one of the two connectors has to point into its own part.
