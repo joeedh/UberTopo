@@ -9,6 +9,7 @@
 #include "../support/proc/spike_ops.h"
 
 #include "ubertopo/dcc/edit_command.h"
+#include "ubertopo/dcc/proc/complex_stamp.h"
 #include "ubertopo/proc/number_ops.h"
 #include "ubertopo/topo/builder.h"
 #include "ubertopo/topo/io.h"
@@ -172,6 +173,7 @@ inline dcc::ProcSnapshots path_snapshots()
   kind.block = dcc::complex_type_name<double>();
   kind.content = [](const void *data) { return topo::content_hash(path_of(data)); };
   kind.read = read_path;
+  kind.stamp = [](const void *data) { return dcc::complex_stamp(path_of(data)); };
   dcc::ProcSnapshots kinds;
   kinds.add(kind);
   return kinds;
@@ -422,6 +424,7 @@ inline std::string outcome(const dcc::ProcBridge &b, bool good, const proc::OpTa
   return out;
 }
 
+/* It also hashes the blocks whose stamps haven't moved, so a wrong stamp is an error here. */
 struct KeptBridge {
   const Doc &d;
   dcc::ProcBridge b;
@@ -430,7 +433,10 @@ struct KeptBridge {
   /* What the last translate() did, and what the new bridge did. */
   dcc::ProcCounts did, new_did;
 
-  explicit KeptBridge(const Doc &doc) : d(doc), b(doc.lib, doc.table, doc.snapshots) {}
+  explicit KeptBridge(const Doc &doc) : d(doc), b(doc.lib, doc.table, doc.snapshots)
+  {
+    b.check_stamps();
+  }
 
   /* Whether it gives what a new bridge gives. */
   bool translate(cd::BlockHandle root)
@@ -443,6 +449,7 @@ struct KeptBridge {
     did.texts_made -= before.texts_made;
     did.values_collected -= before.values_collected;
     did.programs_checked -= before.programs_checked;
+    did.blocks_hashed -= before.blocks_hashed;
     did.snapshots_made -= before.snapshots_made;
     got = outcome(b, good, d.table);
     dcc::ProcBridge fresh(d.lib, d.table, d.snapshots);

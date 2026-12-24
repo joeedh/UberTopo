@@ -15,7 +15,8 @@
  *   its text was made again.
  * - The order, the labels and the check of the whole program: any text was made again, or the root is
  *   another one.
- * - A snapshot: the content hash of its block differs.
+ * - A snapshot or a grid: the content hash of its block differs. The block is hashed when its kind has no
+ *   stamp, or when the stamp or the address of the block's data is another one (snapshot.h).
  * The Library's epoch isn't in this list: every reference is looked up in every translation.
  */
 
@@ -42,6 +43,8 @@ enum class ProcReason : uint8_t {
   /** The whole program is checked although the root's own text and the list of definitions are the same. */
   InnerCheck,
   SnapshotContent,
+  /** A block is hashed again: its stamp or the address of its data is another one. */
+  SnapshotStamp,
   /** Names of blocks, which errors use, are read in every translation. */
   BlockName,
   Count,
@@ -56,6 +59,10 @@ struct ProcCounts {
   /** Definitions whose values were collected. */
   int64_t values_collected = 0;
   int64_t programs_checked = 0;
+  /** Blocks that were hashed because nothing said that they are the same. The extra hashing of
+   * check_stamps() doesn't count. */
+  int64_t blocks_hashed = 0;
+  /** Snapshots and grids. */
   int64_t snapshots_made = 0;
 };
 
@@ -93,6 +100,13 @@ public:
   const ProcCounts &counts() const
   {
     return counts_;
+  }
+
+  /** For tests of a host's stamps: from now on every translation also hashes the blocks whose stamps say that
+   * they are the same. It fails with ProcError::Code::Stamp if one isn't, until its stamp moves. */
+  void check_stamps()
+  {
+    check_stamps_ = true;
   }
 
   /** For tests: from now on, that isn't a reason. */
@@ -145,8 +159,16 @@ private:
     coredcc::BlockId block;
     int64_t round = 0;
     bool ok = false;
+    /* Of the content that rows or grid was made from; zero before that. */
     proc::Hash128 content;
+    /* The block's data and its stamp when it was hashed last. */
+    const void *data = nullptr;
+    proc::Hash128 stamp;
+    /* check_stamps() found other content under the same stamp. */
+    bool stamp_wrong = false;
+    /* One of these, by the kind of the type. */
     proc::Vector<proc::SnapshotRow, 1> rows;
+    proc::GridPtr grid;
     /* why it can't be used */
     proc::string why;
   };
@@ -170,6 +192,7 @@ private:
   void collect_inputs(const detail::ProcSockets &sockets);
   bool take_snapshots();
   KeptSnapshot &snapshot(proc::TypeId type, coredcc::BlockId block);
+  void read_block(KeptSnapshot &s, const ProcSnapshotKind &kind, const void *data);
   void forget_unreached();
 
   const coredcc::Library &lib_;
@@ -177,6 +200,7 @@ private:
   const ProcSnapshots &snapshots_;
   const proc::Limits limits_;
   uint32_t ignored_ = 0;
+  bool check_stamps_ = false;
 
   ProcGraph out_;
   ProcError error_;

@@ -20,39 +20,63 @@ namespace ubertopo::proc_generators {
 struct HeightGrid {
   int32_t rows = 0, columns = 0;
   std::vector<double> heights; /* row by row */
+  /* A new one for each new grid, also for one that is loaded. */
+  proc::Hash128 stamp = dcc::next_stamp();
+
+  /* To be called after every change. */
+  void changed()
+  {
+    stamp = dcc::next_stamp();
+  }
 };
+/* What the block has: a grid that can be replaced by another one. */
+struct HeightBlock {
+  std::unique_ptr<HeightGrid> grid = std::make_unique<HeightGrid>();
+};
+inline HeightBlock *new_height_block()
+{
+  return litestl::alloc::New<HeightBlock>("ut HeightBlock");
+}
+inline HeightBlock &height_block(const coredcc::Datablock &b)
+{
+  return *static_cast<HeightBlock *>(b.clientData());
+}
 inline constexpr const char *kHeightGrid = "ut.HeightGrid";
 
 struct HeightGridProvider {
   void *data(const coredcc::Datablock &b) const
   {
-    return b.clientData();
+    return height_block(b).grid.get();
   }
   void forEachRef(const coredcc::Datablock &, coredcc::RefVisitor &) const {}
   void destroy(const coredcc::Datablock &b)
   {
-    litestl::alloc::Delete(static_cast<HeightGrid *>(b.clientData()));
+    litestl::alloc::Delete(&height_block(b));
   }
   coredcc::Status serialize(const coredcc::Datablock &b, coredcc::BlockWriter &out) const
   {
-    const HeightGrid &g = *static_cast<const HeightGrid *>(b.clientData());
+    const HeightGrid &g = *height_block(b).grid;
     out.bytes().i32(g.rows);
     out.bytes().i32(g.columns);
-    for (double h : g.heights) {
-      out.bytes().f64(h);
-    }
+    out.bytes().values(std::span<const double>(g.heights));
     return coredcc::Status();
   }
   coredcc::Status deserialize(const coredcc::Datablock &, coredcc::BlockReader &in)
   {
-    HeightGrid *g = litestl::alloc::New<HeightGrid>("ut HeightGrid");
-    in.setData(g);
-    g->rows = in.bytes().i32();
-    g->columns = in.bytes().i32();
-    for (int i = 0; i < 4096 && i < g->rows * g->columns; i++) {
-      g->heights.push_back(in.bytes().f64());
+    HeightBlock *block = new_height_block();
+    in.setData(block);
+    HeightGrid &g = *block->grid;
+    g.rows = in.bytes().i32();
+    g.columns = in.bytes().i32();
+    /* the size first, so that a damaged file can't ask for more memory than it has bytes */
+    if (proc::check_grid_size(g.rows, g.columns) != proc::ValueFault::Ok ||
+        in.bytes().remaining() / sizeof(double) < size_t(int64_t(g.rows) * g.columns))
+    {
+      return coredcc::Status::error(coredcc::StatusCode::InvalidArgument, "the height grid's size is wrong");
     }
-    return coredcc::Status();
+    g.heights.resize(size_t(g.rows) * size_t(g.columns));
+    in.bytes().values(std::span<double>(g.heights));
+    return in.bytes().status();
   }
   static coredcc::lbt::Struct<HeightGridProvider> *defineBindings()
   {
@@ -66,43 +90,41 @@ struct HeightGridProvider {
   }
 };
 
-/* The snapshot: a row for each sample. A snapshot has nothing but rows, so the size of the grid can only be
- * seen from them, and each sample needs an id that nobody asked for: its place in the grid. */
+inline proc::Hash128 height_content(const void *data)
+{
+  const HeightGrid &g = *static_cast<const HeightGrid *>(data);
+  proc::Hasher128 h(ident::tag::ProcSnapshot);
+  h.str(kHeightGrid).i32(g.rows).i32(g.columns);
+  h.raw_bytes(g.heights.data(), g.heights.size() * sizeof(double));
+  return h.finish();
+}
+inline proc::GridPtr read_heights(const void *data, proc::string &why)
+{
+  const HeightGrid &g = *static_cast<const HeightGrid *>(data);
+  proc::Vector<double, 1> samples;
+  samples.resize(g.heights.size());
+  std::copy(g.heights.begin(), g.heights.end(), samples.data());
+  return proc::Grid::make(g.rows, g.columns, std::move(samples), why);
+}
+/* A height grid as a value of the grid type @p type. */
+inline dcc::ProcSnapshotKind height_kind(const char *type)
+{
+  dcc::ProcSnapshotKind kind;
+  kind.type = type;
+  kind.block = kHeightGrid;
+  kind.content = height_content;
+  kind.read_grid = read_heights;
+  kind.stamp = [](const void *data) { return static_cast<const HeightGrid *>(data)->stamp; };
+  return kind;
+}
+
 inline dcc::ProcSnapshots snapshots()
 {
   dcc::ProcSnapshots kinds;
   dcc::ProcSnapshotKind path = *path_snapshots().find("curve");
   path.type = "path";
   kinds.add(path);
-  dcc::ProcSnapshotKind samples;
-  samples.type = "samples";
-  samples.block = kHeightGrid;
-  samples.content = [](const void *data) {
-    const HeightGrid &g = *static_cast<const HeightGrid *>(data);
-    proc::Hasher128 h(ident::tag::ProcSnapshot);
-    h.str(kHeightGrid).i32(g.rows).i32(g.columns);
-    for (double v : g.heights) {
-      h.f64_bits(v);
-    }
-    return h.finish();
-  };
-  samples.read = [](const void *data, proc::Vector<proc::SnapshotRow, 1> &rows, proc::string &why) {
-    const HeightGrid &g = *static_cast<const HeightGrid *>(data);
-    if (g.rows < 2 || g.columns < 2 || g.heights.size() != size_t(g.rows) * size_t(g.columns)) {
-      why = "the grid has no cell";
-      return false;
-    }
-    for (int i = 0; i < g.rows * g.columns; i++) {
-      proc::SnapshotRow row;
-      row.id = ident::PersistentId{uint64_t(i) + 1, 0x9d1d};
-      row.v[0] = i / g.columns;
-      row.v[1] = i % g.columns;
-      row.v[2] = g.heights[size_t(i)];
-      rows.append(row);
-    }
-    return true;
-  };
-  kinds.add(samples);
+  kinds.add(height_kind("samples"));
   return kinds;
 }
 
@@ -112,13 +134,9 @@ namespace {
 
 namespace gen = ubertopo::proc_generators;
 
-inline cd::Status register_generators(cd::Runtime &rt)
+/* The block type of a height grid. */
+inline cd::Status register_height_grid(cd::Runtime &rt)
 {
-  /* kOpaque, kConnector and kLists */
-  CDCC_TRY((dcc::add_proc_payloads<"coll", "column", "profile", "curve", "body", "proto", "place", "terrain",
-                                   "section", "corridor", "lanes", "ref.connector">(rt)));
-  CDCC_TRY((dcc::add_proc_payloads<"corner", "rule", "segment", "grade", "width">(rt)));
-  CDCC_TRY(dcc::register_complex_type<double>(rt));
   CDCC_TRY((cd::registerImpl<cd::BlockProvider, gen::HeightGridProvider>(rt, "ut.HeightGrid#provider")));
   cd::Result<cd::Owned<cd::BlockProvider>> provider = cd::own<cd::BlockProvider>(
       rt, "ut.HeightGrid#provider", litestl::alloc::New<gen::HeightGridProvider>("ut HeightGridProvider"));
@@ -129,6 +147,16 @@ inline cd::Status register_generators(cd::Runtime &rt)
   info.dataStruct = cd::StructId::of(gen::kHeightGrid);
   info.payloadVersion = 1;
   return rt.ext<cd::BlockTypeRegistry>().add(info, std::move(provider).value()).status();
+}
+
+inline cd::Status register_generators(cd::Runtime &rt)
+{
+  /* kOpaque, kConnector and kLists */
+  CDCC_TRY((dcc::add_proc_payloads<"coll", "column", "profile", "curve", "body", "proto", "place", "terrain",
+                                   "section", "corridor", "lanes", "ref.connector">(rt)));
+  CDCC_TRY((dcc::add_proc_payloads<"corner", "rule", "segment", "grade", "width">(rt)));
+  CDCC_TRY(dcc::register_complex_type<double>(rt));
+  return register_height_grid(rt);
 }
 
 /* ---- what both generators use ---- */
@@ -460,7 +488,7 @@ inline Recipe g3_recipe()
   root.in(5, "start", "vec2", lit(0.0, 40.0));
   root.out(6, "body", "body");
   root.out(7, "stations", "coll");
-  root.node(10, "terrain.grid", {{"origin", lit(0.0, 0.0, 100.0)}, {"spacing", lit(50.0)}, {"columns", lit(9)}});
+  root.node(10, "terrain.grid", {{"origin", lit(0.0, 0.0, 100.0)}, {"spacing", lit(50.0)}});
   root.node(11, "terrain.body", {{"terrain", at(10, "terrain")}, {"block", lit(4)}});
   root.group(20, "centre_line", {{key(1), from_in(5)}, {key(2), lit(0.05)}});
   root.node(21, "curve.stations", {{"curve", at(20, 3)}, {"spacing", from_in(1)}, {"anchor", lit(0.0)}, {"corners", lit(false)}});
@@ -478,6 +506,30 @@ inline Recipe g3_recipe()
 
 /* ---- documents ---- */
 
+inline void fill_heights(gen::HeightGrid &grid, int rows, int columns)
+{
+  grid.rows = rows;
+  grid.columns = columns;
+  grid.heights.resize(size_t(rows) * size_t(columns));
+  for (size_t i = 0; i < grid.heights.size(); i++) {
+    grid.heights[i] = gen::terrain_height(int64_t(i) / columns, int64_t(i) % columns);
+  }
+  grid.changed();
+}
+/* A new block with G3's terrain at that size. */
+inline cd::BlockHandle add_heights(Doc &d, int rows, int columns)
+{
+  gen::HeightBlock *block = gen::new_height_block();
+  fill_heights(*block->grid, rows, columns);
+  cd::Result<cd::BlockHandle> h = d.lib.create(cd::TypeId::of(gen::kHeightGrid), "samples", block);
+  UT_CHECK(ok(h.status()));
+  return *h;
+}
+inline gen::HeightGrid &heights_of(Doc &d, cd::BlockHandle h)
+{
+  return *gen::height_block(*d.lib.get(h)).grid;
+}
+
 /* Both generators' ops, a path and a height grid. */
 struct GeneratorDoc : Doc {
   GeneratorDoc() : Doc(gen::make_table(), gen::snapshots(), register_generators) {}
@@ -490,19 +542,11 @@ struct GeneratorDoc : Doc {
     UT_CHECK(ok(h.status()) &&
              ok(g.def->setParam(cd::NodeId{node}, "block", pointer(lib.get(*h)->id(), dcc::complex_type_name<double>()))));
   }
-  cd::BlockHandle give_samples(const Graph &g, int64_t node)
+  cd::BlockHandle give_samples(const Graph &g, int64_t node, int rows = 5, int columns = 9)
   {
-    gen::HeightGrid *grid = litestl::alloc::New<gen::HeightGrid>("ut HeightGrid");
-    grid->rows = 5;
-    grid->columns = 9;
-    for (int i = 0; i < grid->rows * grid->columns; i++) {
-      const int row = i / grid->columns, column = i % grid->columns;
-      grid->heights.push_back(100 + 0.25 * ((row * 7 + column * column) % 23));
-    }
-    cd::Result<cd::BlockHandle> h = lib.create(cd::TypeId::of(gen::kHeightGrid), "samples", grid);
-    UT_CHECK(ok(h.status()) &&
-             ok(g.def->setParam(cd::NodeId{node}, "samples", pointer(lib.get(*h)->id(), gen::kHeightGrid))));
-    return *h;
+    const cd::BlockHandle h = add_heights(*this, rows, columns);
+    UT_CHECK(ok(g.def->setParam(cd::NodeId{node}, "samples", pointer(lib.get(h)->id(), gen::kHeightGrid))));
+    return h;
   }
 };
 

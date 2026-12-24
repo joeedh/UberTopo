@@ -35,7 +35,7 @@ struct FeedbackPair {
 };
 
 /** The coredcc socket type of a type in the table; empty for one that no socket can have (an enum,
- * a snapshot). A list type has one, `proc.` and its name, as links carry lists. */
+ * a snapshot, a grid). A list type has one, `proc.` and its name, as links carry lists. */
 proc::string proc_socket_name(const proc::TypeDef &type);
 
 /**
@@ -48,10 +48,10 @@ proc::string proc_socket_name(const proc::TypeDef &type);
  *   the type's name. FailedPrecondition otherwise, with the name.
  * - A list parameter becomes a list of structs, with the type's fields and their defaults. So an author
  *   edits it with `core.list.insert`, `remove` and `move`, and sets a field by its path.
- * - A snapshot parameter becomes a pointer to a block, of the type that its kind in @p snapshots names.
- *   The node keeps that block alive.
+ * - A snapshot or grid parameter becomes a pointer to a block, of the type that its kind in @p snapshots
+ *   names. The node keeps that block alive.
  * - Unsupported for an op with an enum input or output, since coredcc has no enum sockets, and for
- *   one with a snapshot parameter whose type has no kind.
+ *   one with a snapshot or grid parameter whose type has no kind, or a kind that can't make it.
  * - Calling it again with the same ops, or with more, is fine. AlreadyExists for an op that is
  *   registered with another version, and for one that is named `script`.
  */

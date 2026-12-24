@@ -82,7 +82,6 @@ def d3 root
   node 10 terrain.grid
     origin = value
     spacing = value
-    columns = value
   node 11 terrain.body
     terrain = 10 terrain
     block = value

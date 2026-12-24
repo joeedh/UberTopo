@@ -686,6 +686,7 @@ const char *const kReasons[] = {"topology()",
                                 "values: its text was made again",
                                 "the check, after a change further in",
                                 "a block's content hash",
+                                "a block's stamp",
                                 "a block's name"};
 static_assert(sizeof(kReasons) / sizeof(kReasons[0]) == size_t(dcc::ProcReason::Count));
 
@@ -695,6 +696,7 @@ void add(dcc::ProcCounts &sum, const dcc::ProcCounts &c)
   sum.texts_made += c.texts_made;
   sum.values_collected += c.values_collected;
   sum.programs_checked += c.programs_checked;
+  sum.blocks_hashed += c.blocks_hashed;
   sum.snapshots_made += c.snapshots_made;
 }
 
@@ -848,10 +850,10 @@ void print_counts(const Counts &c)
   }
   printf("  cycles closed in another definition than the edited one: %d, two or more up: %d\n", int(c.cycles_up), int(c.cycles_two_up));
   printf("made by the kept bridge, and by new ones: definitions read %d of %d, texts %d of %d, values %d of %d, "
-         "programs checked %d of %d, snapshots %d of %d\n",
+         "programs checked %d of %d, blocks hashed %d of %d, snapshots %d of %d\n",
          int(c.kept.definitions_read), int(c.fresh.definitions_read), int(c.kept.texts_made), int(c.fresh.texts_made),
          int(c.kept.values_collected), int(c.fresh.values_collected), int(c.kept.programs_checked),
-         int(c.fresh.programs_checked), int(c.kept.snapshots_made), int(c.fresh.snapshots_made));
+         int(c.fresh.programs_checked), int(c.kept.blocks_hashed), int(c.fresh.blocks_hashed), int(c.kept.snapshots_made), int(c.fresh.snapshots_made));
   printf("translations that read nothing %d, made no text %d, collected no values %d\n", int(c.nothing_read),
          int(c.no_text), int(c.no_values));
 }

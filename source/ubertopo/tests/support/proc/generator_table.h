@@ -93,7 +93,7 @@ inline const OpLine kOps[] = {
     {"wire.span", "pairs:coll sag:float radius:float", "body:body", ""},
     {"body.realize", "place:place", "body:body", ""},
     /* stage 3 */
-    {"terrain.grid", "origin:vec3 spacing:float columns:int", "terrain:terrain", "samples:samples"},
+    {"terrain.grid", "origin:vec3 spacing:float", "terrain:terrain", "samples:samples"},
     {"terrain.body", "terrain:terrain block:int", "body:body", ""},
     {"curve.alignment", "segments_before:segment? grades_before:grade? start:vec2 heading:float", "curve:curve",
      "segments:segment grades:grade"},
@@ -105,6 +105,12 @@ inline const OpLine kOps[] = {
      "corridor:corridor", ""},
     {"corridor.place", "ground:body corridor:corridor", "body:body", ""},
 };
+
+/* The heights of G3's terrain at any size: the same in every program and on every machine. */
+inline double terrain_height(int64_t row, int64_t column)
+{
+  return 100 + 0.25 * double((row * 7 + column * column) % 23);
+}
 
 /* The next "name:type" of a line, or false at its end. @p mark gets a ? or ! that follows. */
 inline bool next_socket(std::string_view &line, const proc::OpTable &table, proc::string &name, proc::TypeId &type, char &mark)
@@ -141,8 +147,8 @@ inline proc::OpTable make_table()
     proc::TypeDef def;
     def.name = name;
     def.kind = kind;
-    if (kind == proc::TypeKind::Snapshot) { /* a sample's row, its column and its height */
-      def.row = std::string_view(name) == "path" ? "point" : "sample";
+    if (kind == proc::TypeKind::Snapshot) {
+      def.row = "point";
       def.columns = 3;
     }
     check(t.add_type(def, why));
@@ -152,7 +158,7 @@ inline proc::OpTable make_table()
   }
   add_type(kConnector, proc::TypeKind::Ref);
   add_type("path", proc::TypeKind::Snapshot);
-  add_type("samples", proc::TypeKind::Snapshot);
+  add_type("samples", proc::TypeKind::Grid);
   for (const EnumLine &e : kEnums) {
     proc::TypeDef def;
     def.name = e.name;

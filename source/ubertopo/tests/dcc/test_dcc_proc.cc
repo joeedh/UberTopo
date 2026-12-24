@@ -467,7 +467,7 @@ void test_registration()
   const proc::TypeId path = other.add_type(def, why);
   UT_CHECK(other.add_op(make_op("doc.path", 1, {}, {{"x", proc::kFloat}}, {{"block", path, false, {}}}), why) >= 0);
   UT_CHECK(dcc::register_proc_graphs(d.rt, other).code() == cd::StatusCode::Unsupported);
-  /* Nor can the bridge make a grid (until stage 4 of plan 2026-12-23-evaluator-core). */
+  /* The same for a grid, and a kind that makes rows doesn't help. Nor does one without a content hash. */
   proc::OpTable grids;
   def = proc::TypeDef();
   def.name = "samples";
@@ -475,6 +475,25 @@ void test_registration()
   const proc::TypeId samples = grids.add_type(def, why);
   UT_CHECK(grids.add_op(make_op("doc.grid", 1, {}, {{"x", proc::kFloat}}, {{"heights", samples, false, {}}}), why) >= 0);
   UT_CHECK(dcc::register_proc_graphs(d.rt, grids).code() == cd::StatusCode::Unsupported);
+  dcc::ProcSnapshotKind kind;
+  kind.block = cd::kGraphDefType;
+  kind.content = [](const void *) { return proc::Hash128{1, 1}; };
+  auto refuses = [&](const proc::OpTable &t, const dcc::ProcSnapshotKind &with) {
+    dcc::ProcSnapshots kinds;
+    kinds.add(with);
+    return dcc::register_proc_graphs(d.rt, t, kinds).code() == cd::StatusCode::Unsupported;
+  };
+  dcc::ProcSnapshotKind rows = kind, grid = kind;
+  rows.read = [](const void *, proc::Vector<proc::SnapshotRow, 1> &, proc::string &) { return true; };
+  grid.read_grid = [](const void *, proc::string &why) { return proc::Grid::make(0, 0, {}, why); };
+  rows.type = grid.type = "samples";
+  UT_CHECK(refuses(grids, rows));
+  rows.type = grid.type = "path";
+  UT_CHECK(refuses(other, grid));
+  rows.content = grid.content = nullptr;
+  UT_CHECK(refuses(other, rows));
+  grid.type = "samples";
+  UT_CHECK(refuses(grids, grid));
   proc::OpTable script_op;
   UT_CHECK(script_op.add_op(make_op("script", 1, {}, {{"x", proc::kFloat}}), why) >= 0);
   UT_CHECK(dcc::register_proc_graphs(d.rt, script_op).code() == cd::StatusCode::AlreadyExists);

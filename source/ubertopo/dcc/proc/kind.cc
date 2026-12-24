@@ -1,11 +1,15 @@
 #include "ubertopo/dcc/proc/kind.h"
 
+#include "ubertopo/dcc/proc/read_definition.h"
+#include "ubertopo/ident/id.h"
 #include "ubertopo/proc/list.h"
 
 #include "coredcc/graph/kind.h"
 #include "coredcc/graph/node_type.h"
 #include "coredcc/graph/socket_type.h"
 #include "coredcc/props/def.h"
+
+#include <atomic>
 
 namespace ubertopo::dcc {
 
@@ -36,6 +40,12 @@ string proc_socket_name(const proc::TypeDef &type)
     return string(kProcPrefix) + type.name;
   }
   return string();
+}
+
+proc::Hash128 next_stamp()
+{
+  static std::atomic<uint64_t> last{0};
+  return ident::derive(ident::tag::ProcStamp, last.fetch_add(1, std::memory_order_relaxed));
 }
 
 void ProcSnapshots::add(ProcSnapshotKind kind)
@@ -156,7 +166,7 @@ cd::Status check_socket(const cd::SocketTypeRegistry &sockets, const proc::OpTab
   const proc::TypeDef &type = *table.type(id);
   const string name = proc_socket_name(type);
   if (name.size() == 0) {
-    return refuse(cd::StatusCode::Unsupported, op, socket, "coredcc has no socket for an enum or a snapshot");
+    return refuse(cd::StatusCode::Unsupported, op, socket, "coredcc has no socket for an enum, a snapshot or a grid");
   }
   if (type.kind != TypeKind::Pair && !sockets.find(view(name))) {
     return refuse(cd::StatusCode::FailedPrecondition, op, socket,
@@ -176,13 +186,16 @@ cd::Status check_op(const cd::Runtime &rt, const proc::OpTable &table, const Pro
     CDCC_TRY(check_socket(sockets, table, op.name, string("output ") + out.name, out.type));
   }
   for (const proc::ParamDef &param : op.params) {
-    if (table.type(param.type)->kind == TypeKind::Grid) {
-      return refuse(cd::StatusCode::Unsupported, op.name, string("parameter ") + param.name,
-                    "the bridge can't make grids yet");
+    const proc::TypeDef &type = *table.type(param.type);
+    if (!detail::is_block(type)) {
+      continue;
     }
-    if (table.type(param.type)->kind == TypeKind::Snapshot && !snapshots.find(table.type(param.type)->name)) {
+    const bool grid = type.kind == TypeKind::Grid;
+    const ProcSnapshotKind *kind = snapshots.find(type.name);
+    if (!kind || !kind->content || !(grid ? kind->read_grid != nullptr : kind->read != nullptr)) {
       return refuse(cd::StatusCode::Unsupported, op.name, string("parameter ") + param.name,
-                    "nothing says how snapshots of its type are made");
+                    grid ? "nothing says how grids of its type are made" :
+                           "nothing says how snapshots of its type are made");
     }
   }
   return cd::Status();
@@ -205,7 +218,7 @@ cd::NodeTypeDef node_type(const proc::OpTable &table, const ProcSnapshots &snaps
     def.output(view(out.name), view(proc_socket_name(*table.type(out.type))));
   }
   for (const proc::ParamDef &param : op.params) {
-    if (table.type(param.type)->kind == TypeKind::Snapshot) {
+    if (detail::is_block(*table.type(param.type))) {
       const ProcSnapshotKind &kind = *snapshots.find(table.type(param.type)->name);
       def.param(cd::PropertyDef::pointerProp(view(param.name), cd::StructId::of(view(kind.block))));
       continue;

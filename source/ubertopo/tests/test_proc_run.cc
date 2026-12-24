@@ -9,10 +9,13 @@
 #include "support/proc/generator_table.h"
 #include "support/proc/spike_bench.h"
 
+#include "ubertopo/proc/data_source.h"
+
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 
 using namespace ubertopo;
 using namespace ubertopo::proc;
@@ -350,6 +353,46 @@ void test_generator_texts()
     RunResult r;
     UT_CHECK(!run(g.program, table, g.layout, values, State(), cache, RunOptions(), r) && r.error.code == ErrorCode::NoFunction);
   }
+}
+
+/* G3 with a terrain of 1,000 x 1,000 samples, from its two texts and a folder of grids. The samples aren't in
+ * the repository: this makes them again and writes the file, which has to have the hash that the text names. */
+void test_large_terrain()
+{
+  constexpr int kSide = 1000;
+  std::error_code file_error;
+  std::filesystem::remove_all(UT_PROC_GRID_DIR, file_error);
+  UT_CHECK(std::filesystem::create_directories(UT_PROC_GRID_DIR, file_error));
+  Vector<double, 1> samples;
+  samples.resize(size_t(kSide) * kSide);
+  for (int i = 0; i < kSide * kSide; i++) {
+    samples[i] = proc_generators::terrain_height(i / kSide, i % kSide);
+  }
+  string why;
+  UT_CHECK(write_grid(UT_PROC_GRID_DIR, *Grid::make(kSide, kSide, std::move(samples), why), why));
+
+  const OpTable table = proc_generators::make_table();
+  const std::string graph = read_file("g3.graph.txt"), text = read_file("g3.large.values.txt");
+  const Loaded g = load(graph, table);
+  RunValues values;
+  Error error;
+  UT_CHECK(g.ok && read_values(text, g.program, table, g.layout, hash_graph_text(graph), Limits(), values, error));
+  UT_CHECK(view(write_values(g.program, table, g.layout, values, hash_graph_text(graph))) == text);
+  int grids = 0;
+  for (const auto &list : values.defs) {
+    for (const Value &v : list) {
+      if (table.type(v.type)->kind != TypeKind::Grid) {
+        continue;
+      }
+      grids++;
+      const GridPtr grid = FolderData(UT_PROC_GRID_DIR).find(v.grid.hash, why);
+      UT_CHECK(grid && grid->hash() == v.grid.hash && grid->rows() == v.grid.rows && grid->columns() == v.grid.columns);
+      UT_CHECK(grid && grid->rows() == kSide && grid->at(7, 999) == proc_generators::terrain_height(7, 999));
+    }
+  }
+  UT_CHECK(grids == 1);
+  std::filesystem::remove_all(UT_PROC_GRID_DIR, file_error);
+  UT_CHECK(!file_error && !std::filesystem::exists(UT_PROC_GRID_DIR));
 }
 
 /* ---- State ---- */
@@ -703,6 +746,7 @@ int main(int argc, char **argv)
   test_state_as_text();
   test_order_of_ids();
   test_generator_texts();
+  test_large_terrain();
   if (argc == 3 && !strcmp(argv[1], "--obj")) {
     write_objs(argv[2]);
   }

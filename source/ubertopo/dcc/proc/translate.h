@@ -25,6 +25,9 @@
  * document keeps it. GraphDef::paramValue() would give the default without saying so. A field that a list's
  * entries don't have yet isn't one: they get the field's default.
  *
+ * A parameter that points to no block is an error for a snapshot type. For a grid type it is the grid without
+ * samples, and the op decides whether that is an error.
+ *
  * An entry of a list without a key, in a parameter or made by `NAME.add`, gives a warning if the list's type
  * has a key: the ids that are made from it, and its random picks, depend on its place in the list.
  */
@@ -82,10 +85,12 @@ struct ProcError : ProcPlace {
     InteriorLink,
     /** proc::check() or check_values() refused it; `ir` says why. */
     Ir,
-    /** A parameter points to no block, or to one that can't be read. */
+    /** A parameter points to a block that can't be read. Also one of a snapshot type that points to none. */
     Snapshot,
     /** A parameter's stored value doesn't fit its definition. */
     Param,
+    /** Only with ProcBridge::check_stamps(): a block's content is another one, and its stamp is the same. */
+    Stamp,
   };
   Code code = Code::None;
   proc::ErrorCode ir = proc::ErrorCode::None;
