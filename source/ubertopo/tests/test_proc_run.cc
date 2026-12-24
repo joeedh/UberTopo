@@ -120,8 +120,9 @@ void test_frames()
   }
   UT_CHECK(got == expected);
 
-  /* the same without a cache */
+  /* the same without a cache, in a strict run */
   Fence g;
+  g.options.tier = RunTier::Strict;
   std::string again;
   for (int i = 0; i < kFrames; i++) {
     g.cache.clear();

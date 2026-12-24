@@ -61,7 +61,23 @@ struct ParamDef {
   Value default_value;
 };
 
-enum class OpRole : uint8_t { Plain, FeedbackRead, FeedbackWrite };
+/** What the evaluator does itself instead of calling the op's function. */
+enum class OpRole : uint8_t {
+  Plain,
+  FeedbackRead,
+  FeedbackWrite,
+  /** Its value is one of two inputs, and only that one is evaluated. */
+  Switch,
+};
+
+/** What an op promises about its results (DEC-025). */
+enum class OpTier : uint8_t {
+  /** The same bits on every machine and with every compiler: integers, hashes, comparisons, and on
+   * doubles + - * / and std::sqrt, std::floor and the like, which are exact there. */
+  Exact,
+  /** No promise. A strict run (RunOptions::tier) refuses it. */
+  FastOnly,
+};
 
 struct OpDef {
   string name;
@@ -70,7 +86,9 @@ struct OpDef {
   Vector<OutputDef> outputs;
   Vector<ParamDef> params;
   OpFn fn = nullptr;
-  /** Set by OpTable::add_feedback. */
+  /** An op has to say that it is exact, so that none is by accident. */
+  OpTier tier = OpTier::FastOnly;
+  /** Set by OpTable::add_feedback and OpTable::add_switch. */
   OpRole role = OpRole::Plain;
 };
 
@@ -93,6 +111,10 @@ public:
    * `feedback.write.<type>` (inputs `pair`, `value`). Returns the index of the read; the write
    * is the one after it. Refused for a list or a grid, which a state can't hold. */
   int add_feedback(TypeId type, string &why);
+  /** Adds `switch.<type>`: the inputs `choice` (a bool), `no` and `yes`, and the output `value`, which is
+   * `yes` if the choice is true. A run evaluates only the side that is chosen, but check() looks at both, and
+   * both have to be linked or have a literal. Refused for a snapshot or a grid, which can't be on a link. */
+  int add_switch(TypeId type, string &why);
 
   const TypeDef *type(TypeId id) const
   {

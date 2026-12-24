@@ -119,6 +119,7 @@ bool add_points_ops(proc::OpTable &table, const SpikeTypes &t, string &why)
   curve.params.append(proc::ParamDef{"block", t.curve, false, proc::Value()});
   curve.outputs.append(proc::OutputDef{"path", t.points});
   curve.fn = document_curve;
+  curve.tier = proc::OpTier::Exact;
   return table.add_op(std::move(curve), why) >= 0 &&
          add_op(table, "curve.stations", {{"path", t.points}, {"spacing", kFloat}}, {{"points", t.points}}, stations,
                 why) &&

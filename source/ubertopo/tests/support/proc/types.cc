@@ -190,6 +190,7 @@ bool add_op(proc::OpTable &table, const char *name, std::initializer_list<Socket
     op.outputs.append(proc::OutputDef{s.name, s.type});
   }
   op.fn = fn;
+  op.tier = proc::OpTier::Exact; /* all of the spike's: + - * /, std::sqrt, std::floor and exact predicates */
   return table.add_op(std::move(op), why) >= 0;
 }
 

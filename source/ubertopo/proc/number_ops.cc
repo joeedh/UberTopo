@@ -22,6 +22,7 @@ bool add_number_ops(OpTable &table, string &why)
     def.inputs.append(InputDef{"b", kFloat, false, Value()});
     def.outputs.append(OutputDef{"value", kFloat});
     def.fn = op.fn;
+    def.tier = OpTier::Exact; /* one operation on doubles each */
     if (table.add_op(std::move(def), why) < 0) {
       return false;
     }

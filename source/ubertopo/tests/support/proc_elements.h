@@ -30,9 +30,11 @@ struct Element {
   uint64_t geo = 0;
 };
 
-/** The value of any of the test's types: `n`umber, `b`ody, `p`oints or `r`ef; 0 for none. */
+/** The value of any of the test's types: `n`umber, `b`ody, `p`oints, `r`ef or `c`hoice (a bool); 0 for
+ * none. */
 struct Val {
   char kind = 0;
+  /** For a choice 1 or 0. */
   double n = 0;
   std::vector<Element> items;
   PersistentId ref;
@@ -102,6 +104,10 @@ inline void num(Kernel &k)
 inline void add(Kernel &k)
 {
   k.out[0].n = std::fmod(2 * k.in[0].n + k.in[1].n, 7);
+}
+inline void odd(Kernel &k)
+{
+  k.out[0].n = int(k.in[0].n + double(k.v)) & 1;
 }
 inline void count(Kernel &k)
 {
@@ -273,6 +279,7 @@ inline const KernelDef kKernels[] = {
     {"t.num", "", "n", kernels::num},
     {"t.add", "nn", "n", kernels::add},
     {"t.count", "b", "n", kernels::count},
+    {"t.odd", "n", "c", kernels::odd},
     {"t.box", "n", "br", kernels::box},
     {"t.points", "n", "p", kernels::points},
     {"t.document", "", "p", kernels::document},
@@ -298,11 +305,11 @@ struct ElementTable {
 
   TypeId type(char kind) const
   {
-    return kind == 'n' ? kFloat : kind == 'b' ? body : kind == 'p' ? points : ref;
+    return kind == 'n' ? kFloat : kind == 'c' ? kBool : kind == 'b' ? body : kind == 'p' ? points : ref;
   }
   char kind(TypeId type) const
   {
-    return type == kFloat ? 'n' : type == body ? 'b' : type == points ? 'p' : type == ref ? 'r' : 0;
+    return type == kFloat ? 'n' : type == kBool ? 'c' : type == body ? 'b' : type == points ? 'p' : type == ref ? 'r' : 0;
   }
   /** What a value of the evaluator holds. */
   Val val(const Datum &d) const
@@ -311,6 +318,9 @@ struct ElementTable {
     v.kind = kind(d.type());
     if (v.kind == 'n') {
       v.n = d.value().f[0];
+    }
+    else if (v.kind == 'c') {
+      v.n = d.value().b;
     }
     else if (v.kind == 'r') {
       v.ref = static_cast<const ElementRef &>(*d.object()).id;
@@ -437,6 +447,12 @@ template <int kIndex> void op_function(OpCall &c)
     if (def.out[i] == 'n') {
       c.give_number(i, k.out[i].n);
     }
+    else if (def.out[i] == 'c') {
+      Value choice;
+      choice.type = kBool;
+      choice.b = k.out[i].n != 0;
+      c.give(i, choice);
+    }
     else if (def.out[i] == 'r') {
       ElementRef r;
       r.id = k.out[i].ref;
@@ -498,6 +514,9 @@ inline const ElementTable &element_table()
     UT_CHECK(add_number_ops(t.table, why));
     for (TypeId type : {kFloat, kInt, t.body, t.points, t.ref}) {
       UT_CHECK(t.table.add_feedback(type, why) >= 0);
+    }
+    for (TypeId type : {kFloat, t.body, t.points, t.ref}) {
+      UT_CHECK(t.table.add_switch(type, why) >= 0);
     }
     return t;
   }();

@@ -103,7 +103,7 @@ int main(int argc, char **argv)
     printf("%7d  %s\n", count, feature.c_str());
   }
   if (switched > 0) {
-    UT_CHECK(tally.features.size() == 28);
+    UT_CHECK(tally.features.size() == 31);
     for (const auto &[feature, count] : tally.features) {
       UT_CHECK(count >= graphs / 100);
     }
