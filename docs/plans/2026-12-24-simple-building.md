@@ -1,6 +1,6 @@
 # Procedural plan 5: the simple building (G1)
 
-- **Status:** draft 2 (2026-12-24), after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. Stage 1 is built ([outcome](2026-12-24-simple-building-outcome.md)). Approved by the owner on 2026-12-24 with its three recommendations ([PD-023 to PD-026](../procedural-decisions.md#pd-023-to-pd-026-plan-5-the-simple-building-2026-12-24)).
+- **Status:** draft 2 (2026-12-24), after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. Stages 1 and 2 are built ([outcome](2026-12-24-simple-building-outcome.md)). Approved by the owner on 2026-12-24 with its three recommendations ([PD-023 to PD-026](../procedural-decisions.md#pd-023-to-pd-026-plan-5-the-simple-building-2026-12-24)).
 - **Covers** row 5 of the [tasklist](procedural-tasklist.md): the nodes of stage 1 in [nodes.md](../design/procedural-generators/nodes.md), and the generator G1 in
   [procedural-generators.md](../design/procedural-generators.md#g1-simple-building).
 - **Details by topic:** [shapes and bodies](2026-12-24-simple-building/shape.md), [the ops](2026-12-24-simple-building/ops.md), [the proof graph and the tests](2026-12-24-simple-building/proof.md),
@@ -83,7 +83,7 @@ Two C++ programs outside the repository, on one machine, clang-cl with optimizat
 | `source/ubertopo/CMakeLists.txt` | The target `ubertopo_shape`, on `ubertopo_proc` and `ubertopo_topo` |
 | `dcc/proc/` | No change expected. The op table that a host gives gets the new ops |
 | `ops/` | Not changed |
-| `tests/support/proc/` | `generator_table.h` loses the guessed signatures of the ops that now exist. The bodies of the spike stay for its own tests |
+| `tests/support/proc/` | `generator_table.h` loses the guessed signatures of the ops that now exist (in stage 5, because its graphs still use them). The bodies of the spike stay for its own tests |
 
 ## 5. Stages
 

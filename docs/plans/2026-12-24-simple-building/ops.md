@@ -1,7 +1,7 @@
 # Plan 5: the ops
 
 Part of [the plan](../2026-12-24-simple-building.md). All are `Exact`. The names of in- and outputs are what a graph text has.
-The small ops, the outlines and `layout.grid` are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)). The other ops aren't built.
+All but `face.openings` and `roof.pitched` are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)).
 
 ## Small ops on tables
 
@@ -43,13 +43,17 @@ The small ops, the outlines and `layout.grid` are built, and described here as t
 - **Output:** `shape`.
 - **Levels** are the sums of the heights in the table's order, as `double`s, and each sum is rounded by itself.
 - **Faces:** the lowest floor, a floor between storeys, the roof, and a wall for each side and storey. The parapet is a wall that stands on the roof's edge, with the outside on both sides.
-- **Refuses:** no storeys, a height below 1 cm, a level beyond the grid.
+- **Order of the rows:** for each storey its floor and its walls, then the roof, then the parapet.
+- **Front and back:** the front of a wall looks outside, and that of a floor or roof looks up.
+- **Refuses:** no storeys, a height or a parapet below 1 cm (0 means no parapet), and levels or corners more than 8,192 m from the origin.
 
 ## `shape.faces`, `shape.set_faces` and `shape.empty`
 
 - **`shape.faces`** gives the table of faces with measures as further columns: `frame` (origin at the lower left corner seen from outside, x along the wall, z up, y into the building), `length`, `height`, `area`. For a face that isn't a
-  rectangle, length and height are those of its bounding rectangle in that frame.
-- **`shape.set_faces`** takes a shape and a table. It writes the table's columns to the faces with those ids. A table with only some of the faces leaves the others as they are. It refuses changes of `front`, `back` and `fills`.
+  rectangle, length and height are those of its bounding rectangle in that frame, and the area is without the holes.
+  - On a sloped face, x is level and z goes up along the slope. On a level face, x is the shape's x, and "outside" is the front.
+  - A face without an area is refused.
+- **`shape.set_faces`** takes a shape and a table. It writes the table's columns to the faces with those ids. A table with only some of the faces leaves the others as they are. It refuses changes of `front`, `back` and `fills`, rows that aren't faces of the shape, and another type of cells than the shape has in that column.
   - It ignores the measures `frame`, `length`, `height` and `area`, which would be wrong after the next op.
   - A new column that only some faces have gets the empty value on the others.
 - **`shape.empty`** has no inputs and gives a shape without faces.
@@ -90,7 +94,26 @@ The small ops, the outlines and `layout.grid` are built, and described here as t
 
 ## `body.finish`
 
-- **Inputs:** `shape`; `inside`: the enum occupancy, `empty` unless stated; the parameter `check`: `quick` or `full`.
+- **Inputs:** `shape`; `inside`: the enum occupancy, `empty` unless stated; the parameter `check`: the enum `body_check`, `quick` unless stated, or `full`.
 - **Outputs:** `body`; `bent`, the number of faces that aren't exactly flat.
 - Builds the complex, its regions, the occupancy and the columns, and freezes it.
-- **Errors:** everything that the builder reports; a space without a region of its own; a region without a space; a conflict between the sides of a region. `full` adds the global check.
+- **Errors,** always with the class, corner and storey of the faces and the storey or class of the spaces:
+
+| Error | Example |
+|---|---|
+| A face that can't be built | A loop without area or that goes through a point twice, a hole that runs the wrong way round, loops that meet in a point, a face so bent that it can't be filled |
+| Faces that meet at an edge and lie on each other | A wall that is there twice |
+| Faces that touch where they share no edge, if the regions can't be found because of it | A box from floor to ceiling without edges in the two floors |
+| A space that isn't closed | A window without a pane |
+| A closed room without a space, or a face that has the outside where a space is | – |
+| Two spaces in one room | A hole in the floor between two storeys |
+| One space in two rooms | – |
+| A space that no face borders on | – |
+| With `full`: everything that the global check of `topo/validate.h` finds | Faces that cross, faces that cross themselves |
+
+- **`quick` misses some faces that touch or cross** where they share no edge, because it only looks where that gets in the way of the regions.
+- A shape without faces gives a body without faces.
+
+## `proto.make.body`, `switch.shape`, `switch.body`
+
+They are the ops `proto.make.TYPE` and `switch.TYPE` that every type can have, for these two.
