@@ -1,6 +1,6 @@
 # Procedural plan 5, the simple building: outcome
 
-- **Status:** all 5 stages are built (2026-12-24), on the branch `procedural/simple-building`. It isn't merged yet.
+- **Status:** all 5 stages are built, and merged on 2026-12-24: [UberTopo#15](https://github.com/joeedh/UberTopo/pull/15).
 - The plan is [2026-12-24-simple-building.md](2026-12-24-simple-building.md). [shape.md](2026-12-24-simple-building/shape.md) and [ops.md](2026-12-24-simple-building/ops.md) describe the types and ops as they are built.
 - [procedural-buildings.md](../design/procedural-buildings.md) says how to make a building with them.
 

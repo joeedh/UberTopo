@@ -105,7 +105,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-3-openings.md](plans/2026-12-24-simple-building-outcome/stage-3-openings.md) — `face.openings`, random buildings against the full check, the share of ids
   - [stage-4-roofs.md](plans/2026-12-24-simple-building-outcome/stage-4-roofs.md) — `roof.pitched`
   - [stage-5-proof.md](plans/2026-12-24-simple-building-outcome/stage-5-proof.md) — The proof graphs, P1 to P8, times, old texts
-- [2026-12-24-simple-building.md](plans/2026-12-24-simple-building.md) — Procedural plan 5, the simple building (G1), **built**: decisions, what was tried, stages, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-simple-building/`:
+- [2026-12-24-simple-building.md](plans/2026-12-24-simple-building.md) — Procedural plan 5, the simple building (G1) (**done**, merged 2026-12-24): decisions, what was tried, stages, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-simple-building/`:
   - [shape.md](plans/2026-12-24-simple-building/shape.md) — The types `shape` and `body`: points, faces and spaces as tables, ids, draw keys, names of classes and materials
   - [ops.md](plans/2026-12-24-simple-building/ops.md) — Every op with inputs, outputs, checks and errors
   - [proof.md](plans/2026-12-24-simple-building/proof.md) — The proof graphs, what they have to show, the other tests, the measurements
