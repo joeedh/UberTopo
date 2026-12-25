@@ -257,7 +257,7 @@ static const char *set_wires(Complex &k, const BodyParts &parts)
       return error;
     }
     if (!(curve.evaluator()->eval_error() < kWireTolerance)) {
-      return "it is too steep for so little sag, so its points can't be calculated closely enough";
+      return "it is so steep, with so much sag, that its points can't be calculated to 1 mm";
     }
     /* the edge may run the other way than the curve */
     const bool same_way = k.vert_id(k.edge_verts(topo::EdgeRef(e))[0]) == parts.vertices[wire.from].id;
