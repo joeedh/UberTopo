@@ -99,7 +99,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
   - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
   - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
-- [2026-12-24-barriers-and-power-lines.md](plans/2026-12-24-barriers-and-power-lines.md) — Procedural plan 6, barriers and power lines (G2) (**draft**, not approved): stations along a path, sweeps, turned shapes, wires, joining placed parts into one body; decisions, what was tried, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-barriers-and-power-lines/`:
+- [2026-12-24-barriers-and-power-lines.md](plans/2026-12-24-barriers-and-power-lines.md) — Procedural plan 6, barriers and power lines (G2) (**in progress**, approved 2026-12-24): stations along a path, sweeps, turned shapes, wires, joining placed parts into one body; decisions, what was tried, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-barriers-and-power-lines/`:
   - [ops.md](plans/2026-12-24-barriers-and-power-lines/ops.md) — Every op with inputs, outputs, ids and errors
   - [proof.md](plans/2026-12-24-barriers-and-power-lines/proof.md) — The proof graphs, what they have to show, the tests, the measurements
   - [pressure-test.md](plans/2026-12-24-barriers-and-power-lines/pressure-test.md) — The 10 findings on draft 1, and what changed for each

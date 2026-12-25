@@ -205,3 +205,23 @@ The questions are in [plan 5](plans/2026-12-24-simple-building.md), under "For t
 
 ### PD-026: Plan 5 is approved
 - **Decided:** draft 2 is built, in its five stages. The owner knew that no fresh agent had checked the changes of draft 2.
+
+## PD-027 to PD-030: Plan 6, barriers and power lines (2026-12-24)
+
+> yes
+
+The questions are in [plan 6](plans/2026-12-24-barriers-and-power-lines.md), under "For the owner". The session gave them in the chat with its recommendations, and asked whether to build the plan with these on a new branch.
+
+### PD-027: A power line is several tables of placed parts, not one body
+- **Decided:** poles, arms, insulators, wires and posts are tables of instances. `body.realize` joins the solid parts into one body where a program needs that.
+- **Consequence:** wires are never part of that body. A program that needs both gets them separately.
+
+### PD-028: What an op in the kept texts lacks gets a new op with another name
+- **Decided:** no reader for several versions of an op for now. It can come when an op really has to change.
+- **The first case** is `body.set_columns`, for the porosity of a fence.
+
+### PD-029: A type `assembly` holds several tables that belong together
+- **Decided:** `body.realize` takes it. Plan 9 can use it to copy an assembly as one part (PD-018).
+
+### PD-030: Plan 6 is approved
+- **Decided:** draft 2 is built, in its five stages. The owner knew that its changes were checked only by the author, by reading, except for the way swept faces are split.
