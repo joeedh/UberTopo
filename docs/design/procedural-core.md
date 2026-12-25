@@ -30,7 +30,7 @@ and [determinism-and-identity.md](../research/procedural-systems/determinism-and
 
 ### 1.1 What is built (2026-12-24)
 
-The evaluator core and what plan 4 added (placements, and the cache's count of shared parts) are merged. The code is `source/ubertopo/proc/` (it needs only litestl and `ident/`) and `source/ubertopo/dcc/proc/` (the bridge from
+The evaluator core, what plan 4 added (placements, and the cache's count of shared parts) and what plan 5 added (buildings, in `source/ubertopo/shape/`) are merged. The code is `source/ubertopo/proc/` (it needs only litestl and `ident/`) and `source/ubertopo/dcc/proc/` (the bridge from
 coredcc's `GraphDef`).
 
 | Principle | State |

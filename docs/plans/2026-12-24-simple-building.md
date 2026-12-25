@@ -1,6 +1,6 @@
 # Procedural plan 5: the simple building (G1)
 
-- **Status:** **built** (2026-12-24), not merged yet. This is draft 2, after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. All five stages are built, and all proofs hold ([outcome](2026-12-24-simple-building-outcome.md)). Approved by the owner on 2026-12-24 with its three recommendations ([PD-023 to PD-026](../procedural-decisions.md#pd-023-to-pd-026-plan-5-the-simple-building-2026-12-24)).
+- **Status:** **done**: built and merged on 2026-12-24, [UberTopo#15](https://github.com/joeedh/UberTopo/pull/15). This is draft 2, after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. All five stages are built, and all proofs hold ([outcome](2026-12-24-simple-building-outcome.md)). Approved by the owner on 2026-12-24 with its three recommendations ([PD-023 to PD-026](../procedural-decisions.md#pd-023-to-pd-026-plan-5-the-simple-building-2026-12-24)).
 - **Covers** row 5 of the [tasklist](procedural-tasklist.md): the nodes of stage 1 in [nodes.md](../design/procedural-generators/nodes.md), and the generator G1 in
   [procedural-generators.md](../design/procedural-generators.md#g1-simple-building).
 - **Details by topic:** [shapes and bodies](2026-12-24-simple-building/shape.md), [the ops](2026-12-24-simple-building/ops.md), [the proof graph and the tests](2026-12-24-simple-building/proof.md),
