@@ -68,6 +68,15 @@ void test_bays()
   tight.run_ok();
   UT_CHECK(tight.coll(0).size() == 3);
 
+  /* 0.5 mm may be missing, but no more than a hundredth of a bay */
+  const auto bays = [](double length, double spacing) {
+    LayoutBench of({{length}}, {spacing, 0, spacing / 2, 1, 0});
+    of.run_ok();
+    return of.coll(0).size();
+  };
+  UT_CHECK(bays(5.9996, 3) == 2 && bays(5.9994, 3) == 1 && bays(2.9996, 3) == 1);
+  UT_CHECK(bays(0.0596, 0.03) == 1 && bays(0.0598, 0.03) == 2);
+
   LayoutBench none(std::vector<WallEntry>{});
   none.run_ok();
   UT_CHECK(none.coll(0).size() == 0 && none.coll(0).columns().size() == 6);
@@ -164,13 +173,13 @@ struct Both : BuildBench {
   result 901 = 5 openings
   result 902 = 4 6
 )"));
-    /* the group's own numbers, from the facade's file: d1/101.b, 105.number, 116.number. The rest is 0. */
+    /* the group's own numbers, from the facade's file: d1/101.b and 116.number, and compare() sets 105.number. The
+     * rest is 0. */
     set("d1", 101, number(-2), Kind::Input, 1);
-    set("d1", 105, number(1e-6), Kind::Input, 2);
     set("d1", 116, number(0.5), Kind::Input, 2);
     const std::string values = read_file("facade.values.txt");
-    for (const char *line : {"d1/101.b -2\n", "d1/105.number 1e-06\n", "d1/106.number 0\n", "d1/110.first 0\n",
-                             "d1/116.number 0.5\n", "d1/121.first 0\n"})
+    for (const char *line : {"d1/101.b -2\n", "d1/106.number 0\n", "d1/110.first 0\n", "d1/116.number 0.5\n",
+                             "d1/121.first 0\n"})
     {
       UT_CHECK(values.find(line) != std::string::npos);
     }
@@ -179,6 +188,8 @@ struct Both : BuildBench {
   int compare(const std::vector<WallEntry> &walls, const Sizes &s)
   {
     set("d2", 1, wall_list(walls));
+    /* The part of a bay that may be missing. The file has a millionth, layout.grid allows 0.5 mm. */
+    set("d1", 105, number(std::min(0.0005 / s.spacing, 0.01)), Kind::Input, 2);
     const double of_group[] = {s.spacing, s.margin, 3, s.sill};
     const double of_op[] = {s.spacing, s.margin, s.width, s.height, s.sill};
     for (int i = 0; i < 4; i++) {

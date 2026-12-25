@@ -63,6 +63,7 @@ All are built, and described here as they are ([outcome](../2026-12-24-simple-bu
 - **Inputs:** `walls`: coll with `length` and `height`; `spacing`, `margin`, `width`, `height`, `sill`.
 - **Output:** `openings`, a coll with `wall` (ref), `number` (the bay, from 0), `x` (the middle), `y` (the sill), `width`, `height`.
 - As many bays as fit between the margins at the given spacing, spread evenly. A wall that is too short gets none, and also one that is lower than sill and height together.
+- **0.5 mm may be missing for the last bay,** but no more than a hundredth of a bay. Otherwise a wall of a turned building, which can be up to 0.17 mm shorter than the outline says, would lose a bay that fits exactly.
 - **An opening's id** comes from its wall's id and the bay, and its draw key from its wall's draw key and the bay.
 - **Refuses** sizes that aren't above 0 (margin and sill may be 0), openings wider than the spacing, and walls without the columns. It doesn't check the 2 cm of `face.openings`.
 

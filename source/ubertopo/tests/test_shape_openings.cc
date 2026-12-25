@@ -277,12 +277,40 @@ void test_grid()
   /* turned by an angle, with a courtyard, and with an open storey */
   UT_CHECK(is_text(counts_text(Facade({turned(kEll, 0.44), equal_storeys(3, 3)}, Ground::Windows).shape(0).faces(),
                                "class"),
-                   "3 floor 24 pane 96 reveal 1 roof 18 wall"));
+                   "3 floor 27 pane 108 reveal 1 roof 18 wall"));
   UT_CHECK(is_text(counts_text(Facade({kCourtyard, equal_storeys(2, 3)}, Ground::Windows).shape(0).faces(), "class"),
                    "2 floor 52 pane 208 reveal 1 roof 16 wall"));
   const Facade open({kRectangle, equal_storeys(3, 3)}, Ground::Open);
   UT_CHECK(is_text(counts_text(open.shape(0).faces(), "class"), "3 floor 20 pane 120 reveal 1 roof 12 wall"));
   UT_CHECK(open.shape(0).spaces().size() == 2 && open.body(1).k.regions.live_count() == 3);
+}
+
+/* 5 bays of 2 m in 10 m and 3 in 6 m, in a building at many angles: the grid of a shape makes some of its walls a
+ * little shorter. */
+void test_turned_bays()
+{
+  int short_walls = 0;
+  for (int i = 0; i < 200; i++) {
+    DefMaker d(build_table(), "d1");
+    const std::string shape = add_building(d, {turned(kRectangle, 0.0313 * i), equal_storeys(1, 3)});
+    const std::string walls = add_filter(d, d.add("shape.faces", {{"shape", shape}}), "class", "wall");
+    d.out("coll", d.add("layout.grid", {{"walls", walls},
+                                        {"spacing", number(2)},
+                                        {"margin", number(0)},
+                                        {"width", number(1.2)},
+                                        {"height", number(1.4)},
+                                        {"sill", number(0.9)}}));
+    d.out("coll", walls);
+    BuildingBench b(d);
+    b.run_ok();
+    UT_CHECK(b.coll(0).size() == 2 * (5 + 3));
+    for (int row = 0; row < b.coll(1).size(); row++) {
+      const double length = b.coll(1).find("length")->as_float(row);
+      short_walls += length < (length > 8 ? 10 : 6) - 1e-5; /* the rule before missed a bay here */
+    }
+  }
+  printf("  %d of 800 turned walls are shorter than their bays, and all of them have every bay\n", short_walls);
+  UT_CHECK(short_walls > 100);
 }
 
 /* ---- Which ids and draw keys stay ---- */
@@ -649,6 +677,7 @@ int main(int argc, char **argv)
   test_open();
   test_columns();
   test_grid();
+  test_turned_bays();
   test_ids();
   test_refusals();
   test_saved();
