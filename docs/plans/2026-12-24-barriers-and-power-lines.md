@@ -1,6 +1,6 @@
 # Procedural plan 6: barriers and power lines (G2)
 
-- **Status:** **draft 2**, after a [pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md) of draft 1. Not approved.
+- **Status:** **draft 2**, after a [pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md) of draft 1. Approved by the owner on 2026-12-24 with its three recommendations ([PD-027 to PD-030](../procedural-decisions.md#pd-027-to-pd-030-plan-6-barriers-and-power-lines-2026-12-24)). Being built.
 - **Covers** row 6 of the [tasklist](procedural-tasklist.md): stage 2 in [nodes.md](../design/procedural-generators/nodes.md#stage-2-curves-sweeps-and-instancing-completes-g2), and the generator G2 in
   [procedural-generators.md](../design/procedural-generators.md#g2-barriers-and-power-lines).
 - **Details:** [the ops](2026-12-24-barriers-and-power-lines/ops.md), [the proof and the tests](2026-12-24-barriers-and-power-lines/proof.md), [the pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md).
@@ -124,6 +124,8 @@ Stop, write down what was found, and ask, if:
 | 13 | New in draft 2: grouping by the boxes of faces, with a test for a part that lies inside another, finds all parts that touch | Reasoned, **not tested** |
 
 ## For the owner
+
+**All three are answered with yes** (2026-12-24): PD-027, PD-028 and PD-029.
 
 1. **May G2 give several tables of instances (poles, arms, insulators, wires, posts, and a body for the fence) instead of one body?** I recommend it. A line of 1,000 poles then stores each kind of part once, and a host can draw it directly. One body is still
    possible with `body.realize`. **Wires are never part of that body:** a program that needs both gets the solids and the wires separately.
