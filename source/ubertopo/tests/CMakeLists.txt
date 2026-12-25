@@ -383,8 +383,8 @@ set(ut_san_slow
   test_proc_cache test_shape_openings_random
   # 2.4 s and 3.4 s in RelWithDebInfo
   test_shape_roof_random test_shape_sweep_random
-  # 3.4 s and 2.9 s in RelWithDebInfo
-  test_shape_wire test_shape_realize)
+  # 3.4 s, 3.4 s and 4.2 s in RelWithDebInfo
+  test_shape_wire test_shape_realize test_shape_realize_random)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.

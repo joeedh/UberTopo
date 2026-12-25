@@ -105,54 +105,75 @@ static Occupancy inside_of(const csg::BoolReport &report, const csg::CsgTree &tr
   return topo::occupancy(*store.find(tree.leaf(report.leaf_ids[from.leaf])->operand), topo::RegionRef(from.region));
 }
 
-/* Gives each region an id and says what is in it. The union has no name for the gaps between parts. */
+/* One side of a face. It belongs to one region, so the smallest one around a region tells it from all others. */
+struct RegionFace {
+  PersistentId id;
+  int side = 0;
+
+  bool operator<(const RegionFace &b) const
+  {
+    return id == b.id ? side < b.side : id < b.id;
+  }
+};
+
+/* Gives each region an id and says what is in it. The union has no name for the gaps between parts. Two pieces of a
+ * space have one name if they share the face that they would be told apart by, so then the second gets another one. */
 static void name_spaces(const Body &body, const csg::BoolReport &report, const csg::CsgTree &tree,
                         const csg::OperandStore &store, JoinedParts &out)
 {
   constexpr uint32_t kOutside = 0;
+  struct Region {
+    PersistentId id;
+    RegionFace first;
+    bool seen = false;
+  };
+  Vector<Region> regions;
+  regions.resize(body.k.regions.capacity());
   Vector<uint32_t> region_of; /* by face and side */
-  Map<uint32_t, PersistentId> names, first_face;
   body.k.faces.for_each_live([&](uint32_t i) {
     const BodyParts::Face &face = out.parts.faces[region_of.size() / 2];
     for (int side = 0; side < 2; side++) {
-      const uint32_t region = body.k.region(topo::FaceRef(i), side).i;
-      region_of.append(region);
-      const PersistentId *first = first_face.lookup_ptr(region);
-      if (!first || face.id < *first) {
-        first_face.add_overwrite(region, face.id);
+      const uint32_t number = body.k.region(topo::FaceRef(i), side).i;
+      region_of.append(number);
+      Region &region = regions[number];
+      const RegionFace here{face.id, side};
+      if (!region.seen || here < region.first) {
+        region.first = here;
       }
-      if (region != kOutside && !(face.side[side] == kNoId)) {
-        names.add_overwrite(region, face.side[side]);
-      }
+      region.seen = true;
+      region.id = face.side[side];
     }
   });
+  Vector<uint32_t> order;
+  for (uint32_t i = 0; i < regions.size(); i++) {
+    if (regions[i].seen && i != kOutside) {
+      order.append(i);
+    }
+  }
+  std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+    return regions[a].id == regions[b].id ? regions[a].first < regions[b].first : regions[a].id < regions[b].id;
+  });
   out.parts.inside.clear();
-  Vector<uint8_t> stated;
-  stated.resize(body.k.regions.capacity());
-  std::fill(stated.begin(), stated.end(), uint8_t(0));
+  regions[kOutside].id = kNoId;
+  PersistentId last = kNoId;
+  for (const uint32_t number : order) {
+    Region &region = regions[number];
+    const bool gap = region.id == kNoId, again = region.id == last;
+    last = region.id;
+    if (gap || again) {
+      region.id = ident::derive(ident::tag::BoolRegion, gap ? "gap" : "piece", region.id, region.first.id,
+                                region.first.side);
+    }
+    const Occupancy inside = inside_of(report, tree, store, number);
+    if (inside != Occupancy::Unknown) {
+      out.parts.inside.append({region.id, inside});
+    }
+    if (gap) {
+      out.gaps.append(region.id);
+    }
+  }
   for (size_t i = 0; i < region_of.size(); i++) {
-    const uint32_t region = region_of[i];
-    PersistentId &space = out.parts.faces[i / 2].side[i % 2];
-    if (region == kOutside) {
-      space = kNoId;
-      continue;
-    }
-    if (const PersistentId *name = names.lookup_ptr(region)) {
-      space = *name;
-    }
-    else {
-      space = ident::derive(ident::tag::BoolRegion, "gap", first_face.lookup(region));
-    }
-    if (!stated[region]) {
-      stated[region] = 1;
-      const Occupancy inside = inside_of(report, tree, store, region);
-      if (inside != Occupancy::Unknown) {
-        out.parts.inside.append({space, inside});
-      }
-      if (!names.lookup_ptr(region)) {
-        out.gaps.append(space);
-      }
-    }
+    out.parts.faces[i / 2].side[i % 2] = regions[region_of[i]].id;
   }
 }
 
@@ -235,8 +256,7 @@ bool join_parts(std::span<const PartToJoin> list, JoinedParts &out, JoinFault &f
   Body body;
   body.classes.append(string());
   body.materials.append(string());
-  csg::BoolOptions options;
-  options.validate_result = false; /* body.realize checks everything at the end */
+  const csg::BoolOptions options; /* it checks the result, and repairs one that rounding has made invalid */
   csg::BoolReport report;
   const csg::CsgCode code = csg::evaluate(tree, store, options, body.k, report);
   if (code == csg::CsgCode::BadOperand) {

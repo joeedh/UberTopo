@@ -10,6 +10,9 @@
 #include "support/proc_sizes.h"
 #include "support/shape_joins.h"
 
+#include "ubertopo/shape/placed_part.h"
+
+#include <chrono>
 #include <cstring>
 
 using namespace ubertopo;
@@ -20,11 +23,6 @@ namespace {
 
 using Faces = std::map<PersistentId, BodyFacts::Face>;
 
-Frame turned_by(Frame f, std::array<double, 4> turn)
-{
-  std::copy(turn.begin(), turn.end(), f.turn);
-  return f;
-}
 /** A quarter turn about z, to the left. */
 const std::array<double, 4> kLeft = {1, 0, 0, 1};
 /** About no axis of the grid. */
@@ -331,6 +329,48 @@ void test_nested_gaps()
     }
     UT_CHECK(gaps == std::set<std::string>({"22.981", "1.266", "0.809 clay"}));
     std::reverse(tables.begin(), tables.end());
+  }
+}
+
+/* Sheets that divide a room, or the gap between six boards. Two pieces can have the same face as the smallest one of
+ * all around them, and still need ids of their own. */
+void test_divided()
+{
+  JoinBench b;
+  const std::vector<PartRows> boards = {
+      {"floor", box({-0.2, -0.2, -0.2}, {2.2, 2.2, 0}), placed_at({{0, 0, 0}, {0, 0, 2.2}})},
+      {"left", box({-0.2, -0.2, 0}, {0, 2.2, 2}), placed_at({{0, 0, 0}, {2.2, 0, 0}})},
+      {"front", box({0, -0.2, 0}, {2, 0, 2}), placed_at({{0, 0, 0}, {0, 2.2, 0}})}};
+  const std::vector<PartRows> room = {
+      {"rooms", hollow_box({-0.2, -0.2, -0.2}, {2.2, 2.2, 2.2}, 0.2), placed_at({{0, 0, 0}})}};
+  for (const bool gap : {false, true}) {
+    int shared = 0;
+    for (int key = 0; key < 8; key++) {
+      std::vector<PartRows> tables = gap ? boards : room;
+      PartRows sheets("sheets", standing_sheet({{-0.1, 0}, {2.1, 0}}, -0.1, 2.1), {});
+      for (int i = 1; i <= 4; i++) {
+        sheets.rows.push_back({10 * key + i, frame_at(0, 0.25 * i, 0)});
+      }
+      tables.push_back(sheets);
+      const BodyFacts facts(b.of(tables));
+      UT_CHECK(passes_full_check(b.body(0)) && near(facts.volume(Occupancy::Empty), 8, 1e-9));
+      std::map<PersistentId, PersistentId> smallest; /* by space */
+      for (const auto &[id, face] : facts.faces) {
+        smallest.emplace(face.side[0], id);
+        smallest.emplace(face.side[1], id);
+      }
+      std::set<PersistentId> different;
+      int empty = 0;
+      for (const auto &[id, space] : facts.spaces) {
+        if (space.inside == Occupancy::Empty) {
+          empty++;
+          different.insert(smallest[id]);
+        }
+      }
+      UT_CHECK(empty == 5);
+      shared += empty - int(different.size());
+    }
+    UT_CHECK(shared > 0);
   }
 }
 
@@ -662,23 +702,66 @@ void time_op(DefMaker &d, OpTimer &timer, const std::string &assembly, const cha
   timer.print(d, made, what);
 }
 
+/** Runs the whole graph three times, and prints the shortest time and what the results take. */
+void time_graph(JoinBench &b, const char *what)
+{
+  double best = 1e9;
+  for (int i = 0; i < 3; i++) {
+    b.cache.clear();
+    b.state = State();
+    const auto start = std::chrono::steady_clock::now();
+    b.run_ok();
+    best = std::min(best, std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+  }
+  printf("  %-52s %10.1f ms, %d faces\n", what, best * 1e3, int(BodyFacts::parts_in(b.body(0)).faces.size()));
+  print("  the same", measure(b));
+}
+
+/** A joined pole, and copies of it. */
+void give_copies(JoinBench &b, int count)
+{
+  b.start();
+  DefMaker d(*b.table, "d1");
+  const std::string pole = d.add("body.realize", {{"parts", add_parts(d, poles_at({{0, 0, 0}}))}});
+  const PartRows places = {"poles", cube(), placed_at(field(count, 5))};
+  const std::string items = add_instances_of(d, places, d.add("proto.make.body", {{"content", pole}}));
+  d.out("body", d.add("body.realize", {{"parts", add_assembly_of(d, {{"poles", items}})}}));
+  use_defs(b, {&d});
+}
+
+void time_groups()
+{
+  JoinBench b;
+  const shape::PartFaces pole(BodyFacts::parts_in(b.of(poles_at({{0, 0, 0}}))));
+  for (const double apart : {5.0, 0.2}) {
+    std::vector<shape::PlacedPart> parts;
+    for (const auto &p : field(5000, apart)) {
+      parts.emplace_back();
+      UT_CHECK(shape::place_part(pole, placement_matrix(frame_at(p[0], p[1], p[2]), false), false, parts.back()));
+    }
+    const auto start = std::chrono::steady_clock::now();
+    const Vector<int> groups = shape::find_groups(std::span<const shape::PlacedPart>(parts.data(), parts.size()));
+    const std::chrono::duration<double> time = std::chrono::steady_clock::now() - start;
+    const std::set<int> different(groups.begin(), groups.end());
+    printf("  groups of 5000 poles %.1f m apart: %.1f ms, %d groups\n", apart, time.count() * 1e3,
+           int(different.size()));
+  }
+}
+
 void print_times()
 {
   JoinBench b;
   OpTimer timer("body.realize", join_table());
-  {
-    b.start();
-    DefMaker d(timer.table(), "d1");
-    time_op(d, timer, add_parts(d, poles_at({{0, 0, 0}})), "one pole, joined");
-  }
+  b.start();
+  DefMaker d(timer.table(), "d1");
+  time_op(d, timer, add_parts(d, poles_at({{0, 0, 0}})), "one pole, joined");
   for (const int count : {10, 100, 1000}) {
-    b.start();
-    DefMaker d(timer.table(), "d1");
-    const std::string pole = d.add("body.realize", {{"parts", add_parts(d, poles_at({{0, 0, 0}}))}});
-    const PartRows places = {"poles", cube(), placed_at(field(count, 5))};
-    const std::string items = add_instances_of(d, places, d.add("proto.make.body", {{"content", pole}}));
-    time_op(d, timer, add_assembly_of(d, {{"poles", items}}), (std::to_string(count) + " copied").c_str());
+    give_copies(b, count);
+    time_graph(b, (std::to_string(count) + " copies, with the pole").c_str());
   }
+  b.give(poles_at(field(100, 5)));
+  time_graph(b, "100 poles, each joined from its parts");
+  time_groups();
 }
 
 /** Writes the bodies for the pictures. */
@@ -697,7 +780,7 @@ bool dump_all(const std::string &folder)
 /* In the order of all_hashes(): two poles, two angles, a fence, a box of boards. */
 const char *const kHashes[] = {
     "518a3608ca74f7eae65ed7fcc6acf576", "190061ad6fce0f6b851bbb933dbee443", "c47dabb117af8e6ec707c4a768686389",
-    "37fcd610fc9f5bdb41d3595545212f0d",
+    "02b467d7fec33a9e8f9ccf94f12e1a74",
 };
 std::vector<std::string> all_hashes()
 {
@@ -752,6 +835,7 @@ int main(int argc, char **argv)
   test_mirrored_pair();
   test_six_boards();
   test_nested_gaps();
+  test_divided();
   test_inside();
   test_unknown();
   test_fence();
