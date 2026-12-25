@@ -23,6 +23,8 @@ ut_test(dcc/test_dcc_proc_kit.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ub
 ut_test(dcc/test_dcc_proc_generated.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_documents.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_picking.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_generated_faces.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_generated_spaces.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_kept.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_random.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 # 1.9 s in RelWithDebInfo, the long run 91 s: each update is compared with a fresh document, which runs the whole
@@ -38,7 +40,8 @@ target_compile_definitions(test_dcc_proc_grids PRIVATE
 foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_grids
              test_dcc_proc_facade test_dcc_proc_placement test_dcc_proc_building test_dcc_proc_barriers
              test_dcc_proc_kit test_dcc_proc_generated test_dcc_proc_generated_documents
-             test_dcc_proc_generated_picking test_dcc_proc_generated_kept
+             test_dcc_proc_generated_picking test_dcc_proc_generated_faces
+             test_dcc_proc_generated_spaces test_dcc_proc_generated_kept
              test_dcc_proc_generated_random)
   target_compile_definitions(${name} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach()

@@ -107,14 +107,23 @@ Vector<int32_t> GeneratedPicking::faces_in(const cd::RegionQuery &query) const
   return out;
 }
 
+const shape::PlacedFaces &GeneratedPicking::faces() const
+{
+  if (!faces_) {
+    faces_ = std::make_unique<const shape::PlacedFaces>(*mesh_);
+  }
+  return *faces_;
+}
+
 int64_t GeneratedPicking::bytes() const
 {
+  const int64_t ids = faces_ ? faces_->bytes() : 0;
   if (!built_) {
-    return 0;
+    return ids;
   }
   /* InstanceIndex doesn't say what it keeps: a matrix and a number, and about two boxes of doubles in its tree. */
   constexpr int64_t kPlace = 12 * sizeof(float) + sizeof(uint32_t) + 2 * sizeof(cd::Box3d);
-  int64_t sum = int64_t(sizeof(*this)) + index_.count() * kPlace;
+  int64_t sum = ids + int64_t(sizeof(*this)) + index_.count() * kPlace;
   for (const shape::BodySearch &s : searches_) {
     sum += s.bytes();
   }
