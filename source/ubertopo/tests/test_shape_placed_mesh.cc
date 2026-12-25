@@ -10,6 +10,7 @@
 
 #include "ubertopo/proc/nodes/assembly.h"
 #include "ubertopo/shape/body_search.h"
+#include "ubertopo/shape/placed_faces.h"
 
 #include <cstring>
 
@@ -80,6 +81,31 @@ PlacedBody placed(const ObjectPtr &body, const char *id, const Frame &f, bool mi
   b.mirrored = mirrored;
   b.material = material;
   return b;
+}
+
+/* Every face is found by its ids, and what is known of the faces adds up to the bodies' surfaces. */
+void check_facts(const PlacedMesh &m, const Bodies &bodies)
+{
+  const shape::PlacedFaces faces(m);
+  std::map<std::string, double> areas;
+  int wrong = 0;
+  for (uint32_t n = 0; n < m.faces; n++) {
+    const PlacedMesh::Face f = m.face(n);
+    const shape::PlacedFaces::Found found = faces.find(f.placement_id, f.face_id);
+    const shape::FaceFacts facts = shape::face_facts(m, n);
+    const BodyFaces of_body = faces_of(static_cast<const Body &>(*m.placements[f.placement].body).k,
+                                       static_cast<const Body &>(*m.placements[f.placement].body));
+    wrong += found.count != 1 || found.number != n || faces.nth(n) != 0 || facts.name != of_body.at(f.face_id).name;
+    wrong += faces.find(f.face_id, f.placement_id).count != 0;
+    areas[std::string(facts.material)] += facts.area;
+  }
+  const SumsByMaterial sums = sums_of_bodies({bodies.data(), bodies.size()});
+  UT_CHECK(wrong == 0 && areas.size() == sums.size() && faces.bytes() > 0);
+  for (const auto &[material, sum] : sums) {
+    UT_CHECK(std::fabs(areas[material] - sum.area) < 1e-9 * sum.area);
+  }
+  const shape::FaceFacts none = shape::face_facts(m, m.faces);
+  UT_CHECK(none.area == 0 && none.name.empty() && none.material.empty() && faces.nth(m.faces) == 0);
 }
 
 /* A body of one storey, as the output 1 of its bench. */
@@ -188,6 +214,7 @@ void test_placements()
   all.append(placed(ell.body, "e", frame_at(50, 50, 0, -71), false, "brick"));
   const PlacedMesh m = mesh_of(all);
   UT_CHECK(m.placements.size() == 5 && m.faces == 4 * 8 + 6 && m.materials.size() == 3);
+  check_facts(m, all);
   const SumsByMaterial sums = sums_of_mesh(m);
   /* The front of the lowest floor is inside. So this is the volume only of what stands at the height 0. */
   UT_CHECK(std::fabs(sums.at("wood").volume - 180) < 1e-3 && std::fabs(sums.at("brick").volume - 300) < 1e-2);
