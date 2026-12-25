@@ -30,8 +30,15 @@ struct ProofDoc : Doc {
   /* @p seed and @p undoable: see Author::build(). */
   explicit ProofDoc(Recipe made, std::string (*hashes)(const proc::RunResult &) = test::proof_hashes, uint64_t seed = 0,
                     bool undoable = false)
-      : Doc(test::make_product_table()), recipe(std::move(made)), author(*this, recipe),
-        root(author.build(seed, undoable)), bridge(*this), hashes(hashes)
+      : ProofDoc(test::make_product_table(), std::move(made), hashes, seed, undoable)
+  {
+  }
+  /* @p ops is what Doc takes: a table, or a function that loads a kit. */
+  template <typename Ops>
+  ProofDoc(Ops ops, Recipe made, std::string (*hashes)(const proc::RunResult &) = test::proof_hashes, uint64_t seed = 0,
+           bool undoable = false)
+      : Doc(std::move(ops)), recipe(std::move(made)), author(*this, recipe), root(author.build(seed, undoable)),
+        bridge(*this), hashes(hashes)
   {
   }
   std::string graph_text() const

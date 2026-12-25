@@ -5,6 +5,7 @@
 
 #include "ubertopo/dcc/proc/bridge.h"
 #include "ubertopo/dcc/proc/kind.h"
+#include "ubertopo/dcc/proc/kit.h"
 
 #include "coredcc/api/context.h"
 #include "coredcc/api/library_io.h"
@@ -111,9 +112,11 @@ inline std::string lines(const proc::Vector<dcc::ProcPlace> &places)
 
 /* Declared in the order they must be destroyed in, backwards. */
 struct Doc {
-  proc::OpTable table;
-  dcc::ProcSnapshots snapshots;
+  dcc::ProcOps own; /* empty if the ops are those of the kit */
   cd::Runtime rt;
+  const dcc::ProcOps &ops;
+  const proc::OpTable &table;
+  const dcc::ProcSnapshots &snapshots;
   cd::Library lib;
   cd::LinearHistory history;
   cd::CommandExecutor executor;
@@ -122,15 +125,21 @@ struct Doc {
   Doc() : Doc(number_table()) {}
   /* @p setup registers what the table's types need. */
   explicit Doc(proc::OpTable t, dcc::ProcSnapshots kinds = {}, cd::Status (*setup)(cd::Runtime &) = nullptr)
-      : table(std::move(t)), snapshots(std::move(kinds)), lib(&rt), executor(&rt, &history),
-        ctx(&rt, &lib, cd::PointerRef())
+      : own{std::move(t), std::move(kinds)}, ops(own), table(ops.table), snapshots(ops.snapshots), lib(&rt),
+        executor(&rt, &history), ctx(&rt, &lib, cd::PointerRef())
   {
-    ctx.setExecutor(&executor);
-    lib.setAuditRelations(true);
+    prepare();
     UT_CHECK(ok(cd::registerGraphBlocks(rt)) && ok(cd::registerGraphCommands(rt)) &&
              ok(cd::registerBlockCommands(rt)));
     UT_CHECK(!setup || ok(setup(rt)));
     UT_CHECK(ok(dcc::register_proc_graphs(rt, table, snapshots)));
+  }
+  /* @p load registers everything, and returns ops that the Runtime keeps. */
+  explicit Doc(const dcc::ProcOps &(*load)(cd::Runtime &))
+      : ops(load(rt)), table(ops.table), snapshots(ops.snapshots), lib(&rt), executor(&rt, &history),
+        ctx(&rt, &lib, cd::PointerRef())
+  {
+    prepare();
   }
   ~Doc()
   {
@@ -234,6 +243,13 @@ struct Doc {
   {
     Text t = text(root);
     return t.ok ? "ok" : str(t.error.describe());
+  }
+
+private:
+  void prepare()
+  {
+    ctx.setExecutor(&executor);
+    lib.setAuditRelations(true);
   }
 };
 

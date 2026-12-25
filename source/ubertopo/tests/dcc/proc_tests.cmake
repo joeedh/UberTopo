@@ -19,12 +19,14 @@ ut_test(dcc/test_dcc_proc_grids.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_placement.cc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_shapes.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_building.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_kit.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_barriers.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 # 5.6 s in RelWithDebInfo: three graphs with joined bodies, each run several times
 set_property(TEST test_dcc_proc_barriers APPEND PROPERTY LABELS san_slow)
 target_compile_definitions(test_dcc_proc_grids PRIVATE
                            UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_dcc_proc_grids_files_$<CONFIG>")
 foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_grids
-             test_dcc_proc_facade test_dcc_proc_placement test_dcc_proc_building test_dcc_proc_barriers)
+             test_dcc_proc_facade test_dcc_proc_placement test_dcc_proc_building test_dcc_proc_barriers
+             test_dcc_proc_kit)
   target_compile_definitions(${name} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach()
