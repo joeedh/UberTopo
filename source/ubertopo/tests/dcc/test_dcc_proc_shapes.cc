@@ -11,8 +11,10 @@
 #include "../support/shape_sweeps.h"
 #include "../support/shape_wires.h"
 
+#include "ubertopo/proc/nodes/assembly.h"
 #include "ubertopo/proc/nodes/prototype.h"
 #include "ubertopo/shape/body.h"
+#include "ubertopo/shape/realize.h"
 #include "ubertopo/shape/shape.h"
 
 #include "coredcc/graph/node_type.h"
@@ -32,7 +34,8 @@ proc::OpTable host_table(bool building)
     UT_CHECK(proc::add_logic(t, why) && proc::add_select(t, why) && proc::add_column_text(t, why) &&
              proc::add_layout_grid(t, why) && ubertopo::shape::add_profile_ops(t, why) &&
              ubertopo::shape::add_shape_ops(t, why) && ubertopo::shape::add_path_ops(t, why) &&
-             ubertopo::shape::add_sweep_ops(t, why) && ubertopo::shape::add_wire_ops(t, why));
+             ubertopo::shape::add_sweep_ops(t, why) && ubertopo::shape::add_wire_ops(t, why) &&
+             proc::add_assembly_ops(t, why) && ubertopo::shape::add_realize_ops(t, why));
   }
   return t;
 }
@@ -50,7 +53,8 @@ const struct {
             {"switch.curve", 3, 1, 0},    {"section.make", 2, 1, 1},    {"section_corner.add", 5, 1, 0},
             {"switch.section", 3, 1, 0},  {"sweep", 3, 1, 0},           {"revolve", 3, 1, 0},
             {"shape.mirror", 1, 1, 1},    {"body.set_columns", 2, 1, 1},
-            {"wire.span", 5, 1, 0}};
+            {"wire.span", 5, 1, 0},       {"assembly.add", 3, 1, 0},    {"switch.assembly", 3, 1, 0},
+            {"body.realize", 1, 2, 0}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {
@@ -78,7 +82,7 @@ void test_hosts()
   }
   constexpr const char *kSockets[] = {"proc.profile",   "proc.corner",        "proc.shape", "proc.body",
                                       "proc.occupancy", "proc.roof_kind",     "proc.curve", "proc.waypoint",
-                                      "proc.section",   "proc.section_corner"};
+                                      "proc.section",   "proc.section_corner", "proc.assembly"};
   for (const char *name : kSockets) {
     UT_CHECK(!sockets.find(name));
   }
@@ -474,6 +478,71 @@ void test_wires()
   UT_CHECK(d.undo() && gives(0.5));
 }
 
+/* Two poles in one body, and by an input of the graph a cap on each, which is joined to it. */
+void test_joined()
+{
+  Doc d(host_table(true));
+  Recipe r("poles");
+  RecipeDef &def = r.def("poles");
+  def.in(1, "caps", "bool", lit(false));
+  def.out(2, "parts", "assembly");
+  def.out(3, "body", "body");
+  const auto name = [](const char *s) { return cd::PropValue::ofString(s); };
+  def.node(10, "curve.polyline", {}, {{"points", waypoints({{"p", 0, 0}, {"q", 40, 0}})}});
+  def.node(11, "curve.stations", {{"curve", at(10, "curve")}, {"spacing", lit(40.0)}});
+  const auto part = [&](int node, const ubertopo::test::SectionPoints &corners, const char *material) {
+    def.node(node, "section.make", {{"closed", lit(false)}}, {{"corners", section_corners(corners)}});
+    def.node(node + 1, "revolve",
+             {{"section", at(node, "section")}, {"segments", lit(8)}, {"material", lit(material)}});
+    def.node(node + 2, "body.finish",
+             {{"shape", at(node + 1, "shape")}, {"inside", Arg{Arg::Kind::Literal, 0, {}, cd::PropValue::ofEnum(1)}}},
+             {{"check", name("full")}});
+    def.node(node + 3, "proto.make.body", {{"content", at(node + 2, "body")}});
+    def.node(node + 4, "place.at", {{"frames", at(11, "items")}, {"prototype", at(node + 3, "prototype")}});
+  };
+  part(20, {{"a", 0, 0, "end"}, {"b", 0.15, 0, "side"}, {"c", 0.09, 9, "end"}, {"d", 0, 9, ""}}, "wood");
+  part(30, {{"a", 0, 9, "end"}, {"b", 0.2, 9, "side"}, {"c", 0.2, 9.1, "end"}, {"d", 0, 9.1, ""}}, "zinc");
+  def.node(40, "assembly.add", {{"name", lit("poles")}, {"items", at(24, "items")}});
+  def.node(41, "assembly.add", {{"before", at(40, "parts")}, {"name", lit("caps")}, {"items", at(34, "items")}});
+  def.node(42, "switch.assembly", {{"choice", from_in(1)}, {"no", at(40, "parts")}, {"yes", at(41, "parts")}});
+  def.node(43, "body.realize", {{"parts", at(42, "value")}});
+  def.result(2, at(42, "value"));
+  def.result(3, at(43, "body"));
+  Author author(d, r);
+  const Graph root = author.build();
+  d.good(root.h);
+  dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
+  proc::Cache cache;
+  const auto gives = [&](int tables, int faces, int regions, int materials) {
+    proc::State state;
+    proc::RunResult result;
+    proc::RunOptions strict;
+    strict.tier = proc::RunTier::Strict;
+    const bool translated = bridge.translate(root.h);
+    const dcc::ProcGraph &g = bridge.graph();
+    if (!translated || !proc::run(g.program, d.table, g.layout, g.values, state, cache, strict, result)) {
+      fprintf(stderr, "%s\n", (translated ? result.error.describe() : bridge.error().describe()).c_str());
+      return false;
+    }
+    const auto &parts = static_cast<const proc::AssemblyTables &>(*result.outputs[0].object());
+    const auto &body = static_cast<const ubertopo::shape::Body &>(*result.outputs[1].object());
+    const int got[] = {parts.size(), int(body.k.faces.live_count()), int(body.k.regions.live_count()),
+                       int(body.materials.size())};
+    const int wanted[] = {tables, faces, regions, materials};
+    const bool same = std::equal(std::begin(got), std::end(got), wanted);
+    if (!same) {
+      fprintf(stderr, "%d tables, %d faces, %d regions, %d materials\n", got[0], got[1], got[2], got[3]);
+    }
+    return same;
+  };
+  /* the outside is a region too */
+  UT_CHECK(gives(1, 2 * 10, 1 + 2, 1));
+  UT_CHECK(
+      d.edit(root, "caps", [&](cd::GraphEdit &e) { return e.setInterfaceDefault(1, cd::PropValue::ofBool(true)); }));
+  UT_CHECK(gives(2, 2 * 20, 1 + 4, 2));
+  UT_CHECK(d.undo() && gives(1, 2 * 10, 1 + 2, 1));
+}
+
 } // namespace
 
 int main()
@@ -484,5 +553,6 @@ int main()
   test_path();
   test_sweep();
   test_wires();
+  test_joined();
   return ut_test_end();
 }
