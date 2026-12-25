@@ -122,6 +122,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `shape.set_faces` | Op | Shape, Coll of faces → Shape | Writes columns back, such as the material. The table may have only some of the faces | Kept | G1 |
 | `shape.empty` | Op | → Shape | A shape without faces, for `switch.shape` | – | G1 |
 | `face.openings` | Op | Shape, Coll of openings, depth → Shape | Cuts holes into walls and adds panes and reveals. Checks that nothing overlaps or meets | (opening), (opening, side) | G1 |
+| `roof.pitched` | Op | Shape, kind, pitch → Shape | Gable, hip or shed roof on a rectangular plan, with an attic. Refuses other plans | (corner where the eave starts) | G1 |
 | `body.finish` | Op | Shape, occupancy inside; parameter: quick or full check → Body, number of bent faces | Builds the complex with its regions, states them empty or solid, and checks | Kept | all |
 | `proto.make.body`, `switch.shape`, `switch.body` | Op | See stage 0 | The ops of stage 0 for the types `shape` and `body` | See stage 0 | all |
 
@@ -132,7 +133,6 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `measure` | Op | Body → columns | Volume, normals, bounds. `shape.faces` has length, height and area | Kept | – | Partly: `topo/face_volume.h` | S |
 | `extrude` for open profiles | Op | Profile, levels → Body | A sheet, such as a fence | (side, level) | G2 | Tests only: `tests/support/prisms.h` | M |
 | `body.elements` | Op | Body, kind → Coll | Edges or regions as records. Faces have `shape.faces` | Kept | – | No | S |
-| `roof.pitched` | Op | Body, kind, pitch → Body | Gable, hip or shed on a rectangular plan; refuses others | (eave edge key) | G1 | Tests only: `tests/support/csg_buildings.h` | S |
 | `place.set` | Op | See stage 0 | One placement record | None | all | Yes, in stage 0 | S |
 
 - **A parapet needs no node of its own.** It is an input of `extrude`, and gives a sheet standing on the

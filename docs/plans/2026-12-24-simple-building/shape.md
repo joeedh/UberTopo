@@ -1,6 +1,6 @@
 # Plan 5: shapes and bodies
 
-Part of [the plan](../2026-12-24-simple-building.md). Both types are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)). Pitched roofs aren't built yet.
+Part of [the plan](../2026-12-24-simple-building.md). Both types are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)).
 
 ## A shape
 
@@ -20,7 +20,7 @@ A value of the type `shape` has:
 | `class` | text | `wall`, `floor`, `roof`, `parapet`, `gable`, `pane`, `reveal`, or a name that the graph gives |
 | `material` | text | A name such as `brick`. The host finds the material for it. Empty means not stated |
 | `thickness` | float | In metres. 0 means not stated |
-| `corner` | text | The key of the outline's corner where the wall starts. Empty for floors and roofs. A graph finds a wall by it |
+| `corner` | text | The key of the outline's corner where the wall starts. A pitched roof's slopes and gables have the corner of the wall below. Empty for floors and flat roofs. A graph finds a wall by it |
 | `storey` | ref | The row of the storey |
 | `number` | int | The storey's number, from the table of storeys |
 | `front`, `back` | ref | The space on each side. Null is the outside |
@@ -30,11 +30,15 @@ A value of the type `shape` has:
 
 | Column | Type | Meaning |
 |---|---|---|
-| `class` | text | `storey`, or another name such as `attic` |
+| `class` | text | `storey`, or `attic` under a pitched roof |
 | `storey` | ref | The row of the storey |
 | `number` | int | The storey's number |
 
 - **The roof and the parapet** have the `storey` and `number` of the highest storey.
+- **A pitched roof:**
+  - All its faces and the attic have the `storey` and `number` of the highest storey too. So has the attic's floor, which was the flat roof. It has the class `floor`, like the floor of the highest storey itself.
+  - A slope has the class `roof`, and the material and thickness of the former roof.
+  - An upright face has the class `gable`, and the material and thickness of the wall below. That includes the high side of a shed roof, although it is a rectangle.
 - **A pane and its reveals** have the `corner`, `storey`, `number`, `front` and `back` of their wall, and the thickness 0. A reveal has the wall's material, a pane that of the opening. Only the pane has `fills`.
 - **A graph can add columns of its own** to `faces`. `body.finish` keeps `class`, `material` and `thickness`, and drops all others.
 - **A row that an op adds** gets the empty text, 0, false or no ref in every column that the op doesn't set, because a column can't have gaps. A column of frames gets the frame that moves nothing. There is no empty prototype, so with such a column the op fails.
@@ -59,7 +63,12 @@ A value of the type `shape` has:
 | Wall | corner where it starts, storey | the draw keys of both |
 | Parapet | corner where it starts | the draw key of the corner |
 | Floor | the storey above it | that storey's draw key |
-| Roof | nothing else, since a shape has one | – , it is always the same |
+| Roof | nothing else, since `extrude` makes one. As the attic's floor it keeps its id | – , it is always the same |
+| Slope, gable | the roof's point where its lower edge starts, slope or gable | the draw key of that corner, slope or gable |
+| Attic | nothing else | – , it is always the same |
+| End of a ridge | the roof's point where the short side below it starts | – |
+| Top of a pyramid | nothing else | – |
+| Upper corner of a shed roof | the roof's point below it | – |
 | Space of a storey | the storey | the same |
 | Pane | opening | the opening's draw key |
 | Reveal | opening, which side: `bottom`, `right`, `top` or `left`, seen from the front | the opening's draw key and the side |
@@ -68,6 +77,8 @@ A value of the type `shape` has:
 
 - **Adding a storey on top** changes no id of the others. Only the roof stays the roof, at another height, and the new storey gets the floor between.
 - **Moving a corner** changes no ids. Adding a corner changes one wall per storey and adds one.
+- **Another pitch** changes no ids, and neither does another storey below the roof. Between the kinds of roof, the faces that both have keep their ids: the long slopes of a gable and a hip roof are the same faces.
+- **If the longer side becomes the shorter one,** slopes and gables change places and get other ids.
 - **Another window spacing** keeps the walls and the first bays.
 - **A wall has one id at every level of detail,** because the same `extrude` makes it, before the `switch`.
 
