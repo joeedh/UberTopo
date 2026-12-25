@@ -1,0 +1,129 @@
+#pragma once
+
+/** \file
+ * The block `ubertopo.Generated`: an object's data that shows what a procedural graph makes
+ * (docs/plans/2026-12-24-generated-output.md, sections 3 and 5; docs/design/procedural-generated-block.md for hosts).
+ *
+ * - The document holds two things: `graph`, which graph, and `output`, which of its outputs. Both are set with undo
+ *   through the datapath.
+ * - What the block shows is in memory only: a GeneratedOutput, which Generators (generators.h) makes and nobody changes
+ *   after that. A new one replaces it, so a renderer that still reads the old mesh keeps it alive and whole.
+ * - Its mesh is for renderers (RenderGeometry), its bounds are for the scene (Spatial).
+ */
+
+#include "ubertopo/dcc/proc/translate.h"
+#include "ubertopo/shape/placed_mesh.h"
+
+#include "coredcc/base/runtime.h"
+#include "coredcc/lib/bag_refs.h"
+#include "coredcc/lib/block_io.h"
+#include "coredcc/lib/library.h"
+#include "coredcc/scene/capabilities.h"
+#include "coredcc/scene/render_geometry.h"
+
+#include <memory>
+
+namespace ubertopo::dcc {
+
+/** The block's type, and the struct of its data. */
+inline constexpr const char *kGeneratedType = "ubertopo.Generated";
+
+enum class GeneratedState : uint8_t {
+  /** Generators::update() hasn't seen the block yet: it is new, loaded or a copy. */
+  NotRun,
+  /** It names no graph, or one that is deleted. */
+  NoGraph,
+  /** The graph has an error, or its output can't be drawn. The block shows nothing. */
+  Failed,
+  /** The document has changed since the last update. The block still shows the old output. */
+  Stale,
+  Ready,
+};
+/** `NotRun`, `NoGraph` and so on, which is also what the member `state` gives. */
+const char *generated_state_name(GeneratedState state);
+
+/** A graph that a run used, as it was then. */
+struct UsedGraph {
+  coredcc::BlockId id;
+  /** False: there was no graph with this id, because it was deleted, say. The other two are 0 then. */
+  bool live = false;
+  uint64_t serial = 0;
+  uint64_t content = 0;
+
+  bool operator==(const UsedGraph &) const = default;
+};
+/** What @p id is now. */
+UsedGraph used_graph(const coredcc::Library &lib, coredcc::BlockId id);
+
+/** What a block shows, and what it was made of. Frozen once a block has it. */
+struct GeneratedOutput {
+  /** NoGraph, Failed or Ready. generated_state() says whether it is Stale. */
+  GeneratedState state = GeneratedState::NoGraph;
+  /** Why it is Failed. The name of the graph is the one it had then; generated_error() gives the present one. */
+  ProcError error;
+  /** RenderGeometry's version. Another number for each other mesh, in the whole process. */
+  double version = 1;
+  /** Null if nothing is shown. Several blocks can have the same one. */
+  std::shared_ptr<const shape::PlacedMesh> mesh;
+  /** Names of the outputs of the graph that can be drawn, in their order. Also if `output` names none of them. */
+  proc::Vector<proc::string> outputs;
+
+  /** Of what is shown: the results and the version of the mesh. Null if nothing is. */
+  proc::Hash128 shown;
+  /** The texts that were run. */
+  proc::Hash128 graph_text, values_text;
+
+  /** What generated_state() compares: the two members then, and the graph with every group below it. */
+  coredcc::BlockId graph;
+  proc::string output;
+  proc::Vector<UsedGraph> used;
+  /** Library::epoch() then. */
+  uint64_t epoch = 0;
+};
+
+/** The block's data. */
+struct Generated {
+  /** Has `graph`. */
+  coredcc::BagRefs refs;
+  /** Which output is shown. Empty: all that can be drawn. */
+  proc::string output;
+  /** What a file of a later version had more. It is saved again. */
+  proc::Vector<coredcc::BlockEntry> unread;
+
+  /** In memory only. Null before the first update. */
+  std::shared_ptr<const GeneratedOutput> shown;
+
+  coredcc::BlockId graph() const;
+
+  /* coredcc's capabilities (Spatial, Invalidation, RenderGeometry) */
+  coredcc::Box3d localBounds() const;
+  /** None yet, and no `pick`: a host picks the bounds. */
+  uint32_t domains() const
+  {
+    return 0;
+  }
+  void closestElements(const coredcc::NearQuery &, coredcc::NearSink &) const {}
+  void invalidate(uint32_t) {}
+  double version() const
+  {
+    return shown ? shown->version : 1;
+  }
+  coredcc::Status fill(coredcc::GeometrySink &sink) const;
+  void materialNames(coredcc::MaterialNames &out) const;
+  static coredcc::lbt::Struct<Generated> *defineBindings();
+};
+
+/** Null unless @p h is a live block of the type. */
+const Generated *generated_of(const coredcc::Library &lib, coredcc::BlockHandle h);
+
+/** Worked out from the document as it is now, so it is never Ready for an old output. It looks at `graph`, `output`,
+ * and the version of each graph that the last update used. */
+GeneratedState generated_state(const coredcc::Library &lib, const Generated &block);
+
+/** Why the block shows nothing, with the present name of the graph. Without a code if there is no error. */
+ProcError generated_error(const coredcc::Library &lib, const Generated &block);
+
+/** Registers the block type, its capabilities and its members. The kit `ubertopo.procedural` calls it. */
+coredcc::Status register_generated(coredcc::Runtime &rt);
+
+} // namespace ubertopo::dcc

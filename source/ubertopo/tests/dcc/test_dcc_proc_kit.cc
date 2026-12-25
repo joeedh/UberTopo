@@ -2,6 +2,7 @@
  * registrations outside kits. The ops themselves are in the table's test, test_shape_all_ops.cc. */
 
 #include "proc_building_proof.h"
+#include "proc_kits.h"
 #include "proc_proof_doc.h"
 
 #include "ubertopo/dcc/complex_api.h"
@@ -14,18 +15,6 @@
 #include <memory>
 
 namespace {
-
-const dcc::ProcOps &load_kits(cd::Runtime &rt)
-{
-  rt.kits().setStrict();
-  const bool good = ok(rt.kits().add(dcc::ubertopo_kit()).status()) &&
-                    ok(rt.kits().add(dcc::ubertopo_procedural_kit()).status()) && dcc::kit_ops(rt);
-  if (!good) {
-    UT_CHECK(false);
-    exit(1);
-  }
-  return *dcc::kit_ops(rt);
-}
 
 bool has_nothing(cd::Runtime &rt)
 {

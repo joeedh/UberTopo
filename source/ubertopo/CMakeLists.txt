@@ -154,7 +154,9 @@ if (UBERTOPO_COREDCC)
 
   # dcc/proc/: a coredcc graph as the IR of proc/ (plan 2026-12-23-bridge-spike), and the kit
   # ubertopo.procedural (kit.h). A host without generators links neither this nor shape/.
-  add_library(ubertopo_dcc_proc STATIC dcc/proc/kind.cc dcc/proc/read_definition.cc dcc/proc/bridge.cc dcc/proc/kit.cc)
+  add_library(ubertopo_dcc_proc STATIC
+    dcc/proc/kind.cc dcc/proc/read_definition.cc dcc/proc/bridge.cc dcc/proc/generated_block.cc
+    dcc/proc/generated_commands.cc dcc/proc/generators.cc dcc/proc/kit.cc)
   target_link_libraries(ubertopo_dcc_proc PUBLIC ubertopo_proc ubertopo_shape ubertopo_dcc coredcc_graph)
 endif()
 

@@ -99,10 +99,18 @@ struct ProcError : ProcPlace {
     Key,
     /** Only with ProcBridge::check_stamps(): a block's content is another one, and its stamp is the same. */
     Stamp,
+    /** The graph was translated, but its run failed (run_error()). `ir` says why. */
+    Run,
+    /** The run succeeded, but its result can't be shown (generators.h). */
+    Output,
   };
   Code code = Code::None;
   proc::ErrorCode ir = proc::ErrorCode::None;
 };
+
+/** Where in the document proc::run() failed for a graph that a translation gave: the block and the node, also if they
+ * are inside a group. An error that isn't about one definition, such as a limit of the run, names the root. */
+ProcError run_error(const coredcc::Library &lib, const ProcGraph &graph, const proc::Error &error);
 
 /** @p table and @p snapshots must be those that the node types were registered from. @p out is only
  * complete when it returns true. @p warnings, when given, gets ProcBridge::warnings(). */

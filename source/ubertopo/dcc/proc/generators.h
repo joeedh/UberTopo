@@ -1,0 +1,108 @@
+#pragma once
+
+/** \file
+ * Generators: runs the graphs of a document's `ubertopo.Generated` blocks (generated_block.h) and gives each block what
+ * it shows (docs/plans/2026-12-24-generated-output.md, section 4).
+ *
+ * coredcc has no place where a graph could run: a renderer asks a block for its version and its mesh, and may change
+ * nothing then. So the host keeps one Generators for each document, and calls update() before it evaluates the scene
+ * or draws it. An update after which nothing changed costs a few lookups for each block.
+ *
+ * What a block needs to say whether it is up to date is in the block (GeneratedOutput). So a second Generators for the
+ * same document runs nothing that the first one has done, and two documents in one process can't mix.
+ */
+
+#include "ubertopo/dcc/proc/bridge.h"
+#include "ubertopo/dcc/proc/generated_block.h"
+#include "ubertopo/dcc/proc/kit.h"
+#include "ubertopo/proc/run.h"
+
+#include "coredcc/api/context.h"
+
+#include "litestl/util/map.h"
+
+#include <memory>
+
+namespace ubertopo::dcc {
+
+/** What an update did for a block whose graph it ran, or that has no graph that can be run. */
+struct GeneratedRun {
+  coredcc::BlockId block;
+  proc::string name;
+  /** NoGraph, Failed or Ready. */
+  GeneratedState state = GeneratedState::Ready;
+  /** If it is Failed. */
+  ProcError error;
+  /** It shows something else now, and has a new version. */
+  bool changed = false;
+  /** Wires in what it shows. They aren't drawn. */
+  uint64_t wires = 0;
+  /** Calls of an op, and results that the cache had instead. Both 0 if the graph couldn't be run. */
+  int64_t op_runs = 0, cache_hits = 0;
+  /** In milliseconds. */
+  double translate_ms = 0, run_ms = 0, mesh_ms = 0;
+};
+
+/** What a Generators has done since it was made. */
+struct GeneratorCounts {
+  /** Blocks for which the first comparison found a change. */
+  int64_t translations = 0;
+  int64_t runs = 0;
+  /** Meshes that were made. One that another block shows is found instead. */
+  int64_t meshes = 0;
+  /** New versions of blocks. */
+  int64_t versions = 0;
+};
+
+class Generators {
+public:
+  /** For the document @p lib. The host destroys it before the document. */
+  explicit Generators(coredcc::Library &lib);
+  Generators(const Generators &) = delete;
+  Generators &operator=(const Generators &) = delete;
+
+  /** Brings every live block of the document up to date, and lists those that it had to run. A block that has no
+   * graph or an error is listed once, and again when that changes. Its member `error` always says why.
+   *
+   * - It writes nothing that is saved or undone. The scene is told of a block's new mesh (invalidateData).
+   * - Busy while coredcc evaluates a graph or a scene, or while the document is loaded, saved or swept. coredcc doesn't
+   *   know when a host draws, so the host must not call it from a function that a render calls.
+   * - FailedPrecondition for a Context of another document, or without the kit `ubertopo.procedural`. */
+  coredcc::Result<proc::Vector<GeneratedRun>> update(coredcc::Context &ctx);
+
+  const GeneratorCounts &counts() const
+  {
+    return counts_;
+  }
+  /** Results of ops, for all graphs of the document. Its limit can be set. */
+  proc::Cache &cache()
+  {
+    return cache_;
+  }
+  /** How many graphs have a bridge. */
+  size_t bridges() const
+  {
+    return bridges_.size();
+  }
+
+private:
+  coredcc::Status update_block(coredcc::Context &ctx, const ProcOps &ops, coredcc::BlockHandle h, Generated &block,
+                               proc::Vector<GeneratedRun> &out);
+  void make(const ProcOps &ops, const Generated &block, GeneratedOutput &next, GeneratedRun &run, bool &same);
+  bool show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
+            GeneratedRun &run);
+  ProcBridge &bridge_of(const ProcOps &ops, coredcc::BlockId root);
+  void forget_unused();
+
+  coredcc::Library &lib_;
+  proc::Cache cache_;
+  /** By the id of the root graph. */
+  litestl::util::Map<coredcc::BlockId, std::shared_ptr<ProcBridge>> bridges_;
+  /** By GeneratedOutput::shown. A mesh lives as long as a block shows it. */
+  litestl::util::Map<proc::Hash128, std::weak_ptr<const shape::PlacedMesh>> meshes_;
+  GeneratorCounts counts_;
+  /** Library::epoch() at the last forget_unused(). */
+  uint64_t cleaned_at_ = 0;
+};
+
+} // namespace ubertopo::dcc
