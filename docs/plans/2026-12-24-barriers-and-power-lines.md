@@ -24,7 +24,7 @@ A graph turns a path and a few numbers into a fence, a noise wall or a power lin
 | Sweeps with minimal twist (pipes, handrails) and steep paths | The first plan that needs them |
 | `array.linear`, `array.radial` | Plan 9. G2 doesn't use them, and they are groups of existing ops |
 | Assemblies that are copied as one part | Plan 9 (PD-018) |
-| An op that takes a path from a document's object. A path can be an input of a run, like other values | The plan that shows generated output in the editor |
+| An op that takes a path from a document's object. A path can't be an input of a run, as is true of outlines. Its list of points is a value, so it can change without a change of the graph | The plan that shows generated output in the editor |
 | Lattice towers, switched-off or broken wires, wind | Later |
 | Drawing the result in a document | forgedcc and coredcc. This plan makes pictures through a script |
 
