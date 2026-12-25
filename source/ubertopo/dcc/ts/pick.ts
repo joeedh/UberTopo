@@ -9,9 +9,12 @@
 import {StaleView} from './source.ts'
 import type {Topology} from './topology.ts'
 
-/** coredcc `scene/element_domain.h`. */
+/* coredcc `scene/element_domain.h` */
+/** The `domain` of a pick that names a vertex. */
 export const DOMAIN_POINT = 0
+/** The `domain` of a pick that names an edge. */
 export const DOMAIN_EDGE = 1
+/** The `domain` of a pick that names a face. */
 export const DOMAIN_FACE = 2
 
 /** What `keyOfPick` reads of a pick: `cdcc.pick`'s result has both. */
