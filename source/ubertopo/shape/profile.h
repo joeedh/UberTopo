@@ -4,7 +4,7 @@
  * ops.md, "Outlines"). Coordinates are doubles in metres and are not on the grid. */
 
 #include "ubertopo/proc/nodes/collection.h"
-#include "ubertopo/shape/outline.h"
+#include "ubertopo/shape/corner_checks.h"
 
 namespace ubertopo::shape {
 
@@ -14,9 +14,6 @@ inline constexpr const char *kCornerType = "corner";
 
 /** Corners of one profile. Checking an outline takes time that grows with the square of their number. */
 inline constexpr int kMaxCorners = 4096;
-/** The size of a coordinate, in metres. At this distance a double still has a thousandth of a step. */
-inline constexpr double kMaxCoordinate = 0x1p26;
-
 /** A corner that a profile is made from. */
 struct Corner {
   proc::string key;

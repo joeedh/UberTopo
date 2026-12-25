@@ -123,6 +123,10 @@ inline constexpr AgreedColumn kSpaceColumns[] = {
 inline constexpr int kFaceColumnCount = int(std::size(kFaceColumns));
 inline constexpr int kSpaceColumnCount = int(std::size(kSpaceColumns));
 
+/** Not an agreed column, but one with a meaning: a string, the key of the corner of a section whose side made the face.
+ * sweep and revolve add it. */
+inline constexpr const char *kSideColumn = "side";
+
 /** The value. Points, faces and spaces have an order, which is part of it. */
 class Shape : public proc::Object {
 public:
@@ -197,12 +201,16 @@ private:
   const proc::Cells *face_cells_[kFaceColumnCount], *space_cells_[kSpaceColumnCount];
 };
 
-/** What every op that makes a shape has to keep: both tables have their agreed columns; every point is used and none
- * is where another one is; a face has a loop, and a loop three points; the sides of a face name spaces of the shape or
+/** A copy with one more column of its faces, or with other values in one that it has. It isn't for agreed columns. */
+Shape with_column(const Shape &s, std::string_view name, proc::CellsPtr cells);
+
+/** What every op that makes a shape has to keep: both tables have their agreed columns; every point is used and none is
+ * where another one is; a face has a loop, and a loop three points; the sides of a face name spaces of the shape or
  * none. Whether faces are flat, meet or enclose anything is for body.finish to find. */
 bool check_shape(const Shape &s, proc::string &why);
 
-/** For a message: `the face "wall" at the corner "a" of storey 2 (row 7)`. */
+/** For a message: `the face "wall" at the corner "a" of storey 2 (row 7)`, or
+ * `the face "pole" of the side "foot" (row 3)`. */
 void append_face(proc::string &out, const Shape &s, int face);
 /** The same for a space, `the space of storey 2` or `the space "attic" of storey 2`. */
 void append_space(proc::string &out, const Shape &s, int space);

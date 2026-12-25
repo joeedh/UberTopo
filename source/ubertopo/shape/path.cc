@@ -3,7 +3,7 @@
 #include "ubertopo/shape/path.h"
 
 #include "ubertopo/proc/bytes.h"
-#include "ubertopo/shape/profile.h"
+#include "ubertopo/shape/corner_checks.h"
 #include "ubertopo/shape/units.h"
 
 #include "litestl/util/set.h"

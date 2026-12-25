@@ -24,7 +24,7 @@ static Vector<Side> sides_of(const Outline &outline)
 {
   Vector<Side> sides;
   for (int ring = 0; ring < outline.rings(); ring++) {
-    for (int i = outline.starts[ring]; i < outline.starts[ring + 1]; i++) {
+    for (int i = outline.starts[ring]; i < outline.starts[ring + 1] - (outline.closed ? 0 : 1); i++) {
       Side s;
       s.from = i;
       s.to = i + 1 < outline.starts[ring + 1] ? i + 1 : outline.starts[ring];
@@ -55,7 +55,7 @@ static double distance(const OutlinePoint &p, const OutlinePoint &a, const Outli
   return std::sqrt(dx * dx + dy * dy);
 }
 
-/* Two sides of one ring that follow each other share a corner, so for them only an overlap is a fault. */
+/* Two sides that follow each other share a corner, so for them only an overlap is a fault. */
 static bool cross(const Outline &outline, const Side &a, const Side &b)
 {
   for (int c = 0; c < 2; c++) {
@@ -81,7 +81,7 @@ static bool is_inside(const Outline &outline, int ring, int other)
 OutlineFault check_outline(const Outline &outline, double least)
 {
   for (int ring = 0; ring < outline.rings(); ring++) {
-    if (outline.ring_size(ring) < 3) {
+    if (outline.ring_size(ring) < (outline.closed ? 3 : 2)) {
       return {OutlineFault::FewCorners, ring};
     }
   }

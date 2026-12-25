@@ -114,6 +114,12 @@ void append_face(string &out, const Shape &s, int face)
     append_excerpt(out, s.corner(face));
     append(out, " ");
   }
+  const Cells *side = s.faces().find(kSideColumn);
+  if (side && side->type() == CellType::String && side->text(face).size() > 0) {
+    append(out, "of the side ");
+    append_excerpt(out, side->text(face));
+    append(out, " ");
+  }
   out = make_string(view(out).substr(0, out.size() - 1));
   append_storey(out, (*s.face_cells(FaceColumn::Storey)->refs())[face], s.number(face));
   append(out, " (row ");
@@ -131,6 +137,13 @@ void append_space(string &out, const Shape &s, int space)
   }
   append_storey(out, (*s.space_cells(SpaceColumn::Storey)->refs())[space],
                 s.space_cells(SpaceColumn::Number)->whole(space));
+}
+
+Shape with_column(const Shape &s, std::string_view name, CellsPtr cells)
+{
+  Collection faces = s.faces();
+  faces.set(name, std::move(cells));
+  return Shape(s.point_ids(), s.places(), s.loops(), std::move(faces), s.spaces());
 }
 
 /* ---- The checks ---- */

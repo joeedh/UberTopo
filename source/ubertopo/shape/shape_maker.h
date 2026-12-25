@@ -34,6 +34,14 @@ struct SpaceValues {
 /** The loops of one face, the outer one first, as numbers of points. */
 using FaceLoops = Vector<Vector<int>>;
 
+/** The loops of a face without holes. */
+inline FaceLoops one_loop(Vector<int> points)
+{
+  FaceLoops out;
+  out.append(std::move(points));
+  return out;
+}
+
 /** A cell of a column that is put together, or null for the empty value. */
 struct CellSource {
   const proc::Cells *cells = nullptr;
