@@ -345,6 +345,7 @@ def d1 script
 **The test:**
 - `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`, and since plan 6 also `power-line-1`, `barriers-1` and `joined-pole-1`. They are copies of the texts in the folder above, which may still change with their documents.
 - `test_proc_kept_texts` reads them, runs them, and compares the results with hashes in the test. It also has the hash of each file.
+- `kept/documents/` has saved documents, which `test_dcc_proc_generated_kept` loads ([procedural-generated-block.md](procedural-generated-block.md#old-documents)).
 - `test_shape_all_ops` compares every op's version, inputs, outputs and parameters with `all_ops.txt` in the folder above.
 - **Never change or make these files again.** No program writes to that folder. If the test fails, the code is wrong and not the files.
 - **To add one,** copy a text there under a new name, add its name to the test's table, and take the other values of the row from `test_proc_kept_texts --describe`. Do this when an op that isn't in any of the files is finished.

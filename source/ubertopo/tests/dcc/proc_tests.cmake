@@ -25,7 +25,8 @@ ut_test(dcc/test_dcc_proc_generated_documents.cc ubertopo_dcc_proc ubertopo_shap
 ut_test(dcc/test_dcc_proc_generated_picking.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_kept.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_random.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
-# each update is compared with a fresh document, which runs the whole building
+# 1.9 s in RelWithDebInfo, the long run 91 s: each update is compared with a fresh document, which runs the whole
+# building
 set_property(TEST test_dcc_proc_generated_random APPEND PROPERTY LABELS san_slow)
 add_test(NAME test_dcc_proc_generated_random_long COMMAND test_dcc_proc_generated_random --long)
 set_property(TEST test_dcc_proc_generated_random_long APPEND PROPERTY LABELS long)

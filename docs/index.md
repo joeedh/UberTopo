@@ -59,7 +59,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-barriers.md](design/procedural-barriers.md) — How to make a fence, a noise wall and a power line with a graph: the order of the nodes, when to join parts and when to place them, what a group should give, and what can go wrong when users change the inputs
 
-- [procedural-generated-block.md](design/procedural-generated-block.md) — Guide for hosts that show what a graph makes: which kits to load, `Generators`, when to call `update`, the states and members of the block, its commands
+- [procedural-generated-block.md](design/procedural-generated-block.md) — Guide for hosts that show what a graph makes: which kits to load, `Generators`, when to call `update`, the states and members of the block, picking and the two ways to number faces, its commands, old documents
 
 - [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted): the minimum set of five generators, risks, questions for the owner. Its other sections, in `design/procedural-generators/`:
   - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stages 0 to 2 are built, the rest are proposals), and each generator's path through them
@@ -114,7 +114,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-4-joining.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-4-joining.md) — The type `assembly`, `body.realize`: which parts are joined and which copied, ids, regions, how validity is checked, random tests, times
   - [stage-5-proof.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-5-proof.md) — The three proof graphs, P1 to P9, where each test is, what replaced the guessed G2, what we might regret about the ops, times
 - [2026-12-24-generated-output.md](plans/2026-12-24-generated-output.md) — A block that shows a graph's output in a document, for the strategy's milestone K1 (draft 2, **approved**, being built): what is saved, who runs the graph, what a renderer sees, stages, questions for the owner. With the [pressure test](plans/2026-12-24-generated-output/pressure-test.md)
-- [2026-12-24-generated-output-outcome.md](plans/2026-12-24-generated-output-outcome.md) — Its outcome so far. Stage 1: the kit `ubertopo.procedural` and one table with all ops. Stage 2, first part: the block `ubertopo.Generated`, `Generators`, the mesh
+- [2026-12-24-generated-output-outcome.md](plans/2026-12-24-generated-output-outcome.md) — Its outcome so far. Stage 1: the kit `ubertopo.procedural` and one table with all ops. Stage 2: the block `ubertopo.Generated`, `Generators`, the mesh, picking of faces, kept documents, random edits, times
 - [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines
   - [stage-2-bodies.md](plans/2026-12-24-simple-building-outcome/stage-2-bodies.md) — The types `shape` and `body`, `extrude`, `body.finish`

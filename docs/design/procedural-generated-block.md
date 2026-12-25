@@ -90,10 +90,40 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 
 - **One mesh** through coredcc's `RenderGeometry`, in metres, with a normal, a face number and a material number for each triangle. All placed parts are in it.
 - There are no UVs yet.
-- **Single faces that enclose nothing are drawn from their front only.**
+- **Single faces that enclose nothing are drawn from their front only.** A click hits them from both sides.
 - Several blocks can share one mesh. It never changes: `update` gives the block another one.
 - **Threads:** the last reference to a `PlacedMesh` has to go on the document's thread.
-- **Picking:** a click finds the object by its bounds. It doesn't find a face yet.
+
+## Picking
+
+- **Faces can be picked,** with coredcc's `pickScene` and `pickRegion`. Edges, vertices and wires can't. A search for the closest element finds nothing.
+- **There are two ways to number a face. Don't mix them up:**
+
+  | Where | What it gives |
+  |---|---|
+  | The picture (the mesh's face numbers), and `pickRegion` | One number that counts through all faces of the block |
+  | A hit of `pickScene` | `instance`, the place of the placed part, and `element`, the face's row in that part's body. Two poles have the same `element` for the same face |
+
+- **To turn one into the other:**
+
+  ```cpp
+  #include "ubertopo/dcc/proc/generated_block.h"
+
+  const ubertopo::dcc::Generated *g = ubertopo::dcc::generated_of(library, block);
+  const ubertopo::shape::PlacedMesh &mesh = *g->shown->mesh; // null if the block shows nothing
+  uint32_t number = ubertopo::dcc::picture_face(mesh, hit);  // PlacedMesh::kNoFace if the hit has no face
+  ubertopo::dcc::PickedFace face = ubertopo::dcc::picked_face(mesh, number); // instance and element
+  ```
+
+- **All these numbers belong to one mesh.** After `update` shows something new, the same number can be another face. Compare the block's `version`. `PlacedMesh::face(number)` gives the persistent ids of the placement and the face.
+- **A click answers for the last `update`,** so call `update` before it.
+- **The first pick on a new mesh takes longer:** 1.3 ms for a building with 3 storeys, 5 ms with 30. Later ones take about 0.005 ms.
+- **Threads:** pick on the document's thread only.
+
+## Old documents
+
+- **Later versions load documents with these blocks and show the same** ([PD-017](../procedural-decisions.md#pd-013-to-pd-017-the-evaluator-cores-five-questions-2026-12-23)). What "the same" means, and what isn't promised, is in [procedural-ir-text.md](procedural-ir-text.md#old-texts).
+- Two saved documents are kept in `source/ubertopo/tests/data/proc/kept/documents/`. `test_dcc_proc_generated_kept` loads them. They are never written again. `NOTE.txt` there says how to add another.
 
 ## Commands
 

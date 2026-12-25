@@ -1,6 +1,6 @@
 # Generated output in a document (milestone K1): outcome
 
-- **Status:** stage 1 of 5 and the first part of stage 2 are built, on the branch `procedural/generated-output`. They aren't merged.
+- **Status:** stages 1 and 2 of 5 are built, on the branch `procedural/generated-output`. They aren't merged.
 - The plan is [2026-12-24-generated-output.md](2026-12-24-generated-output.md).
 
 ## Stage 1: the new coredcc, one table with all ops, the kit (2026-12-25)
@@ -67,7 +67,7 @@ The guide for hosts is [procedural-generated-block.md](../design/procedural-gene
 
 ### What differs from the plan
 
-- **Picking isn't built.** coredcc allows a block to leave `pick` out, so there is nothing that refuses: a click finds the object by its bounds, without a face. Part two adds the faces.
+- **Picking isn't built.** coredcc allows a block to leave `pick` out, so there is nothing that refuses: a click finds the object by its bounds, without a face. Part two added the faces ([below](#stage-2-second-part-picking-kept-documents-random-edits-2026-12-25)).
 - **`update` is refused during an evaluation, but not during a render.** coredcc knows when it evaluates a graph or a scene (`Runtime::busyIfEvaluating`), and when a document is being loaded, saved or swept. It doesn't know when a host draws. forgedcc has to see to that itself.
 - **After an error of a run, equal texts don't end the update.** The graph runs again, because the same error can be in another group now. The cache has all results up to the op that failed.
 - **The same error isn't listed twice.** A block is in the list again when its error changes. A host that warns about every empty block reads the members `state` and `error`.
@@ -120,21 +120,97 @@ The guide for hosts is [procedural-generated-block.md](../design/procedural-gene
 
 - UberTopo by itself with coredcc `172d291`: the local build uses forgedcc's checkout. Whether the tag can be cloned is checked by UberTopo's CI.
 - Other compilers and the sanitizers. CI does that.
-- A mesh over the limit in a document. The limit is tested in `test_shape_placed_mesh` only.
-- An error of a run inside a script node.
-- Members that a later version of the file format adds. The code keeps them and saves them again.
-- The refusal while a document is loaded, saved or swept.
-- From section 9 of the plan: the kept document, the random edits and picking. They belong to part two.
+- What else was missing here is tested since part two, except the refusal while a document is swept.
 
-### For part two
+## Stage 2, second part: picking, kept documents, random edits (2026-12-25)
 
-- **Picking:** add `pick` and `domains` to `Generated`. The mesh keeps the placed bodies, their ids and the first face number of each. It doesn't keep their matrices, which `InstanceIndex` needs, so `PlacedMesh::Placement` has to get one.
-- **The kept document** with G1, and the random edits. `tests/dcc/proc_generated_rig.h` has the helpers for both.
+### What is built
 
-### For forgedcc (stage 3)
+- **Faces can be picked.** `Generated` has `pick`, `elementsInRegion` and the domain Face (`source/ubertopo/dcc/proc/generated_picking.h`).
+  - `GeneratedPicking` owns a mesh and what finds its faces: coredcc's `InstanceIndex` over the placements, and one `shape::BodySearch` for each different body.
+  - `BodySearch` (`source/ubertopo/shape/body_search.h`) is a tree over the triangles of one body, in the body's own whole steps. It includes nothing of coredcc.
+  - `PlacedMesh::Placement` has its matrix now.
+- **Two functions between the two ways to name a face:** `picture_face(mesh, hit)` gives the number in the picture, and `picked_face(mesh, number)` gives the placement and the face's row in its body. In `shape/`, `PlacedMesh::face()` and `number()` do the same without coredcc.
+- **Two kept documents** in `source/ubertopo/tests/data/proc/kept/documents/`, with a text of what each has to show, and a note that they are never written again ([PD-017](../procedural-decisions.md#pd-013-to-pd-017-the-evaluator-cores-five-questions-2026-12-23)).
+  - `building-1` has G1 with 3 storeys, and a copy with its own graph, 9 storeys, another material and an output by its name.
+  - `power-line-1` has two blocks with one graph, one of which shows only the poles.
+
+### Decisions, with reasons
+
+- **The search structures are made at the first pick,** not with the mesh. Dragging a slider makes a new mesh in each step, and nobody picks in most of them. With 30 storeys the first pick costs about 5 ms once.
+  - A pick may change nothing in the document, and it doesn't: the structures are in memory only, and no answer depends on whether they were there.
+  - So picking is allowed on the document's thread only, as coredcc does it.
+- **Blocks that show one mesh share its search structures.** An undo finds both again while the undo history holds the old mesh.
+- **Faces are hit from both sides,** as those of the complex are. A hit says whether it came from behind (`backFacing`).
+- **A region gives the numbers in the picture,** and a hit gives placement and face. coredcc's list of a region has one number for each element and no place for a placement. The guide says so.
+- **The closest element isn't answered,** for the same reason.
+
+### What differs from the plan
+
+- The plan didn't mention regions. coredcc's interface asks for them and the complex answers them, so the block does too.
+- Nothing can be picked in a block with more than 4,194,304 placements, which is the limit of `InstanceIndex`. Such a mesh would usually be over its own limit before.
+
+### What is tested
+
+| Test | What it checks |
+|---|---|
+| `test_dcc_proc_generated_picking` | Picks and rectangles against a test of every triangle that is drawn, with fixed seeds: placement, face and distance. G1; G1 with 5 storeys after an update, and before that update; an object that is stretched and mirrored; three placements, one mirrored and one turned; faces with holes; a power line with 45 placed parts; the sheets of a fence, also from behind; an empty block; several blocks with one mesh, and several objects with one block. 3,270 rays hit something, and all agree |
+| `test_shape_placed_mesh` | `BodySearch` has the triangles that the mesh draws, and `number()` is the way back from `face()` |
+| `test_dcc_proc_generated_kept` | Both kept files load and show what their texts say: triangles, faces, placements, wires, areas by material, and a hash of all faces with their ids and corners in whole steps. Saved again, they show the same, and the bytes have a known hash. The documents made by today's code show the same as the kept ones |
+| `test_dcc_proc_generated_random` | After random edits, each block equals the one in a fresh document that loaded the same content: state, error, texts, mesh, and a pick. The edits are values, links, outputs, other graphs and groups, deleting, copying, renaming, undo, redo, saving and loading |
+| `test_dcc_proc_generated` | New: a mesh over the limit (2,000 storeys), with the numbers in the error; an error inside a script node, with the right graph and node |
+| `test_dcc_proc_generated_documents` | New: members of a later version of the file are saved again; `update` is refused while a document is saved or loaded; a group that two graphs share rebuilds both |
+
+- **Random edits:** the normal run has 2 documents and takes 1.9 s. The long run has 100 and took 91 s: 4,934 edits, 3,907 updates, 7,198 blocks compared, 3,495 of them `Ready`. No difference was found. It is the test `test_dcc_proc_generated_random_long`, with the label `long`.
+- **Run on Windows with clang, RelWithDebInfo:** the 23 programs `test_dcc_proc*`, `test_shape_placed_mesh` and `check_coredcc_includes`. All 25 passed.
+- **No fault of the first part was found.**
+
+### Measured
+
+RelWithDebInfo, one run of `test_dcc_proc_generated --times`. A picture here is `update` and the copy into coredcc's buffers, without drawing.
+
+| What | 3 storeys | 30 storeys |
+|---|---|---|
+| Triangles | 688 | 7,168 |
+| First picture | 10.8 ms | 74.5 ms |
+| After the door was moved | 6.6 ms | 47.9 ms |
+| After another storey height | 7.7 ms | 58.0 ms |
+| After another material | 5.7 ms | 43.9 ms |
+| Of that, making the mesh | 1.1 to 1.2 ms | 3.4 to 4.6 ms |
+| First pick, which makes the search structures | 1.3 ms | 4.7 ms |
+| Another pick, on average | 0.005 ms | 0.003 ms |
+| A rectangle | 0.05 ms | 0.3 ms |
+| Memory of the mesh | 0.24 MB | 1.76 MB |
+| Memory of the search structures | 0.03 MB | 0.33 MB |
+| `update` with nothing changed | 0.0002 ms | 0.0002 ms |
+
+- The stop rule allows 0.1 ms for the last row.
+- With 30 storeys, running the graph takes about nine tenths of the time after a change. Another run on the same day was up to a sixth slower.
+
+### What isn't tested
+
+- **UberTopo by itself with coredcc `172d291`.** The local build uses forgedcc's checkout. Whether UberTopo alone clones the new tag is checked by its CI.
+- **Other compilers, systems and the sanitizers.** CI does that. The kept files have to give the same hashes there. If one doesn't, a format isn't exact, and the test says so.
+- The refusal of `update` while a document is swept.
+- The limit of 4,194,304 placements when picking.
+- **In the random edits,** blocks that no object uses aren't compared, because coredcc doesn't save them.
+
+### Good to know
+
+- **Two saves of the same new document differ** in their bytes, because ids are random. A file that is loaded and saved again without a change has the same bytes, with one exception: a `graph` that was set to none is written as an empty member the first time, and isn't written after that. Both mean the same.
+
+### For stage 4
+
+- **A reference needs the persistent ids.** `PlacedMesh::face(number)` gives those of the placement and the face. From a hit, call `picture_face()` first.
+- **Nothing says yet that a hit is from an older version of the block.** The functions take the mesh, so a caller has to keep the mesh or compare `version`. Stage 4's functions have to give nothing if the block has a newer one.
+- **When `RenderInstances` comes (stage 5),** the number in the picture and the list of a region have to be looked at again.
+
+## For forgedcc (stage 3)
 
 - **Load the kits in this order:** `ubertopo`, then `ubertopo.procedural`. Link `ubertopo_dcc_proc`.
 - **Keep one `Generators` for each document,** and destroy it before the document.
 - **Call `update` before the scene is evaluated or read, never from a function that a render calls.** UberTopo can't detect that.
 - **Warn from the members `state` and `error`,** not from the list that `update` returns.
 - **The last reference to a mesh has to go on the document's thread.** The bodies in it are counted without atomics. A renderer that copies the triangles in `fill` has no reference.
+- **The number in a picture isn't a hit's `element`.** Use `dcc::picture_face()` before a hit is compared with a picture, such as in `pickKey`.
+- **Pick only on the document's thread.** The first pick makes the search structures.
