@@ -3,6 +3,12 @@
 
 #include "proc_generated_rig.h"
 
+#include "coredcc/base/iface/owned.h"
+#include "coredcc/base/iface/registry.h"
+#include "coredcc/lib/registry.h"
+
+#include "litestl/util/alloc.h"
+
 namespace {
 
 int graphs(const World &w)
@@ -15,8 +21,8 @@ void test_new()
   World w;
   dcc::Generators gens(w.lib);
   const int steps = int(w.history.size()), made = graphs(w);
-  auto out = w.run(dcc::kNewGeneratedCommand, {{"name", cd::PropValue::ofString("Barn")},
-                                               {"location", cd::PropValue::ofVec3(1, 2, 3)}});
+  auto out = w.run(dcc::kNewGeneratedCommand,
+                   {{"name", cd::PropValue::ofString("Barn")}, {"location", cd::PropValue::ofVec3(1, 2, 3)}});
   const World::Shown s = w.outputs(out);
   UT_CHECK(int(w.history.size()) == steps + 1 && graphs(w) == made + 1 && w.objects() == 1);
   UT_CHECK(str(w.lib.get(s.object)->name()) == "Barn" && str(w.lib.get(s.block)->name()) == "Barn");
@@ -55,11 +61,26 @@ void test_copy()
   /* each is changed alone */
   UT_CHECK(w.set(copy, test::kStoreys, cd::PropValue::ofInt(5)) && w.state(a.block) == State::Ready);
   UT_CHECK(one_run(w, gens).block == w.lib.get(b.block)->id() && w.mesh(b.block) != w.mesh(a.block));
-  /* and both when the group is */
-  UT_CHECK(w.edit(group, "Glass", [](cd::GraphEdit &g) {
-    return g.setInterfaceDefault(test::kSeed, cd::PropValue::ofInt(3));
-  }));
+  /* and both when the group is: a default that nobody uses, and then a part of the shape */
+  UT_CHECK(w.edit(group, "Glass",
+                  [](cd::GraphEdit &g) { return g.setInterfaceDefault(test::kSeed, cd::PropValue::ofInt(3)); }));
   UT_CHECK(w.state(a.block) == State::Stale && w.state(b.block) == State::Stale);
+  UT_CHECK(update(w, gens).size() == 0 && w.state(a.block) == State::Ready && w.state(b.block) == State::Ready);
+  cd::NodeId openings;
+  group.def->forEachNode([&](const cd::GraphNode &n) {
+    openings = std::string_view(n.typeName().c_str()) == "proc.face.openings" ? n.id() : openings;
+  });
+  const cd::LinkId depth = link_into(group, openings.value, "depth");
+  const MeshPtr old_a = w.mesh(a.block), old_b = w.mesh(b.block);
+  UT_CHECK(w.edit(group, "Depth", [&](cd::GraphEdit &g) {
+    CDCC_TRY(g.unlink(depth));
+    return g.setLiteral(openings, "depth", number(0.3));
+  }));
+  const Runs both = update(w, gens);
+  UT_CHECK(both.size() == 2 && both[0].changed && both[1].changed);
+  UT_CHECK(!same_mesh(*w.mesh(a.block), *old_a) && !same_mesh(*w.mesh(b.block), *old_b));
+  UT_CHECK(w.triangles(a.block) == int(old_a->indices.size() / 3) && w.triangles(b.block) > w.triangles(a.block));
+  UT_CHECK(w.undo() && update(w, gens).size() == 2 && w.mesh(a.block) == old_a && w.mesh(b.block) == old_b);
   UT_CHECK(w.undo() && w.undo() && w.undo());
   UT_CHECK(w.objects() == 1 && graphs(w) == made && w.count(dcc::kGeneratedType) == 1);
   UT_CHECK(update(w, gens).size() == 0 && gens.bridges() == 1);
@@ -108,6 +129,33 @@ void test_files()
   const dcc::GeneratedRun more = one_run(w, gens);
   UT_CHECK(more.state == State::Ready && more.op_runs == 0 && more.block != w.lib.get(s.block)->id());
   UT_CHECK(w.mesh(w.lib.find(more.block)) == w.mesh(s.block) && gens.bridges() == 2);
+}
+
+/* What a later version writes more is kept: by loading, saving, undo and a copy. */
+void test_later_member()
+{
+  World w;
+  const World::Shown s = w.show("House", w.root);
+  cd::BlockEntry entry;
+  entry.name = "seasons";
+  entry.value = cd::PropValue::ofInt(4);
+  const_cast<dcc::Generated &>(w.data(s.block)).unread.append(entry);
+  const std::vector<uint8_t> file = w.save();
+
+  World l(false);
+  UT_CHECK(l.load(file) && l.save() == file);
+  const auto kept = [&](cd::BlockHandle h) {
+    const auto &unread = l.data(h).unread;
+    return unread.size() == 1 && str(unread[0].name) == "seasons" && unread[0].value.asInt() == 4;
+  };
+  World::Shown at = s;
+  at.block = l.lib.find(s.id);
+  UT_CHECK(kept(at.block));
+  dcc::Generators gens(l.lib);
+  UT_CHECK(one_run(l, gens).state == State::Ready && l.set_output(at, "bent") && kept(at.block));
+  UT_CHECK(l.undo() && kept(at.block) && l.save() == file);
+  auto dup = l.run(cd::kDuplicateBlockCommand, {{"block", l.any(at.block)}});
+  UT_CHECK(kept(l.handle(dup->get("block"))));
 }
 
 /* A file whose group is missing. */
@@ -178,6 +226,99 @@ void test_two_documents()
   UT_CHECK(update(a, ga).size() == 0);
 }
 
+/* A block that calls the host back while the document is saved and loaded. */
+struct Probe {
+  static inline std::function<void()> call;
+  static constexpr const char *kType = "ubertopo.test.Probe";
+
+  void *data(const cd::Datablock &b) const
+  {
+    return b.clientData();
+  }
+  void forEachRef(const cd::Datablock &, cd::RefVisitor &) const {}
+  void destroy(const cd::Datablock &b)
+  {
+    litestl::alloc::Delete(static_cast<int *>(b.clientData()));
+  }
+  cd::Status serialize(const cd::Datablock &, cd::BlockWriter &out) const
+  {
+    call();
+    out.bag(cd::PropertyBag(), cd::BagRefs(), {});
+    return cd::Status();
+  }
+  cd::Status deserialize(const cd::Datablock &, cd::BlockReader &in)
+  {
+    call();
+    in.setData(litestl::alloc::New<int>("Probe"));
+    cd::PropertyBag bag;
+    cd::BagRefs refs;
+    proc::Vector<cd::BlockEntry> unread;
+    in.bag(bag, refs, unread);
+    return cd::Status();
+  }
+  cd::BlockId rekey(const cd::Datablock &imported, const cd::RekeyContext &) const
+  {
+    return imported.id();
+  }
+  static cd::lbt::Struct<Probe> *defineBindings()
+  {
+    auto *st = new cd::lbt::Struct<Probe>("ubertopo::test::Probe", sizeof(Probe));
+    BIND_STRUCT_METHOD(st, data, MARGS("block"));
+    BIND_STRUCT_METHOD(st, forEachRef, MARGS("block", "visitor"));
+    BIND_STRUCT_METHOD(st, destroy, MARGS("block"));
+    BIND_STRUCT_METHOD(st, serialize, MARGS("block", "out"));
+    BIND_STRUCT_METHOD(st, deserialize, MARGS("block", "in"));
+    BIND_STRUCT_METHOD(st, rekey, MARGS("imported", "context"));
+    return st;
+  }
+  static cd::Status add(cd::Runtime &rt)
+  {
+    CDCC_TRY((cd::registerImpl<cd::BlockProvider, Probe>(rt, "ubertopo.test.Probe#provider")));
+    auto provider = cd::own<cd::BlockProvider>(rt, "ubertopo.test.Probe#provider", litestl::alloc::New<Probe>("Probe"));
+    CDCC_TRY(provider.status());
+    cd::BlockTypeInfo info;
+    info.name = kType;
+    info.client = cd::ClientId::of(dcc::kClientName); /* registered already */
+    info.storage = cd::BlockStorage::Payload;
+    return rt.ext<cd::BlockTypeRegistry>().add(info, std::move(provider).value()).status();
+  }
+};
+
+cd::KitDef probe_kit()
+{
+  cd::KitDef def("ubertopo.test");
+  def.version(1).dependency("ubertopo", 1).registerFn(Probe::add);
+  return def;
+}
+
+void test_busy()
+{
+  World w, l(false);
+  for (World *one : {&w, &l}) {
+    UT_CHECK(ok(one->rt.kits().add(probe_kit()).status()));
+  }
+  const World::Shown s = w.show("House", w.root);
+  int *data = litestl::alloc::New<int>("Probe");
+  const cd::Result<cd::BlockHandle> probe = w.lib.create(cd::TypeId::of(Probe::kType), "Probe", data);
+  UT_CHECK(ok(probe.status()));
+  w.lib.setFlag(*probe, cd::BlockFlags::Root, true);
+  dcc::Generators gens(w.lib), other(l.lib);
+  int calls = 0;
+  Probe::call = [&] {
+    calls++;
+    UT_CHECK(gens.update(w.ctx).status().code() == cd::StatusCode::Busy);
+  };
+  const std::vector<uint8_t> file = w.save();
+  const int saving = calls;
+  UT_CHECK(saving > 0 && w.state(s.block) == State::NotRun);
+  Probe::call = [&] {
+    calls++;
+    UT_CHECK(other.update(l.ctx).status().code() == cd::StatusCode::Busy);
+  };
+  UT_CHECK(l.load(file) && calls > saving);
+  UT_CHECK(one_run(w, gens).changed && one_run(l, other).changed);
+}
+
 void test_refused()
 {
   World w;
@@ -197,9 +338,11 @@ int main()
   test_new();
   test_copy();
   test_files();
+  test_later_member();
   test_missing_group();
   test_without_kit();
   test_two_documents();
   test_refused();
+  test_busy();
   return ut_test_end();
 }
