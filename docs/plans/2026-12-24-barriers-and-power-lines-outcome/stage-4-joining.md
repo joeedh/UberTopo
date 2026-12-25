@@ -90,7 +90,7 @@ Clang, RelWithDebInfo, on one machine.
 | Boxes | 3,000 of 3,000 | 26,278 | 2,314 | 616 | 0 |
 
 - **An earlier run of 3,000 scenes of all kinds found two mistakes in the op.** It refused 19 scenes. In at least 8 of them two regions had one id. In one, a pole and a board, rounding made the union's result invalid, because the op had turned off the union's check, and the repair with it. Both are corrected, and all 9 scenes give valid bodies now. The run in the table has 2,500 of the 3,000 scenes again.
-- **The run with boxes was made before these corrections.** Since then only the default number of boxes has run.
+- **The run with boxes in the table was made before these corrections.** On the final code, 1,500 other scenes of each kind (`test_shape_realize_random 1500 700001`) gave 3,000 valid bodies of 20,339 parts, and none was refused.
 - **After the larger run** two kinds of parts were changed from empty to solid in the test.
 
 **Not tested:**
