@@ -371,8 +371,8 @@ set(ut_san_slow
   test_treelets test_curves_heightfield
   # CI run 51467535719: 41-57 s under gcc-asan and gcc-ubsan
   test_proc_random test_proc_run test_proc_hostile
-  # 2.9 s in RelWithDebInfo, where test_proc_run takes 2.1 s; not yet measured under a sanitizer
-  test_proc_cache)
+  # 2.9 s and 3.4 s in RelWithDebInfo, where test_proc_run takes 2.1 s; not yet measured under a sanitizer
+  test_proc_cache test_shape_openings_random)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.
