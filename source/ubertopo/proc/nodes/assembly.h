@@ -1,10 +1,13 @@
 #pragma once
 
-/* The reader for hosts: what a program needs that shows the placements of a graph
- * (docs/plans/2026-12-24-placement-record/record.md, "The reader for hosts"). It takes all tables that are shown
- * together, such as poles, arms and insulators. It is called after a run, so nothing that it finds stops one.
+/* Several tables of instances that belong together, such as poles, arms and insulators. This file has two things:
  *
- * An op that moves instances sees only its own table. Here parts are found that were left behind. */
+ * - The reader for hosts: what a program needs that shows the placements of a graph
+ *   (docs/plans/2026-12-24-placement-record/record.md, "The reader for hosts"). It is called after a run, so nothing
+ *   that it finds stops one. An op that moves instances sees only its own table. Here parts are found that were left
+ *   behind.
+ * - The type `assembly`, a list of such tables as one value, for ops that need all of them
+ *   (docs/plans/2026-12-24-barriers-and-power-lines/ops.md). */
 
 #include "ubertopo/proc/nodes/placement.h"
 
@@ -85,5 +88,55 @@ inline constexpr double kMostTurned = 0x1p-20;
  * reported is in the list too. The result is false, with a reason and an empty list, if a table isn't one of instances,
  * or if one id is there twice. */
 bool read_assembly(std::span<const AssemblyTable> tables, AssemblyList &out, string &why);
+
+/* ---- The type `assembly` ---- */
+
+inline constexpr const char *kAssemblyType = "assembly";
+
+/** The value of the type `assembly`: tables of instances with names, in the order in which they were added. No name is
+ * empty or there twice, read_placements() takes each table as one of instances, and no id is there twice. */
+class AssemblyTables : public Object {
+public:
+  struct Table {
+    string name;
+    /** A Collection. */
+    ObjectPtr items;
+  };
+  /** The tables as above. */
+  explicit AssemblyTables(Vector<Table, 1> tables);
+
+  int size() const
+  {
+    return int(tables_.size());
+  }
+  const string &name(int table) const
+  {
+    return tables_[table].name;
+  }
+  const Collection &items(int table) const
+  {
+    return static_cast<const Collection &>(*tables_[table].items);
+  }
+  const Vector<Table, 1> &tables() const
+  {
+    return tables_;
+  }
+  /** Of all tables together. */
+  int64_t row_count() const;
+  /** For read_assembly(). They point into this value. */
+  Vector<AssemblyTable, 1> views() const;
+  /** Without the collections, which are parts of the value (TypeFns::parts). */
+  int64_t bytes() const;
+
+private:
+  Vector<Table, 1> tables_;
+};
+
+/** The ids of all instances are the value's elements, as in a collection. The collections are its parts. */
+TypeFns assembly_fns();
+
+/** Adds the type `assembly` and the ops `assembly.add` and `switch.assembly`. The table needs the types `coll`, `frame`
+ * and `proto` first (add_placement_ops()). An assembly can't be in a prototype, as it holds prototypes itself. */
+bool add_assembly_ops(OpTable &table, string &why);
 
 } // namespace ubertopo::proc
