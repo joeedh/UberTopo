@@ -1,0 +1,94 @@
+# Plan 6: the ops
+
+Part of [the plan](../2026-12-24-barriers-and-power-lines.md), draft 1. All ops are `Exact`. "Step" is the grid's step of 2⁻¹³ m.
+
+## Paths
+
+| Op | Inputs → outputs |
+|---|---|
+| `curve.polyline` | parameter `points`: list of (key, x, y, z), type `waypoint`; `before` (optional); `closed` = false → `curve` |
+| `curve.stations` | `curve`, `spacing`, `anchor` = 0; parameter `spread`: `exact` or `even` → `items` |
+
+- **`curve`** is an opaque type: points in metres as `double`s, a key and a draw key for each, open or closed. Plan 7 can add other kinds of runs to it.
+- **`curve.polyline` refuses** fewer than two points (three if closed), an empty or repeated key, two neighbouring points less than 1 cm apart in plan, and points beyond 2²⁶ m.
+- **Distances are measured in plan,** so poles on a slope have the same distance on a map.
+- **`exact`:** stations at `anchor` + n · `spacing` along the whole path, for all whole numbers n that lie on it. Corners get no station of their own. Id and draw key come from n.
+- **`even`:** a station at each corner, and between two corners as many as are needed so that no gap is longer than `spacing`, with equal gaps in each run. Id and draw key come from the key of the run's first corner and the number in the run. So a change of one run
+  leaves the others alone. `anchor` must be 0.
+- **Columns:** `frame` (x along the path and level, z up; at a corner x lies along the bisector), `number` (n, or the place along the path for `even`), `next` (ref; null at the end of an open path, the first station for a closed one),
+  `is_last`, `distance` (m from the start), `corner` (the corner's key, or empty).
+- **Refuses** a spacing below 1 cm, more than 2²⁰ stations, a path without a station, and a turn of 180° at a corner, which has no bisector.
+
+## Sections
+
+| Op | Inputs → outputs |
+|---|---|
+| `section.make` | parameter `corners`: list of (key, x, y, class), type `section_corner`; `before` (optional); `closed` = true → `section` |
+
+- **Meaning of x and y:** for `sweep`, x is the distance to the left of the path and y the height above it. For `revolve`, x is the distance from the axis and y the height.
+- **`class`** is the class of the faces that start at this corner. It can be empty.
+- **It refuses** what `profile.make` refuses: crossings, sides under 1 cm, a corner closer than 1 cm to another side. A closed section is turned counter-clockwise.
+
+## `sweep`
+
+- **Inputs:** `section`, `curve`, `material` = "" → `shape`.
+- **Upright:** at each point of the path the section stands in a vertical plane. Within a run it is only shifted, so a wall on a slope has vertical ends and its top follows the slope.
+- **Corners are mitred:** the section's plane contains the bisector, and x is divided by the cosine of half the turn.
+- **A closed section** gives a solid with one space. An open path gets two caps, and a closed path none.
+- **An open section** gives a sheet with the outside on both sides, without caps. A fence is a section with two corners, one above the other.
+- **Faces:** one for each side of the section and run of the path. A side whose four points are further than a step from a plane is split into two triangles. That happens to level or slanted sides at a corner of a path that isn't level.
+- **Ids:** a point from (path corner, section corner), a face from (path corner, section corner), and a half of a split face also from the half.
+- **Columns:** `class` from the section, `corner` the key of the path's corner, `number` the place of the side in the section, `thickness` 0. A new column `side` has the key of the section's corner.
+- **It refuses** turns above 150°, a run so short that the mitres on one side of it cross, and runs that cross each other in plan with the section's width added.
+
+## `revolve`
+
+- **Inputs:** `section` (open), `segments` = 12, `material` = "" → `shape`.
+- **The section** starts and ends on the axis (x = 0), goes upwards or outwards, and has x > 0 in between. It gives a closed solid around z.
+- **Points:** the sines and cosines come from `detmath` for one eighth of the circle and are mirrored for the rest, if `segments` can be divided by 8. So such a part is symmetric to the step.
+- **Faces:** a quad for each side and segment, a triangle at the axis. A side at one height that touches the axis (a flat end) becomes one face with all segments.
+- **Ids:** (section corner, segment). **Columns:** `class` from the section, `corner` empty, `number` the segment, and `side` as in `sweep`.
+- **Refuses** fewer than 3 or more than 256 segments, and a radius so small that two neighbouring points are closer than 8 steps (1 mm).
+
+## `shape.mirror`
+
+- **Inputs:** `shape`; parameter `plane`: `yz`, `zx` or `xy` → `shape`, with both halves.
+- **Points on the plane are shared.** All others must lie on one side of it.
+- **A face in the plane goes,** and the spaces on both sides of it become one. The spaces of both halves that met there become one space, with the original's id.
+- **Ids:** the original half keeps its ids. A mirrored element's id comes from the original's.
+- **It refuses** a shape with points on both sides, and one that doesn't touch the plane.
+
+## `body.set_columns`
+
+- **Inputs:** `body`; `faces`: a coll whose rows are faces of the body; parameter `columns`: a list of names → `body`.
+- It writes columns with numbers or flags to the faces, under the name `user.NAME`. Faces without a row get 0. So a fence gets its `porosity`.
+- The ids of a shape's faces are those of its body, so the table can come from `shape.faces`.
+- **It refuses** other types of cells, a row that isn't a face, and a name that isn't in the table.
+
+## `wire.span`
+
+- **Inputs:** `pairs`: a coll with `frame` and `to_frame`; `sag`; `radius`; `of_span` = 0; `material` = "" → `items`, instances.
+- **The curve** is a catenary. `sag` is the height between the middle of the straight line and the wire. If `of_span` isn't 0, it is the length of span for which `sag` holds, and other spans get a sag that grows with the square of their length.
+- **The frame** of an instance has its origin at `frame`, z up, and x level towards the other end. The prototype has its ends at (0, 0, 0) and (d, 0, h), both rounded to steps, and the sag is rounded to steps too. Wires with equal numbers share a prototype.
+- **The body** has one edge with the curve and the columns `wire.radius` and `mat.name`, and two vertices.
+- **Ids:** an instance's id comes from its row in `pairs`. The columns of `pairs` are carried along, except `frame` and `to_frame`.
+- **It refuses** ends less than 1 cm apart in plan, spans above 8,000 m, a sag below 1 mm or above the span, and a radius that isn't above 0.
+
+## `assembly.add` and `body.realize`
+
+| Op | Inputs → outputs |
+|---|---|
+| `assembly.add` | `before` (optional), `name`, `items`: coll of instances → `assembly` |
+| `body.realize` | `parts`: assembly → `body`, `bent` |
+
+- **`assembly`** is an ordered list of tables with names. `assembly.add` refuses an empty or repeated name, a table without prototypes, and an instance id that is in the assembly already.
+- **`body.realize`, step by step:**
+  1. Every prototype must be a `body` without wires.
+  2. Each instance is rounded: for quarter turns and mirrors the shift alone, with [floor(s + ½)](../2026-12-24-placement-record/frames.md#frames-and-a-bodys-grid), and for other turns each point.
+  3. Instances whose boxes touch form a group. A group of one is copied.
+  4. Each larger group is joined with one union, in the order of the assembly. Operands with sheets or single walls are `thin`, and all get `occupancy_rules`. Classes and materials get common numbers first.
+  5. All results go into one body.
+- **Ids:** (instance id, inner id). In a joined group the names are those that the Boolean gives, made from these ids.
+- **Regions:** one for each space of each part, with its occupancy. Where parts overlap, the first one in the assembly wins.
+- **It refuses** a body with wires, points beyond ±8,192 m, and a union that fails. The error names the parts.
+- **`bent`** is the number of faces that aren't exactly flat.
