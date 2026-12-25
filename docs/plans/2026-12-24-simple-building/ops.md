@@ -1,7 +1,7 @@
 # Plan 5: the ops
 
 Part of [the plan](../2026-12-24-simple-building.md). All are `Exact`. The names of in- and outputs are what a graph text has.
-All but `face.openings` and `roof.pitched` are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)).
+All but `roof.pitched` are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)).
 
 ## Small ops on tables
 
@@ -68,20 +68,32 @@ All but `face.openings` and `roof.pitched` are built, and described here as they
 
 ## `face.openings`
 
-- **Inputs:** `shape`; `openings`: a coll with `wall`, `x` (the middle), `y` (the lower edge), `width`, `height`, and optionally `class`, `material` and `open`; `depth`: how far the pane lies behind the wall.
+- **Inputs:** `shape`; `openings`: a coll with `wall`, `x` (the middle, from the lower left corner seen from the front), `y` (the lower edge), `width`, `height`, and optionally `class`, `material` and `open`; `depth` (0.15 m): how far the pane lies behind the wall.
 - **Output:** `shape`, in which the walls have holes. Each opening gets a pane, and with a depth above 0 four reveals.
-- **`open`** leaves the pane out. The op then replaces that wall's space by the outside on all faces of the shape, and takes it out of `spaces`, since the storey is no longer closed.
-- **Used twice,** for windows and then for doors, the second takes the holes of the first into account.
+- **A wall** is any face that is an upright rectangle with four points: also a parapet, or the pane of an earlier call.
+- **The new faces** come after the others, for each opening the pane and then the reveals: bottom, right, top, left. [shape.md](shape.md) says what is in their columns.
+  - The pane has the opening's `class`, or `pane` if that is empty or missing.
+- **`open`** leaves the pane out, and the reveals stay. The spaces on both sides of the wall become one: the outside if it is one of them, as for every outer wall, or else the first one in `spaces`.
+  The op writes this to all faces of the shape and takes the other space out of `spaces`, since the storey is no longer closed.
+- **Used twice,** for windows and then for doors, the second takes the holes of the first into account. The second can have another depth.
+- **An empty table** gives the shape as it was.
 
-**What it refuses,** always naming the opening's row and the wall:
+**What it refuses.** It stops at the first fault, and names the opening's row and the wall:
 
 | Check | Where |
 |---|---|
+| A width or height below 1 cm, or a depth below 1 cm that isn't 0 | – |
 | An opening closer than 2 cm to an edge of its wall | In the wall's plane |
 | Two openings that overlap or are closer than 2 cm | In the wall's plane, with the holes that are there already |
 | A wall that isn't upright and rectangular | – |
-| Reveals or panes that meet a wall, or those of another opening | In plan, among the faces of one space, if their heights overlap |
+| Reveals or panes that meet a face, or those of another opening | In space, among all faces of the shape |
+| A pane more than 8,192 m from the origin | – |
 | A ref that names no face | – |
+
+- **The 2 cm may be short by two steps,** because the wall itself is rounded.
+- **Reveals and panes keep two steps** from other faces. The hole in a slanted wall can be up to a step beside the wall's plane.
+- **An opening counts as a full box** between hole and pane. So a pane in the empty hole of another opening is refused. A sloped face, or one that isn't convex, may count as met although the opening only passes near it.
+- **What it accepts is free of crossings,** so `body.finish` needs no full check because of it.
 
 ## `roof.pitched`
 

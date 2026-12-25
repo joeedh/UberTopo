@@ -1,6 +1,6 @@
 # Procedural plan 5: the simple building (G1)
 
-- **Status:** draft 2 (2026-12-24), after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. Stages 1 and 2 are built ([outcome](2026-12-24-simple-building-outcome.md)). Approved by the owner on 2026-12-24 with its three recommendations ([PD-023 to PD-026](../procedural-decisions.md#pd-023-to-pd-026-plan-5-the-simple-building-2026-12-24)).
+- **Status:** draft 2 (2026-12-24), after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. Stages 1 to 3 are built ([outcome](2026-12-24-simple-building-outcome.md)). Approved by the owner on 2026-12-24 with its three recommendations ([PD-023 to PD-026](../procedural-decisions.md#pd-023-to-pd-026-plan-5-the-simple-building-2026-12-24)).
 - **Covers** row 5 of the [tasklist](procedural-tasklist.md): the nodes of stage 1 in [nodes.md](../design/procedural-generators/nodes.md), and the generator G1 in
   [procedural-generators.md](../design/procedural-generators.md#g1-simple-building).
 - **Details by topic:** [shapes and bodies](2026-12-24-simple-building/shape.md), [the ops](2026-12-24-simple-building/ops.md), [the proof graph and the tests](2026-12-24-simple-building/proof.md),
@@ -103,7 +103,7 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 | Curved edges and surfaces of plans 6 and 7 don't fit in a shape of points and flat faces | Those ops give a `body` directly, or a shape gets curves then. G1 to G4 need curves only for wires, roads and terrain |
 | A bent face makes a later op fail that wants flat ones | `body.finish` gives their number. Booleans accept them [run]. In its own frame a rectangular building has none |
 | A shape and its body are both in the cache | The body doesn't keep its shape. Measured in stage 5 |
-| Checking openings in plan becomes slow with many windows | Only openings of one storey are compared, sorted along x |
+| Checking openings in plan becomes slow with many windows | Only openings and faces at the same height are compared, sorted along x |
 
 ### The cost of ids
 
@@ -118,6 +118,7 @@ The evaluator lists and sorts the ids of every value that an op gives. A shape h
 - **For 30 storeys** it can cost more than the geometry. [Plan 3](2026-12-23-evaluator-core-outcome/stage-8-proof.md#where-a-run-with-100000-rows-spends-its-time) has a second remedy, which wasn't tried: keep the sorted list with the ids. It
   changes no id, hash or text.
 - **When it is built:** after stage 3, if ids take more than half of a first run with 30 storeys. Otherwise plan 8 builds it, which needs it in any case.
+- **Measured after stage 3:** 18% if the group gives a prototype, as in G1, and 51% to 53% if it gives a bare body. Most of the latter is building the complex again, which this remedy doesn't change ([outcome](2026-12-24-simple-building-outcome.md#the-share-of-ids)).
 
 ## 7. Stop rule
 

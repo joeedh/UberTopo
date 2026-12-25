@@ -1,6 +1,6 @@
 # Plan 5: shapes and bodies
 
-Part of [the plan](../2026-12-24-simple-building.md). Both types are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)). Openings, panes, reveals and pitched roofs aren't built yet.
+Part of [the plan](../2026-12-24-simple-building.md). Both types are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)). Pitched roofs aren't built yet.
 
 ## A shape
 
@@ -35,6 +35,7 @@ A value of the type `shape` has:
 | `number` | int | The storey's number |
 
 - **The roof and the parapet** have the `storey` and `number` of the highest storey.
+- **A pane and its reveals** have the `corner`, `storey`, `number`, `front` and `back` of their wall, and the thickness 0. A reveal has the wall's material, a pane that of the opening. Only the pane has `fills`.
 - **A graph can add columns of its own** to `faces`. `body.finish` keeps `class`, `material` and `thickness`, and drops all others.
 - **A row that an op adds** gets the empty text, 0, false or no ref in every column that the op doesn't set, because a column can't have gaps. A column of frames gets the frame that moves nothing. There is no empty prototype, so with such a column the op fails.
 - **Empty shapes are allowed,** for `switch.shape`. `shape.empty` makes one.
@@ -60,7 +61,9 @@ A value of the type `shape` has:
 | Floor | the storey above it | that storey's draw key |
 | Roof | nothing else, since a shape has one | – , it is always the same |
 | Space of a storey | the storey | the same |
-| Pane, reveal | opening, which side | the opening's draw key and the side |
+| Pane | opening | the opening's draw key |
+| Reveal | opening, which side: `bottom`, `right`, `top` or `left`, seen from the front | the opening's draw key and the side |
+| Point of an opening | opening, in front or behind, which corner | – |
 | Opening | wall, number of the bay | the wall's draw key and the number |
 
 - **Adding a storey on top** changes no id of the others. Only the roof stays the roof, at another height, and the new storey gets the floor between.
