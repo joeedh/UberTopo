@@ -8,9 +8,12 @@ namespace ubertopo::test {
 
 /** One type's functions, called without a graph. */
 struct SavedForm {
+  const OpTable &table;
   const TypeFns &fns;
 
-  explicit SavedForm(const char *type) : fns(build_table().type(build_table().find_type(type))->fns) {}
+  explicit SavedForm(const char *type, const OpTable &t = build_table()) : table(t), fns(t.type(t.find_type(type))->fns)
+  {
+  }
 
   Hash128 hash(const Object &v) const
   {
@@ -26,7 +29,7 @@ struct SavedForm {
   }
   ObjectPtr read(std::string_view bytes, string &why) const
   {
-    return fns.read(ReadContext{build_table(), Limits().max_depth}, bytes, why);
+    return fns.read(ReadContext{table, Limits().max_depth}, bytes, why);
   }
   /** Whether @p v is refused when it is read, with @p part in the reason. */
   bool refuses(const Object &v, const char *part) const

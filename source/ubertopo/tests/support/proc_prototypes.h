@@ -35,9 +35,8 @@ struct ConnectorEntry {
   const char *name, *kind = "";
   double at[3] = {0, 0, 0}, x[3] = {1, 0, 0}, z[3] = {0, 0, 1};
 };
-inline Value connector_list(const std::vector<ConnectorEntry> &entries)
+inline Value connector_list(const std::vector<ConnectorEntry> &entries, const OpTable &t = prototype_table())
 {
-  const OpTable &t = prototype_table();
   const TypeId type = t.find_type(kConnectorType);
   ListBuilder b(t.type(type)->list);
   for (const ConnectorEntry &e : entries) {
