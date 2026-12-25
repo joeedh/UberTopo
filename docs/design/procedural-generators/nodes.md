@@ -153,7 +153,8 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `connector.add` | Op | list, name, kind, point, directions → list | Adds a connector to the list that `proto.make` takes. Only for calculated numbers; constants are entries of a parameter | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
 | `place.at`, `place.connectors`, `place.mate` (fastened) | Op | See stage 0 | Put parts on frames, give their connectors as frames, and attach parts to them | See stage 0 | G2–G5 | Yes, in stage 0 | M |
 | `wire.span` | Op | Coll with `frame` and `to_frame`, sag, radius, of_span, material → Coll of instances | A catenary wire for each row, as a body with one edge. Equal wires share a prototype | The row in the pairs | G2 | Yes, in stage 3 of plan 6 | S |
-| `body.realize` | Op | Place → Body | Copies instances into one complex, for analysis that needs it | (instance id, element id) | G2, G5, export | Tests only, for test bodies: `tests/support/proc/placement_ops.h`. Plan 6 builds the real one (PD-025) | M |
+| `assembly.add` | Op | assembly before, name, Coll of instances → assembly | Adds a named table of placed parts to a list. `switch.assembly` chooses between two lists | – | G2 | Yes, in stage 4 of plan 6 | S |
+| `body.realize` | Op | assembly → body, number of bent faces | Joins parts that touch with a union and copies the others into one body, for analysis that needs it. Refuses bodies with wires | (instance id, element id), or the union's names in a joined group | G2, G5, export | Yes, in stage 4 of plan 6 | M |
 
 - **Mirroring an instance** costs nothing: the placement record carries a mirrored flag. `shape.mirror` is only
   for building one symmetric part, such as a tower's cross-arm.

@@ -167,6 +167,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Journal pool roots keyed on schema versions break after a barrier
 - A pool ref reads a different value after a collect, with no error
 - `write` returns false after an intern hit following `canonicalize`
+- Two regions of a Boolean's result have the same hint
 
 ## [Spatial queries and derived caches](debugging/spatial.md)
 

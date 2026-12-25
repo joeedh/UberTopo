@@ -344,3 +344,8 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
   `canonicalize`, so its ref numbering may be stale.
 - **Fix / technique:** call `canonical(roots)` to confirm, then run `canonicalize` again before writing.
   This is the B1 regression case (litestl `test_attr_pool`).
+
+## Two regions of a Boolean's result have the same hint
+- **Symptom:** a body made from the parts of a union's result was refused with "the faces enclose other spaces than they should", in about one of 100 random scenes with joined parts. The union's own result passed the full check.
+- **Cause:** `csg::name_regions` gives the first region with a label the label's name, and each other one a name from its smallest face. One face can be the smallest around two of these regions, for example a sheet that divides a room. Then both get one hint. The complex keeps them apart by number, but code that calls regions by their ids takes them for one.
+- **Fix / technique:** don't take region hints of a Boolean as unique. `name_spaces` in `shape/join_parts.cc` gives such a region an id from its smallest face and the side of that face, which belongs to one region only. `test_divided` in `test_shape_realize.cc` has rooms and gaps that sheets divide, and checks that the case occurs.
