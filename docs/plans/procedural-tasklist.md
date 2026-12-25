@@ -123,6 +123,7 @@ From forge-planner, 2026-12-24. No plan has this yet.
 
 - **A prototype's key stands for its mesh for all time.** [Plan 4](2026-12-24-placement-record/prototypes.md) uses the hash of the content. If anything outside that hash changes the mesh, such as a setting for tessellation, it has to be part of the key. Nobody has checked this.
 - **From a face number of a prototype's mesh back to a face:** coredcc's `faceRef` does that only for a complex block. Here a face is named by the instance's id and the id inside the prototype.
+- **forgedcc's renderer has no two-sided materials.** It draws the front of a face only, so a sheet such as a fence can't be seen from behind (seen in the pictures of plan 6, stage 2). For a yard whose path runs counter-clockwise, the front is on the inside.
 - **coredcc still lacks** several materials in one mesh (forge-planner will propose it), attributes for each instance, a size apart from the matrix, and assemblies copied as one part.
 
 ## Open questions for the owner
