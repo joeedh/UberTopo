@@ -68,6 +68,11 @@ function(ut_test file)
   endif()
   # "source/" is the include root: #include "litestl/..." and "ubertopo/..."
   target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/source)
+  # A dcc test has more sections than cl's default object format holds (C1128), more so under
+  # /fsanitize=address. Every one gets /bigobj, so a new test doesn't first fail on MSVC.
+  if (MSVC AND "ubertopo_dcc" IN_LIST ARGN)
+    target_compile_options(${name} PRIVATE /bigobj)
+  endif()
   add_test(NAME ${name} COMMAND ${name})
   # litestl's suppressions for intentional process-lifetime allocations (its
   # per-thread tracker list); litestl's own tracker remains the leak check.
@@ -519,10 +524,6 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_guard.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_datapath.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_spatial.cc ubertopo_dcc)
-  if (MSVC)
-    # more sections than cl's default object format holds, under /fsanitize=address
-    target_compile_options(test_dcc_spatial PRIVATE /bigobj)
-  endif()
   ut_test(dcc/test_dcc_pick.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_region.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_face_rows.cc ubertopo_dcc)
@@ -545,23 +546,6 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_columns.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_ops.cc ubertopo_dcc)
   include(dcc/proc_tests.cmake)
-  if (MSVC)
-    target_compile_options(test_dcc_render PRIVATE /bigobj) # as test_dcc_spatial
-    target_compile_options(test_dcc_members PRIVATE /bigobj)
-    target_compile_options(test_dcc_views PRIVATE /bigobj)
-    target_compile_options(test_dcc_make PRIVATE /bigobj)
-    target_compile_options(test_dcc_positions PRIVATE /bigobj)
-    target_compile_options(test_dcc_columns PRIVATE /bigobj)
-    target_compile_options(test_dcc_ops PRIVATE /bigobj)
-    target_compile_options(test_dcc_layouts PRIVATE /bigobj)
-    target_compile_options(test_dcc_commands PRIVATE /bigobj)
-    target_compile_options(test_dcc_datapath PRIVATE /bigobj)
-    target_compile_options(test_dcc_random PRIVATE /bigobj)
-    target_compile_options(test_dcc_clearance PRIVATE /bigobj)
-    target_compile_options(test_dcc_thickness PRIVATE /bigobj)
-    target_compile_options(test_dcc_overlaps PRIVATE /bigobj)
-    target_compile_options(test_dcc_validate PRIVATE /bigobj)
-  endif()
   # 10 s in Release (packing at the ends of the ranges), 58 s under msvc-asan
   set_property(TEST test_dcc_unwrap APPEND PROPERTY LABELS san_slow)
   # Compile-fail tests (plan 2026-11-30-datapath-undo D8): host code can't get a

@@ -25,12 +25,3 @@ foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators tes
              test_dcc_proc_facade test_dcc_proc_placement test_dcc_proc_building)
   target_compile_definitions(${name} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach()
-if (MSVC)
-  # more sections than cl's default object format holds
-  foreach(name test_dcc_proc test_dcc_proc_pairs test_dcc_proc_bridge test_dcc_proc_lists test_dcc_proc_fence
-               test_dcc_proc_runs test_dcc_proc_generators test_dcc_proc_switch test_dcc_proc_collections
-               test_dcc_proc_random test_dcc_proc_grids test_dcc_proc_facade test_dcc_proc_placement
-               test_dcc_proc_enums test_dcc_proc_shapes test_dcc_proc_building)
-    target_compile_options(${name} PRIVATE /bigobj)
-  endforeach()
-endif()
