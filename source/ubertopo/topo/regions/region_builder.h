@@ -12,6 +12,8 @@
  *  - name_regions: votes and IDs, from shell summaries; the final order;
  *  - resolve_containers: container hints;
  *  - write: only what differs from the complex's current columns.
+ * Without a live face, the first four have nothing to do and are left out: the
+ * first one flattens every curved edge, which is most of the time for a wire.
  * A stage that returns false has reported an error, and nothing was written.
  *
  * Template definitions are in the region_*_impl.h headers, included only by
@@ -60,7 +62,8 @@ public:
       : k_(k), report_(report), F_(k.faces.capacity()), sk_(k)
   {
   }
-  bool build();
+  /** @p all_stages: also those that have nothing to do in a complex without faces (regions.h). */
+  bool build(bool all_stages);
 
 private:
   /* ---- stages ---- */

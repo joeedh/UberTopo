@@ -712,8 +712,92 @@ template <geom::CoordType C> static void test_bands()
   }
 }
 
+/* Builds the regions of a complex without faces in both ways (regions.h). Whether they went well. */
+template <geom::CoordType C> static bool same_both_ways(const Complex<C> &k)
+{
+  UT_CHECK(k.faces.live_count() == 0);
+  Complex<C> a = k, b = k;
+  RegionReport ra, rb;
+  const bool good = build_regions(a, ra);
+  UT_CHECK(build_regions_all_stages(b, rb) == good);
+  UT_CHECK(test::complex_hash(a) == test::complex_hash(b) && a.regions_dirty == b.regions_dirty);
+  UT_CHECK(good || test::complex_hash(a) == test::complex_hash(k));
+  UT_CHECK(a.regions.gen_floor() == b.regions.gen_floor() && a.shells.gen_floor() == b.shells.gen_floor());
+  UT_CHECK(ra.issues.size() == rb.issues.size() && ra.errors == rb.errors && ra.warnings == rb.warnings);
+  for (size_t i = 0; i < ra.issues.size() && i < rb.issues.size(); i++) {
+    UT_CHECK(ra.issues[i].code == rb.issues[i].code && ra.issues[i].index == rb.issues[i].index);
+  }
+  const auto counts = [](const RegionReport &r) {
+    return std::array<uint32_t, 6>{r.shells, r.outer_shells, r.cavity_shells, r.sheet_shells, r.regions, r.ray_tests};
+  };
+  UT_CHECK(counts(ra) == counts(rb) && (!good || a.regions.live_count() == 1));
+  return good;
+}
+
+/* Without faces there is only the region outside, and the shortcut has to give what all stages give. */
+template <geom::CoordType C> static void test_without_faces()
+{
+  const auto points = [](Builder<C> &b, const ContainerHint &hint) {
+    for (int i = 0; i < 5; i++) {
+      b.vertex(test::pid(100 + i), geom::Point<C>(C(i), C(i * i), C(1)), hint);
+    }
+    for (uint32_t i = 0; i < 4; i++) {
+      b.wire(test::pid(200 + i), i, i + 1, hint);
+    }
+  };
+  {
+    Complex<C> k;
+    BuildReport br;
+    UT_CHECK(Builder<C>().build(k, br) && same_both_ways(k));
+  }
+  for (const auto &[hint, good] : {std::pair{ContainerHint(), true},
+                                   std::pair{ContainerHint::in_region(ident::unbounded_region_id()), true},
+                                   std::pair{ContainerHint::in_region(test::pid(7)), false}})
+  {
+    Builder<C> b;
+    points(b, hint);
+    Complex<C> k;
+    BuildReport br;
+    UT_CHECK(b.build(k, br) && same_both_ways(k) == good);
+    if (good) {
+      /* again, with a column of the user's and wrong containers */
+      RegionReport rr;
+      UT_CHECK(build_regions(k, rr) && same_both_ways(k));
+      k.regions.group().template ensure<attr::Column<float>>("temperature", -1.0f)->set(0, 20);
+      k.verts.template get<".v.container">().set(1, ident::ContainerRef{});
+      k.regions_dirty = true;
+      UT_CHECK(same_both_ways(k));
+    }
+  }
+  /* a complex that had faces, whose shells and regions are still there */
+  Model<C> m(root("gone"));
+  GridOpts go;
+  go.nx = go.ny = 2;
+  test::gen::room_grid(m, {0, 0, 0}, go);
+  Complex<C> k;
+  BuildReport br;
+  RegionReport rr;
+  UT_CHECK(m.b.build(k, br, m.policy) && build_regions(k, rr) && k.regions.live_count() == 5);
+  k.regions.group().template ensure<attr::Column<float>>("temperature", -1.0f)->set(3, 20);
+  for (uint32_t f = 0; f < k.faces.capacity(); f++) {
+    k.faces.free(f);
+  }
+  for (uint32_t c = 0; c < k.coedges.capacity(); c++) {
+    k.coedges.free(c);
+  }
+  for (uint32_t l = 0; l < k.loops.capacity(); l++) {
+    k.loops.free(l);
+  }
+  for (uint32_t e = 0; e < k.edges.capacity(); e++) {
+    k.edges.template get<".e.c">().set(e, NONE);
+  }
+  k.regions_dirty = true;
+  UT_CHECK(same_both_ways(k));
+}
+
 template <geom::CoordType C> static void run_all()
 {
+  test_without_faces<C>();
   test_families<C>();
   test_hints_and_rebuild<C>();
   test_bands<C>();

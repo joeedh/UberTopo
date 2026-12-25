@@ -38,12 +38,14 @@ bool region_code_is_error(RegionCode c)
 
 namespace region_detail {
 
-template <geom::CoordType C> bool RegionBuilder<C>::build()
+template <geom::CoordType C> bool RegionBuilder<C>::build(bool all_stages)
 {
-  summarise_faces();
-  make_shells();
-  if (!summarise_shells() || !nest()) {
-    return false;
+  if (all_stages || k_.faces.live_count() > 0) {
+    summarise_faces();
+    make_shells();
+    if (!summarise_shells() || !nest()) {
+      return false;
+    }
   }
   name_regions();
   if (!resolve_containers()) {
@@ -59,11 +61,19 @@ template <geom::CoordType C> bool RegionBuilder<C>::build()
 template <geom::CoordType C> bool build_regions(Complex<C> &k, RegionReport &report)
 {
   region_detail::RegionBuilder<C> b(k, report);
-  return b.build();
+  return b.build(false);
+}
+
+template <geom::CoordType C> bool build_regions_all_stages(Complex<C> &k, RegionReport &report)
+{
+  region_detail::RegionBuilder<C> b(k, report);
+  return b.build(true);
 }
 
 template bool build_regions<double>(Complex<double> &, RegionReport &);
 template bool build_regions<float>(Complex<float> &, RegionReport &);
 template bool build_regions<geom::Lattice>(Complex<geom::Lattice> &, RegionReport &);
+template bool build_regions_all_stages<double>(Complex<double> &, RegionReport &);
+template bool build_regions_all_stages<geom::Lattice>(Complex<geom::Lattice> &, RegionReport &);
 
 } // namespace ubertopo::topo
