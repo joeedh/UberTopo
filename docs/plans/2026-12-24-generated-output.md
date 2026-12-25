@@ -20,7 +20,7 @@
    - The price is one more saved block type that has to stay readable.
 2. **Should everything be drawn as one mesh at first, and as instances later?** I recommend it. forgedcc can draw one mesh today, and has no plan yet for drawing instances. A building has one placement, so it loses nothing.
    - The price: a power line with 1,000 poles would be a mesh with several hundred thousand triangles until then.
-3. **Should a graph that fails show nothing?** I recommend it: the block is empty, and says which node failed and why. The same document then always gives the same picture.
+3. **Should a graph that fails show nothing?** **Answered: yes** (the owner, 2026-12-24). The block is empty, and says which node failed and why. The same document then always gives the same picture.
    - The other way is to keep the last good output. That is nicer while dragging a slider, but the picture would then depend on what was done before, and an agent could take an old building for the new one.
 
 **Needs no answer unless you disagree:**
