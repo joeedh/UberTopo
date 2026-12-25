@@ -85,7 +85,7 @@ struct Assembled {
   bool check_columns();
   bool place();
   bool join();
-  bool check_groups();
+  bool check_copies();
   void find_gaps();
   void finish();
 };
@@ -307,60 +307,43 @@ bool Assembled::join()
   return true;
 }
 
-/* Whether parts make a valid body. If not, @p faces and @p why say what is wrong. */
-static bool is_valid(BodyParts parts, Vector<uint32_t> &faces, string &why)
+/* Whether parts make a valid body. If not, what is wrong is added to @p why. */
+static bool is_valid(BodyParts parts, string &why)
 {
-  Map<PersistentId, uint32_t> places;
-  for (uint32_t i = 0; i < parts.faces.size(); i++) {
-    places.add(parts.faces[i].id, i);
-  }
   Body made;
   uint32_t bent = 0;
   BodyFault fault;
   if (!build_body(std::move(parts), made, bent, fault)) {
-    faces = std::move(fault.faces);
-    why = body_fault_text(fault);
+    append(why, view(body_fault_text(fault)));
     return false;
   }
   const topo::ValidationReport report = topo::validate(made.k, topo::ValidateLevel::Global);
-  if (report.ok()) {
-    return true;
+  if (!report.ok()) {
+    append(why, view(issue_text(report)));
   }
-  const topo::ValidationIssue &issue = report.issues[0];
-  if (issue.kind == ident::ElemKind::Face) {
-    faces.append(places.lookup(made.k.face_id(topo::FaceRef(issue.index))));
-    if (issue.other_face != ident::NONE) {
-      faces.append(places.lookup(made.k.face_id(topo::FaceRef(issue.other_face))));
-    }
-  }
-  why = issue_text(report);
-  return false;
+  return report.ok();
 }
 
-/* Checks each group alone. Faces of two groups don't touch, so that is enough for all of them together. An instance
- * that is only shifted, mirrored and turned by quarters is as valid as its body, which is checked once. */
-bool Assembled::check_groups()
+/* Checks the instances that are copied, each alone. Faces of two groups don't touch, and the union has checked what is
+ * joined, so that is enough for all together. An instance that is only shifted, mirrored and turned by quarters is as
+ * valid as its body, which is checked once. */
+bool Assembled::check_copies()
 {
   Vector<uint8_t> checked; /* by body */
   checked.resize(bodies.size());
   std::fill(checked.begin(), checked.end(), uint8_t(0));
   for (const Group &group : groups) {
-    if (group.only >= 0 && placed[group.only].exact) {
-      uint8_t &done = checked[parts[group.only].body];
-      if (done) {
-        continue;
-      }
-      done = 1;
+    if (group.only < 0) {
+      continue;
     }
-    Vector<uint32_t> faces;
-    string why;
-    if (!is_valid(placed_parts(*group.placed), faces, why)) {
-      Vector<FaceFrom> alone;
-      if (group.only >= 0) {
-        alone.append(FaceFrom{uint32_t(group.only), 0, 0});
-        faces.clear();
-      }
-      return fail(group.only >= 0 ? alone : group.joined.from, faces, view(why));
+    uint8_t &done = checked[parts[group.only].body];
+    if (group.placed->exact && done) {
+      continue;
+    }
+    done = done || group.placed->exact;
+    string why = "it isn't a valid body where it stands, with its points on the grid: ";
+    if (!is_valid(placed_parts(*group.placed), why)) {
+      return fail(uint32_t(group.only), view(why));
     }
   }
   return true;
@@ -580,7 +563,7 @@ static void body_realize(OpCall &call)
 {
   Assembled all(call);
   if (all.read_tables() && all.read_parts() && all.check_columns() && all.place() && all.join() &&
-      all.check_groups())
+      all.check_copies())
   {
     all.find_gaps();
     all.finish();

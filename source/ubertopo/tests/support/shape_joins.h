@@ -213,6 +213,11 @@ struct Placed {
   Frame frame;
   bool mirrored = false;
 };
+inline Frame turned_by(Frame f, std::array<double, 4> turn)
+{
+  std::copy(turn.begin(), turn.end(), f.turn);
+  return f;
+}
 /** Rows with the keys 0, 1, … */
 inline std::vector<Placed> placed_at(const std::vector<std::array<double, 3>> &places)
 {
@@ -402,9 +407,11 @@ struct BodyFacts {
   std::map<PersistentId, std::array<int64_t, 3>> points;
   std::map<PersistentId, Space> spaces;
 
-  explicit BodyFacts(const Body &body)
+  explicit BodyFacts(const Body &body) : BodyFacts(parts_in(body))
   {
-    UT_CHECK(shape::parts_of(body, parts));
+  }
+  explicit BodyFacts(BodyParts from) : parts(std::move(from))
+  {
     std::vector<std::array<int64_t, 3>> at;
     for (const BodyParts::Vertex &v : parts.vertices) {
       const auto p = geom::to_double3<geom::Lattice>(v.at);
@@ -489,6 +496,12 @@ struct BodyFacts {
       equal += keys.insert(face.draw_key).second ? 0 : 1;
     }
     return equal;
+  }
+  static BodyParts parts_in(const Body &body)
+  {
+    BodyParts out;
+    UT_CHECK(shape::parts_of(body, out));
+    return out;
   }
   /** Everything but the ids. */
   std::multiset<std::string> without_ids() const

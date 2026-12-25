@@ -74,6 +74,7 @@ ut_test(test_shape_body_columns.cc ubertopo_shape ubertopo_proc)
 ut_test(test_shape_wire.cc ubertopo_shape ubertopo_proc)
 ut_test(test_shape_wire_random.cc ubertopo_shape ubertopo_proc)
 ut_test(test_shape_realize.cc ubertopo_shape ubertopo_proc)
+ut_test(test_shape_realize_random.cc ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_body PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the proof graphs of plan 2026-12-24-simple-building, without coredcc
 ut_test(test_proc_building_proof.cc ubertopo_csg ubertopo_shape ubertopo_proc)
