@@ -145,16 +145,17 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `curve.polyline` | Op | points → curve | Straight runs between points, open or closed | Input keys | G2, G5 | Yes, in stage 1 of [plan 6](../../plans/2026-12-24-barriers-and-power-lines-outcome.md) | S |
 | `curve.stations` | Op | curve, spacing, anchor, spread → Coll of frames with `number`, `next`, `is_last`, `distance`, `corner` | Points at regular distances, or at the corners with equal gaps between them. The wires of G2 need `next` and `is_last` | Station number from the anchor, or (corner key, number in the run) | G2, G3, G5 | Yes, for straight runs, in stage 1 of plan 6. Given marks and curved runs are missing | M |
 | `array.linear`, `array.radial` | Group | count, step → Coll of frames | Frames in a row, grid or ring | (i, j) | G5 | No | S |
-| `sweep` | Op | Profile, polyline, corner rule → Body | Straight prisms with mitred corners; upright or minimally twisting | (profile edge, path segment) | G2, G5 | No; a curved `Sweep` surface is planned for P4d | M |
-| `revolve` | Op | Profile, segments → Body | Faceted turned shape: poles, trunks, tanks | (profile edge, segment) | G2, G4 | Tests only, on UV meshes: `tests/gen/uv_cases/shapes.h` | S |
-| `body.mirror` | Op | Body, plane → Body | Adds the mirrored half; what lies on the plane is shared, not copied | ("mirror"), parent is the source element | G2 | No (Boolean operands can be mirrored: `csg/input.h`) | M |
+| `sweep` | Op | section, curve, material → shape | Straight prisms with mitred corners, upright | (path corner, section corner) | G2, G5 | Yes, in stage 2 of plan 6, for straight runs. A minimally twisting one is missing, and a curved `Sweep` surface is planned for P4d | M |
+| `revolve` | Op | section, segments, material → shape | Faceted turned shape: poles, trunks, tanks | (section corner, segment) | G2, G4 | Yes, in stage 2 of plan 6 | S |
+| `shape.mirror` | Op | shape, plane → shape | Adds the mirrored half; what lies on the plane is shared, not copied | ("mirror"), parent is the source element | G2 | Yes, in stage 2 of plan 6 | M |
+| `body.set_columns` | Op | body, Coll of faces, names → body | Writes numbers and flags to the faces of a body, such as `porosity` | – | G2 | Yes, in stage 2 of plan 6 | S |
 | `proto.make` | Op | Body → Proto | Makes a shared part | – | G2, G4, G5 | Yes, as `proto.make.TYPE` in stage 0, and as `proto.make.body` in stage 1 | S |
 | `connector.add` | Op | list, name, kind, point, directions → list | Adds a connector to the list that `proto.make` takes. Only for calculated numbers; constants are entries of a parameter | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
 | `place.at`, `place.connectors`, `place.mate` (fastened) | Op | See stage 0 | Put parts on frames, give their connectors as frames, and attach parts to them | See stage 0 | G2–G5 | Yes, in stage 0 | M |
 | `wire.span` | Op | Coll with `frame` and `to_frame`, sag, radius → Body | Catenary wires with a radius attribute | (pair key, wire number) | G2 | Partly: `curves/catenary.h`, `Editor::make_edge`, `set_edge_curve` | S |
 | `body.realize` | Op | Place → Body | Copies instances into one complex, for analysis that needs it | (instance id, element id) | G2, G5, export | Tests only, for test bodies: `tests/support/proc/placement_ops.h`. Plan 6 builds the real one (PD-025) | M |
 
-- **Mirroring an instance** costs nothing: the placement record carries a mirrored flag. `body.mirror` is only
+- **Mirroring an instance** costs nothing: the placement record carries a mirrored flag. `shape.mirror` is only
   for building one symmetric part, such as a tower's cross-arm.
 - **Arrays make frames, not geometry.** `place.at` then decides what stands on them.
 - **G2's graph in the tests** (`g2_recipe` in `source/ubertopo/tests/dcc/proc_generators.h`) also uses `profile.from_curve`, `body.tag`, `body.empty` and
@@ -206,7 +207,7 @@ Each generator was walked through its nodes.
 | Generator | Path through the nodes | Latest stage |
 |---|---|---|
 | G1 | input → profile.make → frame.fit → series → extrude → roof.pitched → shape.faces, filter → layout.grid → random.pick → face.openings → attr.set, shape.set_faces → body.finish → proto.make.body → place.set → output | 1 |
-| G2 | connector.add; revolve, extrude, body.mirror → proto.make (pole, cross-arm, insulator); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; body.realize; extrude (fence) and sweep (wall) → body.finish → output | 2 |
+| G2 | connector.add; revolve, extrude, shape.mirror → body.finish → proto.make (pole, cross-arm, insulator); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; body.realize; extrude (fence) and sweep (wall) → body.finish → output | 2 |
 | G3 | input → terrain.grid → terrain.body; curve.alignment → curve.stations; road.section → corridor.fit → corridor.place → body.finish → output | 3 |
 | G4 | sample.lattice → field.noise → query.inside, query.distance → filter → prune.spacing → random.pick → ground.height → place.at (revolve, extrude, proto.make for the trees); aggregate → stand.record → output | 4 |
 | G5 | profile.inset → layout.grid → seed.derive → group.map (G1) → group (G2, G3, G4) → place.mate (gate, mast) → merge → output | 5 |

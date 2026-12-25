@@ -9,7 +9,7 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 
 ## Two types
 
-- **`shape`** is the building while it is being made: points, flat faces, and a table with a row for each face. Making and changing one is cheap.
+- **`shape`** is the building while it is being made: points, faces, and a table with a row for each face. Making and changing one is cheap.
 - **`body`** is the finished building, a cell complex with its rooms. `body.finish` makes it from a shape, once, at the end. A prototype takes only a `body`, so the step can't be forgotten.
 
 ## How to make a building
