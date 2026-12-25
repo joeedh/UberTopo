@@ -1,6 +1,6 @@
 # A block that shows a graph's output (milestone K1)
 
-- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). To be built after plan 6.
+- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). Being built since 2026-12-25, on the branch `procedural/generated-output`. Plan 6 is merged.
 - **Asked for by** forge-planner on 2026-12-24, for milestone K1 of the strategy: a generated building seen in a forgedcc render. The owner agreed to the request for a plan.
 - **Not in this plan:** what a material's name means, and drawing an object with several materials. forge-planner writes that plan, for forgedcc.
 - **How claims are marked:** [run] in the prototype, [read] in the source, [inferred] from it, or **not checked**. coredcc was read at `172d291`, UberTopo at `a057c48`.
@@ -31,7 +31,7 @@
 - **A copy of a building shares its graph,** as copies share data elsewhere, so editing one changes both [run]. A command makes an independent copy (section 3).
 - The output can't be edited. A command that copies it into an ordinary complex can come later.
 - Runs block the program while they last: 9 ms for 3 storeys and 78 ms for 30 [read, plan 5's outcome].
-- It is built after plan 6, because both change `body` and the table of ops.
+- It comes after plan 6, because both change `body` and the table of ops.
 
 ## 3. What the document holds
 
@@ -95,7 +95,7 @@
 
 `ubertopo.Generated` implements `RenderGeometry` and `Spatial`.
 
-- **Which outputs:** a `body`, a table of instances, and with plan 6 an `assembly`. G1 gives a table with one placement [read].
+- **Which outputs:** a `body`, a table of instances, and an `assembly`. G1 gives a table with one placement [read].
 - **One mesh:** each placed body is turned into metres (its coordinates are whole steps of 2⁻¹³ m), then moved by its frame. Mirrored placements turn the winding.
 - **Normals** come from the exact coordinates, one for each face, as for the complex.
 - **Precision:** positions are `float`s. 1 km from the block's origin that is about 0.06 mm, and at 10 km about 1 mm. Something far away belongs into the object's transform.
@@ -181,7 +181,7 @@
 | `InstanceIndex` can be used by a block without `RenderInstances`, with a scale in the matrices | [run], at most 0.006 mm off |
 | The search structures for `Lattice` work on a frozen body without an editor | [run] |
 | UberTopo builds with coredcc `172d291` | [run], five of its dcc tests pass |
-| forgedcc builds with it | **Not checked** |
+| forgedcc builds with it | [run]: forgedcc's master has pinned `172d291` since 2026-12-24, and needed no change |
 | A script can make G1's graph, with its lists | [read], not run under Node |
 | The hash of a run's outputs is there at no extra cost | [read]. It doesn't cover the choice of output or the version of the mesh code |
 | The check of unchanged blocks is cheap | [run]: 0.0004 ms for one block, 0.04 ms for 100 |

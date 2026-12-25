@@ -1,6 +1,6 @@
 # Procedural plan 6, barriers and power lines: outcome
 
-- **Status:** all 5 stages are built, on the branch `procedural/barriers-and-power-lines`. Not merged yet.
+- **Status:** all 5 stages are built, and merged on 2026-12-25 ([UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)).
 - The plan is [2026-12-24-barriers-and-power-lines.md](2026-12-24-barriers-and-power-lines.md). [ops.md](2026-12-24-barriers-and-power-lines/ops.md) describes the ops as they are built.
 - [procedural-barriers.md](../design/procedural-barriers.md) says how to make fences, walls and power lines with them.
 
