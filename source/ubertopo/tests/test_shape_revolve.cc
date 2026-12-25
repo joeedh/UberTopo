@@ -10,6 +10,7 @@
 #include "support/proc_op_times.h"
 #include "support/shape_dump.h"
 #include "support/shape_random.h"
+#include "support/shape_roofs.h"
 #include "support/shape_sweeps.h"
 
 #include "ubertopo/proc/text.h"
@@ -195,6 +196,26 @@ void test_refusals()
   UT_CHECK(b.refuses({{"a", 0, 0}, {"b", 9000, 0}, {"c", 0, 1}}, 12, "the corner \"b\" is more than 8192 m"));
 }
 
+/* Openings in the sides of a square column, and the refusals for shapes without upright rectangles and roofs. */
+void test_other_ops()
+{
+  const auto cut = [](double top) {
+    return PartBench([top](DefMaker &d) {
+      const SectionPoints section = {{"a", 0, 0, "end"}, {"b", 4, 0, "wall"}, {"c", top, 3, "end"}, {"d", 0, 3, ""}};
+      const std::string shape = add_revolve(d, section, 4);
+      return d.add("face.openings",
+                   {{"shape", shape}, {"openings", add_grid(d, shape, Ground::Windows)}, {"depth", number(0.1)}});
+    });
+  };
+  PartBench niches = cut(4);
+  niches.run_ok();
+  UT_CHECK(is_text(size_text(niches.shape(0)), "2 end 4 pane 16 reveal 4 wall, 40 points"));
+  UT_CHECK(cut(3).fails(ErrorCode::OpFailed,
+                        "in the face \"wall\" of the side \"b\" (row 1), which isn't an upright rectangle"));
+  PartBench roofed([](DefMaker &d) { return add_roof(d, add_revolve(d, kPole, 12), kGable, 1); });
+  UT_CHECK(roofed.fails(ErrorCode::OpFailed, "roof.pitched: no face has the class \"roof\""));
+}
+
 void test_ids()
 {
   RevolveBench b, c;
@@ -352,6 +373,7 @@ int main(int argc, char **argv)
   test_parts();
   test_refusals();
   test_ids();
+  test_other_ops();
   test_random(200, 1);
   test_hashes();
   return ut_test_end();
