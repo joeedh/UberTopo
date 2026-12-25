@@ -23,7 +23,9 @@
 #include "coredcc/scene/capabilities.h"
 #include "coredcc/scene/render_geometry.h"
 
+#include <map>
 #include <memory>
+#include <tuple>
 
 namespace ubertopo::dcc {
 
@@ -85,6 +87,16 @@ struct GeneratedOutput {
   uint64_t epoch = 0;
 };
 
+struct Generated;
+/** An item of the block's collection `faces` (generated_faces.h). It holds no number of a face, as the next run can
+ * give the face another one. */
+struct GeneratedFace {
+  const Generated *block = nullptr;
+  ident::PersistentId placement, face;
+  /** Which of the faces with the same two ids. Nearly always the only one. */
+  uint32_t nth = 0;
+};
+
 /** The block's data. */
 struct Generated {
   /** Has `graph`. */
@@ -96,6 +108,9 @@ struct Generated {
 
   /** In memory only. Null before the first update. */
   std::shared_ptr<const GeneratedOutput> shown;
+  /** The faces that somebody asked for, by placement, face and nth. The datapath keeps pointers to them, so none is
+   * removed while the block is there. */
+  mutable std::map<std::tuple<ident::PersistentId, ident::PersistentId, uint32_t>, GeneratedFace> face_items;
 
   coredcc::BlockId graph() const;
 

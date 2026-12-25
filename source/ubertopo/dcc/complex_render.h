@@ -21,6 +21,7 @@
  * document can see. */
 
 #include "ubertopo/dcc/complex_block.h"
+#include "ubertopo/dcc/render_spaces.h"
 #include "ubertopo/topo/face_mesh.h"
 #include "ubertopo/topo/occupancy.h"
 #include "ubertopo/topo/regions.h"
@@ -223,22 +224,6 @@ render_face_ref(const coredcc::Library &lib, coredcc::BlockHandle h, double vers
   ref.type = coredcc::StructId::of(kFaceStruct);
   return ref;
 }
-
-/** The regions a complex's faces bound, for a renderer that cuts it open. */
-struct RenderSpaces {
-  enum class State : uint8_t {
-    NotStated, /* nothing says which regions are solid or empty; the lists are empty */
-    Lost,      /* something does, but the regions can't be built; the lists are empty */
-    Known,
-  };
-  State state = State::NotStated;
-  /** By region row. */
-  litestl::util::Vector<topo::Occupancy> occupancy;
-  /** Two region rows for each face number: behind the face, then in front of
-   * it. NONE for a number that is no live face's. A face without a number (-1)
-   * isn't here. */
-  litestl::util::Vector<uint32_t> sides;
-};
 
 /** O(1) when nothing is stated. Dirty regions are built on a copy of the
  * complex, which costs far more than the lists. */

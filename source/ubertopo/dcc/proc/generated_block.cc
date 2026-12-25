@@ -1,6 +1,7 @@
 #include "ubertopo/dcc/proc/generated_block.h"
 
 #include "ubertopo/dcc/complex_block.h"
+#include "ubertopo/dcc/proc/generated_faces.h"
 
 #include "coredcc/api/struct.h"
 #include "coredcc/base/iface/owned.h"
@@ -278,7 +279,7 @@ struct GeneratedProvider {
     if (!g) {
       return 0;
     }
-    uint64_t bytes = sizeof(Generated) + g->output.size();
+    uint64_t bytes = sizeof(Generated) + g->output.size() + g->face_items.size() * sizeof(GeneratedFace);
     if (g->shown) {
       bytes += sizeof(GeneratedOutput) + g->shown->used.size() * sizeof(UsedGraph);
       bytes += g->shown->mesh ? uint64_t(g->shown->mesh->bytes()) : 0;
@@ -409,7 +410,9 @@ cd::Status register_generated(cd::Runtime &rt)
   CDCC_TRY((cd::registerImpl<cd::Spatial, Generated>(rt, kGeneratedType)));
   CDCC_TRY((cd::registerImpl<cd::Invalidation, Generated>(rt, kGeneratedType)));
   CDCC_TRY((cd::registerImpl<cd::RenderGeometry, Generated>(rt, kGeneratedType)));
-  return rt.ext<cd::ApiRegistry>().add(generated_struct()).status();
+  cd::ApiStruct block = generated_struct();
+  CDCC_TRY(add_generated_faces(rt, block));
+  return rt.ext<cd::ApiRegistry>().add(std::move(block)).status();
 }
 
 } // namespace ubertopo::dcc

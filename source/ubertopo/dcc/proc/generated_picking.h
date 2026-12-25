@@ -15,6 +15,7 @@
  */
 
 #include "ubertopo/shape/body_search.h"
+#include "ubertopo/shape/placed_faces.h"
 #include "ubertopo/shape/placed_mesh.h"
 
 #include "coredcc/scene/instance_index.h"
@@ -29,6 +30,7 @@ namespace ubertopo::dcc {
  *
  * - The search structures are made when somebody first picks: an index over the placements, and one structure for each
  *   different body. A slider that makes a new building in every frame doesn't pay for them.
+ * - The same goes for faces(), a small list that finds a face by its ids. Whoever only picks doesn't make it.
  * - So it changes when it is asked for the first time, though nobody can see that. Use it only on the document's
  *   thread, as coredcc uses a Spatial.
  */
@@ -49,12 +51,15 @@ public:
    * tests the triangles themselves. */
   proc::Vector<int32_t> faces_in(const coredcc::RegionQuery &query) const;
 
+  /** Finds a face of the mesh by the ids of its placement and its own. */
+  const shape::PlacedFaces &faces() const;
+
   /** Whether somebody has picked. */
   bool built() const
   {
     return built_;
   }
-  /** An estimate of the memory of the search structures. 0 before the first pick. */
+  /** An estimate of the memory of what was made. 0 before anybody asked for anything. */
   int64_t bytes() const;
 
 private:
@@ -65,6 +70,7 @@ private:
   /** The places are those in PlacedMesh::placements, and the prototypes those in searches_. */
   mutable coredcc::InstanceIndex index_;
   mutable proc::Vector<shape::BodySearch, 1> searches_;
+  mutable std::unique_ptr<const shape::PlacedFaces> faces_;
 };
 
 /** How a hit names a face. */
