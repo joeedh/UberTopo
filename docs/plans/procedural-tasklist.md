@@ -110,7 +110,7 @@ What the [simple building](2026-12-24-simple-building-outcome.md#for-later-plans
 
 | Task | Note |
 |---|---|
-| Show generated output in the editor | Render geometry from UberTopo (B3) and instances in forgedcc's renderer, which has none. Wanted before G1 can be looked at in forgedcc |
+| Show generated output | [Draft plan](2026-12-24-generated-output.md) for a block that shows what a graph makes, asked for by forge-planner on 2026-12-24 (milestone K1). To be built after plan 6, if the owner approves it. Instances in forgedcc's renderer have no plan yet |
 | Mate solver for closed loops | Loops are an error until then |
 | Skeletal animation | The skeletal system in coredcc, the deformation code in UberTopo (PD-001); design later |
 | Script language | In-house (DEC-025); G1 will show how soon it is needed |
