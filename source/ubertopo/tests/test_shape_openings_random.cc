@@ -8,8 +8,7 @@
  * Whatever the op accepts has to pass. What it refuses is cut without its checks, and the test counts how much of that
  * the full check would have accepted. */
 
-#include "support/shape_openings.h"
-#include "support/splitmix64.h"
+#include "support/shape_random.h"
 
 #include <cstring>
 
@@ -18,30 +17,6 @@ using namespace ubertopo::proc;
 using namespace ubertopo::test;
 
 namespace {
-
-class Random {
-public:
-  explicit Random(uint64_t seed) : rng_(seed) {}
-  double unit()
-  {
-    return double(rng_.next() >> 11) * 0x1p-53;
-  }
-  double in(double low, double high)
-  {
-    return low + (high - low) * unit();
-  }
-  int below(int n)
-  {
-    return int(unit() * n);
-  }
-  bool chance(double p)
-  {
-    return unit() < p;
-  }
-
-private:
-  litestl::test::SplitMix64 rng_;
-};
 
 /* ---- Buildings ---- */
 
@@ -55,7 +30,7 @@ bool is_profile(const Outline &outline)
   return bool(shape::make_profile(std::move(corners), why));
 }
 
-Outline random_outline(Random &r)
+Outline random_outline(ShapeRandom &r)
 {
   Outline out;
   const double w = r.in(3, 20), h = r.in(3, 15);
@@ -92,61 +67,6 @@ Outline random_outline(Random &r)
   return r.chance(0.5) ? turned(out, r.in(0, 6.3)) : out;
 }
 
-/* Openings in some of the walls of the shape `s`. Most are in order, and some are too close to something. */
-OpeningTable random_openings(Random &r, const Shape &s, double wrong)
-{
-  OpeningTable out;
-  out.kinds = r.chance(0.8);
-  for (int face = 0; face < s.faces().size(); face++) {
-    shape::WallFrame wall;
-    /* rarely in a wall that has holes, and in the panes and reveals of a first call */
-    const bool is_new = s.loops()->loops_of(face) == 1 && s.thickness(face) == 0 && s.face_class(face) != "reveal";
-    const double chance = !is_new ? 0.03 : s.face_class(face) == "wall" ? 0.6 : 0.2;
-    if (!r.chance(chance) || !shape::find_wall(s, face, wall)) {
-      continue;
-    }
-    const double length = wall.length * shape::kStep, height = (wall.high - wall.low) * shape::kStep;
-    const int bays = 1 + r.below(length > 6 ? 5 : 2);
-    for (int bay = 0; bay < bays; bay++) {
-      const double from = length * bay / bays + 0.0201, to = length * (bay + 1) / bays - 0.0201;
-      if (to - from < 0.05 || height < 0.1) {
-        continue;
-      }
-      double left = r.in(from, to - 0.02), right = r.in(left + 0.015, to);
-      double low = r.chance(0.2) ? 0.02 : r.in(0.02, height * 0.6), high = r.in(low + 0.015, height - 0.02);
-      if (r.chance(wrong)) {
-        /* about 2 cm away from an edge, or anywhere */
-        switch (r.below(4)) {
-        case 0:
-          left = r.in(-0.02, 0.05);
-          break;
-        case 1:
-          high = height - r.in(-0.02, 0.05);
-          break;
-        case 2:
-          low = r.in(-0.02, 0.05);
-          break;
-        default:
-          left = r.in(0, length);
-          right = left + r.in(0.02, length / 2);
-        }
-      }
-      if (!(right - left > 0.011 && high - low > 0.011)) {
-        continue;
-      }
-      out.rows.push_back({"", (left + right) / 2, low, right - left, high - low, r.chance(0.2) ? "door" : "",
-                          r.chance(0.1), "", face});
-    }
-  }
-  return out;
-}
-
-double random_depth(Random &r)
-{
-  const double p = r.unit();
-  return p < 0.2 ? 0 : p < 0.7 ? r.in(0.01, 0.3) : p < 0.95 ? r.in(0.3, 1.5) : r.in(1.5, 15);
-}
-
 struct Case {
   CutPlan plan;
   /** Whether an opening has no pane. */
@@ -156,7 +76,7 @@ struct Case {
 /* The second table is made for the shape that the first one gave, as far as that could be cut. */
 Case random_case(uint64_t seed)
 {
-  Random r(seed);
+  ShapeRandom r(seed);
   Case out;
   Building &b = out.plan.building;
   b.outline = random_outline(r);

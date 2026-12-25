@@ -21,23 +21,6 @@ using shape::StepPoint;
 
 namespace {
 
-/* The corners of a loop, as `1.5,0,1 2.5,0,1` in metres, or in steps. */
-std::string points_text(const Shape &s, int face, int loop, bool steps = false)
-{
-  const shape::Loops &loops = *s.loops();
-  const int at = loops.first_loop(face) + loop;
-  string out;
-  for (int i = 0; i < loops.size(at); i++) {
-    const StepPoint &p = (*s.places())[loops.points(at)[i]];
-    append(out, i > 0 ? " " : "");
-    for (const int32_t v : {p.x, p.y, p.z}) {
-      append(out, out.size() > 0 && out[out.size() - 1] != ' ' ? "," : "");
-      append_float(out, steps ? double(v) : v * shape::kStep);
-    }
-  }
-  return out.c_str();
-}
-
 /* ---- One opening ---- */
 
 /* A door in the wall at the corner a, which looks to -y: 1 m wide, 1.5 m high, and its pane is 0.25 m behind. */
@@ -317,20 +300,6 @@ CutPlan windows(const Building &building, double x, double depth)
     }
   }
   return out;
-}
-
-/* How many faces and points of @p a are in @p b too, with the same id and draw key. */
-std::string kept_text(const Shape &a, const Shape &b)
-{
-  int faces = 0, points = 0;
-  for (int i = 0; i < a.faces().size(); i++) {
-    const int at = b.faces().ids()->all().index_of((*a.faces().ids())[i]);
-    faces += at >= 0 && (*a.faces().draw_keys())[i] == (*b.faces().draw_keys())[at] && a.corner(i) == b.corner(at);
-  }
-  for (const PersistentId &id : a.point_ids()->all()) {
-    points += b.point_ids()->all().index_of(id) >= 0;
-  }
-  return std::to_string(faces) + " faces, " + std::to_string(points) + " points";
 }
 
 void test_ids()

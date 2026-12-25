@@ -1,6 +1,6 @@
 /* The ops of the simple building as node types: the enum of `logic`, the literals of `select`, the list `corner` as a
  * parameter and the type `profile` as a socket. The bridge has them with nothing of its own. What the ops do is in
- * test_proc_column_choice.cc, test_proc_layout.cc and test_shape_profile.cc, without coredcc. */
+ * test_proc_column_choice.cc, test_proc_layout.cc, test_shape_profile.cc and test_shape_roof.cc, without coredcc. */
 
 #include "proc_author.h"
 #include "proc_spike_dcc.h"
@@ -40,7 +40,7 @@ const struct {
             {"extrude", 4, 1, 0},      {"shape.faces", 1, 1, 0},  {"shape.set_faces", 2, 1, 0},
             {"shape.empty", 0, 1, 0},  {"body.finish", 2, 2, 1},  {"switch.shape", 3, 1, 0},
             {"switch.body", 3, 1, 0},  {"proto.make.body", 2, 1, 1},
-            {"face.openings", 3, 1, 0}};
+            {"face.openings", 3, 1, 0}, {"roof.pitched", 3, 1, 0}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {
@@ -66,7 +66,8 @@ void test_hosts()
   for (const auto &op : kOps) {
     UT_CHECK(!types.find((std::string("proc.") + op.name).c_str()));
   }
-  constexpr const char *kSockets[] = {"proc.profile", "proc.corner", "proc.shape", "proc.body", "proc.occupancy"};
+  constexpr const char *kSockets[] = {"proc.profile", "proc.corner",    "proc.shape",
+                                      "proc.body",    "proc.occupancy", "proc.roof_kind"};
   for (const char *name : kSockets) {
     UT_CHECK(!sockets.find(name));
   }
@@ -197,11 +198,63 @@ void test_house()
                                      std::string::npos);
 }
 
+/* A rectangle with one storey and a roof, whose kind is an input of the graph. */
+void test_roof()
+{
+  Doc d(host_table(true));
+  Recipe r("roofed");
+  RecipeDef &def = r.def("roofed");
+  def.in(1, "roof", "roof_kind", lit("gable"));
+  def.out(2, "shape", "shape");
+  def.out(3, "body", "body");
+  const auto name = [](const char *s) { return cd::PropValue::ofString(s); };
+  def.node(10, "profile.rect", {{"width", lit(10.0)}, {"depth", lit(6.0)}});
+  def.node(11, "series", {{"first", lit(3)}, {"count", lit(1)}});
+  def.node(12, "attr.get", {{"items", at(11, "items")}}, {{"name", name("number")}});
+  def.node(13, "attr.set", {{"items", at(11, "items")}, {"values", at(12, "values")}}, {{"name", name("height")}});
+  def.node(14, "extrude", {{"profile", at(10, "profile")}, {"storeys", at(13, "items")}});
+  def.node(15, "roof.pitched", {{"shape", at(14, "shape")}, {"kind", from_in(1)}, {"pitch", lit(0.5)}});
+  def.node(16, "body.finish", {{"shape", at(15, "shape")}}, {{"check", name("full")}});
+  def.result(2, at(15, "shape"));
+  def.result(3, at(16, "body"));
+  Author author(d, r);
+  const Graph root = author.build();
+  d.good(root.h);
+  dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
+  const auto roofs = [&](const char *want) {
+    proc::Cache cache;
+    proc::State state;
+    proc::RunResult result;
+    proc::RunOptions strict;
+    strict.tier = proc::RunTier::Strict;
+    const bool translated = bridge.translate(root.h);
+    const dcc::ProcGraph &g = bridge.graph();
+    if (!translated || !proc::run(g.program, d.table, g.layout, g.values, state, cache, strict, result)) {
+      fprintf(stderr, "%s\n", (translated ? result.error.describe() : bridge.error().describe()).c_str());
+      return false;
+    }
+    const auto &shape = static_cast<const ubertopo::shape::Shape &>(*result.outputs[0].object());
+    const auto &body = static_cast<const ubertopo::shape::Body &>(*result.outputs[1].object());
+    return is_text(cells_text(*shape.faces().find("class")), want) && body.k.regions.live_count() == 3;
+  };
+  const auto set_kind = [&](const cd::PropValue &v) {
+    UT_CHECK(d.edit(root, "kind", [&](cd::GraphEdit &e) { return e.setInterfaceDefault(1, v); }));
+  };
+  constexpr const char *kGable = "string floor wall wall wall wall floor roof gable roof gable";
+  UT_CHECK(roofs(kGable));
+  set_kind(name("hip"));
+  UT_CHECK(roofs("string floor wall wall wall wall floor roof roof roof roof"));
+  set_kind(cd::PropValue::ofEnum(2));
+  UT_CHECK(roofs("string floor wall wall wall wall floor roof gable gable gable"));
+  UT_CHECK(d.undo() && d.undo() && roofs(kGable));
+}
+
 } // namespace
 
 int main()
 {
   test_hosts();
   test_house();
+  test_roof();
   return ut_test_end();
 }
