@@ -284,7 +284,7 @@ The cache and `RunLimits::max_bytes` count an object once, however many values h
 
 | What | Who has it |
 |---|---|
-| `body.realize`, which copies instances into one body. A version for test bodies exists in `tests/support/proc/placement_ops.*` | Plan 5 |
+| `body.realize`, which copies instances into one body. A version for test bodies exists in `tests/support/proc/placement_ops.*` | Plan 6 (PD-025) |
 | Stations, wires, sweeps and arrays | Plan 6 |
 | A size for each instance | Plan 8 |
 | Joints, checks for loops, and assemblies that are copied as one part | Plan 9 |
