@@ -9,6 +9,7 @@
 #include "support/shape_build.h"
 
 #include "ubertopo/proc/nodes/assembly.h"
+#include "ubertopo/shape/body_search.h"
 
 #include <cstring>
 
@@ -117,6 +118,62 @@ void test_by_hand()
     UT_CHECK(sum.area == 2 * (192 - 24) + 3 * (56 + 20) && std::fabs(sum.volume - 168 * 3) < 1e-9);
   }
   UT_CHECK(mesh_of({}).faces == 0 && has_box(mesh_of({}), {0, 0, 0}, {0, 0, 0}));
+}
+
+/* What finds the triangles of a body has those of its mesh, and gives few of them for a small box. */
+void test_search()
+{
+  using litestl::math::double3;
+  const Block court(kCourtyard);
+  Bodies one;
+  one.append(placed(court.body, "court", Frame()));
+  const PlacedMesh m = mesh_of(one);
+  shape::BodySearch search;
+  UT_CHECK(search.bounds().lo[0] > search.bounds().hi[0]);
+  search.build(one[0].content());
+  const auto all = [](const spatial::Box &) { return true; };
+  /* a number that comes from the sum of the normals of a face, by row: other corners or another order change it */
+  std::vector<double> sums(m.faces), want(m.faces);
+  int triangles = 0;
+  const auto normal = [](const double3 &a, const double3 &b, const double3 &c) {
+    double n[3] = {0, 0, 0};
+    const double3 *corners[] = {&a, &b, &c};
+    for (int i = 0; i < 3; i++) {
+      const double3 &p = *corners[i], &q = *corners[(i + 1) % 3];
+      const double from[3] = {p[0], p[1], p[2]}, to[3] = {q[0], q[1], q[2]};
+      add_corner(from, to, n);
+    }
+    return n[0] + 10 * n[1] + 100 * n[2];
+  };
+  search.for_each_triangle(all, [&](uint32_t row, const double3(&p)[3]) {
+    double3 at[3];
+    for (int i = 0; i < 3; i++) {
+      at[i] = double3(p[i][0] * shape::kStep, p[i][1] * shape::kStep, p[i][2] * shape::kStep);
+    }
+    sums[row] += normal(at[0], at[1], at[2]);
+    triangles++;
+  });
+  for (size_t i = 0; i < m.parts.size(); i++) {
+    for (uint32_t t = m.parts[i].first_index; t < m.index_end(i); t += 3) {
+      const auto at = [&](uint32_t k) {
+        const float *v = &m.positions[3 * size_t(m.indices[t + k])];
+        return double3(v[0], v[1], v[2]);
+      };
+      want[m.parts[i].face] += normal(at(0), at(1), at(2));
+    }
+  }
+  UT_CHECK(triangles == int(m.indices.size() / 3));
+  for (uint32_t f = 0; f < m.faces; f++) {
+    UT_CHECK(std::fabs(sums[f] - want[f]) < 1e-6 && sums[f] != 0);
+  }
+  spatial::Box corner;
+  const double lo[3] = {-10, -10, -10}, hi[3] = {10, 10, 10};
+  corner.add(lo);
+  corner.add(hi);
+  std::vector<bool> met(m.faces);
+  search.for_each_triangle([&](const spatial::Box &b) { return b.overlaps(corner); },
+                           [&](uint32_t row, const double3(&)[3]) { met[row] = true; });
+  UT_CHECK(std::count(met.begin(), met.end(), true) >= 3 && search.bytes() > 0);
 }
 
 /* Turned, moved and mirrored placements of two bodies. */
@@ -346,6 +403,7 @@ int main(int argc, char **argv)
     return 0;
   }
   test_by_hand();
+  test_search();
   test_placements();
   test_limits();
   test_building();

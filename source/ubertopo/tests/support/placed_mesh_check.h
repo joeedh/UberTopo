@@ -173,7 +173,7 @@ inline bool is_sound(const PlacedMesh &m)
     good = good && f.placement >= 0 && f.placement_id == m.placements[f.placement].id;
     const auto &k = static_cast<const Body &>(*m.placements[f.placement].body).k;
     good = good && m.placements[f.placement].first_face + f.row == p.face;
-    good = good && k.face_id(topo::FaceRef(f.row)) == f.face_id;
+    good = good && k.face_id(topo::FaceRef(f.row)) == f.face_id && m.number(f.placement, f.row) == p.face;
   }
   for (size_t i = 0; i < m.positions.size(); i++) {
     lo[i % 3] = std::min(lo[i % 3], double(m.positions[i]));
@@ -185,6 +185,10 @@ inline bool is_sound(const PlacedMesh &m)
   for (size_t i = 0; i < used.size(); i++) {
     good = good && used[i] && (i == 0 || std::string(m.materials[i - 1].c_str()) < m.materials[i].c_str());
   }
+  const int count = int(m.placements.size());
+  good = good && m.number(-1, 0) == PlacedMesh::kNoFace && m.number(count, 0) == PlacedMesh::kNoFace;
+  const uint32_t after = count > 0 ? m.faces - m.placements[count - 1].first_face : 0;
+  good = good && (count == 0 || m.number(count - 1, after) == PlacedMesh::kNoFace);
   return good && vertex == m.vertex_count() && index == m.indices.size() && m.face(m.faces).placement == -1;
 }
 

@@ -35,8 +35,8 @@ cd::Box3d bounds(World &w, cd::BlockHandle object)
   return e.bounds;
 }
 
-/* Whether a click in the middle of a picture of the building finds the object. A host picks its bounds: a face can't be
- * picked yet. */
+/* Whether a click in the middle of a picture of the building finds a face of the object.
+ * test_dcc_proc_generated_picking.cc has the rest. */
 bool picked(World &w, const cd::Box3d &box, cd::BlockHandle object)
 {
   using litestl::math::double3;
@@ -50,7 +50,7 @@ bool picked(World &w, const cd::Box3d &box, cd::BlockHandle object)
   litestl::util::Vector<cd::PickHit> hits;
   UT_CHECK(ok(math.set(view)) && ok(cd::evaluateScene(w.ctx)));
   UT_CHECK(ok(cd::pickScene(w.ctx, w.scene, math, 400, 300, cd::PickOptions(), {}, hits)));
-  return hits.size() == 1 && hits[0].object == object && hits[0].element < 0;
+  return hits.size() == 1 && hits[0].object == object && hits[0].element >= 0 && hits[0].instance == 0;
 }
 
 /* What coredcc gives a renderer, against the bodies. */

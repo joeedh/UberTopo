@@ -37,17 +37,20 @@ struct World : Doc {
     cd::BlockId id;
   };
 
-  /* Without G1 it has no scene either: for loading a file. */
-  explicit World(bool with = true) : Doc(load_kits)
+  World() : World(building_recipe()) {}
+  /* With another graph than G1. */
+  explicit World(const Recipe &r) : Doc(load_kits)
   {
-    if (with) {
-      Recipe r = building_recipe();
-      Author a(*this, r);
-      root = a.build();
-      lib.setFlag(root.h, cd::BlockFlags::Root, false);
-      scene = *cd::newScene(lib, "Scene");
-      ctx.setScene(scene);
-    }
+    Author a(*this, r);
+    root = a.build();
+    lib.setFlag(root.h, cd::BlockFlags::Root, false);
+    scene = *cd::newScene(lib, "Scene");
+    ctx.setScene(scene);
+  }
+  /* World(false) has no graph and no scene: for loading a file. */
+  explicit World(bool with) : Doc(load_kits)
+  {
+    UT_CHECK(!with);
   }
   cd::BlockHandle handle(const cd::PropValue *pointer) const
   {

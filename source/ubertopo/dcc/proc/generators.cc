@@ -10,6 +10,7 @@ namespace ubertopo::dcc {
 
 namespace cd = coredcc;
 using Code = ProcError::Code;
+using MeshPtr = std::shared_ptr<const shape::PlacedMesh>;
 using proc::Hash128;
 using proc::string;
 using proc::Vector;
@@ -100,7 +101,7 @@ void Generators::forget_unused()
     }
   });
   bridges_ = std::move(bridges);
-  litestl::util::Map<Hash128, std::weak_ptr<const shape::PlacedMesh>> meshes;
+  litestl::util::Map<Hash128, std::weak_ptr<const GeneratedPicking>> meshes;
   for (const auto &m : meshes_) {
     if (!m.value.expired()) {
       meshes.add(m.key, m.value);
@@ -165,20 +166,22 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
     return fail(std::move(why));
   }
   next.shown = h.finish();
-  if (const std::weak_ptr<const shape::PlacedMesh> *made = meshes_.lookup_ptr(next.shown)) {
-    next.mesh = made->lock();
+  if (const std::weak_ptr<const GeneratedPicking> *made = meshes_.lookup_ptr(next.shown)) {
+    next.picking = made->lock();
   }
-  if (!next.mesh) {
-    auto mesh = std::make_shared<shape::PlacedMesh>();
+  if (!next.picking) {
+    auto mesh = std::make_unique<shape::PlacedMesh>();
     string why;
     counts_.meshes++;
     if (!shape::build_placed_mesh({bodies.data(), bodies.size()}, mesh_limits(), *mesh, why)) {
       next.shown = Hash128();
       return fail(std::move(why));
     }
-    next.mesh = std::move(mesh);
-    meshes_.add_overwrite(next.shown, next.mesh);
+    next.picking = std::make_shared<GeneratedPicking>(std::move(mesh));
+    meshes_.add_overwrite(next.shown, next.picking);
   }
+  /* It keeps the search structures alive too, so while somebody has the old mesh, an undo finds both. */
+  next.mesh = MeshPtr(next.picking, &next.picking->mesh());
   run.wires = next.mesh->wires;
   return true;
 }

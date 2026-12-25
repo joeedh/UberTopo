@@ -7,7 +7,9 @@
  *   from the origin that is right to about 0.06 mm, and at 10 km to about 1 mm.
  * - Every face has its own vertices and one normal. The normal comes from the exact coordinates.
  * - A mirrored placement turns the triangles round, so that their front stays outside.
- * - Wires have no faces. They are counted, and not drawn. */
+ * - Wires have no faces. They are counted, and not drawn.
+ *
+ * What finds a face of it under the mouse is in body_search.h. */
 
 #include "ubertopo/proc/datum.h"
 #include "ubertopo/proc/nodes/frame.h"
@@ -81,6 +83,8 @@ struct PlacedMesh {
     proc::ObjectPtr body;
     ident::PersistentId id;
     uint32_t first_face = 0;
+    /** From the body's own metres to those of the mesh. */
+    proc::FrameMatrix matrix;
   };
   /** A face number's meaning. */
   struct Face {
@@ -119,8 +123,13 @@ struct PlacedMesh {
   {
     return part + 1 < parts.size() ? parts[part + 1].first_index : uint32_t(indices.size());
   }
-  /** O(log of the placements). */
+  /** What face() doesn't know, and what number() gives for a face that isn't there. */
+  static constexpr uint32_t kNoFace = UINT32_MAX;
+  /** What the face with this number is. O(log of the placements). */
   Face face(uint32_t number) const;
+  /** The way back: the number of the face in row @p row of the body that stands at @p placement. kNoFace if there is
+   * no such row or placement. A face that isn't drawn has a number too. */
+  uint32_t number(int placement, uint32_t row) const;
   /** An estimate of the memory it keeps, its bodies included. */
   int64_t bytes() const;
 };
