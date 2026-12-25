@@ -74,16 +74,18 @@ FramePair random_pair(Rng &rng)
 
 /** What the wires were like. */
 struct Tally {
-  int made = 0, too_deep = 0, lowest_inside = 0;
+  int made = 0, too_deep = 0, too_steep = 0, lowest_inside = 0;
   double end = 0, curve = 0, sag = 0, steepest = 0;
+  /** Of the wires that are too steep: the smallest slope, and the smallest height in metres. */
+  double slope = INFINITY, height = INFINITY;
 };
 
 /* What the sag of the wire has to be, in steps. */
 double wanted_sag(const Hung &w, double span)
 {
   const double ratio = span * kStep / w.of_span;
-  const double metres = w.of_span == 0 ? w.sag : std::min(std::max(w.sag * ratio * ratio, 0.001), span * kStep);
-  return std::floor(metres / kStep + 0.5);
+  const double metres = w.of_span == 0 ? w.sag : std::max(w.sag * ratio * ratio, 0.001);
+  return std::floor(std::min(metres / kStep, span) + 0.5);
 }
 
 void check_wire(const FramePair &pair, const Hung &w, const Placements &wires, int row, Tally &tally)
@@ -145,6 +147,25 @@ bool is_too_deep(const FramePair &pair, const Hung &w)
   return r.depth() > 0x1p26 - 2;
 }
 
+/* Whether the wire is so steep that its points can't be calculated within 1 mm. The curve says that itself. */
+bool is_too_steep(const FramePair &pair, const Hung &w, Tally &tally)
+{
+  const double x = pair.to.at[0] - pair.from.at[0], y = pair.to.at[1] - pair.from.at[1];
+  const double along = std::floor(std::sqrt(x * x + y * y) / kStep + 0.5);
+  const double up = std::floor((pair.to.at[2] - pair.from.at[2]) / kStep + 0.5);
+  const double sag = wanted_sag(w, std::sqrt(along * along + up * up));
+  const double from[3] = {0, 0, 0}, to[3] = {along, 0, up};
+  curves::Catenary3 curve;
+  UT_CHECK(!curves::Catenary3::from_sag(from, to, sag, curve));
+  if (curve.evaluator()->eval_error() < 8) {
+    return false;
+  }
+  tally.too_steep++;
+  tally.slope = std::min(tally.slope, std::fabs(up) / along);
+  tally.height = std::min(tally.height, std::fabs(up) * kStep);
+  return true;
+}
+
 void test_random(uint64_t seed, int count)
 {
   Rng rng(seed);
@@ -180,6 +201,11 @@ void test_random(uint64_t seed, int count)
         pairs.rows.erase(pairs.rows.begin() + i);
         tally.too_deep++;
       }
+      else if (is_too_steep(pairs.rows[size_t(i)], w, tally)) {
+        UT_CHECK(b.refuses({{pairs.rows[size_t(i)]}}, w,
+                           "it is so steep, with so much sag, that its points can't be calculated to 1 mm"));
+        pairs.rows.erase(pairs.rows.begin() + i);
+      }
     }
     const Collection &made = b.of(pairs, w);
     const Placements wires = placements_of(made, PlacementRows::Instances);
@@ -195,6 +221,10 @@ void test_random(uint64_t seed, int count)
   printf("%d wires, %d with their lowest point between the ends, %d refused as too deep, up to %.3g times as high as "
          "long\n  the end is off by %.3g mm at most, the curve by %.3g steps, the sag by %.3g steps\n",
          tally.made, tally.lowest_inside, tally.too_deep, tally.steepest, tally.end * 1000, tally.curve, tally.sag);
+  if (tally.too_steep > 0) {
+    printf("  %d refused as too steep: at least %.3g times as high as long and %.4g m high\n", tally.too_steep,
+           tally.slope, tally.height);
+  }
 }
 
 /* A line of poles in all directions. One pole moves, and only the wires that hang from it change. */

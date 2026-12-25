@@ -171,12 +171,13 @@ static bool find_hang(const double from[3], const double to[3], const Sag &sag, 
     return false;
   }
   if (sag.of_span == 0) {
-    out.sag = to_steps(sag.metres);
-    if (double(out.sag) > span + 0.5) {
+    if (!(sag.metres <= straight + kStep)) {
       append_metres(why, "its span is ", straight, " m");
       append_metres(why, ", which is less than the sag, ", sag.metres, " m");
       return false;
     }
+    /* the rounded ends can be a little closer than the real ones */
+    out.sag = std::min(to_steps(sag.metres), to_steps(span * kStep));
   }
   else {
     const double ratio = span * kStep / sag.of_span;

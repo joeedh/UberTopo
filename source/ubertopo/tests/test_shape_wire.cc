@@ -246,10 +246,15 @@ void test_refusals()
   UT_CHECK(b.refuses({{pair_at({0, 0, 0}, {10, 0, -6000})}}, {6000}, "): it would hang down to 9"));
   UT_CHECK(b.refuses({{pair_at({0, 0, 0}, {10, 0, -6000})}}, {6000},
                      " m below its first end, but a body only has room for 8192 m"));
+  UT_CHECK(b.refuses(
+      {{pair_at({0, 0, 0}, {0.01, 0, 7999})}}, {7999},
+      "): a wire can't hang there: it is so steep, with so much sag, that its points can't be calculated to 1 mm"));
 
   /* the limits themselves are allowed */
   b.of({{pair_at({0, 0, 0}, {40, 0, 0}), pair_at({0, 0, 0}, {0, -40, 0})}}, {40});
   b.of({{pair_at({0, 0, 0}, {0.01, 0, 0}), pair_at({0, 0, 0}, {8000, 0, 0})}}, {0.001});
+  /* rounded to steps, the sag is longer here than the line between the rounded ends */
+  b.of({{pair_at({0, 0, 0}, {800.49 * kStep, 0, 600.49 * kStep})}}, {1000.68 * kStep});
   /* no pairs, no wires */
   UT_CHECK(b.of({}, {1}).size() == 0);
 
@@ -504,10 +509,11 @@ void test_unbuildable()
     p.vertices[1].at[2] = geom::Lattice(1 << 25);
     p.wires[0].catenary = 1e20;
   };
-  UT_CHECK(refuses(steep, "it is too steep for so little sag, so its points can't be calculated closely enough"));
-  UT_CHECK(refuses([](BodyParts &p) { p.vertices[1].at = p.vertices[0].at; }, ""));
-  UT_CHECK(refuses([](BodyParts &p) { p.wires[1].to = p.wires[1].from; }, ""));
-  UT_CHECK(refuses([](BodyParts &p) { p.wires[1].id = p.wires[0].id; }, ""));
+  UT_CHECK(refuses(steep, "it is so steep, with so much sag, that its points can't be calculated to 1 mm"));
+  UT_CHECK(refuses([](BodyParts &p) { p.vertices[1].at = p.vertices[0].at; },
+                   "a wire can't hang there: catenary3: anchors on one vertical line"));
+  UT_CHECK(refuses([](BodyParts &p) { p.wires[1].to = p.wires[1].from; }, "the builder refuses it: DegenerateWire"));
+  UT_CHECK(refuses([](BodyParts &p) { p.wires[1].id = p.wires[0].id; }, "the builder refuses it: DuplicateWireId"));
 }
 
 /* A wire beside a building, in one body. */
