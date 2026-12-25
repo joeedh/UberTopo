@@ -1,6 +1,6 @@
 # Plan 5: shapes and bodies
 
-Part of [the plan](../2026-12-24-simple-building.md).
+Part of [the plan](../2026-12-24-simple-building.md). Both types are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)). Openings, panes, reveals and pitched roofs aren't built yet.
 
 ## A shape
 
@@ -26,14 +26,24 @@ A value of the type `shape` has:
 | `front`, `back` | ref | The space on each side. Null is the outside |
 | `fills` | bool | The face fills a hole of another face, as a pane does |
 
-- **A graph can add columns of its own.** `body.finish` drops them, and says in its documentation which it keeps.
-- **A row that an op adds** gets the empty text, 0, false or no ref in every column that the op doesn't set, because a column can't have gaps.
+**Agreed columns of `spaces`:**
+
+| Column | Type | Meaning |
+|---|---|---|
+| `class` | text | `storey`, or another name such as `attic` |
+| `storey` | ref | The row of the storey |
+| `number` | int | The storey's number |
+
+- **The roof and the parapet** have the `storey` and `number` of the highest storey.
+- **A graph can add columns of its own** to `faces`. `body.finish` keeps `class`, `material` and `thickness`, and drops all others.
+- **A row that an op adds** gets the empty text, 0, false or no ref in every column that the op doesn't set, because a column can't have gaps. A column of frames gets the frame that moves nothing. There is no empty prototype, so with such a column the op fails.
 - **Empty shapes are allowed,** for `switch.shape`. `shape.empty` makes one.
 - **Limits:** a coordinate has at most 26 bits, so a shape reaches ±8,192 m.
 
 ### Checks when an op makes a shape
 
 - Every point is used, and equal positions have one point.
+- Points, faces and spaces all have ids, and no two are equal.
 - A face has a loop with at least three points.
 - Both sides name a space of the shape, or none.
 - Flatness, regions and crossings are left to `body.finish` and to each op's own checks.
@@ -44,9 +54,11 @@ A value of the type `shape` has:
 |---|---|---|
 | Corner of an outline | its key in the list | the same key |
 | Storey | its number (`series`) | the same number |
-| Point | corner, storey, bottom or top of all | – |
+| Point | corner and the storey above it; at the roof and at the parapet's rim the corner alone, each with a name of its own | – |
 | Wall | corner where it starts, storey | the draw keys of both |
-| Floor | the storey above it; the roof has a name of its own | that storey's draw key |
+| Parapet | corner where it starts | the draw key of the corner |
+| Floor | the storey above it | that storey's draw key |
+| Roof | nothing else, since a shape has one | – , it is always the same |
 | Space of a storey | the storey | the same |
 | Pane, reveal | opening, which side | the opening's draw key and the side |
 | Opening | wall, number of the bay | the wall's draw key and the number |
@@ -68,6 +80,6 @@ A value of the type `shape` has:
 A value of the type `body` has the frozen complex, on the grid, and the two lists of names. Nobody changes it.
 
 - **Its ids** are those of the points, edges, faces and regions. Inside a prototype they are sealed (plan 4).
-- **Renaming** a body that leaves a group outside a prototype builds the complex again, because its rows are sorted by id: about 5 ms for 786 faces, and the ids besides. G1 doesn't need it, since its group gives a prototype.
+- **Renaming** a body that leaves a group outside a prototype builds the complex again, because its rows are sorted by id: 8 ms for 811 faces [run]. G1 doesn't need it, since its group gives a prototype.
 - **Its hash** is made from the complex's content hash and the names.
-- **Its saved form** is that of `topo/io.h`, and the names.
+- **Its saved form** is that of `topo/io.h`, and the names. Reading it builds the body again and compares the bytes, so a body that `body.finish` couldn't have made is refused.

@@ -97,7 +97,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
   - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
   - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
-- [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5 so far: stage 1 with its differences from the plan, tests and times, and what the later stages have to know
+- [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5 so far: stages 1 and 2 with their differences from the plan, tests and times, and what the later stages have to know
 - [2026-12-24-simple-building.md](plans/2026-12-24-simple-building.md) — Procedural plan 5, the simple building (G1), **approved, being built**: decisions, what was tried, stages, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-simple-building/`:
   - [shape.md](plans/2026-12-24-simple-building/shape.md) — The types `shape` and `body`: points, faces and spaces as tables, ids, draw keys, names of classes and materials
   - [ops.md](plans/2026-12-24-simple-building/ops.md) — Every op with inputs, outputs, checks and errors

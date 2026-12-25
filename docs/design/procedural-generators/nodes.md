@@ -9,7 +9,7 @@ checked in the source on 2026-12-20, and on 2026-12-24 for placements.
 How to read the tables:
 - **Types.** `Coll`: collection of records with ids and named columns (`coll` in a graph text), in the order in which its
   rows were made. A column that isn't part of a collection is a value of its own (`column`) and knows the ids of its rows. `Profile`: flat polygons with holes, or
-  open polylines, in a frame. `Body`: a cell complex. `Proto`: a reusable part with connectors (`proto`). `Place`: a
+  open polylines, in a frame. `Shape`: points, flat faces and tables of faces and spaces, from which a body is built. `Body`: a cell complex. `Proto`: a reusable part with connectors (`proto`). `Place`: a
   collection of placements. It isn't a type of its own but a `coll` with [agreed columns](../procedural-placements.md#the-agreed-columns). `Ref`: a wired
   persistent id.
 - **Ids.** Every new element is `H128(parent id, node id, discriminator)`, as `derive_generator` in
@@ -117,21 +117,26 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `profile.rect` | Op | width, depth → Profile | A rectangle | The corner's key, `a` to `d` | G1 |
 | `frame.fit` | Op | Profile → Profile, frame | Moves a footprint into a frame of its own along its longest side | Kept | G1, G5 |
 | `layout.grid` | Op | Coll of walls, spacing, margin, width, height, sill → Coll of openings | Evenly spread openings on each wall, as data only | (wall, bay) | G1, G5 |
+| `extrude` | Op | Profile, Coll of storeys, base, parapet → Shape | Walls, floors and a roof for a stack of storeys, and a parapet if asked for | (corner, storey), (storey) | G1 |
+| `shape.faces` | Op | Shape → Coll of faces | The faces with their measures: frame, length, height, area | Kept | G1 |
+| `shape.set_faces` | Op | Shape, Coll of faces → Shape | Writes columns back, such as the material. The table may have only some of the faces | Kept | G1 |
+| `shape.empty` | Op | → Shape | A shape without faces, for `switch.shape` | – | G1 |
+| `body.finish` | Op | Shape, occupancy inside; parameter: quick or full check → Body, number of bent faces | Builds the complex with its regions, states them empty or solid, and checks | Kept | all |
+| `proto.make.body`, `switch.shape`, `switch.body` | Op | See stage 0 | The ops of stage 0 for the types `shape` and `body` | See stage 0 | all |
 
 **Not built yet:**
 
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
-| `measure` | Op | Coll or Body → columns | Length, area, volume, normal, bounds | Kept | all | Partly: `topo/face_volume.h` | S |
-| `extrude` | Op | Profile, levels, caps on or off → Body | Walls, floors and ceilings for a stack of levels; an open profile gives a sheet | (side, level), (cap, level) | G1, G2, G4 | Tests only: `tests/support/prisms.h` | M |
-| `body.elements` | Op | Body, kind → Coll | Faces, edges or regions as records, to filter and tag; tags can be written back | Kept | all | No | S |
+| `measure` | Op | Body → columns | Volume, normals, bounds. `shape.faces` has length, height and area | Kept | – | Partly: `topo/face_volume.h` | S |
+| `extrude` for open profiles | Op | Profile, levels → Body | A sheet, such as a fence | (side, level) | G2 | Tests only: `tests/support/prisms.h` | M |
+| `body.elements` | Op | Body, kind → Coll | Edges or regions as records. Faces have `shape.faces` | Kept | – | No | S |
 | `face.openings` | Op | Body, face Refs, rectangles, depth → Body | Rebuilds each wall with holes; adds reveals and panes | (rectangle key, pane or reveal side) | G1 | Partly: `Editor::make_face` with holes, `kill_face` | M |
 | `roof.pitched` | Op | Body, kind, pitch → Body | Gable, hip or shed on a rectangular plan; refuses others | (eave edge key) | G1 | Tests only: `tests/support/csg_buildings.h` | S |
-| `body.finish` | Op | Body, occupancy by tag → Body | Builds regions, states solid or empty, validates | Kept | all | Yes: `topo/regions.h`, `topo/occupancy.h` | S |
 | `place.set` | Op | See stage 0 | One placement record | None | all | Yes, in stage 0 | S |
 
-- **A parapet needs no node of its own.** It is one more extrusion level above the roof with its cap turned
-  off, which gives a sheet standing on the roof's edge.
+- **A parapet needs no node of its own.** It is an input of `extrude`, and gives a sheet standing on the
+  roof's edge.
 - **Openings are planned as rectangles first and cut last.** The layout can then be inspected, overridden or
   skipped at a coarse level of detail, without touching geometry.
 
@@ -202,7 +207,7 @@ Each generator was walked through its nodes.
 
 | Generator | Path through the nodes | Latest stage |
 |---|---|---|
-| G1 | input → profile.make → frame.fit → series → extrude → roof.pitched → body.elements, filter, measure → layout.grid → random.pick → face.openings → attr.set → body.finish → place.set → output | 1 |
+| G1 | input → profile.make → frame.fit → series → extrude → roof.pitched → shape.faces, filter → layout.grid → random.pick → face.openings → attr.set, shape.set_faces → body.finish → proto.make.body → place.set → output | 1 |
 | G2 | connector.add; revolve, extrude, body.mirror → proto.make (pole, cross-arm, insulator); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; body.realize; extrude (fence) and sweep (wall) → body.finish → output | 2 |
 | G3 | input → terrain.grid → terrain.body; curve.alignment → curve.stations; road.section → corridor.fit → corridor.place → body.finish → output | 3 |
 | G4 | sample.lattice → field.noise → query.inside, query.distance → filter → prune.spacing → random.pick → ground.height → place.at (revolve, extrude, proto.make for the trees); aggregate → stand.record → output | 4 |
