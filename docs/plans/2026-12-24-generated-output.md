@@ -1,6 +1,6 @@
 # A block that shows a graph's output (milestone K1)
 
-- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). Being built since 2026-12-25, on the branch `procedural/generated-output`. Stage 1 is built ([outcome](2026-12-24-generated-output-outcome.md)). Plan 6 is merged.
+- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). Being built since 2026-12-25, on the branch `procedural/generated-output`. Stage 1 and the first part of stage 2 are built ([outcome](2026-12-24-generated-output-outcome.md)). Plan 6 is merged.
 - **Asked for by** forge-planner on 2026-12-24, for milestone K1 of the strategy: a generated building seen in a forgedcc render. The owner agreed to the request for a plan.
 - **Not in this plan:** what a material's name means, and drawing an object with several materials. forge-planner writes that plan, for forgedcc.
 - **How claims are marked:** [run] in the prototype, [read] in the source, [inferred] from it, or **not checked**. coredcc was read at `172d291`, UberTopo at `a057c48`.
@@ -67,7 +67,7 @@
 
 **What `update` does for a block:**
 1. It compares the versions of the graph and of every group that the last run used, and the document's epoch (`Library::epoch()`). If none has changed, it is done. Versions alone aren't enough: a group that is deleted and comes back by undo changes none of them, and the building stayed away [run].
-2. It translates the graph. If the text and the values are those of the last run, it is done.
+2. It translates the graph. If the text and the values are those of the last run, it is done, unless that run failed: the same error can be in another group now.
 3. It runs the graph.
 4. It compares the hash of what is shown with the one from before. Only if that differs does the block get a new version, and only then is the scene told that the block's data changed (positions, topology and materials). Versions come from one counter for the whole process, so that a number never comes back for another output.
 
@@ -82,12 +82,12 @@
 | The block is duplicated | The copy has the same recipe |
 | A deleted graph or group comes back by undo | The next `update` finds the results in the cache |
 | The host never calls `update` | The block is empty, and its state is `NotRun` |
-| The document changed after the last `update` | The block still shows the old output. Its state is `Stale` if one of its graphs has another version, or if something that it refers to is gone or back |
+| The document changed after the last `update` | The block still shows the old output. Its state is `Stale` if `graph` or `output` was set, if one of its graphs has another version, or if one is gone or back |
 
-- **`state` is worked out when it is asked for,** with the check of step 1, so it never says `Ready` for an old output.
-- **`update` is refused inside a function that a render or an evaluation has called,** as forgedcc refuses renders there.
+- **`state` is worked out when it is asked for,** with the check of step 1 but without the epoch, which moves with changes that don't concern the block. So it never says `Ready` for an old output.
+- **`update` is refused while coredcc evaluates a graph or a scene.** coredcc doesn't know when a host draws, so the host must not call `update` from a function that a render calls.
 - **`update` writes nothing that is saved or undone.** So it is no command and has no undo step.
-- **It returns a list** of the blocks that ran, their times and their errors, for a script and for a render's warnings.
+- **It returns a list** of the blocks that ran, their times and their errors, for a script. An error is listed once, so a render's warnings come from the members `state` and `error`.
 - **Rejected: running the graph inside the block's version function,** when a renderer asks. Those functions may change nothing, the block's bounds would be asked for before it, and an error would have nowhere to go.
 - **Rejected: a command "generate".** Agents would forget it and look at an old building.
 
@@ -101,7 +101,7 @@
 - **Precision:** positions are `float`s. 1 km from the block's origin that is about 0.06 mm, and at 10 km about 1 mm. Something far away belongs into the object's transform.
 - **Face numbers** count through all placed faces. A table in the block leads from a number back to the placement and the face.
 - **Materials:**
-  - A triangle has the number of its face's material. The block's names are all names that its bodies use, sorted.
+  - A triangle has the number of its face's material. The block's names are those of all faces that are drawn, sorted.
   - A placement's column `material` counts for faces without one of their own.
   - The empty name stays, and means "not stated".
 - **UVs:** bodies have none yet. The mesh has no `uv`, and textures that need one don't work.
@@ -124,8 +124,8 @@
 **UberTopo**
 - `UBERTOPO_COREDCC_TAG` goes to `172d291` or later, for the material numbers. litestl stays where it is [read]. **Done** in stage 1.
 - The table with all ops was only in test code. **Done** in stage 1: it is `shape::add_all_ops()`, without coredcc.
-- A new kit `ubertopo.procedural` registers the graph kind, the nodes and the block type, and coredcc's commands on graphs. A host without generators doesn't load it. **Done** in stage 1, except for the block type, which comes with stage 2.
-- A function that turns an error of a run into the graph's block and node. The bridge has it for errors of a translation only [inferred].
+- A new kit `ubertopo.procedural` registers the graph kind, the nodes and the block type, and coredcc's commands on graphs. A host without generators doesn't load it. **Done** in stages 1 and 2.
+- A function that turns an error of a run into the graph's block and node. **Done** in stage 2: it is `dcc::run_error()`.
 
 **forgedcc** (stages 3 and 4 here)
 - Both submodules move. It links `ubertopo_dcc_proc`, which brings `proc` and `shape`, and loads the kit. None of that is done today [read].
@@ -150,7 +150,7 @@
 | # | What | Where | Shows |
 |---|---|---|---|
 | 1 | The new coredcc, the table of ops in `shape/`, the kit with the graph kind | UberTopo | The kind works in a strict host |
-| 2 | The block with its commands, `Generators`, the mesh with materials, bounds, picking | UberTopo | G1 as a mesh, through coredcc's `GeometryBuffers` |
+| 2 | The block with its commands, `Generators`, the mesh with materials, bounds, picking. In two parts: picking, the kept document and the random edits are the second | UberTopo | G1 as a mesh, through coredcc's `GeometryBuffers` |
 | 3 | Links, kit, collections, `update`, warnings, the script function, a test that makes G1 from a script | forgedcc | **K1's picture,** in one material until forgedcc's plan for several is built |
 | 4 | References to faces, their properties, the list of rooms; face paths and `pickKey` | both | A face of a building named from a picture |
 | 5 | `RenderInstances`, wires as tubes. It needs a plan for forgedcc first | both | G2 |
@@ -170,7 +170,7 @@
 - **Several blocks** with one graph, several objects with one block, a deleted graph, a group that two graphs share.
 - **forgedcc:** the script's picture against the same building made as an ordinary complex.
 
-**Measured:** `update` with nothing changed, for 1 and 100 blocks. The mesh of G1 with 3 and 30 storeys. A building's first picture, and one after a change of a value.
+**Measured:** `update` with nothing changed, for 1 and 100 blocks. The mesh of G1 with 3 and 30 storeys. A building's first picture, and one after a change of a value. The first two are in the [outcome](2026-12-24-generated-output-outcome.md); the pictures need forgedcc.
 
 ## 10. Claims this plan depends on
 
@@ -184,7 +184,7 @@
 | forgedcc builds with it | [run]: forgedcc's master has pinned `172d291` since 2026-12-24, and needed no change |
 | A script can make G1's graph, with its lists | [read], not run under Node |
 | The hash of a run's outputs is there at no extra cost | [read]. It doesn't cover the choice of output or the version of the mesh code |
-| The check of unchanged blocks is cheap | [run]: 0.0004 ms for one block, 0.04 ms for 100 |
+| The check of unchanged blocks is cheap | [run]: 0.0003 ms for one block, 0.03 ms for 100, with the real block |
 | The list of rooms works on a frozen body, with mirrored placements | **Not checked** |
 
 ## 11. Stop rule

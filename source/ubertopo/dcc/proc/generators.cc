@@ -202,8 +202,8 @@ void Generators::make(const ProcOps &ops, const Generated &block, GeneratedOutpu
   values.str(proc::view(graph.run));
   next.values_text = values.finish();
   const GeneratedOutput *old = block.shown.get();
-  /* An error of the run is looked for again, because its place may be in another group now. That costs little: the cache
-   * has the results up to there. */
+  /* An error of the run is looked for again, because its place may be in another group now. That costs little: the
+   * cache has the results up to there. */
   const bool settled = old && (old->state == GeneratedState::Ready ||
                                (old->state == GeneratedState::Failed && old->error.code == Code::Output));
   same = settled && old->graph == next.graph && old->output == next.output && old->graph_text == next.graph_text &&
