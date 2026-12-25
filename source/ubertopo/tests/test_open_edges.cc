@@ -1,11 +1,12 @@
 /* topo/query/open_edges.h (plan 2026-12-24-open-edges-add-face): which edges are open, and the loops they form. Each mesh
  * is tried with its vertices and faces in many orders, since the walk starts at the first row, and with some faces turned
- * round. No coredcc. */
+ * round. No coredcc. LITESTL_TEST_SCALE_DIV (sanitizer builds) leaves out the time limit of the long strips. */
 
 #include "support/face_lists.h"
 
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 
 using namespace ubertopo;
@@ -18,6 +19,13 @@ using ops_test::V3;
 namespace {
 
 constexpr uint32_t kOrders = 100;
+
+/* Set in sanitizer builds, which run 2 to 10 times slower: their times say nothing about the walk. */
+bool sanitized()
+{
+  const char *e = getenv("LITESTL_TEST_SCALE_DIV");
+  return e && atoi(e) > 1;
+}
 
 /* every order of @p l has @p open open edges and the loops @p want */
 void expect(const char *what, const Lists &l, size_t open, const std::multiset<Corners> &want, bool flip = true)
@@ -146,7 +154,8 @@ void test_strips()
     const size_t loops = m.loops().size();
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     printf("  a %s strip of %zu cells: %.1f ms\n", what, l.faces.size(), ms);
-    UT_CHECK(loops == 1 && ms < 500);
+    UT_CHECK(loops == 1);
+    UT_CHECK(sanitized() || ms < 500);
   };
   timed("wavy", strip(3000, [](int x) { return double(x * 7919 % 13); }));
   timed("folded", strip(3000, [](int x) { return x < 1500 ? 0.0 : x - 1500.0; }));
