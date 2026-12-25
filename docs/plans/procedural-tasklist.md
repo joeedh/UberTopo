@@ -18,9 +18,9 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plans 2 to 5 are done. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plans 2 to 5 are done, and plan 6 is built. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
-to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what [plan 4](#from-plan-4) and [plan 5](#from-plan-5) found.
+to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what plans [4](#from-plan-4), [5](#from-plan-5) and [6](#from-plan-6) found.
 
 | # | Plan | Covers | Needs | Status |
 |---|---|---|---|---|
@@ -29,10 +29,10 @@ to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3),
 | 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache. [Outcome](2026-12-23-evaluator-core-outcome.md) | 2 | done: merged 2026-12-24, [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10) |
 | 4 | [Placement record](2026-12-24-placement-record.md) | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type. [Outcome](2026-12-24-placement-record-outcome.md) | 3 | done: merged 2026-12-24, [UberTopo#13](https://github.com/joeedh/UberTopo/pull/13) |
 | 5 | [Simple building (G1)](2026-12-24-simple-building.md) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation. [Outcome](2026-12-24-simple-building-outcome.md) | 3, 4 | done: merged 2026-12-24, [UberTopo#15](https://github.com/joeedh/UberTopo/pull/15) |
-| 6 | [Barriers and power lines (G2)](2026-12-24-barriers-and-power-lines.md) | Stage 2: stations, sweep, revolve, mirror, arrays, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | in progress: draft 2 is approved (PD-030), stages 1 (paths and stations), 2 (swept, turned and mirrored shapes), 3 (hanging wires) and 4 (joining placed parts) are built, see the [outcome](2026-12-24-barriers-and-power-lines-outcome.md); stage 5 is open |
+| 6 | [Barriers and power lines (G2)](2026-12-24-barriers-and-power-lines.md) | Stage 2: stations, sweep, revolve, mirror, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | built, not merged (2026-12-25), on the branch `procedural/barriers-and-power-lines`. [Outcome](2026-12-24-barriers-and-power-lines-outcome.md) |
 | 7 | Terrain tile with a road (G3) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 1, 6 | to plan |
 | 8 | Vegetation stand (G4) | Stage 4: scatter, noise, distance queries, and queries that report the region they read (OI-PC-7), a size for each instance (PD-019) | 7 | to plan |
-| 9 | Small fenced site (G5) | Stage 5: the moving types of `place.mate`, with limits, profile inset, `group.map`, nested groups and seeds, assemblies that are copied as one part (PD-018) | 8 | to plan |
+| 9 | Small fenced site (G5) | Stage 5: the moving types of `place.mate`, with limits, profile inset, `group.map`, nested groups and seeds, arrays, assemblies that are copied as one part (PD-018) | 8 | to plan |
 | 10 | Straight skeleton | Roofs on any footprint, full inset, parcels | after 9 (PD-006) | to plan |
 | 11 | Water | Lakes and rivers; shorelines need surface intersection queries (P4d) | after 10 (PD-007) | to plan |
 
@@ -106,6 +106,20 @@ What the [simple building](2026-12-24-simple-building-outcome.md#for-later-plans
 - **9, small site:** `group.map` over a table of footprints makes several buildings in one run (PD-023).
 - **No plan yet:** `measure` with volume, normals and bounds, edges and regions as rows, and a split for columns of vectors.
 
+### From plan 6
+
+What [barriers and power lines](2026-12-24-barriers-and-power-lines-outcome.md#for-later-plans) left for each plan, or found that it needs. How to use what it built: [procedural-barriers.md](../design/procedural-barriers.md).
+
+- **Every plan that adds an op (7 to 11):**
+  - The ops of plan 6 are in the kept texts now and can't change, for example `curve.stations`, `sweep` and `body.realize`.
+  - An op works on its whole table, so one moved pole among 1,000 costs as much as a first run.
+- **7, terrain:**
+  - Arcs come into the type `curve` as a new kind of run. `sweep` needs points along them.
+  - The guesses for G3 are the last ones in `tests/support/proc/generator_table.h`. Three of its types and two of its ops have the names of real ones, so the ops for roads need other names.
+- **8, vegetation:** `revolve` makes trunks.
+- **9, small site:** `array.linear` and `array.radial`, which G2 didn't need. The type `assembly` holds several tables.
+- **No plan yet:** one vector out of a table, a column with the same number in every row, sweeps that twist as little as possible.
+
 ## Later, not approved yet
 
 | Task | Note |
@@ -124,6 +138,9 @@ From forge-planner, 2026-12-24. No plan has this yet.
 - **A prototype's key stands for its mesh for all time.** [Plan 4](2026-12-24-placement-record/prototypes.md) uses the hash of the content. If anything outside that hash changes the mesh, such as a setting for tessellation, it has to be part of the key. Nobody has checked this.
 - **From a face number of a prototype's mesh back to a face:** coredcc's `faceRef` does that only for a complex block. Here a face is named by the instance's id and the id inside the prototype.
 - **forgedcc's renderer has no two-sided materials.** It draws the front of a face only, so a sheet such as a fence can't be seen from behind (seen in the pictures of plan 6, stage 2). For a yard whose path runs counter-clockwise, the front is on the inside.
+- **A wire has no faces** (plan 6). It is one edge with a curve, a radius and a material, so a host has to draw it as a line or as a thin tube. Wires of equal shape share one prototype, so on flat ground one tube is enough for many wires.
+- **A result is several tables,** such as poles, arms, insulators and wires (PD-027). A face without a material gets that of the instance's column `material`.
+- **Nothing puts these instances into a document yet.** The proofs of plan 6 write JSON, and a script makes the pictures.
 - **coredcc still lacks** several materials in one mesh (forge-planner will propose it), attributes for each instance, a size apart from the matrix, and assemblies copied as one part.
 
 ## Open questions for the owner

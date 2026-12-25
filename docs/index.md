@@ -8,7 +8,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 |---|---|
 | [requirements.md](requirements.md) | Project requirements |
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
-| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-026), from 2026-12-20 |
+| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-030), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
 | [debugging/shell-and-git.md](debugging/shell-and-git.md) | Debugging: Shell, scripts, git and the workstation |
@@ -57,8 +57,10 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-buildings.md](design/procedural-buildings.md) — How to make a building with a graph: the order of the nodes, and what can go wrong when users change the inputs
 
+- [procedural-barriers.md](design/procedural-barriers.md) — How to make a fence, a noise wall and a power line with a graph: the order of the nodes, when to join parts and when to place them, what a group should give, and what can go wrong when users change the inputs
+
 - [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted): the minimum set of five generators, risks, questions for the owner. Its other sections, in `design/procedural-generators/`:
-  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stages 0 and 1 are built, the rest are proposals), and each generator's path through them
+  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stages 0 to 2 are built, the rest are proposals), and each generator's path through them
   - [assemblies.md](design/procedural-generators/assemblies.md) — Onshape and SolidWorks compared, connectors and mates, what is built of the minimum version and what plan 9 adds
   - [houdini.md](design/procedural-generators/houdini.md) — What to take from Houdini, and what not
 
@@ -74,7 +76,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 Plans must be pressure-tested by a fresh-context agent before implementation.
 
-- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 5 found for the next ones; later tasks and open questions
+- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 6 found for the next ones; later tasks and open questions
 - [2026-12-23-bridge-spike.md](plans/2026-12-23-bridge-spike.md) — Procedural plan 2, the bridge spike (**done**): a coredcc `GraphDef` to IR text to a result, run again without coredcc; id rules for groups
 - [2026-12-23-bridge-spike-outcome.md](plans/2026-12-23-bridge-spike-outcome.md) — What the bridge spike showed: answers, what goes to plans 3 to 7, what is for the owner. The reports, in `plans/2026-12-23-bridge-spike-outcome/`:
   - [stages-1-2-text-and-bridge.md](plans/2026-12-23-bridge-spike-outcome/stages-1-2-text-and-bridge.md) — The text of a graph, a first bridge, and what editing does to a feedback pair
@@ -99,15 +101,16 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
   - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
   - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
-- [2026-12-24-barriers-and-power-lines.md](plans/2026-12-24-barriers-and-power-lines.md) — Procedural plan 6, barriers and power lines (G2) (**in progress**, approved 2026-12-24): stations along a path, sweeps, turned shapes, wires, joining placed parts into one body; decisions, what was tried, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-barriers-and-power-lines/`:
+- [2026-12-24-barriers-and-power-lines.md](plans/2026-12-24-barriers-and-power-lines.md) — Procedural plan 6, barriers and power lines (G2) (**built**, not merged): stations along a path, sweeps, turned shapes, wires, joining placed parts into one body; decisions, what was tried, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-barriers-and-power-lines/`:
   - [ops.md](plans/2026-12-24-barriers-and-power-lines/ops.md) — Every op with inputs, outputs, ids and errors
   - [proof.md](plans/2026-12-24-barriers-and-power-lines/proof.md) — The proof graphs, what they have to show, the tests, the measurements
   - [pressure-test.md](plans/2026-12-24-barriers-and-power-lines/pressure-test.md) — The 10 findings on draft 1, and what changed for each
-- [2026-12-24-barriers-and-power-lines-outcome.md](plans/2026-12-24-barriers-and-power-lines-outcome.md) — The outcome of plan 6, so far of stages 1 to 4. By stage, in `plans/2026-12-24-barriers-and-power-lines-outcome/`:
+- [2026-12-24-barriers-and-power-lines-outcome.md](plans/2026-12-24-barriers-and-power-lines-outcome.md) — The outcome of plan 6: what is built, the proofs, times, what later plans need. By stage, in `plans/2026-12-24-barriers-and-power-lines-outcome/`:
   - [stage-1-paths.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-1-paths.md) — The type `curve`, `curve.polyline`, `curve.stations`: how rounding is kept out of the number of stations, tests, times
   - [stage-2-shapes.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-2-shapes.md) — `section.make`, `sweep`, `revolve`, `shape.mirror`, `body.set_columns`: what each refuses and why, random tests against the full check, times
   - [stage-3-wires.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-3-wires.md) — Wires in a body, `wire.span`, `build_regions` without faces: what wires share, how exact their ends are, times on flat and uneven ground
   - [stage-4-joining.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-4-joining.md) — The type `assembly`, `body.realize`: which parts are joined and which copied, ids, regions, how validity is checked, random tests, times
+  - [stage-5-proof.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-5-proof.md) — The three proof graphs, P1 to P9, where each test is, what replaced the guessed G2, what we might regret about the ops, times
 - [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines
   - [stage-2-bodies.md](plans/2026-12-24-simple-building-outcome/stage-2-bodies.md) — The types `shape` and `body`, `extrude`, `body.finish`

@@ -8,7 +8,8 @@ Status: **draft**, 2026-12-20. The owner accepted the recommendations of §8 (PD
 [procedural-decisions.md](../procedural-decisions.md)). The nodes of stage 0 are built (2026-12-23, [plan
 3](../plans/2026-12-23-evaluator-core-outcome.md)), and so are frames, prototypes and placements (2026-12-24, [plan
 4](../plans/2026-12-24-placement-record-outcome.md), described in [procedural-placements.md](procedural-placements.md)). The nodes of stage 1 and with them the first generator, G1, are built too (2026-12-24, [plan
-5](../plans/2026-12-24-simple-building-outcome.md), described in [procedural-buildings.md](procedural-buildings.md)). The other node lists and
+5](../plans/2026-12-24-simple-building-outcome.md), described in [procedural-buildings.md](procedural-buildings.md)). So are the nodes of stage 2 and G2 (2026-12-25, [plan
+6](../plans/2026-12-24-barriers-and-power-lines-outcome.md), described in [procedural-barriers.md](procedural-barriers.md)). The other node lists and
 the rest are still proposals. This is not an implementation plan.
 
 | Sections | File |
@@ -71,8 +72,11 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
   noise walls add diffracting edges. Poles are also places to mount sensors.
 - **Depends on:** stages 0 to 2. Ground height is an optional column, so it works on flat ground before G3
   exists. The column has a value for each station, so it is made from the line's own stations.
-- **State:** its placement ops are built. The curves, sweeps and wires aren't. The tests have its whole graph as text (`g2.graph.txt` in
-  `source/ubertopo/tests/data/proc/`), with guessed signatures for what is missing.
+- **State:** built, not merged yet. The graphs are `power_line.graph.txt`, `joined_pole.graph.txt` and `barriers.graph.txt` in `source/ubertopo/tests/data/proc/`. All proofs hold
+  ([results](../plans/2026-12-24-barriers-and-power-lines-outcome.md#the-proofs)). It differs from the description above:
+  - the result is several tables of placed parts, and wires are never joined with solids (PD-027);
+  - poles are round and turned. Lattice towers are left for later;
+  - paths have straight runs only.
 - **Proves:** instancing, the placement record, connectors, and sweep. It is the smallest generator that does.
 
 ### G3. Terrain tile with a road

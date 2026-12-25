@@ -1,6 +1,6 @@
 # Procedural plan 6: barriers and power lines (G2)
 
-- **Status:** **draft 2**, after a [pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md) of draft 1. Approved by the owner on 2026-12-24 with its three recommendations ([PD-027 to PD-030](../procedural-decisions.md#pd-027-to-pd-030-plan-6-barriers-and-power-lines-2026-12-24)). Being built.
+- **Status:** **built, not merged** (2026-12-25). All five stages are built, and all proofs hold ([outcome](2026-12-24-barriers-and-power-lines-outcome.md)). This is draft 2, after a [pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md) of draft 1. Approved by the owner on 2026-12-24 with its three recommendations ([PD-027 to PD-030](../procedural-decisions.md#pd-027-to-pd-030-plan-6-barriers-and-power-lines-2026-12-24)).
 - **Covers** row 6 of the [tasklist](procedural-tasklist.md): stage 2 in [nodes.md](../design/procedural-generators/nodes.md#stage-2-curves-sweeps-and-instancing-completes-g2), and the generator G2 in
   [procedural-generators.md](../design/procedural-generators.md#g2-barriers-and-power-lines).
 - **Details:** [the ops](2026-12-24-barriers-and-power-lines/ops.md), [the proof and the tests](2026-12-24-barriers-and-power-lines/proof.md), [the pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md).
@@ -107,21 +107,23 @@ Stop, write down what was found, and ask, if:
 
 ## 8. Claims this plan depends on
 
-| # | Claim | State |
-|---|---|---|
-| 1 | A Boolean joins poles, arms and insulators that touch, overlap or stand apart | Survived [run] |
-| 2 | Each part keeps its own region and its columns for classes and materials after the union | **Broke** for regions: a part can become several. Now "at least one". Materials survived [run]; classes work the same way, **not checked** for several parts |
-| 3 | A fence sheet can be joined with the posts that stand in it | Survived [run], also with posts whose sides are in the sheet's plane, and turned by 17° and 30° |
-| 4 | A body can hold wires with a catenary, without faces, and be frozen, checked, saved and loaded | Not decided. [run] with `Complex<Lattice>`. For the type `body` and its renaming **not checked** |
-| 5 | `build_regions` can skip its search if there are no faces, without a change of any result | Plausible [read], **not run**. It still has to write region 0, settle the hints and clear the flag |
-| 6 | Copies of a valid body stay valid after any turn and rounding | Not tested again. [run] before: 600 turned poles, and 5,000 buildings in plan 5 |
-| 7 | An upright sweep with mitred corners has only flat faces, except for level faces at a corner of a sloping path. Splitting those into two triangles is enough | **Broke** [run]: the diagonal has to be chosen by the section's x, and `sweep` has to compare the split faces |
-| 8 | `sin`, `cos`, `cosh` and `asinh` of litestl's `detmath` have equal bits on all machines, so all ops are `Exact` | Survived for the curve [read] |
-| 9 | `shape.faces` works for the faces that the new ops make: bent ones, triangles, slopes | Likely [read], **not run** |
-| 10 | `place.connectors`, `attr.join` and `filter` give `wire.span` its input without a change | Survived. The output was wrong: it kept columns that no longer fit |
-| 11 | No op in the kept texts has to change | Survived [read] |
-| 12 | A type `assembly` that holds several collections can be hashed, renamed and saved like `shape`, which holds two | Not decided. No obstacle found [read] |
-| 13 | New in draft 2: grouping by the boxes of faces, with a test for a part that lies inside another, finds all parts that touch | Reasoned, **not tested** |
+**All 13 were looked at again after stage 5.** Claims 2 and 7 broke in the pressure test, and what replaced them held. The others held. "Stage" and "P" are in the [outcome](2026-12-24-barriers-and-power-lines-outcome.md).
+
+| # | Claim | State before building | After stage 5 |
+|---|---|---|---|
+| 1 | A Boolean joins poles, arms and insulators that touch, overlap or stand apart | Survived [run] | Held (P6), also in 3,000 random scenes (stage 4) |
+| 2 | Each part keeps its own region and its columns for classes and materials after the union | **Broke** for regions: a part can become several. Now "at least one". Materials survived [run]; classes work the same way, **not checked** for several parts | Held as changed: the pole cuts the arm in two. Classes and materials survived, also with several parts (P6) |
+| 3 | A fence sheet can be joined with the posts that stand in it | Survived [run], also with posts whose sides are in the sheet's plane, and turned by 17° and 30° | Held (P9), and the sheet gives way to the posts in any order (stage 4) |
+| 4 | A body can hold wires with a catenary, without faces, and be frozen, checked, saved and loaded | Not decided. [run] with `Complex<Lattice>`. For the type `body` and its renaming **not checked** | Held, with the renaming and the saved form of `body`. The tolerance for the wires had to be larger than the default (stage 3) |
+| 5 | `build_regions` can skip its search if there are no faces, without a change of any result | Plausible [read], **not run**. It still has to write region 0, settle the hints and clear the flag | Held: both ways give the same complex and the same report (stage 3) |
+| 6 | Copies of a valid body stay valid after any turn and rounding | Not tested again. [run] before: 600 turned poles, and 5,000 buildings in plan 5 | Held in all random scenes. A plate only one step thick can become invalid if it is turned freely. `body.realize` refuses it (stage 4) |
+| 7 | An upright sweep with mitred corners has only flat faces, except for level faces at a corner of a sloping path. Splitting those into two triangles is enough | **Broke** [run]: the diagonal has to be chosen by the section's x, and `sweep` has to compare the split faces | Held as changed. The choice by x isn't enough for every section, so the comparison is needed: it refused 1,209 of 30,000 random sweeps, rightly each time (stage 2) |
+| 8 | `sin`, `cos`, `cosh` and `asinh` of litestl's `detmath` have equal bits on all machines, so all ops are `Exact` | Survived for the curve [read] | Held: all ops are `Exact`. The hashes of stages 1 to 4 passed CI. Those of the proof graphs are left to it |
+| 9 | `shape.faces` works for the faces that the new ops make: bent ones, triangles, slopes | Likely [read], **not run** | Held (stage 2). `face.openings` also works on upright rectangles of these shapes |
+| 10 | `place.connectors`, `attr.join` and `filter` give `wire.span` its input without a change | Survived. The output was wrong: it kept columns that no longer fit | Held (P4). `column.has_ref` finds the poles where a wire starts |
+| 11 | No op in the kept texts has to change | Survived [read] | Held: no op of the older kept texts changed, and their results are the same (stage 5) |
+| 12 | A type `assembly` that holds several collections can be hashed, renamed and saved like `shape`, which holds two | Not decided. No obstacle found [read] | Held (stage 4) |
+| 13 | New in draft 2: grouping by the boxes of faces, with a test for a part that lies inside another, finds all parts that touch | Reasoned, **not tested** | Held after a change: being inside is tested for each connected piece of a part. All random scenes agree with a search through all pairs (stage 4) |
 
 ## For the owner
 
