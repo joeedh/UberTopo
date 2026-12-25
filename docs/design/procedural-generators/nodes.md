@@ -1,8 +1,8 @@
 # Procedural generators: the nodes and their order
 
-Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stages 0 and 1 are built, except for the nodes that are
-listed there as missing. The nodes of the later stages are **proposals**, except where "Exists" says that stage 0 has them. "Exists" was
-checked in the source on 2026-12-20, and on 2026-12-24 for placements.
+Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stages 0 to 2 are built, except for the nodes that are
+listed there as missing. The nodes of the later stages are **proposals**. "Exists" was checked in the source on 2026-12-20, and for stages 0 to 2 when
+they were built.
 
 ## 3. Helper nodes by stage
 
@@ -129,7 +129,6 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
 | `measure` | Op | Body → columns | Volume, normals, bounds. `shape.faces` has length, height and area | Kept | – | Partly: `topo/face_volume.h` | S |
-| `extrude` for open profiles | Op | Profile, levels → Body | A sheet, such as a fence | (side, level) | G2 | Tests only: `tests/support/prisms.h` | M |
 | `body.elements` | Op | Body, kind → Coll | Edges or regions as records. Faces have `shape.faces` | Kept | – | No | S |
 | `place.set` | Op | See stage 0 | One placement record | None | all | Yes, in stage 0 | S |
 
@@ -140,11 +139,15 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 
 ### Stage 2. Curves, sweeps and instancing (completes G2)
 
+**Built** by [plan 6](../../plans/2026-12-24-barriers-and-power-lines-outcome.md) (2026-12-25), except for the arrays.
+[ops.md](../../plans/2026-12-24-barriers-and-power-lines/ops.md) has all in- and outputs and errors, and [procedural-barriers.md](../procedural-barriers.md) says how to make fences, walls and power lines with them.
+
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
 | `curve.polyline` | Op | points → curve | Straight runs between points, open or closed | Input keys | G2, G5 | Yes, in stage 1 of [plan 6](../../plans/2026-12-24-barriers-and-power-lines-outcome.md) | S |
 | `curve.stations` | Op | curve, spacing, anchor, spread → Coll of frames with `number`, `next`, `is_last`, `distance`, `corner` | Points at regular distances, or at the corners with equal gaps between them. The wires of G2 need `next` and `is_last` | Station number from the anchor, or (corner key, number in the run) | G2, G3, G5 | Yes, for straight runs, in stage 1 of plan 6. Given marks and curved runs are missing | M |
-| `array.linear`, `array.radial` | Group | count, step → Coll of frames | Frames in a row, grid or ring | (i, j) | G5 | No | S |
+| `array.linear`, `array.radial` | Group | count, step → Coll of frames | Frames in a row, grid or ring | (i, j) | G5 | No. Plan 9 has them, since G2 doesn't need them | S |
+| `section.make` | Op | list of corners with keys and classes, closed → section | Checks an outline for `sweep` or `revolve`, open or closed | – | G2, G5 | Yes, in stage 2 of plan 6 | S |
 | `sweep` | Op | section, curve, material → shape | Straight prisms with mitred corners, upright | (path corner, section corner) | G2, G5 | Yes, in stage 2 of plan 6, for straight runs. A minimally twisting one is missing, and a curved `Sweep` surface is planned for P4d | M |
 | `revolve` | Op | section, segments, material → shape | Faceted turned shape: poles, trunks, tanks | (section corner, segment) | G2, G4 | Yes, in stage 2 of plan 6 | S |
 | `shape.mirror` | Op | shape, plane → shape | Adds the mirrored half; what lies on the plane is shared, not copied | ("mirror"), parent is the source element | G2 | Yes, in stage 2 of plan 6 | M |
@@ -159,9 +162,8 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 - **Mirroring an instance** costs nothing: the placement record carries a mirrored flag. `shape.mirror` is only
   for building one symmetric part, such as a tower's cross-arm.
 - **Arrays make frames, not geometry.** `place.at` then decides what stands on them.
-- **G2's graph in the tests** (`g2_recipe` in `source/ubertopo/tests/dcc/proc_generators.h`) also uses `profile.from_curve`, `body.tag`, `body.empty` and
-  `body.merge`. They
-  aren't in these tables yet. Their signatures, and those of the other missing ops, are guesses in `tests/support/proc/generator_table.h`.
+- **A fence is a swept line,** so an `extrude` for open outlines isn't needed.
+- **The guesses in the tests** (`tests/support/proc/generator_table.h`) are now only those for G3.
 
 ### Stage 3. Terrain and roads (completes G3)
 
@@ -208,14 +210,13 @@ Each generator was walked through its nodes.
 | Generator | Path through the nodes | Latest stage |
 |---|---|---|
 | G1 | input → profile.make → frame.fit → series → extrude → roof.pitched → shape.faces, filter → layout.grid → random.pick → face.openings → attr.set, shape.set_faces → body.finish → proto.make.body → place.set → output | 1 |
-| G2 | connector.add; revolve, extrude, shape.mirror → body.finish → proto.make (pole, cross-arm, insulator); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; body.realize; extrude (fence) and sweep (wall) → body.finish → output | 2 |
+| G2 | section.make → revolve, and extrude → shape.mirror → body.finish → proto.make.body with connector.add (pole, insulator, cross-arm); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; for one body: assembly.add → body.realize; section.make → sweep (fence, wall) → body.finish → body.set_columns (porosity) → proto.make.body → place.set → output | 2 |
 | G3 | input → terrain.grid → terrain.body; curve.alignment → curve.stations; road.section → corridor.fit → corridor.place → body.finish → output | 3 |
 | G4 | sample.lattice → field.noise → query.inside, query.distance → filter → prune.spacing → random.pick → ground.height → place.at (revolve, extrude, proto.make for the trees); aggregate → stand.record → output | 4 |
 | G5 | profile.inset → layout.grid → seed.derive → group.map (G1) → group (G2, G3, G4) → place.mate (gate, mast) → merge → output | 5 |
 
-**What is proven of G2's path:** plan 4 ran a graph with poles, cross-arms and insulators from a text without coredcc, with boxes as bodies, up to the
-pairs of frames for the wires ([proof.md](../../plans/2026-12-24-placement-record/proof.md)). It doesn't have the ground heights. In G2 the insulators
-sit on connectors of the cross-arm, so no array is needed, and the materials are a column of the instances.
+**G2's whole path is proven:** plan 6 ran it from texts without coredcc, as a line of placed parts, as a line of joined poles, and as a fence with a noise wall
+([stage 5](../../plans/2026-12-24-barriers-and-power-lines-outcome/stage-5-proof.md)). The insulators sit on connectors of the cross-arm, so no array is needed.
 
 **G1's whole path is proven:** plan 5 ran it from a text without coredcc, once with a flat roof and once with `roof.pitched`, with a `switch` for the level of
 detail before the materials ([stage 5](../../plans/2026-12-24-simple-building-outcome/stage-5-proof.md)).
