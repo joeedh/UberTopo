@@ -41,8 +41,12 @@ defense systems. See `docs/requirements.md`.
 * **Push CI runs the push tier: at most 4 minutes per job, build included.** Tests labelled `long`
   (slow everywhere) or `san_slow` (slow under sanitizers) run only in the full tier: the
   `ci-full.yml` workflow, four times a day on master.
-* **Local tests: at most 10 minutes of test running per session in any hour** (the owner's
-  rule, 2026-12-21). Run narrow selections locally, e.g. `ctest --preset clang-rel-full -R <regex>`.
+* **Local tests: at most 10 minutes of running the permanent unit tests per session in any hour**
+  (the owner's rule, changed 2026-12-25).
+  - Builds, experiments, throwaway prototypes and measurements don't count.
+  - At the limit, carry on with other work and never wait for the hour to end. Say which tests
+    didn't run.
+  - Run narrow selections locally, e.g. `ctest --preset clang-rel-full -R <regex>`.
 * **Before calling work done, get the full-tier tests that bear on it run.** building.md has a
   table of areas and their tests. Some take 10–20 minutes each, so those go to CI with a commit
   whose message contains `[ci full]`, not to a local run.
