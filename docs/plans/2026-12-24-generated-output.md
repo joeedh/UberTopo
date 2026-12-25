@@ -1,6 +1,6 @@
 # A block that shows a graph's output (milestone K1)
 
-- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). Being built since 2026-12-25, on the branch `procedural/generated-output`. Stage 1 and the first part of stage 2 are built ([outcome](2026-12-24-generated-output-outcome.md)). Plan 6 is merged.
+- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). Being built since 2026-12-25, on the branch `procedural/generated-output`. Stages 1 and 2 are built ([outcome](2026-12-24-generated-output-outcome.md)). Plan 6 is merged.
 - **Asked for by** forge-planner on 2026-12-24, for milestone K1 of the strategy: a generated building seen in a forgedcc render. The owner agreed to the request for a plan.
 - **Not in this plan:** what a material's name means, and drawing an object with several materials. forge-planner writes that plan, for forgedcc.
 - **How claims are marked:** [run] in the prototype, [read] in the source, [inferred] from it, or **not checked**. coredcc was read at `172d291`, UberTopo at `a057c48`.
@@ -40,7 +40,7 @@
 | The graph and the groups that it uses | `GraphDef` blocks of the kind `ubertopo.procedural` | Yes, as today |
 | Which graph, and which of its outputs | `ubertopo.Generated`: `graph` (a nullable pointer) and `output` (a name, or empty for all that can be drawn) | Yes |
 | The bodies and tables that the run made | In memory: the evaluator's cache, and the block while it shows them | No |
-| The mesh and the search structures for picking | In memory, one for each different output, shared by all blocks that show it | No |
+| The mesh and the search structures for picking | In memory, one for each different output, shared by all blocks that show it. The search structures are made at the first pick | No |
 | Where the building stands | The object's transform | Yes, as today |
 
 - **Several objects can use one block,** and several blocks can use one graph. Equal graphs share their results through the cache.
@@ -107,10 +107,14 @@
 - **UVs:** bodies have none yet. The mesh has no `uv`, and textures that need one don't work.
 - **Size:** if the mesh would be larger than coredcc allows, the block's state is `Failed` with the numbers.
 - **Wires** (plan 6) have no faces and aren't drawn. `update` says how many were left out. They become thin tubes together with the instances.
-- **Picking:** faces only. It uses coredcc's `InstanceIndex` over the placements, and one search structure for each different body. A hit has the place of the placement and the number of the face in its body, which isn't the number in the picture [run]. Section 6 has a function for each.
+- **Picking:** faces only. It uses coredcc's `InstanceIndex` over the placements, and one search structure for each different body. They are made at the first pick, not with the mesh, so that dragging a slider doesn't pay for them.
+  - A hit has the place of the placement and the number of the face in its body, which isn't the number in the picture [run]. Two functions, `picture_face()` and `picked_face()`, turn one into the other.
+  - A region (a rectangle on the screen) gives the numbers in the picture, because coredcc's list has no place for a placement.
+  - Faces are hit from both sides, as those of the complex are, although single faces are drawn from their front only.
+  - A search for the closest element finds nothing: coredcc's answer has no place for a placement either.
 - **Bounds** are those of the placed points, computed when the output changes.
 
-**Stage 5, in the same block: `RenderInstances`.** The host says when it makes the block type known that its renderer draws instances. The block then gives its placements instead of the one mesh, never both. The key of a mesh is made from the body's hash, a version number of the code that makes the mesh, and all settings that change it.
+**Stage 5, in the same block: `RenderInstances`.** The host says when it makes the block type known that its renderer draws instances. The block then gives its placements instead of the one mesh, never both. The key of a mesh is made from the body's hash, a version number of the code that makes the mesh, and all settings that change it. Whether a region may then still give the numbers in the picture has to be looked at again.
 
 ## 6. Selecting a generated face
 
@@ -150,7 +154,7 @@
 | # | What | Where | Shows |
 |---|---|---|---|
 | 1 | The new coredcc, the table of ops in `shape/`, the kit with the graph kind | UberTopo | The kind works in a strict host |
-| 2 | The block with its commands, `Generators`, the mesh with materials, bounds, picking. In two parts: picking, the kept document and the random edits are the second | UberTopo | G1 as a mesh, through coredcc's `GeometryBuffers` |
+| 2 | The block with its commands, `Generators`, the mesh with materials, bounds, picking. **Done,** in two parts: picking, the kept documents and the random edits were the second | UberTopo | G1 as a mesh, through coredcc's `GeometryBuffers` |
 | 3 | Links, kit, collections, `update`, warnings, the script function, a test that makes G1 from a script | forgedcc | **K1's picture,** in one material until forgedcc's plan for several is built |
 | 4 | References to faces, their properties, the list of rooms; face paths and `pickKey` | both | A face of a building named from a picture |
 | 5 | `RenderInstances`, wires as tubes. It needs a plan for forgedcc first | both | G2 |
@@ -160,7 +164,7 @@
 ## 9. Tests
 
 - **The mesh against the body:** area, volume and number of triangles for each material, for G1 with 3 and 30 storeys. A mirrored and a turned placement. The size in metres.
-- **A kept document:** one saved file with G1 stays in the test data, and has to show the same building in every later version.
+- **Kept documents:** one saved file with G1 and one with a power line stay in the test data, and have to show the same in every later version.
 - **Events:** each row of the table in section 4, with the number of runs and the version. A version that stays the same after an edit without effect.
 - **Undo:** an edit, undo and redo give the first and the second mesh again, without an op that runs.
 - **Files:** saved and loaded, the first `update` gives an equal mesh. A host without the kit keeps the block and saves it again unchanged.
@@ -170,7 +174,7 @@
 - **Several blocks** with one graph, several objects with one block, a deleted graph, a group that two graphs share.
 - **forgedcc:** the script's picture against the same building made as an ordinary complex.
 
-**Measured:** `update` with nothing changed, for 1 and 100 blocks. The mesh of G1 with 3 and 30 storeys. A building's first picture, and one after a change of a value. The first two are in the [outcome](2026-12-24-generated-output-outcome.md); the pictures need forgedcc.
+**Measured:** `update` with nothing changed, for 1 and 100 blocks. The mesh of G1 with 3 and 30 storeys. A building's first picture, and one after a change of a value. The times are in the [outcome](2026-12-24-generated-output-outcome.md). Those of the pictures end with coredcc's buffers. Drawing them needs forgedcc.
 
 ## 10. Claims this plan depends on
 
@@ -178,12 +182,13 @@
 |---|---|
 | A saved block may keep data in memory that isn't in its payload, and get it from outside a command | [run] |
 | `invalidateData` outside a command is allowed, and makes no undo step | [run] |
-| `InstanceIndex` can be used by a block without `RenderInstances`, with a scale in the matrices | [run], at most 0.006 mm off |
-| The search structures for `Lattice` work on a frozen body without an editor | [run] |
+| `InstanceIndex` can be used by a block without `RenderInstances`, with a scale in the matrices | [run], at most 0.006 mm off in the prototype. The real block hits the same faces as rays through all triangles |
+| The search structures for `Lattice` work on a frozen body without an editor | [run], also in the real block, with `topo::FaceBvh` |
 | UberTopo builds with coredcc `172d291` | [run], five of its dcc tests pass. In stage 1 all 18 programs `test_dcc_proc*` passed |
 | forgedcc builds with it | [run]: forgedcc's master has pinned `172d291` since 2026-12-24, and needed no change |
 | A script can make G1's graph, with its lists | [read], not run under Node |
 | The hash of a run's outputs is there at no extra cost | [read]. It doesn't cover the choice of output or the version of the mesh code |
+| Later versions can load a saved document and show the same | [run] for two documents on Windows with clang. CI has to show it for other systems and compilers |
 | The check of unchanged blocks is cheap | [run]: 0.0003 ms for one block, 0.03 ms for 100, with the real block |
 | The list of rooms works on a frozen body, with mirrored placements | **Not checked** |
 
