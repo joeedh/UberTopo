@@ -1,6 +1,6 @@
 # Procedural plan 5: the simple building (G1)
 
-- **Status:** draft 2 (2026-12-24), after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. Stages 1 to 4 are built ([outcome](2026-12-24-simple-building-outcome.md)). Approved by the owner on 2026-12-24 with its three recommendations ([PD-023 to PD-026](../procedural-decisions.md#pd-023-to-pd-026-plan-5-the-simple-building-2026-12-24)).
+- **Status:** **built** (2026-12-24), not merged yet. This is draft 2, after a [pressure test](2026-12-24-simple-building/pressure-test.md) of draft 1. All five stages are built, and all proofs hold ([outcome](2026-12-24-simple-building-outcome.md)). Approved by the owner on 2026-12-24 with its three recommendations ([PD-023 to PD-026](../procedural-decisions.md#pd-023-to-pd-026-plan-5-the-simple-building-2026-12-24)).
 - **Covers** row 5 of the [tasklist](procedural-tasklist.md): the nodes of stage 1 in [nodes.md](../design/procedural-generators/nodes.md), and the generator G1 in
   [procedural-generators.md](../design/procedural-generators.md#g1-simple-building).
 - **Details by topic:** [shapes and bodies](2026-12-24-simple-building/shape.md), [the ops](2026-12-24-simple-building/ops.md), [the proof graph and the tests](2026-12-24-simple-building/proof.md),
@@ -83,7 +83,7 @@ Two C++ programs outside the repository, on one machine, clang-cl with optimizat
 | `source/ubertopo/CMakeLists.txt` | The target `ubertopo_shape`, on `ubertopo_proc` and `ubertopo_topo` |
 | `dcc/proc/` | No change expected. The op table that a host gives gets the new ops |
 | `ops/` | Not changed |
-| `tests/support/proc/` | `generator_table.h` loses the guessed signatures of the ops that now exist (in stage 5, because its graphs still use them). The bodies of the spike stay for its own tests |
+| `tests/support/proc/` | `generator_table.h` loses the guessed signatures of the ops that now exist (in stage 5, because its graphs still use them). Not done: only the graphs of G2 and G3 use them, and still need them. The bodies of the spike stay for its own tests |
 
 ## 5. Stages
 
@@ -102,7 +102,7 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 |---|---|
 | Curved edges and surfaces of plans 6 and 7 don't fit in a shape of points and flat faces | Those ops give a `body` directly, or a shape gets curves then. G1 to G4 need curves only for wires, roads and terrain |
 | A bent face makes a later op fail that wants flat ones | `body.finish` gives their number. Booleans accept them [run]. In its own frame a rectangular building has none |
-| A shape and its body are both in the cache | The body doesn't keep its shape. Measured in stage 5 |
+| A shape and its body are both in the cache | The body doesn't keep its shape. Measured in stage 5: 0.57 MB for all values of the proof graph with 3 storeys, 3.4 MB with 30 |
 | Checking openings in plan becomes slow with many windows | Only openings and faces at the same height are compared, sorted along x |
 
 ### The cost of ids
@@ -118,7 +118,7 @@ The evaluator lists and sorts the ids of every value that an op gives. A shape h
 - **For 30 storeys** it can cost more than the geometry. [Plan 3](2026-12-23-evaluator-core-outcome/stage-8-proof.md#where-a-run-with-100000-rows-spends-its-time) has a second remedy, which wasn't tried: keep the sorted list with the ids. It
   changes no id, hash or text.
 - **When it is built:** after stage 3, if ids take more than half of a first run with 30 storeys. Otherwise plan 8 builds it, which needs it in any case.
-- **Measured after stage 3:** 18% if the group gives a prototype, as in G1, and 51% to 53% if it gives a bare body. Most of the latter is building the complex again, which this remedy doesn't change ([outcome](2026-12-24-simple-building-outcome.md#the-share-of-ids)).
+- **Measured after stage 3:** 18% if the group gives a prototype, as in G1, and 51% to 53% if it gives a bare body. Most of the latter is building the complex again, which this remedy doesn't change ([outcome](2026-12-24-simple-building-outcome/stage-3-openings.md#the-share-of-ids)).
 
 ## 7. Stop rule
 
@@ -129,23 +129,25 @@ Stop, write down what was found, and ask, if:
 
 ## 8. Claims this plan depends on
 
-| # | Claim | Pressure test of draft 1 |
-|---|---|---|
-| 1 | `Builder<Lattice>` builds storeys with shared floors, walls with holes, panes, reveals, parapets and pitched roofs, all valid | Survived [run], also with panes missing in one storey, a gable over an open storey, and a corner in the middle of a straight wall |
-| 2 | Walls along the axes with openings, floors and roofs on rectangles are exactly flat after rounding | Survived [run] |
-| 3 | A slanted wall with openings, or a building turned freely, is valid if bent faces are allowed | Survived [run]; 5,000 random cases before |
-| 4 | Booleans accept bent faces and thin walls between several regions | Survived: 68 Booleans, all without a repair [run]. The building has to be passed as `thin` with rules for occupancy |
-| 5 | `Collection` can be used inside another value, with its hash, renaming, bytes and saved form | Survived [run], except for the saved form, which wasn't tried |
-| 6 | The rows of a table may have the ids of faces in a shape, and both still fit after a group | Survived [run] |
-| 7 | A region's id depends only on the hint of its space, if one region has that hint | Survived [run] |
-| 8 | If both sides of all faces agree, `build_regions` gives no warning, and any `HintConflict` or `DuplicateHint` is a mistake | Survived for buildings. **Broke** for parts that touch, so `body.realize` left this plan |
-| 9 | Equal draw keys for corners and storeys give equal draw keys for walls at any depth | Survived [read] |
-| 10 | Renaming a shape costs far less than building the complex | **Broke:** it costs half as much or more [run]. See [the cost of ids](#the-cost-of-ids) |
-| 11 | Face columns of a complex survive freezing, saving and loading | Survived [run]. Whether their values survive a Boolean is **not checked** |
-| 12 | All arithmetic is + − × ÷, `sqrt` and rounding, so the ops are `Exact` | Can't be decided before the ops exist |
-| 13 | No op needs a change in `proc/` outside `nodes/`, or in the bridge | Survived for a new type [run], except for the cost of ids. The bridge is **not checked** |
-| 14 | New in draft 2: if every corner is 1 cm away from the sides that it isn't an end of, rounding can't make an outline touch itself | Reasoned: a corner moves by less than 0.1 mm. **Not tested** |
-| 15 | New in draft 2: the columns `corner` and `number` are enough for the graph to find the wall with the door | [read] `column.is` compares texts and `column.compare` numbers. **Not tested** |
+**All 15 were looked at again after stage 5.** Claims 1 to 7, 9 and 11 to 15 held, 8 held for buildings, and 10 stays broken without harm to this plan. "Stage" and "P" are in the [outcome](2026-12-24-simple-building-outcome.md).
+
+| # | Claim | Pressure test of draft 1 | After stage 5 |
+|---|---|---|---|
+| 1 | `Builder<Lattice>` builds storeys with shared floors, walls with holes, panes, reveals, parapets and pitched roofs, all valid | Survived [run], also with panes missing in one storey, a gable over an open storey, and a corner in the middle of a straight wall | Held: 14,731 accepted random buildings passed the full check |
+| 2 | Walls along the axes with openings, floors and roofs on rectangles are exactly flat after rounding | Survived [run] | Held: no bent face in 8,922 random buildings with pitched roofs, or in the proof graphs |
+| 3 | A slanted wall with openings, or a building turned freely, is valid if bent faces are allowed | Survived [run]; 5,000 random cases before | Held for slanted walls: half of the random buildings of stage 3 were turned. No op of this plan turns a finished body |
+| 4 | Booleans accept bent faces and thin walls between several regions | Survived: 68 Booleans, all without a repair [run]. The building has to be passed as `thin` with rules for occupancy | Held, also for the proof graph (P8). It needs `thin` and the rules, as said here |
+| 5 | `Collection` can be used inside another value, with its hash, renaming, bytes and saved form | Survived [run], except for the saved form, which wasn't tried | Held, with the saved form (stage 2) |
+| 6 | The rows of a table may have the ids of faces in a shape, and both still fit after a group | Survived [run] | Held: `shape.faces` and `shape.set_faces` work this way, also in groups at two depths (P7) |
+| 7 | A region's id depends only on the hint of its space, if one region has that hint | Survived [run] | Held: another spacing, another storey and another level of detail keep the ids of the regions (P2 to P4) |
+| 8 | If both sides of all faces agree, `build_regions` gives no warning, and any `HintConflict` or `DuplicateHint` is a mistake | Survived for buildings. **Broke** for parts that touch, so `body.realize` left this plan | Held for buildings: `body.finish` makes an error of both, and no accepted shape had one |
+| 9 | Equal draw keys for corners and storeys give equal draw keys for walls at any depth | Survived [read] | Held (P7) |
+| 10 | Renaming a shape costs far less than building the complex | **Broke:** it costs half as much or more [run]. See [the cost of ids](#the-cost-of-ids) | Still broken for a whole body: leaving a group builds it again. A group that gives a prototype doesn't rename it, so G1 isn't affected (stage 3) |
+| 11 | Face columns of a complex survive freezing, saving and loading | Survived [run]. Whether their values survive a Boolean is **not checked** | Held: they also survive a Boolean (P8). Two bodies with names of their own need equal numbers first |
+| 12 | All arithmetic is + − × ÷, `sqrt` and rounding, so the ops are `Exact` | Can't be decided before the ops exist | Held: all ops are `Exact`, and strict runs accept the graphs. Hashes in the tests check it on all compilers |
+| 13 | No op needs a change in `proc/` outside `nodes/`, or in the bridge | Survived for a new type [run], except for the cost of ids. The bridge is **not checked** | Held: nothing in `proc/` outside `nodes/` changed, and nothing in `dcc/proc/` |
+| 14 | New in draft 2: if every corner is 1 cm away from the sides that it isn't an end of, rounding can't make an outline touch itself | Reasoned: a corner moves by less than 0.1 mm. **Not tested** | Held in all random tests. No accepted outline touched itself after rounding |
+| 15 | New in draft 2: the columns `corner` and `number` are enough for the graph to find the wall with the door | [read] `column.is` compares texts and `column.compare` numbers. **Not tested** | Held: the proof graph finds the wall this way |
 
 ## For the owner
 

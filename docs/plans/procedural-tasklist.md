@@ -18,9 +18,9 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plans 2, 3 and 4 are done. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plans 2 to 5 are done. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
-to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is [what plan 4 found](#from-plan-4).
+to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what [plan 4](#from-plan-4) and [plan 5](#from-plan-5) found.
 
 | # | Plan | Covers | Needs | Status |
 |---|---|---|---|---|
@@ -28,7 +28,7 @@ to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3),
 | 2 | [Bridge spike](2026-12-23-bridge-spike.md) | From a `GraphDef` to IR text to a result, then the same text run without coredcc (DEC-027). [Outcome](2026-12-23-bridge-spike-outcome.md) | — | done |
 | 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache. [Outcome](2026-12-23-evaluator-core-outcome.md) | 2 | done: merged 2026-12-24, [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10) |
 | 4 | [Placement record](2026-12-24-placement-record.md) | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type. [Outcome](2026-12-24-placement-record-outcome.md) | 3 | done: merged 2026-12-24, [UberTopo#13](https://github.com/joeedh/UberTopo/pull/13) |
-| 5 | [Simple building (G1)](2026-12-24-simple-building.md) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation | 3, 4 | approved 2026-12-24 (PD-026), being built: [stages 1 to 4 are done](2026-12-24-simple-building-outcome.md) |
+| 5 | [Simple building (G1)](2026-12-24-simple-building.md) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation. [Outcome](2026-12-24-simple-building-outcome.md) | 3, 4 | done 2026-12-24, not merged yet |
 | 6 | Barriers and power lines (G2) | Stage 2: stations, sweep, revolve, mirror, arrays, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | to plan |
 | 7 | Terrain tile with a road (G3) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 1, 6 | to plan |
 | 8 | Vegetation stand (G4) | Stage 4: scatter, noise, distance queries, and queries that report the region they read (OI-PC-7), a size for each instance (PD-019) | 7 | to plan |
@@ -47,12 +47,12 @@ What the [evaluator core](2026-12-23-evaluator-core-outcome.md) left for each pl
 - **4, placement record** (built):
   - `resolve` for a connector's name turned out not to be needed, because the ops find connectors by name. The type for frames is built.
   - The same group at different depths shares no results: a facade at three depths costs three times as much. Prototypes should be made at one depth, or outside the groups.
-- **5, simple building:**
+- **5, simple building** (built, see [its outcome](2026-12-24-simple-building-outcome.md)):
   - The body has to keep a draw key for each face. Until it does, windows can be chosen for the rows of `series.each`, as in the facade.
   - `layout.grid` works as a group of 26 nodes. If that is unwieldy, make it an op and keep the group as its reference in a test.
   - An empty body for `switch`, attributes on a body, and a split for columns of vectors. `logic` and `select` if a graph needs them.
   - Sizes for the cache are untested for bodies with extra attribute columns.
-  - The promise to read old graph texts starts after this plan (PD-017).
+  - The promise to read old graph texts starts after this plan (PD-017). It has [started](../design/procedural-ir-text.md#old-texts).
 - **6, barriers and power lines:**
   - Draw keys for stations and connectors. Rows that take theirs from a document's ids are tested here for the first time.
   - `place.connectors` has to give a `ref` to the matching connector of the next pole, or the join for the wires is refused. Plan 4 built that.
@@ -93,6 +93,18 @@ What the [placement record](2026-12-24-placement-record-outcome.md) left for eac
   - More than about 1,000 different prototypes in one table slow down every run, also an unchanged one. The [way out](2026-12-24-placement-record/prototypes.md#the-cache-counts-parts) isn't built.
   - `random.value` should be able to give evenly spread directions, for [a random turn for each tree](2026-12-24-placement-record/ops.md#a-random-turn-for-each-tree).
 - **9, small site:** a finished assembly becomes one part that is copied as a whole (PD-018). [What it has to settle](2026-12-24-placement-record/prototypes.md#assemblies-as-parts-plan-9).
+
+### From plan 5
+
+What the [simple building](2026-12-24-simple-building-outcome.md#for-later-plans) left for each plan, or found that it needs. How to use what it built: [procedural-buildings.md](../design/procedural-buildings.md).
+
+- **Every plan that adds or changes an op (6 to 11):**
+  - An op in the [kept texts](../design/procedural-ir-text.md#old-texts) can't get another version, input or parameter. An `extrude` for open outlines and a `profile.make` for sections need names of their own.
+  - When a plan is finished, it adds a kept text with its new ops.
+- **6, barriers and power lines:** before a Boolean of two bodies that both have classes and materials, the numbers of these names have to be made equal.
+- **8, vegetation:** about half of a first run of G1 is spent outside the ops, on ids, hashes and the cache.
+- **9, small site:** `group.map` over a table of footprints makes several buildings in one run (PD-023).
+- **No plan yet:** `measure` with volume, normals and bounds, edges and regions as rows, and a split for columns of vectors.
 
 ## Later, not approved yet
 

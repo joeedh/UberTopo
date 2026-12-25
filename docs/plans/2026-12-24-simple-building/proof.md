@@ -1,6 +1,6 @@
 # Plan 5: the proof graph and the tests
 
-Part of [the plan](../2026-12-24-simple-building.md).
+Part of [the plan](../2026-12-24-simple-building.md). Built, and all of it holds ([results](../2026-12-24-simple-building-outcome/stage-5-proof.md)).
 
 ## The proof graph
 

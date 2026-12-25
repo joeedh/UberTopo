@@ -147,16 +147,19 @@ struct BodyFace {
   PersistentId draw_key;
   /** The spaces that the face says are in front and behind. The null id is the outside. */
   PersistentId space[2];
-  /** The regions that are there: numbers in this body, of which 0 is the outside. */
-  uint32_t region[2] = {};
+  /** The ids of the regions that are there. */
+  PersistentId region[2];
   std::vector<std::vector<Point3>> loops;
 
-  /** Everything but the regions' numbers, which other bodies don't share. */
   bool same(const BodyFace &b) const
   {
-    return same_but_spaces(b) && space[0] == b.space[0] && space[1] == b.space[1];
+    return same_but_spaces(b) && same_spaces(b);
   }
-  /** Spaces have ids too, so that they differ if the group is used twice. */
+  bool same_spaces(const BodyFace &b) const
+  {
+    return space[0] == b.space[0] && space[1] == b.space[1] && region[0] == b.region[0] && region[1] == b.region[1];
+  }
+  /** Spaces and regions have ids too, so that they differ if the group is used twice. */
   bool same_but_spaces(const BodyFace &b) const
   {
     return name == b.name && material == b.material && thickness == b.thickness && draw_key == b.draw_key &&
@@ -199,7 +202,7 @@ inline BodyFaces faces_of(const topo::Complex<geom::Lattice> &k, const Body &nam
     face.draw_key = (*draw_key)[i];
     for (int s = 0; s < 2; s++) {
       face.space[s] = k.side_hint(f, s);
-      face.region[s] = k.region(f, s).i;
+      face.region[s] = k.regions.get<".id">()[k.region(f, s).i];
     }
     k.for_each_loop(f, [&](topo::LoopRef l) {
       std::vector<Point3> loop;

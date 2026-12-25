@@ -147,7 +147,7 @@ void test_p3()
       }
       const auto found = after.find(id);
       UT_CHECK(found != after.end() && found->second.name == face.name && found->second.loops[0] == face.loops[0]);
-      UT_CHECK(found->second.space[0] == face.space[0] && found->second.space[1] == face.space[1]);
+      UT_CHECK(found->second.same_spaces(face));
       kept++;
     }
     UT_CHECK(kept == 3 + 1 + 18 + 6);
@@ -208,17 +208,18 @@ void test_p5()
       UT_CHECK(int(k.regions.live_count()) == rooms + 1);
       k.regions.for_each_live(
           [&](uint32_t r) { UT_CHECK(topo::occupancy(k, topo::RegionRef(r)) == topo::Occupancy::Empty); });
-      std::set<uint32_t> seen;
+      const PersistentId outside = ident::unbounded_region_id();
+      std::set<PersistentId> seen;
       for (int storey = 0; storey < storeys; storey++) {
         const int64_t low = shape::to_steps(storey == 0 ? 0 : kGround + kOther * (storey - 1));
-        std::set<uint32_t> inside;
+        std::set<PersistentId> inside;
         for (const auto &[id, face] : faces) {
           if (face.name == "wall" && face.low() == low) {
-            UT_CHECK(face.region[0] == 0);
+            UT_CHECK(face.region[0] == outside);
             inside.insert(face.region[1]);
           }
         }
-        UT_CHECK(inside.size() == 1 && (*inside.begin() == 0) == (storey == open));
+        UT_CHECK(inside.size() == 1 && (*inside.begin() == outside) == (storey == open));
         seen.insert(*inside.begin());
       }
       UT_CHECK(int(seen.size()) == storeys);

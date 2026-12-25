@@ -88,6 +88,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A test fails right after a mutation run, with no change to its source
 - A randomized test's coverage check fails after an unrelated operation is added
 - An op takes 1 ms, but its run takes 100
+- A changed input is measured as if almost nothing had to run
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 
@@ -131,6 +132,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A heightfield face's gap bound is metres, not centimetres
 - A pcurve fails at every vertex of one side
 - Adaptive predicate tests never reach stages B to D
+- A count is one too small on some turned walls
 
 ## [Topology, attributes and editing](debugging/topology.md)
 
