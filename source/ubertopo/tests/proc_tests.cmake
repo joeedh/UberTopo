@@ -56,3 +56,4 @@ target_compile_definitions(test_proc_threads PRIVATE UT_PROC_DATA_DIR="${CMAKE_C
 # shape/: outlines (plan 2026-12-24-simple-building)
 ut_test(test_shape_profile.cc ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_profile PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+ut_test(test_shape_extrude.cc ubertopo_shape ubertopo_proc)
