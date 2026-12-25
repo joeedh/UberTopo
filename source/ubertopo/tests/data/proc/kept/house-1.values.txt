@@ -1,0 +1,50 @@
+ubertopo-run 1
+graph 096c35a8c19e544ae33649f225482c62
+value d1/102.first 0
+value d1/104.number 0
+value d1/107.base 0
+value d1/107.parapet 0
+value d1/111.text "wall"
+value d1/113.margin 0.6
+value d1/113.width 1
+value d1/113.height 1.3
+value d1/113.sill 0.9
+value d1/114.text "window"
+value d1/116.depth 0.12
+value d1/117.b 1
+value d1/119.b 0
+value d1/123.text "wall"
+value d1/124.text "parapet"
+value d1/126.text "gable"
+value d1/128.text "reveal"
+value d1/129.text "window"
+value d1/130.text "tall_window"
+value d1/132.text "door"
+value d1/133.text "roof"
+value d1/135.no_text "concrete"
+value d1/137.yes_text "glass"
+value d1/138.yes_text "wood"
+value d1/139.no_number 0.25
+value d1/140.yes_number 0
+value d1/141.yes_number 0.02
+value d1/142.yes_number 0.05
+value d1/146.check quick
+value d1/146.inside empty
+list d1/147.connectors connector 0 name kind at x z
+value d1/148.mirrored false
+value d1/148.key 0
+value d2/51.at -20 8 0.5
+value d2/51.x 4 3 0
+value d2/51.z 0 0 1
+value d2/101.2 11
+value d2/101.3 7.5
+value d2/101.4 2
+value d2/101.5 2.8
+value d2/101.6 gable
+value d2/101.7 0.8
+value d2/101.8 2.6
+value d2/101.9 "plaster"
+value d2/101.10 "tiles"
+value d2/101.11 0.3
+value d2/101.12 2
+end
