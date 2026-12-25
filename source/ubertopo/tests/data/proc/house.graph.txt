@@ -1,0 +1,274 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.set 1
+op body.finish 1
+op column.compare 1
+op column.is 1
+op column.text 1
+op extrude 1
+op face.openings 1
+op filter 1
+op frame.make 1
+op layout.grid 1
+op logic 1
+op math.compare 1
+op place.set 1
+op profile.rect 1
+op proto.make.body 1
+op roof.pitched 1
+op select 1
+op series 1
+op shape.faces 1
+op shape.set_faces 1
+op switch.shape 1
+def d1 group
+  in 1 frame "place"
+  in 2 float "width"
+  in 3 float "depth"
+  in 4 int "storeys"
+  in 5 float "storey_height"
+  in 6 roof_kind "roof"
+  in 7 float "pitch"
+  in 8 float "window_spacing"
+  in 9 string "wall_material"
+  in 10 string "roof_material"
+  in 11 float "wall_thickness"
+  in 12 int "detail"
+  out 31 coll "items"
+  out 32 int "bent"
+  node 101 profile.rect
+    width = in 2
+    depth = in 3
+  node 102 series
+    first = value
+    count = in 4
+  node 103 attr.get
+    param name "number"
+    items = 102 items
+  node 104 column.compare
+    param op equal
+    a = 103 values
+    b = none
+    number = value
+  node 105 select
+    choice = 104 flags
+    no = none
+    no_number = in 5
+    no_text = none
+    yes = none
+    yes_number = in 5
+    yes_text = none
+  node 106 attr.set
+    param name "height"
+    items = 102 items
+    values = 105 values
+  node 107 extrude
+    profile = 101 profile
+    storeys = 106 items
+    base = value
+    parapet = value
+  node 108 roof.pitched
+    shape = 107 shape
+    kind = in 6
+    pitch = in 7
+  node 109 shape.faces
+    shape = 108 shape
+  node 110 attr.get
+    param name "class"
+    items = 109 faces
+  node 111 column.is
+    a = 110 values
+    text = value
+  node 112 filter
+    items = 109 faces
+    flags = 111 flags
+  node 113 layout.grid
+    walls = 112 match
+    spacing = in 8
+    margin = value
+    width = value
+    height = value
+    sill = value
+  node 114 column.text
+    rows = 113 openings
+    text = value
+  node 115 attr.set
+    param name "class"
+    items = 113 openings
+    values = 114 values
+  node 116 face.openings
+    shape = 108 shape
+    openings = 115 items
+    depth = value
+  node 117 math.compare
+    param op greater
+    a = in 12
+    b = value
+  node 118 switch.shape
+    choice = 117 flag
+    no = 108 shape
+    yes = 116 shape
+  node 119 math.compare
+    param op greater
+    a = in 12
+    b = value
+  node 120 switch.shape
+    choice = 119 flag
+    no = 107 shape
+    yes = 118 value
+  node 121 shape.faces
+    shape = 120 value
+  node 122 attr.get
+    param name "class"
+    items = 121 faces
+  node 123 column.is
+    a = 122 values
+    text = value
+  node 124 column.is
+    a = 122 values
+    text = value
+  node 125 logic
+    param kind or
+    a = 123 flags
+    b = 124 flags
+  node 126 column.is
+    a = 122 values
+    text = value
+  node 127 logic
+    param kind or
+    a = 125 flags
+    b = 126 flags
+  node 128 column.is
+    a = 122 values
+    text = value
+  node 129 column.is
+    a = 122 values
+    text = value
+  node 130 column.is
+    a = 122 values
+    text = value
+  node 131 logic
+    param kind or
+    a = 129 flags
+    b = 130 flags
+  node 132 column.is
+    a = 122 values
+    text = value
+  node 133 column.is
+    a = 122 values
+    text = value
+  node 134 logic
+    param kind or
+    a = 127 flags
+    b = 128 flags
+  node 135 select
+    choice = 134 flags
+    no = none
+    no_number = none
+    no_text = value
+    yes = none
+    yes_number = none
+    yes_text = in 9
+  node 136 select
+    choice = 133 flags
+    no = 135 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = none
+    yes_text = in 10
+  node 137 select
+    choice = 131 flags
+    no = 136 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = none
+    yes_text = value
+  node 138 select
+    choice = 132 flags
+    no = 137 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = none
+    yes_text = value
+  node 139 select
+    choice = 127 flags
+    no = none
+    no_number = value
+    no_text = none
+    yes = none
+    yes_number = in 11
+    yes_text = none
+  node 140 select
+    choice = 128 flags
+    no = 139 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = value
+    yes_text = none
+  node 141 select
+    choice = 131 flags
+    no = 140 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = value
+    yes_text = none
+  node 142 select
+    choice = 132 flags
+    no = 141 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = value
+    yes_text = none
+  node 143 attr.set
+    param name "material"
+    items = 121 faces
+    values = 138 values
+  node 144 attr.set
+    param name "thickness"
+    items = 143 items
+    values = 142 values
+  node 145 shape.set_faces
+    shape = 120 value
+    faces = 144 items
+  node 146 body.finish
+    shape = 145 shape
+    inside = value
+  node 147 proto.make.body
+    content = 146 body
+    before = none
+  node 148 place.set
+    prototype = 147 prototype
+    frame = in 1
+    mirrored = value
+    key = value
+  result 31 = 148 items
+  result 32 = 146 bent
+def d2 root
+  out 1 coll "items"
+  out 2 int "bent"
+  node 51 frame.make
+    at = value
+    x = value
+    z = value
+  node 101 group d1
+    1 = 51 frame
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+    6 = value
+    7 = value
+    8 = value
+    9 = value
+    10 = value
+    11 = value
+    12 = value
+  result 1 = 101 31
+  result 2 = 101 32
+end
