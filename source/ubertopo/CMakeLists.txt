@@ -95,7 +95,9 @@ target_link_libraries(ubertopo_ops PUBLIC ubertopo_topo)
 
 # shape/: outlines, and later shapes and the bodies made of them, as values and ops of procedural graphs (plan
 # 2026-12-24-simple-building). A run part: no coredcc.
-add_library(ubertopo_shape STATIC shape/frame_fit.cc shape/outline.cc shape/profile.cc shape/profile_ops.cc)
+add_library(ubertopo_shape STATIC shape/frame_fit.cc shape/outline.cc shape/profile.cc shape/profile_ops.cc
+            shape/shape.cc shape/shape_maker.cc shape/shape_ops.cc shape/extrude.cc shape/shape_faces.cc shape/body.cc
+            shape/body_finish.cc)
 target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo)
 
 # csg/: exact Booleans from a CSG tree.
