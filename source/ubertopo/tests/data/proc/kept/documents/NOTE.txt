@@ -1,0 +1,8 @@
+Documents of coredcc with blocks ubertopo.Generated, saved on 2026-12-25, and what each of them shows.
+
+- They are never written again (PD-017 in docs/procedural-decisions.md). Later versions have to load them and show the
+  same buildings and power lines.
+- test_dcc_proc_generated_kept (tests/dcc/) checks that. If it fails, the code is wrong, and not these files.
+- No program writes this folder. "test_dcc_proc_generated_kept --write FOLDER" writes such files somewhere else. A new
+  kind of document gets a new file here with another number, its text, and a row in the test's table kKept.
+- NAME.document is the file, and NAME.expected.txt is what "--describe" prints for it.

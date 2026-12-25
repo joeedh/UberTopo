@@ -38,8 +38,9 @@ struct World : Doc {
   };
 
   World() : World(building_recipe()) {}
+  using Load = const dcc::ProcOps &(*)(cd::Runtime &);
   /* With another graph than G1. */
-  explicit World(const Recipe &r) : Doc(load_kits)
+  explicit World(const Recipe &r, Load load = load_kits) : Doc(load)
   {
     Author a(*this, r);
     root = a.build();
@@ -48,7 +49,7 @@ struct World : Doc {
     ctx.setScene(scene);
   }
   /* World(false) has no graph and no scene: for loading a file. */
-  explicit World(bool with) : Doc(load_kits)
+  explicit World(bool with, Load load = load_kits) : Doc(load)
   {
     UT_CHECK(!with);
   }

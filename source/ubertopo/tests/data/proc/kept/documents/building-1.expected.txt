@@ -1,0 +1,8 @@
+House: Ready, output "": 688 triangles of 223 faces, 1 placements, 0 wires
+  outputs: items
+  m2: bitumen 90.00, brick 436.48, concrete 270.00, glass 72.24, wood 2.42
+  faces: 12f9ef0d6bc547608fde36e2111ec50a
+Tower: Ready, output "items": 2128 triangles of 685 faces, 1 placements, 0 wires
+  outputs: items
+  m2: bitumen 90.00, concrete 810.00, glass 236.88, stone 1171.25, wood 2.42
+  faces: 922c54295dbc922c00f7e6116090f286
