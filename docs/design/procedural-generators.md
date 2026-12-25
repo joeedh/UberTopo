@@ -72,7 +72,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
   noise walls add diffracting edges. Poles are also places to mount sensors.
 - **Depends on:** stages 0 to 2. Ground height is an optional column, so it works on flat ground before G3
   exists. The column has a value for each station, so it is made from the line's own stations.
-- **State:** built, not merged yet. The graphs are `power_line.graph.txt`, `joined_pole.graph.txt` and `barriers.graph.txt` in `source/ubertopo/tests/data/proc/`. All proofs hold
+- **State:** built and merged on 2026-12-25 ([UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)). The graphs are `power_line.graph.txt`, `joined_pole.graph.txt` and `barriers.graph.txt` in `source/ubertopo/tests/data/proc/`. All proofs hold
   ([results](../plans/2026-12-24-barriers-and-power-lines-outcome.md#the-proofs)). It differs from the description above:
   - the result is several tables of placed parts, and wires are never joined with solids (PD-027);
   - poles are round and turned. Lattice towers are left for later;

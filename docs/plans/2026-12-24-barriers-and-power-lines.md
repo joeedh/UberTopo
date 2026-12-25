@@ -1,6 +1,6 @@
 # Procedural plan 6: barriers and power lines (G2)
 
-- **Status:** **built, not merged** (2026-12-25). All five stages are built, and all proofs hold ([outcome](2026-12-24-barriers-and-power-lines-outcome.md)). This is draft 2, after a [pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md) of draft 1. Approved by the owner on 2026-12-24 with its three recommendations ([PD-027 to PD-030](../procedural-decisions.md#pd-027-to-pd-030-plan-6-barriers-and-power-lines-2026-12-24)).
+- **Status:** **built and merged** (2026-12-25, [UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)). All five stages are built, and all proofs hold ([outcome](2026-12-24-barriers-and-power-lines-outcome.md)). This is draft 2, after a [pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md) of draft 1. Approved by the owner on 2026-12-24 with its three recommendations ([PD-027 to PD-030](../procedural-decisions.md#pd-027-to-pd-030-plan-6-barriers-and-power-lines-2026-12-24)).
 - **Covers** row 6 of the [tasklist](procedural-tasklist.md): stage 2 in [nodes.md](../design/procedural-generators/nodes.md#stage-2-curves-sweeps-and-instancing-completes-g2), and the generator G2 in
   [procedural-generators.md](../design/procedural-generators.md#g2-barriers-and-power-lines).
 - **Details:** [the ops](2026-12-24-barriers-and-power-lines/ops.md), [the proof and the tests](2026-12-24-barriers-and-power-lines/proof.md), [the pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md).

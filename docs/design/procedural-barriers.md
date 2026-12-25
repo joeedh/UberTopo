@@ -1,6 +1,6 @@
 # Fences, walls and power lines from a procedural graph
 
-Status: **built** by [plan 6](../plans/2026-12-24-barriers-and-power-lines-outcome.md), not merged yet. For people who build graphs, or write a host for them.
+Status: **built** by [plan 6](../plans/2026-12-24-barriers-and-power-lines-outcome.md), merged on 2026-12-25 ([UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)). For people who build graphs, or write a host for them.
 
 - [A power line](#a-power-line), [a fence](#a-fence) and [a noise wall](#a-noise-wall) have the order of the nodes. [Join or place?](#join-or-place) says when parts should become one body. [What can go wrong](#what-can-go-wrong) lists what to look out for when users can change the inputs.
 - [ops.md](../plans/2026-12-24-barriers-and-power-lines/ops.md) has every op with its inputs, outputs, ids and errors. [procedural-placements.md](procedural-placements.md) explains frames, prototypes and connectors, and [procedural-buildings.md](procedural-buildings.md) shapes and bodies.
