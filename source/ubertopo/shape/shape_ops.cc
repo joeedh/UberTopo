@@ -45,7 +45,8 @@ bool add_shape_ops(OpTable &table, string &why)
   const TypeId body = shape < 0 ? kNoType : add_type(kBodyType, body_fns());
   const TypeId occupancy = body < 0 ? kNoType : add_enum(table, "occupancy", {"empty", "solid", "unknown"}, why);
   const TypeId check = occupancy < 0 ? kNoType : add_enum(table, "body_check", {"quick", "full"}, why);
-  if (check < 0) {
+  const TypeId roof = check < 0 ? kNoType : add_enum(table, "roof_kind", {"gable", "hip", "shed"}, why);
+  if (roof < 0) {
     return false;
   }
   const auto add = [&](const char *name, Vector<InputDef> inputs, Vector<OutputDef> outputs, Vector<ParamDef> params,
@@ -59,8 +60,9 @@ bool add_shape_ops(OpTable &table, string &why)
     op.tier = OpTier::Exact;
     return table.add_op(std::move(op), why) >= 0;
   };
-  Value empty; /* the first item */
+  Value empty, gable; /* the first items */
   empty.type = occupancy;
+  gable.type = roof;
   return add("extrude",
              {InputDef{"profile", profile, false, Value()}, InputDef{"storeys", coll, false, Value()},
               InputDef{"base", kFloat, false, number_value(0)}, InputDef{"parapet", kFloat, false, number_value(0)}},
@@ -73,11 +75,13 @@ bool add_shape_ops(OpTable &table, string &why)
              {InputDef{"shape", shape, false, Value()}, InputDef{"openings", coll, false, Value()},
               InputDef{"depth", kFloat, false, number_value(0.15)}},
              {{"shape", shape}}, {}, face_openings) &&
-         add("body.finish",
-             {InputDef{"shape", shape, false, Value()}, InputDef{"inside", occupancy, false, empty}},
+         add("roof.pitched",
+             {InputDef{"shape", shape, false, Value()}, InputDef{"kind", roof, false, gable},
+              InputDef{"pitch", kFloat, false, number_value(0.75)}},
+             {{"shape", shape}}, {}, roof_pitched) &&
+         add("body.finish", {InputDef{"shape", shape, false, Value()}, InputDef{"inside", occupancy, false, empty}},
              {{"body", body}, {"bent", kInt}}, {ParamDef{"check", check, false, Value()}}, body_finish) &&
-         table.add_switch(shape, why) >= 0 && table.add_switch(body, why) >= 0 &&
-         add_prototypes(table, body, why) >= 0;
+         table.add_switch(shape, why) >= 0 && table.add_switch(body, why) >= 0 && add_prototypes(table, body, why) >= 0;
 }
 
 } // namespace ubertopo::shape
