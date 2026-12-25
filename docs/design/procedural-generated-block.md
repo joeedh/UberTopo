@@ -1,0 +1,106 @@
+# Generated geometry in a document: guide for hosts
+
+- **For whom:** the writer of a program with coredcc documents, such as forgedcc, that wants to show what procedural graphs make.
+- The plan and its reasons are in [2026-12-24-generated-output.md](../plans/2026-12-24-generated-output.md). What is built so far is in its [outcome](../plans/2026-12-24-generated-output-outcome.md).
+
+## In short
+
+- An object's data can be a block of the type `ubertopo.Generated`. It names a graph, and shows what the graph makes.
+- The document saves the graph and the name of the output, not the mesh.
+- **The host has to run the graphs,** with one call before it evaluates or draws the scene. Without that call the blocks are empty.
+
+## Set up
+
+1. **Link** `ubertopo_dcc_proc`.
+2. **Load the kits,** in this order:
+
+   ```cpp
+   #include "ubertopo/dcc/complex_api.h"
+   #include "ubertopo/dcc/proc/kit.h"
+
+   rt.kits().add(ubertopo::dcc::ubertopo_kit());
+   rt.kits().add(ubertopo::dcc::ubertopo_procedural_kit());
+   ```
+
+3. **Keep one `Generators` for each document.** Destroy it before the document and before the `Runtime`.
+
+   ```cpp
+   #include "ubertopo/dcc/proc/generators.h"
+
+   ubertopo::dcc::Generators generators(library);
+   ```
+
+- A host that doesn't load the kit keeps the blocks of a file as they are, and saves them again unchanged.
+
+## When to call `update`
+
+- **Before each evaluation of the scene, and before anything reads a block's mesh or bounds:** a picture, a list of objects, a click.
+- It can be called often. If nothing has changed, it takes 0.0003 ms for one block and 0.03 ms for 100. If something else in the document has changed, it takes about 0.03 to 0.1 ms for each block.
+- **Never call it from a function that a render calls.** coredcc doesn't know when a host draws, so `update` can't refuse that.
+- It makes no undo step, and changes nothing that is saved.
+- If a block shows something new, `update` tells the scene, and the block's `version` is a number that no block in the process has had.
+
+```cpp
+auto runs = generators.update(ctx);
+if (!runs.ok()) {
+  return runs.status();
+}
+for (const ubertopo::dcc::GeneratedRun &run : *runs) {
+  // run.block, run.state, run.error.describe(), run.run_ms, run.wires
+}
+```
+
+**It returns** the blocks that it ran, and those that have a new error or no graph any more. An error that was there before isn't listed again.
+
+**It refuses:**
+
+| Status | When |
+|---|---|
+| `Busy` | coredcc is evaluating a graph or a scene, or the document is being loaded, saved or swept |
+| `FailedPrecondition` | The context is of another document, or the kit isn't loaded |
+
+## The members of the block
+
+| Member | What it is |
+|---|---|
+| `graph` | The graph, of the kind `ubertopo.procedural`. Can be null. Set with undo |
+| `output` | The name of the output to show. Empty: all that can be drawn. Set with undo |
+| `state` | See below |
+| `error` | Why the block shows nothing: the graph, the node and the reason. Empty if there is no error |
+| `outputs` | The names of the outputs that can be drawn |
+| `materials` | The names that the triangles' material numbers stand for, sorted. The empty name means that the graph states none |
+| `wires` | How many wires aren't drawn |
+| `version` | The number that renderers compare |
+
+## The states
+
+| State | What it means | What the block shows |
+|---|---|---|
+| `NotRun` | `update` hasn't seen the block: it is new, loaded or a copy | Nothing |
+| `NoGraph` | `graph` is null, or the graph is deleted | Nothing |
+| `Failed` | The graph has an error, or its output can't be drawn. `error` says why | Nothing |
+| `Stale` | `graph`, `output`, or a graph that the block uses has changed since the last `update` | The old output |
+| `Ready` | The block is up to date | The output |
+
+- `state` is worked out when it is read, so it is never `Ready` for an old output.
+- **Tell people when a block is empty.** A building disappears while one of its values is out of range. Read `state` and `error` of each block for such a warning, because `update` lists an error only once.
+- The message in `error` can contain names of graphs. After a graph is renamed, they are right again with the next `update`.
+
+## What a renderer gets
+
+- **One mesh** through coredcc's `RenderGeometry`, in metres, with a normal, a face number and a material number for each triangle. All placed parts are in it.
+- There are no UVs yet.
+- **Single faces that enclose nothing are drawn from their front only.**
+- Several blocks can share one mesh. It never changes: `update` gives the block another one.
+- **Threads:** the last reference to a `PlacedMesh` has to go on the document's thread.
+- **Picking:** a click finds the object by its bounds. It doesn't find a face yet.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `ubertopo.generated.new` | Adds an object with a block and an empty graph. Inputs `name`, `location`, `parent`, `select`; outputs `object`, `block`, `graph` |
+| `ubertopo.generated.copy` | Copies an object with its block and its graph, so that each can be changed alone. Groups in the graph stay shared. Inputs `object`, `select`; the same outputs |
+
+- Each is one undo step.
+- coredcc's `core.object.duplicate` doesn't copy the graph. A change to it changes both objects.
