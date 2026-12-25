@@ -1,0 +1,105 @@
+type bool bool
+type int int
+type float float
+type string string
+type vec2 vec2
+type vec3 vec3
+type vec4 vec4
+type pair pair
+type compare_op enum less equal greater
+type coll opaque
+type column opaque
+type math_op enum add sub mul div min max
+type choice list item:string weight:float
+type column_name list name:string (key)
+type frame opaque
+type proto opaque
+type connector list name:string (key) kind:string at:vec3 x:vec3=1,0,0 z:vec3=0,0,1
+type mate enum fastened
+type logic_kind enum and or not
+type profile opaque
+type corner list key:string (key) x:float y:float ring:int
+type shape opaque
+type body opaque
+type occupancy enum empty solid unknown
+type body_check enum quick full
+type roof_kind enum gable hip shed
+type curve opaque
+type waypoint list key:string (key) x:float y:float z:float
+type station_spread enum exact even
+type section opaque
+type section_corner list key:string (key) x:float y:float class:string
+type mirror_plane enum yz zx xy
+type assembly opaque
+op math.add 1 exact in a:float in b:float out value:float
+op math.sub 1 exact in a:float in b:float out value:float
+op math.mul 1 exact in a:float in b:float out value:float
+op math.div 1 exact in a:float in b:float out value:float
+op math.compare 1 exact in a:float in b:float structural op:compare_op out flag:bool
+op series 1 exact in first:int in count:int out items:coll
+op series.each 1 exact in parents:coll in first:int in counts:column out items:coll
+op attr.get 1 exact in items:coll structural name:string out values:column
+op attr.set 1 exact in items:coll in values:column structural name:string out items:coll
+op attr.join 1 exact in items:coll in from:coll structural by:string structural prefix:string out items:coll
+op filter 1 exact in items:coll in flags:column out match:coll out rest:coll
+op vec.make2 1 exact in x:float in y:float out value:vec2
+op vec.make3 1 exact in x:float in y:float in z:float out value:vec3
+op vec.split3 1 exact in value:vec3 out x:float out y:float out z:float
+op column.math 1 exact in a:column optional b:column in number:float structural op:math_op out values:column
+op column.floor 1 exact in a:column out values:column
+op column.vec3 1 exact in x:column in y:column in z:column out values:column
+op column.compare 1 exact in a:column optional b:column in number:float structural op:compare_op out flags:column
+op column.is 1 exact in a:column in text:string out flags:column
+op column.has_ref 1 exact in a:column out flags:column
+op choice.add 1 exact optional before:choice in item:string in weight:float out items:choice
+op random.pick 1 exact in items:coll in seed:int optional before:choice structural name:string param choices:choice out values:column
+op column_name.add 1 exact optional before:column_name in name:string out items:column_name
+op attr.remove 1 exact in items:coll optional before:column_name param names:column_name out items:coll
+op frame.make 1 exact in at:vec3 in x:vec3=1,0,0 in z:vec3=0,0,1 out frame:frame
+op frame.split 1 exact in frame:frame out at:vec3 out x:vec3 out z:vec3
+op column.frame 1 exact in at:column optional x:column optional z:column in x_axis:vec3=1,0,0 in z_axis:vec3=0,0,1 out values:column
+op column.split_frame 1 exact in values:column out at:column out x:column out z:column
+op connector.add 1 exact optional before:connector in name:string in kind:string in at:vec3 in x:vec3=1,0,0 in z:vec3=0,0,1 out items:connector
+op proto.entry 1 exact optional before:coll in name:string in prototype:proto out items:coll
+op column.lookup 1 exact in keys:column in from:coll structural key:string structural value:string out values:column
+op switch.proto 1 exact switch in choice:bool in no:proto in yes:proto out value:proto
+op place.set 1 exact in prototype:proto in frame:frame in mirrored:bool in key:int out items:coll
+op place.at 1 exact in frames:coll optional prototype:proto in mirror:bool=true out items:coll
+op place.connectors 1 exact in items:coll in name:string out items:coll
+op place.mate 1 exact in items:coll in parents:coll in connector:string in parent_connector:string in offset:float optional offsets:column structural type:mate out items:coll
+op place.move 1 exact in items:coll in by:frame in mirrored:bool out items:coll
+op place.offset 1 exact in items:coll optional by:column optional heights:column out items:coll
+op place.turn 1 exact in items:coll optional by:frame optional each:column out items:coll
+op logic 1 exact in a:column optional b:column structural kind:logic_kind out flags:column
+op select 1 exact in choice:column optional no:column optional no_number:float optional no_text:string optional yes:column optional yes_number:float optional yes_text:string out values:column
+op column.text 1 exact in rows:coll in text:string out values:column
+op layout.grid 1 exact in walls:coll in spacing:float=3 in margin:float=0.5 in width:float=1.2 in height:float=1.4 in sill:float=0.9 out openings:coll
+op corner.add 1 exact optional before:corner in key:string in x:float in y:float in ring:int out items:corner
+op profile.make 1 exact optional before:corner param corners:corner out profile:profile
+op profile.rect 1 exact in width:float=10 in depth:float=10 out profile:profile
+op frame.fit 1 exact in profile:profile out profile:profile out frame:frame
+op extrude 1 exact in profile:profile in storeys:coll in base:float=0 in parapet:float=0 out shape:shape
+op shape.faces 1 exact in shape:shape out faces:coll
+op shape.set_faces 1 exact in shape:shape in faces:coll out shape:shape
+op shape.empty 1 exact out shape:shape
+op face.openings 1 exact in shape:shape in openings:coll in depth:float=0.15 out shape:shape
+op roof.pitched 1 exact in shape:shape in kind:roof_kind=gable in pitch:float=0.75 out shape:shape
+op body.finish 1 exact in shape:shape in inside:occupancy=empty param check:body_check out body:body out bent:int
+op switch.shape 1 exact switch in choice:bool in no:shape in yes:shape out value:shape
+op switch.body 1 exact switch in choice:bool in no:body in yes:body out value:body
+op proto.make.body 1 exact in content:body optional before:connector param connectors:connector out prototype:proto
+op waypoint.add 1 exact optional before:waypoint in key:string in x:float in y:float in z:float out items:waypoint
+op curve.polyline 1 exact optional before:waypoint in closed:bool=false param points:waypoint out curve:curve
+op curve.stations 1 exact in curve:curve in spacing:float=10 in anchor:float=0 param spread:station_spread out items:coll
+op switch.curve 1 exact switch in choice:bool in no:curve in yes:curve out value:curve
+op section_corner.add 1 exact optional before:section_corner in key:string in x:float in y:float in class:string out items:section_corner
+op section.make 1 exact optional before:section_corner in closed:bool=true param corners:section_corner out section:section
+op sweep 1 exact in section:section in curve:curve in material:string="" out shape:shape
+op revolve 1 exact in section:section in segments:int=12 in material:string="" out shape:shape
+op shape.mirror 1 exact in shape:shape param plane:mirror_plane out shape:shape
+op body.set_columns 1 exact in body:body in faces:coll param columns:column_name out body:body
+op switch.section 1 exact switch in choice:bool in no:section in yes:section out value:section
+op wire.span 1 exact in pairs:coll in sag:float in radius:float in of_span:float in material:string out items:coll
+op assembly.add 1 exact optional before:assembly in name:string in items:coll out parts:assembly
+op switch.assembly 1 exact switch in choice:bool in no:assembly in yes:assembly out value:assembly
+op body.realize 1 exact in parts:assembly out body:body out bent:int
