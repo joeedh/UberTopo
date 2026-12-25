@@ -166,6 +166,36 @@ static bool check_rooms(const Complex &k, const FacePlaces &places, BodyFault &f
   return true;
 }
 
+/* The names of a graph's columns start with it. */
+constexpr std::string_view kUserPrefix = "user.";
+
+using FlagColumn = litestl::attr::BoolColumn;
+using WholeColumn = litestl::attr::Column<int64_t>;
+using NumberColumn = litestl::attr::Column<double>;
+
+static bool set_user_column(Complex &k, const BodyParts::Column &column, const FacePlaces &places)
+{
+  const string name = make_string(kUserPrefix) + column.name;
+  const Cells &cells = *column.cells;
+  const auto write = [&](auto *out, const auto &value) {
+    for (uint32_t i = 0; out && i < k.faces.capacity(); i++) {
+      out->set(i, value(int(places.lookup(k.face_id(FaceRef(i))))));
+    }
+    return out != nullptr;
+  };
+  auto &group = k.faces.group();
+  switch (cells.type()) {
+  case CellType::Bool:
+    return write(group.ensure<FlagColumn>(view(name)), [&](int row) { return uint8_t(cells.boolean(row) ? 1 : 0); });
+  case CellType::Int:
+    return write(group.ensure<WholeColumn>(view(name)), [&](int row) { return cells.whole(row); });
+  case CellType::Float:
+    return write(group.ensure<NumberColumn>(view(name)), [&](int row) { return cells.number(row); });
+  default:
+    return false;
+  }
+}
+
 static bool set_columns(Complex &k, const BodyParts &parts, const FacePlaces &places)
 {
   auto *name = topo::attr::ensure<FaceClassName>(k.faces.group());
@@ -182,7 +212,8 @@ static bool set_columns(Complex &k, const BodyParts &parts, const FacePlaces &pl
     thickness->set(i, face.thickness);
     draw_key->set(i, face.draw_key);
   }
-  return true;
+  return std::all_of(parts.columns.begin(), parts.columns.end(),
+                     [&](const BodyParts::Column &column) { return set_user_column(k, column, places); });
 }
 
 bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault)
@@ -234,8 +265,46 @@ bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault)
   return true;
 }
 
-/* The parts that give the body again. False if it lacks a column. */
-static bool parts_of(const Body &body, BodyParts &out)
+/* The columns that a graph has added. False if a number isn't finite. One of another type
+ * isn't taken, so what is built from the parts differs, and read_body() finds that. */
+static bool user_columns(const Complex &k, BodyParts &out)
+{
+  const auto &group = k.faces.group();
+  const auto add = [&](std::string_view name, CellType type, const auto &add_value) {
+    CellsBuilder cells(type, int(out.faces.size()));
+    k.faces.for_each_live([&](uint32_t i) { add_value(cells, i); });
+    string why;
+    CellsPtr made = cells.finish(why);
+    const bool good = bool(made);
+    if (good) {
+      out.columns.append(BodyParts::Column{make_string(name.substr(kUserPrefix.size())), std::move(made)});
+    }
+    return good;
+  };
+  bool good = true;
+  for (uint32_t c = 0; good && c < group.column_count(); c++) {
+    const std::string_view name = group.name(c);
+    if (!name.starts_with(kUserPrefix)) {
+      continue;
+    }
+    const litestl::attr::ColumnBase &column = group.column(c);
+    if (&column.type() == &FlagColumn::static_type()) {
+      const auto &flags = static_cast<const FlagColumn &>(column);
+      good = add(name, CellType::Bool, [&](CellsBuilder &cells, uint32_t i) { cells.add_bool(flags[i] != 0); });
+    }
+    else if (&column.type() == &WholeColumn::static_type()) {
+      const auto &wholes = static_cast<const WholeColumn &>(column);
+      good = add(name, CellType::Int, [&](CellsBuilder &cells, uint32_t i) { cells.add_int(wholes[i]); });
+    }
+    else if (&column.type() == &NumberColumn::static_type()) {
+      const auto &numbers = static_cast<const NumberColumn &>(column);
+      good = add(name, CellType::Float, [&](CellsBuilder &cells, uint32_t i) { cells.add_float(numbers[i]); });
+    }
+  }
+  return good;
+}
+
+bool parts_of(const Body &body, BodyParts &out)
 {
   const Complex &k = body.k;
   const auto *name = topo::attr::find<FaceClassName>(k.faces.group());
@@ -282,7 +351,7 @@ static bool parts_of(const Body &body, BodyParts &out)
   });
   out.classes = body.classes;
   out.materials = body.materials;
-  return true;
+  return user_columns(k, out);
 }
 
 /* ---- The estimate for the cache ---- */
@@ -424,7 +493,7 @@ static ObjectPtr read_body(const ReadContext &, std::string_view bytes, string &
   }
   BodyParts parts;
   if (!parts_of(read, parts)) {
-    why = "a complex without the columns of a body";
+    why = "a complex without the columns of a body, or with a number in one that isn't finite";
     return ObjectPtr();
   }
   if (!check_parts(parts, why)) {

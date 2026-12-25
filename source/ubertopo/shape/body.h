@@ -3,7 +3,7 @@
 /* The value type `body`: a finished complex on the grid, frozen, and the names that its faces use
  * (docs/plans/2026-12-24-simple-building/shape.md). body.finish makes it of a shape, and the host reads it. */
 
-#include "ubertopo/proc/op_table.h"
+#include "ubertopo/proc/nodes/collection.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/occupancy.h"
 
@@ -52,6 +52,13 @@ struct BodyParts {
   /** What is in each space. */
   Vector<std::pair<ident::PersistentId, topo::Occupancy>> inside;
   Vector<string, 1> classes, materials;
+  /** What a graph has added. The complex has such a column under the name user.NAME. */
+  struct Column {
+    string name;
+    /** One for each of `faces`: of the type bool, int or float. */
+    proc::CellsPtr cells;
+  };
+  Vector<Column, 1> columns;
 };
 
 /** What stops parts from being a body. The numbers of faces are places in BodyParts::faces. */
@@ -87,6 +94,9 @@ struct BodyFault {
 /** Makes the complex and freezes it. @p bent gets the number of faces that aren't exactly flat. False, with a fault,
  * if the builder or the regions refuse it, or if the sides of the faces don't fit the rooms that the faces enclose. */
 bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault);
+
+/** The parts that give the body again. False if it lacks a column that every body has. */
+bool parts_of(const Body &body, BodyParts &out);
 
 /** The ids of vertices and faces are the value's elements, and those of its spaces are mentions. */
 proc::TypeFns body_fns();

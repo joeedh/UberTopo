@@ -1,13 +1,14 @@
 /* The ops of shape/ as node types, and those that the simple building added: the enum of `logic`, the literals of
- * `select`, the lists `corner` and `waypoint` as parameters, and the types `profile` and `curve` as sockets.
- * The bridge has them with nothing of its own. What the ops do is in test_proc_column_choice.cc, test_proc_layout.cc,
- * test_shape_profile.cc, test_shape_roof.cc and test_shape_path.cc, without coredcc. */
+ * `select`, the lists `corner`, `waypoint` and `section_corner` as parameters, and the types `profile`, `curve` and
+ * `section` as sockets. The bridge has them with nothing of its own. What the ops do is in test_proc_column_choice.cc,
+ * test_proc_layout.cc and the tests test_shape_*.cc, without coredcc. */
 
 #include "proc_author.h"
 #include "proc_spike_dcc.h"
 
 #include "../support/shape_bench.h"
 #include "../support/shape_paths.h"
+#include "../support/shape_sweeps.h"
 
 #include "ubertopo/proc/nodes/prototype.h"
 #include "ubertopo/shape/body.h"
@@ -29,7 +30,8 @@ proc::OpTable host_table(bool building)
   if (building) {
     UT_CHECK(proc::add_logic(t, why) && proc::add_select(t, why) && proc::add_column_text(t, why) &&
              proc::add_layout_grid(t, why) && ubertopo::shape::add_profile_ops(t, why) &&
-             ubertopo::shape::add_shape_ops(t, why) && ubertopo::shape::add_path_ops(t, why));
+             ubertopo::shape::add_shape_ops(t, why) && ubertopo::shape::add_path_ops(t, why) &&
+             ubertopo::shape::add_sweep_ops(t, why));
   }
   return t;
 }
@@ -37,14 +39,16 @@ proc::OpTable host_table(bool building)
 const struct {
   const char *name;
   int inputs, outputs, params;
-} kOps[] = {{"logic", 2, 1, 1},        {"select", 7, 1, 0},       {"column.text", 2, 1, 0}, {"layout.grid", 6, 1, 0},
-            {"profile.make", 1, 1, 1}, {"profile.rect", 2, 1, 0}, {"frame.fit", 1, 2, 0},   {"corner.add", 5, 1, 0},
-            {"extrude", 4, 1, 0},      {"shape.faces", 1, 1, 0},  {"shape.set_faces", 2, 1, 0},
-            {"shape.empty", 0, 1, 0},  {"body.finish", 2, 2, 1},  {"switch.shape", 3, 1, 0},
-            {"switch.body", 3, 1, 0},  {"proto.make.body", 2, 1, 1},
-            {"face.openings", 3, 1, 0}, {"roof.pitched", 3, 1, 0},
-            {"curve.polyline", 2, 1, 1}, {"curve.stations", 3, 1, 1}, {"waypoint.add", 5, 1, 0},
-            {"switch.curve", 3, 1, 0}};
+} kOps[] = {{"logic", 2, 1, 1},           {"select", 7, 1, 0},          {"column.text", 2, 1, 0},
+            {"layout.grid", 6, 1, 0},     {"profile.make", 1, 1, 1},    {"profile.rect", 2, 1, 0},
+            {"frame.fit", 1, 2, 0},       {"corner.add", 5, 1, 0},      {"extrude", 4, 1, 0},
+            {"shape.faces", 1, 1, 0},     {"shape.set_faces", 2, 1, 0}, {"shape.empty", 0, 1, 0},
+            {"body.finish", 2, 2, 1},     {"switch.shape", 3, 1, 0},    {"switch.body", 3, 1, 0},
+            {"proto.make.body", 2, 1, 1}, {"face.openings", 3, 1, 0},   {"roof.pitched", 3, 1, 0},
+            {"curve.polyline", 2, 1, 1},  {"curve.stations", 3, 1, 1},  {"waypoint.add", 5, 1, 0},
+            {"switch.curve", 3, 1, 0},    {"section.make", 2, 1, 1},    {"section_corner.add", 5, 1, 0},
+            {"switch.section", 3, 1, 0},  {"sweep", 3, 1, 0},           {"revolve", 3, 1, 0},
+            {"shape.mirror", 1, 1, 1},    {"body.set_columns", 2, 1, 1}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {
@@ -70,9 +74,9 @@ void test_hosts()
   for (const auto &op : kOps) {
     UT_CHECK(!types.find((std::string("proc.") + op.name).c_str()));
   }
-  constexpr const char *kSockets[] = {"proc.profile", "proc.corner",    "proc.shape",
-                                      "proc.body",    "proc.occupancy", "proc.roof_kind",
-                                      "proc.curve",   "proc.waypoint"};
+  constexpr const char *kSockets[] = {"proc.profile",   "proc.corner",        "proc.shape", "proc.body",
+                                      "proc.occupancy", "proc.roof_kind",     "proc.curve", "proc.waypoint",
+                                      "proc.section",   "proc.section_corner"};
   for (const char *name : kSockets) {
     UT_CHECK(!sockets.find(name));
   }
@@ -149,7 +153,9 @@ Recipe house()
   d.node(48, "filter", {{"items", at(45, "faces")}, {"flags", at(47, "flags")}});
   d.node(49, "layout.grid", {{"walls", at(48, "match")}, {"spacing", lit(2.5)}, {"margin", lit(0.5)}});
   d.node(50, "face.openings", {{"shape", at(43, "shape")}, {"openings", at(49, "openings")}, {"depth", lit(0.2)}});
-  d.node(44, "body.finish", {{"shape", at(50, "shape")}, {"inside", Arg{Arg::Kind::Literal, 0, {}, cd::PropValue::ofEnum(1)}}}, {{"check", name("full")}});
+  d.node(44, "body.finish",
+         {{"shape", at(50, "shape")}, {"inside", Arg{Arg::Kind::Literal, 0, {}, cd::PropValue::ofEnum(1)}}},
+         {{"check", name("full")}});
   d.result(6, at(44, "body"));
   return r;
 }
@@ -199,8 +205,8 @@ void test_house()
 
   /* another item of the enum, whose missing operand is the op's error at that node */
   UT_CHECK(ok(root.def->setParam(cd::NodeId{27}, "kind", cd::PropValue::ofString("and"))) && !run());
-  UT_CHECK(r.error.node == 27 && std::string(r.error.describe().c_str()).find("logic: and needs the operand b") !=
-                                     std::string::npos);
+  UT_CHECK(r.error.node == 27 &&
+           std::string(r.error.describe().c_str()).find("logic: and needs the operand b") != std::string::npos);
 }
 
 /* A rectangle with one storey and a roof, whose kind is an input of the graph. */
@@ -326,6 +332,96 @@ void test_path()
   UT_CHECK(d.undo() && d.undo() && gives(kOpen, kEven));
 }
 
+/* A list of structs whose fields are texts or numbers. */
+using Fields = std::vector<std::pair<const char *, cd::PropValue>>;
+cd::PropValue entries(const std::vector<Fields> &all)
+{
+  litestl::util::Vector<cd::PropValue> out;
+  for (const Fields &entry : all) {
+    litestl::util::Vector<cd::PropValue::Field> fields;
+    for (const auto &[name, value] : entry) {
+      fields.append(cd::PropValue::Field{name, value});
+    }
+    out.append(cd::PropValue::ofStruct(std::move(fields)));
+  }
+  return cd::PropValue::ofList(std::move(out));
+}
+cd::PropValue section_corners(const ubertopo::test::SectionPoints &corners)
+{
+  std::vector<Fields> all;
+  for (const auto &c : corners) {
+    all.push_back({{"key", cd::PropValue::ofString(c.key)},
+                   {"x", cd::PropValue::ofFloat(c.x)},
+                   {"y", cd::PropValue::ofFloat(c.y)},
+                   {"class", cd::PropValue::ofString(c.name)}});
+  }
+  return entries(all);
+}
+
+/* Half of a wall along a path, whose first corner comes from section_corner.add, or a pole, by an input of the graph.
+ * The wall is mirrored at a plane, which is a parameter, and the body gets the faces' numbers. */
+void test_sweep()
+{
+  Doc d(host_table(true));
+  Recipe r("parts");
+  RecipeDef &def = r.def("parts");
+  def.in(1, "pole", "bool", lit(false));
+  def.out(2, "shape", "shape");
+  def.out(3, "body", "body");
+  const auto name = [](const char *s) { return cd::PropValue::ofString(s); };
+  def.node(10, "section_corner.add", {{"key", lit("a")}, {"x", lit(0.125)}, {"y", lit(0.0)}, {"class", lit("left")}});
+  def.node(
+      11, "section.make", {{"before", at(10, "items")}},
+      {{"corners", section_corners({{"b", 0.125, 3, "top"}, {"c", -0.125, 3, "right"}, {"d", -0.125, 0, "low"}})}});
+  def.node(12, "curve.polyline", {}, {{"points", waypoints({{"p", 0, 0}, {"q", 20, 0}, {"r", 20, 10}})}});
+  def.node(13, "sweep", {{"section", at(11, "section")}, {"curve", at(12, "curve")}, {"material", lit("concrete")}});
+  def.node(14, "shape.mirror", {{"shape", at(13, "shape")}}, {{"plane", name("yz")}});
+  def.node(15, "section.make", {{"closed", lit(false)}},
+           {{"corners",
+             section_corners({{"a", 0, 0, "end"}, {"b", 0.15, 0, "pole"}, {"c", 0.09, 9, "end"}, {"d", 0, 9, ""}})}});
+  def.node(16, "revolve", {{"section", at(15, "section")}, {"segments", lit(8)}});
+  def.node(17, "switch.shape", {{"choice", from_in(1)}, {"no", at(14, "shape")}, {"yes", at(16, "shape")}});
+  def.node(18, "body.finish", {{"shape", at(17, "value")}}, {{"check", name("full")}});
+  def.node(19, "shape.faces", {{"shape", at(17, "value")}});
+  def.node(20, "body.set_columns", {{"body", at(18, "body")}, {"faces", at(19, "faces")}},
+           {{"columns", entries({{{"name", name("number")}}, {{"name", name("height")}}})}});
+  def.result(2, at(17, "value"));
+  def.result(3, at(20, "body"));
+  Author author(d, r);
+  const Graph root = author.build();
+  d.good(root.h);
+  dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
+  proc::Cache cache;
+  proc::RunResult result;
+  const auto gives = [&](const char *want) {
+    proc::State state;
+    proc::RunOptions strict;
+    strict.tier = proc::RunTier::Strict;
+    const bool translated = bridge.translate(root.h);
+    const dcc::ProcGraph &g = bridge.graph();
+    if (!translated || !proc::run(g.program, d.table, g.layout, g.values, state, cache, strict, result)) {
+      fprintf(stderr, "%s\n", (translated ? result.error.describe() : bridge.error().describe()).c_str());
+      return false;
+    }
+    const auto &body = static_cast<const ubertopo::shape::Body &>(*result.outputs[1].object());
+    ubertopo::shape::BodyParts parts;
+    UT_CHECK(ubertopo::shape::parts_of(body, parts) && parts.columns.size() == 2);
+    return is_text(ubertopo::test::size_text(static_cast<const ubertopo::shape::Shape &>(*result.outputs[0].object())),
+                   want);
+  };
+  constexpr const char *kWall = "2 cap 4 left 4 low 4 right 4 top, 20 points";
+  UT_CHECK(gives(kWall));
+  UT_CHECK(
+      d.edit(root, "pole", [&](cd::GraphEdit &e) { return e.setInterfaceDefault(1, cd::PropValue::ofBool(true)); }));
+  UT_CHECK(gives("2 end 8 pole, 16 points"));
+  UT_CHECK(d.undo() && gives(kWall));
+  /* at another plane, the wall is on both sides */
+  UT_CHECK(d.edit(root, "plane", [&](cd::GraphEdit &e) { return e.setParam(cd::NodeId{14}, "plane", name("zx")); }));
+  UT_CHECK(!gives(kWall) && result.error.node == 14);
+  UT_CHECK(d.edit(root, "plane", [&](cd::GraphEdit &e) { return e.setParam(cd::NodeId{14}, "plane", name("xy")); }));
+  UT_CHECK(gives("4 cap 4 left 4 right 4 top, 18 points"));
+}
+
 } // namespace
 
 int main()
@@ -334,5 +430,6 @@ int main()
   test_house();
   test_roof();
   test_path();
+  test_sweep();
   return ut_test_end();
 }

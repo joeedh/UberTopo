@@ -96,8 +96,8 @@ private:
 };
 
 /** Checks the points. Null, with a reason that names them by their keys, if there are fewer than two (three if the path
- * is closed), a key is empty or there twice, a coordinate is beyond kMaxCoordinate (profile.h), or a run is shorter
- * than 1 cm in plan. */
+ * is closed), a key is empty or there twice, a coordinate is beyond kMaxCoordinate (corner_checks.h), or a run is
+ * shorter than 1 cm in plan. */
 proc::ObjectPtr make_path(Vector<Waypoint> points, bool closed, proc::string &why);
 
 /** The ids of the points are the value's elements. */

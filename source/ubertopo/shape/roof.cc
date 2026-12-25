@@ -20,6 +20,7 @@ namespace {
 constexpr int kShape = 0, kKind = 1, kPitch = 2;
 
 constexpr const char *kRoofClass = "roof";
+constexpr const char *kGableClass = "gable";
 
 /* The items of the enum roof_kind. */
 enum class RoofKind { Gable, Hip, Shed };
@@ -98,12 +99,17 @@ static bool is_sloped(const Shape &s, int face)
 /* The roof is the only face with the class roof. It has to be level, with nothing above it. */
 bool Pitched::find_roof()
 {
-  int other = -1, sloped = -1, higher = -1;
+  int other = -1, higher = -1;
+  int sloped = -1; /* a face of a pitched roof, by its class or by the gables beside it */
+  bool gables = false;
   for (int face = 0; face < s.faces().size(); face++) {
     if (s.face_class(face) == kRoofClass) {
       (roof < 0 ? roof : other) = face;
     }
-    if (sloped < 0 && is_sloped(s, face)) {
+    gables = gables || s.face_class(face) == kGableClass;
+  }
+  for (int face = 0; sloped < 0 && face < s.faces().size(); face++) {
+    if ((gables || s.face_class(face) == kRoofClass) && is_sloped(s, face)) {
       sloped = face;
     }
   }
@@ -310,7 +316,7 @@ void Pitched::run()
       }
     }
     FaceValues v = floor; /* the storey and its number, and for a slope the material and the thickness */
-    v.name = slope ? kRoofClass : "gable";
+    v.name = slope ? kRoofClass : kGableClass;
     const FaceValues wall = maker.values(walls[i]);
     if (!slope) {
       v.material = wall.material;

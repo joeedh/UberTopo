@@ -11,12 +11,15 @@ namespace ubertopo::shape {
 using litestl::util::Vector;
 using OutlinePoint = geom::Point<double>;
 
-/** Closed rings of corners, one after the other. The first is the outer one, and the others are holes. */
+/** Closed rings of corners, one after the other. The first is the outer one, and the others are holes. Or one line of
+ * corners, if it is open. */
 struct Outline {
   /** z is 0. */
   Vector<OutlinePoint> points;
   /** Where each ring starts, and then the number of points. */
   Vector<int> starts;
+  /** If not, there is one ring, and no side from its last corner to its first. */
+  bool closed = true;
 
   int size() const
   {
@@ -36,7 +39,7 @@ struct Outline {
 struct OutlineFault {
   enum Kind : uint8_t {
     None,
-    /** A ring, `a`, has fewer than three corners. */
+    /** A ring, `a`, has fewer than three corners, or an open line fewer than two. */
     FewCorners,
     /** The side from corner `a` to the next one, `b`, is too short. */
     ShortSide,

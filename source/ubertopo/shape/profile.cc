@@ -3,12 +3,10 @@
 #include "ubertopo/shape/profile.h"
 
 #include "ubertopo/proc/bytes.h"
+#include "ubertopo/shape/corner_checks.h"
 #include "ubertopo/shape/units.h"
 
-#include "litestl/util/set.h"
-
 #include <algorithm>
-#include <cmath>
 
 namespace ubertopo::shape {
 
@@ -76,125 +74,29 @@ static Outline outline_of(const Vector<Corner> &corners)
   return out;
 }
 
-static void append_key(string &out, const Corner &c)
+static Vector<KeyedCorner> keyed(const Vector<Corner> &corners)
 {
-  append_excerpt(out, view(c.key));
-}
-
-static string fault_text(const OutlineFault &fault, const Vector<Corner> &corners, const Outline &outline)
-{
-  /* the side that starts at a corner */
-  const auto side = [&](string &out, int from) {
-    const int ring = int(corners[from].ring);
-    append(out, "the side from ");
-    append_key(out, corners[from]);
-    append(out, " to ");
-    append_key(out, corners[from + 1 < outline.starts[ring + 1] ? from + 1 : outline.starts[ring]]);
-  };
-  const auto hole = [&](string &out, int ring) {
-    append(out, "the hole with the corner ");
-    append_key(out, corners[outline.starts[ring]]);
-  };
-  const auto metres = [&](string &out) {
-    append_float(out, fault.distance);
-    append(out, " m");
-  };
-  string out;
-  switch (fault.kind) {
-  case OutlineFault::None:
-    break;
-  case OutlineFault::FewCorners:
-    if (fault.a == 0) {
-      append(out, "the outer ring");
-    }
-    else {
-      hole(out, fault.a);
-    }
-    append(out, " has fewer than three corners");
-    break;
-  case OutlineFault::ShortSide:
-    side(out, fault.a);
-    append(out, " is ");
-    metres(out);
-    append(out, " long, which is less than 1 cm");
-    break;
-  case OutlineFault::Crossing:
-    side(out, fault.a);
-    append(out, " and ");
-    side(out, fault.b);
-    append(out, " cross or touch");
-    break;
-  case OutlineFault::Close:
-    append(out, "the corner ");
-    append_key(out, corners[fault.a]);
-    append(out, " is ");
-    metres(out);
-    append(out, " from ");
-    side(out, fault.b);
-    append(out, ", which is less than 1 cm");
-    break;
-  case OutlineFault::HoleOutside:
-    hole(out, fault.a);
-    append(out, " isn't inside the outer ring");
-    break;
-  case OutlineFault::HoleInHole:
-    hole(out, fault.a);
-    append(out, " is inside ");
-    hole(out, fault.b);
-    break;
+  Vector<KeyedCorner> out;
+  for (const Corner &c : corners) {
+    out.append(KeyedCorner{view(c.key), c.x, c.y});
   }
   return out;
-}
-
-/* Keys and coordinates. */
-static bool check_corners(const Vector<Corner> &corners, string &why)
-{
-  if (int(corners.size()) > kMaxCorners) {
-    why = "it has more than 4096 corners";
-    return false;
-  }
-  litestl::util::Set<Hash128> keys;
-  for (const Corner &c : corners) {
-    if (c.key.size() == 0) {
-      why = "a corner has an empty key";
-      return false;
-    }
-    if (!keys.add(corner_draw_key(view(c.key)))) {
-      why = "two corners have the key ";
-      append_key(why, c);
-      return false;
-    }
-    if (!(std::fabs(c.x) <= kMaxCoordinate && std::fabs(c.y) <= kMaxCoordinate)) {
-      why = "the corner ";
-      append_key(why, c);
-      append(why, " is more than 67108864 m from the origin");
-      return false;
-    }
-  }
-  return true;
-}
-
-/* A coordinate in the one form that a profile has: a size that the predicates take, and no -0. */
-static double plain(double v)
-{
-  geom::CoordTraits<double>::to_input(v);
-  return v + 0.0;
 }
 
 ObjectPtr make_profile(Vector<Corner> corners, string &why)
 {
   for (Corner &c : corners) {
-    c.x = plain(c.x);
-    c.y = plain(c.y);
+    c.x = plain_coordinate(c.x);
+    c.y = plain_coordinate(c.y);
   }
-  if (!check_corners(corners, why)) {
+  if (!check_keys(keyed(corners), kMaxCorners, why)) {
     return ObjectPtr();
   }
   const Outline outline = outline_of(corners);
   /* 5.01 - 5.0 is a little less than 0.01, and is meant to be 1 cm */
   const OutlineFault fault = check_outline(outline, kLeastLength - kNearly);
   if (fault.kind != OutlineFault::None) {
-    why = fault_text(fault, corners, outline);
+    why = outline_fault_text(fault, keyed(corners), outline);
     return ObjectPtr();
   }
   for (int ring = 0; ring < outline.rings(); ring++) {
@@ -233,8 +135,7 @@ static bool read_corners(const Collection &table, Vector<Corner> &out, string &w
       why = "the draw key of a corner doesn't follow from its key";
       return false;
     }
-    const double v[2] = {c.x, c.y};
-    if (std::any_of(v, v + 2, [](double n) { return plain(n) != n || (n == 0 && std::signbit(n)); })) {
+    if (!is_plain_coordinate(c.x) || !is_plain_coordinate(c.y)) {
       why = "a coordinate isn't in its one form";
       return false;
     }
@@ -247,7 +148,9 @@ static ObjectPtr read_profile(const ReadContext &from, std::string_view bytes, s
 {
   const ObjectPtr table = coll_fns().read(from, bytes, why);
   Vector<Corner> corners;
-  if (!table || !read_corners(static_cast<const Collection &>(*table), corners, why) || !check_corners(corners, why)) {
+  if (!table || !read_corners(static_cast<const Collection &>(*table), corners, why) ||
+      !check_keys(keyed(corners), kMaxCorners, why))
+  {
     return ObjectPtr();
   }
   if (corners.size() == 0) {
@@ -258,7 +161,7 @@ static ObjectPtr read_profile(const ReadContext &from, std::string_view bytes, s
   const Outline outline = outline_of(corners);
   const OutlineFault fault = check_outline(outline, kLeastLength / 2);
   if (fault.kind != OutlineFault::None) {
-    why = fault_text(fault, corners, outline);
+    why = outline_fault_text(fault, keyed(corners), outline);
     return ObjectPtr();
   }
   for (int ring = 0; ring < outline.rings(); ring++) {
