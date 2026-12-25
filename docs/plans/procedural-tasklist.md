@@ -110,7 +110,7 @@ What the [simple building](2026-12-24-simple-building-outcome.md#for-later-plans
 
 | Task | Note |
 |---|---|
-| Show generated output | [Draft plan](2026-12-24-generated-output.md) for a block that shows what a graph makes, asked for by forge-planner on 2026-12-24 (milestone K1). To be built after plan 6, if the owner approves it. Instances come straight after the first building. forgedcc already keeps a mesh once for all objects that use it, but doesn't read coredcc's list of instances, and has no plan for it yet |
+| Show generated output | [Plan](2026-12-24-generated-output.md) for a block that shows what a graph makes, asked for by forge-planner on 2026-12-24 (milestone K1). **Approved** on 2026-12-24 (PD-031 to PD-034), to be built after plan 6. Instances are its stage 5. forgedcc already keeps a mesh once for all objects that use it, but doesn't read coredcc's list of instances, and has no plan for it yet |
 | Mate solver for closed loops | Loops are an error until then |
 | Skeletal animation | The skeletal system in coredcc, the deformation code in UberTopo (PD-001); design later |
 | Script language | In-house (DEC-025); G1 will show how soon it is needed |

@@ -1,6 +1,6 @@
 # A block that shows a graph's output (milestone K1)
 
-- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Not approved. Nothing may be built until the owner has approved it.
+- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). To be built after plan 6.
 - **Asked for by** forge-planner on 2026-12-24, for milestone K1 of the strategy: a generated building seen in a forgedcc render. The owner agreed to the request for a plan.
 - **Not in this plan:** what a material's name means, and drawing an object with several materials. forge-planner writes that plan, for forgedcc.
 - **How claims are marked:** [run] in the prototype, [read] in the source, [inferred] from it, or **not checked**. coredcc was read at `172d291`, UberTopo at `a057c48`.
@@ -10,17 +10,17 @@
 - A new block type, `ubertopo.Generated`, belongs to an object as its data. It names a graph, and shows what the graph makes.
 - **The document saves the recipe,** which is the graph and the block's few settings. It never saves the output.
 - **The host runs the graph** by calling one function before it evaluates the scene. Only what changed runs again.
-- **A renderer sees one mesh** in metres, with face numbers, material numbers and material names. All placed parts are in it. Instances are the next step after the first picture, in the same block.
+- **A renderer sees one mesh** in metres, with face numbers, material numbers and material names. All placed parts are in it. Instances come later in the same block (stage 5).
 - The smallest version shows the building of plan 5 (G1), made by a script under Node.
 
 ## 2. For the owner
 
-1. **May the block be saved, with only its recipe in the file?** The strategy says that a Transient block shows the output, which is a block that is never saved. I recommend a saved block whose output isn't saved.
+1. **May the block be saved, with only its recipe in the file?** **Answered: yes.** The strategy says that a Transient block shows the output, which is a block that is never saved. I recommend a saved block whose output isn't saved.
    - With a Transient block, an object in a loaded file points to a missing block until somebody makes it again under the same id, and the file doesn't say which graph it showed. A graph that only such a block points to would be lost at the second save [read].
    - **Where the strategy's word comes from:** forgedcc's boundary report of 2026-12-16. No reason for it is recorded, a saved block with only a recipe wasn't considered, and the owner wasn't asked. The recorded reasons are that output is derived, and that there can't be a block for each tree. This plan keeps both.
    - **The price:** one more saved block type that has to stay readable. And once people keep documents with generated buildings, their graphs have to go on working. [PD-017](../procedural-decisions.md#pd-013-to-pd-017-the-evaluator-cores-five-questions-2026-12-23) promises that: an op in the kept texts never changes, and a correction is a new op. So a corrected op reaches old buildings only if somebody puts it in.
    - **Still open:** the strategy also allows one block for each tile of a large world. Tiles that come and go with the view shouldn't each be a saved block. That is for the plan that needs tiles.
-2. **Should the first building be drawn as one mesh, and instances come straight after?** I recommend it. A building has one placement, so instances gain nothing there.
+2. **Should the first building be drawn as one mesh, and instances come later?** **Answered: yes.** I recommend it. A building has one placement, so instances gain nothing there.
    - forgedcc's renderer already keeps a mesh once for all objects that use it, with 176 bytes for each object [read]. What is missing is that it reads coredcc's list of instances. Each placed part could then be drawn like an object. That needs a plan of its own in forgedcc.
    - Until then a power line with 1,000 poles is one mesh with several hundred thousand triangles, and each change of a pole sends all of it again.
 3. **Should a graph that fails show nothing?** **Answered: yes** (the owner, 2026-12-24). The block is empty, and says which node failed and why. The same document then always gives the same picture.
@@ -110,7 +110,7 @@
 - **Picking:** faces only. It uses coredcc's `InstanceIndex` over the placements, and one search structure for each different body. A hit has the place of the placement and the number of the face in its body, which isn't the number in the picture [run]. Section 6 has a function for each.
 - **Bounds** are those of the placed points, computed when the output changes.
 
-**The next step, in the same block: `RenderInstances`.** The host says when it makes the block type known that its renderer draws instances. The block then gives its placements instead of the one mesh, never both. The key of a mesh is made from the body's hash, a version number of the code that makes the mesh, and all settings that change it.
+**Stage 5, in the same block: `RenderInstances`.** The host says when it makes the block type known that its renderer draws instances. The block then gives its placements instead of the one mesh, never both. The key of a mesh is made from the body's hash, a version number of the code that makes the mesh, and all settings that change it.
 
 ## 6. Selecting a generated face
 
@@ -139,7 +139,7 @@
 - **Wanted: a function that a host can set, which coredcc calls before it evaluates a scene.** It isn't needed for K1's picture.
   - Scripts call coredcc's `cdcc.pick` and `cdcc.evaluateScene` themselves, and forgedcc can't put `update` before those. The select tool and the stroke command use the last evaluation in the same way.
   - Without it they answer with the last `update`. The guide says so, forgedcc's scripts get wrappers, and `state` says `Stale`.
-- The strategy's words "one Transient block, or one per tile" would change to "one saved block for each generated object, whose output isn't saved; tiles are open", if the owner agrees to question 1.
+- The strategy's words "one Transient block, or one per tile" would change to "one saved block for each generated object, whose output isn't saved; tiles are open" (PD-031).
 - For the plan about materials:
   - The names come from `materialNames`, and the empty name means "not stated".
   - Sheets are drawn from one side only. The walls of G1 are single faces with their front outside, so its picture isn't affected. The fences of plan 6 are.
