@@ -16,6 +16,9 @@
  * - The complex may be broken, so naming an element follows no link before
  *   checking that it is in range and live.
  *
+ * - Open edges (topo/query/open_edges.h) aren't faults. Their loops need sound
+ *   links, so they are given only for a valid complex.
+ *
  * contentHash hashes the complex as it is, also when its regions are out of
  * date: that is a change since the last hash, and it is what a save writes.
  *
@@ -25,6 +28,7 @@
 #include "ubertopo/dcc/complex_columns.h"
 #include "ubertopo/dcc/complex_occupancy.h"
 #include "ubertopo/topo/io.h"
+#include "ubertopo/topo/query/open_edges.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/validate.h"
 
@@ -138,6 +142,42 @@ inline coredcc::PropValue issue_value(topo::ValidateCode code, std::string_view 
   return PropValue::ofStruct(std::move(f));
 }
 
+/** The most open edges, and corners of open loops, that validate lists: what a client has to read at once. */
+inline constexpr size_t kMostOpenEdges = 64, kMostLoopCorners = 400;
+
+/** Sets the outputs about open edges; the loops only if the complex is @p valid. */
+template <geom::CoordType C> coredcc::Status write_open(coredcc::PropertyBag &out, const topo::Complex<C> &k, bool valid)
+{
+  using coredcc::PropValue;
+  const std::vector<uint32_t> open = topo::open_edges(k);
+  std::vector<std::vector<uint32_t>> loops;
+  if (valid) {
+    loops = topo::open_loops(k, std::span<const uint32_t>(open.data(), open.size()));
+  }
+  litestl::util::Vector<PropValue> edges, listed;
+  for (size_t i = 0; i < std::min(open.size(), kMostOpenEdges); i++) {
+    edges.append(PropValue::ofString(id_key(k.edge_id(topo::EdgeRef(open[i])))));
+  }
+  size_t corners = 0;
+  for (const std::vector<uint32_t> &l : loops) {
+    corners += l.size();
+    if (corners > kMostLoopCorners) {
+      break; /* the ones after it are as long or longer */
+    }
+    litestl::util::Vector<PropValue> keys;
+    for (const uint32_t v : l) {
+      keys.append(PropValue::ofString(id_key(k.vert_id(topo::VertRef(v)))));
+    }
+    litestl::util::Vector<PropValue::Field> f;
+    f.append({"vertKeys", PropValue::ofList(std::move(keys))});
+    listed.append(PropValue::ofStruct(std::move(f)));
+  }
+  CDCC_TRY(out.set("openEdgeCount", PropValue::ofInt(int64_t(open.size()))));
+  CDCC_TRY(out.set("openEdges", PropValue::ofList(std::move(edges))));
+  CDCC_TRY(out.set("openLoopCount", PropValue::ofInt(int64_t(loops.size()))));
+  return out.set("openLoops", PropValue::ofList(std::move(listed)));
+}
+
 } // namespace validate_detail
 
 template <geom::CoordType C> struct ComplexValidate {
@@ -197,7 +237,8 @@ private:
     const int64_t count = int64_t(rep.total) + (not_rebuilt.empty() ? 0 : 1);
     CDCC_TRY(ctx.outputs()->set("valid", PropValue::ofBool(count == 0)));
     CDCC_TRY(ctx.outputs()->set("issueCount", PropValue::ofInt(count)));
-    return ctx.outputs()->set("issues", PropValue::ofList(std::move(issues)));
+    CDCC_TRY(ctx.outputs()->set("issues", PropValue::ofList(std::move(issues))));
+    return validate_detail::write_open(*ctx.outputs(), k, count == 0);
   }
 };
 
@@ -234,7 +275,8 @@ template <geom::CoordType C> coredcc::Status register_complex_validate(coredcc::
       .description("Checks a whole complex: links between elements, some region links and the geometry of each element "
                    "first, then intersections and whether the regions match the faces. Edits check only what they "
                    "touch, so run this after building or editing. A later stage runs only if the earlier ones found "
-                   "nothing, so run it again after a fix. Changes nothing")
+                   "nothing, so run it again after a fix. A mesh with holes in it is valid: openEdgeCount tells whether it is "
+                   "closed. Changes nothing")
       .flags(coredcc::CommandFlags::NoUndo)
       .input(block("The complex to check"))
       .output(PropertyDef::boolProp("valid").description("True if no fault was found"))
@@ -251,7 +293,25 @@ template <geom::CoordType C> coredcc::Status register_complex_validate(coredcc::
                                 str("face", "The key of a second face involved, such as the other face of an "
                                             "intersection; empty if there is none")}))
                   .description("The first 256 faults, an intersection once for each pair of faces; empty if there are "
-                               "none"));
+                               "none"))
+      .output(PropertyDef::intProp("openEdgeCount")
+                  .description("How many edges only one face uses. 0 for a closed solid. More: faces are missing, or "
+                               "faces that should share an edge each have their own. A face missing where all its edges "
+                               "are used by two others leaves none"))
+      .output(PropertyDef::listProp("openEdges", PropertyDef::stringProp("key"))
+                  .description("The keys of the first 64 of them"))
+      .output(PropertyDef::intProp("openLoopCount")
+                  .description("How many closed outlines the open edges form, also those that openLoops leaves out. 0 if "
+                               "valid is false. Open edges can be in no outline: those of a face joined to no other, "
+                               "and those of a gap that has two edges or more where other faces meet"))
+      .output(PropertyDef::listProp("openLoops",
+                                    PropertyDef::structProp("loop", {PropertyDef::listProp("vertKeys",
+                                                                                           PropertyDef::stringProp("key"))
+                                                                         .description("The keys of its corners in "
+                                                                                      "order. ubertopo.complex.addFace "
+                                                                                      "takes them as keys")}))
+                  .description("Those outlines, the shortest first, up to 400 corners in all. Each is a hole, or the "
+                               "outside of a sheet, and it may not be flat"));
   CDCC_TRY(coredcc::addNativeCommand<ComplexValidate<C>>(rt, std::move(check)).status());
 
   coredcc::CommandDef hash(kComplexContentHashCommand);

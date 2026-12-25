@@ -61,6 +61,23 @@ template <geom::CoordType C> FaceFrame face_frame(const Complex<C> &k, FaceRef f
   return face_frame<C>(fp.view());
 }
 
+/** Which of the loops of @p f is its outer one, counted from its first, which
+ * need not be it. Found as the validator and the editor find it: the loop with
+ * the face's lexicographically least point along its projection axis. 0 for a
+ * degenerate face. */
+template <geom::CoordType C> uint32_t outer_loop_index(const Complex<C> &k, FaceRef f)
+{
+  Skeleton<C> sk(k);
+  FacePoints<C> fp;
+  if (!fp.gather(k, f, sk)) {
+    return 0;
+  }
+  /* the stored axis of a projected face, else the dominant one (edit_detail::face_axis) */
+  const int stored = k.face_proj_axis(f);
+  const int axis = stored >= 0 ? stored : face_frame<C>(fp.view()).axis;
+  return axis < 0 ? 0 : geom::outer_loop_proj<C>(fp.view(), axis);
+}
+
 /** The axis radial order sorts about (plan P4b §4.3): vs[0] -> vs[1] for a
  * straight edge; for a curved edge with a skeleton, vs[0] -> its first
  * skeleton point. */

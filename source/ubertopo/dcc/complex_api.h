@@ -261,7 +261,7 @@ template <geom::CoordType C> coredcc::Status register_complex_capabilities(cored
  * - objects and new complexes: `newObject`, `create`, `make`, `box`, `prism`;
  * - vertices and columns: `setPositions`, `listColumns`, `readColumn`, `setColumn`,
  *   `addColumn`;
- * - operators: `extrude`, `cutHole`;
+ * - operators: `extrude`, `cutHole`, `addFace`;
  * - occupancy: `setOccupancy`, `setOccupancyAt`;
  * - UV layouts: `unwrap`, `listLayouts`, `renameLayout`, `deleteLayout`;
  * - queries: `clearance`, `thickness`, `thicknessAt`;

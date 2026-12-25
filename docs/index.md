@@ -149,6 +149,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 - [2026-12-22-script-geometry.md](plans/2026-12-22-script-geometry.md) — Pointer to forgedcc's plan for complexes from TS scripts, with UberTopo's stages (**approved**)
 - [2026-12-22-clearance-overlap-thickness.md](plans/2026-12-22-clearance-overlap-thickness.md) — Clearance, wall thickness and overlap queries for forgedcc (**v4, stages 1 and 2 built**); its stage 3 is the next plan
 - [2026-12-24-overlap.md](plans/2026-12-24-overlap.md) — Which objects run into each other (**built**): `ubertopo.complex.overlaps`, by a ball that fits inside both
+- [2026-12-24-open-edges-add-face.md](plans/2026-12-24-open-edges-add-face.md) — Open edges in `validate`, and `ubertopo.complex.addFace` to close them (**built**)
 - [2026-12-23-complex-feedback-commands.md](plans/2026-12-23-complex-feedback-commands.md) — Answers that agents can act on (**built**): thickness and clearance say when there is no value, and new read-only commands `validate` and `contentHash`
 - [2026-12-23-face-grid-levels.md](plans/2026-12-23-face-grid-levels.md) — The editor's `FaceGrid` with levels of cells, so that a large face takes at most 64 cells per triangle (**built**)
 - [2026-12-21-tess-cache-small.md](plans/2026-12-21-tess-cache-small.md) — Smaller first pages in `TessCache`, and smaller keys, so that a box takes under 4 KiB in place of 84 (under 16 once edited, in place of 119), asked for by forgedcc (**built**)

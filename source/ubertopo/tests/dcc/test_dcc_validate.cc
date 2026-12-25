@@ -3,7 +3,8 @@
  *
  * validate: valid complexes, crossing and touching boxes from make, a wire
  * through a face, a bent face, regions out of date (rebuilt on a copy, and
- * past rebuilding), more faults than the list holds, and links broken by hand.
+ * past rebuilding), open edges and their loops, more faults than the list holds,
+ * and links broken by hand.
  * contentHash: what keeps it and what changes it. Every run of either command
  * checks that the hash, the history, the journal, the version and the regions'
  * flag stay as they were. */
@@ -14,6 +15,7 @@
 
 #include "../gen/buildings.h"
 
+#include "ubertopo/dcc/complex_ops.h"
 #include "ubertopo/dcc/complex_validate.h"
 
 #include "coredcc/lib/io/library_io.h"
@@ -41,7 +43,20 @@ struct Checked {
   bool ran = false, valid = false;
   int64_t count = -1;
   std::vector<Issue> issues;
+  /* open edges: how many there are, and the lists, which may be shorter */
+  int64_t open = -1, loop_count = -1;
+  std::vector<std::string> edges;
+  std::vector<std::vector<std::string>> loops;
 };
+
+std::vector<std::string> strings(const cd::PropValue &list)
+{
+  std::vector<std::string> out;
+  for (size_t i = 0; i < list.listSize(); i++) {
+    out.push_back(list.listItem(i).asString().c_str());
+  }
+  return out;
+}
 
 struct Site {
   Rig r;
@@ -124,7 +139,36 @@ struct Site {
     for (const Issue &i : c.issues) {
       check_names(i);
     }
+    c.open = out->get("openEdgeCount")->asInt();
+    c.loop_count = out->get("openLoopCount")->asInt();
+    c.edges = strings(*out->get("openEdges"));
+    const cd::PropValue &loops = *out->get("openLoops");
+    for (size_t i = 0; i < loops.listSize(); i++) {
+      c.loops.push_back(strings(*loops.listItem(i).field("vertKeys")));
+    }
+    check_open(c);
     return c;
+  }
+  /* the open edges' and loops' keys exist, and the lists keep to their limits */
+  void check_open(const Checked &c)
+  {
+    std::set<std::string> verts, edges;
+    k().verts.for_each_live([&](uint32_t v) { verts.insert(id_key(k().vert_id(VertRef(v)))); });
+    k().edges.for_each_live([&](uint32_t e) { edges.insert(id_key(k().edge_id(EdgeRef(e)))); });
+    UT_CHECK(int64_t(c.edges.size()) == std::min<int64_t>(c.open, 64));
+    for (const std::string &e : c.edges) {
+      UT_CHECK(edges.count(e) == 1);
+    }
+    size_t corners = 0;
+    for (const std::vector<std::string> &l : c.loops) {
+      corners += l.size();
+      UT_CHECK(l.size() >= 3);
+      for (const std::string &v : l) {
+        UT_CHECK(verts.count(v) == 1);
+      }
+    }
+    UT_CHECK(corners <= 400 && int64_t(c.loops.size()) <= c.loop_count);
+    UT_CHECK(c.valid || (c.loop_count == 0 && c.loops.empty()));
   }
   /* what an issue names exists, and is empty in full or not at all */
   void check_names(const Issue &i)
@@ -267,7 +311,7 @@ void test_boxes()
     Site s;
     make(s, Arrays({kBox}));
     const Checked c = s.check();
-    expect(c.ran && c.valid, c);
+    expect(c.ran && c.valid && c.open == 0 && c.loop_count == 0, c);
   }
   {
     /* crossing: every fault names one face of each box */
@@ -422,6 +466,46 @@ void test_regions()
     expect(stale && s.k().regions_dirty, c);
     expect(c.count == 4 && c.issues[3].code == "FaceIntersection", c); /* one for each corner */
   }
+}
+
+/* open edges aren't faults: a box without its top, which addFace closes, and the lists' limits */
+void test_open()
+{
+  Site s;
+  Arrays a({kBox});
+  a.loops.erase(a.loops.begin() + 4, a.loops.begin() + 8);
+  a.sizes.pop_back();
+  make(s, a);
+  Checked c = s.check();
+  expect(c.valid && c.open == 4 && c.loop_count == 1 && c.loops.size() == 1 && c.loops[0].size() == 4, c);
+  litestl::util::Vector<cd::PropValue> keys;
+  for (const std::string &v : c.loops[0]) {
+    keys.append(cd::PropValue::ofString(v));
+  }
+  const cd::Result<cd::PropertyBag> out =
+      s.run(dcc::kComplexAddFaceCommand, {{"keys", cd::PropValue::ofList(std::move(keys))}});
+  UT_CHECK(out.ok() && !out->get("turned")->asBool());
+  c = s.check();
+  expect(c.valid && c.open == 0 && c.loop_count == 0, c);
+  UT_CHECK(s.r.undo().ok() && s.check().open == 4);
+
+  /* 200 tubes: 400 square ends, of which 100 are listed */
+  std::vector<std::pair<d3, d3>> boxes;
+  for (int i = 0; i < 200; i++) {
+    boxes.push_back({d3(3 * i, 0, 0), d3(3 * i + 2, 2, 2)});
+  }
+  Arrays many(boxes), tubes({});
+  tubes.positions = many.positions;
+  for (size_t f = 0; f < many.sizes.size(); f++) {
+    if (f % 6 >= 2) {
+      tubes.loops.insert(tubes.loops.end(), many.loops.begin() + 4 * f, many.loops.begin() + 4 * f + 4);
+      tubes.sizes.push_back(4);
+    }
+  }
+  Site t;
+  make(t, tubes);
+  c = t.check();
+  expect(c.valid && c.open == 1600 && c.loop_count == 400 && c.loops.size() == 100, c);
 }
 
 void test_many()
@@ -631,6 +715,7 @@ int main()
   test_sheet_and_wire();
   test_bent_face();
   test_regions();
+  test_open();
   test_many();
   test_broken_links();
   test_hash();

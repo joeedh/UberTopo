@@ -41,9 +41,8 @@ namespace members_detail {
 namespace dd = datapath_detail;
 
 /** The loops of face @p f, its outer loop first, then its holes in their
- * stored order. A face's first stored loop need not be its outer one: the
- * outer loop is found as the validator and the editor find it, as the loop
- * with the face's lexicographically least point along its projection axis. */
+ * stored order. A face's first stored loop need not be its outer one
+ * (topo/radial.h, outer_loop_index). */
 template <geom::CoordType C>
 litestl::util::Vector<topo::LoopRef, 8> loops_outer_first(const topo::Complex<C> &k, topo::FaceRef f)
 {
@@ -52,18 +51,7 @@ litestl::util::Vector<topo::LoopRef, 8> loops_outer_first(const topo::Complex<C>
   if (loops.size() < 2) {
     return loops;
   }
-  topo::Skeleton<C> sk(k);
-  topo::FacePoints<C> fp;
-  if (!fp.gather(k, f, sk)) {
-    return loops;
-  }
-  /* the stored axis of a projected face, else the dominant one (edit_detail::face_axis) */
-  const int stored = k.face_proj_axis(f);
-  const int axis = stored >= 0 ? stored : topo::face_frame<C>(fp.view()).axis;
-  if (axis < 0) {
-    return loops; /* a degenerate face: no outer loop to tell */
-  }
-  const uint32_t outer = geom::outer_loop_proj<C>(fp.view(), axis);
+  const uint32_t outer = topo::outer_loop_index<C>(k, f);
   if (outer == 0 || outer >= loops.size()) {
     return loops;
   }
