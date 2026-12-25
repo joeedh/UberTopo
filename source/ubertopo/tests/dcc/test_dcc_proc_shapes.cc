@@ -1,11 +1,13 @@
-/* The ops of the simple building as node types: the enum of `logic`, the literals of `select`, the list `corner` as a
- * parameter and the type `profile` as a socket. The bridge has them with nothing of its own. What the ops do is in
- * test_proc_column_choice.cc, test_proc_layout.cc, test_shape_profile.cc and test_shape_roof.cc, without coredcc. */
+/* The ops of shape/ as node types, and those that the simple building added: the enum of `logic`, the literals of
+ * `select`, the lists `corner` and `waypoint` as parameters, and the types `profile` and `curve` as sockets.
+ * The bridge has them with nothing of its own. What the ops do is in test_proc_column_choice.cc, test_proc_layout.cc,
+ * test_shape_profile.cc, test_shape_roof.cc and test_shape_path.cc, without coredcc. */
 
 #include "proc_author.h"
 #include "proc_spike_dcc.h"
 
 #include "../support/shape_bench.h"
+#include "../support/shape_paths.h"
 
 #include "ubertopo/proc/nodes/prototype.h"
 #include "ubertopo/shape/body.h"
@@ -27,7 +29,7 @@ proc::OpTable host_table(bool building)
   if (building) {
     UT_CHECK(proc::add_logic(t, why) && proc::add_select(t, why) && proc::add_column_text(t, why) &&
              proc::add_layout_grid(t, why) && ubertopo::shape::add_profile_ops(t, why) &&
-             ubertopo::shape::add_shape_ops(t, why));
+             ubertopo::shape::add_shape_ops(t, why) && ubertopo::shape::add_path_ops(t, why));
   }
   return t;
 }
@@ -40,7 +42,9 @@ const struct {
             {"extrude", 4, 1, 0},      {"shape.faces", 1, 1, 0},  {"shape.set_faces", 2, 1, 0},
             {"shape.empty", 0, 1, 0},  {"body.finish", 2, 2, 1},  {"switch.shape", 3, 1, 0},
             {"switch.body", 3, 1, 0},  {"proto.make.body", 2, 1, 1},
-            {"face.openings", 3, 1, 0}, {"roof.pitched", 3, 1, 0}};
+            {"face.openings", 3, 1, 0}, {"roof.pitched", 3, 1, 0},
+            {"curve.polyline", 2, 1, 1}, {"curve.stations", 3, 1, 1}, {"waypoint.add", 5, 1, 0},
+            {"switch.curve", 3, 1, 0}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {
@@ -67,7 +71,8 @@ void test_hosts()
     UT_CHECK(!types.find((std::string("proc.") + op.name).c_str()));
   }
   constexpr const char *kSockets[] = {"proc.profile", "proc.corner",    "proc.shape",
-                                      "proc.body",    "proc.occupancy", "proc.roof_kind"};
+                                      "proc.body",    "proc.occupancy", "proc.roof_kind",
+                                      "proc.curve",   "proc.waypoint"};
   for (const char *name : kSockets) {
     UT_CHECK(!sockets.find(name));
   }
@@ -249,6 +254,78 @@ void test_roof()
   UT_CHECK(d.undo() && d.undo() && roofs(kGable));
 }
 
+cd::PropValue waypoints(const ubertopo::test::PathPoints &points)
+{
+  litestl::util::Vector<cd::PropValue> out;
+  for (const auto &p : points) {
+    litestl::util::Vector<cd::PropValue::Field> fields;
+    fields.append(cd::PropValue::Field{"key", cd::PropValue::ofString(p.key)});
+    fields.append(cd::PropValue::Field{"x", cd::PropValue::ofFloat(p.x)});
+    fields.append(cd::PropValue::Field{"y", cd::PropValue::ofFloat(p.y)});
+    fields.append(cd::PropValue::Field{"z", cd::PropValue::ofFloat(p.z)});
+    out.append(cd::PropValue::ofStruct(std::move(fields)));
+  }
+  return cd::PropValue::ofList(std::move(out));
+}
+
+/* An open path, whose first point comes from waypoint.add, or a closed one, by an input of the graph, with stations. */
+void test_path()
+{
+  Doc d(host_table(true));
+  Recipe r("line");
+  RecipeDef &def = r.def("line");
+  def.in(1, "around", "bool", lit(false));
+  def.out(2, "path", "curve");
+  def.out(3, "stations", "coll");
+  const auto name = [](const char *s) { return cd::PropValue::ofString(s); };
+  def.node(10, "waypoint.add", {{"key", lit("a")}, {"x", lit(0.0)}, {"y", lit(0.0)}, {"z", lit(0.0)}});
+  def.node(11, "curve.polyline", {{"before", at(10, "items")}},
+           {{"points", waypoints({{"b", 20, 0, 2}, {"c", 20, 10, 2}})}});
+  def.node(12, "curve.polyline", {{"closed", lit(true)}},
+           {{"points", waypoints({{"p", 0, 0}, {"q", 12, 0}, {"r", 12, 8}, {"s", 0, 8}})}});
+  def.node(13, "switch.curve", {{"choice", from_in(1)}, {"no", at(11, "curve")}, {"yes", at(12, "curve")}});
+  def.node(14, "curve.stations", {{"curve", at(13, "value")}, {"spacing", lit(10.0)}}, {{"spread", name("even")}});
+  def.result(2, at(13, "value"));
+  def.result(3, at(14, "items"));
+  Author author(d, r);
+  const Graph root = author.build();
+  d.good(root.h);
+  dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
+  proc::Cache cache;
+  const auto gives = [&](const char *path, const char *stations) {
+    proc::State state;
+    proc::RunResult result;
+    proc::RunOptions strict;
+    strict.tier = proc::RunTier::Strict;
+    const bool translated = bridge.translate(root.h);
+    const dcc::ProcGraph &g = bridge.graph();
+    if (!translated || !proc::run(g.program, d.table, g.layout, g.values, state, cache, strict, result)) {
+      fprintf(stderr, "%s\n", (translated ? result.error.describe() : bridge.error().describe()).c_str());
+      return false;
+    }
+    return is_text(ubertopo::test::path_text(static_cast<const ubertopo::shape::Path &>(*result.outputs[0].object())),
+                   path) &&
+           is_text(ubertopo::test::stations_text(static_cast<const proc::Collection &>(*result.outputs[1].object())),
+                   stations);
+  };
+  constexpr const char *kOpen = "a 0,0,0 b 20,0,2 c 20,10,2 open";
+  constexpr const char *kEven = "0 @0 0,0,0 +x a\n1 @10 10,0,1 +x\n2 @20 20,0,2 ~ b\n3 @30 20,10,2 +y c";
+  UT_CHECK(gives(kOpen, kEven));
+  UT_CHECK(
+      d.edit(root, "around", [&](cd::GraphEdit &e) { return e.setInterfaceDefault(1, cd::PropValue::ofBool(true)); }));
+  UT_CHECK(gives("p 0,0,0 q 12,0,0 r 12,8,0 s 0,8,0 closed",
+                 "0 @0 0,0,0 ~ p\n1 @6 6,0,0 +x\n2 @12 12,0,0 ~ q\n3 @20 12,8,0 ~ r\n4 @26 6,8,0 -x\n5 @32 0,8,0 ~ s"));
+  UT_CHECK(d.undo() && gives(kOpen, kEven));
+  /* the list of points and the way of spreading are values of their nodes */
+  UT_CHECK(d.edit(root, "points", [&](cd::GraphEdit &e) {
+    return e.setParam(cd::NodeId{11}, "points", waypoints({{"b", 5, 0}, {"c", 5, 10}}));
+  }));
+  UT_CHECK(
+      d.edit(root, "spread", [&](cd::GraphEdit &e) { return e.setParam(cd::NodeId{14}, "spread", name("exact")); }));
+  UT_CHECK(gives("a 0,0,0 b 5,0,0 c 5,10,0 open", "0 @0 0,0,0 +x a\n1 @10 5,5,0 +y"));
+  UT_CHECK(d.undo() && d.undo() && gives(kOpen, kEven));
+}
+
 } // namespace
 
 int main()
@@ -256,5 +333,6 @@ int main()
   test_hosts();
   test_house();
   test_roof();
+  test_path();
   return ut_test_end();
 }
