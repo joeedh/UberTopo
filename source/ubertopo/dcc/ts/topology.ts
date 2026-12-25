@@ -23,6 +23,10 @@ function u32(bytes: Uint8Array): U32 {
   return new Uint32Array(bytes.slice().buffer)
 }
 
+/**
+ * The vertices, edges and faces of a complex as they were when it was opened: a copy, which later edits don't change. Walk it
+ * with `faces()`, `edges()` and `verts()`, and get another one after an edit. Keep an element past an edit by its `key()`, never by its row.
+ */
 export class Topology {
   readonly source: TopologySource
   readonly version: number
@@ -83,6 +87,7 @@ export class Topology {
     }
     return this.#positions
   }
+  /** Whether a row holds an element: rows of removed ones stay empty until they are used again. */
   live(domain: RowDomain, row: number): boolean {
     return this.bytes(`${domain}Live` as ColumnName)[row] === 1
   }
@@ -91,12 +96,15 @@ export class Topology {
     const live = this.bytes(`${domain}Live` as ColumnName)
     for (let r = 0; r < live.length; r++) if (live[r] === 1) yield r
   }
+  /** Every face. */
   *faces(): Generator<FaceView> {
     for (const r of this.#liveRows('face')) yield new FaceView(this, r)
   }
+  /** Every vertex, also those that no edge uses. */
   *verts(): Generator<VertView> {
     for (const r of this.#liveRows('vert')) yield new VertView(this, r)
   }
+  /** Every edge. */
   *edges(): Generator<EdgeView> {
     for (const r of this.#liveRows('edge')) yield new EdgeView(this, r)
   }
@@ -139,6 +147,10 @@ function broken(what: string): never {
   throw new Error(`the view's ${what} cycle doesn't close`)
 }
 
+/**
+ * One use of an edge by a loop of a face, running the way the loop does. An edge between two faces has two, which run opposite
+ * ways if both faces look out of the same solid.
+ */
 export class CoedgeView {
   /** @internal */
   constructor(readonly view: Topology, readonly row: number) {}
@@ -178,6 +190,7 @@ export class CoedgeView {
   }
 }
 
+/** A closed outline of a face: its outer one, or that of a hole in it. */
 export class LoopView {
   /** @internal */
   constructor(readonly view: Topology, readonly row: number) {}
@@ -217,6 +230,7 @@ export class LoopView {
   }
 }
 
+/** A face of the complex: `for (const v of face.verts()) v.position()` gives its corners in order, counter-clockwise seen from its front. */
 export class FaceView {
   /** @internal */
   constructor(readonly view: Topology, readonly row: number) {}
@@ -251,6 +265,8 @@ export class FaceView {
   }
 }
 
+/** An edge between two vertices. The number of its `faces()` says how it is used: 1 where the mesh is open, 2 inside a surface, more where
+ * walls meet, 0 for a wire. */
 export class EdgeView {
   /** @internal */
   constructor(readonly view: Topology, readonly row: number) {}
@@ -281,6 +297,7 @@ export class EdgeView {
   }
 }
 
+/** A corner of the complex, with its `position()`, and the edges and faces that meet there. */
 export class VertView {
   /** @internal */
   constructor(readonly view: Topology, readonly row: number) {}
