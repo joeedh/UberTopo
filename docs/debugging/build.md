@@ -230,6 +230,8 @@ Part of [the debugging guide](../debugging.md): compile and link errors, CMake, 
   (forgedcc run 51741618669, UberTopo at 8045356).
 - **Fix / technique:** `ut_test` gives `/bigobj` to every test that links `ubertopo_dcc`
   (`tests/CMakeLists.txt`). Before that each test was added to a list by hand after it first failed.
+  The benchmarks `bench_dcc_*` are made without `ut_test` and need it too: they passed the limit at
+  `1deab9a` (forgedcc run 51773492947).
 - **How to spot it:** only MSVC (`cl`) builds fail; clang-cl and gcc have no such limit. UberTopo's
   own CI doesn't build the dcc tests with `cl`, so forgedcc's MSVC job is where it shows.
 
