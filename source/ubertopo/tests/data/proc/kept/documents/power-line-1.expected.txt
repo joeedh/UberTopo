@@ -1,0 +1,8 @@
+Line: Ready, output "": 5652 triangles of 2430 faces, 77 placements, 32 wires
+  outputs: poles arms insulators conductors earth_wires
+  m2: concrete 13.60, porcelain 1.73, steel 9.68, wood 47.61
+  faces: 20e66b8c5534f82ea547144206e02fd3
+Poles: Ready, output "poles": 396 triangles of 126 faces, 9 placements, 0 wires
+  outputs: poles arms insulators conductors earth_wires
+  m2: concrete 13.60, wood 47.61
+  faces: d57507183645f778999f4b36efb8dc2c
