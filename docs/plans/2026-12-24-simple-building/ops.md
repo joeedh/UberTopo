@@ -1,7 +1,7 @@
 # Plan 5: the ops
 
 Part of [the plan](../2026-12-24-simple-building.md). All are `Exact`. The names of in- and outputs are what a graph text has.
-All but `roof.pitched` are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)).
+All are built, and described here as they are ([outcome](../2026-12-24-simple-building-outcome.md)).
 
 ## Small ops on tables
 
@@ -97,12 +97,27 @@ All but `roof.pitched` are built, and described here as they are ([outcome](../2
 
 ## `roof.pitched`
 
-- **Inputs:** `shape`, `kind` (enum: gable, hip, shed), `pitch` as rise over run.
-- **Output:** `shape`. The former roof becomes the floor of a new space, the attic.
-- The ridge runs along the longer side. A hip roof whose ridge would be shorter than 1 cm, as on a square, becomes a pyramid. Ids come from the corner where each eave starts.
-- **Refuses** a plan that isn't a rectangle along the axes after rounding, a parapet, and a second roof.
-- **Flat on the grid:** each slope contains a horizontal eave along an axis and has a horizontal ridge parallel to it. The shed's slope has two pairs of equal heights.
-- `kind` is the first enum input of an op. A graph can so give it to its users as an input.
+- **Inputs:** `shape`; `kind`, the enum `roof_kind`: `gable` (unless stated), `hip` or `shed`; `pitch` as rise over run (0.75).
+- **Output:** `shape`. The former roof becomes the floor of a new space, the attic. [shape.md](shape.md) has the columns and ids of the new faces.
+- **It finds the roof by its class:** exactly one face with the class `roof`, level, and with nothing above it. The walls and floors may have any class. A graph that gives the roof another class does it after this op.
+- **Order of the rows:** those that were there, then one face for each side of the roof, in the order of its corners.
+- **The ridge** runs along the longer side.
+  - Sides that differ by at most two steps of the grid (0.24 mm) count as equal, and then it runs along x. So rounding can't decide it.
+  - A hip roof whose ridge would be shorter than 1 cm, as on a square, becomes a pyramid.
+- **A shed roof** has its eave at the long side with the smaller y, and rises towards the larger y. If the ridge runs along y, it is x instead. After `frame.fit` the eave is the side at the origin, so among equally long sides it is the one whose first corner has the smallest key.
+- **The height** is rounded to the grid: the pitch times half the width, or times the whole width for a shed roof.
+- **Every slope is exactly flat.** It has a level eave along an axis, and above that either a level edge parallel to it or a single point. That also holds if the ridge can't be in the middle, because the width has an odd number of steps.
+- **Openings** can come before or after this op, with the same result for those in walls. `face.openings` can also cut the high side of a shed roof, the only gable that is a rectangle.
+- **Refuses,** and says what to do about it:
+
+| Error | Detail |
+|---|---|
+| No roof, or two | By the class `roof` |
+| A second pitched roof | If any face of the shape is sloped, whatever its class |
+| A parapet, or another face that reaches above the roof | |
+| A plan that isn't a rectangle along the axes after rounding | Also one with a courtyard, or with a corner in the middle of a side |
+| A pitch that isn't above 0 | |
+| A pitch that puts the ridge less than 1 cm above the eaves, or beyond the 8,192 m of the grid | |
 
 ## `body.finish`
 

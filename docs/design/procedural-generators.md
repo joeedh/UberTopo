@@ -116,6 +116,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
   *projected* faces (`BuildPolicy::allow_projectable_faces`, `topo/builder.h`).
 - A vertical wall is always exact. A window in a wall that isn't along an axis usually isn't: its corners get
   rounded off the plane. The same goes for pitched roofs on irregular plans, mitred sweeps and tapered poles.
+  The slopes that `roof.pitched` makes on a rectangle along the axes are always exact.
 - **Proposed:** build each building in its own axis-aligned frame (`frame.fit`), and opt in to projected faces
   for the rest.
 - The builder refuses wires lying in a projected face, so imprinting an opening there is unlikely to work.
