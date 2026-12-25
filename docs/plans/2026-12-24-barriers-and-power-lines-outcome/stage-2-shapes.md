@@ -69,7 +69,7 @@ Part of [the outcome](../2026-12-24-barriers-and-power-lines-outcome.md).
 | Op | What happens |
 |---|---|
 | `shape.faces`, `shape.set_faces` | Work, also with triangles and bent faces |
-| `face.openings` | Works on upright rectangles of solids and sheets. Other faces are refused, with the face's name in the message |
+| `face.openings` | Works on upright rectangles of swept solids and sheets, and on the sides of a turned square column. Other faces are refused, with the face's name in the message |
 | `roof.pitched` | Refuses, because no face has the class `roof` |
 
 ## What was tested
@@ -80,7 +80,7 @@ Clang, RelWithDebInfo, on one machine. All 63 programs passed: the 31 `test_proc
 |---|---|
 | `test_shape_sweep` | `section.make` and `sweep` by hand: faces, points, volume, areas, spaces, ids, draw keys, refusals with their texts, the saved form, openings |
 | `test_shape_sweep_random` | Random paths and sections, see below |
-| `test_shape_revolve` | `revolve` by hand, and 200 random sections |
+| `test_shape_revolve` | `revolve` by hand, openings, and 200 random sections |
 | `test_shape_mirror` | `shape.mirror` by hand, and 200 random shapes |
 | `test_shape_body_columns` | `body.set_columns`: values, refusals, renaming, the saved form, a prototype |
 | `test_dcc_proc_shapes` | The ops as node types. A document has a wall and a pole, changes the plane of the mirror and the choice between the two, with undo |
