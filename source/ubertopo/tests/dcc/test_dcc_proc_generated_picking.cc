@@ -413,6 +413,25 @@ void test_sharing()
   const cd::ViewMath view = view_from(along(middle, 1, double3(5, -40, 12)), middle);
   const Hits hits = pick(w, view, 400, 300);
   UT_CHECK(hits.size() == 1 && hits[0].object == b.object);
+
+  /* another object with the same block, which runs once and is hit at both places */
+  auto dup = w.run(cd::kDuplicateObjectCommand,
+                   {{"objects", cd::PropValue::ofList({w.any(b.object)})}, {"linkData", cd::PropValue::ofBool(true)}});
+  UT_CHECK(ok(dup.status()) && w.count(dcc::kGeneratedType) == 2 && w.objects() == 3);
+  cd::BlockHandle copy;
+  for (const cd::BlockHandle h : cd::Scene::of(w.lib, w.scene)->objects(w.lib)) {
+    copy = h == a.object || h == b.object ? copy : h;
+  }
+  put(w, World::Shown{copy, b.block, b.graph, b.id}, double3(1, 0, 0), double3(0, 1, 0), double3(0, 0, 1),
+      double3(80, 0, 0));
+  UT_CHECK(update(w, gens).size() == 0);
+  check("B", w, b, 60, 12);
+  const cd::ViewMath farther = view_from(along(middle, 1, double3(45, -40, 12)), along(middle, 40, double3(1, 0, 0)));
+  const Hits second = pick(w, farther, 400, 300);
+  UT_CHECK(second.size() == 1 && second[0].object == copy);
+  UT_CHECK(second[0].instance == 0 && second[0].element >= 0);
+  UT_CHECK(w.set(test::kStoreys, cd::PropValue::ofInt(1)) && update(w, gens).size() == 2);
+  UT_CHECK(pick(w, farther, 400, 300).size() <= 1 && gens.counts().meshes == 2);
 }
 
 } // namespace
