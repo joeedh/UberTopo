@@ -676,6 +676,23 @@ bool ProcBridge::translate(cd::BlockHandle root)
   return true;
 }
 
+ProcError run_error(const cd::Library &lib, const ProcGraph &graph, const proc::Error &error)
+{
+  const int def = error.def >= 0 ? error.def : graph.program.root;
+  ProcError out;
+  out.code = Code::Run;
+  out.ir = error.code;
+  out.block = graph.blocks[def];
+  out.graph = graph.program.defs[def].label;
+  out.node = error.node;
+  out.message = error.message;
+  const cd::GraphDef *block = cd::graphDefOf(lib, lib.find(out.block));
+  if (error.node == 0 && error.def >= 0 && graph.program.defs[def].is_script && block && block->nodeCount() > 0) {
+    out.node = block->nodeAt(0)->id().value; /* the IR has no node there */
+  }
+  return out;
+}
+
 bool translate_proc_graph(const cd::Library &lib, cd::BlockHandle root, const proc::OpTable &table,
                           const proc::Limits &limits, ProcGraph &out, ProcError &error, const ProcSnapshots &snapshots,
                           Vector<ProcPlace> *warnings)

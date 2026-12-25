@@ -16,8 +16,10 @@ namespace ubertopo::dcc {
 /** The kit's id. The graph kind has the same name (kProcKind, kind.h). */
 inline constexpr const char *kProcKit = "ubertopo.procedural";
 
-/** Loads the graph kind, and a node type for each op of shape::add_all_ops(). It also registers coredcc's graph block
- * and the commands on graphs, which stay coredcc's; a host may have done that before.
+/** Loads the graph kind, a node type for each op of shape::add_all_ops(), the block `ubertopo.Generated`
+ * (generated_block.h) and its commands (generated_commands.h). A host also needs a Generators for each document
+ * (generators.h), or the blocks show nothing. The kit also registers coredcc's graph and scene blocks and the commands
+ * on them, which stay coredcc's; a host may have done that before.
  *
  * It needs the kit `ubertopo` first: `rt.kits().add(ubertopo_kit())` (complex_api.h), then
  * `rt.kits().add(ubertopo_procedural_kit())`. */

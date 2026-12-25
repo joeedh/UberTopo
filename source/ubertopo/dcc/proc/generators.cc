@@ -1,0 +1,319 @@
+#include "ubertopo/dcc/proc/generators.h"
+
+#include "coredcc/graph/provider.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+
+namespace ubertopo::dcc {
+
+namespace cd = coredcc;
+using Code = ProcError::Code;
+using proc::Hash128;
+using proc::string;
+using proc::Vector;
+
+namespace {
+
+/* One count for the process, so that a new Generators, or the same document loaded again, never gives a number that a
+ * renderer knows from something else. 1 is that of a block that has never shown anything. */
+double next_version()
+{
+  static std::atomic<uint64_t> last{1};
+  return double(last.fetch_add(1, std::memory_order_relaxed) + 1);
+}
+
+/* Milliseconds since the last call. */
+class Watch {
+public:
+  double lap()
+  {
+    const Clock::time_point now = Clock::now();
+    const double ms = std::chrono::duration<double, std::milli>(now - last_).count();
+    last_ = now;
+    return ms;
+  }
+
+private:
+  using Clock = std::chrono::steady_clock;
+  Clock::time_point last_ = Clock::now();
+};
+
+/* The graph @p id and every group below it, each once. One that isn't there is listed too: it can come back. */
+void list_graphs(const cd::Library &lib, cd::BlockId id, Vector<UsedGraph> &out)
+{
+  Vector<cd::BlockId> open;
+  const auto add = [&](cd::BlockId one) {
+    /* a search is enough: a building has a handful of groups */
+    if (!one.isNull() && std::find(open.begin(), open.end(), one) == open.end()) {
+      open.append(one);
+    }
+  };
+  add(id);
+  for (size_t i = 0; i < open.size(); i++) {
+    const UsedGraph used = used_graph(lib, open[i]);
+    out.append(used);
+    if (used.live) {
+      cd::graphDefOf(lib, lib.find(used.id))->forEachNode([&](const cd::GraphNode &n) { add(n.group().target); });
+    }
+  }
+}
+
+bool same_error(const ProcError &a, const ProcError &b)
+{
+  return a.code == b.code && a.ir == b.ir && a.block == b.block && a.node == b.node && a.message == b.message;
+}
+
+shape::MeshLimits mesh_limits()
+{
+  shape::MeshLimits out;
+  out.vertices = cd::kGeometryMaxVertices;
+  out.indices = cd::kGeometryMaxIndices;
+  out.faces = uint64_t(cd::kGeometryMaxFace) + 1;
+  out.materials = cd::kGeometryMaxMaterials;
+  return out;
+}
+
+} // namespace
+
+Generators::Generators(cd::Library &lib) : lib_(lib) {}
+
+ProcBridge &Generators::bridge_of(const ProcOps &ops, cd::BlockId root)
+{
+  if (std::shared_ptr<ProcBridge> *found = bridges_.lookup_ptr(root)) {
+    return **found;
+  }
+  auto made = std::make_shared<ProcBridge>(lib_, ops.table, ops.snapshots);
+  bridges_.add(root, made);
+  return *made;
+}
+
+/* Drops the bridges of graphs that no live block names any more, and the meshes that nobody has. */
+void Generators::forget_unused()
+{
+  litestl::util::Map<cd::BlockId, std::shared_ptr<ProcBridge>> bridges;
+  lib_.forEachOfType(cd::TypeId::of(kGeneratedType), [&](cd::BlockHandle h) {
+    const Generated *g = generated_of(lib_, h);
+    if (const std::shared_ptr<ProcBridge> *used = g ? bridges_.lookup_ptr(g->graph()) : nullptr) {
+      bridges.add(g->graph(), *used);
+    }
+  });
+  bridges_ = std::move(bridges);
+  litestl::util::Map<Hash128, std::weak_ptr<const shape::PlacedMesh>> meshes;
+  for (const auto &m : meshes_) {
+    if (!m.value.expired()) {
+      meshes.add(m.key, m.value);
+    }
+  }
+  meshes_ = std::move(meshes);
+}
+
+/* The mesh of the outputs that the block asks for. False if there can't be one, with the reason in @p next. */
+bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
+                      GeneratedRun &run)
+{
+  const proc::Definition &root = graph.program.defs[graph.program.root];
+  const auto fail = [&](string why) {
+    next.error.code = Code::Output;
+    next.error.block = next.graph;
+    next.error.graph = root.label;
+    next.error.message = std::move(why);
+    return false;
+  };
+  ident::Hasher128 h(ident::tag::ProcValue);
+  h.u64(shape::kPlacedMeshVersion);
+  Vector<shape::PlacedBody, 1> bodies;
+  bool found = false, drawable = false;
+  string wrong;
+  for (size_t i = 0; i < root.outs.size(); i++) {
+    const bool wanted = next.output.size() == 0 || next.output == root.outs[i].name;
+    Vector<shape::PlacedBody, 1> here;
+    string why;
+    const shape::BodyList got =
+        shape::add_bodies(ops.table, root.outs[i].type, results.outputs[i], proc::view(root.outs[i].name), here, why);
+    found = found || (wanted && next.output.size() > 0);
+    if (got == shape::BodyList::NotDrawable) {
+      continue;
+    }
+    next.outputs.append(root.outs[i].name);
+    if (!wanted) {
+      continue;
+    }
+    drawable = true;
+    if (got == shape::BodyList::Wrong) {
+      wrong = wrong.size() > 0 ? wrong : why;
+      continue;
+    }
+    h.h128(results.outputs[i].content_hash());
+    for (shape::PlacedBody &b : here) {
+      bodies.append(std::move(b));
+    }
+  }
+  if (wrong.size() > 0) {
+    return fail(std::move(wrong));
+  }
+  if (next.output.size() > 0 && !drawable) {
+    string why = found ? "the output \"" : "there is no output \"";
+    why += next.output;
+    why += found ? "\" can't be drawn" : "\"";
+    why += next.outputs.size() > 0 ? "; these can be drawn: " : "; no output can be drawn";
+    for (size_t i = 0; i < next.outputs.size(); i++) {
+      why += i > 0 ? ", " : "";
+      why += next.outputs[i];
+    }
+    return fail(std::move(why));
+  }
+  next.shown = h.finish();
+  if (const std::weak_ptr<const shape::PlacedMesh> *made = meshes_.lookup_ptr(next.shown)) {
+    next.mesh = made->lock();
+  }
+  if (!next.mesh) {
+    auto mesh = std::make_shared<shape::PlacedMesh>();
+    string why;
+    counts_.meshes++;
+    if (!shape::build_placed_mesh({bodies.data(), bodies.size()}, mesh_limits(), *mesh, why)) {
+      next.shown = Hash128();
+      return fail(std::move(why));
+    }
+    next.mesh = std::move(mesh);
+    meshes_.add_overwrite(next.shown, next.mesh);
+  }
+  run.wires = next.mesh->wires;
+  return true;
+}
+
+/* Translates and runs. @p same: the texts are those of what the block shows, so there was no run. */
+void Generators::make(const ProcOps &ops, const Generated &block, GeneratedOutput &next, GeneratedRun &run, bool &same)
+{
+  Watch watch;
+  next.state = GeneratedState::Failed;
+  ProcBridge &bridge = bridge_of(ops, next.graph);
+  counts_.translations++;
+  const bool translated = bridge.translate(lib_.find(next.graph));
+  run.translate_ms = watch.lap();
+  if (!translated) {
+    next.error = bridge.error();
+    return;
+  }
+  const ProcGraph &graph = bridge.graph();
+  next.graph_text = graph.graph.hash;
+  ident::Hasher128 values(ident::tag::ProcValue);
+  values.str(proc::view(graph.run));
+  next.values_text = values.finish();
+  const GeneratedOutput *old = block.shown.get();
+  /* An error of the run is looked for again, because its place may be in another group now. That costs little: the cache
+   * has the results up to there. */
+  const bool settled = old && (old->state == GeneratedState::Ready ||
+                               (old->state == GeneratedState::Failed && old->error.code == Code::Output));
+  same = settled && old->graph == next.graph && old->output == next.output && old->graph_text == next.graph_text &&
+         old->values_text == next.values_text;
+  if (same) {
+    return;
+  }
+  /* Feedback starts from its initial state each time, or what is shown would depend on more than the document. */
+  proc::RunResult results;
+  counts_.runs++;
+  const bool ran = proc::run(graph.program, ops.table, graph.layout, graph.values, proc::State(), cache_,
+                             proc::RunOptions(), results);
+  run.run_ms = watch.lap();
+  run.op_runs = results.stats.op_runs;
+  run.cache_hits = results.stats.cache_hits;
+  if (!ran) {
+    next.error = run_error(lib_, graph, results.error);
+    return;
+  }
+  if (show(ops, graph, results, next, run)) {
+    next.state = GeneratedState::Ready;
+  }
+  run.mesh_ms = watch.lap();
+}
+
+cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::BlockHandle h, Generated &block,
+                                    Vector<GeneratedRun> &out)
+{
+  const GeneratedOutput *old = block.shown.get();
+  if (old && old->epoch == lib_.epoch() && generated_state(lib_, block) != GeneratedState::Stale) {
+    return cd::Status();
+  }
+  auto next = std::make_shared<GeneratedOutput>();
+  next->epoch = lib_.epoch();
+  next->graph = block.graph();
+  next->output = block.output;
+  list_graphs(lib_, next->graph, next->used);
+  GeneratedRun run;
+  bool same = false;
+  if (next->used.size() > 0 && next->used[0].live) {
+    make(ops, block, *next, run, same);
+  }
+  if (same) {
+    auto kept = std::make_shared<GeneratedOutput>(*old);
+    kept->used = std::move(next->used);
+    kept->epoch = next->epoch;
+    block.shown = std::move(kept);
+    return cd::Status();
+  }
+  /* The same trouble as before isn't listed again, whatever moves the epoch. */
+  const bool known = old && next->state != GeneratedState::Ready && old->state == next->state &&
+                     same_error(old->error, next->error);
+  const bool changed = next->shown != (old ? old->shown : Hash128());
+  next->version = changed ? next_version() : block.version();
+  run.block = lib_.get(h)->id();
+  run.name = lib_.get(h)->name();
+  run.state = next->state;
+  run.error = next->error;
+  run.changed = changed;
+  block.shown = std::move(next);
+  if (!known) {
+    out.append(std::move(run));
+  }
+  if (!changed) {
+    return cd::Status();
+  }
+  counts_.versions++;
+  return cd::invalidateData(ctx, h,
+                            cd::InvalidateKinds::Topology | cd::InvalidateKinds::Positions |
+                                cd::InvalidateKinds::Attributes | cd::InvalidateKinds::Materials);
+}
+
+cd::Result<Vector<GeneratedRun>> Generators::update(cd::Context &ctx)
+{
+  if (ctx.library() != &lib_) {
+    return cd::Status::error(cd::StatusCode::FailedPrecondition,
+                             "Generators::update: the context is of another document");
+  }
+  if (cd::Status s = ctx.runtime().busyIfEvaluating("Generators::update"); !s.ok()) {
+    return s;
+  }
+  if (lib_.busy()) {
+    return cd::Status::error(cd::StatusCode::Busy, "Generators::update: the document is being loaded, saved or swept");
+  }
+  const ProcOps *ops = kit_ops(ctx.runtime());
+  if (!ops) {
+    return cd::Status::error(cd::StatusCode::FailedPrecondition,
+                             "Generators::update: the kit ubertopo.procedural isn't loaded");
+  }
+  Vector<cd::BlockHandle> blocks;
+  lib_.forEachOfType(cd::TypeId::of(kGeneratedType), [&](cd::BlockHandle h) {
+    if (generated_of(lib_, h)) {
+      blocks.append(h);
+    }
+  });
+  Vector<GeneratedRun> out;
+  const int64_t before = counts_.translations;
+  for (cd::BlockHandle h : blocks) {
+    /* A watcher that hears of the block before may have changed the document. */
+    if (Generated *block = const_cast<Generated *>(generated_of(lib_, h))) {
+      if (cd::Status s = update_block(ctx, *ops, h, *block, out); !s.ok()) {
+        return s;
+      }
+    }
+  }
+  if (counts_.translations > before || cleaned_at_ != lib_.epoch()) {
+    forget_unused();
+    cleaned_at_ = lib_.epoch();
+  }
+  return out;
+}
+
+} // namespace ubertopo::dcc
