@@ -7,6 +7,10 @@
 
 #include "../support/shape_bench.h"
 
+#include "ubertopo/proc/nodes/prototype.h"
+#include "ubertopo/shape/body.h"
+#include "ubertopo/shape/shape.h"
+
 #include "coredcc/graph/node_type.h"
 
 namespace {
@@ -19,10 +23,11 @@ proc::OpTable host_table(bool building)
   proc::OpTable t;
   proc::string why;
   UT_CHECK(proc::add_number_ops(t, why) && proc::add_compare_op(t, why) && proc::add_collection_ops(t, why) &&
-           proc::add_frame_ops(t, why));
+           proc::add_frame_ops(t, why) && proc::add_prototype_ops(t, why));
   if (building) {
     UT_CHECK(proc::add_logic(t, why) && proc::add_select(t, why) && proc::add_column_text(t, why) &&
-             proc::add_layout_grid(t, why) && ubertopo::shape::add_profile_ops(t, why));
+             proc::add_layout_grid(t, why) && ubertopo::shape::add_profile_ops(t, why) &&
+             ubertopo::shape::add_shape_ops(t, why));
   }
   return t;
 }
@@ -31,7 +36,10 @@ const struct {
   const char *name;
   int inputs, outputs, params;
 } kOps[] = {{"logic", 2, 1, 1},        {"select", 7, 1, 0},       {"column.text", 2, 1, 0}, {"layout.grid", 6, 1, 0},
-            {"profile.make", 1, 1, 1}, {"profile.rect", 2, 1, 0}, {"frame.fit", 1, 2, 0},   {"corner.add", 5, 1, 0}};
+            {"profile.make", 1, 1, 1}, {"profile.rect", 2, 1, 0}, {"frame.fit", 1, 2, 0},   {"corner.add", 5, 1, 0},
+            {"extrude", 4, 1, 0},      {"shape.faces", 1, 1, 0},  {"shape.set_faces", 2, 1, 0},
+            {"shape.empty", 0, 1, 0},  {"body.finish", 2, 2, 1},  {"switch.shape", 3, 1, 0},
+            {"switch.body", 3, 1, 0},  {"proto.make.body", 2, 1, 1}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {
@@ -57,10 +65,15 @@ void test_hosts()
   for (const auto &op : kOps) {
     UT_CHECK(!types.find((std::string("proc.") + op.name).c_str()));
   }
-  UT_CHECK(!sockets.find("proc.profile") && !sockets.find("proc.corner"));
+  constexpr const char *kSockets[] = {"proc.profile", "proc.corner", "proc.shape", "proc.body", "proc.occupancy"};
+  for (const char *name : kSockets) {
+    UT_CHECK(!sockets.find(name));
+  }
   UT_CHECK(ok(dcc::register_proc_graphs(d.rt, host_table(true))));
   UT_CHECK(types.size() == before + int(std::size(kOps)));
-  UT_CHECK(sockets.find("proc.profile") && sockets.find("proc.corner"));
+  for (const char *name : kSockets) {
+    UT_CHECK(sockets.find(name));
+  }
   check_types(types);
   /* and the other way round */
   Doc all(host_table(true));
@@ -79,7 +92,8 @@ cd::PropValue corner(const char *key, double x, double y, int ring = 0)
   return cd::PropValue::ofStruct(std::move(fields));
 }
 
-/* A plan with a courtyard, of which one corner comes from corner.add; and openings on two walls, some of them doors. */
+/* A plan with a courtyard, of which one corner comes from corner.add; openings on two walls, some of them doors; and
+ * two storeys on the plan, 3 and 4 m high, finished as a solid body. */
 Recipe house()
 {
   const auto name = [](const char *s) { return cd::PropValue::ofString(s); };
@@ -116,6 +130,14 @@ Recipe house()
   d.node(29, "attr.get", {{"items", at(24, "openings")}}, {{"name", name("width")}});
   d.node(30, "select", {{"choice", at(27, "flags")}, {"no_number", lit(2.0)}, {"yes", at(29, "values")}});
   d.result(5, at(30, "values"));
+
+  d.out(6, "body", "body");
+  d.node(40, "series", {{"first", lit(3)}, {"count", lit(2)}});
+  d.node(41, "attr.get", {{"items", at(40, "items")}}, {{"name", name("number")}});
+  d.node(42, "attr.set", {{"items", at(40, "items")}, {"values", at(41, "values")}}, {{"name", name("height")}});
+  d.node(43, "extrude", {{"profile", at(12, "profile")}, {"storeys", at(42, "items")}, {"parapet", lit(0.5)}});
+  d.node(44, "body.finish", {{"shape", at(43, "shape")}, {"inside", Arg{Arg::Kind::Literal, 0, {}, cd::PropValue::ofEnum(1)}}}, {{"check", name("full")}});
+  d.result(6, at(44, "body"));
   return r;
 }
 
@@ -156,6 +178,10 @@ void test_house()
   };
   UT_CHECK(is_text(column(3), "string door window door window window"));
   UT_CHECK(is_text(column(4), "float 2 1.2 2 1.2 1.2"));
+
+  const auto &body = static_cast<const ubertopo::shape::Body &>(*r.outputs[5].object());
+  UT_CHECK(body.k.faces.live_count() == 2 * (1 + 7) + 1 + 7 && body.k.regions.live_count() == 3);
+  UT_CHECK(ubertopo::topo::occupancy(body.k, ubertopo::topo::RegionRef(1)) == ubertopo::topo::Occupancy::Solid);
 
   /* another item of the enum, whose missing operand is the op's error at that node */
   UT_CHECK(ok(root.def->setParam(cd::NodeId{27}, "kind", cd::PropValue::ofString("and"))) && !run());

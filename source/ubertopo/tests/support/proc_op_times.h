@@ -22,8 +22,8 @@ public:
     return times[times.size() / 2];
   }
 
-  /** Its table is placement_table() with the op `timed`, which does what the op @p name does. */
-  explicit OpTimer(const char *name) : name_(name), table_(placement_table())
+  /** Its table is @p table with the op `timed`, which does what the op @p name does. */
+  explicit OpTimer(const char *name, const OpTable &table = placement_table()) : name_(name), table_(table)
   {
     OpDef op = *table_.op(table_.find_op(name));
     fn() = op.fn;
