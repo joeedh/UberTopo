@@ -142,6 +142,7 @@ int64_t PlacedMesh::bytes() const
   litestl::util::Set<const proc::Object *> seen;
   const proc::TypeFns fns = body_fns();
   for (const Placement &p : placements) {
+    sum += int64_t(p.material.size());
     if (seen.add(p.body.get())) {
       sum += fns.bytes(*p.body);
     }
@@ -301,7 +302,7 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
     for (const uint32_t own : t.used) {
       material[own] = uint32_t(std::lower_bound(names.begin(), names.end(), name_of(b, own)) - names.begin());
     }
-    out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces, b.matrix});
+    out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces, b.matrix, b.material});
     for (const topo::FaceMeshPart &p : t.mesh.parts) {
       const topo::TessFace<geom::Lattice> face = t.triangles.face(p.face);
       PlacedMesh::Part part;

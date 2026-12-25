@@ -9,7 +9,7 @@
  * - A mirrored placement turns the triangles round, so that their front stays outside.
  * - Wires have no faces. They are counted, and not drawn.
  *
- * What finds a face of it under the mouse is in body_search.h. */
+ * What finds a face of it under the mouse is in body_search.h, and what finds one by its ids in placed_faces.h. */
 
 #include "ubertopo/proc/datum.h"
 #include "ubertopo/proc/nodes/frame.h"
@@ -85,6 +85,8 @@ struct PlacedMesh {
     uint32_t first_face = 0;
     /** From the body's own metres to those of the mesh. */
     proc::FrameMatrix matrix;
+    /** PlacedBody::material. */
+    string material;
   };
   /** A face number's meaning. */
   struct Face {
