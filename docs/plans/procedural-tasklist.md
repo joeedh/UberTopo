@@ -29,7 +29,7 @@ to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3),
 | 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache. [Outcome](2026-12-23-evaluator-core-outcome.md) | 2 | done: merged 2026-12-24, [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10) |
 | 4 | [Placement record](2026-12-24-placement-record.md) | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type. [Outcome](2026-12-24-placement-record-outcome.md) | 3 | done: merged 2026-12-24, [UberTopo#13](https://github.com/joeedh/UberTopo/pull/13) |
 | 5 | [Simple building (G1)](2026-12-24-simple-building.md) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation. [Outcome](2026-12-24-simple-building-outcome.md) | 3, 4 | done: merged 2026-12-24, [UberTopo#15](https://github.com/joeedh/UberTopo/pull/15) |
-| 6 | Barriers and power lines (G2) | Stage 2: stations, sweep, revolve, mirror, arrays, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | to plan |
+| 6 | [Barriers and power lines (G2)](2026-12-24-barriers-and-power-lines.md) | Stage 2: stations, sweep, revolve, mirror, arrays, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | draft 1, not approved; its pressure test is running |
 | 7 | Terrain tile with a road (G3) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 1, 6 | to plan |
 | 8 | Vegetation stand (G4) | Stage 4: scatter, noise, distance queries, and queries that report the region they read (OI-PC-7), a size for each instance (PD-019) | 7 | to plan |
 | 9 | Small fenced site (G5) | Stage 5: the moving types of `place.mate`, with limits, profile inset, `group.map`, nested groups and seeds, assemblies that are copied as one part (PD-018) | 8 | to plan |
@@ -110,12 +110,20 @@ What the [simple building](2026-12-24-simple-building-outcome.md#for-later-plans
 
 | Task | Note |
 |---|---|
-| Show generated output in the editor | Render geometry from UberTopo (B3) and instances in forgedcc's renderer, which has none. Wanted before G1 can be looked at in forgedcc |
+| Show generated output in the editor | Wanted before G1 can be looked at in forgedcc. UberTopo's part is a coredcc block that holds a body on the grid, and one that gives instances. coredcc has the interface for instances since `b036128` (its `docs/render-instances.md`). [What the plan has to settle](#showing-generated-output) |
 | Mate solver for closed loops | Loops are an error until then |
 | Skeletal animation | The skeletal system in coredcc, the deformation code in UberTopo (PD-001); design later |
 | Script language | In-house (DEC-025); G1 will show how soon it is needed |
 | Cycles on | Decided in principle (DEC-025). Feedback edges with cycles off exist since the bridge spike. Iterating needs a policy and a rule for ids (OI-PC-8); G1 to G3 don't need it |
 | Graph runs in the background | Cancelling, and sharing results between threads. No host needs it yet. To solve: a fixed input for each run, while the bridge goes on translating; settled column versions before a body is shared (an atomic count alone isn't enough); dropping the outputs of an op that was cancelled half way. See [plan 3, "Threads"](2026-12-23-evaluator-core/runner.md#threads) |
+
+### Showing generated output
+
+From forge-planner, 2026-12-24. No plan has this yet.
+
+- **A prototype's key stands for its mesh for all time.** [Plan 4](2026-12-24-placement-record/prototypes.md) uses the hash of the content. If anything outside that hash changes the mesh, such as a setting for tessellation, it has to be part of the key. Nobody has checked this.
+- **From a face number of a prototype's mesh back to a face:** coredcc's `faceRef` does that only for a complex block. Here a face is named by the instance's id and the id inside the prototype.
+- **coredcc still lacks** several materials in one mesh (forge-planner will propose it), attributes for each instance, a size apart from the matrix, and assemblies copied as one part.
 
 ## Open questions for the owner
 
