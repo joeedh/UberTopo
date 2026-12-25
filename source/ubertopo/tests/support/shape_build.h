@@ -21,11 +21,54 @@ using shape::Body;
 using shape::Profile;
 using shape::Shape;
 
-/** What `test.change` does to its shape. The op's parameter `round` is another one after each change_with(). */
-inline std::function<void(shape::ShapeMaker &, const Shape &)> &shape_change()
+using ShapeChange = std::function<void(shape::ShapeMaker &, const Shape &)>;
+/** What the op `test.change` does to its shape (BuildingBench::change_with()), and its call while it runs. */
+struct ChangeOp {
+  ShapeChange change;
+  OpCall *call = nullptr;
+};
+inline ChangeOp &change_op()
 {
-  static std::function<void(shape::ShapeMaker &, const Shape &)> change;
-  return change;
+  static ChangeOp op;
+  return op;
+}
+/** An id for something new in a shape. In `test.change` it comes from the call, as the run wants it. */
+template <typename... Fields> PersistentId test_id(const Fields &...what)
+{
+  OpCall *call = change_op().call;
+  return call ? call->make_id(what...) : ident::derive(ident::tag::TestOnly, what...);
+}
+
+/** The place of a point in metres. */
+inline shape::StepPoint at(double x, double y, double z)
+{
+  return shape::StepPoint{int32_t(shape::to_steps(x)), int32_t(shape::to_steps(y)), int32_t(shape::to_steps(z))};
+}
+/** Points for a loop, new ones or those that are there. */
+inline Vector<int> loop_of(shape::ShapeMaker &maker, std::initializer_list<shape::StepPoint> points)
+{
+  Vector<int> out;
+  for (const shape::StepPoint &p : points) {
+    out.append(maker.point(test_id("point", p.x, p.y, p.z), p));
+  }
+  return out;
+}
+inline shape::FaceLoops one_loop(shape::ShapeMaker &maker, std::initializer_list<shape::StepPoint> points)
+{
+  shape::FaceLoops out;
+  out.append(loop_of(maker, points));
+  return out;
+}
+/** Adds a face with the class @p name, which stands for its id too. The spaces are those in front and behind. */
+inline int add_sheet(shape::ShapeMaker &maker, const char *name, std::initializer_list<shape::StepPoint> points,
+                     PersistentId front = {}, PersistentId back = {})
+{
+  shape::FaceValues v;
+  v.name = name;
+  v.side[0] = front;
+  v.side[1] = back;
+  const PersistentId draw_key = ident::derive(ident::tag::TestOnly, name);
+  return maker.add_face(test_id(name), draw_key, std::move(v), one_loop(maker, points));
 }
 
 /** What a host has that takes everything of the simple building, with feedback for shapes and bodies, the list `storey`
@@ -60,7 +103,9 @@ inline const OpTable &build_table()
     change.fn = [](OpCall &call) {
       const Shape &from = call.object<Shape>(0);
       shape::ShapeMaker maker(from);
-      shape_change()(maker, from);
+      change_op().call = &call;
+      change_op().change(maker, from);
+      change_op().call = nullptr;
       string why;
       ObjectPtr made = maker.finish(why);
       made ? call.give(0, std::move(made)) : call.fail(why);
@@ -159,6 +204,15 @@ struct BuildingBench : CollBench {
   {
     return r.outputs[output].value().i;
   }
+  /** Gives another change to `test.change`, the node @p node of the definition d1. */
+  void change_with(int64_t node, ShapeChange change)
+  {
+    change_op().change = std::move(change);
+    set("d1", node, whole(++changes_));
+  }
+
+private:
+  int changes_ = 0;
 };
 
 /** The shape of a building and its body, after the full check. */

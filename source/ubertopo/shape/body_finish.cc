@@ -116,9 +116,8 @@ static void append_fault(string &out, const BodyFault &fault, const Shape &s)
     append(out, " ");
     append(out, view(fault.text));
     if (fault.others > 0) {
-      append(out, "; there are ");
+      append(out, "; other faces with a fault: ");
       append_int(out, fault.others);
-      append(out, " more faults in faces");
     }
     break;
   case BodyFault::Kind::Overlap:
@@ -234,7 +233,7 @@ void body_finish(OpCall &call)
   string message = op_says(call);
   const int unused = unused_space(s);
   if (unused >= 0) {
-    append(message, "no face has on a side ");
+    append(message, "no face borders on ");
     append_space(message, s, unused);
     return call.fail(std::move(message), kShape);
   }
