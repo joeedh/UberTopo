@@ -101,7 +101,8 @@ add_library(ubertopo_shape STATIC shape/frame_fit.cc shape/outline.cc shape/prof
             shape/body_finish.cc shape/openings.cc shape/openings_check.cc shape/roof.cc shape/path.cc
             shape/path_ops.cc shape/stations.cc shape/corner_checks.cc shape/section.cc shape/sweep_ops.cc
             shape/sweep.cc shape/footprints.cc shape/face_cross.cc shape/revolve.cc shape/mirror.cc
-            shape/body_columns.cc shape/wire.cc shape/placed_part.cc shape/join_parts.cc shape/realize.cc)
+            shape/body_columns.cc shape/wire.cc shape/placed_part.cc shape/join_parts.cc shape/realize.cc
+            shape/all_ops.cc)
 target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg)
 
 # csg/: exact Booleans from a CSG tree.

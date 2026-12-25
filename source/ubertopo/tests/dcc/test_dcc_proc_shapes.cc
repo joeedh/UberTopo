@@ -13,6 +13,7 @@
 
 #include "ubertopo/proc/nodes/assembly.h"
 #include "ubertopo/proc/nodes/prototype.h"
+#include "ubertopo/shape/all_ops.h"
 #include "ubertopo/shape/body.h"
 #include "ubertopo/shape/realize.h"
 #include "ubertopo/shape/shape.h"
@@ -28,14 +29,12 @@ proc::OpTable host_table(bool building)
 {
   proc::OpTable t;
   proc::string why;
-  UT_CHECK(proc::add_number_ops(t, why) && proc::add_compare_op(t, why) && proc::add_collection_ops(t, why) &&
-           proc::add_frame_ops(t, why) && proc::add_prototype_ops(t, why) && proc::add_placement_ops(t, why));
   if (building) {
-    UT_CHECK(proc::add_logic(t, why) && proc::add_select(t, why) && proc::add_column_text(t, why) &&
-             proc::add_layout_grid(t, why) && ubertopo::shape::add_profile_ops(t, why) &&
-             ubertopo::shape::add_shape_ops(t, why) && ubertopo::shape::add_path_ops(t, why) &&
-             ubertopo::shape::add_sweep_ops(t, why) && ubertopo::shape::add_wire_ops(t, why) &&
-             proc::add_assembly_ops(t, why) && ubertopo::shape::add_realize_ops(t, why));
+    UT_CHECK(ubertopo::shape::add_all_ops(t, why));
+  }
+  else {
+    UT_CHECK(proc::add_number_ops(t, why) && proc::add_compare_op(t, why) && proc::add_collection_ops(t, why) &&
+             proc::add_frame_ops(t, why) && proc::add_prototype_ops(t, why) && proc::add_placement_ops(t, why));
   }
   return t;
 }
