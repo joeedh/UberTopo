@@ -451,26 +451,31 @@ bool dump(const char *folder)
 
 /* ---- Times ---- */
 
-/* @p runs runs of 20 m that turn left and right by 23 degrees and rise and fall. */
-PathPoints zigzag(int runs)
+/* @p runs runs that turn left and right by 23 degrees and rise and fall. The runs are sorted along x, so along y each
+ * one is compared with all others. */
+PathPoints zigzag(int runs, bool along_y)
 {
   PathPoints out;
   for (int i = 0; i <= runs; i++) {
-    out.push_back({"p" + std::to_string(i), i * 7.5, i % 2 * 1.5, i % 3 * 0.25});
+    const double along = i * 7.5, beside = i % 2 * 1.5;
+    out.push_back({"p" + std::to_string(i), along_y ? beside : along, along_y ? along : beside, i % 3 * 0.25});
   }
   return out;
 }
 void print_times()
 {
+  const auto print = [](int runs, bool wall, bool along_y, const char *what) {
+    OpTimer sweep("sweep", sweep_table());
+    DefMaker d(sweep.table(), "d1");
+    const std::string section = add_section(d, wall ? noise_wall(3) : sheet(2), wall);
+    const std::string made = d.add("timed", {{"section", section}, {"curve", add_path(d, zigzag(runs, along_y))}});
+    d.out("shape", made);
+    sweep.print(d, made, (std::to_string(runs) + what).c_str());
+  };
   for (const int runs : {10, 1000}) {
-    for (const bool wall : {false, true}) {
-      OpTimer sweep("sweep", sweep_table());
-      DefMaker d(sweep.table(), "d1");
-      const std::string section = add_section(d, wall ? noise_wall(3) : sheet(2), wall);
-      const std::string made = d.add("timed", {{"section", section}, {"curve", add_path(d, zigzag(runs))}});
-      d.out("shape", made);
-      sweep.print(d, made, (std::to_string(runs) + (wall ? " runs, a wall" : " runs, a sheet")).c_str());
-    }
+    print(runs, false, false, " runs, a sheet");
+    print(runs, false, true, " runs, a sheet along y");
+    print(runs, true, false, " runs, a wall");
   }
 }
 

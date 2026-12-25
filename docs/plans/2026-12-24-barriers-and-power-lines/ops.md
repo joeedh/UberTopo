@@ -31,7 +31,7 @@ Part of [the plan](../2026-12-24-barriers-and-power-lines.md), draft 2. All ops 
 
 - **Meaning of x and y:** for `sweep`, x is the distance to the left of the path and y the height above it. For `revolve`, x is the distance from the axis and y the height.
 - **`class`** is the class of the faces that start at this corner. It can be empty.
-- **It refuses** what `profile.make` refuses: crossings, sides under 1 cm, a corner closer than 1 cm to another side. A closed section is turned counter-clockwise.
+- **It refuses** what `profile.make` refuses: crossings, sides under 1 cm, a corner closer than 1 cm to another side. It also refuses more than 256 corners. The corners keep their order, clockwise or not, because `number` counts the sides in that order.
 
 ## `sweep`
 
@@ -42,18 +42,18 @@ Part of [the plan](../2026-12-24-barriers-and-power-lines.md), draft 2. All ops 
 - **An open section** gives a sheet with the outside on both sides, without caps. A fence is a section with two corners, one above the other.
 - **Faces:** one for each side of the section and run of the path. A side whose four points are further than a step from a plane is split into two triangles. That happens to level or slanted sides at a corner of a path that isn't level.
   - **The diagonal** starts, at the beginning of the run, at the side's corner with the smaller x. So the top and the underside of a coping are split alike. With one fixed diagonal they cross each other on some paths [run].
-  - **After that** `sweep` compares the split faces of each run with each other and refuses the section if two cross. That is rare: 1 of 400 random paths with an undercut coping [run].
+  - **After that** `sweep` compares the split faces of each run with each other and refuses the path if two cross. That can happen if two sides lie over different intervals of x, as in an undercut coping. Steep runs are compared as a whole, also with the next run.
 - **Ids:** a point from (path corner, section corner), a face from (path corner, section corner), and a half of a split face also from the half. A cap from the path's corner and its end.
 - **Columns:** `class` from the section, `corner` the key of the path's corner, `number` the place of the side in the section, `thickness` 0. A new column `side` has the key of the section's corner. A cap has the class `cap`, the key of the path's end, the number 0 or 1, and an empty `side`.
 - **The space** of a solid has the class `solid`, no storey and the number 0. `revolve` does the same.
-- **It refuses** turns above 150°, a run so short that the mitres on one side of it cross, and runs that cross each other in plan with the section's width added.
+- **It refuses** turns above 150°, and a run so short that the mitres on one side of it cross or leave less than 1 cm. It also refuses runs that aren't neighbours and come closer than 1 mm in plan with the section's width added, even at different heights. A path that passes over itself needs two sweeps.
 
 ## `revolve`
 
 - **Inputs:** `section` (open), `segments` = 12, `material` = "" → `shape`.
 - **The section** starts and ends on the axis (x = 0), has x > 0 in between, and doesn't cross itself. It may go outwards and inwards, also at one height. It gives a closed solid around z.
 - **Points:** the sines and cosines come from `detmath` for one eighth of the circle and are mirrored for the rest, if `segments` can be divided by 8. So such a part is symmetric to the step.
-- **Faces:** a quad for each side and segment, a triangle at the axis. A side at one height that touches the axis (a flat end) becomes one face with all segments, named by the section's corner alone.
+- **Faces:** a quad for each side and segment, a triangle at the axis. A side at one height that touches the axis (a flat end) becomes one face with all segments, named by the section's corner alone, with the number 0.
 - **Ids:** (section corner, segment). **Columns:** `class` from the section, `corner` empty, `number` the segment, and `side` as in `sweep`.
 - **Refuses** fewer than 3 or more than 256 segments, and a radius so small that two neighbouring points are closer than 8 steps (1 mm).
 
@@ -61,17 +61,18 @@ Part of [the plan](../2026-12-24-barriers-and-power-lines.md), draft 2. All ops 
 
 - **Inputs:** `shape`; parameter `plane`: `yz`, `zx` or `xy` → `shape`, with both halves.
 - **Points on the plane are shared.** All others must lie on one side of it.
-- **A face in the plane goes,** and the spaces on both sides of it become one. The spaces of both halves that met there become one space, with the original's id.
+- **A face in the plane goes,** and the spaces on both sides of it become one. The spaces of both halves that met there become one space, with the original's id. Every other space gets a mirrored copy.
+- **Columns:** `corner`, `number` and `side` are the same in both halves. A new column `half` is empty for the original faces and has the name of the plane for the mirrored ones, or for example `yz zx` after a second mirror.
 - **Ids:** the original half keeps its ids. A mirrored element's id comes from the original's.
-- **It refuses** a shape with points on both sides, and one that doesn't touch the plane.
+- **It refuses** a shape with points on both sides, one that doesn't touch the plane, one with all faces in the plane, and a bent face whose fold lies in the plane.
 
 ## `body.set_columns`
 
 - **Inputs:** `body`; `faces`: a coll whose rows are faces of the body; parameter `columns`: a list of names → `body`.
-- It writes columns with numbers or flags to the faces, under the name `user.NAME`. Faces without a row get 0. So a fence gets its `porosity`.
+- It writes columns with numbers or flags to the faces, under the name `user.NAME`. Faces without a row get 0 in a new column, and keep their value in one that the body has already. So a fence gets its `porosity`.
 - The ids of a shape's faces are those of its body, so the table can come from `shape.faces`.
 - **The body's list of columns** is part of its hash and its saved form, and is kept when the body is renamed. A body without extra columns has the same bytes as before.
-- **It refuses** other types of cells, a row that isn't a face, and a name that isn't in the table.
+- **It refuses** other types of cells, a row that isn't a face, a name that isn't in the table, a column of another type than numbers and flags, and one that the body has with another type.
 
 ## `wire.span`
 

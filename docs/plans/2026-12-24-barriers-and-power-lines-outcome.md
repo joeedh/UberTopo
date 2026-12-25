@@ -1,11 +1,12 @@
 # Procedural plan 6, barriers and power lines: outcome
 
-- **Status:** stage 1 of 5 is built, on the branch `procedural/barriers-and-power-lines`.
+- **Status:** stages 1 and 2 of 5 are built, on the branch `procedural/barriers-and-power-lines`.
 - The plan is [2026-12-24-barriers-and-power-lines.md](2026-12-24-barriers-and-power-lines.md). [ops.md](2026-12-24-barriers-and-power-lines/ops.md) describes the ops, and is corrected where a built op differs.
 
 | Stage | What | File |
 |---|---|---|
 | 1 | The type `curve`, `curve.polyline`, `curve.stations` | [stage-1-paths.md](2026-12-24-barriers-and-power-lines-outcome/stage-1-paths.md) |
+| 2 | The type `section`, `section.make`, `sweep`, `revolve`, `shape.mirror`, `body.set_columns` | [stage-2-shapes.md](2026-12-24-barriers-and-power-lines-outcome/stage-2-shapes.md) |
 
 Each file says what was built, how it differs from the plan, what was tested and measured, and what later stages have to know.
 
@@ -14,3 +15,5 @@ Each file says what was built, how it differs from the plan, what was tested and
 Only the larger points. The files of the stages have all of them.
 
 - **A path can't be an input of a run,** because only literals can. Its list of points can change without a change of the graph ([stage 1](2026-12-24-barriers-and-power-lines-outcome/stage-1-paths.md#what-differs-from-the-plan)).
+- **A path that passes over itself needs two sweeps,** also at different heights ([stage 2](2026-12-24-barriers-and-power-lines-outcome/stage-2-shapes.md#sweep)).
+- **`shape.mirror` writes a column `half`,** so that a graph can tell the halves apart ([stage 2](2026-12-24-barriers-and-power-lines-outcome/stage-2-shapes.md#shapemirror)).
