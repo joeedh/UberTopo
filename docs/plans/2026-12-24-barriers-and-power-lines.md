@@ -1,9 +1,9 @@
 # Procedural plan 6: barriers and power lines (G2)
 
-- **Status:** **draft 1**, not pressure-tested and not approved.
+- **Status:** **draft 2**, after a [pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md) of draft 1. Not approved.
 - **Covers** row 6 of the [tasklist](procedural-tasklist.md): stage 2 in [nodes.md](../design/procedural-generators/nodes.md#stage-2-curves-sweeps-and-instancing-completes-g2), and the generator G2 in
   [procedural-generators.md](../design/procedural-generators.md#g2-barriers-and-power-lines).
-- **Details:** [the ops](2026-12-24-barriers-and-power-lines/ops.md), [the proof and the tests](2026-12-24-barriers-and-power-lines/proof.md).
+- **Details:** [the ops](2026-12-24-barriers-and-power-lines/ops.md), [the proof and the tests](2026-12-24-barriers-and-power-lines/proof.md), [the pressure test](2026-12-24-barriers-and-power-lines/pressure-test.md).
 - **How claims are marked:** [read] in the source, [run] in an experiment, or **not checked**.
 
 ## 1. Summary
@@ -24,6 +24,7 @@ A graph turns a path and a few numbers into a fence, a noise wall or a power lin
 | Sweeps with minimal twist (pipes, handrails) and steep paths | The first plan that needs them |
 | `array.linear`, `array.radial` | Plan 9. G2 doesn't use them, and they are groups of existing ops |
 | Assemblies that are copied as one part | Plan 9 (PD-018) |
+| An op that takes a path from a document's object. A path can be an input of a run, like other values | The plan that shows generated output in the editor |
 | Lattice towers, switched-off or broken wires, wind | Later |
 | Drawing the result in a document | forgedcc and coredcc. This plan makes pictures through a script |
 
@@ -36,8 +37,8 @@ A graph turns a path and a few numbers into a fence, a noise wall or a power lin
 | 3 | A new type `section` for the outline that is swept or turned. It is open or closed, and each corner has a key | `profile`: it is always closed, may have holes, and `profile.make` can't change (PD-017) |
 | 4 | Wires are bodies of their own and are never joined with solids | One body for all: Booleans refuse operands with wires [read], and the ends of the wires lie inside the insulators |
 | 5 | Each wire is an instance, in a frame at its first end. Wires of equal shape share a prototype | One body with all wires of a line. It would be limited to ±8,192 m, and a change of one pole would change the whole body |
-| 6 | `body.realize` joins touching parts with one Boolean, and copies parts that touch nothing | One Boolean for everything: 50 poles take 2.5 to 4.3 s [run], and the time grows faster than their number |
-| 7 | Joined parts stay separate regions, with their own materials. The part that comes first keeps its full volume | Melting them into one region. A steel arm on a wooden pole would lose one of its materials |
+| 6 | `body.realize` joins parts whose faces come close with one Boolean, and copies parts that touch nothing | One Boolean for everything: 50 poles take 2.5 to 4.3 s [run], and the time grows faster than their number |
+| 7 | Joined parts stay separate regions, with their own materials. The part that comes first keeps its full volume, and a later one can be cut into several regions | Melting them into one region. A steel arm on a wooden pole would lose one of its materials |
 | 8 | Several tables go into `body.realize` as one value of the new type `assembly` | A fixed number of inputs, or joining table after table, which repeats the Boolean |
 | 9 | Extra numbers for faces, such as the porosity of a fence, are added to the finished body by a new op, `body.set_columns` | A new input for `body.finish`, which is in the kept texts |
 | 10 | Every change of an op in the kept texts is a new op with a new name | A reader that knows old versions. No change in this plan needs it, and it would be a larger change of `proc/` |
@@ -48,29 +49,31 @@ C++ programs outside the repository, on one machine, clang-cl with optimization,
 
 | Tried | Result |
 |---|---|
-| Joining one pole's parts: overlapping by 1 cm, touching exactly, or 2 cm apart | Valid in all cases, 50 to 62 ms, 294 faces, 6 solid regions: the arm divides the pole, or the pole the arm |
+| Joining one pole's parts: overlapping by 1 cm, touching exactly, or 2 cm apart | Valid in all cases, 50 to 62 ms, 294 faces, 6 solid regions, because the pole cuts the arm in two |
 | The same, each part first turned by 30° and rounded | Valid, 65 ms |
 | 10 poles, 50 poles in one Boolean | 0.57 s, 4.3 s. Without checks of operands and result: 0.24 s, 2.5 s |
 | A joined pole copied into one body, without a Boolean | 10 copies 28 ms, 100 copies 0.3 s, 1,000 copies 4.5 s |
 | The joined pole turned freely and rounded | 300 of 300 valid when turned about the vertical, 300 of 300 when also tilted by up to 12° |
 | A turned insulator with 80 faces, with triangles at the axis or flat ends | Valid. 32 to 48 faces are bent by rounding |
 | A fence sheet through five posts, joined | Valid, 8 ms, if the sheet's operand is marked `thin`. Without the mark the sheet is gone |
+| A coping swept along 400 random paths, slopes to 30%, turns to 140°, bent faces split into triangles | Depends on the diagonal. Always the same one: 13 to 221 paths of 400 fail the full check, for five sections. From the corner with the smaller x: none for four sections, and 1 of 400 for a coping that is undercut |
+| 50 and 100 poles with an arm each and a diagonal wall beside them, in one Boolean | 0.6 s, 1.3 s |
 | Wires as catenary edges on the grid, 1 to 3,000 in one body | Valid; saved and loaded with an equal hash |
 | Their time | 0.01 ms for the curve, 0.25 ms for finding regions. 300 bodies with one wire each: 121 ms |
 | The same through the editor | 300 wires take 13 s. So `build_body` writes the curve's columns itself |
 
-**What this doesn't show:** anything about `sweep`, `curve.stations` or `shape.mirror`, and nothing about ids.
+**What this doesn't show:** anything about the ops themselves, such as closed swept paths or `shape.mirror`, and nothing about ids.
 
 ## 4. What changes in the code
 
 | Where | Change |
 |---|---|
 | `shape/section.*`, `sweep.cc`, `revolve.cc`, `mirror.cc` | New |
-| `shape/body.*` | `BodyParts` gets wires; the type's functions list their ids; a column for the radius of an edge |
+| `shape/body.*` | `BodyParts` gets wires, the radius of an edge, and extra columns of faces. Renaming, saving and loading go through it, so a column that it lacks is lost |
 | `shape/realize.cc`, `shape/wire.cc`, `shape/body_columns.cc` | New |
-| `proc/nodes/path.*` | New: the type `curve`, `curve.polyline`, `curve.stations` |
+| `shape/path.*` | New: the type `curve`, `curve.polyline`, `curve.stations`. Not in `proc/`, which can't use the arcs that plan 7 needs from `curves/` |
 | `proc/nodes/assembly.*` | The type `assembly` and `assembly.add`, beside `read_assembly` |
-| `topo/regions.cc` | A shortcut for a complex without faces, where everything lies in the outside region |
+| `topo/regions/` | A shortcut for a complex without faces, where everything lies in the outside region |
 | `source/ubertopo/CMakeLists.txt` | `ubertopo_shape` also links `ubertopo_csg` and `ubertopo_curves` |
 | `tests/support/proc/` | The guessed signatures and the test versions of G2's ops go |
 
@@ -89,7 +92,8 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 | Risk | Way out |
 |---|---|
 | Wires over uneven ground all differ. A line of 1,000 poles with four wires each then has 4,000 different prototypes, which take 1.6 s at 0.4 ms each | The shortcut in `build_regions` should bring a wire to about 0.15 ms. More than 1,000 different prototypes also slow down unchanged runs ([known](2026-12-24-placement-record/prototypes.md#the-cache-counts-parts)) |
-| A path that comes close to itself makes a swept wall cross itself | `sweep` checks the outline in plan. The full check of `body.finish` finds the rest |
+| A path that comes close to itself makes a swept wall cross itself | `sweep` checks the outline in plan, and compares the split faces of each run. The full check of `body.finish` finds the rest |
+| A closed fence or a long wall has a large box, so everything beside it would go into one Boolean | Parts are grouped by the boxes of their faces, not of whole parts |
 | A Boolean fails after rounding | `body.realize` names the parts. Repair is on, as by default |
 | Someone realizes a line of 1,000 poles whose parts all touch | About 60 s if every pole is joined by itself. The guide says to join one pole and place it |
 | Parts that touch after a turn that isn't a quarter turn are rounded apart, by a step or less | Join them in the part's own space, where turns are usually quarter turns. The guide says so |
@@ -105,18 +109,19 @@ Stop, write down what was found, and ask, if:
 
 | # | Claim | State |
 |---|---|---|
-| 1 | A Boolean joins poles, arms and insulators that touch, overlap or stand apart | [run] |
-| 2 | Each part keeps its own region and its columns for classes and materials after the union | Regions [run]. Columns: [run] in plan 5 for one building with a box; for several parts **not checked** |
-| 3 | A fence sheet can be joined with the posts that stand in it | [run] for posts whose sides aren't in the sheet's plane |
-| 4 | A body can hold wires with a catenary, without faces, and be frozen, checked, saved and loaded | [run] with `Complex<Lattice>`. For the type `body` and its renaming **not checked** |
-| 5 | `build_regions` can skip its search if there are no faces, without a change of any result | **Not checked** |
-| 6 | Copies of a valid body stay valid after any turn and rounding | [run]: 600 turned poles, and 5,000 buildings in plan 5 |
-| 7 | An upright sweep with mitred corners has only flat faces, except for level faces at a corner of a sloping path. Splitting those into two triangles is enough | Reasoned, **not checked** |
-| 8 | `sin`, `cos`, `cosh` and `asinh` of litestl's `detmath` have equal bits on all machines, so all ops are `Exact` | [read]. The curve's values use them already |
-| 9 | `shape.faces` works for the faces that the new ops make: bent ones, triangles, slopes | **Not checked** |
-| 10 | `place.connectors`, `attr.join` and `filter` give `wire.span` its input without a change | [run] in plan 4's proof, with test ops for stations and wires |
-| 11 | No op in the kept texts has to change | [read] |
-| 12 | A type `assembly` that holds several collections can be hashed, renamed and saved like `shape`, which holds two | [read], **not checked** |
+| 1 | A Boolean joins poles, arms and insulators that touch, overlap or stand apart | Survived [run] |
+| 2 | Each part keeps its own region and its columns for classes and materials after the union | **Broke** for regions: a part can become several. Now "at least one". Materials survived [run]; classes work the same way, **not checked** for several parts |
+| 3 | A fence sheet can be joined with the posts that stand in it | Survived [run], also with posts whose sides are in the sheet's plane, and turned by 17° and 30° |
+| 4 | A body can hold wires with a catenary, without faces, and be frozen, checked, saved and loaded | Not decided. [run] with `Complex<Lattice>`. For the type `body` and its renaming **not checked** |
+| 5 | `build_regions` can skip its search if there are no faces, without a change of any result | Plausible [read], **not run**. It still has to write region 0, settle the hints and clear the flag |
+| 6 | Copies of a valid body stay valid after any turn and rounding | Not tested again. [run] before: 600 turned poles, and 5,000 buildings in plan 5 |
+| 7 | An upright sweep with mitred corners has only flat faces, except for level faces at a corner of a sloping path. Splitting those into two triangles is enough | **Broke** [run]: the diagonal has to be chosen by the section's x, and `sweep` has to compare the split faces |
+| 8 | `sin`, `cos`, `cosh` and `asinh` of litestl's `detmath` have equal bits on all machines, so all ops are `Exact` | Survived for the curve [read] |
+| 9 | `shape.faces` works for the faces that the new ops make: bent ones, triangles, slopes | Likely [read], **not run** |
+| 10 | `place.connectors`, `attr.join` and `filter` give `wire.span` its input without a change | Survived. The output was wrong: it kept columns that no longer fit |
+| 11 | No op in the kept texts has to change | Survived [read] |
+| 12 | A type `assembly` that holds several collections can be hashed, renamed and saved like `shape`, which holds two | Not decided. No obstacle found [read] |
+| 13 | New in draft 2: grouping by the boxes of faces, with a test for a part that lies inside another, finds all parts that touch | Reasoned, **not tested** |
 
 ## For the owner
 
@@ -130,3 +135,4 @@ Stop, write down what was found, and ask, if:
 - **Joined parts keep their own materials and regions.** Where two overlap, the part that comes first in the assembly keeps its volume.
 - **Paths have straight runs only.** Curves come with the roads in plan 7.
 - **Arrays move to plan 9,** because G2 doesn't use them.
+- **Poles can stand at every corner or at exactly equal distances, but not both.** With equal distances the wires cut the corners.

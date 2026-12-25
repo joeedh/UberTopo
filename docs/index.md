@@ -102,6 +102,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 - [2026-12-24-barriers-and-power-lines.md](plans/2026-12-24-barriers-and-power-lines.md) — Procedural plan 6, barriers and power lines (G2) (**draft**, not approved): stations along a path, sweeps, turned shapes, wires, joining placed parts into one body; decisions, what was tried, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-barriers-and-power-lines/`:
   - [ops.md](plans/2026-12-24-barriers-and-power-lines/ops.md) — Every op with inputs, outputs, ids and errors
   - [proof.md](plans/2026-12-24-barriers-and-power-lines/proof.md) — The proof graphs, what they have to show, the tests, the measurements
+  - [pressure-test.md](plans/2026-12-24-barriers-and-power-lines/pressure-test.md) — The 10 findings on draft 1, and what changed for each
 - [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines
   - [stage-2-bodies.md](plans/2026-12-24-simple-building-outcome/stage-2-bodies.md) — The types `shape` and `body`, `extrude`, `body.finish`
