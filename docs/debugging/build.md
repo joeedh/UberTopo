@@ -225,8 +225,13 @@ Part of [the debugging guide](../debugging.md): compile and link errors, CMake, 
 ## fatal error C1128 in a dcc test under MSVC ASan
 
 - **Symptom:** "number of sections exceeded object file format limit" for `test_dcc_spatial.cc`,
-  with `cl` and `/fsanitize=address` only.
-- **Fix / technique:** `/bigobj` on that target (`tests/CMakeLists.txt`).
+  with `cl` and `/fsanitize=address` only. Since then it has also happened without ASan, in forgedcc's
+  MSVC RelWithDebInfo build: `test_dcc_region.cc` and `test_dcc_serialize.cc` grew past the limit
+  (forgedcc run 51741618669, UberTopo at 8045356).
+- **Fix / technique:** `ut_test` gives `/bigobj` to every test that links `ubertopo_dcc`
+  (`tests/CMakeLists.txt`). Before that each test was added to a list by hand after it first failed.
+- **How to spot it:** only MSVC (`cl`) builds fail; clang-cl and gcc have no such limit. UberTopo's
+  own CI doesn't build the dcc tests with `cl`, so forgedcc's MSVC job is where it shows.
 
 ## check_shared_symbols fails after a library joins the shared test library
 
