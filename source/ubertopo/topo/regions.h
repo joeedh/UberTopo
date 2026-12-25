@@ -93,6 +93,10 @@ struct RegionReport {
  * containers, and clears regions_dirty. On error the complex is unchanged. */
 template <geom::CoordType C> bool build_regions(Complex<C> &k, RegionReport &report);
 
+/** The same without the shortcut for a complex that has no faces, for the test
+ * that compares the two (double and Lattice only). */
+template <geom::CoordType C> bool build_regions_all_stages(Complex<C> &k, RegionReport &report);
+
 extern template bool build_regions<double>(Complex<double> &, RegionReport &);
 extern template bool build_regions<float>(Complex<float> &, RegionReport &);
 extern template bool build_regions<geom::Lattice>(Complex<geom::Lattice> &, RegionReport &);
