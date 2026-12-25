@@ -263,3 +263,17 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   - Allow a shortage above the largest rounding error, here 0.5 mm, and never more than a small part of a bay.
   - Any `floor` of a length measured on rounded points has this fault. Test it with sizes that fit exactly, at many
     angles: 351 of 800 walls at 200 angles were too short (`test_shape_openings`). Random sizes nearly never show it.
+
+## A steep wire on the grid fails with SkeletonDegenerate
+
+- **Symptom:** the full check reported `SkeletonDegenerate` for a steep, tight catenary
+  in a `Complex<Lattice>`. Shallow wires passed, but `build_regions` took 0.25 ms for a
+  single edge.
+- **Cause:** `.g.skeleton_tol` is in frame units, and its default of 2⁻⁶ is meant for
+  metres. On the grid that is 1/64 of a step of 0.12 mm. The curve's own evaluation
+  error was larger, so no flattening could meet it. For the other wires it was only slow.
+- **Fix / technique:**
+  - Set `.g.skeleton_tol` before `build_regions` when a generator puts curves on the
+    grid. `shape/body.cc` uses 8 steps, about 1 mm.
+  - Compare the curve's `eval_error()` with the tolerance, and refuse the curve with a
+    message of your own if it is too large.

@@ -78,11 +78,13 @@ Part of [the plan](../2026-12-24-barriers-and-power-lines.md), draft 2. All ops 
 
 - **Inputs:** `pairs`: a coll with `frame` and `to_frame`; `sag`; `radius`; `of_span` = 0; `material` = "" → `items`, instances.
 - **The curve** is a catenary. `sag` is the height between the middle of the straight line and the wire. If `of_span` isn't 0, it is the length of span for which `sag` holds, and other spans get a sag that grows with the square of their length. Such a sag is kept between 1 mm and the span.
-- **The frame** of an instance has its origin at `frame`, z up, and x level towards the other end. The prototype has its ends at (0, 0, 0) and (d, 0, h), both rounded to steps, and the sag is rounded to steps too. Wires with equal numbers share a prototype.
-- **The body** has one edge with the curve and the columns `wire.radius` and `mat.name`, and two vertices.
-- **Ids:** an instance's id comes from its row in `pairs`. The columns of `pairs` are carried along, except `frame`, `mirrored`, `connector`, `connector_of`, `connector_kind` and all that start with `to_`: they describe the connector, and a host would report
-  the wire as being in the wrong place. A ref to another row of `pairs`, such as `next`, becomes a ref to that row's wire.
-- **It refuses** ends less than 1 cm apart in plan, spans above 8,000 m, a sag below 1 mm or above the span, and a radius that isn't above 0.
+- **The frame** of an instance has its origin at `frame`, z up, and x level towards the other end. The prototype has its ends at (0, 0, 0) and (d, 0, h), both rounded to steps, and the sag is rounded to steps too. Wires with equal numbers share a prototype. The far end is off by at most 0.09 mm.
+- **The body** has one edge with the curve and the columns `wire.radius`, `mat.name` and `proc.draw`, and two vertices.
+- **Ids:** an instance's id comes from its row in `pairs`. An instance's draw key comes from its row's draw key.
+- **Columns:** those of `pairs` are carried along, except `frame`, `prototype`, `mirrored`, `connector`, `connector_of`, `connector_kind`, `attached_to`, `attached_connector`, `mate_connector`, `mate_offset` and all that start with `to_`. They describe the connector, and a host would report
+  the wire as being in the wrong place.
+- **Refs:** a ref to another row of `pairs` becomes a ref to that row's wire. In `next`, a ref to a row that isn't in `pairs` becomes null. In other columns it stays, because it can name a row of another table.
+- **It refuses** ends less than 1 cm apart in plan, spans above 8,000 m, a sag below 1 mm or above the span, and a radius that isn't above 0. It also refuses an `of_span` that is neither 0 nor from 1 cm to 8,000 m, a `sag` above `of_span`, a wire that would hang more than 8,192 m below its first end, and an almost vertical one whose points can't be calculated to 1 mm.
 
 ## `assembly.add` and `body.realize`
 

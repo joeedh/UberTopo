@@ -133,6 +133,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A pcurve fails at every vertex of one side
 - Adaptive predicate tests never reach stages B to D
 - A count is one too small on some turned walls
+- A steep wire on the grid fails with SkeletonDegenerate
 
 ## [Topology, attributes and editing](debugging/topology.md)
 
