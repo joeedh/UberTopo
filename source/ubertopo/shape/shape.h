@@ -211,8 +211,8 @@ void append_space(proc::string &out, const Shape &s, int space);
 proc::TypeFns shape_fns();
 
 /** Adds the types `shape` and `body`, the enums `occupancy` and `body_check`, the ops extrude, shape.faces,
- * shape.set_faces, shape.empty and body.finish, and proto.make.body, switch.shape and switch.body. The table needs
- * the ops on profiles and on prototypes first (add_profile_ops(), add_prototype_ops()). */
+ * shape.set_faces, shape.empty, face.openings and body.finish, and proto.make.body, switch.shape and switch.body. The
+ * table needs the ops on profiles and on prototypes first (add_profile_ops(), add_prototype_ops()). */
 bool add_shape_ops(proc::OpTable &table, proc::string &why);
 
 } // namespace ubertopo::shape
