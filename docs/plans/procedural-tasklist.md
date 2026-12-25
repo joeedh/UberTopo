@@ -124,7 +124,7 @@ What [barriers and power lines](2026-12-24-barriers-and-power-lines-outcome.md#f
 
 | Task | Note |
 |---|---|
-| Show generated output in the editor | Wanted before G1 can be looked at in forgedcc. UberTopo's part is a coredcc block that holds a body on the grid, and one that gives instances. coredcc has the interface for instances since `b036128` (its `docs/render-instances.md`). [What the plan has to settle](#showing-generated-output) |
+| Show generated output | [Plan](2026-12-24-generated-output.md) for a block that shows what a graph makes, asked for by forge-planner on 2026-12-24 (milestone K1). **Approved** on 2026-12-24 (PD-031 to PD-034), being built. [What had to be settled](#showing-generated-output). Instances are its stage 5. forgedcc already keeps a mesh once for all objects that use it, but doesn't read coredcc's list of instances, and has no plan for it yet |
 | Mate solver for closed loops | Loops are an error until then |
 | Skeletal animation | The skeletal system in coredcc, the deformation code in UberTopo (PD-001); design later |
 | Script language | In-house (DEC-025); G1 will show how soon it is needed |

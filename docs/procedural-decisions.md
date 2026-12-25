@@ -225,3 +225,25 @@ The questions are in [plan 6](plans/2026-12-24-barriers-and-power-lines.md), und
 
 ### PD-030: Plan 6 is approved
 - **Decided:** draft 2 is built, in its five stages. The owner knew that its changes were checked only by the author, by reading, except for the way swept faces are split.
+
+## PD-031 to PD-034: Showing generated output in a document, milestone K1 (2026-12-24)
+
+> for 3, yes that's correct.
+
+> yes those recommendations are fine
+
+The questions are in [the plan](plans/2026-12-24-generated-output.md), under "For the owner". The first answer was to question 3. The second was to questions 1 and 2, and to whether to build the plan in UberTopo and forgedcc after plan 6.
+
+### PD-031: The block that shows a graph's output is saved, with only its recipe
+- **Decided:** `ubertopo.Generated` saves which graph and which output it shows, never the output. This replaces "one Transient block" in coredcc's strategy, for which no reason was found.
+- **Price:** the ops in saved graphs have to go on working (PD-017).
+- **Not decided:** what shows the tiles of a large world.
+
+### PD-032: One mesh first, instances later in the same block
+- **Decided:** the first building is drawn as one mesh. Instances need a plan of their own in forgedcc. In the plan they come after the selection of faces. Neither depends on the other.
+
+### PD-033: A graph that fails shows nothing
+- **Decided:** the block is empty and says which node failed and why. forgedcc warns about it.
+
+### PD-034: The plan is approved
+- **Decided:** draft 2 is built after plan 6, in UberTopo and forgedcc. The owner knew that it wasn't checked whether forgedcc builds with the new coredcc, and that G1 hadn't been made from a script.

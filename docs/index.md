@@ -8,7 +8,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 |---|---|
 | [requirements.md](requirements.md) | Project requirements |
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
-| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-030), from 2026-12-20 |
+| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-034), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
 | [debugging/shell-and-git.md](debugging/shell-and-git.md) | Debugging: Shell, scripts, git and the workstation |
@@ -111,6 +111,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-3-wires.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-3-wires.md) — Wires in a body, `wire.span`, `build_regions` without faces: what wires share, how exact their ends are, times on flat and uneven ground
   - [stage-4-joining.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-4-joining.md) — The type `assembly`, `body.realize`: which parts are joined and which copied, ids, regions, how validity is checked, random tests, times
   - [stage-5-proof.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-5-proof.md) — The three proof graphs, P1 to P9, where each test is, what replaced the guessed G2, what we might regret about the ops, times
+- [2026-12-24-generated-output.md](plans/2026-12-24-generated-output.md) — A block that shows a graph's output in a document, for the strategy's milestone K1 (draft 2, **approved**, to be built after plan 6): what is saved, who runs the graph, what a renderer sees, stages, questions for the owner. With the [pressure test](plans/2026-12-24-generated-output/pressure-test.md)
 - [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines
   - [stage-2-bodies.md](plans/2026-12-24-simple-building-outcome/stage-2-bodies.md) — The types `shape` and `body`, `extrude`, `body.finish`
