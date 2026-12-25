@@ -1,6 +1,6 @@
 # A block that shows a graph's output (milestone K1)
 
-- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). Being built since 2026-12-25, on the branch `procedural/generated-output`. Plan 6 is merged.
+- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). Being built since 2026-12-25, on the branch `procedural/generated-output`. Stage 1 is built ([outcome](2026-12-24-generated-output-outcome.md)). Plan 6 is merged.
 - **Asked for by** forge-planner on 2026-12-24, for milestone K1 of the strategy: a generated building seen in a forgedcc render. The owner agreed to the request for a plan.
 - **Not in this plan:** what a material's name means, and drawing an object with several materials. forge-planner writes that plan, for forgedcc.
 - **How claims are marked:** [run] in the prototype, [read] in the source, [inferred] from it, or **not checked**. coredcc was read at `172d291`, UberTopo at `a057c48`.
@@ -122,13 +122,13 @@
 ## 7. What moves where
 
 **UberTopo**
-- `UBERTOPO_COREDCC_TAG` goes to `172d291` or later, for the material numbers. litestl stays where it is [read].
-- The table with all ops of buildings is only in test code today [read]. It becomes a function in `shape/`, without coredcc.
-- A new kit `ubertopo.procedural` registers the graph kind, the nodes and the block type. A host without generators doesn't load it.
+- `UBERTOPO_COREDCC_TAG` goes to `172d291` or later, for the material numbers. litestl stays where it is [read]. **Done** in stage 1.
+- The table with all ops was only in test code. **Done** in stage 1: it is `shape::add_all_ops()`, without coredcc.
+- A new kit `ubertopo.procedural` registers the graph kind, the nodes and the block type, and coredcc's commands on graphs. A host without generators doesn't load it. **Done** in stage 1, except for the block type, which comes with stage 2.
 - A function that turns an error of a run into the graph's block and node. The bridge has it for errors of a translation only [inferred].
 
 **forgedcc** (stages 3 and 4 here)
-- Both submodules move. It links `proc`, `shape` and `dcc/proc` and loads the kit. None of that is done today [read].
+- Both submodules move. It links `ubertopo_dcc_proc`, which brings `proc` and `shape`, and loads the kit. None of that is done today [read].
 - Its document keeps the `Generators` and calls `update` before its own evaluations [read]: each frame of a render, `drawnObjects`, the headless lists of objects, the document's summary and `pickKey`.
 - **Two collections in its root:** `graphs` and `generated`. Without them a script can only reach a graph through an object that shows it.
 - **Warnings** for objects whose block is `NotRun`, `NoGraph` or `Failed`, in renders, in `drawnObjects` and in the summary. Today such an object counts as drawn, and nothing says that it is empty [read].
@@ -180,7 +180,7 @@
 | `invalidateData` outside a command is allowed, and makes no undo step | [run] |
 | `InstanceIndex` can be used by a block without `RenderInstances`, with a scale in the matrices | [run], at most 0.006 mm off |
 | The search structures for `Lattice` work on a frozen body without an editor | [run] |
-| UberTopo builds with coredcc `172d291` | [run], five of its dcc tests pass |
+| UberTopo builds with coredcc `172d291` | [run], five of its dcc tests pass. In stage 1 all 18 programs `test_dcc_proc*` passed |
 | forgedcc builds with it | [run]: forgedcc's master has pinned `172d291` since 2026-12-24, and needed no change |
 | A script can make G1's graph, with its lists | [read], not run under Node |
 | The hash of a run's outputs is there at no extra cost | [read]. It doesn't cover the choice of output or the version of the mesh code |
