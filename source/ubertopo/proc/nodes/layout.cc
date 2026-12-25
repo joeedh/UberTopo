@@ -9,8 +9,10 @@ namespace ubertopo::proc {
 /* Inputs. */
 constexpr int kWalls = 0, kSpacing = 1, kMargin = 2, kWidth = 3, kHeight = 4, kSill = 5;
 
-/* A part of a bay that may be missing, so that rounding doesn't cost a wall its last bay: 3 bays of 0.1 in 0.3. */
-constexpr double kAlmostABay = 1e-6;
+/* What may be missing of the last bay, so that rounding doesn't cost a wall that bay: 0.5 mm, but no more than a
+ * hundredth of a bay. The corners of a shape are on a grid of 0.12 mm, so the walls of a turned building are up to
+ * 0.17 mm shorter or longer than the outline says. */
+constexpr double kShortage = 0.0005, kShortagePart = 0.01;
 
 /* Whether the number is above 0, or at least 0. If not, the call fails. */
 static bool check_size(OpCall &call, int input, bool may_be_zero)
@@ -49,6 +51,7 @@ static void layout_grid(OpCall &call)
     return;
   }
 
+  const double almost_a_bay = std::min(kShortage / spacing, kShortagePart);
   Vector<int64_t, 1> bays;
   Vector<double, 1> rooms;
   int64_t rows = 0;
@@ -56,7 +59,7 @@ static void layout_grid(OpCall &call)
     const double room = lengths->as_float(w) + margin * -2;
     double count = 0;
     if (sill + height <= heights->as_float(w)) {
-      count = std::floor(std::max(room / spacing + kAlmostABay, 0.0));
+      count = std::floor(std::max(room / spacing + almost_a_bay, 0.0));
     }
     /* more than any limit on rows, also if the division gave infinity */
     bays.append(count < 0x1p40 ? int64_t(count) : int64_t(1) << 40);
