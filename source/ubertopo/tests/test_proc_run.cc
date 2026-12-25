@@ -287,7 +287,7 @@ void test_any_number()
 void test_generator_texts()
 {
   const OpTable table = proc_generators::make_table();
-  for (const std::string name : {"g2", "g3"}) {
+  for (const std::string name : {"g3"}) {
     const std::string graph = read_file(name + ".graph.txt"), text = read_file(name + ".values.txt");
     const Loaded g = load(graph, table);
     RunValues values;

@@ -79,6 +79,9 @@ target_compile_definitions(test_shape_body PRIVATE UT_PROC_DATA_DIR="${CMAKE_CUR
 # the proof graphs of plan 2026-12-24-simple-building, without coredcc
 ut_test(test_proc_building_proof.cc ubertopo_csg ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_building_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# the proof graphs of plan 2026-12-24-barriers-and-power-lines, without coredcc
+ut_test(test_proc_barriers_proof.cc ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_proc_barriers_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # texts that every later version has to read (PD-017)
 ut_test(test_proc_kept_texts.cc ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_kept_texts PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

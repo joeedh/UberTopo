@@ -1,11 +1,10 @@
 #pragma once
 
-/* Generators G2 and G3 (docs/design/procedural-generators/nodes.md, section 4) made node by node, as an author
- * would, with the ops of tests/support/proc/generator_table.h. Also what coredcc needs for them: a
- * block type with height samples. */
+/* Generator G3 (docs/design/procedural-generators/nodes.md, section 4) made node by node, as an author would, with the
+ * ops of tests/support/proc/generator_table.h. Also what coredcc needs for it: a block type with height samples. */
 
-#include "proc_author.h"
 #include "proc_spike_dcc.h"
+#include "proc_steps.h"
 
 #include "../support/proc/generator_table.h"
 
@@ -119,9 +118,6 @@ inline dcc::ProcSnapshotKind height_kind(const char *type)
 inline dcc::ProcSnapshots snapshots()
 {
   dcc::ProcSnapshots kinds;
-  dcc::ProcSnapshotKind path = *path_snapshots().find("curve");
-  path.type = "path";
-  kinds.add(path);
   kinds.add(height_kind("samples"));
   return kinds;
 }
@@ -149,67 +145,8 @@ inline cd::Status register_height_grid(cd::Runtime &rt)
 
 inline cd::Status register_generators(cd::Runtime &rt)
 {
-  CDCC_TRY(dcc::register_complex_type<double>(rt));
+  CDCC_TRY(dcc::register_complex_type<double>(rt)); /* also the client of the block type */
   return register_height_grid(rt);
-}
-
-/* ---- what both generators use ---- */
-
-/* An entry of a list, by field. An enum's literal is the name of its item. */
-using Entry = std::vector<NamedArg>;
-
-/* A list as an author gives it to a node: the entries up to the last one with a link are nodes in a
- * chain, and the others are the parameter. */
-struct EntryList {
-  std::vector<NamedArg> before; /* the input for the chain, or nothing */
-  NamedValue rest;
-};
-/* @p first is the id of the first entry's node. The fields of enums must be parameters of `NAME.add`:
- * none of these lists has one in an entry with a link. */
-inline EntryList entry_list(RecipeDef &d, int64_t first, const std::string &type, const char *param,
-                            const std::vector<Entry> &entries, const char *input = "before")
-{
-  auto linked = [](const NamedArg &field) { return field.arg.kind != Arg::Kind::Literal; };
-  size_t nodes = entries.size();
-  while (nodes > 0 && std::none_of(entries[nodes - 1].begin(), entries[nodes - 1].end(), linked)) {
-    nodes--;
-  }
-  EntryList out;
-  for (size_t i = 0; i < nodes; i++) {
-    std::vector<NamedArg> in = entries[i];
-    if (i > 0) {
-      in.push_back({"before", at(first + int64_t(i) - 1, "items")});
-    }
-    d.node(first + int64_t(i), (type + ".add").c_str(), in);
-    out.before = {{input, at(first + int64_t(i), "items")}};
-  }
-  litestl::util::Vector<cd::PropValue> rest;
-  for (size_t i = nodes; i < entries.size(); i++) {
-    litestl::util::Vector<cd::PropValue::Field> fields;
-    for (const NamedArg &f : entries[i]) {
-      fields.append(cd::PropValue::Field{f.name.c_str(), f.arg.value});
-    }
-    rest.append(cd::PropValue::ofStruct(std::move(fields)));
-  }
-  out.rest = {param, cd::PropValue::ofList(std::move(rest))};
-  return out;
-}
-
-inline std::vector<NamedArg> joined(std::vector<NamedArg> inputs, const std::vector<NamedArg> &more)
-{
-  inputs.insert(inputs.end(), more.begin(), more.end());
-  return inputs;
-}
-
-/* profile.make with its corners, whose keys count from 1. */
-inline void make_profile(RecipeDef &d, int64_t node, int64_t first, const std::vector<Arg> &points, bool closed)
-{
-  std::vector<Entry> entries;
-  for (const Arg &point : points) {
-    entries.push_back({{"at", point}, {"key", lit(int(entries.size()) + 1)}});
-  }
-  const EntryList corners = entry_list(d, first, "corner", "corners", entries);
-  d.node(node, "profile.make", joined({{"closed", lit(closed)}}, corners.before), {corners.rest});
 }
 
 struct Rule {
@@ -222,216 +159,6 @@ inline void finish_body(RecipeDef &d, int64_t node, const Arg &body, const std::
     entries.push_back({{"tag", lit(r.tag)}, {"state", lit(r.state)}});
   }
   d.node(node, "body.finish", {{"body", body}}, {entry_list(d, 0, "rule", "rules", entries).rest});
-}
-
-/* ---- G2, barriers and power lines ---- */
-
-/* An entry of proto.make's list of connectors. */
-inline Entry connector(const char *name, const char *kind, const Arg &at, const Arg &x, const Arg &z)
-{
-  return {{"name", lit(name)}, {"kind", lit(kind)}, {"at", at}, {"x", x}, {"z", z}};
-}
-/* proto.make.body with its connectors. Those that have a link become nodes from @p first on. */
-inline void make_part(RecipeDef &d, int64_t node, int64_t first, const Arg &body, const std::vector<Entry> &connectors)
-{
-  const EntryList list = entry_list(d, first, "connector", "connectors", connectors);
-  d.node(node, "proto.make.body", joined({{"content", body}}, list.before), {list.rest});
-}
-
-inline Recipe g2_recipe()
-{
-  Recipe r("power_line");
-
-  /* Two levels, 0 and height, for extrude. */
-  RecipeDef &levels = r.def("two_levels");
-  levels.in(1, "height", "float");
-  levels.out(2, "levels", "coll");
-  levels.node(10, "series", {{"first", lit(0)}, {"count", lit(2)}});
-  levels.node(11, "attr.get", {{"items", at(10, "items")}}, {{"name", cd::PropValue::ofString("number")}});
-  levels.node(12, "column.math", {{"a", at(11, "values")}, {"number", from_in(1)}}, {{"op", cd::PropValue::ofString("mul")}});
-  levels.node(13, "attr.set", {{"items", at(10, "items")}, {"values", at(12, "values")}},
-              {{"name", cd::PropValue::ofString("level")}});
-  levels.result(2, at(13, "items"));
-
-  /* The instances with one material in the column `material`: a pick from a list with one choice. */
-  RecipeDef &with = r.def("with_material");
-  with.in(1, "items", "coll");
-  with.in(2, "material", "string");
-  with.out(3, "items", "coll");
-  with.node(10, "choice.add", {{"item", from_in(2)}, {"weight", lit(1.0)}});
-  with.node(11, "random.pick", {{"items", from_in(1)}, {"seed", lit(0)}, {"before", at(10, "items")}},
-            {{"name", cd::PropValue::ofString("material")}});
-  with.node(12, "attr.set", {{"items", from_in(1)}, {"values", at(11, "values")}},
-            {{"name", cd::PropValue::ofString("material")}});
-  with.result(3, at(12, "items"));
-
-  const Arg along = lit(1.0, 0.0, 0.0), left = lit(0.0, 1.0, 0.0), up = lit(0.0, 0.0, 1.0), down = lit(0.0, 0.0, -1.0);
-  RecipeDef &pole = r.def("pole");
-  pole.in(1, "height", "float", lit(9.0));
-  pole.in(2, "radius", "float", lit(0.15));
-  pole.in(3, "segments", "int", lit(12));
-  pole.out(4, "prototype", "proto");
-  pole.node(10, "math.mul", {{"a", from_in(2)}, {"b", lit(0.6)}});
-  pole.node(11, "vec.make2", {{"x", from_in(2)}, {"y", lit(0.0)}});
-  pole.node(12, "vec.make2", {{"x", at(10, "value")}, {"y", from_in(1)}});
-  pole.node(13, "vec.make2", {{"x", lit(0.0)}, {"y", from_in(1)}});
-  make_profile(pole, 30, 20, {lit(0.0, 0.0), at(11, "value"), at(12, "value"), at(13, "value")}, false);
-  pole.node(31, "revolve", {{"profile", at(30, "profile")}, {"segments", from_in(3)}});
-  pole.node(32, "math.sub", {{"a", from_in(1)}, {"b", lit(0.3)}});
-  pole.node(33, "vec.make3", {{"x", lit(0.0)}, {"y", lit(0.0)}, {"z", at(32, "value")}});
-  make_part(pole, 35, 34, at(31, "body"), {connector("arm", "", at(33, "value"), along, up)});
-  pole.result(4, at(35, "prototype"));
-
-  /* It is wide along x, and its connectors look along y. So it lies across the line. */
-  RecipeDef &arm = r.def("cross_arm");
-  arm.in(1, "width", "float", lit(2.4));
-  arm.out(2, "prototype", "proto");
-  arm.node(10, "math.mul", {{"a", from_in(1)}, {"b", lit(0.5)}});
-  arm.node(11, "vec.make2", {{"x", at(10, "value")}, {"y", lit(-0.04)}});
-  arm.node(12, "vec.make2", {{"x", at(10, "value")}, {"y", lit(0.04)}});
-  make_profile(arm, 30, 20, {lit(0.0, -0.06), at(11, "value"), at(12, "value"), lit(0.0, 0.06)}, true);
-  arm.group(31, "two_levels", {{key(1), lit(0.12)}});
-  arm.node(32, "extrude", {{"profile", at(30, "profile")}, {"levels", at(31, 2)}, {"cap_bottom", lit(true)}, {"cap_top", lit(true)}});
-  arm.node(33, "body.mirror", {{"body", at(32, "body")}}, {{"plane", cd::PropValue::ofString("yz")}});
-  make_part(arm, 34, 0, at(33, "body"),
-            {connector("pole", "", lit(0.0, 0.0, 0.0), left, down),
-             connector("earth", "", lit(0.0, 0.0, 0.0), left, down),
-             connector("left", "insulator", lit(-1.1, 0.0, 0.12), left, up),
-             connector("middle", "insulator", lit(0.0, 0.0, 0.12), left, up),
-             connector("right", "insulator", lit(1.1, 0.0, 0.12), left, up)});
-  arm.result(2, at(34, "prototype"));
-
-  RecipeDef &insulator = r.def("insulator");
-  insulator.out(1, "prototype", "proto");
-  make_profile(insulator, 30, 20,
-               {lit(0.0, 0.0), lit(0.03, 0.0), lit(0.03, 0.05), lit(0.07, 0.06), lit(0.03, 0.09), lit(0.06, 0.1),
-                lit(0.02, 0.14), lit(0.0, 0.14)},
-               false);
-  insulator.node(31, "revolve", {{"profile", at(30, "profile")}, {"segments", lit(16)}});
-  make_part(insulator, 32, 0, at(31, "body"),
-            {connector("foot", "", lit(0.0, 0.0, 0.0), along, down),
-             connector("wire", "", lit(0.0, 0.0, 0.12), along, up)});
-  insulator.result(1, at(32, "prototype"));
-
-  /* Wires between the connectors of one name, from each station to the next. The stations carry their
-   * successor in the column `next`, and the flag `is_last`: the wires are for the rest. */
-  RecipeDef &wires = r.def("conductors");
-  wires.in(1, "items", "coll");
-  wires.in(2, "connector", "string");
-  wires.in(3, "sag", "float", lit(1.2));
-  wires.in(4, "radius", "float", lit(0.01));
-  wires.out(5, "body", "body");
-  wires.node(10, "place.connectors", {{"items", from_in(1)}, {"name", from_in(2)}});
-  wires.node(11, "attr.get", {{"items", at(10, "items")}}, {{"name", cd::PropValue::ofString("is_last")}});
-  wires.node(13, "filter", {{"items", at(10, "items")}, {"flags", at(11, "values")}});
-  wires.node(14, "attr.join", {{"items", at(13, "rest")}, {"from", at(10, "items")}},
-             {{"by", cd::PropValue::ofString("next")}, {"prefix", cd::PropValue::ofString("to_")}});
-  wires.node(15, "wire.span", {{"pairs", at(14, "items")}, {"sag", from_in(3)}, {"radius", from_in(4)}});
-  wires.result(5, at(15, "body"));
-
-  /* The stations come from outside, because the column `ground` has to be made from them: a column belongs to its
-   * rows by their ids. */
-  RecipeDef &line = r.def("pole_line");
-  line.in(1, "stations", "coll");
-  line.in(2, "height", "float", lit(9.0));
-  line.in(3, "ground", "column"); /* heights of the ground at the stations, if there is a terrain */
-  line.in(4, "material", "string", lit("wood"));
-  line.out(5, "body", "body");
-  line.group(10, "pole", {{key(1), from_in(2)}});
-  line.group(11, "cross_arm");
-  line.group(12, "insulator");
-  line.node(13, "place.offset", {{"items", from_in(1)}, {"heights", from_in(3)}});
-  line.node(14, "place.at", {{"frames", at(13, "items")}, {"prototype", at(10, 4)}});
-  line.group(15, "with_material", {{key(1), at(14, "items")}, {key(2), from_in(4)}});
-  line.node(16, "place.connectors", {{"items", at(15, 3)}, {"name", lit("arm")}});
-  line.node(17, "place.at", {{"frames", at(16, "items")}, {"prototype", at(11, 2)}});
-  line.node(18, "place.mate", {{"items", at(17, "items")}, {"parents", at(15, 3)}, {"connector", lit("pole")}},
-            {{"type", cd::PropValue::ofString("fastened")}});
-  line.group(19, "with_material", {{key(1), at(18, "items")}, {key(2), lit("wood")}});
-  /* an insulator on each connector of that kind */
-  line.node(20, "place.connectors", {{"items", at(19, 3)}});
-  line.node(21, "attr.get", {{"items", at(20, "items")}}, {{"name", cd::PropValue::ofString("connector_kind")}});
-  line.node(22, "column.is", {{"a", at(21, "values")}, {"text", lit("insulator")}});
-  line.node(23, "filter", {{"items", at(20, "items")}, {"flags", at(22, "flags")}});
-  line.node(24, "place.at", {{"frames", at(23, "match")}, {"prototype", at(12, 1)}});
-  line.node(25, "place.mate",
-            {{"items", at(24, "items")}, {"parents", at(19, 3)}, {"connector", lit("foot")}, {"offset", lit(0.02)}},
-            {{"type", cd::PropValue::ofString("fastened")}});
-  line.group(29, "with_material", {{key(1), at(25, "items")}, {key(2), lit("porcelain")}});
-  line.group(40, "conductors", {{key(1), at(29, 3)}, {key(2), lit("wire")}});
-  line.group(41, "conductors", {{key(1), at(19, 3)}, {key(2), lit("earth")}, {key(3), lit(0.8)}, {key(4), lit(0.006)}});
-  line.node(26, "body.realize", {{"items", at(15, 3)}});
-  line.node(27, "body.realize", {{"items", at(19, 3)}});
-  line.node(28, "body.realize", {{"items", at(29, 3)}});
-  line.node(30, "body.merge", {{"a", at(26, "body")}, {"b", at(27, "body")}});
-  line.node(31, "body.merge", {{"a", at(30, "body")}, {"b", at(28, "body")}});
-  line.node(32, "body.merge", {{"a", at(31, "body")}, {"b", at(40, 5)}});
-  line.node(33, "body.merge", {{"a", at(32, "body")}, {"b", at(41, 5)}});
-  line.result(5, at(33, "body"));
-
-  RecipeDef &fence = r.def("sheet_fence");
-  fence.in(1, "curve", "curve");
-  fence.in(2, "height", "float", lit(2.0));
-  fence.in(3, "porosity", "float", lit(0.6));
-  fence.out(4, "body", "body");
-  fence.node(10, "profile.from_curve", {{"curve", from_in(1)}});
-  fence.group(11, "two_levels", {{key(1), from_in(2)}});
-  fence.node(12, "extrude", {{"profile", at(10, "profile")}, {"levels", at(11, 2)}, {"cap_bottom", lit(false)}, {"cap_top", lit(false)}});
-  fence.node(13, "body.tag", {{"body", at(12, "body")}, {"name", lit("porosity")}, {"value", from_in(3)}});
-  fence.result(4, at(13, "body"));
-
-  RecipeDef &wall = r.def("noise_wall");
-  wall.in(1, "curve", "curve");
-  wall.in(2, "height", "float", lit(3.0));
-  wall.in(3, "thickness", "float", lit(0.2));
-  wall.out(4, "body", "body");
-  wall.node(10, "math.mul", {{"a", from_in(3)}, {"b", lit(0.5)}});
-  wall.node(11, "math.mul", {{"a", from_in(3)}, {"b", lit(-0.5)}});
-  wall.node(12, "math.add", {{"a", from_in(2)}, {"b", lit(0.1)}});
-  wall.node(13, "vec.make2", {{"x", at(11, "value")}, {"y", lit(0.0)}});
-  wall.node(14, "vec.make2", {{"x", at(10, "value")}, {"y", lit(0.0)}});
-  wall.node(15, "vec.make2", {{"x", at(10, "value")}, {"y", from_in(2)}});
-  wall.node(16, "vec.make2", {{"x", lit(0.0)}, {"y", at(12, "value")}});
-  wall.node(17, "vec.make2", {{"x", at(11, "value")}, {"y", from_in(2)}});
-  make_profile(wall, 30, 20, {at(13, "value"), at(14, "value"), at(15, "value"), at(16, "value"), at(17, "value")}, true);
-  wall.node(31, "sweep", {{"profile", at(30, "profile")}, {"curve", from_in(1)}}, {{"corner", cd::PropValue::ofString("mitre")}});
-  wall.result(4, at(31, "body"));
-
-  RecipeDef &root = r.def("power_line");
-  root.in(1, "spacing", "float", lit(40.0));
-  root.in(2, "height", "float", lit(9.0));
-  root.in(3, "with_wall", "bool", lit(true));
-  root.in(4, "material", "string", lit("wood \"treated\""));
-  root.out(5, "body", "body");
-  root.node(10, "doc.path");
-  root.node(11, "curve.polyline", {{"points", at(10, "points")}, {"closed", lit(false)}});
-  root.node(12, "curve.stations",
-            {{"curve", at(11, "curve")}, {"spacing", from_in(1)}, {"anchor", lit(0.0)}, {"corners", lit(true)}});
-  root.group(20, "pole_line", {{key(1), at(12, "frames")}, {key(2), from_in(2)}, {key(4), from_in(4)}});
-  root.group(21, "sheet_fence", {{key(1), at(11, "curve")}});
-  root.group(22, "noise_wall", {{key(1), at(11, "curve")}, {key(2), lit(3.5)}});
-  root.node(24, "body.empty");
-  root.node(23, "switch.body", {{"choice", from_in(3)}, {"no", at(24, "body")}, {"yes", at(22, 4)}});
-  root.node(30, "body.merge", {{"a", at(20, 5)}, {"b", at(21, 4)}});
-  root.node(31, "body.merge", {{"a", at(30, "body")}, {"b", at(23, "value")}});
-  finish_body(root, 50, at(31, "body"), {{"pole", "solid"}, {"arm", "solid"}, {"wall", "solid"}, {"outside", "empty"}});
-  root.result(5, at(50, "body"));
-  return r;
-}
-/* G2 on ground that isn't flat. No op reads a height from a terrain yet, so each station's number gives it. */
-inline Recipe g2_recipe_on_ground()
-{
-  Recipe r = g2_recipe();
-  RecipeDef &root = r.def("power_line");
-  root.node(13, "attr.get", {{"items", at(12, "frames")}}, {{"name", cd::PropValue::ofString("number")}});
-  root.node(14, "column.math", {{"a", at(13, "values")}, {"number", lit(0.75)}},
-            {{"op", cd::PropValue::ofString("mul")}});
-  for (RecipeDef::Node &n : root.nodes) {
-    if (n.id == 20) {
-      n.inputs.push_back({key(3), at(14, "values")});
-    }
-  }
-  return r;
 }
 
 /* ---- G3, terrain with a road ---- */
@@ -542,18 +269,11 @@ inline gen::HeightGrid &heights_of(Doc &d, cd::BlockHandle h)
   return *gen::height_block(*d.lib.get(h)).grid;
 }
 
-/* Both generators' ops, a path and a height grid. */
+/* The generator's ops and a height grid. */
 struct GeneratorDoc : Doc {
   GeneratorDoc() : Doc(gen::make_table(), gen::snapshots(), register_generators) {}
 
-  /* What the graph's parameters point to. */
-  void give_path(const Graph &g, int64_t node)
-  {
-    cd::Result<cd::BlockHandle> h = dcc::create_complex_block<double>(
-        lib, "path", make_path({{0, 0, 0}, {120, 10, 0}, {200, 80, 2}, {320, 90, 3}}, {{1, 2}, {2, 3}, {3, 4}}));
-    UT_CHECK(ok(h.status()) &&
-             ok(g.def->setParam(cd::NodeId{node}, "block", pointer(lib.get(*h)->id(), dcc::complex_type_name<double>()))));
-  }
+  /* What the graph's parameter points to. */
   cd::BlockHandle give_samples(const Graph &g, int64_t node, int rows = 5, int columns = 9)
   {
     const cd::BlockHandle h = add_heights(*this, rows, columns);

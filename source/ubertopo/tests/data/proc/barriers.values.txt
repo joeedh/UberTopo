@@ -1,0 +1,163 @@
+ubertopo-run 1
+graph a37ab90f9ed08c0196aa19f9a6252956
+list d1/101.corners section_corner 0 key x y class
+value d1/101.closed false
+value d1/103.check quick
+value d1/103.inside empty
+value d1/106.text "fence"
+value d1/107.no_number 0
+list d1/109.columns column_name 1 name
+  row "porosity"
+list d1/110.connectors connector 0 name kind at x z
+value d1/111.at 0 0 0
+value d1/111.x 1 0 0
+value d1/111.z 0 0 1
+value d1/112.mirrored false
+value d1/112.key 0
+value d1/113.b 0.1
+list d1/114.corners section_corner 0 key x y class
+value d1/114.closed false
+value d1/115.segments 8
+value d1/116.check quick
+value d1/116.inside solid
+list d1/117.connectors connector 0 name kind at x z
+value d1/118.spread even
+value d1/118.anchor 0
+value d1/119.mirror true
+value d1/201.key "low"
+value d1/201.x 0
+value d1/201.y 0.05
+value d1/201.class "fence"
+value d1/202.key "high"
+value d1/202.x 0
+value d1/202.class ""
+value d1/211.key "foot"
+value d1/211.x 0
+value d1/211.y 0
+value d1/211.class "foot"
+value d1/212.key "edge"
+value d1/212.y 0
+value d1/212.class "post"
+value d1/213.key "top"
+value d1/213.class "top"
+value d1/214.key "end"
+value d1/214.x 0
+value d1/214.class ""
+value d2/101.b 0.5
+value d2/102.b -1
+value d2/103.b 0.5
+value d2/104.b -1
+value d2/105.b 0.1
+value d2/106.b 0.2
+list d2/107.corners section_corner 0 key x y class
+value d2/107.closed true
+list d2/108.corners section_corner 0 key x y class
+value d2/108.closed true
+value d2/110.material ""
+value d2/113.text "coping"
+value d2/117.check quick
+value d2/117.inside solid
+list d2/118.connectors connector 0 name kind at x z
+value d2/119.at 0 0 0
+value d2/119.x 1 0 0
+value d2/119.z 0 0 1
+value d2/120.mirrored false
+value d2/120.key 0
+value d2/121.b 0.02
+list d2/122.corners corner 0 key x y ring
+value d2/123.first 0
+value d2/123.count 1
+value d2/125.number 0.3
+value d2/127.base 1.5
+value d2/127.parapet 0
+value d2/129.text "sign"
+value d2/132.check quick
+value d2/132.inside solid
+list d2/133.connectors connector 0 name kind at x z
+value d2/134.spread exact
+value d2/134.anchor 3
+value d2/135.mirror true
+value d2/136.text "sign"
+value d2/201.key "left"
+value d2/201.y 0
+value d2/201.class "wall"
+value d2/202.key "top"
+value d2/202.class "coping"
+value d2/203.key "right"
+value d2/203.class "wall"
+value d2/204.key "foot"
+value d2/204.y 0
+value d2/204.class "foot"
+value d2/211.key "left"
+value d2/211.y 0
+value d2/211.class "wall"
+value d2/212.key "under_left"
+value d2/212.class "coping"
+value d2/213.key "edge_left"
+value d2/213.class "coping"
+value d2/214.key "slope_left"
+value d2/214.class "coping"
+value d2/215.key "slope_right"
+value d2/215.x 0
+value d2/215.class "coping"
+value d2/216.key "edge_right"
+value d2/216.class "coping"
+value d2/217.key "under_right"
+value d2/217.class "coping"
+value d2/218.key "right"
+value d2/218.class "wall"
+value d2/219.key "foot"
+value d2/219.y 0
+value d2/219.class "foot"
+value d2/221.key "a"
+value d2/221.x -0.2
+value d2/221.ring 0
+value d2/222.key "b"
+value d2/222.x 0.2
+value d2/222.ring 0
+value d2/223.key "c"
+value d2/223.x 0.2
+value d2/223.ring 0
+value d2/224.key "d"
+value d2/224.x -0.2
+value d2/224.ring 0
+list d3/51.points waypoint 5 key x y z
+  row "a" 0 0 0
+  row "b" 24 0 0.6
+  row "c" 30 14 1.5
+  row "d" 12 22 1.8
+  row "e" -4 12 0.6
+value d3/51.closed true
+list d3/54.points waypoint 3 key x y z
+  row "p" 24 8 1
+  row "q" 40 5 1.5
+  row "r" 56 14 2.6
+value d3/54.closed false
+list d3/55.points waypoint 2 key x y z
+  row "p" 24 8 1
+  row "r" 56 14 2.6
+value d3/55.closed false
+value d3/56.choice false
+value d3/101.2 2
+value d3/101.3 2.5
+value d3/101.4 0.04
+value d3/101.5 0.6
+value d3/101.6 "mesh"
+value d3/101.7 "steel"
+value d3/102.2 3
+value d3/102.3 0.2
+value d3/102.4 true
+value d3/102.5 0.4
+value d3/102.6 "concrete"
+value d3/102.7 "stone"
+value d3/102.8 8
+value d3/111.name "posts"
+value d3/112.name "wall"
+value d3/113.name "fence"
+list d3/115.connectors connector 0 name kind at x z
+value d3/116.at 0 0 0
+value d3/116.x 1 0 0
+value d3/116.z 0 0 1
+value d3/117.mirrored false
+value d3/117.key 0
+end

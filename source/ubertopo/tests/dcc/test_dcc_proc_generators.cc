@@ -1,12 +1,12 @@
-/* Generators G2 (barriers and power lines) and G3 (terrain with a road) as graphs in a document
- * (docs/plans/2026-12-23-bridge-spike.md, section 2). Their ops have no functions yet. The graphs are
- * translated, checked, written and read back, and have to give the texts in tests/data/proc in every order
- * in which they can be made.
+/* Generator G3 (terrain with a road) as a graph in a document (docs/plans/2026-12-23-bridge-spike.md, section 2). Its
+ * ops have no functions yet. The graph is translated, checked, written and read back, and has to give the texts in
+ * tests/data/proc in every order in which it can be made. test_dcc_proc_barriers does the same with the graphs of
+ * generator G2 (barriers and power lines), whose ops are the real ones.
  *
  *   test_dcc_proc_generators               the test
- *   test_dcc_proc_generators --write DIR   writes the four texts to DIR, and the values of G3 with a terrain
+ *   test_dcc_proc_generators --write DIR   writes the two texts to DIR, and the values of G3 with a terrain
  *                                          of 1,000 x 1,000 samples (test_dcc_proc_grids, test_proc_run)
- *   test_dcc_proc_generators --count       what the graphs are made of
+ *   test_dcc_proc_generators --count       what the graph is made of
  *   test_dcc_proc_generators --times       measures; nothing is compared with a limit */
 
 #include "proc_generators.h"
@@ -31,7 +31,6 @@ struct Generator {
   int64_t finish, bodies[2];
 };
 const Generator kGenerators[] = {
-    {"g2", g2_recipe, [](GeneratorDoc &d, const Graph &g) { d.give_path(g, 10); }, "power_line/10 (instance 10): op doc.path has no function", 50, {30, 31}},
     {"g3", g3_recipe, [](GeneratorDoc &d, const Graph &g) { d.give_samples(g, 10); }, "road/10 (instance 10): op terrain.grid has no function", 60, {11, 41}},
 };
 

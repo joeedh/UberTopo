@@ -1,10 +1,9 @@
 #pragma once
 
-/* The ops that generators G2 (barriers and power lines) and G3 (terrain with a road) need, after
- * docs/design/procedural-generators/nodes.md, sections 3 and 4. Each has a signature and no function, so a graph
- * can be translated, checked and written, but not run. Plans 5 to 7 write the real ones. Those that proc/ has
- * already are real: math.*, switch.body, NAME.add, vec.*, and the ops on collections, columns, frames, prototypes and
- * placements. The bodies are those of the tests, and so is body.realize (placement_ops.h).
+/* The ops that generator G3 (terrain with a road) needs, after docs/design/procedural-generators/nodes.md, sections 3
+ * and 4. Each has a signature and no function, so a graph can be translated, checked and written, but not run. Plan 7
+ * writes the real ones. Two have the names of real ops, but other inputs: curve.stations has to take a road's curve,
+ * and body.finish has to know which regions are solid. The ops of proc/ are the real ones.
  *
  * One line is an op: its name, inputs, outputs and parameters, as "name:type". A ? after an input says
  * that it may be none, a ! after a parameter that it is structural. An op that takes a list has it as a
@@ -16,7 +15,6 @@
 #include "ubertopo/proc/op_table.h"
 
 #include "../../ut_test.h"
-#include "placement_ops.h"
 
 #include <string>
 #include <string_view>
@@ -29,15 +27,13 @@ struct OpLine {
 
 /* Values that only nodes make. `lanes` is a list that a graph builds node by node, as each lane has a list of
  * widths (PD-014). */
-inline constexpr const char *kOpaque[] = {"profile", "curve", "body", "terrain", "section", "corridor", "lanes"};
+inline constexpr const char *kOpaque[] = {"curve", "body", "terrain", "section", "corridor", "lanes"};
 
 struct EnumLine {
   const char *name;
   std::initializer_list<const char *> items;
 };
 inline const EnumLine kEnums[] = {
-    {"corner_style", {"mitre", "round"}},
-    {"plane", {"xy", "yz", "zx"}},
     {"occupancy", {"solid", "empty"}},
     {"segment_kind", {"line", "clothoid", "arc"}},
 };
@@ -47,7 +43,6 @@ struct ListLine {
   const char *name, *fields, *key;
 };
 inline const ListLine kLists[] = {
-    {"corner", "at:vec2 key:int", "key"},
     {"rule", "tag:string state:occupancy", "tag"},
     {"segment", "kind:segment_kind extent:float start_radius:float end_radius:float key:int", "key"},
     {"grade", "station:float height:float curve:float", ""},
@@ -55,23 +50,8 @@ inline const ListLine kLists[] = {
 };
 
 inline const OpLine kOps[] = {
-    /* stage 1 */
-    {"body.empty", "", "body:body", ""},
-    {"profile.make", "before:corner? closed:bool", "profile:profile", "corners:corner"},
-    {"profile.from_curve", "curve:curve", "profile:profile", ""},
-    {"extrude", "profile:profile levels:coll cap_bottom:bool cap_top:bool", "body:body", ""},
-    {"body.tag", "body:body name:string value:float", "body:body", ""},
-    {"body.merge", "a:body b:body", "body:body", ""},
     {"body.finish", "body:body before:rule?", "body:body", "rules:rule"},
-    /* stage 2 */
-    {"doc.path", "", "points:coll", "block:path"},
-    {"curve.polyline", "points:coll closed:bool", "curve:curve", ""},
     {"curve.stations", "curve:curve spacing:float anchor:float corners:bool marks:coll?", "frames:coll", ""},
-    {"sweep", "profile:profile curve:curve", "body:body", "corner:corner_style!"},
-    {"revolve", "profile:profile segments:int", "body:body", ""},
-    {"body.mirror", "body:body", "body:body", "plane:plane!"},
-    {"wire.span", "pairs:coll sag:float radius:float", "body:body", ""},
-    /* stage 3 */
     {"terrain.grid", "origin:vec3 spacing:float", "terrain:terrain", "samples:samples"},
     {"terrain.body", "terrain:terrain block:int", "body:body", ""},
     {"curve.alignment", "segments_before:segment? grades_before:grade? start:vec2 heading:float", "curve:curve",
@@ -126,19 +106,11 @@ inline proc::OpTable make_table()
     proc::TypeDef def;
     def.name = name;
     def.kind = kind;
-    if (kind == proc::TypeKind::Snapshot) {
-      def.row = "point";
-      def.columns = 3;
-    }
-    if (std::string_view(name) == "body") {
-      def.fns = proc_spike::body_fns(); /* proto.make.body needs them */
-    }
     check(t.add_type(def, why));
   };
   for (const char *name : kOpaque) {
     add_type(name, proc::TypeKind::Opaque);
   }
-  add_type("path", proc::TypeKind::Snapshot);
   add_type("samples", proc::TypeKind::Grid);
   for (const EnumLine &e : kEnums) {
     proc::TypeDef def;
@@ -161,8 +133,6 @@ inline proc::OpTable make_table()
     }
     check(t.add_list(def, why));
   }
-  check(t.add_switch(t.find_type("body"), why));
-  check(proc_spike::add_body_placements(t, t.find_type("body"), why) ? 0 : -1);
   for (const OpLine &line : kOps) {
     proc::OpDef op;
     op.name = line.name;

@@ -50,7 +50,7 @@ struct RevolveBench : PartBench {
 };
 
 const SectionPoints kCylinder = {{"a", 0, 0, "bottom"}, {"b", 0.5, 0, "side"}, {"c", 0.5, 2, "top"}, {"d", 0, 2, ""}};
-/* The pole and the insulator of tests/dcc/proc_generators.h. */
+/* A pole, and an insulator with two rims. */
 const SectionPoints kPole = {{"a", 0, 0, "bottom"}, {"b", 0.15, 0, "pole"}, {"c", 0.09, 9, "top"}, {"d", 0, 9, ""}};
 const SectionPoints kInsulator = {{"a", 0, 0, "bottom"},          {"b", 0.03, 0, "insulator"},
                                   {"c", 0.03, 0.05, "insulator"}, {"d", 0.07, 0.06, "insulator"},

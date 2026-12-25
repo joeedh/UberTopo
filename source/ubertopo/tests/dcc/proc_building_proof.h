@@ -3,72 +3,13 @@
 /* The two proof graphs of docs/plans/2026-12-24-simple-building/proof.md made in a document, node by node and without
  * reading any file. docs/design/procedural-buildings.md explains the order of the nodes. */
 
-#include "proc_generators.h"
+#include "proc_steps.h"
 
 #include "../support/proc_building_proof.h"
 
 namespace {
 
 namespace test = ubertopo::test;
-
-/* Adds nodes to a definition, with ids from 101 up. */
-struct Steps {
-  RecipeDef &d;
-  int64_t last = 100;
-
-  Arg add(const char *op, const char *output, std::vector<NamedArg> inputs, std::vector<NamedValue> params = {})
-  {
-    d.node(++last, op, std::move(inputs), std::move(params));
-    return at(last, output);
-  }
-  Arg get(const Arg &items, const char *name)
-  {
-    return add("attr.get", "values", {{"items", items}}, {text("name", name)});
-  }
-  Arg set(const Arg &items, const char *name, const Arg &values)
-  {
-    return add("attr.set", "items", {{"items", items}, {"values", values}}, {text("name", name)});
-  }
-  Arg is(const Arg &column, const Arg &value)
-  {
-    return add("column.is", "flags", {{"a", column}, {"text", value}});
-  }
-  Arg equal(const Arg &column, const Arg &number)
-  {
-    return add("column.compare", "flags", {{"a", column}, {"number", number}}, {text("op", "equal")});
-  }
-  Arg logic(const char *kind, const Arg &a, const Arg &b)
-  {
-    return add("logic", "flags", {{"a", a}, {"b", b}}, {text("kind", kind)});
-  }
-  /* The rows whose class is one of these. */
-  Arg any(const Arg &classes, const std::vector<const char *> &names)
-  {
-    Arg out = is(classes, lit(names[0]));
-    for (size_t i = 1; i < names.size(); i++) {
-      out = logic("or", out, is(classes, lit(names[i])));
-    }
-    return out;
-  }
-  /* @p no and @p yes are the names of two inputs of select, and what they get. */
-  Arg choose(const Arg &choice, const NamedArg &no, const NamedArg &yes)
-  {
-    return add("select", "values", {{"choice", choice}, no, yes});
-  }
-  /* Whether the number of the level of detail is above @p level. */
-  Arg above(const Arg &detail, int level)
-  {
-    return add("math.compare", "flag", {{"a", detail}, {"b", lit(level)}}, {text("op", "greater")});
-  }
-  Arg detail(const Arg &flag, const Arg &no, const Arg &yes)
-  {
-    return add("switch.shape", "value", {{"choice", flag}, {"no", no}, {"yes", yes}});
-  }
-  static NamedValue text(const char *name, const char *v)
-  {
-    return {name, cd::PropValue::ofString(v)};
-  }
-};
 
 /* A row for each storey, with its number and height. @p ground is the height of storey 0. */
 Arg add_storeys(Steps &s, const Arg &count, const Arg &ground, const Arg &height)
@@ -109,21 +50,11 @@ void add_finish(Steps &s, const Arg &shape, const Arg &frame, const Finish &f)
   s.d.result(32, bent);
 }
 
-struct ProofInput {
-  int id;
-  const char *name, *type;
-  Arg value;
-};
 /* A root with the one group @p name, which gives it these values. */
 RecipeDef &add_root(Recipe &r, RecipeDef &group, const std::vector<ProofInput> &inputs)
 {
-  std::vector<NamedArg> given;
-  for (const ProofInput &in : inputs) {
-    group.in(in.id, in.name, in.type);
-    given.push_back({key(in.id), in.value});
-  }
   RecipeDef &root = r.def(r.root.c_str());
-  root.group(test::kGroupNode, group.name.c_str(), given);
+  add_group(root, test::kGroupNode, group, inputs);
   root.out(1, "items", "coll");
   root.out(2, "bent", "int");
   root.result(1, at(test::kGroupNode, 31));
