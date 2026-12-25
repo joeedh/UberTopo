@@ -22,12 +22,19 @@ using FaceThickness = topo::AttrDef<"mat.thickness", litestl::attr::Column<doubl
 /** What a later op can draw random numbers from. */
 using FaceDrawKey = topo::AttrDef<"proc.draw", litestl::attr::Column<ident::PersistentId>>;
 
-/** The value. Its ids are those of its vertices and faces, and those of the spaces, which its regions are named by and
- * which the sides of faces have as hints. Those of edges, loops and regions follow from them. */
+/* Columns of the edges, only in a body that has wires. An edge of a face has 0 in them. */
+/** In metres. The edge is the middle line of the wire. */
+using WireRadius = topo::AttrDef<"wire.radius", litestl::attr::Column<double>>;
+/** A number of a name in Body::materials. */
+using WireMaterialName = topo::AttrDef<"mat.name", litestl::attr::Column<uint32_t>>;
+using WireDrawKey = topo::AttrDef<"proc.draw", litestl::attr::Column<ident::PersistentId>>;
+
+/** The value. Its ids are those of its vertices, faces and wires, and those of the spaces, which its regions are named
+ * by and which the sides of faces have as hints. Those of the other edges, loops and regions follow from them. */
 class Body : public proc::Object {
 public:
   topo::Complex<geom::Lattice> k;
-  /** Sorted by their bytes, each once, and only those that a face has. A face without one has the empty name. */
+  /** Sorted by their bytes, each once, and only those that a face or a wire has. One without has the empty name. */
   Vector<string, 1> classes, materials;
 };
 
@@ -46,8 +53,21 @@ struct BodyParts {
     double thickness = 0;
     ident::PersistentId draw_key;
   };
+  /** An edge that hangs between two vertices as a catenary and belongs to no face. */
+  struct Wire {
+    ident::PersistentId id;
+    /** Places in `vertices`. */
+    uint32_t from = 0, to = 0;
+    /** The number a of the curve, in steps (curves/catenary.h). With the two ends it says everything about it. */
+    double catenary = 0;
+    /** In metres. */
+    double radius = 0;
+    uint32_t material = 0;
+    ident::PersistentId draw_key;
+  };
   Vector<Vertex> vertices;
   Vector<Face> faces;
+  Vector<Wire, 1> wires;
   Vector<uint32_t> corners, loop_sizes;
   /** What is in each space. */
   Vector<std::pair<ident::PersistentId, topo::Occupancy>> inside;
@@ -95,10 +115,11 @@ struct BodyFault {
  * if the builder or the regions refuse it, or if the sides of the faces don't fit the rooms that the faces enclose. */
 bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault);
 
-/** The parts that give the body again. False if it lacks a column that every body has. */
+/** The parts that give the body again. False if it lacks a column that every body has, or if an edge without faces
+ * isn't a catenary. */
 bool parts_of(const Body &body, BodyParts &out);
 
-/** The ids of vertices and faces are the value's elements, and those of its spaces are mentions. */
+/** The ids of vertices, faces and wires are the value's elements, and those of its spaces are mentions. */
 proc::TypeFns body_fns();
 
 } // namespace ubertopo::shape

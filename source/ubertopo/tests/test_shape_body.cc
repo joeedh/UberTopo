@@ -290,7 +290,7 @@ void test_saved()
     change(other);
     return form.refuses(other, part);
   };
-  constexpr const char *kNames = "the names of a body aren't sorted, or no face has one of them";
+  constexpr const char *kNames = "the names of a body aren't sorted, or nothing has one of them";
   constexpr const char *kWrong = "a face or a vertex of a body has a wrong id, thickness or name";
   constexpr const char *kOther = "a complex that body.finish doesn't make";
   UT_CHECK(refuses([](Body &o) { std::swap(o.classes[0], o.classes[1]); }, kNames));

@@ -9,6 +9,7 @@
 #include "../support/shape_bench.h"
 #include "../support/shape_paths.h"
 #include "../support/shape_sweeps.h"
+#include "../support/shape_wires.h"
 
 #include "ubertopo/proc/nodes/prototype.h"
 #include "ubertopo/shape/body.h"
@@ -26,12 +27,12 @@ proc::OpTable host_table(bool building)
   proc::OpTable t;
   proc::string why;
   UT_CHECK(proc::add_number_ops(t, why) && proc::add_compare_op(t, why) && proc::add_collection_ops(t, why) &&
-           proc::add_frame_ops(t, why) && proc::add_prototype_ops(t, why));
+           proc::add_frame_ops(t, why) && proc::add_prototype_ops(t, why) && proc::add_placement_ops(t, why));
   if (building) {
     UT_CHECK(proc::add_logic(t, why) && proc::add_select(t, why) && proc::add_column_text(t, why) &&
              proc::add_layout_grid(t, why) && ubertopo::shape::add_profile_ops(t, why) &&
              ubertopo::shape::add_shape_ops(t, why) && ubertopo::shape::add_path_ops(t, why) &&
-             ubertopo::shape::add_sweep_ops(t, why));
+             ubertopo::shape::add_sweep_ops(t, why) && ubertopo::shape::add_wire_ops(t, why));
   }
   return t;
 }
@@ -48,7 +49,8 @@ const struct {
             {"curve.polyline", 2, 1, 1},  {"curve.stations", 3, 1, 1},  {"waypoint.add", 5, 1, 0},
             {"switch.curve", 3, 1, 0},    {"section.make", 2, 1, 1},    {"section_corner.add", 5, 1, 0},
             {"switch.section", 3, 1, 0},  {"sweep", 3, 1, 0},           {"revolve", 3, 1, 0},
-            {"shape.mirror", 1, 1, 1},    {"body.set_columns", 2, 1, 1}};
+            {"shape.mirror", 1, 1, 1},    {"body.set_columns", 2, 1, 1},
+            {"wire.span", 5, 1, 0}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {
@@ -422,6 +424,56 @@ void test_sweep()
   UT_CHECK(gives("4 cap 4 left 4 right 4 top, 18 points"));
 }
 
+/* Wires between the stations of a path, whose sag is an input of the graph. */
+void test_wires()
+{
+  Doc d(host_table(true));
+  Recipe r("wires");
+  RecipeDef &def = r.def("wires");
+  def.in(1, "sag", "float", lit(0.5));
+  def.out(2, "wires", "coll");
+  const auto name = [](const char *s) { return cd::PropValue::ofString(s); };
+  def.node(10, "curve.polyline", {}, {{"points", waypoints({{"p", 0, 0, 9}, {"q", 80, 0, 9}, {"r", 80, 40, 9}})}});
+  def.node(11, "curve.stations", {{"curve", at(10, "curve")}, {"spacing", lit(40.0)}});
+  def.node(12, "attr.get", {{"items", at(11, "items")}}, {{"name", name("is_last")}});
+  def.node(13, "filter", {{"items", at(11, "items")}, {"flags", at(12, "values")}});
+  def.node(14, "attr.join", {{"items", at(13, "rest")}, {"from", at(11, "items")}},
+           {{"by", name("next")}, {"prefix", name("to_")}});
+  def.node(15, "wire.span",
+           {{"pairs", at(14, "items")}, {"sag", from_in(1)}, {"radius", lit(0.01)}, {"material", lit("copper")}});
+  def.result(2, at(15, "items"));
+  Author author(d, r);
+  const Graph root = author.build();
+  d.good(root.h);
+  dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
+  proc::Cache cache;
+  /* the sag of the one prototype that all wires have */
+  const auto gives = [&](double sag) {
+    proc::State state;
+    proc::RunResult result;
+    proc::RunOptions strict;
+    strict.tier = proc::RunTier::Strict;
+    const bool translated = bridge.translate(root.h);
+    const dcc::ProcGraph &g = bridge.graph();
+    if (!translated || !proc::run(g.program, d.table, g.layout, g.values, state, cache, strict, result)) {
+      fprintf(stderr, "%s\n", (translated ? result.error.describe() : bridge.error().describe()).c_str());
+      return false;
+    }
+    const auto &wires = static_cast<const proc::Collection &>(*result.outputs[0].object());
+    const ubertopo::test::WireShape wire(ubertopo::test::body_of(wires, 0));
+    double middle[3];
+    wire.at(0.5, middle);
+    return ubertopo::test::prototypes_of(wires) == 1 && std::fabs(middle[2] + sag) < 1e-9 &&
+           wire.material == "copper" &&
+           is_text(ubertopo::test::frames_text(ubertopo::test::placements_of(wires)),
+                   "0,0,9 x 1,0,0 z 0,0,1\n40,0,9 x 1,0,0 z 0,0,1\n80,0,9 x 0,1,0 z 0,0,1");
+  };
+  UT_CHECK(gives(0.5));
+  UT_CHECK(d.edit(root, "sag", [&](cd::GraphEdit &e) { return e.setInterfaceDefault(1, cd::PropValue::ofFloat(2)); }));
+  UT_CHECK(gives(2));
+  UT_CHECK(d.undo() && gives(0.5));
+}
+
 } // namespace
 
 int main()
@@ -431,5 +483,6 @@ int main()
   test_roof();
   test_path();
   test_sweep();
+  test_wires();
   return ut_test_end();
 }

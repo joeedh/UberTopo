@@ -2,6 +2,7 @@
 
 #include "ubertopo/shape/body.h"
 
+#include "ubertopo/curves/catenary.h"
 #include "ubertopo/proc/bytes.h"
 #include "ubertopo/topo/builder.h"
 #include "ubertopo/topo/freeze.h"
@@ -216,6 +217,60 @@ static bool set_columns(Complex &k, const BodyParts &parts, const FacePlaces &pl
                      [&](const BodyParts::Column &column) { return set_user_column(k, column, places); });
 }
 
+static bool is_wire(const Complex &k, uint32_t edge)
+{
+  return k.edge_coedge(topo::EdgeRef(edge)).is_none();
+}
+
+/* In steps, about 1 mm: where the topology wants straight pieces, they are this close to a wire. What a complex has
+ * without it is meant for metres. */
+constexpr double kWireTolerance = 8;
+
+/* Writes the curves of the wires, and their columns. The editor could do it too, but is slow. Null if all is well. */
+static const char *set_wires(Complex &k, const BodyParts &parts)
+{
+  if (parts.wires.size() == 0) {
+    return nullptr;
+  }
+  auto *radius = topo::attr::ensure<WireRadius>(k.edges.group());
+  auto *material = topo::attr::ensure<WireMaterialName>(k.edges.group());
+  auto *draw_key = topo::attr::ensure<WireDrawKey>(k.edges.group());
+  if (!radius || !material || !draw_key) {
+    return "the edges have other columns with the names of those of a wire";
+  }
+  Map<PersistentId, uint32_t> places;
+  for (uint32_t i = 0; i < parts.wires.size(); i++) {
+    places.add(parts.wires[i].id, i);
+  }
+  k.global.template get<".g.skeleton_tol">().set(0, kWireTolerance);
+  const uint32_t pool = curves::pool_id(curves::catenary3_kind());
+  for (uint32_t e = 0; e < k.edges.capacity(); e++) {
+    if (!is_wire(k, e)) {
+      continue;
+    }
+    const BodyParts::Wire &wire = parts.wires[places.lookup(k.edge_id(topo::EdgeRef(e)))];
+    const auto from = geom::to_double3<geom::Lattice>(parts.vertices[wire.from].at);
+    const auto to = geom::to_double3<geom::Lattice>(parts.vertices[wire.to].at);
+    const double ends[2][3] = {{from[0], from[1], from[2]}, {to[0], to[1], to[2]}};
+    curves::Catenary3 curve;
+    if (const char *error = curves::Catenary3::make(ends[0], ends[1], wire.catenary, curve)) {
+      return error;
+    }
+    if (!(curve.evaluator()->eval_error() < kWireTolerance)) {
+      return "it is too steep for so little sag, so its points can't be calculated closely enough";
+    }
+    /* the edge may run the other way than the curve */
+    const bool same_way = k.vert_id(k.edge_verts(topo::EdgeRef(e))[0]) == parts.vertices[wire.from].id;
+    using litestl::math::double2;
+    k.edges.template get<".e.range">().set(e, same_way ? double2(0, curve.d) : double2(curve.d, 0));
+    k.edges.template get<".e.curve">().set(e, k.geom.template intern<curves::Catenary3Pool>(pool, curve));
+    radius->set(e, wire.radius);
+    material->set(e, wire.material);
+    draw_key->set(e, wire.draw_key);
+  }
+  return nullptr;
+}
+
 bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault)
 {
   topo::Builder<geom::Lattice> builder;
@@ -237,6 +292,9 @@ bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault)
     corner += count;
     loop += face.loops;
   }
+  for (const BodyParts::Wire &wire : parts.wires) {
+    builder.wire(wire.id, wire.from, wire.to);
+  }
   topo::BuildReport built;
   topo::BuildPolicy policy;
   policy.allow_projectable_faces = true;
@@ -245,6 +303,11 @@ bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault)
     return false;
   }
   bent = built.projected_faces;
+  if (const char *error = set_wires(out.k, parts)) {
+    fault.kind = BodyFault::Kind::Other;
+    fault.text = string("a wire can't hang there: ") + error;
+    return false;
+  }
   topo::RegionReport regions;
   if (!topo::build_regions(out.k, regions)) {
     say_region_fault(out.k, regions, places, fault);
@@ -304,6 +367,38 @@ static bool user_columns(const Complex &k, BodyParts &out)
   return good;
 }
 
+/* False if a wire isn't one that set_wires() writes. Small differences are found later, by building the body again. */
+static bool wires_of(const Complex &k, const Vector<uint32_t> &number, BodyParts &out)
+{
+  const auto *radius = topo::attr::find<WireRadius>(k.edges.group());
+  const auto *material = topo::attr::find<WireMaterialName>(k.edges.group());
+  const auto *draw_key = topo::attr::find<WireDrawKey>(k.edges.group());
+  bool good = true;
+  k.edges.for_each_live([&](uint32_t e) {
+    if (!good || !is_wire(k, e)) {
+      return;
+    }
+    const auto *curve = k.geom.template try_get<curves::Catenary3Pool>(k.edges.template get<".e.curve">()[e]);
+    good = curve && radius && material && draw_key;
+    if (!good) {
+      return;
+    }
+    const auto range = k.edges.template get<".e.range">()[e];
+    const auto ends = k.edge_verts(topo::EdgeRef(e));
+    const int first = range[0] < range[1] ? 0 : 1;
+    BodyParts::Wire wire;
+    wire.id = k.edge_id(topo::EdgeRef(e));
+    wire.from = number[ends[first].i];
+    wire.to = number[ends[1 - first].i];
+    wire.catenary = curve->a;
+    wire.radius = (*radius)[e];
+    wire.material = (*material)[e];
+    wire.draw_key = (*draw_key)[e];
+    out.wires.append(wire);
+  });
+  return good;
+}
+
 bool parts_of(const Body &body, BodyParts &out)
 {
   const Complex &k = body.k;
@@ -351,7 +446,7 @@ bool parts_of(const Body &body, BodyParts &out)
   });
   out.classes = body.classes;
   out.materials = body.materials;
-  return user_columns(k, out);
+  return wires_of(k, number, out) && user_columns(k, out);
 }
 
 /* ---- The estimate for the cache ---- */
@@ -359,6 +454,8 @@ bool parts_of(const Body &body, BodyParts &out)
 /* What every body takes besides the pages of its columns and its own block: the columns themselves, the pools of
  * its geometry, the sets of free slots. Measured with test_shape_body --measure. */
 constexpr int64_t kComplexBytes = 14500;
+/* And what wires take: the pool of their curves, and each curve in it. */
+constexpr int64_t kWirePoolBytes = 10200, kWireBytes = 240;
 
 /* The allocated pages, not the rows: a body of 8 vertices has pages for 16 of each element. */
 static int64_t column_bytes(const litestl::attr::ColumnBase &c)
@@ -393,6 +490,11 @@ static int64_t body_bytes(const Body &body)
     for (uint32_t i = 0; i < g->column_count(); i++) {
       sum += column_bytes(g->column(i));
     }
+  }
+  if (topo::attr::find<WireRadius>(k.edges.group())) {
+    uint32_t wires = 0;
+    k.edges.for_each_live([&](uint32_t e) { wires += is_wire(k, e); });
+    sum += kWirePoolBytes + kWireBytes * int64_t(wires);
   }
   const topo::FrozenCaches &c = k.caches;
   for (const litestl::util::Vector<uint32_t> *v : {&c.v2e_off, &c.v2e, &c.shell_off, &c.shell_sides, &c.face_incl_off,
@@ -437,7 +539,7 @@ static bool read_names(ByteReader &r, Vector<string, 1> &out)
   return !r.failed();
 }
 
-/* What the builder doesn't check: the names, the thicknesses and the ids. */
+/* What the builder doesn't check: the names, the thicknesses, the radii and the ids. */
 static bool check_parts(const BodyParts &parts, string &why)
 {
   litestl::util::Set<PersistentId> ids;
@@ -462,6 +564,15 @@ static bool check_parts(const BodyParts &parts, string &why)
     used[0][face.name] = 1;
     used[1][face.material] = 1;
   }
+  for (const BodyParts::Wire &wire : parts.wires) {
+    take(wire.id);
+    good = good && std::isfinite(wire.radius) && wire.radius > 0 && wire.material < used[1].size();
+    if (!good) {
+      why = "a wire of a body has a wrong id, radius or name";
+      return false;
+    }
+    used[1][wire.material] = 1;
+  }
   const Vector<string, 1> *lists[2] = {&parts.classes, &parts.materials};
   for (int list = 0; list < 2; list++) {
     for (int i = 0; i < int(lists[list]->size()); i++) {
@@ -469,7 +580,7 @@ static bool check_parts(const BodyParts &parts, string &why)
     }
   }
   if (!good) {
-    why = "the names of a body aren't sorted, or no face has one of them";
+    why = "the names of a body aren't sorted, or nothing has one of them";
   }
   return good;
 }
@@ -493,7 +604,8 @@ static ObjectPtr read_body(const ReadContext &, std::string_view bytes, string &
   }
   BodyParts parts;
   if (!parts_of(read, parts)) {
-    why = "a complex without the columns of a body, or with a number in one that isn't finite";
+    why = "a complex without the columns of a body, or with a number in one that isn't finite, or with an edge without "
+          "faces that isn't a wire";
     return ObjectPtr();
   }
   if (!check_parts(parts, why)) {
@@ -528,6 +640,9 @@ static ObjectPtr rename_body(const Object &v, const IdMap &map, string &why)
     rename(face.side[0]);
     rename(face.side[1]);
   }
+  for (BodyParts::Wire &wire : parts.wires) {
+    rename(wire.id);
+  }
   for (auto &stated : parts.inside) {
     rename(stated.first);
   }
@@ -561,6 +676,11 @@ TypeFns body_fns()
       out.element(k.face_id(FaceRef(i)));
       out.mention(k.side_hint(FaceRef(i), 0));
       out.mention(k.side_hint(FaceRef(i), 1));
+    });
+    k.edges.for_each_live([&](uint32_t i) {
+      if (is_wire(k, i)) {
+        out.element(k.edge_id(topo::EdgeRef(i)));
+      }
     });
   };
   f.rename = rename_body;
