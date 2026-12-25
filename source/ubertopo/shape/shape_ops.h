@@ -12,6 +12,8 @@ void extrude(proc::OpCall &call);
 void shape_faces(proc::OpCall &call);
 void shape_set_faces(proc::OpCall &call);
 void shape_empty(proc::OpCall &call);
+/* openings.cc */
+void face_openings(proc::OpCall &call);
 /* body_finish.cc */
 void body_finish(proc::OpCall &call);
 

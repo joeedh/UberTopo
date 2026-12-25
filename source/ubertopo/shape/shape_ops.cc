@@ -69,6 +69,10 @@ bool add_shape_ops(OpTable &table, string &why)
          add("shape.set_faces", {InputDef{"shape", shape, false, Value()}, InputDef{"faces", coll, false, Value()}},
              {{"shape", shape}}, {}, shape_set_faces) &&
          add("shape.empty", {}, {{"shape", shape}}, {}, shape_empty) &&
+         add("face.openings",
+             {InputDef{"shape", shape, false, Value()}, InputDef{"openings", coll, false, Value()},
+              InputDef{"depth", kFloat, false, number_value(0.15)}},
+             {{"shape", shape}}, {}, face_openings) &&
          add("body.finish",
              {InputDef{"shape", shape, false, Value()}, InputDef{"inside", occupancy, false, empty}},
              {{"body", body}, {"bent", kInt}}, {ParamDef{"check", check, false, Value()}}, body_finish) &&
