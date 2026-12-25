@@ -1,0 +1,49 @@
+#include "ubertopo/dcc/proc/kit.h"
+
+#include "ubertopo/dcc/proc/kind.h"
+#include "ubertopo/shape/all_ops.h"
+
+#include "coredcc/graph/commands.h"
+
+namespace ubertopo::dcc {
+
+namespace cd = coredcc;
+
+/** Keeps the kit's ops in the Runtime. Made only when the kit is loaded, so kit_ops() finds none otherwise. */
+struct ProcOpsExt {
+  static constexpr const char *kExtName = "ubertopo.ProcOps";
+  explicit ProcOpsExt(cd::Runtime *) {}
+  ProcOps ops;
+};
+
+static cd::Status register_kit(cd::Runtime &rt)
+{
+  ProcOps ops;
+  proc::string why;
+  if (!shape::add_all_ops(ops.table, why)) {
+    return cd::Status::error(cd::StatusCode::Internal, proc::string("the table of ops: ") + why);
+  }
+  CDCC_TRY(cd::registerGraphCommands(rt));
+  CDCC_TRY(register_proc_graphs(rt, ops.table, ops.snapshots));
+  rt.ext<ProcOpsExt>().ops = std::move(ops);
+  return cd::Status();
+}
+
+cd::KitDef ubertopo_procedural_kit()
+{
+  cd::KitDef def(kProcKit);
+  def.version(1)
+      .uiName("UberTopo procedural")
+      .description("Procedural graphs that make buildings, barriers and power lines: the graph kind and its nodes")
+      .dependency("ubertopo", 1)
+      .registerFn(register_kit);
+  return def;
+}
+
+const ProcOps *kit_ops(const cd::Runtime &rt)
+{
+  const ProcOpsExt *found = rt.findExt<ProcOpsExt>();
+  return found ? &found->ops : nullptr;
+}
+
+} // namespace ubertopo::dcc

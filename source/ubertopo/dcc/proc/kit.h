@@ -1,0 +1,38 @@
+#pragma once
+
+/** \file
+ * The kit `ubertopo.procedural`: procedural graphs with all ops of the product, for a host with coredcc
+ * (docs/plans/2026-12-24-generated-output.md). A host that doesn't load it has none of this.
+ */
+
+#include "ubertopo/dcc/proc/snapshot.h"
+#include "ubertopo/proc/op_table.h"
+
+#include "coredcc/base/kit.h"
+#include "coredcc/base/runtime.h"
+
+namespace ubertopo::dcc {
+
+/** The kit's id. The graph kind has the same name (kProcKind, kind.h). */
+inline constexpr const char *kProcKit = "ubertopo.procedural";
+
+/** Loads the graph kind, and a node type for each op of shape::add_all_ops(). It also registers coredcc's graph block
+ * and the commands on graphs, which stay coredcc's; a host may have done that before.
+ *
+ * It needs the kit `ubertopo` first: `rt.kits().add(ubertopo_kit())` (complex_api.h), then
+ * `rt.kits().add(ubertopo_procedural_kit())`. */
+coredcc::KitDef ubertopo_procedural_kit();
+
+/** What the kit's node types were registered from. A ProcBridge and proc::run() for the Runtime's graphs need exactly
+ * these. */
+struct ProcOps {
+  proc::OpTable table;
+  /** Empty for now: no op of the table has a snapshot or a grid as a parameter. */
+  ProcSnapshots snapshots;
+};
+
+/** The ops of the kit in this Runtime, or null if it isn't loaded or failed to load. Each Runtime has its own. They
+ * never change or move, and they live as long as the Runtime. */
+const ProcOps *kit_ops(const coredcc::Runtime &rt);
+
+} // namespace ubertopo::dcc

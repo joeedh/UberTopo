@@ -152,10 +152,10 @@ if (UBERTOPO_COREDCC)
   # coredcc sets it PRIVATE on its own targets; clang-cl rejects it.
   target_compile_options(ubertopo_dcc INTERFACE $<$<CXX_COMPILER_ID:MSVC>:/Zc:preprocessor>)
 
-  # dcc/proc/: a coredcc graph as the IR of proc/ (plan 2026-12-23-bridge-spike).
-  # register_complex doesn't call it, so it is in no host yet.
-  add_library(ubertopo_dcc_proc STATIC dcc/proc/kind.cc dcc/proc/read_definition.cc dcc/proc/bridge.cc)
-  target_link_libraries(ubertopo_dcc_proc PUBLIC ubertopo_proc ubertopo_dcc coredcc_graph)
+  # dcc/proc/: a coredcc graph as the IR of proc/ (plan 2026-12-23-bridge-spike), and the kit
+  # ubertopo.procedural (kit.h). A host without generators links neither this nor shape/.
+  add_library(ubertopo_dcc_proc STATIC dcc/proc/kind.cc dcc/proc/read_definition.cc dcc/proc/bridge.cc dcc/proc/kit.cc)
+  target_link_libraries(ubertopo_dcc_proc PUBLIC ubertopo_proc ubertopo_shape ubertopo_dcc coredcc_graph)
 endif()
 
 if (BUILD_TESTING)

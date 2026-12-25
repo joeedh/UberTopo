@@ -444,7 +444,7 @@ void test_item_gone()
     KeptBridge k(d);
     if (late) {
       UT_CHECK(k.translate(root.h) && !k.good && k.b.error().code == Code::UnknownType);
-      d.table = enum_table();
+      d.own.table = enum_table();
       UT_CHECK(ok(dcc::register_proc_graphs(d.rt, d.table, d.snapshots)));
     }
     UT_CHECK(k.translate(root.h) && !k.good && k.b.error().code == Code::Key &&

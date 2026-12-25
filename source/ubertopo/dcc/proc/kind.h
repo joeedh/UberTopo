@@ -5,7 +5,8 @@
  * (plan 2026-12-23-bridge-spike §3.2). coredcc compiles such a graph (it has no kernels);
  * translate.h turns it into the IR of proc/.
  *
- * register_complex doesn't call this, so no host sees the kind yet.
+ * A host gets the kind with all ops of the product by loading the kit `ubertopo.procedural` (kit.h).
+ * register_complex doesn't call this, so a host without that kit doesn't have it.
  */
 
 #include "ubertopo/dcc/proc/snapshot.h"

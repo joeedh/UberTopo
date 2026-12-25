@@ -351,7 +351,7 @@ void test_errors()
   UT_CHECK(d.text(cd::BlockHandle()).error.code == Code::NotAGraph);
   /* an op of another version than the node type was made from */
   const Sample s = make_sample(d);
-  d.table = number_table(3);
+  d.own.table = number_table(3);
   UT_CHECK(d.text(s.root.h).error.code == Code::OpVersion && d.text(s.root.h).error.node == 22);
 }
 
@@ -444,7 +444,7 @@ void test_registration()
   UT_CHECK(ok(dcc::register_proc_graphs(d.rt, table)) && types.size() == count + 2);
   UT_CHECK(sockets.find("proc.ref.face") && ok(sockets.addPayloadType<Face>().status()));
   UT_CHECK(ok(dcc::register_proc_graphs(d.rt, table)) && types.size() == count + 2);
-  d.table = table;
+  d.own.table = table;
   const Graph g = d.make("bodies");
   UT_CHECK(ok(g.def->insertNode(node_state(1, "proc.body.make"))));
   UT_CHECK(ok(g.def->insertNode(node_state(2, "proc.body.cap"))));
