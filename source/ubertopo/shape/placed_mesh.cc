@@ -123,6 +123,17 @@ PlacedMesh::Face PlacedMesh::face(uint32_t number) const
   return out;
 }
 
+uint32_t PlacedMesh::number(int placement, uint32_t row) const
+{
+  if (placement < 0 || size_t(placement) >= placements.size()) {
+    return kNoFace;
+  }
+  const size_t next = size_t(placement) + 1;
+  const uint32_t first = placements[placement].first_face;
+  const uint32_t end = next < placements.size() ? placements[next].first_face : faces;
+  return row < end - first ? first + row : kNoFace;
+}
+
 int64_t PlacedMesh::bytes() const
 {
   int64_t sum = int64_t(sizeof(*this)) + int64_t(positions.size() * sizeof(float)) +
@@ -290,7 +301,7 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
     for (const uint32_t own : t.used) {
       material[own] = uint32_t(std::lower_bound(names.begin(), names.end(), name_of(b, own)) - names.begin());
     }
-    out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces});
+    out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces, b.matrix});
     for (const topo::FaceMeshPart &p : t.mesh.parts) {
       const topo::TessFace<geom::Lattice> face = t.triangles.face(p.face);
       PlacedMesh::Part part;

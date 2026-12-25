@@ -102,7 +102,7 @@ add_library(ubertopo_shape STATIC shape/frame_fit.cc shape/outline.cc shape/prof
             shape/path_ops.cc shape/stations.cc shape/corner_checks.cc shape/section.cc shape/sweep_ops.cc
             shape/sweep.cc shape/footprints.cc shape/face_cross.cc shape/revolve.cc shape/mirror.cc
             shape/body_columns.cc shape/wire.cc shape/placed_part.cc shape/join_parts.cc shape/realize.cc
-            shape/placed_mesh.cc shape/all_ops.cc)
+            shape/placed_mesh.cc shape/body_search.cc shape/all_ops.cc)
 target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg)
 
 # csg/: exact Booleans from a CSG tree.
@@ -156,7 +156,7 @@ if (UBERTOPO_COREDCC)
   # ubertopo.procedural (kit.h). A host without generators links neither this nor shape/.
   add_library(ubertopo_dcc_proc STATIC
     dcc/proc/kind.cc dcc/proc/read_definition.cc dcc/proc/bridge.cc dcc/proc/generated_block.cc
-    dcc/proc/generated_commands.cc dcc/proc/generators.cc dcc/proc/kit.cc)
+    dcc/proc/generated_commands.cc dcc/proc/generated_picking.cc dcc/proc/generators.cc dcc/proc/kit.cc)
   target_link_libraries(ubertopo_dcc_proc PUBLIC ubertopo_proc ubertopo_shape ubertopo_dcc coredcc_graph)
 endif()
 

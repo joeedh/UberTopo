@@ -98,8 +98,8 @@ private:
   proc::Cache cache_;
   /** By the id of the root graph. */
   litestl::util::Map<coredcc::BlockId, std::shared_ptr<ProcBridge>> bridges_;
-  /** By GeneratedOutput::shown. A mesh lives as long as a block shows it. */
-  litestl::util::Map<proc::Hash128, std::weak_ptr<const shape::PlacedMesh>> meshes_;
+  /** By GeneratedOutput::shown. A mesh, and what finds its faces, live as long as a block shows them. */
+  litestl::util::Map<proc::Hash128, std::weak_ptr<const GeneratedPicking>> meshes_;
   GeneratorCounts counts_;
   /** Library::epoch() at the last forget_unused(). */
   uint64_t cleaned_at_ = 0;

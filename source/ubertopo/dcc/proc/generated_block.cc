@@ -155,6 +155,8 @@ cd::lbt::Struct<Generated> *Generated::defineBindings()
   BIND_STRUCT_METHOD(st, localBounds, MARGS());
   BIND_STRUCT_METHOD(st, domains, MARGS());
   BIND_STRUCT_METHOD(st, closestElements, MARGS("query", "sink"));
+  BIND_STRUCT_METHOD(st, pick, MARGS("query", "sink"));
+  BIND_STRUCT_METHOD(st, elementsInRegion, MARGS("query", "domain"));
   BIND_STRUCT_METHOD(st, invalidate, MARGS("kinds"));
   BIND_STRUCT_METHOD(st, version, MARGS());
   BIND_STRUCT_METHOD(st, fill, MARGS("sink"));
@@ -280,6 +282,7 @@ struct GeneratedProvider {
     if (g->shown) {
       bytes += sizeof(GeneratedOutput) + g->shown->used.size() * sizeof(UsedGraph);
       bytes += g->shown->mesh ? uint64_t(g->shown->mesh->bytes()) : 0;
+      bytes += g->shown->picking ? uint64_t(g->shown->picking->bytes()) : 0;
     }
     return bytes;
   }

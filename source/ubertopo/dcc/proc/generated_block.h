@@ -8,9 +8,11 @@
  *   through the datapath.
  * - What the block shows is in memory only: a GeneratedOutput, which Generators (generators.h) makes and nobody changes
  *   after that. A new one replaces it, so a renderer that still reads the old mesh keeps it alive and whole.
- * - Its mesh is for renderers (RenderGeometry), its bounds are for the scene (Spatial).
+ * - Its mesh is for renderers (RenderGeometry). Its bounds and its faces are for the scene (Spatial), which picks them
+ *   (generated_picking.h).
  */
 
+#include "ubertopo/dcc/proc/generated_picking.h"
 #include "ubertopo/dcc/proc/translate.h"
 #include "ubertopo/shape/placed_mesh.h"
 
@@ -65,6 +67,8 @@ struct GeneratedOutput {
   double version = 1;
   /** Null if nothing is shown. Several blocks can have the same one. */
   std::shared_ptr<const shape::PlacedMesh> mesh;
+  /** Finds the faces of `mesh`, which is a part of it. Null if that is. */
+  std::shared_ptr<const GeneratedPicking> picking;
   /** Names of the outputs of the graph that can be drawn, in their order. Also if `output` names none of them. */
   proc::Vector<proc::string> outputs;
 
@@ -97,12 +101,28 @@ struct Generated {
 
   /* coredcc's capabilities (Spatial, Invalidation, RenderGeometry) */
   coredcc::Box3d localBounds() const;
-  /** None yet, and no `pick`: a host picks the bounds. */
+  /** Faces only. */
   uint32_t domains() const
   {
-    return 0;
+    return coredcc::domainBit(coredcc::ElementDomain::Face);
   }
+  /** Gives nothing: a NearHit has no place for the placement, so a face couldn't be named. */
   void closestElements(const coredcc::NearQuery &, coredcc::NearSink &) const {}
+  /** A hit has the placement as its instance, and the row of the face in the body as its element. picture_face() turns
+   * them into the number that the picture has. */
+  void pick(const coredcc::PickQuery &query, coredcc::PickSink &sink) const
+  {
+    if (shown && shown->picking) {
+      shown->picking->pick(query, sink);
+    }
+  }
+  /** The faces by their numbers in the picture, which is another number than a hit's element: this list has no room for
+   * the placement. Empty for every other domain. */
+  proc::Vector<int32_t> elementsInRegion(const coredcc::RegionQuery &query, coredcc::ElementDomain domain) const
+  {
+    const bool faces = shown && shown->picking && domain == coredcc::ElementDomain::Face;
+    return faces ? shown->picking->faces_in(query) : proc::Vector<int32_t>();
+  }
   void invalidate(uint32_t) {}
   double version() const
   {
