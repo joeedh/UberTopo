@@ -9,7 +9,6 @@
  *   test_dcc_proc_placement              all tests
  *   test_dcc_proc_placement --write DIR  writes placement.graph.txt, placement.values.txt and placement.expected.txt */
 
-#include "proc_generators.h"
 #include "proc_placement_proof.h"
 
 #include "ubertopo/proc/run.h"
@@ -506,37 +505,6 @@ void test_links()
   UT_CHECK(is_text(names(2), "string hook second") && is_at(2, 0, 0, 1, 7) && is_at(2, 1, -1, 0, 7));
 }
 
-/* ---- G2 ---- */
-
-/* The text from a document, after reading and writing it once more. */
-std::string generator_text(const Recipe &recipe)
-{
-  GeneratorDoc d;
-  Author author(d, recipe);
-  const Graph root = author.build();
-  d.give_path(root, 10);
-  const Text t = d.good(root.h);
-  UT_CHECK(t.warnings.empty());
-  proc::Program program;
-  proc::Layout layout;
-  proc::RunValues values;
-  proc::Error error;
-  UT_CHECK(proc::read_graph(t.graph, d.table, proc::Limits(), program, layout, error));
-  UT_CHECK(proc::read_values(t.run, program, d.table, layout, proc::hash_graph_text(t.graph), proc::Limits(), values,
-                             error));
-  const proc::GraphText again = proc::write_graph(program, d.table, layout);
-  UT_CHECK(same(str(again.text), t.graph));
-  UT_CHECK(same(str(proc::write_values(program, d.table, layout, values, again.hash)), t.run));
-  return t.graph;
-}
-/* test_dcc_proc_generators compares the one without a ground with its file. */
-void test_power_line()
-{
-  const std::string flat = generator_text(g2_recipe()), hilly = generator_text(g2_recipe_on_ground());
-  UT_CHECK(flat != hilly);
-  UT_CHECK(flat.find("place.offset") != std::string::npos && flat.find("place.mate") != std::string::npos);
-}
-
 /* ---- the proof graph ---- */
 
 namespace test = ubertopo::test;
@@ -654,7 +622,6 @@ int main(int argc, char **argv)
   test_no_rows();
   test_stations();
   test_links();
-  test_power_line();
   test_proof();
   return ut_test_end();
 }

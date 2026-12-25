@@ -8,6 +8,7 @@
 #include "proc_collections.h"
 #include "proc_data.h"
 
+#include "ubertopo/proc/nodes/assembly.h"
 #include "ubertopo/proc/nodes/collection_ops.h"
 #include "ubertopo/proc/nodes/column_choice.h"
 #include "ubertopo/proc/nodes/compare.h"
@@ -15,9 +16,13 @@
 #include "ubertopo/proc/nodes/placement.h"
 #include "ubertopo/proc/number_ops.h"
 #include "ubertopo/shape/body.h"
+#include "ubertopo/shape/path.h"
 #include "ubertopo/shape/profile.h"
+#include "ubertopo/shape/realize.h"
 #include "ubertopo/shape/shape.h"
+#include "ubertopo/shape/sweep_ops.h"
 #include "ubertopo/shape/units.h"
+#include "ubertopo/shape/wire.h"
 
 #include <algorithm>
 #include <array>
@@ -28,7 +33,7 @@ namespace ubertopo::test {
 
 using shape::Body;
 
-/** What a host has that takes all ops of buildings. */
+/** What a host has that takes all ops of buildings, barriers and power lines. */
 inline OpTable make_product_table()
 {
   OpTable t;
@@ -36,7 +41,9 @@ inline OpTable make_product_table()
   const bool good = add_number_ops(t, why) && add_compare_op(t, why) && add_collection_ops(t, why) &&
                     add_frame_ops(t, why) && add_prototype_ops(t, why) && add_placement_ops(t, why) &&
                     add_logic(t, why) && add_select(t, why) && add_column_text(t, why) && add_layout_grid(t, why) &&
-                    shape::add_profile_ops(t, why) && shape::add_shape_ops(t, why);
+                    shape::add_profile_ops(t, why) && shape::add_shape_ops(t, why) &&
+                    shape::add_path_ops(t, why) && shape::add_sweep_ops(t, why) && shape::add_wire_ops(t, why) &&
+                    add_assembly_ops(t, why) && shape::add_realize_ops(t, why);
   if (!good) {
     fprintf(stderr, "%s\n", why.c_str());
     UT_CHECK(false);

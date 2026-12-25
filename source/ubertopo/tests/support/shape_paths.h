@@ -1,7 +1,7 @@
 #pragma once
 
 /* For the tests of paths and stations: a table with their ops, and a bench with a path and the stations on it. The test
- * tables of proc_rig.h and generator_table.h have a guessed type `curve`, so they can't be mixed with this one. */
+ * tables of proc_rig.h and generator_table.h have types `curve` of their own, so they can't be mixed with this one. */
 
 #include "proc_building.h"
 #include "shape_build.h"
@@ -31,10 +31,10 @@ struct PathPoint {
 };
 using PathPoints = std::vector<PathPoint>;
 
-inline Value waypoint_list(const PathPoints &points)
+inline Value waypoint_list(const PathPoints &points, const OpTable &table = path_table())
 {
-  const TypeId type = path_table().find_type(shape::kWaypointType);
-  ListBuilder b(path_table().type(type)->list);
+  const TypeId type = table.find_type(shape::kWaypointType);
+  ListBuilder b(table.type(type)->list);
   for (const PathPoint &p : points) {
     const Value v[4] = {text_value(p.key.c_str()), number(p.x), number(p.y), number(p.z)};
     b.append(v);

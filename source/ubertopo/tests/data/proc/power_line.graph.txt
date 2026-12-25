@@ -1,0 +1,498 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.join 1
+op attr.set 1
+op body.finish 1
+op choice.add 1
+op column.has_ref 1
+op column.is 1
+op column.math 1
+op column.text 1
+op connector.add 1
+op corner.add 1
+op curve.polyline 1
+op curve.stations 1
+op extrude 1
+op filter 1
+op math.mul 1
+op math.sub 1
+op place.at 1
+op place.connectors 1
+op place.mate 1
+op place.offset 1
+op profile.make 1
+op proto.make.body 1
+op random.pick 1
+op revolve 1
+op section.make 1
+op section_corner.add 1
+op series 1
+op shape.faces 1
+op shape.mirror 1
+op shape.set_faces 1
+op vec.make3 1
+op wire.span 1
+def d1 group
+  in 1 coll "stations"
+  in 2 float "rise"
+  out 41 column "ground"
+  node 101 attr.get
+    param name "distance"
+    items = in 1
+  node 102 column.math
+    param op mul
+    a = 101 values
+    b = none
+    number = value
+  node 103 column.math
+    param op sub
+    a = 102 values
+    b = none
+    number = value
+  node 104 column.math
+    param op mul
+    a = 102 values
+    b = 103 values
+    number = value
+  node 105 column.math
+    param op sub
+    a = 102 values
+    b = none
+    number = value
+  node 106 column.math
+    param op mul
+    a = 104 values
+    b = 105 values
+    number = value
+  node 107 column.math
+    param op mul
+    a = 106 values
+    b = none
+    number = in 2
+  result 41 = 107 values
+def d2 group
+  in 1 float "height"
+  in 2 float "radius"
+  in 3 int "segments"
+  out 41 proto "prototype"
+  node 101 math.mul
+    a = in 2
+    b = value
+  node 102 section.make
+    before = 204 items
+    closed = value
+  node 103 revolve
+    section = 102 section
+    segments = in 3
+    material = value
+  node 104 body.finish
+    shape = 103 shape
+    inside = value
+  node 105 math.sub
+    a = in 1
+    b = value
+  node 106 vec.make3
+    x = value
+    y = value
+    z = 105 value
+  node 107 math.sub
+    a = in 1
+    b = value
+  node 108 vec.make3
+    x = value
+    y = value
+    z = 107 value
+  node 109 proto.make.body
+    content = 104 body
+    before = 212 items
+  node 201 section_corner.add
+    before = none
+    key = value
+    x = value
+    y = value
+    class = value
+  node 202 section_corner.add
+    before = 201 items
+    key = value
+    x = in 2
+    y = value
+    class = value
+  node 203 section_corner.add
+    before = 202 items
+    key = value
+    x = 101 value
+    y = in 1
+    class = value
+  node 204 section_corner.add
+    before = 203 items
+    key = value
+    x = value
+    y = in 1
+    class = value
+  node 211 connector.add
+    before = none
+    name = value
+    kind = value
+    at = 106 value
+    x = value
+    z = value
+  node 212 connector.add
+    before = 211 items
+    name = value
+    kind = value
+    at = 108 value
+    x = value
+    z = value
+  result 41 = 109 prototype
+def d3 group
+  in 1 float "width"
+  out 41 proto "prototype"
+  node 101 math.mul
+    a = in 1
+    b = value
+  node 102 math.sub
+    a = 101 value
+    b = value
+  node 103 profile.make
+    before = 203 items
+  node 104 series
+    first = value
+    count = value
+  node 105 attr.get
+    param name "number"
+    items = 104 items
+  node 106 column.math
+    param op add
+    a = 105 values
+    b = none
+    number = value
+  node 107 attr.set
+    param name "height"
+    items = 104 items
+    values = 106 values
+  node 108 extrude
+    profile = 103 profile
+    storeys = 107 items
+    base = value
+    parapet = value
+  node 109 shape.mirror
+    shape = 108 shape
+  node 110 shape.faces
+    shape = 109 shape
+  node 111 column.text
+    rows = 110 faces
+    text = value
+  node 112 attr.set
+    param name "class"
+    items = 110 faces
+    values = 111 values
+  node 113 shape.set_faces
+    shape = 109 shape
+    faces = 112 items
+  node 114 body.finish
+    shape = 113 shape
+    inside = value
+  node 115 math.mul
+    a = 102 value
+    b = value
+  node 116 vec.make3
+    x = 115 value
+    y = value
+    z = value
+  node 117 math.mul
+    a = in 1
+    b = value
+  node 118 vec.make3
+    x = 117 value
+    y = value
+    z = value
+  node 119 vec.make3
+    x = 102 value
+    y = value
+    z = value
+  node 120 proto.make.body
+    content = 114 body
+    before = 214 items
+  node 201 corner.add
+    before = none
+    key = value
+    x = value
+    y = value
+    ring = value
+  node 202 corner.add
+    before = 201 items
+    key = value
+    x = 101 value
+    y = value
+    ring = value
+  node 203 corner.add
+    before = 202 items
+    key = value
+    x = 101 value
+    y = value
+    ring = value
+  node 211 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 212 connector.add
+    before = 211 items
+    name = value
+    kind = value
+    at = 116 value
+    x = value
+    z = value
+  node 213 connector.add
+    before = 212 items
+    name = value
+    kind = value
+    at = 118 value
+    x = value
+    z = value
+  node 214 connector.add
+    before = 213 items
+    name = value
+    kind = value
+    at = 119 value
+    x = value
+    z = value
+  result 41 = 120 prototype
+def d4 group
+  in 1 string "material"
+  out 41 proto "prototype"
+  node 101 section.make
+    before = none
+    closed = value
+  node 102 revolve
+    section = 101 section
+    segments = value
+    material = in 1
+  node 103 body.finish
+    shape = 102 shape
+    inside = value
+  node 104 proto.make.body
+    content = 103 body
+    before = none
+  result 41 = 104 prototype
+def d5 group
+  in 1 coll "poles"
+  in 2 float "arm_width"
+  in 3 string "arm_material"
+  in 4 string "insulator_material"
+  out 41 coll "arms"
+  out 42 coll "insulators"
+  node 101 group d3
+    1 = in 2
+  node 102 group d4
+    1 = in 4
+  node 103 place.connectors
+    items = in 1
+    name = value
+  node 104 place.at
+    frames = 103 items
+    prototype = 101 41
+    mirror = value
+  node 105 place.mate
+    param type fastened
+    items = 104 items
+    parents = in 1
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+  node 106 column.text
+    rows = 105 items
+    text = in 3
+  node 107 attr.set
+    param name "material"
+    items = 105 items
+    values = 106 values
+  node 108 place.connectors
+    items = 107 items
+    name = value
+  node 109 attr.get
+    param name "connector_kind"
+    items = 108 items
+  node 110 column.is
+    a = 109 values
+    text = value
+  node 111 filter
+    items = 108 items
+    flags = 110 flags
+  node 112 place.at
+    frames = 111 match
+    prototype = 102 41
+    mirror = value
+  node 113 place.mate
+    param type fastened
+    items = 112 items
+    parents = 107 items
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+  result 41 = 107 items
+  result 42 = 113 items
+def d6 group
+  in 1 coll "items"
+  in 2 string "kind"
+  in 3 float "sag"
+  in 4 float "of_span"
+  in 5 float "radius"
+  in 6 string "material"
+  out 41 coll "wires"
+  node 101 place.connectors
+    items = in 1
+    name = value
+  node 102 attr.get
+    param name "connector_kind"
+    items = 101 items
+  node 103 column.is
+    a = 102 values
+    text = in 2
+  node 104 filter
+    items = 101 items
+    flags = 103 flags
+  node 105 attr.get
+    param name "next"
+    items = 104 match
+  node 106 column.has_ref
+    a = 105 values
+  node 107 filter
+    items = 104 match
+    flags = 106 flags
+  node 108 attr.join
+    param by "next"
+    param prefix "to_"
+    items = 107 match
+    from = 104 match
+  node 109 wire.span
+    pairs = 108 items
+    sag = in 3
+    radius = in 5
+    of_span = in 4
+    material = in 6
+  result 41 = 109 items
+def d7 group
+  in 1 coll "stations"
+  in 2 column "ground"
+  in 3 float "pole_height"
+  in 4 float "pole_radius"
+  in 5 int "pole_segments"
+  in 6 string "pole_material"
+  in 7 string "other_material"
+  in 8 float "other_share"
+  in 9 int "seed"
+  in 10 float "arm_width"
+  in 11 string "arm_material"
+  in 12 string "insulator_material"
+  in 13 float "sag"
+  in 14 float "of_span"
+  in 15 float "wire_radius"
+  in 16 float "earth_sag"
+  in 17 float "earth_radius"
+  in 18 string "wire_material"
+  out 41 coll "poles"
+  out 42 coll "arms"
+  out 43 coll "insulators"
+  out 44 coll "conductors"
+  out 45 coll "earth_wires"
+  node 101 group d2
+    1 = in 3
+    2 = in 4
+    3 = in 5
+  node 102 place.offset
+    items = in 1
+    by = none
+    heights = in 2
+  node 103 place.at
+    frames = 102 items
+    prototype = 101 41
+    mirror = value
+  node 104 random.pick
+    param name "pole_material"
+    items = 103 items
+    seed = in 9
+    before = 202 items
+  node 105 attr.set
+    param name "material"
+    items = 103 items
+    values = 104 values
+  node 106 group d5
+    1 = 105 items
+    2 = in 10
+    3 = in 11
+    4 = in 12
+  node 107 group d6
+    1 = 106 42
+    2 = value
+    3 = in 13
+    4 = in 14
+    5 = in 15
+    6 = in 18
+  node 108 group d6
+    1 = 105 items
+    2 = value
+    3 = in 16
+    4 = in 14
+    5 = in 17
+    6 = in 18
+  node 201 choice.add
+    before = none
+    item = in 6
+    weight = value
+  node 202 choice.add
+    before = 201 items
+    item = in 7
+    weight = in 8
+  result 41 = 105 items
+  result 42 = 106 41
+  result 43 = 106 42
+  result 44 = 107 41
+  result 45 = 108 41
+def d8 root
+  out 1 coll "stations"
+  out 2 coll "poles"
+  out 3 coll "arms"
+  out 4 coll "insulators"
+  out 5 coll "conductors"
+  out 6 coll "earth_wires"
+  node 51 curve.polyline
+    before = none
+    closed = value
+  node 52 curve.stations
+    curve = 51 curve
+    spacing = value
+    anchor = value
+  node 53 group d1
+    1 = 52 items
+    2 = value
+  node 101 group d7
+    1 = 52 items
+    2 = 53 41
+    3 = value
+    4 = value
+    5 = value
+    6 = value
+    7 = value
+    8 = value
+    9 = value
+    10 = value
+    11 = value
+    12 = value
+    13 = value
+    14 = value
+    15 = value
+    16 = value
+    17 = value
+    18 = value
+  result 1 = 52 items
+  result 2 = 101 41
+  result 3 = 101 42
+  result 4 = 101 43
+  result 5 = 101 44
+  result 6 = 101 45
+end

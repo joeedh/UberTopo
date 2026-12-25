@@ -3,7 +3,8 @@
 /* The line of poles of docs/plans/2026-12-24-placement-record/proof.md made in a document, node by node and without
  * reading any file. A node's id is 100 and its number in the plan's tables. */
 
-#include "proc_generators.h"
+#include "proc_spike_dcc.h"
+#include "proc_steps.h"
 
 #include "../support/proc_placement_proof.h"
 

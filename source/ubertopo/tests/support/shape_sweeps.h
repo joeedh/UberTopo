@@ -185,7 +185,7 @@ inline SectionPoints block(double width, double height)
 }
 /** Up by 2 m over 20 m, then left and level for 10 m. */
 inline const PathPoints kUpAndLeft = {{"p", 0, 0, 0}, {"q", 20, 0, 2}, {"r", 20, 10, 2}};
-/** The noise wall of tests/dcc/proc_generators.h: it has a ridge along its middle. */
+/** A noise wall with a ridge along its middle. */
 inline SectionPoints noise_wall(double height)
 {
   return {{"b", -0.1, 0, "bottom"},

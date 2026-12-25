@@ -1,0 +1,208 @@
+ubertopo-run 1
+graph 147673f7dbff6119a02cfef3bcd4a1f9
+value d1/102.number 0.01
+value d1/103.number 1.2
+value d1/104.number 0
+value d1/105.number 2.6
+value d1/106.number 0
+value d2/101.b 0.6
+list d2/102.corners section_corner 0 key x y class
+value d2/102.closed false
+value d2/103.material ""
+value d2/104.check quick
+value d2/104.inside solid
+value d2/105.b 0.3
+value d2/106.x 0
+value d2/106.y 0
+value d2/107.b 1.2
+value d2/108.x 0
+value d2/108.y 0
+list d2/109.connectors connector 0 name kind at x z
+value d2/201.key "foot"
+value d2/201.x 0
+value d2/201.y 0
+value d2/201.class "foot"
+value d2/202.key "edge"
+value d2/202.y 0
+value d2/202.class "pole"
+value d2/203.key "top"
+value d2/203.class "top"
+value d2/204.key "end"
+value d2/204.x 0
+value d2/204.class ""
+value d2/211.name "arm"
+value d2/211.kind "arm"
+value d2/211.x 1 0 0
+value d2/211.z 0 0 1
+value d2/212.name "earth"
+value d2/212.kind "earth"
+value d2/212.x 1 0 0
+value d2/212.z 0 0 1
+value d3/101.b 0.5
+value d3/102.b 0.1
+list d3/103.corners corner 1 key x y ring
+  row "d" 0 0.06 0
+value d3/104.first 0
+value d3/104.count 1
+value d3/106.number 0.12
+value d3/108.base 0
+value d3/108.parapet 0
+value d3/109.plane yz
+value d3/111.text "arm"
+value d3/114.check quick
+value d3/114.inside solid
+value d3/115.b -1
+value d3/116.y 0
+value d3/116.z 0.12
+value d3/117.b 0.15
+value d3/118.y 0
+value d3/118.z 0.12
+value d3/119.y 0
+value d3/119.z 0.12
+list d3/120.connectors connector 0 name kind at x z
+value d3/201.key "a"
+value d3/201.x 0
+value d3/201.y -0.06
+value d3/201.ring 0
+value d3/202.key "b"
+value d3/202.y -0.04
+value d3/202.ring 0
+value d3/203.key "c"
+value d3/203.y 0.04
+value d3/203.ring 0
+value d3/211.name "pole"
+value d3/211.kind ""
+value d3/211.at 0 0 0
+value d3/211.x 0 1 0
+value d3/211.z 0 0 -1
+value d3/212.name "left"
+value d3/212.kind "insulator"
+value d3/212.x 0 1 0
+value d3/212.z 0 0 1
+value d3/213.name "middle"
+value d3/213.kind "insulator"
+value d3/213.x 0 1 0
+value d3/213.z 0 0 1
+value d3/214.name "right"
+value d3/214.kind "insulator"
+value d3/214.x 0 1 0
+value d3/214.z 0 0 1
+list d4/101.corners section_corner 8 key x y class
+  row "a" 0 0 "insulator"
+  row "b" 0.03 0 "insulator"
+  row "c" 0.03 0.05 "insulator"
+  row "d" 0.07 0.06 "insulator"
+  row "e" 0.03 0.09 "insulator"
+  row "f" 0.06 0.1 "insulator"
+  row "g" 0.02 0.14 "insulator"
+  row "h" 0 0.14 ""
+value d4/101.closed false
+value d4/102.segments 16
+value d4/103.check quick
+value d4/103.inside solid
+list d4/104.connectors connector 2 name kind at x z
+  row "foot" "" 0 0 0 1 0 0 0 0 -1
+  row "wire" "conductor" 0 0 0.14 1 0 0 0 0 1
+value d5/103.name "arm"
+value d5/104.mirror true
+value d5/105.connector "pole"
+value d5/105.parent_connector ""
+value d5/105.offset 0
+value d5/108.name ""
+value d5/110.text "insulator"
+value d5/112.mirror true
+value d5/113.connector "foot"
+value d5/113.parent_connector ""
+value d5/113.offset 0
+value d6/102.at 0 0 0
+value d6/102.x 1 0 0
+value d6/102.z 0 0 1
+value d6/103.mirrored false
+value d6/103.key 0
+value d6/107.b 0.6
+value d6/108.b 0.02
+list d6/109.corners section_corner 1 key x y class
+  row "d" 0 0.06 ""
+value d6/109.closed false
+value d6/110.material "steel"
+value d6/111.check quick
+value d6/111.inside solid
+list d6/112.connectors connector 0 name kind at x z
+value d6/113.x 0
+value d6/113.y 0
+value d6/114.x 1 0 0
+value d6/114.z 0 0 1
+value d6/115.mirrored false
+value d6/115.key 0
+value d6/116.name "poles"
+value d6/117.name "arms"
+value d6/118.name "insulators"
+value d6/119.name "caps"
+value d6/122.b 0.5
+value d6/123.a 0.1
+value d6/124.b 0.04
+value d6/125.b 1.2
+value d6/126.x 0
+value d6/126.y 0
+value d6/127.b -1
+value d6/128.x 0
+value d6/129.b -0.15
+value d6/130.x 0
+value d6/131.x 0
+list d6/132.connectors connector 0 name kind at x z
+value d6/201.key "a"
+value d6/201.x 0
+value d6/201.y 0
+value d6/201.class "cap"
+value d6/202.key "b"
+value d6/202.y 0
+value d6/202.class "cap"
+value d6/203.key "c"
+value d6/203.y 0.02
+value d6/203.class "cap"
+value d6/211.name "earth"
+value d6/211.kind "earth"
+value d6/211.x 1 0 0
+value d6/211.z 0 0 1
+value d6/212.name "left"
+value d6/212.kind "conductor"
+value d6/212.x 1 0 0
+value d6/212.z 0 0 1
+value d6/213.name "middle"
+value d6/213.kind "conductor"
+value d6/213.x 1 0 0
+value d6/213.z 0 0 1
+value d6/214.name "right"
+value d6/214.kind "conductor"
+value d6/214.x 1 0 0
+value d6/214.z 0 0 1
+value d7/101.name ""
+value d8/103.mirror true
+value d8/104.2 "conductor"
+value d8/105.2 "earth"
+list d9/51.points waypoint 5 key x y z
+  row "a" 0 0 0
+  row "b" 72 21 0
+  row "c" 132 66 0
+  row "d" 204 87 0
+  row "e" 264 42 0
+value d9/51.closed false
+value d9/52.spread even
+value d9/52.spacing 40
+value d9/52.anchor 0
+value d9/53.2 3
+value d9/101.3 9
+value d9/101.4 0.15
+value d9/101.5 12
+value d9/101.6 2.4
+value d9/101.7 "wood"
+value d9/101.8 "steel"
+value d9/101.9 "porcelain"
+value d9/101.10 true
+value d9/101.11 1.2
+value d9/101.12 40
+value d9/101.13 0.01
+value d9/101.14 0.8
+value d9/101.15 0.006
+value d9/101.16 "wire"
+end
