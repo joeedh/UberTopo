@@ -1,0 +1,135 @@
+#pragma once
+
+/* What a host draws of a run's results: the bodies that they hold, where each stands, and one mesh of all of them
+ * (docs/plans/2026-12-24-generated-output.md, section 5). The host's own form of a mesh isn't known here.
+ *
+ * - The mesh is in metres. A body has whole steps of 2^-13 m. Its placement moves it, and the result is a float. 1 km
+ *   from the origin that is right to about 0.06 mm, and at 10 km to about 1 mm.
+ * - Every face has its own vertices and one normal. The normal comes from the exact coordinates.
+ * - A mirrored placement turns the triangles round, so that their front stays outside.
+ * - Wires have no faces. They are counted, and not drawn. */
+
+#include "ubertopo/proc/datum.h"
+#include "ubertopo/proc/nodes/frame.h"
+#include "ubertopo/shape/body.h"
+
+#include <span>
+
+namespace ubertopo::shape {
+
+/** Goes into the key of a mesh, beside what it was made of. It has to change when the same bodies give another mesh. */
+inline constexpr uint32_t kPlacedMeshVersion = 1;
+
+/** A body, and where it stands. */
+struct PlacedBody {
+  /** A Body. Not null. */
+  proc::ObjectPtr body;
+  /** Of its placement. The null id if the body is a result itself, and isn't placed. */
+  ident::PersistentId id;
+  /** From metres to metres. If the placement is mirrored, the determinant is negative. */
+  proc::FrameMatrix matrix = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}};
+  bool mirrored = false;
+  /** Counts for faces that have no material of their own. Can be empty. */
+  string material;
+
+  const Body &content() const
+  {
+    return static_cast<const Body &>(*body);
+  }
+};
+
+enum class BodyList : uint8_t {
+  /** The value has nothing that can be drawn, whatever its content: a number, or rows without prototypes. */
+  NotDrawable,
+  /** Its bodies were added. There can be none. */
+  Added,
+  /** It should have bodies, but something is wrong with it. */
+  Wrong,
+};
+
+/** Adds the bodies in @p value to @p out: a body itself, those of a table of instances, or those of an assembly.
+ * @p type is the type of the output that gave the value, which can be `none`. @p name is what a message calls it.
+ *
+ * The column `material` of a table is PlacedBody::material. If it isn't text, it means something else and is
+ * ignored. */
+BodyList add_bodies(const proc::OpTable &table, proc::TypeId type, const proc::Datum &value, std::string_view name,
+                    Vector<PlacedBody, 1> &out, string &why);
+
+/** What the host's form of a mesh can hold. */
+struct MeshLimits {
+  uint64_t vertices = UINT32_MAX;
+  uint64_t indices = UINT32_MAX;
+  /** Also those that aren't drawn, because they have numbers too. */
+  uint64_t faces = UINT32_MAX;
+  uint64_t materials = UINT32_MAX;
+};
+
+/** The mesh. After build_placed_mesh() nobody changes it, so any number of holders can share it. */
+struct PlacedMesh {
+  /** A face that is drawn. Its vertices and indices end where those of the next part start. */
+  struct Part {
+    uint32_t first_vertex = 0, first_index = 0;
+    /** The number of the face in the picture: Placement::first_face and the face's row in its body. */
+    uint32_t face = 0;
+    /** A place in `materials`. */
+    uint32_t material = 0;
+    /** Of length 1. */
+    float normal[3] = {0, 0, 0};
+  };
+  /** By face number: all faces of the first placement, then all of the second, and so on. */
+  struct Placement {
+    proc::ObjectPtr body;
+    ident::PersistentId id;
+    uint32_t first_face = 0;
+  };
+  /** A face number's meaning. */
+  struct Face {
+    /** A place in `placements`, or -1 if no face has the number. */
+    int placement = -1;
+    uint32_t row = 0;
+    /** What names the face, also after another run: the ids of its placement and of the face in the body. */
+    ident::PersistentId placement_id, face_id;
+  };
+
+  /** Three for each vertex, and three for each triangle. */
+  Vector<float> positions;
+  Vector<uint32_t> indices;
+  /** By vertex. */
+  Vector<Part> parts;
+  Vector<Placement, 1> placements;
+  /** The names that drawn faces have, sorted by their bytes, each once. The empty name means that nobody stated one. */
+  Vector<string, 1> materials;
+  uint32_t faces = 0;
+  /** Faces without triangles or without a normal. They have numbers. */
+  uint32_t skipped = 0;
+  /** In all placements together. */
+  uint64_t wires = 0;
+  /** All zero if there are no vertices. Every vertex lies inside, both as it is stored and before it was rounded. */
+  double lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
+
+  uint32_t vertex_count() const
+  {
+    return uint32_t(positions.size() / 3);
+  }
+  uint32_t vertex_end(size_t part) const
+  {
+    return part + 1 < parts.size() ? parts[part + 1].first_vertex : vertex_count();
+  }
+  uint32_t index_end(size_t part) const
+  {
+    return part + 1 < parts.size() ? parts[part + 1].first_index : uint32_t(indices.size());
+  }
+  /** O(log of the placements). */
+  Face face(uint32_t number) const;
+  /** An estimate of the memory it keeps, its bodies included. */
+  int64_t bytes() const;
+};
+
+/** Makes the mesh of all of @p bodies, whose order gives the numbers of the faces. A body that is there twice, with the
+ * same id in the same place, is drawn once: two results of a graph can hold the same instance. Each different body is
+ * split into triangles once.
+ *
+ * False, with a reason, if the mesh would be over a limit, or if a point is too far away for a float. */
+bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &limits, PlacedMesh &out, string &why);
+
+} // namespace ubertopo::shape
