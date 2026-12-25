@@ -80,7 +80,7 @@ Clang, RelWithDebInfo, on one machine. All 58 programs passed: the 31 `test_proc
 ## For the later stages
 
 - **Tests of the real ops use `path_table()`** (`tests/support/shape_paths.h`). The tables in `proc_rig.h` and `generator_table.h` have a guessed type `curve`, so the real ops can't be added to them. The guesses for G2 stay until stage 5 replaces them.
-- **Stage 2, `sweep.along`:** the class `Measured` in `stations.cc` has the lengths, directions and bisectors of a path. Move it to a header rather than write it again. Its bisectors are level.
+- **Stage 2, `sweep`:** the class `Measured` in `stations.cc` has the lengths, directions and bisectors of a path. Move it to a header rather than write it again. Its bisectors are level.
 - **Stage 2:** a path may turn back by 180° and may cross itself. `curve.polyline` doesn't refuse that, so a sweep has to.
 - **Fences:** on a closed path every station has a `next`, so `filter` by `column.has_ref` gives all spans. On an open path it leaves out the last one.
 - **Frames stand upright.** The slope of a run isn't in the table. The height of the next station comes from `attr.join` by `next`.
