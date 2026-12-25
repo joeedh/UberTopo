@@ -103,10 +103,11 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [ops.md](plans/2026-12-24-barriers-and-power-lines/ops.md) — Every op with inputs, outputs, ids and errors
   - [proof.md](plans/2026-12-24-barriers-and-power-lines/proof.md) — The proof graphs, what they have to show, the tests, the measurements
   - [pressure-test.md](plans/2026-12-24-barriers-and-power-lines/pressure-test.md) — The 10 findings on draft 1, and what changed for each
-- [2026-12-24-barriers-and-power-lines-outcome.md](plans/2026-12-24-barriers-and-power-lines-outcome.md) — The outcome of plan 6, so far of stages 1 to 3. By stage, in `plans/2026-12-24-barriers-and-power-lines-outcome/`:
+- [2026-12-24-barriers-and-power-lines-outcome.md](plans/2026-12-24-barriers-and-power-lines-outcome.md) — The outcome of plan 6, so far of stages 1 to 4. By stage, in `plans/2026-12-24-barriers-and-power-lines-outcome/`:
   - [stage-1-paths.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-1-paths.md) — The type `curve`, `curve.polyline`, `curve.stations`: how rounding is kept out of the number of stations, tests, times
   - [stage-2-shapes.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-2-shapes.md) — `section.make`, `sweep`, `revolve`, `shape.mirror`, `body.set_columns`: what each refuses and why, random tests against the full check, times
   - [stage-3-wires.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-3-wires.md) — Wires in a body, `wire.span`, `build_regions` without faces: what wires share, how exact their ends are, times on flat and uneven ground
+  - [stage-4-joining.md](plans/2026-12-24-barriers-and-power-lines-outcome/stage-4-joining.md) — The type `assembly`, `body.realize`: which parts are joined and which copied, ids, regions, how validity is checked, random tests, times
 - [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines
   - [stage-2-bodies.md](plans/2026-12-24-simple-building-outcome/stage-2-bodies.md) — The types `shape` and `body`, `extrude`, `body.finish`

@@ -93,17 +93,19 @@ Part of [the plan](../2026-12-24-barriers-and-power-lines.md), draft 2. All ops 
 | `assembly.add` | `before` (optional), `name`, `items`: coll of instances → `assembly` |
 | `body.realize` | `parts`: assembly → `body`, `bent` |
 
-- **`assembly`** is an ordered list of tables with names. `assembly.add` refuses an empty or repeated name, a table without prototypes, and an instance id that is in the assembly already.
+- **`assembly`** is an ordered list of tables with names. `assembly.add` refuses an empty or repeated name, a table without prototypes, and an instance id that is in the assembly already. `switch.assembly` chooses between two.
 - **`body.realize`, step by step:**
   1. Every prototype must be a `body` without wires.
   2. Faces without a material get that of the instance's column `material`, if there is one. G2 sets materials there.
   3. Each instance is rounded: for quarter turns and mirrors the shift alone, with [floor(s + ½)](../2026-12-24-placement-record/frames.md#frames-and-a-bodys-grid), and for other turns each point.
-  4. Instances form a group if the box of a face of one touches that of a face of the other, or if one lies inside the other. The second is tested with one point, where the boxes of whole parts overlap. A group of one is copied.
-  5. Each larger group is joined with one union, in the order of the assembly. Operands with sheets or single walls are `thin`, and all get `occupancy_rules`. Classes and materials get common numbers first.
-  6. All results go into one body. Names of classes and materials that no face has any more are left out.
-- **Ids:** (instance id, inner id). In a joined group they are made with `make_id()` from the names that the Boolean gives, since an op may not give an id that it didn't make.
-- **Regions:** at least one for each space of each part, with its occupancy, and one for each piece if another part cuts it. Where parts overlap, the first one in the assembly wins.
-- **A closed gap between parts,** such as the inside of a box made of six boards, becomes a space of its own that is empty.
+  4. Instances form a group if the box of a face of one touches that of a face of the other, or if one lies in a space of the other, which can be an empty room. The second is tested with one point for each connected piece of a part, where the boxes of whole parts overlap. A group of one is copied.
+  5. Each larger group is joined with one union, in the order of the assembly. Operands with sheets or single walls are `thin`, and all get `occupancy_rules`. Classes and materials get common numbers first. The union checks its result, and repairs one that rounding has made invalid.
+  6. Each copied part is checked at its place, but a body whose copies are only shifted, mirrored or turned by quarters only once. The whole result isn't checked again.
+  7. All results go into one body. Names of classes and materials that no face has any more are left out.
+- **Ids:** (instance id, inner id). In a joined group they are made with `make_id()` from the names that the Boolean gives, since an op may not give an id that it didn't make. If two regions have one name there, the second gets an id from its smallest face and the side of it. If a part that stood alone gets a neighbour, all of its ids change.
+- **Draw keys:** (table's name, instance's draw key, face's draw key).
+- **Regions:** at least one for each space of each part, with its occupancy, and one for each piece if another part cuts it. Where parts overlap, solid wins over empty, and otherwise the first one in the assembly wins. A later part that lies wholly inside an earlier solid one is gone. A sheet gives way to solids in both orders.
+- **A closed gap between parts,** such as the inside of a box made of six boards, becomes a space of its own that is empty. The outside of a part that stands free in it is that space.
 - **Extra columns** (`user.NAME`) are kept. Faces of parts without such a column get 0. Two parts that have it with different types are refused.
-- **It refuses** a body with wires, points beyond ±8,192 m, and a union that fails. The error names the parts.
+- **It refuses** a prototype that isn't a body, a body with wires, points beyond ±8,192 m, a column `material` that isn't of the type string, a part that is no valid body after rounding, and a union that fails. The error names the parts.
 - **`bent`** is the number of faces that aren't exactly flat.
