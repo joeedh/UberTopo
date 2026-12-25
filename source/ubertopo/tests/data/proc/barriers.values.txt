@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph a37ab90f9ed08c0196aa19f9a6252956
+graph 73c90a487fc8a8a9ab271d38723d5910
 list d1/101.corners section_corner 0 key x y class
 value d1/101.closed false
 value d1/103.check quick
@@ -133,11 +133,19 @@ list d3/54.points waypoint 3 key x y z
   row "q" 40 5 1.5
   row "r" 56 14 2.6
 value d3/54.closed false
-list d3/55.points waypoint 2 key x y z
-  row "p" 24 8 1
-  row "r" 56 14 2.6
+list d3/55.points waypoint 0 key x y z
 value d3/55.closed false
 value d3/56.choice false
+value d3/60.a 32
+value d3/60.b 0.05
+value d3/61.a 1
+value d3/62.key "p"
+value d3/62.x 24
+value d3/62.y 8
+value d3/62.z 1
+value d3/63.key "r"
+value d3/63.x 56
+value d3/63.y 14
 value d3/101.2 2
 value d3/101.3 2.5
 value d3/101.4 0.04

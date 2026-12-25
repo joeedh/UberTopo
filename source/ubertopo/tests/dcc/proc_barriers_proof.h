@@ -546,7 +546,14 @@ inline Recipe barriers_recipe()
            {{"a", 0, 0, 0}, {"b", 24, 0, 0.6}, {"c", 30, 14, 1.5}, {"d", 12, 22, 1.8}, {"e", -4, 12, 0.6}}, true);
   /* it starts inside the fence and goes through it */
   const Arg along = path(root, test::kWallPathNode, {{"p", 24, 8, 1}, {"q", 40, 5, 1.5}, {"r", 56, 14, 2.6}}, false);
-  const Arg straight = path(root, test::kStraightPathNode, {{"p", 24, 8, 1}, {"r", 56, 14, 2.6}}, false);
+  /* the height of its end is calculated, so its corners are nodes */
+  root.node(60, "math.mul", {{"a", lit(32.0)}, {"b", lit(0.05)}});
+  root.node(61, "math.add", {{"a", lit(1.0)}, {"b", at(60, "value")}});
+  const EntryList ends = entry_list(root, 62, "waypoint", "points",
+                                    {{{"key", lit("p")}, {"x", lit(24.0)}, {"y", lit(8.0)}, {"z", lit(1.0)}},
+                                     {{"key", lit("r")}, {"x", lit(56.0)}, {"y", lit(14.0)}, {"z", at(61, "value")}}});
+  root.node(test::kStraightPathNode, "curve.polyline", joined({{"closed", lit(false)}}, ends.before), {ends.rest});
+  const Arg straight = at(test::kStraightPathNode, "curve");
   root.node(test::kWallSwitchNode, "switch.curve", {{"choice", lit(false)}, {"no", along}, {"yes", straight}});
   add_group(root, test::kGroupNode, fence,
             {{test::kFenceCurve, "curve", "curve", around},

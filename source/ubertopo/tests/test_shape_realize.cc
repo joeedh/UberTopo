@@ -673,6 +673,11 @@ void test_refusals()
     UT_CHECK(b.refuses(tables, "of \"plates\": it isn't a valid body where it stands, with its points on the grid: a "
                                "face has a loop without area; input parts is from"));
   }
+  /* more ids than a value may have: 15 for each cube */
+  b.options.limits.max_ids = 29;
+  UT_CHECK(b.refuses({good}, "body.realize: the parts have more points and faces than the 29 ids that a value may have; "
+                             "input parts is from"));
+  b.options.limits.max_ids = RunLimits().max_ids;
   /* a prototype of another type */
   b.start();
   DefMaker d(*b.table, "d1");

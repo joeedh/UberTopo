@@ -334,7 +334,7 @@ def d1 script
 
 **The promise** (PD-017, since 2026-12-24): every later version of UberTopo reads a graph text and a values text of version 1 that use only ops of the product, and gives the same result.
 
-- **The same result** means the same faces with their ids, draw keys, rooms, positions, classes, materials and thickness, and the same placements. The hash of a whole value isn't promised, since it depends on how the value is stored.
+- **The same result** means the same faces with their ids, draw keys, rooms, positions, classes, materials, thickness and extra columns, the same wires, and the same placements. For tables it also means the same rows, with their ids, draw keys and columns. The hash of a whole value isn't promised, since it depends on how the value is stored.
 - **Not part of the promise,** because no kept text has them yet: grids, snapshots, feedback and refs from a document. Neither are scripts, whose language will be replaced.
 - **Texts made before 2026-12-24** aren't covered. They are made again from their documents.
 
@@ -343,7 +343,7 @@ def d1 script
 - **To change such an op,** add one with another name, or teach the reader to read the old form. It can't do that yet.
 
 **The test:**
-- `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`. They are copies of the texts in the folder above, which may still change with their documents.
+- `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`, and since plan 6 also `power-line-1`, `barriers-1` and `joined-pole-1`. They are copies of the texts in the folder above, which may still change with their documents.
 - `test_proc_kept_texts` reads them, runs them, and compares the results with hashes in the test. It also has the hash of each file.
 - **Never change or make these files again.** No program writes to that folder. If the test fails, the code is wrong and not the files.
 - **To add one,** copy a text there under a new name, add its name to the test's table, and take the other values of the row from `test_proc_kept_texts --describe`. Do this when an op that isn't in any of the files is finished.

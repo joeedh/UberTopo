@@ -1,0 +1,480 @@
+ubertopo-proc 1
+op assembly.add 1
+op attr.get 1
+op attr.set 1
+op body.finish 1
+op body.realize 1
+op body.set_columns 1
+op column.is 1
+op column.math 1
+op column.text 1
+op corner.add 1
+op curve.polyline 1
+op curve.stations 1
+op extrude 1
+op frame.make 1
+op math.add 1
+op math.mul 1
+op place.at 1
+op place.set 1
+op profile.make 1
+op proto.make.body 1
+op revolve 1
+op section.make 1
+op section_corner.add 1
+op select 1
+op series 1
+op shape.faces 1
+op shape.set_faces 1
+op sweep 1
+op switch.curve 1
+op switch.section 1
+op waypoint.add 1
+def d1 group
+  in 1 curve "curve"
+  in 2 float "height"
+  in 3 float "post_spacing"
+  in 4 float "post_radius"
+  in 5 float "porosity"
+  in 6 string "material"
+  in 7 string "post_material"
+  out 41 coll "fence"
+  out 42 coll "posts"
+  node 101 section.make
+    before = 202 items
+    closed = value
+  node 102 sweep
+    section = 101 section
+    curve = in 1
+    material = in 6
+  node 103 body.finish
+    shape = 102 shape
+    inside = value
+  node 104 shape.faces
+    shape = 102 shape
+  node 105 attr.get
+    param name "class"
+    items = 104 faces
+  node 106 column.is
+    a = 105 values
+    text = value
+  node 107 select
+    choice = 106 flags
+    no = none
+    no_number = value
+    no_text = none
+    yes = none
+    yes_number = in 5
+    yes_text = none
+  node 108 attr.set
+    param name "porosity"
+    items = 104 faces
+    values = 107 values
+  node 109 body.set_columns
+    body = 103 body
+    faces = 108 items
+  node 110 proto.make.body
+    content = 109 body
+    before = none
+  node 111 frame.make
+    at = value
+    x = value
+    z = value
+  node 112 place.set
+    prototype = 110 prototype
+    frame = 111 frame
+    mirrored = value
+    key = value
+  node 113 math.add
+    a = in 2
+    b = value
+  node 114 section.make
+    before = 214 items
+    closed = value
+  node 115 revolve
+    section = 114 section
+    segments = value
+    material = in 7
+  node 116 body.finish
+    shape = 115 shape
+    inside = value
+  node 117 proto.make.body
+    content = 116 body
+    before = none
+  node 118 curve.stations
+    curve = in 1
+    spacing = in 3
+    anchor = value
+  node 119 place.at
+    frames = 118 items
+    prototype = 117 prototype
+    mirror = value
+  node 201 section_corner.add
+    before = none
+    key = value
+    x = value
+    y = value
+    class = value
+  node 202 section_corner.add
+    before = 201 items
+    key = value
+    x = value
+    y = in 2
+    class = value
+  node 211 section_corner.add
+    before = none
+    key = value
+    x = value
+    y = value
+    class = value
+  node 212 section_corner.add
+    before = 211 items
+    key = value
+    x = in 4
+    y = value
+    class = value
+  node 213 section_corner.add
+    before = 212 items
+    key = value
+    x = in 4
+    y = 113 value
+    class = value
+  node 214 section_corner.add
+    before = 213 items
+    key = value
+    x = value
+    y = 113 value
+    class = value
+  result 41 = 112 items
+  result 42 = 119 items
+def d2 group
+  in 1 curve "curve"
+  in 2 float "height"
+  in 3 float "thickness"
+  in 4 bool "coping"
+  in 5 float "coping_width"
+  in 6 string "material"
+  in 7 string "coping_material"
+  in 8 float "sign_spacing"
+  out 41 coll "wall"
+  out 42 coll "signs"
+  node 101 math.mul
+    a = in 3
+    b = value
+  node 102 math.mul
+    a = 101 value
+    b = value
+  node 103 math.mul
+    a = in 5
+    b = value
+  node 104 math.mul
+    a = 103 value
+    b = value
+  node 105 math.add
+    a = in 2
+    b = value
+  node 106 math.add
+    a = in 2
+    b = value
+  node 107 section.make
+    before = 204 items
+    closed = value
+  node 108 section.make
+    before = 219 items
+    closed = value
+  node 109 switch.section
+    choice = in 4
+    no = 107 section
+    yes = 108 section
+  node 110 sweep
+    section = 109 value
+    curve = in 1
+    material = value
+  node 111 shape.faces
+    shape = 110 shape
+  node 112 attr.get
+    param name "class"
+    items = 111 faces
+  node 113 column.is
+    a = 112 values
+    text = value
+  node 114 select
+    choice = 113 flags
+    no = none
+    no_number = none
+    no_text = in 6
+    yes = none
+    yes_number = none
+    yes_text = in 7
+  node 115 attr.set
+    param name "material"
+    items = 111 faces
+    values = 114 values
+  node 116 shape.set_faces
+    shape = 110 shape
+    faces = 115 items
+  node 117 body.finish
+    shape = 116 shape
+    inside = value
+  node 118 proto.make.body
+    content = 117 body
+    before = none
+  node 119 frame.make
+    at = value
+    x = value
+    z = value
+  node 120 place.set
+    prototype = 118 prototype
+    frame = 119 frame
+    mirrored = value
+    key = value
+  node 121 math.add
+    a = 101 value
+    b = value
+  node 122 profile.make
+    before = 224 items
+  node 123 series
+    first = value
+    count = value
+  node 124 attr.get
+    param name "number"
+    items = 123 items
+  node 125 column.math
+    param op add
+    a = 124 values
+    b = none
+    number = value
+  node 126 attr.set
+    param name "height"
+    items = 123 items
+    values = 125 values
+  node 127 extrude
+    profile = 122 profile
+    storeys = 126 items
+    base = value
+    parapet = value
+  node 128 shape.faces
+    shape = 127 shape
+  node 129 column.text
+    rows = 128 faces
+    text = value
+  node 130 attr.set
+    param name "class"
+    items = 128 faces
+    values = 129 values
+  node 131 shape.set_faces
+    shape = 127 shape
+    faces = 130 items
+  node 132 body.finish
+    shape = 131 shape
+    inside = value
+  node 133 proto.make.body
+    content = 132 body
+    before = none
+  node 134 curve.stations
+    curve = in 1
+    spacing = in 8
+    anchor = value
+  node 135 place.at
+    frames = 134 items
+    prototype = 133 prototype
+    mirror = value
+  node 136 column.text
+    rows = 135 items
+    text = value
+  node 137 attr.set
+    param name "material"
+    items = 135 items
+    values = 136 values
+  node 201 section_corner.add
+    before = none
+    key = value
+    x = 101 value
+    y = value
+    class = value
+  node 202 section_corner.add
+    before = 201 items
+    key = value
+    x = 101 value
+    y = in 2
+    class = value
+  node 203 section_corner.add
+    before = 202 items
+    key = value
+    x = 102 value
+    y = in 2
+    class = value
+  node 204 section_corner.add
+    before = 203 items
+    key = value
+    x = 102 value
+    y = value
+    class = value
+  node 211 section_corner.add
+    before = none
+    key = value
+    x = 101 value
+    y = value
+    class = value
+  node 212 section_corner.add
+    before = 211 items
+    key = value
+    x = 101 value
+    y = in 2
+    class = value
+  node 213 section_corner.add
+    before = 212 items
+    key = value
+    x = 103 value
+    y = in 2
+    class = value
+  node 214 section_corner.add
+    before = 213 items
+    key = value
+    x = 103 value
+    y = 105 value
+    class = value
+  node 215 section_corner.add
+    before = 214 items
+    key = value
+    x = value
+    y = 106 value
+    class = value
+  node 216 section_corner.add
+    before = 215 items
+    key = value
+    x = 104 value
+    y = 105 value
+    class = value
+  node 217 section_corner.add
+    before = 216 items
+    key = value
+    x = 104 value
+    y = in 2
+    class = value
+  node 218 section_corner.add
+    before = 217 items
+    key = value
+    x = 102 value
+    y = in 2
+    class = value
+  node 219 section_corner.add
+    before = 218 items
+    key = value
+    x = 102 value
+    y = value
+    class = value
+  node 221 corner.add
+    before = none
+    key = value
+    x = value
+    y = 101 value
+    ring = value
+  node 222 corner.add
+    before = 221 items
+    key = value
+    x = value
+    y = 101 value
+    ring = value
+  node 223 corner.add
+    before = 222 items
+    key = value
+    x = value
+    y = 121 value
+    ring = value
+  node 224 corner.add
+    before = 223 items
+    key = value
+    x = value
+    y = 121 value
+    ring = value
+  result 41 = 120 items
+  result 42 = 137 items
+def d3 root
+  out 1 coll "fence"
+  out 2 coll "posts"
+  out 3 coll "wall"
+  out 4 coll "signs"
+  out 5 coll "joined"
+  out 6 int "bent"
+  node 51 curve.polyline
+    before = none
+    closed = value
+  node 54 curve.polyline
+    before = none
+    closed = value
+  node 55 curve.polyline
+    before = 63 items
+    closed = value
+  node 56 switch.curve
+    choice = value
+    no = 54 curve
+    yes = 55 curve
+  node 60 math.mul
+    a = value
+    b = value
+  node 61 math.add
+    a = value
+    b = 60 value
+  node 62 waypoint.add
+    before = none
+    key = value
+    x = value
+    y = value
+    z = value
+  node 63 waypoint.add
+    before = 62 items
+    key = value
+    x = value
+    y = value
+    z = 61 value
+  node 101 group d1
+    1 = 51 curve
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+    6 = value
+    7 = value
+  node 102 group d2
+    1 = 56 value
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+    6 = value
+    7 = value
+    8 = value
+  node 111 assembly.add
+    before = none
+    name = value
+    items = 101 42
+  node 112 assembly.add
+    before = 111 parts
+    name = value
+    items = 102 41
+  node 113 assembly.add
+    before = 112 parts
+    name = value
+    items = 101 41
+  node 114 body.realize
+    parts = 113 parts
+  node 115 proto.make.body
+    content = 114 body
+    before = none
+  node 116 frame.make
+    at = value
+    x = value
+    z = value
+  node 117 place.set
+    prototype = 115 prototype
+    frame = 116 frame
+    mirrored = value
+    key = value
+  result 1 = 101 41
+  result 2 = 101 42
+  result 3 = 102 41
+  result 4 = 102 42
+  result 5 = 117 items
+  result 6 = 114 bent
+end

@@ -29,6 +29,7 @@ op shape.set_faces 1
 op sweep 1
 op switch.curve 1
 op switch.section 1
+op waypoint.add 1
 def d1 group
   in 1 curve "curve"
   in 2 float "height"
@@ -403,12 +404,30 @@ def d3 root
     before = none
     closed = value
   node 55 curve.polyline
-    before = none
+    before = 63 items
     closed = value
   node 56 switch.curve
     choice = value
     no = 54 curve
     yes = 55 curve
+  node 60 math.mul
+    a = value
+    b = value
+  node 61 math.add
+    a = value
+    b = 60 value
+  node 62 waypoint.add
+    before = none
+    key = value
+    x = value
+    y = value
+    z = value
+  node 63 waypoint.add
+    before = 62 items
+    key = value
+    x = value
+    y = value
+    z = 61 value
   node 101 group d1
     1 = 51 curve
     2 = value
