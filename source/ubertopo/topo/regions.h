@@ -23,10 +23,14 @@
  *     A (from its T(f), face_tess.h). If it lies on B, A and B touch without
  *     a recorded contact, and the build fails (TouchingShell).
  *  4. Regions: region 0 is unbounded; every outer shell starts a region.
- *  5. IDs: region 0 is unbounded_region_id(); a region whose face sides carry
- *     hint h is region_id(h, min side ID); otherwise region_id_from_sides.
- *     Conflicting hints are reported (the majority wins, ties to the smallest
- *     hint); the same hint on two regions is a warning.
+ *  5. IDs (DEC-017, ident/id.h): region 0 is unbounded_region_id(). A region
+ *     whose face sides carry hints is named by the one that wins: the majority,
+ *     and of a tie the smallest. If no other region is won by that hint h, the
+ *     ID is region_id_from_hint(h), which doesn't change with the faces. If
+ *     several are, each is region_id(h, min side ID). A region without a hint
+ *     is region_id_from_sides(min side ID).
+ *     Different hints in one region are reported, and so is one hint that wins
+ *     several regions. Both are warnings.
  *  6. Region columns that aren't Topo are carried over from the previous
  *     region set by persistent ID.
  *  7. Container hints (".v/.e.container_hint") resolve to region containers.
