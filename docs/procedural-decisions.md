@@ -141,6 +141,7 @@ The owner approved [plan 3](plans/2026-12-23-evaluator-core.md) with its five re
 
 ### PD-017: The promise to read old graph texts starts after plan 5
 - **Decided:** until then a text is made again from its document. A text that was kept without its document may become unreadable.
+- **Started** on 2026-12-24: [the promise, its files and its test](design/procedural-ir-text.md#old-texts).
 
 **Shown to the owner with the questions, without an objection:** the rows of a collection keep the order in which they were made, and the default limits are
 512 MB for each worker's cache and 2 GB for each run.

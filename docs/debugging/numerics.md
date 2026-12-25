@@ -252,3 +252,14 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   lattice configurations with 1 to 4096 ulp perturbations (reaches B), and rational parametrisations
   of co-circular and co-spherical sets. Require at least 10^4 hits per stage of each predicate.
   See [numerics-foundations.md](../design/numerics-foundations.md#test-design).
+
+## A count is one too small on some turned walls
+
+- **Symptom:** `layout.grid` put one window on a wall of 6 m where two bays fit exactly, but only on walls of some turned
+  buildings. The same wall along an axis had both.
+- **Cause:** `extrude` rounds the points to a grid of 2⁻¹³ m, so a slanted wall can be up to 0.17 mm shorter than in the
+  outline. The number of bays is a length divided by the spacing and rounded down, and 1.99998 becomes 1.
+- **Fix / technique:**
+  - Allow a shortage above the largest rounding error, here 0.5 mm, and never more than a small part of a bay.
+  - Any `floor` of a length measured on rounded points has this fault. Test it with sizes that fit exactly, at many
+    angles: 351 of 800 walls at 200 angles were too short (`test_shape_openings`). Random sizes nearly never show it.

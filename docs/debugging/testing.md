@@ -210,3 +210,16 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
     outside the repository from the copy, the library's other `.cc` files and the test's source. Leave the library itself out of the link. Take the compiler's
     flags from the build's `compile_commands.json` or its ninja files.
   - Compare the results' hashes with the committed ones, so that a remedy that is tried in the copy is known to give the same.
+
+## A changed input is measured as if almost nothing had to run
+
+- **Symptom:** in `test_proc_building_proof --times`, another window spacing seemed to cost far less than it should. Only
+  one op ran, and 80 results came from the cache.
+- **Cause:** each round changed the spacing by a little. As many windows fitted as before, and `layout.grid` spreads them
+  evenly, so its result was equal and nothing after it had to run.
+- **Fix / technique:**
+  - Use a new value that changes the result, here 2 m instead of 2.5 m.
+  - Clear the cache before each round, run the old value, and time only the run with the new one. Otherwise the cache
+    still has the results of earlier rounds.
+  - Print the number of ops that ran (`RunResult::stats.op_runs`) beside the time. A number that is too small shows the
+    fault at once.

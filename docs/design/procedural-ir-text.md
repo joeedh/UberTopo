@@ -2,7 +2,7 @@
 
 Status: **built** (2026-12-23), by the [bridge spike](../plans/2026-12-23-bridge-spike.md) and the [evaluator
 core](../plans/2026-12-23-evaluator-core-outcome.md). The [placement record](../plans/2026-12-24-placement-record-outcome.md) added types and ops
-(2026-12-24), and left the grammar as it was. Version 1 carries no promise to read old files; that starts after plan 5 (PD-017). A whole
+(2026-12-24), and left the grammar as it was. Since plan 5, later versions still read what this one wrote (see ["Old texts"](#old-texts)). A whole
 example is `facade.graph.txt` with `facade.values.txt` in `source/ubertopo/tests/data/proc/`, and one with placements is `placement.graph.txt`
 with `placement.values.txt`. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
 
@@ -329,3 +329,21 @@ def d1 script
   the name of an enum's item. The text doesn't have it. A list hashes the same as a parameter and on a link.
 - **Of a grid:** over the rows, the columns and the bits of the samples, without the type's name. `0` and `-0` are different samples. An op's
   key in the cache has the type's name, this hash, and the size as the text says it.
+
+## Old texts
+
+**The promise** (PD-017, since 2026-12-24): every later version of UberTopo reads a graph text and a values text of version 1 that use only ops of the product, and gives the same result.
+
+- **The same result** means the same faces with their ids, draw keys, rooms, positions, classes, materials and thickness, and the same placements. The hash of a whole value isn't promised, since it depends on how the value is stored.
+- **Not part of the promise,** because no kept text has them yet: grids, snapshots, feedback and refs from a document. Neither are scripts, whose language will be replaced.
+- **Texts made before 2026-12-24** aren't covered. They are made again from their documents.
+
+**What this means for changes in the code:**
+- **A text names each op with its version, and has a line for each input and parameter.** The reader refuses another version, and a text with a line too few or too many. So an op that has been used in such a text can't change its results, its version, its inputs or its parameters.
+- **To change such an op,** add one with another name, or teach the reader to read the old form. It can't do that yet.
+
+**The test:**
+- `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`. They are copies of the texts in the folder above, which may still change with their documents.
+- `test_proc_kept_texts` reads them, runs them, and compares the results with hashes in the test. It also has the hash of each file.
+- **Never change or make these files again.** No program writes to that folder. If the test fails, the code is wrong and not the files.
+- **To add one,** copy a text there under a new name, add its name to the test's table, and take the other values of the row from `test_proc_kept_texts --describe`. Do this when an op that isn't in any of the files is finished.

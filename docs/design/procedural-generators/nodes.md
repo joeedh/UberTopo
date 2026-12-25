@@ -1,7 +1,7 @@
 # Procedural generators: the nodes and their order
 
-Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stage 0 is built, except for the nodes that are
-listed there as missing, and so are the first nodes of stage 1. The other nodes of the later stages are **proposals**, except where "Exists" says that stage 0 has them. "Exists" was
+Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stages 0 and 1 are built, except for the nodes that are
+listed there as missing. The nodes of the later stages are **proposals**, except where "Exists" says that stage 0 has them. "Exists" was
 checked in the source on 2026-12-20, and on 2026-12-24 for placements.
 
 ## 3. Helper nodes by stage
@@ -106,10 +106,8 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 
 ### Stage 1. Buildings (completes G1)
 
-**[Plan 5](../../plans/2026-12-24-simple-building.md) builds this stage, with other in- and outputs than this table:** the ops work on a light `shape`, and
-`body.finish` makes the `Body` at the end (PD-024). [Its ops](../../plans/2026-12-24-simple-building/ops.md) count where the two differ.
-
-**Built** ([outcome](../../plans/2026-12-24-simple-building-outcome.md)):
+**Built** by [plan 5](../../plans/2026-12-24-simple-building-outcome.md) (2026-12-24). The ops work on a light `shape`, and `body.finish` makes the `Body` at the end (PD-024).
+[ops.md](../../plans/2026-12-24-simple-building/ops.md) has all in- and outputs and errors, and [procedural-buildings.md](../procedural-buildings.md) says how to make a building with them.
 
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by |
 |---|---|---|---|---|---|
@@ -150,7 +148,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `sweep` | Op | Profile, polyline, corner rule → Body | Straight prisms with mitred corners; upright or minimally twisting | (profile edge, path segment) | G2, G5 | No; a curved `Sweep` surface is planned for P4d | M |
 | `revolve` | Op | Profile, segments → Body | Faceted turned shape: poles, trunks, tanks | (profile edge, segment) | G2, G4 | Tests only, on UV meshes: `tests/gen/uv_cases/shapes.h` | S |
 | `body.mirror` | Op | Body, plane → Body | Adds the mirrored half; what lies on the plane is shared, not copied | ("mirror"), parent is the source element | G2 | No (Boolean operands can be mirrored: `csg/input.h`) | M |
-| `proto.make` | Op | Body → Proto | Makes a shared part | – | G2, G4, G5 | Yes, as `proto.make.TYPE` in stage 0. A type for bodies comes with plan 5 | S |
+| `proto.make` | Op | Body → Proto | Makes a shared part | – | G2, G4, G5 | Yes, as `proto.make.TYPE` in stage 0, and as `proto.make.body` in stage 1 | S |
 | `connector.add` | Op | list, name, kind, point, directions → list | Adds a connector to the list that `proto.make` takes. Only for calculated numbers; constants are entries of a parameter | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
 | `place.at`, `place.connectors`, `place.mate` (fastened) | Op | See stage 0 | Put parts on frames, give their connectors as frames, and attach parts to them | See stage 0 | G2–G5 | Yes, in stage 0 | M |
 | `wire.span` | Op | Coll with `frame` and `to_frame`, sag, radius → Body | Catenary wires with a radius attribute | (pair key, wire number) | G2 | Partly: `curves/catenary.h`, `Editor::make_edge`, `set_edge_curve` | S |
@@ -217,9 +215,8 @@ Each generator was walked through its nodes.
 pairs of frames for the wires ([proof.md](../../plans/2026-12-24-placement-record/proof.md)). It doesn't have the ground heights. In G2 the insulators
 sit on connectors of the cross-arm, so no array is needed, and the materials are a column of the instances.
 
-**What is proven of G1's path:** plan 3 ran its middle part from a text without coredcc, for walls that are given as a list:
-`wall.rows` → `filter` → `layout.grid` → `random.pick` → `attr.set`, behind a `switch` for the level of detail. The
-longest chain of `column.*` nodes in it is 5.
+**G1's whole path is proven:** plan 5 ran it from a text without coredcc, once with a flat roof and once with `roof.pitched`, with a `switch` for the level of
+detail before the materials ([stage 5](../../plans/2026-12-24-simple-building-outcome/stage-5-proof.md)).
 
 What the walk changed:
 - **The placement record moved from stage 2 to stage 1.** G1 builds in its own frame, so it needs one to be
@@ -232,4 +229,4 @@ What the walk changed:
   first.
 
 Stages 0 and 1 can be built side by side. The stage 1 operators are plain functions with their own tests, and
-need the evaluator only when they become nodes. G1 is finished when it runs from IR text without coredcc.
+need the evaluator only when they become nodes. G1 was to be finished when it runs from IR text without coredcc, which it does since plan 5.

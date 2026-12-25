@@ -51,12 +51,14 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-core.md](design/procedural-core.md) — **Draft v0.4** (DEC-025, DEC-027): the procedural core's requirements, persistent IDs, one IR, node groups, feedback cycles, determinism tiers, what is built of them; open items OI-PC-3, -7, -8
 
-- [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, lists, grids, literals, types, switches, what is checked, limits, hashes
+- [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, lists, grids, literals, types, switches, what is checked, limits, hashes, and the promise to read old texts
 
 - [procedural-placements.md](design/procedural-placements.md) — Frames, prototypes with connectors, and placements: the agreed columns, mirroring, what each `place.*` op does and refuses, the reader for hosts, and what a type with shared parts tells the cache
 
+- [procedural-buildings.md](design/procedural-buildings.md) — How to make a building with a graph: the order of the nodes, and what can go wrong when users change the inputs
+
 - [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted): the minimum set of five generators, risks, questions for the owner. Its other sections, in `design/procedural-generators/`:
-  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stage 0 with the placement ops is built, the rest are proposals), and each generator's path through them
+  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stages 0 and 1 are built, the rest are proposals), and each generator's path through them
   - [assemblies.md](design/procedural-generators/assemblies.md) — Onshape and SolidWorks compared, connectors and mates, what is built of the minimum version and what plan 9 adds
   - [houdini.md](design/procedural-generators/houdini.md) — What to take from Houdini, and what not
 
@@ -72,7 +74,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 Plans must be pressure-tested by a fresh-context agent before implementation.
 
-- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 and 4 found for the next ones; later tasks and open questions
+- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 5 found for the next ones; later tasks and open questions
 - [2026-12-23-bridge-spike.md](plans/2026-12-23-bridge-spike.md) — Procedural plan 2, the bridge spike (**done**): a coredcc `GraphDef` to IR text to a result, run again without coredcc; id rules for groups
 - [2026-12-23-bridge-spike-outcome.md](plans/2026-12-23-bridge-spike-outcome.md) — What the bridge spike showed: answers, what goes to plans 3 to 7, what is for the owner. The reports, in `plans/2026-12-23-bridge-spike-outcome/`:
   - [stages-1-2-text-and-bridge.md](plans/2026-12-23-bridge-spike-outcome/stages-1-2-text-and-bridge.md) — The text of a graph, a first bridge, and what editing does to a feedback pair
@@ -97,11 +99,16 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [runner.md](plans/2026-12-23-evaluator-core/runner.md) — `switch`, determinism tiers, the cache's limits with measured sizes, threads, ids inside groups, compatibility
   - [proof.md](plans/2026-12-23-evaluator-core/proof.md) — The graph that the last stage builds, node by node with types
   - [tests.md](plans/2026-12-23-evaluator-core/tests.md) — The tests by stage, and the failures that draft 1's tests would have missed
-- [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5 so far: stages 1 to 4 with their differences from the plan, tests and times, and what the later stages have to know
-- [2026-12-24-simple-building.md](plans/2026-12-24-simple-building.md) — Procedural plan 5, the simple building (G1), **approved, being built**: decisions, what was tried, stages, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-simple-building/`:
+- [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
+  - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines
+  - [stage-2-bodies.md](plans/2026-12-24-simple-building-outcome/stage-2-bodies.md) — The types `shape` and `body`, `extrude`, `body.finish`
+  - [stage-3-openings.md](plans/2026-12-24-simple-building-outcome/stage-3-openings.md) — `face.openings`, random buildings against the full check, the share of ids
+  - [stage-4-roofs.md](plans/2026-12-24-simple-building-outcome/stage-4-roofs.md) — `roof.pitched`
+  - [stage-5-proof.md](plans/2026-12-24-simple-building-outcome/stage-5-proof.md) — The proof graphs, P1 to P8, times, old texts
+- [2026-12-24-simple-building.md](plans/2026-12-24-simple-building.md) — Procedural plan 5, the simple building (G1), **built**: decisions, what was tried, stages, risks, claims, questions for the owner. By topic, in `plans/2026-12-24-simple-building/`:
   - [shape.md](plans/2026-12-24-simple-building/shape.md) — The types `shape` and `body`: points, faces and spaces as tables, ids, draw keys, names of classes and materials
   - [ops.md](plans/2026-12-24-simple-building/ops.md) — Every op with inputs, outputs, checks and errors
-  - [proof.md](plans/2026-12-24-simple-building/proof.md) — The graph of the last stage, what it has to show, the other tests, the measurements
+  - [proof.md](plans/2026-12-24-simple-building/proof.md) — The proof graphs, what they have to show, the other tests, the measurements
   - [pressure-test.md](plans/2026-12-24-simple-building/pressure-test.md) — The 11 findings on draft 1, and what changed for each
 - [2026-12-24-placement-record-outcome.md](plans/2026-12-24-placement-record-outcome.md) — The outcome of plan 4: a summary, each stage with its differences from the plan and its measurements, what CI has tested, what is open
 - [2026-12-24-placement-record.md](plans/2026-12-24-placement-record.md) — Procedural plan 4, the placement record (**done**, merged 2026-12-24): instances, prototypes with named connectors, frames; decisions, stages, risks, claims, the owner's answers. The design, in `plans/2026-12-24-placement-record/`:

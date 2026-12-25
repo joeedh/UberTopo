@@ -7,9 +7,9 @@
 Status: **draft**, 2026-12-20. The owner accepted the recommendations of §8 (PD-003 to PD-008 in
 [procedural-decisions.md](../procedural-decisions.md)). The nodes of stage 0 are built (2026-12-23, [plan
 3](../plans/2026-12-23-evaluator-core-outcome.md)), and so are frames, prototypes and placements (2026-12-24, [plan
-4](../plans/2026-12-24-placement-record-outcome.md), described in [procedural-placements.md](procedural-placements.md)). The other node lists and
-the rest are still proposals. This is
-not an implementation plan.
+4](../plans/2026-12-24-placement-record-outcome.md), described in [procedural-placements.md](procedural-placements.md)). The nodes of stage 1 and with them the first generator, G1, are built too (2026-12-24, [plan
+5](../plans/2026-12-24-simple-building-outcome.md), described in [procedural-buildings.md](procedural-buildings.md)). The other node lists and
+the rest are still proposals. This is not an implementation plan.
 
 | Sections | File |
 |---|---|
@@ -58,7 +58,11 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **Why it is in the set:** "all building types" in [requirements.md](../requirements.md); R1, R2, R3 and R7.
 - **Depends on:** stages 0 and 1.
 - **Proves:** regions and their occupancy come out right, openings are real holes with a separate pane face,
-  and adding a storey leaves the ids of the others alone.
+  and adding a storey leaves the ids of the others alone. All three hold ([results](../plans/2026-12-24-simple-building-outcome.md#the-proofs)).
+- **State:** built. The graphs are `building.graph.txt` and `house.graph.txt` in `source/ubertopo/tests/data/proc/`. They differ from the description above:
+  - a graph makes one building, and plan 9 repeats it for each row of a table of footprints (PD-023);
+  - all storeys have the same outline;
+  - pitched roofs need a rectangular plan.
 
 ### G2. Barriers and power lines
 - **Output:** fences (sheets with a porosity attribute), noise and perimeter walls, rows of poles or simple
