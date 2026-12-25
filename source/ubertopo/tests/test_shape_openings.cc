@@ -171,6 +171,11 @@ void test_buildings()
       {"two calls on one wall, with other depths",
        {one, {{{{{"wall a 0", 2, 1, 1, 1, ""}}}, 0.25}, {{{{"wall a 0", 4, 1, 1, 1, "door"}}}, 1}}},
        "1 door 1 floor 1 pane 8 reveal 1 roof 4 wall", 2, 180 - 1.25},
+      /* the lower reveal of the first call is beside the second opening, but not along x or y */
+      {"beside the reveals of a first call in a blunt corner",
+       {{blunt, equal_storeys(1, 3)},
+        {{{{{"wall b 0", 1.25, 1, 0.5, 1, ""}}}, 1.2}, {{{{"wall a 0", 9.45, 0.5, 1, 1, ""}}}, 0.9}}},
+       "1 floor 2 pane 8 reveal 1 roof 4 wall", 2, 144 - 0.6 - 0.9, 1e-3},
       {"a pane in a pane",
        {one, {{{{{"wall a 0", 2, 1, 2, 1, ""}}}, 0.25}, {{{{"pane a 0", 1, 0.25, 0.5, 0.5, "hatch"}}}, 0.5}}},
        "1 floor 1 hatch 1 pane 8 reveal 1 roof 4 wall", 2, 180 - 0.5 - 0.125},

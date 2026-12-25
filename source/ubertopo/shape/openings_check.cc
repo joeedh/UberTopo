@@ -112,6 +112,7 @@ private:
   Span along(const Solid &solid, Axis axis) const;
   bool apart(const Solid &a, const Solid &b, Axis axis) const;
   bool meets(const Solid &opening, const Solid &other) const;
+  bool beside(const Solid &opening, const Solid &face) const;
   bool surrounds(int face, int inner) const;
 
   const Shape &s_;
@@ -227,8 +228,9 @@ bool Meeting::apart(const Solid &a, const Solid &b, Axis axis) const
   return is_apart(along(a, axis), along(b, axis));
 }
 
-/* Two convex things are apart if they are so along some axis. For upright rectangles and boxes these axes are all that
- * can matter. A sloped face or one with another outline may count as met although the opening only passes near it. */
+/* Two convex things are apart if they are so along some axis. For the boxes and the upright and level rectangles of a
+ * building these axes are all that can matter. A sloped face or one with another outline may count as met although the
+ * opening only passes near it. */
 bool Meeting::meets(const Solid &a, const Solid &b) const
 {
   if (is_apart(a.at[1], b.at[1]) || is_apart(a.at[2], b.at[2])) {
@@ -244,8 +246,25 @@ bool Meeting::meets(const Solid &a, const Solid &b) const
   if (frame_apart(wall)) {
     return false;
   }
-  return b.opening >= 0 ? !frame_apart(walls_[openings_[b.opening].wall])
-                        : !apart(a, b, b.normal) && !surrounds(b.face, wall.face);
+  if (b.opening >= 0) {
+    return !frame_apart(walls_[openings_[b.opening].wall]);
+  }
+  return !apart(a, b, b.normal) && !beside(a, b) && !surrounds(b.face, wall.face);
+}
+
+/* Whether the opening is beside a side of the face, seen from above. A level reveal needs it. */
+bool Meeting::beside(const Solid &opening, const Solid &face) const
+{
+  const int loop = s_.loops()->first_loop(face.face), count = s_.loops()->size(loop);
+  const int *points = s_.loops()->points(loop);
+  for (int i = 0; i < count; i++) {
+    const StepPoint &p = (*s_.places())[points[i]], &q = (*s_.places())[points[i + 1 < count ? i + 1 : 0]];
+    const double x = double(q.x) - p.x, y = double(q.y) - p.y, size = std::sqrt(x * x + y * y);
+    if (size > 0 && apart(opening, face, Axis{y / size, -x / size, 0})) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /* Whether @p inner fills a hole of @p face, or lies beside it in the same plane: then they share three points. The
