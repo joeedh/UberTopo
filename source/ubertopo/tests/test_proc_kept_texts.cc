@@ -1,5 +1,6 @@
-/* The promise of PD-017: later versions still read these texts of procedural graphs, and get the same buildings
- * (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No program writes that folder.
+/* The promise of PD-017: later versions still read these texts of procedural graphs, and get the same buildings,
+ * power lines and barriers (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No
+ * program writes that folder.
  *
  * If this test fails, the reader or an op is wrong, and not the files. A change that needs another text gets another
  * file and another row in kKept, and the rows that are there stay.
@@ -14,6 +15,7 @@
 using namespace ubertopo;
 using namespace ubertopo::proc;
 using namespace ubertopo::test;
+using shape::BodyParts;
 
 namespace {
 
@@ -21,17 +23,28 @@ struct Kept {
   const char *name;
   /* Of the bytes of the two files. */
   const char *graph, *values;
-  /* Of describe(). */
+  /* Of describe(), or of describe_tables(). */
   const char *result;
+  /* The number of faces of each class, or what tables_text() says. */
   const char *classes;
+  /* The run gives tables of placed parts, and not one placed building. */
+  bool tables = false;
 };
 constexpr Kept kKept[] = {
     {"building-1", "7e58e54863569b9b706ebc9e403db09c", "e631306b56ed877c9faf4f330b78d4e7",
-     "bb5f09e625f732ffaeefb110ee4e0052",
-     "1 door 3 floor 6 parapet 156 reveal 1 roof 10 tall_window 18 wall 28 window"},
+     "bb5f09e625f732ffaeefb110ee4e0052", "1 door 3 floor 6 parapet 156 reveal 1 roof 10 tall_window 18 wall 28 window"},
     {"house-1", "092ed84342e953d396ea8463d9575dcb", "eeba465cb9e66fd2b377988038a819fe",
-     "f9ec0da5c3c2e735140033d3668a2589",
-     "3 floor 2 gable 80 reveal 2 roof 8 wall 20 window"},};
+     "f9ec0da5c3c2e735140033d3668a2589", "3 floor 2 gable 80 reveal 2 roof 8 wall 20 window"},
+    {"power-line-1", "499b6a09f4658821792e58f78541368b", "15ad991f193686b90aaa64adedbb5027",
+     "6bf090749c0d12acc509562f2aff5c89",
+     "9 9(1) 9(1) 27(1) 24(20) 8(8)", true},
+    {"barriers-1", "81a2c9f50a7f6a611e2fca88b9c8572b", "b05a0bd74815dd84e3f9bcc0a6913533",
+     "e01f4b3178bc31c0e96728174ef9ca2e",
+     "1(1) 39(1) 1(1) 4(1) 1(1)", true},
+    {"joined-pole-1", "5f40f7cc089bf22d7d4872f62b62b03b", "fbe5b2a14fc8cdcb2fd0ecd5335a1424",
+     "951ca2e09284f4e784d09dd5c5bbae69",
+     "9 9(1) 24(20) 8(8)", true},
+};
 
 std::string text_hash(const std::string &text)
 {
@@ -86,10 +99,183 @@ std::string describe(const RunResult &r)
   return out.c_str();
 }
 
+/* The same for a run that gives tables, and maybe a few numbers: every row with its columns, and every body once. */
+class Tables {
+public:
+  explicit Tables(const RunResult &r)
+  {
+    for (const Datum &d : r.outputs) {
+      if (!d.object()) {
+        append(out_, "number ");
+        append_int(out_, d.value().i);
+        append(out_, "\n");
+        continue;
+      }
+      table(static_cast<const Collection &>(*d.object()));
+    }
+  }
+  std::string text() const
+  {
+    return out_.c_str();
+  }
+
+private:
+  void id(const char *what, const PersistentId &v)
+  {
+    append(out_, what);
+    append_hash(out_, v);
+  }
+  void numbers(const Cells &cells, int row, int count)
+  {
+    for (int c = 0; c < count; c++) {
+      append(out_, " ");
+      append_float(out_, cells.number(row, c));
+    }
+  }
+  void table(const Collection &items)
+  {
+    append(out_, "table\n");
+    for (int row = 0; row < items.size(); row++) {
+      id("row ", (*items.ids())[row]);
+      id(" draw ", (*items.draw_keys())[row]);
+      for (const Collection::Column &column : items.columns()) {
+        const Cells &cells = *column.cells;
+        append(out_, " ");
+        append_quoted(out_, view(column.name));
+        switch (cells.type()) {
+        case CellType::Bool:
+          append(out_, cells.boolean(row) ? " true" : " false");
+          break;
+        case CellType::Int:
+          append(out_, " ");
+          append_int(out_, cells.whole(row));
+          break;
+        case CellType::String:
+          append(out_, " ");
+          append_quoted(out_, cells.text(row));
+          break;
+        case CellType::Ref:
+          id(" ", (*cells.refs())[row]);
+          break;
+        case CellType::Prototype:
+          append(out_, " ");
+          append_int(out_, cells.place(row));
+          break;
+        default:
+          numbers(cells, row, cell_numbers(cells.type()));
+        }
+      }
+      append(out_, "\n");
+    }
+    if (const Cells *prototypes = items.find(kPrototypeColumn)) {
+      for (const ObjectPtr &p : prototypes->prototypes()) {
+        prototype(static_cast<const Prototype &>(*p));
+      }
+    }
+  }
+  void prototype(const Prototype &p)
+  {
+    append(out_, "prototype");
+    for (const Connector &c : p.connectors()) {
+      append(out_, " ");
+      append_quoted(out_, view(c.name));
+      append(out_, " ");
+      append_quoted(out_, view(c.kind));
+      for (const double v : c.frame.at) {
+        append(out_, " ");
+        append_float(out_, v);
+      }
+      for (const double v : c.frame.turn) {
+        append(out_, " ");
+        append_float(out_, v);
+      }
+    }
+    append(out_, "\n");
+    const Body &body = static_cast<const Body &>(*p.content().object());
+    BodyParts parts;
+    UT_CHECK(shape::parts_of(body, parts));
+    faces(body, parts);
+    for (const BodyParts::Wire &w : parts.wires) {
+      id("wire ", w.id);
+      id(" draw ", w.draw_key);
+      append(out_, " ");
+      append_quoted(out_, view(parts.materials[w.material]));
+      append(out_, " ");
+      append_float(out_, w.radius);
+      append(out_, " ");
+      append_float(out_, w.catenary);
+      point(parts.vertices[w.from].at);
+      point(parts.vertices[w.to].at);
+      append(out_, "\n");
+    }
+  }
+  void faces(const Body &body, const BodyParts &parts)
+  {
+    std::map<PersistentId, int> places;
+    for (const BodyParts::Face &f : parts.faces) {
+      places.emplace(f.id, int(places.size()));
+    }
+    for (const auto &[face_id, face] : faces_of(body.k, body)) {
+      id("face ", face_id);
+      id(" draw ", face.draw_key);
+      id(" front ", face.space[0]);
+      id(" back ", face.space[1]);
+      append(out_, " ");
+      append_quoted(out_, face.name);
+      append(out_, " ");
+      append_quoted(out_, face.material);
+      append(out_, " ");
+      append_float(out_, face.thickness);
+      for (const BodyParts::Column &column : parts.columns) {
+        const Cells &cells = *column.cells;
+        const int at = places.at(face_id);
+        append(out_, " ");
+        append_quoted(out_, view(column.name));
+        append(out_, " ");
+        append_float(out_, cells.type() == CellType::Bool ? double(cells.boolean(at)) : cells.as_float(at));
+      }
+      for (const std::vector<Point3> &loop : face.loops) {
+        append(out_, " |");
+        for (const Point3 &p : loop) {
+          for (const int64_t v : p) {
+            append(out_, " ");
+            append_int(out_, v);
+          }
+        }
+      }
+      append(out_, "\n");
+    }
+  }
+  void point(const geom::Point<geom::Lattice> &p)
+  {
+    for (int c = 0; c < 3; c++) {
+      append(out_, " ");
+      append_int(out_, int64_t(p[c].raw));
+    }
+  }
+
+  string out_;
+};
+/* For people: the rows of each table, with the different prototypes in brackets: `9 9(1) 24(3)`. */
+std::string tables_text(const RunResult &r)
+{
+  std::string out;
+  for (const Datum &d : r.outputs) {
+    if (!d.object()) {
+      continue;
+    }
+    const Collection &items = static_cast<const Collection &>(*d.object());
+    const Cells *prototypes = items.find(kPrototypeColumn);
+    out += (out.empty() ? "" : " ") + std::to_string(items.size());
+    out += prototypes ? "(" + std::to_string(prototypes->prototypes().size()) + ")" : "";
+  }
+  return out;
+}
+
 /* What the files of @p name give now. */
 struct Now {
   std::string graph, values, result, classes;
-  explicit Now(const std::string &name)
+  explicit Now(const std::string &name, bool tables)
   {
     const std::string graph_text = read_file("kept/" + name + ".graph.txt");
     const std::string values_text = read_file("kept/" + name + ".values.txt");
@@ -108,15 +294,15 @@ struct Now {
       return;
     }
     b.run_ok();
-    result = text_hash(describe(b.r));
-    classes = classes_text(faces_of(b.r));
+    result = text_hash(tables ? Tables(b.r).text() : describe(b.r));
+    classes = tables ? tables_text(b.r) : classes_text(faces_of(b.r));
   }
 };
 
 void test_kept()
 {
   for (const Kept &want : kKept) {
-    const Now now(want.name);
+    const Now now(want.name, want.tables);
     if (now.graph != want.graph || now.values != want.values) {
       fprintf(stderr,
               "the files data/proc/kept/%s.* were changed. Later versions have to read them as they are: put them "
@@ -136,9 +322,9 @@ int main(int argc, char **argv)
 {
   if (argc == 2 && !strcmp(argv[1], "--describe")) {
     for (const Kept &kept : kKept) {
-      const Now now(kept.name);
-      printf("    {\"%s\", \"%s\", \"%s\",\n     \"%s\",\n     \"%s\"},\n", kept.name, now.graph.c_str(),
-             now.values.c_str(), now.result.c_str(), now.classes.c_str());
+      const Now now(kept.name, kept.tables);
+      printf("    {\"%s\", \"%s\", \"%s\",\n     \"%s\",\n     \"%s\"%s},\n", kept.name, now.graph.c_str(),
+             now.values.c_str(), now.result.c_str(), now.classes.c_str(), kept.tables ? ", true" : "");
     }
     return ut_test_end();
   }
