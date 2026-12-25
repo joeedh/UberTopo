@@ -27,6 +27,7 @@
  */
 
 #include "ubertopo/dcc/complex_block.h"
+#include "ubertopo/topo/edit/report_element.h"
 
 #include "coredcc/api/change_bus.h"
 #include "coredcc/command/command.h"
@@ -62,8 +63,10 @@ inline coredcc::Status edit_status(const char *who, topo::EditCode c, const topo
 /** edit_status, also naming the element the report names by its key, when it
  * is a live vertex, edge or face of @p k (forgedcc's script geometry plan
  * §3.8): "who: NonPlanarFace at face 3f2a…". For Invalid, the first issue's
- * code too. Call it after the refusal's rollback: a row it freed isn't live, so
- * a message never names an element that is gone. */
+ * code and what it means, and an element of its issues
+ * (topo/edit/report_element.h). Call it
+ * after the refusal's rollback: a row it freed isn't live, so a message never
+ * names an element that is gone. */
 template <geom::CoordType C>
 coredcc::Status edit_status_at(const char *who, topo::EditCode c, const topo::EditReport &rep, const topo::Complex<C> &k)
 {
@@ -71,23 +74,16 @@ coredcc::Status edit_status_at(const char *who, topo::EditCode c, const topo::Ed
   if (c == topo::EditCode::Invalid && rep.validation.issues.size()) {
     msg += std::string(" (") + topo::validate_code_name(rep.validation.issues[0].code) + ")";
   }
-  const uint32_t i = rep.index;
-  ident::PersistentId id = ident::kNoId;
-  const char *word = nullptr;
-  if (rep.kind == ident::ElemKind::Vertex && i < k.verts.capacity() && k.verts.live(i)) {
-    id = k.vert_id(topo::VertRef(i)), word = "vertex";
+  if (const topo::ReportElement e = topo::report_element(k, rep); e.id != ident::kNoId) {
+    const char *word = e.kind == ident::ElemKind::Vertex ? "vertex" : e.kind == ident::ElemKind::Edge ? "edge" : "face";
+    msg += std::string(" at ") + word + " " + id_key(e.id);
   }
-  else if (rep.kind == ident::ElemKind::Edge && i < k.edges.capacity() && k.edges.live(i)) {
-    id = k.edge_id(topo::EdgeRef(i)), word = "edge";
+  const char *detail = rep.detail;
+  if (!detail && c == topo::EditCode::Invalid && rep.validation.issues.size()) {
+    detail = topo::validate_code_text(rep.validation.issues[0].code);
   }
-  else if (rep.kind == ident::ElemKind::Face && i < k.faces.capacity() && k.faces.live(i)) {
-    id = k.face_id(topo::FaceRef(i)), word = "face";
-  }
-  if (word && id != ident::kNoId) {
-    msg += std::string(" at ") + word + " " + id_key(id);
-  }
-  if (rep.detail) {
-    msg += std::string(" (") + rep.detail + ")";
+  if (detail && *detail) {
+    msg += std::string(" (") + detail + ")";
   }
   return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, msg.c_str());
 }

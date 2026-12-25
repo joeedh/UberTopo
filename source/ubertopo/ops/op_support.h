@@ -12,6 +12,7 @@
 #include "ubertopo/ops/issue.h"
 #include "ubertopo/topo/edit/editor.h"
 #include "ubertopo/topo/edit/journal.h"
+#include "ubertopo/topo/edit/report_element.h"
 
 namespace ubertopo::ops {
 
@@ -90,18 +91,8 @@ template <geom::CoordType C> struct ValueCopy {
 template <geom::CoordType C>
 OpIssue issue_of(const topo::Complex<C> &k, topo::EditCode c, const topo::EditReport &rep)
 {
-  OpIssue out{c, rep.kind, ident::kNoId, rep.detail};
-  const uint32_t i = rep.index;
-  if (rep.kind == ident::ElemKind::Vertex && i < k.verts.capacity() && k.verts.live(i)) {
-    out.id = k.vert_id(topo::VertRef(i));
-  }
-  else if (rep.kind == ident::ElemKind::Edge && i < k.edges.capacity() && k.edges.live(i)) {
-    out.id = k.edge_id(topo::EdgeRef(i));
-  }
-  else if (rep.kind == ident::ElemKind::Face && i < k.faces.capacity() && k.faces.live(i)) {
-    out.id = k.face_id(topo::FaceRef(i));
-  }
-  return out;
+  const topo::ReportElement e = topo::report_element(k, rep);
+  return {c, e.kind, e.id, rep.detail};
 }
 
 } // namespace ubertopo::ops

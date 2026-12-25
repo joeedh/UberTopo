@@ -1,10 +1,11 @@
 #pragma once
 
 /** \file
- * `ubertopo.complex.extrude` and `ubertopo.complex.cutHole` (forgedcc's script
- * geometry plan §3.7, stage 6). The operators are plain functions in
- * ops/extrude.h and ops/hole.h; these commands only read and check the inputs
- * and call them.
+ * `ubertopo.complex.extrude`, `ubertopo.complex.cutHole` (forgedcc's script
+ * geometry plan §3.7, stage 6) and `ubertopo.complex.addFace` (plan
+ * 2026-12-24-open-edges-add-face). The operators are plain functions in
+ * ops/extrude.h, ops/hole.h and ops/add_face.h; these commands only read and
+ * check the inputs and call them.
  *
  * - Each runs its operator in one transaction, validated once at its commit
  *   (EditSession::on_commit), and then rebuilds the regions if the edit left
@@ -21,6 +22,7 @@
 #include "ubertopo/dcc/complex_elements.h"
 #include "ubertopo/dcc/complex_views.h"
 #include "ubertopo/dcc/edit_command.h"
+#include "ubertopo/ops/add_face.h"
 #include "ubertopo/ops/extrude.h"
 #include "ubertopo/ops/hole.h"
 
@@ -35,6 +37,7 @@ namespace ubertopo::dcc {
 
 inline constexpr const char *kComplexExtrudeCommand = "ubertopo.complex.extrude";
 inline constexpr const char *kComplexCutHoleCommand = "ubertopo.complex.cutHole";
+inline constexpr const char *kComplexAddFaceCommand = "ubertopo.complex.addFace";
 
 namespace ops_detail {
 
@@ -278,7 +281,97 @@ private:
   }
 };
 
-/** Registers `ubertopo.complex.extrude` and `ubertopo.complex.cutHole`. */
+/* ---- ubertopo.complex.addFace ---- */
+
+template <geom::CoordType C> struct ComplexAddFace : EditCommand<C, ComplexAddFace<C>> {
+  using Base = EditCommand<C, ComplexAddFace<C>>;
+  static constexpr const char *kLabel = kComplexAddFaceCommand;
+
+  coredcc::Result<coredcc::BlockHandle> target(coredcc::Context &ctx) const
+  {
+    return Base::block_input(ctx);
+  }
+
+  coredcc::Status canRun(coredcc::Context &ctx) const
+  {
+    CDCC_TRY(Base::canRun(ctx));
+    std::vector<topo::VertRef> verts;
+    std::vector<uint32_t> sizes;
+    return read(ctx, verts, sizes);
+  }
+
+  coredcc::Status edit(EditSession<C> &s, coredcc::Context &ctx)
+  {
+    std::vector<topo::VertRef> verts;
+    std::vector<uint32_t> sizes;
+    CDCC_TRY(read(ctx, verts, sizes));
+    const std::string seed = ops_detail::optional_string(*ctx.inputs(), "seed");
+    ops::AddFaceResult r;
+    const coredcc::Status st = ops_detail::run_op(s, kLabel, "add face", r.issue, [&](topo::Editor<C> &ed) {
+      return ops::add_face<C>(ed, std::span<const topo::VertRef>(verts.data(), verts.size()),
+                              std::span<const uint32_t>(sizes.data(), sizes.size()), seed, r);
+    });
+    if (!st.ok() && r.issue.ok()) {
+      /* the validation at the commit, or the regions; it names a corner if only the new face is at fault */
+      const topo::EditReport &rep = s.editor().report();
+      return topo::report_element(s.complex(), rep).id != ident::kNoId || rep.code == topo::EditCode::Ok ?
+                 st :
+                 ops_detail::issue_status(kLabel, ops::commit_issue<C>(s.complex(), rep.code, rep, verts[0]), st);
+    }
+    CDCC_TRY(st);
+    CDCC_TRY(ctx.outputs()->set("faceKey", coredcc::PropValue::ofString(id_key(r.face))));
+    CDCC_TRY(ctx.outputs()->set("turned", coredcc::PropValue::ofBool(r.turned)));
+    return ctx.outputs()->set("version", coredcc::PropValue::ofInt(int64_t(s.complex().version())));
+  }
+
+  static coredcc::lbt::Struct<ComplexAddFace> *defineBindings()
+  {
+    auto *st = new coredcc::lbt::Struct<ComplexAddFace>("ubertopo::dcc::ComplexAddFace", sizeof(ComplexAddFace));
+    UBERTOPO_BIND_EDIT_COMMAND(st);
+    return st;
+  }
+
+private:
+  coredcc::Status read(coredcc::Context &ctx, std::vector<topo::VertRef> &verts, std::vector<uint32_t> &sizes) const
+  {
+    using coredcc::StatusCode;
+    const coredcc::PropertyBag &in = *ctx.inputs();
+    const ComplexBlock<C> &b = *complex_block<C>(*ctx.library(), *target(ctx));
+    CDCC_TRY(check_version(kLabel, in, b.complex().version()));
+    const coredcc::Result<std::vector<uint32_t>> rows = read_elements<C>(kLabel, in, b, topo::Grp::Verts);
+    CDCC_TRY(rows.status());
+    for (const uint32_t v : *rows) {
+      verts.push_back(topo::VertRef(v));
+    }
+    const coredcc::PropValue *given = in.get("loopSizes");
+    if (!given || given->isUndefined()) {
+      sizes.push_back(uint32_t(verts.size()));
+    }
+    else {
+      int64_t total = 0;
+      bool fits = true;
+      given->listEach([&](size_t, const coredcc::PropValue &item) {
+        const int64_t n = item.asInt();
+        fits = fits && n >= 3 && n <= int64_t(verts.size());
+        total += fits ? n : 0;
+        sizes.push_back(uint32_t(n));
+        return fits;
+      });
+      if (!fits || total != int64_t(verts.size())) {
+        return this->error(StatusCode::InvalidArgument,
+                           ("loopSizes has the number of corners of each loop, 3 or more, and they add up to the " +
+                            std::to_string(verts.size()) + " corners given")
+                               .c_str());
+      }
+    }
+    if (verts.size() < 3) {
+      return this->error(StatusCode::InvalidArgument, "a face needs 3 corners or more");
+    }
+    return coredcc::Status();
+  }
+};
+
+/** Registers `ubertopo.complex.extrude`, `ubertopo.complex.cutHole` and `ubertopo.complex.addFace`. */
 template <geom::CoordType C> coredcc::Status register_complex_ops(coredcc::Runtime &rt)
 {
   using coredcc::PropAccess;
@@ -312,7 +405,30 @@ template <geom::CoordType C> coredcc::Status register_complex_ops(coredcc::Runti
       .input(not_kept(PropertyDef::stringProp("seed").access(PropAccess::Optional)));
   add_version_input(hole);
   hole.output(PropertyDef::bytesProp("vertIds")).output(PropertyDef::intProp("version"));
-  return coredcc::addNativeCommand<ComplexCutHole<C>>(rt, std::move(hole)).status();
+  CDCC_TRY(coredcc::addNativeCommand<ComplexCutHole<C>>(rt, std::move(hole)).status());
+
+  coredcc::CommandDef add(kComplexAddFaceCommand);
+  add.uiName("Add Face")
+      .description("Adds a face over vertices of a complex, such as those of a hole that validate gives as one of "
+                   "openLoops. Edges that the face needs are made. The corners must be in one plane, unless the "
+                   "complex is projectable; close any other hole with several faces, such as triangles. The face is turned to fit its neighbours. A space that "
+                   "it closes has no occupancy, also if it had one before it was opened: state it with setOccupancy")
+      .input(not_kept(PropertyDef::pointerProp("block", coredcc::StructId())).description("The complex to add it to"))
+      .input(not_kept(PropertyDef::listProp("keys", PropertyDef::stringProp("item")).access(PropAccess::Optional))
+                 .description("The keys of the corners in order round the face. For a face with holes, the corners of "
+                              "each loop after those of the one before, with loopSizes"))
+      .input(not_kept(PropertyDef::bytesProp("ids").access(PropAccess::Optional))
+                 .description("The same as 16 bytes a corner, instead of keys"))
+      .input(not_kept(PropertyDef::listProp("loopSizes", PropertyDef::intProp("size")).access(PropAccess::Optional))
+                 .description("How many corners each loop has, if the face has holes. Absent: the corners are one loop"))
+      .input(not_kept(PropertyDef::stringProp("seed").access(PropAccess::Optional))
+                 .description("The new face's key comes from this and the corners. Give one only if the key is taken"));
+  add_version_input(add);
+  add.output(PropertyDef::stringProp("faceKey").description("The key of the new face"))
+      .output(PropertyDef::boolProp("turned").description("True if the face runs against the order given, which fits "
+                                                          "its neighbours better. Not a fault"))
+      .output(PropertyDef::intProp("version").description("The complex's version after the edit"));
+  return coredcc::addNativeCommand<ComplexAddFace<C>>(rt, std::move(add)).status();
 }
 
 } // namespace ubertopo::dcc

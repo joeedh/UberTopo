@@ -1,10 +1,12 @@
 /* ubertopo.complex.extrude, cutHole, box and prism (forgedcc's script geometry
- * plan, stage 6): each edit one undo step that gives the content hash back; a
+ * plan, stage 6), and addFace: each edit one undo step that gives the content hash back; a
  * re-run, and a redo under a parent whose own redo does nothing, give the same
  * keys; extruding a face twice; one explicit seed on two touching faces refused
  * as DuplicateId naming the input face; expectVersion; refusals named by key. */
 
 #include "dcc_rig.h"
+
+#include "command_checks.h"
 
 #include "ubertopo/dcc/complex_make.h"
 #include "ubertopo/dcc/complex_ops.h"
@@ -64,13 +66,14 @@ bool has(const cd::Status &s, SC code, const std::string &text)
 
 struct Ops {
   Rig r;
-  const cd::CommandDef *extrude = nullptr, *hole = nullptr;
+  const cd::CommandDef *extrude = nullptr, *hole = nullptr, *add = nullptr;
 
   Ops()
   {
     extrude = r.rt.ext<cd::CommandRegistry>().find(dcc::kComplexExtrudeCommand);
     hole = r.rt.ext<cd::CommandRegistry>().find(dcc::kComplexCutHoleCommand);
-    UT_CHECK(extrude != nullptr && hole != nullptr);
+    add = r.rt.ext<cd::CommandRegistry>().find(dcc::kComplexAddFaceCommand);
+    UT_CHECK(extrude != nullptr && hole != nullptr && add != nullptr);
   }
   const Complex<C> &k()
   {
@@ -111,6 +114,33 @@ struct Ops {
     UT_CHECK(in.set("key", cd::PropValue::ofString(dcc::id_key(face))).ok());
     UT_CHECK(in.set("polygon", bytes_of(poly)).ok());
     return in;
+  }
+  cd::PropertyBag add_inputs(const std::vector<PersistentId> &verts, const std::vector<int> &sizes = {})
+  {
+    cd::PropertyBag in = add->newInputs();
+    UT_CHECK(in.set("block", block_ptr(r.lib, r.a)).ok());
+    UT_CHECK(in.set("keys", keys_of(verts)).ok());
+    if (!sizes.empty()) {
+      litestl::util::Vector<cd::PropValue> items;
+      for (const int n : sizes) {
+        items.append(cd::PropValue::ofInt(n));
+      }
+      UT_CHECK(in.set("loopSizes", cd::PropValue::ofList(std::move(items))).ok());
+    }
+    return in;
+  }
+  /* the corners of a face, its loops one after another */
+  std::vector<PersistentId> corners(PersistentId face)
+  {
+    std::vector<PersistentId> out;
+    k().faces.for_each_live([&](uint32_t f) {
+      if (k().face_id(FaceRef(f)) == face) {
+        k().for_each_loop(FaceRef(f), [&](topo::LoopRef l) {
+          k().for_each_coedge(l, [&](topo::CoedgeRef c) { out.push_back(k().vert_id(k().start_vert(c))); });
+        });
+      }
+    });
+    return out;
   }
   cd::Result<cd::PropertyBag> run(const cd::CommandDef &def, cd::PropertyBag in)
   {
@@ -331,6 +361,100 @@ void test_holes()
   p.r.check();
 }
 
+/* ---- addFace: a floor in a box, as one step; a re-run gives the same key; a face with a hole ---- */
+void test_add_face()
+{
+  Ops p;
+  UT_CHECK(described(p.r.rt, dcc::kComplexAddFaceCommand));
+  const PersistentId top = p.face_on(2, 4);
+  const std::vector<PersistentId> lid = p.corners(top);
+  UT_CHECK(p.run(*p.extrude, p.ex_inputs({top}, {0, 0, 2 * kU})).ok());
+  const PersistentId h0 = content_hash(p.k());
+  const int steps = p.r.history.size();
+  cd::Result<cd::PropertyBag> out = p.run(*p.add, p.add_inputs(lid));
+  UT_CHECK(out.ok());
+  if (!out.ok()) {
+    fprintf(stderr, "  -> %s\n", out.status().message());
+    return;
+  }
+  const std::string key = out->get("faceKey")->asString().c_str();
+  UT_CHECK(key == dcc::id_key(p.face_on(2, 4)) && uint64_t(out->get("version")->asInt()) == p.k().version());
+  UT_CHECK(p.valid() && p.k().regions.live_count() == 3 && p.r.history.size() == steps + 1);
+  const PersistentId h1 = content_hash(p.k());
+  UT_CHECK(p.r.undo().ok() && content_hash(p.k()) == h0);
+  UT_CHECK(p.r.redo().ok() && content_hash(p.k()) == h1);
+  UT_CHECK(p.r.undo().ok());
+  out = p.run(*p.add, p.add_inputs(lid));
+  UT_CHECK(out.ok() && out->get("faceKey")->asString().c_str() == key && content_hash(p.k()) == h1);
+
+  /* refusals, with the element and what to do */
+  const auto add = [&](const std::vector<PersistentId> &v, const std::vector<int> &sizes = {}) {
+    return p.run(*p.add, p.add_inputs(v, sizes)).status();
+  };
+  UT_CHECK(has(add(lid), SC::FailedPrecondition, "ubertopo.complex.addFace: RadialTie at face " + key + " (this face lies there already"));
+  std::vector<PersistentId> bent = lid;
+  bent[3] = p.corners(p.face_on(2, 0))[0];
+  UT_CHECK(has(add(bent), SC::FailedPrecondition, "NonPlanarFace at vertex "));
+  UT_CHECK(has(add(bent), SC::FailedPrecondition, "several faces"));
+  UT_CHECK(has(add({lid[0], lid[1]}), SC::InvalidArgument, "3 corners or more"));
+  UT_CHECK(has(add({lid[0], lid[1], lid[0]}), SC::InvalidArgument, "is given twice"));
+  for (const std::vector<int> &sizes : {std::vector<int>{3}, {2, 2}, {-4, 8}, {4, 4}}) {
+    UT_CHECK(has(add(lid, sizes), SC::InvalidArgument, "add up to the 4 corners given"));
+  }
+  UT_CHECK(content_hash(p.k()) == h1);
+  /* across the floor and the walls: the refusal names one of them, as the new face is gone */
+  std::vector<PersistentId> slant = p.corners(p.face_on(2, 0));
+  const std::vector<PersistentId> roof = p.corners(p.face_on(2, 6));
+  const auto at = [&](const std::vector<PersistentId> &from, double x) {
+    std::vector<PersistentId> two;
+    for (const PersistentId &id : from) {
+      if (p.k().pos(topo::VertRef(p.r.data(p.r.a).editor().find_id(topo::Grp::Verts, id).row))[0] == x) {
+        two.push_back(id);
+      }
+    }
+    return two;
+  };
+  const std::vector<PersistentId> low = at(slant, 0), high = at(roof, 4 * kU);
+  UT_CHECK(low.size() == 2 && high.size() == 2);
+  const auto y = [&](PersistentId id) { return p.k().pos(topo::VertRef(p.r.data(p.r.a).editor().find_id(topo::Grp::Verts, id).row))[1]; };
+  const bool alike = (y(low[0]) < y(low[1])) == (y(high[0]) < y(high[1]));
+  const cd::Status across = add({low[0], low[1], high[alike ? 1 : 0], high[alike ? 0 : 1]});
+  UT_CHECK(has(across, SC::FailedPrecondition, "Invalid (FaceIntersection) at face "));
+  bool stays = false;
+  p.k().faces.for_each_live([&](uint32_t f) {
+    stays = stays || strstr(across.message(), dcc::id_key(p.k().face_id(FaceRef(f))).c_str());
+  });
+  UT_CHECK(stays);
+  UT_CHECK(content_hash(p.k()) == h1);
+  /* only the new face is at fault, and it is gone too: a corner is named, and what the code means */
+  UT_CHECK(p.r.undo().ok());
+  const auto corner = [&](double xy, double z) {
+    PersistentId id;
+    p.k().verts.for_each_live([&](uint32_t v) {
+      const auto pos = p.k().pos(topo::VertRef(v));
+      id = pos[0] == xy * kU && pos[1] == xy * kU && pos[2] == z * kU ? p.k().vert_id(topo::VertRef(v)) : id;
+    });
+    return id;
+  };
+  const cd::Status crossed = add({corner(0, 0), corner(4, 6), corner(4, 4), corner(0, 4)});
+  UT_CHECK(has(crossed, SC::FailedPrecondition, "Invalid at vertex " + dcc::id_key(corner(0, 0)) + " (the face's outline crosses"));
+  UT_CHECK(content_hash(p.k()) == h0 && p.r.redo().ok());
+  p.r.check();
+
+  /* a face with a window, taken as its keys and sizes say */
+  Ops q;
+  const PersistentId front = q.face_on(1, 0);
+  UT_CHECK(q.run(*q.hole, q.hole_inputs(front, front_rect(1, 1, 2, 2))).ok());
+  const std::vector<PersistentId> all = q.corners(front);
+  UT_CHECK(all.size() == 8);
+  /* the window's four corners are its open loop: a pane */
+  out = q.run(*q.add, q.add_inputs({all.begin() + 4, all.end()}, {4}));
+  UT_CHECK(out.ok() && q.valid());
+  UT_CHECK(has(q.run(*q.add, q.add_inputs(all, {4, 4})).status(), SC::FailedPrecondition,
+               "RadialTie at face " + dcc::id_key(front)));
+  q.r.check();
+}
+
 /* ---- the inputs' refusals, and the wall along its own height ---- */
 void test_refusals()
 {
@@ -432,6 +556,7 @@ int main()
   test_twice_and_seeds();
   test_expect_version();
   test_holes();
+  test_add_face();
   test_refusals();
   test_shapes();
   return ut_test_end();
