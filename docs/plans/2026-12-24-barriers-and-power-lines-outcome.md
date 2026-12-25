@@ -1,0 +1,16 @@
+# Procedural plan 6, barriers and power lines: outcome
+
+- **Status:** stage 1 of 5 is built, on the branch `procedural/barriers-and-power-lines`.
+- The plan is [2026-12-24-barriers-and-power-lines.md](2026-12-24-barriers-and-power-lines.md). [ops.md](2026-12-24-barriers-and-power-lines/ops.md) describes the ops, and is corrected where a built op differs.
+
+| Stage | What | File |
+|---|---|---|
+| 1 | The type `curve`, `curve.polyline`, `curve.stations` | [stage-1-paths.md](2026-12-24-barriers-and-power-lines-outcome/stage-1-paths.md) |
+
+Each file says what was built, how it differs from the plan, what was tested and measured, and what later stages have to know.
+
+## What differs from the plan
+
+Only the larger points. The files of the stages have all of them.
+
+- **A path can't be an input of a run,** because only literals can. Its list of points can change without a change of the graph ([stage 1](2026-12-24-barriers-and-power-lines-outcome/stage-1-paths.md#what-differs-from-the-plan)).

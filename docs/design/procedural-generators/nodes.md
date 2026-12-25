@@ -142,8 +142,8 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
-| `curve.polyline` | Op | points → curve | Straight runs between points | Input keys | G2, G5 | Yes: `curves/polyline.h` | S |
-| `curve.stations` | Op | curve, spacing, anchor → Coll of frames with `number`, `next`, `is_last` | Points at regular distances, at corners, and at given marks. The wires of G2 need `next` and `is_last` | (mark key) or station number from the anchor | G2, G3, G5 | Partly: evaluators in `curves/curve.h`; no general arc-length sampling node | M |
+| `curve.polyline` | Op | points → curve | Straight runs between points, open or closed | Input keys | G2, G5 | Yes, in stage 1 of [plan 6](../../plans/2026-12-24-barriers-and-power-lines-outcome.md) | S |
+| `curve.stations` | Op | curve, spacing, anchor, spread → Coll of frames with `number`, `next`, `is_last`, `distance`, `corner` | Points at regular distances, or at the corners with equal gaps between them. The wires of G2 need `next` and `is_last` | Station number from the anchor, or (corner key, number in the run) | G2, G3, G5 | Yes, for straight runs, in stage 1 of plan 6. Given marks and curved runs are missing | M |
 | `array.linear`, `array.radial` | Group | count, step → Coll of frames | Frames in a row, grid or ring | (i, j) | G5 | No | S |
 | `sweep` | Op | Profile, polyline, corner rule → Body | Straight prisms with mitred corners; upright or minimally twisting | (profile edge, path segment) | G2, G5 | No; a curved `Sweep` surface is planned for P4d | M |
 | `revolve` | Op | Profile, segments → Body | Faceted turned shape: poles, trunks, tanks | (profile edge, segment) | G2, G4 | Tests only, on UV meshes: `tests/gen/uv_cases/shapes.h` | S |

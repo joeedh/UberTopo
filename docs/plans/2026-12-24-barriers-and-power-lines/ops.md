@@ -11,16 +11,17 @@ Part of [the plan](../2026-12-24-barriers-and-power-lines.md), draft 2. All ops 
 
 - **`curve`** is an opaque type: points in metres as `double`s, a key and a draw key for each, open or closed. Plan 7 can add other kinds of runs to it.
 - **`curve.polyline` refuses** fewer than two points (three if closed), an empty or repeated key, two neighbouring points less than 1 cm apart in plan, and points beyond 2²⁶ m.
+- **`curve` can't be an input of a run,** as only types with literals can. It can go into and out of groups, through `switch.curve`, and into saved state.
 - **Distances are measured in plan,** so poles on a slope have the same distance on a map.
 - **`exact`:** stations at `anchor` + n · `spacing` along the whole path, for all whole numbers n that lie on it. Corners get no station of their own. Id and draw key come from n. A closed path gets no second station at its start.
 - **`even`:** a station at each corner, and between two corners as many as are needed so that no gap is longer than `spacing`, with equal gaps in each run. Id and draw key come from the key of the run's first corner and the number in the run. So a change of one run
   leaves the others alone. `anchor` must be 0.
 - **Rounding may not decide how many stations there are:** both count with a tolerance of 0.5 mm, but at most a hundredth of the spacing, as `layout.grid` does. Without it the last pole was missing at 14 of 360 directions of a path of exactly 320 m [run]. The same
   tolerance decides whether a station of `exact` stands on a corner.
-- **Columns:** `frame` (x along the path and level, z up; at a corner x lies along the bisector), `number` (n, or the place along the path for `even`), `next` (ref; null at the end of an open path, the first station for a closed one),
-  `is_last`, `distance` (m from the start), `corner` (the corner's key, or empty).
+- **Columns:** `frame` (x along the path and level, z up; at a corner x lies along the bisector), `number` (n, or the place along the path for `even`), `next` (ref; null at the end of an open path, the first station for a closed one, but null if that is the only station),
+  `is_last` (true for the last row, on a closed path too), `distance` (m from the start), `corner` (the corner's key, or empty). The ends of an open path count as corners.
 - **Not kept when a run gets more stations:** `number` and `distance` of the stations after it. Ids and draw keys are.
-- **Refuses** a spacing below 1 cm, more than 2²⁰ stations, a path without a station, and a turn of 180° at a corner, which has no bisector.
+- **Refuses** a spacing below 1 cm, an `anchor` beyond 2²⁶ m, more than 2²⁰ stations, a path without a station, and a station on a corner with a turn of 180°, which has no bisector.
 
 ## Sections
 
