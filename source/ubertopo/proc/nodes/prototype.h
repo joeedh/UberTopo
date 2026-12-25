@@ -97,8 +97,8 @@ TypeFns proto_fns();
 bool add_prototype_ops(OpTable &table, string &why);
 
 /** Adds the op `proto.make.TYPE`, so that values of the type can be prototypes. Returns its index, or -1 with a reason.
- * Refused: a type that isn't opaque or has no functions, and `coll`, `column` and `proto`, which can hold prototypes
- * themselves. A type of the host's own that holds prototypes isn't noticed and must not be given. */
+ * Refused: a type that isn't opaque or has no functions, and `coll`, `column`, `proto` and `assembly`, which can hold
+ * prototypes themselves. A type of the host's own that holds prototypes isn't noticed and must not be given. */
 int add_prototypes(OpTable &table, TypeId type, string &why);
 
 } // namespace ubertopo::proc

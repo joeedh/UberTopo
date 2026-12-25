@@ -7,6 +7,7 @@
 #include "ubertopo/proc/bytes.h"
 #include "ubertopo/proc/ids.h"
 #include "ubertopo/proc/ir.h"
+#include "ubertopo/proc/nodes/assembly.h"
 #include "ubertopo/proc/nodes/column_call.h"
 
 #include "litestl/io/bytes.h"
@@ -81,7 +82,7 @@ static const char *refusal(const TypeDef &type)
   if (type.kind != TypeKind::Opaque) {
     return "isn't opaque";
   }
-  for (const char *name : {kCollType, kColumnType, kProtoType}) {
+  for (const char *name : {kCollType, kColumnType, kProtoType, kAssemblyType}) {
     if (view(type.name) == name) {
       return "can hold prototypes itself";
     }
