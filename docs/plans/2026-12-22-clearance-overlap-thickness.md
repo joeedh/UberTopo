@@ -4,11 +4,12 @@ Status: **v4 (2026-12-22), after three fresh-context reviews** (the third of sta
 reviews at the end). The owner approved building stages 0–2; stages 0–2 are built (see the As built
 sections at the end).
 - Stages 1 (clearance) and 2 (thickness) are ready for the owner.
-- Stage 3 (overlap) is an outline. Its design needs its own focused review before it is built.
+- Stage 3 (overlap) was an outline. It is built from a plan of its own,
+  [2026-12-24-overlap.md](2026-12-24-overlap.md).
 
 - **Asked for by** forgedcc (cut view plan, forgedcc `docs/plans/2026-12-19-cut-view.md`, "For
-  ubertopo"); entry "Clearance, overlap and wall thickness between solids" in
-  [host-requests.md](../design/host-requests.md). forgedcc's reason: a CAD agent asks these; a picture
+  ubertopo"); it was an entry of
+  [host-requests.md](../design/host-requests.md), removed once all three were built. forgedcc's reason: a CAD agent asks these; a picture
   can suggest a gap, only the kernel can say how big it is.
 - **The owner approved planning all three** (2026-12-22): "ok let's do clearance, overlap and wall
   thickness, for wall thickness largest sphere that fits inside sounds like a good definition, but have
@@ -360,6 +361,9 @@ input is `NotRemembered`.
 
 ## Stage 3: overlap (outline; needs its own focused review before it is built)
 
+**Replaced on 2026-12-24** by a plan of its own, [2026-12-24-overlap.md](2026-12-24-overlap.md), which defines
+overlap by a tolerance and so needs no exact test at edges and corners.
+
 Both reviews found the overlap test the hard part. v1's and v2's rules were each broken. This is the
 current outline, with what a design must settle.
 
@@ -454,7 +458,8 @@ Nobody has asked for these; forgedcc works on `double` documents.
   face is the wall's centre plane or a side. A distance minus half the thickness is a ball sweep, not a
   slab: it rounds free ends and outer corners, so it can exceed the true distance by (√2 − 1) · t/2 (6 cm
   for 30 cm walls).
-- Clearance from a drone's path (a polyline swept by a radius), named in host-requests.md.
+- Clearance from a drone's path (a polyline swept by a radius): see
+  [query-types-and-api.md](../research/attributes-and-queries/query-types-and-api.md).
 - Caching placed trees per block; one input against every object in a scene through coredcc's `SceneBvh`;
   a thickness column for colour maps; Newton refinement on exact surfaces once NURBS land.
 

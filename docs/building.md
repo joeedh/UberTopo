@@ -214,6 +214,7 @@ minutes.
 | `edit/`, undo, IDs, determinism | `-R "test_edit_random\|test_topo_determinism"` |
 | `geom/tri_distance.h`, `geom/tri_meet.h`, `topo/query/` clearance | `-R "test_tri_distance_long\|test_clearance_long"` |
 | `topo/query/` thickness, `nearest.h` | `-R "test_thickness\|test_clearance"` (all push tier so far) |
+| `topo/query/` overlap, `filled.h`, `nearest.h` | `-R "test_overlap"` |
 | `csg/` | `-R test_csg_` under `gcc-asan-full` (the CSG tests are `san_slow`) |
 | `dcc/`, the coredcc pin | `ctest --preset gcc-dcc-full`, or `-L dcc` in a local tree with coredcc on |
 | `spatial/`, `topo/face_bvh*`, `topo/query/` face queries, `topo/edit/editor_bvh.h` | `-R "test_treelets\|test_bvh\|test_batch\|test_spans\|test_locate\|test_edit_bvh"` |

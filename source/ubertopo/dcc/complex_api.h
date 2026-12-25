@@ -27,6 +27,7 @@
  */
 
 #include "ubertopo/dcc/complex_clearance.h"
+#include "ubertopo/dcc/complex_overlaps.h"
 #include "ubertopo/dcc/complex_thickness.h"
 #include "ubertopo/dcc/complex_drag.h"
 #include "ubertopo/dcc/complex_layouts.h"
@@ -389,6 +390,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(register_complex_unwrap(rt));
   CDCC_TRY(register_complex_layouts(rt));
   CDCC_TRY(register_complex_clearance(rt));
+  CDCC_TRY(register_complex_overlaps(rt));
   CDCC_TRY(register_complex_thickness(rt));
   CDCC_TRY(register_complex_validate<C>(rt));
   return register_complex_type<C>(rt, coredcc::StructId::of(kComplexStruct), complex_set_undo);
