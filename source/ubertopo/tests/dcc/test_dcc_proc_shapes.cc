@@ -39,7 +39,8 @@ const struct {
             {"profile.make", 1, 1, 1}, {"profile.rect", 2, 1, 0}, {"frame.fit", 1, 2, 0},   {"corner.add", 5, 1, 0},
             {"extrude", 4, 1, 0},      {"shape.faces", 1, 1, 0},  {"shape.set_faces", 2, 1, 0},
             {"shape.empty", 0, 1, 0},  {"body.finish", 2, 2, 1},  {"switch.shape", 3, 1, 0},
-            {"switch.body", 3, 1, 0},  {"proto.make.body", 2, 1, 1}};
+            {"switch.body", 3, 1, 0},  {"proto.make.body", 2, 1, 1},
+            {"face.openings", 3, 1, 0}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {
@@ -93,7 +94,7 @@ cd::PropValue corner(const char *key, double x, double y, int ring = 0)
 }
 
 /* A plan with a courtyard, of which one corner comes from corner.add; openings on two walls, some of them doors; and
- * two storeys on the plan, 3 and 4 m high, finished as a solid body. */
+ * two storeys on the plan, 3 and 4 m high, with windows, finished as a solid body. */
 Recipe house()
 {
   const auto name = [](const char *s) { return cd::PropValue::ofString(s); };
@@ -136,7 +137,13 @@ Recipe house()
   d.node(41, "attr.get", {{"items", at(40, "items")}}, {{"name", name("number")}});
   d.node(42, "attr.set", {{"items", at(40, "items")}, {"values", at(41, "values")}}, {{"name", name("height")}});
   d.node(43, "extrude", {{"profile", at(12, "profile")}, {"storeys", at(42, "items")}, {"parapet", lit(0.5)}});
-  d.node(44, "body.finish", {{"shape", at(43, "shape")}, {"inside", Arg{Arg::Kind::Literal, 0, {}, cd::PropValue::ofEnum(1)}}}, {{"check", name("full")}});
+  d.node(45, "shape.faces", {{"shape", at(43, "shape")}});
+  d.node(46, "attr.get", {{"items", at(45, "faces")}}, {{"name", name("class")}});
+  d.node(47, "column.is", {{"a", at(46, "values")}, {"text", lit("wall")}});
+  d.node(48, "filter", {{"items", at(45, "faces")}, {"flags", at(47, "flags")}});
+  d.node(49, "layout.grid", {{"walls", at(48, "match")}, {"spacing", lit(2.5)}, {"margin", lit(0.5)}});
+  d.node(50, "face.openings", {{"shape", at(43, "shape")}, {"openings", at(49, "openings")}, {"depth", lit(0.2)}});
+  d.node(44, "body.finish", {{"shape", at(50, "shape")}, {"inside", Arg{Arg::Kind::Literal, 0, {}, cd::PropValue::ofEnum(1)}}}, {{"check", name("full")}});
   d.result(6, at(44, "body"));
   return r;
 }
@@ -180,7 +187,8 @@ void test_house()
   UT_CHECK(is_text(column(4), "float 2 1.2 2 1.2 1.2"));
 
   const auto &body = static_cast<const ubertopo::shape::Body &>(*r.outputs[5].object());
-  UT_CHECK(body.k.faces.live_count() == 2 * (1 + 7) + 1 + 7 && body.k.regions.live_count() == 3);
+  /* in each storey, 3 windows in the long walls and 1 in the short ones: a pane and 4 reveals each */
+  UT_CHECK(body.k.faces.live_count() == 2 * (1 + 7) + 1 + 7 + 2 * 8 * 5 && body.k.regions.live_count() == 3);
   UT_CHECK(ubertopo::topo::occupancy(body.k, ubertopo::topo::RegionRef(1)) == ubertopo::topo::Occupancy::Solid);
 
   /* another item of the enum, whose missing operand is the op's error at that node */
