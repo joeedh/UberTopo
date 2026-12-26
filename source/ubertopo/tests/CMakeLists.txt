@@ -526,6 +526,7 @@ target_include_directories(bench_bvh_update PRIVATE ${PROJECT_SOURCE_DIR}/source
 if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_build.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_commands.cc ubertopo_dcc)
+  ut_test(dcc/test_dcc_outside_writes.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_random.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_guard.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_datapath.cc ubertopo_dcc)

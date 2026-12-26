@@ -207,6 +207,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A complex taken out of a held one aborts on its first column write
 - A Spatial query on a block returns a null interface
 - An undo or redo returns ok but nothing changed
+- Undo says it worked, but the command's change is still there
 - A damaged complex stream crashes in build_caches when read without validation
 - loadLibrary fails with "the library already has records" in a dcc test
 - A tiny complex needs about 1 MB of load limits after the read budget
