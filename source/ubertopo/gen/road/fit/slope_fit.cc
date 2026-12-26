@@ -2,6 +2,7 @@
 
 #include "ubertopo/gen/road/corridor.h"
 #include "ubertopo/gen/road/daylight_build.h"
+#include "ubertopo/topo/for_each_pulled.h"
 
 namespace ubertopo::road {
 
@@ -106,27 +107,35 @@ const char *SlopeFit::prove(PoolStore &store, PoolRef line, const Vector<double>
       litestl::alloc::New<curves::XYOfCurve>("road::XYOfCurve", curves::curve3(store, ref).release()));
   above.implicit = true;
   above.pe = above.eval->eval_error();
+  const auto bound = [&](double a, double b) {
+    return curves::deviation_bound(edge, above, ground_, 0, a, b, kMostTolerance);
+  };
+  /* Nearly all of the time of a fit is here, and the pieces don't depend on each other. */
+  const int count = std::max(int(places.size()) - 1, 0);
+  Vector<Vector<int>> to_blame;
+  to_blame.resize(count);
   tolerances.clear();
-  for (int i = 0; i + 1 < int(places.size()); i++) {
-    const auto bound = [&](double a, double b) {
-      return curves::deviation_bound(edge, above, ground_, 0, a, b, kMostTolerance);
-    };
+  tolerances.resize(count);
+  topo::for_each_pulled(count, [&](int i) {
     const double most = bound(places[i], places[i + 1]);
     if (std::isfinite(most)) {
-      tolerances.append(std::min(curves::daylight_detail::pow2_up(most), kMostTolerance));
-      continue;
+      tolerances[i] = std::min(curves::daylight_detail::pow2_up(most), kMostTolerance);
+      return;
     }
-    tolerances.append(kMostTolerance);
-    bool found = false;
-    for (int pass = 0; pass < 2 && !found; pass++) {
+    tolerances[i] = kMostTolerance;
+    for (int pass = 0; pass < 2 && to_blame[i].size() == 0; pass++) {
       for (int j = 0; j + 1 < int(knots.size()); j++) {
         const double a = std::max(knots[j], places[i]), b = std::min(knots[j + 1], places[i + 1]);
         /* if none is to blame alone, all are */
         if (a < b && (pass == 1 || !std::isfinite(bound(a, b)))) {
-          marked_[j] = 1;
-          found = true;
+          to_blame[i].append(j);
         }
       }
+    }
+  });
+  for (const Vector<int> &pieces : to_blame) {
+    for (const int j : pieces) {
+      marked_[j] = 1;
     }
   }
   return nullptr;

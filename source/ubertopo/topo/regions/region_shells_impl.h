@@ -40,9 +40,11 @@ template <geom::CoordType C> void RegionBuilder<C>::summarise_faces()
   face_.resize(F_);
   side_id_.resize(2 * size_t(F_));
   sk_.warm();
-  task::parallel_for_chunks(util::IndexRange(0, int(F_)), 256, [&](int, util::IndexRange r) {
+  /* pulled, as one face can take as long as hundreds of others */
+  constexpr int kChunk = 32;
+  for_each_pulled((int(F_) + kChunk - 1) / kChunk, [&](int chunk) {
     FaceTess<C> tess;
-    for (int f : r) {
+    for (int f = chunk * kChunk; f < std::min((chunk + 1) * kChunk, int(F_)); f++) {
       if (!k_.faces.live(uint32_t(f))) {
         continue;
       }

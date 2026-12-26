@@ -11,6 +11,7 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <vector>
 
@@ -204,6 +205,15 @@ void test_bounds()
         for (int j = 0; j <= 3; j++) {
           bnd[i][j] = hv.partial_bound(box, i, j);
         }
+      }
+      /* the same bits with the bounds of some of its cells at hand, or of all */
+      const ParamBox parts[2] = {box, {{box.u.lo, 0.5 * (box.u.lo + box.u.hi)}, box.v}};
+      for (const ParamBox &part : parts) {
+        util::Vector<HeightfieldView::CellBounds> cells;
+        hv.known_cells(std::span<const ParamBox>(&part, 1), cells);
+        double same[4][4];
+        hv.partial_bounds(box, same, std::span<const HeightfieldView::CellBounds>(cells.data(), cells.size()));
+        UT_CHECK(cells.size() > 0 && std::memcmp(same, bnd, sizeof same) == 0);
       }
       const double sb = hv.second_bound(box);
       for (int s = 0; s < 300; s++) {
