@@ -1165,7 +1165,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   DEC-004, which covered format converters only. DEC-002 still holds for everything linked into UberTopo.
 - **Scale:** mechanical parts are a supported scale. `shape/` keeps its 0.12 mm grid and 1 cm shortest side for
   buildings. How parts get finer limits, and which grid step they use, is not decided yet.
-- **Printed test bracket:** the owner will install a slicer for it. Which slicer, printer and filament is still open.
+- **Printed test bracket:** the owner will install a slicer for it and has a Prusa MK4. The filament is still open.
+  PrusaSlicer is our suggestion, since it is the maker's own slicer and the only one we have run.
 
 ---
 
