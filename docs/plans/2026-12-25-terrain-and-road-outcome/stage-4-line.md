@@ -35,7 +35,7 @@ Part of [the outcome](../2026-12-25-terrain-and-road-outcome.md).
 
 ## Do straight paths keep every bit
 
-Yes. `test_shape_path_kept` has the hashes of paths, their saved bytes and their stations, from every way of making them. The test was written and committed before the change (`1ec7193`), and passes since without an edit. The kept texts and the kept documents pass without a change too.
+Yes. `test_shape_path_kept` has the hashes of paths, their saved bytes and their stations, from every way of making them. The test was written and committed before the change (`f3f7712`), and passes since without an edit. The kept texts and the kept documents pass without a change too.
 
 ## Found on the way
 
