@@ -57,6 +57,11 @@ public:
   {
     return valid_;
   }
+  /** Full builds so far. */
+  uint32_t builds() const
+  {
+    return builds_;
+  }
   /** Marks a row about to change (face sides mark their face). */
   void mark(Grp g, uint32_t row)
   {
@@ -390,9 +395,11 @@ private:
     k.verts.for_each_live([&](uint32_t v) { add_row(k, 0, v); });
     k.edges.for_each_live([&](uint32_t e) { add_row(k, 1, e); });
     k.faces.for_each_live([&](uint32_t f) { add_row(k, 2, f); });
+    builds_++;
   }
 
   bool valid_ = false;
+  uint32_t builds_ = 0;
   std::vector<Dirty> dirty_;
   std::vector<ElemKey> vkeys_, ekeys_;
   std::vector<FaceKey> fkeys_;
