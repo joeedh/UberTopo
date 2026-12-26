@@ -5,6 +5,7 @@
 #include "ubertopo/gen/road/fit/crossings.h"
 #include "ubertopo/gen/terrain/follow.h"
 #include "ubertopo/proc/text.h"
+#include "ubertopo/topo/for_each_pulled.h"
 
 namespace ubertopo::road {
 
@@ -120,49 +121,68 @@ static CutPoint border_point(const Border &border, int end, const RoadFrame &fra
   return {p.x, p.y, std::round(border.height.eval(s)) + 0.0, s, t};
 }
 
+/* The cut through one strip at one end. */
+static bool make_cut(const Corridor &c, const curves::SurfaceEval &surface, int strip, int end, const RoadFrame &frame,
+                     const TileEdge &tile, Cut &out, string &why)
+{
+  const Cutter cutter(surface, CorridorCurves::piece(c, strip), frame, tile);
+  const CutPoint a = border_point(c.borders[strip], end, frame, tile);
+  const CutPoint b = border_point(c.borders[strip + 1], end, frame, tile);
+  const auto refuse = [&]() {
+    why = "the road can't be cut exactly enough where it ";
+    proc::append(why, end == 0 ? "enters" : "leaves");
+    proc::append(why, " the tile, at the distance ");
+    terrain::append_metres(why, c.distance(a.s));
+    return false;
+  };
+  /* seen from above the tile's outline goes from the right to the left where the road leaves it */
+  const Place from = {a.x, a.y}, to = {b.x, b.y};
+  const Vector<Place> corners = end == 0 ? corners_between(tile, to, from) : corners_between(tile, from, to);
+  if (corners.size() > 1) {
+    return refuse();
+  }
+  out.points.append(a);
+  CutPoint last = a;
+  for (const Place &corner : corners) {
+    CutPoint p;
+    if (!cutter.point(corner, a.s, p) || !cutter.line(a, p, out)) {
+      return refuse();
+    }
+    last = p;
+  }
+  return cutter.line(last, b, out) || refuse();
+}
+
 bool make_cuts(Corridor &c, const CorridorCurves &curves, const curves::attr::PoolStore &store, const RoadFrame &frame,
                const TileEdge &tile, string &why)
 {
-  /* an evaluator looks at the whole road when it is made, so there is one for all lanes */
-  const auto lanes = curves::surface(store, curves.road);
-  const litestl::util::UniquePtr<curves::SurfaceEval> slopes[kSides] = {curves::surface(store, curves.slopes[kLeft]),
-                                                                        curves::surface(store, curves.slopes[kRight])};
+  /* An evaluator looks at the whole road when it is made, so there is one for all lanes. That takes as long as the
+   * cuts, and is done side by side as well. */
+  const curves::attr::PoolRef surfaces[3] = {curves.slopes[kRight], curves.road, curves.slopes[kLeft]};
+  litestl::util::UniquePtr<curves::SurfaceEval> evaluators[3];
+  topo::for_each_pulled(3, [&](int i) { evaluators[i] = curves::surface(store, surfaces[i]); });
+  struct Result {
+    Cut cut;
+    string why;
+    bool is_made = false;
+  };
+  const int strips = c.strips();
+  Vector<Result> results;
+  results.resize(2 * strips);
+  topo::for_each_pulled(2 * strips, [&](int i) {
+    const int strip = i % strips;
+    const curves::SurfaceEval &surface = *evaluators[strip == 0 ? 0 : strip + 1 == strips ? 2 : 1];
+    results[i].is_made = make_cut(c, surface, strip, i / strips, frame, tile, results[i].cut, results[i].why);
+  });
   for (int end = 0; end < 2; end++) {
     c.cuts[end].clear();
-    for (int strip = 0; strip < c.strips(); strip++) {
-      const curves::SurfaceEval &surface = strip == 0              ? *slopes[kRight] :
-                                           strip + 1 == c.strips() ? *slopes[kLeft] :
-                                                                     *lanes;
-      const Cutter cutter(surface, CorridorCurves::piece(c, strip), frame, tile);
-      const CutPoint a = border_point(c.borders[strip], end, frame, tile);
-      const CutPoint b = border_point(c.borders[strip + 1], end, frame, tile);
-      const auto refuse = [&]() {
-        why = "the road can't be cut exactly enough where it ";
-        proc::append(why, end == 0 ? "enters" : "leaves");
-        proc::append(why, " the tile, at the distance ");
-        terrain::append_metres(why, c.distance(a.s));
+    for (int strip = 0; strip < strips; strip++) {
+      Result &result = results[end * strips + strip];
+      if (!result.is_made) {
+        why = std::move(result.why);
         return false;
-      };
-      /* seen from above the tile's outline goes from the right to the left where the road leaves it */
-      const Place from = {a.x, a.y}, to = {b.x, b.y};
-      const Vector<Place> corners = end == 0 ? corners_between(tile, to, from) : corners_between(tile, from, to);
-      if (corners.size() > 1) {
-        return refuse();
       }
-      Cut cut;
-      cut.points.append(a);
-      CutPoint last = a;
-      for (const Place &corner : corners) {
-        CutPoint p;
-        if (!cutter.point(corner, a.s, p) || !cutter.line(a, p, cut)) {
-          return refuse();
-        }
-        last = p;
-      }
-      if (!cutter.line(last, b, cut)) {
-        return refuse();
-      }
-      c.cuts[end].append(std::move(cut));
+      c.cuts[end].append(std::move(result.cut));
     }
   }
   return true;
