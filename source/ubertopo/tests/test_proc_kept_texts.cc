@@ -1,5 +1,5 @@
 /* The promise of PD-017: later versions still read these texts of procedural graphs, and get the same buildings,
- * power lines and barriers (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No
+ * power lines, barriers and ground with a road (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No
  * program writes that folder.
  *
  * If this test fails, the reader or an op is wrong, and not the files. A change that needs another text gets another
@@ -10,6 +10,11 @@
 
 #include "support/proc_building_proof.h"
 
+#include "ubertopo/curves/curve.h"
+#include "ubertopo/curves/surface.h"
+
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 using namespace ubertopo;
@@ -44,6 +49,9 @@ constexpr Kept kKept[] = {
     {"joined-pole-1", "5f40f7cc089bf22d7d4872f62b62b03b", "fbe5b2a14fc8cdcb2fd0ecd5335a1424",
      "951ca2e09284f4e784d09dd5c5bbae69",
      "9 9(1) 24(20) 8(8)", true},
+    {"terrain-road-1", "0b5901cf9348c9586caab0873d830236", "8b78a8961d9bd003e749cce3e00ca4db",
+     "171c4319f659f0433f19187884314088",
+     "1(1) 38", true},
 };
 
 std::string text_hash(const std::string &text)
@@ -195,6 +203,7 @@ private:
     BodyParts parts;
     UT_CHECK(shape::parts_of(body, parts));
     faces(body, parts);
+    curves(parts);
     for (const BodyParts::Wire &w : parts.wires) {
       id("wire ", w.id);
       id(" draw ", w.draw_key);
@@ -243,6 +252,62 @@ private:
           }
         }
       }
+      append(out_, "\n");
+    }
+  }
+  /* What the corners don't say, in whole steps: three places on each curve, sorted, and the middle of each piece of
+   * ground. Lanes and slopes are straight between their edges. Bodies without curved faces have none of this. */
+  void curves(const BodyParts &parts)
+  {
+    const auto place = [](string &out, const curves::Vec<3> &p) {
+      for (int c = 0; c < 3; c++) {
+        append(out, " ");
+        append_int(out, llround(p[c]));
+      }
+    };
+    std::vector<std::string> lines;
+    for (const BodyParts::Edge &e : parts.edges) {
+      if (e.curve.none()) {
+        continue;
+      }
+      const PersistentId from = parts.vertices[e.from].id, to = parts.vertices[e.to].id;
+      const bool along = from < to;
+      const auto curve = curves::curve3(parts.geometry, e.curve);
+      string line = "curve ";
+      append_hash(line, along ? from : to);
+      append(line, " ");
+      append_hash(line, along ? to : from);
+      for (const double part : {0.25, 0.5, 0.75}) {
+        curves::Vec<3> p;
+        curve->eval(e.t0 + (e.t1 - e.t0) * (along ? part : 1 - part), 0, &p, curves::Side::Above);
+        place(line, p);
+      }
+      lines.push_back(line.c_str());
+    }
+    std::sort(lines.begin(), lines.end());
+    for (const std::string &line : lines) {
+      append(out_, line.c_str());
+      append(out_, "\n");
+    }
+    uint32_t corner = 0, loop = 0;
+    for (const BodyParts::Face &f : parts.faces) {
+      double middle[2] = {0, 0};
+      const uint32_t count = parts.loop_sizes[loop];
+      for (uint32_t i = 0; i < count; i++) {
+        const auto &at = parts.vertices[parts.corners[corner + i]].at;
+        middle[0] += double(at[0].raw) / count;
+        middle[1] += double(at[1].raw) / count;
+      }
+      for (uint32_t i = 0; i < f.loops; i++) {
+        corner += parts.loop_sizes[loop++];
+      }
+      if (f.surface.none() || view(parts.classes[f.name]) != "terrain") {
+        continue;
+      }
+      curves::Vec<3> p;
+      curves::surface(parts.geometry, f.surface)->eval(middle[0], middle[1], 0, &p);
+      id("ground ", f.id);
+      place(out_, p);
       append(out_, "\n");
     }
   }

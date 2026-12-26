@@ -6,6 +6,7 @@
  *   test_dcc_proc_generators              all tests, on the tile of 200 m
  *   test_dcc_proc_generators --large      the tile of 2 km gives the results of its texts
  *   test_dcc_proc_generators --write DIR  writes the graphs' texts, their values and their expected hashes
+ *   test_dcc_proc_generators --documents DIR  writes the documents that forgedcc draws for the pictures
  *   test_dcc_proc_generators --times [B]  measures the tile of 2 km, with bumps of up to B metres between neighbouring
  *                                         samples; nothing is compared with a limit */
 
@@ -198,6 +199,20 @@ void write_texts(const std::string &dir)
   UT_CHECK(remove((dir + "/terrain_road.large.graph.txt").c_str()) == 0);
 }
 
+/* A document with an object for each output, for the pictures. */
+void write_document(const std::string &path, const Recipe &recipe, const test::Heights &ground,
+                    std::initializer_list<const char *> outputs)
+{
+  World w(recipe);
+  UT_CHECK(use_heights(w, w.root, add_heights_block(w, ground)));
+  for (const char *output : outputs) {
+    UT_CHECK(w.set_output(w.show(output, w.root), output));
+  }
+  const std::vector<uint8_t> bytes = w.save();
+  FILE *f = fopen(path.c_str(), "wb");
+  UT_CHECK(f && fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size() && fclose(f) == 0);
+}
+
 /* What someone waits for in a document: from a change to the finished mesh, which ubertopo.Generated holds. */
 void times(double bump)
 {
@@ -244,6 +259,14 @@ int main(int argc, char **argv)
 {
   if (argc == 3 && !strcmp(argv[1], "--write")) {
     write_texts(argv[2]);
+    return ut_test_end();
+  }
+  if (argc == 3 && !strcmp(argv[1], "--documents")) {
+    const std::string dir = argv[2];
+    write_document(dir + "/tile_2km.document", tile_recipe(large_tile()), test::large_heights(), {"tile"});
+    write_document(dir + "/road_side.document", road_side_recipe(), test::small_heights(),
+                   {"tile", "poles", "arms", "insulators", "conductors", "earth_wires", "posts_left", "posts_right",
+                    "building"});
     return ut_test_end();
   }
   if (argc == 2 && !strcmp(argv[1], "--large")) {
