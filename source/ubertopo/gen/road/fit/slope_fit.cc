@@ -160,6 +160,7 @@ void SlopeFit::split()
     }
   }
   knots = std::move(out);
+  rounds_++;
 }
 
 } // namespace ubertopo::road

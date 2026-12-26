@@ -36,6 +36,11 @@ public:
   bool has_marks() const;
   /** Halves the marked pieces. */
   void split();
+  /** How often that was done. */
+  int rounds() const
+  {
+    return rounds_;
+  }
   /** Where the first marked piece is. */
   double first_mark() const;
 
@@ -50,6 +55,7 @@ private:
   /* the distance from the edge of the road */
   curves::Fn1D width_;
   Vector<uint8_t> marked_;
+  int rounds_ = 0;
 };
 
 } // namespace ubertopo::road
