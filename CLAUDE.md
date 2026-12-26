@@ -88,8 +88,9 @@ defense systems. See `docs/requirements.md`.
   node-addon-api.
 * **Avoid third-party libraries in the core** (DEC-002). Allowed: litestl and what it
   vendors (Eigen, lz4); protobuf, compression/decompression libraries, a LAZ library,
-  and third-party format converters (DEC-004). Manifold is a candidate exception that
-  needs an explicit decision before linking. GPL or other third-party code (CGAL,
+  and third-party format converters (DEC-004). Simulation features may run external
+  solvers and meshers as separate programs that the user installs, never linked (DEC-030).
+  Manifold is a candidate exception that needs an explicit decision before linking. GPL or other third-party code (CGAL,
   Clothoids) may be used only as an offline test oracle, never linked. Re-implementing
   published algorithms is the default for geometry.
 * **B-rep storage is struct-of-arrays modelled on Sculptcore's mesh** (DEC-006). Use
