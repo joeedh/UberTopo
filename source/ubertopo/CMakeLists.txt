@@ -100,7 +100,8 @@ add_library(ubertopo_shape STATIC shape/frame_fit.cc shape/outline.cc shape/prof
             shape/shape.cc shape/shape_maker.cc shape/shape_ops.cc shape/extrude.cc shape/shape_faces.cc shape/body.cc
             shape/body_curves.cc
             shape/body_finish.cc shape/openings.cc shape/openings_check.cc shape/roof.cc shape/path.cc
-            shape/path_ops.cc shape/stations.cc shape/corner_checks.cc shape/section.cc shape/sweep_ops.cc
+            shape/path_ops.cc shape/stations.cc shape/bends.cc shape/heights.cc shape/alignment_ops.cc
+            shape/road_line.cc shape/corner_checks.cc shape/section.cc shape/sweep_ops.cc
             shape/sweep.cc shape/footprints.cc shape/face_cross.cc shape/revolve.cc shape/mirror.cc
             shape/body_columns.cc shape/wire.cc shape/placed_part.cc shape/join_parts.cc shape/realize.cc
             shape/placed_mesh.cc shape/placed_faces.cc shape/body_search.cc shape/all_ops.cc)
@@ -108,7 +109,8 @@ target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo
 
 # gen/: what makes one kind of thing for the ops of graphs, each in a target of its own and without coredcc (DEC-027).
 # ubertopo_generators has the table with all ops of the product.
-add_library(ubertopo_terrain STATIC gen/terrain/terrain.cc gen/terrain/ground_body.cc gen/terrain/terrain_ops.cc)
+add_library(ubertopo_terrain STATIC gen/terrain/terrain.cc gen/terrain/ground_body.cc gen/terrain/follow.cc
+            gen/terrain/terrain_ops.cc)
 target_link_libraries(ubertopo_terrain PUBLIC ubertopo_shape ubertopo_curves ubertopo_proc)
 add_library(ubertopo_generators STATIC gen/all_ops.cc)
 target_link_libraries(ubertopo_generators PUBLIC ubertopo_shape ubertopo_terrain)

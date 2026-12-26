@@ -89,7 +89,7 @@ bool add_path_ops(OpTable &table, string &why)
              {InputDef{"curve", curve, false, Value()}, InputDef{"spacing", kFloat, false, ten},
               InputDef{"anchor", kFloat, false, zero}},
              OutputDef{"items", coll}, ParamDef{"spread", spread, false, Value()}, curve_stations) &&
-         table.add_switch(curve, why) >= 0;
+         table.add_switch(curve, why) >= 0 && add_alignment_ops(table, why);
 }
 
 } // namespace ubertopo::shape

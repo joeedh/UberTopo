@@ -45,7 +45,7 @@ struct Side {
 
 /* How far the four points of a side are from one plane, and the height between its diagonals where they cross in plan.
  * Both in steps. */
-struct Bend {
+struct Bent {
   double off_plane = 0, height = 0;
 };
 
@@ -91,7 +91,7 @@ struct Sweep {
   {
     return points[along.point_of(corner) * section.size() + section_corner];
   }
-  Bend bend(const Side &side) const;
+  Bent bend(const Side &side) const;
   void add_side(int run, int side, PersistentId space);
   void add_cap(int end, PersistentId space);
   bool sides_apart(int run, int a, int b) const;
@@ -241,7 +241,7 @@ bool Sweep::add_points()
   return true;
 }
 
-Bend Sweep::bend(const Side &side) const
+Bent Sweep::bend(const Side &side) const
 {
   const auto minus = [&](int a, int b, double (&out)[3]) {
     const StepPoint p = maker.place(a), q = maker.place(b);
@@ -256,7 +256,7 @@ Bend Sweep::bend(const Side &side) const
   minus(side.near[1], side.near[0], w);
   const double n[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
   const double volume = std::fabs(n[0] * w[0] + n[1] * w[1] + n[2] * w[2]);
-  Bend out;
+  Bent out;
   if (volume > 0) {
     out.off_plane = volume / std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) / 2;
     /* an upright side has no height between them, and rounding can leave anything */
@@ -279,7 +279,7 @@ void Sweep::add_side(int run, int side, PersistentId space)
   values.corner = make_string(path.key(run));
   values.number = side;
   values.side[1] = space;
-  const Bend bent = bend(s);
+  const Bent bent = bend(s);
   heights.append(section.x(from) == section.x(to) ? 0 : bent.height);
   side_of.append(side);
   if (bent.off_plane <= kMostBent) {
@@ -491,6 +491,18 @@ void sweep(OpCall &call)
 {
   const Section &section = call.object<Section>(kSection);
   const Path &path = call.object<Path>(kCurve);
+  for (int run = 0; path.has_bends() && run < path.runs(); run++) {
+    if (path.bend(run)) {
+      string message = op_says(call) + "the path has a bend, ";
+      append_excerpt(message, path.bend_key(run));
+      append(message, ", and only a path of straight runs can have a shape along it");
+      return call.fail(std::move(message), kCurve);
+    }
+  }
+  if (!path.heights().empty()) {
+    return call.fail(op_says(call) + "the path has a profile, and only a path without one can have a shape along it",
+                     kCurve);
+  }
   /* the points, the faces, each of which can become two, and the ends */
   if (!check_row_count(call, int64_t(path.size()) * 3 * section.size() + 3)) {
     return;

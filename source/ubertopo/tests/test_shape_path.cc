@@ -513,9 +513,10 @@ void test_saved()
   string text, why;
   coll_fns().write(points_table({a, end}), text);
   UT_CHECK(form.read(view(text), why));
-  /* a path of plan 7, with an arc, say */
-  UT_CHECK(refuses(points_table({{"a", 0, 0, 0, 2}, end}),
-                   "the run from \"a\" is of the kind 2, which this version doesn't know"));
+  UT_CHECK(refuses(points_table({{"a", 0, 0, 0, 3}, end}),
+                   "the run from \"a\" is of the kind 3, which this version doesn't know"));
+  /* a bend without the columns for one; test_shape_bends.cc has those with them */
+  UT_CHECK(refuses(points_table({{"a", 0, 0, 0, 2}, end}), "don't go with its kind, which is 2"));
   UT_CHECK(refuses(points_table({a, {"b", 5, 0, 0, -1}}), "is of the kind -1"));
   UT_CHECK(refuses(points_table({a, end, c}), "a path has no run after the point \"b\", which isn't its last one"));
   UT_CHECK(refuses(points_table({}), "a path needs at least two points"));

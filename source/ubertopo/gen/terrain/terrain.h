@@ -83,8 +83,8 @@ proc::ObjectPtr make_terrain(int rows, int columns, const double *heights, doubl
 /** A terrain has no ids. */
 proc::TypeFns terrain_fns();
 
-/** Adds the types `terrain` and `height_grid`, and the ops terrain.grid, terrain.body and ground.height. The table
- * needs the types `coll`, `column`, `frame` and `body` first (shape::add_all_ops()). */
+/** Adds the types `terrain` and `height_grid`, and the ops terrain.grid, terrain.body, ground.height and
+ * ground.follow. The table needs the types `coll`, `column`, `frame`, `body` and `curve` first (shape::add_all_ops()). */
 bool add_terrain_ops(proc::OpTable &table, string &why);
 
 } // namespace ubertopo::terrain
