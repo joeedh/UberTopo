@@ -7,7 +7,7 @@
  *   test_road_random --show GROUP [N]  a line for each road of a group, or for one
  *   test_road_random --times           how long corridor.fit takes on a tile of 2 km */
 
-#include "support/random_roads.h"
+#include "support/road_groups.h"
 
 #include <chrono>
 #include <cstring>
@@ -17,28 +17,6 @@ using namespace ubertopo::proc;
 using namespace ubertopo::test;
 
 namespace {
-
-struct Group {
-  const char *name;
-  RandomRoads roads;
-  int count;
-  /* the share that has to be made, or 0 */
-  double share;
-};
-const Group kGroups[] = {
-    {"smooth 5%", {RoadKind::Smooth, GroundKind::Smooth, 0.05}, 60, 0.95},
-    {"smooth 10%", {RoadKind::Smooth, GroundKind::Smooth, 0.1}, 100, 0.95},
-    {"smooth 20%", {RoadKind::Smooth, GroundKind::Smooth, 0.2}, 60, 0.9},
-    {"cuts a corner", {RoadKind::CutsCorner}, 30, 0},
-    {"over a corner", {RoadKind::OverCorner}, 30, 0},
-    {"along an edge", {RoadKind::AlongEdge}, 30, 0},
-    {"both ends on one edge", {RoadKind::BothEnds}, 30, 0},
-    {"touching bends", {RoadKind::Touching}, 40, 0.9},
-    {"hairpins", {RoadKind::Hairpins, GroundKind::Smooth, 0.1, 15, 80}, 40, 0},
-    {"terraces", {RoadKind::Smooth, GroundKind::Terraces}, 40, 0.9},
-    {"banks", {RoadKind::Smooth, GroundKind::Banks}, 40, 0.9},
-    {"noise", {RoadKind::Smooth, GroundKind::Noise}, 40, 0.9},
-};
 
 /* The reasons of ops.md: what has to be in the message, and a short name. */
 const char *const kReasons[][2] = {
@@ -54,7 +32,7 @@ const char *const kReasons[][2] = {
     {"cut a corner off", "short"},
 };
 
-void run_group(const Group &group, int count, int only, bool show)
+void run_group(const RoadGroup &group, int count, int only, bool show)
 {
   int made = 0, corners = 0;
   std::map<std::string, int> refused;
@@ -148,12 +126,12 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   if (argc > 2 && !strcmp(argv[1], "--show")) {
-    const Group &group = kGroups[atoi(argv[2])];
+    const RoadGroup &group = kRoadGroups[atoi(argv[2])];
     run_group(group, group.count, argc > 3 ? atoi(argv[3]) : -1, true);
     return ut_test_end();
   }
   const bool all = argc > 1 && !strcmp(argv[1], "--long");
-  for (const Group &group : kGroups) {
+  for (const RoadGroup &group : kRoadGroups) {
     run_group(group, all ? group.count : 2, -1, false);
   }
   return ut_test_end();

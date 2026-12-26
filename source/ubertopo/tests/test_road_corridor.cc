@@ -4,7 +4,7 @@
  *   test_road_corridor           all tests
  *   test_road_corridor --hashes  prints what kHashes has to be */
 
-#include "support/road_corridor.h"
+#include "support/small_roads.h"
 
 #include <cstring>
 
@@ -15,39 +15,6 @@ using road::kLeft;
 using road::kRight;
 
 namespace {
-
-/* All of these tiles are squares whose edges are 100 m from the middle, with 50 m of samples around them. */
-constexpr double kHalf = 100;
-Heights level(double z = 10)
-{
-  return Heights(61, 61, [z](int, int) { return z; });
-}
-/* Low hills, without a function of libm. */
-Heights hills()
-{
-  return Heights(61, 61, [](int row, int column) {
-    const auto wave = [](double t) { return 16 * t * t * (1 - t) * (1 - t); };
-    return 100 + 5 * wave(double((column + 3) % 26) / 26) + 4 * wave(double((row + 9) % 31) / 31);
-  });
-}
-/* Straight, 20 m north of the middle, at one height. The tile begins at the distance 50 m and ends at 250 m. */
-RoadCase straight(double height, const Heights &ground = level())
-{
-  RoadCase c;
-  c.ground = ground;
-  c.points = {{"a", -150, 20}, {"b", 150, 20}};
-  c.heights = {{0, height}, {300, height}};
-  return c;
-}
-/* Two bends, over the hills. */
-RoadCase curved()
-{
-  RoadCase c;
-  c.ground = hills();
-  c.points = {{"a", -160, -40}, {"b", -30, -30, 70, 20}, {"c", 50, 60, 60, 0}, {"d", 190, 50}};
-  c.follow = 60;
-  return c;
-}
 
 bool is_near(double a, double b, double by = 1e-6)
 {
@@ -190,12 +157,9 @@ void test_curved()
   test_curves(c);
 }
 
-/* A corner of the tile lies in the road. */
 void test_corner()
 {
-  RoadCase road = straight(10.4);
-  road.points = {{"a", -160, -132}, {"b", 150, 60}};
-  road.heights = {{0, 10.4}, {SecondLine(road.points).length, 10.4}};
+  const RoadCase road = through_corner();
   CorridorBench b(road);
   b.run_ok();
   CorridorFacts facts;

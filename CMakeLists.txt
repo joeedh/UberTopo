@@ -135,7 +135,7 @@ add_subdirectory(source/ubertopo)
 
 if (NOT UT_BUILD_FULL_TIER)
   set(_ut_full_only
-    test_daylit_road test_edit_random test_road_terrain test_tess_cache_road test_topo_determinism
+    test_daylit_road test_edit_random test_road_place_large test_road_terrain test_tess_cache_road test_topo_determinism
     test_uv_gate ut_uvlab
     test_dcc_random test_dcc_tess_refresh # UBERTOPO_COREDCC
     # litestl's long suites (UT_LITESTL_TESTS)

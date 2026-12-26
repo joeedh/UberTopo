@@ -14,6 +14,8 @@ using litestl::util::string;
 using litestl::util::Vector;
 
 inline constexpr const char *kBodyType = "body";
+/** An enum: `quick` or `full`. The full check also proves that no faces cross, which takes long with curved ones. */
+inline constexpr const char *kBodyCheckType = "body_check";
 
 /* Columns of the faces. The first two are numbers of the names in Body::classes and Body::materials. */
 using FaceClassName = topo::AttrDef<"sem.class", litestl::attr::Column<uint32_t>>;
