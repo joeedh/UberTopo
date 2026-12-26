@@ -1,7 +1,7 @@
 # Procedural plan 7, a terrain tile with a road: outcome
 
 - **Status:** all stages are built (2026-12-26), on the branch `procedural/terrain-road-plan`. It isn't merged.
-- **For the owner to decide:** on bumpy ground the times and the memory are [at the stop limits](#times-and-sizes).
+- **Accepted by the owner:** on bumpy ground the times and the memory are [at the stop limits](#times-and-sizes) ([PD-038](../procedural-decisions.md#pd-038-bumpy-ground-may-be-slow-for-now-2026-12-26)).
 - The plan is [2026-12-25-terrain-and-road.md](2026-12-25-terrain-and-road.md). The [guide](../design/procedural-terrain.md) says how to use what is built.
 - Each stage has a file: what is built, what differs from the plan, times, what isn't tested, and what the next stages need to know.
 
@@ -37,8 +37,8 @@ Tile of 2 km with a road of 2.2 km. "Bumpy" means that neighbouring samples, 5 m
 | Saved size | 2.6 MB | 2.8 MB | 2.7 MB | 5 MB |
 | Triangles and normals in memory | 8.7 MB | **24.9 MB** | 11 MB | 25 MB |
 
-- **Smooth ground meets all goals.** Bumpy ground meets none, and some measurements were above the stop limits. The plan says to ask in that case.
-- **Possible answers:** accept it; or split the two faces of ground beside the road into smaller ones, so that more of the work runs side by side. The second changes which faces a tile has, so it is easier before anyone saves such tiles.
+- **Smooth ground meets all goals.** Bumpy ground meets none, and some measurements were above the stop limits. The plan says to ask in that case, and the owner accepted it (PD-038).
+- **What could make it faster later:** coarser triangles, which would also take less memory. Splitting the two faces of ground beside the road would help the time only, and would change which faces a tile has.
 - **Memory** passes 25 MB at 1.2 m, and is 42 MB at 1.7 m.
 
 ## What isn't solved
