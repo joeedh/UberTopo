@@ -54,7 +54,7 @@ Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressu
 
 ### Random roads (P5)
 
-On a tile of 600 m with the spacing and blocks of the large one. It finds the same faults, and the full check takes 4 to 13 s instead of 40 to 60 s. All roads are 11 m wide and have radii from 100 to 1,000 m, unless the table says otherwise.
+On a tile of 600 m with the spacing and blocks of the large one. It finds the same faults, and the full check takes 3 to 8 s instead of 40 to 60 s, and about 30 s on ground with noise. All roads are 11 m wide and have radii from 100 to 1,000 m, unless the table says otherwise.
 
 | Ground | Roads | Have to be built | In the prototype |
 |---|---|---|---|
@@ -70,7 +70,7 @@ On a tile of 600 m with the spacing and blocks of the large one. It finds the sa
 | 10% with noise of ±1 m at each sample | 40 | 90% | 99 of 100 |
 
 - **Every road is either built,** and then passes P10, or refused with a reason from the list in ops.md.
-- **The full check** runs on a fifth of them, about 100 tiles, and on all hairpins that are built.
+- **The full check** runs on a fifth of them, about 100 tiles, and on all hairpins that are built. On ground with noise it runs on 3.
 - **Time:** about 4 minutes to build all 540, and 10 to 12 minutes for the full checks, measured with the prototype on one thread. Two tests in the full tier, one for smooth ground and one for the rest.
 - **One tile of 2 km** is built for the times, and gets the full check once.
 - **No other terrain is tried:** real height data isn't in the repository, and all ground comes from formulas.

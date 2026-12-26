@@ -2,7 +2,7 @@
 
 Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressure test, not approved.** Nothing here is built.
 
-- **All ops are meant to be `Exact`:** equal bits on every machine. `curves/` takes its sines and cosines only from `detmath` [read]. The fit gives equal bits with clang-cl and MSVC on 60 roads [run]. Linux, ARM and the triangles with MSVC are **not checked**.
+- **All ops are meant to be `Exact`:** equal bits on every machine. `curves/` takes its sines and cosines only from `detmath` [read]. The fit of draft 1 gave equal bits with clang-cl and MSVC on 60 roads [run]. The new foot, Linux, ARM and the triangles with MSVC are **not checked**.
 - **Lengths** are in metres. "Step" is the grid's step of 2⁻¹³ m.
 - **The tile has its own space,** with the origin in its middle. Terrain, curve and road share it. A frame puts the finished tile into the world.
 - **Every error** names the op, the row's key where there is one, and the distance along the road.
