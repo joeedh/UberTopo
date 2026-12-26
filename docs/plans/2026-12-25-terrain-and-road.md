@@ -39,7 +39,7 @@ A graph makes a square piece of ground from a grid of heights, and one road that
 | 2 | **A slope is a surface of the existing kind `road3`** with two borders | `slope3`, which allows only a constant steepness between two places [read]. A new kind would change what saved files can hold |
 | 3 | **The type `body` holds curved faces** ([below](#curved-faces-or-flat-triangles)) | Flat triangles: about 180 times as many faces and 32 times the file size [run]. A new type for ground: every op that takes a `body` would need a twin |
 | 4 | **`road3` keeps its name** | `corridor3`. The name goes into the hash of every body and into each saved file, and a file with another name isn't read [read]. The rename would change all hashes, need a converter, and give nothing |
-| 5 | **Row 1 becomes part of stage 5.** `curves/road_build.h` moves to `gen/road/`, beside the new code. The older slope code stays in `curves/` for its tests and saved files | A plan of its own. Only tests use these files today [read], and what the ops need is known only now |
+| 5 | **Row 1 becomes part of stage 5.** `curves/road_build.h` and `daylight_build.h`, which includes it, move to `gen/road/`, beside the new code. The surface kinds, also `slope3`, stay in `curves/`, because saved files can hold them | A plan of its own. Only tests use these files today [read], and what the ops need is known only now |
 | 6 | **The road's line is given by corner points with radii** | A list of lengths and curvatures, as in the test code. There a change moves everything behind it |
 | 7 | **`curve` gets one new kind of run, the bend** (transition, arc, transition) | A type of its own for road lines. Stations, and posts beside the road, would then need a second set of ops |
 | 8 | **`corridor.fit` and `corridor.place` are two ops** | One op. The fit alone answers "how high is the bank" in 0.35 s, and it refuses a bad road before any face is made |
@@ -141,7 +141,7 @@ C++ programs outside the repository, clang-cl with optimization, on one machine 
 | `shape/placed_mesh.*`, `dcc/proc/generated_block.cc` | A normal for each corner, version 2 |
 | `shape/realize.cc`, `shape/placed_part.cc` | Refuse bodies with curved faces |
 | `shape/path.*`, `shape/stations.cc`, `shape/sweep.cc` | The bend. `sweep` refuses it |
-| `gen/road/` | New: lanes, fit, placement, and `road_build.h` from `curves/`. In a target of its own, without coredcc (DEC-027). The directory `gen/` is new |
+| `gen/road/` | New: lanes, fit, placement, and `road_build.h` and `daylight_build.h` from `curves/`. In a target of its own, without coredcc (DEC-027). The directory `gen/` is new |
 | `gen/terrain/` | New: `terrain`, its body, heights at points |
 | `dcc/proc/` | A block with height samples, so that a document can hold a grid. None exists yet [read] |
 | `tests/support/proc/` | The guessed ops of G3 go |
