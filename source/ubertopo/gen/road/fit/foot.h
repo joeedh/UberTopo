@@ -46,11 +46,7 @@ struct EdgeSamples {
 };
 
 /** @p side is a RoadSide. */
-FootSamples find_foot(const LineSamples &line,
-                      const EdgeSamples &edge,
-                      int side,
-                      const SlopeRule &rule,
-                      const curves::HeightfieldView &ground,
-                      const TileEdge &tile);
+FootSamples find_foot(const LineSamples &line, const EdgeSamples &edge, int side, const SlopeRule &rule,
+                      const curves::HeightfieldView &ground, const TileEdge &tile);
 
 } // namespace ubertopo::road

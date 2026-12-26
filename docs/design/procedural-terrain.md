@@ -1,6 +1,6 @@
-# Ground and the line of a road in a procedural graph
+# Ground and roads in a procedural graph
 
-Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). Stages 3 and 4 made what is described here ([outcome](../plans/2026-12-25-terrain-and-road-outcome.md)). The road itself comes in the next stages. For people who build graphs, and for those who write a host or an op.
+Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). Stages 3 to 5 made what is described here ([outcome](../plans/2026-12-25-terrain-and-road-outcome.md)). The road doesn't have faces yet: `corridor.place` comes in stage 6. For people who build graphs, and for those who write a host or an op.
 
 - [ops.md](../plans/2026-12-25-terrain-and-road/ops.md) has every op of the plan with its inputs, ids and errors.
 - [procedural-generated-block.md](procedural-generated-block.md) says how a host shows what a graph makes.
@@ -72,6 +72,37 @@ Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). St
 | Steep ground, or heights that differ too much | `ground.follow: the ground is too steep to follow: the grade is 27.6% at the distance 485.72 m, and can't be more than 25%` |
 | A line that comes back | `ground.follow: the curve enters the tile more than once, at the distances … and …` |
 
+## Lanes and slopes
+
+| Step | What | Result |
+|---|---|---|
+| 1. Lanes | One `road.lane` for each lane and shoulder, in a chain through `before` | `lanes` |
+| 2. Fit | `corridor.fit` with the terrain, the curve with its heights, and the lanes | A `corridor`, `deepest_cut` and `highest_fill` in metres |
+
+- **Order:** on each side the first lane of the chain is next to the line, and each further one lies outside it. Left and right are seen along the line, and can be mixed in the chain.
+- **`key`** names a lane. The names of its faces will be made from it, so don't change it later.
+- **`widths`** has at least one row with `key`, `distance` and `width`. Between two rows the width changes smoothly. Before the first and behind the last it stays.
+- **`crossfall`** is how many metres a lane rises for each metre outwards. -0.02 lets the water run off to the side.
+- **A shoulder** is a lane with `class` = `shoulder` and a material of its own.
+- **In a group,** link widths from outside to `widths_before`. The op `lane_width.add` makes them.
+- **`cut` and `fill`** say how many metres a slope goes outwards for each metre of height, where the road is below or above the ground. A larger number gives a flatter slope.
+- **`verge`** is the least width of a slope, and **`limit`** the largest one.
+- **Slopes can be flatter than asked for** beside a terrace or a bank, because their foot can't jump.
+- **`step`** is the greatest length of one piece of road. Pieces are counted from the middles of the bends, so a change at one bend leaves the names of nearly all others.
+- **To check the heights,** look at `deepest_cut` and `highest_fill`. Large numbers mean that the line should follow the ground more closely.
+
+| Mistake | Message of `corridor.fit` |
+|---|---|
+| The line ends in the tile | `the curve ends inside the tile, 30 m from its edge, but has to do that on the edge or beyond it` |
+| The road is too far below or above the ground | `the right slope doesn't meet the ground within 40 m at the distance 50.25 m; 9.86 m of height are left there` |
+| The road runs close to the edge | `the foot of the left slope runs along the edge of the tile at the distance …, less than 1 m from it` |
+| The road only touches a corner | `the foot of the left slope never enters the tile; the road has to be further inside` |
+| A slope reaches beyond the samples | `… is beyond the samples of the terrain …; the terrain needs a larger margin, or the road has to be further inside` |
+| A bend is too tight for the width of the road or of a slope | `the left slope folds over itself at the distance …`, with the radius there |
+| The road crosses itself or passes close to itself | `the road comes back to itself: at the distances … and … its slopes are less than 1 m apart, or lie on each other` |
+
+All distances are along the curve, from its first point.
+
 ## Heights in a document
 
 - **`ubertopo.heights.new`** makes a block. Without `values` all heights are 0.
@@ -97,6 +128,7 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 | Triangles and normals | 0.31 s | |
 | Save the document, load it | 77 ms, 8 ms | 1.4 MB |
 
+- **Fitting a road** (`corridor.fit`) takes about 0.5 s for 2 km over smooth hills, and three to four times as long over rough ground.
 - **Each change of a sample builds the whole tile again.** For larger ground, use several tiles.
 - **Rough ground costs three to four times as much.** With bumps of up to 0.6 m between neighbouring samples, the run takes 0.9 s and the triangles 1.3 s.
 - **Very large blocks are slower too:** one block of 400 m takes three times as long as 64 blocks of 50 m.
@@ -108,4 +140,5 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 - **`ground_body.h`** makes the parts of the body (`ground_parts`), and finds blocks, sides, bottom, surface and space in a body that `terrain.body` made (`find_ground_faces`). It doesn't use ids for that.
 - **`shape/bends.h`, `shape/heights.h` and `shape/path.h`** have bends, profiles and the type `curve`. `Measured` (`shape/measured.h`) gives the place and the direction at a distance.
 - **`gen/terrain/follow.h`** has `find_crossing`, where a path enters the tile and leaves it. **`shape/road_line.h`** makes the curves that `curves::build_road` takes.
+- **`gen/road/`** has the types `lanes` and `corridor` and their ops. It is the target `ubertopo_road` and doesn't know coredcc. `fit_corridor()` does the work of `corridor.fit`, and `add_curves()` gives the curves and surfaces of a corridor for a body.
 - **`dcc/proc/height_block.h`** has the block, and `height_commands.h` its commands.

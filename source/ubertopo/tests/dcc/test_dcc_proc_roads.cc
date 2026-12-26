@@ -106,7 +106,7 @@ cd::Status make_nodes(cd::GraphEdit &g, const cd::PropValue &heights)
 {
   const cd::NodeId grid{1}, line{5}, follow{6}, left{7}, right{10}, fit{11}, out{90};
   const std::pair<int, const char *> nodes[] = {
-      {1, "proc.terrain.grid"},   {2, "proc.bend_point.add"}, {3, "proc.bend_point.add"}, {4, "proc.bend_point.add"},
+      {1, "proc.terrain.grid"},    {2, "proc.bend_point.add"}, {3, "proc.bend_point.add"}, {4, "proc.bend_point.add"},
       {5, "proc.curve.alignment"}, {6, "proc.ground.follow"},  {7, "proc.road.lane"},      {8, "proc.lane_width.add"},
       {9, "proc.lane_width.add"},  {10, "proc.road.lane"},     {11, "proc.corridor.fit"},  {90, cd::kGraphOutputType}};
   for (const auto &[id, type] : nodes) {

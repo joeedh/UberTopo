@@ -111,14 +111,15 @@ inline RoadNodes add_road(DefMaker &d, const RoadCase &c)
 {
   RoadNodes out;
   const Value heights = heights_value(c.ground, line_table());
-  out.terrain = d.add("terrain.grid",
-                      {{"heights", heights}, {"spacing", number(c.spacing)}, {"margin", whole(c.margin)}});
+  out.terrain =
+      d.add("terrain.grid", {{"heights", heights}, {"spacing", number(c.spacing)}, {"margin", whole(c.margin)}});
   const std::string flat = add_line(d, c.points);
-  out.curve = c.heights.empty() ? d.add("ground.follow", {{"terrain", out.terrain},
-                                                          {"curve", flat},
-                                                          {"spacing", number(c.follow)},
-                                                          {"above", number(c.above)}}) :
-                                  add_heights(d, flat, c.heights);
+  out.curve =
+      c.heights.empty() ?
+          d.add(
+              "ground.follow",
+              {{"terrain", out.terrain}, {"curve", flat}, {"spacing", number(c.follow)}, {"above", number(c.above)}}) :
+          add_heights(d, flat, c.heights);
   out.lanes = add_lanes(d, c.lanes);
   out.corridor = add_fit(d, out.terrain, out.curve, out.lanes, c.fit);
   return out;

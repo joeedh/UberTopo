@@ -42,8 +42,8 @@ static double gap_between(const Piece &p, const Piece &q)
   if (turn(p.a, p.b, q.a) * turn(p.a, p.b, q.b) < 0 && turn(q.a, q.b, p.a) * turn(q.a, q.b, p.b) < 0) {
     return 0;
   }
-  return std::min({to_segment(p.a, q.a, q.b), to_segment(p.b, q.a, q.b), to_segment(q.a, p.a, p.b),
-                   to_segment(q.b, p.a, p.b)});
+  return std::min(
+      {to_segment(p.a, q.a, q.b), to_segment(p.b, q.a, q.b), to_segment(q.a, p.a, p.b), to_segment(q.b, p.a, p.b)});
 }
 
 /* Adds the pieces of a foot, and gives its length, or -1. */
@@ -114,9 +114,7 @@ private:
   Vector<Entry> entries_;
 };
 
-Closeness check_closeness(const Corridor &c,
-                          const CorridorCurves &curves,
-                          const curves::attr::PoolStore &store,
+Closeness check_closeness(const Corridor &c, const CorridorCurves &curves, const curves::attr::PoolStore &store,
                           const TileEdge &tile)
 {
   Vector<Piece> pieces;
@@ -146,8 +144,8 @@ Closeness check_closeness(const Corridor &c,
       for (int y = -2; y <= 2; y++) {
         cells.each(Cells::number(p.a.x) + x, Cells::number(p.a.y) + y, [&](int j) {
           const Piece &q = pieces[j];
-          const bool is_apart = p.side == q.side ? q.along - p.along > kNearAlong :
-                                                   std::fabs(p.at - q.at) > kNearOpposite;
+          const bool is_apart =
+              p.side == q.side ? q.along - p.along > kNearAlong : std::fabs(p.at - q.at) > kNearOpposite;
           if (j > i && (found < 0 || j < found) && is_apart && gap_between(p, q) < kLeastGap) {
             found = j;
           }

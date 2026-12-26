@@ -11,11 +11,8 @@ namespace ubertopo::road {
 class SlopeFit {
 public:
   /** What it gets has to outlive it. @p edge is the offset of the road's edge. */
-  SlopeFit(const RoadFrame &frame,
-           const curves::HeightfieldView &ground,
-           const FootSamples &foot,
-           const curves::Fn1D &edge,
-           int side);
+  SlopeFit(const RoadFrame &frame, const curves::HeightfieldView &ground, const FootSamples &foot,
+           const curves::Fn1D &edge, int side);
 
   /** Where polynomials begin and end: at least at the ends of the domain. */
   Vector<double> knots;
@@ -28,9 +25,7 @@ public:
   const char *heights(double enter, double leave);
   /** Proves how far the foot is from the ground at most between any two neighbours of @p places. If that can't be done
    * within kMostTolerance, the pieces to blame are marked. @p line is the road's in @p store. Null, or a reason. */
-  const char *prove(curves::attr::PoolStore &store,
-                    curves::attr::PoolRef line,
-                    const Vector<double> &places,
+  const char *prove(curves::attr::PoolStore &store, curves::attr::PoolRef line, const Vector<double> &places,
                     Vector<double> &tolerances);
 
   bool has_marks() const;

@@ -120,12 +120,8 @@ static CutPoint border_point(const Border &border, int end, const RoadFrame &fra
   return {p.x, p.y, std::round(border.height.eval(s)) + 0.0, s, t};
 }
 
-bool make_cuts(Corridor &c,
-               const CorridorCurves &curves,
-               const curves::attr::PoolStore &store,
-               const RoadFrame &frame,
-               const TileEdge &tile,
-               string &why)
+bool make_cuts(Corridor &c, const CorridorCurves &curves, const curves::attr::PoolStore &store, const RoadFrame &frame,
+               const TileEdge &tile, string &why)
 {
   /* an evaluator looks at the whole road when it is made, so there is one for all lanes */
   const auto lanes = curves::surface(store, curves.road);

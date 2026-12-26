@@ -310,3 +310,13 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Fix / technique:** a transition is 0 or at least a step of 2⁻¹³ m. `check_bend` (`shape/path.cc`) refuses
   others, and `curve.alignment` counts them as 0. To find such a value, call the function with every single
   bit of its numbers changed, and print the slow ones. Guessing huge and tiny values by hand missed it.
+
+## A road over rough ground takes minutes to be refused
+- **Symptom:** `corridor.fit` with samples every 10 cm and noise of 3 m ran for more than 3 minutes. On all
+  other ground it takes less than 1 s.
+- **Cause:** a foot that isn't close enough to the ground gets twice as many pieces, at most 10 times. That loop
+  ran inside a second one, for the proof, which also had 10 rounds. So a foot that can never fit was halved up to
+  100 times, and each round costs more than the one before.
+- **Fix / technique:** `SlopeFit` counts its rounds, and both loops share the limit of 10. The same road is
+  refused after 6 s. To find such a fault, try inputs that can't succeed, and look at the time and not only at
+  the message.

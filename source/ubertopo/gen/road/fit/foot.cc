@@ -21,11 +21,7 @@ struct OneFoot {
   FootState state = FootState::Found;
 };
 
-static OneFoot find_one(const LineSample &line,
-                        double offset,
-                        double height,
-                        double sign,
-                        const SlopeRule &rule,
+static OneFoot find_one(const LineSample &line, double offset, double height, double sign, const SlopeRule &rule,
                         const HeightfieldView &ground)
 {
   /* the road is this much above the ground at a width */
@@ -81,12 +77,8 @@ constexpr double kPartOfEdge = 0.7, kLeastChange = 0.1;
 constexpr int kReach = 4;
 
 /* How much the width may change at each sample. */
-static Vector<double> changes_allowed(const LineSamples &line,
-                                      const EdgeSamples &edge,
-                                      const Vector<double> &wanted,
-                                      double sign,
-                                      const HeightfieldView &ground,
-                                      const TileEdge &tile)
+static Vector<double> changes_allowed(const LineSamples &line, const EdgeSamples &edge, const Vector<double> &wanted,
+                                      double sign, const HeightfieldView &ground, const TileEdge &tile)
 {
   const int count = line.size();
   Vector<double> out;
@@ -170,12 +162,8 @@ static Vector<double> smooth(const Vector<double> &wanted, const Vector<double> 
   return out;
 }
 
-FootSamples find_foot(const LineSamples &line,
-                      const EdgeSamples &edge,
-                      int side,
-                      const SlopeRule &rule,
-                      const HeightfieldView &ground,
-                      const TileEdge &tile)
+FootSamples find_foot(const LineSamples &line, const EdgeSamples &edge, int side, const SlopeRule &rule,
+                      const HeightfieldView &ground, const TileEdge &tile)
 {
   FootSamples out;
   out.from = line.from;

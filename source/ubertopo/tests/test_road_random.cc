@@ -127,8 +127,8 @@ void show_times()
     Corridor out;
     road::FitFault fault;
     const auto start = std::chrono::steady_clock::now();
-    UT_CHECK(road::fit_corridor(static_cast<const Terrain &>(terrain), static_cast<const Path &>(path),
-                                b.lanes(), {}, out, fault));
+    UT_CHECK(road::fit_corridor(static_cast<const Terrain &>(terrain), static_cast<const Path &>(path), b.lanes(), {},
+                                out, fault));
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     const double length = (out.borders[out.middle].leave - out.borders[out.middle].enter) * kStepSize;
     printf("road %d: %.0f m, %.0f ms, %d stations\n", i, length, ms, int(out.stations.size()));

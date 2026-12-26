@@ -105,8 +105,16 @@ inline bool random_line(const RandomRoads &of, litestl::test::SplitMix64 &random
     }
   }
   const double h = T / 2;
-  Spot at = {side == 0 ? -h : side == 1 ? h : place - h, side == 2 ? -h : side == 3 ? h : place - h,
-             turn + (side == 0 ? 0 : side == 1 ? kPi : side == 2 ? kPi / 2 : -kPi / 2)};
+  Spot at = {side == 0 ? -h :
+             side == 1 ? h :
+                         place - h,
+             side == 2 ? -h :
+             side == 3 ? h :
+                         place - h,
+             turn + (side == 0 ? 0 :
+                     side == 1 ? kPi :
+                     side == 2 ? kPi / 2 :
+                                 -kPi / 2)};
   /* straight pieces, each with the bend behind it */
   struct Bend {
     double before, radius, transition, turn;
@@ -170,8 +178,8 @@ inline bool random_line(const RandomRoads &of, litestl::test::SplitMix64 &random
     if (size > 2.6 || arc < 1) {
       return false;
     }
-    const Spot end = walk(walk(walk({}, b.transition, 0, k, b.transition), arc, k, k, arc), b.transition, k, 0,
-                          b.transition);
+    const Spot end =
+        walk(walk(walk({}, b.transition, 0, k, b.transition), arc, k, k, arc), b.transition, k, 0, b.transition);
     const double next = std::hypot(end.x, end.y) / (2 * std::cos(size / 2));
     const double leg = room + straight + b.before + next;
     corner = {corner.x + leg * std::cos(corner.angle), corner.y + leg * std::sin(corner.angle), corner.angle + b.turn};

@@ -64,15 +64,16 @@ Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressu
 
 | Op | Inputs → outputs |
 |---|---|
-| `road.lane` | `before` (optional `lanes`), `key`, parameter `side` (`left`, `right`), `crossfall` = −0.02, `class` = "lane", `material` = "asphalt"; parameter `widths`: list of (key, distance, width), type `lane_width` → `lanes` |
+| `road.lane` | `before` (optional `lanes`), `key`, parameter `side` (`left`, `right`), `crossfall` = −0.02, `class` = "lane", `material` = "asphalt"; parameter `widths`: list of (key, distance, width), type `lane_width`; `widths_before` (optional, rows that come before `widths`) → `lanes` |
 | `corridor.fit` | `terrain`, `curve`, `lanes`, `cut` = 1.5, `fill` = 2, `verge` = 1, `limit` = 40, `step` = 50, `material` = "grass" → `corridor`, `deepest_cut`, `highest_fill` |
 | `corridor.place` | `ground` (a `body`), `corridor`; parameter `check`: `quick` or `full`, as in `body.finish` → `body` |
 
 **`road.lane`**
 - Lanes are nodes in a chain, from the curve outwards on each side. Shoulders are lanes with another class. Widths are a list (PD-014), and change smoothly from one row to the next.
-- **Refused:** a key used twice, a width below 10 cm, distances that don't increase.
+- **Refused:** no key or one used twice, no width, a width below 10 cm or above 100 m, distances that don't increase by at least 1 cm, a crossfall beyond ±1, more than 60 lanes.
 
 **`corridor.fit`: the slopes**
+- **Limits:** `cut` and `fill` 0 to 100, `verge` 0.1 to 100 m, `limit` from `verge` to 200 m, `step` 5 to 10,000 m.
 - `cut` and `fill` are the metres that a slope goes outwards for each metre of height, where the road lies below or above the ground.
 - **The wanted foot** stands √(`verge`² + (run · height)²) from the road's edge, where height is the difference to the ground at the foot, and run is `cut` or `fill`. So the strip is never narrower than `verge`, and passes from cut to fill without a corner.
 - **The real foot** is the smallest line that is nowhere closer to the road than the wanted foot, and whose distance from the road changes by at most 1 m for each metre of road. It is smoothed over 2 m, twice.
@@ -105,6 +106,8 @@ Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressu
 | First point 1 m further out | 47% | 0% | 0 |
 | Whole road 1 m or 20 m to the side | – | 0% | 0 |
 | Whole road 37 m along itself | 99% | 99%, only in the first and last section | 5 |
+
+  **As built** (stage 5), with 300 roads: 0.7%, 3.7%, 29% to the side and 45% in any direction, 3%, 0%, 0%, 89%. At most 1, 1, 2, 1, 0, 0 and 4 stations ([with the real fit](../2026-12-25-terrain-and-road-outcome/stage-5-fit.md#names-of-stations-claim-18)).
 
   With a station at both ends of each arc and transition, a radius 5% larger renamed stations on 41% of the roads, up to 19 at once. So those stations are gone.
 
@@ -165,7 +168,7 @@ One machine, busy with other builds. Tile of 2 km × 2 km, 401 × 401 samples, r
 | Step | Draft 1 | Prototype | Goal |
 |---|---|---|---|
 | `terrain.body` | 2.0 s | 0.32 s, without the sides | 0.4 s |
-| `corridor.fit` | 0.35 s | 0.68 s on average over 400 roads, 1.7 s at most | 0.8 s |
+| `corridor.fit` | 0.35 s | 0.68 s on average over 400 roads, 1.7 s at most. As built: 0.51 s, 0.8 s at most over 20 | 0.8 s |
 | `corridor.place`, quick check | 6.1 s | 0.3 s for the faces, 0.45 s for the build | 0.8 s |
 | Triangles and normals | 3.7 s | 0.45 s | 0.5 s |
 | Loading a saved tile, which builds it again | – | **Not checked** | 0.7 s |
