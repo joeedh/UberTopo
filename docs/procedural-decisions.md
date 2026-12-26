@@ -274,3 +274,12 @@ The question came after [plan 7](plans/2026-12-25-terrain-and-road-outcome.md#ti
 - **Decided:** plan 7 is finished with these times. A tile of 2 km whose neighbouring samples differ by up to 0.6 m takes about 3.9 s for a first run and 3.2 s after a change of the road. The goals were 2.5 s and 2.1 s.
 - **Rejected for now:** splitting the two faces of ground beside the road, so that more work runs side by side. It would change which faces a tile has.
 - **Later:** coarser triangles would help the time and the memory. They belong in the plan for large worlds.
+
+## PD-039: Wires as copies: two simple answers (2026-12-26)
+
+> yes to both
+
+Both questions are from the plan [wires as copies](plans/2026-12-26-wires-as-copies.md#for-the-owner). The owner had pictures of a prototype.
+
+- **A click on a wire selects the object** and doesn't name the wire. A name would need a list of wires in the document's paths, with its own rules for undo and for wires that are gone. It can be added later without a change of saved documents.
+- **Thin wires may look rough for now.** Far wires are dotted in a picture with one sample, and the shadow of a wire on the ground is a row of spots. Making that better is work on forgedcc's renderer, for all thin things.
