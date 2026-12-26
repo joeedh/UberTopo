@@ -1,6 +1,6 @@
 # Procedural plan 7: a terrain tile with a road (G3)
 
-- **Status:** draft 2, after a [pressure test](2026-12-25-terrain-and-road/pressure-test.md) of draft 1. **Not approved.** No fresh agent has checked the changes of draft 2. Those that decide the design were tried by its author ([section 3](#3-what-was-tried-for-this-plan)).
+- **Status:** **approved** by the owner on 2026-12-26 with both recommendations ([PD-035 to PD-037](../procedural-decisions.md#pd-035-to-pd-037-plan-7-a-terrain-tile-with-a-road-2026-12-26)), being built. This is draft 2, after a [pressure test](2026-12-25-terrain-and-road/pressure-test.md) of draft 1. No fresh agent has checked the changes of draft 2. Those that decide the design were tried by its author ([section 3](#3-what-was-tried-for-this-plan)).
 - **Covers** rows 7 and 1 of the [tasklist](procedural-tasklist.md): stage 3 in [nodes.md](../design/procedural-generators/nodes.md#stage-3-terrain-and-roads-completes-g3), the generator G3 in
   [procedural-generators.md](../design/procedural-generators.md#g3-terrain-tile-with-a-road), and the road builder extraction, which gets no plan of its own.
 - **Details:** [the ops](2026-12-25-terrain-and-road/ops.md), [the proof and the tests](2026-12-25-terrain-and-road/proof.md), [the pressure test](2026-12-25-terrain-and-road/pressure-test.md) with [what draft 2 did with it](2026-12-25-terrain-and-road/pressure-test.md#7-what-draft-2-did-with-it).
@@ -221,6 +221,8 @@ For the 2 km tile. "Prototype" is added up from the steps that were measured, on
 | 19 | New: the ground can be a solid | Survived for a complex (D2) |
 
 ## For the owner
+
+**Both are answered with yes** (2026-12-26): PD-035 and PD-036.
 
 1. **May the ground and the road be smooth curved faces, which can't be cut or joined with other solids?** I recommend yes. A piece of ground of 2 km × 2 km then has 1,800 faces instead of 320,000, takes 2.6 MB instead of 73 MB, and a piece of lane is one face that can be selected. The price: nobody can dig a cellar or a level building site into the ground until someone builds an op for that.
 2. **Should the ground be a solid block of earth, with sides and a bottom, instead of a thin sheet?** I recommend yes, 20 m deep unless changed. A cut through the scene then shows earth below the road, and a simulation can ask whether a point is below ground. The price is small: five more faces, and no measurable time. What it doesn't bring: also a solid block can't be cut (question 1).

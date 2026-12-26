@@ -1,6 +1,6 @@
 # Plan 7: the proof and the tests
 
-Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressure test, not approved.**
+Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressure test, approved on 2026-12-26.**
 
 ## The graphs
 
