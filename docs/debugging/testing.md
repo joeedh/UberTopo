@@ -223,3 +223,12 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
     still has the results of earlier rounds.
   - Print the number of ops that ran (`RunResult::stats.op_runs`) beside the time. A number that is too small shows the
     fault at once.
+
+## A pinned hash of random cases differs only with Clang on Linux
+
+- **Symptom:** `test_curves_deviation` passed with GCC, MSVC and clang-cl, and failed in all Clang jobs on Linux.
+- **Cause:** `std::ldexp(r.between(1, 2), int(r.between(-20, 5)))` draws two random numbers in one call. The order in which
+  the arguments of a call are evaluated isn't fixed, so the two numbers were swapped. The code under test was right.
+- **Fix / technique:** draw one random number in each statement. Declarators (`a = r(), b = r();`) and braces have a fixed order,
+  the arguments of a call don't. If the compilers divide into groups that have nothing to do with their processor
+  or libraries, look for this first.

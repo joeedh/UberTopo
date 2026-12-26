@@ -14,6 +14,7 @@ set(allowed
   topo/geom_store.cc                   # the accept rule
   topo/edit/editor_impl_curves.h       # the writers
   topo/edit/editor_impl_vertex_edge.h  # split copies the ref, join compares refs
+  shape/body_curves.cc                 # a body's lines: writes and copies the refs, turns an entry around
 )
 
 file(GLOB_RECURSE files "${ROOT}/*.h" "${ROOT}/*.cc")

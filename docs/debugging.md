@@ -89,6 +89,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A randomized test's coverage check fails after an unrelated operation is added
 - An op takes 1 ms, but its run takes 100
 - A changed input is measured as if almost nothing had to run
+- A pinned hash of random cases differs only with Clang on Linux
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 
