@@ -1,6 +1,6 @@
-# Ground from a grid of heights in a procedural graph
+# Ground and the line of a road in a procedural graph
 
-Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). Its stage 3 made what is described here ([outcome](../plans/2026-12-25-terrain-and-road-outcome.md#stage-3-ground-2026-12-26)). Roads come in the next stages. For people who build graphs, and for those who write a host or an op.
+Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). Stages 3 and 4 made what is described here ([outcome](../plans/2026-12-25-terrain-and-road-outcome.md)). The road itself comes in the next stages. For people who build graphs, and for those who write a host or an op.
 
 - [ops.md](../plans/2026-12-25-terrain-and-road/ops.md) has every op of the plan with its inputs, ids and errors.
 - [procedural-generated-block.md](procedural-generated-block.md) says how a host shows what a graph makes.
@@ -45,6 +45,33 @@ Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). It
 - **The frames are in the tile's own space.** `ground.height` uses only their x and y. `place.offset` adds the height to the z that a frame has, so start with stations at z = 0.
 - **A place outside the samples is refused,** with the place and the row. A place on the margin is allowed.
 
+## The line of a road
+
+| Step | What | Result |
+|---|---|---|
+| 1. Line | `curve.alignment` with its list `points` | A `curve` at height 0 |
+| 2. Heights | `ground.follow` with the terrain, or `curve.profile` with a table | The same curve with heights |
+| 3. Stations | `curve.stations` | Rows with a `frame`, x along the road |
+
+- **`points`** are where the straight parts would meet. Each has a `key`, `x`, `y`, a `radius` and a `transition`, in metres. The line starts at the first point, ends at the last one, and turns near those between them, without going through them.
+- **`transition`** is the length over which the curvature grows from 0 to that of the arc, and falls again behind it. 0 gives a plain arc.
+- **Begin and end outside the tile,** or on its edge. The curve has to cross the tile exactly once.
+- **`ground.follow`** takes the height of the ground at equal distances of at most `spacing` between the two edges, adds `above`, and draws a smooth line through these heights. A larger `spacing` gives a smoother road, with more cut and fill. Beyond the tile the grade goes on.
+- **`curve.profile`** is for heights that you know. `at` is a table with one row for each height, with the columns `distance` and `height`. The first distance is 0, and the last one is the length of the curve. A changed height changes the line by at most two rows on each side.
+- **Distances** are measured on the map, not along the slope.
+- **Stations with `even`** stand at both ends of each bend, with the keys `KEY/in` and `KEY/out` in the column `corner`, and at equal distances between.
+- **Things beside the road:** use `place.turn` with a frame that has the shift to the side. `place.offset` shifts all rows in the same direction.
+- **A shape along the line** isn't possible yet. `sweep` refuses a path with bends or a profile.
+
+| Mistake | Message |
+|---|---|
+| A small radius | `curve.alignment: the radius at the point "b" is 9.5 m, but has to be at least 10 m` |
+| A sharp turn | `the line turns by 168.69 degrees at the point "b", and can't turn by more than 150` |
+| Points that are too close for their bends | `the bends at the points "b" and "c" need 149.52 m and 115.32 m of the line from "b" to "c", which is 250.6 m long` |
+| A long transition | `the transition at the point "b" is 120 m long, and a turn of 56.54 degrees with the radius 120 m allows at most 118.42 m` |
+| Steep ground, or heights that differ too much | `ground.follow: the ground is too steep to follow: the grade is 27.6% at the distance 485.72 m, and can't be more than 25%` |
+| A line that comes back | `ground.follow: the curve enters the tile more than once, at the distances … and …` |
+
 ## Heights in a document
 
 - **`ubertopo.heights.new`** makes a block. Without `values` all heights are 0.
@@ -79,4 +106,6 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 - **`gen/terrain/`** has the type and the ops. It is the target `ubertopo_terrain` and doesn't know coredcc. `add_terrain_ops` adds them to a table, and `generators::add_all_ops` (`gen/all_ops.h`) adds all ops that the kit has.
 - **`Terrain::field()`** is the surface, in steps of 2⁻¹³ m. All ops that get one terrain share it.
 - **`ground_body.h`** makes the parts of the body (`ground_parts`), and finds blocks, sides, bottom, surface and space in a body that `terrain.body` made (`find_ground_faces`). It doesn't use ids for that.
+- **`shape/bends.h`, `shape/heights.h` and `shape/path.h`** have bends, profiles and the type `curve`. `Measured` (`shape/measured.h`) gives the place and the direction at a distance.
+- **`gen/terrain/follow.h`** has `find_crossing`, where a path enters the tile and leaves it. **`shape/road_line.h`** makes the curves that `curves::build_road` takes.
 - **`dcc/proc/height_block.h`** has the block, and `height_commands.h` its commands.

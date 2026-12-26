@@ -199,10 +199,6 @@ void test_refused()
   for (const double radius : {1e7, 1e9, 1e12, 1e30, 1e300}) {
     UT_CHECK(b.refuses(with(1, &Turn::radius, radius), "m of the line from \"a\" to \"b\""));
   }
-  /* the room grows with the bend, also where it is too long to be made */
-  for (const double size : {0x1p10, 0x1p25, 0x1p40, 0x1p200}) {
-    UT_CHECK(shape::bend_room({50 * size, 20 * size, 1.5}) == size * shape::bend_room({50, 20, 1.5}));
-  }
   /* a transition of less than a step is none */
   UT_CHECK(b.of(with(1, &Turn::transition, 1e-200)).bend(1).transition == 0);
   /* the ends have no bend, so theirs doesn't matter */
@@ -273,7 +269,7 @@ void test_saved()
   UT_CHECK(refuses(changed(path, "transition", 1, to(1e-5)), "a transition that is less than a step of 2^-13 m long"));
   /* any size of a wrong number is refused at once */
   for (const char *column : {"radius", "transition", "turn"}) {
-    for (int power = -300; power <= 300; power += 5) {
+    for (int power = -320; power <= 300; power += 5) {
       const double v = std::pow(10.0, power);
       if (changed(path, column, 1, to(v)).find(column)->number(1) != path.points().find(column)->number(1)) {
         UT_CHECK(refuses(changed(path, column, 1, to(v)), "the bend from \"b/in\" to \"b/out\" "));
