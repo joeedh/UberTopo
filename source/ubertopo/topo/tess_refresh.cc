@@ -13,7 +13,7 @@
 #include "litestl/util/alloc.h"
 #include "litestl/util/map.h"
 #include "litestl/util/task.h"
-#include "ubertopo/topo/for_each_pulled.h"
+#include "ubertopo/topo/edge_points.h"
 #include "ubertopo/topo/face_skeleton.h"
 #include "ubertopo/topo/tess_cache.h"
 
@@ -316,11 +316,12 @@ template <geom::CoordType C> struct TessKeys {
         todo.append(e);
       }
     }
-    for_each_pulled(int(todo.size()), [&](int i) {
-      Edge &en = edges[int(todo[i])]; /* one edge per index: no two threads write one entry */
-      en.failed = !flatten_edge_points<C>(k, EdgeRef(todo[i]), tol, en.pts);
-      en.flat = true;
-    });
+    for_each_curved_edge<C>(k, std::span<const uint32_t>(todo.data(), todo.size()),
+                            [&](int, EdgeRef e, const curves::Curve3 *c) {
+                              Edge &en = edges[int(e.i)]; /* each edge is listed once: one writer */
+                              en.failed = !flatten_edge_points_on<C>(k, e, c, tol, en.pts);
+                              en.flat = true;
+                            });
     return uint32_t(todo.size());
   }
 
@@ -382,14 +383,7 @@ void TessCache<C>::warm_faces(const Complex<C> &k, Skeleton<C> &sk, std::span<co
   });
   const double tol = sk.tolerance();
   if (all) {
-    util::Vector<util::Vector<geom::Point<C>>> pts;
-    util::Vector<uint8_t> ok;
-    pts.resize(list.size());
-    ok.resize(list.size());
-    for_each_pulled(int(list.size()), [&](int i) { ok[i] = flatten_edge_points<C>(k, EdgeRef(list[i]), tol, pts[i]); });
-    for (int i = 0; i < list.size(); i++) {
-      sk.set_interior(EdgeRef(list[i]), std::span<const geom::Point<C>>(pts[i].data(), pts[i].size()), !ok[i]);
-    }
+    sk.flatten_all(std::span<const uint32_t>(list.data(), list.size()));
   }
   else {
     /* an update: the edges keep their flattenings under refresh's per-edge
@@ -405,11 +399,13 @@ void TessCache<C>::warm_faces(const Complex<C> &k, Skeleton<C> &sk, std::span<co
     ks.seed(sk, list);
   }
   /* the faces' interior points, here, so threads only read them */
+  util::Vector<uint32_t> surfaced;
   for_faces([&](uint32_t f) {
     if (!sv[f].none()) {
-      (void)sk.face_points(FaceRef(f));
+      surfaced.append(f);
     }
   });
+  sk.prepare_face_points(std::span<const uint32_t>(surfaced.data(), surfaced.size()));
   sk.freeze();
 }
 
@@ -552,11 +548,14 @@ template <geom::CoordType C> TessRefresh TessCache<C>::refresh(const Complex<C> 
   Skeleton<C> sk(k);
   out.flattened = ks.flatten(k, sk.tolerance(), list);
   ks.seed(sk, list);
+  util::Vector<uint32_t> live;
   for (const uint32_t f : rows) {
     if (k.faces.live(f)) {
-      sk.prepare_face(FaceRef(f)); /* flattens nothing now: samples the interior points */
+      sk.prepare_edges(FaceRef(f)); /* flattens nothing now, unless a loop is broken */
+      live.append(f);
     }
   }
+  sk.prepare_face_points(std::span<const uint32_t>(live.data(), live.size()));
   sk.freeze();
   if (out.full) {
     build_from(k, sk);
