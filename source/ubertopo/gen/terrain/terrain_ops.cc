@@ -1,5 +1,6 @@
-/* terrain.grid, terrain.body and ground.height, and the table. */
+/* terrain.grid, terrain.body and ground.height, and the table. follow.cc has ground.follow. */
 
+#include "ubertopo/gen/terrain/follow.h"
 #include "ubertopo/gen/terrain/ground_body.h"
 
 #include "ubertopo/proc/nodes/column_call.h"
@@ -172,9 +173,11 @@ static void ground_height(OpCall &call)
 bool add_terrain_ops(OpTable &table, string &why)
 {
   const TypeId coll = table.find_type(kCollType), column = table.find_type(kColumnType);
-  const TypeId body = table.find_type(shape::kBodyType);
-  if (coll == kNoType || column == kNoType || body == kNoType || table.find_type(kFrameType) == kNoType) {
-    why = "the ops on terrain need the types coll, column, frame and body in the table first";
+  const TypeId body = table.find_type(shape::kBodyType), curve = table.find_type(shape::kCurveType);
+  if (coll == kNoType || column == kNoType || body == kNoType || curve == kNoType ||
+      table.find_type(kFrameType) == kNoType)
+  {
+    why = "the ops on terrain need the types coll, column, frame, body and curve in the table first";
     return false;
   }
   TypeDef type;
@@ -201,9 +204,13 @@ bool add_terrain_ops(OpTable &table, string &why)
     out.i = v;
     return out;
   };
-  Value earth, twenty;
-  twenty.type = kFloat;
-  twenty.f[0] = 20;
+  const auto number = [](double v) {
+    Value out;
+    out.type = kFloat;
+    out.f[0] = v;
+    return out;
+  };
+  Value earth;
   earth.type = kString;
   earth.s = "earth";
   const auto add = [&](const char *name, Vector<InputDef> inputs, Vector<OutputDef> outputs, OpFn fn) {
@@ -222,10 +229,14 @@ bool add_terrain_ops(OpTable &table, string &why)
              terrain_grid) &&
          add("terrain.body",
              {in("terrain", terrain), in("block", kInt, whole(10)), in("material", kString),
-              in("depth", kFloat, twenty), in("earth", kString, earth)},
+              in("depth", kFloat, number(20)), in("earth", kString, earth)},
              {OutputDef{"body", body}}, terrain_body) &&
          add("ground.height", {in("terrain", terrain), in("at", coll)},
-             {OutputDef{"height", column}, OutputDef{"normal", column}}, ground_height);
+             {OutputDef{"height", column}, OutputDef{"normal", column}}, ground_height) &&
+         add("ground.follow",
+             {in("terrain", terrain), in("curve", curve), in("spacing", kFloat, number(200)),
+              in("above", kFloat, number(0.3))},
+             {OutputDef{"curve", curve}}, ground_follow);
 }
 
 } // namespace ubertopo::terrain

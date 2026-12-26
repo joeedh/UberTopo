@@ -82,8 +82,8 @@ public:
   }
 
 private:
-  void
-  add(PersistentId id, Hash128 draw_key, int64_t number, const Frame &frame, double distance, std::string_view corner)
+  void add(PersistentId id, Hash128 draw_key, int64_t number, const Frame &frame, double distance,
+           std::string_view corner)
   {
     ids_.append(id);
     rows_.add(id, draw_key);
@@ -147,7 +147,7 @@ static void spread_exact(OpCall &call, const Measured &along)
     }
     const PersistentId id = call.make_id(n);
     const Hash128 draw_key = ident::derive(ident::tag::ProcDraw, "station", n);
-    /* a run is longer than two tolerances, so at most one of its ends is that close */
+    /* only beside a bend can a run be so short that both of its ends are that close */
     const bool at_start = distance - along.start(run) <= tolerance;
     if (at_start || along.start(run + 1) - distance <= tolerance) {
       if (!out.at_corner(id, draw_key, n, at_start ? run : run + 1)) {

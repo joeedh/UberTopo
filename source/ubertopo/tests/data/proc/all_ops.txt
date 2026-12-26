@@ -27,6 +27,7 @@ type roof_kind enum gable hip shed
 type curve opaque
 type waypoint list key:string (key) x:float y:float z:float
 type station_spread enum exact even
+type bend_point list key:string (key) x:float y:float radius:float transition:float
 type section opaque
 type section_corner list key:string (key) x:float y:float class:string
 type mirror_plane enum yz zx xy
@@ -94,6 +95,9 @@ op waypoint.add 1 exact optional before:waypoint in key:string in x:float in y:f
 op curve.polyline 1 exact optional before:waypoint in closed:bool=false param points:waypoint out curve:curve
 op curve.stations 1 exact in curve:curve in spacing:float=10 in anchor:float=0 param spread:station_spread out items:coll
 op switch.curve 1 exact switch in choice:bool in no:curve in yes:curve out value:curve
+op bend_point.add 1 exact optional before:bend_point in key:string in x:float in y:float in radius:float in transition:float out items:bend_point
+op curve.alignment 1 exact optional before:bend_point param points:bend_point out curve:curve
+op curve.profile 1 exact in curve:curve in at:coll in distance:column in height:column out curve:curve
 op section_corner.add 1 exact optional before:section_corner in key:string in x:float in y:float in class:string out items:section_corner
 op section.make 1 exact optional before:section_corner in closed:bool=true param corners:section_corner out section:section
 op sweep 1 exact in section:section in curve:curve in material:string="" out shape:shape
@@ -108,3 +112,4 @@ op body.realize 1 exact in parts:assembly out body:body out bent:int
 op terrain.grid 1 exact in spacing:float in margin:int=10 param heights:height_grid out terrain:terrain
 op terrain.body 1 exact in terrain:terrain in block:int=10 in material:string in depth:float=20 in earth:string="earth" out body:body
 op ground.height 1 exact in terrain:terrain in at:coll out height:column out normal:column
+op ground.follow 1 exact in terrain:terrain in curve:curve in spacing:float=200 in above:float=0.3 out curve:curve
