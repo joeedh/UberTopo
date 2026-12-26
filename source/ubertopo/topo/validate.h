@@ -47,7 +47,7 @@ enum class ValidateCode : uint16_t {
   VertexLink,           /* Euler-Poincare at a vertex: sector count inconsistent with a planar link */
   /* embedding layer */
   NonPlanarFace,        /* an unflagged face is not exactly planar */
-  SpuriousProjection,   /* a projected flag on a planar face, or an invalid axis */
+  SpuriousProjection,   /* a projected flag on a planar face without a heightfield, or an invalid axis */
   ProjectionNotAllowed, /* a projected face in a complex built without the opt-in */
   NotProjectable,       /* a projected face is not projectable along its stored axis */
   HoleWinding,          /* a planar face's hole winds like its outer loop */

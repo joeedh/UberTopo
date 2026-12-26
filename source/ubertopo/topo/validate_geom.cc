@@ -142,7 +142,10 @@ void validate_embedding(const Complex<C> &k, ValidationReport &rep, const Valida
     const bool planar = face_planar_rule<C>(fv.view(), v, &degenerate) && !degenerate;
     const int pa = k.face_proj_axis(fr);
     if (pa >= 0) {
-      if (pa > 2 || planar) {
+      /* a planar face on a heightfield can face the side more than z, and needs z (Builder::prefer_axis) */
+      const attr::PoolRef sr = k.faces.template get<".f.surface">()[f];
+      const curves::SurfaceKindOps *ops = sr.none() ? nullptr : curves::surface_kind_of(k.geom, sr);
+      if (pa > 2 || (planar && !(pa == 2 && ops && ops->implicit_pcurves()))) {
         rep.add(VC::SpuriousProjection, ElemKind::Face, f);
       }
       if (!k.allows_projectable()) {

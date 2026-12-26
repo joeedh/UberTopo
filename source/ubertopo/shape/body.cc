@@ -3,6 +3,7 @@
 #include "ubertopo/shape/body.h"
 
 #include "ubertopo/curves/catenary.h"
+#include "ubertopo/curves/heightfield.h"
 #include "ubertopo/proc/bytes.h"
 #include "ubertopo/shape/body_curves.h"
 #include "ubertopo/topo/builder.h"
@@ -289,8 +290,12 @@ bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault)
     for (uint32_t j = 0; j < face.loops; j++) {
       count += parts.loop_sizes[loop + j];
     }
-    builder.face(face.id, std::span<const uint32_t>(parts.corners.data() + corner, count),
-                 std::span<const uint32_t>(parts.loop_sizes.data() + loop, face.loops), face.side[0], face.side[1]);
+    const uint32_t key =
+        builder.face(face.id, std::span<const uint32_t>(parts.corners.data() + corner, count),
+                     std::span<const uint32_t>(parts.loop_sizes.data() + loop, face.loops), face.side[0], face.side[1]);
+    if (!face.surface.none() && parts.geometry.try_get<curves::HeightfieldPool>(face.surface)) {
+      builder.prefer_axis(key, 2);
+    }
     places.add(face.id, i);
     corner += count;
     loop += face.loops;
