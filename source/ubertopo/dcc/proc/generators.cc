@@ -41,8 +41,9 @@ private:
   Clock::time_point last_ = Clock::now();
 };
 
-/* The graph @p id and every group below it, each once. One that isn't there is listed too: it can come back. */
-void list_graphs(const cd::Library &lib, cd::BlockId id, Vector<UsedGraph> &out)
+/* The graph @p id and every group below it, and the blocks that parameters in them point to, each once. One that isn't
+ * there is listed too: it can come back. */
+void list_used(const cd::Library &lib, cd::BlockId id, Vector<UsedGraph> &out, Vector<UsedHeights, 1> &heights)
 {
   Vector<cd::BlockId> open;
   const auto add = [&](cd::BlockId one) {
@@ -56,7 +57,15 @@ void list_graphs(const cd::Library &lib, cd::BlockId id, Vector<UsedGraph> &out)
     const UsedGraph used = used_graph(lib, open[i]);
     out.append(used);
     if (used.live) {
-      cd::graphDefOf(lib, lib.find(used.id))->forEachNode([&](const cd::GraphNode &n) { add(n.group().target); });
+      cd::graphDefOf(lib, lib.find(used.id))->forEachNode([&](const cd::GraphNode &n) {
+        add(n.group().target);
+        for (const cd::NodeBlockRef &ref : n.blockRefs()) {
+          const UsedHeights one = used_heights(lib, ref.cell.target);
+          if (!one.id.isNull() && std::find(heights.begin(), heights.end(), one) == heights.end()) {
+            heights.append(one);
+          }
+        }
+      });
     }
   }
 }
@@ -243,7 +252,7 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
   next->epoch = lib_.epoch();
   next->graph = block.graph();
   next->output = block.output;
-  list_graphs(lib_, next->graph, next->used);
+  list_used(lib_, next->graph, next->used, next->heights);
   GeneratedRun run;
   bool same = false;
   if (next->used.size() > 0 && next->used[0].live) {
@@ -252,6 +261,7 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
   if (same) {
     auto kept = std::make_shared<GeneratedOutput>(*old);
     kept->used = std::move(next->used);
+    kept->heights = std::move(next->heights);
     kept->epoch = next->epoch;
     block.shown = std::move(kept);
     return cd::Status();

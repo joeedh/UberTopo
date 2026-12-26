@@ -94,7 +94,7 @@ void test_undo_and_files()
 
     cd::Result<litestl::util::Vector<uint8_t>> file = cd::saveLibrary(d.lib);
     UT_CHECK(ok(file.status()));
-    Doc e(test::make_product_table());
+    Doc e(load_kits);
     UT_CHECK(ok(cd::loadLibrary(e.ctx, std::span<const uint8_t>(file->data(), file->size())).status()));
     const Text t = e.good(e.named(d.recipe.root.c_str()).h);
     UT_CHECK(same(t.graph, d.graph_text()) && same(t.run, d.values_text()));

@@ -32,6 +32,7 @@ ut_test(dcc/test_dcc_proc_generated_random.cc ubertopo_dcc_proc ubertopo_shape u
 set_property(TEST test_dcc_proc_generated_random APPEND PROPERTY LABELS san_slow)
 add_test(NAME test_dcc_proc_generated_random_long COMMAND test_dcc_proc_generated_random --long)
 set_property(TEST test_dcc_proc_generated_random_long APPEND PROPERTY LABELS long)
+ut_test(dcc/test_dcc_proc_heights.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_barriers.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 # 5.6 s in RelWithDebInfo: three graphs with joined bodies, each run several times
 set_property(TEST test_dcc_proc_barriers APPEND PROPERTY LABELS san_slow)
@@ -42,6 +43,6 @@ foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators tes
              test_dcc_proc_kit test_dcc_proc_generated test_dcc_proc_generated_documents
              test_dcc_proc_generated_picking test_dcc_proc_generated_faces
              test_dcc_proc_generated_spaces test_dcc_proc_generated_kept
-             test_dcc_proc_generated_random)
+             test_dcc_proc_generated_random test_dcc_proc_heights)
   target_compile_definitions(${name} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach()

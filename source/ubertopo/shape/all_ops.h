@@ -1,12 +1,12 @@
 #pragma once
 
-/* The table of ops of a host that makes buildings, barriers and power lines. */
+/* The table of ops of buildings, barriers and power lines. */
 
 #include "ubertopo/proc/op_table.h"
 
 namespace ubertopo::shape {
 
-/** Adds every op of the product to @p table: those of proc/ (numbers, columns, collections, frames, prototypes,
+/** Adds every op of proc/ and shape/ to @p table: those of proc/ (numbers, columns, collections, frames, prototypes,
  * placements, assemblies) and those of shape/ (outlines, shapes, bodies, roofs, paths, sweeps, wires,
  * body.realize), with their types. A program that needs only some of them calls the add functions of the parts.
  *

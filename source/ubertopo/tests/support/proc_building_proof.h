@@ -8,8 +8,8 @@
 #include "proc_collections.h"
 #include "proc_data.h"
 
+#include "ubertopo/gen/all_ops.h"
 #include "ubertopo/proc/nodes/placement.h"
-#include "ubertopo/shape/all_ops.h"
 #include "ubertopo/shape/body.h"
 #include "ubertopo/shape/shape.h"
 #include "ubertopo/shape/units.h"
@@ -28,7 +28,7 @@ inline OpTable make_product_table()
 {
   OpTable t;
   string why;
-  if (!shape::add_all_ops(t, why)) {
+  if (!generators::add_all_ops(t, why)) {
     fprintf(stderr, "%s\n", why.c_str());
     UT_CHECK(false);
   }

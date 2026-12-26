@@ -2,8 +2,10 @@
 
 #include "ubertopo/dcc/proc/generated_block.h"
 #include "ubertopo/dcc/proc/generated_commands.h"
+#include "ubertopo/dcc/proc/height_block.h"
+#include "ubertopo/dcc/proc/height_commands.h"
 #include "ubertopo/dcc/proc/kind.h"
-#include "ubertopo/shape/all_ops.h"
+#include "ubertopo/gen/all_ops.h"
 
 #include "coredcc/graph/commands.h"
 #include "coredcc/scene/commands.h"
@@ -23,14 +25,17 @@ static cd::Status register_kit(cd::Runtime &rt)
 {
   ProcOps ops;
   proc::string why;
-  if (!shape::add_all_ops(ops.table, why)) {
+  if (!generators::add_all_ops(ops.table, why)) {
     return cd::Status::error(cd::StatusCode::Internal, proc::string("the table of ops: ") + why);
   }
   CDCC_TRY(cd::registerGraphCommands(rt));
+  CDCC_TRY(register_heights(rt));
+  ops.snapshots.add(heights_kind());
   CDCC_TRY(register_proc_graphs(rt, ops.table, ops.snapshots));
   CDCC_TRY(cd::registerSceneCommands(rt));
   CDCC_TRY(register_generated(rt));
   CDCC_TRY(register_generated_commands(rt));
+  CDCC_TRY(register_height_commands(rt));
   rt.ext<ProcOpsExt>().ops = std::move(ops);
   return cd::Status();
 }
@@ -40,8 +45,8 @@ cd::KitDef ubertopo_procedural_kit()
   cd::KitDef def(kProcKit);
   def.version(1)
       .uiName("UberTopo procedural")
-      .description("Procedural graphs that make buildings, barriers and power lines: the graph kind, its nodes, and "
-                   "the block that shows what a graph makes")
+      .description("Procedural graphs that make buildings, barriers, power lines and ground: the graph kind, its "
+                   "nodes, and the block that shows what a graph makes")
       .dependency("ubertopo", 1)
       .registerFn(register_kit);
   return def;

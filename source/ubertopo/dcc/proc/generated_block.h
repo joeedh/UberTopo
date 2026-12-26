@@ -13,6 +13,7 @@
  */
 
 #include "ubertopo/dcc/proc/generated_picking.h"
+#include "ubertopo/dcc/proc/height_block.h"
 #include "ubertopo/dcc/proc/translate.h"
 #include "ubertopo/shape/placed_mesh.h"
 
@@ -79,10 +80,12 @@ struct GeneratedOutput {
   /** The texts that were run. */
   proc::Hash128 graph_text, values_text;
 
-  /** What generated_state() compares: the two members then, and the graph with every group below it. */
+  /** What generated_state() compares: the two members then, the graph with every group below it, and every block that
+   * a parameter in them points to. */
   coredcc::BlockId graph;
   proc::string output;
   proc::Vector<UsedGraph> used;
+  proc::Vector<UsedHeights, 1> heights;
   /** Library::epoch() then. */
   uint64_t epoch = 0;
 };
@@ -152,7 +155,7 @@ struct Generated {
 const Generated *generated_of(const coredcc::Library &lib, coredcc::BlockHandle h);
 
 /** Worked out from the document as it is now, so it is never Ready for an old output. It looks at `graph`, `output`,
- * and the version of each graph that the last update used. */
+ * the version of each graph that the last update used, and the stamps of their heights. */
 GeneratedState generated_state(const coredcc::Library &lib, const Generated &block);
 
 /** Why the block shows nothing, with the present name of the graph. Without a code if there is no error. */

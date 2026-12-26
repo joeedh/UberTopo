@@ -5,7 +5,7 @@
 # no objects: they only give usage requirements.
 set(UT_SHARED_MEMBERS
   ubertopo_curves ubertopo_spatial ubertopo_topo ubertopo_ops ubertopo_csg ubertopo_uv ubertopo_uv_debug
-  ubertopo_proc ubertopo_shape ut_proc_ops
+  ubertopo_proc ubertopo_shape ubertopo_terrain ubertopo_generators ut_proc_ops
   ut_uv_cases ut_uv_eval ut_uvlab_lib ut_shared_probe
   platform util math attr predicates detmath solve)
 set(UT_SHARED_INTERFACES ubertopo_geom ubertopo_ident)
