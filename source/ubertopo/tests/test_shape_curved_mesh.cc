@@ -66,7 +66,7 @@ PlacedMesh mesh_of(const Vector<PlacedBody, 1> &bodies)
 /* Which way the front of a curved face looks at a point, both in the body's own metres. */
 using NormalAt = std::function<Vec3(const Body &, topo::FaceRef, const Vec3 &)>;
 
-/* The mean over the cells of the ground around the point. */
+/* The mean of what the ground does on each side of the point. */
 Vec3 ground_normal(const Body &body, topo::FaceRef f, const Vec3 &at)
 {
   const auto *field = body.k.geom.try_get<curves::HeightfieldPool>(body.k.faces.get<".f.surface">()[f.i]);
@@ -96,15 +96,16 @@ bool is_ground(const Body &body, topo::FaceRef f)
   return curves::kind_of(body.k.faces.get<".f.surface">()[f.i]) == &curves::heightfield_kind();
 }
 
-/* Checks a body where it stands three times. A corner's normal is at most @p rough radians from that of the ground, and
- * on a road at most 0.001 from what @p road_normal says, if it is given. */
-void check_mesh(const char *name, const ObjectPtr &body, bool solid, double rough, const NormalAt &road_normal = {})
+/* Checks a body where it stands three times. A corner's normal is at most 0.002 radians from that of the ground, and on a
+ * road at most 0.001 from what @p road_normal says, if it is given. Blocks have the same normals where they meet. */
+void check_mesh(const char *name, const ObjectPtr &body, bool solid, const NormalAt &road_normal = {})
 {
   const Vector<PlacedBody, 1> bodies = three_times(body);
   const PlacedMesh m = mesh_of(bodies);
   UT_CHECK(is_sound(m, 0.9) && m.skipped == 0);
   double on_road = 0, on_ground = 0;
   int differ = 0;
+  std::map<std::array<float, 3>, std::array<float, 3>> met[3]; /* the ground's normals by place */
   for (size_t p = 0; p < m.parts.size(); p++) {
     const PlacedMesh::Part &part = m.parts[int(p)];
     const PlacedMesh::Face face = m.face(part.face);
@@ -127,6 +128,14 @@ void check_mesh(const char *name, const ObjectPtr &body, bool solid, double roug
         }
       }
       const bool ground = is_ground(own, f);
+      if (ground) {
+        const float *place = m.positions.data() + 3 * size_t(v);
+        const auto [it, first] = met[face.placement].try_emplace({place[0], place[1], place[2]});
+        if (first) {
+          std::copy_n(normal, 3, it->second.begin());
+        }
+        differ += !std::equal(normal, normal + 3, it->second.begin());
+      }
       if (!ground && !road_normal) {
         continue;
       }
@@ -140,10 +149,10 @@ void check_mesh(const char *name, const ObjectPtr &body, bool solid, double roug
       worst = std::max(worst, angle(got, turned));
     }
   }
-  if (!(on_ground <= rough && on_road <= 0.001)) {
+  if (!(on_ground <= 0.002 && on_road <= 0.001)) {
     fprintf(stderr, "%s: a normal is off by %.4f on the ground, and by %.4f on a road\n", name, on_ground, on_road);
   }
-  UT_CHECK(differ == 0 && on_ground <= rough && on_road <= 0.001);
+  UT_CHECK(differ == 0 && on_ground <= 0.002 && on_road <= 0.001);
 
   /* the triangles of a solid body leave no gap: each side of one is the side of another, the other way round */
   std::map<std::pair<std::array<float, 3>, std::array<float, 3>>, int> sides;
@@ -205,14 +214,14 @@ Vec3 bend_normal(const Body &body, topo::FaceRef f, const Vec3 &at)
 void test_meshes()
 {
   /* heights that jump by up to 1.25 m within 5 m */
-  check_mesh("ground", made(ground_body(1, false)), false, 0.3);
-  check_mesh("solid ground", made(ground_body(2, true)), true, 0.3);
-  check_mesh("a road in the ground", made(road_body()), false, 0.3, bend_normal);
+  check_mesh("ground", made(ground_body(1, false)), false);
+  check_mesh("solid ground", made(ground_body(2, true)), true);
+  check_mesh("a road in the ground", made(road_body()), false, bend_normal);
   gen::tile::TileOptions options;
   options.blocks = 8;
   gen::tile::TilePlan plan;
   CurvedMaker::need(gen::tile::plan_tile(options, plan));
-  check_mesh("a small tile", made(tile_parts(plan, true)), true, 0.02);
+  check_mesh("a small tile", made(tile_parts(plan, true)), true);
 }
 
 /* ---- The ops that get such a body ---- */

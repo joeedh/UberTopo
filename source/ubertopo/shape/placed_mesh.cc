@@ -1,5 +1,6 @@
 #include "ubertopo/shape/placed_mesh.h"
 
+#include "ubertopo/curves/surface.h"
 #include "ubertopo/proc/nodes/assembly.h"
 #include "ubertopo/proc/nodes/placement.h"
 #include "ubertopo/shape/units.h"
@@ -233,6 +234,35 @@ void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, fl
   }
 }
 
+/* The normals of a curved face's corners. On ground they are those of its surface, so that two blocks have the same ones
+ * where they meet. On other surfaces they are the means of the triangles' normals, as a corner's place on such a surface
+ * isn't known here. */
+void bent_normals(const topo::Complex<geom::Lattice> &k, uint32_t row, const topo::TessFace<geom::Lattice> &face,
+                  const litestl::math::double3 &normal, Vector<litestl::math::double3> &out)
+{
+  using litestl::math::double3;
+  const litestl::attr::PoolRef ref = k.faces.get<".f.surface">()[row];
+  const curves::SurfaceKindOps *kind = ref.none() ? nullptr : curves::surface_kind_of(k.geom, ref);
+  litestl::util::UniquePtr<curves::SurfaceEval> surface;
+  if (kind && kind->implicit_pcurves()) {
+    surface = curves::surface(k.geom, ref);
+  }
+  if (!surface) {
+    topo::corner_normals(face, normal, out);
+    return;
+  }
+  const double up = normal[2] < 0 ? -1 : 1;
+  out.clear();
+  for (const auto &corner : face.pts) {
+    const double3 at = geom::to_double3<geom::Lattice>(corner);
+    curves::Vec<3> s[3]; /* the point, and how it moves along x and along y */
+    surface->eval(at[0], at[1], 1, s);
+    const double3 n(-up * s[1][2], -up * s[2][2], up);
+    double3 unit;
+    out.append(topo::unit_normal(n, unit) ? unit : normal);
+  }
+}
+
 } // namespace
 
 bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &limits, PlacedMesh &out, string &why)
@@ -315,7 +345,7 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
       turn_normal(b.matrix, p.normal, part.normal);
       const bool curved = face.status == topo::TessFaceStatus::Surfaced;
       if (curved) {
-        topo::corner_normals(face, p.normal, bent);
+        bent_normals(b.content().k, p.face, face, p.normal, bent);
       }
       for (size_t c = 0; c < face.pts.size(); c++) {
         float normal[3] = {part.normal[0], part.normal[1], part.normal[2]};

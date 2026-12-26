@@ -6,8 +6,8 @@
  * - The mesh is in metres. A body has whole steps of 2^-13 m. Its placement moves it, and the result is a float. 1 km
  *   from the origin that is right to about 0.06 mm, and at 10 km to about 1 mm.
  * - Every face has its own vertices, each with a normal. In a flat face all have the same one, which comes from the
- *   exact coordinates. In a face on a curved surface each is the mean of those of the face's triangles around the
- *   vertex, by area.
+ *   exact coordinates. On ground (a heightfield) each is the surface's own, so that no line shows where two blocks meet.
+ *   On another curved surface it is the mean of those of the face's triangles around the vertex, by area.
  * - A mirrored placement turns the triangles round, so that their front stays outside.
  * - Wires have no faces. They are counted, and not drawn.
  *
@@ -22,7 +22,7 @@
 namespace ubertopo::shape {
 
 /** Goes into the key of a mesh, beside what it was made of. It has to change when the same bodies give another mesh. */
-inline constexpr uint32_t kPlacedMeshVersion = 2;
+inline constexpr uint32_t kPlacedMeshVersion = 3;
 
 /** A body, and where it stands. */
 struct PlacedBody {
