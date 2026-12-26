@@ -145,6 +145,7 @@ ut_test(test_occupancy_edit.cc ubertopo_topo)
 ut_test(test_occupancy_random.cc ubertopo_topo)
 ut_test(test_edit_find_id.cc ubertopo_topo)
 ut_test(test_face_skeleton.cc ubertopo_topo)
+ut_test(test_skeleton_warm.cc ubertopo_topo)
 ut_test(test_face_tess.cc ubertopo_topo)
 ut_test(test_side_winding.cc ubertopo_topo)
 ut_test(test_containers.cc ubertopo_topo)
@@ -387,8 +388,8 @@ set(ut_san_slow
   test_shape_roof_random test_shape_sweep_random
   # 3.4 s, 3.4 s and 4.2 s in RelWithDebInfo
   test_shape_wire test_shape_realize test_shape_realize_random
-  # 4.7 s in RelWithDebInfo
-  test_proc_barriers_proof)
+  # 4.7 s and 6.5 s in RelWithDebInfo
+  test_proc_barriers_proof test_skeleton_warm)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.

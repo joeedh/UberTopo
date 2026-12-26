@@ -36,64 +36,18 @@
 #include <unordered_map>
 #include <utility>
 
+#include "litestl/util/map.h"
 #include "litestl/util/vector.h"
-#include "ubertopo/curves/approx.h"
 #include "ubertopo/curves/curve.h"
 #include "ubertopo/curves/surface.h"
 #include "ubertopo/geom/predicates.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/curve_geom.h"
+#include "ubertopo/topo/edge_points.h"
 #include "ubertopo/topo/face_samples.h"
+#include "ubertopo/topo/for_each_pulled.h"
 
 namespace ubertopo::topo {
-
-/** The interior points of edge @p e's certified flattening at @p tol, rounded
- * to C, in edge order (vs[0] -> vs[1]), by the rules in the header comment: a
- * rounded point equal to its predecessor or to either end vertex is dropped.
- * They depend only on the edge's curve ref, its .e.range, its end vertices'
- * positions and @p tol, so a cache keyed on those may keep them (TessCache::
- * refresh). Empty and true for a straight edge; empty and false if the
- * carrier doesn't flatten. Reads @p k only, so threads may run it at once. */
-template <geom::CoordType C>
-bool flatten_edge_points(const Complex<C> &k, EdgeRef e, double tol, litestl::util::Vector<geom::Point<C>> &pts)
-{
-  pts.clear();
-  const litestl::attr::PoolRef ref = k.edges.template get<".e.curve">()[e.i];
-  if (ref.none()) {
-    return true;
-  }
-  const auto rg = k.edges.template get<".e.range">()[e.i];
-  const auto c = curves::curve3(k.geom, ref);
-  const double lo = std::min(rg[0], rg[1]), hi = std::max(rg[0], rg[1]);
-  litestl::util::Vector<double> ts;
-  if (!c || !(lo < hi) || !curves::flatten<3>(*c, lo, hi, tol, ts) || ts.size() < 2) {
-    return false;
-  }
-  if (rg[0] > rg[1]) {
-    std::reverse(ts.begin(), ts.end());
-  }
-  const auto vs = k.edge_verts(e);
-  const geom::Point<C> &a = k.pos(vs[0]), &b = k.pos(vs[1]);
-  geom::Point<C> prev = a;
-  for (int i = 1; i + 1 < ts.size(); i++) {
-    curves::Vec<3> out[1];
-    c->eval(ts[i], 0, out, curves::Side::Above);
-    geom::Point<C> p;
-    if (!round_point<C>(litestl::math::double3(out[0][0], out[0][1], out[0][2]), p)) {
-      pts.clear();
-      return false;
-    }
-    if (geom::lex_compare<C>(p, prev) == 0 || geom::lex_compare<C>(p, a) == 0) {
-      continue;
-    }
-    pts.append(p);
-    prev = p;
-  }
-  while (pts.size() > 0 && geom::lex_compare<C>(pts[pts.size() - 1], b) == 0) {
-    pts.pop_back();
-  }
-  return true;
-}
 
 template <geom::CoordType C> class Skeleton {
 public:
@@ -166,9 +120,20 @@ public:
    * reads of the face after freeze() never insert. */
   void prepare_face(FaceRef f)
   {
-    k_.for_each_loop(f, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { (void)interior(k_.edge_of(c)); }); });
+    prepare_edges(f);
     (void)face_points(f);
   }
+  /** Flattens face @p f's edges now. */
+  void prepare_edges(FaceRef f)
+  {
+    k_.for_each_loop(f, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { (void)interior(k_.edge_of(c)); }); });
+  }
+  /** Finds the interior points of the live faces @p faces now, in parallel,
+   * with the same points and ids as face_points() called on each in turn.
+   * Each surface with samples is checked and prepared once for all its faces,
+   * and no other surface is prepared. For speed, flatten the faces' edges
+   * first: a face with an edge that isn't flattened yet is done by itself. */
+  void prepare_face_points(std::span<const uint32_t> faces);
   /** True if ids a and b are consecutive on one edge's chain (vs[0],
    * interior points, vs[1]), at least one being a flattening point; *e is
    * that edge. Two vertices are never consecutive this way: an edge joining
@@ -206,20 +171,41 @@ public:
   }
   /** Flattens every live curved edge and finds every surfaced face's
    * interior points now, so later reads (interior, face_points, gather)
-   * never insert: safe from several threads at once. */
+   * never insert: safe from several threads at once. Runs in parallel, and
+   * prepares each curve and surface once. The ids are numbered by row, the
+   * edges' points first, whatever the number of threads. */
   void warm()
   {
     const auto &cv = k_.edges.template get<".e.curve">();
+    litestl::util::Vector<uint32_t> rows;
     for (uint32_t e = 0; e < k_.edges.capacity(); e++) {
-      if (k_.edges.live(e) && !cv[e].none()) {
-        (void)interior(EdgeRef(e));
+      if (k_.edges.live(e) && !cv[e].none() && span_.find(e) == span_.end()) {
+        rows.append(e);
       }
     }
+    flatten_all(std::span<const uint32_t>(rows.data(), rows.size()));
     const auto &sv = k_.faces.template get<".f.surface">();
+    rows.clear();
     for (uint32_t f = 0; f < k_.faces.capacity(); f++) {
       if (k_.faces.live(f) && !sv[f].none()) {
-        (void)face_points(FaceRef(f));
+        rows.append(f);
       }
+    }
+    prepare_face_points(std::span<const uint32_t>(rows.data(), rows.size()));
+  }
+  /** Flattens the curved edges @p edges now, in parallel, and numbers their
+   * points in the list's order. */
+  void flatten_all(std::span<const uint32_t> edges)
+  {
+    litestl::util::Vector<litestl::util::Vector<Point>> pts;
+    litestl::util::Vector<uint8_t> ok;
+    pts.resize(edges.size());
+    ok.resize(edges.size());
+    for_each_curved_edge<C>(k_, edges, [&](int i, EdgeRef e, const curves::Curve3 *c) {
+      ok[i] = flatten_edge_points_on<C>(k_, e, c, tol_, pts[i]);
+    });
+    for (int i = 0; i < int(edges.size()); i++) {
+      set_interior(EdgeRef(edges[i]), std::span<const Point>(pts[i].data(), pts[i].size()), !ok[i]);
     }
   }
   /** From now on reading an edge not flattened yet aborts, instead of
@@ -265,6 +251,34 @@ public:
   }
 
 private:
+  /* True if every curved edge of face f is flattened, so that reading the
+   * face inserts nothing. */
+  bool edges_ready(FaceRef f) const
+  {
+    const auto &cv = k_.edges.template get<".e.curve">();
+    bool ready = true;
+    k_.for_each_loop(f, [&](LoopRef l) {
+      k_.for_each_coedge(l, [&](CoedgeRef c) {
+        const uint32_t e = k_.edge_of(c).i;
+        ready = ready && (cv[e].none() || span_.find(e) != span_.end());
+      });
+    });
+    return ready;
+  }
+  /* Face f's samples of ev, if T(f) is along z. Reads the face's edges, so it
+   * inserts those that aren't flattened. */
+  void select_points(FaceRef f, const curves::SurfaceEval &ev, litestl::util::Vector<Point> &pts);
+  std::pair<uint32_t, uint32_t> add_face_points(FaceRef f, const litestl::util::Vector<Point> &pts)
+  {
+    const uint32_t off = uint32_t(ids_.size());
+    for (const Point &p : pts) {
+      ids_.append(nv_ + uint32_t(extra_.size()));
+      extra_.append(p);
+      edge_of_.append(NONE);
+      face_of_.append(f.i);
+    }
+    return {off, uint32_t(pts.size())};
+  }
   std::pair<uint32_t, uint32_t> flatten_edge(EdgeRef e)
   {
     litestl::util::Vector<Point> pts;
@@ -431,6 +445,19 @@ template <geom::CoordType C> int planar_tess_axis(const geom::PolyView<C> &v)
   return -1;
 }
 
+template <geom::CoordType C>
+void Skeleton<C>::select_points(FaceRef f, const curves::SurfaceEval &ev, litestl::util::Vector<Point> &pts)
+{
+  FacePoints<C> fp;
+  /* T(f) along z: projected along z, or planar with z as its axis (a
+   * heightfield face may be either, plan P4c §5.2) */
+  if (fp.gather(k_, f, *this) &&
+      (k_.face_proj_axis(f) < 0 ? planar_tess_axis<C>(fp.view()) : k_.face_proj_axis(f)) == 2)
+  {
+    select_face_samples<C>(fp.view(), ev, pts);
+  }
+}
+
 template <geom::CoordType C> std::span<const uint32_t> Skeleton<C>::face_points(FaceRef f)
 {
   const litestl::attr::PoolRef sr = k_.faces.template get<".f.surface">()[f.i];
@@ -443,31 +470,75 @@ template <geom::CoordType C> std::span<const uint32_t> Skeleton<C>::face_points(
       fprintf(stderr, "ubertopo::Skeleton: face %u read after freeze() but not prepared\n", f.i);
       abort();
     }
-    uint32_t off = uint32_t(ids_.size()), n = 0;
-    const auto ev = curves::surface(k_.geom, sr);
-    FacePoints<C> fp;
-    /* T(f) along z: projected along z, or planar with z as its axis (a
-     * heightfield face may be either, plan P4c §5.2) */
-    if (ev && fp.gather(k_, f, *this) &&
-        (k_.face_proj_axis(f) < 0 ? planar_tess_axis<C>(fp.view()) : k_.face_proj_axis(f)) == 2)
-    {
-      litestl::util::Vector<Point> pts;
-      select_face_samples<C>(fp.view(), *ev, pts);
-      /* after gather: on a skeleton that isn't warm, gather appends the
-       * edges' flattening points to the same table first */
-      off = uint32_t(ids_.size());
-      for (const Point &p : pts) {
-        ids_.append(nv_ + uint32_t(extra_.size()));
-        extra_.append(p);
-        edge_of_.append(NONE);
-        face_of_.append(f.i);
-      }
-      n = uint32_t(pts.size());
+    litestl::util::Vector<Point> pts;
+    if (const auto ev = curves::surface(k_.geom, sr)) {
+      select_points(f, *ev, pts);
     }
-    it = face_span_.emplace(f.i, std::make_pair(off, n)).first;
+    /* numbered now: on a skeleton that isn't warm, select_points appended the
+     * edges' flattening points to the same table first */
+    it = face_span_.emplace(f.i, add_face_points(f, pts)).first;
   }
   const auto [off, n] = it->second;
   return std::span<const uint32_t>(ids_.data() + off, n);
+}
+
+template <geom::CoordType C> void Skeleton<C>::prepare_face_points(std::span<const uint32_t> faces)
+{
+  using litestl::attr::PoolRef;
+  const auto &sv = k_.faces.template get<".f.surface">();
+  /* the faces to do, and each one's place in the list of sampled surfaces */
+  litestl::util::Vector<uint32_t> todo, surface_of;
+  litestl::util::Vector<PoolRef> refs;
+  litestl::util::Map<uint64_t, uint32_t> at;
+  for (const uint32_t f : faces) {
+    const PoolRef r = sv[f];
+    if (r.none() || face_span_.find(f) != face_span_.end()) {
+      continue;
+    }
+    const curves::KindOps *kind = curves::kind_of(r);
+    const curves::SurfaceKindOps *ops = kind ? kind->as_surface() : nullptr;
+    uint32_t s = NONE;
+    if (ops && ops->samples_interior()) {
+      const uint64_t key = uint64_t(r.pool) << 32 | r.slot;
+      if (const uint32_t *had = at.lookup_ptr(key)) {
+        s = *had;
+      }
+      else {
+        s = uint32_t(refs.size());
+        at.add_overwrite(key, s);
+        refs.append(r);
+      }
+    }
+    todo.append(f);
+    surface_of.append(s);
+  }
+  if (frozen_ && todo.size() > 0) {
+    fprintf(stderr, "ubertopo::Skeleton: face %u prepared after freeze()\n", todo[0]);
+    abort();
+  }
+  litestl::util::Vector<litestl::util::UniquePtr<curves::SurfaceEval>> evs;
+  evs.resize(refs.size());
+  for_each_pulled(int(refs.size()), [&](int i) { evs[i] = curves::surface(k_.geom, refs[i]); });
+  litestl::util::Vector<litestl::util::Vector<Point>> pts;
+  litestl::util::Vector<uint8_t> ready;
+  pts.resize(todo.size());
+  ready.resize(todo.size());
+  for_each_pulled(int(todo.size()), [&](int i) {
+    const FaceRef f(todo[i]);
+    ready[i] = edges_ready(f); /* else reading it here would insert */
+    if (ready[i] && surface_of[i] != NONE && evs[int(surface_of[i])]) {
+      select_points(f, *evs[int(surface_of[i])], pts[i]);
+    }
+  });
+  for (int i = 0; i < int(todo.size()); i++) {
+    const FaceRef f(todo[i]);
+    if (!ready[i]) {
+      (void)face_points(f);
+    }
+    else if (face_span_.find(f.i) == face_span_.end()) { /* a face may be listed twice */
+      face_span_.emplace(f.i, add_face_points(f, pts[i]));
+    }
+  }
 }
 
 } // namespace ubertopo::topo

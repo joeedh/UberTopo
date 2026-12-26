@@ -2,8 +2,9 @@
 
 /* for_each_pulled: a parallel loop for work items of very uneven cost
  * (docs/debugging.md, "Flattening a road's edges in parallel is barely
- * faster than serially"). Used by TessCache's flattening and dcc's Spatial
- * (plan 2026-12-02-uv-generation W1b, W1c). */
+ * faster than serially"). Used for a skeleton's edges and faces (edge_points.h,
+ * face_skeleton.h) and by dcc's Spatial (plan 2026-12-02-uv-generation W1b,
+ * W1c). */
 
 #include <atomic>
 
