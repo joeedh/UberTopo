@@ -14,7 +14,7 @@ namespace ubertopo::shape {
  *   same table is refused.
  * - If it returns false, @p why says what was refused. The table may then have some of the ops: don't use it.
  * - A saved text or document names ops and types, so their order here isn't part of it. data/proc/all_ops.txt in the
- *   tests has all of them with their versions, inputs, outputs and parameters. */
+ *   tests has them, and those of gen/all_ops.h, with their versions, inputs, outputs and parameters. */
 bool add_all_ops(proc::OpTable &table, proc::string &why);
 
 } // namespace ubertopo::shape
