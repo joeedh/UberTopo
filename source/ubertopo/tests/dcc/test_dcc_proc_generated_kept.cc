@@ -12,6 +12,8 @@
 #include "proc_barriers_proof.h"
 #include "proc_generated_rig.h"
 
+#include "coredcc/scene/instance_buffers.h"
+
 #include <cmath>
 #include <cstring>
 
@@ -140,10 +142,20 @@ std::vector<uint8_t> make(const std::string &name)
   return w.save();
 }
 
+/* The parts and wires as a text. coredcc has to accept the list of wires and every tube. */
 std::string shown_by(World &w)
 {
   dcc::Generators gens(w.lib);
   update(w, gens);
+  w.lib.forEachOfType(cd::TypeId::of(dcc::kGeneratedType), [&](cd::BlockHandle h) {
+    cd::InstanceBuffers copies;
+    UT_CHECK(ok(copies.update(w.ctx, h)) && copies.valid() && copies.list().count() == w.mesh(h)->wires);
+    cd::GeometryBuffers tube;
+    UT_CHECK(ok(tube.init({})));
+    for (int32_t p = 0; p < int32_t(copies.list().prototypes.size()); p++) {
+      UT_CHECK(ok(tube.update(w.ctx, copies, p)) && ok(tube.validate()) && tube.vertexCount() > 0);
+    }
+  });
   return describe(w);
 }
 

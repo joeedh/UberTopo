@@ -456,17 +456,16 @@ void test_functions()
   for (const float bad : {-1.0f, 0.5f, float(m.faces), 16777215.0f, 1e30f, -INFINITY, INFINITY, NAN}) {
     UT_CHECK(by_number(version, bad).isNull());
   }
-  const int32_t rows = int32_t(m.placements[1].first_face);
   UT_CHECK(by_hit(version, cd::PickHit()).isNull()); /* on the bounds */
-  UT_CHECK(by_hit(version, hit_on(0, rows)).isNull() && by_hit(version, hit_on(-1, 0)).isNull());
-  UT_CHECK(by_hit(version, hit_on(3, 0)).isNull() && by_hit(version, hit_on(0, -1)).isNull());
-  UT_CHECK(by_hit(version, hit_on(0, 0, cd::ElementDomain::Edge)).isNull());
-  UT_CHECK(by_number(version + 1, 0).isNull() && by_hit(version - 1, hit_on(0, 0)).isNull());
+  UT_CHECK(by_hit(version, hit_on(-1, int32_t(m.faces))).isNull() && by_hit(version, hit_on(-1, -1)).isNull());
+  UT_CHECK(by_hit(version, hit_on(0, 0)).isNull() && by_hit(version, hit_on(3, 0)).isNull()); /* on wires */
+  UT_CHECK(by_hit(version, hit_on(-1, 0, cd::ElementDomain::Edge)).isNull());
+  UT_CHECK(by_number(version + 1, 0).isNull() && by_hit(version - 1, hit_on(-1, 0)).isNull());
 
   /* blocks of another kind, and none */
   for (const cd::BlockHandle h : {s.object, s.graph, w.scene, cd::BlockHandle()}) {
     UT_CHECK(dcc::generated_face_ref(w.lib, h, version, 0).isNull());
-    UT_CHECK(dcc::generated_hit_ref(w.lib, h, version, hit_on(0, 0)).isNull());
+    UT_CHECK(dcc::generated_hit_ref(w.lib, h, version, hit_on(-1, 0)).isNull());
   }
 
   /* an old picture says nothing about the new faces; a Stale block still shows the old ones */

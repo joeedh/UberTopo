@@ -29,6 +29,8 @@ void GeneratedPicking::build() const
   litestl::util::Map<const proc::Object *, uint32_t> number;
   list.transforms.reserve_exact(m.placements.size() * 12);
   list.prototype.reserve_exact(m.placements.size());
+  list.prototypes.reserve_exact(m.placements.size());
+  search_of_.reserve_exact(m.placements.size());
   for (const shape::PlacedMesh::Placement &p : m.placements) {
     uint32_t at = uint32_t(searches_.size());
     if (const uint32_t *found = number.lookup_ptr(p.body.get())) {
@@ -38,15 +40,16 @@ void GeneratedPicking::build() const
       number.add(p.body.get(), at);
       searches_.append(shape::BodySearch());
       searches_.last().build(static_cast<const shape::Body &>(*p.body));
-      cd::InstancePrototype prototype;
-      const spatial::Box &box = searches_.last().bounds();
-      if (box.lo[0] <= box.hi[0]) {
-        prototype.bounds.include(box.lo[0], box.lo[1], box.lo[2]);
-        prototype.bounds.include(box.hi[0], box.hi[1], box.hi[2]);
-      }
-      list.prototypes.append(std::move(prototype));
     }
-    list.prototype.append(at);
+    search_of_.append(at);
+    cd::InstancePrototype prototype;
+    const spatial::Box &box = searches_[at].bounds();
+    if (!box.empty()) {
+      prototype.bounds.include(box.lo[0], box.lo[1], box.lo[2]);
+      prototype.bounds.include(box.hi[0], box.hi[1], box.hi[2]);
+    }
+    list.prototype.append(uint32_t(list.prototypes.size()));
+    list.prototypes.append(std::move(prototype));
     for (int row = 0; row < 3; row++) {
       for (int c = 0; c < 3; c++) {
         list.transforms.append(float(p.matrix.m[row][c] * shape::kStep));
@@ -66,17 +69,21 @@ void GeneratedPicking::pick(const cd::PickQuery &query, cd::PickSink &sink) cons
   if (!built_) {
     build();
   }
-  index_.pick(query, sink, [&](int32_t prototype, const cd::PickQuery &placed, cd::PickSink &found) {
+  /* The index names the placement as a hit's instance. The second sink takes that away: a face has no instance. */
+  cd::PickSink own(query);
+  index_.pick(query, own, [&](int32_t place, const cd::PickQuery &placed, cd::PickSink &found) {
     const auto planes = placed.planes();
-    searches_[prototype].for_each_triangle(
+    const uint32_t first = mesh_->placements[place].first_face;
+    searches_[search_of_[place]].for_each_triangle(
         [&](const spatial::Box &box) { return !outside_any(planes, box.lo, box.hi); },
         [&](uint32_t row, const double3(&p)[3]) {
           if (!outside_any(planes, p, 3)) {
-            found.element(cd::ElementDomain::Face, int32_t(row));
+            found.element(cd::ElementDomain::Face, int32_t(first + row));
             found.triangle(p[0], p[1], p[2]);
           }
         });
   });
+  sink.add(own, -1);
 }
 
 Vector<int32_t> GeneratedPicking::faces_in(const cd::RegionQuery &query) const
@@ -90,11 +97,17 @@ Vector<int32_t> GeneratedPicking::faces_in(const cd::RegionQuery &query) const
     const cd::RegionQuery placed = query.placed(index_.matrix(place));
     const auto planes = placed.planes();
     rows.clear();
-    searches_[index_.prototype(place)].for_each_triangle(
-        [&](const spatial::Box &box) { return !outside_any(planes, box.lo, box.hi); },
+    const shape::BodySearch &search = searches_[search_of_[place]];
+    const spatial::Box &around = search.bounds();
+    cd::Box3d body;
+    body.include(around.lo[0], around.lo[1], around.lo[2]);
+    body.include(around.hi[0], around.hi[1], around.hi[2]);
+    const bool all = region::inside_all(planes, body);
+    search.for_each_triangle(
+        [&](const spatial::Box &box) { return all || !outside_any(planes, box.lo, box.hi); },
         [&](uint32_t row, const double3(&p)[3]) {
           /* the triangles of a face often follow each other */
-          if ((rows.size() == 0 || rows.last() != row) && region::triangle_in(planes, p[0], p[1], p[2])) {
+          if ((rows.size() == 0 || rows.last() != row) && (all || region::triangle_in(planes, p[0], p[1], p[2]))) {
             rows.append(row);
           }
         });
@@ -121,8 +134,10 @@ int64_t GeneratedPicking::bytes() const
   if (!built_) {
     return ids;
   }
-  /* InstanceIndex doesn't say what it keeps: a matrix and a number, and about two boxes of doubles in its tree. */
-  constexpr int64_t kPlace = 12 * sizeof(float) + sizeof(uint32_t) + 2 * sizeof(cd::Box3d);
+  /* InstanceIndex doesn't say what it keeps: a matrix, a number and a prototype, and about two boxes of doubles in its
+   * tree. The other number is that in search_of_. */
+  constexpr int64_t kPlace =
+      12 * sizeof(float) + 2 * sizeof(uint32_t) + sizeof(cd::InstancePrototype) + 2 * sizeof(cd::Box3d);
   int64_t sum = ids + int64_t(sizeof(*this)) + index_.count() * kPlace;
   for (const shape::BodySearch &s : searches_) {
     sum += s.bytes();
@@ -132,16 +147,14 @@ int64_t GeneratedPicking::bytes() const
 
 uint32_t picture_face(const shape::PlacedMesh &mesh, const cd::PickHit &hit)
 {
-  if (hit.domain != cd::ElementDomain::Face || hit.element < 0) {
-    return shape::PlacedMesh::kNoFace;
-  }
-  return mesh.number(hit.instance, uint32_t(hit.element));
+  const bool is = hit.domain == cd::ElementDomain::Face && hit.instance == -1 && hit.element >= 0 &&
+                  uint32_t(hit.element) < mesh.faces;
+  return is ? uint32_t(hit.element) : shape::PlacedMesh::kNoFace;
 }
 
 PickedFace picked_face(const shape::PlacedMesh &mesh, uint32_t number)
 {
-  const shape::PlacedMesh::Face face = mesh.face(number);
-  return face.placement < 0 ? PickedFace() : PickedFace{face.placement, int32_t(face.row)};
+  return number < mesh.faces ? PickedFace{-1, int32_t(number)} : PickedFace();
 }
 
 } // namespace ubertopo::dcc
