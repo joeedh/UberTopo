@@ -1,8 +1,8 @@
 #include "ubertopo/shape/placed_mesh.h"
 
-#include "ubertopo/curves/surface.h"
 #include "ubertopo/proc/nodes/assembly.h"
 #include "ubertopo/proc/nodes/placement.h"
+#include "ubertopo/shape/surface_normals.h"
 #include "ubertopo/shape/units.h"
 #include "ubertopo/topo/face_mesh.h"
 #include "ubertopo/topo/for_each_pulled.h"
@@ -156,12 +156,6 @@ namespace {
 
 /* One of the different bodies, split into triangles. */
 struct Tessellated {
-  /* A surface whose places are known from x and y: ground. Null for other surfaces and for none. */
-  struct Prepared {
-    litestl::attr::PoolRef ref;
-    litestl::util::UniquePtr<curves::SurfaceEval> surface;
-  };
-
   topo::TessCache<geom::Lattice> triangles;
   topo::FaceMesh mesh;
   uint32_t rows = 0;
@@ -169,8 +163,7 @@ struct Tessellated {
   const litestl::attr::Column<uint32_t> *material = nullptr;
   /* the numbers of the names in Body::materials that drawn faces have */
   Vector<uint32_t, 1> used;
-  /* One for each surface of the body, as preparing one reads all of its samples. They point into the body. */
-  Vector<Prepared, 1> surfaces;
+  PreparedSurfaces surfaces;
 
   void build(const Body &body)
   {
@@ -193,20 +186,8 @@ struct Tessellated {
       if (ref.none() || !seen.add(uint64_t(ref.pool) << 32 | ref.slot)) {
         continue;
       }
-      const curves::SurfaceKindOps *kind = curves::surface_kind_of(body.k.geom, ref);
-      if (kind && kind->implicit_pcurves()) {
-        surfaces.append(Prepared{ref, curves::surface(body.k.geom, ref)});
-      }
+      surfaces.add(body, ref);
     }
-  }
-  const curves::SurfaceEval *surface(litestl::attr::PoolRef ref) const
-  {
-    for (const Prepared &p : surfaces) {
-      if (p.ref == ref) {
-        return p.surface.get();
-      }
-    }
-    return nullptr;
   }
   uint32_t material_of(uint32_t face) const
   {
@@ -264,29 +245,6 @@ void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, fl
   }
 }
 
-/* The normals of a curved face's corners. On ground they are those of its surface, so that two blocks have the same ones
- * where they meet. On other surfaces they are the means of the triangles' normals, as a corner's place on such a surface
- * isn't known here. */
-void bent_normals(const curves::SurfaceEval *surface, const topo::TessFace<geom::Lattice> &face,
-                  const litestl::math::double3 &normal, Vector<litestl::math::double3> &out)
-{
-  using litestl::math::double3;
-  if (!surface) {
-    topo::corner_normals(face, normal, out);
-    return;
-  }
-  const double up = normal[2] < 0 ? -1 : 1;
-  out.clear();
-  for (const auto &corner : face.pts) {
-    const double3 at = geom::to_double3<geom::Lattice>(corner);
-    curves::Vec<3> s[3]; /* the point, and how it moves along x and along y */
-    surface->eval(at[0], at[1], 1, s);
-    const double3 n(-up * s[1][2], -up * s[2][2], up);
-    double3 unit;
-    out.append(topo::unit_normal(n, unit) ? unit : normal);
-  }
-}
-
 /* What a face adds to the box of the mesh. */
 struct PartBox {
   double lo[3], hi[3];
@@ -300,7 +258,7 @@ void write_part(const PlacedBody &b, const Tessellated &t, const topo::FaceMeshP
   const topo::TessFace<geom::Lattice> face = t.triangles.face(p.face);
   const bool curved = face.status == topo::TessFaceStatus::Surfaced;
   if (curved) {
-    bent_normals(t.surface(b.content().k.faces.get<".f.surface">()[p.face]), face, p.normal, bent);
+    t.surfaces.normals(b.content(), topo::FaceRef(p.face), face, p.normal, bent);
   }
   float *normals = out.normals.data() + 3 * size_t(part.first_vertex);
   float *positions = out.positions.data() + 3 * size_t(part.first_vertex);
