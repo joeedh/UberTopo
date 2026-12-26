@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <utility>
 
 #include "litestl/util/memory.h"
 #include "ubertopo/curves/drape.h"
@@ -466,26 +467,50 @@ double HeightfieldView::partial_bound(const ParamBox &box, int i, int j) const
   return all[i][j];
 }
 
-void HeightfieldView::partial_bounds(const ParamBox &box, double out[4][4]) const
+/* The largest Bernstein coefficient of each partial over the whole cell, with
+ * each one's rounding (the weight products are exact): the derivative is a
+ * convex combination of them on [0, 1]^2. */
+void HeightfieldView::cell_whole(int ci, int cj, double whole[4][4]) const
+{
+  const BernsteinWeights &W = bernstein_weights();
+  double Z[4][4];
+  for (int p = 0; p < 4; p++) {
+    for (int q = 0; q < 4; q++) {
+      Z[p][q] = d_.ghost(ci - 1 + p, cj - 1 + q);
+    }
+  }
+  for (int i = 0; i <= 3; i++) {
+    for (int j = 0; j <= 3; j++) {
+      double bmax = 0;
+      for (int r = 0; r <= 3 - i; r++) {
+        for (int t = 0; t <= 3 - j; t++) {
+          double b = 0, ba = 0;
+          for (int p = 0; p < 4; p++) {
+            for (int q = 0; q < 4; q++) {
+              const double x = (W.w[i][r][p] * W.w[j][t][q]) * Z[p][q];
+              b += x;
+              ba += std::fabs(x);
+            }
+          }
+          bmax = std::max(bmax, up(std::fabs(b) + up(gamma_n(18) * ba)));
+        }
+      }
+      whole[i][j] = up(bmax / 36);
+    }
+  }
+}
+
+bool HeightfieldView::cells_met(const ParamBox &box, CellRange &r) const
 {
   const Interval du = d_.domain_u(), dv = d_.domain_v();
   double u0 = std::min(box.u.lo, box.u.hi), u1 = std::max(box.u.lo, box.u.hi);
   double v0 = std::min(box.v.lo, box.v.hi), v1 = std::max(box.v.lo, box.v.hi);
-  const bool bad = !(u0 <= u1) || !(v0 <= v1);
-  for (int i = 0; i <= 3; i++) {
-    for (int j = 0; j <= 3; j++) {
-      out[i][j] = bad ? INFINITY : 0;
-    }
-  }
-  if (bad) {
-    return;
-  }
   u0 = std::max(u0, du.lo - d_.h);
   u1 = std::min(u1, du.hi + d_.h);
   v0 = std::max(v0, dv.lo - d_.h);
   v1 = std::min(v1, dv.hi + d_.h);
   if (!(u0 <= u1) || !(v0 <= v1)) {
-    return; /* the box lies wholly outside the margin: nothing to bound */
+    return false; /* the box lies wholly outside the margin: nothing to bound */
   }
   /* the cells the box meets, both neighbours of a grid line it touches
    * (padded by a relative 2^-40 for the rounding of q); *in_lo / *in_hi:
@@ -502,26 +527,67 @@ void HeightfieldView::partial_bounds(const ParamBox &box, double out[4][4]) cons
     *in_lo = detail::side_of_line(lo, o, double(*c0), d_.h) >= 0; /* exact */
     *in_hi = detail::side_of_line(hi, o, double(*c1 + 1), d_.h) <= 0;
   };
-  int ci0, ci1, cj0, cj1;
-  double Al, Ah, Bl, Bh;
-  bool ail, aih, bil, bih;
-  cells(u0, u1, d_.x0, int(d_.nx), &ci0, &ci1, &Al, &Ah, &ail, &aih);
-  cells(v0, v1, d_.y0, int(d_.ny), &cj0, &cj1, &Bl, &Bh, &bil, &bih);
-  const BernsteinWeights &W = bernstein_weights();
-  double C[4][4], E[4][4], Z[4][4];
-  for (int cj = cj0; cj <= cj1; cj++) {
-    const double Bm = std::max(cj == cj0 ? Bl : 1.0, cj == cj1 ? Bh : 1.0);
-    const bool b_in = (cj != cj0 || bil) && (cj != cj1 || bih);
-    for (int ci = ci0; ci <= ci1; ci++) {
-      const double Am = std::max(ci == ci0 ? Al : 1.0, ci == ci1 ? Ah : 1.0);
-      const bool a_in = (ci != ci0 || ail) && (ci != ci1 || aih);
-      cell_coeffs(ci, cj, C, E);
-      if (a_in && b_in) {
-        for (int p = 0; p < 4; p++) {
-          for (int q = 0; q < 4; q++) {
-            Z[p][q] = d_.ghost(ci - 1 + p, cj - 1 + q);
-          }
+  cells(u0, u1, d_.x0, int(d_.nx), &r.ci0, &r.ci1, &r.Al, &r.Ah, &r.ail, &r.aih);
+  cells(v0, v1, d_.y0, int(d_.ny), &r.cj0, &r.cj1, &r.Bl, &r.Bh, &r.bil, &r.bih);
+  return true;
+}
+
+void HeightfieldView::known_cells(std::span<const ParamBox> boxes, util::Vector<CellBounds> &out) const
+{
+  util::Vector<std::pair<int, int>, 32> at; /* cj, ci */
+  for (const ParamBox &box : boxes) {
+    CellRange r;
+    if (!cells_met(box, r)) {
+      continue;
+    }
+    for (int cj = r.cj0; cj <= r.cj1; cj++) {
+      for (int ci = r.ci0; ci <= r.ci1; ci++) {
+        at.append({cj, ci});
+      }
+    }
+  }
+  std::sort(at.begin(), at.end());
+  at.resize(int(std::unique(at.begin(), at.end()) - at.begin()));
+  out.resize(at.size());
+  for (int i = 0; i < int(at.size()); i++) {
+    CellBounds &cell = out[i];
+    cell.cj = at[i].first;
+    cell.ci = at[i].second;
+    cell_coeffs(cell.ci, cell.cj, cell.C, cell.E);
+    cell_whole(cell.ci, cell.cj, cell.whole);
+  }
+}
+
+void HeightfieldView::partial_bounds(const ParamBox &box, double out[4][4], std::span<const CellBounds> known) const
+{
+  const bool bad = !(std::min(box.u.lo, box.u.hi) <= std::max(box.u.lo, box.u.hi)) ||
+                   !(std::min(box.v.lo, box.v.hi) <= std::max(box.v.lo, box.v.hi));
+  for (int i = 0; i <= 3; i++) {
+    for (int j = 0; j <= 3; j++) {
+      out[i][j] = bad ? INFINITY : 0;
+    }
+  }
+  CellRange r;
+  if (bad || !cells_met(box, r)) {
+    return;
+  }
+  CellBounds made;
+  for (int cj = r.cj0; cj <= r.cj1; cj++) {
+    const double Bm = std::max(cj == r.cj0 ? r.Bl : 1.0, cj == r.cj1 ? r.Bh : 1.0);
+    const bool b_in = (cj != r.cj0 || r.bil) && (cj != r.cj1 || r.bih);
+    for (int ci = r.ci0; ci <= r.ci1; ci++) {
+      const double Am = std::max(ci == r.ci0 ? r.Al : 1.0, ci == r.ci1 ? r.Ah : 1.0);
+      const bool a_in = (ci != r.ci0 || r.ail) && (ci != r.ci1 || r.aih);
+      const CellBounds *had = std::lower_bound(known.data(), known.data() + known.size(), std::pair(cj, ci),
+                                               [](const CellBounds &c, const std::pair<int, int> &at) {
+                                                 return std::pair(c.cj, c.ci) < at;
+                                               });
+      if (had == known.data() + known.size() || had->cj != cj || had->ci != ci) {
+        cell_coeffs(ci, cj, made.C, made.E);
+        if (a_in && b_in) {
+          cell_whole(ci, cj, made.whole);
         }
+        had = &made;
       }
       for (int i = 0; i <= 3; i++) {
         for (int j = 0; j <= 3; j++) {
@@ -530,32 +596,14 @@ void HeightfieldView::partial_bounds(const ParamBox &box, double out[4][4]) cons
           for (int k = i; k <= 3; k++) {
             double pb = 1;
             for (int l = j; l <= 3; l++) {
-              s += (std::fabs(C[k][l]) + E[k][l]) * ff(k, i) * ff(l, j) * pa * pb;
+              s += (std::fabs(had->C[k][l]) + had->E[k][l]) * ff(k, i) * ff(l, j) * pa * pb;
               pb *= Bm;
             }
             pa *= Am;
           }
           double cell = up(up(s) * (1 + gamma_n(40)));
           if (a_in && b_in) {
-            /* the box's part of the cell lies in [0, 1]^2, where the
-             * derivative is a convex combination of its Bernstein
-             * coefficients: their largest |.|, with each one's rounding
-             * (the weight products are exact) */
-            double bmax = 0;
-            for (int r = 0; r <= 3 - i; r++) {
-              for (int t = 0; t <= 3 - j; t++) {
-                double b = 0, ba = 0;
-                for (int p = 0; p < 4; p++) {
-                  for (int q = 0; q < 4; q++) {
-                    const double x = (W.w[i][r][p] * W.w[j][t][q]) * Z[p][q];
-                    b += x;
-                    ba += std::fabs(x);
-                  }
-                }
-                bmax = std::max(bmax, up(std::fabs(b) + up(gamma_n(18) * ba)));
-              }
-            }
-            cell = std::min(cell, up(bmax / 36));
+            cell = std::min(cell, had->whole[i][j]); /* the box's part of the cell lies in [0, 1]^2 */
           }
           out[i][j] = std::max(out[i][j], cell);
         }

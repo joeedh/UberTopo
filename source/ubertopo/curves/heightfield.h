@@ -35,6 +35,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <span>
 
 #include "ubertopo/curves/surface.h"
 
@@ -151,8 +152,19 @@ public:
    * margin, |local coordinate| up to the margin's reach) by its power-basis
    * coefficients. */
   double partial_bound(const ParamBox &box, int i, int j) const;
-  /** partial_bound for every i, j <= 3 at once (one pass over the cells). */
-  void partial_bounds(const ParamBox &box, double out[4][4]) const;
+  /** What partial_bounds works out about one cell, whatever the box: that is
+   * nearly all of its time. */
+  struct CellBounds {
+    int ci = 0, cj = 0;
+    double C[4][4], E[4][4]; /* cell_coeffs */
+    double whole[4][4];      /* bounds on the partials over the whole cell */
+  };
+  /** partial_bound for every i, j <= 3 at once (one pass over the cells).
+   * @p known, sorted as known_cells makes it, saves the time for the cells in
+   * it; the result is the same with and without it. */
+  void partial_bounds(const ParamBox &box, double out[4][4], std::span<const CellBounds> known = {}) const;
+  /** The cells that the boxes meet, each once, sorted by cj and then ci. */
+  void known_cells(std::span<const ParamBox> boxes, util::Vector<CellBounds> &out) const;
   /** partials() on a given cell (clamped to the grid): its polynomial at
    * (u, v), wherever they are. partial_error holds while the local
    * coordinates stay within 2^-30 of [0, 1]. */
@@ -173,6 +185,15 @@ private:
   /* the cell's power-basis coefficients C[k][l] (of a^k b^l) and bounds on
    * their errors */
   void cell_coeffs(int ci, int cj, double C[4][4], double E[4][4]) const;
+  void cell_whole(int ci, int cj, double whole[4][4]) const;
+  /* The cells that a box meets, and how it lies in the outermost ones. */
+  struct CellRange {
+    int ci0 = 0, ci1 = -1, cj0 = 0, cj1 = -1;
+    double Al = 1, Ah = 1, Bl = 1, Bh = 1;
+    bool ail = false, aih = false, bil = false, bih = false;
+  };
+  /* False if there are none. */
+  bool cells_met(const ParamBox &box, CellRange &r) const;
 
   const Heightfield &d_;
   double err_[4][4] = {}; /* partial_error(i, j) */

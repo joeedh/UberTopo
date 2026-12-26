@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <span>
 
 #include "litestl/util/memory.h"
 #include "ubertopo/curves/heightfield.h"
@@ -277,7 +278,7 @@ private:
 
   void bounds_over(double t0, double t1, double B[4][4]) const
   {
-    hf_.partial_bounds(box(t0, t1), B);
+    hf_.partial_bounds(box(t0, t1), B, std::span<const HeightfieldView::CellBounds>(cells_.data(), cells_.size()));
     for (int i = 0; i <= 3; i++) {
       for (int j = 0; j <= 3; j++) {
         B[i][j] = up(B[i][j] * kSlack);
@@ -303,8 +304,16 @@ private:
     }
     /* the partial bounds over every piece between crossings (each box meets
      * a few cells) */
-    double B[4][4] = {};
     double prev = 0;
+    util::Vector<ParamBox, 32> boxes;
+    for (double c : specials_) {
+      boxes.append(box(prev, c));
+      prev = c;
+    }
+    boxes.append(box(prev, 1.0));
+    hf_.known_cells(std::span<const ParamBox>(boxes.data(), boxes.size()), cells_);
+    double B[4][4] = {};
+    prev = 0;
     auto piece = [&](double t1) {
       double b[4][4];
       bounds_over(prev, t1, b);
@@ -351,6 +360,9 @@ private:
   double dx_ = 0, dy_ = 0;
   Axis u_, v_;
   util::Vector<double> specials_;
+  /* The cells between the crossings: a flattening asks for the bounds of each
+   * many times. Not changed after the constructor, as threads share a curve. */
+  util::Vector<HeightfieldView::CellBounds> cells_;
   double ax_ = 0, ay_ = 0, ex_ = 0, ey_ = 0, gap_ = 0;
   double e_[3] = {0, 0, 0};
 };
