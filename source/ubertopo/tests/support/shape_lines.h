@@ -160,7 +160,8 @@ inline std::string keys_text(const Path &path)
 struct Spot {
   double x = 0, y = 0, angle = 0;
 };
-/** Goes on from @p s with a curvature that changes evenly from @p k0 to @p k1 over @p length, by Simpson's rule. */
+/** Goes on from @p s with a curvature that changes evenly from @p k0 to @p k1 over @p length: Gauss's rule
+ * with five places in each of eight parts, whose error is below 1e-12 of the length for turns of up to 150 degrees. */
 inline Spot walk(Spot s, double length, double k0, double k1, double whole)
 {
   if (!(length > 0)) {
@@ -168,14 +169,22 @@ inline Spot walk(Spot s, double length, double k0, double k1, double whole)
   }
   const double change = (k1 - k0) / whole;
   const auto angle = [&](double t) { return s.angle + t * (k0 + t * change / 2); };
-  const int steps = k0 == 0 && k1 == 0 ? 2 : 400;
+  static const double root = 2 * std::sqrt(10.0 / 7), heavy = 13 * std::sqrt(70.0);
+  static const double places[5] = {-std::sqrt(5 + root) / 3, -std::sqrt(5 - root) / 3, 0, std::sqrt(5 - root) / 3,
+                                   std::sqrt(5 + root) / 3};
+  static const double weights[5] = {(322 - heavy) / 900, (322 + heavy) / 900, 128.0 / 225, (322 + heavy) / 900,
+                                    (322 - heavy) / 900};
+  constexpr int kParts = 8;
+  const double half = length / kParts / 2;
   double x = 0, y = 0;
-  for (int i = 0; i <= steps; i++) {
-    const double weight = i == 0 || i == steps ? 1 : i % 2 ? 4 : 2, a = angle(length * i / steps);
-    x += weight * std::cos(a);
-    y += weight * std::sin(a);
+  for (int part = 0; part < kParts; part++) {
+    for (int i = 0; i < 5; i++) {
+      const double a = angle((2 * part + 1 + places[i]) * half);
+      x += weights[i] * std::cos(a);
+      y += weights[i] * std::sin(a);
+    }
   }
-  return {s.x + x * length / steps / 3, s.y + y * length / steps / 3, angle(length)};
+  return {s.x + x * half, s.y + y * half, angle(length)};
 }
 
 /** What curve.alignment should make of some points, or why it should refuse them. */

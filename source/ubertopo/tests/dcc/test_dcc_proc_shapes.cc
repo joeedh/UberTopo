@@ -42,18 +42,42 @@ proc::OpTable host_table(bool building)
 const struct {
   const char *name;
   int inputs, outputs, params;
-} kOps[] = {{"logic", 2, 1, 1},           {"select", 7, 1, 0},          {"column.text", 2, 1, 0},
-            {"layout.grid", 6, 1, 0},     {"profile.make", 1, 1, 1},    {"profile.rect", 2, 1, 0},
-            {"frame.fit", 1, 2, 0},       {"corner.add", 5, 1, 0},      {"extrude", 4, 1, 0},
-            {"shape.faces", 1, 1, 0},     {"shape.set_faces", 2, 1, 0}, {"shape.empty", 0, 1, 0},
-            {"body.finish", 2, 2, 1},     {"switch.shape", 3, 1, 0},    {"switch.body", 3, 1, 0},
-            {"proto.make.body", 2, 1, 1}, {"face.openings", 3, 1, 0},   {"roof.pitched", 3, 1, 0},
-            {"curve.polyline", 2, 1, 1},  {"curve.stations", 3, 1, 1},  {"waypoint.add", 5, 1, 0},
-            {"switch.curve", 3, 1, 0},    {"section.make", 2, 1, 1},    {"section_corner.add", 5, 1, 0},
-            {"switch.section", 3, 1, 0},  {"sweep", 3, 1, 0},           {"revolve", 3, 1, 0},
-            {"shape.mirror", 1, 1, 1},    {"body.set_columns", 2, 1, 1},
-            {"wire.span", 5, 1, 0},       {"assembly.add", 3, 1, 0},    {"switch.assembly", 3, 1, 0},
-            {"body.realize", 1, 2, 0}};
+} kOps[] = {{"logic", 2, 1, 1},
+            {"select", 7, 1, 0},
+            {"column.text", 2, 1, 0},
+            {"layout.grid", 6, 1, 0},
+            {"profile.make", 1, 1, 1},
+            {"profile.rect", 2, 1, 0},
+            {"frame.fit", 1, 2, 0},
+            {"corner.add", 5, 1, 0},
+            {"extrude", 4, 1, 0},
+            {"shape.faces", 1, 1, 0},
+            {"shape.set_faces", 2, 1, 0},
+            {"shape.empty", 0, 1, 0},
+            {"body.finish", 2, 2, 1},
+            {"switch.shape", 3, 1, 0},
+            {"switch.body", 3, 1, 0},
+            {"proto.make.body", 2, 1, 1},
+            {"face.openings", 3, 1, 0},
+            {"roof.pitched", 3, 1, 0},
+            {"curve.polyline", 2, 1, 1},
+            {"curve.stations", 3, 1, 1},
+            {"waypoint.add", 5, 1, 0},
+            {"switch.curve", 3, 1, 0},
+            {"section.make", 2, 1, 1},
+            {"section_corner.add", 5, 1, 0},
+            {"switch.section", 3, 1, 0},
+            {"sweep", 3, 1, 0},
+            {"revolve", 3, 1, 0},
+            {"shape.mirror", 1, 1, 1},
+            {"body.set_columns", 2, 1, 1},
+            {"wire.span", 5, 1, 0},
+            {"assembly.add", 3, 1, 0},
+            {"switch.assembly", 3, 1, 0},
+            {"body.realize", 1, 2, 0},
+            {"bend_point.add", 6, 1, 0},
+            {"curve.alignment", 1, 1, 1},
+            {"curve.profile", 4, 1, 0}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {
@@ -79,9 +103,9 @@ void test_hosts()
   for (const auto &op : kOps) {
     UT_CHECK(!types.find((std::string("proc.") + op.name).c_str()));
   }
-  constexpr const char *kSockets[] = {"proc.profile",   "proc.corner",        "proc.shape", "proc.body",
-                                      "proc.occupancy", "proc.roof_kind",     "proc.curve", "proc.waypoint",
-                                      "proc.section",   "proc.section_corner", "proc.assembly"};
+  constexpr const char *kSockets[] = {"proc.profile",   "proc.corner",         "proc.shape",    "proc.body",
+                                      "proc.occupancy", "proc.roof_kind",      "proc.curve",    "proc.waypoint",
+                                      "proc.section",   "proc.section_corner", "proc.assembly", "proc.bend_point"};
   for (const char *name : kSockets) {
     UT_CHECK(!sockets.find(name));
   }

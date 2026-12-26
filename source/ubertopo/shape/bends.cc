@@ -11,6 +11,14 @@ using Segments = litestl::util::Vector<CesaroSegment, 4>;
 
 double bend_room(const Bend &bend)
 {
+  if (bend.length() > kMostLength) {
+    /* the same bend in a smaller size */
+    const int size = bend.length() < INFINITY ? std::ilogb(bend.length()) - 27 : 0;
+    return size == 0 ?
+               INFINITY :
+               std::ldexp(bend_room({std::ldexp(bend.radius, -size), std::ldexp(bend.transition, -size), bend.turn}),
+                          size);
+  }
   /* the first half of a bend to the left, from the origin along x */
   const double turn = std::fabs(bend.turn), k = 1 / bend.radius;
   Segments half;

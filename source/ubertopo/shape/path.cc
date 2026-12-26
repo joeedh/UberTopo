@@ -116,6 +116,9 @@ static bool check_bend(const Waypoint &a, const Waypoint &b, string &why)
   if (!(bend.transition >= 0 && bend.transition <= std::fabs(bend.turn) * bend.radius)) {
     return refuse("has a transition that is longer than its turn allows");
   }
+  if (bend.transition > 0 && bend.transition < kStep) {
+    return refuse("has a transition that is less than a step of 2^-13 m long");
+  }
   if (!(bend.length() >= kStep - kNearly)) {
     return refuse("is less than a step of 2^-13 m long");
   }
@@ -123,7 +126,10 @@ static bool check_bend(const Waypoint &a, const Waypoint &b, string &why)
   if (out.size() <= kBendOut.size() || out.substr(out.size() - kBendOut.size()) != kBendOut) {
     return refuse("has no key, as that of its end isn't one with /out behind it");
   }
-  if (!(BendCurve(bend, a.x, a.y, b.x, b.y).gap() <= kBendSlack)) {
+  const double x = b.x - a.x, y = b.y - a.y;
+  if (!(bend.length() <= kMostDetour * std::sqrt(x * x + y * y) + kBendSlack) ||
+      !(BendCurve(bend, a.x, a.y, b.x, b.y).gap() <= kBendSlack))
+  {
     return refuse("doesn't end where its radius, its transition and its turn lead");
   }
   return true;

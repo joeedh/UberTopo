@@ -196,7 +196,15 @@ void test_refused()
   UT_CHECK(b.refuses(both, " m of the line from \"b\" to \"c\", which is 250.6 m long"));
   both[1].radius = 120;
   UT_CHECK(b.of(both).has_bends());
-  UT_CHECK(b.refuses(with(1, &Turn::radius, 1e300), "m of the line from \"a\" to \"b\""));
+  for (const double radius : {1e7, 1e9, 1e12, 1e30, 1e300}) {
+    UT_CHECK(b.refuses(with(1, &Turn::radius, radius), "m of the line from \"a\" to \"b\""));
+  }
+  /* the room grows with the bend, also where it is too long to be made */
+  for (const double size : {0x1p10, 0x1p25, 0x1p40, 0x1p200}) {
+    UT_CHECK(shape::bend_room({50 * size, 20 * size, 1.5}) == size * shape::bend_room({50, 20, 1.5}));
+  }
+  /* a transition of less than a step is none */
+  UT_CHECK(b.of(with(1, &Turn::transition, 1e-200)).bend(1).transition == 0);
   /* the ends have no bend, so theirs doesn't matter */
   const std::string hash = hash_text(b.of(kRoad).points().find("x")->hash());
   UT_CHECK(hash_text(b.of(with(0, &Turn::radius, -5)).points().find("x")->hash()) == hash);
@@ -262,6 +270,16 @@ void test_saved()
   /* the straight part before a bend has another direction */
   UT_CHECK(refuses(changed(path, "y", 0, by(5)), "the line has a corner at the point \"b/in\", where a bend"));
   UT_CHECK(refuses(changed(path, "y", 5, by(1)), "the line has a corner at the point \"c/out\", where a bend"));
+  UT_CHECK(refuses(changed(path, "transition", 1, to(1e-5)), "a transition that is less than a step of 2^-13 m long"));
+  /* any size of a wrong number is refused at once */
+  for (const char *column : {"radius", "transition", "turn"}) {
+    for (int power = -300; power <= 300; power += 5) {
+      const double v = std::pow(10.0, power);
+      if (changed(path, column, 1, to(v)).find(column)->number(1) != path.points().find(column)->number(1)) {
+        UT_CHECK(refuses(changed(path, column, 1, to(v)), "the bend from \"b/in\" to \"b/out\" "));
+      }
+    }
+  }
   /* a bend from the last point: the path would be closed */
   Collection closed = changed(path, "run", 5, to(1));
   UT_CHECK(refuses(closed, "a closed path can't have bends"));
