@@ -5,10 +5,13 @@
  *   test_shape_curved             all tests
  *   test_shape_curved --hashes    prints the hashes that every compiler has to give, after a change
  *   test_shape_curved --measure   prints the estimates of memory beside what is allocated
- *   test_shape_curved --times     prints how long a tile of 2 km takes to build, to save and to load */
+ *   test_shape_curved --times     prints how long a tile of 2 km takes to build, to save, to load and to draw
+ *   test_shape_curved --check     prints what the full check says of solid tiles, and how long it takes: about 1 min */
 
 #include "support/proc_sizes.h"
 #include "support/shape_curved.h"
+
+#include "ubertopo/shape/placed_mesh.h"
 
 #include <chrono>
 #include <cstring>
@@ -19,10 +22,12 @@ using namespace ubertopo::test;
 
 namespace {
 
-BodyParts tile(int blocks, bool solid)
+BodyParts tile(int blocks, bool solid, double wave = 7, double wave_length = 520)
 {
   gen::tile::TileOptions options;
   options.blocks = blocks;
+  options.wave = wave;
+  options.wave_length = wave_length;
   options.solid = solid;
   gen::tile::TilePlan plan;
   CurvedMaker::need(gen::tile::plan_tile(options, plan));
@@ -132,7 +137,7 @@ void test_saved()
   for (const Sample &s : samples()) {
     const ObjectPtr body = made(s.parts());
     form.check_rename(*body);
-    form.check(*body, form.bytes(*body).size() / 60 | 1);
+    form.check(*body, (form.bytes(*body).size() / 60) | 1);
     /* a renamed one is as good, though many of its edges run the other way */
     IdList ids;
     form.fns.ids(*body, ids);
@@ -351,6 +356,38 @@ void print_times()
     printf("  built in %.2f s, saved in %.2f s (%.2f MB), loaded in %.2f s\n", seconds(built - start),
            seconds(saved - built), double(bytes.size()) / 1e6, seconds(loaded - saved));
     print("  its size", size_of_one(*body));
+    Vector<shape::PlacedBody, 1> bodies;
+    bodies.append(shape::PlacedBody());
+    bodies.last().body = body;
+    shape::PlacedMesh mesh;
+    const Clock::time_point meshed = Clock::now();
+    UT_CHECK(shape::build_placed_mesh({bodies.data(), bodies.size()}, shape::MeshLimits(), mesh, why));
+    printf("  drawn in %.2f s: %d triangles, %.1f MB without the body\n", seconds(Clock::now() - meshed),
+           int(mesh.indices.size() / 3), double(mesh.bytes() - form.fns.bytes(*body)) / 1e6);
+  }
+}
+
+void print_checks()
+{
+  using Clock = std::chrono::steady_clock;
+  struct Tile {
+    int blocks;
+    double wave, wave_length;
+  };
+  for (const Tile &t : {Tile{8, 7, 520}, Tile{8, 3, 260}, Tile{40, 7, 520}}) {
+    const ObjectPtr body = made(tile(t.blocks, true, t.wave, t.wave_length));
+    const Clock::time_point start = Clock::now();
+    shape::BodyIssue issue;
+    const bool good = shape::check_body(as_body(body), issue);
+    printf("%d blocks, a wave of %g m each %g m: %d faces, checked in %.1f s: %s\n", t.blocks, t.wave, t.wave_length,
+           int(as_body(body).k.faces.live_count()), std::chrono::duration<double>(Clock::now() - start).count(),
+           good ? "good" : issue.text.c_str());
+    for (const PersistentId &id : issue.faces) {
+      string text;
+      append_hash(text, id);
+      printf("  the face %s\n", text.c_str());
+    }
+    fflush(stdout);
   }
 }
 
@@ -374,6 +411,10 @@ int main(int argc, char **argv)
   }
   if (argc == 2 && !strcmp(argv[1], "--times")) {
     print_times();
+    return ut_test_end();
+  }
+  if (argc == 2 && !strcmp(argv[1], "--check")) {
+    print_checks();
     return ut_test_end();
   }
   test_built();

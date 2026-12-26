@@ -179,7 +179,7 @@ static bool set_faces(Complex &k, const BodyParts &parts, const FacePlaces &plac
   first.append(corner);
   Vector<uint32_t> corner_of; /* by place of a vertex, for one face, which has each only once */
   corner_of.resize(parts.vertices.size());
-  /* asking for the kind of a road takes 1 ms, and many faces have the same one */
+  /* asking for the kind of a road takes 4 ms, and many faces have the same one */
   litestl::util::Map<uint64_t, const curves::SurfaceKindOps *> kinds;
   const auto kind_of = [&](PoolRef surface) {
     const uint64_t key = uint64_t(surface.pool) << 32 | surface.slot;
