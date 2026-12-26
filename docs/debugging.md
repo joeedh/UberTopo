@@ -172,6 +172,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Two regions of a Boolean's result have the same hint
 - A binary search for an id in a body misses some faces
 - A body with a road takes seconds to load, although its complex is built fast
+- The full check refuses a steep face on a heightfield, or finds no skeleton for it
 
 ## [Spatial queries and derived caches](debugging/spatial.md)
 

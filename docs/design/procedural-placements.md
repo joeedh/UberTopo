@@ -40,7 +40,7 @@ Everything is in `source/ubertopo/proc/nodes/`. It knows no geometry and doesn't
 | `assembly.*` | `read_assembly`, the reader for hosts. It isn't an op | – |
 
 - **The order:** `add_compare_op` and `add_collection_ops` come first, then the functions in the order of the table.
-- **They are separate** so that a host needs the types for frames and prototypes only if it uses them. A host that wants all ops, also those of `shape/`, calls `shape::add_all_ops()` (`shape/all_ops.h`).
+- **They are separate** so that a host needs the types for frames and prototypes only if it uses them. A host that wants all ops, also those of `shape/` and `gen/`, calls `generators::add_all_ops()` (`gen/all_ops.h`).
 - **A host with coredcc** gets all ops with the kit `ubertopo.procedural` (`dcc/proc/kit.h`). It doesn't name any socket types. `register_proc_graphs` makes those that the ops use from the table: `proc.frame`, `proc.proto`,
   `proc.connector` and so on. The enum `mate` gets none, because only a parameter has it.
 

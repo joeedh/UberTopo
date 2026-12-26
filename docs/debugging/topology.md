@@ -359,3 +359,10 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 - **Symptom:** `build_body()` took 1.4 s for a tile of 2 km. `build_regions` and the other steps took 0.4 s of that.
 - **Cause:** `curves::surface_kind_of()` looks like a lookup, but it also checks that the surface is valid. For a `road3` it makes the evaluator with all curves of the road, which takes about 4 ms. It was called for each face: 1.07 s for the 288 faces of the road, and 4 ms for all 1,517 faces of ground.
 - **Fix / technique:** ask once for each surface and keep the answer in a map by its ref, as `set_faces` in `shape/body_curves.cc` does. To find such a place, time the steps of a function by hand, and compare a sheet of ground alone with one that has a road.
+
+## The full check refuses a steep face on a heightfield, or finds no skeleton for it
+- **Symptom:** a block of ground built fast and without a message, and `check_body` then reported `HeightfieldFace` for it. The ground was steeper than 45° in most of the block. With other heights the report was `SkeletonDegenerate`.
+- **Cause:** there are two.
+  - A face is flattened along the largest component of its normal. A face with a heightfield has to be flattened along z, since its surface is a height over x and y. Above 45° another axis is larger.
+  - The surface between two samples can go beyond both of them. At samples near 8,192 m a point of the face then lies outside the range of coordinates.
+- **Fix / technique:** `Builder::prefer_axis(face, 2)` for faces with a heightfield, as `shape/body.cc` does. `terrain.body` refuses ground that leaves the range between samples. To find such faults, run the full check on ground with large random steps, not only on hills.

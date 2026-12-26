@@ -32,7 +32,7 @@ Status: **built** by [plan 6](../plans/2026-12-24-barriers-and-power-lines-outco
 | 2. Pole | `section.make` with `closed` off, `revolve`, `body.finish` with `inside` = `solid`, `proto.make.body` | The outline of one side of the pole, from the axis at the foot to the axis at the top, is turned around z. The prototype has a connector for the arm and one for the earth wire |
 | 3. Cross-arm | `profile.make`, `extrude`, `shape.mirror`, `body.finish`, `proto.make.body` | One half of the arm with a side at x = 0, and its mirror image. It has a connector for the pole and one for each insulator |
 | 4. Insulator | As for the pole | A connector for its foot, and one for the wire |
-| 5. Ground | `place.offset` with a column of heights | Lifts the stations to the ground |
+| 5. Ground | `place.offset` with a column of heights, such as [`ground.height`](procedural-terrain.md#standing-on-the-ground) gives | Lifts the stations to the ground |
 | 6. Poles | `place.at`, then a column `material` | A pole on each station |
 | 7. Arms | `place.connectors` of the poles, `place.at`, `place.mate` | An arm on each connector, turned so that both connectors meet |
 | 8. Insulators | `place.connectors` of the arms, `filter` by `connector_kind`, `place.at`, `place.mate` | One on each place for an insulator |
