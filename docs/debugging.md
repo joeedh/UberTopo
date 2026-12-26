@@ -181,6 +181,8 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Treelet traversal reports too few nodes
 - A box tree depth bound that is only an assert
 - A derived structure rebuilt on every transaction after an outside write
+- Every lookup by key takes milliseconds on a complex that was just made
+- A lookup misses an element after a write inside an open transaction
 - printf arguments with side effects print in the wrong order
 - A cached span points at the wrong points on a cold cache
 - A Skeleton is slow to build on a terrain with roads

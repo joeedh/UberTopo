@@ -655,7 +655,8 @@ and both are redone by running them again.
   - `rebuild_regions` and its undo re-key only hinted elements whose container was or
     becomes a face (`EditIndex::refresh_containers`), and leave the grid and the BVH,
     which hold geometry only. A failed `rebuild_regions` rolls back before touching any.
-  - A write outside the editor invalidates all three, and they are rebuilt on next use.
+  - A write outside the editor invalidates all three, and they are rebuilt on next use, also when it
+    came while a transaction was open. The index has its own version stamp, since a lookup rebuilds it alone.
 - **Winning hints** are rebuilt, in O(F), by the first embed into a region after
   `.fs.hint` or `.f.region` changed (the cache remembers their version stamps). On 1.1·10⁵ faces that first embed costs 11–16 ms; the barrier itself does not touch the votes.
 - **Grid cells** come in levels: the side at level 0 is the smallest power of two at least

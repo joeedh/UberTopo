@@ -186,6 +186,25 @@ public:
   {
     return journal_ && k_.version() != journal_->expected_version_;
   }
+  /** With no transaction open: accepts what was written outside the editor,
+   * as begin() does. The journal, if it holds anything, is cleared. */
+  void accept_outside_writes()
+  {
+    if (sp_.empty() && journal_stale()) {
+      outside_writes_++;
+      if (!journal_->done_.empty() || !journal_->undone_.empty()) {
+        journal_->clear();
+      }
+      journal_->expected_version_ = k_.version();
+    }
+  }
+  /** How often outside writes were accepted, here or by a begin at depth 0.
+   * One that waits for that shows as journal_stale(), also after the commit
+   * or rollback of a transaction it came into. */
+  uint64_t outside_writes() const
+  {
+    return outside_writes_;
+  }
 
   /* ---- primitives (P3a) ----
    * A primitive that stores a position refuses one that isn't finite or is
@@ -377,8 +396,13 @@ public:
    * 2026-11-30-datapath-undo §3.3.1). kNoId, and any other group, give count
    * 0: an element without an ID has no key. A const query, so a datapath
    * getter can use it through a held complex's const editor; it brings the
-   * index up to date first, rebuilding it after an outside write. */
+   * index up to date first, rebuilding it once after an outside write. */
   IdLookup find_id(Grp g, ident::PersistentId id) const;
+  /** Test hook: full builds of the index so far. */
+  uint32_t index_builds() const
+  {
+    return idx_.builds();
+  }
 
   /** Test hook: the maintained index equals one rebuilt from scratch. */
   bool index_consistent() const
@@ -598,6 +622,7 @@ private:
   {
     if (k_.version() != own_version_) {
       foreign_ = true;
+      invalidate_caches(); /* they marked no row for it, and the next sync would hide it */
     }
   }
   /** After a write: the version is the editor's own. */
@@ -718,6 +743,7 @@ private:
    * whether something else wrote while it was open (before_write) */
   uint64_t own_version_ = 0;
   bool foreign_ = false;
+  uint64_t outside_writes_ = 0; /* outside_writes() */
   /* rows written or allocated by the current outer primitive (Local), and
    * by the whole outermost transaction (OnCommit; rows freed and re-used
    * stay in it) */
@@ -743,15 +769,18 @@ private:
     }
   };
 
-  /* derived indices (editor_index.h); idx_stamp_ is the complex version
-   * they were last consistent with, apart from rows marked dirty */
+  /* derived indices (editor_index.h). Each stamp is the complex version its
+   * caches were last consistent with, apart from rows marked dirty: idx_stamp_
+   * is the index's, geom_stamp_ that of tess_, grid_ and bvh_. The index has
+   * its own because find_id rebuilds it alone. */
   mutable EditIndex<C> idx_;
-  uint64_t idx_stamp_ = 0;
-  /** Marks the index consistent with the current version (after any editor
+  mutable uint64_t idx_stamp_ = 0;
+  uint64_t geom_stamp_ = 0;
+  /** Marks all four consistent with the current version (after any editor
    * operation; plan P3b C10). */
   void sync_index_stamp()
   {
-    idx_stamp_ = k_.version();
+    idx_stamp_ = geom_stamp_ = k_.version();
   }
   /** check_index_stamp, then the stamp moves to the current version: what
    * an outside write made stale is invalidated, so it rebuilds from this
@@ -762,15 +791,24 @@ private:
     check_index_stamp();
     sync_index_stamp();
   }
-  /** Invalidates the index if something wrote outside the editor. */
+  /** Invalidates what something written outside the editor made stale. */
   void check_index_stamp()
   {
     if (k_.version() != idx_stamp_) {
       idx_.invalidate();
+    }
+    if (k_.version() != geom_stamp_) {
       tess_.invalidate();
       grid_.invalidate();
       bvh_.invalidate();
     }
+  }
+  void invalidate_caches()
+  {
+    idx_.invalidate();
+    tess_.invalidate();
+    grid_.invalidate();
+    bvh_.invalidate();
   }
 };
 

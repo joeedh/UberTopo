@@ -104,14 +104,7 @@ template <geom::CoordType C> EditCode Editor<C>::begin_internal(std::string_view
     check_index_stamp();
     /* writes outside the editor since the last journaled step: the journal
      * can no longer undo exactly across them */
-    if (journal_ && (!journal_->done_.empty() || !journal_->undone_.empty()) &&
-        k_.version() != journal_->expected_version_)
-    {
-      journal_->clear();
-    }
-    if (journal_) {
-      journal_->expected_version_ = k_.version();
-    }
+    accept_outside_writes();
     own_version_ = k_.version();
     foreign_ = false;
     log_ = TxnLog{};
@@ -1085,9 +1078,10 @@ template <geom::CoordType C> IdLookup Editor<C>::find_id(Grp g, ident::Persisten
     return {};
   }
   if (k_.version() != idx_stamp_) {
-    /* an outside write: rebuild (only the index; the next operation's
-     * check_index_stamp drops the other caches) */
+    /* an outside write: rebuild the index, once for this version. The other
+     * caches keep their stamp, so the next check drops them */
     idx_.invalidate();
+    idx_stamp_ = k_.version();
   }
   idx_.flush(k_);
   return idx_.id_lookup(uint32_t(slot), id);

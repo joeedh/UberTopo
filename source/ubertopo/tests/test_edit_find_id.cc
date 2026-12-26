@@ -3,12 +3,16 @@
  * test checks it against a scan after every step (undo, redo, compact and
  * its undo included); this test covers the cases a random run can't reach:
  * a row freed and reused by another ID, duplicates made by an outside write,
- * kNoId and groups without IDs, and use through a const editor. */
+ * kNoId and groups without IDs, and use through a const editor. It also counts
+ * how often lookups rebuild the index, and checks that a lookup after an
+ * outside write doesn't hide that write from the editor's other caches. */
 
 #include "support/edit_fixture.h"
 #include "support/id_lookup_check.h"
 #include "ubertopo/topo/edit/editor.h"
 #include "ut_test.h"
+
+#include <utility>
 
 using namespace ubertopo;
 using namespace ubertopo::topo;
@@ -128,6 +132,112 @@ template <geom::CoordType C> void test_duplicates()
   UT_CHECK(test::id_lookup_matches(ced, fx.k) && ed.index_consistent());
 }
 
+/* Moves the box's top up by one, from outside the editor: every cache that
+ * holds geometry goes stale. */
+template <geom::CoordType C> void raise_top(Fixture<C> &fx, int z)
+{
+  for (const auto &[x, y] : std::initializer_list<std::pair<int, int>>{{0, 0}, {4, 0}, {4, 4}, {0, 4}}) {
+    const VertRef v = fx.vert_at({x, y, z});
+    UT_CHECK(v.i != NONE);
+    fx.k.verts.template get<"pos">().set(v.i, test::pt<C>({x, y, z + 1}));
+  }
+}
+
+template <geom::CoordType C> bool caches_consistent(Editor<C> &ed)
+{
+  /* the grid's check adopts nothing, so it goes first */
+  const bool grid = ed.grid_consistent();
+  return grid && ed.index_consistent() && ed.tess_consistent() && ed.face_bvh_consistent() &&
+         ed.face_bvh_stale_rebuilds() == 0;
+}
+
+/* Lookups build the index once for a complex that was just made, and once
+ * after an outside write, whether or not an operation comes between them. */
+template <geom::CoordType C> void test_rebuilds()
+{
+  Fixture<C> fx;
+  UT_CHECK(fx.box());
+  Editor<C> ed(fx.k, &fx.j);
+  const Editor<C> &ced = ed;
+  auto look = [&] {
+    for (int i = 0; i < 5; i++) {
+      UT_CHECK(test::id_lookup_matches(ced, fx.k));
+    }
+  };
+  look();
+  UT_CHECK(ced.index_builds() == 1);
+  VertRef a;
+  UT_CHECK(make(ed, 1, 7201, &a) == EditCode::Ok);
+  look();
+  UT_CHECK(ced.index_builds() == 1); /* the next operation keeps what the lookup built */
+
+  fx.k.verts.template get<".id">().set(a.i, test::pid(7202)); /* outside write */
+  look();
+  UT_CHECK(ced.index_builds() == 2 && ced.find_id(Grp::Verts, test::pid(7202)).count == 1);
+  UT_CHECK(make(ed, 2, 7203) == EditCode::Ok);
+  look();
+  UT_CHECK(ced.index_builds() == 2 && ed.index_consistent());
+}
+
+/* A lookup rebuilds only the index: the grid, T(f) and the face BVH must
+ * still be dropped by what comes next, an operation or a query. */
+template <geom::CoordType C> void test_other_caches()
+{
+  for (const bool operation : {true, false}) {
+    Fixture<C> fx;
+    UT_CHECK(fx.box());
+    EditorOptions opt;
+    opt.validate = ValidateMode::None;
+    Editor<C> ed(fx.k, &fx.j, nullptr, opt);
+    UT_CHECK(make(ed, 1, 7301) == EditCode::Ok);
+    ed.face_bvh();
+    UT_CHECK(caches_consistent(ed)); /* all built now */
+    const uint32_t bvh = ed.face_bvh_builds(), tess = ed.tess_builds();
+
+    raise_top(fx, 4);
+    UT_CHECK(ed.find_id(Grp::Verts, test::pid(7301)).count == 1);
+    if (operation) {
+      UT_CHECK(make(ed, 2, 7302) == EditCode::Ok);
+    }
+    else {
+      ed.face_bvh();
+    }
+    UT_CHECK(caches_consistent(ed));
+    UT_CHECK(ed.face_bvh_builds() == bvh + 1 && ed.tess_builds() == tess + 1);
+  }
+}
+
+/* An outside write while a transaction is open: the commit or rollback marks
+ * the caches current, so they must have been dropped before it. */
+template <geom::CoordType C> void test_write_in_transaction()
+{
+  for (const bool commit : {true, false}) {
+    for (const bool edit_after : {true, false}) {
+      Fixture<C> fx;
+      UT_CHECK(fx.box());
+      EditorOptions opt;
+      opt.validate = ValidateMode::None;
+      Editor<C> ed(fx.k, &fx.j, nullptr, opt);
+      VertRef a;
+      UT_CHECK(make(ed, 1, 7401, &a) == EditCode::Ok);
+      ed.face_bvh();
+      UT_CHECK(caches_consistent(ed));
+
+      EXPECT_EDIT(ed, ed.begin("open"), EditCode::Ok);
+      EXPECT_EDIT(ed, ed.make_vertex(test::pt<C>({30, 0, 0}), test::pid(7402)), EditCode::Ok);
+      fx.k.verts.template get<".id">().set(a.i, test::pid(7403));
+      raise_top(fx, 4);
+      if (edit_after) {
+        EXPECT_EDIT(ed, ed.make_vertex(test::pt<C>({31, 0, 0}), test::pid(7404)), EditCode::Ok);
+      }
+      EXPECT_EDIT(ed, commit ? ed.commit() : ed.rollback(), EditCode::Ok);
+      UT_CHECK(ed.find_id(Grp::Verts, test::pid(7401)).count == 0);
+      UT_CHECK(ed.find_id(Grp::Verts, test::pid(7403)).count == 1);
+      UT_CHECK(test::id_lookup_matches(ed, fx.k) && caches_consistent(ed));
+    }
+  }
+}
+
 } // namespace
 
 int main()
@@ -137,5 +247,11 @@ int main()
   test_reused_row<geom::Lattice>();
   test_duplicates<double>();
   test_duplicates<geom::Lattice>();
+  test_rebuilds<double>();
+  test_rebuilds<geom::Lattice>();
+  test_other_caches<double>();
+  test_other_caches<geom::Lattice>();
+  test_write_in_transaction<double>();
+  test_write_in_transaction<geom::Lattice>();
   return ut_test_end();
 }

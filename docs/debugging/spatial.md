@@ -79,13 +79,35 @@ Part of [the debugging guide](../debugging.md): BVH and treelets, ray and neares
   once by the first `face_bvh()`, again at the next edit. The trees were right, but the
   full-build counter was one too high.
 - **Cause:** `check_index_stamp()` invalidates what an outside write made stale, but leaves
-  `idx_stamp_` at the old version, and only a successful operation syncs it. A rebuild
+  the stamps (`idx_stamp_`, `geom_stamp_`) at the old version, and only a successful operation syncs it. A rebuild
   outside an operation (`face_bvh()`) was followed by the next transaction's own check,
   which saw the same old stamp and invalidated the new tree.
 - **Fix / technique:** after the check, sync the stamp (`Editor::adopt_outside_writes()`):
   everything stale is invalidated by then, so it rebuilds from the current state. Any new
   entry point that builds derived state outside a transaction should do the same. To find
   such repeats, count full builds in a test and step through the edits one at a time.
+
+## Every lookup by key takes milliseconds on a complex that was just made
+
+- **Symptom:** a script read one face's `weight` by its key in 22 ms on a grid of 6,400 faces that was
+  just made, in 4 ms at 1,600 faces and 1 ms at 400. After any edit, even a refused one, reads were fast.
+- **Cause:** `Editor::find_id` rebuilt the index when the complex's version wasn't `idx_stamp_`, and never
+  recorded the version it had rebuilt it for. Only an operation of the editor moved the stamp, so until the
+  first one every lookup rebuilt everything. A complex that was loaded, or written from outside, had the same.
+- **Fix:** the index has a stamp of its own, which `find_id` moves. The stamp was shared with the grid, T(f)
+  and the face BVH, which `find_id` doesn't rebuild. Moving that one would have hidden the write from them.
+- **Technique:** a lazy cache that is rebuilt "when the stamp differs" must record the stamp in the same
+  place. Test it by counting builds (`Editor::index_builds()`), not by time, and with several reads in a row
+  before the first edit. Caches that are refreshed separately need separate stamps.
+
+## A lookup misses an element after a write inside an open transaction
+
+- **Symptom:** something wrote a vertex's id past the editor while a transaction was open. After the commit,
+  `find_id` still found the old id and not the new one, and the face grid was stale too.
+- **Cause:** the commit or rollback marks the caches as current for the complex's version, and that version
+  includes the outside write, for which no row was marked. `check_index_stamp()` runs only at depth 0.
+- **Fix:** `before_write()`, which notices such a write, drops all the caches. Test: `test_edit_find_id.cc`,
+  `test_write_in_transaction`.
 
 ## printf arguments with side effects print in the wrong order
 
