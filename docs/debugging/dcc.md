@@ -90,6 +90,22 @@ Part of [the debugging guide](../debugging.md): commands, scripts, complex block
   `Rig::undo` / `redo` skip the hash chain then; `test_dcc_commands`'s `expect_lost`
   checks the barrier, the notice, unchanged hashes and no journal clear.
 
+## Undo says it worked, but the command's change is still there
+
+- **Symptom:** a C++ plugin's command wrote to the complex directly inside `EditSession::txn`. Its undo
+  succeeded, without a notice, and changed nothing. The complex was invalid afterwards.
+- **Cause:** a transaction with a write from outside the editor isn't put in the journal, and its commit gives
+  id 0. `EditSession` took id 0 for "nothing changed", so the command held no transaction, and undoing
+  a command without transactions does nothing. The same happened when only one of several transactions was
+  affected, or when the write came before the first: with an empty journal, the next `begin` adopted the write.
+- **Fix:** `EditCommand::exec` asks the editor whether it noticed an outside write during the run
+  (`Editor::outside_writes()`, `journal_stale()`). If so, `checkUndo` and `checkRedo` answer HistoryLost, and
+  `undo` and `redo` refuse. Writes from before the run are accepted at its start, so they don't count.
+- **Why the command isn't refused:** a rollback restores the rows that the editor captured before it wrote
+  them. An outside write to any other row would stay, under an error that suggests that nothing was done.
+- **Technique:** `journal_stale()` after the last transaction isn't enough, because the next `begin` clears it.
+  `tests/dcc/test_dcc_outside_writes.cc` runs lists of steps with the write in each place.
+
 ## A damaged complex stream crashes in build_caches when read without validation
 
 - **Symptom:** a fuzz of `topo::read` with hashes off crashed (heap-buffer-overflow, then an access violation) in `build_caches` (`freeze.cc`), walking shells or counting edges per vertex.

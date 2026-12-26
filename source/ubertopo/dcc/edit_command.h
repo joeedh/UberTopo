@@ -266,7 +266,7 @@ private:
   void record(uint64_t id)
   {
     if (id == 0) {
-      return; /* nothing changed, or an outside write kept it out of the journal */
+      return; /* nothing changed, or an outside write kept it out of the journal, which exec notices */
     }
     /* the generation now, not at exec: a clear may have come between (review 3, 5) */
     out_.push_back(TxnHandle{b_.cell->journal.generation(), id});
@@ -318,6 +318,10 @@ public:
       cell.last_issued = 0;
       cell.clears.uncommanded++;
     }
+    /* so that an outside write found from here on is this command's own */
+    b.ed.accept_outside_writes();
+    cell.last_issued = b.ed.top_id();
+    const uint64_t outside0 = b.ed.outside_writes();
     hb_ = coredcc::HistoryBlock(*lib_, target_);
     cell_ = b.cell;
     const uint64_t gen0 = cell.journal.generation();
@@ -342,6 +346,7 @@ public:
       st = self().edit(s, ctx);
     }
     cell.in_exec = false;
+    outside_ = b.ed.outside_writes() != outside0 || b.ed.journal_stale();
 
     if (!st.ok()) {
       /* coredcc drops a failed command without its undo (executor.cc:602-613),
@@ -392,7 +397,7 @@ public:
     const topo::Journal<C> &j = cell.journal;
     /* pass 1: every handle, before touching any */
     /* a command with no transactions does nothing (§3.3), even on a stale journal */
-    bool ok = h_.empty() || (!b->ed.journal_stale() && h_.size() <= j.undo_count());
+    bool ok = !outside_ && (h_.empty() || (!b->ed.journal_stale() && h_.size() <= j.undo_count()));
     for (size_t k = 0; ok && k < h_.size(); k++) {
       const TxnHandle &h = h_[h_.size() - 1 - k];
       ok = h.gen == j.generation() && j.txn(j.undo_count() - 1 - uint32_t(k)).id == h.id;
@@ -423,7 +428,7 @@ public:
     }
     JournalCell<C> &cell = *b->cell;
     const topo::Journal<C> &j = cell.journal;
-    bool ok = h_.empty() || (!b->ed.journal_stale() && h_.size() <= j.redo_count());
+    bool ok = !outside_ && (h_.empty() || (!b->ed.journal_stale() && h_.size() <= j.redo_count()));
     for (size_t k = 0; ok && k < h_.size(); k++) {
       ok = h_[k].gen == j.generation() && j.undone_txn(j.redo_count() - 1 - uint32_t(k)).id == h_[k].id;
     }
@@ -463,7 +468,8 @@ public:
    * - Records on one journal earlier in the pass are undone (redone) before
    *   this one, so its handles are checked below theirs: the pass's counter
    *   for this journal says how many transactions they hold.
-   * - HistoryLost (the step becomes a barrier): the cell is gone, the journal
+   * - HistoryLost (the step becomes a barrier): the command itself wrote the
+   *   complex outside the editor (outside_), the cell is gone, the journal
    *   was cleared (generation), another transaction is where this one's should
    *   be, the complex was written outside the editor (the act would clear the
    *   journal), or the top transaction's column sets differ from the
@@ -655,9 +661,13 @@ protected:
   /** For a foldFrom (plan 2026-11-30-datapath-undo §3.3.4): takes @p next's
    * handles when its transactions sit directly above this command's in the
    * same journal, or either side holds none; then re-measures. False, with
-   * nothing changed, otherwise. */
+   * nothing changed, otherwise, and when either wrote outside the editor:
+   * only that one can't be undone. */
   bool fold_handles_from(EditCommand &next)
   {
+    if (outside_ || next.outside_) {
+      return false;
+    }
     if (!next.h_.empty() && !h_.empty()) {
       std::shared_ptr<JournalCell<C>> cell = cell_.lock();
       if (!cell || next.cell_.lock() != cell) {
@@ -803,6 +813,10 @@ private:
   /** checkUndo and checkRedo; see checkUndo. */
   coredcc::Status check(coredcc::Context &ctx, bool redo) const
   {
+    /* before the next check: such a command may hold no transaction */
+    if (outside_) {
+      return lost("it changed the complex outside its transactions, which can't be undone");
+    }
     /* a command with no transactions does nothing (§3.3) */
     if (h_.empty()) {
       return coredcc::Status();
@@ -898,6 +912,9 @@ private:
   std::vector<TxnHandle> h_;
   uint64_t bytes_ = 0;
   State state_ = State::New;
+  /* its exec wrote the complex outside the editor. No transaction holds that
+   * write, and a rollback doesn't restore it, so the command can't be undone */
+  bool outside_ = false;
   /* interactive: the version after the editor's last write of the drag, and
    * whether a live savepoint is open */
   uint64_t drag_version_ = 0;

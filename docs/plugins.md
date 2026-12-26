@@ -135,7 +135,8 @@ COREDCC_PLUGIN("mytools", setup)
 - **An open shell is valid.** An operator that forgets a face is not refused. `ubertopo.complex.validate` counts the
   edges that are open (`openEdgeCount`).
 - **Anything else isn't checked.** This is so for a new complex made with `topo::Builder`, for an editor whose
-  `options().validate` was changed, and for a write past the editor. Such a write also clears the complex's undo history.
+  `options().validate` was changed, and for a write past the editor. Such a write also clears the complex's undo history, and the command that made it
+  can't be undone: undo stops there and says why.
 - **Call `ubertopo.complex.validate` then,** and look at its outputs `valid` and `issues`. It checks the whole complex, which
   no edit does, so run it after the first tries of a new operator too.
 
