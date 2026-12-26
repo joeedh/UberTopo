@@ -594,6 +594,7 @@ if (UBERTOPO_COREDCC)
   # proof graph have to be compared in one build, and the gcc-dcc preset has no other tests.
   set_property(TEST test_proc_run test_proc_facade test_proc_placement_proof APPEND PROPERTY LABELS dcc)
   add_custom_target(ut_dcc_tests DEPENDS ${_tests} test_proc_run test_proc_facade test_proc_placement_proof)
+  add_subdirectory(dcc/plugin)
   # benchmarks: built, not run by ctest
   foreach(name bench_dcc_spatial bench_dcc_faces bench_dcc_render)
     add_executable(${name} dcc/${name}.cc)
