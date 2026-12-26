@@ -594,7 +594,8 @@ if (UBERTOPO_COREDCC)
   set_property(TEST ${_tests} APPEND PROPERTY LABELS dcc)
   list(FILTER _tests INCLUDE REGEX "^test_dcc_")
   # not programs: the same tests with an option
-  list(REMOVE_ITEM _tests test_dcc_proc_random_long test_dcc_proc_generated_random_long)
+  list(REMOVE_ITEM _tests test_dcc_proc_random_long test_dcc_proc_generated_random_long
+       test_dcc_proc_generators_large)
   if (NOT UT_BUILD_FULL_TIER)
     list(REMOVE_ITEM _tests test_dcc_random test_dcc_tess_refresh)
   endif()

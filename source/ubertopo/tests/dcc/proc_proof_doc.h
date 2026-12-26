@@ -9,6 +9,7 @@
 
 #include "../support/proc_building_proof.h"
 
+#include "ubertopo/proc/data_source.h"
 #include "ubertopo/proc/run.h"
 
 namespace {
@@ -27,6 +28,8 @@ struct ProofDoc : Doc {
 
   /* The text of the results that is compared. */
   std::string (*hashes)(const proc::RunResult &);
+  /* Where the run of the text gets grids that are too large for it. */
+  const proc::DataSource *data = nullptr;
 
   /* @p seed and @p undoable: see Author::build(). */
   explicit ProofDoc(Recipe made, std::string (*hashes)(const proc::RunResult &) = test::proof_hashes, uint64_t seed = 0,
@@ -63,6 +66,7 @@ struct ProofDoc : Doc {
     proc::RunOptions strict;
     strict.tier = proc::RunTier::Strict;
     const bool ran = proc::run(g.program, table, g.layout, g.values, proc::State(), caches[0], strict, r);
+    strict.data = data;
     proc::Program program;
     proc::Layout layout;
     proc::RunValues values;

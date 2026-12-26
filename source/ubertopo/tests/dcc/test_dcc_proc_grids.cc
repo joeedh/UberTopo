@@ -4,7 +4,8 @@
  *
  * It writes files into a folder of its own in the build tree and removes the folder at the end. */
 
-#include "proc_generators.h"
+#include "height_grid_block.h"
+#include "proc_terrain_proof.h"
 
 #include "ubertopo/proc/data_source.h"
 #include "ubertopo/proc/run.h"
@@ -30,7 +31,7 @@ int g_hashed = 0;
 proc::Hash128 counted_content(const void *data)
 {
   g_hashed++;
-  return gen::height_content(data);
+  return grids::height_content(data);
 }
 
 proc::Hash128 empty_stamp(const void *)
@@ -54,8 +55,9 @@ proc::OpTable grid_table(bool number)
   const proc::TypeId samples = t.add_type(def, why);
   def.name = "mask";
   const proc::TypeId mask = t.add_type(def, why);
-  proc::OpDef stats = make_op("grid.stats", 1, {}, {{"sum", proc::kFloat}, {"rows", proc::kFloat}, {"columns", proc::kFloat}},
-                              {{"heights", number ? proc::kFloat : samples, false, proc::Value()}});
+  proc::OpDef stats =
+      make_op("grid.stats", 1, {}, {{"sum", proc::kFloat}, {"rows", proc::kFloat}, {"columns", proc::kFloat}},
+              {{"heights", number ? proc::kFloat : samples, false, proc::Value()}});
   stats.fn = [](proc::OpCall &c) {
     const proc::Grid &g = c.grid(0);
     double sum = 0;
@@ -78,11 +80,11 @@ proc::OpTable grid_table(bool number)
   return t;
 }
 
-dcc::ProcSnapshots grid_kinds(proc::Hash128 (*stamp)(const void *) = gen::height_kind("samples").stamp)
+dcc::ProcSnapshots grid_kinds(proc::Hash128 (*stamp)(const void *) = grids::height_kind("samples").stamp)
 {
   dcc::ProcSnapshots kinds;
   for (const char *type : {"samples", "mask"}) {
-    dcc::ProcSnapshotKind kind = gen::height_kind(type);
+    dcc::ProcSnapshotKind kind = grids::height_kind(type);
     kind.content = counted_content;
     kind.stamp = stamp;
     kinds.add(kind);
@@ -118,11 +120,11 @@ struct GridDoc : Doc {
   }
   void point(cd::BlockHandle h, cd::NodeId node = n10, const char *param = "heights")
   {
-    UT_CHECK(ok(main.def->setParam(node, param, pointer(lib.get(h)->id(), gen::kHeightGrid))));
+    UT_CHECK(ok(main.def->setParam(node, param, pointer(lib.get(h)->id(), grids::kHeightGrid))));
   }
 };
 
-double sum_of(const gen::HeightGrid &g)
+double sum_of(const grids::HeightGrid &g)
 {
   double sum = 0;
   for (double v : g.heights) {
@@ -175,7 +177,8 @@ void test_runs()
     const cd::BlockHandle h = add_heights(d, rows, columns);
     d.point(h);
     UT_CHECK(k.did_only(d.main.h, 0, 0, 1, 1) && k.good && k.did.blocks_hashed == 1);
-    UT_CHECK((run(k.b.graph(), d.table) == std::vector<double>{sum_of(heights_of(d, h)), double(rows), double(columns)}));
+    UT_CHECK(
+        (run(k.b.graph(), d.table) == std::vector<double>{sum_of(heights_of(d, h)), double(rows), double(columns)}));
     UT_CHECK((k.got.find("\n  row ") != std::string::npos) == (rows * columns <= proc::kMaxGridInText));
   }
   /* a block without samples */
@@ -200,7 +203,7 @@ void test_shared_block()
   /* the block is hashed once for its two places */
   UT_CHECK(k.did_only(d.main.h, 1, 1, 1, 2) && k.good && k.did.blocks_hashed == 2);
   auto y = [&] { return run(k.b.graph(), d.table)[3]; };
-  const double first = gen::terrain_height(0, 0), last = gen::terrain_height(89, 49), last_one = gen::terrain_height(4, 8);
+  const double first = grids::sample_at(0, 0), last = grids::sample_at(89, 49), last_one = grids::sample_at(4, 8);
   UT_CHECK(y() == first * 1000 + last);
   d.point(one, n20, "b");
   /* and once more as the other type */
@@ -216,7 +219,7 @@ void test_when_hashed()
   GridDoc d;
   d.make_main();
   const cd::BlockHandle h = add_heights(d, 100, 100);
-  gen::HeightGrid &grid = heights_of(d, h);
+  grids::HeightGrid &grid = heights_of(d, h);
   d.point(h);
   dcc::ProcBridge b(d.lib, d.table, d.snapshots);
   /* translates, and gives the calls of content() and the grids made */
@@ -233,7 +236,8 @@ void test_when_hashed()
   /* two translations of an unchanged grid hash it once */
   UT_CHECK((did(b) == Did{0, 0}) && (did(b) == Did{0, 0}) && str(b.graph().run) == first);
   /* nor does an edit of the graph, though the definition's values are collected again */
-  UT_CHECK(ok(d.main.def->insertNode(node_state(30, "proc.num.add"))) && ok(d.main.def->setLiteral(cd::NodeId{30}, "a", number(4))));
+  UT_CHECK(ok(d.main.def->insertNode(node_state(30, "proc.num.add"))) &&
+           ok(d.main.def->setLiteral(cd::NodeId{30}, "a", number(4))));
   const int64_t collected = b.counts().values_collected;
   UT_CHECK((did(b) == Did{0, 0}) && b.counts().values_collected == collected + 1);
   UT_CHECK(d.remove(d.main, 30) && (did(b) == Did{0, 0}) && str(b.graph().run) == first);
@@ -268,16 +272,17 @@ void test_replaced()
   KeptBridge k(d);
   UT_CHECK(k.translate(d.main.h) && k.good);
   const std::string first = k.got;
-  std::unique_ptr<gen::HeightGrid> &slot = gen::height_block(*d.lib.get(h)).grid;
+  std::unique_ptr<grids::HeightGrid> &slot = grids::height_block(*d.lib.get(h)).grid;
 
-  auto another = std::make_unique<gen::HeightGrid>();
+  auto another = std::make_unique<grids::HeightGrid>();
   fill_heights(*another, 100, 50);
   another->heights[7] = -1;
   std::swap(slot, another); /* both exist, so the addresses differ */
-  UT_CHECK(k.did_only(d.main.h, 0, 0, 0, 1) && k.good && k.got != first && run(k.b.graph(), d.table)[0] == sum_of(*slot));
+  UT_CHECK(k.did_only(d.main.h, 0, 0, 0, 1) && k.good && k.got != first &&
+           run(k.b.graph(), d.table)[0] == sum_of(*slot));
 
   /* The next one is made where the last one was. */
-  gen::HeightGrid *const place = slot.get();
+  grids::HeightGrid *const place = slot.get();
   for (int round = 0; round < 3; round++) {
     const std::string before = k.got;
     const proc::Hash128 old = place->stamp;
@@ -286,7 +291,8 @@ void test_replaced()
     fill_heights(*place, 100, 50);
     place->heights[7] = round;
     UT_CHECK(place->stamp != old && slot.get() == place);
-    UT_CHECK(k.did_only(d.main.h, 0, 0, 0, 1) && k.good && k.got != before && run(k.b.graph(), d.table)[0] == sum_of(*place));
+    UT_CHECK(k.did_only(d.main.h, 0, 0, 0, 1) && k.good && k.got != before &&
+             run(k.b.graph(), d.table)[0] == sum_of(*place));
   }
   /* the same samples again, in the first payload */
   std::swap(slot, another);
@@ -300,7 +306,7 @@ void test_wrong_stamps()
   d.make_main();
   const cd::BlockHandle h = add_heights(d, 100, 50);
   d.point(h);
-  std::unique_ptr<gen::HeightGrid> &slot = gen::height_block(*d.lib.get(h)).grid;
+  std::unique_ptr<grids::HeightGrid> &slot = grids::height_block(*d.lib.get(h)).grid;
   const dcc::ProcSnapshots kinds = grid_kinds(constant_stamp);
   dcc::ProcBridge plain(d.lib, d.table, kinds), checked(d.lib, d.table, kinds);
   checked.check_stamps();
@@ -319,14 +325,14 @@ void test_wrong_stamps()
   UT_CHECK(checked.translate(d.main.h) && str(checked.graph().run) == first);
 
   /* Another payload that has counted as far: seen at another address, and not at the same one. */
-  auto another = std::make_unique<gen::HeightGrid>();
+  auto another = std::make_unique<grids::HeightGrid>();
   fill_heights(*another, 100, 50);
   another->heights[0] = 7;
   std::swap(slot, another);
   UT_CHECK(plain.translate(d.main.h) && checked.translate(d.main.h));
   const std::string second = str(plain.graph().run);
   UT_CHECK(second != first && str(checked.graph().run) == second);
-  gen::HeightGrid *const place = slot.get();
+  grids::HeightGrid *const place = slot.get();
   std::destroy_at(place);
   std::construct_at(place);
   fill_heights(*place, 100, 50);
@@ -361,15 +367,16 @@ void test_errors()
   GridDoc d;
   d.make_main();
   const cd::BlockHandle h = add_heights(d, 5, 9);
-  gen::HeightGrid &grid = heights_of(d, h);
+  grids::HeightGrid &grid = heights_of(d, h);
   d.point(h);
   KeptBridge k(d);
   UT_CHECK(k.translate(d.main.h) && k.good);
   const std::string first = k.got;
   auto refused = [&](const std::string &why) {
     grid.changed();
-    return k.translate(d.main.h) && !k.good && k.b.error().code == Code::Snapshot && has(k.got, "main/10: parameter heights: " + why) &&
-           k.translate(d.main.h) && !k.good && k.did.blocks_hashed == 0;
+    return k.translate(d.main.h) && !k.good && k.b.error().code == Code::Snapshot &&
+           has(k.got, "main/10: parameter heights: " + why) && k.translate(d.main.h) && !k.good &&
+           k.did.blocks_hashed == 0;
   };
   const double was = grid.heights[3];
   grid.heights[3] = std::nan("");
@@ -384,7 +391,7 @@ void test_errors()
   UT_CHECK(k.translate(d.main.h) && k.good && k.got == first);
 
   /* the block deleted, and back again */
-  UT_CHECK(d.run(cd::kDeleteBlockCommand, {{"block", Doc::pointer(d.lib.get(h)->id(), gen::kHeightGrid)}}).ok());
+  UT_CHECK(d.run(cd::kDeleteBlockCommand, {{"block", Doc::pointer(d.lib.get(h)->id(), grids::kHeightGrid)}}).ok());
   UT_CHECK(k.translate(d.main.h) && !k.good && k.b.error().code == Code::Snapshot);
   UT_CHECK(has(k.got, "main/10: parameter heights: the block is gone"));
   UT_CHECK(d.undo());
@@ -449,42 +456,19 @@ void test_document_files()
   UT_CHECK(same(e.says(e.named("main").h), "main/10: parameter heights: the block is gone"));
 }
 
-std::string read_file(const std::string &path)
-{
-  std::string out;
-  FILE *f = fopen(path.c_str(), "rb");
-  if (!f) {
-    fprintf(stderr, "no file %s\n", path.c_str());
-    UT_CHECK(false);
-    return out;
-  }
-  char buffer[4096];
-  for (size_t n; (n = fread(buffer, 1, sizeof(buffer), f)) > 0;) {
-    out.append(buffer, n);
-  }
-  fclose(f);
-  return out;
-}
-
-/* G3 with 1,000 x 1,000 samples: translated, saved as two texts and a folder, and read back with nothing but
- * those. test_proc_run reads the same texts in a program without coredcc. */
+/* The tile of 2 km of terrain_road.*: translated, saved as two texts and a folder, and read back with nothing but
+ * those. test_proc_terrain_proof reads the same texts in a program without coredcc, and runs them. */
 void test_large_terrain()
 {
-  constexpr int kSide = 1000;
-  GeneratorDoc d;
-  const Recipe recipe = g3_recipe();
-  Author author(d, recipe);
-  const Graph root = author.build();
-  const gen::HeightGrid &heights = heights_of(d, d.give_samples(root, 10, kSide, kSide));
-  const std::string data = UT_PROC_DATA_DIR;
-  dcc::ProcBridge bridge(d.lib, d.table, d.snapshots);
-  UT_CHECK(bridge.translate(root.h));
-  const std::string graph = str(bridge.graph().graph.text), text = str(bridge.graph().run);
-  UT_CHECK(same(graph, read_file(data + "/g3.graph.txt")) && same(text, read_file(data + "/g3.large.values.txt")));
+  const test::Heights heights = test::large_heights();
+  TileDoc d(tile_recipe(large_tile()), heights);
+  UT_CHECK(d.bridge.translate(d.root.h) && d.bridge.good);
+  const std::string graph = d.graph_text(), text = d.values_text();
+  UT_CHECK(same_as_file(graph, "terrain_road.graph.txt") && same_as_file(text, "terrain_road.large.values.txt"));
 
   proc::string why;
   int written = 0;
-  for (const auto &values : bridge.graph().values.defs) {
+  for (const auto &values : d.bridge.b.graph().values.defs) {
     for (const proc::Value &v : values) {
       if (d.table.type(v.type)->kind == proc::TypeKind::Grid) {
         UT_CHECK(proc::write_grid(kFolder, *proc::as_grid(v.object.get()), why));
@@ -494,15 +478,17 @@ void test_large_terrain()
   }
   UT_CHECK(written == 1);
 
-  const proc::OpTable table = gen::make_table();
+  const proc::OpTable &table = test::product_table();
   proc::Program program;
   proc::Layout layout;
   proc::RunValues values;
   proc::Error error;
   UT_CHECK(proc::read_graph(graph, table, proc::Limits(), program, layout, error));
-  UT_CHECK(proc::read_values(text, program, table, layout, proc::hash_graph_text(graph), proc::Limits(), values, error));
-  UT_CHECK(proc::write_graph(program, table, layout).text == bridge.graph().graph.text);
-  UT_CHECK(same(str(proc::write_values(program, table, layout, values, bridge.graph().graph.hash)), text));
+  UT_CHECK(
+      proc::read_values(text, program, table, layout, proc::hash_graph_text(graph), proc::Limits(), values, error));
+  const proc::GraphText again = proc::write_graph(program, table, layout);
+  UT_CHECK(same(str(again.text), graph));
+  UT_CHECK(same(str(proc::write_values(program, table, layout, values, again.hash)), text));
   int read = 0;
   for (const auto &list : values.defs) {
     for (const proc::Value &v : list) {
@@ -510,10 +496,10 @@ void test_large_terrain()
         continue;
       }
       read++;
-      UT_CHECK(!v.object && v.grid.rows == kSide && v.grid.columns == kSide);
+      UT_CHECK(!v.object && v.grid.rows == heights.rows && v.grid.columns == heights.columns);
       const proc::GridPtr g = proc::FolderData(kFolder).find(v.grid.hash, why);
-      UT_CHECK(g && g->hash() == v.grid.hash && g->rows() == kSide && g->columns() == kSide);
-      UT_CHECK(g && std::equal(heights.heights.begin(), heights.heights.end(), g->samples().data()));
+      UT_CHECK(g && g->hash() == v.grid.hash && g->rows() == heights.rows && g->columns() == heights.columns);
+      UT_CHECK(g && std::equal(heights.z.begin(), heights.z.end(), g->samples().data()));
     }
   }
   UT_CHECK(read == 1);

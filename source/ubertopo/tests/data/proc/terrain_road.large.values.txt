@@ -1,0 +1,68 @@
+ubertopo-run 1
+graph 8d8e4518d3678d034381c1d7e386869f
+value d1/104.number 0
+value d1/107.number 0
+value d2/16.spacing 5
+value d2/16.margin 10
+value d2/17.block 10
+value d2/17.material "grass"
+value d2/17.depth 20
+value d2/17.earth "earth"
+list d2/21.points bend_point 4 key x y radius transition
+  row "a" -1060 -400 0 0
+  row "b" -350 -150 350 80
+  row "c" 300 350 300 80
+  row "d" 1060 250 0 0
+value d2/22.spacing 200
+value d2/22.above 0.3
+value d2/23.spread even
+value d2/23.spacing 60
+value d2/23.anchor 0
+value d2/24.2 103
+value d2/24.3 0.02
+value d2/24.4 200
+value d2/24.5 -0.03
+value d2/27.choice true
+value d2/31.side left
+list d2/31.widths lane_width 1 key distance width
+  row "0" 0 3.5
+value d2/31.key "left"
+value d2/31.crossfall -0.02
+value d2/31.class "lane"
+value d2/31.material "asphalt"
+value d2/32.side left
+list d2/32.widths lane_width 1 key distance width
+  row "0" 0 1.5
+value d2/32.key "left shoulder"
+value d2/32.crossfall -0.04
+value d2/32.class "shoulder"
+value d2/32.material "gravel"
+value d2/33.side right
+list d2/33.widths lane_width 1 key distance width
+  row "0" 0 3.5
+value d2/33.key "right"
+value d2/33.crossfall -0.02
+value d2/33.class "lane"
+value d2/33.material "asphalt"
+value d2/34.side right
+list d2/34.widths lane_width 1 key distance width
+  row "0" 0 1.5
+value d2/34.key "right shoulder"
+value d2/34.crossfall -0.04
+value d2/34.class "shoulder"
+value d2/34.material "gravel"
+value d2/41.cut 1.5
+value d2/41.fill 2
+value d2/41.verge 1
+value d2/41.limit 40
+value d2/41.step 50
+value d2/41.material "bank"
+value d2/42.check quick
+list d2/43.connectors connector 0 name kind at x z
+value d2/44.at 0 0 0
+value d2/44.x 1 0 0
+value d2/44.z 0 0 1
+value d2/45.mirrored false
+value d2/45.key 0
+grid d2/16.heights height_grid 66f062398ab8f8cd8fc7984c11fa4444 421 421
+end

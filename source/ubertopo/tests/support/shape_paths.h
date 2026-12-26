@@ -1,7 +1,7 @@
 #pragma once
 
 /* For the tests of paths and stations: a table with their ops, and a bench with a path and the stations on it. The test
- * tables of proc_rig.h and generator_table.h have types `curve` of their own, so they can't be mixed with this one. */
+ * table of proc_rig.h has a type `curve` of its own, so it can't be mixed with this one. */
 
 #include "proc_building.h"
 #include "shape_build.h"

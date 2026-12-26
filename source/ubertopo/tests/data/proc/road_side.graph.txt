@@ -1,0 +1,1163 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.join 1
+op attr.set 1
+op body.finish 1
+op choice.add 1
+op column.compare 1
+op column.has_ref 1
+op column.is 1
+op column.math 1
+op column.text 1
+op connector.add 1
+op corner.add 1
+op corridor.fit 1
+op corridor.place 1
+op curve.alignment 1
+op curve.polyline 1
+op curve.profile 1
+op curve.stations 1
+op extrude 1
+op face.openings 1
+op filter 1
+op frame.fit 1
+op frame.make 1
+op ground.follow 1
+op ground.height 1
+op layout.grid 1
+op logic 1
+op math.compare 1
+op math.mul 1
+op math.sub 1
+op place.at 1
+op place.connectors 1
+op place.mate 1
+op place.offset 1
+op place.set 1
+op place.turn 1
+op profile.make 1
+op proto.make.body 1
+op random.pick 1
+op revolve 1
+op road.lane 1
+op section.make 1
+op section_corner.add 1
+op select 1
+op series 1
+op shape.faces 1
+op shape.mirror 1
+op shape.set_faces 1
+op switch.curve 1
+op switch.shape 1
+op terrain.body 1
+op terrain.grid 1
+op vec.make3 1
+op wire.span 1
+def d1 group
+  in 1 coll "stations"
+  in 2 float "start"
+  in 3 float "first_grade"
+  in 4 float "change_at"
+  in 5 float "second_grade"
+  out 41 column "heights"
+  node 101 attr.get
+    param name "distance"
+    items = in 1
+  node 102 column.math
+    param op mul
+    a = 101 values
+    b = none
+    number = in 3
+  node 103 column.math
+    param op sub
+    a = 101 values
+    b = none
+    number = in 4
+  node 104 column.math
+    param op max
+    a = 103 values
+    b = none
+    number = value
+  node 105 math.sub
+    a = in 5
+    b = in 3
+  node 106 column.math
+    param op mul
+    a = 104 values
+    b = none
+    number = 105 value
+  node 107 column.math
+    param op add
+    a = 102 values
+    b = 106 values
+    number = value
+  node 108 column.math
+    param op add
+    a = 107 values
+    b = none
+    number = in 2
+  result 41 = 108 values
+def d2 group
+  in 1 float "height"
+  in 2 float "radius"
+  in 3 int "segments"
+  out 41 proto "prototype"
+  node 101 math.mul
+    a = in 2
+    b = value
+  node 102 section.make
+    before = 204 items
+    closed = value
+  node 103 revolve
+    section = 102 section
+    segments = in 3
+    material = value
+  node 104 body.finish
+    shape = 103 shape
+    inside = value
+  node 105 math.sub
+    a = in 1
+    b = value
+  node 106 vec.make3
+    x = value
+    y = value
+    z = 105 value
+  node 107 math.sub
+    a = in 1
+    b = value
+  node 108 vec.make3
+    x = value
+    y = value
+    z = 107 value
+  node 109 proto.make.body
+    content = 104 body
+    before = 212 items
+  node 201 section_corner.add
+    before = none
+    key = value
+    x = value
+    y = value
+    class = value
+  node 202 section_corner.add
+    before = 201 items
+    key = value
+    x = in 2
+    y = value
+    class = value
+  node 203 section_corner.add
+    before = 202 items
+    key = value
+    x = 101 value
+    y = in 1
+    class = value
+  node 204 section_corner.add
+    before = 203 items
+    key = value
+    x = value
+    y = in 1
+    class = value
+  node 211 connector.add
+    before = none
+    name = value
+    kind = value
+    at = 106 value
+    x = value
+    z = value
+  node 212 connector.add
+    before = 211 items
+    name = value
+    kind = value
+    at = 108 value
+    x = value
+    z = value
+  result 41 = 109 prototype
+def d3 group
+  in 1 float "width"
+  out 41 proto "prototype"
+  node 101 math.mul
+    a = in 1
+    b = value
+  node 102 math.sub
+    a = 101 value
+    b = value
+  node 103 profile.make
+    before = 203 items
+  node 104 series
+    first = value
+    count = value
+  node 105 attr.get
+    param name "number"
+    items = 104 items
+  node 106 column.math
+    param op add
+    a = 105 values
+    b = none
+    number = value
+  node 107 attr.set
+    param name "height"
+    items = 104 items
+    values = 106 values
+  node 108 extrude
+    profile = 103 profile
+    storeys = 107 items
+    base = value
+    parapet = value
+  node 109 shape.mirror
+    shape = 108 shape
+  node 110 shape.faces
+    shape = 109 shape
+  node 111 column.text
+    rows = 110 faces
+    text = value
+  node 112 attr.set
+    param name "class"
+    items = 110 faces
+    values = 111 values
+  node 113 shape.set_faces
+    shape = 109 shape
+    faces = 112 items
+  node 114 body.finish
+    shape = 113 shape
+    inside = value
+  node 115 math.mul
+    a = 102 value
+    b = value
+  node 116 vec.make3
+    x = 115 value
+    y = value
+    z = value
+  node 117 math.mul
+    a = in 1
+    b = value
+  node 118 vec.make3
+    x = 117 value
+    y = value
+    z = value
+  node 119 vec.make3
+    x = 102 value
+    y = value
+    z = value
+  node 120 proto.make.body
+    content = 114 body
+    before = 214 items
+  node 201 corner.add
+    before = none
+    key = value
+    x = value
+    y = value
+    ring = value
+  node 202 corner.add
+    before = 201 items
+    key = value
+    x = 101 value
+    y = value
+    ring = value
+  node 203 corner.add
+    before = 202 items
+    key = value
+    x = 101 value
+    y = value
+    ring = value
+  node 211 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 212 connector.add
+    before = 211 items
+    name = value
+    kind = value
+    at = 116 value
+    x = value
+    z = value
+  node 213 connector.add
+    before = 212 items
+    name = value
+    kind = value
+    at = 118 value
+    x = value
+    z = value
+  node 214 connector.add
+    before = 213 items
+    name = value
+    kind = value
+    at = 119 value
+    x = value
+    z = value
+  result 41 = 120 prototype
+def d4 group
+  in 1 string "material"
+  out 41 proto "prototype"
+  node 101 section.make
+    before = none
+    closed = value
+  node 102 revolve
+    section = 101 section
+    segments = value
+    material = in 1
+  node 103 body.finish
+    shape = 102 shape
+    inside = value
+  node 104 proto.make.body
+    content = 103 body
+    before = none
+  result 41 = 104 prototype
+def d5 group
+  in 1 coll "poles"
+  in 2 float "arm_width"
+  in 3 string "arm_material"
+  in 4 string "insulator_material"
+  out 41 coll "arms"
+  out 42 coll "insulators"
+  node 101 group d3
+    1 = in 2
+  node 102 group d4
+    1 = in 4
+  node 103 place.connectors
+    items = in 1
+    name = value
+  node 104 place.at
+    frames = 103 items
+    prototype = 101 41
+    mirror = value
+  node 105 place.mate
+    param type fastened
+    items = 104 items
+    parents = in 1
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+  node 106 column.text
+    rows = 105 items
+    text = in 3
+  node 107 attr.set
+    param name "material"
+    items = 105 items
+    values = 106 values
+  node 108 place.connectors
+    items = 107 items
+    name = value
+  node 109 attr.get
+    param name "connector_kind"
+    items = 108 items
+  node 110 column.is
+    a = 109 values
+    text = value
+  node 111 filter
+    items = 108 items
+    flags = 110 flags
+  node 112 place.at
+    frames = 111 match
+    prototype = 102 41
+    mirror = value
+  node 113 place.mate
+    param type fastened
+    items = 112 items
+    parents = 107 items
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+  result 41 = 107 items
+  result 42 = 113 items
+def d6 group
+  in 1 coll "items"
+  in 2 string "kind"
+  in 3 float "sag"
+  in 4 float "of_span"
+  in 5 float "radius"
+  in 6 string "material"
+  out 41 coll "wires"
+  node 101 place.connectors
+    items = in 1
+    name = value
+  node 102 attr.get
+    param name "connector_kind"
+    items = 101 items
+  node 103 column.is
+    a = 102 values
+    text = in 2
+  node 104 filter
+    items = 101 items
+    flags = 103 flags
+  node 105 attr.get
+    param name "next"
+    items = 104 match
+  node 106 column.has_ref
+    a = 105 values
+  node 107 filter
+    items = 104 match
+    flags = 106 flags
+  node 108 attr.join
+    param by "next"
+    param prefix "to_"
+    items = 107 match
+    from = 104 match
+  node 109 wire.span
+    pairs = 108 items
+    sag = in 3
+    radius = in 5
+    of_span = in 4
+    material = in 6
+  result 41 = 109 items
+def d7 group
+  in 1 coll "stations"
+  in 2 column "ground"
+  in 3 float "pole_height"
+  in 4 float "pole_radius"
+  in 5 int "pole_segments"
+  in 6 string "pole_material"
+  in 7 string "other_material"
+  in 8 float "other_share"
+  in 9 int "seed"
+  in 10 float "arm_width"
+  in 11 string "arm_material"
+  in 12 string "insulator_material"
+  in 13 float "sag"
+  in 14 float "of_span"
+  in 15 float "wire_radius"
+  in 16 float "earth_sag"
+  in 17 float "earth_radius"
+  in 18 string "wire_material"
+  out 41 coll "poles"
+  out 42 coll "arms"
+  out 43 coll "insulators"
+  out 44 coll "conductors"
+  out 45 coll "earth_wires"
+  node 101 group d2
+    1 = in 3
+    2 = in 4
+    3 = in 5
+  node 102 place.offset
+    items = in 1
+    by = none
+    heights = in 2
+  node 103 place.at
+    frames = 102 items
+    prototype = 101 41
+    mirror = value
+  node 104 random.pick
+    param name "pole_material"
+    items = 103 items
+    seed = in 9
+    before = 202 items
+  node 105 attr.set
+    param name "material"
+    items = 103 items
+    values = 104 values
+  node 106 group d5
+    1 = 105 items
+    2 = in 10
+    3 = in 11
+    4 = in 12
+  node 107 group d6
+    1 = 106 42
+    2 = value
+    3 = in 13
+    4 = in 14
+    5 = in 15
+    6 = in 18
+  node 108 group d6
+    1 = 105 items
+    2 = value
+    3 = in 16
+    4 = in 14
+    5 = in 17
+    6 = in 18
+  node 201 choice.add
+    before = none
+    item = in 6
+    weight = value
+  node 202 choice.add
+    before = 201 items
+    item = in 7
+    weight = in 8
+  result 41 = 105 items
+  result 42 = 106 41
+  result 43 = 106 42
+  result 44 = 107 41
+  result 45 = 108 41
+def d8 group
+  in 1 coll "stations"
+  in 2 float "from"
+  in 3 float "to"
+  in 4 float "side"
+  in 5 float "up"
+  in 6 float "height"
+  in 7 string "material"
+  out 41 coll "posts"
+  node 101 attr.get
+    param name "distance"
+    items = in 1
+  node 102 column.compare
+    param op less
+    a = 101 values
+    b = none
+    number = in 3
+  node 103 column.compare
+    param op greater
+    a = 101 values
+    b = none
+    number = in 2
+  node 104 logic
+    param kind and
+    a = 103 flags
+    b = 102 flags
+  node 105 filter
+    items = in 1
+    flags = 104 flags
+  node 106 vec.make3
+    x = value
+    y = in 4
+    z = in 5
+  node 107 frame.make
+    at = 106 value
+    x = value
+    z = value
+  node 108 place.turn
+    items = 105 match
+    by = 107 frame
+    each = none
+  node 109 section.make
+    before = 204 items
+    closed = value
+  node 110 revolve
+    section = 109 section
+    segments = value
+    material = in 7
+  node 111 body.finish
+    shape = 110 shape
+    inside = value
+  node 112 proto.make.body
+    content = 111 body
+    before = none
+  node 113 place.at
+    frames = 108 items
+    prototype = 112 prototype
+    mirror = value
+  node 201 section_corner.add
+    before = none
+    key = value
+    x = value
+    y = value
+    class = value
+  node 202 section_corner.add
+    before = 201 items
+    key = value
+    x = value
+    y = value
+    class = value
+  node 203 section_corner.add
+    before = 202 items
+    key = value
+    x = value
+    y = in 6
+    class = value
+  node 204 section_corner.add
+    before = 203 items
+    key = value
+    x = value
+    y = in 6
+    class = value
+  result 41 = 113 items
+def d9 group
+  in 1 corner "outline"
+  in 2 int "storeys"
+  in 3 float "ground_height"
+  in 4 float "storey_height"
+  in 5 float "parapet"
+  in 6 string "door_corner"
+  in 7 float "door_at"
+  in 8 float "door_width"
+  in 9 float "door_height"
+  in 10 float "window_spacing"
+  in 11 float "window_margin"
+  in 12 float "window_width"
+  in 13 float "window_height"
+  in 14 float "window_sill"
+  in 15 float "tall_share"
+  in 16 float "tall_height"
+  in 17 float "tall_sill"
+  in 18 int "seed"
+  in 19 float "reveal"
+  in 20 int "open_storey"
+  in 21 string "wall_material"
+  in 22 float "wall_thickness"
+  in 23 float "floor_thickness"
+  in 24 int "detail"
+  out 31 coll "items"
+  out 32 int "bent"
+  node 101 profile.make
+    before = in 1
+  node 102 frame.fit
+    profile = 101 profile
+  node 103 series
+    first = value
+    count = in 2
+  node 104 attr.get
+    param name "number"
+    items = 103 items
+  node 105 column.compare
+    param op equal
+    a = 104 values
+    b = none
+    number = value
+  node 106 select
+    choice = 105 flags
+    no = none
+    no_number = in 4
+    no_text = none
+    yes = none
+    yes_number = in 3
+    yes_text = none
+  node 107 attr.set
+    param name "height"
+    items = 103 items
+    values = 106 values
+  node 108 extrude
+    profile = 102 profile
+    storeys = 107 items
+    base = value
+    parapet = in 5
+  node 109 shape.faces
+    shape = 108 shape
+  node 110 attr.get
+    param name "class"
+    items = 109 faces
+  node 111 column.is
+    a = 110 values
+    text = value
+  node 112 filter
+    items = 109 faces
+    flags = 111 flags
+  node 113 attr.get
+    param name "number"
+    items = 112 match
+  node 114 column.compare
+    param op equal
+    a = 113 values
+    b = none
+    number = value
+  node 115 attr.get
+    param name "corner"
+    items = 112 match
+  node 116 column.is
+    a = 115 values
+    text = in 6
+  node 117 logic
+    param kind and
+    a = 114 flags
+    b = 116 flags
+  node 118 filter
+    items = 112 match
+    flags = 117 flags
+  node 119 layout.grid
+    walls = 118 rest
+    spacing = in 10
+    margin = in 11
+    width = in 12
+    height = in 13
+    sill = in 14
+  node 120 random.pick
+    param name "window"
+    items = 119 openings
+    seed = in 18
+    before = 202 items
+  node 121 column.is
+    a = 120 values
+    text = value
+  node 122 attr.set
+    param name "class"
+    items = 119 openings
+    values = 120 values
+  node 123 attr.get
+    param name "y"
+    items = 119 openings
+  node 124 select
+    choice = 121 flags
+    no = 123 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = in 17
+    yes_text = none
+  node 125 attr.set
+    param name "y"
+    items = 122 items
+    values = 124 values
+  node 126 attr.get
+    param name "height"
+    items = 119 openings
+  node 127 select
+    choice = 121 flags
+    no = 126 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = in 16
+    yes_text = none
+  node 128 attr.set
+    param name "height"
+    items = 125 items
+    values = 127 values
+  node 129 attr.join
+    param by "wall"
+    param prefix "wall_"
+    items = 119 openings
+    from = 112 match
+  node 130 attr.get
+    param name "wall_number"
+    items = 129 items
+  node 131 column.compare
+    param op equal
+    a = 130 values
+    b = none
+    number = in 20
+  node 132 attr.set
+    param name "open"
+    items = 128 items
+    values = 131 flags
+  node 133 layout.grid
+    walls = 118 match
+    spacing = in 8
+    margin = value
+    width = in 8
+    height = in 9
+    sill = value
+  node 134 attr.get
+    param name "number"
+    items = 133 openings
+  node 135 column.compare
+    param op equal
+    a = 134 values
+    b = none
+    number = value
+  node 136 filter
+    items = 133 openings
+    flags = 135 flags
+  node 137 attr.join
+    param by "wall"
+    param prefix "wall_"
+    items = 136 match
+    from = 112 match
+  node 138 attr.get
+    param name "wall_length"
+    items = 137 items
+  node 139 column.math
+    param op mul
+    a = 138 values
+    b = none
+    number = in 7
+  node 140 attr.set
+    param name "x"
+    items = 136 match
+    values = 139 values
+  node 141 column.text
+    rows = 140 items
+    text = value
+  node 142 attr.set
+    param name "class"
+    items = 140 items
+    values = 141 values
+  node 143 face.openings
+    shape = 108 shape
+    openings = 132 items
+    depth = in 19
+  node 144 face.openings
+    shape = 143 shape
+    openings = 142 items
+    depth = in 19
+  node 145 math.compare
+    param op greater
+    a = in 24
+    b = value
+  node 146 switch.shape
+    choice = 145 flag
+    no = 108 shape
+    yes = 144 shape
+  node 147 shape.faces
+    shape = 146 value
+  node 148 attr.get
+    param name "class"
+    items = 147 faces
+  node 149 column.is
+    a = 148 values
+    text = value
+  node 150 column.is
+    a = 148 values
+    text = value
+  node 151 logic
+    param kind or
+    a = 149 flags
+    b = 150 flags
+  node 152 column.is
+    a = 148 values
+    text = value
+  node 153 logic
+    param kind or
+    a = 151 flags
+    b = 152 flags
+  node 154 column.is
+    a = 148 values
+    text = value
+  node 155 column.is
+    a = 148 values
+    text = value
+  node 156 column.is
+    a = 148 values
+    text = value
+  node 157 logic
+    param kind or
+    a = 155 flags
+    b = 156 flags
+  node 158 column.is
+    a = 148 values
+    text = value
+  node 159 column.is
+    a = 148 values
+    text = value
+  node 160 logic
+    param kind or
+    a = 153 flags
+    b = 154 flags
+  node 161 select
+    choice = 160 flags
+    no = none
+    no_number = none
+    no_text = value
+    yes = none
+    yes_number = none
+    yes_text = in 21
+  node 162 select
+    choice = 159 flags
+    no = 161 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = none
+    yes_text = value
+  node 163 select
+    choice = 157 flags
+    no = 162 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = none
+    yes_text = value
+  node 164 select
+    choice = 158 flags
+    no = 163 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = none
+    yes_text = value
+  node 165 select
+    choice = 153 flags
+    no = none
+    no_number = in 23
+    no_text = none
+    yes = none
+    yes_number = in 22
+    yes_text = none
+  node 166 select
+    choice = 154 flags
+    no = 165 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = value
+    yes_text = none
+  node 167 select
+    choice = 157 flags
+    no = 166 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = value
+    yes_text = none
+  node 168 select
+    choice = 158 flags
+    no = 167 values
+    no_number = none
+    no_text = none
+    yes = none
+    yes_number = value
+    yes_text = none
+  node 169 attr.set
+    param name "material"
+    items = 147 faces
+    values = 164 values
+  node 170 attr.set
+    param name "thickness"
+    items = 169 items
+    values = 168 values
+  node 171 shape.set_faces
+    shape = 146 value
+    faces = 170 items
+  node 172 body.finish
+    shape = 171 shape
+    inside = value
+  node 173 proto.make.body
+    content = 172 body
+    before = none
+  node 174 place.set
+    prototype = 173 prototype
+    frame = 102 frame
+    mirrored = value
+    key = value
+  node 201 choice.add
+    before = none
+    item = value
+    weight = value
+  node 202 choice.add
+    before = 201 items
+    item = value
+    weight = in 15
+  result 31 = 174 items
+  result 32 = 172 bent
+def d10 root
+  out 1 coll "tile"
+  out 2 coll "faces"
+  out 3 float "deepest_cut"
+  out 4 float "highest_fill"
+  out 5 coll "poles"
+  out 6 coll "arms"
+  out 7 coll "insulators"
+  out 8 coll "conductors"
+  out 9 coll "earth_wires"
+  out 10 coll "posts_left"
+  out 11 coll "posts_right"
+  out 12 coll "building"
+  node 16 terrain.grid
+    spacing = value
+    margin = value
+  node 17 terrain.body
+    terrain = 16 terrain
+    block = value
+    material = value
+    depth = value
+    earth = value
+  node 21 curve.alignment
+    before = none
+  node 22 ground.follow
+    terrain = 16 terrain
+    curve = 21 curve
+    spacing = value
+    above = value
+  node 23 curve.stations
+    curve = 21 curve
+    spacing = value
+    anchor = value
+  node 24 group d1
+    1 = 23 items
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+  node 25 attr.get
+    param name "distance"
+    items = 23 items
+  node 26 curve.profile
+    curve = 21 curve
+    at = 23 items
+    distance = 25 values
+    height = 24 41
+  node 27 switch.curve
+    choice = value
+    no = 26 curve
+    yes = 22 curve
+  node 31 road.lane
+    before = none
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 32 road.lane
+    before = 31 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 33 road.lane
+    before = 32 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 34 road.lane
+    before = 33 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 41 corridor.fit
+    terrain = 16 terrain
+    curve = 27 value
+    lanes = 34 lanes
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+    step = value
+    material = value
+  node 42 corridor.place
+    ground = 17 body
+    corridor = 41 corridor
+  node 43 proto.make.body
+    content = 42 body
+    before = none
+  node 44 frame.make
+    at = value
+    x = value
+    z = value
+  node 45 place.set
+    prototype = 43 prototype
+    frame = 44 frame
+    mirrored = value
+    key = value
+  node 51 corner.add
+    before = none
+    key = value
+    x = value
+    y = value
+    ring = value
+  node 52 corner.add
+    before = 51 items
+    key = value
+    x = value
+    y = value
+    ring = value
+  node 53 corner.add
+    before = 52 items
+    key = value
+    x = value
+    y = value
+    ring = value
+  node 54 corner.add
+    before = 53 items
+    key = value
+    x = value
+    y = value
+    ring = value
+  node 55 corner.add
+    before = 54 items
+    key = value
+    x = value
+    y = value
+    ring = value
+  node 56 corner.add
+    before = 55 items
+    key = value
+    x = value
+    y = value
+    ring = value
+  node 61 curve.polyline
+    before = none
+    closed = value
+  node 62 curve.stations
+    curve = 61 curve
+    spacing = value
+    anchor = value
+  node 63 ground.height
+    terrain = 16 terrain
+    at = 62 items
+  node 64 group d7
+    1 = 62 items
+    2 = 63 height
+    3 = value
+    4 = value
+    5 = value
+    6 = value
+    7 = value
+    8 = value
+    9 = value
+    10 = value
+    11 = value
+    12 = value
+    13 = value
+    14 = value
+    15 = value
+    16 = value
+    17 = value
+    18 = value
+  node 71 curve.stations
+    curve = 27 value
+    spacing = value
+    anchor = value
+  node 72 group d8
+    1 = 71 items
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+    6 = value
+    7 = value
+  node 73 group d8
+    1 = 71 items
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+    6 = value
+    7 = value
+  node 81 group d9
+    1 = 56 items
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+    6 = value
+    7 = value
+    8 = value
+    9 = value
+    10 = value
+    11 = value
+    12 = value
+    13 = value
+    14 = value
+    15 = value
+    16 = value
+    17 = value
+    18 = value
+    19 = value
+    20 = value
+    21 = value
+    22 = value
+    23 = value
+    24 = value
+  node 82 frame.make
+    at = value
+    x = value
+    z = value
+  node 83 place.turn
+    items = 81 31
+    by = 82 frame
+    each = none
+  node 84 ground.height
+    terrain = 16 terrain
+    at = 83 items
+  node 85 place.offset
+    items = 81 31
+    by = none
+    heights = 84 height
+  result 1 = 45 items
+  result 2 = 42 faces
+  result 3 = 41 deepest_cut
+  result 4 = 41 highest_fill
+  result 5 = 64 41
+  result 6 = 64 42
+  result 7 = 64 43
+  result 8 = 64 44
+  result 9 = 64 45
+  result 10 = 72 41
+  result 11 = 73 41
+  result 12 = 85 items
+end
