@@ -166,6 +166,14 @@ public:
                 ident::PersistentId back = {},
                 uint8_t flags = 0);
 
+  /** The face @p key is projected along @p axis where that is possible, and not along the axis that it faces most. A
+   * face that gets a heightfield needs z, also where the ground is steeper than 45 degrees. It is then stored as
+   * projected even if it is planar, unless z is its axis anyway. */
+  void prefer_axis(uint32_t key, int axis)
+  {
+    faces_[int(key)].prefer = int8_t(axis);
+  }
+
   uint32_t wire(ident::PersistentId id, uint32_t a, uint32_t b, ContainerHint c = {});
 
   bool build(Complex<C> &out, BuildReport &report, const BuildPolicy &policy = {}) const;
@@ -181,6 +189,7 @@ private:
     uint32_t key_begin, loop_begin, nloops;
     ident::PersistentId hint[2];
     uint8_t flags;
+    int8_t prefer = -1; /* prefer_axis() */
   };
   struct WIn {
     ident::PersistentId id;

@@ -391,7 +391,8 @@ template <geom::CoordType C> bool Builder<C>::build(Complex<C> &out, BuildReport
       }
       const geom::PolyView<C> view{std::span<const Point>(pts.data(), pts.size()),
                                    std::span<const uint32_t>(off.data(), off.size())};
-      const FaceGeom g = classify_face<C>(view, policy.allow_projectable_faces, f_axis[f], f_tris[f]);
+      const FaceGeom g = classify_face<C>(view, policy.allow_projectable_faces, f_axis[f], f_tris[f],
+                                          faces_[forder[f]].prefer);
       switch (g) {
         case FaceGeom::Ok:
           break;

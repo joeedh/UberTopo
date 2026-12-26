@@ -122,13 +122,16 @@ bool face_plane_points(const geom::PolyView<C> &verts, const geom::PolyView<C> &
  * triangles of a projected face, which will be its T(f) (scratch otherwise),
  * in @p skel's point order. Planarity
  * follows face_planar_rule; projection and loop orientation read the
- * refined skeleton @p skel (the same as @p view without curved edges). */
+ * refined skeleton @p skel (the same as @p view without curved edges).
+ * @p prefer: the axis to project along, if that works, or -1 for the dominant
+ * one. A planar face that faces another axis more is then projected too. */
 template <geom::CoordType C>
 FaceGeom classify_face(const geom::PolyView<C> &verts,
                        const geom::PolyView<C> &skel,
                        bool allow_projectable,
                        int8_t &axis_out,
-                       litestl::util::Vector<geom::Triangle> &tris)
+                       litestl::util::Vector<geom::Triangle> &tris,
+                       int prefer = -1)
 {
   axis_out = -1;
   if (loop_has_zero_length_edge<C>(verts)) {
@@ -140,11 +143,11 @@ FaceGeom classify_face(const geom::PolyView<C> &verts,
     return FaceGeom::DegenerateLoop;
   }
   const geom::PolyView<C> &view = skel;
-  if (!planar) {
+  if (!planar || (prefer >= 0 && allow_projectable && geom::project_axis_canonical<C>(view) != prefer)) {
     if (!allow_projectable) {
       return FaceGeom::NonPlanarFace;
     }
-    const int dom = geom::project_axis_canonical<C>(view);
+    const int dom = prefer >= 0 ? prefer : geom::project_axis_canonical<C>(view);
     int axes[3] = {dom, -1, -1}, na = dom >= 0 ? 1 : 0;
     for (int k = 0; k < 3; k++) {
       if (k != dom) {
@@ -185,9 +188,10 @@ template <geom::CoordType C>
 FaceGeom classify_face(const geom::PolyView<C> &view,
                        bool allow_projectable,
                        int8_t &axis_out,
-                       litestl::util::Vector<geom::Triangle> &tris)
+                       litestl::util::Vector<geom::Triangle> &tris,
+                       int prefer = -1)
 {
-  return classify_face<C>(view, view, allow_projectable, axis_out, tris);
+  return classify_face<C>(view, view, allow_projectable, axis_out, tris, prefer);
 }
 
 } // namespace ubertopo::topo
