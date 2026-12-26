@@ -102,6 +102,8 @@ node source/litestl/configureEnv.mjs cmake --preset clang-cl-rel -B build/dcc-cl
 - Left empty, CMake clones `UBERTOPO_COREDCC_REPO` at `UBERTOPO_COREDCC_TAG`, the coredcc
   commit UberTopo is tested against, into the build tree (`_deps/coredcc-src`). coredcc's
   own litestl submodule isn't cloned. Move the tag when UberTopo needs a newer coredcc.
+- `test_dcc_plugin` compiles and runs the example in [plugins.md](plugins.md). It exists only where coredcc can load
+  plugins: on Windows, with clang-cl and `CMAKE_BUILD_TYPE=RelWithDebInfo`, which no CI preset has.
 - `UBERTOPO_COREDCC_TESTS=ON` also builds and registers coredcc's own tests.
 - coredcc uses UberTopo's litestl. UberTopo sets `COREDCC_LITESTL_SYSTEM=OFF`, so that
   UberTopo's `source/` stays an ordinary `-I` and its warnings stay visible. As a result,
