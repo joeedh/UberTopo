@@ -10,6 +10,13 @@ namespace {
 
 constexpr int kMaxSubranges = 1 << 12; /* per edge (plan P4b §4.2) */
 
+/* A subrange of lambda, and the strip of u between two neighbouring surface
+ * breaks that it lies in (all of u where the breaks need no mapping). */
+struct Subrange {
+  double a, b;
+  double ulo = -INFINITY, uhi = INFINITY;
+};
+
 /* m * w where a zero weight adds nothing, even against an infinite bound
  * (deriv_bound is +inf on a box at a break; a zero pcurve error makes the
  * box a point, and inf * 0 would be NaN) */
@@ -81,13 +88,17 @@ double deviation_bound(
     const DeviationEdge &edge, const PcurveGeom &pc, const SurfaceEval &ev, int piece, double lo, double hi, double tol)
 {
   /* cuts: the carrier's, the pcurve's and the surface's special parameters */
-  std::vector<double> cuts = {lo, hi};
   util::Vector<SpecialParam> sp;
   if (edge.carrier) {
     edge.carrier->special_params(lo, hi, sp);
   }
   pc.eval->special_params(lo, hi, sp);
-  bool mapped = false; /* a surface break mapped through a slanted segment2 */
+  /* A slanted segment2 crosses the surface's breaks at rounded lambdas. Each
+   * strip between two breaks is therefore proved by itself: its samples are
+   * taken on its own side of its breaks, and its box ends at them. A strip
+   * can be a single rounded lambda (breaks a few ulps apart, or at an end). */
+  std::vector<Subrange> strips;
+  bool mapped = false;
   {
     util::Vector<SpecialParam> su;
     if (pc.graph) {
@@ -98,45 +109,103 @@ double deviation_bound(
     }
     else if (pc.segment && pc.segment->p[2] != pc.segment->p[0]) {
       const double u0 = pc.segment->p[0], u1 = pc.segment->p[2];
-      ev.special_u(std::min(u0, u1), std::max(u0, u1), su);
+      const double umin = std::min(u0, u1), umax = std::max(u0, u1);
+      /* wider than the padding of components(): every break that a box could
+       * reach past the segment's ends limits its first or last strip */
+      const double w = up(gamma_n(16) * (std::fabs(u0) + std::fabs(u1))) + pc.pe;
+      ev.special_u(umin - w, umax + w, su);
+      double below = -INFINITY, above = INFINITY;
+      std::vector<double> inside;
       for (const SpecialParam &x : su) {
-        sp.append({(x.t - u0) / (u1 - u0), x.continuity});
-        mapped = true;
+        if (x.t <= umin) {
+          below = std::max(below, x.t);
+        }
+        else if (x.t >= umax) {
+          above = std::min(above, x.t);
+        }
+        else {
+          inside.push_back(x.t);
+        }
+      }
+      std::sort(inside.begin(), inside.end());
+      inside.erase(std::unique(inside.begin(), inside.end()), inside.end());
+      mapped = !inside.empty();
+      const bool rising = u0 < u1;
+      if (!rising) {
+        std::reverse(inside.begin(), inside.end());
+      }
+      double t0 = lo, x0 = rising ? below : above;
+      for (size_t i = 0; i <= inside.size(); i++) {
+        const bool last = i == inside.size();
+        const double x1 = last ? (rising ? above : below) : inside[i];
+        const double t1 = last ? hi : (x1 - u0) / (u1 - u0);
+        const double a = std::max(lo, t0), b = std::min(hi, t1);
+        if (a <= b) {
+          strips.push_back({a, b, rising ? x0 : x1, rising ? x1 : x0});
+        }
+        t0 = t1;
+        x0 = x1;
       }
     }
   }
-  for (const SpecialParam &x : sp) {
-    if (x.t > lo && x.t < hi) {
-      cuts.push_back(x.t);
+  if (strips.empty()) {
+    strips.push_back({lo, hi});
+  }
+  std::vector<Subrange> todo;
+  for (const Subrange &s : strips) {
+    std::vector<double> cuts = {s.a, s.b};
+    for (const SpecialParam &x : sp) {
+      if (x.t > s.a && x.t < s.b) {
+        cuts.push_back(x.t);
+      }
+    }
+    std::sort(cuts.begin(), cuts.end());
+    if (!mapped || s.a < s.b) {
+      cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
+    }
+    for (size_t i = 0; i + 1 < cuts.size(); i++) {
+      todo.push_back({cuts[i], cuts[i + 1], s.ulo, s.uhi});
     }
   }
-  std::sort(cuts.begin(), cuts.end());
-  cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
 
   const double cerr = edge.error(), se0 = ev.eval_error();
-  auto dev = [&](double lam, Side side) {
+  double chord = 0; /* bounds |edge'| of a straight edge */
+  for (int i = 0; i < 3 && !edge.carrier; i++) {
+    chord = up(chord + std::fabs(edge.p1[i] - edge.p0[i]));
+  }
+  auto dev = [&](double lam, Side side, const Subrange &r) {
     Vec<2> q;
     pc.eval->eval(lam, 0, &q, side);
+    Side su = pc.u_side(side);
+    /* A u that rounds onto or past a break is put on it and evaluated on the
+     * strip's side. The exact u is in the strip, so this moves it closer. */
+    if (q[0] >= r.uhi) {
+      q[0] = r.uhi;
+      su = Side::Below;
+    }
+    else if (q[0] <= r.ulo) {
+      q[0] = r.ulo;
+      su = Side::Above;
+    }
     Vec<3> s;
-    ev.eval_piece(q[0], q[1], 0, &s, piece, pc.u_side(side));
+    ev.eval_piece(q[0], q[1], 0, &s, piece, su);
     const Vec<3> x = edge.point(lam, side);
     const double dx = x[0] - s[0], dy = x[1] - s[1], dz = x[2] - s[2];
     return std::sqrt(dx * dx + dy * dy + dz * dz);
   };
-  std::vector<std::pair<double, double>> todo;
-  for (size_t i = 0; i + 1 < cuts.size(); i++) {
-    todo.push_back({cuts[i], cuts[i + 1]});
-  }
   int n = int(todo.size());
   double worst = 0;
   while (!todo.empty()) {
-    const auto [a, b] = todo.back();
+    const Subrange r = todo.back();
+    const double a = r.a, b = r.b;
     todo.pop_back();
-    const double da = dev(a, Side::Above), db = dev(b, Side::Below);
+    const double da = dev(a, Side::Above, r), db = dev(b, Side::Below, r);
     if (!std::isfinite(da) || !std::isfinite(db)) {
       return INFINITY;
     }
-    const PcurveComponents cp = pc.components(a, b);
+    PcurveComponents cp = pc.components(a, b);
+    cp.box.u.lo = std::max(cp.box.u.lo, r.ulo);
+    cp.box.u.hi = std::min(cp.box.u.hi, r.uhi);
     const double Ms = ev.deriv_bound_piece(cp.box, 1, 0, piece), Mt = ev.deriv_bound_piece(cp.box, 0, 1, piece);
     const double Mss = ev.deriv_bound_piece(cp.box, 2, 0, piece), Mst = ev.deriv_bound_piece(cp.box, 1, 1, piece);
     const double Mtt = ev.deriv_bound_piece(cp.box, 0, 2, piece);
@@ -153,11 +222,13 @@ double deviation_bound(
     acc(Ms, cp.U2);
     acc(Mt, cp.V2);
     const double c2 = edge.carrier ? edge.carrier->deriv_bound(a, b, 2) : 0.0;
+    const double c1 = !mapped ? 0.0 : edge.carrier ? edge.carrier->deriv_bound(a, b, 1) : chord;
     const double M2 = up(up(c2 + sg2) * (1 + gamma_n(8)));
     double err = cerr + se0 + weighted(up(Ms + Mt), pc.pe);
     if (mapped) {
-      /* a cut at a mapped surface break misses it by a few ulps of lambda */
-      err += up(8 * kUnit * (Ms * cp.U1 + Mt * cp.V1));
+      /* a cut at a mapped surface break misses it by a few ulps of lambda,
+       * along which both the edge and S(pcurve) move */
+      err += up(8 * kUnit * (c1 + Ms * cp.U1 + Mt * cp.V1));
     }
     err = up(err * (1 + gamma_n(4)));
     const double ends = std::max(da, db);
@@ -165,7 +236,8 @@ double deviation_bound(
       return INFINITY; /* definite: an end is off by more than the tolerance */
     }
     const double h = b - a;
-    const double bound = up(ends + err + up(h * h * 0.125) * M2);
+    const double hw = mapped ? h + 8 * kUnit : h; /* the exact breaks can lie outside [a, b] */
+    const double bound = up(ends + err + up(hw * hw * 0.125) * M2);
     if (within_tol(bound, tol)) {
       worst = std::max(worst, bound);
       continue;
@@ -174,8 +246,8 @@ double deviation_bound(
       return INFINITY; /* inconclusive within the cap */
     }
     const double mid = a + 0.5 * h;
-    todo.push_back({a, mid});
-    todo.push_back({mid, b});
+    todo.push_back({a, mid, r.ulo, r.uhi});
+    todo.push_back({mid, b, r.ulo, r.uhi});
     n++;
   }
   return worst;

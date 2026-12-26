@@ -134,6 +134,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Adaptive predicate tests never reach stages B to D
 - A count is one too small on some turned walls
 - A steep wire on the grid fails with SkeletonDegenerate
+- A straight line on a road over a joint: refused, or a jump accepted
 
 ## [Topology, attributes and editing](debugging/topology.md)
 

@@ -277,3 +277,25 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
     grid. `shape/body.cc` uses 8 steps, about 1 mm.
   - Compare the curve's `eval_error()` with the tolerance, and refuse the curve with a
     message of your own if it is too large.
+
+## A straight line on a road over a joint: refused, or a jump accepted
+
+- **Symptom, two faults in `curves/deviation.cc`:**
+  - `PcurveDeviation` for a straight edge that crosses a road at a slant, where its reference line goes from one piece to
+    the next with another change of curvature. No tolerance helped.
+  - An edge was accepted although the surface lay metres away from it: `slope3` with a gradient that jumps from -0.5 to
+    0.5 at u = 306.5795, and an edge from u = 2.74 to 1208.55. The certified bound was 2e-11 m, and the real deviation
+    2.5 m. Of 2,000 such edges, 78 were accepted.
+- **Cause:** both come from the surface's joints, which a slanted segment2 crosses at a lambda that is rounded.
+  - The box of the piece on one side reached a little over the joint, where the derivatives have no bound.
+  - The end of a piece was sampled at the rounded lambda. Its u could lie past the joint, and then the sample came from
+    the other side. The deviation just before the joint was never measured. Only a slope whose gradient jumps can show
+    this, because the other surfaces are continuous. No generator makes a face over such a jump, and the check doesn't
+    look for one.
+- **Fix / technique:**
+  - The joints cut the line into strips, and each strip is proved by itself. Its samples are taken on its own side, and
+    its box ends at its joints. A strip that is a single rounded lambda is proved too.
+  - Bounds of curved edges keep every bit, so the tolerances that `build_daylight` writes and all hashes stay the same.
+    `test_curves_deviation` has a hash of 2,400 such bounds from before the change.
+  - To find such a fault, give the proof edges that are wrong by a known distance. Edges that are right show only that
+    it accepts enough. The fault needs a long edge, because the rounding of u grows with the edge's length.

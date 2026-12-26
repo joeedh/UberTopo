@@ -201,6 +201,7 @@ ut_test(test_curves_road.cc ubertopo_curves)
 ut_test(test_curves_heightfield.cc ubertopo_curves)
 ut_test(test_curves_drape.cc ubertopo_curves)
 ut_test(test_curves_daylight.cc ubertopo_curves)
+ut_test(test_curves_deviation.cc ubertopo_curves)
 ut_test(test_curves_slope.cc ubertopo_curves)
 ut_test(test_validate_surfaces.cc ubertopo_topo)
 ut_test(test_validate_heightfield.cc ubertopo_topo)
@@ -389,7 +390,9 @@ set(ut_san_slow
   # 3.4 s, 3.4 s and 4.2 s in RelWithDebInfo
   test_shape_wire test_shape_realize test_shape_realize_random
   # 4.7 s and 6.5 s in RelWithDebInfo
-  test_proc_barriers_proof test_skeleton_warm)
+  test_proc_barriers_proof test_skeleton_warm
+  # 2.2 s in RelWithDebInfo
+  test_curves_deviation)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.
