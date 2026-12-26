@@ -1,6 +1,6 @@
 # Generated output in a document (milestone K1): outcome
 
-- **Status:** stages 1 and 2 of 5 are merged since 2026-12-25 (UberTopo#21). Stage 3 is forgedcc's, and is built on its branch `procedural-generated-output`. UberTopo's half of stage 4 is built on the branch `procedural/generated-faces`, and isn't merged.
+- **Status:** stages 1 and 2 of 5 are merged since 2026-12-25 (UberTopo#21). Stage 3 is forgedcc's, and is merged there. UberTopo's half of stage 4 is built and merged (UberTopo#24). Of stage 5 the wires are built, with [a plan and an outcome of their own](2026-12-26-wires-as-copies.md). They changed the numbers of a hit, which stage 3 and 4 describe below as they were.
 - The plan is [2026-12-24-generated-output.md](2026-12-24-generated-output.md).
 
 ## Stage 1: the new coredcc, one table with all ops, the kit (2026-12-25)
@@ -321,5 +321,5 @@ Include `ubertopo/dcc/proc/generated_faces.h`. The library is still `ubertopo_dc
 - **Call `update` before the scene is evaluated or read, never from a function that a render calls.** UberTopo can't detect that.
 - **Warn from the members `state` and `error`,** not from the list that `update` returns.
 - **The last reference to a mesh has to go on the document's thread.** The bodies in it are counted without atomics. A renderer that copies the triangles in `fill` has no reference.
-- **The number in a picture isn't a hit's `element`.** Use `dcc::picture_face()` before a hit is compared with a picture, such as in `pickKey`.
+- **The number in a picture isn't always a hit's `element`** (a hit on a wire has 0). Use `dcc::picture_face()` before a hit is compared with a picture, such as in `pickKey`.
 - **Pick only on the document's thread.** The first pick makes the search structures.

@@ -1,7 +1,7 @@
 # Wires of generated power lines, drawn as copies
 
-Status: **draft 2** (2026-12-26), after the [pressure test](2026-12-26-wires-as-copies/pressure-test.md). Not approved. Stage 1 is built:
-[outcome](2026-12-26-wires-as-copies/outcome.md).
+Status: **draft 2** (2026-12-26), after the [pressure test](2026-12-26-wires-as-copies/pressure-test.md). Not approved. Both stages are built and not merged
+([outcome](2026-12-26-wires-as-copies/outcome.md)). forgedcc's part isn't started.
 
 What draft 2 changed:
 - forgedcc has more to change. Otherwise every picture with bounced light warns about copies, for buildings without wires too, and a
@@ -116,7 +116,8 @@ Marks: [run] a throwaway prototype did it, [read] seen in the code, [inferred] f
 - **A rectangle that selects objects** asks every domain of `domains()`, which now has Instance [read]. coredcc's `InstanceIndex`
   compares turned boxes only, and the box of a hanging wire is mostly air. 24 of 24 small rectangles in the air near a wire selected
   the line [run].
-  - So the block takes candidates from `InstanceIndex` and then tests the tube's triangles, as it does for faces.
+  - So the block takes candidates from `InstanceIndex` and then tests the tube's triangles, as it does for faces. A tube whose
+    box is wholly inside the rectangle is taken without that.
     `test_dcc_proc_generated_picking` already states the rule: an object is in a region if a face is, not if only its box is.
 - Saved selections and undo aren't affected: they hold ids, not a hit's numbers [read].
 - Tests in `test_dcc_proc_generated`, `…_picking` and `…_faces` state the old numbers and have to change. That is the only reason
@@ -143,6 +144,9 @@ Marks: [run] a throwaway prototype did it, [read] seen in the code, [inferred] f
 - **`materials`** lists the wires' names too. Without that, a script that makes a material for each name misses `wire` [run].
 - **Materials:** a wire's name without a material gives forgedcc's usual sentence, "No material for 'wire'" [run].
 - **A host that doesn't draw copies** sees what it sees today.
+- **The mark for wires:** all copies of a block of the type `ubertopo.Generated` are wires, and forgedcc asks for the type
+  (`generated_of`). coredcc has no place for such a mark, and a flag in the block would say the same as its type. If bodies
+  become copies too (stage 5 of the [generated output](2026-12-24-generated-output.md)), each list or copy needs a mark.
 
 ## Costs
 
@@ -200,8 +204,8 @@ It moves the pin, and has to do the rest together with it, since drawing starts 
 - **The warning "Bounced light leaves copies out"** appears in every picture with bounced light, which `studio` has by default [run].
   - It also appears for a building without wires. `hasCopies` asks whether an object has a list, not whether the list has copies.
     It has to skip empty lists.
-  - For wires it has to say nothing. The extractor marks the list of a generated block as wires, and `hasCopies` skips marked
-    lists. Other copies, such as trees, still give the warning.
+  - For wires it has to say nothing. The extractor marks the list of a generated block as wires (it knows the block by `generated_of`),
+    and `hasCopies` skips marked lists. Other copies, such as trees, still give the warning.
 - **Overlaps in a cut:** the kept line's earth wires start inside the poles, so a cut through a pole reports "Line, Line" [run]. The
   cut leaves out an overlap between a marked wire and its own object's mesh.
 - `document.summary` says `instances: 0` for each generated object without wires [run]. It should leave the member out there.
@@ -228,6 +232,5 @@ It moves the pin, and has to do the rest together with it, since drawing starts 
 
 ## Not checked
 
-- The time of a rectangle selection that tests the triangles of many wires.
 - The mark for wires in forgedcc: the prototype changed nothing there.
 - More than 4,192 wires in forgedcc, and both of its limits above.
