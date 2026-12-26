@@ -10,7 +10,7 @@ Most of the work lies on either side of that solve: bodies with true cylinders, 
 physical material data, and a way to run long jobs. Contact, plasticity, crash and fluid flow are different
 matters. Mature programs exist for them, and rewriting those would be a poor use of effort.
 
-We therefore propose, for the owner to decide:
+We therefore propose:
 
 1. Describe a simulation in UberTopo's own terms (parts, materials, loads, joints), and keep that description
    independent of any solver.
@@ -21,8 +21,9 @@ We therefore propose, for the owner to decide:
 5. Run slicers, meshers and solvers as jobs outside the procedural graph. A graph reads their stored results by
    content hash, so strict determinism survives.
 
-The third-party rule (DEC-002, DEC-004) allows external format converters, and GPL code as an offline test check. It
-says nothing about a feature that depends on an external solver. That is the first decision needed.
+The third-party rules used to cover only external format converters (DEC-004) and GPL code as an offline test check
+(DEC-002). Since 26 December 2026 a feature may also depend on an external solver or mesher that the user installs
+([DEC-030](../../decisions.md)).
 
 ## The software worth knowing
 
@@ -388,13 +389,13 @@ such as reactions and peak values by region, with the model, and treat full fiel
 
 ## A proposed order of steps
 
-Each step gives something usable and answers a question that decides whether the next is worthwhile. None of it is
-decided.
+Each step gives something usable and answers a question that decides whether the next is worthwhile. The
+order is a proposal.
 
 1. **One part, end to end, with external programs.** A mechanical-scale frame, materials and loads on persistent
    IDs, export to Gmsh and CalculiX, results shown on the model. *It proves* that loads survive an edit and that
-   the geometry is clean enough to mesh. It needs the owner's decision on external solvers. Until step 5, holes are
-   polygons, so deflections and frequencies can be trusted but not peak stresses at a hole.
+   the geometry is clean enough to mesh. Until step 5, holes are polygons, so deflections and frequencies can be
+   trusted but not peak stresses at a hole.
 2. **The same on litestl's solver,** for statics and frequencies, compared automatically with CalculiX and with
    published benchmarks such as [the thick plate
    LE10](https://abaqus-docs.mit.edu/2017/English/SIMACAEBMKRefMap/simabmk-c-le10.htm). *It proves* that ordinary
@@ -414,8 +415,8 @@ honest about where the expertise lies. It gives up quick feedback while designin
 slicer and calibration, which is the part that other tools don't offer. The opposite, building the in-house solver
 first, would delay everything we can only learn from real parts. An external solver is needed as a check anyway.
 
-The owner needs to decide whether external solvers and meshers fall under DEC-004, whether they are installed by
-the user or shipped, and whether mechanical parts are to be a first-class scale in UberTopo at all.
+The owner has decided that external solvers and meshers may be used if the user installs them, and that mechanical
+parts are a supported scale (DEC-030). The limits and the grid step for such parts are still to be chosen.
 
 ## Sources and limits
 

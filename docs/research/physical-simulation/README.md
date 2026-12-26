@@ -128,16 +128,17 @@ them, which is right for a weld and wrong for a bolted joint.
 CalculiX must be run with one solver thread. With four threads, four of our seven frequency runs gave slightly wrong
 numbers without any warning. This is a known open fault.
 
-## Decisions for the owner
+## What the owner decided
 
-1. **May a feature depend on an external solver and mesher?** DEC-004 allows external format converters and DEC-002
-   allows GPL code as an offline test check, but neither covers this. We recommend yes, as separate programs that
-   the user installs and that are never linked. Without it, step 1 has to wait for step 3, and a mesher is needed
-   either way.
-2. **Are mechanical parts to be a supported scale?** The `shape` module works on a grid of about 0.12 mm with sides
-   of at least 1 cm, which is too coarse. The kernel itself accepts a finer step. Everything here depends on a yes.
-3. **Who can print and measure the bracket in step 2?** It needs somebody with a printer. We recommend doing it before
-   building anything larger, because it could show cheaply that the idea doesn't work.
+On 26 December 2026 the owner answered the three questions this report raised
+([DEC-030](../../decisions.md)):
+
+1. **A feature may depend on an external solver and mesher,** as separate programs that the user installs and that are
+   never linked. Step 1 can therefore start with Gmsh and CalculiX.
+2. **Mechanical parts are a supported scale.** The `shape` module's grid of about 0.12 mm and shortest side of 1 cm are
+   too coarse for them. The kernel itself accepts a finer step, and the limits for parts still have to be chosen.
+3. **The owner will install a slicer for the printed bracket in step 2.** We recommend doing that test before building
+   anything larger, because it could show cheaply that the idea doesn't work.
 
 ## The files
 

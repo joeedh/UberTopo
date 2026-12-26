@@ -1156,6 +1156,19 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ---
 
+## DEC-030 — Simulation may use external solvers and meshers; mechanical parts are a supported scale
+
+- **Date:** 2026-12-26, by the owner, answering the questions in
+  [research/physical-simulation/README.md](research/physical-simulation/README.md).
+- **External programs:** a feature may depend on an external solver and mesher (CalculiX and Gmsh are the
+  candidates). They run as separate programs that the user installs. UberTopo never links them. This extends
+  DEC-004, which covered format converters only. DEC-002 still holds for everything linked into UberTopo.
+- **Scale:** mechanical parts are a supported scale. `shape/` keeps its 0.12 mm grid and 1 cm shortest side for
+  buildings. How parts get finer limits, and which grid step they use, is not decided yet.
+- **Printed test bracket:** the owner will install a slicer for it. Which slicer, printer and filament is still open.
+
+---
+
 ## Open questions
 
 - ~~Q-A — WASM target~~ → DEC-005 (native N-API in a Chromium shell).
