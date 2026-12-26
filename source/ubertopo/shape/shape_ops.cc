@@ -44,7 +44,7 @@ bool add_shape_ops(OpTable &table, string &why)
   const TypeId shape = add_type(kShapeType, shape_fns());
   const TypeId body = shape < 0 ? kNoType : add_type(kBodyType, body_fns());
   const TypeId occupancy = body < 0 ? kNoType : add_enum(table, "occupancy", {"empty", "solid", "unknown"}, why);
-  const TypeId check = occupancy < 0 ? kNoType : add_enum(table, "body_check", {"quick", "full"}, why);
+  const TypeId check = occupancy < 0 ? kNoType : add_enum(table, kBodyCheckType, {"quick", "full"}, why);
   const TypeId roof = check < 0 ? kNoType : add_enum(table, "roof_kind", {"gable", "hip", "shed"}, why);
   if (roof < 0) {
     return false;

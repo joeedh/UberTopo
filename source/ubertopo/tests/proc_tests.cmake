@@ -107,14 +107,25 @@ target_compile_definitions(test_terrain_ops PRIVATE UT_PROC_DATA_DIR="${CMAKE_CU
 ut_test(test_terrain_follow.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_terrain_follow PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # gen/road: lanes, and roads that are fitted to the ground (the same plan)
-foreach (_ut_road test_road_lanes test_road_corridor test_road_names test_road_random)
+foreach (_ut_road test_road_lanes test_road_corridor test_road_names test_road_random test_road_place
+         test_road_place_random test_road_place_large)
   ut_test(${_ut_road}.cc ubertopo_generators ubertopo_shape ubertopo_proc)
   target_compile_definitions(${_ut_road} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach ()
 # test_road_names 7 s and test_road_random 4 s in RelWithDebInfo, the long run 100 s: 540 roads are fitted and compared
-set_property(TEST test_road_names test_road_random APPEND PROPERTY LABELS san_slow)
+# test_road_place 8 s, test_road_place_random 9 s
+set_property(TEST test_road_names test_road_random test_road_place test_road_place_random
+             APPEND PROPERTY LABELS san_slow)
 add_test(NAME test_road_random_long COMMAND test_road_random --long)
 set_tests_properties(test_road_random_long PROPERTIES LABELS long)
+# Roads in their ground, with 127 full checks: the 540 roads take 17 min in one process, so CI runs parts of them side
+# by side. The changes of 33 roads take 4 min, and the full check of a tile of 2 km 1 min.
+foreach (_ut_part RANGE 7)
+  add_test(NAME test_road_place_random_long_${_ut_part} COMMAND test_road_place_random --part ${_ut_part} 8)
+  set_tests_properties(test_road_place_random_long_${_ut_part} PROPERTIES LABELS long TIMEOUT 3600)
+endforeach ()
+add_test(NAME test_road_place_ids_long COMMAND test_road_place_random --ids 3)
+set_tests_properties(test_road_place_ids_long test_road_place_large PROPERTIES LABELS long TIMEOUT 3600)
 # texts that every later version has to read (PD-017)
 ut_test(test_proc_kept_texts.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_kept_texts PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

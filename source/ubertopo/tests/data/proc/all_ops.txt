@@ -120,3 +120,4 @@ op ground.follow 1 exact in terrain:terrain in curve:curve in spacing:float=200 
 op lane_width.add 1 exact optional before:lane_width in key:string in distance:float in width:float out items:lane_width
 op road.lane 1 exact optional before:lanes in key:string in crossfall:float=-0.02 in class:string="lane" in material:string="asphalt" optional widths_before:lane_width param side:road_side param widths:lane_width out lanes:lanes
 op corridor.fit 1 exact in terrain:terrain in curve:curve in lanes:lanes in cut:float=1.5 in fill:float=2 in verge:float=1 in limit:float=40 in step:float=50 in material:string="grass" out corridor:corridor out deepest_cut:float out highest_fill:float
+op corridor.place 1 exact in ground:body in corridor:corridor param check:body_check out body:body out faces:coll

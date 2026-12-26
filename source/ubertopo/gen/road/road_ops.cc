@@ -1,9 +1,11 @@
-/* corridor.fit, and the table. lanes.cc has road.lane. */
+/* corridor.fit, and the table. lanes.cc has road.lane, and place/place_ops.cc corridor.place. */
 
 #include "ubertopo/gen/road/road_ops.h"
 
 #include "ubertopo/gen/road/fit_corridor.h"
+#include "ubertopo/gen/road/place/place_ops.h"
 #include "ubertopo/proc/nodes/column_call.h"
+#include "ubertopo/shape/body.h"
 #include "ubertopo/shape/shape_ops.h"
 
 namespace ubertopo::road {
@@ -81,8 +83,10 @@ static void corridor_fit(OpCall &call)
 bool add_road_ops(OpTable &table, string &why)
 {
   const TypeId curve = table.find_type(shape::kCurveType), terrain = table.find_type(terrain::kTerrainType);
-  if (curve == kNoType || terrain == kNoType) {
-    why = "the ops on roads need the types curve and terrain in the table first";
+  const TypeId coll = table.find_type(kCollType), body = table.find_type(shape::kBodyType);
+  const TypeId check = table.find_type(shape::kBodyCheckType);
+  if (curve == kNoType || terrain == kNoType || coll == kNoType || body == kNoType || check == kNoType) {
+    why = "the ops on roads need the types coll, curve, body, body_check and terrain in the table first";
     return false;
   }
   const auto add_type = [&](const char *name, TypeFns fns) {
@@ -152,7 +156,13 @@ bool add_road_ops(OpTable &table, string &why)
                 in("material", kString, text("grass"))};
   fit.outputs = {OutputDef{"corridor", corridor}, OutputDef{"deepest_cut", kFloat}, OutputDef{"highest_fill", kFloat}};
   fit.fn = corridor_fit;
-  for (OpDef *op : {&lane, &fit}) {
+  OpDef place;
+  place.name = "corridor.place";
+  place.inputs = {in("ground", body), in("corridor", corridor)};
+  place.params = {ParamDef{"check", check, false, Value()}};
+  place.outputs = {OutputDef{"body", body}, OutputDef{"faces", coll}};
+  place.fn = corridor_place;
+  for (OpDef *op : {&lane, &fit, &place}) {
     op->tier = OpTier::Exact;
     if (table.add_op(std::move(*op), why) < 0) {
       return false;
