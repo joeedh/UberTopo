@@ -39,8 +39,8 @@
 
 #include "road_terrain.h"
 #include "ubertopo/curves/daylight.h"
-#include "ubertopo/curves/daylight_build.h"
 #include "ubertopo/curves/heightfield.h"
+#include "ubertopo/gen/road/daylight_build.h"
 
 namespace ubertopo::test::gen::dr {
 

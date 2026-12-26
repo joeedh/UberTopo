@@ -173,8 +173,8 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `terrain.body` | Op | terrain, block size → Body | The sheet, in blocks | (block i, j) | G3, G5 | Tests only: `tests/gen/daylit_road_place.h` | M |
 | `ground.height` | Op | terrain, points → height, normal | Puts things on the ground | Kept | G2–G5 | Yes as evaluation: `curves/heightfield.h` | S |
 | `curve.alignment` | Op | segments, height profile → curve | Lines, arcs and clothoids with a vertical profile | Segment key | G3, G5 | Yes: `curves/cesaro.h`, `curves/alignment.h` | S |
-| `road.section` | Op | lane widths and crossfalls by station → section | Cross-section; each lane has a key and a material name | Lane key | G3, G5 | Yes: `curves/road_build.h` | S |
-| `corridor.fit` | Op | alignment, section, terrain, slopes → corridor | Finds where cut and fill meet the ground | (side, station) | G3, G5 | Yes: `curves/daylight.h`, `daylight_build.h` | S |
+| `road.section` | Op | lane widths and crossfalls by station → section | Cross-section; each lane has a key and a material name | Lane key | G3, G5 | Yes: `gen/road/road_build.h` | S |
+| `corridor.fit` | Op | alignment, section, terrain, slopes → corridor | Finds where cut and fill meet the ground | (side, station) | G3, G5 | Yes: `curves/daylight.h`, `gen/road/daylight_build.h` | S |
 | `corridor.place` | Op | terrain Body, corridor → Body | Removes the terrain blocks in the way, adds road and slopes, closes the gap | (lane or slope, station interval) | G3, G5 | Tests only, one fixed layout: `daylit_road_place.h` | L |
 
 ### Stage 4. Scatter (completes G4)

@@ -1,6 +1,7 @@
 #pragma once
 
-/* The road builder (plan P4b §3.4): a helper for generators, not a kind.
+/* The road builder (plan P4b §3.4): a helper for generators, not a kind. The names are in the namespace of curves/,
+ * where the kinds of surfaces are.
  *
  * From a reference cesaro2, a centre profile z(s) and a cross-section of
  * links outward from a pivot border at t = 0, it builds:
@@ -16,7 +17,7 @@
  *
  * Every Fn1D shares z's domain. Interning goes through a caller-supplied
  * intern(kind, def) -> PoolRef (kNoRef on failure), so the same builder
- * serves a bare PoolStore (store_interner) and the editor's journaled
+ * serves a bare PoolStore (curves::store_interner) and the editor's journaled
  * intern_curve. */
 
 #include "ubertopo/curves/alignment.h"
@@ -43,15 +44,6 @@ struct RoadBuild {
   util::Vector<Fn1D, 4> heights;    /* Z_0 .. Z_m */
   util::Vector<attr::PoolRef, 4> offsets, carriers, pcurves; /* per border */
 };
-
-/** intern(kind, def) for a bare store set up by register_pools. */
-inline auto store_interner(attr::PoolStore &s)
-{
-  return [&s](const KindOps &kind, const auto &def) -> attr::PoolRef {
-    using T = std::decay_t<decltype(def)>;
-    return s.intern<attr::InternPool<T>>(pool_id(kind), T(def));
-  };
-}
 
 namespace road_detail {
 

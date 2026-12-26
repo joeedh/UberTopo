@@ -20,7 +20,7 @@
 #include "ubertopo/curves/cesaro.h"
 #include "ubertopo/curves/offset.h"
 #include "ubertopo/curves/road.h"
-#include "ubertopo/curves/road_build.h"
+#include "ubertopo/gen/road/road_build.h"
 #include "ut_test.h"
 
 #include "data/road_oracle.inc"

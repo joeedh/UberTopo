@@ -22,6 +22,7 @@
  * next intern, collect, canonicalize or assignment of that store. */
 
 #include <cstdint>
+#include <type_traits>
 
 #include "litestl/attr/pool_store.h"
 #include "litestl/math/vector.h"
@@ -122,6 +123,14 @@ util::span<const KindOps *const> kinds();
 void register_pools(attr::PoolStore &s);
 /** The pool id of a registered kind in a store set up by register_pools. */
 uint32_t pool_id(const KindOps &k);
+/** intern(kind, def) for a bare store set up by register_pools. */
+inline auto store_interner(attr::PoolStore &s)
+{
+  return [&s](const KindOps &kind, const auto &def) -> attr::PoolRef {
+    using T = std::decay_t<decltype(def)>;
+    return s.intern<attr::InternPool<T>>(pool_id(kind), T(def));
+  };
+}
 /** The kind of r in a store set up by register_pools (nullptr for none). */
 const KindOps *kind_of(attr::PoolRef r);
 /** KindOps::entry_bytes of r's kind (0 for none, dead or an unknown pool). */
