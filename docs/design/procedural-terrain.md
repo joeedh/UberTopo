@@ -1,7 +1,12 @@
 # Ground and roads in a procedural graph
 
-Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). Stages 3 to 6 made what is described here ([outcome](../plans/2026-12-25-terrain-and-road-outcome.md)). What is left is the proof with whole graphs. For people who build graphs, and for those who write a host or an op.
+Status: **built** by [plan 7](../plans/2026-12-25-terrain-and-road.md) ([outcome](../plans/2026-12-25-terrain-and-road-outcome.md)). For people who build graphs, and for those who write a host or an op.
 
+A graph makes a square piece of ground from a grid of heights, and puts one road into it, with lanes, shoulders and slopes. The result is one solid body with smooth faces.
+
+- [A complete example](#a-complete-example) is a script that makes such a tile. [All numbers](#all-numbers) lists what can be changed.
+- **What is refused,** with what to do about it, is in a table at the end of each section: [line](#the-line-of-a-road), [lanes and slopes](#lanes-and-slopes), [road in the ground](#the-road-in-the-ground).
+- [Limits](#limits) says what can't be made, and [rough ground](#rough-ground) how uneven the heights can be.
 - [ops.md](../plans/2026-12-25-terrain-and-road/ops.md) has every op of the plan with its inputs, ids and errors.
 - [procedural-generated-block.md](procedural-generated-block.md) says how a host shows what a graph makes.
 
@@ -17,6 +22,112 @@ Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). St
 
 - **For ground of 2 km x 2 km** take 421 x 421 samples that are 5 m apart. With `margin` = 10 and `block` = 10 this gives 40 x 40 blocks of 50 m.
 - **Materials** are names, such as `grass` and `earth`. The host gives each name a material.
+
+## A complete example
+
+A script for forgedcc that makes a tile of 400 m x 400 m with a road and its materials. It was run as it stands here (2026-12-26). The state it returns is `Ready`.
+
+```js
+const run = (id, inputs) => cdcc.run(ctx, id, inputs, {lastUsed: false})
+
+// 1. The heights: 101 x 101 samples, 5 m apart, in metres. The first row is the southernmost.
+const side = 101, z = new Float64Array(side * side)
+for (let row = 0; row < side; row++)
+  for (let column = 0; column < side; column++)
+    z[row * side + column] = 100 + 8 * Math.sin(column / 14) + 6 * Math.cos(row / 17)
+const {block: heights} = run('ubertopo.heights.new',
+  {name: 'Hills', rows: side, columns: side, values: new Uint8Array(z.buffer)})
+
+// 2. An object that shows a new, empty graph, and a function that adds a node to it.
+const {object} = run('ubertopo.generated.new', {name: 'Tile'})
+const graph = 'graphs["Tile"]'
+const add = (op, {params = {}, links = {}, ...values}) => {
+  const node = cdcc.addGraphNode(ctx, graph, 'proc.' + op)
+  for (const [key, v] of Object.entries(params)) cdcc.set(ctx, `${graph}.nodes[#${node}].params.${key}`, v)
+  for (const [key, v] of Object.entries(values)) cdcc.set(ctx, `${graph}.nodes[#${node}].inputs.${key}`, v)
+  for (const [key, [from, output]] of Object.entries(links)) cdcc.addGraphLink(ctx, graph, from, output, node, key)
+  return node
+}
+
+// 3. The ground: 81 samples without the margin, so a tile of 400 m in 8 x 8 blocks of 50 m.
+const terrain = add('terrain.grid', {params: {heights}, spacing: 5, margin: 10})
+const ground = add('terrain.body', {links: {terrain: [terrain, 'terrain']}, block: 10, material: 'grass', depth: 20})
+
+// 4. The road's line. It begins and ends outside the tile, and gets its heights from the ground.
+let last
+for (const [key, x, y, radius, transition] of
+     [['a', -260, -80, 0, 0], ['b', -60, -60, 120, 40], ['c', 70, 90, 100, 30], ['d', 260, 110, 0, 0]])
+  last = add('bend_point.add', {links: last ? {before: [last, 'items']} : {}, key, x, y, radius, transition})
+const line = add('curve.alignment', {links: {before: [last, 'items']}})
+const curve = add('ground.follow',
+  {links: {terrain: [terrain, 'terrain'], curve: [line, 'curve']}, spacing: 100, above: 0.3})
+
+// 5. Lanes and shoulders, on each side from the line outwards.
+let lanes
+for (const [key, side, width, crossfall, name, material] of
+     [['left', 'left', 3.5, -0.02, 'lane', 'asphalt'], ['left shoulder', 'left', 1.5, -0.04, 'shoulder', 'gravel'],
+      ['right', 'right', 3.5, -0.02, 'lane', 'asphalt'], ['right shoulder', 'right', 1.5, -0.04, 'shoulder', 'gravel']])
+  lanes = add('road.lane', {params: {side, widths: [{key: '0', distance: 0, width}]},
+    links: lanes ? {before: [lanes, 'lanes']} : {}, key, crossfall, class: name, material})
+
+// 6. The road is fitted to the ground and put into it.
+const fit = add('corridor.fit', {links: {terrain: [terrain, 'terrain'], curve: [curve, 'curve'], lanes: [lanes, 'lanes']},
+  cut: 1.5, fill: 2, material: 'bank'})
+const place = add('corridor.place', {links: {ground: [ground, 'body'], corridor: [fit, 'corridor']}})
+
+// 7. One placement at the origin, which is the output of the graph.
+const prototype = add('proto.make.body', {links: {content: [place, 'body']}})
+const frame = add('frame.make', {at: [0, 0, 0], x: [1, 0, 0], z: [0, 0, 1]})
+const placed = add('place.set', {links: {prototype: [prototype, 'prototype'], frame: [frame, 'frame']}})
+const output = cdcc.addGraphNode(ctx, graph, 'graph.output')
+const id = cdcc.addGraphInterface(ctx, graph, 'output', 'tile', 'proc.coll')
+cdcc.addGraphLink(ctx, graph, placed, 'items', output, `#${id}`)
+
+// 8. A material for each name.
+for (const [name, baseColor] of Object.entries({grass: [0.13, 0.19, 0.07], earth: [0.23, 0.14, 0.08],
+     asphalt: [0.05, 0.05, 0.055], gravel: [0.32, 0.29, 0.25], bank: [0.24, 0.2, 0.1]}))
+  run('render.material.new', {name, baseColor, roughness: 1})
+
+// The state is Ready, or Failed with an error.
+return forgedcc.updateGenerated(ctx).map((block) => [block.name, block.state, block.error])
+```
+
+- **To change something,** set a value of a node, such as `cdcc.set(ctx, 'graphs["Tile"].nodes[#ID].inputs.cut', 2)`. The number of a node is what `cdcc.addGraphNode` returned. The graph runs again before the next picture.
+- **A click on the road** gives the key of a face: `forgedcc.pickKey(ctx, view, x, y)` returns it with a path. At this path are `class`, `material` and `area`. The key stays when a slope or a height changes.
+- **A cut view** shows earth under the road, because the body is solid.
+- **Two examples as texts** are in `source/ubertopo/tests/data/proc/`:
+  - `terrain_road.graph.txt` has the same steps. Its `switch.curve` chooses between `ground.follow` and heights from a table. `terrain_road.values.txt` makes a tile of 200 m, and `terrain_road.large.values.txt` one of 2 km.
+  - `road_side.graph.txt` adds a power line, posts and a building ([below](#things-beside-the-road)).
+- **Without a document:** [procedural-ir-text.md](procedural-ir-text.md) says how to run such a text.
+
+## All numbers
+
+All lengths are in metres. A value without a default has to be given.
+
+| Node | Input | Default | What it does |
+|---|---|---|---|
+| `terrain.grid` | `spacing` | – | Distance between two samples |
+| | `margin` | 10 | Samples on each side that aren't part of the tile |
+| `terrain.body` | `block` | 10 | Size of a block of ground, in gaps between samples. It changes the ids of all blocks |
+| | `material`, `earth` | –, "earth" | Materials of the top, and of the sides and the bottom |
+| | `depth` | 20 | How far the bottom is below the lowest sample |
+| `bend_point.add`, or a row of `points` | `x`, `y` | – | Where two straight parts would meet |
+| | `radius` | – | Radius of the bend, at least 10. The first and the last point have no bend, so theirs isn't used |
+| | `transition` | – | Length over which the road goes from straight to the full bend |
+| `ground.follow` | `spacing` | 200 | Distance between the heights taken from the ground. Larger: a smoother road with higher slopes |
+| | `above` | 0.3 | How far the road lies above the ground at these places |
+| `curve.profile` | `distance`, `height` | – | Heights that you give yourself |
+| `road.lane` | `side` | `left` | On which side of the line the lane is |
+| | `widths` | – | Width of the lane, at one or more distances |
+| | `crossfall` | -0.02 | How far it rises for each metre outwards |
+| | `class`, `material` | "lane", "asphalt" | Names for simulations and for materials |
+| `corridor.fit` | `cut` | 1.5 | Metres outwards for each metre of height, where the road is below the ground. Larger: a flatter slope |
+| | `fill` | 2 | The same where the road is above the ground |
+| | `verge` | 1 | Least width of a slope |
+| | `limit` | 40 | Greatest width of a slope |
+| | `step` | 50 | Greatest length of one piece of road. It changes the ids of the pieces |
+| | `material` | "grass" | Material of the slopes |
+| `corridor.place` | `check` | `quick` | `full` looks for all faults of the body, and takes minutes for a large tile |
 
 ## The grid and the tile
 
@@ -63,14 +174,14 @@ Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). St
 - **Things beside the road:** use `place.turn` with a frame that has the shift to the side. `place.offset` shifts all rows in the same direction.
 - **A shape along the line** isn't possible yet. `sweep` refuses a path with bends or a profile.
 
-| Mistake | Message |
-|---|---|
-| A small radius | `curve.alignment: the radius at the point "b" is 9.5 m, but has to be at least 10 m` |
-| A sharp turn | `the line turns by 168.69 degrees at the point "b", and can't turn by more than 150` |
-| Points that are too close for their bends | `the bends at the points "b" and "c" need 149.52 m and 115.32 m of the line from "b" to "c", which is 250.6 m long` |
-| A long transition | `the transition at the point "b" is 120 m long, and a turn of 56.54 degrees with the radius 120 m allows at most 118.42 m` |
-| Steep ground, or heights that differ too much | `ground.follow: the ground is too steep to follow: the grade is 27.6% at the distance 485.72 m, and can't be more than 25%` |
-| A line that comes back | `ground.follow: the curve enters the tile more than once, at the distances … and …` |
+| Mistake | Message | What to do |
+|---|---|---|
+| A small radius | `curve.alignment: the radius at the point "b" is 9.5 m, but has to be at least 10 m` | Take a larger radius |
+| A sharp turn | `the line turns by 168.69 degrees at the point "b", and can't turn by more than 150` | Use two points for the turn |
+| Points that are too close for their bends | `the bends at the points "b" and "c" need 149.52 m and 115.32 m of the line from "b" to "c", which is 250.6 m long` | Make the radius or the transition of one of them smaller, or move them apart |
+| A long transition | `the transition at the point "b" is 120 m long, and a turn of 56.54 degrees with the radius 120 m allows at most 118.42 m` | Take a shorter transition or a larger radius |
+| Steep ground, or heights that differ too much | `ground.follow: the ground is too steep to follow: the grade is 27.6% at the distance 485.72 m, and can't be more than 25%` | Take a larger `spacing`, or lead the line across the hill at a flatter angle |
+| A line that comes back | `ground.follow: the curve enters the tile more than once, at the distances … and …` | Move the points so that the line crosses the tile once |
 
 ## Lanes and slopes
 
@@ -91,15 +202,15 @@ Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). St
 - **`step`** is the greatest length of one piece of road. Pieces are counted from the middles of the bends, so a change at one bend leaves the names of nearly all others.
 - **To check the heights,** look at `deepest_cut` and `highest_fill`. Large numbers mean that the line should follow the ground more closely.
 
-| Mistake | Message of `corridor.fit` |
-|---|---|
-| The line ends in the tile | `the curve ends inside the tile, 30 m from its edge, but has to do that on the edge or beyond it` |
-| The road is too far below or above the ground | `the right slope doesn't meet the ground within 40 m at the distance 50.25 m; 9.86 m of height are left there` |
-| The road runs close to the edge | `the foot of the left slope runs along the edge of the tile at the distance …, less than 1 m from it` |
-| The road only touches a corner | `the foot of the left slope never enters the tile; the road has to be further inside` |
-| A slope reaches beyond the samples | `… is beyond the samples of the terrain …; the terrain needs a larger margin, or the road has to be further inside` |
-| A bend is too tight for the width of the road or of a slope | `the left slope folds over itself at the distance …`, with the radius there |
-| The road crosses itself or passes close to itself | `the road comes back to itself: at the distances … and … its slopes are less than 1 m apart, or lie on each other` |
+| Mistake | Message of `corridor.fit` | What to do |
+|---|---|---|
+| The line ends in the tile | `the curve ends inside the tile, 30 m from its edge, but has to do that on the edge or beyond it` | Move the first or the last point beyond the edge. For a tile of 400 m that is more than 200 m from the middle |
+| The road is too far below or above the ground | `the right slope doesn't meet the ground within 40 m at the distance 50.25 m; 9.86 m of height are left there` | Give the road other heights, take a smaller `cut` or `fill`, or a larger `limit` |
+| The road runs close to the edge | `the foot of the left slope runs along the edge of the tile at the distance …, less than 1 m from it` | Let it cross the edge at a larger angle, or move it further inside. Less than about 6° is refused |
+| The road only touches a corner | `the foot of the left slope never enters the tile; the road has to be further inside` | Move the line towards the middle of the tile |
+| A slope reaches beyond the samples | `… is beyond the samples of the terrain …; the terrain needs a larger margin, or the road has to be further inside` | Take more samples and a larger `margin`, so that the tile stays the same |
+| A bend is too tight for the width of the road or of a slope | `the left slope folds over itself at the distance …`, with the radius there | Take a larger radius, or make the slope lower there |
+| The road crosses itself or passes close to itself | `the road comes back to itself: at the distances … and … its slopes are less than 1 m apart, or lie on each other` | Move the parts of the line apart |
 
 All distances are along the curve, from its first point.
 
@@ -120,12 +231,59 @@ All distances are along the curve, from its first point.
 - **`check` = `full`** also looks for faces that touch or cross. It takes about 1 minute for 2 km over smooth hills, and 4 minutes over rough ground. It found no fault in any road that was tried, so `quick` is enough for normal work.
 - **One road for each tile.** A ground that has a road already is refused.
 
-| Mistake | Message of `corridor.place` |
-|---|---|
-| The ground has a road | `` `ground` has a road already `` |
-| The ground isn't from `terrain.body` | A message that begins with `` `ground` isn't a body that terrain.body makes `` |
-| Two different terrains | `` `ground` belongs to another terrain than `corridor` `` |
-| The ground isn't deep enough | ``the road goes down to … m, … m along its curve, and the bottom of the ground is at … m. There has to be at least 1 m between them, so terrain.body needs a larger `depth` `` |
+| Mistake | Message of `corridor.place` | What to do |
+|---|---|---|
+| The ground has a road | `` `ground` has a road already `` | Link `ground` to `terrain.body`. A second road needs a second tile |
+| The ground isn't from `terrain.body` | A message that begins with `` `ground` isn't a body that terrain.body makes `` | The same |
+| Two different terrains | `` `ground` belongs to another terrain than `corridor` `` | Link `terrain.body` and `corridor.fit` to the same `terrain.grid` |
+| The ground isn't deep enough | ``the road goes down to … m, … m along its curve, and the bottom of the ground is at … m. There has to be at least 1 m between them, so terrain.body needs a larger `depth` `` | Take a larger `depth` |
+
+## Things beside the road
+
+`road_side.graph.txt` shows all of these. They are placed parts in tables of their own, with an output for each table.
+
+- **Posts along the shoulder:**
+  1. `curve.stations` on the road's own curve, the one that `corridor.fit` gets, with `exact` and a `spacing`. Its rows lie on the line of the road, at the height of the road.
+  2. `filter` on the column `distance`, to keep only the posts inside the tile. The line begins outside it, and no op says where the road enters. Read the distances from the picture, or calculate them from the points.
+  3. `place.turn` with a `frame.make` whose `at` is (0, distance to the left, height). To the right is negative. The height is that of the lane and the shoulder there: with a lane of 3.5 m at -0.02, and 1 m of shoulder at -0.04, it is -0.11 m.
+  4. `place.at` with the post.
+- **Poles of a power line on the ground:** `curve.stations` on a line of their own at z = 0, `ground.height` for these stations, and the heights into the group of the power line ([procedural-barriers.md](procedural-barriers.md)).
+- **A building:** `place.turn` moves its frame to its middle, `ground.height` gives the ground there, and `place.offset` lifts the building by this height. Its floor stays level, so one side stands in the ground and the other above it. In the example the corners are between 0.85 m below and 0.76 m above the ground. Give the building a base that goes down far enough.
+- **`ground.height` doesn't know the road.** It gives the ground as it was before. Things on a lane, a shoulder or a slope get their height from the road's curve.
+- **Nothing keeps things away from the road.** Choose their places so that they are outside the slopes. Queries for that come with a later plan.
+
+## Rough ground
+
+Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means here that neighbouring samples, 5 m apart, differ by up to 0.6 m more than on the smooth hills.
+
+- **It isn't refused.** The tile of 2 km with a road was built with bumps of up to 5 m. What is refused is ground that a slope can't meet within `limit`, and a road above 25% of grade.
+- **It is slower and larger,** because the surface needs more triangles:
+
+  | Bumps | First run | A number of the road changed | Triangles in memory |
+  |---|---|---|---|
+  | None | 1.3 s | 1.0 s | 8.7 MB |
+  | 0.2 m | 2.6 s | 1.8 s | 15.6 MB |
+  | 0.6 m | 3.9 s | 3.2 s | 24.9 MB |
+  | 1 m | 4.3 s | 3.3 s | 25.0 MB |
+  | 1.5 m | 4.1 s | 3.5 s | 30.3 MB |
+  | 2 m | 7.6 s | 6.1 s | 43.4 MB |
+
+  These are medians of 5 runs on a machine that was also building other programs, so they can be off by a third. At 0.6 m the first run was measured six times, with 3.6 to 5.2 s.
+- **As a rule:** up to about 0.6 m the tile takes about 4 s. Up to 1.1 m its triangles stay below 25 MB. From about 1.7 m on, time and memory nearly double.
+- **What helps:** smooth the heights before they go into the block, use fewer samples with a larger `spacing`, or make the tile smaller.
+- **Single wrong samples** make a peak or a hole. Clean them first, since the surface goes through every sample.
+- **Beside a step in the ground,** such as a terrace, slopes are flatter than asked for ([lanes and slopes](#lanes-and-slopes)).
+- **Only heights from formulas were tried,** no real elevation data.
+
+## Limits
+
+- **One road for each tile,** and it goes from edge to edge. No junctions, and no road that ends inside.
+- **No bridges, tunnels or retaining walls.** Where a slope doesn't meet the ground within `limit`, the road is refused.
+- **The ground can't be cut or joined** with other solids, so there is no cellar and no level place for a building.
+- **Tiles that lie side by side** weren't tried. No op makes sure that the ground or a road goes on in the next tile.
+- **The crossfall is the same along a whole lane,** also in bends.
+- **No crash barrier can follow a bend,** because `sweep` refuses it. Posts can.
+- **Each change builds the whole tile again.** For ground much larger than 2 km use several tiles.
 
 ## Heights in a document
 
@@ -152,17 +310,22 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 | Triangles and normals | 0.31 s | |
 | Save the document, load it | 77 ms, 8 ms | 1.4 MB |
 
-- **With a road of 2.2 km:**
+- **With a road of 2.2 km,** from the start or from a change to the finished triangles, on a machine that was also building other programs:
 
-  | | Smooth hills | Bumps of up to 0.6 m between neighbouring samples |
+  | | Smooth hills | Bumps of 0.6 m |
   |---|---|---|
-  | `terrain.body` | 0.17 s | 0.51 s |
-  | `corridor.fit` | 0.47 s | 0.90 s |
-  | `corridor.place` | 0.38 s | 0.94 s |
-  | Triangles and normals | 0.29 s | 1.0 s |
-  | Load a saved body | 0.28 s | 0.70 s |
-  | Size of the saved body | 2.6 MB | 3.0 MB |
-  | Triangles in memory | 8.7 MB | 24.6 MB |
+  | `terrain.body` | 0.19 s | 0.7 s |
+  | `corridor.fit` | 0.36 s | 0.8 s |
+  | `corridor.place` | 0.37 s | 1.1 s |
+  | Triangles and normals | 0.29 s | 1.2 s |
+  | All of these, the first run | 1.3 s | 3.9 s |
+  | A number of the road changed | 1.0 s | 3.2 s |
+  | The heights changed | 1.2 s | 4.0 s |
+  | Load a saved body | 0.3 s | 1.0 s |
+  | Size of the saved body | 2.6 MB | 2.8 MB |
+  | Triangles in memory | 8.7 MB | 24.9 MB |
+
+- **In a document,** from a change to the finished mesh, the times are nearly the same: 1.2 s, 1.1 s and 1.5 s on smooth hills, and 3.9 s, 3.4 s and 4.4 s with bumps of 0.6 m.
 
 - **A change of the road** runs the fit, the placement and the triangles again, but not `terrain.body`.
 - **Each change of a sample builds the whole tile again.** For larger ground, use several tiles.

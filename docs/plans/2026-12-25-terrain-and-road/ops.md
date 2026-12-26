@@ -1,6 +1,6 @@
 # Plan 7: the ops
 
-Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressure test, approved on 2026-12-26.** Nothing here is built.
+Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressure test, approved on 2026-12-26.** All of it is built. Where a stage did it differently, [its outcome](../2026-12-25-terrain-and-road-outcome.md) says so.
 
 - **All ops are meant to be `Exact`:** equal bits on every machine. `curves/` takes its sines and cosines only from `detmath` [read]. The fit of draft 1 gave equal bits with clang-cl and MSVC on 60 roads [run]. The new foot, Linux, ARM and the triangles with MSVC are **not checked**.
 - **Lengths** are in metres. "Step" is the grid's step of 2⁻¹³ m.

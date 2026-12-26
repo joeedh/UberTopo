@@ -264,9 +264,9 @@ int main(int argc, char **argv)
   if (argc == 3 && !strcmp(argv[1], "--documents")) {
     const std::string dir = argv[2];
     write_document(dir + "/tile_2km.document", tile_recipe(large_tile()), test::large_heights(), {"tile"});
-    write_document(dir + "/road_side.document", road_side_recipe(), test::small_heights(),
-                   {"tile", "poles", "arms", "insulators", "conductors", "earth_wires", "posts_left", "posts_right",
-                    "building"});
+    write_document(
+        dir + "/road_side.document", road_side_recipe(), test::small_heights(),
+        {"tile", "poles", "arms", "insulators", "conductors", "earth_wires", "posts_left", "posts_right", "building"});
     return ut_test_end();
   }
   if (argc == 2 && !strcmp(argv[1], "--large")) {

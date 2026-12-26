@@ -163,19 +163,23 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
   for building one symmetric part, such as a tower's cross-arm.
 - **Arrays make frames, not geometry.** `place.at` then decides what stands on them.
 - **A fence is a swept line,** so an `extrude` for open outlines isn't needed.
-- **The guesses in the tests** (`tests/support/proc/generator_table.h`) are now only those for G3.
+- **No guessed ops are left in the tests.** The last ones, for G3, went with plan 7.
 
 ### Stage 3. Terrain and roads (completes G3)
 
+All of these are built, by [plan 7](../../plans/2026-12-25-terrain-and-road.md). [procedural-terrain.md](../procedural-terrain.md) says how to use them.
+
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
-| `terrain.grid` | Op | height samples, frame → terrain | Wraps a height grid as a smooth surface | – | G3–G5 | Yes: `curves/heightfield.h` | S |
-| `terrain.body` | Op | terrain, block size → Body | The sheet, in blocks | (block i, j) | G3, G5 | Tests only: `tests/gen/daylit_road_place.h` | M |
-| `ground.height` | Op | terrain, points → height, normal | Puts things on the ground | Kept | G2–G5 | Yes as evaluation: `curves/heightfield.h` | S |
-| `curve.alignment` | Op | segments, height profile → curve | Lines, arcs and clothoids with a vertical profile | Segment key | G3, G5 | Yes: `curves/cesaro.h`, `curves/alignment.h` | S |
-| `road.section` | Op | lane widths and crossfalls by station → section | Cross-section; each lane has a key and a material name | Lane key | G3, G5 | Yes: `gen/road/road_build.h` | S |
-| `corridor.fit` | Op | alignment, section, terrain, slopes → corridor | Finds where cut and fill meet the ground | (side, station) | G3, G5 | Yes: `curves/daylight.h`, `gen/road/daylight_build.h` | S |
-| `corridor.place` | Op | terrain Body, corridor → Body | Removes the terrain blocks in the way, adds road and slopes, closes the gap | (lane or slope, station interval) | G3, G5 | Tests only, one fixed layout: `daylit_road_place.h` | L |
+| `terrain.grid` | Op | height samples, spacing, margin → terrain | Wraps a height grid as a smooth surface | – | G3–G5 | Yes, in stage 3 of plan 7 | S |
+| `terrain.body` | Op | terrain, block size, depth, materials → body | A solid piece of ground, with a face for each block on top | (block row, column) | G3, G5 | Yes, in stage 3 of plan 7 | M |
+| `ground.height` | Op | terrain, Coll with frames → height, normal | Puts things on the ground | Kept | G2–G5 | Yes, in stage 3 of plan 7 | S |
+| `ground.follow` | Op | terrain, curve, spacing, above → curve | Gives a road's line the heights of the ground | – | G3, G5 | Yes, in stage 4 of plan 7 | S |
+| `curve.alignment` | Op | list of corner points with radius and transition → curve | Straight parts, arcs and clothoids. `bend_point.add` makes the points inside a group | Point key | G3, G5 | Yes, in stage 4 of plan 7 | S |
+| `curve.profile` | Op | curve, Coll with distances and heights → curve | Gives a line heights from a table | – | G3, G5 | Yes, in stage 4 of plan 7 | S |
+| `road.lane` | Op | lanes before, key, side, widths, crossfall, class, material → lanes | Adds a lane or a shoulder on one side. `lane_width.add` makes widths inside a group. It was planned as `road.section` | Lane key | G3, G5 | Yes, in stage 5 of plan 7 | S |
+| `corridor.fit` | Op | terrain, curve, lanes, slopes → corridor, deepest cut, highest fill | Finds where cut and fill meet the ground | (last bend, number) for each station | G3, G5 | Yes, in stage 5 of plan 7 | S |
+| `corridor.place` | Op | ground body, corridor → body, Coll of faces | Removes the terrain blocks in the way, adds road and slopes, closes the gap | (station, lane or side) | G3, G5 | Yes, in stage 6 of plan 7 | L |
 
 ### Stage 4. Scatter (completes G4)
 
@@ -217,6 +221,9 @@ Each generator was walked through its nodes.
 
 **G2's whole path is proven:** plan 6 ran it from texts without coredcc, as a line of placed parts, as a line of joined poles, and as a fence with a noise wall
 ([stage 5](../../plans/2026-12-24-barriers-and-power-lines-outcome/stage-5-proof.md)). The insulators sit on connectors of the cross-arm, so no array is needed.
+
+**G3's whole path is proven:** plan 7 ran it from texts without coredcc, as a tile with a road, and with G2's power line and G1's building beside the road
+([stage 7](../../plans/2026-12-25-terrain-and-road-outcome/stage-7-proof.md)).
 
 **G1's whole path is proven:** plan 5 ran it from a text without coredcc, once with a flat roof and once with `roof.pitched`, with a `switch` for the level of
 detail before the materials ([stage 5](../../plans/2026-12-24-simple-building-outcome/stage-5-proof.md)).

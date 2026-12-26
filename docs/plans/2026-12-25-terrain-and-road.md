@@ -1,6 +1,6 @@
 # Procedural plan 7: a terrain tile with a road (G3)
 
-- **Status:** **approved** by the owner on 2026-12-26 with both recommendations ([PD-035 to PD-037](../procedural-decisions.md#pd-035-to-pd-037-plan-7-a-terrain-tile-with-a-road-2026-12-26)), being built. Stages 1 to 6 of 7 are built ([outcome](2026-12-25-terrain-and-road-outcome.md)). This is draft 2, after a [pressure test](2026-12-25-terrain-and-road/pressure-test.md) of draft 1. No fresh agent has checked the changes of draft 2. Those that decide the design were tried by its author ([section 3](#3-what-was-tried-for-this-plan)).
+- **Status:** **approved** by the owner on 2026-12-26 with both recommendations ([PD-035 to PD-037](../procedural-decisions.md#pd-035-to-pd-037-plan-7-a-terrain-tile-with-a-road-2026-12-26)), and **built**, all seven stages ([outcome](2026-12-25-terrain-and-road-outcome.md)). It isn't merged. This is draft 2, after a [pressure test](2026-12-25-terrain-and-road/pressure-test.md) of draft 1. No fresh agent has checked the changes of draft 2. Those that decide the design were tried by its author ([section 3](#3-what-was-tried-for-this-plan)).
 - **Covers** rows 7 and 1 of the [tasklist](procedural-tasklist.md): stage 3 in [nodes.md](../design/procedural-generators/nodes.md#stage-3-terrain-and-roads-completes-g3), the generator G3 in
   [procedural-generators.md](../design/procedural-generators.md#g3-terrain-tile-with-a-road), and the road builder extraction, which gets no plan of its own.
 - **Details:** [the ops](2026-12-25-terrain-and-road/ops.md), [the proof and the tests](2026-12-25-terrain-and-road/proof.md), [the pressure test](2026-12-25-terrain-and-road/pressure-test.md) with [what draft 2 did with it](2026-12-25-terrain-and-road/pressure-test.md#7-what-draft-2-did-with-it).
@@ -175,7 +175,7 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 
 ## 7. Times, memory, and the stop rule
 
-For the 2 km tile. "Prototype" is added up from the steps that were measured, on a busy machine.
+For the 2 km tile. "Prototype" is added up from the steps that were measured, on a busy machine. **As built,** smooth ground meets all goals, and ground with bumps of 0.6 m is at the limits of the last column ([table](2026-12-25-terrain-and-road-outcome.md#times-and-sizes)).
 
 | | Prototype | Goal | Stop above |
 |---|---|---|---|
@@ -200,13 +200,13 @@ For the 2 km tile. "Prototype" is added up from the steps that were measured, on
 
 | # | Claim | State |
 |---|---|---|
-| 1 | A body with `road3` and `heightfield` faces can be built directly, renamed, saved, loaded and checked | Survived for a complex (PT, D2), and for the type `body` (stage 2, tests) |
+| 1 | A body with `road3` and `heightfield` faces can be built directly, renamed, saved, loaded and checked | Survived for a complex (PT, D2), and for the type `body` (stage 2, tests). In stage 7 also from a graph, with the full check of the 2 km tile |
 | 2 | A slope can be a `road3` with two borders | Survived (PT, D2): about 1,380 full checks without an issue |
 | 3 | A least width is enough, no special places are needed | **Broke** on ground with steps (PT). Holds with the limited foot (D2, and stage 5 as built: 540 random roads), on ground from formulas |
 | 4 | Finding the spaces gets much faster if curves and surfaces are prepared once | Survived: 19 times (PT), if each surface is also checked once |
 | 5 | That keeps every bit | Survived (PT), and as built in stage 1 (test) |
 | 6 | Renaming `road3` changes all hashes | Survived [read] |
-| 7 | The fit gives equal bits with every compiler | Survived for clang-cl and MSVC (PT), with draft 1's fit. The fit as built (stage 5) uses only sums, products, square roots, minima and maxima, and its tests have hashes that CI compares on other compilers. Triangles with MSVC **not checked** |
+| 7 | The fit gives equal bits with every compiler | Survived for clang-cl and MSVC (PT), with draft 1's fit. The fit as built (stage 5) uses only sums, products, square roots, minima and maxima, and its tests have hashes that CI compares on other compilers. The proof's graphs have hashes too (stage 7). Triangles with MSVC **not checked** |
 | 8 | Paths without bends keep their saved form and hash | Survived (stage 4, tests): hashes from before the change, of paths from every way of making them |
 | 9 | Only `sweep` and `curve.stations` read the runs of a path | Survived (stage 4): all ops were read. `curve.stations` follows bends, and `sweep` refuses them |
 | 10 | Corner points with radii give a line that ends where it should | Survived (stage 4, tests): random lines agree with a numerical integration to 0.1 µm, and to 0.5 mm where bends touch |
@@ -214,8 +214,8 @@ For the 2 km tile. "Prototype" is added up from the steps that were measured, on
 | 12 | Two closing faces are enough | **Broke** near corners (PT). Holds if they follow the tile's edge (D2, and stage 6 as built: 512 random roads) |
 | 13 | `PlacedMesh` can get normals for corners without a change in forgedcc | Survived (stage 3, pictures). The normals had to come from the surface, or lines show between blocks |
 | 14 | Curved bodies pass `body`'s own check that every space has one name | Survived (stage 2, tests): a solid tile of 2 km and smaller ones pass it, with one space stated as solid |
-| 15 | A document can hold 177,000 samples in a block and pass them as a grid | Survived (stage 3, tests): the block `ubertopo.Heights` and `terrain.grid`. A changed sample takes 2 ms and 368 bytes of undo |
-| 16 | New: road and slopes can be cut along the tile's edge at any angle above 6°, also through a corner | Survived (D2), with the change in `deviation.cc`. As built too (stage 6): 512 random roads have exactly the area of their tile, and 127 full checks found no fault |
+| 15 | A document can hold 177,000 samples in a block and pass them as a grid | Survived (stage 3, tests): the block `ubertopo.Heights` and `terrain.grid`. A changed sample takes 2 ms and 368 bytes of undo. The large tile of the proof does this too, and its text names the samples by hash (stage 7) |
+| 16 | New: road and slopes can be cut along the tile's edge at any angle above 6°, also through a corner | Survived (D2), with the change in `deviation.cc`. As built too (stage 6): 512 random roads have exactly the area of their tile, and 127 full checks found no fault. Changes of a road along an edge keep all other ids (stage 7) |
 | 17 | New: that change of the proof is right | Survived (stage 2): `test_curves_deviation` has edges that must be refused, also some that the old proof accepted |
 | 18 | New: the names of stations stay unless a section's number of pieces changes | Survived (stage 5, tests): 300 random lines, each change once. Small moves of a point change stations on more roads than simulated (3.7% instead of 1.2% for 1 m), but at most as many at once. [Table](2026-12-25-terrain-and-road-outcome/stage-5-fit.md#names-of-stations-claim-18) |
 | 19 | New: the ground can be a solid | Survived (stage 3): `terrain.body` states one solid space, and the cut view shows earth |

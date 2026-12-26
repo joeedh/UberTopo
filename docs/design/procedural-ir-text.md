@@ -180,8 +180,8 @@ size 1000 1000
 - After the newline of the second line come the samples, row by row, each as a double of 8 bytes, little-endian. Nothing follows them.
 - So the file has the same bytes on every platform. It has to be copied as a binary file, without converting line endings.
 - The file doesn't have the type's name, so one file can serve two types.
-- A saved run is a graph text, a values text and a folder with these files. An example of the two texts is `g3.graph.txt` with
-  `g3.large.values.txt` in `source/ubertopo/tests/data/proc/`; `test_proc_run` makes the folder.
+- A saved run is a graph text, a values text and a folder with these files. An example of the two texts is `terrain_road.graph.txt` with
+  `terrain_road.large.values.txt` in `source/ubertopo/tests/data/proc/`; `test_proc_terrain_proof` makes the folder.
 
 **When a run asks for the samples** (`RunOptions::data`):
 
@@ -335,7 +335,7 @@ def d1 script
 **The promise** (PD-017, since 2026-12-24): every later version of UberTopo reads a graph text and a values text of version 1 that use only ops of the product, and gives the same result.
 
 - **The same result** means the same faces with their ids, draw keys, rooms, positions, classes, materials, thickness and extra columns, the same wires, and the same placements. For tables it also means the same rows, with their ids, draw keys and columns. The hash of a whole value isn't promised, since it depends on how the value is stored.
-- **Not part of the promise,** because no kept text has them yet: grids, snapshots, feedback and refs from a document. Neither are scripts, whose language will be replaced.
+- **Not part of the promise,** because no kept text has them yet: grids in files, snapshots, feedback and refs from a document. Neither are scripts, whose language will be replaced.
 - **Texts made before 2026-12-24** aren't covered. They are made again from their documents.
 
 **What this means for changes in the code:**
@@ -343,7 +343,7 @@ def d1 script
 - **To change such an op,** add one with another name, or teach the reader to read the old form. It can't do that yet.
 
 **The test:**
-- `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`, and since plan 6 also `power-line-1`, `barriers-1` and `joined-pole-1`. They are copies of the texts in the folder above, which may still change with their documents.
+- `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`, since plan 6 also `power-line-1`, `barriers-1` and `joined-pole-1`, and since plan 7 `terrain-road-1`. They are copies of the texts in the folder above, which may still change with their documents.
 - `test_proc_kept_texts` reads them, runs them, and compares the results with hashes in the test. It also has the hash of each file.
 - `kept/documents/` has saved documents, which `test_dcc_proc_generated_kept` loads ([procedural-generated-block.md](procedural-generated-block.md#old-documents)).
 - `test_shape_all_ops` compares every op's version, inputs, outputs and parameters with `all_ops.txt` in the folder above.
