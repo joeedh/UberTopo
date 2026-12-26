@@ -35,11 +35,11 @@ struct GeneratedRun {
   ProcError error;
   /** It shows something else now, and has a new version. */
   bool changed = false;
-  /** Wires in what it shows. They aren't drawn. */
+  /** Wires in what it shows. */
   uint64_t wires = 0;
   /** Calls of an op, and results that the cache had instead. Both 0 if the graph couldn't be run. */
   int64_t op_runs = 0, cache_hits = 0;
-  /** In milliseconds. */
+  /** In milliseconds. The mesh, with the list of the wires. */
   double translate_ms = 0, run_ms = 0, mesh_ms = 0;
 };
 

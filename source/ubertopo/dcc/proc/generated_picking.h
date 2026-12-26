@@ -4,14 +4,10 @@
  * Picking of faces on the block `ubertopo.Generated` (docs/plans/2026-12-24-generated-output.md, section 5;
  * docs/design/procedural-generated-block.md, "Picking").
  *
- * A face has two names, and this file turns one into the other:
- *
- * - **Its number in the picture** (coredcc's vertex attribute Face, PlacedMesh::Part::face, and what a region gives):
- *   one number for each face of the block.
- * - **A hit** (PickHit): `instance` is the body's place in PlacedMesh::placements, and `element` the row of the face in
- *   that body. Two hits on two poles can have the same `element`.
- *
- * Both are only right for the mesh that they came from. After another run the same number can be another face.
+ * - A face has one number everywhere: in the picture (coredcc's vertex attribute Face, PlacedMesh::Part::face), in a
+ *   hit (PickHit::element, with the instance -1), and in what a region gives.
+ * - A hit with an instance is a wire (generated_wires.h).
+ * - A number is only right for the mesh that it came from. After another run it can be another face.
  */
 
 #include "ubertopo/shape/body_search.h"
@@ -45,7 +41,8 @@ public:
   {
     return *mesh_;
   }
-  /** For Spatial::pick. Faces are hit from both sides, as those of a complex are. */
+  /** For Spatial::pick. Faces are hit from both sides, as those of a complex are. The element of a hit is the face's
+   * number, and it has no instance. */
   void pick(const coredcc::PickQuery &query, coredcc::PickSink &sink) const;
   /** For Spatial::elementsInRegion: the numbers in the picture of the faces with a point in the region, ascending. It
    * tests the triangles themselves. */
@@ -67,22 +64,25 @@ private:
 
   std::unique_ptr<const shape::PlacedMesh> mesh_;
   mutable bool built_ = false;
-  /** The places are those in PlacedMesh::placements, and the prototypes those in searches_. */
+  /** The places are those in PlacedMesh::placements. Each has a prototype of its own with the same number, because
+   * InstanceIndex::pick tells only the prototype. */
   mutable coredcc::InstanceIndex index_;
+  /** By different body, and by placement: which of them. */
   mutable proc::Vector<shape::BodySearch, 1> searches_;
+  mutable proc::Vector<uint32_t> search_of_;
   mutable std::unique_ptr<const shape::PlacedFaces> faces_;
 };
 
 /** How a hit names a face. */
 struct PickedFace {
-  /** PickHit::instance and PickHit::element. Both -1 if there is no such face. */
+  /** PickHit::instance, which is always -1, and PickHit::element, which is -1 if there is no such face. */
   int32_t instance = -1, element = -1;
 
   bool operator==(const PickedFace &) const = default;
 };
 
 /** The number in the picture of the face that @p hit names. PlacedMesh::kNoFace if it isn't a hit on a face of
- * @p mesh, such as one on the bounds of an object. */
+ * @p mesh, such as one on a wire, or on the bounds of an object. */
 uint32_t picture_face(const shape::PlacedMesh &mesh, const coredcc::PickHit &hit);
 /** The way back. PlacedMesh::face() gives the ids too. */
 PickedFace picked_face(const shape::PlacedMesh &mesh, uint32_t number);

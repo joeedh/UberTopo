@@ -75,6 +75,12 @@ bool same_error(const ProcError &a, const ProcError &b)
   return a.code == b.code && a.ir == b.ir && a.block == b.block && a.node == b.node && a.message == b.message;
 }
 
+/* Null if there are no wires. */
+ident::PersistentId wires_content(const GeneratedOutput *shown)
+{
+  return shown && shown->wires ? shown->wires->list().content : ident::PersistentId();
+}
+
 shape::MeshLimits mesh_limits()
 {
   shape::MeshLimits out;
@@ -119,7 +125,8 @@ void Generators::forget_unused()
   meshes_ = std::move(meshes);
 }
 
-/* The mesh of the outputs that the block asks for. False if there can't be one, with the reason in @p next. */
+/* The mesh and the wires of the outputs that the block asks for. False if there can't be both, with the reason in
+ * @p next. */
 bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
                       GeneratedRun &run)
 {
@@ -188,6 +195,17 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
     }
     next.picking = std::make_shared<GeneratedPicking>(std::move(mesh));
     meshes_.add_overwrite(next.shown, next.picking);
+  }
+  shape::WireList wires;
+  string why;
+  if (!shape::build_wire_list({next.picking->mesh().placements.data(), next.picking->mesh().placements.size()},
+                              cd::kInstancesMax, wires, why)) {
+    next.shown = Hash128();
+    next.picking.reset();
+    return fail(std::move(why));
+  }
+  if (wires.count() > 0) {
+    next.wires = std::make_shared<GeneratedWires>(std::move(wires));
   }
   /* It keeps the search structures alive too, so while somebody has the old mesh, an undo finds both. */
   next.mesh = MeshPtr(next.picking, &next.picking->mesh());
@@ -271,6 +289,14 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
                      same_error(old->error, next->error);
   const bool changed = next->shown != (old ? old->shown : Hash128());
   next->version = changed ? next_version() : block.version();
+  /* The same list keeps its version, so that a renderer keeps what it has made of it. */
+  if (wires_content(next.get()) == wires_content(old)) {
+    next->wires = old ? old->wires : nullptr;
+    next->wires_version = block.instancesVersion();
+  }
+  else {
+    next->wires_version = next_version();
+  }
   run.block = lib_.get(h)->id();
   run.name = lib_.get(h)->name();
   run.state = next->state;
