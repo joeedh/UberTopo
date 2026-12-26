@@ -6,7 +6,6 @@
 #include "proc_proof_doc.h"
 
 #include "ubertopo/dcc/complex_api.h"
-#include "ubertopo/shape/all_ops.h"
 
 #include "coredcc/base/kit.h"
 #include "coredcc/graph/node_type.h"

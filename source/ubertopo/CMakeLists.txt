@@ -106,6 +106,13 @@ add_library(ubertopo_shape STATIC shape/frame_fit.cc shape/outline.cc shape/prof
             shape/placed_mesh.cc shape/placed_faces.cc shape/body_search.cc shape/all_ops.cc)
 target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg)
 
+# gen/: what makes one kind of thing for the ops of graphs, each in a target of its own and without coredcc (DEC-027).
+# ubertopo_generators has the table with all ops of the product.
+add_library(ubertopo_terrain STATIC gen/terrain/terrain.cc gen/terrain/ground_body.cc gen/terrain/terrain_ops.cc)
+target_link_libraries(ubertopo_terrain PUBLIC ubertopo_shape ubertopo_curves ubertopo_proc)
+add_library(ubertopo_generators STATIC gen/all_ops.cc)
+target_link_libraries(ubertopo_generators PUBLIC ubertopo_shape ubertopo_terrain)
+
 # csg/: exact Booleans from a CSG tree.
 add_library(ubertopo_csg STATIC
   csg/arrangement.cc
@@ -158,8 +165,9 @@ if (UBERTOPO_COREDCC)
   add_library(ubertopo_dcc_proc STATIC
     dcc/proc/kind.cc dcc/proc/read_definition.cc dcc/proc/bridge.cc dcc/proc/generated_block.cc
     dcc/proc/generated_commands.cc dcc/proc/generated_picking.cc dcc/proc/generated_faces.cc
-    dcc/proc/generators.cc dcc/proc/kit.cc)
-  target_link_libraries(ubertopo_dcc_proc PUBLIC ubertopo_proc ubertopo_shape ubertopo_dcc coredcc_graph)
+    dcc/proc/generators.cc dcc/proc/height_block.cc dcc/proc/height_commands.cc dcc/proc/kit.cc)
+  target_link_libraries(ubertopo_dcc_proc PUBLIC ubertopo_proc ubertopo_shape ubertopo_generators ubertopo_dcc
+                        coredcc_graph)
 endif()
 
 if (BUILD_TESTING)

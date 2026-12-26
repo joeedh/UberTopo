@@ -3,6 +3,7 @@
 /* A document with a proof graph of a plan: it is translated and run, its texts are run too, and all of it is compared
  * with the files in data/proc. The test needs the compile definition UT_PROC_DATA_DIR. */
 
+#include "proc_kits.h"
 #include "proc_spike_dcc.h"
 #include "proc_steps.h"
 
@@ -30,7 +31,7 @@ struct ProofDoc : Doc {
   /* @p seed and @p undoable: see Author::build(). */
   explicit ProofDoc(Recipe made, std::string (*hashes)(const proc::RunResult &) = test::proof_hashes, uint64_t seed = 0,
                     bool undoable = false)
-      : ProofDoc(test::make_product_table(), std::move(made), hashes, seed, undoable)
+      : ProofDoc(load_kits, std::move(made), hashes, seed, undoable)
   {
   }
   /* @p ops is what Doc takes: a table, or a function that loads a kit. */

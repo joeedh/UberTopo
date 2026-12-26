@@ -31,6 +31,8 @@ type section opaque
 type section_corner list key:string (key) x:float y:float class:string
 type mirror_plane enum yz zx xy
 type assembly opaque
+type terrain opaque
+type height_grid grid
 op math.add 1 exact in a:float in b:float out value:float
 op math.sub 1 exact in a:float in b:float out value:float
 op math.mul 1 exact in a:float in b:float out value:float
@@ -103,3 +105,6 @@ op wire.span 1 exact in pairs:coll in sag:float in radius:float in of_span:float
 op assembly.add 1 exact optional before:assembly in name:string in items:coll out parts:assembly
 op switch.assembly 1 exact switch in choice:bool in no:assembly in yes:assembly out value:assembly
 op body.realize 1 exact in parts:assembly out body:body out bent:int
+op terrain.grid 1 exact in spacing:float in margin:int=10 param heights:height_grid out terrain:terrain
+op terrain.body 1 exact in terrain:terrain in block:int=10 in material:string in depth:float=20 in earth:string="earth" out body:body
+op ground.height 1 exact in terrain:terrain in at:coll out height:column out normal:column

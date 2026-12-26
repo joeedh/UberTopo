@@ -61,6 +61,9 @@ GeneratedState generated_state(const cd::Library &lib, const Generated &block)
   for (const UsedGraph &u : s.used) {
     same = same && u == used_graph(lib, u.id);
   }
+  for (const UsedHeights &u : s.heights) {
+    same = same && u == used_heights(lib, u.id);
+  }
   return same ? s.state : GeneratedState::Stale;
 }
 
@@ -277,7 +280,8 @@ struct GeneratedProvider {
     }
     uint64_t bytes = sizeof(Generated) + g->output.size() + g->face_items.size() * sizeof(GeneratedFace);
     if (g->shown) {
-      bytes += sizeof(GeneratedOutput) + g->shown->used.size() * sizeof(UsedGraph);
+      bytes += sizeof(GeneratedOutput) + g->shown->used.size() * sizeof(UsedGraph) +
+               g->shown->heights.size() * sizeof(UsedHeights);
       bytes += g->shown->mesh ? uint64_t(g->shown->mesh->bytes()) : 0;
       bytes += g->shown->picking ? uint64_t(g->shown->picking->bytes()) : 0;
     }
