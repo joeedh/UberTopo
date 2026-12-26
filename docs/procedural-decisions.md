@@ -264,3 +264,13 @@ The questions are in [plan 7](plans/2026-12-25-terrain-and-road.md), under "For 
 ### PD-037: Plan 7 is approved
 - **Decided:** draft 2 is built, in its seven stages. The owner knew that the prototypes didn't use the type `body`, that no real elevation data was tried, and that only its author had checked the change of the proof in `curves/deviation.cc`.
 - **Promised:** a fresh agent reviews that change before it goes in.
+
+## PD-038: Bumpy ground may be slow for now (2026-12-26)
+
+> Yes i accept the speed open a pr
+
+The question came after [plan 7](plans/2026-12-25-terrain-and-road-outcome.md#times-and-sizes) was built. The stop rule of the plan asked for it, because some measurements on bumpy ground were above the stop limits.
+
+- **Decided:** plan 7 is finished with these times. A tile of 2 km whose neighbouring samples differ by up to 0.6 m takes about 3.9 s for a first run and 3.2 s after a change of the road. The goals were 2.5 s and 2.1 s.
+- **Rejected for now:** splitting the two faces of ground beside the road, so that more work runs side by side. It would change which faces a tile has.
+- **Later:** coarser triangles would help the time and the memory. They belong in the plan for large worlds.

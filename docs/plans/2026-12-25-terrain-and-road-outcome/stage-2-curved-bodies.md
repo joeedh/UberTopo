@@ -6,7 +6,7 @@ Part of [the outcome](../2026-12-25-terrain-and-road-outcome.md).
 
 ## What is built
 
-- **`curves/deviation.cc`:** the proof for a straight edge on a road looks at each side of a joint by itself. The commit is `133e230`, and `test_curves_deviation` tests it, also with edges that have to be refused.
+- **`curves/deviation.cc`:** the proof for a straight edge on a road looks at each side of a joint by itself. `test_curves_deviation` tests it, also with edges that have to be refused.
 - **`BodyParts`** (`shape/body.h`) states these things, and `build_body` writes them into the complex:
   - the surface of a face, and whether the front of the face is the back of the surface
   - the curve of an edge with its range, and a tolerance, which a straight edge can have too
