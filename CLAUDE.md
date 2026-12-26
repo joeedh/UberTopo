@@ -22,6 +22,7 @@ defense systems. See `docs/requirements.md`.
   changes in the plan file.
 * **Source file size:** when a source file exceeds **40 KB**, split it, using an
   intelligent subdirectory layout as needed. This does not apply to auto-generated files.
+* **New docs:** don't copy the style of existing documents when creating new ones.
 * **Docs index:** maintain `docs/index.md`. Every time a doc is added, moved, renamed
   or removed under `docs/`, update the index in the same change.
 * When a **documentation file grows past 35KB** split it into smaller files.  Try to create/use 
