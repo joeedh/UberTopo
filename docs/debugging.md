@@ -90,6 +90,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - An op takes 1 ms, but its run takes 100
 - A changed input is measured as if almost nothing had to run
 - A pinned hash of random cases differs only with Clang on Linux
+- A test can't find a file that it wrote itself, and only on some machines
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 
