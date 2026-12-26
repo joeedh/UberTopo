@@ -1,7 +1,9 @@
 # Plan: a bracket from UberTopo to CalculiX and back
 
-**Status:** second draft, 2026-12-26, revised after a review by a fresh agent (recorded at the end). Not yet approved,
-and nothing is built.
+**Status:** second draft, 2026-12-26, revised after a review by a fresh agent (recorded at the end). Set aside
+the same day for later: not yet approved, and nothing is built. To take it up, read
+[resume.md](2026-12-26-printed-bracket-fem/resume.md), which has the open questions, the recipes and the reference
+numbers.
 
 This is step 1 of the [simulation report](../research/physical-simulation/README.md). UberTopo makes a small bracket,
 says where it is held and where it is loaded, has Gmsh fill it with a mesh and CalculiX solve it, and shows the answer
@@ -29,7 +31,8 @@ CalculiX 2.21. It works. Several of its results decide things below.
 | How much does the way of holding matter? | 7 % in deflection and 4 % in frequency, between holding only the back of the upright and holding both of its sides. |
 | How long does it take? | Meshing takes about a second. Solving takes about 30 s on a 2 mm mesh and 2 s on a 4 mm one, for both analyses together. |
 
-The trial code isn't kept. What it taught is written down here.
+The trial code isn't kept. What it taught is written down here and in
+[resume.md](2026-12-26-printed-bracket-fem/resume.md).
 
 ## The bracket
 

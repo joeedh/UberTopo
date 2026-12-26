@@ -105,7 +105,8 @@ prediction, is tested early and at low cost. [solvers-and-integration.md](solver
 steps with 2 and 3 the other way round, and says that they can overlap.
 
 1. **One part from end to end, using external programs.** Materials, loads and supports attach to UberTopo's
-   persistent IDs, Gmsh makes the mesh, CalculiX solves, and the result appears on the model.
+   persistent IDs, Gmsh makes the mesh, CalculiX solves, and the result appears on the model. There is a
+   [plan](../../plans/2026-12-26-printed-bracket-fem.md) for this step, not started.
 2. **One printed bracket.** Add an STL or 3MF export, a G-code reader, the coupon generator and the stiffness fit.
    Predict the bracket's deflection and first frequency, then print it and measure. If the toolpath model does no
    better than a plain solid with a reduced stiffness, stop and reconsider.
