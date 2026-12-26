@@ -1,9 +1,10 @@
-/* A road that is fitted to the ground, in a document: its nodes give the same lanes and the same corridor as a run
- * without coredcc, also after saving and loading (docs/plans/2026-12-25-terrain-and-road/ops.md, "The road"). */
+/* A road that is fitted to the ground and cut into it, in a document: its nodes give the same lanes, the same corridor
+ * and the same body as a run without coredcc, also after saving and loading
+ * (docs/plans/2026-12-25-terrain-and-road/ops.md, "The road"). */
 
 #include "proc_generated_rig.h"
 
-#include "../support/road_corridor.h"
+#include "../support/placed_road.h"
 
 #include "ubertopo/dcc/proc/height_commands.h"
 
@@ -16,7 +17,8 @@ using test::Turns;
 namespace {
 
 constexpr int64_t kMargin = 6;
-constexpr double kSpacing = 5, kFollow = 60, kAbove = 0.4, kStep = 60;
+constexpr int64_t kBlock = 4;
+constexpr double kSpacing = 5, kFollow = 60, kAbove = 0.4, kStep = 60, kDepth = 40;
 
 /* The tile goes to 70 m on both sides. */
 const Turns &road_points()
@@ -37,7 +39,7 @@ const test::LanesOf &lanes()
 }
 
 /* The nodes: 1 the ground, 2 to 4 the points, 5 the line, 6 its heights, 7 the left lane, 8 and 9 the widths of the
- * right one, 10 that lane, 11 the corridor. */
+ * right one, 10 that lane, 11 the corridor, 12 the body of the ground, 13 the road in it. */
 void run_plain(test::RoadBench &b)
 {
   test::DefMaker d(*b.table, "d1");
@@ -75,7 +77,14 @@ void run_plain(test::RoadBench &b)
   test::FitOptions fit;
   fit.step = kStep;
   d.out("lanes", both);
-  d.out("corridor", test::add_fit(d, tile, curve, both, fit));
+  const std::string corridor = test::add_fit(d, tile, curve, both, fit);
+  d.out("corridor", corridor);
+  test::PlaceCase in;
+  in.block = kBlock;
+  in.depth = kDepth;
+  const std::string placed = test::add_place(d, test::add_ground_for(d, tile, in), corridor);
+  d.out("body", placed);
+  d.out("coll", test::other_output(placed, "faces"));
   test::use_defs(b, {&d});
   b.run_ok();
 }
@@ -104,11 +113,12 @@ cd::PropValue width_rows(const std::vector<test::WidthAt> &widths)
 
 cd::Status make_nodes(cd::GraphEdit &g, const cd::PropValue &heights)
 {
-  const cd::NodeId grid{1}, line{5}, follow{6}, left{7}, right{10}, fit{11}, out{90};
+  const cd::NodeId grid{1}, line{5}, follow{6}, left{7}, right{10}, fit{11}, body{12}, place{13}, out{90};
   const std::pair<int, const char *> nodes[] = {
       {1, "proc.terrain.grid"},    {2, "proc.bend_point.add"}, {3, "proc.bend_point.add"}, {4, "proc.bend_point.add"},
       {5, "proc.curve.alignment"}, {6, "proc.ground.follow"},  {7, "proc.road.lane"},      {8, "proc.lane_width.add"},
-      {9, "proc.lane_width.add"},  {10, "proc.road.lane"},     {11, "proc.corridor.fit"},  {90, cd::kGraphOutputType}};
+      {9, "proc.lane_width.add"},  {10, "proc.road.lane"},     {11, "proc.corridor.fit"},  {12, "proc.terrain.body"},
+      {13, "proc.corridor.place"}, {90, cd::kGraphOutputType}};
   for (const auto &[id, type] : nodes) {
     CDCC_TRY(g.insertNode(node_state(id, type)));
   }
@@ -155,11 +165,23 @@ cd::Status make_nodes(cd::GraphEdit &g, const cd::PropValue &heights)
   CDCC_TRY(g.link({follow, "curve"}, {fit, "curve"}).status());
   CDCC_TRY(g.link({right, "lanes"}, {fit, "lanes"}).status());
   CDCC_TRY(g.setLiteral(fit, "step", real(kStep)));
+  CDCC_TRY(g.link({grid, "terrain"}, {body, "terrain"}).status());
+  CDCC_TRY(g.setLiteral(body, "block", cd::PropValue::ofInt(kBlock)));
+  CDCC_TRY(g.setLiteral(body, "material", text(test::GroundOptions().material)));
+  CDCC_TRY(g.setLiteral(body, "depth", real(kDepth)));
+  CDCC_TRY(g.link({body, "body"}, {place, "ground"}).status());
+  CDCC_TRY(g.link({fit, "corridor"}, {place, "corridor"}).status());
   cd::Result<int64_t> made = g.addInterface(cd::SocketSide::Output, "lanes", "proc.lanes");
   CDCC_TRY(made.status());
   cd::Result<int64_t> corridor = g.addInterface(cd::SocketSide::Output, "corridor", "proc.corridor");
   CDCC_TRY(corridor.status());
   CDCC_TRY(g.link({right, "lanes"}, {out, key(*made)}).status());
+  cd::Result<int64_t> placed = g.addInterface(cd::SocketSide::Output, "body", "proc.body");
+  CDCC_TRY(placed.status());
+  cd::Result<int64_t> faces = g.addInterface(cd::SocketSide::Output, "faces", "proc.coll");
+  CDCC_TRY(faces.status());
+  CDCC_TRY(g.link({place, "body"}, {out, key(*placed)}).status());
+  CDCC_TRY(g.link({place, "faces"}, {out, key(*faces)}).status());
   return g.link({fit, "corridor"}, {out, key(*corridor)}).status();
 }
 
@@ -214,6 +236,7 @@ void test_same_as_without()
   const std::string wanted = hashes_of(plain.r);
   const test::Corridor &c = static_cast<const test::Corridor &>(*plain.r.outputs[1].object());
   UT_CHECK(c.strips() == 4 && c.stations.size() > 1);
+  UT_CHECK(std::count(wanted.begin(), wanted.end(), '\n') == 4);
   UT_CHECK(test::is_text(outputs_of(w, graph), wanted.c_str()));
 
   const std::vector<uint8_t> file = w.save();
