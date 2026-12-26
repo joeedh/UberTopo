@@ -261,3 +261,15 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 - [simulators-and-engines.md](research/simulation-requirements/simulators-and-engines.md) — Simulators, Engines and Interchange Formats
 - [validation-and-variation.md](research/simulation-requirements/validation-and-variation.md) — Validation, Uncertainty Quantification and Scenario Variation
 - [vulnerability-surveys.md](research/simulation-requirements/vulnerability-surveys.md) — Site Vulnerability Surveys and Drone-Swarm Simulation
+
+### Physical simulation of assemblies (`research/physical-simulation/`)
+
+- [README.md](research/physical-simulation/README.md) — Physical simulation of CAD assemblies, including printed parts
+- [assembly-fem.md](research/physical-simulation/assembly-fem.md) — Finite element analysis of CAD assemblies
+- [calibration.md](research/physical-simulation/calibration.md) — Calibrating simulations of CAD assemblies with printed parts
+- [drones.md](research/physical-simulation/drones.md) — Structural and physical simulation of drones
+- [fdm-parts.md](research/physical-simulation/fdm-parts.md) — Predicting how FDM parts behave, from the slicer's toolpath
+- [material-point-method.md](research/physical-simulation/material-point-method.md) — Is the material point method good enough for physical answers?
+- [mpm-experiment.md](research/physical-simulation/mpm-experiment.md) — Testing a small MPM program against flows with known answers
+- [rocket-engines.md](research/physical-simulation/rocket-engines.md) — Commercial liquid rocket engines: what simulation does, and what we could support
+- [solvers-and-integration.md](research/physical-simulation/solvers-and-integration.md) — Solvers, and how simulation could fit into UberTopo
