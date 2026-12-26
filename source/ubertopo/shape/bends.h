@@ -18,6 +18,11 @@ namespace ubertopo::shape {
 inline constexpr double kLeastRadius = 10;
 /** The largest turn, 150 degrees, with a little more for turns that are meant to be 150. */
 inline constexpr double kMostTurn = 2.6179938779914944 + 1e-12;
+/** Longer than any bend that fits between two points, in metres. Curves far beyond it take minutes to make. */
+inline constexpr double kMostLength = 0x1p28;
+/** A bend is at most this many times as long as the straight line between its ends. The most is 1.7, for a turn of 150
+ * degrees without an arc. */
+inline constexpr double kMostDetour = 2;
 /** The length over which the curvature falls to 0 where a road's line goes on beyond a bend at its end, in metres. */
 inline constexpr double kFadeLength = 24;
 
@@ -25,7 +30,7 @@ inline constexpr double kFadeLength = 24;
 struct Bend {
   /** Of the arc. 0 means that there is no bend. */
   double radius = 0;
-  /** The length of each of the two transitions. */
+  /** The length of each of the two transitions. It is 0 or at least a step of 2^-13 m. */
   double transition = 0;
   /** How far the line turns, in radians. To the left it is positive. */
   double turn = 0;

@@ -168,7 +168,7 @@ static bool find_bends(Vector<BendPoint> &points, string &why)
   for (int i = 1; i + 1 < int(points.size()); i++) {
     Bend &bend = points[i].bend;
     bend.turn = turn_at(points[i - 1], points[i]);
-    bend.transition = std::min(bend.transition, std::fabs(bend.turn) * bend.radius);
+    bend.transition = bend.transition < kStep ? 0 : std::min(bend.transition, std::fabs(bend.turn) * bend.radius);
     points[i].room = bend_room(bend);
   }
   return true;
