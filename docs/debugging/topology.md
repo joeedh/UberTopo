@@ -359,6 +359,14 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 - **Symptom:** `build_body()` took 1.4 s for a tile of 2 km. `build_regions` and the other steps took 0.4 s of that.
 - **Cause:** `curves::surface_kind_of()` looks like a lookup, but it also checks that the surface is valid. For a `road3` it makes the evaluator with all curves of the road, which takes about 4 ms. It was called for each face: 1.07 s for the 288 faces of the road, and 4 ms for all 1,517 faces of ground.
 - **Fix / technique:** ask once for each surface and keep the answer in a map by its ref, as `set_faces` in `shape/body_curves.cc` does. To find such a place, time the steps of a function by hand, and compare a sheet of ground alone with one that has a road.
+- **The same in a mesh:** `TessCache` and `build_placed_mesh` asked for each face too, which was 1 s of the triangles of such a tile. Both now ask once for each surface.
+
+## Building or drawing rough ground takes three times as long as smooth ground
+- **Symptom:** with bumps of 0.6 m between neighbouring samples, a tile of 2 km took 8.1 s from the heights to the triangles, and 2.7 s over smooth hills. The number of faces was the same.
+- **Cause:** there are two.
+  - `Drape3` flattens an edge by halving it until a bound is small enough. Each step computed the bounds of all cells of the heightfield below it again. Rough ground needs many more steps.
+  - Parallel loops gave each thread a fixed share of the faces. One face with 10,000 corners held up all the others.
+- **Fix / technique:** the drape keeps the bounds of its cells (`HeightfieldView::known_cells`), and `topo::for_each_pulled` lets each thread take the next small piece of work. To find such places, compare the profiles of smooth and rough ground, not the times alone.
 
 ## The full check refuses a steep face on a heightfield, or finds no skeleton for it
 - **Symptom:** a block of ground built fast and without a message, and `check_body` then reported `HeightfieldFace` for it. The ground was steeper than 45° in most of the block. With other heights the report was `SkeletonDegenerate`.

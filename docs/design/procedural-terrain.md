@@ -1,6 +1,6 @@
 # Ground and roads in a procedural graph
 
-Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). Stages 3 to 5 made what is described here ([outcome](../plans/2026-12-25-terrain-and-road-outcome.md)). The road doesn't have faces yet: `corridor.place` comes in stage 6. For people who build graphs, and for those who write a host or an op.
+Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). Stages 3 to 6 made what is described here ([outcome](../plans/2026-12-25-terrain-and-road-outcome.md)). What is left is the proof with whole graphs. For people who build graphs, and for those who write a host or an op.
 
 - [ops.md](../plans/2026-12-25-terrain-and-road/ops.md) has every op of the plan with its inputs, ids and errors.
 - [procedural-generated-block.md](procedural-generated-block.md) says how a host shows what a graph makes.
@@ -34,7 +34,7 @@ Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). St
 - **The bottom** is `depth` metres below the lowest sample of the tile and its margin, and `depth` is at least 1 m.
 - **Ids don't depend on heights.** A block's id comes from its row and column, counted from the south-west corner. A side's comes from its direction. So a selected block stays selected when the ground changes. Another size of `block` gives other blocks.
 - **Slopes of any steepness** work, but not overhangs, as each place has one height.
-- **Normals come from the surface,** not from the triangles. So no line shows where two blocks meet.
+- **Normals come from the surface,** not from the triangles. So no line shows where two blocks meet, or two pieces of a lane or slope.
 - **It can't be cut or joined.** `body.realize` refuses a body with curved faces ([PD-035](../procedural-decisions.md#pd-035-to-pd-037-plan-7-a-terrain-tile-with-a-road-2026-12-26)).
 - **Keep it outside of groups,** or make a prototype of it inside the group. A body that leaves a group gets new ids and is built again.
 
@@ -103,6 +103,30 @@ Status: **being built** by [plan 7](../plans/2026-12-25-terrain-and-road.md). St
 
 All distances are along the curve, from its first point.
 
+## The road in the ground
+
+| Step | What | Result |
+|---|---|---|
+| 1. Ground | `terrain.body`, from the same terrain that `corridor.fit` got | A solid `body` |
+| 2. Road | `corridor.place` with this `ground` and the `corridor` | One solid `body`, and the table `faces` |
+| 3. Placement | `proto.make.body`, `frame.make`, `place.set` | As for ground alone |
+
+- **What it does:** it removes the blocks of ground that are closer than about 10 m to the slopes, puts lanes and slopes there, and closes the gap on each side with one face of ground. Lanes, slopes and sides end exactly at the edge of the tile.
+- **Classes:** `lane` and `shoulder`, or what `road.lane` says, `slope`, and `terrain` for the two closing faces. The rest is as in `terrain.body`.
+- **Materials:** lanes have their own, slopes that of `corridor.fit`, and the closing faces that of the ground.
+- **`faces`** has a row for each piece of a lane or slope and for the closing faces, with `class`, `material`, `key` (the key of the lane, or `left` and `right`) and `number`, which counts the pieces along the road. The rows have the ids of the faces.
+- **The body has the column `number` too.** It is -1 for faces that aren't pieces of the road.
+- **Ids:** the id of a piece comes from the name of the station where it begins and from the key of its lane, or from its side. So most pieces and blocks stay selected when the road moves. Blocks that it newly covers go, and those that it leaves come back with their old ids.
+- **`check` = `full`** also looks for faces that touch or cross. It takes about 1 minute for 2 km over smooth hills, and 4 minutes over rough ground. It found no fault in any road that was tried, so `quick` is enough for normal work.
+- **One road for each tile.** A ground that has a road already is refused.
+
+| Mistake | Message of `corridor.place` |
+|---|---|
+| The ground has a road | `` `ground` has a road already `` |
+| The ground isn't from `terrain.body` | A message that begins with `` `ground` isn't a body that terrain.body makes `` |
+| Two different terrains | `` `ground` belongs to another terrain than `corridor` `` |
+| The ground isn't deep enough | ``the road goes down to … m, … m along its curve, and the bottom of the ground is at … m. There has to be at least 1 m between them, so terrain.body needs a larger `depth` `` |
+
 ## Heights in a document
 
 - **`ubertopo.heights.new`** makes a block. Without `values` all heights are 0.
@@ -124,13 +148,24 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 | Make the block | 3 ms | 1.7 MB |
 | Change one sample | 2 ms | 368 bytes in undo |
 | Change all | 6 ms | 2.8 MB in undo |
-| Run the graph | 0.31 s | |
+| Run the graph for ground alone | 0.17 s | |
 | Triangles and normals | 0.31 s | |
 | Save the document, load it | 77 ms, 8 ms | 1.4 MB |
 
-- **Fitting a road** (`corridor.fit`) takes about 0.5 s for 2 km over smooth hills, and three to four times as long over rough ground.
+- **With a road of 2.2 km:**
+
+  | | Smooth hills | Bumps of up to 0.6 m between neighbouring samples |
+  |---|---|---|
+  | `terrain.body` | 0.17 s | 0.51 s |
+  | `corridor.fit` | 0.47 s | 0.90 s |
+  | `corridor.place` | 0.38 s | 0.94 s |
+  | Triangles and normals | 0.29 s | 1.0 s |
+  | Load a saved body | 0.28 s | 0.70 s |
+  | Size of the saved body | 2.6 MB | 3.0 MB |
+  | Triangles in memory | 8.7 MB | 24.6 MB |
+
+- **A change of the road** runs the fit, the placement and the triangles again, but not `terrain.body`.
 - **Each change of a sample builds the whole tile again.** For larger ground, use several tiles.
-- **Rough ground costs three to four times as much.** With bumps of up to 0.6 m between neighbouring samples, the run takes 0.9 s and the triangles 1.3 s.
 - **Very large blocks are slower too:** one block of 400 m takes three times as long as 64 blocks of 50 m.
 
 ## For code
@@ -140,5 +175,6 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 - **`ground_body.h`** makes the parts of the body (`ground_parts`), and finds blocks, sides, bottom, surface and space in a body that `terrain.body` made (`find_ground_faces`). It doesn't use ids for that.
 - **`shape/bends.h`, `shape/heights.h` and `shape/path.h`** have bends, profiles and the type `curve`. `Measured` (`shape/measured.h`) gives the place and the direction at a distance.
 - **`gen/terrain/follow.h`** has `find_crossing`, where a path enters the tile and leaves it. **`shape/road_line.h`** makes the curves that `curves::build_road` takes.
-- **`gen/road/`** has the types `lanes` and `corridor` and their ops. It is the target `ubertopo_road` and doesn't know coredcc. `fit_corridor()` does the work of `corridor.fit`, and `add_curves()` gives the curves and surfaces of a corridor for a body.
+- **`gen/road/`** has the types `lanes` and `corridor` and their ops. It is the target `ubertopo_road` and doesn't know coredcc. `fit_corridor()` does the work of `corridor.fit`, and `add_curves()` gives the curves and surfaces of a corridor for a body. `place/` has `corridor.place`: `place_corridor()` makes the parts of the body, and `build_placed()` builds it.
+- **`shape/surface_normals.h`** gives the normals of curved faces from their surfaces, for `PlacedMesh`.
 - **`dcc/proc/height_block.h`** has the block, and `height_commands.h` its commands.
