@@ -99,7 +99,7 @@ option(UBERTOPO_COREDCC "Build ubertopo_dcc and its tests against coredcc" OFF)
 set(UBERTOPO_COREDCC_DIR "" CACHE PATH
     "A coredcc checkout to build against; empty clones UBERTOPO_COREDCC_REPO at UBERTOPO_COREDCC_TAG")
 set(UBERTOPO_COREDCC_REPO "https://github.com/joeedh/coredcc.git" CACHE STRING "coredcc's git repository")
-set(UBERTOPO_COREDCC_TAG "172d2915e64e50ae965f59f786859e7e5a58d45e" CACHE STRING
+set(UBERTOPO_COREDCC_TAG "9359cccdc3493af22d7f379fffdd6910c5cfb7e2" CACHE STRING
     "The coredcc commit to clone when UBERTOPO_COREDCC_DIR is empty")
 option(UBERTOPO_COREDCC_TESTS "Also build and register coredcc's own tests" OFF)
 if (UBERTOPO_COREDCC)
