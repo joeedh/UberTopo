@@ -8,7 +8,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 |---|---|
 | [requirements.md](requirements.md) | Project requirements |
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
-| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-034), from 2026-12-20 |
+| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-037), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
 | [plugins.md](plugins.md) | C++ plugins that use UberTopo (`dcc/`): an example of a command, what is validated and what isn't, the build handler |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
@@ -137,7 +137,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [tests.md](plans/2026-12-24-placement-record/tests.md) — The tests by stage with the failure each one catches, and the measurements
   - [host.md](plans/2026-12-24-placement-record/host.md) — For forge-planner: what a list of instances needs from render-geometry, picking, socket types
   - [pressure-test.md](plans/2026-12-24-placement-record/pressure-test.md) — The findings of the two checks (14 on draft 1, 8 on draft 2), and what changed for each
-- [2026-12-25-terrain-and-road.md](plans/2026-12-25-terrain-and-road.md) — Procedural plan 7, a terrain tile with a road (G3) (**approved, being built**), with [ops.md](plans/2026-12-25-terrain-and-road/ops.md), [proof.md](plans/2026-12-25-terrain-and-road/proof.md) and [pressure-test.md](plans/2026-12-25-terrain-and-road/pressure-test.md), the findings on draft 1 and what draft 2 did with them
+- [2026-12-25-terrain-and-road.md](plans/2026-12-25-terrain-and-road.md) — Procedural plan 7, a terrain tile with a road (G3) (**being built**, [outcome](plans/2026-12-25-terrain-and-road-outcome.md) so far), with [ops.md](plans/2026-12-25-terrain-and-road/ops.md), [proof.md](plans/2026-12-25-terrain-and-road/proof.md) and [pressure-test.md](plans/2026-12-25-terrain-and-road/pressure-test.md), the findings on draft 1
 - [2026-11-23-region-maintenance.md](plans/2026-11-23-region-maintenance.md) — Cheaper region rebuilds (OI-P3-1): Stage A **implemented** (2.6–3× faster `build_regions`); Stage B replaced by the incremental-regions plan
 - [2026-11-24-incremental-regions.md](plans/2026-11-24-incremental-regions.md) — Incremental region maintenance (Stage B, v2): **W0, W1, W4 implemented**; W2, W3, W5 **deferred**
 - [2026-11-25-boolean-repair.md](plans/2026-11-25-boolean-repair.md) — S7 of exact Booleans: repair after rounding by arranging the rounded faces again, with winding numbers per label
