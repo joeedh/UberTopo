@@ -1,0 +1,158 @@
+/* corridor.fit, and the table. lanes.cc has road.lane. */
+
+#include "ubertopo/gen/road/road_ops.h"
+
+#include "ubertopo/gen/road/fit_corridor.h"
+#include "ubertopo/proc/nodes/column_call.h"
+#include "ubertopo/shape/shape_ops.h"
+
+namespace ubertopo::road {
+
+using namespace proc;
+
+/* ---- corridor.fit ---- */
+
+/* Whether a number of an input is within its limits. If not, the call fails. */
+static bool check_number(OpCall &call, int input, const char *what, double least, double most, const char *unit)
+{
+  const double v = call.number(input);
+  if (v >= least && v <= most) {
+    return true;
+  }
+  string message = op_says(call) + what + " is ";
+  append_float(message, v);
+  append(message, unit);
+  append(message, ", and only ");
+  append_float(message, least);
+  append(message, " to ");
+  append_float(message, most);
+  append(message, unit);
+  append(message, " are possible");
+  call.fail(std::move(message), input);
+  return false;
+}
+
+static void corridor_fit(OpCall &call)
+{
+  constexpr int kTerrain = 0, kCurve = 1, kLanes = 2, kCut = 3, kFill = 4, kVerge = 5, kLimit = 6, kStep = 7,
+                kMaterial = 8;
+  constexpr double kMostRun = 100, kLeastVerge = 0.1, kMostVerge = 100, kMostLimit = 200, kLeastStep = 5,
+                   kMostStep = 10000;
+  FitSettings settings;
+  settings.cut = call.number(kCut);
+  settings.fill = call.number(kFill);
+  settings.verge = call.number(kVerge);
+  settings.limit = call.number(kLimit);
+  settings.step = call.number(kStep);
+  settings.material = call.input(kMaterial).value().s;
+  if (!check_number(call, kCut, "the slope in a cut", 0, kMostRun, " m for each metre of height") ||
+      !check_number(call, kFill, "the slope of a fill", 0, kMostRun, " m for each metre of height") ||
+      !check_number(call, kVerge, "the verge", kLeastVerge, kMostVerge, " m") ||
+      !check_number(call, kLimit, "the limit of a slope's width", settings.verge, kMostLimit, " m") ||
+      !check_number(call, kStep, "the largest length of a piece", kLeastStep, kMostStep, " m"))
+  {
+    return;
+  }
+  Corridor corridor;
+  FitFault fault;
+  if (!fit_corridor(call.object<terrain::Terrain>(kTerrain), call.object<shape::Path>(kCurve),
+                    call.object<Lanes>(kLanes), settings, corridor, fault))
+  {
+    const int input = fault.about == FitFault::About::Lanes   ? kLanes :
+                      fault.about == FitFault::About::Terrain ? kTerrain :
+                                                                kCurve;
+    return call.fail(op_says(call) + fault.text, input);
+  }
+  corridor.terrain = call.input(kTerrain).content_hash();
+  const auto metres = [](double v) {
+    Value out;
+    out.type = kFloat;
+    out.f[0] = v;
+    return out;
+  };
+  Value deepest = metres(corridor.deepest_cut), highest = metres(corridor.highest_fill);
+  call.give(0, make_object(std::move(corridor)));
+  call.give(1, std::move(deepest));
+  call.give(2, std::move(highest));
+}
+
+/* ---- The table ---- */
+
+bool add_road_ops(OpTable &table, string &why)
+{
+  const TypeId curve = table.find_type(shape::kCurveType), terrain = table.find_type(terrain::kTerrainType);
+  if (curve == kNoType || terrain == kNoType) {
+    why = "the ops on roads need the types curve and terrain in the table first";
+    return false;
+  }
+  const auto add_type = [&](const char *name, TypeFns fns) {
+    TypeDef type;
+    type.name = name;
+    type.fns = std::move(fns);
+    return table.add_type(std::move(type), why);
+  };
+  const TypeId lanes = add_type(kLanesType, lanes_fns());
+  TypeDef sides;
+  sides.name = kSideType;
+  sides.kind = TypeKind::Enum;
+  for (const char *name : kSideNames) {
+    sides.items.append(name);
+  }
+  const TypeId side = lanes < 0 ? kNoType : table.add_type(std::move(sides), why);
+  if (side < 0) {
+    return false;
+  }
+  ListDef widths;
+  widths.name = kLaneWidthType;
+  widths.key = "key";
+  widths.fields.append(FieldDef{"key", kString, Value()});
+  widths.fields.append(FieldDef{"distance", kFloat, Value()});
+  widths.fields.append(FieldDef{"width", kFloat, Value()});
+  const TypeId width = table.add_list(std::move(widths), why);
+  if (width < 0) {
+    return false;
+  }
+  const TypeId corridor = add_type(kCorridorType, corridor_fns());
+  if (corridor < 0) {
+    return false;
+  }
+  const auto number = [](double v) {
+    Value out;
+    out.type = kFloat;
+    out.f[0] = v;
+    return out;
+  };
+  const auto text = [](const char *v) {
+    Value out;
+    out.type = kString;
+    out.s = v;
+    return out;
+  };
+  const auto in = [](const char *name, TypeId of, Value value = Value()) {
+    return InputDef{name, of, false, std::move(value)};
+  };
+  OpDef lane;
+  lane.name = "road.lane";
+  lane.inputs = {InputDef{"before", lanes, true, Value()}, in("key", kString), in("crossfall", kFloat, number(-0.02)),
+                 in("class", kString, text("lane")), in("material", kString, text("asphalt")),
+                 InputDef{"widths_before", width, true, Value()}};
+  lane.params = {ParamDef{"side", side, false, Value()}, ParamDef{"widths", width, false, Value()}};
+  lane.outputs = {OutputDef{"lanes", lanes}};
+  lane.fn = road_lane;
+  OpDef fit;
+  fit.name = "corridor.fit";
+  fit.inputs = {in("terrain", terrain), in("curve", curve), in("lanes", lanes), in("cut", kFloat, number(1.5)),
+                in("fill", kFloat, number(2)), in("verge", kFloat, number(1)), in("limit", kFloat, number(40)),
+                in("step", kFloat, number(50)), in("material", kString, text("grass"))};
+  fit.outputs = {OutputDef{"corridor", corridor}, OutputDef{"deepest_cut", kFloat}, OutputDef{"highest_fill", kFloat}};
+  fit.fn = corridor_fit;
+  for (OpDef *op : {&lane, &fit}) {
+    op->tier = OpTier::Exact;
+    if (table.add_op(std::move(*op), why) < 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+} // namespace ubertopo::road

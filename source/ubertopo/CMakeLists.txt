@@ -112,8 +112,12 @@ target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo
 add_library(ubertopo_terrain STATIC gen/terrain/terrain.cc gen/terrain/ground_body.cc gen/terrain/follow.cc
             gen/terrain/terrain_ops.cc)
 target_link_libraries(ubertopo_terrain PUBLIC ubertopo_shape ubertopo_curves ubertopo_proc)
+add_library(ubertopo_road STATIC gen/road/lanes.cc gen/road/corridor.cc gen/road/fit_corridor.cc gen/road/road_ops.cc
+            gen/road/fit/crossings.cc gen/road/fit/cuts.cc gen/road/fit/foot.cc gen/road/fit/lane_lines.cc
+            gen/road/fit/near_itself.cc gen/road/fit/slope_fit.cc gen/road/fit/stations.cc)
+target_link_libraries(ubertopo_road PUBLIC ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
 add_library(ubertopo_generators STATIC gen/all_ops.cc)
-target_link_libraries(ubertopo_generators PUBLIC ubertopo_shape ubertopo_terrain)
+target_link_libraries(ubertopo_generators PUBLIC ubertopo_shape ubertopo_terrain ubertopo_road)
 
 # csg/: exact Booleans from a CSG tree.
 add_library(ubertopo_csg STATIC

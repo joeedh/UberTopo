@@ -37,6 +37,13 @@ struct RoadSection {
   util::Vector<RoadLink, 4> right; /* outward from the pivot, t < 0 */
 };
 
+/** Lines along the road, from the right one to the left one. */
+struct RoadBorders {
+  int pivot = 0;                 /* the border at t = 0 */
+  util::Vector<Fn1D, 4> borders; /* b_0 .. b_m */
+  util::Vector<Fn1D, 4> heights; /* Z_0 .. Z_m */
+};
+
 struct RoadBuild {
   attr::PoolRef road;               /* road3 */
   int pivot = 0;                    /* the border at t = 0 */
@@ -60,18 +67,10 @@ inline Fn1D negated(const Fn1D &f)
 
 } // namespace road_detail
 
-/** Builds the road (see the header comment). nullptr on success, else a
- * reason; nothing is interned before the definitions validate, except the
- * offsets the road3 checks need (an orphan is collected later). */
-template <typename Intern>
-const char *build_road(const attr::PoolStore &s,
-                       Intern &&intern,
-                       attr::PoolRef reference,
-                       const Fn1D &z,
-                       const RoadSection &sec,
-                       RoadBuild &out)
+/** The borders and heights of a cross-section along the profile @p z. nullptr on success, else a reason. */
+inline const char *road_borders(const Fn1D &z, const RoadSection &sec, RoadBorders &out)
 {
-  RoadBuild r;
+  RoadBorders r;
   const double lo = z.lo(), hi = z.hi();
   /* borders and heights, outward on each side of the pivot */
   util::Vector<Fn1D, 4> lb, lz, rb, rz;
@@ -113,6 +112,25 @@ const char *build_road(const attr::PoolStore &s,
     r.borders.append(lb[i]);
     r.heights.append(lz[i]);
   }
+  out = std::move(r);
+  return nullptr;
+}
+
+/** Interns the road3 between the borders, and what belongs to each of them. nullptr on success, else a reason; nothing
+ * is interned before the definitions validate, except the offsets the road3 checks need (an orphan is collected
+ * later). */
+template <typename Intern>
+const char *intern_road(const attr::PoolStore &s,
+                        Intern &&intern,
+                        attr::PoolRef reference,
+                        const RoadBorders &lines,
+                        RoadBuild &out)
+{
+  RoadBuild r;
+  r.pivot = lines.pivot;
+  r.borders = lines.borders;
+  r.heights = lines.heights;
+  const double lo = r.borders[0].lo(), hi = r.borders[0].hi();
   /* the road3 first: its checks (order, folds) decide */
   util::Vector<Fn1D, 2> bv, hv;
   for (int i = 0; i < r.borders.size(); i++) {
@@ -159,6 +177,22 @@ const char *build_road(const attr::PoolStore &s,
   }
   out = std::move(r);
   return nullptr;
+}
+
+/** Builds the road (see the header comment): both of the above. nullptr on success, else a reason. */
+template <typename Intern>
+const char *build_road(const attr::PoolStore &s,
+                       Intern &&intern,
+                       attr::PoolRef reference,
+                       const Fn1D &z,
+                       const RoadSection &sec,
+                       RoadBuild &out)
+{
+  RoadBorders lines;
+  if (const char *e = road_borders(z, sec, lines)) {
+    return e;
+  }
+  return intern_road(s, intern, reference, lines, out);
 }
 
 } // namespace ubertopo::curves
