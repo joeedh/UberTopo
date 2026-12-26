@@ -7,10 +7,12 @@
 #include "support/shape_random.h"
 #include "support/shape_wires.h"
 
+#include "ubertopo/proc/text.h"
 #include "ubertopo/shape/wire_tube.h"
 
 #include <cstring>
 #include <map>
+#include <set>
 
 using namespace ubertopo;
 using namespace ubertopo::test;
@@ -255,8 +257,8 @@ void test_keys()
   };
   const auto same = tube_key(one);
   UT_CHECK(key(one, [](TubeShape &) {}) == same && !(same == PersistentId()));
-  std::map<std::string, int> keys;
-  const auto add = [&](const PersistentId &id) { keys[id.hex().c_str()]++; };
+  std::set<PersistentId> keys;
+  const auto add = [&](const PersistentId &id) { keys.insert(id); };
   add(same);
   for (int c = 0; c < 3; c++) {
     add(key(one, [c](TubeShape &s) { s.to[c] += 1; }));
@@ -318,7 +320,9 @@ std::vector<std::string> all_hashes()
     for (const uint32_t v : m.indices) {
       h.u32(v);
     }
-    out.push_back(h.finish().hex().c_str());
+    string text;
+    append_hash(text, h.finish());
+    out.push_back(text.c_str());
   }
   return out;
 }

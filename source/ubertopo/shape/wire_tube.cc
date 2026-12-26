@@ -52,7 +52,7 @@ public:
     constexpr double kAside[kTubeSides] = {1, 0.5, -0.5, -1, -0.5, 0.5};
     constexpr double kAbove[kTubeSides] = {0, kHalfRoot3, kHalfRoot3, 0, -kHalfRoot3, -kHalfRoot3};
     double3 at[2]; /* the point, and its derivative: a unit vector in plan, and the slope */
-    middle_->eval(i == pieces_ ? curve_.d : curve_.d * i / pieces_, 1, at, curves::Side());
+    middle_->eval(i == pieces_ ? curve_.d : curve_.d * i / pieces_, 1, at);
     const double x = curve_.ux, y = curve_.uy, slope = at[1][2], length = std::sqrt(1 + slope * slope);
     const double ahead[3] = {x / length, y / length, slope / length};
     /* level, to the left of the wire; and square to both, upwards */

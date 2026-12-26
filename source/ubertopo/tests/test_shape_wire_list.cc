@@ -241,6 +241,26 @@ void test_placements()
   UT_CHECK(std::fabs(distant.origin[0] - far[0]) <= 50 && distant.origin[1] == std::floor(distant.origin[1]));
 }
 
+/* What the hash of a list has in it, beside tubes and keys. */
+void test_content()
+{
+  std::string why;
+  BodyParts parts = fan_of_wires(1);
+  parts.materials[0] = "";
+  const ObjectPtr one = built_body(parts, why);
+  const auto content = [&](std::array<const char *, 3> materials, double last) {
+    Bodies three;
+    three.append(placed(one, "a", turned_by_90(0, 0, 0), materials[0]));
+    three.append(placed(one, "b", turned_by_90(500, 0, 0), materials[1]));
+    three.append(placed(one, "c", turned_by_90(last, 0, 0), materials[2]));
+    return list_of(mesh_of(three)).content;
+  };
+  const PersistentId usual = content({"copper", "steel", "copper"}, 100);
+  UT_CHECK(content({"copper", "steel", "copper"}, 100) == usual);
+  UT_CHECK(!(content({"copper", "steel", "steel"}, 100) == usual) && !(content({"copper", "steel", ""}, 100) == usual));
+  UT_CHECK(!(content({"copper", "steel", "copper"}, 100.5) == usual));
+}
+
 /* A wire of 40 m along x with a sag of 0.9 m has a box that is easy to say. */
 void test_box()
 {
@@ -457,6 +477,7 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   test_placements();
+  test_content();
   test_box();
   test_refusals();
   test_shared();

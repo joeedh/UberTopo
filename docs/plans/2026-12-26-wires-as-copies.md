@@ -1,6 +1,7 @@
 # Wires of generated power lines, drawn as copies
 
-Status: **draft 2** (2026-12-26), after the [pressure test](2026-12-26-wires-as-copies/pressure-test.md). Not approved.
+Status: **draft 2** (2026-12-26), after the [pressure test](2026-12-26-wires-as-copies/pressure-test.md). Not approved. Stage 1 is built:
+[outcome](2026-12-26-wires-as-copies/outcome.md).
 
 What draft 2 changed:
 - forgedcc has more to change. Otherwise every picture with bounced light warns about copies, for buildings without wires too, and a
@@ -68,7 +69,10 @@ Marks: [run] a throwaway prototype did it, [read] seen in the code, [inferred] f
 - Two wires that differ only by a turn about the vertical or a shift share a tube, since `wire.span` puts both in the same frame
   [read]. On flat ground a line needs about one tube for each kind of wire. On uneven ground nearly every pair of poles has its own:
   4,208 wires had 2,094 tubes [run].
-- **A copy's key** is a hash of the placement's id, the wire's id in its body, and a count for placements that are shown twice.
+- **What is listed:** the wires of `PlacedMesh::placements`. `build_placed_mesh` has already dropped a body that is there twice with the
+  same id in the same place, so its wires are listed once, as its faces are.
+- **A copy's key** is a hash of the placement's id, the wire's id in its body, and a count for placements that have the same id in
+  different places.
   All 4,208 keys were different, and the same after a second run [run].
 - **The list's version** comes from the process's counter, as the mesh's does.
   - If the new list has the same content as the block's last one, the block keeps the old list with its version. The list is
@@ -134,7 +138,8 @@ Marks: [run] a throwaway prototype did it, [read] seen in the code, [inferred] f
 - **`localBounds`** includes the tubes, as coredcc asks [read]. A block with nothing but wires has bounds for the first time, and
   can be picked.
 - **`byteSize`** adds the list: 0.75 MB for 4,208 wires, next to 115 MB for the block's own mesh [run].
-- **`Failed`:** more than coredcc's 4,194,304 copies gives a sentence like the one for too many triangles.
+- **`Failed`:** more than coredcc's 4,194,304 copies gives a sentence like the one for too many triangles. So does a wire whose
+  coordinates don't fit into floats, because coredcc refuses such a list.
 - **`materials`** lists the wires' names too. Without that, a script that makes a material for each name misses `wire` [run].
 - **Materials:** a wire's name without a material gives forgedcc's usual sentence, "No material for 'wire'" [run].
 - **A host that doesn't draw copies** sees what it sees today.
@@ -179,8 +184,8 @@ Both go into one pull request, so that master never has the wrong keys described
 - **Tube as a mesh:** every edge has two triangles, the volume is positive and that of a 6-sided rod, both ends are at the wire's
   ends.
 - **Sharing:** turned and shifted wires give one tube. Another radius, sag or height gives another.
-- **List:** the same after another material on a pole; after a moved pole only that pole's keys and tubes differ; one placement
-  shown twice gives two keys.
+- **List:** the same after another material on a pole; after a moved pole only that pole's tubes and places differ, and no key; one
+  placement shown twice gives one copy, and the same id in two places gives two keys.
 - **Rectangles:** in the air beside a wire they select nothing, and across a wire they select the object.
 - **Picking:** rays through every triangle, the block's own and the tubes', against `pickScene`: face or wire, key and distance. The
   test already works so for faces. Also clicks at walls behind wires, with and without a pick radius.
