@@ -180,3 +180,33 @@ Part of [the plan](../2026-12-25-terrain-and-road.md). 2026-12-25, by an agent t
 - The changes in section 4 were tried only for the foot of the slope (in the prototype), the names (simulated) and the speed (in copies of the files). **The closing faces along the edge weren't tried.**
 - Real height data. All ground here comes from formulas.
 - Other compilers and processors for the triangles.
+
+## 7. What draft 2 did with it
+
+By the author of draft 2, with [more experiments](../2026-12-25-terrain-and-road.md#3-what-was-tried-for-this-plan). The text above is unchanged.
+
+| Finding | Change |
+|---|---|
+| 1. Lost corners | Accepted. Closing faces follow the tile's edge and go through its corners. `corridor.place` compares the area with the square, and P10 also the corners and the outline. This was the untried part, and works |
+| 2. Steps in the ground | Accepted: the foot is a line of limited change. It also has to cross the tile's edge only once, so its change is limited more there. Terraces, banks and noise are in P5 and the stop rule |
+| 3. Names of stations | Accepted, **with one difference:** only the middles of bends are special places, not the ends of arcs and the rows of the profile. A radius 5% larger then renames stations on 7% of the roads instead of 41%. So two special places are rarely close, and the later station gives way |
+| 4. The step at the edge | Accepted: road and slopes are cut along the edge. The line begins and ends on the edge or beyond it |
+| 5. Wrong or unlisted messages | Accepted. Slopes are checked for folding. Roads along an edge or with both ends on one edge are built, unless a foot runs beside the edge. All known refusals are on the list |
+| 6. The recipe for a road that follows the ground | Accepted, as an op of its own, `ground.follow`. With `even`, rows would lie close together at bends. Bends may touch |
+| 7. Speed of stage 1 | Accepted: each surface is checked once |
+| Section 3: the outline, P5, corners and steps | Accepted: P10, tiles of 600 m, new kinds of roads and ground |
+| Section 3: no distance for "close to itself" | Accepted: 1 m, on the flattened outline |
+| Section 3: `g3.*`, `all_ops.txt` | Accepted: stage 7, and every stage that adds ops |
+| Section 3: `BodyParts`, `body_bytes`, a failed build | Accepted: stage 2. Straight edges need a tolerance too, which wasn't known. Wires and curved faces in one body are refused |
+| Section 3: loading builds again | Accepted: in the table of times. Not measured |
+| Section 3: the ground isn't a solid | Accepted: sides, bottom, and a space stated as solid |
+| Question 1: `verge` as a parameter | Accepted, no question any more. **0.02 m doesn't work with the new foot:** 5 of 100 roads fit. The least is 0.1 m |
+| Question 2: the cost that was left out | Accepted: the cut view is solved by the solid, the level pad is named in the question |
+| Question 3: `road3` | No question any more, a line under "needs no answer" |
+| The missing question about a ragged edge | Not needed, since the edge is straight |
+
+**Rejected:** the ends of arcs and rows of the profile as special places (finding 3), and the lower limit of 0.02 m. Everything else is accepted.
+
+**What the experiments found in addition**
+- The checker's proof for a straight edge on a road's surface fails where the edge crosses a joint of the road's line. It needs a small change in `curves/deviation.cc`.
+- A long piece of a tight bend can't be built, if the straight line between its ends cuts through a block. Such borders get more corners.
