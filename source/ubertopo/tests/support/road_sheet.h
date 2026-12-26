@@ -19,7 +19,7 @@
 #include "ubertopo/curves/offset.h"
 #include "ubertopo/curves/pcurve.h"
 #include "ubertopo/curves/road.h"
-#include "ubertopo/curves/road_build.h"
+#include "ubertopo/gen/road/road_build.h"
 
 namespace ubertopo::test {
 

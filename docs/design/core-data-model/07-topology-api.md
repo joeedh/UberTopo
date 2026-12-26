@@ -811,7 +811,7 @@ Plan 2026-11-18-p4b-surfaces.md; DEC-019.
 - **`SurfaceEval`** (`surface.h`): `eval(u, v, n, out)` gives S and its partials to
   order 2, with one-sided limits at breaks. `eval_piece` evaluates on a given link.
   It also reports `eval_error`, `deriv_eval_error(k)` and box derivative bounds.
-- **`build_road`** (`road_build.h`), a generator helper and not a kind: from a
+- **`build_road`** (`gen/road/road_build.h`), a generator helper and not a kind: from a
   reference, a centre profile and a cross-section of links, it interns the `road3`
   and each border's `offset2`, `alignment3` carrier and `graph2` pcurve.
 
@@ -907,7 +907,7 @@ Plan 2026-11-29-p4c-daylighting.md; DEC-024.
 - **Daylighting** (`daylight.h`), not a kind: `fit_daylight` finds the switches and the
   daylight distance d(s) by root finding, and fits d with Hermite pieces. A run ending at a
   switch ends at d = 0 exactly. Failures name a reason and a station (`DaylightFail`).
-- **`build_daylight`** (`daylight_build.h`), a generator helper: interns one side's
+- **`build_daylight`** (`gen/road/daylight_build.h`), a generator helper: interns one side's
   `slope3`, the daylight carrier with its `graph2` pcurve, and the cross `segment2`s. It
   then certifies each daylight edge on both surfaces, refining the fit for up to 8
   rounds, and returns each edge's `.e.tol`.

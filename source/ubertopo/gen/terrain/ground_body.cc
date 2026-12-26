@@ -3,7 +3,6 @@
 #include "ubertopo/gen/terrain/ground_body.h"
 
 #include "ubertopo/curves/drape.h"
-#include "ubertopo/curves/road_build.h"
 #include "ubertopo/topo/curve_geom.h"
 
 #include <algorithm>

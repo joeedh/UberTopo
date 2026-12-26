@@ -32,8 +32,8 @@
  * flattens into a near-zero segment, so the first form is the one used.
  *
  * The output is d and g over the whole domain (d is C0 at switches, where
- * it is 0); daylight_build.h forms the carrier from them and certifies the
- * final edges. */
+ * it is 0). gen/road/daylight_build.h forms the carrier from them and
+ * certifies the final edges. */
 
 #include <cstdint>
 
