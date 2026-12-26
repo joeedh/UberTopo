@@ -216,7 +216,8 @@ inline dcc::GeneratedRun one_run(World &w, dcc::Generators &gens)
 inline bool same_mesh(const PlacedMesh &a, const PlacedMesh &b)
 {
   const auto same = [](const auto &x, const auto &y) { return std::equal(x.begin(), x.end(), y.begin(), y.end()); };
-  return same(a.positions, b.positions) && same(a.indices, b.indices) && same(a.materials, b.materials);
+  return same(a.positions, b.positions) && same(a.normals, b.normals) && same(a.indices, b.indices) &&
+         same(a.materials, b.materials);
 }
 
 } // namespace

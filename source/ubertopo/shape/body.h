@@ -4,6 +4,7 @@
  * (docs/plans/2026-12-24-simple-building/shape.md). body.finish makes it of a shape, and the host reads it. */
 
 #include "ubertopo/proc/nodes/collection.h"
+#include "ubertopo/curves/curve.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/occupancy.h"
 
@@ -52,6 +53,21 @@ struct BodyParts {
     uint32_t name = 0, material = 0;
     double thickness = 0;
     ident::PersistentId draw_key;
+    /** An entry of `geometry`: a road3, a slope3 or a heightfield. Without one, the face is as flat as its corners. */
+    litestl::attr::PoolRef surface;
+    /** The front of the face is on the back of the surface. Roads and ground have their front above. */
+    bool reversed = false;
+  };
+  /** What an edge of a face has besides its two ends: a curve, a tolerance, or both. */
+  struct Edge {
+    /** Places in `vertices`. */
+    uint32_t from = 0, to = 0;
+    /** An entry of `geometry`: a curve in space. Without one, the edge is straight. */
+    litestl::attr::PoolRef curve;
+    /** The parameters of the curve at `from` and at `to`. */
+    double t0 = 0, t1 = 0;
+    /** In steps: how far the edge may be from the surfaces of its faces, beside rounding. */
+    double tolerance = 0;
   };
   /** An edge that hangs between two vertices as a catenary and belongs to no face. */
   struct Wire {
@@ -69,6 +85,17 @@ struct BodyParts {
   Vector<Face> faces;
   Vector<Wire, 1> wires;
   Vector<uint32_t> corners, loop_sizes;
+  /** Only the edges that have something to say, each once and in either direction. */
+  Vector<Edge, 1> edges;
+  /** Empty, or one for each of `corners`: the line on the face's surface that belongs to the edge which starts there.
+   * It is an entry of `geometry`, a segment2 in the direction of the loop for a straight edge, or a graph2 for a curve.
+   * The null ref if the face has no surface, or a heightfield. */
+  Vector<litestl::attr::PoolRef, 1> lines;
+  /** The surfaces, curves and lines. curves::register_pools() has to prepare it before the first one goes in. */
+  litestl::attr::PoolStore geometry;
+  /** In steps: how close the straight pieces are that stand in for a curve, and the largest tolerance that an edge may
+   * have. 0 leaves what every complex has, which is meant for metres and too small for a body with curves. */
+  double skeleton_tolerance = 0, edge_tolerance = 0;
   /** What is in each space. */
   Vector<std::pair<ident::PersistentId, topo::Occupancy>> inside;
   Vector<string, 1> classes, materials;
@@ -85,7 +112,7 @@ struct BodyParts {
 struct BodyFault {
   enum class Kind : uint8_t {
     None,
-    /** The builder refuses a face, and `text` says why. `others` more faces are refused. */
+    /** The builder refuses a face, or its surface doesn't fit it, and `text` says why. `others` more are refused. */
     Face,
     /** Some of `faces`, which meet at an edge, lie on each other. */
     Overlap,
@@ -111,8 +138,10 @@ struct BodyFault {
   uint32_t others = 0;
 };
 
-/** Makes the complex and freezes it. @p bent gets the number of faces that aren't exactly flat. False, with a fault,
- * if the builder or the regions refuse it, or if the sides of the faces don't fit the rooms that the faces enclose. */
+/** Makes the complex and freezes it. @p bent gets the number of faces whose corners aren't exactly in one plane.
+ * False, with a fault, if the builder or the regions refuse it, or if the sides of the faces don't fit the rooms that
+ * the faces enclose. Whether the edges of curved faces lie on their surfaces is only checked by check_body()
+ * (body_curves.h). Wires and curved faces can't be in one body. */
 bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault);
 
 /** The parts that give the body again. False if it lacks a column that every body has, or if an edge without faces

@@ -136,7 +136,7 @@ uint32_t PlacedMesh::number(int placement, uint32_t row) const
 
 int64_t PlacedMesh::bytes() const
 {
-  int64_t sum = int64_t(sizeof(*this)) + int64_t(positions.size() * sizeof(float)) +
+  int64_t sum = int64_t(sizeof(*this)) + int64_t((positions.size() + normals.size()) * sizeof(float)) +
                 int64_t(indices.size() * sizeof(uint32_t)) + int64_t(parts.size() * sizeof(Part)) +
                 int64_t(placements.size() * sizeof(Placement));
   litestl::util::Set<const proc::Object *> seen;
@@ -291,9 +291,11 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
   }
 
   out.positions.reserve_exact(size_t(sum.vertices) * 3);
+  out.normals.reserve_exact(size_t(sum.vertices) * 3);
   out.indices.reserve_exact(size_t(sum.indices));
   out.parts.reserve_exact(size_t(sum.parts));
   Vector<uint32_t, 1> material; /* by Body::materials */
+  Vector<litestl::math::double3> bent; /* by corner of a face */
   for (size_t i = 0; i < drawn.size(); i++) {
     const PlacedBody &b = *drawn[i];
     const Tessellated &t = different[which[i]];
@@ -311,6 +313,19 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
       part.face = out.faces + p.face;
       part.material = material[t.material_of(p.face)];
       turn_normal(b.matrix, p.normal, part.normal);
+      const bool curved = face.status == topo::TessFaceStatus::Surfaced;
+      if (curved) {
+        topo::corner_normals(face, p.normal, bent);
+      }
+      for (size_t c = 0; c < face.pts.size(); c++) {
+        float normal[3] = {part.normal[0], part.normal[1], part.normal[2]};
+        if (curved) {
+          turn_normal(b.matrix, bent[c], normal);
+        }
+        for (const float n : normal) {
+          out.normals.append(n);
+        }
+      }
       for (const auto &corner : face.pts) {
         const litestl::math::double3 steps = geom::to_double3<geom::Lattice>(corner);
         const double own[3] = {steps[0] * kStep, steps[1] * kStep, steps[2] * kStep};

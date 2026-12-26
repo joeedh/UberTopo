@@ -5,7 +5,9 @@
  *
  * - The mesh is in metres. A body has whole steps of 2^-13 m. Its placement moves it, and the result is a float. 1 km
  *   from the origin that is right to about 0.06 mm, and at 10 km to about 1 mm.
- * - Every face has its own vertices and one normal. The normal comes from the exact coordinates.
+ * - Every face has its own vertices, each with a normal. In a flat face all have the same one, which comes from the
+ *   exact coordinates. In a face on a curved surface each is the mean of those of the face's triangles around the
+ *   vertex, by area.
  * - A mirrored placement turns the triangles round, so that their front stays outside.
  * - Wires have no faces. They are counted, and not drawn.
  *
@@ -20,7 +22,7 @@
 namespace ubertopo::shape {
 
 /** Goes into the key of a mesh, beside what it was made of. It has to change when the same bodies give another mesh. */
-inline constexpr uint32_t kPlacedMeshVersion = 1;
+inline constexpr uint32_t kPlacedMeshVersion = 2;
 
 /** A body, and where it stands. */
 struct PlacedBody {
@@ -75,7 +77,7 @@ struct PlacedMesh {
     uint32_t face = 0;
     /** A place in `materials`. */
     uint32_t material = 0;
-    /** Of length 1. */
+    /** Of length 1. Of the whole face, also if it is curved. */
     float normal[3] = {0, 0, 0};
   };
   /** By face number: all faces of the first placement, then all of the second, and so on. */
@@ -97,8 +99,8 @@ struct PlacedMesh {
     ident::PersistentId placement_id, face_id;
   };
 
-  /** Three for each vertex, and three for each triangle. */
-  Vector<float> positions;
+  /** Three for each vertex, and three for each triangle. The normals have length 1. */
+  Vector<float> positions, normals;
   Vector<uint32_t> indices;
   /** By vertex. */
   Vector<Part> parts;
