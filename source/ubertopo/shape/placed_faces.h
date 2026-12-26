@@ -63,15 +63,16 @@ struct FaceFacts {
   /** The face's own material, or else that of its placement. Empty if there is neither. */
   std::string_view material;
   /** In square metres, without its holes. From the exact corners. Of a face that isn't quite flat it is the area that
-   * is seen along `normal`. */
+   * is seen along `normal`. Of a face with a curved surface or edge it is the sum of its triangles, as drawn. */
   double area = 0;
   /** In metres. A number that a later step can use, and nothing in the shape. 0 if nobody stated it. */
   double thickness = 0;
-  /** Of length 1, in the space of the mesh, to the front of the face. All 0 if the face has no area. */
+  /** Of length 1, in the space of the mesh, to the front of the face. A mean, if the face is curved. All 0 if the face
+   * has no area. */
   double normal[3] = {0, 0, 0};
 };
 /** Of the face with this number in the picture, also if it isn't drawn. Nothing for a number that no face has. It walks
- * the corners of the face. */
+ * the corners of the face, or its triangles. */
 FaceFacts face_facts(const PlacedMesh &mesh, uint32_t number);
 
 } // namespace ubertopo::shape

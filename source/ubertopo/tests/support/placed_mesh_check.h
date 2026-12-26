@@ -131,10 +131,11 @@ inline std::string areas_text(const SumsByMaterial &sums)
 }
 
 /** What holds for every mesh: the ranges of its parts, normals that fit the triangles, bounds, sorted names that are
- * all used, and the meaning of each number. */
-inline bool is_sound(const PlacedMesh &m)
+ * all used, and the meaning of each number. @p least is the smallest cosine between a normal and its triangle's: a
+ * curved face needs a smaller one. */
+inline bool is_sound(const PlacedMesh &m, double least = 0.999)
 {
-  bool good = m.vertex_count() * size_t(3) == m.positions.size();
+  bool good = m.vertex_count() * size_t(3) == m.positions.size() && m.normals.size() == m.positions.size();
   std::vector<bool> used(m.materials.size());
   double lo[3] = {1e300, 1e300, 1e300}, hi[3] = {-1e300, -1e300, -1e300};
   uint32_t vertex = 0, index = 0, face = 0;
@@ -149,8 +150,16 @@ inline bool is_sound(const PlacedMesh &m)
       return false;
     }
     used[p.material] = true;
-    const float *n = p.normal;
-    good = std::fabs(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] - 1) < 1e-6;
+    const auto has_length_1 = [](const float *n) {
+      return std::fabs(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] - 1) < 1e-6;
+    };
+    good = has_length_1(p.normal);
+    bool bent = false; /* then the face's own normal is only a mean */
+    for (uint32_t v = p.first_vertex; v < vertex; v++) {
+      const float *own = m.normals.data() + 3 * size_t(v);
+      good = good && has_length_1(own);
+      bent = bent || !std::equal(own, own + 3, p.normal);
+    }
     for (uint32_t t = p.first_index; t < index; t += 3) {
       double at[3][3], own[3] = {0, 0, 0};
       for (int k = 0; k < 3; k++) {
@@ -167,7 +176,11 @@ inline bool is_sound(const PlacedMesh &m)
         add_corner(at[k], at[(k + 1) % 3], own);
       }
       const double area = std::sqrt(own[0] * own[0] + own[1] * own[1] + own[2] * own[2]);
-      good = area > 0 && (own[0] * n[0] + own[1] * n[1] + own[2] * n[2]) / area > 0.999;
+      const auto fits = [&](const float *n) { return own[0] * n[0] + own[1] * n[1] + own[2] * n[2] > least * area; };
+      good = area > 0 && (bent || fits(p.normal));
+      for (int k = 0; k < 3; k++) {
+        good = good && fits(m.normals.data() + 3 * size_t(m.indices[t + k]));
+      }
     }
     const PlacedMesh::Face f = m.face(p.face);
     good = good && f.placement >= 0 && f.placement_id == m.placements[f.placement].id;

@@ -126,16 +126,12 @@ cd::Status Generated::fill(cd::GeometrySink &sink) const
     if (out.empty()) {
       return refused();
     }
+    if (normal) {
+      std::copy(m.normals.begin(), m.normals.end(), out.begin());
+      continue;
+    }
     for (size_t p = 0; p < m.parts.size(); p++) {
-      const shape::PlacedMesh::Part &part = m.parts[p];
-      for (uint32_t v = part.first_vertex; v < m.vertex_end(p); v++) {
-        if (normal) {
-          std::copy(part.normal, part.normal + 3, out.begin() + 3 * size_t(v));
-        }
-        else {
-          out[v] = float(part.face);
-        }
-      }
+      std::fill(out.begin() + m.parts[p].first_vertex, out.begin() + m.vertex_end(p), float(m.parts[p].face));
     }
   }
   return cd::Status();

@@ -130,6 +130,44 @@ static void doubled_area(const Body &body, FaceRef f, double out[3])
   });
 }
 
+/* Its corners alone don't tell the area. */
+static bool is_curved(const Body &body, FaceRef f)
+{
+  const auto &k = body.k;
+  bool curved = !k.faces.get<".f.surface">()[f.i].none();
+  k.for_each_loop(f, [&](topo::LoopRef l) {
+    k.for_each_coedge(l, [&](topo::CoedgeRef c) {
+      curved = curved || !k.edges.get<".e.curve">()[k.edge_of(c).i].none();
+    });
+  });
+  return curved;
+}
+
+/* The area and the normal of a curved face, from its triangles. */
+static void measure_triangles(const PlacedMesh &mesh, uint32_t number, FaceFacts &out)
+{
+  const PlacedMesh::Part *first = mesh.parts.data(), *end = first + mesh.parts.size();
+  const PlacedMesh::Part *part =
+      std::lower_bound(first, end, number, [](const PlacedMesh::Part &p, uint32_t n) { return p.face < n; });
+  if (part == end || part->face != number) {
+    return;
+  }
+  for (uint32_t i = part->first_index; i < mesh.index_end(size_t(part - first)); i += 3) {
+    const float *at[3];
+    for (int c = 0; c < 3; c++) {
+      at[c] = mesh.positions.data() + 3 * size_t(mesh.indices.data()[i + c]);
+    }
+    double n[3];
+    for (int c = 0; c < 3; c++) {
+      const int d = (c + 1) % 3, e = (c + 2) % 3;
+      n[c] = (double(at[1][d]) - at[0][d]) * (double(at[2][e]) - at[0][e]) -
+             (double(at[1][e]) - at[0][e]) * (double(at[2][d]) - at[0][d]);
+    }
+    out.area += std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) / 2;
+  }
+  std::copy(part->normal, part->normal + 3, out.normal);
+}
+
 FaceFacts face_facts(const PlacedMesh &mesh, uint32_t number)
 {
   FaceFacts out;
@@ -150,6 +188,10 @@ FaceFacts face_facts(const PlacedMesh &mesh, uint32_t number)
   }
   if (const auto *thickness = topo::attr::find<FaceThickness>(body.k.faces.group())) {
     out.thickness = (*thickness)[face.row];
+  }
+  if (is_curved(body, FaceRef(face.row))) {
+    measure_triangles(mesh, number, out);
+    return out;
   }
   double own[3] = {0, 0, 0};
   doubled_area(body, FaceRef(face.row), own);

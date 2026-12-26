@@ -4,6 +4,7 @@
 
 #include "ubertopo/curves/catenary.h"
 #include "ubertopo/proc/bytes.h"
+#include "ubertopo/shape/body_curves.h"
 #include "ubertopo/topo/builder.h"
 #include "ubertopo/topo/freeze.h"
 #include "ubertopo/topo/io.h"
@@ -47,9 +48,6 @@ static const char *face_fault_text(topo::BuildCode code)
   }
 }
 
-/* The places in BodyParts::faces, by id. */
-using FacePlaces = Map<PersistentId, uint32_t>;
-
 static bool say_build_fault(const Complex &k, const topo::BuildReport &report, const FacePlaces &places,
                             BodyFault &fault)
 {
@@ -82,12 +80,17 @@ static bool say_build_fault(const Complex &k, const topo::BuildReport &report, c
   return fault.kind == BodyFault::Kind::None;
 }
 
-/* The regions can't be built. The global check finds which faces touch, if any do. */
-static void say_region_fault(const Complex &k, const topo::RegionReport &report, const FacePlaces &places,
+/* The regions can't be built. The global check finds which faces touch, if any do. It takes too long if there are
+ * @p curved ones, so then there is only the reason. */
+static void say_region_fault(const Complex &k, const topo::RegionReport &report, const FacePlaces &places, bool curved,
                              BodyFault &fault)
 {
   fault.kind = BodyFault::Kind::Touching;
-  for (const topo::ValidationIssue &issue : topo::validate(k, topo::ValidateLevel::Global).issues) {
+  topo::ValidationReport found;
+  if (!curved) {
+    found = topo::validate(k, topo::ValidateLevel::Global);
+  }
+  for (const topo::ValidationIssue &issue : found.issues) {
     if (issue.code == topo::ValidateCode::FaceIntersection) {
       fault.faces.append(places.lookup(k.face_id(FaceRef(issue.index))));
       fault.faces.append(places.lookup(k.face_id(FaceRef(issue.other_face))));
@@ -308,9 +311,12 @@ bool build_body(BodyParts parts, Body &out, uint32_t &bent, BodyFault &fault)
     fault.text = string("a wire can't hang there: ") + error;
     return false;
   }
+  if (!set_curves(out.k, parts, places, fault)) {
+    return false;
+  }
   topo::RegionReport regions;
   if (!topo::build_regions(out.k, regions)) {
-    say_region_fault(out.k, regions, places, fault);
+    say_region_fault(out.k, regions, places, states_curves(parts), fault);
     return false;
   }
   if (!check_rooms(out.k, places, fault)) {
@@ -446,7 +452,11 @@ bool parts_of(const Body &body, BodyParts &out)
   });
   out.classes = body.classes;
   out.materials = body.materials;
-  return wires_of(k, number, out) && user_columns(k, out);
+  if (!wires_of(k, number, out)) {
+    return false;
+  }
+  curves_of(k, number, out);
+  return user_columns(k, out);
 }
 
 /* ---- The estimate for the cache ---- */
@@ -495,6 +505,9 @@ static int64_t body_bytes(const Body &body)
     uint32_t wires = 0;
     k.edges.for_each_live([&](uint32_t e) { wires += is_wire(k, e); });
     sum += kWirePoolBytes + kWireBytes * int64_t(wires);
+  }
+  else {
+    sum += geometry_bytes(k);
   }
   const topo::FrozenCaches &c = k.caches;
   for (const litestl::util::Vector<uint32_t> *v : {&c.v2e_off, &c.v2e, &c.shell_off, &c.shell_sides, &c.face_incl_off,
@@ -620,6 +633,10 @@ static ObjectPtr read_body(const ReadContext &, std::string_view bytes, string &
       memcmp(w.data(), bytes.data(), bytes.size()) != 0)
   {
     why = "a complex that body.finish doesn't make";
+    if (fault.text.size() > 0) {
+      append(why, ": ");
+      append(why, view(fault.text));
+    }
     return ObjectPtr();
   }
   return make_object(std::move(made));

@@ -98,6 +98,7 @@ target_link_libraries(ubertopo_ops PUBLIC ubertopo_topo)
 # 2026-12-24-simple-building). body.realize joins bodies with csg/. A run part: no coredcc.
 add_library(ubertopo_shape STATIC shape/frame_fit.cc shape/outline.cc shape/profile.cc shape/profile_ops.cc
             shape/shape.cc shape/shape_maker.cc shape/shape_ops.cc shape/extrude.cc shape/shape_faces.cc shape/body.cc
+            shape/body_curves.cc
             shape/body_finish.cc shape/openings.cc shape/openings_check.cc shape/roof.cc shape/path.cc
             shape/path_ops.cc shape/stations.cc shape/corner_checks.cc shape/section.cc shape/sweep_ops.cc
             shape/sweep.cc shape/footprints.cc shape/face_cross.cc shape/revolve.cc shape/mirror.cc

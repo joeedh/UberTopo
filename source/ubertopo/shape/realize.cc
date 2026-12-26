@@ -5,6 +5,7 @@
 
 #include "ubertopo/proc/nodes/assembly.h"
 #include "ubertopo/proc/nodes/column_call.h"
+#include "ubertopo/shape/body_curves.h"
 #include "ubertopo/shape/join_parts.h"
 #include "ubertopo/shape/shape_maker.h"
 #include "ubertopo/topo/validate.h"
@@ -193,6 +194,9 @@ bool Assembled::read_parts()
         parts_of(static_cast<const Body &>(*content), read); /* every body has the columns */
         if (read.wires.size() > 0) {
           return fail(number, "it is a body with wires, which can't be part of another body");
+        }
+        if (states_curves(read)) {
+          return fail(number, "it is a body with curved faces or edges, and only bodies of flat faces can be joined");
         }
         known.add(content, int(bodies.size()));
         bodies.append(PartFaces(std::move(read)));
