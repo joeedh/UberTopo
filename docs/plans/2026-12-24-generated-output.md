@@ -1,6 +1,6 @@
 # A block that shows a graph's output (milestone K1)
 
-- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). Being built since 2026-12-25, on the branch `procedural/generated-output`. Stages 1 and 2 are built ([outcome](2026-12-24-generated-output-outcome.md)). Plan 6 is merged.
+- **Status:** **draft 2**, after a [pressure test](2026-12-24-generated-output/pressure-test.md) with a prototype. Approved by the owner on 2026-12-24 with its recommendations ([PD-031 to PD-034](../procedural-decisions.md#pd-031-to-pd-034-showing-generated-output-in-a-document-milestone-k1-2026-12-24)). Being built since 2026-12-25 ([outcome](2026-12-24-generated-output-outcome.md)). Stages 1 and 2 are merged (UberTopo#21), stage 3 is built on forgedcc's branch `procedural-generated-output`, and UberTopo's half of stage 4 on `procedural/generated-faces`. Plan 6 is merged.
 - **Asked for by** forge-planner on 2026-12-24, for milestone K1 of the strategy: a generated building seen in a forgedcc render. The owner agreed to the request for a plan.
 - **Not in this plan:** what a material's name means, and drawing an object with several materials. forge-planner writes that plan, for forgedcc.
 - **How claims are marked:** [run] in the prototype, [read] in the source, [inferred] from it, or **not checked**. coredcc was read at `172d291`, UberTopo at `a057c48`.
@@ -119,7 +119,8 @@
 ## 6. Selecting a generated face
 
 - **A stored selection** is a reference to `faces["PLACEMENT/FACE"]` of the block, with the persistent ids of both. It survives a new run if the graph makes the same face again, and is "not found" otherwise.
-- **A face's properties** can be read: its class (`wall`, `window`), its material, its placement's id and its area.
+- **A face's properties** can be read: its class (`wall`, `window`), its material, its placement's id, its area, its normal and its thickness.
+- **A key can belong to two faces** if the block shows several outputs with the same placement at different places, or several bodies without a placement. Then it finds nothing, and says that it is ambiguous.
 - **Two functions give a reference:** one from the number in a picture, one from a hit's placement and face. The second stays right when instances come. Both give nothing if the block has a newer version.
 - **It isn't an address in the graph.** Which node made a face, and changing single faces by hand, belong to the plan for overrides.
 
@@ -147,7 +148,7 @@
 - For the plan about materials:
   - The names come from `materialNames`, and the empty name means "not stated".
   - Sheets are drawn from one side only. The walls of G1 are single faces with their front outside, so its picture isn't affected. The fences of plan 6 are.
-- **The cut view** knows rooms only for the complex of doubles [read]. A cut through a generated building would be filled as if it were solid. forgedcc should warn until it asks this block too. This plan offers the function, with the same result as `render_spaces`.
+- **The cut view** knows rooms only for the complex of doubles [read]. A cut through a generated building would be filled as if it were solid. forgedcc should warn until it asks this block too. This plan offers the function, with the same result as `render_spaces`. **Done** in stage 4: it is `dcc::generated_spaces()`. A cut through G1 fills nothing, because its walls are single faces (PD-004).
 
 ## 8. Stages
 
@@ -155,8 +156,8 @@
 |---|---|---|---|
 | 1 | The new coredcc, the table of ops in `shape/`, the kit with the graph kind | UberTopo | The kind works in a strict host |
 | 2 | The block with its commands, `Generators`, the mesh with materials, bounds, picking. **Done,** in two parts: picking, the kept documents and the random edits were the second | UberTopo | G1 as a mesh, through coredcc's `GeometryBuffers` |
-| 3 | Links, kit, collections, `update`, warnings, the script function, a test that makes G1 from a script | forgedcc | **K1's picture,** in one material until forgedcc's plan for several is built |
-| 4 | References to faces, their properties, the list of rooms; face paths and `pickKey` | both | A face of a building named from a picture |
+| 3 | Links, kit, collections, `update`, warnings, the script function, a test that makes G1 from a script. Built on forgedcc's branch `procedural-generated-output` | forgedcc | **K1's picture,** in one material until forgedcc's plan for several is built |
+| 4 | References to faces, their properties, the list of rooms (UberTopo's half, **done**); face paths, `pickKey` and the cut view (forgedcc's half) | both | A face of a building named from a picture |
 | 5 | `RenderInstances`, wires as tubes. It needs a plan for forgedcc first | both | G2 |
 
 - **G1 from a script** takes 374 calls (87 nodes, 143 links, 76 values and more) [run, counted from the recipe]. With helper functions that is a test of 150 to 200 lines [inferred].
@@ -190,7 +191,7 @@
 | The hash of a run's outputs is there at no extra cost | [read]. It doesn't cover the choice of output or the version of the mesh code |
 | Later versions can load a saved document and show the same | [run] for two documents on Windows with clang. CI has to show it for other systems and compilers |
 | The check of unchanged blocks is cheap | [run]: 0.0003 ms for one block, 0.03 ms for 100, with the real block |
-| The list of rooms works on a frozen body, with mirrored placements | **Not checked** |
+| The list of rooms works on a frozen body, with mirrored placements | [run] in stage 4: for each side of each drawn face of three graphs, a ray through the triangles gives the same answer |
 
 ## 11. Stop rule
 
