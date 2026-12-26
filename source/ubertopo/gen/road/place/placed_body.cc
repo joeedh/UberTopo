@@ -123,7 +123,7 @@ bool build_placed(PlacedRoad &road, bool full, shape::Body &out, string &why)
                             fault.kind == BodyFault::Kind::NoSpace || fault.kind == BodyFault::Kind::OneRoom ||
                             fault.kind == BodyFault::Kind::TwoRooms;
   if (wrong_spaces && !full) {
-    append(why, ". With `check` = `full` the message says which faces touch or cross, after up to a minute");
+    append(why, ". With `check` = `full` the message says which faces touch or cross, which can take minutes");
   }
   else if (wrong_spaces && !shape::check_body(out, issue)) {
     append(why, ". ");

@@ -66,7 +66,7 @@ Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressu
 |---|---|
 | `road.lane` | `before` (optional `lanes`), `key`, parameter `side` (`left`, `right`), `crossfall` = −0.02, `class` = "lane", `material` = "asphalt"; parameter `widths`: list of (key, distance, width), type `lane_width`; `widths_before` (optional, rows that come before `widths`) → `lanes` |
 | `corridor.fit` | `terrain`, `curve`, `lanes`, `cut` = 1.5, `fill` = 2, `verge` = 1, `limit` = 40, `step` = 50, `material` = "grass" → `corridor`, `deepest_cut`, `highest_fill` |
-| `corridor.place` | `ground` (a `body`), `corridor`; parameter `check`: `quick` or `full`, as in `body.finish` → `body` |
+| `corridor.place` | `ground` (a `body`), `corridor`; parameter `check`: `quick` or `full`, as in `body.finish` → `body`, `faces` |
 
 **`road.lane`**
 - Lanes are nodes in a chain, from the curve outwards on each side. Shoulders are lanes with another class. Widths are a list (PD-014), and change smoothly from one row to the next.
@@ -129,7 +129,7 @@ Part of [the plan](../2026-12-25-terrain-and-road.md). **Draft 2, after a pressu
 | Closing face | (side of the road) | `terrain` |
 | A block that stays, a side, the bottom | Kept from `ground` | Kept |
 
-All get the columns `class`, `material`, `key` (the lane's, or the side) and `number` (the station's place along the road).
+**As built** (stage 6), the output `faces` is a table of the pieces of lanes and slopes and of the closing faces. It has the columns `class`, `material`, `key` (the lane's, or the side) and `number` (the station's place along the road, -1 for ground). The body has all of these but `key`, because the columns that an op adds to a body can't be texts.
 
 **What the two corridor ops refuse**
 
@@ -169,6 +169,6 @@ One machine, busy with other builds. Tile of 2 km × 2 km, 401 × 401 samples, r
 |---|---|---|---|
 | `terrain.body` | 2.0 s | 0.32 s, without the sides | 0.4 s |
 | `corridor.fit` | 0.35 s | 0.68 s on average over 400 roads, 1.7 s at most. As built: 0.51 s, 0.8 s at most over 20 | 0.8 s |
-| `corridor.place`, quick check | 6.1 s | 0.3 s for the faces, 0.45 s for the build | 0.8 s |
+| `corridor.place`, quick check | 6.1 s | 0.3 s for the faces, 0.45 s for the build. As built: 0.38 s in all | 0.8 s |
 | Triangles and normals | 3.7 s | 0.45 s | 0.5 s |
-| Loading a saved tile, which builds it again | – | **Not checked** | 0.7 s |
+| Loading a saved tile, which builds it again | – | As built: 0.28 s | 0.7 s |
