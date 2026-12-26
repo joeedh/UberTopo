@@ -11,11 +11,8 @@ using curves::attr::PoolRef;
 using curves::attr::PoolStore;
 using terrain::kSteps;
 
-SlopeFit::SlopeFit(const RoadFrame &frame,
-                   const curves::HeightfieldView &ground,
-                   const FootSamples &foot,
-                   const Fn1D &edge,
-                   int side)
+SlopeFit::SlopeFit(const RoadFrame &frame, const curves::HeightfieldView &ground, const FootSamples &foot,
+                   const Fn1D &edge, int side)
     : frame_(frame), ground_(ground), foot_(foot), edge_(edge), sign_(sign_of(side))
 {
 }

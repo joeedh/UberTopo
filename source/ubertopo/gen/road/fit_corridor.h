@@ -30,11 +30,7 @@ struct FitFault {
 
 /** False, with the fault, if the road can't be made. All distances in a fault are along the curve, from its first
  * point. The settings have to be within their limits. */
-bool fit_corridor(const terrain::Terrain &terrain,
-                  const shape::Path &path,
-                  const Lanes &lanes,
-                  const FitSettings &settings,
-                  Corridor &out,
-                  FitFault &fault);
+bool fit_corridor(const terrain::Terrain &terrain, const shape::Path &path, const Lanes &lanes,
+                  const FitSettings &settings, Corridor &out, FitFault &fault);
 
 } // namespace ubertopo::road

@@ -16,9 +16,7 @@ struct Closeness {
 };
 
 /** Looks at the feet as lines that are off by at most 5 cm. */
-Closeness check_closeness(const Corridor &corridor,
-                          const CorridorCurves &curves,
-                          const curves::attr::PoolStore &store,
+Closeness check_closeness(const Corridor &corridor, const CorridorCurves &curves, const curves::attr::PoolStore &store,
                           const TileEdge &tile);
 
 } // namespace ubertopo::road

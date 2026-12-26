@@ -273,7 +273,7 @@ bool Fitter::check_crossing(const InTile &in, int border, const LineSamples &lin
 bool Fitter::find_corners(const double (&enter)[2], const double (&leave)[2])
 {
   for (int end = 0; end < 2; end++) {
-    const double(&at)[2] = end == 0 ? enter : leave;
+    const double (&at)[2] = end == 0 ? enter : leave;
     Place feet[kSides];
     double offsets[kSides];
     for (const int side : {kLeft, kRight}) {
@@ -449,9 +449,8 @@ bool Fitter::fit_slopes()
   curves::attr::PoolStore store;
   curves::register_pools(store);
   const curves::attr::PoolRef line = curves::store_interner(store)(curves::cesaro2_kind(), line_.plan);
-  SlopeFit fits[kSides] = {
-      SlopeFit(*frame_, ground_, feet_[kLeft], out_.borders[edge_of(kLeft)].offset, kLeft),
-      SlopeFit(*frame_, ground_, feet_[kRight], out_.borders[edge_of(kRight)].offset, kRight)};
+  SlopeFit fits[kSides] = {SlopeFit(*frame_, ground_, feet_[kLeft], out_.borders[edge_of(kLeft)].offset, kLeft),
+                           SlopeFit(*frame_, ground_, feet_[kRight], out_.borders[edge_of(kRight)].offset, kRight)};
   for (SlopeFit &fit : fits) {
     first_knots(borders_, fit.knots);
   }
@@ -568,12 +567,8 @@ bool Fitter::run(const terrain::Terrain &terrain, const shape::Path &path, const
   return true;
 }
 
-bool fit_corridor(const terrain::Terrain &terrain,
-                  const shape::Path &path,
-                  const Lanes &lanes,
-                  const FitSettings &settings,
-                  Corridor &out,
-                  FitFault &fault)
+bool fit_corridor(const terrain::Terrain &terrain, const shape::Path &path, const Lanes &lanes,
+                  const FitSettings &settings, Corridor &out, FitFault &fault)
 {
   return Fitter(terrain, settings, out, fault).run(terrain, path, lanes);
 }

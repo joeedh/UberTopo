@@ -133,17 +133,23 @@ bool add_road_ops(OpTable &table, string &why)
   };
   OpDef lane;
   lane.name = "road.lane";
-  lane.inputs = {InputDef{"before", lanes, true, Value()}, in("key", kString), in("crossfall", kFloat, number(-0.02)),
-                 in("class", kString, text("lane")), in("material", kString, text("asphalt")),
-                 InputDef{"widths_before", width, true, Value()}};
+  lane.inputs = {InputDef{"before", lanes, true, Value()}, in("key", kString),
+                 in("crossfall", kFloat, number(-0.02)),   in("class", kString, text("lane")),
+                 in("material", kString, text("asphalt")), InputDef{"widths_before", width, true, Value()}};
   lane.params = {ParamDef{"side", side, false, Value()}, ParamDef{"widths", width, false, Value()}};
   lane.outputs = {OutputDef{"lanes", lanes}};
   lane.fn = road_lane;
   OpDef fit;
   fit.name = "corridor.fit";
-  fit.inputs = {in("terrain", terrain), in("curve", curve), in("lanes", lanes), in("cut", kFloat, number(1.5)),
-                in("fill", kFloat, number(2)), in("verge", kFloat, number(1)), in("limit", kFloat, number(40)),
-                in("step", kFloat, number(50)), in("material", kString, text("grass"))};
+  fit.inputs = {in("terrain", terrain),
+                in("curve", curve),
+                in("lanes", lanes),
+                in("cut", kFloat, number(1.5)),
+                in("fill", kFloat, number(2)),
+                in("verge", kFloat, number(1)),
+                in("limit", kFloat, number(40)),
+                in("step", kFloat, number(50)),
+                in("material", kString, text("grass"))};
   fit.outputs = {OutputDef{"corridor", corridor}, OutputDef{"deepest_cut", kFloat}, OutputDef{"highest_fill", kFloat}};
   fit.fn = corridor_fit;
   for (OpDef *op : {&lane, &fit}) {

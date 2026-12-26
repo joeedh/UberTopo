@@ -252,8 +252,8 @@ void test_refused()
   UT_CHECK(refuses(line({{"a", -150, 120}, {"b", 150, 120}}), "corridor.fit: the curve never enters the tile"));
   UT_CHECK(refuses(line({{"a", 80, 119.5}, {"b", 120.5, 79}}), "corridor.fit: the curve is in the tile for "));
   /* the line is 4.2 m and 6 m from a corner of the tile */
-  UT_CHECK(refuses(line({{"a", 0, 194}, {"b", 194, 0}}),
-                   "the outer edge of the lane \"left edge\" never enters the tile"));
+  UT_CHECK(
+      refuses(line({{"a", 0, 194}, {"b", 194, 0}}), "the outer edge of the lane \"left edge\" never enters the tile"));
   UT_CHECK(refuses(line({{"a", 0, 191.5}, {"b", 191.5, 0}}), "the foot of the left slope never enters the tile"));
   /* a bend near the edge, whose outer side leaves the tile for a while */
   UT_CHECK(refuses(line({{"a", -150, -60}, {"b", 0, 140, 60, 0}, {"c", 150, -60}}),
@@ -266,11 +266,12 @@ void test_refused()
   UT_CHECK(refuses(straight(40),
                    "corridor.fit: the right slope doesn't meet the ground within 40 m at the distance 50.25 m; 9.86 m "
                    "of height are left there"));
-  UT_CHECK(refuses(with(straight(12), [](RoadCase &c) {
-                     c.ground = Heights(41, 41, [](int, int) { return 10.0; });
-                     c.margin = 0;
-                     c.points = {{"a", -150, 92}, {"b", 150, 92}};
-                   }),
+  UT_CHECK(refuses(with(straight(12),
+                        [](RoadCase &c) {
+                          c.ground = Heights(41, 41, [](int, int) { return 10.0; });
+                          c.margin = 0;
+                          c.points = {{"a", -150, 92}, {"b", 150, 92}};
+                        }),
                    "corridor.fit: the foot of the left slope is beyond the samples of the terrain at the distance "));
 
   /* tight bends */

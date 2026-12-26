@@ -60,7 +60,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-barriers.md](design/procedural-barriers.md) — How to make a fence, a noise wall and a power line with a graph: the order of the nodes, when to join parts and when to place them, what a group should give, and what can go wrong when users change the inputs
 
-- [procedural-terrain.md](design/procedural-terrain.md) — Ground and the line of a road: nodes, commands, costs
+- [procedural-terrain.md](design/procedural-terrain.md) — Ground and roads: nodes, commands, costs
 
 - [procedural-generated-block.md](design/procedural-generated-block.md) — Guide for hosts that show what a graph makes: which kits to load, `Generators`, when to call `update`, the states and members of the block, picking, references to faces, spaces for a cut, commands, old documents
 
@@ -139,7 +139,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [tests.md](plans/2026-12-24-placement-record/tests.md) — The tests by stage with the failure each one catches, and the measurements
   - [host.md](plans/2026-12-24-placement-record/host.md) — For forge-planner: what a list of instances needs from render-geometry, picking, socket types
   - [pressure-test.md](plans/2026-12-24-placement-record/pressure-test.md) — The findings of the two checks (14 on draft 1, 8 on draft 2), and what changed for each
-- [2026-12-25-terrain-and-road.md](plans/2026-12-25-terrain-and-road.md) — Procedural plan 7, a terrain tile with a road (G3) (**being built**, [outcome](plans/2026-12-25-terrain-and-road-outcome.md) so far), with [ops.md](plans/2026-12-25-terrain-and-road/ops.md), [proof.md](plans/2026-12-25-terrain-and-road/proof.md) and [pressure-test.md](plans/2026-12-25-terrain-and-road/pressure-test.md), the findings on draft 1
+- [2026-12-25-terrain-and-road.md](plans/2026-12-25-terrain-and-road.md) — Procedural plan 7, a terrain tile with a road (G3) (**being built**, [outcome](plans/2026-12-25-terrain-and-road-outcome.md) with a file for each stage), [ops.md](plans/2026-12-25-terrain-and-road/ops.md), [proof.md](plans/2026-12-25-terrain-and-road/proof.md), [pressure-test.md](plans/2026-12-25-terrain-and-road/pressure-test.md)
 - [2026-11-23-region-maintenance.md](plans/2026-11-23-region-maintenance.md) — Cheaper region rebuilds (OI-P3-1): Stage A **implemented** (2.6–3× faster `build_regions`); Stage B replaced by the incremental-regions plan
 - [2026-11-24-incremental-regions.md](plans/2026-11-24-incremental-regions.md) — Incremental region maintenance (Stage B, v2): **W0, W1, W4 implemented**; W2, W3, W5 **deferred**
 - [2026-11-25-boolean-repair.md](plans/2026-11-25-boolean-repair.md) — S7 of exact Booleans: repair after rounding by arranging the rounded faces again, with winding numbers per label

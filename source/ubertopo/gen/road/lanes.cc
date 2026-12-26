@@ -165,9 +165,9 @@ static ObjectPtr read_lanes(const ReadContext &, std::string_view bytes, string 
       if (r.failed()) {
         break;
       }
-      if (!is_plain(lane.crossfall) || !std::all_of(lane.widths.begin(), lane.widths.end(), [](const LaneWidth &w) {
-            return is_plain(w.distance) && is_plain(w.width);
-          }))
+      if (!is_plain(lane.crossfall) ||
+          !std::all_of(lane.widths.begin(), lane.widths.end(),
+                       [](const LaneWidth &w) { return is_plain(w.distance) && is_plain(w.width); }))
       {
         why = "a number of a lane isn't in its one form";
         return ObjectPtr();

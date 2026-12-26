@@ -124,8 +124,8 @@ void test_refused()
   UT_CHECK(refuses(one([](LaneOf &l) { l.widths = {}; }), "road.lane: the lane \"a\" has no width"));
   UT_CHECK(refuses(one([](LaneOf &l) { l.widths[0].width = 0.0999; }),
                    "road.lane: the lane \"a\" is 0.0999 m wide at the distance 0 m, and only 0.1 to 100 m are"));
-  UT_CHECK(refuses(one([](LaneOf &l) { l.widths = {{0, 3}, {12.5, 100.5}}; }),
-                   "is 100.5 m wide at the distance 12.5 m"));
+  UT_CHECK(
+      refuses(one([](LaneOf &l) { l.widths = {{0, 3}, {12.5, 100.5}}; }), "is 100.5 m wide at the distance 12.5 m"));
   UT_CHECK(refuses(one([](LaneOf &l) { l.widths[0].distance = 1e9; }), "a width at the distance 1e+09 m, which"));
   UT_CHECK(refuses(one([](LaneOf &l) { l.widths = {{0, 3}, {20, 3}, {20, 4}}; }),
                    "the lane \"a\" has a width at the distance 20 m after one at 20 m, but the distances have to "
