@@ -107,7 +107,7 @@ C++ programs outside the repository, clang-cl with optimization, on one machine 
 - **Why the old ones failed:** up to 10%, always because of the places between cut and fill: too close together, too flat an angle, or a station less than 1 m from another. On steeper ground also because no ground was found.
 - **Why new ones failed:** in all cases the slope found no ground within 40 m. That is a right refusal.
 - **Built and checked** (faces and edges, not the full check): 11 of the new ones from west to east, and 16 of those from any edge to any edge. None had an issue.
-- **Doesn't show:** real ground with steps or noise, bends tighter than 370 m, or how a road looks.
+- **Doesn't show:** real ground with steps or noise, bends tighter than 370 m, or how a road looks. All roads are the S-curve of the test road, with other radii and directions.
 
 **Do ids stay?** Faces of the road tile with new slopes, after one change:
 
@@ -150,7 +150,7 @@ C++ programs outside the repository, clang-cl with optimization, on one machine 
 
 Each stage is for one fresh agent, and ends with its tests passing, a commit and a push.
 
-1. **Speed in `topo/`:** preparing each curve and surface once, in parallel. Tests compare every bit with the old way. **Then measure:** the prototype's tile with road has to build in 2 s, or the [stop rule](#7-times-memory-and-the-stop-rule) applies.
+1. **Speed in `topo/`:** preparing each curve and surface once, in parallel. Tests compare every bit with the old way. The stage also adds a benchmark that builds the tile of [section 3](#3-what-was-tried-for-this-plan) with road and new slopes directly, since the prototype isn't in the repository. **Then measure:** this tile has to build in 2 s, or the [stop rule](#7-times-memory-and-the-stop-rule) applies.
 2. **Curved faces in `body`:** building, renaming, saving, hashing, checking; `PlacedMesh` with normals for corners; the refusals. Tested with small bodies that are made by hand.
 3. **Ground:** the type `terrain`, its three ops, the block for samples. First pictures.
 4. **The line:** bends in `curve`, `curve.alignment`, `curve.profile`, stations along bends.
@@ -184,7 +184,7 @@ For the 2 km tile. Goals are estimates.
 | Triangles and normals in memory | about 11 MB, calculated | 11 MB | 25 MB |
 
 **Stop, write down what was found, and ask, if:**
-- stage 1 can't build the prototype's tile with road in 2 s, or needs a change of any result;
+- stage 1 can't build the tile with road in 2 s, or needs a change of any result;
 - a body without curved faces would get another hash or other bytes;
 - the full check finds a fault in a tile that `corridor.place` accepted, and the cause is the design;
 - more than 1 in 20 random roads on ground up to 10% is refused, other than for one of the listed reasons;
