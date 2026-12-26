@@ -298,7 +298,8 @@ void add_curved(Random &r, CurvedBounds &out)
     if (from > to) {
       std::swap(from, to);
     }
-    const double tol = std::ldexp(r.between(1, 2), int(r.between(-20, 5)));
+    const int exponent = int(r.between(-20, 5)); /* first: compilers call a call's arguments in different orders */
+    const double tol = std::ldexp(r.between(1, 2), exponent);
     out.add(deviation_bound(edge, on_slope, *w.surface_of, 0, from, to, tol));
     out.add(deviation_bound(edge, on_ground, view, 0, from, to, tol));
   }
