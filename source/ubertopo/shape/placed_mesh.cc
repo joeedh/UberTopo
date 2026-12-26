@@ -5,6 +5,7 @@
 #include "ubertopo/proc/nodes/placement.h"
 #include "ubertopo/shape/units.h"
 #include "ubertopo/topo/face_mesh.h"
+#include "ubertopo/topo/for_each_pulled.h"
 
 #include "litestl/util/map.h"
 #include "litestl/util/set.h"
@@ -155,6 +156,12 @@ namespace {
 
 /* One of the different bodies, split into triangles. */
 struct Tessellated {
+  /* A surface whose places are known from x and y: ground. Null for other surfaces and for none. */
+  struct Prepared {
+    litestl::attr::PoolRef ref;
+    litestl::util::UniquePtr<curves::SurfaceEval> surface;
+  };
+
   topo::TessCache<geom::Lattice> triangles;
   topo::FaceMesh mesh;
   uint32_t rows = 0;
@@ -162,6 +169,8 @@ struct Tessellated {
   const litestl::attr::Column<uint32_t> *material = nullptr;
   /* the numbers of the names in Body::materials that drawn faces have */
   Vector<uint32_t, 1> used;
+  /* One for each surface of the body, as preparing one reads all of its samples. They point into the body. */
+  Vector<Prepared, 1> surfaces;
 
   void build(const Body &body)
   {
@@ -177,6 +186,27 @@ struct Tessellated {
     }
     std::sort(used.begin(), used.end());
     used.resize(size_t(std::unique(used.begin(), used.end()) - used.begin()));
+    const auto &refs = body.k.faces.get<".f.surface">();
+    litestl::util::Set<uint64_t> seen;
+    for (const topo::FaceMeshPart &p : mesh.parts) {
+      const litestl::attr::PoolRef ref = refs[p.face];
+      if (ref.none() || !seen.add(uint64_t(ref.pool) << 32 | ref.slot)) {
+        continue;
+      }
+      const curves::SurfaceKindOps *kind = curves::surface_kind_of(body.k.geom, ref);
+      if (kind && kind->implicit_pcurves()) {
+        surfaces.append(Prepared{ref, curves::surface(body.k.geom, ref)});
+      }
+    }
+  }
+  const curves::SurfaceEval *surface(litestl::attr::PoolRef ref) const
+  {
+    for (const Prepared &p : surfaces) {
+      if (p.ref == ref) {
+        return p.surface.get();
+      }
+    }
+    return nullptr;
   }
   uint32_t material_of(uint32_t face) const
   {
@@ -237,16 +267,10 @@ void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, fl
 /* The normals of a curved face's corners. On ground they are those of its surface, so that two blocks have the same ones
  * where they meet. On other surfaces they are the means of the triangles' normals, as a corner's place on such a surface
  * isn't known here. */
-void bent_normals(const topo::Complex<geom::Lattice> &k, uint32_t row, const topo::TessFace<geom::Lattice> &face,
+void bent_normals(const curves::SurfaceEval *surface, const topo::TessFace<geom::Lattice> &face,
                   const litestl::math::double3 &normal, Vector<litestl::math::double3> &out)
 {
   using litestl::math::double3;
-  const litestl::attr::PoolRef ref = k.faces.get<".f.surface">()[row];
-  const curves::SurfaceKindOps *kind = ref.none() ? nullptr : curves::surface_kind_of(k.geom, ref);
-  litestl::util::UniquePtr<curves::SurfaceEval> surface;
-  if (kind && kind->implicit_pcurves()) {
-    surface = curves::surface(k.geom, ref);
-  }
   if (!surface) {
     topo::corner_normals(face, normal, out);
     return;
@@ -260,6 +284,50 @@ void bent_normals(const topo::Complex<geom::Lattice> &k, uint32_t row, const top
     const double3 n(-up * s[1][2], -up * s[2][2], up);
     double3 unit;
     out.append(topo::unit_normal(n, unit) ? unit : normal);
+  }
+}
+
+/* What a face adds to the box of the mesh. */
+struct PartBox {
+  double lo[3], hi[3];
+  bool any = false, finite = true;
+};
+
+/* Writes the vertices and indices of the face @p p of @p b into the places that @p part has for them. */
+void write_part(const PlacedBody &b, const Tessellated &t, const topo::FaceMeshPart &p, const PlacedMesh::Part &part,
+                Vector<litestl::math::double3> &bent, PlacedMesh &out, PartBox &box)
+{
+  const topo::TessFace<geom::Lattice> face = t.triangles.face(p.face);
+  const bool curved = face.status == topo::TessFaceStatus::Surfaced;
+  if (curved) {
+    bent_normals(t.surface(b.content().k.faces.get<".f.surface">()[p.face]), face, p.normal, bent);
+  }
+  float *normals = out.normals.data() + 3 * size_t(part.first_vertex);
+  float *positions = out.positions.data() + 3 * size_t(part.first_vertex);
+  uint32_t *indices = out.indices.data() + part.first_index;
+  for (size_t i = 0; i < face.pts.size(); i++) {
+    float normal[3] = {part.normal[0], part.normal[1], part.normal[2]};
+    if (curved) {
+      turn_normal(b.matrix, bent[i], normal);
+    }
+    const litestl::math::double3 steps = geom::to_double3<geom::Lattice>(face.pts[i]);
+    const double own[3] = {steps[0] * kStep, steps[1] * kStep, steps[2] * kStep};
+    double at[3];
+    b.matrix.point(own, at);
+    for (int c = 0; c < 3; c++) {
+      const float rounded = float(at[c]);
+      box.finite = box.finite && std::isfinite(rounded);
+      *normals++ = normal[c];
+      *positions++ = rounded;
+      box.lo[c] = !box.any ? std::min(at[c], double(rounded)) : std::min({box.lo[c], at[c], double(rounded)});
+      box.hi[c] = !box.any ? std::max(at[c], double(rounded)) : std::max({box.hi[c], at[c], double(rounded)});
+    }
+    box.any = true;
+  }
+  for (const geom::Triangle &tri : face.tris) {
+    *indices++ = part.first_vertex + uint32_t(tri[0]);
+    *indices++ = part.first_vertex + uint32_t(tri[b.mirrored ? 2 : 1]);
+    *indices++ = part.first_vertex + uint32_t(tri[b.mirrored ? 1 : 2]);
   }
 }
 
@@ -320,12 +388,14 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
     out.materials.append(string(std::string(name).c_str()));
   }
 
-  out.positions.reserve_exact(size_t(sum.vertices) * 3);
-  out.normals.reserve_exact(size_t(sum.vertices) * 3);
-  out.indices.reserve_exact(size_t(sum.indices));
+  out.positions.resize(size_t(sum.vertices) * 3);
+  out.normals.resize(size_t(sum.vertices) * 3);
+  out.indices.resize(size_t(sum.indices));
   out.parts.reserve_exact(size_t(sum.parts));
+  /* first the places of all parts, then their contents in parallel */
   Vector<uint32_t, 1> material; /* by Body::materials */
-  Vector<litestl::math::double3> bent; /* by corner of a face */
+  Vector<uint32_t> first_part;  /* by drawn body, and one more */
+  uint32_t first_vertex = 0, first_index = 0;
   for (size_t i = 0; i < drawn.size(); i++) {
     const PlacedBody &b = *drawn[i];
     const Tessellated &t = different[which[i]];
@@ -335,53 +405,48 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
       material[own] = uint32_t(std::lower_bound(names.begin(), names.end(), name_of(b, own)) - names.begin());
     }
     out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces, b.matrix, b.material});
+    first_part.append(uint32_t(out.parts.size()));
     for (const topo::FaceMeshPart &p : t.mesh.parts) {
-      const topo::TessFace<geom::Lattice> face = t.triangles.face(p.face);
       PlacedMesh::Part part;
-      part.first_vertex = out.vertex_count();
-      part.first_index = uint32_t(out.indices.size());
+      part.first_vertex = first_vertex + p.first_vertex;
+      part.first_index = first_index + p.first_index;
       part.face = out.faces + p.face;
       part.material = material[t.material_of(p.face)];
       turn_normal(b.matrix, p.normal, part.normal);
-      const bool curved = face.status == topo::TessFaceStatus::Surfaced;
-      if (curved) {
-        bent_normals(b.content().k, p.face, face, p.normal, bent);
-      }
-      for (size_t c = 0; c < face.pts.size(); c++) {
-        float normal[3] = {part.normal[0], part.normal[1], part.normal[2]};
-        if (curved) {
-          turn_normal(b.matrix, bent[c], normal);
-        }
-        for (const float n : normal) {
-          out.normals.append(n);
-        }
-      }
-      for (const auto &corner : face.pts) {
-        const litestl::math::double3 steps = geom::to_double3<geom::Lattice>(corner);
-        const double own[3] = {steps[0] * kStep, steps[1] * kStep, steps[2] * kStep};
-        double at[3];
-        b.matrix.point(own, at);
-        const bool first = out.positions.size() == 0;
-        for (int c = 0; c < 3; c++) {
-          const float rounded = float(at[c]);
-          if (!std::isfinite(rounded)) {
-            out = PlacedMesh();
-            why = "a point of the mesh is too far away: its coordinate doesn't fit into a float";
-            return false;
-          }
-          out.positions.append(rounded);
-          out.lo[c] = first ? std::min(at[c], double(rounded)) : std::min({out.lo[c], at[c], double(rounded)});
-          out.hi[c] = first ? std::max(at[c], double(rounded)) : std::max({out.hi[c], at[c], double(rounded)});
-        }
-      }
-      for (const geom::Triangle &tri : face.tris) {
-        out.indices.append(part.first_vertex + uint32_t(tri[0]));
-        out.indices.append(part.first_vertex + uint32_t(tri[b.mirrored ? 2 : 1]));
-        out.indices.append(part.first_vertex + uint32_t(tri[b.mirrored ? 1 : 2]));
-      }
       out.parts.append(part);
     }
     out.faces += t.rows;
+    first_vertex += uint32_t(t.mesh.vertices);
+    first_index += uint32_t(t.mesh.indices);
+  }
+  first_part.append(uint32_t(out.parts.size()));
+  constexpr int kChunk = 64; /* parts */
+  Vector<PartBox> boxes;
+  boxes.resize(out.parts.size());
+  topo::for_each_pulled((int(out.parts.size()) + kChunk - 1) / kChunk, [&](int chunk) {
+    Vector<litestl::math::double3> bent; /* by corner of a face */
+    const uint32_t begin = uint32_t(chunk) * kChunk, end = std::min(begin + kChunk, uint32_t(out.parts.size()));
+    size_t i = size_t(std::upper_bound(first_part.begin(), first_part.end(), begin) - first_part.begin()) - 1;
+    for (uint32_t n = begin; n < end; n++) {
+      while (n >= first_part[i + 1]) {
+        i++;
+      }
+      const Tessellated &t = different[which[i]];
+      write_part(*drawn[i], t, t.mesh.parts[n - first_part[i]], out.parts[n], bent, out, boxes[n]);
+    }
+  });
+  bool any = false;
+  for (const PartBox &box : boxes) {
+    if (!box.finite) {
+      out = PlacedMesh();
+      why = "a point of the mesh is too far away: its coordinate doesn't fit into a float";
+      return false;
+    }
+    for (int c = 0; box.any && c < 3; c++) {
+      out.lo[c] = any ? std::min(out.lo[c], box.lo[c]) : box.lo[c];
+      out.hi[c] = any ? std::max(out.hi[c], box.hi[c]) : box.hi[c];
+    }
+    any = any || box.any;
   }
   return true;
 }

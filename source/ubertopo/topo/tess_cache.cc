@@ -11,6 +11,7 @@
 
 #include "litestl/util/task.h"
 #include "ubertopo/topo/face_skeleton.h"
+#include "ubertopo/topo/for_each_pulled.h"
 
 namespace ubertopo::topo {
 
@@ -33,7 +34,7 @@ namespace {
 
 /* faces per chunk in build, and per chunk of the given faces in update: the
  * chunks don't depend on the number of threads */
-constexpr int kFaceChunk = 256;
+constexpr int kFaceChunk = 32;
 constexpr int kUpdateChunk = 16;
 
 static_assert(sizeof(geom::Triangle) == 3 * sizeof(uint32_t) && alignof(geom::Triangle) == alignof(uint32_t));
@@ -332,9 +333,10 @@ template <geom::CoordType C> void TessCache<C>::build_from(const Complex<C> &k, 
   util::Vector<Staged> staged;
   blobs.resize(size_t(nchunks));
   staged.resize(size_t(F));
-  task::parallel_for_chunks(util::IndexRange(0, F), kFaceChunk, [&](int ci, util::IndexRange r) {
+  /* pulled, as one face can take as long as hundreds of others */
+  for_each_pulled(nchunks, [&](int ci) {
     FaceTess<C> tess;
-    for (const int f : r) {
+    for (int f = ci * kFaceChunk; f < std::min((ci + 1) * kFaceChunk, F); f++) {
       stage<C>(k, uint32_t(f), sk, tess, blobs[ci], staged[f]);
     }
   });
