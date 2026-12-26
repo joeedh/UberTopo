@@ -18,19 +18,19 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plans 2 to 6 are built. Plan 7 is a draft, and row 1 is part of it. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plans 2 to 7 are built, plan 7 on its branch, and row 1 with it. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
-to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what plans [4](#from-plan-4), [5](#from-plan-5) and [6](#from-plan-6) found.
+to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what plans [4](#from-plan-4), [5](#from-plan-5), [6](#from-plan-6) and [7](#from-plan-7) found.
 
 | # | Plan | Covers | Needs | Status |
 |---|---|---|---|---|
-| 1 | Road builder extraction | Move the road builder from `curves/` to `gen/road/`. Renaming `road3` to `corridor3` isn't recommended: it would change every content hash and make saved files unreadable | — | built in stage 5 of [plan 7](2026-12-25-terrain-and-road.md), on its branch. No plan of its own |
+| 1 | Road builder extraction | Move the road builder from `curves/` to `gen/road/`. Renaming `road3` to `corridor3` isn't recommended: it would change every content hash and make saved files unreadable | — | done in stage 5 of [plan 7](2026-12-25-terrain-and-road.md), not merged. No plan of its own |
 | 2 | [Bridge spike](2026-12-23-bridge-spike.md) | From a `GraphDef` to IR text to a result, then the same text run without coredcc (DEC-027). [Outcome](2026-12-23-bridge-spike-outcome.md) | — | done |
 | 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache. [Outcome](2026-12-23-evaluator-core-outcome.md) | 2 | done: merged 2026-12-24, [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10) |
 | 4 | [Placement record](2026-12-24-placement-record.md) | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type. [Outcome](2026-12-24-placement-record-outcome.md) | 3 | done: merged 2026-12-24, [UberTopo#13](https://github.com/joeedh/UberTopo/pull/13) |
 | 5 | [Simple building (G1)](2026-12-24-simple-building.md) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation. [Outcome](2026-12-24-simple-building-outcome.md) | 3, 4 | done: merged 2026-12-24, [UberTopo#15](https://github.com/joeedh/UberTopo/pull/15) |
 | 6 | [Barriers and power lines (G2)](2026-12-24-barriers-and-power-lines.md) | Stage 2: stations, sweep, revolve, mirror, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | built and merged on 2026-12-25 ([UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)). [Outcome](2026-12-24-barriers-and-power-lines-outcome.md) |
-| 7 | [Terrain tile with a road (G3)](2026-12-25-terrain-and-road.md) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 6 | approved on 2026-12-26 (PD-035 to PD-037), being built in seven stages. Stages 1 to 6 are built ([outcome](2026-12-25-terrain-and-road-outcome.md)). Draft 2, after a [pressure test](2026-12-25-terrain-and-road/pressure-test.md) |
+| 7 | [Terrain tile with a road (G3)](2026-12-25-terrain-and-road.md) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 6 | done on 2026-12-26, all seven stages ([outcome](2026-12-25-terrain-and-road-outcome.md)), on the branch `procedural/terrain-road-plan`, not merged. Open for the owner: [times and memory on bumpy ground](2026-12-25-terrain-and-road-outcome.md#times-and-sizes) |
 | 8 | Vegetation stand (G4) | Stage 4: scatter, noise, distance queries, and queries that report the region they read (OI-PC-7), a size for each instance (PD-019) | 7 | to plan |
 | 9 | Small fenced site (G5) | Stage 5: the moving types of `place.mate`, with limits, profile inset, `group.map`, nested groups and seeds, arrays, assemblies that are copied as one part (PD-018) | 8 | to plan |
 | 10 | Straight skeleton | Roofs on any footprint, full inset, parcels | after 9 (PD-006) | to plan |
@@ -115,10 +115,19 @@ What [barriers and power lines](2026-12-24-barriers-and-power-lines-outcome.md#f
   - An op works on its whole table, so one moved pole among 1,000 costs as much as a first run.
 - **7, terrain:**
   - Arcs come into the type `curve` as a new kind of run. `sweep` needs points along them.
-  - The guesses for G3 are the last ones in `tests/support/proc/generator_table.h`. Three of its types and two of its ops have the names of real ones, so the ops for roads need other names.
+  - The last guessed ops, those for G3, went with plan 7.
 - **8, vegetation:** `revolve` makes trunks.
 - **9, small site:** `array.linear` and `array.radial`, which G2 didn't need. The type `assembly` holds several tables.
 - **No plan yet:** one vector out of a table, a column with the same number in every row, sweeps that twist as little as possible.
+
+### From plan 7
+
+What the [terrain tile with a road](2026-12-25-terrain-and-road-outcome.md#for-later-plans) left for each plan. How to use what it built: [procedural-terrain.md](../design/procedural-terrain.md).
+
+- **Every plan that adds an op (8 to 11):** the ops of plan 7 are in the kept texts now and can't change.
+- **8, vegetation:** `ground.height` gives the ground for any table of places, but doesn't know the road. Trees need a query for the distance to it.
+- **9, small site:** a level place under a building. Curved ground can't be cut, so the heights have to change before `terrain.body`.
+- **No plan yet:** where a curve enters and leaves a tile, the length of a curve, one number out of a column of vectors, crash barriers in bends, tiles that fit together.
 
 ## Later, not approved yet
 
@@ -145,6 +154,6 @@ From forge-planner, 2026-12-24. No plan has this yet.
 
 ## Open questions for the owner
 
-None at the moment. Plan 7's two were answered on 2026-12-26 (PD-035 and PD-036), and it is approved (PD-037).
+One: on bumpy ground, plan 7's times and memory are at the plan's stop limits. [Accept that, or change how the ground beside the road is divided?](2026-12-25-terrain-and-road-outcome.md#times-and-sizes) Plan 7's two earlier ones were answered on 2026-12-26 (PD-035 and PD-036), and it is approved (PD-037).
 
 Plan 6's three were answered on 2026-12-24 (PD-027 to PD-029), and it is approved (PD-030). Plan 4's four were answered on 2026-12-24 (PD-018 to PD-021, [record](2026-12-24-placement-record.md#for-the-owner)), and it is approved (PD-022). Plan 3's five were answered on 2026-12-23 (PD-013 to PD-017).

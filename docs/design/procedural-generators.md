@@ -9,7 +9,8 @@ Status: **draft**, 2026-12-20. The owner accepted the recommendations of §8 (PD
 3](../plans/2026-12-23-evaluator-core-outcome.md)), and so are frames, prototypes and placements (2026-12-24, [plan
 4](../plans/2026-12-24-placement-record-outcome.md), described in [procedural-placements.md](procedural-placements.md)). The nodes of stage 1 and with them the first generator, G1, are built too (2026-12-24, [plan
 5](../plans/2026-12-24-simple-building-outcome.md), described in [procedural-buildings.md](procedural-buildings.md)). So are the nodes of stage 2 and G2 (2026-12-25, [plan
-6](../plans/2026-12-24-barriers-and-power-lines-outcome.md), described in [procedural-barriers.md](procedural-barriers.md)). The other node lists and
+6](../plans/2026-12-24-barriers-and-power-lines-outcome.md), described in [procedural-barriers.md](procedural-barriers.md)), and the nodes of stage 3 and G3 (2026-12-26, [plan
+7](../plans/2026-12-25-terrain-and-road-outcome.md), described in [procedural-terrain.md](procedural-terrain.md)). The other node lists and
 the rest are still proposals. This is not an implementation plan.
 
 | Sections | File |
@@ -80,11 +81,12 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **Proves:** instancing, the placement record, connectors, and sweep. It is the smallest generator that does.
 
 ### G3. Terrain tile with a road
-- **Output:** a terrain sheet from height samples, with one road corridor: lanes, shoulders, cut and fill
+- **Output:** a solid piece of ground from height samples, with one road corridor: lanes, shoulders, cut and fill
   slopes.
 - **Why it is in the set:** road networks are a stated requirement; R10 (terrain and ground cover) and R13.
 - **Depends on:** stages 0 to 3.
-- **Proves:** certified curved surfaces work inside a graph, and one generator can change another's output.
+- **Proves:** certified curved surfaces work inside a graph, and one generator can change another's output. Both hold ([results](../plans/2026-12-25-terrain-and-road-outcome/stage-7-proof.md#the-proofs)).
+- **State:** built. The graphs are `terrain_road.graph.txt` and `road_side.graph.txt` in `source/ubertopo/tests/data/proc/`. The ground was planned as an open sheet, and is a solid now (PD-036).
 - **Limits:** one road that crosses the tile. No junctions, bridges or synthetic terrain shapes.
 
 ### G4. Vegetation stand
