@@ -9,7 +9,7 @@
  *   exact coordinates. On a curved surface each is the surface's own, so that no line shows where two blocks of ground
  *   or two pieces of a road meet (surface_normals.h).
  * - A mirrored placement turns the triangles round, so that their front stays outside.
- * - Wires have no faces. They are counted, and not drawn.
+ * - Wires have no faces, so they are only counted here. wire_list.h makes thin tubes of them.
  *
  * What finds a face of it under the mouse is in body_search.h, and what finds one by its ids in placed_faces.h. */
 
