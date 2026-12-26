@@ -89,26 +89,28 @@ void test_small()
 }
 
 /* The samples of the large tile aren't in the repository, and its text only names them. This writes them into a folder
- * and reads them from there. */
+ * and reads them from there. ctest can run this program with and without --large at the same time, so each of the two
+ * has a folder of its own. */
 struct GridFolder {
+  string path;
   std::error_code error;
 
-  GridFolder()
+  explicit GridFolder(const char *name) : path(string(UT_PROC_GRID_DIR "_") + name)
   {
-    std::filesystem::remove_all(UT_PROC_GRID_DIR, error);
-    UT_CHECK(std::filesystem::create_directories(UT_PROC_GRID_DIR, error));
+    std::filesystem::remove_all(path.c_str(), error);
+    UT_CHECK(std::filesystem::create_directories(path.c_str(), error));
     string why;
-    UT_CHECK(write_grid(UT_PROC_GRID_DIR, *large_heights().grid(), why));
+    UT_CHECK(write_grid(path, *large_heights().grid(), why));
   }
   ~GridFolder()
   {
-    std::filesystem::remove_all(UT_PROC_GRID_DIR, error);
-    UT_CHECK(!error && !std::filesystem::exists(UT_PROC_GRID_DIR));
+    std::filesystem::remove_all(path.c_str(), error);
+    UT_CHECK(!error && !std::filesystem::exists(path.c_str()));
   }
 };
 void test_samples_in_a_file()
 {
-  const GridFolder folder;
+  const GridFolder folder("small");
   TileBench b("terrain_road", kLargePinned.values);
   const std::string graph = read_file("terrain_road.graph.txt");
   UT_CHECK(view(write_values(b.program, *b.table, b.layout, b.values, hash_graph_text(graph))) ==
@@ -122,7 +124,7 @@ void test_samples_in_a_file()
       }
       grids++;
       string why;
-      const GridPtr grid = FolderData(UT_PROC_GRID_DIR).find(v.grid.hash, why);
+      const GridPtr grid = FolderData(folder.path).find(v.grid.hash, why);
       UT_CHECK(!v.object && grid && grid->hash() == v.grid.hash);
       UT_CHECK(grid && grid->rows() == kLargeSide && grid->columns() == kLargeSide);
       UT_CHECK(grid && grid->at(7, 419) == large_height(7, 419));
@@ -133,8 +135,8 @@ void test_samples_in_a_file()
 
 void test_large()
 {
-  const GridFolder folder;
-  const FolderData data(UT_PROC_GRID_DIR);
+  const GridFolder folder("large");
+  const FolderData data(folder.path);
   TileBench b("terrain_road", kLargePinned.values);
   b.options.data = &data;
   check_texts(b, kLargePinned);

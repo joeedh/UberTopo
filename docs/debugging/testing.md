@@ -232,3 +232,10 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 - **Fix / technique:** draw one random number in each statement. Declarators (`a = r(), b = r();`) and braces have a fixed order,
   the arguments of a call don't. If the compilers divide into groups that have nothing to do with their processor
   or libraries, look for this first.
+
+## A test can't find a file that it wrote itself, and only on some machines
+
+- **Symptom:** `test_proc_terrain_proof_large` failed in CI on three of eleven machines with "the file ... doesn't exist or can't be opened". It passed everywhere else, and always when run alone.
+- **Cause:** ctest had two tests from one program, with and without `--large`. Both wrote their samples into the same folder and deleted it at the end. With `-j` they run at the same time, so one deleted the file that the other was about to read.
+- **Fix:** each of them has a folder of its own.
+- **Next time:** when `add_test` adds a second run of a program, look for paths that the program writes to. The working directory and compile definitions are the same for both.
