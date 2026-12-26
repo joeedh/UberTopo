@@ -1,0 +1,162 @@
+ubertopo-proc 1
+op attr.get 1
+op column.math 1
+op corridor.fit 1
+op corridor.place 1
+op curve.alignment 1
+op curve.profile 1
+op curve.stations 1
+op frame.make 1
+op ground.follow 1
+op math.sub 1
+op place.set 1
+op proto.make.body 1
+op road.lane 1
+op switch.curve 1
+op terrain.body 1
+op terrain.grid 1
+def d1 group
+  in 1 coll "stations"
+  in 2 float "start"
+  in 3 float "first_grade"
+  in 4 float "change_at"
+  in 5 float "second_grade"
+  out 41 column "heights"
+  node 101 attr.get
+    param name "distance"
+    items = in 1
+  node 102 column.math
+    param op mul
+    a = 101 values
+    b = none
+    number = in 3
+  node 103 column.math
+    param op sub
+    a = 101 values
+    b = none
+    number = in 4
+  node 104 column.math
+    param op max
+    a = 103 values
+    b = none
+    number = value
+  node 105 math.sub
+    a = in 5
+    b = in 3
+  node 106 column.math
+    param op mul
+    a = 104 values
+    b = none
+    number = 105 value
+  node 107 column.math
+    param op add
+    a = 102 values
+    b = 106 values
+    number = value
+  node 108 column.math
+    param op add
+    a = 107 values
+    b = none
+    number = in 2
+  result 41 = 108 values
+def d2 root
+  out 1 coll "tile"
+  out 2 coll "faces"
+  out 3 float "deepest_cut"
+  out 4 float "highest_fill"
+  node 16 terrain.grid
+    spacing = value
+    margin = value
+  node 17 terrain.body
+    terrain = 16 terrain
+    block = value
+    material = value
+    depth = value
+    earth = value
+  node 21 curve.alignment
+    before = none
+  node 22 ground.follow
+    terrain = 16 terrain
+    curve = 21 curve
+    spacing = value
+    above = value
+  node 23 curve.stations
+    curve = 21 curve
+    spacing = value
+    anchor = value
+  node 24 group d1
+    1 = 23 items
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+  node 25 attr.get
+    param name "distance"
+    items = 23 items
+  node 26 curve.profile
+    curve = 21 curve
+    at = 23 items
+    distance = 25 values
+    height = 24 41
+  node 27 switch.curve
+    choice = value
+    no = 26 curve
+    yes = 22 curve
+  node 31 road.lane
+    before = none
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 32 road.lane
+    before = 31 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 33 road.lane
+    before = 32 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 34 road.lane
+    before = 33 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 41 corridor.fit
+    terrain = 16 terrain
+    curve = 27 value
+    lanes = 34 lanes
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+    step = value
+    material = value
+  node 42 corridor.place
+    ground = 17 body
+    corridor = 41 corridor
+  node 43 proto.make.body
+    content = 42 body
+    before = none
+  node 44 frame.make
+    at = value
+    x = value
+    z = value
+  node 45 place.set
+    prototype = 43 prototype
+    frame = 44 frame
+    mirrored = value
+    key = value
+  result 1 = 45 items
+  result 2 = 42 faces
+  result 3 = 41 deepest_cut
+  result 4 = 41 highest_fill
+end
