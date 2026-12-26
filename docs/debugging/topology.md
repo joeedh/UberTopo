@@ -354,3 +354,8 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 - **Symptom:** a search by `face_id()` over the rows of a body found some of its faces and not others, although `Builder::build` sorts the faces by their ids.
 - **Cause:** `build_body()` ends with `topo::freeze()`, which puts the rows in an order by place. They are in the order of their ids only between `build` and `freeze`.
 - **Fix / technique:** never rely on the order of the rows of a frozen complex. Sort a list of rows by id, as `shape::PlacedFaces` does.
+
+## A body with a road takes seconds to load, although its complex is built fast
+- **Symptom:** `build_body()` took 1.4 s for a tile of 2 km. `build_regions` and the other steps took 0.4 s of that.
+- **Cause:** `curves::surface_kind_of()` looks like a lookup, but it also checks that the surface is valid. For a `road3` it makes the evaluator with all curves of the road, which takes about 4 ms. It was called for each face: 1.07 s for the 288 faces of the road, and 4 ms for all 1,517 faces of ground.
+- **Fix / technique:** ask once for each surface and keep the answer in a map by its ref, as `set_faces` in `shape/body_curves.cc` does. To find such a place, time the steps of a function by hand, and compare a sheet of ground alone with one that has a road.

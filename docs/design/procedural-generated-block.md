@@ -88,7 +88,8 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 
 ## What a renderer gets
 
-- **One mesh** through coredcc's `RenderGeometry`, in metres, with a normal, a face number and a material number for each triangle. All placed parts are in it.
+- **One mesh** through coredcc's `RenderGeometry`, in metres, with a normal for each corner of a triangle, and a face number and a material number for each triangle. All placed parts are in it.
+- **Normals:** in a flat face all corners have the normal of the face. In a curved face, such as ground or a road, they differ, so a renderer has to read the normal of each corner to show it smooth. Two faces that meet don't share normals.
 - There are no UVs yet.
 - **Single faces that enclose nothing are drawn from their front only.** A click hits them from both sides.
 - Several blocks can share one mesh. It never changes: `update` gives the block another one.
@@ -140,9 +141,9 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 | `placement` | The id of the placement |
 | `class` | What the face is, such as `wall` or `window`. Can be empty |
 | `material` | The name of its material, or of its placement's if it has none. Can be empty |
-| `area` | In square metres, without its holes |
+| `area` | In square metres, without its holes. For a curved face, the area of its triangles |
 | `thickness` | In metres, as the graph states it. The face itself is a sheet. 0 if the graph states none |
-| `normal` | The direction of its front, in the space of the block |
+| `normal` | The direction of its front, in the space of the block. For a curved face, the mean direction |
 
 - All members can only be read. The graph decides what they are.
 - `area` and `normal` don't include the object's transform.
