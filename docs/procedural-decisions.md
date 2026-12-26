@@ -247,3 +247,20 @@ The questions are in [the plan](plans/2026-12-24-generated-output.md), under "Fo
 
 ### PD-034: The plan is approved
 - **Decided:** draft 2 is built after plan 6, in UberTopo and forgedcc. The owner knew that it wasn't checked whether forgedcc builds with the new coredcc, and that G1 hadn't been made from a script.
+
+## PD-035 to PD-037: Plan 7, a terrain tile with a road (2026-12-26)
+
+> Yes recommendations look good begin
+
+The questions are in [plan 7](plans/2026-12-25-terrain-and-road.md), under "For the owner". The session gave them in the chat with its recommendations, and asked whether to build the plan with these on the branch `procedural/terrain-road-plan`.
+
+### PD-035: Ground and road are smooth curved faces
+- **Decided:** a tile is one `body` with curved faces, not flat triangles.
+- **Price:** curved ground can't be cut or joined with other solids. A cellar or a level building site needs an op that doesn't exist yet.
+
+### PD-036: The ground is a solid block of earth
+- **Decided:** a tile has sides and a bottom, 20 m deep unless changed. A cut view then shows earth, and a simulation can ask whether a point is below ground.
+
+### PD-037: Plan 7 is approved
+- **Decided:** draft 2 is built, in its seven stages. The owner knew that the prototypes didn't use the type `body`, that no real elevation data was tried, and that only its author had checked the change of the proof in `curves/deviation.cc`.
+- **Promised:** a fresh agent reviews that change before it goes in.
