@@ -299,3 +299,14 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
     `test_curves_deviation` has a hash of 2,400 such bounds from before the change.
   - To find such a fault, give the proof edges that are wrong by a known distance. Edges that are right show only that
     it accepts enough. The fault needs a long edge, because the rounding of u grows with the edge's length.
+
+## Reading a damaged path takes 20 seconds
+- **Symptom:** `test_shape_bends` took 44 s, nearly all of it in the test that changes single bytes of a
+  saved path. Every other test of a path takes milliseconds.
+- **Cause:** a changed byte can give a bend a transition of 1e-306 m or less. Its curvature then grows at
+  nearly the largest rate that a number can have. `Cesaro2::make` finds no piece with a small error, halves
+  the curve up to its limits, and gives up after about 22 s. Very long bends (a radius of 1e300 m) and
+  transitions of 1e-300 m are no problem.
+- **Fix / technique:** a transition is 0 or at least a step of 2⁻¹³ m. `check_bend` (`shape/path.cc`) refuses
+  others, and `curve.alignment` counts them as 0. To find such a value, call the function with every single
+  bit of its numbers changed, and print the slow ones. Guessing huge and tiny values by hand missed it.

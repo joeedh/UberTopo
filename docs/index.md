@@ -60,7 +60,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-barriers.md](design/procedural-barriers.md) — How to make a fence, a noise wall and a power line with a graph: the order of the nodes, when to join parts and when to place them, what a group should give, and what can go wrong when users change the inputs
 
-- [procedural-terrain.md](design/procedural-terrain.md) — Ground from a grid of heights: nodes, block, commands, costs
+- [procedural-terrain.md](design/procedural-terrain.md) — Ground and the line of a road: nodes, commands, costs
 
 - [procedural-generated-block.md](design/procedural-generated-block.md) — Guide for hosts that show what a graph makes: which kits to load, `Generators`, when to call `update`, the states and members of the block, picking, references to faces, spaces for a cut, commands, old documents
 
