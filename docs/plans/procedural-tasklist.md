@@ -124,7 +124,7 @@ What [barriers and power lines](2026-12-24-barriers-and-power-lines-outcome.md#f
 
 | Task | Note |
 |---|---|
-| Show generated output | [Plan](2026-12-24-generated-output.md) for a block that shows what a graph makes, asked for by forge-planner on 2026-12-24 (milestone K1). **Approved** on 2026-12-24 (PD-031 to PD-034), being built. Stage 1 of 5 is done ([outcome](2026-12-24-generated-output-outcome.md)): the kit `ubertopo.procedural` and one table with all ops. [What had to be settled](#showing-generated-output). Instances are its stage 5. forgedcc already keeps a mesh once for all objects that use it, but doesn't read coredcc's list of instances, and has no plan for it yet |
+| Show generated output | [Plan](2026-12-24-generated-output.md) for a block that shows what a graph makes, asked for by forge-planner on 2026-12-24 (milestone K1). **Approved** on 2026-12-24 (PD-031 to PD-034), being built ([outcome](2026-12-24-generated-output-outcome.md)). Stages 1 and 2 of 5 are merged (UberTopo#21), stage 3 is built in forgedcc, and UberTopo's half of stage 4 is built: references to faces and the spaces for a cut. [What had to be settled](#showing-generated-output). Instances are its stage 5. forgedcc already keeps a mesh once for all objects that use it, but doesn't read coredcc's list of instances, and has no plan for it yet |
 | Mate solver for closed loops | Loops are an error until then |
 | Skeletal animation | The skeletal system in coredcc, the deformation code in UberTopo (PD-001); design later |
 | Script language | In-house (DEC-025); G1 will show how soon it is needed |

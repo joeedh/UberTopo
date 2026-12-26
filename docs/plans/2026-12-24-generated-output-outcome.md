@@ -1,6 +1,6 @@
 # Generated output in a document (milestone K1): outcome
 
-- **Status:** stages 1 and 2 of 5 are built, on the branch `procedural/generated-output`. They aren't merged.
+- **Status:** stages 1 and 2 of 5 are merged since 2026-12-25 (UberTopo#21). Stage 3 is forgedcc's, and is built on its branch `procedural-generated-output`. UberTopo's half of stage 4 is built on the branch `procedural/generated-faces`, and isn't merged.
 - The plan is [2026-12-24-generated-output.md](2026-12-24-generated-output.md).
 
 ## Stage 1: the new coredcc, one table with all ops, the kit (2026-12-25)
@@ -204,6 +204,115 @@ RelWithDebInfo, one run of `test_dcc_proc_generated --times`. A picture here is 
 - **A reference needs the persistent ids.** `PlacedMesh::face(number)` gives those of the placement and the face. From a hit, call `picture_face()` first.
 - **Nothing says yet that a hit is from an older version of the block.** The functions take the mesh, so a caller has to keep the mesh or compare `version`. Stage 4's functions have to give nothing if the block has a newer one.
 - **When `RenderInstances` comes (stage 5),** the number in the picture and the list of a region have to be looked at again.
+
+## Stage 4, UberTopo's half: references to faces, their properties, spaces for a cut (2026-12-25)
+
+### What is built
+
+- **The collection `faces` of the block** (`source/ubertopo/dcc/proc/generated_faces.h`). It can only be read.
+  - The key is `PLACEMENT/FACE`: the persistent ids of the placement and of the face in its body, each with 32 hex digits, as a complex writes its ids.
+  - A body that is a result itself has no placement. The first part of its key is then 32 zeros, which is the null id.
+  - `faces[N]` is the face with the number N in the picture. The collection has as many faces as the block has numbers.
+- **The properties of a face:** `key`, `placement`, `class`, `material`, `area`, `thickness`, `normal`.
+- **`generated_face_ref()`** gives a reference from a number in the picture and the block's version, and **`generated_hit_ref()`** from a hit and the version. The first has the same parameters as `render_face_ref()`.
+- **`generated_spaces()`** gives the spaces for the cut view as `RenderSpaces`, which now has a header of its own (`source/ubertopo/dcc/render_spaces.h`). `complex_render.h` includes it, so nothing changes for its users.
+- **Without coredcc,** in `source/ubertopo/shape/placed_faces.h`: `PlacedFaces` finds faces by their ids, and `face_facts()` says what is known of a face.
+
+### Decisions, with reasons
+
+- **Faces that aren't drawn are in the collection.** They have numbers, so `faces[N]` would otherwise be another face than the one with the number N.
+- **Two faces can have the same key** in two cases:
+  - The block shows several outputs that have the same placement at different places or with different bodies.
+  - The block shows several bodies that aren't placed, and the same id is in more than one.
+  - The key is then ambiguous. Finding it fails with `FailedPrecondition`, as it does for a complex, and the two functions give nothing. `faces[N]` still gives each of the faces.
+  - If `output` names one of the outputs, the key is clear again.
+- **`normal` and `thickness` are extra properties.** The area needs the normal anyway, and the thickness is a column of the body. Columns that a graph adds itself (`user.*`) can't be read yet.
+- **The area** comes from the exact corners, without the holes. For a face that isn't quite flat it is the area seen along the normal.
+- **An item keeps the ids and not the number.** A path that was resolved before a run therefore reads the same face after it. If the face is gone, all its properties are unset.
+- **There is no function in `dcc/ts/`.** For a complex, a script has the column of ids and can make the key itself. For a generated face it would need the ids of all placements and bodies. The host's native function is simpler ([below](#for-forgedcc-stage-4)).
+- **The spaces:**
+  - Every body of a run already has its regions, and whether they are solid or empty. The function only numbers them for all placements, so nothing is stored for it.
+  - The outside is region 0 for all placements. Two placements never share another region, also if they touch or overlap.
+  - If no body says what its spaces are, the answer is `NotStated`, for example for a fence of sheets. If some bodies say it, the regions of the others are `Unknown`.
+  - Mirrored placements need no exchange of the two sides, because the mesh turns their triangles round.
+
+### What a cut through a building shows
+
+- **G1 is a shell of single faces** ([PD-004](../procedural-decisions.md)). The function says `Known`, with one empty region for each storey.
+- **A cut therefore shows open rooms and fills nothing.** The walls are lines, because their thickness is only a number in the graph's output. This is what PD-004 decided, so the owner has nothing to answer.
+- **A later addition for forgedcc:** the cut view could draw such walls as thick as `thickness` says. I recommend it only when somebody needs plans or sections of these buildings.
+
+### What differs from the plan
+
+- The plan asked for the class, the material, the placement's id and the area. `key`, `thickness` and `normal` are new.
+- Section 10 said that the list of rooms wasn't checked on frozen bodies and mirrored placements. It works for both.
+
+### What is tested
+
+| Test | What it checks |
+|---|---|
+| `test_dcc_proc_generated_faces` | Every face by number and by key against its body: class, material, area, normal, thickness, placement, and the sum of the areas against the triangles. G1, three courtyards of which one is mirrored, the two blocks of the kept power line, and a body without a placement |
+| The same | References as text: 3 storeys, 5, and back with undo and redo; another wall material; saved and loaded; a copied object; a failed run; a deleted block |
+| The same | Both functions: other versions, numbers that are too large, negative, broken or infinite, hits on the bounds and on an edge, blocks of other kinds, a stale block. Ambiguous keys. Keys with wrong spelling |
+| `test_dcc_proc_generated_picking` | New: for each ray that hits, the reference from the hit equals the one from the number of the face that a test of all triangles found |
+| `test_dcc_proc_generated_spaces` | Bodies made by hand: a closed box, a box with a room, both placed several times and mirrored, a fence of sheets, a box that doesn't say what it is |
+| The same | Three courtyards, the power line and the posts of a fence: a point on each side of each drawn face is tested with a ray through the triangles. G1 with 3 and 5 storeys |
+| `test_shape_placed_mesh` | New: `PlacedFaces` and `face_facts()` without coredcc, for all faces of two bodies in five placements, two of them mirrored |
+
+- **Going from 3 to 5 storeys, all 223 faces of G1 stay,** and the building then has 377. The roof and its parapet are the same faces, higher up. Going back, the 154 faces of the new storeys aren't found any more, and with redo they are found again.
+- **Run on Windows with clang, RelWithDebInfo:** the 25 programs `test_dcc_proc*`, `test_shape_placed_mesh`, `test_dcc_render` and `check_coredcc_includes`. All 28 passed. The kept documents and the kept texts are unchanged.
+
+### Measured
+
+RelWithDebInfo, one run of `test_dcc_proc_generated_faces --times`. The line has about 1,000 poles and was made by placing the poles of the proof graph closer together.
+
+| What | G1 with 30 storeys | A power line |
+|---|---|---|
+| Placements | 1 | 8,933 |
+| Faces | 2,302 | 268,110 |
+| Making the lists, at the first search | 0.22 ms | 1.7 ms |
+| Memory of the lists | 9 KB | 256 KB |
+| 1,000 faces by their ids | 0.07 ms | 0.26 ms |
+| 1,000 areas, read by key through coredcc | 9.1 ms | 7.1 ms |
+| 1,000 references from numbers | 1.0 ms | 1.1 ms |
+| The spaces for a cut | 0.02 ms | 5.1 ms |
+
+- **Nothing is made before somebody asks.** The lists are made when a face is read or searched for the first time, and all blocks that show the same mesh share them. Reading `length` doesn't make them.
+- Each face that is read through the collection leaves a small record in the block, which `byteSize` counts.
+
+### What isn't tested
+
+- **`RenderSpaces` in forgedcc's cut view.** That is forgedcc's half.
+- **Other compilers, systems and the sanitizers.** CI does that.
+- **The state `Lost`.** A body whose regions are out of date can't come from a run.
+
+### Good to know
+
+- **The rows of a body aren't in the order of the faces' ids.** `topo::freeze()` orders them by place. So `PlacedFaces` keeps one sorted list for each different body.
+- **The lowest floor of an extruded solid has its front inside,** because the front of every floor looks up. Seen from below, such a solid has a hole in a renderer that draws only fronts. That has been so since plan 5, and it is right for storeys. I didn't change it. If people notice it, the mesh could turn round the faces that have a solid in front of them and nothing solid behind. Picking and the spaces would have to change with it.
+- **The comment on region ids in `topo/regions.h` was out of date** and is corrected.
+- No other fault of the earlier stages was found.
+
+### For stage 5
+
+- If instances replace the one mesh, `faces[N]` and `generated_spaces()` still count through all placements, but the picture may not. `generated_hit_ref()` doesn't depend on the picture's numbers.
+
+## For forgedcc, stage 4
+
+Include `ubertopo/dcc/proc/generated_faces.h`. The library is still `ubertopo_dcc_proc`.
+
+| For | Call |
+|---|---|
+| The path of a face in a picture (`complex_facts.cc`) | `generated_face_ref(library, block, version, number)`, if `generated_of(library, block)` isn't null. Otherwise `render_face_ref()`, as today. The parameters are the same |
+| The reference of a hit (`pickKey`) | `generated_hit_ref(library, block, version, hit)`, from a native function that scripts can call. The reference has two key segments, `faces` and the key |
+| The spaces for the cut view | `generated_spaces(*generated_of(library, block))`. The result has the type of `render_spaces()` and the same order: two numbers for each face, behind and in front |
+| What a face is | `faces["KEY"].class`, `.material`, `.area` and the others, below the block |
+
+- **`version` is the block's when the picture was made or the hit was found.** For the picture it is the number that `RenderGeometry` gave.
+- **A null reference** means that the block shows something else by now, that there is no such face, or that its key is ambiguous.
+- **Keep the spaces** as long as the block's `version` stays, because each call goes through all faces.
+- **The warning that a cut fills a generated building** can go once the cut view asks for the spaces.
+- **Call all of these on the document's thread.**
 
 ## For forgedcc (stage 3)
 

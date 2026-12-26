@@ -115,10 +115,61 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
   ubertopo::dcc::PickedFace face = ubertopo::dcc::picked_face(mesh, number); // instance and element
   ```
 
-- **All these numbers belong to one mesh.** After `update` shows something new, the same number can be another face. Compare the block's `version`. `PlacedMesh::face(number)` gives the persistent ids of the placement and the face.
+- **All these numbers belong to one mesh.** After `update` shows something new, the same number can be another face. To keep a face, make a reference to it ([below](#faces)).
 - **A click answers for the last `update`,** so call `update` before it.
 - **The first pick on a new mesh takes longer:** 1.3 ms for a building with 3 storeys, 5 ms with 30. Later ones take about 0.005 ms.
 - **Threads:** pick on the document's thread only.
+
+## Faces
+
+- **The block's collection `faces` has every face,** also those that aren't drawn. It is empty while the block shows nothing.
+- **There are two ways to name a face in it:**
+
+  | Path | What it means |
+  |---|---|
+  | `faces["PLACEMENT/FACE"]` | The face with these two persistent ids, each with 32 lowercase hex digits. It can be stored |
+  | `faces[N]` | The face with the number N in the picture. Only right until the block shows something new |
+
+- **A reference by the key stays right** as long as the graph makes the face, for example after another material or another number of storeys. If a run doesn't make it, it isn't found (`NotFound`). After an undo and an `update` it is found again.
+- After a file is loaded, no face is found before the first `update`.
+- A body that isn't placed has 32 zeros as its `PLACEMENT`.
+
+| Member | What it is |
+|---|---|
+| `key` | `PLACEMENT/FACE` |
+| `placement` | The id of the placement |
+| `class` | What the face is, such as `wall` or `window`. Can be empty |
+| `material` | The name of its material, or of its placement's if it has none. Can be empty |
+| `area` | In square metres, without its holes |
+| `thickness` | In metres, as the graph states it. The face itself is a sheet. 0 if the graph states none |
+| `normal` | The direction of its front, in the space of the block |
+
+- All members can only be read. The graph decides what they are.
+- `area` and `normal` don't include the object's transform.
+
+**To get a reference from a picture or a click:**
+
+```cpp
+#include "ubertopo/dcc/proc/generated_faces.h"
+
+coredcc::StableRef a = ubertopo::dcc::generated_face_ref(library, block, version, number);
+coredcc::StableRef b = ubertopo::dcc::generated_hit_ref(library, block, version, hit);
+```
+
+- `version` is the block's `version` when the picture was made or the hit was found.
+- Both give a null reference if the block shows something else by now, if there is no such face, or if the block isn't of this type.
+
+**Two faces can have the same key** if the block shows several outputs that contain the same placement at different places, or several bodies without a placement.
+- Such a key gives `FailedPrecondition`, and the functions give a null reference. `faces[N]` still works.
+- Set `output` to one of the outputs to avoid it.
+
+## Spaces for a cut
+
+- **`generated_spaces(generated)`** (`generated_faces.h`) says which space is behind and in front of each face, and whether a space is solid or empty. The result has the type `RenderSpaces`, like that of `render_spaces()` for a complex.
+- The faces have their numbers in the picture. Each placement has spaces of its own, and only the outside, number 0, is shared.
+- **`NotStated`** means that the graph doesn't say what is solid, for example for a fence of sheets.
+- **A building of single faces** has one empty space for each storey. A cut shows open rooms and fills nothing, and the walls are lines without thickness.
+- Each call goes through all faces: 5 ms for 268,000. Keep the result as long as the block's `version` stays.
 
 ## Old documents
 
