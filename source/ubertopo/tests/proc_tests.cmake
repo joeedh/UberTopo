@@ -44,8 +44,7 @@ target_link_libraries(ut_proc_ops PUBLIC ubertopo_proc ubertopo_ops)
 target_include_directories(ut_proc_ops PUBLIC ${PROJECT_SOURCE_DIR}/source)
 ut_test(test_proc_body.cc ut_proc_ops ubertopo_proc)
 ut_test(test_proc_run.cc ut_proc_ops ubertopo_proc)
-target_compile_definitions(test_proc_run PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc"
-                           UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_proc_run_files_$<CONFIG>")
+target_compile_definitions(test_proc_run PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 ut_test(test_proc_cache.cc ut_proc_ops ubertopo_proc)
 target_compile_definitions(test_proc_cache PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the proof graph of plan 2026-12-24-placement-record, without coredcc
@@ -96,6 +95,14 @@ target_compile_definitions(test_proc_building_proof PRIVATE UT_PROC_DATA_DIR="${
 # the proof graphs of plan 2026-12-24-barriers-and-power-lines, without coredcc
 ut_test(test_proc_barriers_proof.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_barriers_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# the proof graphs of plan 2026-12-25-terrain-and-road, without coredcc
+ut_test(test_proc_terrain_proof.cc ubertopo_generators ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_proc_terrain_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc"
+                           UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_proc_terrain_proof_files_$<CONFIG>")
+# 5 s in RelWithDebInfo. The tile of 2 km with the full check takes 40 s.
+set_property(TEST test_proc_terrain_proof APPEND PROPERTY LABELS san_slow)
+add_test(NAME test_proc_terrain_proof_large COMMAND test_proc_terrain_proof --large)
+set_tests_properties(test_proc_terrain_proof_large PROPERTIES LABELS long)
 # the table with all ops
 ut_test(test_shape_all_ops.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_all_ops PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

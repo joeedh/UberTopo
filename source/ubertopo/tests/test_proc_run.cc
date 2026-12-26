@@ -7,15 +7,11 @@
  *   test_proc_run --times        measures; nothing is compared with a limit */
 
 #include "support/proc/fence.h"
-#include "support/proc/generator_table.h"
-
-#include "ubertopo/proc/data_source.h"
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstring>
-#include <filesystem>
 
 using namespace ubertopo;
 using namespace ubertopo::proc;
@@ -127,8 +123,8 @@ Post post_by_hand(double x, double y, double z)
   }
   for (int i = 0; i < 4; i++) {
     const int a = ring[i], b = ring[(i + 1) % 4];
-    post.faces.insert(placed(leave(
-        10, node(2, 12, "side", top_in_post, node(2, 11, "corner", a + 4), node(2, 11, "corner", b + 4)))));
+    post.faces.insert(placed(
+        leave(10, node(2, 12, "side", top_in_post, node(2, 11, "corner", a + 4), node(2, 11, "corner", b + 4)))));
     post.faces.insert(placed(leave(11, node(2, 10, "side", top, corner[2][a], corner[2][b]))));
   }
   return post;
@@ -281,66 +277,6 @@ void test_any_number()
   }
 }
 
-/* ---- The generators' graphs, whose ops have no functions ---- */
-
-/* Written by test_dcc_proc_generators from documents. Here they are read without coredcc. */
-void test_generator_texts()
-{
-  const OpTable table = proc_generators::make_table();
-  for (const std::string name : {"g3"}) {
-    const std::string graph = read_file(name + ".graph.txt"), text = read_file(name + ".values.txt");
-    const Loaded g = load(graph, table);
-    RunValues values;
-    Error error;
-    UT_CHECK(g.ok && read_values(text, g.program, table, g.layout, hash_graph_text(graph), Limits(), values, error));
-    const GraphText again = write_graph(g.program, table, g.layout);
-    UT_CHECK(view(again.text) == graph && view(write_values(g.program, table, g.layout, values, again.hash)) == text);
-    Cache cache;
-    RunResult r;
-    UT_CHECK(!run(g.program, table, g.layout, values, State(), cache, RunOptions(), r) && r.error.code == ErrorCode::NoFunction);
-  }
-}
-
-/* G3 with a terrain of 1,000 x 1,000 samples, from its two texts and a folder of grids. The samples aren't in
- * the repository: this makes them again and writes the file, which has to have the hash that the text names. */
-void test_large_terrain()
-{
-  constexpr int kSide = 1000;
-  std::error_code file_error;
-  std::filesystem::remove_all(UT_PROC_GRID_DIR, file_error);
-  UT_CHECK(std::filesystem::create_directories(UT_PROC_GRID_DIR, file_error));
-  Vector<double, 1> samples;
-  samples.resize(size_t(kSide) * kSide);
-  for (int i = 0; i < kSide * kSide; i++) {
-    samples[i] = proc_generators::terrain_height(i / kSide, i % kSide);
-  }
-  string why;
-  UT_CHECK(write_grid(UT_PROC_GRID_DIR, *Grid::make(kSide, kSide, std::move(samples), why), why));
-
-  const OpTable table = proc_generators::make_table();
-  const std::string graph = read_file("g3.graph.txt"), text = read_file("g3.large.values.txt");
-  const Loaded g = load(graph, table);
-  RunValues values;
-  Error error;
-  UT_CHECK(g.ok && read_values(text, g.program, table, g.layout, hash_graph_text(graph), Limits(), values, error));
-  UT_CHECK(view(write_values(g.program, table, g.layout, values, hash_graph_text(graph))) == text);
-  int grids = 0;
-  for (const auto &list : values.defs) {
-    for (const Value &v : list) {
-      if (table.type(v.type)->kind != TypeKind::Grid) {
-        continue;
-      }
-      grids++;
-      const GridPtr grid = FolderData(UT_PROC_GRID_DIR).find(v.grid.hash, why);
-      UT_CHECK(grid && grid->hash() == v.grid.hash && grid->rows() == v.grid.rows && grid->columns() == v.grid.columns);
-      UT_CHECK(grid && grid->rows() == kSide && grid->at(7, 999) == proc_generators::terrain_height(7, 999));
-    }
-  }
-  UT_CHECK(grids == 1);
-  std::filesystem::remove_all(UT_PROC_GRID_DIR, file_error);
-  UT_CHECK(!file_error && !std::filesystem::exists(UT_PROC_GRID_DIR));
-}
-
 /* ---- State ---- */
 
 void test_state_as_text()
@@ -466,17 +402,16 @@ void fence_times(int stations, int rounds)
 /** The time that each op adds to a first run, against the time to rename what it makes. */
 void op_times(int stations, int rounds)
 {
-  const char *const lines[] = {
-      "  node 5 body.box\n    size_x = value\n    size_y = value\n    size_z = value\n",
-      "  node 6 body.extrude\n    body = 5 body\n    face = 5 top\n    distance = value\n",
-      "  node 7 doc.curve\n  node 8 curve.stations\n    path = 7 path\n    spacing = value\n"
-      "  node 9 points.offset\n    points = 8 points\n    distance = value\n",
-      "  node 10 body.place\n    body = 6 body\n    points = 8 points\n",
-      "  node 11 body.place\n    body = 6 body\n    points = 9 points\n",
-      "  node 12 body.merge\n    a = 10 body\n    b = 11 body\n"};
+  const char *const lines[] = {"  node 5 body.box\n    size_x = value\n    size_y = value\n    size_z = value\n",
+                               "  node 6 body.extrude\n    body = 5 body\n    face = 5 top\n    distance = value\n",
+                               "  node 7 doc.curve\n  node 8 curve.stations\n    path = 7 path\n    spacing = value\n"
+                               "  node 9 points.offset\n    points = 8 points\n    distance = value\n",
+                               "  node 10 body.place\n    body = 6 body\n    points = 8 points\n",
+                               "  node 11 body.place\n    body = 6 body\n    points = 9 points\n",
+                               "  node 12 body.merge\n    a = 10 body\n    b = 11 body\n"};
   const char *const results[] = {"5 body", "6 body", "6 body", "10 body", "11 body", "12 body"};
-  const char *const names[] = {"body.box", "body.extrude of a box", nullptr, "body.place of 8+4 vertices", nullptr,
-                               "body.merge of two rows"};
+  const char *const names[] = {"body.box", "body.extrude of a box", nullptr, "body.place of 8+4 vertices",
+                               nullptr,    "body.merge of two rows"};
   std::string nodes;
   double before = 0;
   for (int n = 0; n < 6; n++) {
@@ -627,8 +562,6 @@ int main(int argc, char **argv)
   test_any_number();
   test_state_as_text();
   test_order_of_ids();
-  test_generator_texts();
-  test_large_terrain();
   if (argc == 3 && !strcmp(argv[1], "--obj")) {
     write_objs(argv[2]);
   }

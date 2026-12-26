@@ -63,14 +63,14 @@ RecipeDef &add_root(Recipe &r, RecipeDef &group, const std::vector<ProofInput> &
 }
 
 /* The corners of an L in the world. The turn is exact but for the last rounding: cos and sin are 35/37 and 12/37. */
-Arg add_ell(RecipeDef &root)
+Arg add_ell(RecipeDef &root, double at_x = 100.25, double at_y = -40.5)
 {
-  const std::pair<const char *, std::array<double, 2>> corners[] = {{"a", {0, 0}},  {"b", {12, 0}}, {"c", {12, 5}},
-                                                                    {"d", {5, 5}},  {"e", {5, 11}}, {"f", {0, 11}}};
+  const std::pair<const char *, std::array<double, 2>> corners[] = {{"a", {0, 0}}, {"b", {12, 0}}, {"c", {12, 5}},
+                                                                    {"d", {5, 5}}, {"e", {5, 11}}, {"f", {0, 11}}};
   Arg last;
   int64_t id = 51;
   for (const auto &[name, p] : corners) {
-    const double x = (35 * p[0] - 12 * p[1]) / 37 + 100.25, y = (12 * p[0] + 35 * p[1]) / 37 - 40.5;
+    const double x = (35 * p[0] - 12 * p[1]) / 37 + at_x, y = (12 * p[0] + 35 * p[1]) / 37 + at_y;
     std::vector<NamedArg> in = {{"key", lit(name)}, {"x", lit(x)}, {"y", lit(y)}, {"ring", lit(0)}};
     if (id > 51) {
       in.push_back({"before", last});
@@ -81,36 +81,37 @@ Arg add_ell(RecipeDef &root)
   return last;
 }
 
-inline Recipe building_recipe()
+/* The inputs of the group `building`. */
+inline std::vector<ProofInput> building_inputs(const Arg &outline)
 {
-  Recipe r("site");
-  RecipeDef &d = r.def("building");
-  const Arg outline = add_ell(r.def("site"));
-  add_root(r, d,
-           {{test::kOutline, "outline", "corner", outline},
-            {test::kStoreys, "storeys", "int", lit(3)},
-            {test::kGroundHeight, "ground_height", "float", lit(test::kGround)},
-            {test::kStoreyHeight, "storey_height", "float", lit(test::kOther)},
-            {test::kParapet, "parapet", "float", lit(test::kParapetHeight)},
-            {test::kDoorCorner, "door_corner", "string", lit("a")},
-            {test::kDoorAt, "door_at", "float", lit(0.25)},
-            {test::kDoorWidth, "door_width", "float", lit(1.1)},
-            {test::kDoorHeight, "door_height", "float", lit(2.2)},
-            {test::kWindowSpacing, "window_spacing", "float", lit(2.5)},
-            {test::kWindowMargin, "window_margin", "float", lit(0.5)},
-            {test::kWindowWidth, "window_width", "float", lit(1.2)},
-            {test::kWindowHeight, "window_height", "float", lit(1.4)},
-            {test::kWindowSill, "window_sill", "float", lit(0.9)},
-            {test::kTallShare, "tall_share", "float", lit(0.5)},
-            {test::kTallHeight, "tall_height", "float", lit(2.1)},
-            {test::kTallSill, "tall_sill", "float", lit(0.2)},
-            {test::kSeed, "seed", "int", lit(1)},
-            {test::kReveal, "reveal", "float", lit(0.15)},
-            {test::kOpenStorey, "open_storey", "int", lit(-1)},
-            {test::kWallMaterial, "wall_material", "string", lit("brick")},
-            {test::kWallThickness, "wall_thickness", "float", lit(0.36)},
-            {test::kFloorThickness, "floor_thickness", "float", lit(0.25)},
-            {test::kDetail, "detail", "int", lit(1)}});
+  return {{test::kOutline, "outline", "corner", outline},
+          {test::kStoreys, "storeys", "int", lit(3)},
+          {test::kGroundHeight, "ground_height", "float", lit(test::kGround)},
+          {test::kStoreyHeight, "storey_height", "float", lit(test::kOther)},
+          {test::kParapet, "parapet", "float", lit(test::kParapetHeight)},
+          {test::kDoorCorner, "door_corner", "string", lit("a")},
+          {test::kDoorAt, "door_at", "float", lit(0.25)},
+          {test::kDoorWidth, "door_width", "float", lit(1.1)},
+          {test::kDoorHeight, "door_height", "float", lit(2.2)},
+          {test::kWindowSpacing, "window_spacing", "float", lit(2.5)},
+          {test::kWindowMargin, "window_margin", "float", lit(0.5)},
+          {test::kWindowWidth, "window_width", "float", lit(1.2)},
+          {test::kWindowHeight, "window_height", "float", lit(1.4)},
+          {test::kWindowSill, "window_sill", "float", lit(0.9)},
+          {test::kTallShare, "tall_share", "float", lit(0.5)},
+          {test::kTallHeight, "tall_height", "float", lit(2.1)},
+          {test::kTallSill, "tall_sill", "float", lit(0.2)},
+          {test::kSeed, "seed", "int", lit(1)},
+          {test::kReveal, "reveal", "float", lit(0.15)},
+          {test::kOpenStorey, "open_storey", "int", lit(-1)},
+          {test::kWallMaterial, "wall_material", "string", lit("brick")},
+          {test::kWallThickness, "wall_thickness", "float", lit(0.36)},
+          {test::kFloorThickness, "floor_thickness", "float", lit(0.25)},
+          {test::kDetail, "detail", "int", lit(1)}};
+}
+/* The nodes of the group, which has its inputs already. */
+inline void fill_building(RecipeDef &d)
+{
   const auto in = [](int id) { return from_in(id); };
   Steps s{d};
 
@@ -120,17 +121,15 @@ inline Recipe building_recipe()
   const Arg frame = at(fitted.node, "frame");
   const Arg storeys = add_storeys(s, in(test::kStoreys), in(test::kGroundHeight), in(test::kStoreyHeight));
   const Arg parapet = in(test::kParapet);
-  const Arg block = s.add("extrude", "shape",
-                          {{"profile", fitted}, {"storeys", storeys}, {"base", lit(0.0)}, {"parapet", parapet}});
+  const Arg block =
+      s.add("extrude", "shape", {{"profile", fitted}, {"storeys", storeys}, {"base", lit(0.0)}, {"parapet", parapet}});
 
   /* the walls, and the one with the door */
   const Arg faces = s.add("shape.faces", "faces", {{"shape", block}});
-  const Arg walls =
-      s.add("filter", "match", {{"items", faces}, {"flags", s.is(s.get(faces, "class"), lit("wall"))}});
+  const Arg walls = s.add("filter", "match", {{"items", faces}, {"flags", s.is(s.get(faces, "class"), lit("wall"))}});
   const Arg on_ground = s.equal(s.get(walls, "number"), lit(0.0));
   const Arg at_corner = s.is(s.get(walls, "corner"), in(test::kDoorCorner));
-  const Arg door_wall =
-      s.add("filter", "match", {{"items", walls}, {"flags", s.logic("and", on_ground, at_corner)}});
+  const Arg door_wall = s.add("filter", "match", {{"items", walls}, {"flags", s.logic("and", on_ground, at_corner)}});
   const Arg other_walls = at(door_wall.node, "rest");
 
   /* the windows, of two kinds */
@@ -167,19 +166,27 @@ inline Recipe building_recipe()
   const Arg first = s.add("filter", "match", {{"items", bays}, {"flags", s.equal(s.get(bays, "number"), lit(0.0))}});
   const Arg with_wall = s.add("attr.join", "items", {{"items", first}, {"from", walls}},
                               {Steps::text("by", "wall"), Steps::text("prefix", "wall_")});
-  const Arg middle = s.add("column.math", "values",
-                           {{"a", s.get(with_wall, "wall_length")}, {"number", in(test::kDoorAt)}},
-                           {Steps::text("op", "mul")});
+  const Arg middle =
+      s.add("column.math", "values", {{"a", s.get(with_wall, "wall_length")}, {"number", in(test::kDoorAt)}},
+            {Steps::text("op", "mul")});
   Arg door = s.set(first, "x", middle);
   door = s.set(door, "class", s.add("column.text", "values", {{"rows", door}, {"text", lit("door")}}));
 
-  const Arg with_windows = s.add("face.openings", "shape",
-                                 {{"shape", block}, {"openings", windows}, {"depth", in(test::kReveal)}});
-  const Arg with_door = s.add("face.openings", "shape",
-                              {{"shape", with_windows}, {"openings", door}, {"depth", in(test::kReveal)}});
+  const Arg with_windows =
+      s.add("face.openings", "shape", {{"shape", block}, {"openings", windows}, {"depth", in(test::kReveal)}});
+  const Arg with_door =
+      s.add("face.openings", "shape", {{"shape", with_windows}, {"openings", door}, {"depth", in(test::kReveal)}});
   const Arg shape = s.detail(s.above(in(test::kDetail), 0), block, with_door);
   add_finish(s, shape, frame,
              {in(test::kWallMaterial), lit("bitumen"), in(test::kWallThickness), in(test::kFloorThickness)});
+}
+
+inline Recipe building_recipe()
+{
+  Recipe r("site");
+  RecipeDef &d = r.def("building");
+  add_root(r, d, building_inputs(add_ell(r.def("site"))));
+  fill_building(d);
   return r;
 }
 
@@ -188,8 +195,7 @@ inline Recipe house_recipe()
   Recipe r("site");
   RecipeDef &d = r.def("house");
   RecipeDef &root = r.def("site");
-  root.node(51, "frame.make",
-            {{"at", lit(-20.0, 8.0, 0.5)}, {"x", lit(4.0, 3.0, 0.0)}, {"z", lit(0.0, 0.0, 1.0)}});
+  root.node(51, "frame.make", {{"at", lit(-20.0, 8.0, 0.5)}, {"x", lit(4.0, 3.0, 0.0)}, {"z", lit(0.0, 0.0, 1.0)}});
   add_root(r, d,
            {{test::kPlace, "place", "frame", at(51, "frame")},
             {test::kWidth, "width", "float", lit(11.0)},
@@ -208,13 +214,12 @@ inline Recipe house_recipe()
   const Arg plan = s.add("profile.rect", "profile", {{"width", in(test::kWidth)}, {"depth", in(test::kDepth)}});
   const Arg height = in(test::kHouseStoreyHeight);
   const Arg storeys = add_storeys(s, in(test::kHouseStoreys), height, height);
-  const Arg block = s.add("extrude", "shape",
-                          {{"profile", plan}, {"storeys", storeys}, {"base", lit(0.0)}, {"parapet", lit(0.0)}});
-  const Arg roofed = s.add("roof.pitched", "shape",
-                           {{"shape", block}, {"kind", in(test::kRoofKind)}, {"pitch", in(test::kPitch)}});
+  const Arg block =
+      s.add("extrude", "shape", {{"profile", plan}, {"storeys", storeys}, {"base", lit(0.0)}, {"parapet", lit(0.0)}});
+  const Arg roofed =
+      s.add("roof.pitched", "shape", {{"shape", block}, {"kind", in(test::kRoofKind)}, {"pitch", in(test::kPitch)}});
   const Arg faces = s.add("shape.faces", "faces", {{"shape", roofed}});
-  const Arg walls =
-      s.add("filter", "match", {{"items", faces}, {"flags", s.is(s.get(faces, "class"), lit("wall"))}});
+  const Arg walls = s.add("filter", "match", {{"items", faces}, {"flags", s.is(s.get(faces, "class"), lit("wall"))}});
   Arg windows = s.add("layout.grid", "openings",
                       {{"walls", walls},
                        {"spacing", in(test::kHouseSpacing)},

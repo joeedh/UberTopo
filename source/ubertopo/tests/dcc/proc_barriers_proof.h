@@ -276,33 +276,32 @@ Arg on_ground(Steps &s, const Arg &stations, const Arg &ground)
   return s.add("place.offset", "items", {{"items", stations}, {"heights", ground}});
 }
 
-inline Recipe power_line_recipe()
+/* The inputs of the group `power_line`. */
+inline std::vector<ProofInput> line_inputs(const Arg &stations, const Arg &ground)
 {
-  Recipe r("site");
-  add_pole(r);
-  add_equipment(r);
-  add_conductors(r);
-  RecipeDef &d = r.def("power_line"), &root = r.def("site");
-  const Site site = add_site(r, root);
-  add_group(root, test::kGroupNode, d,
-            {{test::kLineStations, "stations", "coll", site.stations},
-             {test::kLineGround, "ground", "column", site.ground},
-             {test::kPoleHeight, "pole_height", "float", lit(test::kLineHeight)},
-             {test::kPoleRadius, "pole_radius", "float", lit(0.15)},
-             {test::kPoleSegments, "pole_segments", "int", lit(12)},
-             {test::kPoleMaterial, "pole_material", "string", lit("wood")},
-             {test::kOtherMaterial, "other_material", "string", lit("concrete")},
-             {test::kOtherShare, "other_share", "float", lit(0.5)},
-             {test::kPoleSeed, "seed", "int", lit(1)},
-             {test::kArmWidth, "arm_width", "float", lit(2.4)},
-             {test::kArmMaterial, "arm_material", "string", lit("steel")},
-             {test::kInsulatorMaterial, "insulator_material", "string", lit("porcelain")},
-             {test::kSag, "sag", "float", lit(1.2)},
-             {test::kOfSpan, "of_span", "float", lit(40.0)},
-             {test::kWireRadius, "wire_radius", "float", lit(0.01)},
-             {test::kEarthSag, "earth_sag", "float", lit(0.8)},
-             {test::kEarthRadius, "earth_radius", "float", lit(0.006)},
-             {test::kWireMaterial, "wire_material", "string", lit("wire")}});
+  return {{test::kLineStations, "stations", "coll", stations},
+          {test::kLineGround, "ground", "column", ground},
+          {test::kPoleHeight, "pole_height", "float", lit(test::kLineHeight)},
+          {test::kPoleRadius, "pole_radius", "float", lit(0.15)},
+          {test::kPoleSegments, "pole_segments", "int", lit(12)},
+          {test::kPoleMaterial, "pole_material", "string", lit("wood")},
+          {test::kOtherMaterial, "other_material", "string", lit("concrete")},
+          {test::kOtherShare, "other_share", "float", lit(0.5)},
+          {test::kPoleSeed, "seed", "int", lit(1)},
+          {test::kArmWidth, "arm_width", "float", lit(2.4)},
+          {test::kArmMaterial, "arm_material", "string", lit("steel")},
+          {test::kInsulatorMaterial, "insulator_material", "string", lit("porcelain")},
+          {test::kSag, "sag", "float", lit(1.2)},
+          {test::kOfSpan, "of_span", "float", lit(40.0)},
+          {test::kWireRadius, "wire_radius", "float", lit(0.01)},
+          {test::kEarthSag, "earth_sag", "float", lit(0.8)},
+          {test::kEarthRadius, "earth_radius", "float", lit(0.006)},
+          {test::kWireMaterial, "wire_material", "string", lit("wire")}};
+}
+/* The nodes of the group, which has its inputs already. The groups `pole`, `equipment` and `conductors` have to be
+ * there. */
+inline void fill_line(RecipeDef &d)
+{
   const auto in = [](int id) { return from_in(id); };
   Steps s{d};
   const Arg pole = at(use(s, "pole", {in(test::kPoleHeight), in(test::kPoleRadius), in(test::kPoleSegments)}), 41);
@@ -327,7 +326,18 @@ inline Recipe power_line_recipe()
   give(d, "insulators", "coll", insulators);
   give(d, "conductors", "coll", wires(insulators, "conductor", test::kSag, test::kWireRadius));
   give(d, "earth_wires", "coll", wires(poles, "earth", test::kEarthSag, test::kEarthRadius));
+}
 
+inline Recipe power_line_recipe()
+{
+  Recipe r("site");
+  add_pole(r);
+  add_equipment(r);
+  add_conductors(r);
+  RecipeDef &d = r.def("power_line"), &root = r.def("site");
+  const Site site = add_site(r, root);
+  add_group(root, test::kGroupNode, d, line_inputs(site.stations, site.ground));
+  fill_line(d);
   root.out(1, "stations", "coll");
   root.result(1, site.stations);
   for (int i = 2; i <= 6; i++) {
