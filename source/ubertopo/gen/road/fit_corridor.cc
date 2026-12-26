@@ -48,6 +48,7 @@ private:
   bool find_corners(const double (&enter)[2], const double (&leave)[2]);
   bool fit_slopes();
   bool fit_slope(int side, SlopeFit &fit);
+  bool split_marked(int side, SlopeFit &fit);
   bool make_surfaces();
   bool check_near_itself();
   void measure_heights();
@@ -398,7 +399,7 @@ void Fitter::first_knots(const RoadBorders &borders, Vector<double> &knots) cons
 bool Fitter::fit_slope(int side, SlopeFit &fit)
 {
   Border &foot = out_.borders[foot_of(side)];
-  for (int round = 0; round < kMostRounds; round++) {
+  while (true) {
     const char *error = fit.offsets();
     if (!error) {
       foot.offset = fit.offset;
@@ -414,7 +415,18 @@ bool Fitter::fit_slope(int side, SlopeFit &fit)
     if (!fit.has_marks()) {
       return true;
     }
+    if (!split_marked(side, fit)) {
+      return false;
+    }
+  }
+}
+
+/* Halves the pieces that aren't good enough. */
+bool Fitter::split_marked(int side, SlopeFit &fit)
+{
+  if (fit.rounds() < kMostRounds) {
     fit.split();
+    return true;
   }
   string text = slope_name(side);
   append(text, " can't be fitted to the ground within 16 mm");
@@ -445,7 +457,7 @@ bool Fitter::fit_slopes()
   }
   /* the proof needs the stations, and those the crossings of both feet */
   bool changed[kSides] = {true, true};
-  for (int round = 0; round < kMostRounds; round++) {
+  while (changed[kLeft] || changed[kRight]) {
     for (const int side : {kRight, kLeft}) {
       if (changed[side] && !fit_slope(side, fits[side])) {
         return false;
@@ -462,7 +474,6 @@ bool Fitter::fit_slopes()
       return refuse("the road is in the tile for less than 1 m, as its slopes cut a corner off");
     }
     out_.stations = make_stations(line_.bends, first, last, settings_.step * kSteps);
-    bool done = true;
     for (const int side : {kRight, kLeft}) {
       const Border &foot = out_.borders[foot_of(side)];
       Vector<double> places;
@@ -475,22 +486,12 @@ bool Fitter::fit_slopes()
         return refuse(string("the foot of ") + slope_name(side) + " can't be made: " + error);
       }
       changed[side] = fits[side].has_marks();
-      if (changed[side]) {
-        done = false;
-        if (round + 1 == kMostRounds) {
-          string text = slope_name(side);
-          append(text, " can't be fitted to the ground within 16 mm");
-          append_place(text, fits[side].first_mark());
-          return refuse(std::move(text));
-        }
-        fits[side].split();
+      if (changed[side] && !split_marked(side, fits[side])) {
+        return false;
       }
     }
-    if (done) {
-      return true;
-    }
   }
-  return false;
+  return true;
 }
 
 /* ---- The rest ---- */
