@@ -106,15 +106,15 @@
   - The empty name stays, and means "not stated".
 - **UVs:** bodies have none yet. The mesh has no `uv`, and textures that need one don't work.
 - **Size:** if the mesh would be larger than coredcc allows, the block's state is `Failed` with the numbers.
-- **Wires** (plan 6) have no faces and aren't drawn. `update` says how many were left out. They become thin tubes together with the instances.
+- **Wires** (plan 6) have no faces, so they aren't in the mesh. `update` says how many there are. Since [wires as copies](2026-12-26-wires-as-copies.md) the block lists them as copies of thin tubes.
 - **Picking:** faces only. It uses coredcc's `InstanceIndex` over the placements, and one search structure for each different body. They are made at the first pick, not with the mesh, so that dragging a slider doesn't pay for them.
-  - A hit has the place of the placement and the number of the face in its body, which isn't the number in the picture [run]. Two functions, `picture_face()` and `picked_face()`, turn one into the other.
+  - A hit has the place of the placement and the number of the face in its body, which isn't the number in the picture [run]. Two functions, `picture_face()` and `picked_face()`, turn one into the other. **Changed** by [wires as copies](2026-12-26-wires-as-copies.md#the-new-numbers): a hit on a face has the instance -1 and the number in the picture, and an instance of 0 or more is a wire.
   - A region (a rectangle on the screen) gives the numbers in the picture, because coredcc's list has no place for a placement.
   - Faces are hit from both sides, as those of the complex are, although single faces are drawn from their front only.
   - A search for the closest element finds nothing: coredcc's answer has no place for a placement either.
 - **Bounds** are those of the placed points, computed when the output changes.
 
-**Stage 5, in the same block: `RenderInstances`.** The host says when it makes the block type known that its renderer draws instances. The block then gives its placements instead of the one mesh, never both. The key of a mesh is made from the body's hash, a version number of the code that makes the mesh, and all settings that change it. Whether a region may then still give the numbers in the picture has to be looked at again.
+**Stage 5, in the same block: `RenderInstances`.** The host says when it makes the block type known that its renderer draws instances. The block then gives its placements instead of the one mesh, never both. (With the wires it gives both: the mesh, and the wires as copies.) The key of a mesh is made from the body's hash, a version number of the code that makes the mesh, and all settings that change it. Whether a region may then still give the numbers in the picture has to be looked at again.
 
 ## 6. Selecting a generated face
 
@@ -158,7 +158,7 @@
 | 2 | The block with its commands, `Generators`, the mesh with materials, bounds, picking. **Done,** in two parts: picking, the kept documents and the random edits were the second | UberTopo | G1 as a mesh, through coredcc's `GeometryBuffers` |
 | 3 | Links, kit, collections, `update`, warnings, the script function, a test that makes G1 from a script. Built on forgedcc's branch `procedural-generated-output` | forgedcc | **K1's picture,** in one material until forgedcc's plan for several is built |
 | 4 | References to faces, their properties, the list of rooms (UberTopo's half, **done**); face paths, `pickKey` and the cut view (forgedcc's half) | both | A face of a building named from a picture |
-| 5 | `RenderInstances`, wires as tubes. It needs a plan for forgedcc first | both | G2 |
+| 5 | `RenderInstances`. Wires as tubes are built in UberTopo ([plan](2026-12-26-wires-as-copies.md)), not merged. Bodies as copies come later | both | G2 |
 
 - **G1 from a script** takes 374 calls (87 nodes, 143 links, 76 values and more) [run, counted from the recipe]. With helper functions that is a test of 150 to 200 lines [inferred].
 

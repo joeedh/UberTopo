@@ -68,8 +68,8 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 | `state` | See below |
 | `error` | Why the block shows nothing: the graph, the node and the reason. Empty if there is no error |
 | `outputs` | The names of the outputs that can be drawn |
-| `materials` | The names that the triangles' material numbers stand for, sorted. The empty name means that the graph states none |
-| `wires` | How many wires aren't drawn |
+| `materials` | The names of the materials that faces and wires have, sorted. The empty name means that the graph states none |
+| `wires` | How many wires are shown |
 | `version` | The number that renderers compare |
 
 ## The states
@@ -88,37 +88,56 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 
 ## What a renderer gets
 
-- **One mesh** through coredcc's `RenderGeometry`, in metres, with a normal for each corner of a triangle, and a face number and a material number for each triangle. All placed parts are in it.
+- **One mesh** through coredcc's `RenderGeometry`, in metres, with a normal for each corner of a triangle, and a face number and a material number for each triangle. All placed parts are in it, but no wires.
+- **The wires** through coredcc's `RenderInstances`, as copies of a few thin tubes ([below](#wires)).
+- **A host has to read both.** A block can show only wires. Its mesh has no vertices then.
 - **Normals:** in a flat face all corners have the normal of the face. In a curved face, such as ground or a road, they differ, so a renderer has to read the normal of each corner to show it smooth. Two faces that meet don't share normals.
 - There are no UVs yet.
 - **Single faces that enclose nothing are drawn from their front only.** A click hits them from both sides.
 - Several blocks can share one mesh. It never changes: `update` gives the block another one.
+- `localBounds` is around the mesh and the wires.
 - **Threads:** the last reference to a `PlacedMesh` has to go on the document's thread.
+
+## Wires
+
+- **Each wire is a copy of a tube with six sides,** as thick as the graph states. Its ends are closed. It bends in as many pieces as it needs to stay within half its radius of the curve, up to 256.
+- **Wires of one shape share a tube.** On level ground a whole line needs one or a few. On uneven ground nearly every pair of poles needs its own.
+- **How to know that copies are wires:** all copies of a block of the type `ubertopo.Generated` are wires, so `generated_of(library, block) != nullptr` is the test. Nothing else marks them. If the block ever gives other copies too, this rule will change here first.
+- **What a tube has:** positions, normals, and the face number 0. No UVs.
+- **The material** is a name that belongs to the copy. A wire without a name of its own has that of the placed part that it is in.
+- **`instancesVersion` has nothing to do with `version`.** It stays if an update changes the mesh and no wire, so what was made for the wires can be kept. Without wires the list is empty.
+- **Keys:** `instanceKey` names a wire as long as the graph makes it, also if a pole moves or the document is loaded again. A tube's key is made from its shape, so two blocks can share it.
+- **A wire that doesn't fit into floats,** because it is too far away or too thick, or more than 4,194,304 wires make the block `Failed`.
+- For 4,200 wires with 2,100 tubes, an update takes about 20 ms longer, the triangles of all tubes take 11 to 15 ms, and the block keeps 0.5 MB more.
 
 ## Picking
 
-- **Faces can be picked,** with coredcc's `pickScene` and `pickRegion`. Edges, vertices and wires can't. A search for the closest element finds nothing.
-- **There are two ways to number a face. Don't mix them up:**
+- **Faces and wires can be picked,** with coredcc's `pickScene` and `pickRegion`. Edges and vertices can't. A search for the closest element finds nothing.
+- **What names them:**
 
-  | Where | What it gives |
-  |---|---|
-  | The picture (the mesh's face numbers), and `pickRegion` | One number that counts through all faces of the block |
-  | A hit of `pickScene` | `instance`, the place of the placed part, and `element`, the face's row in that part's body. Two poles have the same `element` for the same face |
+  | | A face | A wire |
+  |---|---|---|
+  | A hit of `pickScene` | `instance` -1, and `element` is the face's number in the picture | `instance` is its place in the list, `instanceKey` its key, `element` 0 |
+  | `pickRegion` | With the domain `Face`: the numbers in the picture | With the domain `Instance`: the places, with their keys |
 
-- **To turn one into the other:**
+- The domain of a hit is `Face` for both, so **look at `instance` first.**
+- **A rectangle takes a face or a wire if it touches it.** The air beside a hanging wire selects nothing. A selection of objects takes the object if it touches a face or a wire.
+- **A click on a wall beside a wire gives the wall,** also with a pick radius. With nothing behind the wire, the radius helps to hit it.
+- **To turn a hit into the number of a face and back:**
 
   ```cpp
   #include "ubertopo/dcc/proc/generated_block.h"
 
   const ubertopo::dcc::Generated *g = ubertopo::dcc::generated_of(library, block);
   const ubertopo::shape::PlacedMesh &mesh = *g->shown->mesh; // null if the block shows nothing
-  uint32_t number = ubertopo::dcc::picture_face(mesh, hit);  // PlacedMesh::kNoFace if the hit has no face
-  ubertopo::dcc::PickedFace face = ubertopo::dcc::picked_face(mesh, number); // instance and element
+  uint32_t number = ubertopo::dcc::picture_face(mesh, hit);  // PlacedMesh::kNoFace for a wire, or on the bounds
+  ubertopo::dcc::PickedFace face = ubertopo::dcc::picked_face(mesh, number); // the instance -1, and the element
   ```
 
-- **All these numbers belong to one mesh.** After `update` shows something new, the same number can be another face. To keep a face, make a reference to it ([below](#faces)).
+- **All these numbers belong to one mesh.** After `update` shows something new, the same number can be another face. To keep a face, make a reference to it ([below](#faces)). The places of wires belong to one list in the same way; keep a wire by its key.
 - **A click answers for the last `update`,** so call `update` before it.
-- **The first pick on a new mesh takes longer:** 1.3 ms for a building with 3 storeys, 5 ms with 30. Later ones take about 0.005 ms.
+- **The first pick on a new mesh takes longer:** 1.3 ms for a building with 3 storeys, 5 ms with 30, 13 ms for a line with 1,050 poles and 4,200 wires. Later ones take about 0.005 to 0.02 ms, or 10 ms if you look along that whole line.
+- **A rectangle around that whole line** takes 10 ms for its 283,000 faces and 2 ms for its wires.
 - **Threads:** pick on the document's thread only.
 
 ## Faces
@@ -158,7 +177,7 @@ coredcc::StableRef b = ubertopo::dcc::generated_hit_ref(library, block, version,
 ```
 
 - `version` is the block's `version` when the picture was made or the hit was found.
-- Both give a null reference if the block shows something else by now, if there is no such face, or if the block isn't of this type.
+- Both give a null reference if the block shows something else by now, if there is no such face, if the hit is on a wire, or if the block isn't of this type.
 
 **Two faces can have the same key** if the block shows several outputs that contain the same placement at different places, or several bodies without a placement.
 - Such a key gives `FailedPrecondition`, and the functions give a null reference. `faces[N]` still works.

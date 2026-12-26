@@ -1,6 +1,6 @@
 # Procedural plan 7, a terrain tile with a road: outcome
 
-- **Status:** all stages are built (2026-12-26), on the branch `procedural/terrain-road-plan`. It isn't merged.
+- **Status:** all stages are built (2026-12-26) and merged (UberTopo#28, forgedcc#126).
 - **Accepted by the owner:** on bumpy ground the times and the memory are [at the stop limits](#times-and-sizes) ([PD-038](../procedural-decisions.md#pd-038-bumpy-ground-may-be-slow-for-now-2026-12-26)).
 - The plan is [2026-12-25-terrain-and-road.md](2026-12-25-terrain-and-road.md). The [guide](../design/procedural-terrain.md) says how to use what is built.
 - Each stage has a file: what is built, what differs from the plan, times, what isn't tested, and what the next stages need to know.
