@@ -7,6 +7,8 @@
 #include "support/placed_ids.h"
 #include "support/small_roads.h"
 
+#include "ubertopo/shape/placed_mesh.h"
+
 #include <cstring>
 
 using namespace ubertopo;
@@ -121,6 +123,45 @@ void test_bend()
   const BodyParts parts = parts_for(b.body());
   for (int f = 0; f < int(parts.faces.size()); f++) {
     UT_CHECK(!(parts.faces[f].id == (*b.faces().ids())[2]) || parts.loop_sizes[f] == 12);
+  }
+}
+
+/* No line shows where two pieces of a lane or a slope meet, as both have the normals of the surface there. */
+void test_normals()
+{
+  for (const RoadCase &road : {curved(), through_corner()}) {
+    PlacedBench b(with_ground(road));
+    b.run_ok();
+    shape::PlacedBody placed;
+    placed.body = b.r.outputs[0].shared_object();
+    shape::PlacedMesh m;
+    string why;
+    UT_CHECK(shape::build_placed_mesh({&placed, 1}, shape::MeshLimits(), m, why));
+    std::map<PersistentId, std::string> strips; /* the name of the lane or slope, by the id of a piece */
+    for (int i = 0; i < b.faces().size(); i++) {
+      if (b.faces().find("number")->whole(i) >= 0) {
+        strips[(*b.faces().ids())[i]] =
+            std::string(b.faces().find("class")->text(i)) + " " + std::string(b.faces().find("key")->text(i));
+      }
+    }
+    std::map<std::pair<std::string, std::array<float, 3>>, std::array<float, 3>> met;
+    int shared = 0;
+    double most = 0;
+    for (size_t p = 0; p < m.parts.size(); p++) {
+      const auto strip = strips.find(m.face(m.parts[int(p)].face).face_id);
+      if (strip == strips.end()) {
+        continue;
+      }
+      for (uint32_t v = m.parts[int(p)].first_vertex; v < m.vertex_end(p); v++) {
+        const float *at = m.positions.data() + 3 * size_t(v), *n = m.normals.data() + 3 * size_t(v);
+        const auto [it, first] =
+            met.try_emplace({strip->second, {at[0], at[1], at[2]}}, std::array<float, 3>{n[0], n[1], n[2]});
+        shared += !first;
+        most = std::max(
+            most, std::hypot(double(it->second[0] - n[0]), double(it->second[1] - n[1]), double(it->second[2] - n[2])));
+      }
+    }
+    UT_CHECK(shared > 20 && most < 1e-4);
   }
 }
 
@@ -464,6 +505,7 @@ int main(int argc, char **argv)
   test_level();
   test_shapes();
   test_bend();
+  test_normals();
   test_blocks();
   test_ids();
   test_groups();
