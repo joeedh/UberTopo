@@ -18,19 +18,19 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plans 2 to 5 are done, and plan 6 is built. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plans 2 to 6 are built. Plan 7 is a draft, and row 1 is part of it. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
 to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what plans [4](#from-plan-4), [5](#from-plan-5) and [6](#from-plan-6) found.
 
 | # | Plan | Covers | Needs | Status |
 |---|---|---|---|---|
-| 1 | [Road builder extraction](2026-12-20-road-builder-extraction.md) (not written yet) | Move the road and daylight builders from `curves/` to `gen/road/`; rename `road3` to `corridor3` if saved files and content hashes allow it | — | to plan |
+| 1 | Road builder extraction | Move the road builder from `curves/` to `gen/road/`. Renaming `road3` to `corridor3` isn't recommended: it would change every content hash and make saved files unreadable | — | draft: part of [plan 7](2026-12-25-terrain-and-road.md), its stage 5. No plan of its own |
 | 2 | [Bridge spike](2026-12-23-bridge-spike.md) | From a `GraphDef` to IR text to a result, then the same text run without coredcc (DEC-027). [Outcome](2026-12-23-bridge-spike-outcome.md) | — | done |
 | 3 | [Evaluator core](2026-12-23-evaluator-core.md) | `proc/`: the IR and its text form, op table, checks, ids relative to a group, cache, and the stage 0 nodes. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): lists of records, large snapshots, `switch`, a limit for the cache. [Outcome](2026-12-23-evaluator-core-outcome.md) | 2 | done: merged 2026-12-24, [UberTopo#10](https://github.com/joeedh/UberTopo/pull/10) |
 | 4 | [Placement record](2026-12-24-placement-record.md) | One structure for instances, assemblies and joints; prototypes; named connectors; ids inside an instance. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): the same pairs as at a group's border; a frame type. [Outcome](2026-12-24-placement-record-outcome.md) | 3 | done: merged 2026-12-24, [UberTopo#13](https://github.com/joeedh/UberTopo/pull/13) |
 | 5 | [Simple building (G1)](2026-12-24-simple-building.md) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation. [Outcome](2026-12-24-simple-building-outcome.md) | 3, 4 | done: merged 2026-12-24, [UberTopo#15](https://github.com/joeedh/UberTopo/pull/15) |
 | 6 | [Barriers and power lines (G2)](2026-12-24-barriers-and-power-lines.md) | Stage 2: stations, sweep, revolve, mirror, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | built and merged on 2026-12-25 ([UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)). [Outcome](2026-12-24-barriers-and-power-lines-outcome.md) |
-| 7 | Terrain tile with a road (G3) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 1, 6 | to plan |
+| 7 | [Terrain tile with a road (G3)](2026-12-25-terrain-and-road.md) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 6 | draft 1 (2026-12-25), not pressure-tested, not approved |
 | 8 | Vegetation stand (G4) | Stage 4: scatter, noise, distance queries, and queries that report the region they read (OI-PC-7), a size for each instance (PD-019) | 7 | to plan |
 | 9 | Small fenced site (G5) | Stage 5: the moving types of `place.mate`, with limits, profile inset, `group.map`, nested groups and seeds, arrays, assemblies that are copied as one part (PD-018) | 8 | to plan |
 | 10 | Straight skeleton | Roofs on any footprint, full inset, parcels | after 9 (PD-006) | to plan |
