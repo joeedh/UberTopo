@@ -1,6 +1,7 @@
 # Wires of generated power lines, drawn as copies
 
-Status: **draft 2** (2026-12-26), after the [pressure test](2026-12-26-wires-as-copies/pressure-test.md). Not approved. Both stages are built and not merged
+Status: **draft 2** (2026-12-26), after the [pressure test](2026-12-26-wires-as-copies/pressure-test.md). The owner answered both questions as recommended
+([PD-039](../procedural-decisions.md#pd-039-wires-as-copies-two-simple-answers-2026-12-26)). Both stages are built and not merged
 ([outcome](2026-12-26-wires-as-copies/outcome.md)). forgedcc's part isn't started.
 
 What draft 2 changed:
@@ -26,6 +27,8 @@ Marks: [run] a throwaway prototype did it, [read] seen in the code, [inferred] f
 - A click on a wire selects the object.
 
 ## For the owner
+
+Both were answered with yes on 2026-12-26 (PD-039).
 
 1. **Is it enough that a click on a wire selects the object, without naming the wire?** A name needs a new list of wires in the
    document's paths, with its own rules for undo and lost wires. Nothing uses one yet. I recommend yes.
