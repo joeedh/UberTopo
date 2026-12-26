@@ -1,0 +1,13 @@
+#pragma once
+
+/* The ops on roads (docs/design/procedural-terrain.md). */
+
+#include "ubertopo/proc/op_table.h"
+
+namespace ubertopo::road {
+
+/** Adds the types `lanes`, `road_side`, `lane_width` and `corridor`, and the ops road.lane and corridor.fit. The table
+ * needs the types `curve` (shape::add_all_ops()) and `terrain` (terrain::add_terrain_ops()) first. */
+bool add_road_ops(proc::OpTable &table, proc::string &why);
+
+} // namespace ubertopo::road

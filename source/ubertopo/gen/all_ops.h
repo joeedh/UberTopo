@@ -1,12 +1,12 @@
 #pragma once
 
-/* The table of ops of the product: buildings, barriers, power lines and ground. */
+/* The table of ops of the product: buildings, barriers, power lines, ground and roads. */
 
 #include "ubertopo/proc/op_table.h"
 
 namespace ubertopo::generators {
 
-/** Adds every op of the product to @p table: those of shape::add_all_ops(), and those of gen/ (terrain). A program that
+/** Adds every op of the product to @p table: those of shape::add_all_ops(), and those of gen/ (terrain and road). A program that
  * needs only some of them calls the add functions of the parts. The kit ubertopo.procedural has this table.
  *
  * - The table may have other ops and types already, but none with a name that is added here. So a second call for the

@@ -27,8 +27,13 @@ HalfTile half_tile(const Terrain &terrain)
   return {terrain.cell_columns() * terrain.spacing() / 2, terrain.cell_rows() * terrain.spacing() / 2};
 }
 
-/* `412.35 m`, for a message. */
-static void append_metres(string &out, double v)
+HalfTile half_tile_steps(const Terrain &terrain)
+{
+  const HalfTile half = half_tile(terrain);
+  return {std::trunc(half.x * kSteps), std::trunc(half.y * kSteps)};
+}
+
+void append_metres(string &out, double v)
 {
   append_float(out, std::floor(v * 100 + 0.5) / 100);
   append(out, " m");

@@ -13,6 +13,12 @@ struct HalfTile {
   double x = 0, y = 0;
 };
 HalfTile half_tile(const Terrain &terrain);
+/** The same in steps. It is a whole number, rounded towards the middle, and exactly where the sides of terrain.body
+ * are. */
+HalfTile half_tile_steps(const Terrain &terrain);
+
+/** `412.35 m`, for a message. */
+void append_metres(string &out, double metres);
 
 /** Places on a path, as distances from its start in metres. */
 struct Crossing {
