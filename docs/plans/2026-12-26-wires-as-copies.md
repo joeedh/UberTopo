@@ -1,8 +1,8 @@
 # Wires of generated power lines, drawn as copies
 
 Status: **draft 2** (2026-12-26), after the [pressure test](2026-12-26-wires-as-copies/pressure-test.md). The owner answered both questions as recommended
-([PD-039](../procedural-decisions.md#pd-039-wires-as-copies-two-simple-answers-2026-12-26)). Both stages are built and not merged
-([outcome](2026-12-26-wires-as-copies/outcome.md)). forgedcc's part isn't started.
+([PD-039](../procedural-decisions.md#pd-039-wires-as-copies-two-simple-answers-2026-12-26)). **Done and merged:** both stages in UberTopo#29
+([outcome](2026-12-26-wires-as-copies/outcome.md)), forgedcc's part in forgedcc#130.
 
 What draft 2 changed:
 - forgedcc has more to change. Otherwise every picture with bounced light warns about copies, for buildings without wires too, and a
