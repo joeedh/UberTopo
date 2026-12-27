@@ -18,6 +18,7 @@
 #include "ubertopo/topo/edit/editor_impl_txn.h"
 #include "ubertopo/topo/edit/editor_impl_apply.h"
 #include "ubertopo/topo/edit/editor_impl_vertex_edge.h"
+#include "ubertopo/topo/edit/editor_impl_fractions.h" /* after vertex_edge: it uses its helpers */
 
 namespace ubertopo::topo {
 

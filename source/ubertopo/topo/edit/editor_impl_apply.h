@@ -36,6 +36,14 @@ template <geom::CoordType C> EditCode Editor<C>::apply_op(const OpRecord<C> &op)
       return embed_edge(EdgeRef(u[0]), EmbedTarget{EmbedTarget::Kind(u[1]), u[2]});
     case OpKind::SplitEdge:
       return split_edge(EdgeRef(u[0]), op.pts[0]);
+    case OpKind::SplitEdges: { /* u: six words a cut; ids: the keys given */
+      std::vector<EdgeCut> cuts(u.size() / 6);
+      for (size_t i = 0; i < cuts.size(); i++) {
+        const uint32_t *w = u.data() + 6 * i;
+        cuts[i] = {EdgeRef(w[0]), edit_detail::get_f64(w + 2), int(w[1]) - 1, edit_detail::get_f64(w + 4)};
+      }
+      return split_edges(cuts, nullptr, std::span<const ident::PersistentId>(op.ids.data(), op.ids.size()));
+    }
     case OpKind::JoinEdge:
       return join_edge(VertRef(u[0]));
     case OpKind::MakeFace: {
