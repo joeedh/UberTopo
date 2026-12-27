@@ -41,6 +41,7 @@
 #include "ubertopo/dcc/complex_occupancy_at.h"
 #include "ubertopo/dcc/complex_ops.h"
 #include "ubertopo/dcc/complex_triangulate.h"
+#include "ubertopo/dcc/complex_cut_bands.h"
 #include "ubertopo/dcc/complex_render.h"
 #include "ubertopo/dcc/complex_unwrap.h"
 #include "ubertopo/dcc/complex_validate.h"
@@ -262,7 +263,8 @@ template <geom::CoordType C> coredcc::Status register_complex_capabilities(cored
  * - objects and new complexes: `newObject`, `create`, `make`, `box`, `prism`;
  * - vertices and columns: `setPositions`, `listColumns`, `readColumn`, `setColumn`,
  *   `addColumn`;
- * - operators: `extrude`, `cutHole`, `addFace`, `triangulate`;
+ * - operators: `extrude`, `cutHole`, `addFace`, `triangulate`,
+ *   `cutBands`;
  * - occupancy: `setOccupancy`, `setOccupancyAt`;
  * - UV layouts: `unwrap`, `listLayouts`, `renameLayout`, `deleteLayout`;
  * - queries: `clearance`, `thickness`, `thicknessAt`;
@@ -392,6 +394,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(register_complex_columns<C>(rt));
   CDCC_TRY(register_complex_ops<C>(rt));
   CDCC_TRY(register_complex_triangulate<C>(rt));
+  CDCC_TRY(register_complex_cut_bands<C>(rt));
   CDCC_TRY(register_complex_drag(rt));
   CDCC_TRY(register_complex_occupancy(rt));
   CDCC_TRY(register_complex_occupancy_at(rt));
