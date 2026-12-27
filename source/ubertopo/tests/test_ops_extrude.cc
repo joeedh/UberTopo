@@ -1,7 +1,7 @@
 /* ops/extrude (forgedcc's script geometry plan, stage 6): one face and two
  * adjacent faces moved and joined by side quads; every face of a box along its
- * own axis, all exactly planar; a sloped face that rounding bends, refused
- * unless projectable; an offset along a wall's own edges, refused before any
+ * own axis, all exactly planar; a sloped face that is no longer exactly planar
+ * at its new place, accepted; an offset along a wall's own edges, refused before any
  * change; ids from the inputs, and one seed on two touching faces colliding.
  * Each result valid at the Global level; undo gives the hash back. No coredcc. */
 
@@ -160,29 +160,19 @@ FaceRef sloped_top(Made &m)
   return t;
 }
 
-/* ---- a sloped top up by (0, 0, 1): refused, naming it, unless projectable ---- */
+/* ---- a sloped top up by (0, 0, 1): rounding doesn't bend it (topo/flat_enough.h) ---- */
 void test_sloped()
 {
-  {
-    Made m(sloped(), "sloped");
-    UT_CHECK(m.ok);
+  for (const bool projectable : {false, true}) {
+    Made m(sloped(), "sloped", projectable);
+    UT_CHECK(m.ok && m.k.allows_projectable() == projectable && all_planar(m.k));
     const FaceRef t = sloped_top(m);
     UT_CHECK(bool(t));
-    topo::Editor<double> ed(m.k, &m.j);
-    const PersistentId h0 = content_hash(m.k);
-    const ops::ExtrudeResult r = run(m, ed, {t}, {0, 0, 1}, {}, EditCode::NonPlanarFace);
-    UT_CHECK(r.issue.kind == ident::ElemKind::Face && r.issue.id == m.k.face_id(t));
-    UT_CHECK(content_hash(m.k) == h0 && ed.top_id() == 0);
-  }
-  {
-    Made m(sloped(), "sloped", true);
-    UT_CHECK(m.ok && m.k.allows_projectable() && all_planar(m.k));
-    const FaceRef t = sloped_top(m);
     const PersistentId id = m.k.face_id(t);
     topo::Editor<double> ed(m.k, &m.j);
     run(m, ed, {t}, {0, 0, 1});
     UT_CHECK(m.valid(ed));
-    UT_CHECK(m.k.face_proj_axis(m.face(id)) >= 0); /* the moved top is a projected face now */
+    UT_CHECK(m.k.face_proj_axis(m.face(id)) >= 0); /* the moved top isn't exactly planar */
   }
 }
 

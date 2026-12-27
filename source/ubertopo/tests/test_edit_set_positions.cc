@@ -157,23 +157,12 @@ bool box_built(Complex<double> &k, bool projectable)
   return g.b.build(k, br, policy) && build_regions(k, rr);
 }
 
-/* ---- a rotation by positions: projected faces only where the complex allows them ---- */
-void test_rotation()
+/* ---- a rotation by positions: rounding doesn't bend a face (flat_enough.h), so any complex takes it ---- */
+void test_rotation(bool projectable)
 {
-  /* without projectable: refused, as rounding bends faces */
-  {
-    Complex<double> k;
-    Journal<double> j;
-    UT_CHECK(box_built(k, false));
-    Editor<double> ed(k, &j);
-    const PersistentId h0 = content_hash(k);
-    const std::vector<VertRef> vs = live_verts(k);
-    EXPECT_EDIT(ed, move(ed, vs, rotated(k, vs, 15)), EditCode::NonPlanarFace);
-    UT_CHECK(content_hash(k) == h0);
-  }
   Complex<double> k;
   Journal<double> j;
-  UT_CHECK(box_built(k, true));
+  UT_CHECK(box_built(k, projectable));
   Editor<double> ed(k, &j);
   const PersistentId h0 = content_hash(k);
   const std::vector<uint8_t> flags0 = face_flags(k);
@@ -185,18 +174,18 @@ void test_rotation()
   UT_CHECK(projected_faces(k) == 0);
 
   EXPECT_EDIT(ed, move(ed, vs, rotated(k, vs, 15)), EditCode::Ok);
-  const int bent = projected_faces(k);
-  UT_CHECK(bent > 0 && bent <= 6);
+  const int inexact = projected_faces(k);
+  UT_CHECK(inexact > 0 && inexact <= 6);
   UT_CHECK(validate(k, ValidateLevel::Global).ok());
   const PersistentId h1 = content_hash(k);
   const std::vector<uint8_t> flags1 = face_flags(k);
 
-  /* back home: every projected face is planar again and drops its axis; then bent again */
+  /* back home: every projected face is planar again and drops its axis; then turned again */
   EXPECT_EDIT(ed, move(ed, vs, home), EditCode::Ok);
   UT_CHECK(projected_faces(k) == 0 && face_flags(k) == flags0);
   UT_CHECK(validate(k, ValidateLevel::Global).ok());
   EXPECT_EDIT(ed, move(ed, vs, rotated(k, vs, 15)), EditCode::Ok);
-  UT_CHECK(projected_faces(k) == bent && face_flags(k) == flags1);
+  UT_CHECK(projected_faces(k) == inexact && face_flags(k) == flags1);
   UT_CHECK(validate(k, ValidateLevel::Global).ok());
 
   /* undo restores the hash and the flags, redo matches */
@@ -288,7 +277,8 @@ int main()
   test_top_up<geom::Lattice>();
   test_refusals<double>();
   test_refusals<geom::Lattice>();
-  test_rotation();
+  test_rotation(false);
+  test_rotation(true);
   test_in_transaction<double>();
   test_in_transaction<geom::Lattice>();
   test_coordinate_range();

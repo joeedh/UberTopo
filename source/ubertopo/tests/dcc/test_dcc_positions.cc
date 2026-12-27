@@ -1,7 +1,7 @@
 /* ubertopo.complex.setPositions (forgedcc's script geometry plan §3.5): the
  * top face up by keys and by ids, as one undo step; expectVersion; each
- * refusal, with the face's key in a refused move's message; and inputs that a
- * later run doesn't inherit. */
+ * refusal, with the face's key in a refused move's message; a box turned by its
+ * corners; and inputs that a later run doesn't inherit. */
 
 #include "dcc_rig.h"
 
@@ -218,10 +218,42 @@ void test_refusals()
   const size_t at = m.find("at face ");
   UT_CHECK(at != std::string::npos && dcc::parse_id_key(std::string_view(m).substr(at + 8, 32), &named));
   UT_CHECK(p.r.data(p.r.a).editor().find_id(Grp::Faces, named).count == 1);
+  /* by how much, and what to do about it: the corner is 1 grid unit up, so the face 1/4 of one off a plane */
+  UT_CHECK(has(bent, SC::FailedPrecondition, " (the move would bend this face by 0.0009"));
+  UT_CHECK(has(bent, SC::FailedPrecondition, "Move all the face's corners in one call so that it stays flat"));
   /* and a corner onto its neighbour */
   UT_CHECK(has(p.by_ids({top[0]}, {4 * kU, 0, 4 * kU}), SC::FailedPrecondition, "DegenerateLoop at face "));
 
   UT_CHECK(content_hash(p.k()) == h0 && p.r.history.size() == steps0);
+  p.r.check();
+}
+
+/* ---- the whole box turned by its corners: rounding doesn't bend its faces ---- */
+void test_turn()
+{
+  Pos p;
+  UT_CHECK(!p.k().allows_projectable());
+  const PersistentId h0 = content_hash(p.k());
+  std::vector<PersistentId> ids;
+  std::vector<double> to;
+  const double c = std::cos(0.3), s = std::sin(0.3);
+  p.k().verts.for_each_live([&](uint32_t v) {
+    const d3 q = p.k().pos(VertRef(v));
+    const double y = c * q[1] - s * q[2], z = s * q[1] + c * q[2];
+    ids.push_back(p.k().vert_id(VertRef(v)));
+    to.push_back(c * q[0] - s * y);
+    to.push_back(s * q[0] + c * y);
+    to.push_back(z);
+  });
+  const cd::Status turned = p.by_ids(ids, to);
+  UT_CHECK(turned.ok());
+  if (!turned.ok()) {
+    fprintf(stderr, "  -> %s\n", turned.message());
+  }
+  uint32_t marked = 0;
+  p.k().faces.for_each_live([&](uint32_t f) { marked += p.k().face_proj_axis(FaceRef(f)) >= 0; });
+  UT_CHECK(marked > 0 && validate(p.k(), ValidateLevel::Global).ok());
+  UT_CHECK(p.r.ex.undo(p.r.ctx).ok() && content_hash(p.k()) == h0);
   p.r.check();
 }
 
@@ -277,6 +309,7 @@ int main()
   test_moves();
   test_expect_version();
   test_refusals();
+  test_turn();
   test_busy();
   test_mode_restored();
   test_not_remembered();
