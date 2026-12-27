@@ -43,7 +43,8 @@ struct Hang {
   }
 };
 
-/** What all wires of a call have in common. The ids are the same in all prototypes, so equal wires are equal bodies. */
+/** What all wires of a call have in common. The ids are the same in all prototypes, so equal wires are equal bodies.
+ * With a Hang it is all that a wire depends on, so what is added here has to go into hash() too. */
 struct WireKind {
   PersistentId wire, ends[2];
   double radius = 0;
@@ -51,6 +52,13 @@ struct WireKind {
   TypeId type = kNoType;
   /** The definition that the op is in, which the ids belong to. */
   IdBook book;
+
+  Hash128 hash() const
+  {
+    Hasher128 h(ident::tag::ProcColumn);
+    h.str("wire kind").h128(wire).h128(ends[0]).h128(ends[1]).f64_bits(radius).str(view(material)).i32(book.depth);
+    return h.finish();
+  }
 };
 
 /* How far the curve goes below its first end, in steps. */
@@ -236,6 +244,9 @@ static void wire_span(OpCall &call)
   kind.type = call.table().find_type(kBodyType);
   kind.book.depth = call.input(kPairs).book().depth;
 
+  const Hash128 kind_hash = kind.hash();
+  const TypeId proto = call.table().find_type(kProtoType);
+
   Rows rows(count);
   CellsBuilder frames(CellType::Frame, count), prototypes(CellType::Prototype, count);
   litestl::util::Map<Hash128, ObjectPtr> made;
@@ -251,11 +262,16 @@ static void wire_span(OpCall &call)
     const Hash128 key = hang.hash();
     const ObjectPtr *prototype = made.lookup_ptr(key);
     if (!prototype) {
-      ObjectPtr fresh = make_wire(call.table(), kind, hang, why);
-      if (!fresh) {
-        return fail_placement(call, pairs, row, view(why), kPairs);
+      const Hash128 kept_as = Hasher128(ident::tag::ProcColumn).h128(kind_hash).h128(key).finish();
+      ObjectPtr wire = call.find_kept("wire", kept_as).shared_object();
+      if (!wire) {
+        wire = make_wire(call.table(), kind, hang, why);
+        if (!wire) {
+          return fail_placement(call, pairs, row, view(why), kPairs);
+        }
+        call.keep("wire", kept_as, Datum(call.table(), proto, wire, IdBook(), false));
       }
-      made.add(key, std::move(fresh));
+      made.add(key, std::move(wire));
       prototype = made.lookup_ptr(key);
     }
     rows.add(call.make_id(pairs.id(row)),

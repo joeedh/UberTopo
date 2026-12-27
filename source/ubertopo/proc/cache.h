@@ -1,7 +1,8 @@
 #pragma once
 
-/* The evaluator's cache: results of ops, and values as they are after leaving or entering a group, kept
- * between runs (docs/plans/2026-12-23-evaluator-core/runner.md, "The cache").
+/* The evaluator's cache: results of ops, values as they are after leaving or entering a group, and values that
+ * ops keep for their next calls (OpCall::keep()), all kept between runs
+ * (docs/plans/2026-12-23-evaluator-core/runner.md, "The cache").
  *
  * - It counts bytes by estimate. An object, such as a body, counts once, however many entries hold it. So does
  *   each part that a type lists (TypeFns::parts), such as a column that several tables share. A Datum with its
@@ -10,7 +11,7 @@
  * - A run never loses anything while it goes on. When it ends, also with an error, the entries that weren't
  *   looked up for the longest time are thrown out until the rest fits.
  * - A key is made from the content of what went into a result, so a lost entry costs one call of its own op,
- *   or one rename, and what comes after it is found again. */
+ *   or one rename, and what comes after it is found again. A lost value of an op is made again by its next call. */
 
 #include "ubertopo/proc/datum.h"
 

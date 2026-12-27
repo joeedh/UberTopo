@@ -7,6 +7,8 @@
 
 namespace ubertopo::proc {
 
+class Cache;
+
 /** The entries that an op works on (OpCall::records()). */
 struct Records {
   /** Null if records() found an error, which it has reported. */
@@ -27,7 +29,8 @@ struct Records {
 
 /** One call of an op. A function reads the inputs and parameters, and then either gives every
  * output or calls fail(). Equal inputs and parameters have to give equal outputs, as results are
- * cached: it may not look at a clock, a file or anything it changed itself.
+ * cached: it may not look at a clock, a file or anything it changed itself. The one exception is what
+ * it kept with keep(), which can only save time.
  *
  * The ids in an output come from the inputs and snapshots, or from make_id(). Any other id is an
  * error. */
@@ -122,6 +125,26 @@ public:
     message_ = std::move(message);
     blamed_ = input;
   }
+
+  /* ---- values kept between calls ----
+   *
+   * For an op that makes many things in one call, of which the next call needs most again. They are entries of the
+   * run's cache, so they are thrown out like results (proc/cache.h), and find_kept() may find nothing at any time. */
+
+  /** What a call of this op kept under @p key in this run or an earlier one, or `none`. @p kind is a word for what
+   * the value is, for ops that keep several things. The op's name and version count too, so that no other op gets it.
+   *
+   * - The value may depend only on @p key. So everything that it was made from has to be in the key: numbers with all
+   *   their bits, texts with their lengths, and also the ids in the value and the depth of its book.
+   * - Only a finished value is kept, never a failure.
+   * - Ids in the value count as made by this call only if it calls make_id() for them, whether it finds the value or
+   *   not. A prototype keeps its ids to itself.
+   * - Both functions are called from the thread of the run, also by an op that uses more threads inside.
+   * - Without a cache, or if its limit is 0, nothing is kept. */
+  Datum find_kept(std::string_view kind, const Hash128 &key);
+  /** Keeps @p value for find_kept(). If there is one already, that one stays. */
+  void keep(std::string_view kind, const Hash128 &key, const Datum &value);
+
   /** Ids a value may have (RunLimits). An op that can make far more should fail before it does. */
   int64_t max_ids() const
   {
@@ -132,6 +155,7 @@ private:
   friend class Runner;
   friend void add_list_entry(OpCall &call);
   Records join_records(const ListTypePtr &type, const List *own, int before);
+  Hash128 kept_key(std::string_view kind, const Hash128 &key) const;
 
   struct Given {
     Value value;
@@ -149,6 +173,10 @@ private:
   int id_depth_ = 0;
   int64_t node_ = 0;
   int64_t max_ids_ = 0;
+  /* null if nothing is kept */
+  Cache *cache_ = nullptr;
+  int64_t kept_made_ = 0;
+  int64_t kept_hits_ = 0;
   bool failed_ = false;
   string message_;
   int blamed_ = -1;

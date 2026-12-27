@@ -93,6 +93,20 @@ dropped):
 - So 512 MB hold about seven different versions of the largest fence in a group, or one version with about 350,000 vertices. That is enough for G1 and
   G2 at the sizes people edit. A large terrain tile (G3) may need a higher limit, which the host sets.
 
+**Values that ops keep** (added 2026-12-26, [why](../2026-12-26-bodies-as-copies/wires-kept-test.md)):
+- An op that makes many things in one call can keep each of them: `OpCall::keep(kind, key, value)` and `OpCall::find_kept(kind, key)`.
+  `wire.span` keeps each finished wire, so a moved pole makes only the wires next to it.
+- They are ordinary entries, with a tag of their own and the op's name and version in the key. The limit, `clear`, counting shared objects
+  once, and one table and thread for each cache hold for them too.
+- **Rules for the op:**
+  - A value depends only on its key, which also has the ids in the value and their depth.
+  - Only a finished value is kept, never a failure.
+  - Both functions are called from the run's own thread.
+  - An op has to work without them: with a limit of 0 nothing is kept, and an entry can be lost at any time.
+- `RunStats::kept_made` and `kept_hits` count them apart from the results of ops.
+- **What `max_bytes` counts can depend on earlier runs.** Objects are counted by address. If a wire was thrown out while an old result
+  still holds it, an equal new one counts again. So a run close to the limit can pass or fail by what ran before. No result changes.
+
 **Copies of a body for each group level:**
 - They stay. They count in bytes and are thrown out like any entry. `RunStats` reports the bytes of results and of renamed values separately, so
   that plan 5 can decide with numbers.
@@ -122,7 +136,8 @@ dropped):
 
 ## Purity and errors
 
-- **Purity:** an op may use its inputs, its parameters and its NodeId. No clock, file, global or random device. A test runs every op twice
+- **Purity:** an op may use its inputs, its parameters and its NodeId. No clock, file, global or random device. What it kept in earlier calls
+  can only save time ("Values that ops keep"). A test runs every op twice
   with an empty cache and compares hashes.
 - **Errors:** the first one ends the run, as now. It has the definition, the node, the instance as a path of group nodes, and the node
   that a bad input came from. Errors aren't cached.
