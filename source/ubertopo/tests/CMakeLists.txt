@@ -397,7 +397,7 @@ set(ut_san_slow
   test_proc_barriers_proof test_skeleton_warm
   # 2.2 s in RelWithDebInfo
   test_curves_deviation
-  # about 4 s in Release
+  # about 8 s in Release (5 s before 200 rounds of random moves)
   test_edit_grid)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
