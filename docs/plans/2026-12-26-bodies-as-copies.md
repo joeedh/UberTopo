@@ -1,7 +1,8 @@
 # Repeated bodies of generated objects, drawn as copies
 
 Status: **draft 2** (2026-12-26), after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. **Approved** on 2026-12-26 with all three recommendations
-([PD-040](../procedural-decisions.md#pd-040-repeated-bodies-as-copies-2026-12-26)). Stage 2 is built, in UberTopo ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). Stage 1 has a plan of its own in forgedcc, `docs/plans/2026-12-26-faster-cut.md`.
+([PD-040](../procedural-decisions.md#pd-040-repeated-bodies-as-copies-2026-12-26)). Stage 2 is merged, UberTopo#31 ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). Stage 1 has a plan of its own in forgedcc,
+`docs/plans/2026-12-26-faster-cut.md`: its part A is merged (forgedcc#137), part B is being built.
 
 This is the second half of stage 5 of [the plan for generated output](2026-12-24-generated-output.md). The first half was
 [wires as copies](2026-12-26-wires-as-copies.md).
