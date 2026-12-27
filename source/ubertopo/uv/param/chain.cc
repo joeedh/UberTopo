@@ -159,7 +159,6 @@ template <geom::CoordType C> int tess_axis(const topo::Complex<C> &k, uint32_t f
   return topo::planar_tess_axis<C>(ft.points().view());
 }
 
-const FaceMethod kFaceMethod;
 const PlaneMethod kPlaneMethod;
 
 } // namespace
@@ -254,7 +253,7 @@ void FaceMethod::run(const MethodInput &in, MethodOutput &out) const
   aopt.bound = false;
   run_single_stage(in, out, js, aopt, [&](uint32_t c, util::Vector<double2> &uv, ChartReport &rep, const char *&reason) {
     const uint32_t f = cs.faces[int(cs.face_off[int(c)])];
-    if (in.k->face_proj_axis(topo::FaceRef(f)) >= 0) {
+    if (in.k->face_proj_axis(topo::FaceRef(f)) >= 0 && !(c < flat.size() && flat[c])) {
       return tutte_sd_chart(cs, c, ops, js, sd, uv, rep, reason);
     }
     if (!layout_plane(cs, c, uv)) {
@@ -482,18 +481,23 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
   }
   const uint32_t nf = fcs.chart_count();
   out.face_uv.resize(fcs.uv_count());
-  util::Vector<uint8_t> ok4, fmask;
+  util::Vector<uint8_t> ok4, fmask, flat;
   ok4.resize(nf);
   fmask.resize(nf);
+  flat.resize(nf);
+  FaceMethod own_faces;
   MethodOutput m4, m5;
   util::Vector<TriClass> fjudge_cls;
   if (nf) {
     classify_tris(fcs, fcs.judge, fjudge_cls);
     const std::span<const TriClass> fjs(fjudge_cls.data(), fjudge_cls.size());
-    const Method &face_m = opt.faces ? *opt.faces : kFaceMethod;
+    const Method &face_m = opt.faces ? *opt.faces : own_faces;
+    topo::Skeleton<C> sk(k);
     for (uint32_t c = 0; c < nf; c++) {
       fmask[int(c)] = 1;
+      flat[int(c)] = !topo::face_is_bent<C>(k, topo::FaceRef(fcs.faces[int(fcs.face_off[int(c)])]), sk);
     }
+    own_faces.flat = std::span<const uint8_t>(flat.data(), flat.size());
     const bool run4 = reads(face_m, ChartMode::Faces);
     if (run4) {
       run_step(face_m, k, layout, fcs, fjs, std::span<const uint8_t>(fmask.data(), fmask.size()), opt.stub_accept, m4,
@@ -512,7 +516,6 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
     }
     util::Vector<int8_t> axes;
     if (to5) {
-      topo::Skeleton<C> sk(k);
       axes.resize(nf);
       for (uint32_t c = 0; c < nf; c++) {
         axes[int(c)] = int8_t(fmask[int(c)] ? tess_axis(k, fcs.faces[int(fcs.face_off[int(c)])], sk) : -1);
@@ -552,7 +555,7 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
   }
 
   /* ---- each pending seam chart's step-4 and step-5 attempts ---- */
-  const Method &face_m = opt.faces ? *opt.faces : kFaceMethod;
+  const Method &face_m = opt.faces ? *opt.faces : own_faces;
   for (uint32_t c = 0; c < nch; c++) {
     if (!pending[int(c)]) {
       continue;
@@ -575,7 +578,7 @@ void run_chain(const topo::Complex<C> &k, std::string_view layout, const topo::T
         }
         continue;
       }
-      const bool planar = k.face_proj_axis(topo::FaceRef(f)) < 0;
+      const bool planar = flat[int(fc)];
       const bool pinned = is_pinned_chart(fcs, fc);
       if (ok4[int(fc)]) {
         a4.pieces_ok++;
