@@ -1,6 +1,6 @@
 # Cutting a finished mesh into bands
 
-- **Status:** draft 2, changed after a [pressure test](2026-12-27-mesh-bands/pressure-test.md) ("What the pressure test changed" below). The owner approved it on 2026-12-27 and answered yes to both questions. Nothing is built.
+- **Status:** draft 2, changed after a [pressure test](2026-12-27-mesh-bands/pressure-test.md) ("What the pressure test changed" below). The owner approved it on 2026-12-27 and answered yes to both questions. **Stages 1 and 2 are built** ([outcome of stage 2](2026-12-27-mesh-bands/outcome-stage-2.md), with what differs from this plan). Stage 3, in forgedcc, is not.
 - **Date:** 2026-12-27, written against `26fd24b`.
 - **Asked by:** the owner, who decided on 2026-12-27 that scripts get a command for this. It is stage 3 of `docs/plans/2026-12-27-bent-faces.md` (on the branch `bent-faces`), called "the parent plan" here.
 - **Marks:** [run] was tried in a throwaway program, by the author or in the pressure test. [read] was seen in the code. [inferred] wasn't checked. [new] is a rule of draft 2 that nobody has tried.
@@ -213,9 +213,9 @@ Three things follow:
 
 ## Stages
 
-1. **UberTopo: the repair of the cells,** a pull request of its own. It needs nothing from either plan.
+1. **UberTopo: the repair of the cells (built),** a pull request of its own. It needs nothing from either plan.
    - The permanent test of the cells, moves on a cut box compared with a full check, and times by hand, also for a mesh made as a grid.
-2. **UberTopo: the command,** after stage 2 of the parent plan.
+2. **UberTopo: the command (built),** after stage 2 of the parent plan.
    - The primitive that splits an edge at fractions with its journal entry and its rule for keys, `ops/bands`, and the command with its messages.
    - Tests: the table of cases; 200 random prisms with holes; volumes of the twisted profiles, the thin plate and the bent sheet; all values and keys; undo and redo; the same call twice; refusals that leave the mesh
      as it was; `float` and quantized meshes; times for 20,000 square faces and 1,000 narrow bands, by hand.
