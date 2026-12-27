@@ -16,6 +16,20 @@ Part of [the debugging guide](../debugging.md): BVH and treelets, ray and neares
 - **Fix / technique:** test an entry's own boxes before acting on it: the grid's answer means "in the same cell", not "near".
   `test_far_fault` in `test_face_grid.cc` covers it.
 
+## Edits become slow after a box was cut into many small faces
+
+- **Symptom:** every edit of a mesh takes many times as long as the same edit of an equal mesh that was built with all of
+  its faces. Cutting a box into 20,400 faces took over two minutes, nearly all of it in `validate_global_grid`.
+- **Cause:** the editor's grid of cells (`EditGrid`) chose its cell size from the faces that were there when it was built,
+  and kept it. Cells as large as the uncut box held thousands of small faces, and each edited face was compared with all
+  the faces in its cells.
+- **Fix / technique:** `EditGrid::flush` chooses the size again once as many faces were updated as half of those the size
+  was chosen for. `test_edit_grid` checks it.
+  - To spot it, compare `Editor::grid_cell()` with the `cell()` of a new `FaceGrid` built from the same complex. If they
+    differ by more than a factor of two or so, the cells don't fit the faces.
+  - `bench_crossing_check` times cuts and moves on a cut box and on one built with its faces.
+  - Long narrow faces side by side stay slow with any cell size: a cell as large as they are long holds many of them.
+
 ## A ray from a point offset off a face misses that face
 
 - **Symptom:** in `test_spans`, a segment from a point `offset_to_side` had moved off a
