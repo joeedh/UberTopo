@@ -415,7 +415,7 @@ void test_co_bends()
     UT_CHECK(s.code() == cd::StatusCode::FailedPrecondition && content_hash(d.k(d.r.a)) == h0);
     UT_CHECK(m.find("NonPlanarFace at face ") != std::string::npos);
     UT_CHECK(m.find("the move would bend this face by 0.0009") != std::string::npos);
-    UT_CHECK(m.find("Move the face's corners together with ubertopo.complex.setPositions") != std::string::npos);
+    UT_CHECK(m.find("or move its corners together with ubertopo.complex.setPositions") != std::string::npos);
   }
 }
 

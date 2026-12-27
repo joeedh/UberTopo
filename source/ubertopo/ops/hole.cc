@@ -58,7 +58,7 @@ EditCode cut_hole(topo::Editor<C> &ed,
   topo::Skeleton<C> sk(k);
   if (topo::face_is_bent<C>(k, f, sk)) {
     return refuse(EditCode::NonPlanarFace, ElemKind::Face, fid,
-                  "the face is bent, and a hole would change its shape: cut holes while the face is flat");
+                  "the face is bent. Split it with ubertopo.complex.triangulate, then cut the hole in one of the triangles");
   }
   if constexpr (topo::kFlatTolerance<C>) {
     const topo::FaceFlatness flat = topo::face_flatness<C>(k, f, sk);

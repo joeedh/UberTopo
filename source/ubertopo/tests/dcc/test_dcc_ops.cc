@@ -390,7 +390,7 @@ void test_hole_off_the_face()
   const topo::Editor<C>::Point to[1] = {{4 * kU, -kU, 4 * kU}};
   UT_CHECK(dcc::test_access::mutable_editor(q.r.data(q.r.a))->set_positions({&corner, 1}, to) == EditCode::Ok);
   const cd::Status in_bent = q.run(*q.hole, q.hole_inputs(bent, front_rect(0.5, 0.5, 1, 1))).status();
-  UT_CHECK(has(in_bent, SC::FailedPrecondition, "NonPlanarFace at face " + dcc::id_key(bent) + " (the face is bent"));
+  UT_CHECK(has(in_bent, SC::FailedPrecondition, "NonPlanarFace at face " + dcc::id_key(bent) + " (the face is bent. Split it with ubertopo.complex.triangulate"));
 }
 
 /* ---- addFace: a floor in a box, as one step; a re-run gives the same key; a face with a hole ---- */

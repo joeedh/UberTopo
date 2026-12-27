@@ -220,7 +220,7 @@ void test_refusals()
   UT_CHECK(p.r.data(p.r.a).editor().find_id(Grp::Faces, named).count == 1);
   /* by how much, and what to do about it: the corner is 1 grid unit up, so the face 1/4 of one off a plane */
   UT_CHECK(has(bent, SC::FailedPrecondition, " (the move would bend this face by 0.0009"));
-  UT_CHECK(has(bent, SC::FailedPrecondition, "Move all the face's corners in one call so that it stays flat"));
+  UT_CHECK(has(bent, SC::FailedPrecondition, "Split it first with ubertopo.complex.triangulate, or set split so that this call does it"));
   /* and a corner onto its neighbour */
   UT_CHECK(has(p.by_ids({top[0]}, {4 * kU, 0, 4 * kU}), SC::FailedPrecondition, "DegenerateLoop at face "));
 
