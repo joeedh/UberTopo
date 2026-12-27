@@ -1,6 +1,6 @@
 # Cutting a finished mesh into bands
 
-- **Status:** draft 2, changed after a [pressure test](2026-12-27-mesh-bands/pressure-test.md) ("What the pressure test changed" below). Waiting for the owner's answers. Nothing is built.
+- **Status:** draft 2, changed after a [pressure test](2026-12-27-mesh-bands/pressure-test.md) ("What the pressure test changed" below). The owner approved it on 2026-12-27 and answered yes to both questions. Nothing is built.
 - **Date:** 2026-12-27, written against `26fd24b`.
 - **Asked by:** the owner, who decided on 2026-12-27 that scripts get a command for this. It is stage 3 of `docs/plans/2026-12-27-bent-faces.md` (on the branch `bent-faces`), called "the parent plan" here.
 - **Marks:** [run] was tried in a throwaway program, by the author or in the pressure test. [read] was seen in the code. [inferred] wasn't checked. [new] is a rule of draft 2 that nobody has tried.
@@ -13,17 +13,19 @@
 - **It works for all four uses that were asked for** [run]: a twisted box, a bend in the middle of a plate, a plate curved in two directions, and a cube smoothed into a ball.
   For the box and the plates, the volumes are the same as for meshes made with bands from the start.
 - **It is a new function on the editor's existing operations,** which split edges and faces. The booleans can't do it for the meshes that scripts make.
-- **It is built after stage 2 of the parent plan.** Its messages and nearly every bend need the splitting into triangles, and it needs stage 1's tolerance for rounding. 
+- **It is built after stage 2 of the parent plan.** Its messages and nearly every bend need the splitting into triangles, and it needs stage 1's tolerance for rounding.
   Without the tolerance, 185 to 189 of 200 ordinary prisms were refused, and all of the prisms with corners on a grid [run].
 - **Speed:** cutting a box into 20,400 faces took 142 s at first, and 11.5 s after a small repair in the check for crossing faces [run].
   The repair makes ordinary edits faster too, so it gets a pull request of its own, before the command.
 
 ## For the owner
 
-1. **May a caller also give a list of places instead of a number of bands?**
+Both were answered with yes on 2026-12-27. The owner also approved starting the repair of the cells (stage 1) at once.
+
+1. **May a caller also give a list of places instead of a number of bands?** Answer: yes.
    - Recommended: yes. Draft 1 recommended the opposite. The pressure test showed that rounding off the end of a bar needs narrow bands near the end and wide ones further in, which would take one call for each cut.
    - What a user notices: "twist this box" stays one call with a number. Uneven bands, or a single cut, are one call with a list. A call can't have both.
-2. **May saved references to bands be lost when the number of bands changes?**
+2. **May saved references to bands be lost when the number of bands changes?** Answer: yes.
    - Recommended: yes. A cut face is replaced by its pieces, and other numbers of bands give the pieces other keys. The parent plan's splitting does the same.
    - What a user notices: a script that picks "the third band" must use the list that the command returns. If it is run again with 8 bands instead of 4, keys that were written down before point at nothing.
 
