@@ -50,9 +50,9 @@ ident::PersistentId extrude_root(std::string_view seed, std::span<const ident::P
  *   edges all lie inside the region is removed with them;
  * - the faces are made again over the copies with their ids, flags, side
  *   hints and attribute values (theirs, their sides', loops' and coedges', and
- *   the edges' and vertices' they move onto), so make_face classifies them: a
- *   face that rounding bends takes an axis if the complex allows projectable
- *   faces, and is refused with NonPlanarFace, naming it, otherwise;
+ *   the edges' and vertices' they move onto), so make_face classifies them.
+ *   With double coordinates rounding is within its tolerance
+ *   (topo/flat_enough.h), so an offset can have any direction;
  * - each boundary edge, one that only one coedge of the region uses, gets a
  *   side quad from it to its copy. The holes of a face are boundaries too.
  *

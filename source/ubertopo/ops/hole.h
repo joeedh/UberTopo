@@ -41,11 +41,16 @@ ident::PersistentId hole_root(std::string_view seed, ident::PersistentId face, u
  * Cuts a hole in face @p f: @p polygon's corners become vertices embedded in
  * it, joined by embedded edges, and the closed chain becomes a hole
  * (Editor::add_hole, which winds it against the outer loop and names its
- * loop). The polygon must lie in the face's plane exactly, inside its outer
- * loop and clear of its other holes; add_hole and the validation refuse
- * otherwise. Refused first (BadArgument): fewer than 3 corners, a non-finite
- * corner, a surfaced face; DeadElement for a dead face; DuplicateId when a
- * corner's id is used.
+ * loop). The polygon must lie inside the face's outer loop and clear of its
+ * other holes; add_hole and the validation refuse otherwise.
+ *
+ * Refused first:
+ * - BadArgument: fewer than 3 corners, a non-finite corner, a surfaced face;
+ * - DeadElement: a dead face;
+ * - NonPlanarFace: a bent face, whose shape the hole's corners would change, or
+ *   a corner that isn't in the face's plane within its tolerance
+ *   (topo/flat_enough.h). The issue then has the corner and its distance;
+ * - DuplicateId: a corner's id is used.
  */
 template <geom::CoordType C>
 topo::EditCode cut_hole(topo::Editor<C> &ed,
