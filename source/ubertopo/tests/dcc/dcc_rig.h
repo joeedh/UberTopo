@@ -886,6 +886,7 @@ struct Rig {
       take(cmd.as<dcc::ComplexCutHole<C>>());
       take(cmd.as<dcc::ComplexAddFace<C>>());
       take(cmd.as<dcc::ComplexTriangulate<C>>());
+      take(cmd.as<dcc::ComplexCutBands<C>>());
       for (int i = 0; i < rec.subCount(); i++) {
         visit(rec.sub(i));
       }
