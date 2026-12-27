@@ -2,7 +2,7 @@
 
 Status: **draft 3** (2026-12-27). Draft 2 came after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. Draft 3 changes stages 3 and 4 after [a test of their own](2026-12-26-bodies-as-copies/list-test.md). **Approved** on 2026-12-26 with all three recommendations
 ([PD-040](../procedural-decisions.md#pd-040-repeated-bodies-as-copies-2026-12-26)). Stage 2 is merged, UberTopo#31 ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). Stage 1 has a plan of its own in forgedcc,
-`docs/plans/2026-12-26-faster-cut.md`: its part A is merged (forgedcc#137), part B is being built.
+`docs/plans/2026-12-26-faster-cut.md`: its part A is merged (forgedcc#137), part B is being built. Stage 3 is built, off by default ([outcome](2026-12-26-bodies-as-copies/list-outcome.md)).
 
 This is the second half of stage 5 of [the plan for generated output](2026-12-24-generated-output.md). The first half was
 [wires as copies](2026-12-26-wires-as-copies.md).
@@ -268,7 +268,7 @@ Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. S
 [pressure test](2026-12-26-bodies-as-copies/wires-kept-test.md) has the design, the wrong builds that a test has to catch, and the measurements to make.
 **Built** on 2026-12-26 ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). What is left is the time of a whole edit in forgedcc.
 
-**Stage 3, UberTopo: the list, off unless the host asks.** In this order:
+**Stage 3, UberTopo: the list, off unless the host asks.** **Built** on 2026-12-27 ([outcome](2026-12-26-bodies-as-copies/list-outcome.md)). In this order:
 1. `shape/`: the kinds and the rule, without coredcc, and a mesh that knows which placements are listed.
    - The cheap checks come first (triangles, regions, 8 or more with the same counts), and the hash last. Buildings then pay under 0.15 ms [run].
 2. **The setting** on `dcc::Generators`, one for each document. It is stored with what the block shows, compared where the graph's texts are compared, and part of what `shown` hashes. Hashing alone isn't enough: a changed
