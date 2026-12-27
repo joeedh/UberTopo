@@ -66,6 +66,7 @@
 #include "ubertopo/topo/edit/editor_grid.h"
 #include "ubertopo/topo/edit/editor_tess.h"
 #include "ubertopo/topo/edit/editor_index.h"
+#include "ubertopo/topo/edit/editor_options.h"
 #include "ubertopo/topo/edit/editor_region_hints.h"
 #include "ubertopo/topo/edit/journal.h"
 #include "ubertopo/topo/edit/propagate.h"
@@ -75,46 +76,6 @@ namespace ubertopo::topo {
 namespace edit_detail {
 template <geom::CoordType C> struct HalfPlanes;
 }
-
-enum class ValidateMode : uint8_t {
-  Full,     /* validate(k, Global) after every primitive (the oracle) */
-  Local,    /* validate_local on the elements each primitive touched */
-  None,     /* no validation: the caller guarantees validity (tests, bulk tools) */
-  OnCommit, /* validate_local once, on everything the outermost transaction
-             * touched; intermediate states may be invalid (plan P3b §3.5) */
-};
-
-struct EditorOptions {
-  ValidateMode validate = ValidateMode::Full;
-  /** Redo re-executes without validating; with this set it compares the
-   * result's content hash with the one stored at commit and fails with
-   * JournalStale on a mismatch (plan P3b C11). Costs O(N) per commit. */
-#ifdef NDEBUG
-  bool verify_redo = false;
-#else
-  bool verify_redo = true;
-#endif
-  /** A flush that leaves the face BVH degraded() rebuilds it in full, and
-   * counts it (face_bvh_quality_rebuilds()). Off: the caller calls
-   * rebuild_face_bvh() when it chooses (plan 2026-11-26-bvh-stage-b §3.3). */
-  bool bvh_rebuild_degraded = true;
-};
-
-/** A container for embed(): a face, a region (by index; needs current
- * regions), or none. */
-struct EmbedTarget {
-  enum class Kind : uint8_t { None, Face, Region };
-  Kind kind = Kind::None;
-  uint32_t index = NONE;
-  static EmbedTarget face(FaceRef f)
-  {
-    return {Kind::Face, f.i};
-  }
-  static EmbedTarget region(RegionRef r)
-  {
-    return {Kind::Region, r.i};
-  }
-};
 
 template <geom::CoordType C> class Editor {
 public:
@@ -830,61 +791,10 @@ private:
   }
 };
 
-template <geom::CoordType C>
-template <typename T>
-EditCode Editor<C>::intern_geom(const curves::KindOps &kind, const T &def, litestl::attr::PoolRef *out)
-{
-  litestl::attr::WriteScope write_scope(guard_);
-  namespace attr = litestl::attr;
-  rep_ = EditReport{};
-  auto fail = [&](EditCode c, const char *d) {
-    rep_.code = c;
-    rep_.detail = d;
-    return c;
-  };
-  if (k_.frozen()) {
-    return fail(EditCode::Frozen, nullptr);
-  }
-  using P = attr::InternPool<T>;
-  const uint32_t pool = curves::pool_id(kind);
-  if (pool == 0 || pool > k_.geom.pool_count() || k_.geom.pool_any(pool).class_tag() != P::static_tag()) {
-    return fail(EditCode::BadArgument, "the definition's type is not the kind's");
-  }
-  bool inner_ok = true;
-  attr::PoolTraits<T>::for_each_ref(def, [&](attr::PoolRef r) {
-    attr::RefSite site;
-    site.kind = attr::RefSite::Inner;
-    site.a = pool;
-    if (!attr::well_formed(r) || (!r.none() && (!k_.geom.live(r) || !accept_geom_ref(k_.geom, site, r)))) {
-      inner_ok = false;
-    }
-  });
-  if (!inner_ok) {
-    return fail(EditCode::BadArgument, "an inner ref is dead or of a kind the holder refuses");
-  }
-  litestl::io::ByteWriter w;
-  def.write(w);
-  litestl::io::ByteReader r(w.data(), w.size());
-  T v;
-  if (!T::read(r, v, attr::PoolReadLimits{})) { /* every kind's read re-runs make: canonical and valid */
-    return fail(EditCode::BadArgument, "the definition is not canonical or not valid");
-  }
-  const attr::PoolRef ref = k_.geom.template intern<P>(pool, std::move(v));
-  const bool builds = kind.as_surface()                    ? bool(curves::surface(k_.geom, ref))
-                      : curves::curve_dim(k_.geom, ref) == 3 ? bool(curves::curve3(k_.geom, ref))
-                                                             : bool(curves::curve2(k_.geom, ref));
-  if (!builds) {
-    /* the entry stays until the next collect; nothing references it */
-    return fail(EditCode::BadArgument, "the definition's evaluator does not build");
-  }
-  if (out) {
-    *out = ref;
-  }
-  return EditCode::Ok;
-}
-
 extern template class Editor<double>;
 extern template class Editor<float>;
 extern template class Editor<geom::Lattice>;
 
 } // namespace ubertopo::topo
+
+#include "ubertopo/topo/edit/editor_intern.h"
