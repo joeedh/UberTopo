@@ -11,11 +11,15 @@
  * - A mirrored placement turns the triangles round, so that their front stays outside.
  * - Wires have no faces, so they are only counted here. wire_list.h makes thin tubes of them.
  *
+ * A host can ask for bodies that are repeated as copies of a mesh of their own (body_mesh.h). They have placements and
+ * numbers of faces here too, but no triangles. body_copies.h makes the list of them.
+ *
  * What finds a face of it under the mouse is in body_search.h, and what finds one by its ids in placed_faces.h. */
 
 #include "ubertopo/proc/datum.h"
 #include "ubertopo/proc/nodes/frame.h"
 #include "ubertopo/shape/body.h"
+#include "ubertopo/shape/body_mesh.h"
 
 #include <span>
 
@@ -35,6 +39,8 @@ struct PlacedBody {
   bool mirrored = false;
   /** Counts for faces that have no material of their own. Can be empty. */
   string material;
+  /** Names the output that shows it, in its graph. It only goes into BodyCopy::key. */
+  int64_t output = 0;
 
   const Body &content() const
   {
@@ -69,17 +75,7 @@ struct MeshLimits {
 };
 
 /** The mesh. After build_placed_mesh() nobody changes it, so any number of holders can share it. */
-struct PlacedMesh {
-  /** A face that is drawn. Its vertices and indices end where those of the next part start. */
-  struct Part {
-    uint32_t first_vertex = 0, first_index = 0;
-    /** The number of the face in the picture: Placement::first_face and the face's row in its body. */
-    uint32_t face = 0;
-    /** A place in `materials`. */
-    uint32_t material = 0;
-    /** Of length 1. Of the whole face, also if it is curved. */
-    float normal[3] = {0, 0, 0};
-  };
+struct PlacedMesh : DrawnFaces {
   /** By face number: all faces of the first placement, then all of the second, and so on. */
   struct Placement {
     proc::ObjectPtr body;
@@ -99,34 +95,28 @@ struct PlacedMesh {
     ident::PersistentId placement_id, face_id;
   };
 
-  /** Three for each vertex, and three for each triangle. The normals have length 1. */
-  Vector<float> positions, normals;
-  Vector<uint32_t> indices;
-  /** By vertex. */
-  Vector<Part> parts;
+  /** Of all bodies, also of those that are copies. */
   Vector<Placement, 1> placements;
-  /** The names that drawn faces have, sorted by their bytes, each once. The empty name means that nobody stated one. */
+  /** The names that faces in the arrays have, sorted by their bytes, each once. The empty name means that nobody stated
+   * one. */
   Vector<string, 1> materials;
   uint32_t faces = 0;
-  /** Faces without triangles or without a normal. They have numbers. */
+  /** Faces without triangles or without a normal. They have numbers. Those of copies aren't counted. */
   uint32_t skipped = 0;
   /** In all placements together. */
   uint64_t wires = 0;
   /** All zero if there are no vertices. Every vertex lies inside, both as it is stored and before it was rounded. */
   double lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
 
-  uint32_t vertex_count() const
-  {
-    return uint32_t(positions.size() / 3);
-  }
-  uint32_t vertex_end(size_t part) const
-  {
-    return part + 1 < parts.size() ? parts[part + 1].first_vertex : vertex_count();
-  }
-  uint32_t index_end(size_t part) const
-  {
-    return part + 1 < parts.size() ? parts[part + 1].first_index : uint32_t(indices.size());
-  }
+  /** The bodies that aren't in the arrays, because the host draws them as copies. In the order of `placements`, and
+   * empty unless it asked for them (CopyRule). */
+  Vector<BodyCopy> copies;
+  Vector<BodyKind, 1> kinds;
+  /** Kinds that would be copies, if none of their spaces were stated to be empty. 0 unless the host asked. */
+  uint32_t kinds_with_rooms = 0;
+
+  /** The copy that stands at @p placement, or null if its body is in the arrays. O(log of the copies). */
+  const BodyCopy *copy_at(uint32_t placement) const;
   /** What face() doesn't know, and what number() gives for a face that isn't there. */
   static constexpr uint32_t kNoFace = UINT32_MAX;
   /** What the face with this number is. O(log of the placements). */
@@ -134,7 +124,7 @@ struct PlacedMesh {
   /** The way back: the number of the face in row @p row of the body that stands at @p placement. kNoFace if there is
    * no such row or placement. A face that isn't drawn has a number too. */
   uint32_t number(int placement, uint32_t row) const;
-  /** An estimate of the memory it keeps, its bodies included. */
+  /** An estimate of the memory it keeps, its bodies and its kinds included. */
   int64_t bytes() const;
 };
 
@@ -142,7 +132,10 @@ struct PlacedMesh {
  * same id in the same place, is drawn once: two results of a graph can hold the same instance. Each different body is
  * split into triangles once.
  *
+ * The bodies that @p rule asks for become copies. All other numbers and arrays are the same with and without it.
+ *
  * False, with a reason, if the mesh would be over a limit, or if a point is too far away for a float. */
-bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &limits, PlacedMesh &out, string &why);
+bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &limits, PlacedMesh &out, string &why,
+                       const CopyRule &rule = CopyRule());
 
 } // namespace ubertopo::shape

@@ -1,5 +1,6 @@
 #include "ubertopo/shape/placed_faces.h"
 
+#include "ubertopo/shape/tessellated_body.h"
 #include "ubertopo/shape/units.h"
 
 #include "litestl/util/map.h"
@@ -99,11 +100,6 @@ uint32_t PlacedFaces::nth(uint32_t number) const
 
 /* ---- What is known of a face ---- */
 
-static std::string_view text_of(const string &s)
-{
-  return std::string_view(s.c_str(), s.size());
-}
-
 /* Twice the area of the face, as a vector along its normal, in steps. The loops of holes run the other way round. */
 static void doubled_area(const Body &body, FaceRef f, double out[3])
 {
@@ -146,26 +142,21 @@ static bool is_curved(const Body &body, FaceRef f)
 /* The area and the normal of a curved face, from its triangles. */
 static void measure_triangles(const PlacedMesh &mesh, uint32_t number, FaceFacts &out)
 {
-  const PlacedMesh::Part *first = mesh.parts.data(), *end = first + mesh.parts.size();
-  const PlacedMesh::Part *part =
-      std::lower_bound(first, end, number, [](const PlacedMesh::Part &p, uint32_t n) { return p.face < n; });
-  if (part == end || part->face != number) {
+  if (const PlacedMesh::Part *part = mesh.part_of(number)) {
+    out.area = mesh.area(*part);
+    std::copy(part->normal, part->normal + 3, out.normal);
     return;
   }
-  for (uint32_t i = part->first_index; i < mesh.index_end(size_t(part - first)); i += 3) {
-    const float *at[3];
-    for (int c = 0; c < 3; c++) {
-      at[c] = mesh.positions.data() + 3 * size_t(mesh.indices.data()[i + c]);
-    }
-    double n[3];
-    for (int c = 0; c < 3; c++) {
-      const int d = (c + 1) % 3, e = (c + 2) % 3;
-      n[c] = (double(at[1][d]) - at[0][d]) * (double(at[2][e]) - at[0][e]) -
-             (double(at[1][e]) - at[0][e]) * (double(at[2][d]) - at[0][d]);
-    }
-    out.area += std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]) / 2;
+  const PlacedMesh::Face face = mesh.face(number);
+  const BodyCopy *copy = mesh.copy_at(uint32_t(face.placement));
+  const BodyMesh *own = copy ? mesh.kinds[copy->kind].mesh.get() : nullptr;
+  if (const DrawnFaces::Part *part = own ? own->part_of(face.row) : nullptr) {
+    out.area = own->area(*part);
+    float normal[3];
+    turn_normal(mesh.placements[face.placement].matrix,
+                litestl::math::double3(part->normal[0], part->normal[1], part->normal[2]), normal);
+    std::copy(normal, normal + 3, out.normal);
   }
-  std::copy(part->normal, part->normal + 3, out.normal);
 }
 
 FaceFacts face_facts(const PlacedMesh &mesh, uint32_t number)

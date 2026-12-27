@@ -2,9 +2,7 @@
 
 #include "ubertopo/proc/nodes/assembly.h"
 #include "ubertopo/proc/nodes/placement.h"
-#include "ubertopo/shape/surface_normals.h"
-#include "ubertopo/shape/units.h"
-#include "ubertopo/topo/face_mesh.h"
+#include "ubertopo/shape/body_kinds.h"
 #include "ubertopo/topo/for_each_pulled.h"
 
 #include "litestl/util/map.h"
@@ -136,11 +134,25 @@ uint32_t PlacedMesh::number(int placement, uint32_t row) const
   return row < end - first ? first + row : kNoFace;
 }
 
+const BodyCopy *PlacedMesh::copy_at(uint32_t placement) const
+{
+  const BodyCopy *first = copies.data(), *end = first + copies.size();
+  const BodyCopy *copy =
+      std::lower_bound(first, end, placement, [](const BodyCopy &c, uint32_t n) { return c.placement < n; });
+  return copy != end && copy->placement == placement ? copy : nullptr;
+}
+
 int64_t PlacedMesh::bytes() const
 {
-  int64_t sum = int64_t(sizeof(*this)) + int64_t((positions.size() + normals.size()) * sizeof(float)) +
-                int64_t(indices.size() * sizeof(uint32_t)) + int64_t(parts.size() * sizeof(Part)) +
-                int64_t(placements.size() * sizeof(Placement));
+  int64_t sum = int64_t(sizeof(*this)) + array_bytes() + int64_t(placements.size() * sizeof(Placement)) +
+                int64_t(copies.size() * sizeof(BodyCopy));
+  litestl::util::Set<const BodyMesh *> meshes;
+  for (const BodyKind &kind : kinds) {
+    sum += int64_t(sizeof(BodyKind) + kind.material.size());
+    if (meshes.add(kind.mesh.get())) {
+      sum += kind.mesh->bytes();
+    }
+  }
   litestl::util::Set<const proc::Object *> seen;
   const proc::TypeFns fns = body_fns();
   for (const Placement &p : placements) {
@@ -154,56 +166,10 @@ int64_t PlacedMesh::bytes() const
 
 namespace {
 
-/* One of the different bodies, split into triangles. */
-struct Tessellated {
-  topo::TessCache<geom::Lattice> triangles;
-  topo::FaceMesh mesh;
-  uint32_t rows = 0;
-  uint64_t wires = 0;
-  const litestl::attr::Column<uint32_t> *material = nullptr;
-  /* the numbers of the names in Body::materials that drawn faces have */
-  Vector<uint32_t, 1> used;
-  PreparedSurfaces surfaces;
-
-  void build(const Body &body)
-  {
-    triangles.build(body.k);
-    topo::face_mesh(triangles, mesh);
-    rows = uint32_t(body.k.faces.capacity());
-    if (topo::attr::find<WireRadius>(body.k.edges.group())) {
-      body.k.edges.for_each_live([&](uint32_t e) { wires += body.k.edge_coedge(topo::EdgeRef(e)).is_none() ? 1 : 0; });
-    }
-    material = topo::attr::find<FaceMaterialName>(body.k.faces.group());
-    for (const topo::FaceMeshPart &p : mesh.parts) {
-      used.append(material_of(p.face));
-    }
-    std::sort(used.begin(), used.end());
-    used.resize(size_t(std::unique(used.begin(), used.end()) - used.begin()));
-    const auto &refs = body.k.faces.get<".f.surface">();
-    litestl::util::Set<uint64_t> seen;
-    for (const topo::FaceMeshPart &p : mesh.parts) {
-      const litestl::attr::PoolRef ref = refs[p.face];
-      if (ref.none() || !seen.add(uint64_t(ref.pool) << 32 | ref.slot)) {
-        continue;
-      }
-      surfaces.add(body, ref);
-    }
-  }
-  uint32_t material_of(uint32_t face) const
-  {
-    return material ? (*material)[face] : 0;
-  }
-};
-
-std::string_view text_of(const string &s)
-{
-  return std::string_view(s.c_str(), s.size());
-}
 /* The name that a face gets, of the body's own name with the number @p own. */
 std::string_view name_of(const PlacedBody &b, uint32_t own)
 {
-  const Vector<string, 1> &names = b.content().materials;
-  const std::string_view name = own < names.size() ? text_of(names[own]) : std::string_view();
+  const std::string_view name = own_name(b.content(), own);
   return name.empty() ? text_of(b.material) : name;
 }
 
@@ -231,72 +197,15 @@ bool within(const Totals &sum, uint64_t materials, const MeshLimits &most, strin
   return true;
 }
 
-/* A placement matrix only turns, moves and mirrors, so it takes normals like directions. */
-void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, float out[3])
-{
-  double v[3], length = 0;
-  for (int r = 0; r < 3; r++) {
-    v[r] = m.m[r][0] * n[0] + m.m[r][1] * n[1] + m.m[r][2] * n[2];
-    length += v[r] * v[r];
-  }
-  length = std::sqrt(length);
-  for (int r = 0; r < 3; r++) {
-    out[r] = float(v[r] / length);
-  }
-}
-
-/* What a face adds to the box of the mesh. */
-struct PartBox {
-  double lo[3], hi[3];
-  bool any = false, finite = true;
-};
-
-/* Writes the vertices and indices of the face @p p of @p b into the places that @p part has for them. */
-void write_part(const PlacedBody &b, const Tessellated &t, const topo::FaceMeshPart &p, const PlacedMesh::Part &part,
-                Vector<litestl::math::double3> &bent, PlacedMesh &out, PartBox &box)
-{
-  const topo::TessFace<geom::Lattice> face = t.triangles.face(p.face);
-  const bool curved = face.status == topo::TessFaceStatus::Surfaced;
-  if (curved) {
-    t.surfaces.normals(b.content(), topo::FaceRef(p.face), face, p.normal, bent);
-  }
-  float *normals = out.normals.data() + 3 * size_t(part.first_vertex);
-  float *positions = out.positions.data() + 3 * size_t(part.first_vertex);
-  uint32_t *indices = out.indices.data() + part.first_index;
-  for (size_t i = 0; i < face.pts.size(); i++) {
-    float normal[3] = {part.normal[0], part.normal[1], part.normal[2]};
-    if (curved) {
-      turn_normal(b.matrix, bent[i], normal);
-    }
-    const litestl::math::double3 steps = geom::to_double3<geom::Lattice>(face.pts[i]);
-    const double own[3] = {steps[0] * kStep, steps[1] * kStep, steps[2] * kStep};
-    double at[3];
-    b.matrix.point(own, at);
-    for (int c = 0; c < 3; c++) {
-      const float rounded = float(at[c]);
-      box.finite = box.finite && std::isfinite(rounded);
-      *normals++ = normal[c];
-      *positions++ = rounded;
-      box.lo[c] = !box.any ? std::min(at[c], double(rounded)) : std::min({box.lo[c], at[c], double(rounded)});
-      box.hi[c] = !box.any ? std::max(at[c], double(rounded)) : std::max({box.hi[c], at[c], double(rounded)});
-    }
-    box.any = true;
-  }
-  for (const geom::Triangle &tri : face.tris) {
-    *indices++ = part.first_vertex + uint32_t(tri[0]);
-    *indices++ = part.first_vertex + uint32_t(tri[b.mirrored ? 2 : 1]);
-    *indices++ = part.first_vertex + uint32_t(tri[b.mirrored ? 1 : 2]);
-  }
-}
-
 } // namespace
 
-bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &limits, PlacedMesh &out, string &why)
+bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &limits, PlacedMesh &out, string &why,
+                       const CopyRule &rule)
 {
   out = PlacedMesh();
   /* By pointer, as the results of one run share their bodies. */
   litestl::util::Map<const proc::Object *, int> number;
-  Vector<Tessellated, 1> different;
+  Vector<TessellatedBody, 1> different;
   Vector<int, 1> which; /* for each of the drawn ones: its place in `different` */
   Vector<const PlacedBody *, 1> drawn;
   Vector<std::string_view, 1> names;
@@ -320,18 +229,34 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
     }
     else {
       number.add(b.body.get(), at);
-      different.append(Tessellated());
+      different.append(TessellatedBody());
       different.last().build(b.content());
     }
-    const Tessellated &t = different[at];
     which.append(at);
     drawn.append(&b);
+    out.wires += different[at].wires;
+  }
+  if (rule.on && rule.most > out.wires) {
+    find_kinds({drawn.data(), drawn.size()}, {which.data(), which.size()}, {different.data(), different.size()}, limits,
+               rule.most - out.wires, out);
+  }
+  /* the copies are in the order of the bodies, so one step for each body finds them */
+  const auto is_copy = [&](size_t i, size_t &next) {
+    const bool is = next < out.copies.size() && out.copies[next].placement == i;
+    next += is ? 1 : 0;
+    return is;
+  };
+  for (size_t i = 0, next = 0; i < drawn.size(); i++) {
+    const PlacedBody &b = *drawn[i];
+    const TessellatedBody &t = different[which[i]];
+    sum.faces += t.rows;
+    if (is_copy(i, next)) {
+      continue;
+    }
     sum.vertices += t.mesh.vertices;
     sum.indices += t.mesh.indices;
-    sum.faces += t.rows;
     sum.parts += t.mesh.parts.size();
     out.skipped += t.mesh.skipped;
-    out.wires += t.wires;
     for (const uint32_t own : t.used) {
       names.append(name_of(b, own));
     }
@@ -354,16 +279,20 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
   Vector<uint32_t, 1> material; /* by Body::materials */
   Vector<uint32_t> first_part;  /* by drawn body, and one more */
   uint32_t first_vertex = 0, first_index = 0;
-  for (size_t i = 0; i < drawn.size(); i++) {
+  for (size_t i = 0, next = 0; i < drawn.size(); i++) {
     const PlacedBody &b = *drawn[i];
-    const Tessellated &t = different[which[i]];
+    const TessellatedBody &t = different[which[i]];
+    out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces, b.matrix, b.material});
+    first_part.append(uint32_t(out.parts.size()));
+    if (is_copy(i, next)) {
+      out.faces += t.rows;
+      continue;
+    }
     material.clear();
     material.resize(std::max<size_t>(b.content().materials.size(), 1));
     for (const uint32_t own : t.used) {
       material[own] = uint32_t(std::lower_bound(names.begin(), names.end(), name_of(b, own)) - names.begin());
     }
-    out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces, b.matrix, b.material});
-    first_part.append(uint32_t(out.parts.size()));
     for (const topo::FaceMeshPart &p : t.mesh.parts) {
       PlacedMesh::Part part;
       part.first_vertex = first_vertex + p.first_vertex;
@@ -389,7 +318,7 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
       while (n >= first_part[i + 1]) {
         i++;
       }
-      const Tessellated &t = different[which[i]];
+      const TessellatedBody &t = different[which[i]];
       write_part(*drawn[i], t, t.mesh.parts[n - first_part[i]], out.parts[n], bent, out, boxes[n]);
     }
   });
