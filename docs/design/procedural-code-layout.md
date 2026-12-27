@@ -1,0 +1,46 @@
+# Procedural code: what is in which folder
+
+The code of procedural graphs is in three folders of `source/ubertopo/`:
+
+- **`proc/`** has the graphs themselves: their text, checks and evaluation, and the nodes that need no geometry. It uses only
+  litestl and `ident/`.
+- **`shape/`** has the nodes that make geometry, and what a host needs to draw the results. It uses `proc/` and the B-rep code.
+- **`dcc/proc/`** puts graphs into coredcc's documents. Only code under `dcc/` includes coredcc
+  ([DEC-027](../decisions.md)).
+
+`gen/` has the generators that need nodes of their own, such as roads and terrain.
+
+## `proc/`
+
+| Folder | What it has |
+|---|---|
+| `text/` | The graph text and the values text: reading and writing them |
+| `graph/` | A graph in memory with its values, the table of ops, the check of a graph, scripts, and the errors |
+| `value/` | What flows between nodes: literals, lists, grids, objects, and estimates of their size |
+| `run/` | The evaluator: a run, its cache, the ids of elements, what an op is called with, and the state of feedback nodes |
+| `nodes/columns/` | Numbers, vectors, and collections with their columns |
+| `nodes/place/` | Frames, prototypes, placements, assemblies and layouts |
+
+## `shape/`
+
+| Folder | What it has |
+|---|---|
+| `profile/` | Outlines in a plane: `profile` for walls, `section` for sweeps |
+| `faces/` | The type `shape` (faces that aren't a body yet), and the ops that make and change one: extrusion, openings, roofs |
+| `path/` | Paths, stations along them, and the line of a road with its bends and heights |
+| `sweep/` | Shapes made by moving a section along a path, turning it about an axis, or mirroring a shape |
+| `body/` | The type `body`, `body.finish`, curved faces, and columns on faces |
+| `join/` | `body.realize`, which makes one body of placed ones |
+| `wire/` | Wires between two frames, and the tubes that a host draws for them |
+| `draw/` | What a host draws and picks: triangles, normals, the mesh of all placed bodies, and repeated bodies as copies |
+
+`all_ops` and `units.h` are for the whole folder, so they are directly in `shape/`.
+
+## What a body is
+
+- **A body is any finished part that a graph makes:** a building, a pole, a fence post, or a piece of ground with a road in
+  it. The word has nothing to do with buildings.
+- **It is finished:** its points are on the grid, its faces have been checked, and nothing changes it afterwards. A `shape` is
+  the unfinished form that ops still change.
+- **It can have rooms** (spaces that are marked empty) and wires, which are edges without faces.
+- **The name stays,** because `body` is the name of a value type, and saved graphs use it.

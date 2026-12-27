@@ -211,7 +211,7 @@ size 1000 1000
 - Built in: `bool`, `int`, `float`, `string`, `vec2`, `vec3`, `vec4`, and `pair`, which only feedback nodes use.
 - Registered in the op table by name: enums, opaque types such as a body, `Ref` types, snapshot types (a row name and
   1 to 4 numbers a row), list types, and grid types. The reader and the evaluator know nothing else about them.
-- **`coll` and `column`** are opaque types that come with `proc/nodes/` (`add_collection_ops`): a collection of rows with named columns, and
+- **`coll` and `column`** are opaque types that come with `proc/nodes/columns/` (`add_collection_ops`): a collection of rows with named columns, and
   the values of one column. They have no literals, so a collection never stands in a text. It comes from an op, for example `NAME.rows`.
 - **`frame` and `proto`** are opaque too (`add_frame_ops`, `add_prototype_ops`; [procedural-placements.md](procedural-placements.md)): a position with a
   turn, and a part that can be placed many times. They have no literals. A frame that is known in advance is a node `frame.make` with literals of

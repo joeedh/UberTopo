@@ -31,7 +31,7 @@ and [determinism-and-identity.md](../research/procedural-systems/determinism-and
 ### 1.1 What is built (2026-12-24)
 
 The evaluator core, what plan 4 added (placements, and the cache's count of shared parts) and what plan 5 added (buildings, in `source/ubertopo/shape/`) are merged. The code is `source/ubertopo/proc/` (it needs only litestl and `ident/`) and `source/ubertopo/dcc/proc/` (the bridge from
-coredcc's `GraphDef`).
+coredcc's `GraphDef`). [procedural-code-layout.md](procedural-code-layout.md) says what each folder has.
 
 | Principle | State |
 |---|---|
@@ -298,7 +298,7 @@ first in the evaluator's plan (its §5, step 8).
 - Research P2 and P5: verifying traces with early cutoff, content-addressed immutable values with
   structural sharing, incrementality at keyed-collection granularity and not only per node.
 - Determinism under parallelism: canonical order by stable key, never by completion order.
-- **Collections and columns are built** (`proc/nodes/`, value types `coll` and `column`; the ops are in
+- **Collections and columns are built** (`proc/nodes/columns/`, value types `coll` and `column`; the ops are in
   [collections.md](../plans/2026-12-23-evaluator-core/collections.md)).
   - A row has an id, a draw key and named columns. Rows keep the order in which an op made them, and that order is part of the
     value. No id may come from a row's place.
