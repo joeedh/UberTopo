@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "ubertopo/ops/op_support.h"
+#include "ubertopo/topo/face_tess.h"
 
 namespace ubertopo::ops {
 
@@ -53,6 +54,21 @@ EditCode cut_hole(topo::Editor<C> &ed,
   }
   if (!k.faces.template get<".f.surface">()[f.i].none()) {
     return refuse(EditCode::BadArgument, ElemKind::Face, fid, "cutHole cuts flat faces only, not surfaced ones");
+  }
+  topo::Skeleton<C> sk(k);
+  if (topo::face_is_bent<C>(k, f, sk)) {
+    return refuse(EditCode::NonPlanarFace, ElemKind::Face, fid,
+                  "the face is bent, and a hole would change its shape: cut holes while the face is flat");
+  }
+  if constexpr (topo::kFlatTolerance<C>) {
+    const topo::FaceFlatness flat = topo::face_flatness<C>(k, f, sk);
+    for (uint32_t i = 0; i < polygon.size() && flat.known; i++) {
+      if (!flat.takes(geom::to_double3<C>(polygon[i]))) {
+        out.issue = OpIssue{EditCode::NonPlanarFace, ElemKind::Face, fid, "a corner of the hole isn't on the face",
+                            std::fabs(flat.height(geom::to_double3<C>(polygon[i]))), i};
+        return out.issue.code;
+      }
+    }
   }
   uint32_t loops = 0;
   k.for_each_loop(f, [&](LoopRef) { loops++; });

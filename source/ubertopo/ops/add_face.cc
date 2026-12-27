@@ -1,6 +1,7 @@
 #include "ubertopo/ops/add_face.h"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "ubertopo/ops/op_support.h"
@@ -92,13 +93,46 @@ template <geom::CoordType C> struct Outline {
   /* the first corner that isn't in the plane of most others, which three corners in a row span: the first 64 are tried */
   size_t off_plane() const
   {
+    if constexpr (topo::kFlatTolerance<C>) {
+      /* a corner of a rectangle can be off the plane of the other three by 4 tolerances */
+      const double most = 4 * topo::points_flatness(places()).tolerance;
+      const size_t i = most > 0 ? most_off([&](size_t t, size_t x) {
+        const geom::Point<C> three[3] = {pts[t], pts[(t + 1) % pts.size()], pts[(t + 2) % pts.size()]};
+        const uint32_t off[2] = {0, 3};
+        const topo::FaceFlatness plane = topo::face_flatness<C>(geom::PolyView<C>{three, off});
+        return !plane.known || std::fabs(plane.height(geom::to_double3<C>(pts[x]))) > most;
+      }) : pts.size();
+      if (i < pts.size()) {
+        return i;
+      }
+    }
+    const size_t i = most_off([&](size_t t, size_t x) {
+      return geom::CoordTraits<C>::orient3d(pts[t], pts[(t + 1) % pts.size()], pts[(t + 2) % pts.size()], pts[x]) != 0;
+    });
+    return i < pts.size() ? i : 0;
+  }
+  std::vector<litestl::math::double3> places() const
+  {
+    std::vector<litestl::math::double3> out;
+    for (const geom::Point<C> &p : pts) {
+      out.push_back(geom::to_double3<C>(p));
+    }
+    return out;
+  }
+  /* the corners are in one plane, except for rounding: if they make no face, their order is wrong */
+  bool flat() const
+  {
+    return topo::kFlatTolerance<C> && topo::points_flatness(places()).flat();
+  }
+  /* off_plane(), where is_off(t, x) says whether corner x is off the plane of corners t to t + 2; pts.size(): there is none */
+  template <typename F> size_t most_off(F &&is_off) const
+  {
     const size_t n = pts.size();
-    size_t found = 0, least = n;
+    size_t found = n, least = n;
     for (size_t t = 0; t < std::min<size_t>(n, 64); t++) {
-      const geom::Point<C> &a = pts[t], &b = pts[(t + 1) % n], &c = pts[(t + 2) % n];
       size_t off = 0, first = 0;
       for (size_t i = 0; i < n && off < least; i++) {
-        if (geom::CoordTraits<C>::orient3d(a, b, c, pts[i]) != 0) {
+        if (is_off(t, i)) {
           first = off++ ? first : i;
         }
       }
@@ -244,23 +278,34 @@ EditCode add_face(topo::Editor<C> &ed,
     const auto corner = [&](size_t i, const char *detail) {
       out.issue = OpIssue{c, ElemKind::Vertex, k.vert_id(given.verts[i]), detail};
     };
+    const auto crosses = [&] {
+      if (const uint32_t i = given.on_a_line(); i != topo::NONE) {
+        corner(i, "the corners of the loop that starts here are on one line");
+      }
+      else {
+        corner(0, "the outline crosses itself, or two corners in a row are at one place: give the corners in order round "
+                  "the face, and as further loops only holes inside it");
+      }
+    };
     switch (c) {
       case EditCode::NonPlanarFace:
+        if (given.flat()) {
+          crosses();
+          break;
+        }
         corner(given.off_plane(), "this corner isn't in the plane of the others: close the hole with several faces, such as "
                               "triangles, which may have sides between any two corners");
         break;
       case EditCode::NotProjectable:
+        if (given.flat()) {
+          crosses();
+          break;
+        }
         corner(given.off_plane(), "the corners aren't in one plane, and the outline crosses itself from every side: use "
                               "several faces");
         break;
       case EditCode::DegenerateLoop:
-        if (const uint32_t i = given.on_a_line(); i != topo::NONE) {
-          corner(i, "the corners of the loop that starts here are on one line");
-        }
-        else {
-          corner(0, "the outline crosses itself, or two corners in a row are at one place: give the corners in order round "
-                    "the face, and as further loops only holes inside it");
-        }
+        crosses();
         break;
       case EditCode::HoleOrientation:
         corner(0, "the loops don't lie inside one outer loop");

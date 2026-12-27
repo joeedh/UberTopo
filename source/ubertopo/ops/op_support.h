@@ -92,7 +92,7 @@ template <geom::CoordType C>
 OpIssue issue_of(const topo::Complex<C> &k, topo::EditCode c, const topo::EditReport &rep)
 {
   const topo::ReportElement e = topo::report_element(k, rep);
-  return {c, e.kind, e.id, rep.detail};
+  return {c, e.kind, e.id, rep.detail, rep.off};
 }
 
 } // namespace ubertopo::ops

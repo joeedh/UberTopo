@@ -287,8 +287,9 @@ EditCode extrude(topo::Editor<C> &ed,
   };
   const auto failed_at = [&](EditCode c, ElemKind kind, PersistentId id) {
     const char *detail = ed.report().detail;
+    const double off = ed.report().off;
     ed.rollback();
-    out.issue = OpIssue{c, kind, id, detail};
+    out.issue = OpIssue{c, kind, id, detail, off};
     return c;
   };
   for (const OldFace &o : olds) {
