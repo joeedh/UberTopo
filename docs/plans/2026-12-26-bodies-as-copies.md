@@ -1,7 +1,7 @@
 # Repeated bodies of generated objects, drawn as copies
 
 Status: **draft 2** (2026-12-26), after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. **Approved** on 2026-12-26 with all three recommendations
-([PD-040](../procedural-decisions.md#pd-040-repeated-bodies-as-copies-2026-12-26)). Nothing is built yet. Stage 1 has a plan of its own in forgedcc, `docs/plans/2026-12-26-faster-cut.md`.
+([PD-040](../procedural-decisions.md#pd-040-repeated-bodies-as-copies-2026-12-26)). Stage 2 is built, in UberTopo ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). Stage 1 has a plan of its own in forgedcc, `docs/plans/2026-12-26-faster-cut.md`.
 
 This is the second half of stage 5 of [the plan for generated output](2026-12-24-generated-output.md). The first half was
 [wires as copies](2026-12-26-wires-as-copies.md).
@@ -214,8 +214,9 @@ What a pick gives, following coredcc's rule for copies (its `docs/render-instanc
   - The key is what the wire is made of: the op's name and version, distance in plan, height difference, sag, radius, material, the ids of the wire and its two ends, and the depth.
   - The cache's limit in bytes and its rule "longest unused goes first" decide what is forgotten. Forgetting what the last run didn't use would have lost the gain after an undo, a drag back or an
     edit elsewhere.
-- **The gain:** in the prototype the graph took 161 ms instead of 505, and a whole edit 501 ms instead of 845 [run]. The prototype kept everything in a static map, so this has to be measured again.
-- **It doesn't help** when the sag or the radius changes, since all wires are new then, nor above about 15,000 different wires, where the cache is full [inferred].
+- **The gain:** in the prototype the graph took 161 ms instead of 505, and a whole edit 501 ms instead of 845 [run]. The prototype kept everything in a static map.
+  - **Built** ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)): the graph alone takes 164 ms instead of 462 [run]. The whole edit is still to be measured again.
+- **It doesn't help** when the sag or the radius changes, since all wires are new then, and it helps little above about 15,000 different wires, where the cache is full: with 20,000 the graph takes 3.8 s instead of 5.5 [run].
 - **Tests:** results are the same with an empty cache after random edits of poles, sag, radius and material, and the number of wires that were found again is counted.
 - **After that,** the bookkeeping is the largest part. It would need another plan, since it is in every operation.
 
@@ -257,6 +258,7 @@ Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. S
 
 **Stage 2, UberTopo: wires are kept between runs** ([section 7](#7-the-graphs-time-for-wires-a-change-of-its-own)). It doesn't depend on the other stages. The
 [pressure test](2026-12-26-bodies-as-copies/wires-kept-test.md) has the design, the wrong builds that a test has to catch, and the measurements to make.
+**Built** on 2026-12-26 ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). What is left is the time of a whole edit in forgedcc.
 
 **Stage 3, UberTopo: the list, off unless the host asks.**
 - A setting on `dcc::Generators`, for example `list_bodies(true)`. Without it a block lists only wires, and moving the pin changes nothing. The setting is part of what `shown` hashes, so that
