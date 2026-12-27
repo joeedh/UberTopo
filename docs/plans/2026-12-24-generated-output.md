@@ -158,7 +158,7 @@
 | 2 | The block with its commands, `Generators`, the mesh with materials, bounds, picking. **Done,** in two parts: picking, the kept documents and the random edits were the second | UberTopo | G1 as a mesh, through coredcc's `GeometryBuffers` |
 | 3 | Links, kit, collections, `update`, warnings, the script function, a test that makes G1 from a script. Built on forgedcc's branch `procedural-generated-output` | forgedcc | **K1's picture,** in one material until forgedcc's plan for several is built |
 | 4 | References to faces, their properties, the list of rooms (UberTopo's half, **done**); face paths, `pickKey` and the cut view (forgedcc's half) | both | A face of a building named from a picture |
-| 5 | `RenderInstances`. Wires as tubes are built in UberTopo ([plan](2026-12-26-wires-as-copies.md)), not merged. Bodies as copies come later | both | G2 |
+| 5 | `RenderInstances`. Wires as tubes are merged ([plan](2026-12-26-wires-as-copies.md)). Bodies as copies are approved ([plan](2026-12-26-bodies-as-copies.md)) | both | G2 |
 
 - **G1 from a script** takes 374 calls (87 nodes, 143 links, 76 values and more) [run, counted from the recipe]. With helper functions that is a test of 150 to 200 lines [inferred].
 

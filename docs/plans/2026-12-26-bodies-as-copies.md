@@ -1,6 +1,7 @@
 # Repeated bodies of generated objects, drawn as copies
 
-Status: **draft 2** (2026-12-26), after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. Not approved, nothing built.
+Status: **draft 2** (2026-12-26), after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. **Approved** on 2026-12-26 with all three recommendations
+([PD-040](../procedural-decisions.md#pd-040-repeated-bodies-as-copies-2026-12-26)). Nothing is built yet. Stage 1 has a plan of its own in forgedcc, `docs/plans/2026-12-26-faster-cut.md`.
 
 This is the second half of stage 5 of [the plan for generated output](2026-12-24-generated-output.md). The first half was
 [wires as copies](2026-12-26-wires-as-copies.md).

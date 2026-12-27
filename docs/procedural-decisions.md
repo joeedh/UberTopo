@@ -283,3 +283,14 @@ Both questions are from the plan [wires as copies](plans/2026-12-26-wires-as-cop
 
 - **A click on a wire selects the object** and doesn't name the wire. A name would need a list of wires in the document's paths, with its own rules for undo and for wires that are gone. It can be added later without a change of saved documents.
 - **Thin wires may look rough for now.** Far wires are dotted in a picture with one sample, and the shadow of a wire on the ground is a row of spots. Making that better is work on forgedcc's renderer, for all thin things.
+
+## PD-040: Repeated bodies as copies (2026-12-26)
+
+> Yes those decisions are fine, begin
+
+The three questions are in the plan [bodies as copies](plans/2026-12-26-bodies-as-copies.md#for-the-owner).
+
+- **All three steps are built now, in this order:** the faster cut view in forgedcc, wires kept between edits, then copies of detailed repeated bodies.
+- **Pictures from the software renderer may get somewhat slower** with copies. If an ordinary picture of the power line gets more than 25% slower there, the setting stays off and we look again.
+- **With outlines on, a line may appear** where two detailed repeated bodies touch flush.
+- **Promised:** a fresh agent checks each step before it is built.
