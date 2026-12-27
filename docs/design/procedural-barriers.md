@@ -125,7 +125,8 @@ An error stops the run, and there is no result. A host whose users change the in
 | A negative weight for a material | `random.pick: choice 1, "concrete", has the negative weight -1` | – |
 
 **No error, but not what was meant:**
-- **Parts without `inside` = `solid`** look right, but are hollow for a simulation.
+- **Parts without `inside` = `solid`** look right, but are hollow for a simulation. They are also slower to show: a program can draw detailed parts that are placed 8 times or more as copies of one mesh, but only solid ones.
+- **Repeated parts with several spaces** aren't drawn as copies either, such as two solid blocks in one body. Make a prototype of each block.
 - **Parts at different heights don't fit by themselves.** A fence follows the heights of its path's points, and not the ground between them.
 - **A wire can hang into the ground.** Nothing compares it with the terrain.
 - **With `of_span` the sag is kept** between 1 mm and the length of the span, without a message.
