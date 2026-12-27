@@ -142,19 +142,65 @@ const BodyCopy *PlacedMesh::copy_at(uint32_t placement) const
   return copy != end && copy->placement == placement ? copy : nullptr;
 }
 
+/* A box around a placed body. Its sides are never inside the body's vertices as they are computed, without a tolerance:
+ * each vertex is the same sum of the same products, and rounding keeps the order of numbers. */
+static PartBox around(const proc::FrameMatrix &m, const spatial::Box &own)
+{
+  PartBox out;
+  out.any = true;
+  for (int row = 0; row < 3; row++) {
+    double least[3], most[3], at[3];
+    for (int c = 0; c < 3; c++) {
+      const bool up = m.m[row][c] >= 0;
+      least[c] = up ? own.lo[c] : own.hi[c];
+      most[c] = up ? own.hi[c] : own.lo[c];
+    }
+    m.point(least, at);
+    out.lo[row] = std::min(at[row], double(float(at[row])));
+    m.point(most, at);
+    out.hi[row] = std::max(at[row], double(float(at[row])));
+  }
+  return out;
+}
+
 void PlacedMesh::whole_box(double lo_out[3], double hi_out[3]) const
 {
   PartBox box;
   box.any = vertex_count() > 0;
   std::copy(lo, lo + 3, box.lo);
   std::copy(hi, hi + 3, box.hi);
-  for (const BodyCopy &copy : copies) {
+  const auto add = [&](const BodyCopy &copy) {
     const Vector<float> &own = kinds[copy.kind].mesh->positions;
-    for (size_t i = 0; i < own.size(); i += 3) {
-      const double p[3] = {own[i], own[i + 1], own[i + 2]};
+    const float *p = own.data(), *end = p + own.size();
+    for (; p != end; p += 3) {
+      const double from[3] = {p[0], p[1], p[2]};
       double at[3];
-      placements[copy.placement].matrix.point(p, at);
+      placements[copy.placement].matrix.point(from, at);
       box.add(at);
+    }
+  };
+  /* The copies that reach the farthest come first. Then nearly all others are inside, and are seen to be by their
+   * boxes. */
+  Vector<PartBox> boxes;
+  boxes.reserve_exact(copies.size());
+  size_t farthest[6] = {0, 0, 0, 0, 0, 0};
+  for (size_t i = 0; i < copies.size(); i++) {
+    boxes.append(around(placements[copies[i].placement].matrix, kinds[copies[i].kind].mesh->box));
+    for (int c = 0; c < 3; c++) {
+      farthest[c] = boxes[i].lo[c] < boxes[farthest[c]].lo[c] ? i : farthest[c];
+      farthest[3 + c] = boxes[i].hi[c] > boxes[farthest[3 + c]].hi[c] ? i : farthest[3 + c];
+    }
+  }
+  for (int side = 0; copies.size() > 0 && side < 6; side++) {
+    add(copies[farthest[side]]);
+  }
+  for (size_t i = 0; i < copies.size(); i++) {
+    bool inside = true;
+    for (int c = 0; c < 3; c++) {
+      inside = inside && boxes[i].lo[c] >= box.lo[c] && boxes[i].hi[c] <= box.hi[c];
+    }
+    if (!inside) {
+      add(copies[i]);
     }
   }
   for (int c = 0; c < 3; c++) {

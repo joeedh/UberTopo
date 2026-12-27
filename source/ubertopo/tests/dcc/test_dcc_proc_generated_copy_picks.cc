@@ -157,8 +157,9 @@ Clicked clicks(const char *name, Pair &p, int rays, uint64_t seed)
 }
 void say(const char *name, const Clicked &c)
 {
-  printf("%s: %d clicks hit: %d copies, %d wires, %d faces of the mesh, %d placements; %d where faces meet; %d rectangles\n", name,
-         c.hits, c.on_copies, c.on_wires, c.on_mesh, int(c.nodes.size()), c.shared, c.rectangles);
+  printf("%s: %d clicks hit: %d copies, %d wires, %d faces of the mesh, %d placements; %d where faces meet; "
+         "%d rectangles\n",
+         name, c.hits, c.on_copies, c.on_wires, c.on_mesh, int(c.nodes.size()), c.shared, c.rectangles);
 }
 
 void test_scenes()
