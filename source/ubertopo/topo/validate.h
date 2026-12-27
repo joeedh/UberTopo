@@ -169,6 +169,10 @@ struct IdOracle {
 
 struct ValidateFilter {
   litestl::util::Vector<uint32_t> faces, edges, verts;
+  /** Listed faces whose surface an edit didn't change (sorted; Editor::
+   * surface_kept): the filtered global layer doesn't look for what they cross.
+   * A pair with a listed face that isn't here is checked from that face. */
+  litestl::util::Vector<uint32_t> kept;
   bool regions = false;
   /** The editor's face-box grid, flushed (else a filtered global layer
    * builds one: O(N)). */

@@ -186,7 +186,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     return false;
   };
   for (uint32_t f : flt.faces) {
-    if (!k.faces.live(f)) {
+    if (!k.faces.live(f) || ValidateFilter::has(flt.kept, f)) {
       continue;
     }
     const util::Vector<Tri> *tf_list = tris_of(f);
