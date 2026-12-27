@@ -137,15 +137,34 @@ void GeneratedWires::pick(const cd::PickQuery &query, cd::PickSink &sink) const
     build();
   }
   index_.pick(query, sink, [&](int32_t prototype, const cd::PickQuery &placed, cd::PickSink &found) {
-    const auto planes = placed.planes();
-    found.element(cd::ElementDomain::Face, 0);
-    for_each_triangle(tube(uint32_t(prototype)), [&](const double3(&p)[3]) {
-      if (!outside_any(planes, p, 3)) {
-        found.triangle(p[0], p[1], p[2]);
-      }
-      return true;
-    });
+    pick_tube(uint32_t(prototype), placed, found);
   });
+}
+
+void GeneratedWires::pick_tube(uint32_t prototype, const cd::PickQuery &placed, cd::PickSink &found) const
+{
+  const auto planes = placed.planes();
+  found.element(cd::ElementDomain::Face, 0);
+  for_each_triangle(tube(prototype), [&](const double3(&p)[3]) {
+    if (!outside_any(planes, p, 3)) {
+      found.triangle(p[0], p[1], p[2]);
+    }
+    return true;
+  });
+}
+
+bool GeneratedWires::tube_in(uint32_t prototype, const cd::RegionQuery &placed) const
+{
+  const auto planes = placed.planes();
+  /* most wires in a large rectangle are inside it as a whole */
+  bool in = region::inside_all(planes, box_of(list_.tubes[prototype].box));
+  if (!in) {
+    for_each_triangle(tube(prototype), [&](const double3(&p)[3]) {
+      in = !outside_any(planes, p, 3) && region::triangle_in(planes, p[0], p[1], p[2]);
+      return !in;
+    });
+  }
+  return in;
 }
 
 Vector<int32_t> GeneratedWires::in_region(const cd::RegionQuery &query) const
@@ -155,18 +174,7 @@ Vector<int32_t> GeneratedWires::in_region(const cd::RegionQuery &query) const
   }
   Vector<int32_t> out;
   for (const int32_t place : index_.inRegion(query)) {
-    const cd::RegionQuery placed = query.placed(index_.matrix(place));
-    const auto planes = placed.planes();
-    const uint32_t prototype = list_.tube[place];
-    /* most wires in a large rectangle are inside it as a whole */
-    bool in = region::inside_all(planes, box_of(list_.tubes[prototype].box));
-    if (!in) {
-      for_each_triangle(tube(prototype), [&](const double3(&p)[3]) {
-        in = !outside_any(planes, p, 3) && region::triangle_in(planes, p[0], p[1], p[2]);
-        return !in;
-      });
-    }
-    if (in) {
+    if (tube_in(list_.tube[place], query.placed(index_.matrix(place)))) {
       out.append(place);
     }
   }

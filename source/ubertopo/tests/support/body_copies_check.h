@@ -108,7 +108,8 @@ inline bool same_drawn(const DrawnByNumber &a, const DrawnByNumber &b, double wi
       continue;
     }
     const DrawnFace &other = found->second;
-    bool same = face.material == other.material && face.triangles == other.triangles && face.at.size() == other.at.size();
+    bool same = face.material == other.material && face.triangles == other.triangles;
+    same = same && face.at.size() == other.at.size();
     same = same && near(face.normal, other.normal, 1e-6);
     for (size_t i = 0; same && i < face.at.size(); i++) {
       same = near(face.at[i], other.at[i], within) && near(face.normals[i], other.normals[i], 1e-6);
@@ -152,7 +153,8 @@ inline PlacedMesh check_with_copies(const Vector<PlacedBody, 1> &bodies, double 
   std::set<PersistentId> keys;
   for (size_t i = 0; i < m.copies.size(); i++) {
     const shape::BodyCopy &c = m.copies[i];
-    wrong += m.copy_at(c.placement) != &c || !keys.insert(c.key).second || (i > 0 && m.copies[i - 1].placement >= c.placement);
+    wrong += m.copy_at(c.placement) != &c || !keys.insert(c.key).second;
+    wrong += i > 0 && m.copies[i - 1].placement >= c.placement;
   }
   for (size_t i = 0; i < m.placements.size(); i++) {
     const auto &a = m.placements[i], &b = alone.placements[i];

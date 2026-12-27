@@ -34,7 +34,8 @@ struct CopyRule {
 
 /** The triangles of one body, in its own metres. Their coordinates are exact. Frozen, and shared. */
 struct BodyMesh : DrawnFaces {
-  /** A hash of what it is made of. Equal keys mean equal meshes, in every document. No tube of a wire has such a one. */
+  /** A hash of what it is made of. Equal keys mean equal meshes, in every document. No tube of a wire has one of
+   * them. */
   ident::PersistentId key;
   /** By Part::material: the names that the faces have themselves, sorted, each once. The empty name stands for faces
    * without one, which get that of the placement. */
@@ -69,7 +70,8 @@ struct BodyCopy {
   /** Places in PlacedMesh::placements and PlacedMesh::kinds. */
   uint32_t placement = 0, kind = 0;
   /** Names the copy, also after another run. All in a mesh are different. It depends on the ids of the placement and of
-   * the output that shows it, and on how many copies with the same two come before it. */
+   * the output that shows it, and on how many copies with the same two come before it. Of outputs that show the same
+   * placement the first one counts, as it is drawn once. */
   ident::PersistentId key;
 };
 

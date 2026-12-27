@@ -49,7 +49,7 @@ struct PartBox {
 };
 /** Writes the vertices and indices of the face @p p of @p b into the places that @p part has for them in @p out.
  * @p bent is only working memory. */
-void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceMeshPart &p, const DrawnFaces::Part &part,
-                Vector<litestl::math::double3> &bent, DrawnFaces &out, PartBox &box);
+void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceMeshPart &p,
+                const DrawnFaces::Part &part, Vector<litestl::math::double3> &bent, DrawnFaces &out, PartBox &box);
 
 } // namespace ubertopo::shape

@@ -27,6 +27,34 @@ namespace ubertopo::dcc {
 /** The struct of the items of `faces`. */
 inline constexpr const char *kGeneratedFaceType = "ubertopo.GeneratedFace";
 
+/** What a place in the block's list of copies is. */
+struct GeneratedCopy {
+  enum class Kind : uint8_t {
+    /** The block shows no copy there. */
+    None,
+    Wire,
+    /** A body that is drawn as a copy, because the host asked for that (Generators::set_list_bodies). */
+    Body,
+  };
+  Kind kind = Kind::None;
+  /** Of a body: its place in PlacedMesh::placements. -1 for a wire. */
+  int32_t placement = -1;
+};
+/** @p place is PickHit::instance, or what a region gave for ElementDomain::Instance, for what the block shows now. */
+GeneratedCopy generated_copy(const Generated &block, int32_t place);
+
+/** The number in the picture of the face @p element (PickHit::element, or the attribute Face of a prototype) of the
+ * copy at @p place. It is the number that the face has if bodies aren't listed as copies.
+ *
+ * PlacedMesh::kNoFace for a wire, if there is no such copy or face, and if the block shows another version than
+ * @p version (what RenderGeometry gave). */
+uint32_t generated_copy_face(const Generated &block, double version, int32_t place, int32_t element);
+/** The number in the picture of the face that @p hit names, in the mesh or of a copy, for what the block shows now.
+ * PlacedMesh::kNoFace for a hit on anything else. */
+uint32_t generated_hit_face(const Generated &block, const coredcc::PickHit &hit);
+/** The way back: how a hit names the face with the number @p number. */
+PickedFace generated_picked_face(const Generated &block, uint32_t number);
+
 /** `PLACEMENT/FACE`. */
 std::string generated_face_key(ident::PersistentId placement, ident::PersistentId face);
 
@@ -38,9 +66,9 @@ std::string generated_face_key(ident::PersistentId placement, ident::PersistentI
 coredcc::StableRef generated_face_ref(const coredcc::Library &lib, coredcc::BlockHandle h, double version,
                                       float number);
 
-/** The same for a hit on an object whose data is @p h. @p version is the block's when the hit was found. Null also for
- * a hit on the object's bounds, or on anything but a face. A hit and the number of the same face give the same
- * reference. */
+/** The same for a hit on an object whose data is @p h, on the mesh or on a copy of a body. @p version is the block's
+ * when the hit was found. Null also for a hit on the object's bounds, on a wire, or on anything but a face. A hit and
+ * the number of the same face give the same reference. */
 coredcc::StableRef generated_hit_ref(const coredcc::Library &lib, coredcc::BlockHandle h, double version,
                                      const coredcc::PickHit &hit);
 

@@ -75,10 +75,10 @@ bool same_error(const ProcError &a, const ProcError &b)
   return a.code == b.code && a.ir == b.ir && a.block == b.block && a.node == b.node && a.message == b.message;
 }
 
-/* Null if there are no wires. */
-ident::PersistentId wires_content(const GeneratedOutput *shown)
+/* Null if there are no copies. */
+ident::PersistentId copies_content(const GeneratedOutput *shown)
 {
-  return shown && shown->wires ? shown->wires->list().content : ident::PersistentId();
+  return shown && shown->copies ? shown->copies->content() : ident::PersistentId();
 }
 
 shape::MeshLimits mesh_limits()
@@ -125,7 +125,7 @@ void Generators::forget_unused()
   meshes_ = std::move(meshes);
 }
 
-/* The mesh and the wires of the outputs that the block asks for. False if there can't be both, with the reason in
+/* The mesh and the copies of the outputs that the block asks for. False if there can't be both, with the reason in
  * @p next. */
 bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
                       GeneratedRun &run)
@@ -140,6 +140,9 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
   };
   ident::Hasher128 h(ident::tag::ProcValue);
   h.u64(shape::kPlacedMeshVersion);
+  if (next.list_bodies) {
+    h.str("bodies as copies").u32(shape::kBodyMeshVersion);
+  }
   Vector<shape::PlacedBody, 1> bodies;
   bool found = false, drawable = false;
   string wrong;
@@ -163,7 +166,11 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
       continue;
     }
     h.h128(results.outputs[i].content_hash());
+    if (next.list_bodies) {
+      h.i64(root.outs[i].id); /* it is in the keys of the copies */
+    }
     for (shape::PlacedBody &b : here) {
+      b.output = root.outs[i].id;
       bodies.append(std::move(b));
     }
   }
@@ -189,17 +196,20 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
     auto mesh = std::make_unique<shape::PlacedMesh>();
     string why;
     counts_.meshes++;
-    if (!shape::build_placed_mesh({bodies.data(), bodies.size()}, mesh_limits(), *mesh, why)) {
+    const shape::CopyRule rule{next.list_bodies, shape::kMostCopies};
+    if (!shape::build_placed_mesh({bodies.data(), bodies.size()}, mesh_limits(), *mesh, why, rule)) {
       next.shown = Hash128();
       return fail(std::move(why));
     }
     next.picking = std::make_shared<GeneratedPicking>(std::move(mesh));
     meshes_.add_overwrite(next.shown, next.picking);
   }
+  const shape::PlacedMesh &mesh = next.picking->mesh();
   shape::WireList wires;
+  shape::BodyCopyList copies;
   string why;
-  if (!shape::build_wire_list({next.picking->mesh().placements.data(), next.picking->mesh().placements.size()},
-                              cd::kInstancesMax, wires, why)) {
+  if (!shape::build_wire_list({mesh.placements.data(), mesh.placements.size()}, cd::kInstancesMax, wires, why) ||
+      !shape::build_body_copies(mesh, wires.count() > 0 ? wires.origin : nullptr, copies, why)) {
     next.shown = Hash128();
     next.picking.reset();
     return fail(std::move(why));
@@ -207,9 +217,14 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
   if (wires.count() > 0) {
     next.wires = std::make_shared<GeneratedWires>(std::move(wires));
   }
+  if (next.wires || copies.count() > 0) {
+    next.copies = std::make_shared<GeneratedCopies>(next.wires, std::move(copies));
+  }
   /* It keeps the search structures alive too, so while somebody has the old mesh, an undo finds both. */
   next.mesh = MeshPtr(next.picking, &next.picking->mesh());
   run.wires = next.mesh->wires;
+  run.body_copies = next.mesh->copies.size();
+  run.kinds_with_rooms = next.mesh->kinds_with_rooms;
   return true;
 }
 
@@ -236,8 +251,8 @@ void Generators::make(const ProcOps &ops, const Generated &block, GeneratedOutpu
    * cache has the results up to there. */
   const bool settled = old && (old->state == GeneratedState::Ready ||
                                (old->state == GeneratedState::Failed && old->error.code == Code::Output));
-  same = settled && old->graph == next.graph && old->output == next.output && old->graph_text == next.graph_text &&
-         old->values_text == next.values_text;
+  same = settled && old->graph == next.graph && old->output == next.output && old->list_bodies == next.list_bodies &&
+         old->graph_text == next.graph_text && old->values_text == next.values_text;
   if (same) {
     return;
   }
@@ -263,13 +278,15 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
                                     Vector<GeneratedRun> &out)
 {
   const GeneratedOutput *old = block.shown.get();
-  if (old && old->epoch == lib_.epoch() && generated_state(lib_, block) != GeneratedState::Stale) {
+  if (old && old->epoch == lib_.epoch() && old->list_bodies == list_bodies_ &&
+      generated_state(lib_, block) != GeneratedState::Stale) {
     return cd::Status();
   }
   auto next = std::make_shared<GeneratedOutput>();
   next->epoch = lib_.epoch();
   next->graph = block.graph();
   next->output = block.output;
+  next->list_bodies = list_bodies_;
   list_used(lib_, next->graph, next->used, next->heights);
   GeneratedRun run;
   bool same = false;
@@ -290,12 +307,13 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
   const bool changed = next->shown != (old ? old->shown : Hash128());
   next->version = changed ? next_version() : block.version();
   /* The same list keeps its version, so that a renderer keeps what it has made of it. */
-  if (wires_content(next.get()) == wires_content(old)) {
+  if (copies_content(next.get()) == copies_content(old)) {
+    next->copies = old ? old->copies : nullptr;
     next->wires = old ? old->wires : nullptr;
-    next->wires_version = block.instancesVersion();
+    next->copies_version = block.instancesVersion();
   }
   else {
-    next->wires_version = next_version();
+    next->copies_version = next_version();
   }
   run.block = lib_.get(h)->id();
   run.name = lib_.get(h)->name();

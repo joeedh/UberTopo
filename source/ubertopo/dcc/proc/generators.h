@@ -37,9 +37,14 @@ struct GeneratedRun {
   bool changed = false;
   /** Wires in what it shows. */
   uint64_t wires = 0;
+  /** Bodies that it shows as copies. 0 unless the host asked for that. */
+  uint64_t body_copies = 0;
+  /** Kinds of bodies that would be copies too, if none of their spaces were stated to be empty. `body.finish` states
+   * that if the graph doesn't say what is inside. */
+  uint32_t kinds_with_rooms = 0;
   /** Calls of an op, and results that the cache had instead. Both 0 if the graph couldn't be run. */
   int64_t op_runs = 0, cache_hits = 0;
-  /** In milliseconds. The mesh, with the list of the wires. */
+  /** In milliseconds. The mesh, with the list of the copies. */
   double translate_ms = 0, run_ms = 0, mesh_ms = 0;
 };
 
@@ -69,6 +74,22 @@ public:
    *   know when a host draws, so the host must not call it from a function that a render calls.
    * - FailedPrecondition for a Context of another document, or without the kit `ubertopo.procedural`. */
   coredcc::Result<proc::Vector<GeneratedRun>> update(coredcc::Context &ctx);
+
+  /** Whether bodies that are repeated and detailed are given as copies (RenderInstances) instead of in the mesh; which
+   * ones is in shape/body_mesh.h. Off at first.
+   *
+   * - The next update() brings every block over, also if nothing else has changed.
+   * - A host that asks for it has to know copies that aren't wires: generated_copy(), generated_copy_face() and
+   *   docs/design/procedural-generated-block.md, "Bodies as copies".
+   * - All Generators of a document need the same setting. Otherwise each update makes again what the other one made. */
+  void set_list_bodies(bool on)
+  {
+    list_bodies_ = on;
+  }
+  bool list_bodies() const
+  {
+    return list_bodies_;
+  }
 
   const GeneratorCounts &counts() const
   {
@@ -101,6 +122,7 @@ private:
   /** By GeneratedOutput::shown. A mesh, and what finds its faces, live as long as a block shows them. */
   litestl::util::Map<proc::Hash128, std::weak_ptr<const GeneratedPicking>> meshes_;
   GeneratorCounts counts_;
+  bool list_bodies_ = false;
   /** Library::epoch() at the last forget_unused(). */
   uint64_t cleaned_at_ = 0;
 };
