@@ -487,4 +487,11 @@ EditCode Editor<C>::split_core(FaceRef f,
   return EditCode::Ok;
 }
 
+template <geom::CoordType C> void Editor<C>::surface_kept(std::span<const FaceRef> faces)
+{
+  for (const FaceRef f : faces) {
+    kept_.push_back(f.i);
+  }
+}
+
 } // namespace ubertopo::topo

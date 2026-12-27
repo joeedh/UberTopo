@@ -121,6 +121,16 @@ public:
    * journal transaction this pushed, or 0. */
   EditCode commit(uint64_t *id = nullptr);
   EditCode rollback();
+  /** For an operator that cuts faces (ops/triangulate.h): @p faces, which are
+   * live, lie on the surface their parents had when the transaction began, so
+   * cutting them can't make them cross anything. An OnCommit validation then
+   * leaves out what these faces cross, if the transaction has done nothing but
+   * cut faces with split_face and connect_loops; everything else about them is
+   * checked. That is only true of a parent that was exactly flat, or was cut
+   * along the folds of its T(f): the cuts of a face that is flat except for
+   * rounding move its surface a little. A rollback, also of an inner
+   * transaction, forgets the marks. */
+  void surface_kept(std::span<const FaceRef> faces);
   uint32_t depth() const
   {
     return uint32_t(sp_.size());
@@ -734,6 +744,7 @@ private:
    * stay in it) */
   litestl::util::Vector<uint32_t> touched_[kGroupCount];
   litestl::util::Vector<uint32_t> txn_touched_[kGroupCount];
+  std::vector<uint32_t> kept_; /* surface_kept(), of the open transaction */
   /* T(f) of every live face (editor_tess.h): the one cache the grid, the
    * face BVH, filtered validation and dcc read, flushed before them */
   mutable EditTess<C> tess_;

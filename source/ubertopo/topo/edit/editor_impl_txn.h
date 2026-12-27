@@ -112,6 +112,7 @@ template <geom::CoordType C> EditCode Editor<C>::begin_internal(std::string_view
     lineage_.clear();
     label_ = std::string(label);
     captured_.clear();
+    kept_.clear();
     for (auto &t : txn_touched_) {
       t.clear();
     }
@@ -268,6 +269,7 @@ template <geom::CoordType C> EditCode Editor<C>::rollback()
     return EditCode::NoTransaction;
   }
   before_write(); /* an outside write since the editor's last one */
+  kept_.clear();
   const Savepoint s = sp_.back();
   sp_.pop_back();
   restore(log_, s.rows, s.alloc, s.size, s.regions_dirty);
@@ -691,6 +693,13 @@ template <geom::CoordType C> EditCode Editor<C>::validate_now(const litestl::uti
     flt.ids = &ids;
     flt.grid = &grid_.grid();
     flt.tess = &tess_.cache(); /* flushed with the grid */
+    const auto cuts = [](const OpRecord<C> &op) { return op.kind == OpKind::SplitFace || op.kind == OpKind::ConnectLoops; };
+    if (touched == txn_touched_ && !foreign_ && kept_.size() && std::all_of(ops_.begin(), ops_.end(), cuts)) {
+      for (const uint32_t f : kept_) {
+        flt.kept.append(f);
+      }
+      std::sort(flt.kept.begin(), flt.kept.end());
+    }
     r = validate_local(k_, flt);
   }
   else {

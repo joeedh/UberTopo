@@ -268,7 +268,9 @@ template <geom::CoordType C> EditCode Editor<C>::fix_projection(FaceRef f, bool 
     return EditCode::Ok;
   }
   if constexpr (kFlatTolerance<C>) {
-    if (!k_.allows_projectable()) {
+    /* redo repeats what passed; flat_at_commit leaves it to the commit */
+    const bool later = redoing_ || (opt_.flat_at_commit && opt_.validate == ValidateMode::OnCommit);
+    if (!k_.allows_projectable() && !later) {
       const FaceFlatness flat = face_flatness<C>(fv.view(), fp.view());
       if (!flat.flat()) {
         rep_.off = flat.off();

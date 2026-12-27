@@ -29,6 +29,11 @@ struct EditorOptions {
    * counts it (face_bvh_quality_rebuilds()). Off: the caller calls
    * rebuild_face_bvh() when it chooses (plan 2026-11-26-bvh-stage-b §3.3). */
   bool bvh_rebuild_degraded = true;
+  /** With OnCommit: a piece that a chord cuts from a face which is flat except
+   * for rounding may be too narrow to count as flat itself, until the commit
+   * checks it. For an operator that goes on cutting until only triangles are
+   * left, which are always flat (ops/triangulate.h). */
+  bool flat_at_commit = false;
 };
 
 /** A container for embed(): a face, a region (by index; needs current
