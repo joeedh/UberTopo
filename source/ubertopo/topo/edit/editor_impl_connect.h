@@ -126,7 +126,7 @@ template <geom::CoordType C> EditCode Editor<C>::disconnect_loops(EdgeRef e, Fac
   if (surfaced(fs) || surfaced(fa)) {
     return pr.fail(EditCode::SurfacedFace, ElemKind::Face, surfaced(fs) ? fs.i : fa.i);
   }
-  if (k_.face_flags(fs) != k_.face_flags(fa) ||
+  if (!join_flags_match(fs, fa) ||
       !(k_.side_hint(fs, 0) == k_.side_hint(fa, 0)) || !(k_.side_hint(fs, 1) == k_.side_hint(fa, 1)))
   {
     return pr.fail(EditCode::Incompatible, ElemKind::Face, fa.i);
@@ -182,19 +182,10 @@ template <geom::CoordType C> EditCode Editor<C>::disconnect_loops(EdgeRef e, Fac
     return pr.fail(EditCode::NotJoinable, ElemKind::Edge, e.i,
                    m < 2 ? "the faces share one edge" : "shared edges meet, or the faces meet at another vertex");
   }
-  if (k_.face_proj_axis(fs) < 0) {
-    FacePoints<C> p1, p2;
-    p1.gather(k_, fs);
-    p2.gather(k_, fa);
-    for (const Point &p : p2.pts) {
-      p1.pts.append(p);
-    }
-    const uint32_t off[2] = {0, uint32_t(p1.pts.size())};
-    const geom::PolyView<C> all{std::span<const Point>(p1.pts.data(), p1.pts.size()), std::span<const uint32_t>(off, 2)};
-    if (!face_points_planar<C>(all)) {
-      return pr.fail(EditCode::NotJoinable, ElemKind::Edge, e.i, "not coplanar");
-    }
+  if (!join_coplanar(fs, fa)) {
+    return pr.fail(EditCode::NotJoinable, ElemKind::Edge, e.i, "not coplanar");
   }
+  const bool was_projected = k_.face_proj_axis(fs) >= 0 || k_.face_proj_axis(fa) >= 0;
 
   /* the loops after the splices: each shared coedge is replaced by what
    * follows its mate */
@@ -364,16 +355,9 @@ template <geom::CoordType C> EditCode Editor<C>::disconnect_loops(EdgeRef e, Fac
   free(Grp::Loops, la.i);
   join_side_regions(fs, fa);
   free(Grp::Faces, fa.i);
-  const bool was_projected = k_.face_proj_axis(fs) >= 0;
-  fix_projection(fs);
-  if (was_projected) {
-    const EditCode rc = resort_face_edges(fs);
-    if (rc != EditCode::Ok) {
-      return pr.fail(rc, rep_.kind, rep_.index);
-    }
-  }
-  else {
-    k_.for_each_loop(fs, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { refresh_ec(k_.edge_of(c)); }); });
+  const EditCode rc = settle_faces({fs}, was_projected);
+  if (rc != EditCode::Ok) {
+    return pr.fail(rc, rep_.kind, rep_.index);
   }
   set_dirty();
   lineage_.push_back({ida, ids, ElemKind::Face, LineageKind::Merge});

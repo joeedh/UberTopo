@@ -302,19 +302,10 @@ EditCode Editor<C>::island_core(FaceRef f,
       link_radial(EdgeRef(chain_e[i]), std::span<const uint32_t>(order, 1));
     }
   }
-  fix_projection(f);
-  if (make_face) {
-    fix_projection(g);
-  }
-  if (was_projected) {
-    for (const FaceRef face : {f, g}) {
-      if (!face) {
-        continue;
-      }
-      const EditCode rc = resort_face_edges(face);
-      if (rc != EditCode::Ok) {
-        return rc;
-      }
+  {
+    const EditCode rc = settle_faces({f, g}, was_projected);
+    if (rc != EditCode::Ok) {
+      return rc;
     }
   }
   set_dirty();
@@ -522,13 +513,9 @@ template <geom::CoordType C> EditCode Editor<C>::remove_hole(FaceRef f, LoopRef 
     return pr.fail(EditCode::EdgeShared, ElemKind::Loop, l.i);
   }
   drop_hole(f, l);
-  const bool was_projected = k_.face_proj_axis(f) >= 0;
-  fix_projection(f);
-  if (was_projected) {
-    const EditCode rc = resort_face_edges(f);
-    if (rc != EditCode::Ok) {
-      return pr.fail(rc, rep_.kind, rep_.index);
-    }
+  const EditCode rc = settle_faces({f}, k_.face_proj_axis(f) >= 0);
+  if (rc != EditCode::Ok) {
+    return pr.fail(rc, rep_.kind, rep_.index);
   }
   set_dirty();
   pr.op.u.append(f.i);

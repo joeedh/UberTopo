@@ -195,6 +195,7 @@ EditCode Editor<C>::make_face(std::span<const VertRef> verts,
       case FaceGeom::DegenerateLoop:
         return pr.fail(EditCode::DegenerateLoop, ElemKind::Face);
       case FaceGeom::NonPlanarFace:
+        rep_.off = face_flatness<C>(view, sview).off();
         return pr.fail(EditCode::NonPlanarFace, ElemKind::Face);
       case FaceGeom::NotProjectable:
         return pr.fail(EditCode::NotProjectable, ElemKind::Face);
@@ -370,7 +371,7 @@ template <geom::CoordType C> EditCode Editor<C>::join_faces(EdgeRef e, FaceRef *
   if (k_.sense(c1) == k_.sense(c2)) {
     return pr.fail(EditCode::NotJoinable, ElemKind::Edge, e.i, "inconsistent front sides");
   }
-  if (k_.face_flags(f1) != k_.face_flags(f2) ||
+  if (!join_flags_match(f1, f2) ||
       !(k_.faces.template get<".f.surface">()[f1.i] == k_.faces.template get<".f.surface">()[f2.i]) ||
       !(k_.side_hint(f1, 0) == k_.side_hint(f2, 0)) || !(k_.side_hint(f1, 1) == k_.side_hint(f2, 1)))
   {
@@ -396,19 +397,10 @@ template <geom::CoordType C> EditCode Editor<C>::join_faces(EdgeRef e, FaceRef *
   if (shared_e != 1 || shared_v != 2) {
     return pr.fail(EditCode::NotJoinable, ElemKind::Edge, e.i, "the faces share more than the edge");
   }
-  if (k_.face_proj_axis(f1) < 0) {
-    FacePoints<C> p1, p2;
-    p1.gather(k_, f1);
-    p2.gather(k_, f2);
-    for (const Point &p : p2.pts) {
-      p1.pts.append(p);
-    }
-    const uint32_t off[2] = {0, uint32_t(p1.pts.size())};
-    const geom::PolyView<C> all{std::span<const Point>(p1.pts.data(), p1.pts.size()), std::span<const uint32_t>(off, 2)};
-    if (!face_points_planar<C>(all)) {
-      return pr.fail(EditCode::NotJoinable, ElemKind::Edge, e.i, "not coplanar");
-    }
+  if (!join_coplanar(f1, f2)) {
+    return pr.fail(EditCode::NotJoinable, ElemKind::Edge, e.i, "not coplanar");
   }
+  const bool was_projected = k_.face_proj_axis(f1) >= 0 || k_.face_proj_axis(f2) >= 0;
   /* survivor: the smaller face ID */
   if (k_.face_id(f2) < k_.face_id(f1)) {
     std::swap(f1, f2);
@@ -492,16 +484,9 @@ template <geom::CoordType C> EditCode Editor<C>::join_faces(EdgeRef e, FaceRef *
   free(Grp::Loops, la.i);
   join_side_regions(fs, fa);
   free(Grp::Faces, fa.i);
-  const bool was_projected = k_.face_proj_axis(fs) >= 0;
-  fix_projection(fs);
-  if (was_projected) {
-    const EditCode rc = resort_face_edges(fs);
-    if (rc != EditCode::Ok) {
-      return pr.fail(rc, rep_.kind, rep_.index);
-    }
-  }
-  else {
-    k_.for_each_loop(fs, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { refresh_ec(k_.edge_of(c)); }); });
+  const EditCode rc = settle_faces({fs}, was_projected);
+  if (rc != EditCode::Ok) {
+    return pr.fail(rc, rep_.kind, rep_.index);
   }
   set_dirty();
   lineage_.push_back({ida, ids, ElemKind::Face, LineageKind::Merge});

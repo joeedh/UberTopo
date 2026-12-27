@@ -148,7 +148,8 @@ void validate_embedding(const Complex<C> &k, ValidationReport &rep, const Valida
       if (pa > 2 || (planar && !(pa == 2 && ops && ops->implicit_pcurves()))) {
         rep.add(VC::SpuriousProjection, ElemKind::Face, f);
       }
-      if (!k.allows_projectable()) {
+      /* without the opt-in: only a face that is flat except for rounding */
+      if (!k.allows_projectable() && ((ops && ops->implicit_pcurves()) || !face_flat_enough<C>(fv.view(), v))) {
         rep.add(VC::ProjectionNotAllowed, ElemKind::Face, f);
       }
       util::Vector<geom::Triangle> t;
@@ -549,6 +550,8 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
             for (uint32_t j = 0; j < m.tris.size() && !bad; j++) {
               bad = bad_contact(chain[i], chain[i + 1], false, m.tris[j], sh);
             }
+            const auto on_f = [&](uint32_t v) { return std::binary_search(sh.verts.begin(), sh.verts.end(), v); };
+            bad = bad && !vdetail::wire_leaves_face<C>(k, FaceRef(f), chain[i], chain[i + 1], on_f, sk);
           }
         }
         if (bad) {

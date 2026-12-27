@@ -190,8 +190,9 @@ using ShellSchema = Schema<Link<".s.region">, Link<".s.first">, Link<".s.next">,
 using RegionSchema = Schema<Link<".r.shell">, Flags8<".r.flags">, Id, Gen, Live>;
 
 /** Complex-wide values (a group of size 1). ".g.allows_projectable": the
- * complex was built with the projectable-faces opt-in (amendment A1); the
- * validator rejects projected faces without it. */
+ * complex was built with the projectable-faces opt-in (amendment A1); without it
+ * the validator rejects projected faces, except those that are flat except for
+ * rounding (flat_enough.h). */
 using AllowsProjectable = AttrDef<".g.allows_projectable", attr::BoolColumn, ColumnFlags::Topo>;
 using GlobalSchema = Schema<AllowsProjectable, CurveTol, SkeletonTol, MaxEdgeTol>;
 

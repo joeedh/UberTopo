@@ -131,11 +131,18 @@ template <geom::CoordType C> EditCode Editor<C>::set_position(VertRef v, const P
   for (uint32_t f : faces) {
     if (k_.face_proj_axis(FaceRef(f)) < 0) {
       FacePoints<C> fp;
-      if (!fp.gather(k_, FaceRef(f)) || !face_points_planar<C>(fp.view())) {
+      bool degenerate = false;
+      if (!fp.gather(k_, FaceRef(f)) || (!face_points_planar<C>(fp.view(), &degenerate) &&
+                                         (degenerate || !face_flat_enough<C>(fp.view(), fp.view()))))
+      {
+        rep_.off = face_flatness<C>(fp.view()).off();
         return pr.fail(EditCode::NonPlanarFace, ident::ElemKind::Face, f);
       }
     }
-    fix_projection(FaceRef(f));
+    const EditCode c = fix_projection(FaceRef(f));
+    if (c != EditCode::Ok) {
+      return pr.fail(c, rep_.kind, rep_.index);
+    }
   }
   for (uint32_t f : faces) {
     const EditCode c = resort_face_edges(FaceRef(f), true);
@@ -596,8 +603,7 @@ template <geom::CoordType C> EditCode Editor<C>::join_edge(VertRef v, EdgeRef *s
     for (const auto &pc : pairs) {
       const FaceRef f = k_.face_of(pc.first);
       if (k_.face_proj_axis(f) >= 0) {
-        fix_projection(f);
-        const EditCode rc = resort_face_edges(f);
+        const EditCode rc = settle_faces({f}, true);
         if (rc != EditCode::Ok) {
           return pr.fail(rc, rep_.kind, rep_.index);
         }

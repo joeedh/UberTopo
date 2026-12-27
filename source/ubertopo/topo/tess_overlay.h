@@ -15,9 +15,9 @@
  *
  * Flips (flip()), on the faces given or every face:
  *  - only Ok faces (TessFaceStatus), and of those only planar ones
- *    (face_proj_axis < 0): on a projected face a flip changes the surface,
- *    and the 3-D angle test can cycle (P3). Projected Ok faces are counted
- *    and left alone;
+ *    (face_proj_axis < 0, or flat except for rounding: flat_enough.h): on a
+ *    bent face a flip changes the surface, and the 3-D angle test can cycle
+ *    (P3). Bent Ok faces are counted and left alone;
  *  - only interior edges of T(f): never a loop edge, never across faces
  *    (OI-UV-4);
  *  - the test, on 3-D vectors in double (to_double3, no atan2): edge p-q with
@@ -95,7 +95,7 @@ static_assert(sizeof(FaceFlips) == 20);
 struct FlipReport {
   FlipCode code = FlipCode::Ok;
   uint32_t faces_ok = 0;        /* Ok faces among those given */
-  uint32_t faces_projected = 0; /* of those, projected: never flipped (P3) */
+  uint32_t faces_projected = 0; /* of those, bent: never flipped (P3) */
   uint32_t faces_tested = 0;    /* planar Ok faces with an interior edge */
   uint32_t faces_flipped = 0;   /* faces whose triangles this call changed (each cloned) */
   uint32_t faces_capped = 0;    /* faces that reached the cap */

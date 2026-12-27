@@ -19,9 +19,10 @@
  * the report; warnings (e.g. exactly coincident radial angles) don't stop it.
  * Regions are not built (regions_dirty stays set).
  *
- * Faces must be exactly planar unless BuildPolicy::allow_projectable_faces is
- * set (amendment A1); projected faces carry face_flags::ProjAxisMask and the
- * complex records the opt-in (allows_projectable).
+ * Faces must be flat unless BuildPolicy::allow_projectable_faces is set
+ * (amendment A1): exactly, or with double coordinates within the tolerance of
+ * flat_enough.h. Faces that aren't exactly planar are projected ones and carry
+ * face_flags::ProjAxisMask. The complex records the opt-in (allows_projectable).
  *
  * A loop with two consecutive corners at one position (distinct vertices,
  * exactly equal coordinates) is a DegenerateLoop of its face: the edge
@@ -85,9 +86,9 @@ enum class BuildCode : uint16_t {
   WireOnFaceEdge,
   DuplicateWire,
   ContainerOnFaceVertex, /* a container on a vertex that face edges use */
-  NotProjectable,        /* non-planar and not projectable (amendment A1) */
+  NotProjectable,        /* not exactly planar, and no axis projects it (amendment A1) */
   ReservedFaceFlags,     /* the client set the builder-owned projection bits */
-  WireOnProjectedFace,   /* a wire included in a projected (folded) face */
+  WireOnProjectedFace,   /* a wire included in a bent (folded) face */
   BadCoordinate,         /* a position isn't finite, or is too large for the exact predicates; nothing else was checked */
   InternalError,
   /* warnings */
@@ -112,7 +113,7 @@ struct BuildReport {
   litestl::util::Vector<BuildIssue> issues;
   uint32_t errors = 0;
   uint32_t warnings = 0;
-  uint32_t projected_faces = 0; /* faces accepted under allow_projectable_faces */
+  uint32_t projected_faces = 0; /* faces with a projection axis: bent, or flat except for rounding */
 
   void add(BuildCode c, ident::PersistentId id = {}, uint32_t key = NONE)
   {
@@ -136,9 +137,9 @@ struct BuildReport {
 struct BuildPolicy {
   /** Also weld distinct IDs whose positions are bitwise equal. */
   bool weld_equal_positions = false;
-  /** Opt-in (amendment A1): accept non-planar faces that project to a simple
-   * polygon with holes along an axis; their geometry is the canonical CDT of
-   * that projection. Off by default: non-planar faces are errors. */
+  /** Opt-in (amendment A1): accept bent faces that project to a simple polygon
+   * with holes along an axis; their geometry is the canonical CDT of that
+   * projection. Off by default: bent faces are errors. */
   bool allow_projectable_faces = false;
 };
 
