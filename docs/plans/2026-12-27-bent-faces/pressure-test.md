@@ -59,7 +59,7 @@
   - On smooth ground made of bent squares the gain is small: the jump falls from 8.0° to 6.7° on average.
 - **Question 3 is therefore not stated fairly.** "It suits twisted and smoothed shapes" is false: neither choice gives a smooth picture.
 - **What the plan should change:** offer the owner three choices, with a picture of each: a normal for each triangle (shows the real shape), one for each corner within
-  the face, or normals averaged across neighbouring faces below an angle. Only the last looks smooth, and it is a larger change. Take this out of stage 1 until he has chosen.
+  the face, or normals averaged across neighbouring faces below an angle. Only the last looks smooth, and it is a larger change. Take this out of stage 1 until they have chosen.
 - **What held:** flat faces and a box's edges stay sharp, no memory is added, and the time is 0.24 µs for each bent square. Faces bent only by rounding keep their normal:
   about 17,000 faces, turned and moved up to 1,000,000 away, were off by 0.0000° [run].
 
