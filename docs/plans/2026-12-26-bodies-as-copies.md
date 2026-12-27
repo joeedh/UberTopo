@@ -1,6 +1,6 @@
 # Repeated bodies of generated objects, drawn as copies
 
-Status: **draft 1** (2026-12-26). Not pressure-tested, not approved, nothing built.
+Status: **draft 2** (2026-12-26), after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. Not approved, nothing built.
 
 This is the second half of stage 5 of [the plan for generated output](2026-12-24-generated-output.md). The first half was
 [wires as copies](2026-12-26-wires-as-copies.md).
@@ -9,94 +9,140 @@ Marks: [run] measured or seen with a throwaway prototype, [read] seen in the cod
 
 ## Summary
 
-- `ubertopo.Generated` writes all its bodies into one mesh. A line of 1,050 poles has 5,245 bodies of 3 different kinds, so the same
-  few shapes are written thousands of times.
-- **Recommendation: build it, for bodies without rooms.** For a power line, the picture after a moved pole takes 594 ms instead of
-  850, and the first horizontal cut 161 ms instead of 1,002. For a street of buildings there is little to gain.
-- A body becomes a copy if it is placed at least 8 times and that saves at least 1,000 triangles. The rule looks only at the output.
-- A body with a space that is stated empty stays in the mesh. As a copy, its rooms would be filled in the cut view [run].
-- A click on a pole still gives the same reference to a face. The numbers in the pick are different.
-- The cut view goes on reporting no overlaps inside one generated object, as today.
-- forgedcc has to change four things first or together with its new pin. The most important: it cuts at most 4,096 copies and leaves
-  the others out of the picture.
+- `ubertopo.Generated` writes all its bodies into one mesh. A line of 1,050 poles has 5,245 bodies of a few kinds, so the same
+  shapes are written thousands of times.
+- **Three changes make this faster, and only the last one is about copies:**
+  1. forgedcc's cut view has two slow steps that can be fixed for every scene, with or without copies.
+  2. The graph makes all wires of a line again when one pole moves. Keeping them takes away two thirds of its time.
+  3. Bodies that are repeated and detailed become copies.
+- **Recommendation: build them in this order.** The first two are small. The third is more work. It pays for detailed repeated bodies, and does
+  nothing for simple ones such as fence posts.
+- **The rule is stricter than in draft 1:** a body becomes a copy if it is placed at least 8 times, has at least 100 triangles, and has no
+  space that is stated empty. In a power line, that is only the insulators.
+- With the software renderer, which is forgedcc's default, pictures of many copies can be slower. For the power line, 16 samples took about 17% longer.
 
 ## For the owner
 
-1. **Should the cut view report where parts of one generated object overlap?** Today it doesn't, and copies would make it possible.
-   Every arm sticks into its pole, so every power line would be reported. I recommend no, which keeps today's behaviour.
-2. **With outlines on, may a line appear where two repeated parts touch flush?** Two equal crates side by side look like one block
-   today, and like two afterwards. I recommend yes: they are two parts.
-3. **May repeated buildings with rooms stay in the one mesh for now?** Copies would need rooms of their own in forgedcc. The gain for
-   40 equal buildings was about 60 ms in the first cut and 60 ms for bounced light. I recommend yes, until a real scene is slow.
+1. **Should we build this now, and in which order?** I recommend the cut view first, then the graph's wires, then the copies. After the second
+   step a moved pole takes 0.50 s instead of 0.85. With copies it is 0.26 s. If no scenes with detailed repeated objects are planned soon (lamps, masts with
+   many parts, machines), stopping after the second step is a reasonable choice.
+2. **May pictures from the software renderer get somewhat slower, if edits and cuts get much faster?** For the power line, a picture with 16 samples went from
+   4.1 to 4.8 s, and the first cut from 1.4 to 1.1 s. On a graphics card nothing we measured got slower. I recommend yes.
+3. **With outlines on, may a line appear where two repeated parts touch flush?** Two equal crates side by side look like one block today, and
+   like two as copies. With the new rule this only concerns detailed parts. I recommend yes: they are two parts.
 
-## 1. What we gain
+Draft 1 also asked about overlaps inside one object and about buildings with rooms. This draft keeps today's behaviour for both
+([section 4](#4-overlaps-and-areas-in-the-cut-view), [section 5](#5-rooms)).
+
+## What draft 2 changed
+
+| Finding of the pressure test | Change |
+|---|---|
+| 1. A cut that stays is slower | The limit of 100 triangles solves it on a graphics card. With the software renderer it remains for bodies of 100 to 200 triangles. Drawing the cut pieces together helps there, but costs time and memory for large bodies, so it is now an optional stage 1b |
+| 2. Overlapping copies take quadratic time | The cause is found, and a small change fixes most of it: 31.5 → 2.9 s for 16,000 (stage 1) |
+| 3. Many small bodies are slower to draw | They stay in the mesh. The limit of 1,000 triangles saved is gone |
+| 4. Above the limit, everything in the plane disappears | A higher limit. Above it, as many copies are cut as fit, and only the rest is left out (stage 1) |
+| 5. Moving the pin already changes hosts | The host has to ask for bodies in the list (stage 3) |
+| 6. `compareRenders` sees a change at 8 | Pixels with the same reference to a face count as the same copy (stage 4) |
+| 7. An overlap with another object counts twice | Each cell counts once for an object, and once for a pair of objects (stage 1) |
+| 8. Keys depend on the order of outputs | The key is made from the placement's id and the output's id |
+| 9. "Equal content" isn't defined | Equal means equal as drawn. The hash is also the mesh's key |
+| 10. The mesh is no reference for areas | Tests compare with an object for each body. The likely cause is in [section 4](#4-overlaps-and-areas-in-the-cut-view) |
+| 11 to 14 | In stages 3 and 4 |
+| Claim 8, wires that cross | "Never an overlap" is now "not reported yet" |
+
+**The pressure test's times are from the software renderer (WARP),** although it says "hardware adapter". Its runs never set `FORGEDCC_ADAPTER` [read], and its times match
+mine on WARP: 85 to 95 ms for the fence, where I get 96 on WARP and 22 on the graphics card. Draft 1 measured on the graphics card. So its findings 1 and 3 are true,
+but mostly for WARP. That matters, because WARP is what scripts and agents get unless they ask for something else.
+
+## 1. What each step brings
 
 How it was measured [run]:
-- An environment variable switched the prototype between the two ways, in one binary (RelWithDebInfo).
-- Pictures of 1,024 × 1,024 on the hardware adapter, without other settings. Edits are medians of 4, single events were timed once.
-- "After an edit" is the whole call for the line and the fence. For the line without wires it is the sum of its steps, without about 5 ms of other work.
-- Other sessions were using the machine. Differences of less than about 10 ms mean nothing.
+- One binary (RelWithDebInfo), switched by environment variables. Pictures of 1,024 × 1,024. Medians of 3 or 4 rounds, with the two sides in turn.
+- The machine was busy. Most series spread by 5 to 10%, single ones by more. Take differences under 10% as noise, on WARP under 20%.
+- "Steps 1 and 2" is the prototype of stages 1 and 2, with all bodies in the mesh. "All steps" adds the copies.
+- An edit moves one pole of the line. In the other scenes it changes a number that all bodies depend on.
 
-| | Power line | Line without wires | Fence |
+**Graphics card:**
+
+| | Today | Steps 1 and 2 | All steps |
 |---|---|---|---|
-| Bodies, different ones | 5,245, 3 | 5,245, 3 | 5,000, 1 |
-| Triangles in the mesh, now | 658,772 | 658,772 | 140,000 |
-| Memory of the block | 109.5 → 66.8 MB | 44.2 MB → not measured | 9.3 → 1.3 MB |
-| Uploaded for the first picture | 46.6 → 11.3 MB | 35.6 → 0.3 MB | 7.1 → 0.2 MB |
-| Memory of the process after it | 559 → 430 MB | 431 → 300 MB | 323 → 262 MB |
-| The same picture again | 50 → 32 ms | 33 → 12 ms | 13 → 16 ms, noise |
-| After an edit: graph, mesh and picture | **850 → 594 ms** | **319 → 90 ms** | 86 → 50 ms |
-| – uploaded again | 35.8 → 0.5 MB | not noted | 7.1 → 0.2 MB |
-| First horizontal cut, only the cutting | **931 → 97 ms** | 905 → 95 ms | 210 → 125 ms |
-| – the whole picture | **1,002 → 161 ms** | | 263 → 202 ms |
-| A cut after an edit, whole picture | 1,785 → 658 ms | | 313 → 214 ms |
-| First bounced light, only gathering | 576 → 152 ms | | 151 → 82 ms |
-| Bounced light after an edit, whole picture | 1,384 → 745 ms | | 239 → 148 ms |
+| **Power line,** 1,050 poles | | | |
+| – after an edit | 845 ms | 501 ms | **263 ms** |
+| – first cut, through the poles (z = 3) | 960 | 591 | **172** |
+| – first cut, through the insulators (z = 9) | 1,538 | 1,129 | **605** |
+| – the same cut again, z = 3 / z = 9 | 75 / 103 | 82 / 96 | 53 / 94 |
+| – bounced light after an edit | 1,199 | 977 | **337** |
+| – the same picture again | 51 | 54 | 30 |
+| – memory of the process, first picture | 567 MB | the same | 446 MB |
+| **2,000 bodies of 1,020 triangles** | | | |
+| – after an edit | 602 ms | the same | **42 ms** |
+| – first cut | 20.9 s | 6.8 s | **0.36 s** |
+| – the same cut again, and with 16 samples | 245, 353 ms | the same | 147, 157 ms |
+| – bounced light after an edit | 1,652 | the same | **134** |
+| – the same picture again | 82 | the same | 17 |
+| – memory of the process, first picture | 639 MB | the same | 305 MB |
+| **Fence,** 5,000 posts of 28 triangles | | | |
+| – after an edit | 87 ms | the same | the same, no copies |
+| – first cut | 263 | 206 | the same, no copies |
 
-- The edit moves one pole. For the fence it changes the radius of all posts.
-- **The graph is most of what remains.** Of the 594 ms, about 500 are the graph, and nearly all of that is for the wires: without wires it
-  takes 58 ms. This plan doesn't make the graph faster.
-- **Poles made as one body each** (1,049 poles, 858,082 triangles with their details) gain about the same: 787 → 500 ms after an edit, 1,125 → 241 ms for
-  the first cut, 1,415 → 633 ms with bounced light, 119.2 → 65.8 MB.
-- **A street of 40 equal buildings** with 5 storeys has only 46,720 triangles.
-  - The block shrinks from 2.9 to 0.35 MB, the first cut from 59 to 3 ms, gathering light from 180 to 118 ms. An ordinary picture stays the same.
-  - But the rooms are lost ([section 5](#5-rooms)).
-- **A street of 40 different buildings gains nothing.** No body is there twice. The same holds for terrain and roads [inferred].
-- **The pictures stay the same** apart from single pixels at edges. With a fixed camera at most 0.25% of the drawn pixels differed by
-  more than 8 of 255, for a line, a fence, the street and a courtyard at three places, one of them mirrored [run].
+**Software renderer (WARP).** Both columns have the changed cut view:
+
+| | Bodies in the mesh | Copies |
+|---|---|---|
+| Power line, the same picture again | 453 (426–477) ms | 537 (461–570) ms |
+| – 16 samples | 4,125 (4,117–4,131) | 4,847 (4,618–5,097) |
+| – first cut, z = 3 / z = 9 | 662 / 1,440 | 268 / 1,066 |
+| – the same cut again, z = 3 / z = 9 | 144 / 503 | 122 / 455 |
+| 2,000 bodies of 124 triangles, 16 samples | 730 | 884 |
+| – the same cut again, and with 16 samples | 211, 971 | **346, 1,699** |
+| 2,000 bodies of 1,020 triangles, the same cut again | 1,009 | 1,172 |
+| – first cut | 7,872 | 1,343 |
+
+**For which scenes the copies pay:**
+- **Much:** detailed bodies that are there often, from about 500 triangles. Edits were 14 times as fast, and the first cut 19 times as fast as with steps 1 and 2 alone.
+- **Clearly:** power lines. The insulators have most of the line's triangles, 592,000 of 659,000.
+- **Little:** many kinds with few copies each. 250 kinds with 8 copies of 156 triangles gain nothing after an edit (556 → 541 ms). Their first cut falls from 3.0 s
+  to 0.19 s without step 1. On WARP with step 1 it falls from 1.29 to 0.54 s.
+- **Nothing:** fences, bollards, crates, terrain, roads, and buildings, which have rooms or are all different.
+
+**What a user would notice:** moving a pole and cutting a line open react faster, and scenes with thousands of detailed parts need half the memory. The picture is the same, except for
+pixels at edges. In close-up views of cuts, up to about 2% of the drawn pixels differed by more than 8 of 255 between mesh and copies [run].
+
+**Compared with steps 1 and 2 alone:**
+- They need no new rule, no change to picks or references, and no pin that has to move together with other changes.
+- For a power line they bring about 60% of the gain after an edit, and about half of it in the first cut. For 2,000 detailed bodies they bring nothing after an edit.
+- We found no drawback. The changed cut view was measured on WARP too, the wires only on the graphics card.
 
 ## 2. Which bodies become copies
 
-**The rule:** bodies with equal content and the same material from their placement are one *kind*. A kind is listed as copies if all of these
-hold. Otherwise its bodies stay in the mesh.
+Bodies that are equal as drawn, with the same material from their placement, are one *kind*. A kind is listed as copies if all of these hold:
 - It is placed at least **8 times**.
-- `(times - 1) × triangles` is at least **1,000**.
+- One body has at least **100 triangles**.
 - No region of the body is stated empty.
 
-**Why 8.** The prototype split each kind into groups of equal size, to see what many different kinds cost [run]. Times are for graph,
-mesh and picture after an edit:
+**Equal as drawn** means equal positions, normals, triangles, face numbers and material names. Two posts made by two sets of nodes are one kind.
+- The hash of these is also the key of the kind's mesh. The word "body" goes into it, so that no tube can have the same key.
+- Bodies of wires are skipped. They have no triangles, and the line has 2,084 different ones.
+- Finding the kinds takes 0.2 to 1.9 ms, and 4.9 ms for 40 different buildings [run].
 
-| Copies of each kind | Line without wires (126 triangles a body) | Fence (28 triangles a body) |
-|---|---|---|
-| in the mesh, as now | 319 ms | 85 ms |
-| all | 90 | 36 |
-| 100 | 113 | 46 |
-| 20 | 146 | 58 |
-| 8 | 234 | 86 |
-| 4 | 385 | 141 |
-| 2 | 603 | 236 |
+**Why 100 triangles** [run]:
 
-- In the prototype, making the mesh of a kind takes about 0.17 ms, one after the other, and all are made again in every run. Stage 1 keeps
-  those that didn't change, so 8 should be on the safe side [inferred].
-- The limit of 1,000 triangles keeps small things simple: 8 crates of 12 triangles aren't worth a list.
+| Kind | Triangles | Limit 50 | 100 | 200 |
+|---|---|---|---|---|
+| Insulator, 3,147 times | 188 | copies | copies | mesh |
+| Pole, 344 and 705 times | 44 | mesh | mesh | mesh |
+| Arm, 1,049 times | 20 | mesh | mesh | mesh |
+| Fence post, 5,000 times | 28 | mesh | mesh | mesh |
+| Pole made as one body, 1,049 times | 818 | copies | copies | copies |
+| Body of the test, 2,000 times | 1,020 | copies | copies | copies |
 
-**It doesn't flip in a way that matters.**
-- The rule depends only on the output, never on what was shown before. With a memory, one document could give two pictures.
-- So a fence that grows from 7 to 8 posts moves its posts from the mesh to the list. That costs one ordinary update. References to faces, the numbers
-  in `faces[N]`, materials and the picture stay. Only pick numbers and the lines from question 2 can change.
+- 200 would lose the insulators, and with them all of the line's gain. 50 and 100 give the same for every scene here.
+- Smaller bodies are faster in the mesh with WARP: 16,000 posts took 143 ms in the mesh and 500 as copies.
+- On the graphics card small copies would be faster, 30 → 14 ms. But the same document has to give the same list for both, so the rule can't depend on the renderer.
 
-**Equal content, not equal pointers.** Today `build_placed_mesh` recognizes a repeated body by its pointer [read]. Whether two equal bodies share a
-pointer can depend on the evaluator's cache. The rule has to count by content, or the same document could be shown in two ways.
+**The rule depends only on the output,** never on what was shown or cached before. A kind that grows from 7 to 8 moves to the list, which costs one ordinary update.
+References to faces, `faces[N]` and materials stay.
 
 ## 3. Faces
 
@@ -108,126 +154,138 @@ What a pick gives, following coredcc's rule for copies (its `docs/render-instanc
 | `instanceKey` | 0 | the body's key | the wire's key |
 | `element` | number in the picture | the body's own face number | 0 |
 
-- **Wires come first in the list,** then bodies. A new function says what a copy is: `generated_copy(block, place)` gives `Wire`, or `Body` with its placement.
-  Hosts must not guess from `instance >= 0` any more. The hosts' guide says that this rule may change, and that it would say so first [read].
-- **References stay as they are.** `PlacedMesh` keeps every placement and gives every face a number, also for listed bodies. The number in the picture is
-  `placement.first_face + element`. So `generated_hit_ref` still gives `faces["PLACEMENT/FACE"]`, and forgedcc's `pickKey` needs no change [read].
-- **The search needs no new data.** It works on the placements and one search tree for each different body, not on the mesh [read]. The prototype drew
-  copies without touching it, except for one early return when the mesh has no vertices.
-- **An old hit must be refused.** `generated_hit_ref` compares the mesh's `version`. That number has to change whenever a placement changes,
-  also if the mesh itself doesn't. Otherwise a place in an old list could name another pole.
-- **A rectangle that asks for faces** gives only faces of the mesh, as coredcc wants it. Copies come with the domain `Instance`. A rectangle that selects objects
-  works as before.
-- **`faceAt` in forgedcc** (the face at a pixel of a rendered picture):
-  - It looks up pairs of object and face number. For a copy it needs the copy's place too, because all poles share their numbers [read].
-  - The pixel has all three. Numbers of copied meshes count down from 16,777,215, so the body's own number is the difference [read].
-  - So it can be done, with a new function here, `generated_copy_face_ref(lib, data, version, place, element)`. It must run before
-    forgedcc replaces the places by numbers of keys. Today `faceAt` names the face of a pole. With copies and no other change it would give an empty text, so this belongs in the same pull request as the pin.
+- **Wires come first in the list,** then bodies. A new function `generated_copy(block, place)` says `Wire`, or `Body` with its placement. Hosts must not guess from
+  `instance >= 0` any more.
+- **References stay as they are,** `faces["PLACEMENT/FACE"]`. Every placement keeps its numbers in the picture, also when it is listed, so
+  `generated_hit_ref` and forgedcc's `pickKey` need no change [read].
+- **An old hit is refused,** because the block's version follows the content of the output [read].
+- **`faceAt` in forgedcc** needs `generated_copy_face_ref(lib, data, version, place, element)`. Without it, all pixels of copies lose their face [run]. So it belongs
+  in the pull request that asks for the copies.
+- **A rectangle that asks for faces** finds only those in the mesh, as coredcc wants it. For a power line it no longer finds faces of insulators. Copies come with the
+  domain `Instance`.
+- **A copy's key** is made from the ids of the placement and of the output that shows it. It stays when a pole moves or the outputs change their order. If one output lists
+  the same placement twice, the second one gets a number too.
 
-## 4. Overlaps in the cut view
+## 4. Overlaps and areas in the cut view
 
-**Today** [run]:
-- The bodies of one generated object are one mesh. The cut fills what is inside any of them, and reports no overlap among them.
-- Three crates that overlap, with posts standing in them: no overlap reported, area 8 m², which is right.
-- Overlaps between two different objects are reported. That doesn't change with any option below.
-
-**With copies:** forgedcc marks the whole list as attached (`RenderPlacements::attached`) if the block is a generated one. Then nothing between
-two copies of the object, or a copy and its mesh, counts as an overlap [read].
-
-| Option | What the cut reports inside one object | What it takes |
-|---|---|---|
-| **A. Mark the whole list, as now** | Nothing. As quiet as today | Nothing. The comments that say "all are wires" change |
-| B. Mark only the wires, by group (`RenderPlacements::Group`) | Two poles that cross, but also every arm in its pole | `generated_copy` for each prototype, the mark moved from the list to the group |
-| C. As B, without parts that the graph fastened to each other | Two poles that cross | The block would have to keep who is fastened to whom. It doesn't today [inferred] |
-
-- **Recommended: A.** It is neither noisier nor quieter than now. The review of forgedcc #130 was concerned that overlapping poles would no longer be reported.
-  They aren't reported today either, since they are in one mesh.
-- B is too noisy: with no mark, a cut along the line without wires reports 0.044 m² where the arm goes through the pole [run].
-- With A, B stays possible later. It needs no other data than `generated_copy`.
-- **The area has to be counted once.** For the crates, the copies give 12.27 m² instead of 8, because each copy counts the shared part [run]. In
-  forgedcc, a part that two attached pieces share should count for the first only, as it is drawn already. For the line the difference was
-  0.0016 of 45.45 m².
-
-**A claim about wires that nobody has tested yet:** forgedcc's rule says that two wires of one object are never an overlap, wherever they meet. It wasn't in the plan that was
-pressure-tested. The next test should try to break it:
-- two lines in one graph whose wires cross in the middle of a span;
-- the same wire listed twice, from two outputs;
-- a wire that goes through another pole's arm, where a person would want to know.
-Between two *objects* such a crossing is reported.
+- **Overlaps inside one generated object aren't reported,** as today. forgedcc marks the whole list as attached (`RenderPlacements::attached`). Otherwise every
+  insulator would be reported with its arm.
+- **For wires this is "not reported yet",** not "never an overlap". Two lines in one graph whose wires cross are a mistake that a person wants to see, and between two
+  objects it is reported. With `generated_copy`, a host could tell them apart later.
+- **Each cell of the plane counts once for an object, and once for a pair of objects.** Three crates gave 12.27 m² as copies instead of 8, and an overlap
+  with another object 4.55 m² instead of 3.4 [run].
+  - In the result for each copy, the shared cell belongs to the first copy, which also draws it.
+  - If the cells can't be made (`overlapsUnknown`), the sum stays, with the warning that exists today.
+- **The mesh loses area.** At z = 3 the line has 56.00 m² in the mesh and 61.79 as copies of everything [run].
+  - The pressure test compared such a case with an exact slice, and the copies were right.
+  - The likely cause: a point nearer to the plane than the mesh's tolerance counts as cut off. The tolerance grows with the size of the mesh. For this line
+    it is 4.0 cm, for the fence 0.1 cm [run]. So poles that end up to 4 cm above the plane get no cut face [inferred].
+  - With the new rule poles stay in the mesh, so the error stays too. It is a bug of its own in forgedcc, for which stage 1 should write a report.
 
 ## 5. Rooms
 
-- The mesh tells forgedcc which spaces are empty (`generated_spaces`), so the cut leaves rooms open. A list of copies has no field for that [read].
-- **With the 40 equal buildings as copies, all rooms were filled:** 1,994 m² of cut face instead of 0 [run]. This is the most important thing that the prototype got wrong.
-- **So a body with a region that is stated empty stays in the mesh,** however often it is there.
-- A body that states only solid regions, or nothing, is cut the same in both ways [run for the poles, the posts and the courtyard].
-- Later, if a street needs it: `generated_prototype_spaces(block, prototype)`, which forgedcc stores with the copied mesh. The spaces must then be part of the
-  mesh's key, because blocks share meshes by key.
+- A list of copies has no field for empty spaces. With 40 equal buildings as copies, all rooms were filled in the cut: 1,994 m² instead of 0 [run].
+- **So a body with a region that is stated empty stays in the mesh.**
+- **This is also the default.** `body.finish` states `empty` if the graph doesn't say what is inside [read]. A detailed body from a graph that forgets it isn't listed.
+  The guide for authors has to say so, and `GeneratedRun` gets a count of kinds that stayed in the mesh only for this reason.
+- Rooms in copies can come later, if a street of equal buildings is ever slow.
 
 ## 6. Other questions
 
-- **Mirrored placements:** nothing to do. The matrix has a negative determinant, and forgedcc puts such copies into a group of their own. The mirrored courtyard looks the same [run].
-- **Materials:**
-  - A face has its own material, or else that of its placement. A copy's own material in coredcc's list would replace all of them, which is wrong here [read].
-  - So each pair of body and placement material is a prototype with its own list of names. Two that differ only in names have the same key and share the mesh.
-- **Keys of meshes:** a hash of positions, normals, indices, face numbers and material numbers. Names aren't in it. The word "body" is, so that no tube can have the same key.
-- **Keys of copies:** made from the placement's id. The same placement can appear in two outputs, so the second one gets a number too. The key stays when a pole moves, and when a document is loaded [inferred].
-- **Accuracy:**
-  - The list has one origin in doubles, and floats relative to it. The wires' origin is used for both, so that wires and insulators are rounded alike.
-  - At 20 km from it, a copy is placed to about 1 mm. The mesh has the same step today, but for each corner, so thin parts are bent a little. Copies only shift.
-  - **Copies are cut more exactly.** At z = 0.5 the plane goes through 1,805 of the 5,000 posts. The copies' area is that of 1,805 posts, the mesh's that of 1,802 [run]. The
-    lost ones end within 1 mm of the plane, and the tolerance grows with the size of the mesh.
-- **At most 4,096 copies are cut.** This is the largest risk.
-  - A cut through all 5,000 posts showed none of them, with a warning. Today it shows them all [run].
-  - With the limit raised to 16,384, it took 346 ms and gave the same area as today. The mesh takes 3,294 ms [run].
-  - forgedcc should raise the limit before it moves the pin. Above 16,384 posts in one plane they would still disappear, with the warning.
-- **At most 1,048,576 copies in a scene:** forgedcc doesn't draw an object above it [read]. If a block's list would become longer than that, the kinds that don't fit stay in the
-  mesh, in the order of the output. Then the limits of the mesh decide, as today.
+- **Materials:** a pair of body and placement material is a kind, with its own names. Two that differ only in the placement's material have the same triangles and share the mesh in forgedcc.
+  The names of a body's own faces are part of the hash.
+- **Mirrored placements** need nothing. forgedcc puts them into a group of their own [read], and the pictures were right [run].
+- **Accuracy:** the wires' origin is used for all copies. 20 km from it, a copy is placed to about 1 mm.
+- **At most 1,048,576 copies in a scene** [read]. Kinds that would make a block's list longer stay in the mesh, in the order of the output.
+- **The search's origin** comes from the box of the mesh, which can be empty now. It takes the box of all bodies instead.
+- **`faces[N].area` and `normal`** of curved faces are measured on the triangles in the mesh. For a listed body they are measured on its kind's own mesh.
+- **Light doesn't scatter** from one copy into the next [read].
 
-## 7. What users and scripts notice
+## 7. The graph's time for wires (a change of its own)
 
-- Nothing changes in saved files. They hold the graph and the name of an output, and references as `faces["PLACEMENT/FACE"]`. Texts and kept documents stay valid (PD-017) [read].
-- `faces[N]`, `materials` and `wires` keep their meaning. `wires` still counts only wires, so it is no longer the length of the list.
-- Different:
-  - `instanceAt` and a pick give a key for a pole. Today they give none.
-  - Script code that reads the block's mesh finds fewer triangles, or none.
-  - Outlines between flush copies (question 2) [run]. Light doesn't scatter from one copy into the next [read].
-  - `frameAll` can place the camera slightly differently, since a box around copies is looser. It was 2 cm for a fence of 1,000 m [run].
-  - The warning "The cut leaves nothing to draw" didn't come for a scene that has only copies [run]. forgedcc should fix that.
+- **Where it goes:** when one pole moves, the graph takes about 505 ms (490 to 528) [run]:
+  - About 330 ms: `wire.span`. It runs twice, over 4,192 pairs of insulators, and makes all 2,084 different wires again, at 0.16 ms each. Only 2 to 4 of them are new.
+  - About 98 ms: bookkeeping of ids for all operations (lists, sorting, hashes). `filter` has 27 of them, `wire.span` 15, `attr.get` 14.
+  - About 32 ms: renaming ids at the borders of groups. The other operations need 25 to 35 ms themselves, `place.connectors` 13 of them.
+- **Why:** the evaluator's cache keeps whole results. One moved pole changes the input of `wire.span`, so all its rows run again [read].
+- **The change:** keep each wire by what it is made of (direction, height, sag, ends, radius, material, depth) and use it again in the next run. That gives the same as
+  making again only the spans beside the pole, without working out which those are.
+- **The gain:** the graph takes 161 ms instead of 505 [run]. A whole edit takes 501 ms instead of 845.
+- **To do:** a place beside `proc::Cache` in `Generators` with a limit, which forgets what the last run didn't use. A test that results are the same with and without
+  it, also after random edits.
+- **After that,** the bookkeeping is the largest part. It would need another plan, since it is in every operation.
 
 ## 8. Stages
 
-**Stage 1, UberTopo: the list.** No behaviour changes for hosts until they move the pin.
-- `shape/`: the rule, the kinds, their meshes and transforms, without coredcc. The meshes of unchanged kinds are kept from the last run.
-- `dcc/proc/`: the block lists bodies after wires, `generated_copy`, `generated_copy_face_ref`, picks with the new numbers.
+Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. So they use plain named arrays, and no nested braced lists in a range-for, which failed there before.
+
+**Stage 1, forgedcc: the cut view.** A pull request of its own, useful for every scene and for copies that exist today, such as wires.
+- **Outlines that don't touch are triangulated each on its own.** Today one triangulation covers the whole face, and takes 16.6 of 20.5 s for 2,000 separate bodies.
+  - The prototype has about 170 lines, and gave the same areas and exactly the same pictures in four scenes [run].
+- **The overlap step sorts along the longer side.** Today it always sorts along the same axis, so a row across it compares each copy with each other one.
+  - 2,000 overlapping copies: 0.59 → 0.20 s. 8,000: 7.3 → 1.1 s. 16,000: 31.5 → 2.9 s (measured once before and three times after). The areas are the same [run].
+  - What is left, 2.0 s for 16,000, is building the faces, and still grows with the square of the number. The stage should fix that too.
+- Areas and overlaps counted once ([section 4](#4-overlaps-and-areas-in-the-cut-view)).
+- The limit for cut copies goes from 4,096 to 16,384. Above it, the first ones in the list are cut and the rest is left out, with their number in the warning. 16,000 posts in the plane took
+  1.4 s on the graphics card and 3.1 s on WARP, for the whole first picture [run].
+- The warning "The cut leaves nothing to draw" also for scenes that have only copies.
+- Tests: random outlines in clusters, nested and touching, against today's triangulation; overlapping rows along both axes and diagonally; three crates and a block through them;
+  one copy above the limit. Areas are compared with an object for each body, not with the mesh.
+
+**Stage 1b, forgedcc, optional: cut pieces drawn together.** I don't recommend it now.
+- Today each cut copy gets a mesh of its own. The prototype wrote the pieces of a kind into one mesh [run]:
+
+| | The same cut again | 16 samples of it | First cut |
+|---|---|---|---|
+| Graphics card, 2,000 × 124 triangles | 53 → 47 ms | 77 → 59 ms | 108 → 169 ms |
+| Graphics card, 2,000 × 1,020 | 147 → 150 | 157 → 167 | 358 → **712** |
+| WARP, 2,000 × 124 | 346 → **205** | 1,699 → **947** | 402 → 354 |
+| WARP, 2,000 × 1,020 | 1,172 → 964 | 6,322 → 5,581 | 1,343 → 1,662 |
+| WARP, power line at z = 9 | 455 → 402 | not measured | |
+
+- So it is worth it only with WARP, for small pieces. Above some hundred triangles the pieces should stay apart. The limit has to be measured. It would also help scattered trees or stones that have few triangles.
+- What it takes [read]:
+  - Ids are those of the object and stay.
+  - `instanceAt` and generated texture coordinates need the copy's number for each vertex, read in four shader functions.
+  - Normals must be turned with each copy, and mirrored copies need a mesh of their own.
+  - Cut faces colored by object need a mesh for each first material.
+  - Bounced light, UV sets and bounds read the pieces on the CPU, and need the same care.
+
+**Stage 2, UberTopo: wires are kept between runs** ([section 7](#7-the-graphs-time-for-wires-a-change-of-its-own)). It doesn't depend on the other stages.
+
+**Stage 3, UberTopo: the list, off unless the host asks.**
+- A setting on `dcc::Generators`, for example `list_bodies(true)`. Without it a block lists only wires, and moving the pin changes nothing. The setting is part of what `shown` hashes, so that
+  two hosts in one process can't mix.
+- `shape/`: the kinds, their meshes and transforms, without coredcc. Meshes of unchanged kinds are kept from the last run. `dcc/proc/`: the list, `generated_copy`,
+  `generated_copy_face_ref`, picks, the box for the search, areas and normals of listed faces.
+- The guide for hosts and the one for authors (rooms are the default).
 - Tests:
-  - The triangles of mesh and list together are those of the mesh with the rule off. For the kept documents, random placements, mirrored ones, and materials by face and by placement.
-  - The rule: 7 and 8 times, just below and above 1,000 triangles, equal bodies with different pointers, a body with an empty region.
-  - Random clicks give the same references with the rule on and off. An old hit is refused.
-  - Keys: unique, the same after a move, after loading, and in another order of outputs.
-  - All kept texts and documents, unchanged.
+  - Mesh and list together have the triangles of the mesh alone: kept documents, random placements, mirrored ones, materials by face and by placement.
+  - The rule: 7 and 8 times, 99 and 100 triangles, equal bodies from different nodes, an empty region, a body of a wire.
+  - Random clicks give the same references with the setting on and off, also when only copies are left. An old hit is refused.
+  - Keys are unique, and the same after a move, after loading and with the outputs in another order. 40 buildings from 40 outputs, made without rooms, get 40 keys.
+  - Off: every kept text and document is unchanged.
 - Permanent tests: under 1 minute in total [inferred].
 
-**Stage 2, forgedcc: what doesn't depend on the pin.** Can be done before stage 1.
-- Raise `kMaxCutCopies` to 16,384. Test: 5,000 posts cut, against an object for each.
-- Count a shared area once. Test: the crates have 8 m².
-- The warning about an empty cut, for a scene of copies.
+**Stage 4, forgedcc: the pin, then asking for copies.** Needs stages 1 and 3.
+- `faceAt` for copies, with the same reference for each pixel as before.
+- `compareRenders`: today a pixel counts as changed if its copy's key is another one, also between "none" and a key [read]. The change: if both pixels name the same reference to a face, the
+  key isn't compared. That should be small, since both names are already there [inferred]. If it isn't, the guide documents it instead: when a kind crosses 8, its bodies count as changed once.
+- The places that say "all copies are wires": `tests/node/procedural.test.ts`, `docs/rendering/views.md`, `docs/rendering/surfaces.md`, `docs/renderer/copies.md`,
+  `docs/scripting-geometry.md`. `instances` in `document.summary` counts bodies too. `wires` still counts only wires.
+- Tests: picture, areas and picks of a power line against an object for each body. The times of section 1 on both adapters.
+- **When to stop:** if an ordinary picture of the line is more than 25% slower on WARP than with bodies in the mesh, the setting stays off and we look again.
 
-**Stage 3, forgedcc: the pin.**
-- `faceAt` for copies, with `generated_copy_face_ref`. Test: for each pixel the same reference as with the rule off.
-- The comments and documents that say "all copies are wires". `attached` stays for the whole list (option A).
-- Tests: a line's picture and cut against the same bodies in one mesh; no overlap reported for a line; the times of section 1 again.
+**Not planned:** rooms in copies, faraway copies with fewer triangles, faster bookkeeping of ids, and another tolerance for large meshes.
 
-**Not planned:** rooms in copies, wires that are cheaper to compute, faraway copies with fewer triangles.
+## What stays unsure
 
-## Claims for the pressure test
-
-1. The rule gives the same answer for the same document, whatever was run or cached before.
-2. Bodies of equal content can be found cheaply. The prototype used pointers, so this **isn't checked**.
-3. No body without an empty region is cut differently as a copy. Try open sheets, a body with two regions, a solid body with a hollow inside, and a kind that is half in the mesh of an object with rooms.
-4. A placement's id and a number are enough for unique keys that stay.
-5. 8 times and 1,000 triangles never make an update clearly slower. Try 1,000 kinds with 8 copies each.
-6. No host reads `instance >= 0` as "a wire" after stage 3.
-7. Raising the limit to 16,384 doesn't make a cut through that many copies take longer than a few seconds, or too much memory. Only 5,000 were tried.
-8. Two wires of one object are never an overlap that a person wants to see ([section 4](#4-overlaps-in-the-cut-view)).
-9. A script or test that reads the block's mesh directly doesn't exist in forgedcc, or copes with fewer triangles.
+- All detailed bodies here are made for the test. Only the insulators come from a graph that we use.
+- Between 200 and 1,000 triangles, copies were only drawn, cut and edited in one scene (2,000 bodies of 508 triangles, on the graphics card): after an edit 305 → 32 ms, first cut 8.3 → 0.22 s
+  without step 1, the same cut again 151 → 95 ms [run].
+- Why WARP is slower with many small copies wasn't looked at. It may be something that forgedcc can improve for all copies.
+- The prototype has no `generated_copy`. Clicks on listed bodies, `faceAt` and references after an edit are only read, not tried.
+- Steps 1 and 2 were compared with "today" in series made one after the other, not in turn. The differences are much larger than the spread.
+- Open sheets, a solid with a hollow inside, and a body with two solid regions, as copies. A copy has no list of its spaces, so forgedcc decides by the way the walls face [read]. Stage 3 has to
+  try them, and leave them in the mesh if the cut differs.
+- Thousands of kinds from several objects in one scene.
