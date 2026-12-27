@@ -141,7 +141,11 @@ template <geom::CoordType C> FaceFlatness face_flatness(const geom::PolyView<C> 
 /** The flatness of points in any order, such as the corners of several faces.
  * The plane goes across @p across if it is given, a vector of any length, and
  * else through three points that are far apart. The narrow side is the largest
- * distance of a point from the line between two such points. */
+ * distance of a point from the line between two such points.
+ *
+ * The answer doesn't depend on the order, and points between others don't
+ * change it: each of the three points is the farthest from something, and of
+ * two that are equally far the first by coordinates is taken. */
 inline FaceFlatness points_flatness(std::span<const litestl::math::double3> pts,
                                     const litestl::math::double3 *across = nullptr)
 {
@@ -155,22 +159,36 @@ inline FaceFlatness points_flatness(std::span<const litestl::math::double3> pts,
   const auto cross = [](const double3 &a, const double3 &b) {
     return double3(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
   };
-  out.origin = pts[0];
-  double3 ab(0, 0, 0), n(0, 0, 0);
-  double longest = 0, widest = 0, largest = 0;
+  double largest = 0;
+  double3 lo = pts[0], hi = pts[0];
   for (const double3 &p : pts) {
-    const double3 d = sub(p, out.origin);
-    if (const double s = dot(d, d); s > longest) {
-      longest = s, ab = d;
-    }
-    largest = std::max({largest, std::fabs(p[0]), std::fabs(p[1]), std::fabs(p[2])});
-  }
-  for (const double3 &p : pts) {
-    const double3 c = cross(ab, sub(p, out.origin));
-    if (const double s = dot(c, c); s > widest) {
-      widest = s, n = c;
+    for (int i = 0; i < 3; i++) {
+      lo[i] = std::min(lo[i], p[i]);
+      hi[i] = std::max(hi[i], p[i]);
+      largest = std::max(largest, std::fabs(p[i]));
     }
   }
+  /* the point where size_of is largest */
+  const auto farthest = [&](auto &&size_of) {
+    const double3 *best = &pts[0];
+    double most = -1;
+    for (const double3 &p : pts) {
+      const double s = size_of(p);
+      if (s > most || (s == most && geom::lex_compare<double>(p, *best) < 0)) {
+        most = s, best = &p;
+      }
+    }
+    return *best;
+  };
+  const double3 middle((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2);
+  const auto from = [&](const double3 &c) {
+    return [&, c](const double3 &p) { return dot(sub(p, c), sub(p, c)); };
+  };
+  out.origin = farthest(from(middle));
+  const double3 ab = sub(farthest(from(out.origin)), out.origin);
+  const auto across_ab = [&](const double3 &p) { return cross(ab, sub(p, out.origin)); };
+  double3 n = across_ab(farthest([&](const double3 &p) { return dot(across_ab(p), across_ab(p)); }));
+  const double longest = dot(ab, ab), widest = dot(n, n);
   const double narrow = std::sqrt(widest) / std::sqrt(longest);
   n = across ? *across : n;
   const double size = std::sqrt(dot(n, n));
