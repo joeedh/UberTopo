@@ -76,6 +76,30 @@ A plate of 100 × 100 squares, 20,400 faces with four corners each. "Turned" is 
 - **What is left is the cutting itself,** about 0.15 ms a cut. The redo takes 3.0 s and checks nothing. A faster split would need a faster `split_face`.
 - **A face with very many corners** is no longer slow. A flat bar whose two ends have 1,000 corners each takes 0.5 s, and with 4,000 corners 2.8 s, its sides included. In the trial, one face of that kind took 7.5 s and 124 s.
 
+### Faces with many holes
+
+The first version ended the process with a stack overflow on such faces, from about 100 round holes on Windows ([debugging guide](../../debugging/topology.md#splitting-a-face-with-many-holes-ends-the-process)). "Before" is that version, run with a stack of 256 MB instead of 1 MB.
+
+| One flat face | Corners | Before | Now |
+|---|---|---|---|
+| 10 × 10 round holes with 24 corners each | 2,404 | 1.9 s | 0.35 s |
+| 20 × 20 of them | 9,604 | 38 s | 1.5 s |
+| 20 × 20 of them, staggered | 9,604 | 50 s | 1.5 s |
+| 40 × 40 of them | 38,404 | not measured | 6.7 s |
+| 20 × 20 square holes | 1,604 | 3.2 s | 0.31 s |
+| 40 × 40 square holes | 6,404 | 71 s | 1.5 s |
+| 10 rings of round holes inside one another | 4,032 | 11 s | 0.64 s |
+| A row of 400 square holes | 1,604 | 0.42 s | 0.30 s |
+| An outline of 4,000 corners with one hole near its edge | 4,004 | 0.72 s | 0.64 s |
+
+- **Before, the depth and the time had one cause.** A face was cut along the first diagonal that would do, which was often at one end. So 20 × 20 round holes needed 1,750 cuts inside one another, and each looked at nearly the whole face again.
+  Of 32 s, sharing out the triangles took 9.5 s, the editor's own functions 11 s and the search for a cut 1 s.
+- **Now each cut is the most even one that a single pass finds** (`ops/cut_search.h`). Open pieces wait in a list, which had at most 16 entries in all these cases, and the search uses lists too. So the stack no longer depends on the face.
+- **What the operator itself does** takes from 0.01 s to 0.7 s in these cases, at most 5 % of the time.
+- **What is left is `split_face` and `connect_loops`.** They still grow faster than the number of corners when there are thousands of holes: 80 × 80 square holes took 19 s on a busy machine. Each cut compares every hole that is left with the outline
+  of one of the two parts. That was left as it is.
+- **Ordinary meshes are as fast as before.** The best of three runs each, in turn, for the 20,400 faces above: splitting took 3.6 s before and after (turned 6.6 and 6.5 s), and splitting and moving 9.9 and 9.8 s (turned 10.2 s both).
+
 ## When the check for crossing faces is skipped
 
 - **Skipped** for the triangles of a face that is exactly flat, and of a bent face that is split along its own folds. Everything else about them is checked.
@@ -103,8 +127,11 @@ Each keeps the words `NonPlanarFace at face <key>`.
 - **A piece may be out of flat until the commit.** Cutting a face that is flat except for rounding can leave a piece that is narrower, and so has a smaller tolerance than its face had. The pieces are only on the way to
   triangles, so the editor checks them at the commit (`EditorOptions::flat_at_commit`).
 - **A refusal names the face as it was before the split.** When the check fails after the split, the pieces are already gone, so `ops::name_sources` finds the face that a piece came from.
-- **A face with holes** is cut along the same diagonals, through as few holes at a time as possible (`connect_loops`). If no such cut exists, the split is refused with `ChainNotSimple`. None of the tests' random faces with holes
-  led to that.
+- **A face with holes** is cut along the same diagonals. A cut goes from the outline to the outline, through holes where that is more even (`connect_loops`). If no such cut exists, the split is refused with `ChainNotSimple`.
+  - **The search doesn't give up.** The first version stopped after a million steps. Now a second search, Edmonds' blossom algorithm, runs if the quick one finds nothing, and it finds a cut whenever there is one. A test compares it with trying every way.
+  - **Ordinary faces never need it.** In 22,500 random faces with up to about 60 holes, flat and bent, the quick search always found a cut. So it did for rows, grids, staggered rows and rings of holes.
+  - **A refusal is still possible in theory,** if the diagonals of a face allow no cut at all. No such face came up.
+- **The order of the cuts decides the triangles' ids,** which files keep. It changed once, with the fix for many holes and before any release, and has to stay as it is now. A test compares the ids with a fixed number.
 
 ## For stages 3 and 4
 
