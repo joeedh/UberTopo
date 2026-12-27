@@ -379,3 +379,9 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 - **Symptom:** after a box was turned by its corners, `unwrap` gave it 2 charts instead of 6. In the same way, points and wires on such a face were refused, and two faces in one plane could not be joined.
 - **Cause:** rounding leaves the corners of a turned face about 1e-16 off a plane, so in a `double` mesh the face carries the projection mark (DEC-031). The mark says only that the face is not exactly flat. The code read it as "this face is bent".
 - **Fix / technique:** ask `face_is_bent` (`topo/face_tess.h`). Use `face_proj_axis` only to find the axis along which the face is triangulated. To test new code for this, run it on a mesh that `tests/support/turned.h` has turned, and compare with the same mesh before the turn.
+
+## Splitting a face with many holes ends the process
+- **Symptom:** `ubertopo.complex.triangulate` on a flat sheet with 10 × 10 round holes ended the process without a message. The exit code was 0xC00000FD, a stack overflow. With fewer holes, or with a larger stack, the result was right.
+- **Cause:** the operator called itself for both parts after each cut, and every level kept its maps and lists on the stack. It also took the first possible cut, not one near the middle, so the depth grew with the number of corners: 488 levels for 100 round holes, and 1,750 for 400. Windows gives a program's main thread 1 MB.
+- **Fix / technique:** the open pieces wait in a list (`ops/face_cutter.h`), and each cut divides the triangles as evenly as it can (`ops/cut_search.h`).
+- **How to spot it next time:** look for the exit code 0xC00000FD, or 127 in Git Bash, with no output. Link the program with `/stack:268435456`: if it works then, recursion is the cause. Random tests with a dozen holes didn't show it, so test an operator that divides its input with thousands of corners and hundreds of holes too, and in a long row as well as in a square.
