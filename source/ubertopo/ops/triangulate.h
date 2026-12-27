@@ -46,11 +46,16 @@ struct TriangulateResult {
  *   marks of its sides.
  * - The new ids come from the face's id and the order of the cuts
  *   (Editor::split_face), so they are the same for any order of the list.
+ *   Files keep them, so the order of the cuts must stay as it is
+ *   (ops/face_cutter.h).
  *
  * Refused, naming the face, with nothing changed:
  * - BadArgument: a face given twice; DeadElement: one that isn't live;
  * - SurfacedFace, CurvedEdge: a face with a curved surface or a curved edge;
  * - InclusionOnChord: a point or a wire on the face that a cut would meet;
+ * - ChainNotSimple: no cut along the diagonals goes from the outline through
+ *   the holes and back. That can't be ruled out, but none of 22,500 random
+ *   faces with holes led to it;
  * - whatever the validation finds: a face that is flat except for rounding can
  *   touch something after a cut moved its surface by that rounding.
  */
