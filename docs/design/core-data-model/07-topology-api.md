@@ -571,6 +571,7 @@ the only writer of a complex during editing.
 | `set_position(v, p)` | Flat faces must stay flat enough. Projected faces that become planar drop their axis. Every edge of every face at `v` is re-sorted; regions go dirty |
 | `embed_vertex` / `embed_edge(x, EmbedTarget)` | Face, region (writes the region's hint; needs current regions) or none |
 | `split_edge(e, p)` / `join_edge(v)` | `p` strictly inside `e`, exactly. Halves get `derive(OpDerived, e.id, "split_edge", r)`; the vertex gets `"split_edge.v"`. The join survivor is the smaller ID |
+| `split_edges(cuts)` | Many edges at fractions of their length, in one step (§15.3) |
 | `make_face(loops, id, flags, hints)` / `kill_face(f)` | Over existing edges, with no embedded vertices or wires. Classified like the builder (`face_geom.h`). Coedges are inserted by re-sorting radial cycles; a tie fails. Kill refuses faces with inclusions or the last carrier of a used hint |
 | `split_face(f, a, b)` / `join_faces(e)` | A chord between non-adjacent vertices of the outer loop. The child holding the chord coedge `a → b` keeps `f`'s slot. Children get `derive(OpDerived, f.id, "split_face", 0 or 1)`. Holes and inclusions follow by exact point tests. A join needs two faces in one plane (within the tolerance, in a `double` mesh) sharing only `e`, with consistent fronts and equal flags and hints |
 | `flip_face(f)` | Reverses loops, swaps side rows and hints, toggles `Reversed`; regions go dirty |
@@ -743,6 +744,20 @@ Plan [2026-12-27-bent-faces.md](../../plans/2026-12-27-bent-faces.md), stage 2. 
 - **`Editor::surface_kept(faces)`** tells an `OnCommit` validation that cutting didn't move these faces' surface, so it needn't look for what they cross. It counts only if the transaction has done nothing
   but cut faces. It must not be used for faces that are flat except for rounding, because their surface moves a little.
 - **`EditorOptions::flat_at_commit`** lets a piece of a face be out of flat until the commit, for an operator that goes on cutting until only triangles are left.
+
+### 15.3 Cutting faces into bands
+
+Plan [2026-12-27-mesh-bands.md](../../plans/2026-12-27-mesh-bands.md), stage 2, with its [outcome](../../plans/2026-12-27-mesh-bands/outcome-stage-2.md). The command is `ubertopo.complex.cutBands`.
+
+- **`ops::cut_bands(ed, faces, cuts, out)`** (`ops/bands.h`) divides every face that one of the parallel cuts crosses, all or nothing. `BandCuts` has the direction with a number of bands or a list of places, at most 1,000.
+  - **First all edges** get their corners, in one `split_edges`. Then the faces are divided with `split_face` and `connect_loops`, all of them once before any of them twice.
+  - **Corners on a cut** are known by their level, a whole number, and not by comparing coordinates again.
+  - **`PathFinder`** (`ops/bands_find.h`) finds the next cut through one face, through its holes too. It needs only points, keys and levels, no editor.
+  - **Refused:** bent faces, curved edges and surfaces, points and wires on a cut, and slanted directions in `float` and quantized meshes.
+- **`Editor::split_edges(cuts)`** (`edit/editor_impl_fractions.h`) splits many edges at fractions of their length, as one primitive with its own journal entry.
+  - Points and values come from the ends of the whole edge. For a cut square to an axis the caller gives the exact coordinate too.
+  - All faces round the edges are checked for flatness before any edge is sorted. Otherwise a face that still counts as exactly flat can seem to lie on its neighbor (`RadialTie`).
+  - The keys come from the edge's key and the fraction. One that is taken gets a number added until it is free. The journal keeps the keys for redo.
 
 ## 16. Curves and the geometry store (P4a)
 

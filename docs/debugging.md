@@ -179,6 +179,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - The full check refuses a steep face on a heightfield, or finds no skeleton for it
 - A check that asks `face_proj_axis` treats a flat face as a bent one
 - Splitting a face with many holes ends the process
+- Cutting a turned mesh takes far longer than the same mesh before the turn
 
 ## [Spatial queries and derived caches](debugging/spatial.md)
 
