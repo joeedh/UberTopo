@@ -237,7 +237,7 @@ export class FaceView {
   key(): string {
     return keyAt(this.view.bytes('faceIds'), this.row)
   }
-  /** Its projection axis (0, 1, 2) when it isn't planar, else -1 (UberTopo `face_flags`). */
+  /** Its projection axis (0, 1, 2) when it isn't exactly planar, else -1 (UberTopo `face_flags`). A flat face that rounding left a little off has one too. */
   get projAxis(): number {
     return ((this.view.bytes('faceFlags')[this.row] & 0x30) >> 4) - 1
   }

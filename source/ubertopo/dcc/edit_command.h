@@ -34,6 +34,7 @@
 #include "coredcc/command/executor.h" /* UndoPreflight */
 #include "coredcc/command/history_block.h"
 
+#include <cstdio>
 #include <memory>
 #include <span>
 #include <string>
@@ -60,15 +61,30 @@ inline coredcc::Status edit_status(const char *who, topo::EditCode c, const topo
   return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, msg.c_str());
 }
 
+/** A distance in a message: 3 digits, such as 0.31 or 1.2e-05. */
+inline std::string short_number(double x)
+{
+  char buf[32];
+  std::snprintf(buf, sizeof buf, "%.3g", x);
+  return buf;
+}
+
 /** edit_status, also naming the element the report names by its key, when it
  * is a live vertex, edge or face of @p k (forgedcc's script geometry plan
  * §3.8): "who: NonPlanarFace at face 3f2a…". For Invalid, the first issue's
  * code and what it means, and an element of its issues
  * (topo/edit/report_element.h). Call it
  * after the refusal's rollback: a row it freed isn't live, so a message never
- * names an element that is gone. */
+ * names an element that is gone.
+ *
+ * NonPlanarFace says by how much the face would be bent, if the report knows,
+ * and then @p unbend, what the caller can do about it. */
 template <geom::CoordType C>
-coredcc::Status edit_status_at(const char *who, topo::EditCode c, const topo::EditReport &rep, const topo::Complex<C> &k)
+coredcc::Status edit_status_at(const char *who,
+                               topo::EditCode c,
+                               const topo::EditReport &rep,
+                               const topo::Complex<C> &k,
+                               const char *unbend = nullptr)
 {
   std::string msg = std::string(who) + ": " + topo::edit_code_name(c);
   if (c == topo::EditCode::Invalid && rep.validation.issues.size()) {
@@ -81,6 +97,12 @@ coredcc::Status edit_status_at(const char *who, topo::EditCode c, const topo::Ed
   const char *detail = rep.detail;
   if (!detail && c == topo::EditCode::Invalid && rep.validation.issues.size()) {
     detail = topo::validate_code_text(rep.validation.issues[0].code);
+  }
+  std::string bent;
+  if (c == topo::EditCode::NonPlanarFace && rep.off > 0 && !detail) {
+    bent = unbend ? "the move would bend this face by " + short_number(rep.off) + ". " + unbend :
+                    "it would be bent by " + short_number(rep.off);
+    detail = bent.c_str();
   }
   if (detail && *detail) {
     msg += std::string(" (") + detail + ")";
@@ -146,6 +168,12 @@ public:
   {
     on_commit_ = true;
   }
+  /** What a message says after a refusal because a face would be bent
+   * (edit_status_at). Only for a command where it helps. */
+  void on_bend(const char *unbend)
+  {
+    unbend_ = unbend;
+  }
 
   /** One transaction: begin(@p label), @p fn(editor) returning an EditCode,
    * commit. A failure rolls it back and returns a Status. The body runs inside
@@ -164,7 +192,7 @@ public:
       return edit_status(who_, failed, rep);
     });
     /* named after the transaction's rollback, which frees the rows it made */
-    return failed != topo::EditCode::Ok && on_commit_ ? edit_status_at(who_, failed, rep, b_.k) : st;
+    return failed != topo::EditCode::Ok && on_commit_ ? edit_status_at(who_, failed, rep, b_.k, unbend_) : st;
   }
   /** txn() whose body returns a Status (a datapath setValue). */
   template <typename F> coredcc::Status txn_status(std::string_view label, F &&fn)
@@ -193,7 +221,7 @@ public:
   /** The Status for a refused edit, after its rollback. */
   coredcc::Status refusal(topo::EditCode c) const
   {
-    return on_commit_ ? edit_status_at(who_, c, b_.ed.report(), b_.k) : edit_status(who_, c, b_.ed.report());
+    return on_commit_ ? edit_status_at(who_, c, b_.ed.report(), b_.k, unbend_) : edit_status(who_, c, b_.ed.report());
   }
   /** The barriers, as transactions of this command. */
   coredcc::Status rebuild_regions()
@@ -277,6 +305,7 @@ private:
   std::vector<TxnHandle> &out_;
   const char *who_;
   const void *owner_;
+  const char *unbend_ = nullptr;
   bool on_commit_ = false;
 };
 

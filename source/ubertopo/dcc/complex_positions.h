@@ -17,7 +17,8 @@
  *
  * One undo step. A face the move bends is refused with NonPlanarFace, naming it,
  * unless the complex was made projectable, when it becomes a projected face.
- * Rounding bends the faces of a rotation by positions: rotate the object.
+ * Rounding doesn't bend a face (topo/flat_enough.h), so a shape can be turned by
+ * its corners. A vertex's `co` follows the same rule.
  */
 
 #include "ubertopo/dcc/complex_elements.h"
@@ -32,6 +33,12 @@
 namespace ubertopo::dcc {
 
 inline constexpr const char *kComplexSetPositionsCommand = "ubertopo.complex.setPositions";
+
+/** What helps when a move is refused because it bends a face (EditSession::on_bend). */
+inline constexpr const char *kUnbendPositions =
+    "Move all the face's corners in one call so that it stays flat, or make the mesh with triangles where it should bend";
+inline constexpr const char *kUnbendCo = "Move the face's corners together with ubertopo.complex.setPositions so that it "
+                                         "stays flat, or make the mesh with triangles where it should bend";
 
 template <geom::CoordType C> struct ComplexSetPositions : EditCommand<C, ComplexSetPositions<C>> {
   using Base = EditCommand<C, ComplexSetPositions<C>>;
@@ -59,6 +66,7 @@ template <geom::CoordType C> struct ComplexSetPositions : EditCommand<C, Complex
     std::vector<Point> ps;
     CDCC_TRY(read(ctx, vs, ps));
     s.on_commit();
+    s.on_bend(kUnbendPositions);
     CDCC_TRY(s.txn("set positions", [&](topo::Editor<C> &ed) {
       return ed.set_positions(std::span<const topo::VertRef>(vs.data(), vs.size()),
                               std::span<const Point>(ps.data(), ps.size()));
@@ -130,7 +138,8 @@ template <geom::CoordType C> coredcc::Status register_complex_positions(coredcc:
   def.uiName("Set Positions")
       .description("Moves many vertices of a complex at once: every position is written before any face is "
                    "checked, so a face's corners move together. positions holds 3 f64 a vertex, in the complex's "
-                   "own frame, as co. A face the move bends is refused unless the complex was made projectable.")
+                   "own frame, as co. Turning a shape this way is fine. A move that bends a face is refused, "
+                   "unless the complex was made projectable.")
       .input(PropertyDef::pointerProp("block", coredcc::StructId()).access(PropAccess::NotRemembered));
   add_element_inputs(def);
   def.input(PropertyDef::bytesProp("positions").access(PropAccess::NotRemembered));
