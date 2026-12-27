@@ -1,6 +1,6 @@
 # Repeated bodies of generated objects, drawn as copies
 
-Status: **draft 2** (2026-12-26), after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. **Approved** on 2026-12-26 with all three recommendations
+Status: **draft 3** (2026-12-27). Draft 2 came after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. Draft 3 changes stages 3 and 4 after [a test of their own](2026-12-26-bodies-as-copies/list-test.md). **Approved** on 2026-12-26 with all three recommendations
 ([PD-040](../procedural-decisions.md#pd-040-repeated-bodies-as-copies-2026-12-26)). Stage 2 is merged, UberTopo#31 ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). Stage 1 has a plan of its own in forgedcc,
 `docs/plans/2026-12-26-faster-cut.md`: its part A is merged (forgedcc#137), part B is being built.
 
@@ -121,7 +121,7 @@ pixels at edges. In close-up views of cuts, up to about 2% of the drawn pixels d
 Bodies that are equal as drawn, with the same material from their placement, are one *kind*. A kind is listed as copies if all of these hold:
 - It is placed at least **8 times**.
 - One body has at least **100 triangles**.
-- No region of the body is stated empty.
+- It has exactly one region beside the outside, and that one isn't stated empty. So rooms, open sheets and hollow bodies stay in the mesh, also when an equal body without them is listed.
 
 **Equal as drawn** means equal positions, normals, triangles, face numbers and material names. Two posts made by two sets of nodes are one kind.
 - The hash of these is also the key of the kind's mesh. The word "body" goes into it, so that no tube can have the same key.
@@ -158,15 +158,18 @@ What a pick gives, following coredcc's rule for copies (its `docs/render-instanc
 
 - **Wires come first in the list,** then bodies. A new function `generated_copy(block, place)` says `Wire`, or `Body` with its placement. Hosts must not guess from
   `instance >= 0` any more.
-- **References stay as they are,** `faces["PLACEMENT/FACE"]`. Every placement keeps its numbers in the picture, also when it is listed, so
-  `generated_hit_ref` and forgedcc's `pickKey` need no change [read].
-- **An old hit is refused,** because the block's version follows the content of the output [read].
-- **`faceAt` in forgedcc** needs `generated_copy_face_ref(lib, data, version, place, element)`. Without it, all pixels of copies lose their face [run]. So it belongs
-  in the pull request that asks for the copies.
+- **References stay as they are,** `faces["PLACEMENT/FACE"]`. Every placement keeps its numbers in the picture, also when it is listed. All 12,745 numbers of the test documents kept their keys [run].
+- **`generated_hit_ref` has to learn copies:** place in the list → placement → the placement's first number + `element`. Today it refuses every hit with an instance. forgedcc's `pickKey` then needs no change [run].
+- **The table from a place to its placement is made in every run,** and not kept with an unchanged list. Otherwise an edit elsewhere shifts the placements, and 915 of 1,000 clicks named a wrong body [run].
+- **An old hit is refused,** because the block's version follows the content of the output [run].
+- **One index for clicks** has the wires and the bodies, and the mesh's search leaves listed placements out. It also works when everything is listed and the mesh is empty.
+- **`faceAt`, sheets and `compareRenders` in forgedcc** know a face only by its object and number, so all copies would look alike [read]. UberTopo gives
+  `generated_copy_face(block, version, place, element)`, the number in the picture. forgedcc writes it into the result's pixels before it names the faces. The numbers are then the same as without the list.
 - **A rectangle that asks for faces** finds only those in the mesh, as coredcc wants it. For a power line it no longer finds faces of insulators. Copies come with the
   domain `Instance`.
 - **A copy's key** is made from the ids of the placement and of the output that shows it. It stays when a pole moves or the outputs change their order. If one output lists
   the same placement twice, the second one gets a number too.
+  - The output's id has to be carried along to the block. A placement that two outputs show at the same place is drawn once, for the first one, so its key does change with their order.
 
 ## 4. Overlaps and areas in the cut view
 
@@ -196,6 +199,10 @@ What a pick gives, following coredcc's rule for copies (its `docs/render-instanc
 
 - **Materials:** a pair of body and placement material is a kind, with its own names. Two that differ only in the placement's material have the same triangles and share the mesh in forgedcc.
   The names of a body's own faces are part of the hash.
+  - The block's `materials` lists the names of the kinds too. Without that the power line lost "porcelain" [run].
+- **Patterns stay as they are in the mesh.** forgedcc computes a noise, a box-projected image and Object Position in the copy's own space, so every copy would get the same pattern, and it would jump when a kind
+  reaches 8. For lists that are marked as attached, forgedcc uses the object's space instead. The vertex shader has that point already [read].
+- **The object's box** grows by 1 to 2 cm for turned posts [run], since a copy's box is a turned box. An automatic camera follows it.
 - **Mirrored placements** need nothing. forgedcc puts them into a group of their own [read], and the pictures were right [run].
 - **Accuracy:** the wires' origin is used for all copies. 20 km from it, a copy is placed to about 1 mm.
 - **At most 1,048,576 copies in a scene** [read]. Kinds that would make a block's list longer stay in the mesh, in the order of the output.
@@ -261,24 +268,31 @@ Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. S
 [pressure test](2026-12-26-bodies-as-copies/wires-kept-test.md) has the design, the wrong builds that a test has to catch, and the measurements to make.
 **Built** on 2026-12-26 ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). What is left is the time of a whole edit in forgedcc.
 
-**Stage 3, UberTopo: the list, off unless the host asks.**
-- A setting on `dcc::Generators`, for example `list_bodies(true)`. Without it a block lists only wires, and moving the pin changes nothing. The setting is part of what `shown` hashes, so that
-  two hosts in one process can't mix.
-- `shape/`: the kinds, their meshes and transforms, without coredcc. Meshes of unchanged kinds are kept from the last run. `dcc/proc/`: the list, `generated_copy`,
-  `generated_copy_face_ref`, picks, the box for the search, areas and normals of listed faces.
-- The guide for hosts and the one for authors (rooms are the default).
+**Stage 3, UberTopo: the list, off unless the host asks.** In this order:
+1. `shape/`: the kinds and the rule, without coredcc, and a mesh that knows which placements are listed.
+   - The cheap checks come first (triangles, regions, 8 or more with the same counts), and the hash last. Buildings then pay under 0.15 ms [run].
+2. **The setting** on `dcc::Generators`, one for each document. It is stored with what the block shows, compared where the graph's texts are compared, and part of what `shown` hashes. Hashing alone isn't enough: a changed
+   setting did nothing until the next edit [run].
+3. The list: keys, boxes, `materials`.
+4. Clicks: the index, `generated_copy`, `generated_copy_face`, `generated_hit_ref`.
+5. Area and normal of curved listed faces, a count of kinds that only their rooms keep in the mesh, and the guides for hosts and for authors.
+- Commits 1 to 4 are useful only together. Without the setting nothing changes, also not when forgedcc moves its pin.
+- Not needed now: keeping the meshes of unchanged kinds, a version for the mesh alone.
 - Tests:
   - Mesh and list together have the triangles of the mesh alone: kept documents, random placements, mirrored ones, materials by face and by placement.
-  - The rule: 7 and 8 times, 99 and 100 triangles, equal bodies from different nodes, an empty region, a body of a wire.
-  - Random clicks give the same references with the setting on and off, also when only copies are left. An old hit is refused.
+  - The rule: 7 and 8 times, 99 and 100 triangles, equal bodies from different nodes, an equal body with a room, a body of a wire.
+  - Two copies of one document, with the setting on and off, get the same edits, undos and clicks. Every click gives the same reference, also when only copies are left. An edit that shifts the placements but not the list is among them.
+  - The setting is switched without an edit, and with two blocks and two `Generators`.
   - Keys are unique, and the same after a move, after loading and with the outputs in another order. 40 buildings from 40 outputs, made without rooms, get 40 keys.
   - Off: every kept text and document is unchanged.
 - Permanent tests: under 1 minute in total [inferred].
 
-**Stage 4, forgedcc: the pin, then asking for copies.** Needs stages 1 and 3.
-- `faceAt` for copies, with the same reference for each pixel as before.
-- `compareRenders`: today a pixel counts as changed if its copy's key is another one, also between "none" and a key [read]. The change: if both pixels name the same reference to a face, the
-  key isn't compared. That should be small, since both names are already there [inferred]. If it isn't, the guide documents it instead: when a kind crosses 8, its bodies count as changed once.
+**Stage 4, forgedcc: the pin, then asking for copies.** Needs stages 1 and 3. In this order:
+- The numbers of listed faces in the result, as without the list ([section 3](#3-faces)). So `faceAt`, sheets and the files with face colors stay the same, also in cuts.
+- Patterns of attached copies in the object's space, in the shader, in cut pieces and in bounced light.
+- `compareRenders`: if both pixels have the same path to a face, the copy's key isn't compared, neither for changed pixels nor for moved edges. A placement that two outputs show has no path, and counts as changed once when its kind
+  crosses 8. The guide says so.
+- The setting is switched on.
 - The places that say "all copies are wires": `tests/node/procedural.test.ts`, `docs/rendering/views.md`, `docs/rendering/surfaces.md`, `docs/renderer/copies.md`,
   `docs/scripting-geometry.md`. `instances` in `document.summary` counts bodies too. `wires` still counts only wires.
 - Tests: picture, areas and picks of a power line against an object for each body. The times of section 1 on both adapters.
