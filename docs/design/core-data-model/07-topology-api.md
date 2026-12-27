@@ -730,6 +730,19 @@ Plan 2026-11-24-connect-loops.md; DEC-021.
 - **Both are in `edit/editor_impl_connect.h`.** The cut itself is
   `split_core` (`edit/editor_impl_split.h`), shared with `split_face` and `imprint`.
 
+### 15.2 Splitting faces into triangles
+
+Plan [2026-12-27-bent-faces.md](../../plans/2026-12-27-bent-faces.md), stage 2. The command is `ubertopo.complex.triangulate`.
+
+- **`ops::triangulate(ed, faces, out)`** (`ops/triangulate.h`) cuts faces into triangles with `split_face` and `connect_loops`, all or nothing.
+  - **A flat face,** also one that is flat except for rounding, gets the constrained Delaunay triangulation of its corners with space stretched by 5 % along a fixed direction (`ops/diagonals.h`).
+    So parallel faces of the same shape get the same diagonals.
+  - **A bent face** is cut along the triangles of its T(f), so its shape stays.
+- **`ops::set_positions_split`** splits only the faces that a move would bend, and then moves the corners. `ubertopo.complex.setPositions` calls it when `split` is set.
+- **`Editor::surface_kept(faces)`** tells an `OnCommit` validation that cutting didn't move these faces' surface, so it needn't look for what they cross. It counts only if the transaction has done nothing
+  but cut faces. It must not be used for faces that are flat except for rounding, because their surface moves a little.
+- **`EditorOptions::flat_at_commit`** lets a piece of a face be out of flat until the commit, for an operator that goes on cutting until only triangles are left.
+
 ## 16. Curves and the geometry store (P4a)
 
 Plan 2026-11-18-p4a-curves.md; DEC-018.

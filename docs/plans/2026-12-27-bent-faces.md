@@ -1,6 +1,6 @@
 # Bending a mesh that already exists
 
-- **Status:** draft 3. The owner answered yes to all four questions on 2026-12-27. Stage 1 (the tolerance and the holes) is built, see [Outcome of stage 1](#outcome-of-stage-1). Stages 2 to 4 are not built. Drafts 1 and 2 were each tested by a fresh reader ([first test](2026-12-27-bent-faces/pressure-test.md),
+- **Status:** draft 3. The owner answered yes to all four questions on 2026-12-27. Stage 1 (the tolerance and the holes) is built, see [Outcome of stage 1](#outcome-of-stage-1), and so is stage 2 (splitting), see [its outcome](2026-12-27-bent-faces/outcome-stage-2.md). Stages 3 and 4 are not built. Drafts 1 and 2 were each tested by a fresh reader ([first test](2026-12-27-bent-faces/pressure-test.md),
   [second test](2026-12-27-bent-faces/pressure-test-2.md)), and this draft answers both. The upper limit of the tolerance and the command for bands are new in draft 3. Stage 1 checked the limit. Nobody has tried the command.
 - **Date:** 2026-12-27, written against `26fd24b`.
 - **Asked by:** the owner, through forgedcc. Agents should be able to bend, twist or smooth a mesh they have already made, and get the right shape.
@@ -177,7 +177,7 @@ A bent face is not a curved surface. UberTopo folds it into triangles and picks 
 
 ## Messages
 
-Stage 1 uses other advice until the command exists, see its outcome. Each keeps the words `NonPlanarFace at face <key>`, which forgedcc's tests look for. The advice is added by the command, and only where it helps.
+The texts as built are in the [outcome of stage 2](2026-12-27-bent-faces/outcome-stage-2.md#messages). Each keeps the words `NonPlanarFace at face <key>`, which forgedcc's tests look for. The advice is added by the command, and only where it helps.
 
 | Where | Added text |
 |---|---|
@@ -224,7 +224,7 @@ They keep working as today, except that holes in bent faces are refused. What th
    - Tests: the tables above; `float` and quantized meshes keep today's answers; the number of charts stays the same after a turn; points and wires on turned faces. `test_ops_extrude` and
      `test_edit_set_positions` expect refusals that go away, and `test_edit_random` has recorded hashes that change [test 2].
    - If question 2 is answered no, this stage has only the function, for choosing diagonals, and the refusal of holes in bent faces.
-2. **Splitting** (UberTopo): `ops/triangulate`, the command, the option `split` on `setPositions`, the faster check where it is safe, and the advice in the messages.
+2. **Splitting** (UberTopo, **built**, see [Outcome of stage 2](#outcome-of-stage-2)): `ops/triangulate`, the command, the option `split` on `setPositions`, the faster check where it is safe, and the advice in the messages.
    - Tests: the tables above, the same diagonals on both sides of plates, a tip of another solid closer than the tolerance, and time for 20,000 faces.
    - After this stage, meshes that have corners where they should bend can be bent.
 3. **Bands** (UberTopo). It gets a plan and a test of its own first, on the branch `mesh-bands`.
@@ -298,6 +298,17 @@ triangles, and the check for wires that pass through a face.
 - The advice in the messages is set with `EditSession::on_bend` and in `ops/hole.cc`.
 - `editor.h` was about to pass 40 KB, so its options and `intern_geom` moved to `editor_options.h` and `editor_intern.h`.
 
+## Outcome of stage 2
+
+Built on 2026-12-27. The numbers are in [outcome-stage-2.md](2026-12-27-bent-faces/outcome-stage-2.md).
+
+- **`ubertopo.complex.triangulate` and the option `split` of `setPositions` work** as planned, and the messages name them.
+- **Volumes are the plan's:** 0.994 with 4 bands and 1.000 with 16, for a box and for thin plates.
+- **20,400 faces** take 3.6 s to split if they are exactly flat (the aim was under 4 s) and 6.4 s if they are flat except for rounding. Splitting and moving in one call takes 10 s.
+- **Better diagonals for lopsided shapes are left out.** The best rule made T beams, stars and three-sided bars more exact, but it refused 35 of 400 thin-walled shapes that work without it, and it didn't help the
+  lopsided roof.
+- **Differences from the plan:** the faces are given as `keys` or `ids`, and the advice in two messages says more.
+
 ## Left out on purpose
 
 - Commands that bend, twist or smooth. Scripts move the corners.
@@ -339,5 +350,5 @@ triangles, and the check for wires that pass through a face.
 
 - Drags, pictures and saved files through coredcc and forgedcc. Both trials used the editor directly. Stage 1 has tests of the commands `setPositions` and `cutHole` and of `co`.
 - Older builds opening files that have such faces.
-- The command for bands, and how fast a split is with the check skipped only where that is safe.
+- The command for bands.
 - Faces nearly folded onto each other, holes right beside an edge, and curved edges.
