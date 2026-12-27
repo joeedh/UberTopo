@@ -374,3 +374,8 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
   - A face is flattened along the largest component of its normal. A face with a heightfield has to be flattened along z, since its surface is a height over x and y. Above 45° another axis is larger.
   - The surface between two samples can go beyond both of them. At samples near 8,192 m a point of the face then lies outside the range of coordinates.
 - **Fix / technique:** `Builder::prefer_axis(face, 2)` for faces with a heightfield, as `shape/body.cc` does. `terrain.body` refuses ground that leaves the range between samples. To find such faults, run the full check on ground with large random steps, not only on hills.
+
+## A check that asks `face_proj_axis` treats a flat face as a bent one
+- **Symptom:** after a box was turned by its corners, `unwrap` gave it 2 charts instead of 6. In the same way, points and wires on such a face were refused, and two faces in one plane could not be joined.
+- **Cause:** rounding leaves the corners of a turned face about 1e-16 off a plane, so in a `double` mesh the face carries the projection mark (DEC-031). The mark says only that the face is not exactly flat. The code read it as "this face is bent".
+- **Fix / technique:** ask `face_is_bent` (`topo/face_tess.h`). Use `face_proj_axis` only to find the axis along which the face is triangulated. To test new code for this, run it on a mesh that `tests/support/turned.h` has turned, and compare with the same mesh before the turn.

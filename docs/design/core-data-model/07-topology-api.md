@@ -156,7 +156,9 @@ design 01 §2, plus:
 - **`GlobalSchema`** (a group of size 1): `.g.allows_projectable` records the A1
   opt-in.
 - **Projected faces** carry `face_flags::ProjAxisMask` (`(axis + 1) << 4`). Use
-  `proj_axis(flags)` and `with_proj_axis`.
+  `proj_axis(flags)` and `with_proj_axis`. The mark means "not exactly flat", so in a `double` mesh a
+  flat face that rounding left a little off has it too (DEC-031). To ask whether a face is bent, call
+  `face_is_bent` ("Flat enough" in §8).
 
 **Flags.** Every link column is flagged **`Topo`**. Design 01's "D" marker means
 *recomputable*, not litestl's `Derived` flag: litestl excludes `Derived` columns from
@@ -239,7 +241,8 @@ allocated, freed or permuted together.
   - A planar face: p is exactly in its plane and not outside its loops. The plane is that of
     the stored vertices, or of the skeleton if those are degenerate (`face_plane_points`,
     the choice of `face_planar_rule`). It needs no T(f).
-  - A projected face: p is on T(f).
+  - A projected face: p is on T(f). If the face is flat enough, p may be off its plane by the
+    tolerance ("Flat enough" in §8).
   - In a planar face with curved edges, flattening points can be off the plane, and so can
     T(f). There a `Boundary` of `SideWinding`, which is about T(f), can differ.
 
@@ -331,6 +334,19 @@ back_hint, flags)`, `wire(id, a, b, ContainerHint)`, then
 **Errors and warnings.** The build is all-or-nothing on errors; the error codes are
 listed in `BuildCode`. `RadialTie` is the only warning.
 
+**Flat enough** (`topo/flat_enough.h`, DEC-031; only `double`):
+- **The rule.** A face is flat if all its corners, those of its holes included, are within a tolerance of
+  one plane. The tolerance is the larger of
+  - a millionth of the narrow side (area divided by length), at most 0.000025 units, and
+  - 16 rounding steps of the largest coordinate.
+- **Corners added on an edge** must not change the answer: neither the plane, nor the distance from it, nor the
+  narrow side may depend on how many corners an edge has.
+- **`float` and `Lattice`** have no tolerance: flat means exactly flat.
+- **What the builder does.** A face that is flat enough but not exactly flat is accepted without
+  `allow_projectable_faces`. It gets `ProjAxis` and is triangulated like a projected face.
+- **Asking.** `face_is_bent(k, f, sk)` is the one answer to "is this face bent?". `face_proj_axis` only
+  says how T(f) is made. `face_flatness` gives the plane, the tolerance and how far the face is off it.
+
 **Projectable faces** (amendment A1; `BuildPolicy::allow_projectable_faces`, off by
 default):
 - **Acceptance.** A non-planar face is accepted if `cdt_proj` succeeds. The dominant
@@ -357,7 +373,7 @@ if the previous ones are clean.
 | Level | Checks |
 |---|---|
 | `Combinatorial` | Dead references; edge endpoints; coedge links, chain and start vertex; loops; loopless faces; a face using an edge twice; radial and disk cycles; containers; duplicate IDs; **Euler–Poincaré per vertex** (`VertexLink`); when regions are current, invariant W, shell partition, shell/region consistency and the unbounded region |
-| `Embedding` | Exact planarity of unflagged faces; projected-face flag, axis, opt-in and projectability; hole winding; radial order re-derived from geometry; container geometry: in its region (`SideWinding` about the region's sides; a point on a face isn't inside) or on its face (`point_on_face`) |
+| `Embedding` | Exact planarity of unflagged faces; projected-face flag, axis, projectability, and the opt-in for faces that are not flat enough; hole winding; radial order re-derived from geometry; container geometry: in its region (`SideWinding` about the region's sides; a point on a face isn't inside) or on its face (`point_on_face`) |
 | `Global` | Loop simplicity and holes inside; exact face–face contact over grid-binned bounding-box pairs (contact allowed only at shared vertices and along shared edges); `build_regions()` on a copy matches the stored regions |
 
 **Vertex link (Euler–Poincaré).** At each vertex, the radial orders define a rotation
@@ -552,11 +568,11 @@ the only writer of a complex during editing.
 |---|---|
 | `make_vertex(p, id)` / `kill_vertex(v)` | Kill needs an isolated vertex |
 | `make_edge(a, b, id = edge_id)` / `kill_edge(e)` | A wire. Runs from the smaller vertex ID; kill needs a wire |
-| `set_position(v, p)` | Planar faces must stay planar. Projected faces that become planar drop their axis. Every edge of every face at `v` is re-sorted; regions go dirty |
+| `set_position(v, p)` | Flat faces must stay flat enough. Projected faces that become planar drop their axis. Every edge of every face at `v` is re-sorted; regions go dirty |
 | `embed_vertex` / `embed_edge(x, EmbedTarget)` | Face, region (writes the region's hint; needs current regions) or none |
 | `split_edge(e, p)` / `join_edge(v)` | `p` strictly inside `e`, exactly. Halves get `derive(OpDerived, e.id, "split_edge", r)`; the vertex gets `"split_edge.v"`. The join survivor is the smaller ID |
 | `make_face(loops, id, flags, hints)` / `kill_face(f)` | Over existing edges, with no embedded vertices or wires. Classified like the builder (`face_geom.h`). Coedges are inserted by re-sorting radial cycles; a tie fails. Kill refuses faces with inclusions or the last carrier of a used hint |
-| `split_face(f, a, b)` / `join_faces(e)` | A chord between non-adjacent vertices of the outer loop. The child holding the chord coedge `a → b` keeps `f`'s slot. Children get `derive(OpDerived, f.id, "split_face", 0 or 1)`. Holes and inclusions follow by exact point tests. A join needs two coplanar faces sharing only `e`, with consistent fronts and equal flags and hints |
+| `split_face(f, a, b)` / `join_faces(e)` | A chord between non-adjacent vertices of the outer loop. The child holding the chord coedge `a → b` keeps `f`'s slot. Children get `derive(OpDerived, f.id, "split_face", 0 or 1)`. Holes and inclusions follow by exact point tests. A join needs two faces in one plane (within the tolerance, in a `double` mesh) sharing only `e`, with consistent fronts and equal flags and hints |
 | `flip_face(f)` | Reverses loops, swaps side rows and hints, toggles `Reversed`; regions go dirty |
 | `set_side_hint(f, side, h)` | Regions go dirty; refuses removing the last carrier of a used hint |
 | `set_attr(group, row, column, bytes)` | Journaled write of a non-`Topo` column (not `pos`) |
@@ -764,7 +780,7 @@ All four are Topo.
   endpoint rule is checked by validation.
 - **`split_edge_at(e, t)`:**
   - the new vertex goes at round_C(c(t)), and the ranges split at t;
-  - incident planar faces must stay planar;
+  - incident flat faces must stay flat enough;
   - regions become dirty.
 
   `split_edge` refuses curved edges (`CurvedEdge`).
