@@ -9,12 +9,13 @@
  * - What the block shows is in memory only: a GeneratedOutput, which Generators (generators.h) makes and nobody changes
  *   after that. A new one replaces it, so a renderer that still reads the old mesh keeps it alive and whole.
  * - Its mesh is for renderers (RenderGeometry), and so are its wires, as copies of thin tubes (RenderInstances,
- *   generated_wires.h).
- * - Its bounds, its faces and its wires are for the scene (Spatial), which picks them (generated_picking.h).
+ *   generated_wires.h). Bodies that are repeated can be copies too, if the host asks Generators for that
+ *   (generated_copies.h).
+ * - Its bounds, its faces and its copies are for the scene (Spatial), which picks them (generated_picking.h).
  */
 
+#include "ubertopo/dcc/proc/generated_copies.h"
 #include "ubertopo/dcc/proc/generated_picking.h"
-#include "ubertopo/dcc/proc/generated_wires.h"
 #include "ubertopo/dcc/proc/height_block.h"
 #include "ubertopo/dcc/proc/translate.h"
 #include "ubertopo/shape/placed_mesh.h"
@@ -75,9 +76,12 @@ struct GeneratedOutput {
   std::shared_ptr<const shape::PlacedMesh> mesh;
   /** Finds the faces of `mesh`, which is a part of it. Null if that is. */
   std::shared_ptr<const GeneratedPicking> picking;
-  /** RenderInstances' version. Another number for each other list of wires, in the whole process. */
-  double wires_version = 1;
-  /** Null if there are none. If a run gives the same list again, the block keeps the one it has, and the version. */
+  /** RenderInstances' version. Another number for each other list of copies, in the whole process. */
+  double copies_version = 1;
+  /** Null if there are none. If a run gives the same list again, the block keeps the one it has, and the version. So
+   * the placement of a copy is found through `mesh`, and never kept with the list. */
+  std::shared_ptr<const GeneratedCopies> copies;
+  /** Those among the copies. Null if there are none. */
   std::shared_ptr<const GeneratedWires> wires;
   /** Names of the outputs of the graph that can be drawn, in their order. Also if `output` names none of them. */
   proc::Vector<proc::string> outputs;
@@ -91,6 +95,8 @@ struct GeneratedOutput {
    * a parameter in them points to. */
   coredcc::BlockId graph;
   proc::string output;
+  /** Generators::list_bodies() then. An update compares it. generated_state() can't, as it knows no Generators. */
+  bool list_bodies = false;
   proc::Vector<UsedGraph> used;
   proc::Vector<UsedHeights, 1> heights;
   /** Library::epoch() then. */
@@ -125,20 +131,21 @@ struct Generated {
   coredcc::BlockId graph() const;
 
   /* coredcc's capabilities (Spatial, Invalidation, RenderGeometry, RenderInstances) */
-  /** Around the mesh and the wires. */
+  /** Around the mesh and the copies. */
   coredcc::Box3d localBounds() const;
-  /** Faces, and wires as instances. */
+  /** Faces, and copies as instances. */
   uint32_t domains() const
   {
     return coredcc::domainBit(coredcc::ElementDomain::Face) | coredcc::domainBit(coredcc::ElementDomain::Instance);
   }
   /** Gives nothing. */
   void closestElements(const coredcc::NearQuery &, coredcc::NearSink &) const {}
-  /** A face of the mesh has no instance, and its number in the picture as its element. A wire has its place in the list
-   * as its instance, and the element 0. The domain is Face for both. */
+  /** A face of the mesh has no instance, and its number in the picture as its element. A copy has its place in the list
+   * as its instance. The element is 0 for a wire, and the face's row in its body for a body. The domain is always Face.
+   * generated_hit_ref() (generated_faces.h) reads all of them. */
   void pick(const coredcc::PickQuery &query, coredcc::PickSink &sink) const;
-  /** Face: the numbers in the picture of the mesh's faces, and no wires. Instance: the places of the wires. Empty for
-   * every other domain. */
+  /** Face: the numbers in the picture of the mesh's faces, and nothing of copies. Instance: the places of the copies.
+   * Empty for every other domain. */
   proc::Vector<int32_t> elementsInRegion(const coredcc::RegionQuery &query, coredcc::ElementDomain domain) const;
   void invalidate(uint32_t) {}
   double version() const
@@ -149,7 +156,7 @@ struct Generated {
   void materialNames(coredcc::MaterialNames &out) const;
   double instancesVersion() const
   {
-    return shown ? shown->wires_version : 1;
+    return shown ? shown->copies_version : 1;
   }
   coredcc::Status readInstances(coredcc::InstanceList &out) const;
   coredcc::Status fillPrototype(int32_t prototype, coredcc::GeometrySink &sink) const;

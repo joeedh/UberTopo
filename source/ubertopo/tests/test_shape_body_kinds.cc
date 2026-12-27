@@ -217,7 +217,8 @@ void test_random()
       const double x = 200 * random.unit() - 100, y = 200 * random.unit() - 100, z = 20 * random.unit();
       const Frame f = turned_at(x, y, z, 360 * random.unit());
       const bool flip = random.below(4) == 0;
-      all.append(stands(designs[size_t(d)].body[random.below(3)], int(random.below(1000)) * 100 + i, f, flip, material));
+      const auto &body = designs[size_t(d)].body[random.below(3)];
+      all.append(stands(body, int(random.below(1000)) * 100 + i, f, flip, material));
       which.push_back({d, material});
       times[which.back()]++;
       mirrored += flip;

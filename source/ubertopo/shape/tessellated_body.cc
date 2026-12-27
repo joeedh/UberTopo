@@ -52,8 +52,8 @@ void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, fl
   }
 }
 
-void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceMeshPart &p, const DrawnFaces::Part &part,
-                Vector<litestl::math::double3> &bent, DrawnFaces &out, PartBox &box)
+void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceMeshPart &p,
+                const DrawnFaces::Part &part, Vector<litestl::math::double3> &bent, DrawnFaces &out, PartBox &box)
 {
   const topo::TessFace<geom::Lattice> face = t.triangles.face(p.face);
   const bool curved = face.status == topo::TessFaceStatus::Surfaced;

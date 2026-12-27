@@ -24,6 +24,63 @@ static bool parse_key(std::string_view s, PersistentId &placement, PersistentId 
          parse_id_key(s.substr(33), &face);
 }
 
+/* ---- Copies ---- */
+
+/* The body that is the copy at @p place. Null for a wire, and if there is none. */
+static const shape::BodyCopy *body_copy(const Generated &block, int64_t place)
+{
+  const GeneratedCopies *copies = block.shown ? block.shown->copies.get() : nullptr;
+  if (!copies || place < int64_t(copies->wire_count()) || place >= int64_t(copies->count())) {
+    return nullptr;
+  }
+  /* The list can be older than the mesh, but it has the same copies in the same order (BodyCopyList::content). */
+  return &block.shown->mesh->copies[size_t(place) - copies->wire_count()];
+}
+
+GeneratedCopy generated_copy(const Generated &block, int32_t place)
+{
+  GeneratedCopy out;
+  if (const shape::BodyCopy *copy = body_copy(block, place)) {
+    out.kind = GeneratedCopy::Kind::Body;
+    out.placement = int32_t(copy->placement);
+  }
+  else if (place >= 0 && block.shown && block.shown->copies && size_t(place) < block.shown->copies->wire_count()) {
+    out.kind = GeneratedCopy::Kind::Wire;
+  }
+  return out;
+}
+
+uint32_t generated_copy_face(const Generated &block, double version, int32_t place, int32_t element)
+{
+  const shape::BodyCopy *copy = block.version() == version ? body_copy(block, place) : nullptr;
+  return copy && element >= 0 ? block.shown->mesh->number(int(copy->placement), uint32_t(element)) :
+                                PlacedMesh::kNoFace;
+}
+
+uint32_t generated_hit_face(const Generated &block, const cd::PickHit &hit)
+{
+  if (!block.shown || !block.shown->mesh || hit.domain != cd::ElementDomain::Face) {
+    return PlacedMesh::kNoFace;
+  }
+  return hit.instance >= 0 ? generated_copy_face(block, block.version(), hit.instance, hit.element) :
+                             picture_face(*block.shown->mesh, hit);
+}
+
+PickedFace generated_picked_face(const Generated &block, uint32_t number)
+{
+  if (!block.shown || !block.shown->mesh || number >= block.shown->mesh->faces) {
+    return PickedFace();
+  }
+  const PlacedMesh &mesh = *block.shown->mesh;
+  const PlacedMesh::Face face = mesh.face(number);
+  const shape::BodyCopy *copy = mesh.copy_at(uint32_t(face.placement));
+  if (!copy) {
+    return picked_face(mesh, number);
+  }
+  const size_t place = block.shown->copies->wire_count() + size_t(copy - mesh.copies.data());
+  return PickedFace{int32_t(place), int32_t(face.row)};
+}
+
 /* ---- The collection ---- */
 
 /* Null if the block shows nothing. */
@@ -183,7 +240,7 @@ cd::StableRef generated_face_ref(const cd::Library &lib, cd::BlockHandle h, doub
 cd::StableRef generated_hit_ref(const cd::Library &lib, cd::BlockHandle h, double version, const cd::PickHit &hit)
 {
   const GeneratedPicking *shown = shown_then(lib, h, version);
-  return shown ? ref_of(lib, h, *shown, picture_face(shown->mesh(), hit)) : cd::StableRef();
+  return shown ? ref_of(lib, h, *shown, generated_hit_face(*generated_of(lib, h), hit)) : cd::StableRef();
 }
 
 /* ---- The spaces for a cut ---- */

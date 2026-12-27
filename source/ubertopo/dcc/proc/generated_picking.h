@@ -6,7 +6,7 @@
  *
  * - A face has one number everywhere: in the picture (coredcc's vertex attribute Face, PlacedMesh::Part::face), in a
  *   hit (PickHit::element, with the instance -1), and in what a region gives.
- * - A hit with an instance is a wire (generated_wires.h).
+ * - A hit with an instance is a copy: a wire, or a body that the host asked to have as copies (generated_copies.h).
  * - A number is only right for the mesh that it came from. After another run it can be another face.
  */
 
@@ -32,7 +32,7 @@ namespace ubertopo::dcc {
  */
 class GeneratedPicking {
 public:
-  /** @p mesh isn't null. */
+  /** @p mesh isn't null. Bodies that it lists as copies aren't found here, but by GeneratedCopies. */
   explicit GeneratedPicking(std::unique_ptr<const shape::PlacedMesh> mesh) : mesh_(std::move(mesh)) {}
   GeneratedPicking(const GeneratedPicking &) = delete;
   GeneratedPicking &operator=(const GeneratedPicking &) = delete;
@@ -64,10 +64,12 @@ private:
 
   std::unique_ptr<const shape::PlacedMesh> mesh_;
   mutable bool built_ = false;
-  /** The places are those in PlacedMesh::placements. Each has a prototype of its own with the same number, because
-   * InstanceIndex::pick tells only the prototype. */
+  /** Its places are the bodies that are in the mesh's arrays. Each has a prototype of its own with the same number,
+   * because InstanceIndex::pick tells only the prototype. */
   mutable coredcc::InstanceIndex index_;
-  /** By different body, and by placement: which of them. */
+  /** By place: which of PlacedMesh::placements. */
+  mutable proc::Vector<uint32_t> placement_;
+  /** By different body, and by place: which of them. */
   mutable proc::Vector<shape::BodySearch, 1> searches_;
   mutable proc::Vector<uint32_t> search_of_;
   mutable std::unique_ptr<const shape::PlacedFaces> faces_;
@@ -75,16 +77,18 @@ private:
 
 /** How a hit names a face. */
 struct PickedFace {
-  /** PickHit::instance, which is always -1, and PickHit::element, which is -1 if there is no such face. */
+  /** PickHit::instance, which is -1 for a face of the mesh, and PickHit::element, which is -1 if there is no such
+   * face. */
   int32_t instance = -1, element = -1;
 
   bool operator==(const PickedFace &) const = default;
 };
 
 /** The number in the picture of the face that @p hit names. PlacedMesh::kNoFace if it isn't a hit on a face of
- * @p mesh, such as one on a wire, or on the bounds of an object. */
+ * @p mesh, such as one on a copy, or on the bounds of an object. generated_hit_face() (generated_faces.h) knows copies
+ * too. */
 uint32_t picture_face(const shape::PlacedMesh &mesh, const coredcc::PickHit &hit);
-/** The way back. PlacedMesh::face() gives the ids too. */
+/** The way back, also only for a face that is in the arrays of @p mesh. PlacedMesh::face() gives the ids too. */
 PickedFace picked_face(const shape::PlacedMesh &mesh, uint32_t number);
 
 } // namespace ubertopo::dcc

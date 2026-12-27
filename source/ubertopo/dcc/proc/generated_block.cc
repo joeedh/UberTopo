@@ -92,10 +92,10 @@ cd::Box3d Generated::localBounds() const
     box.include(m.lo[0], m.lo[1], m.lo[2]);
     box.include(m.hi[0], m.hi[1], m.hi[2]);
   }
-  if (shown && shown->wires) {
-    const cd::Box3d &w = shown->wires->bounds();
-    box.include(w.min[0], w.min[1], w.min[2]);
-    box.include(w.max[0], w.max[1], w.max[2]);
+  if (shown && shown->copies) {
+    const cd::Box3d &c = shown->copies->bounds();
+    box.include(c.min[0], c.min[1], c.min[2]);
+    box.include(c.max[0], c.max[1], c.max[2]);
   }
   return box;
 }
@@ -105,9 +105,9 @@ void Generated::pick(const cd::PickQuery &query, cd::PickSink &sink) const
   if (shown && shown->picking) {
     shown->picking->pick(query, sink);
   }
-  /* after the faces, so that nothing is spent on the wires behind them */
-  if (shown && shown->wires) {
-    shown->wires->pick(query, sink);
+  /* after the faces, so that nothing is spent on the copies behind them */
+  if (shown && shown->copies) {
+    shown->copies->pick(query, sink);
   }
 }
 
@@ -116,8 +116,8 @@ Vector<int32_t> Generated::elementsInRegion(const cd::RegionQuery &query, cd::El
   if (domain == cd::ElementDomain::Face && shown && shown->picking) {
     return shown->picking->faces_in(query);
   }
-  if (domain == cd::ElementDomain::Instance && shown && shown->wires) {
-    return shown->wires->in_region(query);
+  if (domain == cd::ElementDomain::Instance && shown && shown->copies) {
+    return shown->copies->in_region(query);
   }
   return {};
 }
@@ -128,43 +128,9 @@ cd::Status Generated::fill(cd::GeometrySink &sink) const
     return sink.begin(0, 0);
   }
   const shape::PlacedMesh &m = *shown->mesh;
-  const uint32_t vertices = m.vertex_count(), indices = uint32_t(m.indices.size());
-  CDCC_TRY(sink.begin(vertices, indices));
+  CDCC_TRY(sink.begin(m.vertex_count(), uint32_t(m.indices.size())));
   sink.setSkipped(m.skipped);
-  if (vertices == 0) {
-    return cd::Status();
-  }
-  CDCC_TRY(sink.writePositions(0, std::span<const float>(m.positions.data(), m.positions.size())));
-  CDCC_TRY(sink.writeIndices(0, std::span<const uint32_t>(m.indices.data(), m.indices.size())));
-  /* an empty span is a run that the sink refused; it remembers why */
-  const auto refused = [] { return cd::Status::error(cd::StatusCode::Internal, "ubertopo.Generated: a refused run"); };
-  const std::span<uint32_t> materials = sink.materialsOut(0, indices / 3);
-  if (materials.empty()) {
-    return refused();
-  }
-  for (size_t p = 0; p < m.parts.size(); p++) {
-    std::fill(materials.begin() + m.parts[p].first_index / 3, materials.begin() + m.index_end(p) / 3,
-              m.parts[p].material);
-  }
-  for (int a = 0; a < sink.attributeCount(); a++) {
-    const cd::GeometryName name = cd::parseGeometryName(sink.attributeName(a));
-    const bool normal = name.role == cd::GeometryRole::Normal && name.set.empty();
-    if (!normal && name.role != cd::GeometryRole::Face) {
-      continue; /* coredcc fills it */
-    }
-    const std::span<float> out = sink.attributeOut(a, 0, vertices);
-    if (out.empty()) {
-      return refused();
-    }
-    if (normal) {
-      std::copy(m.normals.begin(), m.normals.end(), out.begin());
-      continue;
-    }
-    for (size_t p = 0; p < m.parts.size(); p++) {
-      std::fill(out.begin() + m.parts[p].first_vertex, out.begin() + m.vertex_end(p), float(m.parts[p].face));
-    }
-  }
-  return cd::Status();
+  return write_faces(m, sink);
 }
 
 void Generated::materialNames(cd::MaterialNames &out) const
@@ -178,23 +144,23 @@ void Generated::materialNames(cd::MaterialNames &out) const
 
 cd::Status Generated::readInstances(cd::InstanceList &out) const
 {
-  if (shown && shown->wires) {
-    shown->wires->read(out);
+  if (shown && shown->copies) {
+    shown->copies->read(out);
   }
   return cd::Status();
 }
 
 cd::Status Generated::fillPrototype(int32_t prototype, cd::GeometrySink &sink) const
 {
-  if (!shown || !shown->wires) {
-    return cd::Status::error(cd::StatusCode::OutOfRange, "ubertopo.Generated: the block shows no wires");
+  if (!shown || !shown->copies) {
+    return cd::Status::error(cd::StatusCode::OutOfRange, "ubertopo.Generated: the block shows no copies");
   }
-  return shown->wires->fill(prototype, sink);
+  return shown->copies->fill(prototype, sink);
 }
 
 cd::Hash128 Generated::instanceKey(int32_t place) const
 {
-  return shown && shown->wires ? shown->wires->key(place) : cd::Hash128();
+  return shown && shown->copies ? shown->copies->key(place) : cd::Hash128();
 }
 
 cd::lbt::Struct<Generated> *Generated::defineBindings()
@@ -336,7 +302,7 @@ struct GeneratedProvider {
                g->shown->heights.size() * sizeof(UsedHeights);
       bytes += g->shown->mesh ? uint64_t(g->shown->mesh->bytes()) : 0;
       bytes += g->shown->picking ? uint64_t(g->shown->picking->bytes()) : 0;
-      bytes += g->shown->wires ? uint64_t(g->shown->wires->bytes()) : 0;
+      bytes += g->shown->copies ? uint64_t(g->shown->copies->bytes(*g->shown->mesh)) : 0;
     }
     return bytes;
   }
@@ -372,7 +338,7 @@ cd::PropValue names_value(const Vector<string> &names)
   return cd::PropValue::ofList(std::move(out));
 }
 
-/* The names that faces and wires have, sorted, each once. The empty name stands for those without one. */
+/* The names that faces, wires and other copies have, sorted, each once. The empty name stands for those without one. */
 Vector<string> shown_materials(const GeneratedOutput &s)
 {
   Vector<string> names;
@@ -388,6 +354,13 @@ Vector<string> shown_materials(const GeneratedOutput &s)
     }
     if (std::find(wires.material.begin(), wires.material.end(), -1) != wires.material.end()) {
       names.append(string());
+    }
+  }
+  if (s.copies) {
+    for (const shape::BodyKind &kind : s.copies->bodies().kinds) {
+      for (uint32_t m = 0; m < uint32_t(kind.mesh->materials.size()); m++) {
+        names.append(kind.material_name(m));
+      }
     }
     std::sort(names.begin(), names.end(),
               [](const string &a, const string &b) { return std::strcmp(a.c_str(), b.c_str()) < 0; });
@@ -448,7 +421,7 @@ cd::ApiStruct generated_struct()
                return names_value(g.shown ? g.shown->outputs : Vector<string>());
              });
   add_reader(s, cd::PropertyDef::listProp("materials", cd::PropertyDef::stringProp("name")),
-             "The names of the materials that are shown. An empty name stands for faces and wires without one.",
+             "The names of the materials that are shown. An empty name stands for faces, wires and copies without one.",
              [](const cd::Library &, const Generated &g) {
                return names_value(g.shown ? shown_materials(*g.shown) : Vector<string>());
              });

@@ -232,7 +232,8 @@ void find_kinds(std::span<const PlacedBody *const> drawn, std::span<const int> w
     else {
       before.add(both, 0);
     }
-    out.copies.append(BodyCopy{uint32_t(i), uint32_t(listed), ident::derive(ident::tag::ProcValue, "body copy", both, nth)});
+    const PersistentId key = ident::derive(ident::tag::ProcValue, "body copy", both, nth);
+    out.copies.append(BodyCopy{uint32_t(i), uint32_t(listed), key});
   }
 }
 
