@@ -193,6 +193,7 @@ ut_test(test_edit_connect_geom.cc ubertopo_topo)
 ut_test(test_edit_connect_loops.cc ubertopo_topo)
 ut_test(test_edit_connect_random.cc ubertopo_topo)
 ut_test(test_face_grid.cc ubertopo_topo)
+ut_test(test_edit_grid.cc ubertopo_topo)
 ut_test(test_validate_local.cc ubertopo_topo)
 ut_test(test_curves_poly.cc ubertopo_curves)
 ut_test(test_curves_cesaro.cc ubertopo_curves)
@@ -395,7 +396,9 @@ set(ut_san_slow
   # 4.7 s and 6.5 s in RelWithDebInfo
   test_proc_barriers_proof test_skeleton_warm
   # 2.2 s in RelWithDebInfo
-  test_curves_deviation)
+  test_curves_deviation
+  # about 4 s in Release
+  test_edit_grid)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.
@@ -525,6 +528,9 @@ target_include_directories(bench_bvh PRIVATE ${PROJECT_SOURCE_DIR}/source)
 add_executable(bench_face_grid bench_face_grid.cc)
 target_link_libraries(bench_face_grid PRIVATE ubertopo_topo platform)
 target_include_directories(bench_face_grid PRIVATE ${PROJECT_SOURCE_DIR}/source)
+add_executable(bench_crossing_check bench_crossing_check.cc)
+target_link_libraries(bench_crossing_check PRIVATE ubertopo_topo platform)
+target_include_directories(bench_crossing_check PRIVATE ${PROJECT_SOURCE_DIR}/source)
 add_executable(bench_bvh_mem bench_bvh_mem.cc)
 target_link_libraries(bench_bvh_mem PRIVATE ubertopo_topo platform)
 target_include_directories(bench_bvh_mem PRIVATE ${PROJECT_SOURCE_DIR}/source)

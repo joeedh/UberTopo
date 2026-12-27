@@ -484,6 +484,12 @@ public:
     grid_.flush(k_, tess_);
     return grid_.same_as_fresh(k_);
   }
+  /** Test hook: the side of the grid's level 0 cells, after a flush. */
+  double grid_cell() const
+  {
+    grid_.flush(k_, tess_);
+    return grid_.grid().cell();
+  }
   /** Test hook: the cached winning hints of regions, if current, equal fresh
    * ones. Leaves the cache current. */
   bool region_hints_consistent() const
