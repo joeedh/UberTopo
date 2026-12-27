@@ -298,6 +298,7 @@ void test_random_edits()
 {
   auto w = std::make_unique<World>(line_with_bump());
   const World::Shown s = w->show("Line", w->root);
+  w->history.clear(); /* so that no undo takes the graph away */
   dcc::Generators gens(w->lib);
   Random rng(5);
   std::map<double, Key> versions;
