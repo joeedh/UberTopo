@@ -1,8 +1,8 @@
 # Repeated bodies of generated objects, drawn as copies
 
-Status: **draft 3** (2026-12-27). Draft 2 came after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. Draft 3 changes stages 3 and 4 after [a test of their own](2026-12-26-bodies-as-copies/list-test.md). **Approved** on 2026-12-26 with all three recommendations
+Status: **draft 4** (2026-12-27). Draft 2 came after a [pressure test](2026-12-26-bodies-as-copies/pressure-test.md) of draft 1. Draft 3 changes stages 3 and 4 after [a test of their own](2026-12-26-bodies-as-copies/list-test.md), and draft 4 changes stage 4 after [a test with a prototype](2026-12-26-bodies-as-copies/forgedcc-test.md). **Approved** on 2026-12-26 with all three recommendations
 ([PD-040](../procedural-decisions.md#pd-040-repeated-bodies-as-copies-2026-12-26)). Stage 2 is merged, UberTopo#31 ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). Stage 1 has a plan of its own in forgedcc,
-`docs/plans/2026-12-26-faster-cut.md`: its part A is merged (forgedcc#137), part B is being built. Stage 3 is built, off by default ([outcome](2026-12-26-bodies-as-copies/list-outcome.md)).
+`docs/plans/2026-12-26-faster-cut.md`: it is merged (forgedcc#137 and #138). Stage 3 is merged, off by default (UberTopo#33, [outcome](2026-12-26-bodies-as-copies/list-outcome.md)).
 
 This is the second half of stage 5 of [the plan for generated output](2026-12-24-generated-output.md). The first half was
 [wires as copies](2026-12-26-wires-as-copies.md).
@@ -45,7 +45,7 @@ Draft 1 also asked about overlaps inside one object and about buildings with roo
 | 3. Many small bodies are slower to draw | They stay in the mesh. The limit of 1,000 triangles saved is gone |
 | 4. Above the limit, everything in the plane disappears | A higher limit. Above it, as many copies are cut as fit, and only the rest is left out (stage 1) |
 | 5. Moving the pin already changes hosts | The host has to ask for bodies in the list (stage 3) |
-| 6. `compareRenders` sees a change at 8 | Pixels with the same reference to a face count as the same copy (stage 4) |
+| 6. `compareRenders` sees a change at 8 | The keys of bodies aren't compared (stage 4, changed in draft 4) |
 | 7. An overlap with another object counts twice | Each cell counts once for an object, and once for a pair of objects (stage 1) |
 | 8. Keys depend on the order of outputs | The key is made from the placement's id and the output's id |
 | 9. "Equal content" isn't defined | Equal means equal as drawn. The hash is also the mesh's key |
@@ -223,7 +223,7 @@ What a pick gives, following coredcc's rule for copies (its `docs/render-instanc
   - The cache's limit in bytes and its rule "longest unused goes first" decide what is forgotten. Forgetting what the last run didn't use would have lost the gain after an undo, a drag back or an
     edit elsewhere.
 - **The gain:** in the prototype the graph took 161 ms instead of 505, and a whole edit 501 ms instead of 845 [run]. The prototype kept everything in a static map.
-  - **Built** ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)): the graph alone takes 164 ms instead of 462 [run]. The whole edit is still to be measured again.
+  - **Built** ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)): the graph alone takes 164 ms instead of 462 [run]. The whole edit takes 500 ms in forgedcc instead of 863.
 - **It doesn't help** when the sag or the radius changes, since all wires are new then, and it helps little above about 15,000 different wires, where the cache is full: with 20,000 the graph takes 3.8 s instead of 5.5 [run].
 - **Tests:** results are the same with an empty cache after random edits of poles, sag, radius and material, and the number of wires that were found again is counted.
 - **After that,** the bookkeeping is the largest part. It would need another plan, since it is in every operation.
@@ -266,7 +266,7 @@ Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. S
 
 **Stage 2, UberTopo: wires are kept between runs** ([section 7](#7-the-graphs-time-for-wires-a-change-of-its-own)). It doesn't depend on the other stages. The
 [pressure test](2026-12-26-bodies-as-copies/wires-kept-test.md) has the design, the wrong builds that a test has to catch, and the measurements to make.
-**Built** on 2026-12-26 ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). What is left is the time of a whole edit in forgedcc.
+**Built** on 2026-12-26 ([outcome](2026-12-26-bodies-as-copies/wires-kept-outcome.md)). Merged, and forgedcc uses it (forgedcc#139).
 
 **Stage 3, UberTopo: the list, off unless the host asks.** **Built** on 2026-12-27 ([outcome](2026-12-26-bodies-as-copies/list-outcome.md)). In this order:
 1. `shape/`: the kinds and the rule, without coredcc, and a mesh that knows which placements are listed.
@@ -287,16 +287,32 @@ Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. S
   - Off: every kept text and document is unchanged.
 - Permanent tests: under 1 minute in total [inferred].
 
-**Stage 4, forgedcc: the pin, then asking for copies.** Needs stages 1 and 3. In this order:
-- The numbers of listed faces in the result, as without the list ([section 3](#3-faces)). So `faceAt`, sheets and the files with face colors stay the same, also in cuts.
-- Patterns of attached copies in the object's space, in the shader, in cut pieces and in bounced light.
-- `compareRenders`: if both pixels have the same path to a face, the copy's key isn't compared, neither for changed pixels nor for moved edges. A placement that two outputs show has no path, and counts as changed once when its kind
-  crosses 8. The guide says so.
-- The setting is switched on.
-- The places that say "all copies are wires": `tests/node/procedural.test.ts`, `docs/rendering/views.md`, `docs/rendering/surfaces.md`, `docs/renderer/copies.md`,
-  `docs/scripting-geometry.md`. `instances` in `document.summary` counts bodies too. `wires` still counts only wires.
-- Tests: picture, areas and picks of a power line against an object for each body. The times of section 1 on both adapters.
-- **When to stop:** if an ordinary picture of the line is more than 25% slower on WARP than with bodies in the mesh, the setting stays off and we look again.
+**Stage 4, forgedcc: the pin, then asking for copies.** Stages 1 and 3 are merged. Changed after [a test with a prototype](2026-12-26-bodies-as-copies/forgedcc-test.md). Commits in this order:
+1. **The pin,** with the setting off. Nothing changes.
+2. **`updateGenerated` and `document.summary` tell bodies from wires,** with `bodyCopies` and `kindsWithRooms`. `wires` still counts only wires.
+3. **Face numbers of listed bodies in the result,** as without the list ([section 3](#3-faces)), so that `faceAt`, sheets and the files with face colors stay the same, also in cuts.
+   One call of `generated_copy_face` for each place, plus an addition for each pixel. The result also says which keys belong to bodies.
+4. **`compareRenders` never compares the keys of bodies.** A body then counts as it does in the mesh, by its object and face.
+   - Draft 3 compared the paths of faces instead. That fails in cuts, since a filled cut face has no path: 9,942 pixels counted as changed where 0 is right [run].
+5. **Patterns of bodies in the object's space,** in the shader and in cut pieces. Bounced light needs nothing, as it uses average colors [read].
+   - **Only for bodies.** For wires it would change today's pictures, by 1,551 to 4,291 pixels in one view [run].
+   - The shader only knows a point relative to the center of its clump. The center goes into the unused fourth column of `normalMatrix`, with a flag. The lists that a cut makes need the flag too.
+6. **The limit for cut copies.** A cut through more than 16,384 listed bodies leaves some out and gives no area, while the same bodies in the mesh are cut right [run].
+   - Raise the number to 65,536, if a first cut through that many bodies of about 100 triangles takes at most 10 s and 5 GB on both adapters. Otherwise use the highest number that does.
+   - The limit of 8 million triangles stays. Above either limit the warning says what is missing, as it does now.
+7. **The setting on,** together with the tests and helpers that take every copy for a wire. The test's report lists them.
+8. **Guides and times,** on both adapters.
+
+**When to stop:** if an ordinary picture of the line is more than 25% slower on WARP than with bodies in the mesh, the setting stays off and we look again. The prototype was 9% slower, and 15% in the worst of 12 views and sizes.
+
+**What the guides have to say:**
+- When a kind of turned bodies crosses 8, its boxes get larger. An automatically framed camera and the sun's shadows then move slightly. To compare such pictures, use `useCameraOf`.
+- Cavity lines no longer run across the gap between two listed bodies.
+- Far from the origin, patterns on listed bodies differ a little: at 40 km in about 15% of their pixels.
+
+**Known and left for later:** on WARP, 2,000 posts take 27% longer with 16 samples, and a later cut 67% longer (208 → 347 ms). The cause isn't known.
+
+**Tests:** picture, areas and picks of a power line against the same document with the setting off. A kind that crosses 8, uncut and cut, and a real change that must be seen. Wires look as before. A scene with ordinary instances looks as before.
 
 **Not planned:** rooms in copies, faraway copies with fewer triangles, faster bookkeeping of ids, and another tolerance for large meshes.
 
