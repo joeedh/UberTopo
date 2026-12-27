@@ -141,6 +141,20 @@ enum class OpKind : uint8_t {
   /* Editor::set_positions (forgedcc's script geometry plan §3.5): u: the
    * vertices; pts: their positions */
   SetPositions,
+  /* Editor::split_edges (plan 2026-12-27-mesh-bands): u: six words a cut,
+   * edge, axis + 1, t lo, t hi, at lo, at hi; ids: the keys given */
+  SplitEdges,
+};
+
+/** One cut of Editor::split_edges: @p edge at the fraction @p t of the way from
+ * its first vertex (edge_verts) to its second. With an @p axis (0, 1 or 2) the
+ * new vertex gets exactly the coordinate @p at there, so that cuts of many
+ * edges by one plane square to an axis are exactly in the plane. */
+struct EdgeCut {
+  EdgeRef edge;
+  double t = 0;
+  int axis = -1;
+  double at = 0;
 };
 
 /** Arguments of one operation: indices, IDs, points and raw bytes. The

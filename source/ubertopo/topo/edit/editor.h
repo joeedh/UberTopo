@@ -209,6 +209,13 @@ public:
   EditCode embed_vertex(VertRef v, EmbedTarget t);
   EditCode embed_edge(EdgeRef e, EmbedTarget t);
   EditCode split_edge(EdgeRef e, const Point &p, VertRef *v_out = nullptr, EdgeRef *e_out = nullptr);
+  /** Splits edges at fractions of their length, many cuts as one primitive (editor_impl_fractions.h). The cuts of one
+   * edge are next to each other, with rising fractions. Points and values come from the edge's two ends, whatever the
+   * number of cuts, and the faces are settled once, after the last cut. The keys come from the edge's key and the
+   * fraction; one that is taken gets a number added. @p made: the new vertices, in the order of the cuts. @p keys: for
+   * redo, the keys that the first run gave. */
+  EditCode split_edges(std::span<const EdgeCut> cuts, litestl::util::Vector<VertRef> *made = nullptr,
+                       std::span<const ident::PersistentId> keys = {});
   EditCode join_edge(VertRef v, EdgeRef *survivor = nullptr);
   /** A face over existing edges: @p verts holds the loops back to back. */
   EditCode make_face(std::span<const VertRef> verts,
@@ -583,6 +590,9 @@ private:
   /** split_edge's body after its checks: @p frac is the propagation
    * fraction from vs[0]; @p t non-null for a curved split at *t. */
   EditCode split_impl(Prim &pr, EdgeRef e, const Point &p, double frac, const double *tc, VertRef *v_out, EdgeRef *e_out);
+  /** split_edges' work on one edge; its checks are done and its faces are settled later. */
+  EditCode split_edge_run(std::span<const EdgeCut> cuts, const Point *pts, std::span<const ident::PersistentId> keys,
+                          litestl::util::Vector<ident::PersistentId, 4> &given, litestl::util::Vector<VertRef> *made);
   EditCode validate_now(const litestl::util::Vector<uint32_t> *touched);
   /* the faces the edits of plan P4b §5.2 refuse (SurfacedFace) */
   bool surfaced(FaceRef f) const
