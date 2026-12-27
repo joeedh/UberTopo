@@ -29,6 +29,9 @@ ut_test(dcc/test_dcc_proc_generated_documents.cc ubertopo_dcc_proc ubertopo_shap
 ut_test(dcc/test_dcc_proc_generated_picking.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_wires.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_copies.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_generated_copy_picks.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+add_test(NAME test_dcc_proc_generated_copy_picks_long COMMAND test_dcc_proc_generated_copy_picks --long)
+set_property(TEST test_dcc_proc_generated_copy_picks_long APPEND PROPERTY LABELS long)
 ut_test(dcc/test_dcc_proc_generated_faces.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_spaces.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_kept.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
@@ -50,7 +53,7 @@ foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators tes
              test_dcc_proc_facade test_dcc_proc_placement test_dcc_proc_building test_dcc_proc_barriers
              test_dcc_proc_kit test_dcc_proc_generated test_dcc_proc_generated_documents
              test_dcc_proc_generated_picking test_dcc_proc_generated_wires test_dcc_proc_generated_faces
-             test_dcc_proc_generated_copies
+             test_dcc_proc_generated_copies test_dcc_proc_generated_copy_picks
              test_dcc_proc_generated_spaces test_dcc_proc_generated_kept
              test_dcc_proc_generated_random test_dcc_proc_heights test_dcc_proc_lines
              test_dcc_proc_roads)
