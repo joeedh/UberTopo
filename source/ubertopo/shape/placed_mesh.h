@@ -124,7 +124,8 @@ struct PlacedMesh : DrawnFaces {
   /** The way back: the number of the face in row @p row of the body that stands at @p placement. kNoFace if there is
    * no such row or placement. A face that isn't drawn has a number too. */
   uint32_t number(int placement, uint32_t row) const;
-  /** What lo and hi would be if no body were a copy, exactly. O(vertices of the copies). */
+  /** What lo and hi would be if no body were a copy, to the last bit. It looks at the
+   * vertices of the copies that reach the farthest. */
   void whole_box(double lo_out[3], double hi_out[3]) const;
   /** An estimate of the memory it keeps, its bodies and its kinds included. */
   int64_t bytes() const;
