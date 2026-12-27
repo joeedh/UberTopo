@@ -15,6 +15,7 @@
 
 #include "ubertopo/topo/edit/editor.h"
 #include "ubertopo/topo/face_geom.h"
+#include "ubertopo/topo/face_tess.h"
 #include "ubertopo/topo/radial.h"
 
 namespace ubertopo::topo {
@@ -243,21 +244,118 @@ template <geom::CoordType C> EditCode Editor<C>::resort_face_edges(FaceRef f, bo
   return code;
 }
 
-template <geom::CoordType C> void Editor<C>::fix_projection(FaceRef f)
+template <geom::CoordType C> EditCode Editor<C>::fix_projection(FaceRef f, bool may_bend)
 {
   const uint8_t fl = k_.face_flags(f);
-  if (proj_axis(fl) < 0) {
-    return;
+  const bool projected = proj_axis(fl) >= 0;
+  if (!projected && !(kFlatTolerance<C> && may_bend)) {
+    return EditCode::Ok;
   }
   Skeleton<C> sk(k_);
   FacePoints<C> fv, fp;
   if (!fv.gather(k_, f) || !fp.gather(k_, f, sk)) {
-    return;
+    return EditCode::Ok;
   }
   bool degenerate = false;
-  if (face_planar_rule<C>(fv.view(), fp.view(), &degenerate) && !degenerate) {
-    setF<".f.flags">(f, uint8_t(fl & ~face_flags::ProjAxisMask));
+  const bool planar = face_planar_rule<C>(fv.view(), fp.view(), &degenerate);
+  if (degenerate) {
+    return EditCode::Ok;
   }
+  if (planar) {
+    if (projected) {
+      setF<".f.flags">(f, uint8_t(fl & ~face_flags::ProjAxisMask));
+    }
+    return EditCode::Ok;
+  }
+  if constexpr (kFlatTolerance<C>) {
+    if (!k_.allows_projectable()) {
+      const FaceFlatness flat = face_flatness<C>(fv.view(), fp.view());
+      if (!flat.flat()) {
+        rep_.off = flat.off();
+        return fail_report(EditCode::NonPlanarFace, ident::ElemKind::Face, f.i);
+      }
+    }
+    if (!projected) {
+      int8_t axis = -1;
+      litestl::util::Vector<geom::Triangle> tris;
+      const FaceGeom g = classify_face<C>(fv.view(), fp.view(), true, axis, tris);
+      if (g != FaceGeom::Ok) {
+        return fail_report(g == FaceGeom::HoleOrientation  ? EditCode::HoleOrientation
+                           : g == FaceGeom::DegenerateLoop ? EditCode::DegenerateLoop
+                                                           : EditCode::NotProjectable,
+                           ident::ElemKind::Face, f.i);
+      }
+      setF<".f.flags">(f, with_proj_axis(fl, axis));
+    }
+  }
+  return EditCode::Ok;
+}
+
+template <geom::CoordType C>
+EditCode Editor<C>::settle_faces(std::initializer_list<FaceRef> faces, bool was_projected, bool may_bend)
+{
+  bool sort = was_projected;
+  for (const FaceRef f : faces) {
+    if (f) {
+      const EditCode c = fix_projection(f, may_bend);
+      if (c != EditCode::Ok) {
+        return c;
+      }
+      sort = sort || k_.face_proj_axis(f) >= 0;
+    }
+  }
+  for (const FaceRef f : faces) {
+    if (f && sort) {
+      const EditCode c = resort_face_edges(f);
+      if (c != EditCode::Ok) {
+        return c;
+      }
+    }
+    else if (f) {
+      k_.for_each_loop(f, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { refresh_ec(k_.edge_of(c)); }); });
+    }
+  }
+  return EditCode::Ok;
+}
+
+template <geom::CoordType C> bool Editor<C>::join_flags_match(FaceRef a, FaceRef b)
+{
+  const uint8_t fa = k_.face_flags(a), fb = k_.face_flags(b);
+  if constexpr (kFlatTolerance<C>) {
+    if (fa != fb && ((fa ^ fb) & ~face_flags::ProjAxisMask) == 0) {
+      Skeleton<C> sk(k_);
+      return !face_is_bent<C>(k_, a, sk) && !face_is_bent<C>(k_, b, sk);
+    }
+  }
+  return fa == fb;
+}
+
+template <geom::CoordType C> bool Editor<C>::join_coplanar(FaceRef a, FaceRef b)
+{
+  if constexpr (kFlatTolerance<C>) {
+    Skeleton<C> sk(k_);
+    if (face_is_bent<C>(k_, a, sk) || face_is_bent<C>(k_, b, sk)) {
+      return true;
+    }
+  }
+  else if (k_.face_proj_axis(a) >= 0) {
+    return true;
+  }
+  FacePoints<C> all, more;
+  all.gather(k_, a);
+  more.gather(k_, b);
+  const uint32_t n = uint32_t(all.pts.size());
+  for (const Point &p : more.pts) {
+    all.pts.append(p);
+  }
+  for (size_t i = 1; i < size_t(more.off.size()); i++) {
+    all.off.append(n + more.off[int(i)]);
+  }
+  bool degenerate = false;
+  if (face_points_planar<C>(all.view(), &degenerate)) {
+    return true;
+  }
+  return !degenerate && face_flat_enough<C>(all.view(), all.view());
 }
 
 } // namespace ubertopo::topo

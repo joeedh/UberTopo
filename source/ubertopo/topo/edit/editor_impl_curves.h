@@ -121,7 +121,7 @@ template <geom::CoordType C> EditCode Editor<C>::split_edge_at(EdgeRef e, double
   if (e_out) {
     *e_out = e2;
   }
-  /* the skeleton gained a corner at v: planar faces must stay planar */
+  /* the skeleton gained a corner at v: flat faces must stay flat */
   litestl::util::Vector<uint32_t, 8> faces;
   k_.for_each_radial(e, [&](CoedgeRef co) { faces.append(k_.face_of(co).i); });
   if (faces.size()) {
@@ -129,13 +129,26 @@ template <geom::CoordType C> EditCode Editor<C>::split_edge_at(EdgeRef e, double
   }
   Skeleton<C> sk(k_);
   for (uint32_t f : faces) {
-    if (k_.face_proj_axis(FaceRef(f)) < 0) {
+    const int was = k_.face_proj_axis(FaceRef(f));
+    if (was < 0) {
       FacePoints<C> fv, fp;
       bool degenerate = false;
       if (!fv.gather(k_, FaceRef(f)) || !fp.gather(k_, FaceRef(f), sk) ||
-          !face_planar_rule<C>(fv.view(), fp.view(), &degenerate) || degenerate)
+          (!face_planar_rule<C>(fv.view(), fp.view(), &degenerate) &&
+           !face_flat_enough<C>(fv.view(), fp.view())) ||
+          degenerate)
       {
+        rep_.off = face_flatness<C>(fv.view(), fp.view()).off();
         return pr.fail(EditCode::NonPlanarFace, ident::ElemKind::Face, f);
+      }
+    }
+    if constexpr (kFlatTolerance<C>) {
+      EditCode rc = fix_projection(FaceRef(f));
+      if (rc == EditCode::Ok && k_.face_proj_axis(FaceRef(f)) != was) {
+        rc = resort_face_edges(FaceRef(f));
+      }
+      if (rc != EditCode::Ok) {
+        return pr.fail(rc, rep_.kind, rep_.index);
       }
     }
   }

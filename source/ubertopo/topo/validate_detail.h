@@ -351,6 +351,24 @@ bool embedded_wire_ok(const Complex<C> &k, uint32_t p, uint32_t q, uint32_t f, S
   return geom::point_in_poly_proj<C>(mid2, v2, axis) == geom::PointClass::Inside;
 }
 
+/** True if the wire segment (p, q) only touches face @p g: one end, which
+ * @p shared_v knows, is on it, and the other is off its plane by more than
+ * the face's tolerance (flat_enough.h). bad_contact is exact, so for a face that
+ * rounding has folded it can find such a wire in T(g) beside the end they share. */
+template <geom::CoordType C, typename SharedV>
+bool wire_leaves_face(const Complex<C> &k, FaceRef g, uint32_t p, uint32_t q, SharedV &&shared_v, Skeleton<C> &sk)
+{
+  if constexpr (kFlatTolerance<C>) {
+    const bool on_p = shared_v(p);
+    if (on_p == bool(shared_v(q)) || !k.faces.template get<".f.surface">()[g.i].none()) {
+      return false;
+    }
+    const FaceFlatness flat = face_flatness<C>(k, g, sk);
+    return flat.flat() && !flat.takes(geom::to_double3<C>(sk.pos(on_p ? q : p)));
+  }
+  return false;
+}
+
 /** Stored regions agree with a fresh build_regions on a copy: O(N), for the
  * full layer and for barriers. */
 template <geom::CoordType C> void check_regions_fresh(const Complex<C> &k, ValidationReport &rep)

@@ -13,6 +13,7 @@
 #include "litestl/util/task.h"
 #include "ubertopo/geom/predicates.h"
 #include "ubertopo/topo/face_skeleton.h"
+#include "ubertopo/topo/flat_enough.h"
 
 namespace ubertopo::topo {
 
@@ -103,7 +104,8 @@ public:
   void run(uint32_t f, const TessFace<C> &e, util::Vector<geom::Triangle> &blob, Staged &st)
   {
     st.ff.face = f;
-    if (k_.face_proj_axis(FaceRef(f)) >= 0) {
+    const int stored = k_.face_proj_axis(FaceRef(f));
+    if (stored >= 0 && !flat_enough(f, e)) {
       st.projected = 1;
       return;
     }
@@ -112,7 +114,7 @@ public:
     if (3 * T <= boundary) {
       return; /* no interior edge */
     }
-    const int axis = planar_tess_axis<C>(e.view());
+    const int axis = stored >= 0 ? stored : planar_tess_axis<C>(e.view());
     if (axis < 0) {
       return; /* an Ok face always has one */
     }
@@ -185,6 +187,11 @@ public:
   }
 
 private:
+  /* a projected face that is flat except for rounding (flat_enough.h) */
+  bool flat_enough(uint32_t f, const TessFace<C> &e) const
+  {
+    return kFlatTolerance<C> && k_.faces.template get<".f.surface">()[f].none() && face_flatness<C>(e.view()).flat();
+  }
   static uint32_t next(uint32_t h)
   {
     return h - h % 3 + (h % 3 + 1) % 3;

@@ -44,6 +44,7 @@
  * and redo_expect act only on the transaction a caller names. */
 
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <span>
 #include <string>
@@ -221,11 +222,14 @@ public:
                      EdgeRef *out = nullptr,
                      EmbedTarget in = {});
   EditCode kill_edge(EdgeRef e);
+  /** Moves one vertex. A face at it without a projection axis has to stay flat (flat_enough.h), also in a complex
+   * that allows projectable faces; set_positions, which `co` uses, can bend it there. */
   EditCode set_position(VertRef v, const Point &p);
   /** Moves many vertices as one primitive (editor_impl_positions.h). Writes every position, then checks each face at
    * any of them once, as make_face classifies a new face: a zero-length edge refuses with DegenerateLoop; a face that
-   * is no longer exactly planar takes a projection axis if the complex allows projectable faces or the face was
-   * projected already, and refuses with NonPlanarFace otherwise; a projected face that became planar drops its axis.
+   * is no longer exactly planar takes a projection axis if it is flat except for rounding (flat_enough.h) or the
+   * complex allows projectable faces, and refuses with NonPlanarFace otherwise (report().off says how far it is from
+   * flat); a projected face that became planar drops its axis.
    * Then the faces' radial cycles are re-sorted, as set_position does. All or nothing; the report names the first
    * face that failed, which exists before and after. BadArgument: no vertices, spans of different lengths, or a
    * vertex listed twice; DeadElement: a dead vertex; BadCoordinate: names the vertex. One journal op, so one undo step outside a transaction. */
@@ -696,8 +700,22 @@ private:
    * across f's edges aren't marked for validation. Only for a caller that has
    * marked every face whose geometry changed (set_position: the vertex) */
   EditCode resort_face_edges(FaceRef f, bool only_changes = false);
-  /** Clears the projection axis of a projected face that is now planar (C5). */
-  void fix_projection(FaceRef f);
+  /** After a change to @p f's corners or loops: a projected face that is now
+   * planar loses its axis (C5). With double coordinates the face must also be
+   * flat enough (flat_enough.h) in a complex that doesn't allow bent faces, and
+   * one that had no axis gets one if it isn't exactly planar any more
+   * (@p may_bend: that can have happened). On a failure the report is set. */
+  EditCode fix_projection(FaceRef f, bool may_bend = true);
+  /** fix_projection for @p faces (one may be none), then the cycles of their
+   * edges: sorted again if one of them has an axis or had one
+   * (@p was_projected), else only .e.c by the face IDs. */
+  EditCode settle_faces(std::initializer_list<FaceRef> faces, bool was_projected, bool may_bend = true);
+  /** The faces' flags let them be one face. With double coordinates the axis
+   * of a face that is flat except for rounding doesn't count. */
+  bool join_flags_match(FaceRef a, FaceRef b);
+  /** The faces, whose flags match, lie in one plane, within the tolerance of
+   * flat_enough.h; or they are bent, so their axis is all they need share. */
+  bool join_coplanar(FaceRef a, FaceRef b);
 
   /* ---- queries (editor.cc) ---- */
   bool id_used(Grp g, ident::PersistentId id);

@@ -312,6 +312,7 @@ private:
     bool degenerate = false;
     return !planar(vs, degenerate) && !degenerate;
   }
+  /* in one plane; with double coordinates, except for rounding (flat_enough.h) */
   bool planar(const Loop &vs, bool &degenerate) const
   {
     std::vector<geom::Point<C>> pts;
@@ -319,7 +320,18 @@ private:
       pts.push_back(k_.pos(VertRef(v)));
     }
     const uint32_t off[2] = {0, uint32_t(pts.size())};
-    return face_points_planar<C>({std::span<const geom::Point<C>>(pts.data(), pts.size()), off}, &degenerate);
+    return face_points_planar<C>({std::span<const geom::Point<C>>(pts.data(), pts.size()), off}, &degenerate) || near_plane(vs);
+  }
+  bool near_plane(const Loop &vs) const
+  {
+    if constexpr (kFlatTolerance<C>) {
+      std::vector<litestl::math::double3> pts;
+      for (const uint32_t v : vs) {
+        pts.push_back(k_.pos(VertRef(v)));
+      }
+      return points_flatness(pts).flat();
+    }
+    return false;
   }
 
   /* twice the area that vs encloses, as a vector across it */
@@ -536,7 +548,7 @@ private:
         k_.for_each_edge_at(VertRef(at), [&](EdgeRef e) {
           const uint32_t x = other(e.i, at);
           const auto &pos = [&](uint32_t v) -> decltype(auto) { return k_.pos(VertRef(v)); };
-          if (x == from || geom::CoordTraits<C>::orient3d(pos(a), pos(b), pos(c), pos(x)) != 0) {
+          if (x == from || (geom::CoordTraits<C>::orient3d(pos(a), pos(b), pos(c), pos(x)) != 0 && !near_plane({a, b, c, x}))) {
             return;
           }
           const D3 go = direction(at, x);

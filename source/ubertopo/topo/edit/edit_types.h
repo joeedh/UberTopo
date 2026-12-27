@@ -92,6 +92,9 @@ struct EditReport {
   ValidationReport validation; /* for Invalid */
   int region_code = -1;        /* RegionCode for RegionsFailed */
   const char *detail = nullptr;
+  /** For NonPlanarFace: how far the face's corners are from the plane midway
+   * between them (FaceFlatness::off), or 0 if that isn't known. */
+  double off = 0;
 };
 
 /** Journaled operations (redo re-executes them). */

@@ -38,13 +38,17 @@ namespace face_flags {
 inline constexpr uint8_t Virtual = 1;  /* tile seam or world box */
 inline constexpr uint8_t Aperture = 2; /* fills a hole of another face */
 inline constexpr uint8_t Reversed = 4; /* surface normal opposes the front side */
-/** Projected (non-planar) face, amendment A1: (axis + 1) << 4; 0 = planar.
- * Set only by the builder under BuildPolicy::allow_projectable_faces. */
+/** Projected face, amendment A1: (axis + 1) << 4; 0 = exactly planar. Set by
+ * the builder and the editor on a face that isn't exactly planar, which is one of
+ *  - a face that is flat except for rounding, in a complex with double
+ *    coordinates (flat_enough.h, DEC-031);
+ *  - a bent face, in a complex that allows them (AllowsProjectable).
+ * So the bits don't say that a face is bent: face_is_bent (face_tess.h) does. */
 inline constexpr uint8_t ProjAxisMask = 0x30;
 inline constexpr int ProjAxisShift = 4;
 } // namespace face_flags
 
-/** The projection axis of a projected face, or -1 for a planar face. */
+/** The projection axis of a projected face, or -1 for an exactly planar one. */
 constexpr int proj_axis(uint8_t flags)
 {
   return int((flags & face_flags::ProjAxisMask) >> face_flags::ProjAxisShift) - 1;

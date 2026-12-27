@@ -5,9 +5,11 @@
  *
  *  - planar: all points exactly coplanar; every loop has a nonzero projected
  *    orientation and every hole winds opposite to the outer loop;
- *  - projected (only when allowed): non-planar, and the canonical CDT of the
- *    projection along the dominant canonical Newell axis (else the other axes
- *    in index order) exists. The axis that works is returned with that CDT.
+ *  - projected: not exactly planar, and the canonical CDT of the projection
+ *    along the dominant canonical Newell axis (else the other axes in index
+ *    order) exists. The axis that works is returned with that CDT. Such a face
+ *    is flat except for rounding (flat_enough.h: only double coordinates have a
+ *    tolerance), or it is bent, which only some complexes allow.
  *
  * This decides whether a polygon triangulates, before there is a face, so it
  * asks geom/cdt and not FaceTess. Along the stored axis both make the same
@@ -17,7 +19,7 @@
  * (exactly equal coordinates) is a DegenerateLoop: the edge between them has
  * zero length, so no radial order can be formed about it. The builder and
  * the editor share this rule (plan 2026-12-02-uv-generation §15 item 5).
- * There is no tolerance, and equal positions that aren't consecutive (a loop
+ * This rule has no tolerance, and equal positions that aren't consecutive (a loop
  * touching itself) pass it.
  *
  * The first failing rule decides the code, in the order above. */
@@ -27,6 +29,7 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/geom/cdt/cdt.h"
 #include "ubertopo/geom/predicates.h"
+#include "ubertopo/topo/flat_enough.h"
 
 namespace ubertopo::topo {
 
@@ -117,7 +120,26 @@ bool face_plane_points(const geom::PolyView<C> &verts, const geom::PolyView<C> &
   return face_base_triple<C>(verts, out) || face_base_triple<C>(skel, out);
 }
 
-/** Classifies a face (see the header comment). @p axis_out: the projection
+/** The flatness of a face, by face_planar_rule's choice of points. */
+template <geom::CoordType C>
+FaceFlatness face_flatness(const geom::PolyView<C> &verts, const geom::PolyView<C> &skel)
+{
+  geom::Point<C> t[3];
+  return face_flatness<C>(face_base_triple<C>(verts, t) ? verts : skel);
+}
+
+/** True if a face that isn't exactly planar is flat except for rounding
+ * (flat_enough.h). Always false for coordinates without a tolerance. */
+template <geom::CoordType C> bool face_flat_enough(const geom::PolyView<C> &verts, const geom::PolyView<C> &skel)
+{
+  if constexpr (kFlatTolerance<C>) {
+    return face_flatness<C>(verts, skel).flat();
+  }
+  return false;
+}
+
+/** Classifies a face (see the header comment). @p allow_projectable: also
+ * accepts a bent face. @p axis_out: the projection
  * axis of a projected face, -1 for a planar one. @p tris receives the
  * triangles of a projected face, which will be its T(f) (scratch otherwise),
  * in @p skel's point order. Planarity
@@ -144,7 +166,7 @@ FaceGeom classify_face(const geom::PolyView<C> &verts,
   }
   const geom::PolyView<C> &view = skel;
   if (!planar || (prefer >= 0 && allow_projectable && geom::project_axis_canonical<C>(view) != prefer)) {
-    if (!allow_projectable) {
+    if (!allow_projectable && !face_flat_enough<C>(verts, skel)) {
       return FaceGeom::NonPlanarFace;
     }
     const int dom = prefer >= 0 ? prefer : geom::project_axis_canonical<C>(view);

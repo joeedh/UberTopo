@@ -75,14 +75,19 @@ EditCode Editor<C>::set_positions(std::span<const VertRef> verts, std::span<cons
     if (!fv.gather(k_, FaceRef(f)) || !fp.gather(k_, FaceRef(f), sk)) {
       return pr.fail(EditCode::NonPlanarFace, ident::ElemKind::Face, f); /* a loop walk failed, as set_position */
     }
-    const bool allow = k_.allows_projectable() || proj_axis(fl) >= 0;
+    const int was = proj_axis(fl);
+    /* with double coordinates a face can have an axis without being bent */
+    const bool allow = k_.allows_projectable() || (!kFlatTolerance<C> && was >= 0);
+    /* a surface over the ground keeps its axis on a steep slope (Builder::prefer_axis) */
+    const int prefer = kFlatTolerance<C> && surfaced(FaceRef(f)) ? was : -1;
     int8_t axis = -1;
-    switch (classify_face<C>(fv.view(), fp.view(), allow, axis, tris)) {
+    switch (classify_face<C>(fv.view(), fp.view(), allow, axis, tris, prefer)) {
       case FaceGeom::Ok:
         break;
       case FaceGeom::DegenerateLoop:
         return pr.fail(EditCode::DegenerateLoop, ident::ElemKind::Face, f);
       case FaceGeom::NonPlanarFace:
+        rep_.off = face_flatness<C>(fv.view(), fp.view()).off();
         return pr.fail(EditCode::NonPlanarFace, ident::ElemKind::Face, f);
       case FaceGeom::NotProjectable:
         return pr.fail(EditCode::NotProjectable, ident::ElemKind::Face, f);

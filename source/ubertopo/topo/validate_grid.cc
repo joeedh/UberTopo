@@ -348,6 +348,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
             }
           }
         }
+        bad = bad && !vdetail::wire_leaves_face<C>(k, FaceRef(g), a, b, sv, sk);
       }
     }
     if (bad) {

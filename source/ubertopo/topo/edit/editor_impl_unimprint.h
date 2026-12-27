@@ -93,25 +93,16 @@ template <geom::CoordType C> EditCode Editor<C>::unimprint(EdgeRef e, FaceRef *s
       return pr.fail(EditCode::NotJoinable, ElemKind::Edge, es[i], "inconsistent front sides");
     }
   }
-  if (k_.face_flags(f1) != k_.face_flags(f2) ||
+  if (!join_flags_match(f1, f2) ||
       !(k_.faces.template get<".f.surface">()[f1.i] == k_.faces.template get<".f.surface">()[f2.i]) ||
       !(k_.side_hint(f1, 0) == k_.side_hint(f2, 0)) || !(k_.side_hint(f1, 1) == k_.side_hint(f2, 1)))
   {
     return pr.fail(EditCode::Incompatible, ElemKind::Face, f2.i);
   }
-  if (k_.face_proj_axis(f1) < 0 || k_.face_proj_axis(f2) < 0) {
-    FacePoints<C> p1, p2;
-    p1.gather(k_, f1);
-    p2.gather(k_, f2);
-    for (const Point &p : p2.pts) {
-      p1.pts.append(p);
-    }
-    const uint32_t off[2] = {0, uint32_t(p1.pts.size())};
-    const geom::PolyView<C> all{std::span<const Point>(p1.pts.data(), p1.pts.size()), std::span<const uint32_t>(off, 2)};
-    if (!face_points_planar<C>(all)) {
-      return pr.fail(EditCode::NotJoinable, ElemKind::Edge, e.i, "not coplanar");
-    }
+  if (!join_coplanar(f1, f2)) {
+    return pr.fail(EditCode::NotJoinable, ElemKind::Edge, e.i, "not coplanar");
   }
+  const bool was_projected = k_.face_proj_axis(f1) >= 0 || k_.face_proj_axis(f2) >= 0;
   /* the chain's coedges on each face */
   auto chain_coedge = [&](uint32_t edge, FaceRef face) {
     CoedgeRef out;
@@ -192,13 +183,9 @@ template <geom::CoordType C> EditCode Editor<C>::unimprint(EdgeRef e, FaceRef *s
     join_side_regions(f, g);
     free(Grp::Faces, g.i);
     drop_hole(f, lh);
-    const bool was_projected = k_.face_proj_axis(f) >= 0;
-    fix_projection(f);
-    if (was_projected) {
-      const EditCode rc = resort_face_edges(f);
-      if (rc != EditCode::Ok) {
-        return pr.fail(rc, rep_.kind, rep_.index);
-      }
+    const EditCode rc = settle_faces({f}, was_projected);
+    if (rc != EditCode::Ok) {
+      return pr.fail(rc, rep_.kind, rep_.index);
     }
     set_dirty();
     lineage_.push_back({gid, k_.face_id(f), ElemKind::Face, LineageKind::Merge});
@@ -337,16 +324,9 @@ template <geom::CoordType C> EditCode Editor<C>::unimprint(EdgeRef e, FaceRef *s
   free(Grp::Loops, la.i);
   join_side_regions(fs, fa);
   free(Grp::Faces, fa.i);
-  const bool was_projected = k_.face_proj_axis(fs) >= 0;
-  fix_projection(fs);
-  if (was_projected) {
-    const EditCode rc = resort_face_edges(fs);
-    if (rc != EditCode::Ok) {
-      return pr.fail(rc, rep_.kind, rep_.index);
-    }
-  }
-  else {
-    k_.for_each_loop(fs, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { refresh_ec(k_.edge_of(c)); }); });
+  const EditCode rc = settle_faces({fs}, was_projected);
+  if (rc != EditCode::Ok) {
+    return pr.fail(rc, rep_.kind, rep_.index);
   }
   set_dirty();
   lineage_.push_back({ida, ids, ElemKind::Face, LineageKind::Merge});

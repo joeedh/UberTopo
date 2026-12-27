@@ -446,17 +446,11 @@ EditCode Editor<C>::split_core(FaceRef f,
     const uint32_t order[2] = {x1_first ? x1[i] : x2[i], x1_first ? x2[i] : x1[i]};
     link_radial(EdgeRef(es[i]), std::span<const uint32_t>(order, 2));
   }
-  fix_projection(f);
-  fix_projection(fr);
-  for (const FaceRef face : {f, fr}) {
-    if (was_projected) {
-      const EditCode rc = resort_face_edges(face);
-      if (rc != EditCode::Ok) {
-        return rc;
-      }
-    }
-    else {
-      k_.for_each_loop(face, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { refresh_ec(k_.edge_of(c)); }); });
+  {
+    /* the corners of a chain can be off the face's plane by rounding */
+    const EditCode rc = settle_faces({f, fr}, was_projected, !make_chord);
+    if (rc != EditCode::Ok) {
+      return rc;
     }
   }
   set_dirty();

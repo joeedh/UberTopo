@@ -191,6 +191,30 @@ template <geom::CoordType C, typename Fn> bool face_interior_points(const FaceTe
   return false;
 }
 
+/** The flatness of face @p f (flat_enough.h). */
+template <geom::CoordType C> FaceFlatness face_flatness(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
+{
+  FacePoints<C> verts, skel;
+  if (!verts.gather(k, f) || !skel.gather(k, f, sk)) {
+    return FaceFlatness();
+  }
+  return face_flatness<C>(verts.view(), skel.view());
+}
+
+/** True if face @p f is bent: it is a projected face, and rounding isn't the
+ * reason (flat_enough.h). One with a surface counts as bent, since its T(f) can
+ * have points inside that follow the surface. */
+template <geom::CoordType C> bool face_is_bent(const Complex<C> &k, FaceRef f, Skeleton<C> &sk)
+{
+  if (k.face_proj_axis(f) < 0) {
+    return false;
+  }
+  if constexpr (kFlatTolerance<C>) {
+    return !k.faces.template get<".f.surface">()[f.i].none() || !face_flatness<C>(k, f, sk).flat();
+  }
+  return true;
+}
+
 /** True if @p p lies on face @p f, boundary included: what a face container
  * means.
  *  - A planar face: p is in its plane (face_plane_points) and not outside
@@ -199,11 +223,29 @@ template <geom::CoordType C, typename Fn> bool face_interior_points(const FaceTe
  *    points, and so T(f), can be off the plane by rounding. The plane
  *    decides, so this can differ from a Boundary of SideWinding.
  *  - A projected face: p is on T(f).
+ *  - A face without a surface that is flat within the tolerance of
+ *    flat_enough.h: also if it would still be flat with p as one more corner,
+ *    and p isn't outside its loops.
  * False for a degenerate face, or a projected one without T(f). */
 template <geom::CoordType C>
 bool point_on_face(const Complex<C> &k, FaceRef f, const geom::Point<C> &p, Skeleton<C> &sk)
 {
-  if (k.face_proj_axis(f) >= 0) {
+  FacePoints<C> verts, skel;
+  if (!verts.gather(k, f) || !skel.gather(k, f, sk)) {
+    return false;
+  }
+  const int proj = k.face_proj_axis(f);
+  const auto inside = [&] {
+    const int axis = proj >= 0 ? proj : planar_tess_axis<C>(skel.view());
+    return axis >= 0 && geom::point_in_poly_proj<C>(p, skel.view(), axis) != geom::PointClass::Outside;
+  };
+  if constexpr (kFlatTolerance<C>) {
+    const FaceFlatness flat = face_flatness<C>(verts.view(), skel.view());
+    if (flat.flat() && flat.takes(geom::to_double3<C>(p)) && k.faces.template get<".f.surface">()[f.i].none()) {
+      return inside(); /* p can be off the exact plane, or off T(f), by rounding */
+    }
+  }
+  if (proj >= 0) {
     FaceTess<C> tess;
     tess.build(k, f, sk); /* no triangles if it fails */
     for (const geom::Triangle &t : tess.triangles()) {
@@ -214,15 +256,8 @@ bool point_on_face(const Complex<C> &k, FaceRef f, const geom::Point<C> &p, Skel
     }
     return false;
   }
-  FacePoints<C> verts, skel;
   geom::Point<C> t[3];
-  if (!verts.gather(k, f) || !skel.gather(k, f, sk) || !face_plane_points<C>(verts.view(), skel.view(), t) ||
-      geom::vol3<C>(t[0], t[1], t[2], p) != 0)
-  {
-    return false;
-  }
-  const int axis = planar_tess_axis<C>(skel.view());
-  return axis >= 0 && geom::point_in_poly_proj<C>(p, skel.view(), axis) != geom::PointClass::Outside;
+  return face_plane_points<C>(verts.view(), skel.view(), t) && geom::vol3<C>(t[0], t[1], t[2], p) == 0 && inside();
 }
 
 } // namespace ubertopo::topo

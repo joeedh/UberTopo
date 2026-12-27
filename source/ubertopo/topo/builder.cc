@@ -339,6 +339,11 @@ template <geom::CoordType C> bool Builder<C>::build(Complex<C> &out, BuildReport
   for (uint32_t f = 0; f < F; f++) {
     f_axis[f] = -1;
   }
+  util::Vector<uint8_t> f_bent; /* projected, and not because of rounding (flat_enough.h) */
+  f_bent.resize(F);
+  for (uint32_t f = 0; f < F; f++) {
+    f_bent[f] = 0;
+  }
   util::Vector<util::Vector<geom::Triangle>> f_tris; /* projected faces: classify_face's triangles, which are T(f) */
   f_tris.resize(F);
   task::parallel_for_chunks(litestl::util::IndexRange(0, int(F)), 256, [&](int, litestl::util::IndexRange r) {
@@ -395,6 +400,7 @@ template <geom::CoordType C> bool Builder<C>::build(Complex<C> &out, BuildReport
                                           faces_[forder[f]].prefer);
       switch (g) {
         case FaceGeom::Ok:
+          f_bent[f] = f_axis[f] >= 0 && (faces_[forder[f]].prefer >= 0 || !face_flat_enough<C>(view, view));
           break;
         case FaceGeom::DegenerateLoop:
           fail(BuildCode::DegenerateLoop);
@@ -520,7 +526,7 @@ template <geom::CoordType C> bool Builder<C>::build(Complex<C> &out, BuildReport
     if (wi.c.kind == ContainerHint::Kind::Face && (wi.c.face_key >= nf || key_to_f[wi.c.face_key] == NONE)) {
       report.add(BuildCode::BadFaceKey, wi.id, w);
     }
-    else if (wi.c.kind == ContainerHint::Kind::Face && f_axis[key_to_f[wi.c.face_key]] >= 0) {
+    else if (wi.c.kind == ContainerHint::Kind::Face && f_bent[key_to_f[wi.c.face_key]]) {
       report.add(BuildCode::WireOnProjectedFace, wi.id, w); /* a straight wire leaves a folded surface */
     }
   }
