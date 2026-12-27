@@ -246,12 +246,8 @@ template <geom::CoordType C> void FaceGrid::build_with_cell(const Complex<C> &k,
   build_with_cell(k, tess, cell);
 }
 
-template <geom::CoordType C> void FaceGrid::build(const Complex<C> &k, const TessCache<C> &tess)
+template <geom::CoordType C> double FaceGrid::choose_cell(const Complex<C> &k, const TessCache<C> &tess)
 {
-  if (!tess.current(k)) {
-    build(k); /* a private cache */
-    return;
-  }
   /* the cell: the smallest power of two >= the median face-box extent */
   util::Vector<double> ext;
   for (uint32_t f = 0; f < k.faces.capacity(); f++) {
@@ -279,7 +275,16 @@ template <geom::CoordType C> void FaceGrid::build(const Complex<C> &k, const Tes
       cell = std::exp2(std::ceil(std::log2(m)));
     }
   }
-  build_with_cell(k, tess, cell);
+  return cell;
+}
+
+template <geom::CoordType C> void FaceGrid::build(const Complex<C> &k, const TessCache<C> &tess)
+{
+  if (!tess.current(k)) {
+    build(k); /* a private cache */
+    return;
+  }
+  build_with_cell(k, tess, choose_cell(k, tess));
 }
 
 template <geom::CoordType C> void FaceGrid::build(const Complex<C> &k)
@@ -364,6 +369,7 @@ bool FaceGrid::same_as(const FaceGrid &o) const
 }
 
 #define UT_GRID_INST(C)                                                                                               \
+  template double FaceGrid::choose_cell<C>(const Complex<C> &, const TessCache<C> &);                                 \
   template void FaceGrid::build<C>(const Complex<C> &);                                                               \
   template void FaceGrid::build<C>(const Complex<C> &, const TessCache<C> &);                                         \
   template void FaceGrid::build_with_cell<C>(const Complex<C> &, double);                                             \

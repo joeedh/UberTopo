@@ -13,7 +13,14 @@
  *    validation) and kept from then on; compact barriers and stale-stamp
  *    checks rebuild it eagerly when it exists (C13). rebuild_regions leaves
  *    it alone: it holds geometry only, which build_regions doesn't write
- *    (plan 2026-11-22 §2.3), so its cell size is re-tuned only by those.
+ *    (plan 2026-11-22 §2.3).
+ *  - The cell size is chosen at each of those builds, and again by the flush
+ *    that brings the faces updated since then to half of those there were
+ *    then. Up to that point most faces are still the ones it was chosen for.
+ *    The grid is built again only if the size, a power of two, is another
+ *    one. So cutting a few large faces into thousands of small ones doesn't
+ *    leave them all in the same few cells, and a drag that moves every corner
+ *    keeps its grid. What a check finds doesn't depend on the size.
  *  - Face boxes and large faces' triangles come from the editor's EditTess
  *    (plan 2026-12-02-uv-generation W1c), flushed first. */
 
@@ -57,7 +64,7 @@ public:
   {
     if (grid_.valid()) {
       clear_marks();
-      grid_.build(k, tess.flush(k));
+      build(k, tess.flush(k));
     }
   }
   /** Brings the grid up to date (builds it on first use), after @p tess. */
@@ -66,7 +73,7 @@ public:
     const TessCache<C> &tc = tess.flush(k);
     if (!grid_.valid()) {
       clear_marks();
-      grid_.build(k, tc);
+      build(k, tc);
       return;
     }
     if (dirty_.empty()) {
@@ -75,6 +82,15 @@ public:
     litestl::util::Vector<uint32_t, 32> faces, wires;
     rows_to_faces(k, dirty_, faces, wires);
     clear_marks();
+    updated_ += size_t(faces.size());
+    if (updated_ >= std::max(kMinUpdated, faces_then_ / 2)) {
+      const double cell = FaceGrid::choose_cell(k, tc);
+      chosen(k);
+      if (cell != grid_.cell()) {
+        grid_.build_with_cell(k, tc, cell);
+        return;
+      }
+    }
     for (uint32_t f : faces) {
       grid_.update_face(k, tc, f);
     }
@@ -106,6 +122,17 @@ public:
 
 private:
   static constexpr size_t kSqueezeMin = 4096;
+  static constexpr size_t kMinUpdated = 64; /* so few faces in one cell do no harm */
+  void build(const Complex<C> &k, const TessCache<C> &tc)
+  {
+    grid_.build(k, tc);
+    chosen(k);
+  }
+  void chosen(const Complex<C> &k)
+  {
+    faces_then_ = k.faces.live_count();
+    updated_ = 0;
+  }
   void clear_marks()
   {
     dirty_.clear();
@@ -113,6 +140,8 @@ private:
   }
 
   FaceGrid grid_;
+  size_t faces_then_ = 0; /* live faces when the cell size was last chosen */
+  size_t updated_ = 0;    /* faces given to update_face since then */
   RowMarks dirty_;
   size_t squeeze_at_ = kSqueezeMin;
 };

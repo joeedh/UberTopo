@@ -110,6 +110,8 @@ public:
     return cell_;
   }
 
+  /** The cell size that build() would choose now: O(faces). @p tess must be current. */
+  template <geom::CoordType C> static double choose_cell(const Complex<C> &k, const TessCache<C> &tess);
   /** Builds from scratch: O(faces + wires). @p tess must be current. */
   template <geom::CoordType C> void build(const Complex<C> &k, const TessCache<C> &tess);
   /** Without a cache: builds a private one first (tests). */
