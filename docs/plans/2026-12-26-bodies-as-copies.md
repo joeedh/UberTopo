@@ -287,7 +287,8 @@ Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. S
   - Off: every kept text and document is unchanged.
 - Permanent tests: under 1 minute in total [inferred].
 
-**Stage 4, forgedcc: the pin, then asking for copies.** Stages 1 and 3 are merged. Changed after [a test with a prototype](2026-12-26-bodies-as-copies/forgedcc-test.md). Commits in this order:
+**Stage 4, forgedcc: the pin, then asking for copies.** **Built** on 2026-12-27 on forgedcc's branch `procedural-bodies-as-copies`, with its outcome in forgedcc's
+`docs/plans/2026-12-27-bodies-as-copies-outcome.md`. An ordinary picture of the line is 7.7% slower on WARP, so the setting is on. Changed after [a test with a prototype](2026-12-26-bodies-as-copies/forgedcc-test.md). Commits in this order:
 1. **The pin,** with the setting off. Nothing changes.
 2. **`updateGenerated` and `document.summary` tell bodies from wires,** with `bodyCopies` and `kindsWithRooms`. `wires` still counts only wires.
 3. **Face numbers of listed bodies in the result,** as without the list ([section 3](#3-faces)), so that `faceAt`, sheets and the files with face colors stay the same, also in cuts.
@@ -299,6 +300,7 @@ Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. S
    - The shader only knows a point relative to the center of its clump. The center goes into the unused fourth column of `normalMatrix`, with a flag. The lists that a cut makes need the flag too.
 6. **The limit for cut copies.** A cut through more than 16,384 listed bodies leaves some out and gives no area, while the same bodies in the mesh are cut right [run].
    - Raise the number to 65,536, if a first cut through that many bodies of about 100 triangles takes at most 10 s and 5 GB on both adapters. Otherwise use the highest number that does.
+   - **It became 20,480.** With 65,536 turned bodies WARP takes 21 s and 5.9 GB. Bodies that overlap their neighbors take 15 to 23 s even at 20,480.
    - The limit of 8 million triangles stays. Above either limit the warning says what is missing, as it does now.
 7. **The setting on,** together with the tests and helpers that take every copy for a wire. The test's report lists them.
 8. **Guides and times,** on both adapters.
@@ -310,7 +312,7 @@ Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. S
 - Cavity lines no longer run across the gap between two listed bodies.
 - Far from the origin, patterns on listed bodies differ a little: at 40 km in about 15% of their pixels.
 
-**Known and left for later:** on WARP, 2,000 posts take 27% longer with 16 samples, and a later cut 67% longer (208 → 347 ms). The cause isn't known.
+**Known and left for later:** on WARP, the line takes 19% longer with 16 samples, and a later cut of 2,000 posts 53% longer (205 → 313 ms). The cause isn't known.
 
 **Tests:** picture, areas and picks of a power line against the same document with the setting off. A kind that crosses 8, uncut and cut, and a real change that must be seen. Wires look as before. A scene with ordinary instances looks as before.
 
