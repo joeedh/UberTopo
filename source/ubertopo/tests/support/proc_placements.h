@@ -6,7 +6,7 @@
 #include "proc_graph_maker.h"
 #include "proc_prototypes.h"
 
-#include "ubertopo/proc/nodes/assembly.h"
+#include "ubertopo/proc/nodes/place/assembly.h"
 
 #include <cmath>
 

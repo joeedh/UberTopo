@@ -3,8 +3,8 @@
 #include "ubertopo/gen/terrain/follow.h"
 #include "ubertopo/gen/terrain/ground_body.h"
 
-#include "ubertopo/proc/nodes/column_call.h"
-#include "ubertopo/proc/nodes/frame.h"
+#include "ubertopo/proc/nodes/columns/column_call.h"
+#include "ubertopo/proc/nodes/place/frame.h"
 
 #include <cmath>
 

@@ -5,7 +5,7 @@
 
 #include "support/proc_collections.h"
 
-#include "ubertopo/proc/state.h"
+#include "ubertopo/proc/run/state.h"
 
 #include <cmath>
 #include <cstring>

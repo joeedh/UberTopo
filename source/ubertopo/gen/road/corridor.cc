@@ -4,7 +4,7 @@
 
 #include "ubertopo/gen/road/saved_form.h"
 #include "ubertopo/gen/terrain/terrain.h"
-#include "ubertopo/proc/bytes.h"
+#include "ubertopo/proc/value/bytes.h"
 
 #include <algorithm>
 #include <cmath>

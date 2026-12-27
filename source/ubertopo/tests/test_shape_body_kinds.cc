@@ -1,5 +1,5 @@
-/* Which bodies are drawn as copies (shape/body_mesh.h), and that a mesh with its copies draws what the mesh alone does
- * (docs/plans/2026-12-26-bodies-as-copies.md, stage 3). */
+/* Which bodies are drawn as copies (shape/draw/body_mesh.h), and that a mesh with its copies draws what the mesh alone
+ * does (docs/plans/2026-12-26-bodies-as-copies.md, stage 3). */
 
 #include "support/body_copies_check.h"
 #include "support/proc_barriers_proof.h"

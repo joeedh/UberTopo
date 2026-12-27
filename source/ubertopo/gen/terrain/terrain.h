@@ -12,7 +12,7 @@
  * not to the tile. */
 
 #include "ubertopo/curves/heightfield.h"
-#include "ubertopo/proc/op_table.h"
+#include "ubertopo/proc/graph/op_table.h"
 
 namespace ubertopo::terrain {
 

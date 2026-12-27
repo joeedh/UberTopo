@@ -8,8 +8,8 @@
 #include "support/proc_building_proof.h"
 
 #include "ubertopo/gen/all_ops.h"
-#include "ubertopo/proc/list.h"
-#include "ubertopo/shape/body.h"
+#include "ubertopo/proc/value/list.h"
+#include "ubertopo/shape/body/body.h"
 
 #include <cstring>
 

@@ -26,8 +26,8 @@
  * - For a complex use complex_stamp() (complex_stamp.h).
  */
 
-#include "ubertopo/proc/grid.h"
-#include "ubertopo/proc/values.h"
+#include "ubertopo/proc/graph/values.h"
+#include "ubertopo/proc/value/grid.h"
 
 namespace ubertopo::dcc {
 

@@ -1,4 +1,5 @@
-/* shape/: the list of wires that a host shows as copies of tubes (shape/wire_list.h), against the parts of the bodies.
+/* shape/: the list of wires that a host shows as copies of tubes (shape/wire/wire_list.h), against the parts of the
+ * bodies.
  *
  *   test_shape_wire_list            all tests
  *   test_shape_wire_list --times    measures 4,200 wires; nothing is compared with a limit */
@@ -7,8 +8,8 @@
 #include "support/proc_barriers_proof.h"
 #include "support/shape_wires.h"
 
-#include "ubertopo/proc/nodes/assembly.h"
-#include "ubertopo/shape/wire_list.h"
+#include "ubertopo/proc/nodes/place/assembly.h"
+#include "ubertopo/shape/wire/wire_list.h"
 
 #include <cstring>
 #include <set>

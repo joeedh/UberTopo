@@ -336,8 +336,8 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 - **`gen/terrain/`** has the type and the ops. It is the target `ubertopo_terrain` and doesn't know coredcc. `add_terrain_ops` adds them to a table, and `generators::add_all_ops` (`gen/all_ops.h`) adds all ops that the kit has.
 - **`Terrain::field()`** is the surface, in steps of 2⁻¹³ m. All ops that get one terrain share it.
 - **`ground_body.h`** makes the parts of the body (`ground_parts`), and finds blocks, sides, bottom, surface and space in a body that `terrain.body` made (`find_ground_faces`). It doesn't use ids for that.
-- **`shape/bends.h`, `shape/heights.h` and `shape/path.h`** have bends, profiles and the type `curve`. `Measured` (`shape/measured.h`) gives the place and the direction at a distance.
-- **`gen/terrain/follow.h`** has `find_crossing`, where a path enters the tile and leaves it. **`shape/road_line.h`** makes the curves that `curves::build_road` takes.
+- **`shape/path/bends.h`, `shape/path/heights.h` and `shape/path/path.h`** have bends, profiles and the type `curve`. `Measured` (`shape/path/measured.h`) gives the place and the direction at a distance.
+- **`gen/terrain/follow.h`** has `find_crossing`, where a path enters the tile and leaves it. **`shape/path/road_line.h`** makes the curves that `curves::build_road` takes.
 - **`gen/road/`** has the types `lanes` and `corridor` and their ops. It is the target `ubertopo_road` and doesn't know coredcc. `fit_corridor()` does the work of `corridor.fit`, and `add_curves()` gives the curves and surfaces of a corridor for a body. `place/` has `corridor.place`: `place_corridor()` makes the parts of the body, and `build_placed()` builds it.
-- **`shape/surface_normals.h`** gives the normals of curved faces from their surfaces, for `PlacedMesh`.
+- **`shape/draw/surface_normals.h`** gives the normals of curved faces from their surfaces, for `PlacedMesh`.
 - **`dcc/proc/height_block.h`** has the block, and `height_commands.h` its commands.

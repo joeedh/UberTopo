@@ -4,9 +4,9 @@
 
 #include "ubertopo/gen/road/fit_corridor.h"
 #include "ubertopo/gen/road/place/place_ops.h"
-#include "ubertopo/proc/nodes/column_call.h"
-#include "ubertopo/shape/body.h"
-#include "ubertopo/shape/shape_ops.h"
+#include "ubertopo/proc/nodes/columns/column_call.h"
+#include "ubertopo/shape/body/body.h"
+#include "ubertopo/shape/faces/shape_ops.h"
 
 namespace ubertopo::road {
 

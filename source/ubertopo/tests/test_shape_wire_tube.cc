@@ -1,5 +1,5 @@
-/* shape/: the tube that stands for a wire in a picture (shape/wire_tube.h), against a catenary that the test finds from
- * its equations with libm (ReferenceWire).
+/* shape/: the tube that stands for a wire in a picture (shape/wire/wire_tube.h), against a catenary that the test finds
+ * from its equations with libm (ReferenceWire).
  *
  *   test_shape_wire_tube            all tests
  *   test_shape_wire_tube --hashes   prints the kept hashes. If the triangles change, raise kWireTubeVersion too */
@@ -7,8 +7,8 @@
 #include "support/shape_random.h"
 #include "support/shape_wires.h"
 
-#include "ubertopo/proc/text.h"
-#include "ubertopo/shape/wire_tube.h"
+#include "ubertopo/proc/text/text.h"
+#include "ubertopo/shape/wire/wire_tube.h"
 
 #include <cstring>
 #include <map>
@@ -341,7 +341,7 @@ void test_hashes()
   }
   if (!same) {
     fprintf(stderr, "Hosts keep tubes by their key. If the triangles were meant to change, raise kWireTubeVersion in "
-                    "shape/wire_tube.h, and then take the hashes that --hashes prints.\n");
+                    "shape/wire/wire_tube.h, and then take the hashes that --hashes prints.\n");
   }
   UT_CHECK(same);
 }

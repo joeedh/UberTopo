@@ -3,7 +3,7 @@
 
 #include "support/proc_bench.h"
 
-#include "ubertopo/proc/nodes/compare.h"
+#include "ubertopo/proc/nodes/columns/compare.h"
 
 using namespace ubertopo;
 using namespace ubertopo::proc;

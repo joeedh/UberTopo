@@ -5,8 +5,8 @@
 #include "proc_list_edits.h"
 #include "proc_spike_dcc.h"
 
-#include "ubertopo/proc/list.h"
-#include "ubertopo/proc/run.h"
+#include "ubertopo/proc/run/run.h"
+#include "ubertopo/proc/value/list.h"
 
 #include <map>
 

@@ -6,8 +6,8 @@
 #include "shape_openings.h"
 #include "shape_paths.h"
 
-#include "ubertopo/shape/section.h"
-#include "ubertopo/shape/sweep_ops.h"
+#include "ubertopo/shape/profile/section.h"
+#include "ubertopo/shape/sweep/sweep_ops.h"
 
 namespace ubertopo::test {
 

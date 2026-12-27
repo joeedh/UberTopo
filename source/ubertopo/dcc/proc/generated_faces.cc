@@ -1,7 +1,7 @@
 #include "ubertopo/dcc/proc/generated_faces.h"
 
 #include "ubertopo/dcc/complex_block.h"
-#include "ubertopo/shape/placed_faces.h"
+#include "ubertopo/shape/draw/placed_faces.h"
 #include "ubertopo/topo/occupancy.h"
 
 namespace ubertopo::dcc {

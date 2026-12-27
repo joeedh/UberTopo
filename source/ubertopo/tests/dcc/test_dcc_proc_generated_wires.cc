@@ -9,7 +9,7 @@
 #include "proc_generated_picks.h"
 #include "proc_times.h"
 
-#include "ubertopo/shape/wire_list.h"
+#include "ubertopo/shape/wire/wire_list.h"
 
 #include <cstring>
 

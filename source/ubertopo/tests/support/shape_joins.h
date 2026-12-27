@@ -5,8 +5,8 @@
 
 #include "shape_wires.h"
 
-#include "ubertopo/proc/text.h"
-#include "ubertopo/shape/realize.h"
+#include "ubertopo/proc/text/text.h"
+#include "ubertopo/shape/join/realize.h"
 
 #include <array>
 

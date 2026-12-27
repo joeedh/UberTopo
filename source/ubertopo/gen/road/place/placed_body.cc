@@ -1,7 +1,7 @@
 /* The body of a road in its ground, and what a message says if there is none. */
 
 #include "ubertopo/gen/road/place/place_corridor.h"
-#include "ubertopo/shape/body_curves.h"
+#include "ubertopo/shape/body/body_curves.h"
 
 #include <algorithm>
 #include <cmath>

@@ -6,7 +6,7 @@
 #include "proc_building.h"
 #include "shape_build.h"
 
-#include "ubertopo/shape/path.h"
+#include "ubertopo/shape/path/path.h"
 
 #include <algorithm>
 

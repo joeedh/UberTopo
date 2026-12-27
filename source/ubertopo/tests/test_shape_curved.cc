@@ -11,7 +11,7 @@
 #include "support/proc_sizes.h"
 #include "support/shape_curved.h"
 
-#include "ubertopo/shape/placed_mesh.h"
+#include "ubertopo/shape/draw/placed_mesh.h"
 
 #include <chrono>
 #include <cstring>

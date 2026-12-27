@@ -5,10 +5,10 @@
 
 #include "proc_bench.h"
 
-#include "ubertopo/proc/nodes/collection.h"
-#include "ubertopo/proc/nodes/collection_ops.h"
-#include "ubertopo/proc/nodes/compare.h"
-#include "ubertopo/proc/nodes/frame.h"
+#include "ubertopo/proc/nodes/columns/collection.h"
+#include "ubertopo/proc/nodes/columns/collection_ops.h"
+#include "ubertopo/proc/nodes/columns/compare.h"
+#include "ubertopo/proc/nodes/place/frame.h"
 
 namespace ubertopo::test {
 

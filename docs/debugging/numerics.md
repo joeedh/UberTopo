@@ -274,7 +274,7 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   error was larger, so no flattening could meet it. For the other wires it was only slow.
 - **Fix / technique:**
   - Set `.g.skeleton_tol` before `build_regions` when a generator puts curves on the
-    grid. `shape/body.cc` uses 8 steps, about 1 mm.
+    grid. `shape/body/body.cc` uses 8 steps, about 1 mm.
   - Compare the curve's `eval_error()` with the tolerance, and refuse the curve with a
     message of your own if it is too large.
 
@@ -307,7 +307,7 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   nearly the largest rate that a number can have. `Cesaro2::make` finds no piece with a small error, halves
   the curve up to its limits, and gives up after about 22 s. Very long bends (a radius of 1e300 m) and
   transitions of 1e-300 m are no problem.
-- **Fix / technique:** a transition is 0 or at least a step of 2⁻¹³ m. `check_bend` (`shape/path.cc`) refuses
+- **Fix / technique:** a transition is 0 or at least a step of 2⁻¹³ m. `check_bend` (`shape/path/path.cc`) refuses
   others, and `curve.alignment` counts them as 0. To find such a value, call the function with every single
   bit of its numbers changed, and print the slow ones. Guessing huge and tiny values by hand missed it.
 

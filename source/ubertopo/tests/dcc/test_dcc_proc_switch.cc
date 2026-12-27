@@ -7,8 +7,8 @@
 
 #include "coredcc/graph/node_type.h"
 
-#include "ubertopo/proc/nodes/compare.h"
-#include "ubertopo/proc/run.h"
+#include "ubertopo/proc/nodes/columns/compare.h"
+#include "ubertopo/proc/run/run.h"
 
 namespace {
 

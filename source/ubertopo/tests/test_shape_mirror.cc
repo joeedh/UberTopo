@@ -8,7 +8,7 @@
 #include "support/shape_dump.h"
 #include "support/shape_random_sections.h"
 
-#include "ubertopo/proc/text.h"
+#include "ubertopo/proc/text/text.h"
 
 #include <cmath>
 #include <cstring>

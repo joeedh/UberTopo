@@ -9,7 +9,7 @@
 #include "support/proc_sizes.h"
 #include "support/shape_wires.h"
 
-#include "ubertopo/proc/text.h"
+#include "ubertopo/proc/text/text.h"
 #include "ubertopo/topo/regions.h"
 
 #include <cstring>

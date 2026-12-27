@@ -13,7 +13,7 @@
 #include "support/shape_roofs.h"
 #include "support/shape_sweeps.h"
 
-#include "ubertopo/proc/text.h"
+#include "ubertopo/proc/text/text.h"
 
 #include <cmath>
 #include <cstring>

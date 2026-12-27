@@ -1,4 +1,4 @@
-/* proc/cache.h: the limit of the evaluator's cache, what is thrown out and what that costs, and
+/* proc/run/cache.h: the limit of the evaluator's cache, what is thrown out and what that costs, and
  * RunLimits::max_bytes (docs/plans/2026-12-23-evaluator-core/runner.md, "The cache"; tests.md, T1 and T2).
  *
  *   test_proc_cache            the tests
@@ -8,7 +8,7 @@
 #include "support/proc_graphs.h"
 #include "support/proc_sizes.h"
 
-#include "ubertopo/proc/data_source.h"
+#include "ubertopo/proc/value/data_source.h"
 
 #include <cstring>
 

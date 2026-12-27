@@ -7,7 +7,7 @@
  * all of it is one solid space. Lengths are in steps. */
 
 #include "ubertopo/gen/terrain/terrain.h"
-#include "ubertopo/shape/body.h"
+#include "ubertopo/shape/body/body.h"
 
 namespace ubertopo::terrain {
 

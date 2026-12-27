@@ -9,7 +9,7 @@
 #include "support/shape_sweeps.h"
 
 #include "ubertopo/gen/road/road_build.h"
-#include "ubertopo/shape/road_line.h"
+#include "ubertopo/shape/path/road_line.h"
 
 #include "litestl/math/detmath.h"
 

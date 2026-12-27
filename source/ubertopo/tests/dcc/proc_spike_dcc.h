@@ -10,7 +10,7 @@
 
 #include "ubertopo/dcc/edit_command.h"
 #include "ubertopo/dcc/proc/complex_stamp.h"
-#include "ubertopo/proc/number_ops.h"
+#include "ubertopo/proc/nodes/columns/number_ops.h"
 #include "ubertopo/topo/builder.h"
 #include "ubertopo/topo/io.h"
 

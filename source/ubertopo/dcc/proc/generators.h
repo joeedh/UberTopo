@@ -15,7 +15,7 @@
 #include "ubertopo/dcc/proc/bridge.h"
 #include "ubertopo/dcc/proc/generated_block.h"
 #include "ubertopo/dcc/proc/kit.h"
-#include "ubertopo/proc/run.h"
+#include "ubertopo/proc/run/run.h"
 
 #include "coredcc/api/context.h"
 
@@ -76,7 +76,7 @@ public:
   coredcc::Result<proc::Vector<GeneratedRun>> update(coredcc::Context &ctx);
 
   /** Whether bodies that are repeated and detailed are given as copies (RenderInstances) instead of in the mesh; which
-   * ones is in shape/body_mesh.h. Off at first.
+   * ones is in shape/draw/body_mesh.h. Off at first.
    *
    * - The next update() brings every block over, also if nothing else has changed.
    * - A host that asks for it has to know copies that aren't wires: generated_copy(), generated_copy_face() and

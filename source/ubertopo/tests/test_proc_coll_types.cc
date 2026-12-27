@@ -8,7 +8,7 @@
 #include "support/proc_collections.h"
 #include "support/proc_sizes.h"
 
-#include "ubertopo/proc/state.h"
+#include "ubertopo/proc/run/state.h"
 
 #include <algorithm>
 #include <bit>

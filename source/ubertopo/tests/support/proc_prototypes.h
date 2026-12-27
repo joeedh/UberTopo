@@ -4,7 +4,7 @@
 
 #include "proc_collections.h"
 
-#include "ubertopo/proc/nodes/prototype.h"
+#include "ubertopo/proc/nodes/place/prototype.h"
 
 namespace ubertopo::test {
 

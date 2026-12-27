@@ -9,8 +9,8 @@
 
 #include "../support/proc_building_proof.h"
 
-#include "ubertopo/proc/data_source.h"
-#include "ubertopo/proc/run.h"
+#include "ubertopo/proc/run/run.h"
+#include "ubertopo/proc/value/data_source.h"
 
 namespace {
 

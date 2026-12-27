@@ -5,7 +5,7 @@
  */
 
 #include "ubertopo/ident/id.h"
-#include "ubertopo/proc/text.h"
+#include "ubertopo/proc/text/text.h"
 #include "ubertopo/topo/stream_stamp.h"
 
 namespace ubertopo::dcc {

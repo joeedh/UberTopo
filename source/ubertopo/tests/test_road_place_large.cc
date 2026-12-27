@@ -8,7 +8,7 @@
 #include "support/placed_ids.h"
 #include "support/random_roads.h"
 
-#include "ubertopo/shape/placed_mesh.h"
+#include "ubertopo/shape/draw/placed_mesh.h"
 
 #include <chrono>
 #include <cstring>

@@ -2,7 +2,7 @@
 
 /* The table of ops of the product: buildings, barriers, power lines, ground and roads. */
 
-#include "ubertopo/proc/op_table.h"
+#include "ubertopo/proc/graph/op_table.h"
 
 namespace ubertopo::generators {
 

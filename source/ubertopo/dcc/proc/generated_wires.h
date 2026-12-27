@@ -6,7 +6,7 @@
  * "Wires").
  */
 
-#include "ubertopo/shape/wire_list.h"
+#include "ubertopo/shape/wire/wire_list.h"
 
 #include "coredcc/scene/instance_index.h"
 #include "coredcc/scene/pick.h"

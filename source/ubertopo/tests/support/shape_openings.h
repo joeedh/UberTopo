@@ -5,7 +5,7 @@
 
 #include "shape_build.h"
 
-#include "ubertopo/shape/openings.h"
+#include "ubertopo/shape/faces/openings.h"
 
 #include <cmath>
 

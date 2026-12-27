@@ -3,7 +3,7 @@
 /* What the saved forms of the types of gen/road/ share. The hash of such a value is that of its saved form, so nothing
  * can be in the one and not in the other. */
 
-#include "ubertopo/proc/object.h"
+#include "ubertopo/proc/value/object.h"
 
 #include "litestl/io/bytes.h"
 

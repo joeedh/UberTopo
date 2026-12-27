@@ -7,7 +7,7 @@
 
 #include "support/shape_wires.h"
 
-#include "ubertopo/shape/placed_mesh.h"
+#include "ubertopo/shape/draw/placed_mesh.h"
 
 #include <bit>
 #include <cstring>

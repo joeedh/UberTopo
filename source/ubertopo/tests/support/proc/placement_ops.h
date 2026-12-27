@@ -10,7 +10,7 @@
 
 #include "spike_ops.h"
 
-#include "ubertopo/proc/nodes/placement.h"
+#include "ubertopo/proc/nodes/place/placement.h"
 
 namespace ubertopo::proc_spike {
 

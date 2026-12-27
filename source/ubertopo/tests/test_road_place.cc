@@ -7,7 +7,7 @@
 #include "support/placed_ids.h"
 #include "support/small_roads.h"
 
-#include "ubertopo/shape/placed_mesh.h"
+#include "ubertopo/shape/draw/placed_mesh.h"
 
 #include <cstring>
 

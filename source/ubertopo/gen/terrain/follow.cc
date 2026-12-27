@@ -2,7 +2,7 @@
 
 #include "ubertopo/gen/terrain/follow.h"
 
-#include "ubertopo/proc/nodes/column_call.h"
+#include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/shape/units.h"
 
 #include <algorithm>

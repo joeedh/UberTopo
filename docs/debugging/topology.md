@@ -348,7 +348,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 ## Two regions of a Boolean's result have the same hint
 - **Symptom:** a body made from the parts of a union's result was refused with "the faces enclose other spaces than they should", in about one of 100 random scenes with joined parts. The union's own result passed the full check.
 - **Cause:** `csg::name_regions` gives the first region with a label the label's name, and each other one a name from its smallest face. One face can be the smallest around two of these regions, for example a sheet that divides a room. Then both get one hint. The complex keeps them apart by number, but code that calls regions by their ids takes them for one.
-- **Fix / technique:** don't take region hints of a Boolean as unique. `name_spaces` in `shape/join_parts.cc` gives such a region an id from its smallest face and the side of that face, which belongs to one region only. `test_divided` in `test_shape_realize.cc` has rooms and gaps that sheets divide, and checks that the case occurs.
+- **Fix / technique:** don't take region hints of a Boolean as unique. `name_spaces` in `shape/join/join_parts.cc` gives such a region an id from its smallest face and the side of that face, which belongs to one region only. `test_divided` in `test_shape_realize.cc` has rooms and gaps that sheets divide, and checks that the case occurs.
 
 ## A binary search for an id in a body misses some faces
 - **Symptom:** a search by `face_id()` over the rows of a body found some of its faces and not others, although `Builder::build` sorts the faces by their ids.
@@ -358,7 +358,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 ## A body with a road takes seconds to load, although its complex is built fast
 - **Symptom:** `build_body()` took 1.4 s for a tile of 2 km. `build_regions` and the other steps took 0.4 s of that.
 - **Cause:** `curves::surface_kind_of()` looks like a lookup, but it also checks that the surface is valid. For a `road3` it makes the evaluator with all curves of the road, which takes about 4 ms. It was called for each face: 1.07 s for the 288 faces of the road, and 4 ms for all 1,517 faces of ground.
-- **Fix / technique:** ask once for each surface and keep the answer in a map by its ref, as `set_faces` in `shape/body_curves.cc` does. To find such a place, time the steps of a function by hand, and compare a sheet of ground alone with one that has a road.
+- **Fix / technique:** ask once for each surface and keep the answer in a map by its ref, as `set_faces` in `shape/body/body_curves.cc` does. To find such a place, time the steps of a function by hand, and compare a sheet of ground alone with one that has a road.
 - **The same in a mesh:** `TessCache` and `build_placed_mesh` asked for each face too, which was 1 s of the triangles of such a tile. Both now ask once for each surface.
 
 ## Building or drawing rough ground takes three times as long as smooth ground
@@ -373,7 +373,7 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 - **Cause:** there are two.
   - A face is flattened along the largest component of its normal. A face with a heightfield has to be flattened along z, since its surface is a height over x and y. Above 45° another axis is larger.
   - The surface between two samples can go beyond both of them. At samples near 8,192 m a point of the face then lies outside the range of coordinates.
-- **Fix / technique:** `Builder::prefer_axis(face, 2)` for faces with a heightfield, as `shape/body.cc` does. `terrain.body` refuses ground that leaves the range between samples. To find such faults, run the full check on ground with large random steps, not only on hills.
+- **Fix / technique:** `Builder::prefer_axis(face, 2)` for faces with a heightfield, as `shape/body/body.cc` does. `terrain.body` refuses ground that leaves the range between samples. To find such faults, run the full check on ground with large random steps, not only on hills.
 
 ## A check that asks `face_proj_axis` treats a flat face as a bent one
 - **Symptom:** after a box was turned by its corners, `unwrap` gave it 2 charts instead of 6. In the same way, points and wires on such a face were refused, and two faces in one plane could not be joined.

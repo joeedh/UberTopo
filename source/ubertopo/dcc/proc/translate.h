@@ -38,7 +38,7 @@
  */
 
 #include "ubertopo/dcc/proc/snapshot.h"
-#include "ubertopo/proc/format.h"
+#include "ubertopo/proc/text/format.h"
 
 #include "coredcc/base/block_id.h"
 #include "coredcc/lib/library.h"

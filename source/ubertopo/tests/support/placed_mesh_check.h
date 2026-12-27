@@ -1,11 +1,11 @@
 #pragma once
 
-/* Compares a mesh of placed bodies (shape/placed_mesh.h) with the faces of the bodies, which are read and measured here
- * by another way: loops of whole steps instead of triangles. And writes such a mesh as JSON for pictures. */
+/* Compares a mesh of placed bodies (shape/draw/placed_mesh.h) with the faces of the bodies, which are read and measured
+ * here by another way: loops of whole steps instead of triangles. And writes such a mesh as JSON for pictures. */
 
 #include "proc_building_proof.h"
 
-#include "ubertopo/shape/placed_mesh.h"
+#include "ubertopo/shape/draw/placed_mesh.h"
 
 namespace ubertopo::test {
 

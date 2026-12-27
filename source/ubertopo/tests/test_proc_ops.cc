@@ -2,8 +2,8 @@
 
 #include "support/proc_rig.h"
 
-#include "ubertopo/proc/nodes/compare.h"
-#include "ubertopo/proc/number_ops.h"
+#include "ubertopo/proc/nodes/columns/compare.h"
+#include "ubertopo/proc/nodes/columns/number_ops.h"
 
 using namespace ubertopo::test;
 

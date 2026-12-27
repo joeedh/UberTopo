@@ -10,7 +10,7 @@
 #include "shape_saved.h"
 #include "splitmix64.h"
 
-#include "ubertopo/shape/measured.h"
+#include "ubertopo/shape/path/measured.h"
 
 namespace ubertopo::test {
 

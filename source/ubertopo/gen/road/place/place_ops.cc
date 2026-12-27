@@ -1,7 +1,7 @@
 #include "ubertopo/gen/road/place/place_ops.h"
 
 #include "ubertopo/gen/road/place/place_corridor.h"
-#include "ubertopo/proc/nodes/column_call.h"
+#include "ubertopo/proc/nodes/columns/column_call.h"
 
 namespace ubertopo::road {
 

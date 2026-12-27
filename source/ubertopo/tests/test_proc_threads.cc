@@ -1,4 +1,4 @@
-/* proc/: four runs at once (proc/run.h), each by a worker with everything of its own. Each evaluates the
+/* proc/: four runs at once (proc/run/run.h), each by a worker with everything of its own. Each evaluates the
  * fence of data/proc, a graph with a list, a large grid and a switch, and the power line, whose wires are kept in the
  * worker's cache. It has to give what one gives alone.
  * The thread sanitizer in CI (gcc-tsan) says whether they share anything. It leaves out test_proc_run, so
@@ -8,8 +8,8 @@
 #include "support/proc/spike_ops.h"
 #include "support/proc_bench.h"
 
-#include "ubertopo/proc/data_source.h"
-#include "ubertopo/proc/nodes/compare.h"
+#include "ubertopo/proc/nodes/columns/compare.h"
+#include "ubertopo/proc/value/data_source.h"
 #include "ubertopo/shape/all_ops.h"
 
 #include <atomic>
