@@ -29,7 +29,7 @@ The collections are those of the evaluator core, so `filter`, `attr.join`, `rand
 
 ## Where the code is
 
-Everything is in `source/ubertopo/proc/nodes/`. It knows no geometry and doesn't need coredcc.
+Everything is in `source/ubertopo/proc/nodes/place/`. It knows no geometry and doesn't need coredcc.
 
 | File | What it has | Function that adds it to an op table |
 |---|---|---|
