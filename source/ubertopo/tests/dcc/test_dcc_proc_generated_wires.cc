@@ -554,8 +554,9 @@ void times()
   const double3 middle((box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, 0);
   const auto region_time = [&](const char *what, const cd::ViewRegion &region) {
     using Domain = cd::ElementDomain;
-    for (const auto &[name, domain] :
-         {std::pair("faces", Domain::Face), {"wires", Domain::Instance}, {"objects", Domain::None}}) {
+    const std::pair<const char *, Domain> domains[] = {
+        {"faces", Domain::Face}, {"wires", Domain::Instance}, {"objects", Domain::None}};
+    for (const auto &[name, domain] : domains) {
       litestl::util::Vector<cd::RegionHit> hits;
       const double ms = median_ms(9, [&] {
         UT_CHECK(ok(cd::pickRegion(w.ctx, w.scene, region, domain, {}, hits)));
