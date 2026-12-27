@@ -207,7 +207,10 @@ struct Pair {
     for (const dcc::GeneratedRun &run : update(on, gens_b)) {
       copies = run.body_copies;
     }
-    UT_CHECK(off.state(a.block) == on.state(b.block));
+    UT_CHECK(off.state(a.block) == State::Ready && on.state(b.block) == State::Ready);
+    if (on.state(b.block) != State::Ready) {
+      fprintf(stderr, "%s\n", on.error(b.block).c_str());
+    }
     compare();
   }
   /* The same edit in both. */

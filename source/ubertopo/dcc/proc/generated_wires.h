@@ -54,10 +54,6 @@ public:
    * triangles themselves. */
   proc::Vector<int32_t> in_region(const coredcc::RegionQuery &query) const;
 
-  /** What both do for one tube of the list, in its own space. For GeneratedCopies, which has an index of its own. */
-  void pick_tube(uint32_t tube, const coredcc::PickQuery &placed, coredcc::PickSink &found) const;
-  bool tube_in(uint32_t tube, const coredcc::RegionQuery &placed) const;
-
   /** An estimate of the memory, with what was made for picks. */
   int64_t bytes() const;
 

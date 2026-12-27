@@ -366,10 +366,15 @@ void times()
       std::sort(whole.begin(), whole.end());
       std::sort(runs.begin(), runs.end());
       std::sort(meshes.begin(), meshes.end());
+      const double kept = w.lib.byteSize(s.block) / 1024.0;
+      const cd::Box3d box = w.data(s.block).localBounds();
+      const double3 middle = along(along(double3(0, 0, 0), 0.5, box.min), 0.5, box.max);
+      const cd::ViewMath view = view_from(along(middle, 30, double3(0.1, 0.2, 1)), middle);
+      const double click = median_ms(1, [&] { pick(w, view, 400, 300); });
+      const double again = median_ms(9, [&] { pick(w, view, 400, 300); });
       printf("  %-3s update %8.3f ms, of which run %8.3f, mesh and lists %8.3f; %d copies, %d triangles in the mesh, "
-             "block %.0f KB\n",
-             on ? "on" : "off", whole[4], runs[4], meshes[4], int(copies), w.triangles(s.block),
-             w.lib.byteSize(s.block) / 1024.0);
+             "block %.0f KB; first click %.2f ms, then %.3f\n",
+             on ? "on" : "off", whole[4], runs[4], meshes[4], int(copies), w.triangles(s.block), kept, click, again);
     }
   }
 }

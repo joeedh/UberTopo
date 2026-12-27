@@ -78,7 +78,6 @@ std::shared_ptr<const BodyMesh> make_mesh(const PlacedBody &placed, const Tessel
   b.body = placed.body;
   auto m = std::make_shared<BodyMesh>();
   m->key = key;
-  m->body = b.body;
   m->skipped = t.mesh.skipped;
   for (const uint32_t own : t.used) {
     m->materials.append(string(std::string(own_name(b.content(), own)).c_str()));

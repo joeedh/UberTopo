@@ -1,7 +1,7 @@
 /* Clicks and rectangles on repeated bodies that the block `ubertopo.Generated` shows as copies (dcc/proc/
  * generated_copies.h). Two documents get the same graph and the same edits, and one of them lists its repeated bodies.
- * Every click has to name the same face in both, by the same key. test_dcc_proc_generated_picking.cc compares the
- * picks without copies with rays through the triangles.
+ * Every click has to hit the same point in both, to the last bit, and name the same face by the same key.
+ * test_dcc_proc_generated_picking.cc compares the picks without copies with rays through the triangles.
  *
  *   test_dcc_proc_generated_copy_picks          all tests
  *   test_dcc_proc_generated_copy_picks --long   many more random edits */
@@ -44,12 +44,12 @@ bool same_facts(World &a, const cd::StableRef &of_a, World &b, const cd::StableR
 }
 
 struct Clicked {
-  int hits = 0, on_copies = 0, on_wires = 0, on_mesh = 0, ties = 0, rectangles = 0;
+  int hits = 0, on_copies = 0, on_wires = 0, on_mesh = 0, shared = 0, rectangles = 0;
   std::set<std::string> nodes; /* the placements that were hit */
 
   void add(const Clicked &b)
   {
-    hits += b.hits, on_copies += b.on_copies, on_wires += b.on_wires, on_mesh += b.on_mesh, ties += b.ties;
+    hits += b.hits, on_copies += b.on_copies, on_wires += b.on_wires, on_mesh += b.on_mesh, shared += b.shared;
     rectangles += b.rectangles;
     nodes.insert(b.nodes.begin(), b.nodes.end());
   }
@@ -113,34 +113,27 @@ Clicked clicks(const char *name, Pair &p, int rays, uint64_t seed)
     const dcc::GeneratedCopy copy = dcc::generated_copy(block, y.instance);
     out.hits++;
     (copy.kind == CopyKind::Body ? out.on_copies : copy.kind == CopyKind::Wire ? out.on_wires : out.on_mesh)++;
-    const double3 off = minus(x.point, y.point);
+    const double3 off = minus(x.point, y.point), turned = minus(x.normal, y.normal);
     bool good = y.object == p.b.object && y.domain == cd::ElementDomain::Face && y.covers() && !y.thin;
     good = good && (y.instance < 0 ? y.instanceKey == cd::Hash128() : y.instanceKey == block.instanceKey(y.instance));
     good = good && !dcc::generated_hit_ref(p.on.lib, p.b.block, p.on.version(p.b.block) - 1, y).key.size();
-    if (key_text(ref0) != key_text(ref1) || ref0.isNull() != ref1.isNull()) {
-      /* two faces at one place: both are right */
-      const bool tie = std::fabs(x.viewDistance - y.viewDistance) < 1e-5 &&
-                       !first_met(drawn, view.rayFromPixel(pixel.x, pixel.y)).clear;
-      good = good && tie;
-      out.ties++;
+    /* the same numbers are compared, so also where two faces are at one place the same one is hit */
+    good = good && x.viewDistance == y.viewDistance && x.backFacing == y.backFacing;
+    good = good && dot(off, off) == 0 && dot(turned, turned) == 0;
+    good = good && key_text(ref0) == key_text(ref1) && ref0.isNull() == ref1.isNull();
+    out.shared += !first_met(drawn, view.rayFromPixel(pixel.x, pixel.y)).clear;
+    if (good && ref1.isNull()) {
+      good = copy.kind == CopyKind::Wire && x.instance == y.instance && x.instanceKey == y.instanceKey;
     }
-    else {
-      const double cosine = std::fabs(dot(x.normal, unit(minus(x.point, eye))));
-      good = good && std::sqrt(dot(off, off)) < 1e-4 / cosine && dot(x.normal, y.normal) > 0.9999;
-      good = good && (x.backFacing == y.backFacing || cosine < 1e-3);
-      if (ref1.isNull()) {
-        good = good && copy.kind == CopyKind::Wire && x.instance == y.instance && x.instanceKey == y.instanceKey;
-      }
-      else {
-        const uint32_t number = dcc::generated_hit_face(block, y);
-        const PlacedMesh::Face face = m->face(number);
-        good = good && ref1.owner.block == p.b.id && same_facts(p.off, ref0, p.on, ref1);
-        good = good && number == dcc::picture_face(*p.off.mesh(p.a.block), x);
-        good = good && dcc::generated_picked_face(block, number) == dcc::PickedFace{y.instance, y.element};
-        good = good && (copy.kind == CopyKind::Body ? copy.placement == face.placement : y.instance == -1);
-        good = good && ref1 == dcc::generated_face_ref(p.on.lib, p.b.block, p.on.version(p.b.block), float(number));
-        out.nodes.insert(key_text(ref1).substr(0, 32));
-      }
+    else if (good) {
+      const uint32_t number = dcc::generated_hit_face(block, y);
+      const PlacedMesh::Face face = m->face(number);
+      good = ref1.owner.block == p.b.id && same_facts(p.off, ref0, p.on, ref1);
+      good = good && number == dcc::picture_face(*p.off.mesh(p.a.block), x);
+      good = good && dcc::generated_picked_face(block, number) == dcc::PickedFace{y.instance, y.element};
+      good = good && (copy.kind == CopyKind::Body ? copy.placement == face.placement : y.instance == -1);
+      good = good && ref1 == dcc::generated_face_ref(p.on.lib, p.b.block, p.on.version(p.b.block), float(number));
+      out.nodes.insert(key_text(ref1).substr(0, 32));
     }
     if (!good && wrong++ < 5) {
       fprintf(stderr, "%s, ray %d: without copies %s, with copies %s (instance %d, element %d), %.7f and %.7f away\n",
@@ -164,8 +157,8 @@ Clicked clicks(const char *name, Pair &p, int rays, uint64_t seed)
 }
 void say(const char *name, const Clicked &c)
 {
-  printf("%s: %d clicks hit: %d copies, %d wires, %d faces of the mesh, %d placements; %d ties; %d rectangles\n", name,
-         c.hits, c.on_copies, c.on_wires, c.on_mesh, int(c.nodes.size()), c.ties, c.rectangles);
+  printf("%s: %d clicks hit: %d copies, %d wires, %d faces of the mesh, %d placements; %d where faces meet; %d rectangles\n", name,
+         c.hits, c.on_copies, c.on_wires, c.on_mesh, int(c.nodes.size()), c.shared, c.rectangles);
 }
 
 void test_scenes()
@@ -174,19 +167,19 @@ void test_scenes()
     Pair p(posts_recipe());
     const Clicked c = clicks("posts", p, 1200, 1);
     say("posts", c);
-    UT_CHECK(c.on_copies > 400 && c.on_mesh > 400 && c.nodes.size() == 48 && c.ties == 0);
+    UT_CHECK(c.on_copies > 400 && c.on_mesh > 400 && c.nodes.size() == 48);
     /* an object that is mirrored and stretched */
     const double3 x(0, 2, 0), y(1, 0, 0), z(0, 0, 0.5), at(100, -7, 3);
     put(p.off, p.a, x, y, z, at);
     put(p.on, p.b, x, y, z, at);
     p.bring_over();
-    UT_CHECK(clicks("posts, stretched and mirrored", p, 300, 2).ties == 0);
+    UT_CHECK(clicks("posts, stretched and mirrored", p, 300, 2).hits > 200);
   }
   {
     Pair p(posts_recipe(40, false));
     const Clicked c = clicks("only copies", p, 300, 3);
     say("only copies", c);
-    UT_CHECK(c.on_copies == c.hits && c.hits > 200 && c.ties == 0);
+    UT_CHECK(c.on_copies == c.hits && c.hits > 200);
   }
   {
     Pair p(power_line_recipe());
@@ -198,7 +191,32 @@ void test_scenes()
     Pair p(house_with_posts());
     const Clicked c = clicks("house and posts", p, 600, 5);
     say("house and posts", c);
-    UT_CHECK(c.on_copies > 100 && c.on_mesh > 100 && c.ties == 0);
+    UT_CHECK(c.on_copies > 100 && c.on_mesh > 100);
+  }
+}
+
+/* Posts through each other whose tops are in one plane, of which some are copies and some aren't. The rays that hit two
+ * tops at one place have to name the same one, whether the copies come first or last. */
+void test_flush()
+{
+  for (const bool few_last : {false, true}) {
+    Recipe r("site");
+    RecipeDef &d = r.def("site");
+    Steps s{d};
+    s.last = 10000;
+    const auto few = [&] { row_of(d, s, "few", turned_post(s, 0.5, "post", "stone", 40), 0, 5.0, 2.0, kFew); };
+    if (!few_last) {
+      few();
+    }
+    row_of(d, s, "many", turned_post(s, 0.4, "post", "wood", 40), 0.1, 11.0, 0.5, kMany);
+    if (few_last) {
+      few();
+    }
+    Pair p(r);
+    UT_CHECK(p.copies > 20);
+    const Clicked c = clicks("one plane", p, 1200, 8);
+    say("one plane", c);
+    UT_CHECK(c.shared > 100);
   }
 }
 
@@ -240,7 +258,7 @@ void test_random_edits(int edits, int rays)
   }
   say("random edits", all);
   printf("  %d edits kept the list and changed the mesh, %d left no copies, %d nothing else\n", kept_lists, none, only);
-  UT_CHECK(kept_lists >= 3 && none >= 1 && only >= 1 && all.ties == 0);
+  UT_CHECK(kept_lists >= 3 && none >= 1 && only >= 1);
 }
 
 /* A click beside things, and all hits under the cursor. */
@@ -263,12 +281,11 @@ void test_near()
       wrong += h0.size() != h1.size();
       continue;
     }
-    /* beside a post an edge is the nearest, which two faces share: the post and the distance are the same */
-    const auto place = [](World &w, const World::Shown &s, const cd::PickHit &h) {
-      return w.mesh(s.block)->face(dcc::generated_hit_face(w.data(s.block), h)).placement;
+    const auto number = [](World &w, const World::Shown &s, const cd::PickHit &h) {
+      return dcc::generated_hit_face(w.data(s.block), h);
     };
-    wrong += h0[0].covers() != h1[0].covers() || std::fabs(h0[0].distance - h1[0].distance) > 1e-3;
-    wrong += place(p.off, p.a, h0[0]) != place(p.on, p.b, h1[0]);
+    wrong += h0.size() != h1.size() || h0[0].distance != h1[0].distance;
+    wrong += number(p.off, p.a, h0[0]) != number(p.on, p.b, h1[0]);
     beside += !h0[0].covers();
     several += h0.size() > 1;
   }
@@ -285,6 +302,7 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   test_scenes();
+  test_flush();
   test_random_edits(40, 60);
   test_near();
   return ut_test_end();

@@ -46,6 +46,8 @@ void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, fl
 struct PartBox {
   double lo[3], hi[3];
   bool any = false, finite = true;
+
+  void add(const double at[3]);
 };
 /** Writes the vertices and indices of the face @p p of @p b into the places that @p part has for them in @p out.
  * @p bent is only working memory. */

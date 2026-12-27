@@ -102,13 +102,26 @@ cd::Box3d Generated::localBounds() const
 
 void Generated::pick(const cd::PickQuery &query, cd::PickSink &sink) const
 {
-  if (shown && shown->picking) {
+  if (!shown || !shown->picking) {
+    return;
+  }
+  /* the wires after the faces, so that nothing is spent on those behind them */
+  if (shown->mesh->copies.size() == 0) {
     shown->picking->pick(query, sink);
+    if (shown->wires) {
+      shown->wires->pick(query, sink);
+    }
+    return;
   }
-  /* after the faces, so that nothing is spent on the copies behind them */
-  if (shown && shown->copies) {
-    shown->copies->pick(query, sink);
+  /* A body goes before a wire that is hit in the same place, so its instance is stated last. All shapes are triangles
+   * of one domain, so there is one hit at most. */
+  cd::PickSink all(query);
+  const int32_t copy = shown->picking->pick(query, all);
+  if (shown->wires) {
+    shown->wires->pick(query, all);
   }
+  const int32_t wire = all.any() ? all.kept()[0].hit.instance : -1;
+  sink.add(all, wire >= 0 || copy < 0 ? wire : int32_t(shown->copies->wire_count()) + copy);
 }
 
 Vector<int32_t> Generated::elementsInRegion(const cd::RegionQuery &query, cd::ElementDomain domain) const
@@ -117,7 +130,12 @@ Vector<int32_t> Generated::elementsInRegion(const cd::RegionQuery &query, cd::El
     return shown->picking->faces_in(query);
   }
   if (domain == cd::ElementDomain::Instance && shown && shown->copies) {
-    return shown->copies->in_region(query);
+    Vector<int32_t> out = shown->wires ? shown->wires->in_region(query) : Vector<int32_t>();
+    const int32_t wires = int32_t(shown->copies->wire_count());
+    for (const int32_t copy : shown->picking->copies_in(query)) {
+      out.append(wires + copy);
+    }
+    return out;
   }
   return {};
 }

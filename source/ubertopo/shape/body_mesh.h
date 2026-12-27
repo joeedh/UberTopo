@@ -44,10 +44,6 @@ struct BodyMesh : DrawnFaces {
   uint32_t skipped = 0;
   /** Exactly around the vertices. */
   spatial::Box box;
-  /** One of the bodies with these triangles, for a BodySearch. Its ids are only those of this one. */
-  proc::ObjectPtr body;
-
-  /** Without the body. */
   int64_t bytes() const;
 };
 
