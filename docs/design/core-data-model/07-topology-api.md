@@ -738,6 +738,7 @@ Plan [2026-12-27-bent-faces.md](../../plans/2026-12-27-bent-faces.md), stage 2. 
   - **A flat face,** also one that is flat except for rounding, gets the constrained Delaunay triangulation of its corners with space stretched by 5 % along a fixed direction (`ops/diagonals.h`).
     So parallel faces of the same shape get the same diagonals.
   - **A bent face** is cut along the triangles of its T(f), so its shape stays.
+  - **The order of the cuts** (`ops/face_cutter.h`, `ops/cut_search.h`) decides the triangles' ids, which files keep, so it must not change.
 - **`ops::set_positions_split`** splits only the faces that a move would bend, and then moves the corners. `ubertopo.complex.setPositions` calls it when `split` is set.
 - **`Editor::surface_kept(faces)`** tells an `OnCommit` validation that cutting didn't move these faces' surface, so it needn't look for what they cross. It counts only if the transaction has done nothing
   but cut faces. It must not be used for faces that are flat except for rounding, because their surface moves a little.

@@ -125,6 +125,7 @@ ut_test(test_ops_primitives.cc ubertopo_ops)
 ut_test(test_ops_extrude.cc ubertopo_ops)
 ut_test(test_ops_hole.cc ubertopo_ops)
 ut_test(test_ops_triangulate.cc ubertopo_ops)
+ut_test(test_ops_triangulate_holes.cc ubertopo_ops)
 ut_test(test_ops_split_move.cc ubertopo_ops)
 ut_test(test_ops_add_face.cc ubertopo_ops)
 ut_test(test_open_edges.cc ubertopo_ops)
@@ -400,7 +401,9 @@ set(ut_san_slow
   # 2.2 s in RelWithDebInfo
   test_curves_deviation
   # about 8 s in Release (5 s before 200 rounds of random moves)
-  test_edit_grid)
+  test_edit_grid
+  # 7.5 s in RelWithDebInfo; not yet measured under a sanitizer
+  test_ops_triangulate_holes)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.
