@@ -7,6 +7,8 @@
  * - A face has one number everywhere: in the picture (coredcc's vertex attribute Face, PlacedMesh::Part::face), in a
  *   hit (PickHit::element, with the instance -1), and in what a region gives.
  * - A hit with an instance is a copy: a wire, or a body that the host asked to have as copies (generated_copies.h).
+ * - Bodies that are copies are found here too, with those in the mesh and in the same order. So a click names the same
+ *   face whether a host asks for copies or not, also where faces of two bodies are at one place.
  * - A number is only right for the mesh that it came from. After another run it can be another face.
  */
 
@@ -32,7 +34,7 @@ namespace ubertopo::dcc {
  */
 class GeneratedPicking {
 public:
-  /** @p mesh isn't null. Bodies that it lists as copies aren't found here, but by GeneratedCopies. */
+  /** @p mesh isn't null. */
   explicit GeneratedPicking(std::unique_ptr<const shape::PlacedMesh> mesh) : mesh_(std::move(mesh)) {}
   GeneratedPicking(const GeneratedPicking &) = delete;
   GeneratedPicking &operator=(const GeneratedPicking &) = delete;
@@ -41,12 +43,17 @@ public:
   {
     return *mesh_;
   }
-  /** For Spatial::pick. Faces are hit from both sides, as those of a complex are. The element of a hit is the face's
-   * number, and it has no instance. */
-  void pick(const coredcc::PickQuery &query, coredcc::PickSink &sink) const;
+  /** For Spatial::pick. Faces are hit from both sides, as those of a complex are. The hit has no instance.
+   *
+   * - The element of a hit on the mesh is the face's number. Then this gives -1.
+   * - The element of a hit on a copy is the face's row in the body. Then this gives the copy's place in
+   *   PlacedMesh::copies, and the caller has to state the instance (Generated::pick). */
+  int32_t pick(const coredcc::PickQuery &query, coredcc::PickSink &sink) const;
   /** For Spatial::elementsInRegion: the numbers in the picture of the faces with a point in the region, ascending. It
-   * tests the triangles themselves. */
+   * tests the triangles themselves. Those of copies aren't given. */
   proc::Vector<int32_t> faces_in(const coredcc::RegionQuery &query) const;
+  /** The places in PlacedMesh::copies of those with a point in the region, ascending. */
+  proc::Vector<int32_t> copies_in(const coredcc::RegionQuery &query) const;
 
   /** Finds a face of the mesh by the ids of its placement and its own. */
   const shape::PlacedFaces &faces() const;
@@ -61,15 +68,15 @@ public:
 
 private:
   void build() const;
+  /** The rows of the faces of the body at @p placement that have a point in the region, ascending. */
+  void rows_in(int32_t placement, const coredcc::RegionQuery &query, proc::Vector<uint32_t> &rows) const;
 
   std::unique_ptr<const shape::PlacedMesh> mesh_;
   mutable bool built_ = false;
-  /** Its places are the bodies that are in the mesh's arrays. Each has a prototype of its own with the same number,
-   * because InstanceIndex::pick tells only the prototype. */
+  /** Its places are those of PlacedMesh::placements. Each has a prototype of its own with the same number, because
+   * InstanceIndex::pick tells only the prototype. */
   mutable coredcc::InstanceIndex index_;
-  /** By place: which of PlacedMesh::placements. */
-  mutable proc::Vector<uint32_t> placement_;
-  /** By different body, and by place: which of them. */
+  /** By different body, and by placement: which of them. */
   mutable proc::Vector<shape::BodySearch, 1> searches_;
   mutable proc::Vector<uint32_t> search_of_;
   mutable std::unique_ptr<const shape::PlacedFaces> faces_;

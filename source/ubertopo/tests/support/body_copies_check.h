@@ -168,6 +168,10 @@ inline PlacedMesh check_with_copies(const Vector<PlacedBody, 1> &bodies, double 
     }
   }
   UT_CHECK(wrong == 0);
+  /* to the last bit, as a pick depends on it */
+  double lo[3], hi[3];
+  m.whole_box(lo, hi);
+  UT_CHECK(std::equal(lo, lo + 3, alone.lo) && std::equal(hi, hi + 3, alone.hi));
   return m;
 }
 

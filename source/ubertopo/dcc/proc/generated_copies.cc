@@ -1,8 +1,5 @@
 #include "ubertopo/dcc/proc/generated_copies.h"
 
-#include "ubertopo/dcc/complex_spatial.h"
-#include "ubertopo/shape/units.h"
-
 #include "litestl/util/map.h"
 
 #include <algorithm>
@@ -14,7 +11,6 @@ namespace cd = coredcc;
 using ident::PersistentId;
 using litestl::math::double3;
 using proc::Vector;
-using spatial_detail::outside_any;
 
 namespace {
 
@@ -22,12 +18,12 @@ cd::Hash128 key_of(const PersistentId &id)
 {
   return cd::Hash128{id.lo, id.hi};
 }
-cd::Box3d box_of(const spatial::Box &box, double scale = 1)
+cd::Box3d box_of(const spatial::Box &box)
 {
   cd::Box3d out;
   if (!box.empty()) {
-    out.include(box.lo[0] * scale, box.lo[1] * scale, box.lo[2] * scale);
-    out.include(box.hi[0] * scale, box.hi[1] * scale, box.hi[2] * scale);
+    out.include(box.lo[0], box.lo[1], box.lo[2]);
+    out.include(box.hi[0], box.hi[1], box.hi[2]);
   }
   return out;
 }
@@ -173,103 +169,6 @@ cd::Hash128 GeneratedCopies::key(int32_t place) const
   return size_t(place) < wire_count() ? wires_->key(place) : key_of(bodies_.keys[size_t(place) - wire_count()]);
 }
 
-/* ---- picking ---- */
-
-void GeneratedCopies::build() const
-{
-  built_ = true;
-  cd::InstanceList list;
-  read(list);
-  for (size_t i = 0; i < bodies_.kinds.size(); i++) {
-    list.prototypes[tubes() + i].bounds = box_of(bodies_.kinds[i].mesh->box, 1 / shape::kStep);
-  }
-  for (size_t i = wire_count(); i < count(); i++) {
-    for (size_t m = 0; m < 12; m++) {
-      list.transforms[12 * i + m] *= m % 4 < 3 ? float(shape::kStep) : 1.0f;
-    }
-  }
-  searches_.resize(bodies_.kinds.size());
-  /* It can't fail: the arrays fit together, and there are fewer than coredcc allows. */
-  index_.build(std::move(list)).ignore();
-}
-
-const shape::BodySearch &GeneratedCopies::search(uint32_t kind) const
-{
-  if (!searches_[kind]) {
-    /* kinds that differ only in the placement's material share it */
-    for (size_t i = 0; i < searches_.size() && !searches_[kind]; i++) {
-      if (bodies_.kinds[i].mesh.get() == bodies_.kinds[kind].mesh.get()) {
-        searches_[kind] = searches_[i];
-      }
-    }
-  }
-  if (!searches_[kind]) {
-    auto made = std::make_shared<shape::BodySearch>();
-    made->build(static_cast<const shape::Body &>(*bodies_.kinds[kind].mesh->body));
-    searches_[kind] = std::move(made);
-  }
-  return *searches_[kind];
-}
-
-void GeneratedCopies::pick(const cd::PickQuery &query, cd::PickSink &sink) const
-{
-  if (!query.wants(cd::ElementDomain::Face) && !query.occlusion()) {
-    return;
-  }
-  if (bodies_.count() == 0) {
-    return wires_ ? wires_->pick(query, sink) : void();
-  }
-  if (!built_) {
-    build();
-  }
-  index_.pick(query, sink, [&](int32_t prototype, const cd::PickQuery &placed, cd::PickSink &found) {
-    if (size_t(prototype) < tubes()) {
-      return wires_->pick_tube(uint32_t(prototype), placed, found);
-    }
-    const auto planes = placed.planes();
-    search(uint32_t(size_t(prototype) - tubes()))
-        .for_each_triangle([&](const spatial::Box &box) { return !outside_any(planes, box.lo, box.hi); },
-                           [&](uint32_t row, const double3(&p)[3]) {
-                             if (!outside_any(planes, p, 3)) {
-                               found.element(cd::ElementDomain::Face, int32_t(row));
-                               found.triangle(p[0], p[1], p[2]);
-                             }
-                           });
-  });
-}
-
-Vector<int32_t> GeneratedCopies::in_region(const cd::RegionQuery &query) const
-{
-  if (bodies_.count() == 0) {
-    return wires_ ? wires_->in_region(query) : Vector<int32_t>();
-  }
-  if (!built_) {
-    build();
-  }
-  Vector<int32_t> out;
-  for (const int32_t place : index_.inRegion(query)) {
-    const cd::RegionQuery placed = query.placed(index_.matrix(place));
-    if (size_t(place) < wire_count()) {
-      if (wires_->tube_in(wires_->list().tube[place], placed)) {
-        out.append(place);
-      }
-      continue;
-    }
-    const auto planes = placed.planes();
-    const uint32_t kind = bodies_.kind[size_t(place) - wire_count()];
-    bool in = region::inside_all(planes, box_of(bodies_.kinds[kind].mesh->box, 1 / shape::kStep));
-    if (!in) {
-      search(kind).for_each_triangle(
-          [&](const spatial::Box &box) { return !in && !outside_any(planes, box.lo, box.hi); },
-          [&](uint32_t, const double3(&p)[3]) { in = in || region::triangle_in(planes, p[0], p[1], p[2]); });
-    }
-    if (in) {
-      out.append(place);
-    }
-  }
-  return out;
-}
-
 int64_t GeneratedCopies::bytes(const shape::PlacedMesh &shown) const
 {
   int64_t sum = int64_t(sizeof(*this)) + bodies_.bytes() + (wires_ ? wires_->bytes() : 0);
@@ -283,16 +182,6 @@ int64_t GeneratedCopies::bytes(const shape::PlacedMesh &shown) const
     for (const shape::BodyKind &kind : bodies_.kinds) {
       sum += kind.mesh.get() != last ? kind.mesh->bytes() : 0;
       last = kind.mesh.get();
-    }
-  }
-  if (built_) {
-    /* InstanceIndex doesn't say what it keeps: a matrix and a number, and about two boxes of doubles in its tree. */
-    constexpr int64_t kPlace = 12 * sizeof(float) + sizeof(uint32_t) + 2 * sizeof(cd::Box3d);
-    sum += index_.count() * kPlace + int64_t((tubes() + searches_.size()) * sizeof(cd::InstancePrototype));
-    for (size_t i = 0; i < searches_.size(); i++) {
-      const auto same = [&](const auto &other) { return other.get() == searches_[i].get(); };
-      const bool counted = std::any_of(searches_.begin(), searches_.begin() + i, same);
-      sum += searches_[i] && !counted ? searches_[i]->bytes() : 0;
     }
   }
   return sum;

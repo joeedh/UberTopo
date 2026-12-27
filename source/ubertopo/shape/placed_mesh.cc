@@ -142,6 +142,27 @@ const BodyCopy *PlacedMesh::copy_at(uint32_t placement) const
   return copy != end && copy->placement == placement ? copy : nullptr;
 }
 
+void PlacedMesh::whole_box(double lo_out[3], double hi_out[3]) const
+{
+  PartBox box;
+  box.any = vertex_count() > 0;
+  std::copy(lo, lo + 3, box.lo);
+  std::copy(hi, hi + 3, box.hi);
+  for (const BodyCopy &copy : copies) {
+    const Vector<float> &own = kinds[copy.kind].mesh->positions;
+    for (size_t i = 0; i < own.size(); i += 3) {
+      const double p[3] = {own[i], own[i + 1], own[i + 2]};
+      double at[3];
+      placements[copy.placement].matrix.point(p, at);
+      box.add(at);
+    }
+  }
+  for (int c = 0; c < 3; c++) {
+    lo_out[c] = box.any ? box.lo[c] : 0;
+    hi_out[c] = box.any ? box.hi[c] : 0;
+  }
+}
+
 int64_t PlacedMesh::bytes() const
 {
   int64_t sum = int64_t(sizeof(*this)) + array_bytes() + int64_t(placements.size() * sizeof(Placement)) +

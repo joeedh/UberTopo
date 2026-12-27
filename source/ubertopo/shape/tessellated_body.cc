@@ -52,6 +52,17 @@ void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, fl
   }
 }
 
+void PartBox::add(const double at[3])
+{
+  for (int c = 0; c < 3; c++) {
+    const float rounded = float(at[c]);
+    finite = finite && std::isfinite(rounded);
+    lo[c] = !any ? std::min(at[c], double(rounded)) : std::min({lo[c], at[c], double(rounded)});
+    hi[c] = !any ? std::max(at[c], double(rounded)) : std::max({hi[c], at[c], double(rounded)});
+  }
+  any = true;
+}
+
 void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceMeshPart &p,
                 const DrawnFaces::Part &part, Vector<litestl::math::double3> &bent, DrawnFaces &out, PartBox &box)
 {
@@ -73,14 +84,10 @@ void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceM
     double at[3];
     b.matrix.point(own, at);
     for (int c = 0; c < 3; c++) {
-      const float rounded = float(at[c]);
-      box.finite = box.finite && std::isfinite(rounded);
       *normals++ = normal[c];
-      *positions++ = rounded;
-      box.lo[c] = !box.any ? std::min(at[c], double(rounded)) : std::min({box.lo[c], at[c], double(rounded)});
-      box.hi[c] = !box.any ? std::max(at[c], double(rounded)) : std::max({box.hi[c], at[c], double(rounded)});
+      *positions++ = float(at[c]);
     }
-    box.any = true;
+    box.add(at);
   }
   for (const geom::Triangle &tri : face.tris) {
     *indices++ = part.first_vertex + uint32_t(tri[0]);
