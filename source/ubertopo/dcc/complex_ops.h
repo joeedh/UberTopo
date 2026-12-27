@@ -77,8 +77,16 @@ inline coredcc::Status issue_status(const char *who, const ops::OpIssue &issue, 
   }
   std::string msg = std::string(who) + ": " + topo::edit_code_name(issue.code) + " at " + kind_word(issue.kind) + " " +
                     id_key(issue.id);
-  if (issue.detail) {
+  if (issue.corner != topo::NONE) {
+    msg += " (corner " + std::to_string(issue.corner) + " of the hole is " + short_number(issue.off) +
+           " off the face: compute the corners on the face's plane)";
+  }
+  else if (issue.detail) {
     msg += std::string(" (") + issue.detail + ")";
+  }
+  else if (issue.off > 0) {
+    msg += " (" + std::string(issue.kind == ident::ElemKind::Edge ? "its side" : "it") + " would be bent by " +
+           short_number(issue.off) + ")";
   }
   return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, msg.c_str());
 }
@@ -381,8 +389,7 @@ template <geom::CoordType C> coredcc::Status register_complex_ops(coredcc::Runti
   ex.uiName("Extrude")
       .description("Moves faces by offset and joins them to where they were with side quads; faces that share "
                    "edges move as one region. The moved faces keep their ids and values. New ids come from seed "
-                   "and the faces, so a re-run gives the same keys. An offset along an axis keeps every side "
-                   "exactly planar.")
+                   "and the faces, so a re-run gives the same keys. The offset can have any direction.")
       .input(PropertyDef::pointerProp("block", coredcc::StructId()).access(PropAccess::NotRemembered));
   add_element_inputs(ex);
   ex.input(not_kept(PropertyDef::vecProp("offset", 3)))
@@ -398,7 +405,7 @@ template <geom::CoordType C> coredcc::Status register_complex_ops(coredcc::Runti
   coredcc::CommandDef hole(kComplexCutHoleCommand);
   hole.uiName("Cut Hole")
       .description("Cuts a hole in a face: polygon holds 3 f64 a corner, in the complex's own frame as co is, "
-                   "exactly in the face's plane, inside its outline and clear of its other holes.")
+                   "in the face's plane, inside its outline and clear of its other holes. A bent face can't have a new hole.")
       .input(PropertyDef::pointerProp("block", coredcc::StructId()).access(PropAccess::NotRemembered))
       .input(not_kept(PropertyDef::stringProp("key")))
       .input(not_kept(PropertyDef::bytesProp("polygon")))

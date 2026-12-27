@@ -350,7 +350,13 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
       for (int i = 0; i < 3; i++) {
         p[i] = v.component(i);
       }
-      return dd::write_status(*it.block, (*ed)->set_position(topo::VertRef(*row), p));
+      /* setPositions with one vertex, so that both have the same rule for bent faces */
+      const topo::VertRef vert(*row);
+      const topo::EditCode c =
+          (*ed)->set_positions(std::span<const topo::VertRef>(&vert, 1), std::span<const typename topo::Editor<C>::Point>(&p, 1));
+      return c == topo::EditCode::Ok ? coredcc::Status() :
+                                       edit_status_at(it.block->journal_cell().session->who(), c, (*ed)->report(),
+                                                      it.block->complex(), kUnbendCo);
     };
     vert.add(coredcc::PropertyDef::vecProp("co", 3), std::move(a));
     add_vert_members<C>(vert);
