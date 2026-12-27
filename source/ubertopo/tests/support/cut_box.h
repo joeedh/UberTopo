@@ -111,7 +111,10 @@ inline topo::EditCode cut(topo::Editor<double> &ed, int axis, const std::vector<
       const VertRef v = k.start_vert(x);
       vs.push_back({k.pos(v)[axis], v});
     });
-    std::sort(vs.begin(), vs.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    /* ties broken by the vertex, so that every standard library splits the same corners */
+    std::sort(vs.begin(), vs.end(), [](const auto &a, const auto &b) {
+      return a.first < b.first || (a.first == b.first && a.second.i < b.second.i);
+    });
     std::vector<std::pair<double, VertRef>> inside;
     for (const auto &v : vs) {
       if (v.first > vs.front().first && v.first < vs.back().first) {

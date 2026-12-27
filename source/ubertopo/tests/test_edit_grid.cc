@@ -169,7 +169,9 @@ void test_random_moves()
   litestl::test::SplitMix64 r(41);
   const auto between = [&](double lo, double hi) { return lo + (hi - lo) * double(r.below(1 << 20)) / (1 << 20); };
   int accepted[2] = {0, 0}, refused[2] = {0, 0}, compared = 0;
-  for (int t = 0; t < 70; t++) {
+  /* 200 rounds, so that each count below is well above 5 (on 2026-12-27: 57, 43, 51
+   * and 18); with 70, the corners' refusals were 6 on Windows and 4 on Linux */
+  for (int t = 0; t < 200; t++) {
     const int kind = t % 2;
     Moves m;
     if (kind == 0) {
