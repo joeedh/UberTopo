@@ -63,6 +63,9 @@
 
 - Each accepted cut in `test_ops_bands` is checked for: a valid mesh, the same volume and the same area of each face, no face across a cut, the same keys for faces given in another order, exact undo and redo, and no change by a second call.
 
+- **Run on one machine only,** with clang-cl: these tests and those of the editor, the splitting and the commands that share code with them. All other tests were compiled there, and CI runs them.
+- **The long run** passed before the random prisms were divided into a short and a long run. The code of the operator hasn't changed since.
+
 ## Not tested
 
 - Pictures, drags and objects that refer to a cut face, which need forgedcc.
