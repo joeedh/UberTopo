@@ -1,6 +1,7 @@
 /* Faces that are flat except for rounding (topo/flat_enough.h; plan 2026-12-27-bent-faces, stage 1): the tolerance itself;
  * turned plates made, and plates turned by their corners; a wall bent round an axis; a real twist, refused; thin faces and
- * places far from the origin; the tolerance's upper limit; and float and quantized meshes, which have no tolerance. */
+ * places far from the origin; the tolerance's upper limit; corners added on the edges of a face, which change nothing; and
+ * float and quantized meshes, which have no tolerance. */
 
 #include "ubertopo/topo/face_tess.h"
 
@@ -198,6 +199,124 @@ void test_upper_limit()
   UT_CHECK(!builds(l));
 }
 
+/* ---- corners added on the edges change nothing: not the plane, the distance from it, or the narrow side ---- */
+struct Outline {
+  std::vector<geom::Point<double>> pts;
+  std::vector<uint32_t> off{0};
+
+  void loop(const std::vector<V3> &corners)
+  {
+    for (const V3 &p : corners) {
+      pts.push_back(ops_test::point(p));
+    }
+    off.push_back(uint32_t(pts.size()));
+  }
+  topo::FaceFlatness flatness() const
+  {
+    return topo::face_flatness<double>(geom::PolyView<double>{{pts.data(), pts.size()}, {off.data(), off.size()}});
+  }
+  topo::FaceFlatness of_points() const
+  {
+    return topo::points_flatness({pts.data(), pts.size()});
+  }
+  /* every edge of the loops in @p pieces pieces, most of them near one end, and every loop from another corner */
+  Outline split(std::mt19937 &rng, int pieces) const
+  {
+    Outline out;
+    for (size_t l = 0; l + 1 < off.size(); l++) {
+      std::vector<V3> corners;
+      for (uint32_t i = off[l]; i < off[l + 1]; i++) {
+        const auto &a = pts[i], &b = pts[i + 1 < off[l + 1] ? i + 1 : off[l]];
+        for (int s = 0; s < pieces; s++) {
+          const double t = std::pow(double(s) / pieces, 3);
+          corners.push_back({a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])});
+        }
+      }
+      std::rotate(corners.begin(), corners.begin() + long(rng() % corners.size()), corners.end());
+      out.loop(corners);
+    }
+    return out;
+  }
+};
+
+/* the same answer and nearly the same numbers: an added corner is off its edge by rounding */
+void same_flatness(const topo::FaceFlatness &a, const topo::FaceFlatness &b)
+{
+  const bool same = a.flat() == b.flat() && std::fabs(a.off() - b.off()) < 2e-12 && std::fabs(a.tolerance - b.tolerance) < 1e-9 * a.tolerance;
+  UT_CHECK(same);
+  if (!same) {
+    fprintf(stderr, "  -> off %.17g and %.17g, tolerance %.17g and %.17g\n", a.off(), b.off(), a.tolerance, b.tolerance);
+  }
+}
+
+void test_added_corners()
+{
+  std::mt19937 rng(44);
+  for (int i = 0; i < 100; i++) {
+    const double w = between(rng, 1, 60), d = between(rng, 1, 60);
+    const Turn t = ops_test::random_turn(rng, i % 2 ? 1000 : 0);
+    const std::vector<V3> square = {{0, 0, 0}, {w, 0, 0}, {w, d, 0}, {0, d, 0}};
+    const std::vector<V3> bent_l = {{0, 0, 0}, {w, 0, 0}, {w, d / 3, 0}, {w / 4, d / 3, 0}, {w / 4, d, 0}, {0, d, 0}};
+    const std::vector<V3> hole = {{w / 8, d / 8, 0}, {w / 8, d / 4, 0}, {w / 5, d / 4, 0}, {w / 5, d / 8, 0}};
+    for (int shape = 0; shape < 3; shape++) {
+      /* one corner up, to 0.97 and 1.03 times where the answer changes */
+      const auto raised = [&](double up) {
+        std::vector<V3> outer = shape == 1 ? bent_l : square;
+        outer[2][2] = up;
+        Outline o;
+        o.loop(outer);
+        if (shape == 2) {
+          o.loop(hole);
+        }
+        for (auto &p : o.pts) {
+          p = ops_test::point(t({p[0], p[1], p[2]}));
+        }
+        return o;
+      };
+      for (const bool points : {false, true}) {
+        const auto ask = [&](const Outline &o) { return points ? o.of_points() : o.flatness(); };
+        const topo::FaceFlatness one = ask(raised(1e-3));
+        const double limit = 1e-3 * one.tolerance / one.off();
+        for (const double part : {0.97, 1.03}) {
+          const Outline o = raised(part * limit);
+          UT_CHECK(ask(o).flat() == (part < 1));
+          same_flatness(ask(o), ask(o.split(rng, 1))); /* another first corner only */
+          same_flatness(ask(o), ask(o.split(rng, 65)));
+        }
+      }
+    }
+  }
+
+  /* corners rounded to 32-bit numbers: some squares are flat enough and some aren't, and splitting edges changes neither */
+  uint32_t flat = 0;
+  for (int i = 0; i < 200; i++) {
+    const double side = between(rng, 0.5, 6);
+    const Turn t = ops_test::random_turn(rng, 200);
+    Outline o;
+    o.loop({t({0, 0, 0}), t({side, 0, 0}), t({side, side, 0}), t({0, side, 0})});
+    for (auto &p : o.pts) {
+      p = {double(float(p[0])), double(float(p[1])), double(float(p[2]))};
+    }
+    const Outline more = o.split(rng, 65);
+    flat += o.flatness().flat();
+    same_flatness(o.flatness(), more.flatness());
+    same_flatness(o.of_points(), more.of_points());
+    /* and as a mesh of one face */
+    const Outline *const both[2] = {&o, &more};
+    for (const Outline *x : both) {
+      Lists l;
+      ops_test::Face f;
+      for (const auto &p : x->pts) {
+        f.push_back(l.add({p[0], p[1], p[2]}));
+      }
+      l.faces.push_back(f);
+      UT_CHECK(builds(l) == o.flatness().flat());
+    }
+  }
+  printf("  %u of 200 squares with 32-bit corners are flat enough\n", flat);
+  UT_CHECK(flat > 20 && flat < 180);
+}
+
 /* ---- only double has a tolerance: a corner one small step up ---- */
 template <geom::CoordType C> void test_type(bool takes)
 {
@@ -244,6 +363,7 @@ int main()
   test_twist();
   test_bent_wall();
   test_upper_limit();
+  test_added_corners();
   test_type<double>(true);
   test_type<float>(false);
   test_type<geom::Lattice>(false);
