@@ -1,6 +1,6 @@
 # Bending a mesh that already exists
 
-- **Status:** draft 3, waiting for the owner's answers. Nothing is built. Drafts 1 and 2 were each tested by a fresh reader ([first test](2026-12-27-bent-faces/pressure-test.md),
+- **Status:** draft 3. The owner answered yes to questions 1 and 2 on 2026-12-27. Questions 3 and 4 are open. Nothing is built. Drafts 1 and 2 were each tested by a fresh reader ([first test](2026-12-27-bent-faces/pressure-test.md),
   [second test](2026-12-27-bent-faces/pressure-test-2.md)), and this draft answers both. The upper limit of the tolerance and the command for bands are new in draft 3, and nobody has tried them.
 - **Date:** 2026-12-27, written against `26fd24b`.
 - **Asked by:** the owner, through forgedcc. Agents should be able to bend, twist or smooth a mesh they have already made, and get the right shape.
@@ -75,7 +75,7 @@ A bent face is not a curved surface. UberTopo folds it into triangles and picks 
 | The split face's key | is gone until undo, so an object reference to it finds nothing. `sourceIds` leads to the new faces |
 | New keys | follow from the old key and the cut: the same call gives the same keys, in any order of the list [run] |
 | Materials and other values on faces and their sides | copied to each triangle [run]. Values that are declared as amounts are divided by area [read, `propagate.h`] |
-| UVs and other values at corners | kept: all 156 corners were right [run] |
+| UVs and other values at corners | kept: all 156 corners were right [run]. The editor's rules for values do this by themselves, because a split between old corners copies their values [read, `propagate.h`] |
 | Values on the new edges | the column's default [run], so a new edge is no UV seam |
 | Solid and empty marks | kept [run]. A face between two solids still separates them [run] |
 | Other values on a solid's inside | **can be lost** [run], because the inside is named after its faces. Splitting faces in a plugin does this already. No script command writes such values [inferred] |
@@ -204,6 +204,12 @@ They keep working as today, except that holes in bent faces are refused. What th
 
 - **What it would do:** cut a mesh, or some of its faces, along parallel planes, so that there are corners where the shape should bend. The shape itself doesn't change.
 - **What exists:** the editor can split an edge and split a face from corner to corner, and plugins can use both [read, `editor.h`]. Scripts have neither.
+- **Values at new corners** are interpolated along the edge that is cut, by the same rules [read, `editor_impl_vertex_edge.h`]. The command needs no code of its own for UVs.
+- **In the procedural graph** (the owner asked on 2026-12-27 whether it belongs there too):
+  - The graph has no op that moves the points of a finished shape [read, `shape_ops.h`]. Bands alone would give it nothing to bend, so there it belongs together with ops that bend or twist.
+  - `sweep` splits a side into two triangles by itself when it bends by more than a step [read, `sweep.cc`], so the graph has the first half of this plan already, for one op.
+  - Shapes in the graph are on whole steps, and the editor works on a mesh. So the function that finds the cuts should be shared, as PD-005 says, and each side writes the result in its own way.
+  - An op can't change once it is in the kept texts. So the script command comes first, and the graph's ops get a plan of their own that uses what was learned.
 - **What its plan has to settle:** faces with holes, points and wires; keys, materials and UVs along the cut; cuts that pass through a corner or along an edge; and how a caller says where the cuts go.
 
 ## Stages
