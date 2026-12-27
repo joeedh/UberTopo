@@ -209,11 +209,14 @@ What a pick gives, following coredcc's rule for copies (its `docs/render-instanc
   - About 98 ms: bookkeeping of ids for all operations (lists, sorting, hashes). `filter` has 27 of them, `wire.span` 15, `attr.get` 14.
   - About 32 ms: renaming ids at the borders of groups. The other operations need 25 to 35 ms themselves, `place.connectors` 13 of them.
 - **Why:** the evaluator's cache keeps whole results. One moved pole changes the input of `wire.span`, so all its rows run again [read].
-- **The change:** keep each wire by what it is made of (direction, height, sag, ends, radius, material, depth) and use it again in the next run. That gives the same as
-  making again only the spans beside the pole, without working out which those are.
-- **The gain:** the graph takes 161 ms instead of 505 [run]. A whole edit takes 501 ms instead of 845.
-- **To do:** a place beside `proc::Cache` in `Generators` with a limit, which forgets what the last run didn't use. A test that results are the same with and without
-  it, also after random edits.
+- **The change** (corrected after its own [pressure test](2026-12-26-bodies-as-copies/wires-kept-test.md)): each finished wire is an ordinary entry of `proc::Cache`, and the next run finds it there.
+  - An op reaches the cache through two small functions on `OpCall`. So it works without coredcc too.
+  - The key is what the wire is made of: the op's name and version, distance in plan, height difference, sag, radius, material, the ids of the wire and its two ends, and the depth.
+  - The cache's limit in bytes and its rule "longest unused goes first" decide what is forgotten. Forgetting what the last run didn't use would have lost the gain after an undo, a drag back or an
+    edit elsewhere.
+- **The gain:** in the prototype the graph took 161 ms instead of 505, and a whole edit 501 ms instead of 845 [run]. The prototype kept everything in a static map, so this has to be measured again.
+- **It doesn't help** when the sag or the radius changes, since all wires are new then, nor above about 15,000 different wires, where the cache is full [inferred].
+- **Tests:** results are the same with an empty cache after random edits of poles, sag, radius and material, and the number of wires that were found again is counted.
 - **After that,** the bookkeeping is the largest part. It would need another plan, since it is in every operation.
 
 ## 8. Stages
@@ -252,7 +255,8 @@ Tests in the `dcc` folder are built with MSVC only in forgedcc's CI, not here. S
   - Cut faces colored by object need a mesh for each first material.
   - Bounced light, UV sets and bounds read the pieces on the CPU, and need the same care.
 
-**Stage 2, UberTopo: wires are kept between runs** ([section 7](#7-the-graphs-time-for-wires-a-change-of-its-own)). It doesn't depend on the other stages.
+**Stage 2, UberTopo: wires are kept between runs** ([section 7](#7-the-graphs-time-for-wires-a-change-of-its-own)). It doesn't depend on the other stages. The
+[pressure test](2026-12-26-bodies-as-copies/wires-kept-test.md) has the design, the wrong builds that a test has to catch, and the measurements to make.
 
 **Stage 3, UberTopo: the list, off unless the host asks.**
 - A setting on `dcc::Generators`, for example `list_bodies(true)`. Without it a block lists only wires, and moving the pin changes nothing. The setting is part of what `shown` hashes, so that
