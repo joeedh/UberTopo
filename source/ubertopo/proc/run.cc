@@ -26,6 +26,37 @@ Value convert(const Value &v, TypeId to)
   return out;
 }
 
+/* ---- Values that ops keep ---- */
+
+Hash128 OpCall::kept_key(std::string_view kind, const Hash128 &key) const
+{
+  Hasher128 h(ident::tag::ProcKept);
+  h.str(view(op_->name)).u32(op_->version).str(kind).h128(key);
+  return h.finish();
+}
+
+Datum OpCall::find_kept(std::string_view kind, const Hash128 &key)
+{
+  const Vector<Datum, 1> *known = cache_ ? cache_->find(kept_key(kind, key)) : nullptr;
+  if (!known) {
+    return Datum();
+  }
+  kept_hits_++;
+  return (*known)[0];
+}
+
+void OpCall::keep(std::string_view kind, const Hash128 &key, const Datum &value)
+{
+  const Hash128 whole = kept_key(kind, key);
+  if (!cache_ || cache_->find(whole)) {
+    return;
+  }
+  Vector<Datum, 1> values;
+  values.append(value);
+  cache_->insert(*table_, whole, values);
+  kept_made_++;
+}
+
 /* A definition, prepared for one run. */
 struct Plan {
   const Definition *def = nullptr;
@@ -733,8 +764,11 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
   call.node_ = node.id;
   call.id_depth_ = rule_.depth_in_id ? depth : 0;
   call.max_ids_ = limits_.max_ids;
+  call.cache_ = cache_.limit() > 0 ? &cache_ : nullptr;
   call.given_.resize(op.outputs.size());
   op.fn(call);
+  stats.kept_made += call.kept_made_;
+  stats.kept_hits += call.kept_hits_;
   if (call.failed_) {
     string message = std::move(call.message_);
     if (call.blamed_ >= 0) {

@@ -33,7 +33,10 @@ struct RunLimits {
   int64_t max_ids = 1 << 24;
   /** Bytes of all values in the run, by estimate: literals, inputs, state, what ops and renames gave, whether
    * now or from the cache, and grids from the data source. All of them stay until the run ends. Each object,
-   * each part of one (TypeFns::parts) and each Datum counts once. The run's own tables aren't in it (see max_steps). */
+   * each part of one (TypeFns::parts) and each Datum counts once. The run's own tables aren't in it (see max_steps).
+   *
+   * If the cache threw out a value that an op kept, and still has a result that holds it, an equal new one counts again.
+   * So the sum can depend a little on earlier runs. */
   int64_t max_bytes = int64_t(2) << 30;
 };
 
@@ -50,6 +53,9 @@ struct RunStats {
   RenameCount renames;
   /** Values that left or entered a group and that the cache had already. */
   int64_t rename_hits = 0;
+  /** Values that ops kept for later calls (OpCall::keep()), and those that they found. */
+  int64_t kept_made = 0;
+  int64_t kept_hits = 0;
   /** What RunLimits::max_bytes counts, in three parts. An object is in the part of the value that had it first,
    * so a value that only passes through a group adds its book to renamed_bytes and not its content. */
   int64_t given_bytes = 0; /* literals, inputs, state, grids from the data source */
