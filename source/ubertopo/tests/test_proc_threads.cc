@@ -1,5 +1,6 @@
 /* proc/: four runs at once (proc/run.h), each by a worker with everything of its own. Each evaluates the
- * fence of data/proc and a graph with a list, a large grid and a switch, and has to give what one gives alone.
+ * fence of data/proc, a graph with a list, a large grid and a switch, and the power line, whose wires are kept in the
+ * worker's cache. It has to give what one gives alone.
  * The thread sanitizer in CI (gcc-tsan) says whether they share anything. It leaves out test_proc_run, so
  * this is a program of its own, and has to stay short. A worker may not use UT_CHECK or the static tables
  * of the other tests. */
@@ -9,6 +10,7 @@
 
 #include "ubertopo/proc/data_source.h"
 #include "ubertopo/proc/nodes/compare.h"
+#include "ubertopo/shape/all_ops.h"
 
 #include <atomic>
 #include <chrono>
@@ -30,6 +32,8 @@ using Lines = std::vector<std::string>;
 /** Read once. The workers only read it. */
 struct Files {
   std::string graph, frames[kFrames], expected;
+  /** The power line, its values, and those with a corner somewhere else. */
+  std::string line, line_values[2];
 };
 
 std::string read_file(const std::string &name)
@@ -118,6 +122,10 @@ public:
       say("the table", why);
       return;
     }
+    if (!shape::add_all_ops(line_table_, why)) {
+      say("the table of the line", why);
+      return;
+    }
     /* the default holds a list, which is why a table can't be shared */
     ListBuilder b(table_.type(sizes_)->list);
     const Value entry = number(0.25);
@@ -146,6 +154,7 @@ public:
     for (int round = 0; round < 2; round++) {
       fence(files, round);
       sizes(round);
+      power_line(files, round);
     }
   }
 
@@ -161,23 +170,23 @@ private:
     return out.c_str();
   }
 
-  bool read(const std::string &text, Program &program, Layout &layout)
+  bool read(const OpTable &table, const std::string &text, Program &program, Layout &layout)
   {
     Error error;
-    if (!read_graph(text, table_, Limits(), program, layout, error)) {
+    if (!read_graph(text, table, Limits(), program, layout, error)) {
       say("the graph", error.describe());
       return false;
     }
     return true;
   }
 
-  bool run_once(const Program &program, const Layout &layout, const RunValues &values, const State &state,
-                int round, RunResult &r)
+  bool run_once(const OpTable &table, Cache &cache, const Program &program, const Layout &layout,
+                const RunValues &values, const State &state, int round, RunResult &r)
   {
     RunOptions options;
     options.tier = RunTier::Strict;
     options.data = &data_;
-    if (!run(program, table_, layout, values, state, cache_, options, r)) {
+    if (!run(program, table, layout, values, state, cache, options, r)) {
       say("the run", r.error.describe());
       return false;
     }
@@ -191,7 +200,7 @@ private:
   {
     Program program;
     Layout layout;
-    if (!read(files.graph, program, layout)) {
+    if (!read(table_, files.graph, program, layout)) {
       return;
     }
     State state;
@@ -202,7 +211,7 @@ private:
       if (!read_values(files.frames[i], program, table_, layout, hash_graph_text(files.graph), Limits(), values, error)) {
         return say("the values", error.describe());
       }
-      if (!run_once(program, layout, values, state, round, r)) {
+      if (!run_once(table_, cache_, program, layout, values, state, round, r)) {
         return;
       }
       state = r.state;
@@ -216,7 +225,7 @@ private:
   {
     Program program;
     Layout layout;
-    if (!read(graph_text(kSizes), program, layout)) {
+    if (!read(table_, graph_text(kSizes), program, layout)) {
       return;
     }
     Vector<ValueSlot> slots;
@@ -231,19 +240,45 @@ private:
     for (double level : {0.0, 1.0}) {
       values.inputs = Vector<Value>{number(level)};
       RunResult r;
-      if (!run_once(program, layout, values, State(), round, r)) {
+      if (!run_once(table_, cache_, program, layout, values, State(), round, r)) {
         return;
       }
       lines.push_back("level " + std::to_string(int(level)) + " body " + hex(r.outputs[0].content_hash()));
     }
   }
 
-  OpTable table_;
+  /** Each worker makes the wires itself, and finds only its own. */
+  void power_line(const Files &files, int round)
+  {
+    Program program;
+    Layout layout;
+    if (!read(line_table_, files.line, program, layout)) {
+      return;
+    }
+    for (const std::string &text : files.line_values) {
+      RunValues values;
+      Error error;
+      RunResult r;
+      if (!read_values(text, program, line_table_, layout, hash_graph_text(files.line), Limits(), values, error)) {
+        return say("the values of the line", error.describe());
+      }
+      if (!run_once(line_table_, line_cache_, program, layout, values, State(), round, r)) {
+        return;
+      }
+      std::string line = std::to_string(r.stats.kept_made) + " wires made, " + std::to_string(r.stats.kept_hits) + " found";
+      for (const Datum &v : r.outputs) {
+        line += " " + hex(v.content_hash());
+      }
+      lines.push_back(line);
+    }
+  }
+
+  OpTable table_, line_table_;
   proc_spike::SpikeTypes types_;
   TypeId sizes_ = kNoType, samples_ = kNoType;
   GridName grid_;
   MemoryData data_;
-  Cache cache_;
+  Cache cache_, line_cache_;
 };
 
 } // namespace
@@ -256,6 +291,12 @@ int main()
   for (int i = 0; i < kFrames; i++) {
     files.frames[i] = read_file("fence.frame" + std::to_string(i + 1) + ".values.txt");
   }
+  files.line = read_file("power_line.graph.txt");
+  files.line_values[0] = files.line_values[1] = read_file("power_line.values.txt");
+  std::string &moved = files.line_values[1];
+  const std::string row = "row \"e\" 264 42 0";
+  UT_CHECK(moved.find(row) != std::string::npos);
+  moved.replace(moved.find(row), row.size(), "row \"e\" 264 45 0");
 
   const auto start = std::chrono::steady_clock::now();
   Lines got[kWorkers];
@@ -286,7 +327,11 @@ int main()
     frames += alone.lines[size_t(i)] + "\n";
   }
   UT_CHECK(frames == files.expected);
-  UT_CHECK(alone.lines.size() == 2 * (2 * kFrames + 2));
+  UT_CHECK(alone.lines.size() == 2 * (kFrames * 2 + 4));
+  /* the first line makes all of its wires, and the second only those of the last spans */
+  const bool has_lines = alone.lines.size() >= 10;
+  UT_CHECK(has_lines && alone.lines[8].find(" wires made, 0 found") != std::string::npos);
+  UT_CHECK(has_lines && alone.lines[9].find(", 0 found") == std::string::npos);
   UT_CHECK(alone.lines.size() < 8 || alone.lines[6] != alone.lines[7]); /* the switch had two sides */
   for (const Lines &mine : got) {
     UT_CHECK(mine == alone.lines);
