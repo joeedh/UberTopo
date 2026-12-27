@@ -361,6 +361,38 @@ void test_holes()
   p.r.check();
 }
 
+/* ---- a hole that isn't on its face, and a hole in a bent face ---- */
+void test_hole_off_the_face()
+{
+  Ops p;
+  const PersistentId h0 = content_hash(p.k());
+  const PersistentId front = p.face_on(1, 0);
+  std::vector<double> poly = front_rect(1, 1, 2, 2);
+  poly[3 * 2 + 1] = -0.25;
+  const cd::Status off = p.run(*p.hole, p.hole_inputs(front, poly)).status();
+  UT_CHECK(has(off, SC::FailedPrecondition, "ubertopo.complex.cutHole: NonPlanarFace at face " + dcc::id_key(front)));
+  UT_CHECK(has(off, SC::FailedPrecondition, "corner 2 of the hole is 0.25 off the face"));
+  UT_CHECK(content_hash(p.k()) == h0);
+  /* off by rounding only */
+  poly[3 * 2 + 1] = -1e-17;
+  UT_CHECK(p.run(*p.hole, p.hole_inputs(front, poly)).ok() && p.valid());
+
+  /* a complex that allows bent faces: the front's upper corners pushed apart */
+  Ops q;
+  dcc::test_access::mutable_complex(q.r.data(q.r.a))->set_allows_projectable(true);
+  unowned_writes()[&q.k()]++;
+  const PersistentId bent = q.face_on(1, 0);
+  topo::VertRef corner;
+  q.k().verts.for_each_live([&](uint32_t v) {
+    const d3 at = q.k().pos(topo::VertRef(v));
+    corner = at[0] == 4 * kU && at[1] == 0 && at[2] == 4 * kU ? topo::VertRef(v) : corner;
+  });
+  const topo::Editor<C>::Point to[1] = {{4 * kU, -kU, 4 * kU}};
+  UT_CHECK(dcc::test_access::mutable_editor(q.r.data(q.r.a))->set_positions({&corner, 1}, to) == EditCode::Ok);
+  const cd::Status in_bent = q.run(*q.hole, q.hole_inputs(bent, front_rect(0.5, 0.5, 1, 1))).status();
+  UT_CHECK(has(in_bent, SC::FailedPrecondition, "NonPlanarFace at face " + dcc::id_key(bent) + " (the face is bent"));
+}
+
 /* ---- addFace: a floor in a box, as one step; a re-run gives the same key; a face with a hole ---- */
 void test_add_face()
 {
@@ -556,6 +588,7 @@ int main()
   test_twice_and_seeds();
   test_expect_version();
   test_holes();
+  test_hole_off_the_face();
   test_add_face();
   test_refusals();
   test_shapes();

@@ -11,6 +11,8 @@
  * - paths are keyed by persistent ID and survive row changes;
  * - foldFrom refuses transactions that aren't adjacent.
  *
+ * - a co that would bend a face is refused with what helps, and bends it in a
+ *   complex that allows that, as setPositions does;
  * - keys: a badly spelled one is InvalidArgument, a duplicated ID ambiguous;
  * - a sub without redo, run inside an EditCommand's transaction, is refused. */
 
@@ -381,6 +383,40 @@ void test_keys()
   const cd::Status amb = cd::getValue(*d.ctx, dup).status();
   UT_CHECK(amb.code() == cd::StatusCode::FailedPrecondition &&
            std::string(amb.message()).find("ambiguous persistent ID") != std::string::npos);
+}
+
+/* co follows setPositions' rule for bent faces */
+void test_co_bends()
+{
+  constexpr double kU = 1.0 / 256; /* the rig's box is [0, 4]^3 in these units */
+  for (const bool projectable : {false, true}) {
+    Dp d;
+    if (projectable) {
+      dcc::test_access::mutable_complex(d.r.data(d.r.a))->set_allows_projectable(true);
+      unowned_writes()[&d.k(d.r.a)]++;
+    }
+    ident::PersistentId corner;
+    d.k(d.r.a).verts.for_each_live([&](uint32_t v) {
+      const auto p = d.k(d.r.a).pos(topo::VertRef(v));
+      corner = p[0] == 4 * kU && p[1] == 4 * kU && p[2] == 4 * kU ? d.k(d.r.a).vert_id(topo::VertRef(v)) : corner;
+    });
+    const std::string path = d.vert_path("a", corner);
+    const ident::PersistentId h0 = content_hash(d.k(d.r.a));
+    /* rounding doesn't bend a face */
+    UT_CHECK(d.set_co(path, 4 * kU, 4 * kU, 4 * kU + 1e-17).ok() && d.r.undo().ok());
+    UT_CHECK(content_hash(d.k(d.r.a)) == h0);
+    const cd::Status s = d.set_co(path, 4 * kU, 4 * kU, 5 * kU);
+    if (projectable) {
+      UT_CHECK(s.ok() && validate(d.k(d.r.a), topo::ValidateLevel::Global).ok());
+      UT_CHECK(d.r.undo().ok() && content_hash(d.k(d.r.a)) == h0);
+      continue;
+    }
+    const std::string m = s.message();
+    UT_CHECK(s.code() == cd::StatusCode::FailedPrecondition && content_hash(d.k(d.r.a)) == h0);
+    UT_CHECK(m.find("NonPlanarFace at face ") != std::string::npos);
+    UT_CHECK(m.find("the move would bend this face by 0.0009") != std::string::npos);
+    UT_CHECK(m.find("Move the face's corners together with ubertopo.complex.setPositions") != std::string::npos);
+  }
 }
 
 /* foldFrom on hand-made commands: transactions with another between them
@@ -773,6 +809,7 @@ int main()
   test_in_exec();
   test_watcher();
   test_keys();
+  test_co_bends();
   test_fold_adjacency();
   test_kit();
   test_preflight_two_on_one();
