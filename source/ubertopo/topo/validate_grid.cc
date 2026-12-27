@@ -171,7 +171,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
 
   /* 2. face-face contact around each listed face */
   std::set<std::pair<uint32_t, uint32_t>> bad_pairs;
-  util::Vector<uint32_t, 16> near_wires;
+  util::Vector<uint32_t, 16> near_wires, crossed;
   Candidates cand;
   auto wire_near = [&](uint32_t w, const Box &b) {
     if (!k.edges.live(w) || k.edge_coedge(EdgeRef(w))) {
@@ -218,10 +218,10 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
           near_wires.append(w);
         }
       }
+      crossed.clear();
       auto report = [&](uint32_t g) {
-        const std::pair<uint32_t, uint32_t> pr{std::min(f, g), std::max(f, g)};
-        if (bad_pairs.insert(pr).second) {
-          rep.add(VC::FaceIntersection, ElemKind::Face, pr.first, pr.second);
+        if (bad_pairs.insert({std::min(f, g), std::max(f, g)}).second) {
+          crossed.append(g);
         }
       };
       auto known_bad = [&](uint32_t g) { return bad_pairs.count({std::min(f, g), std::max(f, g)}) != 0; };
@@ -249,6 +249,11 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
         if (tg && b.overlaps(r->tri_boxes[ti]) && tri_pair_bad(f, tf, g, *tg)) {
           report(g);
         }
+      }
+      /* by face: which faces are entered by triangles depends on the cell size */
+      Candidates::uniq(crossed);
+      for (uint32_t g : crossed) {
+        rep.add(VC::FaceIntersection, ElemKind::Face, std::min(f, g), std::max(f, g));
       }
     }
   }
