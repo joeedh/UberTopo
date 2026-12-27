@@ -122,6 +122,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 ## 6. Hard parts and risks
 
 ### 6.1 Slanted faces must be exactly flat
+- This is about shapes on a grid, which the graph makes. Meshes with `double` numbers accept faces that are flat except for rounding (DEC-031).
 - The builder refuses a face whose points aren't exactly in one plane, unless the complex opts in to
   *projected* faces (`BuildPolicy::allow_projectable_faces`, `topo/builder.h`).
 - A vertical wall is always exact. A window in a wall that isn't along an axis usually isn't: its corners get

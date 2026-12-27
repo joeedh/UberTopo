@@ -516,7 +516,8 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   P2 plan. The realised API is
   [design 07](design/core-data-model/07-topology-api.md).
 - **Owner decisions:**
-  - **Opt-in projectable faces.** Non-planar faces are accepted only when client code
+  - **Opt-in projectable faces** (changed by DEC-031: faces that are flat except for rounding need no
+    opt-in in `double` meshes). Non-planar faces are accepted only when client code
     sets `BuildPolicy::allow_projectable_faces`. Such a face must project to a simple
     polygon with holes along an axis-aligned plane, and its geometry is the
     triangulation of that projection, not a best-fit plane.
@@ -1167,6 +1168,25 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   buildings. How parts get finer limits, and which grid step they use, is not decided yet.
 - **Printed test bracket:** the owner will install a slicer for it and has a Prusa MK4. The filament is still open.
   PrusaSlicer is our suggestion, since it is the maker's own slicer and the only one we have run.
+
+---
+
+## DEC-031 — Faces that are flat except for rounding are accepted in `double` meshes
+
+- **Date:** 2026-12-27, by the owner, answering question 2 of the plan
+  [2026-12-27-bent-faces.md](plans/2026-12-27-bent-faces.md). Changes DEC-014, which said that a face must be exactly flat unless the maker of
+  the mesh opts out with `allow_projectable_faces`.
+- **The rule:** a face counts as flat if all its corners, those of its holes included, are within a tolerance of one plane. The tolerance is the larger of
+  - a millionth of the face's narrow side (its area divided by its length), at most 0.000025 units, and
+  - 16 rounding steps of the face's largest coordinate.
+- **Only in meshes with `double` numbers.** `float` and quantized meshes still need exactly flat faces, because their rounding steps are so large that a real bend would pass.
+- **What is lost:** a mistake smaller than the tolerance is no longer refused. One corner of a rectangle can be off by four times the tolerance:
+  - about a hundredth of a millimeter in a wall of 3 m by 3 m, if a unit is a meter,
+  - at most a tenth of a millimeter, which a square of about 35 m reaches. Larger faces have the same limit.
+  - The rounding steps are only the larger part for very narrow faces, or extremely far from the origin.
+- **Consequences:**
+  - A face that isn't exactly flat carries the projection mark, also in meshes without the opt-in. Code that wants to know whether a face is bent asks `face_is_bent`, not the mark.
+  - A hole is refused in a face that is really bent, also in meshes with the opt-in, because it would fold the rest of the face in another way.
 
 ---
 

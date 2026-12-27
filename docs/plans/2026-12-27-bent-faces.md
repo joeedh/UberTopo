@@ -1,7 +1,7 @@
 # Bending a mesh that already exists
 
-- **Status:** draft 3. The owner answered yes to questions 1 and 2 on 2026-12-27. Questions 3 and 4 are open. Nothing is built. Drafts 1 and 2 were each tested by a fresh reader ([first test](2026-12-27-bent-faces/pressure-test.md),
-  [second test](2026-12-27-bent-faces/pressure-test-2.md)), and this draft answers both. The upper limit of the tolerance and the command for bands are new in draft 3, and nobody has tried them.
+- **Status:** draft 3. The owner answered yes to all four questions on 2026-12-27. Stage 1 (the tolerance and the holes) is built, see [Outcome of stage 1](#outcome-of-stage-1). Stages 2 to 4 are not built. Drafts 1 and 2 were each tested by a fresh reader ([first test](2026-12-27-bent-faces/pressure-test.md),
+  [second test](2026-12-27-bent-faces/pressure-test-2.md)), and this draft answers both. The upper limit of the tolerance and the command for bands are new in draft 3. Stage 1 checked the limit. Nobody has tried the command.
 - **Date:** 2026-12-27, written against `26fd24b`.
 - **Asked by:** the owner, through forgedcc. Agents should be able to bend, twist or smooth a mesh they have already made, and get the right shape.
 - **Marks:** [run] was tried in a throwaway program for draft 2, [test] comes from the first pressure test, [test 2] from the second, [draft 1] was run for draft 1, [read] was seen in the code,
@@ -22,20 +22,24 @@
 
 ## For the owner
 
-1. **Should scripts get a command that splits faces into triangles?**
+All four were answered on 2026-12-27.
+
+1. **Should scripts get a command that splits faces into triangles?** Answer: yes.
    - Recommended: yes. It is what makes bending, twisting and smoothing possible.
    - What a user notices: a rectangle becomes two triangles, so a mesh of boxes has about twice as many faces. The new faces have new keys. Colors, materials and
      texture positions stay.
-2. **Should UberTopo accept faces that are flat except for rounding?**
+2. **Should UberTopo accept faces that are flat except for rounding?** Answer: yes ([DEC-031](../decisions.md)).
    - Recommended: yes, in every mesh with `double` numbers, which is what scripts make. A face counts as flat if its corners are within a millionth of its narrow side of one plane.
    - What a user notices: turning a shape by its corners, making a turned box, slanted extrusions and holes in slanted faces work without an option.
    - What is lost: a mistake smaller than that is no longer refused. One corner of a wall of 3 m by 3 m can be about a hundredth of a millimeter off. The limit grows with the face, and
      stops at about a tenth of a millimeter, which a square of about 35 m reaches (if a unit is a meter).
    - It changes your decision DEC-014, which says that a face must be exactly flat unless the maker of the mesh opts out.
-3. **Is it right to drop the switch that allows bent faces in an existing mesh?**
+3. **Is it right to drop the switch that allows bent faces in an existing mesh?** Answer: yes, it is dropped.
    - Recommended: yes. It can be added later if a real need appears, and draft 1's trial of it still holds.
    - What a user notices: a face can't be bent and keep its key. Meshes that are made with `projectable` work as before, except that holes in bent faces are refused.
-4. **Should there also be a command that cuts a finished mesh into bands?**
+4. **Should there also be a command that cuts a finished mesh into bands?** Answer: yes.
+   - It comes first as a script command, with a plan of its own on the branch `mesh-bands` (`docs/plans/2026-12-27-mesh-bands.md`).
+   - Bands in the procedural graph come later, together with ops that bend or twist, in a plan of their own.
    - Recommended: yes, as a stage of its own with a short plan first. Without it, only meshes that were made with bands can be bent well.
    - What a user notices: "twist this box" and "bend this plate here" work on a mesh that is already there. Without the command, a box twisted by 45° loses 10 % of its volume, a plate can't
      be bent in its middle, and an agent has to make the mesh again.
@@ -173,7 +177,7 @@ A bent face is not a curved surface. UberTopo folds it into triangles and picks 
 
 ## Messages
 
-Each keeps the words `NonPlanarFace at face <key>`, which forgedcc's tests look for. The advice is added by the command, and only where it helps.
+Stage 1 uses other advice until the command exists, see its outcome. Each keeps the words `NonPlanarFace at face <key>`, which forgedcc's tests look for. The advice is added by the command, and only where it helps.
 
 | Where | Added text |
 |---|---|
@@ -214,7 +218,7 @@ They keep working as today, except that holes in bent faces are refused. What th
 
 ## Stages
 
-1. **The tolerance and the holes** (UberTopo): the shared function, everything that has to ask it, the hole's refusal, and `co`. Stage 2 needs the function, and without it the advice to split
+1. **The tolerance and the holes** (UberTopo, **built**): the shared function, everything that has to ask it, the hole's refusal, and `co`. Stage 2 needs the function, and without it the advice to split
    would be given for faces that are only rounded.
    - A new entry in `decisions.md` that changes DEC-014. Design 07 and the comment at `types.h:42` follow.
    - Tests: the tables above; `float` and quantized meshes keep today's answers; the number of charts stays the same after a turn; points and wires on turned faces. `test_ops_extrude` and
@@ -223,7 +227,7 @@ They keep working as today, except that holes in bent faces are refused. What th
 2. **Splitting** (UberTopo): `ops/triangulate`, the command, the option `split` on `setPositions`, the faster check where it is safe, and the advice in the messages.
    - Tests: the tables above, the same diagonals on both sides of plates, a tip of another solid closer than the tolerance, and time for 20,000 faces.
    - After this stage, meshes that have corners where they should bend can be bent.
-3. **Bands** (UberTopo), if question 4 is answered yes. It gets a short plan and a test of its own first.
+3. **Bands** (UberTopo). It gets a plan and a test of its own first, on the branch `mesh-bands`.
 4. **forgedcc** (for its session): the pin, the script helpers, `docs/plugins.md` ("Flat faces") and `docs/scripting-geometry.md`. Then repeat the trial with a model: "bend this shape" and
    "twist this shape", also on a thin part. It can start after stage 2.
    - `compareRenders` reports every pixel of a split face as changed, because it compares keys [read]. The guide says: split first, then take the picture to compare with.
@@ -233,6 +237,66 @@ They keep working as today, except that holes in bent faces are refused. What th
 - **Shading.** Splitting makes the picture show the real shape, with visible facets. Three choices: a normal for each triangle, one for each corner within a face, or normals averaged across
   neighbouring faces. Only the last looks smooth [test]. To be decided with pictures of all three.
 - **The switch,** if someone needs bent faces that keep their keys.
+
+## Outcome of stage 1
+
+Built on 2026-12-27. The rule is in `topo/flat_enough.h`, and [DEC-031](../decisions.md) and
+[design 07](../design/core-data-model/07-topology-api.md) describe it.
+
+**What was tried**
+
+| Edit, on 200 meshes unless it says otherwise | Accepted |
+|---|---|
+| Making a turned plate, and turning a plate by its corners: at the origin, up to 100,000 units away, and with a thickness of 0.0001 | all |
+| Bending a wall of 4 to 15 pieces round an axis (100 walls) | all |
+| Extruding the top of a turned box in a random direction | all |
+| Two holes computed on a slanted face, and a hole 3e-6 off it | all |
+| Turning a mesh with a point and a wire on a face, three times (100 meshes) | all |
+| Twisting a box by 1° | none |
+| A hole with one corner 1e-5 off the face | none |
+
+- **The upper limit works.** On squares with sides of 50, 100, 1,000 and 10,000, one corner could be 0.00009 off and not 0.00011.
+- **`float` and quantized meshes** give today's answers: one step off is refused.
+- **`unwrap`** gives a turned box 6 charts, a turned U-shape 10 and a turned cylinder 4, as before the turn.
+- **Corners added on an edge** don't change whether a face is flat enough. This was asked for by the plan for bands (branch `mesh-bands`). The distance is measured from the middle between the highest and the lowest corner,
+  and the narrow side comes from the area and its center, so neither depends on how many corners an edge has. It holds for 100 squares, L-shapes and squares with a hole, 3 % below and above the limit,
+  with each edge split unevenly into 65 pieces and each outline started at another corner, and for 200 squares whose corners were rounded to 32-bit numbers.
+- **Undo and redo** are exact in all of these.
+- **No recorded hash changed,** not even in `test_edit_random`. The second pressure test saw changes there because the prototype gave quantized meshes a tolerance too.
+- **Three tests expected a refusal that is gone on purpose:** a slanted extrusion (`test_ops_extrude`), a turn by the corners (`test_edit_set_positions`) and a turned copy of a box (`test_dcc_proc_placement`).
+  They now expect success. The test body behind the last one also refused every face with a flag, and now ignores the mark.
+- **Nothing got slower.** Three runs of each version in turn, before and after the change, for a box with 20,184 faces that lies along the axes. The best times: making it 118 and 116 ms, moving every corner
+  2.76 and 2.75 s, the full validation 2.47 and 2.50 s, `unwrap` 0.74 and 0.75 s. The same box turned was refused before. Now it takes 1.7 s to move, 1.4 s to validate and 0.86 s to unwrap.
+
+**More places that ask the shared function** than the plan listed: `open_edges`, which finds the outline of a missing face, the flips that improve a flat face's
+triangles, and the check for wires that pass through a face.
+
+**Where the built code differs from the plan**
+
+- **`split_edge` and `weld` still need exact positions.** A split point has to be exactly on the edge, and welded vertices have to be at the same place. The middle of a slanted edge is
+  often not exactly on it, and is then refused with `NotOnEdge`, as before. The faces round the edge do get the tolerance.
+- **Joining** (`join_faces`, `unimprint`) accepts two faces if one of them carries the mark and the other doesn't, as long as both are flat enough. The joined face has to be flat enough too.
+- **An edit that makes a face narrower can be refused.** The tolerance follows the narrow side, so a cut can leave a piece that is no longer flat enough for its own size. It is refused
+  with `NonPlanarFace`, which is the safer choice.
+- **Holes in bent faces are refused in every number type,** and also in meshes made with `projectable`.
+- **`co`** calls `set_positions`. In a mesh made with `projectable` it can now bend a face that was flat. The editor's own `set_position` still refuses that.
+- **The messages** don't name `triangulate`, which doesn't exist yet:
+
+| Where | Text after `NonPlanarFace at face <key>` |
+|---|---|
+| `setPositions` | "the move would bend this face by 0.31. Move all the face's corners in one call so that it stays flat, or make the mesh with triangles where it should bend" |
+| `co` | the same, with "Move the face's corners together with ubertopo.complex.setPositions" |
+| `cutHole`, bent face | "the face is bent, and a hole would change its shape: cut holes while the face is flat" |
+| `cutHole`, hole off the face | "corner 2 of the hole is 0.25 off the face: compute the corners on the face's plane" |
+| `extrude` | only the distance, "its side would be bent by 0.1". With the tolerance, no test has reached this message in a `double` mesh |
+
+- **The number in "bend this face by"** is the distance from the best plane. One corner of a rectangle that is 1.25 off gives 0.31.
+
+**For stage 2**
+
+- `face_is_bent` (`topo/face_tess.h`) says whether a face is really bent, and `face_flatness` gives its plane and tolerance.
+- The advice in the messages is set with `EditSession::on_bend` and in `ops/hole.cc`.
+- `editor.h` was about to pass 40 KB, so its options and `intern_geom` moved to `editor_options.h` and `editor_intern.h`.
 
 ## Left out on purpose
 
@@ -273,7 +337,7 @@ They keep working as today, except that holes in bent faces are refused. What th
 
 ## Not checked yet
 
-- Everything through coredcc and forgedcc: commands, drags, pictures and saved files. Both trials used the editor directly.
+- Drags, pictures and saved files through coredcc and forgedcc. Both trials used the editor directly. Stage 1 has tests of the commands `setPositions` and `cutHole` and of `co`.
 - Older builds opening files that have such faces.
-- The upper limit of the tolerance, the command for bands, and how fast a split is with the check skipped only where that is safe.
+- The command for bands, and how fast a split is with the check skipped only where that is safe.
 - Faces nearly folded onto each other, holes right beside an edge, and curved edges.

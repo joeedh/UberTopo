@@ -130,8 +130,8 @@ No stage needed a change of the rule of levels, of the graph text's grammar, of 
 
 **What the plan left open**
 - **A host names three more types:** `frame`, `proto` and `connector`. The enum `mate` needs no payload, because only a parameter has it. **Closed** (2026-12-24): `register_proc_graphs` registers the types itself.
-- **Turns that aren't along the axes:** `body.realize` rounds nothing. A box in such a turn has sides that are no longer exactly flat, and then the op fails with `NonPlanarFace`.
-  So the test uses a box for 8 turns along the axes and a body of triangles for other turns, and it checks the error. What the real op does is [open](2026-12-24-placement-record/frames.md#frames-and-a-bodys-grid) and belongs to plan 5.
+- **Turns that aren't along the axes:** `body.realize` rounds nothing. A box in such a turn has sides that are no longer exactly flat, and then the op failed with `NonPlanarFace`.
+  So the test used a box for 8 turns along the axes and a body of triangles for other turns, and it checked the error. Since 2026-12-27 the box is accepted in the other turns too, because the test's bodies have `double` numbers (DEC-031). What the real op does is [open](2026-12-24-placement-record/frames.md#frames-and-a-bodys-grid) and belongs to plan 5.
 - **No rows** are an error of `body.realize`, because a test body can't be empty.
 
 **What is different in G2**
