@@ -2,7 +2,7 @@
 
 #include "ubertopo/dcc/proc/read_definition.h"
 #include "ubertopo/ident/id.h"
-#include "ubertopo/proc/list.h"
+#include "ubertopo/proc/value/list.h"
 
 #include "coredcc/graph/kind.h"
 #include "coredcc/graph/node_type.h"

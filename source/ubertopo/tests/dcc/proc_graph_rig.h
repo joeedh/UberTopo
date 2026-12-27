@@ -19,7 +19,7 @@
 
 #include "../support/proc_rig.h"
 
-#include "ubertopo/proc/op_call.h"
+#include "ubertopo/proc/run/op_call.h"
 
 #include <initializer_list>
 #include <string>

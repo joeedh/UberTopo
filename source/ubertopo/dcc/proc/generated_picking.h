@@ -12,9 +12,9 @@
  * - A number is only right for the mesh that it came from. After another run it can be another face.
  */
 
-#include "ubertopo/shape/body_search.h"
-#include "ubertopo/shape/placed_faces.h"
-#include "ubertopo/shape/placed_mesh.h"
+#include "ubertopo/shape/draw/body_search.h"
+#include "ubertopo/shape/draw/placed_faces.h"
+#include "ubertopo/shape/draw/placed_mesh.h"
 
 #include "coredcc/scene/instance_index.h"
 #include "coredcc/scene/pick.h"

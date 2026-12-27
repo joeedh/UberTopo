@@ -4,7 +4,7 @@
  * ops.md). */
 
 #include "ubertopo/gen/terrain/terrain.h"
-#include "ubertopo/shape/measured.h"
+#include "ubertopo/shape/path/measured.h"
 
 namespace ubertopo::terrain {
 

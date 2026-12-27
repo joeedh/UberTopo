@@ -2,7 +2,7 @@
 
 /* The ops on roads (docs/design/procedural-terrain.md). */
 
-#include "ubertopo/proc/op_table.h"
+#include "ubertopo/proc/graph/op_table.h"
 
 namespace ubertopo::road {
 

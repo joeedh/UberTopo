@@ -6,7 +6,7 @@
 #include "support/proc_site.h"
 #include "support/shape_wires.h"
 
-#include "ubertopo/shape/wire_list.h"
+#include "ubertopo/shape/wire/wire_list.h"
 
 #include <algorithm>
 #include <chrono>

@@ -2,12 +2,13 @@
 
 /** \file
  * The copies that the block `ubertopo.Generated` shows: its wires (generated_wires.h), and after them the bodies that
- * are repeated, if the host asked for those (shape/body_mesh.h; docs/plans/2026-12-26-bodies-as-copies.md, section 3).
- * It is what the block's RenderInstances gives. GeneratedPicking finds the bodies, and GeneratedWires the wires.
+ * are repeated, if the host asked for those (shape/draw/body_mesh.h; docs/plans/2026-12-26-bodies-as-copies.md,
+ * section 3). It is what the block's RenderInstances gives. GeneratedPicking finds the bodies, and GeneratedWires the
+ * wires.
  */
 
 #include "ubertopo/dcc/proc/generated_wires.h"
-#include "ubertopo/shape/body_copies.h"
+#include "ubertopo/shape/draw/body_copies.h"
 
 #include "coredcc/scene/render_geometry.h"
 

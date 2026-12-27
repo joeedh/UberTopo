@@ -13,15 +13,17 @@ target_link_libraries(ubertopo_ident INTERFACE util)
 
 # proc/: the procedural graph's IR, its text form and the op table (plan
 # 2026-12-23-bridge-spike). A run part: no coredcc, and no geometry either (DEC-027).
-add_library(ubertopo_proc STATIC proc/cache.cc proc/check.cc proc/data_source.cc proc/datum.cc proc/grid.cc proc/ids.cc
-            proc/line_reader.cc proc/list.cc proc/nodes/assembly.cc proc/nodes/collection.cc
-            proc/nodes/collection_form.cc proc/nodes/collection_ops.cc proc/nodes/column_call.cc
-            proc/nodes/column_choice.cc proc/nodes/column_ops.cc proc/nodes/compare.cc proc/nodes/frame.cc
-            proc/nodes/layout.cc proc/nodes/place_mate.cc
-            proc/nodes/place_move.cc proc/nodes/placement.cc proc/nodes/prototype.cc proc/nodes/random_pick.cc
-            proc/nodes/vector_ops.cc proc/number_ops.cc
-            proc/op_table.cc proc/read_graph.cc proc/run.cc proc/script.cc proc/state.cc proc/text.cc proc/values.cc
-            proc/write_graph.cc)
+add_library(ubertopo_proc STATIC
+  proc/graph/check.cc proc/graph/op_table.cc proc/graph/script.cc proc/graph/values.cc
+  proc/nodes/columns/collection.cc proc/nodes/columns/collection_form.cc proc/nodes/columns/collection_ops.cc
+  proc/nodes/columns/column_call.cc proc/nodes/columns/column_choice.cc proc/nodes/columns/column_ops.cc
+  proc/nodes/columns/compare.cc proc/nodes/columns/number_ops.cc proc/nodes/columns/random_pick.cc
+  proc/nodes/columns/vector_ops.cc
+  proc/nodes/place/assembly.cc proc/nodes/place/frame.cc proc/nodes/place/layout.cc proc/nodes/place/place_mate.cc
+  proc/nodes/place/place_move.cc proc/nodes/place/placement.cc proc/nodes/place/prototype.cc
+  proc/run/cache.cc proc/run/ids.cc proc/run/run.cc proc/run/state.cc
+  proc/text/line_reader.cc proc/text/read_graph.cc proc/text/text.cc proc/text/write_graph.cc
+  proc/value/data_source.cc proc/value/datum.cc proc/value/grid.cc proc/value/list.cc)
 target_link_libraries(ubertopo_proc PUBLIC ubertopo_ident util)
 
 # curves/: exact curves with certified bounds (plan P4a); evaluated in double,
@@ -97,16 +99,20 @@ target_link_libraries(ubertopo_ops PUBLIC ubertopo_topo)
 
 # shape/: outlines, shapes and the bodies made of them, as values and ops of procedural graphs (plan
 # 2026-12-24-simple-building). body.realize joins bodies with csg/. A run part: no coredcc.
-add_library(ubertopo_shape STATIC shape/frame_fit.cc shape/outline.cc shape/profile.cc shape/profile_ops.cc
-            shape/shape.cc shape/shape_maker.cc shape/shape_ops.cc shape/extrude.cc shape/shape_faces.cc shape/body.cc
-            shape/body_curves.cc
-            shape/body_finish.cc shape/openings.cc shape/openings_check.cc shape/roof.cc shape/path.cc
-            shape/path_ops.cc shape/stations.cc shape/bends.cc shape/heights.cc shape/alignment_ops.cc
-            shape/road_line.cc shape/corner_checks.cc shape/section.cc shape/sweep_ops.cc
-            shape/sweep.cc shape/footprints.cc shape/face_cross.cc shape/revolve.cc shape/mirror.cc
-            shape/body_columns.cc shape/wire.cc shape/placed_part.cc shape/join_parts.cc shape/realize.cc
-            shape/drawn_faces.cc shape/tessellated_body.cc shape/body_kinds.cc shape/body_copies.cc
-            shape/placed_mesh.cc shape/wire_tube.cc shape/wire_list.cc shape/surface_normals.cc shape/placed_faces.cc shape/body_search.cc shape/all_ops.cc)
+add_library(ubertopo_shape STATIC
+  shape/all_ops.cc
+  shape/body/body.cc shape/body/body_columns.cc shape/body/body_curves.cc shape/body/body_finish.cc
+  shape/draw/body_copies.cc shape/draw/body_kinds.cc shape/draw/body_search.cc shape/draw/drawn_faces.cc
+  shape/draw/placed_faces.cc shape/draw/placed_mesh.cc shape/draw/surface_normals.cc shape/draw/tessellated_body.cc
+  shape/faces/extrude.cc shape/faces/openings.cc shape/faces/openings_check.cc shape/faces/roof.cc
+  shape/faces/shape.cc shape/faces/shape_faces.cc shape/faces/shape_maker.cc shape/faces/shape_ops.cc
+  shape/join/join_parts.cc shape/join/placed_part.cc shape/join/realize.cc
+  shape/path/alignment_ops.cc shape/path/bends.cc shape/path/footprints.cc shape/path/heights.cc shape/path/path.cc
+  shape/path/path_ops.cc shape/path/road_line.cc shape/path/stations.cc
+  shape/profile/corner_checks.cc shape/profile/frame_fit.cc shape/profile/outline.cc shape/profile/profile.cc
+  shape/profile/profile_ops.cc shape/profile/section.cc
+  shape/sweep/face_cross.cc shape/sweep/mirror.cc shape/sweep/revolve.cc shape/sweep/sweep.cc shape/sweep/sweep_ops.cc
+  shape/wire/wire.cc shape/wire/wire_list.cc shape/wire/wire_tube.cc)
 target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg)
 
 # gen/: what makes one kind of thing for the ops of graphs, each in a target of its own and without coredcc (DEC-027).

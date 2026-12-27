@@ -6,8 +6,8 @@
 #include "proc_graph_maker.h"
 #include "proc_prototypes.h"
 
-#include "ubertopo/proc/nodes/column_choice.h"
-#include "ubertopo/proc/nodes/layout.h"
+#include "ubertopo/proc/nodes/columns/column_choice.h"
+#include "ubertopo/proc/nodes/place/layout.h"
 
 namespace ubertopo::test {
 

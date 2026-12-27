@@ -1,8 +1,8 @@
 #include "ubertopo/dcc/proc/bridge.h"
 
 #include "ubertopo/dcc/proc/kind.h"
-#include "ubertopo/proc/list.h"
-#include "ubertopo/proc/script.h"
+#include "ubertopo/proc/graph/script.h"
+#include "ubertopo/proc/value/list.h"
 
 #include "coredcc/graph/provider.h"
 #include "coredcc/graph/socket_type.h"

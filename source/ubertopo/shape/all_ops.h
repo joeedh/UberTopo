@@ -2,7 +2,7 @@
 
 /* The table of ops of buildings, barriers and power lines. */
 
-#include "ubertopo/proc/op_table.h"
+#include "ubertopo/proc/graph/op_table.h"
 
 namespace ubertopo::shape {
 

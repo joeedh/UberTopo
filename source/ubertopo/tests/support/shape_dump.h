@@ -6,7 +6,7 @@
  *
  * The points are in metres. The first loop of a face is the outer one, counter-clockwise from outside. */
 
-#include "ubertopo/shape/shape.h"
+#include "ubertopo/shape/faces/shape.h"
 #include "ubertopo/shape/units.h"
 
 #include <cstdio>

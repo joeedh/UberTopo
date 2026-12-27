@@ -200,5 +200,5 @@ Part of [the debugging guide](../debugging.md): ASan, UBSan, TSan, leak reports,
   upper 32 bits and a small number in the lower ones (2026-12-23).
 - **Cause:** `hash::hash(int)` is the overload that a `uint64_t` gets, so the upper half of the key is cut off before
   `mixHash` sees it. All frames fell into the same few places, and each lookup went through the whole chain.
-- **Fix / technique:** mix the key before it goes into the map (`Runner::key_of()` in `proc/run.cc`), or use a struct
+- **Fix / technique:** mix the key before it goes into the map (`Runner::key_of()` in `proc/run/run.cc`), or use a struct
   with `computeHash()`. litestl's hash is unchanged. Time a loop of growing length when a map's key has two parts.

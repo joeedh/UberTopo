@@ -4,7 +4,7 @@ Status: **built** (2026-12-23), by the [bridge spike](../plans/2026-12-23-bridge
 core](../plans/2026-12-23-evaluator-core-outcome.md). The [placement record](../plans/2026-12-24-placement-record-outcome.md) added types and ops
 (2026-12-24), and left the grammar as it was. Since plan 5, later versions still read what this one wrote (see ["Old texts"](#old-texts)). A whole
 example is `facade.graph.txt` with `facade.values.txt` in `source/ubertopo/tests/data/proc/`, and one with placements is `placement.graph.txt`
-with `placement.values.txt`. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/format.h`.
+with `placement.values.txt`. The code is `source/ubertopo/proc/`; its grammar in short form is in `proc/text/format.h`.
 
 A procedural graph is written as two texts:
 
@@ -170,7 +170,7 @@ The second hash is cut short here.
 - **NaN and infinity** are refused, in the text and in a file.
 
 **The file of a large grid** is called `HASH.grid`, with the hash as it is in the text (32 hexadecimal digits). `write_grid()` makes one, and
-`FolderData` reads those of a folder (`proc/data_source.h`).
+`FolderData` reads those of a folder (`proc/value/data_source.h`).
 
 ```
 ubertopo-grid 1
@@ -305,7 +305,7 @@ def d1 script
 - **It is turned into nodes** (`math.add`, `math.sub`, `math.mul`, `math.div`) when a program is checked and again when
   it runs. The `op` lines list those ops, so the script's hash covers their versions.
 - **The language is the spike's and will be thrown away.** It has `name = expression;` with `+ - * /`, numbers and
-  parentheses. `proc/script.h` has its grammar.
+  parentheses. `proc/graph/script.h` has its grammar.
 - **An error** names the definition and the line and column in the script: `line 9, d1: script line 2, column 13: ...`.
 - Files without scripts are written as before, with the same hashes.
 

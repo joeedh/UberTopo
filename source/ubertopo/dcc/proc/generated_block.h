@@ -18,7 +18,7 @@
 #include "ubertopo/dcc/proc/generated_picking.h"
 #include "ubertopo/dcc/proc/height_block.h"
 #include "ubertopo/dcc/proc/translate.h"
-#include "ubertopo/shape/placed_mesh.h"
+#include "ubertopo/shape/draw/placed_mesh.h"
 
 #include "coredcc/base/runtime.h"
 #include "coredcc/lib/bag_refs.h"

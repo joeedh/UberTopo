@@ -2,7 +2,7 @@
 
 /* The op corridor.place (docs/design/procedural-terrain.md). */
 
-#include "ubertopo/proc/op_call.h"
+#include "ubertopo/proc/run/op_call.h"
 
 namespace ubertopo::road {
 

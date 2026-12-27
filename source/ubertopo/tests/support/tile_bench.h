@@ -7,8 +7,8 @@
 #include "proc_run_times.h"
 #include "proc_terrain_proof.h"
 
-#include "ubertopo/proc/data_source.h"
-#include "ubertopo/shape/placed_mesh.h"
+#include "ubertopo/proc/value/data_source.h"
+#include "ubertopo/shape/draw/placed_mesh.h"
 
 namespace ubertopo::test {
 

@@ -5,7 +5,7 @@
  * behind it. */
 
 #include "ubertopo/gen/road/corridor.h"
-#include "ubertopo/shape/road_line.h"
+#include "ubertopo/shape/path/road_line.h"
 
 namespace ubertopo::road {
 

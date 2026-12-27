@@ -203,7 +203,7 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 ## An op takes 1 ms, but its run takes 100
 
 - **Symptom:** a run of `proc/` with 100,000 rows takes 84 to 250 ms, and a timer in the op's function shows 0.3 to 23 ms.
-- **Cause:** the runner's own work for the ids. `OutputBook` (`proc/ids.cc`) sorts the ids of each input and output, twice for a collection's rows.
+- **Cause:** the runner's own work for the ids. `OutputBook` (`proc/run/ids.cc`) sorts the ids of each input and output, twice for a collection's rows.
   Sorting is 60 to 80% of the run.
 - **Fix / technique:** the remedies are in [stage 8 of plan 3](../plans/2026-12-23-evaluator-core-outcome/stage-8-proof.md#where-a-run-with-100000-rows-spends-its-time).
   - **To profile a file of a static library without touching the repository:** copy the `.cc` file, put timers into the copy, and build a program

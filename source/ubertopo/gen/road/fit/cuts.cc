@@ -4,7 +4,7 @@
 #include "ubertopo/gen/road/daylight_build.h"
 #include "ubertopo/gen/road/fit/crossings.h"
 #include "ubertopo/gen/terrain/follow.h"
-#include "ubertopo/proc/text.h"
+#include "ubertopo/proc/text/text.h"
 #include "ubertopo/topo/for_each_pulled.h"
 
 namespace ubertopo::road {

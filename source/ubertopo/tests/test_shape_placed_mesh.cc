@@ -1,4 +1,4 @@
-/* The mesh that a host draws of a run's results (shape/placed_mesh.h), against the faces of the bodies.
+/* The mesh that a host draws of a run's results (shape/draw/placed_mesh.h), against the faces of the bodies.
  *
  *   test_shape_placed_mesh              all tests
  *   test_shape_placed_mesh --dump FILE  writes the mesh of the building of plan 5 as JSON, for a picture
@@ -8,9 +8,9 @@
 #include "support/proc_barriers_proof.h"
 #include "support/shape_build.h"
 
-#include "ubertopo/proc/nodes/assembly.h"
-#include "ubertopo/shape/body_search.h"
-#include "ubertopo/shape/placed_faces.h"
+#include "ubertopo/proc/nodes/place/assembly.h"
+#include "ubertopo/shape/draw/body_search.h"
+#include "ubertopo/shape/draw/placed_faces.h"
 
 #include <cstring>
 

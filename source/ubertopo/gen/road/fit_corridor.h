@@ -5,7 +5,7 @@
 
 #include "ubertopo/gen/road/corridor.h"
 #include "ubertopo/gen/terrain/terrain.h"
-#include "ubertopo/shape/path.h"
+#include "ubertopo/shape/path/path.h"
 
 namespace ubertopo::road {
 

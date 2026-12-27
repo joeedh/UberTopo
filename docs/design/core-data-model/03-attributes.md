@@ -299,7 +299,7 @@ struct Schema {
     1 solid, 2 empty ([01 §6](01-cell-complex.md#6-shells-and-regions-maintenance-model)).
     A later medium goes beside it: air means empty, any other medium solid, and a region
     without one keeps its occupancy.
-  - *Built for the bodies of procedural graphs* (`shape/body.h`), all on faces: `sem.class` and `mat.name`, `uint32`
+  - *Built for the bodies of procedural graphs* (`shape/body/body.h`), all on faces: `sem.class` and `mat.name`, `uint32`
     numbers in the body's sorted lists of names, `mat.thickness`, a `double` in metres (0: not stated), and `proc.draw`,
     the draw key.
 - **Material lookup.** Material properties live in a **material table**, which is

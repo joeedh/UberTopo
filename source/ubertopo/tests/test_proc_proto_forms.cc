@@ -4,7 +4,7 @@
 
 #include "support/proc_prototypes.h"
 
-#include "ubertopo/proc/state.h"
+#include "ubertopo/proc/run/state.h"
 
 #include <cmath>
 #include <cstring>

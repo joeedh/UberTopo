@@ -8,11 +8,11 @@
  * reference evaluator (proc_reference.h) call it, each with ids of its own. So a kernel may compare
  * ids, and nothing in its result may depend on their values or their order. */
 
-#include "ubertopo/proc/ids.h"
-#include "ubertopo/proc/nodes/prototype.h"
-#include "ubertopo/proc/number_ops.h"
-#include "ubertopo/proc/op_call.h"
-#include "ubertopo/proc/run.h"
+#include "ubertopo/proc/nodes/columns/number_ops.h"
+#include "ubertopo/proc/nodes/place/prototype.h"
+#include "ubertopo/proc/run/ids.h"
+#include "ubertopo/proc/run/op_call.h"
+#include "ubertopo/proc/run/run.h"
 
 #include "proc_rig.h"
 

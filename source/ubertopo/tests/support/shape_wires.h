@@ -7,7 +7,7 @@
 #include "shape_sweeps.h"
 
 #include "ubertopo/curves/catenary.h"
-#include "ubertopo/shape/wire.h"
+#include "ubertopo/shape/wire/wire.h"
 #include "ubertopo/topo/validate.h"
 
 #include <cmath>

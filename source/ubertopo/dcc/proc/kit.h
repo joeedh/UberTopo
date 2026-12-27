@@ -6,7 +6,7 @@
  */
 
 #include "ubertopo/dcc/proc/snapshot.h"
-#include "ubertopo/proc/op_table.h"
+#include "ubertopo/proc/graph/op_table.h"
 
 #include "coredcc/base/kit.h"
 #include "coredcc/base/runtime.h"

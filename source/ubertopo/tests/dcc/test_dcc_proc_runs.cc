@@ -15,7 +15,7 @@
 #include "proc_fence.h"
 #include "proc_times.h"
 
-#include "ubertopo/proc/run.h"
+#include "ubertopo/proc/run/run.h"
 
 #include <cstring>
 

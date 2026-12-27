@@ -3,7 +3,7 @@
 /* For the proc/ tests: a table of ops on numbers (and a few names of types, as nothing here runs),
  * a graph that uses every part of the IR text, and random programs. */
 
-#include "ubertopo/proc/format.h"
+#include "ubertopo/proc/text/format.h"
 
 #include "../ut_test.h"
 

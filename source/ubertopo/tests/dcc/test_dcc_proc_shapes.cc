@@ -11,12 +11,12 @@
 #include "../support/shape_sweeps.h"
 #include "../support/shape_wires.h"
 
-#include "ubertopo/proc/nodes/assembly.h"
-#include "ubertopo/proc/nodes/prototype.h"
+#include "ubertopo/proc/nodes/place/assembly.h"
+#include "ubertopo/proc/nodes/place/prototype.h"
 #include "ubertopo/shape/all_ops.h"
-#include "ubertopo/shape/body.h"
-#include "ubertopo/shape/realize.h"
-#include "ubertopo/shape/shape.h"
+#include "ubertopo/shape/body/body.h"
+#include "ubertopo/shape/faces/shape.h"
+#include "ubertopo/shape/join/realize.h"
 
 #include "coredcc/graph/node_type.h"
 

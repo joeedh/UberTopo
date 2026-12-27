@@ -1,13 +1,13 @@
 #pragma once
 
-/* Compares a mesh that lists its repeated bodies (shape/body_mesh.h) with one of the same bodies that doesn't, face by
- * face, and makes bodies with a given number of triangles. */
+/* Compares a mesh that lists its repeated bodies (shape/draw/body_mesh.h) with one of the same bodies that doesn't, face
+ * by face, and makes bodies with a given number of triangles. */
 
 #include "placed_mesh_check.h"
 #include "shape_joins.h"
 
-#include "ubertopo/shape/body_copies.h"
-#include "ubertopo/shape/placed_faces.h"
+#include "ubertopo/shape/draw/body_copies.h"
+#include "ubertopo/shape/draw/placed_faces.h"
 
 namespace ubertopo::test {
 

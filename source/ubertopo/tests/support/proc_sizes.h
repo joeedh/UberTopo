@@ -1,6 +1,6 @@
 #pragma once
 
-/* The estimates of memory (proc/bytes.h, TypeFns::bytes and TypeFns::parts, Cache::bytes) beside what litestl's
+/* The estimates of memory (proc/value/bytes.h, TypeFns::bytes and TypeFns::parts, Cache::bytes) beside what litestl's
  * allocator counts. */
 
 #include "proc_bench.h"

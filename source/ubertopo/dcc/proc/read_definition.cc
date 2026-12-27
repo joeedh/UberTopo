@@ -1,7 +1,7 @@
 #include "ubertopo/dcc/proc/read_definition.h"
 
 #include "ubertopo/dcc/proc/kind.h"
-#include "ubertopo/proc/list.h"
+#include "ubertopo/proc/value/list.h"
 
 #include "coredcc/graph/socket_type.h"
 

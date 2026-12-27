@@ -10,7 +10,7 @@
 #include "support/proc_sizes.h"
 #include "support/shape_joins.h"
 
-#include "ubertopo/shape/placed_part.h"
+#include "ubertopo/shape/join/placed_part.h"
 
 #include <chrono>
 #include <cstring>

@@ -4,7 +4,7 @@
 
 #include "proc_building.h"
 
-#include "ubertopo/shape/profile.h"
+#include "ubertopo/shape/profile/profile.h"
 #include "ubertopo/shape/units.h"
 
 namespace ubertopo::test {

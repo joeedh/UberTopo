@@ -7,7 +7,7 @@
  * no result depends on the order of ids. */
 
 #include "ubertopo/ops/mesh_arrays.h"
-#include "ubertopo/proc/op_call.h"
+#include "ubertopo/proc/run/op_call.h"
 #include "ubertopo/topo/complex.h"
 
 #include <initializer_list>
@@ -58,7 +58,7 @@ struct SpikeTypes {
  *   points.offset  points distance               -> points        a parallel row, to the left in plan
  *   points.follow  last target                   -> points        half way from `last` to `target`, by id
  *
- * Scripts need add_number_ops() (proc/number_ops.h) as well. */
+ * Scripts need add_number_ops() (proc/nodes/columns/number_ops.h) as well. */
 bool add_spike_ops(proc::OpTable &table, SpikeTypes &types, string &why);
 
 /** What a rename and body.place carry over of a body. */

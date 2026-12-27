@@ -9,9 +9,9 @@
 #include "proc_data.h"
 
 #include "ubertopo/gen/all_ops.h"
-#include "ubertopo/proc/nodes/placement.h"
-#include "ubertopo/shape/body.h"
-#include "ubertopo/shape/shape.h"
+#include "ubertopo/proc/nodes/place/placement.h"
+#include "ubertopo/shape/body/body.h"
+#include "ubertopo/shape/faces/shape.h"
 #include "ubertopo/shape/units.h"
 
 #include <algorithm>

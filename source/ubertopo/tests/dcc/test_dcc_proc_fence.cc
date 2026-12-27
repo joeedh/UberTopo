@@ -4,7 +4,7 @@
 
 #include "proc_graph_from_text.h"
 
-#include "ubertopo/proc/run.h"
+#include "ubertopo/proc/run/run.h"
 
 using namespace ubertopo;
 

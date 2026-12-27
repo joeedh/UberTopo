@@ -11,7 +11,7 @@
 #include "support/shape_joins.h"
 #include "support/shape_random.h"
 
-#include "ubertopo/shape/placed_part.h"
+#include "ubertopo/shape/join/placed_part.h"
 
 #include <cstdlib>
 

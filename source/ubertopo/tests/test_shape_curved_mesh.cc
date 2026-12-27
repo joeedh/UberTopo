@@ -5,8 +5,8 @@
 #include "support/shape_curved.h"
 #include "support/shape_joins.h"
 
-#include "ubertopo/shape/body_search.h"
-#include "ubertopo/shape/placed_faces.h"
+#include "ubertopo/shape/draw/body_search.h"
+#include "ubertopo/shape/draw/placed_faces.h"
 
 using namespace ubertopo;
 using namespace ubertopo::proc;

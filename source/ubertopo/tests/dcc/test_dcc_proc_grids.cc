@@ -7,8 +7,8 @@
 #include "height_grid_block.h"
 #include "proc_terrain_proof.h"
 
-#include "ubertopo/proc/data_source.h"
-#include "ubertopo/proc/run.h"
+#include "ubertopo/proc/run/run.h"
+#include "ubertopo/proc/value/data_source.h"
 
 #include <cmath>
 #include <filesystem>

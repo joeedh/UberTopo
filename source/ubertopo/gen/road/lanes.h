@@ -4,7 +4,7 @@
  * procedural-terrain.md; plan 2026-12-25-terrain-and-road, stage 5). The op road.lane adds one. Lengths are in
  * metres. */
 
-#include "ubertopo/proc/op_table.h"
+#include "ubertopo/proc/graph/op_table.h"
 
 namespace ubertopo::road {
 

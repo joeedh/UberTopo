@@ -6,11 +6,11 @@
 #include "proc_graph_maker.h"
 #include "proc_placements.h"
 
-#include "ubertopo/proc/nodes/column_choice.h"
-#include "ubertopo/proc/nodes/layout.h"
-#include "ubertopo/shape/body.h"
-#include "ubertopo/shape/profile.h"
-#include "ubertopo/shape/shape_maker.h"
+#include "ubertopo/proc/nodes/columns/column_choice.h"
+#include "ubertopo/proc/nodes/place/layout.h"
+#include "ubertopo/shape/body/body.h"
+#include "ubertopo/shape/faces/shape_maker.h"
+#include "ubertopo/shape/profile/profile.h"
 #include "ubertopo/shape/units.h"
 
 #include <functional>

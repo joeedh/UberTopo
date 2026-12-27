@@ -8,7 +8,7 @@
 #include "proc_data.h"
 #include "proc_placements.h"
 
-#include "ubertopo/proc/number_ops.h"
+#include "ubertopo/proc/nodes/columns/number_ops.h"
 
 #include <array>
 

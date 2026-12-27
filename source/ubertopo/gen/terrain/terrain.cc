@@ -2,7 +2,7 @@
 
 #include "ubertopo/gen/terrain/terrain.h"
 
-#include "ubertopo/proc/bytes.h"
+#include "ubertopo/proc/value/bytes.h"
 
 #include <cmath>
 

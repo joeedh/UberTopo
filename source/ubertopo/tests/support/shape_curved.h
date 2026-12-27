@@ -7,7 +7,7 @@
 #include "../gen/terrain_tile.h"
 #include "shape_wires.h"
 
-#include "ubertopo/shape/body_curves.h"
+#include "ubertopo/shape/body/body_curves.h"
 
 #include <map>
 

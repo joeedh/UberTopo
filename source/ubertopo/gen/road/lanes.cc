@@ -3,9 +3,9 @@
 #include "ubertopo/gen/road/lanes.h"
 
 #include "ubertopo/gen/road/saved_form.h"
-#include "ubertopo/proc/bytes.h"
-#include "ubertopo/proc/nodes/column_call.h"
-#include "ubertopo/shape/corner_checks.h"
+#include "ubertopo/proc/nodes/columns/column_call.h"
+#include "ubertopo/proc/value/bytes.h"
+#include "ubertopo/shape/profile/corner_checks.h"
 #include "ubertopo/shape/units.h"
 
 #include <algorithm>

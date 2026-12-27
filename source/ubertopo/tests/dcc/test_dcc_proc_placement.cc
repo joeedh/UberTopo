@@ -11,7 +11,7 @@
 
 #include "proc_placement_proof.h"
 
-#include "ubertopo/proc/run.h"
+#include "ubertopo/proc/run/run.h"
 
 #include <cmath>
 #include <cstring>
