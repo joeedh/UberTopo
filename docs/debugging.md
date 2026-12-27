@@ -183,6 +183,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 
 - An index consistency check passes with stale cached keys
 - An unrelated edit is refused for a fault far along a wire
+- Edits become slow after a box was cut into many small faces
 - A ray from a point offset off a face misses that face
 - A maximum of column versions says "unchanged" after undoing a barrier
 - Near-first `first_blocking` misses a block that `ordered_hits` shows

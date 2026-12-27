@@ -95,6 +95,8 @@ validation, the median. The machine was in use by other sessions.
   empty space. Left out until it matters: a region rebuild of such a model takes longer.
 - **Smaller faces added later:** level 0 is fixed when the grid is built, so faces much smaller than its cell crowd into few cells.
   That is so today. Levels below 0 would fix it, as a later change.
+  - Changed on 2026-12-27: the editor chooses the size again after many faces were updated (`edit/editor_grid.h`). A few small
+    faces among many large ones still crowd, since the size follows the median.
 - **Long walks:** a segment across the whole complex is walked in level-0 pieces, 10,000 for 1 km over 0.1 m. Also so today.
 
 ## Work
