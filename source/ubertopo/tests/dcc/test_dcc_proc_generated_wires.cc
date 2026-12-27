@@ -305,7 +305,7 @@ void test_random_edits()
   for (int i = 0; i < 40; i++) {
     const double value = 1 + rng.below(4);
     bool good = true;
-    switch (rng.below(8)) {
+    switch (rng.below(9)) {
     case 0:
       good = bump(*w, value / 8);
       break;
@@ -323,6 +323,9 @@ void test_random_edits()
       break;
     case 5:
       good = w->set_output(s, value < 2 ? "" : value < 3 ? "conductors" : value < 4 ? "poles" : "earth_wires");
+      break;
+    case 6:
+      good = w->set(test::kWireMaterial, cd::PropValue::ofString(value < 3 ? "copper" : "steel"));
       break;
     default:
       good = !w->history.canUndo() || w->undo();

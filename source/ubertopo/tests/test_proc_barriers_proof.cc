@@ -7,9 +7,9 @@
  *   test_proc_barriers_proof --times        measures; nothing is compared with a limit
  *   test_proc_barriers_proof --hashes       prints the hashes that every compiler has to give, after a change */
 
-#include "support/proc_barriers_proof.h"
 #include "support/proc_run_times.h"
 #include "support/proc_scene_dump.h"
+#include "support/proc_site.h"
 #include "support/proc_sizes.h"
 
 #include <cstring>
@@ -19,8 +19,6 @@ using namespace ubertopo::proc;
 using namespace ubertopo::test;
 
 namespace {
-
-using Kind = ValueSlot::Kind;
 
 /* Of output_hashes(). Every compiler has to give these bits. */
 struct Pinned {
@@ -34,53 +32,6 @@ std::string text_hash(const std::string &text)
 {
   return hash_text(ident::derive(ident::tag::TestOnly, std::string_view(text)));
 }
-
-/* One of the graphs with the values of its file. */
-struct Site : Bench {
-  std::string name, root;
-
-  explicit Site(const std::string &graph, const OpTable &ops = product_table(), const std::string &changed = "")
-      : name(graph)
-  {
-    table = &ops;
-    options.tier = RunTier::Strict;
-    const std::string text = read_file(name + ".graph.txt");
-    use(text);
-    Error error;
-    if (!read_values(read_file(name + ".values.txt"), program, *table, layout, hash_graph_text(text), Limits(), values,
-                     error))
-    {
-      fprintf(stderr, "%s\n", error.describe().c_str());
-      UT_CHECK(false);
-      exit(1);
-    }
-    root = view(program.defs[program.root].label);
-  }
-  /* Another value for an input of a node in the root. */
-  Site &give(int input, Value v, int64_t node = kGroupNode)
-  {
-    set(root.c_str(), node, std::move(v), Kind::Input, input);
-    return *this;
-  }
-  Site &path(const PathPoints &points, int64_t node = kPathNode)
-  {
-    set(root.c_str(), node, waypoint_list(points, *table));
-    return *this;
-  }
-  Site &spacing(double v)
-  {
-    return give(kSpacingInput, number(v), kStationsNode);
-  }
-  /* 0 is flat ground. */
-  Site &rise(double v)
-  {
-    return give(kRiseInput, number(v), kHillsNode);
-  }
-  const Collection &rows(int output) const
-  {
-    return static_cast<const Collection &>(*r.outputs[output].object());
-  }
-};
 
 const PathPoints kLinePath = {{"a", 0, 0}, {"b", 72, 21}, {"c", 132, 66}, {"d", 204, 87}, {"e", 264, 42}};
 const PathPoints kFencePath = {
