@@ -92,6 +92,8 @@ ut_test(test_shape_wire_list.cc ubertopo_generators ubertopo_shape ubertopo_proc
 target_compile_definitions(test_shape_wire_list PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 ut_test(test_shape_placed_mesh.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_placed_mesh PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+ut_test(test_shape_body_kinds.cc ubertopo_generators ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_shape_body_kinds PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 ut_test(test_shape_curved_mesh.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_curved_mesh PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the proof graphs of plan 2026-12-24-simple-building, without coredcc

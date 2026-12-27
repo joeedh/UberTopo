@@ -1,0 +1,55 @@
+#pragma once
+
+/* For placed_mesh.cc and body_kinds.cc: a body that is split into triangles, and how one of its faces gets into the
+ * arrays of a mesh. */
+
+#include "ubertopo/shape/placed_mesh.h"
+#include "ubertopo/shape/surface_normals.h"
+#include "ubertopo/topo/face_mesh.h"
+
+namespace ubertopo::shape {
+
+struct TessellatedBody {
+  topo::TessCache<geom::Lattice> triangles;
+  topo::FaceMesh mesh;
+  uint32_t rows = 0;
+  uint64_t wires = 0;
+  const litestl::attr::Column<uint32_t> *material = nullptr;
+  /** The numbers of the names in Body::materials that drawn faces have, ascending. */
+  Vector<uint32_t, 1> used;
+  PreparedSurfaces surfaces;
+
+  /** @p body has to live as long as this. */
+  void build(const Body &body);
+  uint32_t material_of(uint32_t face) const
+  {
+    return material ? (*material)[face] : 0;
+  }
+  /** The place in `used` of the material of a drawn face. */
+  uint32_t used_of(uint32_t face) const;
+};
+
+inline std::string_view text_of(const string &s)
+{
+  return std::string_view(s.c_str(), s.size());
+}
+/** The name in Body::materials with the number @p own. */
+inline std::string_view own_name(const Body &body, uint32_t own)
+{
+  return own < body.materials.size() ? text_of(body.materials[own]) : std::string_view();
+}
+
+/** A placement matrix only turns, moves and mirrors, so it takes normals like directions. */
+void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, float out[3]);
+
+/** What a face adds to the box of the mesh: its points, both exact and as they are stored. */
+struct PartBox {
+  double lo[3], hi[3];
+  bool any = false, finite = true;
+};
+/** Writes the vertices and indices of the face @p p of @p b into the places that @p part has for them in @p out.
+ * @p bent is only working memory. */
+void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceMeshPart &p, const DrawnFaces::Part &part,
+                Vector<litestl::math::double3> &bent, DrawnFaces &out, PartBox &box);
+
+} // namespace ubertopo::shape
