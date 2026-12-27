@@ -107,7 +107,7 @@ struct ChainOptions {
    * requested method (the two run on their own charts and are merged into
    * one step-1 output, which ChainDebug::step[0] holds). A chart the plane
    * method rejects goes on as any step-1 rejection does. Empty: none. The
-   * seam pipeline sets it for exactly coplanar, unpinned charts. */
+   * seam pipeline sets it for coplanar, unpinned charts (chart_is_coplanar). */
   std::span<const uint8_t> planar;
 };
 
@@ -121,12 +121,16 @@ struct ParamResult {
   ParamReport report;
 };
 
-/** Step 4's method: a planar face (face_proj_axis < 0) projected onto the
- * plane of its area vector, a non-planar one by Tutte+SD; acceptance with
- * the bound off. Reads ChartMode::Faces. */
+/** Step 4's method: a planar face projected onto the plane of its area
+ * vector, a bent one by Tutte+SD; acceptance with the bound off. Reads
+ * ChartMode::Faces. A face is planar if face_proj_axis < 0, or if @p flat
+ * says so. */
 class FaceMethod final : public Method {
 public:
   TutteSdOptions sd;
+  /** One byte per chart: its face isn't bent, though it may have a projection
+   * axis (topo/flat_enough.h). Empty: the axis decides. */
+  std::span<const uint8_t> flat;
 
   const char *name() const override
   {

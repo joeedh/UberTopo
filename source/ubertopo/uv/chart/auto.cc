@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "ubertopo/geom/coord.h"
+#include "ubertopo/topo/flat_enough.h"
 #include "ubertopo/uv/chart/cut.h"
 #include "ubertopo/uv/chart/graph.h"
 
@@ -556,12 +557,26 @@ template <geom::CoordType C> bool chart_is_coplanar(const topo::Complex<C> &k, c
   const auto &qa = k.pos(topo::VertRef(cs.uv_vert[int(a)]));
   const auto &qb = k.pos(topo::VertRef(cs.uv_vert[int(b)]));
   const auto &qc = k.pos(topo::VertRef(cs.uv_vert[int(t)]));
-  for (uint32_t u = v.uv_begin; u < v.uv_end; u++) {
-    if (T::orient3d(qa, qb, qc, k.pos(topo::VertRef(cs.uv_vert[int(u)]))) != 0) {
-      return false;
+  bool exact = true;
+  for (uint32_t u = v.uv_begin; u < v.uv_end && exact; u++) {
+    exact = T::orient3d(qa, qb, qc, k.pos(topo::VertRef(cs.uv_vert[int(u)]))) == 0;
+  }
+  if constexpr (topo::kFlatTolerance<C>) {
+    if (!exact) {
+      util::Vector<double3> pts;
+      for (uint32_t u = v.uv_begin; u < v.uv_end; u++) {
+        pts.append(k.pos(topo::VertRef(cs.uv_vert[int(u)])));
+      }
+      double3 across(0, 0, 0);
+      for (uint32_t t = v.judge_begin; t < v.judge_end; t++) {
+        const auto &tv = cs.judge.verts[int(t)];
+        const double3 &p = cs.uv_pos[int(tv[0])];
+        across = add(across, cross(sub(cs.uv_pos[int(tv[1])], p), sub(cs.uv_pos[int(tv[2])], p)));
+      }
+      return topo::points_flatness(std::span<const double3>(pts.data(), pts.size()), &across).flat();
     }
   }
-  return true;
+  return exact;
 }
 
 template bool chart_is_coplanar<double>(const topo::Complex<double> &, const ChartSet &, uint32_t);

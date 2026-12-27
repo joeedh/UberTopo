@@ -118,8 +118,10 @@ void auto_chart(const topo::ComplexBase &k, const LayoutView &view, const ChartS
 /** Whether every UV vertex of chart @p c of @p cs lies exactly on one plane:
  * a reference triangle (the first UV vertex a, the one farthest from it b,
  * the one maximizing |(b - a) x (x - a)|, in double) and C's exact orient3d
- * of it with every source position. False if the reference triangle is
- * within 2^-30 |b - a|^2 of degenerate (conservative). */
+ * of it with every source position. With double coordinates also a chart that
+ * is flat except for rounding (topo/flat_enough.h), so that turning a mesh
+ * doesn't change its charts. False if the reference triangle is within
+ * 2^-30 |b - a|^2 of degenerate (conservative). */
 template <geom::CoordType C> bool chart_is_coplanar(const topo::Complex<C> &k, const ChartSet &cs, uint32_t c);
 
 extern template bool chart_is_coplanar<double>(const topo::Complex<double> &, const ChartSet &, uint32_t);
