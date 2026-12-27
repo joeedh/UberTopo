@@ -20,8 +20,8 @@ namespace ubertopo::proc_spike {
  * `body.realize` names an element with make_id(instance id, inner id). It turns the loops of mirrored instances round,
  * so that the faces still point outwards. It refuses a prototype that holds something else than a body.
  *
- * It rounds nothing. After a turn that isn't along the axes, a face with more than three corners is no longer exactly
- * flat, and then the op fails with NonPlanarFace. Plan 5 decides what the real op does with those. */
+ * It rounds nothing. After a turn that isn't along the axes, a face with more than three corners is flat only except for
+ * rounding, which a mesh with double numbers accepts (topo/flat_enough.h). */
 bool add_body_placements(proc::OpTable &table, proc::TypeId body, string &why);
 
 /** Adds `test.stations`. The path starts at 0 along x, and turns left by a quarter at the station `turn_at`, which has

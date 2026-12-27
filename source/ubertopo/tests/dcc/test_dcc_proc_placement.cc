@@ -327,9 +327,16 @@ Recipe turns_recipe(bool box, int first)
 }
 void test_turns()
 {
-  for (const bool box : {true, false}) {
+  struct Case {
+    bool box;
+    int first;
+  };
+  /* a side with four corners is flat only except for rounding after a turn that isn't along the axes, which is enough in a
+   * mesh with double numbers (topo/flat_enough.h) */
+  const Case cases[3] = {{true, 0}, {true, 4}, {false, 4}};
+  for (const auto &[box, first] : cases) {
     PlacementDoc d;
-    const Recipe r = turns_recipe(box, box ? 0 : 4);
+    const Recipe r = turns_recipe(box, first);
     Author author(d, r);
     Run run;
     if (!run.good(d, author.build())) {
@@ -341,13 +348,6 @@ void test_turns()
       UT_CHECK(is_near(volume, box ? 6 : 1));
     }
   }
-  /* A side with four corners is no longer exactly flat after such a turn, and a body refuses that. Plan 5 decides what
-   * the real op does (frames.md, "Frames and a body's grid"). */
-  PlacementDoc d;
-  const Recipe r = turns_recipe(true, 4);
-  Author author(d, r);
-  Run run;
-  UT_CHECK(run.fails(d, author.build(), kRealize, "body.realize: the body can't be built: NonPlanarFace"));
 }
 
 void test_other_content()

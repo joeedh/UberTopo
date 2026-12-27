@@ -70,7 +70,8 @@ const char *not_carried(const topo::Complex<double> &k)
   k.faces.for_each_live([&](uint32_t i) {
     const FaceRef f(i);
     note(!surface[i].none(), "a face with a surface");
-    note(k.face_flags(f) != 0, "a face with flags");
+    /* the builder makes the projection mark again, which rounding alone can cause */
+    note((k.face_flags(f) & ~topo::face_flags::ProjAxisMask) != 0, "a face with flags");
     note(!(k.side_hint(f, 0) == ident::kNoId && k.side_hint(f, 1) == ident::kNoId), "a face with a side hint");
   });
   return found;
