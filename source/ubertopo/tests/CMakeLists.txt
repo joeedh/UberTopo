@@ -570,6 +570,7 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_positions.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_columns.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_ops.cc ubertopo_dcc)
+  ut_test(dcc/test_dcc_triangulate.cc ubertopo_dcc)
   include(dcc/proc_tests.cmake)
   # 10 s in Release (packing at the ends of the ranges), 58 s under msvc-asan
   set_property(TEST test_dcc_unwrap APPEND PROPERTY LABELS san_slow)

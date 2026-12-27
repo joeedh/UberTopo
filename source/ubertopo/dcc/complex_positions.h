@@ -11,17 +11,24 @@
  * - `positions`: Bytes, f64 little-endian, 3 a vertex, in the complex's own
  *   frame, as a vertex's `co` is;
  * - `expectVersion`, optional: refused unless the complex is at that version, so
- *   a script that read a view can be sure that nothing moved since.
+ *   a script that read a view can be sure that nothing moved since;
+ * - `split`, optional: splits the faces that the move would bend into triangles,
+ *   and no others, before the move (ops/triangulate.h). Off by default: the
+ *   refusal is how a caller learns that it moved the wrong corner.
  *
- * Output: `version`, the complex's version after the move.
+ * Outputs: `version`, the complex's version after the move; `faceIds` and
+ * `sourceIds`, the triangles that `split` made and the face each came from
+ * (complex_triangulate.h), empty when nothing was split.
  *
- * One undo step. A face the move bends is refused with NonPlanarFace, naming it,
- * unless the complex was made projectable, when it becomes a projected face.
+ * One undo step. Without `split`, a face the move bends is refused with
+ * NonPlanarFace, naming it, unless the complex was made projectable, when it
+ * becomes a projected face.
  * Rounding doesn't bend a face (topo/flat_enough.h), so a shape can be turned by
  * its corners. A vertex's `co` follows the same rule.
  */
 
 #include "ubertopo/dcc/complex_elements.h"
+#include "ubertopo/dcc/complex_triangulate.h"
 #include "ubertopo/dcc/edit_command.h"
 
 #include <bit>
@@ -36,9 +43,9 @@ inline constexpr const char *kComplexSetPositionsCommand = "ubertopo.complex.set
 
 /** What helps when a move is refused because it bends a face (EditSession::on_bend). */
 inline constexpr const char *kUnbendPositions =
-    "Move all the face's corners in one call so that it stays flat, or make the mesh with triangles where it should bend";
-inline constexpr const char *kUnbendCo = "Move the face's corners together with ubertopo.complex.setPositions so that it "
-                                         "stays flat, or make the mesh with triangles where it should bend";
+    "Split it first with ubertopo.complex.triangulate, or set split so that this call does it";
+inline constexpr const char *kUnbendCo = "Split it first with ubertopo.complex.triangulate, or move its corners together "
+                                         "with ubertopo.complex.setPositions so that it stays flat";
 
 template <geom::CoordType C> struct ComplexSetPositions : EditCommand<C, ComplexSetPositions<C>> {
   using Base = EditCommand<C, ComplexSetPositions<C>>;
@@ -65,12 +72,21 @@ template <geom::CoordType C> struct ComplexSetPositions : EditCommand<C, Complex
     std::vector<topo::VertRef> vs;
     std::vector<Point> ps;
     CDCC_TRY(read(ctx, vs, ps));
-    s.on_commit();
-    s.on_bend(kUnbendPositions);
-    CDCC_TRY(s.txn("set positions", [&](topo::Editor<C> &ed) {
-      return ed.set_positions(std::span<const topo::VertRef>(vs.data(), vs.size()),
-                              std::span<const Point>(ps.data(), ps.size()));
-    }));
+    const std::span<const topo::VertRef> verts(vs.data(), vs.size());
+    const std::span<const Point> to(ps.data(), ps.size());
+    const coredcc::PropValue *split = ctx.inputs()->get("split");
+    ops::TriangulateResult r;
+    if (split && !split->isUndefined() && split->asBool()) {
+      CDCC_TRY(ops_detail::run_split(s, kLabel, "set positions", r, [&](topo::Editor<C> &ed) {
+        return ops::set_positions_split<C>(ed, verts, to, r);
+      }));
+    }
+    else {
+      s.on_commit();
+      s.on_bend(kUnbendPositions);
+      CDCC_TRY(s.txn("set positions", [&](topo::Editor<C> &ed) { return ed.set_positions(verts, to); }));
+    }
+    CDCC_TRY(ops_detail::set_split_outputs(*ctx.outputs(), r));
     return ctx.outputs()->set("version", coredcc::PropValue::ofInt(int64_t(s.complex().version())));
   }
 
@@ -139,11 +155,17 @@ template <geom::CoordType C> coredcc::Status register_complex_positions(coredcc:
       .description("Moves many vertices of a complex at once: every position is written before any face is "
                    "checked, so a face's corners move together. positions holds 3 f64 a vertex, in the complex's "
                    "own frame, as co. Turning a shape this way is fine. A move that bends a face is refused, "
-                   "unless the complex was made projectable.")
+                   "unless the complex was made projectable. With split, the faces that the move would bend are "
+                   "split into triangles first, and only those.")
       .input(PropertyDef::pointerProp("block", coredcc::StructId()).access(PropAccess::NotRemembered));
   add_element_inputs(def);
   def.input(PropertyDef::bytesProp("positions").access(PropAccess::NotRemembered));
   add_version_input(def);
+  def.input(PropertyDef::boolProp("split")
+                .access(PropAccess::Optional)
+                .access(PropAccess::NotRemembered)
+                .description("Split the faces that the move would bend into triangles; off by default"));
+  ops_detail::add_split_outputs(def);
   def.output(PropertyDef::intProp("version"));
   return coredcc::addNativeCommand<ComplexSetPositions<C>>(rt, std::move(def)).status();
 }

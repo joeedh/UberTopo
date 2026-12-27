@@ -85,8 +85,9 @@ inline coredcc::Status issue_status(const char *who, const ops::OpIssue &issue, 
     msg += std::string(" (") + issue.detail + ")";
   }
   else if (issue.off > 0) {
-    msg += " (" + std::string(issue.kind == ident::ElemKind::Edge ? "its side" : "it") + " would be bent by " +
-           short_number(issue.off) + ")";
+    const bool side = issue.kind == ident::ElemKind::Edge;
+    msg += std::string(side ? " (a side" : " (it") + " would be bent by " + short_number(issue.off) +
+           (side ? ". Split the faces next to it first with ubertopo.complex.triangulate)" : ")");
   }
   return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, msg.c_str());
 }
@@ -405,7 +406,7 @@ template <geom::CoordType C> coredcc::Status register_complex_ops(coredcc::Runti
   coredcc::CommandDef hole(kComplexCutHoleCommand);
   hole.uiName("Cut Hole")
       .description("Cuts a hole in a face: polygon holds 3 f64 a corner, in the complex's own frame as co is, "
-                   "in the face's plane, inside its outline and clear of its other holes. A bent face can't have a new hole.")
+                   "in the face's plane, inside its outline and clear of its other holes. A bent face has to be split first.")
       .input(PropertyDef::pointerProp("block", coredcc::StructId()).access(PropAccess::NotRemembered))
       .input(not_kept(PropertyDef::stringProp("key")))
       .input(not_kept(PropertyDef::bytesProp("polygon")))
