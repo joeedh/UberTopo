@@ -257,7 +257,7 @@ bool Runner::done(Task t, Vector<Datum, 1> values, int64_t &bytes, int frame, in
 {
   for (const Datum &v : values) {
     if (!count(v, bytes)) {
-      return fail(frame, node, ErrorCode::TooLarge, kTooManyBytes);
+      return fail_run(frame, node, ErrorCode::TooLarge, kTooManyBytes);
     }
   }
   Slot &slot = slots_[key_of(t)];
@@ -267,26 +267,52 @@ bool Runner::done(Task t, Vector<Datum, 1> values, int64_t &bytes, int frame, in
   return true;
 }
 
+/* All of them need the value that failed. One that isn't marked looks as if it was being worked out, and the next
+ * output that needs it would get the message for a cycle. */
+bool Runner::fail_stack(int failure)
+{
+  if (!each_output_) {
+    return false;
+  }
+  if (failure < 0) {
+    failure = int(failures_.size());
+    failures_.append(result_.error);
+  }
+  for (const Task &t : stack_) {
+    slots_[key_of(t)].failure = failure;
+  }
+  result_.error = failures_[failure];
+  return false;
+}
+
 bool Runner::evaluate(Task first)
 {
   stack_.clear();
   stack_.append(first);
+  const Slot *before_it = each_output_ ? slots_.lookup_ptr(key_of(first)) : nullptr;
+  if (before_it && before_it->failure >= 0) {
+    return fail_stack(before_it->failure);
+  }
   while (stack_.size() > 0) {
     const Task t = stack_.last();
     if (++result_.stats.steps > limits_.max_steps) {
-      return fail(t.frame, 0, ErrorCode::TooLarge, "the run takes too many steps");
+      return fail_run(t.frame, 0, ErrorCode::TooLarge, "the run takes too many steps");
     }
     const size_t before = stack_.size();
     if (!step()) {
-      return false;
+      return fail_stack();
     }
     if (stack_.size() <= before) {
       continue;
     }
-    /* check() refuses cycles; this is for a caller that didn't call it */
     const Task added = stack_.last();
-    if (slots_.contains(key_of(added))) {
-      return fail(added.frame, 0, ErrorCode::Cycle, "a value needs itself");
+    if (const Slot *known = slots_.lookup_ptr(key_of(added))) {
+      if (known->failure >= 0) {
+        return fail_stack(known->failure);
+      }
+      /* check() refuses cycles; this is for a caller that didn't call it */
+      fail(added.frame, 0, ErrorCode::Cycle, "a value needs itself");
+      return fail_stack();
     }
     slots_.insert(key_of(added), Slot());
   }
@@ -433,7 +459,7 @@ bool Runner::step_op(Task t, int n)
   Vector<Datum, 1> out;
   if (op.role == OpRole::FeedbackRead) {
     if (int64_t(reads_.size()) >= limits_.max_state) {
-      return fail(t.frame, node.id, ErrorCode::TooLarge, "the run keeps too much state");
+      return fail_run(t.frame, node.id, ErrorCode::TooLarge, "the run keeps too much state");
     }
     reads_.append(Task{t.frame, n});
     out.append(call.inputs_[0]);
@@ -499,7 +525,7 @@ bool Runner::fetch_grid(int frame, int64_t node, const ParamDef &param, const Va
         result_.stats.given_bytes += out->bytes();
       }
       if (!within_bytes()) {
-        return fail(frame, node, ErrorCode::TooLarge, kTooManyBytes);
+        return fail_run(frame, node, ErrorCode::TooLarge, kTooManyBytes);
       }
     }
   }
@@ -563,7 +589,7 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
     return fail(t.frame, node.id, ErrorCode::NoFunction, string("op ") + op.name + " has no function");
   }
   if (stats.op_runs >= limits_.max_op_runs) {
-    return fail(t.frame, node.id, ErrorCode::TooLarge, "the run calls too many ops");
+    return fail_run(t.frame, node.id, ErrorCode::TooLarge, "the run calls too many ops");
   }
   call.grids_.resize(op.params.size());
   literal = p.first_literal[n];
@@ -677,6 +703,9 @@ bool Runner::run()
   if (!count_given()) {
     return false;
   }
+  if (each_output_) {
+    return run_each_output();
+  }
   const Plan &p = plans_[program_.root];
   for (size_t i = 0; i < p.def->results.size(); i++) {
     Datum v;
@@ -702,6 +731,31 @@ bool Runner::run()
     result_.state.entries.append(std::move(e));
   }
   return finish_state();
+}
+
+/* For RunOptions::each_output. Leaves RunResult::errors empty if a limit of the whole run was reached. */
+bool Runner::run_each_output()
+{
+  const Plan &p = plans_[program_.root];
+  for (int i = 0; i < int(p.def->results.size()); i++) {
+    Datum v;
+    const bool ok = pull(0, p.def->results[i].source, p.result_literal[i], p.def->outs[i].type, v);
+    if (run_failed_) {
+      result_.outputs.clear();
+      result_.errors.clear();
+      return false;
+    }
+    result_.outputs.append(ok ? std::move(v) : Datum());
+    result_.errors.append(ok ? Error() : result_.error);
+  }
+  result_.error = Error();
+  for (const Error &e : result_.errors) {
+    if (e.code != ErrorCode::None) {
+      result_.error = e;
+      return false;
+    }
+  }
+  return true;
 }
 
 /* Adds the state of reads that weren't evaluated, unless they are gone. */
@@ -765,6 +819,17 @@ bool run(const Program &program, const OpTable &table, const Layout &layout, con
   }
   if (started) {
     result.stats.thrown_out = cache.trim(table);
+  }
+  if (options.each_output) {
+    result.state = state;
+    if (!ok && result.errors.size() == 0) { /* not the error of one output */
+      const size_t outputs = program.defs[program.root].outs.size();
+      result.outputs.resize(outputs);
+      for (size_t i = 0; i < outputs; i++) {
+        result.errors.append(result.error);
+      }
+    }
+    return ok;
   }
   if (ok) {
     return true;

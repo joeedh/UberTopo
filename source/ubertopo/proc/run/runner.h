@@ -72,8 +72,8 @@ public:
   Runner(const Program &program, const OpTable &table, const Layout &layout, const RunValues &values,
          const State &state, Cache &cache, const RunOptions &options, RunResult &result)
       : program_(program), table_(table), layout_(layout), values_(values), state_(state), cache_(cache),
-        limits_(options.limits), tier_(options.tier), rule_(options.rule), data_(options.data), types_(table),
-        result_(result)
+        limits_(options.limits), tier_(options.tier), each_output_(options.each_output), rule_(options.rule),
+        data_(options.data), types_(table), result_(result)
   {
   }
 
@@ -101,6 +101,8 @@ private:
   };
   struct Slot {
     bool done = false;
+    /* Index in failures_, or -1. Only with RunOptions::each_output. */
+    int failure = -1;
     Vector<Datum, 1> values;
   };
   enum class Fetch : uint8_t { Ready, Pending };
@@ -129,10 +131,20 @@ private:
   NodePath path_of(int frame, int64_t node) const;
   int child(int frame, int node);
   bool fail(int frame, int64_t node, ErrorCode code, string message);
+  /* fail() for a limit of the whole run and not of one value, which the code doesn't tell. */
+  bool fail_run(int frame, int64_t node, ErrorCode code, string message)
+  {
+    run_failed_ = true;
+    return fail(frame, node, code, std::move(message));
+  }
+  bool run_each_output();
 
   Fetch fetch(int frame, const Source &source, int literal, TypeId type, Datum &out, Task &needed) const;
   bool pull(int frame, const Source &source, int literal, TypeId type, Datum &out);
   bool evaluate(Task first);
+  /* With RunOptions::each_output: gives all tasks on the stack the error with that index in failures_, or
+   * result_.error. */
+  bool fail_stack(int failure = -1);
   /* Works on the task on top of the stack: either finishes it or adds one that it needs. */
   bool step();
   bool step_input(Task t, int input);
@@ -182,6 +194,7 @@ private:
   Cache &cache_;
   const RunLimits &limits_;
   const RunTier tier_;
+  const bool each_output_;
   const RuleSwitches &rule_;
   const DataSource *data_;
   const RowTypes types_;
@@ -195,6 +208,8 @@ private:
   litestl::util::Map<uint64_t, RowsReady> rows_ready_;
   litestl::util::Map<uint64_t, Slot> slots_;
   Vector<Task> stack_;
+  Vector<Error> failures_;
+  bool run_failed_ = false;
   /* Feedback reads that were evaluated. */
   Vector<Task> reads_;
   /* What data_ gave, for other ops with the same grid. */

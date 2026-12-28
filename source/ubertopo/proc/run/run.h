@@ -72,12 +72,16 @@ struct DroppedState {
 };
 
 struct RunResult {
-  /** One for each output of the root, in the order of their ids. Empty after an error. */
+  /** One for each output of the root, in the order of their ids. Empty after an error, but with
+   * RunOptions::each_output only an output that failed is `none`. */
   Vector<Datum> outputs;
-  /** For the next run. After an error it is the state that was given. */
+  /** Only with RunOptions::each_output: one for each output, without a code if it worked. */
+  Vector<Error> errors;
+  /** For the next run. After an error, and always with RunOptions::each_output, it is the state that was given. */
   State state;
   Vector<DroppedState> dropped;
   RunStats stats;
+  /** What ended the run. With RunOptions::each_output it is the first one in `errors`. */
   Error error;
 };
 
@@ -98,12 +102,20 @@ struct RunOptions {
    * fails with ErrorCode::Data. It isn't asked for a grid of an op that isn't called, because the cache
    * has its result or because nothing uses it. */
   const DataSource *data = nullptr;
+  /** An error ends only the outputs of the root that need the value, and RunResult::errors has one for each output.
+   * run() returns false if any output failed.
+   *
+   * - Limits of the whole run (steps, op calls, bytes, state) fail every output, also those that were ready or had an
+   *   error of their own. So the order of the outputs doesn't decide which of them has a value. An error before the
+   *   first output, such as a script that doesn't compile, fails every output too.
+   * - The values of feedback writes aren't worked out, so a write can't fail, and there is no new state. */
+  bool each_output = false;
   /** For tests. */
   RuleSwitches rule;
 };
 
 /** Runs a program that check() accepted, with values that check_values() accepted; @p layout is
- * check()'s. The first error ends the run. @p state may not be @p result's own.
+ * check()'s. The first error ends the run (but see RunOptions::each_output). @p state may not be @p result's own.
  *
  * At the end, also after an error, the cache throws out what is over its limit. A strict run that is refused
  * leaves the cache as it was. */
