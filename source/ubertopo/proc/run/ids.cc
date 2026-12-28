@@ -1,5 +1,6 @@
 #include "ubertopo/proc/run/ids.h"
 
+#include "ubertopo/proc/run/pair_lists.h"
 #include "ubertopo/proc/value/sort_ids.h"
 
 #include <algorithm>
@@ -65,49 +66,74 @@ bool cross(const OpTable &table, const RuleSwitches &rule, const Datum &v, int64
     return false;
   }
 
-  auto old_pair = [&](PersistentId id) { return old.pair(id); };
-  Vector<Level> now;
-  IdMap map;
-  size_t other = 0; /* both lists are in the order of ids */
+  struct Now {
+    PersistentId id;
+    int level = 0;
+    PersistentId before;
+  };
+  Vector<Now> now;
+  now.reserve_exact(ids.size());
+  size_t renamed = 0, elsewhere = 0;
+  /* all lists are in the order of ids */
+  const Level *other = old.others.data(), *others_end = other + old.others.size();
+  const Pair *pair = old.pairs.data(), *pairs_end = pair + old.pairs.size();
   for (const PersistentId &id : ids.all()) {
-    while (other < old.others.size() && old.others[other].id < id) {
+    while (other != others_end && other->id < id) {
       other++;
     }
-    const bool elsewhere = other < old.others.size() && old.others[other].id == id;
-    Level l{id, elsewhere ? old.others[other].level : old.depth};
-    if (leaving && l.level == old.depth) {
+    Now n{id, other != others_end && other->id == id ? other->level : old.depth, id};
+    if (leaving && n.level == old.depth) {
       if (rule.complete) {
-        l.id = complete_id(node, id);
-        book.pairs.append(Pair{l.id, node, id});
+        n.id = complete_id(node, id);
         count.completed++;
       }
-      l.level = book.depth;
+      n.level = book.depth;
     }
-    else if (!leaving && l.level == old.depth && rule.change_back) {
-      const Pair *p = old.pair(id);
-      if (p && p->node == node) {
-        l = Level{p->inner, book.depth};
+    else if (!leaving && n.level == old.depth && rule.change_back) {
+      while (pair != pairs_end && pair->id < id) {
+        pair++;
+      }
+      if (pair != pairs_end && pair->id == id && pair->node == node) {
+        n.id = pair->inner;
+        n.level = book.depth;
         count.changed_back++;
       }
     }
-    follow_pairs(leaving ? id : l.id, old_pair, book.pairs);
-    if (!(l.id == id)) {
-      map.set(id, l.id);
-    }
-    now.append(l);
+    renamed += !(n.id == id);
+    elsewhere += n.level != book.depth;
+    now.append(n);
   }
-  sort_by_id(now, &Level::id);
+  sort_by_id(now, &Now::id);
+  Vector<PersistentId> now_ids;
+  now_ids.reserve_exact(now.size());
+  book.others.reserve_exact(elsewhere);
+  IdMap map;
+  map.reserve(renamed);
+  Vector<Pair, 1> completed;
+  completed.reserve_exact(leaving ? renamed : 0);
   for (size_t i = 0; i < now.size(); i++) {
-    if (i > 0 && now[i].id == now[i - 1].id) {
+    const Now &n = now[i];
+    if (i > 0 && n.id == now_ids.last()) {
       why = "two elements get the id ";
-      append_hash(why, now[i].id);
+      append_hash(why, n.id);
       return false;
     }
-    if (now[i].level != book.depth) {
-      book.others.append(now[i]);
+    if (n.level != book.depth) {
+      book.others.append(Level{n.id, n.level});
     }
+    if (!(n.id == n.before)) {
+      map.set(n.before, n.id);
+      if (leaving) {
+        completed.append(Pair{n.id, node, n.before});
+      }
+    }
+    now_ids.append(n.id);
   }
-  sort_pairs(book.pairs);
+  /* the ids that have pairs already: before a group completed some, and after it changed some back */
+  PairLists old_pairs;
+  old_pairs.add(old.pairs);
+  old_pairs.collect(leaving ? ids.all() : std::span<const PersistentId>(now_ids.data(), now_ids.size()), book.pairs);
+  book.pairs = merge_pairs(std::move(completed), std::move(book.pairs));
 
   ObjectPtr object = v.shared_object();
   if (map.size() > 0) {
@@ -121,10 +147,7 @@ bool cross(const OpTable &table, const RuleSwitches &rule, const Datum &v, int64
     if (!same) {
       return false;
     }
-    same = ids.size() == now.size();
-    for (size_t i = 0; same && i < now.size(); i++) {
-      same = ids.all()[i] == now[i].id;
-    }
+    same = std::ranges::equal(ids.all(), now_ids);
     if (!same) {
       why = string("the type ") + type.name + " didn't rename its ids as it was told";
       return false;
@@ -226,12 +249,16 @@ OutputBook::OutputBook(const OpTable &table, const RuleSwitches &rule, int depth
   document_.ids.take(std::move(sorted));
 }
 
+static bool same_levels(const Vector<Level, 1> &a, const Vector<Level, 1> &b)
+{
+  const auto same = [](const Level &x, const Level &y) { return x.id == y.id && x.level == y.level; };
+  return a.size() == b.size() && std::equal(a.data(), a.data() + a.size(), b.data(), same);
+}
+
 void OutputBook::add_input(const Datum &in)
 {
   const IdBook &book = in.book();
-  if (book.pairs.size() > 0) {
-    books_with_pairs_.append(&book);
-  }
+  pairs_.add(book.pairs);
   Source source;
   string why;
   if (!list_ids(table_.type(in.type())->fns, *in.object(), source.ids, why)) {
@@ -242,9 +269,8 @@ void OutputBook::add_input(const Datum &in)
   if (inputs_.size() > 0) {
     /* a table and its columns often have one list, and saying the same twice changes nothing */
     const Source &last = inputs_.last();
-    const bool same_levels = last.book == &book || (last.level == source.level && last.book->others.size() == 0 &&
-                                                    book.others.size() == 0);
-    if (same_levels && last.ids.size() == source.ids.size() && last.ids.all().data() == source.ids.all().data()) {
+    const bool same_ids = last.ids.size() == source.ids.size() && last.ids.all().data() == source.ids.all().data();
+    if (same_ids && last.level == source.level && same_levels(last.book->others, book.others)) {
       return;
     }
   }
@@ -289,21 +315,18 @@ bool OutputBook::give(TypeId type, ObjectPtr object, int64_t max_ids, Datum &out
   }
   IdBook book;
   book.depth = depth_;
-  auto find = [&](PersistentId id) -> const Pair * {
-    for (const IdBook *in : books_with_pairs_) {
-      if (const Pair *p = in->pair(id)) {
-        return p;
-      }
-    }
-    return nullptr;
-  };
   /* what the document says comes last */
   Vector<Reader, 6> readers;
+  size_t most = 0;
   for (const Source &source : inputs_) {
     readers.append(Reader(source));
+    most = std::max(most, source.book->others.size());
   }
-  readers.append(Reader(made_source_));
-  readers.append(Reader(document_));
+  for (const Source *source : {&made_source_, &document_}) {
+    if (source->ids.size() > 0) {
+      readers.append(Reader(*source));
+    }
+  }
   for (const PersistentId &id : ids.all()) {
     bool known = false;
     int level = 0, here = 0;
@@ -320,13 +343,14 @@ bool OutputBook::give(TypeId type, ObjectPtr object, int64_t max_ids, Datum &out
       return false;
     }
     if (level != depth_) {
+      if (book.others.size() == 1) {
+        /* often exactly as many as one input has. A single one needs no block */
+        book.others.reserve_exact(std::min(most, ids.size()));
+      }
       book.others.append(Level{id, level});
     }
-    if (books_with_pairs_.size() > 0) {
-      follow_pairs(id, find, book.pairs);
-    }
   }
-  sort_pairs(book.pairs);
+  pairs_.collect(ids.all(), book.pairs);
   out = Datum(table_, type, std::move(object), std::move(book), ids.size() > 0, rule_.levels_in_hash);
   return true;
 }

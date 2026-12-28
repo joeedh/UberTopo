@@ -3,6 +3,8 @@
 #include "ubertopo/proc/value/bytes.h"
 #include "ubertopo/proc/value/grid.h"
 
+#include <cstring>
+
 namespace ubertopo::proc {
 
 static Hash128 hash_value(const TypeDef &type, const Value &v)
@@ -78,6 +80,33 @@ Datum::Datum(const OpTable &table, const Value &v)
   d_ = Shared<const Data>(d);
 }
 
+/* The bytes of several levels, which are hashed together, as that is faster than one number at a time. */
+struct LevelBytes {
+  /* an id and a level with their tags; 64 of them, so that the hash gets whole words */
+  static constexpr size_t kLevel = 22;
+  uint8_t bytes[64 * kLevel];
+  size_t size = 0;
+  void put(const void *data, size_t n)
+  {
+    memcpy(bytes + size, data, n);
+    size += n;
+  }
+};
+
+static void hash_levels(const Vector<IdBook::Level, 1> &all, Hasher128 &h)
+{
+  LevelBytes some;
+  for (const IdBook::Level &l : all) {
+    litestl::hash::canonical::h128(some, l.id);
+    litestl::hash::canonical::i32(some, l.level);
+    if (some.size == sizeof(some.bytes)) {
+      h.raw_bytes(some.bytes, some.size);
+      some.size = 0;
+    }
+  }
+  h.raw_bytes(some.bytes, some.size);
+}
+
 Datum::Datum(const OpTable &table, TypeId type, ObjectPtr object, IdBook book, bool has_ids, bool with_levels)
 {
   const TypeDef &t = *table.type(type);
@@ -96,9 +125,7 @@ Datum::Datum(const OpTable &table, TypeId type, ObjectPtr object, IdBook book, b
   if (has_ids && with_levels) {
     Hasher128 levels(ident::tag::ProcLevels);
     levels.h128(d->content).i32(d->book.depth).u64(d->book.others.size());
-    for (const IdBook::Level &l : d->book.others) {
-      levels.h128(l.id).i32(l.level);
-    }
+    hash_levels(d->book.others, levels);
     d->hash = levels.finish();
   }
   d_ = Shared<const Data>(d);
