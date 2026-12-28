@@ -62,7 +62,7 @@ What the [evaluator core](2026-12-23-evaluator-core-outcome.md) left for each pl
   - The three lanes of a road stay nodes, because a list can't hold lists (PD-014).
   - `prism_arrays` uses sine and cosine, so a node that calls it isn't exact.
 - **8, vegetation:**
-  - Keeping track of ids costs far more than the work itself: 84 to 250 ms for each op with 100,000 rows. Apply the [remedies](2026-12-23-evaluator-core-outcome/stage-8-proof.md#where-a-run-with-100000-rows-spends-its-time) first.
+  - Keeping track of ids cost far more than the work itself: 84 to 250 ms for each op with 100,000 rows. Both [remedies](2026-12-23-evaluator-core-outcome/stage-8-proof.md#where-a-run-with-100000-rows-spends-its-time) are built now ([outcome](2026-12-27-vegetation-stand-outcome.md#stage-1-faster-ids)).
   - A change of one row runs the ops on all rows again.
   - `aggregate` and `random.value`. A collection has at most 2^26 rows.
 - **9, small site:**

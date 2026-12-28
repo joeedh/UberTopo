@@ -56,7 +56,7 @@ Each file says what was built, how it differs from the plan, what was measured, 
 ## Open points of all stages
 
 **Speed**
-- **Most of a run with large tables goes into sorting ids:** about 200 of 250 ms for a join of 100,000 rows that itself takes 0.3 ms. Two remedies are known, and one was tried
+- ~~**Most of a run with large tables goes into sorting ids:** about 200 of 250 ms for a join of 100,000 rows that itself takes 0.3 ms.~~ Solved on 2026-12-27 by the second of two remedies
   ([stage 8](2026-12-23-evaluator-core-outcome/stage-8-proof.md#where-a-run-with-100000-rows-spends-its-time)).
 - **The same group at different nesting depths shares no results.** Three depths cost three times as much. (8)
 - **A changed row runs the nodes on the whole table again.** The cache doesn't know single rows. (7)
