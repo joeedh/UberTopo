@@ -424,8 +424,8 @@ void test_collections()
     UT_CHECK(fails(second, (std::string(op) + ": items has a second column of frames, \"to_frame\", which").c_str()));
     PlaceBench b({&removed});
     b.run_ok();
-    add(reserved, copy_column(reserved, add_stations(reserved, kLine), "part", "mate_value"));
-    UT_CHECK(fails(reserved, (std::string(op) + ": items has the column \"mate_value\", a name").c_str()));
+    add(reserved, copy_column(reserved, add_stations(reserved, kLine), "part", "mate_speed"));
+    UT_CHECK(fails(reserved, (std::string(op) + ": items has the column \"mate_speed\", a name").c_str()));
   }
 }
 

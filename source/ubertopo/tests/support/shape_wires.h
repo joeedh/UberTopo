@@ -47,13 +47,14 @@ inline ObjectPtr built_body(shape::BodyParts parts, std::string &why)
   return make_object(std::move(body));
 }
 
-/** sweep_table() with wire.span, `test.pairs`, `test.body` and feedback for collections. */
+/** sweep_table() with wire.span, place.joint, `test.pairs`, `test.body` and feedback for collections. */
 inline const OpTable &wire_table()
 {
   static const OpTable table = [] {
     OpTable t = sweep_table();
     string why;
-    UT_CHECK(shape::add_wire_ops(t, why) && t.add_feedback(t.find_type(kCollType), why) >= 0);
+    UT_CHECK(shape::add_wire_ops(t, why) && add_place_joint(t, why) &&
+             t.add_feedback(t.find_type(kCollType), why) >= 0);
     OpDef pairs;
     pairs.name = "test.pairs";
     pairs.outputs.append(OutputDef{"items", t.find_type(kCollType)});

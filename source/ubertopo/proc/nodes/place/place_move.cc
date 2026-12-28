@@ -100,7 +100,10 @@ static void place_turn(OpCall &call)
     if (in.attached_to && (*in.attached_to->refs())[row] != ident::kNoId) {
       string what("it is attached by its connector ");
       append_excerpt(what, in.mate_connector->text(row));
-      append(what, "; attr.remove of attached_to, attached_connector, mate_connector and mate_offset detaches it");
+      append(what, in.mate ? "; attr.remove of attached_to, attached_connector, mate_connector, mate_offset, mate, "
+                             "mate_value, mate_min, mate_max and mate_name detaches it" :
+                             "; attr.remove of attached_to, attached_connector, mate_connector and mate_offset "
+                             "detaches it");
       return fail_placement(call, in, row, view(what), kItems);
     }
     const Frame by = call.given(kBy) ? call.object<FrameValue>(kBy).frame :

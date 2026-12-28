@@ -368,6 +368,35 @@ void test_line()
   }
 }
 
+/* Wires from the origin of each arm to that of the next. The arms are on joints, so the pairs have the nine columns of
+ * an attachment, and a wire has none of them. */
+void test_jointed_parts()
+{
+  DefMaker d(wire_table(), "d1");
+  const std::string poles = add_line(d, {kCorner, 40, true}).poles;
+  const std::string bar = add_finish(d, add_revolve(d, {{"foot", 0, 0}, {"low", 0.05, 0}, {"end", 0, 1}}, 6));
+  const std::string arm =
+      d.add("proto.make.body",
+            {{"content", bar}, {"connectors", connector_list({{"base", "base", {0, 0, 0}}}, wire_table())}});
+  const std::string arms = add_joint(d, add_instances(d, add_connectors(d, poles, "top"), arm), poles, "base", 30,
+                                     {{"name", text_value("left")}});
+  const std::string pairs =
+      d.add("attr.join", {{"items", add_linked(d, arms)}, {"from", arms}, {"by", "next"}, {"prefix", "to_"}});
+  const std::string wires = add_span(d, pairs, {0.5});
+  d.out("coll", pairs);
+  d.out("coll", wires);
+  /* reading them as placements finds no joint without its attachment */
+  d.out("coll", add_move(d, wires, d.add("frame.make", {{"at", vector_value(1, 0, 0)}})));
+  WireBench b({&d});
+  b.run_ok();
+  for (const char *name : {"attached_to", "attached_connector", "mate_connector", "mate_offset", "mate", "mate_value",
+                           "mate_min", "mate_max", "mate_name"})
+  {
+    UT_CHECK(b.coll(0).find(name) && !b.coll(1).find(name));
+  }
+  UT_CHECK(is_text(columns_of(b.coll(1)), "corner distance frame is_last next number prototype"));
+}
+
 /* Refs to other tables stay, also in a user's column, and refs to pairs become the wires. */
 void test_refs()
 {
@@ -793,6 +822,7 @@ int main(int argc, char **argv)
   test_of_span();
   test_refusals();
   test_line();
+  test_jointed_parts();
   test_refs();
   test_sizes();
   test_saved();

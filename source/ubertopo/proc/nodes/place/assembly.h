@@ -47,21 +47,27 @@ struct AssemblyInstance {
   }
 };
 
-/** Why a part may be in the wrong place. The first three are about attached parts, and a host should show them as
- * warnings. The others are about parts that were only placed. They can be meant, so they are hints. */
+/** Why a part may be in the wrong place. PlacedConnectorMissing and PlacedApart are about parts that were only placed.
+ * They can be meant, so they are hints. The others are about attached parts, and a host should show them as warnings.
+ */
 enum class AssemblyFault : uint8_t {
   /** Its parent isn't in any of the tables. */
   ParentMissing,
   /** Its prototype or that of its parent doesn't have the connector. */
   ConnectorMissing,
-  /** The two connectors don't meet. */
+  /** The two connectors don't meet, or they aren't turned or shifted by the value of the joint. */
   ConnectorsApart,
   /** The prototype of the instance on which it was placed doesn't have the connector. */
   PlacedConnectorMissing,
   /** It doesn't stand on the connector on which it was placed. */
   PlacedApart,
+  /** The value of its joint is outside the limits, or the least is above the most. */
+  JointLimit,
+  /** It is attached to itself, directly or through other parts. Only the parts of the loop are reported, and not those
+   * that are attached to them. A step from a part that was only placed isn't followed. */
+  Loop,
 };
-inline constexpr int kAssemblyFaults = 5;
+inline constexpr int kAssemblyFaults = 7;
 
 /** All rows of one table with one fault. */
 struct AssemblyReport {
@@ -69,7 +75,8 @@ struct AssemblyReport {
   int table = 0;
   /** At least one, from the first to the last. */
   Vector<int, 1> rows;
-  /** For a person. It has the number of rows and names the first one. */
+  /** For a person. It has the number of rows and names the first one, with its joint or its loop if the fault is about
+   * that. */
   string text;
 };
 
@@ -86,9 +93,10 @@ struct AssemblyList {
 inline constexpr double kMostApart = 0x1p-14;
 inline constexpr double kMostTurned = 0x1p-20;
 
-/** Lists the instances of all @p tables, and reports parts that no longer stand on their connectors. A part that is
- * reported is in the list too. The result is false, with a reason and an empty list, if a table isn't one of instances,
- * or if one id is there twice. */
+/** Lists the instances of all @p tables, and reports parts that no longer stand on their connectors, joints whose
+ * values aren't allowed, and loops. The time grows evenly with the number of rows. A part that is reported is in the
+ * list too. The result is false, with a reason and an empty list, if a table isn't one of instances, or if one id is
+ * there twice. */
 bool read_assembly(std::span<const AssemblyTable> tables, AssemblyList &out, string &why);
 
 /* ---- The type `assembly` ---- */

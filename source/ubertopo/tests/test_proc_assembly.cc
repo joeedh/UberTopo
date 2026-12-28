@@ -4,6 +4,7 @@
  *   test_proc_assembly            the tests
  *   test_proc_assembly --measure  times with 100,000 rows */
 
+#include "support/proc_joints.h"
 #include "support/proc_op_times.h"
 
 #include <cstring>
@@ -17,37 +18,6 @@ namespace {
 DefMaker root_def()
 {
   return DefMaker(placement_table(), "d1");
-}
-
-/** @p items with another column @p name. */
-Collection with_column(const Collection &items, const char *name, CellsPtr cells)
-{
-  Collection out = items;
-  out.set(name, std::move(cells));
-  return out;
-}
-/** @p items, whose row @p row (-1: every row) has the frame that @p change gives for the old one. */
-template <typename F> Collection with_frames(const Collection &items, int row, const F &change)
-{
-  CellsBuilder frames(CellType::Frame, items.size());
-  for (int i = 0; i < items.size(); i++) {
-    const Frame old = placements_of(items).frame(i);
-    add_frame(frames, row < 0 || row == i ? change(old) : old);
-  }
-  string why;
-  CellsPtr cells = frames.finish(why);
-  UT_CHECK(cells);
-  return with_column(items, "frame", std::move(cells));
-}
-/** @p items with one column of refs. */
-Collection with_refs(const Collection &items, const char *name, const std::vector<PersistentId> &refs)
-{
-  CellsBuilder b(CellType::Ref, items.size());
-  for (const PersistentId &id : refs) {
-    b.add_ref(id);
-  }
-  string why;
-  return with_column(items, name, b.finish(why));
 }
 
 /** What the tests change: a line whose parts are attached, and signs that were only placed on the seats. */
@@ -127,7 +97,7 @@ void test_list_errors()
   bad = line.arms;
   bad.remove("mate_offset");
   UT_CHECK(reports_text({&line.poles, &bad}).find("without \"mate_offset\"") != std::string::npos);
-  bad = with_column(line.arms, "mate_value", CellsPtr(line.arms.find("mate_offset")));
+  bad = with_column(line.arms, "mate_speed", CellsPtr(line.arms.find("mate_offset")));
   UT_CHECK(reports_text({&bad}).find("a name that is reserved") != std::string::npos);
 }
 
@@ -414,13 +384,13 @@ void test_strange_refs()
   const Placements poles = placements_of(line.poles), arms = placements_of(line.arms);
   const PersistentId null, self = arms.id(1), other = arms.id(3), pole = poles.id(0), gone = document_id(9);
   Collection items = with_refs(line.arms, "attached_to", {null, self, other, gone});
-  UT_CHECK(is_text(reports_text({&line.poles, &items}), "1 no parent: 3\n1 no connector: 1 2"));
+  UT_CHECK(is_text(reports_text({&line.poles, &items}), "1 no parent: 3\n1 no connector: 1 2\n1 loop: 1"));
   items = with_refs(items, "attached_to", {null, null, null, null});
   UT_CHECK(is_text(reports_text({&items}), ""));
   /* with a name that both have, a part can be apart from itself */
   items = with_refs(items, "attached_to", {self, self, other, pole});
   items.set("attached_connector", CellsPtr(items.find("mate_connector")));
-  UT_CHECK(is_text(reports_text({&line.poles, &items}), "1 no connector: 3\n1 apart: 0 1 2"));
+  UT_CHECK(is_text(reports_text({&line.poles, &items}), "1 no connector: 3\n1 apart: 0 1 2\n1 loop: 1"));
 
   /* the poles are attached to the arms, and the arms to the poles */
   Collection loop = line.poles;
@@ -428,7 +398,7 @@ void test_strange_refs()
     loop.set(name, CellsPtr(line.arms.find(name)));
   }
   loop = with_refs(loop, "attached_to", {arms.id(0), arms.id(1), arms.id(2), arms.id(3)});
-  UT_CHECK(is_text(reports_text({&loop, &line.arms}), "0 no connector: 0 1 2 3"));
+  UT_CHECK(is_text(reports_text({&loop, &line.arms}), "0 no connector: 0 1 2 3\n0 loop: 0 1 2 3\n1 loop: 0 1 2 3"));
 
   /* signs: null, the sign itself, another one, and one that isn't there */
   const Placements signs = placements_of(line.signs);

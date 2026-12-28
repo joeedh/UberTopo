@@ -35,6 +35,7 @@ type assembly opaque
 type text_number list text:string (key) number:float
 type row opaque
 type place_point list key:string (key) x:float y:float direction:float
+type joint enum revolute slider
 type terrain opaque
 type height_grid grid
 type lanes opaque
@@ -134,6 +135,7 @@ op row.number 1 exact in row:row structural name:string out value:float
 op row.seed 1 exact in row:row in seed:int structural name:string out seed:int
 op place_point.add 1 exact optional before:place_point in key:string in x:float in y:float in direction:float out items:place_point
 op place.points 1 exact optional before:place_point param points:place_point out items:coll
+op place.joint 1 exact in items:coll in parents:coll in connector:string in parent_connector:string in offset:float optional offsets:column in value:float=0 optional values:column in least:float=-180 optional leasts:column in most:float=180 optional mosts:column in name:string optional names:column structural kind:joint out items:coll
 op terrain.grid 1 exact in spacing:float in margin:int=10 param heights:height_grid out terrain:terrain
 op terrain.body 1 exact in terrain:terrain in block:int=10 in material:string in depth:float=20 in earth:string="earth" out body:body
 op ground.height 1 exact in terrain:terrain in at:coll out height:column out normal:column

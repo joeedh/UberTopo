@@ -95,7 +95,8 @@ const struct {
             {"row.number", 1, 1, 1},
             {"row.seed", 2, 1, 1},
             {"place_point.add", 5, 1, 0},
-            {"place.points", 1, 1, 1}};
+            {"place.points", 1, 1, 1},
+            {"place.joint", 14, 1, 1}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {

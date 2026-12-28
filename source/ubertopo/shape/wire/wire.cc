@@ -206,9 +206,10 @@ static bool find_hang(const double from[3], const double to[3], const Sag &sag, 
 static bool is_kept(std::string_view name)
 {
   constexpr const char *kDropped[] = {
-      kFrameColumn,         kPrototypeColumn,  kMirroredColumn,          kConnectorOfColumn,   kConnectorColumn,
-      kConnectorKindColumn, kAttachedToColumn, kAttachedConnectorColumn, kMateConnectorColumn, kMateOffsetColumn,
-      kScaleColumn};
+      kFrameColumn,         kPrototypeColumn,     kMirroredColumn,   kConnectorOfColumn,
+      kConnectorColumn,     kConnectorKindColumn, kAttachedToColumn, kAttachedConnectorColumn,
+      kMateConnectorColumn, kMateOffsetColumn,    kScaleColumn,      kMateColumn,
+      kMateValueColumn,     kMateMinColumn,       kMateMaxColumn,    kMateNameColumn};
   return !name.starts_with(kToPrefix) &&
          std::none_of(std::begin(kDropped), std::end(kDropped), [&](const char *dropped) { return name == dropped; });
 }

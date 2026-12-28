@@ -3,8 +3,9 @@
 /* Frames: where a part stands and how it is turned (docs/plans/2026-12-24-placement-record/frames.md). The
  * arithmetic, the value type `frame`, and the ops that make frames and take them apart.
  *
- * Everything here is made of + - * / and std::sqrt, in an order that is written down, so the bits are the same on
- * every machine. The 24 quarter turns, their products and their mirror images are exact. */
+ * Everything here is made of + - * /, std::sqrt and, for turned_by(), std::fmod and detmath, in an order that is
+ * written down, so the bits are the same on every machine. The 24 quarter turns, their products and their mirror images
+ * are exact. */
 
 #include "ubertopo/proc/nodes/columns/collection.h"
 
@@ -60,6 +61,9 @@ DirectionFault frame_from_directions(const double at[3], const double x[3], cons
 /** At the origin, with z up, and x turned to the left by twice the angle whose cosine and sine these are. They need not
  * have been scaled, but both may not be 0. */
 Frame level_turn(double half_cos, double half_sin);
+/** The same for an angle in degrees, which has to be finite. Multiples of 90 are exact, and any whole turns that are
+ * added don't change the result. Sine and cosine come from detmath. */
+Frame turned_by(double degrees);
 
 /** The value of the type `frame`. */
 class FrameValue : public Object {

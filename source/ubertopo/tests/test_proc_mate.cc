@@ -4,6 +4,7 @@
  *   test_proc_mate            the tests
  *   test_proc_mate --measure  times with 100,000 rows */
 
+#include "support/proc_joints.h"
 #include "support/proc_op_times.h"
 
 #include <cstring>
@@ -21,41 +22,6 @@ DefMaker root_def(const char *label = "d1")
 bool fails(const DefMaker &d, const char *part)
 {
   return PlaceBench({&d}).fails(ErrorCode::OpFailed, part);
-}
-
-/** Connectors that point along no axis and lie beside the plane in which parts are mirrored. */
-const std::vector<ConnectorEntry> kSkewPole = {{"seat", "arm", {0.3, 0.7, 5}, {1, 2, 3}, {-2, 0.5, 1}}};
-const std::vector<ConnectorEntry> kSkewArm = {{"base", "base", {0.1, -0.4, 0.2}, {0.3, 1, 0}, {0.5, 0.25, -1}},
-                                              {"inner", "insulator", {1, 0.6, 0.1}, {1, 1, 0.2}, {0.2, -1, 3}},
-                                              {"outer", "insulator", {2, -0.6, 0.3}, {0, 1, 0.2}, {1, 0.1, 0.3}}};
-const std::vector<ConnectorEntry> kSkewInsulator = {{"foot", "base", {0.05, 0.1, -0.2}, {1, -1, 0.5}, {0.1, 0.4, -2}}};
-
-Frame frame_of(const ConnectorEntry &c)
-{
-  Frame out;
-  UT_CHECK(frame_from_directions(c.at, c.x, c.z, out) == DirectionFault::None);
-  return out;
-}
-
-/** Whether the connector @p own of a part meets the connector @p there of its parent, with @p gap between them. Only
- * matrices and the flags are used: a point beside the one connector has to be where the other one says that it is. */
-bool meet(const Placements &parents, int parent, const ConnectorEntry &there, const Placements &items, int row,
-          const ConnectorEntry &own, double gap, double most)
-{
-  /* the origin, a point along x and one along z; z is opposite, and so is y, which a mirror turns over again */
-  constexpr double kBeside[][3] = {{0, 0, 0}, {2, 0, 0}, {0, 0, 2}, {1, 0, -3}};
-  for (const auto &p : kBeside) {
-    const double from_parent[3] = {p[0], 0, p[2] + gap}, from_part[3] = {p[0], 0, -p[2]};
-    double in_parent[3], in_part[3], a[3], b[3];
-    matrix_of(frame_of(there)).point(from_parent, in_parent);
-    matrix_of(frame_of(own)).point(from_part, in_part);
-    parents.matrix(parent).point(in_parent, a);
-    items.matrix(row).point(in_part, b);
-    if (!is_near(a, b, most)) {
-      return false;
-    }
-  }
-  return true;
 }
 
 /* ---- What it writes ---- */
@@ -261,10 +227,10 @@ void test_column_errors()
   for (const bool parents : {false, true}) {
     DefMaker d = root_def();
     const Assembly a = add_assembly(d, add_stations(d, kLine));
-    const std::string bad = copy_column(d, parents ? a.poles : a.arms, "part", "mate_value");
+    const std::string bad = copy_column(d, parents ? a.poles : a.arms, "part", "mate_speed");
     d.out("coll", add_mate(d, parents ? a.arms : bad, parents ? bad : a.poles, "base"));
-    UT_CHECK(fails(d, parents ? "place.mate: parents has the column \"mate_value\", a name that is reserved" :
-                                "place.mate: items has the column \"mate_value\", a name that is reserved"));
+    UT_CHECK(fails(d, parents ? "place.mate: parents has the column \"mate_speed\", a name that is reserved" :
+                                "place.mate: items has the column \"mate_speed\", a name that is reserved"));
   }
   DefMaker frames = root_def();
   const std::string stations = add_stations(frames, kLine);
