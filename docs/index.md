@@ -151,6 +151,8 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [graph.md](plans/2026-12-28-small-site/graph.md) — The compound as text, with its values, as the prototype ran it
   - [proof.md](plans/2026-12-28-small-site/proof.md) — What was tried, times, also of a document's blocks, faults found, and the checks
   - [pressure-test.md](plans/2026-12-28-small-site/pressure-test.md) — The twelve claims, nine findings (the drive's bed under buildings, cliffs, crowns in the mast, narrow joints), the document side with coredcc, and what nobody has tested
+- [2026-12-28-small-site-outcome.md](plans/2026-12-28-small-site-outcome.md) — The outcome of plan 9 so far: what is built, times, what differs from the plan
+  - [stage-1-rows.md](plans/2026-12-28-small-site-outcome/stage-1-rows.md) — A group for each row of a table: checks, errors, times for 3 to 300 buildings, and faults
 - [2026-12-24-generated-output-outcome.md](plans/2026-12-24-generated-output-outcome.md) — Its outcome so far. Stage 1: the kit `ubertopo.procedural` and one table with all ops. Stage 2: the block `ubertopo.Generated`, `Generators`, picking, kept documents. Stage 4: references to faces, spaces for a cut
 - [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines

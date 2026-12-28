@@ -19,7 +19,7 @@ How to read the tables:
 - **Kind** says what a node becomes in the IR (proposed):
   - **Op:** an entry in the op table, with a version, typed inputs and outputs, an id rule and a C++ function.
   - **Structural:** part of the IR itself, because the evaluator has to understand it. `switch` runs only the
-    chosen branch, and `group.map` runs a graph once per element.
+    chosen branch, and a group with a `row` input runs once for each row of a table.
   - **Group:** no op of its own. It is a graph of other nodes, shipped as a library group.
   - A node should be a group unless that would be slow or lose stable ids, because every op has a version to
     maintain.
@@ -208,7 +208,10 @@ All of these are built, by [plan 8](../../plans/2026-12-27-vegetation-stand.md).
 |---|---|---|---|---|---|---|---|
 | `place.mate` (moving types) | Op | Place, two connectors, type, values, limits → Place | Adds revolute and slider to the stage 2 op; the free values are inputs | Kept | G5 | No | M |
 | `profile.inset` | Op | Profile, distance → Profile | Moves edges inward; refuses if an edge would vanish | (source edge) | G5 | No (`curves/offset.h` offsets road curves only) | M |
-| `group.map` | Structural | definition, Coll, seed column → outputs | Calls a graph once per element | Element key | G5 | No; coredcc's foreach isn't available to this graph kind | M |
+| a group with a `row` input (`group.map` in older documents) | Structural | Coll, other inputs → a column for each output | Runs the group once for each row. A rule for groups, not an op | The table's ids | G5 | Yes, in [stage 1 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-1-rows.md) | M |
+| `row.number` | Op | row, name → number | A number from a column of the row | – | G5 | Yes, in stage 1 of plan 9 | S |
+| `row.seed` | Op | row, seed, name → seed | A seed for each row, from its draw key | – | G5 | Yes, in stage 1 of plan 9 | S |
+| `place.points` | Op | list of places → Coll | Frames from a list that a user types: key, x, y and direction. `place_point.add` makes the list inside a group | The entry's key, else its place | G5 | Yes, in stage 1 of plan 9 | S |
 
 ### After the minimum set
 - **Straight skeleton**, then general roofs, full inset and parcels.
@@ -227,7 +230,7 @@ Each generator was walked through its nodes.
 | G2 | section.make → revolve, and extrude → shape.mirror → body.finish → proto.make.body with connector.add (pole, insulator, cross-arm); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; for one body: assembly.add → body.realize; section.make → sweep (fence, wall) → body.finish → body.set_columns (porosity) → proto.make.body → place.set → output | 2 |
 | G3 | input → terrain.grid → terrain.body; curve.alignment → curve.stations; road.section → corridor.fit → corridor.place → body.finish → output | 3 |
 | G4 | sample.lattice → random.pick, random.value, column.by_text → prune.spacing → query.inside, query.distance, corridor.clearance, field.noise → logic, filter → ground.height, place.offset, random.turn, place.turn → random.pick, column.join_text, column.lookup → place.at (section.make → revolve → body.finish → proto.make.body for the plants) → stand.measure, aggregate, stand.layers → output | 4 |
-| G5 | profile.inset → layout.grid → seed.derive → group.map (G1) → group (G2, G3, G4) → place.mate (gate, mast) → merge → output | 5 |
+| G5 | profile.inset → layout.grid → a group for each row (G1, with `row.seed`) → group (G2, G3, G4) → place.mate (gate, mast) → merge → output | 5 |
 
 **G2's whole path is proven:** plan 6 ran it from texts without coredcc, as a line of placed parts, as a line of joined poles, and as a fence with a noise wall
 ([stage 5](../../plans/2026-12-24-barriers-and-power-lines-outcome/stage-5-proof.md)). The insulators sit on connectors of the cross-arm, so no array is needed.
