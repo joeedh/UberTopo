@@ -42,7 +42,8 @@ struct GeneratedRun {
   /** Kinds of bodies that would be copies too, if none of their spaces were stated to be empty. `body.finish` states
    * that if the graph doesn't say what is inside. */
   uint32_t kinds_with_rooms = 0;
-  /** Calls of an op, and results that the cache had instead. Both 0 if the graph couldn't be run. */
+  /** Calls of an op, and results that the cache had instead. Both 0 if the graph couldn't be run, or if the update had
+   * run it for another block already. */
   int64_t op_runs = 0, cache_hits = 0;
   /** In milliseconds. The mesh, with the list of the copies. */
   double translate_ms = 0, run_ms = 0, mesh_ms = 0;
@@ -52,6 +53,7 @@ struct GeneratedRun {
 struct GeneratorCounts {
   /** Blocks for which the first comparison found a change. */
   int64_t translations = 0;
+  /** Runs of a graph. One serves all blocks of an update that show the graph. */
   int64_t runs = 0;
   /** Meshes that were made. One that another block shows is found instead. */
   int64_t meshes = 0;
@@ -69,6 +71,11 @@ public:
   /** Brings every live block of the document up to date, and lists those that it had to run. A block that has no
    * graph or an error is listed once, and again when that changes. Its member `error` always says why.
    *
+   * - Blocks whose graphs have the same text and the same values share one run. Its result is dropped at the end.
+   * - An error fails only the blocks that show an output which needs the failed node. The errors that no block shows
+   *   are those of generated_unshown_errors().
+   * - A graph with an error is run again whenever the document has changed, because the error's place may be in another
+   *   group then. The cache has most of the results.
    * - It writes nothing that is saved or undone. The scene is told of a block's new mesh (invalidateData).
    * - Busy while coredcc evaluates a graph or a scene, or while the document is loaded, saved or swept. coredcc doesn't
    *   know when a host draws, so the host must not call it from a function that a render calls.
@@ -113,9 +120,15 @@ public:
   }
 
 private:
+  /** The runs of one update. */
+  struct SharedRuns;
+
   coredcc::Status update_block(coredcc::Context &ctx, const ProcOps &ops, coredcc::BlockHandle h, Generated &block,
-                               proc::Vector<GeneratedRun> &out);
-  void make(const ProcOps &ops, const Generated &block, GeneratedOutput &next, GeneratedRun &run, bool &same);
+                               SharedRuns &runs, proc::Vector<GeneratedRun> &out);
+  void make(const ProcOps &ops, const Generated &block, SharedRuns &runs, GeneratedOutput &next, GeneratedRun &run,
+            bool &same);
+  std::shared_ptr<const proc::RunResult> results_of(const ProcOps &ops, const ProcGraph &graph,
+                                                    const GeneratedOutput &next, SharedRuns &runs, GeneratedRun &run);
   bool show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
             GeneratedRun &run);
   ProcBridge &bridge_of(const ProcOps &ops, coredcc::BlockId root);

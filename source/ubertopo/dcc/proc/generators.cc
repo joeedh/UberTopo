@@ -70,10 +70,27 @@ void list_used(const cd::Library &lib, cd::BlockId id, Vector<UsedGraph> &out, V
   }
 }
 
-bool same_error(const ProcError &a, const ProcError &b)
+/* The outputs of the root that @p results has no value for. */
+Vector<FailedOutput, 1> failures_of(const cd::Library &lib, const ProcOps &ops, const ProcGraph &graph,
+                                    const proc::RunResult &results)
 {
-  return a.code == b.code && a.ir == b.ir && a.block == b.block && a.node == b.node && a.message == b.message &&
-         a.row == b.row;
+  Vector<FailedOutput, 1> out;
+  const proc::Definition &root = graph.program.defs[graph.program.root];
+  for (size_t i = 0; i < results.errors.size(); i++) {
+    if (results.errors[i].code == proc::ErrorCode::None) {
+      continue;
+    }
+    FailedOutput one;
+    one.name = root.outs[i].name;
+    Vector<shape::PlacedBody, 1> none;
+    string why;
+    /* the value is none, so the type decides */
+    one.drawable = shape::add_bodies(ops.table, root.outs[i].type, results.outputs[i], proc::view(one.name), none,
+                                     why) != shape::BodyList::NotDrawable;
+    one.error = run_error(lib, graph, results.errors[i]);
+    out.append(std::move(one));
+  }
+  return out;
 }
 
 /* Null if there are no copies. */
@@ -93,6 +110,20 @@ shape::MeshLimits mesh_limits()
 }
 
 } // namespace
+
+struct Generators::SharedRuns {
+  using Results = std::shared_ptr<const proc::RunResult>;
+  struct Failed {
+    Hash128 texts;
+    uint64_t epoch = 0;
+    Results results;
+  };
+  /** Those without an error, by the hash of both texts. */
+  litestl::util::Map<Hash128, Results> good;
+  /** Those with an error, by the id of the root graph. An error says where it is in the document, so a graph with the
+   * same texts has another one. So has the same graph after a change, which a watcher can make during an update. */
+  litestl::util::Map<cd::BlockId, Failed> failed;
+};
 
 Generators::Generators(cd::Library &lib) : lib_(lib) {}
 
@@ -133,7 +164,7 @@ void Generators::forget_unused()
 }
 
 /* The mesh and the copies of the outputs that the block asks for. False if there can't be both, with the reason in
- * @p next. */
+ * @p next. That has the failures already. */
 bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
                       GeneratedRun &run)
 {
@@ -179,6 +210,12 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
     for (shape::PlacedBody &b : here) {
       b.output = root.outs[i].id;
       bodies.append(std::move(b));
+    }
+  }
+  for (const FailedOutput &f : next.failures) {
+    if (f.shown_by(next.output)) {
+      next.error = f.error;
+      return false;
     }
   }
   if (wrong.size() > 0) {
@@ -235,8 +272,44 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
   return true;
 }
 
-/* Translates and runs. @p same: the texts are those of what the block shows, so there was no run. */
-void Generators::make(const ProcOps &ops, const Generated &block, GeneratedOutput &next, GeneratedRun &run, bool &same)
+/* The results for the texts in @p next: those of another block in this update, or of a new run. */
+std::shared_ptr<const proc::RunResult> Generators::results_of(const ProcOps &ops, const ProcGraph &graph,
+                                                              const GeneratedOutput &next, SharedRuns &runs,
+                                                              GeneratedRun &run)
+{
+  ident::Hasher128 h(ident::tag::ProcValue);
+  h.h128(next.graph_text);
+  h.h128(next.values_text);
+  const Hash128 texts = h.finish();
+  if (const SharedRuns::Results *good = runs.good.lookup_ptr(texts)) {
+    return *good;
+  }
+  const SharedRuns::Failed *failed = runs.failed.lookup_ptr(next.graph);
+  if (failed && failed->texts == texts && failed->epoch == next.epoch) {
+    return failed->results;
+  }
+  auto results = std::make_shared<proc::RunResult>();
+  proc::RunOptions options;
+  options.each_output = true;
+  counts_.runs++;
+  /* Feedback starts from its initial state each time, or what is shown would depend on more than the document. */
+  const bool ran =
+      proc::run(graph.program, ops.table, graph.layout, graph.values, proc::State(), cache_, options, *results);
+  run.op_runs = results->stats.op_runs;
+  run.cache_hits = results->stats.cache_hits;
+  if (ran) {
+    runs.good.add_overwrite(texts, results);
+  }
+  else {
+    runs.failed.add_overwrite(next.graph, SharedRuns::Failed{texts, next.epoch, results});
+  }
+  return results;
+}
+
+/* Translates and runs. @p same: the texts are those of what the block shows, so it keeps that. Of @p next only the
+ * failures, the used blocks and the epoch are new then. */
+void Generators::make(const ProcOps &ops, const Generated &block, SharedRuns &runs, GeneratedOutput &next,
+                      GeneratedRun &run, bool &same)
 {
   Watch watch;
   next.state = GeneratedState::Failed;
@@ -254,35 +327,33 @@ void Generators::make(const ProcOps &ops, const Generated &block, GeneratedOutpu
   values.str(proc::view(graph.run));
   next.values_text = values.finish();
   const GeneratedOutput *old = block.shown.get();
-  /* An error of the run is looked for again, because its place may be in another group now. That costs little: the
-   * cache has the results up to there. */
   const bool settled = old && (old->state == GeneratedState::Ready ||
                                (old->state == GeneratedState::Failed && old->error.code == Code::Output));
   same = settled && old->graph == next.graph && old->output == next.output && old->list_bodies == next.list_bodies &&
          old->graph_text == next.graph_text && old->values_text == next.values_text;
+  /* An error of the run is looked for again, because its place may be in another group now, and its message can have
+   * names of graphs. That costs little: the cache has the results up to there. */
+  if (same && old->failures.size() == 0) {
+    return;
+  }
+  const std::shared_ptr<const proc::RunResult> results = results_of(ops, graph, next, runs, run);
+  run.run_ms = watch.lap();
+  next.failures = failures_of(lib_, ops, graph, *results);
   if (same) {
     return;
   }
-  /* Feedback starts from its initial state each time, or what is shown would depend on more than the document. */
-  proc::RunResult results;
-  counts_.runs++;
-  const bool ran = proc::run(graph.program, ops.table, graph.layout, graph.values, proc::State(), cache_,
-                             proc::RunOptions(), results);
-  run.run_ms = watch.lap();
-  run.op_runs = results.stats.op_runs;
-  run.cache_hits = results.stats.cache_hits;
-  if (!ran) {
-    next.error = run_error(lib_, graph, results.error);
+  if (results->error.code != proc::ErrorCode::None && results->errors.size() == 0) {
+    next.error = run_error(lib_, graph, results->error); /* a graph without outputs */
     return;
   }
-  if (show(ops, graph, results, next, run)) {
+  if (show(ops, graph, *results, next, run)) {
     next.state = GeneratedState::Ready;
   }
   run.mesh_ms = watch.lap();
 }
 
 cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::BlockHandle h, Generated &block,
-                                    Vector<GeneratedRun> &out)
+                                    SharedRuns &runs, Vector<GeneratedRun> &out)
 {
   const GeneratedOutput *old = block.shown.get();
   if (old && old->epoch == lib_.epoch() && old->list_bodies == list_bodies_ &&
@@ -298,12 +369,13 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
   GeneratedRun run;
   bool same = false;
   if (next->used.size() > 0 && next->used[0].live) {
-    make(ops, block, *next, run, same);
+    make(ops, block, runs, *next, run, same);
   }
   if (same) {
     auto kept = std::make_shared<GeneratedOutput>(*old);
     kept->used = std::move(next->used);
     kept->heights = std::move(next->heights);
+    kept->failures = std::move(next->failures);
     kept->epoch = next->epoch;
     block.shown = std::move(kept);
     return cd::Status();
@@ -364,12 +436,13 @@ cd::Result<Vector<GeneratedRun>> Generators::update(cd::Context &ctx)
     }
   });
   Vector<GeneratedRun> out;
+  SharedRuns runs;
   const int64_t before = counts_.translations;
   cd::Status failed;
   for (cd::BlockHandle h : blocks) {
     /* A watcher that hears of the block before may have changed the document. */
     if (Generated *block = const_cast<Generated *>(generated_of(lib_, h))) {
-      failed = update_block(ctx, *ops, h, *block, out);
+      failed = update_block(ctx, *ops, h, *block, runs, out);
       if (!failed.ok()) {
         break;
       }
