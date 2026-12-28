@@ -1,7 +1,7 @@
 # Procedural generators: the nodes and their order
 
-Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stages 0 to 2 are built, except for the nodes that are
-listed there as missing. The nodes of the later stages are **proposals**. "Exists" was checked in the source on 2026-12-20, and for stages 0 to 2 when
+Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stages 0 to 4 are built, except for the nodes that are
+listed there as missing. The nodes of stage 5 are **proposals**. "Exists" was checked in the source on 2026-12-20, and for stages 0 to 4 when
 they were built.
 
 ## 3. Helper nodes by stage
@@ -183,14 +183,24 @@ All of these are built, by [plan 7](../../plans/2026-12-25-terrain-and-road.md).
 
 ### Stage 4. Scatter (completes G4)
 
+All of these are built, by [plan 8](../../plans/2026-12-27-vegetation-stand.md). [procedural-vegetation.md](../procedural-vegetation.md) says how to use them.
+
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
-| `field.noise` | Op | points, seed, size, octaves → column | Smooth noise for natural variation | Kept | G4 | Yes, in stage 5 of plan 8 | S |
 | `sample.lattice` | Op | area, spacing, seed → Coll of points | One random point in each cell of a fixed world grid | (cell, spacing) | G4, G5 | Yes, in stage 5 of plan 8 | S |
-| `query.inside` | Op | points, Profiles → flag, Ref | Which area a point is in | Kept | G4, G5 | Partly: `point_in_poly_proj`, `geom/predicates.h` | S |
-| `query.distance` | Op | points, curves, Profiles or Place → distance, Ref | Nearest thing, up to a limit | Kept | G4, G5 | No; the BVH answers segment and location queries | M |
-| `prune.spacing` | Op | points, radius, priority → Coll | Enforces spacing; ties go by draw key and id, not by order | Kept | G4 | Yes, in stage 6 of plan 8 | M |
-| `stand.record` | Group | area, trees → Coll | Height, stem density and leaf-area profile per stand | Area key | G4 | No | S |
+| `field.noise` | Op | points, seed, size, octaves → column | Smooth noise for natural variation | Kept | G4 | Yes, in stage 5 of plan 8 | S |
+| `random.value`, `random.turn` | Op | Coll, seed, name → column | A random number, or a random turn about the upright axis, for each row | Kept | G4 | Yes, in stage 5 of plan 8 | S |
+| `column.by_text` | Op | texts, list of texts with numbers → column | A number for each species. `text_number.add` makes the list inside a group | Kept | G4 | Yes, in stage 5 of plan 8 | S |
+| `column.join_text` | Op | two columns, text between → column | Names such as `oak 2` | Kept | G4 | Yes, in stage 5 of plan 8 | S |
+| `prune.spacing` | Op | Coll, radius, priority, seed → those that stay, the rest | Enforces spacing. Ties go by draw key and id, not by order | Kept | G4 | Yes, in stage 6 of plan 8 | M |
+| `query.inside` | Op | points, Profile → column of flags | Whether a point is in an area | Kept | G4, G5 | Yes, in stage 7 of plan 8 | S |
+| `query.distance` | Op | points, curve, Profile or Place → column | Level distance to the nearest of them, up to a limit | Kept | G4, G5 | Yes, in stage 7 of plan 8 | M |
+| `corridor.clearance` | Op | points, corridor → column | Level distance to a road with its slopes | Kept | G4, G5 | Yes, in stage 7 of plan 8 | M |
+| `aggregate` | Op | Coll, columns, name of a column to group by → Coll | Count, sum, least, greatest, mean and deviation for each group | (value of the group) | G4 | Yes, in stage 8 of plan 8 | S |
+| `stand.measure` | Op | Place → Place | Height and crown of each plant, from its body | Kept | G4 | Yes, in stage 8 of plan 8 | S |
+| `stand.layers` | Op | Place, area, layer, leaves → Coll | Crowns and leaves in each layer of height | (number of the layer) | G4 | Yes, in stage 8 of plan 8 | M |
+| `profile.area` | Op | Profile → number | The area of an outline | – | G4 | Yes, in stage 5 of plan 8 | S |
+| `stand.record` | Group | plants, area → three Colls | Heights, stem density and leaf area of a stand | – | G4 | Yes, as a definition in `stand.graph.txt` | S |
 
 ### Stage 5. Sites and moving parts (completes G5)
 
@@ -216,7 +226,7 @@ Each generator was walked through its nodes.
 | G1 | input → profile.make → frame.fit → series → extrude → roof.pitched → shape.faces, filter → layout.grid → random.pick → face.openings → attr.set, shape.set_faces → body.finish → proto.make.body → place.set → output | 1 |
 | G2 | section.make → revolve, and extrude → shape.mirror → body.finish → proto.make.body with connector.add (pole, insulator, cross-arm); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; for one body: assembly.add → body.realize; section.make → sweep (fence, wall) → body.finish → body.set_columns (porosity) → proto.make.body → place.set → output | 2 |
 | G3 | input → terrain.grid → terrain.body; curve.alignment → curve.stations; road.section → corridor.fit → corridor.place → body.finish → output | 3 |
-| G4 | sample.lattice → field.noise → query.inside, query.distance → filter → prune.spacing → random.pick → ground.height → place.at (revolve, extrude, proto.make for the trees); aggregate → stand.record → output | 4 |
+| G4 | sample.lattice → random.pick, random.value, column.by_text → prune.spacing → query.inside, query.distance, corridor.clearance, field.noise → logic, filter → ground.height, place.offset, random.turn, place.turn → random.pick, column.join_text, column.lookup → place.at (section.make → revolve → body.finish → proto.make.body for the plants) → stand.measure, aggregate, stand.layers → output | 4 |
 | G5 | profile.inset → layout.grid → seed.derive → group.map (G1) → group (G2, G3, G4) → place.mate (gate, mast) → merge → output | 5 |
 
 **G2's whole path is proven:** plan 6 ran it from texts without coredcc, as a line of placed parts, as a line of joined poles, and as a fence with a noise wall
@@ -224,6 +234,10 @@ Each generator was walked through its nodes.
 
 **G3's whole path is proven:** plan 7 ran it from texts without coredcc, as a tile with a road, and with G2's power line and G1's building beside the road
 ([stage 7](../../plans/2026-12-25-terrain-and-road-outcome/stage-7-proof.md)).
+
+**G4's whole path is proven:** plan 8 ran it from texts without coredcc, as a wood of 2 km × 2 km with a road, a clearing and a power line
+([stage 9](../../plans/2026-12-27-vegetation-stand-outcome/stage-9-proof.md)). The spacing comes before the masks, and not after them as this table had it: a mask
+then takes plants out and moves no other one.
 
 **G1's whole path is proven:** plan 5 ran it from a text without coredcc, once with a flat roof and once with `roof.pitched`, with a `switch` for the level of
 detail before the materials ([stage 5](../../plans/2026-12-24-simple-building-outcome/stage-5-proof.md)).

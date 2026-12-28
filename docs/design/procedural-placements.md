@@ -149,6 +149,7 @@ them along.
 - **Before or after `place.move`, `place.offset` and `place.turn`** makes no difference.
 - **A size of 1** in every row gives the same frames and points as no column, bit for bit.
 - **Not possible:** a size that differs by direction, and a negative one. `mirrored` is the way to mirror.
+- **An example** with a random size for each plant: [procedural-vegetation.md](procedural-vegetation.md#sizes).
 
 **What a size does where the instance is shown or joined:**
 

@@ -225,6 +225,7 @@ size 1000 1000
     row "wire" "wire" 0 0 0.5 1 0 0 0 0 1
   ```
 
+- **The list type `text_number`** (plan 8) gives a number to each text, for `column.by_text`. Its key is the text, for example the name of a species.
 - **The enum `mate`** has the one item `fastened`. It is a structural parameter of `place.mate`, so the graph text has the line `param type fastened`.
 - **A list type** (`OpTable::add_list`) has a name and fields. A field has a type with literals, so there are no lists in lists (PD-014)
   and no `Ref` fields. No field can be called `length`, `active` or `before`.
@@ -343,7 +344,7 @@ def d1 script
 - **To change such an op,** add one with another name, or teach the reader to read the old form. It can't do that yet.
 
 **The test:**
-- `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`, since plan 6 also `power-line-1`, `barriers-1` and `joined-pole-1`, and since plan 7 `terrain-road-1`. They are copies of the texts in the folder above, which may still change with their documents.
+- `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`, since plan 6 also `power-line-1`, `barriers-1` and `joined-pole-1`, since plan 7 `terrain-road-1`, and since plan 8 `stand-1`. They are copies of the texts in the folder above, which may still change with their documents.
 - `test_proc_kept_texts` reads them, runs them, and compares the results with hashes in the test. It also has the hash of each file.
 - `kept/documents/` has saved documents, which `test_dcc_proc_generated_kept` loads ([procedural-generated-block.md](procedural-generated-block.md#old-documents)).
 - `test_shape_all_ops` compares every op's version, inputs, outputs and parameters with `all_ops.txt` in the folder above.

@@ -28,7 +28,7 @@ and [determinism-and-identity.md](../research/procedural-systems/determinism-and
  existing: topo/ B-rep, attr/, ident/, geom/, face BVH, litestl (hash, Philox, detmath)
 ```
 
-### 1.1 What is built (2026-12-24)
+### 1.1 What is built (2026-12-28)
 
 The evaluator core, what plan 4 added (placements, and the cache's count of shared parts) and what plan 5 added (buildings, in `source/ubertopo/shape/`) are merged. The code is `source/ubertopo/proc/` (it needs only litestl and `ident/`) and `source/ubertopo/dcc/proc/` (the bridge from
 coredcc's `GraphDef`). [procedural-code-layout.md](procedural-code-layout.md) says what each folder has.
@@ -40,14 +40,14 @@ coredcc's `GraphDef`). [procedural-code-layout.md](procedural-code-layout.md) sa
 | Script language (§3.3) | Only a temporary one, for arithmetic on numbers |
 | Groups (§3.4) | Built. Pinning a version of a definition isn't |
 | Feedback with cycles off (§3.5) | Built. Cycles on isn't |
-| Random choices from an explicit seed (§3.6) | Built, as `random.pick` |
+| Random choices from an explicit seed (§3.6) | Built, as `random.pick`, `random.value` and `random.turn` |
 | Collections and columns, results found again by content (§3.7) | Built. A change of one row runs the ops on the whole collection again |
 | Frames, prototypes with connectors, placements, a reader for hosts | Built (plan 4): [procedural-placements.md](procedural-placements.md) |
-| Reads of a region as dependencies (§3.8) | Not built |
+| Reads of a region as dependencies (§3.8) | Won't be built (PD-041). Results are found by the content of their inputs |
 | What an op says about itself (§3.9) | Its version, its types and its tier. No cost, locality or GPU |
 | Diagnostics (§3.10) | Errors name the node, and for a bad input value also the op that made it. No diffs |
 | Two tiers, a cache with a limit (§3.11) | Built. No op has a strict and a fast version yet. Nothing runs on the GPU or in the background |
-| Spatial queries and sampling (§4) | The queries exist, but aren't ops. Sampling isn't built |
+| Spatial queries and sampling (§4) | A part, as ops for scattering plants ([guide](procedural-vegetation.md)): points on a fixed grid, spacing, areas and distances. Other domains and distributions aren't built |
 
 ## 2. Owner requirements, verbatim (2026-12-05)
 
@@ -385,14 +385,16 @@ first in the evaluator's plan (its §5, step 8).
   [query-types-and-api.md](../research/attributes-and-queries/query-types-and-api.md).
 - Principles it must meet to sit under the solver:
   - A query is a pure function of a snapshot and a query spec.
-  - Every query **reports its read region** for §3.8.
+  - ~~Every query **reports its read region** for §3.8.~~ Not needed since PD-041.
   - Batch-first, with results carrying stable IDs.
   - One interface over heterogeneous sources: B-rep faces, heightfields, point sets, fields.
   - Lazy proxies refined on hit, with LOD chosen by the caller's error metric (research P7).
-- Gap to confirm: the BVH reports hits, but does it report the *region it consulted* in a form the
-  solver can store as a dependency? If not, that is the first L2 work item.
+- **Built as ops** (plan 8): `query.inside`, `query.distance` and `corridor.clearance`, all on the level plane.
 
 ### 4.2 Shared sampling system (recommended: yes)
+
+- **Built** (plan 8): `sample.lattice`, one random point in each cell of a fixed grid inside an area, and `prune.spacing`.
+  They follow the stability rules below. The rest is a proposal.
 
 - **Why one system:** the research already has at least four consumers, each of which would
   otherwise write its own.
@@ -468,5 +470,5 @@ first in the evaluator's plan (its §5, step 8).
   `GraphDef` to IR text to a result, then the same text run by a program without coredcc.
 - The evaluator's plan is done too ([outcome](../plans/2026-12-23-evaluator-core-outcome.md)). The placement record is built
   ([outcome](../plans/2026-12-24-placement-record-outcome.md)). The [tasklist](../plans/procedural-tasklist.md) has what follows: the generators.
-- Not planned yet: the script language, cycles on, and L2's sampler. Read regions belong to plan 8.
+- Not planned yet: the script language, cycles on, and the rest of L2's sampler.
 - Each plan gets a fresh-context pressure test before any code.
