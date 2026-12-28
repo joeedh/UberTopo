@@ -252,7 +252,8 @@ inline Faults bad_drive_end(const SiteScene &s, const SitePlan &plan, DriveEnd *
       e.step = std::max(e.step, std::fabs(at(drive, last).z - at(s.ground, road).z));
     }
   }
-  if (e.most > 0.9) { /* a straight end beside a road that isn't at a right angle to it */
+  // The end is straight, and the road beside it can run at another angle
+  if (e.most > 0.9) {
     out.push_back(with_number("there is ground between the drive and the road:", e.most));
   }
   if (e.least < -0.1) {
