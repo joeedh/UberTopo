@@ -1,6 +1,6 @@
 # The new ops
 
-Part of [plan 9](../2026-12-28-small-site.md), draft 2. **[run]** means that a throwaway prototype does this, or that the [pressure test](pressure-test.md) did it. The others are design.
+Part of [plan 9](../2026-12-28-small-site.md), draft 2. The [outcome](../2026-12-28-small-site-outcome.md) says what is built and what differs. **[run]** means that a throwaway prototype does this, or that the [pressure test](pressure-test.md) did it. The others are design.
 
 - All ops are exact: they use sums, products, quotients, roots, whole numbers and litestl's `detmath`.
 - No op here replaces or changes an existing one.

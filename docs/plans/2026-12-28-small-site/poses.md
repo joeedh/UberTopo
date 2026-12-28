@@ -2,7 +2,7 @@
 
 - **For:** stage 3 (`place.joint`) and stage 4 (`assembly.place`) of plan 9.
 - **Part of** [plan 9](../2026-12-28-small-site.md). A second agent [tried to break this design](#9-what-the-check-found), and it held.
-- **State:** a prototype of the whole design ran. Claims are marked [run] in it, [read] in the source, [assumed] neither.
+- **State:** built in [stage 3](../2026-12-28-small-site-outcome/stage-3-joints.md) and [stage 4](../2026-12-28-small-site-outcome/stage-4-copies.md). How to use it: [procedural-assembly-copies.md](../../design/procedural-assembly-copies.md). Before that a prototype of the whole design ran. Claims are marked [run] in it, [read] in the source, [assumed] neither.
 
 ## 1. The design
 
@@ -105,7 +105,9 @@ list d1/36.poses pose 2 joint column times
 **Ids and other columns**
 - Ids, draw keys and refs don't depend on the pose. [run]
 - `mate_value` of each copy has its own value, so `read_assembly` finds no fault. [run]
-- Wires and joined bodies are calculated from frames. They have to come after `assembly.place`, or they show the original's pose. [read]
+- Wires and joined bodies are calculated from frames. In the assembly they keep the original's pose.
+  - A joined body can be made after `assembly.place`, with `body.realize`.
+  - **Corrected in stage 4:** a wire can't, because no op gives a table back out of an assembly. The [guide](../../design/procedural-assembly-copies.md#wires-cables-and-joined-bodies) has the way round.
 
 **Copies of copies**
 - The names stay. An entry in the second copying sets all joints of that name in one copy, so 3 cameras on each of 2 compounds then look the same way. To give each its own direction, set it in the first copying. [run]
@@ -113,20 +115,20 @@ list d1/36.poses pose 2 joint column times
 
 ## 4. The errors
 
-All ran. The start of each message is `assembly.place:`, and the run adds the node. Two more are `a pose has no name of a joint`, which a document shows as soon as an entry is added, and `frames has the column "scale", but an assembly can't change its size`.
+These are the texts as built. The start of each message is `assembly.place:`, and the run adds the node. Two more are `entry 0 of the poses has no name of a joint`, which a document shows as soon as an entry is added, and `frames has the column "scale", but an assembly can't change its size; take the column out with attr.remove`.
 
 **Rounding at a limit:** a value that is beyond a limit by at most 1e-9 (degrees or metres) becomes the limit. 100 × 1.1 is slightly more than 110, and a gate that is fully open would be refused.
 
 | Case | Message |
 |---|---|
-| Beyond a limit | `row 4 (id …): the joint "pan" of this copy has the value 181, but -180 to 180 degrees are allowed, for row 0 (id …) of "arms"`. If the frames have a text column `key`, the copy's key stands after "copy" |
-| No such joint | `the assembly has no joint "pam"; it has "tilt", "pan"`, and how many joints have no name |
+| Beyond a limit | `row 4 (id …): in the copy "m4" the joint "pan" has the value 181, but -180 to 180 degrees are allowed; the joint is that of row 0 (id …) of "arms"`. The words `in the copy "m4"` are there only if the frames have a text column `key` |
+| No such joint | `the assembly has no joint "pam"; it has "tilt", "pan"`, and `; joints without a name: 2 (the input name of place.joint gives one)` if there are such |
 | No joint has a name | `the assembly has no joint "pan"; none of its joints has a name` |
 | No such column | `frames has no column "tilt"; it has …` |
 | Column of another type | `the column "part" has values of the type string, not int or float` |
 | Parent not in the assembly, but its joint is named | `row 0 (id …) of "arms" has the joint "pan", but the part it is attached to isn't in the assembly; add that table with assembly.add` |
-| Connector gone from a part that has to move | `row 0 (id …) of "cameras" has to move with a joint, but the prototype of the part it stands on no longer has the connector ""` |
-| Loop | `row 0 (id …) of "arms" is attached to itself, by way of the parts it is attached to` |
+| Connector gone from a part that has to move | `row 0 (id …) of "cameras" has to move with a joint, but the prototype of the part it stands on has no connector "axle"`. Or `its prototype`, if the part's own connector is gone |
+| Loop | `row 0 (id …) of "arms" stands on itself, by way of the parts that it stands on`, or `is attached to itself` |
 | One joint in two entries | `entries 0 and 1 have the key "pan"` |
 | Second column of frames in a table | `the table "masts" has a second column of frames, "to_frame", which would stay where it is; take it out with attr.remove` |
 
