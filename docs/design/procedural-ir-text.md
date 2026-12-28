@@ -354,7 +354,7 @@ def d1 script
 - **To change such an op,** add one with another name, or teach the reader to read the old form. It can't do that yet.
 
 **The test:**
-- `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`, since plan 6 also `power-line-1`, `barriers-1` and `joined-pole-1`, since plan 7 `terrain-road-1`, and since plan 8 `stand-1`. They are copies of the texts in the folder above, which may still change with their documents.
+- `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`, since plan 6 also `power-line-1`, `barriers-1` and `joined-pole-1`, since plan 7 `terrain-road-1`, since plan 8 `stand-1`, and since plan 9 `hedge-1`, `small-site-1` and `small-site-parts-1`. They are copies of the texts in the folder above, which may still change with their documents. `small-site-1` has the graph of `small_site` with other values and a smaller tile. `small-site-parts-1` has no original there: it was made for what the site's graph doesn't use.
 - `test_proc_kept_texts` reads them, runs them, and compares the results with hashes in the test. It also has the hash of each file.
 - `kept/documents/` has saved documents, which `test_dcc_proc_generated_kept` loads ([procedural-generated-block.md](procedural-generated-block.md#old-documents)).
 - `test_shape_all_ops` compares every op's version, inputs, outputs and parameters with `all_ops.txt` in the folder above.

@@ -1,6 +1,6 @@
 /* The promise of PD-017: later versions still read these texts of procedural graphs, and get the same buildings,
- * power lines, barriers, ground with a road, and plants (docs/design/procedural-ir-text.md, "Old texts"). The texts
- * are in data/proc/kept/. No program writes that folder.
+ * power lines, barriers, ground with a road, plants, and a fenced site (docs/design/procedural-ir-text.md, "Old
+ * texts"). The texts are in data/proc/kept/. No program writes that folder.
  *
  * If this test fails, the reader or an op is wrong, and not the files. A change that needs another text gets another
  * file and another row in kKept, and the rows that are there stay.
@@ -12,6 +12,7 @@
 
 #include "ubertopo/curves/curve.h"
 #include "ubertopo/curves/surface.h"
+#include "ubertopo/proc/nodes/place/assembly.h"
 
 #include <algorithm>
 #include <cmath>
@@ -55,6 +56,19 @@ constexpr Kept kKept[] = {
     {"stand-1", "b48ed83d05e65dcb6f20ab643fa96e2b", "1f9f5fa388474745b0b3f24c24be0686",
      "2f926146dccd636f2ff0a8d50ca7f72b",
      "1(1) 100(9) 1 3 26", true},
+    {"hedge-1", "431c1c43e46b068cdd545b332cfeac97", "a0991bddd47de6030da67182ecfe3ffd",
+     "bb7142a38b36feffb9cc7c6672dc84f2",
+     "45(1) 5(1)", true},
+    {"small-site-1", "07625a659ec1ebc9590f4cb7917b4acd", "561195dc6bcf0faa54e1ee69cfd68515",
+     "9f40240bac7e5ebcb7eaa0d1debcf908",
+     "1(1) [buildings 3(3) fence 1(1) fence posts 95(1) gate posts 2(1) gate leaves 2(1) "
+     "drive 1(1)] [poles 13(1) arms 13(1)] 414(9) 18(9) "
+     "[masts 4(1) pan units 4(1) cameras 4(1)]", true},
+    {"small-site-parts-1", "82377aefc5a22108b47e46ab97fd42cb", "f07c2b5f4eaa1a3ed589769e413ce63d",
+     "bef350d222e23bdb9263e77b20443d1a",
+     "1(1) 4(4) 16 [bolts 2(1) flags 2(1) leaves 2(1) posts 2(1)] "
+     "[bolts 6(1) flags 6(1) leaves 6(1) posts 6(1)] "
+     "[bolts 12(1) flags 12(1) leaves 12(1) posts 12(1)]", true},
 };
 
 std::string text_hash(const std::string &text)
@@ -122,7 +136,17 @@ public:
         append(out_, "\n");
         continue;
       }
-      table(static_cast<const Collection &>(*d.object()));
+      if (d.type() != product_table().find_type(kAssemblyType)) {
+        table(static_cast<const Collection &>(*d.object()));
+        continue;
+      }
+      const AssemblyTables &parts = static_cast<const AssemblyTables &>(*d.object());
+      append(out_, "assembly\n");
+      for (int i = 0; i < parts.size(); i++) {
+        append_quoted(out_, view(parts.name(i)));
+        append(out_, " ");
+        table(parts.items(i));
+      }
     }
   }
   std::string text() const
@@ -324,18 +348,31 @@ private:
 
   string out_;
 };
-/* For people: the rows of each table, with the different prototypes in brackets: `9 9(1) 24(3)`. */
+/* For people: the rows of each table, with the different prototypes in brackets: `9 9(1) 24(3)`. An assembly has its
+ * tables with their names: `[poles 9(1) arms 24(3)]`. */
 std::string tables_text(const RunResult &r)
 {
   std::string out;
+  const auto rows = [&](const Collection &items) {
+    const Cells *prototypes = items.find(kPrototypeColumn);
+    out += std::to_string(items.size());
+    out += prototypes ? "(" + std::to_string(prototypes->prototypes().size()) + ")" : "";
+  };
   for (const Datum &d : r.outputs) {
     if (!d.object()) {
       continue;
     }
-    const Collection &items = static_cast<const Collection &>(*d.object());
-    const Cells *prototypes = items.find(kPrototypeColumn);
-    out += (out.empty() ? "" : " ") + std::to_string(items.size());
-    out += prototypes ? "(" + std::to_string(prototypes->prototypes().size()) + ")" : "";
+    out += out.empty() ? "" : " ";
+    if (d.type() != product_table().find_type(kAssemblyType)) {
+      rows(static_cast<const Collection &>(*d.object()));
+      continue;
+    }
+    const AssemblyTables &parts = static_cast<const AssemblyTables &>(*d.object());
+    for (int i = 0; i < parts.size(); i++) {
+      out += (i == 0 ? "[" : " ") + std::string(view(parts.name(i))) + " ";
+      rows(parts.items(i));
+    }
+    out += "]";
   }
   return out;
 }
