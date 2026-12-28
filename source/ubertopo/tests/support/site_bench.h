@@ -161,18 +161,18 @@ inline std::string site_text(bool with_more)
 {
   std::string text = read_file("small_site.graph.txt");
   if (with_more) {
-    text = replaced(text, "  out 308 coll \"mast_places\"\n  out 309 assembly \"masts\"\n",
-                    "  out 308 coll \"mast_places\"\n  out 309 assembly \"masts\"\n  out 310 curve \"fence_line\"\n"
-                    "  out 311 curve \"drive_line\"\n");
-    text = replaced(text, "  result 309 = 149 parts\n",
-                    "  result 309 = 149 parts\n  result 310 = 41 curve\n  result 311 = 126 curve\n");
+    text = replaced(text, "  out 312 column \"level_depths\"\n",
+                    "  out 312 column \"level_depths\"\n  out 320 curve \"fence_line\"\n"
+                    "  out 321 curve \"drive_line\"\n");
+    text = replaced(text, "  result 312 = 13 values\n",
+                    "  result 312 = 13 values\n  result 320 = 41 curve\n  result 321 = 126 curve\n");
     text = replaced(text, "  out 6 assembly \"masts\"\n",
                     "  out 6 assembly \"masts\"\n  out 11 terrain \"ground\"\n  out 12 corridor \"corridor\"\n"
                     "  out 13 coll \"buildings\"\n  out 14 curve \"fence_line\"\n  out 15 curve \"drive_line\"\n"
                     "  out 801 coll \"lamp_places\"\n  out 802 coll \"mast_places\"\n");
     text = replaced(text, "  result 6 = 18 309\n",
-                    "  result 6 = 18 309\n  result 11 = 18 301\n  result 12 = 41 corridor\n  result 13 = 18 305\n"
-                    "  result 14 = 18 310\n  result 15 = 18 311\n  result 801 = 18 307\n  result 802 = 18 308\n");
+                    "  result 6 = 18 309\n  result 11 = 18 301\n  result 12 = 46 corridor\n  result 13 = 18 305\n"
+                    "  result 14 = 18 320\n  result 15 = 18 321\n  result 801 = 18 307\n  result 802 = 18 308\n");
   }
   return text;
 }

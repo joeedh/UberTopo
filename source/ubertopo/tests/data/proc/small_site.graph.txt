@@ -19,6 +19,7 @@ op connector.add 1
 op corner.add 1
 op corridor.clearance 1
 op corridor.fit 1
+op corridor.keep_clear 1
 op corridor.place 1
 op curve.alignment 1
 op curve.polyline 1
@@ -548,6 +549,9 @@ def d5 group
   out 307 coll "lamp_places"
   out 308 coll "mast_places"
   out 309 assembly "masts"
+  out 310 coll "level_places"
+  out 311 column "level_widths"
+  out 312 column "level_depths"
   node 10 place.points
     before = none
   node 11 attr.get
@@ -1090,6 +1094,9 @@ def d5 group
   result 307 = 113 items
   result 308 = 148 items
   result 309 = 149 parts
+  result 310 = 22 match
+  result 311 = 12 values
+  result 312 = 13 values
 def d6 group
   in 1 section "outline"
   in 2 int "segments"
@@ -1467,7 +1474,7 @@ def d13 root
     material = value
   node 42 corridor.place
     ground = 17 body
-    corridor = 41 corridor
+    corridor = 46 corridor
   node 43 proto.make.body
     content = 42 body
     before = none
@@ -1480,6 +1487,12 @@ def d13 root
     frame = 44 frame
     mirrored = value
     key = value
+  node 46 corridor.keep_clear
+    corridor = 41 corridor
+    places = 18 310
+    widths = 18 311
+    depths = 18 312
+    distance = value
   node 51 profile.make
     before = none
   node 52 profile.make
@@ -1554,7 +1567,7 @@ def d13 root
     1 = 101 41
     2 = 52 profile
     3 = 53 profile
-    4 = 41 corridor
+    4 = 46 corridor
     5 = 18 304
     6 = value
     7 = value
@@ -1593,7 +1606,7 @@ def d13 root
     1 = 111 41
     2 = 54 profile
     3 = 55 profile
-    4 = 41 corridor
+    4 = 46 corridor
     5 = 18 304
     6 = value
     7 = value

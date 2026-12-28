@@ -246,7 +246,8 @@ std::vector<Mistake> mistakes()
   return out;
 }
 
-/* The road's bank is cut into the ground after the places were made level, and nothing says so. */
+/* Where corridor.keep_clear lets the road pass, the ground under the buildings is level. test_small_site_roads.cc tests
+ * that with more roads. */
 void print_near_road(SiteBench &b)
 {
   for (double by = 20; by <= 72; by += 4) {
