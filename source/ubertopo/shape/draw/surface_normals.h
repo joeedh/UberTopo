@@ -11,14 +11,16 @@
 #include "ubertopo/shape/body/body.h"
 #include "ubertopo/topo/tess_cache.h"
 
+#include <span>
+
 namespace ubertopo::shape {
 
 /** The surfaces of a body, each prepared once, as preparing one reads all that it is made of. They point into the body.
  * Any number of threads can read them. */
 class PreparedSurfaces {
 public:
-  /** Prepares the surface @p ref, if it isn't yet. */
-  void add(const Body &body, litestl::attr::PoolRef ref);
+  /** Prepares the surfaces @p refs side by side. Each is there once, and none is the null ref. Called once. */
+  void prepare(const Body &body, std::span<const litestl::attr::PoolRef> refs);
   /** The normals of the corners of @p face, each of length 1. @p f is that face of @p body, and @p normal the normal of
    * the whole. If the surface can't tell, they are the means of the triangles' normals around each corner. */
   void normals(const Body &body, topo::FaceRef f, const topo::TessFace<geom::Lattice> &face,

@@ -1,7 +1,7 @@
 #pragma once
 
-/* For placed_mesh.cc and body_kinds.cc: a body that is split into triangles, and how one of its faces gets into the
- * arrays of a mesh. */
+/* For placed_mesh.cc, body_kinds.cc and kept_triangles.cc: a body that is split into triangles, and how one of its
+ * faces gets into the arrays of a mesh. */
 
 #include "ubertopo/shape/draw/placed_mesh.h"
 #include "ubertopo/shape/draw/surface_normals.h"
@@ -9,6 +9,9 @@
 
 namespace ubertopo::shape {
 
+/** Everything in it follows from the body alone. Where the body stands, its size, whether it is mirrored and the
+ * placement's material come in with write_part() and the names. So it is right for every placement of the body. After
+ * build() nobody changes it, and any number of threads can read it. */
 struct TessellatedBody {
   topo::TessCache<geom::Lattice> triangles;
   topo::FaceMesh mesh;
@@ -19,8 +22,10 @@ struct TessellatedBody {
   Vector<uint32_t, 1> used;
   PreparedSurfaces surfaces;
 
-  /** @p body has to live as long as this. */
+  /** Called once. @p body has to live as long as this. */
   void build(const Body &body);
+  /** The memory it keeps, without the prepared surfaces. */
+  int64_t bytes() const;
   uint32_t material_of(uint32_t face) const
   {
     return material ? (*material)[face] : 0;
