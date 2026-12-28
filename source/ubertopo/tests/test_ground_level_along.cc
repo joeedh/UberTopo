@@ -303,6 +303,38 @@ void test_on_a_place()
   UT_CHECK(LevelBench(c).fails(ErrorCode::OpFailed, "the line passes too close to the place \"entrance\""));
 }
 
+/* A closed line starts just behind a place and ends in it, so it leads to the place from both ends. */
+void test_around()
+{
+  LevelCase c{hills(51, 51, 3, 21), 2, 0, {{"entrance", 0, 0, 10, 8, 3}}, 1};
+  c.line = {{{"a", 7, 0, 3}, {"b", 30, 0, 5.3}, {"c", 0, 35, 5}, {"d", -30, 0, 5.4}, {"e", -5, 0, 3}}, 4, 1, 0, true};
+  LevelBench b(c);
+  b.run_ok();
+  check_kept(c, b);
+}
+
+/* A kept place doesn't move the ground: with the bed's gentle slope that would reach far. */
+void test_keep_moves_nothing()
+{
+  const Heights flat(51, 51, [](int, int) { return 0; });
+  LevelCase c{flat, 2, 0, {{"mound", -30, -20, 10, 8, 3}}, 1};
+  c.line = {{{"a", 0, 30, 1}, {"b", 40, 30, 1}}, 4, 0.1, 0};
+  LevelBench b(c);
+  b.run_ok();
+  const Heights was = b.heights(3), got = b.heights();
+  int moved = 0;
+  for (int row = 0; row < 51; row++) {
+    for (int column = 0; column < 51; column++) {
+      const double x = sample_at(column, 51, 2), y = sample_at(row, 51, 2);
+      const bool is_far = std::hypot(x - std::clamp(x, 0.0, 40.0), y - 30) > 2 + 2 * 2 * 1.42 + 10;
+      const size_t i = size_t(row * 51 + column);
+      moved += got.z[i] != was.z[i];
+      UT_CHECK(!is_far || got.z[i] == was.z[i]);
+    }
+  }
+  UT_CHECK(moved > 100);
+}
+
 /* ---- Lines that come near themselves ---- */
 
 void test_hairpins()
@@ -463,6 +495,8 @@ int main(int argc, char **argv)
   test_bends();
   test_beside_a_wall();
   test_on_a_place();
+  test_around();
+  test_keep_moves_nothing();
   test_hairpins();
   test_refused();
   UT_CHECK(is_text(got[0], kHashes[0]));
