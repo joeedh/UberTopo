@@ -1,6 +1,6 @@
 # Procedural plan 8: a vegetation stand (G4)
 
-- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). Being built: stages 1 to 9 and 6b are done ([outcome](2026-12-27-vegetation-stand-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). Being built: stages 1 to 9, 6b and 9b are done ([outcome](2026-12-27-vegetation-stand-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 8 of the [tasklist](procedural-tasklist.md): stage 4 in [nodes.md](../design/procedural-generators/nodes.md#stage-4-scatter-completes-g4), the generator G4 in
   [procedural-generators.md](../design/procedural-generators.md#g4-vegetation-stand), a size for each instance (PD-019), and the open item OI-PC-7 (queries that report what they read).
 - **Details:** [the ops](2026-12-27-vegetation-stand/ops.md), [the proof and the tests](2026-12-27-vegetation-stand/proof.md).
@@ -150,6 +150,7 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 7. **Queries:** `query.inside`, `query.distance`, `corridor.clearance`. Compared with a dense search of the same definition.
 8. **The record:** `aggregate`, `stand.measure`, `stand.layers`. Compared with exact volumes of cones and cylinders.
 9. **The proof:** the graphs of [proof.md](2026-12-27-vegetation-stand/proof.md) as documents, as text and without coredcc, all checks, and the measurements.
+   - **9b. Faster updates of the block** (added after stage 9, approved by the owner on 2026-12-28): a block keeps the triangles of a body as long as it shows that body, and the feet of a road's slopes are found in parallel.
 10. **The end:** the guide, the outcome, the kept text, the pin in forgedcc, a test there, and pictures.
 
 ## 6. Risks
@@ -181,6 +182,10 @@ For a 2 km tile with points every 3 m: 444,000 points and about 84,000 plants be
 | Another shape of one species, looked up after the spacing | 0.2 s | 0.3 s | 0.6 s |
 | Update of the block in forgedcc | 0.3 s | 0.4 s | 0.8 s |
 | Memory of all values of the stand | not estimated | 300 MB | 512 MB, the cache's limit |
+
+**Decided by the owner on 2026-12-28, after stage 9:**
+- The stop limit of 0.8 s for the update of the block doesn't count the rebuilding of the road and the ground.
+- About 1.2 s for a moved road on the 2 km tile is accepted.
 
 **Stop, write down what was found, and ask, if:**
 - stage 1 changes a hash, an id, a key or a text, or doesn't bring `column.math` with 100,000 rows below 10 ms;

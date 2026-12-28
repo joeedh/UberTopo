@@ -96,6 +96,7 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 - **Single faces that enclose nothing are drawn from their front only.** A click hits them from both sides.
 - Several blocks can share one mesh. It never changes: `update` gives the block another one.
 - `localBounds` is around the mesh and all copies. With turned bodies as copies it can be a little larger than without, but never smaller.
+- **Large bodies aren't split into triangles again** while a block of the document shows them. `Generators` keeps the triangles of bodies with 2,000 or more, but not of copies. A tile of 2 km takes 9.5 MB ([more](../plans/2026-12-27-vegetation-stand-outcome/stage-9b-updates.md)).
 - **Threads:** the last reference to a `PlacedMesh` has to go on the document's thread.
 
 ## Wires
