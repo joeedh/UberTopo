@@ -88,6 +88,7 @@ Each stage is for one fresh agent and ends with its tests passing, all kept text
 4. **Copies of an assembly, each with its own pose.** `assembly.place`, and the joint values of each copy. The design is in [poses.md](2026-12-28-small-site/poses.md).
    - Has to prove: F8, with refs between three tables, mirrored copies, joints in the copied parts, and 1,000 copies. Also: 12 masts with 12 directions, each copy's value checked against the limits of the original's rows, and that one changed pose makes no body and moves no other copy.
 5. **The site.** The [graph](2026-12-28-small-site/graph.md) as text and as a document, F1 and F10 to F14 on several sites, a click on a gate leaf and on a copied lamp, and the times.
+   - **5b, an extra stage (PD-043):** an op that reports a road, with its banks, that digs into a level place. Has to prove: no wall stands on changed ground without an error, for roads at many places, and no error for a road that keeps clear. Also: `ground.height` names the row's key.
 6. **forgedcc.** A build with the new library, a test there, pictures, and the times with drawing.
 7. **The end.** The guide `docs/design/procedural-sites.md`, the kept text, the outcome and the pin in forgedcc.
 
