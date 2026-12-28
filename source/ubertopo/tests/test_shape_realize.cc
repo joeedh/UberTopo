@@ -639,6 +639,17 @@ void test_refusals()
   };
   UT_CHECK(b.refuses({numbers}, "body.realize: the column \"material\" of \"cubes\" has values of the type int, but it "
                                 "has to be string; input"));
+  /* CLAUDENOTE: stage 4 of plan 2026-12-27-vegetation-stand joins parts in other sizes */
+  PartRows sized = good;
+  sized.change = [](Collection &c) {
+    CellsBuilder cells(CellType::Float, 2);
+    cells.add_float(1);
+    cells.add_float(2);
+    string why;
+    c.set("scale", cells.finish(why));
+  };
+  UT_CHECK(b.refuses({sized}, "of cubes has the size 2 in the column \"scale\", and parts with another size than 1 "
+                              "can't be joined yet"));
   /* wires, also if there are faces */
   PartRows wires = good;
   wires.name = "wires";
@@ -742,7 +753,7 @@ void time_groups()
     std::vector<shape::PlacedPart> parts;
     for (const auto &p : field(5000, apart)) {
       parts.emplace_back();
-      UT_CHECK(shape::place_part(pole, placement_matrix(frame_at(p[0], p[1], p[2]), false), false, parts.back()));
+      UT_CHECK(shape::place_part(pole, placement_matrix(frame_at(p[0], p[1], p[2]), false, 1), false, parts.back()));
     }
     const auto start = std::chrono::steady_clock::now();
     const Vector<int> groups = shape::find_groups(std::span<const shape::PlacedPart>(parts.data(), parts.size()));

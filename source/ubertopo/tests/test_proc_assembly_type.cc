@@ -206,6 +206,24 @@ void test_form()
   Collection bare = b.tables(0).items(0);
   bare.remove(kPrototypeColumn);
   UT_CHECK(refuses({{"poles", make_object(std::move(bare))}}, "poles has no column \"prototype\""));
+  /* a size is read as it was written, and a bad one isn't read */
+  for (const double size : {2.5, 0.0}) {
+    Collection sized = b.tables(0).items(0);
+    CellsBuilder sizes(CellType::Float, sized.size());
+    for (int row = 0; row < sized.size(); row++) {
+      sizes.add_float(row == 1 ? size : 1);
+    }
+    string why;
+    sized.set(kScaleColumn, sizes.finish(why));
+    const Table table = {"poles", make_object(std::move(sized))};
+    if (size == 0) {
+      UT_CHECK(refuses({table}, ") of poles has the size 0 in the column \"scale\""));
+      continue;
+    }
+    Vector<Table, 1> tables;
+    tables.append(table);
+    form.check(AssemblyTables(std::move(tables)), 5);
+  }
   /* a number of tables that the bytes can't be worth */
   string why;
   UT_CHECK(!form.read(std::string(8, '\xff'), why) && is_text(why.c_str(), "it has fewer bytes than its tables need"));

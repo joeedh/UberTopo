@@ -263,7 +263,7 @@ inline PlacedBody stands(const ObjectPtr &body, int id, const Frame &f, bool mir
   PlacedBody b;
   b.body = body;
   b.id = test_id("placement", id);
-  b.matrix = placement_matrix(f, mirrored);
+  b.matrix = placement_matrix(f, mirrored, 1);
   b.mirrored = mirrored;
   b.material = material.c_str();
   return b;

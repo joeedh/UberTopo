@@ -134,8 +134,12 @@ static void place_mate(OpCall &call)
     }
     const double gap = call.given(kOffsets) ? call.object<ColumnValues>(kOffsets).cells().number(gap_rows[row]) :
                                               call.number(kOffset);
-    const Frame target = parents.frame_on(parent_rows[row], compose(with_gap(*there, gap), half_turn));
-    const Frame back = inverse(in.is_mirrored(row) ? mirror_image(own->frame) : own->frame);
+    /* Each connector moves with the size of its part. The gap stays in metres, so it comes afterwards. */
+    const int parent = parent_rows[row];
+    const Frame from_parent = with_gap(parents.own_connector(parent, *there), gap);
+    const Frame target = parents.frame_on(parent, compose(from_parent, half_turn));
+    const Frame from_part = in.own_connector(row, *own);
+    const Frame back = inverse(in.is_mirrored(row) ? mirror_image(from_part) : from_part);
     if (!add_new_frame(call, frames, in, row, compose(target, back), kItems)) {
       return;
     }

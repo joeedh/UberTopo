@@ -150,7 +150,9 @@ bool Assembled::read_tables()
     PartTable table;
     table.name = from.name;
     string why;
-    if (!read_placements(*from.items, from.name, PlacementRows::Instances, table.rows, why)) {
+    /* CLAUDENOTE: a face's thickness doesn't know the size yet; stage 4 of plan 2026-12-27-vegetation-stand. */
+    if (!read_placements(*from.items, from.name, PlacementRows::Instances, table.rows, why) ||
+        !has_no_sizes(table.rows, from.name, "joined", why)) {
       call.fail(op_says(call) + why, kParts);
       return false;
     }

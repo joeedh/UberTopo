@@ -392,6 +392,25 @@ void test_refs()
   UT_CHECK((*wires.find("road")->refs())[1] == other);
 }
 
+/* The size of a pole isn't that of its wires. */
+void test_sizes()
+{
+  WireBench b;
+  PairTable pairs = {{pair_at({0, 0, 0}, {40, 0, 0}), pair_at({40, 0, 0}, {80, 0, 0})}};
+  const Hash128 plain = b.of(pairs, {1}).find(kFrameColumn)->hash();
+  pairs.change = [](Collection &rows) {
+    string why;
+    for (const char *name : {"scale", "to_scale", "tension"}) {
+      CellsBuilder sizes(CellType::Float, 2);
+      sizes.add_float(2);
+      sizes.add_float(0.5);
+      rows.set(name, sizes.finish(why));
+    }
+  };
+  const Collection &wires = b.of(pairs, {1});
+  UT_CHECK(is_text(columns_of(wires), "frame prototype tension") && wires.find(kFrameColumn)->hash() == plain);
+}
+
 /* ---- In a body ---- */
 
 /* The body of a fan of wires with and without a shape's faces, at two depths of groups. */
@@ -775,6 +794,7 @@ int main(int argc, char **argv)
   test_refusals();
   test_line();
   test_refs();
+  test_sizes();
   test_saved();
   test_damaged();
   test_unbuildable();

@@ -105,7 +105,8 @@ static void place_turn(OpCall &call)
     }
     const Frame by = call.given(kBy) ? call.object<FrameValue>(kBy).frame :
                                        frame_in(call.object<ColumnValues>(kEach).cells(), each_rows[row]);
-    /* The part is turned first and then placed as before. So the turn of a mirrored part is mirrored too. */
+    /* The part is turned first and then placed as before. So the turn of a mirrored part is mirrored too. The shift
+     * of `by` stays in metres, whatever the size of the part. */
     if (!add_new_frame(call, frames, in, row, in.frame_on(row, by), kItems)) {
       return;
     }

@@ -17,6 +17,10 @@ inline constexpr const char *kFrameColumn = "frame";
 inline constexpr const char *kPrototypeColumn = "prototype";
 /** A `bool`: left and right are swapped before the frame applies. Without the column nothing is mirrored. */
 inline constexpr const char *kMirroredColumn = "mirrored";
+/** A `float`: how many times as large as its prototype an instance is, the same in all directions. Without the column
+ * every size is 1. */
+inline constexpr const char *kScaleColumn = "scale";
+inline constexpr double kLeastScale = 0.01, kMostScale = 100;
 /** A `ref` to the instance on whose connector the row stands, and the name of that connector. They belong together. */
 inline constexpr const char *kConnectorOfColumn = "connector_of";
 inline constexpr const char *kConnectorColumn = "connector";
@@ -29,8 +33,9 @@ inline constexpr const char *kAttachedConnectorColumn = "attached_connector";
 inline constexpr const char *kMateConnectorColumn = "mate_connector";
 inline constexpr const char *kMateOffsetColumn = "mate_offset";
 
-/** Where a frame puts the points of a prototype. If it is mirrored, y becomes -y first. */
-FrameMatrix placement_matrix(const Frame &f, bool mirrored);
+/** Where an instance has the points of its prototype: they are multiplied by @p scale, then y becomes -y if it is
+ * mirrored, and then the frame applies. */
+FrameMatrix placement_matrix(const Frame &f, bool mirrored, double scale);
 
 /** A collection of placements whose agreed columns were checked. It points into the collection, which has to stay. */
 struct Placements {
@@ -47,6 +52,7 @@ struct Placements {
   const Cells *attached_connector = nullptr;
   const Cells *mate_connector = nullptr;
   const Cells *mate_offset = nullptr;
+  const Cells *scales = nullptr;
 
   explicit operator bool() const
   {
@@ -68,6 +74,10 @@ struct Placements {
   {
     return mirrored && mirrored->boolean(row);
   }
+  double scale(int row) const
+  {
+    return scales ? scales->number(row) : 1;
+  }
   /** Only if there is a column of prototypes. */
   const Prototype &prototype(int row) const
   {
@@ -76,27 +86,35 @@ struct Placements {
   /** Where the points of the prototype go. For a mirrored row the determinant is negative. */
   FrameMatrix matrix(int row) const
   {
-    return placement_matrix(frame(row), is_mirrored(row));
+    return placement_matrix(frame(row), is_mirrored(row), scale(row));
   }
-  /** Where a frame in the own space of the row's part is, in the space of the collection. It isn't finite if the
-   * position is too large. */
+  /** Where a frame is that lies on the row's part, in the space of the collection. Its position is in metres along the
+   * part's own axes, and the size of the row doesn't change it. So a point of the prototype has to be multiplied by
+   * scale() first, as own_connector() does it. The result isn't finite if the position is too large. */
   Frame frame_on(int row, const Frame &own) const;
-  /** The same for the connector @p c of the row's prototype. The mirrored flag of such a frame is that of the row. */
+  /** Where the connector @p c of the row's prototype lies on the row's part, for frame_on(). Its position grows with the
+   * part, and its directions stay. */
+  Frame own_connector(int row, const Connector &c) const;
+  /** Where that connector is in the space of the collection. The mirrored flag of such a frame is that of the row. */
   Frame connector_frame(int row, const Connector &c) const
   {
-    return frame_on(row, c.frame);
+    return frame_on(row, own_connector(row, c));
   }
 };
 
 /** Whether every row has to have a prototype. */
 enum class PlacementRows : uint8_t { FramesOnly, Instances };
 
-/** Finds the agreed columns of @p items and checks them: their types, columns that belong together, and names that are
- * reserved for later. @p name is what the message calls the collection. If something is wrong, the result is false and
+/** Finds the agreed columns of @p items and checks them: their types, columns that belong together, sizes that are too
+ * small or too large, and names that are reserved for later. @p name is what the message calls the collection. If something is wrong, the result is false and
  * @p why says it. */
 bool read_placements(const Collection &items, std::string_view name, PlacementRows rows, Placements &out, string &why);
 /** The same for the collection of @p input. If something is wrong, the call fails and the result is false. */
 Placements read_placements(OpCall &call, int input, PlacementRows rows);
+
+/** CLAUDENOTE: stage 4 of plan 2026-12-27-vegetation-stand takes this out. It is for code that would give wrong results
+ * for a size other than 1. False, with a message, if a row has one; @p what goes after "can't be ". */
+bool has_no_sizes(const Placements &items, std::string_view name, std::string_view what, string &why);
 
 /** The run ends with `OP: row 3 (id …): ` and then @p what. */
 void fail_placement(OpCall &call, const Placements &items, int row, std::string_view what, int input);
@@ -112,9 +130,9 @@ const Connector *needs_connector(OpCall &call, const Placements &items, int row,
 /** For a message: `no connector "seat"; it has "base", "inner"`. */
 void append_no_connector(string &out, const Prototype &prototype, std::string_view name);
 
-/** The frame of a connector, moved by @p gap metres along its z direction, away from the part. place.mate puts the
- * other connector there. */
-Frame with_gap(const Connector &c, double gap);
+/** The frame @p connector, moved by @p gap metres along its z direction, away from the part. place.mate puts the other
+ * connector there. The frame comes from Placements::own_connector(), so the size of the part doesn't change the gap. */
+Frame with_gap(const Frame &connector, double gap);
 
 /** Adds a frame that an op calculated for a row of @p items, which come from @p input. The call fails, and the result
  * is false, if the frame isn't finite. */

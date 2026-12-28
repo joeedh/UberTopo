@@ -261,10 +261,10 @@ void test_column_errors()
   for (const bool parents : {false, true}) {
     DefMaker d = root_def();
     const Assembly a = add_assembly(d, add_stations(d, kLine));
-    const std::string bad = copy_column(d, parents ? a.poles : a.arms, "part", "scale");
+    const std::string bad = copy_column(d, parents ? a.poles : a.arms, "part", "mate_value");
     d.out("coll", add_mate(d, parents ? a.arms : bad, parents ? bad : a.poles, "base"));
-    UT_CHECK(fails(d, parents ? "place.mate: parents has the column \"scale\", a name that is reserved" :
-                                "place.mate: items has the column \"scale\", a name that is reserved"));
+    UT_CHECK(fails(d, parents ? "place.mate: parents has the column \"mate_value\", a name that is reserved" :
+                                "place.mate: items has the column \"mate_value\", a name that is reserved"));
   }
   DefMaker frames = root_def();
   const std::string stations = add_stations(frames, kLine);
