@@ -7,6 +7,7 @@
 #include "support/body_copies_check.h"
 #include "support/proc_planned_ops.h"
 #include "support/proc_stand_proof.h"
+#include "support/scatter_bench.h"
 
 #include <cstring>
 
@@ -187,8 +188,7 @@ void test_missing()
   if (planned.missing.empty()) {
     return;
   }
-  UT_CHECK(PartBench("stand", {{"coll", "101 41"}}).fails(ErrorCode::OpFailed, "sample.lattice: isn't built yet"));
-  UT_CHECK(PartBench("hedge", {}).fails(ErrorCode::OpFailed, "isn't built yet"));
+  UT_CHECK(PartBench("stand", {{"coll", "101 41"}}).fails(ErrorCode::OpFailed, "isn't built yet"));
 }
 
 /* ---- What runs without them ---- */
@@ -268,51 +268,33 @@ void test_prototypes()
   UT_CHECK(whole.kinds.size() == 0 && whole.copies.size() == 0 && whole.indices.size() > 0);
 }
 
-/* The tile with its road, and the group `placing` with places on a line instead of seedlings, without the turn. */
+/* The tile with its road, and the groups `seedlings`, `masks` and `placing`. The ops for the spacing and for three of
+ * the masks aren't built, so the seedlings are 15 m apart from cell to cell, and only the noise takes some away. */
 void test_placing()
 {
-  const std::string nodes = R"(  node 201 curve.polyline
-    before = none
-    closed = value
-  node 202 curve.stations
-    curve = 201 curve
-    spacing = value
-    anchor = value
-  node 203 random.pick
-    param name "species"
-    items = 202 items
-    seed = value
-    before = none
-  node 204 attr.set
-    param name "species"
-    items = 202 items
-    values = 203 values
-)";
-  const std::string numbers = R"(list d9/201.points waypoint 2 key x y z
-  row "a" -290 -200 0
-  row "b" 280 250 0
-value d9/201.closed false
-value d9/202.spread even
-value d9/202.spacing 2
-value d9/202.anchor 0
-list d9/203.choices choice 3 item weight
-  row "oak" 1
-  row "pine" 1
-  row "hazel" 1
-value d9/203.seed 5
-)";
-  PartBench b("stand", {{"coll", "102 41"}, {"coll", "45 items"}, {"terrain", "16 terrain"}},
-              {{"    1 = 101 41\n", "    1 = 204 items\n"},
-               {"    x = 108 values\n", "    x = none\n"},
-               {"op curve.polyline 1\n", "op curve.polyline 1\nop curve.stations 1\n"}},
-              nodes, numbers);
+  PartBench b("stand", {{"coll", "103 41"}, {"coll", "45 items"}, {"terrain", "16 terrain"}, {"coll", "101 41"}},
+              {{"  result 41 = 108 match\n", "  result 41 = 106 items\n"},
+               {"    items = in 1\n    flags = 113 flags\n", "    items = in 1\n    flags = 102 flags\n"}});
   b.heights();
+  b.set("d9", stand::kSeedlings, number(15), ValueSlot::Kind::Input, 2);
   b.run_ok();
   UT_CHECK(is_good_ground(static_cast<const Body &>(*b.placed(1).prototype(0).content().object())));
 
   const Placements plants = b.placed(0);
   const Cells *species = b.rows(0).find("species");
-  UT_CHECK(plants.size() > 300 && species);
+  const Cells *scales = b.rows(0).find("scale");
+  UT_CHECK(b.rows(3).size() == 1600 && plants.size() > 1100 && plants.size() < 1400 && species && scales);
+  /* sizes, turns and species that have nothing to do with each other */
+  std::vector<double> sizes, turns, oaks;
+  for (int i = 0; species && i < plants.size(); i++) {
+    const Frame f = plants.frame(i);
+    UT_CHECK(plants.scale(i) >= 0.7 && plants.scale(i) < 1.3 && f.turn[1] == 0 && f.turn[2] == 0);
+    sizes.push_back(plants.scale(i));
+    turns.push_back(std::atan2(f.turn[3], f.turn[0]));
+    oaks.push_back(species->text(i) == "oak");
+  }
+  UT_CHECK(std::fabs(correlation(sizes, turns)) < 0.12 && std::fabs(correlation(sizes, oaks)) < 0.12 &&
+           std::fabs(correlation(turns, oaks)) < 0.12);
   /* which name each body has */
   PartBench kinds("stand", {{"coll", "93 41"}});
   kinds.run_ok();
@@ -336,27 +318,67 @@ value d9/203.seed 5
   const shape::PlacedMesh mesh = mesh_with_copies(b, 0);
   UT_CHECK(mesh.copies.size() == size_t(plants.size()) && mesh.kinds.size() == size_t(stand::kKinds) &&
            mesh.indices.size() == 0);
+
+  /* another shape of the oaks runs only what needs a prototype */
+  const Collection before = b.rows(0);
+  const char *const kEarlier[] = {"sample.lattice", "random.pick", "random.value", "column.by_text"};
+  const char *const kOfPlaces[] = {"ground.height", "place.offset", "random.turn", "place.turn", "column.join_text"};
+  b.set("d9", stand::kOak, whole(12), ValueSlot::Kind::Input, 8);
+  b.run_ok();
+  for (const char *op : kEarlier) {
+    UT_CHECK(b.runs(op) == 0);
+  }
+  for (const char *op : kOfPlaces) {
+    UT_CHECK(b.runs(op) == 0);
+  }
+  UT_CHECK(b.runs("field.noise") == 0 && b.runs("filter") == 0);
+  UT_CHECK(b.runs("revolve") == 3 && b.runs("column.lookup") == 1 && b.runs("place.at") == 1);
+  UT_CHECK(b.rows(0).ids()->hash() == before.ids()->hash());
+
+  /* a lower limit of the noise runs the masks' last steps and the placing. All plants that were there stay as they are */
+  b.set("d9", stand::kMasks, number(-0.3), ValueSlot::Kind::Input, 6);
+  b.run_ok();
+  UT_CHECK(b.runs("field.noise") == 0 && b.runs("sample.lattice") == 0 && b.runs("revolve") == 0);
+  UT_CHECK(b.runs("filter") == 1 && b.runs("place.at") == 1);
+  for (const char *op : kOfPlaces) {
+    UT_CHECK(b.runs(op) == 1);
+  }
+  const Collection &after = b.rows(0);
+  Vector<int, 1> kept;
+  for (const PersistentId &id : before.ids()->all()) {
+    const int row = int(after.ids()->all().index_of(id));
+    UT_CHECK(row >= 0);
+    kept.append(std::max(row, 0));
+  }
+  UT_CHECK(after.size() > before.size());
+  const Collection same = after.some_rows(kept);
+  for (const char *name : {"frame", "scale", "species"}) {
+    UT_CHECK(same.find(name)->hash() == before.find(name)->hash());
+  }
 }
 
-/* Without sizes and turns. */
 void test_hedge()
 {
-  PartBench b("hedge", {{"coll", "24 items"}, {"coll", "55 items"}},
-              {{"    x = 17 values\n", "    x = none\n"},
-               {"    items = 14 items\n  node 16", "    items = 12 items\n  node 16"},
-               {"    items = 14 items\n    values = 18", "    items = 12 items\n    values = 18"}});
+  PartBench b("hedge", {});
   b.run_ok();
   const Placements shrubs = b.placed(hedge::kPlants), boxes = b.placed(hedge::kBoxes);
   UT_CHECK(shrubs.size() > 40 && boxes.size() == (shrubs.size() + 9) / 10);
   check_plant(static_cast<const Body &>(*shrubs.prototype(0).content().object()), 1.6, 0.2, 0.6);
-  /* a box touches its shrub's crown at the height of the nest, and is outside */
+  /* a box touches its shrub's crown at the nest, which moves with the shrub's size and turn, and is outside. The box
+   * itself has its own size */
+  std::set<double> sizes;
+  for (int i = 0; i < shrubs.size(); i++) {
+    UT_CHECK(shrubs.scale(i) >= 0.8 && shrubs.scale(i) < 1.2);
+    sizes.insert(shrubs.scale(i));
+  }
+  UT_CHECK(int(sizes.size()) == shrubs.size());
   for (int i = 0; i < boxes.size(); i++) {
-    const Frame plant = shrubs.frame(10 * i);
-    const double middle[3] = {0.1, 0.1, 0.15};
-    double at[3];
+    const double size = shrubs.scale(10 * i), middle[3] = {0.1, 0.1, 0.15};
+    const double want[3] = {0.6 * size + 0.1, 0, 0.83 * size};
+    double at[3], nest[3];
     boxes.matrix(i).point(middle, at);
-    const double x = at[0] - plant.at[0], y = at[1] - plant.at[1], z = at[2] - plant.at[2];
-    UT_CHECK(std::fabs(x - 0.7) < 1e-9 && std::fabs(y) < 1e-9 && std::fabs(z - 0.83) < 1e-9);
+    matrix_of(shrubs.frame(10 * i)).point(want, nest);
+    UT_CHECK(boxes.scale(i) == 1 && is_near(at, nest, 1e-9));
   }
   const shape::PlacedMesh mesh = mesh_with_copies(b, hedge::kPlants);
   UT_CHECK(mesh.copies.size() == size_t(shrubs.size()) && mesh.kinds.size() == 1);

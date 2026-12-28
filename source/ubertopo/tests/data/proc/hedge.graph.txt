@@ -4,10 +4,8 @@ op attr.set 1
 op body.finish 1
 op column.compare 1
 op column.floor 1
-op column.frame 1
 op column.is 1
 op column.math 1
-op column.split_frame 1
 op column.text 1
 op connector.add 1
 op curve.polyline 1
@@ -17,9 +15,10 @@ op filter 1
 op place.at 1
 op place.connectors 1
 op place.mate 1
+op place.turn 1
 op profile.rect 1
 op proto.make.body 1
-op random.direction 1
+op random.turn 1
 op random.value 1
 op revolve 1
 op section.make 1
@@ -86,25 +85,14 @@ def d2 root
     param name "scale"
     items = 12 items
     values = 13 values
-  node 15 attr.get
-    param name "frame"
-    items = 14 items
-  node 16 column.split_frame
-    values = 15 values
-  node 17 random.direction
+  node 15 random.turn
     param name "turn"
     items = 14 items
     seed = value
-  node 18 column.frame
-    at = 16 at
-    x = 17 values
-    z = none
-    x_axis = value
-    z_axis = value
-  node 19 attr.set
-    param name "frame"
+  node 16 place.turn
     items = 14 items
-    values = 18 values
+    by = none
+    each = 15 values
   node 21 section.make
     before = none
     closed = value
@@ -120,7 +108,7 @@ def d2 root
     2 = value
     3 = 22 items
   node 24 place.at
-    frames = 19 items
+    frames = 16 items
     prototype = 23 41
     mirror = value
   node 31 attr.get
