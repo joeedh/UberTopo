@@ -303,8 +303,8 @@ first in the evaluator's plan (its §5, step 8).
   - A row has an id, a draw key and named columns. Rows keep the order in which an op made them, and that order is part of the
     value. No id may come from a row's place.
   - A column on its own knows the ids of its rows, and ops match rows by id.
-  - The cache works on whole collections so far, not on their rows. With 100,000 rows, keeping their ids in order takes far longer than most
-    ops do ([times and a remedy](../plans/2026-12-23-evaluator-core-outcome/stage-8-proof.md)).
+  - The cache works on whole collections so far, not on their rows. A list of ids keeps its sorted order, so comparing the ids
+    of 100,000 rows takes about a millisecond ([times](../plans/2026-12-27-vegetation-stand-outcome.md#times)).
 
 ### 3.8 Dependencies are dynamic and region-keyed
 
