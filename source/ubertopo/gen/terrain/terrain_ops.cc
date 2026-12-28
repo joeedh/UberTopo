@@ -1,7 +1,9 @@
-/* terrain.grid, terrain.body and ground.height, and the table. follow.cc has ground.follow. */
+/* terrain.grid, terrain.body and ground.height, and the table. The other ops are in follow.cc, level_ops.cc and
+ * drape.cc. */
 
 #include "ubertopo/gen/terrain/follow.h"
 #include "ubertopo/gen/terrain/ground_body.h"
+#include "ubertopo/gen/terrain/level.h"
 
 #include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/proc/nodes/place/frame.h"
@@ -198,6 +200,7 @@ bool add_terrain_ops(OpTable &table, string &why)
     value.type = value.type == kNoType ? kNoType : of;
     return InputDef{name, of, false, std::move(value)};
   };
+  const auto optional = [](const char *name, TypeId of) { return InputDef{name, of, true, Value()}; };
   const auto whole = [](int64_t v) {
     Value out;
     out.type = kInt;
@@ -236,7 +239,22 @@ bool add_terrain_ops(OpTable &table, string &why)
          add("ground.follow",
              {in("terrain", terrain), in("curve", curve), in("spacing", kFloat, number(200)),
               in("above", kFloat, number(0.3))},
-             {OutputDef{"curve", curve}}, ground_follow);
+             {OutputDef{"curve", curve}}, ground_follow) &&
+         add("terrain.level",
+             {in("terrain", terrain), in("places", coll), in("widths", column), in("depths", column),
+              in("slope", kFloat, number(0.5))},
+             {OutputDef{"terrain", terrain}, OutputDef{"deepest_cut", kFloat}, OutputDef{"highest_fill", kFloat}},
+             terrain_level) &&
+         add("terrain.level_along",
+             {in("terrain", terrain), in("curve", curve), in("width", kFloat, number(5)),
+              in("slope", kFloat, number(0.5)), in("above", kFloat, number(0)), optional("keep", coll),
+              optional("keep_widths", column), optional("keep_depths", column)},
+             {OutputDef{"terrain", terrain}, OutputDef{"deepest_cut", kFloat}, OutputDef{"highest_fill", kFloat}},
+             terrain_level_along) &&
+         add("ground.drape",
+             {in("terrain", terrain), in("curve", curve), in("step", kFloat, number(2)),
+              in("above", kFloat, number(0))},
+             {OutputDef{"curve", curve}}, ground_drape);
 }
 
 } // namespace ubertopo::terrain
