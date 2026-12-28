@@ -1,11 +1,12 @@
 # Procedural plan 9, a small fenced site: outcome
 
-- **Status:** stage 1 of 7 is built (2026-12-28), on the branch `procedural/small-site`. Nothing is merged.
+- **Status:** stages 1 and 2 of 7 are built (2026-12-28), on the branch `procedural/small-site`. Nothing is merged.
 - The plan is [2026-12-28-small-site.md](2026-12-28-small-site.md).
 
 ## What was built
 
 - **Stage 1:** a group that runs once for each row of a table, the ops `row.number`, `row.seed` and `place.points`, and all of it in documents. One table makes 12 different buildings.
+- **Stage 2:** `terrain.level` makes the ground level under buildings, `terrain.level_along` gives a drive its bed, and `ground.drape` lays a fence's line on the ground. How to use them: [procedural-level-ground.md](../design/procedural-level-ground.md).
 
 ## Times
 
@@ -17,15 +18,21 @@ Release, clang-cl, 16 threads, without ground. The [file of stage 1](2026-12-28-
 | One more building beside 30 others | 12 ms | 15 ms | 40 ms |
 | 100 different buildings, nothing changed | 18 ms | 25 ms | 50 ms |
 
+The plan has no limits for the ops of stage 2. On ground of 2 km with samples 5 m apart, `terrain.level` takes 3 to 49 ms for 1 to 100 places, and `terrain.level_along` 25 to 52 ms ([more](2026-12-28-small-site-outcome/stage-2-ground.md#times)).
+
 ## What differs from the plan
 
 | Plan | Built | Stage |
 |---|---|---|
 | An error names the row in its text | The row is also a field of the error, in `proc/` and in documents, so a user interface can show it | 1 |
 | The building's group gives a prototype | It also gives the frame that the body was made in, because a building that is deeper than wide has its long side along x | 1 |
+| Two places that are too close always get an error with a slope that would do | If both need the same sample of the ground, no slope would do, and the error says so | 2 |
+| A line has the height of a kept place where they touch | It can differ by up to 0.1 m, and the kept place wins | 2 |
+| Nothing about it | A kept place has to be level already | 2 |
 
 ## The stages
 
 | Stage | What | File |
 |---|---|---|
 | 1 | Buildings from a table | [stage-1-rows.md](2026-12-28-small-site-outcome/stage-1-rows.md) |
+| 2 | Level ground, and lines on the ground | [stage-2-ground.md](2026-12-28-small-site-outcome/stage-2-ground.md) |

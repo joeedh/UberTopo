@@ -156,6 +156,7 @@ All lengths are in metres. A value without a default has to be given.
 - **To put poles on the ground,** use `ground.height` for the stations of the line, and `place.offset` with the column `height`. The heights have to be made from the same stations, because a column fits a table by the ids of its rows.
 - **The frames are in the tile's own space.** `ground.height` uses only their x and y. `place.offset` adds the height to the z that a frame has, so start with stations at z = 0.
 - **A place outside the samples is refused,** with the place and the row. A place on the margin is allowed.
+- **Level ground under a building or a drive,** and a fence that follows the ground, are in [procedural-level-ground.md](procedural-level-ground.md).
 
 ## The line of a road
 
@@ -250,7 +251,7 @@ All distances are along the curve, from its first point.
   3. `place.turn` with a `frame.make` whose `at` is (0, distance to the left, height). To the right is negative. The height is that of the lane and the shoulder there: with a lane of 3.5 m at -0.02, and 1 m of shoulder at -0.04, it is -0.11 m.
   4. `place.at` with the post.
 - **Poles of a power line on the ground:** `curve.stations` on a line of their own at z = 0, `ground.height` for these stations, and the heights into the group of the power line ([procedural-barriers.md](procedural-barriers.md)).
-- **A building:** `place.turn` moves its frame to its middle, `ground.height` gives the ground there, and `place.offset` lifts the building by this height. Its floor stays level, so one side stands in the ground and the other above it. In the example the corners are between 0.85 m below and 0.76 m above the ground. Give the building a base that goes down far enough.
+- **A building:** `place.turn` moves its frame to its middle, `ground.height` gives the ground there, and `place.offset` lifts the building by this height. Its floor stays level, so one side stands in the ground and the other above it. In the example the corners are between 0.85 m below and 0.76 m above the ground. Give the building a base that goes down far enough, or [make the ground level](procedural-level-ground.md) there.
 - **`ground.height` doesn't know the road.** It gives the ground as it was before. Things on a lane, a shoulder or a slope get their height from the road's curve.
 - **Nothing keeps things away from the road by itself.** `corridor.clearance` gives each place its distance from the road with its slopes, and `filter` takes out those that are too close ([how](procedural-vegetation.md#roads-areas-and-lines)).
 
@@ -281,7 +282,7 @@ Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means h
 
 - **One road for each tile,** and it goes from edge to edge. No junctions, and no road that ends inside.
 - **No bridges, tunnels or retaining walls.** Where a slope doesn't meet the ground within `limit`, the road is refused.
-- **The ground can't be cut or joined** with other solids, so there is no cellar and no level place for a building.
+- **The ground can't be cut or joined** with other solids, so there is no cellar. For a level place under a building, change the heights first ([procedural-level-ground.md](procedural-level-ground.md)).
 - **Tiles that lie side by side** weren't tried. No op makes sure that the ground or a road goes on in the next tile.
 - **The crossfall is the same along a whole lane,** also in bends.
 - **No crash barrier can follow a bend,** because `sweep` refuses it. Posts can.

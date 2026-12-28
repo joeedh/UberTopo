@@ -63,6 +63,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 - [procedural-barriers.md](design/procedural-barriers.md) — How to make a fence, a noise wall and a power line with a graph: the order of the nodes, when to join parts and when to place them, what a group should give, and what can go wrong when users change the inputs
 
 - [procedural-terrain.md](design/procedural-terrain.md) — Ground and roads: a complete example, all numbers, what is refused, rough ground, limits, costs
+- [procedural-level-ground.md](design/procedural-level-ground.md) — Level ground under buildings and drives, and fences on the ground: order of the steps, all numbers, errors, costs
 
 - [procedural-vegetation.md](design/procedural-vegetation.md) — How to make a wood or a hedge with a graph: the order of the nodes, what each number changes, recipes for denser woods, young trees and more species, why a plant is missing, the numbers of the stand, limits, times
 
@@ -154,6 +155,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [pressure-test.md](plans/2026-12-28-small-site/pressure-test.md) — The twelve claims, nine findings (the drive's bed under buildings, cliffs, crowns in the mast, narrow joints), the document side with coredcc, and what nobody has tested
 - [2026-12-28-small-site-outcome.md](plans/2026-12-28-small-site-outcome.md) — The outcome of plan 9 so far: what is built, times, what differs from the plan
   - [stage-1-rows.md](plans/2026-12-28-small-site-outcome/stage-1-rows.md) — A group for each row of a table: checks, errors, times for 3 to 300 buildings, and faults
+  - [stage-2-ground.md](plans/2026-12-28-small-site-outcome/stage-2-ground.md) — Level ground and lines on it: checks, times, and faults
 - [2026-12-24-generated-output-outcome.md](plans/2026-12-24-generated-output-outcome.md) — Its outcome so far. Stage 1: the kit `ubertopo.procedural` and one table with all ops. Stage 2: the block `ubertopo.Generated`, `Generators`, picking, kept documents. Stage 4: references to faces, spaces for a cut
 - [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines
