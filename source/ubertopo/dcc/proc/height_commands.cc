@@ -135,6 +135,8 @@ struct NewHeights {
   }
 };
 
+/* One undo step, or none when the rectangle has these samples already, to the last bit. The block then keeps its grid,
+ * and nothing that was made from it is stale. */
 struct SetHeights {
   cd::BlockId block;
   int64_t row = 0, column = 0, rows = 0, columns = 0;
@@ -172,6 +174,10 @@ struct SetHeights {
                                                           std::to_string(grid.columns()));
     }
     block = ctx.library()->get(h)->id();
+    if (is_there(grid)) {
+      ctx.setChangedNothing(true);
+      return cd::Status();
+    }
     return swap(ctx);
   }
   void undo(cd::Context &ctx)
@@ -193,6 +199,17 @@ struct SetHeights {
   }
 
 private:
+  /* Whether the rectangle of `grid` has the samples of `other`, compared as bits. */
+  bool is_there(const proc::Grid &grid) const
+  {
+    for (int64_t j = 0; j < rows; j++) {
+      const double *in_grid = grid.samples().data() + (row + j) * grid.columns() + column;
+      if (std::memcmp(in_grid, other.data() + j * columns, size_t(columns) * sizeof(double)) != 0) {
+        return false;
+      }
+    }
+    return true;
+  }
   /* A new grid, with `other` in the rectangle. `other` gets what was there. */
   cd::Status swap(cd::Context &ctx)
   {
@@ -256,7 +273,8 @@ cd::Status register_height_commands(cd::Runtime &rt)
 
   cd::CommandDef set(kSetHeightsCommand);
   set.uiName("Set Heights")
-      .description("Writes a rectangle of samples into a block with heights. Its size stays.")
+      .description("Writes a rectangle of samples into a block with heights. Its size stays. When the samples are "
+                   "there already, it adds no undo step.")
       .input(pointer().access(cd::PropAccess::NotRemembered))
       .input(size_def("row", 0))
       .input(size_def("column", 0))

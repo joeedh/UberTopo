@@ -1,0 +1,69 @@
+#pragma once
+
+/** \file
+ * Whether a write would leave everything as it is. A command that finds this
+ * writes nothing and adds no undo step (EditSession::changed_nothing).
+ *
+ * Bits are compared, not numbers: -0 in place of 0 is a change, and a NaN is
+ * the same as itself. Each function stops at the first difference, so a real
+ * edit pays for the values before it only.
+ */
+
+#include "ubertopo/topo/complex.h"
+
+#include <cstring>
+#include <span>
+#include <vector>
+
+namespace ubertopo::topo {
+
+/** Whether each of @p verts has its position in @p to already, as
+ * Editor::set_positions would store it (geom::to_input). False for whatever
+ * set_positions refuses: no vertices, lengths that differ, a dead vertex or a
+ * coordinate that is too large. Only a vertex listed twice isn't looked for. */
+template <geom::CoordType C>
+bool same_positions(const Complex<C> &k, std::span<const VertRef> verts,
+                    std::span<const typename geom::CoordTraits<C>::Point> to)
+{
+  if (verts.empty() || verts.size() != to.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < verts.size(); i++) {
+    if (verts[i].i >= k.verts.capacity() || !k.verts.live(verts[i].i)) {
+      return false;
+    }
+    typename geom::CoordTraits<C>::Point p = to[i];
+    if (!geom::to_input<C>(p)) {
+      return false;
+    }
+    const auto &at = k.pos(verts[i]);
+    for (int c = 0; c < 3; c++) {
+      const C a = at[c], b = p[c];
+      if (std::memcmp(&a, &b, sizeof(C)) != 0) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** Whether each of @p rows, which are live, has its value in @p values already:
+ * the column's elem_size() bytes a row, in the order of the rows. */
+inline bool same_values(const litestl::attr::ColumnBase &column, std::span<const uint32_t> rows,
+                        std::span<const uint8_t> values)
+{
+  const size_t n = column.elem_size();
+  if (rows.empty() || values.size() != rows.size() * n) {
+    return false;
+  }
+  std::vector<uint8_t> at(n);
+  for (size_t i = 0; i < rows.size(); i++) {
+    column.get_bytes(rows[i], at.data());
+    if (std::memcmp(at.data(), values.data() + i * n, n) != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+} // namespace ubertopo::topo

@@ -20,9 +20,10 @@
  * `sourceIds`, the triangles that `split` made and the face each came from
  * (complex_triangulate.h), empty when nothing was split.
  *
- * One undo step. Without `split`, a face the move bends is refused with
- * NonPlanarFace, naming it, unless the complex was made projectable, when it
- * becomes a projected face.
+ * One undo step; none when every vertex is where it is asked to be, to the last
+ * bit, and `split` has nothing to split. The complex then keeps its version.
+ * Without `split`, a face the move bends is refused with NonPlanarFace, naming
+ * it, unless the complex was made projectable, when it becomes a projected face.
  * Rounding doesn't bend a face (topo/flat_enough.h), so a shape can be turned by
  * its corners. A vertex's `co` follows the same rule.
  */
@@ -30,6 +31,7 @@
 #include "ubertopo/dcc/complex_elements.h"
 #include "ubertopo/dcc/complex_triangulate.h"
 #include "ubertopo/dcc/edit_command.h"
+#include "ubertopo/topo/edit/same_values.h"
 
 #include <bit>
 #include <cmath>
@@ -84,8 +86,11 @@ template <geom::CoordType C> struct ComplexSetPositions : EditCommand<C, Complex
     else {
       s.on_commit();
       s.on_bend(kUnbendPositions);
-      CDCC_TRY(s.txn("set positions", [&](topo::Editor<C> &ed) { return ed.set_positions(verts, to); }));
+      CDCC_TRY(s.txn("set positions", [&](topo::Editor<C> &ed) {
+        return topo::same_positions(ed.complex(), verts, to) ? topo::EditCode::Ok : ed.set_positions(verts, to);
+      }));
     }
+    ctx.setChangedNothing(s.changed_nothing());
     CDCC_TRY(ops_detail::set_split_outputs(*ctx.outputs(), r));
     return ctx.outputs()->set("version", coredcc::PropValue::ofInt(int64_t(s.complex().version())));
   }
@@ -156,7 +161,8 @@ template <geom::CoordType C> coredcc::Status register_complex_positions(coredcc:
                    "checked, so a face's corners move together. positions holds 3 f64 a vertex, in the complex's "
                    "own frame, as co. Turning a shape this way is fine. A move that bends a face is refused, "
                    "unless the complex was made projectable. With split, the faces that the move would bend are "
-                   "split into triangles first, and only those.")
+                   "split into triangles first, and only those. When every vertex is there already, it adds no "
+                   "undo step.")
       .input(PropertyDef::pointerProp("block", coredcc::StructId()).access(PropAccess::NotRemembered));
   add_element_inputs(def);
   def.input(PropertyDef::bytesProp("positions").access(PropAccess::NotRemembered));

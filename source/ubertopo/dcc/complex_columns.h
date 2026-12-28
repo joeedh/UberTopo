@@ -17,7 +17,8 @@
  *   listColumns says which columns are `writable`.
  * - addColumn is its own undo step, as every column change is (a barrier). A
  *   column already there with that type is refused with AlreadyExists, so a
- *   run that would change nothing leaves no step. setColumn is one undo step.
+ *   run that would change nothing leaves no step. setColumn is one undo step, or
+ *   none when every element has its value already, to the last bit.
  * - Every input is NotRemembered: a script's run would otherwise fill one it
  *   doesn't give from the last run's.
  *
@@ -27,6 +28,7 @@
 #include "ubertopo/dcc/complex_elements.h"
 #include "ubertopo/dcc/edit_command.h"
 #include "ubertopo/topo/edit/column_edit.h"
+#include "ubertopo/topo/edit/same_values.h"
 #include "ubertopo/uv/layout.h"
 
 #include "litestl/attr/registry.h"
@@ -472,6 +474,7 @@ private:
 };
 
 /** Writes a column of verts, edges or faces on the elements given, as one undo
+ * step. When all of them have these bytes already, it writes nothing and is no
  * step. */
 template <geom::CoordType C> struct ComplexSetColumn : EditCommand<C, ComplexSetColumn<C>> {
   using Base = EditCommand<C, ComplexSetColumn<C>>;
@@ -492,8 +495,12 @@ template <geom::CoordType C> struct ComplexSetColumn : EditCommand<C, ComplexSet
     Write w;
     CDCC_TRY(read(ctx, w));
     CDCC_TRY(s.txn("set column", [&](topo::Editor<C> &ed) {
-      return ed.set_attr_bulk(w.g, w.column, std::span<const uint32_t>(w.rows.data(), w.rows.size()), w.values);
+      const std::span<const uint32_t> rows(w.rows.data(), w.rows.size());
+      const litestl::attr::ColumnBase &column = topo::group_of(ed.complex(), w.g).column(w.column);
+      return topo::same_values(column, rows, w.values) ? topo::EditCode::Ok :
+                                                        ed.set_attr_bulk(w.g, w.column, rows, w.values);
     }));
+    ctx.setChangedNothing(s.changed_nothing());
     return ctx.outputs()->set("version", coredcc::PropValue::ofInt(int64_t(s.complex().version())));
   }
 
@@ -606,7 +613,8 @@ template <geom::CoordType C> coredcc::Status register_complex_columns(coredcc::R
                .status());
   coredcc::CommandDef set(kComplexSetColumnCommand);
   set.uiName("Set Column")
-      .description("Writes a column of a complex's verts, edges or faces on the elements given, as one undo step. "
+      .description("Writes a column of a complex's verts, edges or faces on the elements given, as one undo step, or "
+                   "none when they all have these values already. "
                    "values holds one value a element, little-endian, in input order")
       .input(block())
       .input(str("domain", kDomainWords))

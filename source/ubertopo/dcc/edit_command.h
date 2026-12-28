@@ -591,7 +591,10 @@ public:
     return st;
   }
 
-  /** Open -> Committed (§3.4). A failure makes coredcc cancel the command. */
+  /** Open -> Committed (§3.4). A failure makes coredcc cancel the command. A
+   * drag that ends with nothing changed says so, and is no undo step: one with
+   * no update, or whose last update wrote nothing. The complex's version may
+   * have moved all the same, as each live update writes and is rolled back. */
   coredcc::Status finishInteractive(coredcc::Context &ctx)
   {
     if (state_ != State::Open && state_ != State::Poisoned) {
@@ -635,6 +638,9 @@ public:
     }
     measure(cell);
     state_ = State::Done;
+    /* nothing was journaled, and nothing went past the journal (journal_stale
+     * above), so the complex is as it was at the drag's start */
+    ctx.setChangedNothing(id == 0);
     notify(ctx);
     return coredcc::Status();
   }

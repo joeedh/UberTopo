@@ -293,7 +293,7 @@ Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means h
 ## Heights in a document
 
 - **`ubertopo.heights.new`** makes a block. Without `values` all heights are 0.
-- **`ubertopo.heights.set`** writes a rectangle of samples: `block`, `row`, `column`, `rows`, `columns`, `values`. It is one undo step, which keeps only the samples of the rectangle.
+- **`ubertopo.heights.set`** writes a rectangle of samples: `block`, `row`, `column`, `rows`, `columns`, `values`. It is one undo step, which keeps only the samples of the rectangle. Samples that are there already, to the last bit, are no step: the block keeps its grid, and nothing made from it is stale.
 - **`values`** are the bytes of 64-bit numbers, row by row. In a script: `new Uint8Array(heights.buffer)` for a `Float64Array`.
 - **One call takes at most 64 MiB,** which is 2,896 x 2,896 samples. For a larger grid, make a block without `values` and fill it in parts. The most is 4,096 x 4,096.
 - **The size of a grid can't change.** Make a new block and let the node point to it.

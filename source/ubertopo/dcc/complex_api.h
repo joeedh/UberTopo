@@ -47,6 +47,7 @@
 #include "ubertopo/dcc/complex_validate.h"
 #include "ubertopo/dcc/complex_spatial.h"
 #include "ubertopo/dcc/edit_command.h"
+#include "ubertopo/topo/edit/same_values.h"
 
 #include "coredcc/api/resolve.h"
 #include "coredcc/base/kit.h"
@@ -100,7 +101,8 @@ template <geom::CoordType C> coredcc::Status write_status(const ComplexBlock<C> 
 /** The command behind setValueUndo on a complex member (§3.3.3). Made from an
  * instance by the handler, holding the path, the value, the canonical address
  * and the gesture. Its exec writes in one transaction; undo and redo are the
- * journal's. */
+ * journal's. A member's setter writes nothing when the value is there already,
+ * and then this is no undo step. */
 struct ComplexSet : EditCommand<double, ComplexSet> {
   static constexpr const char *kLabel = "ubertopo.complex.set";
 
@@ -121,13 +123,15 @@ struct ComplexSet : EditCommand<double, ComplexSet> {
   }
   coredcc::Status edit(EditSession<double> &s, coredcc::Context &ctx)
   {
-    return s.txn_status("set", [&](topo::Editor<double> &) -> coredcc::Status {
+    CDCC_TRY(s.txn_status("set", [&](topo::Editor<double> &) -> coredcc::Status {
       coredcc::Result<coredcc::ResolvedPath> rp = coredcc::resolveForWrite(ctx, path);
       if (!rp.ok()) {
         return rp.status();
       }
       return coredcc::setValue(ctx, *rp, value);
-    });
+    }));
+    ctx.setChangedNothing(s.changed_nothing());
+    return coredcc::Status();
   }
 
   uint64_t foldKey() const
@@ -301,11 +305,12 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
         return coredcc::Status::error(coredcc::StatusCode::NotFound, "ubertopo.Face: the complex has no weight column");
       }
       const float f = float(v.asFloat());
-      return dd::write_status(*it.block,
-                              (*ed)->set_attr(topo::Grp::Faces,
-                                              *row,
-                                              uint32_t(col),
-                                              std::span<const uint8_t>(reinterpret_cast<const uint8_t *>(&f), sizeof(f))));
+      const std::span<const uint8_t> bytes(reinterpret_cast<const uint8_t *>(&f), sizeof(f));
+      const uint32_t at = *row;
+      if (topo::same_values(it.block->complex().faces.group().column(uint32_t(col)), {&at, 1}, bytes)) {
+        return coredcc::Status();
+      }
+      return dd::write_status(*it.block, (*ed)->set_attr(topo::Grp::Faces, at, uint32_t(col), bytes));
     };
     face.add(coredcc::PropertyDef::floatProp("weight"), std::move(a));
     add_face_members<C>(face);
@@ -355,8 +360,12 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
       }
       /* setPositions with one vertex, so that both have the same rule for bent faces */
       const topo::VertRef vert(*row);
-      const topo::EditCode c =
-          (*ed)->set_positions(std::span<const topo::VertRef>(&vert, 1), std::span<const typename topo::Editor<C>::Point>(&p, 1));
+      const std::span<const topo::VertRef> verts(&vert, 1);
+      const std::span<const typename topo::Editor<C>::Point> to(&p, 1);
+      if (topo::same_positions(it.block->complex(), verts, to)) {
+        return coredcc::Status();
+      }
+      const topo::EditCode c = (*ed)->set_positions(verts, to);
       return c == topo::EditCode::Ok ? coredcc::Status() :
                                        edit_status_at(it.block->journal_cell().session->who(), c, (*ed)->report(),
                                                       it.block->complex(), kUnbendCo);
