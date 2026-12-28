@@ -95,7 +95,7 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 
 ## `place.joint`
 
-`place.joint(items, parents, connector, parent_connector, offset, offsets, value, values, least, leasts, most, mosts; kind) → items`
+`place.joint(items, parents, connector, parent_connector, offset, offsets, value, values, least, leasts, most, mosts, name, names; kind) → items`
 
 - Places each part on a connector of its parent as `place.mate` does, and turns or shifts it by the joint's value. [run]
 - **`kind`:** `revolute` turns about the connector's z axis, in degrees. `slider` shifts along it, in metres. The site turns everything and slides nothing. The slider is here because PD-009 names both types and it adds one line. It works, also on a tilted parent and in mirrored copies [run].
@@ -103,13 +103,14 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 - **`offset`** is the fixed gap along z, as in `place.mate`. For a slider the two add up.
 - **`offsets`, `leasts`, `mosts`** are columns with one number for each row, as `values` is, and win over the single number. The op is in a kept text after this plan and can't get them later (PD-017). Without them, a table of doors in which each opens to another angle needs a node for each kind.
 - **`least`, `most`:** a value outside is an error that names the row, the value and the limits [run]. It isn't cut off at the limit. The limit itself is allowed, and so are turns of more than 360 degrees if the limits allow them. A `least` above its `most` is an error of its own.
-- **It writes** the columns of `place.mate` and `mate`, `mate_value`, `mate_min`, `mate_max`, as [planned](../2026-12-24-placement-record/record.md#room-for-joints-plan-9).
+- **`name`,** or `names` for each row: what `assembly.place` calls the joint. It may be empty, and several joints can have one name.
+- **It writes** the columns of `place.mate` and `mate`, `mate_value`, `mate_min`, `mate_max`, as [planned](../2026-12-24-placement-record/record.md#room-for-joints-plan-9), and `mate_name`.
 - It keeps ids and draw keys. The bodies aren't touched, so another value runs 7 ops of 574 and makes no body [run].
 
 **Why a new op,** although PD-009 speaks of one op with several types: `place.mate` is in the kept texts and can't get inputs (PD-017). PD-028 says that a new feature then gets an op with a name of its own.
 
 **What changes in existing code**
-- `read_placements` learns the four columns as a group: all or none. Before, they were refused, so no graph that runs today changes.
+- `read_placements` learns the five columns as a group: all or none, and only with `attached_to`. Before, they were refused, so no graph that runs today changes.
 - `place.mate` and `place.at` take them out, as they do with the other columns of an attachment. The prototype doesn't do this yet, so stage 3 tests it: a part that was on a joint and is then fastened or placed anew.
 - `read_assembly` includes the joint when it compares two connectors, checks the limits, and reports loops ([below](#loops)). A parent that is moved or turned after the part was attached is reported today already [run].
 
@@ -122,16 +123,17 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 
 ## `assembly.place`
 
-`assembly.place(parts, frames) → parts`. Copies a finished assembly to each frame. All parts of all copies are written out. [run]
+`assembly.place(parts, frames, before; poses) → parts`. Copies a finished assembly to each frame. All parts of all copies are written out. [run]
 
 - **Tables** keep their names. Each has its rows once for each frame.
 - **Id** of a part: made from the id of the frame's row and the part's own id. **Draw key:** from both keys.
 - **Refs** to rows of the same assembly are changed to the rows of the same copy. Others stay.
 - **A column `copy_of`** has a ref to the frame's row.
 - **Prototypes are shared.** 300 lamps have 600 instances and two bodies, and need 0.6 ms [run].
-- **Refused:** frames with a `scale`, because lengths such as `mate_offset` stay in metres (decision 6a of plan 8), and a result with too many rows.
+- **Refused:** frames with a `scale`, because lengths such as `mate_offset` stay in metres (decision 6a of plan 8), a second column of frames in a table, and a result with too many rows.
 - **Mirrored copies** work if the frames have a column `mirrored`: the parts' frames are mirrored and their flags turned round. Also with joints, sliders and tilted parents: `read_assembly` finds no fault, and a copy that is mirrored equals an original that was made mirrored within 1e-9 m [run].
-- **A copy of a copy:** `copy_of` leads to the frame of the last copying.
+- **A copy of a copy:** `copy_of` leads to the frame of the last copying. Joints keep their names, and an entry sets all joints of that name in the copy.
+- **A pose for each copy:** the list `poses` says which joint reads which column of the frames ([poses.md](poses.md)).
 
 **What plan 9 had to settle** ([list](../2026-12-24-placement-record/prototypes.md#assemblies-as-parts-plan-9))
 
@@ -139,7 +141,7 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 |---|---|
 | Content | The type `assembly` holds several tables, and the op copies all of them. A prototype still holds one body |
 | Naming an element | As now: one id for the part, one for the face. The part's id contains the copy's. `copy_of` leads back to the copy |
-| Joints | The rows are written out, so each copy has its own columns. All copies start with the value of the original. Values for each copy are being designed for stage 4 ([question 2](../2026-12-28-small-site.md#for-the-owner), answered with b) |
+| Joints | The rows are written out, so each copy has its own columns. A copy has the values of the original, or its own from columns of the frames ([poses.md](poses.md)) |
 | Connectors | None is offered for the whole. A finished assembly stands on frames, and not on a connector |
 | Connectors on moving parts | Written-out rows are ordinary placements. `place.connectors` finds the connector where the part stands. The camera on the pan unit works like this [run] |
 | Reading a file | Nothing is nested, so no limit is needed |
