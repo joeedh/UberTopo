@@ -139,7 +139,7 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 |---|---|
 | Content | The type `assembly` holds several tables, and the op copies all of them. A prototype still holds one body |
 | Naming an element | As now: one id for the part, one for the face. The part's id contains the copy's. `copy_of` leads back to the copy |
-| Joints | The rows are written out, so each copy has its own columns. All copies start with the value of the original. [Question 2](../2026-12-28-small-site.md#for-the-owner) |
+| Joints | The rows are written out, so each copy has its own columns. All copies start with the value of the original. Values for each copy are being designed for stage 4 ([question 2](../2026-12-28-small-site.md#for-the-owner), answered with b) |
 | Connectors | None is offered for the whole. A finished assembly stands on frames, and not on a connector |
 | Connectors on moving parts | Written-out rows are ordinary placements. `place.connectors` finds the connector where the part stands. The camera on the pan unit works like this [run] |
 | Reading a file | Nothing is nested, so no limit is needed |
@@ -199,7 +199,6 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 | `array.linear`, `array.radial` | Nothing in the site stands in a row or circle that `curve.stations` or a list doesn't give. Both are groups of existing ops |
 | Profile inset | The building takes its wall thickness as a number. The full inset is plan 10 |
 | Tables from groups that run for each row | See [above](#a-group-that-runs-once-for-each-row) |
-| Copies of an assembly with a pose of their own | [Question 2](../2026-12-28-small-site.md#for-the-owner) |
 | A table out of an assembly | Needed to attach something to a copied lamp. The site attaches first and copies afterwards |
 | Exact rectangles in `query.distance` | Plants keep their crowns 12.2 m away from the middle of a building, whose largest half diagonal is 11.7 m. Beside a long wall that is more than needed |
 | `row.whole`, `row.text`, outlines from a table | See [above](#reading-a-row) |
