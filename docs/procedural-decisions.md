@@ -318,3 +318,13 @@ The three questions are in [plan 9](plans/2026-12-28-small-site.md#for-the-owner
 - **Each copy of a finished assembly can have its own pose,** and plan 9 builds it. The session had recommended to leave it out. Example: 12 copied camera masts look in 12 directions. The owner knew that it takes about one more stage.
 - **Four things wait:** arrays, `merge`, moving an outline inwards, and buildings from a table that aren't rectangles.
 - **Known:** picking and cutting of the moving parts, and everything in forgedcc, weren't tested before the approval.
+
+## PD-043: A road that digs into a building's ground is an error (2026-12-28)
+
+> yes
+
+Stage 5 of plan 9 found that a road which runs through the compound cuts into the level ground under buildings, and that nothing reports it. This is one of the plan's stop conditions. The session asked whether to add a small op that checks this and names the building, or to leave only the warning in the guide.
+
+- **Approved:** the new op, as an extra stage 5b of [plan 9](plans/2026-12-28-small-site.md#5-stages).
+- **Why a new op:** `corridor.fit` is in kept texts and can't get inputs (PD-017).
+- **Left as it is:** other parts that stand in each other, such as a building on the fence, aren't reported. That would be a plan of its own.
