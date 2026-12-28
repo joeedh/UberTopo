@@ -290,8 +290,8 @@ template <geom::CoordType C> EditCode BandCutter<C>::split_faces()
   struct Work {
     uint32_t face, source;
   };
-  /* A list, not a recursion: a face can need thousands of steps. All faces are halved before any is quartered: in a
-   * turned mesh each split looks at the whole neighbors too, which are small sooner this way. */
+  /* A list, not a recursion: a face can need thousands of steps. All faces are halved before any is quartered: where
+   * each split sorts its cycles (cut_sorting_once), it looks at the whole neighbors, which are small sooner this way. */
   std::vector<Work> work;
   topo::FacePoints<C> fp;
   std::vector<uint32_t> level, path;
@@ -350,10 +350,10 @@ template <geom::CoordType C> void BandCutter<C>::finish()
   std::sort(out_.pieces.rows.begin(), out_.pieces.rows.end());
 }
 
-} // namespace
-
+/* cut_bands for cut_sorting_once */
 template <geom::CoordType C>
-EditCode cut_bands(topo::Editor<C> &ed, std::span<const FaceRef> faces, const BandCuts &cuts, CutBandsResult &out)
+EditCode cut_once(topo::Editor<C> &ed, std::span<const FaceRef> faces, const BandCuts &cuts, CutBandsResult &out,
+                  bool &again)
 {
   out = CutBandsResult{};
   const auto refused = [&](EditCode c) { /* only why, and how far the faces reach */
@@ -379,7 +379,8 @@ EditCode cut_bands(topo::Editor<C> &ed, std::span<const FaceRef> faces, const Ba
   }
   EditCode c = cutter.split_edges();
   c = c == EditCode::Ok ? cutter.split_faces() : c;
-  if (c != EditCode::Ok) {
+  again = ed.sort_cycles() != EditCode::Ok;
+  if (again || c != EditCode::Ok) {
     ed.rollback();
     return refused(c);
   }
@@ -392,6 +393,14 @@ EditCode cut_bands(topo::Editor<C> &ed, std::span<const FaceRef> faces, const Ba
     return refused(c);
   }
   return EditCode::Ok;
+}
+
+} // namespace
+
+template <geom::CoordType C>
+EditCode cut_bands(topo::Editor<C> &ed, std::span<const FaceRef> faces, const BandCuts &cuts, CutBandsResult &out)
+{
+  return cut_sorting_once(ed, [&](bool &again) { return cut_once(ed, faces, cuts, out, again); });
 }
 
 template EditCode cut_bands<double>(topo::Editor<double> &, std::span<const FaceRef>, const BandCuts &,

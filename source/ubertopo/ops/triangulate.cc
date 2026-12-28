@@ -80,8 +80,11 @@ void name_sources(topo::EditReport &rep, const TriangulateResult &r)
   }
 }
 
+namespace {
+
+/* triangulate for cut_sorting_once */
 template <geom::CoordType C>
-EditCode triangulate(topo::Editor<C> &ed, std::span<const FaceRef> faces, TriangulateResult &out)
+EditCode triangulate_once(topo::Editor<C> &ed, std::span<const FaceRef> faces, TriangulateResult &out, bool &again)
 {
   const topo::Complex<C> &k = ed.complex();
   out = TriangulateResult{};
@@ -149,9 +152,15 @@ EditCode triangulate(topo::Editor<C> &ed, std::span<const FaceRef> faces, Triang
       }
     }
     if (c != EditCode::Ok) {
+      again = ed.sort_cycles() != EditCode::Ok;
       ed.rollback();
       return refuse(c, id, detail);
     }
+  }
+  if (const EditCode c = ed.sort_cycles(); c != EditCode::Ok) {
+    again = true;
+    ed.rollback();
+    return c;
   }
   std::sort(out.rows.begin(), out.rows.end());
   ed.surface_kept({kept.data(), kept.size()});
@@ -164,6 +173,14 @@ EditCode triangulate(topo::Editor<C> &ed, std::span<const FaceRef> faces, Triang
     return c;
   }
   return EditCode::Ok;
+}
+
+} // namespace
+
+template <geom::CoordType C>
+EditCode triangulate(topo::Editor<C> &ed, std::span<const FaceRef> faces, TriangulateResult &out)
+{
+  return cut_sorting_once(ed, [&](bool &again) { return triangulate_once(ed, faces, out, again); });
 }
 
 template <geom::CoordType C>
