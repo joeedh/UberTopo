@@ -1,6 +1,6 @@
 # Procedural plan 8, a vegetation stand: outcome
 
-- **Status:** stages 1 to 8 of 10 are built, and the extra stage 6b (2026-12-28).
+- **Status:** stages 1 to 9 of 10 are built, and the extra stage 6b (2026-12-28). Stage 10, the end, is left.
 - The plan is [2026-12-27-vegetation-stand.md](2026-12-27-vegetation-stand.md).
 
 | Stage | What | File |
@@ -14,5 +14,6 @@
 | 6b | Less bookkeeping of ids: another limit for the noise takes 0.18 s instead of 0.64 | [stage-6b-books.md](2026-12-27-vegetation-stand-outcome/stage-6b-books.md) |
 | 7 | Points in an area, distances from curves, areas, places and a road, all masks of the stand, trunks that begin below the ground | [stage-7-queries.md](2026-12-27-vegetation-stand-outcome/stage-7-queries.md) |
 | 8 | The stand as numbers: sums by species, heights and crowns, leaf area in each layer of height | [stage-8-record.md](2026-12-27-vegetation-stand-outcome/stage-8-record.md) |
+| 9 | The proof of the whole stand, also in documents, all times, and where the time goes that isn't in the ops | [stage-9-proof.md](2026-12-27-vegetation-stand-outcome/stage-9-proof.md) |
 
 Each file says what was built, how it differs from the plan, what was tested and measured, and what wasn't checked.
