@@ -1,8 +1,9 @@
 # The site as a graph
 
-Part of [plan 9](../2026-12-28-small-site.md), draft 1.
+Part of [plan 9](../2026-12-28-small-site.md), draft 2.
 
-- This is the text of the graph that the prototype ran [run]. It has 13 definitions. Those that are new or show something new are below, word for word.
+- This is the text of the graph that the prototype ran [run], with the changes of the [pressure test](pressure-test.md): the bed of the drive that spares level places, the masks that count each plant's crown, and the fence's ends beside the gate posts.
+- Not run yet: `offsets`, `leasts` and `mosts` of `place.joint`, which are all `none` here. It has 13 definitions. Those that are new or show something new are below, word for word.
 - The ops `row.number`, `row.seed`, `place.points`, `place.joint`, `assembly.place`, `terrain.level`, `terrain.level_along` and `ground.drape` are the [new ones](ops.md). All others exist.
 - The labels `d1` to `d13` come from the canonical order of the text. The final graph of stage 1 can differ in numbers and names.
 
@@ -14,8 +15,8 @@ Part of [plan 9](../2026-12-28-small-site.md), draft 1.
 | `d2` | A building for one row of a table. It runs once for each row | New |
 | `d3`, `d4` | A part from an outline that follows a line, and a round part | New, three nodes each |
 | `d5` | **The compound:** level places, buildings, fence, gate, mast, lamps, drive | New |
-| `d6` to `d9`, `d11`, `d12` | Plants: prototypes, points, masks, placing | The graph `stand` of plan 8, unchanged |
-| `d10` | Takes plants away that stand too close to a line or to placed parts | New, six nodes of existing ops |
+| `d6` to `d9`, `d11`, `d12` | Plants: prototypes, points, masks, placing | The graph `stand` of plan 8. `d8` also writes the column `crown`, the radius that it already computes for the spacing |
+| `d10` | Takes plants away whose crown comes too close to a line or to placed parts | New, ten nodes of existing ops |
 | `d13` | The root: heights, road, compound, plants | New |
 
 Groups are nested three deep: root, compound, building for a row, building.
@@ -28,13 +29,13 @@ Groups are nested three deep: root, compound, building for a row, building.
 | 2. The ground beside the road's line is made level across | root 23 | So the drive meets the road at its height |
 | 3. A table of places, with a width, a depth and a number of storeys for each name | compound 10 to 17, 20 | `office`, `store`, `guard`, `entrance` |
 | 4. Level ground under those with a 1 in column 20 | 18 to 23 | The guard's hut stands on the level place of the entrance |
-| 5. The drive's line on this ground, and its bed | 120, 121, 125 | The final ground, output 301 |
+| 5. The drive's line on this ground, and its bed, which keeps the level places of step 4 | 120, 121, 125 | The final ground, output 301 |
 | 6. Buildings: rows with storeys, then `d2` for each row | 24 to 36 | A column of three prototypes |
 | 7. Fence: the sheet follows the draped line, posts stand on the plan's line | 40 to 51 | |
 | 8. Gate: two posts, a leaf on each, one number opens both | 60 to 74 | `place.joint` |
 | 9. Mast: pole, pan unit, camera | 80 to 96 | Two joints in a chain |
 | 10. Lamps: one lamp from two parts, copied to six places | 100 to 114 | `assembly.place` |
-| 11. Ground body, the road cut into it, plants | root 17, 41 to 115 | |
+| 11. Ground body, the road cut into it, plants | root 17, 41 to 116 | |
 
 ## The building for one row
 
@@ -125,6 +126,7 @@ def d5 group
   out 305 coll "buildings"
   out 306 curve "drive"
   out 307 coll "lamp_places"
+  out 308 coll "mast_places"
   node 10 place.points
     before = none
   node 11 attr.get
@@ -336,10 +338,13 @@ def d5 group
     connector = value
     parent_connector = value
     offset = value
+    offsets = none
     value = value
     values = 73 values
     least = value
+    leasts = none
     most = value
+    mosts = none
   node 80 place.points
     before = none
   node 81 ground.height
@@ -383,10 +388,13 @@ def d5 group
     connector = value
     parent_connector = value
     offset = value
+    offsets = none
     value = in 4
     values = none
     least = value
+    leasts = none
     most = value
+    mosts = none
   node 91 place.connectors
     items = 90 items
     name = value
@@ -412,10 +420,13 @@ def d5 group
     connector = value
     parent_connector = value
     offset = value
+    offsets = none
     value = in 5
     values = none
     least = value
+    leasts = none
     most = value
+    mosts = none
   node 100 section.make
     before = none
     closed = value
@@ -502,6 +513,9 @@ def d5 group
     width = value
     slope = value
     above = value
+    keep = 22 match
+    keep_widths = 12 values
+    keep_depths = 13 values
   node 131 assembly.add
     before = none
     name = value
@@ -601,6 +615,7 @@ def d5 group
   result 305 = 27 items
   result 306 = 120 curve
   result 307 = 113 items
+  result 308 = 82 items
 ```
 
 ## Part of the root
@@ -636,6 +651,9 @@ The other nodes are those of the stand and of the terrain with a road.
     width = value
     slope = value
     above = value
+    keep = none
+    keep_widths = none
+    keep_depths = none
   node 41 corridor.fit
     terrain = 18 301
     curve = 22 curve
@@ -655,18 +673,121 @@ The other nodes are those of the stand and of the terrain with a road.
     3 = value
     4 = 18 305
     5 = value
+  node 105 group d10
+    1 = 103 41
+    2 = 18 306
+    3 = value
+    4 = 18 307
+    5 = value
+  node 106 group d10
+    1 = 105 41
+    2 = 18 306
+    3 = value
+    4 = 18 308
+    5 = value
+  node 113 group d10
+    1 = 112 41
+    2 = 18 306
+    3 = value
+    4 = 18 305
+    5 = value
   node 114 group d10
     1 = 113 41
     2 = 18 306
     3 = value
     4 = 18 307
     5 = value
+  node 116 group d10
+    1 = 114 41
+    2 = 18 306
+    3 = value
+    4 = 18 308
+    5 = value
   result 2 = 18 302
   result 3 = 18 303
 ```
 
 - Values of the root for the compound: seed 7, gate opened by 60 degrees, pan 35 degrees, tilt 20 degrees.
-- The compound's outputs 304 to 307 (fence line, buildings, drive line, places of the lamps) feed the masks of the plants.
+- The compound's outputs 304 to 308 (fence line, buildings, drive line, places of the lamps and of the mast) feed the masks of the plants.
+- In `d10`, the input `beside` is the distance from the edge of the crown to the curve, and `around` that from the edge of the crown to the middle of a placed part:
+
+| Kept clear | Trees | Shrubs | Distance from the middle or the line, to the crown |
+|---|---|---|---|
+| Drive, 5 m wide | 103 | 113 | 3 m |
+| Buildings, half diagonal up to 11.7 m | 103 | 113 | 12.2 m |
+| Lamps, arm 1.3 m long | 105 | 114 | 1.8 m |
+| Mast | 106 | 116 | 1 m |
+| Fence and gate posts | `d9` | `d9` | From the trunk, as in plan 8: 5 m for trees, 3.5 m for shrubs (draft 1 had 3) |
+
+## Plants that keep their crowns clear
+
+Nodes 108 and 109 of `d8` changed, and `d10`:
+
+```
+  node 108 prune.spacing
+    items = 109 items
+    radius = value
+    radii = 107 values
+    priority = 107 values
+    seed = in 3
+  node 109 attr.set
+    param name "crown"
+    items = 106 items
+    values = 107 values
+
+def d10 group
+  in 1 coll "plants"
+  in 2 curve "curve"
+  in 3 float "beside"
+  in 4 coll "places"
+  in 5 float "around"
+  out 41 coll "plants"
+  node 101 query.distance
+    points = in 1
+    curve = in 2
+    area = none
+    places = none
+    farthest = value
+  node 102 column.compare
+    param op greater
+    a = 111 values
+    b = none
+    number = in 3
+  node 103 filter
+    items = in 1
+    flags = 102 flags
+  node 104 query.distance
+    points = 103 match
+    curve = none
+    area = none
+    places = in 4
+    farthest = value
+  node 105 column.compare
+    param op greater
+    a = 113 values
+    b = none
+    number = in 5
+  node 106 filter
+    items = 103 match
+    flags = 105 flags
+  node 110 attr.get
+    param name "crown"
+    items = in 1
+  node 111 column.math
+    param op sub
+    a = 101 values
+    b = 110 values
+    number = value
+  node 112 attr.get
+    param name "crown"
+    items = 103 match
+  node 113 column.math
+    param op sub
+    a = 104 values
+    b = 112 values
+    number = value
+  result 41 = 106 match
+```
 
 ## Values of the building for a row and of the compound
 
@@ -729,12 +850,12 @@ value d5/34.x_axis 1 0 0
 value d5/34.z_axis 0 0 1
 value d5/36.mirror true
 list d5/40.points waypoint 6 key x y z
-  row "gate_right" 16 -10 0
+  row "gate_right" 16.16 -10 0
   row "se" 45 -10 0
   row "ne" 45 40 0
   row "nw" -25 40 0
   row "sw" -25 -10 0
-  row "gate_left" 8 -10 0
+  row "gate_left" 7.84 -10 0
 value d5/40.closed false
 value d5/41.step 2
 value d5/41.above 0
