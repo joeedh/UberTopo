@@ -408,6 +408,10 @@ void test_refusals()
   UT_CHECK(has(error_of({{1, 0, 0, 1e308}, {2, 0, 0, 1e308}}, "", {"f"}),
                "the numbers of the column \"f\" are too large to add up"));
   UT_CHECK(has(error_of({{1, 0, 0, 1e200}, {2, 0, 0, -1e200}}, "", {"f"}), "are too large to add up"));
+  Random random(37);
+  for (int round = 0; round < 20; round++) { /* the first mean is off, and the square of that is infinite too */
+    UT_CHECK(has(error_of(random_cells(random, 7, 1, 1e200, 1e200), "", {"f"}), "are too large to add up"));
+  }
 }
 
 /* ---- Ids and draw keys ---- */
