@@ -395,7 +395,9 @@ void print_plain(int graphs)
   for (const auto &[message, n] : messages) {
     printf("%7d  %s\n", n, message.c_str());
   }
-  printf("%d runs, %d with an error: %s\n", runs, failed, h.finish().hex().c_str());
+  string hash;
+  append_hash(hash, h.finish()); /* not hex(): check_shared_symbols */
+  printf("%d runs, %d with an error: %s\n", runs, failed, hash.c_str());
 }
 
 } // namespace
