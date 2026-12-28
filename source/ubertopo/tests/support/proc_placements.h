@@ -327,12 +327,16 @@ inline bool same_places(const Placements &a, const Placements &b, double most)
 inline const std::vector<Station> kSkew = {{1, {1, 2, 3}, {3, 1, 0.5}, {0.1, -0.2, 1}},
                                            {2, {-40, 7, 0.1}, {-1, 2, 0.1}, {0.3, 0.3, -1}, true}};
 
-/** The tables with the names `t0`, `t1` …, as read_assembly() takes them. */
+/** The tables with the names `t0`, `t1` …, as read_assembly() takes them. At most 8: the gate's outputs. */
 inline std::vector<AssemblyTable> tables_of(const std::vector<const Collection *> &items)
 {
-  constexpr const char *kNames[] = {"t0", "t1", "t2", "t3"};
+  constexpr const char *kNames[] = {"t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"};
   std::vector<AssemblyTable> out;
+  UT_CHECK(items.size() <= std::size(kNames));
   for (const Collection *c : items) {
+    if (out.size() == std::size(kNames)) {
+      break;
+    }
     out.push_back({kNames[out.size()], c});
   }
   return out;
