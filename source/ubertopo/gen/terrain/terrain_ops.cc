@@ -3,7 +3,7 @@
 
 #include "ubertopo/gen/terrain/follow.h"
 #include "ubertopo/gen/terrain/ground_body.h"
-#include "ubertopo/gen/terrain/level.h"
+#include "ubertopo/gen/terrain/level_places.h"
 
 #include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/proc/nodes/place/frame.h"
@@ -151,6 +151,11 @@ static void ground_height(OpCall &call)
       append(what, " and ");
       append_float(what, -field.y0 / kSteps);
       append(what, " m on both sides of the middle");
+      if (const Cells *keys = keys_of(call.object<Collection>(kAt))) {
+        string message = op_says(call) + "the place ";
+        append_excerpt(message, keys->text(row));
+        return call.fail(message + " " + what, kAt);
+      }
       return fail_row(call, *rows, row, view(what), kAt);
     }
     std::array<std::array<double, 4>, 4> d;

@@ -38,9 +38,8 @@ struct LevelCase {
   bool keeps = true, levels = true;
 };
 
-inline Value named_numbers(const LevelPlaces &places, double LevelPlace::*member)
+inline Value named_numbers(const LevelPlaces &places, double LevelPlace::*member, const OpTable &t = product_table())
 {
-  const OpTable &t = product_table();
   const TypeId type = t.find_type(kTextNumberType);
   ListBuilder b(t.type(type)->list);
   for (const LevelPlace &p : places) {
@@ -54,9 +53,9 @@ inline Value named_numbers(const LevelPlaces &places, double LevelPlace::*member
 struct PlaceNodes {
   std::string places, widths, depths;
 };
-inline PlaceNodes add_places(DefMaker &d, const LevelPlaces &places)
+/** @p t is the table that the graph runs with. */
+inline PlaceNodes add_places(DefMaker &d, const LevelPlaces &places, const OpTable &t = product_table())
 {
-  const OpTable &t = product_table();
   const TypeId type = t.find_type(kPlacePointType);
   ListBuilder b(t.type(type)->list);
   for (const LevelPlace &p : places) {
@@ -66,7 +65,7 @@ inline PlaceNodes add_places(DefMaker &d, const LevelPlaces &places)
   const std::string points = d.add("place.points", {{"points", list_value(type, b.finish())}});
   const std::string keys = d.add("attr.get", {{"items", points}, {"name", "key"}});
   const auto column = [&](double LevelPlace::*member) {
-    return d.add("column.by_text", {{"keys", keys}, {"numbers", named_numbers(places, member)}});
+    return d.add("column.by_text", {{"keys", keys}, {"numbers", named_numbers(places, member, t)}});
   };
   const std::string heights = column(&LevelPlace::height);
   return {d.add("place.offset", {{"items", points}, {"heights", heights}}), column(&LevelPlace::width),

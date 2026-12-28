@@ -7,7 +7,7 @@
 namespace ubertopo::road {
 
 /** Adds the types `lanes`, `road_side`, `lane_width` and `corridor`, and the ops road.lane, corridor.fit,
- * corridor.place and corridor.clearance. The table needs the types `coll`, `column`, `curve` and `body`
+ * corridor.place, corridor.clearance and corridor.keep_clear. The table needs the types `coll`, `column`, `curve` and `body`
  * (shape::add_all_ops()) and `terrain` (terrain::add_terrain_ops()) first. */
 bool add_road_ops(proc::OpTable &table, proc::string &why);
 

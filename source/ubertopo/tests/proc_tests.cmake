@@ -156,12 +156,12 @@ set_tests_properties(test_proc_stand_record_large PROPERTIES LABELS long)
 ut_test(test_proc_stand_proof.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_stand_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # a fenced site as one graph (plan 2026-12-28-small-site, stage 5)
-foreach (_ut_site test_small_site test_small_site_checks)
+foreach (_ut_site test_small_site test_small_site_checks test_small_site_roads)
   ut_test(${_ut_site}.cc ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
   target_compile_definitions(${_ut_site} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach ()
-# 6 s in RelWithDebInfo: 18 sites, and 22 with other plants
-set_property(TEST test_small_site_checks APPEND PROPERTY LABELS san_slow)
+# 6 s in RelWithDebInfo: 18 sites, and 22 with other plants. test_small_site_roads takes 11 s: 36 roads, each twice.
+set_property(TEST test_small_site_checks test_small_site_roads APPEND PROPERTY LABELS san_slow)
 # the table with all ops
 ut_test(test_shape_all_ops.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_all_ops PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
@@ -179,14 +179,15 @@ foreach (_ut_ground test_ground_level test_ground_level_along test_ground_drape 
 endforeach ()
 # gen/road: lanes, and roads that are fitted to the ground (the same plan)
 foreach (_ut_road test_road_lanes test_road_corridor test_road_names test_road_random test_road_threads test_road_place
-         test_road_place_random test_road_place_large test_road_clearance)
+         test_road_place_random test_road_place_large test_road_clearance test_road_keep_clear)
   ut_test(${_ut_road}.cc ubertopo_generators ubertopo_shape ubertopo_proc)
   target_compile_definitions(${_ut_road} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach ()
 # test_road_names 7 s and test_road_random 4 s in RelWithDebInfo, the long run 100 s: 540 roads are fitted and compared
-# test_road_place 8 s, test_road_place_random 9 s, test_road_clearance 10 s, test_road_threads 7 s
+# test_road_place 8 s, test_road_place_random 9 s, test_road_clearance 10 s, test_road_keep_clear 10 s,
+# test_road_threads 7 s
 set_property(TEST test_road_names test_road_random test_road_threads test_road_place test_road_place_random test_road_clearance
-             APPEND PROPERTY LABELS san_slow)
+             test_road_keep_clear APPEND PROPERTY LABELS san_slow)
 add_test(NAME test_road_random_long COMMAND test_road_random --long)
 set_tests_properties(test_road_random_long PROPERTIES LABELS long)
 # Roads in their ground, with 127 full checks: the 540 roads take 17 min in one process, so CI runs parts of them side

@@ -8,6 +8,16 @@
 
 namespace ubertopo::road {
 
+/** A place on the foot of a slope: how far along the road, in steps, and where, in metres. */
+struct FootPoint {
+  double s = 0;
+  shape::LevelPoint at;
+};
+
+/** Adds the corners of a foot as straight sides within shape::kBendTolerance of it, in the direction of the road, from
+ * the place @p lo along the road to @p hi. False, with a reason, if it can't be followed. */
+bool follow_foot(const Corridor &corridor, int side, double lo, double hi, Vector<FootPoint> &out, string &why);
+
 /** The outline of a road in plan, in metres, with the road on the left of each side: the foot of the right slope, straight
  * across to the left one, back along that, and straight across again. A side is within shape::kBendTolerance of the
  * foot.
