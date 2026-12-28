@@ -6,6 +6,8 @@
 
 #include "ubertopo/shape/draw/placed_mesh.h"
 
+#include "coredcc/api/change_bus.h"
+
 #include <string>
 #include <vector>
 
@@ -14,7 +16,7 @@ namespace {
 /* ---- The document ---- */
 
 /* The nodes with a width, and the one with a size. */
-constexpr int64_t kA = 10, kB = 11, kC = 12, kArea = 20, kScale = 34;
+constexpr int64_t kA = 10, kB = 11, kC = 12, kSide = 22, kScale = 34;
 
 /* Five outputs. A box fails if its width is negative, and the message has the number.
  *
@@ -43,8 +45,9 @@ Recipe parts_recipe()
   for (const int64_t node : {kA, kB, kC}) {
     root.group(node, "box", {{key(1), lit(double(node))}});
   }
-  root.node(kArea, "profile.rect", {{"width", lit(5.0)}, {"depth", lit(5.0)}});
-  root.node(21, "profile.area", {{"profile", at(kArea, "profile")}});
+  root.node(kSide, "math.mul", {{"a", lit(5.0)}, {"b", lit(1.0)}});
+  root.node(20, "profile.rect", {{"width", at(kSide, "value")}, {"depth", lit(5.0)}});
+  root.node(21, "profile.area", {{"profile", at(20, "profile")}});
   root.node(31, "proto.make.body", {{"content", at(kC, int64_t(2))}});
   root.node(30, "frame.make", {{"at", lit(0.0, 9.0, 0.0)}});
   root.node(32, "place.set", {{"prototype", at(31, "prototype")}, {"frame", at(30, "frame")}, {"key", lit(1)}});
@@ -83,7 +86,7 @@ struct Parts : World {
   bool wide(const Graph &g, int64_t node, double width)
   {
     return edit(g, "Width", [=](cd::GraphEdit &e) {
-      return e.setLiteral(cd::NodeId{node}, node == kArea ? std::string("width") : key(1), number(width));
+      return e.setLiteral(cd::NodeId{node}, node == kSide ? std::string("a") : key(1), number(width));
     });
   }
   bool wide(int64_t node, double width)
@@ -130,6 +133,13 @@ std::string too_small(double width, const char *where = "box/101")
 {
   return std::string(where) + ": profile.rect: width is " + std::to_string(int(width)) +
          ", but has to be at least 0.01 m; input width isn't linked to a node";
+}
+
+/* What the rectangle of "area" says. The message itself has the name of the graph too. */
+std::string bad_side(double width, const std::string &graph)
+{
+  return graph + "/20: profile.rect: width is " + std::to_string(int(width)) +
+         ", but has to be at least 0.01 m; input width is from " + graph + "/22 (instance 22)";
 }
 
 /* How often an update ran a graph. */
@@ -194,9 +204,9 @@ void test_blocks()
   UT_CHECK(w.ready(a) && w.ready(b) && w.ready(c) && w.ready(all) && w.version(a.block) > version);
 
   /* one that can't be drawn. The block without a name doesn't show it */
-  UT_CHECK(w.wide(kArea, -3) && runs_of(w, gens) == 1);
+  UT_CHECK(w.wide(kSide, -3) && runs_of(w, gens) == 1);
   others();
-  UT_CHECK(w.ready(a) && w.ready(b) && w.ready(c) && w.ready(all) && w.fails(area, too_small(-3, "parts/20")));
+  UT_CHECK(w.ready(a) && w.ready(b) && w.ready(c) && w.ready(all) && w.fails(area, bad_side(-3, "parts")));
   UT_CHECK(w.undo());
 
   /* a table that can't be drawn, alone and before an error of the run */
@@ -209,10 +219,10 @@ void test_blocks()
   UT_CHECK(w.wide(kB, -1) && runs_of(w, gens) == 1);
   others();
   UT_CHECK(w.ready(a) && w.fails(b, too_small(-1)) && w.fails(c, wrong) && w.fails(all, too_small(-1)));
-  UT_CHECK(w.undo() && w.wide(kArea, -3) && runs_of(w, gens) == 1);
+  UT_CHECK(w.undo() && w.wide(kSide, -3) && runs_of(w, gens) == 1);
   others();
   UT_CHECK(w.ready(a) && w.ready(b) && w.fails(c, wrong) && w.fails(all, wrong) &&
-           w.fails(area, too_small(-3, "parts/20")));
+           w.fails(area, bad_side(-3, "parts")));
 }
 
 /* Blocks that stay aren't listed, don't change, and aren't told about the errors of others. */
@@ -285,12 +295,48 @@ void test_sharing_errors()
   update(w, gens);
   const World::Shown c = w.copy(a);
   const Graph copy = w.graph(c.graph);
-  UT_CHECK(ok(w.lib.rename(copy.h, "others")) && w.wide(kArea, -1) && w.wide(copy, kArea, -1));
+  UT_CHECK(ok(w.lib.rename(copy.h, "others")) && w.wide(kSide, -1) && w.wide(copy, kSide, -1));
   UT_CHECK(runs_of(w, gens) == 2);
   UT_CHECK(w.data(c.block).shown->graph_text == w.data(a.block).shown->graph_text);
   UT_CHECK(w.data(c.block).shown->values_text == w.data(a.block).shown->values_text);
-  UT_CHECK(w.fails(a, too_small(-1, "parts/20")) && w.fails(b, too_small(-1, "parts/20")));
-  UT_CHECK(w.fails(c, too_small(-1, "others/20")) && w.data(c.block).shown->error.block == copy.id);
+  UT_CHECK(w.fails(a, bad_side(-1, "parts")) && w.fails(b, bad_side(-1, "parts")));
+  UT_CHECK(w.fails(c, bad_side(-1, "others")) && w.data(c.block).shown->error.block == copy.id);
+}
+
+/* Who hears of a block's new version may change the document while the other blocks still wait for their update. Here
+ * the graph gets another name. Its texts stay the same, but the message has the name. */
+void test_change_in_update()
+{
+  Parts w;
+  const World::Shown box = w.part("b");
+  /* the document has an order of its own, so there are more blocks until one comes after the box */
+  std::vector<World::Shown> areas;
+  const auto last = [&] {
+    cd::BlockHandle h;
+    w.lib.forEachOfType(cd::TypeId::of(dcc::kGeneratedType), [&](cd::BlockHandle one) { h = one; });
+    return h;
+  };
+  while (last() == box.block && areas.size() < 100) {
+    areas.push_back(w.part("area"));
+  }
+  UT_CHECK(areas.size() > 0 && last() == areas.back().block);
+  dcc::Generators gens(w.lib);
+  const cd::OwnerKey changed = cd::OwnerKey::ofBlock(w.lib.get(box.block)->id());
+  update(w, gens);
+  UT_CHECK(w.wide(kSide, -1) && w.wide(kB, 9));
+  int renames = 0;
+  cd::ScopedConnection c = w.rt.ext<cd::ChangeBus>().addListener([&](const cd::OwnerKey *o) {
+    if (o && *o == changed && renames == 0) {
+      renames++;
+      UT_CHECK(ok(w.lib.rename(w.root.h, "plot")));
+    }
+  });
+  UT_CHECK(runs_of(w, gens) == 2 && renames == 1 && w.fails(areas.back(), bad_side(-1, "plot")));
+  /* the next update brings the others after it */
+  UT_CHECK(runs_of(w, gens) == 1);
+  for (const World::Shown &area : areas) {
+    UT_CHECK(w.fails(area, bad_side(-1, "plot")));
+  }
 }
 
 /* ---- The errors that no block shows ---- */
@@ -395,9 +441,9 @@ void test_unshown_several()
   Parts w;
   const World::Shown c = w.part("c");
   dcc::Generators gens(w.lib);
-  UT_CHECK(w.wide(kA, -2) && w.wide(kB, -1) && w.wide(kArea, -3));
+  UT_CHECK(w.wide(kA, -2) && w.wide(kB, -1) && w.wide(kSide, -3));
   update(w, gens);
-  const std::string a = "parts a | " + too_small(-2) + "\n", area = "parts area | " + too_small(-3, "parts/20") + "\n";
+  const std::string a = "parts a | " + too_small(-2) + "\n", area = "parts area | " + bad_side(-3, "parts") + "\n";
   UT_CHECK(w.ready(c) && same(w.unshown(), a + kUnshownB + area));
   /* the block's own error is another one */
   UT_CHECK(w.scale(0));
@@ -409,11 +455,17 @@ void test_unshown_several()
   /* a block without an output name shows a, c and b, and reports the first */
   const World::Shown all = w.part("");
   update(w, gens);
-  UT_CHECK(w.fails(all, too_small(-2)) && same(w.unshown(), "parts b_bent | " + too_small(-1) + "\n" + area));
+  const std::string rest = "parts b_bent | " + too_small(-1) + "\n" + area;
+  UT_CHECK(w.fails(all, too_small(-2)) && same(w.unshown(), rest));
+  /* in whatever order the blocks come */
+  UT_CHECK(w.set_output(all, "c") && w.set_output(c, ""));
+  update(w, gens);
+  UT_CHECK(w.fails(all, too_small(-4)) && w.fails(c, too_small(-2)) && same(w.unshown(), rest));
+  UT_CHECK(w.set_output(c, "c"));
   UT_CHECK(w.set_output(all, "nope"));
   update(w, gens);
   UT_CHECK(w.fails(all, kNoSuch) && same(w.unshown(), a + kUnshownB + area));
-  UT_CHECK(w.wide(kA, 1) && w.wide(kB, -3) && w.wide(kC, 1) && w.scale(1) && w.wide(kArea, 1));
+  UT_CHECK(w.wide(kA, 1) && w.wide(kB, -3) && w.wide(kC, 1) && w.scale(1) && w.wide(kSide, 1));
   update(w, gens);
 
   /* the error is in a group that two graphs have: it is there once, and not at all if a block of either reports it */
@@ -486,6 +538,7 @@ int main()
   test_quiet();
   test_sharing();
   test_sharing_errors();
+  test_change_in_update();
   test_unshown();
   test_unshown_several();
   test_feedback();
