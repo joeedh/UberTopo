@@ -68,11 +68,13 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-vegetation.md](design/procedural-vegetation.md) — How to make a wood or a hedge with a graph: the order of the nodes, what each number changes, recipes for denser woods, young trees and more species, why a plant is missing, the numbers of the stand, limits, times
 
+- [procedural-sites.md](design/procedural-sites.md) — How to make a site with buildings, a fence, a gate, masts, lamps and a drive: the order of the steps and why, recipes, what each number changes, messages and their cures, what isn't reported, limits, times
+
 - [procedural-generated-block.md](design/procedural-generated-block.md) — Guide for hosts that show what a graph makes: which kits to load, `Generators`, when to call `update`, the states and members of the block, picking, references to faces, spaces for a cut, commands, old documents
 
 - [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted): the minimum set of five generators, risks, questions for the owner. Its other sections, in `design/procedural-generators/`:
-  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stages 0 to 4 are built, stage 5 is a proposal), and each generator's path through them
-  - [assemblies.md](design/procedural-generators/assemblies.md) — Onshape and SolidWorks compared, connectors and mates, what is built of the minimum version and what plan 9 adds
+  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stages 0 to 5 are built, except for a few that are named there), and each generator's path through them
+  - [assemblies.md](design/procedural-generators/assemblies.md) — Onshape and SolidWorks compared, connectors and mates, what is built of the minimum version, and what waits
   - [houdini.md](design/procedural-generators/houdini.md) — What to take from Houdini, and what not
 
 ### UV generation
@@ -88,7 +90,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 Plans must be pressure-tested by a fresh-context agent before implementation.
 
 - [procedural-index.md](plans/procedural-index.md) — **All documents of the procedural plans** (plans 2 to 9, generated output, wires and bodies as copies), with their outcomes
-- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 8 found for the next ones; later tasks and open questions
+- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
 - [2026-11-23-region-maintenance.md](plans/2026-11-23-region-maintenance.md) — Cheaper region rebuilds (OI-P3-1): Stage A **implemented** (2.6–3× faster `build_regions`); Stage B replaced by the incremental-regions plan
 - [2026-11-24-incremental-regions.md](plans/2026-11-24-incremental-regions.md) — Incremental region maintenance (Stage B, v2): **W0, W1, W4 implemented**; W2, W3, W5 **deferred**
 - [2026-11-25-boolean-repair.md](plans/2026-11-25-boolean-repair.md) — S7 of exact Booleans: repair after rounding by arranging the rounded faces again, with winding numbers per label

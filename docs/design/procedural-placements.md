@@ -79,8 +79,7 @@ A frame moves a point v to `at` + R(`turn`) · v. Positions are in metres. x is 
 - **Several kinds of part in one table:** `random.pick` gives each row a name, `column.lookup` finds the prototype of that name in a table from
   `proto.entry`, and `attr.set` writes it into the column `prototype`.
 - **The content's type** has to be opaque and have functions (`TypeFns`). `coll`, `column` and `proto` are refused, so there are no prototypes inside
-  prototypes. Plan 9 builds
-  [assemblies as parts](../plans/2026-12-24-placement-record/prototypes.md#assemblies-as-parts-plan-9).
+  prototypes. A whole assembly is copied with [`assembly.place`](procedural-assembly-copies.md) instead, which writes out the rows of each copy.
 - **Any opaque type fits into the one type `proto`.** An op that needs a body has to check `Prototype::type_name()`.
 
 ### Ids inside a prototype are sealed

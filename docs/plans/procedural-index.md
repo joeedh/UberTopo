@@ -2,7 +2,7 @@
 
 All documents of the procedural plans and of the plans that followed from them. The order of the plans and their state are in the [tasklist](procedural-tasklist.md). All other documents: [docs/index.md](../index.md).
 
-- [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 8 found for the next ones; later tasks and open questions
+- [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
 - [2026-12-23-bridge-spike.md](2026-12-23-bridge-spike.md) — Procedural plan 2, the bridge spike (**done**): a coredcc `GraphDef` to IR text to a result, run again without coredcc; id rules for groups
 - [2026-12-23-bridge-spike-outcome.md](2026-12-23-bridge-spike-outcome.md) — What the bridge spike showed: answers, what goes to plans 3 to 7, what is for the owner. The reports, in `docs/plans/2026-12-23-bridge-spike-outcome/`:
   - [stages-1-2-text-and-bridge.md](2026-12-23-bridge-spike-outcome/stages-1-2-text-and-bridge.md) — The text of a graph, a first bridge, and what editing does to a feedback pair
@@ -63,19 +63,21 @@ All documents of the procedural plans and of the plans that followed from them. 
   - [stage-9-proof.md](2026-12-27-vegetation-stand-outcome/stage-9-proof.md) — The thirteen checks of the whole stand and which test has each, all times against the goals, where the time outside the ops and in a block's update goes, and what would make it shorter
   - [stage-9b-updates.md](2026-12-27-vegetation-stand-outcome/stage-9b-updates.md) — Faster updates of a block: which triangles are kept, for how long and how much memory they take, roads fitted on several threads, times before and after, and faults
   - [stage-10-end.md](2026-12-27-vegetation-stand-outcome/stage-10-end.md) — The guide, the kept text and how many plants it needs, a review of the whole branch, what is left as it is
-- [2026-12-28-small-site.md](2026-12-28-small-site.md) — Procedural plan 9 (**draft 2**, pressure-tested, approved, being built): a fenced compound with buildings from a table, a gate that opens, a camera mast, copied lamps, level ground, a drive and planting; decisions, stages, limits, questions for the owner
+- [2026-12-28-small-site.md](2026-12-28-small-site.md) — Procedural plan 9 (**draft 2**, pressure-tested, approved, built): a fenced compound with buildings from a table, a gate that opens, a camera mast, copied lamps, level ground, a drive and planting; decisions, stages, limits, questions for the owner
   - [ops.md](2026-12-28-small-site/ops.md) — A group that runs for each row, joints, copies of an assembly, level ground, lines on the ground, and what is put off
   - [graph.md](2026-12-28-small-site/graph.md) — The compound as text, with its values, as it was built, and what changed since draft 2
   - [proof.md](2026-12-28-small-site/proof.md) — What was tried, times, also of a document's blocks, faults found, and the checks
   - [poses.md](2026-12-28-small-site/poses.md) — Joint values for each copy of an assembly: columns of the frames, the list `poses`, rules, errors, and what the prototype showed
   - [pressure-test.md](2026-12-28-small-site/pressure-test.md) — The twelve claims, nine findings (the drive's bed under buildings, cliffs, crowns in the mast, narrow joints), the document side with coredcc, and what nobody has tested
-- [2026-12-28-small-site-outcome.md](2026-12-28-small-site-outcome.md) — The outcome of plan 9 so far: what is built, times, what differs from the plan
+- [2026-12-28-small-site-outcome.md](2026-12-28-small-site-outcome.md) — The outcome of plan 9 for a reader who doesn't know it: what a user can do now, times, what differs from the plan, what was tested, what is open
   - [stage-1-rows.md](2026-12-28-small-site-outcome/stage-1-rows.md) — A group for each row of a table: checks, errors, times for 3 to 300 buildings, and faults
   - [stage-2-ground.md](2026-12-28-small-site-outcome/stage-2-ground.md) — Level ground and lines on it: checks, times, and faults
   - [stage-3-joints.md](2026-12-28-small-site-outcome/stage-3-joints.md) — Parts that turn or slide: checks, times, faults, what differs from the plan, and what stage 4 has to know
   - [stage-4-copies.md](2026-12-28-small-site-outcome/stage-4-copies.md) — Copies of an assembly, each with its own pose: checks, times, faults, what differs from the plan, and wires between posed parts
   - [stage-5-site.md](2026-12-28-small-site-outcome/stage-5-site.md) — The whole site as a graph and as a document: checks on 18 sites, times, what the user sees after a mistake, and faults
   - [stage-5b-roads.md](2026-12-28-small-site-outcome/stage-5b-roads.md) — `corridor.keep_clear`, the error for a road that digs into level ground: what counts as a fault, the drawn ground beside a road, checks, times and faults
+  - [stage-6-forgedcc.md](2026-12-28-small-site-outcome/stage-6-forgedcc.md) — The site drawn, clicked, cut and edited in forgedcc: what the pixels prove, times with drawing, and gaps
+  - [stage-7-end.md](2026-12-28-small-site-outcome/stage-7-end.md) — The guide, three kept texts and the twenty faults that they were tried with, and a review of the whole branch
 - [2026-12-24-generated-output-outcome.md](2026-12-24-generated-output-outcome.md) — Its outcome so far. Stage 1: the kit `ubertopo.procedural` and one table with all ops. Stage 2: the block `ubertopo.Generated`, `Generators`, picking, kept documents. Stage 4: references to faces, spaces for a cut
 - [2026-12-24-simple-building-outcome.md](2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `docs/plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines
