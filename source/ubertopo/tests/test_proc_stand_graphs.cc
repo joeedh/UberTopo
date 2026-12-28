@@ -7,9 +7,9 @@
 
 #include "support/body_copies_check.h"
 #include "support/proc_op_times.h"
-#include "support/proc_planned_ops.h"
-#include "support/proc_stand_proof.h"
 #include "support/scatter_bench.h"
+#include "support/shape_lines.h"
+#include "support/stand_bench.h"
 
 #include "ubertopo/proc/nodes/scatter/spacing.h"
 
@@ -52,88 +52,6 @@ void test_declared()
   UT_CHECK(differs([](OpDef &op) { op.version++; }));
 }
 
-/* ---- The graphs with other outputs ---- */
-
-std::string without_lines(const std::string &text, size_t from, const char *start)
-{
-  std::string out = text.substr(0, from);
-  for (size_t at = from; at < text.size();) {
-    const size_t end = text.find('\n', at) + 1;
-    if (text.compare(at, strlen(start), start) != 0) {
-      out.append(text, at, end - at);
-    }
-    at = end;
-  }
-  return out;
-}
-
-/* A graph with the values of a file and changes in its text. The root comes last in a text, so the lines before the
- * end belong to it. */
-struct PartBench : Bench {
-  struct Out {
-    const char *type, *from;
-  };
-  struct Change {
-    std::string from, to;
-  };
-
-  /* @p more_values go before the end, or before the grids. The values are those of @p values_name, or of @p name. */
-  PartBench(const std::string &name, const std::vector<Out> &outs, const std::vector<Change> &changes = {},
-            const std::string &more_nodes = "", const std::string &more_values = "",
-            const std::string &values_name = "")
-  {
-    table = &table_with_planned_ops();
-    options.tier = RunTier::Strict;
-    std::string text = read_file(name + ".graph.txt");
-    const Hash128 hash = hash_graph_text(text);
-    const auto root = [&] { return text.find(" root\n") + 6; };
-    if (!outs.empty()) {
-      text = without_lines(without_lines(text, root(), "  out "), root(), "  result ");
-      std::string first, last;
-      for (size_t i = 0; i < outs.size(); i++) {
-        const std::string id = std::to_string(i + 1);
-        first += "  out " + id + " " + outs[i].type + " \"part " + id + "\"\n";
-        last += "  result " + id + " = " + outs[i].from + "\n";
-      }
-      text.insert(root(), first);
-      text.insert(text.rfind("end\n"), more_nodes + last);
-    }
-    for (const Change &c : changes) {
-      text = replaced(text, c.from, c.to);
-    }
-    use(text);
-    std::string numbers = read_file((values_name.empty() ? name : values_name) + ".values.txt");
-    const size_t grids = numbers.find("\ngrid ");
-    numbers.insert(grids == std::string::npos ? numbers.rfind("end\n") : grids + 1, more_values);
-    Error error;
-    if (!read_values(numbers, program, *table, layout, hash, Limits(), values, error)) {
-      fprintf(stderr, "%s\n", error.describe().c_str());
-      UT_CHECK(false);
-      exit(1);
-    }
-  }
-
-  void heights()
-  {
-    set(program.defs[program.root].label.c_str(), tile::kGrid, heights_value(stand_heights(), *table));
-  }
-  const Collection &rows(int output) const
-  {
-    return static_cast<const Collection &>(*r.outputs[output].object());
-  }
-  Placements placed(int output) const
-  {
-    Placements p;
-    string why;
-    if (!read_placements(rows(output), "items", PlacementRows::Instances, p, why)) {
-      fprintf(stderr, "%s\n", why.c_str());
-      UT_CHECK(false);
-      exit(1);
-    }
-    return p;
-  }
-};
-
 shape::PlacedMesh mesh_with_copies(std::span<const PlacedBody> bodies)
 {
   shape::PlacedMesh mesh;
@@ -143,7 +61,7 @@ shape::PlacedMesh mesh_with_copies(std::span<const PlacedBody> bodies)
   UT_CHECK(shape::build_placed_mesh(bodies, shape::MeshLimits(), mesh, why, rule));
   return mesh;
 }
-shape::PlacedMesh mesh_with_copies(const PartBench &b, int output)
+shape::PlacedMesh mesh_with_copies(const StandBench &b, int output)
 {
   Vector<PlacedBody, 1> bodies;
   string why;
@@ -193,7 +111,9 @@ void test_missing()
   if (planned.missing.empty()) {
     return;
   }
-  UT_CHECK(PartBench("stand", {{"coll", "102 41"}}).fails(ErrorCode::OpFailed, "isn't built yet"));
+  StandBench b("stand", {{"coll", "104 41"}});
+  b.heights();
+  UT_CHECK(b.fails(ErrorCode::OpFailed, "isn't built yet"));
 }
 
 /* ---- What runs without them ---- */
@@ -209,8 +129,9 @@ constexpr Plant kPlants[stand::kKinds] = {
     {"hazel 1", 3.2, 0.3, 1.5}, {"hazel 2", 4, 0.4, 1.4}, {"hazel 3", 2.6, 0.25, 1.6},
 };
 
-/* Bark up to the lowest point of the crown and leaves above it, and the size that the outline says. */
-void check_plant(const Body &body, double height, double crown_base, double crown_radius)
+/* Bark up to the lowest point of the crown and leaves above it, and the size that the outline says. The trunk begins
+ * @p below the frame's origin, and the height counts from there. */
+void check_plant(const Body &body, double height, double crown_base, double crown_radius, double below)
 {
   const topo::ValidationReport report = topo::validate(body.k, topo::ValidateLevel::Global);
   UT_CHECK(report.ok());
@@ -233,14 +154,15 @@ void check_plant(const Body &body, double height, double crown_base, double crow
     UT_CHECK(face.material == (trunk ? "bark" : "leaves") && face.name == (trunk ? "trunk" : "crown"));
     (trunk ? bark : leaves)++;
   }
-  UT_CHECK(bottom == 0 && std::fabs(top - height) <= shape::kStep && std::fabs(widest - crown_radius) <= shape::kStep);
+  UT_CHECK(std::fabs(bottom + below) <= shape::kStep && std::fabs(top - height) <= shape::kStep &&
+           std::fabs(widest - crown_radius) <= shape::kStep);
   UT_CHECK(bark >= 17 && leaves >= 64);
 }
 
 /* The group `species`, which has the group `plant` in it. */
 void test_prototypes()
 {
-  PartBench b("stand", {{"coll", "93 41"}});
+  StandBench b("stand", {{"coll", "93 41"}});
   b.run_ok();
   const Collection &table = b.rows(0);
   const Cells *names = table.find("name"), *prototypes = table.find("prototype");
@@ -252,7 +174,8 @@ void test_prototypes()
   for (int i = 0; i < stand::kKinds; i++) {
     UT_CHECK(names->text(i) == kPlants[i].name);
     const ObjectPtr body = prototype_in(*prototypes, i).content().shared_object();
-    check_plant(static_cast<const Body &>(*body), kPlants[i].height, kPlants[i].crown_base, kPlants[i].crown_radius);
+    check_plant(static_cast<const Body &>(*body), kPlants[i].height, kPlants[i].crown_base, kPlants[i].crown_radius,
+                i < 6 ? 0.3 : 0.1);
     for (int n = 0; n < int(shape::kCopyTimes); n++) {
       const PlacedBody stands_there = stands(body, 100 * i + n, turned_at(10 * i, 10 * n, 0, 30 * n));
       eight.append(stands_there);
@@ -272,10 +195,6 @@ void test_prototypes()
   const shape::PlacedMesh whole = mesh_with_copies(std::span(seven.data(), seven.size()));
   UT_CHECK(whole.kinds.size() == 0 && whole.copies.size() == 0 && whole.indices.size() > 0);
 }
-
-/* Three of the masks aren't built, so only the noise takes plants away. */
-const PartBench::Change kOnlyNoise = {"    items = in 1\n    flags = 113 flags\n",
-                                      "    items = in 1\n    flags = 102 flags\n"};
 
 /* How many plants of the species that have the radii 4, 3 and 1.5 m, and the ground that the circles cover. */
 struct Species {
@@ -301,8 +220,7 @@ std::vector<Circle> circles_of(const Collection &plants, Species &all)
 /* The tile with its road, and the groups `seedlings`, `masks` and `placing`. */
 void test_placing()
 {
-  PartBench b("stand", {{"coll", "103 41"}, {"coll", "45 items"}, {"terrain", "16 terrain"}, {"coll", "101 41"}},
-              {kOnlyNoise});
+  StandBench b("stand", {{"coll", "103 41"}, {"coll", "45 items"}, {"terrain", "16 terrain"}, {"coll", "101 41"}});
   b.heights();
   b.run_ok();
   UT_CHECK(is_good_ground(static_cast<const Body &>(*b.placed(1).prototype(0).content().object())));
@@ -314,7 +232,7 @@ void test_placing()
   Species all;
   const std::vector<Circle> circles = circles_of(b.rows(3), all);
   UT_CHECK(circles.size() > 4800 && circles.size() < 5800 && species && scales);
-  UT_CHECK(plants.size() > 0.6 * circles.size() && plants.size() < 0.95 * circles.size());
+  UT_CHECK(plants.size() > 0.4 * circles.size() && plants.size() < 0.9 * circles.size());
   for (size_t i = 0; i < circles.size(); i++) {
     for (size_t k = 0; k < i; k++) {
       UT_CHECK(!too_close(circles[i], circles[k]));
@@ -336,7 +254,7 @@ void test_placing()
   }
   UT_CHECK(std::fabs(correlation(sizes, turns)) < 0.06 && std::fabs(correlation(turns, oaks)) < 0.06);
   /* which name each body has */
-  PartBench kinds("stand", {{"coll", "93 41"}});
+  StandBench kinds("stand", {{"coll", "93 41"}});
   kinds.run_ok();
   std::map<Hash128, std::string> name_of;
   for (int i = 0; i < stand::kKinds; i++) {
@@ -400,11 +318,11 @@ void test_placing()
 
 void test_hedge()
 {
-  PartBench b("hedge", {});
+  StandBench b("hedge", {});
   b.run_ok();
   const Placements shrubs = b.placed(hedge::kPlants), boxes = b.placed(hedge::kBoxes);
   UT_CHECK(shrubs.size() > 40 && boxes.size() == (shrubs.size() + 9) / 10);
-  check_plant(static_cast<const Body &>(*shrubs.prototype(0).content().object()), 1.6, 0.2, 0.6);
+  check_plant(static_cast<const Body &>(*shrubs.prototype(0).content().object()), 1.6, 0.2, 0.6, 0);
   /* a box touches its shrub's crown at the nest, which moves with the shrub's size and turn, and is outside. The box
    * itself has its own size */
   std::set<double> sizes;
@@ -484,7 +402,7 @@ void print_plants(const char *what, const Collection &plants, double side)
 }
 
 /* Medians of several runs, each after @p change. */
-void print_runs(PartBench &b, const char *what, const std::function<void(int)> &change)
+void print_runs(StandBench &b, const char *what, const std::function<void(int)> &change)
 {
   constexpr int kRuns = 7;
   std::vector<double> all;
@@ -503,13 +421,17 @@ void print_runs(PartBench &b, const char *what, const std::function<void(int)> &
   }
   const double run = OpTimer::median(all);
   std::vector<std::pair<double, std::string>> ops;
-  double sum = 0;
+  double sum = 0, road = 0;
   for (const auto &[name, times] : each) {
     ops.push_back({OpTimer::median(times), name});
     sum += ops.back().first;
+    const bool of_road =
+        name == "curve.alignment" || name == "ground.follow" || name == "road.lane" || name == "corridor.fit";
+    road += of_road ? ops.back().first : 0;
   }
   std::sort(ops.rbegin(), ops.rend());
-  printf("  %s: %.0f ms, of which %.0f outside the ops. New values %.1f MB, the cache %.1f MB\n", what, run, run - sum,
+  printf("  %s: %.0f ms, of which %.0f outside the ops and %.0f in the road's. New values %.1f MB, the cache %.1f MB\n",
+         what, run, run - sum, road,
          double(b.r.stats.result_bytes + b.r.stats.renamed_bytes) / (1 << 20), double(b.cache.bytes()) / (1 << 20));
   for (const auto &[ms, name] : ops) {
     const double mb = costs.bytes[name] / (1 << 20);
@@ -524,28 +446,36 @@ void print_times()
   const struct {
     const char *values, *what;
     double side;
-  } tiles[] = {{"stand", "600 m", 600}, {"stand.large", "2 km", 2000}};
-  for (const auto &tile : tiles) {
-    printf("%s\n", tile.what);
-    const auto heights = [&](PartBench &b) {
+    /* one of its points moves along y */
+    Turns road;
+  } tiles[] = {{"stand",
+                "600 m",
+                600,
+                {{"a", -360, -130}, {"b", -110, -60, 140, 40}, {"c", 110, 80, 140, 40}, {"d", 360, 70}}},
+               {"stand.large",
+                "2 km",
+                2000,
+                {{"a", -1060, -400}, {"b", -350, -150, 350, 80}, {"c", 300, 350, 300, 80}, {"d", 1060, 250}}}};
+  for (const auto &of : tiles) {
+    printf("%s\n", of.what);
+    const auto heights = [&](StandBench &b) {
       b.set(b.program.defs[b.program.root].label.c_str(), tile::kGrid,
-            heights_value(tile.side > 600 ? large_heights() : stand_heights(), *b.table));
+            heights_value(of.side > 600 ? large_heights() : stand_heights(), *b.table));
     };
-    PartBench seedlings("stand", {{"coll", "101 41"}}, {{"  result 41 = 108 match\n", "  result 41 = 106 items\n"}}, "",
-                        "", tile.values);
+    StandBench seedlings("stand", {{"coll", "101 41"}}, {{"  result 41 = 108 match\n", "  result 41 = 106 items\n"}}, "",
+                        "", of.values);
     seedlings.run_ok();
-    print_plants("seedlings", seedlings.rows(0), tile.side);
-    PartBench b("stand", {{"coll", "103 41"}, {"coll", "101 41"}, {"terrain", "16 terrain"}}, {kOnlyNoise}, "", "",
-                tile.values);
+    print_plants("seedlings", seedlings.rows(0), of.side);
+    StandBench b("stand", {{"coll", "103 41"}, {"coll", "101 41"}, {"terrain", "16 terrain"}}, {}, "", "", of.values);
     b.table = &timed_table();
     costs.start(b.cache);
     heights(b);
     b.run_ok();
-    print_plants("after the spacing", b.rows(1), tile.side);
+    print_plants("after the spacing", b.rows(1), of.side);
     for (const double above : {-1.0, -0.4, -0.3, -0.2, -0.1, 0.0, 0.1}) {
       b.set("d9", stand::kMasks, number(above), ValueSlot::Kind::Input, 6);
       b.run_ok();
-      print_plants(("noise above " + std::to_string(above).substr(0, 4)).c_str(), b.rows(0), tile.side);
+      print_plants(("noise above " + std::to_string(above).substr(0, 4)).c_str(), b.rows(0), of.side);
     }
     b.set("d9", stand::kMasks, number(-0.2), ValueSlot::Kind::Input, 6);
     print_runs(b, "first run", [&](int) { b.cache.clear(); });
@@ -554,6 +484,11 @@ void print_times()
     });
     print_runs(b, "another shape of the oaks",
                [&](int i) { b.set("d9", stand::kOak, whole(17 + i), ValueSlot::Kind::Input, 8); });
+    print_runs(b, "the road moved", [&](int i) {
+      Turns road = of.road;
+      road[2].y += 5 * (i + 1);
+      b.set("d9", tile::kLine, turn_list(road, *b.table));
+    });
   }
 }
 
