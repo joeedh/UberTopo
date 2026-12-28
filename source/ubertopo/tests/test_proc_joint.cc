@@ -1,5 +1,4 @@
-/* place.joint, which attaches parts so that they can turn or slide
- * (docs/plans/2026-12-28-small-site/ops.md, "place.joint"). test_proc_joint_reports.cc has read_assembly().
+/* place.joint (docs/plans/2026-12-28-small-site/ops.md). test_proc_joint_reports.cc has read_assembly().
  *
  *   test_proc_joint            the tests
  *   test_proc_joint --hashes   prints the hashes that every compiler has to give, after a change
