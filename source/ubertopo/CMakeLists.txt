@@ -125,7 +125,7 @@ target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo
 # gen/: what makes one kind of thing for the ops of graphs, each in a target of its own and without coredcc (DEC-027).
 # ubertopo_generators has the table with all ops of the product.
 add_library(ubertopo_terrain STATIC gen/terrain/terrain.cc gen/terrain/ground_body.cc gen/terrain/follow.cc
-            gen/terrain/terrain_ops.cc)
+            gen/terrain/drape.cc gen/terrain/level.cc gen/terrain/level_ops.cc gen/terrain/terrain_ops.cc)
 target_link_libraries(ubertopo_terrain PUBLIC ubertopo_shape ubertopo_curves ubertopo_proc)
 add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/road/corridor.cc gen/road/fit_corridor.cc
             gen/road/road_ops.cc

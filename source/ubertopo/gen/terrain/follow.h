@@ -38,4 +38,9 @@ bool find_crossing(const Terrain &terrain, const shape::Measured &along, Crossin
  * gap on both sides, and beyond the tile it stays that of the edge. */
 void ground_follow(proc::OpCall &call);
 
+/** The op ground.drape: the corners of a line of straight pieces, and more points between them, at most `step` metres
+ * apart, each `above` the ground. The corners keep their keys and ids. The third point after the corner `nw` is called
+ * `nw~3`. All of the line has to be in the tile. */
+void ground_drape(proc::OpCall &call);
+
 } // namespace ubertopo::terrain
