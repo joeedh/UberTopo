@@ -105,6 +105,7 @@ Each was put in, built, tested and taken out again.
 ## What wasn't checked
 
 - **Tests that ran:** 32 programs of `test_proc_*` and `test_shape_*`, and 10 of `test_dcc_proc_*`, all with clang-cl in RelWithDebInfo.
+- **A test that should have run:** `test_dcc_proc_shapes` has a list of all ops, and the four new ones weren't in it. CI found that. They were added on the same day.
 - **Not run:** the other `test_dcc_proc_*` programs, the tests labelled `long`, MSVC, Linux, Debug, and the sanitizers.
 - **F13, the same bits on all compilers:** there is no `buildings.expected.txt` yet, so CI's compilers can't be compared on this graph. `test_proc_buildings --hash` prints the hash. **Recommended:** add the file with the whole site in stage 5.
 - **forgedcc** hasn't been built with this. That is stage 6.
