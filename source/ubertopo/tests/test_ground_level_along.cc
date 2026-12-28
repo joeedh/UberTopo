@@ -335,6 +335,33 @@ void test_keep_moves_nothing()
   UT_CHECK(moved > 100);
 }
 
+/* A hut on the level ground of a yard. Its height comes from the ground there, which is calculated and rounded. */
+void test_on_level_ground()
+{
+  LevelCase c{hills(51, 51, 6, 9), 2, 0, {{"yard", 3, 2, 24, 18, 3.7, 20}}, 0.5};
+  LevelBench yard(c);
+  yard.run_ok();
+  c.h = yard.heights();
+  c.levels = false;
+  c.line = {{{"a", 3, 2, 3.7}, {"b", 3, -40, 3.7}}, 5, 0.5, 0};
+  c.places.push_back({"hut", 8, 5, 4, 3, 3.7, 20});
+  LevelBench b(c);
+  b.run_ok();
+  const Heights exact = b.heights();
+  for (const double off : {1e-12, -1e-12, 1e-6, -1e-6}) {
+    c.places[1].height = 3.7 + off;
+    b.use_case(c);
+    if (std::fabs(off) < 1e-9) {
+      b.run_ok();
+      UT_CHECK(same_bits(b.heights(), exact));
+      UT_CHECK(unevenness(b.terrain(), c.places[0], 80) < 1e-11);
+    }
+    else {
+      UT_CHECK(b.fails(ErrorCode::OpFailed, "terrain.level_along: the ground isn't level at the place "));
+    }
+  }
+}
+
 /* ---- Lines that come near themselves ---- */
 
 void test_hairpins()
@@ -497,6 +524,7 @@ int main(int argc, char **argv)
   test_on_a_place();
   test_around();
   test_keep_moves_nothing();
+  test_on_level_ground();
   test_hairpins();
   test_refused();
   UT_CHECK(is_text(got[0], kHashes[0]));

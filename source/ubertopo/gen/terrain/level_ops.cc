@@ -294,6 +294,9 @@ constexpr double kPiece = 0.5;
 /* A line that passes over a kept place may differ this much from its height, in metres. A line that was laid on the
  * ground differs a little, because it is straight between two points. */
 constexpr double kSameHeight = 0.1;
+/* The ground at a kept place may differ this much from the place's height, in metres. If the height comes from
+ * ground.height, it is calculated from 16 samples and rounded. */
+constexpr double kRounding = 1e-9;
 
 /* A straight piece of a run, from one part of it to another. */
 struct Piece {
@@ -471,8 +474,12 @@ struct Along {
       return false;
     }
     owners = find_owners(grid, kept);
+    /* two places that need one sample at different heights */
     int wrong = owners.other;
-    double most = 0;
+    if (wrong >= 0 && kept.all[wrong].height - kept.all[owners.place[owners.sample]].height <= kRounding) {
+      wrong = -1;
+    }
+    double most = kRounding;
     for (int i = 0; i < grid.size() && wrong < 0; i++) {
       const int place = owners.place[i];
       if (place >= 0) {
@@ -482,7 +489,7 @@ struct Along {
         }
       }
     }
-    for (int i = 0; i < grid.size() && wrong < 0 && most > 0; i++) {
+    for (int i = 0; i < grid.size() && wrong < 0 && most > kRounding; i++) {
       const int place = owners.place[i];
       if (place >= 0 && std::fabs(terrain.field().z[i] / kSteps - kept.all[place].height) == most) {
         wrong = place;
