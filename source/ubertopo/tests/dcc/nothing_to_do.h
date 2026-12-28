@@ -5,6 +5,7 @@
 
 #include "dcc_rig.h"
 
+#include "coredcc/command/snapshot_audit.h"
 #include "coredcc/lib/io/library_io.h"
 #include "coredcc/scene/commands.h"
 
@@ -20,7 +21,8 @@ std::vector<uint8_t> saved(Rig &r)
   return file.ok() ? std::vector<uint8_t>(file->begin(), file->end()) : std::vector<uint8_t>();
 }
 
-/* Runs @p nothing, which has nothing to do, and compares the history, the complex and the saved file. */
+/* Runs @p nothing, which has nothing to do, and compares the history, the complex and the saved file. coredcc's audit
+ * looks for blocks that a run changed though it said that it changed nothing. */
 void check_untouched(Rig &r, const std::function<void()> &nothing)
 {
   const cd::HistoryState s0 = r.history.state();
@@ -29,7 +31,12 @@ void check_untouched(Rig &r, const std::function<void()> &nothing)
   const uint64_t version = r.data(r.a).complex().version();
   const ident::PersistentId hash = content_hash(r.data(r.a).complex());
   const std::vector<uint8_t> file = saved(r);
+  cd::SnapshotAudit &audit = r.rt.ext<cd::SnapshotAudit>();
+  const int findings = audit.findings();
+  audit.setEnabled(true);
   nothing();
+  audit.setEnabled(false);
+  UT_CHECK(audit.findings() == findings);
   const cd::HistoryState s1 = r.history.state();
   UT_CHECK(s1.serial == s0.serial && s1.undoId == s0.undoId && s1.redoId == s0.redoId && s1.oldestId == s0.oldestId);
   UT_CHECK(r.history.size() == size && r.history.cursor() == cursor);

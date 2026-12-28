@@ -49,7 +49,7 @@ struct Stats {
   int marks = 0, marks_dirty = 0, marks_refused = 0, marks_refused_dirty_redo = 0;
   int at_marks = 0, at_dirty = 0, at_refused = 0, at_refused_dirty_redo = 0, at_inside_refused = 0;
   int unwraps = 0, unwraps_created = 0;
-  int moves = 0, moves_refused = 0;
+  int moves = 0, moves_refused = 0, moves_still = 0;
   int layout_deletes = 0, layout_renames = 0, layout_refused = 0, layout_active = 0;
   int evicted = 0, clears = 0, max_blocks = 0, max_history = 0;
 };
