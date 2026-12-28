@@ -1,0 +1,137 @@
+ubertopo-run 1
+graph 999cb23e6a858f5815bd30e012487e7f
+list d1/101.corners corner 0 key x y ring
+value d1/103.first 0
+value d1/105.number 0
+value d1/108.base 0
+value d1/111.text "wall"
+value d1/114.number 0
+list d1/120.choices choice 0 item weight
+value d1/121.text "tall_window"
+value d1/133.margin 0
+value d1/133.sill 0.02
+value d1/135.number 0
+value d1/141.text "door"
+value d1/145.b 0
+value d1/149.text "wall"
+value d1/150.text "parapet"
+value d1/152.text "gable"
+value d1/154.text "reveal"
+value d1/155.text "window"
+value d1/156.text "tall_window"
+value d1/158.text "door"
+value d1/159.text "roof"
+value d1/161.no_text "concrete"
+value d1/162.yes_text "bitumen"
+value d1/163.yes_text "glass"
+value d1/164.yes_text "wood"
+value d1/166.yes_number 0
+value d1/167.yes_number 0.02
+value d1/168.yes_number 0.05
+value d1/172.check quick
+value d1/172.inside empty
+list d1/173.connectors connector 0 name kind at x z
+value d1/174.mirrored false
+value d1/174.key 0
+value d1/201.item "window"
+value d1/201.weight 1
+value d1/202.item "tall_window"
+value d2/111.key "a"
+value d2/111.x 0
+value d2/111.y 0
+value d2/111.ring 0
+value d2/112.key "b"
+value d2/112.y 0
+value d2/112.ring 0
+value d2/113.key "c"
+value d2/113.ring 0
+value d2/114.key "d"
+value d2/114.x 0
+value d2/114.ring 0
+value d2/121.3 3.5
+value d2/121.4 3
+value d2/121.5 0.9
+value d2/121.6 "a"
+value d2/121.7 0.5
+value d2/121.8 1.1
+value d2/121.9 2.2
+value d2/121.11 0.5
+value d2/121.12 1.2
+value d2/121.13 1.4
+value d2/121.14 0.9
+value d2/121.15 0.5
+value d2/121.16 2.1
+value d2/121.17 0.2
+value d2/121.19 0.15
+value d2/121.20 -1
+value d2/121.22 0.36
+value d2/121.23 0.25
+value d2/121.24 1
+list d3/10.points place_point 12 key x y direction
+  row "office" 0 0 0
+  row "store" 22 0 0
+  row "annex" 48 0 0
+  row "tower" 62 0 0
+  row "north" 80 0 0
+  row "south" 96 0 0
+  row "hall" 0 -30 0
+  row "shop" 30 -30 0
+  row "flats" 45 -30 0
+  row "guard" 69 -30 0
+  row "depot" 79 -30 0
+  row "school" 99 -30 0
+list d3/12.numbers text_number 12 text number
+  row "office" 16
+  row "store" 20
+  row "annex" 8
+  row "tower" 12
+  row "north" 10
+  row "south" 10
+  row "hall" 24
+  row "shop" 9
+  row "flats" 18
+  row "guard" 4
+  row "depot" 14
+  row "school" 22
+list d3/13.numbers text_number 12 text number
+  row "office" 10
+  row "store" 12
+  row "annex" 10
+  row "tower" 12
+  row "north" 8
+  row "south" 8
+  row "hall" 14
+  row "shop" 9
+  row "flats" 11
+  row "guard" 4
+  row "depot" 16
+  row "school" 10
+list d3/14.numbers text_number 12 text number
+  row "office" 4
+  row "store" 1
+  row "annex" 2
+  row "tower" 7
+  row "north" 3
+  row "south" 3
+  row "hall" 2
+  row "shop" 2
+  row "flats" 5
+  row "guard" 1
+  row "depot" 1
+  row "school" 3
+list d3/15.numbers text_number 12 text number
+  row "office" 2.5
+  row "store" 4
+  row "annex" 2
+  row "tower" 2.5
+  row "north" 2.5
+  row "south" 2.5
+  row "hall" 3
+  row "shop" 2
+  row "flats" 2.2
+  row "guard" 2
+  row "depot" 3.5
+  row "school" 2.8
+value d3/28.2 7
+value d3/28.3 "brick"
+end

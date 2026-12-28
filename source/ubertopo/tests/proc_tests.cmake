@@ -120,6 +120,9 @@ target_compile_definitions(test_shape_scale PRIVATE UT_PROC_DATA_DIR="${CMAKE_CU
 # the proof graphs of plan 2026-12-24-simple-building, without coredcc
 ut_test(test_proc_building_proof.cc ubertopo_csg ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_building_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# different buildings from one table (plan 2026-12-28-small-site, stage 1)
+ut_test(test_proc_buildings.cc ubertopo_generators ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_proc_buildings PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the proof graphs of plan 2026-12-24-barriers-and-power-lines, without coredcc
 ut_test(test_proc_barriers_proof.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_barriers_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
