@@ -15,6 +15,7 @@
 #include "ubertopo/shape/join/realize.h"
 #include "ubertopo/shape/path/path.h"
 #include "ubertopo/shape/profile/profile.h"
+#include "ubertopo/shape/scatter/query_ops.h"
 #include "ubertopo/shape/scatter/scatter_ops.h"
 #include "ubertopo/shape/sweep/sweep_ops.h"
 #include "ubertopo/shape/wire/wire.h"
@@ -33,7 +34,7 @@ bool add_all_ops(proc::OpTable &table, proc::string &why)
          add_realize_ops(table, why) && proc::add_column_by_text(table, why) &&
          proc::add_column_join_text(table, why) && proc::add_field_noise(table, why) &&
          proc::add_random_value(table, why) && proc::add_random_turn(table, why) &&
-         proc::add_prune_spacing(table, why) && add_scatter_ops(table, why);
+         proc::add_prune_spacing(table, why) && add_scatter_ops(table, why) && add_query_ops(table, why);
 }
 
 } // namespace ubertopo::shape

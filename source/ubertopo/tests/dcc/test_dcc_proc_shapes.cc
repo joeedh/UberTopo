@@ -86,7 +86,9 @@ const struct {
             {"random.turn", 2, 1, 1},
             {"prune.spacing", 5, 2, 0},
             {"sample.lattice", 3, 1, 0},
-            {"profile.area", 1, 1, 0}};
+            {"profile.area", 1, 1, 0},
+            {"query.inside", 2, 1, 0},
+            {"query.distance", 5, 1, 0}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {

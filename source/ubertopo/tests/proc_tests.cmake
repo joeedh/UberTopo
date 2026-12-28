@@ -35,6 +35,8 @@ target_compile_definitions(test_proc_layout PRIVATE UT_PROC_DATA_DIR="${CMAKE_CU
 ut_test(test_proc_scatter.cc ubertopo_proc)
 ut_test(test_proc_spacing.cc ubertopo_proc)
 ut_test(test_shape_lattice.cc ubertopo_shape ubertopo_proc)
+ut_test(test_shape_queries.cc ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
+target_compile_definitions(test_shape_queries PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the proof graph of plan 2026-12-23-evaluator-core, without coredcc
 ut_test(test_proc_facade.cc ubertopo_proc)
 target_compile_definitions(test_proc_facade PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
@@ -135,13 +137,13 @@ ut_test(test_terrain_follow.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_terrain_follow PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # gen/road: lanes, and roads that are fitted to the ground (the same plan)
 foreach (_ut_road test_road_lanes test_road_corridor test_road_names test_road_random test_road_place
-         test_road_place_random test_road_place_large)
+         test_road_place_random test_road_place_large test_road_clearance)
   ut_test(${_ut_road}.cc ubertopo_generators ubertopo_shape ubertopo_proc)
   target_compile_definitions(${_ut_road} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach ()
 # test_road_names 7 s and test_road_random 4 s in RelWithDebInfo, the long run 100 s: 540 roads are fitted and compared
-# test_road_place 8 s, test_road_place_random 9 s
-set_property(TEST test_road_names test_road_random test_road_place test_road_place_random
+# test_road_place 8 s, test_road_place_random 9 s, test_road_clearance 10 s
+set_property(TEST test_road_names test_road_random test_road_place test_road_place_random test_road_clearance
              APPEND PROPERTY LABELS san_slow)
 add_test(NAME test_road_random_long COMMAND test_road_random --long)
 set_tests_properties(test_road_random_long PROPERTIES LABELS long)
