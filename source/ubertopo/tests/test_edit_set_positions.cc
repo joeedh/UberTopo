@@ -246,14 +246,20 @@ void test_coordinate_range()
   EXPECT_EDIT(ed, ed.set_position(n, Pt<double>(under, -under, 9)), EditCode::Ok);
   UT_CHECK(fx.k.pos(n)[0] == 0 && fx.k.pos(n)[1] == 0 && fx.k.pos(n)[2] == 9);
   /* a whole face, its zeros replaced by noise: the box stays as it was */
+  const auto noisy = [&](VertRef c) {
+    Pt<double> p = fx.k.pos(c);
+    for (int i = 0; i < 3; i++) {
+      p[i] = p[i] == 0 ? (i ? -under : under) : p[i];
+    }
+    return p;
+  };
   const std::vector<VertRef> top = {fx.vert_at({0, 0, 4}), fx.vert_at({4, 0, 4}), fx.vert_at({4, 4, 4}),
                                     fx.vert_at({0, 4, 4})};
-  /* the same move without the noise first: any move marks the regions dirty, which the hash holds */
-  EXPECT_EDIT(ed, move(ed, top, {{0, 0, 4}, {4, 0, 4}, {4, 4, 4}, {0, 4, 4}}), EditCode::Ok);
   const PersistentId h1 = h(fx.k);
-  EXPECT_EDIT(ed, move(ed, top, {{under, -under, 4}, {4, under, 4}, {4, 4, 4}, {-under, 4, 4}}), EditCode::Ok);
-  UT_CHECK(h(fx.k) == h1);
-  UT_CHECK(ed.undo() == EditCode::Ok && ed.redo() == EditCode::Ok && h(fx.k) == h1);
+  const uint32_t undo1 = fx.j.undo_count();
+  UT_CHECK(geom::lex_compare<double>(fx.k.pos(top[0]), pt<double>({0, 0, 4})) == 0);
+  EXPECT_EDIT(ed, move(ed, top, {noisy(top[0]), noisy(top[1]), noisy(top[2]), noisy(top[3])}), EditCode::Ok);
+  UT_CHECK(h(fx.k) == h1 && fx.j.undo_count() == undo1); /* so nothing moved */
 
   /* float takes every finite value, subnormals included; the lattice has its own limit */
   geom::Point<float> f(std::numeric_limits<float>::denorm_min(), std::numeric_limits<float>::max(), 0);
@@ -265,6 +271,95 @@ void test_coordinate_range()
   UT_CHECK(geom::to_input<geom::Lattice>(l));
   l = pt<geom::Lattice>({lim + 1, 0, 0});
   UT_CHECK(!geom::to_input<geom::Lattice>(l));
+}
+
+/* ---- listed corners that stay where they are are left out ---- */
+
+template <geom::CoordType C> void test_corners_that_stay()
+{
+  /* a corner of a box slides along an edge of the top, with the corner below it: listed alone, or among all */
+  const auto slide = [](const Complex<C> &k, VertRef v) {
+    Pt<C> p = k.pos(v);
+    if (geom::lex_compare<C>(p, pt<C>({4, 0, 0})) == 0) {
+      p = pt<C>({5, 0, 0});
+    }
+    else if (geom::lex_compare<C>(p, pt<C>({4, 0, 4})) == 0) {
+      p = pt<C>({5, 0, 4});
+    }
+    return p;
+  };
+  PersistentId after[2];
+  for (const bool all : {false, true}) {
+    Fixture<C> fx;
+    UT_CHECK(fx.box());
+    Editor<C> ed(fx.k, &fx.j);
+    const PersistentId h0 = h(fx.k);
+    const std::vector<VertRef> vs = all ? live_verts(fx.k) : std::vector<VertRef>{fx.vert_at({4, 0, 0}), fx.vert_at({4, 0, 4})};
+    std::vector<Pt<C>> to;
+    for (const VertRef v : vs) {
+      to.push_back(slide(fx.k, v));
+    }
+    EXPECT_EDIT(ed, move(ed, vs, to), EditCode::Ok);
+    after[all] = h(fx.k);
+    UT_CHECK(after[all] != h0 && fx.j.undo_count() == 1 && fx.valid());
+    EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+    UT_CHECK(h(fx.k) == h0);
+    EXPECT_EDIT(ed, ed.redo(), EditCode::Ok);
+    UT_CHECK(h(fx.k) == after[all]);
+  }
+  UT_CHECK(after[0] == after[1]);
+}
+
+template <geom::CoordType C> void test_nothing_moves()
+{
+  for (const ValidateMode mode : {ValidateMode::Full, ValidateMode::Local, ValidateMode::OnCommit, ValidateMode::None}) {
+    Fixture<C> fx;
+    UT_CHECK(fx.box());
+    Editor<C> ed(fx.k, &fx.j, nullptr, EditorOptions{mode});
+    const std::vector<VertRef> all = live_verts(fx.k), top = {fx.vert_at({0, 0, 4}), fx.vert_at({4, 0, 4}),
+                                                              fx.vert_at({4, 4, 4}), fx.vert_at({0, 4, 4})};
+    std::vector<Pt<C>> here;
+    for (const VertRef v : all) {
+      here.push_back(fx.k.pos(v));
+    }
+    const PersistentId h0 = h(fx.k);
+    EXPECT_EDIT(ed, move(ed, all, here), EditCode::Ok);
+    UT_CHECK(h(fx.k) == h0 && !fx.k.regions_dirty && fx.j.undo_count() == 0);
+
+    /* what was undone can still be redone */
+    EXPECT_EDIT(ed, move(ed, top, {pt<C>({0, 0, 5}), pt<C>({4, 0, 5}), pt<C>({4, 4, 5}), pt<C>({0, 4, 5})}), EditCode::Ok);
+    const PersistentId h1 = h(fx.k);
+    EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+    EXPECT_EDIT(ed, move(ed, all, here), EditCode::Ok);
+    UT_CHECK(h(fx.k) == h0 && fx.j.redo_count() == 1);
+    EXPECT_EDIT(ed, ed.redo(), EditCode::Ok);
+    UT_CHECK(h(fx.k) == h1);
+
+    /* in a transaction, beside a move that counts: one step, and the arguments are still checked */
+    UT_CHECK(ed.begin("both") == EditCode::Ok);
+    EXPECT_EDIT(ed, move(ed, top, {pt<C>({0, 0, 6}), pt<C>({4, 0, 6}), pt<C>({4, 4, 6}), pt<C>({0, 4, 6})}), EditCode::Ok);
+    EXPECT_EDIT(ed, move(ed, {top[0]}, {pt<C>({0, 0, 6})}), EditCode::Ok);
+    EXPECT_EDIT(ed, move(ed, {top[0], top[0]}, {pt<C>({0, 0, 6}), pt<C>({0, 0, 6})}), EditCode::BadArgument);
+    UT_CHECK(ed.commit() == EditCode::Ok && fx.j.undo_count() == 2 && fx.valid());
+    EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+    UT_CHECK(h(fx.k) == h1);
+  }
+}
+
+/* -0 for 0 changes the bits that are stored, so it is a move */
+void test_minus_zero()
+{
+  Fixture<double> fx;
+  UT_CHECK(fx.box());
+  Editor<double> ed(fx.k, &fx.j);
+  const PersistentId h0 = h(fx.k);
+  const VertRef v = fx.vert_at({0, 0, 4});
+  Pt<double> p = fx.k.pos(v);
+  p[0] = -0.0;
+  EXPECT_EDIT(ed, move(ed, {v}, {p}), EditCode::Ok);
+  UT_CHECK(std::signbit(fx.k.pos(v)[0]) && fx.j.undo_count() == 1 && h(fx.k) != h0);
+  EXPECT_EDIT(ed, ed.undo(), EditCode::Ok);
+  UT_CHECK(!std::signbit(fx.k.pos(v)[0]) && h(fx.k) == h0);
 }
 
 } // namespace
@@ -282,6 +377,13 @@ int main()
   test_in_transaction<double>();
   test_in_transaction<geom::Lattice>();
   test_coordinate_range();
+  test_corners_that_stay<double>();
+  test_corners_that_stay<float>();
+  test_corners_that_stay<geom::Lattice>();
+  test_nothing_moves<double>();
+  test_nothing_moves<float>();
+  test_nothing_moves<geom::Lattice>();
+  test_minus_zero();
   UT_CHECK(litestl::alloc::getMemorySize() == baseline);
   return ut_test_end();
 }

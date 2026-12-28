@@ -64,8 +64,8 @@ topo::EditCode triangulate(topo::Editor<C> &ed, std::span<const topo::FaceRef> f
 
 /**
  * Editor::set_positions that first splits the faces that the move would bend,
- * and no others, in one transaction. The surface is only checked after the
- * move. @p out names the triangles, as triangulate does; a face that is bent
+ * and no others, in one transaction. A listed vertex that stays where it is
+ * plays no part. The surface is only checked after the move. @p out names the triangles, as triangulate does; a face that is bent
  * already keeps its folds. When there is nothing to split and every vertex is
  * at its position to the last bit, it writes nothing (topo/edit/same_values.h).
  */

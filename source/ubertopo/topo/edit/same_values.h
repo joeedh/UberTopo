@@ -17,6 +17,19 @@
 
 namespace ubertopo::topo {
 
+/** Whether two points are the same to the last bit. */
+template <geom::CoordType C>
+bool same_point(const typename geom::CoordTraits<C>::Point &a, const typename geom::CoordTraits<C>::Point &b)
+{
+  for (int i = 0; i < 3; i++) {
+    const C x = a[i], y = b[i];
+    if (std::memcmp(&x, &y, sizeof(C)) != 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Whether each of @p verts has its position in @p to already, as
  * Editor::set_positions would store it (geom::to_input). False for whatever
  * set_positions refuses: no vertices, lengths that differ, a dead vertex or a
@@ -33,15 +46,8 @@ bool same_positions(const Complex<C> &k, std::span<const VertRef> verts,
       return false;
     }
     typename geom::CoordTraits<C>::Point p = to[i];
-    if (!geom::to_input<C>(p)) {
+    if (!geom::to_input<C>(p) || !same_point<C>(k.pos(verts[i]), p)) {
       return false;
-    }
-    const auto &at = k.pos(verts[i]);
-    for (int c = 0; c < 3; c++) {
-      const C a = at[c], b = p[c];
-      if (std::memcmp(&a, &b, sizeof(C)) != 0) {
-        return false;
-      }
     }
   }
   return true;

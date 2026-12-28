@@ -603,13 +603,13 @@ EditCode Editor<C>::Prim::fail(EditCode c, ident::ElemKind kind, uint32_t index,
 
 template <geom::CoordType C> EditCode Editor<C>::Prim::finish()
 {
-  if (outer && !ed.redoing_ && !no_validate && (ed.opt_.validate == ValidateMode::Full || ed.opt_.validate == ValidateMode::Local)) {
+  if (outer && !ed.redoing_ && !no_validate && !nothing && (ed.opt_.validate == ValidateMode::Full || ed.opt_.validate == ValidateMode::Local)) {
     const EditCode v = ed.validate_now(ed.touched_);
     if (v != EditCode::Ok) {
       return fail(v, ed.rep_.kind, ed.rep_.index);
     }
   }
-  if (outer) {
+  if (outer && !nothing) {
     ed.ops_.push_back(std::move(op));
   }
   const EditCode c = ed.commit();

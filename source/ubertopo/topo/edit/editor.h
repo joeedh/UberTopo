@@ -201,9 +201,9 @@ public:
   /** Moves one vertex. A face at it without a projection axis has to stay flat (flat_enough.h), also in a complex
    * that allows projectable faces; set_positions, which `co` uses, can bend it there. */
   EditCode set_position(VertRef v, const Point &p);
-  /** Moves many vertices as one primitive (editor_impl_positions.h). Writes every position, then checks each face at
-   * any of them once, as make_face classifies a new face: a zero-length edge refuses with DegenerateLoop; a face that
-   * is no longer exactly planar takes a projection axis if it is flat except for rounding (flat_enough.h) or the
+  /** Moves many vertices as one primitive (editor_impl_positions.h). Leaves out those that stay, to the last bit,
+   * writes the others, then checks each face at any of them once, as make_face classifies a new face: a zero-length
+   * edge refuses with DegenerateLoop; a face that is no longer exactly planar takes a projection axis if it is flat except for rounding (flat_enough.h) or the
    * complex allows projectable faces, and refuses with NonPlanarFace otherwise (report().off says how far it is from
    * flat); a projected face that became planar drops its axis.
    * Then the faces' radial cycles are re-sorted, as set_position does. All or nothing; the report names the first
@@ -543,6 +543,7 @@ private:
     EditCode code = EditCode::Ok;
     bool outer = false, done = false;
     bool no_validate = false; /* set_attr_bulk: an attribute-only write */
+    bool nothing = false;     /* set_positions: nothing to write, so no op and no check */
     Prim(Editor &e, OpKind kind);
     ~Prim();
     EditCode fail(EditCode c, ident::ElemKind kind = ident::ElemKind::Vertex, uint32_t index = NONE, const char *detail = nullptr);

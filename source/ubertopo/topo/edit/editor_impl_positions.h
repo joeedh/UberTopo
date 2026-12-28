@@ -4,11 +4,13 @@
  * script geometry plan §3.5). set_position checks the faces at its vertex
  * right after writing it, so a quad's corners can't move one at a time; this
  * writes them all first, then classifies each face at them once, as make_face
- * does. Included only by editor.cc. */
+ * does. Vertices that stay where they are cost nothing but the comparison.
+ * Included only by editor.cc. */
 
 #include <algorithm>
 
 #include "ubertopo/topo/edit/editor.h"
+#include "ubertopo/topo/edit/same_values.h"
 #include "ubertopo/topo/face_geom.h"
 #include "ubertopo/topo/face_skeleton.h"
 
@@ -39,17 +41,25 @@ EditCode Editor<C>::set_positions(std::span<const VertRef> verts, std::span<cons
       return pr.fail(EditCode::BadArgument, ident::ElemKind::Vertex, rows[i], "a vertex is listed twice");
     }
   }
+  litestl::util::Vector<VertRef> moved;
   for (size_t i = 0; i < verts.size(); i++) {
     Point p = positions[i];
     if (!geom::to_input<C>(p)) {
       return pr.fail(EditCode::BadCoordinate, ident::ElemKind::Vertex, verts[i].i, edit_detail::kBadCoordinate);
     }
-    setV<"pos">(verts[i], p);
+    if (!same_point<C>(k_.pos(verts[i]), p)) {
+      setV<"pos">(verts[i], p);
+      moved.append(verts[i]);
+    }
+  }
+  if (moved.size() == 0) {
+    pr.nothing = true;
+    return pr.finish();
   }
 
-  /* the faces at any of the vertices, each once */
+  /* the faces at any of the moved vertices, each once */
   litestl::util::Vector<uint32_t> faces;
-  for (const VertRef v : verts) {
+  for (const VertRef v : moved) {
     k_.for_each_edge_at(v, [&](EdgeRef e) {
       k_.for_each_radial(e, [&](CoedgeRef c) { faces.append(k_.face_of(c).i); });
     });
@@ -104,10 +114,10 @@ EditCode Editor<C>::set_positions(std::span<const VertRef> verts, std::span<cons
       return pr.fail(c, rep_.kind, rep_.index);
     }
   }
-  for (const VertRef v : verts) {
+  for (const VertRef v : moved) {
     pr.op.u.append(v.i);
   }
-  for (const VertRef v : verts) {
+  for (const VertRef v : moved) {
     pr.op.pts.append(k_.pos(v)); /* as stored: to_input may have changed it */
   }
   return pr.finish();

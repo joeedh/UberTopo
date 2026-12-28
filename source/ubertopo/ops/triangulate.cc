@@ -191,12 +191,14 @@ EditCode set_positions_split(topo::Editor<C> &ed, std::span<const VertRef> verts
   using Point = typename topo::Editor<C>::Point;
   const topo::Complex<C> &k = ed.complex();
   out = TriangulateResult{};
-  /* the faces that the move bends. What isn't valid here, set_positions refuses */
+  /* the faces that the move bends, all of them at a vertex that moves. What isn't valid here, set_positions refuses */
   std::unordered_map<uint32_t, Point> to;
   std::vector<uint32_t> near;
   for (size_t i = 0; i < verts.size() && i < positions.size(); i++) {
     Point p = positions[i];
-    if (verts[i].i < k.verts.capacity() && k.verts.live(verts[i].i) && geom::to_input<C>(p)) {
+    if (verts[i].i < k.verts.capacity() && k.verts.live(verts[i].i) && geom::to_input<C>(p) &&
+        !topo::same_point<C>(k.pos(verts[i]), p))
+    {
       to[verts[i].i] = p;
       k.for_each_edge_at(verts[i], [&](topo::EdgeRef e) {
         k.for_each_radial(e, [&](CoedgeRef c) { near.push_back(k.face_of(c).i); });
@@ -232,9 +234,7 @@ EditCode set_positions_split(topo::Editor<C> &ed, std::span<const VertRef> verts
     ed.rollback();
     return c;
   }
-  /* a vertex listed twice is left to set_positions, which refuses it */
-  const bool there = bent.empty() && to.size() == verts.size() && topo::same_positions(k, verts, positions);
-  EditCode c = there ? EditCode::Ok : ed.set_positions(verts, positions);
+  EditCode c = ed.set_positions(verts, positions); /* if no vertex moves, it writes nothing */
   topo::EditReport rep = ed.report();
   if (c == EditCode::Ok) {
     c = ed.commit();

@@ -18,6 +18,13 @@ using topo::VertRef;
 
 namespace {
 
+std::vector<VertRef> every_corner(const topo::Complex<double> &k)
+{
+  std::vector<VertRef> out;
+  k.verts.for_each_live([&](uint32_t v) { out.push_back(VertRef(v)); });
+  return out;
+}
+
 /* every face split, then moved; or both in one call. The volume */
 double bent_volume(const Lists &l, const Bend &to, bool one_call)
 {
@@ -90,35 +97,42 @@ void test_both_sides()
   UT_CHECK(squares == 1296 && different == 0);
 }
 
+/* a bar with every corner moved at random: its faces are bent */
+ops::MeshArrays bent_bar(std::mt19937 &rng, int it)
+{
+  Lists l = Turn({0, 0, 1}, 15 * (it % 7))(bar(rectangle(4, 4), 4, 1 + it % 3));
+  for (V3 &p : l.points) {
+    p = {p[0] + between(rng, -0.4, 0.4), p[1] + between(rng, -0.4, 0.4), p[2] + between(rng, -0.2, 0.2)};
+  }
+  ops::MeshArrays a;
+  for (const V3 &p : l.points) {
+    for (const double x : p) {
+      a.positions.append(x);
+    }
+  }
+  for (const Face &f : l.faces) {
+    a.loop_sizes.append(uint32_t(f.size()));
+    for (const uint32_t v : f) {
+      a.loops.append(v);
+    }
+  }
+  return a;
+}
+
 /* Boxes with every corner moved at random: they are bent, and stay as they are. */
 void test_bent()
 {
   std::mt19937 rng(11);
   uint32_t bent = 0;
   for (int it = 0; it < 40; it++) {
-    Lists l = Turn({0, 0, 1}, 15 * (it % 7))(bar(rectangle(4, 4), 4, 1 + it % 3));
-    for (V3 &p : l.points) {
-      p = {p[0] + between(rng, -0.4, 0.4), p[1] + between(rng, -0.4, 0.4), p[2] + between(rng, -0.2, 0.2)};
-    }
-    ops::MeshArrays a;
-    for (const V3 &p : l.points) {
-      for (const double x : p) {
-        a.positions.append(x);
-      }
-    }
-    for (const Face &f : l.faces) {
-      a.loop_sizes.append(uint32_t(f.size()));
-      for (const uint32_t v : f) {
-        a.loops.append(v);
-      }
-    }
-    Made m(a, "bent", true);
+    Made m(bent_bar(rng, it), "bent", true);
     UT_CHECK(m.ok);
     topo::Editor<double> ed(m.k, &m.j);
     bent += marked(m.k);
     const double v0 = volume(m.k);
     ops::TriangulateResult r;
-    UT_CHECK(split(ed, every_face(m.k), r) == EditCode::Ok && r.face_ids.size() == 2 * l.faces.size());
+    const uint32_t faces = m.live(Grp::Faces);
+    UT_CHECK(split(ed, every_face(m.k), r) == EditCode::Ok && r.face_ids.size() == 2 * faces);
     UT_CHECK(m.valid(ed) && marked(m.k) == 0 && std::fabs(volume(m.k) - v0) < 1e-10 * v0);
     /* and from now on, no turn changes the shape */
     const Turn t = random_turn(rng, 10);
@@ -160,6 +174,36 @@ void test_split_what_bends()
   ops::TriangulateResult r;
   UT_CHECK(split_and_move(m, m.ed, twist(45, 10), r) == EditCode::Ok && r.face_ids.size() == 32);
   UT_CHECK(m.live(Grp::Faces) == 34 && m.valid(m.ed));
+}
+
+/* One corner moves. Listing the others too, where they are, changes nothing: a bent face elsewhere stays whole. */
+void test_leaves_the_rest()
+{
+  std::mt19937 rng(13);
+  uint32_t left = 0, cut = 0;
+  for (int it = 0; it < 20; it++) {
+    const ops::MeshArrays a = bent_bar(rng, it);
+    Made all(a, "bent", true), one(a, "bent", true);
+    UT_CHECK(all.ok && one.ok);
+    topo::Editor<double> ed_all(all.k, &all.j), ed_one(one.k, &one.j);
+    const PersistentId h0 = content_hash(all.k);
+    ops::TriangulateResult r_all, r_one;
+    UT_CHECK(split_and_move(all, ed_all, [](const V3 &p) { return p; }, r_all) == EditCode::Ok);
+    UT_CHECK(content_hash(all.k) == h0 && all.j.undo_count() == 0 && r_all.face_ids.size() == 0);
+
+    const VertRef v = every_corner(all.k)[size_t(it) % 8];
+    const auto p = all.k.pos(v);
+    const V3 from = {p[0], p[1], p[2]}, to = {p[0] + 0.1, p[1] - 0.1, p[2] + 0.1};
+    UT_CHECK(split_and_move(all, ed_all, [&](const V3 &q) { return q == from ? to : q; }, r_all) == EditCode::Ok);
+    const VertRef vs[1] = {v};
+    const topo::Editor<double>::Point ps[1] = {point(to)};
+    UT_CHECK(ops::set_positions_split<double>(ed_one, vs, ps, r_one) == EditCode::Ok);
+    UT_CHECK(content_hash(all.k) == content_hash(one.k) && r_all.face_ids.size() == r_one.face_ids.size());
+    left += marked(all.k);
+    cut += uint32_t(r_all.face_ids.size());
+    UT_CHECK(ed_all.undo() == EditCode::Ok && content_hash(all.k) == h0);
+  }
+  UT_CHECK(left > 50 && cut > 50);
 }
 
 /* refused with nothing changed, also when the move is what fails after the split */
@@ -211,6 +255,7 @@ int main()
   test_both_sides();
   test_bent();
   test_split_what_bends();
+  test_leaves_the_rest();
   test_refusals();
   return ut_test_end();
 }
