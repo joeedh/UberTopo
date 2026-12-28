@@ -673,7 +673,8 @@ void test_max_bytes()
   const int64_t content = p.content_fns().bytes(*p.content().object()), levels = p.content().own_bytes();
   const int64_t all = stats.given_bytes + stats.result_bytes + stats.renamed_bytes;
   const int64_t large = stats.given_bytes + content + levels;
-  UT_CHECK(content > kRows * 40 && all > large && all < large + kCount * 2000);
+  /* the rest is the collections with one row each, of about 2,000 bytes */
+  UT_CHECK(content > kRows * 40 && all > large && all < large + kCount * 2100);
   for (const bool cached : {true, false}) {
     for (const bool enough : {true, false}) {
       if (!cached) {

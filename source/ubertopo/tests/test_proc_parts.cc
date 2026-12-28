@@ -196,8 +196,9 @@ void test_ten_collections()
   const std::vector<Values> entries = ten_collections(kRows);
   Cache cache = cache_with(entries);
   UT_CHECK(cache.bytes() == expected_bytes(entries));
-  /* ids and draw keys of 16 bytes, three shared columns and ten others of 8 */
-  const int64_t shared = kRows * (2 * 16 + 3 * 8), own = kRows * 8;
+  /* ids, the ids in order (they are hashes, so their rows aren't) and draw keys of 16 bytes, three shared columns and
+   * ten others of 8 */
+  const int64_t shared = kRows * (3 * 16 + 3 * 8), own = kRows * 8;
   UT_CHECK(cache.bytes() > shared + 10 * own && cache.bytes() < (shared + 10 * own) * 11 / 10);
 
   /* what litestl gets back, once nobody else holds them */
@@ -294,10 +295,10 @@ void test_max_bytes()
   constexpr int kRows = 5000;
   CollBench b = ten_names(kRows);
   b.run_ok();
-  /* the ids, the draw keys and one column of ints: 200 kB */
+  /* the ids as they are and in order, the draw keys and one column of ints: 280 kB */
   const Collection &c = b.coll(0);
   const int64_t shared = c.ids()->bytes() + c.draw_keys()->bytes() + c.find("number")->bytes();
-  UT_CHECK(shared > kRows * 40 && shared < kRows * 41);
+  UT_CHECK(shared > kRows * 56 && shared < kRows * 57);
   UT_CHECK(c.find("n11") == c.find("number") && b.coll(9).ids().get() == c.ids().get());
   const int64_t all = b.r.stats.given_bytes + b.r.stats.result_bytes + b.r.stats.renamed_bytes;
   UT_CHECK(all > shared && all < shared * 11 / 10);

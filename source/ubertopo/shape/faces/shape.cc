@@ -429,9 +429,7 @@ TypeFns shape_fns()
   };
   f.ids = [](const Object &v, IdList &out) {
     const Shape &s = as_shape(v);
-    for (const PersistentId &id : s.point_ids()->all()) {
-      out.element(id);
-    }
+    list_elements(*s.point_ids(), out);
     coll_fns().ids(s.faces(), out);
     coll_fns().ids(s.spaces(), out);
   };

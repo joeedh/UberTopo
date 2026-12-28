@@ -164,10 +164,12 @@ void test_values()
   UT_CHECK(finished(std::move(one))->hash() != finished(std::move(two))->hash());
 
   /* the ids of the rows, and those that the column of refs names, but not the draw keys */
-  IdList ids;
-  fns_of(kCollType).ids(c, ids);
-  UT_CHECK(ids.elements.size() == 3 && ids.elements[2] == id(2));
-  UT_CHECK(ids.mentions.size() == 2 && ids.mentions[0] == id(2) && ids.mentions[1] == id(50));
+  const IdList ids = listed_ids(fns_of(kCollType), c);
+  const auto same_ids = [](const Vector<PersistentId> &got, const std::set<PersistentId> &want) {
+    return got.size() == want.size() && std::set<PersistentId>(got.begin(), got.end()) == want;
+  };
+  UT_CHECK(same_ids(ids.elements, {id(0), id(1), id(2)}));
+  UT_CHECK(same_ids(ids.mentions, {id(2), id(50)}));
 
   /* renaming changes those and nothing else */
   IdMap map;

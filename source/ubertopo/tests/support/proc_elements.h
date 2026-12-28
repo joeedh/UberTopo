@@ -353,6 +353,26 @@ inline PersistentId take_id(std::string_view &bytes)
   return id;
 }
 
+} // namespace detail
+
+/** The ids that @p v lists, one by one, also those that it keeps in order. */
+inline IdList listed_ids(const TypeFns &fns, const Object &v)
+{
+  IdList out;
+  fns.ids(v, out);
+  for (const IdList::Ready &ready : out.ready_elements) {
+    out.elements.concat(ready.sorted);
+  }
+  for (const std::span<const PersistentId> &ready : out.ready_mentions) {
+    out.mentions.concat(ready);
+  }
+  out.ready_elements.clear();
+  out.ready_mentions.clear();
+  return out;
+}
+
+namespace detail {
+
 inline TypeFns element_fns()
 {
   TypeFns f;

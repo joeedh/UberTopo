@@ -1,21 +1,13 @@
 #include "ubertopo/proc/run/ids.h"
 
+#include "ubertopo/proc/value/sort_ids.h"
+
 #include <algorithm>
-#include <functional>
+#include <cstring>
 
 namespace ubertopo::proc {
 
 namespace {
-
-/* Sorts by the id that @p id_of finds in an item. Checking first costs little: a list that isn't in order
- * shows that after a few items. Plain pointers, as Vector's own sort is slower. */
-template <typename V, typename IdOf> void sort_by_id(V &items, IdOf id_of)
-{
-  auto *begin = items.data(), *end = begin + items.size();
-  if (!std::ranges::is_sorted(begin, end, std::less<>(), id_of)) {
-    std::ranges::sort(begin, end, std::less<>(), id_of);
-  }
-}
 
 template <typename V> const typename V::value_type *find_by_id(const V &items, PersistentId id)
 {
@@ -30,40 +22,6 @@ template <typename V> const typename V::value_type *find_by_id(const V &items, P
     }
   }
   return lo < int(items.size()) && items[lo].id == id ? &items[lo] : nullptr;
-}
-
-/* Every id of a value once, in order. */
-bool list_ids(const TypeFns &fns, const Object &object, Vector<PersistentId> &out, string &why)
-{
-  IdList list;
-  fns.ids(object, list);
-  sort_by_id(list.elements, std::identity());
-  for (size_t i = 0; i < list.elements.size(); i++) {
-    if (list.elements[i] == ident::kNoId) {
-      why = "an element has no id";
-      return false;
-    }
-    if (i > 0 && list.elements[i] == list.elements[i - 1]) {
-      why = "two elements have the id ";
-      append_hash(why, list.elements[i]);
-      return false;
-    }
-  }
-  if (list.mentions.size() == 0) {
-    out = std::move(list.elements);
-    return true;
-  }
-  sort_by_id(list.mentions, std::identity());
-  const PersistentId *a = list.elements.data(), *a_end = a + list.elements.size();
-  const PersistentId *b = list.mentions.data(), *b_end = b + list.mentions.size();
-  out.clear();
-  while (a != a_end || b != b_end) {
-    const PersistentId id = b == b_end || (a != a_end && *a < *b) ? *a++ : *b++;
-    if (out.size() == 0 || !(out[out.size() - 1] == id)) {
-      out.append(id);
-    }
-  }
-  return true;
 }
 
 using Level = IdBook::Level;
@@ -102,7 +60,7 @@ bool cross(const OpTable &table, const RuleSwitches &rule, const Datum &v, int64
   const IdBook &old = v.book();
   IdBook book;
   book.depth = leaving ? old.depth - 1 : old.depth + 1;
-  Vector<PersistentId> ids;
+  SortedIds ids;
   if (!list_ids(type.fns, *v.object(), ids, why)) {
     return false;
   }
@@ -111,7 +69,7 @@ bool cross(const OpTable &table, const RuleSwitches &rule, const Datum &v, int64
   Vector<Level> now;
   IdMap map;
   size_t other = 0; /* both lists are in the order of ids */
-  for (const PersistentId &id : ids) {
+  for (const PersistentId &id : ids.all()) {
     while (other < old.others.size() && old.others[other].id < id) {
       other++;
     }
@@ -165,7 +123,7 @@ bool cross(const OpTable &table, const RuleSwitches &rule, const Datum &v, int64
     }
     same = ids.size() == now.size();
     for (size_t i = 0; same && i < now.size(); i++) {
-      same = ids[i] == now[i].id;
+      same = ids.all()[i] == now[i].id;
     }
     if (!same) {
       why = string("the type ") + type.name + " didn't rename its ids as it was told";
@@ -209,47 +167,120 @@ bool enter_group(const OpTable &table, const RuleSwitches &rule, const Datum &v,
 /* The level of an id that came in with two of the graph, which only a wrong rename can cause. */
 static constexpr int kTwoLevels = INT32_MIN;
 
-OutputBook::OutputBook(const OpTable &table, const RuleSwitches &rule, int depth, const Vector<Datum, 4> &inputs,
-                       const Vector<PersistentId> &made, const Vector<PersistentId> &document)
-    : table_(table), rule_(rule), depth_(depth), inputs_(inputs)
+/* The level of an id that has the levels @p a and then @p b. */
+static int both_levels(int a, int b)
 {
-  Vector<PersistentId> ids;
-  string why;
-  for (const Datum &in : inputs) {
-    if (in.has_ids() && list_ids(table.type(in.type())->fns, *in.object(), ids, why)) {
-      for (const PersistentId &id : ids) {
-        add(id, in.book().level(id));
-      }
-    }
-  }
-  for (const PersistentId &id : made) {
-    add(id, depth);
-  }
-  for (const PersistentId &id : document) {
-    add(id, -1);
-  }
-}
-
-void OutputBook::add(PersistentId id, int level)
-{
-  int *known = levels_.lookup_ptr(id);
-  if (!known) {
-    levels_.insert(id, level);
-  }
-  else if (*known == -1 || level == -1) {
+  if (a == -1 || b == -1) {
     /* the document has a copy of an element that the graph made: the same element, so the graph's
      * level counts, which goes with the pair */
-    *known = std::max(*known, level);
+    return std::max(a, b);
   }
-  else if (*known != level) {
-    *known = kTwoLevels;
+  return a == b ? a : kTwoLevels;
+}
+
+/* Finds ids in a source, each greater than the one before. */
+class OutputBook::Reader {
+public:
+  explicit Reader(const Source &source)
+      : at_(source.ids.all().data()), end_(at_ + source.ids.size()), level_(source.level)
+  {
+    if (source.book) {
+      other_ = source.book->others.data();
+      others_end_ = other_ + source.book->others.size();
+    }
   }
+  bool find(const PersistentId &id, int &level)
+  {
+    while (at_ != end_ && *at_ < id) {
+      at_++;
+    }
+    if (at_ == end_ || !(*at_ == id)) {
+      return false;
+    }
+    while (other_ != others_end_ && other_->id < id) {
+      other_++;
+    }
+    level = other_ != others_end_ && other_->id == id ? other_->level : level_;
+    return true;
+  }
+
+private:
+  const PersistentId *at_, *end_;
+  const Level *other_ = nullptr, *others_end_ = nullptr;
+  int level_;
+};
+
+OutputBook::OutputBook(const OpTable &table, const RuleSwitches &rule, int depth, const Vector<Datum, 4> &inputs,
+                       const Vector<PersistentId> &made, const Vector<PersistentId> &document)
+    : table_(table), rule_(rule), depth_(depth), made_(made)
+{
+  for (const Datum &in : inputs) {
+    if (in.has_ids()) {
+      add_input(in);
+    }
+  }
+  made_source_.level = depth;
+  document_.level = -1;
+  Vector<PersistentId> sorted = document;
+  sort_ids_once(sorted);
+  document_.ids.take(std::move(sorted));
+}
+
+void OutputBook::add_input(const Datum &in)
+{
+  const IdBook &book = in.book();
+  if (book.pairs.size() > 0) {
+    books_with_pairs_.append(&book);
+  }
+  Source source;
+  string why;
+  if (!list_ids(table_.type(in.type())->fns, *in.object(), source.ids, why)) {
+    return;
+  }
+  source.level = book.depth;
+  source.book = &book;
+  if (inputs_.size() > 0) {
+    /* a table and its columns often have one list, and saying the same twice changes nothing */
+    const Source &last = inputs_.last();
+    const bool same_levels = last.book == &book || (last.level == source.level && last.book->others.size() == 0 &&
+                                                    book.others.size() == 0);
+    if (same_levels && last.ids.size() == source.ids.size() && last.ids.all().data() == source.ids.all().data()) {
+      return;
+    }
+  }
+  inputs_.append(std::move(source));
+}
+
+/* Most ops that make rows make an id for each and nothing else, so the output has the sorted list already. */
+void OutputBook::sort_made(const IdList &output, const ObjectPtr &object)
+{
+  if (made_is_sorted_) {
+    return;
+  }
+  made_is_sorted_ = true;
+  if (made_.size() == 0) {
+    return;
+  }
+  for (const IdList::Ready &ready : output.ready_elements) {
+    if (ready.as_made.size() == made_.size() &&
+        !memcmp(ready.as_made.data(), made_.data(), made_.size() * sizeof(PersistentId))) {
+      made_source_.ids.lend(ready.sorted);
+      made_holder_ = object;
+      return;
+    }
+  }
+  Vector<PersistentId> sorted = made_;
+  sort_ids_once(sorted);
+  made_source_.ids.take(std::move(sorted));
 }
 
 bool OutputBook::give(TypeId type, ObjectPtr object, int64_t max_ids, Datum &out, string &why)
 {
-  Vector<PersistentId> ids;
-  if (!list_ids(table_.type(type)->fns, *object, ids, why)) {
+  IdList list;
+  table_.type(type)->fns.ids(*object, list);
+  sort_made(list, object);
+  SortedIds ids;
+  if (!sort_ids(list, ids, why)) {
     return false;
   }
   if (int64_t(ids.size()) > max_ids) {
@@ -259,26 +290,41 @@ bool OutputBook::give(TypeId type, ObjectPtr object, int64_t max_ids, Datum &out
   IdBook book;
   book.depth = depth_;
   auto find = [&](PersistentId id) -> const Pair * {
-    for (const Datum &in : inputs_) {
-      const Pair *p = in.has_ids() ? in.book().pair(id) : nullptr;
-      if (p) {
+    for (const IdBook *in : books_with_pairs_) {
+      if (const Pair *p = in->pair(id)) {
         return p;
       }
     }
     return nullptr;
   };
-  for (const PersistentId &id : ids) {
-    const int *level = levels_.lookup_ptr(id);
-    if (!level || *level == kTwoLevels) {
-      why = level ? "it came in with two levels of the graph: "
+  /* what the document says comes last */
+  Vector<Reader, 6> readers;
+  for (const Source &source : inputs_) {
+    readers.append(Reader(source));
+  }
+  readers.append(Reader(made_source_));
+  readers.append(Reader(document_));
+  for (const PersistentId &id : ids.all()) {
+    bool known = false;
+    int level = 0, here = 0;
+    for (Reader &reader : readers) {
+      if (reader.find(id, here)) {
+        level = known ? both_levels(level, here) : here;
+        known = true;
+      }
+    }
+    if (!known || level == kTwoLevels) {
+      why = known ? "it came in with two levels of the graph: "
                   : "the op gave an id that it neither got nor made: ";
       append_hash(why, id);
       return false;
     }
-    if (*level != depth_) {
-      book.others.append(Level{id, *level});
+    if (level != depth_) {
+      book.others.append(Level{id, level});
     }
-    follow_pairs(id, find, book.pairs);
+    if (books_with_pairs_.size() > 0) {
+      follow_pairs(id, find, book.pairs);
+    }
   }
   sort_pairs(book.pairs);
   out = Datum(table_, type, std::move(object), std::move(book), ids.size() > 0, rule_.levels_in_hash);
@@ -288,14 +334,13 @@ bool OutputBook::give(TypeId type, ObjectPtr object, int64_t max_ids, Datum &out
 bool check_book(const OpTable &table, TypeId type, const Object &object, const IdBook &book, bool &has_ids,
                 string &why)
 {
-  Vector<PersistentId> ids;
-  if (!list_ids(table.type(type)->fns, object, ids, why)) {
+  SortedIds listed_ids;
+  if (!list_ids(table.type(type)->fns, object, listed_ids, why)) {
     return false;
   }
+  const std::span<const PersistentId> ids = listed_ids.all();
   has_ids = ids.size() > 0;
-  auto listed = [&](PersistentId id) {
-    return std::binary_search(ids.data(), ids.data() + ids.size(), id);
-  };
+  auto listed = [&](PersistentId id) { return std::binary_search(ids.begin(), ids.end(), id); };
   for (const Level &l : book.others) {
     if (!listed(l.id) || l.level < -1 || l.level >= book.depth) {
       why = "a level that doesn't fit the value: id ";

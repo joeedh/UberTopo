@@ -9,6 +9,8 @@
 #include "litestl/util/alloc.h"
 #include "litestl/util/map.h"
 
+#include <span>
+
 namespace ubertopo::proc {
 
 using litestl::hash::Hasher128;
@@ -96,10 +98,19 @@ template <typename T> ObjectPtr make_object(T content)
   return ObjectPtr(litestl::alloc::New<T>("proc object", std::move(content)));
 }
 
-/** Takes the ids inside a value. */
+/** Takes the ids inside a value. Their order doesn't matter, and a type gives them in either way or in both: one by one,
+ * or as lists that it keeps in order, which saves the evaluator from copying and sorting them. */
 struct IdList {
+  /** Different ids that go up, as operator< compares them. The value has to keep them as long as it lives. */
+  struct Ready {
+    std::span<const PersistentId> sorted;
+    /** The same ids in the order in which an op made them, if the value has that too. */
+    std::span<const PersistentId> as_made;
+  };
   Vector<PersistentId> elements;
   Vector<PersistentId> mentions;
+  Vector<Ready, 1> ready_elements;
+  Vector<std::span<const PersistentId>, 2> ready_mentions;
 
   /** An id that the value gives to one of its elements. No two elements may have the same. */
   void element(PersistentId id)

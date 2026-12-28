@@ -473,8 +473,7 @@ void print_times()
     for (const int output : {0, 1}) {
       const TypeFns &fns = SavedForm(output == 0 ? shape::kShapeType : shape::kBodyType).fns;
       const Object &v = *b.r.outputs[output].object();
-      IdList ids;
-      fns.ids(v, ids);
+      const IdList ids = listed_ids(fns, v);
       IdMap map;
       for (const PersistentId &id : ids.elements) {
         map.set(id, ident::derive(ident::tag::TestOnly, id));

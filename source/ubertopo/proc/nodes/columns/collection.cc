@@ -2,6 +2,7 @@
 
 #include "ubertopo/proc/nodes/place/prototype.h"
 #include "ubertopo/proc/value/bytes.h"
+#include "ubertopo/proc/value/sort_ids.h"
 
 #include <algorithm>
 #include <cmath>
@@ -48,9 +49,15 @@ int cell_numbers(CellType type)
 
 /* ---- IdArray ---- */
 
-IdArray::IdArray(Vector<Hash128, 1> values) : values_(std::move(values))
+IdArray::IdArray(Vector<Hash128, 1> values, Kind kind) : values_(std::move(values)), kind_(kind)
 {
   values_.contract();
+  const Hash128 *begin = values_.data(), *end = begin + values_.size();
+  if (kind == Kind::Ids && std::adjacent_find(begin, end, std::greater_equal<>()) != end) {
+    sorted_ = values_;
+    sort_ids_once(sorted_);
+    sorted_.contract();
+  }
   Hasher128 h(ident::tag::ProcColumn);
   h.str("ids");
   hash_array(h, values_);
@@ -59,12 +66,46 @@ IdArray::IdArray(Vector<Hash128, 1> values) : values_(std::move(values))
 
 int64_t IdArray::bytes() const
 {
-  return kBlockBytes + int64_t(sizeof(IdArray)) + exact_bytes(values_);
+  return kBlockBytes + int64_t(sizeof(IdArray)) + exact_bytes(values_) + exact_bytes(sorted_);
 }
 
 IdArrayPtr make_ids(Vector<Hash128, 1> values)
 {
   return IdArrayPtr(litestl::alloc::New<IdArray>("proc ids", std::move(values)));
+}
+
+IdArrayPtr make_draw_keys(Vector<Hash128, 1> values)
+{
+  return IdArrayPtr(litestl::alloc::New<IdArray>("proc ids", std::move(values), IdArray::Kind::DrawKeys));
+}
+
+void list_elements(const IdArray &ids, IdList &out)
+{
+  if (ids.has_order() && ids.sorted().size() == size_t(ids.size())) {
+    out.ready_elements.append(IdList::Ready{ids.sorted(), std::span(ids.all().data(), ids.all().size())});
+    return;
+  }
+  /* an id that is there twice is an error, which the evaluator finds */
+  for (const PersistentId &id : ids.all()) {
+    out.element(id);
+  }
+}
+
+void list_mentions(const IdArray &ids, IdList &out)
+{
+  if (!ids.has_order()) {
+    for (const PersistentId &id : ids.all()) {
+      out.mention(id);
+    }
+    return;
+  }
+  std::span<const PersistentId> sorted = ids.sorted();
+  if (!sorted.empty() && sorted.front() == ident::kNoId) {
+    sorted = sorted.subspan(1);
+  }
+  if (!sorted.empty()) {
+    out.ready_mentions.append(sorted);
+  }
 }
 
 RowMap match_rows(const IdArray &ids, const IdArray &rows)
@@ -291,7 +332,7 @@ Rows::Rows(int rows)
 }
 
 Collection::Collection(Rows rows)
-    : ids_(make_ids(std::move(rows.ids_))), draw_keys_(make_ids(std::move(rows.draw_keys_)))
+    : ids_(make_ids(std::move(rows.ids_))), draw_keys_(make_draw_keys(std::move(rows.draw_keys_)))
 {
 }
 

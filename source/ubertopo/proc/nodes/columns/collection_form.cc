@@ -50,9 +50,7 @@ static CellsPtr rename_cells(const CellsPtr &cells, const IdMap &map)
 static void mention_refs(const Cells &cells, IdList &out)
 {
   if (cells.type() == CellType::Ref) {
-    for (const PersistentId &id : cells.refs()->all()) {
-      out.mention(id);
-    }
+    list_mentions(*cells.refs(), out);
   }
 }
 
@@ -122,7 +120,7 @@ static bool read_count(ByteReader &r, size_t each, int &rows, string &why)
   return true;
 }
 
-static IdArrayPtr read_ids(ByteReader &r, int rows)
+static Vector<PersistentId, 1> read_ids(ByteReader &r, int rows)
 {
   Vector<PersistentId, 1> ids;
   ids.reserve_exact(size_t(rows));
@@ -131,7 +129,7 @@ static IdArrayPtr read_ids(ByteReader &r, int rows)
     r.get(&id, sizeof(id));
     ids.append(id);
   }
-  return make_ids(std::move(ids));
+  return ids;
 }
 
 /* The ids of rows, of which each has one of its own. */
@@ -340,9 +338,7 @@ TypeFns coll_fns()
   };
   f.ids = [](const Object &v, IdList &out) {
     const Collection &c = as_coll(v);
-    for (const PersistentId &id : c.ids()->all()) {
-      out.element(id);
-    }
+    list_elements(*c.ids(), out);
     for (const Collection::Column &column : c.columns()) {
       mention_refs(*column.cells, out);
     }
@@ -374,7 +370,7 @@ TypeFns coll_fns()
     if (!read_count(r, 32, rows, why)) {
       return ObjectPtr();
     }
-    IdArrayPtr ids = read_ids(r, rows), draw_keys = read_ids(r, rows);
+    IdArrayPtr ids = make_ids(read_ids(r, rows)), draw_keys = make_draw_keys(read_ids(r, rows));
     if (!check_rows(*ids, why)) {
       return ObjectPtr();
     }
@@ -403,9 +399,7 @@ TypeFns column_fns()
     h.h128(as_column(v).rows()->hash()).h128(as_column(v).cells().hash());
   };
   f.ids = [](const Object &v, IdList &out) {
-    for (const PersistentId &id : as_column(v).rows()->all()) {
-      out.mention(id);
-    }
+    list_mentions(*as_column(v).rows(), out);
     mention_refs(as_column(v).cells(), out);
   };
   f.rename = [](const Object &v, const IdMap &map, string &) {
@@ -426,7 +420,7 @@ TypeFns column_fns()
     if (!read_count(r, 16, rows, why)) {
       return ObjectPtr();
     }
-    IdArrayPtr ids = read_ids(r, rows);
+    IdArrayPtr ids = make_ids(read_ids(r, rows));
     if (!check_rows(*ids, why)) {
       return ObjectPtr();
     }
