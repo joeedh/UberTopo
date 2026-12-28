@@ -313,7 +313,6 @@ bool AssemblyPoses::set_copy(OpCall &call, int copy)
 {
   for (Move &m : moves_) {
     Joint &joint = m.attachment.joint;
-    joint.value = m.first_value;
     if (m.entry >= 0) {
       const Entry &e = entries_[m.entry];
       joint.value = e.value(copy);
