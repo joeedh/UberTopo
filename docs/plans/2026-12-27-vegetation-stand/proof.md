@@ -40,7 +40,7 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 2.
 - `test_proc_scatter`, `test_shape_queries`, `test_road_clearance`, `test_proc_aggregate`, `test_shape_stand`, `test_proc_stand_proof`, and more cases in the tests of placements.
 - **Hostile inputs:** a distance that is compared with `farthest` itself, areas far from the origin, spacing below the least, no rows, NaN in a column, radii of 0, all points in one place, 1 million rows in one spot.
 - **Kept text:** `stand` with 60 m of ground, once the plan is finished.
-- **Pictures** in forgedcc after stages 3 and 6, on the graphics card: from above to see patterns, from the ground, and in the cut view with a vertical plane.
+- **Pictures** in forgedcc after stages 6 and 10, on the graphics card: from above to see patterns, from the ground, and in the cut view with a vertical plane.
 
 ## Measurements
 
