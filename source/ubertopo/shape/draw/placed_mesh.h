@@ -9,6 +9,8 @@
  *   exact coordinates. On a curved surface each is the surface's own, so that no line shows where two blocks of ground
  *   or two pieces of a road meet (surface_normals.h).
  * - A mirrored placement turns the triangles round, so that their front stays outside.
+ * - A body is split into triangles once, whatever sizes it has. In a flat face that makes no difference. On a curved one
+ *   the distance between a triangle and the surface grows with the size, as every other length does.
  * - Wires have no faces, so they are only counted here. wire_list.h makes thin tubes of them.
  *
  * A host can ask for bodies that are repeated as copies of a mesh of their own (body_mesh.h). They have placements and
@@ -34,9 +36,12 @@ struct PlacedBody {
   proc::ObjectPtr body;
   /** Of its placement. The null id if the body is a result itself, and isn't placed. */
   ident::PersistentId id;
-  /** From metres to metres. If the placement is mirrored, the determinant is negative. */
+  /** From metres to metres, with the size in it. If the placement is mirrored, the determinant is negative. */
   proc::FrameMatrix matrix = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}};
   bool mirrored = false;
+  /** How many times as large as `body` it stands there. The matrix has it already. It is here too because the columns
+   * of a turned matrix are only about as long as this, and because areas and thicknesses need it. */
+  double scale = 1;
   /** Counts for faces that have no material of their own. Can be empty. */
   string material;
   /** Names the output that shows it, in its graph. It only goes into BodyCopy::key. */
@@ -81,8 +86,10 @@ struct PlacedMesh : DrawnFaces {
     proc::ObjectPtr body;
     ident::PersistentId id;
     uint32_t first_face = 0;
-    /** From the body's own metres to those of the mesh. */
+    /** From the body's own metres to those of the mesh, with the size in it. */
     proc::FrameMatrix matrix;
+    /** PlacedBody::scale. */
+    double scale = 1;
     /** PlacedBody::material. */
     string material;
   };

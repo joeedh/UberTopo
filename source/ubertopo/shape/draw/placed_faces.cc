@@ -151,7 +151,8 @@ static void measure_triangles(const PlacedMesh &mesh, uint32_t number, FaceFacts
   const BodyCopy *copy = mesh.copy_at(uint32_t(face.placement));
   const BodyMesh *own = copy ? mesh.kinds[copy->kind].mesh.get() : nullptr;
   if (const DrawnFaces::Part *part = own ? own->part_of(face.row) : nullptr) {
-    out.area = own->area(*part);
+    const double scale = mesh.placements[face.placement].scale;
+    out.area = own->area(*part) * (scale * scale);
     float normal[3];
     turn_normal(mesh.placements[face.placement].matrix,
                 litestl::math::double3(part->normal[0], part->normal[1], part->normal[2]), normal);
@@ -178,7 +179,7 @@ FaceFacts face_facts(const PlacedMesh &mesh, uint32_t number)
     out.material = text_of(placement.material);
   }
   if (const auto *thickness = topo::attr::find<FaceThickness>(body.k.faces.group())) {
-    out.thickness = (*thickness)[face.row];
+    out.thickness = (*thickness)[face.row] * placement.scale;
   }
   if (is_curved(body, FaceRef(face.row))) {
     measure_triangles(mesh, number, out);
@@ -188,11 +189,12 @@ FaceFacts face_facts(const PlacedMesh &mesh, uint32_t number)
   doubled_area(body, FaceRef(face.row), own);
   const double length = std::sqrt(own[0] * own[0] + own[1] * own[1] + own[2] * own[2]);
   if (length > 0) {
-    out.area = length / 2 * kStep * kStep;
-    /* a placement only turns, moves and mirrors */
+    out.area = length / 2 * kStep * kStep * (placement.scale * placement.scale);
+    /* besides its size, a placement only turns, moves and mirrors */
+    const double grown = length * placement.scale;
     for (int r = 0; r < 3; r++) {
       const double *m = placement.matrix.m[r];
-      out.normal[r] = (m[0] * own[0] + m[1] * own[1] + m[2] * own[2]) / length;
+      out.normal[r] = (m[0] * own[0] + m[1] * own[1] + m[2] * own[2]) / grown;
     }
   }
   return out;

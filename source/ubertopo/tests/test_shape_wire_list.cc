@@ -136,7 +136,7 @@ bool is_right(const WireList &list, const PlacedMesh &m, double within = 1e-5)
         }
         const std::string own = parts.materials[wire.material].c_str();
         found = !met[i] && material == (own.empty() ? p.material.c_str() : own) &&
-                std::fabs(drawn.radius - wire.radius) <= within && distance(drawn.ends[0], ends[0]) <= within &&
+                std::fabs(drawn.radius - p.scale * wire.radius) <= within && distance(drawn.ends[0], ends[0]) <= within &&
                 distance(drawn.ends[1], ends[1]) <= within;
         met[i] = met[i] || found;
       }
@@ -275,6 +275,82 @@ void test_box()
     UT_CHECK(std::fabs(list.box.hi[c] - want[1][c]) < (c == 1 ? 1e-5 : 3e-3));
   }
   UT_CHECK(list.materials.size() == 0 && list.material[0] == -1);
+}
+
+/* In another size a wire is as many times as long, as thick, and sags as many times as much: it is the wire of a body
+ * that was made in that size. Such a body's points were rounded to the grid once more, so the two differ by at most
+ * e = sqrt(3) * (size + 1) / 2 steps at the ends, and by a few times that between them. */
+void test_sizes()
+{
+  const auto fan = [](double size) {
+    BodyParts parts = fan_of_wires(5);
+    for (BodyParts::Vertex &v : parts.vertices) {
+      const auto p = geom::to_double3<geom::Lattice>(v.at);
+      const auto rounded = [size](double x) { return geom::Lattice(int64_t(std::floor(x * size + 0.5))); };
+      v.at = geom::Point<geom::Lattice>(rounded(p[0]), rounded(p[1]), rounded(p[2]));
+    }
+    for (BodyParts::Wire &w : parts.wires) {
+      w.catenary *= size;
+      w.radius *= size;
+    }
+    std::string why;
+    return built_body(std::move(parts), why);
+  };
+  const ObjectPtr one = fan(1);
+  for (const double size : {0.5, 1.0, 2.0, 1.37}) {
+    Bodies resized, made;
+    const ObjectPtr own = fan(size);
+    for (const bool mirrored : {false, true}) {
+      Frame f = frame_at(12, -7, 3);
+      f.turn[1] = 0.3;
+      f.turn[3] = 0.45;
+      const char *id = mirrored ? "mirrored" : "plain";
+      resized.append(placed(one, id, placement_matrix(f, mirrored, size), "zinc"));
+      resized[resized.size() - 1].scale = size;
+      made.append(placed(own, id, placement_matrix(f, mirrored, 1), "zinc"));
+    }
+    const WireList a = list_of(mesh_of(resized)), b = list_of(mesh_of(made));
+    UT_CHECK(a.count() == 10 && a.tubes.size() == 5 && b.count() == 10);
+    UT_CHECK(size == 1 || !(a.content == b.content));
+    const double most = 4 * std::sqrt(3.0) * (size + 1) / 2 / 8192 + 1e-5;
+    int wrong = 0;
+    for (size_t i = 0; i < a.count(); i++) {
+      const size_t j = size_t(std::find(b.keys.begin(), b.keys.end(), a.keys[i]) - b.keys.begin());
+      if (j == b.count()) {
+        wrong++;
+        continue;
+      }
+      const Drawn x(a, i), y(b, j);
+      wrong += x.corners.size() != y.corners.size() || std::fabs(x.radius - y.radius) > 1e-5;
+      wrong += std::fabs(x.volume / y.volume - 1) > 1e-3;
+      for (size_t c = 0; c < std::min(x.corners.size(), y.corners.size()); c++) {
+        wrong += distance(x.corners[c], y.corners[c]) > most;
+      }
+    }
+    UT_CHECK(wrong == 0);
+    for (int c = 0; c < 3; c++) {
+      UT_CHECK(std::fabs(a.box.lo[c] - b.box.lo[c]) < most && std::fabs(a.box.hi[c] - b.box.hi[c]) < most);
+    }
+  }
+
+  /* a row of wire.span that gets a size afterwards: the wire grows away from its start, and misses its other end */
+  WireBench b;
+  Collection wires = b.of({{pair_at({5, 6, 7}, {45, 6, 7})}}, {0.9, 0.02});
+  CellsBuilder sizes(CellType::Float, 1);
+  sizes.add_float(2);
+  string why;
+  wires.set(kScaleColumn, sizes.finish(why));
+  const TypeId type = b.r.outputs[1].type();
+  Bodies bodies;
+  UT_CHECK(add_bodies(*b.table, type, Datum(*b.table, type, make_object(std::move(wires)), IdBook(), true), "wires",
+                      bodies, why) == shape::BodyList::Added);
+  const WireList list = list_of(mesh_of(bodies));
+  const double want[2][3] = {{5, 5.96, 5.16}, {85, 6.04, 7.0346}};
+  for (int c = 0; c < 3; c++) {
+    /* the ends lean, as in test_box() */
+    UT_CHECK(std::fabs(list.box.lo[c] - want[0][c]) < (c == 1 ? 1e-5 : 6e-3));
+    UT_CHECK(std::fabs(list.box.hi[c] - want[1][c]) < (c == 1 ? 1e-5 : 6e-3));
+  }
 }
 
 void test_refusals()
@@ -480,6 +556,7 @@ int main(int argc, char **argv)
   test_placements();
   test_content();
   test_box();
+  test_sizes();
   test_refusals();
   test_shared();
   test_moved();

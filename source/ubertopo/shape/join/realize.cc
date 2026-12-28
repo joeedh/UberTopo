@@ -150,9 +150,7 @@ bool Assembled::read_tables()
     PartTable table;
     table.name = from.name;
     string why;
-    /* CLAUDENOTE: a face's thickness doesn't know the size yet; stage 4 of plan 2026-12-27-vegetation-stand. */
-    if (!read_placements(*from.items, from.name, PlacementRows::Instances, table.rows, why) ||
-        !has_no_sizes(table.rows, from.name, "joined", why)) {
+    if (!read_placements(*from.items, from.name, PlacementRows::Instances, table.rows, why)) {
       call.fail(op_says(call) + why, kParts);
       return false;
     }
@@ -495,7 +493,7 @@ static void set_values(const Assembled &all, Result &out)
     if (from.piece > 0) {
       key = ident::derive(ident::tag::ProcDraw, "piece", key, from.piece);
     }
-    out.parts.faces[i].thickness = face.thickness;
+    out.parts.faces[i].thickness = face.thickness * table.rows.scale(part.row);
     out.parts.faces[i].draw_key = key;
   }
   Vector<uint32_t> numbers[2];

@@ -59,7 +59,8 @@ bool build_body_copies(const PlacedMesh &mesh, const double *origin, BodyCopyLis
       for (int i = 0; i < 3; i++) {
         out.transforms.append(float(m.m[row][i]));
       }
-      /* the body reaches at most 2 km from here, which changes nothing in what is finite */
+      /* The body reaches at most 2 km times its size from here, so 200 km. Numbers close to the largest float are much
+       * farther apart than that, so it changes nothing in what is finite. */
       const float place = float(m.m[row][3] - out.origin[row]);
       finite = finite && std::isfinite(place) && std::isfinite(float(m.m[row][3]));
       out.transforms.append(place);

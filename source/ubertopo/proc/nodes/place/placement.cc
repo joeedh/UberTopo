@@ -109,20 +109,6 @@ static bool has_good_sizes(const Placements &in, std::string_view name, string &
   return true;
 }
 
-bool has_no_sizes(const Placements &items, std::string_view name, std::string_view what, string &why)
-{
-  for (int row = 0; items.scales && row < items.size(); row++) {
-    if (items.scale(row) != 1) {
-      append_size(why, items, name, row);
-      append(why, ", and parts with another size than 1 can't be ");
-      append(why, what);
-      append(why, " yet");
-      return false;
-    }
-  }
-  return true;
-}
-
 bool read_placements(const Collection &items, std::string_view name, PlacementRows rows, Placements &out, string &why)
 {
   out = Placements();

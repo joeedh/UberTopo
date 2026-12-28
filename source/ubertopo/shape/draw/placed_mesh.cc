@@ -31,9 +31,7 @@ static BodyList add_rows(const Collection &items, std::string_view name, Vector<
     return BodyList::NotDrawable;
   }
   Placements rows;
-  /* CLAUDENOTE: face_facts() and mesh_key() don't know sizes yet; stage 4 of plan 2026-12-27-vegetation-stand. */
-  if (!read_placements(items, name, proc::PlacementRows::Instances, rows, why) ||
-      !proc::has_no_sizes(rows, name, "drawn", why)) {
+  if (!read_placements(items, name, proc::PlacementRows::Instances, rows, why)) {
     return BodyList::Wrong;
   }
   const auto has_body = [&](int row) { return std::string_view(rows.prototype(row).type_name().c_str()) == kBodyType; };
@@ -65,6 +63,7 @@ static BodyList add_rows(const Collection &items, std::string_view name, Vector<
     b.id = rows.id(i);
     b.matrix = rows.matrix(i);
     b.mirrored = rows.is_mirrored(i);
+    b.scale = rows.scale(i);
     if (material) {
       b.material = string(std::string(material->text(i)).c_str());
     }
@@ -351,7 +350,7 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
   for (size_t i = 0, next = 0; i < drawn.size(); i++) {
     const PlacedBody &b = *drawn[i];
     const TessellatedBody &t = different[which[i]];
-    out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces, b.matrix, b.material});
+    out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces, b.matrix, b.scale, b.material});
     first_part.append(uint32_t(out.parts.size()));
     if (is_copy(i, next)) {
       out.faces += t.rows;

@@ -39,7 +39,8 @@ inline std::string_view own_name(const Body &body, uint32_t own)
   return own < body.materials.size() ? text_of(body.materials[own]) : std::string_view();
 }
 
-/** A placement matrix only turns, moves and mirrors, so it takes normals like directions. */
+/** A placement matrix turns, moves, mirrors, and scales by the same number in all directions. So it takes normals like
+ * directions. The result has the length 1. */
 void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, float out[3]);
 
 /** What a face adds to the box of the mesh: its points, both exact and as they are stored. */

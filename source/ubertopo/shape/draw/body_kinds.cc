@@ -38,7 +38,9 @@ Fit fit_of(const Body &body, const TessellatedBody &t, const MeshLimits &limits)
 }
 
 /* The key of the body's mesh, from the exact numbers. False if one of them doesn't fit into a float without being
- * rounded, which is so from 2 km: the mesh would be less exact than one that has the placement in it. */
+ * rounded, which is so from 2 km: the mesh would be less exact than one that has the placement in it.
+ * The size of a placement doesn't count, as this mesh is the same for all. A copy is off by the rounding of its matrix
+ * to floats, at most 6 mm for each 100 km that the body reaches. That is as much as the points of a PlacedMesh are. */
 bool mesh_key(const PlacedBody &b, const TessellatedBody &t, Vector<double3> &bent, PersistentId &out)
 {
   constexpr int64_t kExact = int64_t(1) << 24;

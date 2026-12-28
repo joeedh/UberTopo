@@ -389,15 +389,17 @@ void test_columns()
   UT_CHECK(list(with(kMirroredColumn, CellType::Int, [](CellsBuilder &b, int i) { b.add_int(i); }), numbers, why) ==
            BodyList::Wrong);
   UT_CHECK(numbers.size() == 0 && std::string(why.c_str()).find("poles") != std::string::npos);
-  /* CLAUDENOTE: stage 4 of plan 2026-12-27-vegetation-stand draws other sizes */
-  UT_CHECK(list(with(kScaleColumn, CellType::Float, [](CellsBuilder &b, int) { b.add_float(1); }), numbers, why) ==
-           BodyList::Added);
+  /* each in its size; test_shape_scale.cc has more */
   numbers.clear();
   UT_CHECK(list(with(kScaleColumn, CellType::Float, [](CellsBuilder &b, int i) { b.add_float(1 + i); }), numbers,
-                why) == BodyList::Wrong);
-  UT_CHECK(numbers.size() == 0 && std::string(why.c_str()).find(") of poles has the size 2 in the column \"scale\", "
-                                                                "and parts with another size than 1 can't be drawn "
-                                                                "yet") != std::string::npos);
+                why) == BodyList::Added);
+  UT_CHECK(numbers.size() == out.size() && numbers[0].scale == 1 && numbers[1].scale == 2);
+  const PlacedMesh sizes = mesh_of(numbers);
+  UT_CHECK(sizes.placements[1].scale == 2);
+  numbers.clear();
+  UT_CHECK(list(with(kScaleColumn, CellType::Float, [](CellsBuilder &b, int i) { b.add_float(i); }), numbers, why) ==
+           BodyList::Wrong);
+  UT_CHECK(numbers.size() == 0 && std::string(why.c_str()).find("has to be from 0.01 to 100") != std::string::npos);
 }
 
 void times()
