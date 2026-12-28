@@ -149,4 +149,16 @@ TypeFns assembly_fns();
  * and `proto` first (add_placement_ops()). An assembly can't be in a prototype, as it holds prototypes itself. */
 bool add_assembly_ops(OpTable &table, string &why);
 
+/** What assembly.place writes: a `ref` to the row of its `frames` on which the copy stands. If a copy is copied again,
+ * it leads to the frame of the last copying. */
+inline constexpr const char *kCopyOfColumn = "copy_of";
+/** The list type of assembly.place: which joint gets its value from which column of the frames. Its fields are `joint`
+ * (a string, the key of the entry), `column` (a string; empty: the column with the joint's name), and `times` and
+ * `plus` (floats, 1 and 0 if they aren't given). A joint's value is number * times + plus. */
+inline constexpr const char *kPoseType = "pose";
+/** Adds the list type `pose` with its op `pose.add`, and the exact op `assembly.place`. The table needs
+ * add_assembly_ops() first, which doesn't call this function, so that the ops before it keep their places in the
+ * table. */
+bool add_assembly_place(OpTable &table, string &why);
+
 } // namespace ubertopo::proc
