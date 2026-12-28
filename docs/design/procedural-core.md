@@ -312,8 +312,10 @@ first in the evaluator's plan (its §5, step 8).
 - A node that queries the world records **what it read**: a region (and LOD) of space, a set of
   keys, or a column. An edit then invalidates only readers whose recorded reads intersect it.
 - Without this, one road edit invalidates every scatter node that touched the spatial index.
-- The core must support **ranged dependency keys**. They can't be added later without redoing the
-  cache.
+- ~~The core must support **ranged dependency keys**. They can't be added later without redoing the
+  cache.~~ **Changed on 2026-12-28 (PD-041):** the cache has none. Results are found by the content of
+  their inputs, and an op can keep results for parts of its input (`OpCall::keep`). The reasons are in
+  [plan 8](../plans/2026-12-27-vegetation-stand.md#a-moved-road).
 - The same records detect hidden cycles at run time (§3.5): a read region that a downstream node
   later changes within one evaluation is an error. Static analysis can't see this, because the
   cycle exists only in the data.
@@ -444,7 +446,7 @@ first in the evaluator's plan (its §5, step 8).
   depending only on litestl and `ident/` (owner, 2026-12-16; §2.3, DEC-027). It was deferred on
   2026-12-05 with the same dependency rule, so a later move to litestl stays cheap.
 - ~~**OI-PC-6: determinism for scripts.**~~ Closed: two tiers, fast by default (§3.11).
-- **OI-PC-7: BVH read regions.** See §4.1.
+- ~~**OI-PC-7: BVH read regions.**~~ Closed: queries don't report regions (PD-041, §3.8).
 - **OI-PC-8: state chains and identity inside iterations.** Opened by §3.5.
   - **Random access.** Evaluating frame n needs state n-1. Options: checkpoint every k frames,
     bake states to the content-addressed store, or require evaluation from the start. The cost
