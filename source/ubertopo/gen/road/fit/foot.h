@@ -45,7 +45,7 @@ struct EdgeSamples {
   Vector<double> offset, height;
 };
 
-/** @p side is a RoadSide. */
+/** @p side is a RoadSide. It uses several threads. The result doesn't depend on how many. */
 FootSamples find_foot(const LineSamples &line, const EdgeSamples &edge, int side, const SlopeRule &rule,
                       const curves::HeightfieldView &ground, const TileEdge &tile);
 

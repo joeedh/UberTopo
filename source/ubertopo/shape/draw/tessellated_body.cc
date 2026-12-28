@@ -25,13 +25,27 @@ void TessellatedBody::build(const Body &body)
   used.resize(size_t(std::unique(used.begin(), used.end()) - used.begin()));
   const auto &refs = body.k.faces.get<".f.surface">();
   litestl::util::Set<uint64_t> seen;
+  Vector<litestl::attr::PoolRef, 4> different;
   for (const topo::FaceMeshPart &p : mesh.parts) {
     const litestl::attr::PoolRef ref = refs[p.face];
-    if (ref.none() || !seen.add(uint64_t(ref.pool) << 32 | ref.slot)) {
-      continue;
+    if (!ref.none() && seen.add(uint64_t(ref.pool) << 32 | ref.slot)) {
+      different.append(ref);
     }
-    surfaces.add(body, ref);
   }
+  surfaces.prepare(body, {different.data(), different.size()});
+}
+
+int64_t TessellatedBody::bytes() const
+{
+  int64_t sum = int64_t(sizeof(*this) + mesh.parts.size() * sizeof(topo::FaceMeshPart));
+  sum += int64_t(used.size() * sizeof(uint32_t));
+  for (uint32_t p = 0; p < triangles.page_count(); p++) {
+    sum += triangles.page_bytes(p);
+  }
+  for (uint32_t p = 0; p < triangles.slot_page_count(); p++) {
+    sum += int64_t(triangles.slot_page_slots(p) * sizeof(topo::TessSlot));
+  }
+  return sum;
 }
 
 uint32_t TessellatedBody::used_of(uint32_t face) const

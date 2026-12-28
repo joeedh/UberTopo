@@ -1,6 +1,7 @@
 #include "ubertopo/gen/road/fit/foot.h"
 
 #include "ubertopo/gen/road/lanes.h"
+#include "ubertopo/topo/for_each_pulled.h"
 
 namespace ubertopo::road {
 
@@ -168,12 +169,22 @@ FootSamples find_foot(const LineSamples &line, const EdgeSamples &edge, int side
   FootSamples out;
   out.from = line.from;
   const double sign = sign_of(side);
-  for (int i = 0; i < line.size(); i++) {
-    const OneFoot foot = find_one(line.line[i], edge.offset[i], edge.height[i], sign, rule, ground);
-    out.wanted.append(foot.width);
-    out.state.append(foot.state);
-    out.height_left.append(foot.height_left);
-  }
+  const int count = line.size();
+  out.wanted.resize(count);
+  out.state.resize(count);
+  out.height_left.resize(count);
+  /* Each foot is found on its own and has its own places, so the threads don't matter. A fault is only noted here. The
+   * caller looks for the first one along the road. */
+  constexpr int kChunk = 64; /* samples */
+  topo::for_each_pulled((count + kChunk - 1) / kChunk, [&](int chunk) {
+    const int end = std::min((chunk + 1) * kChunk, count);
+    for (int i = chunk * kChunk; i < end; i++) {
+      const OneFoot foot = find_one(line.line[i], edge.offset[i], edge.height[i], sign, rule, ground);
+      out.wanted[i] = foot.width;
+      out.state[i] = foot.state;
+      out.height_left[i] = foot.height_left;
+    }
+  });
   out.width = smooth(out.wanted, changes_allowed(line, edge, out.wanted, sign, ground, tile));
   return out;
 }

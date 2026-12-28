@@ -2,6 +2,7 @@
 
 #include "ubertopo/topo/coedge_pcurve.h"
 #include "ubertopo/topo/face_mesh.h"
+#include "ubertopo/topo/for_each_pulled.h"
 
 #include <algorithm>
 #include <cmath>
@@ -128,19 +129,21 @@ bool road_normals(const Body &body, const curves::SurfaceKindOps &kind, const Su
 
 } // namespace
 
-void PreparedSurfaces::add(const Body &body, PoolRef ref)
+void PreparedSurfaces::prepare(const Body &body, std::span<const PoolRef> refs)
 {
-  const auto same = [ref](const Prepared &p) { return p.ref == ref; };
-  if (std::any_of(surfaces_.begin(), surfaces_.end(), same)) {
-    return;
+  for (const PoolRef ref : refs) {
+    Prepared p;
+    p.ref = ref;
+    p.kind = curves::surface_kind_of(body.k.geom, ref);
+    surfaces_.append(std::move(p));
   }
-  Prepared p;
-  p.ref = ref;
-  p.kind = curves::surface_kind_of(body.k.geom, ref);
-  if (p.kind) {
-    p.surface = curves::surface(body.k.geom, ref);
-  }
-  surfaces_.append(std::move(p));
+  /* one that is made of a road's line looks at the whole line */
+  topo::for_each_pulled(int(surfaces_.size()), [&](int i) {
+    Prepared &p = surfaces_[i];
+    if (p.kind) {
+      p.surface = curves::surface(body.k.geom, p.ref);
+    }
+  });
 }
 
 void PreparedSurfaces::normals(const Body &body, topo::FaceRef f, const Face &face, const double3 &normal,
