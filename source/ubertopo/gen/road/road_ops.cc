@@ -1,9 +1,11 @@
-/* corridor.fit, and the table. The others are in lanes.cc, clearance.cc and place/place_ops.cc. */
+/* corridor.fit, and the table. The others are in lanes.cc, clearance.cc, keep_clear.cc and
+ * place/place_ops.cc. */
 
 #include "ubertopo/gen/road/road_ops.h"
 
 #include "ubertopo/gen/road/clearance.h"
 #include "ubertopo/gen/road/fit_corridor.h"
+#include "ubertopo/gen/road/keep_clear.h"
 #include "ubertopo/gen/road/place/place_ops.h"
 #include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/shape/body/body.h"
@@ -170,7 +172,13 @@ bool add_road_ops(OpTable &table, string &why)
   clearance.inputs = {in("points", coll), in("corridor", corridor), in("farthest", kFloat, number(50))};
   clearance.outputs = {OutputDef{"values", column}};
   clearance.fn = corridor_clearance;
-  for (OpDef *op : {&lane, &fit, &place, &clearance}) {
+  OpDef keep_clear;
+  keep_clear.name = "corridor.keep_clear";
+  keep_clear.inputs = {in("corridor", corridor), in("places", coll), in("widths", column), in("depths", column),
+                       in("distance", kFloat, number(0))};
+  keep_clear.outputs = {OutputDef{"corridor", corridor}};
+  keep_clear.fn = corridor_keep_clear;
+  for (OpDef *op : {&lane, &fit, &place, &clearance, &keep_clear}) {
     op->tier = OpTier::Exact;
     if (table.add_op(std::move(*op), why) < 0) {
       return false;
