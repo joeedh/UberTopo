@@ -34,6 +34,17 @@ struct EditorOptions {
    * checks it. For an operator that goes on cutting until only triangles are
    * left, which are always flat (ops/triangulate.h). */
   bool flat_at_commit = false;
+  /** With OnCommit and an open transaction: split_face and connect_loops don't
+   * sort the radial cycles round the pieces of a face that is flat except for
+   * rounding, which takes the triangles of the pieces and of all faces beside
+   * them. The cycles are sorted once: by sort_cycles(), before the next
+   * primitive of another kind, or when the innermost transaction commits. Until
+   * then an edge has the right coedges, but maybe not in order.
+   * What a cut would have been refused for, such as RadialTie, is found only
+   * then, and refuses that primitive or commit. An operator that wants the
+   * refusals of single cuts repeats its work without the option
+   * (cut_sorting_once in ops/op_support.h). Redo does what was done first. */
+  bool cycles_at_commit = false;
 };
 
 /** A container for embed(): a face, a region (by index; needs current

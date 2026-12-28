@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <map>
 #include <optional>
+#include <unordered_set>
 #include <vector>
 
 #include "ubertopo/topo/edit/editor.h"
@@ -176,7 +177,10 @@ EditCode Editor<C>::resort_radial(EdgeRef e,
   edit_detail::HalfPlanes<C> &hp = shared ? *shared : *own;
   hp.failed = FaceRef();
   bool tie = false;
-  if (!radial_order<C>(k_, e, std::span<const uint32_t>(in.data(), in.size()), hp, order, &tie, &hp.sk)) {
+  const size_t had = hp.third.size();
+  const bool sorted = radial_order<C>(k_, e, std::span<const uint32_t>(in.data(), in.size()), hp, order, &tie, &hp.sk);
+  cycle_faces_ += hp.third.size() - had;
+  if (!sorted) {
     rep_.kind = ident::ElemKind::Face;
     rep_.index = hp.failed.i;
     return hp.failed && k_.face_proj_axis(hp.failed) >= 0 ? EditCode::NotProjectable : EditCode::DegenerateLoop;
@@ -306,7 +310,18 @@ EditCode Editor<C>::settle_faces(std::initializer_list<FaceRef> faces, bool was_
         return c;
       }
       sort = sort || k_.face_proj_axis(f) >= 0;
+      if (sort_later_) { /* the parent's edges wait for it: they can be this face's now */
+        sort = sort || pending_.holds(f.i);
+      }
     }
+  }
+  if (sort && sort_later_) {
+    for (const FaceRef f : faces) {
+      if (f) {
+        pending_.add(f.i);
+      }
+    }
+    return EditCode::Ok;
   }
   for (const FaceRef f : faces) {
     if (f && sort) {
@@ -319,6 +334,33 @@ EditCode Editor<C>::settle_faces(std::initializer_list<FaceRef> faces, bool was_
       k_.for_each_loop(f, [&](LoopRef l) { k_.for_each_coedge(l, [&](CoedgeRef c) { refresh_ec(k_.edge_of(c)); }); });
     }
   }
+  return EditCode::Ok;
+}
+
+template <geom::CoordType C> EditCode Editor<C>::sort_cycles()
+{
+  litestl::attr::WriteScope write_scope(guard_);
+  const std::span<const uint32_t> open = pending_.open();
+  if (open.empty()) {
+    return EditCode::Ok;
+  }
+  edit_detail::HalfPlanes<C> hp(k_); /* one cache: the geometry doesn't change here */
+  std::unordered_set<uint32_t> sorted;
+  EditCode code = EditCode::Ok;
+  for (const uint32_t f : open) {
+    k_.for_each_loop(FaceRef(f), [&](LoopRef l) {
+      k_.for_each_coedge(l, [&](CoedgeRef c) {
+        const EdgeRef e = k_.edge_of(c);
+        if (code == EditCode::Ok && sorted.insert(e.i).second) {
+          code = resort_radial(e, {}, &hp);
+        }
+      });
+    });
+    if (code != EditCode::Ok) {
+      return fail_report(code, ident::ElemKind::Face, f);
+    }
+  }
+  pending_.settled();
   return EditCode::Ok;
 }
 

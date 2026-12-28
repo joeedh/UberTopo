@@ -113,6 +113,7 @@ template <geom::CoordType C> EditCode Editor<C>::begin_internal(std::string_view
     label_ = std::string(label);
     captured_.clear();
     kept_.clear();
+    pending_ = {};
     for (auto &t : txn_touched_) {
       t.clear();
     }
@@ -134,6 +135,7 @@ template <geom::CoordType C> EditCode Editor<C>::begin_internal(std::string_view
     s.size[g] = group_of(k_, Grp(g)).size();
   }
   s.regions_dirty = k_.regions_dirty;
+  s.pending = pending_.mark();
   sp_.push_back(s);
   return EditCode::Ok;
 }
@@ -147,6 +149,14 @@ template <geom::CoordType C> EditCode Editor<C>::commit(uint64_t *id)
   if (sp_.empty()) {
     rep_.code = EditCode::NoTransaction;
     return EditCode::NoTransaction;
+  }
+  if (!in_prim_) { /* a primitive's own commit leaves them to a later one */
+    if (const EditCode c = sort_cycles(); c != EditCode::Ok) {
+      const EditReport keep = rep_;
+      rollback();
+      rep_ = keep;
+      return c;
+    }
   }
   if (sp_.size() > 1) {
     sp_.pop_back();
@@ -273,6 +283,7 @@ template <geom::CoordType C> EditCode Editor<C>::rollback()
   const Savepoint s = sp_.back();
   sp_.pop_back();
   restore(log_, s.rows, s.alloc, s.size, s.regions_dirty);
+  pending_.restore(s.pending);
   log_.bytes.resize(int(s.bytes));
   ops_.erase(ops_.begin() + s.ops, ops_.end());
   lineage_.erase(lineage_.begin() + s.lineage, lineage_.end());
@@ -493,8 +504,10 @@ template <geom::CoordType C> EditCode Editor<C>::redo_internal(uint64_t expect)
   else {
     c = begin_internal(t.label);
     for (size_t i = 0; i < t.ops.size() && c == EditCode::Ok; i++) {
+      redo_later_ = t.ops[i].sort_later;
       c = apply_op(t.ops[i]);
     }
+    c = c == EditCode::Ok ? sort_cycles() : c;
     if (c == EditCode::Ok && verify && !(content_hash(k_) == t.post_hash)) {
       rollback();
       mismatch = true;
@@ -534,6 +547,16 @@ template <geom::CoordType C> Editor<C>::Prim::Prim(Editor &e, OpKind kind) : ed(
   outer = !ed.in_prim_;
   if (outer) {
     ed.rep_ = EditReport{};
+    /* a primitive that is its own transaction has no later moment */
+    const bool cuts = (kind == OpKind::SplitFace || kind == OpKind::ConnectLoops) && !ed.sp_.empty();
+    const EditorOptions &opt = ed.opt_;
+    op.sort_later = cuts && (ed.redoing_ ? ed.redo_later_ :
+                                           opt.cycles_at_commit && opt.validate == ValidateMode::OnCommit);
+    ed.sort_later_ = op.sort_later;
+    if (code = op.sort_later ? EditCode::Ok : ed.sort_cycles(); code != EditCode::Ok) {
+      done = true;
+      return;
+    }
   }
   code = ed.begin_internal({});
   if (code != EditCode::Ok) {
