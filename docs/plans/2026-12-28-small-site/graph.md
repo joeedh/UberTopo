@@ -3,7 +3,7 @@
 Part of [plan 9](../2026-12-28-small-site.md), draft 2.
 
 - This is the text of the graph that the prototype ran [run], with the changes of the [pressure test](pressure-test.md): the bed of the drive that spares level places, the masks that count each plant's crown, and the fence's ends beside the gate posts.
-- Not run yet: `offsets`, `leasts` and `mosts` of `place.joint`, which are all `none` here. It has 13 definitions. Those that are new or show something new are below, word for word.
+- Not run yet: `offsets`, `leasts`, `mosts` and `names` of `place.joint`, which are all `none` here. It has 13 definitions. Those that are new or show something new are below, word for word.
 - The ops `row.number`, `row.seed`, `place.points`, `place.joint`, `assembly.place`, `terrain.level`, `terrain.level_along` and `ground.drape` are the [new ones](ops.md). All others exist.
 - The labels `d1` to `d13` come from the canonical order of the text. The final graph of stage 1 can differ in numbers and names.
 
@@ -345,6 +345,8 @@ def d5 group
     leasts = none
     most = value
     mosts = none
+    name = value
+    names = none
   node 80 place.points
     before = none
   node 81 ground.height
@@ -395,6 +397,8 @@ def d5 group
     leasts = none
     most = value
     mosts = none
+    name = value
+    names = none
   node 91 place.connectors
     items = 90 items
     name = value
@@ -427,6 +431,8 @@ def d5 group
     leasts = none
     most = value
     mosts = none
+    name = value
+    names = none
   node 100 section.make
     before = none
     closed = value
@@ -486,6 +492,7 @@ def d5 group
   node 114 assembly.place
     parts = 110 parts
     frames = 113 items
+    before = none
   node 120 curve.polyline
     before = none
     closed = value

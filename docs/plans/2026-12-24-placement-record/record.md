@@ -256,6 +256,7 @@ The instance's points are changed in this order: first y becomes −y if `mirror
 | `mate` | `string` | `fastened`, `revolute` or `slider`. An attached row without this column is fastened |
 | `mate_value` | `float` | The angle in degrees or the distance |
 | `mate_min`, `mate_max` | `float` | The limits. A value outside is an error |
+| `mate_name` | `string` | The name by which `assembly.place` finds the joint, or empty. Added by [plan 9](../2026-12-28-small-site/poses.md) |
 
 - **Example, a gate:** a row with the prototype `leaf`, `attached_to` = the post, `attached_connector` = `hinge`, `mate_connector` = `edge`, `mate_offset` = 0, `mate` = `revolute`, `mate_value` = 90, `mate_min` = 0, `mate_max` = 110.
 - **`mate_offset` and `mate_value` of a slider** are both distances along z, and they add up. The offset is the fixed gap, the value is the motion.

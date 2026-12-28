@@ -1,6 +1,6 @@
 # Procedural plan 9: a small fenced site (G5)
 
-- **Status:** draft 2, after a [pressure test](2026-12-28-small-site/pressure-test.md). **Approved** on 2026-12-28 (PD-042), with one addition: each copy of an assembly can have a pose of its own. The design of the addition is being tested. **Stage 1 is built** ([outcome](2026-12-28-small-site-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-28-small-site/pressure-test.md). **Approved** on 2026-12-28 (PD-042), with one addition: each copy of an assembly can have a pose of its own. [Its design](2026-12-28-small-site/poses.md) ran in a prototype, and a fresh agent is testing it. **Stage 1 is built** ([outcome](2026-12-28-small-site-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 9 of the [tasklist](procedural-tasklist.md) and the generator G5 in [procedural-generators.md](../design/procedural-generators.md#g5-small-site).
 - **Details:** [the ops](2026-12-28-small-site/ops.md), [the graph](2026-12-28-small-site/graph.md), [the proof, the tests and what was tried](2026-12-28-small-site/proof.md).
 - **How claims are marked:** [run] in a throwaway prototype or in the pressure test, [read] in the source, [assumed] neither.
@@ -34,7 +34,7 @@ The whole graph ran in a prototype. It has 107 parts, six lamps, 438 plants and 
 |---|---|---|
 | 1 | **A group with an input of the type `row` runs once for each row,** and its outputs come back as columns | An op with a definition as a parameter: needs new grammar. Tables merged into one: needs rules for ids and draw keys that the site doesn't use. [Comparison](2026-12-28-small-site/ops.md#a-group-that-runs-once-for-each-row) |
 | 2 | **Only cells leave such a run, and no ids.** A building comes back as a prototype, and `place.at` places it | Tables with ids. The question of plan 3 about ids then needs an answer. It can be added later without changing a graph |
-| 3 | **A new op for moving mates,** `place.joint`, with value and limits for all rows or for each | New types in `place.mate`. It is in the kept texts and can't change (PD-017, PD-028) |
+| 3 | **A new op for moving mates,** `place.joint`, with value, limits and a name for all rows or for each | New types in `place.mate`. It is in the kept texts and can't change (PD-017, PD-028) |
 | 4 | **A copied assembly is written out:** each copy has its own rows, and the bodies are shared | A prototype that holds an assembly. It would change drawing, picking, cutting, reading and coredcc, to save 600 rows. [Comparison](2026-12-28-small-site/ops.md#assemblyplace) |
 | 5 | **The heights change before the ground becomes a body.** A level place is exactly level, and slopes lead up or down to it. The bed of a drive spares level places, or it is an error | Cutting the ground: curved ground can't be cut (PD-035). Longer walls that reach down: the ground then lies above the floor on one side |
 | 6 | **The road passes the gate, and a drive joins it.** The drive is a slab on levelled ground | A road that ends at the gate. Roads can only cross the whole tile now [read]. [Question 1](#for-the-owner) |
@@ -50,8 +50,8 @@ The whole graph ran in a prototype. It has 107 parts, six lamps, 438 plants and 
 | 3 | `seed.derive` | `row.seed` |
 | 3 | `merge` and draw keys | Put off. The site has no use for it |
 | 4 | An assembly as one part, seven points to settle | Decision 4. [All seven](2026-12-28-small-site/ops.md#assemblyplace) |
-| 4 | Each copy can have its own joint values | Built in stage 4, as the owner decided. [Question 2](#for-the-owner) |
-| 4 | Room for joints in the record | The four columns are used as planned |
+| 4 | Each copy can have its own joint values | Built in stage 4: columns of the frames, and a list that says which joint reads which. [Design](2026-12-28-small-site/poses.md) |
+| 4 | Room for joints in the record | The four columns are used as planned, with a fifth, `mate_name` |
 | 4 | Prototypes made at one depth | The compound makes its own. Two compounds in one graph would make them twice |
 | 5 | Several buildings from a table (PD-023) | Built with decision 1, for rectangles. Other outlines are put off. [Question 3](#for-the-owner) |
 | 6 | `array.linear`, `array.radial` | Put off. [Question 3](#for-the-owner) |
@@ -67,7 +67,7 @@ The whole graph ran in a prototype. It has 107 parts, six lamps, 438 plants and 
 | `proc/run/run.cc`, `proc/graph/check.cc` | A group node with a table at a `row` input: checks, runs for each row, collecting the columns, row in the error's path. About 150 lines in the prototype |
 | `proc/run/` | An error of an op that gets its input from such a group names the group, also when it had no rows |
 | `proc/nodes/` (new folder `row/`) | The type `row`, `row.number`, `row.seed` |
-| `proc/nodes/place/` | `place.points`, `place.joint`, `assembly.place`. The four columns in `placement.*`, joints, limits and loops in `assembly.*`. `place.mate` and `place.at` take the joint's columns out |
+| `proc/nodes/place/` | `place.points`, `place.joint`, `assembly.place`. The five columns in `placement.*`, joints, limits and loops in `assembly.*`, the list `pose`. One function for the frame of an attached part. `place.mate` and `place.at` take the joint's columns out |
 | `gen/terrain/` | `terrain.level`, `terrain.level_along`, `ground.drape` |
 | `dcc/proc/` | The socket for `row`, and the conversions |
 | forgedcc | A new pin, one test, pictures |
@@ -85,7 +85,7 @@ Each stage is for one fresh agent and ends with its tests passing, all kept text
 3. **Joints.** `place.joint` with its columns, the reader with limits and loops, and `place.mate` and `place.at` that take a joint out.
    - Has to prove: F5, F6, F7, also with mirrored parents and a slider.
    - Ends with pictures of the gate at three angles.
-4. **Copies of an assembly, each with its own pose.** `assembly.place`, and the joint values of each copy. The design of the values is worked out and tested before this stage begins.
+4. **Copies of an assembly, each with its own pose.** `assembly.place`, and the joint values of each copy. The design is in [poses.md](2026-12-28-small-site/poses.md).
    - Has to prove: F8, with refs between three tables, mirrored copies, joints in the copied parts, and 1,000 copies. Also: 12 masts with 12 directions, limits for each copy, and that one changed pose makes no body and moves no other copy.
 5. **The site.** The [graph](2026-12-28-small-site/graph.md) as text and as a document, F1 and F10 to F14 on several sites, a click on a gate leaf and on a copied lamp, and the times.
 6. **forgedcc.** A build with the new library, a test there, pictures, and the times with drawing.
@@ -108,6 +108,7 @@ The site of 200 × 200 m, clang-cl, RelWithDebInfo. Measured with the prototype,
 | 30 buildings, first run, without ground | 137 ms | 200 ms | 400 ms |
 | 100 different buildings, nothing changed | 18 ms | 25 ms | 50 ms |
 | 300 lamps copied, the op alone | 0.6 ms | 5 ms | 20 ms |
+| 300 masts of 4 parts, each with its own pose, the op alone | 1.8 ms | 5 ms | 20 ms |
 
 **Stop, write down what was found, and ask, if:**
 - an old hash, id, draw key, kept text or a line of an existing op would have to change;
