@@ -11,8 +11,9 @@ Status: **draft**, 2026-12-20. The owner accepted the recommendations of §8 (PD
 5](../plans/2026-12-24-simple-building-outcome.md), described in [procedural-buildings.md](procedural-buildings.md)). So are the nodes of stage 2 and G2 (2026-12-25, [plan
 6](../plans/2026-12-24-barriers-and-power-lines-outcome.md), described in [procedural-barriers.md](procedural-barriers.md)), and the nodes of stage 3 and G3 (2026-12-26, [plan
 7](../plans/2026-12-25-terrain-and-road-outcome.md), described in [procedural-terrain.md](procedural-terrain.md)), and the nodes of stage 4 and G4 (2026-12-28, [plan
-8](../plans/2026-12-27-vegetation-stand-outcome.md), described in [procedural-vegetation.md](procedural-vegetation.md)). The other node lists and
-the rest are still proposals. This is not an implementation plan.
+8](../plans/2026-12-27-vegetation-stand-outcome.md), described in [procedural-vegetation.md](procedural-vegetation.md)), and the nodes of stage 5 and G5 (2026-12-28, [plan
+9](../plans/2026-12-28-small-site-outcome.md), described in [procedural-sites.md](procedural-sites.md)). A few nodes were put off, and [nodes.md](procedural-generators/nodes.md) names them.
+The rest is still a proposal. This is not an implementation plan.
 
 | Sections | File |
 |---|---|
@@ -63,7 +64,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **Proves:** regions and their occupancy come out right, openings are real holes with a separate pane face,
   and adding a storey leaves the ids of the others alone. All three hold ([results](../plans/2026-12-24-simple-building-outcome.md#the-proofs)).
 - **State:** built. The graphs are `building.graph.txt` and `house.graph.txt` in `source/ubertopo/tests/data/proc/`. They differ from the description above:
-  - a graph makes one building, and plan 9 repeats it for each row of a table of footprints (PD-023);
+  - a graph makes one building. Since plan 9 a group can run it for each row of a table with places and sizes (PD-023), for rectangles;
   - all storeys have the same outline;
   - pitched roofs need a rectangular plan.
 
@@ -106,7 +107,12 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **Why it is in the set:** vulnerability surveys are about sites (R17), and R18 wants one generator's
   parameters exposed through another.
 - **Depends on:** stages 0 to 5 and G1 to G4.
-- **Proves:** nested groups, per-instance seeds (PD-002), moving mates, and reuse of cached results.
+- **Proves:** nested groups, per-instance seeds (PD-002), moving mates, and reuse of cached results. All hold ([results](../plans/2026-12-28-small-site-outcome/stage-5-site.md)).
+- **State:** built. The graph is `small_site.graph.txt` in `source/ubertopo/tests/data/proc/`, and the [guide](procedural-sites.md) explains it. It differs from the description above:
+  - four camera masts instead of one, each with its own direction (PD-042);
+  - the road passes the gate, and a drive joins it;
+  - buildings from a table are rectangles.
+- **Limits:** parts that stand in each other aren't reported, and the drive and the road aren't joined.
 
 ### Left out, and why
 

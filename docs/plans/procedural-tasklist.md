@@ -18,9 +18,9 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plans 2 to 8 are built and merged, and row 1 with them. Plan 9 is approved and being built. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plans 2 to 8 are built and merged, and row 1 with them. Plan 9 is built and not merged yet. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
-to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what plans [4](#from-plan-4), [5](#from-plan-5), [6](#from-plan-6), [7](#from-plan-7) and [8](#from-plan-8) found.
+to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what plans [4](#from-plan-4), [5](#from-plan-5), [6](#from-plan-6), [7](#from-plan-7), [8](#from-plan-8) and [9](#from-plan-9) found.
 
 | # | Plan | Covers | Needs | Status |
 |---|---|---|---|---|
@@ -32,7 +32,7 @@ to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3),
 | 6 | [Barriers and power lines (G2)](2026-12-24-barriers-and-power-lines.md) | Stage 2: stations, sweep, revolve, mirror, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | built and merged on 2026-12-25 ([UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)). [Outcome](2026-12-24-barriers-and-power-lines-outcome.md) |
 | 7 | [Terrain tile with a road (G3)](2026-12-25-terrain-and-road.md) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 6 | done on 2026-12-26, all seven stages ([outcome](2026-12-25-terrain-and-road-outcome.md)), and merged ([UberTopo#28](https://github.com/joeedh/UberTopo/pull/28), [forgedcc#126](https://github.com/joeedh/forgedcc/pull/126)). [Bumpy ground is slow](2026-12-25-terrain-and-road-outcome.md#times-and-sizes), which the owner accepted (PD-038) |
 | 8 | [Vegetation stand (G4)](2026-12-27-vegetation-stand.md) | Stage 4: scatter, noise, distance queries, the stand as numbers, a size for each instance (PD-019). Queries don't report the region they read (OI-PC-7, closed by PD-041) | 7 | built on 2026-12-28, all ten stages and two extra ones ([outcome](2026-12-27-vegetation-stand-outcome.md), [guide](../design/procedural-vegetation.md)), and merged the same day ([UberTopo#43](https://github.com/joeedh/UberTopo/pull/43), [forgedcc#144](https://github.com/joeedh/forgedcc/pull/144)) |
-| 9 | [Small fenced site (G5)](2026-12-28-small-site.md) | Stage 5: moving mates with limits, a group that runs for each row (`group.map`), nested groups and seeds, assemblies that are copied as one part (PD-018), level ground under buildings. The draft puts off profile inset, arrays, `merge` and buildings with other outlines from a table ([question 3](2026-12-28-small-site.md#for-the-owner)) | 8 | draft 2, [pressure-tested](2026-12-28-small-site/pressure-test.md), approved on 2026-12-28 (PD-042). In progress on the branch `procedural/small-site`: stages 1 to 5 of 7 and the extra stage 5b are built ([outcome](2026-12-28-small-site-outcome.md)) |
+| 9 | [Small fenced site (G5)](2026-12-28-small-site.md) | Stage 5: moving mates with limits, a group that runs for each row (`group.map`), nested groups and seeds, assemblies that are copied as one part (PD-018), level ground under buildings. Profile inset, arrays, `merge` and buildings with other outlines from a table were put off ([question 3](2026-12-28-small-site.md#for-the-owner)) | 8 | built on 2026-12-28, all seven stages and the extra stage 5b ([outcome](2026-12-28-small-site-outcome.md), [guide](../design/procedural-sites.md)), on the branch `procedural/small-site`. Not merged yet |
 | 10 | Straight skeleton | Roofs on any footprint, full inset, parcels | after 9 (PD-006) | to plan |
 | 11 | Water | Lakes and rivers; shorelines need surface intersection queries (P4d) | after 10 (PD-007) | to plan |
 
@@ -134,13 +134,35 @@ What the [terrain tile with a road](2026-12-25-terrain-and-road-outcome.md#for-l
 What the [vegetation stand](2026-12-27-vegetation-stand-outcome.md#for-later-plans) left for each plan. How to use what it built: [procedural-vegetation.md](../design/procedural-vegetation.md).
 
 - **Every plan that adds an op (9 to 11):**
-  - The ops of plan 8 are in the kept texts now and can't change. Only `text_number.add` isn't in one yet.
+  - The ops of plan 8 are in the kept texts now and can't change.
   - A kept text needs enough rows. With 11 plants two faults in the ops went unnoticed, and with 100 plants they were found.
 - **9, small site:**
   - `query.distance` keeps plants clear of areas, lines and placed parts, and `corridor.clearance` of a road with its slopes.
   - Plants that make room for each other have to be in one table. Two groups with plants don't know of each other.
 - **11, water:** a shore can be an area for `query.inside` and `query.distance`.
 - **No plan yet:** coarser forms for distance, grass as numbers, a cut that goes through more than 20,480 copies, faces that a moved road leaves alone and that are kept.
+
+### From plan 9
+
+What the [small site](2026-12-28-small-site-outcome.md#what-is-open) left. How to use what it built: [procedural-sites.md](../design/procedural-sites.md).
+
+**Open points without a plan.** Which of them comes first is the [owner's decision](#open-questions-for-the-owner).
+
+| Point | Why it matters | What it takes |
+|---|---|---|
+| Keep showing the last good output when a graph fails | One wrong number empties all blocks of the site, also the ground and the trees | A rule for the block `ubertopo.Generated`: it keeps its last output, marked as out of date |
+| Report parts that stand in each other | A building on the fence or a lamp in the drive is only seen in a picture. The tests of stage 5 find it, and no op does | An op or a check that compares placed bodies |
+| An op that gives a table back out of an assembly | `assembly.place` gives an assembly, and `wire.span` needs a table. So there are no wires between copied masts with poses | One op, such as `assembly.table` ([more](2026-12-28-small-site-outcome/stage-4-copies.md#doubts)) |
+| The key of the row for a clicked part, in `GeneratedFace` | A script can't get from a clicked lamp or camera to its row in the table. The column `copy_of` knows it | One more member of `GeneratedFace`, asked for by [stage 6](2026-12-28-small-site-outcome/stage-6-forgedcc.md#gaps) |
+| Join the drive and the road | They are separate bodies, with a strip of grass of 0.5 to 0.7 m between them | A road that can end at a gate, or a junction. Junctions come after water in the [generators' plan](../design/procedural-generators.md#left-out-and-why) |
+| Skip whole unchanged rows of a table | A run looks at every row: 18 ms for 100 buildings and 64 ms for 300, also if nothing changed. It only matters above about 100 buildings | A cache for the outputs of a whole row in `proc/run/` |
+
+- **After the merge:** forgedcc's pin has to move from `5a1c3e7` to UberTopo's master.
+- **Every plan that adds an op (10 and 11):**
+  - The ops of plan 9 are in the kept texts now and can't change.
+  - 13 older ops are in no kept text, for example `series.each` and `place.move` ([all of them](2026-12-28-small-site-outcome/stage-7-end.md#older-ops-that-no-kept-text-has)). The next kept text can take them in.
+- **10, straight skeleton:** moving an outline inwards (`profile.inset`), and buildings with other outlines from a table.
+- **When a generator needs them:** arrays (parts in a row, a grid or a ring) and `merge`.
 
 ## Later, not approved yet
 
@@ -167,6 +189,8 @@ From forge-planner, 2026-12-24. No plan has this yet.
 
 ## Open questions for the owner
 
-None. Plan 9's three were answered on 2026-12-28, and it is approved (PD-042). Plan 7's three were answered on 2026-12-26 (PD-035, PD-036 and PD-038), and it is approved (PD-037).
+**Which of plan 9's [open points](#from-plan-9) comes first?** The two that a user of the site meets most often are at the top of the table.
+
+Plan 9's three questions were answered on 2026-12-28, and it is approved (PD-042). Plan 7's three were answered on 2026-12-26 (PD-035, PD-036 and PD-038), and it is approved (PD-037).
 
 Plan 6's three were answered on 2026-12-24 (PD-027 to PD-029), and it is approved (PD-030). Plan 4's four were answered on 2026-12-24 (PD-018 to PD-021, [record](2026-12-24-placement-record.md#for-the-owner)), and it is approved (PD-022). Plan 3's five were answered on 2026-12-23 (PD-013 to PD-017).

@@ -2,8 +2,8 @@
 
 Part of [procedural-generators.md](../procedural-generators.md): its section 5, with the sources it cites. The
 placement record, connectors and fastening are **built** ([plan 4](../../plans/2026-12-24-placement-record-outcome.md), merged 2026-12-24), and
-[procedural-placements.md](../procedural-placements.md) describes them. Joints and whole assemblies as parts are still a **proposal**, for plan 9 of
-the [tasklist](../../plans/procedural-tasklist.md).
+[procedural-placements.md](../procedural-placements.md) describes them. Joints and copies of whole assemblies are **built** too, by
+[plan 9](../../plans/2026-12-28-small-site-outcome.md) (2026-12-28).
 
 ## 5. Assemblies
 
@@ -53,11 +53,11 @@ the [tasklist](../../plans/procedural-tasklist.md).
 - **A missing connector** stops the run. The error names the row and the connectors that there are.
 - **An assembly is copied as a whole** by `assembly.place`, each copy with its own joint values ([guide](../procedural-assembly-copies.md)).
 
-**For plan 9:**
-- **Joint motion is an input of the run.** The skeletal system in coredcc (PD-001) or a simulation can supply
-  it.
+- **Joint motion is an input of the run,** as an ordinary number or a column. The gate of the [site](../procedural-sites.md) opens this way. The skeletal system
+  in coredcc (PD-001) or a simulation can supply it later.
 
 ### What waits
+- An op that gives a table back out of an assembly. Wires between copies with poses need it.
 - Other types of mate. They differ only in which motions are free.
 - A solver for closed loops, relations such as gears, tangent and width mates.
 - Attaching parts by searching for matching geometry, as Onshape's Replicate does. `place.connectors` covers

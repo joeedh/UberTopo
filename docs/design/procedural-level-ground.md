@@ -1,6 +1,6 @@
 # Level ground, and lines on the ground, in a procedural graph
 
-Status: **built** by stages 2 and 5b of [plan 9](../plans/2026-12-28-small-site.md) on 2026-12-28 (outcome: [level ground](../plans/2026-12-28-small-site-outcome/stage-2-ground.md), [roads beside it](../plans/2026-12-28-small-site-outcome/stage-5b-roads.md)). For people who build graphs. The ground itself and roads are in [procedural-terrain.md](procedural-terrain.md).
+Status: **built** by stages 2 and 5b of [plan 9](../plans/2026-12-28-small-site.md) on 2026-12-28 (outcome: [level ground](../plans/2026-12-28-small-site-outcome/stage-2-ground.md), [roads beside it](../plans/2026-12-28-small-site-outcome/stage-5b-roads.md)). For people who build graphs. The ground itself and roads are in [procedural-terrain.md](procedural-terrain.md), and a whole site in [procedural-sites.md](procedural-sites.md).
 
 Curved ground can't be cut. So the heights have to change before `terrain.body` makes a solid of them.
 
@@ -84,6 +84,7 @@ Both `terrain` ops also give `deepest_cut` and `highest_fill`, compared with the
 
 - **`ground.drape` keeps every corner** and adds points between them. A point is named after the corner before it, such as `nw~3`. So parts of a fence keep their ids when another side gets longer.
 - **It takes only straight pieces.** For a road with bends use `ground.follow`.
+- **Drape the original line each time,** and not a line that `ground.drape` made. The added points of the second time would get the same names as those of the first, and that is an error.
 - **The drawn ground isn't exactly the calculated one,** because it consists of flat triangles. Where level ground bends into a slope, the prototype found up to 0.22 m between them. So let posts begin a little below the ground.
 
 ## What is refused
@@ -102,6 +103,7 @@ Both `terrain` ops also give `deepest_cut` and `highest_fill`, compared with the
 | `ground.height: the place "store" is at x 300 and y 26 m, outside the samples of the terrain` | Move it, or make the terrain larger |
 | `the ground isn't level at the place "store", so there is nothing to keep` | Put `terrain.level` before it, with the same places, widths and depths |
 | `the curve has a bend at "b", but only a line of straight pieces can be laid on the ground` | Use `ground.follow` |
+| `two points have the key "a~1"` | The line comes from `ground.drape` already. Link the original line |
 
 ## What it costs
 

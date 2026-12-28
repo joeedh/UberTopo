@@ -1,8 +1,7 @@
 # Procedural generators: the nodes and their order
 
-Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. Stages 0 to 4 are built, except for the nodes that are
-listed there as missing. The nodes of stage 5 are **proposals**. "Exists" was checked in the source on 2026-12-20, and for stages 0 to 4 when
-they were built.
+Part of [procedural-generators.md](../procedural-generators.md): its sections 3 and 4. All stages are built, except for the nodes that are
+listed there as missing. "Exists" was checked in the source on 2026-12-20, and for each stage when it was built.
 
 ## 3. Helper nodes by stage
 
@@ -146,7 +145,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 |---|---|---|---|---|---|---|---|
 | `curve.polyline` | Op | points → curve | Straight runs between points, open or closed | Input keys | G2, G5 | Yes, in stage 1 of [plan 6](../../plans/2026-12-24-barriers-and-power-lines-outcome.md) | S |
 | `curve.stations` | Op | curve, spacing, anchor, spread → Coll of frames with `number`, `next`, `is_last`, `distance`, `corner` | Points at regular distances, or at the corners with equal gaps between them. The wires of G2 need `next` and `is_last` | Station number from the anchor, or (corner key, number in the run) | G2, G3, G5 | Yes, for straight runs, in stage 1 of plan 6. Given marks and curved runs are missing | M |
-| `array.linear`, `array.radial` | Group | count, step → Coll of frames | Frames in a row, grid or ring | (i, j) | G5 | No. Plan 9 has them, since G2 doesn't need them | S |
+| `array.linear`, `array.radial` | Group | count, step → Coll of frames | Frames in a row, grid or ring | (i, j) | G5 | No. Plan 9 put them off until a generator needs them | S |
 | `section.make` | Op | list of corners with keys and classes, closed → section | Checks an outline for `sweep` or `revolve`, open or closed | – | G2, G5 | Yes, in stage 2 of plan 6 | S |
 | `sweep` | Op | section, curve, material → shape | Straight prisms with mitred corners, upright | (path corner, section corner) | G2, G5 | Yes, in stage 2 of plan 6, for straight runs. A minimally twisting one is missing, and a curved `Sweep` surface is planned for P4d | M |
 | `revolve` | Op | section, segments, material → shape | Faceted turned shape: poles, trunks, tanks | (section corner, segment) | G2, G4 | Yes, in stage 2 of plan 6 | S |
@@ -212,7 +211,7 @@ All of these are built, by [plan 8](../../plans/2026-12-27-vegetation-stand.md).
 |---|---|---|---|---|---|---|---|
 | `assembly.place` | Op | assembly, Coll of frames, list of poses → assembly | Copies a finished assembly to each frame. Columns of the frames can give each copy its own joint values. `pose.add` makes the list inside a group | (frame's id, part's id) | G5 | Yes, in [stage 4 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-4-copies.md) | M |
 | `place.joint` | Op | As `place.mate`, with another `type`, and with value, limits and name, each also as a column → Coll | Attaches parts that turn (`revolute`) or slide (`slider`). Another value makes no body again | Kept | G5 | Yes, in [stage 3 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-3-joints.md) | M |
-| `profile.inset` | Op | Profile, distance → Profile | Moves edges inward; refuses if an edge would vanish | (source edge) | G5 | No (`curves/offset.h` offsets road curves only) | M |
+| `profile.inset` | Op | Profile, distance → Profile | Moves edges inward; refuses if an edge would vanish | (source edge) | G5 | No. Put off to plan 10 (`curves/offset.h` offsets road curves only) | M |
 | a group with a `row` input (`group.map` in older documents) | Structural | Coll, other inputs → a column for each output | Runs the group once for each row. A rule for groups, not an op | The table's ids | G5 | Yes, in [stage 1 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-1-rows.md) | M |
 | `row.number` | Op | row, name → number | A number from a column of the row | – | G5 | Yes, in stage 1 of plan 9 | S |
 | `row.seed` | Op | row, seed, name → seed | A seed for each row, from its draw key | – | G5 | Yes, in stage 1 of plan 9 | S |
@@ -235,7 +234,7 @@ Each generator was walked through its nodes.
 | G2 | section.make → revolve, and extrude → shape.mirror → body.finish → proto.make.body with connector.add (pole, insulator, cross-arm); curve.polyline → curve.stations → place.offset (ground heights) → place.at (poles) → place.connectors → place.at → place.mate (cross-arms) → place.connectors → filter (by the connector's kind) → place.at → place.mate (insulators) → place.connectors → filter, attr.join → wire.span; for one body: assembly.add → body.realize; section.make → sweep (fence, wall) → body.finish → body.set_columns (porosity) → proto.make.body → place.set → output | 2 |
 | G3 | input → terrain.grid → terrain.body; curve.alignment → curve.stations; road.section → corridor.fit → corridor.place → body.finish → output | 3 |
 | G4 | sample.lattice → random.pick, random.value, column.by_text → prune.spacing → query.inside, query.distance, corridor.clearance, field.noise → logic, filter → ground.height, place.offset, random.turn, place.turn → random.pick, column.join_text, column.lookup → place.at (section.make → revolve → body.finish → proto.make.body for the plants) → stand.measure, aggregate, stand.layers → output | 4 |
-| G5 | profile.inset → layout.grid → a group for each row (G1, with `row.seed`) → group (G2, G3, G4) → place.mate (gate, mast) → merge → output | 5 |
+| G5 | input → terrain.grid → ground.follow, terrain.level_along (beside the road) → place.points, column.by_text, attr.set → ground.height, place.offset → terrain.level → ground.drape, terrain.level_along (drive) → a group for each row (G1, with `row.number` and `row.seed`) → place.at → groups for fence, gate, mast and lamp (G2) → place.joint (gate, camera) → assembly.add → assembly.place (masts, lamps) → corridor.fit → corridor.keep_clear → corridor.place → G4 for the plants → output | 5 |
 
 **G2's whole path is proven:** plan 6 ran it from texts without coredcc, as a line of placed parts, as a line of joined poles, and as a fence with a noise wall
 ([stage 5](../../plans/2026-12-24-barriers-and-power-lines-outcome/stage-5-proof.md)). The insulators sit on connectors of the cross-arm, so no array is needed.
@@ -246,6 +245,9 @@ Each generator was walked through its nodes.
 **G4's whole path is proven:** plan 8 ran it from texts without coredcc, as a wood of 2 km × 2 km with a road, a clearing and a power line
 ([stage 9](../../plans/2026-12-27-vegetation-stand-outcome/stage-9-proof.md)). The spacing comes before the masks, and not after them as this table had it: a mask
 then takes plants out and moves no other one.
+
+**G5's whole path is proven:** plan 9 ran it from texts without coredcc, as a compound with a road and a wood on 18 different sites
+([stage 5](../../plans/2026-12-28-small-site-outcome/stage-5-site.md)). It needed neither `profile.inset` nor `merge`.
 
 **G1's whole path is proven:** plan 5 ran it from a text without coredcc, once with a flat roof and once with `roof.pitched`, with a `switch` for the level of
 detail before the materials ([stage 5](../../plans/2026-12-24-simple-building-outcome/stage-5-proof.md)).
