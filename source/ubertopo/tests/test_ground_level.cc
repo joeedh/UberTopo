@@ -204,6 +204,33 @@ void test_too_close()
   UT_CHECK(LevelBench(c).fails(ErrorCode::OpFailed, "the places \"a\" and \"b\" are too close"));
   c.places[2].height = -1;
   UT_CHECK(LevelBench(c).fails(ErrorCode::OpFailed, "the places \"c\" and \"b\" are too close"));
+  /* of two equal places, the message doesn't name the one that comes first in the table */
+  c.places = {{"a", 0, 0, 4, 4, 0}, {"b", 1, 0, 4, 4, 0}, {"c", 2, 0, 4, 4, 9}};
+  b.use_case(c);
+  UT_CHECK(!b.attempt());
+  const std::string error = b.error();
+  std::swap(c.places[0], c.places[1]);
+  b.use_case(c);
+  UT_CHECK(!b.attempt() && b.error() == error);
+}
+
+/* One fixed sample is higher than all others around it. They fit only if the slope allows that too. */
+void test_uneven_block()
+{
+  const terrain::SampleGrid grid{9, 9, 1};
+  litestl::util::Vector<terrain::FixedSample> fixed;
+  for (int i = 0; i < grid.size(); i++) {
+    const int row = i / 9, column = i % 9;
+    if (row >= 2 && row <= 6 && column >= 2 && column <= 6) {
+      fixed.append({i, i == 40 ? 1.0 : 0.0});
+    }
+  }
+  litestl::util::Vector<double> heights;
+  heights.resize(grid.size());
+  std::fill(heights.begin(), heights.end(), 0.0);
+  terrain::SteepPair steep;
+  UT_CHECK(!terrain::lead_to_fixed(grid, fixed, 0.6, heights, steep) && steep.high == 40 && steep.slope == 1);
+  UT_CHECK(terrain::lead_to_fixed(grid, fixed, 1, heights, steep) && heights[40] == 1);
 }
 
 /* ---- The edge, and nothing to do ---- */
@@ -382,6 +409,7 @@ int main(int argc, char **argv)
   test_random();
   test_far_slopes();
   test_too_close();
+  test_uneven_block();
   test_edges();
   test_refused();
   UT_CHECK(is_text(got[0], kHashes[0]));
