@@ -127,7 +127,8 @@ int64_t BodyMesh::bytes() const
 }
 
 void find_kinds(std::span<const PlacedBody *const> drawn, std::span<const int> which,
-                std::span<const TessellatedBody> different, const MeshLimits &limits, uint64_t most, PlacedMesh &out)
+                std::span<const std::shared_ptr<const TessellatedBody>> different, const MeshLimits &limits,
+                uint64_t most, PlacedMesh &out)
 {
   /* by different body: what stands for its counts, and then the key of its mesh */
   Vector<Fit> fit;
@@ -142,7 +143,7 @@ void find_kinds(std::span<const PlacedBody *const> drawn, std::span<const int> w
     first[which[i]] = int(i);
   }
   for (size_t d = 0; d < different.size(); d++) {
-    const TessellatedBody &t = different[d];
+    const TessellatedBody &t = *different[d];
     fit[d] = fit_of(drawn[first[d]]->content(), t, limits);
     if (fit[d] != Fit::No) {
       any = true;
@@ -161,7 +162,7 @@ void find_kinds(std::span<const PlacedBody *const> drawn, std::span<const int> w
   Vector<double3> bent;
   for (size_t d = 0; d < different.size(); d++) {
     if (fit[d] != Fit::No && (*times.lookup_ptr(key[d]) < kCopyTimes ||
-                              !mesh_key(*drawn[first[d]], different[d], bent, key[d]))) {
+                              !mesh_key(*drawn[first[d]], *different[d], bent, key[d]))) {
       fit[d] = Fit::No;
     }
   }
@@ -211,7 +212,7 @@ void find_kinds(std::span<const PlacedBody *const> drawn, std::span<const int> w
     k.listed = int(out.kinds.size());
     const std::shared_ptr<const BodyMesh> *made = meshes.lookup_ptr(key[k.body]);
     BodyKind kind;
-    kind.mesh = made ? *made : make_mesh(*drawn[first[k.body]], different[k.body], key[k.body]);
+    kind.mesh = made ? *made : make_mesh(*drawn[first[k.body]], *different[k.body], key[k.body]);
     kind.material = *k.material;
     if (!made) {
       meshes.add(key[k.body], kind.mesh);

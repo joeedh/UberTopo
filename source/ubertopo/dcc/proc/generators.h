@@ -100,6 +100,12 @@ public:
   {
     return cache_;
   }
+  /** The triangles of the large bodies that the blocks show, so that a change of something else doesn't make them
+   * again. After an update there are none of other bodies. The blocks' own sizes (byteSize) don't have them. */
+  shape::KeptTriangles &kept_triangles()
+  {
+    return kept_;
+  }
   /** How many graphs have a bridge. */
   size_t bridges() const
   {
@@ -121,6 +127,8 @@ private:
   litestl::util::Map<coredcc::BlockId, std::shared_ptr<ProcBridge>> bridges_;
   /** By GeneratedOutput::shown. A mesh, and what finds its faces, live as long as a block shows them. */
   litestl::util::Map<proc::Hash128, std::weak_ptr<const GeneratedPicking>> meshes_;
+  /** For all blocks, as several can show the same body. */
+  shape::KeptTriangles kept_;
   GeneratorCounts counts_;
   bool list_bodies_ = false;
   /** Library::epoch() at the last forget_unused(). */

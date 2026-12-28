@@ -268,12 +268,12 @@ bool within(const Totals &sum, uint64_t materials, const MeshLimits &most, strin
 } // namespace
 
 bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &limits, PlacedMesh &out, string &why,
-                       const CopyRule &rule)
+                       const CopyRule &rule, KeptTriangles *kept)
 {
   out = PlacedMesh();
   /* By pointer, as the results of one run share their bodies. */
   litestl::util::Map<const proc::Object *, int> number;
-  Vector<TessellatedBody, 1> different;
+  Vector<std::shared_ptr<const TessellatedBody>, 1> different;
   Vector<int, 1> which; /* for each of the drawn ones: its place in `different` */
   Vector<const PlacedBody *, 1> drawn;
   Vector<std::string_view, 1> names;
@@ -297,12 +297,17 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
     }
     else {
       number.add(b.body.get(), at);
-      different.append(TessellatedBody());
-      different.last().build(b.content());
+      std::shared_ptr<const TessellatedBody> triangles = kept ? kept->take(b.body.get()) : nullptr;
+      if (!triangles) {
+        auto made = std::make_shared<TessellatedBody>();
+        made->build(b.content());
+        triangles = std::move(made);
+      }
+      different.append(std::move(triangles));
     }
     which.append(at);
     drawn.append(&b);
-    out.wires += different[at].wires;
+    out.wires += different[at]->wires;
   }
   if (rule.on && rule.most > out.wires) {
     find_kinds({drawn.data(), drawn.size()}, {which.data(), which.size()}, {different.data(), different.size()}, limits,
@@ -316,7 +321,7 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
   };
   for (size_t i = 0, next = 0; i < drawn.size(); i++) {
     const PlacedBody &b = *drawn[i];
-    const TessellatedBody &t = different[which[i]];
+    const TessellatedBody &t = *different[which[i]];
     sum.faces += t.rows;
     if (is_copy(i, next)) {
       continue;
@@ -349,7 +354,7 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
   uint32_t first_vertex = 0, first_index = 0;
   for (size_t i = 0, next = 0; i < drawn.size(); i++) {
     const PlacedBody &b = *drawn[i];
-    const TessellatedBody &t = different[which[i]];
+    const TessellatedBody &t = *different[which[i]];
     out.placements.append(PlacedMesh::Placement{b.body, b.id, out.faces, b.matrix, b.scale, b.material});
     first_part.append(uint32_t(out.parts.size()));
     if (is_copy(i, next)) {
@@ -386,7 +391,7 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
       while (n >= first_part[i + 1]) {
         i++;
       }
-      const TessellatedBody &t = different[which[i]];
+      const TessellatedBody &t = *different[which[i]];
       write_part(*drawn[i], t, t.mesh.parts[n - first_part[i]], out.parts[n], bent, out, boxes[n]);
     }
   });
@@ -402,6 +407,11 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
       out.hi[c] = any ? std::max(out.hi[c], box.hi[c]) : box.hi[c];
     }
     any = any || box.any;
+  }
+  for (size_t i = 0, next = 0; kept && i < drawn.size(); i++) {
+    if (!is_copy(i, next)) {
+      kept->add(drawn[i]->body, different[which[i]]);
+    }
   }
   return true;
 }

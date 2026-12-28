@@ -48,6 +48,9 @@ ut_test(dcc/test_dcc_proc_roads.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops 
 ut_test(dcc/test_dcc_proc_barriers.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 # 5.6 s in RelWithDebInfo: three graphs with joined bodies, each run several times
 set_property(TEST test_dcc_proc_barriers APPEND PROPERTY LABELS san_slow)
+ut_test(dcc/test_dcc_proc_generated_ground.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+# 13 s in RelWithDebInfo
+set_property(TEST test_dcc_proc_generated_ground APPEND PROPERTY LABELS san_slow)
 ut_test(dcc/test_dcc_proc_stand.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 # 3.8 s in RelWithDebInfo
 set_property(TEST test_dcc_proc_stand APPEND PROPERTY LABELS san_slow)
@@ -62,6 +65,6 @@ foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators tes
              test_dcc_proc_generated_copies test_dcc_proc_generated_copy_picks test_dcc_proc_generated_sizes
              test_dcc_proc_generated_spaces test_dcc_proc_generated_kept
              test_dcc_proc_generated_random test_dcc_proc_heights test_dcc_proc_lines
-             test_dcc_proc_roads test_dcc_proc_stand)
+             test_dcc_proc_roads test_dcc_proc_stand test_dcc_proc_generated_ground)
   target_compile_definitions(${name} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach()

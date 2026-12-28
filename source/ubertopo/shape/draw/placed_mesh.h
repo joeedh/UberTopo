@@ -22,6 +22,7 @@
 #include "ubertopo/proc/value/datum.h"
 #include "ubertopo/shape/body/body.h"
 #include "ubertopo/shape/draw/body_mesh.h"
+#include "ubertopo/shape/draw/kept_triangles.h"
 
 #include <span>
 
@@ -144,8 +145,11 @@ struct PlacedMesh : DrawnFaces {
  *
  * The bodies that @p rule asks for become copies. All other numbers and arrays are the same with and without it.
  *
+ * With @p kept, a body that is in there isn't split again, and the large ones of this mesh go in. The mesh is the same
+ * to the last bit with and without it. If there is no mesh, nothing goes in.
+ *
  * False, with a reason, if the mesh would be over a limit, or if a point is too far away for a float. */
 bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &limits, PlacedMesh &out, string &why,
-                       const CopyRule &rule = CopyRule());
+                       const CopyRule &rule = CopyRule(), KeptTriangles *kept = nullptr);
 
 } // namespace ubertopo::shape
