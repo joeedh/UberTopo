@@ -10,7 +10,10 @@
 
 #include "ubertopo/dcc/proc/height_commands.h"
 
+#include "coredcc/command/snapshot_audit.h"
+
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <functional>
 
@@ -202,8 +205,11 @@ void test_changes()
   UT_CHECK(w.redo() && w.state(a.block) == State::Stale && update(w, gens).size() == 2 && w.undo());
   UT_CHECK(update(w, gens).size() == 2);
 
-  /* the same samples written again: another stamp, but no run */
-  UT_CHECK(w.set(samples, 0, 0, 1, 1, {h.at(0, 0)}) && w.state(a.block) == State::Stale);
+  /* the same samples written again: nothing is stale */
+  UT_CHECK(w.set(samples, 0, 0, 1, 1, {h.at(0, 0)}) && w.state(a.block) == State::Ready && update(w, gens).size() == 0);
+  /* another sample and back before the update: another stamp, but no run */
+  UT_CHECK(w.set(samples, 0, 0, 1, 1, {h.at(0, 0) + 1}) && w.set(samples, 0, 0, 1, 1, {h.at(0, 0)}));
+  UT_CHECK(w.state(a.block) == State::Stale);
   UT_CHECK(update(w, gens).size() == 0 && w.state(a.block) == State::Ready);
   /* a block that no graph uses */
   const cd::BlockId alone = w.heights(h, "Alone");
@@ -217,6 +223,50 @@ void test_changes()
     UT_CHECK(bridge.translate(a.graph));
     UT_CHECK(i == 0 ? w.set(samples, 2, 2, 1, 1, {7}) : i == 1 ? w.undo() : i == 2 ? w.redo() : w.undo());
   }
+}
+
+/* Samples that are there already are no undo step, and the block keeps its grid. */
+void test_nothing_to_do()
+{
+  Land w;
+  const Heights h(5, 7, test::hill);
+  const cd::BlockId id = w.heights(h);
+  const auto part = [&](int row, int column, int rows, int columns) {
+    std::vector<double> v;
+    for (int j = 0; j < rows; j++) {
+      for (int i = 0; i < columns; i++) {
+        v.push_back(w.grid(id).samples()[size_t((row + j) * w.grid(id).columns() + column + i)]);
+      }
+    }
+    return v;
+  };
+  cd::SnapshotAudit &audit = w.rt.ext<cd::SnapshotAudit>();
+  const auto nothing = [&](int row, int column, int rows, int columns) {
+    const proc::Grid *grid = &w.grid(id);
+    const cd::HistoryState s0 = w.history.state();
+    audit.setEnabled(true);
+    UT_CHECK(w.set(id, row, column, rows, columns, part(row, column, rows, columns)));
+    audit.setEnabled(false);
+    const cd::HistoryState s1 = w.history.state();
+    UT_CHECK(s1.serial == s0.serial && s1.undoId == s0.undoId && s1.redoId == s0.redoId && &w.grid(id) == grid);
+  };
+  /* one step, and one that is undone, which must stay */
+  UT_CHECK(w.set(id, 2, 3, 1, 2, {0.0, 8.0}) && w.set(id, 0, 0, 1, 1, {5.0}) && w.undo() && w.history.canRedo());
+  nothing(0, 0, 5, 7);
+  nothing(2, 3, 1, 2);
+  nothing(4, 6, 1, 1);
+  UT_CHECK(audit.findings() == 0);
+  UT_CHECK(w.redo() && w.grid(id).samples()[0] == 5.0 && w.undo());
+
+  /* the last sample of a rectangle differs; -0 in place of 0 */
+  const uint64_t step = w.history.state().undoId;
+  const std::vector<double> from = part(1, 2, 2, 3);
+  std::vector<double> to = from;
+  to[5] += 1;
+  UT_CHECK(w.set(id, 1, 2, 2, 3, to) && w.history.state().undoId != step && part(1, 2, 2, 3) == to);
+  UT_CHECK(w.undo() && part(1, 2, 2, 3) == from && w.redo() && part(1, 2, 2, 3) == to && w.undo());
+  UT_CHECK(w.set(id, 2, 3, 1, 1, {-0.0}) && w.history.state().undoId != step && std::signbit(part(2, 3, 1, 1)[0]));
+  UT_CHECK(w.undo() && w.history.state().undoId == step && !std::signbit(part(2, 3, 1, 1)[0]));
 }
 
 void test_deleted()
@@ -371,6 +421,7 @@ int main(int argc, char **argv)
   }
   test_commands();
   test_changes();
+  test_nothing_to_do();
   test_deleted();
   test_same_as_without();
   test_damaged();

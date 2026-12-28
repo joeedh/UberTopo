@@ -13,10 +13,13 @@
  *
  * - a co that would bend a face is refused with what helps, and bends it in a
  *   complex that allows that, as setPositions does;
+ * - a write of the value that is there, and a drag that ends where it began,
+ *   are no undo step;
  * - keys: a badly spelled one is InvalidArgument, a duplicated ID ambiguous;
  * - a sub without redo, run inside an EditCommand's transaction, is refused. */
 
 #include "dcc_rig.h"
+#include "nothing_to_do.h"
 
 #include "coredcc/api/change_bus.h"
 #include "coredcc/api/resolve.h"
@@ -234,10 +237,11 @@ void test_gesture_folds()
   const ident::PersistentId h0 = content_hash(d.k(d.r.a));
   const int size0 = d.r.history.size();
   const uint64_t g = cd::beginGesture(d.r.rt);
-  /* the first tick writes the value already there: the editor still commits
-   * a transaction for it, and it folds like any other */
-  UT_CHECK(d.set(fp, 0.0, g).ok());
+  /* the first tick writes the value already there, which is no step. Neither is
+   * the second of two ticks with one value, and the gesture goes on after it */
+  UT_CHECK(d.set(fp, 0.0, g).ok() && d.r.history.size() == size0);
   for (int i = 1; i <= 20; i++) {
+    UT_CHECK(d.set(fp, 0.1 * i, g).ok());
     UT_CHECK(d.set(fp, 0.1 * i, g).ok());
     cd::CommandRecord *head = d.r.history.head();
     const ComplexSet *cs = head ? head->command().as<ComplexSet>() : nullptr;
@@ -245,14 +249,43 @@ void test_gesture_folds()
   }
   UT_CHECK(d.r.history.size() == size0 + 1);
   const ComplexSet *cs = d.r.history.head()->command().as<ComplexSet>();
-  UT_CHECK(cs && cs->handles().size() == 21); /* one transaction per tick */
-  if (cs && cs->handles().size() != 21) {
+  UT_CHECK(cs && cs->handles().size() == 20); /* one transaction for each tick that changed the value */
+  if (cs && cs->handles().size() != 20) {
     fprintf(stderr, "  gesture: %zu handles\n", cs->handles().size());
   }
   UT_CHECK(std::abs(d.get(fp) - 2.0) < 1e-6);
   /* one undo step; cancelGesture restores the hash */
   UT_CHECK(cd::cancelGesture(*d.ctx, g).ok());
   UT_CHECK(content_hash(d.k(d.r.a)) == h0 && d.r.history.size() == size0);
+  d.no_clears(d.r.a);
+}
+
+/* the value that is there: no step, for a column's value and for a position */
+void test_same_value()
+{
+  {
+    Dp d;
+    const std::string fp = d.face_path("a", d.face_id(d.r.a));
+    check_nothing_to_do(
+        d.r, [&] { UT_CHECK(d.set(fp, 0.1).ok()); }, /* f32: not 0.1 exactly */
+        [&] { UT_CHECK(d.set(fp, 0.1).ok()); });
+    d.no_clears(d.r.a);
+  }
+  Dp d;
+  const std::string vp = d.vert_path("a", d.free_vert(d.r.a));
+  check_nothing_to_do(
+      d.r, [&] { UT_CHECK(d.set_co(vp, 0.5, 0.25, 0.0).ok()); },
+      [&] { UT_CHECK(d.set_co(vp, 0.5, 0.25, 0.0).ok()); });
+  /* -0 in place of 0 is a change */
+  const std::string fp2 = d.face_path("a", d.face_id(d.r.a, 1));
+  const auto z = [&] { return cd::getValue(*d.ctx, vp)->component(2); };
+  const int size = d.r.history.size();
+  UT_CHECK(!std::signbit(d.get(fp2)) && d.set(fp2, -0.0).ok() && std::signbit(d.get(fp2)));
+  UT_CHECK(!std::signbit(z()) && d.set_co(vp, 0.5, 0.25, -0.0).ok() && std::signbit(z()));
+  UT_CHECK(d.r.history.size() == size + 2);
+  UT_CHECK(d.r.undo().ok() && d.r.undo().ok() && !std::signbit(d.get(fp2)) && !std::signbit(z()));
+  UT_CHECK(d.r.redo().ok() && d.r.redo().ok() && std::signbit(d.get(fp2)) && std::signbit(z()));
+  d.r.check();
   d.no_clears(d.r.a);
 }
 
@@ -798,6 +831,48 @@ void test_drag_ends()
   }
 }
 
+/* A drag that ends with every value as it was is no step, whether it wrote others on the way or nothing at all. Its
+ * writes did move the version, unlike a command's that finds nothing to do. */
+void test_drag_back()
+{
+  Dp d;
+  UT_CHECK(cd::registerSceneCommands(d.r.rt).ok()); /* for saving */
+  const std::string fa = d.face_path("a", d.face_id(d.r.a));
+  const std::string vp = d.vert_path("a", d.free_vert(d.r.a));
+  UT_CHECK(d.set(fa, 1).ok() && d.set_co(vp, 0.5, 0.25, 0.125).ok());
+  const ident::PersistentId h = content_hash(d.k(d.r.a));
+  UT_CHECK(d.set(fa, 2).ok());
+  const ident::PersistentId later = content_hash(d.k(d.r.a));
+  UT_CHECK(d.r.undo().ok() && content_hash(d.k(d.r.a)) == h);
+  cd::SnapshotAudit &audit = d.r.rt.ext<cd::SnapshotAudit>();
+  audit.setEnabled(true);
+  for (int ticks = 0; ticks < 4; ticks++) {
+    const cd::HistoryState s0 = d.r.history.state();
+    const uint32_t done = d.r.journal(d.r.a).undo_count();
+    const std::vector<uint8_t> file = saved(d.r);
+    UT_CHECK(begin_drag(d, d.r.a).ok());
+    for (int i = ticks; i > 0; i--) { /* the last tick writes what was there */
+      UT_CHECK(write_f(d, fa, i).ok() && write_co(d, vp, 0.5 * i, 0.25, 0.125).ok());
+    }
+    UT_CHECK(d.r.ex.commit(*d.ctx).ok());
+    const cd::HistoryState s1 = d.r.history.state();
+    UT_CHECK(s1.serial == s0.serial && s1.undoId == s0.undoId && s1.redoId == s0.redoId);
+    UT_CHECK(d.r.journal(d.r.a).undo_count() == done && content_hash(d.k(d.r.a)) == h && saved(d.r) == file);
+    UT_CHECK(d.r.redo().ok() && content_hash(d.k(d.r.a)) == later); /* still there */
+    UT_CHECK(d.r.undo().ok() && content_hash(d.k(d.r.a)) == h);
+    d.r.check();
+  }
+  audit.setEnabled(false);
+  UT_CHECK(audit.findings() == 0);
+  /* one value isn't back: a step */
+  UT_CHECK(begin_drag(d, d.r.a).ok() && write_f(d, fa, 3).ok() && write_co(d, vp, 0.5, 0.25, 0.125).ok());
+  const uint64_t before = d.r.history.state().undoId;
+  UT_CHECK(d.r.ex.commit(*d.ctx).ok() && d.r.history.state().undoId != before);
+  UT_CHECK(d.r.undo().ok() && content_hash(d.k(d.r.a)) == h && d.r.redo().ok() && d.get(fa) == 3.0);
+  d.r.check();
+  d.no_clears(d.r.a);
+}
+
 } // namespace
 
 int main()
@@ -806,6 +881,7 @@ int main()
   test_set_undo_redo();
   test_raw_set_refused();
   test_gesture_folds();
+  test_same_value();
   test_in_exec();
   test_watcher();
   test_keys();
@@ -819,6 +895,7 @@ int main()
   test_preflight_history_lost();
   test_drag_two_paths();
   test_drag_ends();
+  test_drag_back();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

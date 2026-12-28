@@ -568,7 +568,7 @@ void run(uint64_t seed, int steps)
          "inside)\n",
          s.at_marks, s.at_dirty, s.at_refused, s.at_refused_dirty_redo, s.at_inside_refused);
   UT_CHECK(s.at_marks > 0 && s.at_dirty > 0 && s.at_refused > 0 && s.at_refused_dirty_redo > 0);
-  printf("  moves by positions: %d, %d refused\n", s.moves, s.moves_refused);
+  printf("  moves by positions: %d, %d refused, %d by nothing\n", s.moves, s.moves_refused, s.moves_still);
   UT_CHECK(s.moves > 0 && s.moves_refused > 0);
   printf("  unwraps: %d (%d into a new layout)\n", s.unwraps, s.unwraps_created);
   UT_CHECK(s.unwraps > s.unwraps_created && s.unwraps_created > 0);

@@ -10,6 +10,7 @@
 #include "ubertopo/dcc/complex_positions.h"
 
 #include <algorithm>
+#include <cstring>
 
 namespace {
 
@@ -347,7 +348,8 @@ struct WorldCommands : WorldBase {
    * (the box's) back near the origin, so that mark_at's points still reach the
    * box: a translation keeps every face exactly planar, so it succeeds. Else
    * one vertex a unit along an axis, which bends its faces (refused) unless
-   * none is at it; or that vertex given twice, refused before the exec. */
+   * none is at it; or that vertex given twice, refused before the exec. The
+   * translation can be by nothing, which is no undo step. */
   void move_positions(cd::BlockHandle h, int i)
   {
     const Complex<C> &k = r.data(h).complex();
@@ -403,8 +405,17 @@ struct WorldCommands : WorldBase {
     UT_CHECK(in.set("positions", cd::PropValue::ofBytes(std::span<const uint8_t>(
                                      reinterpret_cast<const uint8_t *>(ps.data()), ps.size() * sizeof(double))))
                  .ok());
+    bool still = true; /* every vertex is there already, to the last bit */
+    for (size_t j = 0; j < moved.size(); j++) {
+      const d3 at = k.pos(VertRef(moved[j]));
+      for (int c = 0; c < 3; c++) {
+        const double was = at[c];
+        still = still && std::memcmp(&was, &ps[3 * j + size_t(c)], sizeof(double)) == 0;
+      }
+    }
     const ident::PersistentId before = content_hash(k);
     const int steps0 = r.history.size();
+    const uint64_t serial0 = r.history.state().serial, version0 = k.version();
     Probe p;
     p.probe_start(k);
     const cd::Result<cd::PropertyBag> out = r.ex.run(r.ctx, *def, std::move(in));
@@ -417,7 +428,12 @@ struct WorldCommands : WorldBase {
     if (mode == 7) {
       UT_CHECK(!out.ok() && out.status().code() == cd::StatusCode::InvalidArgument);
     }
-    if (out.ok()) {
+    if (out.ok() && still) {
+      UT_CHECK(r.history.state().serial == serial0 && k.version() == version0 && content_hash(k) == before);
+      UT_CHECK(uint64_t(out->get("version")->asInt()) == version0);
+      st.moves_still++;
+    }
+    else if (out.ok()) {
       p.post = content_hash(r.data(h).complex());
       p.has_post = true;
       r.occupancy_probes[r.history.head()->command().as<dcc::ComplexSetPositions<C>>()] = p;

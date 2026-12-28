@@ -1,9 +1,11 @@
 /* ubertopo.complex.setPositions (forgedcc's script geometry plan §3.5): the
  * top face up by keys and by ids, as one undo step; expectVersion; each
  * refusal, with the face's key in a refused move's message; a box turned by its
- * corners; and inputs that a later run doesn't inherit. */
+ * corners; inputs that a later run doesn't inherit; and no undo step when every
+ * vertex is at its position already. */
 
 #include "dcc_rig.h"
+#include "nothing_to_do.h"
 
 #include "ubertopo/dcc/complex_positions.h"
 #include "ubertopo/topo/io.h"
@@ -302,6 +304,79 @@ void test_not_remembered()
   }
 }
 
+/* ---- every vertex is there already: no step, with split and without ---- */
+void test_nothing_to_do()
+{
+  for (const bool split : {false, true}) {
+    Pos p;
+    const std::vector<PersistentId> top = p.top();
+    /* with split, one corner goes up and its faces are split */
+    const std::vector<double> to = split ? std::vector<double>{0, 0, 5 * kU} : Pos::top_at(5);
+    const std::vector<PersistentId> moved = split ? std::vector<PersistentId>{top[0]} : top;
+    const auto run = [&](const std::vector<PersistentId> &vs, const std::vector<double> &ps) {
+      const cd::PropValue ids = ids_bytes(vs);
+      cd::PropertyBag in = p.inputs(nullptr, &ids, ps);
+      UT_CHECK(in.set("split", cd::PropValue::ofBool(split)).ok());
+      return p.run(std::move(in));
+    };
+    const auto again = [&](const std::vector<PersistentId> &vs, const std::vector<double> &ps) {
+      const uint64_t version = p.k().version();
+      const cd::Result<cd::PropertyBag> out = run(vs, ps);
+      UT_CHECK(out.ok() && uint64_t(out->get("version")->asInt()) == version && p.k().version() == version);
+      UT_CHECK(out.ok() && out->get("faceIds")->asBytes().empty() && out->get("sourceIds")->asBytes().empty());
+    };
+    check_nothing_to_do(
+        p.r,
+        [&] {
+          const cd::Result<cd::PropertyBag> out = run(moved, to);
+          UT_CHECK(out.ok() && out->get("faceIds")->asBytes().empty() == !split);
+        },
+        [&] {
+          again(moved, to);
+          /* a corner that never moved. A size below 2^-150 is stored as 0 */
+          again({p.id_at(0, 0, 0)}, {0, 1e-60, 0});
+        });
+  }
+}
+
+/* ---- one bit of one vertex among several is a move ---- */
+void test_small_changes()
+{
+  for (const bool split : {false, true}) {
+    Pos p;
+    UT_CHECK(cd::registerSceneCommands(p.r.rt).ok());
+    UT_CHECK(p.r.run(p.r.add, p.r.a, 1).ok()); /* a vertex on its own, the newest */
+    const uint32_t row = dcc::datapath_detail::nth_live(p.k(), Grp::Verts, int(p.k().verts.live_count()) - 1);
+    const d3 at = p.k().pos(VertRef(row));
+    std::vector<PersistentId> vs = p.top();
+    vs.push_back(p.k().vert_id(VertRef(row)));
+    const auto run = [&](double x, double y) {
+      std::vector<double> ps = Pos::top_at(4);
+      ps.insert(ps.end(), {x, y, at[2]});
+      const cd::PropValue ids = ids_bytes(vs);
+      cd::PropertyBag in = p.inputs(nullptr, &ids, ps);
+      UT_CHECK(in.set("split", cd::PropValue::ofBool(split)).ok());
+      return p.run(std::move(in)).status();
+    };
+    check_untouched(p.r, [&] { UT_CHECK(run(at[0], at[1]).ok()); });
+    UT_CHECK(at[1] == 0 && !std::signbit(at[1]));
+    const double next = std::nextafter(at[0], 1e9);
+    for (const d3 &to : {d3(next, at[1], 0), d3(at[0], -0.0, 0)}) {
+      const int size = p.r.history.size();
+      const uint64_t version = p.k().version();
+      UT_CHECK(run(to[0], to[1]).ok() && p.r.history.size() == size + 1 && p.k().version() != version);
+      const auto is = [&](const d3 &want) {
+        const d3 now = p.k().pos(VertRef(row));
+        return now[0] == want[0] && std::signbit(now[1]) == std::signbit(want[1]);
+      };
+      UT_CHECK(is(to));
+      check_untouched(p.r, [&] { UT_CHECK(run(to[0], to[1]).ok()); });
+      UT_CHECK(p.r.undo().ok() && is(at) && p.r.redo().ok() && is(to) && p.r.undo().ok() && is(at));
+      p.r.history.clear();
+    }
+  }
+}
+
 } // namespace
 
 int main()
@@ -313,6 +388,8 @@ int main()
   test_busy();
   test_mode_restored();
   test_not_remembered();
+  test_nothing_to_do();
+  test_small_changes();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

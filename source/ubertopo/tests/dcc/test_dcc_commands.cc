@@ -271,11 +271,16 @@ void test_drag_commit()
   r.check();
   UT_CHECK(r.redo().ok() && r.redo().ok());
   r.check();
-  /* a drag with no update commits nothing, and isn't an error */
+  /* a drag with no update commits nothing, isn't an error, and is no undo step: what was undone can still be redone */
   p.updates = 0;
+  UT_CHECK(r.undo().ok());
+  const cd::HistoryState s0 = r.history.state();
   UT_CHECK(r.drag(r.a, 20, p).ok());
-  UT_CHECK(r.gen(r.a) == g && r.journal(r.a).undo_count() == 2);
+  const cd::HistoryState s1 = r.history.state();
+  UT_CHECK(s1.serial == s0.serial && s1.undoId == s0.undoId && s1.redoId == s0.redoId && s1.redoId != 0);
+  UT_CHECK(r.gen(r.a) == g && r.journal(r.a).undo_count() == 1 && r.journal(r.a).redo_count() == 1);
   r.check();
+  UT_CHECK(r.redo().ok() && r.history.size() == 2);
   UT_CHECK(r.undo().ok() && r.undo().ok());
   r.check();
 }
@@ -292,10 +297,14 @@ void test_drag_refused_update()
     p.pierce_at = at;
     UT_CHECK(r.drag(r.a, 10, p).ok());
     UT_CHECK(!r.ex.interactiveOpen() && validate(r.data(r.a).complex()).ok());
-    /* refused last: nothing is left to commit */
-    UT_CHECK(r.journal(r.a).undo_count() == (at == 1 ? 2u : 1u));
+    /* refused last: nothing is left to commit, so the drag is no undo step either */
+    const int steps = at == 1 ? 2 : 1;
+    UT_CHECK(int(r.journal(r.a).undo_count()) == steps && r.history.size() == steps);
     r.check();
-    UT_CHECK(r.undo().ok() && r.undo().ok());
+    for (int i = 0; i < steps; i++) {
+      UT_CHECK(r.undo().ok());
+    }
+    UT_CHECK(!r.history.canUndo());
     r.check();
   }
 }

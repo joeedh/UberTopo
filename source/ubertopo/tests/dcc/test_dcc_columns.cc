@@ -2,9 +2,11 @@
  * first set added, written by keys and by ids, and read back whole and by keys;
  * the add and the write as separate undo steps; AlreadyExists leaving the
  * history as it was; each refusal; listColumns with UV layouts' decoded names;
- * a coedge column read whole; and inputs that a later run doesn't inherit. */
+ * a coedge column read whole; inputs that a later run doesn't inherit; and no
+ * undo step for values that are there already. */
 
 #include "dcc_rig.h"
+#include "nothing_to_do.h"
 
 #include "ubertopo/dcc/complex_columns.h"
 #include "ubertopo/dcc/complex_unwrap.h"
@@ -487,6 +489,57 @@ void test_not_remembered()
   }
 }
 
+/* ---- values that are there already are no step; one bit that differs is ---- */
+void test_nothing_to_do()
+{
+  Cols c;
+  UT_CHECK(c.run(c.add, In().str("domain", "faces").str("name", "heat").str("type", "f32")).ok());
+  const std::vector<PersistentId> ids = c.face_ids();
+  const std::vector<uint32_t> rows = c.face_rows();
+  const auto set = [&](const std::vector<PersistentId> &on, const std::vector<uint8_t> &values) {
+    return c.run(c.set, In().str("domain", "faces")
+                            .str("name", "heat")
+                            .set("ids", ids_of(on))
+                            .set("values", bytes_of(values)));
+  };
+  const auto again = [&](const std::vector<PersistentId> &on, const std::vector<uint8_t> &values) {
+    const uint64_t version = c.k().version();
+    const cd::Result<cd::PropertyBag> out = set(on, values);
+    UT_CHECK(out.ok() && uint64_t(out->get("version")->asInt()) == version && c.k().version() == version);
+  };
+  /* 1.0 and a NaN, which is the same as itself here; the third face keeps its 0 */
+  const std::vector<uint8_t> one{0, 0, 128, 63}, nan{1, 0, 192, 127}, zero{0, 0, 0, 0}, minus_zero{0, 0, 0, 128};
+  const auto joined = [](std::vector<uint8_t> a, const std::vector<uint8_t> &b) {
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+  };
+  check_nothing_to_do(
+      c.r, [&] { UT_CHECK(set({ids[0], ids[1]}, joined(one, nan)).ok()); },
+      [&] {
+        again({ids[0], ids[1]}, joined(one, nan));
+        again({ids[2]}, zero);
+        again({ids[1], ids[2]}, joined(nan, zero)); /* in another order, and not all */
+      });
+
+  /* only the last of two differs, by the sign of 0 or by a bit of the NaN */
+  std::vector<uint8_t> nan2 = nan;
+  nan2[0] = 2;
+  struct Change {
+    uint32_t last;
+    std::vector<uint8_t> from, to;
+  };
+  for (const Change &x : {Change{2, zero, minus_zero}, Change{1, nan, nan2}}) {
+    const int size = c.r.history.size();
+    const uint64_t version = c.k().version();
+    UT_CHECK(c.face_value("heat", rows[x.last]) == x.from);
+    UT_CHECK(set({ids[0], ids[x.last]}, joined(one, x.to)).ok());
+    UT_CHECK(c.r.history.size() == size + 1 && c.k().version() != version);
+    UT_CHECK(c.face_value("heat", rows[x.last]) == x.to);
+    UT_CHECK(c.r.undo().ok() && c.face_value("heat", rows[x.last]) == x.from);
+    UT_CHECK(c.r.redo().ok() && c.face_value("heat", rows[x.last]) == x.to);
+  }
+}
+
 } // namespace
 
 int main()
@@ -497,6 +550,7 @@ int main()
   test_refusals();
   test_list_and_uvs();
   test_not_remembered();
+  test_nothing_to_do();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }
