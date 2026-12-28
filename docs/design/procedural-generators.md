@@ -10,7 +10,8 @@ Status: **draft**, 2026-12-20. The owner accepted the recommendations of §8 (PD
 4](../plans/2026-12-24-placement-record-outcome.md), described in [procedural-placements.md](procedural-placements.md)). The nodes of stage 1 and with them the first generator, G1, are built too (2026-12-24, [plan
 5](../plans/2026-12-24-simple-building-outcome.md), described in [procedural-buildings.md](procedural-buildings.md)). So are the nodes of stage 2 and G2 (2026-12-25, [plan
 6](../plans/2026-12-24-barriers-and-power-lines-outcome.md), described in [procedural-barriers.md](procedural-barriers.md)), and the nodes of stage 3 and G3 (2026-12-26, [plan
-7](../plans/2026-12-25-terrain-and-road-outcome.md), described in [procedural-terrain.md](procedural-terrain.md)). The other node lists and
+7](../plans/2026-12-25-terrain-and-road-outcome.md), described in [procedural-terrain.md](procedural-terrain.md)), and the nodes of stage 4 and G4 (2026-12-28, [plan
+8](../plans/2026-12-27-vegetation-stand-outcome.md), described in [procedural-vegetation.md](procedural-vegetation.md)). The other node lists and
 the rest are still proposals. This is not an implementation plan.
 
 | Sections | File |
@@ -96,7 +97,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
   forms.
 - **Depends on:** stages 0 to 4.
 - **Proves:** that scatter is stable: changing a density mask adds or removes trees and renames none. Also
-  large instance counts, and region-keyed dependencies (a moved road recomputes only the trees near it).
+  large instance counts. A moved road takes out or gives back only the trees near it, but the masks run for all trees (PD-041).
 - **Limits:** simple tree shapes (tapered trunk, crown hull). No branching growth model.
 
 ### G5. Small site

@@ -8,7 +8,7 @@ The code of procedural graphs is in three folders of `source/ubertopo/`:
 - **`dcc/proc/`** puts graphs into coredcc's documents. Only code under `dcc/` includes coredcc
   ([DEC-027](../decisions.md)).
 
-`gen/` has the generators that need nodes of their own, such as roads and terrain.
+`gen/` has the generators that need nodes of their own, such as roads and terrain. The distance from a road (`corridor.clearance`) is in `gen/road/`.
 
 ## `proc/`
 
@@ -20,7 +20,7 @@ The code of procedural graphs is in three folders of `source/ubertopo/`:
 | `run/` | The evaluator: a run, its cache, the ids of elements, what an op is called with, and the state of feedback nodes |
 | `nodes/columns/` | Numbers, vectors, texts, and collections with their columns |
 | `nodes/place/` | Frames, prototypes, placements, assemblies and layouts |
-| `nodes/scatter/` | Smooth noise at points, random numbers and turns for rows, and room between rows |
+| `nodes/scatter/` | Smooth noise at points, random numbers and turns for rows, room between rows, and sums over groups of rows |
 
 ## `shape/`
 
@@ -33,7 +33,7 @@ The code of procedural graphs is in three folders of `source/ubertopo/`:
 | `body/` | The type `body`, `body.finish`, curved faces, and columns on faces |
 | `join/` | `body.realize`, which makes one body of placed ones |
 | `wire/` | Wires between two frames, and the tubes that a host draws for them |
-| `scatter/` | Points of a grid that are inside an outline, and the area of an outline |
+| `scatter/` | Points of a grid that are inside an outline, the area of an outline, distances from areas, lines and placed parts, and the heights, crowns and layers of a stand |
 | `draw/` | What a host draws and picks: triangles, normals, the mesh of all placed bodies, and repeated bodies as copies |
 
 `all_ops` and `units.h` are for the whole folder, so they are directly in `shape/`.
