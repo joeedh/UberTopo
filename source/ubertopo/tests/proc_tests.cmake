@@ -29,6 +29,8 @@ ut_test(test_proc_turn.cc ubertopo_proc)
 ut_test(test_proc_scale.cc ubertopo_proc)
 ut_test(test_proc_assembly.cc ubertopo_proc)
 ut_test(test_proc_assembly_type.cc ubertopo_shape ubertopo_proc)
+ut_test(test_proc_assembly_place.cc ubertopo_proc)
+ut_test(test_proc_poses.cc ubertopo_proc)
 # proc/nodes: the ops that plan 2026-12-24-simple-building adds
 ut_test(test_proc_column_choice.cc ubertopo_proc)
 ut_test(test_proc_layout.cc ubertopo_proc)
