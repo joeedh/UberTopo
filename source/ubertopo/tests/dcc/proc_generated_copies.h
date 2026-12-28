@@ -127,8 +127,9 @@ void take_faces(DrawnByNumber &out, const cd::GeometryBuffers &buf, const cd::ma
     place[v] = count[uint32_t(faces[v])]++;
     face.at.push_back({m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
                        m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14]});
-    face.normals.push_back({m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2],
-                            m[2] * n[0] + m[6] * n[1] + m[10] * n[2]});
+    /* a copy can have a size, and a renderer makes the normals 1 long */
+    const double3 normal = unit(along(along(along(double3(0, 0, 0), n[0], x), n[1], y), n[2], z));
+    face.normals.push_back({normal[0], normal[1], normal[2]});
   }
   for (size_t t = 0; t < buf.indices().size() / 3; t++) {
     const uint32_t *v = &buf.indices()[3 * t];
@@ -187,9 +188,12 @@ struct Pair {
   dcc::Generators gens_a, gens_b;
   /* What the last update of the second one said. */
   uint64_t copies = 0;
+  /* How much larger the bounds may be with copies. coredcc turns the box of a prototype. */
+  double loose;
 
-  explicit Pair(const Recipe &r)
-      : off(r), on(r), a(off.show("Shown", off.root)), b(on.show("Shown", on.root)), gens_a(off.lib), gens_b(on.lib)
+  explicit Pair(const Recipe &r, double loose = 0.3)
+      : off(r), on(r), a(off.show("Shown", off.root)), b(on.show("Shown", on.root)), gens_a(off.lib), gens_b(on.lib),
+        loose(loose)
   {
     gens_b.set_list_bodies(true);
     off.history.clear(); /* so that no undo takes the graph away */
@@ -244,11 +248,11 @@ struct Pair {
     UT_CHECK(wrong == 0);
     UT_CHECK(off.list(a, "materials") == on.list(b, "materials"));
     UT_CHECK(copies == n->copies.size() && m->copies.size() == 0);
-    /* coredcc turns the box of a prototype, so the bounds can be larger with copies, but not smaller */
+    /* the bounds can be larger with copies, but not smaller */
     const cd::Box3d x = off.data(a.block).localBounds(), y = on.data(b.block).localBounds();
     for (int c = 0; c < 3 && !x.empty(); c++) {
-      UT_CHECK(y.min[c] <= x.min[c] + 1e-6 && x.min[c] - y.min[c] < 0.3);
-      UT_CHECK(y.max[c] >= x.max[c] - 1e-6 && y.max[c] - x.max[c] < 0.3);
+      UT_CHECK(y.min[c] <= x.min[c] + 1e-6 && x.min[c] - y.min[c] < loose);
+      UT_CHECK(y.max[c] >= x.max[c] - 1e-6 && y.max[c] - x.max[c] < loose);
     }
   }
   /* What is drawn. */

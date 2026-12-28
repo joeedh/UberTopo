@@ -27,7 +27,8 @@ inline std::array<uint32_t, 3> smallest_first(std::array<uint32_t, 3> t)
   return t;
 }
 
-/** The part @p i of @p from, whose points go through the 12 numbers of @p to if there are any. */
+/** The part @p i of @p from, whose points go through the 12 numbers of @p to if there are any. The normals have length 1
+ * whatever size a copy has, as a renderer makes them. */
 inline DrawnFace drawn_face(const shape::DrawnFaces &from, size_t i, std::string material, const float *to = nullptr,
                             const double *origin = nullptr)
 {
@@ -45,6 +46,10 @@ inline DrawnFace drawn_face(const shape::DrawnFaces &from, size_t i, std::string
     for (int r = 0; to && r < 3; r++) {
       const float *m = to + 4 * r;
       p[r] = double(m[0]) * v[0] + double(m[1]) * v[1] + double(m[2]) * v[2] + (point ? m[3] + origin[r] : 0);
+    }
+    const double length = to && !point ? std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]) : 1;
+    for (int r = 0; length != 1 && length > 0 && r < 3; r++) {
+      p[r] /= length;
     }
     return p;
   };
@@ -258,13 +263,14 @@ inline Frame turned_at(double x, double y, double z, double degrees)
 }
 
 inline PlacedBody stands(const ObjectPtr &body, int id, const Frame &f, bool mirrored = false,
-                         const std::string &material = "")
+                         const std::string &material = "", double scale = 1)
 {
   PlacedBody b;
   b.body = body;
   b.id = test_id("placement", id);
-  b.matrix = placement_matrix(f, mirrored, 1);
+  b.matrix = placement_matrix(f, mirrored, scale);
   b.mirrored = mirrored;
+  b.scale = scale;
   b.material = material.c_str();
   return b;
 }

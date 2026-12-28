@@ -112,10 +112,6 @@ bool read_placements(const Collection &items, std::string_view name, PlacementRo
 /** The same for the collection of @p input. If something is wrong, the call fails and the result is false. */
 Placements read_placements(OpCall &call, int input, PlacementRows rows);
 
-/** CLAUDENOTE: stage 4 of plan 2026-12-27-vegetation-stand takes this out. It is for code that would give wrong results
- * for a size other than 1. False, with a message, if a row has one; @p what goes after "can't be ". */
-bool has_no_sizes(const Placements &items, std::string_view name, std::string_view what, string &why);
-
 /** The run ends with `OP: row 3 (id …): ` and then @p what. */
 void fail_placement(OpCall &call, const Placements &items, int row, std::string_view what, int input);
 

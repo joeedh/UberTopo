@@ -193,7 +193,9 @@ inline bool is_sound(const PlacedMesh &m, double least = 0.999)
     hi[i % 3] = std::max(hi[i % 3], double(m.positions[i]));
   }
   for (int c = 0; c < 3 && m.positions.size() > 0; c++) {
-    good = good && m.lo[c] <= lo[c] && m.hi[c] >= hi[c] && lo[c] - m.lo[c] < 1e-3 && m.hi[c] - hi[c] < 1e-3;
+    /* far away the floats themselves are farther apart than 1 mm */
+    const double within = std::max(1e-3, std::max(std::fabs(m.lo[c]), std::fabs(m.hi[c])) / (1 << 23));
+    good = good && m.lo[c] <= lo[c] && m.hi[c] >= hi[c] && lo[c] - m.lo[c] < within && m.hi[c] - hi[c] < within;
   }
   for (size_t i = 0; i < used.size(); i++) {
     good = good && used[i] && (i == 0 || std::string(m.materials[i - 1].c_str()) < m.materials[i].c_str());

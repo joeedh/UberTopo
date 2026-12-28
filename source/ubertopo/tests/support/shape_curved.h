@@ -68,8 +68,8 @@ public:
     }
   }
 
-  /** Ground with `count` by `count` samples, 5 m apart, the first one at (x, y). */
-  template <typename Height> PoolRef add_ground(double x, double y, int count, Height &&height)
+  /** Ground with `count` by `count` samples, `apart` metres from each other, the first one at (x, y). */
+  template <typename Height> PoolRef add_ground(double x, double y, int count, Height &&height, double apart = 5)
   {
     litestl::util::Vector<double> z;
     for (int j = 0; j < count; j++) {
@@ -78,7 +78,7 @@ public:
       }
     }
     curves::Heightfield field;
-    need(curves::Heightfield::make(x * kUnit, y * kUnit, 5 * kUnit, uint32_t(count), uint32_t(count), z, field));
+    need(curves::Heightfield::make(x * kUnit, y * kUnit, apart * kUnit, uint32_t(count), uint32_t(count), z, field));
     return add(curves::heightfield_kind(), field);
   }
   /** The vertex of the ground at (x, y). */
@@ -156,12 +156,15 @@ private:
 };
 
 /** Ground of `blocks` by `blocks` faces of 10 m, each with 2 by 2 cells. A solid one has walls and a bottom 5 m below
- * 0, and a sheet has the outside on both sides. */
-inline BodyParts ground_body(int blocks, bool solid)
+ * 0, and a sheet has the outside on both sides. With another @p size than 1 all lengths are as many times as large, the
+ * tolerance of curves too. 5 m times the size has to be whole steps. */
+inline BodyParts ground_body(int blocks, bool solid, double size = 1)
 {
   CurvedMaker m;
-  const PoolRef ground = m.add_ground(0, 0, 2 * blocks + 1, [](int i, int j) { return ((7 * i + 5 * j) % 11) / 8.0; });
-  const auto corner = [&](int i, int j) { return m.vertex_on_ground(ground, 10 * i, 10 * j); };
+  m.parts.skeleton_tolerance *= size;
+  const PoolRef ground = m.add_ground(
+      0, 0, 2 * blocks + 1, [&](int i, int j) { return size * ((7 * i + 5 * j) % 11) / 8.0; }, 5 * size);
+  const auto corner = [&](int i, int j) { return m.vertex_on_ground(ground, 10 * size * i, 10 * size * j); };
   for (int j = 0; j < blocks; j++) {
     for (int i = 0; i < blocks; i++) {
       const std::vector<uint32_t> loop = {corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)};
@@ -172,9 +175,9 @@ inline BodyParts ground_body(int blocks, bool solid)
     }
   }
   if (solid) {
-    const double low = -5 * CurvedMaker::kUnit, size = 10 * blocks * CurvedMaker::kUnit;
-    const uint32_t under[4] = {m.vertex_at(0, 0, low), m.vertex_at(size, 0, low), m.vertex_at(size, size, low),
-                               m.vertex_at(0, size, low)};
+    const double low = -5 * size * CurvedMaker::kUnit, far = 10 * size * blocks * CurvedMaker::kUnit;
+    const uint32_t under[4] = {m.vertex_at(0, 0, low), m.vertex_at(far, 0, low), m.vertex_at(far, far, low),
+                               m.vertex_at(0, far, low)};
     for (int side = 0; side < 4; side++) {
       std::vector<uint32_t> loop = {under[side], under[(side + 1) % 4]};
       for (int i = blocks; i >= 0; i--) {
