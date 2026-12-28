@@ -1,6 +1,6 @@
 # Procedural plan 8, a vegetation stand: outcome
 
-- **Status:** all ten stages are built, and the extra stages 6b and 9b (2026-12-28). The work is on the branch `procedural/vegetation-stand` and not merged yet.
+- **Status:** all ten stages are built, and the extra stages 6b and 9b (2026-12-28). Merged on 2026-12-28 ([UberTopo#43](https://github.com/joeedh/UberTopo/pull/43), [forgedcc#144](https://github.com/joeedh/forgedcc/pull/144)).
 - The plan is [2026-12-27-vegetation-stand.md](2026-12-27-vegetation-stand.md). How to use what it built: [procedural-vegetation.md](../design/procedural-vegetation.md).
 
 ## What was built

@@ -1,0 +1,945 @@
+# The site as a graph
+
+Part of [plan 9](../2026-12-28-small-site.md), draft 1.
+
+- This is the text of the graph that the prototype ran [run]. It has 13 definitions. Those that are new or show something new are below, word for word.
+- The ops `row.number`, `row.seed`, `place.points`, `place.joint`, `assembly.place`, `terrain.level`, `terrain.level_along` and `ground.drape` are the [new ones](ops.md). All others exist.
+- The labels `d1` to `d13` come from the canonical order of the text. The final graph of stage 1 can differ in numbers and names.
+
+## The definitions
+
+| Definition | What it makes | Where it is from |
+|---|---|---|
+| `d1` | One building | The kept text `building-1`, with one more output, 33: the prototype |
+| `d2` | A building for one row of a table. It runs once for each row | New |
+| `d3`, `d4` | A part from an outline that follows a line, and a round part | New, three nodes each |
+| `d5` | **The compound:** level places, buildings, fence, gate, mast, lamps, drive | New |
+| `d6` to `d9`, `d11`, `d12` | Plants: prototypes, points, masks, placing | The graph `stand` of plan 8, unchanged |
+| `d10` | Takes plants away that stand too close to a line or to placed parts | New, six nodes of existing ops |
+| `d13` | The root: heights, road, compound, plants | New |
+
+Groups are nested three deep: root, compound, building for a row, building.
+
+## What feeds what
+
+| Step | Nodes | Result |
+|---|---|---|
+| 1. Heights, and the road's line on them | root 16, 21, 22 | |
+| 2. The ground beside the road's line is made level across | root 23 | So the drive meets the road at its height |
+| 3. A table of places, with a width, a depth and a number of storeys for each name | compound 10 to 17, 20 | `office`, `store`, `guard`, `entrance` |
+| 4. Level ground under those with a 1 in column 20 | 18 to 23 | The guard's hut stands on the level place of the entrance |
+| 5. The drive's line on this ground, and its bed | 120, 121, 125 | The final ground, output 301 |
+| 6. Buildings: rows with storeys, then `d2` for each row | 24 to 36 | A column of three prototypes |
+| 7. Fence: the sheet follows the draped line, posts stand on the plan's line | 40 to 51 | |
+| 8. Gate: two posts, a leaf on each, one number opens both | 60 to 74 | `place.joint` |
+| 9. Mast: pole, pan unit, camera | 80 to 96 | Two joints in a chain |
+| 10. Lamps: one lamp from two parts, copied to six places | 100 to 114 | `assembly.place` |
+| 11. Ground body, the road cut into it, plants | root 17, 41 to 115 | |
+
+## The building for one row
+
+```
+def d2 group
+  in 1 row "row"
+  in 2 int "seed"
+  in 3 string "wall_material"
+  out 41 proto "prototype"
+  node 101 row.number
+    param name "width"
+    row = in 1
+  node 102 row.number
+    param name "depth"
+    row = in 1
+  node 103 row.number
+    param name "storeys"
+    row = in 1
+  node 104 row.seed
+    param name "building"
+    row = in 1
+    seed = in 2
+  node 111 corner.add
+    before = none
+    key = value
+    x = value
+    y = value
+    ring = value
+  node 112 corner.add
+    before = 111 items
+    key = value
+    x = 101 value
+    y = value
+    ring = value
+  node 113 corner.add
+    before = 112 items
+    key = value
+    x = 101 value
+    y = 102 value
+    ring = value
+  node 114 corner.add
+    before = 113 items
+    key = value
+    x = value
+    y = 102 value
+    ring = value
+  node 121 group d1
+    1 = 114 items
+    2 = 103 value
+    3 = value
+    4 = value
+    5 = value
+    6 = value
+    7 = value
+    8 = value
+    9 = value
+    10 = value
+    11 = value
+    12 = value
+    13 = value
+    14 = value
+    15 = value
+    16 = value
+    17 = value
+    18 = 104 seed
+    19 = value
+    20 = value
+    21 = in 3
+    22 = value
+    23 = value
+    24 = value
+  result 41 = 121 33
+```
+
+## The compound
+
+```
+def d5 group
+  in 1 terrain "terrain"
+  in 2 int "seed"
+  in 3 float "gate_angle"
+  in 4 float "pan"
+  in 5 float "tilt"
+  out 301 terrain "terrain"
+  out 302 assembly "parts"
+  out 303 assembly "lamps"
+  out 304 curve "fence"
+  out 305 coll "buildings"
+  out 306 curve "drive"
+  out 307 coll "lamp_places"
+  node 10 place.points
+    before = none
+  node 11 attr.get
+    param name "key"
+    items = 10 items
+  node 12 column.by_text
+    keys = 11 values
+    before = none
+  node 13 column.by_text
+    keys = 11 values
+    before = none
+  node 14 column.by_text
+    keys = 11 values
+    before = none
+  node 15 attr.set
+    param name "width"
+    items = 10 items
+    values = 12 values
+  node 16 attr.set
+    param name "depth"
+    items = 15 items
+    values = 13 values
+  node 17 attr.set
+    param name "storeys"
+    items = 16 items
+    values = 14 values
+  node 18 ground.height
+    terrain = in 1
+    at = 17 items
+  node 19 place.offset
+    items = 17 items
+    by = none
+    heights = 18 height
+  node 20 column.by_text
+    keys = 11 values
+    before = none
+  node 21 column.compare
+    param op greater
+    a = 20 values
+    b = none
+    number = value
+  node 22 filter
+    items = 19 items
+    flags = 21 flags
+  node 23 terrain.level
+    terrain = in 1
+    places = 22 match
+    widths = 12 values
+    depths = 13 values
+    slope = value
+  node 24 column.compare
+    param op greater
+    a = 14 values
+    b = none
+    number = value
+  node 25 filter
+    items = 17 items
+    flags = 24 flags
+  node 26 ground.height
+    terrain = 125 terrain
+    at = 25 match
+  node 27 place.offset
+    items = 25 match
+    by = none
+    heights = 26 height
+  node 28 group d2
+    1 = 27 items
+    2 = in 2
+    3 = value
+  node 29 attr.set
+    param name "prototype"
+    items = 27 items
+    values = 28 41
+  node 30 column.math
+    param op mul
+    a = 12 values
+    b = none
+    number = value
+  node 31 column.math
+    param op mul
+    a = 13 values
+    b = none
+    number = value
+  node 32 column.math
+    param op mul
+    a = 12 values
+    b = none
+    number = value
+  node 33 column.vec3
+    x = 30 values
+    y = 31 values
+    z = 32 values
+  node 34 column.frame
+    at = 33 values
+    x = none
+    z = none
+    x_axis = value
+    z_axis = value
+  node 35 place.turn
+    items = 29 items
+    by = none
+    each = 34 values
+  node 36 place.at
+    frames = 35 items
+    prototype = none
+    mirror = value
+  node 40 curve.polyline
+    before = none
+    closed = value
+  node 41 ground.drape
+    terrain = 125 terrain
+    curve = 40 curve
+    step = value
+    above = value
+  node 42 section.make
+    before = none
+    closed = value
+  node 43 group d3
+    1 = 42 section
+    2 = 41 curve
+    3 = value
+    4 = none
+  node 44 frame.make
+    at = value
+    x = value
+    z = value
+  node 45 place.set
+    prototype = 43 41
+    frame = 44 frame
+    mirrored = value
+    key = value
+  node 46 curve.stations
+    curve = 40 curve
+    spacing = value
+    anchor = value
+  node 47 ground.height
+    terrain = 125 terrain
+    at = 46 items
+  node 48 place.offset
+    items = 46 items
+    by = none
+    heights = 47 height
+  node 49 section.make
+    before = none
+    closed = value
+  node 50 group d4
+    1 = 49 section
+    2 = value
+    3 = value
+    4 = none
+  node 51 place.at
+    frames = 48 items
+    prototype = 50 41
+    mirror = value
+  node 60 place.points
+    before = none
+  node 61 ground.height
+    terrain = 125 terrain
+    at = 60 items
+  node 62 place.offset
+    items = 60 items
+    by = none
+    heights = 61 height
+  node 63 section.make
+    before = none
+    closed = value
+  node 64 group d4
+    1 = 63 section
+    2 = value
+    3 = value
+    4 = 165 items
+  node 65 place.at
+    frames = 62 items
+    prototype = 64 41
+    mirror = value
+  node 66 place.connectors
+    items = 65 items
+    name = value
+  node 67 section.make
+    before = none
+    closed = value
+  node 68 curve.polyline
+    before = none
+    closed = value
+  node 69 group d3
+    1 = 67 section
+    2 = 68 curve
+    3 = value
+    4 = 166 items
+  node 70 place.at
+    frames = 66 items
+    prototype = 69 41
+    mirror = value
+  node 71 attr.get
+    param name "key"
+    items = 70 items
+  node 72 column.by_text
+    keys = 71 values
+    before = none
+  node 73 column.math
+    param op mul
+    a = 72 values
+    b = none
+    number = in 3
+  node 74 place.joint
+    param kind revolute
+    items = 70 items
+    parents = 65 items
+    connector = value
+    parent_connector = value
+    offset = value
+    value = value
+    values = 73 values
+    least = value
+    most = value
+  node 80 place.points
+    before = none
+  node 81 ground.height
+    terrain = 125 terrain
+    at = 80 items
+  node 82 place.offset
+    items = 80 items
+    by = none
+    heights = 81 height
+  node 83 section.make
+    before = none
+    closed = value
+  node 84 group d4
+    1 = 83 section
+    2 = value
+    3 = value
+    4 = 167 items
+  node 85 place.at
+    frames = 82 items
+    prototype = 84 41
+    mirror = value
+  node 86 place.connectors
+    items = 85 items
+    name = value
+  node 87 section.make
+    before = none
+    closed = value
+  node 88 group d4
+    1 = 87 section
+    2 = value
+    3 = value
+    4 = 169 items
+  node 89 place.at
+    frames = 86 items
+    prototype = 88 41
+    mirror = value
+  node 90 place.joint
+    param kind revolute
+    items = 89 items
+    parents = 85 items
+    connector = value
+    parent_connector = value
+    offset = value
+    value = in 4
+    values = none
+    least = value
+    most = value
+  node 91 place.connectors
+    items = 90 items
+    name = value
+  node 92 section.make
+    before = none
+    closed = value
+  node 93 curve.polyline
+    before = none
+    closed = value
+  node 94 group d3
+    1 = 92 section
+    2 = 93 curve
+    3 = value
+    4 = 170 items
+  node 95 place.at
+    frames = 91 items
+    prototype = 94 41
+    mirror = value
+  node 96 place.joint
+    param kind revolute
+    items = 95 items
+    parents = 90 items
+    connector = value
+    parent_connector = value
+    offset = value
+    value = in 5
+    values = none
+    least = value
+    most = value
+  node 100 section.make
+    before = none
+    closed = value
+  node 101 group d4
+    1 = 100 section
+    2 = value
+    3 = value
+    4 = 171 items
+  node 102 place.set
+    prototype = 101 41
+    frame = 44 frame
+    mirrored = value
+    key = value
+  node 103 place.connectors
+    items = 102 items
+    name = value
+  node 104 section.make
+    before = none
+    closed = value
+  node 105 curve.polyline
+    before = none
+    closed = value
+  node 106 group d3
+    1 = 104 section
+    2 = 105 curve
+    3 = value
+    4 = 172 items
+  node 107 place.at
+    frames = 103 items
+    prototype = 106 41
+    mirror = value
+  node 108 place.mate
+    param type fastened
+    items = 107 items
+    parents = 102 items
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+  node 109 assembly.add
+    before = none
+    name = value
+    items = 102 items
+  node 110 assembly.add
+    before = 109 parts
+    name = value
+    items = 108 items
+  node 111 place.points
+    before = none
+  node 112 ground.height
+    terrain = 125 terrain
+    at = 111 items
+  node 113 place.offset
+    items = 111 items
+    by = none
+    heights = 112 height
+  node 114 assembly.place
+    parts = 110 parts
+    frames = 113 items
+  node 120 curve.polyline
+    before = none
+    closed = value
+  node 121 ground.drape
+    terrain = 23 terrain
+    curve = 120 curve
+    step = value
+    above = value
+  node 122 section.make
+    before = none
+    closed = value
+  node 123 group d3
+    1 = 122 section
+    2 = 121 curve
+    3 = value
+    4 = none
+  node 124 place.set
+    prototype = 123 41
+    frame = 44 frame
+    mirrored = value
+    key = value
+  node 125 terrain.level_along
+    terrain = 23 terrain
+    curve = 121 curve
+    width = value
+    slope = value
+    above = value
+  node 131 assembly.add
+    before = none
+    name = value
+    items = 36 items
+  node 132 assembly.add
+    before = 131 parts
+    name = value
+    items = 45 items
+  node 133 assembly.add
+    before = 132 parts
+    name = value
+    items = 51 items
+  node 134 assembly.add
+    before = 133 parts
+    name = value
+    items = 65 items
+  node 135 assembly.add
+    before = 134 parts
+    name = value
+    items = 74 items
+  node 136 assembly.add
+    before = 135 parts
+    name = value
+    items = 85 items
+  node 137 assembly.add
+    before = 136 parts
+    name = value
+    items = 90 items
+  node 138 assembly.add
+    before = 137 parts
+    name = value
+    items = 96 items
+  node 139 assembly.add
+    before = 138 parts
+    name = value
+    items = 124 items
+  node 165 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 166 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 167 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 168 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 169 connector.add
+    before = 168 items
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 170 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 171 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 172 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  result 301 = 125 terrain
+  result 302 = 139 parts
+  result 303 = 114 parts
+  result 304 = 40 curve
+  result 305 = 27 items
+  result 306 = 120 curve
+  result 307 = 113 items
+```
+
+## Part of the root
+
+The other nodes are those of the stand and of the terrain with a road.
+
+```
+  node 16 terrain.grid
+    spacing = value
+    margin = value
+  node 17 terrain.body
+    terrain = 18 301
+    block = value
+    material = value
+    depth = value
+    earth = value
+  node 18 group d5
+    1 = 23 terrain
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+  node 21 curve.alignment
+    before = none
+  node 22 ground.follow
+    terrain = 16 terrain
+    curve = 21 curve
+    spacing = value
+    above = value
+  node 23 terrain.level_along
+    terrain = 16 terrain
+    curve = 22 curve
+    width = value
+    slope = value
+    above = value
+  node 41 corridor.fit
+    terrain = 18 301
+    curve = 22 curve
+    lanes = 34 lanes
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+    step = value
+    material = value
+  node 42 corridor.place
+    ground = 17 body
+    corridor = 41 corridor
+  node 103 group d10
+    1 = 102 41
+    2 = 18 306
+    3 = value
+    4 = 18 305
+    5 = value
+  node 114 group d10
+    1 = 113 41
+    2 = 18 306
+    3 = value
+    4 = 18 307
+    5 = value
+  result 2 = 18 302
+  result 3 = 18 303
+```
+
+- Values of the root for the compound: seed 7, gate opened by 60 degrees, pan 35 degrees, tilt 20 degrees.
+- The compound's outputs 304 to 307 (fence line, buildings, drive line, places of the lamps) feed the masks of the plants.
+
+## Values of the building for a row and of the compound
+
+The four corners in `d2` are left out.
+
+```
+value d2/121.3 3.5
+value d2/121.4 3
+value d2/121.5 0.9
+value d2/121.6 "a"
+value d2/121.7 0.5
+value d2/121.8 1.1
+value d2/121.9 2.2
+value d2/121.10 2.5
+value d2/121.11 0.5
+value d2/121.12 1.2
+value d2/121.13 1.4
+value d2/121.14 0.9
+value d2/121.15 0.5
+value d2/121.16 2.1
+value d2/121.17 0.2
+value d2/121.19 0.15
+value d2/121.20 -1
+value d2/121.22 0.36
+value d2/121.23 0.25
+value d2/121.24 1
+list d5/10.points place_point 4 key x y direction
+  row "office" -10 25 0
+  row "store" 30 26 90
+  row "guard" 19 -3 0
+  row "entrance" 12 -6 0
+list d5/12.numbers text_number 4 text number
+  row "office" 16
+  row "store" 20
+  row "guard" 4
+  row "entrance" 22
+list d5/13.numbers text_number 4 text number
+  row "office" 10
+  row "store" 12
+  row "guard" 4
+  row "entrance" 14
+list d5/14.numbers text_number 4 text number
+  row "office" 2
+  row "store" 1
+  row "guard" 1
+  row "entrance" 0
+list d5/20.numbers text_number 4 text number
+  row "office" 1
+  row "store" 1
+  row "guard" 0
+  row "entrance" 1
+value d5/21.number 0.5
+value d5/23.slope 0.5
+value d5/24.number 0.5
+value d5/28.3 "brick"
+value d5/30.number -0.5
+value d5/31.number -0.5
+value d5/32.number 0
+value d5/34.x_axis 1 0 0
+value d5/34.z_axis 0 0 1
+value d5/36.mirror true
+list d5/40.points waypoint 6 key x y z
+  row "gate_right" 16 -10 0
+  row "se" 45 -10 0
+  row "ne" 45 40 0
+  row "nw" -25 40 0
+  row "sw" -25 -10 0
+  row "gate_left" 8 -10 0
+value d5/40.closed false
+value d5/41.step 2
+value d5/41.above 0
+list d5/42.corners section_corner 4 key x y class
+  row "a" -0.02 0.05 "side"
+  row "b" 0.02 0.05 "side"
+  row "c" 0.02 2 "side"
+  row "d" -0.02 2 "side"
+value d5/42.closed true
+value d5/43.3 "fence"
+value d5/44.at 0 0 0
+value d5/44.x 1 0 0
+value d5/44.z 0 0 1
+value d5/45.mirrored false
+value d5/45.key 0
+value d5/46.spread even
+value d5/46.spacing 2.5
+value d5/46.anchor 0
+list d5/49.corners section_corner 4 key x y class
+  row "foot" 0 -0.4 ""
+  row "edge" 0.04 -0.4 ""
+  row "top" 0.04 2.1 ""
+  row "end" 0 2.1 ""
+value d5/49.closed false
+value d5/50.2 8
+value d5/50.3 "steel"
+value d5/51.mirror true
+list d5/60.points place_point 2 key x y direction
+  row "left" 8 -10 0
+  row "right" 16 -10 180
+list d5/63.corners section_corner 4 key x y class
+  row "foot" 0 -0.4 ""
+  row "edge" 0.1 -0.4 ""
+  row "top" 0.1 2.3 ""
+  row "end" 0 2.3 ""
+value d5/63.closed false
+value d5/64.2 12
+value d5/64.3 "steel"
+value d5/65.mirror true
+value d5/66.name "hinge"
+list d5/67.corners section_corner 4 key x y class
+  row "a" -0.03 0 "side"
+  row "b" 0.03 0 "side"
+  row "c" 0.03 1.8 "side"
+  row "d" -0.03 1.8 "side"
+value d5/67.closed true
+list d5/68.points waypoint 2 key x y z
+  row "a" 0 0 0
+  row "b" 3.86 0 0
+value d5/68.closed false
+value d5/69.3 "gate"
+value d5/70.mirror true
+list d5/72.numbers text_number 2 text number
+  row "left" 1
+  row "right" -1
+value d5/74.connector "hinge"
+value d5/74.parent_connector ""
+value d5/74.offset 0
+value d5/74.value 0
+value d5/74.least -100
+value d5/74.most 100
+list d5/80.points place_point 1 key x y direction
+  row "mast" -20 -5 0
+list d5/83.corners section_corner 4 key x y class
+  row "foot" 0 -0.4 ""
+  row "edge" 0.12 -0.4 ""
+  row "top" 0.12 8 ""
+  row "end" 0 8 ""
+value d5/83.closed false
+value d5/84.2 12
+value d5/84.3 "steel"
+value d5/85.mirror true
+value d5/86.name "head"
+list d5/87.corners section_corner 4 key x y class
+  row "foot" 0 0 ""
+  row "edge" 0.15 0 ""
+  row "top" 0.15 0.4 ""
+  row "end" 0 0.4 ""
+value d5/87.closed false
+value d5/88.2 12
+value d5/88.3 "steel"
+value d5/89.mirror true
+value d5/90.connector "base"
+value d5/90.parent_connector "head"
+value d5/90.offset 0
+value d5/90.least -180
+value d5/90.most 180
+value d5/91.name "side"
+list d5/92.corners section_corner 4 key x y class
+  row "a" -0.08 -0.1 "side"
+  row "b" 0.08 -0.1 "side"
+  row "c" 0.08 0.1 "side"
+  row "d" -0.08 0.1 "side"
+value d5/92.closed true
+list d5/93.points waypoint 2 key x y z
+  row "a" -0.15 0 0
+  row "b" 0.55 0 0
+value d5/93.closed false
+value d5/94.3 "camera"
+value d5/95.mirror true
+value d5/96.connector "axis"
+value d5/96.parent_connector "side"
+value d5/96.offset 0
+value d5/96.least -30
+value d5/96.most 80
+list d5/100.corners section_corner 4 key x y class
+  row "foot" 0 -0.4 ""
+  row "edge" 0.07 -0.4 ""
+  row "top" 0.07 5 ""
+  row "end" 0 5 ""
+value d5/100.closed false
+value d5/101.2 12
+value d5/101.3 "steel"
+value d5/102.mirrored false
+value d5/102.key 1
+value d5/103.name "top"
+list d5/104.corners section_corner 4 key x y class
+  row "a" -0.125 0 "side"
+  row "b" 0.125 0 "side"
+  row "c" 0.125 0.12 "side"
+  row "d" -0.125 0.12 "side"
+value d5/104.closed true
+list d5/105.points waypoint 2 key x y z
+  row "a" -0.1 0 0
+  row "b" 1.3 0 0
+value d5/105.closed false
+value d5/106.3 "lamp"
+value d5/107.mirror true
+value d5/108.connector "end"
+value d5/108.parent_connector "top"
+value d5/108.offset 0
+value d5/109.name "poles"
+value d5/110.name "arms"
+list d5/111.points place_point 6 key x y direction
+  row "l1" 4 -8 90
+  row "l2" 22 -8 90
+  row "l3" -23 15 0
+  row "l4" 5 38 270
+  row "l5" 43 5 180
+  row "l6" 14 12 90
+list d5/120.points waypoint 2 key x y z
+  row "gate" 12 -6 0
+  row "road" 12 -41 0
+value d5/120.closed false
+value d5/121.step 2
+value d5/121.above 0.06
+list d5/122.corners section_corner 4 key x y class
+  row "a" -2.5 -0.4 "side"
+  row "b" 2.5 -0.4 "side"
+  row "c" 2.5 0 "side"
+  row "d" -2.5 0 "side"
+value d5/122.closed true
+value d5/123.3 "asphalt"
+value d5/124.mirrored false
+value d5/124.key 0
+value d5/125.width 5
+value d5/125.slope 0.5
+value d5/125.above 0.06
+value d5/131.name "buildings"
+value d5/132.name "fence"
+value d5/133.name "fence posts"
+value d5/134.name "gate posts"
+value d5/135.name "gate leaves"
+value d5/136.name "masts"
+value d5/137.name "pan units"
+value d5/138.name "cameras"
+value d5/139.name "drive"
+value d5/165.name "hinge"
+value d5/165.kind ""
+value d5/165.at 0.12 0 0.12
+value d5/165.x 1 0 0
+value d5/165.z 0 0 1
+value d5/166.name "hinge"
+value d5/166.kind ""
+value d5/166.at 0 0 0
+value d5/166.x 1 0 0
+value d5/166.z 0 0 -1
+value d5/167.name "head"
+value d5/167.kind ""
+value d5/167.at 0 0 8
+value d5/167.x 1 0 0
+value d5/167.z 0 0 1
+value d5/168.name "base"
+value d5/168.kind ""
+value d5/168.at 0 0 0
+value d5/168.x 1 0 0
+value d5/168.z 0 0 -1
+value d5/169.name "side"
+value d5/169.kind ""
+value d5/169.at 0 0.15 0.25
+value d5/169.x 1 0 0
+value d5/169.z 0 1 0
+value d5/170.name "axis"
+value d5/170.kind ""
+value d5/170.at 0 -0.08 0
+value d5/170.x 1 0 0
+value d5/170.z 0 -1 0
+value d5/171.name "top"
+value d5/171.kind ""
+value d5/171.at 0 0 5
+value d5/171.x 1 0 0
+value d5/171.z 0 0 1
+value d5/172.name "end"
+value d5/172.kind ""
+value d5/172.at 0 0 0
+value d5/172.x 1 0 0
+value d5/172.z 0 0 -1
+```
