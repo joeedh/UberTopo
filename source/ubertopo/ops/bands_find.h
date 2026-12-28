@@ -387,14 +387,20 @@ private:
     }
     return side(a, b, p) * side(a, b, q) < 0 && side(p, q, a) * side(p, q, b) < 0;
   }
-  /** Corner @p c is on the segment from @p a to @p b, between its ends. */
+  /** Corner @p c is on the segment from @p a to @p b, between its ends, seen along the face's axis. */
   bool on_segment(uint32_t a, uint32_t b, uint32_t c) const
   {
     if (c == a || c == b || side(a, b, c) != 0) {
       return false;
     }
-    const int x = geom::lex_compare<C>(pts_[a], pts_[c]), y = geom::lex_compare<C>(pts_[c], pts_[b]);
-    return x != 0 && x == y;
+    /* The first test is the right one: it leaves out the coordinate along the axis, as side() does. The second doesn't.
+     * On a face square to x its answer can depend on rounding in x, and a corner beyond the ends can count as between
+     * them. It stays because it only rules out a diagonal, and without it many meshes would be cut along other
+     * diagonals than before, with other keys. */
+    const auto between = [](int from_a, int to_b) { return from_a != 0 && from_a == to_b; };
+    const auto &p = pts_[a], &q = pts_[b], &u = pts_[c];
+    return between(geom::lex_compare_proj<C>(p, u, axis_), geom::lex_compare_proj<C>(u, q, axis_)) ||
+           between(geom::lex_compare<C>(p, u), geom::lex_compare<C>(u, q));
   }
   /** The way from corner @p u to @p w starts into the face, meets no corner and crosses no edge. */
   bool visible(uint32_t u, uint32_t w) const

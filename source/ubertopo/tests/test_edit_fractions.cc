@@ -10,7 +10,9 @@
 #include "ut_test.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdlib>
 #include <random>
 #include <set>
 #include <vector>
@@ -236,6 +238,138 @@ void test_slanted()
   }
 }
 
+/* ---- edges that lean by a few rounding steps, so that many cuts share a coordinate with an end ---- */
+double steps_from(double x, int n)
+{
+  for (int i = 0; i < std::abs(n); i++) {
+    x = std::nextafter(x, n > 0 ? 1e300 : -1e300);
+  }
+  return x;
+}
+
+void test_leaning()
+{
+  for (int turn = 0; turn < 3; turn++) {
+    for (int lean = -3; lean <= 3; lean++) {
+      for (const double from : {0.0, 1000.0}) {
+        /* one face, square to an axis; its first side leans */
+        const auto at = [&](double x, double y) {
+          ops_test::V3 p;
+          p[turn] = x, p[(turn + 1) % 3] = y, p[(turn + 2) % 3] = 0;
+          return p;
+        };
+        ops_test::Lists l;
+        l.quad(at(4, from), at(8, from), at(8, from + 4), at(steps_from(4, lean), from + 4));
+        ops_test::Shuffled m(l, uint32_t(lean + 4));
+        const PersistentId h0 = h(m.k);
+
+        /* two cuts on one point, and a cut on an end */
+        const std::vector<EdgeRef> es = live_edges(m.k);
+        for (const EdgeRef e : es) {
+          const std::vector<EdgeCut> same = {{e, 0.3}, {e, std::nextafter(0.3, 1.0)}};
+          const std::vector<EdgeCut> start = {{e, 1e-30}, {e, 0.5}}, end = {{e, 0.5}, {e, 1 - 0x1p-53}};
+          const auto vs = m.k.edge_verts(e);
+          const double y0 = m.k.pos(vs[0])[(turn + 1) % 3], y1 = m.k.pos(vs[1])[(turn + 1) % 3];
+          if (from > 0 && y0 != y1) {
+            EXPECT_EDIT(m.ed, m.ed.split_edges(same), EditCode::NotOnEdge);
+            EXPECT_EDIT(m.ed, m.ed.split_edges(start), EditCode::NotOnEdge);
+            EXPECT_EDIT(m.ed, m.ed.split_edges(end), EditCode::NotOnEdge);
+          }
+        }
+        UT_CHECK(h(m.k) == h0);
+
+        std::vector<EdgeCut> cuts;
+        std::vector<std::array<VertRef, 2>> ends;
+        const int n = 50;
+        for (const EdgeRef e : es) {
+          ends.push_back({m.k.edge_verts(e)[0], m.k.edge_verts(e)[1]});
+          for (int i = 1; i <= n; i++) {
+            cuts.push_back({e, double(i) / (n + 1)});
+          }
+        }
+        litestl::util::Vector<VertRef> made;
+        EXPECT_EDIT(m.ed, m.ed.split_edges(cuts, &made), EditCode::Ok);
+        UT_CHECK(m.valid(m.ed) && made.size() == cuts.size());
+        for (size_t e = 0; e < es.size() && made.size() == cuts.size(); e++) {
+          const auto a = m.k.pos(ends[e][0]), b = m.k.pos(ends[e][1]);
+          auto last = a;
+          for (int i = 0; i <= n; i++) { /* no coordinate turns back, and each point is a new one */
+            const auto p = i < n ? m.k.pos(made[int(e) * n + i]) : b;
+            bool moved = false;
+            for (int c = 0; c < 3; c++) {
+              UT_CHECK(a[c] <= b[c] ? last[c] <= p[c] && p[c] <= b[c] : last[c] >= p[c] && p[c] >= b[c]);
+              moved = moved || last[c] != p[c];
+            }
+            UT_CHECK(moved);
+            last = p;
+          }
+        }
+        const PersistentId h1 = h(m.k);
+        EXPECT_EDIT(m.ed, m.ed.undo(), EditCode::Ok);
+        UT_CHECK(h(m.k) == h0);
+        EXPECT_EDIT(m.ed, m.ed.redo(), EditCode::Ok);
+        UT_CHECK(h(m.k) == h1);
+      }
+    }
+  }
+
+  /* an edge 8 steps long: it has room for 7 new corners, not for 15 */
+  ops_test::Lists l;
+  l.quad({4, 1, 0}, {8, 1, 0}, {8, 3, 0}, {steps_from(4, -1), steps_from(1, 8), 0});
+  ops_test::Shuffled m(l, 0);
+  const EdgeRef e = m.ed.find_edge(m.vert(3), m.vert(0));
+  UT_CHECK(bool(e));
+  std::vector<EdgeCut> many, few;
+  for (int i = 1; i < 16; i++) {
+    many.push_back({e, i / 16.0});
+    if (i % 2 == 0) {
+      few.push_back({e, i / 16.0});
+    }
+  }
+  EXPECT_EDIT(m.ed, m.ed.split_edges(many), EditCode::NotOnEdge);
+  EXPECT_EDIT(m.ed, m.ed.split_edges(few), EditCode::Ok);
+  UT_CHECK(m.valid(m.ed));
+}
+
+/* The other coordinate types keep only points that are exactly on the edge. */
+template <geom::CoordType C> void test_leaning_exact()
+{
+  const auto less = [](int steps) {
+    if constexpr (std::is_same_v<C, float>) {
+      return 4096.0f - 0x1p-12f * float(steps);
+    }
+    else {
+      return C(4096 - steps);
+    }
+  };
+  for (const int lean : {1, 2}) {
+    Complex<C> k;
+    Journal<C> j;
+    Builder<C> b;
+    const auto id = [](const char *s) { return ident::derive(ident::tag::TestOnly, std::string_view(s)); };
+    const uint32_t vs[4] = {b.vertex(id("a"), {C(4096), C(0), C(0)}), b.vertex(id("b"), {C(8192), C(0), C(0)}),
+                            b.vertex(id("c"), {C(8192), C(4096), C(0)}), b.vertex(id("d"), {less(lean), C(4096), C(0)})};
+    b.face(id("f"), {{vs[0], vs[1], vs[2], vs[3]}});
+    BuildReport br;
+    RegionReport rr;
+    UT_CHECK(b.build(k, br) && build_regions(k, rr));
+    Editor<C> ed(k, &j);
+    EdgeRef e;
+    k.edges.for_each_live([&](uint32_t x) {
+      const auto v = k.edge_verts(EdgeRef(x));
+      const auto p = geom::to_double3<C>(k.pos(v[0])), q = geom::to_double3<C>(k.pos(v[1]));
+      e = p[0] != q[0] && p[1] != q[1] ? EdgeRef(x) : e;
+    });
+    UT_CHECK(bool(e));
+    const PersistentId h0 = h(k);
+    const EdgeCut quarter{e, 0.25}, half{e, 0.5};
+    EXPECT_EDIT(ed, ed.split_edges({&quarter, 1}), EditCode::NotOnEdge);
+    EXPECT_EDIT(ed, ed.split_edges({&half, 1}), lean == 2 ? EditCode::Ok : EditCode::NotOnEdge);
+    UT_CHECK((h(k) == h0) == (lean == 1));
+    UT_CHECK(validate(k, ValidateLevel::Global).ok());
+  }
+}
+
 /* ---- an exact coordinate, wires, and refusals that change nothing ---- */
 template <geom::CoordType C> void test_refusals()
 {
@@ -299,6 +433,9 @@ int main()
   test_values();
   test_key_taken();
   test_slanted();
+  test_leaning();
+  test_leaning_exact<float>();
+  test_leaning_exact<geom::Lattice>();
   test_refusals<double>();
   test_refusals<float>();
   test_refusals<geom::Lattice>();

@@ -31,6 +31,21 @@ bool cut_point(const EdgeCut &cut, const geom::Point<C> &a, const geom::Point<C>
   return round_point<C>(p, out) && geom::to_input<C>(out);
 }
 
+/** True if @p q is another point than @p p, further on the way from @p a to @p b. Points on an edge don't always come
+ * in lexicographic order. On an edge from (4, 0) to (3.9999999999999996, 4), one from the middle is rounded to x = 4:
+ * then y tells it from the start, and y rises although x falls. So the first coordinate in which p and q differ has to
+ * change as it does from a to b. */
+template <geom::CoordType C>
+bool further_on(const geom::Point<C> &p, const geom::Point<C> &q, const geom::Point<C> &a, const geom::Point<C> &b)
+{
+  for (int i = 0; i < 3; i++) {
+    if (const int way = geom::CoordTraits<C>::compare(p, q, i)) {
+      return way == geom::CoordTraits<C>::compare(a, b, i);
+    }
+  }
+  return false;
+}
+
 } // namespace edit_detail
 
 template <geom::CoordType C>
@@ -76,9 +91,8 @@ EditCode Editor<C>::split_edges(std::span<const EdgeCut> cuts, litestl::util::Ve
     if (!edit_detail::cut_point<C>(cut, a, b, pts[i])) {
       return pr.fail(EditCode::BadCoordinate, ElemKind::Edge, e.i, edit_detail::kBadCoordinate);
     }
-    const int way = geom::lex_compare<C>(a, b);
-    if (way == 0 || geom::lex_compare<C>(first ? a : pts[i - 1], pts[i]) != way ||
-        geom::lex_compare<C>(pts[i], b) != way)
+    if (!edit_detail::further_on<C>(first ? a : pts[i - 1], pts[i], a, b) ||
+        !edit_detail::further_on<C>(pts[i], b, a, b))
     {
       return pr.fail(EditCode::NotOnEdge, ElemKind::Edge, e.i, "too close to another cut or to an end of the edge");
     }

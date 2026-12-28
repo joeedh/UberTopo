@@ -31,6 +31,16 @@
 - **A mesh far from its origin** is refused with "after the cuts it can't be told which side of the mesh is solid", and what to do.
   - Ten turned boxes were tried at each distance. At 6,400 times the box's size none was refused, at 64,000 times 3 were, and at 640,000 times all were. A refused mesh is unchanged.
 
+## Changed after it was built
+
+- **Edges and faces that are off by a rounding step** (2026-12-28). Two comparisons mistook the order of points for their order along a line, and calls were refused that should work:
+  - `split_edges` refused new corners on an edge that leans by a rounding step or a few (`NotOnEdge`). Such edges come up when a plate with a round hole is cut in one direction and then in the other.
+  - The way round a hole could go through a corner of another hole on a face whose corners are off its plane by a rounding step. The cut was then refused with `NotProjectable` or `HoleOnChord`.
+  - The cuts and keys of calls that worked before are the same. The [debugging guide](../../debugging/numerics.md#cutbands-refuses-a-side-that-looks-upright) has the causes.
+- **Still open: the same call again leaves an empty undo step.** The mesh and its journal don't change, but coredcc puts every command that succeeds in the history. The next undo then seems to do nothing, and what could be redone is lost.
+  - `ubertopo.complex.triangulate` does the same on a mesh of triangles.
+  - It needs a way in coredcc for a command to say that it changed nothing.
+
 ## Times
 
 | What, in one call | Cut | Of that, the check at the end | Redo |

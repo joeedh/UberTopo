@@ -1,6 +1,6 @@
 /* ops/bands (plan 2026-12-27-mesh-bands, stage 2), where the cuts go: boxes, faces with holes, holes that a cut only
- * touches, random prisms in any direction, rooms that share walls, and a sheet that was cut, closed and cut again.
- * No coredcc.
+ * touches, random prisms in any direction, rooms that share walls, a sheet that was cut, closed and cut again, and edges
+ * and faces that are off by a rounding step. No coredcc.
  * Usage: test_ops_bands [--long] (200 random prisms instead of 30) */
 
 #include "ubertopo/ops/add_face.h"
@@ -283,6 +283,60 @@ void test_closed_again()
   }
 }
 
+/* Edges that lean by one rounding step. A new corner between their ends often has the same x as one of them. */
+void test_leaning()
+{
+  for (const double x : {4 - 0x1p-51, 4.0, 4 + 0x1p-50}) {
+    Lists l;
+    l.quad({4, 0, 0}, {8, 0, 0}, {8, 4, 0}, {x, 4, 0});
+    for (uint32_t seed = 0; seed < 4; seed++) {
+      Shuffled m(l, seed);
+      ops::CutBandsResult r;
+      UT_CHECK(cuts_well(m, m.ed, places({0, 1, 0}, {1, 3}), "a leaning side", &r));
+      UT_CHECK(r.cuts == 2 && r.pieces.face_ids.size() == 3 && r.vert_ids.size() == 4);
+      UT_CHECK(cuts_well(m, m.ed, bands({1, 0, 0}, 4), "a leaning side, across"));
+    }
+  }
+  /* A plate with a round hole: the first cuts go through corners of the hole that are not exactly above each other, and
+   * make edges that lean. Then the plate is bent. */
+  for (const int sides : {8, 12, 16, 32}) {
+    for (const uint32_t across : {5u, 8u}) {
+      Outline hole = regular(sides, 1.5);
+      for (auto &[x, y] : hole) {
+        x += 4, y += 4;
+      }
+      Solid m(tunnels({{0, 0}, {8, 0}, {8, 8}, {0, 8}}, {hole}, 1));
+      UT_CHECK(cuts_well(m, m.ed, bands({1, 0, 0}, 4), "a round hole"));
+      UT_CHECK(cuts_well(m, m.ed, bands({0, 1, 0}, across), "a round hole, the other way"));
+      ops::TriangulateResult split;
+      const auto bend = [](const V3 &p) {
+        const double a = p[0] / 20, c = std::cos(a), s = std::sin(a);
+        return V3{p[0], c * p[1] - s * p[2], s * p[1] + c * p[2]};
+      };
+      UT_CHECK(split_and_move(m, m.ed, bend, split) == EditCode::Ok);
+      UT_CHECK(split.face_ids.size() > 0 && m.valid(m.ed) && marked(m.k) == 0);
+    }
+  }
+}
+
+/* A plate square to x. Its corners' x is off by a rounding step here and there. A diagonal between the two holes goes
+ * through a corner, and has to be left out whatever the x of that corner is. */
+void test_rough_face()
+{
+  ops::MeshArrays a = tunnels({{0, 0}, {8, 0}, {8, 8}, {0, 8}}, {square(5, 5, 1), diamond(4, 2, 1)}, 1);
+  const std::string_view steps = "+---+000--0-"; /* of the corners on top */
+  for (size_t i = 0; i < a.vertex_count(); i++) {
+    double *p = &a.positions[int(3 * i)];
+    const char s = steps[i / 2];
+    const double top = s == '0' ? 4.0 : std::nextafter(4.0, s == '+' ? 5.0 : 0.0);
+    const double y = p[0], z = p[1];
+    p[0] = i % 2 ? top : 3, p[1] = y, p[2] = z;
+  }
+  Solid m(a);
+  UT_CHECK(cuts_well(m, m.ed, places({0, 1, 0}, {5}), "a rough face"));
+  UT_CHECK(cuts_well(m, m.ed, places({0, 0, 1}, {2, 5}), "a rough face, across"));
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -294,5 +348,7 @@ int main(int argc, char **argv)
   test_many_holes();
   test_rooms();
   test_closed_again();
+  test_leaning();
+  test_rough_face();
   return ut_test_end();
 }

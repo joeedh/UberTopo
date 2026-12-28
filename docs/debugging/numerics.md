@@ -320,3 +320,22 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **Fix / technique:** `SlopeFit` counts its rounds, and both loops share the limit of 10. The same road is
   refused after 6 s. To find such a fault, try inputs that can't succeed, and look at the time and not only at
   the message.
+
+## cutBands refuses a side that looks upright
+- **Symptom:** `ubertopo.complex.cutBands` failed with `NotOnEdge` ("the coordinates can't hold a new corner on this
+  edge exactly") on a face with a side from (4, 0) to (4 - 2^-51, 4). With x = 4 exactly, or a little more than 4, it
+  worked. It also failed on plates with a round hole that were cut along x and then along y. The first cuts go through
+  corners of the hole that lie above each other except for rounding, and so they make such edges.
+- **Cause:** `split_edges` compared a new point with the edge's ends in lexicographic order, and expected the same
+  answer as for the two ends. But points on an edge aren't always in that order. A point in the middle is rounded to
+  the x of one end. Then y decides, and here y rises while x falls.
+- **Fix / technique:**
+  - The first coordinate in which two points of the edge differ has to change as it does from the edge's start to its
+    end (`further_on` in `editor_impl_fractions.h`). Points that are equal are refused as before.
+  - The search for a cut's way round a hole had a related fault (`on_segment` in `ops/bands_find.h`). It found out along
+    the face's axis whether a corner is on a line, but compared the points with all three coordinates. On a face square
+    to x, rounding in x could hide a corner that was in the way, and the cut was refused with `NotProjectable` or
+    `HoleOnChord`.
+  - **How to spot it:** a lexicographic order is safe for finding an extreme point, for sorting, and for points that are
+    exactly on one line. It is wrong for points that were rounded onto a line. To test such code, move single
+    coordinates of an ordinary mesh by one rounding step, in both directions. Turned meshes don't show the fault.
