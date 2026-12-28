@@ -32,7 +32,7 @@ No old hash, id, draw key, kept text or op line changed. `all_ops.txt` has 3 new
 | The kept texts | Unchanged | `test_proc_kept_texts` |
 
 - **Threads:** the three ops run in one thread, so the number of threads can't change them. No test compares numbers of threads.
-- **Compilers:** `test_ground_level`, `test_ground_level_along` and `test_ground_drape` have hashes that every compiler has to give. Only CI can say whether MSVC and GCC do.
+- **Compilers:** `test_ground_level`, `test_ground_level_along` and `test_ground_drape` have hashes that every compiler has to give. In CI they pass with MSVC, GCC, clang and clang-cl (commit 301a316).
 
 ## What differs from the plan
 
@@ -97,6 +97,7 @@ Each was put in, built, tested and taken out again. **Four weren't found at firs
 ## What wasn't checked
 
 - **Tests that ran:** `test_ground_level`, `test_ground_level_along`, `test_ground_drape`, `test_ground_level_proof`, `test_terrain`, `test_terrain_ops`, `test_terrain_follow`, `test_shape_all_ops`, `test_proc_buildings`, `test_proc_kept_texts`, three checks of the sources, and 9 of `test_dcc_proc*`, one of them new. All with clang-cl in RelWithDebInfo.
-- **Not run:** the other `test_dcc_proc_*` programs, the tests labelled `long`, MSVC, Linux, Debug, and the sanitizers.
+- **CI for commit 301a316:** the release jobs of MSVC, GCC, clang and clang-cl passed, and the job with coredcc. The sanitizer jobs were still running when this was written.
+- **Not run here:** the other `test_dcc_proc_*` programs, the tests labelled `long`, and Debug.
 - **The drawn ground against a fence or a post** (F11) belongs to stage 5.
 - **The build folder:** the `test_dcc_*` programs exist only with coredcc, so `build/clang-cl-rel` was configured with `-DUBERTOPO_COREDCC=ON`. The sources of coredcc's pinned commit are in `build/coredcc-src`.
