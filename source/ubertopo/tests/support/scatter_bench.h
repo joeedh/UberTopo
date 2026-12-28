@@ -3,6 +3,7 @@
 /* For the tests of the ops that scatter things over ground (docs/plans/2026-12-27-vegetation-stand/ops.md): points with
  * given places for a graph, columns as numbers, and how two of them go together. */
 
+#include "has_part.h"
 #include "proc_building.h"
 #include "proc_placements.h"
 

@@ -3,6 +3,7 @@
  *   test_shape_lattice --hashes   prints the hashes that every compiler has to give, after a change
  *   test_shape_lattice --times    measures sample.lattice and the ops of test_proc_scatter with 444,000 rows */
 
+#include "support/area_corners.h"
 #include "support/proc_op_times.h"
 #include "support/scatter_bench.h"
 #include "support/shape_bench.h"
@@ -19,8 +20,6 @@ using namespace ubertopo::test;
 
 namespace {
 
-using Corners = std::vector<CornerEntry>;
-
 const OpTable &lattice_table()
 {
   static const OpTable table = [] {
@@ -31,17 +30,6 @@ const OpTable &lattice_table()
     return t;
   }();
   return table;
-}
-
-Corners box(double x0, double y0, double x1, double y1, int ring = 0)
-{
-  const std::string r = std::to_string(ring);
-  return {{"a" + r, x0, y0, ring}, {"b" + r, x1, y0, ring}, {"c" + r, x1, y1, ring}, {"d" + r, x0, y1, ring}};
-}
-Corners with(Corners a, const Corners &hole)
-{
-  a.insert(a.end(), hole.begin(), hole.end());
-  return a;
 }
 
 /* One node sample.lattice, which keeps its number, so the ids of two areas can be compared. The outputs: the points,
@@ -157,21 +145,6 @@ void test_cells()
 }
 
 /* ---- Areas ---- */
-
-/* A star around (x, y) with a hole in its middle, turned by @p turn. */
-Corners star(double x, double y, double radius, int corners, double turn, bool hole)
-{
-  Corners out;
-  for (int i = 0; i < corners; i++) {
-    const double a = turn + i * 6.283185307179586 / corners, r = i % 2 ? radius * 0.6 : radius;
-    out.push_back({"s" + std::to_string(i), x + r * std::cos(a), y + r * std::sin(a)});
-  }
-  for (int i = 0; hole && i < 5; i++) {
-    const double a = turn * 2 + i * 6.283185307179586 / 5;
-    out.push_back({"h" + std::to_string(i), x + radius * 0.4 * std::cos(a), y + radius * 0.4 * std::sin(a), 1});
-  }
-  return out;
-}
 
 void test_areas()
 {

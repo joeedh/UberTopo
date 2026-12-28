@@ -106,8 +106,8 @@ struct Placements {
 enum class PlacementRows : uint8_t { FramesOnly, Instances };
 
 /** Finds the agreed columns of @p items and checks them: their types, columns that belong together, sizes that are too
- * small or too large, and names that are reserved for later. @p name is what the message calls the collection. If something is wrong, the result is false and
- * @p why says it. */
+ * small or too large, and names that are reserved for later. @p name is what the message calls the collection. If
+ * something is wrong, the result is false and @p why says it. */
 bool read_placements(const Collection &items, std::string_view name, PlacementRows rows, Placements &out, string &why);
 /** The same for the collection of @p input. If something is wrong, the call fails and the result is false. */
 Placements read_placements(OpCall &call, int input, PlacementRows rows);

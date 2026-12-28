@@ -250,23 +250,6 @@ std::vector<std::string> hashes_of(const RecordBench &b)
   return out;
 }
 
-const OpTable &reverse_table()
-{
-  static const OpTable table = [] {
-    OpTable t = product_table();
-    OpDef op;
-    op.name = "x.reverse";
-    op.inputs.append(InputDef{"items", t.find_type(kCollType), false, Value()});
-    op.outputs.append(OutputDef{"items", t.find_type(kCollType)});
-    op.fn = test::detail::reverse_rows;
-    op.tier = OpTier::Exact;
-    string why;
-    UT_CHECK(t.add_op(std::move(op), why) >= 0);
-    return t;
-  }();
-  return table;
-}
-
 void test_tile(const Tile &tile)
 {
   const std::map<Hash128, Kind> kinds = kinds_of_stand();

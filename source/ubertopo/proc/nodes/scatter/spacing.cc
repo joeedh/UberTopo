@@ -159,7 +159,6 @@ bool SpacingTree::leaf_blocks(int leaf, const Circle &c)
 }
 
 /* About how far @p box is from the center of @p c, or infinity if no circle in the box can be too close.
- *
  * - Its rounding doesn't matter: a circle that is too close reaches into c by a millionth of c's radius or more.
  * - The squares can be 0 or infinite for very small or large radii. The comparison of x and y alone still holds then.
  * - If c has no radius, its center has to be inside the box and not on a side. So many circles without a radius in one

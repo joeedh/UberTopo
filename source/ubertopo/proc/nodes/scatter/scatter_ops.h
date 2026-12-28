@@ -1,8 +1,8 @@
 #pragma once
 
 /* Ops that scatter things over ground and need no geometry (docs/plans/2026-12-27-vegetation-stand/ops.md): smooth noise
- * at points, random numbers and turns for rows, room between rows, and sums over rows. All are exact. Those that need an outline are in
- * shape/scatter/. */
+ * at points, random numbers and turns for rows, room between rows, and sums over rows. All are exact. Those that need
+ * an outline are in shape/scatter/. */
 
 #include "ubertopo/proc/graph/op_table.h"
 
