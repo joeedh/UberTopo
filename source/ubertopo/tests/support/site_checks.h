@@ -222,6 +222,51 @@ inline Faults badly_founded(const SiteScene &s, std::map<std::string, Depths> *f
 struct Gaps {
   double drive_least = 1e30, drive_most = -1e30, drive_at[2] = {0, 0}, fence_least = 1e30, fence_most = -1e30, gate_least = 1e30;
 };
+/** Between the end of the drive and the road: the strip of ground, and the step from one to the other. */
+struct DriveEnd {
+  double least = HUGE_VAL, most = -HUGE_VAL, step = 0;
+};
+inline Faults bad_drive_end(const SiteScene &s, const SitePlan &plan, DriveEnd *found = nullptr)
+{
+  Faults out;
+  DriveEnd e;
+  const auto &end = plan.drive.back(), &before = plan.drive[plan.drive.size() - 2];
+  const double length = std::hypot(end.x - before.x, end.y - before.y);
+  const double x = (end.x - before.x) / length, y = (end.y - before.y) / length;
+  for (const Piece &p : s.parts) {
+    if (p.table != "drive") {
+      continue;
+    }
+    const DrawnGround drive(p);
+    for (double side = -2.4; side < 2.5; side += 0.6) {
+      const auto at = [&](const DrawnGround &g, double on) { return g.at(end.x + x * on - y * side, end.y + y * on + x * side); };
+      double last = -5, road = -5;
+      while (last < 5 && !at(drive, last + 0.01).material.empty()) {
+        last += 0.01;
+      }
+      while (road < 5 && at(s.ground, road).material != "gravel") {
+        road += 0.01;
+      }
+      e.least = std::min(e.least, road - last);
+      e.most = std::max(e.most, road - last);
+      e.step = std::max(e.step, std::fabs(at(drive, last).z - at(s.ground, road).z));
+    }
+  }
+  if (e.most > 0.9) { /* a straight end beside a road that isn't at a right angle to it */
+    out.push_back(with_number("there is ground between the drive and the road:", e.most));
+  }
+  if (e.least < -0.1) {
+    out.push_back(with_number("the drive reaches over the road by", -e.least));
+  }
+  if (e.step > 0.2) {
+    out.push_back(with_number("there is a step between the drive and the road:", e.step));
+  }
+  if (found) {
+    *found = e;
+  }
+  return out;
+}
+
 inline Faults bad_gaps(const SiteScene &s, const SitePlan &plan, Gaps *found = nullptr)
 {
   Faults out;

@@ -160,6 +160,8 @@ foreach (_ut_site test_small_site test_small_site_checks)
   ut_test(${_ut_site}.cc ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
   target_compile_definitions(${_ut_site} PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 endforeach ()
+# 6 s in RelWithDebInfo: 18 sites, and 22 with other plants
+set_property(TEST test_small_site_checks APPEND PROPERTY LABELS san_slow)
 # the table with all ops
 ut_test(test_shape_all_ops.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_all_ops PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
