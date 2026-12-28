@@ -90,14 +90,19 @@ void append_columns(string &out, const Collection &items)
   }
 }
 
-void fail_no_column(OpCall &call, int input, std::string_view name)
+static void fail_no_column(OpCall &call, int input, const Collection &items, std::string_view name)
 {
   string message = op_says(call);
   append(message, view(call.op().inputs[input].name));
   append(message, " has no column ");
   append_excerpt(message, name);
-  append_columns(message, call.object<Collection>(input));
+  append_columns(message, items);
   call.fail(std::move(message), input);
+}
+
+void fail_no_column(OpCall &call, int input, std::string_view name)
+{
+  fail_no_column(call, input, call.object<Collection>(input), name);
 }
 
 static void fail_column_type(OpCall &call, int input, std::string_view name, const Cells &cells,
@@ -129,9 +134,14 @@ const Cells *typed_column(OpCall &call, int input, std::string_view name, CellTy
 
 const Cells *number_column(OpCall &call, int input, std::string_view name)
 {
-  const Cells *cells = call.object<Collection>(input).find(name);
+  return number_column(call, input, call.object<Collection>(input), name);
+}
+
+const Cells *number_column(OpCall &call, int input, const Collection &items, std::string_view name)
+{
+  const Cells *cells = items.find(name);
   if (!cells) {
-    fail_no_column(call, input, name);
+    fail_no_column(call, input, items, name);
     return nullptr;
   }
   if (cells->type() == CellType::Int || cells->type() == CellType::Float) {

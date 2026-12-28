@@ -1,5 +1,6 @@
 /* check(): is a program one that can be written and run? */
 
+#include "ubertopo/proc/graph/row_groups.h"
 #include "ubertopo/proc/graph/script.h"
 
 #include <algorithm>
@@ -67,6 +68,8 @@ struct DefInfo {
   int words = 0;
   /* Levels of groups inside it. */
   int height = 0;
+  /* A feedback node in it or in a group inside it, for a message: `d2/14`. Empty if there is none. */
+  string feedback;
 
   bool depends(int out, int in) const
   {
@@ -77,7 +80,7 @@ struct DefInfo {
 class Checker {
 public:
   Checker(Program &program, const OpTable &table, const Limits &limits, Error &error)
-      : p_(program), t_(table), limits_(limits), error_(error)
+      : p_(program), t_(table), limits_(limits), rows_(table), error_(error)
   {
   }
 
@@ -101,8 +104,10 @@ private:
   bool check_definition();
   bool check_script();
   bool check_ids();
+  bool check_row_sockets();
   bool check_params(const Node &node, const OpDef &op);
-  bool check_inputs(const Node &node);
+  bool check_inputs(int n);
+  void find_feedback();
   bool check_results();
   bool check_source(int64_t node, string name, TypeId type, bool optional, const Source &source);
   bool check_feedback();
@@ -121,6 +126,7 @@ private:
   Program &p_;
   const OpTable &t_;
   const Limits &limits_;
+  const RowTypes rows_;
   Error &error_;
   Vector<DefInfo> info_;
   int def_ = -1;
@@ -135,6 +141,8 @@ private:
   Vector<int> first_vertex_;
   Vector<int> first_dep_;
   int vertices_ = 0;
+  /* By node: the input that gets a table, for a group that runs once for each row; or -1. */
+  Vector<int> table_input_;
 };
 
 string quoted(std::string_view s)
@@ -314,6 +322,33 @@ bool Checker::check_ids()
   return true;
 }
 
+/* Only a group's input can be a row, and only one of them, as the group runs for the rows of one table. */
+bool Checker::check_row_sockets()
+{
+  const Definition &d = def();
+  const auto refuse = [&](const InterfaceSocket &s, const char *why) {
+    return fail(ErrorCode::WrongType, 0, string("interface socket ") + number(s.id) + why);
+  };
+  int rows = 0;
+  for (const InterfaceSocket &s : d.ins) {
+    if (rows_.row == kNoType || s.type != rows_.row) {
+      continue;
+    }
+    if (def_ == p_.root) {
+      return refuse(s, " is a row, which only a group can have as an input");
+    }
+    if (++rows > 1) {
+      return refuse(s, " is a second row: a definition can have one");
+    }
+  }
+  for (const InterfaceSocket &s : d.outs) {
+    if (rows_.row != kNoType && s.type == rows_.row) {
+      return refuse(s, " is a row, which can't be an output");
+    }
+  }
+  return true;
+}
+
 bool Checker::check_params(const Node &node, const OpDef &op)
 {
   size_t at = 0;
@@ -398,6 +433,15 @@ bool Checker::check_source(int64_t node, string name, TypeId type, bool optional
       output = find_socket_index(inner.outs, source.output);
       from = output >= 0 ? inner.outs[output].type : kNoType;
       dep = first_vertex_[n] + output;
+      if (output >= 0 && table_input_[n] >= 0) {
+        if (!rows_.can_be_cell(from)) {
+          return fail(ErrorCode::NoConversion, node,
+                      name + " is linked to output " + number(source.output) + " of node " + number(source.id) +
+                          ", a group that runs once for each row of a table: its outputs are columns, and a column "
+                          "can't hold values of the type " + t_.type(from)->name);
+        }
+        from = rows_.column;
+      }
     }
     else {
       const OpDef &op = *t_.op(other.op);
@@ -420,8 +464,9 @@ bool Checker::check_source(int64_t node, string name, TypeId type, bool optional
   return true;
 }
 
-bool Checker::check_inputs(const Node &node)
+bool Checker::check_inputs(int n)
 {
+  const Node &node = def().nodes[n];
   const bool group = node.group >= 0;
   const OpDef *op = group ? nullptr : t_.op(node.op);
   const Definition *inner = group ? &p_.defs[node.group] : nullptr;
@@ -437,8 +482,9 @@ bool Checker::check_inputs(const Node &node)
       return fail(twice ? ErrorCode::DuplicateId : ErrorCode::MissingSocket, node.id,
                   twice ? "an input is given twice" : "an input is given that doesn't exist");
     }
-    const TypeId type = group ? inner->ins[i].type : op->inputs[i].type;
-    const bool optional = group ? callee(node).accepts_none[i] != 0 : op->inputs[i].optional;
+    const bool table = int(i) == table_input_[n];
+    const TypeId type = table ? rows_.coll : group ? inner->ins[i].type : op->inputs[i].type;
+    const bool optional = table ? false : group ? callee(node).accepts_none[i] != 0 : op->inputs[i].optional;
     if (!check_source(node.id, name, type, optional, node.inputs[i].source)) {
       return false;
     }
@@ -446,7 +492,30 @@ bool Checker::check_inputs(const Node &node)
   if (node.inputs.size() > count) {
     return fail(ErrorCode::MissingSocket, node.id, "an input is given that doesn't exist, or is given twice");
   }
+  if (table_input_[n] >= 0 && callee(node).feedback.size() > 0) {
+    /* the path of a value that is fed back has only the ids of nodes, so all rows would share it */
+    return fail(ErrorCode::FeedbackPair, node.id,
+                string("the group runs once for each row of a table, so nothing in it can have feedback, as ") +
+                    callee(node).feedback + " has");
+  }
   return true;
+}
+
+void Checker::find_feedback()
+{
+  const Definition &d = def();
+  string &found = info_[def_].feedback;
+  for (size_t i = 0; i < d.nodes.size() && found.size() == 0; i++) {
+    const Node &n = d.nodes[i];
+    if (n.group >= 0) {
+      found = callee(n).feedback;
+    }
+    else if (t_.op(n.op)->role == OpRole::FeedbackRead) {
+      found = d.label.size() > 0 ? d.label : string("definition ") + number(def_);
+      append(found, "/");
+      append_int(found, n.id);
+    }
+  }
 }
 
 bool Checker::check_results()
@@ -505,7 +574,7 @@ bool Checker::check_definition()
 {
   Definition &d = def();
   DefInfo &info = info_[def_];
-  if (!check_ids()) {
+  if (!check_ids() || !check_row_sockets()) {
     return false;
   }
   info.accepts_none.resize(d.ins.size());
@@ -516,23 +585,26 @@ bool Checker::check_definition()
   first_vertex_.clear();
   first_dep_.clear();
   dep_.clear();
+  table_input_.clear();
   vertices_ = 0;
   for (const Node &n : d.nodes) {
     if (n.group < 0 && !t_.op(n.op)) {
       return fail(ErrorCode::UnknownOp, n.id, "the node's op isn't in the op table");
     }
     first_vertex_.append(vertices_);
+    table_input_.append(table_input(p_, t_, rows_, d, n));
     vertices_ += n.group >= 0 ? int(p_.defs[n.group].outs.size()) : 1;
     if (vertices_ > limits_.max_sockets) {
       return fail(ErrorCode::TooLarge, n.id, "the definition has too many nodes and group outputs");
     }
   }
+  find_feedback();
   for (const Node &n : d.nodes) {
     first_dep_.append(int(dep_.size()));
     if (n.group < 0 ? !check_params(n, *t_.op(n.op)) : n.params.size() > 0) {
       return n.group < 0 ? false : fail(ErrorCode::MissingSocket, n.id, "a group node has no parameters");
     }
-    if (!check_inputs(n)) {
+    if (!check_inputs(int(&n - d.nodes.data()))) {
       return false;
     }
   }
@@ -557,11 +629,12 @@ bool Checker::check_cycles()
       owner[v] = int(n);
     }
   }
-  /* The dependency of vertex v through input k of its node, kNothing where there is none. */
+  /* The dependency of vertex v through input k of its node, kNothing where there is none. How many values a column of
+   * a group that runs for each row has depends on the table, whether they do or not. */
   auto dependency = [&](int v, int k) {
     const int n = owner[v];
     const Node &node = d.nodes[n];
-    if (node.group >= 0 && !callee(node).depends(v - first_vertex_[n], k)) {
+    if (node.group >= 0 && k != table_input_[n] && !callee(node).depends(v - first_vertex_[n], k)) {
       return kNothing;
     }
     return dep_[first_dep_[n] + k];
@@ -668,6 +741,8 @@ string Error::describe() const
     if (instance.size()) {
       append(out, " (instance ");
       append(out, view(instance));
+      append(out, row.size() ? ", " : "");
+      append(out, view(row));
       out += ')';
     }
     append(out, ": ");
