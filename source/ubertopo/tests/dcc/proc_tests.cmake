@@ -59,6 +59,8 @@ ut_test(dcc/test_dcc_proc_stand.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops 
 # 3.8 s in RelWithDebInfo
 set_property(TEST test_dcc_proc_stand APPEND PROPERTY LABELS san_slow)
 ut_test(dcc/test_dcc_proc_site.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+# 3.8 s in RelWithDebInfo
+set_property(TEST test_dcc_proc_site APPEND PROPERTY LABELS san_slow)
 add_test(NAME test_dcc_proc_stand_large COMMAND test_dcc_proc_stand --large)
 set_property(TEST test_dcc_proc_stand_large APPEND PROPERTY LABELS long)
 target_compile_definitions(test_dcc_proc_grids PRIVATE

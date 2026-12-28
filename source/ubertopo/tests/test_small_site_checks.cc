@@ -38,14 +38,18 @@ void test_site(SiteBench &b, const NamedPlan &n)
   UT_CHECK(print("F11", badly_founded(s, &depths)));
   Gaps g;
   UT_CHECK(print("gaps", bad_gaps(s, n.plan, &g)));
+  DriveEnd end;
+  UT_CHECK(print("the drive's end", bad_drive_end(s, n.plan, &end)));
   std::vector<double> gaps;
   UT_CHECK(print("F12", gate_gaps(s, n.plan.gate_angle == 0, &gaps)));
   printf("  least room beside crowns %.3f m, trunks %.3f m; at the gate", room.crown, room.trunk);
   for (const double gap : gaps) {
     printf(" %.3f", gap);
   }
-  printf(" m\n  drive %.3f to %.3f m above the ground, fence %.3f to %.3f, gate from %.3f\n  depths:", g.drive_least,
-         g.drive_most, g.fence_least, g.fence_most, g.gate_least);
+  printf(" m\n  drive %.3f to %.3f m above the ground, fence %.3f to %.3f, gate from %.3f\n", g.drive_least, g.drive_most,
+         g.fence_least, g.fence_most, g.gate_least);
+  printf("  from the drive to the road %.2f to %.2f m, with a step of at most %.3f m\n  depths:", end.least, end.most,
+         end.step);
   for (const auto &[table, d] : depths) {
     printf(" %s %.3f to %.3f;", table.c_str(), d.least, d.most);
   }
@@ -129,6 +133,15 @@ void test_moved_parts()
   gap(s.part("gate posts", 0), {0.04, 0, 0}, "between the fence and gate posts \"left\" are");
   gap(leaf, {-0.02, 0, 0}, "between the closed leaves are");
 
+  Piece &drive = s.part("drive", 0);
+  moved(drive, {0, 0.6, 0}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "there is ground between the drive")); });
+  moved(drive, {0, -0.6, 0}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "the drive reaches over the road")); });
+  moved(drive, {0, 0, 0.2}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "there is a step between")); });
+  moved(drive, {0, 0, -0.1}, [&] { UT_CHECK(finds(bad_gaps(s, closed), "ground comes through the drive")); });
+  moved(drive, {0, 0, 0.4}, [&] { UT_CHECK(finds(bad_gaps(s, closed), "the drive hangs above the ground")); });
+  moved(s.part("fence", 0), {0, 0, -0.4},
+        [&] { UT_CHECK(finds(bad_gaps(s, closed), "the fence's lower edge is in the ground")); });
+
   const auto near_plant = [&](Piece &p, const Piece &plant, double beside, const char *want) {
     moved(p, {plant.at[0] + beside - p.at[0], plant.at[1] - p.at[1], 0},
           [&] { UT_CHECK(finds(plants_too_close(s), want)); });
@@ -170,6 +183,23 @@ void test_plants()
   }
   printf("16 seeds with %d plants: the least room beside crowns is %.3f m, beside trunks %.3f m\n", plants, room.crown,
          room.trunk);
+  /* without a clearing the trees grow in the compound too, and their own masks keep everything free */
+  SitePlan wild;
+  wild.clearing = {{-100, 90}, {-99, 90}, {-99, 91}, {-100, 91}};
+  SiteBench w;
+  w.use_plan(wild);
+  w.set(kRoot, kTreePoints + 1, number(-3), ValueSlot::Kind::Input, 6); /* a dense wood */
+  int trees = 0;
+  for (int64_t seed = 1; seed <= 6; seed++) {
+    w.set(kRoot, kTreePoints, whole(seed), ValueSlot::Kind::Input, 3);
+    w.run_ok();
+    const SiteScene s(w);
+    trees += int(s.trees.size());
+    UT_CHECK(print("F10b", plants_too_close(s)));
+  }
+  printf("6 dense woods without a clearing: %d trees\n", trees);
+  UT_CHECK(trees > 6 * 430);
+
   /* the masks are needed: with half the distance from the buildings, some crowns reach over them */
   b.set(kRoot, kShrubPoints + 2, number(6), ValueSlot::Kind::Input, 5);
   b.run_ok();
@@ -254,6 +284,7 @@ void print_mistakes()
     print("F10b", plants_too_close(s));
     print("F11", badly_founded(s));
     print("gaps", bad_gaps(s, m.plan));
+    print("the drive's end", bad_drive_end(s, m.plan));
     if (!m.plan.gate_posts.empty()) {
       print("F12", gate_gaps(s, false));
     }
