@@ -5,44 +5,16 @@
  *   redo, saving and loading. The conversions are never called.
  * - Wrong links: which ones coredcc refuses, and what is said about the others. */
 
-#include "proc_generated_rig.h"
+#include "proc_counted_conversions.h"
 #include "proc_graph_from_text.h"
 #include "proc_list_edits.h"
 
 #include "../support/buildings_bench.h"
 #include "../support/proc_barriers_proof.h"
 
-#include "coredcc/graph/socket_type.h"
-#include "coredcc/graph/value.h"
-
 namespace {
 
 namespace lots = test::lots;
-
-constexpr const char *kCells[] = {"bool", "int", "float", "string", "vec3", "proc.frame", "proc.proto"};
-
-int conversions_called = 0;
-cd::Status count_call(const cd::GraphValue &, cd::GraphValue &)
-{
-  conversions_called++;
-  return cd::Status();
-}
-
-/* The product's kits, with this test's conversions: the kit leaves those that are there. */
-const dcc::ProcOps &load_counting(cd::Runtime &rt)
-{
-  cd::SocketTypeRegistry &sockets = rt.ext<cd::SocketTypeRegistry>();
-  for (const char *name : {"proc.coll", "proc.row", "proc.column", "proc.frame", "proc.proto"}) {
-    UT_CHECK(ok(sockets.addNamedPayloadType(name).status()));
-  }
-  UT_CHECK(ok(sockets.addConversion("proc.coll", "proc.row", count_call)));
-  for (const char *cell : kCells) {
-    UT_CHECK(ok(sockets.addConversion(cell, "proc.column", count_call)));
-  }
-  UT_CHECK(ok(rt.kits().add(dcc::ubertopo_kit()).status()) &&
-           ok(rt.kits().add(dcc::ubertopo_procedural_kit()).status()));
-  return *dcc::kit_ops(rt);
-}
 
 struct Buildings : World {
   std::string graph_text = test::read_file("buildings.graph.txt");
