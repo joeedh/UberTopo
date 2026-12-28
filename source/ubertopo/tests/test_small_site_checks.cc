@@ -37,17 +37,6 @@ void test_site(SiteBench &b, const NamedPlan &n)
   std::map<std::string, Depths> depths;
   UT_CHECK(print("F11", badly_founded(s, &depths)));
   Gaps g;
-  /* CLAUDENOTE */
-  if (n.name == "as in the file") {
-    for (double y = -6; y > -41; y -= 1) {
-      printf("%5.1f", y);
-      for (double x = 9.6; x < 14.5; x += 0.8) {
-        printf(" %7.3f/%.3f", s.ground.at(x, y).z, s.ground.at(x, y).z - s.ground.at(12, y).z);
-      }
-      const DrawnGround dr(*s.table("drive")[0]);
-      printf("  drive %.3f\n", dr.at(12.1, y).z);
-    }
-  }
   UT_CHECK(print("gaps", bad_gaps(s, n.plan, &g)));
   std::vector<double> gaps;
   UT_CHECK(print("F12", gate_gaps(s, n.plan.gate_angle == 0, &gaps)));
@@ -77,10 +66,208 @@ void test_sites()
   }
 }
 
+/* ---- Faults on purpose ---- */
+
+bool finds(const Faults &faults, const std::string &part)
+{
+  for (const std::string &f : faults) {
+    if (f.find(part) != std::string::npos) {
+      return true;
+    }
+  }
+  printf("not found: %s\n", part.c_str());
+  print("instead", faults);
+  return false;
+}
+
+/* One part after the other is moved, and then moved back. */
+void test_moved_parts()
+{
+  SitePlan closed;
+  closed.gate_angle = 0;
+  SiteBench b;
+  b.use_plan(closed);
+  b.run_ok();
+  SiteScene s(b);
+  const auto moved = [&](Piece &p, const Vec &by, auto &&check) {
+    const Piece before = p;
+    p.move(by);
+    check();
+    p = before;
+  };
+  const auto overlap_with = [&](Piece &p, const Vec &by, const char *want) {
+    moved(p, by, [&] { UT_CHECK(finds(overlaps(s), want)); });
+  };
+  Piece &office = s.part("buildings", 0), &pole = s.part("poles", 0), &mast = s.part("masts", 0);
+  Piece &post = s.part("fence posts", 5), &leaf = s.part("gate leaves", 0);
+  overlap_with(office, {-9, 0, 0}, "buildings \"office\" and fence \"0\" stand in each other");
+  overlap_with(office, {40, 1, 0}, "buildings \"office\" and buildings \"store\" stand in each other");
+  /* a pole that is all inside the building */
+  overlap_with(pole, {-14, 33, 0}, "buildings \"office\" and poles \"0\" stand in each other");
+  /* put on the ground beside the middle of the drive */
+  overlap_with(mast, {31, -14, s.ground.at(10, -20).z - s.ground.at(-21, -6).z},
+               "drive \"0\" and masts \"0\" stand in each other");
+  overlap_with(leaf, {-0.05, 0, 0}, "gate posts \"left\" and gate leaves \"left\" stand in each other");
+  overlap_with(leaf, {0.06, 0, 0}, "gate leaves \"left\" and gate leaves \"right\" stand in each other");
+  overlap_with(leaf, {0, 0, -0.06}, "gate leaves \"left\" and drive \"0\" stand in each other");
+  /* the camera in the middle of its own mast, one metre down */
+  Piece &camera = s.part("cameras", 0);
+  overlap_with(camera, {mast.at[0] - camera.at[0], mast.at[1] - camera.at[1], -1}, "cameras \"0\"");
+
+  const auto founded = [&](Piece &p, double up, const char *want) {
+    moved(p, {0, 0, up}, [&] { UT_CHECK(finds(badly_founded(s), want)); });
+  };
+  founded(post, 0.42, "fence posts \"5\" hangs above the ground");
+  founded(post, -0.35, "fence posts \"5\" is too deep");
+  founded(office, 0.01, "buildings \"office\" hangs above the ground");
+  founded(office, -0.01, "buildings \"office\" is too deep");
+  founded(s.trees[3], 0.5, "trees");
+
+  const auto gap = [&](Piece &p, const Vec &by, const char *want) {
+    moved(p, by, [&] { UT_CHECK(finds(gate_gaps(s, true), want)); });
+  };
+  gap(s.part("gate posts", 0), {0.04, 0, 0}, "between the fence and gate posts \"left\" are");
+  gap(leaf, {-0.02, 0, 0}, "between the closed leaves are");
+
+  const auto near_plant = [&](Piece &p, const Piece &plant, double beside, const char *want) {
+    moved(p, {plant.at[0] + beside - p.at[0], plant.at[1] - p.at[1], 0},
+          [&] { UT_CHECK(finds(plants_too_close(s), want)); });
+  };
+  near_plant(mast, s.trees[0], reach_of(s.trees[0], true) + 0.1, "reaches over masts \"0\"");
+  near_plant(pole, s.shrubs[0], reach_of(s.shrubs[0], true), "reaches over poles \"0\"");
+  near_plant(post, s.trees[0], 0.2, "has its trunk in fence posts \"5\"");
+  moved(s.trees[0], {-s.trees[0].at[0], -44 - s.trees[0].at[1], 0},
+        [&] { UT_CHECK(finds(plants_too_close(s), "stands on the road")); });
+
+  /* the same id twice */
+  const PersistentId id = pole.id;
+  pole.id = mast.id;
+  UT_CHECK(finds(same_ids(s), "poles \"0\" and masts \"0\" have one id"));
+  pole.id = id;
+  UT_CHECK(overlaps(s).empty() && badly_founded(s).empty() && gate_gaps(s, true).empty() && plants_too_close(s).empty() &&
+           same_ids(s).empty());
+}
+
+/* ---- F10b: plants with other seeds ---- */
+
+void test_plants()
+{
+  using namespace small_site;
+  SiteBench b;
+  PlantRoom room;
+  int plants = 0;
+  for (int64_t seed = 101; seed <= 116; seed++) {
+    for (const int64_t node : {kTreePoints, kShrubPoints}) {
+      b.set(kRoot, node, whole(seed), ValueSlot::Kind::Input, 3);
+      b.set(kRoot, node + 1, whole(seed + 20), ValueSlot::Kind::Input, 9); /* the noise */
+    }
+    b.set(kRoot, kTreePoints + 3, whole(seed), ValueSlot::Kind::Input, 4); /* which body, and how it is turned */
+    b.set(kRoot, kShrubPoints + 4, whole(seed), ValueSlot::Kind::Input, 4);
+    b.run_ok();
+    const SiteScene s(b);
+    plants += int(s.trees.size() + s.shrubs.size());
+    UT_CHECK(print("F10b", plants_too_close(s, &room)));
+  }
+  printf("16 seeds with %d plants: the least room beside crowns is %.3f m, beside trunks %.3f m\n", plants, room.crown,
+         room.trunk);
+  /* the masks are needed: with half the distance from the buildings, some crowns reach over them */
+  b.set(kRoot, kShrubPoints + 2, number(6), ValueSlot::Kind::Input, 5);
+  b.run_ok();
+  UT_CHECK(finds(plants_too_close(SiteScene(b)), "reaches over buildings"));
+}
+
+/* ---- What a user is told about a mistake ---- */
+
+struct Mistake {
+  const char *what;
+  SitePlan plan;
+};
+std::vector<Mistake> mistakes()
+{
+  std::vector<Mistake> out;
+  const auto add = [&](const char *what, const std::function<void(SitePlan &)> &change) {
+    SitePlan p;
+    change(p);
+    out.push_back({what, p});
+  };
+  add("a building on the fence", [](SitePlan &p) { p.places[0].x = -20; });
+  add("two buildings in each other", [](SitePlan &p) { p.places[1].x = 2; });
+  add("two buildings side by side", [](SitePlan &p) { p.places[1].x = 5; });
+  add("a building in the drive", [](SitePlan &p) { p.places[2].x = 12; p.places[2].y = -8; });
+  add("a building outside, in the drive", [](SitePlan &p) { p.places[1].x = 12; p.places[1].y = -28; });
+  add("a mast in the drive", [](SitePlan &p) { p.masts[0] = {"south_west", 12, -20, 35, 20}; });
+  add("a lamp in a building", [](SitePlan &p) { p.lamps[2] = {"l3", -10, 25, 0}; });
+  add("the gate at 120 degrees", [](SitePlan &p) { p.gate_angle = 120; });
+  add("a camera at 95 degrees", [](SitePlan &p) { p.masts[2].tilt = 95; });
+  add("the road through the compound", [](SitePlan &p) { for (Turn &t : p.road) { t.y += 60; } });
+  add("the road over the buildings", [](SitePlan &p) { for (Turn &t : p.road) { t.y += 72; } });
+  add("hills six times as high", [](SitePlan &p) { p.hills = 6; });
+  add("hills twelve times as high", [](SitePlan &p) { p.hills = 12; });
+  add("two places with one name", [](SitePlan &p) { p.places[1].key = "office"; });
+  add("a building without a width", [](SitePlan &p) { p.places[1].width = 0; });
+  add("a building outside of the tile", [](SitePlan &p) { p.places[1].x = 300; });
+  add("nothing in the table of places", [](SitePlan &p) { p.places.clear(); });
+  add("no lamps and no masts", [](SitePlan &p) { p.lamps.clear(); p.masts.clear(); });
+  add("one gate post", [](SitePlan &p) { p.gate_posts.pop_back(); });
+  add("a gate post with another name", [](SitePlan &p) { p.gate_posts[1].key = "east"; });
+  SitePlan p = twelve_buildings();
+  p.hills = 2;
+  out.push_back({"twelve buildings on hills twice as high", p});
+  return out;
+}
+
+/* The road's bank is cut into the ground after the places were made level, and nothing says so. */
+void print_near_road(SiteBench &b)
+{
+  for (double by = 20; by <= 72; by += 4) {
+    SitePlan p;
+    for (Turn &t : p.road) {
+      t.y += by;
+    }
+    b.use_plan(p);
+    if (!b.attempt()) {
+      printf("the road %g m to the north: %s\n", by, b.r.error.describe().c_str());
+      continue;
+    }
+    std::map<std::string, Depths> depths;
+    badly_founded(SiteScene(b), &depths);
+    const Depths d = depths["buildings"];
+    printf("the road %g m to the north: the ground is %.3f to %.3f m above the feet of the buildings\n", by, d.least, d.most);
+  }
+}
+
+void print_mistakes()
+{
+  SiteBench b;
+  print_near_road(b);
+  for (const Mistake &m : mistakes()) {
+    printf("%s\n", m.what);
+    b.use_plan(m.plan);
+    if (!b.attempt()) {
+      printf("  error: %s\n", b.r.error.describe().c_str());
+      continue;
+    }
+    SiteScene s(b);
+    print("joints", reports(b));
+    print("F9", uneven_places(b, m.plan));
+    print("F10", overlaps(s));
+    print("F10b", plants_too_close(s));
+    print("F11", badly_founded(s));
+    print("gaps", bad_gaps(s, m.plan));
+    if (!m.plan.gate_posts.empty()) {
+      print("F12", gate_gaps(s, false));
+    }
+  }
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
+  if (argc == 2 && !strcmp(argv[1], "--mistakes")) {
+    print_mistakes();
+    return ut_test_end();
+  }
   if (argc == 4 && !strcmp(argv[1], "--triangles")) {
     /* Site number argv[2] as a file for pictures: 21 floats for each triangle, three times a place, the normal of the
      * triangle and the number of the material. It prints the names of the materials. */
@@ -122,5 +309,7 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   test_sites();
+  test_moved_parts();
+  test_plants();
   return ut_test_end();
 }
