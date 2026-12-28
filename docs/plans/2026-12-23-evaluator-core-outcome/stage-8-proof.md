@@ -87,7 +87,7 @@ How it was measured: instrumented copies of `ids.cc` and `run.cc` in a program o
 | Remedy | State | Effect |
 |---|---|---|
 | 1. Sort with `std::ranges::sort` on plain pointers, not at all if the list is in order already, and only once: sort the mentioned ids alone and merge them in | **Built** (2026-12-24). The proc tests pass, with the committed hashes unchanged | With 100,000 rows, before and after: `attr.join` 247 → 134 ms, `filter` 143 → 86, `random.pick` 100 → 66, `column.math` with a number 85 → 62. The facade with 1,000 walls, first run: 171 → 113 |
-| 2. Keep the sorted list with the shared list of ids, so that it is made once. An output with the rows of its input then sorts nothing. Compare the sorted lists side by side instead of filling a map | **Built** (2026-12-27), as stage 1 of plan 8 | With 100,000 rows: `column.math` with a number 62 → 2.2 ms, `attr.join` 133 → 1.9, `filter` 90 → 14, `random.pick` 68 → 8.8. The facade with 1,000 walls, first run: 108 → 48. [All times](../2026-12-27-vegetation-stand-outcome.md#times) |
+| 2. Keep the sorted list with the shared list of ids, so that it is made once. An output with the rows of its input then sorts nothing. Compare the sorted lists side by side instead of filling a map | **Built** (2026-12-27), as stage 1 of plan 8 | With 100,000 rows: `column.math` with a number 62 → 2.2 ms, `attr.join` 133 → 1.9, `filter` 90 → 14, `random.pick` 68 → 8.8. The facade with 1,000 walls, first run: 108 → 48. [All times](../2026-12-27-vegetation-stand-outcome/stage-1-ids.md#times) |
 
 - Both change only `proc/`, and neither changes an id, a key, a hash or a text.
 - Remedy 2 needs memory for the sorted list, up to 16 bytes for each id, and `TypeFns::bytes` counts it.

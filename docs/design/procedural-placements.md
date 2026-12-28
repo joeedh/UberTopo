@@ -149,8 +149,25 @@ them along.
 - **Before or after `place.move`, `place.offset` and `place.turn`** makes no difference.
 - **A size of 1** in every row gives the same frames and points as no column, bit for bit.
 - **Not possible:** a size that differs by direction, and a negative one. `mirrored` is the way to mirror.
-- **Not yet:** drawing instances with a size other than 1, and joining them with `body.realize`. Both are refused with the row until stage 4 of
-  [plan 8](../plans/2026-12-27-vegetation-stand.md) is built.
+
+**What a size does where the instance is shown or joined:**
+
+| What | With the size s |
+|---|---|
+| Positions, lengths | Times s |
+| The `area` of a face | Times s² |
+| The `thickness` that a face states | Times s, also in the body that `body.realize` makes |
+| Normals | Stay 1 long |
+| Wires inside a prototype | Their span, sag and thickness grow, all times s |
+| Curved faces, such as ground | Keep their triangles, which get as much larger as the rest |
+
+- **Curved faces look coarser when they are enlarged.** A body is split into triangles once, for the size 1. The edges of ground and roads are at most
+  1.6 cm off there, so 31 cm at the size 20. For a much larger hill, make it larger instead of resizing it. Flat faces and wires don't have this problem.
+- **A size on the rows of `wire.span`** makes each wire grow from its start, so its end no longer reaches the other connector. Change the poles instead.
+- **`body.realize` rounds each point of a resized part to the grid,** 2^-13 m or about 0.12 mm, as it does for a part that is turned by an odd angle.
+  - At a small size, points or faces of fine details can meet. Then the part is refused with "it isn't a valid body where it stands".
+  - The limit of 8,192 m from the origin counts in the size that the part gets.
+  - It checks each such part by itself: 400 parts take 340 ms instead of 80.
 
 ## Mirroring
 
@@ -313,7 +330,6 @@ The cache and `RunLimits::max_bytes` count an object once, however many values h
 |---|---|
 | `body.realize`, which copies instances into one body. A version for test bodies exists in `tests/support/proc/placement_ops.*` | Plan 6 (PD-025) |
 | Stations, wires, sweeps and arrays | Plan 6 |
-| Drawing and joining instances of another size than 1 | Plan 8, stage 4 |
 | Sizes that differ by direction | Nobody |
 | Joints, checks for loops, and assemblies that are copied as one part | Plan 9 |
 | A list of instances in coredcc, and drawing them in forgedcc | Not planned yet |
