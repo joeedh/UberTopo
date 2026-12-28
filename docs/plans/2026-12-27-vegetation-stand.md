@@ -155,7 +155,7 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 
 | Risk | Way out |
 |---|---|
-| The grid shows as a pattern, because each cell has one point | Each point can lie anywhere in its cell, and spacing thins them. Pictures after stage 3 show it. If it does: two points for each cell, with the number in the id |
+| The grid shows as a pattern, because each cell has one point | Each point can lie anywhere in its cell, and spacing thins them. The picture after stage 6 shows it. If it does: two points for each cell, with the number in the id |
 | Another spacing of the grid renames all plants | It has to: they are other points. The guide says to set it once and to use a mask for density |
 | Plants beside a clearing have gaps | Accepted (decision 1) |
 | The whole output fails above 16,777,216 faces, counted with the copies. For 84,000 plants that is about 200 faces each | The proof's plants have 65 to 81. The guide names the limit |
@@ -185,13 +185,13 @@ For a 2 km tile with points every 3 m: 444,000 points and about 84,000 plants be
 - stage 1 changes a hash, an id, a key or a text, or doesn't bring `column.math` with 100,000 rows below 10 ms;
 - a size needs a change of coredcc, litestl or the graph text's grammar;
 - a plant that isn't touched by a change gets another id, place, turn, size or species, and the cause is the design;
-- a time or a size of the table is exceeded after stage 6.
+- a time or a size of the table is exceeded in stage 9.
 
 ## 8. Claims this plan depends on
 
 | # | Claim | State |
 |---|---|---|
-| 1 | Kept sorted lists change no id, hash or key | [run] for five test programs |
+| 1 | Kept sorted lists change no id, hash or key | [run]: four test programs passed. A fifth failed only in its checks of memory |
 | 2 | They bring simple ops on 100,000 rows from about 60 to about 3 ms | [run] |
 | 3 | Masks after spacing remove no other plant | Follows from the order. [sim] |
 | 4 | An effect of spacing ends within a few radii | [sim]: 18.7 m at most if the priority is the size. **False in general:** 75 m if it follows position |
