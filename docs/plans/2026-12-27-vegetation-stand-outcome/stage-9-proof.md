@@ -4,7 +4,8 @@
 
 - **All checks that can run here pass,** S1 to S9 and S11 to S13. S10 is CI's. No check found a fault in the code of plan 8.
 - **No time or size is above the plan's stop limit for the stand itself.** Two goals are missed: another limit for the noise takes 231 ms and the moved road 289 ms without the road's own ops (goal 200, stop at 500).
-- **In a document's block** another limit for the noise takes 612 ms and a moved road 1,339 ms (goal 400, stop at 800). For the noise, 371 ms of it are spent on drawing the tile's body again, although it is the same body. [What takes the time](#a-block-update-after-the-road-moved) and [what would help](#remedies-for-the-block) are below. Nothing of it is built.
+- **Since [stage 9b](stage-9b-updates.md) the times in a block are shorter:** 391 ms for the noise and 1,241 ms for a moved road. The next lines have those from before.
+- **In a document's block** another limit for the noise takes 612 ms and a moved road 1,339 ms (goal 400, stop at 800). For the noise, 371 ms of it are spent on drawing the tile's body again, although it is the same body. [What takes the time](#a-block-update-after-the-road-moved) and [what would help](#remedies-for-the-block) are below. Nothing of it was built in this stage.
 - **The oaks' trunks are 0.4 m thick now** and not 0.6 m. The tables of [stage 8](stage-8-record.md#the-numbers-of-the-stand) have the new numbers. The hashes that this stage was allowed to change are pinned again. No other hash, id, draw key or kept text changed.
 
 ## What is built

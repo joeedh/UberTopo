@@ -50,7 +50,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 ### Procedural core
 
-- [procedural-core.md](design/procedural-core.md) — **Draft v0.4** (DEC-025, DEC-027): the procedural core's requirements, persistent IDs, one IR, node groups, feedback cycles, determinism tiers, what is built of them; open items OI-PC-3, -7, -8
+- [procedural-core.md](design/procedural-core.md) — **Draft v0.4** (DEC-025, DEC-027): the procedural core's requirements, persistent IDs, one IR, node groups, feedback cycles, determinism tiers, what is built of them; open items OI-PC-3 and -8
 
 - [procedural-code-layout.md](design/procedural-code-layout.md) — Which folder of `proc/` and `shape/` has what, and what a body is
 
@@ -64,10 +64,12 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-terrain.md](design/procedural-terrain.md) — Ground and roads: a complete example, all numbers, what is refused, rough ground, limits, costs
 
+- [procedural-vegetation.md](design/procedural-vegetation.md) — How to make a wood or a hedge with a graph: the order of the nodes, what each number changes, recipes for denser woods, young trees and more species, why a plant is missing, the numbers of the stand, limits, times
+
 - [procedural-generated-block.md](design/procedural-generated-block.md) — Guide for hosts that show what a graph makes: which kits to load, `Generators`, when to call `update`, the states and members of the block, picking, references to faces, spaces for a cut, commands, old documents
 
 - [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted): the minimum set of five generators, risks, questions for the owner. Its other sections, in `design/procedural-generators/`:
-  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stages 0 to 2 are built, the rest are proposals), and each generator's path through them
+  - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stages 0 to 4 are built, stage 5 is a proposal), and each generator's path through them
   - [assemblies.md](design/procedural-generators/assemblies.md) — Onshape and SolidWorks compared, connectors and mates, what is built of the minimum version and what plan 9 adds
   - [houdini.md](design/procedural-generators/houdini.md) — What to take from Houdini, and what not
 
@@ -83,7 +85,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 Plans must be pressure-tested by a fresh-context agent before implementation.
 
-- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 6 found for the next ones; later tasks and open questions
+- [procedural-tasklist.md](plans/procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 8 found for the next ones; later tasks and open questions
 - [2026-12-23-bridge-spike.md](plans/2026-12-23-bridge-spike.md) — Procedural plan 2, the bridge spike (**done**): a coredcc `GraphDef` to IR text to a result, run again without coredcc; id rules for groups
 - [2026-12-23-bridge-spike-outcome.md](plans/2026-12-23-bridge-spike-outcome.md) — What the bridge spike showed: answers, what goes to plans 3 to 7, what is for the owner. The reports, in `plans/2026-12-23-bridge-spike-outcome/`:
   - [stages-1-2-text-and-bridge.md](plans/2026-12-23-bridge-spike-outcome/stages-1-2-text-and-bridge.md) — The text of a graph, a first bridge, and what editing does to a feedback pair
@@ -127,11 +129,11 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [list-test.md](plans/2026-12-26-bodies-as-copies/list-test.md) — A test of stages 3 and 4 before they are built: clicks on listed bodies tried with a prototype, 13 findings, costs, the order of commits, faults that the planned tests miss
   - [list-outcome.md](plans/2026-12-26-bodies-as-copies/list-outcome.md) — Stage 3 as built: the setting that makes repeated bodies copies, what differs from the plan, times with it on and off, faults put in on purpose, and what forgedcc has to do for stage 4
   - [forgedcc-test.md](plans/2026-12-26-bodies-as-copies/forgedcc-test.md) — A test of stage 4 with a prototype: times on both renderers against the stop rule, 12 findings, what held, and every place in forgedcc that takes a copy for a wire
-- [2026-12-27-vegetation-stand.md](plans/2026-12-27-vegetation-stand.md) — Procedural plan 8 (**draft 2**, after a pressure test, **approved**, being built): trees and shrubs scattered over ground as copies, with a size for each, and numbers of the stand for simulations; faster tables of 100,000 rows; why a moved road needs no ranged cache keys
+- [2026-12-27-vegetation-stand.md](plans/2026-12-27-vegetation-stand.md) — Procedural plan 8 (**built**, not merged yet): trees and shrubs scattered over ground as copies, with a size for each, and numbers of the stand for simulations; faster tables of 100,000 rows; why a moved road needs no ranged cache keys
   - [ops.md](plans/2026-12-27-vegetation-stand/ops.md) — The size of an instance, and each new op: points, noise, spacing, distances, sums and layers
   - [proof.md](plans/2026-12-27-vegetation-stand/proof.md) — The two graphs, the thirteen checks, tests, pictures and measurements
   - [pressure-test.md](plans/2026-12-27-vegetation-stand/pressure-test.md) — The 15 findings on draft 1, which claims held, the main graph node by node, measurements, and what wasn't checked
-- [2026-12-27-vegetation-stand-outcome.md](plans/2026-12-27-vegetation-stand-outcome.md) — The outcome of plan 8 so far, with a file for each stage
+- [2026-12-27-vegetation-stand-outcome.md](plans/2026-12-27-vegetation-stand-outcome.md) — The outcome of plan 8: what was built, times against the goals, what differs from the plan, what is open, with a file for each stage
   - [stage-1-ids.md](plans/2026-12-27-vegetation-stand-outcome/stage-1-ids.md) — Lists of ids that keep their order, times before and after, memory, and the faults that the tests found
   - [stage-2-graphs.md](plans/2026-12-27-vegetation-stand-outcome/stage-2-graphs.md) — Both graphs as text, what changed in the ops, what is awkward
   - [stage-3-size.md](plans/2026-12-27-vegetation-stand-outcome/stage-3-size.md) — A size for each instance in the ops, and what drawing and joining needed for it
@@ -143,6 +145,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-8-record.md](plans/2026-12-27-vegetation-stand-outcome/stage-8-record.md) — The stand as numbers: stems, heights, crowns and leaf area for both tiles, what a forester would doubt, how the sums are made, times, and faults
   - [stage-9-proof.md](plans/2026-12-27-vegetation-stand-outcome/stage-9-proof.md) — The thirteen checks of the whole stand and which test has each, all times against the goals, where the time outside the ops and in a block's update goes, and what would make it shorter
   - [stage-9b-updates.md](plans/2026-12-27-vegetation-stand-outcome/stage-9b-updates.md) — Faster updates of a block: which triangles are kept, for how long and how much memory they take, roads fitted on several threads, times before and after, and faults
+  - [stage-10-end.md](plans/2026-12-27-vegetation-stand-outcome/stage-10-end.md) — The guide, the kept text and how many plants it needs, a review of the whole branch, what is left as it is
 - [2026-12-24-generated-output-outcome.md](plans/2026-12-24-generated-output-outcome.md) — Its outcome so far. Stage 1: the kit `ubertopo.procedural` and one table with all ops. Stage 2: the block `ubertopo.Generated`, `Generators`, picking, kept documents. Stage 4: references to faces, spaces for a cut
 - [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines

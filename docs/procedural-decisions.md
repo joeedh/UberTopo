@@ -305,3 +305,4 @@ The question was whether [plan 8](plans/2026-12-27-vegetation-stand.md#for-the-o
   - The owner knew that one large result, such as the whole tile's ground, is still made again as a whole, and that tracking of regions can be added later through values that ops keep.
 - **One size for each instance,** the same in all directions. A part that is attached to a resized one keeps its own size.
 - **Known:** the shares of the species that stand differ from those that the user states, and a small change of a share or a radius replaces many plants.
+- **After stage 9, on the same day:** the owner accepted about 1.2 s for a moved road on the 2 km tile, let the stop limit of the block's update leave out the road and the ground, and approved the extra stage 9b ([the plan](plans/2026-12-27-vegetation-stand.md#7-times-memory-and-the-stop-rule)).
