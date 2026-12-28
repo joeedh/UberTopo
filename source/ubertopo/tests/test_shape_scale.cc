@@ -507,11 +507,18 @@ void test_limits()
   UT_CHECK(b.refuses({cubes(8180, 13)}, "of \"cubes\": it reaches farther than 8192 m from the origin along an axis"));
   UT_CHECK(b.refuses({cubes(8191.75, 1)}, "it reaches farther than 8192 m"));
   UT_CHECK(BodyFacts(b.of({cubes(8191.75, 0.25)})).faces.size() == 6);
-  /* 1 cm thick is 82 steps, and a hundredth of it is less than one */
+  /* 5 mm thick is 41 steps, and a hundredth of it is less than half a step */
   PartRows plate = {"plates", box({0, 0, 0}, {1, 1, 0.005}), placed_at({{0, 0, 0}})};
   UT_CHECK(BodyFacts(b.of({plate})).faces.size() == 6);
   plate.change = with_sizes({0.01});
   UT_CHECK(b.refuses({plate}, "of \"plates\": it isn't a valid body where it stands, with its points on the grid: "));
+  /* The corner of a notch, 5 mm from the other side, gets onto it. All points stay apart, so only the check of each
+   * part finds that. It can't rely on the same body having been valid in the size 1. */
+  PartRows notched = {"notched", prism({{0, 0}, {1, 0}, {1, 1}, {0.5, 0.005}, {0, 1}}, 0, 1),
+                      placed_at({{0, 0, 0}, {5, 0, 0}})};
+  UT_CHECK(BodyFacts(b.of({notched})).faces.size() == 14);
+  notched.change = with_sizes({1, 0.01});
+  UT_CHECK(b.refuses({notched}, "of \"notched\": it isn't a valid body where it stands, with its points on the grid: "));
 }
 
 /* ---- Times ---- */
