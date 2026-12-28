@@ -767,7 +767,7 @@ void print_times()
                                         {"priority", get_column(d, items, "priority")}}));
   ScatterBench b(d, spacing_table());
   const auto start = OpTimer::Clock::now();
-  UT_CHECK(b.fails(ErrorCode::OpFailed, "prune.spacing: these rows would take minutes to compare"));
+  UT_CHECK(b.fails(ErrorCode::OpFailed, "prune.spacing: these rows take too many steps to compare"));
   printf("  %-40s %9d circles %9.1f ms, REFUSED by the op\n", "ring", int(given_circles.size()),
          OpTimer::ms_since(start));
 }
