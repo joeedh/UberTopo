@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph ae7518e3fd2679d7e18750fe89b7d84b
+graph c0265ed7573a1064d0ec4cba900d290d
 value d1/101.material ""
 value d1/104.text "crown"
 value d1/105.no_text "bark"
@@ -18,9 +18,7 @@ value d2/12.anchor 0
 value d2/13.seed 1
 value d2/13.from 0.8
 value d2/13.to 1.2
-value d2/17.seed 1
-value d2/18.x_axis 1 0 0
-value d2/18.z_axis 0 0 1
+value d2/15.seed 1
 list d2/21.corners section_corner 7 key x y class
   row "foot" 0 0 "trunk"
   row "edge" 0.04 0 "trunk"

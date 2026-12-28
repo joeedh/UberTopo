@@ -20,10 +20,10 @@ enum Node {
   kOak = 91,
   kPine,
   kHazel,
-  /** The groups `seedlings`, `placing`, `masks` and `record`. */
+  /** The groups `seedlings`, `masks`, `placing` and `record`. */
   kSeedlings = 101,
-  kPlacing,
   kMasks,
+  kPlacing,
   kRecord,
 };
 enum Output { kTile, kPlants, kStand, kSpecies, kLayers };
@@ -40,11 +40,8 @@ enum Node {
   kStations,
   kSizes,
   kWithSizes,
-  kFrames,
-  kPlaces,
-  kDirections,
+  kTurns,
   kTurned,
-  kWithTurns,
   kOutline = 21,
   kNest,
   kPlant,
