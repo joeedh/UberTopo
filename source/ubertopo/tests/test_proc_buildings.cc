@@ -30,6 +30,8 @@ void test_texts()
   UT_CHECK(view(write_values(b.program, *b.table, b.layout, b.values, hash_graph_text(graph))) == values);
 
   b.run_ok();
+  UT_CHECK(is_text("items " + hash_text(b.r.outputs[0].content_hash()) + "\n",
+                   read_file("buildings.expected.txt").c_str()));
   UT_CHECK(b.items().size() == 12 && b.hashes().size() == 12);
   std::set<Hash128> different;
   for (int i = 0; i < b.items().size(); i++) {
@@ -431,7 +433,11 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   if (argc == 2 && !strcmp(argv[1], "--hash")) {
-    printf("%s\n", hash_text(hash_graph_text(read_file("buildings.graph.txt"))).c_str());
+    /* of the graph's text, and what buildings.expected.txt has */
+    BuildingsBench b;
+    b.run_ok();
+    printf("%s\nitems %s\n", hash_text(hash_graph_text(read_file("buildings.graph.txt"))).c_str(),
+           hash_text(b.r.outputs[0].content_hash()).c_str());
     return ut_test_end();
   }
   if (argc == 3 && !strcmp(argv[1], "--dump")) {

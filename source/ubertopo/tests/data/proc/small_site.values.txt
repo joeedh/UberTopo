@@ -1,0 +1,593 @@
+ubertopo-run 1
+graph 5cd4f532d8afbec0f6b8721b07004f10
+list d1/101.corners corner 0 key x y ring
+value d1/103.first 0
+value d1/105.number 0
+value d1/108.base 0
+value d1/111.text "wall"
+value d1/114.number 0
+list d1/120.choices choice 0 item weight
+value d1/121.text "tall_window"
+value d1/133.margin 0
+value d1/133.sill 0.02
+value d1/135.number 0
+value d1/141.text "door"
+value d1/145.b 0
+value d1/149.text "wall"
+value d1/150.text "parapet"
+value d1/152.text "gable"
+value d1/154.text "reveal"
+value d1/155.text "window"
+value d1/156.text "tall_window"
+value d1/158.text "door"
+value d1/159.text "roof"
+value d1/161.no_text "concrete"
+value d1/162.yes_text "bitumen"
+value d1/163.yes_text "glass"
+value d1/164.yes_text "wood"
+value d1/166.yes_number 0
+value d1/167.yes_number 0.02
+value d1/168.yes_number 0.05
+value d1/172.check quick
+value d1/172.inside empty
+list d1/173.connectors connector 0 name kind at x z
+value d1/174.mirrored false
+value d1/174.key 0
+value d1/201.item "window"
+value d1/201.weight 1
+value d1/202.item "tall_window"
+value d2/111.key "a"
+value d2/111.x 0
+value d2/111.y 0
+value d2/111.ring 0
+value d2/112.key "b"
+value d2/112.y 0
+value d2/112.ring 0
+value d2/113.key "c"
+value d2/113.ring 0
+value d2/114.key "d"
+value d2/114.x 0
+value d2/114.ring 0
+value d2/121.3 3.5
+value d2/121.4 3
+value d2/121.5 0.9
+value d2/121.6 "a"
+value d2/121.7 0.5
+value d2/121.8 1.1
+value d2/121.9 2.2
+value d2/121.11 0.5
+value d2/121.12 1.2
+value d2/121.13 1.4
+value d2/121.14 0.9
+value d2/121.15 0.5
+value d2/121.16 2.1
+value d2/121.17 0.2
+value d2/121.19 0.15
+value d2/121.20 -1
+value d2/121.22 0.36
+value d2/121.23 0.25
+value d2/121.24 1
+value d3/102.check quick
+value d3/102.inside solid
+list d3/103.connectors connector 0 name kind at x z
+value d4/102.check quick
+value d4/102.inside solid
+list d4/103.connectors connector 0 name kind at x z
+list d5/10.points place_point 4 key x y direction
+  row "office" -10 25 0
+  row "store" 30 26 90
+  row "guard" 19 -3 0
+  row "entrance" 12 -6 0
+list d5/12.numbers text_number 4 text number
+  row "office" 16
+  row "store" 20
+  row "guard" 4
+  row "entrance" 22
+list d5/13.numbers text_number 4 text number
+  row "office" 10
+  row "store" 12
+  row "guard" 4
+  row "entrance" 14
+list d5/14.numbers text_number 4 text number
+  row "office" 2
+  row "store" 1
+  row "guard" 1
+  row "entrance" 0
+list d5/20.numbers text_number 4 text number
+  row "office" 1
+  row "store" 1
+  row "guard" 0
+  row "entrance" 1
+value d5/21.number 0.5
+value d5/23.slope 0.5
+value d5/24.number 0.5
+value d5/28.3 "brick"
+value d5/30.number -0.5
+value d5/31.number -0.5
+value d5/32.number 0
+value d5/34.x_axis 1 0 0
+value d5/34.z_axis 0 0 1
+value d5/36.mirror true
+list d5/37.numbers text_number 4 text number
+  row "office" 2.5
+  row "store" 4
+  row "guard" 2
+  row "entrance" 0
+list d5/40.points waypoint 6 key x y z
+  row "gate_right" 16.16 -10 0
+  row "se" 45 -10 0
+  row "ne" 45 40 0
+  row "nw" -25 40 0
+  row "sw" -25 -10 0
+  row "gate_left" 7.84 -10 0
+value d5/40.closed false
+value d5/41.step 2
+value d5/41.above 0
+list d5/42.corners section_corner 4 key x y class
+  row "a" -0.02 0.05 "side"
+  row "b" 0.02 0.05 "side"
+  row "c" 0.02 2 "side"
+  row "d" -0.02 2 "side"
+value d5/42.closed true
+value d5/43.3 "fence"
+value d5/44.at 0 0 0
+value d5/44.x 1 0 0
+value d5/44.z 0 0 1
+value d5/45.mirrored false
+value d5/45.key 0
+value d5/46.spread even
+value d5/46.spacing 2.5
+value d5/46.anchor 0
+list d5/49.corners section_corner 4 key x y class
+  row "foot" 0 -0.4 ""
+  row "edge" 0.04 -0.4 ""
+  row "top" 0.04 2.1 ""
+  row "end" 0 2.1 ""
+value d5/49.closed false
+value d5/50.2 8
+value d5/50.3 "steel"
+value d5/51.mirror true
+list d5/60.points place_point 2 key x y direction
+  row "left" 8 -10 0
+  row "right" 16 -10 180
+list d5/63.corners section_corner 4 key x y class
+  row "foot" 0 -0.4 ""
+  row "edge" 0.1 -0.4 ""
+  row "top" 0.1 2.3 ""
+  row "end" 0 2.3 ""
+value d5/63.closed false
+value d5/64.2 12
+value d5/64.3 "steel"
+value d5/65.mirror true
+value d5/66.name "hinge"
+list d5/67.corners section_corner 4 key x y class
+  row "a" -0.03 0 "side"
+  row "b" 0.03 0 "side"
+  row "c" 0.03 1.8 "side"
+  row "d" -0.03 1.8 "side"
+value d5/67.closed true
+list d5/68.points waypoint 2 key x y z
+  row "a" 0 0 0
+  row "b" 3.84 0 0
+value d5/68.closed false
+value d5/69.3 "gate"
+value d5/70.mirror true
+list d5/72.numbers text_number 2 text number
+  row "left" 1
+  row "right" -1
+value d5/74.connector "hinge"
+value d5/74.parent_connector ""
+value d5/74.offset 0
+value d5/74.value 0
+value d5/74.least -100
+value d5/74.most 100
+value d5/74.name ""
+list d5/80.points place_point 4 key x y direction
+  row "south_west" -21 -6 0
+  row "south_east" 41 -6 0
+  row "north_east" 41 36 0
+  row "north_west" -21 36 0
+list d5/83.corners section_corner 4 key x y class
+  row "foot" 0 -0.4 ""
+  row "edge" 0.12 -0.4 ""
+  row "top" 0.12 8 ""
+  row "end" 0 8 ""
+value d5/83.closed false
+value d5/84.2 12
+value d5/84.3 "steel"
+value d5/85.mirrored false
+value d5/85.key 2
+value d5/86.name "head"
+list d5/87.corners section_corner 4 key x y class
+  row "foot" 0 0 ""
+  row "edge" 0.15 0 ""
+  row "top" 0.15 0.4 ""
+  row "end" 0 0.4 ""
+value d5/87.closed false
+value d5/88.2 12
+value d5/88.3 "steel"
+value d5/89.mirror true
+value d5/90.connector "base"
+value d5/90.parent_connector "head"
+value d5/90.offset 0
+value d5/90.value 0
+value d5/90.least -180
+value d5/90.most 180
+value d5/90.name "pan"
+value d5/91.name "side"
+list d5/92.corners section_corner 4 key x y class
+  row "a" -0.08 -0.1 "side"
+  row "b" 0.08 -0.1 "side"
+  row "c" 0.08 0.1 "side"
+  row "d" -0.08 0.1 "side"
+value d5/92.closed true
+list d5/93.points waypoint 2 key x y z
+  row "a" -0.15 0 0
+  row "b" 0.55 0 0
+value d5/93.closed false
+value d5/94.3 "camera"
+value d5/95.mirror true
+value d5/96.connector "axis"
+value d5/96.parent_connector "side"
+value d5/96.offset 0
+value d5/96.value 0
+value d5/96.least -30
+value d5/96.most 80
+value d5/96.name "tilt"
+list d5/100.corners section_corner 4 key x y class
+  row "foot" 0 -0.4 ""
+  row "edge" 0.07 -0.4 ""
+  row "top" 0.07 5 ""
+  row "end" 0 5 ""
+value d5/100.closed false
+value d5/101.2 12
+value d5/101.3 "steel"
+value d5/102.mirrored false
+value d5/102.key 1
+value d5/103.name "top"
+list d5/104.corners section_corner 4 key x y class
+  row "a" -0.125 0 "side"
+  row "b" 0.125 0 "side"
+  row "c" 0.125 0.12 "side"
+  row "d" -0.125 0.12 "side"
+value d5/104.closed true
+list d5/105.points waypoint 2 key x y z
+  row "a" -0.1 0 0
+  row "b" 1.3 0 0
+value d5/105.closed false
+value d5/106.3 "lamp"
+value d5/107.mirror true
+value d5/108.connector "end"
+value d5/108.parent_connector "top"
+value d5/108.offset 0
+value d5/109.name "poles"
+value d5/110.name "arms"
+list d5/111.points place_point 6 key x y direction
+  row "l1" 4 -8 90
+  row "l2" 22 -8 90
+  row "l3" -23 15 0
+  row "l4" 5 38 270
+  row "l5" 43 5 180
+  row "l6" 14 12 90
+list d5/114.poses pose 0 joint column times plus
+list d5/120.points waypoint 2 key x y z
+  row "gate" 12 -6 0
+  row "road" 12 -41 0
+value d5/120.closed false
+value d5/121.step 2
+value d5/121.above 0
+list d5/122.corners section_corner 4 key x y class
+  row "a" -2.5 -0.4 "side"
+  row "b" 2.5 -0.4 "side"
+  row "c" 2.5 0 "side"
+  row "d" -2.5 0 "side"
+value d5/122.closed true
+value d5/123.3 "asphalt"
+value d5/124.mirrored false
+value d5/124.key 0
+value d5/125.width 5
+value d5/125.slope 0.5
+value d5/125.above 0
+value d5/126.step 1
+value d5/126.above 0.1
+value d5/131.name "buildings"
+value d5/132.name "fence"
+value d5/133.name "fence posts"
+value d5/134.name "gate posts"
+value d5/135.name "gate leaves"
+value d5/136.name "drive"
+value d5/141.name "masts"
+value d5/142.name "pan units"
+value d5/143.name "cameras"
+list d5/145.numbers text_number 4 text number
+  row "south_west" 35
+  row "south_east" 145
+  row "north_east" -140
+  row "north_west" -30
+list d5/147.numbers text_number 4 text number
+  row "south_west" 20
+  row "south_east" 15
+  row "north_east" 25
+  row "north_west" 10
+list d5/149.poses pose 2 joint column times plus
+  row "pan" "" 1 0
+  row "tilt" "" 1 0
+value d5/165.name "hinge"
+value d5/165.kind ""
+value d5/165.at 0.14 0 0.15
+value d5/165.x 1 0 0
+value d5/165.z 0 0 1
+value d5/166.name "hinge"
+value d5/166.kind ""
+value d5/166.at 0 0 0
+value d5/166.x 1 0 0
+value d5/166.z 0 0 -1
+value d5/167.name "head"
+value d5/167.kind ""
+value d5/167.at 0 0 8
+value d5/167.x 1 0 0
+value d5/167.z 0 0 1
+value d5/168.name "base"
+value d5/168.kind ""
+value d5/168.at 0 0 0
+value d5/168.x 1 0 0
+value d5/168.z 0 0 -1
+value d5/169.name "side"
+value d5/169.kind ""
+value d5/169.at 0 0.15 0.25
+value d5/169.x 1 0 0
+value d5/169.z 0 1 0
+value d5/170.name "axis"
+value d5/170.kind ""
+value d5/170.at 0 -0.08 0
+value d5/170.x 1 0 0
+value d5/170.z 0 -1 0
+value d5/171.name "top"
+value d5/171.kind ""
+value d5/171.at 0 0 5
+value d5/171.x 1 0 0
+value d5/171.z 0 0 1
+value d5/172.name "end"
+value d5/172.kind ""
+value d5/172.at 0 0 0
+value d5/172.x 1 0 0
+value d5/172.z 0 0 -1
+value d6/101.material ""
+value d6/104.text "crown"
+value d6/105.no_text "bark"
+value d6/105.yes_text "leaves"
+value d6/108.check quick
+value d6/108.inside solid
+list d6/109.connectors connector 0 name kind at x z
+list d8/102.choices choice 3 item weight
+  row "oak" 0.4
+  row "pine" 0.3
+  row "hazel" 0.3
+list d8/104.numbers text_number 3 text number
+  row "oak" 4
+  row "pine" 3
+  row "hazel" 1.5
+value d8/107.number 0
+value d8/108.radius 1
+value d9/101.size 60
+value d9/101.octaves 3
+value d9/106.farthest 50
+value d9/108.farthest 50
+value d10/101.farthest 50
+value d10/104.farthest 50
+value d10/111.number 0
+value d10/113.number 0
+list d11/102.choices choice 3 item weight
+  row "1" 1
+  row "2" 1
+  row "3" 1
+value d11/103.between " "
+value d12/108.mirror true
+value d13/16.spacing 2
+value d13/16.margin 10
+value d13/17.block 5
+value d13/17.material "grass"
+value d13/17.depth 20
+value d13/17.earth "earth"
+value d13/18.2 7
+value d13/18.3 60
+list d13/21.points bend_point 3 key x y radius transition
+  row "a" -200 -60 0 0
+  row "b" 0 -44 300 30
+  row "c" 200 -60 0 0
+value d13/22.spacing 50
+value d13/22.above 0.12
+value d13/23.width 8
+value d13/23.slope 0.5
+value d13/23.above 0.12
+value d13/31.side left
+list d13/31.widths lane_width 1 key distance width
+  row "0" 0 2.75
+value d13/31.key "left"
+value d13/31.crossfall -0.02
+value d13/31.class "lane"
+value d13/31.material "asphalt"
+value d13/32.side left
+list d13/32.widths lane_width 1 key distance width
+  row "0" 0 1
+value d13/32.key "left shoulder"
+value d13/32.crossfall -0.04
+value d13/32.class "shoulder"
+value d13/32.material "gravel"
+value d13/33.side right
+list d13/33.widths lane_width 1 key distance width
+  row "0" 0 2.75
+value d13/33.key "right"
+value d13/33.crossfall -0.02
+value d13/33.class "lane"
+value d13/33.material "asphalt"
+value d13/34.side right
+list d13/34.widths lane_width 1 key distance width
+  row "0" 0 1
+value d13/34.key "right shoulder"
+value d13/34.crossfall -0.04
+value d13/34.class "shoulder"
+value d13/34.material "gravel"
+value d13/41.cut 1.5
+value d13/41.fill 2
+value d13/41.verge 1
+value d13/41.limit 40
+value d13/41.step 50
+value d13/41.material "bank"
+value d13/42.check quick
+list d13/43.connectors connector 0 name kind at x z
+value d13/44.at 0 0 0
+value d13/44.x 1 0 0
+value d13/44.z 0 0 1
+value d13/45.mirrored false
+value d13/45.key 0
+list d13/51.corners corner 4 key x y ring
+  row "a" -98 -98 0
+  row "b" 98 -98 0
+  row "c" 98 98 0
+  row "d" -98 98 0
+list d13/52.corners corner 4 key x y ring
+  row "a" -97 -97 0
+  row "b" 97 -97 0
+  row "c" 97 97 0
+  row "d" -97 97 0
+list d13/53.corners corner 4 key x y ring
+  row "a" -31 -16 0
+  row "b" 51 -16 0
+  row "c" 51 46 0
+  row "d" -31 46 0
+list d13/54.corners corner 4 key x y ring
+  row "a" -22 -7 0
+  row "b" 42 -7 0
+  row "c" 42 37 0
+  row "d" -22 37 0
+list d13/55.corners corner 4 key x y ring
+  row "a" -400 -400 0
+  row "b" -390 -400 0
+  row "c" -390 -390 0
+  row "d" -400 -390 0
+list d13/61.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 4 "crown"
+  row "low" 3 5.5 "crown"
+  row "wide" 4 8.5 "crown"
+  row "high" 2.8 12 "crown"
+  row "top" 0 14 ""
+value d13/61.closed false
+list d13/62.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 5 "crown"
+  row "low" 2.7 6.65 "crown"
+  row "wide" 3.6 9.95 "crown"
+  row "high" 2.52 13.8 "crown"
+  row "top" 0 16 ""
+value d13/62.closed false
+list d13/63.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.21 -0.3 "trunk"
+  row "neck" 0.17 3 "crown"
+  row "low" 3.3 4.35 "crown"
+  row "wide" 4.4 7.05 "crown"
+  row "high" 3.08 10.2 "crown"
+  row "top" 0 12 ""
+value d13/63.closed false
+list d13/71.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 5 "crown"
+  row "skirt" 3 5.65 "crown"
+  row "waist" 1.2 11.5 "crown"
+  row "upper_skirt" 2.1 10.85 "crown"
+  row "top" 0 18 ""
+value d13/71.closed false
+list d13/72.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.22 -0.3 "trunk"
+  row "neck" 0.18 7 "crown"
+  row "skirt" 2.7 7.65 "crown"
+  row "waist" 1.08 13.5 "crown"
+  row "upper_skirt" 1.89 12.85 "crown"
+  row "top" 0 20 ""
+value d13/72.closed false
+list d13/73.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 3.5 "crown"
+  row "skirt" 3.2 4.08 "crown"
+  row "waist" 1.28 9.25 "crown"
+  row "upper_skirt" 2.24 8.68 "crown"
+  row "top" 0 15 ""
+value d13/73.closed false
+list d13/81.corners section_corner 7 key x y class
+  row "foot" 0 -0.1 "trunk"
+  row "edge" 0.06 -0.1 "trunk"
+  row "neck" 0.05 0.3 "crown"
+  row "low" 1.13 0.74 "crown"
+  row "wide" 1.5 1.61 "crown"
+  row "high" 1.05 2.62 "crown"
+  row "top" 0 3.2 ""
+value d13/81.closed false
+list d13/82.corners section_corner 7 key x y class
+  row "foot" 0 -0.1 "trunk"
+  row "edge" 0.06 -0.1 "trunk"
+  row "neck" 0.05 0.4 "crown"
+  row "low" 1.05 0.94 "crown"
+  row "wide" 1.4 2.02 "crown"
+  row "high" 0.98 3.28 "crown"
+  row "top" 0 4 ""
+value d13/82.closed false
+list d13/83.corners section_corner 7 key x y class
+  row "foot" 0 -0.1 "trunk"
+  row "edge" 0.05 -0.1 "trunk"
+  row "neck" 0.04 0.25 "crown"
+  row "low" 1.2 0.6 "crown"
+  row "wide" 1.6 1.31 "crown"
+  row "high" 1.12 2.13 "crown"
+  row "top" 0 2.6 ""
+value d13/83.closed false
+value d13/91.2 "oak 1"
+value d13/91.4 "oak 2"
+value d13/91.6 "oak 3"
+value d13/91.8 12
+value d13/92.2 "pine 1"
+value d13/92.4 "pine 2"
+value d13/92.6 "pine 3"
+value d13/92.8 12
+value d13/93.2 "hazel 1"
+value d13/93.4 "hazel 2"
+value d13/93.6 "hazel 3"
+value d13/93.8 12
+value d13/101.2 4
+value d13/101.3 3
+value d13/101.4 0.7
+value d13/101.5 1.2
+value d13/102.6 -0.3
+value d13/102.7 3
+value d13/102.8 5
+value d13/102.9 1
+value d13/103.3 3
+value d13/103.5 12.2
+value d13/104.4 1
+value d13/105.3 3
+value d13/105.5 1.8
+value d13/106.3 3
+value d13/106.5 1
+value d13/111.2 5
+value d13/111.3 9
+value d13/111.4 0.6
+value d13/111.5 0.8
+value d13/112.6 -0.1
+value d13/112.7 3
+value d13/112.8 3
+value d13/112.9 2
+value d13/113.3 3
+value d13/113.5 12.2
+value d13/114.3 3
+value d13/114.5 1.8
+value d13/115.4 2
+value d13/116.3 3
+value d13/116.5 1
+grid d13/16.heights height_grid ee0a5f5a19f2acb90b65d666212b9304 121 121
+end
