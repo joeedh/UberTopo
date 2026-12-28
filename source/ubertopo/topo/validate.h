@@ -171,8 +171,19 @@ struct IdOracle {
  * a count is the same on every machine, unlike a time. It adds to the counts. */
 struct CrossingWork {
   uint64_t faces = 0; /* listed faces whose surroundings were searched */
+  uint64_t trees = 0; /* trees over the mesh's triangles that were built for the search */
+  uint64_t candidates = 0; /* what lay in the grid's cells or the tree's leaves that were searched */
   uint64_t pairs = 0; /* pairs of triangles with boxes that meet */
   uint64_t full = 0;  /* the pairs of these that the cheap test left open (triangle_pair.h) */
+};
+
+/** How the check for crossing faces finds the triangles near one: in the
+ * grid, or in a tree that it builds for this one check (triangle_tree.h). The
+ * reports are the same. */
+enum class CrossingSearch : uint8_t {
+  Auto, /* the tree if it pays for being built (validate_grid.cc, tree_pays) */
+  Grid,
+  Tree,
 };
 
 struct ValidateFilter {
@@ -195,6 +206,8 @@ struct ValidateFilter {
   const void *tess = nullptr;
   /** Counts what the check for crossing faces does, if set. */
   CrossingWork *work = nullptr;
+  /** For tests: anything but Auto forces one way of searching. */
+  CrossingSearch search = CrossingSearch::Auto;
 
   static bool has(const litestl::util::Vector<uint32_t> &v, uint32_t i)
   {

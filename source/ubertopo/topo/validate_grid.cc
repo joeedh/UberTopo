@@ -13,6 +13,7 @@
 
 #include "ubertopo/topo/face_grid.h"
 #include "ubertopo/topo/triangle_pair.h"
+#include "ubertopo/topo/triangle_tree.h"
 #include "ubertopo/topo/validate.h"
 #include "ubertopo/topo/validate_detail.h"
 
@@ -27,21 +28,67 @@ namespace {
 using Tri = vdetail::SkelTri;
 using Box = FaceGrid::Box;
 
-template <geom::CoordType C> Box tri_box(const Skeleton<C> &k, const Tri &t)
+template <geom::CoordType C> Box box_of(const geom::Point<C> &p, const geom::Point<C> &q, const geom::Point<C> &r)
 {
   Box b;
   for (int i = 0; i < 3; i++) {
     b.lo[i] = INFINITY;
     b.hi[i] = -INFINITY;
   }
-  for (uint32_t v : t) {
-    const auto d = geom::to_double3<C>(k.pos(v));
+  for (const geom::Point<C> *x : {&p, &q, &r}) {
+    const auto d = geom::to_double3<C>(*x);
     for (int i = 0; i < 3; i++) {
       b.lo[i] = std::min(b.lo[i], d[i]);
       b.hi[i] = std::max(b.hi[i], d[i]);
     }
   }
   return b;
+}
+
+template <geom::CoordType C> Box tri_box(const Skeleton<C> &k, const Tri &t)
+{
+  return box_of<C>(k.pos(t[0]), k.pos(t[1]), k.pos(t[2]));
+}
+
+/** The tree is used if at least one in kTreeShare of the mesh's triangles is
+ * searched for, and at least kTreeLeast of them (bench_crossing_tree.cc
+ * measures both ways). */
+constexpr uint64_t kTreeShare = 4, kTreeLeast = 64;
+
+/** Whether a tree over the whole mesh pays when @p searched triangles are
+ * searched for, @p largest of them in one face. Counted in triangles, as one
+ * face can have thousands; a wire counts as one. Stops counting once the mesh
+ * has too many, and a mesh with that many faces isn't counted at all, so a
+ * small edit is settled at once. A face isn't tested against itself, so there
+ * must also be enough beside the largest. */
+template <geom::CoordType C>
+bool tree_pays(const Complex<C> &k, const TessCache<C> &tc, const FaceGrid &grid, uint64_t searched, uint64_t largest)
+{
+  const uint64_t most = searched * kTreeShare;
+  uint64_t all = grid.wire_count();
+  if (searched < kTreeLeast || all + k.faces.live_count() > most) {
+    return false;
+  }
+  for (uint32_t f = 0; f < k.faces.capacity() && all <= most; f++) {
+    all += k.faces.live(f) ? tc.slot(f).tris : 0;
+  }
+  return all <= most && all >= largest + kTreeLeast;
+}
+
+/** The tree over all triangles of the mesh. */
+template <geom::CoordType C> void fill_tree(const Complex<C> &k, const TessCache<C> &tc, TriangleTree &tree)
+{
+  size_t all = 0;
+  k.faces.for_each_live([&](uint32_t f) { all += tc.slot(f).tris; });
+  tree.reserve(all);
+  k.faces.for_each_live([&](uint32_t f) {
+    const TessFace<C> e = tc.face(f);
+    for (uint32_t t = 0; t < uint32_t(e.tris.size()); t++) {
+      const geom::Triangle &x = e.tris[t];
+      tree.add(box_of<C>(e.pts[x[0]], e.pts[x[1]], e.pts[x[2]]), f, t);
+    }
+  });
+  tree.build();
 }
 
 /** Candidates from grid entries: whole faces, single triangles of large
@@ -125,12 +172,13 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     }
     return t.ok ? &t : nullptr;
   };
-  /* triangle ti of a large face (its grid record has only the boxes), in
-   * this pass's ids: read by index from the cache's T(g). Every corner of a
-   * face that isn't curved is a vertex, its coedge's start; a curved face's
-   * are mapped through this pass's T(g), which reads the same entry */
-  Tri large_buf;
-  auto large_tri = [&](uint32_t g, const FaceGrid::Rec &r, uint32_t ti) -> const Tri * {
+  /* triangle ti of a face that is known by index (a large face of the grid,
+   * any face of the tree), in this pass's ids: read from the cache's T(g).
+   * Every corner of a face that isn't curved is a vertex, its coedge's start;
+   * a curved face's are mapped through this pass's T(g), which reads the same
+   * entry */
+  Tri one_buf;
+  auto one_tri = [&](uint32_t g, const FaceGrid::Rec &r, uint32_t ti) -> const Tri * {
     if (r.curved) {
       const Triangles *t = tris_of(g);
       return t && ti < uint32_t(t->list.size()) ? &t->list[ti] : nullptr;
@@ -140,9 +188,9 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       return nullptr;
     }
     for (int i = 0; i < 3; i++) {
-      large_buf[size_t(i)] = k.start_vert(CoedgeRef(e.coedges[e.tris[ti][i]])).i;
+      one_buf[size_t(i)] = k.start_vert(CoedgeRef(e.coedges[e.tris[ti][i]])).i;
     }
-    return &large_buf;
+    return &one_buf;
   };
 
   /* 2. face-face contact around each listed face. A pair of two listed faces
@@ -162,33 +210,51 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     }
     return false;
   };
+  uint64_t searched = 0, largest = 0; /* triangles: of all these faces, of one */
+  util::Vector<std::pair<uint32_t, Triangles *>> from;
   for (uint32_t f : flt.faces) {
     if (!k.faces.live(f) || ValidateFilter::has(flt.kept, f)) {
       continue;
     }
-    Triangles *tf_list = tris_of(f);
-    if (!tf_list) {
-      continue;
+    if (Triangles *t = tris_of(f)) {
+      from.append({f, t});
+      searched += uint64_t(t->list.size());
+      largest = std::max(largest, uint64_t(t->list.size()));
     }
+  }
+  const bool by_tree = flt.search == CrossingSearch::Auto ? tree_pays<C>(k, *tc, grid, searched, largest) :
+                                                            flt.search == CrossingSearch::Tree;
+  TriangleTree tree;
+  if (by_tree) {
+    fill_tree<C>(k, *tc, tree);
+  }
+  uint64_t candidates = 0;
+  for (const auto &[f, tf_list] : from) {
     if (flt.work) {
       flt.work->faces++;
     }
     for (const Tri &tf : tf_list->list) {
       const Box b = tri_box<C>(sk, tf);
       cand.clear();
-      grid.query(b, [&](const FaceGrid::Entry &x) {
-        if (x.kind != FaceGrid::Kind::Wire && x.elem == f) {
-          return;
-        }
-        if (x.kind == FaceGrid::Kind::FaceTri) {
-          /* reported from as far as a cell of its level */
-          const FaceGrid::Rec *r = grid.face_rec(x.elem);
-          if (!r || x.tri >= uint32_t(r->tri_boxes.size()) || !b.overlaps(r->tri_boxes[x.tri])) {
+      if (by_tree) {
+        candidates += tree.query(b, f, [&](uint32_t g, uint32_t ti) { cand.tris.append({g, ti}); });
+      }
+      else {
+        grid.query(b, [&, f = f](const FaceGrid::Entry &x) {
+          candidates++;
+          if (x.kind != FaceGrid::Kind::Wire && x.elem == f) {
             return;
           }
-        }
-        cand.add(x);
-      });
+          if (x.kind == FaceGrid::Kind::FaceTri) {
+            /* reported from as far as a cell of its level */
+            const FaceGrid::Rec *r = grid.face_rec(x.elem);
+            if (!r || x.tri >= uint32_t(r->tri_boxes.size()) || !b.overlaps(r->tri_boxes[x.tri])) {
+              return;
+            }
+          }
+          cand.add(x);
+        });
+      }
       cand.finish();
       for (uint32_t w : cand.wires) {
         /* a wire taken here is checked along its whole length, so take only
@@ -199,12 +265,12 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
         }
       }
       crossed.clear();
-      auto report = [&](uint32_t g) {
+      auto report = [&, f = f](uint32_t g) {
         if (bad_pairs.insert({std::min(f, g), std::max(f, g)}).second) {
           crossed.append(g);
         }
       };
-      auto known_bad = [&](uint32_t g) { return bad_pairs.count({std::min(f, g), std::max(f, g)}) != 0; };
+      auto known_bad = [&, f = f](uint32_t g) { return bad_pairs.count({std::min(f, g), std::max(f, g)}) != 0; };
       for (uint32_t g : cand.faces) {
         if (known_bad(g) || !k.faces.live(g)) {
           continue;
@@ -220,17 +286,21 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
           }
         }
       }
+      /* single triangles, whose boxes meet tf's */
       for (const auto &[g, ti] : cand.tris) {
-        const FaceGrid::Rec *r = grid.face_rec(g);
-        if (known_bad(g) || !r || ti >= uint32_t(r->tri_boxes.size())) {
+        if (known_bad(g)) {
           continue;
         }
         const auto listed = tris.find(g);
-        if (listed != tris.end() && listed->second.done) {
-          continue;
+        const Tri *tg = nullptr;
+        if (listed != tris.end()) {
+          const Triangles &t = listed->second;
+          tg = t.ok && !t.done && ti < uint32_t(t.list.size()) ? &t.list[ti] : nullptr;
         }
-        const Tri *tg = large_tri(g, *r, ti);
-        if (tg && b.overlaps(r->tri_boxes[ti]) && vdetail::triangles_cross<C>(k, sk, f, tf, g, *tg, flt.work)) {
+        else if (const FaceGrid::Rec *r = grid.face_rec(g)) {
+          tg = one_tri(g, *r, ti);
+        }
+        if (tg && vdetail::triangles_cross<C>(k, sk, f, tf, g, *tg, flt.work)) {
           report(g);
         }
       }
@@ -241,6 +311,32 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       }
     }
     tf_list->done = true;
+  }
+  if (by_tree) {
+    /* the wires near a triangle that was searched for, from the wires' side */
+    util::Vector<uint32_t> wires;
+    grid.for_each_wire([&](uint32_t w, const FaceGrid::Rec &) { wires.append(w); });
+    std::sort(wires.begin(), wires.end());
+    for (uint32_t w : wires) {
+      if (!k.edges.live(w) || k.edge_coedge(EdgeRef(w)) || ValidateFilter::has(flt.edges, w)) {
+        continue; /* a listed wire is checked in any case */
+      }
+      const auto chain = wire_chain<C>(k, sk, w);
+      bool near = false;
+      for (int i = 0; i + 1 < chain.size() && !near; i++) {
+        candidates += tree.query(tri_box<C>(sk, {chain[i], chain[i + 1], chain[i + 1]}), NONE, [&](uint32_t g, uint32_t) {
+          const auto t = near ? tris.end() : tris.find(g);
+          near = near || (t != tris.end() && t->second.done);
+        });
+      }
+      if (near) {
+        near_wires.append(w);
+      }
+    }
+  }
+  if (flt.work) {
+    flt.work->trees += by_tree;
+    flt.work->candidates += candidates;
   }
 
   /* 3. wires: the listed ones and those near a listed face (C5) */
@@ -323,7 +419,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
             if (g2 != g || ti >= uint32_t(r->tri_boxes.size())) {
               continue;
             }
-            const Tri *t = large_tri(g, *r, ti);
+            const Tri *t = one_tri(g, *r, ti);
             if (t && test(*t, r->tri_boxes[ti])) {
               bad = true;
               break;

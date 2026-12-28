@@ -182,6 +182,17 @@ public:
   {
     return wires_.lookup_ptr(e);
   }
+  uint32_t wire_count() const
+  {
+    return uint32_t(wires_.size());
+  }
+  /** fn(e, rec) for every wire, in no particular order. */
+  template <typename F> void for_each_wire(F &&fn) const
+  {
+    for (const auto &pr : wires_) {
+      fn(pr.key, pr.value);
+    }
+  }
   /** A box containing everything ever entered since the last build. */
   const Box &bounds() const
   {
