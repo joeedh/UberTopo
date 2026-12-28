@@ -72,6 +72,7 @@ All documents of the procedural plans and of the plans that followed from them. 
 - [2026-12-28-small-site-outcome.md](2026-12-28-small-site-outcome.md) — The outcome of plan 9 so far: what is built, times, what differs from the plan
   - [stage-1-rows.md](2026-12-28-small-site-outcome/stage-1-rows.md) — A group for each row of a table: checks, errors, times for 3 to 300 buildings, and faults
   - [stage-2-ground.md](2026-12-28-small-site-outcome/stage-2-ground.md) — Level ground and lines on it: checks, times, and faults
+  - [stage-3-joints.md](2026-12-28-small-site-outcome/stage-3-joints.md) — Parts that turn or slide: checks, times, faults, what differs from the plan, and what stage 4 has to know
 - [2026-12-24-generated-output-outcome.md](2026-12-24-generated-output-outcome.md) — Its outcome so far. Stage 1: the kit `ubertopo.procedural` and one table with all ops. Stage 2: the block `ubertopo.Generated`, `Generators`, picking, kept documents. Stage 4: references to faces, spaces for a cut
 - [2026-12-24-simple-building-outcome.md](2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `docs/plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines

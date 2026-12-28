@@ -99,8 +99,8 @@ inline GateNodes add_gate(DefMaker &d, double open)
   nodes.joint = node_of(leaves);
 
   /* the fence: two bays on each side, each with a post at the far end */
-  const std::vector<std::array<double, 3>> bays = {{-4.4, 0.07, 0}, {-2.2, 0.07, 0}, {4.5, 0.07, 0}, {6.7, 0.07, 0}};
-  const std::vector<std::array<double, 3>> ends = {{-4.6, 0, 0}, {-2.4, 0, 0}, {6.5, 0, 0}, {8.7, 0, 0}};
+  const std::vector<std::array<double, 3>> bays = {{-4.16, 0.07, 0}, {-1.98, 0.07, 0}, {4.5, 0.07, 0}, {6.68, 0.07, 0}};
+  const std::vector<std::array<double, 3>> ends = {{-4.36, 0, 0}, {-2.18, 0, 0}, {6.48, 0, 0}, {8.66, 0, 0}};
   const std::vector<const char *> names = {"w2", "w1", "e1", "e2"};
   const std::string fence = add_instances(d, points(bays, names), leaf);
   const std::string fence_posts = add_instances(d, points(ends, names), post);
