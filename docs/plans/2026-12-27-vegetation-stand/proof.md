@@ -1,21 +1,21 @@
 # Plan 8: the proof and the tests
 
-Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 1.
+Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 2.
 
 ## The graphs
 
 **`stand`: a mixed stand on the tile of plan 7,** 600 m × 600 m with its road, and the same at 2 km.
 
 1. `sample.lattice` over the whole tile, every 3 m.
-2. **Species:** `random.pick` with oak, pine and hazel. `random.value` for the size, `random.pick` for one of three shapes, `column.lookup` for the prototype and its radius.
+2. **Species:** one `random.pick` among 9 names (`oak 1` to `hazel 3`), whose weights are the shares. `column.by_text` for the radius, and `random.value` for the size.
 3. `prune.spacing` with radius × size. Large plants have priority.
-4. `ground.height` for z, `random.direction` for the turn, `attr.set` with `scale`, and `place.at`.
+4. **Only now** `column.lookup` for the prototype, from a table of `proto.entry` rows. `ground.height` and `place.offset` for z, `column.split_frame`, `random.direction` and `column.frame` for the turn, `attr.set` with `scale`, and `place.at`.
 5. **Masks:** `field.noise` above a limit, `query.inside` for the stand's outline and for a clearing, `corridor.clearance` above 3 m, `query.distance` above 8 m from a power line. `logic` joins them, and `filter` applies them.
-6. **The record,** a group: `aggregate`, `stand.layers`, `profile.area`, `column.math`.
+6. **The record,** a group: `stand.measure`, `aggregate`, `stand.layers`, `profile.area`, `column.math`.
 
 **`hedge`:** shrubs along a curve, by `curve.stations`, with sizes, and a nest box on the connector of each tenth plant. It shows sizes with connectors.
 
-**The plants:** `section.make` with trunk and crown, `revolve`, faces with the materials `bark` and `leaves` by their class, `body.finish` with a solid inside, `proto.make.body`. 9 prototypes.
+**The plants:** `section.make` with trunk and crown, `revolve`, faces with the materials `bark` and `leaves` by their class, `body.finish` with a solid inside, `proto.make.body`. 9 prototypes from three calls of a group for each species, with 16 segments and 100 triangles or more each.
 
 ## What has to hold
 
@@ -25,20 +25,22 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 1.
 | S2 | The clearing moves: the plants that differ are exactly those in one of the two clearings |
 | S3 | The road moves: the plants that differ are exactly those with less than 3 m clearance to one of the two roads. The ops before the masks don't run |
 | S4 | A road that moves where there are no plants: nothing after the flags runs |
-| S5 | The tile is cut in half: plants more than 40 m from the cut are equal |
+| S5 | The tile is cut in half: plants more than 40 m from the cut are equal. That holds for this proof's priority, not for every one |
 | S6 | No two plants are closer than the sum of their radii, and no point that was dropped could stand |
 | S7 | The record's crown volume is the sum over the plants' bodies, placed and measured one by one |
-| S8 | The rows in another order: the same plants |
+| S8 | The rows in another order: the same plants and the same record |
 | S9 | The document, its text, and the text run without coredcc give equal hashes |
 | S10 | The same with clang-cl, cl and gcc, in CI |
-| S11 | A body of twice the size is drawn, picked, cut and realized like one that was made twice as large |
+| S11 | A body of twice the size is drawn, picked, cut and realized like one that was made twice as large, within the grid's rounding. Its faces report the area and the normal of what is drawn |
+| S12 | All plants are drawn as copies, and none is in the mesh |
+| S13 | Another shape of one species with the same radius: the spacing doesn't run |
 
 ## The tests
 
 - `test_proc_scatter`, `test_shape_queries`, `test_road_clearance`, `test_proc_aggregate`, `test_shape_stand`, `test_proc_stand_proof`, and more cases in the tests of placements.
-- **Hostile inputs:** areas far from the origin, spacing below the least, no rows, NaN in a column, radii of 0, all points in one place, 1 million rows in one spot.
+- **Hostile inputs:** a distance that is compared with `farthest` itself, areas far from the origin, spacing below the least, no rows, NaN in a column, radii of 0, all points in one place, 1 million rows in one spot.
 - **Kept text:** `stand` with 60 m of ground, once the plan is finished.
-- **Pictures** in forgedcc after stages 3 and 6, on the graphics card: from above to see patterns, from the ground, and in the cut view.
+- **Pictures** in forgedcc after stages 3 and 6, on the graphics card: from above to see patterns, from the ground, and in the cut view with a vertical plane.
 
 ## Measurements
 
