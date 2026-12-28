@@ -75,6 +75,25 @@ template <geom::CoordType C> struct HalfPlanes {
   }
 };
 
+/** fn(EdgeRef) -> EditCode for the edges of face @p f that aren't in @p seen,
+ * in the order of its loops, and adds them to it. Stops at the first code that
+ * isn't Ok and returns it. With one set for many faces, an edge is sorted once
+ * and not again for the face on its other side. */
+template <geom::CoordType C, typename F>
+EditCode each_new_edge(const Complex<C> &k, FaceRef f, std::unordered_set<uint32_t> &seen, F &&fn)
+{
+  EditCode code = EditCode::Ok;
+  k.for_each_loop(f, [&](LoopRef l) {
+    k.for_each_coedge(l, [&](CoedgeRef c) {
+      const EdgeRef e = k.edge_of(c);
+      if (code == EditCode::Ok && seen.insert(e.i).second) {
+        code = fn(e);
+      }
+    });
+  });
+  return code;
+}
+
 } // namespace edit_detail
 
 template <geom::CoordType C> void Editor<C>::disk_insert(EdgeRef e, uint32_t slot)
@@ -346,16 +365,9 @@ template <geom::CoordType C> EditCode Editor<C>::sort_cycles()
   }
   edit_detail::HalfPlanes<C> hp(k_); /* one cache: the geometry doesn't change here */
   std::unordered_set<uint32_t> sorted;
-  EditCode code = EditCode::Ok;
   for (const uint32_t f : open) {
-    k_.for_each_loop(FaceRef(f), [&](LoopRef l) {
-      k_.for_each_coedge(l, [&](CoedgeRef c) {
-        const EdgeRef e = k_.edge_of(c);
-        if (code == EditCode::Ok && sorted.insert(e.i).second) {
-          code = resort_radial(e, {}, &hp);
-        }
-      });
-    });
+    const EditCode code = edit_detail::each_new_edge(k_, FaceRef(f), sorted,
+                                                     [&](EdgeRef e) { return resort_radial(e, {}, &hp); });
     if (code != EditCode::Ok) {
       return fail_report(code, ident::ElemKind::Face, f);
     }

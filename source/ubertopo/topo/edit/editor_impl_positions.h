@@ -5,9 +5,10 @@
  * right after writing it, so a quad's corners can't move one at a time; this
  * writes them all first, then classifies each face at them once, as make_face
  * does. Vertices that stay where they are cost nothing but the comparison.
- * Included only by editor.cc. */
+ * Included only by editor.cc, after editor_impl_cycles.h. */
 
 #include <algorithm>
+#include <unordered_set>
 
 #include "ubertopo/topo/edit/editor.h"
 #include "ubertopo/topo/edit/same_values.h"
@@ -108,8 +109,12 @@ EditCode Editor<C>::set_positions(std::span<const VertRef> verts, std::span<cons
       setF<".f.flags">(FaceRef(f), now);
     }
   }
+  std::unordered_set<uint32_t> sorted;
   for (const uint32_t f : faces) {
-    const EditCode c = resort_face_edges(FaceRef(f), true);
+    edit_detail::HalfPlanes<C> hp(k_);
+    const EditCode c = edit_detail::each_new_edge(k_, FaceRef(f), sorted, [&](EdgeRef e) {
+      return resort_radial(e, {}, &hp, true);
+    });
     if (c != EditCode::Ok) {
       return pr.fail(c, rep_.kind, rep_.index);
     }
