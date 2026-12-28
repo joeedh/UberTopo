@@ -1,6 +1,6 @@
 # An error in a graph hides only what depends on it
 
-- **Status:** draft 2, after a [pressure test](2026-12-28-failed-outputs/pressure-test.md) with a prototype. **Approved** with its three recommendations on 2026-12-28 ([PD-044](../procedural-decisions.md#pd-044-an-error-in-a-graph-hides-only-what-depends-on-it-2026-12-28)). [What changed](#8-what-the-pressure-test-changed) after the test. The report of the test says "mistake" for "error".
+- **Status:** draft 2, after a [pressure test](2026-12-28-failed-outputs/pressure-test.md) with a prototype. **Approved** with its three recommendations on 2026-12-28 ([PD-044](../procedural-decisions.md#pd-044-an-error-in-a-graph-hides-only-what-depends-on-it-2026-12-28)). [What changed](#8-what-the-pressure-test-changed) after the test. The report of the test says "mistake" for "error". **Stages 1 and 2 are built** ([evaluator](2026-12-28-failed-outputs/stage-1-evaluator.md), [Generators](2026-12-28-failed-outputs/stage-2-generators.md)). Stage 3, forgedcc, comes after the merge.
 - **Where it comes from:** [plan 9's open points](2026-12-28-small-site-outcome.md#what-is-open). One wrong number empties the whole fenced site, also the ground and the trees.
 - **Marks:** [read] in the source, [run] tried, [inferred] from the source, [prototype] in the pressure test. UberTopo was read at `220ddfe` and forgedcc at `91fb00b`.
 

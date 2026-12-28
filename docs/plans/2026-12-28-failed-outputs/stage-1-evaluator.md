@@ -92,7 +92,7 @@ In `build/clang-cl-rel`, with other programs running on the computer:
 
 ## Not checked
 
-- Only clang-cl on Windows was built. No sanitizer ran, so neither test has the label `san_slow`.
+- Only clang-cl was built here. UberTopo's CI built it with gcc, clang and MSVC, and ran the tests with the sanitizers. Everything passed except `check_shared_symbols`: the random test used `hex()`, which the shared test library has too. It uses `append_hash` now.
 - The whole test suite. These existing tests passed: `test_proc_` with `eval`, `random` (also `--long`), `run`, `rows`,
   `row_ops`, `cache`, `grids`, `script`, `switch`, `threads`, `hostile` and `facade`. `ubertopo_dcc_proc` was built, but
   none of its tests ran.
