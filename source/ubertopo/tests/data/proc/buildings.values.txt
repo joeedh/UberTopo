@@ -70,16 +70,16 @@ value d2/121.24 1
 list d3/10.points place_point 12 key x y direction
   row "office" 0 0 0
   row "store" 22 0 0
-  row "annex" 48 0 0
-  row "tower" 62 0 0
-  row "north" 80 0 0
-  row "south" 96 0 0
+  row "annex" 45 -30 0
+  row "tower" 70 0 0
+  row "north" 90 0 0
+  row "south" 106 0 0
   row "hall" 0 -30 0
   row "shop" 30 -30 0
-  row "flats" 45 -30 0
-  row "guard" 69 -30 0
-  row "depot" 79 -30 0
-  row "school" 99 -30 0
+  row "flats" 48 0 0
+  row "guard" 59 -30 0
+  row "depot" 69 -30 0
+  row "school" 89 -30 0
 list d3/12.numbers text_number 12 text number
   row "office" 16
   row "store" 20

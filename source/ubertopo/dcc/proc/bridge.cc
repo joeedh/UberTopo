@@ -23,6 +23,9 @@ string ProcPlace::describe() const
     out += '/';
     proc::append_int(out, node);
   }
+  if (row.size() > 0) {
+    out = out + " (" + row + ")";
+  }
   return out + ": " + message;
 }
 
@@ -686,6 +689,7 @@ ProcError run_error(const cd::Library &lib, const ProcGraph &graph, const proc::
   out.graph = graph.program.defs[def].label;
   out.node = error.node;
   out.message = error.message;
+  out.row = error.row;
   const cd::GraphDef *block = cd::graphDefOf(lib, lib.find(out.block));
   if (error.node == 0 && error.def >= 0 && graph.program.defs[def].is_script && block && block->nodeCount() > 0) {
     out.node = block->nodeAt(0)->id().value; /* the IR has no node there */

@@ -48,6 +48,10 @@ proc::string proc_socket_name(const proc::TypeDef &type);
  *   edits it with `core.list.insert`, `remove` and `move`, and sets a field by its path.
  * - A snapshot or grid parameter becomes a pointer to a block, of the type that its kind in @p snapshots
  *   names. The node keeps that block alive.
+ * - If the ops use the types `row`, `coll` and `column`, conversions are registered from `coll` to `row`, and to
+ *   `column` from each type that a group which runs for each row can give (proc/graph/row_groups.h). coredcc
+ *   refuses such links without one. Nobody calls them: translate.h reads only the definitions, and proc::check()
+ *   refuses such a link where no group runs for each row. A conversion that is there already stays.
  * - Unsupported for an op with a snapshot or grid parameter whose type has no kind, or a kind that can't
  *   make it.
  * - Calling it again with the same ops, or with more, is fine, and two tables may have types in common.
