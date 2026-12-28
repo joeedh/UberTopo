@@ -13,7 +13,7 @@ namespace ubertopo::proc {
 /** The places of @p count numbers, the smallest number first, and equal ones in the order in which they are. -0 equals
  * 0, and there may be no NaN. @p number_at gives the number at a place.
  *
- * It sorts by 11 bits after the other. With 400,000 numbers that takes about a tenth of the time of std::sort. */
+ * It sorts by 11 bits at a time, from the lowest to the highest. For many numbers that is far faster than std::sort. */
 template <typename NumberAt> litestl::util::Vector<int, 1> order_by_number(int count, const NumberAt &number_at)
 {
   constexpr int kBits = 11, kRounds = 6, kDigits = 1 << kBits;

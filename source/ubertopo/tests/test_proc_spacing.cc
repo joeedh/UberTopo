@@ -188,7 +188,9 @@ void test_against_all_pairs()
 /* Few steps for each circle, whatever they look like. This counts and needs no clock. */
 void test_steps()
 {
-  for (const Kind &kind : kinds()) {
+  std::vector<Kind> all = kinds();
+  all.push_back({"without radii, in one place", [](Dice &, int, double) { return Circle{5, 5, 0}; }});
+  for (const Kind &kind : all) {
     const Circles circles = make(kind, 40000, 7);
     Vector<uint8_t, 1> stays;
     if (!keep_spaced(std::span(circles.data(), circles.size()), 30 * 40000, stays)) {
@@ -258,13 +260,17 @@ using Plants = std::vector<Plant>;
 
 /* More rows than a list may have. The priority goes down from row to row. */
 Circles given_circles;
+/* Each two rows have one draw key, and the rows are given from the last to the first if the input isn't 0. */
+bool given_twins = false;
 void give_circles(OpCall &call)
 {
   const int count = int(given_circles.size());
+  const bool turned = call.input(0).value().i != 0;
   Rows rows(count);
   CellsBuilder frames(CellType::Frame, count), radii(CellType::Float, count), priority(CellType::Float, count);
-  for (int i = 0; i < count; i++) {
-    rows.add(call.make_id(i), ident::derive(ident::tag::TestOnly, i));
+  for (int row = 0; row < count; row++) {
+    const int i = turned ? count - 1 - row : row;
+    rows.add(call.make_id(i), ident::derive(ident::tag::TestOnly, given_twins ? i / 2 : i));
     Frame f;
     f.at[0] = given_circles[size_t(i)].x;
     f.at[1] = given_circles[size_t(i)].y;
@@ -296,6 +302,7 @@ const OpTable &spacing_table()
     UT_CHECK(plants >= 0 && add_list_rows(t, plants, why) >= 0);
     OpDef many;
     many.name = "x.circles";
+    many.inputs.append(InputDef{"turned", kInt, false, Value()});
     many.outputs.append(OutputDef{"items", t.find_type(kCollType)});
     many.fn = give_circles;
     many.tier = OpTier::Exact;
@@ -452,6 +459,32 @@ void test_op()
       UT_CHECK(keys == stay);
     }
   }
+}
+
+/* Rows with equal draw keys go by their ids. No op of the product gives such rows today. */
+void test_twins()
+{
+  given_circles = make(kinds()[1], 2000, 3);
+  for (size_t i = 0; i + 1 < given_circles.size(); i += 2) {
+    given_circles[i + 1] = given_circles[i]; /* so that only one of the two can stay */
+    given_circles[i + 1].x += 0.01;
+  }
+  given_twins = true;
+  std::vector<PersistentId> stay[2];
+  for (const int turned : {0, 1}) {
+    DefMaker d(spacing_table(), "d1");
+    const std::string items = d.add("x.circles", {{"turned", whole(0)}});
+    d.out("coll", d.add("prune.spacing", {{"items", items}}));
+    ScatterBench b(d, spacing_table());
+    b.set("d1", std::stoi(items), whole(turned), ValueSlot::Kind::Input, 0); /* the same node, so the same ids */
+    b.run_ok();
+    for (const PersistentId &id : b.coll(0).ids()->all()) {
+      stay[turned].push_back(id);
+    }
+    std::sort(stay[turned].begin(), stay[turned].end());
+  }
+  given_twins = false;
+  UT_CHECK(stay[0].size() > 100 && stay[0] == stay[1]);
 }
 
 void test_seed()
@@ -694,7 +727,7 @@ void print_op_time(Circles circles, const char *what)
   given_circles = std::move(circles);
   OpTimer timer("prune.spacing", spacing_table());
   DefMaker d(timer.table(), "d1");
-  const std::string items = d.add("x.circles", {});
+  const std::string items = d.add("x.circles", {{"turned", whole(0)}});
   const std::string made = d.add("timed", {{"items", items},
                                            {"radii", get_column(d, items, "radius")},
                                            {"priority", get_column(d, items, "radius")}});
@@ -732,6 +765,19 @@ void print_times()
   print_search_time(inside, "a large one first");
   print_search_time(ring(20000), "ring");
   print_search_time(ring(500000), "ring");
+
+  /* the op refuses such a ring */
+  given_circles = ring(100000);
+  DefMaker d(spacing_table(), "d1");
+  const std::string items = d.add("x.circles", {{"turned", whole(0)}});
+  d.out("coll", d.add("prune.spacing", {{"items", items},
+                                        {"radii", get_column(d, items, "radius")},
+                                        {"priority", get_column(d, items, "priority")}}));
+  ScatterBench b(d, spacing_table());
+  const auto start = OpTimer::Clock::now();
+  UT_CHECK(b.fails(ErrorCode::OpFailed, "prune.spacing: these rows would take minutes to compare"));
+  printf("  %-40s %9d circles %9.1f ms, REFUSED by the op\n", "ring", int(given_circles.size()),
+         OpTimer::ms_since(start));
 }
 
 } // namespace
@@ -758,6 +804,7 @@ int main(int argc, char **argv)
   test_steps();
   test_limit();
   test_op();
+  test_twins();
   test_seed();
   test_edges();
   test_depths_and_table();
