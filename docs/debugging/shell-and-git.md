@@ -236,3 +236,9 @@ Part of [the debugging guide](../debugging.md): shell quoting, PowerShell, line 
   recognized as an internal or external command".
 - **Cause:** the regex passes through `cmd /c` and a batch file's `%*`. The quotes are lost on the way, and `cmd` reads `|` as a pipe.
 - **Fix / technique:** write the whole command, with the regex in quotes, into a small `.cmd` file and run that. Or give `-R` a prefix without `|`.
+
+## A graph or values text that a program printed is refused on Windows
+
+- **Symptom:** a text written with `program.exe --print > file` isn't read again, although the same text from memory is fine.
+- **Cause:** standard output is in text mode on Windows, so every newline becomes a carriage return and a newline. The [format](../design/procedural-ir-text.md) allows only newlines, and the hash of the text differs too.
+- **Fix / technique:** write the file in binary mode (`fopen(path, "wb")`), or set the output to binary first with `_setmode(_fileno(stdout), _O_BINARY)`.

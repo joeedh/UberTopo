@@ -41,6 +41,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Single-threaded timings vary by 1.5× between runs
 - LeakSanitizer reports "failed to parse suppressions" under WSL
 - cmd reports an unknown command for `ctest -R "a|b"` through devshell.cmd
+- A graph or values text that a program printed is refused on Windows
 
 ## [Build and toolchain](debugging/build.md)
 
@@ -90,7 +91,14 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - An op takes 1 ms, but its run takes 100
 - A changed input is measured as if almost nothing had to run
 - A pinned hash of random cases differs only with Clang on Linux
+- A pinned hash differs between Linux and Windows, with every compiler
 - A test can't find a file that it wrote itself, and only on some machines
+- A table with its entries in another order gives other rows
+- Everything is filtered out, and nothing says why
+- Repeated bodies are in the mesh although copies are on
+- A kept text or an example doesn't notice a fault in an op
+- test_dcc_proc_shapes fails after an op is added
+- A variable shared by threads doesn't fail any test
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 

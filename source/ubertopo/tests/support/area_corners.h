@@ -4,7 +4,7 @@
 
 #include "shape_bench.h"
 
-#include <cmath>
+#include "litestl/math/detmath.h"
 
 namespace ubertopo::test {
 
@@ -20,17 +20,22 @@ inline Corners with(Corners a, const Corners &hole)
   a.insert(a.end(), hole.begin(), hole.end());
   return a;
 }
-/** A star around (x, y), turned by @p turn, with or without a hole in its middle. */
+/** A star around (x, y), turned by @p turn, with or without a hole in its middle. Its corners are the same bits on every
+ * platform, which those from std::cos aren't. */
 inline Corners star(double x, double y, double radius, int corners, double turn, bool hole)
 {
   Corners out;
   for (int i = 0; i < corners; i++) {
     const double a = turn + i * 6.283185307179586 / corners, r = i % 2 ? radius * 0.6 : radius;
-    out.push_back({"s" + std::to_string(i), x + r * std::cos(a), y + r * std::sin(a)});
+    double sine, cosine;
+    litestl::math::detmath::sincos(a, &sine, &cosine);
+    out.push_back({"s" + std::to_string(i), x + r * cosine, y + r * sine});
   }
   for (int i = 0; hole && i < 5; i++) {
     const double a = turn * 2 + i * 6.283185307179586 / 5;
-    out.push_back({"h" + std::to_string(i), x + radius * 0.4 * std::cos(a), y + radius * 0.4 * std::sin(a), 1});
+    double sine, cosine;
+    litestl::math::detmath::sincos(a, &sine, &cosine);
+    out.push_back({"h" + std::to_string(i), x + radius * 0.4 * cosine, y + radius * 0.4 * sine, 1});
   }
   return out;
 }

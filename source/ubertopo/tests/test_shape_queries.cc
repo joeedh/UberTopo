@@ -547,7 +547,7 @@ void test_depths()
 /* ---- Hashes ---- */
 
 const char *const kHashes[] = {
-    "a9766d02ec074cf402ded279cc02e161",
+    "ef2626edc52ec5b2e86967a01248772d",
 };
 
 std::vector<std::string> all_hashes()
