@@ -3,7 +3,8 @@
 All documents of the procedural plans and of the plans that followed from them. The order of the plans and their state are in the [tasklist](procedural-tasklist.md). All other documents: [docs/index.md](../index.md).
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
-- [2026-12-28-failed-outputs.md](2026-12-28-failed-outputs.md) — A mistake in a graph hides only the parts that depend on it (**draft**, not approved): what stays in the fenced site for ten mistakes, how the evaluator and `Generators` change, questions for the owner
+- [2026-12-28-failed-outputs.md](2026-12-28-failed-outputs.md) — A mistake in a graph hides only the parts that depend on it (**draft 2**, not approved): what stays in the fenced site for ten mistakes, one run for all blocks of a graph, questions for the owner
+  - [pressure-test.md](2026-12-28-failed-outputs/pressure-test.md) — The ten findings on draft 1 from a prototype, with times, and what survived
 - [2026-12-23-bridge-spike.md](2026-12-23-bridge-spike.md) — Procedural plan 2, the bridge spike (**done**): a coredcc `GraphDef` to IR text to a result, run again without coredcc; id rules for groups
 - [2026-12-23-bridge-spike-outcome.md](2026-12-23-bridge-spike-outcome.md) — What the bridge spike showed: answers, what goes to plans 3 to 7, what is for the owner. The reports, in `docs/plans/2026-12-23-bridge-spike-outcome/`:
   - [stages-1-2-text-and-bridge.md](2026-12-23-bridge-spike-outcome/stages-1-2-text-and-bridge.md) — The text of a graph, a first bridge, and what editing does to a feedback pair
