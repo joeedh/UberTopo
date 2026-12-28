@@ -245,6 +245,10 @@ Part of [the debugging guide](../debugging.md): compile and link errors, CMake, 
   all tests and run `ctest -R check_shared_symbols`; it needs every test's objects.
 - **Quick check:** `grep -rn "\.hex()" source/ubertopo/tests` should find nothing outside `tests/dcc/`. It came back with
   `test_proc_grids` (2026-12-24).
+- **When the symbol belongs to the standard library** (`_Isort_max`, 2026-12-28): it is a read-only constant of MSVC's
+  `<algorithm>`, which a `std::sort` or `std::stable_sort` in one of our headers brings into every program. Add its name
+  to the standard library's lines in `tools/shared_symbols_allow.txt`. Only the unoptimized `msvc-asan` jobs show it, so
+  the same check passes locally with clang-cl.
 
 ## std::find over ids fails to compile with "static assertion failed: unexpected size"
 

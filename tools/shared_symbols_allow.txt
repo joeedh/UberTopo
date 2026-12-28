@@ -30,7 +30,7 @@
 # util.cc is what makes the address one per process
 ^\?key@\?\$TypeKeyCache@
 # the standard library's own constants and the CRT's per-module state
-^\?\?\$(_Digit_pairs|__DIGIT_TABLE)@
+^\?\?\$(_Digit_pairs|_Isort_max|__DIGIT_TABLE)@
 ^\?_(Adjustment|Charconv_digits|Digit_from_byte|Large_power_indices|Max_shifted_mantissa|Min_buckets|Small_powers_of_ten)@
 ^\?__(MIN_BLOCK_2|POW10_OFFSET|POW10_OFFSET_2)@
 ^\?(data|iter_move|iter_swap|size|swap)@_Cpos@ranges@std@@
