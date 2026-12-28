@@ -167,6 +167,14 @@ struct IdOracle {
   virtual uint32_t count(ident::ElemKind kind, ident::PersistentId id) const = 0;
 };
 
+/** What the check for crossing faces did (validate_global_grid), for tests:
+ * a count is the same on every machine, unlike a time. It adds to the counts. */
+struct CrossingWork {
+  uint64_t faces = 0; /* listed faces whose surroundings were searched */
+  uint64_t pairs = 0; /* pairs of triangles with boxes that meet */
+  uint64_t full = 0;  /* the pairs of these that the cheap test left open (triangle_pair.h) */
+};
+
 struct ValidateFilter {
   litestl::util::Vector<uint32_t> faces, edges, verts;
   /** Listed faces whose surface an edit didn't change (sorted; Editor::
@@ -185,6 +193,8 @@ struct ValidateFilter {
    * coordinate-independent; vdetail::filter_tess<C> reads it. Null: a
    * filtered pass with a grid builds a private cache. */
   const void *tess = nullptr;
+  /** Counts what the check for crossing faces does, if set. */
+  CrossingWork *work = nullptr;
 
   static bool has(const litestl::util::Vector<uint32_t> &v, uint32_t i)
   {

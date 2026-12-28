@@ -12,6 +12,7 @@
 #include <unordered_map>
 
 #include "ubertopo/topo/face_grid.h"
+#include "ubertopo/topo/triangle_pair.h"
 #include "ubertopo/topo/validate.h"
 #include "ubertopo/topo/validate_detail.h"
 
@@ -23,7 +24,7 @@ using VC = ValidateCode;
 
 namespace {
 
-using Tri = std::array<uint32_t, 3>;
+using Tri = vdetail::SkelTri;
 using Box = FaceGrid::Box;
 
 template <geom::CoordType C> Box tri_box(const Skeleton<C> &k, const Tri &t)
@@ -98,35 +99,31 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
   /* 1. the listed faces: loop checks and T(f); triangles in skeleton ids of
    * this pass's table (plan P4b §4.3) */
   Skeleton<C> sk(k);
-  std::unordered_map<uint32_t, util::Vector<Tri>> tris;
-  std::unordered_map<uint32_t, bool> fails; /* faces that don't triangulate */
+  struct Triangles {
+    util::Vector<Tri> list;
+    bool ok = false;   /* the face triangulates */
+    bool done = false; /* tested against everything around it */
+  };
+  std::unordered_map<uint32_t, Triangles> tris; /* its nodes don't move, so pointers to them stay valid */
   for (uint32_t f : flt.faces) {
     if (!k.faces.live(f)) {
       continue;
     }
-    if (!vdetail::face_checks_and_tris<C>(k, f, true, rep, tris[f], sk, tc)) {
-      fails[f] = true;
-    }
+    Triangles &t = tris[f];
+    t.ok = vdetail::face_checks_and_tris<C>(k, f, true, rep, t.list, sk, tc);
   }
   if (!rep.ok()) {
     return;
   }
-  auto tris_of = [&](uint32_t g) -> const util::Vector<Tri> * {
-    if (fails.count(g)) {
-      return nullptr;
+  auto tris_of = [&](uint32_t g) -> Triangles * {
+    const auto [it, fresh] = tris.try_emplace(g);
+    Triangles &t = it->second;
+    if (fresh) {
+      /* an unlisted face that doesn't triangulate isn't this edit's problem */
+      ValidationReport dummy;
+      t.ok = vdetail::face_checks_and_tris<C>(k, g, false, dummy, t.list, sk, tc);
     }
-    auto it = tris.find(g);
-    if (it != tris.end()) {
-      return &it->second;
-    }
-    ValidationReport dummy;
-    util::Vector<Tri> &slot = tris[g]; /* map nodes don't move: the pointer stays valid */
-    if (!vdetail::face_checks_and_tris<C>(k, g, false, dummy, slot, sk, tc)) {
-      tris.erase(g);
-      fails[g] = true; /* an unlisted face that doesn't triangulate isn't this edit's problem */
-      return nullptr;
-    }
-    return &slot;
+    return t.ok ? &t : nullptr;
   };
   /* triangle ti of a large face (its grid record has only the boxes), in
    * this pass's ids: read by index from the cache's T(g). Every corner of a
@@ -135,8 +132,8 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
   Tri large_buf;
   auto large_tri = [&](uint32_t g, const FaceGrid::Rec &r, uint32_t ti) -> const Tri * {
     if (r.curved) {
-      const util::Vector<Tri> *t = tris_of(g);
-      return t && ti < uint32_t(t->size()) ? &(*t)[ti] : nullptr;
+      const Triangles *t = tris_of(g);
+      return t && ti < uint32_t(t->list.size()) ? &t->list[ti] : nullptr;
     }
     const TessFace<C> e = tc->face(g);
     if (ti >= uint32_t(e.tris.size())) {
@@ -147,29 +144,9 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     }
     return &large_buf;
   };
-  /* does triangle tf of face f meet triangle tg of face g away from shared
-   * vertices and edges? (each triangle's edges against the other) */
-  auto tri_pair_bad = [&](uint32_t f, const Tri &tf, uint32_t g, const Tri &tg) {
-    auto sv = [&](uint32_t v) {
-      return vdetail::skel_point_on_face<C>(k, sk, v, f) && vdetail::skel_point_on_face<C>(k, sk, v, g);
-    };
-    auto se = [&](uint32_t a, uint32_t b) {
-      return vdetail::skel_segment_on_face<C>(k, sk, a, b, f) && vdetail::skel_segment_on_face<C>(k, sk, a, b, g);
-    };
-    for (int dir = 0; dir < 2; dir++) {
-      const Tri &x = dir ? tg : tf, &y = dir ? tf : tg;
-      const uint32_t xf = dir ? g : f;
-      for (int s = 0; s < 3; s++) {
-        const uint32_t p = x[s], q = x[(s + 1) % 3];
-        if (vdetail::bad_contact<C>(sk, p, q, vdetail::skel_segment_on_face<C>(k, sk, p, q, xf), y, sv, se)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  };
 
-  /* 2. face-face contact around each listed face */
+  /* 2. face-face contact around each listed face. A pair of two listed faces
+   * is tested from the first of them: from the other side it is the same */
   std::set<std::pair<uint32_t, uint32_t>> bad_pairs;
   util::Vector<uint32_t, 16> near_wires, crossed;
   Candidates cand;
@@ -189,11 +166,14 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     if (!k.faces.live(f) || ValidateFilter::has(flt.kept, f)) {
       continue;
     }
-    const util::Vector<Tri> *tf_list = tris_of(f);
+    Triangles *tf_list = tris_of(f);
     if (!tf_list) {
       continue;
     }
-    for (const Tri &tf : *tf_list) {
+    if (flt.work) {
+      flt.work->faces++;
+    }
+    for (const Tri &tf : tf_list->list) {
       const Box b = tri_box<C>(sk, tf);
       cand.clear();
       grid.query(b, [&](const FaceGrid::Entry &x) {
@@ -229,12 +209,12 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
         if (known_bad(g) || !k.faces.live(g)) {
           continue;
         }
-        const util::Vector<Tri> *tg_list = tris_of(g);
-        if (!tg_list) {
+        const Triangles *tg_list = tris_of(g);
+        if (!tg_list || tg_list->done) {
           continue;
         }
-        for (const Tri &tg : *tg_list) {
-          if (b.overlaps(tri_box<C>(sk, tg)) && tri_pair_bad(f, tf, g, tg)) {
+        for (const Tri &tg : tg_list->list) {
+          if (b.overlaps(tri_box<C>(sk, tg)) && vdetail::triangles_cross<C>(k, sk, f, tf, g, tg, flt.work)) {
             report(g);
             break;
           }
@@ -245,8 +225,12 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
         if (known_bad(g) || !r || ti >= uint32_t(r->tri_boxes.size())) {
           continue;
         }
+        const auto listed = tris.find(g);
+        if (listed != tris.end() && listed->second.done) {
+          continue;
+        }
         const Tri *tg = large_tri(g, *r, ti);
-        if (tg && b.overlaps(r->tri_boxes[ti]) && tri_pair_bad(f, tf, g, *tg)) {
+        if (tg && b.overlaps(r->tri_boxes[ti]) && vdetail::triangles_cross<C>(k, sk, f, tf, g, *tg, flt.work)) {
           report(g);
         }
       }
@@ -256,6 +240,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
         rep.add(VC::FaceIntersection, ElemKind::Face, std::min(f, g), std::max(f, g));
       }
     }
+    tf_list->done = true;
   }
 
   /* 3. wires: the listed ones and those near a listed face (C5) */
@@ -313,7 +298,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
         bad_face = g; /* the last one tested: the face crossed, once bad is set */
         const FaceGrid::Rec *r = grid.face_rec(g);
         const bool large = r && r->tri_boxes.size() > 0;
-        const util::Vector<Tri> *tg_list = large ? nullptr : tris_of(g);
+        const Triangles *tg_list = large ? nullptr : tris_of(g);
         if (!large && !tg_list) {
           continue;
         }
@@ -346,7 +331,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
           }
         }
         else {
-          for (const Tri &t : *tg_list) {
+          for (const Tri &t : tg_list->list) {
             if (test(t, tri_box<C>(sk, t))) {
               bad = true;
               break;

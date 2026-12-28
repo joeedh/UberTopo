@@ -7,6 +7,8 @@
 
 namespace ubertopo::topo {
 
+struct CrossingWork; /* validate.h */
+
 enum class ValidateMode : uint8_t {
   Full,     /* validate(k, Global) after every primitive (the oracle) */
   Local,    /* validate_local on the elements each primitive touched */
@@ -45,6 +47,8 @@ struct EditorOptions {
    * refusals of single cuts repeats its work without the option
    * (cut_sorting_once in ops/op_support.h). Redo does what was done first. */
   bool cycles_at_commit = false;
+  /** For tests: counts what the checks for crossing faces do (Local and OnCommit). */
+  CrossingWork *crossing_work = nullptr;
 };
 
 /** A container for embed(): a face, a region (by index; needs current

@@ -203,6 +203,7 @@ ut_test(test_edit_connect_random.cc ubertopo_topo)
 ut_test(test_face_grid.cc ubertopo_topo)
 ut_test(test_edit_grid.cc ubertopo_topo)
 ut_test(test_validate_local.cc ubertopo_topo)
+ut_test(test_crossing_check.cc ubertopo_topo)
 ut_test(test_curves_poly.cc ubertopo_curves)
 ut_test(test_curves_cesaro.cc ubertopo_curves)
 ut_test(test_curves_approx.cc ubertopo_curves)
@@ -408,6 +409,8 @@ set(ut_san_slow
   test_curves_deviation
   # about 8 s in Release (5 s before 200 rounds of random moves)
   test_edit_grid
+  # 3.5 s in RelWithDebInfo; not yet measured under a sanitizer
+  test_crossing_check
   # 7.5 s in RelWithDebInfo; not yet measured under a sanitizer
   test_ops_triangulate_holes
   # 2.5 s, 2.0 s, 4.3 s and 1.5 s in RelWithDebInfo; not yet measured under a sanitizer
