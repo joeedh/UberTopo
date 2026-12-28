@@ -163,6 +163,7 @@ struct EdgeCut {
  * u[1], u[2]; SetFaceSurface's u[1], u[2] and each listed pcurve's pair. */
 template <geom::CoordType C> struct OpRecord {
   OpKind kind;
+  bool sort_later = false; /* it left its radial cycles to be sorted later (EditorOptions::cycles_at_commit) */
   litestl::util::Vector<uint32_t, 8> u;
   litestl::util::Vector<ident::PersistentId, 4> ids;
   litestl::util::Vector<geom::Point<C>, 2> pts;

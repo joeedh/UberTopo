@@ -69,6 +69,7 @@
 #include "ubertopo/topo/edit/editor_options.h"
 #include "ubertopo/topo/edit/editor_region_hints.h"
 #include "ubertopo/topo/edit/journal.h"
+#include "ubertopo/topo/edit/pending_cycles.h"
 #include "ubertopo/topo/edit/propagate.h"
 
 namespace ubertopo::topo {
@@ -131,6 +132,10 @@ public:
    * rounding move its surface a little. A rollback, also of an inner
    * transaction, forgets the marks. */
   void surface_kept(std::span<const FaceRef> faces);
+  /** Sorts the radial cycles that EditorOptions::cycles_at_commit left, as a
+   * commit does. On a failure (RadialTie) the report names a piece, and the
+   * caller has to roll back. */
+  EditCode sort_cycles();
   uint32_t depth() const
   {
     return uint32_t(sp_.size());
@@ -380,6 +385,11 @@ public:
    * getter can use it through a held complex's const editor; it brings the
    * index up to date first, rebuilding it once after an outside write. */
   IdLookup find_id(Grp g, ident::PersistentId id) const;
+  /** Test hook: how often a face was triangulated to sort the cycles round it. */
+  uint64_t cycle_faces() const
+  {
+    return cycle_faces_;
+  }
   /** Test hook: full builds of the index so far. */
   uint32_t index_builds() const
   {
@@ -521,6 +531,7 @@ private:
     uint32_t rows, bytes, alloc, ops, lineage, epoch;
     uint32_t size[kGroupCount];
     bool regions_dirty;
+    edit_detail::PendingCycles::Mark pending;
   };
 
   /* RAII scope of one public primitive: a savepoint, failure reporting,
@@ -741,6 +752,10 @@ private:
   uint32_t epoch_ = 0;
   bool in_prim_ = false;
   bool redoing_ = false;
+  bool sort_later_ = false; /* the current primitive leaves its cycles to pending_ */
+  bool redo_later_ = false; /* the one that redo repeats did */
+  edit_detail::PendingCycles pending_;
+  uint64_t cycle_faces_ = 0; /* cycle_faces() */
   /* the id and bytes of the transaction redo re-executes */
   uint64_t redo_id_ = 0;
   uint64_t redo_bytes_ = 0;
