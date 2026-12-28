@@ -88,6 +88,8 @@ Datum::Datum(const OpTable &table, TypeId type, ObjectPtr object, IdBook book, b
   d->type = type;
   d->object = std::move(object);
   d->book = std::move(book);
+  d->book.others.contract();
+  d->book.pairs.contract();
   d->has_ids = has_ids;
   d->content = h.finish();
   d->hash = d->content;
@@ -112,7 +114,7 @@ int64_t Datum::data_bytes(const Object &data)
 {
   const Data &d = static_cast<const Data &>(data);
   return kBlockBytes + int64_t(sizeof(Data)) + heap_bytes(d.value.s) + heap_bytes(d.value.rows) +
-         heap_bytes(d.book.others) + heap_bytes(d.book.pairs);
+         exact_bytes(d.book.others) + exact_bytes(d.book.pairs);
 }
 
 int64_t Datum::own_bytes() const

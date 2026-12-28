@@ -277,9 +277,11 @@ Size facade_size(int walls)
 
 void test_size()
 {
-  /* measured 0.99 and 1.00; 1.62 and 1.80 when each table counted the columns that it shares with others */
-  for (const int walls : {4, 100}) {
-    UT_CHECK(good_size("the cache of the facade", facade_size(walls)));
+  /* measured 1.00 for each; 1.62 and 1.80 with 4 and 100 walls when each table counted the columns that it shares with
+   * others */
+  for (const int walls : {4, 100, 1000}) {
+    const Size size = facade_size(walls);
+    UT_CHECK(good_size("the cache of the facade", size) && std::abs(size.counted - size.real) < size.real / 50);
   }
 }
 

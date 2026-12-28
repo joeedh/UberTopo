@@ -226,9 +226,11 @@ void test_max_bytes()
   const RunStats all = b.r.stats;
   const int64_t body = b.cache.object_bytes(*b.table, b.r.outputs[0].type(), *b.r.outputs[0].object());
   const int64_t ids = all.renamed_bytes;
-  /* the body once; 2,000 books that list the 14 x 25 ids of vertices and faces, which are all from outside */
+  /* the body once; and 2,000 books, of which the 1,000 inside a group list the 14 x 25 ids of vertices and faces, which
+   * are all from outside. They have no room for more. */
   UT_CHECK(all.result_bytes > body && all.result_bytes < 2 * body);
-  UT_CHECK(ids > 2000 * 350 * 16 && ids < 2000 * (350 * 16 + 1000));
+  const int64_t listed = 1000 * 350 * int64_t(sizeof(IdBook::Level));
+  UT_CHECK(ids > listed && ids < listed + 2000 * 600);
   /* from the cache it is the same */
   b.run_ok();
   UT_CHECK(b.r.stats.op_runs == 0 && run_bytes(b.r.stats) == run_bytes(all) && b.r.stats.renamed_bytes == ids);
