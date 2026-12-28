@@ -697,6 +697,12 @@ ProcError run_error(const cd::Library &lib, const ProcGraph &graph, const proc::
   return out;
 }
 
+bool same_error(const ProcError &a, const ProcError &b)
+{
+  return a.code == b.code && a.ir == b.ir && a.block == b.block && a.node == b.node && a.message == b.message &&
+         a.row == b.row;
+}
+
 bool translate_proc_graph(const cd::Library &lib, cd::BlockHandle root, const proc::OpTable &table,
                           const proc::Limits &limits, ProcGraph &out, ProcError &error, const ProcSnapshots &snapshots,
                           Vector<ProcPlace> *warnings)

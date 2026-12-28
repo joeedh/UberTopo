@@ -11,6 +11,7 @@
 #include "coredcc/scene/object.h"
 
 #include "litestl/util/alloc.h"
+#include "litestl/util/map.h"
 
 #include <algorithm>
 #include <cstring>
@@ -67,11 +68,66 @@ GeneratedState generated_state(const cd::Library &lib, const Generated &block)
   return same ? s.state : GeneratedState::Stale;
 }
 
+static ProcError with_present_name(const cd::Library &lib, ProcError error)
+{
+  if (const cd::Datablock *graph = lib.get(lib.find(error.block))) {
+    error.graph = graph->name();
+  }
+  return error;
+}
+
 ProcError generated_error(const cd::Library &lib, const Generated &block)
 {
-  ProcError out = block.shown ? block.shown->error : ProcError();
-  if (const cd::Datablock *graph = lib.get(lib.find(out.block))) {
-    out.graph = graph->name();
+  return with_present_name(lib, block.shown ? block.shown->error : ProcError());
+}
+
+Vector<UnshownError> generated_unshown_errors(const cd::Library &lib)
+{
+  /* A graph with failed outputs. Every block that names it has the same ones. */
+  struct Graph {
+    const GeneratedOutput *any;
+    Vector<const string *> wanted; /* the member `output` of each block */
+  };
+  Vector<Graph> graphs;
+  litestl::util::Map<cd::BlockId, size_t> places;
+  Vector<const ProcError *> reported;
+  lib.forEachOfType(cd::TypeId::of(kGeneratedType), [&](cd::BlockHandle h) {
+    const Generated *g = generated_of(lib, h);
+    const GeneratedOutput *shown = g ? g->shown.get() : nullptr;
+    if (!shown || shown->failures.size() == 0) {
+      return;
+    }
+    const size_t *place = places.lookup_ptr(shown->graph);
+    if (!place) {
+      places.add(shown->graph, graphs.size());
+      graphs.append(Graph{shown, {}});
+    }
+    graphs[place ? *place : graphs.size() - 1].wanted.append(&shown->output);
+    if (shown->state == GeneratedState::Failed) {
+      reported.append(&shown->error);
+    }
+  });
+  Vector<UnshownError> out;
+  for (const Graph &graph : graphs) {
+    const size_t first = out.size();
+    for (const FailedOutput &f : graph.any->failures) {
+      const auto shows = [&](const string *output) { return f.shown_by(*output); };
+      const auto same = [&](const ProcError *e) { return same_error(*e, f.error); };
+      if (std::any_of(graph.wanted.begin(), graph.wanted.end(), shows) ||
+          std::any_of(reported.begin(), reported.end(), same)) {
+        continue;
+      }
+      size_t i = 0;
+      while (i < out.size() && !same_error(out[i].error, f.error)) {
+        i++;
+      }
+      if (i == out.size()) {
+        out.append(UnshownError{graph.any->graph, {}, with_present_name(lib, f.error)});
+      }
+      if (i >= first) {
+        out[i].outputs.append(f.name);
+      }
+    }
   }
   return out;
 }
@@ -317,7 +373,7 @@ struct GeneratedProvider {
     uint64_t bytes = sizeof(Generated) + g->output.size() + g->face_items.size() * sizeof(GeneratedFace);
     if (g->shown) {
       bytes += sizeof(GeneratedOutput) + g->shown->used.size() * sizeof(UsedGraph) +
-               g->shown->heights.size() * sizeof(UsedHeights);
+               g->shown->heights.size() * sizeof(UsedHeights) + g->shown->failures.size() * sizeof(FailedOutput);
       bytes += g->shown->mesh ? uint64_t(g->shown->mesh->bytes()) : 0;
       bytes += g->shown->picking ? uint64_t(g->shown->picking->bytes()) : 0;
       bytes += g->shown->copies ? uint64_t(g->shown->copies->bytes(*g->shown->mesh)) : 0;
@@ -428,13 +484,14 @@ cd::ApiStruct generated_struct()
              [](const cd::Library &lib, const Generated &g) {
                return cd::PropValue::ofString(generated_state_name(generated_state(lib, g)));
              });
-  add_reader(s, cd::PropertyDef::stringProp("error"), "Why it Failed: the graph, the node and the reason.",
+  add_reader(s, cd::PropertyDef::stringProp("error"),
+             "Why it Failed: the graph, the node and the reason. Errors in outputs that it doesn't show aren't told.",
              [](const cd::Library &lib, const Generated &g) {
                const ProcError e = generated_error(lib, g);
                return cd::PropValue::ofString(e.code == ProcError::Code::None ? "" : e.describe().c_str());
              });
   add_reader(s, cd::PropertyDef::listProp("outputs", cd::PropertyDef::stringProp("name")),
-             "The outputs of the graph that can be drawn, as of the last update.",
+             "The outputs of the graph that can be drawn, as of the last update. One with an error is listed too.",
              [](const cd::Library &, const Generated &g) {
                return names_value(g.shown ? g.shown->outputs : Vector<string>());
              });

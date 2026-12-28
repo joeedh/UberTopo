@@ -7,65 +7,17 @@
  *
  *   test_dcc_proc_site --times  measures updates of the six blocks, and prints the slowest ops */
 
-#include "proc_counted_conversions.h"
 #include "proc_generated_picks.h"
-#include "proc_graph_from_text.h"
-#include "proc_list_edits.h"
-#include "proc_terrain_proof.h"
+#include "proc_site_document.h"
 #include "proc_update_times.h"
 
 #include "../support/site_scene.h"
 
 namespace {
 
-using namespace test::small_site;
 using test::Piece;
 using test::SiteBench;
-using test::SitePlan;
 using test::SiteScene;
-
-const char *const kOutputs[] = {"tile", "site", "lamps", "trees", "shrubs", "masts"};
-
-struct SiteDoc : World {
-  std::string graph_text = test::read_file("small_site.graph.txt");
-  std::string values_text = test::read_file("small_site.values.txt");
-  Graph compound;
-  KeptBridge bridge;
-  std::vector<Shown> shown;
-
-  SiteDoc() : World(false, load_counting), bridge(*this)
-  {
-    scene = *cd::newScene(lib, "Scene");
-    ctx.setScene(scene);
-    const TextGraphs graphs = graphs_from_text(*this, graph_text);
-    root = graphs.root();
-    compound = graphs.at(kCompound);
-    set_values(*this, graphs, values_text, proc::hash_graph_text(graph_text), cd::BlockId(),
-               add_heights_block(*this, SitePlan().heights()));
-    history.clear();
-  }
-  /* A block for each output, all in one scene. */
-  void show_all()
-  {
-    for (const char *name : kOutputs) {
-      shown.push_back(show(name, root));
-      UT_CHECK(set_output(shown.back(), name));
-    }
-  }
-  bool set_gate(double degrees)
-  {
-    return edit(root, "Gate", [=](cd::GraphEdit &g) {
-      return g.setLiteral(cd::NodeId{kCompoundNode}, key(kGateAngle), number(degrees));
-    });
-  }
-  /* A field of a row in a list of the compound. */
-  bool set_row(int64_t node, const char *list, int row, const char *field, double value)
-  {
-    return set_value(*this, compound,
-                     "nodes[#" + std::to_string(node) + "].params." + list + "[" + std::to_string(row) + "]." + field,
-                     number(value));
-  }
-};
 
 /* What small_site.expected.txt has, from the graph that a bridge gives. "" if it doesn't run. */
 std::string hashes_of(const Doc &d, KeptBridge &bridge, cd::BlockHandle root)
@@ -263,13 +215,12 @@ void test_shown(bool listed)
   UT_CHECK(u.changed.count("lamps") && !u.changed.count("site") && !u.changed.count("tile"));
   check_clicks(w, plan);
 
-  /* a mistake: no block shows anything, also the one with the ground, and each says what is wrong */
+  /* a mistake: only the block with the gate shows nothing. test_dcc_proc_site_errors.cc has more of them */
   UT_CHECK(w.set_gate(120));
   update(w, gens);
   for (const World::Shown &s : w.shown) {
-    UT_CHECK(w.state(s.block) == State::Failed && !w.mesh(s.block));
-    UT_CHECK(w.error(s.block).find("its joint \"left\" has the value 120, but -100 to 100 degrees are allowed") !=
-             std::string::npos);
+    const bool gate = &s == &w.shown[kParts];
+    UT_CHECK(w.state(s.block) == (gate ? State::Failed : State::Ready) && !w.mesh(s.block) == gate);
   }
 
   UT_CHECK(w.undo() && w.undo() && w.undo() && w.undo());

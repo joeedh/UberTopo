@@ -114,6 +114,9 @@ struct ProcError : ProcPlace {
  * are inside a group. An error that isn't about one definition, such as a limit of the run, names the root. */
 ProcError run_error(const coredcc::Library &lib, const ProcGraph &graph, const proc::Error &error);
 
+/** The same trouble in the same place. The graph's name isn't compared, as a graph can be renamed. */
+bool same_error(const ProcError &a, const ProcError &b);
+
 /** @p table and @p snapshots must be those that the node types were registered from. @p out is only
  * complete when it returns true. @p warnings, when given, gets ProcBridge::warnings(). */
 bool translate_proc_graph(const coredcc::Library &lib, coredcc::BlockHandle root, const proc::OpTable &table,

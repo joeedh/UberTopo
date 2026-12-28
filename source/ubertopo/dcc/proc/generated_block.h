@@ -42,7 +42,8 @@ enum class GeneratedState : uint8_t {
   NotRun,
   /** It names no graph, or one that is deleted. */
   NoGraph,
-  /** The graph has an error, or its output can't be drawn. The block shows nothing. */
+  /** An output that the block shows has an error or can't be drawn, or the whole graph has an error. The block shows
+   * nothing. An error in another output doesn't matter to it (generated_unshown_errors()). */
   Failed,
   /** The document has changed since the last update. The block still shows the old output. */
   Stale,
@@ -64,6 +65,20 @@ struct UsedGraph {
 /** What @p id is now. */
 UsedGraph used_graph(const coredcc::Library &lib, coredcc::BlockId id);
 
+/** An output of a graph that a run gave no value, because of an error in what it needs. */
+struct FailedOutput {
+  proc::string name;
+  /** Its type can be drawn. */
+  bool drawable = false;
+  ProcError error;
+
+  /** Whether a block shows it whose member `output` is @p output. */
+  bool shown_by(const proc::string &output) const
+  {
+    return output.size() == 0 ? drawable : output == name;
+  }
+};
+
 /** What a block shows, and what it was made of. Frozen once a block has it. */
 struct GeneratedOutput {
   /** NoGraph, Failed or Ready. generated_state() says whether it is Stale. */
@@ -83,8 +98,11 @@ struct GeneratedOutput {
   std::shared_ptr<const GeneratedCopies> copies;
   /** Those among the copies. Null if there are none. */
   std::shared_ptr<const GeneratedWires> wires;
-  /** Names of the outputs of the graph that can be drawn, in their order. Also if `output` names none of them. */
+  /** Names of the outputs of the graph that can be drawn, in their order. Also if `output` names none of them. One that
+   * failed is listed if its type can be drawn, so there can be more names while there is an error. */
   proc::Vector<proc::string> outputs;
+  /** All outputs of the graph that failed in the run, in their order, also those that the block doesn't show. */
+  proc::Vector<FailedOutput, 1> failures;
 
   /** Of what is shown: the results and the version of the mesh. Null if nothing is. */
   proc::Hash128 shown;
@@ -173,6 +191,23 @@ GeneratedState generated_state(const coredcc::Library &lib, const Generated &blo
 
 /** Why the block shows nothing, with the present name of the graph. Without a code if there is no error. */
 ProcError generated_error(const coredcc::Library &lib, const Generated &block);
+
+/** An error in outputs of a graph that no block shows. */
+struct UnshownError {
+  /** The graph that blocks name. The error can be in a group below it. */
+  coredcc::BlockId graph;
+  /** The outputs that have no value because of the error and that no block shows. At least one. */
+  proc::Vector<proc::string> outputs;
+  /** With the present name of its graph, as generated_error() gives it. */
+  ProcError error;
+};
+/** The errors that no live block of the document reports, so that a host can warn about them. As of the last
+ * Generators::update().
+ *
+ * - Each error is there once, also if graphs share the group that has it. `graph` and `outputs` are of the first one.
+ * - Only graphs that a live block names are run, so others have no errors here.
+ * - An output that a block without an output name shows isn't listed, also if the block reports another error first. */
+proc::Vector<UnshownError> generated_unshown_errors(const coredcc::Library &lib);
 
 /** Registers the block type, its capabilities and its members. The kit `ubertopo.procedural` calls it. */
 coredcc::Status register_generated(coredcc::Runtime &rt);
