@@ -10,8 +10,8 @@
 
 #include "proc_generated_copies.h"
 #include "proc_text_world.h"
+#include "proc_update_times.h"
 
-#include "../support/proc_op_costs.h"
 #include "../support/shape_lines.h"
 
 #include <cstring>
@@ -168,47 +168,6 @@ void test_copies(const Files &files)
 }
 
 /* ---- Times ---- */
-
-/* Medians of five updates, each after an edit. */
-struct UpdateTimes {
-  static constexpr int kRounds = 5;
-  std::vector<double> all, translate, run, mesh;
-  std::map<std::string, std::vector<double>> ops;
-
-  void update(World &w, dcc::Generators &gens)
-  {
-    test::costs.start();
-    const auto start = test::OpTimer::Clock::now();
-    const dcc::GeneratedRun r = one_run(w, gens);
-    all.push_back(test::OpTimer::ms_since(start));
-    UT_CHECK(r.state == State::Ready);
-    translate.push_back(r.translate_ms);
-    run.push_back(r.run_ms);
-    mesh.push_back(r.mesh_ms);
-    for (const auto &[name, ms] : test::costs.ms) {
-      ops[name].push_back(ms);
-    }
-  }
-  void print(const char *what) const
-  {
-    using test::OpTimer;
-    std::vector<std::pair<double, std::string>> slowest;
-    double sum = 0;
-    for (const auto &[name, ms] : ops) {
-      slowest.push_back({OpTimer::median(ms), name});
-      sum += slowest.back().first;
-    }
-    std::sort(slowest.rbegin(), slowest.rend());
-    const double total = OpTimer::median(all), ran = OpTimer::median(run);
-    printf("%s: %.0f ms. Translating %.1f, the run %.0f with %.0f outside the ops, the mesh and the copies %.0f\n", what,
-           total, OpTimer::median(translate), ran, ran - sum, OpTimer::median(mesh));
-    for (const auto &[ms, name] : slowest) {
-      if (ms >= 0.01 * total) {
-        printf("    %-18s %7.1f ms\n", name.c_str(), ms);
-      }
-    }
-  }
-};
 
 void print_times()
 {
