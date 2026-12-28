@@ -226,6 +226,8 @@ size 1000 1000
   ```
 
 - **The list type `text_number`** (plan 8) gives a number to each text, for `column.by_text`. Its key is the text, for example the name of a species.
+- **`row`** (plan 9) is opaque: one row of a collection, for the inputs of groups (below).
+- **The list type `place_point`** (plan 9) has the fields `key`, `x`, `y` and `direction` in degrees, for `place.points`.
 - **The enum `mate`** has the one item `fastened`. It is a structural parameter of `place.mate`, so the graph text has the line `param type fastened`.
 - **A list type** (`OpTable::add_list`) has a name and fields. A field has a type with literals, so there are no lists in lists (PD-014)
   and no `Ref` fields. No field can be called `length`, `active` or `before`.
@@ -241,7 +243,13 @@ size 1000 1000
     be moved, added and removed, and the elements of the others keep their ids. This holds within one op's node.
 - **A grid type** has only a name. It is allowed only as a value parameter of an op, which reads it with `OpCall::grid()`. It is refused as a
   structural parameter, on links, as an interface socket, as a list's field, in feedback and in a state.
-- A link needs the same type at both ends. The only conversions are int to float and float to int, done by the run side.
+- A link needs the same type at both ends. The only conversions are int to float and float to int, done by the run side. A group with a `row` input is the one exception.
+- **A group that runs once for each row:** a definition can have one input of the type `row`. The text has nothing new for it.
+  - If a `coll` is linked to that input, the group runs once for each row, and its outputs are columns with the collection's ids.
+  - If a `row` is linked to it, the group runs once.
+  - A column can hold `float`, `int`, `bool`, `string`, `vec3`, `frame` and `proto`. A link to an output of another type is an error.
+  - The root can't have a `row` input, and no definition can have a `row` output.
+  - Neither the group nor a group inside it can have feedback, since all rows would share one state.
 - `none` is allowed for an op's optional input. An input of a definition accepts `none` when everything it feeds does.
   A result is never `none`.
 

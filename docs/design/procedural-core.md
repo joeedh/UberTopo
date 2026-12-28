@@ -38,7 +38,7 @@ coredcc's `GraphDef`). [procedural-code-layout.md](procedural-code-layout.md) sa
 | Ids on links only (§3.1) | Built. No `resolve` op exists yet. Connectors are found by name, inside the ops that need them |
 | One text form (§3.2) | Built: [procedural-ir-text.md](procedural-ir-text.md) |
 | Script language (§3.3) | Only a temporary one, for arithmetic on numbers |
-| Groups (§3.4) | Built. Pinning a version of a definition isn't |
+| Groups (§3.4) | Built, also a group that [runs once for each row of a table](procedural-ir-text.md#types-and-links). Pinning a version of a definition isn't |
 | Feedback with cycles off (§3.5) | Built. Cycles on isn't |
 | Random choices from an explicit seed (§3.6) | Built, as `random.pick`, `random.value` and `random.turn` |
 | Collections and columns, results found again by content (§3.7) | Built. A change of one row runs the ops on the whole collection again |
