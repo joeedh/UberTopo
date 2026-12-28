@@ -95,10 +95,10 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 
 ## `place.joint`
 
-`place.joint(items, parents, connector, parent_connector, offset, offsets, value, values, least, leasts, most, mosts, name, names; kind) → items`
+`place.joint(items, parents, connector, parent_connector, offset, offsets, value, values, least, leasts, most, mosts, name, names; type) → items`
 
 - Places each part on a connector of its parent as `place.mate` does, and turns or shifts it by the joint's value. [run]
-- **`kind`:** `revolute` turns about the connector's z axis, in degrees. `slider` shifts along it, in metres. The site turns everything and slides nothing. The slider is here because PD-009 names both types and it adds one line. It works, also on a tilted parent and in mirrored copies [run].
+- **`type`:** `revolute` turns about the connector's z axis, in degrees. `slider` shifts along it, in metres. The site turns everything and slides nothing. The slider is here because PD-009 names both types and it adds one line. It works, also on a tilted parent and in mirrored copies [run].
 - **`value`** is for all rows. **`values`**, a column, has one for each row and wins. The gate gives +60 to the left leaf and −60 to the right one.
 - **`offset`** is the fixed gap along z, as in `place.mate`. For a slider the two add up.
 - **`offsets`, `leasts`, `mosts`** are columns with one number for each row, as `values` is, and win over the single number. All four take whole numbers or floats. `offsets` of `place.mate` still takes only floats. The op is in a kept text after this plan and can't get them later (PD-017). Without them, a table of doors in which each opens to another angle needs a node for each kind.

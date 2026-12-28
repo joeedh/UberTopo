@@ -332,7 +332,7 @@ def d5 group
     b = none
     number = in 3
   node 74 place.joint
-    param kind revolute
+    param type revolute
     items = 70 items
     parents = 65 items
     connector = value
@@ -384,7 +384,7 @@ def d5 group
     prototype = 88 41
     mirror = value
   node 90 place.joint
-    param kind revolute
+    param type revolute
     items = 89 items
     parents = 85 items
     connector = value
@@ -418,7 +418,7 @@ def d5 group
     prototype = 94 41
     mirror = value
   node 96 place.joint
-    param kind revolute
+    param type revolute
     items = 95 items
     parents = 90 items
     connector = value

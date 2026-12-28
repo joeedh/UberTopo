@@ -48,9 +48,9 @@ No old hash, id, draw key, kept text or op line changed. `all_ops.txt` has 2 new
 They can't change after the op is in the kept text at the end of the plan.
 
 - **The default limits, −180 and 180, also count for a slider,** where they mean metres. So a slider has no useful limits until someone sets them. The guide says so.
-- **The parameter is called `kind`,** but that of `place.mate` is called `type`. This follows ops.md.
+- **The parameter was called `kind`,** but that of `place.mate` is called `type`. It was renamed to `type` at the start of stage 4.
 
-I recommend leaving both as they are.
+I recommend leaving the limits as they are.
 
 ## Times
 
