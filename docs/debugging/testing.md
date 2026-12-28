@@ -210,6 +210,8 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
     outside the repository from the copy, the library's other `.cc` files and the test's source. Leave the library itself out of the link. Take the compiler's
     flags from the build's `compile_commands.json` or its ninja files.
   - Compare the results' hashes with the committed ones, so that a remedy that is tried in the copy is known to give the same.
+- **The same with ids that come out of a group:** each of them has a pair, and collecting the pairs took longer than sorting.
+  It is fixed in [stage 6b of plan 8](../plans/2026-12-27-vegetation-stand-outcome/stage-6b-books.md). Measure a graph with groups too, as a single op doesn't show it.
 
 ## A changed input is measured as if almost nothing had to run
 
