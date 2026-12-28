@@ -30,6 +30,20 @@ using shape::TessellatedBody;
 
 namespace {
 
+/* AddressSanitizer keeps freed memory aside a while, so a new body may never get an old address there
+ * (gcc-asan-full, CI run 52268247108: 0 addresses used again from 2000 triangles) */
+#if defined(__SANITIZE_ADDRESS__)
+constexpr bool kAddressSanitizer = true;
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+constexpr bool kAddressSanitizer = true;
+#else
+constexpr bool kAddressSanitizer = false;
+#endif
+#else
+constexpr bool kAddressSanitizer = false;
+#endif
+
 using Bodies = Vector<PlacedBody, 1>;
 using Objects = std::set<const Object *>;
 
@@ -248,7 +262,7 @@ void test_random(int rounds)
     UT_CHECK(i == rounds);
     printf("  from %u triangles: %d meshes and %d refused, %d bodies taken over, %d copies, %d addresses used again\n",
            least, s.meshes, s.refused, s.taken, s.copies, s.reused);
-    UT_CHECK(rounds < 100 || (s.meshes > 0 && s.refused > 0 && s.taken > 0 && s.reused > 0 && s.copies > 0));
+    UT_CHECK(rounds < 100 || (s.meshes > 0 && s.refused > 0 && s.taken > 0 && (s.reused > 0 || kAddressSanitizer) && s.copies > 0));
   }
 }
 
