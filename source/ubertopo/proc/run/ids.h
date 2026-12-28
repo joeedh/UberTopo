@@ -10,6 +10,7 @@
  * - Entering a group at depth d through g, an id of level d - 1 that g completed gets its inner id
  *   back. So an element that leaves a group and returns has the id it was made with. */
 
+#include "ubertopo/proc/run/sorted_ids.h"
 #include "ubertopo/proc/value/datum.h"
 
 namespace ubertopo::proc {
@@ -44,10 +45,12 @@ bool leave_group(const OpTable &table, const RuleSwitches &rule, const Datum &v,
 bool enter_group(const OpTable &table, const RuleSwitches &rule, const Datum &v, int64_t node, Datum &out,
                  RenameCount &count, string &why);
 
-/** Finds the level of each id in what an op gave. */
+/** Finds the level of each id in what an op gave. The ids of the inputs and those of each output are sorted, so it goes
+ * through all lists side by side. */
 class OutputBook {
 public:
-  /** @p made are the ids the op made, at level @p depth; @p document those of its snapshots, at -1. */
+  /** @p made are the ids the op made, at level @p depth; @p document those of its snapshots, at -1. @p inputs and
+   * @p made have to stay as long as this does. */
   OutputBook(const OpTable &table, const RuleSwitches &rule, int depth, const Vector<Datum, 4> &inputs,
              const Vector<PersistentId> &made, const Vector<PersistentId> &document);
 
@@ -55,13 +58,32 @@ public:
   bool give(TypeId type, ObjectPtr object, int64_t max_ids, Datum &out, string &why);
 
 private:
-  void add(PersistentId id, int level);
+  /* Where an id of an output can be from. */
+  struct Source {
+    SortedIds ids;
+    /* The level of all ids but those that the book has at others. */
+    int level = 0;
+    /* Null for ids that the op made and for those of the document. */
+    const IdBook *book = nullptr;
+  };
+  class Reader;
+  void add_input(const Datum &in);
+  void sort_made(const IdList &output, const ObjectPtr &object);
 
   const OpTable &table_;
   const RuleSwitches &rule_;
   int depth_;
-  const Vector<Datum, 4> &inputs_;
-  litestl::util::Map<PersistentId, int> levels_;
+  const Vector<PersistentId> &made_;
+  /* In the order of the inputs, which counts where they disagree about a level. */
+  Vector<Source, 4> inputs_;
+  /* Those of the inputs that have pairs. */
+  Vector<const IdBook *, 4> books_with_pairs_;
+  /* Has the ids of made_ once the first output is there. */
+  Source made_source_;
+  bool made_is_sorted_ = false;
+  /* The output that made_source_ has its list from, if any. */
+  ObjectPtr made_holder_;
+  Source document_;
 };
 
 /** A value read back from a saved state: checks that @p book fits @p object. */

@@ -72,8 +72,7 @@ struct SavedForm {
   /** Every id gets another one and then its own again, as in a value that leaves a group and enters it. */
   void check_rename(const Object &v) const
   {
-    IdList ids;
-    fns.ids(v, ids);
+    const IdList ids = listed_ids(fns, v);
     IdMap out, back;
     int number = 0;
     for (const PersistentId &id : ids.elements) {
@@ -95,8 +94,7 @@ struct SavedForm {
     if (!renamed) {
       return;
     }
-    IdList now;
-    fns.ids(*renamed, now);
+    const IdList now = listed_ids(fns, *renamed);
     UT_CHECK(now.elements.size() == ids.elements.size() && now.mentions.size() == ids.mentions.size());
     for (const PersistentId &id : now.elements) {
       UT_CHECK(!(back(id) == id));

@@ -208,8 +208,7 @@ inline bool is_good_ground(const Body &body)
 inline std::set<PersistentId> ids_of(const Object &body)
 {
   const SavedForm form(shape::kBodyType, product_table());
-  IdList list;
-  form.fns.ids(body, list);
+  const IdList list = listed_ids(form.fns, body);
   std::set<PersistentId> out;
   for (const PersistentId &id : list.elements) {
     out.insert(id);

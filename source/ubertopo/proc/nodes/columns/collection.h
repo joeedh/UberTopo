@@ -11,6 +11,8 @@
 
 #include "ubertopo/proc/graph/op_table.h"
 
+#include <span>
+
 namespace ubertopo::proc {
 
 inline constexpr const char *kCollType = "coll";
@@ -42,10 +44,15 @@ const char *cell_type_name(CellType type);
 int cell_numbers(CellType type);
 inline constexpr int kMaxCellNumbers = 7;
 
-/** The ids or the draw keys of rows, or what a column of refs has. */
+/** The ids or the draw keys of rows, or what a column of refs has.
+ *
+ * Ids are also kept in sorted order, for the evaluator, which compares the ids that go into an op with those that come
+ * out. The order is made at once and never changes, so an op may read a list from several threads, and bytes() is the
+ * same at any time. Draw keys have no order, as nothing compares them. */
 class IdArray : public Object {
 public:
-  explicit IdArray(Vector<Hash128, 1> values);
+  enum class Kind : uint8_t { Ids, DrawKeys };
+  explicit IdArray(Vector<Hash128, 1> values, Kind kind = Kind::Ids);
   int size() const
   {
     return int(values_.size());
@@ -58,18 +65,39 @@ public:
   {
     return values_;
   }
+  /** False for draw keys. */
+  bool has_order() const
+  {
+    return kind_ == Kind::Ids;
+  }
+  /** Every id once, going up, the null id too if there is one. Only if has_order(). */
+  std::span<const Hash128> sorted() const
+  {
+    const Vector<Hash128, 1> &ids = sorted_.size() > 0 ? sorted_ : values_;
+    return std::span<const Hash128>(ids.data(), ids.size());
+  }
   Hash128 hash() const
   {
     return hash_;
   }
+  /** With the sorted list: up to 16 bytes more for each id. */
   int64_t bytes() const;
 
 private:
   Vector<Hash128, 1> values_;
+  /* Empty if values_ is that list itself. */
+  Vector<Hash128, 1> sorted_;
   Hash128 hash_;
+  Kind kind_;
 };
 using IdArrayPtr = Shared<const IdArray>;
 IdArrayPtr make_ids(Vector<Hash128, 1> values);
+IdArrayPtr make_draw_keys(Vector<Hash128, 1> values);
+
+/** For TypeFns::ids: the ids of the rows or points @p ids as elements of the value. */
+void list_elements(const IdArray &ids, IdList &out);
+/** For TypeFns::ids: the ids @p ids, of which any can be null or there twice, as mentions. */
+void list_mentions(const IdArray &ids, IdList &out);
 
 /** The values of a column, all of one type. */
 class Cells : public Object {
