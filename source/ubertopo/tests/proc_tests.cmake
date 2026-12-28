@@ -136,6 +136,8 @@ ut_test(test_proc_stand_record.cc ubertopo_generators ubertopo_shape ubertopo_pr
 target_compile_definitions(test_proc_stand_record PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 add_test(NAME test_proc_stand_record_large COMMAND test_proc_stand_record --large)
 set_tests_properties(test_proc_stand_record_large PROPERTIES LABELS long)
+ut_test(test_proc_stand_proof.cc ubertopo_generators ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_proc_stand_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the table with all ops
 ut_test(test_shape_all_ops.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_all_ops PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
