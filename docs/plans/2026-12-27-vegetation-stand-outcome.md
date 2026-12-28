@@ -1,6 +1,6 @@
 # Procedural plan 8, a vegetation stand: outcome
 
-- **Status:** stages 1 to 5 of 10 are built (2026-12-27).
+- **Status:** stages 1 to 6 of 10 are built (2026-12-28).
 - The plan is [2026-12-27-vegetation-stand.md](2026-12-27-vegetation-stand.md).
 
 | Stage | What | File |
@@ -10,5 +10,6 @@
 | 3 | A size for each instance, in `proc/` | [stage-3-size.md](2026-12-27-vegetation-stand-outcome/stage-3-size.md) |
 | 4 | That size in what is drawn, measured, picked and joined | [stage-4-size-shown.md](2026-12-27-vegetation-stand-outcome/stage-4-size-shown.md) |
 | 5 | Points on a fixed grid, noise, random numbers and turns, numbers and names by text | [stage-5-points.md](2026-12-27-vegetation-stand-outcome/stage-5-points.md) |
+| 6 | Room between plants, and the first numbers and times of the stand | [stage-6-spacing.md](2026-12-27-vegetation-stand-outcome/stage-6-spacing.md) |
 
 Each file says what was built, how it differs from the plan, what was tested and measured, and what wasn't checked.

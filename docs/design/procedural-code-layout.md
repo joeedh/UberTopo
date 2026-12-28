@@ -20,7 +20,7 @@ The code of procedural graphs is in three folders of `source/ubertopo/`:
 | `run/` | The evaluator: a run, its cache, the ids of elements, what an op is called with, and the state of feedback nodes |
 | `nodes/columns/` | Numbers, vectors, texts, and collections with their columns |
 | `nodes/place/` | Frames, prototypes, placements, assemblies and layouts |
-| `nodes/scatter/` | Smooth noise at points, and random numbers and turns for rows |
+| `nodes/scatter/` | Smooth noise at points, random numbers and turns for rows, and room between rows |
 
 ## `shape/`
 

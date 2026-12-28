@@ -189,7 +189,7 @@ All of these are built, by [plan 7](../../plans/2026-12-25-terrain-and-road.md).
 | `sample.lattice` | Op | area, spacing, seed → Coll of points | One random point in each cell of a fixed world grid | (cell, spacing) | G4, G5 | Yes, in stage 5 of plan 8 | S |
 | `query.inside` | Op | points, Profiles → flag, Ref | Which area a point is in | Kept | G4, G5 | Partly: `point_in_poly_proj`, `geom/predicates.h` | S |
 | `query.distance` | Op | points, curves, Profiles or Place → distance, Ref | Nearest thing, up to a limit | Kept | G4, G5 | No; the BVH answers segment and location queries | M |
-| `prune.spacing` | Op | points, radius, priority → Coll | Enforces spacing; ties go by id, not by order | Kept | G4 | No | M |
+| `prune.spacing` | Op | points, radius, priority → Coll | Enforces spacing; ties go by draw key and id, not by order | Kept | G4 | Yes, in stage 6 of plan 8 | M |
 | `stand.record` | Group | area, trees → Coll | Height, stem density and leaf-area profile per stand | Area key | G4 | No | S |
 
 ### Stage 5. Sites and moving parts (completes G5)
