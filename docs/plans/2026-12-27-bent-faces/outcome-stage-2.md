@@ -8,7 +8,7 @@
 ## What works now
 
 - **`ubertopo.complex.triangulate`** splits faces into triangles, all or nothing, in one undo step.
-  - Triangles are left alone. A second call does nothing.
+  - Triangles are left alone. A second call does nothing, and since 2026-12-28 it adds no undo step.
   - `faceIds` lists the new triangles, and `sourceIds` the face that each one came from.
 - **`ubertopo.complex.setPositions` with `split`** splits only the faces that the move would bend, and then moves the corners, in one undo step. If nothing would bend, it does exactly what the plain move does.
 - **The messages** name both. See [Messages](#messages).

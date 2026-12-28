@@ -10,7 +10,7 @@
 
 ## What works now
 
-- **`ubertopo.complex.cutBands`** divides every face that a cut crosses, all or nothing, in one undo step. The shape doesn't change, and the same call again changes nothing.
+- **`ubertopo.complex.cutBands`** divides every face that a cut crosses, all or nothing, in one undo step. The shape doesn't change. The same call again changes nothing and adds no undo step.
 - **Inputs:** `along` with `count` (and `from` and `to`), or `along` with `at`. `keys` or `ids` limit it to some faces. `expectVersion` is as in the other commands.
 - **Outputs:** `cuts`, `reach`, `faceIds` with `sourceIds`, `vertIds` and `version`.
   - The pieces of one face are listed next to each other, from the lowest band to the highest.
@@ -37,9 +37,9 @@
   - `split_edges` refused new corners on an edge that leans by a rounding step or a few (`NotOnEdge`). Such edges come up when a plate with a round hole is cut in one direction and then in the other.
   - The way round a hole could go through a corner of another hole on a face whose corners are off its plane by a rounding step. The cut was then refused with `NotProjectable` or `HoleOnChord`.
   - The cuts and keys of calls that worked before are the same. The [debugging guide](../../debugging/numerics.md#cutbands-refuses-a-side-that-looks-upright) has the causes.
-- **Still open: the same call again leaves an empty undo step.** The mesh and its journal don't change, but coredcc puts every command that succeeds in the history. The next undo then seems to do nothing, and what could be redone is lost.
-  - `ubertopo.complex.triangulate` does the same on a mesh of triangles.
-  - It needs a way in coredcc for a command to say that it changed nothing.
+- **No empty undo step** (2026-12-28). The same call again used to leave a step that changed nothing, and what could be redone was lost. `ubertopo.complex.triangulate` did the same on a mesh of triangles.
+  - coredcc now lets a command say that it changed nothing (its `docs/embedding.md`, "Runs that changed nothing"). Such a call succeeds and returns its outputs, and the history stays as it was.
+  - The two commands say it only if the call added no transaction to the journal and the complex still has the version it had (`EditSession::changed_nothing`, `dcc/edit_command.h`). Empty lists in the outputs aren't the test.
 
 ## Times
 
@@ -70,7 +70,7 @@
 | `test_ops_bands` | the table of cases, 30 random prisms with holes, 20 × 20 holes with 100 cuts, touched holes, blocks of rooms, a sheet that was closed again |
 | `test_ops_bands_long` (label `long`) | the same with 200 random prisms |
 | `test_ops_bands_bend` | twist and bend with their volumes, all kinds of values, solid and empty marks, `float` and quantized meshes, things in the way of a cut, wrong calls |
-| `test_dcc_cut_bands` | the command: every input and output, one undo step, wrong calls and their messages, a twist with `setPositions` and `split`, saving, loading and cutting again, meshes far from their origin |
+| `test_dcc_cut_bands` | the command: every input and output, one undo step, none for a call with nothing to cut, wrong calls and their messages, a twist with `setPositions` and `split`, saving, loading and cutting again, meshes far from their origin |
 
 - Each accepted cut in `test_ops_bands` is checked for: a valid mesh, the same volume and the same area of each face, no face across a cut, the same keys for faces given in another order, exact undo and redo, and no change by a second call.
 

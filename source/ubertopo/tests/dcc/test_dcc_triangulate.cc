@@ -1,9 +1,10 @@
 /* ubertopo.complex.triangulate and the option split of setPositions (plan 2026-12-27-bent-faces, stage 2): every face
- * or some, the ids, one undo step each, a second call that does nothing, refusals that name a live face, and an option
- * that a later run doesn't inherit. The splitting itself is tested in test_ops_triangulate.cc and
+ * or some, the ids, one undo step each and none for a call with nothing to split, refusals that name a live face, and
+ * an option that a later run doesn't inherit. The splitting itself is tested in test_ops_triangulate.cc and
  * test_ops_split_move.cc. */
 
 #include "dcc_rig.h"
+#include "nothing_to_do.h"
 
 #include "ubertopo/dcc/complex_positions.h"
 #include "ubertopo/dcc/complex_triangulate.h"
@@ -164,11 +165,48 @@ void test_command()
   const cd::Result<cd::PropertyBag> again = t.triangulate(&made);
   UT_CHECK(again.ok() && ids_in(*again, "faceIds").empty() && ids_in(*again, "sourceIds").empty());
   UT_CHECK(t.k().version() == version && content_hash(t.k()) == h1);
-  while (t.r.history.size() > steps0 && content_hash(t.k()) == h1) {
-    UT_CHECK(t.r.ex.undo(t.r.ctx).ok());
-  }
-  UT_CHECK(content_hash(t.k()) == h0);
+  UT_CHECK(t.r.history.size() == steps0 + 1);
+  UT_CHECK(t.r.ex.undo(t.r.ctx).ok() && content_hash(t.k()) == h0);
   UT_CHECK(t.r.ex.redo(t.r.ctx).ok() && content_hash(t.k()) == h1);
+  t.r.check();
+}
+
+/* a call with nothing to split, for every face and for a list */
+void test_nothing_to_split()
+{
+  for (const bool listed : {false, true}) {
+    Tri t;
+    std::vector<PersistentId> made;
+    check_nothing_to_do(
+        t.r,
+        [&] {
+          const cd::Result<cd::PropertyBag> out = t.triangulate(nullptr);
+          UT_CHECK(out.ok());
+          made = out.ok() ? ids_in(*out, "faceIds") : made;
+        },
+        [&] {
+          const uint64_t version = t.k().version();
+          const cd::Result<cd::PropertyBag> out = t.triangulate(listed ? &made : nullptr);
+          UT_CHECK(out.ok() && ids_in(*out, "faceIds").empty() && ids_in(*out, "sourceIds").empty());
+          UT_CHECK(out.ok() && uint64_t(out->get("version")->asInt()) == version);
+        });
+  }
+}
+
+/* some faces are triangles already: a step like any other */
+void test_some_to_split()
+{
+  Tri t;
+  const std::vector<PersistentId> top{t.k().face_id(t.top())};
+  UT_CHECK(t.triangulate(&top).ok());
+  const PersistentId h1 = content_hash(t.k());
+  const int steps = t.r.history.size();
+  const cd::Result<cd::PropertyBag> out = t.triangulate(nullptr);
+  UT_CHECK(out.ok() && ids_in(*out, "faceIds").size() >= 10);
+  const PersistentId h2 = content_hash(t.k());
+  UT_CHECK(!(h2 == h1) && t.r.history.size() == steps + 1);
+  UT_CHECK(t.r.ex.undo(t.r.ctx).ok() && content_hash(t.k()) == h1);
+  UT_CHECK(t.r.ex.redo(t.r.ctx).ok() && content_hash(t.k()) == h2);
   t.r.check();
 }
 
@@ -246,6 +284,8 @@ void test_split_and_move()
 int main()
 {
   test_command();
+  test_nothing_to_split();
+  test_some_to_split();
   test_refusals();
   test_split_and_move();
   return ut_test_end();

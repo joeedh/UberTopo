@@ -1,8 +1,9 @@
-/* ubertopo.complex.cutBands (plan 2026-12-27-mesh-bands, stage 2): every input and output, one undo step, a second call
- * that does nothing, wrong calls and what they say, a twist with setPositions, saving and loading, and a mesh far from
- * its origin. The cutting itself is tested in test_ops_bands.cc and test_ops_bands_bend.cc. */
+/* ubertopo.complex.cutBands (plan 2026-12-27-mesh-bands, stage 2): every input and output, one undo step and none for a
+ * call with nothing to cut, wrong calls and what they say, a twist with setPositions, saving and loading, and a mesh
+ * far from its origin. The cutting itself is tested in test_ops_bands.cc and test_ops_bands_bend.cc. */
 
 #include "dcc_rig.h"
+#include "nothing_to_do.h"
 
 #include "ubertopo/dcc/complex_cut_bands.h"
 #include "ubertopo/dcc/complex_positions.h"
@@ -164,10 +165,8 @@ void test_command()
   UT_CHECK(again.ok() && again->get("cuts")->asInt() == 7 && ids_in(*again, "faceIds").empty() &&
            ids_in(*again, "sourceIds").empty() && ids_in(*again, "vertIds").empty());
   UT_CHECK(t.k().version() == version && content_hash(t.k()) == h1);
-  while (t.r.history.size() > steps0 && content_hash(t.k()) == h1) {
-    UT_CHECK(t.r.ex.undo(t.r.ctx).ok());
-  }
-  UT_CHECK(content_hash(t.k()) == h0);
+  UT_CHECK(t.r.history.size() == steps0 + 1);
+  UT_CHECK(t.r.ex.undo(t.r.ctx).ok() && content_hash(t.k()) == h0);
   UT_CHECK(t.r.ex.redo(t.r.ctx).ok() && content_hash(t.k()) == h1);
   UT_CHECK(t.r.ex.undo(t.r.ctx).ok());
 
@@ -185,6 +184,73 @@ void test_command()
              in.set("to", cd::PropValue::ofFloat(3 * kU)).ok());
   });
   UT_CHECK(part.ok() && part->get("cuts")->asInt() == 3);
+  t.r.check();
+}
+
+/* the same call again, square to an axis and slanted */
+void test_nothing_to_cut()
+{
+  for (const d3 &along : {d3(0, 0, 1), d3(1, 2, 3)}) {
+    Bands t;
+    int64_t cuts = 0;
+    double reach[2] = {0, 0};
+    const auto call = [&] {
+      return t.run([&](cd::PropertyBag &in) {
+        UT_CHECK(in.set("along", cd::PropValue::ofVec3(along[0], along[1], along[2])).ok() &&
+                 in.set("count", cd::PropValue::ofInt(5)).ok());
+      });
+    };
+    check_nothing_to_do(
+        t.r,
+        [&] {
+          const cd::Result<cd::PropertyBag> out = call();
+          UT_CHECK(out.ok());
+          if (out.ok()) {
+            cuts = out->get("cuts")->asInt();
+            reach[0] = out->get("reach")->component(0), reach[1] = out->get("reach")->component(1);
+          }
+          UT_CHECK(cuts == 4 && reach[0] == 0 && reach[1] > 0);
+        },
+        [&] {
+          const uint64_t version = t.k().version();
+          const cd::Result<cd::PropertyBag> out = call();
+          UT_CHECK(out.ok());
+          if (!out.ok()) {
+            return;
+          }
+          UT_CHECK(ids_in(*out, "faceIds").empty() && ids_in(*out, "sourceIds").empty() &&
+                   ids_in(*out, "vertIds").empty());
+          UT_CHECK(out->get("cuts")->asInt() == cuts && out->get("reach")->component(0) == reach[0] &&
+                   out->get("reach")->component(1) == reach[1]);
+          UT_CHECK(uint64_t(out->get("version")->asInt()) == version);
+        });
+  }
+}
+
+/* one face is cut already: a step like any other */
+void test_some_to_cut()
+{
+  Bands t;
+  const cd::Result<cd::PropertyBag> all = t.at({2 * kU});
+  UT_CHECK(all.ok());
+  if (!all.ok()) {
+    return;
+  }
+  const PersistentId side = ids_in(*all, "sourceIds")[0];
+  UT_CHECK(t.r.ex.undo(t.r.ctx).ok());
+  UT_CHECK(t.run([&](cd::PropertyBag &in) {
+              const double p = 2 * kU;
+              UT_CHECK(in.set("at", cd::PropValue::ofNumbers(std::span<const double>(&p, 1))).ok() &&
+                       in.set("ids", ids_bytes({side})).ok());
+            }).ok());
+  const PersistentId h1 = content_hash(t.k());
+  const int steps = t.r.history.size();
+  const cd::Result<cd::PropertyBag> rest = t.at({2 * kU});
+  UT_CHECK(rest.ok() && ids_in(*rest, "faceIds").size() == ids_in(*all, "faceIds").size() - 2);
+  const PersistentId h2 = content_hash(t.k());
+  UT_CHECK(!(h2 == h1) && t.r.history.size() == steps + 1);
+  UT_CHECK(t.r.ex.undo(t.r.ctx).ok() && content_hash(t.k()) == h1);
+  UT_CHECK(t.r.ex.redo(t.r.ctx).ok() && content_hash(t.k()) == h2);
   t.r.check();
 }
 
@@ -351,6 +417,8 @@ void test_far()
 int main()
 {
   test_command();
+  test_nothing_to_cut();
+  test_some_to_cut();
   test_wrong_calls();
   test_leaning();
   test_twist_and_save();
