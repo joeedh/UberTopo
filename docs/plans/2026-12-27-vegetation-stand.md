@@ -1,6 +1,6 @@
 # Procedural plan 8: a vegetation stand (G4)
 
-- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). Being built: stages 1 to 9, 6b and 9b are done ([outcome](2026-12-27-vegetation-stand-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). **Built** on 2026-12-28, all stages, not merged yet. The [outcome](2026-12-27-vegetation-stand-outcome.md) has the times, what differs from this plan and what is open. How to use it: [procedural-vegetation.md](../design/procedural-vegetation.md). [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 8 of the [tasklist](procedural-tasklist.md): stage 4 in [nodes.md](../design/procedural-generators/nodes.md#stage-4-scatter-completes-g4), the generator G4 in
   [procedural-generators.md](../design/procedural-generators.md#g4-vegetation-stand), a size for each instance (PD-019), and the open item OI-PC-7 (queries that report what they read).
 - **Details:** [the ops](2026-12-27-vegetation-stand/ops.md), [the proof and the tests](2026-12-27-vegetation-stand/proof.md).
@@ -57,7 +57,8 @@ The core's design ([section 3.8](../design/procedural-core.md#38-dependencies-ar
 - **Most of the effect is there already:**
   - Points, species, sizes, spacing, heights and placements don't depend on the road (decision 1), so none of their ops runs again.
   - If the road moves where it touches no plant, the column of flags is equal to the old one. Everything after it is then found in the cache.
-- **What is left is small.** A moved road runs five or six ops on 85,000 rows again. Stage 1 brings each to between 3 and 30 ms. The road itself takes 1.9 s, and the block's update in forgedcc about 0.3 s.
+- **What is left is small.** A moved road runs five or six ops on 85,000 rows again. Stage 1 brings each to between 3 and 30 ms. The estimate was 1.9 s for the road itself and 0.3 s for the block's update in forgedcc.
+  - **Measured at the end,** on 2 km: 0.57 s for the road, 0.29 s for the stand, and 1.24 s for the whole update of the block, of which 0.36 s are the mesh and the copies.
 - **It can still be added later.** An op can keep results for parts of its input with `OpCall::keep`, which exists since 2026-12-26 and was not known when section 3.8 was written. The key is then the content of what was read in a region. That needs no change of the cache. Nobody has tried it for a query yet.
 - **What this doesn't solve:** an op with one large result, such as the whole tile's body, is still made again as a whole. The way out for large worlds is several tiles, and not ranged keys.
 
@@ -172,6 +173,8 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 
 ## 7. Times, memory, and the stop rule
 
+**What was measured** is in the [outcome](2026-12-27-vegetation-stand-outcome.md#times-and-memory). Two goals of 0.2 s are missed, and no stop limit.
+
 For a 2 km tile with points every 3 m: 444,000 points and about 84,000 plants before the masks. The estimate adds up section 3 and is rough.
 
 | | Estimate | Goal | Stop above |
@@ -195,18 +198,18 @@ For a 2 km tile with points every 3 m: 444,000 points and about 84,000 plants be
 
 ## 8. Claims this plan depends on
 
-| # | Claim | State |
-|---|---|---|
-| 1 | Kept sorted lists change no id, hash or key | [run]: four test programs passed. A fifth failed only in its checks of memory |
-| 2 | They bring simple ops on 100,000 rows from about 60 to about 3 ms | [run] |
-| 3 | Masks after spacing remove no other plant | Follows from the order. [sim] |
-| 4 | An effect of spacing ends within a few radii | [sim]: 18.7 m at most if the priority is the size. **False in general:** 75 m if it follows position |
-| 5 | forgedcc draws 85,000 copies of generated bodies in under 0.1 s on a graphics card | [run] with posts |
-| 6 | A plant from one `revolve` with 16 segments and two slopes or more in the crown is one space and has 100 triangles or more | [run]. With 12 segments a simple pine has 70 |
-| 7 | A size has to enter in the places that section 4 lists, and nowhere else | Draft 1 missed two. [run] for `realize` and the drawn mesh, [read] for picking and forgedcc |
-| 8 | `RoadFrame::locate` finds the place on the road for points near it, given a good start | [run]: 77,000 places on 7 roads |
-| 9 | The cache finds results by the content of their inputs, and nothing by region | [read] |
-| 10 | The volume of a body below a height is a cubic polynomial between two neighbouring heights of its corners | [run]. It holds for bent faces too, if each has fixed triangles |
+| # | Claim | State before building | After building |
+|---|---|---|---|
+| 1 | Kept sorted lists change no id, hash or key | [run]: four test programs passed. A fifth failed only in its checks of memory | Held |
+| 2 | They bring simple ops on 100,000 rows from about 60 to about 3 ms | [run] | Held |
+| 3 | Masks after spacing remove no other plant | Follows from the order. [sim] | Held. The tests of S1 to S4 check it |
+| 4 | An effect of spacing ends within a few radii | [sim]: 18.7 m at most if the priority is the size. **False in general:** 75 m if it follows position | **False in general.** 33.5 m at most in 100 stands with the size as the priority, and 97 m if it follows position |
+| 5 | forgedcc draws 85,000 copies of generated bodies in under 0.1 s on a graphics card | [run] with posts | Held for 85,000 posts. The stand has 39,744 plants |
+| 6 | A plant from one `revolve` with 16 segments and two slopes or more in the crown is one space and has 100 triangles or more | [run]. With 12 segments a simple pine has 70 | Held: 158 triangles. With 10 segments they have 98 and aren't copies |
+| 7 | A size has to enter in the places that section 4 lists, and nowhere else | Draft 1 missed two. [run] for `realize` and the drawn mesh, [read] for picking and forgedcc | Held in UberTopo (stage 4) |
+| 8 | `RoadFrame::locate` finds the place on the road for points near it, given a good start | [run]: 77,000 places on 7 roads | Not needed. The clearance is the distance to the road's outline |
+| 9 | The cache finds results by the content of their inputs, and nothing by region | [read] | Held |
+| 10 | The volume of a body below a height is a cubic polynomial between two neighbouring heights of its corners | [run]. It holds for bent faces too, if each has fixed triangles | Held. `stand.measure` and `stand.layers` refuse curved faces |
 
 ## 9. What the pressure test changed
 
@@ -230,9 +233,17 @@ A fresh agent tested draft 1 against the code and with programs of its own. Noth
 | 15: wording | S11 has a tolerance, claim 10, question 1 |
 | The graph needed long chains for numbers of each species | `column.by_text` |
 
-**Not checked by anyone yet:** sizes in a picture of forgedcc, in the cut view and on wires; stage 1's memory; `query.distance` at bends; whether the grid shows as a pattern.
+**Not checked by anyone when this was written:**
+
+| What | Now |
+|---|---|
+| Sizes on wires | Tested in stage 4 |
+| Sizes in a cut | Only forgedcc's own test of cut copies, not the stand |
+| Stage 1's memory | Counted and tested in stage 1 |
+| `query.distance` at bends | Tested in stage 7: right to 1 mm |
+| Whether the grid shows as a pattern | Look at the pictures from above, which are made in forgedcc. No test measures it |
 
 ## For the owner
 
-1. **May the plan close OI-PC-7 without ranged keys in the cache?** You accepted section 3.8 of the core's design, which asks for them, so this needs your decision. **Recommended: yes.** A moved road leaves all other plants alone either way, and costs about 0.1 s for the stand and 0.3 s for the block's update. The road itself takes 1.9 s. The [reasons](#a-moved-road) are above, with what it doesn't solve.
+1. **May the plan close OI-PC-7 without ranged keys in the cache?** You accepted section 3.8 of the core's design, which asks for them, so this needs your decision. **Recommended: yes.** A moved road leaves all other plants alone either way, and costs about 0.1 s for the stand and 0.3 s for the block's update. The road itself takes 1.9 s. (These were estimates. [The measured times](#a-moved-road) are 0.29, 0.36 and 0.57 s.) The [reasons](#a-moved-road) are above, with what it doesn't solve.
 2. **Is one size for each instance enough, the same in all directions?** And should a part that is attached to a resized one keep its own size? **Recommended: yes to both.** A lamp on a pole that is 20% larger stays a normal lamp, at the right place. The other way would be to pass the size on, as `mirrored` is passed on.

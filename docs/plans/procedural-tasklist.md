@@ -18,9 +18,9 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plans 2 to 7 are built, plan 7 on its branch, and row 1 with it. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plans 2 to 7 are built and merged, and row 1 with them. Plan 8 is built on its branch. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
-to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what plans [4](#from-plan-4), [5](#from-plan-5), [6](#from-plan-6) and [7](#from-plan-7) found.
+to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what plans [4](#from-plan-4), [5](#from-plan-5), [6](#from-plan-6), [7](#from-plan-7) and [8](#from-plan-8) found.
 
 | # | Plan | Covers | Needs | Status |
 |---|---|---|---|---|
@@ -31,7 +31,7 @@ to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3),
 | 5 | [Simple building (G1)](2026-12-24-simple-building.md) | `ops/` and the stage 1 nodes, choosing the `Lattice` quantum (PD-008), storey regions (PD-004). Its operators can start before 3. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): renaming bodies with attribute columns, operators that take their ids, the cost of validation. [Outcome](2026-12-24-simple-building-outcome.md) | 3, 4 | done: merged 2026-12-24, [UberTopo#15](https://github.com/joeedh/UberTopo/pull/15) |
 | 6 | [Barriers and power lines (G2)](2026-12-24-barriers-and-power-lines.md) | Stage 2: stations, sweep, revolve, mirror, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | built and merged on 2026-12-25 ([UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)). [Outcome](2026-12-24-barriers-and-power-lines-outcome.md) |
 | 7 | [Terrain tile with a road (G3)](2026-12-25-terrain-and-road.md) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 6 | done on 2026-12-26, all seven stages ([outcome](2026-12-25-terrain-and-road-outcome.md)), and merged ([UberTopo#28](https://github.com/joeedh/UberTopo/pull/28), [forgedcc#126](https://github.com/joeedh/forgedcc/pull/126)). [Bumpy ground is slow](2026-12-25-terrain-and-road-outcome.md#times-and-sizes), which the owner accepted (PD-038) |
-| 8 | [Vegetation stand (G4)](2026-12-27-vegetation-stand.md) | Stage 4: scatter, noise, distance queries, and queries that report the region they read (OI-PC-7), a size for each instance (PD-019) | 7 | approved (PD-041), being built: stages 1 to 9 of 10 and the extra stages 6b and 9b are done ([outcome](2026-12-27-vegetation-stand-outcome.md)) |
+| 8 | [Vegetation stand (G4)](2026-12-27-vegetation-stand.md) | Stage 4: scatter, noise, distance queries, the stand as numbers, a size for each instance (PD-019). Queries don't report the region they read (OI-PC-7, closed by PD-041) | 7 | built on 2026-12-28, all ten stages and two extra ones ([outcome](2026-12-27-vegetation-stand-outcome.md), [guide](../design/procedural-vegetation.md)). On the branch `procedural/vegetation-stand`, not merged yet |
 | 9 | Small fenced site (G5) | Stage 5: the moving types of `place.mate`, with limits, profile inset, `group.map`, nested groups and seeds, arrays, assemblies that are copied as one part (PD-018) | 8 | to plan |
 | 10 | Straight skeleton | Roofs on any footprint, full inset, parcels | after 9 (PD-006) | to plan |
 | 11 | Water | Lakes and rivers; shorelines need surface intersection queries (P4d) | after 10 (PD-007) | to plan |
@@ -128,6 +128,19 @@ What the [terrain tile with a road](2026-12-25-terrain-and-road-outcome.md#for-l
 - **8, vegetation:** `ground.height` gives the ground for any table of places, but doesn't know the road. `corridor.clearance` gives the distance to it since [stage 7](2026-12-27-vegetation-stand-outcome/stage-7-queries.md).
 - **9, small site:** a level place under a building. Curved ground can't be cut, so the heights have to change before `terrain.body`.
 - **No plan yet:** where a curve enters and leaves a tile, the length of a curve, one number out of a column of vectors, crash barriers in bends, tiles that fit together.
+
+### From plan 8
+
+What the [vegetation stand](2026-12-27-vegetation-stand-outcome.md#for-later-plans) left for each plan. How to use what it built: [procedural-vegetation.md](../design/procedural-vegetation.md).
+
+- **Every plan that adds an op (9 to 11):**
+  - The ops of plan 8 are in the kept texts now and can't change. Only `text_number.add` isn't in one yet.
+  - A kept text needs enough rows. With 11 plants two faults in the ops went unnoticed, and with 100 plants they were found.
+- **9, small site:**
+  - `query.distance` keeps plants clear of areas, lines and placed parts, and `corridor.clearance` of a road with its slopes.
+  - Plants that make room for each other have to be in one table. Two groups with plants don't know of each other.
+- **11, water:** a shore can be an area for `query.inside` and `query.distance`.
+- **No plan yet:** coarser forms for distance, grass as numbers, a cut that goes through more than 20,480 copies, faces that a moved road leaves alone and that are kept.
 
 ## Later, not approved yet
 
