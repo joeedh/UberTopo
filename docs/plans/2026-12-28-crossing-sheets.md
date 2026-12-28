@@ -1,19 +1,20 @@
 # Sheets that cross each other on purpose
 
-Status: **draft for the owner's approval, not yet pressure-tested** (2026-12-28).
+Status: **draft for the owner's approval, pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). Nothing is built.
 
 - **The owner's decision:** "we do need crossing sheets to be supported." How is open, and this plan proposes an answer.
 - **A sheet** here is an open surface that encloses nothing: leaf cards, grass, overlapping cloth, banners.
-- **Built after** the plan `2026-12-28-faster-set-positions.md` and its stage 3, a temporary box tree for large edits. That plan is on a branch of its own as this is written, so there is no link.
+- **Built after** [2026-12-28-faster-set-positions.md](2026-12-28-faster-set-positions.md) and its stage 3, a temporary box tree for large edits.
 - Claims are marked **[run]** (tried in an experiment), **[read]** (from the code) or **[inferred]**.
 
 ## The proposal in short
 
 - **A face can carry a mark: it may cross other faces.** Nobody has it unless an author asks for it.
 - **Two faces may cross if both have the mark and neither bounds a solid.** All other pairs are refused as today: sheet with solid, solid with solid, and a marked sheet with an unmarked one.
-- **If a marked face becomes part of a closed solid,** it is checked again at that moment. If it crosses anything, the whole command is refused.
+- **If a marked face becomes part of a closed solid,** it is checked again at that moment. If it crosses anything, the whole command is refused. One case escapes this and is reported by `validate` instead: a sheet that is
+  joined to the solid by edges and also passes through its wall ([below](#when-marked-faces-become-part-of-a-solid)).
 - **Agents learn of it from the refusal.** The message says that crossing can be allowed, and with which command. `validate` says how many faces have the mark and which pairs cross.
-- **It costs no time:** in the prototype, a mesh of 100,000 triangles that cross a lot took no longer than one without crossings.
+- **It costs no time:** in the prototype, a mesh of 100,000 triangles that cross a lot took no longer than one without crossings, once such faces have a search tree of their own.
 
 ## What is refused today, and why
 
@@ -39,7 +40,8 @@ I built meshes that cross, switched the check off for them in a scratch copy, an
 - **A sheet that ends on a wall, or lies flat on it, can stop the regions from being built at all** (`TouchingShell`). With an edge on the wall it failed for two of six orders, and flat on the wall for all six [run].
 - **Fins are the exception among sheets.** A fin is a face that hangs on an edge of a solid. It has the same region on both sides, so it counts as a sheet.
   - A leaf that goes through a fin is fine, inside and outside of the solid [run].
-  - A leaf that lies *flat* on a fin *inside* a solid gives `TouchingShell` [run]. That is an error and not a wrong answer, see "What could go wrong".
+  - **A leaf that touches a fin inside a solid** can give `TouchingShell`, and then no later edit that changes the topology works. The pressure test found this common: 196 of 360 random builds in rooms with fins failed, for example a leaf
+    with one corner on a curtain [run]. So stage 1 changes how shells are placed.
 
 ### Everything else in UberTopo
 
@@ -68,7 +70,7 @@ I built meshes that cross, switched the check off for them in a scratch copy, an
 
 - **Crossings between objects are normal there,** so its renderer has to cope with crossing triangles anyway. The extractor, the shadows and the rays of bounced light take triangles one by one.
 - **Averaged normals** join two faces only over an edge that they share, so sheets that cross stay apart.
-- **The cut view** peels off triangles with an open edge before it fills anything, so open sheets are drawn as lines without a fill. What isn't certain is a crossing whose sheets, by chance, have edges at the same places. Stage 4
+- **The cut view** peels off triangles with an open edge before it fills anything, so open sheets are drawn as lines without a fill. What isn't certain is a crossing whose sheets have edges at the same places. Stage 5
   tests it.
 - **Spaces** come from the regions, which are right for sheets that cross each other.
 
@@ -79,7 +81,7 @@ I built meshes that cross, switched the check off for them in a scratch copy, an
 | Pair | Allowed? | Why |
 |---|---|---|
 | Sheet with another sheet, both marked | Yes | Nothing reads it wrongly, except Booleans, which refuse it |
-| A marked sheet with itself: two of its faces, also neighbours | Yes | The same. A curled leaf or a fold of cloth |
+| A marked sheet with itself: two of its faces, also neighbours | Yes | The same. A curled leaf or a fold of cloth that isn't exactly flat |
 | Marked with unmarked | No | The unmarked one never agreed to it |
 | Sheet with solid | No | Its region would be arbitrary. **Way out:** make the sheet a complex and an object of its own |
 | Solid with solid, or a solid with itself | Never | Volumes and points inside would be wrong: `locate` was `Inconsistent` where two solids share space [run] |
@@ -105,6 +107,11 @@ I built meshes that cross, switched the check off for them in a scratch copy, an
 - **The moment of change needs a check of its own.** Take an open box with a marked sheet through its marked wall, and close it. The new lid crosses nothing, so the commit succeeds [run].
 - **So `rebuild_regions` checks** the marked faces that bounded nothing before and bound a solid now, against everything around them. If one crosses something, the rebuild is refused, and the command takes back all its steps.
   In the prototype the box stayed open and its hash was the same as before [run].
+- **The refusal names both faces,** and says that an earlier move can be the cause: moving corners alone can turn a mesh that encloses nothing into one that does [run, rare: 0 of 1,650 random moves].
+- **One case isn't caught: the crossing sheet is joined to the solid by edges.** Take an open box, and a band that starts at its top edge, passes through a wall and comes back outside to the edge. With the lid on, inside and outside are
+  linked along the band, so the mesh counts as enclosing nothing, and nothing is refused [run].
+  - Refusing every crossing between faces joined by edges would also forbid a curled leaf.
+  - So `validate` lists these pairs apart (`crossingsJoined`), and says that such a mesh may look closed and still enclose nothing.
 - **It costs nothing for other meshes,** and nothing again on later rebuilds, since only faces that changed are checked.
 - **The mark stays on the face.** If the solid is opened again, it counts again. `validate` reports such marks.
 
@@ -143,17 +150,18 @@ What new faces get:
   - It refuses a face that bounds a solid, and names it.
   - Taking the mark away is refused while the face crosses something, and the message names both faces. The ordinary check does that, because the faces count as touched [inferred].
   - It builds the regions first if they are out of date.
-- **`make` gets an option `crossing`,** by default false. It marks the new mesh's faces that bound no solid, and is refused if there are none.
+- **`make` gets an option `crossing`,** by default false. It marks the new mesh's faces that bound no solid, and is refused if there are none. With the option it checks the new mesh for crossings that the rule doesn't allow, and refuses
+  them, such as a card stuck in a solid trunk.
 - **`addFace` gets the same option.** It is needed there, since a new face that crosses would be refused before anybody could mark it.
 
 ### What the default is, and what an agent reads
 
 - **The default is as today:** a crossing without the mark is refused.
 - **The refusal says what to do.** Both validators note in the issue whether both faces bound nothing, because after the rollback a new face is gone.
-  - Two sheets: "Two faces cross or touch where they share no edge or vertex. If these sheets are meant to cross, such as leaves or cloth, allow it with `ubertopo.complex.setCrossing` (for a new face: the option `crossing`). Else leave a gap or
-    make them share edges."
+  - Two sheets: "Two faces cross or touch where they share no edge or vertex. If these sheets are meant to cross, such as leaves or cloth, allow it for **both** with `ubertopo.complex.setCrossing` (for a new face: the option `crossing`). Else
+    leave a gap or make them share edges." If one of the two has the mark already, the message names the other. Grass on open ground meets this first.
   - With a solid: today's text, and "Crossing can't be allowed for a face that bounds a solid. A sheet can cross a solid if it is an object of its own."
-- **The refusal from `rebuild_regions` needs work.** Today the message is only "Invalid", without the fault or a key [run]. It must name both faces and say: "The faces now enclose a solid, so they may no longer cross."
+- **The refusal from `rebuild_regions` needs work.** Today the message is only "Invalid", without the fault or a key [run]. It must name both faces and say: "The faces now enclose a solid, so they may no longer cross. An earlier move may have caused this." This belongs in the stage that adds the rule.
 - **`validate` gets new outputs,** and `valid` stays true for permitted crossings:
 
 | Output | |
@@ -162,6 +170,7 @@ What new faces get:
 | `crossingUnused` | How many of them bound a solid, so that the mark does nothing |
 | `crossings` | The keys of the pairs that cross with permission, up to 256 |
 | `crossingsMore` | True if the search stopped there |
+| `crossingsJoined` | Those of the pairs whose faces are joined by edges. Such a mesh may look closed and enclose nothing |
 
 - **Finding these pairs is a second search** with the permission off, only in meshes with marks. It stops at 256 pairs. At 100,000 triangles it added about 0 to 1 s to `validate` [run].
 
@@ -171,7 +180,7 @@ What new faces get:
 |---|---|
 | Moving, bending, twisting, `setPositions` with and without `split` | Works. New crossings between marked sheets are allowed too |
 | `triangulate`, `cutBands`, `cutHole` | Work on each face alone. Nothing is cut where sheets cross |
-| `extrude` | Works on a sheet. If the result encloses something and crosses, it is refused |
+| `extrude` | Works on a sheet. If the result encloses something and crosses, it is refused, except as above |
 | `addFace` | Refused if the new face crosses and wasn't given the option. If it closes a solid with a crossed wall, refused by the check after the regions |
 | `setOccupancy`, `setOccupancyAt` | Work. Sheets divide nothing, also where many of them seem to enclose a space |
 | Exact Booleans | **Refused with `BadOperand`, as today.** They check their operands with the permission off |
@@ -206,9 +215,15 @@ Leaves of two triangles at random angles, 100,000 triangles in all. A leaf is 1 
 
 ## Stages
 
-Each is one pull request. Nothing can set the mark from a command before stage 3, so the order is safe.
+Each is one pull request. No command can set the mark before stage 3. A C++ plugin can after stage 2.
 
-### Stage 1: the rule
+### Stage 1: sheets that touch a fin don't stop the regions
+
+- **Change:** when a shell is placed (`nest()` in `region_nesting_impl.h`), faces that have both sides in the outer shell are left out. Their two sides cancel.
+- **Tried by the pressure test:** failures went from 196 to 0 of 360, no region was wrong, and four region test programs passed [run].
+- **Tests:** random sheets in rooms with fins, in several orders of their vertices, give the same regions; the incremental build agrees with the full one; meshes that build today give the same regions as before.
+
+### Stage 2: the rule
 
 - `face_flags::MayCross`, one function that says whether a face may cross now, both validators, the check in `rebuild_regions`, `Editor::set_may_cross`, the sides of `extrude`, and the strict check for Booleans and joins.
 - `editor.h` is close to the size limit, so the new operation goes in a file of its own.
@@ -217,44 +232,49 @@ Each is one pull request. Nothing can set the mark from a command before stage 3
   - every pair in "Which crossings are allowed", each with both validators, which must agree;
   - random marks on random crossing sheets and solids: a pair is reported exactly if the exact test finds it and the rule doesn't allow it;
   - regions of crossing sheets with shuffled vertices, before and after compact;
-  - closing a solid whose wall is crossed, and a tube that crosses itself: refused, with the hash as before;
+  - closing a solid whose wall is crossed, and a tube that crosses itself: refused, with the hash as before, and the message names both faces;
+  - the same where the new face is the one that is marked and crossed;
+  - the box with a band through its wall: accepted, encloses nothing, and is reported;
+  - a move that makes a mesh enclose something, and the refusal at the next edit;
   - the mark after split, bands, triangles, hole, extrude and join, and through undo, redo and a file;
   - Booleans with marked operands: `BadOperand`;
   - content hashes of meshes without marks: unchanged.
 
-### Stage 2: the speed
-
-- The two trees, in `validate` and in the temporary tree of the faster setPositions.
-- **Tests:** the counters from that plan (faces searched, pairs, exact tests) are 0 for a mesh of marked leaves, however dense. The same reports as stage 1 on its random meshes. Loose wires near marked faces are still found.
-
 ### Stage 3: the commands
 
 - `setCrossing`, the options of `make` and `addFace`, the messages, and the outputs of `validate`.
-- **Tests:** each as one undo step that gives the hash back; a redo with the same keys; every refusal with its text and keys; a file written and read again.
+- **Tests:** each as one undo step that gives the hash back; a redo with the same keys; every refusal with its text and keys; a file written and read again; `make` with a card in a solid trunk.
 
-### Stage 4: forgedcc, in its own repository
+### Stage 4: the speed
+
+- The two trees, in `validate` and in the temporary tree of the faster setPositions. It comes after the commands because only very dense meshes need it: at spacing 0.5, skipping pairs is about as fast as a mesh without crossings.
+- **Small edits keep the grid.** Two trees for each edit cost 30 to 340 ms for a single leaf [run], the grid 0.2 to 2.3 ms.
+- **Tests:** the counters from that plan (faces searched, pairs, exact tests) are 0 for a mesh of marked leaves, however dense. The same reports as stage 2 on its random meshes, which must mix marked and unmarked faces. Loose wires near marked
+  faces are still found.
+
+### Stage 5: forgedcc, in its own repository
 
 - **Scripts** (`forgedcc-script`): the option `crossing` for `makeComplex` and `addFace`, and a function `allowCrossing(ctx, complex, keys?)`.
 - **Docs:** the guide to geometry by script, which says that a shape that runs through itself is refused; the lists of `validate` outputs in the guides to the headless mode and the MCP server; the C++ plugin guide.
 - **An example** for agents: a clump of grass.
-- **Tests:** a picture of crossing cards; the cut view through them, also where edges of two sheets lie at the same place; bounced light and averaged normals on them against the same cards as separate objects.
+- **Tests:** a picture of crossing cards; the cut view through them, also where edges of two sheets lie at the same place, such as six separate cards placed as a box, which it would probably fill; bounced light and averaged normals on them against the same cards as separate objects.
 - Flat sheets on each other flicker or show either one in a picture. The guide has to say so: leave a small gap.
 
 ## What stays the same
 
 - Meshes without marks: what is refused, the reports and their order, the hashes, the files, the speed. A few texts change.
 - The file format and its version.
-- How regions are built. No code that builds them changes.
+- The regions of every mesh that builds today. Only the placing of shells beside fins changes (stage 1).
 - The procedural graph and everything it makes.
 
 ## What could go wrong
 
 - **The permission is coarse.** Any two marked faces of a complex may cross. In a mesh of leaves and cloth, all marked, cloth that goes through a leaf by accident isn't refused. It does appear in `crossings`, among up to 256 others.
 - **An agent may mark everything to get rid of a refusal.** The message says what the permission is for, solids can't be marked, and `validate` shows the marks. It can't be prevented.
-- **Out-of-date regions.** `setPositions` doesn't build the regions again, so the rule reads old ones. Moving corners can't change which faces enclose something, so the answer stays right [inferred]. A C++ caller that changes the
+- **Out-of-date regions.** `setPositions` doesn't build the regions again, so the rule reads old ones. Moving corners can change what encloses something, though rarely; the next command that builds the regions then refuses, and names the faces. A C++ caller that changes the
   topology and calls `validate` without building the regions gets a provisional answer. The description of `validate` must say so.
-- **A leaf flat on a fin inside a solid.** `setPositions` can now put it there, and the next command that builds the regions fails with `TouchingShell`. Undo or another move helps. Today the move itself is refused. I would accept it and
-  document it, because it is rare. The other way is to try more test points, which can't help if the whole leaf lies on the fin.
+- **A mesh that looks closed but encloses nothing,** because a sheet joined to it by edges passes through its wall. `validate` reports it, but an agent that doesn't call `validate` won't hear of it. forgedcc's cut view would probably fill such a box [read].
+- **A fold flat onto itself** is refused when it is made (`RadialTie`). A gap of 0.001 is enough.
 - **`ValidateMode::None`** skips the check in `rebuild_regions`, as it skips every other check. No command uses it [read].
 - **A caller that I missed** and that takes "valid" for "nothing crosses". I searched for the calls of `validate` at the global level. C++ plugins can have more.
 - **Marks that sleep.** A solid made by closing marked sheets keeps its marks. If somebody opens it later, crossings are allowed there again. `crossingUnused` shows them.
@@ -280,16 +300,39 @@ Each is one pull request. Nothing can set the mark from a command before stage 3
 | Two trees make crossings free | Run on today's code. **Not** on the new tree of the faster setPositions |
 | Free bits in `.f.flags`: `0x08`, `0x40`, `0x80` | Read |
 | Splitting copies the flags, joining compares them | Splitting run, joining read |
-| Moving corners never changes which faces enclose something | Inferred |
+| Moving corners never changes which faces enclose something | **False** (pressure test) |
 | Nothing in forgedcc breaks | **Read only** |
 | `clearance`, `thickness`, `overlaps`, `setOccupancy` and picking behave as the table says | Read only |
 
 The experiments were changes to a scratch copy, and aren't in the repository.
 
+## Pressure test
+
+By a fresh agent on 2026-12-28, with the plan, the code and the prototype. It ran on the code before the faster setPositions.
+
+| Claim | Result |
+|---|---|
+| Regions of crossing sheets don't depend on the order of vertices | **Survived** without fins: 240 meshes in 6 orders, about 6,300 crossing pairs, also in nested solids and rooms with a partition [run]. **Broke** with fins, so stage 1 is new |
+| Closing a solid with a crossed wall is refused | **Broke** if the sheet is joined to the solid by edges. Now reported by `validate` |
+| Moving corners can't change what encloses something | **Broke.** The message now says so |
+| `make` with `crossing` can trust its caller | **Broke:** a card stuck in a solid trunk was accepted. It now checks |
+| The check in `rebuild_regions` misses nothing that the regions show | **Survived** 20,424 random steps with 5,313 rebuilds [run] |
+| A refused command takes back everything | **Survived,** also in an undo group [run] |
+| Both validators agree | **Survived** 300 random scenes [run] |
+| All readers of `.f.flags` cope with `0x08` | **Survived** [read]. Changing a mark makes the cached triangles of the whole mesh out of date |
+| Two trees make crossings free | **Survived** on the code of that day [run] |
+| Two trees fit the faster setPositions | **Survived** [read] |
+
+- **Small edits stay fast:** one leaf 0.2 ms at spacing 0.5 and 2.3 ms at 0.25; 100 leaves 10 and 76 ms; 0.2 and 14.5 ms in a mesh without crossings [run].
+- **Deliberate mistakes:** of eight, the tests as first planned missed one, a check that forgets new faces. Stage 2 lists a test for it now.
+- **No smaller rule was found.** The mark and the regions are both needed.
+- **Not checked:** `setCrossing` and taking a mark away (they don't exist yet), joining and turning faces round, `setOccupancy`, files of older builds, interactive drags, curved edges, projected faces, sheets that wrap around a solid, `clearance`,
+  `thickness`, the new temporary tree, and anything run in forgedcc. The builders have to cover those that their stage touches.
+
 ## Questions for the owner
 
-1. **May a sheet also cross a solid,** such as grass that grows through the ground, or a banner through a wall?
-   - **Recommendation: no, for now.** The sheet's region would be arbitrary, and lines through both would give errors. As an object of its own the sheet can cross any solid today.
+1. **May a sheet also cross a solid,** such as leaf cards that poke into a trunk, grass that grows through solid ground, or a banner through a wall?
+   - **Recommendation: no, for now.** The sheet's region would be arbitrary, and lines through both would give errors. As an object of its own the sheet can cross any solid today: the trunk is one object and the leaves are another. In one mesh, cards that share a corner or an edge with the trunk work too.
    - If yes: it needs a rule for the region of such a sheet and changes to the queries, so a plan of its own.
 2. **Must an author allow crossing explicitly, or may all sheets cross?**
    - **Recommendation: explicitly.** It takes one more call. In return an accident is still refused, above all in a solid that isn't closed yet.
