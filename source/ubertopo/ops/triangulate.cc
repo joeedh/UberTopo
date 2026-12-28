@@ -6,6 +6,7 @@
 #include "ubertopo/ops/diagonals.h"
 #include "ubertopo/ops/face_cutter.h"
 #include "ubertopo/ops/op_support.h"
+#include "ubertopo/topo/edit/same_values.h"
 #include "ubertopo/topo/face_geom.h"
 #include "ubertopo/topo/face_tess.h"
 
@@ -231,7 +232,9 @@ EditCode set_positions_split(topo::Editor<C> &ed, std::span<const VertRef> verts
     ed.rollback();
     return c;
   }
-  EditCode c = ed.set_positions(verts, positions);
+  /* a vertex listed twice is left to set_positions, which refuses it */
+  const bool there = bent.empty() && to.size() == verts.size() && topo::same_positions(k, verts, positions);
+  EditCode c = there ? EditCode::Ok : ed.set_positions(verts, positions);
   topo::EditReport rep = ed.report();
   if (c == EditCode::Ok) {
     c = ed.commit();
