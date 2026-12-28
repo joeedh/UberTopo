@@ -88,7 +88,10 @@ const struct {
             {"sample.lattice", 3, 1, 0},
             {"profile.area", 1, 1, 0},
             {"query.inside", 2, 1, 0},
-            {"query.distance", 5, 1, 0}};
+            {"query.distance", 5, 1, 0},
+            {"aggregate", 2, 1, 2},
+            {"stand.measure", 2, 1, 0},
+            {"stand.layers", 6, 1, 0}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {

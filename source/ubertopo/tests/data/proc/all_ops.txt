@@ -125,6 +125,9 @@ op sample.lattice 1 exact in area:profile in spacing:float in seed:int out items
 op profile.area 1 exact in profile:profile out area:float
 op query.inside 1 exact in points:coll in area:profile out flags:column
 op query.distance 1 exact in points:coll optional curve:curve optional area:profile optional places:coll in farthest:float=50 out values:column
+op aggregate 1 exact in items:coll optional before:column_name structural by:string param columns:column_name out items:coll
+op stand.measure 1 exact in items:coll in crown:string="crown" out items:coll
+op stand.layers 1 exact in items:coll in area:float in layer:float=1 in leaf_density:float optional leaf_densities:column in crown:string="crown" out items:coll
 op terrain.grid 1 exact in spacing:float in margin:int=10 param heights:height_grid out terrain:terrain
 op terrain.body 1 exact in terrain:terrain in block:int=10 in material:string in depth:float=20 in earth:string="earth" out body:body
 op ground.height 1 exact in terrain:terrain in at:coll out height:column out normal:column

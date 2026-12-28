@@ -1,8 +1,8 @@
-/* The proof graphs of plan 8 as text, data/proc/stand.* and hedge.* (docs/plans/2026-12-27-vegetation-stand/proof.md),
- * before all of their ops are built. The missing ones are declared in proc_planned_ops.h.
+/* The proof graphs of plan 8 as text, data/proc/stand.* and hedge.* (docs/plans/2026-12-27-vegetation-stand/proof.md):
+ * the texts themselves, the plants and their places. Their record is in test_proc_stand_record.cc.
  *
  *   test_proc_stand_graphs           all tests
- *   test_proc_stand_graphs --times   measures what is built of the stand, for the tiles of 600 m and 2 km
+ *   test_proc_stand_graphs --times   measures the stand, for the tiles of 600 m and 2 km
  *   test_proc_stand_graphs --hashes  prints the hashes that the texts of the values need, after a change of a graph */
 
 #include "support/body_copies_check.h"
@@ -20,37 +20,6 @@ using namespace ubertopo::proc;
 using namespace ubertopo::test;
 
 namespace {
-
-/* ---- The declarations ---- */
-
-void test_declared()
-{
-  OpTable table = make_product_table();
-  const PlannedOps planned = add_planned_ops(table);
-  UT_CHECK(is_text(planned.differences, ""));
-  for (const std::string &name : planned.built) {
-    printf("%s is built: delete its declaration in proc_planned_ops.h\n", name.c_str());
-  }
-  /* what is built already isn't compared with a wrong declaration without a word */
-  OpDef wrong = *table.op(table.find_op("place.at"));
-  PlannedOps other;
-  add_planned_op(table, wrong, other);
-  UT_CHECK(other.differences.empty() && other.built.size() == 1 && other.missing.empty());
-  const auto differs = [&](const std::function<void(OpDef &)> &change) {
-    OpDef op = *table.op(table.find_op("place.at"));
-    change(op);
-    PlannedOps found;
-    add_planned_op(table, op, found);
-    return !found.differences.empty() && found.built.empty() && found.missing.empty();
-  };
-  UT_CHECK(differs([](OpDef &op) { op.inputs[0].name = "rows"; }));
-  UT_CHECK(differs([](OpDef &op) { op.inputs[0].type = kInt; }));
-  UT_CHECK(differs([](OpDef &op) { op.inputs[1].optional = false; }));
-  UT_CHECK(differs([](OpDef &op) { op.inputs[2].default_value = Value(); }));
-  UT_CHECK(differs([](OpDef &op) { op.outputs[0].name = "rows"; }));
-  UT_CHECK(differs([](OpDef &op) { op.params.append(ParamDef{"name", kString, true, Value()}); }));
-  UT_CHECK(differs([](OpDef &op) { op.version++; }));
-}
 
 shape::PlacedMesh mesh_with_copies(std::span<const PlacedBody> bodies)
 {
@@ -78,7 +47,7 @@ void test_texts()
     const char *graph, *values;
     int outputs;
   } files[] = {{"stand", "stand", 5}, {"stand", "stand.large", 5}, {"hedge", "hedge", 2}};
-  const OpTable &table = table_with_planned_ops();
+  const OpTable &table = product_table();
   for (const auto &f : files) {
     const std::string graph = read_file(std::string(f.graph) + ".graph.txt");
     Bench b;
@@ -96,27 +65,6 @@ void test_texts()
     UT_CHECK(view(write_values(b.program, table, b.layout, b.values, hash_graph_text(graph))) == values);
   }
 }
-
-/* Every op that is declared is in one of the graphs, and a run that needs one says so. */
-void test_missing()
-{
-  OpTable table = make_product_table();
-  const PlannedOps planned = add_planned_ops(table);
-  const std::string both = read_file("stand.graph.txt") + read_file("hedge.graph.txt");
-  for (const std::string &name : planned.missing) {
-    if (name.compare(0, 5, "type ") != 0) {
-      UT_CHECK(both.find(" " + name + "\n") != std::string::npos);
-    }
-  }
-  if (planned.missing.empty()) {
-    return;
-  }
-  StandBench b("stand", {{"coll", "104 41"}});
-  b.heights();
-  UT_CHECK(b.fails(ErrorCode::OpFailed, "isn't built yet"));
-}
-
-/* ---- What runs without them ---- */
 
 /* The numbers of the texts, in metres. */
 struct Plant {
@@ -380,7 +328,7 @@ void timed_op(OpCall &call)
 const OpTable &timed_table()
 {
   static const OpTable table = [] {
-    OpTable t = table_with_planned_ops();
+    OpTable t = product_table();
     for (int i = 0; i < t.op_count(); i++) {
       OpDef &op = const_cast<OpDef &>(*t.op(i)); /* the table is ours */
       op_fns[op.name.c_str()] = op.fn;
@@ -466,7 +414,8 @@ void print_times()
                         "", of.values);
     seedlings.run_ok();
     print_plants("seedlings", seedlings.rows(0), of.side);
-    StandBench b("stand", {{"coll", "103 41"}, {"coll", "101 41"}, {"terrain", "16 terrain"}}, {}, "", "", of.values);
+    const std::vector<StandBench::Out> outs = {{"coll", "103 41"}, {"coll", "101 41"}, {"terrain", "16 terrain"}};
+    StandBench b("stand", outs, {}, "", "", of.values);
     b.table = &timed_table();
     costs.start(b.cache);
     heights(b);
@@ -478,16 +427,32 @@ void print_times()
       print_plants(("noise above " + std::to_string(above).substr(0, 4)).c_str(), b.rows(0), of.side);
     }
     b.set("d9", stand::kMasks, number(-0.2), ValueSlot::Kind::Input, 6);
-    print_runs(b, "first run", [&](int) { b.cache.clear(); });
-    print_runs(b, "another limit of the noise", [&](int i) {
-      b.set("d9", stand::kMasks, number(-0.2 + 0.001 * (i + 1)), ValueSlot::Kind::Input, 6);
-    });
-    print_runs(b, "another shape of the oaks",
-               [&](int i) { b.set("d9", stand::kOak, whole(17 + i), ValueSlot::Kind::Input, 8); });
-    print_runs(b, "the road moved", [&](int i) {
-      Turns road = of.road;
-      road[2].y += 5 * (i + 1);
-      b.set("d9", tile::kLine, turn_list(road, *b.table));
+    const auto print_changes = [&](StandBench &bench) {
+      print_runs(bench, "first run", [&](int) { bench.cache.clear(); });
+      print_runs(bench, "another limit of the noise", [&](int i) {
+        bench.set("d9", stand::kMasks, number(-0.2 + 0.001 * (i + 1)), ValueSlot::Kind::Input, 6);
+      });
+      print_runs(bench, "another shape of the oaks",
+                 [&](int i) { bench.set("d9", stand::kOak, whole(17 + i), ValueSlot::Kind::Input, 8); });
+      print_runs(bench, "the road moved", [&](int i) {
+        Turns road = of.road;
+        road[2].y += 5 * (i + 1);
+        bench.set("d9", tile::kLine, turn_list(road, *bench.table));
+      });
+    };
+    print_changes(b);
+
+    printf("%s with its record\n", of.what);
+    std::vector<StandBench::Out> more = outs;
+    more.insert(more.end(), {{"coll", "104 41"}, {"coll", "104 42"}, {"coll", "104 43"}});
+    StandBench recorded("stand", more, {}, "", "", of.values);
+    recorded.table = &timed_table();
+    costs.start(recorded.cache);
+    heights(recorded);
+    recorded.run_ok();
+    print_changes(recorded);
+    print_runs(recorded, "other layers", [&](int i) {
+      recorded.set("d9", stand::kRecord, number(1.0 + 0.1 * (i + 1)), ValueSlot::Kind::Input, 3);
     });
   }
 }
@@ -512,9 +477,7 @@ int main(int argc, char **argv)
     print_times();
     return ut_test_end();
   }
-  test_declared();
   test_texts();
-  test_missing();
   test_prototypes();
   test_placing();
   test_hedge();
