@@ -1,0 +1,568 @@
+ubertopo-proc 1
+op aggregate 1
+op attr.get 1
+op attr.set 1
+op body.finish 1
+op column.by_text 1
+op column.compare 1
+op column.is 1
+op column.join_text 1
+op column.lookup 1
+op column.math 1
+op corridor.clearance 1
+op corridor.fit 1
+op corridor.place 1
+op curve.alignment 1
+op curve.polyline 1
+op field.noise 1
+op filter 1
+op frame.make 1
+op ground.follow 1
+op ground.height 1
+op logic 1
+op math.div 1
+op place.at 1
+op place.offset 1
+op place.set 1
+op place.turn 1
+op profile.area 1
+op profile.make 1
+op proto.entry 1
+op proto.make.body 1
+op prune.spacing 1
+op query.distance 1
+op query.inside 1
+op random.pick 1
+op random.turn 1
+op random.value 1
+op revolve 1
+op road.lane 1
+op sample.lattice 1
+op section.make 1
+op select 1
+op shape.faces 1
+op shape.set_faces 1
+op stand.layers 1
+op stand.measure 1
+op terrain.body 1
+op terrain.grid 1
+def d1 group
+  in 1 section "outline"
+  in 2 int "segments"
+  in 3 connector "connectors"
+  out 41 proto "prototype"
+  node 101 revolve
+    section = in 1
+    segments = in 2
+    material = value
+  node 102 shape.faces
+    shape = 101 shape
+  node 103 attr.get
+    param name "class"
+    items = 102 faces
+  node 104 column.is
+    a = 103 values
+    text = value
+  node 105 select
+    choice = 104 flags
+    no = none
+    no_number = none
+    no_text = value
+    yes = none
+    yes_number = none
+    yes_text = value
+  node 106 attr.set
+    param name "material"
+    items = 102 faces
+    values = 105 values
+  node 107 shape.set_faces
+    shape = 101 shape
+    faces = 106 items
+  node 108 body.finish
+    shape = 107 shape
+    inside = value
+  node 109 proto.make.body
+    content = 108 body
+    before = in 3
+  result 41 = 109 prototype
+def d2 group
+  in 1 coll "before"
+  in 2 string "name_1"
+  in 3 section "outline_1"
+  in 4 string "name_2"
+  in 5 section "outline_2"
+  in 6 string "name_3"
+  in 7 section "outline_3"
+  in 8 int "segments"
+  out 41 coll "prototypes"
+  node 101 group d1
+    1 = in 3
+    2 = in 8
+    3 = none
+  node 102 group d1
+    1 = in 5
+    2 = in 8
+    3 = none
+  node 103 group d1
+    1 = in 7
+    2 = in 8
+    3 = none
+  node 111 proto.entry
+    before = in 1
+    name = in 2
+    prototype = 101 41
+  node 112 proto.entry
+    before = 111 items
+    name = in 4
+    prototype = 102 41
+  node 113 proto.entry
+    before = 112 items
+    name = in 6
+    prototype = 103 41
+  result 41 = 113 items
+def d3 group
+  in 1 profile "ground"
+  in 2 float "spacing"
+  in 3 int "seed"
+  in 4 float "smallest"
+  in 5 float "largest"
+  out 41 coll "plants"
+  node 101 sample.lattice
+    area = in 1
+    spacing = in 2
+    seed = in 3
+  node 102 random.pick
+    param name "species"
+    items = 101 items
+    seed = in 3
+    before = none
+  node 103 attr.set
+    param name "species"
+    items = 101 items
+    values = 102 values
+  node 104 column.by_text
+    keys = 102 values
+    before = none
+  node 105 random.value
+    param name "size"
+    items = 103 items
+    seed = in 3
+    from = in 4
+    to = in 5
+  node 106 attr.set
+    param name "scale"
+    items = 103 items
+    values = 105 values
+  node 107 column.math
+    param op mul
+    a = 104 values
+    b = 105 values
+    number = value
+  node 108 prune.spacing
+    items = 106 items
+    radius = value
+    radii = 107 values
+    priority = 107 values
+    seed = in 3
+  result 41 = 108 match
+def d4 group
+  in 1 coll "plants"
+  in 2 profile "outline"
+  in 3 profile "clearing"
+  in 4 corridor "corridor"
+  in 5 curve "power_line"
+  in 6 float "noise_above"
+  in 7 float "beside_road"
+  in 8 float "beside_line"
+  in 9 int "seed"
+  out 41 coll "plants"
+  node 101 field.noise
+    points = in 1
+    seed = in 9
+    size = value
+    octaves = value
+  node 102 column.compare
+    param op greater
+    a = 101 values
+    b = none
+    number = in 6
+  node 103 query.inside
+    points = in 1
+    area = in 2
+  node 104 query.inside
+    points = in 1
+    area = in 3
+  node 105 logic
+    param kind not
+    a = 104 flags
+    b = none
+  node 106 corridor.clearance
+    points = in 1
+    corridor = in 4
+    farthest = value
+  node 107 column.compare
+    param op greater
+    a = 106 values
+    b = none
+    number = in 7
+  node 108 query.distance
+    points = in 1
+    curve = in 5
+    area = none
+    places = none
+    farthest = value
+  node 109 column.compare
+    param op greater
+    a = 108 values
+    b = none
+    number = in 8
+  node 110 logic
+    param kind and
+    a = 103 flags
+    b = 105 flags
+  node 111 logic
+    param kind and
+    a = 110 flags
+    b = 109 flags
+  node 112 logic
+    param kind and
+    a = 111 flags
+    b = 107 flags
+  node 113 logic
+    param kind and
+    a = 112 flags
+    b = 102 flags
+  node 114 filter
+    items = in 1
+    flags = 113 flags
+  result 41 = 114 match
+def d5 group
+  in 1 coll "plants"
+  in 2 int "seed"
+  out 41 column "names"
+  node 101 attr.get
+    param name "species"
+    items = in 1
+  node 102 random.pick
+    param name "shape"
+    items = in 1
+    seed = in 2
+    before = none
+  node 103 column.join_text
+    a = 101 values
+    b = 102 values
+    between = value
+  result 41 = 103 values
+def d6 group
+  in 1 coll "plants"
+  in 2 coll "prototypes"
+  in 3 terrain "terrain"
+  in 4 int "seed"
+  out 41 coll "plants"
+  node 101 ground.height
+    terrain = in 3
+    at = in 1
+  node 102 place.offset
+    items = in 1
+    by = none
+    heights = 101 height
+  node 103 random.turn
+    param name "turn"
+    items = in 1
+    seed = in 4
+  node 104 place.turn
+    items = 102 items
+    by = none
+    each = 103 values
+  node 105 group d5
+    1 = in 1
+    2 = in 4
+  node 106 column.lookup
+    param key "name"
+    param value "prototype"
+    keys = 105 41
+    from = in 2
+  node 107 attr.set
+    param name "prototype"
+    items = 104 items
+    values = 106 values
+  node 108 place.at
+    frames = 107 items
+    prototype = none
+    mirror = value
+  result 41 = 108 items
+def d7 group
+  in 1 coll "rows"
+  in 2 float "area"
+  out 41 coll "rows"
+  node 101 math.div
+    a = in 2
+    b = value
+  node 102 attr.get
+    param name "count"
+    items = in 1
+  node 103 column.math
+    param op div
+    a = 102 values
+    b = none
+    number = 101 value
+  node 104 attr.set
+    param name "stems_per_hectare"
+    items = in 1
+    values = 103 values
+  node 105 attr.get
+    param name "crown_area_sum"
+    items = in 1
+  node 106 column.math
+    param op div
+    a = 105 values
+    b = none
+    number = in 2
+  node 107 attr.set
+    param name "crown_cover"
+    items = 104 items
+    values = 106 values
+  result 41 = 107 items
+def d8 group
+  in 1 coll "plants"
+  in 2 profile "outline"
+  in 3 float "layer"
+  out 41 coll "stand"
+  out 42 coll "species"
+  out 43 coll "layers"
+  node 101 stand.measure
+    items = in 1
+    crown = value
+  node 102 attr.get
+    param name "species"
+    items = 101 items
+  node 103 column.by_text
+    keys = 102 values
+    before = none
+  node 104 attr.get
+    param name "scale"
+    items = 101 items
+  node 105 column.math
+    param op mul
+    a = 103 values
+    b = 104 values
+    number = value
+  node 106 attr.set
+    param name "trunk_diameter"
+    items = 101 items
+    values = 105 values
+  node 107 attr.get
+    param name "crown_radius"
+    items = 101 items
+  node 108 column.math
+    param op mul
+    a = 107 values
+    b = 107 values
+    number = value
+  node 109 column.math
+    param op mul
+    a = 108 values
+    b = none
+    number = value
+  node 110 attr.set
+    param name "crown_area"
+    items = 106 items
+    values = 109 values
+  node 111 profile.area
+    profile = in 2
+  node 112 aggregate
+    param by ""
+    items = 110 items
+    before = none
+  node 113 group d7
+    1 = 112 items
+    2 = 111 area
+  node 114 aggregate
+    param by "species"
+    items = 110 items
+    before = none
+  node 115 group d7
+    1 = 114 items
+    2 = 111 area
+  node 116 column.by_text
+    keys = 102 values
+    before = none
+  node 117 stand.layers
+    items = 101 items
+    area = 111 area
+    layer = in 3
+    leaf_density = value
+    leaf_densities = 116 values
+    crown = value
+  result 41 = 113 41
+  result 42 = 115 41
+  result 43 = 117 items
+def d9 root
+  out 1 coll "tile"
+  out 2 coll "plants"
+  out 3 coll "stand"
+  out 4 coll "species"
+  out 5 coll "layers"
+  node 16 terrain.grid
+    spacing = value
+    margin = value
+  node 17 terrain.body
+    terrain = 16 terrain
+    block = value
+    material = value
+    depth = value
+    earth = value
+  node 21 curve.alignment
+    before = none
+  node 22 ground.follow
+    terrain = 16 terrain
+    curve = 21 curve
+    spacing = value
+    above = value
+  node 31 road.lane
+    before = none
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 32 road.lane
+    before = 31 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 33 road.lane
+    before = 32 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 34 road.lane
+    before = 33 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 41 corridor.fit
+    terrain = 16 terrain
+    curve = 22 curve
+    lanes = 34 lanes
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+    step = value
+    material = value
+  node 42 corridor.place
+    ground = 17 body
+    corridor = 41 corridor
+  node 43 proto.make.body
+    content = 42 body
+    before = none
+  node 44 frame.make
+    at = value
+    x = value
+    z = value
+  node 45 place.set
+    prototype = 43 prototype
+    frame = 44 frame
+    mirrored = value
+    key = value
+  node 51 profile.make
+    before = none
+  node 52 profile.make
+    before = none
+  node 53 profile.make
+    before = none
+  node 54 curve.polyline
+    before = none
+    closed = value
+  node 61 section.make
+    before = none
+    closed = value
+  node 62 section.make
+    before = none
+    closed = value
+  node 63 section.make
+    before = none
+    closed = value
+  node 71 section.make
+    before = none
+    closed = value
+  node 72 section.make
+    before = none
+    closed = value
+  node 73 section.make
+    before = none
+    closed = value
+  node 81 section.make
+    before = none
+    closed = value
+  node 82 section.make
+    before = none
+    closed = value
+  node 83 section.make
+    before = none
+    closed = value
+  node 91 group d2
+    1 = none
+    2 = value
+    3 = 61 section
+    4 = value
+    5 = 62 section
+    6 = value
+    7 = 63 section
+    8 = value
+  node 92 group d2
+    1 = 91 41
+    2 = value
+    3 = 71 section
+    4 = value
+    5 = 72 section
+    6 = value
+    7 = 73 section
+    8 = value
+  node 93 group d2
+    1 = 92 41
+    2 = value
+    3 = 81 section
+    4 = value
+    5 = 82 section
+    6 = value
+    7 = 83 section
+    8 = value
+  node 101 group d3
+    1 = 51 profile
+    2 = value
+    3 = value
+    4 = value
+    5 = value
+  node 102 group d4
+    1 = 101 41
+    2 = 52 profile
+    3 = 53 profile
+    4 = 41 corridor
+    5 = 54 curve
+    6 = value
+    7 = value
+    8 = value
+    9 = value
+  node 103 group d6
+    1 = 102 41
+    2 = 93 41
+    3 = 16 terrain
+    4 = value
+  node 104 group d8
+    1 = 103 41
+    2 = 52 profile
+    3 = value
+  result 1 = 45 items
+  result 2 = 103 41
+  result 3 = 104 41
+  result 4 = 104 42
+  result 5 = 104 43
+end

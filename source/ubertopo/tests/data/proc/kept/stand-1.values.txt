@@ -1,0 +1,253 @@
+ubertopo-run 1
+graph c28d1c3f588dac55aeebba4866db724a
+value d1/101.material ""
+value d1/104.text "crown"
+value d1/105.no_text "bark"
+value d1/105.yes_text "leaves"
+value d1/108.check quick
+value d1/108.inside solid
+list d1/109.connectors connector 0 name kind at x z
+list d3/102.choices choice 3 item weight
+  row "oak" 0.4
+  row "pine" 0.3
+  row "hazel" 0.3
+list d3/104.numbers text_number 3 text number
+  row "oak" 4
+  row "pine" 3
+  row "hazel" 1.5
+value d3/107.number 0
+value d3/108.radius 1
+value d4/101.size 25
+value d4/101.octaves 3
+value d4/106.farthest 50
+value d4/108.farthest 50
+list d5/102.choices choice 3 item weight
+  row "1" 1
+  row "2" 1
+  row "3" 1
+value d5/103.between " "
+value d6/108.mirror true
+value d7/101.b 10000
+value d8/101.crown "crown"
+list d8/103.numbers text_number 3 text number
+  row "oak" 0.4
+  row "pine" 0.4
+  row "hazel" 0.12
+value d8/105.number 0
+value d8/108.number 0
+value d8/109.number 3.141592653589793
+list d8/112.columns column_name 4 name
+  row "height"
+  row "trunk_diameter"
+  row "crown_base"
+  row "crown_area"
+list d8/114.columns column_name 4 name
+  row "height"
+  row "trunk_diameter"
+  row "crown_base"
+  row "crown_area"
+list d8/116.numbers text_number 3 text number
+  row "oak" 0.55
+  row "pine" 0.8
+  row "hazel" 0.7
+value d8/117.leaf_density 0
+value d8/117.crown "crown"
+value d9/16.spacing 5
+value d9/16.margin 4
+value d9/17.block 6
+value d9/17.material "grass"
+value d9/17.depth 20
+value d9/17.earth "earth"
+list d9/21.points bend_point 3 key x y radius transition
+  row "a" -70 -14 0 0
+  row "b" -5 -16 60 10
+  row "c" 70 14 0 0
+value d9/22.spacing 200
+value d9/22.above 0.3
+value d9/31.side left
+list d9/31.widths lane_width 1 key distance width
+  row "0" 0 3.5
+value d9/31.key "left"
+value d9/31.crossfall -0.02
+value d9/31.class "lane"
+value d9/31.material "asphalt"
+value d9/32.side left
+list d9/32.widths lane_width 1 key distance width
+  row "0" 0 1.5
+value d9/32.key "left shoulder"
+value d9/32.crossfall -0.04
+value d9/32.class "shoulder"
+value d9/32.material "gravel"
+value d9/33.side right
+list d9/33.widths lane_width 1 key distance width
+  row "0" 0 3.5
+value d9/33.key "right"
+value d9/33.crossfall -0.02
+value d9/33.class "lane"
+value d9/33.material "asphalt"
+value d9/34.side right
+list d9/34.widths lane_width 1 key distance width
+  row "0" 0 1.5
+value d9/34.key "right shoulder"
+value d9/34.crossfall -0.04
+value d9/34.class "shoulder"
+value d9/34.material "gravel"
+value d9/41.cut 1.5
+value d9/41.fill 2
+value d9/41.verge 1
+value d9/41.limit 40
+value d9/41.step 50
+value d9/41.material "bank"
+value d9/42.check quick
+list d9/43.connectors connector 0 name kind at x z
+value d9/44.at 0 0 0
+value d9/44.x 1 0 0
+value d9/44.z 0 0 1
+value d9/45.mirrored false
+value d9/45.key 0
+list d9/51.corners corner 4 key x y ring
+  row "a" -30 -30 0
+  row "b" 30 -30 0
+  row "c" 30 30 0
+  row "d" -30 30 0
+list d9/52.corners corner 5 key x y ring
+  row "a" -28 -29 0
+  row "b" 27 -28 0
+  row "c" 29 12 0
+  row "d" 18 28.5 0
+  row "e" -28.5 27 0
+list d9/53.corners corner 4 key x y ring
+  row "a" -14 8 0
+  row "b" -8 6 0
+  row "c" -5 11 0
+  row "d" -11 15 0
+list d9/54.points waypoint 2 key x y z
+  row "a" 12 -29.5 0
+  row "b" -2 29.5 0
+value d9/54.closed false
+list d9/61.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 4 "crown"
+  row "low" 3 5.5 "crown"
+  row "wide" 4 8.5 "crown"
+  row "high" 2.8 12 "crown"
+  row "top" 0 14 ""
+value d9/61.closed false
+list d9/62.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 5 "crown"
+  row "low" 2.7 6.65 "crown"
+  row "wide" 3.6 9.95 "crown"
+  row "high" 2.52 13.8 "crown"
+  row "top" 0 16 ""
+value d9/62.closed false
+list d9/63.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.21 -0.3 "trunk"
+  row "neck" 0.17 3 "crown"
+  row "low" 3.3 4.35 "crown"
+  row "wide" 4.4 7.05 "crown"
+  row "high" 3.08 10.2 "crown"
+  row "top" 0 12 ""
+value d9/63.closed false
+list d9/71.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 5 "crown"
+  row "skirt" 3 5.65 "crown"
+  row "waist" 1.2 11.5 "crown"
+  row "upper_skirt" 2.1 10.85 "crown"
+  row "top" 0 18 ""
+value d9/71.closed false
+list d9/72.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.22 -0.3 "trunk"
+  row "neck" 0.18 7 "crown"
+  row "skirt" 2.7 7.65 "crown"
+  row "waist" 1.08 13.5 "crown"
+  row "upper_skirt" 1.89 12.85 "crown"
+  row "top" 0 20 ""
+value d9/72.closed false
+list d9/73.corners section_corner 7 key x y class
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 3.5 "crown"
+  row "skirt" 3.2 4.08 "crown"
+  row "waist" 1.28 9.25 "crown"
+  row "upper_skirt" 2.24 8.68 "crown"
+  row "top" 0 15 ""
+value d9/73.closed false
+list d9/81.corners section_corner 7 key x y class
+  row "foot" 0 -0.1 "trunk"
+  row "edge" 0.06 -0.1 "trunk"
+  row "neck" 0.05 0.3 "crown"
+  row "low" 1.13 0.74 "crown"
+  row "wide" 1.5 1.61 "crown"
+  row "high" 1.05 2.62 "crown"
+  row "top" 0 3.2 ""
+value d9/81.closed false
+list d9/82.corners section_corner 7 key x y class
+  row "foot" 0 -0.1 "trunk"
+  row "edge" 0.06 -0.1 "trunk"
+  row "neck" 0.05 0.4 "crown"
+  row "low" 1.05 0.94 "crown"
+  row "wide" 1.4 2.02 "crown"
+  row "high" 0.98 3.28 "crown"
+  row "top" 0 4 ""
+value d9/82.closed false
+list d9/83.corners section_corner 7 key x y class
+  row "foot" 0 -0.1 "trunk"
+  row "edge" 0.05 -0.1 "trunk"
+  row "neck" 0.04 0.25 "crown"
+  row "low" 1.2 0.6 "crown"
+  row "wide" 1.6 1.31 "crown"
+  row "high" 1.12 2.13 "crown"
+  row "top" 0 2.6 ""
+value d9/83.closed false
+value d9/91.2 "oak 1"
+value d9/91.4 "oak 2"
+value d9/91.6 "oak 3"
+value d9/91.8 16
+value d9/92.2 "pine 1"
+value d9/92.4 "pine 2"
+value d9/92.6 "pine 3"
+value d9/92.8 16
+value d9/93.2 "hazel 1"
+value d9/93.4 "hazel 2"
+value d9/93.6 "hazel 3"
+value d9/93.8 16
+value d9/101.2 3
+value d9/101.3 1
+value d9/101.4 0.7
+value d9/101.5 1.3
+value d9/102.6 -0.2
+value d9/102.7 3
+value d9/102.8 4
+value d9/102.9 1
+value d9/103.4 1
+value d9/104.3 1
+grid d9/16.heights height_grid 418bd14d32971483bcabe0f7221e2dcb 21 21
+  row 103.55 104.14 104.87 105.68 106.5 107.28 107.97 108.53 108.93 109.16 109.2 109.05 108.73 108.25 107.63 106.91 106.14 105.37 104.66 104.09 103.68
+  row 103.91 104.55 105.31 106.14 106.97 107.73 108.4 108.93 109.3 109.49 109.5 109.32 108.97 108.47 107.84 107.13 106.38 105.64 104.99 104.47 104.11
+  row 104.25 104.93 105.73 106.56 107.38 108.14 108.78 109.28 109.62 109.78 109.75 109.54 109.17 108.65 108.02 107.31 106.58 105.89 105.3 104.84 104.52
+  row 104.57 105.29 106.1 106.94 107.75 108.48 109.1 109.56 109.87 109.99 109.93 109.7 109.3 108.77 108.14 107.46 106.76 106.12 105.6 105.18 104.88
+  row 104.85 105.59 106.41 107.25 108.04 108.75 109.34 109.77 110.04 110.13 110.04 109.78 109.37 108.84 108.22 107.56 106.91 106.33 105.86 105.48 105.19
+  row 105.09 105.85 106.67 107.49 108.27 108.95 109.5 109.9 110.14 110.19 110.08 109.8 109.38 108.85 108.25 107.62 107.02 106.51 106.08 105.72 105.45
+  row 105.27 106.04 106.86 107.67 108.42 109.07 109.59 109.95 110.15 110.18 110.04 109.75 109.32 108.8 108.22 107.64 107.1 106.65 106.25 105.91 105.64
+  row 105.39 106.16 106.97 107.76 108.48 109.1 109.59 109.92 110.09 110.09 109.93 109.62 109.2 108.7 108.15 107.62 107.15 106.74 106.36 106.04 105.76
+  row 105.45 106.21 107.01 107.77 108.47 109.05 109.5 109.8 109.94 109.91 109.74 109.43 109.02 108.54 108.04 107.57 107.16 106.77 106.42 106.09 105.81
+  row 105.44 106.2 106.97 107.71 108.37 108.92 109.34 109.6 109.71 109.67 109.48 109.18 108.78 108.34 107.89 107.49 107.11 106.76 106.41 106.08 105.78
+  row 105.37 106.11 106.86 107.57 108.2 108.71 109.1 109.33 109.42 109.36 109.17 108.87 108.5 108.1 107.72 107.37 107.03 106.69 106.35 106.01 105.68
+  row 105.24 105.96 106.68 107.36 107.95 108.43 108.78 108.99 109.05 108.98 108.8 108.52 108.18 107.84 107.51 107.21 106.89 106.56 106.22 105.86 105.52
+  row 105.04 105.74 106.43 107.07 107.63 108.08 108.4 108.59 108.64 108.56 108.38 108.13 107.84 107.55 107.29 107.01 106.72 106.39 106.03 105.66 105.28
+  row 104.8 105.47 106.13 106.74 107.26 107.67 107.97 108.13 108.17 108.1 107.94 107.72 107.48 107.26 107.04 106.79 106.5 106.17 105.8 105.4 105
+  row 104.51 105.15 105.77 106.35 106.84 107.22 107.49 107.64 107.68 107.62 107.48 107.3 107.13 106.96 106.77 106.54 106.26 105.91 105.52 105.1 104.66
+  row 104.18 104.79 105.38 105.92 106.38 106.74 106.99 107.13 107.17 107.12 107.02 106.9 106.78 106.66 106.5 106.28 105.99 105.63 105.21 104.76 104.29
+  row 103.84 104.41 104.97 105.47 105.9 106.24 106.47 106.61 106.65 106.63 106.58 106.52 106.46 106.37 106.22 106 105.7 105.33 104.88 104.4 103.89
+  row 103.48 104.02 104.55 105.02 105.42 105.73 105.96 106.1 106.16 106.17 106.17 106.17 106.16 106.1 105.96 105.73 105.42 105.02 104.55 104.02 103.48
+  row 103.14 103.64 104.13 104.58 104.95 105.25 105.47 105.62 105.71 105.77 105.82 105.88 105.9 105.85 105.72 105.49 105.15 104.72 104.22 103.66 103.09
+  row 102.82 103.29 103.75 104.16 104.52 104.81 105.03 105.19 105.32 105.43 105.55 105.65 105.7 105.66 105.52 105.27 104.91 104.46 103.92 103.33 102.72
+  row 102.55 102.98 103.41 103.8 104.14 104.43 104.66 104.85 105.02 105.19 105.37 105.5 105.56 105.53 105.38 105.11 104.72 104.23 103.66 103.03 102.39
+end

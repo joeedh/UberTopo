@@ -1,6 +1,6 @@
 /* The promise of PD-017: later versions still read these texts of procedural graphs, and get the same buildings,
- * power lines, barriers and ground with a road (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No
- * program writes that folder.
+ * power lines, barriers, ground with a road, and plants (docs/design/procedural-ir-text.md, "Old texts"). The texts
+ * are in data/proc/kept/. No program writes that folder.
  *
  * If this test fails, the reader or an op is wrong, and not the files. A change that needs another text gets another
  * file and another row in kKept, and the rows that are there stay.
@@ -52,6 +52,9 @@ constexpr Kept kKept[] = {
     {"terrain-road-1", "0b5901cf9348c9586caab0873d830236", "8b78a8961d9bd003e749cce3e00ca4db",
      "171c4319f659f0433f19187884314088",
      "1(1) 38", true},
+    {"stand-1", "b48ed83d05e65dcb6f20ab643fa96e2b", "eb35ec8b0e427b90f88f69f8fbe47039",
+     "06820d5ceb90264d87c874aaf4ad22e2",
+     "1(1) 11(6) 1 3 25", true},
 };
 
 std::string text_hash(const std::string &text)
