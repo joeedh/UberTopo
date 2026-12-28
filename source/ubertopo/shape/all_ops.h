@@ -7,7 +7,7 @@
 namespace ubertopo::shape {
 
 /** Adds every op of proc/ and shape/ to @p table: those of proc/ (numbers, columns, collections, frames, prototypes,
- * placements, assemblies, noise and random numbers) and those of shape/ (outlines, shapes, bodies, roofs, paths,
+ * placements, assemblies, noise, random numbers, spacing) and those of shape/ (outlines, shapes, bodies, roofs, paths,
  * sweeps, wires, body.realize, points in an outline), with their types. A program that needs only some of them calls the
  * add functions of the parts.
  *

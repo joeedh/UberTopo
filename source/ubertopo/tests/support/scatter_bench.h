@@ -16,7 +16,7 @@ inline void add_scatter_to(OpTable &t)
 {
   string why;
   UT_CHECK(add_placement_ops(t, why) && add_column_by_text(t, why) && add_column_join_text(t, why) &&
-           add_field_noise(t, why) && add_random_value(t, why) && add_random_turn(t, why));
+           add_field_noise(t, why) && add_random_value(t, why) && add_random_turn(t, why) && add_prune_spacing(t, why));
   ListDef point;
   point.name = "point";
   point.key = "key";

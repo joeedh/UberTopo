@@ -32,7 +32,8 @@ bool add_all_ops(proc::OpTable &table, proc::string &why)
          add_sweep_ops(table, why) && add_wire_ops(table, why) && proc::add_assembly_ops(table, why) &&
          add_realize_ops(table, why) && proc::add_column_by_text(table, why) &&
          proc::add_column_join_text(table, why) && proc::add_field_noise(table, why) &&
-         proc::add_random_value(table, why) && proc::add_random_turn(table, why) && add_scatter_ops(table, why);
+         proc::add_random_value(table, why) && proc::add_random_turn(table, why) &&
+         proc::add_prune_spacing(table, why) && add_scatter_ops(table, why);
 }
 
 } // namespace ubertopo::shape

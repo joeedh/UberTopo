@@ -32,6 +32,7 @@ ut_test(test_proc_layout.cc ubertopo_proc)
 target_compile_definitions(test_proc_layout PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # proc/nodes and shape/scatter: the ops that plan 2026-12-27-vegetation-stand adds
 ut_test(test_proc_scatter.cc ubertopo_proc)
+ut_test(test_proc_spacing.cc ubertopo_proc)
 ut_test(test_shape_lattice.cc ubertopo_shape ubertopo_proc)
 # the proof graph of plan 2026-12-23-evaluator-core, without coredcc
 ut_test(test_proc_facade.cc ubertopo_proc)

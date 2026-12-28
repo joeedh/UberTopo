@@ -1,7 +1,8 @@
 #pragma once
 
 /* Ops that scatter things over ground and need no geometry (docs/plans/2026-12-27-vegetation-stand/ops.md): smooth noise
- * at points, and random numbers and turns for rows. All are exact. Those that need an outline are in shape/scatter/. */
+ * at points, random numbers and turns for rows, and room between rows. All are exact. Those that need an outline are in
+ * shape/scatter/. */
 
 #include "ubertopo/proc/graph/op_table.h"
 
@@ -26,5 +27,13 @@ bool add_random_value(OpTable &table, string &why);
 /** Adds the op `random.turn`: for each row a frame at the origin with z up, whose x direction is level and random. Its
  * numbers have nothing to do with those of random.value with the same `seed` and `name`. */
 bool add_random_turn(OpTable &table, string &why);
+
+/** Adds the op `prune.spacing`: leaves out rows until no two are closer than the sum of their radii, measured level. The
+ * row with the highest priority stays, all that are too close to it go, then the next one that is left, until none is.
+ * - Equal priorities go by draw key, then by id, the smaller one first. So the order of the rows never matters. Without
+ *   `priority` it is a random number from the draw key and `seed`.
+ * - Both outputs have their rows in the order of `items`, with all columns.
+ * - Rows that touch both stay (spacing.h). */
+bool add_prune_spacing(OpTable &table, string &why);
 
 } // namespace ubertopo::proc
