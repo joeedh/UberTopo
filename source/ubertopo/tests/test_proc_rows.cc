@@ -416,6 +416,12 @@ void test_refused()
                    "in 1\n  result 2 = 3 201\n",
                    ErrorCode::NoConversion, "d1/1: input items is a coll and is linked to a row"));
 
+  /* also a table that comes through another group, for a group that doesn't read its row */
+  UT_CHECK(refused("def d1 group\n  in 101 row \"a\"\n  out 201 float \"out\"\n  result 201 = value\ndef d2 group\n  in 1 "
+                   "coll \"items\"\n  out 2 column \"out\"\n  node 3 group d1\n    101 = in 1\n  result 2 = 3 201\ndef d3 "
+                   "root\n  out 3 column \"out\"\n  node 4 group d2\n    1 = none\n  result 3 = 4 2\n",
+                   ErrorCode::NoneNotAllowed, "d3/4: input 1 needs a value"));
+
   /* a table that depends on the column, though the column's values are all the same */
   UT_CHECK(refused("def d1 group\n  in 101 row \"a\"\n  in 102 float \"b\"\n  out 201 float \"out\"\n  result 201 = in "
                    "102\ndef d2 root\n  in 1 coll \"items\"\n  in 2 float \"b\"\n  out 9 column \"out\"\n  node 3 group "
