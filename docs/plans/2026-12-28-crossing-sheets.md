@@ -1,6 +1,6 @@
 # Sheets that cross each other on purpose
 
-Status: **draft for the owner's approval, pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). Nothing is built.
+Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). Nothing is built.
 
 - **The owner's decision:** "we do need crossing sheets to be supported." How is open, and this plan proposes an answer.
 - **A sheet** here is an open surface that encloses nothing: leaf cards, grass, overlapping cloth, banners.
@@ -330,6 +330,8 @@ By a fresh agent on 2026-12-28, with the plan, the code and the prototype. It ra
   `thickness`, the new temporary tree, and anything run in forgedcc. The builders have to cover those that their stage touches.
 
 ## Questions for the owner
+
+**Answered on 2026-12-28, as recommended:** sheets that cross solids are put off for now; crossing has to be allowed explicitly; `make` gets a warning about crossings, as a small change of its own.
 
 1. **May a sheet also cross a solid,** such as leaf cards that poke into a trunk, grass that grows through solid ground, or a banner through a wall?
    - **Recommendation: no, for now.** The sheet's region would be arbitrary, and lines through both would give errors. As an object of its own the sheet can cross any solid today: the trunk is one object and the leaves are another. In one mesh, cards that share a corner or an edge with the trunk work too.
