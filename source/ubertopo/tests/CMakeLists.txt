@@ -409,7 +409,9 @@ set(ut_san_slow
   # about 8 s in Release (5 s before 200 rounds of random moves)
   test_edit_grid
   # 7.5 s in RelWithDebInfo; not yet measured under a sanitizer
-  test_ops_triangulate_holes)
+  test_ops_triangulate_holes
+  # 2.5 s, 2.0 s and 4.3 s in RelWithDebInfo; not yet measured under a sanitizer
+  test_proc_scatter test_shape_lattice test_proc_stand_graphs)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.

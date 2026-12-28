@@ -20,7 +20,7 @@ namespace ubertopo::test {
 
 /** What the test says of the declarations. */
 struct PlannedOps {
-  /** A line for each op or type that is built and differs from its declaration. */
+  /** Two lines for each op that is built and differs from its declaration. */
   std::string differences;
   /** Those that are built as they are declared, so that the declaration can go. */
   std::vector<std::string> built;
@@ -33,17 +33,6 @@ inline void planned_op_fails(OpCall &call)
   call.fail(op_says(call) + "isn't built yet");
 }
 
-/** The entries of `column.by_text`. */
-inline ListDef planned_text_numbers()
-{
-  ListDef def;
-  def.name = "text_number";
-  def.fields.append(FieldDef{"text", kString, Value()});
-  def.fields.append(FieldDef{"number", kFloat, Value()});
-  def.key = "text";
-  return def;
-}
-
 /** The types have to be in @p t. */
 inline std::vector<OpDef> planned_ops(const OpTable &t)
 {
@@ -54,7 +43,7 @@ inline std::vector<OpDef> planned_ops(const OpTable &t)
   };
   const TypeId coll = type(kCollType), column = type(kColumnType), names = type(kColumnNameType);
   const TypeId profile = type(shape::kProfileType), curve = type(shape::kCurveType);
-  const TypeId corridor = type(road::kCorridorType), numbers = type("text_number");
+  const TypeId corridor = type(road::kCorridorType);
 
   const auto in = [](const char *name, TypeId of, Value value = Value()) {
     return InputDef{name, of, false, std::move(value)};
@@ -66,13 +55,9 @@ inline std::vector<OpDef> planned_ops(const OpTable &t)
     value.f[0] = v;
     return value;
   };
-  Value one;
-  one.type = kInt;
-  one.i = 1;
   Value crown;
   crown.type = kString;
   crown.s = "crown";
-  const ParamDef name{"name", kString, true, Value()};
 
   std::vector<OpDef> ops;
   const auto add = [&](const char *op_name, Vector<InputDef> inputs, Vector<OutputDef> outputs,
@@ -86,17 +71,7 @@ inline std::vector<OpDef> planned_ops(const OpTable &t)
     op.tier = OpTier::Exact;
     ops.push_back(std::move(op));
   };
-  /* stage 5 of the plan */
-  add("sample.lattice", {in("area", profile), in("spacing", kFloat), in("seed", kInt)}, {{"items", coll}});
-  add("field.noise", {in("points", coll), in("seed", kInt), in("size", kFloat), in("octaves", kInt, one)},
-      {{"values", column}});
-  add("random.value", {in("items", coll), in("seed", kInt), in("from", kFloat), in("to", kFloat, real(1))},
-      {{"values", column}}, {name});
-  add("random.direction", {in("items", coll), in("seed", kInt)}, {{"values", column}}, {name});
-  add("column.by_text", {in("keys", column), optional("before", numbers)}, {{"values", column}},
-      {{"numbers", numbers, false, Value()}});
-  add("profile.area", {in("profile", profile)}, {{"area", kFloat}});
-  /* stage 6 */
+  /* stage 6 of the plan */
   add("prune.spacing",
       {in("items", coll), in("radius", kFloat, real(1)), optional("radii", column), optional("priority", column),
        in("seed", kInt)},
@@ -144,20 +119,6 @@ inline void add_planned_op(OpTable &table, const OpDef &op, PlannedOps &out)
 inline PlannedOps add_planned_ops(OpTable &table)
 {
   PlannedOps out;
-  OpTable alone;
-  string why;
-  const TypeId declared = alone.add_list(planned_text_numbers(), why), built = table.find_type("text_number");
-  UT_CHECK(declared >= 0);
-  if (built < 0) {
-    UT_CHECK(table.add_list(planned_text_numbers(), why) >= 0);
-    out.missing.push_back("type text_number");
-  }
-  else if (type_line(alone, declared) != type_line(table, built)) {
-    out.differences += "declared: " + type_line(alone, declared) + "\nbuilt:    " + type_line(table, built) + "\n";
-  }
-  else {
-    out.built.push_back("type text_number");
-  }
   for (const OpDef &op : planned_ops(table)) {
     add_planned_op(table, op, out);
   }

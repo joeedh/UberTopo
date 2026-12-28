@@ -100,6 +100,13 @@ Frame compose(const Frame &a, const Frame &b)
   return out;
 }
 
+Frame level_turn(double half_cos, double half_sin)
+{
+  Frame out;
+  set_turn(out, half_cos, 0, 0, half_sin);
+  return out;
+}
+
 Frame inverse(const Frame &f)
 {
   Frame out;

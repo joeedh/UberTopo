@@ -1,14 +1,15 @@
 #pragma once
 
-/* The table of ops of buildings, barriers and power lines. */
+/* The table of ops of buildings, barriers, power lines and vegetation. */
 
 #include "ubertopo/proc/graph/op_table.h"
 
 namespace ubertopo::shape {
 
 /** Adds every op of proc/ and shape/ to @p table: those of proc/ (numbers, columns, collections, frames, prototypes,
- * placements, assemblies) and those of shape/ (outlines, shapes, bodies, roofs, paths, sweeps, wires,
- * body.realize), with their types. A program that needs only some of them calls the add functions of the parts.
+ * placements, assemblies, noise and random numbers) and those of shape/ (outlines, shapes, bodies, roofs, paths,
+ * sweeps, wires, body.realize, points in an outline), with their types. A program that needs only some of them calls the
+ * add functions of the parts.
  *
  * - The table may have other ops and types already, but none with a name that is added here. So a second call for the
  *   same table is refused.
