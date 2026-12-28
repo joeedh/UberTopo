@@ -234,6 +234,13 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 - **Fix / technique:** draw one random number in each statement. Declarators (`a = r(), b = r();`) and braces have a fixed order,
   the arguments of a call don't. If the compilers divide into groups that have nothing to do with their processor
   or libraries, look for this first.
+- **It came back** in `test_proc_aggregate` (`std::ldexp(random.unit() - 0.5, int(random.below(40)) - 20)`). The jobs failed from stage 8 of plan 8 on, and nobody looked until stage 10. So look at the last finished run of the branch (`gh run list --branch NAME`) before each new stage.
+
+## A pinned hash differs between Linux and Windows, with every compiler
+
+- **Symptom:** `test_shape_queries` passed with MSVC and clang-cl, and failed with GCC and Clang on Linux. Both gave the same other hash.
+- **Cause:** the test made its input with `std::cos` and `std::sin`. The two C libraries round 12 of 152 lines of sines and cosines differently in the last bit. The op under test was right.
+- **Fix / technique:** use `litestl::math::detmath` for inputs of a pinned hash. To prove such a cause, print the values on Linux (WSL), put them into the test on Windows for a moment, and see whether CI's hash comes out.
 
 ## A test can't find a file that it wrote itself, and only on some machines
 
@@ -241,3 +248,39 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 - **Cause:** ctest had two tests from one program, with and without `--large`. Both wrote their samples into the same folder and deleted it at the end. With `-j` they run at the same time, so one deleted the file that the other was about to read.
 - **Fix:** each of them has a folder of its own.
 - **Next time:** when `add_test` adds a second run of a program, look for paths that the program writes to. The working directory and compile definitions are the same for both.
+
+## A table with its entries in another order gives other rows
+
+- **Symptom:** a test turns the entries of a list round and expects the same rows. Their ids, draw keys and random numbers are others.
+- **Cause:** a list entry with the key 0 counts as an entry without a key. It gets its id and draw key from its place in the list.
+- **Fix / technique:** let the keys of a test begin at 1. The same goes for documents whose entries should keep their ids when they are moved.
+
+## Everything is filtered out, and nothing says why
+
+- **Symptom:** a graph such as `stand` runs without an error and has no plants, or a mask takes all rows.
+- **Cause:** often a limit above `farthest`. `query.distance` and `corridor.clearance` measure up to `farthest` (50 m if not given), and everything beyond gets the next number above it. "Greater than 60" is then never true.
+- **Fix / technique:** make `farthest` at least as large as the limit. To find the mask, link the seedlings past the masks one by one and count the rows.
+
+## Repeated bodies are in the mesh although copies are on
+
+- **Symptom:** a block has no copies, its mesh is large and its update slow. Nothing is reported.
+- **Cause:** a body is drawn as a copy only if it is shown 8 times or more, has 100 triangles or more and is one closed solid space. A tree with 10 sides has 98 triangles.
+- **Fix / technique:** count the triangles of one body. An outline of c corners from axis to axis has n × (2c − 4) − 2 triangles with n sides. The numbers are in `shape/draw/body_mesh.h`. A test of a graph with many bodies should count the copies and not only compare the picture.
+
+## A kept text or an example doesn't notice a fault in an op
+
+- **Symptom:** a fault is put into `field.noise` or `prune.spacing` on purpose, and `test_proc_kept_texts` passes.
+- **Cause:** the text had 11 plants. A small change of a number moves none of so few rows across a limit.
+- **Fix / technique:** give a kept text enough rows, here 100, and try faults on it before it is committed, since it can't be changed afterwards. A fault that only makes a search miss rare cases still needs the op's own test against a plain version.
+
+## test_dcc_proc_shapes fails after an op is added
+
+- **Symptom:** `types.size() == before + int(std::size(kOps))` fails in a test about documents, though only `proc/` or `shape/` changed.
+- **Cause:** the test has its own table of all ops of the host, with the number of their inputs, outputs and parameters.
+- **Fix / technique:** add the op to `kOps` there, and to `all_ops.txt` for `test_shape_all_ops`. Run both after every new op.
+
+## A variable shared by threads doesn't fail any test
+
+- **Symptom:** a fault on purpose lets all threads of `fit/foot.cc` write to one variable, and every test passes in Release.
+- **Cause:** the compiler kept each thread's value in a register, so nothing went wrong in this build.
+- **Fix / technique:** tests that compare 1, 2 and 12 threads find wrong orders and missing pieces, but not every race. Only the thread sanitizer does, so wait for that job of CI before merging code with threads.

@@ -85,7 +85,8 @@ std::vector<Cell> random_cells(Random &random, int count, int groups, double far
     c.i = int64_t(random.below(uint64_t(groups))) * 7 - 11;
     c.j = int64_t(random.below(1000)) - 500;
     c.f = far + spread * (random.unit() - 0.5);
-    c.g = std::ldexp(random.unit() - 0.5, int(random.below(40)) - 20);
+    const int power = int(random.below(40)) - 20;
+    c.g = std::ldexp(random.unit() - 0.5, power);
     c.s = kNames[random.below(std::min<uint64_t>(uint64_t(groups), std::size(kNames)))];
     out.push_back(c);
   }
