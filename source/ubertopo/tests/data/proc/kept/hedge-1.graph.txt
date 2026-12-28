@@ -1,0 +1,190 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.set 1
+op body.finish 1
+op column.compare 1
+op column.floor 1
+op column.is 1
+op column.math 1
+op column.text 1
+op connector.add 1
+op curve.polyline 1
+op curve.stations 1
+op extrude 1
+op filter 1
+op place.at 1
+op place.connectors 1
+op place.mate 1
+op place.turn 1
+op profile.rect 1
+op proto.make.body 1
+op random.turn 1
+op random.value 1
+op revolve 1
+op section.make 1
+op select 1
+op series 1
+op shape.faces 1
+op shape.set_faces 1
+def d1 group
+  in 1 section "outline"
+  in 2 int "segments"
+  in 3 connector "connectors"
+  out 41 proto "prototype"
+  node 101 revolve
+    section = in 1
+    segments = in 2
+    material = value
+  node 102 shape.faces
+    shape = 101 shape
+  node 103 attr.get
+    param name "class"
+    items = 102 faces
+  node 104 column.is
+    a = 103 values
+    text = value
+  node 105 select
+    choice = 104 flags
+    no = none
+    no_number = none
+    no_text = value
+    yes = none
+    yes_number = none
+    yes_text = value
+  node 106 attr.set
+    param name "material"
+    items = 102 faces
+    values = 105 values
+  node 107 shape.set_faces
+    shape = 101 shape
+    faces = 106 items
+  node 108 body.finish
+    shape = 107 shape
+    inside = value
+  node 109 proto.make.body
+    content = 108 body
+    before = in 3
+  result 41 = 109 prototype
+def d2 root
+  out 1 coll "shrubs"
+  out 2 coll "boxes"
+  node 11 curve.polyline
+    before = none
+    closed = value
+  node 12 curve.stations
+    curve = 11 curve
+    spacing = value
+    anchor = value
+  node 13 random.value
+    param name "size"
+    items = 12 items
+    seed = value
+    from = value
+    to = value
+  node 14 attr.set
+    param name "scale"
+    items = 12 items
+    values = 13 values
+  node 15 random.turn
+    param name "turn"
+    items = 14 items
+    seed = value
+  node 16 place.turn
+    items = 14 items
+    by = none
+    each = 15 values
+  node 21 section.make
+    before = none
+    closed = value
+  node 22 connector.add
+    before = none
+    name = value
+    kind = value
+    at = value
+    x = value
+    z = value
+  node 23 group d1
+    1 = 21 section
+    2 = value
+    3 = 22 items
+  node 24 place.at
+    frames = 16 items
+    prototype = 23 41
+    mirror = value
+  node 31 attr.get
+    param name "number"
+    items = 24 items
+  node 32 column.math
+    param op div
+    a = 31 values
+    b = none
+    number = value
+  node 33 column.floor
+    a = 32 values
+  node 34 column.math
+    param op mul
+    a = 33 values
+    b = none
+    number = value
+  node 35 column.compare
+    param op equal
+    a = 31 values
+    b = 34 values
+    number = value
+  node 36 filter
+    items = 24 items
+    flags = 35 flags
+  node 41 profile.rect
+    width = value
+    depth = value
+  node 42 series
+    first = value
+    count = value
+  node 43 attr.get
+    param name "number"
+    items = 42 items
+  node 44 column.math
+    param op add
+    a = 43 values
+    b = none
+    number = value
+  node 45 attr.set
+    param name "height"
+    items = 42 items
+    values = 44 values
+  node 46 extrude
+    profile = 41 profile
+    storeys = 45 items
+    base = value
+    parapet = value
+  node 47 body.finish
+    shape = 46 shape
+    inside = value
+  node 48 proto.make.body
+    content = 47 body
+    before = none
+  node 51 place.connectors
+    items = 36 match
+    name = value
+  node 52 place.at
+    frames = 51 items
+    prototype = 48 prototype
+    mirror = value
+  node 53 place.mate
+    param type fastened
+    items = 52 items
+    parents = 24 items
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+  node 54 column.text
+    rows = 53 items
+    text = value
+  node 55 attr.set
+    param name "material"
+    items = 53 items
+    values = 54 values
+  result 1 = 24 items
+  result 2 = 55 items
+end
