@@ -744,6 +744,11 @@ Plan [2026-12-27-bent-faces.md](../../plans/2026-12-27-bent-faces.md), stage 2. 
 - **`Editor::surface_kept(faces)`** tells an `OnCommit` validation that cutting didn't move these faces' surface, so it needn't look for what they cross. It counts only if the transaction has done nothing
   but cut faces. It must not be used for faces that are flat except for rounding, because their surface moves a little.
 - **`EditorOptions::flat_at_commit`** lets a piece of a face be out of flat until the commit, for an operator that goes on cutting until only triangles are left.
+- **`EditorOptions::cycles_at_commit`** is for an operator that cuts faces many times (plan [2026-12-27-turned-cuts.md](../../plans/2026-12-27-turned-cuts.md)).
+  - `split_face` and `connect_loops` then don't sort the radial cycles round the pieces of a face that is flat except for rounding. Until they are sorted, an edge has the right coedges, but maybe not in order.
+  - `Editor::sort_cycles()` sorts them once. Any other primitive and every commit of a transaction do it too, and can then be refused with `RadialTie` for an earlier cut.
+  - `ops::triangulate` and `ops::cut_bands` use it through `cut_sorting_once` (`ops/op_support.h`). If the sorting fails, they run again and sort after each cut, so that the refusal names the right face.
+  - Redo sorts when the first run did.
 
 ### 15.3 Cutting faces into bands
 
