@@ -19,8 +19,9 @@
  *   listed, so both are empty when there was nothing to split;
  * - `version`, the complex's version after it.
  *
- * All or nothing, and one undo step. A refusal names the face that can't be
- * split.
+ * All or nothing, and one undo step. When all the faces are triangles, nothing
+ * changes: the call succeeds, adds no undo step, and what could be redone still
+ * can be. A refusal names the face that can't be split.
  */
 
 #include "ubertopo/dcc/complex_ops.h"
@@ -105,6 +106,7 @@ template <geom::CoordType C> struct ComplexTriangulate : EditCommand<C, ComplexT
     CDCC_TRY(ops_detail::run_split(s, kLabel, "triangulate", r, [&](topo::Editor<C> &ed) {
       return ops::triangulate<C>(ed, std::span<const topo::FaceRef>(faces.data(), faces.size()), r);
     }));
+    ctx.setChangedNothing(s.changed_nothing());
     CDCC_TRY(ops_detail::set_split_outputs(*ctx.outputs(), r));
     return ctx.outputs()->set("version", coredcc::PropValue::ofInt(int64_t(s.complex().version())));
   }

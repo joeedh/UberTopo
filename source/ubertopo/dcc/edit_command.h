@@ -141,7 +141,7 @@ private:
 template <geom::CoordType C> class EditSession {
 public:
   EditSession(ComplexBlock<C> &b, std::vector<TxnHandle> &out, const char *who, const void *owner = nullptr)
-      : b_(b), out_(out), who_(who), owner_(owner)
+      : b_(b), out_(out), who_(who), owner_(owner), version0_(b.k.version())
   {
   }
 
@@ -156,6 +156,18 @@ public:
   const char *who() const
   {
     return who_;
+  }
+
+  /** Whether the session has changed nothing so far, which its command may then
+   * say with coredcc's Context::setChangedNothing. Both have to hold:
+   * - no transaction was journaled. Even one that wrote nothing cuts off what the
+   *   journal could redo;
+   * - the complex has the version it had. Every write to a column gives it a new
+   *   one, also a write that went past the journal (record()) and a write that was
+   *   rolled back. */
+  bool changed_nothing() const
+  {
+    return out_.empty() && b_.k.version() == version0_;
   }
 
   /** From now on, each transaction of this session is validated once, at its
@@ -306,6 +318,7 @@ private:
   const char *who_;
   const void *owner_;
   const char *unbend_ = nullptr;
+  uint64_t version0_; /* the complex's, when the session began */
   bool on_commit_ = false;
 };
 

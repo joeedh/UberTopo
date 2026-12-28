@@ -13,6 +13,8 @@
 
 #include "dcc_rig.h"
 
+#include <functional>
+
 namespace {
 
 /* An undo (redo) whose EditCommand's preflight answers HistoryLost
@@ -384,6 +386,43 @@ void test_duplicate()
   r.check({r.a, r.b, c});
 }
 
+/* EditSession::changed_nothing: false after a journaled transaction, a barrier, a rolled back write, and a write that
+ * the journal doesn't hold */
+void test_changed_nothing()
+{
+  using Session = dcc::EditSession<C>;
+  const auto after = [](const std::function<void(Rig &, Session &)> &body) {
+    Rig r;
+    std::vector<TxnHandle> made;
+    Session s(r.data(r.a), made, "ut");
+    UT_CHECK(s.changed_nothing());
+    body(r, s);
+    return s.changed_nothing();
+  };
+  UT_CHECK(after([](Rig &, Session &) {}));
+  UT_CHECK(after([](Rig &, Session &s) {
+    s.on_commit();
+    UT_CHECK(s.txn("empty", [](Editor<C> &) { return EditCode::Ok; }).ok());
+  }));
+  UT_CHECK(!after([](Rig &, Session &s) {
+    UT_CHECK(s.txn("add", [](Editor<C> &ed) { return add_vertex(ed, 1); }).ok());
+  }));
+  UT_CHECK(!after([](Rig &, Session &s) { UT_CHECK(s.rebuild_regions().ok()); }));
+  UT_CHECK(!after([](Rig &, Session &s) {
+    UT_CHECK(!s.txn("fail", [](Editor<C> &ed) {
+                 const EditCode c = add_vertex(ed, 1);
+                 return c == EditCode::Ok ? EditCode::BadArgument : c;
+               }).ok());
+  }));
+  UT_CHECK(!after([](Rig &r, Session &s) {
+    UT_CHECK(s.txn("outside", [&](Editor<C> &) {
+                r.outside_write(r.a, 5);
+                return EditCode::Ok;
+              }).ok());
+    UT_CHECK(r.journal(r.a).undo_count() == 0);
+  }));
+}
+
 } // namespace
 
 int main()
@@ -405,6 +444,7 @@ int main()
   test_drag_outside_write();
   test_drag_clear_mid();
   test_duplicate();
+  test_changed_nothing();
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

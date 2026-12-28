@@ -30,7 +30,9 @@
  * - `vertIds`: the new corners;
  * - `version`, the complex's version after it.
  *
- * All or nothing, and one undo step. The same call again changes nothing.
+ * All or nothing, and one undo step. When no face has to be divided, as in the
+ * same call again, nothing changes: the call succeeds with empty lists, adds no
+ * undo step, and what could be redone still can be.
  */
 
 #include "ubertopo/dcc/complex_triangulate.h"
@@ -82,6 +84,7 @@ template <geom::CoordType C> struct ComplexCutBands : EditCommand<C, ComplexCutB
                          "its origin for its size: move its vertices closer to the origin first");
     }
     CDCC_TRY(st);
+    ctx.setChangedNothing(s.changed_nothing());
     coredcc::PropertyBag &out = *ctx.outputs();
     CDCC_TRY(ops_detail::set_split_outputs(out, r.pieces));
     coredcc::Result<PropValue> verts =
