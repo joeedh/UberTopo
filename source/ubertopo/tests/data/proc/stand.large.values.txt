@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph 8df3a1854245fa94e7a69e2bf8191e06
+graph c28d1c3f588dac55aeebba4866db724a
 value d1/101.material ""
 value d1/104.text "crown"
 value d1/105.no_text "bark"
@@ -129,8 +129,8 @@ list d9/54.points waypoint 2 key x y z
   row "b" -200 990 0
 value d9/54.closed false
 list d9/61.corners section_corner 7 key x y class
-  row "foot" 0 0 "trunk"
-  row "edge" 0.3 0 "trunk"
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.3 -0.3 "trunk"
   row "neck" 0.24 4 "crown"
   row "low" 3 5.5 "crown"
   row "wide" 4 8.5 "crown"
@@ -138,8 +138,8 @@ list d9/61.corners section_corner 7 key x y class
   row "top" 0 14 ""
 value d9/61.closed false
 list d9/62.corners section_corner 7 key x y class
-  row "foot" 0 0 "trunk"
-  row "edge" 0.3 0 "trunk"
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.3 -0.3 "trunk"
   row "neck" 0.24 5 "crown"
   row "low" 2.7 6.65 "crown"
   row "wide" 3.6 9.95 "crown"
@@ -147,8 +147,8 @@ list d9/62.corners section_corner 7 key x y class
   row "top" 0 16 ""
 value d9/62.closed false
 list d9/63.corners section_corner 7 key x y class
-  row "foot" 0 0 "trunk"
-  row "edge" 0.32 0 "trunk"
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.32 -0.3 "trunk"
   row "neck" 0.26 3 "crown"
   row "low" 3.3 4.35 "crown"
   row "wide" 4.4 7.05 "crown"
@@ -156,8 +156,8 @@ list d9/63.corners section_corner 7 key x y class
   row "top" 0 12 ""
 value d9/63.closed false
 list d9/71.corners section_corner 7 key x y class
-  row "foot" 0 0 "trunk"
-  row "edge" 0.2 0 "trunk"
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
   row "neck" 0.16 5 "crown"
   row "skirt" 3 5.65 "crown"
   row "waist" 1.2 11.5 "crown"
@@ -165,8 +165,8 @@ list d9/71.corners section_corner 7 key x y class
   row "top" 0 18 ""
 value d9/71.closed false
 list d9/72.corners section_corner 7 key x y class
-  row "foot" 0 0 "trunk"
-  row "edge" 0.22 0 "trunk"
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.22 -0.3 "trunk"
   row "neck" 0.18 7 "crown"
   row "skirt" 2.7 7.65 "crown"
   row "waist" 1.08 13.5 "crown"
@@ -174,8 +174,8 @@ list d9/72.corners section_corner 7 key x y class
   row "top" 0 20 ""
 value d9/72.closed false
 list d9/73.corners section_corner 7 key x y class
-  row "foot" 0 0 "trunk"
-  row "edge" 0.2 0 "trunk"
+  row "foot" 0 -0.3 "trunk"
+  row "edge" 0.2 -0.3 "trunk"
   row "neck" 0.16 3.5 "crown"
   row "skirt" 3.2 4.08 "crown"
   row "waist" 1.28 9.25 "crown"
@@ -183,8 +183,8 @@ list d9/73.corners section_corner 7 key x y class
   row "top" 0 15 ""
 value d9/73.closed false
 list d9/81.corners section_corner 7 key x y class
-  row "foot" 0 0 "trunk"
-  row "edge" 0.06 0 "trunk"
+  row "foot" 0 -0.1 "trunk"
+  row "edge" 0.06 -0.1 "trunk"
   row "neck" 0.05 0.3 "crown"
   row "low" 1.13 0.74 "crown"
   row "wide" 1.5 1.61 "crown"
@@ -192,8 +192,8 @@ list d9/81.corners section_corner 7 key x y class
   row "top" 0 3.2 ""
 value d9/81.closed false
 list d9/82.corners section_corner 7 key x y class
-  row "foot" 0 0 "trunk"
-  row "edge" 0.06 0 "trunk"
+  row "foot" 0 -0.1 "trunk"
+  row "edge" 0.06 -0.1 "trunk"
   row "neck" 0.05 0.4 "crown"
   row "low" 1.05 0.94 "crown"
   row "wide" 1.4 2.02 "crown"
@@ -201,8 +201,8 @@ list d9/82.corners section_corner 7 key x y class
   row "top" 0 4 ""
 value d9/82.closed false
 list d9/83.corners section_corner 7 key x y class
-  row "foot" 0 0 "trunk"
-  row "edge" 0.05 0 "trunk"
+  row "foot" 0 -0.1 "trunk"
+  row "edge" 0.05 -0.1 "trunk"
   row "neck" 0.04 0.25 "crown"
   row "low" 1.2 0.6 "crown"
   row "wide" 1.6 1.31 "crown"

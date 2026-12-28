@@ -10,11 +10,8 @@
 #include "op_lines.h"
 #include "proc_building_proof.h"
 
-#include "ubertopo/gen/road/corridor.h"
 #include "ubertopo/proc/nodes/columns/collection_ops.h"
 #include "ubertopo/proc/nodes/columns/column_call.h"
-#include "ubertopo/shape/path/path.h"
-#include "ubertopo/shape/profile/profile.h"
 
 namespace ubertopo::test {
 
@@ -42,8 +39,6 @@ inline std::vector<OpDef> planned_ops(const OpTable &t)
     return id;
   };
   const TypeId coll = type(kCollType), column = type(kColumnType), names = type(kColumnNameType);
-  const TypeId profile = type(shape::kProfileType), curve = type(shape::kCurveType);
-  const TypeId corridor = type(road::kCorridorType);
 
   const auto in = [](const char *name, TypeId of, Value value = Value()) {
     return InputDef{name, of, false, std::move(value)};
@@ -71,14 +66,6 @@ inline std::vector<OpDef> planned_ops(const OpTable &t)
     op.tier = OpTier::Exact;
     ops.push_back(std::move(op));
   };
-  /* stage 7 */
-  add("query.inside", {in("points", coll), in("area", profile)}, {{"flags", column}});
-  add("query.distance",
-      {in("points", coll), optional("curve", curve), optional("area", profile), optional("places", coll),
-       in("farthest", kFloat, real(50))},
-      {{"values", column}});
-  add("corridor.clearance", {in("points", coll), in("corridor", corridor), in("farthest", kFloat, real(50))},
-      {{"values", column}});
   /* stage 8 */
   add("aggregate", {in("items", coll), optional("before", names)}, {{"items", coll}},
       {{"by", kString, true, Value()}, {"columns", names, false, Value()}});

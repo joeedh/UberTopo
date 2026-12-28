@@ -218,12 +218,12 @@ def d4 group
     number = in 8
   node 110 logic
     param kind and
-    a = 102 flags
-    b = 103 flags
+    a = 103 flags
+    b = 105 flags
   node 111 logic
     param kind and
     a = 110 flags
-    b = 105 flags
+    b = 109 flags
   node 112 logic
     param kind and
     a = 111 flags
@@ -231,7 +231,7 @@ def d4 group
   node 113 logic
     param kind and
     a = 112 flags
-    b = 109 flags
+    b = 102 flags
   node 114 filter
     items = in 1
     flags = 113 flags
