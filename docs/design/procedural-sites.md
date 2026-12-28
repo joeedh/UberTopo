@@ -150,7 +150,13 @@ The numbers of the plants are in the [guide to vegetation](procedural-vegetation
 
 ## What can go wrong
 
-**An error empties all parts of the site,** also the ground, because all blocks of the document show one graph. The message names the node, the row and usually the cure.
+**An error empties only the parts that depend on it.** The message names the node, the row and usually the cure.
+
+- **Each part has a block and an output of its own.** With the gate opened too far, the compound is empty, and the ground, the plants, the lamps and the masts stay.
+- **An error in the level places empties everything,** because all other parts stand on them. An example is a building of width 0.
+- **A road that is too near empties the ground and the plants.** The compound, the lamps and the masts stay, at the heights of the new ground, which isn't shown.
+- **How much stays depends on how the graph is split.** All buildings and the fence are one output, so one wrong building empties them all. An output for each building would keep the others.
+- **Some errors still empty all parts,** because the graph can't be run at all: an input without a value, a node with an unknown type, or two rows with one name.
 
 | Message, shortened | Cause | Cure |
 |---|---|---|
@@ -202,9 +208,10 @@ RelWithDebInfo with clang-cl on 16 threads. The [outcome of stage 5](../plans/20
 | Change | Graph | Whole update of a document |
 |---|---|---|
 | First run | 185 ms | 232 ms |
-| Gate, mast or camera | 2.6 to 2.9 ms | 19 to 22 ms |
+| Gate, mast or camera | 2.6 to 2.9 ms | 8 to 11 ms |
 | A building moved | 116 ms | 163 ms |
 
 - **Opening the gate, turning a camera or adding a lamp makes no body again.** That is why it is fast.
 - **Moving a building changes the ground.** Most of the time is then for the road and the ground.
-- **In forgedcc** an edit of the gate takes 24 to 28 ms, and the next frame 28 to 69 ms.
+- **The six blocks share one run of the graph.** Before they did, the gate took 19 to 22 ms.
+- **In forgedcc** an edit of the gate took 24 to 28 ms before that, and the next frame 28 to 69 ms.

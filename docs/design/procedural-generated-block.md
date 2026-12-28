@@ -38,6 +38,8 @@
 - It can be called often. If nothing has changed, it takes 0.0003 ms for one block and 0.03 ms for 100. If something else in the document has changed, it takes about 0.03 to 0.1 ms for each block.
 - **Never call it from a function that a render calls.** coredcc doesn't know when a host draws, so `update` can't refuse that.
 - It makes no undo step, and changes nothing that is saved.
+- **Blocks that show one graph share one run.** The graphs of two blocks can also be two with the same text and the same values, if the run has no error. The results are kept only until the `update` ends.
+- A graph with an error is run again whenever something in the document has changed. Most of its results come from the cache.
 - If a block shows something new, `update` tells the scene, and the block's `version` is a number that no block in the process has had.
 
 ```cpp
@@ -50,7 +52,7 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 }
 ```
 
-**It returns** the blocks that it ran, and those that have a new error or no graph any more. An error that was there before isn't listed again.
+**It returns** the blocks whose graph, values or `output` changed, and those that have a new error or no graph any more. An error that was there before isn't listed again. `op_runs` and `cache_hits` are 0 for a block that got its result from the run of another block.
 
 **It refuses:**
 
@@ -66,8 +68,8 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 | `graph` | The graph, of the kind `ubertopo.procedural`. Can be null. Set with undo |
 | `output` | The name of the output to show. Empty: all that can be drawn. Set with undo |
 | `state` | See below |
-| `error` | Why the block shows nothing: the graph, the node and the reason. Empty if there is no error |
-| `outputs` | The names of the outputs that can be drawn |
+| `error` | Why the block shows nothing: the graph, the node and the reason. Empty if there is no error in what the block shows |
+| `outputs` | The names of the outputs that can be drawn. One that has an error now is listed too, if its type can be drawn |
 | `materials` | The names of the materials that faces, wires and copies have, sorted. The empty name means that the graph states none |
 | `wires` | How many wires are shown |
 | `version` | The number that renderers compare |
@@ -78,13 +80,48 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 |---|---|---|
 | `NotRun` | `update` hasn't seen the block: it is new, loaded or a copy | Nothing |
 | `NoGraph` | `graph` is null, or the graph is deleted | Nothing |
-| `Failed` | The graph has an error, or its output can't be drawn. `error` says why | Nothing |
+| `Failed` | What the block should show has an error or can't be drawn ([below](#errors)). `error` says why | Nothing |
 | `Stale` | `graph`, `output`, a graph that the block uses, or a block with [heights](procedural-terrain.md#heights-in-a-document) that the graph uses has changed since the last `update` | The old output |
 | `Ready` | The block is up to date | The output |
 
 - `state` is worked out when it is read, so it is never `Ready` for an old output.
 - **Tell people when a block is empty.** A building disappears while one of its values is out of range. Read `state` and `error` of each block for such a warning, because `update` lists an error only once.
 - The message in `error` can contain names of graphs. After a graph is renamed, they are right again with the next `update`.
+
+## Errors
+
+**An error in a node fails only the blocks that show an output which needs that node.** All other blocks of the graph stay as they are, also with their `version`.
+
+| Error | Which blocks are `Failed` |
+|---|---|
+| `output` is a name that the graph doesn't have | That block. It reports this before any error of the run |
+| An op refuses its values, or a limit of the run is exceeded | Those that show an output which needs the op |
+| An output is a table that can't be drawn, such as one with a size of 0 | Those that show this output |
+| The graph can't be run at all: an input without a value, a node with an unknown type, a list in which two rows have the same key | All blocks of the graph |
+
+- **A block with an empty `output` shows all outputs that can be drawn,** so an error in one of them empties it. It reports the first error: errors of the run come before tables that can't be drawn. An error in an output of another type, such as a number, doesn't touch it.
+- **Give each part of a site a block and an output of its own.** Then an error leaves the other parts visible.
+- **Feedback that fails** doesn't make a block `Failed`. A block always shows the first step, which doesn't need what the feedback writes.
+
+### Errors that no block shows
+
+An output can have an error although no block shows it. Then no block is `Failed`, and nobody would hear of it.
+
+```cpp
+#include "ubertopo/dcc/proc/generated_block.h"
+
+for (const ubertopo::dcc::UnshownError &e : ubertopo::dcc::generated_unshown_errors(library)) {
+  // e.graph: the graph that the blocks name. e.outputs: the names of its outputs with this error
+  // e.error.describe(): the graph, the node and the reason
+}
+```
+
+- **It gives each error of the document once,** also if it ends several outputs or several graphs use the same group. `graph` and `outputs` are then those of the first graph.
+- **An error that a block reports isn't in the list.** Neither is one in an output that a block without a name shows.
+- **It needs a block:** a graph that no `ubertopo.Generated` names is never run, so its errors aren't known.
+- **It answers for the last `update`,** so call `update` before it. After a file is loaded, the list is empty until then.
+- A deleted block doesn't count. A block that no visible object uses does count.
+- Nothing of it is saved.
 
 ## What a renderer gets
 

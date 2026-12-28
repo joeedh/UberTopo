@@ -6,6 +6,7 @@ All documents of the procedural plans and of the plans that followed from them. 
 - [2026-12-28-failed-outputs.md](2026-12-28-failed-outputs.md) — An error in a graph hides only the parts that depend on it (**approved**, being built): what stays in the fenced site for ten errors, one run for all blocks of a graph, questions for the owner
   - [pressure-test.md](2026-12-28-failed-outputs/pressure-test.md) — The ten findings on draft 1 from a prototype, with times, and what survived
   - [stage-1-evaluator.md](2026-12-28-failed-outputs/stage-1-evaluator.md) — The evaluator's option `each_output`, built: an error ends only the outputs that need the value, what the tests prove, and the 16 faults they found
+  - [stage-2-generators.md](2026-12-28-failed-outputs/stage-2-generators.md) — `Generators`, built: one run for all blocks of a graph, which blocks an error fails, the errors that no block shows, what differs from the plan, faults and times
 - [2026-12-23-bridge-spike.md](2026-12-23-bridge-spike.md) — Procedural plan 2, the bridge spike (**done**): a coredcc `GraphDef` to IR text to a result, run again without coredcc; id rules for groups
 - [2026-12-23-bridge-spike-outcome.md](2026-12-23-bridge-spike-outcome.md) — What the bridge spike showed: answers, what goes to plans 3 to 7, what is for the owner. The reports, in `docs/plans/2026-12-23-bridge-spike-outcome/`:
   - [stages-1-2-text-and-bridge.md](2026-12-23-bridge-spike-outcome/stages-1-2-text-and-bridge.md) — The text of a graph, a first bridge, and what editing does to a feedback pair
