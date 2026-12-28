@@ -1,13 +1,86 @@
 # Making setPositions faster
 
-Status: **approved by the owner (2026-12-28), pressure-tested the same day** ([what survived and what broke](#pressure-test)). Nothing is built. The numbers come from a prototype that isn't in the
-repository.
+Status: **approved by the owner (2026-12-28), pressure-tested the same day** ([what survived and what broke](#pressure-test)). **Stages 1, 2 and 4 are built** ([what was built](#what-was-built)); stage 3 isn't.
+Outside that section, the text is the plan as it was approved: "today" is the code before it, and the numbers come from a prototype that isn't in the repository.
 
 - **First pull request:** stages 1, 2 and 4.
 - **Second pull request:** stage 3, the tree, after a redesign. As prototyped, some inputs get far slower than today.
 
 - **Read and measured at:** master `220ddfe`, which has pull requests 46 (commands that change nothing) and 47.
 - **Marks:** [run] was measured or tested, [read] is from the code, [inferred] is a conclusion that nobody has tested.
+
+## What was built
+
+Stages 1, 2 and 4, on 2026-12-28.
+
+- **Stage 1:** the cheap test is `triangles_apart` in `topo/triangle_pair.h`, and `triangles_cross` there is the whole test of a pair. `validate_grid.cc` only looks for the pairs, and tests each once.
+- **Stage 2:** `Editor::set_positions` and `ops::set_positions_split` leave out the same corners, by `same_point` in `topo/edit/same_values.h`. A call in which nothing moves also leaves what was undone ready for redo.
+- **Stage 4:** `set_positions` and `sort_cycles` share `each_new_edge`.
+- **Counting the work:** `EditorOptions::crossing_work` counts faces, pairs and full tests. It is for tests.
+
+What differs from the plan:
+
+- **The faces of `ValidateFilter::kept`** are never marked as tested, because their pairs are only looked for from the other side. A sixth deliberate mistake covers this.
+- **The benchmark isn't in the repository.** It ran the command `ubertopo.complex.setPositions` on the shapes below.
+
+### Can a face have an out-of-date projection axis?
+
+**Yes, but never one that doesn't work,** unless a file brings it.
+
+- **How it comes about** [read]: the axis is chosen when a face is made or moved by `set_positions`. The pieces of a split face take its axis, and `set_position` keeps the axis of a face that stays bent. Later, another axis can be
+  the one the face looks largest along.
+- **How often** [run]: up to 300 turned bars and plates for each row, 40 tries at a random edit on each (corners moved, edges and faces split, faces joined, everything turned), checked after every edit that was accepted:
+
+| Complex | Accepted edits | Faces looked at | Axis is another than the one chosen now | Faces with an axis that doesn't work |
+|---|---|---|---|---|
+| Allows projectable faces | 6,566 | 90,850 | 327 | 0 |
+| Doesn't | 5,100 | 69,661 | 0 | 0 |
+
+- **Why it always works** [read]: every edit of a document checks the faces that it touched, and an axis along which a face can't be triangulated is refused (`NotProjectable`), as is one on a flat face (`SpuriousProjection`).
+  `ValidateMode::Full` asks the same questions, so it doesn't refuse such a face either.
+- **What was done about it:** nothing. The axis stays until a corner of the face moves, as it does today for a call that lists only what moves. The content hash can differ from what the old code gave when all corners were listed.
+- **The exception** [read]: loading a file doesn't check its geometry. A file from elsewhere can hold an axis that doesn't work, and listing all corners without moving them no longer repairs it.
+  The command `validate` finds it.
+
+### The deliberate mistakes
+
+Built in by hand, one at a time, and taken out again [run]:
+
+| Mistake | Stage | Test that failed |
+|---|---|---|
+| The line test lets a corner touch | 1 | `test_crossing_check` |
+| The plane test lets a corner touch | 1 | `test_crossing_check` |
+| No border question for a shared edge | 1 | `test_crossing_check` |
+| Three shared corners count as apart | 1 | `test_crossing_check` |
+| Kept faces are skipped | 1 | `test_crossing_check` |
+| Kept faces count as tested | 1 | `test_crossing_check` |
+| `-0` counts as `0` | 2 | `test_edit_set_positions` |
+| `split` looks at all listed corners | 2 | `test_ops_split_move` |
+| A call without a move adds a step | 2 | both of these |
+
+- Each mistake of stage 1 made the comparison with the old check fail for double, float and Lattice.
+- **Without a mistake,** a longer run of that comparison made 25,200 checks on 3,150 meshes, with 648,059 crossing pairs, and found no difference [run].
+
+### Times
+
+Seconds, old and new program run in turns, the lowest time of each, clang-cl in RelWithDebInfo [run]. **Other programs kept the machine busy,** and it ran 2 to 3 times slower than for the prototype's table below. So only the ratios mean
+something, and those only roughly. Old and new gave the same content hash in every row.
+
+| Shape | Call | Triangles | Before | After | Times faster |
+|---|---|---|---|---|---|
+| Ball | all corners move | 100,488 | 46.7 | 3.4 | 14 |
+| Flat grid | all corners move | 100,352 | 8.9 | 3.6 | 2.5 |
+| Bent plate | all corners move | 101,120 | 11.6 | 3.4 | 3.4 |
+| Twisted post | all corners move | 100,672 | 9.7 | 3.9 | 2.5 |
+| Box with narrow bands, triangles | all corners move | 25,004 | 13.2 | 8.2 | 1.6 |
+| Box with narrow bands, four-cornered faces | all corners move | 25,004 | 7.7 | 4.5 | 1.7 |
+| Ball | all listed, one moves | 100,488 | 46.5 | 0.099 | 470 |
+| Bent plate | all listed, one moves | 101,120 | 8.6 | 0.074 | 120 |
+| Ball | `cutBands`, 10 bands | 25,280 | 3.1 | 1.7 | 1.8 |
+| Ball | `triangulate` after `cutBands` | 25,280 | 4.7 | 1.3 | 3.5 |
+
+- **The narrow bands are still slow.** They are what stage 3 is for.
+- **In a sheet of 1,152 triangles that moves as a whole,** the check looks at 8,090 pairs, and 588 of them need the full test [run]. `test_crossing_check` holds it to these counts, roughly.
 
 ## What is slow, and why
 
