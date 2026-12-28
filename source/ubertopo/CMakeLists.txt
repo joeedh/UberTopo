@@ -18,13 +18,14 @@ add_library(ubertopo_proc STATIC
   proc/nodes/columns/collection.cc proc/nodes/columns/collection_form.cc proc/nodes/columns/collection_ops.cc
   proc/nodes/columns/column_call.cc proc/nodes/columns/column_choice.cc proc/nodes/columns/column_ops.cc
   proc/nodes/columns/compare.cc proc/nodes/columns/number_ops.cc proc/nodes/columns/random_pick.cc
-  proc/nodes/columns/vector_ops.cc
+  proc/nodes/columns/text_ops.cc proc/nodes/columns/vector_ops.cc
   proc/nodes/place/assembly.cc proc/nodes/place/frame.cc proc/nodes/place/layout.cc proc/nodes/place/place_mate.cc
   proc/nodes/place/place_move.cc proc/nodes/place/placement.cc proc/nodes/place/prototype.cc
+  proc/nodes/scatter/noise.cc proc/nodes/scatter/random_rows.cc
   proc/run/cache.cc proc/run/ids.cc proc/run/run.cc proc/run/sorted_ids.cc proc/run/state.cc
   proc/text/line_reader.cc proc/text/read_graph.cc proc/text/text.cc proc/text/write_graph.cc
   proc/value/data_source.cc proc/value/datum.cc proc/value/grid.cc proc/value/list.cc)
-target_link_libraries(ubertopo_proc PUBLIC ubertopo_ident util)
+target_link_libraries(ubertopo_proc PUBLIC ubertopo_ident detmath util)
 
 # curves/: exact curves with certified bounds (plan P4a); evaluated in double,
 # not templated on the coordinate type. detmath: deterministic transcendentals.
@@ -111,6 +112,7 @@ add_library(ubertopo_shape STATIC
   shape/path/path_ops.cc shape/path/road_line.cc shape/path/stations.cc
   shape/profile/corner_checks.cc shape/profile/frame_fit.cc shape/profile/outline.cc shape/profile/profile.cc
   shape/profile/profile_ops.cc shape/profile/section.cc
+  shape/scatter/area_rows.cc shape/scatter/scatter_ops.cc
   shape/sweep/face_cross.cc shape/sweep/mirror.cc shape/sweep/revolve.cc shape/sweep/sweep.cc shape/sweep/sweep_ops.cc
   shape/wire/wire.cc shape/wire/wire_list.cc shape/wire/wire_tube.cc)
 target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg)

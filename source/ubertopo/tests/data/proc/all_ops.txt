@@ -32,6 +32,7 @@ type section opaque
 type section_corner list key:string (key) x:float y:float class:string
 type mirror_plane enum yz zx xy
 type assembly opaque
+type text_number list text:string (key) number:float
 type terrain opaque
 type height_grid grid
 type lanes opaque
@@ -113,6 +114,14 @@ op wire.span 1 exact in pairs:coll in sag:float in radius:float in of_span:float
 op assembly.add 1 exact optional before:assembly in name:string in items:coll out parts:assembly
 op switch.assembly 1 exact switch in choice:bool in no:assembly in yes:assembly out value:assembly
 op body.realize 1 exact in parts:assembly out body:body out bent:int
+op text_number.add 1 exact optional before:text_number in text:string in number:float out items:text_number
+op column.by_text 1 exact in keys:column optional before:text_number param numbers:text_number out values:column
+op column.join_text 1 exact in a:column in b:column in between:string="" out values:column
+op field.noise 1 exact in points:coll in seed:int in size:float in octaves:int=1 out values:column
+op random.value 1 exact in items:coll in seed:int in from:float=0 in to:float=1 structural name:string out values:column
+op random.turn 1 exact in items:coll in seed:int structural name:string out values:column
+op sample.lattice 1 exact in area:profile in spacing:float in seed:int out items:coll
+op profile.area 1 exact in profile:profile out area:float
 op terrain.grid 1 exact in spacing:float in margin:int=10 param heights:height_grid out terrain:terrain
 op terrain.body 1 exact in terrain:terrain in block:int=10 in material:string in depth:float=20 in earth:string="earth" out body:body
 op ground.height 1 exact in terrain:terrain in at:coll out height:column out normal:column

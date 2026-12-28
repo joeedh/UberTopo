@@ -1,0 +1,30 @@
+#pragma once
+
+/* Ops that scatter things over ground and need no geometry (docs/plans/2026-12-27-vegetation-stand/ops.md): smooth noise
+ * at points, and random numbers and turns for rows. All are exact. Those that need an outline are in shape/scatter/. */
+
+#include "ubertopo/proc/graph/op_table.h"
+
+namespace ubertopo::proc {
+
+/* The table needs the types `coll` and `column` first (add_collection_types()). */
+
+/** Octaves of field.noise. */
+inline constexpr int kMaxOctaves = 16;
+/** The least `size` of field.noise, in metres. */
+inline constexpr double kLeastNoiseSize = 0.01;
+
+/** Adds the op `field.noise`: smooth noise at x and y of each row's `frame`, as the column `values`. A value follows
+ * from the place, `seed`, `size` and `octaves`, and not from the row. Octave k has cells of size / 2^k metres and
+ * 2^-k of the height; the sum isn't scaled. */
+bool add_field_noise(OpTable &table, string &why);
+
+/** Adds the op `random.value`: a number from `from` up to `to`, evenly spread, for each row. It follows from the row's
+ * draw key, `seed` and the parameter `name`. `to` itself isn't given, unless it equals `from`. */
+bool add_random_value(OpTable &table, string &why);
+
+/** Adds the op `random.turn`: for each row a frame at the origin with z up, whose x direction is level and random. Its
+ * numbers have nothing to do with those of random.value with the same `seed` and `name`. */
+bool add_random_turn(OpTable &table, string &why);
+
+} // namespace ubertopo::proc

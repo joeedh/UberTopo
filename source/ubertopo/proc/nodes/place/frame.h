@@ -57,6 +57,9 @@ const char *direction_fault_text(DirectionFault fault);
 /** The frame whose z direction is @p z, and whose x direction is @p x without its part along z. The directions may have
  * any length. @p out is only set if nothing is wrong. */
 DirectionFault frame_from_directions(const double at[3], const double x[3], const double z[3], Frame &out);
+/** At the origin, with z up, and x turned to the left by twice the angle whose cosine and sine these are. They need not
+ * have been scaled, but both may not be 0. */
+Frame level_turn(double half_cos, double half_sin);
 
 /** The value of the type `frame`. */
 class FrameValue : public Object {
