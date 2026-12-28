@@ -1,11 +1,9 @@
 #pragma once
 
 /* Ground that is level where something stands on it (docs/plans/2026-12-28-small-site/ops.md, "terrain.level"): which
- * samples have to be fixed, and how the ground leads from there to where it was. No graph is needed here.
- *
- * Samples are numbered row by row, as in a heightfield. Heights and lengths are in metres. Everything is made of
- * + - * / and std::sqrt, and every result is the largest or the smallest of numbers that don't depend on each other. So
- * neither an order nor a number of threads changes a bit of it. */
+ * samples have to be fixed, and how the ground leads from there to where it was. Samples are numbered row by row.
+ * Everything is made of + - * / and std::sqrt, and every result is the largest or the smallest of numbers that don't
+ * depend on each other. So neither an order nor a number of threads changes a bit of it. */
 
 #include "ubertopo/proc/graph/op_table.h"
 

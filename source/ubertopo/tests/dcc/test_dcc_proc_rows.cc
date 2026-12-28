@@ -1,6 +1,5 @@
 /* Different buildings from one table as a document (docs/plans/2026-12-28-small-site.md, stage 1): the links into and out
  * of a group that runs once for each row, which need conversions in coredcc.
- *
  * - F14: the document gives the texts of data/proc and the results of a run without coredcc, also after edits, undo,
  *   redo, saving and loading. The conversions are never called.
  * - Wrong links: which ones coredcc refuses, and what is said about the others. */
