@@ -128,6 +128,7 @@ All lengths are in metres. A value without a default has to be given.
 | | `step` | 50 | Greatest length of one piece of road. It changes the ids of the pieces |
 | | `material` | "grass" | Material of the slopes |
 | `corridor.place` | `check` | `quick` | `full` looks for all faults of the body, and takes minutes for a large tile |
+| `corridor.keep_clear` | `distance` | 0 | How much around each level place has to stay free. Take two spacings of the samples |
 | `corridor.clearance` | `farthest` | 50 | Points that are farther from the road all get the next number above this one. Take at least the limit that you compare with |
 
 ## The grid and the tile
@@ -155,7 +156,7 @@ All lengths are in metres. A value without a default has to be given.
 - **`ground.height`** takes a `terrain` and a table `at` with a column `frame`. It gives the columns `height` and `normal` for these rows.
 - **To put poles on the ground,** use `ground.height` for the stations of the line, and `place.offset` with the column `height`. The heights have to be made from the same stations, because a column fits a table by the ids of its rows.
 - **The frames are in the tile's own space.** `ground.height` uses only their x and y. `place.offset` adds the height to the z that a frame has, so start with stations at z = 0.
-- **A place outside the samples is refused,** with the place and the row. A place on the margin is allowed.
+- **A place outside the samples is refused.** The error has its x and y, and the text of its column `key`, or its row if there is no such column. A place on the margin is allowed.
 - **Level ground under a building or a drive,** and a fence that follows the ground, are in [procedural-level-ground.md](procedural-level-ground.md).
 
 ## The line of a road
@@ -253,7 +254,8 @@ All distances are along the curve, from its first point.
 - **Poles of a power line on the ground:** `curve.stations` on a line of their own at z = 0, `ground.height` for these stations, and the heights into the group of the power line ([procedural-barriers.md](procedural-barriers.md)).
 - **A building:** `place.turn` moves its frame to its middle, `ground.height` gives the ground there, and `place.offset` lifts the building by this height. Its floor stays level, so one side stands in the ground and the other above it. In the example the corners are between 0.85 m below and 0.76 m above the ground. Give the building a base that goes down far enough, or [make the ground level](procedural-level-ground.md) there.
 - **`ground.height` doesn't know the road.** It gives the ground as it was before. Things on a lane, a shoulder or a slope get their height from the road's curve.
-- **Nothing keeps things away from the road by itself.** `corridor.clearance` gives each place its distance from the road with its slopes, and `filter` takes out those that are too close ([how](procedural-vegetation.md#roads-areas-and-lines)).
+- **A road that comes too close to a building** is an error if `corridor.keep_clear` stands behind `corridor.fit` ([how](procedural-level-ground.md#a-road-beside-level-places)).
+- **Nothing else keeps things away from the road by itself.** `corridor.clearance` gives each place its distance from the road with its slopes, and `filter` takes out those that are too close ([how](procedural-vegetation.md#roads-areas-and-lines)).
 
 ## Rough ground
 
@@ -342,7 +344,7 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 - **`ground_body.h`** makes the parts of the body (`ground_parts`), and finds blocks, sides, bottom, surface and space in a body that `terrain.body` made (`find_ground_faces`). It doesn't use ids for that.
 - **`shape/path/bends.h`, `shape/path/heights.h` and `shape/path/path.h`** have bends, profiles and the type `curve`. `Measured` (`shape/path/measured.h`) gives the place and the direction at a distance.
 - **`gen/terrain/follow.h`** has `find_crossing`, where a path enters the tile and leaves it. **`shape/path/road_line.h`** makes the curves that `curves::build_road` takes.
-- **`corridor.clearance`** is in `gen/road/` too.
+- **`corridor.clearance` and `corridor.keep_clear`** are in `gen/road/` too.
 - **`gen/road/`** has the types `lanes` and `corridor` and their ops. It is the target `ubertopo_road` and doesn't know coredcc. `fit_corridor()` does the work of `corridor.fit`, and `add_curves()` gives the curves and surfaces of a corridor for a body. `place/` has `corridor.place`: `place_corridor()` makes the parts of the body, and `build_placed()` builds it.
 - **`shape/draw/surface_normals.h`** gives the normals of curved faces from their surfaces, for `PlacedMesh`.
 - **`dcc/proc/height_block.h`** has the block, and `height_commands.h` its commands.

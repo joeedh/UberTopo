@@ -1,11 +1,11 @@
 # The site as a graph
 
-Part of [plan 9](../2026-12-28-small-site.md). **Built** in [stage 5](../2026-12-28-small-site-outcome/stage-5-site.md).
+Part of [plan 9](../2026-12-28-small-site.md). **Built** in [stage 5](../2026-12-28-small-site-outcome/stage-5-site.md), with `corridor.keep_clear` from [stage 5b](../2026-12-28-small-site-outcome/stage-5b-roads.md).
 
 - The whole graph is a test file: `source/ubertopo/tests/data/proc/small_site.graph.txt`, with its values in `small_site.values.txt`. `tests/support/site_bench.h` makes both, and `test_small_site --write` writes them.
 - It has 13 definitions. Those that are new or show something new are below, word for word.
 - [What changed since draft 2](#what-changed-since-draft-2) is at the end.
-- The ops `row.number`, `row.seed`, `place.points`, `place.joint`, `assembly.place`, `terrain.level`, `terrain.level_along` and `ground.drape` are the [new ones](ops.md). All others exist.
+- The ops `row.number`, `row.seed`, `place.points`, `place.joint`, `assembly.place`, `terrain.level`, `terrain.level_along`, `ground.drape` and `corridor.keep_clear` are the [new ones](ops.md). All others exist.
 - The labels `d1` to `d13` come from the canonical order of the text. The numbers of the nodes are those of draft 2 where a node stayed.
 
 ## The definitions
@@ -38,7 +38,8 @@ Groups are nested three deep: root, compound, building for a row, building.
 | 9. One mast at the origin: pole, pan unit, camera | 83 to 96, 141 to 143 | Two joints in a chain |
 | 9b. Four places near the corners, each with its pan and tilt, and a copy of the mast at each | 80 to 82, 144 to 149 | `assembly.place` with `poses`, output 309 |
 | 10. Lamps: one lamp from two parts, copied to six places | 100 to 114 | `assembly.place` |
-| 11. Ground body, the road cut into it, plants | root 17, 41 to 116 | |
+| 11. The road, fitted to the ground. It has to stay 4 m away from the places of step 4 | root 41, 46 | The compound gives these places with their sizes: outputs 310 to 312 |
+| 12. Ground body, the road cut into it, plants | root 17, 42 to 116 | |
 
 ## The building for one row
 
@@ -134,6 +135,9 @@ def d5 group
   out 307 coll "lamp_places"
   out 308 coll "mast_places"
   out 309 assembly "masts"
+  out 310 coll "level_places"
+  out 311 column "level_widths"
+  out 312 column "level_depths"
   node 10 place.points
     before = none
   node 11 attr.get
@@ -676,6 +680,9 @@ def d5 group
   result 307 = 113 items
   result 308 = 148 items
   result 309 = 149 parts
+  result 310 = 22 match
+  result 311 = 12 values
+  result 312 = 13 values
 ```
 
 ## Part of the root
@@ -724,7 +731,13 @@ The other nodes are those of the stand and of the terrain with a road.
     material = value
   node 42 corridor.place
     ground = 17 body
+    corridor = 46 corridor
+  node 46 corridor.keep_clear
     corridor = 41 corridor
+    places = 18 310
+    widths = 18 311
+    depths = 18 312
+    distance = value
   node 103 group d10
     1 = 102 41
     2 = 18 306
@@ -767,6 +780,7 @@ The other nodes are those of the stand and of the terrain with a road.
 ```
 
 - Values of the root for the compound: seed 7, gate opened by 60 degrees. The pan and tilt of each mast are in the lists of nodes 145 and 147.
+- `corridor.keep_clear` gets a distance of 4 m, which is two samples of this ground. The masks of the plants in `d9` get their corridor from it too.
 - The compound's outputs 304 to 308 (fence line, buildings, drive line, places of the lamps and of the masts) feed the masks of the plants.
 - In `d10`, the input `beside` is the distance from the edge of the crown to the curve, and `around` that from the edge of the crown to the middle of a placed part:
 
@@ -1166,3 +1180,4 @@ value d5/172.z 0 0 -1
 | The road's line lies 0.12 m above the ground, instead of 0.3 m | The step from the drive to the road was too high |
 | The bed keeps only places with a building, and not the entrance | The drive begins there |
 | The joints of the leaves are named `left` and `right` | An error names the leaf |
+| `corridor.keep_clear` stands between `corridor.fit` and everything that reads the corridor. The compound has three more outputs, 310 to 312 | A road that digs into level ground is an error (PD-043) |

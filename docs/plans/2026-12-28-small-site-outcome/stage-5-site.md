@@ -2,15 +2,10 @@
 
 Part of the [outcome of plan 9](../2026-12-28-small-site-outcome.md). Built on 2026-12-28. The graph is in [graph.md](../2026-12-28-small-site/graph.md).
 
-## One question for the owner
+## A question that was answered
 
-**A road that is moved into the compound digs under the buildings, and nothing reports it.**
-
-- This is one of the [stop conditions](../2026-12-28-small-site.md#6-times-and-when-to-stop): ground under a building isn't level, and no error says so. The brief asked for this case, so the stage went on after writing it down.
-- `terrain.level` and `terrain.level_along` do what they should. Afterwards `corridor.fit` cuts the road's bank into the ground, and it knows nothing of the level places.
-- It begins when the road moves 36 m or more to the north, so that it runs inside the fence. Then walls stand up to 0.47 m too deep, or hang up to 0.34 m above the ground.
-- On all sites that proof.md names, the buildings stand exactly on the ground.
-- **I recommend** the three inputs `keep`, `keep_widths` and `keep_depths` for `corridor.fit`, as `terrain.level_along` has them, with an error that names the building. That changes the inputs of a committed op, so it wasn't done here. Until then [the guide](../../design/procedural-level-ground.md#the-order-of-the-steps) warns of it.
+- **Found here:** a road that is moved into the compound digs under the buildings, and nothing reported it. Walls stood up to 0.47 m too deep, or hung up to 0.34 m above the ground. This is one of the [stop conditions](../2026-12-28-small-site.md#6-times-and-when-to-stop).
+- **Decided:** a new op reports it ([PD-043](../../procedural-decisions.md)). `corridor.fit` itself stays as it is, because it is in kept texts. [Stage 5b](stage-5b-roads.md) built the op, `corridor.keep_clear`.
 
 ## What was built
 
@@ -100,7 +95,6 @@ In a document an error empties all six blocks, and each block shows the message.
 |---|---|
 | A building on the fence, or in the gate and the drive | They stand in each other |
 | A mast in the drive, or a lamp in a building | They stand in each other |
-| The road through the compound | [The question above](#one-question-for-the-owner) |
 | An empty table of places | No level ground at the gate. Its leaves touch the ground and the drive |
 | Only one gate post | A gate with one leaf |
 
@@ -111,15 +105,15 @@ In a document an error empties all six blocks, and each block shows the message.
 | Two buildings in or right beside each other, at different heights | `the places "store" and "office" need the same ground, but at different heights: 109.73 m and 110.3 m. No slope would do` | Yes |
 | A building outside, in the drive | The same with `"store" and "entrance"` | Yes |
 | Twelve buildings on hills twice as high, too close | `the places "b10" and "b5" are too close together for a slope of 0.5 … A slope of 0.55 would do` | Yes |
+| The road through the compound (since [stage 5b](stage-5b-roads.md)) | `the road with its slopes covers a part of the level place "store", or of the 4 m around it that have to stay free` | Yes |
 | Gate at 120 degrees | `its joint "left" has the value 120, but -100 to 100 degrees are allowed` | Yes |
 | Camera at 95 degrees | `in the copy "north_east" the joint "tilt" has the value 95, but -30 to 80 degrees are allowed` | Yes |
 | Hills six times as high | `the ground is too steep to follow: the grade is 39.1% at the distance 292.77 m, and can't be more than 25%` | The place on the road, yes. That the hills are the cause, no |
 | Two places with one name | `entries 0 and 1 have the key "office"` | Yes |
 | A building without a width | `the place "store" has the width 0, but it has to be more than 0` | Yes |
 | A gate post with another name | `row 1 has the text "east", which has no number` | Yes |
-| A building outside the ground | `row 1 (id …) is at x 300 and y 26 m, outside the samples of the terrain` | **Only by its row and id,** not by its name "store" |
+| A building outside the ground | `the place "store" is at x 300 and y 26 m, outside the samples of the terrain` | Yes, since stage 5b. Before, only by its row and id |
 
-- **I recommend** that `ground.height` names the key of the row, as `terrain.level` does. It is a small change of one message.
 - An op that reports parts in each other would find the first two rows of the upper table. That is a plan of its own.
 
 ## What differs from the plan

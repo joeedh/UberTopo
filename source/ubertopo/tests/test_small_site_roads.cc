@@ -1,7 +1,8 @@
 /* The road across the fenced site (docs/plans/2026-12-28-small-site-outcome/stage-5b-roads.md): it is moved, turned and
  * bent, and the drawn triangles under each building and under the entrance are compared with what corridor.keep_clear
  * says.
- *   test_small_site_roads --look [N]  prints what N times as many roads show */
+ *   test_small_site_roads --look [N]  prints what N times as many roads show
+ *   test_small_site_roads --last      prints how near the road can come to the entrance */
 
 #include "support/clear_road.h"
 #include "support/site_checks.h"
@@ -157,12 +158,35 @@ void test_outside()
                                         "of the terrain, which go to 120 and 120 m"));
 }
 
+/* How far the road can move to the north before the first error, to 1 cm. */
+void print_last()
+{
+  SiteBench b;
+  int last = 0, first = 6000;
+  while (first - last > 1) {
+    const int middle = (first + last) / 2;
+    SitePlan p;
+    p.move_road(0.01 * middle);
+    b.use_plan(p);
+    (b.attempt() ? last : first) = middle;
+  }
+  SitePlan p;
+  p.move_road(0.01 * first);
+  b.use_plan(p);
+  UT_CHECK(!b.attempt());
+  printf("the road can move by %.2f m, and with %.2f m: %s\n", 0.01 * last, 0.01 * first, b.r.error.describe().c_str());
+}
+
 } // namespace
 
 int main(int argc, char **argv)
 {
   if (argc > 1 && !strcmp(argv[1], "--look")) {
     look(argc > 2 ? atoi(argv[2]) : 1, true);
+    return ut_test_end();
+  }
+  if (argc == 2 && !strcmp(argv[1], "--last")) {
+    print_last();
     return ut_test_end();
   }
   const Seen seen = look(1, false);

@@ -64,7 +64,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 - [procedural-barriers.md](design/procedural-barriers.md) — How to make a fence, a noise wall and a power line with a graph: the order of the nodes, when to join parts and when to place them, what a group should give, and what can go wrong when users change the inputs
 
 - [procedural-terrain.md](design/procedural-terrain.md) — Ground and roads: a complete example, all numbers, what is refused, rough ground, limits, costs
-- [procedural-level-ground.md](design/procedural-level-ground.md) — Level ground under buildings and drives, and fences on the ground: order of the steps, all numbers, errors, costs
+- [procedural-level-ground.md](design/procedural-level-ground.md) — Level ground under buildings and drives, fences on the ground, and roads that keep away from it: order of the steps, all numbers, errors, costs
 
 - [procedural-vegetation.md](design/procedural-vegetation.md) — How to make a wood or a hedge with a graph: the order of the nodes, what each number changes, recipes for denser woods, young trees and more species, why a plant is missing, the numbers of the stand, limits, times
 

@@ -74,7 +74,8 @@ All documents of the procedural plans and of the plans that followed from them. 
   - [stage-2-ground.md](2026-12-28-small-site-outcome/stage-2-ground.md) — Level ground and lines on it: checks, times, and faults
   - [stage-3-joints.md](2026-12-28-small-site-outcome/stage-3-joints.md) — Parts that turn or slide: checks, times, faults, what differs from the plan, and what stage 4 has to know
   - [stage-4-copies.md](2026-12-28-small-site-outcome/stage-4-copies.md) — Copies of an assembly, each with its own pose: checks, times, faults, what differs from the plan, and wires between posed parts
-  - [stage-5-site.md](2026-12-28-small-site-outcome/stage-5-site.md) — The whole site as a graph and as a document: checks on 18 sites, times, what the user sees after a mistake, faults, and a question about roads under buildings
+  - [stage-5-site.md](2026-12-28-small-site-outcome/stage-5-site.md) — The whole site as a graph and as a document: checks on 18 sites, times, what the user sees after a mistake, and faults
+  - [stage-5b-roads.md](2026-12-28-small-site-outcome/stage-5b-roads.md) — `corridor.keep_clear`, the error for a road that digs into level ground: what counts as a fault, the drawn ground beside a road, checks, times and faults
 - [2026-12-24-generated-output-outcome.md](2026-12-24-generated-output-outcome.md) — Its outcome so far. Stage 1: the kit `ubertopo.procedural` and one table with all ops. Stage 2: the block `ubertopo.Generated`, `Generators`, picking, kept documents. Stage 4: references to faces, spaces for a cut
 - [2026-12-24-simple-building-outcome.md](2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `docs/plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines
