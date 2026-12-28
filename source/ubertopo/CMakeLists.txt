@@ -21,7 +21,8 @@ add_library(ubertopo_proc STATIC
   proc/nodes/columns/text_ops.cc proc/nodes/columns/vector_ops.cc
   proc/nodes/place/assembly.cc proc/nodes/place/frame.cc proc/nodes/place/layout.cc proc/nodes/place/place_mate.cc
   proc/nodes/place/place_move.cc proc/nodes/place/placement.cc proc/nodes/place/prototype.cc
-  proc/nodes/scatter/noise.cc proc/nodes/scatter/random_rows.cc
+  proc/nodes/scatter/noise.cc proc/nodes/scatter/prune_spacing.cc proc/nodes/scatter/random_rows.cc
+  proc/nodes/scatter/spacing.cc
   proc/run/cache.cc proc/run/ids.cc proc/run/run.cc proc/run/sorted_ids.cc proc/run/state.cc
   proc/text/line_reader.cc proc/text/read_graph.cc proc/text/text.cc proc/text/write_graph.cc
   proc/value/data_source.cc proc/value/datum.cc proc/value/grid.cc proc/value/list.cc)

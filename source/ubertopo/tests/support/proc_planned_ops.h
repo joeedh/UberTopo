@@ -71,11 +71,6 @@ inline std::vector<OpDef> planned_ops(const OpTable &t)
     op.tier = OpTier::Exact;
     ops.push_back(std::move(op));
   };
-  /* stage 6 of the plan */
-  add("prune.spacing",
-      {in("items", coll), in("radius", kFloat, real(1)), optional("radii", column), optional("priority", column),
-       in("seed", kInt)},
-      {{"match", coll}, {"rest", coll}});
   /* stage 7 */
   add("query.inside", {in("points", coll), in("area", profile)}, {{"flags", column}});
   add("query.distance",

@@ -120,6 +120,7 @@ op column.join_text 1 exact in a:column in b:column in between:string="" out val
 op field.noise 1 exact in points:coll in seed:int in size:float in octaves:int=1 out values:column
 op random.value 1 exact in items:coll in seed:int in from:float=0 in to:float=1 structural name:string out values:column
 op random.turn 1 exact in items:coll in seed:int structural name:string out values:column
+op prune.spacing 1 exact in items:coll in radius:float=1 optional radii:column optional priority:column in seed:int out match:coll out rest:coll
 op sample.lattice 1 exact in area:profile in spacing:float in seed:int out items:coll
 op profile.area 1 exact in profile:profile out area:float
 op terrain.grid 1 exact in spacing:float in margin:int=10 param heights:height_grid out terrain:terrain
