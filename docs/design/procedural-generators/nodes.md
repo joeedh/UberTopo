@@ -185,8 +185,8 @@ All of these are built, by [plan 7](../../plans/2026-12-25-terrain-and-road.md).
 
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
-| `field.noise` | Op | points, seed, scale → column | Smooth noise for natural variation | Kept | G4 | No; litestl has none | S |
-| `sample.lattice` | Op | area, spacing, seed → Coll of points | Jittered points on a fixed world grid | (cell, sub-index) | G4, G5 | No | S |
+| `field.noise` | Op | points, seed, size, octaves → column | Smooth noise for natural variation | Kept | G4 | Yes, in stage 5 of plan 8 | S |
+| `sample.lattice` | Op | area, spacing, seed → Coll of points | One random point in each cell of a fixed world grid | (cell, spacing) | G4, G5 | Yes, in stage 5 of plan 8 | S |
 | `query.inside` | Op | points, Profiles → flag, Ref | Which area a point is in | Kept | G4, G5 | Partly: `point_in_poly_proj`, `geom/predicates.h` | S |
 | `query.distance` | Op | points, curves, Profiles or Place → distance, Ref | Nearest thing, up to a limit | Kept | G4, G5 | No; the BVH answers segment and location queries | M |
 | `prune.spacing` | Op | points, radius, priority → Coll | Enforces spacing; ties go by id, not by order | Kept | G4 | No | M |
