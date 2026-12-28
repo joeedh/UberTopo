@@ -304,7 +304,7 @@ first in the evaluator's plan (its §5, step 8).
     value. No id may come from a row's place.
   - A column on its own knows the ids of its rows, and ops match rows by id.
   - The cache works on whole collections so far, not on their rows. A list of ids keeps its sorted order, so comparing the ids
-    of 100,000 rows takes about a millisecond ([times](../plans/2026-12-27-vegetation-stand-outcome.md#times)).
+    of 100,000 rows takes about a millisecond ([times](../plans/2026-12-27-vegetation-stand-outcome/stage-1-ids.md#times)).
 
 ### 3.8 Dependencies are dynamic and region-keyed
 

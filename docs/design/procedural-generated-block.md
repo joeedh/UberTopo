@@ -192,6 +192,7 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 | `normal` | The direction of its front, in the space of the block. For a curved face, the mean direction |
 
 - All members can only be read. The graph decides what they are.
+- `area` and `thickness` have the [size of the instance](procedural-placements.md#size) in them. A copy of twice the size reports four times the area.
 - `area` and `normal` don't include the object's transform.
 
 **To get a reference from a picture or a click:**
