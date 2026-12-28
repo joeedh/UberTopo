@@ -63,7 +63,9 @@
 
 ## The numbers of the stand
 
-The trunk diameters (oak 0.6 m, pine 0.4 m, hazel 0.12 m, times the size), the leaf area in a cubic metre of crown (0.55, 0.8 and 0.7 m²) and the shares of the species are **plausible numbers without a source.** What follows from them is no better.
+The trunk diameters (oak and pine 0.4 m, hazel 0.12 m, times the size), the leaf area in a cubic metre of crown (0.55, 0.8 and 0.7 m²) and the shares of the species are **plausible numbers without a source.** What follows from them is no better.
+
+- **Stage 9 changed the oaks' trunks** from 0.6 m to 0.4 m, in the graph's numbers and in the shapes, because the basal area was too large. The tables have the new numbers. Apart from the diameters and the basal area, only the volume and the leaves of the oaks' crowns changed, by 0.2 %, because the neck of the trunk belongs to the crown.
 
 - The area is that of the outline, with the clearing, the road, the strip under the power line and the gaps of the noise in it.
 - The basal area (the cross-section of all trunks) isn't in the record. The test calculates it from the diameters.
@@ -79,10 +81,10 @@ The trunk diameters (oak 0.6 m, pine 0.4 m, hazel 0.12 m, times the size), the l
 | Height, m | 11.4 (1.8 to 25.9) | 15.9 (8.5 to 20.8) | 17.5 (10.5 to 25.9) | 3.2 (1.8 to 5.2) |
 | Deviation of the height, m | 6.9 | 3.0 | 3.9 | 0.8 |
 | Mean base of the crown, m | 3.1 | 4.6 | 5.1 | 0.3 |
-| Mean trunk diameter, m | 0.425 | 0.681 | 0.395 | 0.116 |
-| Basal area, m² per ha | 20.5 | 17.9 | 2.1 | 0.4 |
-| Crown volume, m³ per ha | 22,292 | 19,939 | 1,936 | 417 |
-| Leaf area index | 1.281 | 1.097 | 0.155 | 0.029 |
+| Mean trunk diameter, m | 0.319 | 0.454 | 0.395 | 0.116 |
+| Basal area, m² per ha | 10.5 | 8.0 | 2.1 | 0.4 |
+| Crown volume, m³ per ha | 22,260 | 19,907 | 1,936 | 417 |
+| Leaf area index | 1.279 | 1.095 | 0.155 | 0.029 |
 
 ### 2 km, 361.31 ha
 
@@ -94,10 +96,10 @@ The trunk diameters (oak 0.6 m, pine 0.4 m, hazel 0.12 m, times the size), the l
 | Height, m | 11.4 (1.8 to 26.0) | 15.9 (8.4 to 20.8) | 17.4 (10.5 to 26.0) | 3.2 (1.8 to 5.2) |
 | Deviation of the height, m | 6.9 | 3.0 | 3.8 | 0.8 |
 | Mean base of the crown, m | 3.0 | 4.5 | 5.1 | 0.3 |
-| Mean trunk diameter, m | 0.423 | 0.680 | 0.394 | 0.116 |
-| Basal area, m² per ha | 21.7 | 19.0 | 2.2 | 0.5 |
-| Crown volume, m³ per ha | 23,692 | 21,215 | 2,028 | 449 |
-| Leaf area index | 1.361 | 1.167 | 0.162 | 0.031 |
+| Mean trunk diameter, m | 0.318 | 0.453 | 0.394 | 0.116 |
+| Basal area, m² per ha | 11.1 | 8.5 | 2.2 | 0.5 |
+| Crown volume, m³ per ha | 23,658 | 21,181 | 2,028 | 449 |
+| Leaf area index | 1.359 | 1.165 | 0.162 | 0.031 |
 
 ### Layers
 
@@ -107,13 +109,13 @@ m³ of crown and m² of leaves in a m³ of air:
 |---|---|---|---|---|
 | 0 to 1 | 0.0063 | 0.0044 | 0.0068 | 0.0047 |
 | 1 to 2 | 0.0198 | 0.0138 | 0.0214 | 0.0150 |
-| 2 to 3 | 0.0125 | 0.0088 | 0.0136 | 0.0095 |
-| 3 to 4 | 0.0143 | 0.0093 | 0.0156 | 0.0102 |
-| 4 to 5 | 0.0497 | 0.0302 | 0.0533 | 0.0324 |
-| 5 to 6 | 0.1143 | 0.0675 | 0.1220 | 0.0720 |
-| 6 to 7 | 0.1724 | 0.1002 | 0.1846 | 0.1071 |
-| 7 to 8 | 0.2254 | 0.1295 | 0.2402 | 0.1379 |
-| 8 to 9 | 0.2590 | 0.1473 | 0.2761 | 0.1572 |
+| 2 to 3 | 0.0125 | 0.0087 | 0.0136 | 0.0095 |
+| 3 to 4 | 0.0140 | 0.0092 | 0.0153 | 0.0100 |
+| 4 to 5 | 0.0488 | 0.0297 | 0.0524 | 0.0319 |
+| 5 to 6 | 0.1136 | 0.0671 | 0.1211 | 0.0715 |
+| 6 to 7 | 0.1717 | 0.0998 | 0.1839 | 0.1067 |
+| 7 to 8 | 0.2249 | 0.1292 | 0.2397 | 0.1376 |
+| 8 to 9 | 0.2589 | 0.1473 | 0.2761 | 0.1571 |
 | 9 to 10 | 0.2644 | 0.1504 | 0.2818 | 0.1601 |
 | 10 to 11 | 0.2520 | 0.1429 | 0.2683 | 0.1521 |
 | 11 to 12 | 0.2269 | 0.1284 | 0.2411 | 0.1364 |
@@ -133,21 +135,21 @@ m³ of crown and m² of leaves in a m³ of air:
 | 25 to 26 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
 
 - The leaves of all layers, times their thickness, add up to the leaf area index.
-- **By hand,** for the oaks on 600 m: the three prototypes have 269.4, 240.2 and 293.4 m³ of crown, 267.6 on average. The oaks have a mean size of 1.135, so a mean crown should have a little more than 267.6 × 1.135³ = 391 m³, as large ones count more. It has 412.8. 48.3 stems × 412.8 m³ × 0.55 / 10,000 m² = 1.097.
+- **By hand,** for the oaks on 600 m: the three prototypes have 269.0, 239.7 and 292.9 m³ of crown, 267.2 on average. The oaks have a mean size of 1.135, so a mean crown should have a little more than 267.2 × 1.135³ = 391 m³, as large ones count more. It has 412.1. 48.3 stems × 412.1 m³ × 0.55 / 10,000 m² = 1.095.
 
 ### What a forester would doubt
 
 This list is from general knowledge. No yield table was looked up.
 
 - **The leaf area index** of closed mixed forests is usually 3 to 6. Here it is 1.3 because only about 40 % of the ground is under crowns. Under the crowns alone it is 3.3, which is plausible.
-- **The basal area is too large for this cover.** 20 m² per ha at a cover of 0.39 would be about 52 at full cover, and closed stands usually have 25 to 40. An oak with a trunk of 68 cm has a crown wider than the 9 m here.
-- **Oaks are too short for their trunks.** 15.9 m at 68 cm is a ratio of 23. That is a tree in a field and not one in a forest. For the pines it is 44, which fits an open stand.
+- **The basal area fits the cover now.** 10.5 m² per ha at a cover of 0.39 would be about 27 at full cover, and closed stands usually have 25 to 40. A mean oak has a trunk of 45 cm and a crown 9 m wide, which go together. With trunks of 0.6 m it was 52 at full cover.
+- **Oaks are still short for their trunks.** 15.9 m at 45 cm is a ratio of 35. That is a tree with much room and not one in a closed forest. For the pines it is 44. Both fit an open stand.
 - **There are no young trees.** All sizes are between 0.7 and 1.3, so no oak is below 8.4 m and no pine below 10.5 m.
 - **A hazel has many thin stems** and not one of 12 cm. The means over all species mix it with the trees, so 11.4 m describes neither of them. The table of the species is the better one.
 - **The layer from 0 to 4 m is nearly empty.** Its leaf area index is 0.04, which would be a forest without undergrowth.
 - **The crown cover adds up all circles,** also where they overlap. A circle is 2.6 % larger than the crown's outline with 16 corners.
 
-**Recommendation:** give the oaks larger crowns with more room, or thinner trunks, from a source, before anybody uses the numbers. This only needs other values in the graph.
+**Recommendation:** take the diameters, the leaves and the shares from a source before anybody uses the numbers. This only needs other values in the graph.
 
 ## Times
 

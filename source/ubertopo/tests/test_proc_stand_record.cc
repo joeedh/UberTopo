@@ -28,11 +28,11 @@ struct Tile {
 };
 const Tile kTiles[] = {
     {"stand", "600 m", false, {{-280, -290}, {270, -280}, {290, 120}, {180, 285}, {-285, 270}},
-     {"25aaaf4a19d2bae83a530d9118ad4116", "7c286ac9025bc26d4e295a4436027fa6", "7e9298ca639347419cf8d035d6f06b42",
-      "71aba2d209f37618d6818250386a92b5"}},
+     {"988f6ba1744570a08604c3fd59f7c31d", "d5b4af114a579b95166e85f16cc667c7", "d10f8015152422e212331609af6e1495",
+      "e0c6562518b0aa9bb801a7a48869fe91"}},
     {"stand.large", "2 km", true, {{-960, -980}, {950, -960}, {980, 400}, {600, 970}, {-970, 930}},
-     {"f04390a0612a3865003e294e529bb0e0", "7844a43eb5563ad4dcac351d3451f1d2", "aa927f9757ca7a4e4299c5fd5566f91a",
-      "c2c80006487f3f6e0efb8baff0ad082a"}},
+     {"8f4ffd97b2581acfe1754ecf0ae06c49", "425934e19faab016ced3b8a6bd81b6e6", "71269210e859e4cf0abbbeddd80611c8",
+      "0300ea1d1663fac89fa5bbad74cc265d"}},
 };
 double area_of(const Tile &tile)
 {
@@ -77,7 +77,7 @@ struct Given {
   const char *species;
   double diameter, density;
 };
-constexpr Given kGiven[] = {{"oak", 0.6, 0.55}, {"pine", 0.4, 0.8}, {"hazel", 0.12, 0.7}};
+constexpr Given kGiven[] = {{"oak", 0.4, 0.55}, {"pine", 0.4, 0.8}, {"hazel", 0.12, 0.7}};
 
 /* From the faces of a body. */
 struct Kind {

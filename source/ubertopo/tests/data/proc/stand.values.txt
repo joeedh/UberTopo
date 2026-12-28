@@ -30,7 +30,7 @@ value d6/108.mirror true
 value d7/101.b 10000
 value d8/101.crown "crown"
 list d8/103.numbers text_number 3 text number
-  row "oak" 0.6
+  row "oak" 0.4
   row "pine" 0.4
   row "hazel" 0.12
 value d8/105.number 0
@@ -130,8 +130,8 @@ list d9/54.points waypoint 2 key x y z
 value d9/54.closed false
 list d9/61.corners section_corner 7 key x y class
   row "foot" 0 -0.3 "trunk"
-  row "edge" 0.3 -0.3 "trunk"
-  row "neck" 0.24 4 "crown"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 4 "crown"
   row "low" 3 5.5 "crown"
   row "wide" 4 8.5 "crown"
   row "high" 2.8 12 "crown"
@@ -139,8 +139,8 @@ list d9/61.corners section_corner 7 key x y class
 value d9/61.closed false
 list d9/62.corners section_corner 7 key x y class
   row "foot" 0 -0.3 "trunk"
-  row "edge" 0.3 -0.3 "trunk"
-  row "neck" 0.24 5 "crown"
+  row "edge" 0.2 -0.3 "trunk"
+  row "neck" 0.16 5 "crown"
   row "low" 2.7 6.65 "crown"
   row "wide" 3.6 9.95 "crown"
   row "high" 2.52 13.8 "crown"
@@ -148,8 +148,8 @@ list d9/62.corners section_corner 7 key x y class
 value d9/62.closed false
 list d9/63.corners section_corner 7 key x y class
   row "foot" 0 -0.3 "trunk"
-  row "edge" 0.32 -0.3 "trunk"
-  row "neck" 0.26 3 "crown"
+  row "edge" 0.21 -0.3 "trunk"
+  row "neck" 0.17 3 "crown"
   row "low" 3.3 4.35 "crown"
   row "wide" 4.4 7.05 "crown"
   row "high" 3.08 10.2 "crown"
