@@ -150,7 +150,7 @@ What the [small site](2026-12-28-small-site-outcome.md#what-is-open) left. How t
 
 | Point | Why it matters | What it takes |
 |---|---|---|
-| Keep showing the last good output when a graph fails | One wrong number empties all blocks of the site, also the ground and the trees | A rule for the block `ubertopo.Generated`: it keeps its last output, marked as out of date |
+| An error hides only what depends on it | One wrong number empties all blocks of the site, also the ground and the trees | **Being built** ([plan](2026-12-28-failed-outputs.md), PD-044). It replaces the idea to keep the last good output |
 | Report parts that stand in each other | A building on the fence or a lamp in the drive is only seen in a picture. The tests of stage 5 find it, and no op does | An op or a check that compares placed bodies |
 | An op that gives a table back out of an assembly | `assembly.place` gives an assembly, and `wire.span` needs a table. So there are no wires between copied masts with poses | One op, such as `assembly.table` ([more](2026-12-28-small-site-outcome/stage-4-copies.md#doubts)) |
 | The key of the row for a clicked part, in `GeneratedFace` | A script can't get from a clicked lamp or camera to its row in the table. The column `copy_of` knows it | One more member of `GeneratedFace`, asked for by [stage 6](2026-12-28-small-site-outcome/stage-6-forgedcc.md#gaps) |
@@ -189,7 +189,7 @@ From forge-planner, 2026-12-24. No plan has this yet.
 
 ## Open questions for the owner
 
-**Which of plan 9's [open points](#from-plan-9) comes first?** The two that a user of the site meets most often are at the top of the table.
+**Which of plan 9's other [open points](#from-plan-9) comes next?** The first in the table is being built.
 
 Plan 9's three questions were answered on 2026-12-28, and it is approved (PD-042). Plan 7's three were answered on 2026-12-26 (PD-035, PD-036 and PD-038), and it is approved (PD-037).
 

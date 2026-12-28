@@ -244,6 +244,7 @@ The questions are in [the plan](plans/2026-12-24-generated-output.md), under "Fo
 
 ### PD-033: A graph that fails shows nothing
 - **Decided:** the block is empty and says which node failed and why. forgedcc warns about it.
+- **Changed by PD-044:** only the blocks whose output needs the failed node are empty.
 
 ### PD-034: The plan is approved
 - **Decided:** draft 2 is built after plan 6, in UberTopo and forgedcc. The owner knew that it wasn't checked whether forgedcc builds with the new coredcc, and that G1 hadn't been made from a script.
@@ -328,3 +329,17 @@ Stage 5 of plan 9 found that a road which runs through the compound cuts into th
 - **Approved:** the new op, as an extra stage 5b of [plan 9](plans/2026-12-28-small-site.md#5-stages).
 - **Why a new op:** `corridor.fit` is in kept texts and can't get inputs (PD-017).
 - **Left as it is:** other parts that stand in each other, such as a building on the fence, aren't reported. That would be a plan of its own.
+
+## PD-044: An error in a graph hides only what depends on it (2026-12-28)
+
+> btw define 'mistake'
+
+> yes
+
+The three questions are in [the plan](plans/2026-12-28-failed-outputs.md#2-for-the-owner), draft 2. The session first explained that a mistake is an edit after which the graph reports an error, and which kinds there are. Then it asked whether the plan is approved with its three recommendations and may be built on the branch `procedural/failed-outputs`.
+
+- **Approved:** an output that fails shows nothing, and the other outputs of the graph stay. This changes the text of PD-033, "a graph that fails shows nothing". Its reason stays: the same document always gives the same picture.
+- **The last good output isn't kept.** The session had suggested that after plan 9 without naming PD-033. It can come as a setting of the host once forgedcc has a window.
+- **A block that shows all outputs stays empty** if one of them fails.
+- **forgedcc warns about an error in an output that no object shows.**
+- **Known:** an error found before the run still empties all blocks. The warning, and anything in forgedcc beyond the table of the plan's section 3, hadn't been tried.
