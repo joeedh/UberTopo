@@ -1,6 +1,10 @@
 # Making setPositions faster
 
-Status: **draft for the owner's approval (2026-12-28).** Nothing is built. The numbers come from a prototype that isn't in the repository.
+Status: **draft for the owner's approval (2026-12-28), pressure-tested the same day** ([what survived and what broke](#pressure-test)). Nothing is built. The numbers come from a prototype that isn't in the
+repository.
+
+- **First pull request:** stages 1, 2 and 4.
+- **Second pull request:** stage 3, the tree, after a redesign. As prototyped, some inputs get far slower than today.
 
 - **Read and measured at:** master `220ddfe`, which has pull requests 46 (commands that change nothing) and 47.
 - **Marks:** [run] was measured or tested, [read] is from the code, [inferred] is a conclusion that nobody has tested.
@@ -86,14 +90,31 @@ Mesh of 25,000 triangles, ms, median [run]:
 
 ### Stage 2: leave out corners that stay where they are
 
-- **Change:** `Editor::set_positions` skips a listed corner whose position is the same to the last bit. Only faces at corners that move are checked and written. The option `split` gets it too, because it calls the same function.
+- **Change:** `Editor::set_positions` skips a listed corner whose position is the same to the last bit. Only faces at corners that move are checked and written.
+- **`set_positions_split` has to leave out the same corners before it looks for bent faces.** The prototype didn't, and in a projectable complex it cut a bent face that was nowhere near the moved corner.
+- **A call in which no corner moves** writes nothing, and adds no empty step to the journal when it is made on the editor directly.
 - **Gives** [run]: all listed and one moved, 100,000 triangles: plate 5,446 → 32 ms, ball 14,830 → 61 ms (with stage 1). With `split`, the plate takes 88 ms (with stages 1 to 3).
 - **Fits pull request 46:** `same_positions` still finds calls that move nothing. This is the next step, for calls that move something.
-- **Two small things change** (question 1):
+- **Three small things change** (question 1):
   - If several faces cross, the message can name another one of them. It is then the one that a call listing only the moved corners names today.
-  - A fault that was in the mesh before the call, away from the moved corners, no longer makes the call fail. Such a call passes today if it lists only the moved corners.
+  - A fault that was in the mesh before the call, away from the moved corners, no longer makes the call fail: faces that cross already, or a face that is bent where that isn't allowed. Such a call passes today
+    if it lists only the moved corners.
+  - Listing a corner that stays no longer refreshes the projection axis of the faces at it. If such an axis was out of date, the content hash differs from today's, and `ValidateMode::Full` can refuse the call.
+    The builder has to find out whether a document can get such an axis at all, and say so in the pull request.
 
-### Stage 3: a box tree for large edits
+### Stage 3: a box tree for large edits, in a pull request of its own
+
+- **It is worth doing for bands and for many separate shapes.** A box with bands, bent into an arch, 25,000 triangles: 57.8 s today, 18.0 s with stages 1, 2 and 4, 2.1 s with the tree [run, by the pressure test on a slower
+  machine state]. Ordinary shapes gain 10 to 20 %.
+- **What the prototype does wrong,** and the real one must not:
+  - *It counts faces.* One polygon of 10,000 corners among eight faces built a tree over 70,000 triangles: 118 ms in place of 0.13. **Count triangles,** need nearer a quarter than an eighth of them, and build no tree
+    when few are listed.
+  - *Its boxes are 32-bit floats.* Far from the origin they fall together: a grid of 100,000 triangles at 5,000,000 didn't finish in 2 minutes, against 8.4 s without the tree. **Use doubles,** or boxes relative to the
+    middle of the mesh.
+  - *The middle of a box can overflow* above 1.7e38, and then the sort compares NaN [read].
+- **Before it is built,** measure again where it starts to pay, with these inputs among the cases.
+
+The prototype:
 
 - **Change:** if at least one face in eight is listed, build a tree over the boxes of all triangles for this one check, use it instead of the grid, and throw it away. Smaller edits keep the grid.
 - **Gives** [run]: ball 1,986 → 1,604 ms and plate 1,758 → 1,590 ms at 100,000. With bands of triangles, 25,000: 3,064 → 335 ms; with four-cornered faces 2,733 → 251 ms.
@@ -125,7 +146,9 @@ Tests to add:
 
 - **Old against new:** today's pair test and candidate search move to the test support code. A test makes random moves on several shapes, with whole-number coordinates too, so that triangles often touch or lie in one plane. Both must give the same
   report, issue by issue. It also runs with `float` and `Lattice` coordinates.
-- **A wrong answer on purpose** (the cheap test says "apart" too often) must make that test fail.
+- **Its meshes must be made to break it.** The author's random moves and the existing tests missed four of six mistakes built in on purpose. So the test also needs: faces that lie flat on each other, triangles without area or
+  with three shared corners, a border question on a shared edge, faces kept from before, polygons with many corners and with holes, curved edges, wires, and coordinates that are far away or one rounding step apart.
+- **Wrong answers on purpose:** each of the six mistakes listed under "Pressure test" that belongs to a stage must make that stage's tests fail.
 - **Stage 2:** all listed and one moved gives the same hash as only that one listed; undo and redo are exact; `-0` in place of `0` counts as a move.
 - **Speed without a clock:** count the pairs that reach the full test, and the faces that are checked when one of all listed corners moves.
 
@@ -165,6 +188,44 @@ Tests to add:
 ## Questions for the owner
 
 1. **May a message name another of the crossing faces, and may an old fault elsewhere in the mesh no longer block a move that lists it?** Recommended: yes. Both are so today for calls that list only what moves, and the full validation still finds old faults.
-2. **Build all four stages?** Recommended: yes, in one pull request with a commit for each. If only one, stage 1. If two, stages 1 and 2, which cover most calls.
+2. **Build stages 1, 2 and 4 in one pull request, and then stage 3, redesigned, in a second?** Recommended: yes. If only one stage, stage 1.
 3. **Use threads?** Recommended: no, not for this.
 4. **Take up DEC-020 (a lasting tree) because of the bands?** Recommended: not now. It matters only for small edits among thousands of narrow bands.
+
+## Pressure test
+
+By a fresh agent on 2026-12-28, with the plan, the code and the prototype. The machine ran about 3 times slower than for the tables above, so only ratios compare.
+
+| Claim | Result |
+|---|---|
+| The cheap test is exact, and testing a pair once is enough | **Survived.** 216,000 checks of random meshes made to break it, in `double`, `float` and `Lattice`: the same faults in the same order. 1,901 more checks in 5 existing test programs |
+| The tree gives the same answers | **Survived** in the same runs. Its order can't depend on the compiler or on threads [read] |
+| Undo and redo are exact | **Survived** in a small case |
+| The proposed tests would notice a mistake | **Broke.** Four of six were missed (below). The tests are now described more strictly |
+| `split` gets stage 2 because it calls the same function | **Broke.** It looks for bent faces first. Stage 2 now says so |
+| The model ends up the same | **Broke** in one case, the projection axis under stage 2 |
+| The tree pays from one face in eight | **Broke.** Stage 3 is now a pull request of its own |
+
+The mistakes that were built in:
+
+| Mistake | Stage | Random moves | Existing tests | The reviewer's meshes |
+|---|---|---|---|---|
+| The line test lets a corner touch | 1 | with whole numbers only | noticed | noticed |
+| The plane test lets a corner touch | 1 | noticed | noticed | noticed |
+| No border question for a shared edge | 1 | missed | missed | noticed |
+| Three shared corners count as apart | 1 | missed | missed | noticed |
+| Kept faces are skipped | 1, 3 | missed | missed | noticed |
+| The tree's boxes are rounded to the nearest number | 3 | missed | missed | noticed |
+
+How much faster, all corners moving, 100,000 triangles unless noted:
+
+| Shape | Stages 1, 2, 4 | With the tree |
+|---|---|---|
+| Ball | 7.8 times | 9.8 times |
+| Plate | 3.9 | 4.3 |
+| Grid | 4.1 | 5.0 |
+| 8,333 separate boxes | 2.1 | 4.4 |
+| Box with bands, bent into an arch, 25,000 | 3.2 | 27 |
+
+- **Not checked:** other compilers, threads, calls through forgedcc, times for `float` and `Lattice`, and the other existing tests.
+- **Found on the way:** with curved edges at very large coordinates, making the meshes hung or crashed in code that this plan doesn't touch. It needs a look of its own.
