@@ -21,7 +21,8 @@
  *   sees it: the command trusts the regions there (the plan's "Solids that
  *   cross", accepted by the owner).
  * - Everything is refused before the first commit, as in setOccupancy, and
- *   the steps after that are the same.
+ *   the steps after that are the same. A call that finds the value there already
+ *   adds no undo step, unless it rebuilt the regions. It still gives its outputs.
  */
 
 #include "ubertopo/dcc/complex_occupancy.h"
@@ -135,6 +136,7 @@ struct ComplexSetOccupancyAt : EditCommand<double, ComplexSetOccupancyAt> {
     }
     const auto [f, side] = *at;
     CDCC_TRY(occupancy_detail::apply_occupancy(s, f, side, value));
+    ctx.setChangedNothing(s.changed_nothing());
     return write_outputs(ctx, s.complex(), f, side);
   }
 

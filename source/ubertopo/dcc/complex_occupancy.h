@@ -7,6 +7,9 @@
  * - The space is the region on one side of a face. Front is the side the face's
  *   normal points to: for a face seen from inside a room, the room.
  * - One undo step, also when the column is added or the regions are rebuilt.
+ * - When the space has the value already and the regions are up to date, nothing
+ *   changes: the call succeeds, adds no undo step, and what could be redone
+ *   still can be. If the regions were out of date, their rebuild is a step.
  * - Whatever can be refused is refused before the first commit. A commit drops
  *   the journal's redo side, and taking it back doesn't restore that.
  * - side_occupancy() is what the face's read-only `occupancyFront` and
@@ -160,7 +163,9 @@ struct ComplexSetOccupancy : EditCommand<double, ComplexSetOccupancy> {
       }
       CDCC_TRY(check_region(scratch.region(f, side), side));
     }
-    return occupancy_detail::apply_occupancy(s, f, side, value);
+    CDCC_TRY(occupancy_detail::apply_occupancy(s, f, side, value));
+    ctx.setChangedNothing(s.changed_nothing());
+    return coredcc::Status();
   }
 
   static coredcc::lbt::Struct<ComplexSetOccupancy> *defineBindings()

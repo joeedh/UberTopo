@@ -633,16 +633,27 @@ struct Rig {
     UT_CHECK(in.set("value", cd::PropValue::ofEnum(int64_t(v))).ok());
     Probe p;
     p.probe_start(data(h).complex());
+    const uint64_t serial = history.state().serial;
     const cd::Status s = ex.run(ctx, *def, std::move(in)).status();
     if (s.ok()) {
       p.post = content_hash(data(h).complex());
       p.has_post = true;
-      UT_CHECK(history.head() != nullptr);
-      const auto *c = history.head() ? history.head()->command().as<dcc::ComplexSetOccupancy>() : nullptr;
-      UT_CHECK(c != nullptr);
-      occupancy_probes[c] = p;
+      keep_probe<dcc::ComplexSetOccupancy>(serial, p);
     }
     return s;
+  }
+  /* Keeps the hashes of a mark that succeeded, by its command. @p serial is the
+   * history's before the run. A mark that changed nothing adds no step, and a
+   * step holds at least one transaction. */
+  template <class Mark> void keep_probe(uint64_t serial, const Probe &p)
+  {
+    if (history.state().serial == serial) {
+      UT_CHECK(p.post == p.pre);
+      return;
+    }
+    const auto *c = history.head() ? history.head()->command().as<Mark>() : nullptr;
+    UT_CHECK(c != nullptr && !c->handles().empty());
+    occupancy_probes[c] = p;
   }
   /* by command: setOccupancy's, setOccupancyAt's and unwrap's */
   std::map<const void *, Probe> occupancy_probes;
@@ -688,13 +699,12 @@ struct Rig {
     UT_CHECK(in.set("value", cd::PropValue::ofEnum(int64_t(v))).ok());
     Probe p;
     p.probe_start(data(h).complex());
+    const uint64_t serial = history.state().serial;
     cd::Result<cd::PropertyBag> out = ex.run(ctx, *def, std::move(in));
     if (out.ok()) {
       p.post = content_hash(data(h).complex());
       p.has_post = true;
-      const auto *c = history.head() ? history.head()->command().as<dcc::ComplexSetOccupancyAt>() : nullptr;
-      UT_CHECK(c != nullptr);
-      occupancy_probes[c] = p;
+      keep_probe<dcc::ComplexSetOccupancyAt>(serial, p);
       const cd::StableRef *ref = out->get("face")->tryPointer();
       UT_CHECK(ref && ref->key.size() == 2);
       if (face && ref && ref->key.size() == 2) {
