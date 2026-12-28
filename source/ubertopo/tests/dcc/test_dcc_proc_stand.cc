@@ -9,53 +9,14 @@
  *   test_dcc_proc_stand --times  measures updates of a block with the tile of 2 km, and prints the slowest ops */
 
 #include "proc_generated_copies.h"
-#include "proc_graph_from_text.h"
-#include "proc_terrain_proof.h"
+#include "proc_text_world.h"
 
 #include "../support/proc_op_costs.h"
 #include "../support/shape_lines.h"
-#include "../support/stand_bench.h"
 
 #include <cstring>
 
 namespace {
-
-using test::Heights;
-
-/* A graph with one of its files of values. */
-struct Files {
-  const char *graph, *values;
-  /* null for a graph without ground */
-  const Heights *ground;
-};
-Files small_stand()
-{
-  static const Heights h = test::stand_heights();
-  return {"stand", "stand", &h};
-}
-Files large_stand()
-{
-  static const Heights h = test::large_heights();
-  return {"stand", "stand.large", &h};
-}
-constexpr Files kHedge = {"hedge", "hedge", nullptr};
-
-struct TextWorld : World {
-  std::string graph_text, values_text;
-
-  explicit TextWorld(const Files &files)
-      : World(false), graph_text(test::read_file(std::string(files.graph) + ".graph.txt")),
-        values_text(test::read_file(std::string(files.values) + ".values.txt"))
-  {
-    scene = *cd::newScene(lib, "Scene");
-    ctx.setScene(scene);
-    const TextGraphs graphs = graphs_from_text(*this, graph_text);
-    root = graphs.root();
-    set_values(*this, graphs, values_text, proc::hash_graph_text(graph_text), cd::BlockId(),
-               files.ground ? add_heights_block(*this, *files.ground) : cd::PropValue());
-    history.clear();
-  }
-};
 
 /* ---- S9 ---- */
 
@@ -120,13 +81,6 @@ void test_same_as_without(const Files &files)
 }
 
 /* ---- S12 ---- */
-
-bool set_noise(World &w, double limit)
-{
-  return w.edit(w.root, "Noise", [=](cd::GraphEdit &g) {
-    return g.setLiteral(cd::NodeId{test::stand::kMasks}, key(6), number(limit));
-  });
-}
 
 /* Each copy of the block is where the graph has the plant of the same row, in its size. coredcc's lists have floats. */
 void check_places(World &w, const World::Shown &s, const test::StandBench &plain, int output)

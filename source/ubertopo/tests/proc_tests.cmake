@@ -103,6 +103,10 @@ ut_test(test_shape_wire_list.cc ubertopo_generators ubertopo_shape ubertopo_proc
 target_compile_definitions(test_shape_wire_list PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 ut_test(test_shape_placed_mesh.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_placed_mesh PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+ut_test(test_shape_kept_triangles.cc ubertopo_generators ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_shape_kept_triangles PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# 5 s in RelWithDebInfo
+set_property(TEST test_shape_kept_triangles APPEND PROPERTY LABELS san_slow)
 ut_test(test_shape_body_kinds.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_body_kinds PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 ut_test(test_shape_curved_mesh.cc ubertopo_generators ubertopo_shape ubertopo_proc)

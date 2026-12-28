@@ -105,17 +105,23 @@ ProcBridge &Generators::bridge_of(const ProcOps &ops, cd::BlockId root)
   return *made;
 }
 
-/* Drops the bridges of graphs that no live block names any more, and the meshes that nobody has. */
+/* Drops the bridges of graphs that no live block names any more, the meshes that nobody has, and the triangles of
+ * bodies that no live block shows. */
 void Generators::forget_unused()
 {
   litestl::util::Map<cd::BlockId, std::shared_ptr<ProcBridge>> bridges;
+  Vector<const shape::PlacedMesh *> shown;
   lib_.forEachOfType(cd::TypeId::of(kGeneratedType), [&](cd::BlockHandle h) {
     const Generated *g = generated_of(lib_, h);
+    if (g && g->shown && g->shown->mesh) {
+      shown.append(g->shown->mesh.get());
+    }
     if (const std::shared_ptr<ProcBridge> *used = g ? bridges_.lookup_ptr(g->graph()) : nullptr) {
       bridges.add(g->graph(), *used);
     }
   });
   bridges_ = std::move(bridges);
+  kept_.keep_only({shown.data(), shown.size()});
   litestl::util::Map<Hash128, std::weak_ptr<const GeneratedPicking>> meshes;
   for (const auto &m : meshes_) {
     if (!m.value.expired()) {
@@ -197,7 +203,7 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
     string why;
     counts_.meshes++;
     const shape::CopyRule rule{next.list_bodies, shape::kMostCopies};
-    if (!shape::build_placed_mesh({bodies.data(), bodies.size()}, mesh_limits(), *mesh, why, rule)) {
+    if (!shape::build_placed_mesh({bodies.data(), bodies.size()}, mesh_limits(), *mesh, why, rule, &kept_)) {
       next.shown = Hash128();
       return fail(std::move(why));
     }
@@ -358,17 +364,22 @@ cd::Result<Vector<GeneratedRun>> Generators::update(cd::Context &ctx)
   });
   Vector<GeneratedRun> out;
   const int64_t before = counts_.translations;
+  cd::Status failed;
   for (cd::BlockHandle h : blocks) {
     /* A watcher that hears of the block before may have changed the document. */
     if (Generated *block = const_cast<Generated *>(generated_of(lib_, h))) {
-      if (cd::Status s = update_block(ctx, *ops, h, *block, out); !s.ok()) {
-        return s;
+      failed = update_block(ctx, *ops, h, *block, out);
+      if (!failed.ok()) {
+        break;
       }
     }
   }
   if (counts_.translations > before || cleaned_at_ != lib_.epoch()) {
     forget_unused();
     cleaned_at_ = lib_.epoch();
+  }
+  if (!failed.ok()) {
+    return failed;
   }
   return out;
 }

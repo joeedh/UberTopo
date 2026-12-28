@@ -105,7 +105,8 @@ add_library(ubertopo_shape STATIC
   shape/all_ops.cc
   shape/body/body.cc shape/body/body_columns.cc shape/body/body_curves.cc shape/body/body_finish.cc
   shape/draw/body_copies.cc shape/draw/body_kinds.cc shape/draw/body_search.cc shape/draw/drawn_faces.cc
-  shape/draw/placed_faces.cc shape/draw/placed_mesh.cc shape/draw/surface_normals.cc shape/draw/tessellated_body.cc
+  shape/draw/kept_triangles.cc shape/draw/placed_faces.cc shape/draw/placed_mesh.cc shape/draw/surface_normals.cc
+  shape/draw/tessellated_body.cc
   shape/faces/extrude.cc shape/faces/openings.cc shape/faces/openings_check.cc shape/faces/roof.cc
   shape/faces/shape.cc shape/faces/shape_faces.cc shape/faces/shape_maker.cc shape/faces/shape_ops.cc
   shape/join/join_parts.cc shape/join/placed_part.cc shape/join/realize.cc

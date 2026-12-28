@@ -16,6 +16,7 @@ namespace ubertopo::shape {
  * What costs little comes first: the number of triangles, the spaces, and whether enough bodies have the same counts.
  * Only the bodies that are left are read whole. */
 void find_kinds(std::span<const PlacedBody *const> drawn, std::span<const int> which,
-                std::span<const TessellatedBody> different, const MeshLimits &limits, uint64_t most, PlacedMesh &out);
+                std::span<const std::shared_ptr<const TessellatedBody>> different, const MeshLimits &limits,
+                uint64_t most, PlacedMesh &out);
 
 } // namespace ubertopo::shape
