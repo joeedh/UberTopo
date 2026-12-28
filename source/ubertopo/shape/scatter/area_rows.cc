@@ -7,11 +7,22 @@
 
 namespace ubertopo::shape {
 
-AreaRows::AreaRows(const Profile &area, double spacing) : spacing_(spacing)
+Vector<LevelLine> sides_of(const Profile &area)
 {
+  Vector<LevelLine> out;
+  out.reserve_exact(size_t(area.size()));
   for (int i = 0; i < area.size(); i++) {
     const int to = area.next(i);
-    Side s{{area.x(i), area.y(i)}, {area.x(to), area.y(to)}, {}, {}};
+    out.append(LevelLine{{area.x(i), area.y(i)}, {area.x(to), area.y(to)}});
+  }
+  return out;
+}
+
+AreaRows::AreaRows(const Vector<LevelLine> &sides, double spacing) : spacing_(spacing)
+{
+  sides_.reserve_exact(sides.size());
+  for (const LevelLine &side : sides) {
+    Side s{{side.a.x, side.a.y}, {side.b.x, side.b.y}, {}, {}};
     for (int c = 0; c < 2; c++) {
       s.low[c] = std::min(s.a[c], s.b[c]);
       s.high[c] = std::max(s.a[c], s.b[c]);
@@ -40,7 +51,7 @@ void AreaRows::start_row(int64_t j)
   row_.clear();
   near_.clear();
   next_in_row_ = 0;
-  inside_ = false;
+  turns_ = 0;
   for (const int side : reaching_) {
     const Side &s = sides_[side];
     double left = s.low[0], right = s.high[0];
@@ -70,11 +81,11 @@ AreaRows::Cell AreaRows::start_cell(int64_t i)
       near_[kept++] = r;
     }
     else {
-      inside_ = !inside_;
+      turns_ += turn_of(sides_[r.side]);
     }
   }
   near_.resize(kept);
-  return kept > 0 ? Cell::Unsure : inside_ ? Cell::Inside : Cell::Outside;
+  return kept > 0 ? Cell::Unsure : turns_ != 0 ? Cell::Inside : Cell::Outside;
 }
 
 /* Whether a level line from far on the left to the point crosses the side. A side has its lower end and not its upper
@@ -98,15 +109,15 @@ AreaRows::Meets AreaRows::meet(const Side &s, double x, double y)
 
 bool AreaRows::has_point(double x, double y) const
 {
-  bool inside = inside_;
+  int turns = turns_;
   for (const InRow &r : near_) {
     const Meets how = meet(sides_[r.side], x, y);
     if (how == Meets::On) {
       return true;
     }
-    inside ^= how == Meets::Left;
+    turns += how == Meets::Left ? turn_of(sides_[r.side]) : 0;
   }
-  return inside;
+  return turns != 0;
 }
 
 } // namespace ubertopo::shape

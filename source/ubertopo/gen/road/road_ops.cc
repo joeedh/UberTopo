@@ -1,7 +1,8 @@
-/* corridor.fit, and the table. lanes.cc has road.lane, and place/place_ops.cc corridor.place. */
+/* corridor.fit, and the table. The others are in lanes.cc, clearance.cc and place/place_ops.cc. */
 
 #include "ubertopo/gen/road/road_ops.h"
 
+#include "ubertopo/gen/road/clearance.h"
 #include "ubertopo/gen/road/fit_corridor.h"
 #include "ubertopo/gen/road/place/place_ops.h"
 #include "ubertopo/proc/nodes/columns/column_call.h"
@@ -84,9 +85,11 @@ bool add_road_ops(OpTable &table, string &why)
 {
   const TypeId curve = table.find_type(shape::kCurveType), terrain = table.find_type(terrain::kTerrainType);
   const TypeId coll = table.find_type(kCollType), body = table.find_type(shape::kBodyType);
-  const TypeId check = table.find_type(shape::kBodyCheckType);
-  if (curve == kNoType || terrain == kNoType || coll == kNoType || body == kNoType || check == kNoType) {
-    why = "the ops on roads need the types coll, curve, body, body_check and terrain in the table first";
+  const TypeId check = table.find_type(shape::kBodyCheckType), column = table.find_type(kColumnType);
+  if (column == kNoType || curve == kNoType || terrain == kNoType || coll == kNoType || body == kNoType ||
+      check == kNoType)
+  {
+    why = "the ops on roads need the types coll, column, curve, body, body_check and terrain in the table first";
     return false;
   }
   const auto add_type = [&](const char *name, TypeFns fns) {
@@ -162,7 +165,12 @@ bool add_road_ops(OpTable &table, string &why)
   place.params = {ParamDef{"check", check, false, Value()}};
   place.outputs = {OutputDef{"body", body}, OutputDef{"faces", coll}};
   place.fn = corridor_place;
-  for (OpDef *op : {&lane, &fit, &place}) {
+  OpDef clearance;
+  clearance.name = "corridor.clearance";
+  clearance.inputs = {in("points", coll), in("corridor", corridor), in("farthest", kFloat, number(50))};
+  clearance.outputs = {OutputDef{"values", column}};
+  clearance.fn = corridor_clearance;
+  for (OpDef *op : {&lane, &fit, &place, &clearance}) {
     op->tier = OpTier::Exact;
     if (table.add_op(std::move(*op), why) < 0) {
       return false;

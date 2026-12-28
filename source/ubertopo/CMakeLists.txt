@@ -113,7 +113,8 @@ add_library(ubertopo_shape STATIC
   shape/path/path_ops.cc shape/path/road_line.cc shape/path/stations.cc
   shape/profile/corner_checks.cc shape/profile/frame_fit.cc shape/profile/outline.cc shape/profile/profile.cc
   shape/profile/profile_ops.cc shape/profile/section.cc
-  shape/scatter/area_rows.cc shape/scatter/scatter_ops.cc
+  shape/scatter/area_rows.cc shape/scatter/level_distance.cc shape/scatter/nearest_line.cc
+  shape/scatter/query_ops.cc shape/scatter/scatter_ops.cc
   shape/sweep/face_cross.cc shape/sweep/mirror.cc shape/sweep/revolve.cc shape/sweep/sweep.cc shape/sweep/sweep_ops.cc
   shape/wire/wire.cc shape/wire/wire_list.cc shape/wire/wire_tube.cc)
 target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg)
@@ -123,7 +124,8 @@ target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo
 add_library(ubertopo_terrain STATIC gen/terrain/terrain.cc gen/terrain/ground_body.cc gen/terrain/follow.cc
             gen/terrain/terrain_ops.cc)
 target_link_libraries(ubertopo_terrain PUBLIC ubertopo_shape ubertopo_curves ubertopo_proc)
-add_library(ubertopo_road STATIC gen/road/lanes.cc gen/road/corridor.cc gen/road/fit_corridor.cc gen/road/road_ops.cc
+add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/road/corridor.cc gen/road/fit_corridor.cc
+            gen/road/road_ops.cc
             gen/road/fit/crossings.cc gen/road/fit/cuts.cc gen/road/fit/foot.cc gen/road/fit/lane_lines.cc
             gen/road/fit/near_itself.cc gen/road/fit/slope_fit.cc gen/road/fit/stations.cc
             gen/road/place/ground.cc gen/road/place/place_corridor.cc gen/road/place/place_ops.cc
