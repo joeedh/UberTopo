@@ -229,6 +229,7 @@ size 1000 1000
 - **`row`** (plan 9) is opaque: one row of a collection, for the inputs of groups (below).
 - **The list type `place_point`** (plan 9) has the fields `key`, `x`, `y` and `direction` in degrees, for `place.points`.
 - **The enum `mate`** has the one item `fastened`. It is a structural parameter of `place.mate`, so the graph text has the line `param type fastened`.
+- **The enum `joint`** (plan 9) has the items `revolute` and `slider`, for the structural parameter `kind` of `place.joint`.
 - **A list type** (`OpTable::add_list`) has a name and fields. A field has a type with literals, so there are no lists in lists (PD-014)
   and no `Ref` fields. No field can be called `length`, `active` or `before`.
   - A list is a value parameter of an op, or a value on links, also through groups. It is never a structural parameter, and it

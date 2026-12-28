@@ -101,7 +101,7 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 - **`kind`:** `revolute` turns about the connector's z axis, in degrees. `slider` shifts along it, in metres. The site turns everything and slides nothing. The slider is here because PD-009 names both types and it adds one line. It works, also on a tilted parent and in mirrored copies [run].
 - **`value`** is for all rows. **`values`**, a column, has one for each row and wins. The gate gives +60 to the left leaf and −60 to the right one.
 - **`offset`** is the fixed gap along z, as in `place.mate`. For a slider the two add up.
-- **`offsets`, `leasts`, `mosts`** are columns with one number for each row, as `values` is, and win over the single number. The op is in a kept text after this plan and can't get them later (PD-017). Without them, a table of doors in which each opens to another angle needs a node for each kind.
+- **`offsets`, `leasts`, `mosts`** are columns with one number for each row, as `values` is, and win over the single number. All four take whole numbers or floats. `offsets` of `place.mate` still takes only floats. The op is in a kept text after this plan and can't get them later (PD-017). Without them, a table of doors in which each opens to another angle needs a node for each kind.
 - **`least`, `most`:** a value outside is an error that names the row, the value and the limits [run]. It isn't cut off at the limit. The limit itself is allowed, and so are turns of more than 360 degrees if the limits allow them. A `least` above its `most` is an error of its own.
   - **The defaults are −180 and 180.**
   - A value beyond a limit by at most 1e-9 becomes the limit, because a calculated value can be rounded that far past it.
@@ -110,6 +110,8 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 - It keeps ids and draw keys. The bodies aren't touched, so another value runs 7 ops of 574 and makes no body [run].
 
 **Why a new op,** although PD-009 speaks of one op with several types: `place.mate` is in the kept texts and can't get inputs (PD-017). PD-028 says that a new feature then gets an op with a name of its own.
+
+**Built** in [stage 3](../2026-12-28-small-site-outcome/stage-3-joints.md). How to use it: [procedural-placements.md](../../design/procedural-placements.md#joints-parts-that-turn-or-slide).
 
 **What changes in existing code**
 - `read_placements` learns the five columns as a group: all or none, and only with `attached_to`. Before, they were refused, so no graph that runs today changes.
@@ -120,7 +122,7 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 
 - **What it is:** gate on post, post on wall, wall on gate. Each part has one parent, so a loop is a chain of parents that comes back.
 - **It is hard to make one:** `place.mate` and `place.joint` need the parents' finished table and refuse a parent among their own items. It takes two tables and columns that were put together by hand, or a table from a host. The pressure test made one of two tables with `column.lookup`, `attr.set` and `place.mate`. Today `read_assembly` reports nothing [run].
-- `read_assembly` follows the parents and reports a loop with the names of its parts. Each part is visited once, so the time grows only with the number of parts.
+- `read_assembly` follows the parents and reports a loop with the names of its parts. Each part is visited once, so the time grows only with the number of parts. Only the parts of the loop are reported, and the text names up to eight. It follows `attached_to` and not `connector_of`.
 - **A closed mechanism,** such as a four-bar linkage, needs two parents for one part. The record can't say that, and nothing here solves it.
 
 ## `assembly.place`

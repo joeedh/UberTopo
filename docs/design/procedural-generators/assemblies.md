@@ -44,23 +44,21 @@ the [tasklist](../../plans/procedural-tasklist.md).
 ### Minimum version
 **Built:**
 - **One placement record:** a row of a collection with an id, a prototype, a frame, a mirrored flag, any other columns, and the parent if the part is
-  attached. Instances and assemblies use it, and joints will. Scattered objects use the same rows, without a parent.
+  attached. Instances, assemblies and joints use it. Scattered objects use the same rows, without a parent.
 - **The frame is never relative to the parent.** A parent that is moved later leaves its parts behind, so a graph moves first and attaches afterwards.
 - **An assembly is several collections that refer to each other,** such as poles, arms and insulators.
-- **One type of mate:** `fastened`. Two connectors meet face to face, with an optional gap between them.
-- **Directed:** each part has one parent, which is a row of an earlier collection. `place.mate` refuses a parent among its own items.
+- **Three types of mate.** `place.mate` fastens a part: two connectors meet face to face, with an optional gap between them. `place.joint` also lets it turn (`revolute`) or slide (`slider`) by a value with limits. A value outside its limits is an error.
+- **Loops are reported** by the reader for hosts, with the parts of the loop.
+- **Directed:** each part has one parent, which is a row of an earlier collection. Both ops refuse a parent among their own items.
 - **A missing connector** stops the run. The error names the row and the connectors that there are.
 
 **For plan 9:**
-- **Mates that move:** revolute and slider, with values and limits. A value outside its limits is an error. The other types differ only in which
-  motions are free, so they can be added as data. [The columns for them](../../plans/2026-12-24-placement-record/record.md#room-for-joints-plan-9) have
-  reserved names.
-- **Loops are reported** with the path of parts, like untagged cycles in a graph. Today nobody notices a loop through two collections, and it does no harm.
 - **Joint motion is an input of the run.** The skeletal system in coredcc (PD-001) or a simulation can supply
   it.
-- **An assembly as one part** that is copied as a whole (PD-018).
+- **An assembly as one part** that is copied as a whole (PD-018), each copy with its own joint values.
 
 ### What waits
+- Other types of mate. They differ only in which motions are free.
 - A solver for closed loops, relations such as gears, tangent and width mates.
 - Attaching parts by searching for matching geometry, as Onshape's Replicate does. `place.connectors` covers
   the need with names.

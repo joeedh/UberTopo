@@ -1,6 +1,7 @@
 # Placements: parts that stand in many places
 
 Status: **built** by [procedural plan 4](../plans/2026-12-24-placement-record.md), merged on 2026-12-24 ([UberTopo#13](https://github.com/joeedh/UberTopo/pull/13)).
+[Joints](#joints-parts-that-turn-or-slide) were added by stage 3 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-3-joints.md)).
 The [outcome](../plans/2026-12-24-placement-record-outcome.md) has the measurements and what is open.
 
 This page is for people who write an op, a generator or a host. It says what exists and what to watch out for. The reasons are in the plan, whose
@@ -36,7 +37,9 @@ Everything is in `source/ubertopo/proc/nodes/place/`. It knows no geometry and d
 | `frame.*` | The type `frame`, its arithmetic, `frame.make`, `frame.split`, `column.frame`, `column.split_frame` | `add_frame_ops` |
 | `prototype.*` | The types `proto` and `connector`, `connector.add`, `proto.entry`, `column.lookup`, `switch.proto` | `add_prototype_ops` |
 | `prototype.*` | `proto.make.TYPE`, once for each type that can be a prototype | `add_prototypes` |
-| `placement.*`, `place_mate.cc`, `place_move.cc` | The agreed columns and their check, the enum `mate`, the seven `place.*` ops | `add_placement_ops` |
+| `placement.*`, `place_mate.cc`, `place_move.cc` | The agreed columns and their check, the enum `mate`, the seven `place.*` ops of plan 4 | `add_placement_ops` |
+| `joint.*` | The kinds of joint, their limits, and `attached_frame()`, the one function that calculates where an attached part stands | – |
+| `place_mate.cc` | `place.joint` and the enum `joint`. The op shares its code with `place.mate` | `add_place_joint` |
 | `assembly.*` | `read_assembly`, the reader for hosts. It isn't an op | – |
 
 - **The order:** `add_compare_op` and `add_collection_ops` come first, then the functions in the order of the table.
@@ -113,32 +116,40 @@ them along.
 | `attached_connector` | string | With `attached_to` | The name of the parent's connector |
 | `mate_connector` | string | With `attached_to` | The name of the part's own connector |
 | `mate_offset` | float | With `attached_to` | The gap between the two connectors, in metres |
+| `mate` | string | For a [joint](#joints-parts-that-turn-or-slide) | `fastened`, `revolute` or `slider`. Without the column every attached part is fastened |
+| `mate_value` | float | With `mate` | How far the joint is turned or shifted, in degrees or metres |
+| `mate_min`, `mate_max` | float | With `mate` | The limits of the value |
+| `mate_name` | string | With `mate` | The name of the joint, which may be empty |
 
 **Who writes them:**
 
-| Op | `frame` | `prototype` | `mirrored` | `scale` | `connector_of`, `connector` | `connector_kind` | The four columns of an attachment |
-|---|---|---|---|---|---|---|---|
-| `place.set` | Writes | Writes | Writes | – | – | – | – |
-| `place.at` | Keeps | Writes, or keeps the column | Keeps. With `mirror` = false it sets an existing column to false | Keeps | Keeps | Keeps | Drops |
-| `place.connectors` | Writes | Drops | Writes the instance's flag | Drops | Writes | Writes | Drops |
-| `place.mate` | Writes | Keeps | Keeps | Keeps | Drops | Keeps | Writes |
-| `place.move` | Writes | Keeps | Writes, always | Keeps | Keeps | Keeps | Keeps |
-| `place.offset`, `place.turn` | Writes | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps |
-| `wire.span` | Writes | Writes | Drops | Drops | Drops | Drops | Drops |
+| Op | `frame` | `prototype` | `mirrored` | `scale` | `connector_of`, `connector` | `connector_kind` | The four columns of an attachment | The five of a joint |
+|---|---|---|---|---|---|---|---|---|
+| `place.set` | Writes | Writes | Writes | – | – | – | – | – |
+| `place.at` | Keeps | Writes, or keeps the column | Keeps. With `mirror` = false it sets an existing column to false | Keeps | Keeps | Keeps | Drops | Drops |
+| `place.connectors` | Writes | Drops | Writes the instance's flag | Drops | Writes | Writes | Drops | Drops |
+| `place.mate` | Writes | Keeps | Keeps | Keeps | Drops | Keeps | Writes | Drops |
+| `place.joint` | Writes | Keeps | Keeps | Keeps | Drops | Keeps | Writes | Writes |
+| `place.move` | Writes | Keeps | Writes, always | Keeps | Keeps | Keeps | Keeps | Keeps |
+| `place.offset`, `place.turn` | Writes | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps |
+| `wire.span` | Writes | Writes | Drops | Drops | Drops | Drops | Drops | Drops |
+
+- **Ops that know nothing of placements,** such as `filter` and `attr.set`, keep all columns. `attr.join` adds the other table's columns with its prefix.
 
 - **No op makes the column `scale` by itself.** It comes from `attr.set`, with values from `column.math` for example.
 
-- **Attached and placed are different things.** Only `place.mate` attaches. A part that `place.at` puts on a connector stands there, but it isn't attached.
+- **Attached and placed are different things.** Only `place.mate` and `place.joint` attach. A part that `place.at` puts on a connector stands there, but it isn't attached.
 - **Refused by every op that reads placements:** a wrong cell type, one column of a group that belongs together without the others, both `connector_of`
   and `attached_to` in one table, and a size below 0.01 or above 100. The error about a size names the row. Whole numbers are a wrong cell type for `scale`.
-- **Reserved names,** also refused: `mate`, and every name that starts with `mate_` except the two above (plan 9).
+- **Also refused:** some of a joint's five columns without the others, a joint without `attached_to`, and a text in `mate` that is none of the three.
+- **Reserved names,** refused too: every name that starts with `mate_` and isn't in the table.
 
 ## Size
 
 **The order:** the points of the prototype are multiplied by the size, then y becomes −y if the row is mirrored, and then the frame turns and moves them.
 
 - **Connectors:** their positions grow with the part, and their directions stay.
-- **Lengths that a user types stay in metres,** whatever the size: `offset` and `offsets` of `place.mate`, the position in `by` and `each` of
+- **Lengths that a user types stay in metres,** whatever the size: `offset` and `offsets` of `place.mate` and `place.joint`, the value of a slider, the position in `by` and `each` of
   `place.turn`, and everything in `place.move` and `place.offset`.
 - **A part on a connector has its own size.** `place.connectors` leaves the column out, so a lamp on a pole of size 2 is a normal lamp at the right height.
   - **To pass the size on,** join the poles to the lamps by `connector_of` with a prefix such as `pole_`, and write `pole_scale` into `scale` with
@@ -192,11 +203,12 @@ All of them are exact (`OpTier::Exact`), and their only output is `items`.
 | `place.at` | `frames`: collection, `prototype`: optional, `mirror` = true | Makes a new instance for each row of `frames`. The prototype comes from the input or from the column `prototype` | Both the input and the column, or neither |
 | `place.connectors` | `items`, `name` | Gives the connectors of the instances as rows: the one called `name`, or all if `name` is empty | An instance without a connector of that name |
 | `place.mate` | `items`, `parents`, `connector`, `parent_connector`, `offset`, `offsets`: column, optional; parameter `type` = `fastened` | Moves and turns each part so that its `connector` meets the parent's | See below |
+| `place.joint` | Those of `place.mate`, and `value`, `values`, `least`, `leasts`, `most`, `mosts`, `name`, `names`; parameter `kind` = `revolute` or `slider` | The same, and then turns or slides the part | See [Joints](#joints-parts-that-turn-or-slide) |
 | `place.move` | `items`, `by`: frame, `mirrored` | Mirrors the collection if asked to, and then puts `by` before each frame | |
 | `place.offset` | `items`, `by`: column of vectors, `heights`: column of floats, both optional | Shifts each row in the space of the collection. Both inputs add up. Without either it gives `items` back | A row without a value |
 | `place.turn` | `items`, `by`: frame, `each`: column of frames | Turns each part in its own space and then places it as before. It needs exactly one of `by` and `each`. The turn is mirrored with the instance. A shift in it is in metres | An attached row, and a row without a value |
 
-- **A second column of frames** is refused by `place.mate`, `place.move`, `place.offset` and `place.turn`. Such a column, for example `to_frame` from an
+- **A second column of frames** is refused by `place.mate`, `place.joint`, `place.move`, `place.offset` and `place.turn`. Such a column, for example `to_frame` from an
   `attr.join`, would stay where it was. Take it out with `attr.remove`, or do the join later.
 - **Rows without a prototype,** such as stations, are fine for `place.at`, `place.move`, `place.offset` and `place.turn`.
 
@@ -209,6 +221,30 @@ All of them are exact (`OpTier::Exact`), and their only output is `items`.
 - **It refuses** a table with neither `connector_of` nor `attached_to`, a null ref, a parent that isn't in `parents` or is among `items`, a connector that
   the part or the parent doesn't have, and a row without a value in `offsets`. The error names the row and the connectors there are.
 - **The part's old frame doesn't matter.** A turn before `place.mate` is lost.
+
+### Joints: parts that turn or slide
+
+`place.joint` attaches a part as `place.mate` does, and then turns or slides it: a gate leaf on its post, or a camera on its mast.
+
+| Input | Column with one for each row | Default | Meaning |
+|---|---|---|---|
+| `value` | `values` | 0 | How far it is turned or shifted |
+| `least` | `leasts` | −180 | The lowest value that is allowed |
+| `most` | `mosts` | 180 | The highest one |
+| `name` | `names` | empty | What the joint is called. Several can have one name |
+
+- **`revolute`** turns the part about the z direction of the parent's connector, in degrees. **`slider`** shifts it along that direction, in metres, in addition to `offset`.
+- **The direction:** a positive angle turns the part counter-clockwise for someone who looks at the parent's connector from outside. On a hinge whose z points up, that is counter-clockwise on the map. On a mirrored parent it is the other way round.
+- **If a column is given, the single number beside it isn't used.** The columns `values`, `leasts`, `mosts` and `offsets` take whole numbers or floats. `offsets` of `place.mate` takes only floats.
+- **Both leaves of a gate** can come from one node. Give the left one a positive value and the right one a negative value, with limits to match.
+- **The limits are allowed themselves.** A value outside is an error: `row 0 (id …): its joint "left" has the value 101, but 0 to 100 degrees are allowed`.
+  - A value that is outside by at most 1e-9 becomes the limit, because a calculated value can be rounded that far.
+  - A `least` above the `most` is an error of its own.
+  - **The defaults are made for angles.** Give a slider limits of its own, because −180 to 180 means metres there. For more than half a turn, widen them.
+- **Quarter turns are exact,** also those beyond a whole turn, and a joint at 0 gives the same bits as `place.mate`.
+- **What another value costs:** the bodies, ids and draw keys stay. The frames are new for the part and for everything that later nodes attach to it.
+- **What hangs on the part** has to be attached after the joint, for example pales on a gate leaf, or a camera on a pan unit ([below](#parts-dont-follow-a-parent-that-is-moved-later)).
+- **To fasten a part that was on a joint,** use `place.mate`. It takes the joint's columns out.
 
 ### Parts don't follow a parent that is moved later
 
@@ -224,7 +260,7 @@ behind. No op notices.
 
 ### Detaching and copying
 
-- **To detach a part,** take out `attached_to`, `attached_connector`, `mate_connector` and `mate_offset` with `attr.remove`. Its frame and its id stay.
+- **To detach a part,** take out `attached_to`, `attached_connector`, `mate_connector` and `mate_offset` with `attr.remove`, and for a part on a joint also `mate`, `mate_value`, `mate_min`, `mate_max` and `mate_name`. Its frame and its id stay. The error of `place.turn` lists the names.
 - **To copy an assembly,** use its group again. All rows get new ids, and every ref names a row of the same copy. A table and its moved version have the
   same ids, so they can't both be shown.
 
@@ -236,7 +272,7 @@ behind. No op notices.
 | `place.at` | New, from the id of the row in `frames` | That of the row |
 | `place.connectors` | New, from the instance's id and the connector's name | From the instance's draw key and the connector's name |
 | `proto.entry` | From the node and the name | From the name |
-| `place.mate`, `place.move`, `place.offset`, `place.turn` | Kept | Kept |
+| `place.mate`, `place.joint`, `place.move`, `place.offset`, `place.turn` | Kept | Kept |
 
 - **Refs follow.** In `place.at` and `place.connectors` a ref that names a row of the input is changed to what was made from that row. So a station's
   `next` becomes the pole's `next`, and then the `next` of the pole's connector. Any other ref stays.
@@ -279,14 +315,17 @@ for (const AssemblyInstance &i : list.instances) {
 |---|---|---|
 | `ParentMissing` | An attached part whose parent is in none of the tables | A warning |
 | `ConnectorMissing` | An attached part whose connector, or its parent's, is no longer there | A warning |
-| `ConnectorsApart` | An attached part whose connectors don't meet, after a move or a new size | A warning |
+| `ConnectorsApart` | An attached part whose connectors don't meet, after a move, a new size or another value of the joint | A warning |
 | `PlacedConnectorMissing` | A part that was only placed on a connector that is no longer there | A hint |
 | `PlacedApart` | A part that was only placed and no longer stands on its connector | A hint |
+| `JointLimit` | A joint whose value is outside its limits, or whose limits are the wrong way round | A warning |
+| `Loop` | Parts that are attached to each other in a circle. The text names up to eight of them | A warning |
 
-- There is at most one report for each table and fault, with all its rows.
+- There is at most one report for each table and fault, with all its rows. A part can be in several reports.
+- **Loops:** no op can make one. It takes tables that were put together by hand, such as an `attached_to` from `attr.set`. Only the parts of the loop are reported, and not those that hang on it.
 - **Hints can be meant,** for example a lamp that was tilted on its pole. `attr.remove` of `connector_of` and `connector` ends the report.
 - **Not reported:** a part that was only placed, if its instance is in none of the tables; and a parent that was mirrored after its parts were attached, if
-  the connector lies in the plane y = 0.
+  the connector lies in the plane y = 0. A loop that goes through a part that was only placed isn't reported either.
 
 coredcc has no list of instances yet. [host.md](../plans/2026-12-24-placement-record/host.md) says what one needs.
 
@@ -299,6 +338,8 @@ coredcc has no list of instances yet. [host.md](../plans/2026-12-24-placement-re
   - **`connector_frame`** is for a connector. `own_connector` gives the same place in the part's own space, for example to add a gap with `with_gap`.
 - **Match columns by the ids of their rows,** never by place (`nodes/column_call.h`).
 - **Name what you make by both ids,** `make_id(instance, inner id)`, if you copy the content of prototypes. Turn the loops of mirrored instances round.
+- **An op that attaches parts,** or moves them with their joints, calculates their frames with `attached_frame()` (`nodes/place/joint.h`). Then the bits are those of the other ops. `check_joint()` checks a value against its limits.
+- **An op that makes new rows from attached ones** takes the columns out with `remove_attachment()`, which knows all nine.
 - **An op that changes frames** calls `only_one_frame`, so that no second column of frames is left behind.
 - **A pole has another id than its station,** because `place.at` makes new ones. So a column with values for the stations, such as ground heights, fits the
   stations and not the poles.
@@ -332,7 +373,8 @@ The cache and `RunLimits::max_bytes` count an object once, however many values h
 | `body.realize`, which copies instances into one body. A version for test bodies exists in `tests/support/proc/placement_ops.*` | Plan 6 (PD-025) |
 | Stations, wires, sweeps and arrays | Plan 6 |
 | Sizes that differ by direction | Nobody |
-| Joints, checks for loops, and assemblies that are copied as one part | Plan 9 |
+| Assemblies that are copied as one part, each copy with its own joint values | Stage 4 of plan 9 |
+| Relations between joints, such as gears, and closed mechanisms, such as a linkage of four bars | Nobody |
 | A list of instances in coredcc, and drawing them in forgedcc | Not planned yet |
 
 The [tasklist](../plans/procedural-tasklist.md#from-plan-4) has what plan 4 found for these plans.

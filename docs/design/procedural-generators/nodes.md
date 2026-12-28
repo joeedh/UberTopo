@@ -29,8 +29,8 @@ How to read the tables:
     That was unwieldy, so plan 5 made it an op.
   - Columns can hold frames and prototypes ([plan 4](../../plans/2026-12-24-placement-record-outcome.md)). `column.frame` makes frames from
     points and directions, and `column.lookup` finds prototypes by name.
-- **One mate op (PD-009):** fastening is `place.mate` with the type fastened. That type is
-  built, and stage 5 adds the moving ones to the same op.
+- **One mate op (PD-009):** fastening is `place.mate` with the type fastened. The
+  moving types are an op of their own, `place.joint`, because `place.mate` is in saved graphs and can't get inputs (PD-017, PD-028).
 
 ### Stage 0. Graph basics (no geometry)
 
@@ -209,7 +209,7 @@ All of these are built, by [plan 8](../../plans/2026-12-27-vegetation-stand.md).
 
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
-| `place.mate` (moving types) | Op | Place, two connectors, type, values, limits → Place | Adds revolute and slider to the stage 2 op; the free values are inputs | Kept | G5 | No | M |
+| `place.joint` | Op | As `place.mate`, with kind, value, limits and name, each also as a column → Coll | Attaches parts that turn (`revolute`) or slide (`slider`). Another value makes no body again | Kept | G5 | Yes, in [stage 3 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-3-joints.md) | M |
 | `profile.inset` | Op | Profile, distance → Profile | Moves edges inward; refuses if an edge would vanish | (source edge) | G5 | No (`curves/offset.h` offsets road curves only) | M |
 | a group with a `row` input (`group.map` in older documents) | Structural | Coll, other inputs → a column for each output | Runs the group once for each row. A rule for groups, not an op | The table's ids | G5 | Yes, in [stage 1 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-1-rows.md) | M |
 | `row.number` | Op | row, name → number | A number from a column of the row | – | G5 | Yes, in stage 1 of plan 9 | S |
