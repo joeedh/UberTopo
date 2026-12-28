@@ -128,6 +128,7 @@ All lengths are in metres. A value without a default has to be given.
 | | `step` | 50 | Greatest length of one piece of road. It changes the ids of the pieces |
 | | `material` | "grass" | Material of the slopes |
 | `corridor.place` | `check` | `quick` | `full` looks for all faults of the body, and takes minutes for a large tile |
+| `corridor.clearance` | `farthest` | 50 | Points that are farther from the road all get the next number above this one. Take at least the limit that you compare with |
 
 ## The grid and the tile
 
@@ -172,6 +173,7 @@ All lengths are in metres. A value without a default has to be given.
 - **Distances** are measured on the map, not along the slope.
 - **Stations with `even`** stand at both ends of each bend, with the keys `KEY/in` and `KEY/out` in the column `corner`, and at equal distances between.
 - **Things beside the road:** use `place.turn` with a frame that has the shift to the side. `place.offset` shifts all rows in the same direction.
+- **To keep things away from the road,** use `corridor.clearance` with their table and the `corridor`. It gives each row its distance from the nearest place of the road with its slopes, and 0 on them. Then `column.compare` and `filter`.
 - **A shape along the line** isn't possible yet. `sweep` refuses a path with bends or a profile.
 
 | Mistake | Message | What to do |

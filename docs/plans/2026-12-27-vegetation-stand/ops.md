@@ -76,19 +76,28 @@ After the arrow are the outputs with their names. `test_proc_stand_graphs` compa
 ### `query.inside`: points, area (profile) → `flags`
 
 - Whether x and y lie in the outline and in none of its holes. A point on a side counts as inside.
+- The decision is exact, and it is the one that `sample.lattice` makes.
 
 ### `query.distance`: points, curve, area, places (all optional), farthest (float = 50) → `values`, a column of floats
 
-- The level distance to the nearest thing that is given: the line of a curve, the sides of an area, or the frames of a table. It needs at least one. The table of ops can't express that, so a run without any fails. Inside an area the distance is 0.
-- **Beyond `farthest`** the value is `farthest`. So the values, and everything after them, stay equal when something moves farther away. A comparison has to use a smaller number, or it finds nothing beyond.
-- **Bends** are followed exactly to 1 mm.
+- The level distance to the nearest of everything that is given: the line of a curve, the sides of an area, or the frames of a table. Heights don't count. It needs at least one. The table of ops can't express that, so a run without any fails. An empty table counts as given, and nothing is near it.
+- **Inside an area** the distance is 0.
+- **Bends** are followed to 1 mm: arcs and transitions become straight pieces that are at most 0.49 mm (2⁻¹¹ m) away from them.
+- **Beyond `farthest`** the value is the next number above `farthest`. See below.
 
 ### `corridor.clearance`: points, corridor, farthest (float = 50) → `values`, a column of floats
 
-- How far a point is outside the foot of the road's slopes, measured straight across the road. On the road and on its slopes it is 0. Beyond `farthest` it is `farthest`.
-- **If several places on the road are straight across from a point,** as in a bend or between two branches, the smallest value counts.
-- **It isn't the distance to the nearest foot,** which can be a little smaller where the slopes change their width: 2.96 m instead of 3 m on the road of plan 7. If no place is found for a point that is near the road, the op fails and names the row.
-- Only points in boxes round pieces of the road are looked at. For a road of 2 km and 10 m that is about one point in 20, and with 50 m about one in 10. **Not checked.**
+- **The level distance to the nearest place of the road,** where the road is its lanes and its slopes. On the road and on its slopes it is 0. So it is measured to the foot of a slope, wherever the nearest foot is: also across a bend, on another branch, or round an end of the road.
+- **It never jumps.** From one point to another it changes by at most the distance between them. The feet are followed like bends, so they are at most 0.49 mm off.
+- **At the edge of the tile** the road goes on for at least 8 m along its line. If it leaves the tile at a very flat angle, below about 20°, a point at the edge that lies farther on can get a distance of more than 3 m although the road would pass closer outside the tile. The road that is drawn is never missed.
+- It doesn't fail for any point.
+- *Changed in stage 7:* draft 2 measured straight across the road. That is up to 6.7 m too much on roads whose slopes change their width, and it jumps at bends and ends.
+
+### Points that are too far away
+
+- `farthest` saves time, and it keeps the values equal when something moves far away. It can be 0.000001 to 268,435,456 m.
+- **`greater` works with every limit up to `farthest` itself.** With `farthest` = 3, a point 100 m away gets the next number above 3, so it is greater than 3.
+- **A limit above `farthest` finds nothing.** With `farthest` = 2 no point is "greater than 3", and the stand is empty. Nothing warns about that.
 
 ## Numbers of a stand
 
@@ -107,6 +116,7 @@ After the arrow are the outputs with their names. `test_proc_stand_graphs` compa
 
 ### `stand.measure`: items, crown (text = "crown") → `items`
 
+- **The height counts from the plant's frame** (z = 0), not from its lowest point. The trunks of `stand` begin 0.3 m below their frames, so that they don't hang in the air on a slope.
 - `crown` is the class of the crown's faces.
 - Adds the columns `height`, `crown_base` and `crown_radius`, in metres. They are measured on each prototype's body once and multiplied with the size. Rows are kept.
 - Trunk diameters aren't measured: the user gives them with `column.by_text`, times the size.
