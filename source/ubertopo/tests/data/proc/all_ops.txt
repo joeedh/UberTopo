@@ -33,6 +33,8 @@ type section_corner list key:string (key) x:float y:float class:string
 type mirror_plane enum yz zx xy
 type assembly opaque
 type text_number list text:string (key) number:float
+type row opaque
+type place_point list key:string (key) x:float y:float direction:float
 type terrain opaque
 type height_grid grid
 type lanes opaque
@@ -128,6 +130,10 @@ op query.distance 1 exact in points:coll optional curve:curve optional area:prof
 op aggregate 1 exact in items:coll optional before:column_name structural by:string param columns:column_name out items:coll
 op stand.measure 1 exact in items:coll in crown:string="crown" out items:coll
 op stand.layers 1 exact in items:coll in area:float in layer:float=1 in leaf_density:float optional leaf_densities:column in crown:string="crown" out items:coll
+op row.number 1 exact in row:row structural name:string out value:float
+op row.seed 1 exact in row:row in seed:int structural name:string out seed:int
+op place_point.add 1 exact optional before:place_point in key:string in x:float in y:float in direction:float out items:place_point
+op place.points 1 exact optional before:place_point param points:place_point out items:coll
 op terrain.grid 1 exact in spacing:float in margin:int=10 param heights:height_grid out terrain:terrain
 op terrain.body 1 exact in terrain:terrain in block:int=10 in material:string in depth:float=20 in earth:string="earth" out body:body
 op ground.height 1 exact in terrain:terrain in at:coll out height:column out normal:column

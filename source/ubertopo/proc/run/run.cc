@@ -1,9 +1,4 @@
-#include "ubertopo/proc/run/run.h"
-
-#include "ubertopo/proc/graph/script.h"
-#include "ubertopo/proc/run/op_call.h"
-
-#include "litestl/util/set.h"
+#include "ubertopo/proc/run/runner.h"
 
 #include <cmath>
 
@@ -57,159 +52,7 @@ void OpCall::keep(std::string_view kind, const Hash128 &key, const Datum &value)
   kept_made_++;
 }
 
-/* A definition, prepared for one run. */
-struct Plan {
-  const Definition *def = nullptr;
-  /* A script's nodes; def points here. */
-  Definition script;
-  /* What is evaluated at one go is a vertex: an op's node, one output of a group node, and at the
-   * end the inputs of the interface. By node: its first vertex. */
-  Vector<int> first_vertex;
-  int first_in = 0;
-  /* The definition's literals, and by node where its own start: value parameters, then inputs. */
-  Vector<Datum> literals;
-  Vector<int> first_literal;
-  /* How many of them belong to nodes; those of the results follow. */
-  int node_literals = 0;
-  /* By result: its literal, or -1. */
-  Vector<int> result_literal;
-  /* By node: for an op the part of the cache key that is the same in every instance, and for a
-   * feedback read the index of its write. */
-  Vector<Hash128> key;
-  Vector<int> write;
-};
-
-class Runner {
-public:
-  Runner(const Program &program, const OpTable &table, const Layout &layout, const RunValues &values,
-         const State &state, Cache &cache, const RunOptions &options, RunResult &result)
-      : program_(program), table_(table), layout_(layout), values_(values), state_(state), cache_(cache),
-        limits_(options.limits), tier_(options.tier), rule_(options.rule), data_(options.data), result_(result)
-  {
-  }
-
-  bool run();
-  /** Whether it got as far as evaluating something. */
-  bool started() const
-  {
-    return frames_.size() > 0;
-  }
-
-private:
-  /* An instance of a definition. */
-  struct Frame {
-    int def = 0;
-    int parent = -1;
-    /* Index of the group node in the parent. */
-    int node = 0;
-    int depth = 0;
-  };
-  struct Task {
-    int frame = 0;
-    int vertex = 0;
-  };
-  struct Slot {
-    bool done = false;
-    Vector<Datum, 1> values;
-  };
-  enum class Fetch : uint8_t { Ready, Pending };
-
-  /* For a Map, which hashes only the lower 32 bits of a number, so the frame has to get into them.
-   * This is splitmix64's mixing, which gives each key another number. */
-  static uint64_t key_of(Task t)
-  {
-    uint64_t z = uint64_t(uint32_t(t.frame)) << 32 | uint32_t(t.vertex);
-    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ull;
-    z = (z ^ (z >> 27)) * 0x94d049bb133111ebull;
-    return z ^ (z >> 31);
-  }
-  const Plan &plan(int frame) const
-  {
-    return plans_[frames_[frame].def];
-  }
-
-  bool prepare(int def);
-  bool check_tier(int def);
-  bool finish_state();
-  NodePath path_of(int frame, int64_t node) const;
-  int child(int frame, int node);
-  bool fail(int frame, int64_t node, ErrorCode code, string message);
-
-  Fetch fetch(int frame, const Source &source, int literal, TypeId type, Datum &out, Task &needed) const;
-  bool pull(int frame, const Source &source, int literal, TypeId type, Datum &out);
-  bool evaluate(Task first);
-  /* Works on the task on top of the stack: either finishes it or adds one that it needs. */
-  bool step();
-  bool step_input(Task t, int input);
-  bool step_group(Task t, int node, int output);
-  bool step_op(Task t, int node);
-  bool step_switch(Task t, int node);
-  bool call_op(Task t, int node, OpCall &call, Vector<Datum, 1> &out);
-  bool fetch_grid(int frame, int64_t node, const ParamDef &param, const Value &v, GridPtr &out);
-  /* leave_group() or enter_group(), or its result from the cache. */
-  bool cross(const Datum &v, int64_t node, bool leaving, Datum &out, string &why);
-  string origin(int frame, const Source &source) const;
-  /* The task on top of the stack has its values. @p bytes is the part of the statistics that they belong to;
-   * the node, one of the frame, is to blame if they are too many. */
-  bool done(Task t, Vector<Datum, 1> values, int64_t &bytes, int frame, int64_t node);
-  bool done(Task t, Datum value, int64_t &bytes, int frame, int64_t node)
-  {
-    Vector<Datum, 1> values;
-    values.append(std::move(value));
-    return done(t, std::move(values), bytes, frame, node);
-  }
-  bool count_given();
-  /* False if the run has too many bytes with it. */
-  bool count(const Datum &v, int64_t &bytes);
-  bool within_bytes() const
-  {
-    const RunStats &s = result_.stats;
-    return s.given_bytes + s.result_bytes + s.renamed_bytes <= limits_.max_bytes;
-  }
-
-  const Program &program_;
-  const OpTable &table_;
-  const Layout &layout_;
-  const RunValues &values_;
-  const State &state_;
-  Cache &cache_;
-  const RunLimits &limits_;
-  const RunTier tier_;
-  const RuleSwitches &rule_;
-  const DataSource *data_;
-  RunResult &result_;
-
-  Vector<Plan> plans_;
-  Vector<Datum> inputs_;
-  Vector<Frame> frames_;
-  litestl::util::Map<uint64_t, int> children_;
-  litestl::util::Map<uint64_t, Slot> slots_;
-  Vector<Task> stack_;
-  /* Feedback reads that were evaluated. */
-  Vector<Task> reads_;
-  /* What data_ gave, for other ops with the same grid. */
-  litestl::util::Map<Hash128, GridPtr> grids_;
-  /* Values, their objects and the parts of those that were counted. A slot, a literal or grids_ holds each until
-   * the end, so no other one gets its address. */
-  litestl::util::Set<const void *> counted_;
-  /* Of the value that is being counted; here so that its memory is used again. */
-  Vector<Part> parts_;
-};
-
 static constexpr const char *kTooManyBytes = "the values of the run take too many bytes";
-
-bool Runner::fail(int frame, int64_t node, ErrorCode code, string message)
-{
-  Error &e = result_.error;
-  e = Error();
-  e.code = code;
-  e.def = frames_[frame].def;
-  e.def_label = program_.defs[e.def].label;
-  e.node = node;
-  e.instance = path_text(path_of(frame, node));
-  e.message = std::move(message);
-  return false;
-}
 
 NodePath Runner::path_of(int frame, int64_t node) const
 {
@@ -225,16 +68,6 @@ NodePath Runner::path_of(int frame, int64_t node) const
     std::swap(path[i], path[int(--j)]);
   }
   return path;
-}
-
-static int index_of(const Definition &def, int64_t node)
-{
-  return int(find_node(def, node) - def.nodes.data());
-}
-
-static int socket_index(const Vector<InterfaceSocket, 1> &sockets, int64_t id)
-{
-  return int(find_socket(sockets, id) - sockets.data());
 }
 
 bool Runner::prepare(int d)
@@ -266,6 +99,7 @@ bool Runner::prepare(int d)
       literal += in.source.kind == Source::Kind::Value;
     }
     p.key.append(Hash128());
+    p.table_input.append(table_input(program_, table_, types_, *p.def, node));
     if (node.group >= 0) {
       p.first_in += int(program_.defs[node.group].outs.size());
       continue;
@@ -308,27 +142,6 @@ bool Runner::check_tier(int d)
     }
   }
   return true;
-}
-
-/* Where the literal of a node's input is. */
-static int literal_of(const Plan &p, const OpTable &table, int node, int input)
-{
-  const Node &n = p.def->nodes[node];
-  int at = p.first_literal[node];
-  const OpDef *op = table.op(n.op);
-  for (size_t i = 0; op && i < op->params.size(); i++) {
-    at += !op->params[i].structural;
-  }
-  for (int i = 0; i < input; i++) {
-    at += n.inputs[i].source.kind == Source::Kind::Value;
-  }
-  return at;
-}
-
-/* The input of a switch that its choice names. */
-static int chosen_side(const Datum &choice)
-{
-  return choice.value().b ? 2 : 1;
 }
 
 int Runner::child(int frame, int node)
@@ -503,6 +316,9 @@ bool Runner::step_input(Task t, int input)
     return done(t, inputs_[input], result_.stats.given_bytes, t.frame, 0);
   }
   const Plan &outer = plan(f.parent);
+  if (f.row >= 0 && input == outer.table_input[f.node]) {
+    return give_row(t, f);
+  }
   const Node &node = outer.def->nodes[f.node];
   Datum v;
   Task needed;
@@ -521,6 +337,9 @@ bool Runner::step_input(Task t, int input)
 
 bool Runner::step_group(Task t, int node, int output)
 {
+  if (plan(t.frame).table_input[node] >= 0) {
+    return step_rows(t, node, output);
+  }
   const int inner = child(t.frame, node);
   const Plan &p = plan(inner);
   const int64_t id = plan(t.frame).def->nodes[node].id;
@@ -820,47 +639,6 @@ bool Runner::call_op(Task t, int n, OpCall &call, Vector<Datum, 1> &out)
   }
   cache_.insert(table_, key, out);
   return true;
-}
-
-/* " is from d1/41 (instance 30/41)": the op that gave a value, looked for through groups and switches. */
-string Runner::origin(int frame, const Source &source) const
-{
-  Source s = source;
-  while (true) {
-    const Plan &p = plan(frame);
-    const Frame &f = frames_[frame];
-    if (s.kind == Source::Kind::In && f.parent >= 0) {
-      s = plan(f.parent).def->nodes[f.node].inputs[socket_index(p.def->ins, s.id)].source;
-      frame = f.parent;
-      continue;
-    }
-    if (s.kind != Source::Kind::Node) {
-      return s.kind == Source::Kind::In ? " is an input of the run" : " isn't linked to a node";
-    }
-    const int n = index_of(*p.def, s.id);
-    const Node &node = p.def->nodes[n];
-    const OpDef *op = table_.op(node.op);
-    if (op && op->role == OpRole::Switch) {
-      Datum choice; /* there already, as the switch has given its value */
-      Task needed;
-      fetch(frame, node.inputs[0].source, literal_of(p, table_, n, 0), kBool, choice, needed);
-      s = node.inputs[chosen_side(choice)].source;
-      continue;
-    }
-    const int *inner = node.group < 0 ? nullptr : children_.lookup_ptr(key_of(Task{frame, n}));
-    if (!inner) {
-      string out = " is from ";
-      append(out, view(program_.defs[f.def].label));
-      out += '/';
-      append_int(out, s.id);
-      append(out, " (instance ");
-      append(out, view(path_text(path_of(frame, s.id))));
-      out += ')';
-      return out;
-    }
-    s = plan(*inner).def->results[socket_index(plan(*inner).def->outs, s.output)].source;
-    frame = *inner;
-  }
 }
 
 bool Runner::pull(int frame, const Source &source, int literal, TypeId type, Datum &out)

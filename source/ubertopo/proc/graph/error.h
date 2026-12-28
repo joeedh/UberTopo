@@ -72,6 +72,9 @@ struct Error {
   int64_t node = 0;
   /** In a run: the group nodes from the root to the node, and the node itself, as `30/9/41`. */
   string instance;
+  /** In a run, inside a group that runs once for each row of a table: which row it was, as `for row 4 (key "store")`. If
+   * several groups do that, the innermost comes first. */
+  string row;
   /** From 1; 0 when the error isn't about a line. */
   int line = 0;
   string message;

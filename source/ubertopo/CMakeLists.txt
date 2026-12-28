@@ -14,16 +14,18 @@ target_link_libraries(ubertopo_ident INTERFACE util)
 # proc/: the procedural graph's IR, its text form and the op table (plan
 # 2026-12-23-bridge-spike). A run part: no coredcc, and no geometry either (DEC-027).
 add_library(ubertopo_proc STATIC
-  proc/graph/check.cc proc/graph/op_table.cc proc/graph/script.cc proc/graph/values.cc
+  proc/graph/check.cc proc/graph/op_table.cc proc/graph/row_groups.cc proc/graph/script.cc proc/graph/values.cc
   proc/nodes/columns/collection.cc proc/nodes/columns/collection_form.cc proc/nodes/columns/collection_ops.cc
   proc/nodes/columns/column_call.cc proc/nodes/columns/column_choice.cc proc/nodes/columns/column_ops.cc
   proc/nodes/columns/compare.cc proc/nodes/columns/number_ops.cc proc/nodes/columns/random_pick.cc
   proc/nodes/columns/text_ops.cc proc/nodes/columns/vector_ops.cc
   proc/nodes/place/assembly.cc proc/nodes/place/frame.cc proc/nodes/place/layout.cc proc/nodes/place/place_mate.cc
-  proc/nodes/place/place_move.cc proc/nodes/place/placement.cc proc/nodes/place/prototype.cc
+  proc/nodes/place/place_move.cc proc/nodes/place/placement.cc proc/nodes/place/points.cc
+  proc/nodes/place/prototype.cc proc/nodes/row/row.cc
   proc/nodes/scatter/aggregate.cc proc/nodes/scatter/noise.cc proc/nodes/scatter/prune_spacing.cc
   proc/nodes/scatter/random_rows.cc proc/nodes/scatter/spacing.cc
-  proc/run/cache.cc proc/run/ids.cc proc/run/pair_lists.cc proc/run/run.cc proc/run/sorted_ids.cc proc/run/state.cc
+  proc/run/cache.cc proc/run/ids.cc proc/run/pair_lists.cc proc/run/run.cc proc/run/run_rows.cc
+  proc/run/sorted_ids.cc proc/run/state.cc
   proc/text/line_reader.cc proc/text/read_graph.cc proc/text/text.cc proc/text/write_graph.cc
   proc/value/data_source.cc proc/value/datum.cc proc/value/grid.cc proc/value/list.cc)
 target_link_libraries(ubertopo_proc PUBLIC ubertopo_ident detmath util)
