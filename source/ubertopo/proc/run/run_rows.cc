@@ -35,7 +35,7 @@ bool Runner::row_frames(Task group, int rows, int &first)
   }
   result_.stats.steps += rows;
   if (result_.stats.steps > limits_.max_steps) {
-    return fail(group.frame, node.id, ErrorCode::TooLarge, "the run takes too many steps");
+    return fail_run(group.frame, node.id, ErrorCode::TooLarge, "the run takes too many steps");
   }
   first = int(frames_.size());
   Frame f;
