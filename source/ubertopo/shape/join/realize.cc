@@ -329,8 +329,8 @@ static bool is_valid(BodyParts parts, string &why)
 }
 
 /* Checks the instances that are copied, each alone. Faces of two groups don't touch, and the union has checked what is
- * joined, so that is enough for all together. An instance that is only shifted, mirrored and turned by quarters is as
- * valid as its body, which is checked once. */
+ * joined, so that is enough for all together. An instance in the size 1 that is only shifted, mirrored and turned by
+ * quarters is as valid as its body, which is checked once. */
 bool Assembled::check_copies()
 {
   Vector<uint8_t> checked; /* by body */

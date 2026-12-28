@@ -550,12 +550,13 @@ void times()
     printf("84,000 copies, %-9s: rows %.2f ms, mesh %.2f ms, list %.2f ms; %d copies\n", sizes, rows, mesh, list,
            int(m.copies.size()));
   }
-  for (const char *sizes : {"no column", "ones", "sizes"}) {
+  for (const char *sizes : {"no column", "ones", "sizes", "turned"}) {
     PartRows blocks = {"blocks", post(12, 0.4), many_places(400, 5)};
+    /* a part that is turned by an odd angle is checked by itself, as one with a size is */
     for (Placed &p : blocks.rows) {
-      p.frame = frame_at(p.frame.at[0], p.frame.at[1], p.frame.at[2]);
+      p.frame = sizes[0] == 't' ? p.frame : frame_at(p.frame.at[0], p.frame.at[1], p.frame.at[2]);
     }
-    if (sizes[0] != 'n') {
+    if (sizes[0] == 'o' || sizes[0] == 's') {
       blocks.change = with_sizes(sizes[0] == 'o' ? std::vector<double>{1} : std::vector<double>{0.8, 1.37, 1, 0.55, 1.2});
     }
     b.give({blocks});
