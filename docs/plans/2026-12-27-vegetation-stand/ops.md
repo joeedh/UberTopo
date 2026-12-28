@@ -23,22 +23,26 @@ After the arrow are the outputs with their names. `test_proc_stand_graphs` compa
 
 ### `sample.lattice`: area (profile), spacing (float), seed (int) → `items`
 
-- One point for each square cell of a grid that is fixed in the world, with cells of `spacing` metres. The point can lie anywhere in its cell. Only points inside `area` are given.
+- One point for each square cell of a grid that is fixed in the world, with cells of `spacing` metres. The point can lie anywhere in its cell. Only points inside `area` are given. A point on a side of the area, or on a side of a hole, counts as inside.
+- **Order of the rows:** by the cell's number along y, then by the one along x.
 - **Columns:** `frame`, with z = 0 and no turn.
 - **Id:** from the node, the cell's two numbers, and the bits of `spacing`. **Draw key:** from the cell's two numbers and the bits of `spacing`. Two nodes with equal spacing and seed give the same places, so a second grid needs another seed.
 - **The place in the cell** comes from the draw key and `seed`. So another seed moves the points and keeps their ids.
-- **Refused:** a spacing below 0.1 m, and more than 4 million cells in the area's box.
+- **Refused:** a spacing below 0.1 m or above 67,108,864 m (the largest coordinate), and more than 4 million cells in the area's box.
 - **For masks that change,** use an area that is larger than the mask, and `query.inside` after `prune.spacing`.
 
 ### `field.noise`: points, seed (int), size (float, metres), octaves (int = 1) → `values`, a column of floats
 
 - Smooth noise at x and y of `frame`. `size` is about the distance between two hills. Each further octave has half the size and half the height.
-- It needs only sums, products and `floor`.
-- Values lie between −1 and 1 for one octave, and in practice between −0.7 and 0.7. The guide has a table of how much of the ground lies above a limit.
+- It needs only sums, products, a division by the size and rounding down.
+- The value follows from the place and not from the row, so two rows at one place get the same.
+- Values lie between −0.71 and 0.71 for one octave, and in practice between −0.95 and 0.95 for more. The sum of the octaves isn't scaled. [The outcome](../2026-12-27-vegetation-stand-outcome/stage-5-points.md#how-the-noise-is-spread) has a table of how much of the ground lies above a limit, for the guide.
+- **Refused:** a size below 0.01 m, fewer than 1 or more than 16 octaves, and a point that is more than 2^51 cells of the smallest octave from the origin.
 
 ### `random.value`: items, seed (int), from (float = 0), to (float = 1) → `values`, a column of floats; parameter `name`
 
-- Evenly spread numbers, from each row's draw key, as `random.pick` does it, but from a stream of its own, so that a size doesn't go with a species. `to` itself is never given.
+- Evenly spread numbers, from each row's draw key, as `random.pick` does it, but from a stream of its own, so that a size doesn't go with a species. `to` itself is never given, unless it equals `from`.
+- **Refused:** `from` above `to`.
 
 ### `random.turn`: items, seed (int) → `values`, a column of frames; parameter `name`
 
@@ -48,6 +52,7 @@ After the arrow are the outputs with their names. `test_proc_stand_graphs` compa
 ### `column.join_text`: a, b (columns of texts), between (text = "") → `values`, a column of texts
 
 - The text of `a`, then `between`, then the text of `b`. With it, a species and the number of a shape give the name of a prototype (found in stage 2).
+- The rows of `b` are found by their ids. Both columns need the same rows, in any order.
 
 ### `column.by_text`: keys (column of texts), before (optional) → `values`, a column of floats; parameter `numbers`
 

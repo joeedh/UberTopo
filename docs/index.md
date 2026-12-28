@@ -136,6 +136,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-2-graphs.md](plans/2026-12-27-vegetation-stand-outcome/stage-2-graphs.md) — Both graphs as text, what changed in the ops, what is awkward
   - [stage-3-size.md](plans/2026-12-27-vegetation-stand-outcome/stage-3-size.md) — A size for each instance in the ops, and what drawing and joining needed for it
   - [stage-4-size-shown.md](plans/2026-12-27-vegetation-stand-outcome/stage-4-size-shown.md) — That size in areas, thicknesses, picking and `body.realize`, the limits, what it does to curved faces, and times
+  - [stage-5-points.md](plans/2026-12-27-vegetation-stand-outcome/stage-5-points.md) — Points on a fixed grid, noise, random numbers and turns: how the noise is spread, which ops run again after a change, times, and faults
 - [2026-12-24-generated-output-outcome.md](plans/2026-12-24-generated-output-outcome.md) — Its outcome so far. Stage 1: the kit `ubertopo.procedural` and one table with all ops. Stage 2: the block `ubertopo.Generated`, `Generators`, picking, kept documents. Stage 4: references to faces, spaces for a cut
 - [2026-12-24-simple-building-outcome.md](plans/2026-12-24-simple-building-outcome.md) — The outcome of plan 5: what is built, what differs from the plan, the proofs, the times, what isn't tested, and what is left for later plans. By stage, in `plans/2026-12-24-simple-building-outcome/`:
   - [stage-1-outlines.md](plans/2026-12-24-simple-building-outcome/stage-1-outlines.md) — Small ops on tables, `layout.grid`, outlines

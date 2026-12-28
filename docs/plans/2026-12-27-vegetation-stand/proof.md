@@ -9,8 +9,8 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 2.
 1. `sample.lattice` over the whole tile, every 3 m.
 2. **Species:** `random.pick` among oak, pine and hazel, whose weights are the shares. `column.by_text` for the radius, and `random.value` for the size.
 3. `prune.spacing` with radius × size. Large plants have priority.
-4. **Only now** the shape: a `random.pick` among three names for each species (`oak 1` to `hazel 3`), and `select` by the species. `column.lookup` for the prototype, from a table of `proto.entry` rows. `ground.height` and `place.offset` for z, `column.split_frame`, `random.direction` and `column.frame` for the turn, `attr.set` with `scale`, and `place.at`.
-5. **Masks:** `field.noise` above a limit, `query.inside` for the stand's outline and for a clearing, `corridor.clearance` above 3 m, `query.distance` above 8 m from a power line. `logic` joins them, and `filter` applies them.
+4. **Masks:** `field.noise` above a limit, `query.inside` for the stand's outline and for a clearing, `corridor.clearance` above 3 m, `query.distance` above 8 m from a power line. `logic` joins them, and `filter` applies them to the rows of `prune.spacing`.
+5. **Only now** the placing: `ground.height` and `place.offset` for z, `random.turn` and `place.turn` for the turn. Then the shape: a `random.pick` among `1`, `2` and `3`, and `column.join_text` with the species for a name (`oak 1` to `hazel 3`). `column.lookup` for the prototype, from a table of `proto.entry` rows, `attr.set`, and `place.at`.
 6. **The record,** a group: `stand.measure`, `aggregate`, `stand.layers`, `profile.area`, `column.math`.
 
 **`hedge`:** shrubs along a curve, by `curve.stations`, with sizes, and a nest box on the connector of each tenth plant. It shows sizes with connectors.
@@ -23,7 +23,7 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 2.
 |---|---|
 | S1 | The noise's limit goes down: every old plant is still there with an equal id, frame, size and prototype |
 | S2 | The clearing moves: the plants that differ are exactly those in one of the two clearings |
-| S3 | The road moves: the plants that differ are exactly those with less than 3 m clearance to one of the two roads. The ops before the masks don't run |
+| S3 | The road moves: the plants that differ are exactly those with less than 3 m clearance to one of the two roads. The ops before the masks don't run, and neither does the noise |
 | S4 | A road that moves where there are no plants: nothing after the flags runs |
 | S5 | The tile is cut in half: plants more than 40 m from the cut are equal. That holds for this proof's priority, not for every one |
 | S6 | No two plants are closer than the sum of their radii, and no point that was dropped could stand |
@@ -37,7 +37,7 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 2.
 
 ## The tests
 
-- `test_proc_scatter`, `test_shape_queries`, `test_road_clearance`, `test_proc_aggregate`, `test_shape_stand`, `test_proc_stand_proof`, and more cases in the tests of placements.
+- `test_proc_scatter`, `test_shape_lattice`, `test_shape_queries`, `test_road_clearance`, `test_proc_aggregate`, `test_shape_stand`, `test_proc_stand_proof`, and more cases in the tests of placements.
 - **Hostile inputs:** a distance that is compared with `farthest` itself, areas far from the origin, spacing below the least, no rows, NaN in a column, radii of 0, all points in one place, 1 million rows in one spot.
 - **Kept text:** `stand` with 60 m of ground, once the plan is finished.
 - **Pictures** in forgedcc after stages 6 and 10, on the graphics card: from above to see patterns, from the ground, and in the cut view with a vertical plane.
