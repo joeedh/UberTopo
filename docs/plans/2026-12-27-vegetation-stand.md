@@ -15,7 +15,7 @@ A graph covers ground with trees and shrubs. The user states the area, the speci
 - **The stand record** describes the same plants as numbers, for simulations that treat vegetation as a volume (requirement R9): stems per hectare, heights, trunk diameters, and the leaf area in each layer of height. It is calculated from the plants that stand there and from their shapes. Only the trunk diameters are numbers that the user gives.
 - **What stays the same when something changes:** a clearing, a density or a road that changes adds or removes plants. No other plant moves, turns, changes its species or gets another id.
 - **What does change more than one might expect:** knobs that act before the spacing. One percent more oak replaces about 5% of the plants, and the shares that stand differ from those of the seedlings ([section 3](#3-what-was-tried)).
-- **New ops:** `sample.lattice`, `field.noise`, `random.value`, `random.direction`, `column.by_text`, `prune.spacing`, `query.inside`, `query.distance`, `corridor.clearance`, `aggregate`, `stand.measure`, `stand.layers`, `profile.area`.
+- **New ops:** `sample.lattice`, `field.noise`, `random.value`, `random.turn`, `column.by_text`, `column.join_text`, `prune.spacing`, `query.inside`, `query.distance`, `corridor.clearance`, `aggregate`, `stand.measure`, `stand.layers`, `profile.area`.
 - **Before the ops,** tables of 100,000 rows have to become faster. The way is tried: the ops measured get 1.2 to 68 times faster ([section 3](#3-what-was-tried)).
 
 **Not built here:**
@@ -144,7 +144,7 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 2. **The main graph as text,** with the new ops declared in a test but not built. It has to pass the checks of names and types. This finds missing ops now and not at the end.
 3. **A size for each instance, in `proc/`:** the column, the matrix, connectors, `place.mate`, `place.turn`, assemblies.
 4. **A size in what is shown:** faces' areas and normals, the drawn mesh and copies, wires, picking, `body.realize`. Tested against bodies that are made in that size.
-5. **Points and randomness:** `sample.lattice`, `profile.area`, `field.noise`, `random.value`, `random.direction`, `column.by_text`.
+5. **Points and randomness:** `sample.lattice`, `profile.area`, `field.noise`, `random.value`, `random.turn`, `column.by_text`, `column.join_text`.
 6. **`prune.spacing`,** compared with a plain version, on random points and in other orders of rows. **Then a first picture** from a local build of forgedcc, to look for patterns.
 7. **Queries:** `query.inside`, `query.distance`, `corridor.clearance`. Compared with a dense search of the same definition.
 8. **The record:** `aggregate`, `stand.measure`, `stand.layers`. Compared with exact volumes of cones and cylinders.

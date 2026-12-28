@@ -40,9 +40,14 @@ After the arrow are the outputs with their names. `test_proc_stand_graphs` compa
 
 - Evenly spread numbers, from each row's draw key, as `random.pick` does it, but from a stream of its own, so that a size doesn't go with a species. `to` itself is never given.
 
-### `random.direction`: items, seed (int) → `values`, a column of vectors; parameter `name`
+### `random.turn`: items, seed (int) → `values`, a column of frames; parameter `name`
 
-- A level direction of length 1, evenly spread round the circle. `column.frame` takes it as x and gives a turned frame.
+- A frame at the origin with z up and x in a random level direction, evenly spread round the circle. `place.turn` takes it as `each`.
+- It replaces the op `random.direction` that the plan had first. Turning a plant then takes 2 nodes instead of 5 (found in stage 2).
+
+### `column.join_text`: a, b (columns of texts), between (text = "") → `values`, a column of texts
+
+- The text of `a`, then `between`, then the text of `b`. With it, a species and the number of a shape give the name of a prototype (found in stage 2).
 
 ### `column.by_text`: keys (column of texts), before (optional) → `values`, a column of floats; parameter `numbers`
 
