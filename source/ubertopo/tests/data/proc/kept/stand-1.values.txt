@@ -12,9 +12,9 @@ list d3/102.choices choice 3 item weight
   row "pine" 0.3
   row "hazel" 0.3
 list d3/104.numbers text_number 3 text number
-  row "oak" 4
-  row "pine" 3
-  row "hazel" 1.5
+  row "oak" 1.6
+  row "pine" 1.2
+  row "hazel" 0.6
 value d3/107.number 0
 value d3/108.radius 1
 value d4/101.size 25
@@ -218,7 +218,7 @@ value d9/93.2 "hazel 1"
 value d9/93.4 "hazel 2"
 value d9/93.6 "hazel 3"
 value d9/93.8 16
-value d9/101.2 3
+value d9/101.2 1.5
 value d9/101.3 1
 value d9/101.4 0.7
 value d9/101.5 1.3

@@ -52,9 +52,9 @@ constexpr Kept kKept[] = {
     {"terrain-road-1", "0b5901cf9348c9586caab0873d830236", "8b78a8961d9bd003e749cce3e00ca4db",
      "171c4319f659f0433f19187884314088",
      "1(1) 38", true},
-    {"stand-1", "b48ed83d05e65dcb6f20ab643fa96e2b", "eb35ec8b0e427b90f88f69f8fbe47039",
-     "06820d5ceb90264d87c874aaf4ad22e2",
-     "1(1) 11(6) 1 3 25", true},
+    {"stand-1", "b48ed83d05e65dcb6f20ab643fa96e2b", "1f9f5fa388474745b0b3f24c24be0686",
+     "2f926146dccd636f2ff0a8d50ca7f72b",
+     "1(1) 100(9) 1 3 26", true},
 };
 
 std::string text_hash(const std::string &text)
