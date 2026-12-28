@@ -4,6 +4,7 @@
  *   test_shape_stand --times    measures the two ops with 40,000 plants */
 
 #include "support/cut_volume.h"
+#include "support/has_part.h"
 #include "support/proc_op_times.h"
 #include "support/shape_curved.h"
 #include "support/shape_joins.h"
@@ -203,14 +204,6 @@ bool is_close(double got, double want, double size = 0)
     fprintf(stderr, "  got %.17g, wanted %.17g\n", got, want);
   }
   return good;
-}
-bool has(const std::string &text, const char *part)
-{
-  if (text.find(part) == std::string::npos) {
-    fprintf(stderr, "  got:    %s\n  wanted: %s\n", text.c_str(), part);
-    return false;
-  }
-  return true;
 }
 std::string error_of(const std::vector<Maker> &bodies, const std::vector<Plant> &plants, const Asked &asked = {})
 {

@@ -291,23 +291,6 @@ void test_room(const Kept &room)
 
 /* ---- S8 ---- */
 
-const OpTable &reverse_table()
-{
-  static const OpTable table = [] {
-    OpTable t = product_table();
-    OpDef op;
-    op.name = "x.reverse";
-    op.inputs.append(InputDef{"items", t.find_type(kCollType), false, Value()});
-    op.outputs.append(OutputDef{"items", t.find_type(kCollType)});
-    op.fn = test::detail::reverse_rows;
-    op.tier = OpTier::Exact;
-    string why;
-    UT_CHECK(t.add_op(std::move(op), why) >= 0);
-    return t;
-  }();
-  return table;
-}
-
 /* The seedlings are turned round before anything looks at them. */
 void test_order(const Kept &before)
 {

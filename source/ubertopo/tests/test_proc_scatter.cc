@@ -15,15 +15,6 @@ using namespace ubertopo::test;
 
 namespace {
 
-bool has(const std::string &text, const char *part)
-{
-  if (text.find(part) == std::string::npos) {
-    fprintf(stderr, "  got:    %s\n  wanted: %s\n", text.c_str(), part);
-    return false;
-  }
-  return true;
-}
-
 using Given = std::map<std::string, From>;
 
 /* The values of the op at the points, or the error. */

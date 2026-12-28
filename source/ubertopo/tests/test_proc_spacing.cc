@@ -513,14 +513,6 @@ std::string error_of(const Plants &plants, int given, double radius = 1)
   Spacing b(plants, given, radius);
   return b.attempt() ? "" : b.r.error.describe().c_str();
 }
-bool has(const std::string &text, const char *part)
-{
-  if (text.find(part) == std::string::npos) {
-    fprintf(stderr, "  got:    %s\n  wanted: %s\n", text.c_str(), part);
-    return false;
-  }
-  return true;
-}
 
 void test_edges()
 {

@@ -20,6 +20,24 @@ inline std::string without_lines(const std::string &text, size_t from, const cha
   return out;
 }
 
+/** product_table() with the op `x.reverse`, which reverses the order of the rows. */
+inline const OpTable &reverse_table()
+{
+  static const OpTable table = [] {
+    OpTable t = product_table();
+    OpDef op;
+    op.name = "x.reverse";
+    op.inputs.append(InputDef{"items", t.find_type(kCollType), false, Value()});
+    op.outputs.append(OutputDef{"items", t.find_type(kCollType)});
+    op.fn = detail::reverse_rows;
+    op.tier = OpTier::Exact;
+    string why;
+    UT_CHECK(t.add_op(std::move(op), why) >= 0);
+    return t;
+  }();
+  return table;
+}
+
 /** A graph with the values of a file and changes in its text. The root comes last in a text, so the lines before the
  * end belong to it. */
 struct StandBench : Bench {

@@ -58,14 +58,6 @@ std::string error_of(const std::vector<Cell> &cells, const char *by, const Names
   UT_CHECK(!b.attempt());
   return b.r.error.describe().c_str();
 }
-bool has(const std::string &text, const char *part)
-{
-  if (text.find(part) == std::string::npos) {
-    fprintf(stderr, "  got:    %s\n  wanted: %s\n", text.c_str(), part);
-    return false;
-  }
-  return true;
-}
 double value(const Collection &items, const char *name, int row = 0)
 {
   const Cells *cells = items.find(name);
