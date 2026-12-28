@@ -111,6 +111,9 @@ target_compile_definitions(test_proc_terrain_proof PRIVATE UT_PROC_DATA_DIR="${C
 set_property(TEST test_proc_terrain_proof APPEND PROPERTY LABELS san_slow)
 add_test(NAME test_proc_terrain_proof_large COMMAND test_proc_terrain_proof --large)
 set_tests_properties(test_proc_terrain_proof_large PROPERTIES LABELS long)
+# the proof graphs of plan 2026-12-27-vegetation-stand, whose ops are partly declared and not built
+ut_test(test_proc_stand_graphs.cc ubertopo_generators ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_proc_stand_graphs PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the table with all ops
 ut_test(test_shape_all_ops.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_all_ops PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

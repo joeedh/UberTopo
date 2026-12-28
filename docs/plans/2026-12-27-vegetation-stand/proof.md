@@ -7,9 +7,9 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 2.
 **`stand`: a mixed stand on the tile of plan 7,** 600 m × 600 m with its road, and the same at 2 km.
 
 1. `sample.lattice` over the whole tile, every 3 m.
-2. **Species:** one `random.pick` among 9 names (`oak 1` to `hazel 3`), whose weights are the shares. `column.by_text` for the radius, and `random.value` for the size.
+2. **Species:** `random.pick` among oak, pine and hazel, whose weights are the shares. `column.by_text` for the radius, and `random.value` for the size.
 3. `prune.spacing` with radius × size. Large plants have priority.
-4. **Only now** `column.lookup` for the prototype, from a table of `proto.entry` rows. `ground.height` and `place.offset` for z, `column.split_frame`, `random.direction` and `column.frame` for the turn, `attr.set` with `scale`, and `place.at`.
+4. **Only now** the shape: a `random.pick` among three names for each species (`oak 1` to `hazel 3`), and `select` by the species. `column.lookup` for the prototype, from a table of `proto.entry` rows. `ground.height` and `place.offset` for z, `column.split_frame`, `random.direction` and `column.frame` for the turn, `attr.set` with `scale`, and `place.at`.
 5. **Masks:** `field.noise` above a limit, `query.inside` for the stand's outline and for a clearing, `corridor.clearance` above 3 m, `query.distance` above 8 m from a power line. `logic` joins them, and `filter` applies them.
 6. **The record,** a group: `stand.measure`, `aggregate`, `stand.layers`, `profile.area`, `column.math`.
 

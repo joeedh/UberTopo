@@ -1,0 +1,60 @@
+ubertopo-run 1
+graph ae7518e3fd2679d7e18750fe89b7d84b
+value d1/101.material ""
+value d1/104.text "crown"
+value d1/105.no_text "bark"
+value d1/105.yes_text "leaves"
+value d1/108.check quick
+value d1/108.inside solid
+list d1/109.connectors connector 0 name kind at x z
+list d2/11.points waypoint 3 key x y z
+  row "a" 0 0 0
+  row "b" 20 0 0.4
+  row "c" 32 9 1
+value d2/11.closed false
+value d2/12.spread even
+value d2/12.spacing 0.8
+value d2/12.anchor 0
+value d2/13.seed 1
+value d2/13.from 0.8
+value d2/13.to 1.2
+value d2/17.seed 1
+value d2/18.x_axis 1 0 0
+value d2/18.z_axis 0 0 1
+list d2/21.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.04 0 "trunk"
+  row "neck" 0.03 0.2 "crown"
+  row "low" 0.45 0.41 "crown"
+  row "wide" 0.6 0.83 "crown"
+  row "high" 0.42 1.32 "crown"
+  row "top" 0 1.6 ""
+value d2/21.closed false
+value d2/22.name "nest"
+value d2/22.kind "nest"
+value d2/22.at 0.6 0 0.83
+value d2/22.x 0 0 1
+value d2/22.z 1 0 0
+value d2/23.2 16
+value d2/24.mirror true
+value d2/32.number 10
+value d2/34.number 10
+value d2/35.number 0
+value d2/41.width 0.2
+value d2/41.depth 0.2
+value d2/42.first 0
+value d2/42.count 1
+value d2/44.number 0.3
+value d2/46.base 0
+value d2/46.parapet 0
+value d2/47.check quick
+value d2/47.inside solid
+list d2/48.connectors connector 1 name kind at x z
+  row "back" "" 0 0.1 0.15 0 0 1 -1 0 0
+value d2/51.name "nest"
+value d2/52.mirror true
+value d2/53.connector "back"
+value d2/53.parent_connector "nest"
+value d2/53.offset 0
+value d2/54.text "wood"
+end

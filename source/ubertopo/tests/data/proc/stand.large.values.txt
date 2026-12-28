@@ -1,0 +1,246 @@
+ubertopo-run 1
+graph 99f3c24894e66fddcd4bcebcc967d804
+value d1/101.material ""
+value d1/104.text "crown"
+value d1/105.no_text "bark"
+value d1/105.yes_text "leaves"
+value d1/108.check quick
+value d1/108.inside solid
+list d1/109.connectors connector 0 name kind at x z
+list d3/102.choices choice 3 item weight
+  row "oak" 0.4
+  row "pine" 0.3
+  row "hazel" 0.3
+list d3/104.numbers text_number 3 text number
+  row "oak" 4
+  row "pine" 3
+  row "hazel" 1.5
+value d3/107.number 0
+value d3/108.radius 1
+list d4/102.choices choice 3 item weight
+  row "oak 1" 1
+  row "oak 2" 1
+  row "oak 3" 1
+list d4/103.choices choice 3 item weight
+  row "pine 1" 1
+  row "pine 2" 1
+  row "pine 3" 1
+list d4/104.choices choice 3 item weight
+  row "hazel 1" 1
+  row "hazel 2" 1
+  row "hazel 3" 1
+value d4/105.text "pine"
+value d4/106.text "hazel"
+value d5/109.x_axis 1 0 0
+value d5/109.z_axis 0 0 1
+value d5/111.mirror true
+value d6/101.size 60
+value d6/101.octaves 3
+value d6/106.farthest 50
+value d6/108.farthest 50
+value d7/101.b 10000
+value d8/101.crown "crown"
+list d8/103.numbers text_number 3 text number
+  row "oak" 0.6
+  row "pine" 0.4
+  row "hazel" 0.12
+value d8/105.number 0
+value d8/108.number 0
+value d8/109.number 3.141592653589793
+list d8/112.columns column_name 4 name
+  row "height"
+  row "trunk_diameter"
+  row "crown_base"
+  row "crown_area"
+list d8/114.columns column_name 4 name
+  row "height"
+  row "trunk_diameter"
+  row "crown_base"
+  row "crown_area"
+list d8/116.numbers text_number 3 text number
+  row "oak" 0.55
+  row "pine" 0.8
+  row "hazel" 0.7
+value d8/117.leaf_density 0
+value d8/117.crown "crown"
+value d9/16.spacing 5
+value d9/16.margin 10
+value d9/17.block 10
+value d9/17.material "grass"
+value d9/17.depth 20
+value d9/17.earth "earth"
+list d9/21.points bend_point 4 key x y radius transition
+  row "a" -1060 -400 0 0
+  row "b" -350 -150 350 80
+  row "c" 300 350 300 80
+  row "d" 1060 250 0 0
+value d9/22.spacing 200
+value d9/22.above 0.3
+value d9/31.side left
+list d9/31.widths lane_width 1 key distance width
+  row "0" 0 3.5
+value d9/31.key "left"
+value d9/31.crossfall -0.02
+value d9/31.class "lane"
+value d9/31.material "asphalt"
+value d9/32.side left
+list d9/32.widths lane_width 1 key distance width
+  row "0" 0 1.5
+value d9/32.key "left shoulder"
+value d9/32.crossfall -0.04
+value d9/32.class "shoulder"
+value d9/32.material "gravel"
+value d9/33.side right
+list d9/33.widths lane_width 1 key distance width
+  row "0" 0 3.5
+value d9/33.key "right"
+value d9/33.crossfall -0.02
+value d9/33.class "lane"
+value d9/33.material "asphalt"
+value d9/34.side right
+list d9/34.widths lane_width 1 key distance width
+  row "0" 0 1.5
+value d9/34.key "right shoulder"
+value d9/34.crossfall -0.04
+value d9/34.class "shoulder"
+value d9/34.material "gravel"
+value d9/41.cut 1.5
+value d9/41.fill 2
+value d9/41.verge 1
+value d9/41.limit 40
+value d9/41.step 50
+value d9/41.material "bank"
+value d9/42.check quick
+list d9/43.connectors connector 0 name kind at x z
+value d9/44.at 0 0 0
+value d9/44.x 1 0 0
+value d9/44.z 0 0 1
+value d9/45.mirrored false
+value d9/45.key 0
+list d9/51.corners corner 4 key x y ring
+  row "a" -1000 -1000 0
+  row "b" 1000 -1000 0
+  row "c" 1000 1000 0
+  row "d" -1000 1000 0
+list d9/52.corners corner 5 key x y ring
+  row "a" -960 -980 0
+  row "b" 950 -960 0
+  row "c" 980 400 0
+  row "d" 600 970 0
+  row "e" -970 930 0
+list d9/53.corners corner 6 key x y ring
+  row "a" 200 -500 0
+  row "b" 370 -550 0
+  row "c" 500 -430 0
+  row "d" 470 -270 0
+  row "e" 300 -230 0
+  row "f" 180 -350 0
+list d9/54.points waypoint 2 key x y z
+  row "a" -830 -990 0
+  row "b" -200 990 0
+value d9/54.closed false
+list d9/61.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.3 0 "trunk"
+  row "neck" 0.24 4 "crown"
+  row "low" 3 5.5 "crown"
+  row "wide" 4 8.5 "crown"
+  row "high" 2.8 12 "crown"
+  row "top" 0 14 ""
+value d9/61.closed false
+list d9/62.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.3 0 "trunk"
+  row "neck" 0.24 5 "crown"
+  row "low" 2.7 6.65 "crown"
+  row "wide" 3.6 9.95 "crown"
+  row "high" 2.52 13.8 "crown"
+  row "top" 0 16 ""
+value d9/62.closed false
+list d9/63.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.32 0 "trunk"
+  row "neck" 0.26 3 "crown"
+  row "low" 3.3 4.35 "crown"
+  row "wide" 4.4 7.05 "crown"
+  row "high" 3.08 10.2 "crown"
+  row "top" 0 12 ""
+value d9/63.closed false
+list d9/71.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.2 0 "trunk"
+  row "neck" 0.16 5 "crown"
+  row "skirt" 3 5.65 "crown"
+  row "waist" 1.2 11.5 "crown"
+  row "upper_skirt" 2.1 10.85 "crown"
+  row "top" 0 18 ""
+value d9/71.closed false
+list d9/72.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.22 0 "trunk"
+  row "neck" 0.18 7 "crown"
+  row "skirt" 2.7 7.65 "crown"
+  row "waist" 1.08 13.5 "crown"
+  row "upper_skirt" 1.89 12.85 "crown"
+  row "top" 0 20 ""
+value d9/72.closed false
+list d9/73.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.2 0 "trunk"
+  row "neck" 0.16 3.5 "crown"
+  row "skirt" 3.2 4.08 "crown"
+  row "waist" 1.28 9.25 "crown"
+  row "upper_skirt" 2.24 8.68 "crown"
+  row "top" 0 15 ""
+value d9/73.closed false
+list d9/81.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.06 0 "trunk"
+  row "neck" 0.05 0.3 "crown"
+  row "low" 1.13 0.74 "crown"
+  row "wide" 1.5 1.61 "crown"
+  row "high" 1.05 2.62 "crown"
+  row "top" 0 3.2 ""
+value d9/81.closed false
+list d9/82.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.06 0 "trunk"
+  row "neck" 0.05 0.4 "crown"
+  row "low" 1.05 0.94 "crown"
+  row "wide" 1.4 2.02 "crown"
+  row "high" 0.98 3.28 "crown"
+  row "top" 0 4 ""
+value d9/82.closed false
+list d9/83.corners section_corner 7 key x y class
+  row "foot" 0 0 "trunk"
+  row "edge" 0.05 0 "trunk"
+  row "neck" 0.04 0.25 "crown"
+  row "low" 1.2 0.6 "crown"
+  row "wide" 1.6 1.31 "crown"
+  row "high" 1.12 2.13 "crown"
+  row "top" 0 2.6 ""
+value d9/83.closed false
+value d9/91.2 "oak 1"
+value d9/91.4 "oak 2"
+value d9/91.6 "oak 3"
+value d9/91.8 16
+value d9/92.2 "pine 1"
+value d9/92.4 "pine 2"
+value d9/92.6 "pine 3"
+value d9/92.8 16
+value d9/93.2 "hazel 1"
+value d9/93.4 "hazel 2"
+value d9/93.6 "hazel 3"
+value d9/93.8 16
+value d9/101.2 3
+value d9/101.3 1
+value d9/101.4 0.7
+value d9/101.5 1.3
+value d9/102.4 1
+value d9/103.6 -0.2
+value d9/103.7 3
+value d9/103.8 8
+value d9/103.9 1
+value d9/104.3 1
+grid d9/16.heights height_grid 66f062398ab8f8cd8fc7984c11fa4444 421 421
+end
