@@ -57,7 +57,7 @@ RelWithDebInfo, clang-cl, 16 threads. All goals are met.
 - **In forgedcc:** the gate, the cameras, clicks, cuts, undo and mistakes, checked in the pixels ([stage 6](2026-12-28-small-site-outcome/stage-6-forgedcc.md)).
 - **Old graphs:** no committed hash, id, draw key, kept text or line of an existing op changed.
 - **Faults on purpose:** each stage put faults into its code. Its file says which test found each, and which weren't found.
-- **CI:** all 11 configurations pass, on Linux and Windows, with clang, gcc and MSVC, also with the address, undefined and thread sanitizers. All compilers give the same hashes for the site. Its result wasn't known when this was written.
+- **CI:** all 11 configurations pass, on Linux and Windows, with clang, gcc and MSVC, also with the address, undefined and thread sanitizers. All compilers give the same hashes for the site. The full tier, with the slow tests, passed on all 11 too (commit `bf6c046`).
 
 ## What is open
 

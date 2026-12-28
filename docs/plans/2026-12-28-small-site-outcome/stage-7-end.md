@@ -75,5 +75,5 @@ The whole difference to `master` was searched for leftovers.
 ## What wasn't checked
 
 - **Tests that ran here:** `test_proc_kept_texts` only, with clang-cl in RelWithDebInfo. This stage changed no other code.
-- **CI:** the commit with the kept texts passed on all 11 configurations, so gcc, clang and MSVC give the same hashes, also with the address, undefined and thread sanitizers. The full tier has the tests labelled `long` and `san_slow`, and it was started with the commit of this file. Its result wasn't known when this was written.
+- **CI:** the commit with the kept texts passed on all 11 configurations, so gcc, clang and MSVC give the same hashes, also with the address, undefined and thread sanitizers. The full tier has the tests labelled `long` and `san_slow`, and it passed on all 11 configurations too, with commit `bf6c046`. Only documents changed after that.
 - **The recipes in a document or in forgedcc.** They ran as texts. Stages 5 and 6 edited the same lists in documents.
