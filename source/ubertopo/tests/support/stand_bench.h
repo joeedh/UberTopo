@@ -2,7 +2,7 @@
 
 /* Runs the proof graphs of plan 8 (proc_stand_proof.h) from their texts, with other outputs and changes. */
 
-#include "proc_planned_ops.h"
+#include "proc_building_proof.h"
 #include "proc_stand_proof.h"
 
 namespace ubertopo::test {
@@ -30,12 +30,13 @@ struct StandBench : Bench {
     std::string from, to;
   };
 
-  /** @p more_values go before the end, or before the grids. The values are those of @p values_name, or of @p name. */
+  /** @p more_values go before the end, or before the grids. The values are those of @p values_name, or of @p name.
+   * @p ops is another table than that of the product. */
   StandBench(const std::string &name, const std::vector<Out> &outs, const std::vector<Change> &changes = {},
             const std::string &more_nodes = "", const std::string &more_values = "",
-            const std::string &values_name = "")
+            const std::string &values_name = "", const OpTable &ops = product_table())
   {
-    table = &table_with_planned_ops();
+    table = &ops;
     options.tier = RunTier::Strict;
     std::string text = read_file(name + ".graph.txt");
     const Hash128 hash = hash_graph_text(text);

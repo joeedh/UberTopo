@@ -1,7 +1,7 @@
 #pragma once
 
 /* Ops that scatter things over ground and need no geometry (docs/plans/2026-12-27-vegetation-stand/ops.md): smooth noise
- * at points, random numbers and turns for rows, and room between rows. All are exact. Those that need an outline are in
+ * at points, random numbers and turns for rows, room between rows, and sums over rows. All are exact. Those that need an outline are in
  * shape/scatter/. */
 
 #include "ubertopo/proc/graph/op_table.h"
@@ -35,5 +35,15 @@ bool add_random_turn(OpTable &table, string &why);
  * - Both outputs have their rows in the order of `items`, with all columns.
  * - Rows that touch both stay (spacing.h). */
 bool add_prune_spacing(OpTable &table, string &why);
+
+/** Adds the op `aggregate`: a row for each different text or whole number in the column `by`, sorted by it. If `by` is
+ * empty, all rows together give one row, also if there are none. The table needs the type `column_name` too.
+ * - It has the columns `by` and `count`, and for each name X in `columns` the floats X_sum, X_min, X_max, X_mean and
+ *   X_sd. X_sd is the root of the mean square distance from the mean, so it is 0 for one row. Nothing else of
+ *   `items` comes along, also not a column that is called `count` there.
+ * - Numbers are added in the order of the rows' ids, so the order of the rows never matters. A whole number counts as the
+ *   nearest float.
+ * - X_mean and X_sd are also right for large numbers with small differences. */
+bool add_aggregate(OpTable &table, string &why);
 
 } // namespace ubertopo::proc

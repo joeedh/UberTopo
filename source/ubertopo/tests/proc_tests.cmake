@@ -34,7 +34,9 @@ target_compile_definitions(test_proc_layout PRIVATE UT_PROC_DATA_DIR="${CMAKE_CU
 # proc/nodes and shape/scatter: the ops that plan 2026-12-27-vegetation-stand adds
 ut_test(test_proc_scatter.cc ubertopo_proc)
 ut_test(test_proc_spacing.cc ubertopo_proc)
+ut_test(test_proc_aggregate.cc ubertopo_proc)
 ut_test(test_shape_lattice.cc ubertopo_shape ubertopo_proc)
+ut_test(test_shape_stand.cc ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
 ut_test(test_shape_queries.cc ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
 target_compile_definitions(test_shape_queries PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the proof graph of plan 2026-12-23-evaluator-core, without coredcc
@@ -122,7 +124,7 @@ target_compile_definitions(test_proc_terrain_proof PRIVATE UT_PROC_DATA_DIR="${C
 set_property(TEST test_proc_terrain_proof APPEND PROPERTY LABELS san_slow)
 add_test(NAME test_proc_terrain_proof_large COMMAND test_proc_terrain_proof --large)
 set_tests_properties(test_proc_terrain_proof_large PROPERTIES LABELS long)
-# the proof graphs of plan 2026-12-27-vegetation-stand, whose ops are partly declared and not built
+# the proof graphs of plan 2026-12-27-vegetation-stand
 ut_test(test_proc_stand_graphs.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_stand_graphs PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 ut_test(test_proc_stand_masks.cc ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
@@ -130,6 +132,10 @@ target_compile_definitions(test_proc_stand_masks PRIVATE UT_PROC_DATA_DIR="${CMA
 # the tile of 2 km takes 50 s in RelWithDebInfo
 add_test(NAME test_proc_stand_masks_large COMMAND test_proc_stand_masks --large)
 set_tests_properties(test_proc_stand_masks_large PROPERTIES LABELS long)
+ut_test(test_proc_stand_record.cc ubertopo_generators ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_proc_stand_record PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+add_test(NAME test_proc_stand_record_large COMMAND test_proc_stand_record --large)
+set_tests_properties(test_proc_stand_record_large PROPERTIES LABELS long)
 # the table with all ops
 ut_test(test_shape_all_ops.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_all_ops PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
