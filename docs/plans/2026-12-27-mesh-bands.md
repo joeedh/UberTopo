@@ -112,7 +112,7 @@ What the other forms would have cost [inferred]:
 | Edges with more than two faces | all faces round the edge get the new corner [run, with two boxes and with blocks of 2 × 2 × 2 rooms] |
 | Curved edges and faces with a curved surface | refused, naming the edge or face [read] |
 | Faces that are really bent | refused: "split it into triangles first". Cutting would fold the face again and change the shape. After a split it works [run] |
-| The same call again | changes nothing and adds no undo step [run] |
+| The same call again | changes nothing [run]. The operator adds no undo step, but the command does ([still open](2026-12-27-mesh-bands/outcome-stage-2.md#changed-after-it-was-built)) |
 
 **Trial with random shapes:** 1,186 prisms with up to 4 holes in each end, cut along x, diagonally and in random directions, some of them turned, some with corners on the cuts. None was refused, all were
 valid, and no face was left across a cut. The volume changed by less than 1e-14 of its size, and undo and redo were exact [run].

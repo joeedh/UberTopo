@@ -250,6 +250,26 @@ void test_wrong_calls()
   UT_CHECK(content_hash(t.k()) == h1);
 }
 
+/* a box whose far wall leans by one rounding step: its upright edges are neither upright nor clearly slanted */
+void test_leaning()
+{
+  for (const double to : {0.0, 1.0}) {
+    Bands t;
+    UT_CHECK(t.move_all([&](const d3 &p) {
+                return p[0] > 0 && p[2] > 0 ? d3(std::nextafter(p[0], to), p[1], p[2]) : p;
+              }).ok());
+    const PersistentId h0 = content_hash(t.k());
+    const cd::Result<cd::PropertyBag> out = t.count(8);
+    UT_CHECK(out.ok());
+    if (!out.ok()) {
+      fprintf(stderr, "  -> %s\n", out.status().message());
+      continue;
+    }
+    UT_CHECK(out->get("cuts")->asInt() == 7 && validate(t.k(), ValidateLevel::Global).ok());
+    UT_CHECK(t.r.ex.undo(t.r.ctx).ok() && content_hash(t.k()) == h0);
+  }
+}
+
 /* cut, twist, save and load; then the loaded mesh is cut again */
 void test_twist_and_save()
 {
@@ -332,6 +352,7 @@ int main()
 {
   test_command();
   test_wrong_calls();
+  test_leaning();
   test_twist_and_save();
   test_far();
   return ut_test_end();

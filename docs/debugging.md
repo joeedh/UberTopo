@@ -139,6 +139,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A straight line on a road over a joint: refused, or a jump accepted
 - Reading a damaged path takes 20 seconds
 - A road over rough ground takes minutes to be refused
+- cutBands refuses a side that looks upright
 
 ## [Topology, attributes and editing](debugging/topology.md)
 
