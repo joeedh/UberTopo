@@ -1,6 +1,6 @@
 # Making setPositions faster
 
-Status: **draft for the owner's approval (2026-12-28), pressure-tested the same day** ([what survived and what broke](#pressure-test)). Nothing is built. The numbers come from a prototype that isn't in the
+Status: **approved by the owner (2026-12-28), pressure-tested the same day** ([what survived and what broke](#pressure-test)). Nothing is built. The numbers come from a prototype that isn't in the
 repository.
 
 - **First pull request:** stages 1, 2 and 4.
@@ -186,6 +186,8 @@ Tests to add:
 - **A few corners among thousands of narrow bands:** 235 ms for 100 corners at 100,000 triangles. The grid is the cause, and only a lasting tree would help (DEC-020).
 
 ## Questions for the owner
+
+**Answered on 2026-12-28: the recommendations below were approved.** The owner also wants faces that cross on purpose (sheets such as leaves or cloth) to be supported. That has a plan of its own, and is built after stage 3.
 
 1. **May a message name another of the crossing faces, and may an old fault elsewhere in the mesh no longer block a move that lists it?** Recommended: yes. Both are so today for calls that list only what moves, and the full validation still finds old faults.
 2. **Build stages 1, 2 and 4 in one pull request, and then stage 3, redesigned, in a second?** Recommended: yes. If only one stage, stage 1.
