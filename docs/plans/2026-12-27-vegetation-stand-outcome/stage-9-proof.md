@@ -175,6 +175,8 @@ In ms, medians of 5. The road is 2.9 times longer on the large tile, and the til
 
 ### Remedies for the block
 
+**A and B are built since [stage 9b](stage-9b-updates.md),** which has their real times. This section is as it was before.
+
 "Tried" means a rough version that was measured and taken out again. Its results weren't compared with those of the real code.
 
 | | Remedy | Noise | Oaks | Road | |
