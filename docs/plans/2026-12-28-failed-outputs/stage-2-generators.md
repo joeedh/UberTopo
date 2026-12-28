@@ -92,7 +92,7 @@ Medians of 15 updates of the fenced site with six blocks, RelWithDebInfo with cl
 ## What was not checked
 
 - **The full test suite didn't run,** neither here nor on CI. The owner asked for that. Only the 24 tests that use `Generators` ran, and all passed. Those of `proc/run` and of the ops didn't, because nothing there changed.
-- MSVC and gcc. Only clang-cl was used.
+- `dcc/` with MSVC. It was built here with clang-cl only. UberTopo's CI builds and tests it with gcc, which passed for the code (not yet for the later test changes).
 - Debug builds and sanitizers.
 - How much memory the results of all graphs of a document take until the update ends.
 - forgedcc with these changes. That is stage 3.
