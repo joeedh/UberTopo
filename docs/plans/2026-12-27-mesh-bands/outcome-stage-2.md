@@ -47,7 +47,8 @@
 
 - **Undo** took less than 0.35 s everywhere, and the same call again at most 0.1 s.
 - **Most of the time is the check for crossing faces,** as the plan expected. Skipping it for faces that are exactly flat would help most, and is still left for later.
-- **Turned meshes are slower to cut,** because their faces are flat only except for rounding. A split then sorts all edges of both halves again and triangulates the faces beside them.
+- **Turned meshes were much slower to cut** when this was measured, because their faces are flat only except for rounding. A split then sorted all edges of both halves again and triangulated the faces beside them.
+  - Since then the edges are sorted once, after all cuts. The [plan for it](../2026-12-27-turned-cuts.md#times) has the new times: most turned meshes take about 1.1 to 2.5 times as long as before the turn, and the worst one 4.5 times, because of the check for crossing faces.
   - One face after another: 100 cuts through a turned box took 2.5 s and 200 cuts 16.9 s, almost seven times as long. More weren't tried.
   - All faces halved together: 0.36 s for 100, 1.0 s for 200, 3.1 s for 400 and 15.9 s for 1,000.
 
