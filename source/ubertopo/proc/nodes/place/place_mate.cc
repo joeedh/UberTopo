@@ -329,7 +329,7 @@ bool add_place_joint(OpTable &table, string &why)
   inputs.append(InputDef{"name", kString, false, Value()});
   inputs.append(InputDef{"names", column, true, Value()});
   return add_place_op(table, "place.joint", std::move(inputs), place_joint, why,
-                      {ParamDef{"kind", joint, true, Value()}});
+                      {ParamDef{"type", joint, true, Value()}});
 }
 
 } // namespace ubertopo::proc

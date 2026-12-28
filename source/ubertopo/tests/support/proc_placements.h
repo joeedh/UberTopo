@@ -205,7 +205,7 @@ inline std::string add_joint(DefMaker &d, const std::string &items, const std::s
   more.emplace("parents", parents);
   more.emplace("connector", text_value(own));
   more.emplace("value", number(value));
-  more.emplace("kind", "revolute");
+  more.emplace("type", "revolute");
   return d.add("place.joint", more);
 }
 

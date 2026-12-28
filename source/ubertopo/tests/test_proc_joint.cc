@@ -56,7 +56,7 @@ void test_columns()
   d.out("coll", a.poles);
   d.out("coll", a.arms);
   d.out("coll", jointed);
-  d.out("coll", add_joint(d, a.arms, a.poles, "base", -0.0, {{"kind", "slider"}}));
+  d.out("coll", add_joint(d, a.arms, a.poles, "base", -0.0, {{"type", "slider"}}));
   /* 4 to 9: the columns stay when all move, and go when the part gets another place */
   const std::string by = d.add("frame.make", {{"at", vector_value(3, 2, 1)}, {"x", vector_value(1, 2, 3)}});
   d.out("coll", add_move(d, jointed, by));
@@ -64,7 +64,7 @@ void test_columns()
   d.out("coll", add_mate(d, a.arms, a.poles, "base", {{"offset", number(0.25)}}));
   d.out("coll", add_connectors(d, jointed, "inner"));
   d.out("coll", d.add("place.at", {{"frames", jointed}}));
-  d.out("coll", add_joint(d, jointed, a.poles, "base", 1, {{"kind", "slider"}, {"most", number(2)}}));
+  d.out("coll", add_joint(d, jointed, a.poles, "base", 1, {{"type", "slider"}, {"most", number(2)}}));
   PlaceBench b({&d});
   b.run_ok();
   const Collection &before = b.coll(1), &after = b.coll(2);
@@ -158,7 +158,7 @@ void test_connectors_meet()
       const std::string arms = add_instances(d, seats, add_part(d, 2, kSkewArm));
       d.out("coll", poles);
       d.out("coll", add_joint(d, arms, poles, "base", value,
-                              {{"offset", number(kGap)}, {"kind", slides ? "slider" : "revolute"}}));
+                              {{"offset", number(kGap)}, {"type", slides ? "slider" : "revolute"}}));
       PlaceBench b({&d});
       b.run_ok();
       const Placements parents = b.placements(0), parts = b.placements(1);
@@ -186,7 +186,7 @@ void test_sizes()
       add_instances(d, copy_column(d, add_stations(d, stations), "gap", "scale"), add_part(d, 1, kPoleConnectors));
   const std::string arms = add_instances(d, add_connectors(d, poles, "top"), add_part(d, 2, kInsulatorConnectors));
   d.out("coll", poles);
-  d.out("coll", add_joint(d, arms, poles, "foot", 0.5, {{"kind", "slider"}, {"offset", number(0.25)}}));
+  d.out("coll", add_joint(d, arms, poles, "foot", 0.5, {{"type", "slider"}, {"offset", number(0.25)}}));
   PlaceBench b({&d});
   b.run_ok();
   /* the connector is at 2 * 8.25 m, and the gap and the shift aren't doubled */
@@ -228,7 +228,7 @@ void test_joint_at_zero()
       const std::map<std::string, From> more = {{"offset", number(gap)}};
       d.out("coll", add_mate(d, a.arms, a.poles, "base", more));
       for (const char *kind : {"revolute", "slider"}) {
-        d.out("coll", add_joint(d, a.arms, a.poles, "base", 0, {{"offset", number(gap)}, {"kind", kind}}));
+        d.out("coll", add_joint(d, a.arms, a.poles, "base", 0, {{"offset", number(gap)}, {"type", kind}}));
       }
     }
     PlaceBench b({&d});
@@ -249,7 +249,7 @@ Hash128 hash_of_frames()
     DefMaker d = root_def();
     const Loose a = add_loose(d, kSkew, kSkewPole, kSkewArm);
     d.out("coll", add_joint(d, a.arms, a.poles, "base", i * 9.1 - 179, {{"offset", number(0.1 * i)}}));
-    d.out("coll", add_joint(d, a.arms, a.poles, "base", i * 0.7 - 20, {{"kind", "slider"}}));
+    d.out("coll", add_joint(d, a.arms, a.poles, "base", i * 0.7 - 20, {{"type", "slider"}}));
     PlaceBench b({&d});
     b.run_ok();
     h.h128(b.coll(0).find("frame")->hash());
@@ -361,7 +361,7 @@ void test_limits()
       DefMaker d = root_def();
       std::vector<Station> stations = {{1}, {2, {10, 0, 0}}};
       const Loose a = add_loose(d, stations);
-      std::map<std::string, From> more = {{"kind", c.kind}, {"name", text_value("left")}};
+      std::map<std::string, From> more = {{"type", c.kind}, {"name", text_value("left")}};
       const auto give = [&](const char *one, const char *each, double v) {
         if (!columns) {
           more.emplace(one, number(v));
@@ -387,7 +387,7 @@ void test_limits()
   /* without a name, and with the limits that are there if none is given */
   DefMaker d = root_def();
   const Loose a = add_loose(d);
-  d.out("coll", add_joint(d, a.arms, a.poles, "base", -200, {{"kind", "slider"}}));
+  d.out("coll", add_joint(d, a.arms, a.poles, "base", -200, {{"type", "slider"}}));
   UT_CHECK(fails(d, "): its joint has the value -200, but -180 to 180 m are allowed"));
 
   /* what no column can hold */
@@ -436,7 +436,7 @@ void test_parent_errors()
 
   DefMaker far = root_def();
   const Loose f = add_loose(far, {{1, {0, 0, 1.7e308}}}, {{"seat", "", {0, 0, 1}}});
-  far.out("coll", add_joint(far, f.arms, f.poles, "base", 1.7e308, {{"kind", "slider"}, {"most", number(1.7e308)}}));
+  far.out("coll", add_joint(far, f.arms, f.poles, "base", 1.7e308, {{"type", "slider"}, {"most", number(1.7e308)}}));
   UT_CHECK(fails(far, "): its new position is too large for a number"));
 
   DefMaker second = root_def();
@@ -580,7 +580,7 @@ void print_times()
     const std::string arms = add_instances(d, add_connectors(d, poles, "seat"), add_part(d, 2, kArmConnectors));
     std::map<std::string, From> given = {
         {"items", arms},      {"parents", poles},      {"connector", text_value("base")},
-        {"kind", "revolute"}, {"value", number(33.3)}, {"most", number(1e6)}};
+        {"type", "revolute"}, {"value", number(33.3)}, {"most", number(1e6)}};
     if (each) {
       given.emplace("values", get_column(d, arms, "number"));
     }

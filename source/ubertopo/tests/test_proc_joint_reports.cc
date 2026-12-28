@@ -39,7 +39,7 @@ Line make_line(const char *kind = "revolute")
   const std::string poles = add_instances(d, add_stations(d, kLine), add_part(d, 1, kPoleConnectors));
   const std::string seats = add_instances(d, add_connectors(d, poles, "seat"), add_part(d, 2, kArmConnectors));
   const std::string arms =
-      add_joint(d, seats, poles, "base", 60, {{"kind", kind}, {"most", number(110)}, {"name", text_value("left")}});
+      add_joint(d, seats, poles, "base", 60, {{"type", kind}, {"most", number(110)}, {"name", text_value("left")}});
   const std::string ends = add_filter(d, add_connectors(d, arms), kConnectorKindColumn, "insulator");
   const std::string insulators = add_instances(d, ends, add_part(d, 3, kInsulatorConnectors));
   for (const std::string &items : {poles, arms, add_mate(d, insulators, arms, "foot")}) {

@@ -11,7 +11,7 @@
 - **`assembly.place` gets a list** that says which joint reads which column.
 
 ```
-place.joint(…, least, leasts, most, mosts, name, names; kind) → items
+place.joint(…, least, leasts, most, mosts, name, names; type) → items
 assembly.place(parts, frames, before; poses) → parts
 ```
 

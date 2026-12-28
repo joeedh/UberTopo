@@ -91,7 +91,7 @@ inline GateNodes add_gate(DefMaker &d, double open)
   const std::string leaves = d.add("place.joint", {{"items", hung},
                                                    {"parents", posts},
                                                    {"connector", text_value("hinge")},
-                                                   {"kind", "revolute"},
+                                                   {"type", "revolute"},
                                                    {"values", angles},
                                                    {"leasts", numbers(keys, 0, -100)},
                                                    {"mosts", numbers(keys, 100, 0)},
