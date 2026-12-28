@@ -21,6 +21,8 @@ Curved ground can't be cut. So the heights have to change before `terrain.body` 
 
 **Use the last ground for everything that follows.** A road that was fitted to an older ground doesn't fit the body, and `corridor.place` refuses the two.
 
+**Keep the road away from the buildings.** `corridor.fit` cuts the road's banks into the ground and doesn't know the level places. If a bank reaches a building, the ground under it isn't level any more, and there is no error.
+
 ## All numbers
 
 Lengths are in metres.

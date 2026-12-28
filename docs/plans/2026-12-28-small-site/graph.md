@@ -1,11 +1,12 @@
 # The site as a graph
 
-Part of [plan 9](../2026-12-28-small-site.md), draft 2.
+Part of [plan 9](../2026-12-28-small-site.md). **Built** in [stage 5](../2026-12-28-small-site-outcome/stage-5-site.md).
 
-- This is the text of the graph that the prototype ran [run], with the changes of the [pressure test](pressure-test.md): the bed of the drive that spares level places, the masks that count each plant's crown, and the fence's ends beside the gate posts.
-- Not run yet: `offsets`, `leasts`, `mosts` and `names` of `place.joint`, which are all `none` here. It has 13 definitions. Those that are new or show something new are below, word for word.
+- The whole graph is a test file: `source/ubertopo/tests/data/proc/small_site.graph.txt`, with its values in `small_site.values.txt`. `tests/support/site_bench.h` makes both, and `test_small_site --write` writes them.
+- It has 13 definitions. Those that are new or show something new are below, word for word.
+- [What changed since draft 2](#what-changed-since-draft-2) is at the end.
 - The ops `row.number`, `row.seed`, `place.points`, `place.joint`, `assembly.place`, `terrain.level`, `terrain.level_along` and `ground.drape` are the [new ones](ops.md). All others exist.
-- The labels `d1` to `d13` come from the canonical order of the text. The final graph of stage 1 can differ in numbers and names.
+- The labels `d1` to `d13` come from the canonical order of the text. The numbers of the nodes are those of draft 2 where a node stayed.
 
 ## The definitions
 
@@ -14,7 +15,7 @@ Part of [plan 9](../2026-12-28-small-site.md), draft 2.
 | `d1` | One building | The kept text `building-1`, with one more output, 33: the prototype |
 | `d2` | A building for one row of a table. It runs once for each row | New |
 | `d3`, `d4` | A part from an outline that follows a line, and a round part | New, three nodes each |
-| `d5` | **The compound:** level places, buildings, fence, gate, mast, lamps, drive | New |
+| `d5` | **The compound:** level places, buildings, fence, gate, four masts, lamps, drive | New |
 | `d6` to `d9`, `d11`, `d12` | Plants: prototypes, points, masks, placing | The graph `stand` of plan 8. `d8` also writes the column `crown`, the radius that it already computes for the spacing |
 | `d10` | Takes plants away whose crown comes too close to a line or to placed parts | New, ten nodes of existing ops |
 | `d13` | The root: heights, road, compound, plants | New |
@@ -29,11 +30,13 @@ Groups are nested three deep: root, compound, building for a row, building.
 | 2. The ground beside the road's line is made level across | root 23 | So the drive meets the road at its height |
 | 3. A table of places, with a width, a depth and a number of storeys for each name | compound 10 to 17, 20 | `office`, `store`, `guard`, `entrance` |
 | 4. Level ground under those with a 1 in column 20 | 18 to 23 | The guard's hut stands on the level place of the entrance |
-| 5. The drive's line on this ground, and its bed, which keeps the level places of step 4 | 120, 121, 125 | The final ground, output 301 |
-| 6. Buildings: rows with storeys, then `d2` for each row | 24 to 36 | A column of three prototypes |
+| 5. The drive's line on this ground, and its bed, which keeps the places that have a building | 120, 121, 125, 127, 128 | The final ground, output 301 |
+| 5b. The drive's line once more, on the final ground and 10 cm above it | 126, 123, 124 | The drive's body |
+| 6. Buildings: rows with storeys, then `d2` for each row | 24 to 39 | A column of three prototypes. Node 39 turns each place by the frame that the building's body was made in |
 | 7. Fence: the sheet follows the draped line, posts stand on the plan's line | 40 to 51 | |
 | 8. Gate: two posts, a leaf on each, one number opens both | 60 to 74 | `place.joint` |
-| 9. Mast: pole, pan unit, camera | 80 to 96 | Two joints in a chain |
+| 9. One mast at the origin: pole, pan unit, camera | 83 to 96, 141 to 143 | Two joints in a chain |
+| 9b. Four places near the corners, each with its pan and tilt, and a copy of the mast at each | 80 to 82, 144 to 149 | `assembly.place` with `poses`, output 309 |
 | 10. Lamps: one lamp from two parts, copied to six places | 100 to 114 | `assembly.place` |
 | 11. Ground body, the road cut into it, plants | root 17, 41 to 116 | |
 
@@ -45,6 +48,7 @@ def d2 group
   in 2 int "seed"
   in 3 string "wall_material"
   out 41 proto "prototype"
+  out 42 frame "frame"
   node 101 row.number
     param name "width"
     row = in 1
@@ -54,7 +58,10 @@ def d2 group
   node 103 row.number
     param name "storeys"
     row = in 1
-  node 104 row.seed
+  node 104 row.number
+    param name "spacing"
+    row = in 1
+  node 105 row.seed
     param name "building"
     row = in 1
     seed = in 2
@@ -92,7 +99,7 @@ def d2 group
     7 = value
     8 = value
     9 = value
-    10 = value
+    10 = 104 value
     11 = value
     12 = value
     13 = value
@@ -100,7 +107,7 @@ def d2 group
     15 = value
     16 = value
     17 = value
-    18 = 104 seed
+    18 = 105 seed
     19 = value
     20 = value
     21 = in 3
@@ -108,6 +115,7 @@ def d2 group
     23 = value
     24 = value
   result 41 = 121 33
+  result 42 = 121 34
 ```
 
 ## The compound
@@ -117,8 +125,6 @@ def d5 group
   in 1 terrain "terrain"
   in 2 int "seed"
   in 3 float "gate_angle"
-  in 4 float "pan"
-  in 5 float "tilt"
   out 301 terrain "terrain"
   out 302 assembly "parts"
   out 303 assembly "lamps"
@@ -127,6 +133,7 @@ def d5 group
   out 306 curve "drive"
   out 307 coll "lamp_places"
   out 308 coll "mast_places"
+  out 309 assembly "masts"
   node 10 place.points
     before = none
   node 11 attr.get
@@ -183,7 +190,7 @@ def d5 group
     b = none
     number = value
   node 25 filter
-    items = 17 items
+    items = 38 items
     flags = 24 flags
   node 26 ground.height
     terrain = 125 terrain
@@ -230,9 +237,20 @@ def d5 group
     by = none
     each = 34 values
   node 36 place.at
-    frames = 35 items
+    frames = 39 items
     prototype = none
     mirror = value
+  node 37 column.by_text
+    keys = 11 values
+    before = none
+  node 38 attr.set
+    param name "spacing"
+    items = 17 items
+    values = 37 values
+  node 39 place.turn
+    items = 35 items
+    by = none
+    each = 28 42
   node 40 curve.polyline
     before = none
     closed = value
@@ -346,7 +364,7 @@ def d5 group
     most = value
     mosts = none
     name = value
-    names = none
+    names = 71 values
   node 80 place.points
     before = none
   node 81 ground.height
@@ -364,10 +382,11 @@ def d5 group
     2 = value
     3 = value
     4 = 167 items
-  node 85 place.at
-    frames = 82 items
+  node 85 place.set
     prototype = 84 41
-    mirror = value
+    frame = 44 frame
+    mirrored = value
+    key = value
   node 86 place.connectors
     items = 85 items
     name = value
@@ -391,7 +410,7 @@ def d5 group
     parent_connector = value
     offset = value
     offsets = none
-    value = in 4
+    value = value
     values = none
     least = value
     leasts = none
@@ -425,7 +444,7 @@ def d5 group
     parent_connector = value
     offset = value
     offsets = none
-    value = in 5
+    value = value
     values = none
     least = value
     leasts = none
@@ -506,7 +525,7 @@ def d5 group
     closed = value
   node 123 group d3
     1 = 122 section
-    2 = 121 curve
+    2 = 126 curve
     3 = value
     4 = none
   node 124 place.set
@@ -520,9 +539,21 @@ def d5 group
     width = value
     slope = value
     above = value
-    keep = 22 match
+    keep = 128 items
     keep_widths = 12 values
     keep_depths = 13 values
+  node 126 ground.drape
+    terrain = 125 terrain
+    curve = 120 curve
+    step = value
+    above = value
+  node 127 ground.height
+    terrain = 23 terrain
+    at = 25 match
+  node 128 place.offset
+    items = 25 match
+    by = none
+    heights = 127 height
   node 131 assembly.add
     before = none
     name = value
@@ -546,19 +577,40 @@ def d5 group
   node 136 assembly.add
     before = 135 parts
     name = value
+    items = 124 items
+  node 141 assembly.add
+    before = none
+    name = value
     items = 85 items
-  node 137 assembly.add
-    before = 136 parts
+  node 142 assembly.add
+    before = 141 parts
     name = value
     items = 90 items
-  node 138 assembly.add
-    before = 137 parts
+  node 143 assembly.add
+    before = 142 parts
     name = value
     items = 96 items
-  node 139 assembly.add
-    before = 138 parts
-    name = value
-    items = 124 items
+  node 144 attr.get
+    param name "key"
+    items = 82 items
+  node 145 column.by_text
+    keys = 144 values
+    before = none
+  node 146 attr.set
+    param name "pan"
+    items = 82 items
+    values = 145 values
+  node 147 column.by_text
+    keys = 144 values
+    before = none
+  node 148 attr.set
+    param name "tilt"
+    items = 146 items
+    values = 147 values
+  node 149 assembly.place
+    parts = 143 parts
+    frames = 148 items
+    before = none
   node 165 connector.add
     before = none
     name = value
@@ -616,13 +668,14 @@ def d5 group
     x = value
     z = value
   result 301 = 125 terrain
-  result 302 = 139 parts
+  result 302 = 136 parts
   result 303 = 114 parts
   result 304 = 40 curve
   result 305 = 27 items
   result 306 = 120 curve
   result 307 = 113 items
-  result 308 = 82 items
+  result 308 = 148 items
+  result 309 = 149 parts
 ```
 
 ## Part of the root
@@ -643,8 +696,6 @@ The other nodes are those of the stand and of the terrain with a road.
     1 = 23 terrain
     2 = value
     3 = value
-    4 = value
-    5 = value
   node 21 curve.alignment
     before = none
   node 22 ground.follow
@@ -712,10 +763,11 @@ The other nodes are those of the stand and of the terrain with a road.
     5 = value
   result 2 = 18 302
   result 3 = 18 303
+  result 6 = 18 309
 ```
 
-- Values of the root for the compound: seed 7, gate opened by 60 degrees, pan 35 degrees, tilt 20 degrees.
-- The compound's outputs 304 to 308 (fence line, buildings, drive line, places of the lamps and of the mast) feed the masks of the plants.
+- Values of the root for the compound: seed 7, gate opened by 60 degrees. The pan and tilt of each mast are in the lists of nodes 145 and 147.
+- The compound's outputs 304 to 308 (fence line, buildings, drive line, places of the lamps and of the masts) feed the masks of the plants.
 - In `d10`, the input `beside` is the distance from the edge of the crown to the curve, and `around` that from the edge of the crown to the middle of a placed part:
 
 | Kept clear | Trees | Shrubs | Distance from the middle or the line, to the crown |
@@ -723,7 +775,7 @@ The other nodes are those of the stand and of the terrain with a road.
 | Drive, 5 m wide | 103 | 113 | 3 m |
 | Buildings, half diagonal up to 11.7 m | 103 | 113 | 12.2 m |
 | Lamps, arm 1.3 m long | 105 | 114 | 1.8 m |
-| Mast | 106 | 116 | 1 m |
+| Masts | 106 | 116 | 1 m |
 | Fence and gate posts | `d9` | `d9` | From the trunk, as in plan 8: 5 m for trees, 3.5 m for shrubs (draft 1 had 3) |
 
 ## Plants that keep their crowns clear
@@ -808,7 +860,6 @@ value d2/121.6 "a"
 value d2/121.7 0.5
 value d2/121.8 1.1
 value d2/121.9 2.2
-value d2/121.10 2.5
 value d2/121.11 0.5
 value d2/121.12 1.2
 value d2/121.13 1.4
@@ -856,6 +907,11 @@ value d5/32.number 0
 value d5/34.x_axis 1 0 0
 value d5/34.z_axis 0 0 1
 value d5/36.mirror true
+list d5/37.numbers text_number 4 text number
+  row "office" 2.5
+  row "store" 4
+  row "guard" 2
+  row "entrance" 0
 list d5/40.points waypoint 6 key x y z
   row "gate_right" 16.16 -10 0
   row "se" 45 -10 0
@@ -911,7 +967,7 @@ list d5/67.corners section_corner 4 key x y class
 value d5/67.closed true
 list d5/68.points waypoint 2 key x y z
   row "a" 0 0 0
-  row "b" 3.86 0 0
+  row "b" 3.84 0 0
 value d5/68.closed false
 value d5/69.3 "gate"
 value d5/70.mirror true
@@ -924,8 +980,12 @@ value d5/74.offset 0
 value d5/74.value 0
 value d5/74.least -100
 value d5/74.most 100
-list d5/80.points place_point 1 key x y direction
-  row "mast" -20 -5 0
+value d5/74.name ""
+list d5/80.points place_point 4 key x y direction
+  row "south_west" -21 -6 0
+  row "south_east" 41 -6 0
+  row "north_east" 41 36 0
+  row "north_west" -21 36 0
 list d5/83.corners section_corner 4 key x y class
   row "foot" 0 -0.4 ""
   row "edge" 0.12 -0.4 ""
@@ -934,7 +994,8 @@ list d5/83.corners section_corner 4 key x y class
 value d5/83.closed false
 value d5/84.2 12
 value d5/84.3 "steel"
-value d5/85.mirror true
+value d5/85.mirrored false
+value d5/85.key 2
 value d5/86.name "head"
 list d5/87.corners section_corner 4 key x y class
   row "foot" 0 0 ""
@@ -948,8 +1009,10 @@ value d5/89.mirror true
 value d5/90.connector "base"
 value d5/90.parent_connector "head"
 value d5/90.offset 0
+value d5/90.value 0
 value d5/90.least -180
 value d5/90.most 180
+value d5/90.name "pan"
 value d5/91.name "side"
 list d5/92.corners section_corner 4 key x y class
   row "a" -0.08 -0.1 "side"
@@ -966,8 +1029,10 @@ value d5/95.mirror true
 value d5/96.connector "axis"
 value d5/96.parent_connector "side"
 value d5/96.offset 0
+value d5/96.value 0
 value d5/96.least -30
 value d5/96.most 80
+value d5/96.name "tilt"
 list d5/100.corners section_corner 4 key x y class
   row "foot" 0 -0.4 ""
   row "edge" 0.07 -0.4 ""
@@ -1003,12 +1068,13 @@ list d5/111.points place_point 6 key x y direction
   row "l4" 5 38 270
   row "l5" 43 5 180
   row "l6" 14 12 90
+list d5/114.poses pose 0 joint column times plus
 list d5/120.points waypoint 2 key x y z
   row "gate" 12 -6 0
   row "road" 12 -41 0
 value d5/120.closed false
 value d5/121.step 2
-value d5/121.above 0.06
+value d5/121.above 0
 list d5/122.corners section_corner 4 key x y class
   row "a" -2.5 -0.4 "side"
   row "b" 2.5 -0.4 "side"
@@ -1020,19 +1086,34 @@ value d5/124.mirrored false
 value d5/124.key 0
 value d5/125.width 5
 value d5/125.slope 0.5
-value d5/125.above 0.06
+value d5/125.above 0
+value d5/126.step 1
+value d5/126.above 0.1
 value d5/131.name "buildings"
 value d5/132.name "fence"
 value d5/133.name "fence posts"
 value d5/134.name "gate posts"
 value d5/135.name "gate leaves"
-value d5/136.name "masts"
-value d5/137.name "pan units"
-value d5/138.name "cameras"
-value d5/139.name "drive"
+value d5/136.name "drive"
+value d5/141.name "masts"
+value d5/142.name "pan units"
+value d5/143.name "cameras"
+list d5/145.numbers text_number 4 text number
+  row "south_west" 35
+  row "south_east" 145
+  row "north_east" -140
+  row "north_west" -30
+list d5/147.numbers text_number 4 text number
+  row "south_west" 20
+  row "south_east" 15
+  row "north_east" 25
+  row "north_west" 10
+list d5/149.poses pose 2 joint column times plus
+  row "pan" "" 1 0
+  row "tilt" "" 1 0
 value d5/165.name "hinge"
 value d5/165.kind ""
-value d5/165.at 0.12 0 0.12
+value d5/165.at 0.14 0 0.15
 value d5/165.x 1 0 0
 value d5/165.z 0 0 1
 value d5/166.name "hinge"
@@ -1071,3 +1152,17 @@ value d5/172.at 0 0 0
 value d5/172.x 1 0 0
 value d5/172.z 0 0 -1
 ```
+
+## What changed since draft 2
+
+| Change | Why |
+|---|---|
+| Four camera masts near the corners. One is put together at the origin and copied with `assembly.place`. Each has its own pan and tilt in the table of places | The owner's answer (PD-042) |
+| The inputs `pan` and `tilt` of the compound are gone. The masts have an output of their own, 309 | Each mast has its own angles |
+| The buildings have a column with the spacing of their windows | Each building can have its own, as in the graph `buildings` of stage 1 |
+| Each building is turned by the frame of its body (node 39) | A building that is deeper than wide has its long side along x |
+| The hinge is 14 cm from the middle of the post, 2 cm more. A leaf is 3.84 m long, 2 cm less | An opened leaf stood in its post |
+| The bed lies at the height of the ground. The body of the drive follows the final ground at 10 cm, with a point for each metre | The ground came through the drive |
+| The road's line lies 0.12 m above the ground, instead of 0.3 m | The step from the drive to the road was too high |
+| The bed keeps only places with a building, and not the entrance | The drive begins there |
+| The joints of the leaves are named `left` and `right` | An error names the leaf |
