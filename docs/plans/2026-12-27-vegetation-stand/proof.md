@@ -9,7 +9,7 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 2.
 1. `sample.lattice` over the whole tile, every 3 m.
 2. **Species:** `random.pick` among oak, pine and hazel, whose weights are the shares. `column.by_text` for the radius, and `random.value` for the size.
 3. `prune.spacing` with radius × size. Large plants have priority.
-4. **Masks:** `field.noise` above a limit, `query.inside` for the stand's outline and for a clearing, `corridor.clearance` above 3 m, `query.distance` above 8 m from a power line. `logic` joins them, and `filter` applies them to the rows of `prune.spacing`.
+4. **Masks:** `query.inside` for the stand's outline and for a clearing, `query.distance` above 8 m from a power line, `corridor.clearance` above 3 m, and `field.noise` above a limit. `logic` joins them in this order, so the noise comes last and another limit for it runs little. Then `filter` applies them to the rows of `prune.spacing`.
 5. **Only now** the placing: `ground.height` and `place.offset` for z, `random.turn` and `place.turn` for the turn. Then the shape: a `random.pick` among `1`, `2` and `3`, and `column.join_text` with the species for a name (`oak 1` to `hazel 3`). `column.lookup` for the prototype, from a table of `proto.entry` rows, `attr.set`, and `place.at`.
 6. **The record,** a group: `stand.measure`, `aggregate`, `stand.layers`, `profile.area`, `column.math`.
 

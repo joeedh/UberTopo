@@ -1,6 +1,6 @@
 # Procedural plan 8: a vegetation stand (G4)
 
-- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). Being built: stages 1 to 6 and 6b are done ([outcome](2026-12-27-vegetation-stand-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). Being built: stages 1 to 7 and 6b are done ([outcome](2026-12-27-vegetation-stand-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 8 of the [tasklist](procedural-tasklist.md): stage 4 in [nodes.md](../design/procedural-generators/nodes.md#stage-4-scatter-completes-g4), the generator G4 in
   [procedural-generators.md](../design/procedural-generators.md#g4-vegetation-stand), a size for each instance (PD-019), and the open item OI-PC-7 (queries that report what they read).
 - **Details:** [the ops](2026-12-27-vegetation-stand/ops.md), [the proof and the tests](2026-12-27-vegetation-stand/proof.md).
@@ -46,7 +46,7 @@ A graph covers ground with trees and shrubs. The user states the area, the speci
 | 7 | **A plant is one closed body** made by `revolve` from one outline, trunk and crown together. Classes of its faces say what is trunk and what is crown | Trunk and crown as two parts: twice the instances. Two closed shells in one body: that is two spaces, and such bodies aren't drawn as copies [read]. A plant also needs 100 triangles to be drawn as copies. The plants of the proof have 16 segments and at least 126, and a test counts the copies |
 | 8 | **The leaf area comes from the prototypes' bodies:** the crown's volume in each layer of height, times the leaf area in a cubic metre of crown | Formulas for ellipsoids and cones beside the real shape. They could differ from what is drawn |
 | 9 | **`stand.record` is a group, not an op.** Only the measuring of bodies needs ops: `stand.measure` and `stand.layers` | One op with a fixed set of numbers |
-| 10 | **`corridor.clearance` measures from the foot of the slope** | The distance from the road's line. Slopes are up to 40 m wide and differ from place to place, so trees would stand on them |
+| 10 | **`corridor.clearance` measures from the foot of the slope:** the level distance to the nearest place of the road with its slopes (draft 2 had it straight across the road, changed in [stage 7](2026-12-27-vegetation-stand-outcome/stage-7-queries.md)) | The distance from the road's line. Slopes are up to 40 m wide and differ from place to place, so trees would stand on them |
 | 11 | **Faster ids come first,** as stage 1 | Later. Every measurement of the other stages would show the sorting instead of the ops |
 
 ### A moved road
@@ -166,7 +166,7 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 | Spacing takes plants of one species for those of another | They share one table on purpose. Two tables don't know of each other. The guide says so |
 | A kept sorted list costs memory: up to 16 bytes for each id, 7 MB for 444,000 rows | Lists that are in order already need none |
 | 444,000 candidates go through several ops before spacing | Estimated below. Points every 5 m give 160,000 |
-| A stand on steep ground: trunks stand upright, and one side of the foot hangs in the air | The graph can lower each plant a little by the slope. The guide shows it |
+| A stand on steep ground: trunks stand upright, and one side of the foot hangs in the air | The trunks of the proof begin 0.3 m below the ground, and those of the hazels 0.1 m (stage 7). The guide says so |
 | Sizes in `body.realize` round corners to the grid, so faces can bend | As with turned parts today: the op counts them |
 
 ## 7. Times, memory, and the stop rule
@@ -215,8 +215,8 @@ A fresh agent tested draft 1 against the code and with programs of its own. Noth
 | 4: gaps and shifts would grow with the size | Decision 6a |
 | 5: shares and knobs | Section 1 and the tables in section 3 |
 | 6: the reach of spacing has no limit | Risks, claim 4, `ops.md` |
-| 7: a limit equal to the threshold empties the stand | The input is called `farthest` and is 50 m if not given |
-| 8: the clearance wasn't defined where a road has several places near a point | It is the smallest over all of them |
+| 7: a limit equal to the threshold empties the stand | The input is called `farthest` and is 50 m if not given. Since stage 7, points beyond it get a value that is greater than `farthest` |
+| 8: the clearance wasn't defined where a road has several places near a point | It is the distance to the nearest place of the road with its slopes (stage 7) |
 | 9: the record depended on the order of rows | Sums go in the order of the ids, rows are sorted |
 | 10: stages too large | Ten stages, and the graph as text in stage 2 |
 | 11, 12: limits of the output and of cuts | Risks |

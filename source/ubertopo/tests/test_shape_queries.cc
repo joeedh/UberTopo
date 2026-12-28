@@ -182,6 +182,19 @@ void test_over_itself()
     UT_CHECK(got[i] == want[i]);
   }
   UT_CHECK(shape::points_in_area(points, {})[0] == 0);
+  /* with many points most cells have no side near them, and with one point there is a single cell */
+  Vector<LevelPoint, 1> many;
+  for (int i = 0; i < 90 * 60; i++) {
+    many.append(LevelPoint{-1 + 0.25 * (i % 90), -1 + 0.2 * (i / 90)});
+  }
+  const Vector<uint8_t, 1> all = shape::points_in_area(many, sides);
+  int wrong = 0, twice = 0;
+  for (size_t i = 0; i < many.size(); i++) {
+    const LevelPoint p = many[i];
+    wrong += all[i] != shape::points_in_area({p}, sides)[0];
+    twice += all[i] && p.x > 3 && p.x < 10 && p.y > 3 && p.y < 7;
+  }
+  UT_CHECK(wrong == 0 && twice > 400);
 }
 
 /* ---- Distances ---- */
