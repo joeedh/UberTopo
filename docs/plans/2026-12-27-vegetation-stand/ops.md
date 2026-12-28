@@ -69,7 +69,7 @@ After the arrow are the outputs with their names. All ops are built, and `tests/
 - **Circles that only touch** both stay. Touching includes an overlap of up to a millionth of the sum of the radii, as places are rounded. Two rows with radius 0 never exclude each other.
 - **How far a change reaches** has no limit. With the size as priority it was up to 34 m on 120 km of edge, and nearly always under 20 m. With a priority that follows height or position, chains form, and it was 97 m.
 - **Rows** of both tables are kept and stay in their order.
-- **Refused:** a negative radius, and rows that would take minutes to compare. Such rows have many small circles just outside large ones that come later ([outcome](../2026-12-27-vegetation-stand-outcome/stage-6-spacing.md#inputs-that-could-take-long)). A radius of 0 is allowed, and so are radii that differ by more than 1,000 times.
+- **Refused:** a negative radius, and rows that take too many steps to compare (more than a billion). Such rows have many small circles just outside large ones that come later ([outcome](../2026-12-27-vegetation-stand-outcome/stage-6-spacing.md#inputs-that-could-take-long)). A radius of 0 is allowed, and so are radii that differ by more than 1,000 times.
 
 ## Queries
 

@@ -120,7 +120,7 @@ static void prune_spacing(OpCall &call)
   }
   Vector<uint8_t, 1> stays;
   if (!keep_spaced(std::span(circles.data(), circles.size()), std::max(kMostSteps, kStepsPerRow * count), stays)) {
-    return call.fail(op_says(call) + "these rows would take minutes to compare: too many small circles lie round "
+    return call.fail(op_says(call) + "these rows take too many steps to compare: too many small circles lie round "
                                      "large ones that come later. Use fewer rows, radii that differ less, or a priority "
                                      "that puts large radii first",
                      call.given(kRadii) ? kRadii : kItems);
