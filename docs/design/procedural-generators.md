@@ -174,8 +174,8 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
   blocks.
 - **Instances don't touch the ground topologically.** A pole and its wire meet by position, not by a shared
   vertex, and a building isn't joined to the terrain. An analysis that needs contact must realize them first.
-- **Read regions.** G4 is the first generator that needs queries to report what they read (OI-PC-7). It is
-  still open.
+- **Read regions.** Queries don't report what they read. G4 places its plants before it asks for the road, so
+  a moved road leaves the others alone (PD-041).
 - **Bevel** has no single meaning on an edge with three or more faces. When it comes, it should start with
   edges that have exactly two faces and refuse the rest.
 - **Index-based corner keys.** A footprint without ids of its own gets numbered corners. Adding a corner then

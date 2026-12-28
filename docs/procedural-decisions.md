@@ -294,3 +294,14 @@ The three questions are in the plan [bodies as copies](plans/2026-12-26-bodies-a
 - **Pictures from the software renderer may get somewhat slower** with copies. If an ordinary picture of the power line gets more than 25% slower there, the setting stays off and we look again.
 - **With outlines on, a line may appear** where two detailed repeated bodies touch flush.
 - **Promised:** a fresh agent checks each step before it is built.
+
+## PD-041: Plan 8, a vegetation stand (2026-12-28)
+
+> Yes
+
+The question was whether [plan 8](plans/2026-12-27-vegetation-stand.md#for-the-owner), draft 2, is approved with both recommendations, so that building starts.
+
+- **No ranged keys in the cache.** Section 3.8 of the core's design asked for them, so that a moved road recalculates only what is near it. Plan 8 gets nearly the same effect by placing the plants before the road is considered, and by finding results by their content. This closes OI-PC-7.
+  - The owner knew that one large result, such as the whole tile's ground, is still made again as a whole, and that tracking of regions can be added later through values that ops keep.
+- **One size for each instance,** the same in all directions. A part that is attached to a resized one keeps its own size.
+- **Known:** the shares of the species that stand differ from those that the user states, and a small change of a share or a radius replaces many plants.

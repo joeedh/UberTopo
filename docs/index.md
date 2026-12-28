@@ -8,7 +8,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 |---|---|
 | [requirements.md](requirements.md) | Project requirements |
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
-| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-037), from 2026-12-20 |
+| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-041), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
 | [plugins.md](plugins.md) | C++ plugins that use UberTopo (`dcc/`): an example of a command, what is validated and what isn't, the build handler |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
@@ -127,7 +127,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [list-test.md](plans/2026-12-26-bodies-as-copies/list-test.md) — A test of stages 3 and 4 before they are built: clicks on listed bodies tried with a prototype, 13 findings, costs, the order of commits, faults that the planned tests miss
   - [list-outcome.md](plans/2026-12-26-bodies-as-copies/list-outcome.md) — Stage 3 as built: the setting that makes repeated bodies copies, what differs from the plan, times with it on and off, faults put in on purpose, and what forgedcc has to do for stage 4
   - [forgedcc-test.md](plans/2026-12-26-bodies-as-copies/forgedcc-test.md) — A test of stage 4 with a prototype: times on both renderers against the stop rule, 12 findings, what held, and every place in forgedcc that takes a copy for a wire
-- [2026-12-27-vegetation-stand.md](plans/2026-12-27-vegetation-stand.md) — Procedural plan 8 (**draft 2**, after a pressure test, not approved): trees and shrubs scattered over ground as copies, with a size for each, and numbers of the stand for simulations; faster tables of 100,000 rows; why a moved road needs no ranged cache keys
+- [2026-12-27-vegetation-stand.md](plans/2026-12-27-vegetation-stand.md) — Procedural plan 8 (**draft 2**, after a pressure test, **approved**, being built): trees and shrubs scattered over ground as copies, with a size for each, and numbers of the stand for simulations; faster tables of 100,000 rows; why a moved road needs no ranged cache keys
   - [ops.md](plans/2026-12-27-vegetation-stand/ops.md) — The size of an instance, and each new op: points, noise, spacing, distances, sums and layers
   - [proof.md](plans/2026-12-27-vegetation-stand/proof.md) — The two graphs, the thirteen checks, tests, pictures and measurements
   - [pressure-test.md](plans/2026-12-27-vegetation-stand/pressure-test.md) — The 15 findings on draft 1, which claims held, the main graph node by node, measurements, and what wasn't checked
