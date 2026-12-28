@@ -51,11 +51,11 @@ the [tasklist](../../plans/procedural-tasklist.md).
 - **Loops are reported** by the reader for hosts, with the parts of the loop.
 - **Directed:** each part has one parent, which is a row of an earlier collection. Both ops refuse a parent among their own items.
 - **A missing connector** stops the run. The error names the row and the connectors that there are.
+- **An assembly is copied as a whole** by `assembly.place`, each copy with its own joint values ([guide](../procedural-assembly-copies.md)).
 
 **For plan 9:**
 - **Joint motion is an input of the run.** The skeletal system in coredcc (PD-001) or a simulation can supply
   it.
-- **An assembly as one part** that is copied as a whole (PD-018), each copy with its own joint values.
 
 ### What waits
 - Other types of mate. They differ only in which motions are free.

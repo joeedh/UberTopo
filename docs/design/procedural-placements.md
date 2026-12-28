@@ -1,7 +1,7 @@
 # Placements: parts that stand in many places
 
 Status: **built** by [procedural plan 4](../plans/2026-12-24-placement-record.md), merged on 2026-12-24 ([UberTopo#13](https://github.com/joeedh/UberTopo/pull/13)).
-[Joints](#joints-parts-that-turn-or-slide) were added by stage 3 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-3-joints.md)).
+[Joints](#joints-parts-that-turn-or-slide) were added by stage 3 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-3-joints.md)), and [copies of an assembly](procedural-assembly-copies.md) by its stage 4.
 The [outcome](../plans/2026-12-24-placement-record-outcome.md) has the measurements and what is open.
 
 This page is for people who write an op, a generator or a host. It says what exists and what to watch out for. The reasons are in the plan, whose
@@ -40,6 +40,7 @@ Everything is in `source/ubertopo/proc/nodes/place/`. It knows no geometry and d
 | `placement.*`, `place_mate.cc`, `place_move.cc` | The agreed columns and their check, the enum `mate`, the seven `place.*` ops of plan 4 | `add_placement_ops` |
 | `joint.*` | The kinds of joint, their limits, and `attached_frame()`, the one function that calculates where an attached part stands | – |
 | `place_mate.cc` | `place.joint` and the enum `joint`. The op shares its code with `place.mate` | `add_place_joint` |
+| `assembly_place.cc`, `assembly_pose.*` | `assembly.place`, the list `pose`, and the frames of posed parts | `add_assembly_place` |
 | `assembly.*` | `read_assembly`, the reader for hosts. It isn't an op | – |
 
 - **The order:** `add_compare_op` and `add_collection_ops` come first, then the functions in the order of the table.
@@ -120,6 +121,7 @@ them along.
 | `mate_value` | float | With `mate` | How far the joint is turned or shifted, in degrees or metres |
 | `mate_min`, `mate_max` | float | With `mate` | The limits of the value |
 | `mate_name` | string | With `mate` | The name of the joint, which may be empty |
+| `copy_of` | ref | No | In a copy of an assembly: the row of the frames on which the copy stands |
 
 **Who writes them:**
 
@@ -132,6 +134,7 @@ them along.
 | `place.joint` | Writes | Keeps | Keeps | Keeps | Drops | Keeps | Writes | Writes |
 | `place.move` | Writes | Keeps | Writes, always | Keeps | Keeps | Keeps | Keeps | Keeps |
 | `place.offset`, `place.turn` | Writes | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps |
+| `assembly.place`, in each table | Writes | Keeps | Writes, if the frames or the table have it | Keeps | Keeps | Keeps | Keeps | Keeps, and writes `mate_value` for a pose |
 | `wire.span` | Writes | Writes | Drops | Drops | Drops | Drops | Drops | Drops |
 
 - **Ops that know nothing of placements,** such as `filter` and `attr.set`, keep all columns. `attr.join` adds the other table's columns with its prefix.
@@ -208,7 +211,8 @@ All of them are exact (`OpTier::Exact`), and their only output is `items`.
 | `place.offset` | `items`, `by`: column of vectors, `heights`: column of floats, both optional | Shifts each row in the space of the collection. Both inputs add up. Without either it gives `items` back | A row without a value |
 | `place.turn` | `items`, `by`: frame, `each`: column of frames | Turns each part in its own space and then places it as before. It needs exactly one of `by` and `each`. The turn is mirrored with the instance. A shift in it is in metres | An attached row, and a row without a value |
 
-- **A second column of frames** is refused by `place.mate`, `place.joint`, `place.move`, `place.offset` and `place.turn`. Such a column, for example `to_frame` from an
+- **`assembly.place`** copies all tables of an assembly at once. It has [a page of its own](procedural-assembly-copies.md).
+- **A second column of frames** is refused by `place.mate`, `place.joint`, `place.move`, `place.offset`, `place.turn` and `assembly.place`. Such a column, for example `to_frame` from an
   `attr.join`, would stay where it was. Take it out with `attr.remove`, or do the join later.
 - **Rows without a prototype,** such as stations, are fine for `place.at`, `place.move`, `place.offset` and `place.turn`.
 
@@ -261,8 +265,8 @@ behind. No op notices.
 ### Detaching and copying
 
 - **To detach a part,** take out `attached_to`, `attached_connector`, `mate_connector` and `mate_offset` with `attr.remove`, and for a part on a joint also `mate`, `mate_value`, `mate_min`, `mate_max` and `mate_name`. Its frame and its id stay. The error of `place.turn` lists the names.
-- **To copy an assembly,** use its group again. All rows get new ids, and every ref names a row of the same copy. A table and its moved version have the
-  same ids, so they can't both be shown.
+- **To copy an assembly,** use [`assembly.place`](procedural-assembly-copies.md), or its group again. All rows get new ids, and every ref names a row of the same copy.
+- **A table and its moved version have the same ids,** so they can't both be shown.
 
 ## Ids, refs and draw keys
 
@@ -271,6 +275,7 @@ behind. No op notices.
 | `place.set` | From the node | From `key` |
 | `place.at` | New, from the id of the row in `frames` | That of the row |
 | `place.connectors` | New, from the instance's id and the connector's name | From the instance's draw key and the connector's name |
+| `assembly.place` | New, from the ids of the row in `frames` and of the part | From the draw keys of both |
 | `proto.entry` | From the node and the name | From the name |
 | `place.mate`, `place.joint`, `place.move`, `place.offset`, `place.turn` | Kept | Kept |
 
@@ -370,10 +375,9 @@ The cache and `RunLimits::max_bytes` count an object once, however many values h
 
 | What | Who has it |
 |---|---|
-| `body.realize`, which copies instances into one body. A version for test bodies exists in `tests/support/proc/placement_ops.*` | Plan 6 (PD-025) |
-| Stations, wires, sweeps and arrays | Plan 6 |
+| Arrays: frames in a row, a grid or a ring | Put off by plan 9 |
 | Sizes that differ by direction | Nobody |
-| Assemblies that are copied as one part, each copy with its own joint values | Stage 4 of plan 9 |
+| An op that gives a table back out of an assembly | Nobody |
 | Relations between joints, such as gears, and closed mechanisms, such as a linkage of four bars | Nobody |
 | A list of instances in coredcc, and drawing them in forgedcc | Not planned yet |
 

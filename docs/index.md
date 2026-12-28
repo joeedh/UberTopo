@@ -57,6 +57,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 - [procedural-ir-text.md](design/procedural-ir-text.md) — The text of a procedural graph as `proc/` reads and writes it: the graph text, the values text, lists, grids, literals, types, switches, what is checked, limits, hashes, and the promise to read old texts
 
 - [procedural-placements.md](design/procedural-placements.md) — Frames, prototypes with connectors, and placements: the agreed columns, mirroring, what each `place.*` op does and refuses, the reader for hosts, and what a type with shared parts tells the cache
+- [procedural-assembly-copies.md](design/procedural-assembly-copies.md) — Copies of a finished assembly with `assembly.place`, each with its own pose: masts and gates as examples, wires and joined bodies, the way back to a copy, errors, times
 
 - [procedural-buildings.md](design/procedural-buildings.md) — How to make a building with a graph: the order of the nodes, and what can go wrong when users change the inputs
 
