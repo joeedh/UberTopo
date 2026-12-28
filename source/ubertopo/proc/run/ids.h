@@ -10,8 +10,8 @@
  * - Entering a group at depth d through g, an id of level d - 1 that g completed gets its inner id
  *   back. So an element that leaves a group and returns has the id it was made with. */
 
+#include "ubertopo/proc/run/pair_lists.h"
 #include "ubertopo/proc/run/sorted_ids.h"
-#include "ubertopo/proc/value/datum.h"
 
 namespace ubertopo::proc {
 
@@ -76,8 +76,8 @@ private:
   const Vector<PersistentId> &made_;
   /* In the order of the inputs, which counts where they disagree about a level. */
   Vector<Source, 4> inputs_;
-  /* Those of the inputs that have pairs. */
-  Vector<const IdBook *, 4> books_with_pairs_;
+  /* Of all inputs. */
+  PairLists pairs_;
   /* Has the ids of made_ once the first output is there. */
   Source made_source_;
   bool made_is_sorted_ = false;

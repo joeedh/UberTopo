@@ -129,6 +129,11 @@ struct IdList {
 /** The new ids of a rename. */
 class IdMap {
 public:
+  /** Makes room for @p count ids. */
+  void reserve(size_t count)
+  {
+    map_.reserve(count);
+  }
   void set(PersistentId from, PersistentId to)
   {
     map_.add_overwrite(from, to);
