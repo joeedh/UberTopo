@@ -127,7 +127,7 @@ void test_list_errors()
   bad = line.arms;
   bad.remove("mate_offset");
   UT_CHECK(reports_text({&line.poles, &bad}).find("without \"mate_offset\"") != std::string::npos);
-  bad = with_column(line.arms, "scale", CellsPtr(line.arms.find("mate_offset")));
+  bad = with_column(line.arms, "mate_value", CellsPtr(line.arms.find("mate_offset")));
   UT_CHECK(reports_text({&bad}).find("a name that is reserved") != std::string::npos);
 }
 

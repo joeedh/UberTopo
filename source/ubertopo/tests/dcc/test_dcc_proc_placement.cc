@@ -422,7 +422,7 @@ void test_stations()
     for (int i = 0; i < items.size(); i++) {
       const double origin[3] = {0, 0, 0}, ahead[3] = {1, 0, 0};
       double here[3], there[3];
-      const proc::FrameMatrix m = proc::placement_matrix(proc::frame_in(*items.find("frame"), i), false);
+      const proc::FrameMatrix m = proc::placement_matrix(proc::frame_in(*items.find("frame"), i), false, 1);
       m.point(origin, here);
       m.point(ahead, there);
       const double *want = wanted[i];

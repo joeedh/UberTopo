@@ -77,7 +77,7 @@ PlacedBody placed(const ObjectPtr &body, const char *id, const Frame &f, bool mi
   PlacedBody b;
   b.body = body;
   b.id = id_of(id);
-  b.matrix = placement_matrix(f, mirrored);
+  b.matrix = placement_matrix(f, mirrored, 1);
   b.mirrored = mirrored;
   b.material = material;
   return b;
@@ -389,6 +389,15 @@ void test_columns()
   UT_CHECK(list(with(kMirroredColumn, CellType::Int, [](CellsBuilder &b, int i) { b.add_int(i); }), numbers, why) ==
            BodyList::Wrong);
   UT_CHECK(numbers.size() == 0 && std::string(why.c_str()).find("poles") != std::string::npos);
+  /* CLAUDENOTE: stage 4 of plan 2026-12-27-vegetation-stand draws other sizes */
+  UT_CHECK(list(with(kScaleColumn, CellType::Float, [](CellsBuilder &b, int) { b.add_float(1); }), numbers, why) ==
+           BodyList::Added);
+  numbers.clear();
+  UT_CHECK(list(with(kScaleColumn, CellType::Float, [](CellsBuilder &b, int i) { b.add_float(1 + i); }), numbers,
+                why) == BodyList::Wrong);
+  UT_CHECK(numbers.size() == 0 && std::string(why.c_str()).find(") of poles has the size 2 in the column \"scale\", "
+                                                                "and parts with another size than 1 can't be drawn "
+                                                                "yet") != std::string::npos);
 }
 
 void times()

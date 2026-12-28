@@ -72,7 +72,9 @@ static bool attached_fault(const RowAt &part, const RowAt &parent, AssemblyFault
     fault = AssemblyFault::ConnectorMissing;
     return true;
   }
-  const Frame target = parent.items.frame_on(parent.row, with_gap(*there, items.mate_offset->number(part.row)));
+  const Frame from_parent = with_gap(parent.items.own_connector(parent.row, *there),
+                                     items.mate_offset->number(part.row));
+  const Frame target = parent.items.frame_on(parent.row, from_parent);
   const Frame got = items.connector_frame(part.row, *own);
   const FrameMatrix a = matrix_of(target), b = matrix_of(got);
   fault = AssemblyFault::ConnectorsApart;
@@ -101,7 +103,7 @@ static const char *fault_text(AssemblyFault fault)
   case AssemblyFault::ConnectorMissing:
     return "attached by a connector that the prototype of the part or of its parent doesn't have";
   case AssemblyFault::ConnectorsApart:
-    return "attached, but the two connectors don't meet, as the part or its parent was moved afterwards";
+    return "attached, but the two connectors don't meet, as the part or its parent was moved or resized afterwards";
   case AssemblyFault::PlacedConnectorMissing:
     return "placed on a connector that the prototype of the instance there doesn't have";
   case AssemblyFault::PlacedApart:
@@ -155,6 +157,7 @@ bool read_assembly(std::span<const AssemblyTable> tables, AssemblyList &out, str
       made.prototype = &items.prototype(row);
       made.frame = items.frame(row);
       made.mirrored = items.is_mirrored(row);
+      made.scale = items.scale(row);
       made.table = t;
       made.row = row;
       if (items.attached_to) {

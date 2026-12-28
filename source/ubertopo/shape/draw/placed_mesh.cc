@@ -31,7 +31,9 @@ static BodyList add_rows(const Collection &items, std::string_view name, Vector<
     return BodyList::NotDrawable;
   }
   Placements rows;
-  if (!read_placements(items, name, proc::PlacementRows::Instances, rows, why)) {
+  /* CLAUDENOTE: face_facts() and mesh_key() don't know sizes yet; stage 4 of plan 2026-12-27-vegetation-stand. */
+  if (!read_placements(items, name, proc::PlacementRows::Instances, rows, why) ||
+      !proc::has_no_sizes(rows, name, "drawn", why)) {
     return BodyList::Wrong;
   }
   const auto has_body = [&](int row) { return std::string_view(rows.prototype(row).type_name().c_str()) == kBodyType; };

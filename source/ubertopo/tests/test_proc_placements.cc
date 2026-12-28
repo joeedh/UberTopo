@@ -34,7 +34,7 @@ constexpr CellType kTypes[] = {CellType::Bool, CellType::Int,  CellType::Float, 
 CellsPtr cell_of(CellType type)
 {
   CellsBuilder b(type, 1);
-  const double zeros[4] = {};
+  const double ones[4] = {1, 1, 1, 1};
   switch (type) {
   case CellType::Bool:
     b.add_bool(true);
@@ -55,7 +55,7 @@ CellsPtr cell_of(CellType type)
     b.add_prototype(test_prototype(table(), 1));
     break;
   default:
-    b.add_vector(zeros);
+    b.add_vector(ones);
   }
   string why;
   return b.finish(why);
@@ -68,6 +68,7 @@ struct Agreed {
 const std::vector<Agreed> kBasic = {{"frame", CellType::Frame},
                                     {"prototype", CellType::Prototype},
                                     {"mirrored", CellType::Bool},
+                                    {"scale", CellType::Float},
                                     {"connector_kind", CellType::String}};
 const std::vector<Agreed> kPlaced = {{"connector_of", CellType::Ref}, {"connector", CellType::String}};
 const std::vector<Agreed> kAttached = {{"attached_to", CellType::Ref},
@@ -132,7 +133,8 @@ void test_check_missing()
   Collection items = one_row({&kBasic});
   items.remove("connector_kind");
   items.remove("mirrored");
-  UT_CHECK(fault(items) == "" && !placements_of(items).is_mirrored(0));
+  items.remove("scale");
+  UT_CHECK(fault(items) == "" && !placements_of(items).is_mirrored(0) && placements_of(items).scale(0) == 1);
   items.remove("prototype");
   UT_CHECK(fault(items, PlacementRows::FramesOnly) == "");
   UT_CHECK(is_text(fault(items), "items has no column \"prototype\"; it has \"frame\"; place.at makes it, and "
@@ -167,7 +169,7 @@ void test_check_missing()
 
 void test_check_reserved()
 {
-  for (const char *name : {"scale", "mate", "mate_", "mate_value", "mate_connectors", "mate_min"}) {
+  for (const char *name : {"mate", "mate_", "mate_value", "mate_connectors", "mate_min"}) {
     Collection items = one_row({&kBasic, &kAttached});
     items.set(name, cell_of(CellType::Int));
     UT_CHECK(starts(fault(items), std::string("items has the column \"") + name + "\", a name that is reserved"));

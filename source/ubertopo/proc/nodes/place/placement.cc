@@ -30,6 +30,7 @@ static constexpr AgreedColumn kAgreed[] = {
     {kAttachedConnectorColumn, CellType::String, &Placements::attached_connector, kMadeByMate},
     {kMateConnectorColumn, CellType::String, &Placements::mate_connector, kMadeByMate},
     {kMateOffsetColumn, CellType::Float, &Placements::mate_offset, kMadeByMate},
+    {kScaleColumn, CellType::Float, &Placements::scales, "column.math makes such values"},
 };
 /* Columns that belong together: from which place in kAgreed, and how many. */
 struct AgreedGroup {
@@ -39,11 +40,11 @@ static constexpr AgreedGroup kPlacedOn = {3, 2}, kAttachment = {6, 4};
 static_assert(std::string_view(kAgreed[kPlacedOn.from].name) == kConnectorOfColumn);
 static_assert(std::string_view(kAgreed[kAttachment.from].name) == kAttachedToColumn);
 
-/* Plan 8 gives instances a scale, and plan 9 gives joints more columns. */
+/* Plan 9 gives joints more columns. */
 static bool is_reserved(std::string_view name)
 {
   constexpr std::string_view kMate = "mate_";
-  return name == "scale" || name == "mate" ||
+  return name == "mate" ||
          (name.substr(0, kMate.size()) == kMate && name != kMateConnectorColumn && name != kMateOffsetColumn);
 }
 
@@ -80,6 +81,46 @@ static bool is_whole(const Placements &in, std::string_view name, AgreedGroup gr
   append(why, view(names));
   append_source(why, *in.items, *missing);
   return false;
+}
+
+/* `row 3 (id …) of items has the size 200 in the column "scale"` */
+static void append_size(string &out, const Placements &in, std::string_view name, int row)
+{
+  append_row(out, *in.items->ids(), row);
+  append(out, " of ");
+  append(out, name);
+  append(out, " has the size ");
+  append_float(out, in.scale(row));
+  append(out, " in the column \"scale\"");
+}
+
+/* Whether all sizes are allowed. A negative one would be a second way to mirror. */
+static bool has_good_sizes(const Placements &in, std::string_view name, string &why)
+{
+  static_assert(kLeastScale == 0.01 && kMostScale == 100);
+  for (int row = 0; in.scales && row < in.size(); row++) {
+    const double size = in.scale(row);
+    if (!(size >= kLeastScale && size <= kMostScale)) { /* also for a NaN */
+      append_size(why, in, name, row);
+      append(why, ", but a size has to be from 0.01 to 100");
+      return false;
+    }
+  }
+  return true;
+}
+
+bool has_no_sizes(const Placements &items, std::string_view name, std::string_view what, string &why)
+{
+  for (int row = 0; items.scales && row < items.size(); row++) {
+    if (items.scale(row) != 1) {
+      append_size(why, items, name, row);
+      append(why, ", and parts with another size than 1 can't be ");
+      append(why, what);
+      append(why, " yet");
+      return false;
+    }
+  }
+  return true;
 }
 
 bool read_placements(const Collection &items, std::string_view name, PlacementRows rows, Placements &out, string &why)
@@ -126,6 +167,9 @@ bool read_placements(const Collection &items, std::string_view name, PlacementRo
     append(why, "\"connector_of\" and \"connector\", or the four columns of the attachment, with attr.remove");
     return false;
   }
+  if (!has_good_sizes(found, name, why)) {
+    return false;
+  }
   out = found;
   return true;
 }
@@ -140,9 +184,14 @@ Placements read_placements(OpCall &call, int input, PlacementRows rows)
   return out;
 }
 
-FrameMatrix placement_matrix(const Frame &f, bool mirrored)
+FrameMatrix placement_matrix(const Frame &f, bool mirrored, double scale)
 {
   FrameMatrix out = matrix_of(f);
+  for (auto &line : out.m) {
+    for (int c = 0; c < 3; c++) {
+      line[c] *= scale;
+    }
+  }
   if (mirrored) {
     for (auto &line : out.m) {
       line[1] = 0 - line[1]; /* no -0 */
@@ -154,6 +203,15 @@ FrameMatrix placement_matrix(const Frame &f, bool mirrored)
 Frame Placements::frame_on(int row, const Frame &own) const
 {
   return compose(frame(row), is_mirrored(row) ? mirror_image(own) : own);
+}
+
+Frame Placements::own_connector(int row, const Connector &c) const
+{
+  Frame out = c.frame;
+  for (double &x : out.at) {
+    x *= scale(row);
+  }
+  return out;
 }
 
 /* ---- What the ops share ---- */
@@ -214,11 +272,11 @@ const Connector *needs_connector(OpCall &call, const Placements &items, int row,
   return nullptr;
 }
 
-Frame with_gap(const Connector &c, double gap)
+Frame with_gap(const Frame &connector, double gap)
 {
   Frame along;
   along.at[2] = gap;
-  return compose(c.frame, along);
+  return compose(connector, along);
 }
 
 bool add_new_frame(OpCall &call, CellsBuilder &frames, const Placements &items, int row, const Frame &f, int input)
@@ -323,7 +381,7 @@ static void place_at(OpCall &call)
   for (int row = 0; row < count; row++) {
     rows.add(call.make_id(in.id(row)), (*in.items->draw_keys())[row]);
   }
-  /* The new instance isn't the one that was attached. */
+  /* The new instance isn't the one that was attached. Its size is that of the row in `frames`. */
   Collection kept = *in.items;
   for (int i = 0; i < kAttachment.count; i++) {
     kept.remove(kAgreed[kAttachment.from + i].name);
@@ -418,6 +476,7 @@ static void place_connectors(OpCall &call)
     const Connector *found = other.find(view(own.connectors()[place].name));
     return found ? first_rows[named] + int(found - other.connectors().data()) : -1;
   };
+  /* The size goes out too: what is placed on a connector has its own. */
   Collection kept = *in.items;
   for (const AgreedColumn &column : kAgreed) {
     kept.remove(column.name);

@@ -241,7 +241,7 @@ Groups groups_of(const Scene &scene)
   for (size_t t = 0; t < scene.tables.size(); t++) {
     for (const Placed &p : scene.tables[t].rows) {
       out.parts.emplace_back();
-      UT_CHECK(shape::place_part(scene.kinds[t]->faces, placement_matrix(p.frame, p.mirrored), p.mirrored,
+      UT_CHECK(shape::place_part(scene.kinds[t]->faces, placement_matrix(p.frame, p.mirrored, 1), p.mirrored,
                                  out.parts.back()));
       out.first.push_back(int(out.first.size()));
     }

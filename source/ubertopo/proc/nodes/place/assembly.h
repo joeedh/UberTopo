@@ -31,6 +31,8 @@ struct AssemblyInstance {
   Frame frame;
   /** Left and right are swapped before the frame applies. */
   bool mirrored = false;
+  /** How many times as large as its prototype it is, from kLeastScale to kMostScale. This applies first of all. */
+  double scale = 1;
   int table = 0, row = 0;
   /** The instance that it is attached to, or the null id. A part that was only placed has none. */
   PersistentId parent;
@@ -41,7 +43,7 @@ struct AssemblyInstance {
    * have to be wound the other way. */
   FrameMatrix matrix() const
   {
-    return placement_matrix(frame, mirrored);
+    return placement_matrix(frame, mirrored, scale);
   }
 };
 
