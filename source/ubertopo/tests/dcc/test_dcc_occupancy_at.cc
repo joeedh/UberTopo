@@ -6,6 +6,7 @@
  * L-shaped solid, whose nesting is wrong. */
 
 #include "dcc_rig.h"
+#include "nothing_to_do.h"
 #include "../support/locate_oracle.h"
 #include "../support/splitmix64.h"
 
@@ -233,6 +234,50 @@ void test_mark()
     UT_CHECK(t.hash() != h0);
     UT_OK(t.r.undo());
     UT_CHECK(t.hash() == h0 && t.k().regions.group().find_any("medium.occupancy") == nullptr);
+  }
+}
+
+/* a space that has the value already: no step, and the outputs are written */
+void test_nothing_to_change()
+{
+  const d3 room(4, 4, 4), walls(1, 1, 1);
+  {
+    Site s(room_with_walls());
+    s.r.a = s.h;
+    Site::Marked first;
+    check_nothing_to_do(
+        s.r,
+        [&] {
+          first = s.mark(room, O::Empty);
+          UT_OK(first.status);
+        },
+        [&] {
+          const Site::Marked m = s.mark(room, O::Empty);
+          UT_OK(m.status);
+          UT_CHECK(m.face == first.face && m.side == first.side && s.read(m.face, m.side) == O::Empty);
+          expect_mark(s, d3(3, 5, 4.5), O::Empty); /* the room again, by another point */
+        });
+  }
+  /* The regions are out of date: the rebuild is a step, and the same call after it is none */
+  for (const O v : {O::Unknown, O::Solid}) {
+    Site s(room_with_walls());
+    s.r.a = s.h;
+    UT_OK(cd::registerSceneCommands(s.r.rt)); /* for saving */
+    if (v != O::Unknown) {
+      expect_mark(s, walls, v);
+    }
+    s.dirty();
+    const ident::PersistentId h0 = s.hash();
+    const int size = s.r.history.size();
+    const uint32_t n = s.r.journal(s.h).undo_count();
+    UT_OK(s.mark(walls, v).status);
+    const ident::PersistentId h1 = s.hash();
+    UT_CHECK(!s.k().regions_dirty && s.r.history.size() == size + 1 && s.r.journal(s.h).undo_count() == n + 1);
+    check_untouched(s.r, [&] { expect_mark(s, walls, v); });
+    UT_OK(s.r.undo());
+    UT_CHECK(s.hash() == h0 && s.k().regions_dirty);
+    UT_OK(s.r.redo());
+    UT_CHECK(s.hash() == h1 && !s.k().regions_dirty);
   }
 }
 
@@ -497,6 +542,7 @@ int main()
 {
   topo::register_column_types();
   test_mark();
+  test_nothing_to_change();
   test_refused();
   test_transforms();
   test_eps_scale();

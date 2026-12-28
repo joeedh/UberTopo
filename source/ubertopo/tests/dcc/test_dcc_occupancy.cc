@@ -6,6 +6,7 @@
  * point into the walls, but for its -z face, which points into the room. */
 
 #include "dcc_rig.h"
+#include "nothing_to_do.h"
 
 #include "coredcc/api/ref_text.h"
 #include "coredcc/api/resolve.h"
@@ -273,26 +274,51 @@ void test_group()
   UT_CHECK(w.read(w.inner, kBack) == O::Empty && w.read(w.inner, kFront) == O::Solid);
 }
 
+/* a space that has the value already: no step */
 void test_nothing_to_change()
 {
+  {
+    Room w;
+    w.r.a = w.h;
+    check_nothing_to_do(
+        w.r, [&] { UT_OK(w.mark(w.inner, kFront, O::Solid)); },
+        [&] {
+          UT_OK(w.mark(w.inner, kFront, O::Solid));
+          UT_OK(w.mark(w.outer, kBack, O::Solid)); /* the walls again, by another face */
+          UT_CHECK(w.read(w.inner, kFront) == O::Solid);
+        });
+  }
+  /* unknown, and nothing was ever stated: no column is added */
   Room w;
-  ident::PersistentId h0 = w.hash();
-  UT_OK(w.mark(w.inner, kBack, O::Unknown));
-  UT_CHECK(w.hash() == h0 && !w.has_column() && w.r.journal(w.h).undo_count() == 0);
-  UT_OK(w.r.ex.undo(w.r.ctx));
-  UT_OK(w.r.ex.redo(w.r.ctx));
+  w.r.a = w.h;
+  UT_OK(cd::registerSceneCommands(w.r.rt)); /* for saving */
+  check_untouched(w.r, [&] { UT_OK(w.mark(w.inner, kBack, O::Unknown)); });
+  UT_CHECK(!w.has_column() && w.r.history.size() == 0);
+}
 
-  /* on dirty regions only the rebuild is kept */
-  w.dirty();
-  const uint32_t n = w.r.journal(w.h).undo_count();
-  UT_OK(w.mark(w.inner, kBack, O::Unknown));
-  UT_CHECK(!w.k().regions_dirty && !w.has_column() && w.r.journal(w.h).undo_count() == n + 1);
-
-  UT_OK(w.mark(w.inner, kBack, O::Empty));
-  h0 = w.hash();
-  const uint32_t m = w.r.journal(w.h).undo_count();
-  UT_OK(w.mark(w.inner, kBack, O::Empty));
-  UT_CHECK(w.hash() == h0 && w.r.journal(w.h).undo_count() == m);
+/* The space has the value, but the regions are out of date: the rebuild is a
+ * step. The same call after it is none. */
+void test_only_a_rebuild()
+{
+  for (const O v : {O::Unknown, O::Solid}) {
+    Room w;
+    w.r.a = w.h;
+    UT_OK(cd::registerSceneCommands(w.r.rt));
+    if (v != O::Unknown) {
+      UT_OK(w.mark(w.inner, kFront, v));
+    }
+    w.dirty();
+    const ident::PersistentId h0 = w.hash();
+    const int size = w.r.history.size();
+    const uint32_t n = w.r.journal(w.h).undo_count();
+    UT_OK(w.mark(w.inner, kFront, v));
+    UT_CHECK(!w.k().regions_dirty && w.read(w.inner, kFront) == v && w.has_column() == (v != O::Unknown));
+    UT_CHECK(w.r.journal(w.h).undo_count() == n + 1);
+    undo_redo(w, h0, size);
+    check_untouched(w.r, [&] { UT_OK(w.mark(w.inner, kFront, v)); });
+    UT_OK(w.r.ex.undo(w.r.ctx));
+    UT_CHECK(w.hash() == h0 && w.k().regions_dirty);
+  }
 }
 
 /* ---- refusals ---- */
@@ -484,6 +510,7 @@ int main()
   test_one_undo_step();
   test_group();
   test_nothing_to_change();
+  test_only_a_rebuild();
   test_outside();
   test_regions_fail();
   test_not_a_face();

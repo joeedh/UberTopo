@@ -253,6 +253,8 @@ a medium, an optional region column, `medium.occupancy`, says whether a region i
   showing the complex. It refuses the outside, a point on or within a rounding distance of a face
   (`FaceQuery::any_within`), and one that several spaces claim. It returns a face of the space and
   its side. Where solids cross and a shell is nested wrongly it trusts the regions.
+- **A space that has the value already** gives no undo step, and what could be redone still can be
+  (both commands). If the regions were dirty, the call rebuilds them, and that is a step.
 - **Refusals come before the first commit.** A commit drops the journal's redo history, so a
   command that rebuilt regions and then refused would lose the redo of an earlier undo. Dirty
   regions are therefore read on a scratch copy first (both commands).
