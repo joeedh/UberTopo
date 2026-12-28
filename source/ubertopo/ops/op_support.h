@@ -33,6 +33,26 @@ template <geom::CoordType C> struct OnCommitScope {
   OnCommitScope &operator=(const OnCommitScope &) = delete;
 };
 
+/** Runs @p cut, which cuts faces many times in one transaction, with
+ * EditorOptions::cycles_at_commit. When all cuts are made or one is refused,
+ * @p cut calls Editor::sort_cycles(). If that fails, it rolls back and sets its
+ * argument: then it runs again and sorts after each cut, so that the refusal
+ * is the one of the first cut that can't be sorted, and names its face. */
+template <geom::CoordType C, typename Fn> topo::EditCode cut_sorting_once(topo::Editor<C> &ed, Fn &&cut)
+{
+  bool &later = ed.options().cycles_at_commit;
+  const bool before = later;
+  bool again = false;
+  later = true;
+  topo::EditCode c = cut(again);
+  if (again) {
+    later = false;
+    c = cut(again);
+  }
+  later = before;
+  return c;
+}
+
 /** The values of a group's dynamic columns on some rows, read before an edit
  * frees them, and written onto the rows that replace them (`to`, parallel;
  * NONE skips one). Columns that hold refs or that UberTopo flags for itself
