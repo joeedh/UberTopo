@@ -72,7 +72,8 @@ void list_used(const cd::Library &lib, cd::BlockId id, Vector<UsedGraph> &out, V
 
 bool same_error(const ProcError &a, const ProcError &b)
 {
-  return a.code == b.code && a.ir == b.ir && a.block == b.block && a.node == b.node && a.message == b.message;
+  return a.code == b.code && a.ir == b.ir && a.block == b.block && a.node == b.node && a.message == b.message &&
+         a.row == b.row;
 }
 
 /* Null if there are no copies. */

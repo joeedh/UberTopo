@@ -2,11 +2,13 @@
 
 #include "ubertopo/dcc/proc/read_definition.h"
 #include "ubertopo/ident/id.h"
+#include "ubertopo/proc/graph/row_groups.h"
 #include "ubertopo/proc/value/list.h"
 
 #include "coredcc/graph/kind.h"
 #include "coredcc/graph/node_type.h"
 #include "coredcc/graph/socket_type.h"
+#include "coredcc/graph/value.h"
 #include "coredcc/props/def.h"
 
 #include <atomic>
@@ -276,6 +278,39 @@ cd::NodeTypeDef node_type(const proc::OpTable &table, const ProcSnapshots &snaps
   return def;
 }
 
+cd::Status only_links(const cd::GraphValue &, cd::GraphValue &)
+{
+  return cd::Status::error(cd::StatusCode::Unsupported,
+                           "coredcc can't convert values for a group that runs for each row of a table: only the "
+                           "evaluator of procedural graphs runs one");
+}
+
+/* coredcc refuses a link between two types without a conversion. These are the links into and out of a group that runs
+ * once for each row (proc/graph/row_groups.h). */
+cd::Status add_row_conversions(cd::SocketTypeRegistry &sockets, const proc::OpTable &table,
+                               const proc::Vector<uint8_t> &used)
+{
+  const proc::RowTypes types(table);
+  const auto has = [&](proc::TypeId type) { return type != proc::kNoType && (used[type] || table.has_literal(type)); };
+  const auto add = [&](proc::TypeId from, proc::TypeId to) {
+    const string a = proc_socket_name(*table.type(from)), b = proc_socket_name(*table.type(to));
+    if (sockets.canConvert(*sockets.find(view(a)), *sockets.find(view(b)))) {
+      return cd::Status();
+    }
+    return sockets.addConversion(view(a), view(b), only_links);
+  };
+  if (!has(types.row) || !has(types.coll) || !has(types.column)) {
+    return cd::Status();
+  }
+  CDCC_TRY(add(types.coll, types.row));
+  for (proc::TypeId type = 0; type < table.type_count(); type++) {
+    if (types.can_be_cell(type) && has(type)) {
+      CDCC_TRY(add(type, types.column));
+    }
+  }
+  return cd::Status();
+}
+
 cd::NodeTypeDef script_type()
 {
   cd::NodeTypeDef def(kProcScript);
@@ -328,6 +363,7 @@ cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table, con
                                             sockets.addNamedPayloadType(view(name)))
                  .status());
   }
+  CDCC_TRY(add_row_conversions(sockets, table, used));
   for (int i : fresh) {
     CDCC_TRY(types.checkDef(node_type(table, snapshots, *table.op(i))));
   }

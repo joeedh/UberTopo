@@ -66,8 +66,10 @@ struct ProcPlace {
   /** The NodeId, or the id of an interface socket; 0 when it is about the whole definition. */
   int64_t node = 0;
   proc::string message;
+  /** For an error of a run, the row for which its group ran: `for row 4 (key "store")` (proc::Error::row). */
+  proc::string row = {};
 
-  /** `ramp/12: input pair isn't linked to a feedback read` */
+  /** `ramp/12: input pair isn't linked to a feedback read`, or with a row `ramp/12 (for row 4 (key "store")): ...` */
   proc::string describe() const;
 };
 
