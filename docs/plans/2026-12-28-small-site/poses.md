@@ -1,7 +1,7 @@
 # A pose for each copy of an assembly (PD-042)
 
 - **For:** stage 3 (`place.joint`) and stage 4 (`assembly.place`) of plan 9.
-- **Part of** [plan 9](../2026-12-28-small-site.md). A fresh agent is trying to break this design.
+- **Part of** [plan 9](../2026-12-28-small-site.md). A second agent [tried to break this design](#9-what-the-check-found), and it held.
 - **State:** a prototype of the whole design ran. Claims are marked [run] in it, [read] in the source, [assumed] neither.
 
 ## 1. The design
@@ -15,13 +15,14 @@ place.joint(…, least, leasts, most, mosts, name, names; kind) → items
 assembly.place(parts, frames, before; poses) → parts
 ```
 
-An entry of `poses` has the list type `pose`:
+An entry of `poses` has the list type `pose`. The joint's value is number × `times` + `plus`:
 
 | Field | Type | Meaning |
 |---|---|---|
 | `joint` | string, the key | The name that `place.joint` gave |
 | `column` | string | The column of `frames` with the values, ints or floats. Empty: the column with the joint's name |
 | `times` | float, 1 if not given | The number is multiplied by it. −1 turns the other way, 110 makes degrees from 0 to 1 |
+| `plus` | float, 0 if not given | Added after that. With `times` −90 and `plus` 90, a barrier has 90 degrees at 0 and 0 degrees at 1 |
 
 `before` takes entries from `pose.add`, as in other ops with a list.
 
@@ -77,18 +78,19 @@ list d1/36.poses pose 2 joint column times
 
 **Naming by table and row key** was rejected: not all rows have a key, and rows from `place.connectors` can share one.
 
-**Without `times`,** each gate needs three more nodes. The list can't get the field later (PD-017).
+**Without `times` and `plus`,** a gate or a barrier needs several more nodes. The list can't get the fields later (PD-017). The prototype ran without `plus`.
 
 ## 3. The rules
 
 **Names**
 - Several joints can have one name. All of them get the value, and each checks its own limits. [run]
 - To set two of them apart, give them different names, with `names` if they are rows of one table.
-- A name that no joint has is an error that lists the names. So is a missing column. Both are also found if there are no frames. [run]
+- A name that no joint has is an error that lists the names, unless a table with joint columns has no rows: its names aren't known, and nobody made a typing error. So is a missing column. Both are also found if there are no frames. [run]
 - An empty name is allowed. Such a joint keeps its value.
 
 **What moves**
 - The part, and everything below it in all tables: attached parts, and parts that were only placed on a connector (`connector_of`). The order of the tables doesn't matter. [run]
+- Loops and missing connectors are looked for only if there is an entry. A loop is then an error also in parts that no entry names. [read]
 - Joints further down keep their values, or get those of their own entries. [run]
 - Parts that don't hang below a changed joint keep their bits. [run]
 
@@ -111,7 +113,9 @@ list d1/36.poses pose 2 joint column times
 
 ## 4. The errors
 
-All ran. The start of each message is `assembly.place:`, and the run adds the node.
+All ran. The start of each message is `assembly.place:`, and the run adds the node. Two more are `a pose has no name of a joint`, which a document shows as soon as an entry is added, and `frames has the column "scale", but an assembly can't change its size`.
+
+**Rounding at a limit:** a value that is beyond a limit by at most 1e-9 (degrees or metres) becomes the limit. 100 × 1.1 is slightly more than 110, and a gate that is fully open would be refused.
 
 | Case | Message |
 |---|---|
@@ -154,32 +158,49 @@ The program is `test_proc_pose.cc` (preset clang-cl-rel). Each assembly had 2 to
 - **`place.joint` needs `name` and `names` in stage 3.** Once it is in the kept text, it can't get them (PD-017).
 - **`assembly.place` needs `before` and `poses` before it is in a kept text.** The three fields of `pose` are written into each text too, so they are final then.
 - **The joint's five columns belong together.** Names with `mate_` are reserved already, so no old graph can have `mate_name` [read].
-- **`read_placements` refuses** joint columns without `attached_to`, and a text in `mate` that is no kind. This is written but wasn't tested, like `offsets`, `leasts` and `mosts`.
+- **`read_placements` refuses** joint columns without `attached_to`, and a text in `mate` that is no kind. The check tested this, and `offsets`, `leasts` and `mosts` too.
 - **`assembly.place` refuses a second column of frames,** as `place.mate` does. In draft 2's prototype it stayed at the original's place.
 - **Refs are found with a map.** Draft 2's prototype searched all parts for each ref.
-- **`place.turn` tells the user which columns to take out** to detach a part. For a part on a joint it has to name the five others too, or the next op refuses the table. Its message for other parts stays.
+- **`place.turn` tells the user which columns to take out** to detach a part. For a part on a joint it has to name all nine, or the next op refuses the table. Its message for other parts stays.
+- **`wire.span` drops the joint's five columns,** as it drops the four of an attachment. In the prototype it kept them, and the next op refused its table.
 
 No change is needed in coredcc, litestl or the grammar.
 
 ## 7. What it can't do, and what is assumed
 
 - A part whose shape depends on the pose, such as a cable or a hydraulic rod, doesn't follow. Neither does a part without a parent in its columns.
-- Limits can't differ between copies.
+- Limits can't differ between copies. Each copy's value is checked against the limits of the original's rows.
 - One assembly gets another pose only by copying it, for example to one frame at the origin.
 - [assumed] gcc and MSVC give the same bits. Only clang-cl ran. The sums use `+ − × ÷ √`, `floor` and detmath only.
-- [assumed] The document's blocks and the bridge need nothing new. `pose` is an ordinary list type, and only the graph's side ran.
-- [assumed] A chain of thousands of parts works. The code has no recursion.
+- The document's blocks and the bridge need nothing new. The list was edited, undone, saved, loaded and drawn [run].
+- A chain of 100,000 parts takes 0.5 s [run].
 
 ## 8. What the stages have to test
 
-**Stage 3:** `name` and `names`; the five columns, all or none; `mate_name` survives `place.move` and is gone after `place.mate`, `place.at` and `place.connectors`; quarter turns to the last bit; a joint at 0 has the bits of `place.mate`.
+**Stage 3:** `name` and `names`; the five columns, all or none; `mate_name` survives `place.move` and is gone after `place.mate`, `place.at`, `place.connectors` and `wire.span`; a `least` above its `most`; the default limits; quarter turns to the last bit; a joint at 0 has the bits of `place.mate`.
 
 **Stage 4,** besides F8:
 - The random test of section 5, 300 assemblies for each run, both halves. Fix hashes for a few of them, for all compilers.
 - 12 masts, 5 gates, one name on several joints, entries from `pose.add`.
 - Every error of section 4. Those about names, columns and parents also without frames.
 - One changed angle: ops that ran, no body, only that copy's parts moved, ids unchanged.
+- A table without rows, a value that is rounded past its limit, and `plus`.
+- A real wire and a joined body, in the assembly and after the copying.
 - A copy of a copy with entries in both.
 - `place.offset` of an attached part, as section 3 says.
 - In a document: the list `pose` is edited, undone, saved and loaded.
 - The times.
+
+## 9. What the check found
+
+A second agent wrote its own random test with plain matrices: 6,000 assemblies with 272,958 parts. No frame, value or id was wrong, and the largest difference was 2.9e-13 m. All 137,494 frames of assemblies that were left as made have the bits of an original made in that pose. It also ran the list `pose` in a document with coredcc.
+
+| Found | Change |
+|---|---|
+| `wire.span` keeps the joint's columns, and the next op refuses its table | Stage 3 |
+| `least` and `most` had no defaults, so a new joint with the value 30 was refused | Stage 3: −180 and 180 |
+| A joint table without rows makes the graph fail | Stage 4: no error |
+| `times` can round a value past its limit | Stages 3 and 4: 1e-9 counts as the limit |
+| `plus` can't be added later | Stage 4 builds it |
+
+**Not tested:** gcc and MSVC, forgedcc, picking a face of a posed copy, and `read_assembly` with limits and loops, which isn't in the prototype.

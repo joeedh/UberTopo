@@ -103,6 +103,8 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 - **`offset`** is the fixed gap along z, as in `place.mate`. For a slider the two add up.
 - **`offsets`, `leasts`, `mosts`** are columns with one number for each row, as `values` is, and win over the single number. The op is in a kept text after this plan and can't get them later (PD-017). Without them, a table of doors in which each opens to another angle needs a node for each kind.
 - **`least`, `most`:** a value outside is an error that names the row, the value and the limits [run]. It isn't cut off at the limit. The limit itself is allowed, and so are turns of more than 360 degrees if the limits allow them. A `least` above its `most` is an error of its own.
+  - **The defaults are −180 and 180.**
+  - A value beyond a limit by at most 1e-9 becomes the limit, because a calculated value can be rounded that far past it.
 - **`name`,** or `names` for each row: what `assembly.place` calls the joint. It may be empty, and several joints can have one name.
 - **It writes** the columns of `place.mate` and `mate`, `mate_value`, `mate_min`, `mate_max`, as [planned](../2026-12-24-placement-record/record.md#room-for-joints-plan-9), and `mate_name`.
 - It keeps ids and draw keys. The bodies aren't touched, so another value runs 7 ops of 574 and makes no body [run].
@@ -111,7 +113,7 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 
 **What changes in existing code**
 - `read_placements` learns the five columns as a group: all or none, and only with `attached_to`. Before, they were refused, so no graph that runs today changes.
-- `place.mate` and `place.at` take them out, as they do with the other columns of an attachment. The prototype doesn't do this yet, so stage 3 tests it: a part that was on a joint and is then fastened or placed anew.
+- `place.mate`, `place.at` and `wire.span` take them out, as they do with the other columns of an attachment. The message of `place.turn` names them. Stage 3 tests a part that was on a joint and is then fastened or placed anew.
 - `read_assembly` includes the joint when it compares two connectors, checks the limits, and reports loops ([below](#loops)). A parent that is moved or turned after the part was attached is reported today already [run].
 
 ### Loops

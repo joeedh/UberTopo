@@ -1,6 +1,6 @@
 # Procedural plan 9: a small fenced site (G5)
 
-- **Status:** draft 2, after a [pressure test](2026-12-28-small-site/pressure-test.md). **Approved** on 2026-12-28 (PD-042), with one addition: each copy of an assembly can have a pose of its own. [Its design](2026-12-28-small-site/poses.md) ran in a prototype, and a fresh agent is testing it. **Stages 1 and 2 are built** ([outcome](2026-12-28-small-site-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-28-small-site/pressure-test.md). **Approved** on 2026-12-28 (PD-042), with one addition: each copy of an assembly can have a pose of its own. [Its design](2026-12-28-small-site/poses.md) ran in a prototype, and [a second agent's check](2026-12-28-small-site/poses.md#9-what-the-check-found) found only cases at the edges. **Stages 1 and 2 are built** ([outcome](2026-12-28-small-site-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 9 of the [tasklist](procedural-tasklist.md) and the generator G5 in [procedural-generators.md](../design/procedural-generators.md#g5-small-site).
 - **Details:** [the ops](2026-12-28-small-site/ops.md), [the graph](2026-12-28-small-site/graph.md), [the proof, the tests and what was tried](2026-12-28-small-site/proof.md).
 - **How claims are marked:** [run] in a throwaway prototype or in the pressure test, [read] in the source, [assumed] neither.
@@ -67,7 +67,7 @@ The whole graph ran in a prototype. It has 107 parts, six lamps, 438 plants and 
 | `proc/run/run.cc`, `proc/graph/check.cc` | A group node with a table at a `row` input: checks, runs for each row, collecting the columns, row in the error's path. About 150 lines in the prototype |
 | `proc/run/` | An error of an op that gets its input from such a group names the group, also when it had no rows |
 | `proc/nodes/` (new folder `row/`) | The type `row`, `row.number`, `row.seed` |
-| `proc/nodes/place/` | `place.points`, `place.joint`, `assembly.place`. The five columns in `placement.*`, joints, limits and loops in `assembly.*`, the list `pose`. One function for the frame of an attached part. `place.mate` and `place.at` take the joint's columns out |
+| `proc/nodes/place/` | `place.points`, `place.joint`, `assembly.place`. The five columns in `placement.*`, joints, limits and loops in `assembly.*`, the list `pose`. One function for the frame of an attached part. `place.mate`, `place.at` and `wire.span` (in `shape/wire/`) take the joint's columns out, and the message of `place.turn` names them |
 | `gen/terrain/` | `terrain.level`, `terrain.level_along`, `ground.drape` |
 | `dcc/proc/` | The socket for `row`, and the conversions |
 | forgedcc | A new pin, one test, pictures |
@@ -82,11 +82,11 @@ Each stage is for one fresh agent and ends with its tests passing, all kept text
 2. **The ground.** `terrain.level`, `terrain.level_along`, `ground.drape`.
    - Has to prove: F9, the [random tests](2026-12-28-small-site/proof.md#what-the-finished-work-has-to-show), gentle slopes on high hills, beds beside buildings and through hairpins.
    - Ends with a picture: buildings on hills, with a fence round them.
-3. **Joints.** `place.joint` with its columns, the reader with limits and loops, and `place.mate` and `place.at` that take a joint out.
+3. **Joints.** `place.joint` with its columns, the reader with limits and loops, and `place.mate`, `place.at` and `wire.span` that take a joint out.
    - Has to prove: F5, F6, F7, also with mirrored parents and a slider.
    - Ends with pictures of the gate at three angles.
 4. **Copies of an assembly, each with its own pose.** `assembly.place`, and the joint values of each copy. The design is in [poses.md](2026-12-28-small-site/poses.md).
-   - Has to prove: F8, with refs between three tables, mirrored copies, joints in the copied parts, and 1,000 copies. Also: 12 masts with 12 directions, limits for each copy, and that one changed pose makes no body and moves no other copy.
+   - Has to prove: F8, with refs between three tables, mirrored copies, joints in the copied parts, and 1,000 copies. Also: 12 masts with 12 directions, each copy's value checked against the limits of the original's rows, and that one changed pose makes no body and moves no other copy.
 5. **The site.** The [graph](2026-12-28-small-site/graph.md) as text and as a document, F1 and F10 to F14 on several sites, a click on a gate leaf and on a copied lamp, and the times.
 6. **forgedcc.** A build with the new library, a test there, pictures, and the times with drawing.
 7. **The end.** The guide `docs/design/procedural-sites.md`, the kept text, the outcome and the pin in forgedcc.
