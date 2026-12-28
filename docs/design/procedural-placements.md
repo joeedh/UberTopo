@@ -46,7 +46,7 @@ Everything is in `source/ubertopo/proc/nodes/place/`. It knows no geometry and d
 
 ## Frames
 
-A frame moves a point v to `at` + R(`turn`) · v. Positions are in metres. x is forward, y is left, z is up. A frame has no scale.
+A frame moves a point v to `at` + R(`turn`) · v. Positions are in metres. x is forward, y is left, z is up. A frame has no scale. An instance can have a size of its own, in the column `scale`.
 
 | Op | Inputs → outputs | Notes |
 |---|---|---|
@@ -105,6 +105,7 @@ them along.
 | `frame` | frame | Yes | Where the row stands and how it is turned, in the space of the collection. It is never relative to another row |
 | `prototype` | prototype | For an instance | What stands there |
 | `mirrored` | bool | No; missing means false | Left and right are swapped before the frame applies |
+| `scale` | float | No; missing means 1 | The size: how many times as large as its prototype the instance is, the same in all directions. From 0.01 to 100 |
 | `connector_of` | ref | No | The instance on whose connector the row stands |
 | `connector` | string | With `connector_of` | The name of that connector |
 | `connector_kind` | string | No | The kind of that connector, for choosing rows |
@@ -115,23 +116,45 @@ them along.
 
 **Who writes them:**
 
-| Op | `frame` | `prototype` | `mirrored` | `connector_of`, `connector` | `connector_kind` | The four columns of an attachment |
-|---|---|---|---|---|---|---|
-| `place.set` | Writes | Writes | Writes | – | – | – |
-| `place.at` | Keeps | Writes, or keeps the column | Keeps. With `mirror` = false it sets an existing column to false | Keeps | Keeps | Drops |
-| `place.connectors` | Writes | Drops | Writes the instance's flag | Writes | Writes | Drops |
-| `place.mate` | Writes | Keeps | Keeps | Drops | Keeps | Writes |
-| `place.move` | Writes | Keeps | Writes, always | Keeps | Keeps | Keeps |
-| `place.offset`, `place.turn` | Writes | Keeps | Keeps | Keeps | Keeps | Keeps |
+| Op | `frame` | `prototype` | `mirrored` | `scale` | `connector_of`, `connector` | `connector_kind` | The four columns of an attachment |
+|---|---|---|---|---|---|---|---|
+| `place.set` | Writes | Writes | Writes | – | – | – | – |
+| `place.at` | Keeps | Writes, or keeps the column | Keeps. With `mirror` = false it sets an existing column to false | Keeps | Keeps | Keeps | Drops |
+| `place.connectors` | Writes | Drops | Writes the instance's flag | Drops | Writes | Writes | Drops |
+| `place.mate` | Writes | Keeps | Keeps | Keeps | Drops | Keeps | Writes |
+| `place.move` | Writes | Keeps | Writes, always | Keeps | Keeps | Keeps | Keeps |
+| `place.offset`, `place.turn` | Writes | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps |
+| `wire.span` | Writes | Writes | Drops | Drops | Drops | Drops | Drops |
+
+- **No op makes the column `scale` by itself.** It comes from `attr.set`, with values from `column.math` for example.
 
 - **Attached and placed are different things.** Only `place.mate` attaches. A part that `place.at` puts on a connector stands there, but it isn't attached.
-- **Refused by every op that reads placements:** a wrong cell type, one column of a group that belongs together without the others, and both `connector_of`
-  and `attached_to` in one table.
-- **Reserved names,** also refused: `scale` (plan 8), `mate`, and every name that starts with `mate_` except the two above (plan 9).
+- **Refused by every op that reads placements:** a wrong cell type, one column of a group that belongs together without the others, both `connector_of`
+  and `attached_to` in one table, and a size below 0.01 or above 100. The error about a size names the row. Whole numbers are a wrong cell type for `scale`.
+- **Reserved names,** also refused: `mate`, and every name that starts with `mate_` except the two above (plan 9).
+
+## Size
+
+**The order:** the points of the prototype are multiplied by the size, then y becomes −y if the row is mirrored, and then the frame turns and moves them.
+
+- **Connectors:** their positions grow with the part, and their directions stay.
+- **Lengths that a user types stay in metres,** whatever the size: `offset` and `offsets` of `place.mate`, the position in `by` and `each` of
+  `place.turn`, and everything in `place.move` and `place.offset`.
+- **A part on a connector has its own size.** `place.connectors` leaves the column out, so a lamp on a pole of size 2 is a normal lamp at the right height.
+  - **To pass the size on,** join the poles to the lamps by `connector_of` with a prefix such as `pole_`, and write `pole_scale` into `scale` with
+    `attr.set`. Take out `pole_frame` before a `place.mate`.
+- **`place.mate`** finds each connector with the size of its own part, and changes neither size.
+- **Set the size before `place.connectors` and `place.mate`.** They calculate places from it. A size that is changed afterwards leaves the attached parts
+  where they are, as a move does. The reader for hosts reports them.
+- **Before or after `place.move`, `place.offset` and `place.turn`** makes no difference.
+- **A size of 1** in every row gives the same frames and points as no column, bit for bit.
+- **Not possible:** a size that differs by direction, and a negative one. `mirrored` is the way to mirror.
+- **Not yet:** drawing instances with a size other than 1, and joining them with `body.realize`. Both are refused with the row until stage 4 of
+  [plan 8](../plans/2026-12-27-vegetation-stand.md) is built.
 
 ## Mirroring
 
-**The order:** first y becomes −y if the row is mirrored, and then the frame turns and moves the points.
+First y becomes −y if the row is mirrored, and then the frame turns and moves the points.
 
 - x is forward and z is up, so mirroring swaps left and right in the part's own space.
 - The matrix of a mirrored row has a negative determinant. Its triangles have to be wound the other way.
@@ -153,7 +176,7 @@ All of them are exact (`OpTier::Exact`), and their only output is `items`.
 | `place.mate` | `items`, `parents`, `connector`, `parent_connector`, `offset`, `offsets`: column, optional; parameter `type` = `fastened` | Moves and turns each part so that its `connector` meets the parent's | See below |
 | `place.move` | `items`, `by`: frame, `mirrored` | Mirrors the collection if asked to, and then puts `by` before each frame | |
 | `place.offset` | `items`, `by`: column of vectors, `heights`: column of floats, both optional | Shifts each row in the space of the collection. Both inputs add up. Without either it gives `items` back | A row without a value |
-| `place.turn` | `items`, `by`: frame, `each`: column of frames | Turns each part in its own space and then places it as before. It needs exactly one of `by` and `each`. The turn is mirrored with the instance | An attached row, and a row without a value |
+| `place.turn` | `items`, `by`: frame, `each`: column of frames | Turns each part in its own space and then places it as before. It needs exactly one of `by` and `each`. The turn is mirrored with the instance. A shift in it is in metres | An attached row, and a row without a value |
 
 - **A second column of frames** is refused by `place.mate`, `place.move`, `place.offset` and `place.turn`. Such a column, for example `to_frame` from an
   `attr.join`, would stay where it was. Take it out with `attr.remove`, or do the join later.
@@ -161,7 +184,7 @@ All of them are exact (`OpTier::Exact`), and their only output is `items`.
 
 **`place.mate` in detail:**
 - **The two connectors meet face to face:** their z directions are opposite, their x directions are equal, and their origins are `offset` metres apart
-  along the parent's z. `offsets` gives each row a gap of its own and replaces `offset`.
+  along the parent's z. The gap doesn't grow with the parent. `offsets` gives each row a gap of its own and replaces `offset`.
 - **The parent** is the row of `parents` that `connector_of` names. If the part is attached already, it is the one that `attached_to` names. So attached
   parts can be attached again, for example to poles that were moved.
 - **The parent's connector** is `parent_connector`. If that is empty, the column `connector` or `attached_connector` names it.
@@ -178,6 +201,7 @@ behind. No op notices.
 - **Or move all tables of an assembly alike,** each by the same `place.move`.
 - **Or attach again:** `place.mate` with the arms and the moved poles, and then again for everything that stands on the arms.
 - If an *input* of the graph changes, for example the height of the poles, everything after it runs again and is right.
+- **A new size of the parent or of the part** has the same effect as a move, and the same ways out.
 - The reader for hosts reports parts that were left behind.
 
 ### Detaching and copying
@@ -220,7 +244,8 @@ for (const AssemblyInstance &i : list.instances) {
 }
 ```
 
-- **The matrix** (3 × 4) has the frame and the mirroring in it. If its determinant is negative, wind the triangles the other way.
+- **The matrix** (3 × 4) has the size, the mirroring and the frame in it. So its columns can have another length than 1, and a normal has to be made one
+  unit long after it was turned. `AssemblyInstance::scale` is the size alone. If its determinant is negative, wind the triangles the other way.
 - **One mesh for each prototype.** Rows that share a prototype have the same `Prototype` object within a column. Two prototypes that differ only in their
   connectors have the same `content().content_hash()`, so they can share a mesh.
   That hash covers the ids inside, so equal shapes that were made at two depths have two.
@@ -236,7 +261,7 @@ for (const AssemblyInstance &i : list.instances) {
 |---|---|---|
 | `ParentMissing` | An attached part whose parent is in none of the tables | A warning |
 | `ConnectorMissing` | An attached part whose connector, or its parent's, is no longer there | A warning |
-| `ConnectorsApart` | An attached part whose connectors don't meet | A warning |
+| `ConnectorsApart` | An attached part whose connectors don't meet, after a move or a new size | A warning |
 | `PlacedConnectorMissing` | A part that was only placed on a connector that is no longer there | A hint |
 | `PlacedApart` | A part that was only placed and no longer stands on its connector | A hint |
 
@@ -249,9 +274,11 @@ coredcc has no list of instances yet. [host.md](../plans/2026-12-24-placement-re
 
 ## For people who write an op
 
-- **Read placements with `read_placements`** (`nodes/placement.h`). It checks the agreed columns and gives the id, the prototype, the flag and the matrix
+- **Read placements with `read_placements`** (`nodes/placement.h`). It checks the agreed columns and gives the id, the prototype, the flag, the size and the matrix
   of each row. `fail_placement` ends the run with the row's number and id in the message.
-- **Use `Placements::matrix` or `frame_on`** and not the frame alone, or mirrored rows come out wrong.
+- **Use `Placements::matrix`** and not the frame alone, or mirrored rows and those with a size come out wrong. It is for points of the prototype.
+  - **`frame_on`** is for a frame in metres along the part's own axes, such as a shift that a user typed. It has no size in it.
+  - **`connector_frame`** is for a connector. `own_connector` gives the same place in the part's own space, for example to add a gap with `with_gap`.
 - **Match columns by the ids of their rows,** never by place (`nodes/column_call.h`).
 - **Name what you make by both ids,** `make_id(instance, inner id)`, if you copy the content of prototypes. Turn the loops of mirrored instances round.
 - **An op that changes frames** calls `only_one_frame`, so that no second column of frames is left behind.
@@ -286,7 +313,8 @@ The cache and `RunLimits::max_bytes` count an object once, however many values h
 |---|---|
 | `body.realize`, which copies instances into one body. A version for test bodies exists in `tests/support/proc/placement_ops.*` | Plan 6 (PD-025) |
 | Stations, wires, sweeps and arrays | Plan 6 |
-| A size for each instance | Plan 8 |
+| Drawing and joining instances of another size than 1 | Plan 8, stage 4 |
+| Sizes that differ by direction | Nobody |
 | Joints, checks for loops, and assemblies that are copied as one part | Plan 9 |
 | A list of instances in coredcc, and drawing them in forgedcc | Not planned yet |
 
