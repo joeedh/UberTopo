@@ -121,6 +121,9 @@ target_compile_definitions(test_shape_curved_mesh PRIVATE UT_PROC_DATA_DIR="${CM
 # parts in other sizes than 1, drawn and joined (plan 2026-12-27-vegetation-stand, stage 4)
 ut_test(test_shape_scale.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_scale PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# wires and joined bodies in an assembly that is copied with poses (plan 2026-12-28-small-site, stage 4)
+ut_test(test_shape_assembly_place.cc ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
+target_compile_definitions(test_shape_assembly_place PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the proof graphs of plan 2026-12-24-simple-building, without coredcc
 ut_test(test_proc_building_proof.cc ubertopo_csg ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_building_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

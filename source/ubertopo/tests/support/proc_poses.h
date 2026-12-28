@@ -22,8 +22,26 @@ inline std::vector<TableChange> &table_changes()
   return all;
 }
 
-/** row_table() with `select`, the ops on assemblies, feedback for assemblies, `test.change`, and `test.table`, which
- * gives one table of an assembly. */
+/** Adds the ops `test.change`, and `test.table`, which gives one table of an assembly. */
+inline void add_pose_test_ops(OpTable &t)
+{
+  const TypeId coll = t.find_type(kCollType);
+  OpDef change = make_op("test.change", 1, {input("items", coll), input("other", coll, true), input("what", kInt)},
+                         {{"items", coll}});
+  change.fn = [](OpCall &call) {
+    Collection out = call.object<Collection>(0);
+    table_changes()[size_t(call.input(2).value().i)](out, call.given(1) ? &call.object<Collection>(1) : nullptr);
+    call.give(0, make_object(std::move(out)));
+  };
+  change.tier = OpTier::Exact;
+  OpDef one =
+      make_op("test.table", 1, {input("parts", t.find_type(kAssemblyType)), input("at", kInt)}, {{"items", coll}});
+  one.fn = [](OpCall &call) { call.give(0, call.object<AssemblyTables>(0).tables()[call.input(1).value().i].items); };
+  one.tier = OpTier::Exact;
+  string why;
+  UT_CHECK(t.add_op(change, why) >= 0 && t.add_op(one, why) >= 0);
+}
+/** row_table() with `select`, the ops on assemblies, feedback for assemblies, and the ops of the tests. */
 inline const OpTable &pose_table()
 {
   static const OpTable table = [] {
@@ -31,20 +49,7 @@ inline const OpTable &pose_table()
     string why;
     UT_CHECK(add_select(t, why) && add_assembly_ops(t, why) && add_assembly_place(t, why));
     UT_CHECK(t.add_feedback(t.find_type(kAssemblyType), why) >= 0);
-    const TypeId coll = t.find_type(kCollType);
-    OpDef change = make_op("test.change", 1, {input("items", coll), input("other", coll, true), input("what", kInt)},
-                           {{"items", coll}});
-    change.fn = [](OpCall &call) {
-      Collection out = call.object<Collection>(0);
-      table_changes()[size_t(call.input(2).value().i)](out, call.given(1) ? &call.object<Collection>(1) : nullptr);
-      call.give(0, make_object(std::move(out)));
-    };
-    change.tier = OpTier::Exact;
-    OpDef one =
-        make_op("test.table", 1, {input("parts", t.find_type(kAssemblyType)), input("at", kInt)}, {{"items", coll}});
-    one.fn = [](OpCall &call) { call.give(0, call.object<AssemblyTables>(0).tables()[call.input(1).value().i].items); };
-    one.tier = OpTier::Exact;
-    UT_CHECK(t.add_op(change, why) >= 0 && t.add_op(one, why) >= 0);
+    add_pose_test_ops(t);
     return t;
   }();
   return table;
