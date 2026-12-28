@@ -1,6 +1,6 @@
 # Procedural plan 8: a vegetation stand (G4)
 
-- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). Being built: stage 1 is done ([outcome](2026-12-27-vegetation-stand-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). Being built: stages 1 and 2 are done ([outcome](2026-12-27-vegetation-stand-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 8 of the [tasklist](procedural-tasklist.md): stage 4 in [nodes.md](../design/procedural-generators/nodes.md#stage-4-scatter-completes-g4), the generator G4 in
   [procedural-generators.md](../design/procedural-generators.md#g4-vegetation-stand), a size for each instance (PD-019), and the open item OI-PC-7 (queries that report what they read).
 - **Details:** [the ops](2026-12-27-vegetation-stand/ops.md), [the proof and the tests](2026-12-27-vegetation-stand/proof.md).
