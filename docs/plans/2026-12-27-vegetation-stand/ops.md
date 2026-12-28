@@ -4,7 +4,7 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 2. All ops are exact:
 
 "Kept" means that a row keeps its id and its draw key.
 
-After the arrow are the outputs with their names. `test_proc_stand_graphs` compares each op that is built with its declaration in `tests/support/proc_planned_ops.h`, which has the signatures below.
+After the arrow are the outputs with their names. All ops are built, and `tests/data/proc/all_ops.txt` has their signatures.
 
 ## The size of an instance
 
@@ -111,7 +111,9 @@ After the arrow are the outputs with their names. `test_proc_stand_graphs` compa
 - One row for each different text or whole number in the column `by`, or one row for all. The rows are sorted by the value of `by`.
 - **Columns:** `by` itself, `count`, and `X_sum`, `X_min`, `X_max`, `X_mean` and `X_sd` (standard deviation) for each name X in `columns`.
 - **Sums** are added in the order of the ids, so the order of the rows never matters.
-- **Id and draw key:** from the node and the value of `by`.
+- **The deviation** is that of all rows: divided by their number, not by one less.
+- **Id:** from the node and the value of `by`. **Draw key:** from that value alone.
+- **Refused:** a column `by` that has neither texts nor whole numbers, columns without numbers, sums that aren't finite, and two equal names in the result.
 - **Without rows and without `by`** it gives one row with `count` 0, and 0 for all others. A graph has to look at `count` before it uses them.
 
 ### `stand.measure`: items, crown (text = "crown") → `items`
@@ -119,6 +121,8 @@ After the arrow are the outputs with their names. `test_proc_stand_graphs` compa
 - **The height counts from the plant's frame** (z = 0), not from its lowest point. The trunks of `stand` begin 0.3 m below their frames, so that they don't hang in the air on a slope.
 - `crown` is the class of the crown's faces.
 - Adds the columns `height`, `crown_base` and `crown_radius`, in metres. They are measured on each prototype's body once and multiplied with the size. Rows are kept.
+- Without a crown, `crown_base` is the height and `crown_radius` is 0. Curved faces are refused.
+- **Attached parts** don't count. They are rows of their own, with their own size.
 - Trunk diameters aren't measured: the user gives them with `column.by_text`, times the size.
 
 ### `stand.layers`: items, area (float, m²), layer (float = 1, metres), leaf_density (float), leaf_densities (column, optional), crown (text = "crown") → `items`
@@ -129,8 +133,8 @@ After the arrow are the outputs with their names. `test_proc_stand_graphs` compa
   - The crown of a prototype is everything above the lowest point of the faces with the class `crown`.
   - The crown's volume below a height is added up once for each prototype. A plant of size s has s³ times the volume that its prototype has below the height divided by s.
   - `leaf_density` is the leaf area in a m³ of crown. `leaf_densities` gives each plant a number of its own and replaces it.
-- **Id and draw key:** from the node and the number of the layer.
-- **Refused:** a prototype that isn't closed or has curved faces, an area that isn't above 0, and more than 1,000 layers. A prototype without a crown counts as 0.
+- **Id:** from the node and the number of the layer. **Draw key:** from that number alone.
+- **Refused:** a prototype that has a crown and isn't closed, or that has curved faces, an area or a layer that isn't above 0, a leaf density below 0, and more than 1,000 layers. A prototype without a crown counts as 0.
 - **Crowns that overlap** count twice, as leaves do.
 - **Sums** are added in the order of the ids.
 - **What "per hectare" refers to** is the `area` that is given. The outline of a stand has its clearings and its road in it, so the numbers are averages over all of it.

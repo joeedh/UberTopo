@@ -14,7 +14,7 @@
 | `data/proc/stand.graph.txt` | The stand: 9 definitions |
 | `data/proc/stand.values.txt`, `stand.large.values.txt` | Its values for the tiles of 600 m and 2 km |
 | `data/proc/hedge.*` | The hedge |
-| `support/proc_planned_ops.h` | The 13 ops and the list type `text_number` as `ops.md` has them. Every run of one fails with "isn't built yet" |
+| `support/proc_planned_ops.h` | The 13 ops and the list type `text_number` as `ops.md` has them. Every run of one fails with "isn't built yet". Stage 8 has removed the file, as all are built |
 | `support/proc_stand_proof.h` | The numbers of nodes and outputs, and the heights of the smaller tile |
 | `support/op_lines.h` | The line of text for an op, taken out of `test_shape_all_ops` |
 | `test_proc_stand_graphs.cc` | The test, 4 s |
