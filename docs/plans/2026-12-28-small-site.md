@@ -1,6 +1,6 @@
 # Procedural plan 9: a small fenced site (G5)
 
-- **Status:** draft 2, after a [pressure test](2026-12-28-small-site/pressure-test.md). **Approved** on 2026-12-28 (PD-042), with one addition: each copy of an assembly can have a pose of its own. [Its design](2026-12-28-small-site/poses.md) ran in a prototype, and [a second agent's check](2026-12-28-small-site/poses.md#9-what-the-check-found) found only cases at the edges. **Stages 1 to 5 are built** ([outcome](2026-12-28-small-site-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-28-small-site/pressure-test.md). **Approved** on 2026-12-28 (PD-042), with one addition: each copy of an assembly can have a pose of its own. [Its design](2026-12-28-small-site/poses.md) ran in a prototype, and [a second agent's check](2026-12-28-small-site/poses.md#9-what-the-check-found) found only cases at the edges. **Stages 1 to 5 and 5b are built** ([outcome](2026-12-28-small-site-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 9 of the [tasklist](procedural-tasklist.md) and the generator G5 in [procedural-generators.md](../design/procedural-generators.md#g5-small-site).
 - **Details:** [the ops](2026-12-28-small-site/ops.md), [the graph](2026-12-28-small-site/graph.md), [the proof, the tests and what was tried](2026-12-28-small-site/proof.md).
 - **How claims are marked:** [run] in a throwaway prototype or in the pressure test, [read] in the source, [assumed] neither.
@@ -69,6 +69,7 @@ The whole graph ran in a prototype. It has 107 parts, six lamps, 438 plants and 
 | `proc/nodes/` (new folder `row/`) | The type `row`, `row.number`, `row.seed` |
 | `proc/nodes/place/` | `place.points`, `place.joint`, `assembly.place`. The five columns in `placement.*`, joints, limits and loops in `assembly.*`, the list `pose`. One function for the frame of an attached part. `place.mate`, `place.at` and `wire.span` (in `shape/wire/`) take the joint's columns out, and the message of `place.turn` names them |
 | `gen/terrain/` | `terrain.level`, `terrain.level_along`, `ground.drape` |
+| `gen/road/` | `corridor.keep_clear` (stage 5b) |
 | `dcc/proc/` | The socket for `row`, and the conversions |
 | forgedcc | A new pin, one test, pictures |
 

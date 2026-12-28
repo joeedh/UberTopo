@@ -182,6 +182,7 @@ All of these are built, by [plan 7](../../plans/2026-12-25-terrain-and-road.md) 
 | `corridor.place` | Op | ground body, corridor → body, Coll of faces | Removes the terrain blocks in the way, adds road and slopes, closes the gap | (station, lane or side) | G3, G5 | Yes, in stage 6 of plan 7 | L |
 | `terrain.level` | Op | terrain, Coll with frames, widths, depths, slope → terrain, deepest cut, highest fill | Makes the ground level under rectangles | – | G5 | Yes, in stage 2 of plan 9 | M |
 | `terrain.level_along` | Op | terrain, curve, width, slope, above, places to keep → terrain, deepest cut, highest fill | Gives a line a bed that is level across | – | G5 | Yes, in stage 2 of plan 9 | M |
+| `corridor.keep_clear` | Op | corridor, places, widths, depths, distance → corridor | Gives the road back, or an error if it covers a level place | – | G5 | Yes, in stage 5b of plan 9 | S |
 | `ground.drape` | Op | terrain, curve, step, above → curve | Lays a line of straight pieces on the ground | (corner, number) for each added point | G5 | Yes, in stage 2 of plan 9 | S |
 
 ### Stage 4. Scatter (completes G4)

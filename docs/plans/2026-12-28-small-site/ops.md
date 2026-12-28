@@ -14,6 +14,7 @@ Part of [plan 9](../2026-12-28-small-site.md), draft 2. The [outcome](../2026-12
 | `assembly.place` | Lamps |
 | `terrain.level` | Ground under the buildings and the entrance |
 | `terrain.level_along` | Bed of the drive, and the ground beside the road |
+| `corridor.keep_clear` | An error if the road comes too close to a building or the entrance (added by stage 5b) |
 | `ground.drape` | Fence, drive |
 
 ## A group that runs once for each row
@@ -196,6 +197,18 @@ This is `group.map` of the older documents. It isn't an op but a rule for groups
 - **The drawn ground isn't exactly the ground of `ground.height`.** `terrain.body` draws flat triangles, and where level ground bends into a slope they differ by up to 0.22 m, and 0.26 m on hills twice as high [run]. A lamp or a fence can stand that much too deep or too high there.
   - The bottom of the fence is 0.05 m above the ground by design. Measured to the drawn ground, it lies between 0.07 m below and 0.19 m above it.
   - Posts begin 0.4 m below the ground, so none hangs in the air.
+
+## `corridor.keep_clear`
+
+Added by stage 5b (PD-043). [Its outcome](../2026-12-28-small-site-outcome/stage-5b-roads.md) has the reasons.
+
+```
+corridor.keep_clear  corridor, places, widths, depths, distance = 0  ->  corridor
+```
+
+- It gives the road back unchanged, or an error. `places`, `widths` and `depths` are those of `terrain.level`.
+- `distance` is how many metres around each place have to stay free, from 0 to 1,000.
+- The error names the worst place first, then up to eight others.
 
 ## Put off
 

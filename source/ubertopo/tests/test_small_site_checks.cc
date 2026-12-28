@@ -300,12 +300,13 @@ int main(int argc, char **argv)
     print_mistakes();
     return ut_test_end();
   }
-  if (argc == 4 && !strcmp(argv[1], "--triangles")) {
-    /* Site number argv[2] as a file for pictures: 21 floats for each triangle, three times a place, the normal of the
+  if (argc >= 4 && !strcmp(argv[1], "--triangles")) {
+    /* Site number argv[2] as a file for pictures, with its road moved to the north by argv[4] metres: 21 floats for each triangle, three times a place, the normal of the
      * triangle and the number of the material. It prints the names of the materials. */
-    const std::vector<NamedPlan> plans = all_plans();
+    SitePlan plan = all_plans().at(size_t(atoi(argv[2]))).plan;
+    plan.move_road(argc > 4 ? atof(argv[4]) : 0);
     SiteBench b;
-    b.use_plan(plans.at(size_t(atoi(argv[2]))).plan);
+    b.use_plan(plan);
     b.run_ok();
     const SiteScene s(b);
     std::vector<std::string> names;

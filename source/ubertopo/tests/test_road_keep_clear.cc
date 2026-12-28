@@ -194,6 +194,10 @@ void test_several()
    * other, and each has to move away on its own */
   const std::string between = road.look({{"yard", -20, 1, 30, 13, 10, 0}});
   UT_CHECK(move_of(between).metres > 2 && move_of(between).metres < 4 && !move_of(between).to_left);
+  /* over the whole first arm and 3 m into the second: 27.5 m to the left are less than 29.5 m to the right, and the
+   * second arm doesn't change that */
+  const Move over = move_of(road.look({{"yard", -20, -13, 30, 42, 10, 0}}));
+  UT_CHECK(over.to_left && std::fabs(over.metres - 27.5) < 0.7);
   /* the worst first, in any order of the rows */
   LevelPlaces places;
   for (int i = 0; i < 12; i++) {
@@ -272,6 +276,32 @@ void test_edge()
   }
   printf("%d places close to the edge of %d roads, %d of them covered\n", checked, roads, inside);
   UT_CHECK(checked > 200 && inside > 80 && checked - inside > 80);
+}
+
+/* The outline of a road through a corner of the tile goes along two edges, around the corner. */
+void test_corner(bool enters_there)
+{
+  RoadCase c = through_corner();
+  if (!enters_there) {
+    std::swap(c.points[0].x, c.points[1].x);
+    std::swap(c.points[0].y, c.points[1].y);
+  }
+  Beside road(c);
+  ClearBench drawn(road.c, false);
+  drawn.run_ok();
+  const DrawnTop top(drawn.body(), true);
+  const double x = ((road.c.road.ground.columns - 1) / 2.0 - double(road.c.road.margin)) * road.c.road.spacing,
+               y = ((road.c.road.ground.rows - 1) / 2.0 - double(road.c.road.margin)) * road.c.road.spacing;
+  int covered = 0;
+  for (const double sx : {-1.0, 1.0}) {
+    for (const double sy : {-1.0, 1.0}) {
+      const LevelPlace p{"hut", sx * (x - 0.3), sy * (y - 0.3), 0.4, 0.4, 10, 0};
+      const bool on_road = top.under(p).road > 0;
+      covered += on_road;
+      UT_CHECK(on_road == !road.look({p}).empty());
+    }
+  }
+  UT_CHECK(covered == 1);
 }
 
 /* ---- How far, in a second way ---- */
@@ -579,6 +609,8 @@ int main(int argc, char **argv)
   test_move();
   test_several();
   test_edge();
+  test_corner(true);
+  test_corner(false);
   test_reach();
   test_odd();
   test_random();
