@@ -32,6 +32,14 @@ inline constexpr const char *kAttachedToColumn = "attached_to";
 inline constexpr const char *kAttachedConnectorColumn = "attached_connector";
 inline constexpr const char *kMateConnectorColumn = "mate_connector";
 inline constexpr const char *kMateOffsetColumn = "mate_offset";
+/** What place.joint writes besides those four. The five belong together, and a table without an attachment can't have
+ * them: the kind (joint.h), the joint's value, the least and the most that it can be, and its name, which may be
+ * empty. The numbers are floats, in degrees or metres. */
+inline constexpr const char *kMateColumn = "mate";
+inline constexpr const char *kMateValueColumn = "mate_value";
+inline constexpr const char *kMateMinColumn = "mate_min";
+inline constexpr const char *kMateMaxColumn = "mate_max";
+inline constexpr const char *kMateNameColumn = "mate_name";
 
 /** Where an instance has the points of its prototype: they are multiplied by @p scale, then y becomes -y if it is
  * mirrored, and then the frame applies. */
@@ -53,6 +61,11 @@ struct Placements {
   const Cells *mate_connector = nullptr;
   const Cells *mate_offset = nullptr;
   const Cells *scales = nullptr;
+  const Cells *mate = nullptr;
+  const Cells *mate_value = nullptr;
+  const Cells *mate_min = nullptr;
+  const Cells *mate_max = nullptr;
+  const Cells *mate_name = nullptr;
 
   explicit operator bool() const
   {
@@ -106,7 +119,8 @@ struct Placements {
 enum class PlacementRows : uint8_t { FramesOnly, Instances };
 
 /** Finds the agreed columns of @p items and checks them: their types, columns that belong together, sizes that are too
- * small or too large, and names that are reserved for later. @p name is what the message calls the collection. If
+ * small or too large, kinds of joints, and names that are reserved for later. The values of joints aren't compared with
+ * their limits: read_assembly() does that. @p name is what the message calls the collection. If
  * something is wrong, the result is false and @p why says it. */
 bool read_placements(const Collection &items, std::string_view name, PlacementRows rows, Placements &out, string &why);
 /** The same for the collection of @p input. If something is wrong, the call fails and the result is false. */
@@ -126,6 +140,11 @@ const Connector *needs_connector(OpCall &call, const Placements &items, int row,
 /** For a message: `no connector "seat"; it has "base", "inner"`. */
 void append_no_connector(string &out, const Prototype &prototype, std::string_view name);
 
+/** Takes out the columns of joints, for an op that attaches the parts in another way. */
+void remove_joint(Collection &items);
+/** Takes out the columns of an attachment with those of joints. */
+void remove_attachment(Collection &items);
+
 /** The frame @p connector, moved by @p gap metres along its z direction, away from the part. place.mate puts the other
  * connector there. The frame comes from Placements::own_connector(), so the size of the part doesn't change the gap. */
 Frame with_gap(const Frame &connector, double gap);
@@ -143,6 +162,11 @@ bool add_placement_ops(OpTable &table, string &why);
 
 /* By file: place_mate.cc and place_move.cc. */
 bool add_place_mate(OpTable &table, string &why);
+/** The enum of place.joint: `revolute` and `slider`. */
+inline constexpr const char *kJointType = "joint";
+/** Adds the enum `joint` and the op place.joint. The table needs add_placement_ops() first, which doesn't call this
+ * function, so that the ops before it keep their places in the table. */
+bool add_place_joint(OpTable &table, string &why);
 bool add_place_moves(OpTable &table, string &why);
 /** Adds an exact op whose only output is the collection `items`. */
 bool add_place_op(OpTable &table, const char *name, Vector<InputDef> inputs, OpFn fn, string &why,

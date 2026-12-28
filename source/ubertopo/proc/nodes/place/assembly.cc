@@ -1,5 +1,6 @@
 #include "ubertopo/proc/nodes/place/assembly.h"
 
+#include "ubertopo/proc/nodes/place/joint.h"
 #include "ubertopo/proc/value/bytes.h"
 
 #include "litestl/io/bytes.h"
@@ -72,8 +73,8 @@ static bool attached_fault(const RowAt &part, const RowAt &parent, AssemblyFault
     fault = AssemblyFault::ConnectorMissing;
     return true;
   }
-  const Frame from_parent = with_gap(parent.items.own_connector(parent.row, *there),
-                                     items.mate_offset->number(part.row));
+  const Frame from_parent = joint_connector(parent.items.own_connector(parent.row, *there),
+                                            items.mate_offset->number(part.row), joint_in(items, part.row));
   const Frame target = parent.items.frame_on(parent.row, from_parent);
   const Frame got = items.connector_frame(part.row, *own);
   const FrameMatrix a = matrix_of(target), b = matrix_of(got);
@@ -109,8 +110,49 @@ static const char *fault_text(AssemblyFault fault)
   case AssemblyFault::PlacedApart:
     return "placed on a connector, but no longer there; if that is meant, take out the columns \"connector_of\" and "
            "\"connector\" with attr.remove";
+  case AssemblyFault::JointLimit:
+    return "attached by a joint that can't have its value";
+  case AssemblyFault::Loop:
+    return "attached to each other in a loop, so nothing says where they stand";
   }
   return "";
+}
+
+/* `, whose joint "left" has the value 120, but …` */
+static void append_limit(string &out, const Placements &items, int row)
+{
+  Joint joint = joint_in(items, row);
+  const JointFault fault = check_joint(joint);
+  append(out, ", whose ");
+  append_joint_fault(out, fault, joint, items.mate_name->text(row));
+}
+
+/* `; the loop is row 0 (id …) of "arms", row 2 (id …) of "poles"`, from the instance @p first on. */
+static void append_loop(string &out, const AssemblyList &list, std::span<const AssemblyTable> tables, int first)
+{
+  constexpr int kMostNames = 8;
+  if (list.instances[first].parent_at == first) {
+    append(out, ", which is attached to itself");
+    return;
+  }
+  append(out, "; the loop is ");
+  int count = 0, at = first;
+  do {
+    if (count < kMostNames) {
+      const AssemblyTable &table = tables[size_t(list.instances[at].table)];
+      append(out, count == 0 ? "" : ", ");
+      append_row(out, *table.items->ids(), list.instances[at].row);
+      append(out, " of ");
+      append_excerpt(out, table.name);
+    }
+    count++;
+    at = list.instances[at].parent_at;
+  } while (at != first);
+  if (count > kMostNames) {
+    append(out, " and ");
+    append_int(out, count - kMostNames);
+    append(out, " more");
+  }
 }
 
 /* `arms: attached, but …: 3 rows, the first is row 2 (id …)` */
@@ -120,12 +162,42 @@ static string report_text(const AssemblyReport &report, const AssemblyTable &tab
   append(out, table.name);
   append(out, ": ");
   append(out, fault_text(report.fault));
+  if (report.fault == AssemblyFault::ConnectorsApart && table.items->find(kMateColumn)) {
+    append(out, ", or the value of the joint was changed");
+  }
   append(out, ": ");
   if (report.rows.size() > 1) {
     append_int(out, int64_t(report.rows.size()));
     append(out, " rows, the first is ");
   }
   append_row(out, *table.items->ids(), report.rows[0]);
+  return out;
+}
+
+/* By instance: whether it is on a loop of parents. Each instance is visited once: a walk ends at the first one that
+ * some walk has seen, and if that was the same walk, the loop starts there. */
+static Vector<uint8_t, 1> find_loops(const AssemblyList &list)
+{
+  const int count = int(list.instances.size());
+  Vector<int, 1> walk; /* the walk that came first, or -1 */
+  Vector<uint8_t, 1> out;
+  walk.resize(size_t(count));
+  out.resize(size_t(count));
+  for (int i = 0; i < count; i++) {
+    walk[i] = -1;
+    out[i] = 0;
+  }
+  for (int i = 0; i < count; i++) {
+    int at = i;
+    while (at >= 0 && walk[at] < 0) {
+      walk[at] = i;
+      at = list.instances[at].parent_at;
+    }
+    while (at >= 0 && walk[at] == i && !out[at]) {
+      out[at] = 1;
+      at = list.instances[at].parent_at;
+    }
+  }
   return out;
 }
 
@@ -172,31 +244,53 @@ bool read_assembly(std::span<const AssemblyTable> tables, AssemblyList &out, str
     }
   }
 
+  for (AssemblyInstance &one : list.instances) {
+    if (const int *at = one.parent == ident::kNoId ? nullptr : places.lookup_ptr(one.parent)) {
+      one.parent_at = *at;
+    }
+  }
+  const Vector<uint8_t, 1> in_loop = find_loops(list);
+
   for (int t = 0; t < int(all.size()); t++) {
     const Placements &items = all[t].rows;
-    const Cells *refs = items.attached_to ? items.attached_to : items.connector_of;
-    if (!refs) {
+    if (!items.attached_to && !items.connector_of) {
       continue;
     }
     AssemblyReport found[kAssemblyFaults];
+    const auto add = [&](AssemblyFault fault, int row) { found[int(fault)].rows.append(row); };
     for (int row = 0; row < items.size(); row++) {
-      const PersistentId id = (*refs->refs())[row];
-      if (id == ident::kNoId) {
+      const int own_at = all[t].first + row;
+      AssemblyFault fault;
+      if (items.attached_to) {
+        const AssemblyInstance &one = list.instances[own_at];
+        if (one.parent == ident::kNoId) {
+          continue;
+        }
+        if (one.parent_at < 0) {
+          add(AssemblyFault::ParentMissing, row);
+        }
+        else {
+          const AssemblyInstance &there = list.instances[one.parent_at];
+          if (attached_fault({items, row}, {all[there.table].rows, there.row}, fault)) {
+            add(fault, row);
+          }
+        }
+        if (Joint joint = joint_in(items, row); check_joint(joint) != JointFault::None) {
+          add(AssemblyFault::JointLimit, row);
+        }
+        if (in_loop[own_at]) {
+          add(AssemblyFault::Loop, row);
+        }
         continue;
       }
-      const int *at = places.lookup_ptr(id);
-      AssemblyFault fault = AssemblyFault::ParentMissing;
-      bool is_wrong = !at && items.attached_to; /* the instance under a placed part may not be meant to be shown */
+      /* The instance under a placed part may not be meant to be shown, so it is no fault if it isn't there. */
+      const PersistentId id = (*items.connector_of->refs())[row];
+      const int *at = id == ident::kNoId ? nullptr : places.lookup_ptr(id);
       if (at) {
         const AssemblyInstance &there = list.instances[*at];
-        const RowAt part{items, row}, parent{all[there.table].rows, there.row};
-        is_wrong = items.attached_to ? attached_fault(part, parent, fault) : placed_fault(part, parent, fault);
-        if (items.attached_to) {
-          list.instances[all[t].first + row].parent_at = *at;
+        if (placed_fault({items, row}, {all[there.table].rows, there.row}, fault)) {
+          add(fault, row);
         }
-      }
-      if (is_wrong) {
-        found[int(fault)].rows.append(row);
       }
     }
     for (int i = 0; i < kAssemblyFaults; i++) {
@@ -204,6 +298,12 @@ bool read_assembly(std::span<const AssemblyTable> tables, AssemblyList &out, str
         found[i].fault = AssemblyFault(i);
         found[i].table = t;
         found[i].text = report_text(found[i], tables[size_t(t)]);
+        if (found[i].fault == AssemblyFault::JointLimit) {
+          append_limit(found[i].text, items, found[i].rows[0]);
+        }
+        if (found[i].fault == AssemblyFault::Loop) {
+          append_loop(found[i].text, list, tables, all[t].first + found[i].rows[0]);
+        }
         list.reports.append(std::move(found[i]));
       }
     }

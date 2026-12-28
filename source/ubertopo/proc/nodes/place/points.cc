@@ -3,29 +3,10 @@
 #include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/proc/nodes/place/frame.h"
 
-#include "litestl/math/detmath.h"
-
-#include <cmath>
-
 namespace ubertopo::proc {
 
 /* The fields of an entry. */
 constexpr int kKey = 0, kX = 1, kY = 2, kDirection = 3;
-
-/* At the origin with z up. The quarter turns are taken out of the angle first, which is exact, and put back as whole
- * numbers. So 90 degrees are a quarter turn, and 45 and 135 degrees differ by one. */
-static Frame turned_by(double degrees)
-{
-  constexpr double kHalfDegree = 3.141592653589793 / 360;
-  const double angle = std::fmod(degrees, 360);
-  const int quarters = int(std::floor(angle / 90 + 0.5));
-  double s, c;
-  litestl::math::detmath::sincos((angle - quarters * 90) * kHalfDegree, &s, &c);
-  /* a multiple of cosine and sine of half of 0, 1, 2 and 3 quarter turns */
-  constexpr int kTurns[4][2] = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}};
-  const int *q = kTurns[(quarters + 8) % 4];
-  return level_turn(q[0] * c - q[1] * s, q[0] * s + q[1] * c);
-}
 
 static void place_points(OpCall &call)
 {

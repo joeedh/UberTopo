@@ -39,7 +39,8 @@ bool add_all_ops(proc::OpTable &table, proc::string &why)
          proc::add_random_value(table, why) && proc::add_random_turn(table, why) &&
          proc::add_prune_spacing(table, why) && add_scatter_ops(table, why) && add_query_ops(table, why) &&
          proc::add_aggregate(table, why) && add_stand_ops(table, why) &&
-         proc::add_row_ops(table, why) && proc::add_place_points(table, why);
+         proc::add_row_ops(table, why) && proc::add_place_points(table, why) &&
+         proc::add_place_joint(table, why);
 }
 
 } // namespace ubertopo::shape

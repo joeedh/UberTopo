@@ -1,5 +1,6 @@
-/* Frames (docs/plans/2026-12-24-placement-record/frames.md). All ops are exact: + - * /, std::sqrt, comparisons and
- * powers of two. The order of the operations is part of the result, so a change of it changes hashes. */
+/* Frames (docs/plans/2026-12-24-placement-record/frames.md). All ops are exact: + - * /, std::sqrt, comparisons,
+ * powers of two, and in turned_by() std::fmod and detmath. The order of the operations is part of the result, so a
+ * change of it changes hashes. */
 
 #include "ubertopo/proc/nodes/place/frame.h"
 
@@ -7,6 +8,7 @@
 #include "ubertopo/proc/value/bytes.h"
 
 #include "litestl/io/bytes.h"
+#include "litestl/math/detmath.h"
 
 #include <algorithm>
 #include <cmath>
@@ -105,6 +107,21 @@ Frame level_turn(double half_cos, double half_sin)
   Frame out;
   set_turn(out, half_cos, 0, 0, half_sin);
   return out;
+}
+
+Frame turned_by(double degrees)
+{
+  /* The quarter turns are taken out of the angle first, which is exact, and put back as whole numbers. So 90 degrees
+   * are a quarter turn, and 45 and 135 degrees differ by one. */
+  constexpr double kHalfDegree = 3.141592653589793 / 360;
+  const double angle = std::fmod(degrees, 360);
+  const int quarters = int(std::floor(angle / 90 + 0.5));
+  double s, c;
+  litestl::math::detmath::sincos((angle - quarters * 90) * kHalfDegree, &s, &c);
+  /* a multiple of cosine and sine of half of 0, 1, 2 and 3 quarter turns */
+  constexpr int kTurns[4][2] = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}};
+  const int *q = kTurns[(quarters + 8) % 4];
+  return level_turn(q[0] * c - q[1] * s, q[0] * s + q[1] * c);
 }
 
 Frame inverse(const Frame &f)

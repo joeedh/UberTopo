@@ -21,7 +21,7 @@ struct Station {
   double gap = 0;
 };
 
-/** prototype_table() with the ops on placements and `station.rows`. */
+/** prototype_table() with the ops on placements, place.joint and `station.rows`. */
 inline const OpTable &placement_table()
 {
   static const OpTable table = [] {
@@ -40,6 +40,7 @@ inline const OpTable &placement_table()
     }
     const TypeId stations = t.add_list(station, why);
     UT_CHECK(stations >= 0 && add_list_rows(t, stations, why) >= 0 && add_placement_ops(t, why));
+    UT_CHECK(add_place_joint(t, why));
     return t;
   }();
   return table;
@@ -196,6 +197,18 @@ inline std::string add_mate(DefMaker &d, const std::string &items, const std::st
   return d.add("place.mate", more);
 }
 
+/** @p items attached by their connector @p own to a joint with the value @p value. */
+inline std::string add_joint(DefMaker &d, const std::string &items, const std::string &parents, const char *own,
+                             double value, std::map<std::string, From> more = {})
+{
+  more.emplace("items", items);
+  more.emplace("parents", parents);
+  more.emplace("connector", text_value(own));
+  more.emplace("value", number(value));
+  more.emplace("kind", "revolute");
+  return d.add("place.joint", more);
+}
+
 /** The same assembly with the arms attached to the poles and the insulators to the arms. The connectors are those of
  * @p pole, @p arm and @p insulator, with the names of the three lists above. */
 inline Assembly add_mated_assembly(DefMaker &d, const std::string &stations,
@@ -327,7 +340,8 @@ inline std::vector<AssemblyTable> tables_of(const std::vector<const Collection *
 /** What read_assembly() reports, a line for each: the table, the fault and the rows, `1 apart: 0 1 3`. */
 inline std::string reports_text(const std::vector<const Collection *> &items)
 {
-  constexpr const char *kFaults[] = {"no parent", "no connector", "apart", "placed, no connector", "placed, apart"};
+  constexpr const char *kFaults[] = {"no parent",     "no connector", "apart", "placed, no connector",
+                                     "placed, apart", "limit",        "loop"};
   static_assert(std::size(kFaults) == kAssemblyFaults);
   AssemblyList list;
   string why;

@@ -3,7 +3,10 @@
 
 #include "ubertopo/proc/nodes/place/placement.h"
 
+#include "ubertopo/proc/nodes/place/joint.h"
+
 #include <algorithm>
+#include <iterator>
 
 namespace ubertopo::proc {
 
@@ -18,6 +21,7 @@ struct AgreedColumn {
 };
 static constexpr const char *kMadeByConnectors = "place.connectors makes it";
 static constexpr const char *kMadeByMate = "place.mate makes it";
+static constexpr const char *kMadeByJoint = "place.joint makes it";
 static constexpr AgreedColumn kAgreed[] = {
     {kFrameColumn, CellType::Frame, &Placements::frames, "column.frame makes such values"},
     {kPrototypeColumn, CellType::Prototype, &Placements::prototypes,
@@ -31,21 +35,27 @@ static constexpr AgreedColumn kAgreed[] = {
     {kMateConnectorColumn, CellType::String, &Placements::mate_connector, kMadeByMate},
     {kMateOffsetColumn, CellType::Float, &Placements::mate_offset, kMadeByMate},
     {kScaleColumn, CellType::Float, &Placements::scales, "column.math makes such values"},
+    {kMateColumn, CellType::String, &Placements::mate, kMadeByJoint},
+    {kMateValueColumn, CellType::Float, &Placements::mate_value, kMadeByJoint},
+    {kMateMinColumn, CellType::Float, &Placements::mate_min, kMadeByJoint},
+    {kMateMaxColumn, CellType::Float, &Placements::mate_max, kMadeByJoint},
+    {kMateNameColumn, CellType::String, &Placements::mate_name, kMadeByJoint},
 };
 /* Columns that belong together: from which place in kAgreed, and how many. */
 struct AgreedGroup {
   int from, count;
 };
-static constexpr AgreedGroup kPlacedOn = {3, 2}, kAttachment = {6, 4};
+static constexpr AgreedGroup kPlacedOn = {3, 2}, kAttachment = {6, 4}, kJoint = {11, 5};
 static_assert(std::string_view(kAgreed[kPlacedOn.from].name) == kConnectorOfColumn);
 static_assert(std::string_view(kAgreed[kAttachment.from].name) == kAttachedToColumn);
+static_assert(std::string_view(kAgreed[kJoint.from].name) == kMateColumn);
+static_assert(kJoint.from + kJoint.count == std::size(kAgreed));
 
-/* Plan 9 gives joints more columns. */
+/* Other kinds of joints may need more columns. */
 static bool is_reserved(std::string_view name)
 {
-  constexpr std::string_view kMate = "mate_";
-  return name == "mate" ||
-         (name.substr(0, kMate.size()) == kMate && name != kMateConnectorColumn && name != kMateOffsetColumn);
+  return name.starts_with("mate_") && std::none_of(std::begin(kAgreed), std::end(kAgreed),
+                                                   [&](const AgreedColumn &column) { return name == column.name; });
 }
 
 /* `; it has "a", "b"; place.connectors makes it` */
@@ -109,6 +119,34 @@ static bool has_good_sizes(const Placements &in, std::string_view name, string &
   return true;
 }
 
+/* Whether the joints, if there are any, belong to an attachment and have kinds that exist. */
+static bool has_good_joints(const Placements &in, std::string_view name, string &why)
+{
+  if (!in.mate) {
+    return true;
+  }
+  if (!in.attached_to) {
+    append(why, name);
+    append(why, " has the columns of a joint, but no column \"attached_to\" that says what the part is attached to; ");
+    append(why, "take out mate, mate_value, mate_min, mate_max and mate_name with attr.remove");
+    return false;
+  }
+  for (int row = 0; row < in.size(); row++) {
+    JointKind kind;
+    if (joint_kind(in.mate->text(row), kind)) {
+      continue;
+    }
+    append_row(why, *in.items->ids(), row);
+    append(why, " of ");
+    append(why, name);
+    append(why, " has ");
+    append_excerpt(why, in.mate->text(row));
+    append(why, " in the column \"mate\", which can only be \"fastened\", \"revolute\" or \"slider\"");
+    return false;
+  }
+  return true;
+}
+
 bool read_placements(const Collection &items, std::string_view name, PlacementRows rows, Placements &out, string &why)
 {
   out = Placements();
@@ -144,16 +182,20 @@ bool read_placements(const Collection &items, std::string_view name, PlacementRo
     append_source(why, items, column);
     return false;
   }
-  if (!is_whole(found, name, kPlacedOn, why) || !is_whole(found, name, kAttachment, why)) {
+  if (!is_whole(found, name, kPlacedOn, why) || !is_whole(found, name, kAttachment, why) ||
+      !is_whole(found, name, kJoint, why))
+  {
     return false;
   }
   if (found.connector_of && found.attached_to) {
     append(why, name);
     append(why, " has the columns \"connector_of\" and \"attached_to\", which would both name a parent; take out ");
-    append(why, "\"connector_of\" and \"connector\", or the four columns of the attachment, with attr.remove");
+    append(why, "\"connector_of\" and \"connector\", or the ");
+    append(why, found.mate ? "nine" : "four");
+    append(why, " columns of the attachment, with attr.remove");
     return false;
   }
-  if (!has_good_sizes(found, name, why)) {
+  if (!has_good_sizes(found, name, why) || !has_good_joints(found, name, why)) {
     return false;
   }
   out = found;
@@ -256,6 +298,24 @@ const Connector *needs_connector(OpCall &call, const Placements &items, int row,
   append_no_connector(what, prototype, name);
   fail_placement(call, items, row, view(what), input);
   return nullptr;
+}
+
+static void remove_group(Collection &items, AgreedGroup group)
+{
+  for (int i = group.from; i < group.from + group.count; i++) {
+    items.remove(kAgreed[i].name);
+  }
+}
+
+void remove_joint(Collection &items)
+{
+  remove_group(items, kJoint);
+}
+
+void remove_attachment(Collection &items)
+{
+  remove_group(items, kAttachment);
+  remove_group(items, kJoint);
 }
 
 Frame with_gap(const Frame &connector, double gap)
@@ -369,9 +429,7 @@ static void place_at(OpCall &call)
   }
   /* The new instance isn't the one that was attached. Its size is that of the row in `frames`. */
   Collection kept = *in.items;
-  for (int i = 0; i < kAttachment.count; i++) {
-    kept.remove(kAgreed[kAttachment.from + i].name);
-  }
+  remove_attachment(kept);
   RowMap same;
   same.same = true;
   Collection out(std::move(rows));

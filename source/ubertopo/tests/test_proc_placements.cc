@@ -169,7 +169,7 @@ void test_check_missing()
 
 void test_check_reserved()
 {
-  for (const char *name : {"mate", "mate_", "mate_value", "mate_connectors", "mate_min"}) {
+  for (const char *name : {"mate_", "mate_speed", "mate_connectors", "mate_mins"}) {
     Collection items = one_row({&kBasic, &kAttached});
     items.set(name, cell_of(CellType::Int));
     UT_CHECK(starts(fault(items), std::string("items has the column \"") + name + "\", a name that is reserved"));
