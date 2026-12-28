@@ -306,3 +306,15 @@ The question was whether [plan 8](plans/2026-12-27-vegetation-stand.md#for-the-o
 - **One size for each instance,** the same in all directions. A part that is attached to a resized one keeps its own size.
 - **Known:** the shares of the species that stand differ from those that the user states, and a small change of a share or a radius replaces many plants.
 - **After stage 9, on the same day:** the owner accepted about 1.2 s for a moved road on the 2 km tile, let the stop limit of the block's update leave out the road and the ground, and approved the extra stage 9b ([the plan](plans/2026-12-27-vegetation-stand.md#7-times-memory-and-the-stop-rule)).
+
+## PD-042: Plan 9, a small fenced site (2026-12-28)
+
+> For 1 yes. For 2 do the per instance pose thing now. Yes to 3.
+
+The three questions are in [plan 9](plans/2026-12-28-small-site.md#for-the-owner), draft 2. The session asked whether the plan is approved with its recommendations and may be built on the branch `procedural/small-site`.
+
+- **Approved:** draft 2 is built, with a change in question 2.
+- **A paved drive joins the road.** It is a body of its own, so a seam can be seen. A road that ends at the gate, and a real junction, are left for later.
+- **Each copy of a finished assembly can have its own pose,** and plan 9 builds it. The session had recommended to leave it out. Example: 12 copied camera masts look in 12 directions. The owner knew that it takes about one more stage.
+- **Four things wait:** arrays, `merge`, moving an outline inwards, and buildings from a table that aren't rectangles.
+- **Known:** picking and cutting of the moving parts, and everything in forgedcc, weren't tested before the approval.

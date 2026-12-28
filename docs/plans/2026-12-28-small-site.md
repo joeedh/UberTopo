@@ -1,10 +1,10 @@
 # Procedural plan 9: a small fenced site (G5)
 
-- **Status:** draft 2, after a [pressure test](2026-12-28-small-site/pressure-test.md), not approved. [What the test changed](#9-what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-28-small-site/pressure-test.md). **Approved** on 2026-12-28 (PD-042), with one addition: each copy of an assembly can have a pose of its own. The design of the addition is being tested. [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 9 of the [tasklist](procedural-tasklist.md) and the generator G5 in [procedural-generators.md](../design/procedural-generators.md#g5-small-site).
 - **Details:** [the ops](2026-12-28-small-site/ops.md), [the graph](2026-12-28-small-site/graph.md), [the proof, the tests and what was tried](2026-12-28-small-site/proof.md).
 - **How claims are marked:** [run] in a throwaway prototype or in the pressure test, [read] in the source, [assumed] neither.
-- **Questions for the owner** are [at the end](#for-the-owner).
+- **The owner's answers** are [at the end](#for-the-owner).
 
 ## 1. Summary
 
@@ -50,7 +50,7 @@ The whole graph ran in a prototype. It has 107 parts, six lamps, 438 plants and 
 | 3 | `seed.derive` | `row.seed` |
 | 3 | `merge` and draw keys | Put off. The site has no use for it |
 | 4 | An assembly as one part, seven points to settle | Decision 4. [All seven](2026-12-28-small-site/ops.md#assemblyplace) |
-| 4 | Each copy can have its own joint values | Not in this plan: all copies look the same. [Question 2](#for-the-owner) |
+| 4 | Each copy can have its own joint values | Built in stage 4, as the owner decided. [Question 2](#for-the-owner) |
 | 4 | Room for joints in the record | The four columns are used as planned |
 | 4 | Prototypes made at one depth | The compound makes its own. Two compounds in one graph would make them twice |
 | 5 | Several buildings from a table (PD-023) | Built with decision 1, for rectangles. Other outlines are put off. [Question 3](#for-the-owner) |
@@ -85,8 +85,8 @@ Each stage is for one fresh agent and ends with its tests passing, all kept text
 3. **Joints.** `place.joint` with its columns, the reader with limits and loops, and `place.mate` and `place.at` that take a joint out.
    - Has to prove: F5, F6, F7, also with mirrored parents and a slider.
    - Ends with pictures of the gate at three angles.
-4. **Copies of an assembly.** `assembly.place`.
-   - Has to prove: F8, with refs between three tables, mirrored copies, joints in the copied parts, and 1,000 copies.
+4. **Copies of an assembly, each with its own pose.** `assembly.place`, and the joint values of each copy. The design of the values is worked out and tested before this stage begins.
+   - Has to prove: F8, with refs between three tables, mirrored copies, joints in the copied parts, and 1,000 copies. Also: 12 masts with 12 directions, limits for each copy, and that one changed pose makes no body and moves no other copy.
 5. **The site.** The [graph](2026-12-28-small-site/graph.md) as text and as a document, F1 and F10 to F14 on several sites, a click on a gate leaf and on a copied lamp, and the times.
 6. **forgedcc.** A build with the new library, a test there, pictures, and the times with drawing.
 7. **The end.** The guide `docs/design/procedural-sites.md`, the kept text, the outcome and the pin in forgedcc.
@@ -165,6 +165,8 @@ How each was tested is in the [pressure test](2026-12-28-small-site/pressure-tes
 - **Checks:** F10b for plants by numbers, real moves of the road, the drawn ground in F11, and more cases in F2, F3, F7 and F9.
 
 ## For the owner
+
+**Answered on 2026-12-28 (PD-042):** 1a, the drive. 2b, a pose for each copy, built now. 3a, the four extras wait. The questions as they were asked:
 
 1. **How should the road reach the gate?** In the prototype a road passes the compound, and a paved drive leads from the gate to its shoulder. The drive is a separate slab, so there is a visible seam and no rounded corners where it meets the road.
    - **a. The drive as described.** No extra stage. **Recommended.** It is how such a site often looks, and the seam can be improved later.

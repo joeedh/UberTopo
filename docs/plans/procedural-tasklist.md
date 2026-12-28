@@ -18,7 +18,7 @@ PD-007). Stages and generators G1 to G5 are those of [procedural-generators.md](
 
 ## Plans to write
 
-Plans 2 to 8 are built and merged, and row 1 with them. Plan 9 is a draft that was pressure-tested and waits for the owner. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
+Plans 2 to 8 are built and merged, and row 1 with them. Plan 9 is approved and being built. The others aren't written yet. Each row is one plan; its file name gets the date it is written. "Spike" in a
 row is what the [bridge spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans) showed that the plan has
 to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3), and so is what plans [4](#from-plan-4), [5](#from-plan-5), [6](#from-plan-6), [7](#from-plan-7) and [8](#from-plan-8) found.
 
@@ -32,7 +32,7 @@ to cover. What plan 3 found for plans 4 to 9 is [below the table](#from-plan-3),
 | 6 | [Barriers and power lines (G2)](2026-12-24-barriers-and-power-lines.md) | Stage 2: stations, sweep, revolve, mirror, prototypes, connectors, `place.mate` with the fastened type (PD-009), wires. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): a path's direction, pairs of neighbouring stations | 5 | built and merged on 2026-12-25 ([UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)). [Outcome](2026-12-24-barriers-and-power-lines-outcome.md) |
 | 7 | [Terrain tile with a road (G3)](2026-12-25-terrain-and-road.md) | Stage 3: promote the test-only road and terrain generators from `tests/gen/`, and generalise the corridor. [Spike](2026-12-23-bridge-spike-outcome.md#what-goes-to-the-next-plans): terrain samples beyond 350 × 350 | 6 | done on 2026-12-26, all seven stages ([outcome](2026-12-25-terrain-and-road-outcome.md)), and merged ([UberTopo#28](https://github.com/joeedh/UberTopo/pull/28), [forgedcc#126](https://github.com/joeedh/forgedcc/pull/126)). [Bumpy ground is slow](2026-12-25-terrain-and-road-outcome.md#times-and-sizes), which the owner accepted (PD-038) |
 | 8 | [Vegetation stand (G4)](2026-12-27-vegetation-stand.md) | Stage 4: scatter, noise, distance queries, the stand as numbers, a size for each instance (PD-019). Queries don't report the region they read (OI-PC-7, closed by PD-041) | 7 | built on 2026-12-28, all ten stages and two extra ones ([outcome](2026-12-27-vegetation-stand-outcome.md), [guide](../design/procedural-vegetation.md)), and merged the same day ([UberTopo#43](https://github.com/joeedh/UberTopo/pull/43), [forgedcc#144](https://github.com/joeedh/forgedcc/pull/144)) |
-| 9 | [Small fenced site (G5)](2026-12-28-small-site.md) | Stage 5: moving mates with limits, a group that runs for each row (`group.map`), nested groups and seeds, assemblies that are copied as one part (PD-018), level ground under buildings. The draft puts off profile inset, arrays, `merge` and buildings with other outlines from a table ([question 3](2026-12-28-small-site.md#for-the-owner)) | 8 | draft 2, [pressure-tested](2026-12-28-small-site/pressure-test.md), not approved |
+| 9 | [Small fenced site (G5)](2026-12-28-small-site.md) | Stage 5: moving mates with limits, a group that runs for each row (`group.map`), nested groups and seeds, assemblies that are copied as one part (PD-018), level ground under buildings. The draft puts off profile inset, arrays, `merge` and buildings with other outlines from a table ([question 3](2026-12-28-small-site.md#for-the-owner)) | 8 | draft 2, [pressure-tested](2026-12-28-small-site/pressure-test.md), approved on 2026-12-28 (PD-042). In progress on the branch `procedural/small-site` |
 | 10 | Straight skeleton | Roofs on any footprint, full inset, parcels | after 9 (PD-006) | to plan |
 | 11 | Water | Lakes and rivers; shorelines need surface intersection queries (P4d) | after 10 (PD-007) | to plan |
 
@@ -167,6 +167,6 @@ From forge-planner, 2026-12-24. No plan has this yet.
 
 ## Open questions for the owner
 
-None. Plan 7's three were answered on 2026-12-26 (PD-035, PD-036 and PD-038), and it is approved (PD-037).
+None. Plan 9's three were answered on 2026-12-28, and it is approved (PD-042). Plan 7's three were answered on 2026-12-26 (PD-035, PD-036 and PD-038), and it is approved (PD-037).
 
 Plan 6's three were answered on 2026-12-24 (PD-027 to PD-029), and it is approved (PD-030). Plan 4's four were answered on 2026-12-24 (PD-018 to PD-021, [record](2026-12-24-placement-record.md#for-the-owner)), and it is approved (PD-022). Plan 3's five were answered on 2026-12-23 (PD-013 to PD-017).

@@ -8,7 +8,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 |---|---|
 | [requirements.md](requirements.md) | Project requirements |
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
-| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-041), from 2026-12-20 |
+| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-042), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
 | [plugins.md](plugins.md) | C++ plugins that use UberTopo (`dcc/`): an example of a command, what is validated and what isn't, the build handler |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
@@ -146,7 +146,7 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
   - [stage-9-proof.md](plans/2026-12-27-vegetation-stand-outcome/stage-9-proof.md) — The thirteen checks of the whole stand and which test has each, all times against the goals, where the time outside the ops and in a block's update goes, and what would make it shorter
   - [stage-9b-updates.md](plans/2026-12-27-vegetation-stand-outcome/stage-9b-updates.md) — Faster updates of a block: which triangles are kept, for how long and how much memory they take, roads fitted on several threads, times before and after, and faults
   - [stage-10-end.md](plans/2026-12-27-vegetation-stand-outcome/stage-10-end.md) — The guide, the kept text and how many plants it needs, a review of the whole branch, what is left as it is
-- [2026-12-28-small-site.md](plans/2026-12-28-small-site.md) — Procedural plan 9 (**draft 2**, pressure-tested, not approved): a fenced compound with buildings from a table, a gate that opens, a camera mast, copied lamps, level ground, a drive and planting; decisions, stages, limits, questions for the owner
+- [2026-12-28-small-site.md](plans/2026-12-28-small-site.md) — Procedural plan 9 (**draft 2**, pressure-tested, approved, being built): a fenced compound with buildings from a table, a gate that opens, a camera mast, copied lamps, level ground, a drive and planting; decisions, stages, limits, questions for the owner
   - [ops.md](plans/2026-12-28-small-site/ops.md) — A group that runs for each row, joints, copies of an assembly, level ground, lines on the ground, and what is put off
   - [graph.md](plans/2026-12-28-small-site/graph.md) — The compound as text, with its values, as the prototype ran it
   - [proof.md](plans/2026-12-28-small-site/proof.md) — What was tried, times, also of a document's blocks, faults found, and the checks
