@@ -6,7 +6,7 @@
  *   test_proc_stand_graphs --hashes  prints the hashes that the texts of the values need, after a change of a graph */
 
 #include "support/body_copies_check.h"
-#include "support/proc_op_times.h"
+#include "support/proc_op_costs.h"
 #include "support/scatter_bench.h"
 #include "support/shape_lines.h"
 #include "support/stand_bench.h"
@@ -293,47 +293,11 @@ void test_hedge()
 
 /* ---- Times ---- */
 
-/* What the functions of the ops took in one run, and what the cache got from each op until the next one was called: its
- * results, and their copies with other ids if they entered or left a group. */
-struct OpCosts {
-  std::map<std::string, double> ms, bytes;
-  const Cache *cache = nullptr;
-  std::string last;
-  int64_t before = 0;
-
-  void end_last()
-  {
-    bytes[last] += double(cache->bytes() - before);
-    before = cache->bytes();
-  }
-  void start(const Cache &of)
-  {
-    *this = OpCosts();
-    cache = &of;
-    before = of.bytes();
-  }
-};
-OpCosts costs;
-std::map<std::string, OpFn> op_fns;
-
-void timed_op(OpCall &call)
-{
-  costs.end_last();
-  costs.last = call.op().name.c_str();
-  const auto start = OpTimer::Clock::now();
-  op_fns[costs.last](call);
-  costs.ms[costs.last] += OpTimer::ms_since(start);
-}
-
 const OpTable &timed_table()
 {
   static const OpTable table = [] {
     OpTable t = product_table();
-    for (int i = 0; i < t.op_count(); i++) {
-      OpDef &op = const_cast<OpDef &>(*t.op(i)); /* the table is ours */
-      op_fns[op.name.c_str()] = op.fn;
-      op.fn = op.fn ? timed_op : nullptr;
-    }
+    count_ops(t);
     return t;
   }();
   return table;
@@ -357,7 +321,7 @@ void print_runs(StandBench &b, const char *what, const std::function<void(int)> 
   std::map<std::string, std::vector<double>> each;
   for (int i = 0; i < kRuns; i++) {
     change(i);
-    costs.start(b.cache);
+    costs.start(&b.cache);
     const auto start = OpTimer::Clock::now();
     b.run_ok();
     all.push_back(OpTimer::ms_since(start));
@@ -417,7 +381,7 @@ void print_times()
     const std::vector<StandBench::Out> outs = {{"coll", "103 41"}, {"coll", "101 41"}, {"terrain", "16 terrain"}};
     StandBench b("stand", outs, {}, "", "", of.values);
     b.table = &timed_table();
-    costs.start(b.cache);
+    costs.start(&b.cache);
     heights(b);
     b.run_ok();
     print_plants("after the spacing", b.rows(1), of.side);
@@ -447,7 +411,7 @@ void print_times()
     more.insert(more.end(), {{"coll", "104 41"}, {"coll", "104 42"}, {"coll", "104 43"}});
     StandBench recorded("stand", more, {}, "", "", of.values);
     recorded.table = &timed_table();
-    costs.start(recorded.cache);
+    costs.start(&recorded.cache);
     heights(recorded);
     recorded.run_ok();
     print_changes(recorded);

@@ -28,6 +28,23 @@ inline cd::PropValue prop_of(const proc::Value &v, const proc::OpTable &table)
     return cd::PropValue::ofVec4(v.f[0], v.f[1], v.f[2], v.f[3]);
   case Kind::Enum:
     return cd::PropValue::ofEnum(v.i);
+  case Kind::List: {
+    /* in an entry, the literal of an enum is the name of its item */
+    litestl::util::Vector<cd::PropValue> rows;
+    const proc::List *list = proc::as_list(v.object.get());
+    for (int row = 0; list && row < list->size(); row++) {
+      litestl::util::Vector<cd::PropValue::Field> entry;
+      const auto &fields = list->type().fields;
+      for (int i = 0; i < int(fields.size()); i++) {
+        const proc::Value cell = list->value(row, i);
+        entry.append({fields[i].name, fields[i].kind == Kind::Enum ?
+                                          cd::PropValue::ofString(proc::view(fields[i].items[int(cell.i)])) :
+                                          prop_of(cell, table)});
+      }
+      rows.append(cd::PropValue::ofStruct(std::move(entry)));
+    }
+    return cd::PropValue::ofList(std::move(rows));
+  }
   default:
     return cd::PropValue::ofString(proc::view(v.s));
   }
@@ -134,8 +151,10 @@ inline TextGraphs graphs_from_text(Doc &d, const std::string &text)
   return t;
 }
 
-/* Sets what a values text says. Every snapshot parameter gets the block @p path. */
-inline void set_values(Doc &d, const TextGraphs &t, const std::string &text, proc::Hash128 graph, cd::BlockId path)
+/* Sets what a values text says. Every snapshot parameter gets the block @p path, and every grid the block of heights
+ * that @p heights points to: a text can have only the name of a grid. */
+inline void set_values(Doc &d, const TextGraphs &t, const std::string &text, proc::Hash128 graph, cd::BlockId path,
+                       const cd::PropValue &heights = {})
 {
   proc::RunValues values;
   proc::Error error;
@@ -152,8 +171,10 @@ inline void set_values(Doc &d, const TextGraphs &t, const std::string &text, pro
     for (size_t i = 0; i < slots.size(); i++) {
       const proc::ValueSlot &s = slots[i];
       const proc::Value &v = values.defs[at][i];
-      const bool snapshot = !d.table.has_literal(s.type);
-      const cd::PropValue value = snapshot ? SpikeDoc::path_pointer(path) : prop_of(v, d.table);
+      const proc::TypeKind kind = d.table.type(s.type)->kind;
+      const cd::PropValue value = kind == proc::TypeKind::Grid     ? heights :
+                                  kind == proc::TypeKind::Snapshot ? SpikeDoc::path_pointer(path) :
+                                                                     prop_of(v, d.table);
       if (s.kind == Kind::Result) {
         UT_CHECK(ok(def.setLiteral(cd::NodeId{kOutputNode}, key(s.key), value)));
         continue;
