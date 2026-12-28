@@ -1,6 +1,6 @@
 # Procedural plan 8: a vegetation stand (G4)
 
-- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). Being built: stages 1 to 6 are done ([outcome](2026-12-27-vegetation-stand-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), **approved** on 2026-12-28 with both recommendations (PD-041). Being built: stages 1 to 6 and 6b are done ([outcome](2026-12-27-vegetation-stand-outcome.md)). [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 8 of the [tasklist](procedural-tasklist.md): stage 4 in [nodes.md](../design/procedural-generators/nodes.md#stage-4-scatter-completes-g4), the generator G4 in
   [procedural-generators.md](../design/procedural-generators.md#g4-vegetation-stand), a size for each instance (PD-019), and the open item OI-PC-7 (queries that report what they read).
 - **Details:** [the ops](2026-12-27-vegetation-stand/ops.md), [the proof and the tests](2026-12-27-vegetation-stand/proof.md).
@@ -146,6 +146,7 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 4. **A size in what is shown:** faces' areas and normals, the drawn mesh and copies, wires, picking, `body.realize`. Tested against bodies that are made in that size.
 5. **Points and randomness:** `sample.lattice`, `profile.area`, `field.noise`, `random.value`, `random.turn`, `column.by_text`, `column.join_text`.
 6. **`prune.spacing`,** compared with a plain version, on random points and in other orders of rows. **Then a first picture** from a local build of forgedcc, to look for patterns.
+   - **6b. Less bookkeeping of ids** (added after stage 6): another limit for the noise took 0.64 s, above the limit of 0.5 s in section 7, and only 0.08 s of it were the ops.
 7. **Queries:** `query.inside`, `query.distance`, `corridor.clearance`. Compared with a dense search of the same definition.
 8. **The record:** `aggregate`, `stand.measure`, `stand.layers`. Compared with exact volumes of cones and cylinders.
 9. **The proof:** the graphs of [proof.md](2026-12-27-vegetation-stand/proof.md) as documents, as text and without coredcc, all checks, and the measurements.

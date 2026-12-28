@@ -5,7 +5,7 @@
 - The op `prune.spacing` is built. With 444,889 rows it takes about 390 ms, and with a million about 950 ms.
 - The graph `stand` now runs with its seedlings, their spacing, the noise mask and the placing. On the tile of 2 km, 58,346 of 444,430 seedlings stand after the spacing, and 45,951 after the noise.
 - The first run takes 1.6 s and uses 190 MB. Both are within the goals, with three masks and the record still missing.
-- **One time is above the plan's limit:** another limit for the noise takes 640 ms on the tile of 2 km. The goal is 200 ms, and the plan wants to stop above 500 ms in stage 9. The ops themselves take about 80 ms of it. The rest is the evaluator's bookkeeping of ids ([below](#what-takes-the-time-outside-the-ops)).
+- **One time is above the plan's limit:** another limit for the noise takes 640 ms on the tile of 2 km. The goal is 200 ms, and the plan wants to stop above 500 ms in stage 9. The ops themselves take about 80 ms of it. The rest is the evaluator's bookkeeping of ids ([below](#what-takes-the-time-outside-the-ops)). **[Stage 6b](stage-6b-books.md) brought it to 180 ms.**
 - No committed hash, id, draw key or kept text changed. `all_ops.txt` has one new line.
 
 ## What is built
@@ -151,7 +151,7 @@ After another limit for the noise 12 ops run, nearly all on 46,000 rows, and 560
 - **The reason:** the seedlings come out of a group, so each id has an entry with the group's node and its id inside. After each op the evaluator collects these entries again for every row of the result, with a binary search among 58,000 entries for each one. It then hashes a list with one line for each row.
 - **An experiment,** taken back again: looking up an entry near the place that the id's first bits suggest, instead of by a binary search. All results stayed equal. The change of the limit then took 460 instead of 670 ms, and the first run 1.40 instead of 1.66 s. Of what was left, about 210 ms went into the search for levels and entries, 60 ms into hashing, and 110 ms into the four crossings of groups.
 - **What would help more** (not tried): ten of the twelve ops give exactly the ids that one of their inputs has. Only `filter` and `place.at` don't. Such a result could take over the whole list from its input, without a search.
-- **Recommendation:** a small stage for this before stage 9. It belongs to `proc/run/ids.cc` and to no op, and it helps every graph with groups. It must not change a hash, and the tests of the kept texts and of random graphs check that.
+- **Recommendation** (done in [stage 6b](stage-6b-books.md)): a small stage for this before stage 9. It belongs to `proc/run/ids.cc` and to no op, and it helps every graph with groups. It must not change a hash, and the tests of the kept texts and of random graphs check that.
 
 ## Tests
 
