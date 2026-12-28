@@ -22,6 +22,7 @@
  * (overlapping coplanar faces: invalid geometry) tie-break by face ID and are
  * reported. */
 
+#include <algorithm>
 #include <cstdint>
 
 #include "litestl/util/vector.h"
@@ -196,13 +197,14 @@ bool projected_third_vertices(const Complex<C> &k,
   }
   /* each coedge's segment (a, b): the first of its run when it runs from
    * vs[0], else the last (which ends at vs[0]) */
-  size_t found = 0, coedges = 0;
-  const size_t before = out.size();
+  litestl::util::Vector<CoedgeRef, 32> runs;
+  litestl::util::Vector<uint32_t, 32> run_from; /* by point: the run whose segment starts there */
+  run_from.resize(n);
+  std::fill(run_from.begin(), run_from.end(), NONE);
   for (uint32_t i = 0; i < n; i++) {
     if (i > 0 && fp.owner[i] == fp.owner[i - 1]) {
       continue; /* not the start of a run */
     }
-    coedges++;
     const CoedgeRef c(fp.owner[i]);
     uint32_t a = i;
     if (!k.sense(c)) {
@@ -210,19 +212,28 @@ bool projected_third_vertices(const Complex<C> &k,
         a = next[a];
       }
     }
-    const uint32_t b = next[a];
-    /* a loop segment borders exactly one triangle of the face's CDT; a
-     * planar face's T(f) may wind either way about z, so either direction */
-    for (const geom::Triangle &t : tess.triangles()) {
-      for (int j = 0; j < 3; j++) {
-        if ((t[j] == a && t[(j + 1) % 3] == b) || (t[j] == b && t[(j + 1) % 3] == a)) {
-          out.append({c, fp.pts[t[(j + 2) % 3]]});
-          found++;
-        }
+    run_from[a] = uint32_t(runs.size());
+    runs.append(c);
+  }
+  /* a loop segment borders exactly one triangle of the face's CDT; a
+   * planar face's T(f) may wind either way about z, so either direction */
+  litestl::util::Vector<std::pair<uint32_t, uint32_t>, 32> found; /* a run and the third point */
+  for (const geom::Triangle &t : tess.triangles()) {
+    for (int j = 0; j < 3; j++) {
+      const uint32_t x = t[j], y = t[(j + 1) % 3], q = t[(j + 2) % 3];
+      if (x < n && next[x] == y && run_from[x] != NONE) {
+        found.append({run_from[x], q});
+      }
+      if (y < n && next[y] == x && run_from[y] != NONE) {
+        found.append({run_from[y], q});
       }
     }
   }
-  return found == coedges && out.size() - before == coedges;
+  std::stable_sort(found.begin(), found.end(), [](const auto &x, const auto &y) { return x.first < y.first; });
+  for (const auto &[run, q] : found) {
+    out.append({runs[run], fp.pts[q]});
+  }
+  return found.size() == runs.size();
 }
 
 /** Sorts the coedges of edge @p e (given in any order) counter-clockwise about

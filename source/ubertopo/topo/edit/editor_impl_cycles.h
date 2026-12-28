@@ -9,6 +9,7 @@
  * geometry with radial_order() (the same rule as the builder and the
  * validator), so .e.c is the coedge whose face has the smallest ID. */
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <vector>
@@ -28,7 +29,7 @@ template <geom::CoordType C> struct HalfPlanes {
   const Complex<C> &k;
   Skeleton<C> sk;
   std::map<uint32_t, FaceFrame> frames;
-  std::map<uint32_t, std::vector<std::pair<CoedgeRef, geom::Point<C>>>> third;
+  std::map<uint32_t, std::vector<std::pair<CoedgeRef, geom::Point<C>>>> third; /* sorted by coedge */
   FaceRef failed; /* the face whose half-plane couldn't be formed */
 
   explicit HalfPlanes(const Complex<C> &kk) : k(kk), sk(kk) {}
@@ -45,15 +46,16 @@ template <geom::CoordType C> struct HalfPlanes {
           for (const auto &x : tv) {
             v.push_back(x);
           }
+          std::stable_sort(v.begin(), v.end(), [](const auto &x, const auto &y) { return x.first.i < y.first.i; });
         }
         it = third.emplace(f.i, std::move(v)).first;
       }
-      for (const auto &x : it->second) {
-        if (x.first == c) {
-          h.q = x.second;
-          h.s = 1; /* T(f) triangles lie on the interior side */
-          return true;
-        }
+      const auto &v = it->second;
+      const auto at = std::lower_bound(v.begin(), v.end(), c.i, [](const auto &x, uint32_t i) { return x.first.i < i; });
+      if (at != v.end() && at->first == c) {
+        h.q = at->second;
+        h.s = 1; /* T(f) triangles lie on the interior side */
+        return true;
       }
       failed = f;
       return false;
