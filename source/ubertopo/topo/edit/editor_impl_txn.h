@@ -716,6 +716,7 @@ template <geom::CoordType C> EditCode Editor<C>::validate_now(const litestl::uti
     flt.ids = &ids;
     flt.grid = &grid_.grid();
     flt.tess = &tess_.cache(); /* flushed with the grid */
+    flt.work = opt_.crossing_work;
     const auto cuts = [](const OpRecord<C> &op) { return op.kind == OpKind::SplitFace || op.kind == OpKind::ConnectLoops; };
     if (touched == txn_touched_ && !foreign_ && kept_.size() && std::all_of(ops_.begin(), ops_.end(), cuts)) {
       for (const uint32_t f : kept_) {
