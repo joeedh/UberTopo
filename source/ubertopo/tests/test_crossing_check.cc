@@ -32,7 +32,7 @@ namespace {
 /* ---- old against new ---- */
 
 struct Compared {
-  int checks = 0, with_faults = 0, different = 0, moves = 0;
+  int checks = 0, by_tree = 0, with_faults = 0, different = 0, moves = 0;
   uint32_t crossings = 0, wires = 0;
 };
 
@@ -46,23 +46,36 @@ bool same_reports(const ValidationReport &a, const ValidationReport &b)
   return same;
 }
 
-/** Both checks on one list. Returns the report of the old one. */
+/** Both checks on one list, the new one with every way to search. Returns the report of the old one. */
 template <geom::CoordType C>
 ValidationReport compare(const Complex<C> &k, const ValidateFilter &flt, const FaceGrid &grid, Compared &out)
 {
-  ValidationReport want, got;
+  ValidationReport want;
   test::crossing_reference::crossings_by_reference<C>(k, want, flt, grid);
-  validate_global_grid<C>(k, got, flt, grid);
   out.checks++;
   out.with_faults += want.total != 0;
   out.crossings += want.count(ValidateCode::FaceIntersection);
   out.wires += want.count(ValidateCode::WireCrossesFace);
-  if (!same_reports(want, got)) {
-    out.different++;
-    if (out.different < 4) {
-      fprintf(stderr, "  different reports (check %d): %u issues, not %u\n", out.checks, got.total, want.total);
+  CrossingWork work[3];
+  for (const CrossingSearch search : {CrossingSearch::Auto, CrossingSearch::Grid, CrossingSearch::Tree}) {
+    ValidateFilter by = flt;
+    by.search = search;
+    by.work = &work[int(search)];
+    ValidationReport got;
+    validate_global_grid<C>(k, got, by, grid);
+    if (!same_reports(want, got)) {
+      out.different++;
+      if (out.different < 4) {
+        fprintf(stderr, "  different reports (check %d, search %d): %u issues, not %u\n", out.checks, int(search), got.total,
+                want.total);
+      }
     }
   }
+  /* the same pairs of triangles are tested, wherever they come from */
+  const CrossingWork &g = work[int(CrossingSearch::Grid)], &t = work[int(CrossingSearch::Tree)];
+  UT_CHECK(g.faces == t.faces && g.pairs == t.pairs && g.full == t.full);
+  UT_CHECK(g.trees == 0 && (t.trees == 1 || t.faces == 0));
+  out.by_tree += int(work[int(CrossingSearch::Auto)].trees);
   return want;
 }
 
@@ -131,16 +144,17 @@ template <geom::CoordType C> void test_against_reference(const char *name, uint6
     }
     /* a kind of place where nothing crosses would test nothing */
     UT_CHECK(here.crossings > 0);
-    all.checks += here.checks, all.with_faults += here.with_faults, all.different += here.different;
+    all.checks += here.checks, all.by_tree += here.by_tree, all.with_faults += here.with_faults, all.different += here.different;
     all.moves += here.moves, all.crossings += here.crossings, all.wires += here.wires;
   }
   UT_CHECK(all.different == 0);
+  UT_CHECK(all.by_tree > 0 && all.by_tree < all.checks);
   UT_CHECK(made.polygons > 0 && made.holes > 0 && made.curves > 0);
   UT_CHECK(made.wires > 0 && all.wires > 0 && all.moves > 0);
   printf("%s: %d meshes, %d faces (%d polygons, %d with a hole), %d curved edges, %d wires, %d moves; "
-         "%d checks, %d with faults, %u crossing pairs, %d different\n",
+         "%d checks (%d by a tree), %d with faults, %u crossing pairs, %d different\n",
          name, made.meshes, made.faces, made.polygons, made.holes, made.curves, made.wires, all.moves, all.checks,
-         all.with_faults, all.crossings, all.different);
+         all.by_tree, all.with_faults, all.crossings, all.different);
 }
 
 /* ---- pairs of triangles, one by one ---- */

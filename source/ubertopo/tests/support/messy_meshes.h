@@ -25,12 +25,12 @@ namespace ubertopo::test {
 using litestl::test::SplitMix64;
 
 /** How the whole numbers that a mesh is made of become coordinates. */
-enum class Place { Whole, Tiny, Huge, Tenths, FarTenths, Turned, OneStepOff, Stretched, FarWhole, Count };
+enum class Place { Whole, Tiny, Huge, Tenths, FarTenths, Turned, OneStepOff, Stretched, FarWhole, Largest, Count };
 
 /** Lattice takes whole numbers only. */
 template <geom::CoordType C> bool place_fits(Place p)
 {
-  return !geom::ExactCoord<C> || p == Place::Whole || p == Place::Stretched || p == Place::FarWhole;
+  return !geom::ExactCoord<C> || p == Place::Whole || p == Place::Stretched || p == Place::FarWhole || p == Place::Largest;
 }
 
 template <geom::CoordType C> struct Placer {
@@ -48,6 +48,9 @@ template <geom::CoordType C> struct Placer {
   P operator()(const I3 &q, SplitMix64 &rng) const
   {
     if constexpr (geom::ExactCoord<C>) {
+      if (place == Place::Largest) { /* the largest is 2^26 */
+        return P(C((q[0] - kHalf) << 18), C(q[1] << 18), C(q[2] << 18));
+      }
       const int64_t scale = place == Place::Whole ? 1 : place == Place::Stretched ? 1000 : 7;
       const int64_t far_away = place == Place::FarWhole ? 60000000 : 0;
       return P(C(q[0] * scale), C(q[1] * scale + far_away), C(q[2] * scale - far_away));
@@ -66,6 +69,10 @@ template <geom::CoordType C> struct Placer {
           return scaled(d, 0.1, is_float ? 1e3 : 1e7);
         case Place::FarWhole:
           return scaled(d, 1, std::ldexp(1.0, is_float ? 20 : 49));
+        case Place::Largest: { /* the largest are 2^200, and for float just below 2^128 */
+          const double by = std::ldexp(1.0, is_float ? 120 : 192);
+          return P(C((d[0] - kHalf) * by), C(d[1] * by), C(d[2] * by));
+        }
         case Place::Stretched:
           return P(C(d[0] * 1e9), C(d[1]), C(d[2] * 1e-9));
         case Place::Turned: {
@@ -90,6 +97,8 @@ template <geom::CoordType C> struct Placer {
   }
 
 private:
+  static constexpr int64_t kHalf = 224; /* of the length of 12 clusters: from below -2^7 to above 2^7 */
+
   static P scaled(const double d[3], double by, double plus)
   {
     return P(C(d[0] * by + plus), C(d[1] * by + plus), C(d[2] * by + plus));
@@ -109,7 +118,7 @@ public:
   MessyMesh(SplitMix64 &rng, Place place, int clusters, MessyCounts &counts) : rng_(rng), placer_(place, rng), counts_(counts)
   {
     const bool small = place != Place::Tiny && place != Place::Huge && place != Place::Stretched && place != Place::FarWhole &&
-                       place != Place::FarTenths; /* curves aren't made for sizes far from 1 */
+                       place != Place::FarTenths && place != Place::Largest; /* curves aren't made for sizes far from 1 */
     const uint64_t extra = rng.below(4);
     curves_ = extra == 0 && small;
     wires_ = extra == 1;
