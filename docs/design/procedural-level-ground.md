@@ -56,6 +56,7 @@ Both `terrain` ops also give `deepest_cut` and `highest_fill`, compared with the
 - **Across the line the bed is level.** It ends in half a circle around the first and the last point.
 - **At each sample** it has the height of the nearest place of the line, minus `above`.
 - **Kept places have to be level already.** So `terrain.level` comes first, with the same places and sizes.
+- **A hut on the level ground of a larger place** can be kept too, with the height that `ground.height` gives there. The ground may differ from it by 1e-9 m.
 - **Without `keep`** the bed takes ground away from under a building that is near, and there is no error.
 - **A line can lead to a kept place or cross it** if it has the same height there, up to 0.1 m. A line from `ground.drape` on the levelled ground always has.
 - **A line can pass a kept place** at another height if there is room for the slope. Samples up to two spacings from the wall belong to the building, and samples up to two spacings from the bed belong to the bed. So with samples 2 m apart, leave about 8 m between the wall and the edge of the bed, and the room for the slope. With samples 5 m apart, leave about 20 m. At 45 degrees to the grid it is up to 1.4 times as much.
