@@ -1,6 +1,6 @@
 # Plan 8: the ops
 
-Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 1. All ops are exact: they use sums, products, quotients, roots, whole numbers and litestl's `detmath`, so they give the same bits on every machine.
+Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 2. All ops are exact: they use sums, products, quotients, roots, whole numbers and litestl's `detmath`, so they give the same bits on every machine.
 
 "Kept" means that a row keeps its id and its draw key.
 
@@ -12,8 +12,9 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 1. All ops are exact:
 - **Connectors:** their positions grow with the part. Their directions stay.
 - **`place.at`** carries the column from `frames` to the instances, like any other.
 - **`place.connectors`** leaves the column out, so a part that is placed on a connector has its own size ([question 2](../2026-12-27-vegetation-stand.md#for-the-owner)).
-- **`place.mate`** uses the sizes of both parts to find their connectors, and changes neither. `offset` stays in metres.
-- **`place.move`, `place.offset`, `place.turn`** don't touch it.
+- **`place.mate`** uses the sizes of both parts to find their connectors, and changes neither. `offset` stays in metres: the connector's position is scaled first, and the gap is added afterwards. The check of assemblies uses the same formula.
+- **`place.move`, `place.offset`, `place.turn`** don't touch it, and their lengths stay in metres.
+- **A face reports** the area and the normal of what is drawn.
 - **A prototype with a wire:** its thickness and its sag grow too.
 
 ## Points and randomness
@@ -22,7 +23,7 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 1. All ops are exact:
 
 - One point for each square cell of a grid that is fixed in the world, with cells of `spacing` metres. The point can lie anywhere in its cell. Only points inside `area` are given.
 - **Columns:** `frame`, with z = 0 and no turn.
-- **Id:** from the node, the cell's two numbers, and the bits of `spacing`. **Draw key:** from the cell's two numbers alone.
+- **Id:** from the node, the cell's two numbers, and the bits of `spacing`. **Draw key:** from the cell's two numbers and the bits of `spacing`. Two nodes with equal spacing and seed give the same places, so a second grid needs another seed.
 - **The place in the cell** comes from the draw key and `seed`. So another seed moves the points and keeps their ids.
 - **Refused:** a spacing below 0.1 m, and more than 4 million cells in the area's box.
 - **For masks that change,** use an area that is larger than the mask, and `query.inside` after `prune.spacing`.
@@ -35,17 +36,23 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 1. All ops are exact:
 
 ### `random.value`: items, seed (int), from, to (floats) → column of floats; parameter `name`
 
-- Evenly spread numbers, from each row's draw key, as `random.pick` does it. `to` itself is never given.
+- Evenly spread numbers, from each row's draw key, as `random.pick` does it, but from a stream of its own, so that a size doesn't go with a species. `to` itself is never given.
 
 ### `random.direction`: items, seed (int) → column of vectors; parameter `name`
 
 - A level direction of length 1, evenly spread round the circle. `column.frame` takes it as x and gives a turned frame.
 
-### `prune.spacing`: items, radius (column), priority (column, optional) → match, rest
+### `column.by_text`: keys (column of texts), numbers (list of text and number) → column of floats
+
+- The number that belongs to each row's text, such as the radius of each species. A text without a number is refused, with the row.
+- It replaces a chain of `column.is` and `select` for each number.
+
+### `prune.spacing`: items, radius (column), priority (column, optional), seed (int) → match, rest
 
 - The row with the highest priority stays. All rows closer to it than the sum of the two radii go to `rest`. Then the next one, until none is left. Distances are level.
-- **Without `priority`** it is a random number from the draw key.
+- **Without `priority`** it is a random number from the draw key and `seed`.
 - **Equal priorities** go by draw key, then by id. The order of the rows never matters.
+- **How far a change reaches** has no limit. With the size as priority it was under 20 m. With a priority that follows height or position, chains form, and it was 75 m.
 - **Rows** of both tables are kept and stay in their order.
 - **Refused:** a negative radius. A radius of 0 is allowed. Radii that differ by more than 1,000 times are allowed, but slow.
 
@@ -55,16 +62,18 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 1. All ops are exact:
 
 - Whether x and y lie in the outline and in none of its holes. A point on a side counts as inside.
 
-### `query.distance`: points, curve, area, places (all optional), limit (float) → column of floats
+### `query.distance`: points, curve, area, places (all optional), farthest (float = 50) → column of floats
 
 - The level distance to the nearest thing that is given: the line of a curve, the sides of an area, or the frames of a table. It needs at least one. Inside an area the distance is 0.
-- **Beyond `limit`** the value is `limit`. So the values, and everything after them, stay equal when something moves farther away.
+- **Beyond `farthest`** the value is `farthest`. So the values, and everything after them, stay equal when something moves farther away. A comparison has to use a smaller number, or it finds nothing beyond.
 - **Bends** are followed exactly to 1 mm.
 
-### `corridor.clearance`: points, corridor, limit (float) → column of floats
+### `corridor.clearance`: points, corridor, farthest (float = 50) → column of floats
 
-- How far a point is outside the foot of the road's slopes, measured straight across the road. On the road and on its slopes it is 0. Beyond `limit` it is `limit`.
-- Only points in boxes round pieces of the road are looked at. For a road of 2 km and a limit of 10 m that is about one point in 20.
+- How far a point is outside the foot of the road's slopes, measured straight across the road. On the road and on its slopes it is 0. Beyond `farthest` it is `farthest`.
+- **If several places on the road are straight across from a point,** as in a bend or between two branches, the smallest value counts.
+- **It isn't the distance to the nearest foot,** which can be a little smaller where the slopes change their width: 2.96 m instead of 3 m on the road of plan 7. If no place is found for a point that is near the road, the op fails and names the row.
+- Only points in boxes round pieces of the road are looked at. For a road of 2 km and 10 m that is about one point in 20, and with 50 m about one in 10. **Not checked.**
 
 ## Numbers of a stand
 
@@ -74,10 +83,16 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 1. All ops are exact:
 
 ### `aggregate`: items → items; parameters `by` (text, can be empty) and `columns` (names)
 
-- One row for each different text or whole number in the column `by`, or one row for all. In the order of first use.
-- **Columns:** `by` itself, `count`, and `X_sum`, `X_min`, `X_max`, `X_mean` for each name X in `columns`.
+- One row for each different text or whole number in the column `by`, or one row for all. The rows are sorted by the value of `by`.
+- **Columns:** `by` itself, `count`, and `X_sum`, `X_min`, `X_max`, `X_mean` and `X_sd` (standard deviation) for each name X in `columns`.
+- **Sums** are added in the order of the ids, so the order of the rows never matters.
 - **Id and draw key:** from the node and the value of `by`.
-- **Without rows and without `by`** it gives one row with `count` 0, and 0 for all others.
+- **Without rows and without `by`** it gives one row with `count` 0, and 0 for all others. A graph has to look at `count` before it uses them.
+
+### `stand.measure`: trees → trees; parameter `crown` (text = "crown")
+
+- Adds the columns `height`, `crown_base` and `crown_radius`, in metres. They are measured on each prototype's body once and multiplied with the size. Rows are kept.
+- Trunk diameters aren't measured: the user gives them with `column.by_text`, times the size.
 
 ### `stand.layers`: trees, area (float, m²), layer (float = 1, metres), leaves (float), leaf_column (column, optional); parameter `crown` (text = "crown") → items
 
@@ -90,3 +105,5 @@ Part of [plan 8](../2026-12-27-vegetation-stand.md), draft 1. All ops are exact:
 - **Id and draw key:** from the node and the number of the layer.
 - **Refused:** a prototype that isn't closed or has curved faces, an area that isn't above 0, and more than 1,000 layers. A prototype without a crown counts as 0.
 - **Crowns that overlap** count twice, as leaves do.
+- **Sums** are added in the order of the ids.
+- **What "per hectare" refers to** is the `area` that is given. The outline of a stand has its clearings and its road in it, so the numbers are averages over all of it.

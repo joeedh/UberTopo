@@ -1,6 +1,6 @@
 # Procedural plan 8: a vegetation stand (G4)
 
-- **Status:** draft 1, not pressure-tested and not approved. Nothing is built.
+- **Status:** draft 2, after a [pressure test](2026-12-27-vegetation-stand/pressure-test.md), not approved. Nothing is built. [What the test changed](#9-what-the-pressure-test-changed).
 - **Covers** row 8 of the [tasklist](procedural-tasklist.md): stage 4 in [nodes.md](../design/procedural-generators/nodes.md#stage-4-scatter-completes-g4), the generator G4 in
   [procedural-generators.md](../design/procedural-generators.md#g4-vegetation-stand), a size for each instance (PD-019), and the open item OI-PC-7 (queries that report what they read).
 - **Details:** [the ops](2026-12-27-vegetation-stand/ops.md), [the proof and the tests](2026-12-27-vegetation-stand/proof.md).
@@ -9,13 +9,14 @@
 
 ## 1. Summary
 
-A graph covers ground with trees and shrubs. The user states the area, the species with their shares, how large the plants are, how much room each needs, and where none may stand: in a clearing, on a road and its slopes, or under a power line.
+A graph covers ground with trees and shrubs. The user states the area, the species with their shares of the seedlings, how large the plants are, how much room each needs, and where none may stand: in a clearing, on a road and its slopes, or under a power line.
 
 - **The plants are instances** of a few prototypes for each species, each with its own turn and size. forgedcc draws them as copies.
-- **The stand record** describes the same plants as numbers, for simulations that treat vegetation as a volume (requirement R9): stems per hectare, heights, trunk diameters, and the leaf area in each layer of height. It is calculated from the plants that stand there, so the two forms can't contradict each other.
+- **The stand record** describes the same plants as numbers, for simulations that treat vegetation as a volume (requirement R9): stems per hectare, heights, trunk diameters, and the leaf area in each layer of height. It is calculated from the plants that stand there and from their shapes. Only the trunk diameters are numbers that the user gives.
 - **What stays the same when something changes:** a clearing, a density or a road that changes adds or removes plants. No other plant moves, turns, changes its species or gets another id.
-- **New ops:** `sample.lattice`, `field.noise`, `random.value`, `random.direction`, `prune.spacing`, `query.inside`, `query.distance`, `corridor.clearance`, `aggregate`, `stand.layers`, `profile.area`.
-- **Before the ops,** tables of 100,000 rows have to become faster. The way is tried: the ops measured get 1.6 to 68 times faster ([section 3](#3-what-was-tried)).
+- **What does change more than one might expect:** knobs that act before the spacing. One percent more oak replaces about 5% of the plants, and the shares that stand differ from those of the seedlings ([section 3](#3-what-was-tried)).
+- **New ops:** `sample.lattice`, `field.noise`, `random.value`, `random.direction`, `column.by_text`, `prune.spacing`, `query.inside`, `query.distance`, `corridor.clearance`, `aggregate`, `stand.measure`, `stand.layers`, `profile.area`.
+- **Before the ops,** tables of 100,000 rows have to become faster. The way is tried: the ops measured get 1.2 to 68 times faster ([section 3](#3-what-was-tried)).
 
 **Not built here:**
 
@@ -27,6 +28,7 @@ A graph covers ground with trees and shrubs. The user states the area, the speci
 | A species that depends on height, slope or water | The graph can do some of it with the ops here (`ground.height` gives the slope). No op of its own |
 | Plants that make room for each other across two stands | One stand can hold several areas and species. Two graph groups don't know of each other |
 | Sizes that differ by direction | Nobody ([question 2](#for-the-owner)) |
+| One table of species that the user edits as a whole | Nobody yet. The graph gives each species its numbers with `column.by_text`, one list for each kind of number |
 | Swamps and deserts | Plan 11 has water. Shrubs with much room between them work now |
 
 ## 2. The main decisions
@@ -39,9 +41,11 @@ A graph covers ground with trees and shrubs. The user states the area, the speci
 | 4 | **"Too close" means closer than the sum of two radii,** and each row has its own radius | One distance for all. Large trees and shrubs need different room |
 | 5 | **No ranged keys in the cache.** What a moved road has to run again is limited by the order of the ops and by content keys ([below](#a-moved-road)) | Keys with a region for each result ([question 1](#for-the-owner)) |
 | 6 | **The size is one number for each instance,** in the column `scale`. It applies first, in the part's own space | Three numbers: a size that differs by direction, together with a turned child, gives a shear, which a frame can't hold. Rebuilding the prototype for each size: 85,000 bodies |
-| 7 | **A plant is one closed body** made by `revolve` from one outline, trunk and crown together. Classes of its faces say what is trunk and what is crown | Trunk and crown as two parts: twice the instances. Two closed shells in one body: that is two spaces, and such bodies aren't drawn as copies [read] |
+| 6a | **All lengths that a user types stay in metres.** A gap of `place.mate` and a shift of `place.turn` don't grow with the size. Positions of connectors do | Scaling them too, which would happen by itself if `frame_on` took the size |
+| 6b | **The prototype is looked up after the spacing,** and only the radius before it | One lookup at the start. Another shape of a plant would then run the spacing again: 1,685 ms against 324 ms in the test's graph [run] |
+| 7 | **A plant is one closed body** made by `revolve` from one outline, trunk and crown together. Classes of its faces say what is trunk and what is crown | Trunk and crown as two parts: twice the instances. Two closed shells in one body: that is two spaces, and such bodies aren't drawn as copies [read]. A plant also needs 100 triangles to be drawn as copies. The plants of the proof have 16 segments and at least 126, and a test counts the copies |
 | 8 | **The leaf area comes from the prototypes' bodies:** the crown's volume in each layer of height, times the leaf area in a cubic metre of crown | Formulas for ellipsoids and cones beside the real shape. They could differ from what is drawn |
-| 9 | **`stand.record` is a group, not an op.** Only the layers need an op | One op with a fixed set of numbers |
+| 9 | **`stand.record` is a group, not an op.** Only the measuring of bodies needs ops: `stand.measure` and `stand.layers` | One op with a fixed set of numbers |
 | 10 | **`corridor.clearance` measures from the foot of the slope** | The distance from the road's line. Slopes are up to 40 m wide and differ from place to place, so trees would stand on them |
 | 11 | **Faster ids come first,** as stage 1 | Later. Every measurement of the other stages would show the sorting instead of the ops |
 
@@ -53,8 +57,8 @@ The core's design ([section 3.8](../design/procedural-core.md#38-dependencies-ar
 - **Most of the effect is there already:**
   - Points, species, sizes, spacing, heights and placements don't depend on the road (decision 1), so none of their ops runs again.
   - If the road moves where it touches no plant, the column of flags is equal to the old one. Everything after it is then found in the cache.
-- **What is left is small.** A moved road runs five or six ops on 85,000 rows again. Stage 1 brings each to between 3 and 30 ms. The road itself takes 1.9 s.
-- **It can still be added later.** An op can keep results for parts of its input with `OpCall::keep`, which exists since 2026-12-26 and was not known when section 3.8 was written. The key is then the content of what was read in a region. That needs no change of the cache.
+- **What is left is small.** A moved road runs five or six ops on 85,000 rows again. Stage 1 brings each to between 3 and 30 ms. The road itself takes 1.9 s, and the block's update in forgedcc about 0.3 s.
+- **It can still be added later.** An op can keep results for parts of its input with `OpCall::keep`, which exists since 2026-12-26 and was not known when section 3.8 was written. The key is then the content of what was read in a region. That needs no change of the cache. Nobody has tried it for a query yet.
 - **What this doesn't solve:** an op with one large result, such as the whole tile's body, is still made again as a whole. The way out for large worlds is several tiles, and not ranged keys.
 
 ## 3. What was tried
@@ -89,6 +93,23 @@ Programs outside the repository, or changes that were taken back. clang-cl with 
 - **Noise** with 3 octaves takes 69 ms for 444,451 points. One octave goes from −0.69 to 0.66, and half of all values lie between about −0.12 and 0.12.
 - **Spacing** took 0.6 s for 444,451 points and 2 s for a million, in a simple version that compares all neighbours. Comparing only with points that stay should need less; **not checked**.
 
+**Shares and knobs** [sim, from the pressure test], radii of 4, 3 and 1.5 m, sizes from 0.7 to 1.3, large plants first, 58,307 plants:
+
+| | Oak | Pine | Hazel |
+|---|---|---|---|
+| Share of the seedlings | 40% | 30% | 30% |
+| Share of the plants that stand | 47% | 16% | 37% |
+
+| Change | Old plants gone |
+|---|---|
+| Share of oak from 0.40 to 0.41 | 5 to 6% |
+| Largest size from 1.30 to 1.31 | 5% |
+| Radius of the oak from 4.0 to 4.1 m | 16% |
+| Another seed for the size | 83% |
+| Masks, turns, another shape with the same radius | none, except where a mask takes them |
+
+The guide gets both tables, and the record gives the shares that stand.
+
 **forgedcc today,** with rows of round posts of about 190 triangles from the existing ops, 1024 × 768, all as copies [run]:
 
 | | 10,000 | 85,000 |
@@ -107,10 +128,11 @@ So drawing a large stand needs nothing new. A picture of one without a graphics 
 | Where | Change |
 |---|---|
 | `proc/run/ids.*`, `proc/value/object.h`, `proc/nodes/columns/collection*` | Sorted lists of ids are kept, compared side by side, and counted by `bytes` |
-| `proc/nodes/place/placement.*`, `place_mate.cc` | The column `scale`: read, checked, in the matrix and in connectors. The name is no longer refused |
-| `shape/join/realize.cc`, `shape/draw/`, `shape/wire/wire_list.cc` | They take the matrix from the placement [read], so a size should need no change. Tests have to show it |
-| `proc/nodes/scatter/` | New: `sample.lattice`'s points, noise, random numbers and directions, spacing, `aggregate`. No geometry |
-| `shape/scatter/` | New: what needs a `profile`, a `curve` or a `body`: areas, distances, `stand.layers` |
+| `proc/nodes/place/placement.*`, `place_mate.cc`, `place_move.cc`, `assembly.*` | The column `scale`: read, checked, in the matrix and in connectors. The name is no longer refused. `placement_matrix` gets the size as an argument without a default, so that the compiler finds every caller. `AssemblyInstance` has it too |
+| `shape/draw/placed_faces.cc` | The area and the normal that a face reports. Today they assume that a placement only turns, moves and mirrors |
+| `shape/join/realize.cc`, the rest of `shape/draw/`, `shape/wire/wire_list.cc` | They take the matrix from the placement [read], so a size should need no change. Tests have to show it |
+| `proc/nodes/scatter/` | New: `sample.lattice`'s points, noise, random numbers and directions, `column.by_text`, spacing, `aggregate`. No geometry |
+| `shape/scatter/` | New: what needs a `profile`, a `curve` or a `body`: areas, distances, `stand.measure`, `stand.layers` |
 | `gen/road/` | New: `corridor.clearance`. It uses `RoadFrame::locate`, which exists |
 | forgedcc | A new pin, pictures and one test. No other change is expected |
 
@@ -119,11 +141,15 @@ So drawing a large stand needs nothing new. A picture of one without a graphics 
 Each stage is for one fresh agent, and ends with its tests passing, a commit and a push. New ops also go into `all_ops.txt`.
 
 1. **Faster ids.** Remedy 2, with the memory counted. Ids that an op makes are sorted once and not twice. All committed hashes stay. **Then measure** against the table in section 3.
-2. **A size for each instance.** The column, connectors, `place.mate`, `body.realize`, the drawn mesh and copies, wires, picking. Tested against bodies that are made in that size.
-3. **Scatter:** `sample.lattice`, `profile.area`, `field.noise`, `random.value`, `random.direction`, `prune.spacing`. Spacing is compared with a plain version, on random points and in other orders of rows.
-4. **Queries:** `query.inside`, `query.distance`, `corridor.clearance`. Compared with a dense search.
-5. **The record:** `aggregate` and `stand.layers`. Compared with exact volumes of cones and cylinders.
-6. **The proof:** the graphs of [proof.md](2026-12-27-vegetation-stand/proof.md) as documents, as text and without coredcc, measurements, a guide, the outcome, and the kept text. Then the pin in forgedcc with pictures, first ones after stage 3.
+2. **The main graph as text,** with the new ops declared in a test but not built. It has to pass the checks of names and types. This finds missing ops now and not at the end.
+3. **A size for each instance, in `proc/`:** the column, the matrix, connectors, `place.mate`, `place.turn`, assemblies.
+4. **A size in what is shown:** faces' areas and normals, the drawn mesh and copies, wires, picking, `body.realize`. Tested against bodies that are made in that size.
+5. **Points and randomness:** `sample.lattice`, `profile.area`, `field.noise`, `random.value`, `random.direction`, `column.by_text`.
+6. **`prune.spacing`,** compared with a plain version, on random points and in other orders of rows. **Then a first picture** from a local build of forgedcc, to look for patterns.
+7. **Queries:** `query.inside`, `query.distance`, `corridor.clearance`. Compared with a dense search of the same definition.
+8. **The record:** `aggregate`, `stand.measure`, `stand.layers`. Compared with exact volumes of cones and cylinders.
+9. **The proof:** the graphs of [proof.md](2026-12-27-vegetation-stand/proof.md) as documents, as text and without coredcc, all checks, and the measurements.
+10. **The end:** the guide, the outcome, the kept text, the pin in forgedcc, a test there, and pictures.
 
 ## 6. Risks
 
@@ -132,6 +158,10 @@ Each stage is for one fresh agent, and ends with its tests passing, a commit and
 | The grid shows as a pattern, because each cell has one point | Each point can lie anywhere in its cell, and spacing thins them. Pictures after stage 3 show it. If it does: two points for each cell, with the number in the id |
 | Another spacing of the grid renames all plants | It has to: they are other points. The guide says to set it once and to use a mask for density |
 | Plants beside a clearing have gaps | Accepted (decision 1) |
+| The whole output fails above 16,777,216 faces, counted with the copies. For 84,000 plants that is about 200 faces each | The proof's plants have 65 to 81. The guide names the limit |
+| Plants with fewer than 100 triangles go into the mesh. 28,000 such pines among 84,000 plants make the update take 0.6 s and more | The guide says how many segments to use. The limit itself was approved with [repeated bodies](2026-12-26-bodies-as-copies.md) and stays |
+| forgedcc cuts at most 20,480 copies in one plane, so a level cut leaves plants out | A vertical plane. The guide names the limit |
+| Spacing has no greatest reach. If the priority follows height or position, a change can reach 75 m [sim] | The proof uses the plant's size. `ops.md` and the guide say so |
 | Spacing takes plants of one species for those of another | They share one table on purpose. Two tables don't know of each other. The guide says so |
 | A kept sorted list costs memory: up to 16 bytes for each id, 7 MB for 444,000 rows | Lists that are in order already need none |
 | 444,000 candidates go through several ops before spacing | Estimated below. Points every 5 m give 160,000 |
@@ -147,7 +177,7 @@ For a 2 km tile with points every 3 m: 444,000 points and about 84,000 plants be
 | First run of the stand | 1.6 to 1.9 s | 2.5 s | 5 s |
 | The road moved: the stand's ops alone | 0.1 s | 0.2 s | 0.5 s |
 | Another limit for the noise | 0.1 s | 0.2 s | 0.5 s |
-| Another shape of one species | 0.2 s | 0.3 s | 0.6 s |
+| Another shape of one species, looked up after the spacing | 0.2 s | 0.3 s | 0.6 s |
 | Update of the block in forgedcc | 0.3 s | 0.4 s | 0.8 s |
 | Memory of all values of the stand | not estimated | 300 MB | 512 MB, the cache's limit |
 
@@ -164,15 +194,39 @@ For a 2 km tile with points every 3 m: 444,000 points and about 84,000 plants be
 | 1 | Kept sorted lists change no id, hash or key | [run] for five test programs |
 | 2 | They bring simple ops on 100,000 rows from about 60 to about 3 ms | [run] |
 | 3 | Masks after spacing remove no other plant | Follows from the order. [sim] |
-| 4 | An effect of spacing ends within a few radii | [sim]: 17.6 m at most, with radii up to 4 m. There is no proven limit |
+| 4 | An effect of spacing ends within a few radii | [sim]: 18.7 m at most if the priority is the size. **False in general:** 75 m if it follows position |
 | 5 | forgedcc draws 85,000 copies of generated bodies in under 0.1 s on a graphics card | [run] with posts |
-| 6 | A plant from one `revolve` is one space and has 100 triangles or more | [read]. **Not run** |
-| 7 | `Placements::matrix` is the only place where a size has to enter, beside `frame_on` and `place.mate` | [read] for `realize`, the drawn mesh, copies and picking |
-| 8 | `RoadFrame::locate` finds the place on the road for points near it, given a good start | [read] |
+| 6 | A plant from one `revolve` with 16 segments and two slopes or more in the crown is one space and has 100 triangles or more | [run]. With 12 segments a simple pine has 70 |
+| 7 | A size has to enter in the places that section 4 lists, and nowhere else | Draft 1 missed two. [run] for `realize` and the drawn mesh, [read] for picking and forgedcc |
+| 8 | `RoadFrame::locate` finds the place on the road for points near it, given a good start | [run]: 77,000 places on 7 roads |
 | 9 | The cache finds results by the content of their inputs, and nothing by region | [read] |
-| 10 | The volume of a body below a height is a cubic polynomial between two neighbouring heights of its corners | Follows from flat faces |
+| 10 | The volume of a body below a height is a cubic polynomial between two neighbouring heights of its corners | [run]. It holds for bent faces too, if each has fixed triangles |
+
+## 9. What the pressure test changed
+
+A fresh agent tested draft 1 against the code and with programs of its own. Nothing blocked the plan. All 15 findings are in [its report](2026-12-27-vegetation-stand/pressure-test.md).
+
+| Finding | Change |
+|---|---|
+| 1, high: a face's area and normal, and `AssemblyInstance`, miss the size | Section 4, stages 3 and 4, check S11 |
+| 2, high: plants with few triangles aren't copies | Decision 7, risks, claim 6, a check of the number of copies |
+| 3, high: another shape would run the spacing again | Decision 6b, the order in the proof's graph |
+| 4: gaps and shifts would grow with the size | Decision 6a |
+| 5: shares and knobs | Section 1 and the tables in section 3 |
+| 6: the reach of spacing has no limit | Risks, claim 4, `ops.md` |
+| 7: a limit equal to the threshold empties the stand | The input is called `farthest` and is 50 m if not given |
+| 8: the clearance wasn't defined where a road has several places near a point | It is the smallest over all of them |
+| 9: the record depended on the order of rows | Sums go in the order of the ids, rows are sorted |
+| 10: stages too large | Ten stages, and the graph as text in stage 2 |
+| 11, 12: limits of the output and of cuts | Risks |
+| 13: two grids could agree by accident | The spacing is part of the draw key, `prune.spacing` has a seed |
+| 14: the record claimed too much | `stand.measure` takes heights and crowns from the bodies. The guide says what the area is |
+| 15: wording | S11 has a tolerance, claim 10, question 1 |
+| The graph needed long chains for numbers of each species | `column.by_text` |
+
+**Not checked by anyone yet:** sizes in a picture of forgedcc, in the cut view and on wires; stage 1's memory; `query.distance` at bends; whether the grid shows as a pattern.
 
 ## For the owner
 
-1. **May the plan close OI-PC-7 without ranged keys in the cache?** You accepted section 3.8 of the core's design, which asks for them, so this needs your decision. **Recommended: yes.** A moved road leaves all other plants alone either way, and costs about 0.1 s for the stand. The [reasons](#a-moved-road) are above, with what it doesn't solve.
+1. **May the plan close OI-PC-7 without ranged keys in the cache?** You accepted section 3.8 of the core's design, which asks for them, so this needs your decision. **Recommended: yes.** A moved road leaves all other plants alone either way, and costs about 0.1 s for the stand and 0.3 s for the block's update. The road itself takes 1.9 s. The [reasons](#a-moved-road) are above, with what it doesn't solve.
 2. **Is one size for each instance enough, the same in all directions?** And should a part that is attached to a resized one keep its own size? **Recommended: yes to both.** A lamp on a pole that is 20% larger stays a normal lamp, at the right place. The other way would be to pass the size on, as `mirrored` is passed on.
