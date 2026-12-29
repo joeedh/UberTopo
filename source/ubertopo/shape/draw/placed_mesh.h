@@ -47,6 +47,8 @@ struct PlacedBody {
   string material;
   /** Names the output that shows it, in its graph. It only goes into BodyCopy::key. */
   int64_t output = 0;
+  /** The key of its row, or empty. A mesh doesn't have it: a host that wants it keeps it beside the mesh. */
+  string row_key;
 
   const Body &content() const
   {
@@ -66,8 +68,8 @@ enum class BodyList : uint8_t {
 /** Adds the bodies in @p value to @p out: a body itself, those of a table of instances, or those of an assembly.
  * @p type is the type of the output that gave the value, which can be `none`. @p name is what a message calls it.
  *
- * The column `material` of a table is PlacedBody::material. If it isn't text, it means something else and is
- * ignored. */
+ * The column `material` of a table is PlacedBody::material, and `key` is PlacedBody::row_key. One that isn't text means
+ * something else and is ignored. */
 BodyList add_bodies(const proc::OpTable &table, proc::TypeId type, const proc::Datum &value, std::string_view name,
                     Vector<PlacedBody, 1> &out, string &why);
 

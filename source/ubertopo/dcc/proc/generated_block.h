@@ -16,6 +16,7 @@
 
 #include "ubertopo/dcc/proc/generated_copies.h"
 #include "ubertopo/dcc/proc/generated_picking.h"
+#include "ubertopo/dcc/proc/generated_row_keys.h"
 #include "ubertopo/dcc/proc/height_block.h"
 #include "ubertopo/dcc/proc/translate.h"
 #include "ubertopo/shape/draw/placed_mesh.h"
@@ -98,6 +99,8 @@ struct GeneratedOutput {
   std::shared_ptr<const GeneratedCopies> copies;
   /** Those among the copies. Null if there are none. */
   std::shared_ptr<const GeneratedWires> wires;
+  /** The keys of the rows that made the placements. Null if none has one. They can change while `version` stays. */
+  std::shared_ptr<const GeneratedRowKeys> row_keys;
   /** Names of the outputs of the graph that can be drawn, in their order. Also if `output` names none of them. One that
    * failed is listed if its type can be drawn, so there can be more names while there is an error. */
   proc::Vector<proc::string> outputs;

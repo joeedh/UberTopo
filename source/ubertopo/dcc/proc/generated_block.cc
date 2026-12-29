@@ -377,6 +377,7 @@ struct GeneratedProvider {
       bytes += g->shown->mesh ? uint64_t(g->shown->mesh->bytes()) : 0;
       bytes += g->shown->picking ? uint64_t(g->shown->picking->bytes()) : 0;
       bytes += g->shown->copies ? uint64_t(g->shown->copies->bytes(*g->shown->mesh)) : 0;
+      bytes += g->shown->row_keys ? uint64_t(g->shown->row_keys->bytes()) : 0;
     }
     return bytes;
   }
