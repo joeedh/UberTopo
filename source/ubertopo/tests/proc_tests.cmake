@@ -30,6 +30,9 @@ ut_test(test_proc_scale.cc ubertopo_proc)
 ut_test(test_proc_assembly.cc ubertopo_proc)
 ut_test(test_proc_assembly_type.cc ubertopo_shape ubertopo_proc)
 ut_test(test_proc_assembly_place.cc ubertopo_proc)
+# proc/nodes: the ops that plan 2026-12-29-wires-between-copies adds
+ut_test(test_proc_assembly_table.cc ubertopo_proc)
+ut_test(test_proc_join_equal.cc ubertopo_proc)
 ut_test(test_proc_poses.cc ubertopo_proc)
 # proc/nodes: the ops that plan 2026-12-24-simple-building adds
 ut_test(test_proc_column_choice.cc ubertopo_proc)
@@ -139,6 +142,9 @@ target_compile_definitions(test_shape_scale PRIVATE UT_PROC_DATA_DIR="${CMAKE_CU
 # wires and joined bodies in an assembly that is copied with poses (plan 2026-12-28-small-site, stage 4)
 ut_test(test_shape_assembly_place.cc ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
 target_compile_definitions(test_shape_assembly_place PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# wires between copied masts (plan 2026-12-29-wires-between-copies)
+ut_test(test_shape_mast_wires.cc ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
+target_compile_definitions(test_shape_mast_wires PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # the proof graphs of plan 2026-12-24-simple-building, without coredcc
 ut_test(test_proc_building_proof.cc ubertopo_csg ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_proc_building_proof PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")

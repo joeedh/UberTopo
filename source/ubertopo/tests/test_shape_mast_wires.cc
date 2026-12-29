@@ -1,0 +1,546 @@
+/* Wires between masts that are copies of finished assemblies (docs/plans/2026-12-29-wires-between-copies.md): the two ends
+ * of each wire against a search over all insulators, on lines of one or two kinds of masts with poses. The other checks
+ * are on groups, copies of copies, the mistakes that the ops notice, and the texts data/proc/mast_line.*.
+ *
+ *   test_shape_mast_wires              the tests
+ *   test_shape_mast_wires --write DIR  writes the texts of the graph and its hashes to DIR
+ *   test_shape_mast_wires --times      times with 300 to 20,000 masts */
+
+#include "support/proc_copy_row_keys.h"
+#include "support/proc_mast_line.h"
+#include "support/proc_op_times.h"
+#include "support/shape_joins.h"
+#include "support/shape_wires.h"
+
+#include <array>
+#include <random>
+
+using namespace ubertopo;
+using namespace ubertopo::proc;
+using namespace ubertopo::test;
+
+namespace {
+
+const OpTable &ops()
+{
+  return product_table();
+}
+struct LineBench : PoseBench {
+  explicit LineBench(const std::vector<const DefMaker *> &defs)
+  {
+    table = &ops();
+    options.copy_row_keys = true;
+    use_defs(*this, defs);
+  }
+};
+const PathPoints kPath = {{"a", 0, 0}, {"b", 60, 3, 1}, {"c", 110, 40, 4}, {"d", 70, 90, -2}, {"e", 10, 60}};
+
+/* ---- Checking the wires ---- */
+
+using Point = std::array<double, 3>;
+double distance(const Point &a, const Point &b)
+{
+  return std::hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+/** Where a wire starts and ends, in the world. */
+std::array<Point, 2> ends_of(const Placements &wires, int row)
+{
+  const shape::BodyParts parts =
+      BodyFacts::parts_in(static_cast<const Body &>(*wires.prototype(row).content().object()));
+  std::array<Point, 2> out{};
+  UT_CHECK(parts.wires.size() == 1);
+  for (int end = 0; end < 2; end++) {
+    const auto p = geom::to_double3<geom::Lattice>(parts.vertices[end ? parts.wires[0].to : parts.wires[0].from].at);
+    const double at[3] = {p[0] * shape::kStep, p[1] * shape::kStep, p[2] * shape::kStep};
+    wires.matrix(row).point(at, out[size_t(end)].data());
+  }
+  return out;
+}
+
+/** An end that a wire can have: the place of its mast in the line, its slot, and where it is. */
+struct End {
+  int mast;
+  std::string slot;
+  Point at;
+};
+/** Reads a table of connectors on copies. @p slot can be null. */
+void add_ends(const Collection &items, const Collection &places, const char *slot, std::vector<End> &out)
+{
+  const Placements frames = placements_of(items, PlacementRows::FramesOnly);
+  for (int row = 0; row < items.size(); row++) {
+    const Frame f = frames.frame(row);
+    const int mast = places.ids()->all().index_of((*items.find("copy_of")->refs())[row]);
+    UT_CHECK(mast >= 0);
+    out.push_back({mast, slot ? std::string(items.find(slot)->text(row)) : "", {f.at[0], f.at[1], f.at[2]}});
+  }
+}
+/** Whether @p wires go from each of @p from to the end of @p to with the same slot, @p step masts further, once each. */
+bool fits(const std::vector<const Collection *> &wires, const std::vector<End> &from, const std::vector<End> &to,
+          int masts, bool closed, int step = 1)
+{
+  constexpr double kMost = 2e-4;
+  std::vector<std::array<Point, 2>> want;
+  for (const End &a : from) {
+    for (const End &b : to) {
+      const int next = closed ? (a.mast + step) % masts : a.mast + step;
+      if (b.mast == next && a.slot == b.slot) {
+        want.push_back({a.at, b.at});
+      }
+    }
+  }
+  std::vector<int> times(want.size());
+  int wrong = 0;
+  for (const Collection *table : wires) {
+    const Placements rows = placements_of(*table);
+    for (int row = 0; row < table->size(); row++) {
+      const std::array<Point, 2> wire = ends_of(rows, row);
+      int found = 0;
+      for (size_t i = 0; i < want.size(); i++) {
+        if (distance(wire[0], want[i][0]) < kMost && distance(wire[1], want[i][1]) < kMost) {
+          times[i]++;
+          found++;
+        }
+      }
+      wrong += found != 1;
+    }
+  }
+  const int once = int(std::count(times.begin(), times.end(), 1));
+  if (wrong > 0 || once != int(want.size())) {
+    fprintf(stderr, "  %d wires are wrong, and %d of %d are there once\n", wrong, once, int(want.size()));
+  }
+  return wrong == 0 && once == int(want.size());
+}
+
+/* ---- Random lines ---- */
+
+struct Line {
+  int seed = 0, kinds = 1;
+  bool closed = false, poses = true;
+  double spacing = 25, turned = 0;
+  /** The shares of the places that are mirrored, of those without a mast, and of the insulators that are missing. */
+  double mirrored = 0, skipped = 0, broken = 0;
+  LineMast masts[2];
+};
+/** Flags that are true for about @p share of the rows. */
+std::string add_flags(DefMaker &d, const std::string &items, int seed, const char *name, double share)
+{
+  const std::string values = d.add("random.value", {{"items", items}, {"seed", whole(seed)}, {"name", name}});
+  return d.add("column.compare", {{"a", values}, {"op", "less"}, {"number", number(share)}});
+}
+std::string add_those_without(DefMaker &d, const std::string &items, const std::string &flags)
+{
+  return rest_of(d.add("filter", {{"items", items}, {"flags", flags}}));
+}
+/** The outputs are the places, the ends of each kind, the wires of each pair of kinds, and the rest of each kind. */
+void add_line(DefMaker &d, const Line &line)
+{
+  std::string places = add_line_places(d, kPath, line.spacing, line.closed);
+  const std::string pans = d.add("random.value", {{"items", places},
+                                                  {"seed", whole(line.seed)},
+                                                  {"name", "pan"},
+                                                  {"from", number(-170 + line.turned)},
+                                                  {"to", number(170)}});
+  places = set_column(d, places, "pan", pans);
+  places = set_column(d, places, "mirrored", add_flags(d, places, line.seed, "mirrored", line.mirrored));
+  d.out("coll", places);
+  const std::string kept = add_those_without(d, places, add_flags(d, places, line.seed, "skipped", line.skipped));
+  const std::string first = d.add("filter", {{"items", kept}, {"flags", add_flags(d, kept, line.seed, "kind", 0.6)}});
+  std::vector<std::string> ends;
+  for (int kind = 0; kind < line.kinds; kind++) {
+    const std::string own = line.kinds == 1 ? kept : kind == 0 ? first : rest_of(first);
+    const std::string copies = add_copies(d, add_line_mast(d, line.masts[kind]), own,
+                                          line.poses ? std::vector<PoseEntry>{{"pan"}} : std::vector<PoseEntry>{}, ops());
+    const std::string all = add_line_ends(d, copies, own);
+    ends.push_back(add_those_without(d, all, add_flags(d, all, line.seed, "broken", line.broken)));
+    d.out("coll", ends.back());
+  }
+  std::vector<std::string> rests;
+  JoinOptions once;
+  once.one_to_one = true;
+  for (const std::string &from : ends) {
+    std::string left = from;
+    for (const std::string &to : ends) {
+      const std::string pairs = add_equal_join(d, left, to, kNextMast, ops(), once);
+      d.out("coll", add_line_wires(d, pairs));
+      left = rest_of(pairs);
+    }
+    rests.push_back(left);
+  }
+  for (const std::string &rest : rests) {
+    d.out("coll", rest);
+  }
+}
+bool same_outputs(const Bench &a, const Bench &b)
+{
+  bool same = a.r.outputs.size() == b.r.outputs.size();
+  for (size_t i = 0; same && i < a.r.outputs.size(); i++) {
+    same = same_datum(a.r.outputs[i], b.r.outputs[i]);
+  }
+  return same;
+}
+
+void test_random_lines()
+{
+  std::mt19937 random(7);
+  const auto below = [&](int n) { return int(random() % uint32_t(n)); };
+  int wires = 0, free = 0;
+  for (int i = 0; i < 24; i++) {
+    Line line;
+    line.seed = i;
+    line.kinds = 1 + i % 2;
+    line.closed = below(2) == 1;
+    line.poses = below(4) > 0;
+    line.spacing = 15 + below(50);
+    line.mirrored = below(2) * 0.4;
+    line.skipped = below(3) == 0 ? 0.3 : 0;
+    line.broken = below(3) == 0 ? 0.3 : 0;
+    for (LineMast &m : line.masts) {
+      m.height = 7 + below(6);
+      m.arms = 1 + below(2);
+      m.middle = below(2) == 1;
+      m.attached = below(2) == 1;
+    }
+    DefMaker d(ops(), "d1");
+    add_line(d, line);
+    LineBench b({&d});
+    b.run_ok();
+    std::vector<End> ends;
+    std::vector<const Collection *> tables;
+    std::set<PersistentId> ids;
+    int rows = 0, rest = 0;
+    for (int kind = 0; kind < line.kinds; kind++) {
+      add_ends(b.coll(1 + kind), b.coll(0), "slot", ends);
+      rest += b.coll(1 + line.kinds + line.kinds * line.kinds + kind).size();
+    }
+    for (int pair = 0; pair < line.kinds * line.kinds; pair++) {
+      tables.push_back(&b.coll(1 + line.kinds + pair));
+      rows += tables.back()->size();
+      for (const PersistentId &id : tables.back()->ids()->all()) {
+        ids.insert(id);
+      }
+    }
+    UT_CHECK(fits(tables, ends, ends, b.coll(0).size(), line.closed));
+    UT_CHECK(int(ids.size()) == rows && rows + rest == int(ends.size()));
+    wires += rows;
+    free += rest;
+    /* nothing runs again, and after other poses the cache gives what a new run gives */
+    b.run_ok();
+    UT_CHECK(b.r.stats.op_runs == 0);
+    line.turned = 20;
+    DefMaker other(ops(), "d1");
+    add_line(other, line);
+    use_defs(b, {&other});
+    LineBench fresh({&other});
+    b.run_ok();
+    fresh.run_ok();
+    UT_CHECK(same_outputs(b, fresh));
+  }
+  printf("  %d wires, and %d insulators without one\n", wires, free);
+  UT_CHECK(wires > 100 && free > 0);
+}
+
+/* ---- Other wires ---- */
+
+/** Copies of one mast at @p places with a pose each. */
+std::string add_line_copies(DefMaker &d, const std::string &places, const LineMast &mast = {})
+{
+  return add_copies(d, add_line_mast(d, mast), places, {{"pan", "number", 9}}, ops());
+}
+
+/* From the connector `out` to the connector `in` of the next mast, and stays from the arm to the pole of a mast. */
+void test_other_ends()
+{
+  for (const bool closed : {false, true}) {
+    DefMaker d(ops(), "d1");
+    const std::string places = add_line_places(d, kPath, 30, closed), copies = add_line_copies(d, places);
+    const std::string from = add_line_ends(d, copies, places, "out");
+    const std::string to = add_connectors(d, add_table_of(d, copies, "insulators"), "in");
+    const std::string arms = add_connectors(d, add_table_of(d, copies, "arms"), "eye");
+    const std::string poles = add_connectors(d, add_table_of(d, copies, "poles"), "eye");
+    for (const std::string &out : {places, from, to, add_line_wires(d, add_equal_join(d, from, to, kNextMast, ops())), arms,
+                                   poles, add_line_wires(d, add_equal_join(d, arms, poles, {{"copy_of", ""}}, ops()), 0.01)})
+    {
+      d.out("coll", out);
+    }
+    LineBench b({&d});
+    b.run_ok();
+    std::vector<End> outs, ins, on_arms, on_poles;
+    add_ends(b.coll(1), b.coll(0), "slot", outs);
+    add_ends(b.coll(2), b.coll(0), "slot", ins);
+    add_ends(b.coll(4), b.coll(0), nullptr, on_arms);
+    add_ends(b.coll(5), b.coll(0), nullptr, on_poles);
+    const int masts = b.coll(0).size();
+    UT_CHECK(fits({&b.coll(3)}, outs, ins, masts, closed) && b.coll(3).size() == 2 * (closed ? masts : masts - 1));
+    UT_CHECK(fits({&b.coll(6)}, on_arms, on_poles, masts, false, 0) && b.coll(6).size() == masts);
+  }
+}
+
+/* A line with its wires, copied to two places: all wires end at the insulators of their own line. */
+void test_copied_line()
+{
+  DefMaker d(ops(), "d1");
+  const std::string places = add_line_places(d, kPath, 30), copies = add_line_copies(d, places);
+  const std::string ends = add_line_ends(d, copies, places);
+  const std::string wires = add_line_wires(d, add_equal_join(d, ends, ends, kNextMast, ops()));
+  const std::string line =
+      d.add("assembly.add", {{"before", copies}, {"name", text_value("wires")}, {"items", wires}});
+  const std::string two = d.add("place.points", {{"points", place_list({{"n"}, {"s", 5, 200, 45}}, ops())}});
+  const std::string all = add_copies(d, line, two, {}, ops());
+  d.out("coll", two);
+  d.out("coll", add_table_of(d, all, "wires"));
+  d.out("coll", add_connectors(d, add_table_of(d, all, "insulators"), "wire"));
+  d.out("assembly", all);
+  d.out("coll", places);
+  LineBench b({&d});
+  b.run_ok();
+  UT_CHECK(reports_text(b.tables(3)) == "" && b.coll(1).size() == 2 * 2 * (b.coll(4).size() - 1));
+  std::vector<End> insulators;
+  add_ends(b.coll(2), b.coll(0), "slot", insulators);
+  const Placements rows = placements_of(b.coll(1));
+  for (int row = 0; row < b.coll(1).size(); row++) {
+    const int copy = b.coll(0).ids()->all().index_of((*b.coll(1).find("copy_of")->refs())[row]);
+    const std::string slot(b.coll(1).find("slot")->text(row));
+    for (const Point &end : ends_of(rows, row)) {
+      UT_CHECK(std::any_of(insulators.begin(), insulators.end(), [&](const End &e) {
+        return e.mast == copy && e.slot == slot && distance(e.at, end) < 2e-4;
+      }));
+    }
+  }
+}
+
+/* A group that makes a line with its wires, used for two lines and inside another group. */
+void test_groups()
+{
+  DefMaker line(ops(), "d1"), outer(ops(), "d2"), d(ops(), "d3");
+  const std::string in = line.in("coll"), copies = add_line_copies(line, in), ends = add_line_ends(line, copies, in);
+  line.out("coll", add_line_wires(line, add_equal_join(line, ends, ends, kNextMast, ops())));
+  line.out("coll", ends);
+  line.out("assembly", copies);
+  const auto inside = outer.group("d1", 3, {outer.in("coll")});
+  outer.out("coll", inside[0]);
+  outer.out("coll", inside[1]);
+  outer.out("assembly", inside[2]);
+
+  const std::string first = add_line_places(d, kPath, 30), second = add_line_places(d, {{"p", 0, 300}, {"q", 90, 310}}, 20);
+  const auto one = d.group("d1", 3, {first}), two = d.group("d1", 3, {second}), deep = d.group("d2", 3, {first});
+  /* a table that leaves the groups, and is joined there */
+  const std::string outside = add_line_ends(d, deep[2], first);
+  const std::string wires = add_line_wires(d, add_equal_join(d, outside, outside, kNextMast, ops()));
+  for (const std::string &out : {first, second, one[0], one[1], two[0], two[1], deep[0], deep[1], wires, outside,
+                                 add_equal_join(d, one[1], two[1], kNextMast, ops())})
+  {
+    d.out("coll", out);
+  }
+  LineBench b({&line, &outer, &d});
+  b.run_ok();
+  std::set<PersistentId> ids;
+  size_t rows = 0;
+  for (int i = 0; i < 4; i++) {
+    const Collection &places = b.coll(i == 1);
+    std::vector<End> all;
+    add_ends(b.coll(3 + 2 * i), places, "slot", all);
+    UT_CHECK(fits({&b.coll(2 + 2 * i)}, all, all, places.size(), false) && b.coll(2 + 2 * i).size() > 0);
+    if (i < 3) {
+      for (const PersistentId &id : b.coll(2 + 2 * i).ids()->all()) {
+        ids.insert(id);
+        rows++;
+      }
+    }
+  }
+  UT_CHECK(ids.size() == rows);
+  UT_CHECK(b.coll(10).size() == 0); /* the masts of two lines */
+}
+
+/* Lamps that are made after the copying get their keys from the places of the masts. Those keys are in the column `key`,
+ * and the lamps have one in the run's keys only when they are copied once more. */
+void test_lamp_keys()
+{
+  DefMaker d(ops(), "d1");
+  const std::string places = d.add("place.points", {{"points", place_list({{"a"}, {"b", 20}}, ops())}});
+  const std::string copies = add_copies(d, add_line_mast(d, {}), places, {}, ops());
+  const std::string on = add_line_ends(d, copies, places, "eye", "arms");
+  const std::string lamps =
+      add_instances(d, copy_column(d, on, "mast_key", "key"), add_box_part(d, {0.1, 0.1, 0.1}, 0, {}));
+  const std::string two = d.add("place.points", {{"points", place_list({{"n"}, {"s", 0, 90}}, ops())}});
+  d.out("coll", lamps);
+  d.out("coll", add_table_of(d, copies, "arms"));
+  d.out("coll", places);
+  d.out("coll", add_table_of(d, add_copies(d, add_tables(d, {{"lamps", lamps}}), two, {}, ops()), "lamps"));
+  d.out("coll", two);
+  LineBench b({&d});
+  b.run_ok();
+  UT_CHECK(is_text(cells_text(*b.coll(0).find("key")), "string a b"));
+  UT_CHECK(is_text(cells_text(*b.coll(3).find("key")), "string a b a b"));
+  PartKeys want;
+  UT_CHECK(add_part_keys(b.coll(1), b.coll(2), want) && add_part_keys(b.coll(3), b.coll(4), want) && want.size() == 6);
+  UT_CHECK(is_text(wrong_keys(b.r.copy_row_keys, want), ""));
+}
+
+/* ---- Mistakes ---- */
+
+void test_mistakes()
+{
+  const auto refuses = [](const DefMaker &d, const char *part) {
+    return LineBench({&d}).fails(ErrorCode::OpFailed, part);
+  };
+  { /* without the slot, both insulators of the next mast fit */
+    DefMaker d(ops(), "d1");
+    const std::string places = add_line_places(d, kPath, 30), ends = add_line_ends(d, add_line_copies(d, places), places);
+    d.out("coll", add_equal_join(d, ends, ends, {{"mast_next", "copy_of"}}, ops()));
+    UT_CHECK(refuses(d, "of from, by \"mast_next\" = \"copy_of\""));
+  }
+  { /* the next mast has only one insulator: only one_to_one sees that two wires end there */
+    for (const bool once : {false, true}) {
+      DefMaker d(ops(), "d1");
+      const std::string places = add_line_places(d, kPath, 30);
+      const std::string ends = add_line_ends(d, add_line_copies(d, places), places);
+      JoinOptions o;
+      o.one_to_one = once;
+      d.out("coll", add_equal_join(d, ends, add_filter(d, ends, "slot", "high/left"), {{"mast_next", "copy_of"}}, ops(), o));
+      UT_CHECK(once ? refuses(d, "of items have the same partner, row 1") : LineBench({&d}).attempt());
+    }
+  }
+  { /* arms that are copies themselves: their `copy_of` is replaced, so nothing tells them apart */
+    DefMaker d(ops(), "d1");
+    const std::string levels = d.add("place.points", {{"points", place_list({{"low", 0, 1}, {"high", 0, 3}}, ops())}});
+    const std::string mast = add_copies(d, add_line_mast(d, {}), levels, {}, ops());
+    const std::string places = add_line_places(d, kPath, 30);
+    const std::string ends = add_line_ends(d, add_copies(d, mast, places, {}, ops()), places);
+    d.out("coll", add_equal_join(d, ends, ends, kNextMast, ops()));
+    UT_CHECK(refuses(d, "of items has two partners"));
+  }
+  { /* after a second copying, `copy_of` names the rows of the second one */
+    DefMaker d(ops(), "d1");
+    const std::string places = add_line_places(d, kPath, 30);
+    const std::string two = d.add("place.points", {{"points", place_list({{"n"}, {"s", 5, 200}}, ops())}});
+    d.out("coll", add_line_ends(d, add_copies(d, add_line_copies(d, places), two, {}, ops()), places));
+    UT_CHECK(refuses(d, "attr.join: row 0"));
+  }
+  { /* another prefix: wire.span looks for to_frame */
+    DefMaker d(ops(), "d1");
+    const std::string places = add_line_places(d, kPath, 30), ends = add_line_ends(d, add_line_copies(d, places), places);
+    d.out("coll", add_line_wires(d, add_equal_join(d, ends, ends, kNextMast, ops(), {"next_"})));
+    UT_CHECK(refuses(d, "wire.span: pairs has no column \"to_frame\""));
+  }
+  { /* an order of numbers needs whole ones */
+    DefMaker d(ops(), "d1");
+    std::string places = add_line_places(d, kPath, 30);
+    const std::string after = d.add("column.math", {{"a", get_column(d, places, "number")}, {"op", "add"}, {"number", number(1)}});
+    places = set_column(d, places, "after", after);
+    d.out("coll", add_equal_join(d, places, places, {{"after", "number"}}, ops()));
+    UT_CHECK(refuses(d, "column.floor makes whole numbers of floats"));
+    DefMaker good(ops(), "d1");
+    std::string rows = add_line_places(good, kPath, 30);
+    const std::string next = good.add("column.math", {{"a", get_column(good, rows, "number")}, {"op", "add"}, {"number", number(1)}});
+    rows = set_column(good, rows, "after", good.add("column.floor", {{"a", next}}));
+    good.out("coll", rows);
+    good.out("coll", add_equal_join(good, rows, rows, {{"after", "number"}}, ops()));
+    LineBench b({&good});
+    b.run_ok();
+    UT_CHECK(b.coll(1).size() == b.coll(0).size() - 1);
+    for (int row = 0; row < b.coll(1).size(); row++) {
+      UT_CHECK((*b.coll(1).find("next")->refs())[row] == (*b.coll(0).ids())[row + 1]);
+      UT_CHECK(b.coll(1).find("to_number")->whole(row) == b.coll(0).find("number")->whole(row + 1));
+    }
+  }
+}
+
+/* ---- data/proc/mast_line.* ---- */
+
+void test_texts()
+{
+  MastLineBench b;
+  for (const auto &[name, text] : mast_line_files(b)) {
+    UT_CHECK(text == read_file("mast_line." + name + ".txt"));
+  }
+  /* the text alone gives the same */
+  const std::string graph = read_file("mast_line.graph.txt"), values = read_file("mast_line.values.txt");
+  Bench read;
+  read.table = &ops();
+  read.options.tier = RunTier::Strict;
+  read.use(graph);
+  Error error;
+  UT_CHECK(read_values(values, read.program, *read.table, read.layout, hash_graph_text(graph), Limits(), read.values, error));
+  read.run_ok();
+  UT_CHECK(is_text(output_hashes(read.r), read_file("mast_line.expected.txt").c_str()));
+
+  std::vector<End> ends;
+  std::vector<const Collection *> wires;
+  for (const int output : {mast_line::kEnds, mast_line::kTowerEnds}) {
+    add_ends(b.coll(output), b.coll(mast_line::kPlaces), "slot", ends);
+  }
+  for (const int output : {mast_line::kMasts, mast_line::kTowers}) {
+    const AssemblyTables &parts = b.tables(output);
+    UT_CHECK(reports_text(parts) == "" && parts.size() == 5);
+    for (int table = 3; table < parts.size(); table++) {
+      wires.push_back(&parts.items(table));
+      UT_CHECK(wires.back()->size() > 0);
+    }
+  }
+  UT_CHECK(fits(wires, ends, ends, b.coll(mast_line::kPlaces).size(), false));
+  UT_CHECK(b.coll(mast_line::kFree).size() == 2 && b.coll(mast_line::kTowerFree).size() == 4);
+  /* the ref to the partner, which goes on with the wires between two towers */
+  const Collection &between = b.tables(mast_line::kTowers).items(3);
+  const Collection &ends_there = b.coll(mast_line::kTowerEnds);
+  UT_CHECK(between.find("next_end"));
+  for (int row = 0; row < between.size(); row++) {
+    const int at = ends_there.ids()->all().index_of((*between.find("next_end")->refs())[row]);
+    UT_CHECK(at >= 0 && ends_there.find("slot")->text(at) == between.find("slot")->text(row));
+    UT_CHECK((*ends_there.find("copy_of")->refs())[at] == (*between.find("mast_next")->refs())[row]);
+  }
+}
+
+/* ---- Times ---- */
+
+void print_times()
+{
+  for (const int masts : {300, 10000, 20000}) {
+    const int arms = masts == 20000 ? 1 : 2;
+    const std::string rows = std::to_string(2 * masts * arms) + " rows";
+    const auto line = [&](DefMaker &d) {
+      return add_line_places(d, {{"a", 0, 0}, {"b", (masts - 1) * 30.0, 0}}, 30);
+    };
+    for (const bool once : {false, true}) {
+      OpTimer timer("attr.join_equal", ops());
+      DefMaker d(timer.table(), "d1");
+      const std::string places = line(d);
+      const std::string ends = add_line_ends(d, add_line_copies(d, places, {8, arms}), places);
+      const std::string made = d.add("timed", {{"items", ends},
+                                               {"from", ends},
+                                               {"one_to_one", flag_value(once)},
+                                               {"columns", column_pair_list(kNextMast, ops())},
+                                               {"prefix", "to_"},
+                                               {"ref", ""}});
+      d.out("coll", made);
+      timer.print(d, made, (rows + (once ? ", once" : "")).c_str());
+    }
+    OpTimer timer("assembly.table", ops());
+    DefMaker d(timer.table(), "d1");
+    const std::string copies = add_line_copies(d, line(d), {8, arms});
+    const std::string made = d.add("timed", {{"parts", copies}, {"name", text_value("insulators")}});
+    d.out("coll", made);
+    timer.print(d, made, rows.c_str());
+  }
+}
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+  if (argc == 3 && !strcmp(argv[1], "--write")) {
+    write_mast_line_files(argv[2]);
+    return ut_test_end();
+  }
+  if (argc == 2 && !strcmp(argv[1], "--times")) {
+    print_times();
+    return ut_test_end();
+  }
+  test_random_lines();
+  test_other_ends();
+  test_copied_line();
+  test_groups();
+  test_lamp_keys();
+  test_mistakes();
+  test_texts();
+  return ut_test_end();
+}
