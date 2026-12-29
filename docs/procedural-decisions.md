@@ -363,3 +363,12 @@ The two questions are in [the plan](plans/2026-12-29-parts-in-each-other.md#for-
 - **Approved:** the list also has overlaps that are meant, such as posts in the fence. No graph has to state what may touch.
 - **Approved:** the first version compares only generated parts, and not objects that somebody placed beside them.
 - **Known:** finding the material that a part goes through was slower than the comparison in the prototype. If it stays so, the session stops and asks.
+
+## PD-047: Wires between copied masts come from a join by equal columns (2026-12-29)
+
+> yes
+
+The two questions are in [the plan](plans/2026-12-29-wires-between-copies.md#2-for-the-owner), draft 3. The session gave them in the chat with its recommendations, and asked whether to build the plan with both on the branch `procedural/wires-between-copies`.
+
+- **Approved:** the ops `assembly.table` and `attr.join_equal`. No second op copies an assembly and links the copies.
+- **Approved for now:** masts placed one by one get their order from a line through them. An op that links the rows of a list can be added later.
