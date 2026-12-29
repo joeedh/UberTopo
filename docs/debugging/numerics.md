@@ -21,6 +21,8 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   builds don't check.
 - **Fix / technique:** keep a test's coordinates within 1.6e60, and run a test with extreme coordinates in
   Debug before pushing.
+- **NaN stops them too:** `test_crossing_search` wrote NaN into a finished complex (2026-12-29). That part of the test now runs only
+  with `NDEBUG`.
 - The builder and the editor refuse such a coordinate now (`BadCoordinate`), and
   `topo::read` refuses a file that holds one.
 
