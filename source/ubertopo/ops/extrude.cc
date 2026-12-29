@@ -375,8 +375,9 @@ EditCode extrude(topo::Editor<C> &ed,
     const auto [a, b] = old_ends[sides[s].first][sides[s].second];
     const VertRef quad[4] = {a, b, moved[b.i], moved[a.i]};
     const uint32_t four = 4;
+    const uint8_t mark = olds[sides[s].first].flags & topo::face_flags::MayCross;
     const EditCode code = ed.make_face(std::span<const VertRef>(quad, 4), std::span<const uint32_t>(&four, 1),
-                                       out.side_ids[s]);
+                                       out.side_ids[s], mark);
     if (code != EditCode::Ok) {
       return failed_at(code, ElemKind::Edge, out.side_edges[s]);
     }
