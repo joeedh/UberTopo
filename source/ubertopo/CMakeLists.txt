@@ -81,6 +81,7 @@ add_library(ubertopo_topo STATIC
   topo/query/clearance.cc
   topo/query/overlap.cc
   topo/query/thickness.cc
+  topo/first_crossings.cc
   topo/triangle_tree.cc
   topo/validate_grid.cc
   topo/validate_local.cc
