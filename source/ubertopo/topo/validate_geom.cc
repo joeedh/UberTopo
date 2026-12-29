@@ -288,7 +288,8 @@ inline bool boxes_meet(const double *a, const double *b)
 } // namespace
 
 template <geom::CoordType C>
-void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *flt, CrossingRule rule)
+void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *flt, CrossingRule rule,
+                     AllowedCrossings *allowed)
 {
   if (flt) {
     /* filtered: through the face-box grid (validate_grid.cc); a caller
@@ -493,7 +494,15 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
     const bool may = rule == CrossingRule::Marked && may_cross<C>(k, FaceRef(f));
     faces_near(boxes[i], cand);
     for (const uint32_t g : cand) {
-      if (g > f && !(may && may_cross<C>(k, FaceRef(g))) && faces_meet(f, g)) {
+      if (g <= f) {
+        continue;
+      }
+      if (may && may_cross<C>(k, FaceRef(g))) {
+        if (allowed && !allowed->more && faces_meet(f, g)) {
+          allowed->add(f, g);
+        }
+      }
+      else if (faces_meet(f, g)) {
         rep.add(VC::FaceIntersection, ElemKind::Face, f, g, crossing_note<C>(k, FaceRef(f), FaceRef(g)));
       }
     }
@@ -573,8 +582,8 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
 template void validate_embedding<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *);
 template void validate_embedding<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *);
 template void validate_embedding<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *);
-template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *, CrossingRule);
-template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *, CrossingRule);
-template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *, CrossingRule);
+template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *);
+template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *);
+template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *);
 
 } // namespace ubertopo::topo
