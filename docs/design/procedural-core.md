@@ -331,6 +331,8 @@ first in the evaluator's plan (its §5, step 8).
   functions with a bounded internal loop, and must say so in their signature, because graph
   analysis cannot see inside them.
 - A group's `has_feedback` and `stateful` properties are derived the same way (§3.5).
+- **An op that makes copies says so** (`OpDef::copy_rows_input`), as the evaluator knows no op by name. It is for
+  [RunOptions::copy_row_keys](procedural-assembly-copies.md#for-programs-the-key-of-a-copys-row) only, and no hash has it.
 
 ### 3.10 Provenance and diagnostics are part of the core
 
