@@ -7,10 +7,13 @@
 #include "support/splitmix64.h"
 #include "ut_test.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdio>
 #include <functional>
 #include <optional>
+#include <utility>
 #include <vector>
 
 using namespace ubertopo;
