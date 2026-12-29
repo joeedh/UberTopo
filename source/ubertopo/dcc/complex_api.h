@@ -37,6 +37,7 @@
 #include "ubertopo/dcc/complex_members.h"
 #include "ubertopo/dcc/complex_views.h"
 #include "ubertopo/dcc/complex_object.h"
+#include "ubertopo/dcc/complex_crossing.h"
 #include "ubertopo/dcc/complex_occupancy.h"
 #include "ubertopo/dcc/complex_occupancy_at.h"
 #include "ubertopo/dcc/complex_ops.h"
@@ -269,6 +270,7 @@ template <geom::CoordType C> coredcc::Status register_complex_capabilities(cored
  *   `addColumn`;
  * - operators: `extrude`, `cutHole`, `addFace`, `triangulate`,
  *   `cutBands`;
+ * - sheets that may cross each other: `setCrossing`;
  * - occupancy: `setOccupancy`, `setOccupancyAt`;
  * - UV layouts: `unwrap`, `listLayouts`, `renameLayout`, `deleteLayout`;
  * - queries: `clearance`, `thickness`, `thicknessAt`;
@@ -404,6 +406,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
   CDCC_TRY(register_complex_ops<C>(rt));
   CDCC_TRY(register_complex_triangulate<C>(rt));
   CDCC_TRY(register_complex_cut_bands<C>(rt));
+  CDCC_TRY(register_complex_crossing<C>(rt));
   CDCC_TRY(register_complex_drag(rt));
   CDCC_TRY(register_complex_occupancy(rt));
   CDCC_TRY(register_complex_occupancy_at(rt));

@@ -16,6 +16,8 @@
  * - Sizes are checked before anything is built, against the 64 MiB a Bytes
  *   value holds, outputs included.
  * - The block is FakeUser: kept without a user, and a duplicate keeps it.
+ * - Faces that cross are accepted and not looked for, unless `crossing` is set
+ *   (complex_make_crossing.h).
  *
  * Why two commands: a record redoes its sub-commands first and then the
  * command's own redo. A command that made the block in its exec and the object
@@ -29,6 +31,7 @@
  * ids, and run `create` and `newObject` the same way.
  */
 
+#include "ubertopo/dcc/complex_make_crossing.h"
 #include "ubertopo/dcc/complex_object.h"
 #include "ubertopo/dcc/complex_views.h"
 #include "ubertopo/ops/mesh_arrays.h"
@@ -230,7 +233,12 @@ inline void add_array_inputs(coredcc::CommandDef &def)
       .input(not_kept(PropertyDef::stringProp("seed").access(PropAccess::Optional)))
       .input(not_kept(PropertyDef::boolProp("projectable").defaultValue(PropValue::ofBool(false))))
       .input(not_kept(PropertyDef::boolProp("weld").defaultValue(PropValue::ofBool(false))))
-      .input(not_kept(PropertyDef::boolProp("returnIds").defaultValue(PropValue::ofBool(true))));
+      .input(not_kept(PropertyDef::boolProp("returnIds").defaultValue(PropValue::ofBool(true))))
+      .input(not_kept(PropertyDef::boolProp("crossing").defaultValue(PropValue::ofBool(false)))
+                 .description("Allows the faces that bound no solid to cross each other, such as leaves or cloth, as "
+                              "ubertopo.complex.setCrossing does. Refused if every face bounds a solid, or if a face "
+                              "crosses a solid. Without it make doesn't look for faces that cross: "
+                              "ubertopo.complex.validate finds them"));
 }
 
 inline void add_made_outputs(coredcc::CommandDef &def)
@@ -303,6 +311,11 @@ template <geom::CoordType C> struct ComplexCreate {
         }
       }
       return refused("the regions didn't build");
+    }
+    if (in.get("crossing")->asBool()) {
+      if (const std::string why = allow_crossing<C>(k, sp(face_ids)); !why.empty()) {
+        return refused(why);
+      }
     }
     /* The column `faces[k].weight` reads; it must exist before the block is made. */
     k.faces.group().template ensure<litestl::attr::Column<float>>(kFaceWeightColumn, 0.0f);
@@ -381,7 +394,7 @@ template <geom::CoordType C> struct ComplexCreate {
 /** The array inputs `make` passes on to `create`. */
 inline constexpr const char *kCreateInputs[] = {"positions", "loops",       "loopSizes", "faceLoops", "vertIds",
                                                 "faceIds",   "origin",      "name",      "seed",      "projectable",
-                                                "weld",      "returnIds"};
+                                                "weld",      "returnIds",   "crossing"};
 
 /** Runs `create` with @p in's array inputs, then `newObject` when `object` is set. */
 inline coredcc::Status make_with_object(coredcc::Context &ctx, coredcc::PropertyBag create_in)
