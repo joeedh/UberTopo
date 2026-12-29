@@ -1,6 +1,6 @@
 # From a clicked part to its row in the table
 
-- **Status:** draft 2, after a [pressure test](2026-12-29-clicked-rows/pressure-test.md) with a prototype. **Approved** by the owner with both recommendations ([PD-045](../procedural-decisions.md)). Stages [1](2026-12-29-clicked-rows/stage-1-evaluator.md) and [2](2026-12-29-clicked-rows/stage-2-generators.md) are built. Stage 3 is open. [What changed](#8-what-the-pressure-test-changed) after the test.
+- **Status:** draft 2, after a [pressure test](2026-12-29-clicked-rows/pressure-test.md) with a prototype. **Approved** by the owner with both recommendations ([PD-045](../procedural-decisions.md)). All three stages are built: [1](2026-12-29-clicked-rows/stage-1-evaluator.md), [2](2026-12-29-clicked-rows/stage-2-generators.md) and [3](2026-12-29-clicked-rows/stage-3-forgedcc.md). [What changed](#8-what-the-pressure-test-changed) after the test.
 - **Where it comes from:** the open points of [plan 9](2026-12-28-small-site-outcome.md#what-is-open), and the gap that [its stage 6](2026-12-28-small-site-outcome/stage-6-forgedcc.md#gaps) reported.
 - **Marks:** [read] in the source, [run] tried, [inferred] from the source, [prototype] in the pressure test. UberTopo was read at `bfe62b0` and forgedcc at `3dc7330`.
 
@@ -109,7 +109,7 @@ Then a pull request in each repository.
 | 5,000 copies, 380 tables on the way | 0.9 ms | 3.0 ms |
 
 - **About 5 ms for 10,000 copies, in every update that runs the graph.** I accept that for now. If it matters, the pairs can be kept as long as the copies and the places are the same.
-- **A search with `rowsOf`** took 17 to 53 ms for the site's 341 nodes, and 25 ms more the first time.
+- **A search with `rowsOf`** took 17 to 53 ms for the site's 341 nodes in the prototype, and 25 ms more the first time. As built, it mostly takes 45 to 80 ms, because it also finds the columns.
 - **An unchanged part of a graph may be skipped one day** without working out its inputs, as the task list suggests for large tables. That change would have to keep the keys with the result.
 - **`key` could mean something else in a user's graph.** `rowKey` then gives that text. The guide says which column is used.
 - **Not checked:** clicks in forgedcc with the new members, and a face with both members. Stages 2 and 3 have them.
