@@ -163,8 +163,8 @@ void Generators::forget_unused()
   meshes_ = std::move(meshes);
 }
 
-/* The mesh and the copies of the outputs that the block asks for. False if there can't be both, with the reason in
- * @p next. That has the failures already. */
+/* The mesh, the copies and the rows' keys of the outputs that the block asks for. False if there can't be a mesh or its
+ * copies, with the reason in @p next. That has the failures already. */
 bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
                       GeneratedRun &run)
 {
@@ -266,6 +266,12 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
   }
   /* It keeps the search structures alive too, so while somebody has the old mesh, an undo finds both. */
   next.mesh = MeshPtr(next.picking, &next.picking->mesh());
+  /* Made anew also if the mesh was found: another graph can have made it, or this one with other keys. */
+  auto row_keys = std::make_shared<GeneratedRowKeys>(std::span<const shape::PlacedBody>(bodies.data(), bodies.size()),
+                                                     results.copy_row_keys);
+  if (row_keys->size() > 0) {
+    next.row_keys = std::move(row_keys);
+  }
   run.wires = next.mesh->wires;
   run.body_copies = next.mesh->copies.size();
   run.kinds_with_rooms = next.mesh->kinds_with_rooms;
@@ -291,6 +297,7 @@ std::shared_ptr<const proc::RunResult> Generators::results_of(const ProcOps &ops
   auto results = std::make_shared<proc::RunResult>();
   proc::RunOptions options;
   options.each_output = true;
+  options.copy_row_keys = true;
   counts_.runs++;
   /* Feedback starts from its initial state each time, or what is shown would depend on more than the document. */
   const bool ran =

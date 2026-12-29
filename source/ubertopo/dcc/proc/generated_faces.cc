@@ -181,6 +181,19 @@ static cd::ApiStruct face_struct()
   add_fact(s, cd::PropertyDef::stringProp("placement"),
            "The persistent id of its placement, 32 hex digits. All 0 if its body isn't placed.",
            [](const Item &it, const Facts &) { return cd::PropValue::ofString(id_key(it.placement)); });
+  add_fact(s, cd::PropertyDef::stringProp("rowKey"),
+           "The key of the table row that made its part, such as store. Empty if there is none.",
+           [](const Item &it, const Facts &) {
+             const GeneratedRowKeys *keys = it.block->shown->row_keys.get();
+             return cd::PropValue::ofString(keys ? keys->row_key(it.placement) : std::string_view());
+           });
+  add_fact(s, cd::PropertyDef::stringProp("copyRowKey"),
+           "The key of the table row on which the copy with its part stands, such as l1 for a lamp. Empty if the part "
+           "isn't copied, or if the row has no key.",
+           [](const Item &it, const Facts &) {
+             const GeneratedRowKeys *keys = it.block->shown->row_keys.get();
+             return cd::PropValue::ofString(keys ? keys->copy_row_key(it.placement) : std::string_view());
+           });
   add_fact(s, cd::PropertyDef::stringProp("class"), "What it is, such as wall or window. Empty if nobody stated it.",
            [](const Item &, const Facts &f) { return cd::PropValue::ofString(f.name); });
   add_fact(s, cd::PropertyDef::stringProp("material"),

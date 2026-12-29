@@ -24,6 +24,14 @@ using proc::Prototype;
 /* ---- The bodies in a value ---- */
 
 static const char *const kMaterialColumn = "material";
+static const char *const kKeyColumn = "key";
+
+/* Null if there is no such column, or if it isn't text. */
+static const Cells *find_text(const Collection &items, const char *name)
+{
+  const Cells *cells = items.find(name);
+  return cells && cells->type() == CellType::String ? cells : nullptr;
+}
 
 static BodyList add_rows(const Collection &items, std::string_view name, Vector<PlacedBody, 1> &out, string &why)
 {
@@ -53,10 +61,7 @@ static BodyList add_rows(const Collection &items, std::string_view name, Vector<
     why = text.c_str();
     return BodyList::Wrong;
   }
-  const Cells *material = items.find(kMaterialColumn);
-  if (material && material->type() != CellType::String) {
-    material = nullptr;
-  }
+  const Cells *material = find_text(items, kMaterialColumn), *key = find_text(items, kKeyColumn);
   for (int i = 0; i < rows.size(); i++) {
     PlacedBody b;
     b.body = rows.prototype(i).content().shared_object();
@@ -66,6 +71,9 @@ static BodyList add_rows(const Collection &items, std::string_view name, Vector<
     b.scale = rows.scale(i);
     if (material) {
       b.material = string(std::string(material->text(i)).c_str());
+    }
+    if (key) {
+      b.row_key = string(std::string(key->text(i)).c_str());
     }
     out.append(std::move(b));
   }
