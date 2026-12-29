@@ -126,7 +126,7 @@ About 100,000 triangles, in ms. Leaves of two triangles, 1 wide, at random angle
 
 ### What a warning of `make` would cost
 
-`make` doesn't say anything about crossings unless it is called with `crossing`. A later change may add a warning. These are times of this stage, medians in ms [run]:
+`make` doesn't say anything about crossings unless it is called with `crossing`. A later change added [a warning](make-warning.md), with a faster search of its own. These are times of this stage, medians in ms [run]:
 
 | Triangles | Only the search (`validate_global`) | All of `validate` |
 |---|---|---|

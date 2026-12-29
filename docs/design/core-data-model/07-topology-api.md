@@ -389,6 +389,9 @@ if the previous ones are clean.
   `crossed_faces(k, report)` (`topo/edit/report_element.h`) gives the keys of the two faces with it.
 - **`AllowedCrossings`**, a parameter of `validate` and `validate_global`, collects the pairs that cross with permission, up
   to a limit. It needs a search of its own, which ends when the list is full. Pass it only if the pairs are wanted.
+- **`first_crossings(k, out)`** (`topo/first_crossings.h`) looks for the first few pairs that cross in a new mesh from
+  arrays. It ends early and has a budget, so it can say that it didn't look at everything. It is for the warning of
+  `ubertopo.complex.make` and doesn't replace `validate`.
 - **`joined_faces(k)`** (`topo/query/joined_faces.h`) says which faces are joined to each other over shared edges.
 
 **Vertex link (Euler–Poincaré).** At each vertex, the radial orders define a rotation
