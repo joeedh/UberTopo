@@ -160,5 +160,9 @@ inline constexpr const char *kPoseType = "pose";
  * add_assembly_ops() first, which doesn't call this function, so that the ops before it keep their places in the
  * table. */
 bool add_assembly_place(OpTable &table, string &why);
+/** Adds the exact op `assembly.table`, which gives the table `name` of an assembly. It is the same value that is in the
+ * assembly, so the ids stay, and with them the keys of the copies (RunOptions::copy_row_keys). The table needs
+ * add_assembly_ops() first, which doesn't call this function either. */
+bool add_assembly_table(OpTable &table, string &why);
 
 } // namespace ubertopo::proc

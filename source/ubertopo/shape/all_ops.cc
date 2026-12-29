@@ -3,6 +3,7 @@
 #include "ubertopo/proc/nodes/columns/collection_ops.h"
 #include "ubertopo/proc/nodes/columns/column_choice.h"
 #include "ubertopo/proc/nodes/columns/compare.h"
+#include "ubertopo/proc/nodes/columns/join_equal.h"
 #include "ubertopo/proc/nodes/columns/number_ops.h"
 #include "ubertopo/proc/nodes/columns/text_ops.h"
 #include "ubertopo/proc/nodes/place/assembly.h"
@@ -40,7 +41,8 @@ bool add_all_ops(proc::OpTable &table, proc::string &why)
          proc::add_prune_spacing(table, why) && add_scatter_ops(table, why) && add_query_ops(table, why) &&
          proc::add_aggregate(table, why) && add_stand_ops(table, why) &&
          proc::add_row_ops(table, why) && proc::add_place_points(table, why) &&
-         proc::add_place_joint(table, why) && proc::add_assembly_place(table, why);
+         proc::add_place_joint(table, why) && proc::add_assembly_place(table, why) &&
+         proc::add_assembly_table(table, why) && proc::add_join_equal(table, why);
 }
 
 } // namespace ubertopo::shape

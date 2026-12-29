@@ -38,6 +38,14 @@ const Cells *number_column(OpCall &call, int input, const Collection &items, std
  * call fails if there is none for a row. Values for other rows are ignored, unless @p no_others. */
 bool match_column(OpCall &call, const IdArray &rows, int owner, int column, bool no_others, RowMap &out);
 
+/** What a join calls the columns of @p from: their names after @p prefix. The call fails if @p items, the collection of the
+ * input @p owner, has a column with one of them already. */
+bool joined_names(OpCall &call, const Collection &items, int owner, const Collection &from, std::string_view prefix,
+                  Vector<string> &out);
+/** Adds the columns of the collection of @p input to @p out, whose rows are those that @p rows names, with the names of
+ * joined_names(). False if the call has failed. */
+bool join_columns(OpCall &call, int input, const RowMap &rows, const Vector<string> &names, Collection &out);
+
 inline void give_column(OpCall &call, int output, const IdArrayPtr &rows, CellsPtr cells)
 {
   call.give(output, make_object(ColumnValues(rows, std::move(cells))));

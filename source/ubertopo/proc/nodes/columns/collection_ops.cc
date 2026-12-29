@@ -224,16 +224,9 @@ static void attr_join(OpCall &call)
   if (!refs) {
     return;
   }
-  string message = op_says(call);
   Vector<string> names;
-  for (const Collection::Column &c : from.columns()) {
-    names.append(make_string(prefix) + c.name);
-    if (out.find(view(names.last()))) {
-      append(message, "items has a column ");
-      append_excerpt(message, view(names.last()));
-      append(message, " already");
-      return call.fail(std::move(message), kItems);
-    }
+  if (!joined_names(call, out, kItems, from, prefix, names)) {
+    return;
   }
   const RowMap map = match_rows(*refs->refs(), *from.ids());
   if (map.missing >= 0) {
@@ -242,15 +235,9 @@ static void attr_join(OpCall &call)
     append_excerpt(what, by);
     return fail_row(call, *out.ids(), map.missing, view(what), kItems);
   }
-  for (int i = 0; i < int(names.size()); i++) {
-    string why;
-    CellsPtr cells = take_rows(from.columns()[i].cells, map, why);
-    if (!cells) {
-      return call.fail(op_says(call) + why, kFrom);
-    }
-    out.set(view(names[i]), std::move(cells));
+  if (join_columns(call, kFrom, map, names, out)) {
+    call.give(0, make_object(std::move(out)));
   }
-  call.give(0, make_object(std::move(out)));
 }
 
 static void filter(OpCall &call)
