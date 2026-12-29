@@ -54,7 +54,8 @@ ident::PersistentId extrude_root(std::string_view seed, std::span<const ident::P
  *   With double coordinates rounding is within its tolerance
  *   (topo/flat_enough.h), so an offset can have any direction;
  * - each boundary edge, one that only one coedge of the region uses, gets a
- *   side quad from it to its copy. The holes of a face are boundaries too.
+ *   side quad from it to its copy. The holes of a face are boundaries too. The
+ *   quad gets the mark face_flags::MayCross if the face it stands on has it.
  *
  * Refused before anything changes (BadArgument unless said): no faces, a face
  * given twice, a dead face (DeadElement), a zero or non-finite offset, a
