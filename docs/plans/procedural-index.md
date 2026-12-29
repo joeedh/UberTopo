@@ -3,10 +3,11 @@
 All documents of the procedural plans and of the plans that followed from them. The order of the plans and their state are in the [tasklist](procedural-tasklist.md). All other documents: [docs/index.md](../index.md).
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
-- [2026-12-29-parts-in-each-other.md](2026-12-29-parts-in-each-other.md) — Report parts that stand in each other (**stages 1 to 3 built**, PD-046): a command that lists them by pair of tables, with a pressure test and prototypes on the fenced site
+- [2026-12-29-parts-in-each-other.md](2026-12-29-parts-in-each-other.md) — Report parts that stand in each other (**built**, PD-046): a command that lists them by pair of tables, with a pressure test and prototypes on the fenced site
   - [pressure-test.md](2026-12-29-parts-in-each-other/pressure-test.md) — What broke in draft 1, from prototypes on the fenced site, and what survived
   - [stages-1-2.md](2026-12-29-parts-in-each-other/stages-1-2.md) — The names of tables and the comparison, built: results on the fenced site with each mistake, times, what differs from the plan, and what wasn't tested
   - [stage-3-command.md](2026-12-29-parts-in-each-other/stage-3-command.md) — The command `ubertopo.generated.overlaps`, built: an example answer, its size and times, what differs from the plan, faults, and what forgedcc has to know
+  - [stage-4-forgedcc.md](2026-12-29-parts-in-each-other/stage-4-forgedcc.md) — forgedcc: the graphs run before the command, a function for scripts, texts for models, and times through the MCP server
 - [2026-12-29-clicked-rows.md](2026-12-29-clicked-rows.md) — From a clicked part to its row in the table (**built**, also in forgedcc): the key of the row in `GeneratedFace`, how a run finds it for copies, a function in forgedcc that lists the rows, questions for the owner
   - [pressure-test.md](2026-12-29-clicked-rows/pressure-test.md) — The eight findings on draft 1 from a prototype, with times, and what survived
   - [stage-1-evaluator.md](2026-12-29-clicked-rows/stage-1-evaluator.md) — The evaluator's option `copy_row_keys`, built: the key of the row on which each copied part stands, what differs from the plan, what the tests prove, and the 14 faults they found
