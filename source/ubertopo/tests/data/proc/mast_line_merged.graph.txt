@@ -1,0 +1,608 @@
+ubertopo-proc 1
+op assembly.add 1
+op assembly.place 1
+op assembly.table 1
+op attr.get 1
+op attr.join 1
+op attr.join_equal 1
+op attr.remove 1
+op attr.set 1
+op body.finish 1
+op column.by_text 1
+op column.compare 1
+op column.is 1
+op column.join_text 1
+op column.math 1
+op column_name.add 1
+op curve.polyline 1
+op curve.stations 1
+op extrude 1
+op filter 1
+op merge 1
+op place.at 1
+op place.connectors 1
+op place.joint 1
+op place.mate 1
+op place.points 1
+op profile.rect 1
+op proto.make.body 1
+op series 1
+op wire.span 1
+def d1 group
+  out 901 assembly "parts"
+  node 1 profile.rect
+    width = value
+    depth = value
+  node 2 series
+    first = value
+    count = value
+  node 3 attr.get
+    param name "number"
+    items = 2 items
+  node 4 column.math
+    param op mul
+    a = 3 values
+    b = none
+    number = value
+  node 5 column.math
+    param op add
+    a = 4 values
+    b = none
+    number = value
+  node 6 attr.set
+    param name "height"
+    items = 2 items
+    values = 5 values
+  node 7 extrude
+    profile = 1 profile
+    storeys = 6 items
+    base = value
+    parapet = value
+  node 8 body.finish
+    shape = 7 shape
+    inside = value
+  node 9 proto.make.body
+    content = 8 body
+    before = none
+  node 10 profile.rect
+    width = value
+    depth = value
+  node 11 series
+    first = value
+    count = value
+  node 12 attr.get
+    param name "number"
+    items = 11 items
+  node 13 column.math
+    param op mul
+    a = 12 values
+    b = none
+    number = value
+  node 14 column.math
+    param op add
+    a = 13 values
+    b = none
+    number = value
+  node 15 attr.set
+    param name "height"
+    items = 11 items
+    values = 14 values
+  node 16 extrude
+    profile = 10 profile
+    storeys = 15 items
+    base = value
+    parapet = value
+  node 17 body.finish
+    shape = 16 shape
+    inside = value
+  node 18 proto.make.body
+    content = 17 body
+    before = none
+  node 19 profile.rect
+    width = value
+    depth = value
+  node 20 series
+    first = value
+    count = value
+  node 21 attr.get
+    param name "number"
+    items = 20 items
+  node 22 column.math
+    param op mul
+    a = 21 values
+    b = none
+    number = value
+  node 23 column.math
+    param op add
+    a = 22 values
+    b = none
+    number = value
+  node 24 attr.set
+    param name "height"
+    items = 20 items
+    values = 23 values
+  node 25 extrude
+    profile = 19 profile
+    storeys = 24 items
+    base = value
+    parapet = value
+  node 26 body.finish
+    shape = 25 shape
+    inside = value
+  node 27 proto.make.body
+    content = 26 body
+    before = none
+  node 28 place.points
+    before = none
+  node 29 place.at
+    frames = 28 items
+    prototype = 9 prototype
+    mirror = value
+  node 30 place.connectors
+    items = 29 items
+    name = value
+  node 31 attr.get
+    param name "connector_kind"
+    items = 30 items
+  node 32 column.is
+    a = 31 values
+    text = value
+  node 33 filter
+    items = 30 items
+    flags = 32 flags
+  node 34 attr.get
+    param name "connector"
+    items = 33 match
+  node 35 attr.set
+    param name "arm"
+    items = 33 match
+    values = 34 values
+  node 36 place.at
+    frames = 35 items
+    prototype = 18 prototype
+    mirror = value
+  node 37 place.joint
+    param type revolute
+    items = 36 items
+    parents = 29 items
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+    value = value
+    values = none
+    least = value
+    leasts = none
+    most = value
+    mosts = none
+    name = value
+    names = none
+  node 38 place.connectors
+    items = 37 items
+    name = value
+  node 39 attr.get
+    param name "connector_kind"
+    items = 38 items
+  node 40 column.is
+    a = 39 values
+    text = value
+  node 41 filter
+    items = 38 items
+    flags = 40 flags
+  node 42 attr.get
+    param name "arm"
+    items = 41 match
+  node 43 attr.get
+    param name "connector"
+    items = 41 match
+  node 44 column.join_text
+    a = 42 values
+    b = 43 values
+    between = value
+  node 45 attr.set
+    param name "slot"
+    items = 41 match
+    values = 44 values
+  node 46 place.at
+    frames = 45 items
+    prototype = 27 prototype
+    mirror = value
+  node 47 assembly.add
+    before = none
+    name = value
+    items = 29 items
+  node 48 assembly.add
+    before = 47 parts
+    name = value
+    items = 37 items
+  node 49 assembly.add
+    before = 48 parts
+    name = value
+    items = 46 items
+  result 901 = 49 parts
+def d2 group
+  out 901 assembly "parts"
+  node 1 profile.rect
+    width = value
+    depth = value
+  node 2 series
+    first = value
+    count = value
+  node 3 attr.get
+    param name "number"
+    items = 2 items
+  node 4 column.math
+    param op mul
+    a = 3 values
+    b = none
+    number = value
+  node 5 column.math
+    param op add
+    a = 4 values
+    b = none
+    number = value
+  node 6 attr.set
+    param name "height"
+    items = 2 items
+    values = 5 values
+  node 7 extrude
+    profile = 1 profile
+    storeys = 6 items
+    base = value
+    parapet = value
+  node 8 body.finish
+    shape = 7 shape
+    inside = value
+  node 9 proto.make.body
+    content = 8 body
+    before = none
+  node 10 profile.rect
+    width = value
+    depth = value
+  node 11 series
+    first = value
+    count = value
+  node 12 attr.get
+    param name "number"
+    items = 11 items
+  node 13 column.math
+    param op mul
+    a = 12 values
+    b = none
+    number = value
+  node 14 column.math
+    param op add
+    a = 13 values
+    b = none
+    number = value
+  node 15 attr.set
+    param name "height"
+    items = 11 items
+    values = 14 values
+  node 16 extrude
+    profile = 10 profile
+    storeys = 15 items
+    base = value
+    parapet = value
+  node 17 body.finish
+    shape = 16 shape
+    inside = value
+  node 18 proto.make.body
+    content = 17 body
+    before = none
+  node 19 profile.rect
+    width = value
+    depth = value
+  node 20 series
+    first = value
+    count = value
+  node 21 attr.get
+    param name "number"
+    items = 20 items
+  node 22 column.math
+    param op mul
+    a = 21 values
+    b = none
+    number = value
+  node 23 column.math
+    param op add
+    a = 22 values
+    b = none
+    number = value
+  node 24 attr.set
+    param name "height"
+    items = 20 items
+    values = 23 values
+  node 25 extrude
+    profile = 19 profile
+    storeys = 24 items
+    base = value
+    parapet = value
+  node 26 body.finish
+    shape = 25 shape
+    inside = value
+  node 27 proto.make.body
+    content = 26 body
+    before = none
+  node 28 place.points
+    before = none
+  node 29 place.at
+    frames = 28 items
+    prototype = 9 prototype
+    mirror = value
+  node 30 place.connectors
+    items = 29 items
+    name = value
+  node 31 attr.get
+    param name "connector_kind"
+    items = 30 items
+  node 32 column.is
+    a = 31 values
+    text = value
+  node 33 filter
+    items = 30 items
+    flags = 32 flags
+  node 34 attr.get
+    param name "connector"
+    items = 33 match
+  node 35 attr.set
+    param name "arm"
+    items = 33 match
+    values = 34 values
+  node 36 place.at
+    frames = 35 items
+    prototype = 18 prototype
+    mirror = value
+  node 37 place.joint
+    param type revolute
+    items = 36 items
+    parents = 29 items
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+    value = value
+    values = none
+    least = value
+    leasts = none
+    most = value
+    mosts = none
+    name = value
+    names = none
+  node 38 place.connectors
+    items = 37 items
+    name = value
+  node 39 attr.get
+    param name "connector_kind"
+    items = 38 items
+  node 40 column.is
+    a = 39 values
+    text = value
+  node 41 filter
+    items = 38 items
+    flags = 40 flags
+  node 42 attr.get
+    param name "arm"
+    items = 41 match
+  node 43 attr.get
+    param name "connector"
+    items = 41 match
+  node 44 column.join_text
+    a = 42 values
+    b = 43 values
+    between = value
+  node 45 attr.set
+    param name "slot"
+    items = 41 match
+    values = 44 values
+  node 46 place.at
+    frames = 45 items
+    prototype = 27 prototype
+    mirror = value
+  node 47 place.mate
+    param type fastened
+    items = 46 items
+    parents = 37 items
+    connector = value
+    parent_connector = value
+    offset = value
+    offsets = none
+  node 48 assembly.add
+    before = none
+    name = value
+    items = 29 items
+  node 49 assembly.add
+    before = 48 parts
+    name = value
+    items = 37 items
+  node 50 assembly.add
+    before = 49 parts
+    name = value
+    items = 47 items
+  result 901 = 50 parts
+def d3 group
+  in 801 assembly "copies"
+  in 802 coll "places"
+  out 901 coll "ends"
+  node 1 assembly.table
+    parts = in 801
+    name = value
+  node 2 place.connectors
+    items = 1 items
+    name = value
+  node 3 column_name.add
+    before = none
+    name = value
+  node 4 attr.remove
+    items = in 802
+    before = 3 items
+  node 5 attr.join
+    param by "copy_of"
+    param prefix "mast_"
+    items = 2 items
+    from = 4 items
+  result 901 = 5 items
+def d4 root
+  out 901 coll "places"
+  out 902 assembly "masts"
+  out 903 assembly "towers"
+  out 904 assembly "wires"
+  out 905 coll "free ends"
+  out 906 coll "ends"
+  out 907 coll "arms"
+  node 1 curve.polyline
+    before = none
+    closed = value
+  node 2 curve.stations
+    curve = 1 curve
+    spacing = value
+    anchor = value
+  node 3 attr.get
+    param name "corner"
+    items = 2 items
+  node 4 attr.set
+    param name "key"
+    items = 2 items
+    values = 3 values
+  node 5 attr.get
+    param name "number"
+    items = 4 items
+  node 6 column.math
+    param op mul
+    a = 5 values
+    b = none
+    number = value
+  node 7 attr.set
+    param name "pan"
+    items = 4 items
+    values = 6 values
+  node 8 attr.get
+    param name "key"
+    items = 7 items
+  node 9 column.by_text
+    keys = 8 values
+    before = none
+  node 10 column.compare
+    param op greater
+    a = 9 values
+    b = none
+    number = value
+  node 11 filter
+    items = 7 items
+    flags = 10 flags
+  node 12 group d1
+  node 13 assembly.place
+    parts = 12 901
+    frames = 11 rest
+    before = none
+  node 14 group d2
+  node 15 assembly.place
+    parts = 14 901
+    frames = 11 match
+    before = none
+  node 16 group d3
+    801 = 13 parts
+    802 = 11 rest
+  node 17 group d3
+    801 = 15 parts
+    802 = 11 match
+  node 18 merge
+    first = 16 901
+    second = 17 901
+    common_only = value
+  node 19 attr.join_equal
+    param prefix "to_"
+    param ref ""
+    items = 18 items
+    from = 18 items
+    before = none
+    one_to_one = value
+  node 20 wire.span
+    pairs = 19 match
+    sag = value
+    radius = value
+    of_span = value
+    material = value
+  node 21 assembly.add
+    before = none
+    name = value
+    items = 20 items
+  node 22 place.points
+    before = none
+  node 23 attr.get
+    param name "key"
+    items = 22 items
+  node 24 column.by_text
+    keys = 23 values
+    before = none
+  node 25 attr.get
+    param name "key"
+    items = 22 items
+  node 26 attr.set
+    param name "arm"
+    items = 22 items
+    values = 25 values
+  node 27 attr.set
+    param name "scale"
+    items = 26 items
+    values = 24 values
+  node 28 profile.rect
+    width = value
+    depth = value
+  node 29 series
+    first = value
+    count = value
+  node 30 attr.get
+    param name "number"
+    items = 29 items
+  node 31 column.math
+    param op mul
+    a = 30 values
+    b = none
+    number = value
+  node 32 column.math
+    param op add
+    a = 31 values
+    b = none
+    number = value
+  node 33 attr.set
+    param name "height"
+    items = 29 items
+    values = 32 values
+  node 34 extrude
+    profile = 28 profile
+    storeys = 33 items
+    base = value
+    parapet = value
+  node 35 body.finish
+    shape = 34 shape
+    inside = value
+  node 36 proto.make.body
+    content = 35 body
+    before = none
+  node 37 place.at
+    frames = 27 items
+    prototype = 36 prototype
+    mirror = value
+  node 38 assembly.table
+    parts = 15 parts
+    name = value
+  node 39 assembly.table
+    parts = 13 parts
+    name = value
+  node 40 merge
+    first = 39 items
+    second = 38 items
+    common_only = value
+  node 41 merge
+    first = 40 items
+    second = 37 items
+    common_only = value
+  result 901 = 7 items
+  result 902 = 13 parts
+  result 903 = 15 parts
+  result 904 = 21 parts
+  result 905 = 19 rest
+  result 906 = 18 items
+  result 907 = 41 items
+end

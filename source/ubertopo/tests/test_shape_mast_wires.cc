@@ -1,9 +1,10 @@
 /* Wires between masts that are copies of finished assemblies (docs/plans/2026-12-29-wires-between-copies.md): the two ends
  * of each wire against a search over all insulators, on lines of one or two kinds of masts with poses. The other checks
- * are on groups, copies of copies, the mistakes that the ops notice, and the texts data/proc/mast_line.*.
+ * are on groups, copies of copies, the mistakes that the ops notice, and the texts data/proc/mast_line.* and
+ * mast_line_merged.*, whose wires are the same. Lines with three kinds of masts use `merge`, too.
  *
  *   test_shape_mast_wires              the tests
- *   test_shape_mast_wires --write DIR  writes the texts of the graph and its hashes to DIR
+ *   test_shape_mast_wires --write DIR  writes the texts of both graphs and their hashes to DIR
  *   test_shape_mast_wires --times      times with 300 to 20,000 masts */
 
 #include "support/proc_copy_row_keys.h"
@@ -14,6 +15,7 @@
 
 #include <array>
 #include <random>
+#include <set>
 
 using namespace ubertopo;
 using namespace ubertopo::proc;
@@ -239,6 +241,47 @@ void test_random_lines()
   UT_CHECK(wires > 100 && free > 0);
 }
 
+/* Three kinds of masts in one line. After `merge`, one join and one wire.span make the wires between all of them. */
+void test_three_kinds()
+{
+  const LineMast masts[3] = {{8, 1}, {10, 2}, {9, 1, true, true}};
+  int wires = 0;
+  for (int seed = 0; seed < 8; seed++) {
+    const bool closed = seed % 2 == 1;
+    DefMaker d(ops(), "d1");
+    const std::string places = add_line_places(d, kPath, 12 + seed, closed);
+    const auto split = [&](const std::string &items, const char *name, double share) {
+      return d.add("filter", {{"items", items}, {"flags", add_flags(d, items, seed, name, share)}});
+    };
+    const std::string one = split(places, "one", 0.34), two = split(rest_of(one), "two", 0.5);
+    const std::string kinds[3] = {one, two, rest_of(two)};
+    std::string ends;
+    d.out("coll", places);
+    for (int kind = 0; kind < 3; kind++) {
+      const std::string copies =
+          add_copies(d, add_line_mast(d, masts[kind]), kinds[kind], {{"pan", "number", 9}}, ops());
+      const std::string own = add_line_ends(d, copies, kinds[kind]);
+      ends = kind == 0 ? own : add_merged(d, ends, own);
+      d.out("coll", kinds[kind]);
+    }
+    JoinOptions once;
+    once.one_to_one = true;
+    const std::string pairs = add_equal_join(d, ends, ends, kNextMast, ops(), once);
+    d.out("coll", ends);
+    d.out("coll", add_line_wires(d, pairs));
+    d.out("coll", rest_of(pairs));
+    LineBench b({&d});
+    b.run_ok();
+    UT_CHECK(b.coll(1).size() > 0 && b.coll(2).size() > 0 && b.coll(3).size() > 0);
+    std::vector<End> all;
+    add_ends(b.coll(4), b.coll(0), "slot", all);
+    UT_CHECK(fits({&b.coll(5)}, all, all, b.coll(0).size(), closed));
+    UT_CHECK(b.coll(5).size() + b.coll(6).size() == b.coll(4).size());
+    wires += b.coll(5).size();
+  }
+  UT_CHECK(wires > 100);
+}
+
 /* ---- Other wires ---- */
 
 /** Copies of one mast at @p places with a pose each. */
@@ -445,25 +488,30 @@ void test_mistakes()
   }
 }
 
-/* ---- data/proc/mast_line.* ---- */
+/* ---- data/proc/mast_line.* and mast_line_merged.* ---- */
 
-void test_texts()
+/** Runs @p b and compares it with the files `GRAPH.*.txt`, whose texts have to give the same. */
+void check_texts(MastLineBench &b, const std::string &name)
 {
-  MastLineBench b;
-  for (const auto &[name, text] : mast_line_files(b)) {
-    UT_CHECK(text == read_file("mast_line." + name + ".txt"));
+  for (const auto &[file, text] : mast_line_files(b)) {
+    UT_CHECK(text == read_file(name + "." + file + ".txt"));
   }
-  /* the text alone gives the same */
-  const std::string graph = read_file("mast_line.graph.txt"), values = read_file("mast_line.values.txt");
+  const std::string graph = read_file(name + ".graph.txt"), values = read_file(name + ".values.txt");
   Bench read;
   read.table = &ops();
   read.options.tier = RunTier::Strict;
   read.use(graph);
+  UT_CHECK(view(write_graph(read.program, *read.table, read.layout).text) == graph);
   Error error;
   UT_CHECK(read_values(values, read.program, *read.table, read.layout, hash_graph_text(graph), Limits(), read.values, error));
   read.run_ok();
-  UT_CHECK(is_text(output_hashes(read.r), read_file("mast_line.expected.txt").c_str()));
+  UT_CHECK(is_text(output_hashes(read.r), read_file(name + ".expected.txt").c_str()));
+}
 
+void test_texts()
+{
+  MastLineBench b;
+  check_texts(b, "mast_line");
   std::vector<End> ends;
   std::vector<const Collection *> wires;
   for (const int output : {mast_line::kEnds, mast_line::kTowerEnds}) {
@@ -488,6 +536,50 @@ void test_texts()
     UT_CHECK(at >= 0 && ends_there.find("slot")->text(at) == between.find("slot")->text(row));
     UT_CHECK((*ends_there.find("copy_of")->refs())[at] == (*between.find("mast_next")->refs())[row]);
   }
+}
+
+/** The slot of a wire and its points in the world, from its first end. */
+using WireCurve = std::pair<std::string, std::vector<double>>;
+void add_curves(const Collection &wires, std::multiset<WireCurve> &out)
+{
+  constexpr int kParts = 32;
+  const Placements rows = placements_of(wires);
+  for (int row = 0; row < wires.size(); row++) {
+    const WireShape shape(body_of(wires, row));
+    std::vector<double> points;
+    for (int i = 0; i <= kParts; i++) {
+      double at[3];
+      Point world;
+      shape.at(double(i) / kParts, at);
+      rows.matrix(row).point(at, world.data());
+      points.insert(points.end(), world.begin(), world.end());
+    }
+    out.insert({std::string(wires.find("slot")->text(row)), points});
+  }
+}
+
+/* One join for all wires gives the wires of the four joins of mast_line, to the last bit. */
+void test_merged_texts()
+{
+  namespace merged = mast_line_merged;
+  MastLineBench four, one(mast_line_merged_defs());
+  check_texts(one, "mast_line_merged");
+  four.run_ok();
+  std::multiset<WireCurve> before, now;
+  for (const int output : {mast_line::kMasts, mast_line::kTowers}) {
+    add_curves(four.tables(output).items(3), before);
+    add_curves(four.tables(output).items(4), before);
+  }
+  add_curves(one.tables(merged::kWires).items(0), now);
+  UT_CHECK(now.size() == 18 && now == before);
+  UT_CHECK(one.coll(merged::kFree).size() == 6 && one.coll(merged::kEnds).size() == 24);
+
+  /* the arms of both kinds, which are copies, and one that isn't */
+  const Collection &arms = one.coll(merged::kArms);
+  UT_CHECK(is_text(cells_text(*arms.find("arm")), "string high high high high high high high low high low spare"));
+  UT_CHECK(is_text(cells_text(*arms.find("copy_of"), one.coll(merged::kPlaces).ids().get()), "ref 0 1 4 5 6 7 2 2 3 3 -"));
+  UT_CHECK(is_text(cells_text(*arms.find("scale")), "float 1 1 1 1 1 1 1 1 1 1 1.5"));
+  UT_CHECK(arms.find("mate")->text(9) == "revolute" && arms.find("mate")->text(10) == "fastened");
 }
 
 /* ---- Times ---- */
@@ -528,7 +620,8 @@ void print_times()
 int main(int argc, char **argv)
 {
   if (argc == 3 && !strcmp(argv[1], "--write")) {
-    write_mast_line_files(argv[2]);
+    write_mast_line_files(argv[2], "mast_line", mast_line_defs());
+    write_mast_line_files(argv[2], "mast_line_merged", mast_line_merged_defs());
     return ut_test_end();
   }
   if (argc == 2 && !strcmp(argv[1], "--times")) {
@@ -536,11 +629,13 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   test_random_lines();
+  test_three_kinds();
   test_other_ends();
   test_copied_line();
   test_groups();
   test_lamp_keys();
   test_mistakes();
   test_texts();
+  test_merged_texts();
   return ut_test_end();
 }
