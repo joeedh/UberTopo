@@ -151,12 +151,15 @@ enum class CrossingRule : uint8_t {
 };
 
 /** The crossings that the rule allows, for a caller that wants to know them. An unfiltered validate_global with
- * CrossingRule::Marked adds the pairs that it finds, which takes an exact test for each pair of marked faces close to each
- * other. Once `most` are listed and one more is found, it sets `more` and leaves such pairs out as it does without this. */
+ * CrossingRule::Marked fills it by a search of its own among the faces that may cross, since the check for faults never looks
+ * at such pairs. That takes an exact test for each two of them close to each other. The search goes from face to face and
+ * ends once `most` pairs are listed and one more is found, so a mesh with many crossings costs little. */
 struct AllowedCrossings {
   uint32_t most = 256;
   std::vector<std::pair<uint32_t, uint32_t>> pairs; /* rows of faces, the smaller first, ascending */
   bool more = false;
+  uint32_t searched = 0; /* for tests: the faces whose neighbours were looked for */
+  uint64_t tested = 0;   /* for tests: the pairs of faces with boxes that meet */
 
   void add(uint32_t f, uint32_t g)
   {
@@ -207,11 +210,14 @@ struct IdOracle {
   virtual uint32_t count(ident::ElemKind kind, ident::PersistentId id) const = 0;
 };
 
-/** What the check for crossing faces did (validate_global_grid), for tests:
- * a count is the same on every machine, unlike a time. It adds to the counts. */
+/** What the check for crossing faces did, for tests: a count is the same on
+ * every machine, unlike a time. It adds to the counts. The comments are about
+ * validate_global_grid. In an unfiltered validate_global `pairs` are pairs of
+ * faces, `full` the exact tests of an edge or a wire's segment with a triangle,
+ * and `trees` stays 0. */
 struct CrossingWork {
-  uint64_t faces = 0; /* listed faces whose surroundings were searched */
-  uint64_t trees = 0; /* trees over the mesh's triangles that were built for the search */
+  uint64_t faces = 0; /* listed faces whose surroundings were searched, but for those with nothing to search in */
+  uint64_t trees = 0; /* trees over the mesh's triangles that were built: two if some faces may cross and others may not */
   uint64_t candidates = 0; /* what lay in the grid's cells or the tree's leaves that were searched */
   uint64_t pairs = 0; /* pairs of triangles with boxes that meet */
   uint64_t full = 0;  /* the pairs of these that the cheap test left open (triangle_pair.h) */
@@ -270,12 +276,14 @@ struct ValidateFilter {
 /** Embedding and global layers (validate_geom.cc); run only on complexes
  * that pass the combinatorial layer. A null filter checks everything.
  * @p rule: the crossings that validate_global leaves out. @p allowed, if set,
- * gets those; only without a filter. */
+ * gets those; only without a filter. @p work, if set, counts what the search for
+ * faults did, also only without a filter, which has its own. */
 template <geom::CoordType C>
 void validate_embedding(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *filter = nullptr);
 template <geom::CoordType C>
 void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *filter = nullptr,
-                     CrossingRule rule = CrossingRule::Marked, AllowedCrossings *allowed = nullptr);
+                     CrossingRule rule = CrossingRule::Marked, AllowedCrossings *allowed = nullptr,
+                     CrossingWork *work = nullptr);
 
 /** The embedding layer's curve checks (validate_curves.cc): CurveKind,
  * CurveRange, CurveEndpoint, GeometryUnsupported. Edges only. */
@@ -360,9 +368,12 @@ template <geom::CoordType C> ValidationReport validate_local(const Complex<C> &k
 extern template void validate_embedding<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *);
 extern template void validate_embedding<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *);
 extern template void validate_embedding<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *);
-extern template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *);
-extern template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *);
-extern template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *);
+extern template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *,
+                                             CrossingWork *);
+extern template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *,
+                                            CrossingWork *);
+extern template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *,
+                                                    CrossingWork *);
 #define UT_VGRID_EXTERN(C)                                                                                            \
   extern template void validate_global_grid<C>(const Complex<C> &, ValidationReport &, const ValidateFilter &,        \
                                                const FaceGrid &, CrossingRule);

@@ -279,6 +279,45 @@ template <geom::CoordType C> struct FaceMesh {
   double lo[3], hi[3];
 };
 
+/* Boxes of faces, and a tree over them. Its memory is linear in the faces; a
+ * grid's isn't, as one long sloped face among small ones has a box of millions
+ * of cells of their size. */
+struct FaceBoxes {
+  util::Vector<spatial::Box> boxes;
+  util::Vector<uint32_t> face; /* of each box, ascending */
+  spatial::BoxTree tree;       /* empty until build() */
+
+  int size() const
+  {
+    return int(boxes.size());
+  }
+  void add(const spatial::Box &b, uint32_t f)
+  {
+    boxes.append(b);
+    face.append(f);
+  }
+  void build()
+  {
+    if (size()) {
+      tree.build(std::span<const spatial::Box>(boxes.data(), size_t(boxes.size())));
+    }
+  }
+  /* appends the faces whose closed box meets b, in no order; returns how many it looked at */
+  uint64_t near(const spatial::Box &b, util::Vector<uint32_t, 16> &out) const
+  {
+    uint64_t looked_at = 0;
+    tree.for_each_leaf(b, [&](uint32_t first, uint32_t count) {
+      looked_at += count;
+      for (const uint32_t i : tree.order().subspan(first, count)) {
+        if (boxes[i].overlaps(b)) {
+          out.append(face[i]);
+        }
+      }
+    });
+    return looked_at;
+  }
+};
+
 /* closed boxes (lo xyz, hi xyz) overlap */
 inline bool boxes_meet(const double *a, const double *b)
 {
@@ -289,7 +328,7 @@ inline bool boxes_meet(const double *a, const double *b)
 
 template <geom::CoordType C>
 void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *flt, CrossingRule rule,
-                     AllowedCrossings *allowed)
+                     AllowedCrossings *allowed, CrossingWork *work)
 {
   if (flt) {
     /* filtered: through the face-box grid (validate_grid.cc); a caller
@@ -402,11 +441,19 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
     }
   }
 
-  /* Candidate faces: a box tree over the faces' boxes. Its memory is linear in
-   * the faces; a grid's isn't, as one long sloped face among small ones has a
-   * box of millions of cells of their size. */
-  util::Vector<spatial::Box> boxes;
-  util::Vector<uint32_t> box_face; /* the face of each box, ascending */
+  util::Vector<uint32_t> wires; /* edges without faces */
+  {
+    const auto &ec = k.edges.template get<".e.c">();
+    for (uint32_t w = 0; w < k.edges.capacity(); w++) {
+      if (k.edges.live(w) && ec[w] == NONE) {
+        wires.append(w);
+      }
+    }
+  }
+  /* Candidate faces: those that may cross each other in one tree, all others in
+   * a second. A face that may cross asks only the second, so permitted pairs
+   * are never found, however dense they lie. Without marks all are in `fixed`. */
+  FaceBoxes fixed, may;
   for (uint32_t f = 0; f < F; f++) {
     if (!k.faces.live(f)) {
       continue;
@@ -415,32 +462,37 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
     std::copy_n(mesh[f].lo, 3, b.lo);
     std::copy_n(mesh[f].hi, 3, b.hi);
     if (b.lo[0] <= b.hi[0] && b.lo[1] <= b.hi[1] && b.lo[2] <= b.hi[2]) { /* else it has no points */
-      boxes.append(b);
-      box_face.append(f);
+      (rule == CrossingRule::Marked && may_cross<C>(k, FaceRef(f)) ? may : fixed).add(b, f);
     }
   }
-  if (boxes.size() == 0) {
+  if (fixed.size() + may.size() == 0) {
     return;
   }
-  spatial::BoxTree tree;
-  tree.build(std::span<const spatial::Box>(boxes.data(), size_t(boxes.size())));
-  /* the faces whose closed box meets b, ascending */
-  auto faces_near = [&](const spatial::Box &b, util::Vector<uint32_t, 16> &out) {
+  fixed.build();
+  if (fixed.size() || wires.size() || allowed) { /* else nothing asks it */
+    may.build();
+  }
+  /* the faces whose closed box meets b, ascending; with those that may cross, or without */
+  auto faces_near = [&](const spatial::Box &b, bool with_may, util::Vector<uint32_t, 16> &out) {
     out.clear();
-    tree.for_each_leaf(b, [&](uint32_t first, uint32_t count) {
-      for (const uint32_t i : tree.order().subspan(first, count)) {
-        if (boxes[i].overlaps(b)) {
-          out.append(box_face[i]);
-        }
-      }
-    });
+    uint64_t looked_at = fixed.near(b, out);
+    if (with_may) {
+      looked_at += may.near(b, out);
+    }
     std::sort(out.begin(), out.end());
+    if (work) {
+      work->candidates += looked_at;
+    }
   };
   auto pos = [&](uint32_t v) -> const P & { return sk.pos(v); };
 
+  CrossingWork *counted = work; /* null while the permitted pairs are listed */
   /* does segment (p, q) of face f meet triangle t of face g other than at
    * shared vertices and along shared edges? */
   auto bad_contact = [&](uint32_t p, uint32_t q, bool pq_boundary, const std::array<uint32_t, 3> &t, const Shared &sh) {
+    if (counted) {
+      counted->full++;
+    }
     return vdetail::bad_contact<C>(
         sk, p, q, pq_boundary, t, [&](uint32_t v) { return sh.vert(v); }, [&](uint32_t a, uint32_t b) { return sh.edge(a, b); });
   };
@@ -489,34 +541,59 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
     return bad;
   };
   util::Vector<uint32_t, 16> cand;
-  for (int i = 0; i < boxes.size(); i++) {
-    const uint32_t f = box_face[i];
-    const bool may = rule == CrossingRule::Marked && may_cross<C>(k, FaceRef(f));
-    faces_near(boxes[i], cand);
+  /* all faces in ascending order, from both lists, so the reports come in the
+   * same order as from one. If all may cross, there is nothing to look for */
+  for (int i = 0, j = 0; fixed.size() && (i < fixed.size() || j < may.size());) {
+    const bool f_may = i == fixed.size() || (j < may.size() && may.face[j] < fixed.face[i]);
+    const FaceBoxes &from = f_may ? may : fixed;
+    const int at = f_may ? j++ : i++;
+    const uint32_t f = from.face[at];
+    faces_near(from.boxes[at], !f_may, cand);
+    if (work) {
+      work->faces++;
+    }
     for (const uint32_t g : cand) {
       if (g <= f) {
         continue;
       }
-      if (may && may_cross<C>(k, FaceRef(g))) {
-        if (allowed && !allowed->more && faces_meet(f, g)) {
-          allowed->add(f, g);
-        }
+      if (work) {
+        work->pairs++;
       }
-      else if (faces_meet(f, g)) {
+      if (faces_meet(f, g)) {
         rep.add(VC::FaceIntersection, ElemKind::Face, f, g, crossing_note<C>(k, FaceRef(f), FaceRef(g)));
       }
     }
   }
+  /* the crossings that the rule allows, in the same order. One face's
+   * neighbours at a time, so that a full list ends it early in a dense mesh */
+  counted = nullptr;
+  for (int i = 0; allowed && !allowed->more && i < may.size(); i++) {
+    const uint32_t f = may.face[i];
+    allowed->searched++;
+    cand.clear();
+    may.near(may.boxes[i], cand);
+    std::sort(cand.begin(), cand.end());
+    for (const uint32_t g : cand) {
+      if (g <= f) {
+        continue;
+      }
+      allowed->tested++;
+      if (faces_meet(f, g)) {
+        allowed->add(f, g);
+        if (allowed->more) {
+          break;
+        }
+      }
+    }
+  }
+
+  counted = work;
 
   /* wires against faces (plan P3b W8, C5) */
   {
-    const auto &ec = k.edges.template get<".e.c">();
     const auto &econt = k.edges.template get<".e.container">();
     const auto &vcont = k.verts.template get<".v.container">();
-    for (uint32_t w = 0; w < k.edges.capacity(); w++) {
-      if (!k.edges.live(w) || ec[w] != NONE) {
-        continue;
-      }
+    for (const uint32_t w : wires) {
       const auto wv = k.edge_verts(EdgeRef(w));
       const uint32_t p = wv[0].i, q = wv[1].i;
       /* the wire's skeleton chain p, interior points, q (plan P4b §12 E) */
@@ -532,7 +609,7 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
         const double d[3] = {a[0], a[1], a[2]};
         box.add(d);
       }
-      faces_near(box, cand);
+      faces_near(box, true, cand); /* a mark lets no wire through */
       const ident::ContainerRef wc = econt[w];
       for (uint32_t f : cand) {
         if (!ensure(f, false)) {
@@ -582,8 +659,11 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
 template void validate_embedding<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *);
 template void validate_embedding<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *);
 template void validate_embedding<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *);
-template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *);
-template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *);
-template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *);
+template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *,
+                                      CrossingWork *);
+template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *,
+                                     CrossingWork *);
+template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *, CrossingRule, AllowedCrossings *,
+                                             CrossingWork *);
 
 } // namespace ubertopo::topo
