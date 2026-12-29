@@ -11,7 +11,6 @@ namespace {
 
 namespace shape = ubertopo::shape;
 using proc::Datum;
-using proc::Value;
 using test::DefMaker;
 
 /* The tables of all placements in their order, such as "posts posts rails". */
@@ -44,19 +43,10 @@ std::string add_boxes(DefMaker &d, const std::vector<const char *> &keys, double
 {
   return test::add_instances(d, keyed_rows(d, keys, y), test::add_box_part(d, {1, 1, 1}, 0, {}));
 }
-/* A body that isn't placed: a cube. */
+/* A body that isn't placed. */
 std::string add_cube(DefMaker &d, double size)
 {
-  const std::string plan = d.add("profile.rect", {{"width", test::number(size)}, {"depth", test::number(size)}});
-  const std::string rows = d.add("series", {{"first", test::whole(0)}, {"count", test::whole(1)}});
-  const std::string height = d.add(
-      "column.math", {{"a", test::get_column(d, rows, "number")}, {"op", "add"}, {"number", test::number(size)}});
-  const std::string shape = d.add("extrude", {{"profile", plan},
-                                              {"storeys", test::set_column(d, rows, "height", height)},
-                                              {"base", test::number(0)}});
-  Value solid, quick;
-  solid.i = 1;
-  return d.add("body.finish", {{"shape", shape}, {"inside", solid}, {"check", quick}});
+  return test::add_box_body(d, {size, size, size}, 0);
 }
 
 void test_names()

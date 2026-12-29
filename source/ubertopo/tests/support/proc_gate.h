@@ -27,9 +27,8 @@ struct GateNodes {
   int64_t joint = 0;
 };
 
-/** A solid box whose lowest corner is at (0, 0, @p base), as a prototype. */
-inline std::string add_box_part(DefMaker &d, std::array<double, 3> size, double base,
-                                const std::vector<ConnectorEntry> &connectors)
+/** A solid box whose lowest corner is at (0, 0, @p base), as a body. */
+inline std::string add_box_body(DefMaker &d, std::array<double, 3> size, double base)
 {
   const auto times = [&](const std::string &values, const char *op, double by) {
     return d.add("column.math", {{"a", values}, {"op", op}, {"number", number(by)}});
@@ -41,8 +40,14 @@ inline std::string add_box_part(DefMaker &d, std::array<double, 3> size, double 
       "extrude", {{"profile", plan}, {"storeys", set_column(d, storey, "height", height)}, {"base", number(base)}});
   Value solid, quick;
   solid.i = 1;
-  const std::string body = d.add("body.finish", {{"shape", shape}, {"inside", solid}, {"check", quick}});
-  return d.add("proto.make.body", {{"content", body}, {"connectors", connector_list(connectors, product_table())}});
+  return d.add("body.finish", {{"shape", shape}, {"inside", solid}, {"check", quick}});
+}
+/** The same box as a prototype. */
+inline std::string add_box_part(DefMaker &d, std::array<double, 3> size, double base,
+                                const std::vector<ConnectorEntry> &connectors)
+{
+  return d.add("proto.make.body", {{"content", add_box_body(d, size, base)},
+                                   {"connectors", connector_list(connectors, product_table())}});
 }
 
 /** Adds the graph and its outputs to @p d, which has to have the ops of product_table(). */
