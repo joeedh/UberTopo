@@ -258,8 +258,9 @@ void test_three_kinds()
     std::string ends;
     d.out("coll", places);
     for (int kind = 0; kind < 3; kind++) {
+      /* the pan goes from -180 to 180 degrees, and a line here has up to 26 masts */
       const std::string copies =
-          add_copies(d, add_line_mast(d, masts[kind]), kinds[kind], {{"pan", "number", 9}}, ops());
+          add_copies(d, add_line_mast(d, masts[kind]), kinds[kind], {{"pan", "number", 5}}, ops());
       const std::string own = add_line_ends(d, copies, kinds[kind]);
       ends = kind == 0 ? own : add_merged(d, ends, own);
       d.out("coll", kinds[kind]);
