@@ -192,8 +192,9 @@ if (UBERTOPO_COREDCC)
   add_library(ubertopo_dcc_proc STATIC
     dcc/proc/kind.cc dcc/proc/read_definition.cc dcc/proc/bridge.cc dcc/proc/generated_block.cc
     dcc/proc/generated_commands.cc dcc/proc/generated_picking.cc dcc/proc/generated_faces.cc
-    dcc/proc/generated_wires.cc dcc/proc/generated_copies.cc dcc/proc/generated_row_keys.cc dcc/proc/generators.cc
-    dcc/proc/height_block.cc dcc/proc/height_commands.cc dcc/proc/kit.cc)
+    dcc/proc/generated_wires.cc dcc/proc/generated_copies.cc dcc/proc/generated_row_keys.cc
+    dcc/proc/generated_tables.cc dcc/proc/generators.cc dcc/proc/height_block.cc dcc/proc/height_commands.cc
+    dcc/proc/kit.cc)
   target_link_libraries(ubertopo_dcc_proc PUBLIC ubertopo_proc ubertopo_shape ubertopo_generators ubertopo_dcc
                         coredcc_graph)
 endif()

@@ -49,6 +49,9 @@ struct PlacedBody {
   int64_t output = 0;
   /** The key of its row, or empty. A mesh doesn't have it: a host that wants it keeps it beside the mesh. */
   string row_key;
+  /** The table that it is in: the name in an assembly, or else the `name` that add_bodies() got. A mesh doesn't have
+   * this either. */
+  string table;
 
   const Body &content() const
   {
@@ -66,7 +69,8 @@ enum class BodyList : uint8_t {
 };
 
 /** Adds the bodies in @p value to @p out: a body itself, those of a table of instances, or those of an assembly.
- * @p type is the type of the output that gave the value, which can be `none`. @p name is what a message calls it.
+ * @p type is the type of the output that gave the value, which can be `none`. @p name is what a message calls it, and
+ * the PlacedBody::table of what isn't in an assembly.
  *
  * The column `material` of a table is PlacedBody::material, and `key` is PlacedBody::row_key. One that isn't text means
  * something else and is ignored. */

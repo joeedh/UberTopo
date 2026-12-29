@@ -33,7 +33,9 @@ static const Cells *find_text(const Collection &items, const char *name)
   return cells && cells->type() == CellType::String ? cells : nullptr;
 }
 
-static BodyList add_rows(const Collection &items, std::string_view name, Vector<PlacedBody, 1> &out, string &why)
+/* @p name is for messages. */
+static BodyList add_rows(const Collection &items, std::string_view name, std::string_view table_name,
+                         Vector<PlacedBody, 1> &out, string &why)
 {
   if (!items.find(proc::kPrototypeColumn)) {
     return BodyList::NotDrawable;
@@ -62,6 +64,7 @@ static BodyList add_rows(const Collection &items, std::string_view name, Vector<
     return BodyList::Wrong;
   }
   const Cells *material = find_text(items, kMaterialColumn), *key = find_text(items, kKeyColumn);
+  const string table(std::string(table_name).c_str());
   for (int i = 0; i < rows.size(); i++) {
     PlacedBody b;
     b.body = rows.prototype(i).content().shared_object();
@@ -69,6 +72,7 @@ static BodyList add_rows(const Collection &items, std::string_view name, Vector<
     b.matrix = rows.matrix(i);
     b.mirrored = rows.is_mirrored(i);
     b.scale = rows.scale(i);
+    b.table = table;
     if (material) {
       b.material = string(std::string(material->text(i)).c_str());
     }
@@ -93,17 +97,19 @@ BodyList add_bodies(const proc::OpTable &table, proc::TypeId type, const proc::D
   if (body) {
     PlacedBody b;
     b.body = value.shared_object();
+    b.table = string(std::string(name).c_str());
     out.append(std::move(b));
     return BodyList::Added;
   }
   if (rows) {
-    return add_rows(static_cast<const Collection &>(*value.object()), name, out, why);
+    return add_rows(static_cast<const Collection &>(*value.object()), name, name, out, why);
   }
   const auto &tables = static_cast<const proc::AssemblyTables &>(*value.object());
   BodyList all = tables.size() > 0 ? BodyList::NotDrawable : BodyList::Added;
   for (int i = 0; i < tables.size(); i++) {
-    const std::string table_name = std::string(name) + ", table `" + tables.name(i).c_str() + "`";
-    const BodyList one = add_rows(tables.items(i), table_name, out, why);
+    const std::string_view table_name = text_of(tables.name(i));
+    const std::string called = std::string(name) + ", table `" + std::string(table_name) + "`";
+    const BodyList one = add_rows(tables.items(i), called, table_name, out, why);
     if (one == BodyList::Wrong) {
       return one;
     }
