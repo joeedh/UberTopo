@@ -18,6 +18,10 @@
  *
  * - Open edges (topo/query/open_edges.h) aren't faults. Their loops need sound
  *   links, so they are given only for a valid complex.
+ * - Nor are faces that cross with permission (topo/may_cross.h). They are listed
+ *   for a valid complex, since a pair that is meant to cross and one that
+ *   crosses by accident look alike to the check. Finding them takes exact tests,
+ *   only in a mesh that has marks and only until the list is full.
  *
  * contentHash hashes the complex as it is, also when its regions are out of
  * date: that is a change since the last hash, and it is what a save writes.
@@ -27,7 +31,10 @@
 
 #include "ubertopo/dcc/complex_columns.h"
 #include "ubertopo/dcc/complex_occupancy.h"
+#include "ubertopo/dcc/crossing_text.h"
 #include "ubertopo/topo/io.h"
+#include "ubertopo/topo/may_cross.h"
+#include "ubertopo/topo/query/joined_faces.h"
 #include "ubertopo/topo/query/open_edges.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/validate.h"
@@ -142,6 +149,69 @@ inline coredcc::PropValue issue_value(topo::ValidateCode code, std::string_view 
   return PropValue::ofStruct(std::move(f));
 }
 
+/** An issue's message. Of crossing faces it says how they can be allowed, unless the regions couldn't be built, @p stale:
+ * then it isn't known which faces bound a solid. */
+inline std::string issue_text(const topo::ValidationIssue &i, const Named &n, bool stale)
+{
+  if (i.code != topo::ValidateCode::FaceIntersection || stale) {
+    return topo::validate_code_text(i.code);
+  }
+  return crossing_text(i.crossing, "face " + n.key, "face " + n.face);
+}
+
+/** How many faces of @p k have the mark face_flags::MayCross. */
+template <geom::CoordType C> int64_t count_marked(const topo::Complex<C> &k)
+{
+  int64_t n = 0;
+  k.faces.for_each_live([&](uint32_t f) { n += (k.face_flags(topo::FaceRef(f)) & topo::face_flags::MayCross) != 0; });
+  return n;
+}
+
+/** What crossingsJoinedNote says if there are such pairs. */
+inline constexpr const char *kJoinedNote =
+    "Faces cross that edges join to each other, directly or through other faces. That is fine for a curled leaf or a fold "
+    "of cloth. But if this mesh is meant to enclose something, it may look closed and still enclose nothing: a sheet that "
+    "is joined to a wall and also passes through it connects the inside with the outside.";
+
+/** Sets the outputs about faces that cross with permission. @p marked: how many faces have the mark. @p allowed: the
+ * pairs, if @p valid. */
+template <geom::CoordType C>
+coredcc::Status write_crossings(coredcc::PropertyBag &out, const topo::Complex<C> &k, int64_t marked,
+                                const topo::AllowedCrossings &allowed, bool valid)
+{
+  using coredcc::PropValue;
+  int64_t unused = 0;
+  if (marked && !k.regions_dirty) {
+    k.faces.for_each_live([&](uint32_t f) {
+      const topo::FaceRef face(f);
+      unused += (k.face_flags(face) & topo::face_flags::MayCross) && !topo::bounds_nothing<C>(k, face);
+    });
+  }
+  litestl::util::Vector<PropValue> all, joined;
+  if (valid && !allowed.pairs.empty()) {
+    const std::vector<uint32_t> part = topo::joined_faces(k);
+    for (const auto &[f, g] : allowed.pairs) {
+      const auto pair = [&, f = f, g = g] {
+        litestl::util::Vector<PropValue::Field> v;
+        v.append({"key", PropValue::ofString(face_key(k, f))});
+        v.append({"face", PropValue::ofString(face_key(k, g))});
+        return PropValue::ofStruct(std::move(v));
+      };
+      all.append(pair());
+      if (part[f] == part[g]) {
+        joined.append(pair());
+      }
+    }
+  }
+  const char *note = joined.size() ? kJoinedNote : "";
+  CDCC_TRY(out.set("crossingFaces", PropValue::ofInt(marked)));
+  CDCC_TRY(out.set("crossingUnused", PropValue::ofInt(unused)));
+  CDCC_TRY(out.set("crossings", PropValue::ofList(std::move(all))));
+  CDCC_TRY(out.set("crossingsMore", PropValue::ofBool(valid && allowed.more)));
+  CDCC_TRY(out.set("crossingsJoined", PropValue::ofList(std::move(joined))));
+  return out.set("crossingsJoinedNote", PropValue::ofString(note));
+}
+
 /** The most open edges, and corners of open loops, that validate lists: what a client has to read at once. */
 inline constexpr size_t kMostOpenEdges = 64, kMostLoopCorners = 400;
 
@@ -198,29 +268,39 @@ template <geom::CoordType C> struct ComplexValidate {
     const topo::Complex<C> &k = (*b)->complex();
     topo::ValidationReport rep;
     std::string not_rebuilt; /* why the regions couldn't be */
+    Crossings x;
+    x.marked = validate_detail::count_marked(k);
+    topo::AllowedCrossings *const wanted = x.marked ? &x.allowed : nullptr;
     if (!k.regions_dirty) {
-      rep = topo::validate(k, ValidateLevel::Global);
+      rep = topo::validate(k, ValidateLevel::Global, topo::CrossingRule::Marked, wanted);
     }
     else if (rep = topo::validate(k, ValidateLevel::Combinatorial); rep.ok()) {
       topo::Complex<C> scratch(k);
       topo::RegionReport rr;
       if (topo::build_regions(scratch, rr)) {
-        rep = topo::validate(scratch, ValidateLevel::Global);
-        return write(ctx, scratch, rep, not_rebuilt);
+        rep = topo::validate(scratch, ValidateLevel::Global, topo::CrossingRule::Marked, wanted);
+        return write(ctx, scratch, rep, not_rebuilt, x);
       }
       not_rebuilt = occupancy_detail::regions_why(rr) +
                     ", so whether they match the faces wasn't checked. Fix any other fault listed and run this again";
       rep = topo::validate(k, ValidateLevel::Global);
     }
-    return write(ctx, k, rep, not_rebuilt);
+    return write(ctx, k, rep, not_rebuilt, x);
   }
   UBERTOPO_COLUMN_READER_SLOTS(ComplexValidate)
 
 private:
+  /** How many faces have the mark, and the pairs that cross with it. */
+  struct Crossings {
+    int64_t marked = 0;
+    topo::AllowedCrossings allowed;
+  };
+
   static coredcc::Status write(coredcc::Context &ctx,
                                const topo::Complex<C> &k,
                                const topo::ValidationReport &rep,
-                               const std::string &not_rebuilt)
+                               const std::string &not_rebuilt,
+                               const Crossings &x)
   {
     using coredcc::PropValue;
     constexpr int kMost = int(topo::ValidationReport::kCap);
@@ -232,12 +312,14 @@ private:
       if (int(issues.size()) == kMost) {
         break;
       }
-      issues.append(validate_detail::issue_value(i.code, topo::validate_code_text(i.code), validate_detail::name_of(k, i)));
+      const validate_detail::Named n = validate_detail::name_of(k, i);
+      issues.append(validate_detail::issue_value(i.code, validate_detail::issue_text(i, n, !not_rebuilt.empty()), n));
     }
     const int64_t count = int64_t(rep.total) + (not_rebuilt.empty() ? 0 : 1);
     CDCC_TRY(ctx.outputs()->set("valid", PropValue::ofBool(count == 0)));
     CDCC_TRY(ctx.outputs()->set("issueCount", PropValue::ofInt(count)));
     CDCC_TRY(ctx.outputs()->set("issues", PropValue::ofList(std::move(issues))));
+    CDCC_TRY(validate_detail::write_crossings(*ctx.outputs(), k, x.marked, x.allowed, count == 0));
     return validate_detail::write_open(*ctx.outputs(), k, count == 0);
   }
 };
@@ -266,6 +348,12 @@ template <geom::CoordType C> coredcc::Status register_complex_validate(coredcc::
   using coredcc::PropAccess;
   using coredcc::PropertyDef;
   const auto str = [](const char *n, const char *what) { return PropertyDef::stringProp(n).description(what); };
+  /* a list of pairs of faces */
+  const auto pairs = [&](const char *name, const char *what) {
+    return PropertyDef::listProp(name, PropertyDef::structProp("pair", {str("key", "The key of one of the two faces"),
+                                                                        str("face", "The key of the other")}))
+        .description(what);
+  };
   const auto block = [](const char *what) {
     return PropertyDef::pointerProp("block", coredcc::StructId()).access(PropAccess::NotRemembered).description(what);
   };
@@ -276,7 +364,8 @@ template <geom::CoordType C> coredcc::Status register_complex_validate(coredcc::
                    "first, then intersections and whether the regions match the faces. Edits check only what they "
                    "touch, so run this after building or editing. A later stage runs only if the earlier ones found "
                    "nothing, so run it again after a fix. A mesh with holes in it is valid: openEdgeCount tells whether it is "
-                   "closed. Changes nothing")
+                   "closed. So is one whose sheets cross with permission (ubertopo.complex.setCrossing): crossings lists "
+                   "them. Changes nothing")
       .flags(coredcc::CommandFlags::NoUndo)
       .input(block("The complex to check"))
       .output(PropertyDef::boolProp("valid").description("True if no fault was found"))
@@ -311,7 +400,24 @@ template <geom::CoordType C> coredcc::Status register_complex_validate(coredcc::
                                                                                       "order. ubertopo.complex.addFace "
                                                                                       "takes them as keys")}))
                   .description("Those outlines, the shortest first, up to 400 corners in all. Each is a hole, or the "
-                               "outside of a sheet, and it may not be flat"));
+                               "outside of a sheet, and it may not be flat"))
+      .output(PropertyDef::intProp("crossingFaces")
+                  .description("How many faces may cross others: those with the mark that ubertopo.complex.setCrossing "
+                               "sets"))
+      .output(PropertyDef::intProp("crossingUnused")
+                  .description("How many of them bound a solid, so that the mark does nothing. 0 also if the faces' "
+                               "regions couldn't be built"))
+      .output(pairs("crossings",
+                    "The faces that cross, touch or lie on each other with permission, each pair once, up to 256. Empty "
+                    "if valid is false"))
+      .output(PropertyDef::boolProp("crossingsMore")
+                  .description("True if there are more pairs than crossings lists. The search stopped there"))
+      .output(pairs("crossingsJoined",
+                    "Those of the pairs in crossings whose faces are joined by edges: a path leads from one to the other "
+                    "from face to face over shared edges, through any faces. A shared corner doesn't join"))
+      .output(str("crossingsJoinedNote",
+                  "What that can mean, if crossingsJoined has any: such a mesh may look closed and still enclose "
+                  "nothing. Otherwise empty"));
   CDCC_TRY(coredcc::addNativeCommand<ComplexValidate<C>>(rt, std::move(check)).status());
 
   coredcc::CommandDef hash(kComplexContentHashCommand);
