@@ -56,18 +56,39 @@ template <geom::CoordType C> Box tri_box(const Skeleton<C> &k, const Tri &t)
  * searched for, and at least kTreeLeast of them. Where faces are short and
  * wide, building it pays only from about a half (bench_crossing_tree.cc). */
 constexpr uint64_t kTreeShare = 2, kTreeLeast = 64;
+/** If only faces that may cross are searched for: the most faces that the mesh
+ * has for each such triangle, or counting them would take too long. */
+constexpr uint64_t kCountShare = 64;
+
+template <geom::CoordType C> bool may_cross_by(const Complex<C> &k, uint32_t f, CrossingRule rule)
+{
+  return rule == CrossingRule::Marked && may_cross<C>(k, FaceRef(f));
+}
 
 /** Whether a tree over the whole mesh pays when @p searched triangles are
  * searched for, @p largest of them in one face. Counted in triangles, as one
  * face can have thousands; a wire counts as one. Stops counting once the mesh
  * has too many, and a mesh with that many faces isn't counted at all, so a
  * small edit is settled at once. A face isn't tested against itself, so there
- * must also be enough beside the largest. */
+ * must also be enough beside the largest.
+ *
+ * Without @p with_may the faces that may cross get no tree (TwoTrees::fill).
+ * Then only the others count, and what is searched for isn't among them. */
 template <geom::CoordType C>
-bool tree_pays(const Complex<C> &k, const TessCache<C> &tc, const FaceGrid &grid, uint64_t searched, uint64_t largest)
+bool tree_pays(const Complex<C> &k, const TessCache<C> &tc, const FaceGrid &grid, uint64_t searched, uint64_t largest,
+               bool with_may)
 {
   const uint64_t most = searched * kTreeShare;
   uint64_t all = grid.wire_count();
+  if (!with_may) {
+    if (searched < kTreeLeast || k.faces.live_count() > searched * kCountShare) {
+      return false;
+    }
+    for (uint32_t f = 0; f < k.faces.capacity() && all <= most; f++) {
+      all += k.faces.live(f) && !may_cross_by<C>(k, f, CrossingRule::Marked) ? tc.slot(f).tris : 0;
+    }
+    return all <= most;
+  }
   if (searched < kTreeLeast || all + k.faces.live_count() > most) {
     return false;
   }
@@ -77,21 +98,45 @@ bool tree_pays(const Complex<C> &k, const TessCache<C> &tc, const FaceGrid &grid
   return all <= most && all >= largest + kTreeLeast;
 }
 
-/** The tree over all triangles of the mesh. */
-template <geom::CoordType C> void fill_tree(const Complex<C> &k, const TessCache<C> &tc, TriangleTree &tree)
-{
-  size_t all = 0;
-  k.faces.for_each_live([&](uint32_t f) { all += tc.slot(f).tris; });
-  tree.reserve(all);
-  k.faces.for_each_live([&](uint32_t f) {
-    const TessFace<C> e = tc.face(f);
-    for (uint32_t t = 0; t < uint32_t(e.tris.size()); t++) {
-      const geom::Triangle &x = e.tris[t];
-      tree.add(box_of<C>(e.pts[x[0]], e.pts[x[1]], e.pts[x[2]]), f, t);
-    }
-  });
-  tree.build();
-}
+/** The mesh's triangles in two trees: those of the faces that may cross each
+ * other, and all others. A face that may cross asks only the second, so what it
+ * may cross is never found. */
+struct TwoTrees {
+  TriangleTree fixed, may;
+
+  /** Without marks, or if @p rule allows nothing, all are in `fixed`. `may`
+   * stays empty unless it is @p wanted. */
+  template <geom::CoordType C> void fill(const Complex<C> &k, const TessCache<C> &tc, CrossingRule rule, bool wanted)
+  {
+    size_t all = 0, crossing = 0;
+    k.faces.for_each_live([&](uint32_t f) { (may_cross_by<C>(k, f, rule) ? crossing : all) += tc.slot(f).tris; });
+    fixed.reserve(all);
+    may.reserve(wanted ? crossing : 0);
+    k.faces.for_each_live([&](uint32_t f) {
+      const bool m = may_cross_by<C>(k, f, rule);
+      if (m && !wanted) {
+        return;
+      }
+      const TessFace<C> e = tc.face(f);
+      for (uint32_t t = 0; t < uint32_t(e.tris.size()); t++) {
+        const geom::Triangle &x = e.tris[t];
+        (m ? may : fixed).add(box_of<C>(e.pts[x[0]], e.pts[x[1]], e.pts[x[2]]), f, t);
+      }
+    });
+    fixed.build();
+    may.build();
+  }
+  /** TriangleTree::query, with the faces that may cross or without. */
+  template <typename F> uint64_t query(const Box &b, uint32_t except, bool with_may, F &&fn) const
+  {
+    const uint64_t looked_at = fixed.query(b, except, fn);
+    return with_may ? looked_at + may.query(b, except, fn) : looked_at;
+  }
+  int built() const
+  {
+    return int(fixed.size() > 0) + int(may.size() > 0);
+  }
+};
 
 /** Candidates from grid entries: whole faces, single triangles of large
  * faces, wires. Sorted and unique after finish(). */
@@ -221,39 +266,51 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     return false;
   };
   uint64_t searched = 0, largest = 0; /* triangles: of all these faces, of one */
-  util::Vector<std::pair<uint32_t, Triangles *>> from;
+  struct From {
+    uint32_t f;
+    bool may; /* cross others that may */
+    Triangles *tris;
+  };
+  util::Vector<From> from;
+  bool all_may = true;
   for (uint32_t f : flt.faces) {
     if (!k.faces.live(f) || ValidateFilter::has(flt.kept, f)) {
       continue;
     }
     if (Triangles *t = tris_of(f)) {
-      from.append({f, t});
+      from.append({f, may_cross_by<C>(k, f, rule), t});
+      all_may = all_may && from.last().may;
       searched += uint64_t(t->list.size());
       largest = std::max(largest, uint64_t(t->list.size()));
     }
   }
-  const bool by_tree = flt.search == CrossingSearch::Auto ? tree_pays<C>(k, *tc, grid, searched, largest) :
+  /* who asks for the faces that may cross: those that may not, and wires */
+  const bool with_may = !all_may || grid.wire_count() > 0;
+  const bool by_tree = flt.search == CrossingSearch::Auto ? tree_pays<C>(k, *tc, grid, searched, largest, with_may) :
                                                             flt.search == CrossingSearch::Tree;
-  TriangleTree tree;
+  TwoTrees trees;
   std::vector<const Triangles *> listed; /* by face, only with the tree: what `tris` has */
   if (by_tree) {
-    fill_tree<C>(k, *tc, tree);
+    trees.fill<C>(k, *tc, rule, with_may);
     listed.resize(k.faces.capacity());
     for (const auto &[f, t] : tris) {
       listed[f] = &t;
     }
   }
   uint64_t candidates = 0;
-  for (const auto &[f, tf_list] : from) {
+  for (const auto &[f, f_may, tf_list] : from) {
+    if (by_tree && f_may && trees.fixed.size() == 0) {
+      tf_list->done = true; /* it may cross all there is */
+      continue;
+    }
     if (flt.work) {
       flt.work->faces++;
     }
-    const bool f_may = rule == CrossingRule::Marked && may_cross<C>(k, FaceRef(f));
     for (const Tri &tf : tf_list->list) {
       const Box b = tri_box<C>(sk, tf);
       cand.clear();
       if (by_tree) {
-        candidates += tree.query(b, f, [&](uint32_t g, uint32_t ti) {
+        candidates += trees.query(b, f, !f_may, [&](uint32_t g, uint32_t ti) {
           if (!listed[g] || !listed[g]->done) {
             cand.tris.append({g, ti});
           }
@@ -274,9 +331,9 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
           }
           cand.add(x);
         });
-      }
-      if (f_may) {
-        cand.drop_faces([&](uint32_t g) { return may_cross<C>(k, FaceRef(g)); });
+        if (f_may) {
+          cand.drop_faces([&](uint32_t g) { return may_cross<C>(k, FaceRef(g)); });
+        }
       }
       cand.finish();
       for (uint32_t w : cand.wires) {
@@ -351,7 +408,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       const auto chain = wire_chain<C>(k, sk, w);
       bool near = false;
       for (int i = 0; i + 1 < chain.size() && !near; i++) {
-        candidates += tree.query(tri_box<C>(sk, {chain[i], chain[i + 1], chain[i + 1]}), NONE, [&](uint32_t g, uint32_t) {
+        candidates += trees.query(tri_box<C>(sk, {chain[i], chain[i + 1], chain[i + 1]}), NONE, true, [&](uint32_t g, uint32_t) {
           near = near || (listed[g] && listed[g]->done);
         });
       }
@@ -361,7 +418,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     }
   }
   if (flt.work) {
-    flt.work->trees += by_tree;
+    flt.work->trees += uint64_t(trees.built());
     flt.work->candidates += candidates;
   }
 
