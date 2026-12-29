@@ -1,6 +1,6 @@
 # Wires between copied masts
 
-- **Status:** draft 3, after two [pressure tests](2026-12-29-wires-between-copies/pressure-test.md) with prototypes. The first changed the design, the second confirmed the new one and corrected details. **Approved** by the owner with both recommendations ([PD-047](../procedural-decisions.md)). **Stage 1 is built** ([outcome](2026-12-29-wires-between-copies/stage-1-ops.md)). Stage 2, forgedcc, is open.
+- **Status:** draft 3, after two [pressure tests](2026-12-29-wires-between-copies/pressure-test.md) with prototypes. The first changed the design, the second confirmed the new one and corrected details. **Approved** by the owner with both recommendations ([PD-047](../procedural-decisions.md)). **Stage 1 is built** ([outcome](2026-12-29-wires-between-copies/stage-1-ops.md)). **Stage 2, forgedcc, is built** ([outcome](2026-12-29-wires-between-copies/stage-2-forgedcc.md)).
 - **Where it comes from:** the open point "An op that gives a table back out of an assembly" in the [task list](procedural-tasklist.md#from-plan-9), and the doubts of [stage 4 of plan 9](2026-12-28-small-site-outcome/stage-4-copies.md#doubts).
 - **Marks:** [read] in the source at `b74b058`, [prototype] run in a pressure test, [inferred] from the source.
 

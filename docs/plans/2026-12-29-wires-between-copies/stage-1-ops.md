@@ -1,6 +1,6 @@
 # Stage 1: the ops for wires between copies
 
-- **Status:** built on 2026-12-29. Stage 2, forgedcc, comes next. The plan: [2026-12-29-wires-between-copies.md](../2026-12-29-wires-between-copies.md).
+- **Status:** built on 2026-12-29. [Stage 2](stage-2-forgedcc.md), forgedcc, came next. The plan: [2026-12-29-wires-between-copies.md](../2026-12-29-wires-between-copies.md).
 - **The permanent tests are written and compile, but were never run,** as the owner asked. All results below come from throwaway programs outside the repository.
 - How to use the ops: [Wires between copies](../../design/procedural-assembly-copies.md#wires-between-copies).
 
