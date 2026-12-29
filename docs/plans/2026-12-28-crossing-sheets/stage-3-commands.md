@@ -48,7 +48,7 @@ Part of [Sheets that cross each other on purpose](../2026-12-28-crossing-sheets.
 - **`make` with `crossing`** marks the faces that bound no solid. It is refused if there are none.
   - Then it checks the whole mesh, and refuses it for any fault that this finds, such as a card stuck in a solid trunk.
   - The mesh was never made, so nobody can look its keys up. The message counts the faces from 0 in the order given.
-  - The check takes as long as `validate`. Without the option `make` checks no crossings, as before.
+  - The check takes as long as `validate`. Without the option `make` only [warns](make-warning.md) (added later).
 - **`addFace` with `crossing`** gives the new face the mark in the same transaction. The other face needs it too.
   - If the new face closes a solid, that is accepted and the mark does nothing. `crossingUnused` counts it. If the solid's faces cross something, the command is refused.
 

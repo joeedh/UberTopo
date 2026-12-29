@@ -1,6 +1,6 @@
 # Sheets that cross each other on purpose
 
-Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). **Stages 1 to 4 of 5 are built** (outcomes: [stage 1](2026-12-28-crossing-sheets/stage-1-regions.md), [stage 2](2026-12-28-crossing-sheets/stage-2-rule.md), [stage 3](2026-12-28-crossing-sheets/stage-3-commands.md), [stage 4](2026-12-28-crossing-sheets/stage-4-speed.md)).
+Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). **Stages 1 to 4 of 5 are built** (outcomes: [stage 1](2026-12-28-crossing-sheets/stage-1-regions.md), [stage 2](2026-12-28-crossing-sheets/stage-2-rule.md), [stage 3](2026-12-28-crossing-sheets/stage-3-commands.md), [stage 4](2026-12-28-crossing-sheets/stage-4-speed.md)). The warning of `make` (question 3) is built too: [outcome](2026-12-28-crossing-sheets/make-warning.md).
 
 - **The owner's decision:** "we do need crossing sheets to be supported." How is open, and this plan proposes an answer.
 - **A sheet** here is an open surface that encloses nothing: leaf cards, grass, overlapping cloth, banners.
@@ -21,7 +21,7 @@ Status: **approved by the owner and pressure-tested** (2026-12-28, [what survive
 - **A commit that makes two faces of one complex meet** anywhere except in the edges and corners they share is refused with `FaceIntersection`. `validate_global_grid` (`topo/validate_grid.cc`) looks only at the faces that the edit
   touched. `validate` looks at all of them (`topo/validate_geom.cc`).
 - **It makes no difference between sheets and solids.** Touching counts too: a sheet that stands on another, or lies flat on it, is refused.
-- **Making a mesh isn't checked.** `ubertopo.complex.make` accepts faces that cross and says nothing [read]. The trouble starts with the first edit near the crossing, which is refused, also when it has nothing to do with the crossing.
+- **Making a mesh isn't checked.** `ubertopo.complex.make` accepts faces that cross and says nothing [read] (since then it [warns](2026-12-28-crossing-sheets/make-warning.md)). The trouble starts with the first edit near the crossing, which is refused, also when it has nothing to do with the crossing.
   - A move that was given all corners, but changed only one far from the crossing, was refused [run]. The faster setPositions leaves out corners that don't move, so it should accept this one [inferred].
   - `cutHole`, `extrude`, `cutBands` and a rigid turn were refused as well. An edit away from the crossing went through [run].
 - **Why the rule exists:** if no faces cross, space falls into regions, and each side of each face lies in exactly one of them. Volumes, "is this point inside", Booleans and the cut view all rest on that.
@@ -186,7 +186,7 @@ What new faces get:
 | Exact Booleans | **Refused with `BadOperand`, as today.** They check their operands with the permission off |
 | `overlaps` | Doesn't compare sheets, and says so in `notes`, as today |
 | `clearance`, `thickness`, picking, queries, `unwrap` | Work, see above |
-| `make` | As today, or with the marks |
+| `make` | As today with a warning, or with the marks |
 | `validate` | Valid, and lists the pairs |
 
 - **Booleans must be changed on purpose.** They take "valid" to mean that nothing crosses. With the marks, two crossing sheets passed that test, and then the operation failed with `Inconsistent` or gave an answer [run].
@@ -292,7 +292,6 @@ Each is one pull request. No command can set the mark before stage 3. A C++ plug
 - Sheets that cross solids (question 1), and loose wires through sheets.
 - Cutting sheets where they cross, and Booleans of sheets that cross.
 - Groups of faces that may cross only each other.
-- A check for crossings in `make` (question 3).
 
 ## The claims it rests on
 
@@ -346,5 +345,5 @@ By a fresh agent on 2026-12-28, with the plan, the code and the prototype. It ra
    - If yes: it needs a rule for the region of such a sheet and changes to the queries, so a plan of its own.
 2. **Must an author allow crossing explicitly, or may all sheets cross?**
    - **Recommendation: explicitly.** It takes one more call. In return an accident is still refused, above all in a solid that isn't closed yet.
-3. **Should `make` check new meshes for crossings?** Today it doesn't, so an agent hears of a crossing only from `validate` or from a later edit.
+3. **Should `make` check new meshes for crossings?** (Built as a [warning](2026-12-28-crossing-sheets/make-warning.md).) At the time of the plan it didn't, so an agent hears of a crossing only from `validate` or from a later edit.
    - **Recommendation: yes, as a warning, but as a small change of its own,** because it concerns all meshes. `validate` takes about 2 s at 100,000 triangles today, and building the mesh and its regions about 0.8 s [run], so it should have a limit on the size.
