@@ -3,7 +3,8 @@
 All documents of the procedural plans and of the plans that followed from them. The order of the plans and their state are in the [tasklist](procedural-tasklist.md). All other documents: [docs/index.md](../index.md).
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
-- [2026-12-29-wires-between-copies.md](2026-12-29-wires-between-copies.md) — Wires between copied masts (**draft**): three ops that give a table back out of an assembly and link each part to the same part of the next copy, with questions for the owner
+- [2026-12-29-wires-between-copies.md](2026-12-29-wires-between-copies.md) — Wires between copied masts (**draft 2**): an op that gives a table back out of an assembly, and one that joins two tables by equal columns, with questions for the owner
+  - [pressure-test.md](2026-12-29-wires-between-copies/pressure-test.md) — What a prototype broke in draft 1, which linked the copies, and what survived
 - [2026-12-29-parts-in-each-other.md](2026-12-29-parts-in-each-other.md) — Report parts that stand in each other (**built**, PD-046): a command that lists them by pair of tables, with a pressure test and prototypes on the fenced site
   - [pressure-test.md](2026-12-29-parts-in-each-other/pressure-test.md) — What broke in draft 1, from prototypes on the fenced site, and what survived
   - [stages-1-2.md](2026-12-29-parts-in-each-other/stages-1-2.md) — The names of tables and the comparison, built: results on the fenced site with each mistake, times, what differs from the plan, and what wasn't tested
