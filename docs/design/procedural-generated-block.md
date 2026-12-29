@@ -279,7 +279,7 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 - The name is the one in the assembly. For a single body, and for a table that is an output itself, it is the name of the output.
 - **If a part is drawn once although several tables have it,** the first table counts.
 - **The names belong to the block and not to the mesh.** Two blocks can share a mesh and have other names, if they show different outputs with equal parts. A change of only a name isn't announced, like that of the key of a copy's row.
-- Only C++ code can ask for them. No member of a face gives them.
+- Only C++ code can ask for them, and no member of a face gives them. The command [`ubertopo.generated.overlaps`](#parts-that-stand-in-each-other) names them in its answer.
 
 ## Spaces for a cut
 
@@ -300,6 +300,44 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 |---|---|
 | `ubertopo.generated.new` | Adds an object with a block and an empty graph. Inputs `name`, `location`, `parent`, `select`; outputs `object`, `block`, `graph` |
 | `ubertopo.generated.copy` | Copies an object with its block and its graph, so that each can be changed alone. Groups in the graph stay shared. Inputs `object`, `select`; the same outputs |
+| `ubertopo.generated.overlaps` | Lists the parts that stand in each other ([below](#parts-that-stand-in-each-other)). Changes nothing |
 
-- Each is one undo step.
+- The first two are one undo step each. The third makes none.
 - coredcc's `core.object.duplicate` doesn't copy the graph. A change to it changes both objects.
+
+### Parts that stand in each other
+
+`ubertopo.generated.overlaps` compares all parts of all objects that show a generated block, hidden objects too. It finds a lamp in the drive or a building on the fence.
+
+- **Call `update` first.** The command doesn't run the graph. An object whose block isn't `Ready` isn't compared, and `notCompared` says why. So does an object with a scale of 0.
+- **It also lists overlaps that are meant,** such as posts in the ground. The fenced site has 9 groups without any mistake. Groups in which few of a table's parts overlap come first, and most mistakes are there.
+- **It can't find** wires, parts that enclose nothing, objects that aren't generated, parts that only touch, gaps, and parts that are missing or stand in the air.
+- A body counts as solid with its rooms, so a chair in a room is listed too. `insideA` or `insideB` counts such parts.
+
+| Input | What it does |
+|---|---|
+| `objects` | Only overlaps with a part of one of these objects. Empty: all |
+| `leaveOut` | Names of tables to leave out. A name that no table has is refused, and the message lists the names. If some blocks weren't compared, a note says it instead, because their tables aren't known |
+| `tolerance` | Overlaps in which no wider ball fits are ignored. 0.001 m unless given |
+| `pairsPerGroup` | How many pairs each group names. 3 unless given |
+
+| Output | What it has |
+|---|---|
+| `notCompared` | `object`, `name` and `reason`. If it isn't empty, the groups aren't complete |
+| `groups` | One entry for two tables and the materials that are crossed |
+| `undecided`, `skipped` | Two tables and a `pairCount`: pairs that were given up, and pairs that weren't compared because of the limit of work |
+| `notes` | Texts: what `leaveOut` hides, wires, parts that enclose nothing, two objects that show the same parts in one place |
+
+**A group** has these fields for its side A, and the same for B:
+
+| Field | What it is |
+|---|---|
+| `objectA`, `nameA`, `tableA` | The object, its name, and the [table](#the-table-of-a-part) of the parts |
+| `materialsA` | The materials of A's faces that parts of B go through. Empty if none is crossed |
+| `partsA`, `allPartsA` | How many parts of the table overlap here, and how many it has |
+| `insideA` | How many of them stand wholly inside the other part. Absent if none does |
+
+- For the whole group it has `pairCount`, `ballDiameter` (the widest ball found inside both parts of a pair) and `pairs`.
+- **A pair** has `rowKeyA`, `copyRowKeyA`, `rowKeyB` and `copyRowKeyB` ([the row of a part](#the-row-of-a-part), absent if there is none), `ballDiameter`, and `point`, a place in both parts.
+- **Time:** 1.0 to 1.3 s for the fenced site with its 567 parts. The command stops at 15 million units of work, which took about 3 s for 6,700 trees. The rest is counted in `skipped`.
+- Each list has at most 50 entries, and a note says how many more there are.

@@ -177,16 +177,20 @@ More messages about ground are [in its guide](procedural-level-ground.md#what-is
 
 ## What isn't reported
 
-**Nothing checks whether parts stand in each other.** Look at a picture after such a change:
+No message comes by itself for these mistakes. **The command `ubertopo.generated.overlaps` finds parts that stand in each other,** but a person or a program has to call it after a change ([how](procedural-generated-block.md#parts-that-stand-in-each-other)). For the others, look at a picture.
 
-| Mistake | What you see |
-|---|---|
-| A building on the fence, or in the gate or the drive | They stand in each other, unless their level ground has different heights. That is an error |
-| A lamp or mast in a building or in the drive | They stand in each other |
-| One gate post removed | A gate with one leaf |
-| All places removed | No level ground at the gate, and the leaves touch the ground |
-| A gate whose leaves, posts and fence ends don't fit together | A gap, or parts in each other |
-| The road moved away from the drive | Grass between them |
+| Mistake | What you see | Does the command find it? |
+|---|---|---|
+| A building on the fence, or in the gate or the drive | They stand in each other, unless their level ground has different heights. That is an error | Yes |
+| A building in another one, such as the guard's hut in the office | Only the outer one | Yes |
+| A lamp or mast in a building, in the drive or on the road | They stand in each other | Yes. On the road the group has the material `asphalt` |
+| Two lamps in one place | One lamp | Yes |
+| One gate post removed | A gate with one leaf | No |
+| All places removed | No level ground at the gate, and the leaves touch the ground | Yes: the leaves stand in the drive and in the ground |
+| A gate whose leaves, posts and fence ends don't fit together | A gap, or parts in each other | Parts in each other, but no gap |
+| The road moved away from the drive | Grass between them | No |
+
+- **The command also lists what is meant,** such as posts in the ground: 9 groups for the site as it is. A mistake adds one to three.
 
 - **Plants are different:** they keep clear of buildings, drive, road, fence, masts and lamps by themselves.
 - **The drive and the road aren't joined.** They are separate bodies. In the example a strip of grass of 0.5 to 0.7 m is left between them.
