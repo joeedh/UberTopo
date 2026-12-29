@@ -1,6 +1,6 @@
 # Bending and twisting shapes in a procedural graph
 
-**Status: draft, pressure-tested, waiting for the owner** (draft 2, 2026-12-29). Nothing is built.
+**Status: approved** with all four recommendations and [a check of the volume](#a-check-of-the-volume-in-a-twist) on 2026-12-29 ([PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29)). This is draft 2, after a pressure test. Nothing is built.
 Longer parts: [the ops in detail](2026-12-29-graph-bending/ops.md), [what was measured](2026-12-29-graph-bending/measurements.md) and
 [the pressure test](2026-12-29-graph-bending/pressure-test.md). [What changed since draft 1](#what-the-pressure-test-changed) is below.
 
@@ -35,7 +35,7 @@ Longer parts: [the ops in detail](2026-12-29-graph-bending/ops.md), [what was me
   - Solid buildings and bars are right to about 1 % at 10 degrees per band.
 - **Work:** four stages with one pull request each, about 2,000 lines with tests. Stages 1 and 2 give twist, stage 3 bend, stage 4 forgedcc's part.
   Tables of placed parts would be a fifth stage.
-- **You decide** [four questions](#questions-for-the-owner). My recommendation is yes to all, with 3 as a last stage and 4 in a plan of its own.
+- **Decided:** [four questions](#questions-for-the-owner), all as recommended, with 3 as a last stage and 4 in a plan of its own.
 
 ## What users would make
 
@@ -95,7 +95,22 @@ Mean and worst error of the volume for 264 random twisted sections (run):
 - **Rule:** that distance should be at most 0.15 of the thickness. The error was then at most 1.4 % (run). Above the thickness itself, one direction was refused and the other
   gave 4 % to 162 % too much volume.
 - A wall 10 m wide and 30 cm thick, with windows on the outside only, needs about 50 bands for 60 degrees. A solid tower doesn't need this.
-- The ops can't see the thickness, so they can't warn. The guide and the description of `shape.twist` have to say it.
+- The ops can't see the thickness, so they can't warn before the move. The guide and the description of `shape.twist` have to say it.
+
+### A check of the volume in a twist
+
+Added with the approval. It wasn't part of the pressure test, so stage 2 tries it before it builds it.
+
+- **Why it can work:** an exact twist doesn't change the volume of a closed shape. So `shape.twist` can compare the volume before and after, and refuse a result that is clearly wrong.
+  The message names both volumes and the number of bands, and says to use more.
+- **What stage 2 has to settle:**
+  - The limit. No sound shape may be refused at 10 degrees per band: the 264 sections above were off by up to 9 %, and bumpy plates by 4 % to 700 %.
+  - What happens to shapes that aren't closed or are empty. They have no volume to compare.
+  - Whether the answer is the same on every machine, since a refusal is part of the result.
+  - Whether the refusal makes a model unusable that a user would have accepted. Then the limit is too low.
+- **What it can't find:** one bad wall in a large building, which hardly changes the whole volume. The rule above stays in the guide.
+- **Bend** changes the volume on purpose when the shape lies to one side. If a check for it is wanted, stage 3 has to compare with the calculated volume.
+- If it turns out not to work, the outcome of stage 2 says why, and the op is built without it.
 
 ## How it works
 
@@ -160,6 +175,7 @@ One pull request each. Every stage updates the guides, `all_ops.txt` and the op'
    - Tests: neighbours share all points, columns and draw keys are copied, faces with holes, corners on or near a cut, a slanted axis, no point moves at angle 0,
      the editor's results stay the same, a bent plate with bumps between the cuts on one side, two shapes that share a wall.
 2. **`shape.twist`** (about 200 lines and 350 of tests)
+   - First try [the check of the volume](#a-check-of-the-volume-in-a-twist).
    - Tests: volumes against the table above, level floors, a tower with windows, a corkscrew, a bar of 1 cm, the same ids at 40 angles,
      a wide plate by the rule above, angles from arithmetic, the frame `end`, every message, random shapes with the full check, a time limit for the tower.
 3. **`shape.bend`** (about 150 lines and 250 of tests)
@@ -169,7 +185,7 @@ One pull request each. Every stage updates the guides, `all_ops.txt` and the op'
 4. **forgedcc** (about 150 lines, tests and guide)
    - A test by script: a twisted tower and a curved terrace, drawn, picked, changed, saved and loaded, with pictures.
    - A part in `docs/scripting-geometry.md`, and a check of smooth shading on a twisted bar.
-5. **Tables of placed parts**, if question 3 is yes (about 150 lines and 200 of tests).
+5. **Tables of placed parts** (about 150 lines and 200 of tests).
 
 - **How long:** the closest example is [wires between copies](2026-12-29-wires-between-copies.md): its two ops took about an hour from the first draft to the guides,
   by the times of the commits, and forgedcc's part another hour and a half. Stages 1 to 3 are about three times those ops,
@@ -177,6 +193,8 @@ One pull request each. Every stage updates the guides, `all_ops.txt` and the op'
 - **The largest risk** is in stage 1. If the ops share too little with the editor, the cutting exists twice.
 
 ## Questions for the owner
+
+Answered on 2026-12-29: yes to all four recommendations ([PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29)).
 
 1. **Build twist, and then bend?**
    - **Recommended: yes, both, twist first.** Twist has no substitute. Bend is worth it for leaning and bowed buildings, and saves work for curved ones. It costs about a fifth of the work.
