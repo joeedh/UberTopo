@@ -419,7 +419,9 @@ their pages and versions alone.
      The point is a vertex that isn't one of the candidate's, or else a point inside a
      face (`face_interior_points`). Faces without T(f) are skipped there, so a shell can
      have no test point (`NoTestPoint`).
-   - A test point on a face of the candidate is `TouchingShell`. `NestingDegenerate` means
+   - The candidate's fins, the faces with both sides in it, are left out: their sides cancel. So a sheet that touches a
+     fin is placed like any other (plan 2026-12-28-crossing-sheets, stage 1).
+   - A test point on any other face of the candidate is `TouchingShell`. `NestingDegenerate` means
      that a test left the coordinates' range.
    - Only the outer shells that are candidates are triangulated, each once.
 4. **IDs.**

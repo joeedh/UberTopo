@@ -169,6 +169,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - `classify_face` accepts a planar face whose loops cross
 - Repair repeats the same polygons in every round
 - Container checks of outdoor sensors take 1.6 ms each, with the grid built
+- `TouchingShell` for a sheet that touches a fin
 - `TouchingShell` although the shells don't touch
 - A sheet is put in the wrong region, depending on its loop's first vertex
 - A vertex far above a face is accepted as embedded in it

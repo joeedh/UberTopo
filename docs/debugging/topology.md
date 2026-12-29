@@ -191,6 +191,12 @@ Part of [the debugging guide](../debugging.md): Builder, Editor, validation, reg
 - **How it was found:** the measured time didn't fit the first explanation (the ray's
   direction), as rays above the city can't meet any cell.
 
+## `TouchingShell` for a sheet that touches a fin
+
+- **Symptom:** a mesh with a curtain in a room, and a leaf with a corner on the curtain, has no regions. Every later edit that changes the topology fails at `rebuild_regions`. It depends on the IDs, which choose the test point.
+- **Cause:** nesting tested the point against all faces of the room's shell. A fin has both sides in that shell, so it can't change the winding, but a point on it counted as contact.
+- **Fix:** `nest()` leaves fins out ([stage 1](../plans/2026-12-28-crossing-sheets/stage-1-regions.md)). If the error still comes, the sheet touches a wall, which is a real contact.
+
 ## `TouchingShell` although the shells don't touch
 
 - **Symptom:** `build_regions` refuses a podium whose roof has a hole for a tower, with a
