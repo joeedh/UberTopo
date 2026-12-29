@@ -671,6 +671,51 @@ void test_limit()
   }
 }
 
+/* Most of a marked mesh moves at once, by setPositions: through itself it may, into a solid it may not. */
+void test_move_most()
+{
+  test::CrossingSheets<C> s;
+  grid(s, 8, 32, true);
+  s.box(5000, {400, 0, 0}, {416, 512, 16});
+  UT_CHECK(s.build());
+  Sheets w(s);
+  const auto shift = [&](int64_t x) {
+    std::vector<uint8_t> ids;
+    std::vector<double> ps;
+    const Complex<C> &k = w.k();
+    k.verts.for_each_live([&](uint32_t v) {
+      bool sheet = false;
+      k.for_each_edge_at(VertRef(v), [&](EdgeRef e) {
+        k.for_each_radial(e, [&](CoedgeRef c) { sheet = sheet || topo::may_cross<C>(k, k.face_of(c)); });
+      });
+      if (sheet) {
+        const auto p = k.pos(VertRef(v)) + test::pt<C>({x, 0, 0});
+        ids.resize(ids.size() + 16);
+        dcc::views_detail::put_id(ids.data() + ids.size() - 16, k.vert_id(VertRef(v)));
+        ps.insert(ps.end(), {p[0], p[1], p[2]});
+      }
+    });
+    cd::PropertyBag in = w.inputs(dcc::kComplexSetPositionsCommand);
+    UT_CHECK(in.set("ids", cd::PropValue::ofBytes(std::span<const uint8_t>(ids.data(), ids.size()))).ok());
+    UT_CHECK(in.set("positions", cd::PropValue::ofBytes(std::span<const uint8_t>(
+                                     reinterpret_cast<const uint8_t *>(ps.data()), ps.size() * sizeof(double))))
+                 .ok());
+    return w.run(dcc::kComplexSetPositionsCommand, std::move(in));
+  };
+  const PersistentId start = content_hash(w.k());
+  int steps = w.r.history.size();
+  const Bag moved = shift(200);
+  UT_CHECK(moved.ok());
+  w.check_step(start, steps);
+
+  const PersistentId before = w.hash();
+  const bool dirty = w.k().regions_dirty;
+  steps = w.r.history.size();
+  const Bag into = shift(100);
+  w.check_refused(into, cd::StatusCode::FailedPrecondition, before, steps, dirty);
+  UT_CHECK(!into.ok() && std::string(into.status().message()).find("Invalid (FaceIntersection) at faces ") != std::string::npos);
+}
+
 /* The box whose wall a band goes through (plan, "Limits"): it looks closed, and encloses nothing. */
 void test_joined()
 {
@@ -873,6 +918,7 @@ int main()
   test_make();
   test_make_refused();
   test_limit();
+  test_move_most();
   test_joined();
   test_corner_joins_nothing();
   test_validate_plain();
