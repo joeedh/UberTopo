@@ -150,14 +150,13 @@ What the [small site](2026-12-28-small-site-outcome.md#what-is-open) left. How t
 
 | Point | Why it matters | What it takes |
 |---|---|---|
-| An error hides only what depends on it | One wrong number empties all blocks of the site, also the ground and the trees | **Built in UberTopo**, forgedcc is next ([plan](2026-12-28-failed-outputs.md), PD-044). It replaces the idea to keep the last good output |
+| An error hides only what depends on it | One wrong number empties all blocks of the site, also the ground and the trees | **Built**, also in forgedcc, which warns about an error in an output that no object shows ([plan](2026-12-28-failed-outputs.md), PD-044). It replaces the idea to keep the last good output |
 | Report parts that stand in each other | A building on the fence or a lamp in the drive is only seen in a picture. The tests of stage 5 find it, and no op does | An op or a check that compares placed bodies |
 | An op that gives a table back out of an assembly | `assembly.place` gives an assembly, and `wire.span` needs a table. So there are no wires between copied masts with poses | One op, such as `assembly.table` ([more](2026-12-28-small-site-outcome/stage-4-copies.md#doubts)) |
 | The key of the row for a clicked part, in `GeneratedFace` | A script can't get from a clicked lamp or camera to its row in the table. The column `copy_of` knows it | One more member of `GeneratedFace`, asked for by [stage 6](2026-12-28-small-site-outcome/stage-6-forgedcc.md#gaps) |
 | Join the drive and the road | They are separate bodies, with a strip of grass of 0.5 to 0.7 m between them | A road that can end at a gate, or a junction. Junctions come after water in the [generators' plan](../design/procedural-generators.md#left-out-and-why) |
 | Skip whole unchanged rows of a table | A run looks at every row: 18 ms for 100 buildings and 64 ms for 300, also if nothing changed. It only matters above about 100 buildings | A cache for the outputs of a whole row in `proc/run/` |
 
-- **After the merge:** forgedcc's pin has to move from `5a1c3e7` to UberTopo's master.
 - **Every plan that adds an op (10 and 11):**
   - The ops of plan 9 are in the kept texts now and can't change.
   - 13 older ops are in no kept text, for example `series.each` and `place.move` ([all of them](2026-12-28-small-site-outcome/stage-7-end.md#older-ops-that-no-kept-text-has)). The next kept text can take them in.

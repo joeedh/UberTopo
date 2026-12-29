@@ -3,7 +3,7 @@
 All documents of the procedural plans and of the plans that followed from them. The order of the plans and their state are in the [tasklist](procedural-tasklist.md). All other documents: [docs/index.md](../index.md).
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
-- [2026-12-28-failed-outputs.md](2026-12-28-failed-outputs.md) — An error in a graph hides only the parts that depend on it (**approved**, built in UberTopo, forgedcc is next): what stays in the fenced site for ten errors, one run for all blocks of a graph, questions for the owner
+- [2026-12-28-failed-outputs.md](2026-12-28-failed-outputs.md) — An error in a graph hides only the parts that depend on it (**built**, also in forgedcc): what stays in the fenced site for ten errors, one run for all blocks of a graph, questions for the owner
   - [pressure-test.md](2026-12-28-failed-outputs/pressure-test.md) — The ten findings on draft 1 from a prototype, with times, and what survived
   - [stage-1-evaluator.md](2026-12-28-failed-outputs/stage-1-evaluator.md) — The evaluator's option `each_output`, built: an error ends only the outputs that need the value, what the tests prove, and the 16 faults they found
   - [stage-2-generators.md](2026-12-28-failed-outputs/stage-2-generators.md) — `Generators`, built: one run for all blocks of a graph, which blocks an error fails, the errors that no block shows, what differs from the plan, faults and times
