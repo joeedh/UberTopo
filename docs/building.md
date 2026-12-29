@@ -71,8 +71,13 @@ libraries' debug info is written once and not into each test's PDB.
   `check_shared_symbols` (`tools/scan_shared_symbols.mjs`, allowlist
   `tools/shared_symbols_allow.txt`), which fails on a data symbol defined in both a test's objects
   and the DLL's; and `test_shared_sentinel`.
-- **Stay static:** the `dcc/` tests (with all their libraries), the benchmarks, `ut_uvlab` and the
-  compile-fail and compile-ok tests.
+- **The `dcc/` tests and benchmarks** link a DLL of their own, `ubertopo_dcc_tests_shared`, which has coredcc in it too
+  (`tests/test_dll.cmake`; a host can make such a DLL for its tests with the same functions).
+  - With MSVC all symbols would be 93,000, over the 65,535 that a DLL can export. `tools/test_dll_exports.mjs` leaves out
+    inline functions and most template instances, which each test compiles for itself.
+  - An unresolved symbol in a test, though a library has it: the rules in that script leave it out.
+  - Its symbol scan is the ctest `check_dcc_shared_symbols`.
+- **Stay static:** the other benchmarks, `ut_uvlab` and the compile-fail and compile-ok tests.
 - **`msvc-rel` sets it `OFF`**, so the static link that hosts use stays tested; the other Windows
   presets use the DLL.
 - **Debug:** every test executable compiles litestl's `tests/no_dialogs.cc`, so a CRT `abort()`
