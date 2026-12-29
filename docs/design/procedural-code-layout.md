@@ -36,6 +36,7 @@ The code of procedural graphs is in three folders of `source/ubertopo/`:
 | `wire/` | Wires between two frames, and the tubes that a host draws for them |
 | `scatter/` | Points of a grid that are inside an outline, the area of an outline, distances from areas, lines and placed parts, and the heights, crowns and layers of a stand |
 | `draw/` | What a host draws and picks: triangles, normals, the mesh of all placed bodies, and repeated bodies as copies |
+| `overlap/` | Which placed parts stand in each other, in groups by table and by the materials that are crossed |
 
 `all_ops` and `units.h` are for the whole folder, so they are directly in `shape/`.
 
