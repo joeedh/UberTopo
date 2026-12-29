@@ -88,7 +88,7 @@ Their shape was calculated from the frames of the original. A pose doesn't calcu
 - **The column `copy_of`** is new in every table. It leads to the copy's row in `frames`, where its other columns are, such as the name of a mast. They aren't copied to the parts.
   - A click on a camera gives the id of that camera, and its `copy_of` says on which mast it is.
   - An own column with this name is replaced.
-  - The id alone doesn't give the key of that row. A program can ask for the keys: see [below](#for-programs-the-key-of-a-copys-row).
+  - The id alone doesn't give the key of that row. A clicked face gives it as [`copyRowKey`](procedural-generated-block.md#the-row-of-a-part), and a program without a document can [ask the run](#for-programs-the-key-of-a-copys-row).
 - **`mate_value`** has the value of each copy, so the reader for hosts finds no fault.
 
 ## Copies of copies
@@ -108,6 +108,7 @@ run(program, table, layout, values, state, cache, options, result);
 const string *key = result.copy_row_keys.find(placement); /* "north_east", or null */
 ```
 
+- **For a block in a document it is on,** and the faces have the key as [`copyRowKey`](procedural-generated-block.md#the-row-of-a-part).
 - **`placement`** is the id of the part in an output of the graph, and not the one in `copy_of`. Two `assembly.place` can get the same rows with other keys, and then `copy_of` is the same in both.
 - **The key is the one that `assembly.place` got.** Later changes to the table don't matter.
 - **There is no key** for a part that isn't a copy, for a row without a text in `key`, for an output that failed, and for all parts if the run ended with an error. A copy from the state of an earlier run has one only if this run makes it again.

@@ -40,7 +40,7 @@
 - It makes no undo step, and changes nothing that is saved.
 - **Blocks that show one graph share one run.** The graphs of two blocks can also be two with the same text and the same values, if the run has no error. The results are kept only until the `update` ends.
 - A graph with an error is run again whenever something in the document has changed. Most of its results come from the cache.
-- If a block shows something new, `update` tells the scene, and the block's `version` is a number that no block in the process has had.
+- If a block shows something new, `update` tells the scene, and the block's `version` is a number that no block in the process has had. The [key of a copy's row](#the-row-of-a-part) can change without it.
 
 ```cpp
 auto runs = generators.update(ctx);
@@ -223,6 +223,8 @@ for (const ubertopo::dcc::UnshownError &e : ubertopo::dcc::generated_unshown_err
 |---|---|
 | `key` | `PLACEMENT/FACE` |
 | `placement` | The id of the placement |
+| `rowKey` | The key of the table row that made the part, such as `store` for a building. Often empty ([below](#the-row-of-a-part)) |
+| `copyRowKey` | The key of the row on which the copy with this part stands, such as `l1` for a lamp. Often empty |
 | `class` | What the face is, such as `wall` or `window`. Can be empty |
 | `material` | The name of its material, or of its placement's if it has none. Can be empty |
 | `area` | In square metres, without its holes. For a curved face, the area of its triangles |
@@ -248,6 +250,28 @@ coredcc::StableRef b = ubertopo::dcc::generated_hit_ref(library, block, version,
 **Two faces can have the same key** if the block shows several outputs that contain the same placement at different places, or several bodies without a placement.
 - Such a key gives `FailedPrecondition`, and the functions give a null reference. `faces[N]` still works.
 - Set `output` to one of the outputs to avoid it.
+
+### The row of a part
+
+Graphs often make parts from a table with a row for each building or lamp. `rowKey` and `copyRowKey` tell which row made the part that somebody clicked.
+
+| Part | `rowKey` | `copyRowKey` |
+|---|---|---|
+| A building or a gate post, placed on its own row | `store`, `left` | Empty |
+| The arm of a lamp, whose assembly `assembly.place` copies | Empty, or the key inside the assembly | `l1` |
+| The left leaf of a gate that is copied to three places | `left` | `yard` |
+| A tree, a fence post or the ground, which no single row made | Empty | Empty |
+
+- **The column is always `key`.** `rowKey` reads it in the table that the output has. `copyRowKey` reads it in the table that `assembly.place` got as `frames`.
+- **A member is empty** if there is no such row, if the table has no column `key`, if the column isn't text, or if the text is empty.
+- **A graph can write what it wants into `key`.** The members give that text, which can differ from the one in the author's list.
+- **A copy of a copy gives the outermost row.** If a group of two lamps is copied to `yard` and `lot`, a lamp gives `yard`, and nothing says which of the two it is.
+- **A change of only the key of a copy's row isn't announced,** because the picture stays the same: `GeneratedRun::changed` is false, and `version` stays. The members give the new text after the `update`. So read them when you need them, or again after each `update`.
+- A change of a part's own key is announced like any other change, because the key is in the output.
+- **If a placement is in several outputs that the block shows,** the first output with a key for it counts.
+- **Wires have no row,** because a wire isn't a face.
+- The keys aren't saved. After a file is loaded, they are there from the first `update` on.
+- For 10,000 copied parts they add about 7 ms to an update that changes something, and 0.5 MB.
 
 ## Spaces for a cut
 
