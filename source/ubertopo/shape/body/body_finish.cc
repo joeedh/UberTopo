@@ -194,7 +194,7 @@ static int unused_space(const Shape &s)
 /* The faces must not cross, and everything else that topo/validate.h knows. False, with the first fault. */
 static bool check_all(const Body &body, const Shape &s, string &message)
 {
-  const topo::ValidationReport report = topo::validate(body.k, topo::ValidateLevel::Global);
+  const topo::ValidationReport report = topo::validate(body.k, topo::ValidateLevel::Global, topo::CrossingRule::Never);
   if (report.ok()) {
     return true;
   }

@@ -314,7 +314,7 @@ struct Writer {
       }
     }
     note_regions(k);
-    if (options.validate && !topo::validate(k, topo::ValidateLevel::Global).ok()) {
+    if (options.validate && !topo::validate(k, topo::ValidateLevel::Global, topo::CrossingRule::Never).ok()) {
       return fail(RoundCode::Invalid);
     }
     return CsgCode::Ok;

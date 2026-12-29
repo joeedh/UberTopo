@@ -89,7 +89,7 @@ static void say_region_fault(const Complex &k, const topo::RegionReport &report,
   fault.kind = BodyFault::Kind::Touching;
   topo::ValidationReport found;
   if (!curved) {
-    found = topo::validate(k, topo::ValidateLevel::Global);
+    found = topo::validate(k, topo::ValidateLevel::Global, topo::CrossingRule::Never);
   }
   for (const topo::ValidationIssue &issue : found.issues) {
     if (issue.code == topo::ValidateCode::FaceIntersection) {

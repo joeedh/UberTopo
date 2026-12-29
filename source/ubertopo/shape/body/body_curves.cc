@@ -365,7 +365,7 @@ bool check_body(const Body &body, BodyIssue &issue)
 {
   const Complex &k = body.k;
   issue = BodyIssue();
-  const topo::ValidationReport report = topo::validate(k, topo::ValidateLevel::Global);
+  const topo::ValidationReport report = topo::validate(k, topo::ValidateLevel::Global, topo::CrossingRule::Never);
   if (report.ok()) {
     return true;
   }

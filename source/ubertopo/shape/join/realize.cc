@@ -321,7 +321,7 @@ static bool is_valid(BodyParts parts, string &why)
     append(why, view(body_fault_text(fault)));
     return false;
   }
-  const topo::ValidationReport report = topo::validate(made.k, topo::ValidateLevel::Global);
+  const topo::ValidationReport report = topo::validate(made.k, topo::ValidateLevel::Global, topo::CrossingRule::Never);
   if (!report.ok()) {
     append(why, view(issue_text(report)));
   }
