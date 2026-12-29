@@ -1,6 +1,6 @@
 # Report parts that stand in each other
 
-- **Status:** draft 2 (2026-12-29), after a [pressure test](2026-12-29-parts-in-each-other/pressure-test.md) with prototypes. **Approved** with both recommendations on 2026-12-29 ([PD-046](../procedural-decisions.md)). **Stages 1 to 3 are built:** the names of tables and the comparison ([outcome](2026-12-29-parts-in-each-other/stages-1-2.md)), and the command ([outcome](2026-12-29-parts-in-each-other/stage-3-command.md)). Stage 4, forgedcc, is open.
+- **Status:** draft 2 (2026-12-29), after a [pressure test](2026-12-29-parts-in-each-other/pressure-test.md) with prototypes. **Approved** with both recommendations on 2026-12-29 ([PD-046](../procedural-decisions.md)). **All four stages are built:** the names of tables and the comparison ([outcome](2026-12-29-parts-in-each-other/stages-1-2.md)), and the command ([outcome](2026-12-29-parts-in-each-other/stage-3-command.md)). Stage 4 is in forgedcc ([outcome](2026-12-29-parts-in-each-other/stage-4-forgedcc.md)).
 - **Asked for by** the [outcome of plan 9](2026-12-28-small-site-outcome.md#what-is-open): a building on the fence or a lamp in the drive is only seen in a picture.
 - The owner said yes to drafting it on 2026-12-29.
 
