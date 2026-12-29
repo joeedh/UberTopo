@@ -14,7 +14,8 @@
   accumulate, and names don't depend on nesting.
 - **Operands** are immutable `Complex<Lattice>` in an `OperandStore`, by `content_hash`. They may have
   several regions, thin walls, sheets, projected faces and curved edges (as their skeletons).
-  Refused: surfaced faces, wires, inclusions.
+  Refused: surfaced faces, wires, inclusions, and faces that cross, also if they have the mark that allows it
+  (`MayCross`, DEC-032). An operand and a result are checked with `CrossingRule::Never`. The faces of a result have no mark.
 - **Leaves** place an operand by a signed axis permutation and an integer translation. Both are exact.
 - **Every region of a leaf has a label:** solid, air or void, with a name. Equal solid names fuse.
 - **Operations:** `Union`, `Intersection`, `Difference`. Child order is priority where operands overlap.

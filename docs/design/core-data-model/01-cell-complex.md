@@ -66,7 +66,7 @@ topology (authoritative); `D` means derived (rebuildable from the `T` columns).
 | | `.f.region` | u32×2 | T | Region on the FRONT and BACK side |
 | | `.f.shell` | u32×2 | D | Shell of each side |
 | | `.f.surface` | `GeomRef` | T | Carrier surface. NONE means planar, with the plane derived from the loop; or, for a face flagged `ProjAxis` (opt-in, amendment A1), the canonical CDT of its projection along the stored axis |
-| | `.f.flags` | u8 | T | `virtual` (tile seam or world box), `aperture` (fills a hole), `reversed` (surface normal opposes the front side) |
+| | `.f.flags` | u8 | T | `virtual` (tile seam or world box), `aperture` (fills a hole), `reversed` (surface normal opposes the front side), `mayCross` (may cross other open sheets with the same mark, §6.1) |
 | FaceSide | `.fs.shell_next` | u32 | D | Next face side in the same shell (editable mode). Frozen mode uses a CSR list instead |
 | Shell | `.s.region` | u32 | D | Region bounded |
 | | `.s.first` | u32 | D | First face side |
@@ -280,6 +280,19 @@ a medium, an optional region column, `medium.occupancy`, says whether a region i
 - **The ground below an open terrain sheet** is part of region 0, so it reads as `Empty`
   until the world box makes it a region.
 
+### 6.1 Sheets that cross each other
+
+- **A face can have the mark `mayCross`.** Two faces may cross, touch or lie flat on each other if both have it and
+  neither bounds a solid now (DEC-032, `topo/may_cross.h`). All other pairs are `FaceIntersection`.
+- **Regions stay right,** because shells are found along shared edges. A crossing without an edge connects nothing, and both
+  sides of a sheet are in one region.
+- **A face that bounds a solid keeps its mark,** but the mark does nothing. If the solid is opened, it counts again.
+- **When marked sheets come to enclose a solid,** `rebuild_regions` checks them again. If one of them still crosses something,
+  it is refused, and names both faces. Usually a new face closed the solid, but moving corners can do it too.
+- **What isn't noticed:** a sheet that is joined to a box by edges and also passes through its wall. Inside and outside are
+  then connected along the sheet, so the box looks closed but encloses nothing.
+- **Don't take "valid" for "nothing crosses".** Code that needs that calls `validate` with `CrossingRule::Never`.
+
 ## 7. Primitive operations
 
 **Public construction** goes through **bulk builders**:
@@ -363,7 +376,8 @@ Sculptcore's `mesh_validate.h` census and Euler output. It does not assert.
    - Pcurves agree with 3D curves.
 3. **Global geometric** (expensive, used in tests and on import):
    - Loops don't self-intersect; holes lie inside the face; faces meet only along
-     shared edges and vertices (no unrecorded intersections).
+     shared edges and vertices (no unrecorded intersections), except sheets that may cross
+     ([§6.1](#61-sheets-that-cross-each-other)).
    - Shell closure and nesting agree with `build_regions()`.
 
 **Implementation note (P2b; [07 §9](07-topology-api.md#9-validator-topovalidateh-validate_geomcc)).**

@@ -1190,6 +1190,24 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ---
 
+## DEC-032 — Open sheets may cross each other, if both have a mark for it
+
+- **Date:** 2026-12-28, by the owner, on the plan [2026-12-28-crossing-sheets.md](plans/2026-12-28-crossing-sheets.md).
+- **Before:** no two faces of a complex could cross or touch, except at the edges and corners that they share. That also forbade leaf cards, grass and overlapping cloth in one mesh.
+- **The rule:** two faces may cross, touch or lie flat on each other if both
+  - have the mark `face_flags::MayCross`, which an author has to set, and
+  - bound no solid: both sides of the face are in the same region.
+- **All other pairs are refused as before:** a sheet with a solid, a solid with a solid, and a marked sheet with an unmarked one.
+- **Why the mark isn't enough:** nobody can know which faces will bound a solid later. The mark stays on such a face, but does nothing there.
+- **Why the regions aren't enough:** a solid with one face missing is a sheet too, and an accident in it should still be refused.
+- **Consequences:**
+  - "Valid" no longer means that nothing crosses. Code that needs that asks for `CrossingRule::Never`. The exact Booleans, bodies and joins do.
+  - When faces come to bound a solid, `rebuild_regions` checks them again, and refuses if they still cross.
+  - A mesh can look closed and enclose nothing, if a sheet that is joined to it by edges passes through its wall.
+- **Put off:** sheets that cross solids. The region of such a sheet would depend on the order of its corners. As an object of its own it can cross any solid.
+
+---
+
 ## Open questions
 
 - ~~Q-A — WASM target~~ → DEC-005 (native N-API in a Chromium shell).

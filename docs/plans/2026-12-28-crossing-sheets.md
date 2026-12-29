@@ -1,6 +1,6 @@
 # Sheets that cross each other on purpose
 
-Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). **Stage 1 of 5 is built** ([outcome](2026-12-28-crossing-sheets/stage-1-regions.md)).
+Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). **Stages 1 and 2 of 5 are built** (outcomes: [stage 1](2026-12-28-crossing-sheets/stage-1-regions.md), [stage 2](2026-12-28-crossing-sheets/stage-2-rule.md)).
 
 - **The owner's decision:** "we do need crossing sheets to be supported." How is open, and this plan proposes an answer.
 - **A sheet** here is an open surface that encloses nothing: leaf cards, grass, overlapping cloth, banners.
@@ -225,7 +225,9 @@ Each is one pull request. No command can set the mark before stage 3. A C++ plug
 - **Tried by the pressure test:** failures went from 196 to 0 of 360, no region was wrong, and four region test programs passed [run].
 - **Tests:** random sheets in rooms with fins, in several orders of their vertices, give the same regions; the incremental build agrees with the full one; meshes that build today give the same regions as before.
 
-### Stage 2: the rule
+### Stage 2: the rule (built)
+
+[What was built, odd cases, who calls validate, tests and times](2026-12-28-crossing-sheets/stage-2-rule.md).
 
 - `face_flags::MayCross`, one function that says whether a face may cross now, both validators, the check in `rebuild_regions`, `Editor::set_may_cross`, the sides of `extrude`, and the strict check for Booleans and joins.
 - `editor.h` is close to the size limit, so the new operation goes in a file of its own.

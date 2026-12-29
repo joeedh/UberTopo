@@ -374,7 +374,17 @@ if the previous ones are clean.
 |---|---|
 | `Combinatorial` | Dead references; edge endpoints; coedge links, chain and start vertex; loops; loopless faces; a face using an edge twice; radial and disk cycles; containers; duplicate IDs; **Euler–Poincaré per vertex** (`VertexLink`); when regions are current, invariant W, shell partition, shell/region consistency and the unbounded region |
 | `Embedding` | Exact planarity of unflagged faces; projected-face flag, axis, projectability, and the opt-in for faces that are not flat enough; hole winding; radial order re-derived from geometry; container geometry: in its region (`SideWinding` about the region's sides; a point on a face isn't inside) or on its face (`point_on_face`) |
-| `Global` | Loop simplicity and holes inside; exact face–face contact over grid-binned bounding-box pairs (contact allowed only at shared vertices and along shared edges); `build_regions()` on a copy matches the stored regions |
+| `Global` | Loop simplicity and holes inside; exact face–face contact over grid-binned bounding-box pairs (contact allowed only at shared vertices and along shared edges, or between sheets that both have the mark `MayCross`); `build_regions()` on a copy matches the stored regions |
+
+**Faces that may cross** (DEC-032, `topo/may_cross.h`, [01 §6.1](01-cell-complex.md#61-sheets-that-cross-each-other)):
+- **`may_cross(k, f)`** is the rule for one face: it has `face_flags::MayCross`, and both of its sides are in the same region,
+  or it is newer than the regions. A pair is left out if it holds for both. Both validators ask it before the exact test.
+- **`CrossingRule::Never`**, the last parameter of `validate`, `validate_global` and `validate_global_grid`, turns the permission
+  off. Use it where the code after it needs a mesh in which nothing crosses. The Booleans, bodies and joins do.
+- **The answer is provisional while the regions are out of date.** Build them first for a final one.
+- **`ValidationIssue::crossing`** says of a `FaceIntersection` whether both faces bound nothing, which of them has the mark, and
+  whether `rebuild_regions` found it (`now_solid`). It is written down because the faces of a refused edit may be gone.
+  `crossed_faces(k, report)` (`topo/edit/report_element.h`) gives the keys of the two faces with it.
 
 **Vertex link (Euler–Poincaré).** At each vertex, the radial orders define a rotation
 system on the link graph:
@@ -579,7 +589,8 @@ the only writer of a complex during editing.
 | `flip_face(f)` | Reverses loops, swaps side rows and hints, toggles `Reversed`; regions go dirty |
 | `set_side_hint(f, side, h)` | Regions go dirty; refuses removing the last carrier of a used hint |
 | `set_attr(group, row, column, bytes)` | Journaled write of a non-`Topo` column (not `pos`) |
-| `rebuild_regions()` | A barrier: `build_regions`, then validation; it snapshots the complex for undo. `Full` mode validates to Embedding. `Local` and `OnCommit` run `validate_regions` (the combinatorial checks that read regions: containers, region IDs, shells, regions, invariant W) and `ContainerGeometry` on region-contained elements, the one geometric check that reads regions (plan 2026-11-22). Earlier commits validated the topology and geometry the barrier leaves unchanged. An editor never validates the complex it is given: validate a built or loaded complex before editing it in `Local` or `OnCommit` |
+| `set_may_cross(faces, on)` | Sets or takes away the mark `MayCross` (§9), for the whole list or none. Setting it is never refused, also on a face that bounds a solid, where it does nothing. Taking it away is refused while a face crosses another. Splits, bands, triangles and holes keep the mark, a join needs it on both faces or on neither, and the sides of `ops::extrude` take it from the face they stand on |
+| `rebuild_regions()` | A barrier: `build_regions`, then validation; it snapshots the complex for undo. Marked faces that bounded nothing before and bound a solid now are checked for crossings, in every mode but `None`. If they cross, the refusal's detail says so and its report has both faces. `Full` mode validates to Embedding. `Local` and `OnCommit` run `validate_regions` (the combinatorial checks that read regions: containers, region IDs, shells, regions, invariant W) and `ContainerGeometry` on region-contained elements, the one geometric check that reads regions (plan 2026-11-22). Earlier commits validated the topology and geometry the barrier leaves unchanged. An editor never validates the complex it is given: validate a built or loaded complex before editing it in `Local` or `OnCommit` |
 
 **Regions are derived.** Only `rebuild_regions` writes region and shell columns.
 - Face edits (make, kill, split, join, flip, hints) set `regions_dirty`.
