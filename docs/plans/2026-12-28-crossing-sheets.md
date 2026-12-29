@@ -1,6 +1,6 @@
 # Sheets that cross each other on purpose
 
-Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). Nothing is built.
+Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). **Stage 1 of 5 is built** ([outcome](2026-12-28-crossing-sheets/stage-1-regions.md)).
 
 - **The owner's decision:** "we do need crossing sheets to be supported." How is open, and this plan proposes an answer.
 - **A sheet** here is an open surface that encloses nothing: leaf cards, grass, overlapping cloth, banners.
@@ -41,7 +41,7 @@ I built meshes that cross, switched the check off for them in a scratch copy, an
 - **Fins are the exception among sheets.** A fin is a face that hangs on an edge of a solid. It has the same region on both sides, so it counts as a sheet.
   - A leaf that goes through a fin is fine, inside and outside of the solid [run].
   - **A leaf that touches a fin inside a solid** can give `TouchingShell`, and then no later edit that changes the topology works. The pressure test found this common: 196 of 360 random builds in rooms with fins failed, for example a leaf
-    with one corner on a curtain [run]. So stage 1 changes how shells are placed.
+    with one corner on a curtain [run]. So stage 1 changes how shells are placed. It is built, and such a leaf is now placed right.
 
 ### Everything else in UberTopo
 
@@ -217,7 +217,9 @@ Leaves of two triangles at random angles, 100,000 triangles in all. A leaf is 1 
 
 Each is one pull request. No command can set the mark before stage 3. A C++ plugin can after stage 2.
 
-### Stage 1: sheets that touch a fin don't stop the regions
+### Stage 1: sheets that touch a fin don't stop the regions (built)
+
+[What was built, why it is right, tests and times](2026-12-28-crossing-sheets/stage-1-regions.md).
 
 - **Change:** when a shell is placed (`nest()` in `region_nesting_impl.h`), faces that have both sides in the outer shell are left out. Their two sides cancel.
 - **Tried by the pressure test:** failures went from 196 to 0 of 360, no region was wrong, and four region test programs passed [run].

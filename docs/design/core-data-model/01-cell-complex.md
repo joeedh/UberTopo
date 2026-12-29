@@ -227,7 +227,8 @@ replace them with their own truncation boundaries.
   tree of outer shells.
 - **Point-in-shell tests** have no degenerate directions and no retries (plan
   2026-11-24-bvh W4a). A test point on a face of the
-  other shell is an error, since the contact isn't recorded.
+  other shell is an error, since the contact isn't recorded. The exception is a fin, a
+  face with both sides in that shell: it separates nothing, so it is left out.
 
 **Solid or empty** (`topo/occupancy.h`, DEC-028; plan
 2026-12-19-region-occupancy). Until regions have
