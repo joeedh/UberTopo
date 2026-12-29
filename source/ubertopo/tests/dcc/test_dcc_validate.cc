@@ -322,7 +322,10 @@ void test_boxes()
     std::set<std::pair<std::string, std::string>> pairs;
     for (const Issue &i : c.issues) {
       expect(i.code == "FaceIntersection" && i.domain == "faces", c);
-      expect(i.message == validate_code_text(ValidateCode::FaceIntersection), c);
+      expect(i.message == std::string(validate_code_text(ValidateCode::FaceIntersection)) +
+                              ". Crossing can't be allowed for a face that bounds a solid. A sheet can cross a solid if it "
+                              "is an object of its own.",
+             c);
       const int a = box_of(keys, i.key), b = box_of(keys, i.face);
       expect(a >= 0 && b >= 0 && a != b, c);
       pairs.insert({std::min(i.key, i.face), std::max(i.key, i.face)});
@@ -465,6 +468,8 @@ void test_regions()
                        c.issues[0].message.find("out of date and can't be rebuilt (TouchingShell)") != std::string::npos;
     expect(stale && s.k().regions_dirty, c);
     expect(c.count == 4 && c.issues[3].code == "FaceIntersection", c); /* one for each corner */
+    /* which faces bound a solid isn't known, so no message says that crossing could be allowed */
+    expect(c.issues[3].message == validate_code_text(ValidateCode::FaceIntersection), c);
   }
 }
 
