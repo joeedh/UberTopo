@@ -385,6 +385,9 @@ if the previous ones are clean.
 - **`ValidationIssue::crossing`** says of a `FaceIntersection` whether both faces bound nothing, which of them has the mark, and
   whether `rebuild_regions` found it (`now_solid`). It is written down because the faces of a refused edit may be gone.
   `crossed_faces(k, report)` (`topo/edit/report_element.h`) gives the keys of the two faces with it.
+- **`AllowedCrossings`**, the last parameter of `validate` and `validate_global`, collects the pairs that cross with permission, up
+  to a limit. Each pair costs an exact test, so pass it only if the pairs are wanted.
+- **`joined_faces(k)`** (`topo/query/joined_faces.h`) says which faces are joined to each other over shared edges.
 
 **Vertex link (Euler–Poincaré).** At each vertex, the radial orders define a rotation
 system on the link graph:
