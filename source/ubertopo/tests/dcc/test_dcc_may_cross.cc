@@ -1,12 +1,8 @@
-/* The mark face_flags::MayCross under the commands (plan 2026-12-28-crossing-sheets, stage 2). No command sets it yet, so
- * the meshes come with it. A command that closes a solid whose marked faces cross is refused with the reason and the
- * keys of both faces, and leaves nothing behind; other commands work on sheets that cross. */
+/* The mark face_flags::MayCross under the commands (plan 2026-12-28-crossing-sheets, stage 2). The meshes come with it;
+ * test_dcc_crossing.cc has the commands that set it. A command that closes a solid whose marked faces cross is refused
+ * with the reason and the keys of both faces, and leaves nothing behind; other commands work on sheets that cross. */
 
-#include "dcc_rig.h"
-
-#include "command_checks.h"
-
-#include "../support/crossing_sheets.h"
+#include "crossing_world.h"
 
 #include "ubertopo/dcc/complex_make.h"
 #include "ubertopo/dcc/complex_ops.h"
@@ -16,48 +12,6 @@
 #include <vector>
 
 namespace {
-
-using ident::PersistentId;
-using test::I3;
-
-cd::PropValue keys_of(const std::vector<PersistentId> &ids)
-{
-  litestl::util::Vector<cd::PropValue> items;
-  for (const PersistentId &id : ids) {
-    items.append(cd::PropValue::ofString(dcc::id_key(id)));
-  }
-  return cd::PropValue::ofList(std::move(items));
-}
-
-struct World {
-  Rig r;
-  cd::BlockHandle h;
-
-  explicit World(Complex<C> k)
-  {
-    cd::Result<cd::BlockHandle> b = dcc::create_complex_block<C>(r.lib, "K", std::move(k));
-    UT_CHECK(b.ok());
-    h = *b;
-    r.lib.setFlag(h, cd::BlockFlags::Root, true);
-  }
-  const Complex<C> &k()
-  {
-    return r.data(h).complex();
-  }
-  cd::PropertyBag inputs(const char *id, const std::vector<PersistentId> &keys = {})
-  {
-    cd::PropertyBag in = r.rt.ext<cd::CommandRegistry>().find(id)->newInputs();
-    UT_CHECK(in.set("block", block_ptr(r.lib, h)).ok());
-    if (!keys.empty()) {
-      UT_CHECK(in.set("keys", keys_of(keys)).ok());
-    }
-    return in;
-  }
-  cd::Result<cd::PropertyBag> run(const char *id, cd::PropertyBag in)
-  {
-    return r.ex.run(r.ctx, *r.rt.ext<cd::CommandRegistry>().find(id), std::move(in));
-  }
-};
 
 void test_closing()
 {
@@ -133,7 +87,6 @@ void test_through()
     const cd::Status st = w.run(dcc::kComplexExtrudeCommand, std::move(in)).status();
     UT_CHECK(st.ok() == marked);
     if (!marked) {
-      /* the text of an ordinary refusal is as it was */
       UT_CHECK(std::string(st.message()).find("Invalid (FaceIntersection) at face ") != std::string::npos);
       UT_CHECK(std::string(st.message()).find("enclose") == std::string::npos && content_hash(w.k()) == before);
       continue;
