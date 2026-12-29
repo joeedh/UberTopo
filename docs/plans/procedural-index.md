@@ -3,6 +3,7 @@
 All documents of the procedural plans and of the plans that followed from them. The order of the plans and their state are in the [tasklist](procedural-tasklist.md). All other documents: [docs/index.md](../index.md).
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
+- [2026-12-29-merge-tables.md](2026-12-29-merge-tables.md) — Putting two tables together (**draft**, not approved): the op `merge`, columns that only one table has, equal random numbers, with questions for the owner
 - [2026-12-29-wires-between-copies.md](2026-12-29-wires-between-copies.md) — Wires between copied masts (**built**, PD-047): an op that gives a table back out of an assembly, and one that joins two tables by equal columns, with questions for the owner
   - [pressure-test.md](2026-12-29-wires-between-copies/pressure-test.md) — What two prototypes broke in drafts 1 and 2, and what survived
   - [stage-1-ops.md](2026-12-29-wires-between-copies/stage-1-ops.md) — `assembly.table` and `attr.join_equal`, built: what differs from the plan, what throwaway programs checked, the mistakes that were tried, times, and what forgedcc has to know
