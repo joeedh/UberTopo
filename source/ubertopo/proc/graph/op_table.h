@@ -90,6 +90,10 @@ struct OpDef {
   OpTier tier = OpTier::FastOnly;
   /** Set by OpTable::add_feedback and OpTable::add_switch. */
   OpRole role = OpRole::Plain;
+  /** For an op that puts copies on the rows of a table: the index of the input with that table, a `coll`. Otherwise -1.
+   * Its outputs then have to name the row of each copied part in the column `copy_of`. The evaluator reads it for
+   * RunOptions::copy_row_keys only. It isn't part of the op's signature, and no hash and no text has it. */
+  int copy_rows_input = -1;
 };
 
 class OpTable {

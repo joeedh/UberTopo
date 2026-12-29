@@ -1,6 +1,6 @@
 #pragma once
 
-/* The evaluator's class, for run.cc and run_rows.cc only. Callers use run.h. */
+/* The evaluator's class, for run.cc, run_rows.cc and copy_row_keys.cc only. Callers use run.h. */
 
 #include "ubertopo/proc/graph/row_groups.h"
 #include "ubertopo/proc/graph/script.h"
@@ -72,8 +72,8 @@ public:
   Runner(const Program &program, const OpTable &table, const Layout &layout, const RunValues &values,
          const State &state, Cache &cache, const RunOptions &options, RunResult &result)
       : program_(program), table_(table), layout_(layout), values_(values), state_(state), cache_(cache),
-        limits_(options.limits), tier_(options.tier), each_output_(options.each_output), rule_(options.rule),
-        data_(options.data), types_(table), result_(result)
+        limits_(options.limits), tier_(options.tier), each_output_(options.each_output),
+        copy_row_keys_(options.copy_row_keys), rule_(options.rule), data_(options.data), types_(table), result_(result)
   {
   }
 
@@ -83,6 +83,8 @@ public:
   {
     return frames_.size() > 0;
   }
+  /** Fills RunResult::copy_row_keys from the outputs. In copy_row_keys.cc. */
+  void find_copy_row_keys();
 
 private:
   /* An instance of a definition. */
@@ -106,6 +108,11 @@ private:
     Vector<Datum, 1> values;
   };
   enum class Fetch : uint8_t { Ready, Pending };
+  /* What an op with OpDef::copy_rows_input got and gave. */
+  struct Copying {
+    int frame = 0;
+    Datum rows, copies;
+  };
   /* How many rows have the value that a task for an output of a group for each row needs. */
   struct RowsReady {
     int count = 0;
@@ -168,6 +175,9 @@ private:
   string rows_text(int frame) const;
   string origin(int frame, const Source &source) const;
 
+  /* Keeps what find_copy_row_keys() needs of a call, or of a result from the cache. In copy_row_keys.cc. */
+  void note_copies(int frame, const OpDef &op, const OpCall &call, const Vector<Datum, 1> &made);
+
   /* The task on top of the stack has its values. @p bytes is the part of the statistics that they belong to;
    * the node, one of the frame, is to blame if they are too many. */
   bool done(Task t, Vector<Datum, 1> values, int64_t &bytes, int frame, int64_t node);
@@ -195,6 +205,7 @@ private:
   const RunLimits &limits_;
   const RunTier tier_;
   const bool each_output_;
+  const bool copy_row_keys_;
   const RuleSwitches &rule_;
   const DataSource *data_;
   const RowTypes types_;
@@ -209,6 +220,7 @@ private:
   litestl::util::Map<uint64_t, Slot> slots_;
   Vector<Task> stack_;
   Vector<Error> failures_;
+  Vector<Copying> copyings_;
   bool run_failed_ = false;
   /* Feedback reads that were evaluated. */
   Vector<Task> reads_;

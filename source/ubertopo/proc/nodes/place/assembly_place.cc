@@ -201,6 +201,7 @@ bool add_assembly_place(OpTable &table, string &why)
   op.params.append(ParamDef{"poses", pose, false, Value()});
   op.fn = assembly_place;
   op.tier = OpTier::Exact;
+  op.copy_rows_input = kFrames;
   return table.add_op(std::move(op), why) >= 0;
 }
 
