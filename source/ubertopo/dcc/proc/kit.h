@@ -18,7 +18,7 @@ inline constexpr const char *kProcKit = "ubertopo.procedural";
 
 /** Loads the graph kind, a node type for each op of generators::add_all_ops(), the block `ubertopo.Generated`
  * (generated_block.h), the block `ubertopo.Heights` (height_block.h) and the commands of both (generated_commands.h,
- * height_commands.h). A host also needs a Generators for each document
+ * generated_overlaps.h, height_commands.h). A host also needs a Generators for each document
  * (generators.h), or the blocks show nothing. The kit also registers coredcc's graph and scene blocks and the commands
  * on them, which stay coredcc's; a host may have done that before.
  *
