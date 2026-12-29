@@ -18,10 +18,14 @@ struct AgreedColumn {
   const Cells *Placements::*cells;
   /** For a message: where such a column comes from. */
   const char *source;
+  /** What a row has if its table lacks the column. */
+  AbsentValue absent = {};
 };
 static constexpr const char *kMadeByConnectors = "place.connectors makes it";
 static constexpr const char *kMadeByMate = "place.mate makes it";
 static constexpr const char *kMadeByJoint = "place.joint makes it";
+/* Rows of a table without the column have the size 1, and are attached without a joint. */
+static constexpr AbsentValue kFullSize = {1, ""}, kNoJoint = {0, "fastened"};
 static constexpr AgreedColumn kAgreed[] = {
     {kFrameColumn, CellType::Frame, &Placements::frames, "column.frame makes such values"},
     {kPrototypeColumn, CellType::Prototype, &Placements::prototypes,
@@ -34,8 +38,8 @@ static constexpr AgreedColumn kAgreed[] = {
     {kAttachedConnectorColumn, CellType::String, &Placements::attached_connector, kMadeByMate},
     {kMateConnectorColumn, CellType::String, &Placements::mate_connector, kMadeByMate},
     {kMateOffsetColumn, CellType::Float, &Placements::mate_offset, kMadeByMate},
-    {kScaleColumn, CellType::Float, &Placements::scales, "column.math makes such values"},
-    {kMateColumn, CellType::String, &Placements::mate, kMadeByJoint},
+    {kScaleColumn, CellType::Float, &Placements::scales, "column.math makes such values", kFullSize},
+    {kMateColumn, CellType::String, &Placements::mate, kMadeByJoint, kNoJoint},
     {kMateValueColumn, CellType::Float, &Placements::mate_value, kMadeByJoint},
     {kMateMinColumn, CellType::Float, &Placements::mate_min, kMadeByJoint},
     {kMateMaxColumn, CellType::Float, &Placements::mate_max, kMadeByJoint},
@@ -50,6 +54,18 @@ static_assert(std::string_view(kAgreed[kPlacedOn.from].name) == kConnectorOfColu
 static_assert(std::string_view(kAgreed[kAttachment.from].name) == kAttachedToColumn);
 static_assert(std::string_view(kAgreed[kJoint.from].name) == kMateColumn);
 static_assert(kJoint.from + kJoint.count == std::size(kAgreed));
+
+bool find_agreed_column(std::string_view name, CellType &type, AbsentValue &absent)
+{
+  for (const AgreedColumn &column : kAgreed) {
+    if (name == column.name) {
+      type = column.type;
+      absent = column.absent;
+      return true;
+    }
+  }
+  return false;
+}
 
 /* Other kinds of joints may need more columns. */
 static bool is_reserved(std::string_view name)

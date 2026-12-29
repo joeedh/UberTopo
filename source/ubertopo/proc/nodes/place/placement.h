@@ -115,6 +115,16 @@ struct Placements {
   }
 };
 
+/** What the absence of an agreed column means: the number, the text, and for a flag and a ref always false and null. A
+ * frame and a prototype have no such value. */
+struct AbsentValue {
+  double number = 0;
+  const char *text = "";
+};
+/** Whether @p name is an agreed column, and then the type that it has to have and what a row without it has. The column
+ * `copy_of` isn't one of them: place.connectors takes the agreed columns out, but keeps that one. */
+bool find_agreed_column(std::string_view name, CellType &type, AbsentValue &absent);
+
 /** Whether every row has to have a prototype. */
 enum class PlacementRows : uint8_t { FramesOnly, Instances };
 
