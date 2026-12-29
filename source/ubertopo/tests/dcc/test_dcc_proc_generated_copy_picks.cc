@@ -8,6 +8,7 @@
 
 #include "proc_generated_copies.h"
 
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -298,6 +299,10 @@ void test_near()
 
 int main(int argc, char **argv)
 {
+  if (argc == 3 && !strcmp(argv[1], "--random")) {
+    test_random_edits(atoi(argv[2]), 300);
+    return ut_test_end();
+  }
   if (argc == 2 && !strcmp(argv[1], "--long")) {
     test_random_edits(400, 300);
     return ut_test_end();

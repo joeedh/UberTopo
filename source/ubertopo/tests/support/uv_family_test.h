@@ -24,6 +24,7 @@
 
 #include "gen/uv_cases/registry.h"
 #include "support/uv_expect_eval.h"
+#include "support/uv_sample.h"
 #include "ut_test.h"
 
 namespace ubertopo::test::uvexpect {
@@ -63,12 +64,13 @@ inline bool family_long_point(const uvcases::CaseRun &run)
 }
 
 /** The command line of a family test: --long (the heavy sweep and K1 n=100), -v (every
- * run, with its time) and --case ID (only that case). */
+ * run, with its time), --case ID (only that case) and --sample N R (uv_sample.h). */
 struct FamilyArgs {
   bool heavy = false, verbose = false;
   const char *only = nullptr;
+  uvcases::Sample sample;
 
-  FamilyArgs(int argc, char **argv)
+  FamilyArgs(int argc, char **argv) : sample(argc, argv)
   {
     for (int i = 1; i < argc; i++) {
       const std::string_view a(argv[i]);
@@ -91,6 +93,7 @@ inline FamilyTally run_family(const uv::Method &m, uint16_t family, const Family
 {
   FamilyTally t;
   const bool verbose = args.verbose;
+  uvcases::Sample sample = args.sample;
   const uvcases::Coord coords[] = {uvcases::Coord::Double, uvcases::Coord::Float, uvcases::Coord::Lattice};
   for (const uvcases::CaseRun &run : uvcases::enumerate(uvcases::Sweep::All)) {
     if (args.only && std::string_view(args.only) != run.def->id) {
@@ -102,6 +105,9 @@ inline FamilyTally run_family(const uv::Method &m, uint16_t family, const Family
       continue;
     }
     for (const uvcases::Coord coord : coords) {
+      if (!sample.take(run)) {
+        continue;
+      }
       EvalResult r;
       CaseKeep keep;
       const auto t0 = std::chrono::steady_clock::now();

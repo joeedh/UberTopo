@@ -581,11 +581,13 @@ void run(uint64_t seed, int steps)
 
 } // namespace
 
-int main()
+/* test_dcc_random [steps]: a run's steps, 4000 if not given */
+int main(int argc, char **argv)
 {
+  const int steps = argc > 1 ? atoi(argv[1]) : 4000;
   topo::register_column_types();
   for (uint64_t seed : {1, 2, 3, 4}) {
-    run(seed, 10000);
+    run(seed, steps);
   }
   UT_CHECK(g_fault_partial > 0);
   UT_CHECK(g_marks_refused_dirty_redo > 0);

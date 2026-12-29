@@ -7,6 +7,7 @@
 
 #include "support/bands_fixture.h"
 
+#include <cstdlib>
 #include <set>
 
 using namespace ubertopo;
@@ -341,6 +342,10 @@ void test_rough_face()
 
 int main(int argc, char **argv)
 {
+  if (argc == 3 && std::string_view(argv[1]) == "--random") {
+    test_random(atoi(argv[2]));
+    return ut_test_end();
+  }
   const bool heavy = argc > 1 && std::string_view(argv[1]) == "--long";
   test_box();
   test_table();

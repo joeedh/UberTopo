@@ -29,6 +29,7 @@
 
 #include "gen/uv_cases/registry.h"
 #include "support/uv_chart_check.h"
+#include "support/uv_sample.h"
 #include "ut_test.h"
 
 using namespace ubertopo;
@@ -474,14 +475,14 @@ struct CaseStats {
   uint64_t polys = 0;
 };
 
-void run_sweep(Sweep sweep, std::string_view only, bool print_goldens)
+void run_sweep(Sweep sweep, std::string_view only, bool print_goldens, Sample sample)
 {
   const auto runs = enumerate(sweep);
   util::Vector<CaseStats> stats;
   util::Vector<uint8_t> a, b;
   Histogram corners, fans;
   for (const CaseRun &run : runs) {
-    if (!only.empty() && only != run.def->id) {
+    if ((!only.empty() && only != run.def->id) || !sample.take(run)) {
       continue;
     }
     if (stats.size() == 0 || stats.last().def != run.def) {
@@ -637,6 +638,6 @@ int main(int argc, char **argv)
     }
   }
   test_registry();
-  run_sweep(heavy ? Sweep::Heavy : Sweep::Default, only, print_goldens);
+  run_sweep(heavy ? Sweep::Heavy : Sweep::Default, only, print_goldens, Sample(argc, argv));
   return ut_test_end();
 }

@@ -40,6 +40,7 @@ Offset2View::Offset2View(const Cesaro2 *base, const Offset2 *off) : b_(*base), o
     }
   }
   double delta = 0; /* rounding of the local origins */
+  spans_.ensure_capacity(std::max(0, int(pts.size()) - 1));
   for (int i = 0; i + 1 < pts.size(); i++) {
     Span sp;
     sp.s0 = pts[i];
@@ -86,10 +87,11 @@ Offset2View::Offset2View(const Cesaro2 *base, const Offset2 *off) : b_(*base), o
   for (const CesaroSegment &sg : b_.segs) {
     kmax = std::max(kmax, sg.kappa.range(0, sg.length, 2).abs_max());
   }
-  double qmax[kQ] = {0, 0, 0, 0, 0, 0}, qerr[kQ] = {0, 0, 0, 0, 0, 0};
+  constexpr int kUsed = 3; /* e_[1] and e_[2] need no more */
+  double qmax[kUsed] = {0, 0, 0}, qerr[kUsed] = {0, 0, 0};
   for (const Span &sp : spans_) {
     const double len = sp.s1 - sp.s0;
-    for (int j = 0; j < kQ; j++) {
+    for (int j = 0; j < kUsed; j++) {
       const Range ra = sp.A[j].range(0, len * (1 + 4 * kUnit), 2), rb = sp.B[j].range(0, len * (1 + 4 * kUnit), 2);
       qmax[j] = std::max(qmax[j], up(vnorm2(ra.abs_max(), rb.abs_max())));
       double ea, eb;

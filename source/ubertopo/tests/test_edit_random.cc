@@ -666,8 +666,10 @@ PersistentId run_one(uint64_t seed,
 
 } // namespace
 
-int main()
+/* --whole: every way of validating on every seed, not on the first alone */
+int main(int argc, char **)
 {
+  const bool whole = argc > 1;
   topo::register_column_types();
   const size_t baseline = litestl::alloc::getMemorySize();
   const uint32_t steps = scaled(600);
@@ -676,12 +678,12 @@ int main()
     const PersistentId hd = run_one<double>(seed, steps, &td, true, ValidateMode::Full, 0, &sd);
     run_one<geom::Lattice>(seed, steps, &tl, true);
     UT_CHECK(td == tl); /* same topology, IDs and attributes in both coordinate types (geometry aside) */
-    {
+    if (seed == 1 || whole) {
       litestl::task::ScopedBandCount scope(4);
       PersistentId t4;
       UT_CHECK(run_one<double>(seed, steps, &t4, false) == hd);
     }
-    {
+    if (seed == 1 || whole) {
       /* local validation accepts exactly what full validation accepts on this
        * sequence: the same final state, and full validity after each commit */
       PersistentId tloc;

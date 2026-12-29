@@ -24,20 +24,40 @@ void build_mask(util::Vector<RowRun> &rr, Mask &out)
   if (rr.size() == 0) {
     return;
   }
-  std::sort(rr.data(), rr.data() + rr.size(), [](const RowRun &a, const RowRun &b) {
-    return a.y != b.y ? a.y < b.y : a.r.x0 < b.r.x0;
-  });
-  const int32_t y0 = rr[0].y, y1 = rr[int(rr.size() - 1)].y;
+  int32_t y0 = rr[0].y, y1 = rr[0].y;
+  for (const RowRun &r : rr) {
+    y0 = std::min(y0, r.y);
+    y1 = std::max(y1, r.y);
+  }
+  /* counted into their rows, then sorted within each */
+  util::Vector<uint32_t> at;
+  at.resize(size_t(y1 - y0 + 2));
+  std::fill(at.data(), at.data() + at.size(), 0u);
+  for (const RowRun &r : rr) {
+    at[r.y - y0 + 1]++;
+  }
+  for (int i = 1; i < int(at.size()); i++) {
+    at[i] += at[i - 1];
+  }
+  util::Vector<Run> sorted;
+  sorted.resize(rr.size());
+  for (const RowRun &r : rr) {
+    sorted[at[r.y - y0]++] = r.r;
+  }
   out.y0 = y0;
   out.row_off.resize(size_t(y1 - y0 + 2));
-  out.xmin = rr[0].r.x0;
-  out.xmax = rr[0].r.x1;
-  int k = 0;
+  out.xmin = INT32_MAX;
+  out.xmax = INT32_MIN;
+  uint32_t k = 0;
   for (int32_t y = y0; y <= y1; y++) {
     out.row_off[y - y0] = uint32_t(out.runs.size());
     const int first = int(out.runs.size());
-    while (k < int(rr.size()) && rr[k].y == y) {
-      const Run r = rr[k++].r;
+    const uint32_t end = at[y - y0]; /* the counting left each row's end */
+    if (end - k > 1) {
+      std::sort(sorted.data() + k, sorted.data() + end, [](const Run &a, const Run &b) { return a.x0 < b.x0; });
+    }
+    while (k < end) {
+      const Run r = sorted[k++];
       if (r.x1 <= r.x0) {
         continue;
       }

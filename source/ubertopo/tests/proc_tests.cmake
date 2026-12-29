@@ -54,17 +54,17 @@ ut_test(test_proc_facade.cc proc_run ubertopo_proc)
 ut_test(test_proc_grids.cc proc ubertopo_proc)
 ut_test_definition(test_proc_grids UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_proc_grids_files_$<CONFIG>")
 ut_test(test_proc_random.cc proc ubertopo_proc)
-ut_test_again(test_proc_random_long test_proc_random --long)
+ut_test_sweep(test_proc_random_long test_proc_random SAMPLE --graphs 3000 --first 1501 WHOLE --long)
 set_tests_properties(test_proc_random_long PROPERTIES LABELS long)
 # an error ends only the outputs that need the value (plan 2026-12-28-failed-outputs)
 ut_test(test_proc_each_output.cc proc ubertopo_proc)
 ut_test(test_proc_each_output_random.cc proc ubertopo_proc)
-ut_test_again(test_proc_each_output_random_long test_proc_each_output_random --long)
+ut_test_sweep(test_proc_each_output_random_long test_proc_each_output_random SAMPLE --graphs 1000 --first 201 WHOLE --long)
 set_tests_properties(test_proc_each_output_random_long PROPERTIES LABELS long)
 # the key of the row on which a copied part stands (plan 2026-12-29-clicked-rows)
 ut_test(test_proc_copy_row_keys.cc proc ubertopo_proc)
 ut_test(test_proc_copy_row_keys_random.cc proc ubertopo_proc)
-ut_test_again(test_proc_copy_row_keys_random_long test_proc_copy_row_keys_random --long)
+ut_test_sweep(test_proc_copy_row_keys_random_long test_proc_copy_row_keys_random SAMPLE --graphs 1000 --first 201 WHOLE --long)
 set_tests_properties(test_proc_copy_row_keys_random_long PROPERTIES LABELS long)
 # The spike's geometry ops: under tests/, as plan 5 writes the real ones. No coredcc.
 add_library(ut_proc_ops STATIC support/proc/types.cc support/proc/body.cc support/proc/body_ops.cc
@@ -144,17 +144,15 @@ ut_test(test_proc_terrain_proof.cc proof ubertopo_generators ubertopo_shape uber
 ut_test_definition(test_proc_terrain_proof UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_proc_terrain_proof_files_$<CONFIG>")
 # 5 s in RelWithDebInfo. The tile of 2 km with the full check takes 40 s.
 set_property(TEST test_proc_terrain_proof APPEND PROPERTY LABELS san_slow)
-ut_test_again(test_proc_terrain_proof_large test_proc_terrain_proof --large)
-set_tests_properties(test_proc_terrain_proof_large PROPERTIES LABELS long)
+ut_test_whole(test_proc_terrain_proof_large test_proc_terrain_proof --large)
 # the proof graphs of plan 2026-12-27-vegetation-stand
 ut_test(test_proc_stand_graphs.cc proof ubertopo_generators ubertopo_shape ubertopo_proc)
 ut_test(test_proc_stand_masks.cc proof ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
 # the tile of 2 km takes 50 s in RelWithDebInfo
-ut_test_again(test_proc_stand_masks_large test_proc_stand_masks --large)
-set_tests_properties(test_proc_stand_masks_large PROPERTIES LABELS long)
+ut_test_whole(test_proc_stand_masks_large test_proc_stand_masks --large)
 ut_test(test_proc_stand_record.cc proof ubertopo_generators ubertopo_shape ubertopo_proc)
-ut_test_again(test_proc_stand_record_large test_proc_stand_record --large)
-set_tests_properties(test_proc_stand_record_large PROPERTIES LABELS long)
+# test_dcc_proc_stand_large has the large stand in every run
+ut_test_whole(test_proc_stand_record_large test_proc_stand_record --large)
 ut_test(test_proc_stand_proof.cc proof ubertopo_generators ubertopo_shape ubertopo_proc)
 # a fenced site as one graph (plan 2026-12-28-small-site, stage 5)
 foreach (_ut_site test_small_site test_small_site_checks test_small_site_roads)
@@ -183,15 +181,20 @@ ut_test(test_road_place_large.cc long ubertopo_generators ubertopo_shape ubertop
 # test_road_threads 7 s, test_road_apron probably 15 s (it hasn't run yet)
 set_property(TEST test_road_names test_road_random test_road_threads test_road_place test_road_place_random test_road_clearance
              test_road_keep_clear test_road_mouth test_road_apron APPEND PROPERTY LABELS san_slow)
-ut_test_again(test_road_random_long test_road_random --long)
+ut_test_sweep(test_road_random_long test_road_random SAMPLE --each 6 WHOLE --long)
 set_tests_properties(test_road_random_long PROPERTIES LABELS long)
-# Roads in their ground, with 127 full checks: the 540 roads take 17 min in one process, so CI runs parts of them side
-# by side. The changes of 33 roads take 4 min, and the full check of a tile of 2 km 1 min.
-foreach (_ut_part RANGE 7)
-  ut_test_again(test_road_place_random_long_${_ut_part} test_road_place_random --part ${_ut_part} 8)
+# Roads in their ground, with full checks. All 540 roads take 17 min in one process, so with UT_WHOLE_SWEEPS parts of
+# them run side by side; one part of 67 has a road of most groups. The changes of 33 roads take 4 min, and the
+# full check of a tile of 2 km 1 min.
+set(_ut_parts 7)
+if (NOT UT_WHOLE_SWEEPS)
+  set(_ut_parts 0)
+endif ()
+foreach (_ut_part RANGE ${_ut_parts})
+  ut_test_sweep(test_road_place_random_long_${_ut_part} test_road_place_random SAMPLE --part 5 67 WHOLE --part ${_ut_part} 8)
   set_tests_properties(test_road_place_random_long_${_ut_part} PROPERTIES LABELS long TIMEOUT 3600)
 endforeach ()
-ut_test_again(test_road_place_ids_long test_road_place_random --ids 3)
+ut_test_sweep(test_road_place_ids_long test_road_place_random SAMPLE --ids 1 4 WHOLE --ids 3)
 set_tests_properties(test_road_place_ids_long test_road_place_large PROPERTIES LABELS long TIMEOUT 3600)
 # a road with a curved terrace and a twisted tower (plan 2026-12-29-graph-bending)
 ut_test(test_proc_curved_street.cc proof ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)

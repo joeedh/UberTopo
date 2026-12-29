@@ -230,7 +230,7 @@ public:
       return 0; /* degree 6 on each cell */
     }
     double B[4][4];
-    bounds_over(t0, t1, B);
+    bounds_over(t0, t1, B, k);
     if (k == 0) {
       const ParamBox b = box(t0, t1);
       const double mx = std::max(std::fabs(b.u.lo), std::fabs(b.u.hi)),
@@ -276,9 +276,16 @@ private:
     return {{std::min(x0, x1) - px, std::max(x0, x1) + px}, {std::min(y0, y1) - py, std::max(y0, y1) + py}};
   }
 
-  void bounds_over(double t0, double t1, double B[4][4]) const
+  /* the partials with i + j = order, or every one if it is -1 */
+  void bounds_over(double t0, double t1, double B[4][4], int order = -1) const
   {
-    hf_.partial_bounds(box(t0, t1), B, std::span<const HeightfieldView::CellBounds>(cells_.data(), cells_.size()));
+    const std::span<const HeightfieldView::CellBounds> known(cells_.data(), cells_.size());
+    if (order >= 0) {
+      hf_.order_bounds(box(t0, t1), order, B, known);
+    }
+    else {
+      hf_.partial_bounds(box(t0, t1), B, known);
+    }
     for (int i = 0; i <= 3; i++) {
       for (int j = 0; j <= 3; j++) {
         B[i][j] = up(B[i][j] * kSlack);

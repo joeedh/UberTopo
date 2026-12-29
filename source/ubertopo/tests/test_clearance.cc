@@ -29,6 +29,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <string_view>
 #include <tuple>
@@ -714,6 +715,10 @@ void brute_force(int n)
 
 int main(int argc, char **argv)
 {
+  if (argc == 3 && std::string_view(argv[1]) == "--random") {
+    brute_force(atoi(argv[2]));
+    return ut_test_end();
+  }
   bool heavy = false;
   for (int i = 1; i < argc; i++) {
     heavy |= std::string_view(argv[i]) == "--long";

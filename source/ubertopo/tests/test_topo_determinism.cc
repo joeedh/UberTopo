@@ -21,6 +21,7 @@
 #include <chrono>
 #include <cinttypes>
 #include <cstdlib>
+#include <initializer_list>
 #include <vector>
 
 using namespace ubertopo;
@@ -96,11 +97,11 @@ template <geom::CoordType C> static std::vector<uint8_t> bytes_of(const Complex<
   return std::vector<uint8_t>(w.data(), w.data() + w.size());
 }
 
-template <geom::CoordType C> static PersistentId test_bands(int n, PersistentId *topo)
+template <geom::CoordType C> static PersistentId test_bands(int n, PersistentId *topo, std::initializer_list<int> counts)
 {
   PersistentId ref{};
   std::vector<uint8_t> ref_bytes;
-  for (int bands : {1, 2, 4, 12}) {
+  for (int bands : counts) {
     litestl::task::ScopedBandCount scope(bands);
     const auto t0 = std::chrono::steady_clock::now();
     Complex<C> k;
@@ -185,8 +186,9 @@ int main()
 {
   const int n = std::max(16, 200 / scale_div());
   PersistentId tl, td;
-  test_bands<geom::Lattice>(n, &tl);
-  test_bands<double>(n, &td);
+  /* the first is 1; the types share the other counts, as each build takes seconds */
+  test_bands<geom::Lattice>(n, &tl, {1, 2, 12});
+  test_bands<double>(n, &td, {1, 4});
   UT_CHECK(tl == td); /* same topology in both instantiations */
   test_golden();
   return ut_test_end();

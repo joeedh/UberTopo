@@ -22,6 +22,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <numbers>
 #include <set>
@@ -816,6 +817,11 @@ int main(int argc, char **argv)
 {
   if (argc > 1 && std::string_view(argv[1]) == "--times") {
     show_times();
+    return ut_test_end();
+  }
+  if (argc == 3 && std::string_view(argv[1]) == "--random") {
+    test_oracle(atoi(argv[2]));
+    test_thickest(atoi(argv[2]));
     return ut_test_end();
   }
   const bool heavy = argc > 1 && std::string_view(argv[1]) == "--long";

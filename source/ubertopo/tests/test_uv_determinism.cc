@@ -336,6 +336,7 @@ int main(int argc, char **argv)
     }
   }
 
+  uvcases::Sample sample = args.sample;
   const uvcases::Coord coords[] = {uvcases::Coord::Double, uvcases::Coord::Float, uvcases::Coord::Lattice};
   const Mode kNone{"none", false, false}, kPacked{"packed", true, false}, kAuto{"auto", false, true};
   uint32_t runs = 0, differ_2 = 0, differ_n = 0, refused = 0;
@@ -365,6 +366,9 @@ int main(int argc, char **argv)
         continue;
       }
       for (const Mode &mode : modes) {
+        if (!sample.take(run)) {
+          continue;
+        }
         LayoutValues v[3];
         uv::UnwrapCode code[3] = {};
         const Threads ts[3] = {Threads::One, Threads::Two, Threads::N};

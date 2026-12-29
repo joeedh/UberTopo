@@ -30,12 +30,14 @@ void resize_like(Poly &p, int n)
 }
 
 /* Taylor shift t_k = sum_i C(i, k) a^(i - k) c_i (nested Horner scheme) */
-void taylor_shift(util::Vector<double, 8> &t, double a)
+void taylor_shift(double *t, int size, double a)
 {
-  const int n = t.size() - 1;
+  const int n = size - 1;
   for (int i = 0; i < n; i++) {
+    double above = t[n];
     for (int j = n - 1; j >= i; j--) {
-      t[j] = t[j] + a * t[j + 1];
+      above = t[j] + a * above;
+      t[j] = above;
     }
   }
 }
@@ -200,7 +202,7 @@ Poly Poly::compose_affine(double a, double h) const
     return q;
   }
   q.c = c;
-  taylor_shift(q.c, a);
+  taylor_shift(q.c.data(), n, a);
   util::Vector<double, 8> mag, err;
   mag.resize(n);
   err.resize(n);
@@ -208,8 +210,8 @@ Poly Poly::compose_affine(double a, double h) const
     mag[i] = std::fabs(c[i]);
     err[i] = e[i];
   }
-  taylor_shift(mag, std::fabs(a));
-  taylor_shift(err, std::fabs(a));
+  taylor_shift(mag.data(), n, std::fabs(a));
+  taylor_shift(err.data(), n, std::fabs(a));
   q.e.resize(n);
   const double ah = std::fabs(h);
   double hp = 1.0, ahp = 1.0;
@@ -237,6 +239,44 @@ void Poly::canonicalize()
   }
 }
 
+namespace {
+
+/* kBernstein.w[deg][k][i] = C(k, i) / C(deg, i), rounded: the weight of the
+ * i-th power coefficient in the k-th Bernstein one. */
+constexpr int kTableDegree = 15;
+struct BernsteinTable {
+  double w[kTableDegree + 1][kTableDegree + 1][kTableDegree + 1] = {};
+  constexpr BernsteinTable()
+  {
+    for (int deg = 0; deg <= kTableDegree; deg++) {
+      for (int k = 0; k <= deg; k++) {
+        double cki = 1.0; /* C(k, i) */
+        double cni = 1.0; /* C(deg, i) */
+        for (int i = 0; i <= k; i++) {
+          w[deg][k][i] = cki / cni;
+          cki = cki * double(k - i) / double(i + 1);
+          cni = cni * double(deg - i) / double(i + 1);
+        }
+      }
+    }
+  }
+};
+constexpr BernsteinTable kBernstein;
+
+/* C(k, i) / C(deg, i) for i <= k, for a degree that the table does not have */
+void bernstein_row(int deg, int k, util::Vector<double, 32> &row)
+{
+  row.resize(k + 1);
+  double cki = 1.0, cni = 1.0;
+  for (int i = 0; i <= k; i++) {
+    row[i] = cki / cni;
+    cki = cki * double(k - i) / double(i + 1);
+    cni = cni * double(deg - i) / double(i + 1);
+  }
+}
+
+} // namespace
+
 Range Poly::range(double a, double b, int subdiv) const
 {
   const int n = c.size();
@@ -244,29 +284,34 @@ Range Poly::range(double a, double b, int subdiv) const
     return {0, 0};
   }
   Range out{INFINITY, -INFINITY};
-  const int parts = 1 << subdiv;
+  const int parts = 1 << subdiv, deg = n - 1;
   const double w = (b - a) / double(parts);
+  util::Vector<double, 32> made;
   for (int part = 0; part < parts; part++) {
     const double x0 = part == 0 ? a : a + w * double(part);
     const double x1 = part == parts - 1 ? b : a + w * double(part + 1);
     const Poly q = compose_affine(x0, x1 - x0);
-    const int deg = n - 1;
+    const double *qc = q.c.data();
     double sum_abs = 0, sum_err = 0;
     for (int i = 0; i < n; i++) {
-      sum_abs += std::fabs(q.c[i]);
+      sum_abs += std::fabs(qc[i]);
       sum_err += q.e[i];
     }
     const double E = up(gamma_n(2 * deg + 4) * sum_abs + sum_err);
     /* Bernstein coefficients b_k = sum_{i <= k} C(k, i) / C(deg, i) q_i */
     double lo = INFINITY, hi = -INFINITY;
     for (int k = 0; k <= deg; k++) {
+      const double *row;
+      if (deg <= kTableDegree) {
+        row = kBernstein.w[deg][k];
+      }
+      else {
+        bernstein_row(deg, k, made);
+        row = made.data();
+      }
       double bk = 0;
-      double cki = 1.0;   /* C(k, i) */
-      double cni = 1.0;   /* C(deg, i) */
       for (int i = 0; i <= k; i++) {
-        bk += (cki / cni) * q.c[i];
-        cki = cki * double(k - i) / double(i + 1);
-        cni = cni * double(deg - i) / double(i + 1);
+        bk += row[i] * qc[i];
       }
       lo = std::min(lo, bk);
       hi = std::max(hi, bk);

@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <map>
 #include <set>
 #include <vector>
@@ -464,8 +465,10 @@ template <geom::CoordType C> struct Run {
 
 } // namespace
 
-int main()
+/* test_occupancy_random [runs]: of the runs with one edit between checks, 400 or as many as given (1500 take a minute) */
+int main(int argc, char **argv)
 {
+  const uint64_t many = argc > 1 ? uint64_t(atoi(argv[1])) : 400;
   for (uint64_t s = 1; s <= 30; s++) {
     Run<double>(s).run(3, 3, 250, s % 2 == 0, false);
   }
@@ -473,7 +476,7 @@ int main()
     Run<Lattice>(1000 + s).run(3, 3, 250, s % 2 == 0, false);
     Run<float>(2000 + s).run(3, 3, 250, s % 2 == 0, false);
   }
-  for (uint64_t s = 1; s <= 1500; s++) {
+  for (uint64_t s = 1; s <= many; s++) {
     const bool joins = s % 2 != 0;
     Run<double>(5000 + s).run(4, 1, joins ? 200 : 80, s % 4 != 0, joins);
   }
