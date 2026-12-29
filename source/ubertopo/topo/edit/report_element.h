@@ -29,6 +29,26 @@ template <geom::CoordType C> ReportElement live_element(const Complex<C> &k, ide
   return {};
 }
 
+/** The two faces of a refused crossing. */
+struct CrossedFaces {
+  /** kNoId: it isn't a face any more, as one that the refused edit had made. */
+  ident::PersistentId id = ident::kNoId, other = ident::kNoId;
+  /** What the validator wrote down about them: id's mark is note.marked. */
+  CrossingNote note;
+};
+
+/** The faces of the first crossing in @p rep, both ids kNoId if it has none. */
+template <geom::CoordType C> CrossedFaces crossed_faces(const Complex<C> &k, const EditReport &rep)
+{
+  for (const ValidationIssue &v : rep.validation.issues) {
+    if (v.code == ValidateCode::FaceIntersection) {
+      return {live_element(k, ident::ElemKind::Face, v.index).id, live_element(k, ident::ElemKind::Face, v.other_face).id,
+              v.crossing};
+    }
+  }
+  return {};
+}
+
 /** The element @p rep names. If the validation refused an element that the edit had made, one that is still there, such as
  * the face that a new face crossed: the first in the issues that have the first issue's code. Call it after the rollback,
  * which frees the rows the edit made: then only elements that exist are named. */

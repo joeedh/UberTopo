@@ -237,6 +237,13 @@ public:
   /** Joins the two faces on either side of @p e and removes e. */
   EditCode join_faces(EdgeRef e, FaceRef *survivor = nullptr);
   EditCode flip_face(FaceRef f);
+  /** Sets (@p on) or takes away the mark face_flags::MayCross: faces that have it and bound no solid may cross each
+   * other (may_cross.h). A face that bounds a solid gets the mark too, which does nothing until it bounds none. Taking
+   * it away is an edit of the face: Invalid while it crosses another, with both in the report. If all faces have the
+   * asked state already, nothing is journaled. BadArgument: no faces; DeadElement: names the dead one, and none is
+   * changed. The regions stay as they are. */
+  EditCode set_may_cross(std::span<const FaceRef> faces, bool on);
+
   /* ---- primitives (P3b W6) ---- */
   /** Turns a chain of wires embedded in @p f (edges in path order) into face
    * topology: a path between two outer-loop vertices splits f (as
@@ -527,13 +534,6 @@ public:
   EdgeRef find_edge(VertRef a, VertRef b) const;
 
 private:
-  struct Savepoint {
-    uint32_t rows, bytes, alloc, ops, lineage, epoch;
-    uint32_t size[kGroupCount];
-    bool regions_dirty;
-    edit_detail::PendingCycles::Mark pending;
-  };
-
   /* RAII scope of one public primitive: a savepoint, failure reporting,
    * validation and op recording (editor.cc). */
   struct Prim {
@@ -740,14 +740,13 @@ private:
   std::vector<OpRecord<C>> ops_;
   std::vector<Lineage> lineage_;
   std::string label_;
-  std::vector<Savepoint> sp_;
+  std::vector<edit_detail::Savepoint> sp_;
   std::unique_ptr<Complex<C>> barrier_snapshot_;
   OpKind barrier_kind_ = OpKind::Compact; /* the barrier barrier_snapshot_ belongs to */
-  /** rebuild_regions' validation in Local and OnCommit modes (plan
-   * 2026-11-22 §2.1, §8): the combinatorial checks that read regions
-   * (validate_regions), then the embedding layer on the elements with
-   * region containers. */
   ValidationReport validate_region_barrier();
+  /** What the marked faces cross that bounded nothing before the open
+   * rebuild_regions and bound a solid now. */
+  ValidationReport validate_now_solid();
   uint64_t start_schema_[kGroupCount] = {};
   std::unordered_map<uint64_t, uint32_t> captured_; /* (g << 32 | row) -> epoch */
   uint32_t epoch_ = 0;
@@ -781,15 +780,6 @@ private:
   /* regions' winning hints (editor_region_hints.h), validated by column
    * versions: nothing marks or invalidates it */
   mutable EditRegionHints<C> region_hints_;
-  /** The index as an IdOracle for validate_local. */
-  struct IndexIds final : IdOracle {
-    const EditIndex<C> *idx = nullptr;
-    uint32_t count(ident::ElemKind kind, ident::PersistentId id) const override
-    {
-      const uint32_t slot = kind == ident::ElemKind::Vertex ? 0 : kind == ident::ElemKind::Edge ? 1 : 2;
-      return idx->id_count(slot, id);
-    }
-  };
 
   /* derived indices (editor_index.h). Each stamp is the complex version its
    * caches were last consistent with, apart from rows marked dirty: idx_stamp_

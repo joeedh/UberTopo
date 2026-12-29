@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "ubertopo/topo/face_grid.h"
+#include "ubertopo/topo/may_cross.h"
 #include "ubertopo/topo/triangle_pair.h"
 #include "ubertopo/topo/triangle_tree.h"
 #include "ubertopo/topo/validate.h"
@@ -116,6 +117,13 @@ struct Candidates {
     std::sort(v.begin(), v.end());
     v.resize(int(std::unique(v.begin(), v.end()) - v.begin()));
   }
+  /** Leaves out the faces that @p out holds for, and their triangles. */
+  template <typename F> void drop_faces(F &&out)
+  {
+    faces.resize(int(std::remove_if(faces.begin(), faces.end(), out) - faces.begin()));
+    const auto of_face = [&](const std::pair<uint32_t, uint32_t> &t) { return out(t.first); };
+    tris.resize(int(std::remove_if(tris.begin(), tris.end(), of_face) - tris.begin()));
+  }
   void finish()
   {
     uniq(faces);
@@ -133,7 +141,8 @@ struct Candidates {
 } // namespace
 
 template <geom::CoordType C>
-void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const ValidateFilter &flt, const FaceGrid &grid)
+void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const ValidateFilter &flt, const FaceGrid &grid,
+                          CrossingRule rule)
 {
   /* T(f) from the editor's cache (plan 2026-12-02-uv-generation W1c): the
    * grid's large faces' triangles are read from it by index. A caller
@@ -239,6 +248,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
     if (flt.work) {
       flt.work->faces++;
     }
+    const bool f_may = rule == CrossingRule::Marked && may_cross<C>(k, FaceRef(f));
     for (const Tri &tf : tf_list->list) {
       const Box b = tri_box<C>(sk, tf);
       cand.clear();
@@ -264,6 +274,9 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
           }
           cand.add(x);
         });
+      }
+      if (f_may) {
+        cand.drop_faces([&](uint32_t g) { return may_cross<C>(k, FaceRef(g)); });
       }
       cand.finish();
       for (uint32_t w : cand.wires) {
@@ -320,7 +333,8 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       /* by face: which faces are entered by triangles depends on the cell size */
       Candidates::uniq(crossed);
       for (uint32_t g : crossed) {
-        rep.add(VC::FaceIntersection, ElemKind::Face, std::min(f, g), std::max(f, g));
+        const uint32_t a = std::min(f, g), b = std::max(f, g);
+        rep.add(VC::FaceIntersection, ElemKind::Face, a, b, crossing_note<C>(k, FaceRef(a), FaceRef(b)));
       }
     }
     tf_list->done = true;
@@ -546,7 +560,8 @@ template class Region0Winding<geom::Lattice>;
 } // namespace vdetail
 
 #define UT_VGRID_INST(C)                                                                                              \
-  template void validate_global_grid<C>(const Complex<C> &, ValidationReport &, const ValidateFilter &, const FaceGrid &);
+  template void validate_global_grid<C>(const Complex<C> &, ValidationReport &, const ValidateFilter &, const FaceGrid &, \
+                                        CrossingRule);
 UT_VGRID_INST(double)
 UT_VGRID_INST(float)
 UT_VGRID_INST(geom::Lattice)

@@ -735,10 +735,18 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64
       return EditCode::RegionsFailed;
     }
     if (opt_.validate != ValidateMode::None) {
-      /* the index and grid are untouched until this passes, so a failure
-       * rolls back by the snapshot alone */
+      /* the index is untouched until this passes, and the grid holds nothing
+       * that changed, so a failure rolls back by the snapshot alone */
       ValidationReport r = opt_.validate == ValidateMode::Full ? validate(k_, ValidateLevel::Embedding) :
                                                                   validate_region_barrier();
+      if (r.ok()) {
+        r = validate_now_solid();
+        if (!r.ok()) {
+          rep_.kind = r.issues[0].kind;
+          rep_.index = r.issues[0].index;
+          rep_.detail = edit_detail::kNowSolid;
+        }
+      }
       if (!r.ok()) {
         rep_.validation = r;
         rep_.code = EditCode::Invalid;
@@ -772,6 +780,9 @@ template <geom::CoordType C> EditCode Editor<C>::run_barrier(OpKind kind, uint64
   return c;
 }
 
+/* rebuild_regions' validation in Local and OnCommit modes (plan 2026-11-22
+ * §2.1, §8): the combinatorial checks that read regions (validate_regions),
+ * then the embedding layer on the elements with region containers. */
 template <geom::CoordType C> ValidationReport Editor<C>::validate_region_barrier()
 {
   ValidationReport r;

@@ -409,4 +409,14 @@ private:
   std::map<PersistentId, uint32_t> users_, carriers_;
 };
 
+/** The index as an IdOracle, for validate_local. */
+template <geom::CoordType C> struct EditIndexIds final : IdOracle {
+  const EditIndex<C> *idx = nullptr;
+  uint32_t count(ident::ElemKind kind, ident::PersistentId id) const override
+  {
+    const uint32_t slot = kind == ident::ElemKind::Vertex ? 0 : kind == ident::ElemKind::Edge ? 1 : 2;
+    return idx->id_count(slot, id);
+  }
+};
+
 } // namespace ubertopo::topo

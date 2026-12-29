@@ -15,6 +15,7 @@
 #include "ubertopo/topo/radial.h"
 #include "ubertopo/topo/regions.h"
 #include "ubertopo/topo/face_grid.h"
+#include "ubertopo/topo/may_cross.h"
 #include "ubertopo/topo/validate.h"
 #include "ubertopo/topo/validate_detail.h"
 
@@ -287,13 +288,13 @@ inline bool boxes_meet(const double *a, const double *b)
 } // namespace
 
 template <geom::CoordType C>
-void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *flt)
+void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *flt, CrossingRule rule)
 {
   if (flt) {
     /* filtered: through the face-box grid (validate_grid.cc); a caller
      * without one (not the editor) pays for a grid of its own */
     if (flt->grid) {
-      validate_global_grid<C>(k, rep, *flt, *flt->grid);
+      validate_global_grid<C>(k, rep, *flt, *flt->grid, rule);
     }
     else {
       TessCache<C> tess;
@@ -302,7 +303,7 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
       g.build(k, tess);
       ValidateFilter with = *flt;
       with.tess = &tess;
-      validate_global_grid<C>(k, rep, with, g);
+      validate_global_grid<C>(k, rep, with, g, rule);
     }
     return;
   }
@@ -489,10 +490,11 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
   util::Vector<uint32_t, 16> cand;
   for (int i = 0; i < boxes.size(); i++) {
     const uint32_t f = box_face[i];
+    const bool may = rule == CrossingRule::Marked && may_cross<C>(k, FaceRef(f));
     faces_near(boxes[i], cand);
     for (const uint32_t g : cand) {
-      if (g > f && faces_meet(f, g)) {
-        rep.add(VC::FaceIntersection, ElemKind::Face, f, g);
+      if (g > f && !(may && may_cross<C>(k, FaceRef(g))) && faces_meet(f, g)) {
+        rep.add(VC::FaceIntersection, ElemKind::Face, f, g, crossing_note<C>(k, FaceRef(f), FaceRef(g)));
       }
     }
   }
@@ -571,8 +573,8 @@ void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateF
 template void validate_embedding<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *);
 template void validate_embedding<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *);
 template void validate_embedding<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *);
-template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *);
-template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *);
-template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *);
+template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *, CrossingRule);
+template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *, CrossingRule);
+template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *, CrossingRule);
 
 } // namespace ubertopo::topo

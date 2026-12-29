@@ -42,6 +42,7 @@
 #include "litestl/util/vector.h"
 #include "ubertopo/topo/complex.h"
 #include "ubertopo/topo/edit/edit_types.h"
+#include "ubertopo/topo/edit/pending_cycles.h"
 
 namespace ubertopo::topo {
 
@@ -79,6 +80,16 @@ struct TxnLog {
   uint32_t start_size[kGroupCount] = {};
   bool regions_dirty = true;
 };
+
+namespace edit_detail {
+/** Where begin() stood in the open transaction's log and lists: what its rollback goes back to. */
+struct Savepoint {
+  uint32_t rows, bytes, alloc, ops, lineage, epoch;
+  uint32_t size[kGroupCount];
+  bool regions_dirty;
+  PendingCycles::Mark pending;
+};
+} // namespace edit_detail
 
 /** A column that holds PoolRefs, in the row layout of a transaction's
  * captures: found again by name and type when the journal is visited (a
