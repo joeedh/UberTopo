@@ -90,7 +90,9 @@ static void run(const char *name, const SitePlan &plan, bool details) {
     for (auto [i, j] : pairs) {
       const Item &x = items[i], &y = items[j];
       double q = now();
-      topo::Overlap v = topo::overlap(x.placed[mode], y.placed[mode]);
+      topo::OverlapOptions opt; opt.max_work = 200000; opt.measure_work = 20000; opt.tolerance = 0.001;
+      topo::Overlap v = topo::overlap(x.placed[mode], y.placed[mode], opt);
+      if (now() - q > 200) printf("   slow: %s %s / %s %s %.0f ms, status %d, work %llu, tris %d %d\n", x.table.c_str(), x.key.c_str(), y.table.c_str(), y.key.c_str(), now() - q, int(v.status), (unsigned long long)v.work, int(x.placed[mode].tris.size()), int(y.placed[mode].tris.size()));
       G &g = groups[std::min(x.table, y.table) + " / " + std::max(x.table, y.table)];
       g.ms += now() - q; g.tested++;
       if (v.status == topo::OverlapStatus::Undecided) g.undecided++;
@@ -107,6 +109,7 @@ static void run(const char *name, const SitePlan &plan, bool details) {
 }
 
 int main() {
+  setvbuf(stdout, nullptr, _IONBF, 0);
   run("the site", SitePlan(), true);
   { SitePlan p; p.lamps[5].x = 12; p.lamps[5].y = -20; run("lamp l6 in the drive", p, false); }
   { SitePlan p; p.lamps[5].x = -10; p.lamps[5].y = 25; run("lamp l6 in the office", p, false); }

@@ -1,0 +1,136 @@
+/* Throwaway: which placed bodies of the fenced site share space. */
+#include "support/site_scene.h"
+#include "ubertopo/shape/draw/tessellated_body.h"
+#include "ubertopo/topo/query/filled.h"
+#include "ubertopo/topo/query/overlap.h"
+#include <chrono>
+#include <memory>
+#include <map>
+using namespace ubertopo;
+using namespace ubertopo::proc;
+using namespace ubertopo::test;
+using L = geom::Lattice;
+static double now() { return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
+struct Src {
+  std::unique_ptr<shape::TessellatedBody> t;
+  topo::Solid<L> all; topo::FilledSolid<L> filled;
+  topo::SurfaceSet<L> set[2];
+  int regions = 0, stated_empty = 0; uint32_t faces = 0; double ms = 0;
+};
+struct Item { std::string table, key; ObjectPtr body; FrameMatrix m; PersistentId id, parent; int output; Src *s; topo::PlacedSolid placed[2]; };
+
+static void add(std::vector<Item> &out, const Collection &c, const std::string &table, int output) {
+  Placements p; string why;
+  if (!read_placements(c, "items", PlacementRows::Instances, p, why)) { printf("%s\n", why.c_str()); exit(1); }
+  const Cells *keys = c.find("key"), *copy = c.find("copy_of");
+  for (int i = 0; i < p.size(); i++) {
+    Item x; x.table = table; x.output = output;
+    x.key = keys && keys->type() == CellType::String ? std::string(keys->text(i)) : "";
+    if (x.key.empty()) x.key = "#" + std::to_string(i);
+    (void)copy;
+    x.body = p.prototype(i).content().shared_object(); x.m = p.matrix(i); x.id = p.id(i);
+    x.parent = p.attached_to ? (*p.attached_to->refs())[i] : ident::kNoId;
+    out.push_back(std::move(x));
+  }
+}
+
+/* corners of a: outside b, inside b, on b's boundary */
+static std::array<int, 3> corners(const topo::PlacedSolid &a, const topo::PlacedSolid &b) {
+  std::array<int, 3> n = {0, 0, 0};
+  for (const auto &t : a.tris) for (int i = 0; i < 3; i++) { bool on = false; int w = b.winding(t.p[i], &on); n[on ? 2 : w ? 1 : 0]++; }
+  return n;
+}
+static const char *kChair = nullptr; static double kAt[3];
+static void run(const char *name, const SitePlan &plan, bool details) {
+  SiteBench b; b.use_plan(plan); b.run_ok();
+  std::vector<Item> items;
+  add(items, b.rows(small_site::kTile), "ground", 0);
+  int o = 1;
+  for (int out : {small_site::kParts, small_site::kLampCopies, small_site::kMastCopies}) {
+    const AssemblyTables &all = b.assembly(out);
+    for (int t = 0; t < all.size(); t++) add(items, all.items(t), all.name(t).c_str(), o);
+    o++;
+  }
+  add(items, b.rows(small_site::kTrees), "trees", 4);
+  add(items, b.rows(small_site::kShrubs), "shrubs", 5);
+  std::map<const void *, Src> sources;
+  double t0 = now();
+  for (Item &x : items) {
+    Src &s = sources[x.body.get()];
+    x.s = &s;
+    if (s.t) continue;
+    double one = now();
+    const auto &body = static_cast<const shape::Body &>(*x.body);
+    s.t = std::make_unique<shape::TessellatedBody>(); s.t->build(body); s.faces = s.t->rows;
+    std::vector<uint32_t> rs;
+    for (uint32_t r = 1; r < body.k.regions.capacity(); r++) if (body.k.regions.live(r)) { rs.push_back(r); s.stated_empty += topo::occupancy(body.k, topo::RegionRef(r)) == topo::Occupancy::Empty; }
+    s.regions = int(rs.size());
+    s.all = topo::solid_of_regions<L>(body.k, s.t->triangles, std::span<const uint32_t>(rs.data(), rs.size()));
+    s.filled = topo::filled_solid<L>(body.k, s.t->triangles);
+    if (s.filled.solid.ok()) s.set[0] = topo::surface_of_solid(s.filled.solid);
+    if (s.all.ok()) s.set[1] = topo::surface_of_solid(s.all);
+    s.ms = now() - one;
+    if (details && s.ms > 5) printf("   prepare %s %s: %.0f ms\n", x.table.c_str(), x.key.c_str(), s.ms);
+  }
+  if (kChair) for (int i = 0, n = int(items.size()); i < n; i++) if (items[i].table == "cameras") { /* a small body put into the room */
+    Item c; c.table = "chair"; c.key = kChair; c.body = items[i].body; c.m = items[i].m; c.s = items[i].s; c.output = 9;
+    for (int r = 0; r < 3; r++) c.m.m[r][3] = kAt[r];
+    items.push_back(std::move(c)); break; }
+  double t1 = now();
+  printf("== %s: %d items, %d bodies, prepared in %.1f ms\n", name, int(items.size()), int(sources.size()), t1 - t0);
+  if (details) {
+    std::map<std::string, std::array<int, 5>> k;
+    for (Item &x : items) { auto &a = k[x.table]; a[0]++; a[1] += x.s->regions; a[2] += x.s->stated_empty; a[3] += x.s->set[0].ok(); a[4] += x.s->set[1].ok(); }
+    for (auto &[t, a] : k) printf("   %-14s %4d items, regions %d, stated empty %d, solid as stated %d, closed %d\n", t.c_str(), a[0], a[1], a[2], a[3], a[4]);
+  }
+  for (int mode = 0; mode < 2; mode++) {
+    double a0 = now();
+    std::vector<int> order;
+    for (int i = 0; i < int(items.size()); i++) {
+      Item &x = items[i];
+      if (!x.s->set[mode].ok()) continue;
+      topo::Placement p; for (int r = 0; r < 3; r++) for (int c = 0; c < 4; c++) p.m[r][c] = x.m.m[r][c];
+      topo::place_solid<L>(x.s->set[mode], p, x.placed[mode]); order.push_back(i);
+    }
+    double a1 = now();
+    std::sort(order.begin(), order.end(), [&](int x, int y) { return items[x].placed[mode].bounds.lo[0] < items[y].placed[mode].bounds.lo[0]; });
+    std::vector<std::pair<int, int>> pairs;
+    for (size_t i = 0; i < order.size(); i++) for (size_t j = i + 1; j < order.size() && items[order[j]].placed[mode].bounds.lo[0] <= items[order[i]].placed[mode].bounds.hi[0]; j++)
+      if (items[order[i]].placed[mode].bounds.overlaps(items[order[j]].placed[mode].bounds)) pairs.push_back({std::min(order[i], order[j]), std::max(order[i], order[j])});
+    double a2 = now();
+    struct G { int n = 0, undecided = 0, attached = 0; double most = 0, ms = 0; std::string ex; int tested = 0; };
+    std::map<std::string, G> groups;
+    for (auto [i, j] : pairs) {
+      const Item &x = items[i], &y = items[j];
+      double q = now();
+      topo::OverlapOptions opt; opt.max_work = 200000; opt.measure_work = 20000; opt.tolerance = 0.001;
+      topo::Overlap v = topo::overlap(x.placed[mode], y.placed[mode], opt);
+      if (now() - q > 200) printf("   slow: %s %s / %s %s %.0f ms, status %d, work %llu, tris %d %d\n", x.table.c_str(), x.key.c_str(), y.table.c_str(), y.key.c_str(), now() - q, int(v.status), (unsigned long long)v.work, int(x.placed[mode].tris.size()), int(y.placed[mode].tris.size()));
+      G &g = groups[std::min(x.table, y.table) + " / " + std::max(x.table, y.table)];
+      g.ms += now() - q; g.tested++;
+      if (v.status == topo::OverlapStatus::Undecided) g.undecided++;
+      if (v.status == topo::OverlapStatus::Overlapping) {
+        g.n++;
+        for (int w = 0; w < 2; w++) { const Item &b = w ? y : x, &a = w ? x : y;
+          if (mode && b.table == "buildings") { auto n = corners(a.placed[1], b.placed[1]);
+            printf("   room test: %s %s in %s: corners outside %d, inside %d, on it %d; box z %.2f..%.2f, building z %.2f..%.2f\n", a.table.c_str(), a.key.c_str(), b.key.c_str(), n[0], n[1], n[2], a.placed[1].bounds.lo[2], a.placed[1].bounds.hi[2], b.placed[1].bounds.lo[2], b.placed[1].bounds.hi[2]); } }
+        g.attached += x.parent == y.id || y.parent == x.id;
+        if (v.diameter > g.most) { char t[200]; snprintf(t, sizeof t, "%s %s at %.1f %.1f %.1f", x.key.c_str(), y.key.c_str(), v.centre[0], v.centre[1], v.centre[2]); g.ex = t; g.most = v.diameter; }
+      }
+    }
+    double a3 = now();
+    printf(" %s: placed %.1f ms, %d pairs of boxes %.2f ms, compared %.1f ms\n", mode ? "all that is enclosed" : "as stated", a1 - a0, int(pairs.size()), a2 - a1, a3 - a2);
+    for (auto &[k, g] : groups) if (g.n || g.undecided || details) printf("   %-30s tested %4d, overlap %4d (attached %d), undecided %d, widest %.3f m, %.1f ms  %s\n", k.c_str(), g.tested, g.n, g.attached, g.undecided, g.most, g.ms, g.ex.c_str());
+  }
+}
+
+int main() {
+  setvbuf(stdout, nullptr, _IONBF, 0);
+  { SitePlan p; run("timing", p, true); }
+  { SitePlan p; p.lamps[5].x = -10; p.lamps[5].y = 25; run("lamp l6 in the office", p, false); }
+  { SitePlan p; p.places[0].x = -20; run("office on the fence", p, false); }
+  { SitePlan p; kChair = "in the room"; kAt[0] = -10; kAt[1] = 25; kAt[2] = 112.5; run("a camera in the office's room", p, false); }
+  { SitePlan p; kChair = "in the wall"; kAt[0] = -10; kAt[1] = 25; kAt[2] = 111.0; run("lower", p, false); }
+  return 0;
+}
