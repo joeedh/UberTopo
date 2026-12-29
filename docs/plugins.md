@@ -134,6 +134,8 @@ COREDCC_PLUGIN("mytools", setup)
   - without it: after each call that changes the topology or a position.
 - **An open shell is valid.** An operator that forgets a face is not refused. `ubertopo.complex.validate` counts the
   edges that are open (`openEdgeCount`).
+- **Faces that cross are refused** unless both have a mark for it and neither bounds a solid. `Editor::set_may_cross` sets the
+  mark, or the command `ubertopo.complex.setCrossing`. The error says which faces cross and what to do.
 - **Anything else isn't checked.** This is so for a new complex made with `topo::Builder`, for an editor whose
   `options().validate` was changed, and for a write past the editor. Such a write also clears the complex's undo history, and the command that made it
   can't be undone: undo stops there and says why.

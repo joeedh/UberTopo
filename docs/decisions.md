@@ -1198,6 +1198,7 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
   - have the mark `face_flags::MayCross`, which an author has to set, and
   - bound no solid: both sides of the face are in the same region.
 - **All other pairs are refused as before:** a sheet with a solid, a solid with a solid, and a marked sheet with an unmarked one.
+- **Scripts set the mark** with `ubertopo.complex.setCrossing`, or the option `crossing` of `make` and `addFace`. A refusal says so.
 - **Why the mark isn't enough:** nobody can know which faces will bound a solid later. The mark stays on such a face, but does nothing there.
 - **Why the regions aren't enough:** a solid with one face missing is a sheet too, and an accident in it should still be refused.
 - **Consequences:**

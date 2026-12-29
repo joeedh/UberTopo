@@ -1,6 +1,6 @@
 # Sheets that cross each other on purpose
 
-Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). **Stages 1 and 2 of 5 are built** (outcomes: [stage 1](2026-12-28-crossing-sheets/stage-1-regions.md), [stage 2](2026-12-28-crossing-sheets/stage-2-rule.md)).
+Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). **Stages 1 to 3 of 5 are built** (outcomes: [stage 1](2026-12-28-crossing-sheets/stage-1-regions.md), [stage 2](2026-12-28-crossing-sheets/stage-2-rule.md), [stage 3](2026-12-28-crossing-sheets/stage-3-commands.md)).
 
 - **The owner's decision:** "we do need crossing sheets to be supported." How is open, and this plan proposes an answer.
 - **A sheet** here is an open surface that encloses nothing: leaf cards, grass, overlapping cloth, banners.
@@ -244,7 +244,9 @@ Each is one pull request. No command can set the mark before stage 3. A C++ plug
   - Booleans with marked operands: `BadOperand`;
   - content hashes of meshes without marks: unchanged.
 
-### Stage 3: the commands
+### Stage 3: the commands (built)
+
+[What was built, odd cases, the texts, what differs from this plan, tests and times](2026-12-28-crossing-sheets/stage-3-commands.md).
 
 - `setCrossing`, the options of `make` and `addFace`, the messages, and the outputs of `validate`.
 - **Tests:** each as one undo step that gives the hash back; a redo with the same keys; every refusal with its text and keys; a file written and read again; `make` with a card in a solid trunk.

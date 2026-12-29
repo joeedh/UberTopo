@@ -291,6 +291,9 @@ a medium, an optional region column, `medium.occupancy`, says whether a region i
   it is refused, and names both faces. Usually a new face closed the solid, but moving corners can do it too.
 - **What isn't noticed:** a sheet that is joined to a box by edges and also passes through its wall. Inside and outside are
   then connected along the sheet, so the box looks closed but encloses nothing.
+  `ubertopo.complex.validate` lists such pairs in `crossingsJoined`.
+- **Who sets the mark:** `Editor::set_may_cross`, and for scripts `ubertopo.complex.setCrossing` and the option `crossing` of
+  `make` and `addFace`. The command refuses a face that bounds a solid, where the mark would do nothing.
 - **Don't take "valid" for "nothing crosses".** Code that needs that calls `validate` with `CrossingRule::Never`.
 
 ## 7. Primitive operations
