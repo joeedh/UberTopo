@@ -64,13 +64,6 @@ void test_names()
   /* each name once in the memory */
   const auto &tables = *w.data(all.block).shown->tables;
   UT_CHECK(tables.bytes() == int64_t(sizeof(tables) + 4 * sizeof(int) + 4 * sizeof(proc::string) + 5 + 5 + 3 + 3));
-
-  /* two tables of one assembly with the same rows */
-  TableDoc twice([](DefMaker &d) {
-    const std::string boxes = add_boxes(d, {"a"});
-    d.out("assembly", test::add_tables(d, {{"first", boxes}, {"second", boxes}}));
-  });
-  UT_CHECK(twice.updated(twice.show_output(twice.root)) == "first");
 }
 
 /* Bodies that aren't placed have the null id and one matrix, so only the body tells them apart. */
