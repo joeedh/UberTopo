@@ -72,7 +72,7 @@ template <geom::CoordType C> bool RegionBuilder<C>::nest()
   /* what the tests read of each outer shell, once per shell */
   struct Prep {
     util::Vector<uint32_t> verts;
-    SideWinding<C> winding; /* 1 in its enclosed volume */
+    SideWinding<C> winding; /* 1 in its enclosed volume; without its fins */
   };
   util::Vector<uint32_t> needed, prep_of;
   prep_of.resize(S);
@@ -94,7 +94,11 @@ template <geom::CoordType C> bool RegionBuilder<C>::nest()
     for (int i : r) {
       shell_verts(needed[i], prep[i].verts);
       for (uint32_t s : shell_sides_[needed[i]]) {
-        prep[i].winding.add(k_, s, sk_, tess);
+        /* A fin has both sides in the shell. They cancel, so no winding needs them, and a point on a fin is as good as
+         * any other. An outer shell always has other faces: with fins alone it encloses nothing. */
+        if (side_shell_[s ^ 1u] != needed[i]) {
+          prep[i].winding.add(k_, s, sk_, tess);
+        }
       }
       prep[i].winding.finish();
     }
