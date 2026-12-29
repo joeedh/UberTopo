@@ -3,7 +3,7 @@
  * mesh is listed. Reported, not gated; not in ctest.
  *   bench_crossing_tree <shape> <triangles> [runs] [spread]
  * Shapes: ball, grid, fargrid (5,000,000 away), wires (above a grid), plate,
- * bands, arch, boxes; and
+ * quads (a box of squares), tiles (squares with 16 corners), bands, arch, boxes; and
  * with <triangles> corners in each large polygon: disk (one, and eight small
  * triangles), disks3 and disks7 (above each other, and one small triangle),
  * prism (two, and a wall of two triangles for each corner).
@@ -185,6 +185,49 @@ Mesh make(std::string_view shape, int n)
       return P{-r * std::cos(a), y, r * std::sin(a)};
     });
   }
+  if (shape == "quads") { /* a box with n squares on each side */
+    const int q = int(std::round(std::sqrt(n / 12.0)));
+    Mesh m;
+    std::map<std::array<int, 3>, uint32_t> known;
+    for (int side = 0; side < 6; side++) {
+      const int a = side / 2, u = (a + 1 + side % 2) % 3, v = 3 - a - u;
+      for (int i = 0; i < q * q; i++) {
+        std::vector<uint32_t> loop;
+        for (const auto &[x, y] : {std::pair{0, 0}, {1, 0}, {1, 1}, {0, 1}}) {
+          std::array<int, 3> at;
+          at[size_t(a)] = side % 2 ? 0 : q;
+          at[size_t(u)] = i / q + x;
+          at[size_t(v)] = i % q + y;
+          const auto [it, fresh] = known.try_emplace(at, uint32_t(m.points.size()));
+          if (fresh) {
+            m.points.push_back(P(at[0], at[1], at[2]) * (1.0 / q));
+          }
+          loop.push_back(it->second);
+        }
+        m.faces.push_back(loop);
+      }
+    }
+    return m;
+  }
+  if (shape == "tiles") { /* flat squares with 16 corners each */
+    const int q = int(std::round(std::sqrt(n / 14.0)));
+    Mesh m;
+    std::map<std::pair<int, int>, uint32_t> known;
+    for (int i = 0; i < q * q; i++) {
+      std::vector<uint32_t> loop;
+      for (int c = 0; c < 16; c++) {
+        const int d = c % 4, side = c / 4;
+        const int x = side == 0 ? d : side == 1 ? 4 : side == 2 ? 4 - d : 0, y = side == 0 ? 0 : side == 1 ? d : side == 2 ? 4 : 4 - d;
+        const auto [it, fresh] = known.try_emplace({4 * (i / q) + x, 4 * (i % q) + y}, uint32_t(m.points.size()));
+        if (fresh) {
+          m.points.push_back(P(it->first.first, it->first.second, 0) * (0.25 / q));
+        }
+        loop.push_back(it->second);
+      }
+      m.faces.push_back(loop);
+    }
+    return m;
+  }
   if (shape == "boxes") {
     const Mesh one = box(1, 1, [](double x, double y, double z) { return P{x, y, z}; });
     const int count = n / 12, s = int(std::ceil(std::cbrt(double(count))));
@@ -262,7 +305,7 @@ int main(int argc, char **argv)
   std::sort(order.begin(), order.end());
   printf("%s: %llu triangles, %zu faces\n", argv[1], (unsigned long long)all, order.size());
 
-  for (const int part : few ? std::vector<int>{0, 1} : std::vector<int>{64, 32, 16, 8, 4, 2, 1}) {
+  for (const int part : few ? std::vector<int>{0, 1} : std::vector<int>{64, 32, 16, 8, 4, 3, 2, 1}) {
     ValidateFilter flt;
     flt.tess = &tess;
     uint64_t listed = 0;
