@@ -1,6 +1,6 @@
 # Copies of an assembly, each in its own pose
 
-Status: built in stage 4 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-4-copies.md)).
+Status: built in stage 4 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-4-copies.md)). [Wires between copies](#wires-between-copies) came later ([plan](../plans/2026-12-29-wires-between-copies.md), [outcome](../plans/2026-12-29-wires-between-copies/stage-1-ops.md)).
 
 This page is for people who make a graph with `assembly.place`. It needs [procedural-placements.md](procedural-placements.md), which explains frames, connectors and [joints](procedural-placements.md#joints-parts-that-turn-or-slide).
 
@@ -77,7 +77,88 @@ Their shape was calculated from the frames of the original. A pose doesn't calcu
 | A wire in the assembly | It keeps the shape and place that it has in the original's pose, so its ends no longer meet the parts that moved | Only put wires into the assembly that run between parts that no pose moves |
 | A joined body (`body.realize`) in the assembly | It is one rigid part. The parts in it no longer have joints | Join only what doesn't move, for example a pole with its foot, and attach the moving parts to it |
 | A joined body made after `assembly.place` | It has the pose of each copy | This is the way to get one body of all copies |
-| Wires between posed parts, made after `assembly.place` | Not possible: no op gives a table back out of an assembly, and `wire.span` needs one | Place the parts themselves, without `assembly.place`: `place.at` and `place.joint` with all masts in one table, and a column of values. Then span the wires, and call `assembly.add` last |
+| Wires between posed parts, made after `assembly.place` | They meet the parts in the pose of each copy | This is the way for all wires that end at a posed part: [the next section](#wires-between-copies) |
+
+## Wires between copies
+
+Two ops make them possible:
+
+- **`assembly.table`** gives one table of an assembly by its name, with the same rows and ids. An unknown name is an error that lists the names that there are.
+- **`attr.join_equal`** finds for each row of `items` the row of `from` that is equal in the columns that you name, and adds that row's columns. `match` has the rows with a partner, and `rest` those without.
+
+The idea: each insulator knows its mast and the name of its place on the mast. Its wire ends at the insulator with the same place name on the next mast.
+
+### The steps
+
+| Step | Ops |
+|---|---|
+| 1. Put one mast together | As in the first example. Give each insulator a text column `slot`, such as `left`. It can be a copy of the name of the arm's connector ([where to find it](#where-slot-comes-from)) |
+| 2. Places | `curve.stations`. They have `next`, a ref to the following station |
+| 3. Copy | `assembly.place` with `poses` |
+| 4. Insulators | `assembly.table` with `name` = `insulators` |
+| 5. Wire ends | `place.connectors` with the name of the connector for the wire |
+| 6. The next mast | `attr.remove` of `frame` from the places. Then `attr.join` of the ends with them: `by` = `copy_of`, `prefix` = `mast_`. The ends now have `mast_next` |
+| 7. Pairs | `attr.join_equal` with the ends as `items` and also as `from`, `prefix` = `to_`, `one_to_one` on, and the two entries below |
+| 8. Wires | `wire.span` on `match` |
+| 9. Put them back | `assembly.add` with the copied assembly as `before` |
+
+The entries of step 7:
+
+| `column` (of `items`) | `other` (of `from`) | Meaning |
+|---|---|---|
+| `mast_next` | `copy_of` | The partner is on the next mast |
+| `slot` | empty, which means the same name | It has the same place there |
+
+- **`prefix` has to be `to_`,** because `wire.span` looks for `to_frame`.
+- **`rest`** has the ends on the last mast of an open line, and those whose next mast was filtered out.
+- A complete graph with two kinds of mast is `source/ubertopo/tests/data/proc/mast_line.graph.txt`.
+
+### Where `slot` comes from
+
+- **After `place.at`:** the column `connector`.
+- **After `place.mate` or `place.joint`:** `attached_connector`, because these ops drop `connector`.
+- **A mast with several equal arms** also needs the arm's name. Join both texts with `column.join_text`, for example `high/left`, or compare a third column `arm`.
+
+### Two kinds of mast in one line
+
+For example tension towers among plain masts:
+
+- Do steps 3 to 6 once for each kind, each with its own part of the places. Filter the places after `curve.stations`, so that `next` still leads to the following mast.
+- Do steps 7 and 8 once for each pair of kinds: plain to plain, plain to tower, tower to plain, tower to tower. `items` are the ends of one kind and `from` those of the other.
+- Give the `rest` of the first join to the second as `items`. What the second one leaves has no partner.
+- **Look at the last `rest`.** If one kind has a misspelled `slot`, its wires are missing, and nothing reports it. Only ends without a next mast should be there.
+
+### Other uses
+
+- **From a connector `out` to `in` of the next mast:** make two tables of ends in step 5. The one with `out` is `items`, and the one with `in` is `from`.
+- **A stay within one mast, from arm to pole:** make the ends on both tables, and compare `copy_of` with `copy_of`. Add `slot` if the mast has several. Leave `one_to_one` off if several stays end at one point. The table whose rows each get one wire has to be `items`.
+- **Masts from `place.points`** have no `next`. Put `curve.polyline` through the same places and use `curve.stations` with `even` and a very large spacing. The masts then face along the line. To keep directions of your own, get the `frame` with `column.lookup` from `place.points` by `corner`. The positions are then typed twice.
+- **A link of your own:** the parameter `ref` of `attr.join_equal` names a column with a ref to the partner's row. Its name shouldn't start with `to_`, because `wire.span` leaves out such columns.
+
+### Traps
+
+| What you do | What happens |
+|---|---|
+| Forget `slot` | A mast with one insulator still works. With more, a row has two partners, which is an error. If the next mast has only one insulator, several wires end there, and only `one_to_one` reports it |
+| Leave `one_to_one` off | See above: a wrong wire without an error |
+| Leave `frame` in the places (step 6) | No error at first. The ends get a second column of frames, `mast_frame`, which most `place.*` ops refuse later |
+| Mirror a mast in the line | Its `left` is on the other side, so the wires cross |
+| Close a line that has two masts | Every wire is there twice, there and back |
+| Copy the assembly a second time before the wires are made | `copy_of` names the last copying, so step 6 stops with an error. Make the wires before the second copying. They are then copied too |
+| Compare one column with two others | The list refuses it, because `column` is its key. Copy the column under another name first |
+| Compare floats | An error. `column.floor` makes whole numbers of them |
+| Compare empty texts or empty refs | They have no partner, also if the other side is empty. So the stations between two corners, whose `corner` is empty, aren't all equal |
+
+- **A wire can still hang into the ground or through another mast.** Nothing reports it.
+
+### A key for parts that are made afterwards
+
+Parts that a graph makes from copied parts, such as a lamp on the connector of a copied arm, have new ids. So they have no [`copyRowKey`](procedural-generated-block.md#the-row-of-a-part). The graph can give them a `rowKey`:
+
+1. Step 6 also brings the key of the place, `mast_key`.
+2. `attr.get` reads it, and `attr.set` writes it into `key`. It replaces a key that the part had itself.
+
+- **Stations have `corner` and no `key`,** so use `mast_corner`. It is empty for stations between two corners.
 
 ## Ids, refs and the way back to a copy
 
@@ -131,6 +212,17 @@ const string *key = result.copy_row_keys.find(placement); /* "north_east", or nu
 - **Errors about names, columns and parents** also come if `frames` has no rows. A table of joints without rows is no error, because its names aren't known.
 - **Some names can't be a column of the frames,** because they mean something else there: `frame`, `scale`, `mirrored`, `key` and all that start with `mate_`. A joint can have such a name if its entry names another `column`.
 
+**Errors of the two ops for wires:**
+
+| Message | What to do |
+|---|---|
+| `assembly.table: the assembly has no table "Insulators"; it has "poles", …` | Correct the name |
+| `attr.join_equal: row 0 (id …) of items has two partners, row 2 … and row 3 … of from, by "mast_next" = "copy_of"` | Compare another column that sets them apart, such as `slot` |
+| `… have the same partner, …; one_to_one allows each partner once` | The same, or give the other mast a place for each wire |
+| `… but only refs, texts, whole numbers and flags can be compared` | Use another column, or `column.floor` for floats |
+| `… of items has values of the type int, but … of from has values of the type string` | Name two columns of one type |
+| `items has a column "to_corner" already` | Use another `prefix`, or take the column out with `attr.remove` |
+
 ## Times
 
 Release, clang-cl, a mast of 4 parts with 2 joints. The times are those of the op alone.
@@ -139,3 +231,5 @@ Release, clang-cl, a mast of 4 parts with 2 joints. The times are those of the o
 |---|---|---|
 | 300 | 1.2 ms | 1.5 ms |
 | 10,000 | 37 ms | 50 ms |
+
+**Pairs for wires:** `attr.join_equal` with two columns takes 1.6 ms for 1,200 ends and 52 to 57 ms for 40,000. `assembly.table` takes no measurable time. Wires that all have different spans cost much more, about 0.17 ms for each.

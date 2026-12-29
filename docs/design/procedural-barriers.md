@@ -40,6 +40,7 @@ Status: **built** by [plan 6](../plans/2026-12-24-barriers-and-power-lines-outco
 | 10. Wires | `wire.span` | A hanging wire for each row, as an instance |
 
 - **The stations and the heights are inputs of the group.** A column fits only the rows it was made for. If the group made the stations itself, no height from outside would fit them. So the spacing isn't an input of the group either.
+- **Masts that are copies of a finished assembly,** each with its own pose, or two kinds of mast in one line: find the pairs with `attr.join_equal` in place of step 9 ([how](procedural-assembly-copies.md#wires-between-copies)).
 - **Give each kind of wire its own `wire.span`,** for example the earth wire. One node has one sag, one radius and one material.
 - **`sag` and `of_span`:** with `of_span` = 0 every wire hangs down by `sag`. Otherwise `sag` is right for a span of that length, and longer spans hang lower.
 - **On level ground equal spans share one wire.** At a corner the arms are turned, so the outer wire is longer than the inner one and they don't share. On uneven ground nearly every span has a wire of its own, which costs time ([below](#time)).

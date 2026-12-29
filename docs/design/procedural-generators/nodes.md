@@ -58,6 +58,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `attr.get`, `attr.set` | Op | Coll, name ↔ column | Reads or writes a named column | Kept | all |
 | `attr.remove` | Op | Coll, list of names → Coll | Takes columns out | Kept | all |
 | `attr.join` | Op | Coll, name of a Ref column, Coll, prefix → Coll | Copies all columns of the rows that the Refs name, with a prefix before their names | Kept | G1–G5 |
+| `attr.join_equal` | Op | two Colls, list of column pairs, prefix → match, rest | Adds the columns of the row that is equal in the named columns ([guide](../procedural-assembly-copies.md#wires-between-copies)) | Kept | Wires between copies |
 | `column.math` | Op | column, column or number → column | + − × ÷, min and max, row by row | Kept | all |
 | `column.floor` | Op | column → column of ints | Rounds down | Kept | G1 |
 | `column.compare`, `column.is` | Op | column, column, number or text → column of flags | Compares numbers, or texts for equality | Kept | all |
@@ -210,6 +211,7 @@ All of these are built, by [plan 8](../../plans/2026-12-27-vegetation-stand.md).
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
 | `assembly.place` | Op | assembly, Coll of frames, list of poses → assembly | Copies a finished assembly to each frame. Columns of the frames can give each copy its own joint values. `pose.add` makes the list inside a group | (frame's id, part's id) | G5 | Yes, in [stage 4 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-4-copies.md) | M |
+| `assembly.table` | Op | assembly, name → Coll | Gives one table of an assembly as it is | Kept | Wires between copies | Yes, with `attr.join_equal` ([outcome](../../plans/2026-12-29-wires-between-copies/stage-1-ops.md)) | S |
 | `place.joint` | Op | As `place.mate`, with another `type`, and with value, limits and name, each also as a column → Coll | Attaches parts that turn (`revolute`) or slide (`slider`). Another value makes no body again | Kept | G5 | Yes, in [stage 3 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-3-joints.md) | M |
 | `profile.inset` | Op | Profile, distance → Profile | Moves edges inward; refuses if an edge would vanish | (source edge) | G5 | No. Put off to plan 10 (`curves/offset.h` offsets road curves only) | M |
 | a group with a `row` input (`group.map` in older documents) | Structural | Coll, other inputs → a column for each output | Runs the group once for each row. A rule for groups, not an op | The table's ids | G5 | Yes, in [stage 1 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-1-rows.md) | M |

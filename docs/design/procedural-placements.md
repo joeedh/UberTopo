@@ -41,7 +41,7 @@ Everything is in `source/ubertopo/proc/nodes/place/`. It knows no geometry and d
 | `joint.*` | The kinds of joint, their limits, and `attached_frame()`, the one function that calculates where an attached part stands | – |
 | `place_mate.cc` | `place.joint` and the enum `joint`. The op shares its code with `place.mate` | `add_place_joint` |
 | `assembly_place.cc`, `assembly_pose.*` | `assembly.place`, the list `pose`, and the frames of posed parts | `add_assembly_place` |
-| `assembly.*` | `read_assembly`, the reader for hosts. It isn't an op | – |
+| `assembly.*` | `read_assembly`, the reader for hosts, which isn't an op. Also `assembly.table` | `add_assembly_table` for `assembly.table` |
 
 - **The order:** `add_compare_op` and `add_collection_ops` come first, then the functions in the order of the table.
 - **They are separate** so that a host needs the types for frames and prototypes only if it uses them. A host that wants all ops, also those of `shape/` and `gen/`, calls `generators::add_all_ops()` (`gen/all_ops.h`).
@@ -346,9 +346,9 @@ coredcc has no list of instances yet. [host.md](../plans/2026-12-24-placement-re
 - **An op that makes new rows from attached ones** takes the columns out with `remove_attachment()`, which knows all nine.
 - **An op that changes frames** calls `only_one_frame`, so that no second column of frames is left behind.
 - **An op that puts copies on the rows of a table** sets `OpDef::copy_rows_input` to the input with that table, and writes the ids of the rows into the column `copy_of`. Only then does a run know the [key of each copy's row](procedural-assembly-copies.md#for-programs-the-key-of-a-copys-row). Today `assembly.place` is the only one.
-- **An op that takes a table out of an assembly has to keep the keys of the copies.** There is none yet.
-  - It has to leave the ids of the parts as they are. The keys are found by them.
-  - Rows that other ops make from such a table, for example lamps on the connectors of copied arms, have new ids. They have the column `copy_of` and no key. The plan for the op has to say how they get one.
+- **An op that takes a table out of an assembly has to keep the keys of the copies.** `assembly.table` does, because it hands out the table itself.
+  - Such an op has to leave the ids of the parts as they are. The keys are found by them.
+  - Rows that other ops make from such a table, for example lamps on the connectors of copied arms, have new ids. They have the column `copy_of` and no key. The graph can [give them one](procedural-assembly-copies.md#a-key-for-parts-that-are-made-afterwards).
 - **A pole has another id than its station,** because `place.at` makes new ones. So a column with values for the stations, such as ground heights, fits the
   stations and not the poles.
 
@@ -380,7 +380,6 @@ The cache and `RunLimits::max_bytes` count an object once, however many values h
 |---|---|
 | Arrays: frames in a row, a grid or a ring | Put off by plan 9 |
 | Sizes that differ by direction | Nobody |
-| An op that gives a table back out of an assembly. It has to keep the [keys of the copies](#for-people-who-write-an-op) | Nobody |
 | Relations between joints, such as gears, and closed mechanisms, such as a linkage of four bars | Nobody |
 | A list of instances in coredcc, and drawing them in forgedcc | Not planned yet |
 
