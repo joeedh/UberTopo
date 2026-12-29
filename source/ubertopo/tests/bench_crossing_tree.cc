@@ -12,12 +12,14 @@
  * everything. Times are the lowest of the runs, in turns, in ms. */
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
 #include <map>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "gen/bench_models.h"
