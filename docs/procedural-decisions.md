@@ -353,3 +353,13 @@ The two questions are in [the plan](plans/2026-12-29-clicked-rows.md#2-for-the-o
 - **Approved:** a face gets two members. `rowKey` has the key of its own row, and `copyRowKey` the key of the row of the copy that it belongs to.
 - **Approved:** forgedcc gets a function that lists the rows with such a key, and says for each what it is for.
 - **Known:** a copy inside a copy gives only the outer row. Trees, fence posts, the ground, the drive and wires give none. The function searches by text, so a general key also finds rows that have nothing to do with the part.
+
+## PD-046: A command lists parts that stand in each other (2026-12-29)
+
+> yes
+
+The two questions are in [the plan](plans/2026-12-29-parts-in-each-other.md#for-the-owner), draft 2. The session gave them in the chat with its recommendations, and asked whether to build the plan with both on the branch `procedural/parts-in-each-other`.
+
+- **Approved:** the list also has overlaps that are meant, such as posts in the fence. No graph has to state what may touch.
+- **Approved:** the first version compares only generated parts, and not objects that somebody placed beside them.
+- **Known:** finding the material that a part goes through was slower than the comparison in the prototype. If it stays so, the session stops and asks.
