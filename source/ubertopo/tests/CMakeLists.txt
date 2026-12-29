@@ -365,13 +365,13 @@ ut_test_sweep(test_uv_expect_tutte_long test_uv_expect_tutte SAMPLE --long --sam
 # W11: ABF++ against the table
 ut_test(test_uv_expect_abf.cc uv_methods ut_uv_eval)
 ut_test(test_uv_abf.cc uv_methods ut_uv_eval)
-ut_test_sweep(test_uv_expect_abf_long test_uv_expect_abf SAMPLE --long --sample 40 4 WHOLE --long)
+ut_test_sweep(test_uv_expect_abf_long test_uv_expect_abf SAMPLE --long --sample 40 10 WHOLE --long)
 ut_test(test_uv_expect.cc uvlab ut_uvlab_lib)
 # W12: ARAP and Tutte+SD against the table, the flip guard and the nonlinear kinds
 ut_test(test_uv_expect_arap.cc uv_methods ut_uv_eval)
-ut_test_sweep(test_uv_expect_arap_long test_uv_expect_arap SAMPLE --long --sample 8 5 WHOLE --long)
+ut_test_sweep(test_uv_expect_arap_long test_uv_expect_arap SAMPLE --long --sample 24 10 WHOLE --long)
 ut_test(test_uv_expect_tutte_sd.cc uv_methods ut_uv_eval)
-ut_test_sweep(test_uv_expect_tutte_sd_long test_uv_expect_tutte_sd SAMPLE --long --sample 40 8 WHOLE --long)
+ut_test_sweep(test_uv_expect_tutte_sd_long test_uv_expect_tutte_sd SAMPLE --long --sample 40 12 WHOLE --long)
 ut_test(test_uv_flip_guard.cc uv_methods ut_uv_eval)
 # W9b step 6: the UV stages' linear solver, its scalar mode and the Ldlt oracle
 ut_test(test_uv_linear.cc uv_methods ut_uv_eval)
@@ -385,7 +385,7 @@ ut_test(test_uv_expect_auto.cc uv_methods ut_uv_eval)
 # W16: packing, on small inputs
 ut_test(test_uv_pack.cc uv ut_uv_cases)
 ut_test(test_uv_expect_pack.cc uv_methods ut_uv_eval)
-ut_test_sweep(test_uv_expect_pack_long test_uv_expect_pack SAMPLE --long --sample 8 0 WHOLE --long)
+ut_test_sweep(test_uv_expect_pack_long test_uv_expect_pack SAMPLE --long --sample 8 1 WHOLE --long)
 ut_test_again(test_uv_fallback_sweep test_uv_fallback --sweep)
 # W17: the unwrap API, both write paths, and C6 (the second unwrap after an edit)
 ut_test(test_uv_api.cc uv_methods ut_uv_eval)
