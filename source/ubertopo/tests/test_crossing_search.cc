@@ -128,6 +128,29 @@ void test_no_pairs()
   }
 }
 
+/** A part of a marked mesh has the grid if it is small: under 64 triangles, or in a mesh of more than 64 faces for each of
+ * them. With the trees no face is searched for, so `faces` says which it was. */
+void test_small_part()
+{
+  for (const int cards : {4096, 4097}) {
+    CrossingSheets<double> s;
+    SplitMix64 r(8);
+    add_cards(s, r, cards, 200, 100);
+    if (!s.build()) {
+      return;
+    }
+    const Bench<double> b(s.k);
+    for (const int n : {33, 32, 31}) {
+      ValidateFilter part = b.all;
+      part.faces.resize(n);
+      CrossingWork work;
+      const ValidationReport rep = b.check(s.k, part, CrossingSearch::Auto, &work);
+      const bool tree = n == 33 || (n == 32 && cards == 4096);
+      UT_CHECK(rep.ok() && nothing_tested(work) && work.trees == 0 && work.faces == (tree ? 0u : uint32_t(n)));
+    }
+  }
+}
+
 /** Marked cards and solids that stand apart: each asks the solids only, and nothing is near. */
 void test_beside_solids()
 {
@@ -594,6 +617,7 @@ int main()
 {
   topo::register_column_types();
   test_no_pairs();
+  test_small_part();
   test_beside_solids();
   test_random<double>("double");
   test_random<float>("float");
