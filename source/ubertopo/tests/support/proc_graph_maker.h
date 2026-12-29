@@ -26,16 +26,17 @@ class DefMaker {
 public:
   DefMaker(const OpTable &table, const char *label) : table_(&table), label_(label) {}
 
-  std::string in(const char *type)
+  /** Without @p name, the socket is called by its number. */
+  std::string in(const char *type, const std::string &name = "")
   {
     const std::string id = std::to_string(801 + int(ins_++));
-    head_ += "  in " + id + " " + type + " \"" + id + "\"\n";
+    head_ += "  in " + id + " " + type + " \"" + (name.empty() ? id : name) + "\"\n";
     return "in " + id;
   }
-  void out(const char *type, const std::string &from)
+  void out(const char *type, const std::string &from, const std::string &name = "")
   {
     const std::string id = std::to_string(901 + int(outs_++));
-    out_lines_ += "  out " + id + " " + type + " \"" + id + "\"\n";
+    out_lines_ += "  out " + id + " " + type + " \"" + (name.empty() ? id : name) + "\"\n";
     results_ += "  result " + id + " = " + from + "\n";
   }
 
