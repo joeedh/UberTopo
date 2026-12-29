@@ -8,6 +8,7 @@
 #include "ubertopo/ops/extrude.h"
 #include "ubertopo/ops/hole.h"
 #include "ubertopo/ops/triangulate.h"
+#include "ubertopo/shape/body/body_curves.h"
 
 #include "support/crossing_sheets.h"
 #include "ut_test.h"
@@ -253,6 +254,24 @@ void test_boolean()
   }
 }
 
+/** The full check of a body refuses what the marks allow, too. A body made from a shape never has one. */
+void test_body()
+{
+  using L = geom::Lattice;
+  for (const bool cross : {false, true}) {
+    CrossingSheets<L> s;
+    s.face(1, {{{32, 0, 0}, {48, 0, 0}, {48, 16, 0}, {32, 16, 0}}});
+    const int64_t low = cross ? -8 : 1;
+    s.face(2, {{{36, 4, low}, {44, 4, low}, {44, 4, 8}, {36, 4, 8}}});
+    UT_CHECK(s.build() && s.valid());
+    shape::Body body;
+    body.k = std::move(s.k);
+    shape::BodyIssue issue;
+    const bool ok = shape::check_body(body, issue);
+    UT_CHECK(ok == !cross);
+  }
+}
+
 } // namespace
 
 int main()
@@ -265,5 +284,6 @@ int main()
   test_extrude();
   test_add_face();
   test_boolean();
+  test_body();
   return ut_test_end();
 }

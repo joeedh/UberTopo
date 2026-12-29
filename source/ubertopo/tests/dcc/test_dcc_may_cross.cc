@@ -98,6 +98,25 @@ void test_closing()
   }
 }
 
+/** A sheet flat on the wall stops the regions from being built once the box is closed. That refusal has the text it
+ * always had, without keys. */
+void test_flat_on_wall()
+{
+  test::CrossingSheets<C> s;
+  s.box(0, {0, 0, 0}, {16, 16, 16}, true, 5);
+  s.face(1, {{{0, 4, 4}, {0, 12, 4}, {0, 12, 12}, {0, 4, 12}}});
+  UT_CHECK(s.build() && s.valid());
+  std::vector<PersistentId> rim;
+  for (const I3 &p : {I3{16, 0, 0}, I3{16, 16, 0}, I3{16, 16, 16}, I3{16, 0, 16}}) {
+    rim.push_back(s.k.vert_id(s.corner(0, p)));
+  }
+  World w(std::move(s.k));
+  const PersistentId before = content_hash(w.k());
+  const cd::Status st = w.run(dcc::kComplexAddFaceCommand, w.inputs(dcc::kComplexAddFaceCommand, rim)).status();
+  UT_CHECK(std::string(st.message()) == "ubertopo.complex.addFace: RegionsFailed");
+  UT_CHECK(content_hash(w.k()) == before && w.k().faces.live_count() == 6);
+}
+
 /** Extrude through another sheet, with undo and redo; and what the validate command says. */
 void test_through()
 {
@@ -135,6 +154,7 @@ int main()
 {
   topo::register_column_types();
   test_closing();
+  test_flat_on_wall();
   test_through();
   return ut_test_end();
 }
