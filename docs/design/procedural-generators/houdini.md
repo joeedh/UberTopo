@@ -14,7 +14,7 @@ Part of [procedural-generators.md](../procedural-generators.md): its section 7, 
 | Scatter [20] | **Now, changed** | Its points can shift when the input changes. A world grid keeps them |
 | Sweep [21] | **Now, smaller** | Take the frame rule and the per-station scale and twist later |
 | Resample [22] | **Now** (`curve.stations`) | Even spacing along a curve, but with anchored station numbers |
-| Switch, Merge | **Now** (`switch` is built) | Choice by value, union by key |
+| Switch, Merge | **Now** (both are built) | Choice by value. `merge` keeps the ids of the rows, and a row in both tables is an error |
 | Sort | **Reject** | No op may depend on a row's place, and no id comes from it |
 | For-Each over pieces [23] | **Later** (`group.map`, stage 5) | Most nodes already take whole collections. Its renumbering is rejected |
 | Attribute Wrangle [24] | **Later** (the script language) | Until then: `column.*`, `attr.join`. `layout.grid` takes 26 nodes |

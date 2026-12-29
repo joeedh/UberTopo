@@ -1,6 +1,6 @@
 # Copies of an assembly, each in its own pose
 
-Status: built in stage 4 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-4-copies.md)). [Wires between copies](#wires-between-copies) came later ([plan](../plans/2026-12-29-wires-between-copies.md), [outcome](../plans/2026-12-29-wires-between-copies/stage-1-ops.md)).
+Status: built in stage 4 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-4-copies.md)). [Wires between copies](#wires-between-copies) came later ([plan](../plans/2026-12-29-wires-between-copies.md), [outcome](../plans/2026-12-29-wires-between-copies/stage-1-ops.md)), and so did [`merge`](#putting-two-tables-together) ([plan](../plans/2026-12-29-merge-tables.md), [outcome](../plans/2026-12-29-merge-tables/stage-1-op.md)).
 
 This page is for people who make a graph with `assembly.place`. It needs [procedural-placements.md](procedural-placements.md), which explains frames, connectors and [joints](procedural-placements.md#joints-parts-that-turn-or-slide).
 
@@ -111,7 +111,7 @@ The entries of step 7:
 
 - **`prefix` has to be `to_`,** because `wire.span` looks for `to_frame`.
 - **`rest`** has the ends on the last mast of an open line, and those whose next mast was filtered out.
-- A complete graph with two kinds of mast is `source/ubertopo/tests/data/proc/mast_line.graph.txt`.
+- A complete graph with two kinds of mast is `source/ubertopo/tests/data/proc/mast_line_merged.graph.txt`.
 
 ### Where `slot` comes from
 
@@ -123,10 +123,13 @@ The entries of step 7:
 
 For example tension towers among plain masts:
 
-- Do steps 3 to 6 once for each kind, each with its own part of the places. Filter the places after `curve.stations`, so that `next` still leads to the following mast.
-- Do steps 7 and 8 once for each pair of kinds: plain to plain, plain to tower, tower to plain, tower to tower. `items` are the ends of one kind and `from` those of the other.
-- Give the `rest` of the first join to the second as `items`. What the second one leaves has no partner.
-- **Look at the last `rest`.** If one kind has a misspelled `slot`, its wires are missing, and nothing reports it. Only ends without a next mast should be there.
+1. Do steps 3 to 6 once for each kind, each with its own part of the places. Filter the places after `curve.stations`, so that `next` still leads to the following mast.
+2. Put the ends of both kinds together with [`merge`](#putting-two-tables-together). For three kinds, use it twice.
+3. Do steps 7 to 9 once, with the merged ends as `items` and as `from`. This makes the wires between all kinds.
+
+- **Merge the ends, not the insulators.** The ends always have the same columns from `place.connectors`. The insulators can differ, if they are attached on one kind of mast and only placed on the other.
+- **Look at `rest`.** If one kind has a misspelled `slot`, its wires are missing, and nothing reports it. Only ends without a next mast should be there.
+- **Without `merge`,** each pair of kinds needs its own join and its own `wire.span`, so four of each for two kinds. An older graph, `mast_line.graph.txt` in the same folder, does it that way. Its wires are the same.
 
 ### Other uses
 
@@ -159,6 +162,45 @@ Parts that a graph makes from copied parts, such as a lamp on the connector of a
 2. `attr.get` reads it, and `attr.set` writes it into `key`. It replaces a key that the part had itself.
 
 - **Stations have `corner` and no `key`,** so use `mast_corner`. It is empty for stations between two corners.
+
+## Putting two tables together
+
+`merge` gives a table with the rows of `first` and after them those of `second`. It is the opposite of `filter`: a graph can split a table, change one part, and put the parts together again.
+
+- **Rows keep their ids, values and random numbers.** Refs to them still work, and so does [the key of a copy's row](#for-programs-the-key-of-a-copys-row).
+- **Both tables need the same columns with the same types.** Otherwise the error names the columns. This also holds for a table without rows.
+- **`common_only`** leaves out every column that only one of the tables has. First try to take out the columns that you don't need with `attr.remove`, because the switch drops all of them without a message.
+- **For more than two tables,** use one `merge` after another.
+
+### Columns that are filled in
+
+If both tables have a column `frame`, some columns may be missing in one of them, because it is known what that means:
+
+| Missing column | What its rows get |
+|---|---|
+| `scale` | 1 |
+| `mirrored` | false |
+| `copy_of` | No ref: the part isn't a copy |
+| `connector_of`, `connector`, `connector_kind` | No ref, and empty texts |
+| `attached_to`, `attached_connector`, `mate_connector`, `mate_offset` | No ref, empty texts, and 0 |
+| `mate` | `fastened` |
+| `mate_value`, `mate_min`, `mate_max`, `mate_name` | 0, and an empty text |
+
+- **So copied poles can be merged with poles placed by hand.** To join by `copy_of` afterwards, first keep only the copies, with `column.has_ref` and `filter`.
+- **A missing `prototype` can't be filled in.** It is an error like any other missing column.
+
+### Traps of `merge`
+
+| What you do | What happens |
+|---|---|
+| Merge two tables that each count from 0, and draw random numbers afterwards | Row 5 of one gets the same number as row 5 of the other. Draw before merging, with another seed for each table |
+| Join bodies with `body.realize` after merging such tables | Their faces can have equal random numbers too, and drawing earlier doesn't help. Keep such parts in separate tables of the assembly |
+| Merge tables that have the same text in `key` | No error, but a clicked part then leads to two rows |
+| Use `common_only` without looking at the columns | `key`, `class`, `frame` or `prototype` can be gone. Only a missing `frame` or `prototype` is reported, by a later op |
+| Split a table and merge the parts | The rows that matched come first, and no op sorts rows. For storeys the order is their height in the building, so give the lower ones as `first` |
+| Merge places of which only some have `scale` | All have it then, and `assembly.place` refuses such a table as `frames` |
+| Change one part of a split table with `place.at` | Its rows get new ids, so refs from the other part lead nowhere |
+| Merge the state of a simulation with new rows from the same node in every step | The node makes the same ids each time, which is an error |
 
 ## Ids, refs and the way back to a copy
 
@@ -223,6 +265,16 @@ const string *key = result.copy_row_keys.find(placement); /* "north_east", or nu
 | `… of items has values of the type int, but … of from has values of the type string` | Name two columns of one type |
 | `items has a column "to_corner" already` | Use another `prefix`, or take the column out with `attr.remove` |
 
+**Errors of `merge`:**
+
+| Message | What to do |
+|---|---|
+| `row 0 (id …) of first is also row 2 of second; a table can't have a row twice` | Take the row out of one of the tables with `filter` |
+| `only first has "crown", and only second has "height"; …` | Take the columns out, or give them to the other table, or set `common_only` |
+| `the column "size" has values of the type int in first, but of the type float in second; …` | `column.math` with a number as the second operand makes floats, for example × 1 |
+| `the column "scale" of first has values of the type int, but in a table with frames it has to have the type float` | The same. This is an error with `common_only` too, because all sizes would become 1 |
+| `first has the column "connector_of", and second has "attached_to", which would both name a parent; …` | The parts of one table are only placed on a connector, and those of the other are attached. Use `place.mate` for the first ones too. If you take out `connector_of` and `connector` instead, these parts stay in the air when a joint below them moves |
+
 ## Times
 
 Release, clang-cl, a mast of 4 parts with 2 joints. The times are those of the op alone.
@@ -233,3 +285,5 @@ Release, clang-cl, a mast of 4 parts with 2 joints. The times are those of the o
 | 10,000 | 37 ms | 50 ms |
 
 **Pairs for wires:** `attr.join_equal` with two columns takes 1.6 ms for 1,200 ends and 52 to 57 ms for 40,000. `assembly.table` takes no measurable time. Wires that all have different spans cost much more, about 0.17 ms for each.
+
+**`merge`** with 100,000 rows in each table takes 22 ms with one column and 59 ms with 17.

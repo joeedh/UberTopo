@@ -162,7 +162,7 @@ What the [small site](2026-12-28-small-site-outcome.md#what-is-open) left. How t
   - 13 older ops are in no kept text, for example `series.each` and `place.move` ([all of them](2026-12-28-small-site-outcome/stage-7-end.md#older-ops-that-no-kept-text-has)). The next kept text can take them in.
 - **10, straight skeleton:** moving an outline inwards (`profile.inset`), and buildings with other outlines from a table.
 - **When a generator needs them:** arrays (parts in a row, a grid or a ring).
-- **`merge`:** a line with two kinds of mast needs it, so it has a [plan](2026-12-29-merge-tables.md), approved (PD-048). Stage 1 is next.
+- **`merge`:** a line with two kinds of mast needs it, so it has a [plan](2026-12-29-merge-tables.md), approved (PD-048). The op is **built** ([stage 1](2026-12-29-merge-tables/stage-1-op.md), [guide](../design/procedural-assembly-copies.md#putting-two-tables-together)). Stage 2, forgedcc, is next.
 
 ## Later, not approved yet
 
