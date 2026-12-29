@@ -77,6 +77,9 @@ inline std::string short_number(double x)
  * after the refusal's rollback: a row it freed isn't live, so a message never
  * names an element that is gone.
  *
+ * Faces that may no longer cross because they enclose a solid now
+ * (CrossingNote::now_solid) are both named.
+ *
  * NonPlanarFace says by how much the face would be bent, if the report knows,
  * and then @p unbend, what the caller can do about it. */
 template <geom::CoordType C>
@@ -90,7 +93,12 @@ coredcc::Status edit_status_at(const char *who,
   if (c == topo::EditCode::Invalid && rep.validation.issues.size()) {
     msg += std::string(" (") + topo::validate_code_name(rep.validation.issues[0].code) + ")";
   }
-  if (const topo::ReportElement e = topo::report_element(k, rep); e.id != ident::kNoId) {
+  if (const topo::CrossedFaces x = topo::crossed_faces(k, rep);
+      x.note.now_solid && x.id != ident::kNoId && x.other != ident::kNoId)
+  {
+    msg += " at faces " + id_key(x.id) + " and " + id_key(x.other);
+  }
+  else if (const topo::ReportElement e = topo::report_element(k, rep); e.id != ident::kNoId) {
     const char *word = e.kind == ident::ElemKind::Vertex ? "vertex" : e.kind == ident::ElemKind::Edge ? "edge" : "face";
     msg += std::string(" at ") + word + " " + id_key(e.id);
   }
@@ -240,7 +248,10 @@ public:
   {
     uint64_t id = 0;
     if (topo::EditCode c = b_.ed.rebuild_regions(&id); c != topo::EditCode::Ok) {
-      return edit_status(who_, c, b_.ed.report());
+      /* A crossing that was allowed is no fault of the faces the command was given, so its faces are named. One of them
+       * can be a face that the command made, which exec takes back after this. */
+      return topo::crossed_faces(b_.k, b_.ed.report()).note.now_solid ? edit_status_at(who_, c, b_.ed.report(), b_.k) :
+                                                                         edit_status(who_, c, b_.ed.report());
     }
     record(id);
     return coredcc::Status();
