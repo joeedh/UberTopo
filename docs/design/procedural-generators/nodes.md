@@ -80,6 +80,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `place.offset` | Op | Coll with frames, column of vectors, column of heights (both optional) → Coll | Shifts each row by its own vector, height or both | Kept | G2, G4 |
 | `place.turn` | Op | Coll with frames, frame (or a column of them) → Coll | Turns each instance in its own frame. Refuses attached parts | Kept | G4, G5 |
 | `filter` | Op | Coll, column of flags → two Colls | Splits into matching and the rest | Kept | all |
+| `merge` | Op | two Colls, common_only: flag → Coll | The rows of the first table, then those of the second. A row in both is an error, and so is a column that only one has, unless `common_only` leaves it out ([guide](../procedural-assembly-copies.md#putting-two-tables-together), [outcome](../../plans/2026-12-29-merge-tables/stage-1-op.md)) | Kept | Wires between copies |
 | `random.pick` | Op | Coll, seed, name, choices with weights → column of texts | A weighted choice for each row, by the row's **draw key** and not by its id | Kept | G1, G4 |
 
 **Not built yet**
@@ -89,7 +90,6 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `resolve` | Op | external id → Ref, status | The only way for an id from outside to become a Ref. Connectors don't need it, because the ops find them by name | Kept | – | With overrides, which have no plan yet | M |
 | `aggregate` | Op | Coll, column, group key → Coll | Count, sum, min, max | Group key | G1, G4, G5 | 8 | S |
 | `random.value` | Op | Coll, seed, name, range → column | A random number for each row | Kept | G4 | 8 | S |
-| `merge` | Op | Colls → Coll | Union by key; equal keys from two inputs are an error | Kept | all | 9 | S |
 | `seed.derive` | Op | seed, name or id → seed | A separate seed per purpose or instance | – | all | 9 | S |
 
 - **An op for numbers and another for columns.** A socket has one fixed type, so `math.*` doesn't take columns, and
