@@ -17,6 +17,8 @@
 #include <cfloat>
 #include <cmath>
 #include <functional>
+#include <span>
+#include <utility>
 #include <vector>
 
 using namespace ubertopo;
@@ -176,7 +178,7 @@ struct Mesh {
   }
 };
 
-const auto all = [](uint32_t) { return true; };
+const auto every = [](uint32_t) { return true; };
 const auto first = [](uint32_t n) { return [n](uint32_t f) { return f < n; }; };
 
 void test_share()
@@ -184,27 +186,27 @@ void test_share()
   Mesh m;
   m.row(400);
   m.finish();
-  UT_CHECK(m.work(all).trees == 1);
+  UT_CHECK(m.work(every).trees == 1);
   UT_CHECK(m.work(first(200)).trees == 1);
   UT_CHECK(m.work(first(199)).trees == 0);
   UT_CHECK(m.work(first(1)).trees == 0);
   UT_CHECK(m.work([](uint32_t) { return false; }).trees == 0);
 
   /* what counts are the faces that are searched for: the kept ones aren't */
-  const CrossingWork none = m.work(all, all);
+  const CrossingWork none = m.work(every, every);
   UT_CHECK(none.trees == 0 && none.candidates == 0 && none.faces == 0);
-  UT_CHECK(m.work(all, first(200)).trees == 1);
-  UT_CHECK(m.work(all, first(201)).trees == 0);
+  UT_CHECK(m.work(every, first(200)).trees == 1);
+  UT_CHECK(m.work(every, first(201)).trees == 0);
 
   Mesh few;
   few.row(63);
   few.finish();
-  UT_CHECK(few.work(all).trees == 0);
+  UT_CHECK(few.work(every).trees == 0);
 
   Mesh empty;
   empty.finish();
-  UT_CHECK(empty.work(all).trees == 0);
-  UT_CHECK(empty.work(all, {}, CrossingSearch::Tree).candidates == 0);
+  UT_CHECK(empty.work(every).trees == 0);
+  UT_CHECK(empty.work(every, {}, CrossingSearch::Tree).candidates == 0);
 }
 
 /* A polygon has as many triangles as a mesh of faces */
@@ -214,7 +216,7 @@ void test_polygons()
   one.disk(500, 0);
   one.row(8);
   one.finish();
-  UT_CHECK(one.work(all).trees == 0 && one.work(first(1)).trees == 0);
+  UT_CHECK(one.work(every).trees == 0 && one.work(first(1)).trees == 0);
 
   Mesh seven;
   for (int i = 0; i < 7; i++) {
@@ -226,7 +228,7 @@ void test_polygons()
   UT_CHECK(seven.work(first(1)).trees == 0);                          /* one polygon: a seventh of the triangles */
   UT_CHECK(seven.work(first(3)).trees == 0);
   UT_CHECK(seven.work(first(4)).trees == 1); /* four sevenths */
-  UT_CHECK(seven.work(all).trees == 1);
+  UT_CHECK(seven.work(every).trees == 1);
 
   Mesh beside; /* one of 401 faces, and more than half of the triangles */
   beside.disk(500, 0);
@@ -257,12 +259,12 @@ void test_candidates()
   Mesh m;
   bands(m, 200);
   m.finish();
-  const CrossingWork grid = m.work(all, {}, CrossingSearch::Grid), tree = m.work(all, {}, CrossingSearch::Tree);
+  const CrossingWork grid = m.work(every, {}, CrossingSearch::Grid), tree = m.work(every, {}, CrossingSearch::Tree);
   printf("bands: %llu pairs; %llu candidates from the grid, %llu from the tree\n", (unsigned long long)grid.pairs,
          (unsigned long long)grid.candidates, (unsigned long long)tree.candidates);
   UT_CHECK(grid.pairs == tree.pairs && grid.full == tree.full);
   UT_CHECK(tree.candidates * 5 < grid.candidates);
-  UT_CHECK(m.work(all).candidates == tree.candidates);
+  UT_CHECK(m.work(every).candidates == tree.candidates);
 }
 
 /* Wires don't keep a mesh from having a tree, and are found from it */
@@ -274,7 +276,7 @@ void test_wires()
     m.b.wire(pid(++m.wires, 3), m.v(20.1, 10 * i + 0.1, 0.5), m.v(20.1, 10 * i + 0.1, 0.01 * (i + 1)));
   }
   m.finish();
-  const CrossingWork w = m.work(all);
+  const CrossingWork w = m.work(every);
   UT_CHECK(w.trees == 1);
   UT_CHECK(m.work(first(220)).trees == 1);
   UT_CHECK(m.work(first(219)).trees == 0); /* of 440 */
