@@ -460,7 +460,9 @@ void test_few()
   }
 }
 
-/** A face with a corner that is nowhere has no box. The others are checked as if it weren't there. */
+#ifdef NDEBUG
+/** A face with a corner that is nowhere has no box. The others are checked as if it weren't there. No operation lets such a
+ * corner in, and builds with assertions stop at it (litestl's predicates check their input), so this is for the others. */
 void test_no_box()
 {
   for (const bool marked : {false, true}) {
@@ -487,6 +489,7 @@ void test_no_box()
     UT_CHECK(full.total == 1 && full.count(ValidateCode::LoopIntersection) == 1);
   }
 }
+#endif
 
 /** A wire through a marked sheet, in a mesh where no other face would ask for marked ones. */
 void test_wires()
@@ -628,7 +631,9 @@ int main()
   test_cap();
   test_list();
   test_few();
+#ifdef NDEBUG
   test_no_box();
+#endif
   test_wires();
   test_moves();
   return ut_test_end();
