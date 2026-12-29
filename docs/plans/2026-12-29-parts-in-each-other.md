@@ -1,6 +1,6 @@
 # Report parts that stand in each other
 
-- **Status:** draft 2 (2026-12-29), after a [pressure test](2026-12-29-parts-in-each-other/pressure-test.md) with prototypes. **Approved** with both recommendations on 2026-12-29 ([PD-046](../procedural-decisions.md)). **Stages 1 and 2 are built** ([outcome](2026-12-29-parts-in-each-other/stages-1-2.md)).
+- **Status:** draft 2 (2026-12-29), after a [pressure test](2026-12-29-parts-in-each-other/pressure-test.md) with prototypes. **Approved** with both recommendations on 2026-12-29 ([PD-046](../procedural-decisions.md)). **Stages 1 to 3 are built:** the names of tables and the comparison ([outcome](2026-12-29-parts-in-each-other/stages-1-2.md)), and the command ([outcome](2026-12-29-parts-in-each-other/stage-3-command.md)). Stage 4, forgedcc, is open.
 - **Asked for by** the [outcome of plan 9](2026-12-28-small-site-outcome.md#what-is-open): a building on the fence or a lamp in the drive is only seen in a picture.
 - The owner said yes to drafting it on 2026-12-29.
 
@@ -88,7 +88,8 @@ They compare all 567 placed bodies of the fenced site with `topo::overlap`, at a
 
 ## Limits of work
 
-- **One total for a call: 30 million units,** which should be about 4 s. The site needs 4.7 million. When it is used up, the rest is counted in `skipped`.
+- **One total for a call: 15 million units,** which should be about 4 s at most. The site needs 4.7 million. When it is used up, the rest is counted in `skipped`.
+  - Draft 2 had 30 million here, but that took about 7 s when stage 2 measured it.
 - **The pairs of tables take turns,** so a dense forest can't use up everything before the lamps are looked at.
 - Without this, 3,600 trees at a distance of 1.5 m would take over 5 minutes (calculated from the first 25 s).
 - Parts and pairs are sorted first by object, table, key and id. So the same document gives the same answer, also when the limit is reached.
@@ -124,4 +125,4 @@ They compare all 567 placed bodies of the fenced site with `topo::overlap`, at a
 
 **What survived:** the comparison itself, on 18 correct sites and with the mistakes that were run again; no undecided pairs; mirrored parts; and comparing only generated parts in the first version.
 
-**Not tested yet:** the command in a document, objects with their own matrices, and shared blocks, because none of that is built. Nor taking turns, or a building with an open window.
+**Not tested when draft 2 was written:** the command in a document, objects with their own matrices, and shared blocks, because none of that is built. Nor taking turns, or a building with an open window.

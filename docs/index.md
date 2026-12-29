@@ -70,7 +70,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-sites.md](design/procedural-sites.md) — How to make a site with buildings, a fence, a gate, masts, lamps and a drive: the order of the steps and why, recipes, what each number changes, messages and their cures, what isn't reported, limits, times
 
-- [procedural-generated-block.md](design/procedural-generated-block.md) — Guide for hosts that show what a graph makes: which kits to load, `Generators`, when to call `update`, the states and members of the block, picking, references to faces, spaces for a cut, commands, old documents
+- [procedural-generated-block.md](design/procedural-generated-block.md) — Guide for hosts that show what a graph makes: which kits to load, `Generators`, when to call `update`, the states and members of the block, picking, references to faces, spaces for a cut, commands, parts that stand in each other, old documents
 
 - [procedural-generators.md](design/procedural-generators.md) — **Draft** (PD-003 to PD-008 accepted): the minimum set of five generators, risks, questions for the owner. Its other sections, in `design/procedural-generators/`:
   - [nodes.md](design/procedural-generators/nodes.md) — The helper nodes by stage (stages 0 to 5 are built, except for a few that are named there), and each generator's path through them
