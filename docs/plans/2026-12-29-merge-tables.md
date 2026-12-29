@@ -1,6 +1,6 @@
 # Plan: putting two tables together (`merge`)
 
-- **Status:** stage 1, the op, is **built** ([outcome](2026-12-29-merge-tables/stage-1-op.md)). Stage 2, forgedcc, is next. This is draft 2, after a [pressure test](2026-12-29-merge-tables/pressure-test.md) with a prototype. **Approved** with both recommendations on 2026-12-29 ([PD-048](../procedural-decisions.md#pd-048-two-tables-are-put-together-with-merge-2026-12-29)). [What changed](#what-the-pressure-test-changed).
+- **Status:** both stages are **built**: the op ([outcome](2026-12-29-merge-tables/stage-1-op.md)), merged in [UberTopo#67](https://github.com/joeedh/UberTopo/pull/67), and forgedcc ([outcome](2026-12-29-merge-tables/stage-2-forgedcc.md)). This is draft 2, after a [pressure test](2026-12-29-merge-tables/pressure-test.md) with a prototype. **Approved** with both recommendations on 2026-12-29 ([PD-048](../procedural-decisions.md#pd-048-two-tables-are-put-together-with-merge-2026-12-29)). [What changed](#what-the-pressure-test-changed).
 - **Where it comes from:** the [wires between copied masts](2026-12-29-wires-between-copies.md) (PD-047). A line with two kinds of mast needs four joins and four `wire.span`, because no op puts two tables together. `merge` was [put off in plan 9](2026-12-28-small-site.md#for-the-owner) until a generator needs it.
 - **Marks:** [read] means that it is in the code, [prototype] that a throwaway program showed it, [inferred] that it follows from the code but nobody has run it.
 
