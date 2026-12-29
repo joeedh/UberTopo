@@ -18,7 +18,8 @@ Part of [Making setPositions faster](../2026-12-28-faster-set-positions.md). Bui
   - They are at least half of the triangles in the mesh. A loose wire counts as a triangle.
   - There are at least 64 triangles beside those of the largest face searched for, because a face isn't compared with itself.
 - **Deciding is cheap.** If the mesh has more than twice as many faces as triangles are searched for, no face is looked at. Otherwise the counting stops as soon as there are too many triangles.
-- **The reports are the same,** issue by issue. What the tree finds goes through the same exact tests as before.
+- **Changed since:** faces that may cross each other have a tree of their own, and the rule has a second case for them ([crossing sheets, stage 4](../2026-12-28-crossing-sheets/stage-4-speed.md)).
+- **The reports are the same,** issue by issue, except for [old faults of unlisted wires](../2026-12-28-crossing-sheets/stage-4-speed.md#limits). What the tree finds goes through the same exact tests as before.
 - **For tests:** `ValidateFilter::search` forces the tree or the grid. `CrossingWork` also counts trees, and the triangles, faces and wires that were looked at.
 
 ## What differs from the plan
