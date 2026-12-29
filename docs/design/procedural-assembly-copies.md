@@ -88,14 +88,31 @@ Their shape was calculated from the frames of the original. A pose doesn't calcu
 - **The column `copy_of`** is new in every table. It leads to the copy's row in `frames`, where its other columns are, such as the name of a mast. They aren't copied to the parts.
   - A click on a camera gives the id of that camera, and its `copy_of` says on which mast it is.
   - An own column with this name is replaced.
+  - The id alone doesn't give the key of that row. A program can ask for the keys: see [below](#for-programs-the-key-of-a-copys-row).
 - **`mate_value`** has the value of each copy, so the reader for hosts finds no fault.
 
 ## Copies of copies
 
 The output can be copied again, for example a compound with its masts.
 
-- **`copy_of`** then leads to the frame of the last copying.
+- **`copy_of`** then leads to the frame of the last copying. The key that a program gets is also that of the last one.
 - **Joints keep their names,** so an entry in the second copying sets all joints with that name in one copy. All masts of that compound then look the same way. To give each mast its own direction, set it in the first copying.
+
+## For programs: the key of a copy's row
+
+With `RunOptions::copy_row_keys` (`proc/run/run.h`) a run also says on which row each copied part stands, by the text in the row's column `key`:
+
+```cpp
+options.copy_row_keys = true;
+run(program, table, layout, values, state, cache, options, result);
+const string *key = result.copy_row_keys.find(placement); /* "north_east", or null */
+```
+
+- **`placement`** is the id of the part in an output of the graph, and not the one in `copy_of`. Two `assembly.place` can get the same rows with other keys, and then `copy_of` is the same in both.
+- **The key is the one that `assembly.place` got.** Later changes to the table don't matter.
+- **There is no key** for a part that isn't a copy, for a row without a text in `key`, for an output that failed, and for all parts if the run ended with an error. A copy from the state of an earlier run has one only if this run makes it again.
+- **The option changes nothing else:** results, hashes, statistics and the cache are the same.
+- **It takes about 3 ms for 10,000 copied parts** with different keys, also if the cache has every result. 300 copies take less than 0.1 ms.
 
 ## What it refuses
 
