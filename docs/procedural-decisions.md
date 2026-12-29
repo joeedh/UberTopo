@@ -382,3 +382,16 @@ The two questions are in [the plan](plans/2026-12-29-merge-tables.md#for-the-own
 - **Approved:** a column that only one table has is an error that names it. The switch `common_only` leaves out all such columns. Known columns of placements are filled in.
 - **Approved:** rows of the two tables may draw the same random numbers, and the guide says so.
 - **Known:** the filled `copy_of` wasn't in the prototype. Faces of joined bodies can also get equal random numbers, and drawing before the merge doesn't help there.
+
+## PD-049: Shapes twist and bend in graphs (2026-12-29)
+
+> Yes
+
+The four questions are in [the plan](plans/2026-12-29-graph-bending.md#questions-for-the-owner), draft 2. forge-planner gave them in the chat with its recommendations, and asked whether to approve the plan with all four and a check of the volume, and to start the first stage.
+
+- **Approved:** the ops `shape.twist` and `shape.bend`, twist first.
+- **Approved:** they choose one band for each 10 degrees, unless the graph gives a number. With the automatic number, a new angle can give cut faces new keys.
+- **Approved:** tables of placed parts twist and bend too, as a last stage.
+- **Approved:** a small op that lets `sweep` follow arcs, in a plan of its own.
+- **Approved, to be tried first:** `shape.twist` compares the volume before and after, and refuses a result that is clearly wrong.
+- **Known:** one thin wall with windows on one side only can still come out wrong in a large building, and nothing reports it. More bands fix it.
