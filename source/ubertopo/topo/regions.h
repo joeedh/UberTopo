@@ -21,7 +21,9 @@
  *     exact winding of B about a point of A decides (side_winding.h). The
  *     point is a vertex that isn't one of B's, else a point inside a face of
  *     A (from its T(f), face_tess.h). If it lies on B, A and B touch without
- *     a recorded contact, and the build fails (TouchingShell).
+ *     a recorded contact, and the build fails (TouchingShell). B's fins, the
+ *     faces with both sides in B, are left out: their sides cancel, and what
+ *     touches one is on the same side of B's walls as the fin.
  *  4. Regions: region 0 is unbounded; every outer shell starts a region.
  *  5. IDs (DEC-017, ident/id.h): region 0 is unbounded_region_id(). A region
  *     whose face sides carry hints is named by the one that wins: the majority,
@@ -50,7 +52,7 @@ enum class RegionCode : uint16_t {
   /* errors: regions are not built */
   DegenerateShell,         /* double volume not certifiable */
   NestingDegenerate,       /* a nesting test left the coordinates' range */
-  TouchingShell,           /* a test point lies on a face of another shell: unrecorded contact */
+  TouchingShell,           /* a test point lies on a wall of another shell (not on a fin): unrecorded contact */
   NoTestPoint,             /* no exact test point off the candidate shell */
   UnresolvedContainerHint, /* no region carries the hint */
   AmbiguousContainerHint,  /* several regions carry the hint */
