@@ -604,7 +604,7 @@ void test_make()
   });
   UT_CHECK(found == 1);
 
-  /* without the option it is made as before, and no crossing is looked for */
+  /* without the option it is made without marks, and a crossing is only a warning */
   const Bag plain = d.run(tree, false);
   UT_CHECK(plain.ok() && dcc::validate_detail::count_marked(d.made(*plain)) == 0);
   const Bag v2 = d.check(*plain);

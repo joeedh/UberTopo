@@ -16,8 +16,10 @@
  * - Sizes are checked before anything is built, against the 64 MiB a Bytes
  *   value holds, outputs included.
  * - The block is FakeUser: kept without a user, and a duplicate keeps it.
- * - Faces that cross are accepted and not looked for, unless `crossing` is set
- *   (complex_make_crossing.h).
+ * - Faces that cross are accepted, and `make` warns about the first ones. With
+ *   `crossing` they are allowed or refused instead (complex_make_crossing.h).
+ *   `create` looks only if `findCrossing` is set, as `make` does; the arrays of
+ *   `box` and `prism` can't cross.
  *
  * Why two commands: a record redoes its sub-commands first and then the
  * command's own redo. A command that made the block in its exec and the object
@@ -237,8 +239,8 @@ inline void add_array_inputs(coredcc::CommandDef &def)
       .input(not_kept(PropertyDef::boolProp("crossing").defaultValue(PropValue::ofBool(false)))
                  .description("Allows the faces that bound no solid to cross each other, such as leaves or cloth, as "
                               "ubertopo.complex.setCrossing does. Refused if every face bounds a solid, or if a face "
-                              "crosses a solid. Without it make doesn't look for faces that cross: "
-                              "ubertopo.complex.validate finds them"));
+                              "crosses a solid. Without it the mesh is made all the same, and warnings names "
+                              "the first few faces that cross; ubertopo.complex.validate finds all"));
 }
 
 inline void add_made_outputs(coredcc::CommandDef &def)
@@ -317,6 +319,16 @@ template <geom::CoordType C> struct ComplexCreate {
         return refused(why);
       }
     }
+    std::vector<std::string> crossing;
+    if (in.get("findCrossing")->asBool() && !in.get("crossing")->asBool()) {
+      std::vector<uint32_t> tied;
+      for (const topo::BuildIssue &i : br.issues) {
+        if (i.code == topo::BuildCode::RadialTie) {
+          tied.push_back(i.key);
+        }
+      }
+      warn_of_crossing<C>(k, tied, crossing);
+    }
     /* The column `faces[k].weight` reads; it must exist before the block is made. */
     k.faces.group().template ensure<litestl::attr::Column<float>>(kFaceWeightColumn, 0.0f);
 
@@ -330,6 +342,9 @@ template <geom::CoordType C> struct ComplexCreate {
     }
     for (const topo::RegionIssue &i : rr.issues) {
       warnings.append(coredcc::PropValue::ofString(topo::region_code_name(i.code)));
+    }
+    for (const std::string &w : crossing) {
+      warnings.append(coredcc::PropValue::ofString(w));
     }
     Vector<ident::PersistentId> out_verts;
     if (return_ids) {
@@ -444,6 +459,7 @@ struct ComplexMake {
     for (const char *name : kCreateInputs) {
       CDCC_TRY(sub.set(name, *ctx.inputs()->get(name)));
     }
+    CDCC_TRY(sub.set("findCrossing", coredcc::PropValue::ofBool(true)));
     return make_with_object(ctx, std::move(sub));
   }
   /* The sub-commands undo and redo themselves; a redo slot keeps the record from running exec again. */
@@ -618,6 +634,10 @@ template <geom::CoordType C> coredcc::Status register_complex_make(coredcc::Runt
       .description("Makes a complex block from flat arrays, without an object. ubertopo.complex.make runs it.")
       .flags(coredcc::CommandFlags::Private);
   make_detail::add_array_inputs(create);
+  coredcc::PropertyDef find = coredcc::PropertyDef::boolProp("findCrossing");
+  find.defaultValue(coredcc::PropValue::ofBool(false));
+  create.input(make_detail::not_kept(std::move(find))
+                   .description("Warns about the first few faces that cross, unless crossing is set"));
   make_detail::add_made_outputs(create);
   CDCC_TRY(coredcc::addNativeCommand<make_detail::ComplexCreate<C>>(rt, std::move(create)).status());
 
