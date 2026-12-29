@@ -182,7 +182,8 @@ inline OverlapPart box_part(const char *table, std::array<double, 3> size, std::
   return p;
 }
 /** Trees of @p parts in a square of @p side by @p side, @p apart metres from each other, with the first one at (@p x,
- * @p y). They stand at the height @p z, and are the parts of an object of their own. */
+ * @p y). They stand at the height @p z, and are the parts of an object of their own,
+ * whose tables come before all others. */
 inline void add_forest(OverlapParts &parts, int side, double apart, double x, double y, double z)
 {
   OverlapParts trees;
@@ -193,7 +194,7 @@ inline void add_forest(OverlapParts &parts, int side, double apart, double x, do
   }
   for (int i = 0; i < side * side; i++) {
     OverlapPart p = trees[size_t(i) % trees.size()];
-    p.object = 9;
+    p.object = -1;
     p.table = "forest";
     p.id = ident::derive(ident::tag::TestOnly, "forest", int64_t(i));
     p.matrix.m[0][3] = x + apart * (i % side);
