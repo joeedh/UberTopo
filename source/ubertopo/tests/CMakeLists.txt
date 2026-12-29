@@ -27,11 +27,33 @@ if (UT_TESTS_SHARED)
   endif()
 endif()
 
+# The dcc/ tests link another DLL, which has coredcc in it too (test_dll.cmake). They were static before, with about
+# 100 MB of the libraries' debug info each.
+include(test_dll.cmake)
+set(UT_DCC_TESTS_SHARED OFF)
+if (UT_TESTS_SHARED AND UBERTOPO_COREDCC)
+  if (UT_NODE)
+    set(UT_DCC_TESTS_SHARED ON)
+  else()
+    message(WARNING "UT_TESTS_SHARED: no node, so the dcc/ tests link the static libraries")
+  endif()
+endif()
+
+# ut_link_dcc(<executable> <libs>...): the libraries of a dcc/ test or benchmark.
+function(ut_link_dcc name)
+  if (UT_DCC_TESTS_SHARED)
+    ut_link_test_dll(${name} ubertopo_dcc_tests_shared ${ARGN} platform)
+  else()
+    # platform is a litestl OBJECT library: its objects must be linked into the executable itself
+    target_link_libraries(${name} PRIVATE ${ARGN} platform)
+  endif()
+endfunction()
+
 # ut_test(<file.cc> [libs...]): one executable per test file, registered with ctest.
 #
 # With UT_TESTS_SHARED the executable links the DLL in place of the libraries. The
-# dcc/ tests stay static, with all their libraries: they link coredcc's static
-# libraries, which link litestl, so on the DLL they would have litestl twice.
+# dcc/ tests have a DLL of their own: with coredcc's static libraries, which link
+# litestl, they would have litestl twice on this one.
 function(ut_test file)
   get_filename_component(name ${file} NAME_WE)
   add_executable(${name} ${file})
@@ -41,7 +63,9 @@ function(ut_test file)
   if (WIN32)
     target_sources(${name} PRIVATE ${PROJECT_SOURCE_DIR}/source/litestl/tests/no_dialogs.cc)
   endif()
-  if (UT_TESTS_SHARED AND NOT "ubertopo_dcc" IN_LIST ARGN)
+  if ("ubertopo_dcc" IN_LIST ARGN)
+    ut_link_dcc(${name} ${ARGN})
+  elseif (UT_TESTS_SHARED)
     foreach(lib IN LISTS ARGN)
       if (NOT lib IN_LIST UT_SHARED_MEMBERS AND NOT lib IN_LIST UT_SHARED_INTERFACES)
         message(FATAL_ERROR "ut_test(${file}): ${lib} isn't in the shared test library; add it to "
@@ -564,6 +588,10 @@ target_include_directories(bench_bvh_update PRIVATE ${PROJECT_SOURCE_DIR}/source
 
 # dcc/: built only with UBERTOPO_COREDCC.
 if (UBERTOPO_COREDCC)
+  if (UT_DCC_TESTS_SHARED)
+    ut_add_test_dll(ubertopo_dcc_tests_shared OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+      LIBRARIES ubertopo_dcc_proc ut_proc_ops ubertopo_dcc platform binding_generators)
+  endif()
   ut_test(dcc/test_dcc_build.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_commands.cc ubertopo_dcc)
   ut_test(dcc/test_dcc_outside_writes.cc ubertopo_dcc)
@@ -645,10 +673,13 @@ if (UBERTOPO_COREDCC)
   # benchmarks: built, not run by ctest
   foreach(name bench_dcc_spatial bench_dcc_faces bench_dcc_render)
     add_executable(${name} dcc/${name}.cc)
-    target_link_libraries(${name} PRIVATE ubertopo_dcc platform)
+    ut_link_dcc(${name} ubertopo_dcc)
     target_include_directories(${name} PRIVATE ${PROJECT_SOURCE_DIR}/source)
     if (MSVC)
       target_compile_options(${name} PRIVATE /bigobj) # as the dcc tests (ut_test)
     endif()
   endforeach()
+  if (UT_DCC_TESTS_SHARED)
+    ut_scan_test_dll(check_dcc_shared_symbols ubertopo_dcc_tests_shared)
+  endif()
 endif()

@@ -29,8 +29,16 @@
 # inline atomic per type and per module, filled from typeKeyForName(), whose one table in
 # util.cc is what makes the address one per process
 ^\?key@\?\$TypeKeyCache@
+# coredcc's interfaces (base/iface/iface.h): a reference to the interface's descriptor, whose cell in registry.cc is one
+# per process (descriptorCell), and the slot numbers that are read from that descriptor
+^\?cdccCell_@\?1\?\?defineBindings@
+^\?cdccSlot_@\?1\?\?\?R<lambda_1>@
+^\?\$TSS0@\?1\?\?defineBindings@\w+@coredcc@@
+^\?\$TSS0@\?1\?\?\?R<lambda_1>@\?\d\?\?\w+@\w+@coredcc@@
+# id_key's constant digits
+^\?digits@\?1\?\?id_key@dcc@ubertopo@@
 # the standard library's own constants and the CRT's per-module state
-^\?\?\$(_Digit_pairs|_Isort_max|__DIGIT_TABLE)@
+^\?\?\$(in_place_index|_Digit_pairs|_Isort_max|__DIGIT_TABLE)@
 ^\?_(Adjustment|Charconv_digits|Digit_from_byte|Large_power_indices|Max_shifted_mantissa|Min_buckets|Small_powers_of_ten)@
 ^\?__(MIN_BLOCK_2|POW10_OFFSET|POW10_OFFSET_2)@
 ^\?(data|iter_move|iter_swap|size|swap)@_Cpos@ranges@std@@
