@@ -161,7 +161,8 @@ What the [small site](2026-12-28-small-site-outcome.md#what-is-open) left. How t
   - The ops of plan 9 are in the kept texts now and can't change.
   - 13 older ops are in no kept text, for example `series.each` and `place.move` ([all of them](2026-12-28-small-site-outcome/stage-7-end.md#older-ops-that-no-kept-text-has)). The next kept text can take them in.
 - **10, straight skeleton:** moving an outline inwards (`profile.inset`), and buildings with other outlines from a table.
-- **When a generator needs them:** arrays (parts in a row, a grid or a ring) and `merge`.
+- **When a generator needs them:** arrays (parts in a row, a grid or a ring).
+- **`merge`:** a line with two kinds of mast needs it, so it has a [plan](2026-12-29-merge-tables.md), a draft that is not approved yet.
 
 ## Later, not approved yet
 
