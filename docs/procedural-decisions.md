@@ -372,3 +372,13 @@ The two questions are in [the plan](plans/2026-12-29-wires-between-copies.md#2-f
 
 - **Approved:** the ops `assembly.table` and `attr.join_equal`. No second op copies an assembly and links the copies.
 - **Approved for now:** masts placed one by one get their order from a line through them. An op that links the rows of a list can be added later.
+
+## PD-048: Two tables are put together with `merge` (2026-12-29)
+
+> yes, both recommendations sound good
+
+The two questions are in [the plan](plans/2026-12-29-merge-tables.md#for-the-owner), draft 2. The session gave them in the chat with its recommendations, and asked whether to build `merge` on the branch `procedural/merge-tables`.
+
+- **Approved:** a column that only one table has is an error that names it. The switch `common_only` leaves out all such columns. Known columns of placements are filled in.
+- **Approved:** rows of the two tables may draw the same random numbers, and the guide says so.
+- **Known:** the filled `copy_of` wasn't in the prototype. Faces of joined bodies can also get equal random numbers, and drawing before the merge doesn't help there.
