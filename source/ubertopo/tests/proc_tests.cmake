@@ -33,6 +33,7 @@ ut_test(test_proc_assembly_place.cc ubertopo_proc)
 # proc/nodes: the ops that plan 2026-12-29-wires-between-copies adds
 ut_test(test_proc_assembly_table.cc ubertopo_proc)
 ut_test(test_proc_join_equal.cc ubertopo_proc)
+ut_test(test_proc_merge.cc ubertopo_proc)
 ut_test(test_proc_poses.cc ubertopo_proc)
 # proc/nodes: the ops that plan 2026-12-24-simple-building adds
 ut_test(test_proc_column_choice.cc ubertopo_proc)

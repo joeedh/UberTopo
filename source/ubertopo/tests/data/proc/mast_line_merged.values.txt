@@ -1,0 +1,192 @@
+ubertopo-run 1
+graph 997b2e60586e5812e882109ed4f9cb53
+value d1/1.width 0.2
+value d1/1.depth 0.2
+value d1/2.first 0
+value d1/2.count 1
+value d1/4.number 0
+value d1/5.number 8
+value d1/7.base 0
+value d1/7.parapet 0
+value d1/8.check quick
+value d1/8.inside solid
+list d1/9.connectors connector 2 name kind at x z
+  row "high" "arm" 0.1 0.1 8 1 0 0 0 0 1
+  row "eye" "eye" 0.2 0.1 6 1 0 0 0 0 1
+value d1/10.width 3
+value d1/10.depth 0.2
+value d1/11.first 0
+value d1/11.count 1
+value d1/13.number 0
+value d1/14.number 0.2
+value d1/16.base 0
+value d1/16.parapet 0
+value d1/17.check quick
+value d1/17.inside solid
+list d1/18.connectors connector 4 name kind at x z
+  row "base" "base" 1.5 0.1 0 1 0 0 0 0 -1
+  row "left" "insulator" 0.1 0.1 0 1 0 0 0 0 -1
+  row "right" "insulator" 2.9 0.1 0 1 0 0 0 0 -1
+  row "eye" "eye" 2.5 0.1 0 1 0 0 0 0 1
+value d1/19.width 0.1
+value d1/19.depth 0.1
+value d1/20.first 0
+value d1/20.count 1
+value d1/22.number 0
+value d1/23.number 0.5
+value d1/25.base 0
+value d1/25.parapet 0
+value d1/26.check quick
+value d1/26.inside solid
+list d1/27.connectors connector 4 name kind at x z
+  row "foot" "base" 0.05 0.05 0 1 0 0 0 0 -1
+  row "wire" "wire" 0.03 0.07 0.5 1 0 0 0 0 1
+  row "in" "wire" 0 0.05 0.4 1 0 0 0 0 1
+  row "out" "wire" 0.1 0.05 0.4 1 0 0 0 0 1
+list d1/28.points place_point 1 key x y direction
+  row "o" 0 0 0
+value d1/29.mirror true
+value d1/30.name ""
+value d1/32.text "arm"
+value d1/36.mirror true
+value d1/37.connector "base"
+value d1/37.parent_connector ""
+value d1/37.offset 0
+value d1/37.value 0
+value d1/37.least -180
+value d1/37.most 180
+value d1/37.name "pan"
+value d1/38.name ""
+value d1/40.text "insulator"
+value d1/44.between "/"
+value d1/46.mirror true
+value d1/47.name "poles"
+value d1/48.name "arms"
+value d1/49.name "insulators"
+value d2/1.width 0.2
+value d2/1.depth 0.2
+value d2/2.first 0
+value d2/2.count 1
+value d2/4.number 0
+value d2/5.number 10
+value d2/7.base 0
+value d2/7.parapet 0
+value d2/8.check quick
+value d2/8.inside solid
+list d2/9.connectors connector 3 name kind at x z
+  row "high" "arm" 0.1 0.1 10 1 0 0 0 0 1
+  row "eye" "eye" 0.2 0.1 8 1 0 0 0 0 1
+  row "low" "arm" 0.1 0.1 9 1 0 0 0 0 1
+value d2/10.width 3
+value d2/10.depth 0.2
+value d2/11.first 0
+value d2/11.count 1
+value d2/13.number 0
+value d2/14.number 0.2
+value d2/16.base 0
+value d2/16.parapet 0
+value d2/17.check quick
+value d2/17.inside solid
+list d2/18.connectors connector 5 name kind at x z
+  row "base" "base" 1.5 0.1 0 1 0 0 0 0 -1
+  row "left" "insulator" 0.1 0.1 0 1 0 0 0 0 -1
+  row "right" "insulator" 2.9 0.1 0 1 0 0 0 0 -1
+  row "eye" "eye" 2.5 0.1 0 1 0 0 0 0 1
+  row "middle" "insulator" 0.8 0.1 0 1 0 0 0 0 -1
+value d2/19.width 0.1
+value d2/19.depth 0.1
+value d2/20.first 0
+value d2/20.count 1
+value d2/22.number 0
+value d2/23.number 0.5
+value d2/25.base 0
+value d2/25.parapet 0
+value d2/26.check quick
+value d2/26.inside solid
+list d2/27.connectors connector 4 name kind at x z
+  row "foot" "base" 0.05 0.05 0 1 0 0 0 0 -1
+  row "wire" "wire" 0.03 0.07 0.5 1 0 0 0 0 1
+  row "in" "wire" 0 0.05 0.4 1 0 0 0 0 1
+  row "out" "wire" 0.1 0.05 0.4 1 0 0 0 0 1
+list d2/28.points place_point 1 key x y direction
+  row "o" 0 0 0
+value d2/29.mirror true
+value d2/30.name ""
+value d2/32.text "arm"
+value d2/36.mirror true
+value d2/37.connector "base"
+value d2/37.parent_connector ""
+value d2/37.offset 0
+value d2/37.value 0
+value d2/37.least -180
+value d2/37.most 180
+value d2/37.name "pan"
+value d2/38.name ""
+value d2/40.text "insulator"
+value d2/44.between "/"
+value d2/46.mirror true
+value d2/47.connector "foot"
+value d2/47.parent_connector ""
+value d2/47.offset 0
+value d2/48.name "poles"
+value d2/49.name "arms"
+value d2/50.name "insulators"
+value d3/1.name "insulators"
+value d3/2.name "wire"
+value d3/3.name "frame"
+list d3/4.names column_name 0 name
+list d4/1.points waypoint 5 key x y z
+  row "a" 0 0 0
+  row "b" 80 0 1
+  row "c" 105 20 3
+  row "d" 170 40 -2
+  row "e" 175 90 0
+value d4/1.closed false
+value d4/2.spread even
+value d4/2.spacing 40
+value d4/2.anchor 0
+value d4/6.number 23
+list d4/9.numbers text_number 6 text number
+  row "" 0
+  row "a" 0
+  row "b" 1
+  row "c" 1
+  row "d" 0
+  row "e" 0
+value d4/10.number 0.5
+list d4/13.poses pose 1 joint column times plus
+  row "pan" "" 1 0
+list d4/15.poses pose 1 joint column times plus
+  row "pan" "pan" -1 10
+value d4/18.common_only false
+list d4/19.columns column_pair 2 column other
+  row "mast_next" "copy_of"
+  row "slot" ""
+value d4/19.one_to_one true
+value d4/20.sag 0.5
+value d4/20.radius 0.01
+value d4/20.of_span 0
+value d4/20.material ""
+value d4/21.name "wires"
+list d4/22.points place_point 1 key x y direction
+  row "spare" 20 60 30
+list d4/24.numbers text_number 1 text number
+  row "spare" 1.5
+value d4/28.width 3
+value d4/28.depth 0.2
+value d4/29.first 0
+value d4/29.count 1
+value d4/31.number 0
+value d4/32.number 0.2
+value d4/34.base 0
+value d4/34.parapet 0
+value d4/35.check quick
+value d4/35.inside solid
+list d4/36.connectors connector 1 name kind at x z
+  row "eye" "eye" 2.5 0.1 0 1 0 0 0 0 1
+value d4/37.mirror true
+value d4/38.name "arms"
+value d4/39.name "arms"
+value d4/40.common_only false
+value d4/41.common_only false
+end

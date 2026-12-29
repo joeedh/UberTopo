@@ -1,11 +1,13 @@
 #pragma once
 
 /* Lines of masts that are copies of finished assemblies, with wires between the copies
- * (docs/plans/2026-12-29-wires-between-copies.md): pieces of such graphs, and the graph data/proc/mast_line.*, which has
- * masts of two kinds in one line. All of it needs the ops of product_table(). */
+ * (docs/plans/2026-12-29-wires-between-copies.md): pieces of such graphs, and two graphs with masts of two kinds in one
+ * line. data/proc/mast_line.* joins each pair of kinds, and data/proc/mast_line_merged.* puts the ends together with
+ * `merge` (docs/plans/2026-12-29-merge-tables.md). All of it needs the ops of product_table(). */
 
 #include "proc_barriers_proof.h"
 #include "proc_gate.h"
+#include "proc_merge.h"
 #include "proc_join_equal.h"
 #include "proc_poses.h"
 #include "shape_paths.h"
@@ -109,17 +111,26 @@ namespace mast_line {
 constexpr int kPlaces = 0, kMasts = 1, kTowers = 2, kFree = 3, kTowerFree = 4, kEnds = 5, kTowerEnds = 6, kOutputs = 7;
 } // namespace mast_line
 
-/** The definitions: the plain mast, the tower, which has another arm below, the group that finds the ends of the wires,
- * and the root. */
-inline std::vector<DefMaker> mast_line_defs()
+/** The groups of both graphs: the plain mast, the tower, which has another arm below, and what finds the ends of the
+ * wires. */
+inline std::vector<DefMaker> mast_line_groups()
 {
   const OpTable &t = product_table();
-  DefMaker mast(t, "d1"), tower(t, "d2"), ends(t, "d3"), d(t, "d4");
+  DefMaker mast(t, "d1"), tower(t, "d2"), ends(t, "d3");
   mast.out("assembly", add_line_mast(mast, {8, 1}), "parts");
   tower.out("assembly", add_line_mast(tower, {10, 2, true, true}), "parts");
   const std::string copies = ends.in("assembly", "copies"), rows = ends.in("coll", "places");
   ends.out("coll", add_line_ends(ends, copies, rows), "ends");
+  return {mast, tower, ends};
+}
 
+/** What both roots begin with: the places, the copies of each kind, and the ends of their wires. */
+struct TwoKinds {
+  std::string places, masts, towers, from_masts, from_towers;
+};
+inline TwoKinds add_two_kinds(DefMaker &d)
+{
+  const OpTable &t = product_table();
   /* towers at two corners with no mast between them */
   std::string places = add_line_places(
       d, {{"a", 0, 0}, {"b", 80, 0, 1}, {"c", 105, 20, 3}, {"d", 170, 40, -2}, {"e", 175, 90}}, 40);
@@ -134,7 +145,15 @@ inline std::vector<DefMaker> mast_line_defs()
   const std::string towers = add_copies(d, d.group("d2", 1)[0], of_towers, {{"pan", "pan", -1, 10}}, t);
   const std::string from_masts = d.group("d3", 1, {masts, of_masts})[0];
   const std::string from_towers = d.group("d3", 1, {towers, of_towers})[0];
+  return {places, masts, towers, from_masts, from_towers};
+}
 
+/** The definitions of mast_line: the groups and the root. */
+inline std::vector<DefMaker> mast_line_defs()
+{
+  const OpTable &t = product_table();
+  DefMaker d(t, "d4");
+  const auto [places, masts, towers, from_masts, from_towers] = add_two_kinds(d);
   JoinOptions once;
   once.one_to_one = true;
   /* the same pairs of columns, one from an op */
@@ -148,7 +167,7 @@ inline std::vector<DefMaker> mast_line_defs()
   const std::string tower_tower = add_equal_join(d, from_towers, from_towers, kNextMast, t, with_ref);
   const std::string tower_mast =
       add_equal_join(d, rest_of(tower_tower), from_masts, {{"mast_next", "copy_of"}}, t, by_slot);
-  const auto with_wires = [&](std::string parts, const std::string &same, const std::string &other) {
+  const auto with_wires = [&d](std::string parts, const std::string &same, const std::string &other) {
     for (const auto &[name, pairs] : {std::pair("wires", same), std::pair("wires to the other kind", other)}) {
       parts = d.add("assembly.add", {{"before", parts}, {"name", text_value(name)}, {"items", add_line_wires(d, pairs)}});
     }
@@ -161,22 +180,65 @@ inline std::vector<DefMaker> mast_line_defs()
   d.out("coll", rest_of(tower_mast), "free ends of the towers");
   d.out("coll", from_masts, "ends on the masts");
   d.out("coll", from_towers, "ends on the towers");
-  return {mast, tower, ends, d};
+  std::vector<DefMaker> defs = mast_line_groups();
+  defs.push_back(d);
+  return defs;
 }
 
-/** A run of the graph with its values. */
+/* ---- data/proc/mast_line_merged.* ---- */
+
+namespace mast_line_merged {
+/** The outputs. `kWires` is an assembly with one table. `kArms` has the arms of both kinds and a spare one. */
+constexpr int kPlaces = 0, kMasts = 1, kTowers = 2, kWires = 3, kFree = 4, kEnds = 5, kArms = 6, kOutputs = 7;
+} // namespace mast_line_merged
+
+/** The definitions of mast_line_merged: the same groups, and a root with one join for all wires. */
+inline std::vector<DefMaker> mast_line_merged_defs()
+{
+  const OpTable &t = product_table();
+  DefMaker d(t, "d4");
+  const TwoKinds line = add_two_kinds(d);
+  const std::string ends = add_merged(d, line.from_masts, line.from_towers);
+  JoinOptions once;
+  once.one_to_one = true;
+  const std::string pairs = add_equal_join(d, ends, ends, kNextMast, t, once);
+  const std::string wires = add_tables(d, {{"wires", add_line_wires(d, pairs)}});
+
+  /* A larger arm that lies beside the line. It is no copy, and it isn't attached to a pole, so merge fills in the
+   * columns that say so. The sizes of the other arms are filled in too. */
+  std::string place = d.add("place.points", {{"points", place_list({{"spare", 20, 60, 30}}, t)}});
+  place = set_column(d, copy_column(d, place, "key", "arm"), "scale", add_numbers(d, place, {{"spare", 1.5}}, "key", t));
+  const std::string spare = add_instances(d, place, add_box_part(d, {3, 0.2, 0.2}, 0, {{"eye", "eye", {2.5, 0.1, 0}}}));
+  const std::string arms =
+      add_merged(d, add_table_of(d, line.masts, "arms"), add_table_of(d, line.towers, "arms"));
+
+  d.out("coll", line.places, "places");
+  d.out("assembly", line.masts, "masts");
+  d.out("assembly", line.towers, "towers");
+  d.out("assembly", wires, "wires");
+  d.out("coll", rest_of(pairs), "free ends");
+  d.out("coll", ends, "ends");
+  d.out("coll", add_merged(d, arms, spare), "arms");
+  std::vector<DefMaker> defs = mast_line_groups();
+  defs.push_back(d);
+  return defs;
+}
+
+/* ---- Both graphs ---- */
+
+/** A run of one of the graphs with its values. */
 struct MastLineBench : PoseBench {
-  MastLineBench()
+  explicit MastLineBench(const std::vector<DefMaker> &defs = mast_line_defs())
   {
     table = &product_table();
     options.tier = RunTier::Strict;
     options.copy_row_keys = true;
-    const std::vector<DefMaker> defs = mast_line_defs();
     use_defs(*this, {&defs[0], &defs[1], &defs[2], &defs[3]});
   }
 };
 
-/** The texts of the files `mast_line.NAME.txt`, by NAME: `graph`, `values` and `expected`. */
+/** The texts of the files `mast_line.NAME.txt` or `mast_line_merged.NAME.txt`, by NAME: `graph`, `values` and
+ * `expected`. */
 inline std::map<std::string, std::string> mast_line_files(MastLineBench &b)
 {
   b.run_ok();
@@ -184,11 +246,12 @@ inline std::map<std::string, std::string> mast_line_files(MastLineBench &b)
   const string values = write_values(b.program, *b.table, b.layout, b.values, graph.hash);
   return {{"graph", graph.text.c_str()}, {"values", values.c_str()}, {"expected", output_hashes(b.r)}};
 }
-inline void write_mast_line_files(const std::string &folder)
+/** Writes the files `GRAPH.NAME.txt`. */
+inline void write_mast_line_files(const std::string &folder, const std::string &graph, const std::vector<DefMaker> &defs)
 {
-  MastLineBench b;
+  MastLineBench b(defs);
   for (const auto &[name, text] : mast_line_files(b)) {
-    FILE *f = fopen((folder + "/mast_line." + name + ".txt").c_str(), "wb");
+    FILE *f = fopen((folder + "/" + graph + "." + name + ".txt").c_str(), "wb");
     UT_CHECK(f && fwrite(text.data(), 1, text.size(), f) == text.size());
     if (f) {
       fclose(f);
