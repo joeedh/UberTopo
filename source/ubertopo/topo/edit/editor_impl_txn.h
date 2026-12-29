@@ -291,9 +291,10 @@ template <geom::CoordType C> EditCode Editor<C>::rollback()
     if (barrier_snapshot_) {
       restore_snapshot(std::move(*barrier_snapshot_));
       barrier_snapshot_.reset();
-      /* a failed rebuild_regions rolls back before it touches the index or
-       * the grid (plan 2026-11-22 §2.2), and column edits never do: the
-       * snapshot alone restores them */
+      /* a failed rebuild_regions rolls back before it touches the index, and
+       * the grid holds nothing that it changed, also if validate_now_solid
+       * brought it up to date (plan 2026-11-22 §2.2). Column edits never touch
+       * either. So the snapshot alone restores them */
       if (barrier_kind_ == OpKind::Compact) {
         idx_.invalidate();
         idx_.flush(k_); /* eagerly, inside the barrier (C13) */
