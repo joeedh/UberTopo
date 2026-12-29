@@ -1,6 +1,6 @@
 # Wires between copied masts
 
-- **Status:** draft 2, after a [pressure test](2026-12-29-wires-between-copies/pressure-test.md) of draft 1 that changed the design. Not approved, and nothing is built.
+- **Status:** draft 3, after two [pressure tests](2026-12-29-wires-between-copies/pressure-test.md) with prototypes. The first changed the design, the second confirmed the new one and corrected details. Not approved, and nothing is built.
 - **Where it comes from:** the open point "An op that gives a table back out of an assembly" in the [task list](procedural-tasklist.md#from-plan-9), and the doubts of [stage 4 of plan 9](2026-12-28-small-site-outcome/stage-4-copies.md#doubts).
 - **Marks:** [read] in the source at `b74b058`, [prototype] run in a pressure test, [inferred] from the source.
 
@@ -21,7 +21,7 @@
 ## 2. For the owner
 
 1. **Should the pairs come from a general join, `attr.join_equal`, and not from a second copying op that links the copies?** I recommend the join. The [linking op](#8-rejected) of draft 1 saves the user one name on the original mast. But it can't connect two kinds of mast in one line, such as a tension tower among plain masts.
-2. **Is it all right that masts placed one by one get their order from a line through them?** I recommend it for now. `curve.polyline` through the places and `curve.stations` give each mast its successor today. The masts then face along the line, and `place.turn` turns them. An op that links the rows of a list in their order can be added at any time.
+2. **Is it all right that masts placed one by one get their order from a line through them?** I recommend it for now. `curve.polyline` through the places and `curve.stations` (`even`, with a very large spacing) give each mast its successor today. The masts then face along the line. To keep their own directions, `column.lookup` finds the `frame` in `place.points` by `corner`. The price is that the positions are typed twice. An op that links the rows of a list in their order can be added at any time.
 
 ## 3. The ops
 
@@ -35,36 +35,43 @@
 
 ### `attr.join_equal`
 
-`items`: collection, `from`: collection, optional `before`, parameters `columns` and `prefix` → `match` and `rest`: collections
+`items`: collection, `from`: collection, optional `before`, `one_to_one`: bool = false, parameters `columns`, `prefix` and `ref` → `match` and `rest`: collections
 
-- **`columns` is a list** with two fields: `column`, a column of `items`, and `other`, the one of `from` that has to be equal. An empty `other` means the same name. `before` takes entries from an op `equal.add`, as other lists do.
+- **`columns` is a list** of the type `column_pair` with two fields: `column`, a column of `items`, and `other`, the one of `from` that has to be equal. An empty `other` means the same name. `before` takes entries from an op `column_pair.add`, as other lists do.
+  - `column` is the key of the list, so it can be there once. To compare a column with two others, copy it under another name first.
+- **`one_to_one`** makes it an error if two rows of `items` have the same partner. Wires between masts turn it on. It is off by default, because two stays can end at one pole.
+- **`ref`** is the name of a column for `match` with a ref to the partner's row. Empty: no such column. With it, a graph can make its own `next`.
 - **`match`** has the rows of `items` with a partner, and the partner's columns with `prefix` before their names. Ids, draw keys and order stay.
 - **`rest`** has the rows without a partner, unchanged. For wires this is the last mast of an open line, and every mast whose next one was filtered out.
-- **Two columns are comparable** if both are refs, texts, whole numbers or flags. Floats aren't, because calculated ones are seldom equal.
-- **An empty ref has no partner,** also if the other side has an empty one.
+- **Two columns are comparable** if both are refs, texts, whole numbers or flags. Floats aren't, because calculated ones are seldom equal. The error says that `column.floor` makes whole numbers of them.
+- **An empty ref and an empty text have no partner,** also if the other side is empty too. Otherwise all stations between two corners would be equal, because their `corner` is empty.
 - **Errors:**
   - An empty list, a missing column, or two columns of different types.
   - Two rows of `from` that both fit one row of `items`. The message has all three rows and the columns that were compared.
+  - With `one_to_one`, two rows of `items` with the same partner. It has the three rows as well.
   - A joined column whose name is there already, as in `attr.join`.
 
 ## 4. How a graph uses them
 
 | Step | Ops |
 |---|---|
-| 1. Put one mast together | As today, with joints. Each insulator gets a text column `slot`, such as `left`. It can be a copy of the column `connector`, which has the name of the arm's connector |
+| 1. Put one mast together | As today, with joints. Each insulator gets a text column `slot`, such as `left`. It can be a copy of the name of the arm's connector: `connector` after `place.at`, or `attached_connector` after `place.mate` and `place.joint`, which drop the first. A mast with two equal arms also needs a column `arm` |
 | 2. Places | `curve.stations`. They have `next` |
 | 3. Copy | `assembly.place` with `poses`, for each kind of mast from its own part of the places |
 | 4. Insulators | `assembly.table` with their name |
 | 5. Wire ends | `place.connectors` |
 | 6. The next mast | `attr.remove` of `frame` from the places, then `attr.join` with `by` = `copy_of` and `prefix` = `mast_`. The ends now have `mast_next` |
-| 7. Pairs | `attr.join_equal` of the ends with themselves: `mast_next` = `copy_of` and `slot` = `slot`, `prefix` = `to_` |
+| 7. Pairs | `attr.join_equal` of the ends with themselves: `mast_next` = `copy_of` and `slot` = `slot`, `prefix` = `to_`, `one_to_one` on |
 | 8. Wires | `wire.span` on `match` |
 | 9. Put them back | `assembly.add` with the copied assembly as `before` |
 
-- **Two kinds of mast:** steps 3 to 6 once for each kind. Step 7 then once for each pair of kinds, with the ends of one as `items` and those of the other as `from`. No op puts two tables together today (`merge` is on the [task list](procedural-tasklist.md#from-plan-9)), so two kinds need four joins and four `wire.span`.
+- **Two kinds of mast:** steps 3 to 6 once for each kind. Step 7 then once for each pair of kinds, with the ends of one as `items` and those of the other as `from`. No op puts two tables together today (`merge` is on the [task list](procedural-tasklist.md#from-plan-9)), so two kinds need four joins and four `wire.span`. The `rest` of the first join goes on to the second. What the last one leaves has no next mast.
 - **From a connector `out` to `in` of the next mast:** two tables of ends, and `slot` or `copy_of` as above.
 - **Within one mast:** the ends of the two tables, joined by `copy_of` = `copy_of`, and by `slot` if a mast has more than one.
-- **If the author forgets `slot`,** a mast with one insulator still works. With more there are several partners, and that is an error and not a wrong wire.
+- **If the author forgets `slot`,** a mast with one insulator still works. With more, a row has several partners or a partner has several rows. Both are errors with `one_to_one`. Without it, two insulators of a mast could both get a wire to the only one of the next [prototype].
+- **A mirrored mast in a line gets crossing wires,** because its `left` is on the other side. The guide says so.
+- **A closed line with two masts gives every wire twice,** there and back. The guide says so too.
+- **Copies of copies:** make the wires before the second copying, since `copy_of` names the last one. Trying it afterwards stops with an error [prototype].
 
 ## 5. The key of parts that are made after the copying
 
@@ -80,14 +87,14 @@
 
 | Stage | What | Has to prove |
 |---|---|---|
-| 1 | The two ops in UberTopo with `equal.add`, tests, a kept graph of posed masts of two kinds with wires, and the guides | Both ends of every wire are at the connectors that it should join, for random masts, poses, mirrored copies, two kinds, open and closed lines. The join equals a simple search over all pairs of rows. The keys stay through `assembly.table`, also in nested groups. All old hashes and kept texts stay |
+| 1 | The two ops in UberTopo with `column_pair.add`, tests, a kept graph of posed masts of two kinds with wires, and the guides | Both ends of every wire are at the connectors that it should join, for random masts, poses, mirrored copies, two kinds, open and closed lines. The join equals a simple search over all pairs of rows. The keys stay through `assembly.table`, also in nested groups. All old hashes and kept texts stay |
 | 2 | forgedcc: the pin, a test by script, a picture, and the guide for scripts | Turn one mast's arm by script. Only the wires at that mast change |
 
 Then a pull request in each repository.
 
 ## 7. Costs and risks
 
-- **`attr.join_equal` looks rows up by a hash,** so its time grows evenly with the rows.
+- **`attr.join_equal`** took 1.6 to 1.8 ms for 1,200 rows and 52 to 55 ms for 40,000 [prototype, not tuned]. It looks rows up by a hash, so the time grows evenly.
 - **Wires on uneven ground** take most of the time, as in the power line: about 0.17 ms for each different one. With poses nearly every wire is different.
 - **More nodes than the power line:** four more for each kind of wire. A group can hold them.
 - **A wire can still hang into the ground or through another mast.** Nothing reports it.
@@ -105,6 +112,15 @@ Then a pull request in each repository.
 ## 9. What the pressure test changed
 
 The [report](2026-12-29-wires-between-copies/pressure-test.md) has the details.
+
+| Finding on draft 2 | Change |
+|---|---|
+| Without `slot`, two wires could end at one insulator without an error | `one_to_one` |
+| Empty texts matched each other | They have no partner |
+| `connector` isn't there after `place.mate` | Step 1 names `attached_connector` |
+| `match` didn't say which row the partner is | `ref` |
+| `equal` is a very general name for a type that can't be renamed later | `column_pair` |
+| Mirrored masts, closed lines with two masts, copies of copies | Section 4 |
 
 | Finding on draft 1 | Change |
 |---|---|

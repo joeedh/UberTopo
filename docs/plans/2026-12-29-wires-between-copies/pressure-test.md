@@ -1,6 +1,9 @@
 # Pressure test: wires between copied masts
 
-Part of [the plan](../2026-12-29-wires-between-copies.md). A fresh agent tested draft 1 with a throwaway prototype of its three ops: `assembly.table`, `assembly.place_linked` and `attr.next`. No permanent test was run.
+Part of [the plan](../2026-12-29-wires-between-copies.md). Two fresh agents tested drafts 1 and 2 with throwaway prototypes. No permanent test was run.
+
+- **Draft 1** had the ops `assembly.table`, `assembly.place_linked` and `attr.next`. The first four sections are about it.
+- **Draft 2** had `assembly.table` and `attr.join_equal`: [below](#draft-2).
 
 ## What broke in draft 1
 
@@ -28,3 +31,33 @@ Part of [the plan](../2026-12-29-wires-between-copies.md). A fresh agent tested 
 ## Not checked
 
 - Groups nested deeper than one level, random graphs, uneven ground, mirrored masts on stations, forgedcc, and undo.
+
+## Draft 2
+
+### What broke
+
+- **"If the author forgets slot, that is an error and not a wrong wire."** With plain masts of two insulators and a tower with one, both wires went to the tower's only insulator, without an error.
+- **Empty texts matched each other.** Joining stations by corner matched 9 of 13 rows to one station.
+- **A copy of connector as slot** stops with an error after place.mate and place.joint, which drop that column.
+- **Not named in the plan:** a mirrored mast gets crossing wires, and a closed line with two masts gets every wire twice.
+
+### What survived
+
+- **80 random lines with 2,242 wires:** none was missing, wrong or doubled, and the worst end was 0.08 mm off. They mixed one and two kinds of mast, open and closed lines, poses, mirrored masts, filtered masts and insulators, and one or two arms with two or three insulators each. The expected pairs were worked out from the order of the places.
+- **Other recipes:** from out to in, stays within a mast, a kind without masts, a group used twice, a group in a group, masts placed one by one through a line, wires put back and the whole line copied again.
+- **The join equals a search over all pairs** on 60 random graphs, 11 of them with two partners.
+- **Cached and fresh runs were equal** after a changed pose on all 80 lines.
+- **The key recipe works.** A lamp on a station between the points gets an empty rowKey, because the station has no name.
+- **The ops can be added** without moving others, except for the terrain and road lines [read].
+
+### Times
+
+| Op | 1,200 rows | 40,000 rows |
+|---|---|---|
+| attr.join_equal with two columns, not tuned | 1.6 to 1.8 ms | 52 to 55 ms |
+| attr.join | 0.1 ms | 4 to 5 ms |
+
+### Not checked
+
+- What the changes of draft 3 add: one_to_one, ref, and the rule for empty texts.
+- The keys in nested groups, uneven ground, forgedcc, and whether turning one arm changes only the wires at its mast.
