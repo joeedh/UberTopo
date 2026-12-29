@@ -1,7 +1,7 @@
 # Making setPositions faster
 
-Status: **approved by the owner (2026-12-28), pressure-tested the same day** ([what survived and what broke](#pressure-test)). **Stages 1, 2 and 4 are built** ([what was built](#what-was-built)); stage 3 isn't.
-Outside that section, the text is the plan as it was approved: "today" is the code before it, and the numbers come from a prototype that isn't in the repository.
+Status: **approved by the owner (2026-12-28), pressure-tested the same day** ([what survived and what broke](#pressure-test)). **All four stages are built:** 1, 2 and 4 [here](#what-was-built), and [stage 3, the tree](2026-12-28-faster-set-positions/stage-3-tree.md), in a file of its own.
+Outside these, the text is the plan as it was approved: "today" is the code before it, and the numbers come from a prototype that isn't in the repository.
 
 - **First pull request:** stages 1, 2 and 4.
 - **Second pull request:** stage 3, the tree, after a redesign. As prototyped, some inputs get far slower than today.
@@ -79,7 +79,7 @@ something, and those only roughly. Old and new gave the same content hash in eve
 | Ball | `cutBands`, 10 bands | 25,280 | 3.1 | 1.7 | 1.8 |
 | Ball | `triangulate` after `cutBands` | 25,280 | 4.7 | 1.3 | 3.5 |
 
-- **The narrow bands are still slow.** They are what stage 3 is for.
+- **The narrow bands were still slow** after these stages. They are what [stage 3](2026-12-28-faster-set-positions/stage-3-tree.md) is for.
 - **In a sheet of 1,152 triangles that moves as a whole,** the check looks at 8,090 pairs, and 588 of them need the full test [run]. `test_crossing_check` holds it to these counts, roughly.
 
 ## What is slow, and why
@@ -176,6 +176,8 @@ Mesh of 25,000 triangles, ms, median [run]:
     The builder has to find out whether a document can get such an axis at all, and say so in the pull request.
 
 ### Stage 3: a box tree for large edits, in a pull request of its own
+
+- **Built, with another limit than here:** [what was built, and where the tree starts to pay](2026-12-28-faster-set-positions/stage-3-tree.md).
 
 - **It is worth doing for bands and for many separate shapes.** A box with bands, bent into an arch, 25,000 triangles: 57.8 s today, 18.0 s with stages 1, 2 and 4, 2.1 s with the tree [run, by the pressure test on a slower
   machine state]. Ordinary shapes gain 10 to 20 %.

@@ -29,6 +29,8 @@ Part of [the debugging guide](../debugging.md): BVH and treelets, ray and neares
     differ by more than a factor of two or so, the cells don't fit the faces.
   - `bench_crossing_check` times cuts and moves on a cut box and on one built with its faces.
   - Long narrow faces side by side stay slow with any cell size: a cell as large as they are long holds many of them.
+    An edit that moves at least half of the mesh uses a tree in place of the cells. Smaller ones are still slow.
+    `bench_crossing_tree` times both ways, and `EditorOptions::crossing_work` counts what was looked at.
 
 ## A ray from a point offset off a face misses that face
 
