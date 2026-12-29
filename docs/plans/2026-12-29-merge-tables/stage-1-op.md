@@ -1,6 +1,6 @@
 # Stage 1: the op `merge`
 
-- **Status:** built on 2026-12-29. Stage 2, forgedcc, comes next. The plan: [2026-12-29-merge-tables.md](../2026-12-29-merge-tables.md).
+- **Status:** built on 2026-12-29. [Stage 2](stage-2-forgedcc.md), forgedcc, is built too. The plan: [2026-12-29-merge-tables.md](../2026-12-29-merge-tables.md).
 - **The permanent tests are written and compile, but were never run,** as the owner asked. All results below come from throwaway programs outside the repository.
 - How to use the op: [Putting two tables together](../../design/procedural-assembly-copies.md#putting-two-tables-together).
 
