@@ -112,8 +112,22 @@ function(ut_test file group)
     endif()
   endif()
   set_property(GLOBAL PROPERTY UT_GROUP_OF_${test} ${name})
-  ut_test_again(${test} ${test})
+  if (UT_SAMPLE_OF_${test} AND NOT UT_WHOLE_SWEEPS)
+    ut_test_again(${test} ${test} ${UT_SAMPLE_OF_${test}})
+  elseif (NOT test IN_LIST UT_ONLY_WHOLE)
+    ut_test_again(${test} ${test})
+  endif ()
 endfunction()
+
+# The sweeps of small UV cases that take 10 seconds or more: ctest runs every fourth run of them (support/uv_sample.h).
+foreach (_ut_method lscm tutte tutte_sd abf arap pack)
+  set(UT_SAMPLE_OF_test_uv_expect_${_ut_method} --sample 4 1)
+endforeach ()
+
+# These have no ctest of their own but by ut_test_whole(), below: each builds the whole daylit road or a tile of 2 km, half
+# a minute. test_daylit_road builds that road in every run, and smaller models have the same checks (test_tess_cache,
+# test_dcc_spatial, test_road_place_random).
+set(UT_ONLY_WHOLE test_tess_cache_road test_dcc_tess_refresh test_road_place_large)
 
 # ut_test_again(<ctest name> <test> [arguments]): another ctest of a file that ut_test() added.
 function(ut_test_again name test)
@@ -250,6 +264,7 @@ ut_test(test_edit_bvh.cc edit ubertopo_topo)
 ut_test(test_tess_cache.cc topo ubertopo_topo)
 ut_test(test_tess_cache_small.cc topo ubertopo_topo)
 ut_test(test_tess_cache_road.cc long ubertopo_topo)
+ut_test_whole(test_tess_cache_road test_tess_cache_road)
 ut_test(test_tess_refresh.cc topo ubertopo_topo)
 ut_test(test_topo_determinism.cc long ubertopo_topo)
 ut_test(test_edit_primitives.cc edit ubertopo_topo)
@@ -354,7 +369,7 @@ ut_test_sweep(test_uv_expect_abf_long test_uv_expect_abf SAMPLE --long --sample 
 ut_test(test_uv_expect.cc uvlab ut_uvlab_lib)
 # W12: ARAP and Tutte+SD against the table, the flip guard and the nonlinear kinds
 ut_test(test_uv_expect_arap.cc uv_methods ut_uv_eval)
-ut_test_sweep(test_uv_expect_arap_long test_uv_expect_arap SAMPLE --long --sample 90 6 WHOLE --long)
+ut_test_sweep(test_uv_expect_arap_long test_uv_expect_arap SAMPLE --long --sample 8 5 WHOLE --long)
 ut_test(test_uv_expect_tutte_sd.cc uv_methods ut_uv_eval)
 ut_test_sweep(test_uv_expect_tutte_sd_long test_uv_expect_tutte_sd SAMPLE --long --sample 40 8 WHOLE --long)
 ut_test(test_uv_flip_guard.cc uv_methods ut_uv_eval)
@@ -421,7 +436,6 @@ ut_build_check(uv_role_domain "this role lives on another domain" ubertopo_uv)
 set_tests_properties(test_edit_random PROPERTIES LABELS long)
 set_tests_properties(test_topo_determinism PROPERTIES LABELS long)
 set_tests_properties(test_road_terrain PROPERTIES LABELS long)
-set_tests_properties(test_tess_cache_road PROPERTIES LABELS long)
 set_tests_properties(test_uv_cases_long PROPERTIES LABELS long)
 set_tests_properties(test_tri_distance_long PROPERTIES LABELS long)
 set_tests_properties(test_clearance_long PROPERTIES LABELS long)
@@ -454,7 +468,10 @@ set_tests_properties(test_uv_gate PROPERTIES FIXTURES_SETUP uv_gate LABELS long)
 ut_test_again(test_daylit_road_quick test_daylit_road --quick)
 set_tests_properties(test_daylit_road_quick PROPERTIES FIXTURES_SETUP daylit_gate LABELS long TIMEOUT 600
   ENVIRONMENT "LSAN_OPTIONS=suppressions=${PROJECT_SOURCE_DIR}/source/litestl/tests/lsan.supp")
-set_tests_properties(test_daylit_road test_tess_cache_road PROPERTIES FIXTURES_REQUIRED daylit_gate)
+set_tests_properties(test_daylit_road PROPERTIES FIXTURES_REQUIRED daylit_gate)
+if (UT_WHOLE_SWEEPS)
+  set_tests_properties(test_tess_cache_road PROPERTIES FIXTURES_REQUIRED daylit_gate)
+endif ()
 # The CI test budget (plans/2026-12-20-ci-test-budget.md, docs/building.md "Test tiers"): push CI
 # gives each job 4 minutes of ctest time. "long" tests run only in the scheduled ci-full workflow.
 # "san_slow" tests are cheap in Release but too slow under a sanitizer for that budget, so the
@@ -627,6 +644,7 @@ if (UBERTOPO_COREDCC)
   ut_test(dcc/test_dcc_serialize.cc dcc ubertopo_dcc ubertopo_uv)
   ut_test(dcc/test_dcc_repeated_save.cc dcc ubertopo_dcc)
   ut_test(dcc/test_dcc_tess_refresh.cc dcc_long ubertopo_dcc)
+  ut_test_whole(test_dcc_tess_refresh test_dcc_tess_refresh)
   ut_test(dcc/test_dcc_occupancy.cc dcc ubertopo_dcc)
   ut_test(dcc/test_dcc_occupancy_at.cc dcc ubertopo_dcc)
   ut_test(dcc/test_dcc_unwrap.cc dcc ubertopo_dcc)
@@ -673,7 +691,7 @@ if (UBERTOPO_COREDCC)
   ut_compile_check(mutable_complex "${_private}")
   ut_compile_check(mutable_editor "${_private}")
   ut_compile_check(const_view "drops 'const' qualifier|cannot convert|discards qualifiers")
-  set_property(TEST test_dcc_random test_dcc_tess_refresh APPEND PROPERTY LABELS long)
+  set_property(TEST test_dcc_random APPEND PROPERTY LABELS long)
   # Every dcc test has the label dcc, and ut_dcc_tests builds their programs:
   # the gcc-dcc preset's tests and target (docs/building.md). The push tier
   # leaves out the programs that only long tests run.

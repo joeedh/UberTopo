@@ -72,6 +72,5 @@ ut_test(dcc/test_dcc_proc_failed_outputs.cc dcc_proc ubertopo_dcc_proc ubertopo_
 ut_test(dcc/test_dcc_proc_site_errors.cc dcc_proc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 # 1.8 s in RelWithDebInfo: 80 updates of the whole site
 set_property(TEST test_dcc_proc_site_errors APPEND PROPERTY LABELS san_slow)
-ut_test_again(test_dcc_proc_stand_large test_dcc_proc_stand --large)
-set_property(TEST test_dcc_proc_stand_large APPEND PROPERTY LABELS long)
+ut_test_whole(test_dcc_proc_stand_large test_dcc_proc_stand --large)
 ut_test_definition(test_dcc_proc_grids UT_PROC_GRID_DIR="${CMAKE_CURRENT_BINARY_DIR}/test_dcc_proc_grids_files_$<CONFIG>")

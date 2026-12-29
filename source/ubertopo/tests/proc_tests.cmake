@@ -151,7 +151,7 @@ ut_test(test_proc_stand_masks.cc proof ubertopo_generators ubertopo_shape uberto
 # the tile of 2 km takes 50 s in RelWithDebInfo
 ut_test_whole(test_proc_stand_masks_large test_proc_stand_masks --large)
 ut_test(test_proc_stand_record.cc proof ubertopo_generators ubertopo_shape ubertopo_proc)
-# test_dcc_proc_stand_large has the large stand in every run
+# also a large stand only there: test_dcc_proc_stand_large
 ut_test_whole(test_proc_stand_record_large test_proc_stand_record --large)
 ut_test(test_proc_stand_proof.cc proof ubertopo_generators ubertopo_shape ubertopo_proc)
 # a fenced site as one graph (plan 2026-12-28-small-site, stage 5)
@@ -176,6 +176,7 @@ foreach (_ut_road test_road_lanes test_road_corridor test_road_names test_road_r
   ut_test(${_ut_road}.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
 endforeach ()
 ut_test(test_road_place_large.cc long ubertopo_generators ubertopo_shape ubertopo_proc)
+ut_test_whole(test_road_place_large test_road_place_large)
 # test_road_names 7 s and test_road_random 4 s in RelWithDebInfo, the long run 100 s: 540 roads are fitted and compared
 # test_road_place 8 s, test_road_place_random 9 s, test_road_clearance 10 s, test_road_keep_clear 10 s,
 # test_road_threads 7 s, test_road_apron probably 15 s (it hasn't run yet)
@@ -195,7 +196,7 @@ foreach (_ut_part RANGE ${_ut_parts})
   set_tests_properties(test_road_place_random_long_${_ut_part} PROPERTIES LABELS long TIMEOUT 3600)
 endforeach ()
 ut_test_sweep(test_road_place_ids_long test_road_place_random SAMPLE --ids 1 4 WHOLE --ids 3)
-set_tests_properties(test_road_place_ids_long test_road_place_large PROPERTIES LABELS long TIMEOUT 3600)
+set_tests_properties(test_road_place_ids_long PROPERTIES LABELS long TIMEOUT 3600)
 # a road with a curved terrace and a twisted tower (plan 2026-12-29-graph-bending)
 ut_test(test_proc_curved_street.cc proof ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
 # parts that follow a twisted tower, a bent terrace and a bent wall (the same plan)

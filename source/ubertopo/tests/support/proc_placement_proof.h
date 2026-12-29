@@ -54,7 +54,7 @@ inline const topo::Complex<double> &proof_body(const RunResult &r)
 }
 
 /** The text of placement.expected.txt. */
-inline std::string proof_hashes(const RunResult &r)
+inline std::string placement_hashes(const RunResult &r)
 {
   std::string out;
   for (int i = 0; i < int(r.outputs.size()); i++) {

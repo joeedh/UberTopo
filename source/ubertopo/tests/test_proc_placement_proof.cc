@@ -64,10 +64,10 @@ void test_files()
   f.run_ok();
   check_proof(f.r);
   check_made_prototypes(f.r);
-  UT_CHECK(is_text(proof_hashes(f.r), expected.c_str()));
+  UT_CHECK(is_text(placement_hashes(f.r), expected.c_str()));
   /* from the cache */
   f.run_ok();
-  UT_CHECK(f.r.stats.op_runs == 0 && proof_hashes(f.r) == expected);
+  UT_CHECK(f.r.stats.op_runs == 0 && placement_hashes(f.r) == expected);
 }
 
 void test_edits()
@@ -84,7 +84,7 @@ void test_edits()
   UT_CHECK(f.runs("proto.make.body") == 1 && f.runs("random.pick") == 0);
   f.set_timber(8);
   f.run_ok();
-  UT_CHECK(f.r.stats.op_runs == 0 && proof_hashes(f.r) == expected);
+  UT_CHECK(f.r.stats.op_runs == 0 && placement_hashes(f.r) == expected);
 
   f.set_seat("saddle");
   UT_CHECK(f.fails(ErrorCode::OpFailed, "place.connectors: row 0 (id "));
@@ -92,7 +92,7 @@ void test_edits()
   UT_CHECK(f.r.error.node == kSeatsNode);
   f.set_seat("seat");
   f.run_ok();
-  UT_CHECK(f.r.stats.op_runs == 0 && proof_hashes(f.r) == expected);
+  UT_CHECK(f.r.stats.op_runs == 0 && placement_hashes(f.r) == expected);
 }
 
 /** The plan's numbers don't depend on which poles are picked. */
