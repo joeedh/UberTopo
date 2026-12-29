@@ -374,19 +374,21 @@ if the previous ones are clean.
 |---|---|
 | `Combinatorial` | Dead references; edge endpoints; coedge links, chain and start vertex; loops; loopless faces; a face using an edge twice; radial and disk cycles; containers; duplicate IDs; **Euler–Poincaré per vertex** (`VertexLink`); when regions are current, invariant W, shell partition, shell/region consistency and the unbounded region |
 | `Embedding` | Exact planarity of unflagged faces; projected-face flag, axis, projectability, and the opt-in for faces that are not flat enough; hole winding; radial order re-derived from geometry; container geometry: in its region (`SideWinding` about the region's sides; a point on a face isn't inside) or on its face (`point_on_face`) |
-| `Global` | Loop simplicity and holes inside; exact face–face contact over grid-binned bounding-box pairs (contact allowed only at shared vertices and along shared edges, or between sheets that both have the mark `MayCross`); `build_regions()` on a copy matches the stored regions |
+| `Global` | Loop simplicity and holes inside; exact face–face contact for the pairs whose bounding boxes meet, found by box trees (contact allowed only at shared vertices and along shared edges, or between sheets that both have the mark `MayCross`); `build_regions()` on a copy matches the stored regions |
 
 **Faces that may cross** (DEC-032, `topo/may_cross.h`, [01 §6.1](01-cell-complex.md#61-sheets-that-cross-each-other)):
 - **`may_cross(k, f)`** is the rule for one face: it has `face_flags::MayCross`, and both of its sides are in the same region,
-  or it is newer than the regions. A pair is left out if it holds for both. Both validators ask it before the exact test.
-- **`CrossingRule::Never`**, the last parameter of `validate`, `validate_global` and `validate_global_grid`, turns the permission
+  or it is newer than the regions. A pair is left out if it holds for both. Such
+  faces have a search tree of their own, which none of them asks, so permitted pairs aren't even found. The grid, which
+  small edits use, finds them and drops them before the exact test.
+- **`CrossingRule::Never`**, a parameter of `validate`, `validate_global` and `validate_global_grid`, turns the permission
   off. Use it where the code after it needs a mesh in which nothing crosses. The Booleans, bodies and joins do.
 - **The answer is provisional while the regions are out of date.** Build them first for a final one.
 - **`ValidationIssue::crossing`** says of a `FaceIntersection` whether both faces bound nothing, which of them has the mark, and
   whether `rebuild_regions` found it (`now_solid`). It is written down because the faces of a refused edit may be gone.
   `crossed_faces(k, report)` (`topo/edit/report_element.h`) gives the keys of the two faces with it.
-- **`AllowedCrossings`**, the last parameter of `validate` and `validate_global`, collects the pairs that cross with permission, up
-  to a limit. Each pair costs an exact test, so pass it only if the pairs are wanted.
+- **`AllowedCrossings`**, a parameter of `validate` and `validate_global`, collects the pairs that cross with permission, up
+  to a limit. It needs a search of its own, which ends when the list is full. Pass it only if the pairs are wanted.
 - **`joined_faces(k)`** (`topo/query/joined_faces.h`) says which faces are joined to each other over shared edges.
 
 **Vertex link (Euler–Poincaré).** At each vertex, the radial orders define a rotation
@@ -718,6 +720,8 @@ and both are redone by running them again.
     for, they come from a tree over all triangles' boxes (`triangle_tree.h`), which is built for
     this one check and dropped. The reports are the same (plan
     `plans/2026-12-28-faster-set-positions/stage-3-tree.md`).
+  - Faces that may cross are in a second tree. If only such faces are searched for, much smaller
+    parts get the trees too (`plans/2026-12-28-crossing-sheets/stage-4-speed.md`).
 - **The oracle:** `validate(k, Global)` stays unfiltered.
 
 **Redo** never validates. `EditorOptions::verify_redo` (on by default in debug builds)

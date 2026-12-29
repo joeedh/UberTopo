@@ -1,6 +1,6 @@
 # Sheets that cross each other on purpose
 
-Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). **Stages 1 to 3 of 5 are built** (outcomes: [stage 1](2026-12-28-crossing-sheets/stage-1-regions.md), [stage 2](2026-12-28-crossing-sheets/stage-2-rule.md), [stage 3](2026-12-28-crossing-sheets/stage-3-commands.md)).
+Status: **approved by the owner and pressure-tested** (2026-12-28, [what survived and what broke](#pressure-test)). **Stages 1 to 4 of 5 are built** (outcomes: [stage 1](2026-12-28-crossing-sheets/stage-1-regions.md), [stage 2](2026-12-28-crossing-sheets/stage-2-rule.md), [stage 3](2026-12-28-crossing-sheets/stage-3-commands.md), [stage 4](2026-12-28-crossing-sheets/stage-4-speed.md)).
 
 - **The owner's decision:** "we do need crossing sheets to be supported." How is open, and this plan proposes an answer.
 - **A sheet** here is an open surface that encloses nothing: leaf cards, grass, overlapping cloth, banners.
@@ -252,6 +252,8 @@ Each is one pull request. No command can set the mark before stage 3. A C++ plug
 - **Tests:** each as one undo step that gives the hash back; a redo with the same keys; every refusal with its text and keys; a file written and read again; `make` with a card in a solid trunk.
 
 ### Stage 4: the speed
+
+**Built:** [outcome](2026-12-28-crossing-sheets/stage-4-speed.md). A large part of a marked mesh also gets the trees now, not only half of it or more.
 
 - The two trees, in `validate` and in the temporary tree of the faster setPositions. It comes after the commands because only very dense meshes need it: at spacing 0.5, skipping pairs is about as fast as a mesh without crossings.
 - **Small edits keep the grid.** Two trees for each edit cost 30 to 340 ms for a single leaf [run], the grid 0.2 to 2.3 ms.

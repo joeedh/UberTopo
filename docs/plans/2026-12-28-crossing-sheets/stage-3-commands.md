@@ -92,7 +92,7 @@ The texts reach every command that is refused by a commit, by the end of a drag 
 
 ## What differs from the plan
 
-- **`validate` searches once, not twice.** The search already finds the pairs of marked faces that are near each other and leaves them out. It now runs the exact test on them, until the list is full. The plan's second search would find the same pairs again.
+- **`validate` searches once, not twice.** The search already finds the pairs of marked faces that are near each other and leaves them out. It now runs the exact test on them, until the list is full. The plan's second search would find the same pairs again. (Since [stage 4](stage-4-speed.md) permitted pairs aren't found any more, so the list has a search of its own.)
 - **Taking the mark away without keys** takes it from every face that has it. The plan says every face that bounds no solid, which would leave marks behind on solids.
 - **`crossingsJoinedNote`** is a new output. The plan wants the warning said, but names no place for it.
 - **`make` refuses any fault with `crossing`,** not only crossings. The check stops at the first level that finds a fault, so a mesh with another fault was never checked for crossings.
@@ -143,9 +143,11 @@ Put in one at a time, and taken out again. Thirteen were caught at once. The oth
 - **A new face of a solid can get the advice for two sheets.** A face that is new counts as bounding nothing until the regions are built. If a new wall of a solid crosses a sheet, the message offers `setCrossing`, which then refuses the solid's faces and says why.
 - **A face is looked up by its row after a rollback.** A row that was freed and used again in the same transaction would give the wrong face in a message. No command does that. A C++ plugin could.
 - **`crossings` can't tell** which crossings were meant. A list that is longer than expected is the only hint.
-- **The check of `make` with `crossing`** is slow for very dense meshes until stage 4.
+- **The check of `make` with `crossing`** was slow for very dense meshes. [Stage 4](stage-4-speed.md) made it as fast as for a mesh without crossings.
 
 ## For stage 4
+
+Built since: [stage 4](stage-4-speed.md).
 
 - `AllowedCrossings` is filled where permitted pairs are skipped. If marked faces are no longer found at all, the list needs a search of its own among them, which can stop at 256 pairs. `allowed` is null for every caller but `validate` and only set for meshes with marks.
 - The pairs are listed in ascending order of rows. The tests don't rely on which 256 of more are listed.

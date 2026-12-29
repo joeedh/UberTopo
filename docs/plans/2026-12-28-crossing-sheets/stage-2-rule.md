@@ -135,7 +135,7 @@ Master against this branch, in turns, with meshes without marks, medians of 8 ru
 - **A sheet flat on a wall.** If the box is then closed, the regions can't be built at all. The command is refused, as it should be, but only with "RegionsFailed", which it says of every such fault. `rebuild_regions` stops before the new check, so it can't name the faces.
 - **The box with a band that is joined to it by edges** is accepted and encloses nothing, as the plan says. Stage 3 reports it.
 - **The cap on faults:** a report has at most 256 issues. The new check could miss a crossing only if 256 other faults of the same faces came before it. The commit before would have refused those.
-- **Dense meshes:** a permitted neighbour costs no exact test, but it still has to be found. Stage 4 deals with that.
+- **Dense meshes:** a permitted neighbour costs no exact test, but it still had to be found. Since [stage 4](stage-4-speed.md) only small edits still do that.
 
 ## What differs from the plan
 
