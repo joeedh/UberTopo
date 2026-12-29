@@ -203,7 +203,7 @@ No message comes by itself for these mistakes. **The command `ubertopo.generated
 - **Distance of the road:** at least two spacings between its slopes and each level place (`d13/46.distance`).
 - **Roads cross the whole tile.** A road can't end at the gate, so a drive joins it.
 - **Turning the whole compound** means turning the numbers of its lists. No node does it.
-- **Wires between copied masts** can't be made, because no op gives a table back out of an assembly ([more](procedural-assembly-copies.md#wires-cables-and-joined-bodies)).
+- **The example has no wires between its masts.** They can be made with `assembly.table` and `attr.join_equal` ([how](procedural-assembly-copies.md#wires-between-copies)).
 
 ## Times
 

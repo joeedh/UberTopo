@@ -57,7 +57,6 @@ placement record, connectors and fastening are **built** ([plan 4](../../plans/2
   in coredcc (PD-001) or a simulation can supply it later.
 
 ### What waits
-- An op that gives a table back out of an assembly. Wires between copies with poses need it.
 - Other types of mate. They differ only in which motions are free.
 - A solver for closed loops, relations such as gears, tangent and width mates.
 - Attaching parts by searching for matching geometry, as Onshape's Replicate does. `place.connectors` covers
