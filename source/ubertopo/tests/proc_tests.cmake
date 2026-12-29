@@ -60,6 +60,11 @@ ut_test(test_proc_each_output.cc ubertopo_proc)
 ut_test(test_proc_each_output_random.cc ubertopo_proc)
 add_test(NAME test_proc_each_output_random_long COMMAND test_proc_each_output_random --long)
 set_tests_properties(test_proc_each_output_random_long PROPERTIES LABELS long)
+# the key of the row on which a copied part stands (plan 2026-12-29-clicked-rows)
+ut_test(test_proc_copy_row_keys.cc ubertopo_proc)
+ut_test(test_proc_copy_row_keys_random.cc ubertopo_proc)
+add_test(NAME test_proc_copy_row_keys_random_long COMMAND test_proc_copy_row_keys_random --long)
+set_tests_properties(test_proc_copy_row_keys_random_long PROPERTIES LABELS long)
 # The spike's geometry ops: under tests/, as plan 5 writes the real ones. No coredcc.
 add_library(ut_proc_ops STATIC support/proc/types.cc support/proc/body.cc support/proc/body_ops.cc
             support/proc/placement_ops.cc support/proc/points_ops.cc)
