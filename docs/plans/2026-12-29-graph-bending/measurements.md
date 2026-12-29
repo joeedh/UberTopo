@@ -1,6 +1,9 @@
 # What was measured
 
-Part of [bending and twisting shapes](../2026-12-29-graph-bending.md), a draft that isn't pressure-tested.
+Part of [bending and twisting shapes](../2026-12-29-graph-bending.md), a pressure-tested draft.
+
+**These numbers belong to draft 1.** Its formula moved points between two cuts onto the true arc. The numbers for the formula of draft 2 are in the
+[pressure test](pressure-test.md). For shapes without corners between the cuts both give the same volumes.
 
 - **The prototype** was a throwaway test program of about 250 lines. It replaced a shape inside a test op, and then the real `body.finish` ran, with the full
   check unless stated. It isn't in the repository.
@@ -72,7 +75,6 @@ The 40-storey tower has a plan of 20 × 16 m and 1,040 windows with panes and re
 
 ## What wasn't measured
 
-- Another compiler or machine.
-- Ids of faces, since the prototype only numbered the pieces.
+- Other processors than x86-64.
 - Drawing: how a twisted wall looks with flat and with smooth shading, and how many triangles are too many.
-- Corners that lie very close to a cut on purpose, and shapes twisted twice.
+- Other compilers, ids of faces, corners very close to a cut and shapes twisted twice were left out here. The pressure test has them.
