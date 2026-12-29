@@ -3,6 +3,9 @@
 All documents of the procedural plans and of the plans that followed from them. The order of the plans and their state are in the [tasklist](procedural-tasklist.md). All other documents: [docs/index.md](../index.md).
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
+- [2026-12-29-graph-bending.md](2026-12-29-graph-bending.md) — Bending and twisting shapes in a graph (**draft**, not pressure-tested): `shape.twist` and `shape.bend`, which cut the bands they need themselves, stages, questions for the owner, and the claims to check
+  - [ops.md](2026-12-29-graph-bending/ops.md) — Inputs, formulas, cuts, rounding, ids, columns and messages of the two ops, and what tables of placed parts would need
+  - [measurements.md](2026-12-29-graph-bending/measurements.md) — What a throwaway prototype showed: volumes, about 1,300 random shapes, ids and times
 - [2026-12-29-merge-tables.md](2026-12-29-merge-tables.md) — Putting two tables together (**both stages built**, PD-048): the op `merge`, columns that only one table has, equal random numbers, with questions for the owner
   - [pressure-test.md](2026-12-29-merge-tables/pressure-test.md) — What a prototype broke in draft 1, what held, and times
   - [stage-1-op.md](2026-12-29-merge-tables/stage-1-op.md) — `merge`, built: what differs from the plan, what throwaway programs checked, the mistakes that were tried, times, and what forgedcc has to know
