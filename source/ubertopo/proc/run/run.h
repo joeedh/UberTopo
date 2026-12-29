@@ -14,6 +14,7 @@
 
 #include "ubertopo/proc/graph/values.h"
 #include "ubertopo/proc/run/cache.h"
+#include "ubertopo/proc/run/copy_row_keys.h"
 #include "ubertopo/proc/run/ids.h"
 #include "ubertopo/proc/run/state.h"
 #include "ubertopo/proc/value/data_source.h"
@@ -77,6 +78,9 @@ struct RunResult {
   Vector<Datum> outputs;
   /** Only with RunOptions::each_output: one for each output, without a code if it worked. */
   Vector<Error> errors;
+  /** Only with RunOptions::copy_row_keys. Empty if the run ended with an error; with RunOptions::each_output it has the
+   * parts in the outputs that worked. */
+  CopyRowKeys copy_row_keys;
   /** For the next run. After an error, and always with RunOptions::each_output, it is the state that was given. */
   State state;
   Vector<DroppedState> dropped;
@@ -110,6 +114,10 @@ struct RunOptions {
    *   first output, such as a script that doesn't compile, fails every output too.
    * - The values of feedback writes aren't worked out, so a write can't fail, and there is no new state. */
   bool each_output = false;
+  /** Fills RunResult::copy_row_keys, which says for each copied part in the outputs on which row it stands. It changes
+   * nothing else: results, hashes, statistics and what is in the cache are the same. It takes about 3 ms for 10,000
+   * copied parts with different keys, also if the cache has everything. */
+  bool copy_row_keys = false;
   /** For tests. */
   RuleSwitches rule;
 };

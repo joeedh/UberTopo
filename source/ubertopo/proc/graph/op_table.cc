@@ -232,6 +232,9 @@ int OpTable::insert(OpDef op, string &why)
   if (op.version == 0) {
     return refuse(why, name, "needs a version from 1");
   }
+  if (op.copy_rows_input >= int(op.inputs.size())) {
+    return refuse(why, name, "makes copies on the rows of an input that it doesn't have");
+  }
   /* A parameter and an input are both addressed as node.name, so they share their names. */
   auto taken = [&](std::string_view n, size_t inputs, size_t params) {
     for (size_t i = 0; i < inputs; i++) {

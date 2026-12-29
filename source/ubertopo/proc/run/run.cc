@@ -466,7 +466,13 @@ bool Runner::step_op(Task t, int n)
     out.append(Datum()); /* nothing reads the pair's value */
     return done(t, std::move(out), result_.stats.given_bytes, t.frame, node.id);
   }
-  return call_op(t, n, call, out) && done(t, std::move(out), result_.stats.result_bytes, t.frame, node.id);
+  if (!call_op(t, n, call, out)) {
+    return false;
+  }
+  if (copy_row_keys_ && op.copy_rows_input >= 0) {
+    note_copies(t.frame, op, call, out);
+  }
+  return done(t, std::move(out), result_.stats.result_bytes, t.frame, node.id);
 }
 
 /* The value is that of the chosen side with its ids and levels, so it needs no entry in the cache. */
@@ -816,6 +822,9 @@ bool run(const Program &program, const OpTable &table, const Layout &layout, con
     Runner runner(program, table, layout, values, state, cache, options, result);
     ok = runner.run();
     started = runner.started();
+    if (options.copy_row_keys && (ok || options.each_output)) {
+      runner.find_copy_row_keys();
+    }
   }
   if (started) {
     result.stats.thrown_out = cache.trim(table);
