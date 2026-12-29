@@ -47,7 +47,7 @@ enum class RoundCode : uint8_t {
   Regions,      /* build_regions refused */
   Radial,       /* facets changed their order about an edge */
   Labels,       /* a region got sides of two solid labels */
-  Invalid,      /* validate(Global) */
+  Invalid,      /* validate(Global), which lets no faces cross here */
 };
 
 /** What it took to round a result. */

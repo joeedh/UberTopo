@@ -76,7 +76,7 @@ bool OperandStore::is_valid(PersistentId hash) const
     return false;
   }
   if (e->valid < 0) {
-    e->valid = topo::validate(*e->k, topo::ValidateLevel::Global).ok();
+    e->valid = topo::validate(*e->k, topo::ValidateLevel::Global, topo::CrossingRule::Never).ok();
   }
   return e->valid != 0;
 }

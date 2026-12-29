@@ -32,7 +32,7 @@ public:
   {
     return uint32_t(entries_.size());
   }
-  /** validate(Global), once per operand. */
+  /** validate(Global), once per operand. No faces may cross, also not those with the mark face_flags::MayCross. */
   bool is_valid(PersistentId hash) const;
 
   void write(litestl::io::ByteWriter &w) const;

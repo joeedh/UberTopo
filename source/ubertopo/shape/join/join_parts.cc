@@ -263,7 +263,7 @@ bool join_parts(std::span<const PartToJoin> list, JoinedParts &out, JoinFault &f
     for (const PartToJoin &part : list) {
       if (part.id == report.node) {
         const auto &k = *store.find(tree.leaf(part.id)->operand);
-        const topo::ValidationReport found = topo::validate(k, topo::ValidateLevel::Global);
+        const topo::ValidationReport found = topo::validate(k, topo::ValidateLevel::Global, topo::CrossingRule::Never);
         fault.parts.append(part.number);
         fault.text = found.ok() ? string(union_fault_text(code)) : issue_text(found);
         return false;
