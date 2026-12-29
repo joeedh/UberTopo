@@ -27,15 +27,15 @@
  */
 
 #include "ubertopo/dcc/complex_block.h"
-#include "ubertopo/topo/edit/report_element.h"
+#include "ubertopo/dcc/edit_status.h"
 
 #include "coredcc/api/change_bus.h"
 #include "coredcc/command/command.h"
 #include "coredcc/command/executor.h" /* UndoPreflight */
 #include "coredcc/command/history_block.h"
 
-#include <cstdio>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -47,76 +47,6 @@ struct TxnHandle {
   uint64_t gen = 0; /* the journal's generation when the transaction was committed */
   uint64_t id = 0;
 };
-
-/** A Status for a failed edit: FailedPrecondition, with the command, the code
- * and the report's detail. */
-inline coredcc::Status edit_status(const char *who, topo::EditCode c, const topo::EditReport &rep)
-{
-  std::string msg = std::string(who) + ": " + topo::edit_code_name(c);
-  if (rep.detail) {
-    msg += " (";
-    msg += rep.detail;
-    msg += ")";
-  }
-  return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, msg.c_str());
-}
-
-/** A distance in a message: 3 digits, such as 0.31 or 1.2e-05. */
-inline std::string short_number(double x)
-{
-  char buf[32];
-  std::snprintf(buf, sizeof buf, "%.3g", x);
-  return buf;
-}
-
-/** edit_status, also naming the element the report names by its key, when it
- * is a live vertex, edge or face of @p k (forgedcc's script geometry plan
- * §3.8): "who: NonPlanarFace at face 3f2a…". For Invalid, the first issue's
- * code and what it means, and an element of its issues
- * (topo/edit/report_element.h). Call it
- * after the refusal's rollback: a row it freed isn't live, so a message never
- * names an element that is gone.
- *
- * Faces that may no longer cross because they enclose a solid now
- * (CrossingNote::now_solid) are both named.
- *
- * NonPlanarFace says by how much the face would be bent, if the report knows,
- * and then @p unbend, what the caller can do about it. */
-template <geom::CoordType C>
-coredcc::Status edit_status_at(const char *who,
-                               topo::EditCode c,
-                               const topo::EditReport &rep,
-                               const topo::Complex<C> &k,
-                               const char *unbend = nullptr)
-{
-  std::string msg = std::string(who) + ": " + topo::edit_code_name(c);
-  if (c == topo::EditCode::Invalid && rep.validation.issues.size()) {
-    msg += std::string(" (") + topo::validate_code_name(rep.validation.issues[0].code) + ")";
-  }
-  if (const topo::CrossedFaces x = topo::crossed_faces(k, rep);
-      x.note.now_solid && x.id != ident::kNoId && x.other != ident::kNoId)
-  {
-    msg += " at faces " + id_key(x.id) + " and " + id_key(x.other);
-  }
-  else if (const topo::ReportElement e = topo::report_element(k, rep); e.id != ident::kNoId) {
-    const char *word = e.kind == ident::ElemKind::Vertex ? "vertex" : e.kind == ident::ElemKind::Edge ? "edge" : "face";
-    msg += std::string(" at ") + word + " " + id_key(e.id);
-  }
-  const char *detail = rep.detail;
-  if (!detail && c == topo::EditCode::Invalid && rep.validation.issues.size()) {
-    detail = topo::validate_code_text(rep.validation.issues[0].code);
-  }
-  std::string bent;
-  if (c == topo::EditCode::NonPlanarFace && rep.off > 0 && !detail) {
-    bent = unbend ? "the move would bend this face by " + short_number(rep.off) + ". " + unbend :
-                    "it would be bent by " + short_number(rep.off);
-    detail = bent.c_str();
-  }
-  if (detail && *detail) {
-    msg += std::string(" (") + detail + ")";
-  }
-  return coredcc::Status::error(coredcc::StatusCode::FailedPrecondition, msg.c_str());
-}
 
 /** Opens a block's write scope for its lifetime (plan 2026-11-30-datapath-undo
  * §3.3.2). Nests: an inner scope keeps the outer's session and owner. */
@@ -192,7 +122,13 @@ public:
    * (edit_status_at). Only for a command where it helps. */
   void on_bend(const char *unbend)
   {
-    unbend_ = unbend;
+    advice_.unbend = unbend;
+  }
+  /** What a message says after a refusal because faces cross, instead of the
+   * general advice (crossing_text.h). */
+  void on_crossing(const char *text)
+  {
+    advice_.crossing = text;
   }
 
   /** One transaction: begin(@p label), @p fn(editor) returning an EditCode,
@@ -212,7 +148,7 @@ public:
       return edit_status(who_, failed, rep);
     });
     /* named after the transaction's rollback, which frees the rows it made */
-    return failed != topo::EditCode::Ok && on_commit_ ? edit_status_at(who_, failed, rep, b_.k, unbend_) : st;
+    return failed != topo::EditCode::Ok ? status_of(failed, rep) : st;
   }
   /** txn() whose body returns a Status (a datapath setValue). */
   template <typename F> coredcc::Status txn_status(std::string_view label, F &&fn)
@@ -238,20 +174,29 @@ public:
     record(id);
     return coredcc::Status();
   }
+  /** The Status for the refusal in @p rep, after its rollback. If faces cross,
+   * it names them and says what to do, in every command. */
+  coredcc::Status status_of(topo::EditCode c, const topo::EditReport &rep) const
+  {
+    return on_commit_ || is_crossing(c, rep) ? edit_status_at(who_, c, rep, b_.k, advice_) : edit_status(who_, c, rep);
+  }
   /** The Status for a refused edit, after its rollback. */
   coredcc::Status refusal(topo::EditCode c) const
   {
-    return on_commit_ ? edit_status_at(who_, c, b_.ed.report(), b_.k, unbend_) : edit_status(who_, c, b_.ed.report());
+    return status_of(c, b_.ed.report());
   }
   /** The barriers, as transactions of this command. */
   coredcc::Status rebuild_regions()
   {
     uint64_t id = 0;
     if (topo::EditCode c = b_.ed.rebuild_regions(&id); c != topo::EditCode::Ok) {
-      /* A crossing that was allowed is no fault of the faces the command was given, so its faces are named. One of them
-       * can be a face that the command made, which exec takes back after this. */
-      return topo::crossed_faces(b_.k, b_.ed.report()).note.now_solid ? edit_status_at(who_, c, b_.ed.report(), b_.k) :
-                                                                         edit_status(who_, c, b_.ed.report());
+      if (!is_crossing(c, b_.ed.report())) {
+        return edit_status(who_, c, b_.ed.report());
+      }
+      refused_rebuild_ = b_.ed.report();
+      const coredcc::Status st = status_of(c, *refused_rebuild_);
+      rebuild_message_ = st.message();
+      return st;
     }
     record(id);
     return coredcc::Status();
@@ -287,6 +232,14 @@ public:
     }
     record(id);
     return coredcc::Status();
+  }
+  /** The Status that the command's edit() failed with, @p st, once its steps are
+   * taken back. If it came from rebuild_regions(), it may name a face that the
+   * command itself had made. Only now can the message say that it is gone. */
+  coredcc::Status after_take_back(const coredcc::Status &st) const
+  {
+    return refused_rebuild_ && rebuild_message_ == st.message() ? status_of(topo::EditCode::Invalid, *refused_rebuild_) :
+                                                                  st;
   }
   /** Takes over a transaction committed through editor() by a function that
    * runs its own. Call it for each, oldest first, right after they commit. */
@@ -328,7 +281,10 @@ private:
   std::vector<TxnHandle> &out_;
   const char *who_;
   const void *owner_;
-  const char *unbend_ = nullptr;
+  RefusalAdvice advice_;
+  /* the report and the message of a rebuild_regions() refused because faces cross */
+  std::optional<topo::EditReport> refused_rebuild_;
+  std::string rebuild_message_;
   uint64_t version0_; /* the complex's, when the session began */
   bool on_commit_ = false;
 };
@@ -417,7 +373,7 @@ public:
       state_ = State::Undone;
       /* the take-back changed the complex too (plan 2026-12-01-complex-spatial §2.5) */
       notify(ctx);
-      return st;
+      return s.after_take_back(st);
     }
     /* collect after the commit, where barriers collect (the rooting rule); a
      * failed collect doesn't fail the command */
@@ -589,7 +545,7 @@ public:
       if (c2 != topo::EditCode::Ok) {
         const topo::EditReport rep = b->ed.report();
         b->ed.rollback();
-        st = edit_status(Self::kLabel, c2, rep);
+        st = live_status(*b, c2, rep);
       }
       else {
         live_ = true;
@@ -629,7 +585,7 @@ public:
     }
     uint64_t id = 0;
     if (topo::EditCode c = b->ed.commit(&id); c != topo::EditCode::Ok) {
-      return edit_status(Self::kLabel, c, b->ed.report()); /* commit rolled back */
+      return live_status(*b, c, b->ed.report()); /* commit rolled back */
     }
     CDCC_ASSERT(b->ed.depth() == 0, "finishInteractive left a transaction open");
     if (id == 0 && b->ed.journal_stale()) {
@@ -766,6 +722,12 @@ private:
   /* Open and Poisoned only for interactive commands (§3.4); Cancelled is
    * after a cancel, until discard */
   enum class State : uint8_t { New, Open, Poisoned, Done, Undone, Cancelled };
+
+  /** The Status of a refused drag. If faces cross, it names them and says what to do. */
+  static coredcc::Status live_status(const ComplexBlock<C> &b, topo::EditCode c, const topo::EditReport &rep)
+  {
+    return is_crossing(c, rep) ? edit_status_at(Self::kLabel, c, rep, b.k) : edit_status(Self::kLabel, c, rep);
+  }
 
   Self &self()
   {

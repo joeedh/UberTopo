@@ -368,7 +368,7 @@ inline coredcc::Status register_complex(coredcc::Runtime &rt)
       const topo::EditCode c = (*ed)->set_positions(verts, to);
       return c == topo::EditCode::Ok ? coredcc::Status() :
                                        edit_status_at(it.block->journal_cell().session->who(), c, (*ed)->report(),
-                                                      it.block->complex(), kUnbendCo);
+                                                      it.block->complex(), {.unbend = kUnbendCo});
     };
     vert.add(coredcc::PropertyDef::vecProp("co", 3), std::move(a));
     add_vert_members<C>(vert);
