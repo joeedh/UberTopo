@@ -1209,6 +1209,15 @@ template <ExactPredicates Coord> struct Complex { /* SoA domains, positions: Vec
 
 ---
 
+## DEC-033 — OpenSubdiv is an allowed third-party library
+
+- **Date:** 2026-12-29, by the owner.
+- **Decision:** UberTopo may use [OpenSubdiv](https://github.com/PixarAnimationStudios/OpenSubdiv). This is an exception to DEC-002.
+- **License:** Tomorrow Open Source Technology License 1.0, which is Apache 2.0 with a different trademark section (since OpenSubdiv 3.7.0).
+- **Not decided:** what it is used for and how it is integrated. There is no integration plan yet.
+
+---
+
 ## Open questions
 
 - ~~Q-A — WASM target~~ → DEC-005 (native N-API in a Chromium shell).
