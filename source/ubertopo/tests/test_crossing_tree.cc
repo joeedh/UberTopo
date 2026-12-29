@@ -185,16 +185,16 @@ void test_share()
   m.row(400);
   m.finish();
   UT_CHECK(m.work(all).trees == 1);
-  UT_CHECK(m.work(first(100)).trees == 1);
-  UT_CHECK(m.work(first(99)).trees == 0);
+  UT_CHECK(m.work(first(200)).trees == 1);
+  UT_CHECK(m.work(first(199)).trees == 0);
   UT_CHECK(m.work(first(1)).trees == 0);
   UT_CHECK(m.work([](uint32_t) { return false; }).trees == 0);
 
   /* what counts are the faces that are searched for: the kept ones aren't */
   const CrossingWork none = m.work(all, all);
   UT_CHECK(none.trees == 0 && none.candidates == 0 && none.faces == 0);
-  UT_CHECK(m.work(all, first(300)).trees == 1);
-  UT_CHECK(m.work(all, first(301)).trees == 0);
+  UT_CHECK(m.work(all, first(200)).trees == 1);
+  UT_CHECK(m.work(all, first(201)).trees == 0);
 
   Mesh few;
   few.row(63);
@@ -224,7 +224,8 @@ void test_polygons()
   seven.finish();
   UT_CHECK(seven.work([](uint32_t f) { return f == 7; }).trees == 0); /* the small triangle */
   UT_CHECK(seven.work(first(1)).trees == 0);                          /* one polygon: a seventh of the triangles */
-  UT_CHECK(seven.work(first(2)).trees == 1);                          /* two of eight faces */
+  UT_CHECK(seven.work(first(3)).trees == 0);
+  UT_CHECK(seven.work(first(4)).trees == 1); /* four sevenths */
   UT_CHECK(seven.work(all).trees == 1);
 
   Mesh beside; /* one of 401 faces, and more than half of the triangles */
@@ -275,8 +276,8 @@ void test_wires()
   m.finish();
   const CrossingWork w = m.work(all);
   UT_CHECK(w.trees == 1);
-  UT_CHECK(m.work(first(110)).trees == 1);
-  UT_CHECK(m.work(first(109)).trees == 0); /* 109 of 440 */
+  UT_CHECK(m.work(first(220)).trees == 1);
+  UT_CHECK(m.work(first(219)).trees == 0); /* of 440 */
 }
 
 /* ---- through the editor ---- */

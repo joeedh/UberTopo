@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <set>
 #include <unordered_map>
+#include <vector>
 
 #include "ubertopo/topo/face_grid.h"
 #include "ubertopo/topo/triangle_pair.h"
@@ -51,9 +52,9 @@ template <geom::CoordType C> Box tri_box(const Skeleton<C> &k, const Tri &t)
 }
 
 /** The tree is used if at least one in kTreeShare of the mesh's triangles is
- * searched for, and at least kTreeLeast of them (bench_crossing_tree.cc
- * measures both ways). */
-constexpr uint64_t kTreeShare = 4, kTreeLeast = 64;
+ * searched for, and at least kTreeLeast of them. Where faces are short and
+ * wide, building it pays only from about a half (bench_crossing_tree.cc). */
+constexpr uint64_t kTreeShare = 2, kTreeLeast = 64;
 
 /** Whether a tree over the whole mesh pays when @p searched triangles are
  * searched for, @p largest of them in one face. Counted in triangles, as one
@@ -225,8 +226,13 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
   const bool by_tree = flt.search == CrossingSearch::Auto ? tree_pays<C>(k, *tc, grid, searched, largest) :
                                                             flt.search == CrossingSearch::Tree;
   TriangleTree tree;
+  std::vector<const Triangles *> listed; /* by face, only with the tree: what `tris` has */
   if (by_tree) {
     fill_tree<C>(k, *tc, tree);
+    listed.resize(k.faces.capacity());
+    for (const auto &[f, t] : tris) {
+      listed[f] = &t;
+    }
   }
   uint64_t candidates = 0;
   for (const auto &[f, tf_list] : from) {
@@ -237,7 +243,11 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       const Box b = tri_box<C>(sk, tf);
       cand.clear();
       if (by_tree) {
-        candidates += tree.query(b, f, [&](uint32_t g, uint32_t ti) { cand.tris.append({g, ti}); });
+        candidates += tree.query(b, f, [&](uint32_t g, uint32_t ti) {
+          if (!listed[g] || !listed[g]->done) {
+            cand.tris.append({g, ti});
+          }
+        });
       }
       else {
         grid.query(b, [&, f = f](const FaceGrid::Entry &x) {
@@ -291,11 +301,14 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
         if (known_bad(g)) {
           continue;
         }
-        const auto listed = tris.find(g);
+        const Triangles *t = by_tree ? listed[g] : nullptr;
+        if (!by_tree) {
+          const auto it = tris.find(g);
+          t = it != tris.end() ? &it->second : nullptr;
+        }
         const Tri *tg = nullptr;
-        if (listed != tris.end()) {
-          const Triangles &t = listed->second;
-          tg = t.ok && !t.done && ti < uint32_t(t.list.size()) ? &t.list[ti] : nullptr;
+        if (t) {
+          tg = t->ok && !t->done && ti < uint32_t(t->list.size()) ? &t->list[ti] : nullptr;
         }
         else if (const FaceGrid::Rec *r = grid.face_rec(g)) {
           tg = one_tri(g, *r, ti);
@@ -325,8 +338,7 @@ void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const Vali
       bool near = false;
       for (int i = 0; i + 1 < chain.size() && !near; i++) {
         candidates += tree.query(tri_box<C>(sk, {chain[i], chain[i + 1], chain[i + 1]}), NONE, [&](uint32_t g, uint32_t) {
-          const auto t = near ? tris.end() : tris.find(g);
-          near = near || (t != tris.end() && t->second.done);
+          near = near || (listed[g] && listed[g]->done);
         });
       }
       if (near) {
