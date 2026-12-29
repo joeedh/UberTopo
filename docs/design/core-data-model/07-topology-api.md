@@ -695,9 +695,13 @@ and both are redone by running them again.
   point. It ends just outside the grid's bounds, on the nearest side. The grid's records
   give the triangles of large faces; T(f) is made for the others met, and kept for those
   with curved edges.
-- **Global** (`validate_grid.cc`): contact tests against grid neighbours only, with
+- **Global** (`validate_grid.cc`): contact tests against neighbours only, with
   sparse per-call storage. A pair of triangles gets a cheap exact test first, and the
   full one if that leaves it open (`triangle_pair.h`).
+  - The neighbours come from the grid. If at least half of the mesh's triangles are searched
+    for, they come from a tree over all triangles' boxes (`triangle_tree.h`), which is built for
+    this one check and dropped. The reports are the same (plan
+    `plans/2026-12-28-faster-set-positions/stage-3-tree.md`).
 - **The oracle:** `validate(k, Global)` stays unfiltered.
 
 **Redo** never validates. `EditorOptions::verify_redo` (on by default in debug builds)
