@@ -232,7 +232,7 @@ ut_test(test_crossing_check.cc ubertopo_topo)
 ut_test(test_crossing_tree.cc ubertopo_topo)
 ut_test(test_may_cross.cc ubertopo_topo)
 ut_test(test_may_cross_edit.cc ubertopo_topo)
-ut_test(test_may_cross_ops.cc ubertopo_ops ubertopo_csg)
+ut_test(test_may_cross_ops.cc ubertopo_ops ubertopo_csg ubertopo_shape)
 ut_test(test_may_cross_random.cc ubertopo_ops)
 ut_test(test_curves_poly.cc ubertopo_curves)
 ut_test(test_curves_cesaro.cc ubertopo_curves)
@@ -441,6 +441,8 @@ set(ut_san_slow
   test_edit_grid
   # 3.5 s in RelWithDebInfo; not yet measured under a sanitizer
   test_crossing_check
+  # 4.7 s each in RelWithDebInfo; not yet measured under a sanitizer
+  test_may_cross test_may_cross_random
   # 7.5 s in RelWithDebInfo; not yet measured under a sanitizer
   test_ops_triangulate_holes
   # 2.5 s, 2.0 s, 4.3 s and 1.5 s in RelWithDebInfo; not yet measured under a sanitizer
