@@ -1,6 +1,6 @@
 # From a clicked part to its row in the table
 
-- **Status:** draft 2, after a [pressure test](2026-12-29-clicked-rows/pressure-test.md) with a prototype. **Approved** by the owner with both recommendations ([PD-045](../procedural-decisions.md)). Stages [1](2026-12-29-clicked-rows/stage-1-evaluator.md) and [2](2026-12-29-clicked-rows/stage-2-generators.md) are built. Stage 2 found that a change of `rowKey` does count as a change of the block, unlike section 4 says. [What changed](#8-what-the-pressure-test-changed) after the test.
+- **Status:** draft 2, after a [pressure test](2026-12-29-clicked-rows/pressure-test.md) with a prototype. **Approved** by the owner with both recommendations ([PD-045](../procedural-decisions.md)). Stages [1](2026-12-29-clicked-rows/stage-1-evaluator.md) and [2](2026-12-29-clicked-rows/stage-2-generators.md) are built. Stage 3 is open. [What changed](#8-what-the-pressure-test-changed) after the test.
 - **Where it comes from:** the open points of [plan 9](2026-12-28-small-site-outcome.md#what-is-open), and the gap that [its stage 6](2026-12-28-small-site-outcome/stage-6-forgedcc.md#gaps) reported.
 - **Marks:** [read] in the source, [run] tried, [inferred] from the source, [prototype] in the pressure test. UberTopo was read at `bfe62b0` and forgedcc at `3dc7330`.
 
@@ -58,7 +58,7 @@ The placed parts of `small_site`, printed from a run [run]:
   - Not by its number: a placement that is there twice is drawn once, so the numbers move.
   - If one placement is in two outputs with different keys, the first output counts.
 - **They aren't part of the shared mesh.** Blocks share a mesh if their outputs have the same content [read: `Generators::show`]. The key of a copy's row isn't in that content, so two graphs with equal lamps and other keys could get each other's texts.
-- **If only a key changes, the block doesn't count as changed.** Its picture is the same. The members give the new text at once. The guide says so, for a program that keeps the texts.
+- **If only the key of a copy's row changes, the block doesn't count as changed.** Its picture is the same. The members give the new text after the next `update`. The guide says so, for a program that keeps the texts. A change of a part's own key does count, because that key is in the output's content (found in stage 2).
 - `byteSize` counts the texts. Many parts have the same text, so each is stored once.
 - **`ubertopo.GeneratedFace`** gets `rowKey` and `copyRowKey`. Both can only be read, and are empty if there is none.
 
@@ -125,7 +125,7 @@ A fresh agent built section 4 of draft 1 as a prototype, and tried it on the fen
 | `rowsOf` couldn't tell a width from a depth | `columns`, `type`, `label` and `field` |
 | A copy of a copy loses the inner row | Section 2 says so |
 | A key can be in no list | An empty result is normal, and the guide says so |
-| A change of only a key isn't announced | The guide says so |
+| A change of only the key of a copy's row isn't announced | The guide says so |
 | "row" means a number elsewhere | `rowKey` and `copyRowKey` |
 | The fence's points are called `gate_left` and `gate_right`, and not `left` | Another example in section 2 |
 
