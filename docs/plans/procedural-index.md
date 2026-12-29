@@ -3,7 +3,7 @@
 All documents of the procedural plans and of the plans that followed from them. The order of the plans and their state are in the [tasklist](procedural-tasklist.md). All other documents: [docs/index.md](../index.md).
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
-- [2026-12-29-parts-in-each-other.md](2026-12-29-parts-in-each-other.md) — Report parts that stand in each other (**notes before draft 1**): what the code has, what makes it difficult, and a prototype without a result yet
+- [2026-12-29-parts-in-each-other.md](2026-12-29-parts-in-each-other.md) — Report parts that stand in each other (**draft 1**): a command that lists them by pair of tables, with a prototype on the fenced site
 - [2026-12-29-clicked-rows.md](2026-12-29-clicked-rows.md) — From a clicked part to its row in the table (**built**, also in forgedcc): the key of the row in `GeneratedFace`, how a run finds it for copies, a function in forgedcc that lists the rows, questions for the owner
   - [pressure-test.md](2026-12-29-clicked-rows/pressure-test.md) — The eight findings on draft 1 from a prototype, with times, and what survived
   - [stage-1-evaluator.md](2026-12-29-clicked-rows/stage-1-evaluator.md) — The evaluator's option `copy_row_keys`, built: the key of the row on which each copied part stands, what differs from the plan, what the tests prove, and the 14 faults they found
