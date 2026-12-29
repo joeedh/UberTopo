@@ -71,7 +71,8 @@ One warning names up to four pairs, by keys that `setCrossing` and other command
 
 ## Known limits
 
-- **A mesh can cross without a full answer:** above the limits, and when the budget is used up. The warning says so.- **Only four pairs are named,** those with the lowest rows, not the worst ones.
+- **A mesh can cross without a full answer:** above the limits, and when the budget is used up. The warning says so.
+- **Only four pairs are named,** those with the lowest rows, not the worst ones.
 - **A solid inside another one** that doesn't touch it is no crossing, and nothing is said.
 - **Loose edges** can't come from arrays, and curved faces can't either. The search doesn't handle them.
 
