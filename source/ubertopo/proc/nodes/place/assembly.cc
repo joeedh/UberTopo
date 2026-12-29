@@ -6,6 +6,7 @@
 #include "litestl/io/bytes.h"
 #include "litestl/util/set.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ubertopo::proc {
@@ -536,6 +537,51 @@ bool add_assembly_ops(OpTable &table, string &why)
   add.fn = assembly_add;
   add.tier = OpTier::Exact;
   return table.add_op(std::move(add), why) >= 0 && table.add_switch(assembly, why) >= 0;
+}
+
+/* ---- assembly.table ---- */
+
+static void assembly_table(OpCall &call)
+{
+  constexpr int kParts = 0, kName = 1, kMostNames = 20;
+  const AssemblyTables &parts = call.object<AssemblyTables>(kParts);
+  const std::string_view name = view(call.input(kName).value().s);
+  for (const AssemblyTables::Table &t : parts.tables()) {
+    if (view(t.name) == name) {
+      return call.give(0, t.items);
+    }
+  }
+  string message = op_says(call);
+  append(message, "the assembly has no table ");
+  append_excerpt(message, name);
+  append(message, "; it has ");
+  for (int i = 0; i < std::min(parts.size(), kMostNames); i++) {
+    append(message, i == 0 ? "" : ", ");
+    append_excerpt(message, view(parts.name(i)));
+  }
+  if (parts.size() > kMostNames) {
+    append(message, " and ");
+    append_int(message, parts.size() - kMostNames);
+    append(message, " more");
+  }
+  call.fail(std::move(message), kName);
+}
+
+bool add_assembly_table(OpTable &table, string &why)
+{
+  const TypeId assembly = table.find_type(kAssemblyType), coll = table.find_type(kCollType);
+  if (assembly == kNoType || coll == kNoType) {
+    why = "assembly.table needs the type assembly in the table first";
+    return false;
+  }
+  OpDef op;
+  op.name = "assembly.table";
+  op.inputs.append(InputDef{"parts", assembly, false, Value()});
+  op.inputs.append(InputDef{"name", kString, false, Value()});
+  op.outputs.append(OutputDef{"items", coll});
+  op.fn = assembly_table;
+  op.tier = OpTier::Exact;
+  return table.add_op(std::move(op), why) >= 0;
 }
 
 } // namespace ubertopo::proc

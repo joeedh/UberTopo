@@ -37,6 +37,7 @@ type row opaque
 type place_point list key:string (key) x:float y:float direction:float
 type joint enum revolute slider
 type pose list joint:string (key) column:string times:float=1 plus:float=0
+type column_pair list column:string (key) other:string
 type terrain opaque
 type height_grid grid
 type lanes opaque
@@ -139,6 +140,9 @@ op place.points 1 exact optional before:place_point param points:place_point out
 op place.joint 1 exact in items:coll in parents:coll in connector:string in parent_connector:string in offset:float optional offsets:column in value:float=0 optional values:column in least:float=-180 optional leasts:column in most:float=180 optional mosts:column in name:string optional names:column structural type:joint out items:coll
 op pose.add 1 exact optional before:pose in joint:string in column:string in times:float=1 in plus:float=0 out items:pose
 op assembly.place 1 exact in parts:assembly in frames:coll optional before:pose param poses:pose out parts:assembly
+op assembly.table 1 exact in parts:assembly in name:string out items:coll
+op column_pair.add 1 exact optional before:column_pair in column:string in other:string out items:column_pair
+op attr.join_equal 1 exact in items:coll in from:coll optional before:column_pair in one_to_one:bool=false param columns:column_pair structural prefix:string structural ref:string out match:coll out rest:coll
 op terrain.grid 1 exact in spacing:float in margin:int=10 param heights:height_grid out terrain:terrain
 op terrain.body 1 exact in terrain:terrain in block:int=10 in material:string in depth:float=20 in earth:string="earth" out body:body
 op ground.height 1 exact in terrain:terrain in at:coll out height:column out normal:column

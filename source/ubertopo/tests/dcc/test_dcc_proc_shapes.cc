@@ -98,7 +98,10 @@ const struct {
             {"place.points", 1, 1, 1},
             {"place.joint", 14, 1, 1},
             {"pose.add", 5, 1, 0},
-            {"assembly.place", 3, 1, 1}};
+            {"assembly.place", 3, 1, 1},
+            {"assembly.table", 2, 1, 0},
+            {"column_pair.add", 3, 1, 0},
+            {"attr.join_equal", 4, 2, 3}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {
@@ -127,7 +130,8 @@ void test_hosts()
   constexpr const char *kSockets[] = {"proc.profile",   "proc.corner",         "proc.shape",    "proc.body",
                                       "proc.occupancy", "proc.roof_kind",      "proc.curve",    "proc.waypoint",
                                       "proc.section",   "proc.section_corner", "proc.assembly", "proc.bend_point",
-                                      "proc.row",       "proc.place_point",    "proc.pose"};
+                                      "proc.row",       "proc.place_point",    "proc.pose",
+                                      "proc.column_pair"};
   for (const char *name : kSockets) {
     UT_CHECK(!sockets.find(name));
   }

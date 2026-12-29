@@ -151,6 +151,38 @@ const Cells *number_column(OpCall &call, int input, const Collection &items, std
   return nullptr;
 }
 
+bool joined_names(OpCall &call, const Collection &items, int owner, const Collection &from, std::string_view prefix,
+                  Vector<string> &out)
+{
+  for (const Collection::Column &c : from.columns()) {
+    out.append(make_string(prefix) + c.name);
+    if (items.find(view(out.last()))) {
+      string message = op_says(call);
+      append(message, "items has a column ");
+      append_excerpt(message, view(out.last()));
+      append(message, " already");
+      call.fail(std::move(message), owner);
+      return false;
+    }
+  }
+  return true;
+}
+
+bool join_columns(OpCall &call, int input, const RowMap &rows, const Vector<string> &names, Collection &out)
+{
+  const Collection &from = call.object<Collection>(input);
+  for (int i = 0; i < int(names.size()); i++) {
+    string why;
+    CellsPtr cells = take_rows(from.columns()[i].cells, rows, why);
+    if (!cells) {
+      call.fail(op_says(call) + why, input);
+      return false;
+    }
+    out.set(view(names[i]), std::move(cells));
+  }
+  return true;
+}
+
 bool match_column(OpCall &call, const IdArray &rows, int owner, int column, bool no_others, RowMap &out)
 {
   const IdArray &others = *call.object<ColumnValues>(column).rows();
