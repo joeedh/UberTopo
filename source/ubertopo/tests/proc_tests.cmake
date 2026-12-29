@@ -126,6 +126,11 @@ target_compile_definitions(test_shape_kept_triangles PRIVATE UT_PROC_DATA_DIR="$
 set_property(TEST test_shape_kept_triangles APPEND PROPERTY LABELS san_slow)
 ut_test(test_shape_body_kinds.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_body_kinds PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# parts that stand in each other (plan 2026-12-29-parts-in-each-other)
+ut_test(test_shape_part_overlaps.cc ubertopo_generators ubertopo_shape ubertopo_proc)
+target_compile_definitions(test_shape_part_overlaps PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
+# about 15 s in RelWithDebInfo: seven sites
+set_property(TEST test_shape_part_overlaps APPEND PROPERTY LABELS san_slow)
 ut_test(test_shape_curved_mesh.cc ubertopo_generators ubertopo_shape ubertopo_proc)
 target_compile_definitions(test_shape_curved_mesh PRIVATE UT_PROC_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/proc")
 # parts in other sizes than 1, drawn and joined (plan 2026-12-27-vegetation-stand, stage 4)
