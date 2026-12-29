@@ -31,7 +31,7 @@ using litestl::test::SplitMix64;
 using I3 = std::array<int64_t, 3>;
 using B3 = std::array<BigInt, 3>;
 
-template <CoordType C> Point<C> mk(const I3 &v)
+template <CoordType C> static Point<C> mk(const I3 &v)
 {
   Point<C> p;
   for (int i = 0; i < 3; i++) {

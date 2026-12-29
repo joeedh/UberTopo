@@ -98,9 +98,17 @@ function(ut_link_test_dll exe dll)
   else()
     return()
   endif()
+  ut_check_imports(${exe} ${dll} "${_dump}")
+endfunction()
+
+# ut_check_imports(<executable> <dll> <llvm-readobj or dumpbin>): after each link, looks whether the executable takes
+# litestl's allocator from the DLL. The objects are listed in a file: a group of tests has too many for a command line.
+function(ut_check_imports exe dll dump)
   get_property(_dir GLOBAL PROPERTY UT_TEST_DLL_DIR)
+  set(_list "${CMAKE_CURRENT_BINARY_DIR}/test_groups/${exe}_objects_$<CONFIG>.txt")
+  file(GENERATE OUTPUT "${_list}" CONTENT "$<JOIN:$<TARGET_OBJECTS:${exe}>,\n>\n")
   add_custom_command(TARGET ${exe} POST_BUILD VERBATIM
-    COMMAND ${CMAKE_COMMAND} "-DDUMP=${_dump}" "-DNM=${UT_LLVM_NM}" "-DOBJS=$<JOIN:$<TARGET_OBJECTS:${exe}>,*>"
+    COMMAND ${CMAKE_COMMAND} "-DDUMP=${dump}" "-DNM=${UT_LLVM_NM}" "-DOBJS=${_list}"
             "-DEXE=$<TARGET_FILE:${exe}>" "-DDLL=$<TARGET_FILE_NAME:${dll}>" -P "${_dir}/check_shared_imports.cmake")
 endfunction()
 
