@@ -89,6 +89,17 @@ const char *validate_code_name(ValidateCode c);
  * of curves and surfaces. */
 const char *validate_code_text(ValidateCode c);
 
+/** For a FaceIntersection: what the message about it depends on. After a refused edit the faces may be gone, so the
+ * validators write it down. */
+struct CrossingNote {
+  bool bound_nothing = false; /* neither face bounds a solid: with the mark on both they could cross */
+  bool marked = false;        /* the face with the smaller index has face_flags::MayCross */
+  bool other_marked = false;  /* the other one has */
+  /** Found by Editor::rebuild_regions: one of the two bounded nothing before and bounds a solid now. */
+  bool now_solid = false;
+  friend constexpr bool operator==(const CrossingNote &, const CrossingNote &) = default;
+};
+
 struct ValidationIssue {
   ValidateCode code;
   ident::ElemKind kind;
@@ -96,6 +107,7 @@ struct ValidationIssue {
   /** A second face involved, or NONE: the other face of a FaceIntersection
    * (the one with the larger index), the face a wire crosses. */
   uint32_t other_face = ident::NONE;
+  CrossingNote crossing = {};
 };
 
 struct ValidationReport {
@@ -103,10 +115,10 @@ struct ValidationReport {
   uint32_t total = 0;                  /* including issues past the cap */
   static constexpr uint32_t kCap = 256; /* issues recorded */
 
-  void add(ValidateCode c, ident::ElemKind k, uint32_t index, uint32_t other_face = ident::NONE)
+  void add(ValidateCode c, ident::ElemKind k, uint32_t index, uint32_t other_face = ident::NONE, CrossingNote crossing = {})
   {
     if (issues.size() < kCap) {
-      issues.append({c, k, index, other_face});
+      issues.append({c, k, index, other_face, crossing});
     }
     total++;
   }
@@ -128,6 +140,13 @@ struct ValidationReport {
 /** Combinatorial (cheap), + Embedding (geometry on topology), + Global
  * (expensive: loop simplicity, face-face intersections, regions recompute). */
 enum class ValidateLevel : uint8_t { Combinatorial, Embedding, Global };
+
+/** Which faces the global layer lets cross. */
+enum class CrossingRule : uint8_t {
+  Marked, /* sheets with the mark face_flags::MayCross may cross each other (may_cross.h) */
+  /** No faces may. For callers that take a valid complex to be one in which nothing crosses, as the exact Booleans do. */
+  Never,
+};
 
 /** The vertex columns the non-template checks need. */
 struct VertexTopoView {
@@ -228,11 +247,13 @@ struct ValidateFilter {
 };
 
 /** Embedding and global layers (validate_geom.cc); run only on complexes
- * that pass the combinatorial layer. A null filter checks everything. */
+ * that pass the combinatorial layer. A null filter checks everything.
+ * @p rule: the crossings that validate_global leaves out. */
 template <geom::CoordType C>
 void validate_embedding(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *filter = nullptr);
 template <geom::CoordType C>
-void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *filter = nullptr);
+void validate_global(const Complex<C> &k, ValidationReport &rep, const ValidateFilter *filter = nullptr,
+                     CrossingRule rule = CrossingRule::Marked);
 
 /** The embedding layer's curve checks (validate_curves.cc): CurveKind,
  * CurveRange, CurveEndpoint, GeometryUnsupported. Edges only. */
@@ -248,7 +269,8 @@ void validate_surfaces(const Complex<C> &k, ValidationReport &rep, const Validat
 
 /** The global layer restricted to @p filter, over @p grid (validate_grid.cc). */
 template <geom::CoordType C>
-void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const ValidateFilter &filter, const FaceGrid &grid);
+void validate_global_grid(const Complex<C> &k, ValidationReport &rep, const ValidateFilter &filter, const FaceGrid &grid,
+                          CrossingRule rule = CrossingRule::Marked);
 
 /** Combinatorial layer restricted to @p filter and its one-ring (plan P3b
  * C9; validate_local.cc). Needs filter.ids. */
@@ -257,7 +279,17 @@ void validate_combinatorial_local(const ComplexBase &k,
                                   const ValidateFilter &filter,
                                   ValidationReport &rep);
 
-template <geom::CoordType C> ValidationReport validate(const Complex<C> &k, ValidateLevel level = ValidateLevel::Combinatorial)
+/** The layers up to @p level, over the whole complex.
+ *
+ * At the global level a complex can be valid though faces cross: those that may (@p rule, may_cross.h). A caller that
+ * needs a complex in which nothing crosses passes CrossingRule::Never.
+ *
+ * Which faces bound a solid is read from the stored regions. If the topology or a position changed since they were
+ * built, the answer about faces with the mark is provisional: a face made since then counts as bounding nothing. Build
+ * the regions first for a final one. */
+template <geom::CoordType C>
+ValidationReport validate(const Complex<C> &k, ValidateLevel level = ValidateLevel::Combinatorial,
+                          CrossingRule rule = CrossingRule::Marked)
 {
   ValidationReport rep;
   const VertexTopoView v{k.verts.template get<".v.e">(),
@@ -270,7 +302,7 @@ template <geom::CoordType C> ValidationReport validate(const Complex<C> &k, Vali
     validate_embedding(k, rep);
   }
   if (rep.ok() && level >= ValidateLevel::Global) {
-    validate_global(k, rep);
+    validate_global(k, rep, nullptr, rule);
   }
   return rep;
 }
@@ -303,12 +335,12 @@ template <geom::CoordType C> ValidationReport validate_local(const Complex<C> &k
 extern template void validate_embedding<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *);
 extern template void validate_embedding<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *);
 extern template void validate_embedding<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *);
-extern template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *);
-extern template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *);
-extern template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *);
+extern template void validate_global<double>(const Complex<double> &, ValidationReport &, const ValidateFilter *, CrossingRule);
+extern template void validate_global<float>(const Complex<float> &, ValidationReport &, const ValidateFilter *, CrossingRule);
+extern template void validate_global<geom::Lattice>(const Complex<geom::Lattice> &, ValidationReport &, const ValidateFilter *, CrossingRule);
 #define UT_VGRID_EXTERN(C)                                                                                            \
   extern template void validate_global_grid<C>(const Complex<C> &, ValidationReport &, const ValidateFilter &,        \
-                                               const FaceGrid &);
+                                               const FaceGrid &, CrossingRule);
 UT_VGRID_EXTERN(double)
 UT_VGRID_EXTERN(float)
 UT_VGRID_EXTERN(geom::Lattice)

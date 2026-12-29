@@ -46,6 +46,9 @@ inline constexpr uint8_t Reversed = 4; /* surface normal opposes the front side 
  * So the bits don't say that a face is bent: face_is_bent (face_tess.h) does. */
 inline constexpr uint8_t ProjAxisMask = 0x30;
 inline constexpr int ProjAxisShift = 4;
+/** The author allows this face to cross others that have the mark too, as leaves and cloth do. It counts only while the
+ * face bounds no solid: may_cross.h has the rule. */
+inline constexpr uint8_t MayCross = 0x08;
 } // namespace face_flags
 
 /** The projection axis of a projected face, or -1 for an exactly planar one. */

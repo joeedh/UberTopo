@@ -82,6 +82,9 @@ const char *edit_code_name(EditCode c);
 namespace edit_detail {
 /** The report's detail for BadCoordinate. */
 inline constexpr const char *kBadCoordinate = "a coordinate isn't finite, or is too large to compute with exactly";
+/** The report's detail when rebuild_regions refuses a crossing (CrossingNote::now_solid). */
+inline constexpr const char *kNowSolid =
+    "The faces now enclose a solid, so they may no longer cross. An earlier move may have caused this.";
 } // namespace edit_detail
 
 /** Details of the last failure. */
@@ -144,6 +147,9 @@ enum class OpKind : uint8_t {
   /* Editor::split_edges (plan 2026-12-27-mesh-bands): u: six words a cut,
    * edge, axis + 1, t lo, t hi, at lo, at hi; ids: the keys given */
   SplitEdges,
+  /* Editor::set_may_cross (plan 2026-12-28-crossing-sheets): u: the mark,
+   * then the faces it changed */
+  SetMayCross,
 };
 
 /** One cut of Editor::split_edges: @p edge at the fraction @p t of the way from

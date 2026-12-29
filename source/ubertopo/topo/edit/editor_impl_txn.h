@@ -124,7 +124,7 @@ template <geom::CoordType C> EditCode Editor<C>::begin_internal(std::string_view
     }
     log_.regions_dirty = k_.regions_dirty;
   }
-  Savepoint s;
+  edit_detail::Savepoint s;
   s.rows = uint32_t(log_.rows.size());
   s.bytes = uint32_t(log_.bytes.size());
   s.alloc = uint32_t(log_.alloc.size());
@@ -280,7 +280,7 @@ template <geom::CoordType C> EditCode Editor<C>::rollback()
   }
   before_write(); /* an outside write since the editor's last one */
   kept_.clear();
-  const Savepoint s = sp_.back();
+  const edit_detail::Savepoint s = sp_.back();
   sp_.pop_back();
   restore(log_, s.rows, s.alloc, s.size, s.regions_dirty);
   pending_.restore(s.pending);
@@ -711,7 +711,7 @@ template <geom::CoordType C> EditCode Editor<C>::validate_now(const litestl::uti
     touched_filter(flt, touched);
     idx_.flush(k_);
     grid_.flush(k_, tess_);
-    IndexIds ids;
+    EditIndexIds<C> ids;
     ids.idx = &idx_;
     flt.ids = &ids;
     flt.grid = &grid_.grid();
@@ -772,7 +772,7 @@ template <geom::CoordType C> void Editor<C>::capture(Grp g, uint32_t row)
     abort();
   }
   before_write();
-  const Savepoint &s = sp_.back();
+  const edit_detail::Savepoint &s = sp_.back();
   if (row >= s.size[uint32_t(g)]) {
     return; /* appended inside this savepoint: dropped by rollback */
   }
