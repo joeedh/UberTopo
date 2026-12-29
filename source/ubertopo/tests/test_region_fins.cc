@@ -221,7 +221,8 @@ template <geom::CoordType C> RegionReport regions_of(const test::GridBuilder<C> 
   BuildReport br;
   RegionReport rr;
   UT_CHECK(g.b.build(k, br));
-  UT_CHECK(build_regions(k, rr) == rr.ok());
+  const bool built = build_regions(k, rr); /* on its own: it writes rr */
+  UT_CHECK(built == rr.ok());
   if (rr.ok()) { /* here every sheet is in the innermost space: nothing else has a side in region 0 twice */
     k.faces.for_each_live([&](uint32_t f) {
       UT_CHECK(rr.outer_shells == 0 || k.region(FaceRef(f), 0) != k.region(FaceRef(f), 1) || k.region(FaceRef(f), 0).i == 1);
