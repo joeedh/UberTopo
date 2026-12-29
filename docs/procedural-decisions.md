@@ -343,3 +343,13 @@ The three questions are in [the plan](plans/2026-12-28-failed-outputs.md#2-for-t
 - **A block that shows all outputs stays empty** if one of them fails.
 - **forgedcc warns about an error in an output that no object shows.**
 - **Known:** an error found before the run still empties all blocks. The warning, and anything in forgedcc beyond the table of the plan's section 3, hadn't been tried.
+
+## PD-045: A clicked part gives the key of its row (2026-12-28)
+
+> yes to both questions, begin the plan
+
+The two questions are in [the plan](plans/2026-12-29-clicked-rows.md#2-for-the-owner), draft 2. The session gave them in the chat with its recommendations, and asked whether to build the plan on the branch `procedural/clicked-rows`.
+
+- **Approved:** a face gets two members. `rowKey` has the key of its own row, and `copyRowKey` the key of the row of the copy that it belongs to.
+- **Approved:** forgedcc gets a function that lists the rows with such a key, and says for each what it is for.
+- **Known:** a copy inside a copy gives only the outer row. Trees, fence posts, the ground, the drive and wires give none. The function searches by text, so a general key also finds rows that have nothing to do with the part.

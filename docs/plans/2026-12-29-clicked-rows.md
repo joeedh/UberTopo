@@ -1,6 +1,6 @@
 # From a clicked part to its row in the table
 
-- **Status:** draft 2, after a [pressure test](2026-12-29-clicked-rows/pressure-test.md) with a prototype. Not approved, and nothing is built. [What changed](#8-what-the-pressure-test-changed) after the test.
+- **Status:** draft 2, after a [pressure test](2026-12-29-clicked-rows/pressure-test.md) with a prototype. **Approved** by the owner with both recommendations ([PD-045](../procedural-decisions.md)). Stage 1 is being built. [What changed](#8-what-the-pressure-test-changed) after the test.
 - **Where it comes from:** the open points of [plan 9](2026-12-28-small-site-outcome.md#what-is-open), and the gap that [its stage 6](2026-12-28-small-site-outcome/stage-6-forgedcc.md#gaps) reported.
 - **Marks:** [read] in the source, [run] tried, [inferred] from the source, [prototype] in the pressure test. UberTopo was read at `bfe62b0` and forgedcc at `3dc7330`.
 
