@@ -345,5 +345,5 @@ By a fresh agent on 2026-12-28, with the plan, the code and the prototype. It ra
    - If yes: it needs a rule for the region of such a sheet and changes to the queries, so a plan of its own.
 2. **Must an author allow crossing explicitly, or may all sheets cross?**
    - **Recommendation: explicitly.** It takes one more call. In return an accident is still refused, above all in a solid that isn't closed yet.
-3. **Should `make` check new meshes for crossings?** (Built as a [warning](2026-12-28-crossing-sheets/make-warning.md).) At the time of the plan it didn't, so an agent hears of a crossing only from `validate` or from a later edit.
+3. **Should `make` check new meshes for crossings?** (Built as a [warning](2026-12-28-crossing-sheets/make-warning.md).) At the time of the plan it didn't, so an agent heard of a crossing only from `validate` or from a later edit.
    - **Recommendation: yes, as a warning, but as a small change of its own,** because it concerns all meshes. `validate` takes about 2 s at 100,000 triangles today, and building the mesh and its regions about 0.8 s [run], so it should have a limit on the size.
