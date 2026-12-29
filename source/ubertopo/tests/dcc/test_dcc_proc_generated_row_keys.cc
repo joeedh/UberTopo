@@ -4,13 +4,12 @@
 
 #include "proc_barriers_proof.h"
 #include "proc_generated_picks.h"
+#include "proc_maker_document.h"
 #include "proc_site_document.h"
 
 #include "../support/proc_gate.h"
 #include "../support/proc_poses.h"
 #include "../support/site_scene.h"
-
-#include <functional>
 
 namespace {
 
@@ -57,46 +56,9 @@ std::string all_keys(World &w, const World::Shown &s)
 
 /* ---- Small graphs ---- */
 
-/* A document whose graphs are written with DefMaker. The outputs are called "901", "902" and so on. */
-struct KeyDoc : World {
-  using Make = std::function<void(DefMaker &)>;
-  dcc::Generators gens;
+struct KeyDoc : MakerDoc {
+  using MakerDoc::MakerDoc;
 
-  KeyDoc() : World(false), gens(lib)
-  {
-    scene = *cd::newScene(lib, "Scene");
-    ctx.setScene(scene);
-  }
-  explicit KeyDoc(const Make &make) : KeyDoc() { root = graph(make); }
-
-  Graph graph(const Make &make)
-  {
-    test::PlaceBench plain;
-    plain.table = &test::product_table();
-    DefMaker d(*plain.table, "d1");
-    make(d);
-    test::use_defs(plain, {&d});
-    /* the outputs have the ids 901 and 902, which the document needs for a node */
-    std::string text = str(proc::write_graph(plain.program, *plain.table, plain.layout).text);
-    for (const char *line : {"\n  out 90", "\n  result 90"}) {
-      for (size_t at = text.find(line); at != std::string::npos; at = text.find(line, at + 1)) {
-        text[text.find('9', at)] = '7';
-      }
-    }
-    const proc::Hash128 hash = proc::hash_graph_text(text);
-    const std::string values = str(proc::write_values(plain.program, *plain.table, plain.layout, plain.values, hash));
-    const TextGraphs graphs = graphs_from_text(*this, text);
-    set_values(*this, graphs, values, hash, cd::BlockId());
-    history.clear();
-    return graphs.root();
-  }
-  /* A block that shows @p output, or all of them. */
-  Shown show_output(const Graph &g, const char *output = "")
-  {
-    const Shown s = show("Shown", g);
-    UT_CHECK(!*output || set_output(s, output));
-    return s;
-  }
   /* What all_keys() gives after an update. */
   std::string updated(const Shown &s)
   {
@@ -106,15 +68,6 @@ struct KeyDoc : World {
   }
 };
 
-/* Rows with these keys, 5 m apart. */
-std::string keyed_rows(DefMaker &d, const std::vector<const char *> &keys, double y = 0)
-{
-  std::vector<test::Place> places;
-  for (size_t i = 0; i < keys.size(); i++) {
-    places.push_back({keys[i], 5.0 * double(i), y});
-  }
-  return d.add("place.points", {{"points", test::place_list(places, test::product_table())}});
-}
 /* @p items with other keys: @p text, and after it the key that a row has. @p node gets the id of the node whose input
  * `text` it is. */
 std::string add_before_keys(DefMaker &d, const std::string &items, const char *text, int64_t *node = nullptr)

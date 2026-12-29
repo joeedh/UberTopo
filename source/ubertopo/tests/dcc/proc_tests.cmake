@@ -38,6 +38,7 @@ ut_test(dcc/test_dcc_proc_generated_spaces.cc ubertopo_dcc_proc ubertopo_shape u
 ut_test(dcc/test_dcc_proc_generated_row_keys.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 # its cases take 3.5 s in Release: every part of the fenced site is asked for its keys, over and over
 set_property(TEST test_dcc_proc_generated_row_keys APPEND PROPERTY LABELS san_slow)
+ut_test(dcc/test_dcc_proc_generated_tables.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_kept.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_generated_random.cc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 # 1.9 s in RelWithDebInfo, the long run 91 s: each update is compared with a fresh document, which runs the whole
@@ -77,8 +78,8 @@ foreach(name test_dcc_proc_fence test_dcc_proc_runs test_dcc_proc_generators tes
              test_dcc_proc_kit test_dcc_proc_generated test_dcc_proc_generated_documents
              test_dcc_proc_generated_picking test_dcc_proc_generated_wires test_dcc_proc_generated_faces
              test_dcc_proc_generated_copies test_dcc_proc_generated_copy_picks test_dcc_proc_generated_sizes
-             test_dcc_proc_generated_spaces test_dcc_proc_generated_row_keys test_dcc_proc_generated_kept
-             test_dcc_proc_generated_random test_dcc_proc_heights test_dcc_proc_lines
+             test_dcc_proc_generated_spaces test_dcc_proc_generated_row_keys test_dcc_proc_generated_tables
+             test_dcc_proc_generated_kept test_dcc_proc_generated_random test_dcc_proc_heights test_dcc_proc_lines
              test_dcc_proc_ground test_dcc_proc_joint test_dcc_proc_poses test_dcc_proc_roads test_dcc_proc_rows
              test_dcc_proc_stand test_dcc_proc_site test_dcc_proc_failed_outputs test_dcc_proc_site_errors
              test_dcc_proc_generated_ground)

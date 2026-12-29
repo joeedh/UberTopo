@@ -127,6 +127,7 @@ void test_by_hand()
     UT_CHECK(add_bodies(*box.built.table, box.built.r.outputs[1].type(), box.built.r.outputs[1], "body", one,
                         *std::make_unique<string>()) == BodyList::Added);
     UT_CHECK(one.size() == 1 && one[0].id == PersistentId() && one[0].body.get() == box.body.get());
+    UT_CHECK(is_text(one[0].table.c_str(), "body"));
     const PlacedMesh m = mesh_of(one);
     UT_CHECK(m.faces == 6 && m.parts.size() == 6 && m.vertex_count() == 24 && m.indices.size() == 36 && m.wires == 0);
     UT_CHECK(has_box(m, {0, 0, 0}, {10, 6, 3}));
@@ -321,6 +322,10 @@ void test_tables()
     UT_CHECK(line.add(output, all) == BodyList::Added);
     rows[output] = int(all.size() - before);
     UT_CHECK(rows[output] > 0);
+    const std::string name = line.program.defs[line.program.root].outs[output].name.c_str();
+    for (size_t i = before; i < all.size(); i++) {
+      UT_CHECK(is_text(all[i].table.c_str(), name.c_str()));
+    }
   }
   const PlacedMesh m = mesh_of(all);
   UT_CHECK(m.wires == uint64_t(rows[kConductorRows] + rows[kEarthRows]) && m.placements.size() == all.size());
@@ -341,6 +346,12 @@ void test_tables()
   Bodies same;
   string why;
   UT_CHECK(add_bodies(*line.table, type, assembly, "all", same, why) == BodyList::Added && same.size() == all.size());
+  size_t part = 0;
+  for (const int output : {kPoleRows, kArmRows, kInsulatorRows, kConductorRows, kEarthRows}) {
+    for (int i = 0; i < rows[output]; i++, part++) {
+      UT_CHECK(is_text(same[part].table.c_str(), std::to_string(output).c_str()));
+    }
+  }
   const PlacedMesh again = mesh_of(same);
   UT_CHECK(std::equal(m.positions.begin(), m.positions.end(), again.positions.begin(), again.positions.end()) &&
            std::equal(m.indices.begin(), m.indices.end(), again.indices.begin(), again.indices.end()));

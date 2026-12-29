@@ -273,6 +273,14 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 - The keys aren't saved. After a file is loaded, they are there from the first `update` on.
 - For 10,000 copied parts they add about 7 ms to an update that changes something, and 0.5 MB.
 
+### The table of a part
+
+- **`GeneratedOutput::tables`** has the name of the table that each placement of `mesh` comes from, such as `fence posts`. `table(i)` takes the place in `PlacedMesh::placements`, and wires have a name too.
+- The name is the one in the assembly. For a single body, and for a table that is an output itself, it is the name of the output.
+- **If a part is drawn once although several tables have it,** the first table counts.
+- **The names belong to the block and not to the mesh.** Two blocks can share a mesh and have other names, if they show different outputs with equal parts. A change of only a name isn't announced, like that of the key of a copy's row.
+- Only C++ code can ask for them. No member of a face gives them.
+
 ## Spaces for a cut
 
 - **`generated_spaces(generated)`** (`generated_faces.h`) says which space is behind and in front of each face, and whether a space is solid or empty. The result has the type `RenderSpaces`, like that of `render_spaces()` for a complex.

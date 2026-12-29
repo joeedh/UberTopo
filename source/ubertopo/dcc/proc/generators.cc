@@ -163,8 +163,8 @@ void Generators::forget_unused()
   meshes_ = std::move(meshes);
 }
 
-/* The mesh, the copies and the rows' keys of the outputs that the block asks for. False if there can't be a mesh or its
- * copies, with the reason in @p next. That has the failures already. */
+/* The mesh, the copies, the rows' keys and the tables' names of the outputs that the block asks for. False if there can't
+ * be a mesh or its copies, with the reason in @p next. That has the failures already. */
 bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::RunResult &results, GeneratedOutput &next,
                       GeneratedRun &run)
 {
@@ -267,11 +267,12 @@ bool Generators::show(const ProcOps &ops, const ProcGraph &graph, const proc::Ru
   /* It keeps the search structures alive too, so while somebody has the old mesh, an undo finds both. */
   next.mesh = MeshPtr(next.picking, &next.picking->mesh());
   /* Made anew also if the mesh was found: another graph can have made it, or this one with other keys. */
-  auto row_keys = std::make_shared<GeneratedRowKeys>(std::span<const shape::PlacedBody>(bodies.data(), bodies.size()),
-                                                     results.copy_row_keys);
+  const std::span<const shape::PlacedBody> parts(bodies.data(), bodies.size());
+  auto row_keys = std::make_shared<GeneratedRowKeys>(parts, results.copy_row_keys);
   if (row_keys->size() > 0) {
     next.row_keys = std::move(row_keys);
   }
+  next.tables = std::make_shared<GeneratedTables>(parts, mesh);
   run.wires = next.mesh->wires;
   run.body_copies = next.mesh->copies.size();
   run.kinds_with_rooms = next.mesh->kinds_with_rooms;
