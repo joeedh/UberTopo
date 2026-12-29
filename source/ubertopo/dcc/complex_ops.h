@@ -315,10 +315,16 @@ template <geom::CoordType C> struct ComplexAddFace : EditCommand<C, ComplexAddFa
     std::vector<uint32_t> sizes;
     CDCC_TRY(read(ctx, verts, sizes));
     const std::string seed = ops_detail::optional_string(*ctx.inputs(), "seed");
+    const bool crossing = ctx.inputs()->get("crossing")->asBool();
     ops::AddFaceResult r;
     const coredcc::Status st = ops_detail::run_op(s, kLabel, "add face", r.issue, [&](topo::Editor<C> &ed) {
-      return ops::add_face<C>(ed, std::span<const topo::VertRef>(verts.data(), verts.size()),
-                              std::span<const uint32_t>(sizes.data(), sizes.size()), seed, r);
+      const topo::EditCode c = ops::add_face<C>(ed, std::span<const topo::VertRef>(verts.data(), verts.size()),
+                                                std::span<const uint32_t>(sizes.data(), sizes.size()), seed, r);
+      if (c != topo::EditCode::Ok || !crossing) {
+        return c;
+      }
+      const topo::FaceRef added(ed.find_id(topo::Grp::Faces, r.face).row);
+      return ed.set_may_cross(std::span<const topo::FaceRef>(&added, 1), true);
     });
     if (!st.ok() && r.issue.ok()) {
       /* the validation at the commit, or the regions; it names a corner if only the new face is at fault */
@@ -430,7 +436,10 @@ template <geom::CoordType C> coredcc::Status register_complex_ops(coredcc::Runti
       .input(not_kept(PropertyDef::listProp("loopSizes", PropertyDef::intProp("size")).access(PropAccess::Optional))
                  .description("How many corners each loop has, if the face has holes. Absent: the corners are one loop"))
       .input(not_kept(PropertyDef::stringProp("seed").access(PropAccess::Optional))
-                 .description("The new face's key comes from this and the corners. Give one only if the key is taken"));
+                 .description("The new face's key comes from this and the corners. Give one only if the key is taken"))
+      .input(not_kept(PropertyDef::boolProp("crossing").defaultValue(coredcc::PropValue::ofBool(false)))
+                 .description("Allows the new face to cross others that have this mark too, as "
+                              "ubertopo.complex.setCrossing does. If the face closes a solid, the mark does nothing"));
   add_version_input(add);
   add.output(PropertyDef::stringProp("faceKey").description("The key of the new face"))
       .output(PropertyDef::boolProp("turned").description("True if the face runs against the order given, which fits "
