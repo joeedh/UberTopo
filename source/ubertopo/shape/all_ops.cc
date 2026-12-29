@@ -9,6 +9,7 @@
 #include "ubertopo/proc/nodes/place/assembly.h"
 #include "ubertopo/proc/nodes/place/frame.h"
 #include "ubertopo/proc/nodes/place/layout.h"
+#include "ubertopo/proc/nodes/place/merge.h"
 #include "ubertopo/proc/nodes/place/placement.h"
 #include "ubertopo/proc/nodes/place/points.h"
 #include "ubertopo/proc/nodes/place/prototype.h"
@@ -42,7 +43,8 @@ bool add_all_ops(proc::OpTable &table, proc::string &why)
          proc::add_aggregate(table, why) && add_stand_ops(table, why) &&
          proc::add_row_ops(table, why) && proc::add_place_points(table, why) &&
          proc::add_place_joint(table, why) && proc::add_assembly_place(table, why) &&
-         proc::add_assembly_table(table, why) && proc::add_join_equal(table, why);
+         proc::add_assembly_table(table, why) && proc::add_join_equal(table, why) &&
+         proc::add_merge(table, why);
 }
 
 } // namespace ubertopo::shape
