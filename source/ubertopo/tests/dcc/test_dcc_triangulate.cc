@@ -259,14 +259,16 @@ void test_split_and_move()
   /* the option isn't remembered */
   UT_CHECK(has(t.raise({0, 0, 5}, nullptr).status(), SC::FailedPrecondition, "NonPlanarFace at face "));
 
-  /* through the bottom: the message names a face that is there after the refusal */
+  /* through the bottom: the message names faces that are there after the refusal */
   const cd::Status through = t.raise({2, 2, -1}, &yes).status();
-  UT_CHECK(has(through, SC::FailedPrecondition, "ubertopo.complex.setPositions: Invalid (FaceIntersection) at face "));
+  UT_CHECK(has(through, SC::FailedPrecondition, "ubertopo.complex.setPositions: Invalid (FaceIntersection) at faces "));
   const std::string m = through.message();
-  const size_t at = m.find("at face ");
-  PersistentId named;
-  UT_CHECK(at != std::string::npos && dcc::parse_id_key(std::string_view(m).substr(at + 8, 32), &named) &&
+  const size_t at = m.find("at faces ");
+  PersistentId named, other;
+  UT_CHECK(at != std::string::npos && dcc::parse_id_key(std::string_view(m).substr(at + 9, 32), &named) &&
            t.live(named));
+  UT_CHECK(at != std::string::npos && dcc::parse_id_key(std::string_view(m).substr(at + 46, 32), &other) &&
+           t.live(other) && !(named == other));
   UT_CHECK(content_hash(t.k()) == h0);
   UT_CHECK(t.r.ex.redo(t.r.ctx).ok() && content_hash(t.k()) == h1);
 
