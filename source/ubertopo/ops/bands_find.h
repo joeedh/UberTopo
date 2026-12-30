@@ -3,7 +3,8 @@
 /** \file
  * Where parallel cuts go through one flat face (bands.h): from the outline, the
  * holes and the cuts that their corners lie on, to the pairs of corners to
- * connect. It needs no editor and changes nothing. Included by bands.cc.
+ * connect. It needs no editor and changes nothing. Included by bands.cc, and by
+ * shape/deform/ for shapes.
  *
  * Every corner has a level: 2 k + 1 on cut k, 2 k between the cuts k - 1 and k.
  * The levels are given, not computed from the coordinates, so a new corner is on

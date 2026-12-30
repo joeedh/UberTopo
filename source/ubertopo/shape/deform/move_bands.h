@@ -1,0 +1,39 @@
+#pragma once
+
+/* Turns or bends a shape: cuts it into bands and moves their corners by a formula. What the ops shape.twist and
+ * shape.bend have in common (docs/plans/2026-12-29-graph-bending/ops.md). */
+
+#include "ubertopo/shape/deform/band_cuts.h"
+
+namespace ubertopo::shape {
+
+/** Not an agreed column, but one that move_bands() writes: an int, the band that a face is in (BandCuts::Piece). */
+inline constexpr const char *kBandColumn = "band";
+
+/** The most that one band may turn. */
+inline constexpr double kMostBandDegrees = 45;
+
+/** Where a place goes, both in the frame of the axis and in metres. The change begins at z = 0, and at z = @p length
+ * everything has turned by @p angle, in radians.
+ *
+ * - What is before the beginning stays, and what is beyond the length moves as one rigid piece.
+ * - Every plane square to the axis stays flat and keeps its form, as the points between two cuts go to places on a
+ *   straight line between what the formula says at both.
+ * - An angle of 0 moves nothing, and the formula has to say so itself.
+ * - The bits have to be the same on every machine: + - * /, std::sqrt and detmath. */
+using BandFormula = double3 (*)(const double3 &p, double length, double angle);
+
+/** The changed shape, or null if the call has failed.
+ *
+ * - A piece that is no longer flat becomes triangles. That is decided as if its band turned by kMostBandDegrees or half
+ *   of it, both ways, and not by the real angle, so that another angle doesn't change any id.
+ * - A face that is neither cut nor divided keeps its id. A piece gets one from the face and its corners, and a new
+ *   point one from the edge and the number of the cut. Pieces have the draw key and all columns of their face.
+ * - The spaces stay as they are.
+ *
+ * Fails, with the name of the op and what is wrong, for a length that isn't above 0, numbers that aren't finite, a
+ * number of bands that isn't from 1 to kMostBands, bands that are too narrow or turn too far, points that would be
+ * too far from the origin, two corners that fall together, and a face that has no area left. */
+proc::ObjectPtr move_bands(proc::OpCall &call, const Shape &s, const Bands &bands, BandFormula formula);
+
+} // namespace ubertopo::shape
