@@ -84,7 +84,7 @@ The road and the ground stay one body. The drive and the closing piece are parts
 | Message | What to do |
 |---|---|
 | `the drive's line is closed`, `… has bends` or `… has a profile` | Take the output `drive` of `road.mouth`, laid on the ground with `ground.drape` |
-| `the drive's line ends at the edge of the road, and it has to end 4 m before it` | The same. This is usually the output `line` |
+| `the drive's line ends at the edge of the road, and it has to end 5 m before it` | The same. This is usually the output `line` |
 | `the drive's line ends 0.5 m beside the middle of the mouth`, or `the last piece … has another direction than the mouth` | The same. This is the line of another drive |
 | `the piece between the drive and the road would have to climb 1.61 m within 2 m at one side, and at most 0.5 m for each metre are possible` | Take a larger `apron_length` in `road.mouth`. If the number is very large, the line isn't on the ground |
 | `the last piece of the drive's line is steeper than 45 degrees` | Lay the line on the bed of step 3 |
@@ -96,23 +96,24 @@ The road and the ground stay one body. The drive and the closing piece are parts
 
 The ground can only follow the piece as closely as its samples allow. **If the piece is steep, make it longer:** a larger `apron_length` helps, and a larger `below` doesn't.
 
-| Where, with samples 2 m apart | `apron_length` | Ground that comes through |
-|---|---|---|
-| Roads up to 15%, drives of up to 44 degrees off a right angle | 4 | At most 2 mm |
-| Roads of 20% to 25%, at a right angle | 4 | At most 2 mm |
-| Roads of 20% to 25%, slanted drives | 4 | Up to 8 mm, and 24 mm at 44 degrees |
-| The same | 5 | At most 2 mm |
-| Bends with a radius of 10 m or more, roads up to 10% | 4 | At most 13 mm |
-| The same bends, roads of 15% to 25% | 4 | Up to 72 mm on the inside of the bend |
-| The same | 5 | At most 12 mm |
-| Hillsides of 10% across the road, roads up to 10% | 4 | Up to 6 mm |
-| Hillsides of 15% across the road, roads up to 10% | 4 | Up to 27 mm |
-| The same | 6 | At most 3 mm |
+| Where, with samples 2 m apart | Most ground through the piece with `apron_length` 4 | 5, the default | 6 |
+|---|---|---|---|
+| Roads up to 25%, at a right angle | 2 mm | 0.4 mm | 0 |
+| Roads up to 15%, drives up to 44 degrees off a right angle | 2 mm | 0.2 mm | 0 |
+| Roads of 20% to 25%, the same drives | 24 mm | 2 mm | 0.3 mm |
+| Bends with a radius of 10 m or more, roads up to 10% | 13 mm | 4 mm | 4 mm |
+| The same bends, roads of 15% to 25% | 72 mm | 12 mm | 5 mm |
+| Hillsides of 10% across the road, roads up to 10% | 7 mm | 4 mm | 3 mm |
+| Hillsides of 15% across the road, roads up to 10% | 27 mm | **7 mm** | 5 mm |
+| Hillsides of 20% across the road, roads up to 10% | 186 mm, or refused | **43 mm, or refused** | **7 mm** |
+| A drive 12 m wide, roads up to 25% | 54 mm | **6 mm** | 3 mm |
 
-These are measured on the triangles that are drawn, with drives 5 m wide and the default sizes. A drive 12 m wide on a road of 25% needs an `apron_length` of 6 or more.
+These are measured on the triangles that are drawn, with the other sizes at their defaults and drives 5 m wide where nothing else is said. The goal is at most 5 mm, and 15 mm in bends. The bold numbers miss it.
 
-- **`apron_length` 5 does in most places.** The default of 4 is for roads that aren't steep.
-- **Beside the piece** the ground is up to 0.35 m lower than its upper edge, and mostly 0.15 to 0.2 m.
+- **What still misses the goal with the default:** hillsides of 15% or more across the road, and very wide drives on roads of 25%.
+- **What cures it:** `apron_length` 6, and 7 on hillsides of 20%, where it leaves 5 mm.
+- **Tight bends of steep roads** are refused earlier, by `terrain.level_along`: a radius below 12 m at 15%, and below 18 m at 25%.
+- **Beside the piece** the ground is up to 0.3 m lower than its upper edge, and mostly 0.15 to 0.2 m.
 
 ## Samples that are far apart
 
@@ -123,10 +124,11 @@ With samples 5 m apart the ground follows the piece less closely. On roads up to
 | Up to 5% | 0.15 | 0.4 |
 | Up to 10% | 0.25 | 0.6 |
 | Up to 15% | 0.3 | 0.75 |
+| Up to 25% | 0.4 | 1 |
 
-- This holds for drives of up to 44 degrees off a right angle, for bends with a radius of 20 m or more, and for drives up to 8 m wide. At most 3 mm of ground comes through, and 8 mm in bends at 15%.
-- With the default `below`, up to 25 cm came through in bends of steep roads.
-- **For steeper roads take samples 2 m apart.** In bends of 25% a `below` of 0.4 still left 15 mm.
+- This holds for drives of up to 44 degrees off a right angle, for bends with a radius of 20 m or more, and for drives up to 8 m wide. At most 3 mm of ground comes through.
+- With the default `below`, up to 17 mm came through at 10%, and 71 mm at 15%.
+- **Bends of roads of 25%** need a radius of about 32 m with these samples. `terrain.level_along` refuses tighter ones.
 
 ## Limits
 

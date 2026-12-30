@@ -65,7 +65,7 @@ void test_by_hand()
   MouthBench b(c);
   b.run_ok();
   const Mouth &m = b.mouth();
-  UT_CHECK(m.side == kLeft && view(m.lane) == "left" && m.width == 5 && m.apron_length == 4);
+  UT_CHECK(m.side == kLeft && view(m.lane) == "left" && m.width == 5 && m.apron_length == 5);
   UT_CHECK(near_to(m.toward_x, 0) && near_to(m.toward_y, -1));
   UT_CHECK(m.edge.size() == 21);
   /* the drive's right side, seen towards the road, is in the west */
@@ -80,7 +80,7 @@ void test_by_hand()
   UT_CHECK(has_rows(left[1], {{0, 2}, {155.5, 2}, {159.5, 0.1}, {164.5, 0.1}, {168.5, 2}}));
   UT_CHECK(has_rows(b.lanes().side[kRight][0], {{0, 3.5}}) && has_rows(b.lanes().side[kRight][1], {{0, 2}}));
   UT_CHECK(near_to(b.line().y(1), 6.5) && near_to(b.line().z(1), 114.65));
-  UT_CHECK(near_to(b.body_line().y(1), 10.5) && near_to(b.body_line().z(1), 115.05));
+  UT_CHECK(near_to(b.body_line().y(1), 11.5) && near_to(b.body_line().z(1), 115.15));
   UT_CHECK(good("by hand", c));
 }
 
@@ -432,7 +432,7 @@ void test_threads()
 
 /* The mouths of plain_mouth() and bent(). */
 const char *const kHashes[] = {
-    "9eff664573ef8826da18bf1759fa04ec",
+    "688ec94268a392fbd6a24a57b4171077",
     "af91cfd1c0f38a794437aa44ed6cdc81",
 };
 std::vector<std::string> hashes_now()

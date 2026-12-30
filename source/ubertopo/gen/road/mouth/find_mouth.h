@@ -13,7 +13,7 @@ struct MouthSettings {
   /** On the side nearer to the beginning of the road's line, and on the other one. */
   double radius_before = 4, radius_after = 4;
   double depth = 3;
-  double apron_length = 4;
+  double apron_length = 5;
   /** The key of the lane, or empty for the outermost one of the class `lane`. */
   string lane;
 };

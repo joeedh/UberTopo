@@ -147,18 +147,15 @@ inline std::vector<LieGroup> lie_groups()
       }
     }
   }
-  /* What the guide says for steeper roads: a longer piece. */
   for (const auto &[grade, radius] : std::vector<std::array<double, 2>>{{0.15, 12}, {0.2, 13}, {0.25, 22}}) {
-    ApronCase c = bent_apron(radius, true, grade);
-    c.mouth.drives[0].apron_length = 5;
-    bent.cases.push_back({percent(grade) + ", radius " + std::to_string(int(radius)) + " inside, 5 m long", c});
+    const std::string name = percent(grade) + ", radius " + std::to_string(int(radius)) + " inside";
+    bent.cases.push_back({name, bent_apron(radius, true, grade)});
   }
   out.push_back(bent);
   LieGroup hill{"hillsides", kStraight, kDeep, {}};
   for (const double across : {-0.1, 0.1}) {
     for (const double grade : {0.0, 0.1}) {
       ApronCase c = straight_apron(grade);
-      c.mouth.drives[0].apron_length = 5;
       c.ground = [=](double x, double y) { return 100 + grade * x + across * y; };
       hill.cases.push_back({percent(across) + " across, " + percent(grade), c});
     }
@@ -188,6 +185,7 @@ inline std::vector<LieGroup> lie_groups()
     steep.cases.push_back({"at " + std::to_string(int(angle)) + " degrees", c});
   }
   ApronCase rising = straight_apron(0.1);
+  rising.mouth.drives[0].apron_length = 4;
   rising.ground = [](double x, double y) { return 100 + 0.1 * x + 0.15 * y; };
   steep.cases.push_back({"15% across, 10%", rising});
   out.push_back(steep);

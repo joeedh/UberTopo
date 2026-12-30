@@ -39,17 +39,17 @@ bool good(const char *what, const ApronCase &c, int rows)
 
 void test_results()
 {
-  UT_CHECK(good("level", straight_apron(0), 8));
-  UT_CHECK(good("10%", straight_apron(0.1), 8));
-  UT_CHECK(good("25% down, on the right side", straight_apron(-0.25, 90, false), 8));
+  UT_CHECK(good("level", straight_apron(0), 10));
+  UT_CHECK(good("10%", straight_apron(0.1), 10));
+  UT_CHECK(good("25% down, on the right side", straight_apron(-0.25, 90, false), 10));
   UT_CHECK(good("slanted", straight_apron(0.1, 46), 10));
-  UT_CHECK(good("in a tight bend", bent_apron(10, true, 0.1), 8));
-  UT_CHECK(good("outside a bend", bent_apron(12, false, -0.1), 8));
+  UT_CHECK(good("in a tight bend", bent_apron(10, true, 0.1), 10));
+  UT_CHECK(good("outside a bend", bent_apron(12, false, -0.1), 10));
 
   ApronCase several = straight_apron(0.05);
   several.mouth.drives.push_back(drive_of({{"gate", 30, -40}, {"road", 30, 0}}));
   several.mouth.drives.push_back(drive_of({{"gate", 25, 40}, {"road", 22, 0}}));
-  UT_CHECK(good("three drives", several, 8));
+  UT_CHECK(good("three drives", several, 10));
 
   ApronCase coarse = straight_apron(0.05);
   coarse.spacing = 5;
@@ -76,12 +76,12 @@ void test_by_hand()
   const Path &line = b.line();
   const Mouth &mouth = b.mouth();
   /* The road's middle is 0.12 m above ground at 100 m, and the lanes fall to its edge. */
-  UT_CHECK(std::fabs(line.y(line.size() - 1) - mouth.middle().y - 4) < 1e-9);
+  UT_CHECK(std::fabs(line.y(line.size() - 1) - mouth.middle().y - 5) < 1e-9);
   UT_CHECK(std::fabs(line.z(line.size() - 1) - 100.1) < 1e-3);
   UT_CHECK(mouth.middle().z < 100.12 && mouth.middle().z > 99.9);
   const Shape &piece = b.piece();
-  UT_CHECK(is_text(counts_text(piece.faces(), "class"), "180 bottom 58 side 180 top"));
-  UT_CHECK(is_text(counts_text(piece.faces(), "material"), "418 gravel"));
+  UT_CHECK(is_text(counts_text(piece.faces(), "class"), "220 bottom 62 side 220 top"));
+  UT_CHECK(is_text(counts_text(piece.faces(), "material"), "502 gravel"));
   UT_CHECK(piece.spaces().size() == 1);
   /* the first row is level, and 0.4 m thick */
   const double y = line.y(line.size() - 1);
@@ -183,7 +183,7 @@ template <typename Change> ApronCase changed(const Change &change)
   change(c);
   return c;
 }
-/** Whether both ops refuse this line for the drive. The body has to end at (0, 10.5), at 100.1 m. */
+/** Whether both ops refuse this line for the drive. The body has to end at (0, 11.5), at 100.1 m. */
 bool both_refuse(const CurveOf &line, const char *part)
 {
   ApronCase c = straight_apron(0.1);
@@ -202,35 +202,35 @@ bool both_refuse(const PathPoints &points, const char *part)
 void test_wrong_lines()
 {
   CurveOf closed;
-  closed.points = {{"a", 0, 40, 100}, {"b", 0, 10.5, 100}, {"c", 20, 30, 100}};
+  closed.points = {{"a", 0, 40, 100}, {"b", 0, 11.5, 100}, {"c", 20, 30, 100}};
   closed.closed = true;
   UT_CHECK(both_refuse(closed, "the drive's line is closed; take the output drive of road.mouth"));
   CurveOf bent;
-  bent.turns = {{"a", 20, 60}, {"b", 0, 40, 10}, {"c", 0, 10.5}};
+  bent.turns = {{"a", 20, 60}, {"b", 0, 40, 10}, {"c", 0, 11.5}};
   UT_CHECK(both_refuse(bent, "the drive's line has bends"));
   CurveOf profile;
-  profile.turns = {{"a", 0, 40}, {"b", 0, 10.5}};
-  profile.heights = {{0, 100}, {29.5, 100}};
+  profile.turns = {{"a", 0, 40}, {"b", 0, 11.5}};
+  profile.heights = {{0, 100}, {28.5, 100}};
   UT_CHECK(both_refuse(profile, "the drive's line has a profile"));
 
   UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 6.5, 100}},
-                       "the drive's line ends at the edge of the road, and it has to end 4 m before it"));
+                       "the drive's line ends at the edge of the road, and it has to end 5 m before it"));
   UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 5.5, 100}},
                        "the drive's line ends 1 m behind the edge of the road"));
-  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 12.5, 100}},
-                       "the drive's line ends 6 m before the edge of the road"));
-  UT_CHECK(both_refuse(PathPoints{{"a", 0.5, 40, 100}, {"b", 0.5, 10.5, 100}},
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 13.5, 100}},
+                       "the drive's line ends 7 m before the edge of the road"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0.5, 40, 100}, {"b", 0.5, 11.5, 100}},
                        "the drive's line ends 0.5 m beside the middle of the mouth"));
-  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 5, 14, 100}, {"c", 0, 10.5, 100}},
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 5, 15, 100}, {"c", 0, 11.5, 100}},
                        "the last piece of the drive's line has another direction than the mouth"));
-  UT_CHECK(both_refuse(PathPoints{{"a", 0, 4, 100}, {"b", 0, 10.5, 100}},
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 4, 100}, {"b", 0, 11.5, 100}},
                        "the last piece of the drive's line has another direction than the mouth"));
   /* not laid on the ground, and laid on other ground */
-  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 0}, {"b", 0, 10.5, 0}},
-                       "the piece between the drive and the road would have to climb 100.24 m within 4 m at one side"));
-  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 102.5}, {"b", 0, 10.5, 102.5}},
-                       "the piece between the drive and the road would have to go down 2.76 m within 4 m at one side"));
-  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 11, 100}, {"c", 0, 10.5, 100.6}},
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 0}, {"b", 0, 11.5, 0}},
+                       "the piece between the drive and the road would have to climb 100.24 m within 5 m at one side"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 102.5}, {"b", 0, 11.5, 102.5}},
+                       "the piece between the drive and the road would have to go down 2.76 m within 5 m at one side"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 12, 100}, {"c", 0, 11.5, 100.6}},
                        "the last piece of the drive's line is steeper than 45 degrees"));
 }
 
@@ -304,12 +304,12 @@ void test_threads()
 
 /* Of exact_aprons(): for each drive the ground and the piece. */
 const char *const kHashes[] = {
-    "64e24833cfe8e9efb0626ba541dfbc31",
-    "1835774dc9b69a0bc8cb4ad8626a44ce",
-    "57b41b5bb34cd19e951c5cb8997665de",
-    "d99ec047311dbfa8bf520f273bd8ce9d",
-    "256e56aaddcbde9de90ee9ca066741d9",
-    "708a07428bb82d0f2d8d026c64a558ff",
+    "0cc75633e0f70ad71c94b068d8d5423f",
+    "f0a153e4cc3c402102c675d9c8a566e5",
+    "51fdb111b8d60573234c30d385b77937",
+    "548367abcd9099296dec539d50a6f1b6",
+    "c9e0d179e30ded6c43af634582beeaa5",
+    "37f44a1c6d6f9b70283ba62a587c570a",
 };
 
 } // namespace
