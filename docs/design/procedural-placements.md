@@ -41,7 +41,7 @@ Everything is in `source/ubertopo/proc/nodes/place/`. It knows no geometry and d
 | `joint.*` | The kinds of joint, their limits, and `attached_frame()`, the one function that calculates where an attached part stands | – |
 | `place_mate.cc` | `place.joint` and the enum `joint`. The op shares its code with `place.mate` | `add_place_joint` |
 | `assembly_place.cc`, `assembly_pose.*` | `assembly.place`, the list `pose`, and the frames of posed parts | `add_assembly_place` |
-| `assembly.*` | `read_assembly`, the reader for hosts, which isn't an op. Also `assembly.table` | `add_assembly_table` for `assembly.table` |
+| `assembly.*` | `read_assembly`, the reader for hosts, which isn't an op. Also `assembly.table` and `assembly.merge` | `add_assembly_table` and `add_assembly_merge` for these two |
 
 - **The order:** `add_compare_op` and `add_collection_ops` come first, then the functions in the order of the table.
 - **They are separate** so that a host needs the types for frames and prototypes only if it uses them. A host that wants all ops, also those of `shape/` and `gen/`, calls `generators::add_all_ops()` (`gen/all_ops.h`).

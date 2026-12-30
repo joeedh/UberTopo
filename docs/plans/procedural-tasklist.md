@@ -163,6 +163,7 @@ What the [small site](2026-12-28-small-site-outcome.md#what-is-open) left. How t
 - **10, straight skeleton:** moving an outline inwards (`profile.inset`), and buildings with other outlines from a table.
 - **When a generator needs them:** arrays (parts in a row, a grid or a ring).
 - **`merge`:** a line with two kinds of mast needs it, so it has a [plan](2026-12-29-merge-tables.md), approved (PD-048). **Both stages are built:** the op ([stage 1](2026-12-29-merge-tables/stage-1-op.md), [guide](../design/procedural-assembly-copies.md#putting-two-tables-together)) and forgedcc ([stage 2](2026-12-29-merge-tables/stage-2-forgedcc.md)).
+- **One object for a whole power line:** [plan](2026-12-29-one-line-object.md), approved (PD-050). The op `assembly.merge` is built ([stage 1](2026-12-29-one-line-object/stage-1-op.md)). forgedcc's mast line comes next.
 
 ## Later, not approved yet
 

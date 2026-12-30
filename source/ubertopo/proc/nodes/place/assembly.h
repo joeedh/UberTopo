@@ -164,5 +164,12 @@ bool add_assembly_place(OpTable &table, string &why);
  * assembly, so the ids stay, and with them the keys of the copies (RunOptions::copy_row_keys). The table needs
  * add_assembly_ops() first, which doesn't call this function either. */
 bool add_assembly_table(OpTable &table, string &why);
+/** The most tables that assembly.merge gives, and the most bytes in a name that it makes. */
+inline constexpr int kMostMergedTables = 4096;
+inline constexpr int kMostMergedName = 4096;
+/** Adds the exact op `assembly.merge`: the tables of `first`, and then those of `second` with `prefix` before their
+ * names. The tables are the same values, as with `assembly.table`. An id or a name that both have is an error. The table
+ * needs add_assembly_ops() first, which doesn't call this function either. */
+bool add_assembly_merge(OpTable &table, string &why);
 
 } // namespace ubertopo::proc

@@ -1,10 +1,10 @@
 /* Wires between masts that are copies of finished assemblies (docs/plans/2026-12-29-wires-between-copies.md): the two ends
  * of each wire against a search over all insulators, on lines of one or two kinds of masts with poses. The other checks
  * are on groups, copies of copies, the mistakes that the ops notice, and the texts data/proc/mast_line.* and
- * mast_line_merged.*, whose wires are the same. Lines with three kinds of masts use `merge`, too.
+ * mast_line_merged.*, whose wires are the same, and mast_line_one.*, which has all of it in one assembly. Lines with three kinds of masts use `merge`, too.
  *
  *   test_shape_mast_wires              the tests
- *   test_shape_mast_wires --write DIR  writes the texts of both graphs and their hashes to DIR
+ *   test_shape_mast_wires --write DIR  writes the texts of all graphs and their hashes to DIR
  *   test_shape_mast_wires --times      times with 300 to 20,000 masts */
 
 #include "support/proc_copy_row_keys.h"
@@ -583,6 +583,53 @@ void test_merged_texts()
   UT_CHECK(arms.find("mate")->text(9) == "revolute" && arms.find("mate")->text(10) == "fastened");
 }
 
+/* The assembly of the whole line has the tables of the separate ones, with the same places and wires. */
+void test_one_assembly()
+{
+  namespace merged = mast_line_merged;
+  namespace whole = mast_line_one;
+  MastLineBench apart(mast_line_merged_defs()), one(mast_line_one_defs());
+  check_texts(one, "mast_line_one");
+  apart.run_ok();
+  const AssemblyTables &line = one.tables(whole::kLine);
+  constexpr const char *kNames[] = {"poles",      "arms", "insulators", "tower poles", "tower arms", "tower insulators",
+                                    "wires"};
+  UT_CHECK(line.size() == 7 && reports_text(line) == "");
+  for (int t = 0; t < line.size(); t++) {
+    UT_CHECK(view(line.name(t)) == kNames[t]);
+    const AssemblyTables &from = apart.tables(t < 3 ? merged::kMasts : t < 6 ? merged::kTowers : merged::kWires);
+    const Collection &rows = line.items(t), &want = from.items(t < 6 ? t % 3 : 0);
+    UT_CHECK(rows.size() == want.size());
+    if (t == 6) {
+      std::multiset<WireCurve> before, now;
+      add_curves(want, before);
+      add_curves(rows, now);
+      UT_CHECK(now.size() == 18 && now == before);
+      continue;
+    }
+    const Placements a = placements_of(rows), b = placements_of(want);
+    for (int row = 0; row < rows.size(); row++) {
+      /* The ids of arms and insulators differ, because the groups have two more nodes for the material. */
+      UT_CHECK(same_frame(a.frame(row), b.frame(row)));
+      UT_CHECK(rows.find("material")->text(row) == (t < 3 ? "steel" : "red steel"));
+    }
+  }
+  PartKeys want;
+  const Collection &places = one.coll(whole::kPlaces);
+  for (int t = 0; t < 6; t++) {
+    const Collection &rows = line.items(t);
+    for (int row = 0; row < rows.size(); row++) {
+      const int at = places.ids()->all().index_of((*rows.find("copy_of")->refs())[row]);
+      const std::string key(places.find("key")->text(at));
+      if (!key.empty()) {
+        want[(*rows.ids())[row]] = key;
+      }
+    }
+  }
+  UT_CHECK(is_text(wrong_keys(one.r.copy_row_keys, want), ""));
+  UT_CHECK(one.coll(whole::kFree).size() == 6);
+}
+
 /* ---- Times ---- */
 
 void print_times()
@@ -623,6 +670,7 @@ int main(int argc, char **argv)
   if (argc == 3 && !strcmp(argv[1], "--write")) {
     write_mast_line_files(argv[2], "mast_line", mast_line_defs());
     write_mast_line_files(argv[2], "mast_line_merged", mast_line_merged_defs());
+    write_mast_line_files(argv[2], "mast_line_one", mast_line_one_defs());
     return ut_test_end();
   }
   if (argc == 2 && !strcmp(argv[1], "--times")) {
@@ -638,5 +686,6 @@ int main(int argc, char **argv)
   test_mistakes();
   test_texts();
   test_merged_texts();
+  test_one_assembly();
   return ut_test_end();
 }

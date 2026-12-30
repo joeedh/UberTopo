@@ -404,4 +404,3 @@ The two questions are in [the plan](plans/2026-12-29-one-line-object.md#for-the-
 
 - **Approved:** a line with several kinds of mast is one object, so that a click selects all of it. Known: an error in the wires then hides the masts too, and a cut no longer reports a wire that goes through a mast.
 - **Approved:** an op that puts two assemblies together, now and not later as the session had recommended.
-- PD-049 is the number of another plan, bending and twisting shapes in graphs.

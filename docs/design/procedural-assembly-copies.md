@@ -1,6 +1,6 @@
 # Copies of an assembly, each in its own pose
 
-Status: built in stage 4 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-4-copies.md)). [Wires between copies](#wires-between-copies) came later ([plan](../plans/2026-12-29-wires-between-copies.md), [outcome](../plans/2026-12-29-wires-between-copies/stage-1-ops.md)), and so did [`merge`](#putting-two-tables-together) ([plan](../plans/2026-12-29-merge-tables.md), [outcome](../plans/2026-12-29-merge-tables/stage-1-op.md)).
+Status: built in stage 4 of [plan 9](../plans/2026-12-28-small-site.md) ([outcome](../plans/2026-12-28-small-site-outcome/stage-4-copies.md)). [Wires between copies](#wires-between-copies) came later ([plan](../plans/2026-12-29-wires-between-copies.md), [outcome](../plans/2026-12-29-wires-between-copies/stage-1-ops.md)), and so did [`merge`](#putting-two-tables-together) ([plan](../plans/2026-12-29-merge-tables.md), [outcome](../plans/2026-12-29-merge-tables/stage-1-op.md)). [`assembly.merge`](#the-whole-line-as-one-object) is the newest ([plan](../plans/2026-12-29-one-line-object.md), [outcome](../plans/2026-12-29-one-line-object/stage-1-op.md)).
 
 This page is for people who make a graph with `assembly.place`. It needs [procedural-placements.md](procedural-placements.md), which explains frames, connectors and [joints](procedural-placements.md#joints-parts-that-turn-or-slide).
 
@@ -202,6 +202,53 @@ If both tables have a column `frame`, some columns may be missing in one of them
 | Change one part of a split table with `place.at` | Its rows get new ids, so refs from the other part lead nowhere |
 | Merge the state of a simulation with new rows from the same node in every step | The node makes the same ids each time, which is an error |
 
+## The whole line as one object
+
+A click selects an object. So if one click should select the whole line, all of it has to be in one assembly that one object shows. `assembly.merge` puts two assemblies together:
+
+| Input | What it takes |
+|---|---|
+| `first` | An assembly. Its tables come first and keep their names |
+| `second` | Another assembly. Its tables come after them |
+| `prefix` | A text that is put before every table name of `second`. Default: empty |
+
+For the [line with two kinds of mast](#two-kinds-of-mast-in-one-line):
+
+1. **`assembly.merge`** with the copied masts as `first`, the copied towers as `second`, and `prefix` = `tower `. The result has `poles`, `arms`, `insulators`, `tower poles`, `tower arms` and `tower insulators`.
+2. **`assembly.add`** with this result as `before` adds the wires.
+3. **One object** shows this output.
+
+- **The parts don't change:** rows, ids, refs, columns and the keys of the copies stay. A part of one assembly can be attached to a part of the other.
+- **The prefix is used as it is.** End it with a space, or `tower` makes `towerpoles`.
+- **For more than two assemblies,** use the result as `first` of the next `assembly.merge`. As `second` it would get two prefixes, as in `a b poles`.
+- **Later nodes need the new names,** for example `assembly.table` with `tower poles`.
+- **Tables are never joined into one.** That is what [`merge`](#putting-two-tables-together) does.
+- **A complete graph** is `source/ubertopo/tests/data/proc/mast_line_one.graph.txt`.
+
+### Materials
+
+With an object for each kind, each kind can have the material of its object. In one object the parts need the column `material`:
+
+- **Set it on the poles** in the group that makes the mast, with `column.text` and `attr.set`, before `place.connectors`. Arms and insulators inherit it.
+- **Set it in every kind of mast.** If only one has it, the wire ends of the kinds have different columns, and `merge` stops.
+- **Give `wire.span` a `material` too.** Otherwise the wires look like the insulators, whose column they inherit.
+- **Materials are found by their name.** If one is renamed in the document, it has to be renamed in the graph too.
+
+### When separate objects are better
+
+- **To find wires that go through a mast:** a cut marks them only if masts and wires are different objects.
+- **To keep the masts visible while the wires have an error:** in one object, an error hides everything.
+- **To hide one kind,** or to give it other shadows or smooth normals.
+
+### Traps of `assembly.merge`
+
+| What you do | What happens |
+|---|---|
+| Join bodies with `body.realize` afterwards and change `prefix` | The faces get other random numbers, because these also depend on the table's name |
+| Join bodies with `body.realize` after the wires were added | An error: wires can't be part of a joined body. Join before adding them |
+| Give out both assemblies and the merged one from a group | The tables are stored twice. Give out only the merged one |
+| Merge assemblies with many tables again and again | The result can have at most 4,096 tables, also if they have no rows, and a new name at most 4,096 bytes |
+
 ## Ids, refs and the way back to a copy
 
 - **Id of a part in a copy:** from the id of the row in `frames` and the id of the part. It doesn't depend on the pose, on the order of the rows or on the other copies.
@@ -275,6 +322,16 @@ const string *key = result.copy_row_keys.find(placement); /* "north_east", or nu
 | `the column "scale" of first has values of the type int, but in a table with frames it has to have the type float` | The same. This is an error with `common_only` too, because all sizes would become 1 |
 | `first has the column "connector_of", and second has "attached_to", which would both name a parent; …` | The parts of one table are only placed on a connector, and those of the other are attached. Use `place.mate` for the first ones too. If you take out `connector_of` and `connector` instead, these parts stay in the air when a joint below them moves |
 
+**Errors of `assembly.merge`:**
+
+| Message | What to do |
+|---|---|
+| `first and second both have a table "poles"; set prefix, …` | Set `prefix`, for example to `tower ` |
+| `the table "poles" of second gets the name "b poles", but first has a table with this name; …` | Use another prefix |
+| `the id … is in both, in row 0 of the table "poles" of first and in row 0 of the table "poles" of second; …` | Both have the same part, for example because both come from the same `assembly.place`. Another prefix doesn't help. Take the part out of one of them |
+| `first has 4096 tables and second has 4096, but the result can have at most 4096` | Put tables with the same columns together with `merge` first |
+| `with prefix, the name of the table "poles" of second has more than 4096 bytes` | Use a shorter prefix |
+
 ## Times
 
 Release, clang-cl, a mast of 4 parts with 2 joints. The times are those of the op alone.
@@ -287,3 +344,5 @@ Release, clang-cl, a mast of 4 parts with 2 joints. The times are those of the o
 **Pairs for wires:** `attr.join_equal` with two columns takes 1.6 ms for 1,200 ends and 52 to 57 ms for 40,000. `assembly.table` takes no measurable time. Wires that all have different spans cost much more, about 0.17 ms for each.
 
 **`merge`** with 100,000 rows in each table takes 22 ms with one column and 59 ms with 17.
+
+**`assembly.merge`** with 100,000 rows in each assembly takes about 26 ms with one table in each and 50 ms with ten. The same ten tables moved with `assembly.table` and `assembly.add` take 442 ms. The prototype was measured, before the limits were added.

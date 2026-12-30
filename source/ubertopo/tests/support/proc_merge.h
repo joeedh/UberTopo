@@ -28,6 +28,13 @@ inline std::string add_merged(DefMaker &d, const std::string &first, const std::
   return d.add("merge", {{"first", first}, {"second", second}, {"common_only", flag_value(common_only)}});
 }
 
+/** One assembly of two, with @p prefix before the names of the second one. */
+inline std::string add_joined_parts(DefMaker &d, const std::string &first, const std::string &second,
+                                    const std::string &prefix = "")
+{
+  return d.add("assembly.merge", {{"first", first}, {"second", second}, {"prefix", text_value(prefix.c_str())}});
+}
+
 /** How `merged` differs from the rows of @p first and then those of @p second, in ids, draw keys and the columns that
  * both have; empty if not at all. Which columns it has otherwise isn't compared. */
 inline std::string merge_difference(const Collection &merged, const Collection &first, const Collection &second)
