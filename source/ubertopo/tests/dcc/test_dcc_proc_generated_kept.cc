@@ -57,6 +57,7 @@ constexpr Kept kKept[] = {
     {"curved-street-1", "90cb81eafc29b467cdf0f586bb332e72", "90cb81eafc29b467cdf0f586bb332e72", true},
     {"curved-parts-1", "613349e91f9f4c68ec426bb3b31c31e0", "613349e91f9f4c68ec426bb3b31c31e0", true},
     {"road-barrier-1", "e2f4a0ad154183835977f4c1757e140e", "e2f4a0ad154183835977f4c1757e140e", true},
+    {"outline-house-1", "130a7b2780f3b379327bc1ee43dca264", "130a7b2780f3b379327bc1ee43dca264", true},
 };
 
 std::string bytes_hash(const std::vector<uint8_t> &bytes)

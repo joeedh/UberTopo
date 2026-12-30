@@ -1,0 +1,5 @@
+First: Ready, output "": 48 triangles of 21 faces, 1 placements, 0 wires
+  outputs: items
+  m2:  530.94
+  faces: fc7ea4751eb71fabd6d9b34fef28cccf
+tables: b64110af2b82a0e8c5c10a0d7f94fa85
