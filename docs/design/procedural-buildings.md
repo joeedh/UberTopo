@@ -2,7 +2,7 @@
 
 Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), merged on 2026-12-24 ([UberTopo#15](https://github.com/joeedh/UberTopo/pull/15)). For people who build graphs, or write a host for them.
 
-- [How to make a building](#how-to-make-a-building) has the order of the nodes, and [what can go wrong](#what-can-go-wrong) what to look out for when users can change the inputs. [Twisting a shape](#twisting-a-shape) is about `shape.twist`, and [bending a shape](#bending-a-shape) about `shape.bend`.
+- [How to make a building](#how-to-make-a-building) has the order of the nodes, and [what can go wrong](#what-can-go-wrong) what to look out for when users can change the inputs. [Moving an outline](#moving-an-outline) is about `profile.inset`, [twisting a shape](#twisting-a-shape) about `shape.twist`, and [bending a shape](#bending-a-shape) about `shape.bend`.
 - [ops.md](../plans/2026-12-24-simple-building/ops.md) has every op with its inputs, outputs and errors. [shape.md](../plans/2026-12-24-simple-building/shape.md) has the columns of the faces, the ids and the draw keys.
 - **Two whole examples** are in `source/ubertopo/tests/data/proc/`: `building.graph.txt`, an L-shaped building with a door and two kinds of windows, and `house.graph.txt`, a house with a pitched roof.
   `tests/dcc/proc_building_proof.h` makes both node by node, which is easier to read than the texts.
@@ -43,6 +43,34 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 **Ids stay the same if:**
 - the corners keep their keys. A renamed corner is another corner, and its walls get other ids and other random choices;
 - storeys are numbered by `series`. A list whose keys can be 0 gives ids by the place in the list, so a storey that is added in front changes them.
+
+## Moving an outline
+
+`profile.inset` moves all sides of an outline by the same distance. Use it for a terrace that is set back from the facade, a kerb around a lawn, or a strip along a fence that stays free.
+
+- **`distance`** is in metres. Above 0 moves the sides inwards, below 0 outwards. 0 gives the outline as it is.
+- **Courtyards** get larger inwards and smaller outwards.
+- **Corners stay sharp.** A corner with an angle of 10 degrees moves by 11.5 times the distance.
+
+**What can change on the way:**
+
+- A side vanishes when its neighbours meet. A narrow wing at the edge vanishes once the distance is more than half its width.
+- A courtyard can meet the outside, and becomes part of the outer edge. Outwards, a courtyard can vanish, and a yard with a narrow mouth can become a courtyard.
+- A side that gets shorter than 1 cm is left out if its two neighbours can meet instead, no more than 5 cm away.
+
+**Names and ids:** a side keeps its key and its id. If a side is cut in pieces, the first piece keeps them, and the others get `:2`, `:3` and so on after the key, skipping keys that are taken. So a door that is found by its corner stays on its wall while the distance changes.
+
+**Errors:**
+
+| Message | What to do |
+|---|---|
+| "at 0.5 m the outline falls apart, and a profile holds only one" | Stay below the distance that is named. Two rooms with a corridor 1 m wide between them fall apart at 0.5 m |
+| "at 4 m nothing is left of the outline" | Stay below the distance that is named |
+| "which is less than 1 cm", or "cross or touch" | Two parts of the result are too close to each other. Change the distance by about 1 cm |
+| "only 256 are allowed" | Use fewer corners |
+| "no result without faults was found" | Change the distance a little, or use fewer corners. It came up in none of about 40,000 random outlines |
+
+**When users choose the distance,** put a `switch` around the op or limit the distance, since these errors stop the run.
 
 ## Twisting a shape
 

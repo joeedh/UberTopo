@@ -221,14 +221,14 @@ All of these are built, by [plan 8](../../plans/2026-12-27-vegetation-stand.md).
 | `assembly.table` | Op | assembly, name → Coll | Gives one table of an assembly as it is | Kept | Wires between copies | Yes, with `attr.join_equal` ([outcome](../../plans/2026-12-29-wires-between-copies/stage-1-ops.md)) | S |
 | `assembly.merge` | Op | two assemblies, prefix → assembly | The tables of the first, then those of the second with `prefix` before their names | Kept | One object for a whole line | Yes ([guide](../procedural-assembly-copies.md#the-whole-line-as-one-object), [outcome](../../plans/2026-12-29-one-line-object/stage-1-op.md)) | S |
 | `place.joint` | Op | As `place.mate`, with another `type`, and with value, limits and name, each also as a column → Coll | Attaches parts that turn (`revolute`) or slide (`slider`). Another value makes no body again | Kept | G5 | Yes, in [stage 3 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-3-joints.md) | M |
-| `profile.inset` | Op | Profile, distance → Profile | Moves edges inward; refuses if an edge would vanish | (source edge) | G5 | No. Put off to plan 10 (`curves/offset.h` offsets road curves only) | M |
+| `profile.inset` | Op | Profile, distance → Profile | Moves all sides inwards, or outwards below 0. Sides may vanish. Refuses if the outline falls apart or nothing is left | (side, its piece) | Terraces, kerbs | Yes, in [stage 1 of plan 10](../../plans/2026-12-30-other-outlines/stage-1-insets.md) ([guide](../procedural-buildings.md#moving-an-outline)) | M |
 | a group with a `row` input (`group.map` in older documents) | Structural | Coll, other inputs → a column for each output | Runs the group once for each row. A rule for groups, not an op | The table's ids | G5 | Yes, in [stage 1 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-1-rows.md) | M |
 | `row.number` | Op | row, name → number | A number from a column of the row | – | G5 | Yes, in stage 1 of plan 9 | S |
 | `row.seed` | Op | row, seed, name → seed | A seed for each row, from its draw key | – | G5 | Yes, in stage 1 of plan 9 | S |
 | `place.points` | Op | list of places → Coll | Frames from a list that a user types: key, x, y and direction. `place_point.add` makes the list inside a group | The entry's key, else its place | G5 | Yes, in stage 1 of plan 9 | S |
 
 ### After the minimum set
-- **Straight skeleton**, then general roofs, full inset and parcels.
+- **Straight skeleton**: built with `profile.inset`. General roofs come next in plan 10, parcels later.
 - **Boolean node** over `csg/`. The engine exists, so this is mostly a wrapper. No generator above needs it.
 - **Curved sweep**, **loft**, **thicken**, **bevel**, and a general **split face**. None of G1 to G5 uses
   them.
@@ -257,7 +257,7 @@ Each generator was walked through its nodes.
 then takes plants out and moves no other one.
 
 **G5's whole path is proven:** plan 9 ran it from texts without coredcc, as a compound with a road and a wood on 18 different sites
-([stage 5](../../plans/2026-12-28-small-site-outcome/stage-5-site.md)). It needed neither `profile.inset` nor `merge`.
+([stage 5](../../plans/2026-12-28-small-site-outcome/stage-5-site.md)). It needed neither `profile.inset`, which came later, nor `merge`.
 
 **G1's whole path is proven:** plan 5 ran it from a text without coredcc, once with a flat roof and once with `roof.pitched`, with a `switch` for the level of
 detail before the materials ([stage 5](../../plans/2026-12-24-simple-building-outcome/stage-5-proof.md)).
