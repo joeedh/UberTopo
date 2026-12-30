@@ -32,7 +32,7 @@ static cd::Status register_kit(cd::Runtime &rt)
   CDCC_TRY(cd::registerGraphCommands(rt));
   CDCC_TRY(register_heights(rt));
   ops.snapshots.add(heights_kind());
-  CDCC_TRY(register_proc_graphs(rt, ops.table, ops.snapshots));
+  CDCC_TRY(register_proc_graphs(rt, ops.table, ops.snapshots, proc_migrations()));
   CDCC_TRY(cd::registerSceneCommands(rt));
   CDCC_TRY(register_generated(rt));
   CDCC_TRY(register_generated_commands(rt));

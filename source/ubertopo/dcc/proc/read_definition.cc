@@ -305,6 +305,7 @@ private:
   }
 
   void check_node(const cd::GraphTopology::Node &n);
+  const string *failed_migration(int64_t node) const;
   proc::Value param(const cd::GraphTopology::Node &n, const string &name, proc::TypeId type);
   bool check_script(int64_t &script);
   bool check_links();
@@ -321,11 +322,26 @@ private:
   ReadDefinition &out_;
 };
 
+/* Why the node couldn't be brought up to date when the graph was read, or null. */
+const string *Reader::failed_migration(int64_t node) const
+{
+  for (const cd::GraphUpgradeNote &note : g_.upgradeReport().notes) {
+    if (note.kind == cd::GraphUpgradeNote::Kind::Failed && note.node.value == node) {
+      return &note.text;
+    }
+  }
+  return nullptr;
+}
+
 void Reader::check_node(const cd::GraphTopology::Node &n)
 {
   const string &name = n.node->typeName();
   const int64_t id = n.id.value;
   if (!n.type) {
+    if (const string *why = failed_migration(id)) {
+      fail(Code::OpVersion, id, *why);
+      return;
+    }
     fail(Code::UnknownType, id, string("the node type ") + name + " isn't registered");
     return;
   }
@@ -357,9 +373,14 @@ void Reader::check_node(const cd::GraphTopology::Node &n)
   }
   for (uint32_t other : {n.node->typeVersion(), n.type->version}) {
     if (other != version) {
+      if (const string *why = failed_migration(id)) {
+        fail(Code::OpVersion, id, *why);
+        return;
+      }
       string message = string("the node is from version ");
       proc::append_int(message, other);
-      message = message + " of " + name + ", and this is version ";
+      message = message + " of " + name +
+                (other > version ? ", and this program only knows version " : ", and this is version ");
       proc::append_int(message, version);
       fail(Code::OpVersion, id, std::move(message));
       return;
@@ -407,6 +428,11 @@ bool Reader::check_links()
     return fail(Code::InteriorLink, interior->to->id().value,
                 string("the link from ") + interior->fromKey + " to " + interior->toKey +
                     " goes to a socket inside a group");
+  }
+  for (const cd::GraphUpgradeNote &note : g_.upgradeReport().notes) {
+    if (note.kind == cd::GraphUpgradeNote::Kind::Warning && g_.node(note.node)) {
+      out_.warnings.append(Note{note.node.value, note.text});
+    }
   }
   for (const cd::LinkDiagnostic &d : g_.diagnostics()) {
     /* coredcc doesn't ignore a link between types that don't convert, and check() refuses it */

@@ -14,8 +14,11 @@ struct TypeDef {
   /** An identifier, or several joined by dots. */
   string name;
   TypeKind kind = TypeKind::Opaque;
-  /** Enum: its names, which are identifiers. */
+  /** Enum: its names, which are identifiers. The first one is what a value that was never set means, so it stays the
+   * first, under its old or a new name. */
   Vector<string> items;
+  /** Enum: items that had another name, or were removed. A list type has those of its fields, from add_list(). */
+  Vector<FormerName> former;
   /** Snapshot: what its lines start with, and how many numbers a row has (1 to 4). */
   string row;
   int columns = 0;
@@ -100,7 +103,8 @@ class OpTable {
 public:
   OpTable();
 
-  /** The add functions return the new index, or -1 and say why in @p why. */
+  /** The add functions return the new index, or -1 and say why in @p why. A former name is refused if it is one of
+   * today or is there twice, and if what it leads to isn't one of today. */
   TypeId add_type(TypeDef type, string &why);
   /** Refused: a `Ref` parameter, a parameter of a type without literals (a value parameter may
    * be a snapshot, a list or a grid), a snapshot, grid or pair socket, a default for a list input, a
@@ -108,8 +112,8 @@ public:
   int add_op(OpDef op, string &why);
   /** Adds a list type, and the op `NAME.add` that adds an entry to a list: the optional input
    * `before` of the type, an input for each field, and the output `items`. An enum field is a value
-   * parameter of the op and not an input. An op that takes a list has a value parameter of the type
-   * and an optional input `before` (OpCall::records()). */
+   * parameter of the op and not an input. The op's version is ListDef::version. An op that takes a list has a value
+   * parameter of the type and an optional input `before` (OpCall::records()). */
   TypeId add_list(ListDef def, string &why);
   /** Adds `feedback.read.<type>` (input `initial`; outputs `value`, `pair`) and
    * `feedback.write.<type>` (inputs `pair`, `value`). Returns the index of the read; the write
