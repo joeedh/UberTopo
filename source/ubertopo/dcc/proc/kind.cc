@@ -1,5 +1,6 @@
 #include "ubertopo/dcc/proc/kind.h"
 
+#include "ubertopo/dcc/proc/migrate.h"
 #include "ubertopo/dcc/proc/read_definition.h"
 #include "ubertopo/ident/id.h"
 #include "ubertopo/proc/graph/row_groups.h"
@@ -321,7 +322,8 @@ cd::NodeTypeDef script_type()
 
 } // namespace
 
-cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table, const ProcSnapshots &snapshots)
+cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table, const ProcSnapshots &snapshots,
+                                std::span<const MigrationStep> steps)
 {
   cd::NodeTypeRegistry &types = rt.ext<cd::NodeTypeRegistry>();
   proc::Vector<int> fresh;
@@ -348,9 +350,12 @@ cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table, con
     }
   }
 
+  detail::Migrations &migrations = rt.ext<detail::Migrations>();
+  CDCC_TRY(migrations.check(table, steps));
+
   cd::GraphKindRegistry &kinds = rt.ext<cd::GraphKindRegistry>();
   if (!kinds.has(kProcKind)) {
-    CDCC_TRY(kinds.add(kProcKind));
+    CDCC_TRY(kinds.add(kProcKind, detail::migrate_graph));
   }
   cd::SocketTypeRegistry &sockets = rt.ext<cd::SocketTypeRegistry>();
   for (proc::TypeId t = 0; t < table.type_count(); t++) {
@@ -373,6 +378,7 @@ cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table, con
   if (!types.find(kProcScript)) {
     CDCC_TRY(types.add(script_type()).status());
   }
+  migrations.add(table, steps);
   return cd::Status();
 }
 

@@ -1,0 +1,9 @@
+First: Ready, output "": 16458 triangles of 8119 faces, 101 placements, 0 wires
+  outputs: tile plants
+  m2: asphalt 436.78, bank 176.40, bark 406.28, earth 9634.62, grass 2825.46, gravel 187.30, leaves 16211.49
+  faces: 6963c27c4f66f9dc684e520af480f995
+Output 01: Ready, output "plants": 15800 triangles of 8100 faces, 100 placements, 0 wires
+  outputs: tile plants
+  m2: bark 406.28, leaves 16211.49
+  faces: a8bd7f9e2475fb4737cd976a57942c63
+tables: 2f926146dccd636f2ff0a8d50ca7f72b

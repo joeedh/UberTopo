@@ -1,0 +1,9 @@
+First: Ready, output "": 504 triangles of 252 faces, 60 placements, 18 wires
+  outputs: masts towers
+  m2:  85.10
+  faces: e79e7cc34dc0ac9c37ced86491a6bf89
+Output 01: Ready, output "towers": 216 triangles of 108 faces, 26 placements, 8 wires
+  outputs: masts towers
+  m2:  28.71
+  faces: be50e08b37e4154983c97ad6b99600a3
+tables: 9b1e2544001b753c4947dd64b27016f4

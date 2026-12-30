@@ -57,6 +57,7 @@ inline constexpr DomainTag ProcStamp = DomainTag(281);
 inline constexpr DomainTag ProcDraw = DomainTag(282);
 inline constexpr DomainTag ProcColumn = DomainTag(283);
 inline constexpr DomainTag ProcKept = DomainTag(284);
+inline constexpr DomainTag ProcMigrated = DomainTag(285);
 } // namespace tag
 
 namespace detail {

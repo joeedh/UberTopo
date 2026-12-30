@@ -13,6 +13,14 @@ namespace ubertopo::proc {
 /** Entries in a list, also in one that was joined from two. */
 inline constexpr int kMaxListEntries = 65536;
 
+/** What an enum's item or a list's field was called in older versions. Saved documents get the present name when they
+ * are read (dcc/proc/migrations.h). An item that was removed has the one that replaces it here. */
+struct FormerName {
+  string old;
+  /** One of today. If it is renamed again, this entry changes too, so there are no chains. */
+  string now;
+};
+
 struct FieldDef {
   string name;
   /** One with literals. */
@@ -29,6 +37,10 @@ struct ListDef {
   Vector<FieldDef> fields;
   /** The field that identifies an entry, an int or a string; or empty. */
   string key;
+  /** That of the op `NAME.add`, whose inputs and parameters are the fields: a change of a field raises it by one. */
+  uint32_t version = 1;
+  /** Fields that had another name. They count for the op `NAME.add` too. */
+  Vector<FormerName> former{};
 };
 
 /** A list type as its lists see it. OpTable::add_list() makes it, once: a list belongs to a type if it

@@ -1,11 +1,11 @@
 /* The table with all ops of the product (gen/all_ops.h): its types and ops are those of data/proc/all_ops.txt, in
- * that order. Saved graphs name them, so a line that is there may only change if no kept text and no document uses the
- * op (PD-017), until old graphs are migrated (PD-052). A new op or type gets a new line, written with --write.
+ * that order. Saved graphs name them, so a line that changes needs a new version of its op, and often a step that
+ * migrates old nodes (docs/design/procedural-migrations.md). The lines that were there before are in old_ops.txt.
  *
  *   test_shape_all_ops              all tests
- *   test_shape_all_ops --write DIR  writes DIR/all_ops.txt */
+ *   test_shape_all_ops --write DIR  writes DIR/all_ops.txt and DIR/old_ops.txt, or says why it doesn't */
 
-#include "support/op_lines.h"
+#include "support/op_history.h"
 #include "support/proc_building_proof.h"
 
 #include "ubertopo/gen/all_ops.h"
@@ -57,6 +57,40 @@ void test_same_ops()
   }
 }
 
+/* old_ops.txt has the rest of every op's versions. test_dcc_proc_old_ops migrates a node of each. */
+void test_versions()
+{
+  for (const std::string &wrong : check_history(OpHistory(read_file("all_ops.txt"), read_file("old_ops.txt")),
+                                                product_table()))
+  {
+    fprintf(stderr, "%s\n", wrong.c_str());
+    UT_CHECK(false);
+  }
+}
+
+void write(const std::string &folder)
+{
+  const NewLines lines = write_history(read_file("all_ops.txt"), read_file("old_ops.txt"), product_table());
+  for (const std::string &wrong : lines.wrong) {
+    fprintf(stderr, "%s\n", wrong.c_str());
+  }
+  if (!lines.wrong.empty()) {
+    fprintf(stderr, "Nothing was written. How an op changes: docs/design/procedural-migrations.md\n");
+    UT_CHECK(false);
+    return;
+  }
+  for (const auto &[name, text] : {std::pair<const char *, const std::string &>{"/all_ops.txt", lines.all},
+                                   {"/old_ops.txt", lines.old}})
+  {
+    FILE *f = fopen((folder + name).c_str(), "wb");
+    UT_CHECK(f != nullptr);
+    if (f) {
+      fwrite(text.data(), 1, text.size(), f);
+      fclose(f);
+    }
+  }
+}
+
 void test_refused()
 {
   /* twice: the first op that it adds is there already, so nothing is added */
@@ -87,16 +121,11 @@ void test_refused()
 int main(int argc, char **argv)
 {
   if (argc == 3 && !strcmp(argv[1], "--write")) {
-    const std::string text = describe(product_table());
-    FILE *f = fopen((std::string(argv[2]) + "/all_ops.txt").c_str(), "wb");
-    UT_CHECK(f != nullptr);
-    if (f) {
-      fwrite(text.data(), 1, text.size(), f);
-      fclose(f);
-    }
+    write(argv[2]);
     return ut_test_end();
   }
   test_same_ops();
+  test_versions();
   test_refused();
   return ut_test_end();
 }

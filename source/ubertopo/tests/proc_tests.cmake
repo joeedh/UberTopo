@@ -166,6 +166,7 @@ set_property(TEST test_small_site_checks test_small_site_roads APPEND PROPERTY L
 ut_test_whole(test_small_site_checks_whole test_small_site_checks --whole)
 ut_test_whole(test_small_site_roads_whole test_small_site_roads --whole)
 # the table with all ops
+ut_test(test_op_history.cc proc ubertopo_proc)
 ut_test(test_shape_all_ops.cc shape ubertopo_generators ubertopo_shape ubertopo_proc)
 # gen/terrain: ground (plan 2026-12-25-terrain-and-road)
 ut_test(test_terrain.cc road ubertopo_generators ubertopo_shape ubertopo_proc)

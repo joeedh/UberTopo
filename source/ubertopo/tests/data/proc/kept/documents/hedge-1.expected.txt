@@ -1,0 +1,9 @@
+First: Ready, output "": 7170 triangles of 3675 faces, 50 placements, 0 wires
+  outputs: shrubs boxes
+  m2: bark 2.34, leaves 214.13, wood 1.60
+  faces: 6170feee4eba464ae5cfe0f5308eaf29
+Output 01: Ready, output "boxes": 60 triangles of 30 faces, 5 placements, 0 wires
+  outputs: shrubs boxes
+  m2: wood 1.60
+  faces: b11674210c278da494a1444401ad230a
+tables: bb7142a38b36feffb9cc7c6672dc84f2

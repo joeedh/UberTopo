@@ -141,6 +141,7 @@ The owner approved [plan 3](plans/2026-12-23-evaluator-core.md) with its five re
 
 ### PD-017: The promise to read old graph texts starts after plan 5
 - **Changed on 2026-12-30:** old graphs no longer have to give the same result ([PD-052](#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)).
+- **Narrowed on 2026-12-30:** only documents go on loading after an op has changed. A graph text of an older version is refused ([PD-054](#pd-054-the-migrations-plan-is-approved-2026-12-30)).
 - **Decided:** until then a text is made again from its document. A text that was kept without its document may become unreadable.
 - **Started** on 2026-12-24: [the promise, its files and its test](design/procedural-ir-text.md#old-texts).
 
@@ -437,3 +438,13 @@ The two questions are in [the plan](plans/2026-12-30-sweep-arcs.md#questions-for
 - **Approved:** by default the pieces stay within 2 cm of the path and turn by at most 5 degrees. Each graph can choose other numbers.
 - **Known:** a material that was set on one piece by a click moves when the fineness changes. Materials by class don't.
 - **Known:** `sweep` still refuses a very short bend beside a much wider one, if the rail is on the inside.
+
+## PD-054: The migrations plan is approved (2026-12-30)
+
+> yes
+
+The three questions are in [the plan](plans/2026-12-30-graph-migrations.md#questions-for-the-owner), draft 2. forge-planner gave them in the chat with its recommendations, and asked whether to approve the plan with all three and to start stage 1.
+
+- **Approved:** only documents are migrated, not graph texts. This narrows PD-017's promise, which covered both. It takes effect when stage 2 is built.
+- **Approved:** coredcc gets the function that runs when a graph is loaded. The owner had put off a similar one, stage G6, on 2026-12-13.
+- **Approved:** a migrated document doesn't count as changed.

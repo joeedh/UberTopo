@@ -1,0 +1,4 @@
+First: Ready, output "": 348 triangles of 115 faces, 1 placements, 0 wires
+  outputs: items
+  m2: concrete 247.50, glass 26.00, plaster 214.74, tiles 105.65
+  faces: 899557d946cfa4bdd3a297c0e23b97f6

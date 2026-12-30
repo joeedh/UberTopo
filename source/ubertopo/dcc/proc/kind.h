@@ -9,6 +9,7 @@
  * register_complex doesn't call this, so a host without that kit doesn't have it.
  */
 
+#include "ubertopo/dcc/proc/migrations.h"
 #include "ubertopo/dcc/proc/snapshot.h"
 #include "ubertopo/proc/graph/op_table.h"
 
@@ -57,8 +58,11 @@ proc::string proc_socket_name(const proc::TypeDef &type);
  * - Calling it again with the same ops, or with more, is fine, and two tables may have types in common.
  *   AlreadyExists for an op that is registered with another version, for one that is named `script`, and for a
  *   socket type of the name that has other items or is of another sort. It can't be replaced in one Runtime.
+ * - Graphs that are read from then on have their old nodes migrated with @p steps and the former names in @p table
+ *   (migrations.h). InvalidArgument for two steps of one version, and for one that would never run.
  */
 coredcc::Status register_proc_graphs(coredcc::Runtime &rt, const proc::OpTable &table,
-                                     const ProcSnapshots &snapshots = ProcSnapshots());
+                                     const ProcSnapshots &snapshots = ProcSnapshots(),
+                                     std::span<const MigrationStep> steps = {});
 
 } // namespace ubertopo::dcc
