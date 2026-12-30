@@ -23,7 +23,7 @@ constexpr int64_t kPlaces = 10, kWidths = 12, kDepths = 13, kStoreyCounts = 14, 
                   kSpacings = 37, kFence = 40, kGatePosts = 60, kGate = 74, kMasts = 80, kLampParts = 110, kLamps = 111,
                   kDrive = 120, kDriveGround = 125, kPan = 145, kTilt = 147;
 /** Inputs of the compound. */
-constexpr int64_t kSiteSeed = 2, kGateAngle = 3, kDriveWidth = 6;
+constexpr int64_t kSiteSeed = 2, kGateAngle = 3, kDriveWidth = 6, kGateRoom = 7;
 /** The outputs of the file, and those that SiteBench adds. */
 enum Output {
   kTile,
@@ -78,16 +78,19 @@ struct SitePlan {
   };
   using Outline = std::vector<std::array<double, 2>>;
 
-  double hills = 1, gate_angle = 60;
+  double hills = 1, gate_angle = 60, drive_width = 5;
+  /** Between the drive and each post of the gate. */
+  double gate_room = 1.5;
   int64_t seed = 7;
   std::vector<Place> places = {{"office", -10, 25, 0, 16, 10, 2, 2.5},
                                {"store", 30, 26, 90, 20, 12, 1, 4},
                                {"guard", 19, -3, 0, 4, 4, 1, 2, false},
                                {"entrance", 12, -6, 0, 22, 14, 0, 0}};
-  /** From the right post of the gate around to the left one. */
-  PathPoints fence = {{"gate_right", 16.16, -10, 0}, {"se", 45, -10, 0},  {"ne", 45, 40, 0},
-                      {"nw", -25, 40, 0},            {"sw", -25, -10, 0}, {"gate_left", 7.84, -10, 0}};
-  std::vector<Spot> gate_posts = {{"left", 8, -10, 0}, {"right", 16, -10, 180}};
+  /** From the middle of the gate to the right around to it again. The graph leaves the gate open. */
+  PathPoints fence = {{"gate_right", 12, -10, 0}, {"se", 45, -10, 0},  {"ne", 45, 40, 0},
+                      {"nw", -25, 40, 0},         {"sw", -25, -10, 0}, {"gate_left", 12, -10, 0}};
+  /** Both are in the middle of the gate, and the direction is that of the closed leaf. The graph moves them apart. */
+  std::vector<Spot> gate_posts = {{"left", 12, -10, 0}, {"right", 12, -10, 180}};
   std::vector<Spot> lamps = {{"l1", 4, -8, 90},   {"l2", 22, -8, 90}, {"l3", -23, 15, 0},
                              {"l4", 5, 38, 270}, {"l5", 43, 5, 180}, {"l6", 14, 12, 90}};
   std::vector<Mast> masts = {{"south_west", -21, -6, 35, 20},
@@ -210,6 +213,8 @@ struct SiteBench : Bench {
     set(kRoot, tile::kLine, turn_list(p.road, *table));
     input(kCompoundNode, kSiteSeed, whole(p.seed));
     input(kCompoundNode, kGateAngle, number(p.gate_angle));
+    input(kCompoundNode, kDriveWidth, number(p.drive_width));
+    input(kCompoundNode, kGateRoom, number(p.gate_room));
     set(kRoot, kTreeClearing, corners(p.clearing));
     set(kRoot, kShrubArea, corners(p.shrubs));
 

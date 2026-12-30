@@ -182,6 +182,13 @@ void test_names()
   UT_CHECK(b.path(0).x(0) == line.x(0) + 10);
   UT_CHECK(is_text(keys_text(b.of({0.02, 5, in + 5, 0})), "/from b/1 b/2 b/3 b/4 b/5 b/6 b/7 b/out c"));
   UT_CHECK(is_text(keys_text(b.of({0.02, 5, in + 5, in + 7})), "/from /to"));
+  /* a negative `to` is measured from the end, and a point that is near keeps its name there too */
+  b.of({0.02, 5, 10, in + 5});
+  const double at[2] = {b.path(0).x(4), b.path(0).y(4)};
+  UT_CHECK(is_text(keys_text(b.of({0.02, 5, 10, in + 5 - length})), "/from b/in b/1 b/2 /to"));
+  UT_CHECK(std::hypot(b.path(0).x(4) - at[0], b.path(0).y(4) - at[1]) < 1e-9);
+  UT_CHECK(is_text(keys_text(b.of({0.02, 5, in, out - length + 0.0199})), "b/in b/1 b/2 b/3 b/4 b/5 b/6 b/7 b/8 b/9 b/out"));
+  UT_CHECK(b.of({0.02, 5, 0, -0.0199}).size() == b.of({}).size());
   /* within 2 cm of a point it is that point */
   for (const double off : {-0.0199, -1e-9, 0.0, 1e-9, 0.0199}) {
     const std::string keys = keys_text(b.of({0.02, 5, in + off, out - off}));
@@ -587,7 +594,8 @@ void test_refused()
   UT_CHECK(b.refuses({0.02, 5, -0.03}, "curve.chords: from is -0.03, but the curve goes from 0 to 187.1"));
   UT_CHECK(b.refuses({0.02, 5, 188}, "from is 188, but the curve goes from 0 to 187.1"));
   UT_CHECK(b.refuses({0.02, 5, 0, 188}, "to is 188, but the curve goes from 0 to 187.1"));
-  UT_CHECK(b.refuses({0.02, 5, 0, -3}, "to is -3, but"));
+  UT_CHECK(b.refuses({0.02, 5, 0, -188}, "to is -188, but the curve goes from 0 to 187.1"));
+  UT_CHECK(b.refuses({0.02, 5, 50, -150}, "from is 50, but has to be at least 1 cm before the end, which is at 37.1"));
   UT_CHECK(b.refuses({0.02, 5, 50, 40}, "from is 50, but has to be at least 1 cm before the end, which is at 40 m"));
   UT_CHECK(b.refuses({0.02, 5, 50, 50.005}, "which is at 50.005 m"));
   UT_CHECK(b.of({0.02, 5, 50, 50.01}).size() == 2);
