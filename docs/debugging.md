@@ -101,6 +101,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A variable shared by threads doesn't fail any test
 - A fast path never runs, and every test passes
 - Random corners differ between Windows and Linux with the same seed
+- A check for rounding faults reports short edges that really lean
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 

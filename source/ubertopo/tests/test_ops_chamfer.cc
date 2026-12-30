@@ -2,6 +2,8 @@
 #include "litestl/attr/column.h"
 #include "support/chamfer_run.h"
 
+#include <type_traits>
+
 using namespace chamfer_test;
 using geom::Lattice;
 
@@ -324,18 +326,22 @@ template <geom::CoordType C> void test_exact()
     std::vector<ChamferEdge> in;
     for (const EdgeRef e : b.all_edges()) {
       if (round < 2 || rng() % 3 == 0) {
-        in.push_back(b.input({e}, 0.3 + double(rng() % 5) / 7, 0.2 + double(rng() % 5) / 11)[0]);
+        /* not inside the call: compilers evaluate arguments in different orders */
+        const double first = 0.3 + double(rng() % 5) / 7, second = 0.2 + double(rng() % 5) / 11;
+        in.push_back(b.input({e}, first, second)[0]);
       }
     }
     if (in.empty()) {
       continue;
     }
     UT_CHECK(b.run(in).refusal == ChamferRefusal::None);
+    /* No more than rounding can make: a turned prism also has new edges that are short and really lean this little. */
+    const double rounding = std::is_same_v<C, float> ? 1e-5 : 1e-9;
     int crooked = 0;
     for (const auto &[id, e] : picture<C>(b.k).edges) {
       for (size_t x = 0; x < 3; x++) {
         const double off = std::fabs(e.at[0][x] - e.at[1][x]);
-        crooked += off > 0 && off < 1e-4;
+        crooked += off > 0 && off < rounding;
       }
     }
     UT_CHECK(crooked == 0);
