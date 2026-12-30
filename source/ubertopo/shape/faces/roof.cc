@@ -1,10 +1,14 @@
-/* roof.pitched: a gable, hip or shed roof on a shape with a rectangular plan
- * (docs/plans/2026-12-24-simple-building/ops.md). */
+/* roof.pitched: a gable or hip roof on a shape with any outline, or a shed roof on one with a rectangular outline
+ * (docs/plans/2026-12-24-simple-building/ops.md, docs/plans/2026-12-30-other-outlines.md).
+ *
+ * Rectangles along the axes have code of their own, which makes exactly flat slopes. roof_slopes.h has all others. */
 
 #include "ubertopo/proc/nodes/columns/column_call.h"
+#include "ubertopo/shape/faces/roof_slopes.h"
 #include "ubertopo/shape/faces/shape_maker.h"
 #include "ubertopo/shape/faces/shape_ops.h"
 #include "ubertopo/shape/profile/profile.h"
+#include "ubertopo/shape/skeleton/skeleton.h"
 #include "ubertopo/shape/units.h"
 
 #include <algorithm>
@@ -35,26 +39,42 @@ struct Pitched {
   RoofKind kind;
   double pitch;
 
-  /* The face that becomes the attic's floor, and its corners: counter-clockwise from above, along the axes. Side i
-   * goes from corner i to the next one, and walls[i] is the face below it. */
+  /* The face that becomes the attic's floor. */
   int roof = -1;
-  int corners[4] = {}, walls[4] = {};
-  StepPoint at[4];
-  /* 0 if the ridge runs along x, and 1 for y */
+  /* Its corners, ring by ring, and where each ring starts, with the end behind the last. The inside is on the left. */
+  Vector<int> corners, starts;
+  Vector<StepPoint> at;
+  /* Side i goes from corner i to the corner next[i], and walls[i] is the face below it. */
+  Vector<int> next, walls;
+  /* Of a rectangle: 0 if the ridge runs along x, and 1 for y. */
   int along = 0;
   int32_t rise = 0;
+  /* The values of the new faces, but for what add_face() sets: those of the old roof. */
+  FaceValues floor;
+  PersistentId attic;
 
   bool fail(string message, int input = kShape)
   {
     call.fail(op_says(call) + message, input);
     return false;
   }
+  bool fail_low();
+  bool fail_high();
   bool find_roof();
-  bool find_rectangle();
+  void find_outline();
+  bool is_rectangle() const;
+  bool check_outline_size();
   bool find_walls();
+  bool check_pitch();
   bool find_rise();
   bool is_eave(int side) const;
-  void run();
+
+  void add_attic(ShapeMaker &maker);
+  void add_face(ShapeMaker &maker, int side, bool slope, Vector<int> loop);
+  void finish(ShapeMaker &maker);
+  Vector<PersistentId> ridge_ids(const RoofSlopes &slopes);
+  void run_rectangle();
+  void run_any();
 };
 
 } // namespace
@@ -155,60 +175,81 @@ bool Pitched::find_roof()
   return fail(std::move(message));
 }
 
-bool Pitched::find_rectangle()
+void Pitched::find_outline()
 {
-  string message;
-  append_face(message, s, roof);
-  const int count = corner_count(s, roof);
-  constexpr const char *kNeeds = ", but a pitched roof needs a rectangle; leave this op out, and the roof stays flat";
-  if (s.loops()->loops_of(roof) > 1) {
-    append(message, " has a courtyard");
-    append(message, kNeeds);
-    return fail(std::move(message));
-  }
-  if (count != 4) {
-    append(message, " has ");
-    append_int(message, count);
-    append(message, " corners");
-    append(message, kNeeds);
-    return fail(std::move(message));
-  }
-  for (int i = 0; i < 4; i++) {
-    corners[i] = s.loops()->points(s.loops()->first_loop(roof))[i];
-    at[i] = corner_of(s, roof, i);
-  }
-  /* opposite sides are equal, and each side is along one axis */
-  const bool x_first = at[0].y == at[1].y;
-  for (int i = 0; i < 4; i++) {
-    const StepPoint &p = at[i], &q = at[(i + 1) % 4];
-    if ((i % 2 == 0) == x_first ? p.y != q.y : p.x != q.x) {
-      append(message, " isn't a rectangle along the axes, as a pitched roof needs it; frame.fit before extrude turns a "
-                      "rectangle, and without this op the roof stays flat");
-      return fail(std::move(message));
+  const Loops &loops = *s.loops();
+  for (int loop = loops.first_loop(roof); loop < loops.first_loop(roof + 1); loop++) {
+    const int first = int(corners.size()), count = loops.size(loop);
+    starts.append(first);
+    for (int i = 0; i < count; i++) {
+      corners.append(loops.points(loop)[i]);
+      at.append((*s.places())[corners.last()]);
+      next.append(first + (i + 1) % count);
     }
   }
-  const int32_t x = std::abs(at[2].x - at[0].x), y = std::abs(at[2].y - at[0].y);
-  along = y - x > kEqualSides ? 1 : 0;
+  starts.append(int(corners.size()));
+}
+
+/* Each side is along one axis, and so opposite sides are equal. */
+bool Pitched::is_rectangle() const
+{
+  if (starts.size() != 2 || corners.size() != 4) {
+    return false;
+  }
+  const bool x_first = at[0].y == at[1].y;
+  for (int i = 0; i < 4; i++) {
+    const StepPoint &p = at[i], &q = at[next[i]];
+    if ((i % 2 == 0) == x_first ? p.y != q.y : p.x != q.x) {
+      return false;
+    }
+  }
   return true;
 }
 
-/* The face that shares side i of the roof runs through it the other way round. */
+/* For outlines that aren't a rectangle along the axes. */
+bool Pitched::check_outline_size()
+{
+  string message;
+  append_face(message, s, roof);
+  if (kind == RoofKind::Shed) {
+    append(message, " isn't a rectangle along the axes, as a shed roof needs it; use the kind gable or hip, or "
+                    "frame.fit before extrude, which turns a rectangle");
+    return fail(std::move(message));
+  }
+  if (int(corners.size()) > kMaxSkeletonCorners) {
+    append(message, " has ");
+    append_int(message, int64_t(corners.size()));
+    append(message, " corners, and only ");
+    append_int(message, kMaxSkeletonCorners);
+    append(message, " are allowed; without this op the roof stays flat");
+    return fail(std::move(message));
+  }
+  return true;
+}
+
+/* The face that shares a side of the roof runs through it the other way round. */
 bool Pitched::find_walls()
 {
-  std::fill(walls, walls + 4, -1);
+  Vector<int> side_from; /* by point: the side that starts there, or -1 */
+  side_from.resize(size_t(s.places()->size()));
+  std::fill(side_from.begin(), side_from.end(), -1);
+  for (int side = 0; side < int(corners.size()); side++) {
+    side_from[corners[side]] = side;
+  }
+  walls.resize(corners.size());
+  std::fill(walls.begin(), walls.end(), -1);
   const Loops &loops = *s.loops();
   for (int face = 0; face < loops.faces(); face++) {
     const int loop = loops.first_loop(face), count = loops.size(loop);
     const int *points = loops.points(loop);
     for (int i = 0; face != roof && i < count; i++) {
-      for (int side = 0; side < 4; side++) {
-        if (points[i] == corners[(side + 1) % 4] && points[i + 1 < count ? i + 1 : 0] == corners[side]) {
-          walls[side] = face;
-        }
+      const int side = side_from[points[i + 1 < count ? i + 1 : 0]];
+      if (side >= 0 && points[i] == corners[next[side]]) {
+        walls[side] = face;
       }
     }
   }
-  if (*std::min_element(walls, walls + 4) < 0) {
+  if (*std::min_element(walls.begin(), walls.end()) < 0) {
     string message;
     append_face(message, s, roof);
     append(message, " has an edge without a wall below it");
@@ -217,32 +258,48 @@ bool Pitched::find_walls()
   return true;
 }
 
+static string pitch_says(double pitch)
+{
+  string out = "the pitch ";
+  append_float(out, pitch);
+  return out;
+}
+
+bool Pitched::check_pitch()
+{
+  return pitch > 0 || fail(pitch_says(pitch) + " isn't above 0; it is the rise over the run, and without this op the "
+                                               "roof stays flat",
+                           kPitch);
+}
+
+bool Pitched::fail_high()
+{
+  return fail(pitch_says(pitch) + " puts the ridge more than 8192 m above 0; give a flatter one", kPitch);
+}
+
+bool Pitched::fail_low()
+{
+  return fail(pitch_says(pitch) + " puts the ridge less than 0.01 m above the eaves; give a steeper one", kPitch);
+}
+
+/* Of a rectangle, with the direction of the ridge. */
 bool Pitched::find_rise()
 {
-  string message = "the pitch ";
-  append_float(message, pitch);
-  if (!(pitch > 0)) {
-    append(message, " isn't above 0; it is the rise over the run, and without this op the roof stays flat");
-    return fail(std::move(message), kPitch);
-  }
-  const double across = along == 0 ? std::abs(at[2].y - at[0].y) : std::abs(at[2].x - at[0].x);
+  const int32_t x = std::abs(at[2].x - at[0].x), y = std::abs(at[2].y - at[0].y);
+  along = y - x > kEqualSides ? 1 : 0;
+  const double across = along == 0 ? y : x;
   const double exact = pitch * (kind == RoofKind::Shed ? across : across / 2);
   if (!(exact + at[0].z <= double(kMaxSteps))) {
-    append(message, " puts the ridge more than 8192 m above 0; give a flatter one");
-    return fail(std::move(message), kPitch);
+    return fail_high();
   }
   rise = int32_t(std::floor(exact + 0.5));
-  if (rise * kStep < kLeastLength) {
-    append(message, " puts the ridge less than 0.01 m above the eaves; give a steeper one");
-    return fail(std::move(message), kPitch);
-  }
-  return true;
+  return rise * kStep >= kLeastLength || fail_low();
 }
 
 /* ---- Making it ---- */
 
-/* Whether a slope starts at this side, and not an upright face. The eave of a shed roof is the long side with the
- * smaller y, or the smaller x if the ridge runs along y. */
+/* Of a rectangle: whether a slope starts at this side, and not an upright face. The eave of a shed roof is the long
+ * side with the smaller y, or the smaller x if the ridge runs along y. */
 bool Pitched::is_eave(int side) const
 {
   const StepPoint &p = at[side], &q = at[(side + 1) % 4], &opposite = at[(side + 2) % 4];
@@ -258,18 +315,58 @@ bool Pitched::is_eave(int side) const
   return false;
 }
 
-/* Every slope has a level eave along an axis, and either a level edge above that is parallel to it, or a single point.
- * So it is exactly flat, wherever the ridge was rounded to. */
-void Pitched::run()
+void Pitched::add_attic(ShapeMaker &maker)
 {
-  ShapeMaker maker(s);
-  const PersistentId attic = call.make_id("attic");
-  FaceValues floor = maker.values(roof);
+  attic = call.make_id("attic");
+  floor = maker.values(roof);
   SpaceValues space;
   space.name = "attic";
   space.storey = floor.storey;
   space.number = floor.number;
   maker.add_space(attic, ident::derive(ident::tag::ProcDraw, "attic"), std::move(space));
+}
+
+/* The face above a side. An upright one is made like the wall below it. */
+void Pitched::add_face(ShapeMaker &maker, int side, bool slope, Vector<int> loop)
+{
+  FaceValues v = floor; /* the storey and its number, and for a slope the material and the thickness */
+  v.name = slope ? kRoofClass : kGableClass;
+  const FaceValues wall = maker.values(walls[side]);
+  if (!slope) {
+    v.material = wall.material;
+    v.thickness = wall.thickness;
+  }
+  v.corner = wall.corner;
+  v.side[0] = PersistentId();
+  v.side[1] = attic;
+  const char *what = slope ? "slope" : "gable";
+  const Hash128 draw_key = ident::derive(ident::tag::ProcDraw, what, corner_draw_key(view(wall.corner)));
+  const PersistentId from = (*s.point_ids())[corners[side]];
+  maker.add_face(call.make_id(what, from), draw_key, std::move(v), one_loop(std::move(loop)));
+}
+
+void Pitched::finish(ShapeMaker &maker)
+{
+  floor.name = "floor";
+  floor.side[0] = attic;
+  maker.set_values(roof, std::move(floor));
+  string why;
+  ObjectPtr made = maker.finish(why);
+  if (!made) {
+    fail(std::move(why));
+    return;
+  }
+  call.give(0, std::move(made));
+}
+
+/* ---- On a rectangle along the axes ---- */
+
+/* Every slope has a level eave along an axis, and either a level edge above that is parallel to it, or a single point.
+ * So it is exactly flat, wherever the ridge was rounded to. */
+void Pitched::run_rectangle()
+{
+  ShapeMaker maker(s);
+  add_attic(maker);
 
   /* The point that the roof reaches above each corner: the ridge's end on that side, or, for a shed roof, the corner of
    * the high edge. A corner at the eave of a shed roof has itself. */
@@ -315,44 +412,125 @@ void Pitched::run()
         loop.append(point);
       }
     }
-    FaceValues v = floor; /* the storey and its number, and for a slope the material and the thickness */
-    v.name = slope ? kRoofClass : kGableClass;
-    const FaceValues wall = maker.values(walls[i]);
-    if (!slope) {
-      v.material = wall.material;
-      v.thickness = wall.thickness;
-    }
-    v.corner = wall.corner;
-    v.side[0] = PersistentId();
-    v.side[1] = attic;
-    const char *what = slope ? "slope" : "gable";
-    const Hash128 draw_key = ident::derive(ident::tag::ProcDraw, what, corner_draw_key(view(wall.corner)));
-    FaceLoops loops;
-    loops.append(std::move(loop));
-    maker.add_face(call.make_id(what, id_of(i)), draw_key, std::move(v), std::move(loops));
+    add_face(maker, i, slope, std::move(loop));
   }
-  floor.name = "floor";
-  floor.side[0] = attic;
-  maker.set_values(roof, std::move(floor));
+  finish(maker);
+}
 
-  string why;
-  ObjectPtr made = maker.finish(why);
-  if (!made) {
-    fail(std::move(why));
+/* ---- On any other outline ---- */
+
+/* The id of a point above the corners comes from the sides that meet there. Two points can have the same sides, for
+ * example around a courtyard. Then they are numbered along the side with the smallest id. */
+Vector<PersistentId> Pitched::ridge_ids(const RoofSlopes &slopes)
+{
+  struct Ridge {
+    Vector<int> sides;
+    Hash128 key;
+    int64_t along = 0, across = 0;
+  };
+  const int count = int(corners.size());
+  const auto id_of = [&](int side) { return (*s.point_ids())[corners[side]]; };
+  Vector<Ridge> ridges;
+  ridges.resize(slopes.points.size() - corners.size());
+  for (int side = 0; side < count; side++) {
+    for (const int point : slopes.faces[side]) {
+      if (point >= count) {
+        ridges[point - count].sides.append(side);
+      }
+    }
+  }
+  Vector<int> order;
+  for (int i = 0; i < int(ridges.size()); i++) {
+    Ridge &r = ridges[i];
+    std::sort(r.sides.begin(), r.sides.end(), [&](int a, int b) { return id_of(a) < id_of(b); });
+    ident::Hasher128 hasher(ident::tag::ProcKey);
+    for (const int side : r.sides) {
+      hasher.h128(id_of(side));
+    }
+    r.key = hasher.finish();
+    const StepPoint &from = at[r.sides[0]], &to = at[next[r.sides[0]]], &p = slopes.points[count + i];
+    const int64_t x = int64_t(p.x) - from.x, y = int64_t(p.y) - from.y;
+    const int64_t dx = int64_t(to.x) - from.x, dy = int64_t(to.y) - from.y;
+    r.along = x * dx + y * dy;
+    r.across = dx * y - dy * x;
+    order.append(i);
+  }
+  std::sort(order.begin(), order.end(), [&](int a, int b) {
+    const Ridge &p = ridges[a], &q = ridges[b];
+    return p.key != q.key ? p.key < q.key : p.along != q.along ? p.along < q.along : p.across < q.across;
+  });
+  Vector<PersistentId> ids;
+  ids.resize(ridges.size());
+  int64_t number = 1;
+  for (int i = 0; i < int(order.size()); i++) {
+    const Hash128 &key = ridges[order[i]].key;
+    number = i > 0 && ridges[order[i - 1]].key == key ? number + 1 : 1;
+    ids[order[i]] = number == 1 ? call.make_id("ridge", key) : call.make_id("ridge", key, number);
+  }
+  return ids;
+}
+
+void Pitched::run_any()
+{
+  const RoofSlopes slopes = make_roof_slopes(at, starts, kind == RoofKind::Gable, pitch);
+  switch (slopes.fault) {
+  case RoofSlopes::None:
+    break;
+  case RoofSlopes::TooLow:
+    fail_low();
+    return;
+  case RoofSlopes::TooHigh:
+    fail_high();
+    return;
+  case RoofSlopes::NoResult: {
+    string message = "no roof without faults was found for ";
+    append_face(message, s, roof);
+    append(message, "; give round parts of the outline fewer sides, or use another pitch. Without this op the roof "
+                    "stays flat");
+    fail(std::move(message));
     return;
   }
-  call.give(0, std::move(made));
+  }
+  const int count = int(corners.size()), ridges = int(slopes.points.size()) - count;
+  /* a face for each side, and the attic */
+  if (!check_row_count(call, int64_t(s.places()->size()) + ridges + s.faces().size() + count + s.spaces().size() + 1)) {
+    return;
+  }
+  ShapeMaker maker(s);
+  add_attic(maker);
+  Vector<int> numbers = corners; /* of the points, in the shape */
+  const Vector<PersistentId> ids = ridge_ids(slopes);
+  for (int i = 0; i < ridges; i++) {
+    numbers.append(maker.point(ids[i], slopes.points[count + i]));
+  }
+  for (int side = 0; side < count; side++) {
+    Vector<int> loop;
+    for (const int point : slopes.faces[side]) {
+      loop.append(numbers[point]);
+    }
+    add_face(maker, side, !slopes.gable[side], std::move(loop));
+  }
+  finish(maker);
 }
 
 void roof_pitched(OpCall &call)
 {
   const Shape &s = call.object<Shape>(kShape);
   Pitched p{call, s, RoofKind(call.input(kKind).value().i), call.number(kPitch)};
+  if (!p.find_roof()) {
+    return;
+  }
+  p.find_outline();
+  if (!p.is_rectangle()) {
+    if (p.check_outline_size() && p.find_walls() && p.check_pitch()) {
+      p.run_any();
+    }
+  }
   /* at most four faces, four points and the attic */
-  if (check_row_count(call, int64_t(s.places()->size()) + s.faces().size() + s.spaces().size() + 9) && p.find_roof() &&
-      p.find_rectangle() && p.find_walls() && p.find_rise())
+  else if (check_row_count(call, int64_t(s.places()->size()) + s.faces().size() + s.spaces().size() + 9) &&
+           p.find_walls() && p.check_pitch() && p.find_rise())
   {
-    p.run();
+    p.run_rectangle();
   }
 }
 
