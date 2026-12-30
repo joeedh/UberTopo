@@ -1,6 +1,6 @@
 # Plan: the drive joins the road
 
-- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions.md)). Stage 1 is being built. [What changed](#what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions.md)). Stage 1 is built, stage 2 is next. [What changed](#what-the-pressure-test-changed).
 - **Where it comes from:** [plan 9](2026-12-28-small-site.md#for-the-owner) left the drive and the road as two separate bodies, and its [outcome](2026-12-28-small-site-outcome.md) lists the strip of grass between them as open. The owner asked for this plan on 2026-12-30.
 - **Marks:** [read] means that it is in the code, [run] that a throwaway program or script showed it, [not run] that it is only reasoned.
 
@@ -50,18 +50,23 @@ op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in 
 | The drive's line doesn't reach the road's line | There is nothing to join |
 | Less than 45 degrees between the two | The mouth would get very long |
 | The last straight piece is shorter than `apron_length` and the way to the edge | The drive's body would have to end in a bend. The message names the longest `apron_length` that works |
+| `apron_length` below 0.5 m or above 100 m | It would leave no room for a piece, or is a mistake |
 | `apron_length` leaves less than 0.5 m at one side of the drive | At a slant, one corner of the drive is nearer to the road than its middle. The message names the least `apron_length` |
-| A `radius` below 0.5 m | `corridor.fit` accepted even 5 mm, with slopes of 94% beside it [run] |
+| A `radius` below 0.5 m or above 1,000 m | `corridor.fit` accepted even 5 mm, with slopes of 94% beside it [run] |
 | The lane or an outer one changes its width anywhere in the mouth | The two changes would mix. Two drives that are too close together get this message too: less than `width` + 2 `radius` between their middles |
 | The mouth reaches beyond an end of the road's line | |
 | A closed drive, or one with bends | `ground.drape` takes only straight pieces [read] |
 | `lane` names no lane on that side | |
-| `width` or `depth` outside sensible limits, or a lane wider than 100 m | `road.lane` takes at most 100 m [read] |
+| `width` outside 0.5 to 100 m, `depth` outside 0 to 100 m, or a lane wider than 100 m | `road.lane` takes at most 100 m [read] |
 | A road's line that is closed or has corners | |
-| A side of the drive that doesn't meet the edge properly, or an edge that folds in a tight bend | The mouth has no clear end there |
+| A side of the drive that doesn't meet the edge properly, or an edge that folds in a tight bend | The mouth has no clear end there. "Properly" means that the edge is less than 60 degrees off a right angle to the drive in its whole width |
 
 - **`road` has to be the line that `corridor.fit` gets,** with its heights. The op can't notice a wrong one, so the guide says it.
 - **The name `apron_length`:** the approved draft had `length`, which coredcc doesn't allow for an input [read]. It was found at the start of stage 1, and only the name changed.
+- **What `mouth` holds** (`gen/road/mouth/mouth.h`): the side, the key of the lane, `width`, `apron_length`, the direction of the drive's last piece, and points on the edge from the drive's right side to its left one, seen towards the road.
+  - Each point has `x`, `y`, `z` and the slope of the lane's surface there, in metres up for each metre along x and y.
+  - Their number depends only on `width`: a column is at most 0.25 m wide, so 5 m have 20 columns. The 60 degrees above keep two neighbours at most 0.5 m apart.
+- **A throwaway stage 2 needed only `mouth` and the drive's line on the ground** [run]. It was tried on roads up to 24%, slants up to 44 degrees, bends down to 10 m, hillsides, and all site plans of the tests.
 
 ### `terrain.level_mouth`
 
