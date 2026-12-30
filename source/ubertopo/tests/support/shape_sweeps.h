@@ -31,10 +31,10 @@ struct SectionPoint {
 };
 using SectionPoints = std::vector<SectionPoint>;
 
-inline Value section_list(const SectionPoints &corners)
+inline Value section_list(const SectionPoints &corners, const OpTable &table = sweep_table())
 {
-  const TypeId type = sweep_table().find_type(shape::kSectionCornerType);
-  ListBuilder b(sweep_table().type(type)->list);
+  const TypeId type = table.find_type(shape::kSectionCornerType);
+  ListBuilder b(table.type(type)->list);
   for (const SectionPoint &c : corners) {
     const Value v[4] = {text_value(c.key.c_str()), number(c.x), number(c.y), text_value(c.name.c_str())};
     b.append(v);
@@ -42,9 +42,10 @@ inline Value section_list(const SectionPoints &corners)
   return list_value(type, b.finish());
 }
 
-inline std::string add_section(DefMaker &d, const SectionPoints &corners, bool closed)
+inline std::string add_section(DefMaker &d, const SectionPoints &corners, bool closed,
+                               const OpTable &table = sweep_table())
 {
-  return d.add("section.make", {{"corners", section_list(corners)}, {"closed", flag_value(closed)}});
+  return d.add("section.make", {{"corners", section_list(corners, table)}, {"closed", flag_value(closed)}});
 }
 inline std::string add_mirror(DefMaker &d, const std::string &shape, const char *plane)
 {

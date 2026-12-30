@@ -118,8 +118,8 @@ add_library(ubertopo_shape STATIC
   shape/faces/shape.cc shape/faces/shape_faces.cc shape/faces/shape_maker.cc shape/faces/shape_ops.cc
   shape/join/join_parts.cc shape/join/placed_part.cc shape/join/realize.cc
   shape/overlap/part_overlaps.cc shape/overlap/part_solid.cc
-  shape/path/alignment_ops.cc shape/path/bends.cc shape/path/footprints.cc shape/path/heights.cc shape/path/path.cc
-  shape/path/path_ops.cc shape/path/road_line.cc shape/path/stations.cc
+  shape/path/alignment_ops.cc shape/path/bends.cc shape/path/chords.cc shape/path/footprints.cc
+  shape/path/heights.cc shape/path/path.cc shape/path/path_ops.cc shape/path/road_line.cc shape/path/stations.cc
   shape/profile/corner_checks.cc shape/profile/frame_fit.cc shape/profile/outline.cc shape/profile/profile.cc
   shape/profile/profile_ops.cc shape/profile/section.cc
   shape/scatter/area_rows.cc shape/scatter/level_distance.cc shape/scatter/nearest_line.cc
