@@ -1,6 +1,6 @@
 # Migrations: old graphs load after an op has changed
 
-**State:** draft 2, not approved. A fresh agent has [pressure-tested](#pressure-test) draft 1, and this draft has the corrections, which nobody has tested since. Nothing is built.
+**State:** draft 2, **approved** on 2026-12-30 with all three recommendations ([PD-054](../procedural-decisions.md#pd-054-the-migrations-plan-is-approved-2026-12-30)). A fresh agent has [pressure-tested](#pressure-test) draft 1, and this draft has the corrections, which nobody has tested since. Nothing is built.
 
 The occasion: `sweep` couldn't get an input for its fineness, because a saved graph with a `sweep` would no longer load. [PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) allows another result for old graphs, but they still have to load. This plan is about the loading.
 
@@ -275,6 +275,8 @@ Only a list. Each needs a decision of its own.
 Inputs that earlier plans missed: `spread` of `curve.stations` as an input, open outlines for `extrude`, and a radius and material for each row in `wire.span`.
 
 ## Questions for the owner
+
+**All three were answered as recommended** on 2026-12-30 (PD-054).
 
 1. **Do graph texts have to go on loading, or only documents?** PD-017 promises both. *Recommended: only documents.* No program reads texts, and a text can be written again from its document.
 2. **May coredcc get this hook now?** You put its stage G6 off until a node type has a second version. *Recommended: yes, in the smaller form of stage 1.* Without it, forgedcc would have to call the migration itself after each way of loading.
