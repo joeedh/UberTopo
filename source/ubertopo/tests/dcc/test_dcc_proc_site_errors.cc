@@ -73,7 +73,7 @@ std::vector<Case> cases()
        {"tile", "trees", "shrubs"},
        "d13/46",
        "the road with its slopes covers a part of the level place \"entrance\"",
-       {"site", "lamps", "masts"}},
+       {"site"}}, /* the drive is shorter; the lamps and masts stand on the level ground */
       {"the road leaves no room for the drive",
        road(5),
        road(plan.road[1].y),
