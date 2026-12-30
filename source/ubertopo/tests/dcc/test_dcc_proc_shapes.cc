@@ -63,6 +63,7 @@ const struct {
             {"curve.polyline", 2, 1, 1},
             {"curve.stations", 3, 1, 1},
             {"waypoint.add", 5, 1, 0},
+            {"curve.chords", 5, 1, 0},
             {"switch.curve", 3, 1, 0},
             {"section.make", 2, 1, 1},
             {"section_corner.add", 5, 1, 0},

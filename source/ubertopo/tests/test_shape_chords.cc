@@ -127,7 +127,8 @@ Turns one_bend(double radius, double degrees, double transition = 0, double leg 
 /** Two bends of 45 degrees with @p gap metres between them. The second goes on to the same side or back. */
 Turns two_bends(double gap, bool same_side, double second_radius = 30)
 {
-  const double turn = kPi / 4, room = shape::bend_room({30, 0, turn}), other = shape::bend_room({second_radius, 0, turn});
+  const double turn = kPi / 4, room = shape::bend_room({30, 0, turn});
+  const double other = shape::bend_room({second_radius, 0, turn});
   const double leg = room + gap + other, x = leg * std::cos(turn), y = leg * std::sin(turn);
   const double last = same_side ? 2 * turn : 0, far = other + 20;
   return {{"a", -room - 20, 0},
@@ -183,7 +184,8 @@ void test_names()
   UT_CHECK(is_text(keys_text(b.of({0.02, 5, in + 5, in + 7})), "/from /to"));
   /* within 2 cm of a point it is that point */
   for (const double off : {-0.0199, -1e-9, 0.0, 1e-9, 0.0199}) {
-    UT_CHECK(is_text(keys_text(b.of({0.02, 5, in + off, out - off})), "b/in b/1 b/2 b/3 b/4 b/5 b/6 b/7 b/8 b/9 b/out"));
+    const std::string keys = keys_text(b.of({0.02, 5, in + off, out - off}));
+    UT_CHECK(is_text(keys, "b/in b/1 b/2 b/3 b/4 b/5 b/6 b/7 b/8 b/9 b/out"));
     UT_CHECK(b.path(0).id(0) == b.path(1).id(1));
     UT_CHECK(b.of({0.02, 5, off, length + off}).size() == 13 && b.path(0).x(12) == b.path(1).x(3));
   }
@@ -400,7 +402,8 @@ double posts_off(const ChordBench &b, int stations, double x)
 
 void test_posts()
 {
-  /* The largest distances in metres, with places every 3 cm and at the corners. The bend goes to the left, so x < 0 is outside. */
+  /* The largest distances in metres, with places every 3 cm and at the corners. The bend goes to the left, so x < 0 is
+   * outside. */
   const struct {
     double radius, x, angle, grade, on_chords;
   } cases[] = {{12, -4.6, 5, 0, 0.0045}, {12, 4.6, 5, 0, 0.018},    {30, -4.6, 5, 0, 0.0029}, {30, 4.6, 5, 0, 0.0115},
@@ -603,9 +606,10 @@ void test_refused()
   UT_CHECK(keys_text(tiny.path(1)).find("b/in b/out c") != std::string::npos);
   UT_CHECK(keys.find(" b/2 b/3 c") != std::string::npos);
 
-  /* pieces of 1 cm on 2,000 km */
-  ChordBench far({{"a", 0, 0}, {"b", 2e6, 0}}, {{0, 0}, {0.01, 0.001}, {0.02, 0}, {2e6, 0}});
-  UT_CHECK(far.refuses({0.001}, "curve.chords: more than "));
+  /* pieces of 1 cm on 200 m */
+  ChordBench many({{"a", 0, 0}, {"b", 200, 0}}, {{0, 0}, {0.01, 0.001}, {0.02, 0}, {200, 0}});
+  many.options.limits.max_ids = 10000;
+  UT_CHECK(many.refuses({0.001}, "curve.chords: more than 10000 rows"));
 
   RoadBench closed, twice;
   closed.table = twice.table = &chord_table();

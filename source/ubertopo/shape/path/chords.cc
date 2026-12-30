@@ -25,8 +25,8 @@ constexpr double kLeastDeviation = 0.001;
 constexpr double kLeastAngle = 1, kMostAngle = 30;
 constexpr double kRadians = 3.14159265358979323846 / 180;
 
-/* `from` and `to` mean a point of the path that is this near, in metres. Then noise in a number changes no names, and no
- * cut leaves a piece of a bend that is too short for `sweep`: a rail on the inside is shorter than the line. */
+/* `from` and `to` mean a point of the path that is this near, in metres. Then noise in a number changes no names. Also,
+ * no cut leaves a piece of a bend that is too short for `sweep`: a rail on the inside is shorter than the line. */
 constexpr double kNearPoint = 0.02;
 
 /* How much more than a whole number of pieces counts as that number, so that rounding never adds one. */

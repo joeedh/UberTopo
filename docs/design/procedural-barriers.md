@@ -2,13 +2,14 @@
 
 Status: **built** by [plan 6](../plans/2026-12-24-barriers-and-power-lines-outcome.md), merged on 2026-12-25 ([UberTopo#18](https://github.com/joeedh/UberTopo/pull/18)). For people who build graphs, or write a host for them.
 
-- [A power line](#a-power-line), [a fence](#a-fence) and [a noise wall](#a-noise-wall) have the order of the nodes. [Join or place?](#join-or-place) says when parts should become one body. [What can go wrong](#what-can-go-wrong) lists what to look out for when users can change the inputs.
+- [A power line](#a-power-line), [a fence](#a-fence), [a noise wall](#a-noise-wall) and [a crash barrier](#a-crash-barrier) along a road have the order of the nodes. [Join or place?](#join-or-place) says when parts should become one body. [What can go wrong](#what-can-go-wrong) lists what to look out for when users can change the inputs.
 - [ops.md](../plans/2026-12-24-barriers-and-power-lines/ops.md) has every op with its inputs, outputs, ids and errors. [procedural-placements.md](procedural-placements.md) explains frames, prototypes and connectors, and [procedural-buildings.md](procedural-buildings.md) shapes and bodies.
-- **Three whole examples** are in `source/ubertopo/tests/data/proc/`:
+- **Four whole examples** are in `source/ubertopo/tests/data/proc/`:
   - `power_line.graph.txt`: poles, cross-arms, insulators and wires, all as placed parts
   - `joined_pole.graph.txt`: the same line with poles that are one body each
   - `barriers.graph.txt`: a closed fence with posts, a noise wall with a coping, and one body of both
-- `tests/dcc/proc_barriers_proof.h` makes all three node by node, which is easier to read than the texts.
+  - `road_barrier.graph.txt`: a road on uneven ground, with a crash barrier and its posts through a bend
+- `tests/dcc/proc_barriers_proof.h` makes the first three node by node, which is easier to read than the texts, and `tests/support/proc_road_barrier.h` makes the last one.
 
 ## Paths and stations
 
@@ -71,6 +72,30 @@ Status: **built** by [plan 6](../plans/2026-12-24-barriers-and-power-lines-outco
 - **Openings:** `face.openings` works on the upright sides of a swept solid.
 - **The caps** at the ends of an open path always have the class `cap`.
 
+## A crash barrier
+
+It follows the line of a road through bends and over hills. `sweep` takes only straight runs without a height profile. `curve.chords` makes such a path out of the road's line.
+
+| Step | Nodes | What they do |
+|---|---|---|
+| 1. Path | `curve.chords` on the road's own line, the one that `corridor.fit` gets. `from` and `to` are distances along it in metres | A path of short straight pieces |
+| 2. Beam | `section.make` with `closed` on | x is the distance to the left of the line, so a barrier on the right has negative numbers, such as -4.60 to -4.68. y is the height above the line |
+| 3. Sweep | `sweep` with the section and the path from step 1, `body.finish` with `inside` = `solid`, `proto.make.body`, `place.set` | One instance |
+| 4. Places of the posts | `curve.stations` **on the path from step 1** and not on the road's line, with `exact`, a `spacing` and an `anchor` | Posts at equal distances. `even` would put one at the end of each piece |
+| 5. Posts | `place.turn` with a `frame.make` whose `at` is (0, distance to the left, height), then `place.at` | A post behind the beam |
+
+- **`deviation`** (2 cm) is the largest distance between the road's line and the pieces, and **`angle`** (5 degrees) the largest turn between two of them. The stricter one decides: `angle` in bends with a radius below 21 m, `deviation` in wider ones.
+- **`to` = 0 means the end of the line.** If your graph calculates `to`, keep it from becoming 0, or the barrier follows the whole road.
+- **The line begins outside the tile.** So choose `from` and `to` so that the barrier stays inside.
+- **Let the posts end about 5 cm below the top of the beam.** Close to a corner between two pieces a post isn't exactly at the beam. In tight bends that is up to 4 mm outside and 17 mm inside, and on a slope of 10% up to 4 cm in height. A smaller `angle` makes it less.
+- **The last post can be missing.** The pieces are a few centimetres shorter than the arc. If the barrier is 160 m long along the road and the spacing is 2 m, no post stands at 160 m. Make `to` 1 m larger and set `anchor` to 0.5: then the beam reaches about 0.5 m beyond the first and the last post.
+- **A curb** works in the same way. Let it reach at least 3 cm below the surface of the road, or a gap can show.
+- **A handrail or a pipe** too: any path with bends or a profile will do, and any closed section.
+- **Materials:** set them by the class of the section's sides. A material that is set on one piece moves along the bend when `angle` or `deviation` changes, since the pieces are counted from the start of the bend.
+- **To make the pieces invisible,** average the normals. In forgedcc that is `forgedcc.shadeSmooth`. The outline still has its small corners.
+- **A fence on uneven ground through a bend:** `curve.chords`, then `ground.drape`, which refuses bends too.
+- **For `corridor.fit` keep the road's own line.** It refuses the path of pieces.
+
 ## Join or place?
 
 **Place parts as instances if you can.** A host draws them directly, each kind is stored once, and nothing has to be calculated for the places where they touch.
@@ -116,6 +141,10 @@ An error stops the run, and there is no result. A host whose users change the in
 | A path that turns back on itself | `curve.stations: the path turns by 180 degrees at the corner "b", so the station there has no direction` | Two paths |
 | A sharp corner in a fence or a wall | `sweep: the path turns by 178.8 degrees at the corner "q", but 150 is the most` | A second point close to the corner |
 | A fence or a wall that crosses itself or comes too close | `sweep: the run from "a" to "b" and the run from "c" to "d" meet, seen from above, or are less than 1 mm apart` | Two sweeps, also if one passes over the other |
+| A road's line without `curve.chords` | `sweep: the path has a bend, "b", and only a path of straight runs can have a shape along it`, or `sweep: the path has a profile, …` | Put `curve.chords` before it |
+| A barrier near the center of a tight bend, or a very short bend beside a much wider one | `sweep: the run from "b/1" to "b/2" is too short for the turns at its ends` | Move the barrier away from the center, or remove the tiny bend. The message names the point of the road, here `b` |
+| `from` or `to` beyond the end of the road | `curve.chords: to is 340, but the curve goes from 0 to 275.4 m` | Limit them |
+| `from` behind `to` | `curve.chords: from is 50, but has to be at least 1 cm before the end, which is at 40 m` | Limit them |
 | A sag of 0 | `wire.span: sag is 0, but has to be at least 0.001 m` | – |
 | A sag larger than `of_span` | `wire.span: sag is 50 m, which is more than of_span, 40 m` | Limit it to `of_span` |
 | A pole of height 0, or a wall with a negative height | `section.make: the side from "foot" to "edge" and the side from "edge" to "top" cross or touch` | Limit it. The messages name corners of the section, not the input |

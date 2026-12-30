@@ -184,7 +184,7 @@ All lengths are in metres. A value without a default has to be given.
 - **Stations with `even`** stand at both ends of each bend, with the keys `KEY/in` and `KEY/out` in the column `corner`, and at equal distances between.
 - **Things beside the road:** use `place.turn` with a frame that has the shift to the side. `place.offset` shifts all rows in the same direction.
 - **To keep things away from the road,** use `corridor.clearance` with their table and the `corridor`. It gives each row its distance from the nearest place of the road with its slopes, and 0 on them. Then `column.compare` and `filter`.
-- **A shape along the line** isn't possible yet. `sweep` refuses a path with bends or a profile.
+- **A shape along the line,** such as a crash barrier or a curb: `sweep` refuses a path with bends or a profile, so put `curve.chords` before it ([how](procedural-barriers.md#a-crash-barrier)).
 
 | Mistake | Message | What to do |
 |---|---|---|
@@ -299,7 +299,7 @@ Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means h
 - **The ground can't be cut or joined** with other solids, so there is no cellar. For a level place under a building, change the heights first ([procedural-level-ground.md](procedural-level-ground.md)).
 - **Tiles that lie side by side** weren't tried. No op makes sure that the ground or a road goes on in the next tile.
 - **The crossfall is the same along a whole lane,** also in bends.
-- **No crash barrier can follow a bend,** because `sweep` refuses it. Posts can.
+- **A crash barrier along a bend has straight pieces.** So does its outline, up close. They turn by 5 degrees or less, and a smaller `angle` makes them finer ([how](procedural-barriers.md#a-crash-barrier)).
 - **Each change builds the whole tile again.** For ground much larger than 2 km use several tiles.
 
 ## Heights in a document
