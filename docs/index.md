@@ -20,6 +20,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 | [debugging/topology.md](debugging/topology.md) | Debugging: Topology, attributes and editing |
 | [debugging/spatial.md](debugging/spatial.md) | Debugging: Spatial queries and derived caches |
 | [debugging/dcc.md](debugging/dcc.md) | Debugging: coredcc integration (dcc/) |
+| [debugging/implicit.md](debugging/implicit.md) | Debugging: Implicit surfaces |
 | [debugging-uv.md](debugging-uv.md) | The debugging guide's UV generation half: every entry title by topic file |
 | [debugging/uv-tools.md](debugging/uv-tools.md) | Debugging: UV tests, uvlab and Blender |
 | [debugging/uv-solvers.md](debugging/uv-solvers.md) | Debugging: UV solvers |
@@ -49,7 +50,9 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 - [complex-spatial.md](design/complex-spatial.md) — A complex as coredcc `Spatial`: pick, box select and nearest queries by row, exact culling against cached boxes, touch semantics for region select, and when the face BVH is searched instead of a scan
 - [numerics-foundations.md](design/numerics-foundations.md) — litestl's numerics foundations as used by UberTopo: wide ints, exact and adaptive predicates, hash128, Philox RNG and deterministic reduce: rationale, predicate domains, rejected alternatives, test design and measurements
 
+### Implicit surfaces
 
+- [implicit-surfaces.md](design/implicit-surfaces.md) — **Draft v0.4**, not reviewed, only the evaluator is built: shapes written by LLMs as short programs that return a distance (a small subset of Python, tested in the experiment), bounds for skipping empty space, meshing to a `body` with sharp edges, what each build reports, `measure`; the first stage is a speed test, which passed (owner, 2026-12-30)
 
 ### Procedural core
 
@@ -103,6 +106,8 @@ Plans must be pressure-tested by a fresh-context agent before implementation.
 - [2026-11-29-delegated-undo.md](plans/2026-11-29-delegated-undo.md) — Delegated undo (**draft v3**): `Editor<C>` transactions as coredcc commands, the `EditCommand<C>` adapter, a model oracle
 - [2026-12-29-implicit-experiment.md](plans/2026-12-29-implicit-experiment.md) — Experiment (**ended after the second pilot**): whether named parts and analysis tools help LLMs model with implicit surfaces; conditions, tasks, judge, the rule for deciding
 - [2026-12-29-implicit-experiment-outcome.md](plans/2026-12-29-implicit-experiment-outcome.md) — Its outcome: Opus 5.6 met 259 of 260 targets in all conditions; code looked better than named parts; writers want numbers; recommendation for the design; tasks, manuals, results, the design of named parts that was tested ([design-named-parts.md](plans/2026-12-29-implicit-experiment-data/design-named-parts.md)) and three prototype files in `2026-12-29-implicit-experiment-data/`
+- [2026-12-30-implicit-speed-test.md](plans/2026-12-30-implicit-speed-test.md) — Speed test (**done, all limits hold**): whether bounds can skip empty space in the programs that LLMs wrote as distance functions; no surface skipped, work grows about 4 times when the cell is halved
+- [2026-12-30-implicit-evaluator.md](plans/2026-12-30-implicit-evaluator.md) — Evaluator for implicit surfaces in C++ (**done**): values, intervals and shortened graphs for distance functions, checks, and the timing part of the speed test: at most 0.57 s on 4 threads where 10 s were allowed
 - [2026-12-03-complex-region.md](plans/2026-12-03-complex-region.md) — SP3 of the complex Spatial (**v2, implemented**): `elementsInRegion`, so box select finds complex elements
 - [2026-12-03-complex-serialize.md](plans/2026-12-03-complex-serialize.md) — Saving complexes (**v2, S1 and S2 implemented**): `serialize`/`deserialize` with read limits and a memory budget
 - [2026-11-30-datapath-undo.md](plans/2026-11-30-datapath-undo.md) — Datapath writes into complexes (**v3, D0–D6 implemented, D7 deferred**): member undo modes, `set`, `drag`, undo groups, lost-history handling
