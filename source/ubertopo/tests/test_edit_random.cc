@@ -666,7 +666,7 @@ PersistentId run_one(uint64_t seed,
 
 } // namespace
 
-/* --whole: every way of validating on every seed and all steps, not on the first alone */
+/* --whole: a third seed, and every way of validating on every seed and all steps, not on the first alone */
 int main(int argc, char **)
 {
   const bool whole = argc > 1;
@@ -674,6 +674,9 @@ int main(int argc, char **)
   const size_t baseline = litestl::alloc::getMemorySize();
   const uint32_t steps = scaled(600);
   for (uint64_t seed : {1ull, 2ull, 3ull}) {
+    if (seed == 3 && !whole) {
+      continue;
+    }
     PersistentId td, tl, sd;
     const PersistentId hd = run_one<double>(seed, steps, &td, true, ValidateMode::Full, 0, &sd);
     run_one<geom::Lattice>(seed, steps, &tl, true);
