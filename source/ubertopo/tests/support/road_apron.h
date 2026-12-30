@@ -438,8 +438,6 @@ inline ApronCase straight_apron(double grade, double angle = 90, bool left = tru
   c.mouth.road.turns = {{"a", -200, 0}, {"b", 200, 0}};
   const double turn = angle * 3.14159265358979323846 / 180, side = left ? 1 : -1;
   c.mouth.drives = {drive_of({{"gate", 42 * std::cos(turn), side * 42 * std::sin(turn)}, {"road", 0, 0}})};
-  /* What the guide says for slanted drives: one of their corners is nearer to the road. */
-  c.mouth.drives[0].apron_length = std::fabs(angle - 90) > 40 || (angle != 90 && std::fabs(grade) > 0.15) ? 5 : 4;
   return c;
 }
 /** A turn of 60 degrees to the left with a radius, and a drive to its middle at a right angle. */

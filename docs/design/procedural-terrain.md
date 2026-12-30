@@ -124,7 +124,7 @@ All lengths are in metres. A value without a default has to be given.
 | `road.mouth` | `width` | 5 | Width of the drive |
 | | `radius`, `radius_after` | 4, 0 | Length of the rounded corners along the road. 0 for the second one: the same as the first |
 | | `depth` | 3 | How much wider the lane gets |
-| | `apron_length` | 4 | How far before the edge of the lane the drive's body ends |
+| | `apron_length` | 5 | How far before the edge of the lane the drive's body ends |
 | | `lane` | "" | Key of the lane that gets wider. Empty: the outermost one of the class `lane` |
 | `terrain.level_mouth` | `below` | 0.15 | How far the ground lies below the piece between drive and road |
 | `corridor.apron` | `thickness` | 0.4 | Thickness of this piece |

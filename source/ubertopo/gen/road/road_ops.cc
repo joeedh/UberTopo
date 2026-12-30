@@ -178,7 +178,7 @@ bool add_road_ops(OpTable &table, string &why)
                  in("radius", kFloat, number(4)),
                  in("radius_after", kFloat, number(0)),
                  in("depth", kFloat, number(3)),
-                 in("apron_length", kFloat, number(4)),
+                 in("apron_length", kFloat, number(5)),
                  in("lane", kString, text(""))};
   join.outputs = {OutputDef{"lanes", lanes}, OutputDef{"mouth", mouth}, OutputDef{"line", curve},
                   OutputDef{"drive", curve}};

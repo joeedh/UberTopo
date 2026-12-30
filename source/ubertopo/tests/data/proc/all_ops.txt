@@ -163,6 +163,6 @@ op corridor.fit 1 exact in terrain:terrain in curve:curve in lanes:lanes in cut:
 op corridor.place 1 exact in ground:body in corridor:corridor param check:body_check out body:body out faces:coll
 op corridor.clearance 1 exact in points:coll in corridor:corridor in farthest:float=50 out values:column
 op corridor.keep_clear 1 exact in corridor:corridor in places:coll in widths:column in depths:column in distance:float=0 out corridor:corridor
-op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in radius_after:float=0 in depth:float=3 in apron_length:float=4 in lane:string="" out lanes:lanes out mouth:mouth out line:curve out drive:curve
+op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in radius_after:float=0 in depth:float=3 in apron_length:float=5 in lane:string="" out lanes:lanes out mouth:mouth out line:curve out drive:curve
 op terrain.level_mouth 1 exact in terrain:terrain in mouth:mouth in drive:curve in below:float=0.15 out terrain:terrain
 op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in thickness:float=0.4 in material:string="asphalt" out shape:shape

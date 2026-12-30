@@ -27,7 +27,7 @@
 
 ```text
 type mouth opaque
-op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in radius_after:float=0 in depth:float=3 in apron_length:float=4 in lane:string="" out lanes:lanes out mouth:mouth out line:curve out drive:curve
+op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in radius_after:float=0 in depth:float=3 in apron_length:float=5 in lane:string="" out lanes:lanes out mouth:mouth out line:curve out drive:curve
 op terrain.level_mouth 1 exact in terrain:terrain in mouth:mouth in drive:curve in below:float=0.15 out terrain:terrain
 op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in thickness:float=0.4 in material:string="asphalt" out shape:shape
 ```
@@ -119,13 +119,13 @@ The permanent tests are written and compiled, and only throwaway programs run he
 
 All of this was measured on the drawn triangles, with throwaway programs. The permanent tests are compiled, and haven't run yet.
 
-- **The goal is met** with samples 2 m apart and the defaults on roads up to 15%, with drives at a right angle on roads up to 25%, and in bends down to 10 m on roads up to 10% (13 mm). No open gap was found.
-- **It isn't met with `apron_length` 4** in three kinds of places. A longer piece cures them:
-  - Slanted drives on roads of 20% to 25%: up to 8 mm, and 24 mm at 44 degrees. With 5 m it is at most 2 mm.
-  - Bends on roads of 15% to 25%, on the inside: up to 21, 47 and 72 mm at 15%, 20% and 25%. With 5 m it is at most 12 mm.
-  - Hillsides: up to 6 mm at 10% across the road, and 27 mm at 15%. With 6 m it is at most 3 mm.
+- **The default of `apron_length` was 4, and stage 3 made it 5.** With 4 m, up to 24 mm came through at slanted drives on steep roads, and up to 72 mm in bends.
+- **With 5 m the goal is met** on straight roads up to 25%, with drives up to 44 degrees off a right angle (2 mm), and in bends on roads up to 25% (12 mm). No open gap was found.
+- **It still isn't met** in two kinds of places. A longer piece cures them:
+  - Hillsides of 15% across the road: 7 mm, and 5 mm with 6 m. At 20% it is 43 mm or refused, 7 mm with 6 m, and 5 mm with 7 m.
+  - A drive 12 m wide on a road of 25%: 6 mm, and 3 mm with 6 m.
 - **A larger `below` doesn't cure steep pieces,** and can make them worse.
-- **Samples 5 m apart** need a larger `below` on roads steeper than 5%, and thicker slabs. The [guide](../design/procedural-drive-joins-road.md#samples-that-are-far-apart) has the numbers. Above 15% they don't do in bends.
+- **Samples 5 m apart** need a larger `below` on roads steeper than 5%, and thicker slabs. The [guide](../design/procedural-drive-joins-road.md#samples-that-are-far-apart) has the numbers.
 - **The refusal of steep pieces is new.** On a road of 25%, a piece 12 m wide and 2 m long let 0.59 m of the road's slope through.
 
 ## What the pressure test changed
@@ -145,6 +145,6 @@ All of this was measured on the drawn triangles, with throwaway programs. The pe
 - Drive and road are different parts, with a line between them in views that draw outlines.
 - A lane can't have the width 0, so 0.1 m of gravel goes on below the closing piece.
 - The crossfall of the lane goes on into the mouth.
-- With `apron_length` 4 some ground can still show on hillsides across the road, and on steep roads with a slanted drive or in a bend. [What stage 2 found](#what-stage-2-found) has the numbers and the cure.
+- With the default `apron_length` some ground can still show on hillsides of 15% or more across the road, and at very wide drives on steep roads. [What stage 2 found](#what-stage-2-found) has the numbers and the cure.
 - Samples 5 m apart need a larger `below` on roads steeper than 5% [run].
 - Where a hillside or a difference in height is too steep for the drive's bed, `terrain.level_along` refuses it, as today.

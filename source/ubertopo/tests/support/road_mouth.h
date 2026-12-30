@@ -32,7 +32,7 @@ inline std::string add_curve(DefMaker &d, const CurveOf &c)
 /** A drive, and the numbers of its road.mouth. */
 struct DriveOf {
   CurveOf line;
-  double width = 5, radius = 4, radius_after = 0, depth = 3, apron_length = 4;
+  double width = 5, radius = 4, radius_after = 0, depth = 3, apron_length = 5;
   std::string lane;
 };
 struct MouthCase {
