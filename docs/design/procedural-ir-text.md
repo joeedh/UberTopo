@@ -344,20 +344,22 @@ def d1 script
 
 ## Old texts
 
-**The promise** (PD-017, since 2026-12-24): every later version of UberTopo reads a graph text and a values text of version 1 that use only ops of the product, and gives the same result.
+**The promise** (PD-017, since 2026-12-24): every later version of UberTopo reads a graph text and a values text of version 1 that use only ops of the product.
 
-- **The same result** means the same faces with their ids, draw keys, rooms, positions, classes, materials, thickness and extra columns, the same wires, and the same placements. For tables it also means the same rows, with their ids, draw keys and columns. The hash of a whole value isn't promised, since it depends on how the value is stored.
+- **The result may change** ([PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30), since 2026-12-30). Before that, it had to stay the same.
+- **The tests still compare the result,** so that it doesn't change by accident. They compare the faces with their ids, draw keys, rooms, positions, classes, materials, thickness and extra columns, the same wires, and the same placements. For tables they also compare the rows, with their ids, draw keys and columns. The hash of a whole value isn't compared, since it depends on how the value is stored.
 - **Not part of the promise,** because no kept text has them yet: grids in files, snapshots, feedback and refs from a document. Neither are scripts, whose language will be replaced.
 - **Texts made before 2026-12-24** aren't covered. They are made again from their documents.
 
 **What this means for changes in the code:**
-- **A text names each op with its version, and has a line for each input and parameter.** The reader refuses another version, and a text with a line too few or too many. So an op that has been used in such a text can't change its results, its version, its inputs or its parameters.
-- **To change such an op,** add one with another name, or teach the reader to read the old form. It can't do that yet.
+- **A text names each op with its version, and has a line for each input and parameter.** The reader refuses another version, and a text with a line too few or too many. So an op that has been used in such a text can't change its version, its inputs or its parameters yet. Its results can change.
+- **To change such an op's inputs today,** add one with another name. A plan for migrations, which let old texts load after such a change, is being written (PD-052).
 
 **The test:**
 - `source/ubertopo/tests/data/proc/kept/` has the texts of two buildings, `building-1` and `house-1`, since plan 6 also `power-line-1`, `barriers-1` and `joined-pole-1`, since plan 7 `terrain-road-1`, since plan 8 `stand-1`, since plan 9 `hedge-1`, `small-site-1` and `small-site-parts-1`, since the wires between copied masts `mast-line-1`, since `merge` `mast-line-merged-1`, since `assembly.merge` `mast-line-one-1`, since `shape.bend` `curved-street-1`, and since `place.twist` and `place.bend` `curved-parts-1`. They are copies of the texts in the folder above, which may still change with their documents. `small-site-1` has the graph of `small_site` with other values and a smaller tile. `small-site-parts-1` has no original there: it was made for what the site's graph doesn't use.
 - `test_proc_kept_texts` reads them, runs them, and compares the results with hashes in the test. It also has the hash of each file.
 - `kept/documents/` has saved documents, which `test_dcc_proc_generated_kept` loads ([procedural-generated-block.md](procedural-generated-block.md#old-documents)).
 - `test_shape_all_ops` compares every op's version, inputs, outputs and parameters with `all_ops.txt` in the folder above.
-- **Never change or make these files again.** No program writes to that folder. If the test fails, the code is wrong and not the files.
+- **Never change or make these files again.** No program writes to that folder. If a file no longer loads, the code is wrong and not the file.
+- **If a result differs,** find out why. If the change is meant, put the new values into the test's table and say why in the commit. If not, the code is wrong.
 - **To add one,** copy a text there under a new name, add its name to the test's table, and take the other values of the row from `test_proc_kept_texts --describe`. Do this when an op that isn't in any of the files is finished.

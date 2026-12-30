@@ -140,6 +140,7 @@ The owner approved [plan 3](plans/2026-12-23-evaluator-core.md) with its five re
 - **Editing one** (since 2026-12-24, coredcc `4a895c4`): coredcc refuses edits inside a stored list that no longer fits. Only setting the whole list replaces it.
 
 ### PD-017: The promise to read old graph texts starts after plan 5
+- **Changed on 2026-12-30:** old graphs no longer have to give the same result ([PD-052](#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)).
 - **Decided:** until then a text is made again from its document. A text that was kept without its document may become unreadable.
 - **Started** on 2026-12-24: [the promise, its files and its test](design/procedural-ir-text.md#old-texts).
 
@@ -217,6 +218,7 @@ The questions are in [plan 6](plans/2026-12-24-barriers-and-power-lines.md), und
 - **Consequence:** wires are never part of that body. A program that needs both gets them separately.
 
 ### PD-028: What an op in the kept texts lacks gets a new op with another name
+- **Until migrations are built:** then an op can change ([PD-052](#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)).
 - **Decided:** no reader for several versions of an op for now. It can come when an op really has to change.
 - **The first case** is `body.set_columns`, for the porosity of a fence.
 
@@ -413,3 +415,14 @@ One of the two questions was whether to approve [the plan](plans/2026-12-30-driv
 
 - **Approved:** the road's lane gets wider where the drive arrives, and a closing piece fills the rest. The drive stays a separate part. One body for the road and the drive was not chosen.
 - **Approved:** the example `small_site` changes. Its frozen copy `kept/small-site-1` stays as it is.
+
+## PD-052: Old graphs may give another result, and are migrated (2026-12-30)
+
+> ok remove the old-graphs-give-same-result rule and spawn an agent to write a plan for a migration system for loading old graphs.
+
+The owner had asked why `sweep` can't get an input for its fineness.
+
+- **Decided:** a later version of UberTopo may give another result for an old graph. This ends the second half of PD-017's promise.
+- **Decided:** a plan for migrations is written, so that old graphs load after an op got other inputs, parameters or a new version.
+- **Reading:** old graphs still have to load. So until migrations are built, an op in a saved graph keeps its version, inputs and parameters, as the reader refuses anything else. Its results may change now.
+- **Reading:** a result shouldn't change by accident. The tests of the kept texts still compare results. Whoever changes one on purpose updates the expected value and says why in the commit.
