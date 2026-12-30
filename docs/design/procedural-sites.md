@@ -1,6 +1,6 @@
 # A site with buildings, a fence and a gate
 
-Status: **built** by [plan 9](../plans/2026-12-28-small-site.md) on 2026-12-28 ([outcome](../plans/2026-12-28-small-site-outcome.md)). The drive joins the road since 2026-12-30 ([plan](../plans/2026-12-30-drive-joins-road.md)). For people who make or change a site with a procedural graph. It explains how the steps fit together. The single steps have guides of their own:
+Status: **built** by [plan 9](../plans/2026-12-28-small-site.md) on 2026-12-28 ([outcome](../plans/2026-12-28-small-site-outcome.md)). The drive joins the road since 2026-12-30 ([plan](../plans/2026-12-30-drive-joins-road.md)), and the gate follows the drive's width. For people who make or change a site with a procedural graph. It explains how the steps fit together. The single steps have guides of their own:
 
 | Step | Guide |
 |---|---|
@@ -38,7 +38,7 @@ It makes a tile of ground of 200 × 200 m with a road, a wood, and a fenced comp
 | 7 | The drive itself, 10 cm above its bed. It ends 5 m before the road's edge | `d5/122` to `124`, `126`, `173` to `178` | On the older line of step 6 the ground comes through it on hills |
 | 8 | The ground below the last 5 m, which is the final ground | `d5/130` | It has to fit between the end of the drive and the road's edge |
 | 9 | Buildings, one group for each row | `d5/24` to `39` | |
-| 10 | Fence, then gate | `d5/40` to `51`, `60` to `74` | They stand on the ground of step 8. The leaves are attached to the posts, so the posts come first |
+| 10 | Fence, then gate | `d5/40` to `51`, `60` to `74`, `179` to `189` | They stand on the ground of step 8. The leaves are attached to the posts, so the posts come first |
 | 11 | One mast and one lamp at the origin, then their copies | `d5/80` to `96`, `100` to `114`, `141` to `149` | An assembly is put together once and copied as a whole |
 | 12 | The road with the lanes of step 5, fitted to the ground of step 8, and the check that it keeps away from the places | `d13/41`, `46` | A road that was fitted to an older ground is refused |
 | 13 | The piece between the drive and the road, the part `drive end` | `d13/47` to `50`, `56` | It goes under the edge of the finished road |
@@ -46,7 +46,7 @@ It makes a tile of ground of 200 × 200 m with a road, a wood, and a fenced comp
 
 - **From step 9 on, use only the ground of step 8.** Two different grounds in one graph are the most likely cause of parts that hang or are buried.
 - **In step 7, drape the output `drive` of the mouth,** and not the line that step 6 made. `ground.drape` refuses a line that it has already made ([more](procedural-level-ground.md#lines-on-the-ground)).
-- **The fence's posts come from its plan,** `d5/40`, and only the sheet follows the draped line. The draped line has a point every 2 m, and each would get a post.
+- **The fence's posts come from its plan,** `d5/40` without the gate (`189`), and only the sheet follows the draped line. The draped line has a point every 2 m, and each would get a post.
 
 ## Recipes
 
@@ -91,24 +91,33 @@ To turn a camera, change its number in `d5/145` or `d5/147`. The limits are in `
 
 `d13/18.3` is the angle of both leaves. 0 is closed, 60 is the example, positive angles open to the inside and negative ones to the outside. The limits of ±100 degrees are in `d5/74`.
 
-### Make the gate wider
+### Make the drive and the gate wider
 
-Four things belong together. For a gate of 10 m instead of 8 m:
+**`d13/18.6` is the only number for the drive's width.** The drive, its bed, the piece at its end, the wider part of the road and the gate all use it.
 
-| Table | Change |
+**The gate's opening is the drive's width and 1.5 m on each side,** 8 m in the example. `d13/18.7` is the 1.5. A larger number there makes only the gate wider.
+
+- **Posts, leaves and the ends of the fence follow.** The leaves are as long as they have to be to meet in the middle, with a gap of 4 cm.
+- **The plants don't.** From a width of about 7 m on, a tree can reach over the drive. Then set `d13/103.3` and `d13/113.3`, the room between the middle of the drive and the crowns of trees and shrubs, to half the width and 0.5 m.
+- **The guard's hut stays.** With a drive of 8 m or more, a gate that is open by 100 degrees stands in it. At 60 degrees it doesn't.
+- **A drive with a corner has a largest width.** The message about `sweep` [below](#what-can-go-wrong) says so.
+
+### Move the gate
+
+The middle of the gate is in four rows, and the drive begins behind it:
+
+| Table | Rows |
 |---|---|
-| `d5/60.points`, the posts | `"left" 7 -10 0` and `"right" 17 -10 180` |
-| `d5/40.points`, the fence's ends, 0.16 m outside of the posts | `"gate_left" 6.84 -10 0` and `"gate_right" 17.16 -10 0` |
-| `d5/68.points`, the length of a leaf | `"b" 4.84 0 0`: half the distance of the posts, less 0.16 m for the hinge and the gap |
-| `d13/18.6`, the width of the drive, and `d5/12` for the entrance | Only if the drive has to be wider too |
+| `d5/60.points`, the posts | `"left"` and `"right"`. Both have the middle of the gate, and the direction of their closed leaf. The graph moves them apart |
+| `d5/40.points`, the fence | The first row, `"gate_right"`, and the last one, `"gate_left"`. The graph leaves the gate open between them |
+| `d5/120.points`, the drive | `"gate"`, 4 m inside |
 
-If the leaves are forgotten, the gate has a gap in its middle and nothing says so.
-
-**`d13/18.6` is the only number for the drive's width.** The drive, its bed, the piece at its end and the wider part of the road all use it. The gate doesn't: a drive of 9 m stands in the posts of the example.
+- **The fence has to be straight at the gate:** its next corners have to be further away than the posts.
+- **The entrance, `guard` and the two lamps beside the gate** have rows of their own in `d5/10` and `d5/111`.
 
 ### Make the compound larger
 
-1. **The fence:** the corners in `d5/40.points`.
+1. **The fence:** the corners in `d5/40.points`, but not its first and last row, which are the gate.
 2. **The wood's clearing:** `d13/53.corners`, 6 m outside of the fence. Without it, trees can grow inside. They keep clear of the parts, but not of the yard.
 3. **The shrubs' area:** `d13/54.corners`, 3 m inside of the fence.
 4. **Masts and lamps** don't follow the fence. Move them in their tables.
@@ -149,7 +158,8 @@ list d5/120.points waypoint 6 key x y z
 |---|---|---|
 | `d5/23.slope` | 0.5 | Steeper slopes around the places, which need less room |
 | `d5/125.slope` | 0.5 | The same beside the drive |
-| `d13/18.6` | 5 | A wider drive, with its bed and its end |
+| `d13/18.6` | 5 | A wider drive, with its bed and its end, and a wider gate |
+| `d13/18.7` | 1.5 | More room between the drive and the posts of the gate |
 | `d5/129.apron_length` | 5 | A longer piece between the drive and the road, for [steep ground](procedural-drive-joins-road.md#steep-roads-and-hillsides) |
 | `d5/129.radius` | 4 | Wider corners where the drive meets the road |
 | `d5/126.above` | 0.1 | The drive stands further out of the ground. At 0.02 the ground comes through it |
@@ -204,7 +214,7 @@ No message comes by itself for these mistakes. **The command `ubertopo.generated
 | Two lamps in one place | One lamp | Yes |
 | One gate post removed | A gate with one leaf | No |
 | All places removed | No level ground at the gate, and the leaves touch the ground | Yes: the leaves stand in the drive and in the ground |
-| A gate whose leaves, posts and fence ends don't fit together | A gap, or parts in each other | Parts in each other, but no gap |
+| The gate moved, but not the ends of the fence | A gap, or parts in each other | Parts in each other, but no gap |
 | A road that comes so near that the drive rises under the gate | The leaves stand in the drive | Yes |
 
 - **The command also lists what is meant,** such as posts in the ground: 10 groups for the site as it is. One of them is the end of the drive in the ground. A mistake adds one to three.

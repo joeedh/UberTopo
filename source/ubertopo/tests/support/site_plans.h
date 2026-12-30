@@ -47,8 +47,8 @@ inline SitePlan twelve_buildings()
   }
   p.places.push_back({"guard", 19, -3, 0, 4, 4, 1, 2, false});
   p.places.push_back({"entrance", 12, -6, 0, 22, 14, 0, 0});
-  p.fence = {{"gate_right", 16.16, -10, 0}, {"se", 55, -10, 0},  {"ne", 55, 64, 0},
-             {"nw", -25, 64, 0},            {"sw", -25, -10, 0}, {"gate_left", 7.84, -10, 0}};
+  p.fence = {{"gate_right", 12, -10, 0}, {"se", 55, -10, 0},  {"ne", 55, 64, 0},
+             {"nw", -25, 64, 0},         {"sw", -25, -10, 0}, {"gate_left", 12, -10, 0}};
   p.masts = {{"south_west", -22, -7, 35, 20}, {"south_east", 52, -7, 145, 15},
              {"north_east", 52, 61, -140, 25}, {"north_west", -22, 61, -30, 10}};
   p.clearing = {{-31, -16}, {61, -16}, {61, 70}, {-31, 70}};

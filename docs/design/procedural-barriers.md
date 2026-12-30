@@ -78,14 +78,15 @@ It follows the line of a road through bends and over hills. `sweep` takes only s
 
 | Step | Nodes | What they do |
 |---|---|---|
-| 1. Path | `curve.chords` on the road's own line, the one that `corridor.fit` gets. `from` and `to` are distances along it in metres | A path of short straight pieces |
+| 1. Path | `curve.chords` on the road's own line, the one that `corridor.fit` gets. `from` and `to` are distances along it in metres. A negative `to` is measured from the end | A path of short straight pieces |
 | 2. Beam | `section.make` with `closed` on | x is the distance to the left of the line, so a barrier on the right has negative numbers, such as -4.60 to -4.68. y is the height above the line |
 | 3. Sweep | `sweep` with the section and the path from step 1, `body.finish` with `inside` = `solid`, `proto.make.body`, `place.set` | One instance |
 | 4. Places of the posts | `curve.stations` **on the path from step 1** and not on the road's line, with `exact`, a `spacing` and an `anchor` | Posts at equal distances. `even` would put one at the end of each piece |
 | 5. Posts | `place.turn` with a `frame.make` whose `at` is (0, distance to the left, height), then `place.at` | A post behind the beam |
 
 - **`deviation`** (2 cm) is the largest distance between the road's line and the pieces, and **`angle`** (5 degrees) the largest turn between two of them. The stricter one decides: `angle` in bends with a radius below 21 m, `deviation` in wider ones.
-- **`to` = 0 means the end of the line.** If your graph calculates `to`, keep it from becoming 0, or the barrier follows the whole road.
+- **`to` = 0 means the end of the line,** and -4 means 4 m before the end. If your graph calculates `to` from the start, keep it above 0, or the barrier ends somewhere else.
+- **A gap for a gate:** let the fence's line begin and end in the middle of the gate, and cut half of the opening from both ends: `from` = 4 and `to` = -4. The gate of the [site](procedural-sites.md#make-the-drive-and-the-gate-wider) works this way.
 - **The line begins outside the tile.** So choose `from` and `to` so that the barrier stays inside.
 - **Let the posts end about 5 cm below the top of the beam.** Close to a corner between two pieces a post isn't exactly at the beam. In tight bends that is up to 4 mm outside and 17 mm inside, and on a slope of 10% up to 4 cm in height. A smaller `angle` makes it less.
 - **The last post can be missing.** The pieces are a few centimetres shorter than the arc. If the barrier is 160 m long along the road and the spacing is 2 m, no post stands at 160 m. Make `to` 1 m larger and set `anchor` to 0.5: then the beam reaches about 0.5 m beyond the first and the last post.
@@ -143,7 +144,7 @@ An error stops the run, and there is no result. A host whose users change the in
 | A fence or a wall that crosses itself or comes too close | `sweep: the run from "a" to "b" and the run from "c" to "d" meet, seen from above, or are less than 1 mm apart` | Two sweeps, also if one passes over the other |
 | A road's line without `curve.chords` | `sweep: the path has a bend, "b", and only a path of straight runs can have a shape along it`, or `sweep: the path has a profile, …` | Put `curve.chords` before it |
 | A barrier near the center of a tight bend, or a very short bend beside a much wider one | `sweep: the run from "b/1" to "b/2" is too short for the turns at its ends` | Move the barrier away from the center, or remove the tiny bend. The message names the point of the road, here `b` |
-| `from` or `to` beyond the end of the road | `curve.chords: to is 340, but the curve goes from 0 to 275.4 m` | Limit them |
+| `from` or `to` beyond the ends of the road | `curve.chords: to is 340, but the curve goes from 0 to 275.4 m` | Limit them |
 | `from` behind `to` | `curve.chords: from is 50, but has to be at least 1 cm before the end, which is at 40 m` | Limit them |
 | A sag of 0 | `wire.span: sag is 0, but has to be at least 0.001 m` | – |
 | A sag larger than `of_span` | `wire.span: sag is 50 m, which is more than of_span, 40 m` | Limit it to `of_span` |
