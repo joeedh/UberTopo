@@ -52,7 +52,7 @@ It makes a tile of ground of 200 × 200 m with a road, a wood, and a fenced comp
 
 ### Add a building
 
-A building is one row in each of six tables. They belong together by the name in the first column. This adds a shed of 6 × 5 m with one storey, turned by 30 degrees:
+A building is one row in each of seven tables. They belong together by the name in the first column. This adds a shed of 6 × 5 m with one storey, turned by 30 degrees:
 
 | Table | New row | Meaning |
 |---|---|---|
@@ -62,11 +62,44 @@ A building is one row in each of six tables. They belong together by the name in
 | `d5/14.numbers` | `"shed" 1` | Storeys. With 0 the place is only made level, as at the entrance |
 | `d5/20.numbers` | `"shed" 1` | 1 makes the ground level here. 0 is for a hut on the level ground of another place, such as `guard` |
 | `d5/37.numbers` | `"shed" 2` | Distance between windows |
+| `d5/190.numbers` | `"shed" 0` | How far the roof rises in 1 m. 0 is a flat roof |
 
 - **In a text, the number in the list's first line has to grow too,** such as `place_point 4` to `place_point 5`.
 - **The other buildings stay as they are.** Each building's windows depend on its name and the seed `d13/18.2`, and not on its place in the table.
 - **Shrubs make room.** In the example 8 of the 19 are left, because the shed stands where they grew. No other plant moves.
 - **A new name gives new windows,** also for an old building.
+
+### Give a building its own outline and roof
+
+Without an outline of its own, a building is a rectangle with the width and depth from the tables. In the example, the office has an outline in the shape of an L. This gives the store one too, with a gable roof:
+
+1. **Draw the outline on paper, with its first corner at 0, 0.** x goes along the building's front, which is its direction in `d5/10`, and y goes back into its depth. The store is 20 m wide and 12 m deep.
+2. **Call one corner `a`.** The door is in the wall that starts there, on the way counter-clockwise around the building. In a rectangle that is the front.
+3. **Write a row for each corner into `d2/116.corners`,** below those of the office. Go around the building in order:
+
+   ```
+   row "store a" "store" "a" 0 0 0
+   row "store b" "store" "b" 20 0 0
+   row "store c" "store" "c" 20 12 0
+   row "store d" "store" "d" 12 12 0
+   row "store e" "store" "e" 12 7 0
+   row "store f" "store" "f" 0 7 0
+   ```
+
+   - The first text is a name for the row. It has to be different in the whole list.
+   - The second is the building's name, exactly as in the other tables.
+   - The third is the name of the corner in this building.
+   - Then come x, y and a number that is 0 for the outer edge. The corners of a courtyard have 1, those of a second one 2.
+   - In a text, the number in the list's first line grows from 6 to 12.
+4. **Choose the roof** in `d5/190.numbers`: `"store" 0.5` rises by half a metre in 1 m. 0 leaves the roof flat, with a parapet. The graph chooses which walls become gables ([how](procedural-buildings.md#pitched-roofs)).
+
+**What to look out for:**
+
+- **Keep the width and depth in `d5/12` and `d5/13` as large as the outline.** The ground is made level for that rectangle, and the middle of the rectangle is put on the place in `d5/10`. The outline doesn't follow these numbers, and nothing checks that it fits.
+- **A misspelled name gives a rectangle,** without a message. So does a new name for the building in the other tables only.
+- **Without a corner `a`** there is no door, also without a message.
+- **Only this building is made again** when one of its corners or its pitch changes.
+- **To get the rectangle back,** remove the rows of its corners.
 
 ### Move or remove a building
 
@@ -156,6 +189,7 @@ list d5/120.points waypoint 6 key x y z
 
 | Number | Now | A larger one |
 |---|---|---|
+| `d5/190.numbers`, `"office"` | 0.75 | A steeper gable roof. 0 is a flat roof with a parapet, and so is a number below 0 |
 | `d5/23.slope` | 0.5 | Steeper slopes around the places, which need less room |
 | `d5/125.slope` | 0.5 | The same beside the drive |
 | `d13/18.6` | 5 | A wider drive, with its bed and its end, and a wider gate |
@@ -196,6 +230,8 @@ The numbers of the plants are in the [guide to vegetation](procedural-vegetation
 | `its joint "left" has the value 120, but -100 to 100 degrees are allowed` | The gate is opened too far | A smaller angle |
 | `in the copy "north_east" the joint "tilt" has the value 95, but -30 to 80 degrees are allowed` | A camera is tilted too far | Change its row in `d5/147` |
 | `the place "far" is at x 300 and y 5 m, outside the samples of the terrain` | A lamp, mast or building beyond the ground | Move it, or make the ground larger |
+| `profile.pick: the outline "office": the side from "b" to "c" and the side from "f" to "a" cross or touch` | The corners aren't in order around the building, or one has a wrong number | `d2/116.corners` |
+| `profile.pick: the outline "office": two corners have the key "a"` | Two corners of one building have the same name | Give one another name in the third column |
 | `the place "store" has the width 0` | Width or depth isn't set | `d5/12` or `d5/13` |
 | `sweep: the run from "store~10" to "yard" is too short for the turns at its ends` | A sharp corner in the drive | Round it with several points |
 | `the ground is too steep to follow: the grade is 39.1% …` | The hills are too high for the road | Lower hills, or another line for the road |
@@ -212,6 +248,8 @@ No message comes by itself for these mistakes. **The command `ubertopo.generated
 | A building in another one, such as the guard's hut in the office | Only the outer one | Yes |
 | A lamp or mast in a building, in the drive or on the road | They stand in each other | Yes. On the road the group has the material `asphalt` |
 | Two lamps in one place | One lamp | Yes |
+| A misspelled name in the list of outlines | A rectangle | No |
+| An outline larger than the width and depth in the tables | A building beyond its level ground | Only if it stands in another part |
 | One gate post removed | A gate with one leaf | No |
 | All places removed | No level ground at the gate, and the leaves touch the ground | Yes: the leaves stand in the drive and in the ground |
 | The gate moved, but not the ends of the fence | A gap, or parts in each other | Parts in each other, but no gap |
@@ -223,7 +261,8 @@ No message comes by itself for these mistakes. **The command `ubertopo.generated
 
 ## Limits
 
-- **Buildings are rectangles.** Other outlines from a table aren't built.
+- **An outline has fixed sizes.** It doesn't grow with the width and depth in the tables.
+- **All storeys have the same outline,** and all slopes of a roof the same pitch.
 - **Number of buildings:** up to about 100 different ones are comfortable. Every run looks at all rows, also if nothing changed: 18 ms for 100, 64 ms for 300. Buildings of equal size are different ones too, because each has its own windows.
 - **Spacing of the samples:** the ground is level up to two spacings beyond each place. So with samples 2 m apart, leave about 8 m between a wall and the edge of a drive that passes at another height, and with 5 m about 20 m.
 - **Distance of the road:** at least two spacings between its slopes and each level place (`d13/46.distance`).

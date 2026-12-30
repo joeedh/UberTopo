@@ -114,6 +114,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 |---|---|---|---|---|---|
 | `profile.make` | Op | list of corners with keys → Profile | Checks an outline with holes and turns its rings the right way: crossings, short sides, corners close to a side | The corner's key | all |
 | `profile.rect` | Op | width, depth → Profile | A rectangle | The corner's key, `a` to `d` | G1 |
+| `profile.pick` | Op | name, otherwise; list of corners of many outlines → Profile | The outline with this name, for buildings in a table ([guide](../procedural-buildings.md#buildings-in-a-table)). `outline_corner.add` makes the list inside a group | The corner's key | G5 |
 | `frame.fit` | Op | Profile → Profile, frame | Moves a footprint into a frame of its own along its longest side | Kept | G1, G5 |
 | `layout.grid` | Op | Coll of walls, spacing, margin, width, height, sill → Coll of openings | Evenly spread openings on each wall, as data only | (wall, bay) | G1, G5 |
 | `extrude` | Op | Profile, Coll of storeys, base, parapet → Shape | Walls, floors and a roof for a stack of storeys, and a parapet if asked for | (corner, storey), (storey) | G1 |
@@ -224,11 +225,12 @@ All of these are built, by [plan 8](../../plans/2026-12-27-vegetation-stand.md).
 | `profile.inset` | Op | Profile, distance → Profile | Moves all sides inwards, or outwards below 0. Sides may vanish. Refuses if the outline falls apart or nothing is left | (side, its piece) | Terraces, kerbs | Yes, in [stage 1 of plan 10](../../plans/2026-12-30-other-outlines/stage-1-insets.md) ([guide](../procedural-buildings.md#moving-an-outline)) | M |
 | a group with a `row` input (`group.map` in older documents) | Structural | Coll, other inputs → a column for each output | Runs the group once for each row. A rule for groups, not an op | The table's ids | G5 | Yes, in [stage 1 of plan 9](../../plans/2026-12-28-small-site-outcome/stage-1-rows.md) | M |
 | `row.number` | Op | row, name → number | A number from a column of the row | – | G5 | Yes, in stage 1 of plan 9 | S |
+| `row.text` | Op | row, name → text | A text from a column of the row, such as its `key` | – | G5 | Yes, in [stage 3 of plan 10](../../plans/2026-12-30-other-outlines/stage-3-table.md) | S |
 | `row.seed` | Op | row, seed, name → seed | A seed for each row, from its draw key | – | G5 | Yes, in stage 1 of plan 9 | S |
 | `place.points` | Op | list of places → Coll | Frames from a list that a user types: key, x, y and direction. `place_point.add` makes the list inside a group | The entry's key, else its place | G5 | Yes, in stage 1 of plan 9 | S |
 
 ### After the minimum set
-- **Straight skeleton**: built with `profile.inset`. General roofs come next in plan 10, parcels later.
+- **Straight skeleton**: built in plan 10, with `profile.inset` and roofs on any outline. Parcels need streets first.
 - **Boolean node** over `csg/`. The engine exists, so this is mostly a wrapper. No generator above needs it.
 - **Curved sweep**, **loft**, **thicken**, **bevel**, and a general **split face**. None of G1 to G5 uses
   them.

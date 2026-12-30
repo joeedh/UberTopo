@@ -1,6 +1,6 @@
 # Plan: buildings with other outlines, and moving outlines inwards
 
-- **Status:** draft 2, after the [pressure test](#what-the-pressure-test-changed). **Approved** ([PD-055](../procedural-decisions.md#pd-055-buildings-with-other-outlines-2026-12-30)), being built.
+- **Status:** draft 2, after the [pressure test](#what-the-pressure-test-changed). **Approved** ([PD-055](../procedural-decisions.md#pd-055-buildings-with-other-outlines-2026-12-30)). UberTopo's part, stages 1 to 3, is built ([1](2026-12-30-other-outlines/stage-1-insets.md), [2](2026-12-30-other-outlines/stage-2-roofs.md), [3](2026-12-30-other-outlines/stage-3-table.md)). forgedcc's stage 4 is left.
 - **Where it comes from:** row 10 of the [task list](procedural-tasklist.md). The straight skeleton comes right after the minimum set (PD-006). [Plan 9](2026-12-28-small-site.md#for-the-owner) put off moving outlines, and buildings with other outlines from a table.
 - **Marks:** [read] means that it is in the code, [run] that a throwaway program showed it, [not run] that it is only reasoned.
 
@@ -167,6 +167,6 @@ A fresh agent got the plan and the code and tried to prove it wrong, partly with
 **Still to check while building:**
 - Drawing and texture coordinates of slopes that aren't quite flat. *Checked in [stage 2](2026-12-30-other-outlines/stage-2-roofs.md#drawing-and-overlaps).*
 - The replacement for `atan2`.
-- Overlaps and plants around an L-shaped building.
-- Saving and loading.
+- Overlaps and plants around an L-shaped building. *Checked in [stage 3](2026-12-30-other-outlines/stage-3-table.md#what-was-measured).*
+- Saving and loading. *Checked in stage 3.*
 - The rules for keys and short sides in `profile.inset`.

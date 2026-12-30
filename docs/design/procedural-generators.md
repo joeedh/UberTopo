@@ -64,7 +64,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **Proves:** regions and their occupancy come out right, openings are real holes with a separate pane face,
   and adding a storey leaves the ids of the others alone. All three hold ([results](../plans/2026-12-24-simple-building-outcome.md#the-proofs)).
 - **State:** built. The graphs are `building.graph.txt` and `house.graph.txt` in `source/ubertopo/tests/data/proc/`. They differ from the description above:
-  - a graph makes one building. Since plan 9 a group can run it for each row of a table with places and sizes (PD-023), for rectangles;
+  - a graph makes one building. Since plan 9 a group can run it for each row of a table with places and sizes (PD-023), and since plan 10 also with [outlines](procedural-buildings.md#buildings-in-a-table);
   - all storeys have the same outline;
   - pitched roofs needed a rectangular plan at first. Since [plan 10](../plans/2026-12-30-other-outlines/stage-2-roofs.md), gable and hip roofs work on any outline.
 
@@ -111,7 +111,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **State:** built. The graph is `small_site.graph.txt` in `source/ubertopo/tests/data/proc/`, and the [guide](procedural-sites.md) explains it. It differs from the description above:
   - four camera masts instead of one, each with its own direction (PD-042);
   - the road passes the gate, and a drive joins it;
-  - buildings from a table are rectangles.
+  - buildings from a table were rectangles at first. Since [plan 10](../plans/2026-12-30-other-outlines/stage-3-table.md), each can have its own outline and a gable roof.
 - **Limits:** the drive joins the road as a part of its own ([guide](procedural-drive-joins-road.md)). A road that ends at the gate, or a real junction, isn't built.
 
 ### Left out, and why
