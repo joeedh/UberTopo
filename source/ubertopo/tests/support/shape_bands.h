@@ -1,32 +1,19 @@
 #pragma once
 
-/* For the tests of shape/deform/: the formula of a bend, and an op that changes a shape by any formula. The real bend
- * comes with stage 3 (docs/plans/2026-12-29-graph-bending.md). */
+/* For the tests of shape/deform/: an op that changes a shape by any formula, and checks nothing else
+ * (docs/plans/2026-12-29-graph-bending.md). */
 
 #include "shape_random_sections.h"
 
 #include "ubertopo/shape/deform/deform_ops.h"
 #include "ubertopo/shape/sweep/face_cross.h"
 
-#include "litestl/math/detmath.h"
-
 namespace ubertopo::test {
 
 using litestl::math::double3;
 
+using shape::bend;
 using shape::twist;
-/** Towards x. */
-inline double3 bend(const double3 &p, double length, double angle)
-{
-  if (angle == 0) {
-    return p;
-  }
-  const double k = angle / length, r = 1 / k, t = std::clamp(p[2], 0.0, length), e = p[2] - t;
-  double s, c, s_half, c_half;
-  litestl::math::detmath::sincos(k * t, &s, &c);
-  litestl::math::detmath::sincos(k * t / 2, &s_half, &c_half);
-  return double3(2 * r * s_half * s_half + p[0] * c + e * s, p[1], (r - p[0]) * s + e * c);
-}
 
 /** What `test.bands` does. */
 struct BandMove {
@@ -58,7 +45,7 @@ inline shape::Bands upwards(double length, int count, double degrees)
   return along({0, 0, 0}, {0, 0, 1}, {1, 0, 0}, length, count, degrees);
 }
 
-/** sweep_table() with shape.twist and `test.bands`. */
+/** sweep_table() with the ops of deform_ops.h and `test.bands`. */
 inline const OpTable &bands_table()
 {
   static const OpTable table = [] {

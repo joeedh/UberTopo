@@ -276,7 +276,12 @@ bool Mover::check_places()
       append(message, " and ");
       append_face(message, s, other_face);
     }
-    append(message, "; the part is too thin there");
+    /* the bands between the two: a shape that is bent in a full circle meets itself */
+    const int between = (std::max(cuts.points()[i].level, cuts.points()[*other].level) -
+                         std::min(cuts.points()[i].level, cuts.points()[*other].level)) / 2;
+    const bool meets_itself = std::fabs(bands.degrees) * between / bands.count > 180;
+    append(message, meets_itself ? "; the shape has turned so far that it meets itself there" :
+                                   "; the part is too thin there");
     return fail(message);
   }
   return true;
@@ -376,11 +381,11 @@ ObjectPtr Mover::finish()
   return make_object(std::move(out));
 }
 
-ObjectPtr move_bands(OpCall &call, const Shape &s, const Bands &bands, BandFormula formula)
+ObjectPtr move_bands(OpCall &call, const Shape &s, const Bands &bands, BandFormula formula, BandCheck check)
 {
   Mover m{call, s, bands, formula, BandCuts(call, s, bands), {}, {}, {}};
-  const bool good =
-      m.check_bands() && m.cuts.run() && m.divide() && m.add_places() && m.check_places() && m.check_areas();
+  const bool good = m.check_bands() && m.cuts.run() && (!check || check(call, s, bands, m.cuts)) && m.divide() &&
+                    m.add_places() && m.check_places() && m.check_areas();
   return good ? m.finish() : ObjectPtr();
 }
 

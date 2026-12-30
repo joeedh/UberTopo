@@ -28,6 +28,10 @@ double automatic_bands(double degrees);
  * - The bits have to be the same on every machine: + - * /, std::sqrt and detmath. */
 using BandFormula = double3 (*)(const double3 &p, double length, double angle);
 
+/** What an op checks after the cuts and before the move, when the new points are there too. False if it has failed the
+ * call. */
+using BandCheck = bool (*)(proc::OpCall &call, const Shape &s, const Bands &bands, const BandCuts &cuts);
+
 /** The changed shape, or null if the call has failed.
  *
  * - A piece that is no longer flat becomes triangles. That is decided as if its band turned by kMostBandDegrees or half
@@ -38,7 +42,8 @@ using BandFormula = double3 (*)(const double3 &p, double length, double angle);
  *
  * Fails, with the name of the op and what is wrong, for a length that isn't above 0, numbers that aren't finite, a
  * number of bands that isn't from 1 to kMostBands, bands that are too narrow or turn too far, points that would be
- * too far from the origin, two corners that fall together, and a face that has no area left. */
-proc::ObjectPtr move_bands(proc::OpCall &call, const Shape &s, const Bands &bands, BandFormula formula);
+ * too far from the origin, two corners that fall together, and a face that has no area left. And if @p check fails. */
+proc::ObjectPtr move_bands(proc::OpCall &call, const Shape &s, const Bands &bands, BandFormula formula,
+                           BandCheck check = nullptr);
 
 } // namespace ubertopo::shape
