@@ -1,0 +1,2095 @@
+[
+ {
+  "id": "m01",
+  "type": "new",
+  "group": "organic",
+  "level": "hard",
+  "title": "Bare oak with a flight lane",
+  "prompt": "Model a bare winter oak as one solid, for testing how a drone finds its way through a crown. It stands on z = 0 with the middle of its trunk's foot at the origin, z is up, and all sizes are in meters. You choose the limbs; what counts is that the finished tree does all of this:\n- It is 7.4 to 8.0 tall, and its crown is 8.4 to 9.4 wide both from west to east (x) and from south to north (y).\n- The trunk is 0.90 to 1.00 thick at 1.3 above the ground and spreads towards its foot: just above the ground (at z = 0.05) its cross-section has at least 1.8 times the area it has at 1.3.\n- People walk under it: apart from the trunk, no wood hangs lower than 2.6. \"Apart from the trunk\" means further than 0.9 from the z axis.\n- The crown is rich but airy. Imagine a ball of radius 3.0 around the point (0, 0, 4.5). Limbs pass through the surface of that ball in at least 16 separate places higher than z = 2.6, and any two of these places are at least 0.45 apart.\n- A drone flies straight through from west to east, along the line y = -1.4, z = 5.0. A ball of diameter 1.4 that moves along this line from x = -6 to x = 6 touches nothing.\n- No limb is thinner than 0.16 anywhere, apart from its rounded end.\n- Seen from straight above, the wood covers at least 11.6 square meters.\n- All the wood together has a volume of 4.5 cubic meters, give or take 3 percent.\n- In spite of the free lane, the tree is balanced: its center of mass is at most 0.10 from the z axis, measured level.",
+  "steps": [],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -6,
+    -6,
+    -0.6
+   ],
+   "hi": [
+    6,
+    6,
+    9
+   ],
+   "detail": 0.16
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and is one connected piece (parts under 0.001 m3 count too).",
+    "class": "looks"
+   },
+   {
+    "id": "height",
+    "text": "Lowest z of the mesh is 0 ± 0.03; highest z is from 7.4 to 8.0 (± 0.02).",
+    "class": "geometry"
+   },
+   {
+    "id": "crown_width",
+    "text": "The extent of the mesh in x and its extent in y are each from 8.4 to 9.4 (± 0.02).",
+    "class": "geometry"
+   },
+   {
+    "id": "trunk",
+    "text": "Flat section at z = 1.3, the region that contains (0, 0): its extents in x and in y are each 0.90 to 1.00 (± 0.01); and the area of the whole section at z = 0.05 is at least 1.8 times the area of that region.",
+    "class": "geometry"
+   },
+   {
+    "id": "headroom",
+    "text": "No point of the solid is both further than 0.9 from the z axis and lower than z = 2.6 (lowest surface point there is at z >= 2.58).",
+    "class": "geometry"
+   },
+   {
+    "id": "limb_count",
+    "text": "Cut the solid with the sphere of radius 3.0 around (0, 0, 4.5). The connected regions on the sphere with a center above z = 2.6 and an area of at least 0.004 m2 number 16 or more.",
+    "class": "looks"
+   },
+   {
+    "id": "limb_spacing",
+    "text": "Among the regions of limb_count (there have to be at least 16), the smallest straight-line distance between points of two different regions is at least 0.45 (- 0.01).",
+    "class": "geometry"
+   },
+   {
+    "id": "flight_lane",
+    "text": "Every point of the segment from (-6, -1.4, 5.0) to (6, -1.4, 5.0) is outside the solid and at least 0.70 (- 0.01) from its surface; and there is wood both above and below the lane: the solid has points with |y + 1.4| < 0.5 above z = 5.7 and, further than 1.0 from the z axis, below z = 4.3.",
+    "class": "geometry"
+   },
+   {
+    "id": "limb_thickness",
+    "text": "Thickness at surface points further than 0.9 from the z axis or above z = 5: from the point straight inward (against the surface normal) to the opposite surface, counted only where the two normals are within 30 degrees of opposed. 99 % of the values are at least 0.16 (- 0.01).",
+    "class": "geometry"
+   },
+   {
+    "id": "shade",
+    "text": "Area of the projection of the solid along z is at least 11.6 m2 (- 1 %).",
+    "class": "geometry"
+   },
+   {
+    "id": "wood",
+    "text": "Volume enclosed by the mesh is 4.5 m3 ± 3 %.",
+    "class": "geometry"
+   },
+   {
+    "id": "balance",
+    "text": "Center of mass of the solid (uniform density): distance from the z axis at most 0.10.",
+    "class": "physics"
+   }
+  ]
+ },
+ {
+  "id": "m02",
+  "type": "new",
+  "group": "organic",
+  "level": "hard",
+  "title": "Mangrove on stilt roots",
+  "prompt": "Model a mangrove tree as one solid for a drone's low flight over a tidal flat. All sizes are in meters, z is up, the mud is the plane z = 0, and the tree's axis is the z axis. The trunk doesn't reach the mud: the tree stands on arching stilt roots with a hollow under the trunk. You choose the limbs and roots; the finished tree has to do all of this:\n- It is 3.9 to 4.2 tall, and no part of it is further than 1.9 from the z axis.\n- It stands on at least 12 separate roots, counted at 0.5 above the mud. Nothing goes below z = 0, where the feet are cut off flat.\n- Young fish need shelter under the trunk. A ball of diameter 0.9 around the point (0, 0, 0.6) touches nothing.\n- Fish slip in, crocodiles stay out. At 0.5 above the mud, every root is at least 0.30 away from its nearest neighbor. But a ball of diameter 0.52 can't get in: there is no way for it from open water into the hollow under the trunk that stays below z = 1.0, wherever its center goes.\n- The roots carry what the trunk carries. At 0.5 above the mud, the level cross-sections of all roots together have 1.15 to 1.25 times the area of the trunk's level cross-section at z = 2.3.\n- The trunk is 0.46 to 0.52 thick at z = 2.3.\n- At least 5 roots arch high: at 0.6 from the z axis they are still above z = 1.45, and there each is separate from the others.\n- No root or limb is thinner than 0.12 anywhere, apart from rounded ends.\n- The trunk divides into at least 4 limbs. At z = 3.6 they are separate and at least 0.6 apart.\n- The whole tree has a volume of 1.12 cubic meters, give or take 3 percent.",
+  "steps": [],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -2.6,
+    -2.6,
+    -0.4
+   ],
+   "hi": [
+    2.6,
+    2.6,
+    4.8
+   ],
+   "detail": 0.075
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and is one connected piece.",
+    "class": "looks"
+   },
+   {
+    "id": "size",
+    "text": "Lowest z is 0 ± 0.02, highest z is from 3.9 to 4.2 (± 0.015), and no surface point is further than 1.9 (+ 0.015) from the z axis.",
+    "class": "geometry"
+   },
+   {
+    "id": "root_count",
+    "text": "The flat section at z = 0.5 has at least 12 separate regions of at least 0.002 m2.",
+    "class": "looks"
+   },
+   {
+    "id": "shelter",
+    "text": "The point (0, 0, 0.6) is outside the solid and at least 0.45 (- 0.008) from its surface, and the vertical line through it meets the solid above it below z = 2.",
+    "class": "geometry"
+   },
+   {
+    "id": "fish_gaps",
+    "text": "Section at z = 0.5, with at least 12 regions: the smallest distance between any two regions is at least 0.30 (- 0.005).",
+    "class": "geometry"
+   },
+   {
+    "id": "crocodile",
+    "text": "Air points between z = 0 and z = 1.0 that are at least 0.26 from the solid (ball centers; the planes z = 0 and z = 1.0 themselves don't count as obstacles): the point (0, 0, 0.6) is one of them, and it isn't connected through them with the open space around the tree. Grid of 0.03 or finer.",
+    "class": "geometry"
+   },
+   {
+    "id": "pipe_rule",
+    "text": "Sum of the areas of all regions of the section at z = 0.5, divided by the area of the region of the section at z = 2.3 that contains (0, 0), is from 1.15 to 1.25 (± 0.02).",
+    "class": "geometry"
+   },
+   {
+    "id": "trunk",
+    "text": "The region of the section at z = 2.3 that contains (0, 0) has extents in x and in y from 0.46 to 0.52 (± 0.005).",
+    "class": "geometry"
+   },
+   {
+    "id": "high_arches",
+    "text": "Cut with the upright cylinder of radius 0.6 around the z axis, between z = 1.45 and z = 2.4: at least 5 separate regions of at least 0.004 m2.",
+    "class": "looks"
+   },
+   {
+    "id": "thinnest",
+    "text": "Thickness at surface points further than 0.4 from the z axis (straight inward to the opposite surface, only where the two normals are within 30 degrees of opposed, and further than 0.1 from z = 0): 99 % of the values are at least 0.12 (- 0.006).",
+    "class": "geometry"
+   },
+   {
+    "id": "crown",
+    "text": "The section at z = 3.6 has at least 4 separate regions, and the smallest distance between two of them is at least 0.6 (- 0.01).",
+    "class": "geometry"
+   },
+   {
+    "id": "volume",
+    "text": "Volume enclosed by the mesh is 1.12 m3 ± 3 %.",
+    "class": "geometry"
+   }
+  ]
+ },
+ {
+  "id": "m03",
+  "type": "new",
+  "group": "organic",
+  "level": "hard",
+  "title": "Sea stack with crossing passages",
+  "prompt": "Model a sea stack, a weathered block of rock with several passages through it, as one solid. Drones will practice flying through it. All sizes are in meters, x points east, y points north, z is up, and the rock stands on the plane z = 0, where it is cut off flat. It should look like natural rock, rounded and irregular. You choose its shape; the finished rock has to do all of this:\n- It is 36 to 42 long (x), 24 to 28 wide (y), and 11.9 to 12.3 high.\n- Passage A runs from west to east at water level and is open to the ground. A ball of diameter 5.0 rolls through it on the ground along the line y = -2 (its center is at z = 2.5) and touches no rock.\n- Passage B runs from south to north and crosses above A. A ball of diameter 3.0 flies through it along the line x = 3, z = 8.6 and touches no rock.\n- A shaft lets light into A from above. A ball of diameter 1.6 drops through it along the vertical line x = -10, y = -2 down to z = 3 and touches no rock.\n- Passage C climbs from the east side into B. A ball of diameter 2.4 flies along the straight pieces from (24, 8, 2.6) to (12, 7, 3.6) to (3, 4, 8.6) and touches no rock.\n- There are no other holes: A, B, C and the shaft are the only openings through the rock.\n- The rock between A and B is at least 1.5 thick, measured straight down from B wherever B is above A (x from 1.5 to 4.5, y from -4 to 0).\n- The roof of B is at least 1.5 thick, measured straight up from B for x from 2 to 4 and y from -8 to 8.\n- There is a landing spot on top: within 2.4 of the point (-4, 2.5), measured level, the rock's top is at a height of 12.0, give or take 0.1.\n- The rock gets slimmer upward: its level cross-section at z = 10 has at most 40 percent of the area of the one at z = 1.\n- Passage A cuts the foot of the rock into two parts, one north and one south of it. At z = 0.5 there are exactly these two, and the smaller one has at least 40 percent of the area of the larger one.\n- Nowhere is the rock thinner than 1.2, apart from the sharp rims at the mouths of the passages.\n- The rock has a volume of 5450 cubic meters, give or take 3 percent.",
+  "steps": [],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -25,
+    -17,
+    -1
+   ],
+   "hi": [
+    25,
+    17,
+    16
+   ],
+   "detail": 0.75
+  },
+  "targets": [
+   {
+    "id": "one_piece_size",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.15; its extent in x is 36 to 42, in y 24 to 28, and its highest z is 11.9 to 12.3 (each ± 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "passage_a",
+    "text": "Every point of the segment from (-24, -2, 2.5) to (24, -2, 2.5) is outside and at least 2.5 (- 0.1) from the surface (the ground plane is no surface); and the vertical line through (3, -2) meets rock above z = 5.",
+    "class": "geometry"
+   },
+   {
+    "id": "passage_b",
+    "text": "Every point of the segment from (3, -20, 8.6) to (3, 20, 8.6) is outside and at least 1.5 (- 0.08) from the surface; there is rock above and below it at y = 0.",
+    "class": "geometry"
+   },
+   {
+    "id": "shaft",
+    "text": "Every point of the segment from (-10, -2, 16) to (-10, -2, 3) is outside and at least 0.8 (- 0.06) from the surface; at z = 7 the four level rays from the shaft to the east, north, west and south meet rock within 5.",
+    "class": "geometry"
+   },
+   {
+    "id": "passage_c",
+    "text": "Every point of the path (24, 8, 2.6), (12, 7, 3.6), (3, 4, 8.6) is outside and at least 1.2 (- 0.07) from the surface; the vertical line through (8.4, 5.8, 5.6) meets rock above that point.",
+    "class": "geometry"
+   },
+   {
+    "id": "no_other_holes",
+    "text": "The number of holes through the solid (its genus, 1 - (V - E + F)/2 of the closed mesh) is exactly 3 (A is open to the ground, so it is no hole in this count).",
+    "class": "looks"
+   },
+   {
+    "id": "walls_of_b",
+    "text": "Floor: for x = 1.5, 2, ..., 4.5 and y = -4, -3.5, ..., 0 the ray from (x, y, 8.6) straight down starts in air, enters rock, and leaves it again into passage A after at least 1.5 (- 0.05). Roof: for x = 2, 3, 4 and y = -8, -7, ..., 8 the ray from (x, y, 8.6) straight up starts in air, and the first stretch of rock it meets is at least 1.5 (- 0.05) long. Both have to hold.",
+    "class": "geometry"
+   },
+   {
+    "id": "landing",
+    "text": "For 12 headings and distances 0, 1.2 and 2.4 from the vertical line through (-4, 2.5): the ray straight down from z = 16 first meets the rock at z = 12.0 ± 0.1 (± 0.03).",
+    "class": "geometry"
+   },
+   {
+    "id": "slimmer",
+    "text": "Area of the section at z = 10 is at most 0.40 (+ 0.01) times the area of the section at z = 1.",
+    "class": "geometry"
+   },
+   {
+    "id": "two_feet",
+    "text": "The section at z = 0.5 has exactly 2 regions of more than 2 m2, and the smaller has at least 0.40 times the area of the larger.",
+    "class": "looks"
+   },
+   {
+    "id": "thin_shells",
+    "text": "Thickness at surface points above z = 0.5: straight inward to the opposite surface, only where the two normals are within 30 degrees of opposed, and only at points where the surface is smooth and nearly flat for 0.8 around (no edge within 0.8). 99 % of the values are at least 1.2 (- 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "volume",
+    "text": "Volume enclosed by the mesh is 5450 m3 ± 3 %.",
+    "class": "geometry"
+   }
+  ]
+ },
+ {
+  "id": "m04",
+  "type": "new",
+  "group": "organic",
+  "level": "hard",
+  "title": "Standing stag",
+  "prompt": "Model a standing red deer stag as one solid, as a life-size decoy for drone cameras. All sizes are in meters. It stands on z = 0, z is up, it looks towards +x, and its left and right halves are mirror images across the plane y = 0 (to within 0.01). It should be recognizable as a stag: barrel-shaped body, slender legs, a neck that rises forward, a head with a muzzle and ears, a short tail, and branched antlers. You choose the shapes; the finished stag has to do all of this:\n- It is 2.08 to 2.20 tall, antlers included.\n- It stands on four separate feet. The front feet's centers are 0.78 to 0.90 ahead of the hind feet's centers, and the centers of the left and right foot of each pair are 0.24 to 0.34 apart (all at z = 0.04).\n- At 0.30 above the ground, each leg is 0.055 to 0.080 thick, as the diameter of a circle with the same area as the level cross-section.\n- A ball of diameter 0.60 can be rolled through under the belly from side to side: with its center on the line x = -0.03, z = 0.31 it touches nothing.\n- The belly isn't thin: at x = 0, the body's upright cross-section has an area of 0.090 to 0.100 square meters.\n- The foremost point of the muzzle is at x = 0.95 to 1.05 and at a height of 1.38 to 1.50.\n- The antlers are branched: at z = 1.88 they are cut in at least 10 separate places, five on each side. Any two of these are at least 0.055 apart, so that a mesh or a mold can be made of them.\n- The antlers are 0.84 to 0.98 wide (y).\n- No part of the antlers is thinner than 0.045, apart from rounded ends.\n- The stag stands steadily: its center of mass is 54 to 60 percent of the way from the hind feet's centers to the front feet's centers.\n- Its volume is 0.158 cubic meters, give or take 3 percent.",
+  "steps": [],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -0.95,
+    -0.75,
+    -0.15
+   ],
+   "hi": [
+    1.35,
+    0.75,
+    2.5
+   ],
+   "detail": 0.042
+  },
+  "targets": [
+   {
+    "id": "one_piece_height",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.01, highest z is 2.08 to 2.20 (± 0.01).",
+    "class": "looks"
+   },
+   {
+    "id": "mirror",
+    "text": "Compare the solid with its mirror image across y = 0 on a grid of points 0.03 apart or closer, leaving out points nearer than 0.012 to the surface: all agree on inside or outside.",
+    "class": "looks"
+   },
+   {
+    "id": "stance",
+    "text": "The section at z = 0.04 has exactly 4 regions (over 0.0005 m2). In x, the mean of the two front centroids minus the mean of the two hind ones is 0.78 to 0.90; within each pair the centroids are 0.24 to 0.34 apart in y (± 0.005).",
+    "class": "geometry"
+   },
+   {
+    "id": "legs",
+    "text": "The section at z = 0.30 has exactly 4 regions, and for each 2 * sqrt(area / pi) is 0.055 to 0.080 (± 0.002).",
+    "class": "geometry"
+   },
+   {
+    "id": "belly_ball",
+    "text": "Every point of the segment from (-0.03, -0.7, 0.31) to (-0.03, 0.7, 0.31) is outside the solid and at least 0.30 (- 0.005) from the surface; the ground doesn't count.",
+    "class": "geometry"
+   },
+   {
+    "id": "body_section",
+    "text": "Area of the section x = 0 is 0.090 to 0.100 m2 (± 0.001).",
+    "class": "geometry"
+   },
+   {
+    "id": "muzzle",
+    "text": "Among the points with z < 1.6, the one with the largest x has x from 0.95 to 1.05 and z from 1.38 to 1.50 (± 0.01).",
+    "class": "geometry"
+   },
+   {
+    "id": "antler_points",
+    "text": "The section at z = 1.88 has at least 10 separate regions of at least 0.0004 m2, at least 5 of them with a centroid at y > 0 and 5 at y < 0.",
+    "class": "looks"
+   },
+   {
+    "id": "antler_gaps",
+    "text": "In that section, with at least 10 regions, the smallest distance between two regions is at least 0.055 (- 0.003).",
+    "class": "geometry"
+   },
+   {
+    "id": "antler_width_thickness",
+    "text": "For the part above z = 1.75: its extent in y is 0.84 to 0.98 (± 0.01); and of the thicknesses at its surface points (straight inward to the opposite surface, only where the two normals are within 30 degrees of opposed) 98 % are at least 0.045 (- 0.003).",
+    "class": "geometry"
+   },
+   {
+    "id": "steady",
+    "text": "Center of mass (uniform density): its x lies 54 to 60 % (± 0.5) of the way from the mean x of the two hind centroids to the mean x of the two front centroids of the section at z = 0.04.",
+    "class": "physics"
+   },
+   {
+    "id": "volume",
+    "text": "Volume enclosed by the mesh is 0.158 m3 ± 3 %.",
+    "class": "geometry"
+   }
+  ]
+ },
+ {
+  "id": "m05",
+  "type": "new",
+  "group": "hard",
+  "level": "very hard",
+  "title": "Hydraulic manifold block",
+  "prompt": "Model a hydraulic manifold: a metal block with three separate channel systems inside, as one solid with inner cavities open to the outside. All sizes are in millimeters. The block fills x from -65 to 65, y from -45 to 45 and z from 0 to 56 (chamfers on its outer edges up to 2 are welcome). Its openings are fixed; how the channels run inside is up to you.\nFixed openings:\n- A valve cavity: a round hole of diameter 28 on the axis x = 0, y = 0, from the top down to a flat bottom at z = 18.\n- Six bolt holes of diameter 8, straight through from top to bottom, at (x, y) = (-20, -34), (20, -34), (-20, 36), (20, 36), (-57, 0) and (57, 0).\n- Four ports in the top face, each starting as a round hole of diameter 16 that is 10 deep: A1 at (-42, -22), A2 at (42, -22), B1 at (-42, 23), B2 at (42, 23).\n- Port P in the west face (x = -65), centered at y = -22, z = 28, and port T in the east face (x = 65), centered at y = 23, z = 28, each a round hole of diameter 16 that is 10 deep.\n- Port X in the north face (y = 45), centered at x = 0, z = 12, diameter 9.\nWhat it has to do:\n- P feeds A1 and A2. T drains B1 and B2. X leads to the bottom of the valve cavity. A ball of diameter 8 can roll through each of these connections from port to port.\n- The three systems have no connection with each other or with the bolt holes.\n- Pressure: at least 4.0 of metal remains everywhere between two different systems, between a system and a bolt hole, and between a system and the outside of the block, apart from right around its own openings.\n- The block has to be light: pockets may be cut into it from below, but only from below. The top and the four sides stay plain apart from the openings listed. The same 4.0 of metal has to remain between a pocket and every channel, bolt hole or other pocket, and nowhere is a wall thinner than 4.0.\n- The metal has a volume of at most 357,000 cubic millimeters.\n- For the seal under the block, a rim at least 4.0 wide along all four edges of the bottom face stays uncut, and at least 3,000 square millimeters of the bottom face remain in all.",
+  "steps": [],
+  "space": {
+   "unit": "mm",
+   "lo": [
+    -75,
+    -55,
+    -10
+   ],
+   "hi": [
+    75,
+    55,
+    66
+   ],
+   "detail": 2.5
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed, its solid is one connected piece, and its extents are x -65 to 65, y -45 to 45, z 0 to 56 (each ± 0.3).",
+    "class": "looks"
+   },
+   {
+    "id": "valve_cavity",
+    "text": "At z = 25, 40 and 52 the air region around (0, 0) has a boundary at a distance of 14 ± 0.3 from the axis along 8 headings; straight down from (8, 0, 50) the first metal is at z = 18 ± 0.3.",
+    "class": "geometry"
+   },
+   {
+    "id": "bolt_holes",
+    "text": "For each of the 6 bolt axes: every point from z = -5 to z = 61 is outside and at least 3.8 from the surface, and at z = 28 the hole has a radius of 4 ± 0.25 along 8 headings.",
+    "class": "geometry"
+   },
+   {
+    "id": "ports",
+    "text": "For A1, A2, B1, B2, P and T: 5 deep below the face, the opening has a radius of 8 ± 0.3 along 8 headings around the stated center. For X: 5 deep, a radius of 4.5 ± 0.3.",
+    "class": "geometry"
+   },
+   {
+    "id": "connected",
+    "text": "Take all air points inside the block (more than 1.6 from its outer box faces) that are at least 3.85 from the metal, on a grid of 0.8 or finer. Points 2 behind the openings of P, A1 and A2 are in one connected set of these points; so are T, B1, B2; so are X and the valve cavity.",
+    "class": "looks"
+   },
+   {
+    "id": "separate",
+    "text": "Take all air points inside the block (more than 1.6 from its outer box faces). The sets that contain P, T and X are three different ones, and none of them contains any of the 6 bolt axes at z = 28.",
+    "class": "looks"
+   },
+   {
+    "id": "walls",
+    "text": "Smallest distance between the surfaces of any two different connected air sets from target \"separate\" (channel systems, bolt holes and pockets; sets of a few stray grid points don't count), and from the three channel systems to the outer box faces, leaving out surface closer than 9.5 (valve cavity: 15.5) to the axis of an opening and on that opening's side of the block: at least 4.0 (- 0.2).",
+    "class": "geometry"
+   },
+   {
+    "id": "plain_faces",
+    "text": "1 below the top and 1 inside each of the four sides, the area of the metal in a flat section is at least 97 % of the rectangle that remains with 1 taken off each edge, less the stated openings.",
+    "class": "looks"
+   },
+   {
+    "id": "metal",
+    "text": "Volume of the metal is at most 357,000 mm3 (+ 0.5 %).",
+    "class": "geometry"
+   },
+   {
+    "id": "seal",
+    "text": "In the section at z = 2, every point of the rectangle's border zone from 2 to 4 inside the outer faces is metal (- 0.3); the area of the section at z = 2 is at least 3,000 mm2 (- 1 %).",
+    "class": "geometry"
+   }
+  ]
+ },
+ {
+  "id": "m06",
+  "type": "new",
+  "group": "hard",
+  "level": "very hard",
+  "title": "Survey drone frame",
+  "prompt": "Model the one-piece frame of a survey drone with four motors, as one solid. All sizes are in millimeters. It stands on z = 0, z is up, forward is +x, and x = 0, y = 0 is the middle between the motors. Motors, propellers, battery and camera aren't modeled, only the frame that carries them. You choose the frame's shape; it has to do all of this:\n- Motors: the four motor axes are upright at x = 115 or -115 and y = 115 or -115. Each motor sits on a flat, level, round pad of diameter 30 or a little more at z = 95, with a hole of diameter 8 down its middle, at least 9 deep.\n- Propellers: above each pad, the space from z = 97 to z = 130 within 78 of the motor's axis stays free.\n- Downwash: seen from above, the frame covers at most 12 percent of the area of each propeller's circle (radius 78 around the motor's axis).\n- Battery: a box 104 long (x), 36 wide (y) and 28 high slides in from the back, moving straight along +x. When it is in place, it fills x from -52 to 52, y from -18 to 18 and z from 79 to 107. It touches nothing on its way and has at least 1.0 of air all around. But it mustn't rattle: near its left and right sides, below it and above it, the frame is at most 2.5 away along its edges (the walls may have openings in their middle).\n- Cables: a duct leads from the battery's space to the hole in each motor pad. A ball of diameter 4.6 can move through each duct.\n- Camera: it looks out from the point (78, 0, 58), forward and 30 degrees below level. Nothing of the frame is within 72 degrees of this viewing direction, seen from that point. Right behind the camera, the frame offers a flat upright face for it at x = 72, at least 24 by 24, centered at y = 0, z = 58.\n- Landing: it stands on four separate feet. The front pair is at least 130 ahead of the rear pair, the feet of each pair are at least 140 apart (center to center), and under the body, for |x| up to 45 and |y| up to 20, there is at least 65 of free height.\n- No wall is thinner than 4.4, including those around the ducts.\n- The frame has a volume of at most 228,000 cubic millimeters.\n- It balances: its center of mass is at most 1.5 from the z axis, measured level.",
+  "steps": [],
+  "space": {
+   "unit": "mm",
+   "lo": [
+    -150,
+    -150,
+    -20
+   ],
+   "hi": [
+    150,
+    150,
+    150
+   ],
+   "detail": 4.4
+  },
+  "targets": [
+   {
+    "id": "feet",
+    "text": "The mesh is closed and one connected piece; the section at z = 1 has exactly 4 regions; in x, the smaller of the two front centroids is at least 130 (- 1) ahead of the larger of the two rear ones, and within each pair the centroids are at least 140 (- 1) apart in y.",
+    "class": "geometry"
+   },
+   {
+    "id": "pads",
+    "text": "For each motor axis: straight down from z = 96, at distances 6, 10 and 14 from the axis along 8 headings, the first surface is at z = 95 ± 0.3; on the axis itself there is air from z = 96 down to z = 86, and at z = 90 the hole has a radius of 4 ± 0.4 along the 4 headings +x, -x, +y, -y.",
+    "class": "geometry"
+   },
+   {
+    "id": "propellers",
+    "text": "No point of the solid has z from 97 to 130 and is closer than 78 (- 0.5) to a motor axis; each pad exists (air above, metal within 1.5 below z = 95 at distance 10 from the axis).",
+    "class": "geometry"
+   },
+   {
+    "id": "downwash",
+    "text": "For each motor: the area of the projection along z of all parts of the solid within 78 of the motor axis is at most 12 % (+ 0.2) of the circle's area.",
+    "class": "geometry"
+   },
+   {
+    "id": "battery_free",
+    "text": "The box x -52..52, y -18..18, z 79..107 and its path along x from x = -140 contain no part of the solid, and every point of the box is at least 1.0 (- 0.2) from it.",
+    "class": "geometry"
+   },
+   {
+    "id": "battery_snug",
+    "text": "For x = -45, -25, 0, 25, 45: rays from the battery's edges outward - to the sides from (x, ±18, 80) and (x, ±18, 106), downward from (x, ±16, 79), upward from (x, ±16, 107) - meet the frame after at most 2.5 (+ 0.2).",
+    "class": "geometry"
+   },
+   {
+    "id": "ducts",
+    "text": "Air points at least 2.2 from the solid, on a grid of 0.8 or finer: inside the frame (within the arms, pads and the battery space, not through open air) they connect the point (0, 0, 93) with the point at z = 88 on each of the 4 motor axes.",
+    "class": "looks"
+   },
+   {
+    "id": "camera_view",
+    "text": "Over all surface points further than 3 from (78, 0, 58), the smallest angle between the direction to the point and the viewing direction (cos 30, 0, -sin 30) is at least 72 degrees (- 0.5).",
+    "class": "geometry"
+   },
+   {
+    "id": "camera_seat",
+    "text": "Rays from (78, y, z) along -x for y = -11.5, 0, 11.5 and z = 46.5, 58, 69.5 first meet the frame at x = 72 ± 0.4.",
+    "class": "geometry"
+   },
+   {
+    "id": "thin_walls",
+    "text": "Thickness: from surface points straight inward to the opposite surface, only where the two normals are within 30 degrees of opposed and where the surface has no edge within 3. 99 % of the values are at least 4.4 (- 0.3). And the free height under the body, for |x| <= 45 and |y| <= 20, is at least 65 (- 0.5).",
+    "class": "geometry"
+   },
+   {
+    "id": "volume",
+    "text": "Volume enclosed by the mesh is at most 228,000 mm3 (+ 1 %).",
+    "class": "geometry"
+   },
+   {
+    "id": "balance",
+    "text": "Center of mass (uniform density): level distance from the z axis at most 1.5 (+ 0.1).",
+    "class": "physics"
+   }
+  ]
+ },
+ {
+  "id": "m07",
+  "type": "new",
+  "group": "hard",
+  "level": "hard",
+  "title": "Concrete bus shelter",
+  "prompt": "Model a bus shelter of cast concrete as one solid, with its floor slab, walls, posts, roof and bench. All sizes are in meters. x runs along the street, the street is on the side of -y, z is up, and the slab stands on z = 0. The slab is 5.4 long (x from -2.7 to 2.7) and 0.15 thick, and reaches from y = -1.15 to y = 1.2. You choose everything else; the finished shelter has to do all of this:\n- The whole shelter is at most 5.7 long (x) and 3.0 deep (y), and between 2.6 and 3.0 tall.\n- Rain runs off to the back: the roof's top falls steadily towards +y, by 6 to 12 centimeters per meter everywhere, without any raised edge or beam on top.\n- The bench is at least 3.0 long and stands in the eastern part: it covers at least x from -0.65 to 2.35 and y from 0.48 to 0.86. Its seat is level, 0.44 to 0.48 above the floor.\n- The seat stays dry in slanting rain. Rain that falls at 45 degrees from the street side (moving towards +y and down), also when it drifts up to 0.35 meters sideways for each meter down, doesn't hit the seat.\n- Headroom: under the roof, everywhere from y = -1.0 to y = 0.3, there is at least 2.2 between the floor and whatever is above it.\n- A wheelchair finds room: somewhere on the floor and under the roof, an upright cylinder of diameter 1.50 and height 2.0 stands without touching anything.\n- Whoever sits at the bench sees the bus coming from the west. The straight lines from the eye at (1.0, 0.45, 1.32) to (-7, -2.1, 1.45) and to (-7, -3.9, 1.45) are free, with 0.08 of air around them.\n- Still, the west side breaks the wind: seen along x, the parts of the shelter with x below -2.3 cover at least 50 percent of the rectangle y from -0.9 to 1.0, z from 0.2 to 2.2.\n- The back wall lets light through: seen along y, openings in it add up to at least 3.0 square meters between z = 0.15 and z = 2.4.\n- The floor under the bench can be swept: at least 80 percent of it (x from -0.6 to 2.3, y from 0.5 to 0.85) is free to a height of 0.27 above the floor.\n- Nothing is thinner than 0.10.\n- It takes 5.7 cubic meters of concrete, give or take 3 percent.\n- It can't tip over easily: its center of mass is at least 1.00 inside both the front and the back edge of the slab's foot.",
+  "steps": [],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -3.4,
+    -2.2,
+    -0.3
+   ],
+   "hi": [
+    3.4,
+    1.9,
+    3.3
+   ],
+   "detail": 0.097
+  },
+  "targets": [
+   {
+    "id": "size",
+    "text": "The mesh is closed and one connected piece; its extent in x is at most 5.7, in y at most 3.0; lowest z is 0 ± 0.02; highest z is 2.6 to 3.0 (each ± 0.02).",
+    "class": "geometry"
+   },
+   {
+    "id": "roof_slope",
+    "text": "Heights of the first surface met straight down from z = 3.8 at x = -2.4, -0.8, 0.8, 2.4 and y = -1.4, -0.8, 0, 0.6, 1.1: between neighboring y the height falls towards +y by 0.06 to 0.12 per meter (± 0.012).",
+    "class": "geometry"
+   },
+   {
+    "id": "seat",
+    "text": "Straight down from z = 0.75 at x = -0.6, 0, 0.85, 1.5, 2.3 and y = 0.5, 0.67, 0.84: the first surface is 0.44 to 0.48 (± 0.01) above z = 0.15.",
+    "class": "geometry"
+   },
+   {
+    "id": "dry",
+    "text": "From (x, y, 0.66) for x = -0.6, 0.85, 2.3 and y = 0.5, 0.86, the rays in the directions (0, -1, 1), (0.35, -1, 1) and (-0.35, -1, 1) all meet the shelter within 4.",
+    "class": "geometry"
+   },
+   {
+    "id": "headroom",
+    "text": "For 17 values of x from -2.4 to 2.4 and y = -1.0, -0.5, 0, 0.3: free height above the floor along the vertical line, up to the next surface, is at least 2.2 (- 0.02); up to 3 of the 68 lines may run inside a post.",
+    "class": "geometry"
+   },
+   {
+    "id": "wheelchair",
+    "text": "Seen from above, take the points where the floor is solid, the roof is above, and the space from 0.03 to 2.05 above the floor is free. The largest circle that fits into them has a diameter of at least 1.50 (- 0.05).",
+    "class": "geometry"
+   },
+   {
+    "id": "sight",
+    "text": "Every point of the segments from (1.0, 0.45, 1.32) to (-7, -2.1, 1.45) and to (-7, -3.9, 1.45) is outside the solid and at least 0.08 (- 0.01) from its surface.",
+    "class": "geometry"
+   },
+   {
+    "id": "wind",
+    "text": "Projection along x of the solid's part with x < -2.3: it covers at least 50 % (- 0.5) of the rectangle y -0.9..1.0, z 0.2..2.2.",
+    "class": "geometry"
+   },
+   {
+    "id": "daylight",
+    "text": "Rectangle x -2.7..2.7, z 0.15..2.4: the area whose points are free of the solid for all y from 0.95 to 1.32 is at least 3.0 m2 (- 1 %) (and there is a wall: at most 6 m2).",
+    "class": "geometry"
+   },
+   {
+    "id": "sweep",
+    "text": "Rectangle x -0.6..2.3, y 0.5..0.85: at least 80 % (- 1) of its area is free from 0.02 to 0.27 above the floor (z = 0.15); there is a seat above it.",
+    "class": "geometry"
+   },
+   {
+    "id": "concrete",
+    "text": "Volume enclosed by the mesh is 5.7 m3 ± 3 %. And of the thicknesses at surface points (straight inward to the opposite surface, only where the two normals are within 30 degrees of opposed, no edge within 0.06) 99 % are at least 0.10 (- 0.008).",
+    "class": "geometry"
+   },
+   {
+    "id": "steady",
+    "text": "Center of mass (uniform density): its y is at least 1.00 (- 0.01) from both the smallest and the largest y of the solid at z < 0.03.",
+    "class": "physics"
+   }
+  ]
+ },
+ {
+  "id": "m08",
+  "type": "new",
+  "group": "hard",
+  "level": "hard",
+  "title": "Bracket around two pipes",
+  "prompt": "Model a one-piece bracket that holds a shaft bearing in front of a wall on which two pipes already run. All sizes are in millimeters. The wall is the plane x = 0; the bracket lies against it and reaches out in +x. z is up. The pipes, the bearing and the bolts aren't modeled, but the bracket has to fit them. You choose its shape; it has to do all of this:\n- Bearing: a round hole of diameter 35 runs along y through a ring at x = 128, z = 22, at least 40 long, from y = -20 to y = 20 or further. All around the hole and over this whole length, the ring's wall is at least 6 thick.\n- Bolts: a plate against the wall, 7.6 to 10.4 thick, has four holes of diameter 9 through it along x, at (y, z) = (32, 46), (-32, 46), (32, -46) and (-32, -46). Around each hole there is a flat, free area for the washer, out to 11 from the hole's axis, and a socket wrench of diameter 22 can reach it straight from the front: the space within 11 of the hole's axis is free from the plate out to x = 60.\n- Pipe 1 stands upright: diameter 30, axis x = 64, y = 14. Pipe 2 runs level along y: diameter 24, axis x = 100, z = -14. The bracket stays at least 3 away from both, over their whole length.\n- Strength: every upright cross-section across the arm, at x = 20, 25, 30 and so on up to 100, has at least 450 square millimeters of metal in all, and at x = 20, 30, ... 70 the metal reaches over a height of at least 52.\n- The bracket lies against the wall with at least 6,500 square millimeters.\n- Nothing is thinner than 7, apart from fillets and the ring (at least 6).\n- It is light: its volume is at most 172,000 cubic millimeters.",
+  "steps": [],
+  "space": {
+   "unit": "mm",
+   "lo": [
+    -15,
+    -65,
+    -75
+   ],
+   "hi": [
+    170,
+    65,
+    75
+   ],
+   "detail": 2.8
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; the lowest x is 0 ± 0.3; all of it lies within y -50..50, z -65..65 and x <= 160.",
+    "class": "looks"
+   },
+   {
+    "id": "bore",
+    "text": "From the points (128, y, 22) with y = -19, -10, 0, 10, 19: rays along 8 headings in the x-z plane first meet metal at a distance of 17.5 ± 0.3.",
+    "class": "geometry"
+   },
+   {
+    "id": "ring_wall",
+    "text": "From (128, y, 22) with y = -18.5, 0, 18.5 along 12 headings in the x-z plane: the first stretch of metal is at least 6 (- 0.3) long.",
+    "class": "geometry"
+   },
+   {
+    "id": "bolts",
+    "text": "For each bolt axis: every point from x = -5 to x = 54 is at least 4.5 (- 0.3) from the metal; rays along -x from x = 40, at 6.5 and 10.5 from the axis along 8 headings, start in air and first meet metal at x = 7.6 to 10.4, which then reaches to x = 0.",
+    "class": "geometry"
+   },
+   {
+    "id": "wrench",
+    "text": "No point of the solid with 10.6 < x < 60 is closer than 11 (- 0.3) to a bolt axis.",
+    "class": "geometry"
+   },
+   {
+    "id": "pipe_1",
+    "text": "Every surface point is at least 18 (- 0.2) from the line x = 64, y = 14, and that line doesn't enter the solid.",
+    "class": "geometry"
+   },
+   {
+    "id": "pipe_2",
+    "text": "Every surface point is at least 15 (- 0.2) from the line x = 100, z = -14, and that line doesn't enter the solid.",
+    "class": "geometry"
+   },
+   {
+    "id": "strength",
+    "text": "Area of the section at x = 20, 25, ..., 100: each at least 450 mm2 (- 1 %).",
+    "class": "geometry"
+   },
+   {
+    "id": "height",
+    "text": "At x = 20, 30, ..., 70: the highest minus the lowest z of the section (regions over 10 mm2) is at least 52 (- 0.5).",
+    "class": "geometry"
+   },
+   {
+    "id": "contact",
+    "text": "Area of the section at x = 0.6 is at least 6,500 mm2 (- 1 %).",
+    "class": "geometry"
+   },
+   {
+    "id": "thinnest",
+    "text": "Thickness at surface points further than 26 from the bearing's axis: straight inward to the opposite surface, only where the two normals are within 30 degrees of opposed and no edge is within 3. 99 % of the values are at least 7 (- 0.3).",
+    "class": "geometry"
+   },
+   {
+    "id": "volume",
+    "text": "Volume enclosed by the mesh is at most 172,000 mm3 (+ 1 %).",
+    "class": "geometry"
+   }
+  ]
+ },
+ {
+  "id": "d01",
+  "type": "change",
+  "group": "organic",
+  "level": "hard",
+  "title": "Tree beside a power line gets a stork's nest",
+  "prompt": "This tree (sizes in meters, z up, trunk on the z axis, ground at z = 0) now stands beside a power line. The wire runs in a straight line from (-7, 2.3, 4.7) to (7, 1.9, 5.3). Prune the tree so that no wood is closer than 0.7 to the wire. Whatever would be left hanging in the air without a connection to the trunk has to go as well. But don't prune more than needed: all wood that is further than 1.25 from the wire, and still reaches the trunk through wood further than 1.25 from the wire, stays exactly as it is.",
+  "steps": [
+   "Storks want to nest here. Add a nest near the top of the tree, on its south side (y < -0.2) and above z = 4.8. It is a round, solid bowl, open to the sky:\n- It is 1.2 to 1.6 across at the rim, and the rim is level and at least 5.5 above the ground.\n- Its hollow would hold 145 liters of water up to the rim, give or take 5 percent (1 cubic meter is 1000 liters).\n- The bowl is at least 0.15 thick at its bottom and its sides, apart from the rim itself.\n- It rests firmly on the tree, so that everything is one connected piece, and no wood rises above the rim within 0.9 of the bowl's axis.\n- The nest is nowhere closer than 2.9 to the wire.\nYou may add props under the nest, and above z = 4.8 and within 3.0 of the z axis you may remove or change limbs. Everything else stays as it is.",
+   "The wire has been hung lower at its eastern end. It now runs from (-7, 2.3, 4.7) to (7, 1.9, 4.4), and the power company asks for more room: no wood closer than 0.9 to the new wire. The nest keeps its distance of 2.9 from the new wire as well. The old position of the wire no longer matters.\nThe tree has lost a lot on its north side. Let it grow new limbs on the south side, where y < -0.2, above z = 2.5:\n- Seen from straight above, the tree without the nest (leave out everything within 1.0 of the nest's axis) covers at least 90 percent of the area that the original tree covered there, before any pruning.\n- No wood hangs lower than 2.5 further than 0.7 from the z axis.\n- No new limb is thinner than 0.15, apart from its rounded end.\n- All in all, the tree with its nest contains at most 4.05 cubic meters of wood.\n- Its center of mass is at most 0.35 from the z axis, measured level.\nEverything asked for the nest still holds. Wood of the original tree that is further than 1.25 from both positions of the wire, and still reaches the trunk through such wood, stays as it was, apart from the space around the nest where changes were allowed."
+  ],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -4.6,
+    -4.8,
+    -0.5
+   ],
+   "hi": [
+    4.6,
+    4.6,
+    8.2
+   ],
+   "detail": 0.135
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece (no loose parts, however small, over 0.001 m3); lowest z is 0 ± 0.03.",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "wire",
+    "text": "No surface point is closer than 0.9 (- 0.02) to the segment from (-7, 2.3, 4.7) to (7, 1.9, 4.4), and no point of the segment is inside.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "unchanged",
+    "text": "Take the given tree's points further than 1.25 from both wire segments; the connected part of them that contains (0, 0, 1) has to stay: outside the zone (z > 4.8 and within 3.0 of the z axis) all its points deeper than 0.04 are still inside. And below z = 5.0 no new wood further than 0.06 from the given surface appears outside the zone y < -0.2, z > 2.5. On a grid of 0.05, at most 20 cells may break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "nest_size",
+    "text": "The nest is the largest hollow open to the sky that lies above z = 4.8 (it has to hold at least 0.05 m3 to count as a nest here and in the targets below). Filled with water to the point of running over, the water level is at z >= 5.5 (- 0.02). In the section 0.06 below that level, the bowl's region has extents in x and y from 1.2 to 1.6 (± 0.02).",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "nest_amount",
+    "text": "The water that this hollow holds has a volume of 0.145 m3 ± 5 %.",
+    "class": "physics",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "nest_walls",
+    "text": "Thickness at the bowl's surface points within 0.6 of its axis and more than 0.05 below the water level (straight inward to the opposite surface, only where the two normals are within 30 degrees of opposed): 98 % of the values are at least 0.15 (- 0.01).",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "nest_open",
+    "text": "No point of the solid is above the water level + 0.04 and within 0.9 (- 0.02) of the vertical axis through the hollow's deepest point.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "nest_wire",
+    "text": "All surface points within 0.9 of the hollow's axis and higher than 0.6 below the water level are at least 2.9 (- 0.02) from the wire's new segment.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "shade",
+    "text": "Area of the projection along z of everything further than 1.0 from the hollow's axis, divided by the same area for the given tree: at least 0.90 (- 0.005).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "headroom",
+    "text": "Lowest z of all surface points further than 0.7 from the z axis is at least 2.5 (- 0.02).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "wood",
+    "text": "Volume enclosed by the mesh is at most 4.05 m3 (+ 1 %), and in the zone y < -0.5, z from 2.5 to 4.8, 99 % of the thicknesses (measured as for the nest) are at least 0.14.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "balance",
+    "text": "Center of mass (uniform density): level distance from the z axis at most 0.35.",
+    "class": "physics",
+    "step": 3,
+    "start_meets": true
+   }
+  ]
+ },
+ {
+  "id": "d02",
+  "type": "change",
+  "group": "organic",
+  "level": "very hard",
+  "title": "Tree roots make way for two pipes",
+  "prompt": "This is the root system of a street tree (sizes in meters, z up; the ground surface is z = 0, everything below it is soil, which isn't modeled). A drain pipe is going to be laid in a straight line right through it: pipe A has a diameter of 0.30, and its axis runs from (-3.2, -0.95, -0.53) to (3.2, -0.80, -0.59). The pipe itself isn't part of the model. Lead the roots around it so that at least 0.05 of space remains between the pipe and every root.\nNo root may be cut: each of the 27 roots that end in the soil still reaches the same end point as before, and everything is still one connected piece. Where a root is led around the pipe it is at least 0.09 thick. Everything further than 0.85 from the pipe's axis stays exactly as it is.",
+  "steps": [
+   "A water pipe follows. Pipe B has a diameter of 0.20, and its axis runs from (-1.0, -3.2, -0.19) to (-0.86, 3.2, -0.19), so it passes just above pipe A. Lead the roots around it with at least 0.04 of space. The end points of all roots stay where they are, and pipe A keeps its space.\nThe street is paved above the roots: further than 0.6 from the z axis, no root may come higher than z = -0.06.\nEverything that is further than 0.60 from pipe B's axis and further than 0.85 from pipe A's axis stays as it is.",
+   "Pipe A will be replaced by a bigger one with a diameter of 0.42 on the same axis. Give it 0.05 of space all around as well; pipe B keeps its 0.04.\nThe tree also has to stand more firmly. Imagine an upright cylinder of radius 1.2 around the z axis. The area in which roots pass through this cylinder has to be at least 1.38 times what it was in the original root system. Add roots or thicken existing ones for this, but only where y > 0.2 or within 0.6 of the z axis. On that cylinder, roots pass through in at least 3 more separate places than in the original.\nRoom is needed for the foundation of a lamp post as well: an upright cylinder of radius 0.22 around the axis x = 0.95, y = 0.95, from z = 0 down to z = -0.9. No root comes closer to it than 0.04; lead the existing roots around it, within 0.90 of its axis (measured level).\nThe whole root system, with the stump, has a volume of 1.24 cubic meters, give or take 2 percent. It mustn't come up through the paving (z = -0.06 as before), all original end points are still reached, and no root is thinner than 0.09 except within 0.35 of its end point. Everything outside the surroundings of the two pipes and of the lamp post stays as it was, apart from the added or thickened roots."
+  ],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -2.9,
+    -2.9,
+    -1.75
+   ],
+   "hi": [
+    2.9,
+    2.9,
+    0.75
+   ],
+   "detail": 0.085
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece.",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "pipe_a",
+    "text": "No surface point is closer than 0.26 (- 0.01) to the segment from (-3.2, -0.95, -0.53) to (3.2, -0.80, -0.59), and no point of the segment is inside.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "pipe_b",
+    "text": "No surface point is closer than 0.14 (- 0.01) to the segment from (-1.0, -3.2, -0.19) to (-0.86, 3.2, -0.19), and no point of the segment is inside.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "lamp_post",
+    "text": "No surface point with z from -0.9 to 0 is closer than 0.26 (- 0.01) to the vertical line x = 0.95, y = 0.95, and that stretch of the line is outside the solid.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "end_points",
+    "text": "For all 27 thin tubes of the given model that end in the soil (all but the taproot): the point 0.02 back from its last listed point, towards the origin, is inside the solid.",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "unchanged",
+    "text": "Outside the zones closer than 0.85 to the axis of pipe A or closer than 0.60 to the axis of pipe B, given and final solid agree on inside or outside at all points further than 0.035 from the given surface; points with y > 0.2 and closer than 0.90 to the vertical line x = 0.95, y = 0.95 don't count, and neither do points that are inside only in the final solid if y > 0.2 or if they are closer than 0.6 to the z axis. On a grid of 0.03, at most 15 cells break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "paving",
+    "text": "Highest z of all surface points further than 0.6 from the z axis is at most -0.06 (+ 0.01).",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": true
+   },
+   {
+    "id": "strength",
+    "text": "Area of the solid on the upright cylinder of radius 1.2 around the z axis, z from -1.6 to 0.1, divided by the same area for the given model: at least 1.38 (- 0.015).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "root_places",
+    "text": "Number of separate regions of at least 0.002 m2 on that cylinder is at least 3 more than for the given model.",
+    "class": "looks",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "root_thickness",
+    "text": "Thickness at surface points below z = -0.1, further than 0.5 from the z axis and further than 0.35 (- 0) from the end points of the given roots and from the ends of new ones (taken as: only points closer than 1.9 to the z axis): straight inward to the opposite surface, only where the two normals are within 30 degrees of opposed. 98 % of the values are at least 0.09 (- 0.006).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "volume",
+    "text": "Volume enclosed by the mesh is 1.24 m3 ± 2 %.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   }
+  ]
+ },
+ {
+  "id": "d03",
+  "type": "change",
+  "group": "organic",
+  "level": "hard",
+  "title": "Horse drinks, wears a saddle and steps on a block",
+  "prompt": "This horse (sizes in meters, z up, ground at z = 0, looking towards +x, its left side is +y) is standing with its head high. Let it graze: lower its neck, with mane, head, muzzle and ears, until the lowest point of the muzzle is 0.03 to 0.06 above the ground, at x between 1.15 and 1.45. Neck and head bend downward in front of the chest, still grow smoothly out of the body, and stay at least 0.20 away from the front legs. The horse neither gains nor loses weight: the volume of the whole model changes by at most 1 percent. Everything with x below 0.32 stays exactly as it is.",
+  "steps": [
+   "Now the horse gets a saddle and a girth, solidly joined to its body:\n- The seat is a hollow between a raised front and a raised back. On the middle line (y = 0), its lowest point is at x between -0.12 and 0.12, and both the front and the back of the saddle rise at least 0.07 above that point. At its lowest point the saddle is 0.02 to 0.05 thick, measured upward from the horse's old back.\n- On each side a flap lies on the body. For x from -0.10 to 0.14 and z from 1.05 to 1.25, the flap stands out 0.025 to 0.055 sideways from the horse's old surface, everywhere, on both sides.\n- The girth is a strap that runs under the belly from flap to flap, at x between -0.12 and 0.12. Under the middle of the belly it stands out 0.02 to 0.05 from the old surface.\nSaddle and girth keep to x between -0.42 and 0.42 and z above 0.74. Don't take anything away from the horse.",
+   "The horse moves on to a trough and a step. Three things change:\n- It drinks: the lowest point of the muzzle is now 0.42 to 0.46 above the ground, still at x between 1.15 and 1.45. The 0.20 of space between the head or neck and the front legs still holds, for the raised leg as well.\n- Its left front hoof (y > 0) stands on a block that isn't modeled: the hoof's flat underside is 0.30 above the ground, its middle at x between 0.60 and 0.80 and y between 0.11 and 0.21. The leg bends to get there, keeps its thickness, and nothing else of the leg is lower than the hoof.\n- It must stand safely on the other three hooves alone. Its center of mass, seen from above, lies at least 0.06 inside the triangle-like outline around these three hoofprints. You may move the right front hoof on the ground and bend that leg for this. The hind legs stay where they are.\nEverything with x below 0.32 stays as it is after the second request, and with the saddle the model's volume is 1.4 to 2.4 percent larger than that of the original horse."
+  ],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -1.25,
+    -0.65,
+    -0.15
+   ],
+   "hi": [
+    1.95,
+    0.65,
+    2.35
+   ],
+   "detail": 0.045
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.01.",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "muzzle",
+    "text": "Among the surface points with x > 1.0, the lowest has z from 0.42 to 0.46 (± 0.005) and x from 1.15 to 1.45.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "head_gap",
+    "text": "In the level sections at z = 0.50, 0.56, ..., 0.86 with x > 0.2: the smallest distance between a region with its centroid at x > 0.97 (head) and a region with its centroid at x <= 0.97 (legs) is at least 0.20 (- 0.005); at least one level has both.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "body_kept",
+    "text": "At points with x < 0.32 that are further than 0.012 from the given surface, given and final solid agree on inside or outside, except for points with |x| < 0.42 and z > 0.74 that are inside only in the final solid. At most 20 cells of a grid of 0.017 break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "seat_hollow",
+    "text": "Heights on the line y = 0 (first surface from above): the lowest value for |x| <= 0.12 is at least 0.07 (- 0.004) lower than the highest value for 0.12 < x < 0.36 and than the highest for -0.36 < x < -0.12.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "seat_thickness",
+    "text": "At that lowest point, the height is 0.02 to 0.05 (± 0.004) above the given model's height at the same x.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "flaps",
+    "text": "From (x, ±0.6, z) towards the middle plane, for x = -0.10, 0.02, 0.14 and z = 1.05, 1.15, 1.25 on both sides: the final solid is met 0.025 to 0.055 (± 0.004) earlier than the given one.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "girth",
+    "text": "The lowest z of the surface points with |x| < 0.12, |y| < 0.05 is 0.02 to 0.05 (± 0.004) lower than the same value for the given model.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "raised_hoof",
+    "text": "Of the surface points with y > 0.03, 0.35 < x < 0.98 and z < 0.8, the lowest is at z = 0.30 ± 0.012; the section of that part at z = 0.33 is one region with its centroid at x 0.60 to 0.80 and y 0.11 to 0.21.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "leg_thickness",
+    "text": "The raised leg isn't starved: at z = 0.36, 0.45, 0.6 the section of the part with 0.03 < y < 0.4 and 0.35 < x < 0.98 has an area of at least 0.0052 m2 (- 3 %), as the given leg has.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "safe_stand",
+    "text": "The section at z = 0.02 has exactly 3 regions (over 0.004 m2). The center of mass (uniform density), seen from above, is inside the convex outline of these three regions, at least 0.06 (- 0.003) from its edge.",
+    "class": "physics",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "volume",
+    "text": "Volume of the final mesh divided by the volume of the given mesh is 1.014 to 1.024 (± 0.002).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   }
+  ]
+ },
+ {
+  "id": "d04",
+  "type": "change",
+  "group": "organic",
+  "level": "very hard",
+  "title": "Termite mound with a new garden",
+  "prompt": "This is a termite mound with its inner cavities (sizes in meters, z up, ground at z = 0). A new fungus garden is needed in the north-east. Hollow out a rounded chamber that contains the point (0.40, 0.20, 0.88), and one tunnel that leads from it to the main chimney. A ball of diameter 0.066 can pass from the chamber through the tunnel into the chimney. Chamber and tunnel together take 18 to 22 liters of earth out of the mound (1 cubic meter is 1000 liters). They stay above z = 0.66 and below z = 1.30.\nAt least 0.12 of earth remains between the new cavities and each of the five old gardens, and at least 0.12 between the chamber and the open air. If the mound is too slim there, add earth on its outside, smoothly, but only where x > 0.12, y > -0.12 and z > 0.45. The old cavities and everything else stay as they are.",
+  "steps": [
+   "The new garden needs fresh air. Add a vent, a tunnel from the new chamber out through the mound's surface on the east or north-east side, wide enough for a ball of diameter 0.066 on its whole way from the chamber into the open air. No daylight may fall into the garden through it: from the point (0.40, 0.20, 0.88), no straight line leads out into the open, in any direction. Chamber, tunnel to the chimney and vent together now take 21 to 23 liters of the original mound's earth. The old gardens keep their 0.12 of earth, and you may again add earth outside in the same zone.",
+   "The colony grows, and the queen needs more room. Enlarge her chamber: together with what you hollow out now, the space gained takes 46 to 49 liters of earth, all of it below z = 0.58. The old chamber stays part of the new one, which is one rounded hollow, and it still opens into the main chimney and the tunnel to the garden in the south-west.\n- At least 0.12 of earth remains between the enlarged chamber and each of the five old gardens (apart from within 0.16 of the middle of the tunnel that leads to the south-western garden).\n- At least 0.12 of earth remains between it and the open air, and it goes no lower than z = 0.20.\nThe new garden, its tunnel and its vent stay as they were asked for: 21 to 23 liters, dark, and open to the chimney and to the outside. All other old cavities and the outside of the mound stay as they are, apart from the earth you added."
+  ],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -1.25,
+    -1.15,
+    -0.2
+   ],
+   "hi": [
+    1.25,
+    1.15,
+    2.75
+   ],
+   "detail": 0.045
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and its solid is one connected piece; lowest z is 0 ± 0.01.",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "garden_earth",
+    "text": "Volume of the points with z >= 0.62 that are inside the given solid and outside the final one: 21 to 23 liters (± 0.4).",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "queen_earth",
+    "text": "The same for the points with z < 0.62: 46 to 49 liters (± 0.7).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "low_edge",
+    "text": "All points that are inside the given solid (deeper than 0.018) and outside the final one have z from 0.20 to 0.58 or from 0.66 to 1.30 (± 0.02), and the point (0.40, 0.20, 0.88) is one of them.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "walls",
+    "text": "Smallest distance from any point that is inside the given solid and outside the final one to the five old gardens (the ellipsoids garden_1 to garden_5 of the given model), at least 0.12 (- 0.006); for garden_5, points closer than 0.16 to the axis of tunnel_5 don't count.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "outer_wall",
+    "text": "Level rays in 24 directions: from (0.40, 0.20, z), z = 0.70, 0.82, 0.93, 1.05, and from (0.1, 0.05, z), z = 0.30, 0.37, 0.43, 0.50. Of the rays that start in air and cross exactly one stretch of earth before the open air, that stretch is at least 0.12 (- 0.006) long.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "passages",
+    "text": "Air points that are at least 0.033 from the earth, on a grid of 0.016 or finer: within 0.62 of the z axis they connect (0.40, 0.20, 0.88) with the main chimney at (0, 0, 1.12); and with all of them (z from 0.02 to 2.0), the point is connected with the open air at (1.15, 0.3, 1.0).",
+    "class": "looks",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "dark",
+    "text": "From (0.40, 0.20, 0.88), 4000 rays in evenly spread directions: the point is outside the solid, and every one of the rays meets the solid.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "queen_open",
+    "text": "The points (0, 0, 0.42), (0.18, 0, 0.42), (-0.18, 0, 0.42), (0, 0.17, 0.42), (0, 0, 0.62), (0, 0, 0.75) and (-0.20, -0.187, 0.427) are all outside the solid.",
+    "class": "looks",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "unchanged",
+    "text": "At points further than 0.018 from the given surface, given and final solid agree on inside or outside, except: earth added where x > 0.12, y > -0.12, z > 0.45 (not in old cavities); earth taken away at z < 0.58 within 0.62 of the z axis, or at 0.62 < z < 1.35, x > -0.08, y > -0.12. At most 20 cells of a grid of 0.016 break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   }
+  ]
+ },
+ {
+  "id": "d05",
+  "type": "change",
+  "group": "hard",
+  "level": "very hard",
+  "title": "Gear housing gets bigger bearings and an oil channel",
+  "prompt": "This is a cast housing for two gear shafts (sizes in millimeters, z up, the shafts run along y at x = -22 and x = 30, z = 52; front is +y). Shaft 1, the one at x = -22, gets bigger bearings. Widen its bore to a diameter of 40 at the front and at the back, on the same axis. At least 7 of metal has to remain or be added all around the bore, over the whole length of the two bosses (outside the inner cavity: from 32 to 54 on either side of the middle, measured along y), and the bosses don't become longer than they are.\nThe housing is cast, so no slit may arise between the bosses of the two shafts: on the straight line from one bore to the other there is metal all the way, on both sides, for z from 46 to 58.\nYou may change things within 32 of shaft 1's axis and in the space between the two bosses, further than 26 from the plane y = 0. The rest stays as it is.",
+  "steps": [
+   "The front bearings of both shafts get an oil supply. Add a channel of diameter 6 inside the metal of the front side (y > 38.5). It starts at an open hole on the west side, at x = -60 or further west and at z above 76, and leads into the bore of shaft 1 and into the bore of shaft 2, each from above, between y = 40 and y = 54. A ball of diameter 4.7 can move through all of it.\n- At least 3.2 of metal surrounds the channel everywhere except at its three openings. It must not come closer than that to the inner cavity, to the screw holes at the top, or to the open air. Add metal where it's needed.\n- A motor sits in front of the housing: above the foot plate (z above 13) nothing may reach further than y = 58.\n- The lid flange (z above 91) and the four screw holes stay as they are.\nYou may change things where y > 38.5, z is between 50 and 91, and x < 45.",
+   "A stronger motor means more load and more heat.\n- Shaft 2 gets a bigger bore as well: diameter 30, with at least 7 of metal around it, on the same axis, front and back. The metal between the two bores and the oil channel into both bores must still be as asked for.\n- The oil sump gets bigger. Below z = 32 (the lower edge of bore 1), the cavity inside the housing now has a volume of 175 milliliters, give or take 3 percent (1 milliliter is 1000 cubic millimeters). Its walls and its floor are at least 4 thick. The body's outside stays as it is; only the cavity's lower part, below z = 40, changes.\n- The four foot holes move to x = 75 or -75 and y = 64 or -64, with the same diameter of 9 and at least 7 of metal around them. The old foot holes are closed. The foot plate stays 12 thick.\n- All in all, the metal has a volume of at most 600,000 cubic millimeters.\nYou may change things within 27 of shaft 2's axis (further than 26 from the plane y = 0), the foot plate (z below 12), and the lower part of the cavity."
+  ],
+  "space": {
+   "unit": "mm",
+   "lo": [
+    -105,
+    -85,
+    -12
+   ],
+   "hi": [
+    105,
+    85,
+    118
+   ],
+   "detail": 3.0
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.4, highest z 101 ± 0.4, largest y at most 77 with nothing at y > 58 above z = 13 (+ 0.3).",
+    "class": "looks",
+    "step": 2,
+    "start_meets": true
+   },
+   {
+    "id": "bore_1",
+    "text": "From (-22, y, 52) for y = ±34, ±42 or 45, -52: rays along 12 headings in the x-z plane first meet metal at 20 ± 0.4 (the ray straight up may be longer where the oil channel enters).",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "bore_2",
+    "text": "The same from (30, y, 52), at 15 ± 0.4.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "bearing_walls",
+    "text": "From both axes at y = -52, -36, 36, 45, 53 along 12 headings in the x-z plane (at y = 45 and 53 without the one straight up): the first stretch of metal is at least 7 (- 0.4) long.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "no_slit",
+    "text": "For y = ±42, ±50 and z = 46, 52, 58, the line from x = -22 to x = 30 crosses exactly one stretch of metal.",
+    "class": "looks",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "oil_way",
+    "text": "Channel points: air points of a grid of 0.8, 2.35 to 4.6 from the metal, from which at least 21 of the 26 directions to the neighbors in a 3 x 3 x 3 block meet metal within 8. One connected set of them reaches from the western opening (x < -55, z > 76, y > 38.5) to the upper side of bore 1 and to the upper side of bore 2 (y from 38.5 to 54).",
+    "class": "looks",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "oil_walls",
+    "text": "From the channel points with x > -57 that are further than 27.3 from axis 1 and 22.3 from axis 2, rays in 24 directions across the channel, leaving out those that end in a bore: the first stretch of metal is at least 3.2 (- 0.3) long for 99 % of the rays. No channel point is closer than 8.55 (- 0.3) to the axis of a front screw hole.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "sump",
+    "text": "Volume of the air inside |x| < 60, |y| < 40, 0 < z < 32, without the drain hole's share outside: 175 ml ± 3 %.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "sump_walls",
+    "text": "Rays from (x, y, 24), x = -40, 0, 40, y = -20, 0, 20 (not the one through the drain hole) to the east, west, north and south, and straight down: the first stretch of metal is at least 4 (- 0.3) long.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "foot_holes",
+    "text": "At (±75, ±64): a hole of radius 4.5 ± 0.4 along 8 headings at z = 6, open from z = -4 to 16, with at least 7 (- 0.4) of metal around it. At (±75, ±49) there is solid metal from z = 0 to z = 12.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "unchanged",
+    "text": "Points further than 0.9 from the given surface keep being inside or outside, except in the zones where the requests allow changes (within 32 of axis 1 or 27 of axis 2 or between them, with |y| > 26; y > 38.5, z 50..91, x < 45; inside the body below z = 40; the foot plate below z = 12.6). At most 25 cells of a grid of 1.15 break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "metal",
+    "text": "Volume enclosed by the mesh is at most 600,000 mm3 (+ 1 %).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   }
+  ]
+ },
+ {
+  "id": "d06",
+  "type": "change",
+  "group": "hard",
+  "level": "very hard",
+  "title": "Cottage with an attic flat",
+  "prompt": "This is a cottage (sizes in meters, z up, ground at z = 0, x to the east, y to the north). Its attic, whose floor is at z = 3.0, has no way in. Give it a door and an outside stair on the east side.\n- The door goes through the eastern gable wall (x from 4.2 to 4.5). It starts at the attic's floor and is a free opening at least 0.85 wide and 2.0 high.\n- In front of the door is a landing with its floor at z = 3.0. From there, stairs lead down to the ground. All steps are level, and each is 0.15 to 0.20 higher than the one below; the same holds for the first step above the ground and for the landing above the last step. Each step is at least 0.26 deep and at least 0.90 wide.\n- Above every step there's free height of at least 2.0. Mind the edge of the roof.\n- The ground floor's east window must keep its view: the space with x from 4.5 to 6.0, y from -0.6 to 0.6 and z from 1.1 to 2.2 stays empty.\nEverything you add is one solid piece with the house, stands or hangs firmly, and is at least 0.22 thick. Apart from the door, nothing changes at x < 4.5.",
+  "steps": [
+   "Rain water is to be collected under the landing. Add a cistern: an open tank with walls and a bottom at least 0.22 thick, that stands on the ground on the east side of the house. The point (5.3, 0, 0.6) is in the water. Filled to its rim, it holds 1.20 cubic meters of water, give or take 4 percent. Its rim is no higher than 1.05, so that the window's view stays free as before. Stairs, landing and door still have to be as asked for in the first request.",
+   "The attic becomes a flat.\n- The landing grows into a balcony at the same height, with at least 4.5 square meters of floor that has a free height of at least 2.0 above it. A solid railing, 0.9 to 1.1 high and 0.22 to 0.28 thick, runs along all of its edges, except at the house wall and where the stair begins. The stair, the cistern (still 1.20 cubic meters) and the window's free view stay as asked for.\n- Nothing may reach further east than x = 7.3. Everything new at x > 4.5 (stair, balcony, railing, cistern, supports) takes at most 8.2 cubic meters of material.\n- The south side of the roof gets a dormer, somewhere between x = 0.3 and x = 4.1. Inside, it's open to the attic and gives it at least 2.5 square meters more floor area with a free height of 2.0 or more. A window in its front lets you look straight to the south; its opening is 0.7 to 1.0 square meters. The dormer isn't higher than the ridge (z = 6.1), its front is at y > -3.2, and no rain water may collect on the roof behind or on it.\nThe rest of the house stays as it is."
+  ],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -6.2,
+    -6.2,
+    -0.4
+   ],
+   "hi": [
+    9.0,
+    6.2,
+    9.2
+   ],
+   "detail": 0.22
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.03, highest 7.2 ± 0.03, largest x at most 7.3 (+ 0.03).",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "door",
+    "text": "Free width of the way through the eastern gable: values of y (grid of 0.02) for which no point with x from 3.9 to 5.25 and z from 3.04 to 4.97 is inside the solid; the widest range is at least 0.85 (- 0.03).",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "stairs",
+    "text": "On the height map of the added material at x > 4.5 (grid of 0.04), level areas form a chain from the floor at z = 3.0 to the ground: neighbors touch, differ by 0.15 to 0.20 (± 0.015) in height, and each step has at least 0.234 m2 (- 8 %) and contains a circle of radius 0.11.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "headroom",
+    "text": "Free height above the steps of this chain, at least 2.0 (- 0.05) over 97 % of each step.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "window_view",
+    "text": "No point of a grid of 0.05 in x 4.55..6.0, y -0.57..0.57, z 1.13..2.2 is inside the solid.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "cistern",
+    "text": "Water held around (5.3, 0, 0.6), filled until it runs over: 1.20 m3 ± 4 %, level at most 1.05 (+ 0.03).",
+    "class": "physics",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "cistern_wall",
+    "text": "Level rays from (5.3, 0, z), z = 0.35, 0.6, 0.8, in 18 directions: the first stretch of material is at least 0.22 (- 0.02) long, for 95 % of the rays.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "balcony_floor",
+    "text": "Area of the largest level area at z = 3.0 ± 0.03 with a free height of at least 2.0 (- 0.05): at least 4.5 m2 (- 3 %).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "railing",
+    "text": "Cells of this floor (grid of 0.04) that are at most 0.08 from a cell where the height map is below 2.6 or between 3.05 and 3.85: together at most 0.06 m2.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "dormer",
+    "text": "Attic floor with a free height of 2.0 (points with |x| < 4.2, |y| < 3.3, nothing inside the solid from z = 3.05 to 4.97, but something above): at least 2.5 m2 (- 3 %) more than in the given model; and looking south from the plane y = -1.4, 0.7 to 1.0 m2 (± 4 %) of the roof that was closed is open.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "unchanged",
+    "text": "Points further than 0.05 from the given surface keep being inside or outside, except at x > 4.5, in the door's zone (x > 4.1, |y| < 0.8, z 2.95..5.3) and in the dormer's zone (x 0.3..4.1, y -3.2..0, z 2.95..6.1). At most 15 cells of a grid of 0.09 break this. Rain falling straight down leaves at most 0.02 m3 on the roofs (x < 4.5, z > 2.5).",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "material",
+    "text": "Volume of the points with x > 4.5 that are inside the final solid and outside the given one: at most 8.2 m3 (+ 2 %), and more than 1.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   }
+  ]
+ },
+ {
+  "id": "d07",
+  "type": "change",
+  "group": "hard",
+  "level": "hard",
+  "title": "Signal mast gets a second arm and a solar panel",
+  "prompt": "This is a mast with traffic signals at a street corner (sizes in meters, z up, ground at z = 0, x to the east, y to the north). A second road needs a signal of its own. Add an arm to the north that grows out of the pole, with a signal head at its end:\n- The head is a housing that hangs from the arm or sits on it. Seen from above, its middle is at x between -0.25 and 0.25 and y between 2.7 and 3.1. It is the northernmost part, and no part north of y = 1.9 is lower than z = 4.60.\n- It faces west and has three round lenses, one above the other: recesses that open to the west, 0.16 to 0.22 across and at least 0.15 deep, each surrounded by a visor or by the housing's front.\n- Trucks pass below the arm: north of y = 0.6, nothing may be lower than z = 4.6.\nThe arm and a brace, if you use one, are at least 0.135 thick and join the pole above z = 4.6. Lamp, eastern arm, pole and everything else stay as they are.",
+  "steps": [
+   "The mast gets a solar panel, a flat rectangular plate 0.135 to 0.16 thick. It faces south and is tilted by 35 degrees from level, so its southern edge is the lower one. Its upper surface has an area of 1.2 to 1.4 square meters.\n- No shadow of the mast, lamp, arms or signals may fall on it while the sun is between southwest and southeast (up to 50 degrees to either side of south) and 25 to 60 degrees above the horizon.\n- The whole model is at most 7.90 high.\n- The panel is carried by the mast. Lamp and lamp arm stay where they are, and so does the signal head from the first request.",
+   "Two things change:\n- The northern road is used by taller trucks. Now no part north of y = 1.9 may be lower than z = 5.00. The new signal head keeps its size, its three lenses and its place seen from above; the panel still has to be free of shadow.\n- With the arm and the panel, the mast must not pull on its foundation to one side. Seen from above, the center of mass of the whole model (all of it the same material) may be at most 0.10 away from the pole's axis (x = 0, y = 0). To get there, move the switch cabinet with its roof and its door recess; it stands on the ground, keeps its size, and stays joined to the foundation by a cable duct lower than z = 0.45. Nothing may reach further west than x = -2.20, and people must be able to walk between cabinet and pole: 0.9 above the ground, at least 0.70 is free between them.\nFoundation, pole, eastern arm and lamp stay as they are."
+  ],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -3.2,
+    -3.0,
+    -0.4
+   ],
+   "hi": [
+    5.4,
+    4.6,
+    9.0
+   ],
+   "detail": 0.135
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.02, smallest x at least -2.20 (- 0.02).",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "north_clearance",
+    "text": "Lowest z of the surface points with y > 1.9 and z > 3: at least 5.00 (- 0.02).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "north_head",
+    "text": "The level section 0.3 above that lowest point, with |x| < 1.5 and y > 1.9, is one region; its centroid has |x| < 0.25 and y from 2.7 to 3.1.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "lenses",
+    "text": "Rays from x = -1.4 to the east on a grid of 0.025 across the new head: exactly 3 separate groups of rays go at least 0.12 deeper than the front, have an area of 0.015 to 0.05 m2, and are surrounded by the front (90 % of the bordering rays).",
+    "class": "looks",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "free_road",
+    "text": "Surface points with y > 0.6 and 0.02 < z < 4.58, or with x > 1.3 and z < 4.4: none.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "panel_area",
+    "text": "Seen from above, points above z = 5.8 whose surface normal is within 3 degrees of the direction 35 degrees from vertical towards the south: area, divided by cos 35 degrees, is 1.2 to 1.4 m2 (± 4 %).",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "panel_sun",
+    "text": "From 150 points of this surface, rays towards the sun at azimuths 0, 25 and 50 degrees to either side of south and at 25, 40 and 60 degrees above the horizon: at most 2 % of the points have a ray that meets the solid.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "height",
+    "text": "Largest z of a model with a panel is at most 7.90 (+ 0.02).",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "balance",
+    "text": "Horizontal distance from the center of mass (uniform density) to the z axis: at most 0.10 (+ 0.005).",
+    "class": "physics",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "cabinet_size",
+    "text": "Volume between z = 0.5 and 1.6, further than 0.35 from the z axis, divided by the same value for the given model: 1 ± 0.03.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "walkway",
+    "text": "In the level section at z = 0.9, the distance between the region around the pole and the one other region: at least 0.70 (- 0.02).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "unchanged",
+    "text": "Points further than 0.04 from the given surface keep being inside or outside, except near the new arm (z > 4.6, y > -0.12, |x| < 0.6), around the panel (z > 6.2, y > -0.9), and near the ground (z < 1.6) outside the pole and the foundation. At most 20 cells of a grid of 0.05 break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   }
+  ]
+ },
+ {
+  "id": "d08",
+  "type": "change",
+  "group": "hard",
+  "level": "very hard",
+  "title": "Excavator loads a truck",
+  "prompt": "This is an excavator (sizes in meters, z up, ground at z = 0, x points forward, y to the left). Its arm moves in the plane y = -0.30 and consists of stiff pieces that turn about three pins: pin_a at the house (x = 1.25, z = 1.45), pin_b between boom and stick, and pin_c between stick and bucket. The pins are discs that stick out on both sides of the arm, 0.24 across.\n- Put the arm into digging position: the lowest point of the bucket is 0.80 to 0.90 below the ground, at x between 3.9 and 4.5. Boom, stick and bucket keep their sizes and shapes and turn about their pins, and pin_a stays. The distance from pin_a to pin_b is 3.00, from pin_b to pin_c 1.70. The two cylinders follow; they may become longer or shorter.\n- Give the machine a blade for pushing earth, across its front between the tracks and the arm: an upright plate that crosses x = 1.93, 2.45 to 2.75 wide (along y). Its lower edge is 0.02 to 0.09 above the ground and its upper edge at z between 0.62 and 0.83. It is at least 0.12 thick, stays at least 0.20 away from the tracks and is carried by arms from the undercarriage.\nEverything else stays as it is.",
+  "steps": [
+   "Now the excavator lifts its load. Turn the arm at its pins, so that the bucket is in the air with its opening upward, its lowest point at least 1.50 above the ground. And the bucket gets bigger: filled to its rim, it now holds 0.50 cubic meters of water, give or take 4 percent. Its walls and bottom are at least 0.12 thick. It is still carried by pin_c, whose discs stay visible on both sides of the arm. The blade, the lengths between the pins and the rest of the machine stay as they are.",
+   "The excavator loads a truck.\n- The truck takes up all of the space with x above 2.7 and z below 2.60. Nothing of the excavator may be in it. The bucket, still level and holding 0.50 cubic meters, is above it, with its middle at x between 4.2 and 4.8.\n- It must not tip over: take the excavator and a full load in the bucket together, both of the same density. Their common center of mass is at x between -0.05 and 0.05. Make the counterweight at the back bigger for this. It stays joined to the house.\n- The house must still be able to turn: at x below -0.2, everything higher than z = 0.88 stays within 2.10 of the vertical axis through x = 0, y = 0. Between the tracks and whatever is above them, at least 0.12 stays free.\nPins, blade and the rest stay as asked for."
+  ],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -3.0,
+    -2.0,
+    -1.8
+   ],
+   "hi": [
+    6.2,
+    2.0,
+    5.6
+   ],
+   "detail": 0.12
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.02.",
+    "class": "looks",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "linkage",
+    "text": "In the sections at y = -0.535 and y = -0.065, exactly three discs of 0.035 to 0.056 m2 show: one within 0.05 of (x, z) = (1.25, 1.45), the second 3.00 from it, the third 1.70 from the second (all ± 0.04).",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "blade",
+    "text": "The section at x = 1.93 with |y| < 1.8 and z < 1.6 is one region: 2.45 to 2.75 wide, lower edge at z 0.02 to 0.09, upper edge at z 0.62 to 0.83.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "blade_gap",
+    "text": "From x = 2.35 backward at y = ±0.9, ±1.05, ±1.2 and z = 0.3, 0.4, 0.5: the free stretch between blade and track is at least 0.20 (- 0.02).",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "load",
+    "text": "Water that the bucket holds, filled until it runs over: 0.50 m3 ± 4 %.",
+    "class": "physics",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "bucket_wall",
+    "text": "Level rays from the deepest point's vertical line, 0.15 and 0.35 below the water level, in 24 directions, and rays down: the first stretch of material is at least 0.12 (- 0.012) long for 96 % of the rays.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "bucket_place",
+    "text": "The middle between smallest and largest x of the bucket 0.06 below the water level is at x from 4.2 to 4.8 (± 0.03).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "truck",
+    "text": "Surface points with x > 2.7 and z < 2.60 (- 0.02): none.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "balance",
+    "text": "x of the common center of mass of the solid and the water in the bucket (same density): -0.05 to 0.05 (± 0.01).",
+    "class": "physics",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "tail",
+    "text": "Largest horizontal distance from the z axis of the surface points with x < -0.2 and z > 0.88: at most 2.10 (+ 0.02), and the counterweight is bigger than given.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "track_gap",
+    "text": "Upward rays from the tracks (x -2.0 to 1.4, y = ±0.95, ±1.1, ±1.25): the free stretch above them is at least 0.12 (- 0.015).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": true
+   },
+   {
+    "id": "unchanged",
+    "text": "Points further than 0.04 from the given surface keep being inside or outside, except at the arm (|y + 0.30| < 0.75, x > 1.0, z > 0.85), at x > 1.55, at the back (x < -1.25, z > 0.85) and at the blade's arms (x > 0.8, |y| < 0.8, z < 0.85). At most 20 cells of a grid of 0.05 break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   }
+  ]
+ },
+ {
+  "id": "q1",
+  "type": "new",
+  "group": "organic",
+  "level": "hard",
+  "title": "Hollow stump for an owl",
+  "prompt": "Model a broken tree stump as one solid, with a nest cave for an owl. Sizes are in centimeters, z is up, and the stump stands on z = 0 with the middle of its trunk on the z axis. You choose the shapes; it should look like a grown thing with a tapering trunk, a splintered top and roots that flow out of the trunk. It has to do all of this:\n- It is 124 to 136 high. The top is broken: at a height of 117, at least three separate splinters stand.\n- At a height of 50 to 100 the trunk is slim: at z = 82 its outline, without the fungi, is 54 to 62 wide in x.\n- Inside is one closed cave that contains the point (0, 0, 80). It is at least 34 wide in x at z = 80, and at least 42 high at the z axis.\n- One entrance leads into the cave from the south (from -y). A ball of diameter 15 passes through it, a ball of diameter 20 doesn't. It is the cave's only opening.\n- The nest must hold 13 liters below the entrance: that's how much water the cave holds before it runs out, give or take 4 percent (1 liter is 1000 cubic centimeters).\n- The wood around the cave is at least 7 thick, except within 14 of the entrance's middle line.\n- A flat fungus sits above the entrance as a roof against rain. It is at least 4 thick and covers the space in front of the entrance over a width of 12, up to 11 out from the trunk's surface.\n- Six roots spread out and lie on the ground at a distance of 95 from the axis. At a distance of 75, any two of them are at least 30 apart, and no two neighbors are more than 80 degrees apart, seen from the axis.\n- One of the roots forms an arch that hedgehogs can walk under: 55 to 62 from the axis, its underside is at least 17 above the ground. The five others lie on the ground there.\n- The wood has a volume of 448 liters, give or take 3 percent.",
+  "steps": [],
+  "space": {
+   "unit": "cm",
+   "lo": [
+    -130,
+    -130,
+    -12
+   ],
+   "hi": [
+    130,
+    130,
+    150
+   ],
+   "detail": 3.7
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece without through holes that don't touch the ground (genus 0); lowest z is 0 ± 0.5, highest 124 to 136 (± 0.5).",
+    "class": "looks"
+   },
+   {
+    "id": "splinters",
+    "text": "The section at z = 117 has at least 3 separate regions of at least 15 cm2, not counting any with a centroid at y < -26.",
+    "class": "looks"
+   },
+   {
+    "id": "trunk",
+    "text": "Along x through (0, 0, 82) to both sides, the outer surface is met 54 to 62 apart (± 0.5).",
+    "class": "geometry"
+   },
+   {
+    "id": "cave_size",
+    "text": "Free length through (0, 0, 80) along x is at least 34, along z at least 42 (- 1 %): the smaller of the two ratios.",
+    "class": "geometry"
+   },
+   {
+    "id": "entrance",
+    "text": "Air points at least 7.3 from the wood connect (0, 0, 80) with the open air at (0, -100, 90); air points at least 10.1 from it don't.",
+    "class": "geometry"
+   },
+   {
+    "id": "nest",
+    "text": "Water held around (0, 0, 66), filled until it runs over: 13 liters ± 4 %.",
+    "class": "physics"
+   },
+   {
+    "id": "cave_wall",
+    "text": "From (0, 0, 80), rays in directions 12 degrees apart around and 15 degrees apart upward, except those that meet the wall within 14 of the line x = 0, z = 84 on the south side: the first stretch of wood is at least 7 (- 0.5) long for 98 % of them.",
+    "class": "geometry"
+   },
+   {
+    "id": "rain_roof",
+    "text": "For x = -6, 0, 6 and 3, 8, 11 in front of the entrance's outer edge: a ray straight up from z = 87 meets wood at least 4 (- 0.4) thick.",
+    "class": "geometry"
+   },
+   {
+    "id": "roots",
+    "text": "The upright cylinder of radius 75 cuts the wood in exactly 6 regions (over 20 cm2, z < 60), at least 30 (- 1) apart; neighboring centroids are at most 80 degrees apart around the axis.",
+    "class": "geometry"
+   },
+   {
+    "id": "arch",
+    "text": "On the cylinders of radius 55 and 62, one region's lowest point is at z >= 17 (- 0.4), and all others are lower than 1.5; on the cylinder of radius 95 there are 6 regions, all lower than 1.5.",
+    "class": "geometry"
+   },
+   {
+    "id": "volume",
+    "text": "Volume enclosed by the mesh is 448 liters ± 3 %.",
+    "class": "geometry"
+   }
+  ]
+ },
+ {
+  "id": "q2",
+  "type": "new",
+  "group": "hard",
+  "level": "hard",
+  "title": "Fountain with three bowls",
+  "prompt": "Model a stone fountain for a market square as one solid. Sizes are in meters, z is up, it stands on z = 0, and its middle is the z axis. Water rises in the middle, fills a small bowl at the top, runs over into a middle bowl, and from there into a basin at the bottom. The pipes aren't modeled. You choose the shapes; it should look like a carved fountain with a column, a finial at the top, and a basin with eight piers around it. It has to do all of this:\n- It is 2.20 to 2.40 high and at most 2.60 wide.\n- There are exactly three hollows that hold water. Filled until they run over, the basin holds 800 liters, the middle bowl 200 liters and the top bowl 40 liters, each give or take 4 percent (1000 liters are 1 cubic meter).\n- The top bowl runs over evenly on all sides: its rim is level to within 0.01. It is at least 0.10 smaller than the middle bowl all around, so its water falls into the middle bowl.\n- The middle bowl runs over only at four spouts, which point to +x, -x, +y and -y. Everywhere else its rim is at least 0.03 higher than the spouts' floors. Each spout is 0.05 to 0.20 wide.\n- Water from the spouts must neither run down the bowl's outside nor splash over the basin's rim. The spouts' tips reach at least 0.03 further out than the bowl does 0.16 below their floors, and they end at least 0.10 inside the basin's inner edge.\n- People fill buckets at the basin: between its water level and the underside of the middle bowl there is at least 0.42 of free height, everywhere further than 0.35 from the axis.\n- The stone of the two bowls is at least 0.05 thick.\n- Eight equal piers stand around the basin, one every 45 degrees, and stick out from its wall by at least 0.05.\n- The fountain is cut from at most 1.38 cubic meters of stone.",
+  "steps": [],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -1.6,
+    -1.6,
+    -0.2
+   ],
+   "hi": [
+    1.6,
+    1.6,
+    2.8
+   ],
+   "detail": 0.05
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.01, highest 2.20 to 2.40, extents in x and y at most 2.60 (± 0.01).",
+    "class": "looks"
+   },
+   {
+    "id": "basin",
+    "text": "Hollows that hold water are searched with rays from above; there are exactly three. The lowest holds 800 liters ± 4 % before it runs over.",
+    "class": "physics"
+   },
+   {
+    "id": "bowls",
+    "text": "The middle one holds 200 liters ± 4 % and the top one 40 liters ± 4 %: largest relative error.",
+    "class": "physics"
+   },
+   {
+    "id": "level_rim",
+    "text": "Height of the top bowl's rim, 0.025 inside its outer edge, in 36 directions: highest minus lowest at most 0.01 (+ 0.002).",
+    "class": "geometry"
+   },
+   {
+    "id": "top_inside",
+    "text": "In 24 directions: the middle bowl's inner edge, 0.06 below its water level, is at least 0.10 (- 0.005) further out than the top bowl's outer edge.",
+    "class": "geometry"
+   },
+   {
+    "id": "spouts",
+    "text": "0.022 above the middle bowl's water level, rays from the axis outward every 3 degrees: exactly four groups of directions meet no stone further than 0.2 from the axis, they contain +x, -x, +y, -y, and together they are at most 20 directions.",
+    "class": "geometry"
+   },
+   {
+    "id": "falls",
+    "text": "At each spout: its outer end 0.03 below the water level is at least 0.10 inside the basin's inner edge, and at least 0.03 further out than the bowl 0.16 below the level (± 0.005).",
+    "class": "geometry"
+   },
+   {
+    "id": "buckets",
+    "text": "Rays upward from the basin's water level, further than 0.35 from the axis: first stone at least 0.42 (- 0.005) above.",
+    "class": "geometry"
+   },
+   {
+    "id": "bowl_walls",
+    "text": "Surface points with z > 0.95, further than 0.16 from the axis and from edges: 97 % of the thicknesses are at least 0.05 (- 0.004).",
+    "class": "geometry"
+   },
+   {
+    "id": "piers",
+    "text": "At z = 0.4 the outline, as distance from the axis every degree, has 8 separate bumps that stick out at least 0.05 (- 0.005) from the lowest value, 45 ± 3 degrees apart.",
+    "class": "looks"
+   },
+   {
+    "id": "stone",
+    "text": "Volume enclosed by the mesh: at most 1.38 m3 (+ 1 %).",
+    "class": "geometry"
+   }
+  ]
+ },
+ {
+  "id": "q3",
+  "type": "new",
+  "group": "organic",
+  "level": "hard",
+  "title": "Staghorn coral",
+  "prompt": "Model a colony of staghorn coral as one solid, for a tank in which small fish hide. Sizes are in centimeters, z is up, and the colony stands on z = 0 with its middle on the z axis. Branches grow up and outward from a flat foot, fork, and end in rounded tips. You choose the shapes; the finished coral has to do all of this:\n- It is 37 to 40 high and at most 40 wide in x and in y.\n- It is tightly branched: at a height of 29, at least 15 separate branches are cut. Seen from the axis, each of the six sectors of 60 degrees (0 to 60 degrees from +x towards +y, 60 to 120, and so on) has at least two of these, not counting any within 7 of the axis.\n- Fish must get through everywhere: at a height of 29, any two branches are at least 2.2 apart. At a height of 12, there are at least 7 separate branches, and any two of them are at least 3.0 apart.\n- No branches grow together again after they have forked, so there are no closed loops.\n- One lane through the middle stays open: a ball of diameter 4.0 can move along the straight line y = -5, z = 21 from x = -26 to x = 26 without touching anything.\n- Above z = 8, no branch is thinner than 2.0, apart from its rounded tip.\n- It catches a lot of light: seen from straight above, it covers at least 480 square centimeters.\n- Coral grows slowly, so material is limited: the volume is 3.0 liters, give or take 4 percent (1 liter is 1000 cubic centimeters).\n- It stands steadily: its center of mass is at most 1.0 from the z axis.",
+  "steps": [],
+  "space": {
+   "unit": "cm",
+   "lo": [
+    -27,
+    -27,
+    -3
+   ],
+   "hi": [
+    27,
+    27,
+    45
+   ],
+   "detail": 0.8
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.2, highest 37 to 40 (± 0.2), extents in x and y at most 40 (+ 0.2).",
+    "class": "looks"
+   },
+   {
+    "id": "no_loops",
+    "text": "The surface has no through holes or handles (genus 0) and there are at least 7 regions in the section at z = 12.",
+    "class": "looks"
+   },
+   {
+    "id": "branches",
+    "text": "The section at z = 29 has at least 15 separate regions (over 0.6 cm2).",
+    "class": "looks"
+   },
+   {
+    "id": "all_around",
+    "text": "Of the centroids of these regions that are further than 7 from the axis, each sector of 60 degrees, counted from +x, has at least 2.",
+    "class": "geometry"
+   },
+   {
+    "id": "upper_gaps",
+    "text": "In that section, with at least 14 regions, the smallest distance between two regions is at least 2.2 (- 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "lower_gaps",
+    "text": "In the section at z = 12, with at least 7 regions, the smallest distance between two regions is at least 3.0 (- 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "lane",
+    "text": "Every point of the segment from (-26, -5, 21) to (26, -5, 21) is outside the solid and at least 2.0 (- 0.08) from its surface.",
+    "class": "geometry"
+   },
+   {
+    "id": "thickness",
+    "text": "Thickness at surface points above z = 8 (straight inward to the opposite surface, only where the normals are within 30 degrees of opposed): 98 % are at least 2.0 (- 0.1).",
+    "class": "geometry"
+   },
+   {
+    "id": "light",
+    "text": "Area of the outline seen from above is at least 480 cm2 (- 1 %).",
+    "class": "geometry"
+   },
+   {
+    "id": "steady",
+    "text": "Horizontal distance of the center of mass (uniform density) from the z axis: at most 1.0.",
+    "class": "physics"
+   },
+   {
+    "id": "volume",
+    "text": "Volume enclosed by the mesh is 3.0 liters ± 4 %.",
+    "class": "geometry"
+   }
+  ]
+ },
+ {
+  "id": "q4",
+  "type": "change",
+  "group": "hard",
+  "level": "hard",
+  "title": "Fire hydrant becomes hollow and gets a guard frame",
+  "prompt": "This is a solid model of a street hydrant (sizes in centimeters, z up, ground at z = 0, the hydrant's axis is the z axis). It gets a third, larger outlet for fire engines:\n- A round nozzle points to the front (+x). It ends at x between 20 and 23, and its middle line is level, at y = 0 and z = 47, give or take 0.5.\n- It's open at the front. Its opening has a diameter of at least 11 and is at least 12 deep, and at x = 19 its wall is at least 1.6 thick. Its outside is 15 to 17 across there.\n- Below it, at least 3 stays free above the flange at z = 34 and its bolts, so that a wrench fits in.\nEverything else stays as it is.",
+  "steps": [
+   "Now the hydrant becomes hollow, so that water can flow through it. A ball of diameter 10 can move from below the ground plate (the bore is open at z = 0) up through the barrel and out of the front nozzle.\n- The two side outlets get bores as well, joined to the inside, at least 5.4 in diameter and reaching at least 14 out from the axis. Their caps still close them; at least 2.5 of metal stays between bore and open air at the cap, and at least 1.6 around the bore.\n- The barrel's wall and the bonnet are at least 2.5 thick everywhere.\nFrom the outside, the hydrant looks as before.",
+   "The hydrant is set up at a parking lot and needs protection.\n- The front nozzle moves up: its middle line is now at z = 50 (give or take 0.5). All that was asked for it before, and the way for the ball, holds for the new place. The old opening is closed.\n- A guard frame of round tubes, 4 to 5 thick, stands around the hydrant. A rail at a height between 66 and 82 runs without gaps around both sides and the back: from 54 degrees to 306 degrees, counted from +x towards +y. It is carried by at least four posts.\n- Posts stand on a slab, 3 thick, that's joined to the hydrant's base plate, so everything is one piece.\n- Above the slab, at least 12 stays free between frame and hydrant everywhere, so that the caps can be unscrewed. But nothing is further than 50 from the axis.\n- For the hose, the space in front stays empty: x from 24 to 60, y from -15 to 15, z from 36 to 65.\n- Hydrant, frame and slab have a volume of at most 47.5 liters (1 liter is 1000 cubic centimeters).\nThe rest of the hydrant stays as it is."
+  ],
+  "space": {
+   "unit": "cm",
+   "lo": [
+    -58,
+    -58,
+    -6
+   ],
+   "hi": [
+    62,
+    58,
+    112
+   ],
+   "detail": 1.6
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.3, highest 91 ± 0.3, and no surface point is further than 50 (+ 0.3) from the z axis.",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "front_nozzle",
+    "text": "The section at x = 19 (|y| < 14, 30 < z < 64) is one ring: centroid at z = 50 ± 0.6, 15 to 17 (± 0.3) wide; from its middle, metal starts at least 5.5 (- 0.1) away and is at least 1.6 (- 0.1) thick. Largest x near it is 20 to 23 (± 0.5).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "water_way",
+    "text": "Air points at least 4.9 from the metal connect (0, 0, -4), (0, 0, 50) and (26, 0, 50).",
+    "class": "looks",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "side_outlets",
+    "text": "From (0, 0, 58) along +y and -y, metal starts at least 14 away and is at least 2.5 thick; at y = ±13.5, metal starts at least 2.7 (- 0.1) from the middle line and is at least 1.6 thick: smallest thickness of all.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "walls",
+    "text": "Level rays from the axis at z = 8, 16, 24, 38, 44, 66 in 18 directions, and rays from (0, 0, 66) at 50, 70 and 89 degrees upward: the first stretch of metal is at least 2.5 (- 0.15) long.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "rail",
+    "text": "Share of the directions from 52 to 308 degrees around the z axis, in steps of 4 degrees, in which there are surface points further than 27 from the axis with z from 66 to 82: all.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "wrench_room",
+    "text": "Smallest distance between surface points with z > 4.5 further than 27 from the axis and those closer: at least 12 (- 0.2).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "tubes",
+    "text": "Thickness at surface points further than 27 from the axis with z > 8 (straight inward to the opposite surface): the 3rd and 60th percentile are 4 to 5 (± 0.25).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "hose_room",
+    "text": "No point of a grid in x 24..60, y -14.5..14.5, z 36..65 is inside the solid (and there is a frame).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "unchanged",
+    "text": "Points further than 0.6 from the given surface keep being inside or outside, except further than 27 from the axis; at the slab (z < 3.6); at the front nozzle (x > 8, |y| < 10, 37 < z < 60); and where bores take metal away inside. At most 20 cells of a grid of 0.8 break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "metal",
+    "text": "Volume enclosed by the mesh is at most 47.5 liters (+ 1 %).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   }
+  ]
+ },
+ {
+  "id": "q5",
+  "type": "change",
+  "group": "organic",
+  "level": "hard",
+  "title": "Crab with a pearl and a snail",
+  "prompt": "This is a crab (sizes in centimeters, z up, ground at z = 0, looking towards +x, its left side is +y). Let its right claw (y < 0) hold a pearl. The pearl itself isn't modeled. It's a ball of diameter 3.0 with its center at (13.6, -3.6, 4.2).\n- The claw doesn't touch the pearl: at least 0.05 of air remains everywhere around it.\n- Finger and thumb hold it from both sides: straight to the left and to the right of the pearl's center (along +y and -y), they are at most 0.25 away from the pearl.\n- They reach around it so far that the pearl can't slip out of the claw when it is moved level, in the plane z = 4.2.\nPalm, finger, thumb and arm of this side may change for this. They still look like a claw, with parts at least 0.6 thick, and stay joined smoothly. Everything else stays as it is.",
+  "steps": [
+   "The crab raises itself. Shell, belly and eyes move up by exactly 2.0 without changing their shape. The eight feet stay where they are on the ground, and the legs stretch and bend to follow: at a height of 2.0, each leg is still 0.7 to 1.15 thick. Both claws and the pearl stay where they are, only the arms adapt. The right claw still has to hold the pearl as asked for.",
+   "Two things change:\n- The pearl has grown. Its diameter is now 3.8, its center is still at (13.6, -3.6, 4.2). All that was asked for the claw holds for the bigger pearl: at least 0.05 of air, at most 0.25 to the left and to the right, and it can't slip out level.\n- A sea snail has settled on the crab's back. Its shell is a tapering spiral or cone of rounded whorls that grows onto the crab's back. What it adds to the raised crab has a volume of 66 cubic centimeters, give or take 5 percent, all of it at x below 4.6 and between y = -5 and y = 5. The whole model is at most 13.0 high.\n- The crab must not tip forward: the center of mass of crab and snail together is at x between -0.5 and 1.1.\nEverything else stays as it is after the second request."
+  ],
+  "space": {
+   "unit": "cm",
+   "lo": [
+    -14,
+    -17,
+    -1.5
+   ],
+   "hi": [
+    17,
+    17,
+    16
+   ],
+   "detail": 0.5
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.08, highest at most 13.0 (+ 0.1).",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "pearl_free",
+    "text": "(13.6, -3.6, 4.2) is outside the solid, at least 1.95 (- 0.03) from its surface.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "grip",
+    "text": "From there, the solid is met along +y and along -y at a distance of at most 2.15 (+ 0.03), and at least 1.92.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "caught",
+    "text": "In the plane z = 4.2, a disc of radius 1.75 whose center starts at (13.6, -3.6) and that touches no part of the solid can't get out of the rectangle x 9..17, y -9..1.5.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "raised",
+    "text": "For x and y = -3, -1.5, 0, 1.5, 3, a ray upward from below meets the underside 2.0 ± 0.12 higher than on the given model.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "feet",
+    "text": "The section at z = 0.35 has 8 regions; each of the given model's 8 centroids there has one within 0.15.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": true
+   },
+   {
+    "id": "legs",
+    "text": "The section at z = 2.0 has exactly 8 regions, and for each 2 * sqrt(area / pi) is 0.7 to 1.15 (± 0.04).",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "snail",
+    "text": "Volume of the points inside the final solid and outside the given one raised by 2.0, with -9 < x < 4.6, |y| < 5 and z > 5.9: 66 cm3 ± 5 %.",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "balance",
+    "text": "x of the center of mass (uniform density) is -0.5 to 1.1 (± 0.03).",
+    "class": "physics",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "unchanged",
+    "text": "Points with z < 0.8, and points with x > 10.6 and y > 0, further than 0.15 from the given surface, keep being inside or outside. At most 15 cells of a grid of 0.2 break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   }
+  ]
+ },
+ {
+  "id": "q6",
+  "type": "change",
+  "group": "hard",
+  "level": "hard",
+  "title": "Weather station gets a rain gauge and a new place",
+  "prompt": "This is a weather station on a tripod (sizes in meters, z up, ground at z = 0, y to the north). It gets a rain gauge: a round container, open at the top, that hangs from the mast on an arm to the south (y < 0).\n- Its opening is a level circle with an inner diameter of 0.20 (give or take 0.01), and its rim is at z between 1.50 and 1.80.\n- Filled to the rim it holds 4.0 liters of water, give or take 4 percent (1 liter is 0.001 cubic meters).\n- Rain also falls at a slant. From every point of the opening, the sky must be free in all directions that are 45 degrees or more above the horizon. So mast, cross arm, vane and cup wheel may not come into this cone, nor may anything else.\n- Its walls and its bottom are at least 0.045 thick, its arm as well.\nThe arm joins the mast above z = 1.17. Everything else stays as it is.",
+  "steps": [
+   "The station moves to rough ground: its northern leg (the one towards +y) now stands on a block of stone. Model the stone as part of the solid: it stands on z = 0, its level top is at z = 0.35, and it covers at least x from -0.22 to 0.22 and y from 0.65 to 1.0, but nothing south of y = 0.55.\n- The foot pad of this leg lies on the stone, at the same x and y as before, with its top at z = 0.40. The leg gets shorter and still runs straight from the hub at the mast to the pad; its strut follows.\n- Mast and instruments stay upright and where they are, and so do the two other legs.\nThe rain gauge stays as asked for.",
+   "Two things change:\n- The gauge has to last through a storm. It now holds 6.0 liters, give or take 4 percent. Its opening keeps its diameter of 0.20 and a rim at z between 1.50 and 1.80, and the free sky above it is still required.\n- The station must not blow over, so it gets a ballast weight. It hangs at the mast between the legs, is joined to it, and stays at least 0.05 away from the three legs and at least 0.10 above the ground. Take the center of mass of the whole model without the stone, all of one material. It must be no higher than z = 1.08. Seen from above, it must be at least 0.33 inside the triangle whose corners are the middles of the three foot pads.\nThe ballast lies below z = 1.0 and within 0.60 of the mast's axis. Everything else stays as it is after the second request."
+  ],
+  "space": {
+   "unit": "m",
+   "lo": [
+    -1.7,
+    -1.9,
+    -0.15
+   ],
+   "hi": [
+    1.7,
+    1.5,
+    2.95
+   ],
+   "detail": 0.045
+  },
+  "targets": [
+   {
+    "id": "one_piece",
+    "text": "The mesh is closed and one connected piece; lowest z is 0 ± 0.01, highest 2.53 ± 0.02.",
+    "class": "looks",
+    "step": 1,
+    "start_meets": true
+   },
+   {
+    "id": "gauge_amount",
+    "text": "Rain water that stays in the largest hollow open to the sky at y < -0.32, 1.0 < z < 2.3, filled until it runs over: 6.0 liters ± 4 %.",
+    "class": "physics",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "gauge_opening",
+    "text": "0.012 below the water level, the inner wall is a circle: mean extent in x and y 0.19 to 0.21 (± 0.003), the two differ by less than 0.008.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "gauge_rim",
+    "text": "That water level is at z = 1.50 to 1.80 (± 0.01).",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "free_sky",
+    "text": "From 8 points 0.09 from the opening's center, 0.02 above the rim, rays at 45.5, 50, 57, 65, 75 and 88 degrees above the horizon in 120 directions each: none meets the solid.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "gauge_walls",
+    "text": "Level rays from the gauge's middle line at 0.03, 0.08 and 0.13 below the water level, and one straight down: the first stretch of material is at least 0.045 (- 0.004) long.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": false
+   },
+   {
+    "id": "stone_and_pad",
+    "text": "Rays downward meet the pad's top at (0, 0.85) at z = 0.40 ± 0.015 and the stone at (0.20, 0.80) at z = 0.35 ± 0.015; below the pad there is solid material down to z = 0.",
+    "class": "geometry",
+    "step": 2,
+    "start_meets": false
+   },
+   {
+    "id": "balance",
+    "text": "Center of mass (uniform density) without the points with |x| < 0.32, y > 0.5, z < 0.35: seen from above, it is at least 0.33 (- 0.005) inside the triangle with corners 0.80 from the axis at 90, 210 and 330 degrees.",
+    "class": "physics",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "low_weight",
+    "text": "The height of this center of mass is at most 1.08 (+ 0.01).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "ballast_gap",
+    "text": "Surface points not on the given model, with 0.12 < z < 0.95 and within 0.60 of the axis (without those of the northern leg itself, and without |x| < 0.04, y > 0, z > 0.5, where its strut is): distance to the middle lines of the three legs, minus 0.03, is at least 0.05 (- 0.005).",
+    "class": "geometry",
+    "step": 3,
+    "start_meets": false
+   },
+   {
+    "id": "unchanged",
+    "text": "Points further than 0.012 from the given surface keep being inside or outside, except around the northern leg (y > 0.03, |x| < 0.30, z < 1.13), for material added at y < -0.03 with 1.17 < z < 2.1, and for material added with 0.10 < z < 1.0 within 0.60 of the axis. At most 20 cells of a grid of 0.016 break this.",
+    "class": "geometry",
+    "step": 1,
+    "start_meets": true
+   }
+  ]
+ }
+]

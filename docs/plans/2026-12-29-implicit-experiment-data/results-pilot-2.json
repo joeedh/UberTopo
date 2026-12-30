@@ -1,0 +1,2412 @@
+[
+ {
+  "task": "q1",
+  "cond": "A",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 8,
+  "bad_builds": 1,
+  "tools": {
+   "profile": 1,
+   "thickness": 2,
+   "section": 22,
+   "explain": 2,
+   "view": 10,
+   "build": 8,
+   "clearance": 1
+  },
+  "out_tokens": 40079,
+  "cost": 1.5541200000000002,
+  "seconds": 1126,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; holes through the solid (genus) = 0; lowest z = 1.2333e-06; highest z = 134"
+   ],
+   [
+    "splinters",
+    true,
+    "regions at z=117 = 7"
+   ],
+   [
+    "trunk",
+    true,
+    "outer width in x = 57.49"
+   ],
+   [
+    "cave_size",
+    true,
+    "free length in x = 37.998; free length in z = 43.998"
+   ],
+   [
+    "entrance",
+    true,
+    "a ball of radius 7.3 gets in = yes; a ball of radius 10.1 stays out = yes"
+   ],
+   [
+    "nest",
+    true,
+    "water at (0, 0, 66) = yes; liters = 12.975"
+   ],
+   [
+    "cave_wall",
+    true,
+    "the point is in air = yes; wood, exceeded by 98 % of 294 rays = 9.1876"
+   ],
+   [
+    "rain_roof",
+    true,
+    "an entrance with wood on both sides = its outer edge is at y=-27.3; places without a roof = 0; its thickness = 5.5..5.5"
+   ],
+   [
+    "roots",
+    true,
+    "regions at 75 from the axis = 6; distance between two = 54.798; widest angle between neighbours = 71.594"
+   ],
+   [
+    "arch",
+    true,
+    "regions off the ground 55 from the axis = 1; underside of the arch = 23.627; 19.493; regions on the ground 55 from the axis = 5; regions off the ground 62 from the axis = 1; regions on the ground 62 from the axis = 5; regions at 95 from the axis = 6; their lowest points = -0.016"
+   ],
+   [
+    "volume",
+    true,
+    "liters = 444.34"
+   ]
+  ],
+  "final_text": "part trunk = sweep radius 42 cm -> 36.5 cm -> 32.5 cm -> 30.5 cm -> 29.5 cm -> 28.8 cm -> 28.2 cm -> 27.6 cm -> 27 cm\n  at (0, 0, 0) cm\n  to (0, 0, 128) cm\n\n# roots\npart rootA = sweep radius 9 cm -> 10.5 cm -> 10 cm -> 9 cm -> 7.5 cm -> 6 cm -> 3.5 cm\n  at (5.7, 21.3, 45) cm\n  to (8.8, 32.8, 20) cm\n  to (12.7, 44.2, 7.5) cm\n  to (18.5, 57.1, 5) cm\n  to (21.5, 75, 4) cm\n  to (19.8, 92.9, 2.5) cm\n  to (15, 107, 1) cm\npart rootB = sweep radius 9 cm -> 10.5 cm -> 10 cm -> 9 cm -> 7.5 cm -> 6 cm -> 3.5 cm\n  at (21.7, 3.8, 43) cm\n  to (33.5, 5.9, 19) cm\n  to (45.2, 8.8, 7.5) cm\n  to (58.5, 13.5, 5) cm\n  to (76.8, 13.5, 4) cm\n  to (94.6, 8.3, 2.5) cm\n  to (108, 0, 1) cm\npart rootC = sweep radius 11 cm -> 10 cm -> 9 cm -> 8.5 cm -> 8 cm -> 7 cm -> 5.5 cm -> 3.5 cm\n  at (12.7, -12.7, 46) cm\n  to (25.5, -25.5, 40) cm\n  to (37.4, -36.1, 35) cm\n  to (47.6, -42.8, 28.5) cm\n  to (56.3, -52.5, 18) cm\n  to (61.1, -63.3, 7) cm\n  to (64.3, -74, 2.5) cm\n  to (67.7, -86.7, 1) cm\npart rootD = sweep radius 9 cm -> 10.5 cm -> 10 cm -> 9 cm -> 7.5 cm -> 6 cm -> 3.5 cm\n  at (-9.3, -19.9, 43) cm\n  to (-14.4, -30.8, 19) cm\n  to (-18.7, -42, 7.5) cm\n  to (-22.5, -55.6, 5) cm\n  to (-33, -70.7, 4) cm\n  to (-46.1, -83.1, 2.5) cm\n  to (-57.2, -91.6, 1) cm\npart rootE = sweep radius 9 cm -> 10.5 cm -> 10 cm -> 9 cm -> 7.5 cm -> 6 cm -> 3.5 cm\n  at (-21.8, -3.1, 46) cm\n  to (-33.7, -4.7, 20) cm\n  to (-45.7, -5.6, 7.5) cm\n  to (-59.8, -5.2, 5) cm\n  to (-77.2, -10.9, 4) cm\n  to (-92.9, -19.8, 2.5) cm\n  to (-104.3, -28, 1) cm\npart rootF = sweep radius 9 cm -> 10.5 cm -> 10 cm -> 9 cm -> 7.5 cm -> 6 cm -> 3.5 cm\n  at (-13.5, 17.3, 44) cm\n  to (-20.9, 26.8, 20) cm\n  to (-28.9, 35.7, 7.5) cm\n  to (-39.4, 45.3, 5) cm\n  to (-48, 61.5, 4) cm\n  to (-51.7, 79.7, 2.5) cm\n  to (-52.4, 94.5, 1) cm\nblend rootA with trunk 10 cm everywhere\nblend rootB with trunk 10 cm everywhere\nblend rootC with trunk 8 cm everywhere\nblend rootD with trunk 10 cm everywhere\nblend rootE with trunk 10 cm everywhere\nblend rootF with trunk 10 cm everywhere\n\n# bark furrows\ncutter g1 = sweep radius 2.5 cm\n  at (23.8, 23.8, 36) cm\n  to (20.5, 22.7, 62) cm\n  to (20.9, 20.2, 92) cm\n  to (19.3, 20, 145) cm\ncutter g2 = sweep radius 2.5 cm\n  at (32.5, -8.8, 36) cm\n  to (29.1, -9.5, 62) cm\n  to (28.2, -7, 92) cm\n  to (26.6, -8.1, 145) cm\ncutter g3 = sweep radius 2.5 cm\n  at (16.8, -29.1, 36) cm\n  to (16.7, -25.7, 62) cm\n  to (14.6, -26, 87) cm\ncutter g4 = sweep radius 2.5 cm\n  at (-26.5, -20.8, 36) cm\n  to (-25.1, -17.6, 62) cm\n  to (-22.6, -18.3, 92) cm\n  to (-22.5, -16.3, 145) cm\ncutter g5 = sweep radius 2.5 cm\n  at (-31.6, 11.5, 36) cm\n  to (-29.3, 8.9, 62) cm\n  to (-27.2, 10.4, 92) cm\n  to (-26.4, 8.6, 145) cm\ncutter g6 = sweep radius 2.5 cm\n  at (-5.9, 33.1, 36) cm\n  to (-3.7, 30.4, 62) cm\n  to (-5.6, 28.6, 92) cm\n  to (-3.9, 27.5, 145) cm\ncut g1 from trunk\n  blend 1 cm\ncut g2 from trunk\n  blend 1 cm\ncut g3 from trunk\n  blend 1 cm\ncut g4 from trunk\n  blend 1 cm\ncut g5 from trunk\n  blend 1 cm\ncut g6 from trunk\n  blend 1 cm\n\n# fungi\npart roof = cylinder radius 17 cm height 5.5 cm\n  at (0, -27, 99.5) cm\n  round 2 cm\npart shelf1 = cylinder radius 9 cm height 4 cm\n  at (-20, -19, 62) cm\n  round 1.5 cm\npart shelf2 = cylinder radius 11 cm height 4.5 cm\n  at (-19.5, -22, 50) cm\n  round 1.8 cm\n\n# broken top: two crossing jagged cuts\ncutter jagX = extrude (-60, 121) (-34, 118) (-20, 131) (-12, 111) (-8, 111) (8, 134) (14.5, 114) (17.5, 114) (26, 127) (60, 124) (60, 170) (-60, 170) cm height 120 cm\n  turn x 90 deg\n  turn z 20 deg\n  at (-20.5, 56.4, 0) cm\ncutter jagY = extrude (-60, 122) (-22, 126) (-16, 112) (-12.5, 112) (-3, 130) (3.5, 111) (7, 111) (18, 135) (28, 118) (60, 118) (60, 170) (-60, 170) cm height 120 cm\n  turn x 90 deg\n  turn z 85 deg\n  at (-59.8, 5.2, 0) cm\ncut jagX from all\ncut jagY from all\n\n# owl cave\ncutter cave = ellipsoid half 19 cm, 19 cm, 22 cm\n  at (0, 0, 80) cm\ncutter door = cylinder radius 8.75 cm height 40 cm\n  at (0, -30, 85.5) cm\n  facing (0, -1, 0)\ncut cave from all\ncut door from all\n\ncutter ground = box 300 cm x 300 cm x 100 cm\n  at (0, 0, 0) cm\n  anchor top\ncut ground from all\n\nrequire pieces = 1\nrequire holes = 0\nrequire top >= 125 cm\nrequire top <= 135 cm\nrequire bottom = 0 cm\n"
+ },
+ {
+  "task": "q1",
+  "cond": "B",
+  "rep": 0,
+  "score": 0.9090909090909091,
+  "claim": "yes",
+  "builds": 2,
+  "bad_builds": 1,
+  "tools": {
+   "view": 2,
+   "build": 2
+  },
+  "out_tokens": 25942,
+  "cost": 0.7384444,
+  "seconds": 321,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; holes through the solid (genus) = 0; lowest z = 1.2333e-06; highest z = 133.12"
+   ],
+   [
+    "splinters",
+    true,
+    "regions at z=117 = 6"
+   ],
+   [
+    "trunk",
+    true,
+    "outer width in x = 57.963"
+   ],
+   [
+    "cave_size",
+    true,
+    "free length in x = 39.751; free length in z = 44.999"
+   ],
+   [
+    "entrance",
+    true,
+    "a ball of radius 7.3 gets in = yes; a ball of radius 10.1 stays out = yes"
+   ],
+   [
+    "nest",
+    true,
+    "water at (0, 0, 66) = yes; liters = 13.002"
+   ],
+   [
+    "cave_wall",
+    true,
+    "the point is in air = yes; wood, exceeded by 98 % of 288 rays = 9.032"
+   ],
+   [
+    "rain_roof",
+    true,
+    "an entrance with wood on both sides = its outer edge is at y=-27.8; places without a roof = 0; its thickness = 6.0229..6.0265"
+   ],
+   [
+    "roots",
+    true,
+    "regions at 75 from the axis = 6; distance between two = 56.24; widest angle between neighbours = 64.952"
+   ],
+   [
+    "arch",
+    true,
+    "regions off the ground 55 from the axis = 1; underside of the arch = 23.42; 20.94; regions on the ground 55 from the axis = 5; regions off the ground 62 from the axis = 1; regions on the ground 62 from the axis = 5; regions at 95 from the axis = 6; their lowest points = -0.016"
+   ],
+   [
+    "volume",
+    false,
+    "WRONG: liters = 465.02 [want 434.56 to 461.44]"
+   ]
+  ],
+  "final_text": "part trunk = sweep radius 43 cm -> 35.5 cm -> 31.5 cm -> 29.7 cm -> 29 cm -> 28.8 cm -> 28.5 cm -> 28 cm\n  at (0, 0, 0) cm\n  go rise 90 deg, length 140 cm\n\n# broken top: wedges with uneven flanks\ncutter w1 = extrude (0,0) (16,40) (-42,40) cm height 48 cm\n  at (0, 0, 110) cm\n  turn x 90 deg\ncutter w2 = extrude (0,0) (14,40) (-46,40) cm height 48 cm\n  at (0, 0, 111.5) cm\n  turn x 90 deg\n  turn z 54 deg\ncutter w3 = extrude (0,0) (17,40) (-40,40) cm height 48 cm\n  at (0, 0, 109.5) cm\n  turn x 90 deg\n  turn z 120 deg\ncutter w4 = extrude (0,0) (13,40) (-44,40) cm height 48 cm\n  at (0, 0, 111) cm\n  turn x 90 deg\n  turn z 176 deg\ncutter w5 = extrude (0,0) (16,40) (-41,40) cm height 48 cm\n  at (0, 0, 112) cm\n  turn x 90 deg\n  turn z 241 deg\ncutter w6 = extrude (0,0) (15,40) (-45,40) cm height 48 cm\n  at (0, 0, 110) cm\n  turn x 90 deg\n  turn z 299 deg\ncutter lid = box 200 cm x 200 cm x 100 cm\n  at (0, 0, 134) cm\n  anchor bottom\ncut w1 from trunk\ncut w2 from trunk\ncut w3 from trunk\ncut w4 from trunk\ncut w5 from trunk\ncut w6 from trunk\ncut lid from trunk\n\n# bark furrows\ncutter g1 = sweep radius 2 cm -> 3 cm -> 3 cm -> 2 cm\n  at (5, 29.8, 122) cm\n  to (7, 29.8, 80) cm\n  to (4, 32, 50) cm\n  to (3, 37.5, 22) cm\ncutter g2 = sweep radius 2 cm -> 3 cm -> 3 cm -> 2 cm\n  at (22.5, 20.2, 122) cm\n  to (24.5, 18.5, 80) cm\n  to (24.5, 21, 50) cm\n  to (30, 22.5, 22) cm\ncutter g3 = sweep radius 2 cm -> 3 cm -> 3 cm -> 2 cm\n  at (29.2, 7.5, 122) cm\n  to (29.3, 8.8, 80) cm\n  to (31.5, 6, 50) cm\n  to (36, 10, 22) cm\ncutter g4 = sweep radius 2 cm -> 3 cm -> 3 cm -> 2 cm\n  at (28, -11.5, 122) cm\n  to (29, -9.5, 80) cm\n  to (29.8, -12, 50) cm\n  to (34.5, -15, 22) cm\ncutter g5 = sweep radius 2 cm -> 3 cm -> 3 cm -> 2 cm\n  at (20.5, -22.2, 122) cm\n  to (22.5, -20.8, 80) cm\n  to (22, -23.5, 50) cm\n  to (24, -29, 22) cm\ncutter g6 = sweep radius 2 cm -> 3 cm -> 3 cm -> 2 cm\n  at (-20, -22.7, 122) cm\n  to (-21.5, -21.8, 80) cm\n  to (-24, -21.5, 50) cm\n  to (-28, -25, 22) cm\ncutter g7 = sweep radius 2 cm -> 3 cm -> 3 cm -> 2 cm\n  at (-28.8, -9, 122) cm\n  to (-28.6, -10.7, 80) cm\n  to (-30.6, -10, 50) cm\n  to (-35.5, -12, 22) cm\ncutter g8 = sweep radius 2 cm -> 3 cm -> 3 cm -> 2 cm\n  at (-28.2, 11, 122) cm\n  to (-29, 9.5, 80) cm\n  to (-30, 11.5, 50) cm\n  to (-35, 13, 22) cm\ncutter g9 = sweep radius 2 cm -> 3 cm -> 3 cm -> 2 cm\n  at (-15, 26.2, 122) cm\n  to (-17, 25.4, 80) cm\n  to (-15.5, 28.2, 50) cm\n  to (-14, 34.8, 22) cm\ncut g1 from trunk\ncut g2 from trunk\ncut g3 from trunk\ncut g4 from trunk\ncut g5 from trunk\ncut g6 from trunk\ncut g7 from trunk\ncut g8 from trunk\ncut g9 from trunk\n\n# thin inner slivers\npart s1 = sweep radius 3 cm -> 2 cm -> 0.5 cm\n  at (14, 9, 107) cm\n  to (15, 10, 116) cm\n  to (17, 10, 125) cm\npart s2 = sweep radius 3 cm -> 2 cm -> 0.5 cm\n  at (-13, -9, 107) cm\n  to (-14, -10, 115) cm\n  to (-14, -12, 122) cm\n\n# roots\npart ra = sweep radius 4 cm -> 8 cm -> 11.5 cm -> 10 cm -> 7 cm -> 5.5 cm -> 3 cm\n  at (13, 22.5, 66) cm\n  go heading 30 deg, rise -85 deg, length 22 cm\n  go heading 30 deg, rise -68 deg, length 21.5 cm\n  go heading 34 deg, rise -43 deg, length 22 cm\n  go heading 20 deg, rise -13 deg, length 22.5 cm\n  go heading 40 deg, rise -5 deg, length 21 cm\n  go heading 24 deg, rise -5 deg, length 20 cm\npart rb = sweep radius 4 cm -> 8 cm -> 11 cm -> 9.5 cm -> 7.5 cm -> 5.5 cm -> 3 cm\n  at (26, -0.9, 63) cm\n  go heading 92 deg, rise -85 deg, length 20 cm\n  go heading 92 deg, rise -68 deg, length 21 cm\n  go heading 86 deg, rise -42 deg, length 21.5 cm\n  go heading 100 deg, rise -12 deg, length 22.5 cm\n  go heading 82 deg, rise -5 deg, length 21 cm\n  go heading 98 deg, rise -5 deg, length 21 cm\npart arch = sweep radius 11 cm -> 10.5 cm -> 8.5 cm -> 7 cm -> 6 cm -> 3 cm\n  at (7.5, -13, 34) cm\n  go heading 150 deg, rise 0 deg, length 28 cm\n  go heading 146 deg, rise -8 deg, length 20 cm\n  go heading 146 deg, rise -45 deg, length 23 cm\n  go heading 154 deg, rise -38 deg, length 20 cm\n  go heading 140 deg, rise -3 deg, length 20 cm\npart rd = sweep radius 4 cm -> 8 cm -> 11.5 cm -> 10 cm -> 7.5 cm -> 5.5 cm -> 3 cm\n  at (-13, -22.5, 60) cm\n  go heading 210 deg, rise -85 deg, length 18 cm\n  go heading 210 deg, rise -66 deg, length 20.5 cm\n  go heading 206 deg, rise -42 deg, length 21.5 cm\n  go heading 220 deg, rise -12 deg, length 22.5 cm\n  go heading 200 deg, rise -5 deg, length 21 cm\n  go heading 214 deg, rise -5 deg, length 20 cm\npart re = sweep radius 4 cm -> 8 cm -> 11 cm -> 10 cm -> 7 cm -> 5.5 cm -> 3 cm\n  at (-26, -0.9, 67) cm\n  go heading 268 deg, rise -85 deg, length 22.5 cm\n  go heading 268 deg, rise -68 deg, length 22 cm\n  go heading 274 deg, rise -43 deg, length 22 cm\n  go heading 260 deg, rise -13 deg, length 22.5 cm\n  go heading 278 deg, rise -5 deg, length 21 cm\n  go heading 266 deg, rise -5 deg, length 20 cm\npart rf = sweep radius 4 cm -> 8 cm -> 11.5 cm -> 9.5 cm -> 7 cm -> 5.5 cm -> 3 cm\n  at (-13, 22.5, 64) cm\n  go heading 330 deg, rise -85 deg, length 21 cm\n  go heading 330 deg, rise -68 deg, length 21 cm\n  go heading 324 deg, rise -42 deg, length 21.5 cm\n  go heading 338 deg, rise -12 deg, length 22.5 cm\n  go heading 320 deg, rise -5 deg, length 21 cm\n  go heading 334 deg, rise -5 deg, length 20 cm\nblend ra with trunk 8 cm everywhere\nblend rb with trunk 8 cm everywhere\nblend arch with trunk 8 cm everywhere\nblend rd with trunk 8 cm everywhere\nblend re with trunk 8 cm everywhere\nblend rf with trunk 8 cm everywhere\n\n# fungi\npart roof = cylinder radius 17 cm height 6 cm\n  round 2 cm\n  at (0, -29, 95) cm\n  turn x 5 deg\npart f2 = cylinder radius 8 cm height 4 cm\n  round 1.6 cm\n  at (-24, -19, 63) cm\npart f3 = cylinder radius 6 cm height 3.4 cm\n  round 1.4 cm\n  at (-27, -14, 54) cm\nblend roof with trunk 2 cm everywhere\nblend f2 with trunk 1.5 cm everywhere\nblend f3 with trunk 1.5 cm everywhere\n\n# cave\ncutter cave = ellipsoid half 20 cm, 20 cm, 22.5 cm\n  at (0, 0, 77.5) cm\ncutter door = cylinder radius 8.6 cm height 50 cm\n  at (0, -35, 81.376) cm\n  turn x 90 deg\ncut cave from all\ncut door from all\ncutter ground = box 400 cm x 400 cm x 100 cm\n  at (0, 0, 0) cm\n  anchor top\ncut ground from all\n"
+ },
+ {
+  "task": "q1",
+  "cond": "C",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "profile": 1,
+   "thickness": 2,
+   "section": 10,
+   "explain": 1,
+   "view": 2,
+   "build": 3,
+   "clearance": 1
+  },
+  "out_tokens": 16953,
+  "cost": 0.5944184,
+  "seconds": 1529,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; holes through the solid (genus) = 0; lowest z = -1.2333e-06; highest z = 130.99"
+   ],
+   [
+    "splinters",
+    true,
+    "regions at z=117 = 4"
+   ],
+   [
+    "trunk",
+    true,
+    "outer width in x = 57.891"
+   ],
+   [
+    "cave_size",
+    true,
+    "free length in x = 39; free length in z = 44"
+   ],
+   [
+    "entrance",
+    true,
+    "a ball of radius 7.3 gets in = yes; a ball of radius 10.1 stays out = yes"
+   ],
+   [
+    "nest",
+    true,
+    "water at (0, 0, 66) = yes; liters = 13.047"
+   ],
+   [
+    "cave_wall",
+    true,
+    "the point is in air = yes; wood, exceeded by 98 % of 296 rays = 8.8062"
+   ],
+   [
+    "rain_roof",
+    true,
+    "an entrance with wood on both sides = its outer edge is at y=-28.5; places without a roof = 0; its thickness = 5.9998..6.002"
+   ],
+   [
+    "roots",
+    true,
+    "regions at 75 from the axis = 6; distance between two = 47.099; widest angle between neighbours = 68.031"
+   ],
+   [
+    "arch",
+    true,
+    "regions off the ground 55 from the axis = 1; underside of the arch = 27.636; 22.139; regions on the ground 55 from the axis = 5; regions off the ground 62 from the axis = 1; regions on the ground 62 from the axis = 5; regions at 95 from the axis = 6; their lowest points = -0.016"
+   ],
+   [
+    "volume",
+    true,
+    "liters = 449.22"
+   ]
+  ],
+  "final_text": "CAVE_R = 19.5\nCAVE_BOTTOM = 54.0\nCAVE_H = 44.0\nSILL = 67.65          # 13 liters below this level\nHOLE_R = 8.7\nHOLE_Z = SILL + HOLE_R\n\ndef polar(r, heading, z):\n    h = np.radians(heading)\n    return np.array([r*np.sin(h), r*np.cos(h), z])\n\ndef root(p, heading, spec):\n    # spec: (distance, heading offset, z, radius), smoothed as a Catmull-Rom curve\n    c = [np.array([s[0], heading + s[1], s[2], s[3]]) for s in spec]\n    n = len(c)\n    pts = []\n    rad = []\n    for i in range(n - 1):\n        a = c[max(i-1, 0)]\n        b = c[i]\n        e = c[i+1]\n        f = c[min(i+2, n-1)]\n        for j in range(5):\n            t = j/5\n            v = 0.5*(2*b + (e - a)*t + (2*a - 5*b + 4*e - f)*t**2 + (3*b - a - 3*e + f)*t**3)\n            pts.append(polar(v[0], v[1], v[2]))\n            rad.append(float(v[3]))\n    v = c[n-1]\n    pts.append(polar(v[0], v[1], v[2]))\n    rad.append(float(v[3]))\n    return sweep(p, pts, rad)\n\ndef bark(p):\n    x, y, z = p[:,0], p[:,1], p[:,2]\n    rho = np.hypot(x, y)\n    th = np.arctan2(y, x) + 0.10*np.sin(z/17) + 0.002*z\n    zz = np.maximum(z, 0)\n    fl = 15*np.exp(-zz/16)\n    R = 28 + (100 - zz)*0.05 + fl\n    g = 0.75*np.sin(9*th + 0.6) + 0.55*np.sin(16*th + 2 + 0.6*np.sin(z/9)) + 0.35*np.sin(27*th + 1)\n    g = g*np.clip(rho/22, 0, 1)**2\n    slope = 0.05 + fl/16\n    return (rho - R - g)/np.sqrt(1.25 + slope**2)\n\ndef splinter(p, heading, tip, width, lean):\n    # a flat blade standing in the rim of the trunk\n    h = np.radians(heading)\n    x, y, z = p[:,0], p[:,1], p[:,2]\n    r = x*np.sin(h) + y*np.cos(h)\n    t = x*np.cos(h) - y*np.sin(h)\n    f = 5.5/width\n    q = np.stack([r, (t - lean*(z - 105)/20)*f, z], axis=1)\n    return cone(q, (21.5, 0, 101), (23.5, 0, tip - 0.6), 6.2, 0.6)\n\ndef bracket(p, heading, dist, z, r, h, droop):\n    c = polar(dist, heading, z)\n    q = move(p, c)\n    rho2 = q[:,0]**2 + q[:,1]**2\n    a = np.arctan2(q[:,1], q[:,0])\n    s = 1 + 0.03*np.sin(5*a + z)*np.clip(rho2/(r*r), 0, 1)\n    zz = q[:,2] + droop*np.minimum(rho2, 1.5*r*r)\n    w = np.stack([q[:,0]*s, q[:,1]*s, zz], axis=1)\n    return cylinder(w, r, h, round=0.42*h)*0.9\n\ndef sdf(p):\n    x, y, z = p[:,0], p[:,1], p[:,2]\n    b = bark(p)\n    # jagged break: a hollow in the middle, a ragged rim\n    rho = np.hypot(x, y)\n    th = np.arctan2(y, x)\n    rim = np.clip((rho - 6)/20, 0, 1)**2\n    H = 107.6 + 0.7*np.sin(0.41*x + 0.9*np.sin(0.3*y))*np.sin(0.37*y + 1) + rim*(3.2 + 2.2*np.sin(5*th + 0.8) + 1.6*np.sin(11*th + 2) + 0.9*np.sin(19*th))\n    d = np.maximum(b, (z - H)*0.65)\n    s = splinter(p, 25, 131, 14, 3)\n    for a in [(56, 115, 8, 1), (92, 124.5, 11, -3), (150, 120.5, 9, 2), (200, 114.5, 9, 2), (228, 128, 13, -3), (262, 114.5, 8, -1), (297, 122.5, 10, 3), (345, 115, 9, -2)]:\n        s = np.minimum(s, splinter(p, a[0], a[1], a[2], a[3]))\n    s = np.maximum(s, b)\n    d = smooth_union(d, s, 1.5)\n\n    # callus around the entrance\n    d = smooth_union(d, ellipsoid(move(p, (0, -23, HOLE_Z - 1)), 14, 8, 15), 4)\n\n    # roots lying on the ground\n    for a in [(20, 1, 1.0), (78, -1, 0.95), (197, 1, 1.0), (252, -1, 1.05), (312, 1, 0.95)]:\n        w = a[1]\n        k = a[2]\n        r = root(p, a[0], [(20, 0, 46, 9*k), (31, 0, 27, 11*k), (44, 2*w, 11, 11.3*k), (59, 5*w, 5, 9.8*k),\n                           (76, 2*w, 4, 7.9*k), (95, -4*w, 3, 6*k), (113, 0, 1, 3)])\n        d = smooth_union(d, r, 11)\n    # the arch\n    r = root(p, 132, [(18, 0, 46, 10), (34, 0, 43, 9.5), (48, 1, 39.5, 8.5), (62, 3, 32.5, 7.8), (74, 4, 20, 7.4),\n                      (84, 3, 7.5, 7.2), (96, -1, 3, 6), (113, -4, 1, 3)])\n    d = smooth_union(d, r, 10)\n\n    # fungi\n    d = smooth_union(d, bracket(p, 180, 28.5, 92.3, 20, 6, 0.008), 2.5)\n    d = smooth_union(d, bracket(p, 283, 30, 62, 12, 4.5, 0.012), 2)\n    d = smooth_union(d, bracket(p, 268, 31, 53, 9, 4, 0.015), 2)\n    d = smooth_union(d, bracket(p, 70, 30, 67, 10, 4.2, 0.012), 2)\n\n    # cave and entrance\n    cave = cylinder(move(p, (0, 0, CAVE_BOTTOM + CAVE_H/2)), CAVE_R, CAVE_H, round=12)\n    hole = cylinder(turn(move(p, (0, -30, HOLE_Z)), 'x', 90), HOLE_R, 36)\n    d = smooth_cut(d, np.minimum(cave, hole), 2)\n    return np.maximum(d, -z)\n"
+ },
+ {
+  "task": "q1",
+  "cond": "D",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 5,
+  "bad_builds": 2,
+  "tools": {
+   "view": 9,
+   "build": 5
+  },
+  "out_tokens": 30540,
+  "cost": 0.9635938,
+  "seconds": 1178,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; holes through the solid (genus) = 0; lowest z = -1.2333e-06; highest z = 131.04"
+   ],
+   [
+    "splinters",
+    true,
+    "regions at z=117 = 7"
+   ],
+   [
+    "trunk",
+    true,
+    "outer width in x = 58.484"
+   ],
+   [
+    "cave_size",
+    true,
+    "free length in x = 38.864; free length in z = 47.999"
+   ],
+   [
+    "entrance",
+    true,
+    "a ball of radius 7.3 gets in = yes; a ball of radius 10.1 stays out = yes"
+   ],
+   [
+    "nest",
+    true,
+    "water at (0, 0, 66) = yes; liters = 12.952"
+   ],
+   [
+    "cave_wall",
+    true,
+    "the point is in air = yes; wood, exceeded by 98 % of 296 rays = 9.3428"
+   ],
+   [
+    "rain_roof",
+    true,
+    "an entrance with wood on both sides = its outer edge is at y=-27.2; places without a roof = 0; its thickness = 6.7441..9.1163"
+   ],
+   [
+    "roots",
+    true,
+    "regions at 75 from the axis = 6; distance between two = 57.112; widest angle between neighbours = 69.508"
+   ],
+   [
+    "arch",
+    true,
+    "regions off the ground 55 from the axis = 1; underside of the arch = 22.8; 19.535; regions on the ground 55 from the axis = 5; regions off the ground 62 from the axis = 1; regions on the ground 62 from the axis = 5; regions at 95 from the axis = 6; their lowest points = -0.016"
+   ],
+   [
+    "volume",
+    true,
+    "liters = 447.55"
+   ]
+  ],
+  "final_text": "CA, CC, CZ = 19.5, 24.0, 78.0      # cave ellipsoid\nSPILL = CZ - CC + 18.75            # 13 l below this level\nRE = 8.75                          # entrance radius\nZE = SPILL + RE\n\ndef smooth_path(pts):\n    out, rad = [], []\n    n = len(pts)\n    for i in range(n - 1):\n        a, b, c, d = pts[max(i-1, 0)], pts[i], pts[i+1], pts[min(i+2, n-1)]\n        for t in (0.0, 0.5):\n            q = 0.5*(2*b + (c-a)*t + (2*a-5*b+4*c-d)*t*t + (3*b-a-3*c+d)*t*t*t)\n            out.append(q[:3])\n            rad.append(q[3])\n    out.append(pts[n-1][:3])\n    rad.append(pts[n-1][3])\n    return out, rad\n\ndef root(heading, wander, rs, zs, ra):\n    pts = []\n    for i in range(len(rs)):\n        h = np.radians(heading + wander*np.sin(rs[i]/17.0 + heading))\n        pts.append(np.array([rs[i]*np.sin(h), rs[i]*np.cos(h), zs[i], ra[i]]))\n    return smooth_path(pts)\n\nRS = [16, 33, 50, 66, 82, 98, 115]\nZS = [36, 21, 10, 5.8, 4.0, 2.8, 1.5]\nRA = [14.5, 12.8, 10.9, 8.8, 7.3, 5.8, 3.5]\nHEADS = [35, 153, 212, 272, 333]\nPATHS = [root(HEADS[i], [4, -4, 4, -4, 4][i], RS, ZS, RA) for i in range(5)]\nARCH = root(96, 2, [14, 31, 46, 58, 70, 82, 95, 108, 119], [47, 42, 36, 30, 23.5, 14.5, 5, 2.4, 1],\n            [12.5, 11, 9, 7.8, 7.2, 6.8, 6.2, 4.8, 3])\n\ndef bracket(p, heading, r, z, a, b, c):\n    q = move(turn(p, 'z', -heading), (0, r, z))\n    d = ellipsoid(q, a, b, c)\n    d = d + 0.25*np.sin(1.6*np.sqrt(q[:,0]**2 + q[:,1]**2))\n    return smooth_cut(d, q[:,2], 1.2)\n\ndef shard(p, wood, heading, w, H, lean):\n    q = turn(p, 'z', -heading)\n    o = [(-w, 98), (w, 98), (w*0.85, 108), (w*0.42+lean*0.5, 108+(H-108)*0.52), (lean+0.5, H), (lean-0.5, H),\n         (-w*0.5+lean*0.4, 108+(H-108)*0.42), (-w*0.9, 107)]\n    d = extrude(turn(move(q, (0, 36, 0)), 'x', 90), o, 26)\n    k = 9.0/(H - 104)\n    inner = (16.5 + (p[:,2]-104)*k - q[:,1])/np.sqrt(1 + k*k)\n    return intersect(d, inner, wood)\n\ndef stump(p, flare):\n    x, y, z = p[:,0], p[:,1], p[:,2]\n    r = np.sqrt(x*x + y*y)\n    th = np.arctan2(x, y)\n    zc = np.maximum(z, 0)\n    fl = np.exp(-zc/18.0)\n    bark = 0.8*np.sin(17*th + 1.3*np.sin(zc/13.0)) + 0.4*np.sin(29*th - 1.7*np.sin(zc/9.0 + 1))\n    bark = bark*np.clip(r/20.0, 0, 1)\n    R = 30.8 - 0.022*zc + flare*fl + bark\n    wood = (r - R)/np.sqrt(1.12 + (0.95*fl)**2)\n    f = np.clip(r/26.0, 0, 1)**2\n    ring = np.sqrt((x-3)**2 + (y-2)**2) + 0.8*np.sin(3*th)*f\n    top = 112 + 0.06*y - 0.005*np.minimum(r, 32)**2 + 0.5*np.sin(1.5*ring) + f*(1.1*np.sin(5*th + 1) + 0.9*np.sin(13*th + 0.15*r))\n    d = np.maximum(wood, (z - top)*0.65)\n\n    for s in [(8, 9, 131, 2), (52, 7, 122, -2), (97, 8.5, 127, 1.5), (142, 7, 120.5, 2),\n              (188, 6, 115.5, -1), (232, 8, 123.5, -2), (276, 6.5, 119.5, 1), (322, 8.5, 128, -2)]:\n        d = union(d, shard(p, wood, s[0], s[1], s[2], s[3]))\n\n    for i in range(5):\n        a = np.radians(HEADS[i])\n        d = smooth_union(d, sweep(p, PATHS[i][0], PATHS[i][1]), fade(p, (42*np.sin(a), 42*np.cos(a), 14), 12, 18))\n    a = np.radians(96)\n    d = smooth_union(d, sweep(p, ARCH[0], ARCH[1]), fade(p, (34*np.sin(a), 34*np.cos(a), 40), 9, 13))\n    d = d + 0.3*np.sin(0.55*x + 0.2*z)*np.sin(0.5*y + 1)*np.sin(0.35*z + 0.2*x)\n\n    d = smooth_union(d, bracket(p, 180, 27, 92, 21, 20, 9), 1.5)\n    d = smooth_union(d, bracket(p, 236, 31, 57, 10, 10, 5), 1.2)\n    d = smooth_union(d, bracket(p, 246, 31, 46, 13, 12, 6), 1.2)\n    d = smooth_union(d, bracket(p, 128, 31, 62, 9, 8, 4.5), 1.2)\n\n    d = smooth_cut(d, cylinder(turn(move(p, (0, -40, ZE)), 'x', 90), RE, 60), 1.5)\n    d = cut(d, ellipsoid(move(p, (0, 0, CZ)), CA, CA, CC))\n    return np.maximum(d, -z)\n\n# ---- the flare of the trunk is set so that the wood has 448 liters ----\ndef segs(o):\n    return np.sum(np.abs(o[1:] - o[:-1]))/2\ndef count(n, m):                       # 0 .. n*m-1 as one array\n    a = np.array([i*m for i in range(n)])\n    b = np.array([i for i in range(m)])\n    c = a[:,None] + b[None,:]\n    return c[c >= 0]\nS = 2.5\nI = count(98, 98)\nK = np.array([i*9604 for i in range(18)])\nJ = K[:,None] + I[None,:]\nJ = J[J >= 0]\nI = np.mod(J, 9604)\nlay = np.floor(J/9604)\ngx = (np.mod(I, 98) - 48.5)*S\ngy = (np.floor(I/98) - 48.5)*S\ndef liters(flare):\n    tot = 0.0\n    for k in range(3):\n        tot = tot + np.sum(np.where(stump(np.stack([gx, gy, (lay + 18*k + 0.5)*S], axis=1), flare) < 0, 1.0, 0.0))\n    return tot*S**3/1000\nV1, V2 = liters(11.0), liters(17.0)\nFLARE = 11.0 + 6.0*(448 - V1)/(V2 - V1)\n\n# ---- checks: a failed one stops the build at its line ----\nnone = [0]\nif abs(liters(FLARE) - 448) > 2.5:\n    none[1]\nif FLARE < 8:\n    none[1]\nif FLARE > 20:\n    none[1]\nt = np.radians(0.2*count(18, 100) + 5)\nrows = [segs(np.where(stump(np.stack([rr*np.sin(t), rr*np.cos(t), t*0 + 0.3], axis=1), FLARE) < 0, 1.0, 0.0)) for rr in (95, 55, 62)]\nif abs(rows[0] - 6) > 0.1:\n    none[1]\nif abs(rows[1] - 5) > 0.1:\n    none[1]\nif abs(rows[2] - 5) > 0.1:\n    none[1]\n\ndef sdf(p):\n    return stump(p, FLARE)\n"
+ },
+ {
+  "task": "q2",
+  "cond": "A",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "view": 1,
+   "thickness": 4,
+   "section": 5,
+   "build": 3
+  },
+  "out_tokens": 24156,
+  "cost": 0.8649174,
+  "seconds": 631,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -1.6667e-08; highest z = 2.305; extent in x = 2.52; extent in y = 2.52"
+   ],
+   [
+    "basin",
+    true,
+    "hollows that hold water = 3; liters in the basin = 800.65"
+   ],
+   [
+    "bowls",
+    true,
+    "hollows that hold water = 3; liters in the middle bowl = 200.13; liters in the top bowl = 40.245"
+   ],
+   [
+    "level_rim",
+    true,
+    "hollows that hold water = 3; highest minus lowest place of the rim = 4.4409e-16"
+   ],
+   [
+    "top_inside",
+    true,
+    "hollows that hold water = 3; middle bowl beyond the top bowl = 0.16615"
+   ],
+   [
+    "spouts",
+    true,
+    "hollows that hold water = 3; groups of open directions = 4; open towards +x = yes; open towards +y = yes; open towards -x = yes; open towards -y = yes; open directions = 4"
+   ],
+   [
+    "falls",
+    true,
+    "hollows that hold water = 3; open towards +x, +y, -x, -y = yes; tip inside the basin's edge = 0.135..0.135; tip beyond the bowl = 0.27677..0.27677"
+   ],
+   [
+    "buckets",
+    true,
+    "hollows that hold water = 3; free height above the basin = 0.52935"
+   ],
+   [
+    "bowl_walls",
+    true,
+    "hollows that hold water = 3; surface to measure = yes; thickness, exceeded by 97 % of 13258 places = 0.056584"
+   ],
+   [
+    "piers",
+    true,
+    "a wall with bumps = yes; bumps = 8; angle between neighbours = 45..45"
+   ],
+   [
+    "stone",
+    true,
+    "volume = 1.2602"
+   ]
+  ],
+  "final_text": "let zb = 400 mm\nlet zf = 142.5 mm\nlet zr = 1250 mm\nlet zs = 1205 mm\nlet zt = 1800 mm\nlet cm = 273 mm\nlet ct = 130 mm\nrequire pieces = 1\nrequire holes = 0\nrequire volume <= 1.375\nrequire size_x <= 2.59 m\nrequire size_y <= 2.59 m\nrequire top >= 2.22 m\nrequire top <= 2.38 m\n\n# --- basin\npart wall = cylinder radius 1.14 m height zb\n  at (0, 0, 0) m\n  anchor bottom\npart plinth = cylinder radius 1.17 m height 80 mm\n  at (0, 0, 0) m\n  anchor bottom\n  chamfer 15 mm\npart rim = cylinder radius 1.16 m height 60 mm\n  at (0 m, 0 m, zb)\n  anchor top\n  round 15 mm\ncutter pool = cylinder radius 1.02 m height 1 m\n  at (0 m, 0 m, zf)\n  anchor bottom\n  round 80 mm\ncut pool from wall\ncut pool from rim\n\n# --- piers\npart p1 = box 190 mm x 200 mm x 480 mm\n  at (1.145, 0, 0) m\n  anchor bottom\n  chamfer 8 mm\npart c1 = box 230 mm x 250 mm x 50 mm\n  at (1.145, 0, 0.47) m\n  anchor bottom\n  round 15 mm\npart b1 = sphere radius 75 mm\n  at (1.145, 0, 0.575) m\npart p2 = copy of p1\n  at (-1.145, 0, 0) m\n  anchor bottom\npart c2 = copy of c1\n  at (-1.145, 0, 0.47) m\n  anchor bottom\npart b2 = sphere radius 75 mm\n  at (-1.145, 0, 0.575) m\npart p3 = box 200 mm x 190 mm x 480 mm\n  at (0, 1.145, 0) m\n  anchor bottom\n  chamfer 8 mm\npart c3 = box 250 mm x 230 mm x 50 mm\n  at (0, 1.145, 0.47) m\n  anchor bottom\n  round 15 mm\npart b3 = sphere radius 75 mm\n  at (0, 1.145, 0.575) m\npart p4 = copy of p3\n  at (0, -1.145, 0) m\n  anchor bottom\npart c4 = copy of c3\n  at (0, -1.145, 0.47) m\n  anchor bottom\npart b4 = sphere radius 75 mm\n  at (0, -1.145, 0.575) m\npart p5 = box 190 mm x 200 mm x 480 mm\n  turn z 45 deg\n  at (0.80964, 0.80964, 0) m\n  anchor bottom\n  chamfer 8 mm\npart c5 = box 230 mm x 250 mm x 50 mm\n  turn z 45 deg\n  at (0.80964, 0.80964, 0.47) m\n  anchor bottom\n  round 15 mm\npart b5 = sphere radius 75 mm\n  at (0.80964, 0.80964, 0.575) m\npart p6 = copy of p5\n  at (-0.80964, -0.80964, 0) m\n  anchor bottom\npart c6 = copy of c5\n  at (-0.80964, -0.80964, 0.47) m\n  anchor bottom\npart b6 = sphere radius 75 mm\n  at (-0.80964, -0.80964, 0.575) m\npart p7 = box 190 mm x 200 mm x 480 mm\n  turn z -45 deg\n  at (0.80964, -0.80964, 0) m\n  anchor bottom\n  chamfer 8 mm\npart c7 = box 230 mm x 250 mm x 50 mm\n  turn z -45 deg\n  at (0.80964, -0.80964, 0.47) m\n  anchor bottom\n  round 15 mm\npart b7 = sphere radius 75 mm\n  at (0.80964, -0.80964, 0.575) m\npart p8 = copy of p7\n  at (-0.80964, 0.80964, 0) m\n  anchor bottom\npart c8 = copy of c7\n  at (-0.80964, 0.80964, 0.47) m\n  anchor bottom\npart b8 = sphere radius 75 mm\n  at (-0.80964, 0.80964, 0.575) m\n\n# --- lower column\npart ped = cylinder radius 200 mm height 370 mm\n  at (0, 0, 0.1) m\n  anchor bottom\n  round 15 mm\npart torus1 = cylinder radius 172 mm height 60 mm\n  at (0, 0, 0.45) m\n  anchor bottom\n  round 25 mm\npart column = cylinder radius 140 mm height 850 mm\n  at (0, 0, 0.1) m\n  anchor bottom\npart capital = cylinder radius 175 mm height 50 mm\n  at (0, 0, 0.82) m\n  anchor bottom\n  round 24 mm\ncutter f1 = sweep radius 24 mm\n  at (0.145, 0, 0.56) m\n  go rise 90 deg, length 0.21 m\ncutter f2 = sweep radius 24 mm\n  at (-0.145, 0, 0.56) m\n  go rise 90 deg, length 0.21 m\ncutter f3 = sweep radius 24 mm\n  at (0, 0.145, 0.56) m\n  go rise 90 deg, length 0.21 m\ncutter f4 = sweep radius 24 mm\n  at (0, -0.145, 0.56) m\n  go rise 90 deg, length 0.21 m\ncutter f5 = sweep radius 24 mm\n  at (0.10253, 0.10253, 0.56) m\n  go rise 90 deg, length 0.21 m\ncutter f6 = sweep radius 24 mm\n  at (-0.10253, 0.10253, 0.56) m\n  go rise 90 deg, length 0.21 m\ncutter f7 = sweep radius 24 mm\n  at (0.10253, -0.10253, 0.56) m\n  go rise 90 deg, length 0.21 m\ncutter f8 = sweep radius 24 mm\n  at (-0.10253, -0.10253, 0.56) m\n  go rise 90 deg, length 0.21 m\ncut f1 from column\ncut f2 from column\ncut f3 from column\ncut f4 from column\ncut f5 from column\ncut f6 from column\ncut f7 from column\ncut f8 from column\n\n# --- middle bowl\npart mbowl = ellipsoid half 765 mm, 765 mm, cm + 65 mm\n  at (0 m, 0 m, zr)\npart mlip = cylinder radius 800 mm height 64 mm\n  at (0 m, 0 m, zr)\n  anchor top\n  round 16 mm\npart s1 = extrude (690,-64) (885,-64) (885,45) (690,45) mm height 210 mm\n  turn x 90 deg\n  at (0 mm, 105 mm, zs)\npart s2 = extrude (690,-64) (885,-64) (885,45) (690,45) mm height 210 mm\n  turn x 90 deg\n  turn z 90 deg\n  at (-105 mm, 0 mm, zs)\npart s3 = extrude (690,-64) (885,-64) (885,45) (690,45) mm height 210 mm\n  turn x 90 deg\n  turn z 180 deg\n  at (0 mm, -105 mm, zs)\npart s4 = extrude (690,-64) (885,-64) (885,45) (690,45) mm height 210 mm\n  turn x 90 deg\n  turn z 270 deg\n  at (105 mm, 0 mm, zs)\ncutter mtop = box 2 m x 2 m x 0.6 m\n  at (0 m, 0 m, zr)\n  anchor bottom\ncutter minner = ellipsoid half 700 mm, 700 mm, cm\n  at (0 m, 0 m, zr)\ncutter chx = box 2 m x 90 mm x 200 mm\n  at (0 m, 0 m, zs)\n  anchor bottom\ncutter chy = box 90 mm x 2 m x 200 mm\n  at (0 m, 0 m, zs)\n  anchor bottom\ncut mtop from mbowl\ncut minner from mbowl\ncut minner from mlip\ncut minner from s1\ncut minner from s2\ncut minner from s3\ncut minner from s4\ncut chx from mbowl\ncut chx from mlip\ncut chx from s1\ncut chx from s3\ncut chy from mbowl\ncut chy from mlip\ncut chy from s2\ncut chy from s4\nblend column with mbowl 50 mm everywhere\n\n# ribs under the middle bowl\npart r1 = sweep radius 28 mm\n  at (0, 0, 0.945) m\n  go heading 22.5 deg, rise 0 deg, length 0.3 m\n  go heading 22.5 deg, rise 14.84 deg, length 0.2069 m\n  go heading 22.5 deg, rise 29.05 deg, length 0.2059 m\n  go heading 22.5 deg, rise 51.6 deg, length 0.1046 m\npart r2 = sweep radius 28 mm\n  at (0, 0, 0.945) m\n  go heading 67.5 deg, rise 0 deg, length 0.3 m\n  go heading 67.5 deg, rise 14.84 deg, length 0.2069 m\n  go heading 67.5 deg, rise 29.05 deg, length 0.2059 m\n  go heading 67.5 deg, rise 51.6 deg, length 0.1046 m\npart r3 = mirror of r1 across x = 0 m\npart r4 = mirror of r2 across x = 0 m\npart r5 = mirror of r1 across y = 0 m\npart r6 = mirror of r2 across y = 0 m\npart r7 = mirror of r3 across y = 0 m\npart r8 = mirror of r4 across y = 0 m\n\n# --- upper column\npart ucol = cylinder radius 110 mm height 685 mm\n  at (0, 0, 0.96) m\n  anchor bottom\npart ubase = cylinder radius 160 mm height 85 mm\n  at (0, 0, 0.965) m\n  anchor bottom\n  round 20 mm\npart uring = cylinder radius 135 mm height 45 mm\n  at (0, 0, 1.52) m\n  anchor bottom\n  round 22 mm\n\n# --- top bowl\npart tbowl = ellipsoid half 463 mm, 463 mm, ct + 64 mm\n  at (0 m, 0 m, zt)\npart tlip = cylinder radius 480 mm height 62 mm\n  at (0 m, 0 m, zt)\n  anchor top\n  round 14 mm\ncutter ttop = box 2 m x 2 m x 0.6 m\n  at (0 m, 0 m, zt)\n  anchor bottom\ncutter tinner = ellipsoid half 400 mm, 400 mm, ct\n  at (0 m, 0 m, zt)\ncut ttop from tbowl\ncut tinner from tbowl\ncut tinner from tlip\nblend ucol with tbowl 50 mm everywhere\n\n# --- finial\npart stem = cylinder radius 90 mm height 260 mm\n  at (0, 0, 1.64) m\n  anchor bottom\n  round 5 mm\npart collar = cylinder radius 120 mm height 45 mm\n  at (0, 0, 1.86) m\n  anchor bottom\n  round 22 mm\npart cone = ellipsoid half 115 mm, 115 mm, 185 mm\n  at (0, 0, 2.06) m\npart tip = sphere radius 40 mm\n  at (0, 0, 2.265) m\n"
+ },
+ {
+  "task": "q2",
+  "cond": "B",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 2,
+  "bad_builds": 0,
+  "tools": {
+   "view": 4,
+   "build": 2
+  },
+  "out_tokens": 19248,
+  "cost": 0.6286668,
+  "seconds": 355,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -1.6667e-08; highest z = 2.305; extent in x = 2.58; extent in y = 2.58"
+   ],
+   [
+    "basin",
+    true,
+    "hollows that hold water = 3; liters in the basin = 797.24"
+   ],
+   [
+    "bowls",
+    true,
+    "hollows that hold water = 3; liters in the middle bowl = 201.72; liters in the top bowl = 40.225"
+   ],
+   [
+    "level_rim",
+    true,
+    "hollows that hold water = 3; highest minus lowest place of the rim = 6.6613e-16"
+   ],
+   [
+    "top_inside",
+    true,
+    "hollows that hold water = 3; middle bowl beyond the top bowl = 0.19363"
+   ],
+   [
+    "spouts",
+    true,
+    "hollows that hold water = 3; groups of open directions = 4; open towards +x = yes; open towards +y = yes; open towards -x = yes; open towards -y = yes; open directions = 12"
+   ],
+   [
+    "falls",
+    true,
+    "hollows that hold water = 3; open towards +x, +y, -x, -y = yes; tip inside the basin's edge = 0.2..0.2; tip beyond the bowl = 0.16083..0.16083"
+   ],
+   [
+    "buckets",
+    true,
+    "hollows that hold water = 3; free height above the basin = 0.58377"
+   ],
+   [
+    "bowl_walls",
+    true,
+    "hollows that hold water = 3; surface to measure = yes; thickness, exceeded by 97 % of 14277 places = 0.057724"
+   ],
+   [
+    "piers",
+    true,
+    "a wall with bumps = yes; bumps = 8; angle between neighbours = 45..45"
+   ],
+   [
+    "stone",
+    true,
+    "volume = 1.2961"
+   ]
+  ],
+  "final_text": "let zs = 1.24 m\nlet zt = 1.80 m\nlet q = 0.70711\nlet p = 1.1875 m\nlet k = 1.195 m\nlet b = 1.19 m\n# --- basin\npart wall = cylinder radius 1.18 m height 0.38 m\n  at (0,0,0) m\n  anchor bottom\npart plinth = cylinder radius 1.21 m height 0.08 m\n  at (0,0,0) m\n  anchor bottom\n  chamfer 0.012 m\npart coping = cylinder radius 1.205 m height 0.07 m\n  at (0,0,0.39) m\n  anchor top\n  round 0.015 m\ncutter pool = cylinder radius 1.06 m height 0.8 m\n  at (0,0,0.15) m\n  anchor bottom\n  round 0.05 m\ncut pool from wall\ncut pool from plinth\ncut pool from coping\n# --- piers\npart pe = box 0.175 m x 0.20 m x 0.40 m\n  at (p, 0 m, 0.2 m)\npart pne = box 0.175 m x 0.20 m x 0.40 m\n  turn z 45 deg\n  at (p*q, p*q, 0.2 m)\npart pn = box 0.175 m x 0.20 m x 0.40 m\n  turn z 90 deg\n  at (0 m, p, 0.2 m)\npart pnw = box 0.175 m x 0.20 m x 0.40 m\n  turn z 135 deg\n  at (-p*q, p*q, 0.2 m)\npart pw = box 0.175 m x 0.20 m x 0.40 m\n  at (-p, 0 m, 0.2 m)\npart psw = box 0.175 m x 0.20 m x 0.40 m\n  turn z 45 deg\n  at (-p*q, -p*q, 0.2 m)\npart ps = box 0.175 m x 0.20 m x 0.40 m\n  turn z 90 deg\n  at (0 m, -p, 0.2 m)\npart pse = box 0.175 m x 0.20 m x 0.40 m\n  turn z 135 deg\n  at (p*q, -p*q, 0.2 m)\npart ce = box 0.19 m x 0.24 m x 0.05 m\n  round 0.012 m\n  at (k, 0 m, 0.405 m)\npart cne = box 0.19 m x 0.24 m x 0.05 m\n  round 0.012 m\n  turn z 45 deg\n  at (k*q, k*q, 0.405 m)\npart cn = box 0.19 m x 0.24 m x 0.05 m\n  round 0.012 m\n  turn z 90 deg\n  at (0 m, k, 0.405 m)\npart cnw = box 0.19 m x 0.24 m x 0.05 m\n  round 0.012 m\n  turn z 135 deg\n  at (-k*q, k*q, 0.405 m)\npart cw = box 0.19 m x 0.24 m x 0.05 m\n  round 0.012 m\n  at (-k, 0 m, 0.405 m)\npart csw = box 0.19 m x 0.24 m x 0.05 m\n  round 0.012 m\n  turn z 45 deg\n  at (-k*q, -k*q, 0.405 m)\npart cs = box 0.19 m x 0.24 m x 0.05 m\n  round 0.012 m\n  turn z 90 deg\n  at (0 m, -k, 0.405 m)\npart cse = box 0.19 m x 0.24 m x 0.05 m\n  round 0.012 m\n  turn z 135 deg\n  at (k*q, -k*q, 0.405 m)\npart be = sphere radius 0.06 m\n  at (b, 0 m, 0.475 m)\npart bne = sphere radius 0.06 m\n  at (b*q, b*q, 0.475 m)\npart bn = sphere radius 0.06 m\n  at (0 m, b, 0.475 m)\npart bnw = sphere radius 0.06 m\n  at (-b*q, b*q, 0.475 m)\npart bw = sphere radius 0.06 m\n  at (-b, 0 m, 0.475 m)\npart bsw = sphere radius 0.06 m\n  at (-b*q, -b*q, 0.475 m)\npart bs = sphere radius 0.06 m\n  at (0 m, -b, 0.475 m)\npart bse = sphere radius 0.06 m\n  at (b*q, -b*q, 0.475 m)\n# --- column\npart pedestal = cylinder radius 0.27 m height 0.20 m\n  at (0,0,0.10) m\n  anchor bottom\n  round 0.015 m\npart torus1 = ellipsoid half 0.23 m, 0.23 m, 0.06 m\n  at (0,0,0.33) m\npart shaft = cylinder radius 0.17 m height 0.65 m\n  at (0,0,0.30) m\n  anchor bottom\npart necking = ellipsoid half 0.20 m, 0.20 m, 0.03 m\n  at (0,0,0.80) m\npart capital = ellipsoid half 0.28 m, 0.28 m, 0.09 m\n  at (0,0,0.92) m\ncutter f1 = cylinder radius 0.024 m height 0.30 m\n  round 0.0235 m\n  at (0.18, 0, 0.59) m\ncutter f2 = copy of f1\n  at (0.15588, 0.09, 0.59) m\ncutter f3 = copy of f1\n  at (0.09, 0.15588, 0.59) m\ncutter f4 = copy of f1\n  at (0, 0.18, 0.59) m\ncutter f5 = copy of f1\n  at (-0.09, 0.15588, 0.59) m\ncutter f6 = copy of f1\n  at (-0.15588, 0.09, 0.59) m\ncutter f7 = copy of f1\n  at (-0.18, 0, 0.59) m\ncutter f8 = copy of f1\n  at (-0.15588, -0.09, 0.59) m\ncutter f9 = copy of f1\n  at (-0.09, -0.15588, 0.59) m\ncutter f10 = copy of f1\n  at (0, -0.18, 0.59) m\ncutter f11 = copy of f1\n  at (0.09, -0.15588, 0.59) m\ncutter f12 = copy of f1\n  at (0.15588, -0.09, 0.59) m\ncut f1 from shaft\ncut f2 from shaft\ncut f3 from shaft\ncut f4 from shaft\ncut f5 from shaft\ncut f6 from shaft\ncut f7 from shaft\ncut f8 from shaft\ncut f9 from shaft\ncut f10 from shaft\ncut f11 from shaft\ncut f12 from shaft\n# --- middle bowl\npart mbowl = ellipsoid half 0.71 m, 0.71 m, 0.306 m\n  at (0 m, 0 m, zs)\npart mlip = cylinder radius 0.735 m height 0.085 m\n  at (0 m, 0 m, zs + 0.055 m)\n  anchor top\n  round 0.015 m\npart se = box 0.26 m x 0.25 m x 0.115 m\n  round 0.015 m\n  at (0.73 m, 0 m, zs - 0.0125 m)\npart sw = box 0.26 m x 0.25 m x 0.115 m\n  round 0.015 m\n  at (-0.73 m, 0 m, zs - 0.0125 m)\npart sn = box 0.25 m x 0.26 m x 0.115 m\n  round 0.015 m\n  at (0 m, 0.73 m, zs - 0.0125 m)\npart ss = box 0.25 m x 0.26 m x 0.115 m\n  round 0.015 m\n  at (0 m, -0.73 m, zs - 0.0125 m)\npart ke = sweep radius 0.06 m -> 0.035 m\n  from (0.60 m, 0 m, zs - 0.15 m)\n  to (0.78 m, 0 m, zs - 0.07 m)\npart kw = sweep radius 0.06 m -> 0.035 m\n  from (-0.60 m, 0 m, zs - 0.15 m)\n  to (-0.78 m, 0 m, zs - 0.07 m)\npart kn = sweep radius 0.06 m -> 0.035 m\n  from (0 m, 0.60 m, zs - 0.15 m)\n  to (0 m, 0.78 m, zs - 0.07 m)\npart ks = sweep radius 0.06 m -> 0.035 m\n  from (0 m, -0.60 m, zs - 0.15 m)\n  to (0 m, -0.78 m, zs - 0.07 m)\ncutter mtop = box 2 m x 2 m x 0.5 m\n  at (0 m, 0 m, zs + 0.055 m)\n  anchor bottom\ncutter mcav = ellipsoid half 0.65 m, 0.65 m, 0.236 m\n  at (0 m, 0 m, zs)\ncutter mcyl = cylinder radius 0.65 m height 0.4 m\n  at (0 m, 0 m, zs)\n  anchor bottom\ncutter chx = box 2 m x 0.11 m x 0.3 m\n  at (0 m, 0 m, zs)\n  anchor bottom\ncutter chy = box 0.11 m x 2 m x 0.3 m\n  at (0 m, 0 m, zs)\n  anchor bottom\ncut mtop from mbowl\ncut mcav from mbowl\ncut mcyl from mbowl\ncut chx from mbowl\ncut chy from mbowl\ncut mcav from mlip\ncut mcyl from mlip\ncut chx from mlip\ncut chy from mlip\ncut mcav from se\ncut mcyl from se\ncut chx from se\ncut mcav from sw\ncut mcyl from sw\ncut chx from sw\ncut mcav from sn\ncut mcyl from sn\ncut chy from sn\ncut mcav from ss\ncut mcyl from ss\ncut chy from ss\ncut mcav from ke\ncut mcav from kw\ncut mcav from kn\ncut mcav from ks\n# --- stem and top bowl\npart stem = sweep radius 0.12 m -> 0.075 m -> 0.075 m -> 0.09 m\n  from (0,0,1.02) m\n  to (0,0,1.55) m\npart ring1 = ellipsoid half 0.115 m, 0.115 m, 0.03 m\n  at (0,0,1.36) m\npart tcap = ellipsoid half 0.15 m, 0.15 m, 0.04 m\n  at (0,0,1.585) m\npart tbowl = ellipsoid half 0.42 m, 0.42 m, 0.22 m\n  at (0 m, 0 m, zt)\npart tlip = cylinder radius 0.435 m height 0.05 m\n  at (0 m, 0 m, zt)\n  anchor top\n  round 0.015 m\ncutter ttop = box 2 m x 2 m x 0.5 m\n  at (0 m, 0 m, zt)\n  anchor bottom\ncutter tcav = ellipsoid half 0.36 m, 0.36 m, 0.156 m\n  at (0 m, 0 m, zt)\ncut ttop from tbowl\ncut tcav from tbowl\ncut tcav from tlip\n# --- finial\npart fstem = sweep radius 0.075 m -> 0.05 m -> 0.05 m\n  from (0,0,1.66) m\n  to (0,0,1.98) m\npart fring = ellipsoid half 0.09 m, 0.09 m, 0.025 m\n  at (0,0,1.94) m\npart cone = ellipsoid half 0.105 m, 0.105 m, 0.15 m\n  at (0,0,2.10) m\npart tip = sphere radius 0.04 m\n  at (0,0,2.265) m\n"
+ },
+ {
+  "task": "q2",
+  "cond": "C",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "thickness": 3,
+   "section": 9,
+   "explain": 1,
+   "view": 1,
+   "build": 3,
+   "clearance": 1
+  },
+  "out_tokens": 23354,
+  "cost": 0.7876322,
+  "seconds": 1824,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -1.9608e-08; highest z = 2.32; extent in x = 2.55; extent in y = 2.55"
+   ],
+   [
+    "basin",
+    true,
+    "hollows that hold water = 3; liters in the basin = 804.47"
+   ],
+   [
+    "bowls",
+    true,
+    "hollows that hold water = 3; liters in the middle bowl = 201.19; liters in the top bowl = 40.366"
+   ],
+   [
+    "level_rim",
+    true,
+    "hollows that hold water = 3; highest minus lowest place of the rim = 2.2204e-16"
+   ],
+   [
+    "top_inside",
+    true,
+    "hollows that hold water = 3; middle bowl beyond the top bowl = 0.22957"
+   ],
+   [
+    "spouts",
+    true,
+    "hollows that hold water = 3; groups of open directions = 4; open towards +x = yes; open towards +y = yes; open towards -x = yes; open towards -y = yes; open directions = 12"
+   ],
+   [
+    "falls",
+    true,
+    "hollows that hold water = 3; open towards +x, +y, -x, -y = yes; tip inside the basin's edge = 0.17..0.17; tip beyond the bowl = 0.22952..0.22952"
+   ],
+   [
+    "buckets",
+    true,
+    "hollows that hold water = 3; free height above the basin = 0.49135"
+   ],
+   [
+    "bowl_walls",
+    true,
+    "hollows that hold water = 3; surface to measure = yes; thickness, exceeded by 97 % of 14592 places = 0.061612"
+   ],
+   [
+    "piers",
+    true,
+    "a wall with bumps = yes; bumps = 8; angle between neighbours = 45..45"
+   ],
+   [
+    "stone",
+    true,
+    "volume = 1.2123"
+   ]
+  ],
+  "final_text": "\ndef curve(pts, n):\n    # smooth curve through the points\n    out = []\n    m = len(pts)\n    for i in range(m - 1):\n        a = pts[max(i-1, 0)]\n        b = pts[i]\n        c = pts[i+1]\n        e = pts[min(i+2, m-1)]\n        for j in range(n):\n            t = j / n\n            q = []\n            for k in range(2):\n                q.append(0.5*(2*b[k] + (c[k]-a[k])*t + (2*a[k]-5*b[k]+4*c[k]-e[k])*t*t + (3*b[k]-a[k]-3*c[k]+e[k])*t*t*t))\n            out.append((q[0], q[1]))\n    out.append(pts[m-1])\n    return out\n\ndef revolve(r, z, pts):\n    return extrude(np.stack([r, z, 0*r + 5], axis=1), pts, 10)\n\ndef bowl(r, z, a, c, A, C, zc, zr, lip):\n    N = 24\n    pts = [(-0.3, zc - C)]\n    for i in range(N + 1):\n        t = np.pi/2*i/N\n        if zc - C*np.cos(t) < zr - 0.08:\n            pts.append((A*np.sin(t), zc - C*np.cos(t)))\n    pts.append((A + lip*0.5, zr - 0.070))\n    pts.append((A + lip, zr - 0.060))\n    pts.append((A + lip, zr - 0.007))\n    pts.append((A + lip - 0.007, zr))\n    pts.append((a + 0.010, zr))\n    pts.append((a + 0.003, zr - 0.008))\n    for i in range(N + 1):\n        t = np.pi/2*(N - i)/N\n        pts.append((a*np.sin(t), zc - c*np.cos(t)))\n    pts.append((-0.3, zc - c))\n    return revolve(r, z, pts)\n\ndef lobes(r, z, th, n, amp, am, cm, zc, r0, ztop):\n    e = np.hypot(r/am, (z - zc)/cm)\n    mask = np.clip((e - 1)/0.04, 0, 1)*np.clip((ztop - z)/0.05, 0, 1)*np.clip((r - r0)/0.12, 0, 1)\n    return amp*np.abs(np.cos(n*th/2))*mask\n\ndef sdf(p):\n    x = p[:,0]\n    y = p[:,1]\n    z = p[:,2]\n    r = np.hypot(x, y)\n    th = np.arctan2(y, x)\n\n    # basin\n    RB = 1.02\n    basin = revolve(r, z, [(-0.3, 0), (1.17, 0), (1.17, 0.065), (1.155, 0.08), (1.13, 0.10), (1.13, 0.315),\n        (1.145, 0.325), (1.155, 0.345), (1.17, 0.352), (1.17, 0.388), (1.158, 0.40), (RB+0.012, 0.40), (RB, 0.388),\n        (RB, 0.21), (RB-0.012, 0.175), (RB-0.035, 0.15), (RB-0.07, 0.14), (-0.3, 0.14)])\n    q = np.pi/4\n    b = np.mod(th, q) - q/2\n    panel = np.stack([r - 1.14, b*1.13, z - 0.21], axis=1)\n    basin = cut(basin, box(panel, 0.05, 0.52, 0.15, round=0.01))\n    basin = union(basin, ellipsoid(move(panel, (-0.03, 0, 0)), 0.035, 0.15, 0.05))\n\n    # piers\n    a = np.mod(th + q/2, q) - q/2\n    s = np.stack([r*np.cos(a), r*np.sin(a), z], axis=1)\n    pier = box(move(s, (1.15, 0, 0.20)), 0.20, 0.20, 0.40)\n    pier = cut(pier, box(move(s, (1.25, 0, 0.21)), 0.024, 0.12, 0.20))\n    pier = union(pier, box(move(s, (1.16, 0, 0.04)), 0.22, 0.24, 0.08, chamfer=0.01))\n    pier = union(pier, box(move(s, (1.16, 0, 0.405)), 0.23, 0.24, 0.05, chamfer=0.01))\n    pier = union(pier, cylinder(move(s, (1.16, 0, 0.44)), 0.05, 0.04))\n    pier = union(pier, sphere(move(s, (1.16, 0, 0.505)), 0.068))\n    pier = np.maximum(pier, -z)\n    d = union(basin, pier)\n\n    # lower column\n    low = [(-0.3, 0.10), (0.27, 0.10), (0.27, 0.19), (0.255, 0.205)]\n    for v in curve([(0.235, 0.21), (0.25, 0.235), (0.235, 0.265), (0.18, 0.285), (0.15, 0.33), (0.17, 0.42), (0.19, 0.50),\n                    (0.175, 0.60), (0.14, 0.69), (0.125, 0.75)], 4):\n        low.append(v)\n    for v in curve([(0.155, 0.76), (0.165, 0.775), (0.155, 0.79), (0.15, 0.80), (0.18, 0.835), (0.25, 0.865), (0.29, 0.90)], 3):\n        low.append(v)\n    low.append((-0.3, 0.90))\n    m1 = np.clip((z - 0.31)/0.06, 0, 1)*np.clip((0.73 - z)/0.06, 0, 1)\n    column = revolve(r, z, low) + 0.012*m1*(1 - np.abs(np.sin(6*th)))\n    d = smooth_union(d, column, 0.012)\n\n    # middle bowl\n    ZM = 1.20\n    AM = 0.64\n    mid = bowl(r, z, AM, 0.278, AM + 0.062, 0.345, ZM, 1.24, 0.020)\n    mid = mid - lobes(r, z, th, 32, 0.014, AM + 0.031, 0.3125, ZM, 0.27, 1.165)\n    u = np.maximum(np.abs(x), np.abs(y))\n    w = np.minimum(np.abs(x), np.abs(y))\n    sp = np.stack([u, z, w + 0.108], axis=1)\n    spout = extrude(sp, [(0.665, 1.09), (0.70, 1.108), (0.765, 1.108), (0.785, 1.090), (0.84, 1.090), (0.85, 1.10),\n                         (0.85, 1.22), (0.84, 1.232), (0.80, 1.238), (0.665, 1.238)], 0.216)\n    mid = smooth_union(mid, spout, 0.01)\n    ch = np.stack([u, z, w + 0.05], axis=1)\n    mid = cut(mid, extrude(ch, [(0.55, 1.18), (0.67, 1.18), (0.95, 1.17), (0.95, 1.4), (0.55, 1.4)], 0.10))\n\n    # upper column\n    up = [(-0.3, 0.89), (0.18, 0.89), (0.18, 0.965), (0.165, 0.98)]\n    for v in curve([(0.15, 0.985), (0.12, 1.005), (0.095, 1.06), (0.085, 1.15), (0.095, 1.27), (0.115, 1.38), (0.105, 1.46), (0.075, 1.545)], 4):\n        up.append(v)\n    for v in curve([(0.10, 1.555), (0.108, 1.568), (0.10, 1.58), (0.105, 1.595), (0.15, 1.62), (0.18, 1.64)], 3):\n        up.append(v)\n    up.append((-0.3, 1.64))\n    m2 = np.clip((z - 1.03)/0.05, 0, 1)*np.clip((1.53 - z)/0.05, 0, 1)\n    upper = revolve(r, z, up) + 0.008*m2*(1 - np.abs(np.sin(5*th)))\n    mid = smooth_union(mid, upper, 0.012)\n    d = smooth_union(d, mid, 0.02)\n\n    # top bowl\n    ZT = 1.85\n    AT = 0.305\n    top = bowl(r, z, AT, 0.181, AT + 0.060, 0.245, ZT, 1.875, 0.018)\n    top = top - lobes(r, z, th, 20, 0.012, AT + 0.030, 0.213, ZT, 0.14, 1.80)\n    d = smooth_union(d, top, 0.012)\n\n    # finial\n    fin = [(-0.3, 1.63), (0.10, 1.63), (0.10, 1.69)]\n    for v in curve([(0.085, 1.70), (0.055, 1.74), (0.045, 1.82), (0.05, 1.90), (0.075, 1.94)], 4):\n        fin.append(v)\n    for v in [(0.095, 1.945), (0.10, 1.955), (0.095, 1.968), (0.07, 1.975)]:\n        fin.append(v)\n    for v in curve([(0.055, 1.985), (0.085, 2.03), (0.105, 2.09), (0.098, 2.15), (0.07, 2.21), (0.038, 2.26), (0.018, 2.30), (0.008, 2.32)], 4):\n        fin.append(v)\n    fin.append((-0.3, 2.32))\n    m3 = np.clip((z - 1.99)/0.06, 0, 1)*np.clip((2.28 - z)/0.12, 0, 1)\n    finial = revolve(r, z, fin) + 0.012*m3*(1 - np.abs(np.cos(4*th + 7*z)))\n    d = smooth_union(d, finial, 0.01)\n    return 0.85*d\n"
+ },
+ {
+  "task": "q2",
+  "cond": "D",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "view": 6,
+   "build": 3
+  },
+  "out_tokens": 25167,
+  "cost": 0.7941258,
+  "seconds": 1483,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -1.6667e-08; highest z = 2.317; extent in x = 2.57; extent in y = 2.57"
+   ],
+   [
+    "basin",
+    true,
+    "hollows that hold water = 3; liters in the basin = 799.05"
+   ],
+   [
+    "bowls",
+    true,
+    "hollows that hold water = 3; liters in the middle bowl = 199.84; liters in the top bowl = 39.978"
+   ],
+   [
+    "level_rim",
+    true,
+    "hollows that hold water = 3; highest minus lowest place of the rim = 2.2204e-16"
+   ],
+   [
+    "top_inside",
+    true,
+    "hollows that hold water = 3; middle bowl beyond the top bowl = 0.19962"
+   ],
+   [
+    "spouts",
+    true,
+    "hollows that hold water = 3; groups of open directions = 4; open towards +x = yes; open towards +y = yes; open towards -x = yes; open towards -y = yes; open directions = 4"
+   ],
+   [
+    "falls",
+    true,
+    "hollows that hold water = 3; open towards +x, +y, -x, -y = yes; tip inside the basin's edge = 0.12176..0.12176; tip beyond the bowl = 0.32323..0.32323"
+   ],
+   [
+    "buckets",
+    true,
+    "hollows that hold water = 3; free height above the basin = 0.49134"
+   ],
+   [
+    "bowl_walls",
+    true,
+    "hollows that hold water = 3; surface to measure = yes; thickness, exceeded by 97 % of 11474 places = 0.059993"
+   ],
+   [
+    "piers",
+    true,
+    "a wall with bumps = yes; bumps = 8; angle between neighbours = 45..45"
+   ],
+   [
+    "stone",
+    true,
+    "volume = 1.2426"
+   ]
+  ],
+  "final_text": "\ndef depth(V, a, n, rc):\n    # depth of a hollow z = D*(r/a)^n that holds V around a stem of radius rc\n    k = a**2/2 - a**2/(n+2) - rc**2/2 + rc**(n+2)/((n+2)*a**n)\n    return V/(2*np.pi*k)\n\n# basin\nBA, BN, BZ = 1.10, 6, 0.10\nBD = depth(0.8055, BA, BN, 0.21)\nBL = BZ + BD\n# middle bowl\nMA, MN, MZ = 0.74, 2.5, 0.94\nMD = depth(0.200, MA, MN, 0.10)\nML = MZ + MD\nMR = ML + 0.05\n# top bowl\nTA, TN, TZ = 0.38, 2.5, 1.66\nTD = depth(0.040, TA, TN, 0.06)\nTL = TZ + TD\n\ndef inner(a, n, D, z0, r1, N):\n    return [(r1*i/N, z0 + D*(r1*i/N/a)**n) for i in range(N+1)]\n\ndef offset(a, n, D, z0, r0, r1, N, t):\n    out = []\n    for i in range(N+1):\n        r = r0 + (r1-r0)*i/N\n        s = n*D/a*(r/a)**(n-1)\n        q = np.sqrt(1+s*s)\n        out.append((r + t*s/q, z0 + D*(r/a)**n - t/q))\n    return out\n\ndef ease(out, r0, z0, r1, z1, N):\n    for i in range(N+1):\n        t = i/N\n        out.append((r0 + (r1-r0)*(1-np.cos(np.pi*t))/2, z0 + (z1-z0)*t))\n\ndef bead(out, r, z0, z1, b):\n    for i in range(9):\n        t = np.pi*i/8\n        out.append((r + b*np.sin(t), (z0+z1)/2 - (z1-z0)/2*np.cos(t)))\n\ndef revolve(p, outline):\n    r = np.hypot(p[:,0], p[:,1])\n    return extrude(np.stack([r, p[:,2], 0*r + 4], axis=1), outline, 8)\n\ndef fold(p, count):\n    r = np.hypot(p[:,0], p[:,1])\n    s = 2*np.pi/count\n    a = np.mod(np.arctan2(p[:,1], p[:,0]) + s/2, s) - s/2\n    return np.stack([r*np.cos(a), r*np.sin(a), p[:,2]], axis=1)\n\ndef flute(p, count, rc, rad, z0, z1):\n    q = fold(p, count)\n    dz = q[:,2] - np.clip(q[:,2], z0, z1)\n    return np.sqrt((q[:,0]-rc)**2 + q[:,1]**2 + dz**2) - rad\n\ndef lobes(p, count):\n    return np.abs(np.cos(count/2*np.arctan2(p[:,1], p[:,0])))\n\ndef bowl(p, a, n, D, z0, r1, rim, t, lip, g0, g1, count, amp):\n    o = offset(a, n, D, z0, 0, r1, 28, t)\n    o.append((r1 + 0.02, rim))\n    o.append((0, rim))\n    d = revolve(p, o)\n    # moulded lip, 0.066 deep\n    b = rim - 0.066\n    d = union(d, revolve(p, [(r1-0.03, b), (lip-0.008, b), (lip-0.002, b+0.003), (lip, b+0.009),\n                             (lip, rim-0.009), (lip-0.002, rim-0.003), (lip-0.008, rim), (r1-0.03, rim)]))\n    z = offset(a, n, D, z0, g0, g1, 14, t-0.012)\n    y = offset(a, n, D, z0, g0, g1, 14, t-0.03)\n    for i in range(15):\n        z.append(y[14-i])\n    g = (revolve(p, z) - 0.004 - (amp+0.008)*lobes(p, count))*0.75\n    return union(d, g)\n\ndef hollow(p, a, n, D, z0, r1):\n    o = inner(a, n, D, z0, r1, 28)\n    o.append((r1, 2.7))\n    o.append((0, 2.7))\n    return revolve(p, o)\n\ndef sdf(p):\n    # basin\n    o = [(0,0),(1.16,0),(1.16,0.05),(1.15,0.06),(1.125,0.068),(1.108,0.085),(1.10,0.105),(1.10,0.15),\n         (1.108,0.19),(1.122,0.23),(1.138,0.265),(1.145,0.30),(1.16,0.312),(1.185,0.32),(1.20,0.332),(1.205,0.345),\n         (1.205,BL-0.018),(1.20,BL-0.006),(1.188,BL)]\n    c = inner(BA, BN, BD, BZ, BA, 40)\n    for i in range(41):\n        o.append(c[40-i])\n    d = revolve(p, o)\n    d = cut(d, flute(p, 40, 1.147, 0.05, 0.16, 0.245))\n    # piers, their backs bedded in the wall\n    q = fold(p, 8)\n    d = union(d, box(move(q, (1.2025, 0, 0.21)), 0.145, 0.17, 0.42, chamfer=0.006))\n    d = union(d, box(move(q, (1.15, 0, 0.155)), 0.18, 0.17, 0.31))\n    d = union(d, box(move(q, (1.1725, 0, 0.04)), 0.225, 0.22, 0.08, chamfer=0.012))\n    d = union(d, box(move(q, (1.20, 0, 0.415)), 0.17, 0.22, 0.05, chamfer=0.012))\n    d = union(d, cylinder(move(q, (1.20, 0, 0.445)), 0.04, 0.05))\n    d = union(d, sphere(move(q, (1.20, 0, 0.51)), 0.062))\n    # raised panel on each pier's face\n    d = cut(d, box(move(q, (1.28, 0, 0.23)), 0.026, 0.10, 0.22) )\n    d = union(d, box(move(q, (1.262, 0, 0.23)), 0.026, 0.06, 0.18, chamfer=0.006))\n\n    # middle bowl with four spouts\n    r1 = MA*((MD+0.05)/MD)**(1/MN)\n    m = bowl(p, MA, MN, MD, MZ, r1, MR, 0.065, 0.885, 0.31, 0.72, 32, 0.018)\n    s = fold(p, 4)\n    sp = box(move(s, (0.8325, 0, ML-0.01)), 0.265, 0.22, 0.12, round=0.02)\n    sp = smooth_union(sp, cone(s, (0.60, 0, ML-0.115), (0.89, 0, ML-0.045), 0.035, 0.050), 0.03)\n    m = union(m, sp)\n    m = cut(m, hollow(p, MA, MN, MD, MZ, r1))\n    m = cut(m, box(move(s, (0.90, 0, ML+0.15)), 0.7, 0.10, 0.30))\n    d = union(d, m)\n\n    # top bowl\n    t = bowl(p, TA, TN, TD, TZ, TA, TL, 0.06, 0.45, 0.20, 0.335, 24, 0.012)\n    t = cut(t, hollow(p, TA, TN, TD, TZ, TA))\n    d = union(d, t)\n\n    # column\n    k = [(0,0.05),(0.27,0.05),(0.27,0.145),(0.262,0.157),(0.24,0.165),(0.21,0.18),(0.21,0.43)]\n    bead(k, 0.21, 0.435, 0.475, 0.018)\n    ease(k, 0.205, 0.478, 0.165, 0.502, 6)\n    bead(k, 0.165, 0.505, 0.535, 0.013)\n    ease(k, 0.16, 0.538, 0.145, 0.56, 5)\n    k.append((0.135, 0.755))\n    bead(k, 0.137, 0.76, 0.785, 0.013)\n    for i in range(11):\n        w = i/10\n        k.append((0.137 + 0.133*(1-np.sqrt(1-0.98*w*w)), 0.79 + 0.085*w))\n    k.append((0.265, 0.90))\n    k.append((0.10, 0.905))\n    k.append((0.10, 1.185))\n    bead(k, 0.10, 1.19, 1.225, 0.02)\n    ease(k, 0.09, 1.23, 0.128, 1.32, 8)\n    ease(k, 0.128, 1.325, 0.065, 1.50, 12)\n    bead(k, 0.068, 1.505, 1.53, 0.016)\n    for i in range(11):\n        w = i/10\n        k.append((0.066 + 0.124*(1-np.sqrt(1-0.98*w*w)), 1.535 + 0.085*w))\n    k.append((0.18, 1.635))\n    k.append((0.06, 1.64))\n    k.append((0.06, 1.855))\n    bead(k, 0.06, 1.86, 1.89, 0.022)\n    ease(k, 0.058, 1.893, 0.042, 1.925, 6)\n    k.append((0.042, 2.24))\n    k.append((0, 2.24))\n    col = revolve(p, k)\n    col = cut(col, flute(p, 12, 0.150, 0.024, 0.60, 0.715))\n    d = union(d, col)\n\n    # finial: a lobed bud and a ball\n    f = [(0,1.93),(0.042,1.93)]\n    ease(f, 0.045, 1.932, 0.115, 2.03, 10)\n    ease(f, 0.115, 2.035, 0.030, 2.235, 14)\n    f.append((0, 2.235))\n    g = 1 + 0.16*(1 - lobes(p, 10))\n    fp = np.stack([p[:,0]*g, p[:,1]*g, p[:,2]], axis=1)\n    d = union(d, revolve(fp, f)*0.7)\n    d = union(d, sphere(move(p, (0,0,2.272)), 0.045))\n    return d\n"
+ },
+ {
+  "task": "q3",
+  "cond": "A",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 4,
+  "bad_builds": 1,
+  "tools": {
+   "view": 1,
+   "thickness": 2,
+   "section": 12,
+   "build": 4
+  },
+  "out_tokens": 22206,
+  "cost": 0.8201856000000001,
+  "seconds": 552,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = 2.6667e-07; highest z = 38.48; extent in x = 38.16; extent in y = 37.96"
+   ],
+   [
+    "no_loops",
+    true,
+    "closed = yes; holes through the solid (genus) = 0; regions at z=12 = 8"
+   ],
+   [
+    "branches",
+    true,
+    "regions at z=29 = 17"
+   ],
+   [
+    "all_around",
+    true,
+    "branches from 0 to 60 degrees = 2; branches from 60 to 120 degrees = 4; branches from 120 to 180 degrees = 3; branches from 180 to 240 degrees = 2; branches from 240 to 300 degrees = 2; branches from 300 to 360 degrees = 2"
+   ],
+   [
+    "upper_gaps",
+    true,
+    "regions = 17; smallest distance = 4.0855"
+   ],
+   [
+    "lower_gaps",
+    true,
+    "regions = 8; smallest distance = 3.802"
+   ],
+   [
+    "lane",
+    true,
+    "the path is outside = yes; nearest coral to the line = 3.2742"
+   ],
+   [
+    "thickness",
+    true,
+    "surface to measure = yes; thickness, exceeded by 98 % of 18052 places = 2.1597"
+   ],
+   [
+    "light",
+    true,
+    "area seen from above = 628.92"
+   ],
+   [
+    "steady",
+    true,
+    "centre of mass from the axis = 0.32107"
+   ],
+   [
+    "volume",
+    true,
+    "volume = 2967.6"
+   ]
+  ],
+  "final_text": "require pieces = 1\nrequire holes = 0\nrequire size_x <= 39.8 cm\nrequire size_y <= 39.8 cm\nrequire top >= 37.3 cm\nrequire top <= 39.7 cm\nlet a = 1.3 cm\nlet b = 1.08 cm\nlet s = 1.5 cm\npart foot = cylinder radius 9.5 cm height 1.2 cm\n  at (0, 0, 0) cm\n  anchor bottom\n  round 0.5 cm\n# stems\npart se = sweep radius s -> a\n  at (6.8, 0, 0.8) cm\n  to (9.3, 0.6, 8) cm\n  to (10.2, 1.0, 14) cm\npart sw = sweep radius s -> a\n  at (-7, -0.4, 0.8) cm\n  to (-9.0, 0.6, 7) cm\n  to (-10.4, 0.8, 14.5) cm\npart sne = sweep radius s -> a\n  at (4.2, 6.2, 0.8) cm\n  to (5.6, 8.8, 7.5) cm\n  to (7, 9.8, 14.5) cm\npart snw = sweep radius s -> a\n  at (-3.8, 6.4, 0.8) cm\n  to (-5.8, 8.4, 8) cm\n  to (-6.8, 9.8, 13.8) cm\npart sse = sweep radius s -> a\n  at (3.8, -6.6, 0.8) cm\n  to (5.4, -8.6, 7) cm\n  to (5.8, -10, 14) cm\npart ssw = sweep radius s -> a\n  at (-4, -6.4, 0.8) cm\n  to (-5, -8.8, 8) cm\n  to (-6, -10.2, 14.6) cm\npart sc1 = sweep radius s -> a\n  at (2.6, -0.4, 0.8) cm\n  to (3.2, -0.6, 7) cm\n  to (3.2, 0.4, 15) cm\npart sc2 = sweep radius s -> a\n  at (-2.6, -0.8, 0.8) cm\n  to (-3.0, -0.2, 8) cm\n  to (-3.6, 0.6, 16) cm\n# outer branches\npart e1 = sweep radius a -> b\n  at (10.2, 1.0, 14) cm\n  to (13.2, 3.2, 21) cm\n  to (14.6, 4.6, 29) cm\n  to (17.6, 6.2, 34.5) cm\npart e2 = sweep radius a -> b\n  at (10.2, 1.0, 14) cm\n  to (12, -0.6, 22) cm\n  to (14.6, -3, 29) cm\n  to (18, -5, 33.5) cm\npart w1 = sweep radius a -> b\n  at (-10.4, 0.8, 14.5) cm\n  to (-13, 3.3, 21) cm\n  to (-14.8, 4.8, 29) cm\n  to (-17.2, 7, 35.5) cm\npart w2 = sweep radius a -> b\n  at (-10.4, 0.8, 14.5) cm\n  to (-12.4, -0.6, 22.5) cm\n  to (-14.4, -3.2, 29) cm\n  to (-18, -4.4, 34) cm\npart ne1 = sweep radius a -> b\n  at (7, 9.8, 14.5) cm\n  to (9.6, 10, 21) cm\n  to (11.6, 10.8, 29) cm\n  to (13.8, 13.4, 35) cm\npart ne2 = sweep radius a -> b\n  at (7, 9.8, 14.5) cm\n  to (5.2, 12.8, 21.5) cm\n  to (4.2, 15, 29) cm\n  to (5.6, 17.8, 34) cm\npart nw1 = sweep radius a -> b\n  at (-6.8, 9.8, 13.8) cm\n  to (-9.6, 10.6, 20.5) cm\n  to (-11.2, 11.2, 29) cm\n  to (-14, 13, 34) cm\npart nw2 = sweep radius a -> b\n  at (-6.8, 9.8, 13.8) cm\n  to (-5, 13, 21) cm\n  to (-4.4, 14.8, 29) cm\n  to (-4.8, 17.8, 35.5) cm\npart se1 = sweep radius a -> b\n  at (5.8, -10, 14) cm\n  to (8.6, -10.4, 21) cm\n  to (10.6, -11, 29) cm\n  to (13.4, -12.8, 34.5) cm\npart se2 = sweep radius a -> b\n  at (5.8, -10, 14) cm\n  to (4.4, -13, 21) cm\n  to (3.8, -15.2, 29) cm\n  to (5, -18, 33.5) cm\npart sw1 = sweep radius a -> b\n  at (-6, -10.2, 14.6) cm\n  to (-8.8, -10.2, 21.5) cm\n  to (-10.4, -11.2, 29) cm\n  to (-13.6, -13, 33.5) cm\npart sw2 = sweep radius a -> b\n  at (-6, -10.2, 14.6) cm\n  to (-4.2, -12.8, 21) cm\n  to (-3.8, -15.2, 29) cm\n  to (-4.6, -18, 35) cm\n# inner branches\npart c1 = sweep radius a -> b\n  at (3.2, 0.4, 15) cm\n  to (5.6, 0.4, 22) cm\n  to (6.8, 0.8, 29) cm\n  to (8.6, 1.6, 37) cm\npart c2 = sweep radius a -> b\n  at (3.2, 0.4, 15) cm\n  to (3, 4.5, 22) cm\n  to (3, 7, 29) cm\n  to (2.4, 9, 37.4) cm\npart c3 = sweep radius a -> b\n  at (-3.6, 0.6, 16) cm\n  to (-6, 0.5, 22.5) cm\n  to (-7, 0.6, 29) cm\n  to (-8.6, 1.4, 36.5) cm\npart c4 = sweep radius a -> b\n  at (-3.6, 0.6, 16) cm\n  to (-3.4, 4.4, 22) cm\n  to (-3.4, 6.8, 29) cm\n  to (-4.4, 9, 36.5) cm\npart c5 = sweep radius a -> b\n  at (3.2, 0.4, 15) cm\n  to (0.6, 0, 22.5) cm\n  to (0, -5, 29) cm\n  to (0.4, -8.2, 36) cm\n# twigs near the tips\npart t1 = sweep radius b -> b\n  at (16.1, 5.4, 31.75) cm\n  to (15.2, 8.6, 35.2) cm\npart t2 = sweep radius b -> b\n  at (12, -11.9, 31.75) cm\n  to (13.8, -9.2, 35.5) cm\npart t3 = sweep radius b -> b\n  at (4.4, -16.6, 31.25) cm\n  to (7.4, -16.6, 35) cm\npart t4 = sweep radius b -> b\n  at (-12, -12.1, 31.25) cm\n  to (-13, -9.2, 35.2) cm\npart t5 = sweep radius b -> b\n  at (-4.16, -16.46, 31.7) cm\n  to (-1.2, -17.2, 35.5) cm\npart t6 = sweep radius b -> b\n  at (12.59, 11.97, 31.7) cm\n  to (10.2, 14.8, 35.8) cm\npart t7 = sweep radius b -> b\n  at (-16.2, -3.8, 31.5) cm\n  to (-15.6, -7, 35) cm\npart t8 = sweep radius b -> b\n  at (-12.6, 12.1, 31.5) cm\n  to (-10.8, 15, 35.5) cm\npart t9 = sweep radius b -> b\n  at (0.17, -6.4, 32) cm\n  to (3, -6.4, 36.4) cm\nblend t1 with e1 1 cm everywhere\nblend t2 with se1 1 cm everywhere\nblend t3 with se2 1 cm everywhere\nblend t4 with sw1 1 cm everywhere\nblend t5 with sw2 1 cm everywhere\nblend t6 with ne1 1 cm everywhere\nblend t7 with w2 1 cm everywhere\nblend t8 with nw1 1 cm everywhere\nblend t9 with c5 1 cm everywhere\nblend se with foot 1.5 cm everywhere\nblend sw with foot 1.5 cm everywhere\nblend sne with foot 1.5 cm everywhere\nblend snw with foot 1.5 cm everywhere\nblend sse with foot 1.5 cm everywhere\nblend ssw with foot 1.5 cm everywhere\nblend sc1 with foot 1.5 cm everywhere\nblend sc2 with foot 1.5 cm everywhere\nblend e1 with e2 1.5 cm everywhere\nblend w1 with w2 1.5 cm everywhere\nblend ne1 with ne2 1.5 cm everywhere\nblend nw1 with nw2 1.5 cm everywhere\nblend se1 with se2 1.5 cm everywhere\nblend sw1 with sw2 1.5 cm everywhere\nblend c1 with c2 1.5 cm everywhere\nblend c3 with c4 1.5 cm everywhere\nblend c1 with c5 1.5 cm everywhere\ncutter ground = box 60 cm x 60 cm x 10 cm\n  at (0, 0, 0) cm\n  anchor top\ncut ground from all\n"
+ },
+ {
+  "task": "q3",
+  "cond": "B",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "view": 4,
+   "build": 3
+  },
+  "out_tokens": 27131,
+  "cost": 0.8351174000000001,
+  "seconds": 479,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = 2.6667e-07; highest z = 39.62; extent in x = 37.84; extent in y = 37.44"
+   ],
+   [
+    "no_loops",
+    true,
+    "closed = yes; holes through the solid (genus) = 0; regions at z=12 = 9"
+   ],
+   [
+    "branches",
+    true,
+    "regions at z=29 = 19"
+   ],
+   [
+    "all_around",
+    true,
+    "branches from 0 to 60 degrees = 3; branches from 60 to 120 degrees = 2; branches from 120 to 180 degrees = 3; branches from 180 to 240 degrees = 3; branches from 240 to 300 degrees = 2; branches from 300 to 360 degrees = 3"
+   ],
+   [
+    "upper_gaps",
+    true,
+    "regions = 19; smallest distance = 3.1723"
+   ],
+   [
+    "lower_gaps",
+    true,
+    "regions = 9; smallest distance = 3.5839"
+   ],
+   [
+    "lane",
+    true,
+    "the path is outside = yes; nearest coral to the line = 2.955"
+   ],
+   [
+    "thickness",
+    true,
+    "surface to measure = yes; thickness, exceeded by 98 % of 18812 places = 2.2461"
+   ],
+   [
+    "light",
+    true,
+    "area seen from above = 628.95"
+   ],
+   [
+    "steady",
+    true,
+    "centre of mass from the axis = 0.18132"
+   ],
+   [
+    "volume",
+    true,
+    "volume = 3009.3"
+   ]
+  ],
+  "final_text": "let b = 0.9 cm\nlet f = 0.6 cm\n# flat foot\npart foot = cylinder radius 8.9 cm height 1.6 cm\n  at (0, 0, 0) cm\n  anchor bottom\n  round 0.6 cm\n# middle\npart mid = sweep radius 1.42 cm -> 1.12 cm\n  at (0, 1.2, 1.6) cm\n  to (0, 1.4, 15) cm\n  to (3.2, 2.6, 22) cm\n  to (4.4, 3.6, 29) cm\n  to (4.8, 4.6, 38.5) cm\npart mid_b = sweep radius 1.27 cm -> 1.12 cm\n  at (0, 1.4, 15) cm\n  to (-3.2, 2.6, 22) cm\n  to (-4.6, 3.4, 29) cm\n  to (-5.4, 4.2, 36.3) cm\npart mid_c = sweep radius 1.2 cm -> 1.12 cm\n  at (-2.4, 2.3, 20.25) cm\n  to (-1.2, -0.3, 25.5) cm\n  to (0, -3, 29) cm\n  to (0.3, -4.4, 34.5) cm\n# north of the lane, east to west\npart e = sweep radius 1.42 cm -> 1.12 cm\n  at (6, 0.2, 1.6) cm\n  to (8, 0.2, 12) cm\n  to (10.5, -0.2, 17) cm\n  to (13.6, -1, 24) cm\n  to (15.6, -1.6, 29) cm\n  to (17.8, -2.4, 34) cm\npart e_b = sweep radius 1.27 cm -> 1.12 cm\n  at (10.5, -0.2, 17) cm\n  to (13.2, 3, 24) cm\n  to (14.2, 4.4, 29) cm\n  to (16.4, 5.6, 35.6) cm\npart ne = sweep radius 1.42 cm -> 1.12 cm\n  at (4.6, 4.2, 1.6) cm\n  to (6.2, 6.2, 12) cm\n  to (7.6, 7.8, 16) cm\n  to (11.3, 8.8, 24) cm\n  to (13.4, 10, 29) cm\n  to (15.2, 11.4, 36.5) cm\npart ne_b = sweep radius 1.27 cm -> 1.12 cm\n  at (7.6, 7.8, 16) cm\n  to (8.3, 11.4, 23) cm\n  to (9, 14.2, 29) cm\n  to (10.4, 16.6, 34.2) cm\npart n = sweep radius 1.42 cm -> 1.12 cm\n  at (0.2, 6.2, 1.6) cm\n  to (0.3, 8.4, 12) cm\n  to (0.4, 10.2, 17) cm\n  to (2.6, 12.8, 24) cm\n  to (3.4, 14.4, 29) cm\n  to (4.2, 17.6, 37) cm\npart n_b = sweep radius 1.27 cm -> 1.12 cm\n  at (0.4, 10.2, 17) cm\n  to (-2, 11.4, 23) cm\n  to (-2.8, 12.6, 29) cm\n  to (-3, 15, 34.4) cm\npart nw = sweep radius 1.42 cm -> 1.12 cm\n  at (-4.4, 4.4, 1.6) cm\n  to (-6, 6.4, 12) cm\n  to (-7.2, 8, 15.5) cm\n  to (-8, 11.6, 23) cm\n  to (-8.8, 14.6, 29) cm\n  to (-10, 17.4, 35.4) cm\npart nw_b = sweep radius 1.27 cm -> 1.12 cm\n  at (-7.2, 8, 15.5) cm\n  to (-11.2, 8.6, 24) cm\n  to (-13.2, 9.6, 29) cm\n  to (-15.8, 11, 33.8) cm\npart w = sweep radius 1.42 cm -> 1.12 cm\n  at (-6, 0.3, 1.6) cm\n  to (-8, 0.4, 12) cm\n  to (-10.2, 0.2, 16.5) cm\n  to (-13.4, 3, 24) cm\n  to (-14.4, 4.2, 29) cm\n  to (-16.6, 5.4, 37.2) cm\npart w_b = sweep radius 1.27 cm -> 1.12 cm\n  at (-10.2, 0.2, 16.5) cm\n  to (-13.4, -0.8, 24) cm\n  to (-15.4, -1.6, 29) cm\n  to (-17.8, -2.6, 35) cm\n# south of the lane\npart sw = sweep radius 1.42 cm -> 1.12 cm\n  at (-4.4, -4.4, 1.6) cm\n  to (-6, -7.4, 11) cm\n  to (-7.2, -9.2, 15) cm\n  to (-12, -9.2, 22) cm\n  to (-15, -8.2, 29) cm\n  to (-17.4, -8.2, 35.2) cm\npart sw_b = sweep radius 1.27 cm -> 1.12 cm\n  at (-7.2, -9.2, 15) cm\n  to (-8.4, -12.2, 22) cm\n  to (-9.8, -14.2, 29) cm\n  to (-11.6, -16.8, 37.4) cm\npart s = sweep radius 1.42 cm -> 1.12 cm\n  at (0, -6.2, 1.6) cm\n  to (0.2, -9, 12) cm\n  to (0.2, -10, 15.5) cm\n  to (-2.6, -11.8, 23) cm\n  to (-3.6, -12.4, 29) cm\n  to (-4.6, -15.4, 34.6) cm\npart s_b = sweep radius 1.27 cm -> 1.12 cm\n  at (0.2, -10, 15.5) cm\n  to (2.8, -12.4, 23) cm\n  to (3.4, -14.6, 29) cm\n  to (4, -17.6, 36.4) cm\npart se = sweep radius 1.42 cm -> 1.12 cm\n  at (4.4, -4.4, 1.6) cm\n  to (6.2, -7.4, 11) cm\n  to (7.4, -9.2, 15) cm\n  to (12, -9.4, 22) cm\n  to (15, -8.6, 29) cm\n  to (17.2, -9, 37.2) cm\npart se_b = sweep radius 1.27 cm -> 1.12 cm\n  at (7.4, -9.2, 15) cm\n  to (8.4, -12, 22) cm\n  to (9.8, -14, 29) cm\n  to (12, -16.4, 34.2) cm\nblend mid with foot b everywhere\nblend e with foot b everywhere\nblend ne with foot b everywhere\nblend n with foot b everywhere\nblend nw with foot b everywhere\nblend w with foot b everywhere\nblend sw with foot b everywhere\nblend s with foot b everywhere\nblend se with foot b everywhere\nblend mid_b with mid f everywhere\nblend mid_c with mid_b f everywhere\nblend e_b with e f everywhere\nblend ne_b with ne f everywhere\nblend n_b with n f everywhere\nblend nw_b with nw f everywhere\nblend w_b with w f everywhere\nblend sw_b with sw f everywhere\nblend s_b with s f everywhere\nblend se_b with se f everywhere\n# flat underside\ncutter ground = box 60 cm x 60 cm x 10 cm\n  at (0, 0, 0) cm\n  anchor top\ncut ground from all"
+ },
+ {
+  "task": "q3",
+  "cond": "C",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 4,
+  "bad_builds": 2,
+  "tools": {
+   "thickness": 1,
+   "section": 3,
+   "view": 1,
+   "build": 4,
+   "clearance": 1
+  },
+  "out_tokens": 16563,
+  "cost": 0.5465584,
+  "seconds": 1149,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -2.6667e-07; highest z = 39.53; extent in x = 37.46; extent in y = 36.96"
+   ],
+   [
+    "no_loops",
+    true,
+    "closed = yes; holes through the solid (genus) = 0; regions at z=12 = 7"
+   ],
+   [
+    "branches",
+    true,
+    "regions at z=29 = 17"
+   ],
+   [
+    "all_around",
+    true,
+    "branches from 0 to 60 degrees = 3; branches from 60 to 120 degrees = 3; branches from 120 to 180 degrees = 3; branches from 180 to 240 degrees = 2; branches from 240 to 300 degrees = 3; branches from 300 to 360 degrees = 2"
+   ],
+   [
+    "upper_gaps",
+    true,
+    "regions = 17; smallest distance = 4.9384"
+   ],
+   [
+    "lower_gaps",
+    true,
+    "regions = 7; smallest distance = 4.0602"
+   ],
+   [
+    "lane",
+    true,
+    "the path is outside = yes; nearest coral to the line = 3.0242"
+   ],
+   [
+    "thickness",
+    true,
+    "surface to measure = yes; thickness, exceeded by 98 % of 18417 places = 2.2591"
+   ],
+   [
+    "light",
+    true,
+    "area seen from above = 649.95"
+   ],
+   [
+    "steady",
+    true,
+    "centre of mass from the axis = 0.34381"
+   ],
+   [
+    "volume",
+    true,
+    "volume = 2948.6"
+   ]
+  ],
+  "final_text": "RT = 1.13\n# stem points, then branches: (fork, at z about 21, at z=29, tip, prong ends)\nCOLONY = [\n  # centre\n  ([(0,0.6,0.6),(0.2,0.7,6),(0,0.9,12),(0,1.3,16)],\n   [((0,1.3,16),(-0.5,0.4,22),(0.2,0.3,29),(-0.4,0.2,38.4),[]),\n    ((0,1.3,16),(0.4,5.2,22),(0,8,29),(0.5,9.2,37),[])]),\n  # east\n  ([(5.4,1.0,0.6),(6.2,1.2,6),(7,1.4,12),(8,1.4,15)],\n   [((8,1.4,15),(12,-0.7,21),(15.4,-2.6,29),(17.2,-3.2,35.5),[(17.8,-6.8,35)]),\n    ((8,1.4,15),(12.2,4.0,21.5),(15.2,5.1,29),(17,5.6,36),[(14.6,9.2,36)])]),\n  # west\n  ([(-5.4,1.0,0.6),(-6.4,1.1,6),(-7,1.4,12),(-8,1.4,15)],\n   [((-8,1.4,15),(-12,-0.7,21),(-15.6,-2.7,29),(-17.4,-3.4,36.5),[]),\n    ((-8,1.4,15),(-12.2,4.0,21.5),(-15.2,5.1,29),(-17,6.2,35),[(-13.2,6.9,36.5)])]),\n  # north-east\n  ([(4,6.2,0.6),(4.4,7.1,6),(5,8,12),(6,9.3,16)],\n   [((5.1,8.1,13.2),(6.6,5.6,20.5),(6.6,4.4,29),(7.2,3.9,37.6),[]),\n    ((6,9.3,16),(9,11,22),(10.9,11.9,29),(12.2,13.2,36),[]),\n    ((6,9.3,16),(4.6,13,22),(3.6,15.6,29),(3.6,17.2,35.4),[])]),\n  # north-west\n  ([(-4,6.2,0.6),(-4.6,7.0,6),(-5,8,12),(-6,9.3,16)],\n   [((-5.1,8.1,13.2),(-6.6,5.6,20.5),(-6.6,4.4,29),(-6.8,4.2,38.1),[]),\n    ((-6,9.3,16),(-9,11,22),(-10.7,11.9,29),(-12.4,12.8,37),[]),\n    ((-6,9.3,16),(-4.6,13,22),(-3.6,15.6,29),(-3.2,17,36.5),[])]),\n  # south-east\n  ([(3.6,-6.4,0.6),(4.1,-7.2,6),(4.6,-8.2,12),(5.2,-9.2,15)],\n   [((5.2,-9.2,15),(9.2,-10,21),(11.9,-10.9,29),(13.2,-12,36.5),[(9.6,-13.4,35.5)]),\n    ((5.2,-9.2,15),(4.9,-13,21.5),(4.3,-15.6,29),(3.8,-17,36.5),[(7.2,-17.5,34.6)]),\n    ((4.7,-8.4,13),(1.4,-9.4,21),(0,-9.4,29),(0.3,-9,37.2),[])]),\n  # south-west\n  ([(-3.6,-6.4,0.6),(-4.3,-7.2,6),(-4.6,-8.2,12),(-5.2,-9.2,15)],\n   [((-5.2,-9.2,15),(-9.2,-10,21),(-12,-10.8,29),(-13.8,-11.6,35.5),[(-10.4,-14.2,35)]),\n    ((-5.2,-9.2,15),(-4.9,-13,21.5),(-4.3,-15.6,29),(-5,-17.2,36),[(-1.4,-17.4,34.5)])]),\n]\ndef sdf(p):\n    a = np.arctan2(p[:,1], p[:,0])\n    wave = 0.5*np.cos(5*a + 0.6) + 0.35*np.cos(3*a + 2)\n    s = np.clip(np.hypot(p[:,0], p[:,1])/10, 0.5, 2)\n    q = np.stack([p[:,0]*(1 - 0.09*wave), p[:,1]*(1 - 0.09*wave), p[:,2]], axis=1)\n    d = cylinder(q, 10.7, 2.1, round=0.5) * 0.8\n    for stem, branches in COLONY:\n        s = sweep(p, stem, [1.7, 1.45, 1.4, 1.35])\n        for f, b1, b2, b3, prongs in branches:\n            s = smooth_union(s, sweep(p, [f, b1, b2, b3], [1.28, 1.15, RT, RT]), fade(p, f, 0.9, 3))\n            for g in prongs:\n                q = np.array(b2)*0.62 + np.array(b3)*0.38\n                s = union(s, cone(p, q, g, RT, RT))\n        d = smooth_union(d, s, fade(p, stem[0], 1.8, 3.5))\n    return np.maximum(d, -p[:,2])\n"
+ },
+ {
+  "task": "q3",
+  "cond": "D",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 6,
+  "bad_builds": 2,
+  "tools": {
+   "view": 7,
+   "build": 6
+  },
+  "out_tokens": 26070,
+  "cost": 0.8477257999999999,
+  "seconds": 855,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   false
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -2.6667e-07; highest z = 38.48; extent in x = 38.96; extent in y = 38.76"
+   ],
+   [
+    "no_loops",
+    true,
+    "closed = yes; holes through the solid (genus) = 0; regions at z=12 = 8"
+   ],
+   [
+    "branches",
+    true,
+    "regions at z=29 = 17"
+   ],
+   [
+    "all_around",
+    true,
+    "branches from 0 to 60 degrees = 3; branches from 60 to 120 degrees = 3; branches from 120 to 180 degrees = 3; branches from 180 to 240 degrees = 2; branches from 240 to 300 degrees = 2; branches from 300 to 360 degrees = 3"
+   ],
+   [
+    "upper_gaps",
+    true,
+    "regions = 17; smallest distance = 3.682"
+   ],
+   [
+    "lower_gaps",
+    true,
+    "regions = 8; smallest distance = 3.4926"
+   ],
+   [
+    "lane",
+    true,
+    "the path is outside = yes; nearest coral to the line = 2.4505"
+   ],
+   [
+    "thickness",
+    true,
+    "surface to measure = yes; thickness, exceeded by 98 % of 18926 places = 2.1711"
+   ],
+   [
+    "light",
+    true,
+    "area seen from above = 626.96"
+   ],
+   [
+    "steady",
+    true,
+    "centre of mass from the axis = 0.29921"
+   ],
+   [
+    "volume",
+    true,
+    "volume = 2955.9"
+   ]
+  ],
+  "final_text": "N = 3\ndef smooth(points, radii):\n    P = [np.array(q)*1.0 for q in points]\n    n = len(P)\n    P = [2*P[0] - P[1]] + P + [2*P[n-1] - P[n-2]]\n    pts = []\n    rad = []\n    for i in range(n - 1):\n        a, b, c, d = P[i], P[i+1], P[i+2], P[i+3]\n        for j in range(N):\n            t = j/N\n            pts.append(0.5*(2*b + (c - a)*t + (2*a - 5*b + 4*c - d)*t*t + (3*b - a - 3*c + d)*t*t*t))\n            rad.append(radii[i]*(1 - t) + radii[i+1]*t)\n    pts.append(P[n])\n    rad.append(radii[n-1])\n    return [pts, rad]\n\ndef tree(base, f, a, b):\n    d = smooth([base, f, a[0], a[1], a[2]], [1.65, 1.33, 1.24, 1.17, 1.08])\n    e = smooth([f, b[0], b[1], b[2]], [1.3, 1.23, 1.17, 1.08])\n    return [d, e, f]\n\nG = (-2.4, 1.8, 19.0)\nTREES = [\n    tree((4.9, 2.8, 0.5), (8.6, 5.0, 13.5),\n         [(12.0, 3.7, 21), (14.7, 3.1, 29), (18.2, 4.4, 34.0)],\n         [(9.6, 8.4, 21), (11.0, 11.0, 29), (15.6, 15.0, 33.5)]),\n    tree((0.0, 5.5, 0.5), (0.0, 9.2, 14.0),\n         [(2.9, 11.6, 21), (4.2, 14.6, 29), (6.0, 18.3, 34.5)],\n         [(-2.6, 12.4, 21), (-4.4, 15.0, 29), (-6.6, 18.3, 32.8)]),\n    tree((-4.9, 2.8, 0.5), (-8.6, 5.0, 13.0),\n         [(-9.4, 8.6, 21), (-11.0, 10.6, 29), (-15.2, 15.4, 34.3)],\n         [(-12.2, 3.6, 21), (-14.8, 3.3, 29), (-18.3, 5.0, 33.3)]),\n    tree((-4.8, -3.0, 0.5), (-8.0, -5.0, 12.4),\n         [(-12.0, -1.0, 21), (-15.0, -3.2, 29), (-18.4, -4.4, 34.8)],\n         [(-9.5, -9.1, 21), (-10.8, -10.8, 29), (-15.4, -15.4, 33.2)]),\n    tree((0.2, -5.5, 0.5), (0.3, -10.0, 14.0),\n         [(-2.8, -12.2, 21), (-4.3, -14.5, 29), (-6.2, -18.3, 33.6)],\n         [(3.2, -12.5, 21), (4.4, -14.6, 29), (6.4, -18.2, 34.6)]),\n    tree((4.8, -3.0, 0.5), (8.0, -5.0, 12.4),\n         [(9.4, -9.2, 21), (11.0, -10.8, 29), (15.3, -15.2, 34.4)],\n         [(12.2, -1.0, 21), (15.0, -3.0, 29), (18.4, -4.6, 33.0)]),\n    tree((2.4, 0.4, 0.5), (3.3, 0.5, 15.0),\n         [(3.6, 3.6, 21), (4.0, 6.5, 29), (5.0, 8.6, 37.0)],\n         [(5.4, 0.2, 21), (7.0, -0.5, 29), (9.2, -1.0, 35.8)]),\n    tree((-2.4, 0.8, 0.5), (-3.3, 1.0, 14.0),\n         [G, (-3.2, 7.0, 29), (-3.8, 8.6, 36.2)],\n         [(-5.6, 0.7, 21), (-7.3, 0.5, 29), (-9.4, 0.8, 35.2)]),\n]\nSOUTH = smooth([G, (-0.9, -0.9, 23), (0.0, -4.5, 29), (0.4, -6.0, 37.4)], [1.24, 1.23, 1.17, 1.08])\n\ndef sdf(p):\n    d = cylinder(p, 9.2, 2.6, round=0.8)\n    k = fade(p, (0, 0, 0), 1.5, 11)\n    c = sweep(p, SOUTH[0], SOUTH[1])\n    for i in range(8):\n        a, b, f = TREES[i]\n        t = smooth_union(sweep(p, a[0], a[1]), sweep(p, b[0], b[1]), fade(p, f, 1.3, 5))\n        if i == 7:\n            t = smooth_union(t, c, fade(p, G, 1.3, 5))\n        if i == 0:\n            u = t\n        else:\n            u = union(u, t)\n    d = smooth_union(u, d, k)\n    return np.maximum(d, -p[:,2])\n"
+ },
+ {
+  "task": "q4",
+  "cond": "A",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 4,
+  "bad_builds": 1,
+  "tools": {
+   "thickness": 7,
+   "section": 11,
+   "build": 4
+  },
+  "out_tokens": 22102,
+  "cost": 0.8260442,
+  "seconds": 513,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -5.3333e-07; highest z = 91; farthest from the axis = 42"
+   ],
+   [
+    "front_nozzle",
+    true,
+    "regions at x=19 = 1; height of its middle = 50; outer width = 16.12; metal from the middle = 5.5394..5.5401; thickness = 2.5198..2.5203; largest x = 22"
+   ],
+   [
+    "water_way",
+    true,
+    "from below up the barrel = yes; from the barrel out of the nozzle = yes"
+   ],
+   [
+    "side_outlets",
+    true,
+    "bore from the axis = 15.5; cap = 8; radius of the bore = 2.7992..2.8001; metal around it = 2.7..2.7006"
+   ],
+   [
+    "walls",
+    true,
+    "the axis is hollow = yes; wall = 2.6999..14.7"
+   ],
+   [
+    "rail",
+    true,
+    "directions without a rail = 0"
+   ],
+   [
+    "wrench_room",
+    true,
+    "something further than 27 from the axis = yes; frame to hydrant = 16.54"
+   ],
+   [
+    "tubes",
+    true,
+    "something further than 27 from the axis = yes; thickness, percentile 3 = 4.2976; thickness, percentile 60 = 4.2993"
+   ],
+   [
+    "hose_room",
+    true,
+    "something further than 27 from the axis = yes; points in the solid = 0"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ],
+   [
+    "metal",
+    true,
+    "liters = 44.673"
+   ]
+  ],
+  "final_text": "# A hollow street hydrant with two capped side outlets, an open front outlet and a guard frame. Centimeters; the ground is z = 0 and the axis is the z axis.\nlet outlet_z = 58 cm           # height of the side outlets\nlet ring_radius = 11 cm        # the two rings on the barrel\nlet ring_tube = 1.2 cm\nlet base_bolt = 9.9 cm         # the bolts, from the axis along x and along y\nlet flange_bolt = 9.19 cm\nlet front_z = 50 cm            # height of the front outlet\nlet front_end = 22 cm          # x of its open end\nlet front_radius = 8.06 cm\nlet front_bore = 5.54 cm       # leaves 2.52 cm of wall, also where the nozzle meets the barrel\nlet main_bore = 7.3 cm         # the inside of the barrel\nlet side_bore = 2.8 cm         # the inside of the side outlets\nlet side_reach = 15.5 cm       # how far the side bores reach from the axis\nlet tube = 2.15 cm             # radius of the guard frame's tubes\nlet rail_z = 72 cm             # height of the rail; its middle line is 38.5 cm from the axis\n\n# foot and barrel\npart base_flange = cylinder radius 17 cm height 3 cm\n  at (0, 0, 0) cm\n  anchor bottom\npart barrel_low = cylinder radius 10 cm height 29 cm\n  at base_flange.top\n  embed 1 cm\npart flange = cylinder radius 15 cm height 4 cm\n  at barrel_low.top\n  embed 1 cm\npart barrel_high = cylinder radius 11 cm height 39 cm\n  at flange.top\n  embed 1 cm\npart collar = cylinder radius 13.5 cm height 4 cm\n  at barrel_high.top\n  embed 3 cm\n\n# the bonnet, a ball around the middle of the collar's top, with a five-sided nut\npart bonnet = sphere radius 12 cm\n  at collar.top\n  anchor center\npart top_plate = cylinder radius 5 cm height 4 cm\n  at bonnet.toward(0, 0, 1)\n  embed 3 cm\npart top_nut = extrude (2.6, 0) (0.8, 2.5) (-2.1, 1.5) (-2.1, -1.5) (0.8, -2.5) cm height 6 cm\n  at (0, 0, 85) cm\n\n# the side outlets with their caps\npart nozzle_left = cylinder radius 5.5 cm height 10 cm\n  at barrel_high.side(height = outlet_z, heading = 0 deg)\n  embed 3 cm\npart cap_left = cylinder radius 7.2 cm height 4 cm\n  at nozzle_left.end\n  embed 1 cm\npart cap_nut_left = box 3.4 cm x 3.4 cm x 3.5 cm\n  at cap_left.end\n  embed 1 cm\npart nozzle_right = mirror of nozzle_left across y = 0 cm\npart cap_right = mirror of cap_left across y = 0 cm\npart cap_nut_right = mirror of cap_nut_left across y = 0 cm\n\n# the large front outlet for fire engines, open at the front; it starts inside the barrel wall\npart nozzle_front = cylinder radius front_radius height front_end - 5 cm\n  at (5 cm, 0 cm, front_z)\n  anchor bottom\n  facing (1, 0, 0)\n\n# the waterway: open at the ground and at the front outlet, closed at the caps\ncutter main_way = cylinder radius main_bore height 78 cm\n  at (0, 0, -5) cm\n  anchor bottom\ncutter main_dome = sphere radius main_bore\n  at (0, 0, 73) cm\ncutter front_opening = cylinder radius front_bore height front_end + 5 cm\n  at (0 cm, 0 cm, front_z)\n  anchor bottom\n  facing (1, 0, 0)\ncutter side_way = cylinder radius side_bore height 2*side_reach\n  at (0 cm, 0 cm, outlet_z)\n  anchor center\n  turn x 90 deg\ncut main_way from all\ncut main_dome from all\ncut front_opening from all\ncut side_way from all\n\n# plate with the hydrant's number\npart number_plate = box 8 cm x 8 cm x 3.5 cm\n  at barrel_high.side(height = 52 cm, heading = 270 deg)\n  embed 2 cm\n\n# ribs between the base flange and the barrel\npart rib_back = box 5.5 cm x 2.4 cm x 9.5 cm\n  at base_flange.top(dx = -11.75 cm)\n  embed 0.5 cm\npart rib_left = box 2.4 cm x 5.5 cm x 9.5 cm\n  at base_flange.top(dy = 11.75 cm)\n  embed 0.5 cm\npart rib_right = mirror of rib_left across y = 0 cm\n\n# rings around the barrel: discs with a round edge, whose outer part shows\npart ring = cylinder radius ring_radius + ring_tube height 2*ring_tube\n  at (0, 0, 40) cm\n  round ring_tube\npart ring_top = copy of ring\n  at (0, 0, 65) cm\n\n# bolts on the base flange\npart base_bolt_1 = cylinder radius 1.4 cm height 3 cm\n  at base_flange.top(dx = base_bolt, dy = base_bolt)\n  embed 1 cm\npart base_bolt_2 = copy of base_bolt_1\n  at base_flange.top(dx = -base_bolt, dy = base_bolt)\npart base_bolt_3 = copy of base_bolt_1\n  at base_flange.top(dx = -base_bolt, dy = -base_bolt)\npart base_bolt_4 = copy of base_bolt_1\n  at base_flange.top(dx = base_bolt, dy = -base_bolt)\n\n# bolts on the flange\npart flange_bolt_1 = cylinder radius 1.2 cm height 2.8 cm\n  at flange.top(dx = flange_bolt, dy = flange_bolt)\n  embed 1 cm\npart flange_bolt_2 = copy of flange_bolt_1\n  at flange.top(dx = -flange_bolt, dy = flange_bolt)\npart flange_bolt_3 = copy of flange_bolt_1\n  at flange.top(dx = -flange_bolt, dy = -flange_bolt)\npart flange_bolt_4 = copy of flange_bolt_1\n  at flange.top(dx = flange_bolt, dy = -flange_bolt)\n\n# the slab around the base flange, level with it\npart slab = cylinder radius 42 cm height 3 cm\n  at (0, 0, 0) cm\n  anchor bottom\n\n# the guard rail, from 52 to 308 degrees in steps of 8 degrees\npart rail = sweep radius tube -> tube\n  at (23.703, 30.338, 72) cm\n  to (19.250, 33.342, 72) cm\n  to (14.422, 35.697, 72) cm\n  to (9.314, 37.356, 72) cm\n  to (4.024, 38.289, 72) cm\n  to (-1.344, 38.477, 72) cm\n  to (-6.685, 37.915, 72) cm\n  to (-11.897, 36.616, 72) cm\n  to (-16.877, 34.604, 72) cm\n  to (-21.529, 31.918, 72) cm\n  to (-25.762, 28.611, 72) cm\n  to (-29.493, 24.747, 72) cm\n  to (-32.650, 20.402, 72) cm\n  to (-35.172, 15.659, 72) cm\n  to (-37.009, 10.612, 72) cm\n  to (-38.126, 5.358, 72) cm\n  to (-38.500, 0, 72) cm\n  to (-38.126, -5.358, 72) cm\n  to (-37.009, -10.612, 72) cm\n  to (-35.172, -15.659, 72) cm\n  to (-32.650, -20.402, 72) cm\n  to (-29.493, -24.747, 72) cm\n  to (-25.762, -28.611, 72) cm\n  to (-21.529, -31.918, 72) cm\n  to (-16.877, -34.604, 72) cm\n  to (-11.897, -36.616, 72) cm\n  to (-6.685, -37.915, 72) cm\n  to (-1.344, -38.477, 72) cm\n  to (4.024, -38.289, 72) cm\n  to (9.314, -37.356, 72) cm\n  to (14.422, -35.697, 72) cm\n  to (19.250, -33.342, 72) cm\n  to (23.703, -30.338, 72) cm\n\n# its posts, from inside the slab to the rail's middle line\npart post_1 = cylinder radius tube height rail_z - 1 cm\n  at (23.703, 30.338, 1) cm\n  anchor bottom\npart post_2 = cylinder radius tube height rail_z - 1 cm\n  at (-25.762, 28.611, 1) cm\n  anchor bottom\npart post_3 = cylinder radius tube height rail_z - 1 cm\n  at (-25.762, -28.611, 1) cm\n  anchor bottom\npart post_4 = cylinder radius tube height rail_z - 1 cm\n  at (23.703, -30.338, 1) cm\n  anchor bottom\n\nrequire pieces = 1\nrequire holes = 4\nrequire clearance(nozzle_front, flange) >= 3 cm\nrequire clearance(nozzle_front, flange_bolt_1) >= 3 cm\nrequire clearance(nozzle_front, flange_bolt_4) >= 3 cm\nrequire clearance(rail, cap_nut_left) >= 12 cm\nrequire clearance(rail, cap_nut_right) >= 12 cm\nrequire clearance(rail, cap_left) >= 12 cm\nrequire clearance(rail, collar) >= 12 cm\nrequire clearance(post_1, nozzle_front) >= 12 cm\nrequire clearance(post_1, cap_left) >= 12 cm\nrequire clearance(post_2, cap_left) >= 12 cm\nrequire clearance(post_1, base_flange) >= 12 cm\n"
+ },
+ {
+  "task": "q4",
+  "cond": "B",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "view": 6,
+   "build": 3
+  },
+  "out_tokens": 17202,
+  "cost": 0.6150079999999999,
+  "seconds": 374,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -5.3333e-07; highest z = 91; farthest from the axis = 41"
+   ],
+   [
+    "front_nozzle",
+    true,
+    "regions at x=19 = 1; height of its middle = 50; outer width = 15.6; metal from the middle = 5.5996..5.6001; thickness = 2.1999..2.2001; largest x = 22"
+   ],
+   [
+    "water_way",
+    true,
+    "from below up the barrel = yes; from the barrel out of the nozzle = yes"
+   ],
+   [
+    "side_outlets",
+    true,
+    "bore from the axis = 15; cap = 8.5; radius of the bore = 2.7488..2.7501; metal around it = 2.75..2.7512"
+   ],
+   [
+    "walls",
+    true,
+    "the axis is hollow = yes; wall = 2.9999..15"
+   ],
+   [
+    "rail",
+    true,
+    "directions without a rail = 0"
+   ],
+   [
+    "wrench_room",
+    true,
+    "something further than 27 from the axis = yes; frame to hydrant = 16.49"
+   ],
+   [
+    "tubes",
+    true,
+    "something further than 27 from the axis = yes; thickness, percentile 3 = 4.3977; thickness, percentile 60 = 4.3994"
+   ],
+   [
+    "hose_room",
+    true,
+    "something further than 27 from the axis = yes; points in the solid = 0"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ],
+   [
+    "metal",
+    true,
+    "liters = 45.106"
+   ]
+  ],
+  "final_text": "# A hollow street hydrant with two capped side outlets, a large front outlet and a guard frame on a slab. Centimeters; the ground is z = 0 and the axis is the z axis.\nlet outlet_z = 58 cm           # height of the side outlets\nlet ring_radius = 11 cm        # the two rings on the barrel\nlet ring_tube = 1.2 cm\nlet base_bolt = 9.9 cm         # the bolts, from the axis along x and along y\nlet flange_bolt = 9.19 cm\nlet front_z = 50 cm            # the front outlet: height, radii, x of its mouth and of the wide bore's inner end\nlet front_radius = 7.8 cm\nlet front_bore = 5.6 cm\nlet front_throat = 5.3 cm      # the bore's radius within the barrel wall\nlet front_end = 22 cm\nlet front_floor = 9.5 cm\nlet main_bore = 7 cm           # the inside of the barrel and the bonnet\nlet side_bore = 2.75 cm        # the bores of the side outlets, and how far they reach from the axis\nlet side_reach = 15 cm\nlet tube = 2.2 cm              # the guard frame: tube radius, height of the rail\nlet rail_z = 72 cm\nlet step = 5.37125 cm          # 8 degrees of a circle with radius 38.5 cm\n\n# foot and barrel\npart base_flange = cylinder radius 17 cm height 3 cm\n  at (0, 0, 0) cm\n  anchor bottom\npart barrel_low = cylinder radius 10 cm height 29 cm\n  at base_flange.top\n  embed 1 cm\npart flange = cylinder radius 15 cm height 4 cm\n  at barrel_low.top\n  embed 1 cm\npart barrel_high = cylinder radius 11 cm height 39 cm\n  at flange.top\n  embed 1 cm\npart collar = cylinder radius 13.5 cm height 4 cm\n  at barrel_high.top\n  embed 3 cm\n\n# the bonnet, a ball around the middle of the collar's top, with a five-sided nut\npart bonnet = sphere radius 12 cm\n  at collar.top\n  anchor center\npart top_plate = cylinder radius 5 cm height 4 cm\n  at bonnet.toward(0, 0, 1)\n  embed 3 cm\npart top_nut = extrude (2.6, 0) (0.8, 2.5) (-2.1, 1.5) (-2.1, -1.5) (0.8, -2.5) cm height 6 cm\n  at (0, 0, 85) cm\n\n# the side outlets with their caps\npart nozzle_left = cylinder radius 5.5 cm height 10 cm\n  at barrel_high.side(height = outlet_z, heading = 0 deg)\n  embed 3 cm\npart cap_left = cylinder radius 7.2 cm height 4 cm\n  at nozzle_left.end\n  embed 1 cm\npart cap_nut_left = box 3.4 cm x 3.4 cm x 3.5 cm\n  at cap_left.end\n  embed 1 cm\npart nozzle_right = mirror of nozzle_left across y = 0 cm\npart cap_right = mirror of cap_left across y = 0 cm\npart cap_nut_right = mirror of cap_nut_left across y = 0 cm\n\n# the large front outlet, open at the front\npart nozzle_front = cylinder radius front_radius height front_end - 5 cm\n  at (5 cm, 0 cm, front_z)\n  anchor bottom\n  facing (1, 0, 0)\ncutter front_opening = cylinder radius front_bore height 20 cm\n  at (front_floor, 0 cm, front_z)\n  anchor bottom\n  facing (1, 0, 0)\ncut front_opening from all\ncutter front_passage = cylinder radius front_throat height 20 cm\n  at (0 cm, 0 cm, front_z)\n  anchor bottom\n  facing (1, 0, 0)\ncut front_passage from all\n\n# the inside: open at the ground, with a round top in the bonnet\ncutter inside = cylinder radius main_bore height 78 cm\n  at (0, 0, -5) cm\n  anchor bottom\ncut inside from all\ncutter inside_top = sphere radius main_bore\n  at (0, 0, 73) cm\ncut inside_top from all\n\n# one bore through both side outlets, ending behind the caps\ncutter side_passage = cylinder radius side_bore height 2*side_reach\n  at (0 cm, 0 cm, outlet_z)\n  facing (0, 1, 0)\ncut side_passage from all\n\n# plate with the hydrant's number\npart number_plate = box 8 cm x 8 cm x 3.5 cm\n  at barrel_high.side(height = 52 cm, heading = 270 deg)\n  embed 2 cm\n\n# ribs between the base flange and the barrel\npart rib_back = box 5.5 cm x 2.4 cm x 9.5 cm\n  at base_flange.top(dx = -11.75 cm)\n  embed 0.5 cm\npart rib_left = box 2.4 cm x 5.5 cm x 9.5 cm\n  at base_flange.top(dy = 11.75 cm)\n  embed 0.5 cm\npart rib_right = mirror of rib_left across y = 0 cm\n\n# rings around the barrel: discs with a round edge, whose outer part shows\npart ring = cylinder radius ring_radius + ring_tube height 2*ring_tube\n  at (0, 0, 40) cm\n  round ring_tube\npart ring_top = copy of ring\n  at (0, 0, 65) cm\n\n# bolts on the base flange\npart base_bolt_1 = cylinder radius 1.4 cm height 3 cm\n  at base_flange.top(dx = base_bolt, dy = base_bolt)\n  embed 1 cm\npart base_bolt_2 = copy of base_bolt_1\n  at base_flange.top(dx = -base_bolt, dy = base_bolt)\npart base_bolt_3 = copy of base_bolt_1\n  at base_flange.top(dx = -base_bolt, dy = -base_bolt)\npart base_bolt_4 = copy of base_bolt_1\n  at base_flange.top(dx = base_bolt, dy = -base_bolt)\n\n# bolts on the flange\npart flange_bolt_1 = cylinder radius 1.2 cm height 2.8 cm\n  at flange.top(dx = flange_bolt, dy = flange_bolt)\n  embed 1 cm\npart flange_bolt_2 = copy of flange_bolt_1\n  at flange.top(dx = -flange_bolt, dy = flange_bolt)\npart flange_bolt_3 = copy of flange_bolt_1\n  at flange.top(dx = -flange_bolt, dy = -flange_bolt)\npart flange_bolt_4 = copy of flange_bolt_1\n  at flange.top(dx = flange_bolt, dy = -flange_bolt)\n\n# the slab, level with the base flange and around it\npart slab = cylinder radius 41 cm height 3 cm\n  at (0, 0, 0) cm\n  anchor bottom\n\n# the guard frame: posts at 52, 140, 220 and 308 degrees from +x towards +y, 38.5 cm from the axis\npart post_1 = cylinder radius tube height rail_z - 1 cm\n  at (23.703, 30.338, 1) cm\n  anchor bottom\npart post_2 = cylinder radius tube height rail_z - 1 cm\n  at (-29.493, 24.747, 1) cm\n  anchor bottom\npart post_3 = mirror of post_2 across y = 0 cm\npart post_4 = mirror of post_1 across y = 0 cm\n# the rail, from post 1 around the back to post 4\npart rail = sweep radius tube -> tube\n  at (23.703 cm, 30.338 cm, rail_z)\n  go heading 304 deg, rise 0 deg, length step\n  go heading 296 deg, rise 0 deg, length step\n  go heading 288 deg, rise 0 deg, length step\n  go heading 280 deg, rise 0 deg, length step\n  go heading 272 deg, rise 0 deg, length step\n  go heading 264 deg, rise 0 deg, length step\n  go heading 256 deg, rise 0 deg, length step\n  go heading 248 deg, rise 0 deg, length step\n  go heading 240 deg, rise 0 deg, length step\n  go heading 232 deg, rise 0 deg, length step\n  go heading 224 deg, rise 0 deg, length step\n  go heading 216 deg, rise 0 deg, length step\n  go heading 208 deg, rise 0 deg, length step\n  go heading 200 deg, rise 0 deg, length step\n  go heading 192 deg, rise 0 deg, length step\n  go heading 184 deg, rise 0 deg, length step\n  go heading 176 deg, rise 0 deg, length step\n  go heading 168 deg, rise 0 deg, length step\n  go heading 160 deg, rise 0 deg, length step\n  go heading 152 deg, rise 0 deg, length step\n  go heading 144 deg, rise 0 deg, length step\n  go heading 136 deg, rise 0 deg, length step\n  go heading 128 deg, rise 0 deg, length step\n  go heading 120 deg, rise 0 deg, length step\n  go heading 112 deg, rise 0 deg, length step\n  go heading 104 deg, rise 0 deg, length step\n  go heading 96 deg, rise 0 deg, length step\n  go heading 88 deg, rise 0 deg, length step\n  go heading 80 deg, rise 0 deg, length step\n  go heading 72 deg, rise 0 deg, length step\n  go heading 64 deg, rise 0 deg, length step\n  go heading 56 deg, rise 0 deg, length step\n"
+ },
+ {
+  "task": "q4",
+  "cond": "C",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "clearance": 1,
+   "thickness": 2,
+   "section": 4,
+   "build": 3
+  },
+  "out_tokens": 14143,
+  "cost": 0.5140562000000001,
+  "seconds": 452,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -5.3333e-07; highest z = 91; farthest from the axis = 43"
+   ],
+   [
+    "front_nozzle",
+    true,
+    "regions at x=19 = 1; height of its middle = 50; outer width = 15.6; metal from the middle = 5.7996..5.8001; thickness = 1.9999..2.0002; largest x = 22"
+   ],
+   [
+    "water_way",
+    true,
+    "from below up the barrel = yes; from the barrel out of the nozzle = yes"
+   ],
+   [
+    "side_outlets",
+    true,
+    "bore from the axis = 16; cap = 7.5; radius of the bore = 2.8991..2.9001; metal around it = 2.5999..2.6008"
+   ],
+   [
+    "walls",
+    true,
+    "the axis is hollow = yes; wall = 2.7999..14.8"
+   ],
+   [
+    "rail",
+    true,
+    "directions without a rail = 0"
+   ],
+   [
+    "wrench_room",
+    true,
+    "something further than 27 from the axis = yes; frame to hydrant = 15.816"
+   ],
+   [
+    "tubes",
+    true,
+    "something further than 27 from the axis = yes; thickness, percentile 3 = 4.3978; thickness, percentile 60 = 4.3994"
+   ],
+   [
+    "hose_room",
+    true,
+    "something further than 27 from the axis = yes; points in the solid = 0"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ],
+   [
+    "metal",
+    true,
+    "liters = 45.874"
+   ]
+  ],
+  "final_text": "# A hollow street hydrant with two capped side outlets and a large open front outlet, on a slab with a guard frame.\n# Centimeters; the ground is z = 0 and the axis is the z axis.\noutlet_z = 58           # height of the side outlets\nring_radius = 11        # the two rings on the barrel\nring_tube = 1.2\nbase_bolt = 9.9         # the bolts, from the axis along x and along y\nflange_bolt = 9.19\nfront_z = 50            # the front outlet for fire engines: height of its middle line\nfront_end = 22          # x of its open end\nfront_radius = 7.8      # outside\nfront_bore = 5.8        # radius of the opening\nmain_bore = 7.2         # radius of the inside of the barrel, and of the dome that closes it\nside_bore = 2.9         # radius of the bores of the side outlets\nside_reach = 16         # how far they reach out from the axis\nslab_radius = 43\nslab_top = 3            # level with the top of the base plate\nframe_radius = 38.5     # from the axis to the middle of the rail and of the posts\nframe_tube = 2.2        # radius of the frame's tubes\nrail_z = 74             # height of the rail's middle line\nrail_start = 52         # the rail runs from here to 360 - 52, in degrees from +x towards +y\npost_angles = (56, 138.7, 221.3, 304)\n\ndef upright(p, x, y, low, r, h):\n    # a cylinder that stands at (x, y) and begins at the height low\n    return cylinder(move(p, (x, y, low + h/2)), r, h)\n\ndef forward(p, z, x0, x1, r):\n    # a cylinder along x, from x0 to x1, at the height z\n    return cylinder(turn(move(p, ((x0 + x1)/2, 0, z)), 'y', 90), r, x1 - x0)\n\ndef guard_rail(p):\n    # a round tube bent around the axis, open at the front, with round ends; both halves are alike\n    x, y, z = p[:,0], np.abs(p[:,1]), p[:,2] - rail_z\n    a = np.radians(rail_start)\n    along = np.hypot(np.hypot(x, y) - frame_radius, z)\n    end = np.sqrt((x - frame_radius*np.cos(a))**2 + (y - frame_radius*np.sin(a))**2 + z**2)\n    return np.where(np.arctan2(y, x) >= a, along, end) - frame_tube\n\ndef sdf(p):\n    # foot and barrel\n    base_flange = upright(p, 0, 0, 0, 17, 3)\n    base_top = 3\n    barrel_low = upright(p, 0, 0, base_top - 1, 10, 29)\n    barrel_low_top = base_top - 1 + 29\n    flange = upright(p, 0, 0, barrel_low_top - 1, 15, 4)\n    flange_top = barrel_low_top - 1 + 4\n    barrel_radius = 11\n    barrel_high = upright(p, 0, 0, flange_top - 1, barrel_radius, 39)\n    barrel_high_top = flange_top - 1 + 39\n    collar = upright(p, 0, 0, barrel_high_top - 3, 13.5, 4)\n    collar_top = barrel_high_top - 3 + 4\n\n    # the bonnet, a ball around the middle of the collar's top, with a five-sided nut\n    bonnet = sphere(move(p, (0, 0, collar_top)), 12)\n    top_plate = upright(p, 0, 0, collar_top + 12 - 3, 5, 4)\n    top_nut = extrude(move(p, (0, 0, 85)), [(2.6, 0), (0.8, 2.5), (-2.1, 1.5), (-2.1, -1.5), (0.8, -2.5)], 6)\n    d = union(base_flange, barrel_low, flange, barrel_high, collar, bonnet, top_plate, top_nut)\n\n    # the side outlets with their caps\n    nozzle_end = barrel_radius - 3 + 10\n    cap_end = nozzle_end - 1 + 4\n    for side in (1, -1):    # left, right\n        nozzle = cylinder(turn(move(p, (0, side*(nozzle_end - 5), outlet_z)), 'x', 90), 5.5, 10)\n        cap = cylinder(turn(move(p, (0, side*(cap_end - 2), outlet_z)), 'x', 90), 7.2, 4)\n        cap_nut = box(move(p, (0, side*(cap_end - 1 + 1.75), outlet_z)), 3.4, 3.5, 3.4)\n        d = union(d, nozzle, cap, cap_nut)\n\n    # plate with the hydrant's number\n    number_plate = box(move(p, (-(barrel_radius - 2 + 1.75), 0, 52)), 3.5, 8, 8)\n\n    # ribs between the base flange and the barrel\n    rib_z = base_top - 0.5 + 4.75\n    rib_back = box(move(p, (-11.75, 0, rib_z)), 5.5, 2.4, 9.5)\n    d = union(d, number_plate, rib_back)\n    for side in (1, -1):    # left, right\n        rib = box(move(p, (0, side*11.75, rib_z)), 2.4, 5.5, 9.5)\n        d = union(d, rib)\n\n    # rings around the barrel: discs with a round edge, whose outer part shows\n    for z in (40, 65):\n        ring = cylinder(move(p, (0, 0, z)), ring_radius + ring_tube, 2*ring_tube, round=ring_tube)\n        d = union(d, ring)\n\n    quarters = [(1, 1), (-1, 1), (-1, -1), (1, -1)]\n    # bolts on the base flange\n    for x, y in quarters:\n        d = union(d, upright(p, x*base_bolt, y*base_bolt, base_top - 1, 1.4, 3))\n\n    # bolts on the flange\n    for x, y in quarters:\n        d = union(d, upright(p, x*flange_bolt, y*flange_bolt, flange_top - 1, 1.2, 2.8))\n\n    # the front outlet, open at the front\n    d = union(d, forward(p, front_z, 5, front_end, front_radius))\n\n    # the slab around the base plate, and the guard frame: posts from inside the slab to the rail's middle\n    d = union(d, upright(p, 0, 0, 0, slab_radius, slab_top), guard_rail(p))\n    for angle in post_angles:\n        a = np.radians(angle)\n        d = union(d, upright(p, frame_radius*np.cos(a), frame_radius*np.sin(a),\n                             slab_top - 1, frame_tube, rail_z - slab_top + 1))\n\n    # the waterway, cut last so that nothing fills it: up from below the ground to a dome\n    # in the bonnet, out through the front, and into the side outlets up to their caps\n    main = union(upright(p, 0, 0, -5, main_bore, collar_top + 5),\n                 sphere(move(p, (0, 0, collar_top)), main_bore))\n    front = forward(p, front_z, 0, front_end + 5, front_bore)\n    sides = cylinder(turn(move(p, (0, 0, outlet_z)), 'x', 90), side_bore, 2*side_reach)\n    return cut(d, union(main, front, sides))\n"
+ },
+ {
+  "task": "q4",
+  "cond": "D",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "view": 4,
+   "build": 3
+  },
+  "out_tokens": 14415,
+  "cost": 0.48090679999999997,
+  "seconds": 365,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -5.3333e-07; highest z = 91; farthest from the axis = 41"
+   ],
+   [
+    "front_nozzle",
+    true,
+    "regions at x=19 = 1; height of its middle = 50; outer width = 15.5; metal from the middle = 5.7492..5.7501; thickness = 2..2.0007; largest x = 22"
+   ],
+   [
+    "water_way",
+    true,
+    "from below up the barrel = yes; from the barrel out of the nozzle = yes"
+   ],
+   [
+    "side_outlets",
+    true,
+    "bore from the axis = 16; cap = 7.5; radius of the bore = 2.8991..2.9001; metal around it = 2.5999..2.6008"
+   ],
+   [
+    "walls",
+    true,
+    "the axis is hollow = yes; wall = 2.9999..15"
+   ],
+   [
+    "rail",
+    true,
+    "directions without a rail = 0"
+   ],
+   [
+    "wrench_room",
+    true,
+    "something further than 27 from the axis = yes; frame to hydrant = 15.55"
+   ],
+   [
+    "tubes",
+    true,
+    "something further than 27 from the axis = yes; thickness, percentile 3 = 4.1976; thickness, percentile 60 = 4.1993"
+   ],
+   [
+    "hose_room",
+    true,
+    "something further than 27 from the axis = yes; points in the solid = 0"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ],
+   [
+    "metal",
+    true,
+    "liters = 44.153"
+   ]
+  ],
+  "final_text": "# A hollow street hydrant with two capped side outlets, an open front outlet and a guard frame. Centimeters; the ground is z = 0 and the axis is the z axis.\noutlet_z = 58           # height of the side outlets\nring_radius = 11        # the two rings on the barrel\nring_tube = 1.2\nbase_bolt = 9.9         # the bolts, from the axis along x and along y\nflange_bolt = 9.19\nfront_z = 50            # the front outlet for fire engines: height of its middle line\nfront_end = 22          # x of its open end\nfront_radius = 7.75     # outside\nfront_bore = 5.75       # radius of the opening\nmain_bore = 7           # radius of the bore in the barrel, open at the ground\nside_bore = 2.9         # radius of the bores in the side outlets\nside_reach = 16         # their ends, from the axis\nslab_radius = 41        # the slab, level with the base flange\nslab_height = 3\nguard_radius = 38       # the guard frame: from the axis to the middle of its tubes\nguard_tube = 2.1        # radius of the tubes\nguard_z = 70            # height of the rail's middle line\nguard_start = 50        # the rail's ends are this many degrees to each side of +x\n\ndef upright(p, x, y, low, r, h):\n    # a cylinder that stands at (x, y) and begins at the height low\n    return cylinder(move(p, (x, y, low + h/2)), r, h)\n\ndef forward(p, z, x0, x1, r):\n    # a cylinder along x, from x0 to x1, at the height z\n    return cylinder(turn(move(p, ((x0 + x1)/2, 0, z)), 'y', 90), r, x1 - x0)\n\ndef rail(p):\n    # an arc around the back, with round ends\n    a = np.radians(guard_start)\n    x, y, z = p[:,0], np.abs(p[:,1]), p[:,2] - guard_z\n    along = np.sqrt((np.hypot(x, y) - guard_radius)**2 + z**2)\n    end = np.sqrt((x - guard_radius*np.cos(a))**2 + (y - guard_radius*np.sin(a))**2 + z**2)\n    return np.where(np.arctan2(y, x) >= a, along, end) - guard_tube\n\ndef sdf(p):\n    # foot and barrel\n    base_flange = upright(p, 0, 0, 0, 17, 3)\n    base_top = 3\n    barrel_low = upright(p, 0, 0, base_top - 1, 10, 29)\n    barrel_low_top = base_top - 1 + 29\n    flange = upright(p, 0, 0, barrel_low_top - 1, 15, 4)\n    flange_top = barrel_low_top - 1 + 4\n    barrel_radius = 11\n    barrel_high = upright(p, 0, 0, flange_top - 1, barrel_radius, 39)\n    barrel_high_top = flange_top - 1 + 39\n    collar = upright(p, 0, 0, barrel_high_top - 3, 13.5, 4)\n    collar_top = barrel_high_top - 3 + 4\n\n    # the bonnet, a ball around the middle of the collar's top, with a five-sided nut\n    bonnet = sphere(move(p, (0, 0, collar_top)), 12)\n    top_plate = upright(p, 0, 0, collar_top + 12 - 3, 5, 4)\n    top_nut = extrude(move(p, (0, 0, 85)), [(2.6, 0), (0.8, 2.5), (-2.1, 1.5), (-2.1, -1.5), (0.8, -2.5)], 6)\n    d = union(base_flange, barrel_low, flange, barrel_high, collar, bonnet, top_plate, top_nut)\n\n    # the side outlets with their caps\n    nozzle_end = barrel_radius - 3 + 10\n    cap_end = nozzle_end - 1 + 4\n    for side in (1, -1):    # left, right\n        nozzle = cylinder(turn(move(p, (0, side*(nozzle_end - 5), outlet_z)), 'x', 90), 5.5, 10)\n        cap = cylinder(turn(move(p, (0, side*(cap_end - 2), outlet_z)), 'x', 90), 7.2, 4)\n        cap_nut = box(move(p, (0, side*(cap_end - 1 + 1.75), outlet_z)), 3.4, 3.5, 3.4)\n        d = union(d, nozzle, cap, cap_nut)\n\n    # plate with the hydrant's number\n    number_plate = box(move(p, (-(barrel_radius - 2 + 1.75), 0, 52)), 3.5, 8, 8)\n\n    # ribs between the base flange and the barrel\n    rib_z = base_top - 0.5 + 4.75\n    rib_back = box(move(p, (-11.75, 0, rib_z)), 5.5, 2.4, 9.5)\n    d = union(d, number_plate, rib_back)\n    for side in (1, -1):    # left, right\n        rib = box(move(p, (0, side*11.75, rib_z)), 2.4, 5.5, 9.5)\n        d = union(d, rib)\n\n    # rings around the barrel: discs with a round edge, whose outer part shows\n    for z in (40, 65):\n        ring = cylinder(move(p, (0, 0, z)), ring_radius + ring_tube, 2*ring_tube, round=ring_tube)\n        d = union(d, ring)\n\n    quarters = [(1, 1), (-1, 1), (-1, -1), (1, -1)]\n    # bolts on the base flange\n    for x, y in quarters:\n        d = union(d, upright(p, x*base_bolt, y*base_bolt, base_top - 1, 1.4, 3))\n\n    # bolts on the flange\n    for x, y in quarters:\n        d = union(d, upright(p, x*flange_bolt, y*flange_bolt, flange_top - 1, 1.2, 2.8))\n\n    # the front outlet\n    d = union(d, forward(p, front_z, 4, front_end, front_radius))\n\n    # slab and guard frame; the posts begin inside the slab and end in the rail's middle line\n    d = union(d, upright(p, 0, 0, 0, slab_radius, slab_height), rail(p))\n    for angle in (guard_start, 137, 223, 360 - guard_start):\n        a = np.radians(angle)\n        low = slab_height - 1\n        d = union(d, upright(p, guard_radius*np.cos(a), guard_radius*np.sin(a), low, guard_tube, guard_z - low))\n\n    # the inside, cut last: the main bore with a dome in the bonnet, the front bore and the side bores\n    main = upright(p, 0, 0, -5, main_bore, collar_top + 5)\n    dome = sphere(move(p, (0, 0, collar_top)), main_bore)\n    front = forward(p, front_z, 0, front_end + 5, front_bore)\n    sides = cylinder(turn(move(p, (0, 0, outlet_z)), 'x', 90), side_bore, 2*side_reach)\n    return cut(d, union(main, dome, front, sides))\n"
+ },
+ {
+  "task": "q5",
+  "cond": "A",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 4,
+  "bad_builds": 0,
+  "tools": {
+   "profile": 1,
+   "section": 25,
+   "explain": 4,
+   "view": 3,
+   "build": 4
+  },
+  "out_tokens": 37332,
+  "cost": 1.5041308,
+  "seconds": 716,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = 9.8233e-05; highest z = 12.02"
+   ],
+   [
+    "pearl_free",
+    true,
+    "its centre is in air = yes; distance to the claw = 2.0075"
+   ],
+   [
+    "grip",
+    true,
+    "claw on the left = 2.0222; claw on the right = 2.0139"
+   ],
+   [
+    "caught",
+    true,
+    "the disc fits at the start = yes; it can get out = yes"
+   ],
+   [
+    "raised",
+    true,
+    "underside higher by = 2..2"
+   ],
+   [
+    "feet",
+    true,
+    "feet = 8; from its old place = 0.0090259..0.014017"
+   ],
+   [
+    "legs",
+    true,
+    "regions at z=2 = 8; thickness = 0.88319..0.90206"
+   ],
+   [
+    "snail",
+    true,
+    "volume added on the back = 67.669"
+   ],
+   [
+    "balance",
+    true,
+    "x of the centre of mass = 1.0285"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ]
+  ],
+  "final_text": "# A crab on eight legs with two claws and a sea snail on its back, looking towards +x.\n# Centimeters; the ground is z = 0 and left is +y.\n# The left claw is closed, the right one holds a pearl (not modeled): diameter 3.8, center (13.6, -3.6, 4.2).\nlet lift = 2 cm            # how far the body is raised; feet and claws stay\nlet hip_z = 3.9 cm + lift  # heights of the legs' joints\nlet knee_z = 6.3 cm + lift\nlet foot_z = 0.38 cm\nlet hip_radius = 0.75 cm   # radii of the legs there\nlet knee_radius = 0.6 cm\nlet foot_radius = 0.38 cm\nlet claw_z = 4.2 cm        # height of the claws\n\n# the body\npart shell = ellipsoid half 5.2 cm, 6.6 cm, 2.3 cm\n  at (0 cm, 0 cm, 4 cm + lift)\npart shell_front = ellipsoid half 3.4 cm, 5.2 cm, 1.8 cm\n  at (2.6 cm, 0 cm, 4 cm + lift)\nblend shell_front with shell 0.8 cm everywhere\npart belly = ellipsoid half 4.2 cm, 4.8 cm, 1.5 cm\n  at (-0.6 cm, 0 cm, 3 cm + lift)\nblend belly with shell 0.6 cm everywhere\nblend belly with shell_front 0.6 cm everywhere\n\n# the eyes\npart eye_left = sweep radius 0.4 cm -> 0.5 cm\n  at (5.2 cm, 1.5 cm, 4.6 cm + lift)\n  to (6 cm, 1.8 cm, 6.1 cm + lift)\npart eye_right = mirror of eye_left across y = 0 cm\nblend eye_left with shell_front 0.3 cm everywhere\nblend eye_right with shell_front 0.3 cm everywhere\n\n# the legs, from front to back\npart leg_left_1_upper = sweep radius hip_radius -> knee_radius\n  at (2.9 cm, 5.2 cm, hip_z)\n  to (3.8 cm, 9.3 cm, knee_z)\npart leg_left_1_lower = sweep radius knee_radius -> foot_radius\n  at (3.8 cm, 9.3 cm, knee_z)\n  to (5.2 cm, 12.2 cm, foot_z)\npart leg_right_1_upper = mirror of leg_left_1_upper across y = 0 cm\npart leg_right_1_lower = mirror of leg_left_1_lower across y = 0 cm\nblend leg_left_1_upper with shell 0.4 cm everywhere\nblend leg_right_1_upper with shell 0.4 cm everywhere\npart leg_left_2_upper = sweep radius hip_radius -> knee_radius\n  at (1 cm, 5.2 cm, hip_z)\n  to (1.1 cm, 9.3 cm, knee_z)\npart leg_left_2_lower = sweep radius knee_radius -> foot_radius\n  at (1.1 cm, 9.3 cm, knee_z)\n  to (1.2 cm, 13.4 cm, foot_z)\npart leg_right_2_upper = mirror of leg_left_2_upper across y = 0 cm\npart leg_right_2_lower = mirror of leg_left_2_lower across y = 0 cm\nblend leg_left_2_upper with shell 0.4 cm everywhere\nblend leg_right_2_upper with shell 0.4 cm everywhere\npart leg_left_3_upper = sweep radius hip_radius -> knee_radius\n  at (-0.9 cm, 5.2 cm, hip_z)\n  to (-1.6 cm, 9.3 cm, knee_z)\npart leg_left_3_lower = sweep radius knee_radius -> foot_radius\n  at (-1.6 cm, 9.3 cm, knee_z)\n  to (-3.2 cm, 13 cm, foot_z)\npart leg_right_3_upper = mirror of leg_left_3_upper across y = 0 cm\npart leg_right_3_lower = mirror of leg_left_3_lower across y = 0 cm\nblend leg_left_3_upper with shell 0.4 cm everywhere\nblend leg_right_3_upper with shell 0.4 cm everywhere\npart leg_left_4_upper = sweep radius hip_radius -> knee_radius\n  at (-2.8 cm, 4.85 cm, hip_z)\n  to (-4.3 cm, 8.8 cm, knee_z)\npart leg_left_4_lower = sweep radius knee_radius -> foot_radius\n  at (-4.3 cm, 8.8 cm, knee_z)\n  to (-7.2 cm, 11 cm, foot_z)\npart leg_right_4_upper = mirror of leg_left_4_upper across y = 0 cm\npart leg_right_4_lower = mirror of leg_left_4_lower across y = 0 cm\nblend leg_left_4_upper with shell 0.4 cm everywhere\nblend leg_right_4_upper with shell 0.4 cm everywhere\n\n# the arms with their claws: the shoulder is raised with the body, elbow and claw stay\npart arm_left = sweep radius 0.95 cm -> 0.85 cm -> 0.75 cm\n  at (4 cm, 4.4 cm, 3.9 cm + lift)\n  to (7.6, 7.2, 4.4) cm\n  to (9.6 cm, 5.6 cm, claw_z)\npart arm_right = mirror of arm_left across y = 0 cm\nblend arm_left with shell 0.5 cm everywhere\nblend arm_left with shell_front 0.5 cm everywhere\nblend arm_left with leg_left_1_upper 0.5 cm everywhere\nblend arm_right with shell 0.5 cm everywhere\nblend arm_right with shell_front 0.5 cm everywhere\nblend arm_right with leg_right_1_upper 0.5 cm everywhere\npart palm_left = ellipsoid half 2.1 cm, 1.45 cm, 1.25 cm\n  turn z -35 deg\n  at (10.8 cm, 4.5 cm, claw_z)\nblend palm_left with arm_left 0.4 cm everywhere\npart finger_left = sweep radius 0.72 cm -> 0.55 cm -> 0.38 cm\n  at (11.6 cm, 4.7 cm, claw_z)\n  to (13.6 cm, 4.4 cm, claw_z)\n  to (14.9 cm, 3.2 cm, claw_z)\nblend finger_left with palm_left 0.2 cm everywhere\npart thumb_left = sweep radius 0.65 cm -> 0.52 cm -> 0.36 cm\n  at (11.4 cm, 3.4 cm, claw_z)\n  to (12.9 cm, 2.9 cm, claw_z)\n  to (14.4 cm, 2.6 cm, claw_z)\nblend thumb_left with palm_left 0.2 cm everywhere\nblend thumb_left with finger_left 0.2 cm everywhere\n\n# the right claw: the palm points at the pearl, finger and thumb curve around it with 0.1 to 0.15 cm of air\npart palm_right = ellipsoid half 1.9 cm, 1.45 cm, 1.25 cm\n  turn z 26.565 deg\n  at (10.022 cm, -5.389 cm, claw_z)\nblend palm_right with arm_right 0.4 cm everywhere\npart finger_right = sweep radius 0.68 cm -> 0.4 cm\n  at (11.006 cm, -5.568 cm, claw_z)\n  to (12.994 cm, -6.138 cm, claw_z)\n  to (13.821 cm, -6.160 cm, claw_z)\n  to (14.598 cm, -5.919 cm, claw_z)\n  to (15.251 cm, -5.457 cm, claw_z)\n  to (15.713 cm, -4.820 cm, claw_z)\nblend finger_right with palm_right 0.2 cm everywhere\npart thumb_right = sweep radius 0.62 cm -> 0.38 cm\n  at (10.470 cm, -4.494 cm, claw_z)\n  to (11.228 cm, -2.572 cm, claw_z)\n  to (11.666 cm, -1.923 cm, claw_z)\n  to (12.276 cm, -1.444 cm, claw_z)\n  to (12.991 cm, -1.170 cm, claw_z)\n  to (13.748 cm, -1.129 cm, claw_z)\n  to (14.475 cm, -1.312 cm, claw_z)\n  to (15.104 cm, -1.704 cm, claw_z)\nblend thumb_right with palm_right 0.2 cm everywhere\nblend thumb_right with finger_right 0.2 cm everywhere\n\n# the sea snail: three whorls winding up around a core, leaning back a little\nlet u = 1.1 cm             # its scale\nlet sx = -1.6 cm           # middle of its lowest whorl\nlet sz = 8.2 cm\npart snail_core = sweep radius 1.7*u -> 0.35*u\n  at (sx, 0 cm, sz)\n  to (sx - 0.75*u, 0 cm, sz + 3.0*u)\npart snail = sweep radius 1.45*u -> 1.16*u -> 0.845*u -> 0.456*u\n  at (sx + 2.000*u, 0 cm, sz)\n  to (sx + 1.629*u, 0.961*u, sz + 0.139*u)\n  to (sx + 0.853*u, 1.597*u, sz + 0.274*u)\n  to (sx - 0.101*u, 1.770*u, sz + 0.404*u)\n  to (sx - 0.983*u, 1.471*u, sz + 0.531*u)\n  to (sx - 1.574*u, 0.815*u, sz + 0.653*u)\n  to (sx - 1.755*u, 0 cm, sz + 0.772*u)\n  to (sx - 1.518*u, -0.748*u, sz + 0.887*u)\n  to (sx - 0.966*u, -1.241*u, sz + 0.997*u)\n  to (sx - 0.276*u, -1.372*u, sz + 1.105*u)\n  to (sx + 0.354*u, -1.137*u, sz + 1.210*u)\n  to (sx + 0.760*u, -0.628*u, sz + 1.310*u)\n  to (sx + 0.848*u, 0 cm, sz + 1.408*u)\n  to (sx + 0.616*u, 0.573*u, sz + 1.503*u)\n  to (sx + 0.148*u, 0.947*u, sz + 1.594*u)\n  to (sx - 0.421*u, 1.044*u, sz + 1.683*u)\n  to (sx - 0.940*u, 0.862*u, sz + 1.769*u)\n  to (sx - 1.284*u, 0.474*u, sz + 1.852*u)\n  to (sx - 1.385*u, 0 cm, sz + 1.933*u)\n  to (sx - 1.246*u, -0.429*u, sz + 2.011*u)\n  to (sx - 0.930*u, -0.706*u, sz + 2.086*u)\n  to (sx - 0.540*u, -0.773*u, sz + 2.160*u)\n  to (sx - 0.191*u, -0.635*u, sz + 2.230*u)\n  to (sx + 0.026*u, -0.347*u, sz + 2.299*u)\n  to (sx + 0.065*u, 0 cm, sz + 2.365*u)\n  to (sx - 0.331*u, 0.506*u, sz + 2.492*u)\n  to (sx - 0.912*u, 0.448*u, sz + 2.611*u)\n  to (sx - 1.134*u, 0 cm, sz + 2.722*u)\n  to (sx - 0.904*u, -0.341*u, sz + 2.827*u)\n  to (sx - 0.562*u, -0.293*u, sz + 2.925*u)\n  to (sx - 0.468*u, 0 cm, sz + 3.017*u)\nblend snail with shell 0.4 cm everywhere\nblend snail_core with shell 0.4 cm everywhere\n\n# flat at the ground\ncutter ground = box 60 cm x 60 cm x 10 cm\n  at (0, 0, 0) cm\n  anchor top\ncut ground from all\n\nrequire pieces = 1\nrequire holes = 1          # between finger and thumb of the closed left claw\nrequire top <= 13 cm\nrequire thickness(finger_right) >= 0.6 cm\nrequire thickness(thumb_right) >= 0.6 cm\n"
+ },
+ {
+  "task": "q5",
+  "cond": "B",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "view": 6,
+   "build": 3
+  },
+  "out_tokens": 45330,
+  "cost": 1.412423,
+  "seconds": 553,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = 9.8233e-05; highest z = 12.136"
+   ],
+   [
+    "pearl_free",
+    true,
+    "its centre is in air = yes; distance to the claw = 2.0198"
+   ],
+   [
+    "grip",
+    true,
+    "claw on the left = 2.0217; claw on the right = 2.0367"
+   ],
+   [
+    "caught",
+    true,
+    "the disc fits at the start = yes; it can get out = yes"
+   ],
+   [
+    "raised",
+    true,
+    "underside higher by = 2..2"
+   ],
+   [
+    "feet",
+    true,
+    "feet = 8; from its old place = 0.0090259..0.014017"
+   ],
+   [
+    "legs",
+    true,
+    "regions at z=2 = 8; thickness = 0.88319..0.90206"
+   ],
+   [
+    "snail",
+    true,
+    "volume added on the back = 64.847"
+   ],
+   [
+    "balance",
+    true,
+    "x of the centre of mass = 0.97248"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ]
+  ],
+  "final_text": "# A crab standing high on eight legs with two claws and a sea snail on its back, looking towards +x.\n# Centimeters; the ground is z = 0 and left is +y.\n# The left claw is closed, the right one holds a pearl (not modeled): diameter 3.8, center (13.6, -3.6, 4.2).\nlet lift = 2 cm            # how far the body is raised\nlet body_z = 4 cm + lift   # height of the middle of the shell\nlet hip_z = 3.9 cm + lift  # heights of the legs' joints\nlet knee_z = 6.3 cm + lift\nlet foot_z = 0.38 cm\nlet hip_radius = 0.75 cm   # radii of the legs there\nlet knee_radius = 0.6 cm\nlet foot_radius = 0.38 cm\nlet claw_z = 4.2 cm        # height of the claws\n\n# the body\npart shell = ellipsoid half 5.2 cm, 6.6 cm, 2.3 cm\n  at (0 cm, 0 cm, body_z)\npart shell_front = ellipsoid half 3.4 cm, 5.2 cm, 1.8 cm\n  at (2.6 cm, 0 cm, body_z)\nblend shell_front with shell 0.8 cm everywhere\npart belly = ellipsoid half 4.2 cm, 4.8 cm, 1.5 cm\n  at (-0.6 cm, 0 cm, body_z - 1 cm)\nblend belly with shell 0.6 cm everywhere\nblend belly with shell_front 0.6 cm everywhere\n\n# the eyes\npart eye_left = sweep radius 0.4 cm -> 0.5 cm\n  at (5.2 cm, 1.5 cm, 4.6 cm + lift)\n  to (6 cm, 1.8 cm, 6.1 cm + lift)\npart eye_right = mirror of eye_left across y = 0 cm\nblend eye_left with shell_front 0.3 cm everywhere\nblend eye_right with shell_front 0.3 cm everywhere\n\n# the legs, from front to back\npart leg_left_1_upper = sweep radius hip_radius -> knee_radius\n  at (2.9 cm, 5.2 cm, hip_z)\n  to (3.8 cm, 9.3 cm, knee_z)\npart leg_left_1_lower = sweep radius knee_radius -> foot_radius\n  at (3.8 cm, 9.3 cm, knee_z)\n  to (5.2 cm, 12.2 cm, foot_z)\npart leg_right_1_upper = mirror of leg_left_1_upper across y = 0 cm\npart leg_right_1_lower = mirror of leg_left_1_lower across y = 0 cm\nblend leg_left_1_upper with shell 0.4 cm everywhere\nblend leg_right_1_upper with shell 0.4 cm everywhere\npart leg_left_2_upper = sweep radius hip_radius -> knee_radius\n  at (1 cm, 5.2 cm, hip_z)\n  to (1.1 cm, 9.3 cm, knee_z)\npart leg_left_2_lower = sweep radius knee_radius -> foot_radius\n  at (1.1 cm, 9.3 cm, knee_z)\n  to (1.2 cm, 13.4 cm, foot_z)\npart leg_right_2_upper = mirror of leg_left_2_upper across y = 0 cm\npart leg_right_2_lower = mirror of leg_left_2_lower across y = 0 cm\nblend leg_left_2_upper with shell 0.4 cm everywhere\nblend leg_right_2_upper with shell 0.4 cm everywhere\npart leg_left_3_upper = sweep radius hip_radius -> knee_radius\n  at (-0.9 cm, 5.2 cm, hip_z)\n  to (-1.6 cm, 9.3 cm, knee_z)\npart leg_left_3_lower = sweep radius knee_radius -> foot_radius\n  at (-1.6 cm, 9.3 cm, knee_z)\n  to (-3.2 cm, 13 cm, foot_z)\npart leg_right_3_upper = mirror of leg_left_3_upper across y = 0 cm\npart leg_right_3_lower = mirror of leg_left_3_lower across y = 0 cm\nblend leg_left_3_upper with shell 0.4 cm everywhere\nblend leg_right_3_upper with shell 0.4 cm everywhere\npart leg_left_4_upper = sweep radius hip_radius -> knee_radius\n  at (-2.8 cm, 4.85 cm, hip_z)\n  to (-4.3 cm, 8.8 cm, knee_z)\npart leg_left_4_lower = sweep radius knee_radius -> foot_radius\n  at (-4.3 cm, 8.8 cm, knee_z)\n  to (-7.2 cm, 11 cm, foot_z)\npart leg_right_4_upper = mirror of leg_left_4_upper across y = 0 cm\npart leg_right_4_lower = mirror of leg_left_4_lower across y = 0 cm\nblend leg_left_4_upper with shell 0.4 cm everywhere\nblend leg_right_4_upper with shell 0.4 cm everywhere\n\n# the arms, from the raised shoulders down to the claws\npart arm_left = sweep radius 0.95 cm -> 0.85 cm -> 0.75 cm\n  at (4 cm, 4.4 cm, 3.9 cm + lift)\n  to (7.6, 7.2, 4.4) cm\n  to (9.6 cm, 5.6 cm, claw_z)\npart arm_right = sweep radius 0.95 cm -> 0.85 cm -> 0.75 cm\n  at (4 cm, -4.4 cm, 3.9 cm + lift)\n  to (7.6, -7.2, 4.4) cm\n  to (8.95 cm, -6 cm, claw_z)\nblend arm_left with shell 0.5 cm everywhere\nblend arm_left with shell_front 0.5 cm everywhere\nblend arm_left with leg_left_1_upper 0.5 cm everywhere\nblend arm_right with shell 0.5 cm everywhere\nblend arm_right with shell_front 0.5 cm everywhere\nblend arm_right with leg_right_1_upper 0.5 cm everywhere\n\n# the left claw, closed\npart palm_left = ellipsoid half 2.1 cm, 1.45 cm, 1.25 cm\n  turn z -35 deg\n  at (10.8 cm, 4.5 cm, claw_z)\nblend palm_left with arm_left 0.4 cm everywhere\npart finger_left = sweep radius 0.72 cm -> 0.55 cm -> 0.38 cm\n  at (11.6 cm, 4.7 cm, claw_z)\n  to (13.6 cm, 4.4 cm, claw_z)\n  to (14.9 cm, 3.2 cm, claw_z)\nblend finger_left with palm_left 0.2 cm everywhere\npart thumb_left = sweep radius 0.65 cm -> 0.52 cm -> 0.36 cm\n  at (11.4 cm, 3.4 cm, claw_z)\n  to (12.9 cm, 2.9 cm, claw_z)\n  to (14.4 cm, 2.6 cm, claw_z)\nblend thumb_left with palm_left 0.2 cm everywhere\nblend thumb_left with finger_left 0.2 cm everywhere\n\n# the right claw, bent around the pearl with about 0.12 cm of air\npart palm_right = ellipsoid half 1.9 cm, 1.6 cm, 1.3 cm\n  turn z 25 deg\n  at (9.884 cm, -5.333 cm, claw_z)\nblend palm_right with arm_right 0.4 cm everywhere\npart finger_right = sweep radius 0.85 cm -> 0.38 cm\n  at (10.53 cm, -5.77 cm, claw_z)\n  to (11.98 cm, -5.914 cm, claw_z)\n  to (13.27 cm, -6.29 cm, claw_z)\n  to (14.573 cm, -6.008 cm, claw_z)\n  to (15.525 cm, -5.159 cm, claw_z)\nblend finger_right with palm_right 0.3 cm everywhere\npart thumb_right = sweep radius 0.78 cm -> 0.38 cm\n  at (10.534 cm, -4.373 cm, claw_z)\n  to (10.881 cm, -2.872 cm, claw_z)\n  to (11.701 cm, -1.634 cm, claw_z)\n  to (13.004 cm, -1.02 cm, claw_z)\n  to (14.394 cm, -1.157 cm, claw_z)\n  to (15.48 cm, -1.966 cm, claw_z)\nblend thumb_right with palm_right 0.3 cm everywhere\nblend thumb_right with finger_right 0.2 cm everywhere\n\n# the sea snail: a spiral of 3.5 turns that shrinks to 0.68 per turn towards its tip,\n# around an axis that leans back, 55 deg above level. 12 points per turn.\nlet s0 = 1.85 cm           # radius of the tube at the start of each turn\nlet s1 = s0*0.68\nlet s2 = s1*0.68\nlet s3 = s2*0.68\nlet tip_x = -2.7 cm - 1.77816*s0   # where the spiral would shrink to nothing\nlet tip_z = 8.1 cm + 2.53952*s0\npart snail = sweep radius s0 -> s0*0.2593\n  at (tip_x + 2.35160*s0, 0 cm, tip_z - 2.13800*s0)\n  to (tip_x + 2.20283*s0, 0.33893*s0, tip_z - 2.12246*s0)\n  to (tip_x + 1.93632*s0, 0.56848*s0, tip_z - 2.19315*s0)\n  to (tip_x + 1.61471*s0, 0.63566*s0, tip_z - 2.30609*s0)\n  to (tip_x + 1.31151*s0, 0.53309*s0, tip_z - 2.40969*s0)\n  to (tip_x + 1.09128*s0, 0.29804*s0, tip_z - 2.45861*s0)\n  to (tip_x + 0.99344*s0, 0 cm, tip_z - 2.42524*s0)\n  to (tip_x + 1.02335*s0, -0.27949*s0, tip_z - 2.30556*s0)\n  to (tip_x + 1.15329*s0, -0.46877*s0, tip_z - 2.11898*s0)\n  to (tip_x + 1.33150*s0, -0.52417*s0, tip_z - 1.90162*s0)\n  to (tip_x + 1.49731*s0, -0.43959*s0, tip_z - 1.69591*s0)\n  to (tip_x + 1.59733*s0, -0.24577*s0, tip_z - 1.53905*s0)\n  to (tip_x + 2.35160*s1, 0 cm, tip_z - 2.13800*s1)\n  to (tip_x + 2.20283*s1, 0.33893*s1, tip_z - 2.12246*s1)\n  to (tip_x + 1.93632*s1, 0.56848*s1, tip_z - 2.19315*s1)\n  to (tip_x + 1.61471*s1, 0.63566*s1, tip_z - 2.30609*s1)\n  to (tip_x + 1.31151*s1, 0.53309*s1, tip_z - 2.40969*s1)\n  to (tip_x + 1.09128*s1, 0.29804*s1, tip_z - 2.45861*s1)\n  to (tip_x + 0.99344*s1, 0 cm, tip_z - 2.42524*s1)\n  to (tip_x + 1.02335*s1, -0.27949*s1, tip_z - 2.30556*s1)\n  to (tip_x + 1.15329*s1, -0.46877*s1, tip_z - 2.11898*s1)\n  to (tip_x + 1.33150*s1, -0.52417*s1, tip_z - 1.90162*s1)\n  to (tip_x + 1.49731*s1, -0.43959*s1, tip_z - 1.69591*s1)\n  to (tip_x + 1.59733*s1, -0.24577*s1, tip_z - 1.53905*s1)\n  to (tip_x + 2.35160*s2, 0 cm, tip_z - 2.13800*s2)\n  to (tip_x + 2.20283*s2, 0.33893*s2, tip_z - 2.12246*s2)\n  to (tip_x + 1.93632*s2, 0.56848*s2, tip_z - 2.19315*s2)\n  to (tip_x + 1.61471*s2, 0.63566*s2, tip_z - 2.30609*s2)\n  to (tip_x + 1.31151*s2, 0.53309*s2, tip_z - 2.40969*s2)\n  to (tip_x + 1.09128*s2, 0.29804*s2, tip_z - 2.45861*s2)\n  to (tip_x + 0.99344*s2, 0 cm, tip_z - 2.42524*s2)\n  to (tip_x + 1.02335*s2, -0.27949*s2, tip_z - 2.30556*s2)\n  to (tip_x + 1.15329*s2, -0.46877*s2, tip_z - 2.11898*s2)\n  to (tip_x + 1.33150*s2, -0.52417*s2, tip_z - 1.90162*s2)\n  to (tip_x + 1.49731*s2, -0.43959*s2, tip_z - 1.69591*s2)\n  to (tip_x + 1.59733*s2, -0.24577*s2, tip_z - 1.53905*s2)\n  to (tip_x + 2.35160*s3, 0 cm, tip_z - 2.13800*s3)\n  to (tip_x + 2.20283*s3, 0.33893*s3, tip_z - 2.12246*s3)\n  to (tip_x + 1.93632*s3, 0.56848*s3, tip_z - 2.19315*s3)\n  to (tip_x + 1.61471*s3, 0.63566*s3, tip_z - 2.30609*s3)\n  to (tip_x + 1.31151*s3, 0.53309*s3, tip_z - 2.40969*s3)\n  to (tip_x + 1.09128*s3, 0.29804*s3, tip_z - 2.45861*s3)\n  to (tip_x + 0.99344*s3, 0 cm, tip_z - 2.42524*s3)\nblend snail with shell 0.4 cm everywhere\n\n# flat at the ground\ncutter ground = box 60 cm x 60 cm x 10 cm\n  at (0, 0, 0) cm\n  anchor top\ncut ground from all\n"
+ },
+ {
+  "task": "q5",
+  "cond": "C",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 6,
+  "bad_builds": 0,
+  "tools": {
+   "profile": 1,
+   "thickness": 2,
+   "section": 29,
+   "explain": 4,
+   "view": 6,
+   "build": 6
+  },
+  "out_tokens": 27863,
+  "cost": 1.1067646,
+  "seconds": 1349,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = 9.8233e-05; highest z = 12.335"
+   ],
+   [
+    "pearl_free",
+    true,
+    "its centre is in air = yes; distance to the claw = 2.0295"
+   ],
+   [
+    "grip",
+    true,
+    "claw on the left = 2.0365; claw on the right = 2.035"
+   ],
+   [
+    "caught",
+    true,
+    "the disc fits at the start = yes; it can get out = yes"
+   ],
+   [
+    "raised",
+    true,
+    "underside higher by = 2..2"
+   ],
+   [
+    "feet",
+    true,
+    "feet = 8; from its old place = 0.0090259..0.014017"
+   ],
+   [
+    "legs",
+    true,
+    "regions at z=2 = 8; thickness = 0.88319..0.90206"
+   ],
+   [
+    "snail",
+    true,
+    "volume added on the back = 64.889"
+   ],
+   [
+    "balance",
+    true,
+    "x of the centre of mass = 1.0281"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ]
+  ],
+  "final_text": "# A crab on eight legs with two claws and a sea snail on its back, looking towards +x.\n# Centimeters; the ground is z = 0 and left is +y.\n# The left claw is closed, the right one holds a pearl (not modeled).\nlift = 2.0           # how far the crab has raised its body\nhip_z = 3.9 + lift   # heights of the legs' joints\nknee_z = 6.3 + lift\nfoot_z = 0.38\nhip_radius = 0.75    # radii of the legs there\nknee_radius = 0.6\nfoot_radius = 0.38\nclaw_z = 4.2         # height of the claws, which stay when the body rises\n\npearl = (13.6, -3.6, 4.2)\npearl_radius = 1.9\n\nsnail_base = (-2.4, 0, 8.65)   # middle of the snail's first full whorl\nsnail_lean = 13                # degrees that its tip leans back\nsnail_size = 0.97              # scales the whorls sideways\nsnail_height = 4.3             # from that whorl to where the spiral would end in a point\nsnail_start = -0.4             # turns; what is before 0 sinks into the crab's back\nsnail_end = 3.3\nwhorl_ratio = 0.62             # size of each whorl compared with the one below\n\ndef around_pearl(p, start, end, r_start, r_end, air_start, air_end):\n    # a tapered limb that bends around the pearl, in the plane of its center.\n    # start, end: angles in degrees, counterclockwise from +x. The air falls to air_end after 40 % of the way.\n    points = []\n    radii = []\n    n = 14\n    for i in range(n + 1):\n        t = i/n\n        r = r_start + (r_end - r_start)*t\n        air = air_end + (air_start - air_end)*max(0, 1 - t/0.4)\n        a = np.radians(start + (end - start)*t)\n        reach = pearl_radius + air + r\n        points.append((pearl[0] + reach*np.cos(a), pearl[1] + reach*np.sin(a), pearl[2]))\n        radii.append(r)\n    return sweep(p, points, radii)\n\ndef snail(p):\n    # a tube that winds up around a core and gets smaller in proportion\n    q = turn(move(p, snail_base), 'y', -snail_lean)\n    points = []\n    radii = []\n    n = 64\n    for i in range(n + 1):\n        turns = snail_start + (snail_end - snail_start)*i/n\n        s = whorl_ratio**turns\n        a = 2*np.pi*turns + np.radians(84)\n        points.append((1.75*snail_size*s*np.cos(a), 1.75*snail_size*s*np.sin(a), snail_height*(1 - s)))\n        radii.append(max(1.38*snail_size*s, 0.33))\n    s = whorl_ratio**snail_end\n    core = cone(q, (0, 0, 0), (0, 0, snail_height*(1 - s)), 1.75*snail_size, 0.36)\n    return union(sweep(q, points, radii), core)\n\ndef sdf(p):\n    # the body\n    shell = ellipsoid(move(p, (0, 0, 4 + lift)), 5.2, 6.6, 2.3)\n    d = shell\n    shell_front = ellipsoid(move(p, (2.6, 0, 4 + lift)), 3.4, 5.2, 1.8)\n    d = union(d, smooth_union(shell_front, shell, 0.8))\n    belly = ellipsoid(move(p, (-0.6, 0, 3 + lift)), 4.2, 4.8, 1.5)\n    d = union(d, smooth_union(belly, union(shell, shell_front), 0.6))\n\n    # the snail, grown onto the back\n    d = union(d, smooth_union(snail(p), shell, 0.5))\n\n    for side in (1, -1):    # left, right\n        # the eyes\n        eye = cone(p, (5.2, 1.5*side, 4.6 + lift), (6, 1.8*side, 6.1 + lift), 0.4, 0.5)\n        d = union(d, smooth_union(eye, shell_front, 0.3))\n\n        # the legs, from front to back\n        legs = [((2.9, 5.2), (3.8, 9.3), (5.2, 12.2)),\n                ((1, 5.2), (1.1, 9.3), (1.2, 13.4)),\n                ((-0.9, 5.2), (-1.6, 9.3), (-3.2, 13)),\n                ((-2.8, 4.85), (-4.3, 8.8), (-7.2, 11))]    # x and y of hip, knee and foot\n        uppers = []\n        for hip, knee, foot in legs:\n            hip = (hip[0], hip[1]*side, hip_z)\n            knee = (knee[0], knee[1]*side, knee_z)\n            foot = (foot[0], foot[1]*side, foot_z)\n            leg_upper = cone(p, hip, knee, hip_radius, knee_radius)\n            leg_lower = cone(p, knee, foot, knee_radius, foot_radius)\n            d = union(d, smooth_union(leg_upper, shell, 0.4), leg_lower)\n            uppers.append(leg_upper)\n\n        # the arms with their claws: the shoulder rises with the body, elbow and wrist stay\n        arm = sweep(p, [(4, 4.4*side, 3.9 + lift), (7.6, 7.2*side, 4.4), (9.6, 5.6*side, claw_z)], [0.95, 0.85, 0.75])\n        d = union(d, smooth_union(arm, union(shell, shell_front, uppers[0]), 0.5))\n        if side == 1:    # the closed claw\n            palm = ellipsoid(turn(move(p, (10.8, 4.5, claw_z)), 'z', -35), 2.1, 1.45, 1.25)\n            finger = sweep(p, [(11.6, 4.7, claw_z), (13.6, 4.4, claw_z), (14.9, 3.2, claw_z)], [0.72, 0.55, 0.38])\n            thumb = sweep(p, [(11.4, 3.4, claw_z), (12.9, 2.9, claw_z), (14.4, 2.6, claw_z)], [0.65, 0.52, 0.36])\n            k = 0.2\n        else:            # the claw with the pearl: palm behind it, finger on the right, thumb on the left\n            palm = ellipsoid(turn(move(p, (9.94, -5.43, claw_z)), 'z', 26.6), 1.95, 1.5, 1.25)\n            finger = around_pearl(p, 215, 320, 0.72, 0.38, 0.3, 0.14)\n            thumb = around_pearl(p, 193, 48, 0.68, 0.36, 0.3, 0.14)\n            k = 0.35\n        d = union(d, smooth_union(palm, arm, 0.4))\n        d = union(d, smooth_union(finger, palm, k))\n        d = union(d, smooth_union(thumb, union(palm, finger), k))\n\n    # flat at the ground\n    ground = box(move(p, (0, 0, -5)), 60, 60, 10)\n    return cut(d, ground)\n"
+ },
+ {
+  "task": "q5",
+  "cond": "D",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 6,
+  "bad_builds": 2,
+  "tools": {
+   "view": 10,
+   "build": 6
+  },
+  "out_tokens": 27544,
+  "cost": 0.9268679999999999,
+  "seconds": 530,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = 9.8233e-05; highest z = 11.927"
+   ],
+   [
+    "pearl_free",
+    true,
+    "its centre is in air = yes; distance to the claw = 2.0185"
+   ],
+   [
+    "grip",
+    true,
+    "claw on the left = 2.0277; claw on the right = 2.0292"
+   ],
+   [
+    "caught",
+    true,
+    "the disc fits at the start = yes; it can get out = yes"
+   ],
+   [
+    "raised",
+    true,
+    "underside higher by = 2..2"
+   ],
+   [
+    "feet",
+    true,
+    "feet = 8; from its old place = 0.0090259..0.014017"
+   ],
+   [
+    "legs",
+    true,
+    "regions at z=2 = 8; thickness = 0.88319..0.90206"
+   ],
+   [
+    "snail",
+    true,
+    "volume added on the back = 66.132"
+   ],
+   [
+    "balance",
+    true,
+    "x of the centre of mass = 0.88696"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ]
+  ],
+  "final_text": "# A crab on eight legs with a sea snail on its back, looking towards +x; the right claw holds a pearl (not modeled).\n# Centimeters; the ground is z = 0 and left is +y.\nlift = 2.0           # how far the body is raised; feet and claws stay\nhip_z = 3.9 + lift   # heights of the legs' joints\nknee_z = 6.3 + lift\nfoot_z = 0.38\nhip_radius = 0.75    # radii of the legs there\nknee_radius = 0.6\nfoot_radius = 0.38\nclaw_z = 4.2         # height of the claws\npearl = (13.6, -3.6, 4.2)\npearl_radius = 1.9\npearl_gap = 0.13     # air between the pearl and the finger and thumb\nsnail_size = 1.025   # sets the snail's volume: 66 cubic centimeters outside the crab\n\ndef around_pearl(start, end, r0, r1, n):\n    # a limb that follows the pearl at its height; angles counterclockwise from +x\n    points = []\n    radii = []\n    for i in range(n + 1):\n        a = np.radians(start + (end - start)*i/n)\n        r = r0 + (r1 - r0)*i/n\n        gap = pearl_gap + 0.2*max(0, -np.cos(a))    # more air in front of the palm\n        R = pearl_radius + gap + r\n        points.append((pearl[0] + R*np.cos(a), pearl[1] + R*np.sin(a), pearl[2]))\n        radii.append(r)\n    return points, radii\n\ndef snail_shell(p, size):\n    # a tube that winds up around an axis leaning back, and shrinks by the same factor each turn\n    foot = np.array([-3.2, 0, 8.6])\n    u = np.array([-0.5, 0, 0.8660254])     # the axis\n    e1 = np.array([0.8660254, 0, 0.5])\n    e2 = np.array([0, 1.0, 0])\n    H = 4.0*size\n    R = 1.9*size\n    points = []\n    radii = []\n    n = 45\n    for i in range(n + 1):\n        turns = 3.6*i/n\n        s = 1.7**(-turns)\n        a = np.radians(-30 - 360*turns)\n        points.append(foot + H*(1 - s)*u + R*s*(np.cos(a)*e1 + np.sin(a)*e2))\n        radii.append(1.5*size*s)\n    whorls = sweep(p, points, radii)\n    core = cone(p, foot - 1.5*u, foot + 0.85*H*u, 1.9*size, 0.3*size)    # fills the middle, down into the back\n    return union(whorls, core)\n\ndef sdf(p):\n    # the body\n    shell = ellipsoid(move(p, (0, 0, 4 + lift)), 5.2, 6.6, 2.3)\n    d = shell\n    shell_front = ellipsoid(move(p, (2.6, 0, 4 + lift)), 3.4, 5.2, 1.8)\n    d = union(d, smooth_union(shell_front, shell, 0.8))\n    belly = ellipsoid(move(p, (-0.6, 0, 3 + lift)), 4.2, 4.8, 1.5)\n    d = union(d, smooth_union(belly, union(shell, shell_front), 0.6))\n\n    # the sea snail\n    d = union(d, smooth_union(snail_shell(p, snail_size), shell, 0.4))\n\n    for side in (1, -1):    # left, right\n        # the eyes\n        eye = cone(p, (5.2, 1.5*side, 4.6 + lift), (6, 1.8*side, 6.1 + lift), 0.4, 0.5)\n        d = union(d, smooth_union(eye, shell_front, 0.3))\n\n        # the legs, from front to back\n        legs = [((2.9, 5.2), (3.8, 9.3), (5.2, 12.2)),\n                ((1, 5.2), (1.1, 9.3), (1.2, 13.4)),\n                ((-0.9, 5.2), (-1.6, 9.3), (-3.2, 13)),\n                ((-2.8, 4.85), (-4.3, 8.8), (-7.2, 11))]    # x and y of hip, knee and foot\n        uppers = []\n        for hip, knee, foot in legs:\n            hip = (hip[0], hip[1]*side, hip_z)\n            knee = (knee[0], knee[1]*side, knee_z)\n            foot = (foot[0], foot[1]*side, foot_z)\n            leg_upper = cone(p, hip, knee, hip_radius, knee_radius)\n            leg_lower = cone(p, knee, foot, knee_radius, foot_radius)\n            d = union(d, smooth_union(leg_upper, shell, 0.4), leg_lower)\n            uppers.append(leg_upper)\n\n        # the arms with their claws: the left one closed, the right one around the pearl\n        if side == 1:\n            wrist = (9.6, 5.6, claw_z)\n            palm_at = (10.8, 4.5, claw_z)\n            palm_turn = -35\n            finger_points = [(11.6, 4.7, claw_z), (13.6, 4.4, claw_z), (14.9, 3.2, claw_z)]\n            finger_radii = [0.72, 0.55, 0.38]\n            thumb_points = [(11.4, 3.4, claw_z), (12.9, 2.9, claw_z), (14.4, 2.6, claw_z)]\n            thumb_radii = [0.65, 0.52, 0.36]\n        else:\n            wrist = (8.8, -6.05, claw_z)\n            palm_at = (9.62, -5.1, claw_z)\n            palm_turn = 30\n            finger_points, finger_radii = around_pearl(-155, -38, 0.72, 0.38, 12)\n            thumb_points, thumb_radii = around_pearl(195, 40, 0.65, 0.36, 14)\n        # the shoulder rises with the body, elbow and wrist stay\n        arm = sweep(p, [(4, 4.4*side, 3.9 + lift), (7.6, 7.2*side, 4.4), wrist], [0.95, 0.85, 0.75])\n        d = union(d, smooth_union(arm, union(shell, shell_front, uppers[0]), 0.5))\n        palm = ellipsoid(turn(move(p, palm_at), 'z', palm_turn), 2.1, 1.45, 1.25)\n        d = union(d, smooth_union(palm, arm, 0.4))\n        finger = sweep(p, finger_points, finger_radii)\n        d = union(d, smooth_union(finger, palm, 0.2))\n        thumb = sweep(p, thumb_points, thumb_radii)\n        d = union(d, smooth_union(thumb, union(palm, finger), 0.2))\n\n    # flat at the ground\n    ground = box(move(p, (0, 0, -5)), 60, 60, 10)\n    return cut(d, ground)\n"
+ },
+ {
+  "task": "q6",
+  "cond": "A",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 4,
+  "bad_builds": 0,
+  "tools": {
+   "profile": 1,
+   "thickness": 3,
+   "section": 6,
+   "explain": 3,
+   "view": 1,
+   "build": 4,
+   "clearance": 1
+  },
+  "out_tokens": 23719,
+  "cost": 0.9394988,
+  "seconds": 393,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -1.5e-08; highest z = 2.532"
+   ],
+   [
+    "gauge_amount",
+    true,
+    "a hollow that holds water in the south = yes; liters = 6.0007"
+   ],
+   [
+    "gauge_opening",
+    true,
+    "a hollow that holds water in the south = yes; mean width = 0.19999; difference of the widths = 3.9423e-06"
+   ],
+   [
+    "gauge_rim",
+    true,
+    "a hollow that holds water in the south = yes; water level = 1.772"
+   ],
+   [
+    "free_sky",
+    true,
+    "a hollow that holds water in the south = yes; rays that meet the solid = 0"
+   ],
+   [
+    "gauge_walls",
+    true,
+    "a hollow that holds water in the south = yes; walls and bottom = 0.052997..0.087232"
+   ],
+   [
+    "stone_and_pad",
+    true,
+    "top of the pad = 0.4; top of the stone = 0.35; solid below the pad = yes"
+   ],
+   [
+    "balance",
+    true,
+    "inside the triangle of the feet = 0.35931"
+   ],
+   [
+    "low_weight",
+    true,
+    "height of the centre of mass = 0.97172"
+   ],
+   [
+    "ballast_gap",
+    true,
+    "a ballast between the legs = yes; distance to the legs = 0.14736"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ]
+  ],
+  "final_text": "# A weather station on a tripod. Meters; the ground is z = 0 and y is north.\nlet leg_out = 80 cm        # the feet, from the mast\nlet strut_out = 42 cm      # the outer ends of the struts, from the mast\nlet stone_top = 35 cm      # the stone under the northern leg\nlet arm_z = 2.15 m         # height of the cross arm\nlet shield_x = -58 cm      # the sun shield\nlet vane_x = 58 cm         # the wind vane: its post and the height of its rod\nlet vane_z = 2.36 m\nlet cup_z = 2.48 m         # height of the cup wheel\n\npart mast = cylinder radius 3.5 cm height 1.47 m\n  at (0, 0, 0.95) m\n  anchor bottom\npart hub = cylinder radius 9 cm height 18 cm\n  at (0, 0, 0.98) m\n  anchor bottom\npart hub_low = cylinder radius 5.5 cm height 8 cm\n  at (0, 0, 0.5) m\n  anchor bottom\npart hub_rod = cylinder radius 3 cm height 48 cm\n  at (0, 0, 0.52) m\n  anchor bottom\n\n# the ballast: a heavy disc that hangs on a neck below hub_low, set off to the north against the pull of the gauge\n# center of mass without the stone: about (-0.01, -0.04, 0.97) m\npart ballast = cylinder radius 27 cm height 20 cm\n  at (0, 0.2, 0.25) m\n  anchor bottom\n  chamfer 1.5 cm\npart ballast_neck = cylinder radius 5 cm height 12 cm\n  at (0, 0, 0.4) m\n  anchor bottom\n\n# the block of stone under the northern leg\npart stone = extrude (-260,620) (-120,590) (130,605) (250,600) (280,800) (240,1020) (50,1060) (-240,1030) (-270,900) mm height stone_top\n  at (0, 0, 0) m\n\n# the tripod: three legs 120 degrees apart, the first to the north; each has a pad at its foot and a strut\n# leg 1 stands on the stone; its pad shows 5 cm and goes 2 cm into the stone, its strut ends on the axis of the leg\npart leg_1 = sweep radius 3 cm\n  at (0, 0.05, 1.07) m\n  to (0, leg_out, stone_top + 6 cm)\npart pad_1 = cylinder radius 8.5 cm height 7 cm\n  at (0, leg_out, stone_top + 5 cm)\n  anchor top\npart strut_1 = sweep radius 2.5 cm\n  at (0, 0, 0.54) m\n  to (0, strut_out, 74 cm)\npart leg_2 = sweep radius 3 cm\n  at (-0.043, -0.025, 1.07) m\n  to (-0.866*leg_out, -0.5*leg_out, 6 cm)\npart pad_2 = cylinder radius 8.5 cm height 5 cm\n  at (-0.866*leg_out, -0.5*leg_out, 0)\n  anchor bottom\npart strut_2 = sweep radius 2.5 cm\n  at (0, 0, 0.54) m\n  to (-0.866*strut_out, -0.5*strut_out, 56.5 cm)\npart leg_3 = mirror of leg_2 across x = 0 m\npart pad_3 = mirror of pad_2 across x = 0 m\npart strut_3 = mirror of strut_2 across x = 0 m\n\npart cross_arm = sweep radius 2.8 cm\n  at (-0.62 m, 0, arm_z)\n  to (0.62 m, 0, arm_z)\n\n# the sun shield: a rod with three cones, each with flat ends, radius 11 cm at the bottom and 7.5 cm at the top\npart shield_rod = cylinder radius 3 cm height 45 cm\n  at (shield_x, 0, arm_z)\n  anchor top\npart shield_1 = sweep radius 13.039 cm -> 6.327 cm\n  at (shield_x, 0, 1.65 m)\n  to (shield_x, 0, 1.775 m)\ncutter below_shield_1 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.72 m)\n  anchor top\ncutter above_shield_1 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.775 m)\n  anchor bottom\ncut below_shield_1 from shield_1\ncut above_shield_1 from shield_1\npart shield_2 = sweep radius 13.039 cm -> 6.327 cm\n  at (shield_x, 0, 1.76 m)\n  to (shield_x, 0, 1.885 m)\ncutter below_shield_2 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.83 m)\n  anchor top\ncutter above_shield_2 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.885 m)\n  anchor bottom\ncut below_shield_2 from shield_2\ncut above_shield_2 from shield_2\npart shield_3 = sweep radius 13.039 cm -> 6.327 cm\n  at (shield_x, 0, 1.87 m)\n  to (shield_x, 0, 1.995 m)\ncutter below_shield_3 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.94 m)\n  anchor top\ncutter above_shield_3 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.995 m)\n  anchor bottom\ncut below_shield_3 from shield_3\ncut above_shield_3 from shield_3\n\n# the wind vane\npart vane_post = cylinder radius 2.6 cm height 24 cm\n  at (vane_x, 0, vane_z)\n  anchor top\npart vane_rod = sweep radius 2.4 cm\n  at (0.42 m, 0, vane_z)\n  to (0.86 m, 0, vane_z)\npart vane_tail = box 0.19 m x 0.048 m x 0.2 m\n  at (0.855 m, 0, vane_z)\npart vane_weight = ellipsoid half 4.5 cm, 4 cm, 4 cm\n  at (0.42 m, 0, vane_z)\n\n# the cup wheel at the top of the mast\npart wind_hub = cylinder radius 4 cm height 12 cm\n  at mast.top\n  embed 2 cm\npart cup_arm_1 = sweep radius 2.4 cm\n  at (0, 0, cup_z)\n  to (0.165 m, 0.095 m, cup_z)\npart cup_1 = sphere radius 5.2 cm\n  at (0.165 m, 0.095 m, cup_z)\npart cup_arm_2 = mirror of cup_arm_1 across x = 0 m\npart cup_2 = mirror of cup_1 across x = 0 m\npart cup_arm_3 = sweep radius 2.4 cm\n  at (0, 0, cup_z)\n  to (0, -0.19 m, cup_z)\npart cup_3 = copy of cup_1\n  at (0, -0.19 m, cup_z)\n\n# box for the electronics, on the mast\npart logger = box 0.22 m x 0.14 m x 0.32 m\n  at (0, 0.1, 1.44) m\npart logger_roof = box 0.28 m x 0.2 m x 0.05 m\n  at logger.top\n  embed 2 cm\n\n# the rain gauge, south of the mast; far enough out that the 45 degree cone over its opening misses cup_3:\n# gauge_out >= gauge_r + 0.19 + 0.052*sqrt(2) + cup_z - gauge_rim = 1.072 m\nlet gauge_out = 1.12 m\nlet gauge_rim = 1.772 m\nlet gauge_r = 10 cm        # inner radius\nlet gauge_deep = 19.1 cm   # pi * r^2 * depth = 6.0 liters\nlet gauge_wall = 5.3 cm    # walls and bottom\npart gauge = cylinder radius gauge_r + gauge_wall height gauge_deep + gauge_wall\n  at (0, -gauge_out, gauge_rim)\n  anchor top\ncutter gauge_inside = cylinder radius gauge_r height gauge_deep + 10 cm\n  at (0, -gauge_out, gauge_rim - gauge_deep)\n  anchor bottom\npart gauge_arm = sweep radius 2.8 cm\n  at (0, 0, 1.35 m)\n  to (0, -gauge_out + 13.5 cm, 1.68 m)\ncut gauge_inside from gauge\ncut gauge_inside from gauge_arm\n\nrequire pieces = 1\nrequire thickness(gauge) >= 4.5 cm\nrequire thickness(gauge_arm) >= 4.5 cm\nrequire top(stone) = 35 cm\nrequire bottom = 0 cm\nrequire bottom(ballast) >= 10 cm\nrequire clearance(ballast, leg_1) >= 6 cm\nrequire clearance(ballast, leg_2) >= 6 cm\nrequire clearance(ballast, leg_3) >= 6 cm\nrequire clearance(ballast, stone) >= 5 cm\n"
+ },
+ {
+  "task": "q6",
+  "cond": "B",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "view": 3,
+   "build": 3
+  },
+  "out_tokens": 17973,
+  "cost": 0.6202558,
+  "seconds": 241,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -1.5e-08; highest z = 2.532"
+   ],
+   [
+    "gauge_amount",
+    true,
+    "a hollow that holds water in the south = yes; liters = 6.0004"
+   ],
+   [
+    "gauge_opening",
+    true,
+    "a hollow that holds water in the south = yes; mean width = 0.19999; difference of the widths = 2.076e-06"
+   ],
+   [
+    "gauge_rim",
+    true,
+    "a hollow that holds water in the south = yes; water level = 1.78"
+   ],
+   [
+    "free_sky",
+    true,
+    "a hollow that holds water in the south = yes; rays that meet the solid = 0"
+   ],
+   [
+    "gauge_walls",
+    true,
+    "a hollow that holds water in the south = yes; walls and bottom = 0.049995..1.035"
+   ],
+   [
+    "stone_and_pad",
+    true,
+    "top of the pad = 0.4; top of the stone = 0.35; solid below the pad = yes"
+   ],
+   [
+    "balance",
+    true,
+    "inside the triangle of the feet = 0.35262"
+   ],
+   [
+    "low_weight",
+    true,
+    "height of the centre of mass = 0.93886"
+   ],
+   [
+    "ballast_gap",
+    true,
+    "a ballast between the legs = yes; distance to the legs = 0.14812"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ]
+  ],
+  "final_text": "# A weather station on a tripod. Meters; the ground is z = 0 and y is north.\nlet leg_out = 80 cm        # the feet, from the mast\nlet strut_out = 42 cm      # the outer ends of the struts, from the mast\nlet stone_z = 35 cm        # top of the stone under the northern leg\nlet arm_z = 2.15 m         # height of the cross arm\nlet shield_x = -58 cm      # the sun shield\nlet vane_x = 58 cm         # the wind vane: its post and the height of its rod\nlet vane_z = 2.36 m\nlet cup_z = 2.48 m         # height of the cup wheel\nlet gauge_y = -1.10 m      # the rain gauge: its axis, rim, inner radius, depth and wall\nlet gauge_rim = 1.78 m\nlet gauge_r = 10 cm\nlet gauge_depth = 19.1 cm  # pi * 0.1^2 * 0.191 = 6.0 liters\nlet gauge_wall = 5 cm\n\npart mast = cylinder radius 3.5 cm height 1.47 m\n  at (0, 0, 0.95) m\n  anchor bottom\npart hub = cylinder radius 9 cm height 18 cm\n  at (0, 0, 0.98) m\n  anchor bottom\npart hub_low = cylinder radius 5.5 cm height 8 cm\n  at (0, 0, 0.5) m\n  anchor bottom\npart hub_rod = cylinder radius 3 cm height 48 cm\n  at (0, 0, 0.52) m\n  anchor bottom\n\n# the ballast, about 50 liters: hangs below the lower hub on a short neck, set off to the north against the rain gauge\npart ballast = cylinder radius 24 cm height 28 cm\n  at (0, 0.15, 0.18) m\n  anchor bottom\n  round 3 cm\npart ballast_neck = cylinder radius 5 cm height 10 cm\n  at (0, 0, 0.44) m\n  anchor bottom\n\n# the stone under the northern leg: y from 0.60 to 1.04\npart stone = box 0.5 m x 0.44 m x stone_z\n  at (0, 0.82 m, 0)\n  anchor bottom\n\n# the tripod: three legs 120 degrees apart, the first to the north; each has a pad at its foot and a strut\n# the northern leg is shorter: its pad lies on the stone (5 cm show, 2 cm more are inside the stone)\npart leg_1 = sweep radius 3 cm\n  at (0, 0.05, 1.07) m\n  to (0, leg_out, stone_z + 6 cm)\npart pad_1 = cylinder radius 8.5 cm height 7 cm\n  at (0, leg_out, stone_z + 5 cm)\n  anchor top\npart strut_1 = sweep radius 2.5 cm\n  at (0, 0, 0.54) m\n  to (0, strut_out, 74 cm)\npart leg_2 = sweep radius 3 cm\n  at (-0.043, -0.025, 1.07) m\n  to (-0.866*leg_out, -0.5*leg_out, 6 cm)\npart pad_2 = cylinder radius 8.5 cm height 5 cm\n  at (-0.866*leg_out, -0.5*leg_out, 0)\n  anchor bottom\npart strut_2 = sweep radius 2.5 cm\n  at (0, 0, 0.54) m\n  to (-0.866*strut_out, -0.5*strut_out, 56.5 cm)\npart leg_3 = mirror of leg_2 across x = 0 m\npart pad_3 = mirror of pad_2 across x = 0 m\npart strut_3 = mirror of strut_2 across x = 0 m\n\npart cross_arm = sweep radius 2.8 cm\n  at (-0.62 m, 0, arm_z)\n  to (0.62 m, 0, arm_z)\n\n# the sun shield: a rod with three cones, each with flat ends, radius 11 cm at the bottom and 7.5 cm at the top\npart shield_rod = cylinder radius 3 cm height 45 cm\n  at (shield_x, 0, arm_z)\n  anchor top\npart shield_1 = sweep radius 13.039 cm -> 6.327 cm\n  at (shield_x, 0, 1.65 m)\n  to (shield_x, 0, 1.775 m)\ncutter below_shield_1 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.72 m)\n  anchor top\ncutter above_shield_1 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.775 m)\n  anchor bottom\ncut below_shield_1 from shield_1\ncut above_shield_1 from shield_1\npart shield_2 = sweep radius 13.039 cm -> 6.327 cm\n  at (shield_x, 0, 1.76 m)\n  to (shield_x, 0, 1.885 m)\ncutter below_shield_2 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.83 m)\n  anchor top\ncutter above_shield_2 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.885 m)\n  anchor bottom\ncut below_shield_2 from shield_2\ncut above_shield_2 from shield_2\npart shield_3 = sweep radius 13.039 cm -> 6.327 cm\n  at (shield_x, 0, 1.87 m)\n  to (shield_x, 0, 1.995 m)\ncutter below_shield_3 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.94 m)\n  anchor top\ncutter above_shield_3 = box 0.4 m x 0.4 m x 0.3 m\n  at (shield_x, 0, 1.995 m)\n  anchor bottom\ncut below_shield_3 from shield_3\ncut above_shield_3 from shield_3\n\n# the wind vane\npart vane_post = cylinder radius 2.6 cm height 24 cm\n  at (vane_x, 0, vane_z)\n  anchor top\npart vane_rod = sweep radius 2.4 cm\n  at (0.42 m, 0, vane_z)\n  to (0.86 m, 0, vane_z)\npart vane_tail = box 0.19 m x 0.048 m x 0.2 m\n  at (0.855 m, 0, vane_z)\npart vane_weight = ellipsoid half 4.5 cm, 4 cm, 4 cm\n  at (0.42 m, 0, vane_z)\n\n# the cup wheel at the top of the mast\npart wind_hub = cylinder radius 4 cm height 12 cm\n  at mast.top\n  embed 2 cm\npart cup_arm_1 = sweep radius 2.4 cm\n  at (0, 0, cup_z)\n  to (0.165 m, 0.095 m, cup_z)\npart cup_1 = sphere radius 5.2 cm\n  at (0.165 m, 0.095 m, cup_z)\npart cup_arm_2 = mirror of cup_arm_1 across x = 0 m\npart cup_2 = mirror of cup_1 across x = 0 m\npart cup_arm_3 = sweep radius 2.4 cm\n  at (0, 0, cup_z)\n  to (0, -0.19 m, cup_z)\npart cup_3 = copy of cup_1\n  at (0, -0.19 m, cup_z)\n\n# box for the electronics, on the mast\npart logger = box 0.22 m x 0.14 m x 0.32 m\n  at (0, 0.1, 1.44) m\npart logger_roof = box 0.28 m x 0.2 m x 0.05 m\n  at logger.top\n  embed 2 cm\n\n# the rain gauge: far enough south that the cup wheel stays below 45 degrees; its arm ends inside the wall\npart gauge = cylinder radius gauge_r + gauge_wall height gauge_depth + gauge_wall\n  at (0, gauge_y, gauge_rim)\n  anchor top\ncutter gauge_inside = cylinder radius gauge_r height gauge_depth + 10 cm\n  at (0, gauge_y, gauge_rim - gauge_depth)\n  anchor bottom\ncut gauge_inside from gauge\npart gauge_arm = sweep radius 3 cm\n  at (0, 0, 1.70) m\n  to (0, -0.96, 1.70) m\n"
+ },
+ {
+  "task": "q6",
+  "cond": "C",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "explain": 2,
+   "thickness": 1,
+   "section": 6,
+   "build": 3
+  },
+  "out_tokens": 16116,
+  "cost": 0.5843193999999999,
+  "seconds": 315,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -1.5e-08; highest z = 2.532"
+   ],
+   [
+    "gauge_amount",
+    true,
+    "a hollow that holds water in the south = yes; liters = 6"
+   ],
+   [
+    "gauge_opening",
+    true,
+    "a hollow that holds water in the south = yes; mean width = 0.19999; difference of the widths = 1.23e-07"
+   ],
+   [
+    "gauge_rim",
+    true,
+    "a hollow that holds water in the south = yes; water level = 1.78"
+   ],
+   [
+    "free_sky",
+    true,
+    "a hollow that holds water in the south = yes; rays that meet the solid = 0"
+   ],
+   [
+    "gauge_walls",
+    true,
+    "a hollow that holds water in the south = yes; walls and bottom = 0.049992..1.055"
+   ],
+   [
+    "stone_and_pad",
+    true,
+    "top of the pad = 0.4; top of the stone = 0.35; solid below the pad = yes"
+   ],
+   [
+    "balance",
+    true,
+    "inside the triangle of the feet = 0.35172"
+   ],
+   [
+    "low_weight",
+    true,
+    "height of the centre of mass = 0.92253"
+   ],
+   [
+    "ballast_gap",
+    true,
+    "a ballast between the legs = yes; distance to the legs = 0.14721"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ]
+  ],
+  "final_text": "# A weather station on a tripod. Meters; the ground is z = 0 and y is north.\nleg_out = 0.80        # the feet, from the mast\nstrut_out = 0.42      # the outer ends of the struts, from the mast\narm_z = 2.15          # height of the cross arm\nshield_x = -0.58      # the sun shield\nvane_x = 0.58         # the wind vane: its post and the height of its rod\nvane_z = 2.36\ncup_z = 2.48          # height of the cup wheel\n\n# the stone below the northern foot\nstone_top = 0.35\nstone_outline = [(-0.27, 0.64), (-0.20, 0.60), (0.21, 0.59), (0.27, 0.66),\n                 (0.26, 1.00), (0.20, 1.05), (-0.21, 1.04), (-0.27, 0.99)]\n\n# the rain gauge, south of the mast\ngauge_y = -1.12       # its axis; far enough out that the cup wheel stays below 45 degrees\ngauge_rim = 1.78      # height of the rim\ngauge_r = 0.10        # inner radius\ngauge_wall = 0.05     # walls and bottom\ngauge_deep = 0.006/(np.pi*gauge_r**2)    # inner depth for 6.0 liters\ngauge_arm_z = 1.69\ngauge_arm_r = 0.027\n\n# the ballast: a drum below the struts, set to the north to balance the gauge\nballast_y = 0.14\nballast_r = 0.24\nballast_low = 0.16\nballast_h = 0.28\n\ndef upright(p, x, y, low, r, h):\n    # a cylinder that stands at (x, y) and begins at the height low\n    return cylinder(move(p, (x, y, low + h/2)), r, h)\n\ndef rod(p, a, b, r):\n    # a rod from point a to point b with round ends\n    return cone(p, a, b, r, r)\n\ndef frustum(p, x, y, low, h, r_low, r_high):\n    # an upright cone with flat ends that begins at the height low\n    slope = (r_high - r_low)/h\n    side = np.hypot(p[:,0] - x, p[:,1] - y) - r_low - slope*(p[:,2] - low)\n    return intersect(side/np.hypot(1, slope), low - p[:,2], p[:,2] - low - h)\n\ndef sdf(p):\n    mast = upright(p, 0, 0, 0.95, 0.035, 1.47)\n    mast_top = 0.95 + 1.47\n    hub = upright(p, 0, 0, 0.98, 0.09, 0.18)\n    hub_low = upright(p, 0, 0, 0.5, 0.055, 0.08)\n    hub_rod = upright(p, 0, 0, 0.52, 0.03, 0.48)\n    d = union(mast, hub, hub_low, hub_rod)\n\n    # the ballast hangs from the lower hub on a short stem\n    ballast_top = ballast_low + ballast_h\n    ballast = cylinder(move(p, (0, ballast_y, ballast_low + ballast_h/2)), ballast_r, ballast_h, round=0.02)\n    stem = upright(p, 0, 0, ballast_top - 0.05, 0.04, 0.54 - ballast_top + 0.05)\n    d = union(d, ballast, stem)\n\n    # the tripod: three legs 120 degrees apart, the first to the north; each has a pad at its foot and a strut\n    # ground: what the foot stands on; sunk: how far the pad goes into the stone, so that they are one solid\n    for x, y, ground, sunk in [(0, 1, stone_top, 0.03), (-0.866, -0.5, 0, 0), (0.866, -0.5, 0, 0)]:\n        leg = rod(p, (x*0.05, y*0.05, 1.07), (x*leg_out, y*leg_out, ground + 0.06), 0.03)\n        pad = upright(p, x*leg_out, y*leg_out, ground - sunk, 0.085, 0.05 + sunk)\n        # the outer end of the strut goes up with the leg\n        strut_z = 0.565 + ground*(strut_out - 0.05)/(leg_out - 0.05)\n        strut = rod(p, (0, 0, 0.54), (x*strut_out, y*strut_out, strut_z), 0.025)\n        d = union(d, leg, pad, strut)\n    d = union(d, extrude(p, stone_outline, stone_top))\n\n    cross_arm = rod(p, (-0.62, 0, arm_z), (0.62, 0, arm_z), 0.028)\n\n    # the sun shield: a rod with three cones, each with flat ends, radius 11 cm at the bottom and 7.5 cm at the top\n    shield_rod = upright(p, shield_x, 0, arm_z - 0.45, 0.03, 0.45)\n    d = union(d, cross_arm, shield_rod)\n    for z in (1.72, 1.83, 1.94):\n        shield = frustum(p, shield_x, 0, z, 0.055, 0.11, 0.075)\n        d = union(d, shield)\n\n    # the wind vane\n    vane_post = upright(p, vane_x, 0, vane_z - 0.24, 0.026, 0.24)\n    vane_rod = rod(p, (0.42, 0, vane_z), (0.86, 0, vane_z), 0.024)\n    vane_tail = box(move(p, (0.855, 0, vane_z)), 0.19, 0.048, 0.2)\n    vane_weight = ellipsoid(move(p, (0.42, 0, vane_z)), 0.045, 0.04, 0.04)\n    d = union(d, vane_post, vane_rod, vane_tail, vane_weight)\n\n    # the cup wheel at the top of the mast\n    wind_hub = upright(p, 0, 0, mast_top - 0.02, 0.04, 0.12)\n    d = union(d, wind_hub)\n    for x, y in [(0.165, 0.095), (-0.165, 0.095), (0, -0.19)]:\n        cup_arm = rod(p, (0, 0, cup_z), (x, y, cup_z), 0.024)\n        cup = sphere(move(p, (x, y, cup_z)), 0.052)\n        d = union(d, cup_arm, cup)\n\n    # the rain gauge: an open round container on an arm; the arm ends inside its wall\n    gauge_floor = gauge_rim - gauge_deep\n    gauge = upright(p, 0, gauge_y, gauge_floor - gauge_wall, gauge_r + gauge_wall, gauge_deep + gauge_wall)\n    gauge = cut(gauge, upright(p, 0, gauge_y, gauge_floor, gauge_r, 0.4))\n    gauge_arm = rod(p, (0, 0, gauge_arm_z), (0, gauge_y + gauge_r + 0.031, gauge_arm_z), gauge_arm_r)\n    d = union(d, gauge, gauge_arm)\n\n    # box for the electronics, on the mast\n    logger = box(move(p, (0, 0.1, 1.44)), 0.22, 0.14, 0.32)\n    logger_top = 1.44 + 0.16\n    logger_roof = box(move(p, (0, 0.1, logger_top - 0.02 + 0.025)), 0.28, 0.2, 0.05)\n    return union(d, logger, logger_roof)\n"
+ },
+ {
+  "task": "q6",
+  "cond": "D",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 3,
+  "bad_builds": 0,
+  "tools": {
+   "view": 3,
+   "build": 3
+  },
+  "out_tokens": 14864,
+  "cost": 0.5059158,
+  "seconds": 337,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   true
+  ],
+  "targets": [
+   [
+    "one_piece",
+    true,
+    "closed = yes; connected pieces of the mesh = 1; lowest z = -1.5e-08; highest z = 2.532"
+   ],
+   [
+    "gauge_amount",
+    true,
+    "a hollow that holds water in the south = yes; liters = 5.9999"
+   ],
+   [
+    "gauge_opening",
+    true,
+    "a hollow that holds water in the south = yes; mean width = 0.19999; difference of the widths = 2.076e-06"
+   ],
+   [
+    "gauge_rim",
+    true,
+    "a hollow that holds water in the south = yes; water level = 1.78"
+   ],
+   [
+    "free_sky",
+    true,
+    "a hollow that holds water in the south = yes; rays that meet the solid = 0"
+   ],
+   [
+    "gauge_walls",
+    true,
+    "a hollow that holds water in the south = yes; walls and bottom = 0.049995..1.035"
+   ],
+   [
+    "stone_and_pad",
+    true,
+    "top of the pad = 0.4; top of the stone = 0.35; solid below the pad = yes"
+   ],
+   [
+    "balance",
+    true,
+    "inside the triangle of the feet = 0.35751"
+   ],
+   [
+    "low_weight",
+    true,
+    "height of the centre of mass = 0.9518"
+   ],
+   [
+    "ballast_gap",
+    true,
+    "a ballast between the legs = yes; distance to the legs = 0.21089"
+   ],
+   [
+    "unchanged",
+    true,
+    "grid points that changed = 0"
+   ]
+  ],
+  "final_text": "# A weather station on a tripod. Meters; the ground is z = 0 and y is north.\nleg_out = 0.80        # the feet, from the mast\nstrut_out = 0.42      # the outer ends of the struts, from the mast\nstone_top = 0.35      # the northern leg stands on a stone of this height\narm_z = 2.15          # height of the cross arm\nshield_x = -0.58      # the sun shield\nvane_x = 0.58         # the wind vane: its post and the height of its rod\nvane_z = 2.36\ncup_z = 2.48          # height of the cup wheel\n\n# the rain gauge\ngauge_y = -1.10       # its axis; keeps the cup wheel out of the 45 degree cone\ngauge_rim = 1.78      # height of the rim\ngauge_r = 0.10        # inner radius\ngauge_wall = 0.05     # walls and bottom\ngauge_depth = 0.006/(np.pi*gauge_r*gauge_r)   # 6 liters\ngauge_arm_z = 1.70\ngauge_arm_r = 0.03\n\n# the ballast: a drum below the struts, set to the north to balance the gauge\nballast_y = 0.17\nballast_low = 0.15\nballast_h = 0.30\nballast_r = 0.22\n\ndef upright(p, x, y, low, r, h):\n    # a cylinder that stands at (x, y) and begins at the height low\n    return cylinder(move(p, (x, y, low + h/2)), r, h)\n\ndef rod(p, a, b, r):\n    # a rod from point a to point b with round ends\n    return cone(p, a, b, r, r)\n\ndef frustum(p, x, y, low, h, r_low, r_high):\n    # an upright cone with flat ends that begins at the height low\n    slope = (r_high - r_low)/h\n    side = np.hypot(p[:,0] - x, p[:,1] - y) - r_low - slope*(p[:,2] - low)\n    return intersect(side/np.hypot(1, slope), low - p[:,2], p[:,2] - low - h)\n\ndef sdf(p):\n    mast = upright(p, 0, 0, 0.95, 0.035, 1.47)\n    mast_top = 0.95 + 1.47\n    hub = upright(p, 0, 0, 0.98, 0.09, 0.18)\n    hub_low = upright(p, 0, 0, 0.5, 0.055, 0.08)\n    hub_rod = upright(p, 0, 0, 0.52, 0.03, 0.48)\n    d = union(mast, hub, hub_low, hub_rod)\n\n    # the tripod: three legs 120 degrees apart, the first to the north; each has a pad at its foot and a strut\n    # base: the height that the pad lies on; strut_z: where the strut meets the leg\n    for x, y, base, strut_z in [(0, 1, stone_top, 0.738), (-0.866, -0.5, 0, 0.565), (0.866, -0.5, 0, 0.565)]:\n        leg = rod(p, (x*0.05, y*0.05, 1.07), (x*leg_out, y*leg_out, base + 0.06), 0.03)\n        pad = upright(p, x*leg_out, y*leg_out, base, 0.085, 0.05)\n        strut = rod(p, (0, 0, 0.54), (x*strut_out, y*strut_out, strut_z), 0.025)\n        d = union(d, leg, pad, strut)\n\n    # the block of stone under the northern leg\n    stone = extrude(p, [(-0.27, 0.61), (0.25, 0.60), (0.29, 0.82), (0.25, 1.06), (-0.24, 1.07), (-0.30, 0.86)], stone_top)\n    d = union(d, stone)\n\n    # the ballast hangs on a short rod in line with the mast\n    hanger = upright(p, 0, 0, ballast_low + ballast_h - 0.05, 0.04, 0.15)\n    ballast = upright(p, 0, ballast_y, ballast_low, ballast_r, ballast_h)\n    d = union(d, hanger, ballast)\n\n    cross_arm = rod(p, (-0.62, 0, arm_z), (0.62, 0, arm_z), 0.028)\n\n    # the sun shield: a rod with three cones, each with flat ends, radius 11 cm at the bottom and 7.5 cm at the top\n    shield_rod = upright(p, shield_x, 0, arm_z - 0.45, 0.03, 0.45)\n    d = union(d, cross_arm, shield_rod)\n    for z in (1.72, 1.83, 1.94):\n        shield = frustum(p, shield_x, 0, z, 0.055, 0.11, 0.075)\n        d = union(d, shield)\n\n    # the wind vane\n    vane_post = upright(p, vane_x, 0, vane_z - 0.24, 0.026, 0.24)\n    vane_rod = rod(p, (0.42, 0, vane_z), (0.86, 0, vane_z), 0.024)\n    vane_tail = box(move(p, (0.855, 0, vane_z)), 0.19, 0.048, 0.2)\n    vane_weight = ellipsoid(move(p, (0.42, 0, vane_z)), 0.045, 0.04, 0.04)\n    d = union(d, vane_post, vane_rod, vane_tail, vane_weight)\n\n    # the cup wheel at the top of the mast\n    wind_hub = upright(p, 0, 0, mast_top - 0.02, 0.04, 0.12)\n    d = union(d, wind_hub)\n    for x, y in [(0.165, 0.095), (-0.165, 0.095), (0, -0.19)]:\n        cup_arm = rod(p, (0, 0, cup_z), (x, y, cup_z), 0.024)\n        cup = sphere(move(p, (x, y, cup_z)), 0.052)\n        d = union(d, cup_arm, cup)\n\n    # box for the electronics, on the mast\n    logger = box(move(p, (0, 0.1, 1.44)), 0.22, 0.14, 0.32)\n    logger_top = 1.44 + 0.16\n    logger_roof = box(move(p, (0, 0.1, logger_top - 0.02 + 0.025)), 0.28, 0.2, 0.05)\n    d = union(d, logger, logger_roof)\n\n    # the rain gauge on its arm to the south; the arm ends inside the wall\n    floor_z = gauge_rim - gauge_depth\n    body = upright(p, 0, gauge_y, floor_z - gauge_wall, gauge_r + gauge_wall, gauge_depth + gauge_wall)\n    hollow = upright(p, 0, gauge_y, floor_z, gauge_r, gauge_depth + 0.1)\n    gauge = cut(body, hollow)\n    gauge_arm = rod(p, (0, 0, gauge_arm_z), (0, gauge_y + gauge_r + 0.04, gauge_arm_z), gauge_arm_r)\n    return union(d, gauge_arm, gauge)\n"
+ }
+]
