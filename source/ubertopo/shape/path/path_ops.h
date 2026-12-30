@@ -17,6 +17,9 @@ enum class Spread : int64_t {
 /** curve.stations, in stations.cc. */
 void curve_stations(proc::OpCall &call);
 
+/** curve.chords, in chords.cc. */
+void curve_chords(proc::OpCall &call);
+
 /** The type `bend_point`, and the ops curve.alignment, curve.profile and bend_point.add, in alignment_ops.cc. */
 bool add_alignment_ops(proc::OpTable &table, proc::string &why);
 

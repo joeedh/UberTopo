@@ -105,6 +105,7 @@ op proto.make.body 1 exact in content:body optional before:connector param conne
 op waypoint.add 1 exact optional before:waypoint in key:string in x:float in y:float in z:float out items:waypoint
 op curve.polyline 1 exact optional before:waypoint in closed:bool=false param points:waypoint out curve:curve
 op curve.stations 1 exact in curve:curve in spacing:float=10 in anchor:float=0 param spread:station_spread out items:coll
+op curve.chords 1 exact in curve:curve in deviation:float=0.02 in angle:float=5 in from:float=0 in to:float=0 out curve:curve
 op switch.curve 1 exact switch in choice:bool in no:curve in yes:curve out value:curve
 op bend_point.add 1 exact optional before:bend_point in key:string in x:float in y:float in radius:float in transition:float out items:bend_point
 op curve.alignment 1 exact optional before:bend_point param points:bend_point out curve:curve

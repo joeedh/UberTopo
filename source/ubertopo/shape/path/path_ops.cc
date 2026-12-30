@@ -69,26 +69,35 @@ bool add_path_ops(OpTable &table, string &why)
   if (spread < 0) {
     return false;
   }
-  const auto add = [&](const char *name, Vector<InputDef> inputs, OutputDef output, ParamDef param, OpFn fn) {
+  const auto add = [&](const char *name, Vector<InputDef> inputs, OutputDef output, Vector<ParamDef> params, OpFn fn) {
     OpDef op;
     op.name = name;
     op.inputs = std::move(inputs);
     op.outputs.append(std::move(output));
-    op.params.append(std::move(param));
+    op.params = std::move(params);
     op.fn = fn;
     op.tier = OpTier::Exact;
     return table.add_op(std::move(op), why) >= 0;
   };
-  Value open, ten, zero;
+  Value open;
   open.type = kBool;
-  ten.type = zero.type = kFloat;
-  ten.f[0] = 10;
+  const auto metres = [](double number) {
+    Value out;
+    out.type = kFloat;
+    out.f[0] = number;
+    return out;
+  };
   return add("curve.polyline", {InputDef{"before", waypoint, true, Value()}, InputDef{"closed", kBool, false, open}},
-             OutputDef{"curve", curve}, ParamDef{"points", waypoint, false, Value()}, curve_polyline) &&
+             OutputDef{"curve", curve}, {ParamDef{"points", waypoint, false, Value()}}, curve_polyline) &&
          add("curve.stations",
-             {InputDef{"curve", curve, false, Value()}, InputDef{"spacing", kFloat, false, ten},
-              InputDef{"anchor", kFloat, false, zero}},
-             OutputDef{"items", coll}, ParamDef{"spread", spread, false, Value()}, curve_stations) &&
+             {InputDef{"curve", curve, false, Value()}, InputDef{"spacing", kFloat, false, metres(10)},
+              InputDef{"anchor", kFloat, false, metres(0)}},
+             OutputDef{"items", coll}, {ParamDef{"spread", spread, false, Value()}}, curve_stations) &&
+         add("curve.chords",
+             {InputDef{"curve", curve, false, Value()}, InputDef{"deviation", kFloat, false, metres(0.02)},
+              InputDef{"angle", kFloat, false, metres(5)}, InputDef{"from", kFloat, false, metres(0)},
+              InputDef{"to", kFloat, false, metres(0)}},
+             OutputDef{"curve", curve}, {}, curve_chords) &&
          table.add_switch(curve, why) >= 0 && add_alignment_ops(table, why);
 }
 
