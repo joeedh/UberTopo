@@ -16,12 +16,15 @@ namespace ubertopo::test {
  * tile::Node. */
 namespace small_site {
 constexpr const char *kRoot = "d13", *kCompound = "d5";
+/** The outlines of the buildings, in the group that makes one building. */
+constexpr const char *kBuilding = "d2";
+constexpr int64_t kOutlines = 116;
 /** Nodes of the root. */
 constexpr int64_t kCompoundNode = 18, kTreeClearing = 53, kShrubArea = 54, kTreePoints = 101, kShrubPoints = 111;
 /** Nodes of the compound. */
 constexpr int64_t kPlaces = 10, kWidths = 12, kDepths = 13, kStoreyCounts = 14, kLevel = 20, kLevelGround = 23,
                   kSpacings = 37, kFence = 40, kGatePosts = 60, kGate = 74, kMasts = 80, kLampParts = 110, kLamps = 111,
-                  kDrive = 120, kDriveGround = 125, kPan = 145, kTilt = 147;
+                  kDrive = 120, kDriveGround = 125, kPan = 145, kTilt = 147, kPitches = 190;
 /** Inputs of the compound. */
 constexpr int64_t kSiteSeed = 2, kGateAngle = 3, kDriveWidth = 6, kGateRoom = 7;
 /** The outputs of the file, and those that SiteBench adds. */
@@ -67,6 +70,8 @@ struct SitePlan {
     double width = 10, depth = 8, storeys = 1, spacing = 2.5;
     /** Whether the ground is made level here. The guard's hut stands on the level place of the entrance. */
     bool level = true;
+    /** Of a gable roof: how far it rises in 1 m. 0 is a flat roof. */
+    double pitch = 0;
   };
   struct Spot {
     std::string key;
@@ -82,7 +87,7 @@ struct SitePlan {
   /** Between the drive and each post of the gate. */
   double gate_room = 1.5;
   int64_t seed = 7;
-  std::vector<Place> places = {{"office", -10, 25, 0, 16, 10, 2, 2.5},
+  std::vector<Place> places = {{"office", -10, 25, 0, 16, 10, 2, 2.5, true, 0.75},
                                {"store", 30, 26, 90, 20, 12, 1, 4},
                                {"guard", 19, -3, 0, 4, 4, 1, 2, false},
                                {"entrance", 12, -6, 0, 22, 14, 0, 0}};
@@ -224,6 +229,7 @@ struct SiteBench : Bench {
     numbers(kStoreyCounts, p.places, [](const SitePlan::Place &a) { return a.storeys; });
     numbers(kLevel, p.places, [](const SitePlan::Place &a) { return a.level ? 1.0 : 0.0; });
     numbers(kSpacings, p.places, [](const SitePlan::Place &a) { return a.spacing; });
+    numbers(kPitches, p.places, [](const SitePlan::Place &a) { return a.pitch; });
     set(kCompound, kFence, waypoint_list(p.fence, *table));
     points(kGatePosts, p.gate_posts, [](const SitePlan::Spot &a) { return a.direction; });
     points(kLamps, p.lamps, [](const SitePlan::Spot &a) { return a.direction; });

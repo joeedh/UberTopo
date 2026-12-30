@@ -1,4 +1,4 @@
-/* row.number and row.seed, which read a row of a table, and place.points, which makes a table of places. The groups that
+/* row.number, row.text and row.seed, which read a row of a table, and place.points, which makes a table of places. The groups that
  * run for each row are in test_proc_rows.cc. */
 
 #include "support/row_bench.h"
@@ -129,7 +129,7 @@ void test_before()
 
 /* ---- Reading a row ---- */
 
-/* The number in the column @p name of three rows, or the error. */
+/* The number or the text in the column @p name of three rows, or the error. */
 struct Reader : RowBench {
   Reader(const char *name, const std::string &op = "row.number")
   {
@@ -139,7 +139,7 @@ struct Reader : RowBench {
     if (op == "row.seed") {
       given.emplace("seed", d1.in("int"));
     }
-    d1.out(op == "row.seed" ? "int" : "float", d1.add(op.c_str(), given));
+    d1.out(op == "row.seed" ? "int" : op == "row.text" ? "string" : "float", d1.add(op.c_str(), given));
     DefMaker root(row_table(), "d2");
     std::vector<Cell> cells(3);
     for (int i = 0; i < 3; i++) {
@@ -177,6 +177,32 @@ void test_number()
     b.attempt();
     UT_CHECK(b.r.error.code == ErrorCode::OpFailed && is_text(b.r.error.message.c_str(), w[1]));
   }
+}
+
+void test_text()
+{
+  Reader texts("s", "row.text");
+  texts.run_ok();
+  UT_CHECK(is_text(texts.cells(0), "string text text text"));
+  for (const auto &[name, type] : {std::pair("b", "bool"), std::pair("i", "int"), std::pair("f", "float"),
+                                   std::pair("v2", "vec2"), std::pair("v3", "vec3"), std::pair("v4", "vec4"),
+                                   std::pair("next", "ref")})
+  {
+    Reader b(name, "row.text");
+    UT_CHECK(b.fails(ErrorCode::OpFailed, (std::string("row.text: the column \"") + name + "\" has values of the type " +
+                                           type + ", not string; input row is from d2/2").c_str()));
+  }
+  UT_CHECK(Reader("name", "row.text").fails(ErrorCode::OpFailed, "row.text: row has no column \"name\"; it has \"b\", "));
+
+  /* an empty text is a text too */
+  DefMaker d1(row_table(), "d1");
+  d1.out("string", d1.add("row.text", {{"row", d1.in("row")}, {"name", "key"}}));
+  DefMaker root(row_table(), "d2");
+  root.out("column", root.group("d1", 1, {root.add("place.points", {{"points", place_list({{"a"}, {""}, {"\"b c\""}})}})})[0]);
+  RowBench b({&d1, &root});
+  b.run_ok();
+  const Cells &got = *b.column(0).shared_cells();
+  UT_CHECK(got.text(0) == "a" && got.text(1) == "" && got.text(2) == "\"b c\"");
 }
 
 std::vector<int64_t> seeds_of(const char *name, int64_t seed)
@@ -238,6 +264,7 @@ int main()
   test_names();
   test_before();
   test_number();
+  test_text();
   test_seed();
   test_rows_without_keys();
   test_type();

@@ -35,8 +35,9 @@ private:
  * own, where it counts. */
 TypeFns row_fns();
 
-/** Adds the type `row` and two exact ops. Both have a structural parameter `name`.
+/** Adds the type `row` and three exact ops. Each has a structural parameter `name`.
  * - `row.number` gives the row's number in the column `name`, which has floats or ints.
+ * - `row.text` gives the row's text in the column `name`, which has strings. An empty text is one too.
  * - `row.seed` makes a seed from the row's draw key, the input `seed` and `name`. It isn't negative. Rows with one draw
  *   key get the same seed, whichever tables they are in.
  *

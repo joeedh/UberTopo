@@ -1,0 +1,30 @@
+ubertopo-run 1
+graph 1faf39229e0c348b8e12d61cfeffe2d7
+list d1/102.corners outline_corner 10 key outline corner x y ring
+  row "house a" "house" "a" 0 0 0
+  row "house b" "house" "b" 12 0 0
+  row "house c" "house" "c" 12 5 0
+  row "house d" "house" "d" 6 5 0
+  row "house e" "house" "e" 6 10 0
+  row "house f" "house" "f" 0 10 0
+  row "shed a" "shed" "a" 0 0 0
+  row "shed b" "shed" "b" 3 0 0
+  row "shed c" "shed" "c" 3 4 0
+  row "shed d" "shed" "d" 0 4 0
+value d1/103.distance 0.5
+value d1/104.first 0
+value d1/104.count 2
+value d1/106.number 0
+value d1/107.no_number 2.75
+value d1/107.yes_number 3
+value d1/109.base 0
+value d1/109.parapet 0
+value d1/110.kind gable
+value d1/110.pitch 0.75
+value d1/111.check quick
+value d1/111.inside empty
+list d1/112.connectors connector 0 name kind at x z
+list d2/10.points place_point 1 key x y direction
+  row "house" 5 -3 90
+value d2/13.mirror true
+end

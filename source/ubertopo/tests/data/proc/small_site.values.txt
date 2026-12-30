@@ -1,6 +1,5 @@
 ubertopo-run 1
-graph b7141ee61d215f17aadfedcdb1e49554
-list d1/101.corners corner 0 key x y ring
+graph 51e64c33b353a6004f5d57899a70ad4f
 value d1/103.first 0
 value d1/105.number 0
 value d1/108.base 0
@@ -33,21 +32,20 @@ value d1/172.inside empty
 list d1/173.connectors connector 0 name kind at x z
 value d1/174.mirrored false
 value d1/174.key 0
+value d1/175.b 0
+value d1/176.base 0
+value d1/176.parapet 0
+value d1/177.kind gable
 value d1/201.item "window"
 value d1/201.weight 1
 value d1/202.item "tall_window"
-value d2/111.key "a"
-value d2/111.x 0
-value d2/111.y 0
-value d2/111.ring 0
-value d2/112.key "b"
-value d2/112.y 0
-value d2/112.ring 0
-value d2/113.key "c"
-value d2/113.ring 0
-value d2/114.key "d"
-value d2/114.x 0
-value d2/114.ring 0
+list d2/116.corners outline_corner 6 key outline corner x y ring
+  row "office a" "office" "a" 0 0 0
+  row "office b" "office" "b" 16 0 0
+  row "office c" "office" "c" 16 5.5 0
+  row "office d" "office" "d" 6 5.5 0
+  row "office e" "office" "e" 6 10 0
+  row "office f" "office" "f" 0 10 0
 value d2/121.3 3.5
 value d2/121.4 3
 value d2/121.5 0.9
@@ -382,6 +380,11 @@ value d5/187.b 0.16
 value d5/188.b -1
 value d5/189.deviation 0.02
 value d5/189.angle 5
+list d5/190.numbers text_number 4 text number
+  row "office" 0.75
+  row "store" 0
+  row "guard" 0
+  row "entrance" 0
 value d6/101.material ""
 value d6/104.text "crown"
 value d6/105.no_text "bark"

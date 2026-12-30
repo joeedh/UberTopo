@@ -16,7 +16,6 @@ op column.math 1
 op column.text 1
 op column.vec3 1
 op connector.add 1
-op corner.add 1
 op corridor.apron 1
 op corridor.clearance 1
 op corridor.fit 1
@@ -50,6 +49,8 @@ op place.points 1
 op place.set 1
 op place.turn 1
 op profile.make 1
+op profile.pick 1
+op profile.rect 1
 op proto.entry 1
 op proto.make.body 1
 op prune.spacing 1
@@ -61,8 +62,10 @@ op random.value 1
 op revolve 1
 op road.lane 1
 op road.mouth 1
+op roof.pitched 1
 op row.number 1
 op row.seed 1
+op row.text 1
 op sample.lattice 1
 op section.make 1
 op section_corner.add 1
@@ -80,7 +83,7 @@ op terrain.level_mouth 1
 op vec.make3 1
 op waypoint.add 1
 def d1 group
-  in 1 corner "outline"
+  in 1 profile "outline"
   in 2 int "storeys"
   in 3 float "ground_height"
   in 4 float "storey_height"
@@ -104,14 +107,13 @@ def d1 group
   in 22 float "wall_thickness"
   in 23 float "floor_thickness"
   in 24 int "detail"
+  in 25 float "pitch"
   out 31 coll "items"
   out 32 int "bent"
   out 33 proto "prototype"
   out 34 frame "frame"
-  node 101 profile.make
-    before = in 1
   node 102 frame.fit
-    profile = 101 profile
+    profile = in 1
   node 103 series
     first = value
     count = in 2
@@ -141,7 +143,7 @@ def d1 group
     base = value
     parapet = in 5
   node 109 shape.faces
-    shape = 108 shape
+    shape = 178 value
   node 110 attr.get
     param name "class"
     items = 109 faces
@@ -281,7 +283,7 @@ def d1 group
     items = 140 items
     values = 141 values
   node 143 face.openings
-    shape = 108 shape
+    shape = 178 value
     openings = 132 items
     depth = in 19
   node 144 face.openings
@@ -294,7 +296,7 @@ def d1 group
     b = value
   node 146 switch.shape
     choice = 145 flag
-    no = 108 shape
+    no = 178 value
     yes = 144 shape
   node 147 shape.faces
     shape = 146 value
@@ -427,6 +429,23 @@ def d1 group
     frame = 102 frame
     mirrored = value
     key = value
+  node 175 math.compare
+    param op greater
+    a = in 25
+    b = value
+  node 176 extrude
+    profile = 102 profile
+    storeys = 107 items
+    base = value
+    parapet = value
+  node 177 roof.pitched
+    shape = 176 shape
+    kind = value
+    pitch = in 25
+  node 178 switch.shape
+    choice = 175 flag
+    no = 108 shape
+    yes = 177 shape
   node 201 choice.add
     before = none
     item = value
@@ -461,32 +480,21 @@ def d2 group
     param name "building"
     row = in 1
     seed = in 2
-  node 111 corner.add
+  node 106 row.number
+    param name "pitch"
+    row = in 1
+  node 107 row.text
+    param name "key"
+    row = in 1
+  node 115 profile.rect
+    width = 101 value
+    depth = 102 value
+  node 116 profile.pick
     before = none
-    key = value
-    x = value
-    y = value
-    ring = value
-  node 112 corner.add
-    before = 111 items
-    key = value
-    x = 101 value
-    y = value
-    ring = value
-  node 113 corner.add
-    before = 112 items
-    key = value
-    x = 101 value
-    y = 102 value
-    ring = value
-  node 114 corner.add
-    before = 113 items
-    key = value
-    x = value
-    y = 102 value
-    ring = value
+    name = 107 value
+    otherwise = 115 profile
   node 121 group d1
-    1 = 114 items
+    1 = 116 profile
     2 = 103 value
     3 = value
     4 = value
@@ -510,6 +518,7 @@ def d2 group
     22 = value
     23 = value
     24 = value
+    25 = 106 value
   result 41 = 121 33
   result 42 = 121 34
 def d3 group
@@ -635,7 +644,7 @@ def d5 group
     by = none
     heights = 26 height
   node 28 group d2
-    1 = 27 items
+    1 = 191 items
     2 = in 2
     3 = value
   node 29 attr.set
@@ -1192,6 +1201,13 @@ def d5 group
     angle = value
     from = 187 value
     to = 188 value
+  node 190 column.by_text
+    keys = 11 values
+    before = none
+  node 191 attr.set
+    param name "pitch"
+    items = 27 items
+    values = 190 values
   result 301 = 130 terrain
   result 302 = 136 parts
   result 303 = 114 parts

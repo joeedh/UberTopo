@@ -2,7 +2,7 @@
 
 Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), merged on 2026-12-24 ([UberTopo#15](https://github.com/joeedh/UberTopo/pull/15)). For people who build graphs, or write a host for them.
 
-- [How to make a building](#how-to-make-a-building) has the order of the nodes, and [what can go wrong](#what-can-go-wrong) what to look out for when users can change the inputs. [Twisting a shape](#twisting-a-shape) is about `shape.twist`, and [bending a shape](#bending-a-shape) about `shape.bend`.
+- [How to make a building](#how-to-make-a-building) has the order of the nodes, and [what can go wrong](#what-can-go-wrong) what to look out for when users can change the inputs. [Pitched roofs](#pitched-roofs) is about `roof.pitched`, [moving an outline](#moving-an-outline) about `profile.inset`, [buildings in a table](#buildings-in-a-table) about outlines for the rows of a table, [twisting a shape](#twisting-a-shape) about `shape.twist`, and [bending a shape](#bending-a-shape) about `shape.bend`.
 - [ops.md](../plans/2026-12-24-simple-building/ops.md) has every op with its inputs, outputs and errors. [shape.md](../plans/2026-12-24-simple-building/shape.md) has the columns of the faces, the ids and the draw keys.
 - **Two whole examples** are in `source/ubertopo/tests/data/proc/`: `building.graph.txt`, an L-shaped building with a door and two kinds of windows, and `house.graph.txt`, a house with a pitched roof.
   `tests/dcc/proc_building_proof.h` makes both node by node, which is easier to read than the texts.
@@ -19,7 +19,7 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 | 1. Outline | `profile.make`, then `frame.fit` | Checks the corners. Then moves the outline into a frame of its own, with the longest side along x. Its second output is the frame that puts the building back in its place |
 | 2. Storeys | `series`, then `attr.set` for the column `height` | A row for each storey, numbered from the first one. Compare `number` with 0 to give the ground floor another height |
 | 3. Block | `extrude` | Walls, floors, a flat roof, and a parapet if its height isn't 0 |
-| 4. Roof, if it is pitched | `roof.pitched` | Replaces the flat roof on a rectangle. The parapet has to be 0 |
+| 4. Roof, if it is pitched | `roof.pitched` | Replaces the flat roof. The parapet has to be 0. See [pitched roofs](#pitched-roofs) |
 | 5. Walls | `shape.faces`, `column.is`, `filter` | The table of faces with their length, height and area. Keep the rows whose `class` is `wall` |
 | 6. Openings as a table | `layout.grid`, `random.pick`, `attr.set` | A row for each window, with its wall, place and size. Change the rows as you like: a `class` such as `window`, another height, or `open` for a window without a pane |
 | 7. Cut them | `face.openings` | Cuts the holes and adds panes and reveals. Use it again for openings with another depth |
@@ -43,6 +43,107 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 **Ids stay the same if:**
 - the corners keep their keys. A renamed corner is another corner, and its walls get other ids and other random choices;
 - storeys are numbered by `series`. A list whose keys can be 0 gives ids by the place in the list, so a storey that is added in front changes them.
+
+## Pitched roofs
+
+`roof.pitched` puts a roof with an attic on the highest storey. `pitch` is the rise over the run: 1 is a slope of 45 degrees.
+
+| `kind` | Outline | What it makes |
+|---|---|---|
+| `gable` | Any | A slope for each side, but the ends of wings become upright walls |
+| `hip` | Any | A slope for each side |
+| `shed` | A rectangle along the axes | One slope over the whole width |
+
+**Which walls become gables.** The op chooses them:
+
+- An end of a wing becomes a gable if the walls on both sides of it run back nearly parallel, within 20 degrees, and are at least half as long as the end. An L-shaped house gets two gables, a T-shaped one three.
+- If a corner of the end is cut off, or if its wall has an extra corner in the middle, it stays a slope.
+- Two neighbouring walls never both become gables.
+- **A square that isn't along the axes gets no gables,** as its four slopes meet in one point. Put `frame.fit` before `extrude`, and it gets them.
+
+**Good to know:**
+
+- **All slopes have the same pitch,** so a wider wing has a higher ridge.
+- **On a rectangle along the axes every slope is exactly flat.** On other outlines the points are rounded to the grid, and a slope can be off by up to 2 mm, or by up to 5 mm on round outlines. `body.finish` counts such faces in `bent`. Nobody sees it in a picture: each slope is drawn with one normal.
+- **Ids:** a slope keeps its id as long as the corner stays where its side starts. A point of a ridge keeps its id as long as the same sides meet there. If a wing gets so much wider that other sides meet, only the points there are new.
+
+**Errors:**
+
+| Message | What to do |
+|---|---|
+| "isn't a rectangle along the axes, as a shed roof needs it" | Another kind, or `frame.fit` before `extrude` |
+| "only 256 are allowed" | Fewer corners |
+| "no roof without faults was found" | Give round parts fewer sides, or change the pitch. It came up only on round outlines |
+| "less than 0.01 m above the eaves" | A steeper pitch |
+| "more than 8192 m above 0" | A flatter pitch. The tip of a gable counts too, and can be higher than the ridge |
+
+## Moving an outline
+
+`profile.inset` moves all sides of an outline by the same distance. Use it for a terrace that is set back from the facade, a kerb around a lawn, or a strip along a fence that stays free.
+
+- **`distance`** is in metres. Above 0 moves the sides inwards, below 0 outwards. 0 gives the outline as it is.
+- **Courtyards** get larger inwards and smaller outwards.
+- **Corners stay sharp.** A corner with an angle of 10 degrees moves by 11.5 times the distance.
+
+**What can change on the way:**
+
+- A side vanishes when its neighbours meet. A narrow wing at the edge vanishes once the distance is more than half its width.
+- A courtyard can meet the outside, and becomes part of the outer edge. Outwards, a courtyard can vanish, and a yard with a narrow mouth can become a courtyard.
+- A side that gets shorter than 1 cm is left out if its two neighbours can meet instead, no more than 5 cm away.
+
+**Names and ids:** a side keeps its key and its id. If a side is cut in pieces, the first piece keeps them, and the others get `:2`, `:3` and so on after the key, skipping keys that are taken. So a door that is found by its corner stays on its wall while the distance changes.
+
+**Errors:**
+
+| Message | What to do |
+|---|---|
+| "at 0.5 m the outline falls apart, and a profile holds only one" | Stay below the distance that is named. Two rooms with a corridor 1 m wide between them fall apart at 0.5 m |
+| "at 4 m nothing is left of the outline" | Stay below the distance that is named |
+| "which is less than 1 cm", or "cross or touch" | Two parts of the result are too close to each other. Change the distance by about 1 cm |
+| "only 256 are allowed" | Use fewer corners |
+| "no result without faults was found" | Change the distance a little, or use fewer corners. It came up in none of about 40,000 random outlines |
+
+**When users choose the distance,** put a `switch` around the op or limit the distance, since these errors stop the run.
+
+## Buildings in a table
+
+A group can make a building for each row of a table (a `row` input). To give the rows outlines of their own:
+
+1. **`row.text`** reads a text from a column of the row. With the name `key` it gives the name of the row.
+2. **`profile.pick`** takes the outline with this name out of a list. Link the text to `name`, and write the corners of all outlines into its parameter `corners`.
+3. **`profile.rect`,** if some rows are plain rectangles: link it to `otherwise`. A row whose name isn't in the list gets the rectangle.
+4. **Go on as with one building.** Everything that needs an outline takes the output of `profile.pick`.
+
+**An entry of `corners`** (the list type `outline_corner`):
+
+| Field | What it is |
+|---|---|
+| `key` | A name for the entry. It has to be different in the whole list, or empty |
+| `outline` | The outline that the corner belongs to |
+| `corner` | The name of the corner. It has to be different within its outline, and the building's ids follow from it |
+| `x`, `y` | In metres |
+| `ring` | 0 for the outer edge, and another positive number for each courtyard |
+
+- **Order:** the corners of one outline have to be in order around it. Other outlines may be in between.
+- **Only the outline that is asked for is checked.** A mistake in one outline doesn't stop the others, and one that no row asks for isn't reported.
+- **Corners from nodes:** `outline_corner.add` adds one, and `before` takes the list.
+- **A changed corner** makes only the buildings again that use its outline.
+
+**Flat and pitched roofs in one table:** read the pitch with `row.number` and choose with `switch.shape`. The flat side has a parapet, and the pitched one needs an `extrude` with the parapet 0.
+
+**Errors:**
+
+| Message | What to do |
+|---|---|
+| "there is no outline "shed"; the list has "office", "store"" | Correct the name, or link `otherwise` |
+| "the name of the outline is empty" | The same |
+| "entry 3, the corner "b", names no outline" | Fill in `outline`. Entries are counted from 0 |
+| "the outline "office": two corners have the key "a"" | Give one another name in `corner`. After the name of the outline come the same messages as from `profile.make` |
+| "the column "width" has values of the type float, not string" from `row.text` | Use `row.number` for numbers |
+
+**With `otherwise`, a misspelled name isn't an error.** The row silently gets the other outline.
+
+**Examples** in `source/ubertopo/tests/data/proc/`: `small_site.graph.txt`, whose tables are explained in the [guide to sites](procedural-sites.md#give-a-building-its-own-outline-and-roof), and `kept/outline-house-1.graph.txt`, one small house.
 
 ## Twisting a shape
 
@@ -229,7 +330,8 @@ An error stops the run, and there is no building. The message names the node, an
 | A depth, storey height or parapet below 1 cm | An error. 0 is allowed for the depth and the parapet | – |
 | No storeys | `extrude` refuses an empty table | At least 1 |
 | Corners closer than 1 cm to another side, crossings | `profile.make` names the corners | – |
-| `roof.pitched` on an outline that isn't a rectangle | An error | A `switch.shape` around it, if users choose the outline |
+| `roof.pitched` with the kind `shed` on an outline that isn't a rectangle along the axes | An error | `gable` or `hip`. For a turned rectangle, `frame.fit` before `extrude` |
+| `roof.pitched` on a circle with 96 sides or more, or on more than 256 corners | Often an error, and always over 256 | 32 to 48 sides for a round tower |
 
 **No error, but not what was meant:**
 - **A door corner that doesn't exist** gives a building without a door. The wall then gets windows.

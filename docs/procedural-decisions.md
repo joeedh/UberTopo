@@ -448,3 +448,14 @@ The three questions are in [the plan](plans/2026-12-30-graph-migrations.md#quest
 - **Approved:** only documents are migrated, not graph texts. This narrows PD-017's promise, which covered both. It takes effect when stage 2 is built.
 - **Approved:** coredcc gets the function that runs when a graph is loaded. The owner had put off a similar one, stage G6, on 2026-12-13.
 - **Approved:** a migrated document doesn't count as changed.
+
+## PD-055: Buildings with other outlines (2026-12-30)
+
+> Yes
+
+The four questions are in [the plan](plans/2026-12-30-other-outlines.md#for-the-owner), draft 2. The session gave them in the chat with its recommendations and asked whether to build the plan with them.
+
+- **Approved:** `profile.inset` gives an error if an outline falls apart, and names the distance at which it does.
+- **Approved:** `roof.pitched` takes any outline and chooses the gables itself, at the ends of wings.
+- **Approved:** very finely divided round outlines may be refused, with an error that asks for fewer sides.
+- **Approved:** one building of `small_site` becomes L-shaped with a pitched roof. The frozen copy `kept/small-site-1` stays as it is.

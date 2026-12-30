@@ -1,5 +1,6 @@
-/* shape/: roof.pitched, against numbers worked out by hand (docs/plans/2026-12-24-simple-building/ops.md). Random
- * buildings are in test_shape_roof_random.cc.
+/* shape/: roof.pitched on rectangles, against numbers worked out by hand
+ * (docs/plans/2026-12-24-simple-building/ops.md). Random buildings are in test_shape_roof_random.cc, and other outlines
+ * in test_shape_roof_outlines.cc.
  *
  *   test_shape_roof             all tests
  *   test_shape_roof --dump DIR  writes four buildings as JSON into the folder DIR (support/shape_dump.h)
@@ -509,25 +510,23 @@ void test_refusals()
   const auto refuses = [](const RoofPlan &plan, const char *part) {
     return RoofBench(plan).fails(ErrorCode::OpFailed, part);
   };
-  /* outlines */
-  constexpr const char *kStay = "but a pitched roof needs a rectangle; leave this op out, and the roof stays flat";
-  const auto outline = [&](const Outline &corners, const std::string &part) {
-    return refuses({{corners, equal_storeys(1, 3)}, kHip, 1}, part.c_str());
+  /* a shed roof on other outlines */
+  const auto shed = [&](const Outline &corners, const char *row) {
+    const std::string part = std::string("roof.pitched: the face \"roof\" of storey 0 (row ") + row +
+                             ") isn't a rectangle along the axes, as a shed roof needs it; use the kind gable or hip, "
+                             "or frame.fit before extrude, which turns a rectangle";
+    return refuses({{corners, equal_storeys(1, 3)}, kShed, 1}, part.c_str());
   };
-  UT_CHECK(outline(kEll, std::string("roof.pitched: the face \"roof\" of storey 0 (row 7) has 6 corners, ") + kStay));
-  UT_CHECK(outline(kCourtyard, std::string("the face \"roof\" of storey 0 (row 9) has a courtyard, ") + kStay));
+  UT_CHECK(shed(kEll, "7") && shed(kCourtyard, "9"));
   /* a corner in the middle of a side */
   Outline five = kRectangle;
   five.insert(five.begin() + 1, {"ab", 5, 0});
-  UT_CHECK(outline(five, std::string("(row 6) has 5 corners, ") + kStay));
-  UT_CHECK(outline({{"a", 0, 0}, {"b", 10, 0}, {"c", 5, 5}}, std::string("(row 4) has 3 corners, ") + kStay));
-  constexpr const char *kSlanted = "roof.pitched: the face \"roof\" of storey 0 (row 5) isn't a rectangle along the "
-                                   "axes, as a pitched roof needs it; frame.fit before extrude turns a rectangle, and "
-                                   "without this op the roof stays flat";
-  UT_CHECK(outline(turned(kRectangle, 0.3), kSlanted));
-  UT_CHECK(outline({{"a", 0, 0}, {"b", 10, 0}, {"c", 10, 6}, {"d", 0, 6.001}}, kSlanted));
-  UT_CHECK(outline({{"a", 0, 0}, {"b", 10, 0}, {"c", 8, 6}, {"d", 0, 6}}, kSlanted));
-  UT_CHECK(outline({{"a", 0, 0}, {"b", 10, 0}, {"c", 12, 6}, {"d", 2, 6}}, kSlanted));
+  UT_CHECK(shed(five, "6"));
+  UT_CHECK(shed({{"a", 0, 0}, {"b", 10, 0}, {"c", 5, 5}}, "4"));
+  UT_CHECK(shed(turned(kRectangle, 0.3), "5"));
+  UT_CHECK(shed({{"a", 0, 0}, {"b", 10, 0}, {"c", 10, 6}, {"d", 0, 6.001}}, "5"));
+  UT_CHECK(shed({{"a", 0, 0}, {"b", 10, 0}, {"c", 8, 6}, {"d", 0, 6}}, "5"));
+  UT_CHECK(shed({{"a", 0, 0}, {"b", 10, 0}, {"c", 12, 6}, {"d", 2, 6}}, "5"));
   /* a parapet */
   UT_CHECK(refuses({{kRectangle, equal_storeys(1, 3), 0, 0.5}, kGable, 1},
                    "roof.pitched: the face \"parapet\" at the corner \"a\" of storey 0 (row 6) reaches above the face "

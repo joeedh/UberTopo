@@ -1,6 +1,7 @@
 /* The fenced site as a graph (docs/plans/2026-12-28-small-site.md, stage 5): its texts and hashes. The graph is
  * data/proc/small_site.*. test_small_site_checks.cc looks at what stands where. */
 
+#include "support/outline_list.h"
 #include "support/proc_run_times.h"
 #include "support/site_bench.h"
 
@@ -109,6 +110,45 @@ void test_changes()
   UT_CHECK(b.r.stats.op_runs == 0);
 }
 
+/* The outlines of all buildings are in one list, and a changed corner makes only its own building again. */
+void test_outlines()
+{
+  SitePlan p;
+  SiteBench b;
+  std::vector<OutlineEntry> corners = {{"office", "a", 0, 0}, {"office", "b", 16, 0}, {"office", "c", 16, 5.5},
+                                       {"office", "d", 6, 5.5}, {"office", "e", 6, 10}, {"office", "f", 0, 10}};
+  const auto give = [&] {
+    b.set(small_site::kBuilding, small_site::kOutlines, outline_entries(corners, *b.table));
+    b.run_ok();
+  };
+  give();
+  std::map<std::string, std::string> before = buildings_of(b);
+  const auto change = [&](const char *key, int64_t roofs) {
+    give();
+    std::map<std::string, std::string> now = buildings_of(b);
+    UT_CHECK(now.at(key) != before.at(key) && b.runs("body.finish") == 1 && b.runs("extrude") == 1 &&
+             b.runs("roof.pitched") == roofs && b.runs("terrain.body") == 0);
+    std::swap(now, before);
+    now[key] = before.at(key);
+    UT_CHECK(now == before);
+  };
+  corners[2].y = corners[3].y = 5;
+  change("office", 1);
+  for (const OutlineEntry &e : std::vector<OutlineEntry>{{"store", "a", 0, 0}, {"store", "b", 20, 0}, {"store", "c", 20, 12},
+                                                         {"store", "d", 10, 12}, {"store", "e", 10, 8}, {"store", "f", 0, 8}})
+  {
+    corners.push_back(e);
+  }
+  change("store", 0);
+  /* the table says which building has a pitched roof */
+  p.places[1].pitch = 0.5;
+  b.use_plan(p);
+  change("store", 1);
+  corners[0].x = 20;
+  b.set(small_site::kBuilding, small_site::kOutlines, outline_entries(corners, *b.table));
+  UT_CHECK(b.fails(ErrorCode::OpFailed, "profile.pick: the outline \"office\": "));
+}
+
 /* ---- Times ---- */
 
 void print_times()
@@ -181,5 +221,6 @@ int main(int argc, char **argv)
   }
   test_texts();
   test_changes();
+  test_outlines();
   return ut_test_end();
 }

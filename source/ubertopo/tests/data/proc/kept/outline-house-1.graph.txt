@@ -1,0 +1,83 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.set 1
+op body.finish 1
+op column.compare 1
+op extrude 1
+op place.at 1
+op place.points 1
+op profile.inset 1
+op profile.pick 1
+op proto.make.body 1
+op roof.pitched 1
+op row.text 1
+op select 1
+op series 1
+def d1 group
+  in 1 row "row"
+  out 31 proto "prototype"
+  node 101 row.text
+    param name "key"
+    row = in 1
+  node 102 profile.pick
+    before = none
+    name = 101 value
+    otherwise = none
+  node 103 profile.inset
+    profile = 102 profile
+    distance = value
+  node 104 series
+    first = value
+    count = value
+  node 105 attr.get
+    param name "number"
+    items = 104 items
+  node 106 column.compare
+    param op equal
+    a = 105 values
+    b = none
+    number = value
+  node 107 select
+    choice = 106 flags
+    no = none
+    no_number = value
+    no_text = none
+    yes = none
+    yes_number = value
+    yes_text = none
+  node 108 attr.set
+    param name "height"
+    items = 104 items
+    values = 107 values
+  node 109 extrude
+    profile = 103 profile
+    storeys = 108 items
+    base = value
+    parapet = value
+  node 110 roof.pitched
+    shape = 109 shape
+    kind = value
+    pitch = value
+  node 111 body.finish
+    shape = 110 shape
+    inside = value
+  node 112 proto.make.body
+    content = 111 body
+    before = none
+  result 31 = 112 prototype
+def d2 root
+  out 1 coll "items"
+  node 10 place.points
+    before = none
+  node 11 group d1
+    1 = 10 items
+  node 12 attr.set
+    param name "prototype"
+    items = 10 items
+    values = 11 31
+  node 13 place.at
+    frames = 12 items
+    prototype = none
+    mirror = value
+  result 1 = 13 items
+end

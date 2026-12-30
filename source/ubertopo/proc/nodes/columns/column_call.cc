@@ -120,9 +120,14 @@ static void fail_column_type(OpCall &call, int input, std::string_view name, con
 
 const Cells *typed_column(OpCall &call, int input, std::string_view name, CellType type)
 {
-  const Cells *cells = call.object<Collection>(input).find(name);
+  return typed_column(call, input, call.object<Collection>(input), name, type);
+}
+
+const Cells *typed_column(OpCall &call, int input, const Collection &items, std::string_view name, CellType type)
+{
+  const Cells *cells = items.find(name);
   if (!cells) {
-    fail_no_column(call, input, name);
+    fail_no_column(call, input, items, name);
     return nullptr;
   }
   if (cells->type() == type) {

@@ -118,15 +118,17 @@ add_library(ubertopo_shape STATIC
   shape/draw/kept_triangles.cc shape/draw/placed_faces.cc shape/draw/placed_mesh.cc shape/draw/surface_normals.cc
   shape/draw/tessellated_body.cc
   shape/faces/extrude.cc shape/faces/openings.cc shape/faces/openings_check.cc shape/faces/roof.cc
-  shape/faces/shape.cc shape/faces/shape_faces.cc shape/faces/shape_maker.cc shape/faces/shape_ops.cc
+  shape/faces/roof_slopes.cc shape/faces/shape.cc shape/faces/shape_faces.cc shape/faces/shape_maker.cc shape/faces/shape_ops.cc
   shape/join/join_parts.cc shape/join/placed_part.cc shape/join/realize.cc
   shape/overlap/part_overlaps.cc shape/overlap/part_solid.cc
   shape/path/alignment_ops.cc shape/path/bends.cc shape/path/chords.cc shape/path/footprints.cc
   shape/path/heights.cc shape/path/path.cc shape/path/path_ops.cc shape/path/road_line.cc shape/path/stations.cc
-  shape/profile/corner_checks.cc shape/profile/frame_fit.cc shape/profile/outline.cc shape/profile/profile.cc
-  shape/profile/profile_ops.cc shape/profile/section.cc
+  shape/profile/corner_checks.cc shape/profile/frame_fit.cc shape/profile/inset.cc shape/profile/outline.cc
+  shape/profile/profile.cc shape/profile/profile_ops.cc shape/profile/section.cc
   shape/scatter/area_rows.cc shape/scatter/level_distance.cc shape/scatter/nearest_line.cc
   shape/scatter/plant_size.cc shape/scatter/query_ops.cc shape/scatter/scatter_ops.cc shape/scatter/stand_ops.cc
+  shape/skeleton/join.cc shape/skeleton/move_outline.cc shape/skeleton/regular_outline.cc shape/skeleton/skeleton.cc
+  shape/skeleton/wavefront.cc
   shape/sweep/face_cross.cc shape/sweep/mirror.cc shape/sweep/revolve.cc shape/sweep/sweep.cc shape/sweep/sweep_ops.cc
   shape/wire/wire.cc shape/wire/wire_list.cc shape/wire/wire_tube.cc)
 target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg)

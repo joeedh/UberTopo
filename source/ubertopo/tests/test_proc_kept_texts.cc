@@ -83,6 +83,8 @@ constexpr Kept kKept[] = {
      "[tower 1(1) balconies 10(1) lamps 12(1)] [terrace 1(1) lamps 6(1) downpipes 7(1) bollards 35(1)] [wall 1(1) posts 60(1) lamp 1(1)]", true},
     {"road-barrier-1", "31375177f5fa48c816e4dddf59aee60b", "84569fc6184686e0559c7fa7376ddca9",
      "9c908cc3fa6b559b7df230b9d294040b", "1(1) 1(1) 81(1) 81", true},
+    {"outline-house-1", "a2bd235d9b793202f8a5edff530649c1", "480c3109a49582922701952377477365",
+     "b64110af2b82a0e8c5c10a0d7f94fa85", "1(1)", true},
 };
 
 /* What is compared of a result, written by the tests alone, so that no format of a value is part of it. */

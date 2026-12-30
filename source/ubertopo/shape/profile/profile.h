@@ -11,6 +11,9 @@ namespace ubertopo::shape {
 inline constexpr const char *kProfileType = "profile";
 /** The list type of profile.make: a string `key`, the floats `x` and `y`, and an int `ring`, 0 for the outer one. */
 inline constexpr const char *kCornerType = "corner";
+/** The list type of profile.pick, a table with the corners of many outlines: the strings `key`, `outline` (which one the
+ * corner belongs to) and `corner` (its key in the profile), then `x`, `y` and `ring` as in `corner`. */
+inline constexpr const char *kOutlineCornerType = "outline_corner";
 
 /** Corners of one profile. Checking an outline takes time that grows with the square of their number. */
 inline constexpr int kMaxCorners = 4096;
@@ -98,8 +101,8 @@ proc::ObjectPtr make_profile(Vector<Corner> corners, proc::string &why);
 /** The ids of the corners are the value's elements. */
 proc::TypeFns profile_fns();
 
-/** Adds the types `profile` and `corner`, and the ops profile.make, profile.rect, frame.fit and corner.add. The table
- * needs the types `coll` and `frame` first (add_collection_types() and add_frame_ops()). */
+/** Adds the types `profile`, `corner` and `outline_corner`, and the ops profile.make, profile.pick, profile.rect,
+ * frame.fit, profile.inset, corner.add and outline_corner.add. The table needs the types `coll` and `frame` first (add_collection_types() and add_frame_ops()). */
 bool add_profile_ops(proc::OpTable &table, proc::string &why);
 
 } // namespace ubertopo::shape
