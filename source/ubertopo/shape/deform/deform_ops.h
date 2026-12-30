@@ -36,7 +36,8 @@ namespace ubertopo::shape {
  *   shorter, and what lies on the other side longer.
  * - The shape can't reach the centre of the arc, which is extent / angle (in radians) from the axis. The op refuses
  *   that. Faces that lie on a cut and parts before and beyond the bend may be wider.
- * - Walls that are upright or square to the arc stay flat between two cuts, so they can get windows afterwards too.
+ * - Walls that run along the x or y direction of `axis` stay flat between two cuts, so they can get windows
+ *   afterwards too. If `axis` is level and its y is upright, that holds for all upright walls.
  * - At 360 degrees the two ends would meet, which the op refuses. Beyond that they stand in each other, which only
  *   `check` = `full` finds. The op doesn't check volumes. */
 bool add_deform_ops(proc::OpTable &table, proc::string &why);

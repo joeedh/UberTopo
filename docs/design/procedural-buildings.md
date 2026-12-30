@@ -2,7 +2,7 @@
 
 Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), merged on 2026-12-24 ([UberTopo#15](https://github.com/joeedh/UberTopo/pull/15)). For people who build graphs, or write a host for them.
 
-- [How to make a building](#how-to-make-a-building) has the order of the nodes, and [what can go wrong](#what-can-go-wrong) what to look out for when users can change the inputs. [Twisting a shape](#twisting-a-shape) is about `shape.twist`.
+- [How to make a building](#how-to-make-a-building) has the order of the nodes, and [what can go wrong](#what-can-go-wrong) what to look out for when users can change the inputs. [Twisting a shape](#twisting-a-shape) is about `shape.twist`, and [bending a shape](#bending-a-shape) about `shape.bend`.
 - [ops.md](../plans/2026-12-24-simple-building/ops.md) has every op with its inputs, outputs and errors. [shape.md](../plans/2026-12-24-simple-building/shape.md) has the columns of the faces, the ids and the draw keys.
 - **Two whole examples** are in `source/ubertopo/tests/data/proc/`: `building.graph.txt`, an L-shaped building with a door and two kinds of windows, and `house.graph.txt`, a house with a pitched roof.
   `tests/dcc/proc_building_proof.h` makes both node by node, which is easier to read than the texts.
@@ -108,6 +108,60 @@ The outputs are the new `shape`, and `end`: the frame at the end of the axis, tu
 | "nothing of the shape lies beyond the beginning of the axis" | The axis points away from the shape, or begins at its end |
 | "two corners fell together", "has no area left" | The part is too thin there |
 | "would change its volume" | More bands |
+
+## Bending a shape
+
+`shape.bend` bends a shape along an arc: a curved terrace, a leaning tower, the arm of a lamp. It has the inputs, outputs and defaults of [`shape.twist`](#twisting-a-shape). ([Outcome](../plans/2026-12-29-graph-bending/stage-3-bend.md))
+
+**Which way it bends, and where the axis has to lie:**
+
+- **`axis` lies along the shape before the bend.** Its z direction is the length that becomes an arc, and the bend begins at its position. Without `axis` that is the origin with z up, for towers and lamps.
+- **A positive `angle` bends from z towards x of the axis,** a negative one the other way.
+- **Lengths stay the same on the plane through the axis,** square to its x direction. The side towards the centre gets shorter and the other one longer. So the axis decides which wall keeps its length: put it in the middle of the building, or on the street side.
+- **The radius is `extent` / `angle`,** with the angle in radians: 57.3 × `extent` / `angle` in degrees.
+
+**Example, a curved terrace of 6 houses,** each 6 m wide and 9 m deep:
+
+| Step | Node | Values |
+|---|---|---|
+| 1. A straight terrace | `profile.make`, `extrude` | A rectangle from (0, 0) to (36, 9). The street is along y = 0 |
+| 2. Windows and doors | `shape.faces`, `layout.grid`, `face.openings` | As [above](#how-to-make-a-building) |
+| 3. The axis | `frame.make` | `at` (0, 0, 0), `z` (1, 0, 0) along the terrace, `x` (0, 1, 0) towards the garden |
+| 4. Bend | `shape.bend` | `angle` 60, `extent` 36, `bands` 6 |
+| 5. Finish | `body.finish`, `proto.make.body` | |
+
+The street side keeps its 36 m, and the garden side gets shorter: 26.6 m on the arc. With `angle` −60 the centre is on the side of the street. The graph `source/ubertopo/tests/data/proc/curved_street.graph.txt` has such a terrace, a tower that twists and leans, and lamps with bent arms.
+
+**What to know before:**
+
+- **The shape can't reach the centre of the arc.** From the axis towards the centre there is room for less than the radius: 34.4 m in the example. The message "the bend reaches its centre" says how far the shape reaches and which `extent` is needed. Only what lies in the bands counts. A wide foot before the bend may reach farther.
+- **Cut windows before the bend, with bands that fit.** Every cut goes through the whole shape. In a terrace, use a band for each house or for each window, so that no cut meets a window. In a tower, use a band for each storey.
+- **Most walls stay flat between two cuts.** They get no triangles, so `face.openings` also works on them after the bend. In a terrace that is every upright wall. In a tower it is every wall that runs along the x or y direction of the axis. Slanted roofs, and diagonal walls of a tower, become triangles.
+- **The arc has corners.** With 10 degrees in a band the wall is at most 0.4 % of the radius away from the true arc.
+- **Give the number of bands if the angle will change,** as for a twist. All keys then stay the same.
+- **`extent` 0 reaches to the end of the shape.** With a smaller one, the rest goes on straight: `angle` 90 and `extent` 2 make a gooseneck. With one that is longer than the shape, the shape gets only its share of the angle, and `end` lies beyond it.
+
+**Full circles:**
+
+- **At 360 degrees the two ends of a straight shape are in one place.** They don't join. The op refuses that: "two corners fell together ... it meets itself there".
+- **For a ring with a gap,** use at most 359 degrees. A closed ring needs an outline with a courtyard.
+- **Beyond 360 degrees** the shape stands in itself, and the op doesn't always notice. A slanted bar can go on, because its turns lie beside each other: that is a coil.
+
+**The op doesn't check volumes.** A bend changes them on purpose, and with 10 degrees in a band none of 7,778 shapes was off by more than a fifth.
+
+- **What can be off:** thin plates with bumps or windows on one side only, if they slant like such a roof, by up to 20 %. Buildings about a slanted axis were off by up to 8 %. More bands help.
+- **Upright buildings, swept bars and hollow buildings** are right to 0.1 %.
+
+**Only `body.finish` with `check` = `full` finds walls that cross:** a shape bent over more than a full circle, a wide head that is bent down into the rest, or a building with windows about a slanted axis (about one in ten). `quick` is the default and lets them pass.
+
+**Afterwards** the same holds [as for a twist](#twisting-a-shape): the column `band`, several faces with the same `corner` and `number`, refs to faces that were cut, and placed parts that don't follow. A garden wall can follow if the same axis, `angle`, `extent` and `bands` bend it.
+
+**Errors of `shape.bend`:** those of `shape.twist` without the one about the volume, and these:
+
+| Message | What to do |
+|---|---|
+| "the bend reaches its centre" | A greater `extent`, a smaller angle, or an axis nearer to the inner side |
+| "it meets itself there" | Less than 360 degrees |
 
 ## What can go wrong
 

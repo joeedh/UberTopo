@@ -3,6 +3,7 @@
 **Status: approved** with all four recommendations and [a check of the volume](#a-check-of-the-volume-in-a-twist) on 2026-12-29 ([PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29)). This is draft 2, after a pressure test.
 **Stage 1 is built:** [cutting and moving a shape](2026-12-29-graph-bending/stage-1-cutting.md).
 **Stage 2 is built:** [the op `shape.twist`](2026-12-29-graph-bending/stage-2-twist.md), with the check of the volume. Its input `length` is called `extent`.
+**Stage 3 is built:** [the op `shape.bend`](2026-12-29-graph-bending/stage-3-bend.md), without a check of the volume, and the kept text of both ops. They can't change any more.
 Longer parts: [the ops in detail](2026-12-29-graph-bending/ops.md), [what was measured](2026-12-29-graph-bending/measurements.md) and
 [the pressure test](2026-12-29-graph-bending/pressure-test.md). [What changed since draft 1](#what-the-pressure-test-changed) is below.
 
@@ -112,7 +113,7 @@ Added with the approval. It wasn't part of the pressure test, so stage 2 tried i
   - Whether the answer is the same on every machine, since a refusal is part of the result.
   - Whether the refusal makes a model unusable that a user would have accepted. Then the limit is too low.
 - **What it can't find:** one bad wall in a large building, which hardly changes the whole volume. The rule above stays in the guide.
-- **Bend** changes the volume on purpose when the shape lies to one side. If a check for it is wanted, stage 3 has to compare with the calculated volume.
+- **Bend** changes the volume on purpose when the shape lies to one side. Stage 3 compared it with the calculated volume, and built the op [without a check](2026-12-29-graph-bending/stage-3-bend.md#no-check-of-the-volume).
 - If it turns out not to work, the outcome of stage 2 says why, and the op is built without it.
 
 ## How it works
@@ -148,7 +149,7 @@ Added with the approval. It wasn't part of the pressure test, so stage 2 tried i
 ### What is refused
 
 - A bend whose inside reaches its centre, measured between the beginning and the length only. The message gives the reach, the radius and the smallest length that works.
-- More than 45 degrees in one band, more than 1,000 bands, and a bend over 360 degrees.
+- More than 45 degrees in one band, more than 1,000 bands. A bend over 360 degrees was on this list too, but [stage 3](2026-12-29-graph-bending/stage-3-bend.md#what-differs-from-the-plan) allows it for coils.
 - Two points that rounding put in the same place, or a triangle without area. The message names the faces.
 - A negative length or number of bands, numbers that aren't finite, and points that would lie more than 8,192 m from the origin.
 - A shape that no cut can get through. That never happened in the runs.
@@ -181,7 +182,7 @@ One pull request each. Every stage updates the guides, `all_ops.txt` and the op'
    - First try [the check of the volume](#a-check-of-the-volume-in-a-twist).
    - Tests: volumes against the table above, level floors, a tower with windows, a corkscrew, a bar of 1 cm, the same ids at 40 angles,
      a wide plate by the rule above, angles from arithmetic, the frame `end`, every message, random shapes with the full check, a time limit for the tower.
-3. **`shape.bend`** (about 150 lines and 250 of tests)
+3. **`shape.bend`** (about 150 lines and 250 of tests). **Built,** [outcome](2026-12-29-graph-bending/stage-3-bend.md)
    - Tests: the same, a terrace with windows, the limit of the inner radius from both sides, a full circle.
    - A kept text with both ops and at least 100 rows. It takes in some of the
      [13 older ops](2026-12-28-small-site-outcome/stage-7-end.md#older-ops-that-no-kept-text-has) that no kept text has. After this the ops can't change (PD-017, PD-028).

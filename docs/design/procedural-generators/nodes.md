@@ -152,6 +152,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `revolve` | Op | section, segments, material → shape | Faceted turned shape: poles, trunks, tanks | (section corner, segment) | G2, G4 | Yes, in stage 2 of plan 6 | S |
 | `shape.mirror` | Op | shape, plane → shape | Adds the mirrored half; what lies on the plane is shared, not copied | ("mirror"), parent is the source element | G2 | Yes, in stage 2 of plan 6 | M |
 | `shape.twist` | Op | shape, axis, angle, extent, bands → shape, frame | Turns a shape about an axis, more and more along it. Cuts the bands itself | (source face, corners of the piece) | – | Yes ([guide](../procedural-buildings.md#twisting-a-shape)) | M |
+| `shape.bend` | Op | shape, axis, angle, extent, bands → shape, frame | Bends a shape along an arc. Cuts the bands itself | (source face, corners of the piece) | – | Yes ([guide](../procedural-buildings.md#bending-a-shape)) | M |
 | `body.set_columns` | Op | body, Coll of faces, names → body | Writes numbers and flags to the faces of a body, such as `porosity` | – | G2 | Yes, in stage 2 of plan 6 | S |
 | `proto.make` | Op | Body → Proto | Makes a shared part | – | G2, G4, G5 | Yes, as `proto.make.TYPE` in stage 0, and as `proto.make.body` in stage 1 | S |
 | `connector.add` | Op | list, name, kind, point, directions → list | Adds a connector to the list that `proto.make` takes. Only for calculated numbers; constants are entries of a parameter | – | G2, G5 | Yes, a `NAME.add` of stage 0 | S |
