@@ -20,10 +20,6 @@ inline const OpTable &follow_table()
   return table;
 }
 
-inline shape::BandMotion motion_of(bool bends)
-{
-  return bends ? shape::kBend : shape::kTwist;
-}
 /** What the ops make of the inputs. The extent has to be given. */
 inline shape::Bands bands_of(const Deform &t)
 {
