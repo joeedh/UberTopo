@@ -98,11 +98,13 @@ void test_joins(SiteBench &b, const PersistentId &id, bool whole)
     printf("%s: the drive's end is %.4f to %.3f m above the ground, with steps of at most %.4f m\n", n.name.c_str(),
            end.least, end.most, end.step);
   }
-  /* One number is the width of the bed, of both parts, and of the mouth. The plants' distance is another one. */
+  /* One number is the width of the bed, of both parts, and of the mouth, and the gate follows it. The plants' distance
+   * is another one. */
   for (const double width : whole ? std::vector<double>{3.5, 7.0} : std::vector<double>{7.0}) {
-    const SitePlan plan;
+    SitePlan plan;
+    plan.drive_width = width;
+    plan.gate_angle = 0;
     b.use_plan(plan);
-    b.set(small_site::kRoot, small_site::kCompoundNode, number(width), ValueSlot::Kind::Input, small_site::kDriveWidth);
     b.run_ok();
     SiteScene s(b);
     for (const char *table : {"drive", "drive end"}) {
@@ -112,6 +114,13 @@ void test_joins(SiteBench &b, const PersistentId &id, bool whole)
     UT_CHECK(print("the drive's end", bad_drive_end(s, plan, nullptr, width / 2 - 0.02)));
     UT_CHECK(print("the join", bad_join(b, s)));
     UT_CHECK(print("gaps", bad_gaps(s, plan)));
+    const double half = width / 2 + plan.gate_room;
+    for (const int i : {0, 1}) {
+      const Piece &post = s.part("gate posts", i);
+      UT_CHECK(std::fabs(post.at[0] - (12 + (i ? half : -half))) < 1e-9 && std::fabs(post.at[1] + 10) < 1e-9);
+    }
+    UT_CHECK(print("F12", gate_gaps(s, true)));
+    UT_CHECK(print("F10", overlaps(s)));
   }
 }
 

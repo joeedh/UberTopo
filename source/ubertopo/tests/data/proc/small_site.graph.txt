@@ -23,6 +23,7 @@ op corridor.fit 1
 op corridor.keep_clear 1
 op corridor.place 1
 op curve.alignment 1
+op curve.chords 1
 op curve.polyline 1
 op curve.stations 1
 op extrude 1
@@ -36,8 +37,10 @@ op ground.follow 1
 op ground.height 1
 op layout.grid 1
 op logic 1
+op math.add 1
 op math.compare 1
 op math.mul 1
+op math.sub 1
 op place.at 1
 op place.connectors 1
 op place.joint 1
@@ -74,6 +77,8 @@ op terrain.grid 1
 op terrain.level 1
 op terrain.level_along 1
 op terrain.level_mouth 1
+op vec.make3 1
+op waypoint.add 1
 def d1 group
   in 1 corner "outline"
   in 2 int "storeys"
@@ -548,6 +553,7 @@ def d5 group
   in 4 curve "road"
   in 5 lanes "lanes"
   in 6 float "drive_width"
+  in 7 float "gate_room"
   out 301 terrain "terrain"
   out 302 assembly "parts"
   out 303 assembly "lamps"
@@ -685,7 +691,7 @@ def d5 group
     closed = value
   node 41 ground.drape
     terrain = 130 terrain
-    curve = 40 curve
+    curve = 189 curve
     step = value
     above = value
   node 42 section.make
@@ -706,7 +712,7 @@ def d5 group
     mirrored = value
     key = value
   node 46 curve.stations
-    curve = 40 curve
+    curve = 189 curve
     spacing = value
     anchor = value
   node 47 ground.height
@@ -732,9 +738,9 @@ def d5 group
     before = none
   node 61 ground.height
     terrain = 130 terrain
-    at = 60 items
+    at = 183 items
   node 62 place.offset
-    items = 60 items
+    items = 183 items
     by = none
     heights = 61 height
   node 63 section.make
@@ -756,7 +762,7 @@ def d5 group
     before = none
     closed = value
   node 68 curve.polyline
-    before = none
+    before = 186 items
     closed = value
   node 69 group d3
     1 = 67 section
@@ -1141,10 +1147,55 @@ def d5 group
     x = 173 value
     y = value
     class = value
+  node 179 math.add
+    a = 174 value
+    b = in 7
+  node 180 math.mul
+    a = 179 value
+    b = value
+  node 181 vec.make3
+    x = 180 value
+    y = value
+    z = value
+  node 182 frame.make
+    at = 181 value
+    x = value
+    z = value
+  node 183 place.turn
+    items = 60 items
+    by = 182 frame
+    each = none
+  node 184 math.sub
+    a = 179 value
+    b = value
+  node 185 waypoint.add
+    before = none
+    key = value
+    x = value
+    y = value
+    z = value
+  node 186 waypoint.add
+    before = 185 items
+    key = value
+    x = 184 value
+    y = value
+    z = value
+  node 187 math.add
+    a = 179 value
+    b = value
+  node 188 math.mul
+    a = 187 value
+    b = value
+  node 189 curve.chords
+    curve = 40 curve
+    deviation = value
+    angle = value
+    from = 187 value
+    to = 188 value
   result 301 = 130 terrain
   result 302 = 136 parts
   result 303 = 114 parts
-  result 304 = 40 curve
+  result 304 = 189 curve
   result 305 = 27 items
   result 306 = 129 line
   result 307 = 113 items
@@ -1480,6 +1531,7 @@ def d13 root
     4 = 22 curve
     5 = 34 lanes
     6 = value
+    7 = value
   node 21 curve.alignment
     before = none
   node 22 ground.follow

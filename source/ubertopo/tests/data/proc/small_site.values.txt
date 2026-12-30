@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph d9540f0232444b2b68b70d58f1e032f5
+graph b7141ee61d215f17aadfedcdb1e49554
 list d1/101.corners corner 0 key x y ring
 value d1/103.first 0
 value d1/105.number 0
@@ -114,12 +114,12 @@ list d5/37.numbers text_number 4 text number
   row "guard" 2
   row "entrance" 0
 list d5/40.points waypoint 6 key x y z
-  row "gate_right" 16.16 -10 0
+  row "gate_right" 12 -10 0
   row "se" 45 -10 0
   row "ne" 45 40 0
   row "nw" -25 40 0
   row "sw" -25 -10 0
-  row "gate_left" 7.84 -10 0
+  row "gate_left" 12 -10 0
 value d5/40.closed false
 value d5/41.step 2
 value d5/41.above 0
@@ -148,8 +148,8 @@ value d5/50.2 8
 value d5/50.3 "steel"
 value d5/51.mirror true
 list d5/60.points place_point 2 key x y direction
-  row "left" 8 -10 0
-  row "right" 16 -10 180
+  row "left" 12 -10 0
+  row "right" 12 -10 180
 list d5/63.corners section_corner 4 key x y class
   row "foot" 0 -0.4 ""
   row "edge" 0.1 -0.4 ""
@@ -166,9 +166,7 @@ list d5/67.corners section_corner 4 key x y class
   row "c" 0.03 1.8 "side"
   row "d" -0.03 1.8 "side"
 value d5/67.closed true
-list d5/68.points waypoint 2 key x y z
-  row "a" 0 0 0
-  row "b" 3.84 0 0
+list d5/68.points waypoint 0 key x y z
 value d5/68.closed false
 value d5/69.3 "gate"
 value d5/70.mirror true
@@ -367,6 +365,23 @@ value d5/177.class "side"
 value d5/178.key "d"
 value d5/178.y 0
 value d5/178.class "side"
+value d5/180.b -1
+value d5/181.y 0
+value d5/181.z 0
+value d5/182.x 1 0 0
+value d5/182.z 0 0 1
+value d5/184.b 0.16
+value d5/185.key "a"
+value d5/185.x 0
+value d5/185.y 0
+value d5/185.z 0
+value d5/186.key "b"
+value d5/186.y 0
+value d5/186.z 0
+value d5/187.b 0.16
+value d5/188.b -1
+value d5/189.deviation 0.02
+value d5/189.angle 5
 value d6/101.material ""
 value d6/104.text "crown"
 value d6/105.no_text "bark"
@@ -407,6 +422,7 @@ value d13/17.earth "earth"
 value d13/18.2 7
 value d13/18.3 60
 value d13/18.6 5
+value d13/18.7 1.5
 list d13/21.points bend_point 3 key x y radius transition
   row "a" -200 -60 0 0
   row "b" 0 -44 300 30

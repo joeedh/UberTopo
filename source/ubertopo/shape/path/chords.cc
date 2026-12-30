@@ -1,8 +1,8 @@
 /* curve.chords: a path with bends and a profile as one of straight pieces, which ops that take no bends can follow
  * (docs/plans/2026-12-30-sweep-arcs.md).
  *
- * All lengths are measured in plan. The order of the operations is part of the result, so a change of it changes
- * hashes. */
+ * All lengths are measured in plan. `to` is a distance from the start, or from the end if it is negative, and 0 is the
+ * end. The order of the operations is part of the result, so a change of it changes hashes. */
 
 #include "ubertopo/shape/path/path_ops.h"
 
@@ -274,7 +274,9 @@ void curve_chords(OpCall &call)
   const Measured along(path);
   const double length = along.length();
   const double from = at_own_point(along, call.number(kFrom));
-  const double to = call.number(kTo) == 0 ? length : at_own_point(along, call.number(kTo));
+  /* 0 or less is measured from the end */
+  const double wanted = call.number(kTo) > 0 ? call.number(kTo) : length + call.number(kTo);
+  const double to = call.number(kTo) == 0 ? length : at_own_point(along, wanted);
   for (const int input : {kFrom, kTo}) {
     const double at = input == kFrom ? from : to;
     if (!(at >= 0 && at <= length)) {
