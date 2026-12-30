@@ -1,0 +1,344 @@
+/* gen/road/mouth: the ops terrain.level_mouth and corridor.apron (docs/plans/2026-12-30-drive-joins-road.md, stage 2),
+ * without coredcc.
+ *
+ *   test_road_apron           all tests
+ *   test_road_apron --hashes  prints what kHashes has to be
+ *   test_road_apron --lie     prints how each piece lies in its ground, in millimetres */
+
+#include "support/road_apron_lie.h"
+#include "support/shape_saved.h"
+#include "support/small_roads.h"
+
+#include "ubertopo/topo/for_each_pulled.h"
+
+#include <cstring>
+
+using namespace ubertopo;
+using namespace ubertopo::proc;
+using namespace ubertopo::test;
+
+namespace {
+
+/** Checks both ops for all drives of a case in the second way. */
+bool good(const char *what, const ApronCase &c, int rows)
+{
+  ApronBench b(c);
+  b.run_ok(); /* the body of the piece has the full check */
+  std::string wrong;
+  for (int i = 0; i < int(c.mouth.drives.size()); i++) {
+    wrong += wrong_net(b, rows, c.thickness, i);
+    wrong += wrong_ground(b, i == 0 ? b.beds() : b.ground(i - 1), c.below, i);
+  }
+  if (!wrong.empty()) {
+    fprintf(stderr, "%s: %s\n", what, wrong.c_str());
+  }
+  return wrong.empty();
+}
+
+/* ---- The results ---- */
+
+void test_results()
+{
+  UT_CHECK(good("level", straight_apron(0), 8));
+  UT_CHECK(good("10%", straight_apron(0.1), 8));
+  UT_CHECK(good("25% down, on the right side", straight_apron(-0.25, 90, false), 8));
+  UT_CHECK(good("slanted", straight_apron(0.1, 46), 10));
+  UT_CHECK(good("in a tight bend", bent_apron(10, true, 0.1), 8));
+  UT_CHECK(good("outside a bend", bent_apron(12, false, -0.1), 8));
+
+  ApronCase several = straight_apron(0.05);
+  several.mouth.drives.push_back(drive_of({{"gate", 30, -40}, {"road", 30, 0}}));
+  several.mouth.drives.push_back(drive_of({{"gate", 25, 40}, {"road", 22, 0}}));
+  UT_CHECK(good("three drives", several, 8));
+
+  ApronCase coarse = straight_apron(0.05);
+  coarse.spacing = 5;
+  coarse.below = 0.25;
+  coarse.thickness = 0.7;
+  coarse.mouth.drives[0].width = 2.5;
+  coarse.mouth.drives[0].apron_length = 3.2;
+  UT_CHECK(good("samples 5 m apart", coarse, 7));
+
+  /* 40 rows at most */
+  ApronCase longer = straight_apron(0.02);
+  longer.mouth.drives[0].line.points = {{"gate", 0, 90}, {"road", 0, 0}};
+  longer.mouth.drives[0].apron_length = 40;
+  UT_CHECK(good("40 m long", longer, 40));
+}
+
+/** A level road and a level drive, whose numbers can be worked out by hand. */
+void test_by_hand()
+{
+  ApronCase c = straight_apron(0);
+  c.material = "gravel";
+  ApronBench b(c);
+  b.run_ok();
+  const Path &line = b.line();
+  const Mouth &mouth = b.mouth();
+  /* The road's middle is 0.12 m above ground at 100 m, and the lanes fall to its edge. */
+  UT_CHECK(std::fabs(line.y(line.size() - 1) - mouth.middle().y - 4) < 1e-9);
+  UT_CHECK(std::fabs(line.z(line.size() - 1) - 100.1) < 1e-3);
+  UT_CHECK(mouth.middle().z < 100.12 && mouth.middle().z > 99.9);
+  const Shape &piece = b.piece();
+  UT_CHECK(is_text(counts_text(piece.faces(), "class"), "180 bottom 58 side 180 top"));
+  UT_CHECK(is_text(counts_text(piece.faces(), "material"), "418 gravel"));
+  UT_CHECK(piece.spaces().size() == 1);
+  /* the first row is level, and 0.4 m thick */
+  const double y = line.y(line.size() - 1);
+  int at_drive = 0;
+  for (const bool top : {true, false}) {
+    for (int i = 0; i < piece.places()->size(); i++) {
+      const shape::StepPoint &p = (*piece.places())[i];
+      at_drive += std::fabs(p.y * shape::kStep - y) < 1e-3 &&
+                  std::fabs(p.z * shape::kStep - line.z(line.size() - 1) + (top ? 0 : 0.4)) < 1e-3;
+    }
+  }
+  UT_CHECK(at_drive == 42);
+}
+
+/* ---- The drawn ground ---- */
+
+/** Prints all numbers if @p print, and else only what is wrong. */
+void test_lie(bool print)
+{
+  for (const LieGroup &group : lie_groups()) {
+    for (const LieCase &l : group.cases) {
+      ApronBench b(l.c);
+      b.run_ok();
+      const ApronLie lie = lie_of(b, DrawnGround(drawn(b.tile())));
+      const bool is_good = !lie.hole && lie.through <= group.most_through && lie.through_drive <= -0.05 &&
+                           lie.deepest <= group.most_deep && lie.gap == 0 && lie.seam <= 0.01;
+      if (print || !is_good) {
+        fprintf(print ? stdout : stderr,
+                "%s, %s: through the piece %.1f and the drive %.1f, above the ground %.0f, step beside it %.0f, ground "
+                "above its edge %.0f, gap %.1f, seam %.1f%s\n",
+                group.name, l.name.c_str(), lie.through * 1000, lie.through_drive * 1000, lie.deepest * 1000,
+                lie.step * 1000, lie.step_up * 1000, lie.gap * 1000, lie.seam * 1000, lie.hole ? ", a hole" : "");
+      }
+      UT_CHECK(is_good);
+    }
+  }
+}
+/* Without the op a road that climbs lies in front of ground that comes through the piece. */
+void test_without_the_op()
+{
+  ApronCase c = straight_apron(0.1);
+  c.shaped = false;
+  ApronBench b(c);
+  b.run_ok();
+  UT_CHECK(lie_of(b, DrawnGround(drawn(b.tile()))).through > 0.05);
+}
+
+/* ---- Ids ---- */
+
+template <typename Ids> bool same_ids(const Ids &a, const Ids &b)
+{
+  bool same = a.size() == b.size();
+  for (int i = 0; same && i < int(a.size()); i++) {
+    same = a[i] == b[i];
+  }
+  return same;
+}
+bool same_names(const Shape &a, const Shape &b)
+{
+  return same_ids(a.faces().ids()->all(), b.faces().ids()->all()) &&
+         same_ids(a.point_ids()->all(), b.point_ids()->all()) &&
+         a.faces().draw_keys()->hash() == b.faces().draw_keys()->hash();
+}
+
+void test_ids()
+{
+  ApronBench level(straight_apron(0));
+  level.run_ok();
+  /* another grade, another bend, and another direction */
+  ApronCase turned = straight_apron(0);
+  turned.mouth.road.turns = {{"a", -200, -20}, {"b", 200, 20}};
+  for (const ApronCase &c : {straight_apron(-0.2), bent_apron(20, true, 0.1), turned}) {
+    ApronBench b(c);
+    b.run_ok();
+    UT_CHECK(same_names(level.piece(), b.piece()));
+  }
+  /* a wider drive has more columns, and keeps the names of the first ones */
+  ApronCase wide = straight_apron(0);
+  wide.mouth.drives[0].width = 6;
+  ApronBench b(wide);
+  b.run_ok();
+  UT_CHECK(!same_names(level.piece(), b.piece()));
+  int kept = 0;
+  for (const PersistentId &id : level.piece().faces().ids()->all()) {
+    kept += b.piece().faces().ids()->all().index_of(id) >= 0;
+  }
+  UT_CHECK(kept == level.piece().faces().size());
+}
+
+/* ---- Errors ---- */
+
+bool refuses(const ApronCase &c, const char *part)
+{
+  return ApronBench(c).fails(ErrorCode::OpFailed, part);
+}
+template <typename Change> ApronCase changed(const Change &change)
+{
+  ApronCase c = straight_apron(0.1);
+  change(c);
+  return c;
+}
+/** Whether both ops refuse this line for the drive. The body has to end at (0, 10.5), at 100.1 m. */
+bool both_refuse(const CurveOf &line, const char *part)
+{
+  ApronCase c = straight_apron(0.1);
+  c.other_line = line;
+  const bool first = refuses(c, (std::string("terrain.level_mouth: ") + part).c_str());
+  c.shaped = false;
+  return refuses(c, (std::string("corridor.apron: ") + part).c_str()) && first;
+}
+bool both_refuse(const PathPoints &points, const char *part)
+{
+  CurveOf line;
+  line.points = points;
+  return both_refuse(line, part);
+}
+
+void test_wrong_lines()
+{
+  CurveOf closed;
+  closed.points = {{"a", 0, 40, 100}, {"b", 0, 10.5, 100}, {"c", 20, 30, 100}};
+  closed.closed = true;
+  UT_CHECK(both_refuse(closed, "the drive's line is closed; take the output drive of road.mouth"));
+  CurveOf bent;
+  bent.turns = {{"a", 20, 60}, {"b", 0, 40, 10}, {"c", 0, 10.5}};
+  UT_CHECK(both_refuse(bent, "the drive's line has bends"));
+  CurveOf profile;
+  profile.turns = {{"a", 0, 40}, {"b", 0, 10.5}};
+  profile.heights = {{0, 100}, {29.5, 100}};
+  UT_CHECK(both_refuse(profile, "the drive's line has a profile"));
+
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 6.5, 100}},
+                       "the drive's line ends at the edge of the road, and it has to end 4 m before it"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 5.5, 100}},
+                       "the drive's line ends 1 m behind the edge of the road"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 12.5, 100}},
+                       "the drive's line ends 6 m before the edge of the road"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0.5, 40, 100}, {"b", 0.5, 10.5, 100}},
+                       "the drive's line ends 0.5 m beside the middle of the mouth"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 5, 14, 100}, {"c", 0, 10.5, 100}},
+                       "the last piece of the drive's line has another direction than the mouth"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 4, 100}, {"b", 0, 10.5, 100}},
+                       "the last piece of the drive's line has another direction than the mouth"));
+  /* not laid on the ground, and laid on other ground */
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 0}, {"b", 0, 10.5, 0}},
+                       "the piece between the drive and the road would have to climb 100.24 m within 4 m at one side"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 102.5}, {"b", 0, 10.5, 102.5}},
+                       "the piece between the drive and the road would have to go down 2.76 m within 4 m at one side"));
+  UT_CHECK(both_refuse(PathPoints{{"a", 0, 40, 100}, {"b", 0, 11, 100}, {"c", 0, 10.5, 100.6}},
+                       "the last piece of the drive's line is steeper than 45 degrees"));
+}
+
+void test_errors()
+{
+  UT_CHECK(refuses(changed([](ApronCase &c) { c.below = -0.1; }), "only 0 to 10 m are possible"));
+  UT_CHECK(refuses(changed([](ApronCase &c) { c.below = 10.5; }), "the depth of the ground below the piece is 10.5 m"));
+  UT_CHECK(refuses(changed([](ApronCase &c) { c.thickness = 0.01; }), "only 0.05 to 10 m are possible"));
+  UT_CHECK(refuses(changed([](ApronCase &c) { c.thickness = 11; }), "the thickness is 11 m"));
+  UT_CHECK(refuses(changed([](ApronCase &c) {
+                     c.mouth.drives[0].line.points = {{"gate", 98, 40}, {"road", 98, 0}};
+                   }),
+                   "reaches 0.5 m beyond the edge of the tile"));
+
+  /* a corridor of other lanes, or of another line */
+  UT_CHECK(refuses(changed([](ApronCase &c) { c.other_lanes = plain_lanes(); }),
+                   "the edge of the lane \"left\" is up to 3 m away from where the mouth has it. The corridor has to "
+                   "be made with the lanes that road.mouth gives"));
+  UT_CHECK(refuses(changed([](ApronCase &c) {
+                     LanesOf lanes = plain_lanes();
+                     lanes[0].key = "bus";
+                     c.other_lanes = lanes;
+                   }),
+                   "the corridor has no lane \"left\" on its left side"));
+  UT_CHECK(refuses(changed([](ApronCase &c) { c.other_height = 0.02; }), "is up to 0.02 m higher than the mouth"));
+  UT_CHECK(refuses(changed([](ApronCase &c) { c.other_height = -0.3; }), "is up to 0.3 m lower than the mouth"));
+  /* less than 5 mm is a rounding error */
+  ApronCase nearly = straight_apron(0.1);
+  nearly.other_height = 0.003;
+  ApronBench b(nearly);
+  b.run_ok();
+}
+
+/* ---- Threads and hashes ---- */
+
+std::string hashes_of(const ApronCase &c)
+{
+  ApronBench b(c);
+  b.run_ok();
+  std::string out;
+  for (int i = 0; i < int(c.mouth.drives.size()); i++) {
+    out += hash_text(SavedForm("terrain", line_table()).hash(b.ground(i))) + "\n";
+    out += hash_text(SavedForm("shape", line_table()).hash(b.piece(i))) + "\n";
+  }
+  return out;
+}
+
+void test_threads()
+{
+  std::vector<ApronCase> cases = exact_aprons();
+  cases.push_back(bent_apron(10, true, 0.1));
+  const int count = int(cases.size());
+  std::vector<std::string> wanted, inside(cases.size() * 3);
+  {
+    const litestl::task::ScopedBandCount one(1);
+    for (const ApronCase &c : cases) {
+      wanted.push_back(hashes_of(c));
+    }
+  }
+  for (const int threads : {2, 12}) {
+    const litestl::task::ScopedBandCount bands(threads);
+    for (int i = 0; i < count; i++) {
+      UT_CHECK(is_text(hashes_of(cases[size_t(i)]), wanted[size_t(i)].c_str()));
+    }
+  }
+  topo::for_each_pulled(int(inside.size()), [&](int i) { inside[size_t(i)] = hashes_of(cases[size_t(i % count)]); });
+  for (int i = 0; i < int(inside.size()); i++) {
+    UT_CHECK(is_text(inside[size_t(i)], wanted[size_t(i % count)].c_str()));
+  }
+}
+
+/* Of exact_aprons(): for each drive the ground and the piece. */
+const char *const kHashes[] = {
+    "64e24833cfe8e9efb0626ba541dfbc31",
+    "1835774dc9b69a0bc8cb4ad8626a44ce",
+    "57b41b5bb34cd19e951c5cb8997665de",
+    "d99ec047311dbfa8bf520f273bd8ce9d",
+    "256e56aaddcbde9de90ee9ca066741d9",
+    "708a07428bb82d0f2d8d026c64a558ff",
+};
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+  if (argc == 2 && !strcmp(argv[1], "--lie")) {
+    test_lie(true);
+    return ut_test_end();
+  }
+  std::string got, wanted;
+  for (const ApronCase &c : exact_aprons()) {
+    got += hashes_of(c);
+  }
+  if (argc == 2 && !strcmp(argv[1], "--hashes")) {
+    printf("%s", got.c_str());
+    return 0;
+  }
+  test_results();
+  test_by_hand();
+  test_lie(false);
+  test_without_the_op();
+  test_ids();
+  test_wrong_lines();
+  test_errors();
+  test_threads();
+  for (const char *hash : kHashes) {
+    wanted += std::string(hash) + "\n";
+  }
+  UT_CHECK(is_text(got, wanted.c_str()));
+  return ut_test_end();
+}
