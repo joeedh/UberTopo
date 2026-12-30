@@ -491,28 +491,10 @@ void test_mistakes()
 
 /* ---- data/proc/mast_line.* and mast_line_merged.* ---- */
 
-/** Runs @p b and compares it with the files `GRAPH.*.txt`, whose texts have to give the same. */
-void check_texts(MastLineBench &b, const std::string &name)
-{
-  for (const auto &[file, text] : mast_line_files(b)) {
-    UT_CHECK(text == read_file(name + "." + file + ".txt"));
-  }
-  const std::string graph = read_file(name + ".graph.txt"), values = read_file(name + ".values.txt");
-  Bench read;
-  read.table = &ops();
-  read.options.tier = RunTier::Strict;
-  read.use(graph);
-  UT_CHECK(view(write_graph(read.program, *read.table, read.layout).text) == graph);
-  Error error;
-  UT_CHECK(read_values(values, read.program, *read.table, read.layout, hash_graph_text(graph), Limits(), read.values, error));
-  read.run_ok();
-  UT_CHECK(is_text(output_hashes(read.r), read_file(name + ".expected.txt").c_str()));
-}
-
 void test_texts()
 {
   MastLineBench b;
-  check_texts(b, "mast_line");
+  check_graph_files(b, "mast_line");
   std::vector<End> ends;
   std::vector<const Collection *> wires;
   for (const int output : {mast_line::kEnds, mast_line::kTowerEnds}) {
@@ -564,7 +546,7 @@ void test_merged_texts()
 {
   namespace merged = mast_line_merged;
   MastLineBench four, one(mast_line_merged_defs());
-  check_texts(one, "mast_line_merged");
+  check_graph_files(one, "mast_line_merged");
   four.run_ok();
   std::multiset<WireCurve> before, now;
   for (const int output : {mast_line::kMasts, mast_line::kTowers}) {
@@ -589,7 +571,7 @@ void test_one_assembly()
   namespace merged = mast_line_merged;
   namespace whole = mast_line_one;
   MastLineBench apart(mast_line_merged_defs()), one(mast_line_one_defs());
-  check_texts(one, "mast_line_one");
+  check_graph_files(one, "mast_line_one");
   apart.run_ok();
   const AssemblyTables &line = one.tables(whole::kLine);
   constexpr const char *kNames[] = {"poles",      "arms", "insulators", "tower poles", "tower arms", "tower insulators",

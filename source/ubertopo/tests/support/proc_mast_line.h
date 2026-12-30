@@ -7,6 +7,7 @@
  * (docs/plans/2026-12-29-one-line-object.md). All of it needs the ops of product_table(). */
 
 #include "proc_barriers_proof.h"
+#include "proc_data.h"
 #include "proc_gate.h"
 #include "proc_merge.h"
 #include "proc_join_equal.h"
@@ -295,6 +296,23 @@ inline void write_mast_line_files(const std::string &folder, const std::string &
       fclose(f);
     }
   }
+}
+/** Compares the files in data/proc/ with the graph in @p b, and runs the texts as a program. */
+inline void check_graph_files(MastLineBench &b, const std::string &name)
+{
+  for (const auto &[file, text] : mast_line_files(b)) {
+    UT_CHECK(text == read_file(name + "." + file + ".txt"));
+  }
+  const std::string graph = read_file(name + ".graph.txt"), values = read_file(name + ".values.txt");
+  Bench read;
+  read.table = &product_table();
+  read.options.tier = RunTier::Strict;
+  read.use(graph);
+  UT_CHECK(view(write_graph(read.program, *read.table, read.layout).text) == graph);
+  Error error;
+  UT_CHECK(read_values(values, read.program, *read.table, read.layout, hash_graph_text(graph), Limits(), read.values, error));
+  read.run_ok();
+  UT_CHECK(is_text(output_hashes(read.r), read_file(name + ".expected.txt").c_str()));
 }
 
 } // namespace ubertopo::test

@@ -73,6 +73,9 @@ constexpr Kept kKept[] = {
      "66f0dcb14651bd0b45aefae5e4b5dc33",
      "8 [poles 6(1) arms 6(1) insulators 12(1) tower poles 2(1) tower arms 4(1) tower insulators 12(1) "
      "wires 18(15)] 6", true},
+    {"curved-street-1", "0858946be17f52f4acdfcb1f5957318d", "1fb433955679d4ae9667366b7a4cd3d8",
+     "f2af79048449238f6debdcefeb1bdf18",
+     "1(1) [tower 1(1) mast 1(1)] 1(1) [poles 25(1) heads 25(1)] 157(1) 0", true},
 };
 
 /* Everything that the promise is about, written by the tests alone, so that no format of a value is part of it. */
