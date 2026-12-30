@@ -649,11 +649,15 @@ void test_random(int count, uint64_t from, double most_error)
       kind = "facade";
       const int storeys = 1 + r.below(4);
       const double height = r.in(2.6, 4) * storeys;
-      make = facade(turned(r.chance(0.5) ? kEll : box(12, 9), r.in(0, 6)), equal_storeys(storeys, height / storeys),
-                    r.chance(0.5) ? Ground::Door : Ground::Windows);
+      /* one after the other: compilers evaluate the arguments of a call in different orders */
+      const Ground ground = r.chance(0.5) ? Ground::Door : Ground::Windows;
+      const double heading = r.in(0, 6);
+      make = facade(turned(r.chance(0.5) ? kEll : box(12, 9), heading), equal_storeys(storeys, height / storeys), ground);
       const double x = r.in(0, 6);
-      bands = along({r.in(-2, 2), r.in(-2, 2), r.in(-1, height / 2)}, {r.in(-0.4, 0.4), r.in(-0.4, 0.4), 1},
-                    {std::cos(x), std::sin(x), 0}, r.in(0.4, 1) * height, 1, 0);
+      const double extent = r.in(0.4, 1) * height;
+      const std::array<double, 3> z = {r.in(-0.4, 0.4), r.in(-0.4, 0.4), 1};
+      const std::array<double, 3> begin = {r.in(-2, 2), r.in(-2, 2), r.in(-1, height / 2)};
+      bands = along(begin, z, {std::cos(x), std::sin(x), 0}, extent, 1, 0);
       reach = 16;
     }
     else {
@@ -665,11 +669,13 @@ void test_random(int count, uint64_t from, double most_error)
       s.path = {{"p", 0, 0, 0}, {"q", length * c, length * n, 0}};
       make = [=](DefMaker &d) { return add_sweep(d, s); };
       const double begin = r.in(-0.2, 0.5) * length;
-      bands = along({begin * c, begin * n, 0}, {c, n, 0}, {n * r.in(-1, 1), -c * r.in(-1, 1), r.in(0.1, 1)},
-                    r.in(0.3, 1) * length, 1, 0);
+      const double extent = r.in(0.3, 1) * length;
+      const std::array<double, 3> x = {n * r.in(-1, 1), -c * r.in(-1, 1), r.in(0.1, 1)};
+      bands = along({begin * c, begin * n, 0}, {c, n, 0}, x, extent, 1, 0);
       reach = 5;
     }
-    bands.degrees = r.in(1, 180) * (r.chance(0.5) ? 1 : -1);
+    const double turn = r.in(1, 180);
+    bands.degrees = r.chance(0.5) ? turn : -turn;
     if (bends) {
       const double most = 0.7 * bands.length / reach * 57.3;
       bands.degrees = std::clamp(bands.degrees, -most, most);

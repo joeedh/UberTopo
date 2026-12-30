@@ -90,7 +90,10 @@ inline DefMaker street_lamp()
                                                 {"axis", add_axis(d, {0, 0, 4.3}, {0, 1, 0}, {0, 0, 1})},
                                                 {"angle", number(100)},
                                                 {"extent", number(1.2)}});
-  const std::string pole = add_placed(d, add_prototype(d, add_checked(d, bent, true)), d.add("frame.make", {}));
+  /* In a variable, because compilers evaluate the arguments of a call in different orders. The nodes in the text would
+   * have another order then. */
+  const std::string origin = d.add("frame.make", {});
+  const std::string pole = add_placed(d, add_prototype(d, add_checked(d, bent, true)), origin);
   const std::string head = add_placed(d, add_box_part(d, {0.2, 0.3, 0.1}, 1, {}), other_output(bent, "end"));
   d.out("assembly", add_tables(d, {{"poles", pole}, {"heads", head}}), "parts");
   return d;
@@ -107,7 +110,8 @@ inline DefMaker street_tower()
       d.add("shape.twist", {{"shape", block}, {"angle", number(48)}, {"bands", whole(kTowerStoreys)}});
   const std::string bent =
       d.add("shape.bend", {{"shape", twisted}, {"angle", number(-9)}, {"bands", whole(kTowerStoreys)}});
-  const std::string tower = add_placed(d, add_prototype(d, add_checked(d, bent, false)), d.add("frame.make", {}));
+  const std::string origin = d.add("frame.make", {});
+  const std::string tower = add_placed(d, add_prototype(d, add_checked(d, bent, false)), origin);
 
   const std::string top = d.add("frame.split", {{"frame", other_output(bent, "end")}});
   const std::string x = d.add("vec.split3", {{"value", top}}), y = other_output(x, "y"), z = other_output(x, "z");
@@ -205,7 +209,8 @@ inline std::vector<DefMaker> curved_street_defs()
   const std::string body = d.add(
       "corridor.place", {{"ground", d.add("terrain.body", {{"terrain", ground}, {"material", text_value("grass")}})},
                          {"corridor", corridor}});
-  d.out("coll", add_placed(d, add_prototype(d, body), d.add("frame.make", {})), "tile");
+  const std::string origin = d.add("frame.make", {});
+  d.out("coll", add_placed(d, add_prototype(d, body), origin), "tile");
 
   const std::vector<std::string> tower = d.group("d1", 2, {add_axis(d, {-60, 30, 22.4}, {3, 1, 0}, {0, 0, 1})});
   d.out("assembly", tower[0], "tower");

@@ -215,10 +215,13 @@ inline std::vector<DefMaker> mast_line_merged_defs()
   /* A larger arm that lies beside the line. It is no copy, and it isn't attached to a pole, so merge fills in the
    * columns that say so. The sizes of the other arms are filled in too. */
   std::string place = d.add("place.points", {{"points", place_list({{"spare", 20, 60, 30}}, t)}});
-  place = set_column(d, copy_column(d, place, "key", "arm"), "scale", add_numbers(d, place, {{"spare", 1.5}}, "key", t));
+  /* A call that needs two new nodes gets them from variables. Compilers evaluate the arguments of a call in different
+   * orders, and then the text would have the nodes in another order. */
+  const std::string scales = add_numbers(d, place, {{"spare", 1.5}}, "key", t);
+  place = set_column(d, copy_column(d, place, "key", "arm"), "scale", scales);
   const std::string spare = add_instances(d, place, add_box_part(d, {3, 0.2, 0.2}, 0, {{"eye", "eye", {2.5, 0.1, 0}}}));
-  const std::string arms =
-      add_merged(d, add_table_of(d, line.masts, "arms"), add_table_of(d, line.towers, "arms"));
+  const std::string tower_arms = add_table_of(d, line.towers, "arms");
+  const std::string arms = add_merged(d, add_table_of(d, line.masts, "arms"), tower_arms);
 
   d.out("coll", line.places, "places");
   d.out("assembly", line.masts, "masts");
