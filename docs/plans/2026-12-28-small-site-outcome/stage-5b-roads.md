@@ -56,7 +56,7 @@ The tests cut the drawn triangles of the finished body with each rectangle. They
 | Test | What it covers |
 |---|---|
 | `test_road_keep_clear` | Known places with exact numbers; 60 places at any angle, each at 6 distances from the edge of 5 roads, 2 cm to 1 m inside and outside (straight, curved, turned back, through a corner of the tile); 7 random roads on hills, terraces and banks with 42 level places; the distance to move, also calculated in a second way and by moving the place; the order of the rows; refused values |
-| `test_small_site_roads` | The site with 36 roads: moved, turned through the entrance, and bent. Each place is compared, and the ground under each building without an error is exact. Also the message of `ground.height` |
+| `test_small_site_roads` | The site with 36 roads: moved, turned through the entrance, and bent. Each place is compared, and the ground under each building without an error is exact. Also the message of `ground.height`. Since 2026-12-30 `--whole` has 53 roads, with and without the drive's mouth, and every run has 18 of these 106 |
 | `test_small_site_checks` | The 18 sites of stage 5 give no error, and all checks pass as before |
 
 | Longer runs by hand | Result |

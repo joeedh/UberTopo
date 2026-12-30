@@ -158,8 +158,11 @@ ut_test(test_proc_stand_proof.cc proof ubertopo_generators ubertopo_shape uberto
 foreach (_ut_site test_small_site test_small_site_checks test_small_site_roads)
   ut_test(${_ut_site}.cc proof ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
 endforeach ()
-# 6 s in RelWithDebInfo: 18 sites, and 22 with other plants. test_small_site_roads takes 11 s: 36 roads, each twice.
+# Each about 3 s in RelWithDebInfo, measured as the sum of their checks, with a few sites and 18 roads chosen by hand.
+# All sites take 8 s, and all 53 roads, with and without the drive's mouth, 13 s.
 set_property(TEST test_small_site_checks test_small_site_roads APPEND PROPERTY LABELS san_slow)
+ut_test_whole(test_small_site_checks_whole test_small_site_checks --whole)
+ut_test_whole(test_small_site_roads_whole test_small_site_roads --whole)
 # the table with all ops
 ut_test(test_shape_all_ops.cc shape ubertopo_generators ubertopo_shape ubertopo_proc)
 # gen/terrain: ground (plan 2026-12-25-terrain-and-road)
@@ -179,9 +182,11 @@ ut_test(test_road_place_large.cc long ubertopo_generators ubertopo_shape ubertop
 ut_test_whole(test_road_place_large test_road_place_large)
 # test_road_names 7 s and test_road_random 4 s in RelWithDebInfo, the long run 100 s: 540 roads are fitted and compared
 # test_road_place 8 s, test_road_place_random 9 s, test_road_clearance 10 s, test_road_keep_clear 10 s,
-# test_road_threads 7 s. In CI with clang: test_road_apron 38 s, test_road_mouth 10 s, and test_road_keep_clear 19 s
+# test_road_threads 7 s, test_road_apron 4 s, and 13 s with all its roads (measured as the sum of its checks)
+# In CI with clang: test_road_mouth 10 s, and test_road_keep_clear 19 s
 set_property(TEST test_road_names test_road_random test_road_threads test_road_place test_road_place_random test_road_clearance
              test_road_keep_clear test_road_mouth test_road_apron APPEND PROPERTY LABELS san_slow)
+ut_test_whole(test_road_apron_whole test_road_apron --whole)
 ut_test_sweep(test_road_random_long test_road_random SAMPLE --each 3 WHOLE --long)
 set_tests_properties(test_road_random_long PROPERTIES LABELS long)
 # Roads in their ground, with full checks. All 540 roads take 17 min in one process, so with UT_WHOLE_SWEEPS parts of

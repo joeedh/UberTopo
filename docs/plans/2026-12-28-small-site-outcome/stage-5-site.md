@@ -17,7 +17,7 @@ Part of the [outcome of plan 9](../2026-12-28-small-site-outcome.md). Built on 2
 | Test | What it covers |
 |---|---|
 | `test_small_site` | The files, the hashes, and which ops run after a change |
-| `test_small_site_checks` | F1, F9 to F12 on 18 sites, and parts that were moved on purpose |
+| `test_small_site_checks` | F1, F9 to F12 on 18 sites, and parts that were moved on purpose. Since 2026-12-30 every run has 5 of the sites, and `--whole` has all |
 | `test_dcc_proc_site` | F14, clicks, errors and undo in a document |
 
 ## A fault in an op of stage 2

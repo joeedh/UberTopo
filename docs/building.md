@@ -148,9 +148,10 @@ build included. Tests too slow for that carry a ctest label and run in the
 - **Samples (since 2026-12-29):** the random and swept `long` tests run a sample by default: every Nth case, or fewer
   rounds, always the same ones. The full tier is meant to take a few minutes, not hours. `ut_test_sweep` in
   `tests/CMakeLists.txt` names both forms, `SAMPLE` and `WHOLE`.
-  - **`-DUT_WHOLE_SWEEPS=ON` registers the whole sweeps instead,** and seven tests that exist only there
+  - **`-DUT_WHOLE_SWEEPS=ON` registers the whole sweeps instead,** and ten tests that exist only there
     (`ut_test_whole`: the large terrain proof, stand masks, stand record and stand document, `test_road_place_large`,
-    `test_tess_cache_road` and `test_dcc_tess_refresh`). The short sweeps of six UV methods (`test_uv_expect_lscm` and
+    `test_tess_cache_road`, `test_dcc_tess_refresh`, and `test_road_apron_whole`, `test_small_site_checks_whole` and
+    `test_small_site_roads_whole`, which have all cases of the tests that every push runs with a few). The short sweeps of six UV methods (`test_uv_expect_lscm` and
     others) run every fourth case otherwise (`UT_SAMPLE_OF_<test>`). No workflow sets it. Run them so after
     a change to the code they cover (the table below), as a sample can miss what a sweep finds.
   - By hand, one test of a group: `<executable> <test> [arguments]`, for example `ut_tests_long test_daylit_road --whole`,
@@ -239,6 +240,7 @@ With `UT_WHOLE_SWEEPS=ON`, in Release on a CI runner, `test_daylit_road --whole`
 |---|---|
 | `uv/`, `solve/` (litestl), UV tests or data | `-R "^test_uv_.*_long$\|test_uv_fallback_sweep\|test_tess_overlay_long"`, and `-L san_slow -R uv` under `gcc-asan-full` |
 | `gen/daylit*`, `curves/` daylighting, heightfields, `topo/` validation | `-R "daylit\|tess_cache_road\|road_terrain"` |
+| `gen/road/mouth/`, `gen/road/keep_clear.cc`, `terrain.level_along`, or the `small_site` graph | `-R "road_apron\|small_site"`, with `UT_WHOLE_SWEEPS` |
 | `edit/`, undo, IDs, determinism | `-R "test_edit_random\|test_topo_determinism"` |
 | `geom/tri_distance.h`, `geom/tri_meet.h`, `topo/query/` clearance | `-R "test_tri_distance_long\|test_clearance_long"` |
 | `topo/query/` thickness, `nearest.h` | `-R "test_thickness\|test_clearance"` (all push tier so far) |
