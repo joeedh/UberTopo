@@ -132,7 +132,7 @@ them along.
 | `place.mate` | Writes | Keeps | Keeps | Keeps | Drops | Keeps | Writes | Drops |
 | `place.joint` | Writes | Keeps | Keeps | Keeps | Drops | Keeps | Writes | Writes |
 | `place.move` | Writes | Keeps | Writes, always | Keeps | Keeps | Keeps | Keeps | Keeps |
-| `place.offset`, `place.turn` | Writes | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps |
+| `place.offset`, `place.turn`, `place.twist`, `place.bend` | Writes | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps | Keeps |
 | `assembly.place`, in each table | Writes | Keeps | Writes, if the frames or the table have it | Keeps | Keeps | Keeps | Keeps | Keeps, and writes `mate_value` for a pose |
 | `wire.span` | Writes | Writes | Drops | Drops | Drops | Drops | Drops | Drops |
 
@@ -159,7 +159,7 @@ them along.
 - **`place.mate`** finds each connector with the size of its own part, and changes neither size.
 - **Set the size before `place.connectors` and `place.mate`.** They calculate places from it. A size that is changed afterwards leaves the attached parts
   where they are, as a move does. The reader for hosts reports them.
-- **Before or after `place.move`, `place.offset` and `place.turn`** makes no difference.
+- **Before or after `place.move`, `place.offset`, `place.turn`, `place.twist` and `place.bend`** makes no difference.
 - **A size of 1** in every row gives the same frames and points as no column, bit for bit.
 - **Not possible:** a size that differs by direction, and a negative one. `mirrored` is the way to mirror.
 - **An example** with a random size for each plant: [procedural-vegetation.md](procedural-vegetation.md#sizes).
@@ -197,7 +197,7 @@ First y becomes −y if the row is mirrored, and then the frame turns and moves 
 
 ## The placement ops
 
-All of them are exact (`OpTier::Exact`), and their only output is `items`.
+All of them are exact (`OpTier::Exact`), and their output is `items`.
 
 | Op | Inputs | What it does | What it refuses |
 |---|---|---|---|
@@ -209,11 +209,12 @@ All of them are exact (`OpTier::Exact`), and their only output is `items`.
 | `place.move` | `items`, `by`: frame, `mirrored` | Mirrors the collection if asked to, and then puts `by` before each frame | |
 | `place.offset` | `items`, `by`: column of vectors, `heights`: column of floats, both optional | Shifts each row in the space of the collection. Both inputs add up. Without either it gives `items` back | A row without a value |
 | `place.turn` | `items`, `by`: frame, `each`: column of frames | Turns each part in its own space and then places it as before. It needs exactly one of `by` and `each`. The turn is mirrored with the instance. A shift in it is in metres | An attached row, and a row without a value |
+| `place.twist`, `place.bend` | `items`, `axis`: frame, optional, `angle`, `extent`, `bands`: int = 0 | Moves and turns the parts as `shape.twist` and `shape.bend` do the shape that they stand on. They have a second output, `end` ([guide](procedural-buildings.md#parts-that-follow-a-twist-or-a-bend)) | An attached row, and a part too near the centre of a bend |
 
 - **`assembly.place`** copies all tables of an assembly at once. It has [a page of its own](procedural-assembly-copies.md).
-- **A second column of frames** is refused by `place.mate`, `place.joint`, `place.move`, `place.offset`, `place.turn` and `assembly.place`. Such a column, for example `to_frame` from an
+- **A second column of frames** is refused by `place.mate`, `place.joint`, `place.move`, `place.offset`, `place.turn`, `place.twist`, `place.bend` and `assembly.place`. Such a column, for example `to_frame` from an
   `attr.join`, would stay where it was. Take it out with `attr.remove`, or do the join later.
-- **Rows without a prototype,** such as stations, are fine for `place.at`, `place.move`, `place.offset` and `place.turn`.
+- **Rows without a prototype,** such as stations, are fine for `place.at`, `place.move`, `place.offset`, `place.turn`, `place.twist` and `place.bend`.
 
 **`place.mate` in detail:**
 - **The two connectors meet face to face:** their z directions are opposite, their x directions are equal, and their origins are `offset` metres apart
@@ -276,7 +277,7 @@ behind. No op notices.
 | `place.connectors` | New, from the instance's id and the connector's name | From the instance's draw key and the connector's name |
 | `assembly.place` | New, from the ids of the row in `frames` and of the part | From the draw keys of both |
 | `proto.entry` | From the node and the name | From the name |
-| `place.mate`, `place.joint`, `place.move`, `place.offset`, `place.turn` | Kept | Kept |
+| `place.mate`, `place.joint`, `place.move`, `place.offset`, `place.turn`, `place.twist`, `place.bend` | Kept | Kept |
 
 - **Refs follow.** In `place.at` and `place.connectors` a ref that names a row of the input is changed to what was made from that row. So a station's
   `next` becomes the pole's `next`, and then the `next` of the pole's connector. Any other ref stays.

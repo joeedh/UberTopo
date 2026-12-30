@@ -4,12 +4,13 @@ All documents of the procedural plans and of the plans that followed from them. 
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
 - [2026-12-29-graph-bending.md](2026-12-29-graph-bending.md) — Bending and twisting shapes in a graph (**approved**, PD-049): `shape.twist` and `shape.bend`, which cut the bands they need themselves, stages, questions for the owner, and the claims to check
-  - [ops.md](2026-12-29-graph-bending/ops.md) — Inputs, formulas, cuts, rounding, ids, columns and messages of the two ops, and what tables of placed parts would need
+  - [ops.md](2026-12-29-graph-bending/ops.md) — Inputs, formulas, cuts, rounding, ids, columns and messages of the two ops, and tables of placed parts
   - [measurements.md](2026-12-29-graph-bending/measurements.md) — What a throwaway prototype showed: volumes, about 1,300 random shapes, ids and times
   - [pressure-test.md](2026-12-29-graph-bending/pressure-test.md) — What broke in draft 1 (points between two cuts, ids after a new angle, wide thin plates), and what survived
   - [stage-1-cutting.md](2026-12-29-graph-bending/stage-1-cutting.md) — Cutting a shape into bands and moving it by a formula, built without an op: what differs from the plan, counterexamples, deliberate mistakes, times, and what the op `shape.twist` still has to do
   - [stage-2-twist.md](2026-12-29-graph-bending/stage-2-twist.md) — The op `shape.twist`, built: why `length` became `extent`, the check of the volume with its numbers, deliberate mistakes, times, and what `shape.bend` and forgedcc have to know
   - [stage-3-bend.md](2026-12-29-graph-bending/stage-3-bend.md) — The op `shape.bend` and the kept text of both ops, built: very small angles, full circles, why there is no check of the volume, the last look at both ops, deliberate mistakes, and what stages 4 and 5 have to know
+  - [stage-5-places.md](2026-12-29-graph-bending/stage-5-places.md) — The ops `place.twist` and `place.bend` for placed parts, with a kept text, built: how parts turn on and between the cuts and why, distances to the walls, and the choices to look at before merging
 - [2026-12-29-one-line-object.md](2026-12-29-one-line-object.md) — One click selects a whole power line with several kinds of mast (**both stages built**, PD-050): one object for all parts, the op `assembly.merge`, what that costs. With the [pressure test](2026-12-29-one-line-object/pressure-test.md) of the idea
   - [stage-1-op.md](2026-12-29-one-line-object/stage-1-op.md) — `assembly.merge`, built: what a pressure test of the op changed, what throwaway programs checked, and what forgedcc has to know
   - [stage-2-forgedcc.md](2026-12-29-one-line-object/stage-2-forgedcc.md) — The mast line in forgedcc as one object: clicks, wires and pictures checked, and what wasn't

@@ -31,7 +31,7 @@ The code of procedural graphs is in three folders of `source/ubertopo/`:
 | `faces/` | The type `shape` (faces that aren't a body yet), and the ops that make and change one: extrusion, openings, roofs |
 | `path/` | Paths, stations along them, and the line of a road with its bends and heights |
 | `sweep/` | Shapes made by moving a section along a path, turning it about an axis, or mirroring a shape |
-| `deform/` | Cuts a shape into bands and moves it by a formula, for twists and bends: `shape.twist` with the check of its volume, and `shape.bend` |
+| `deform/` | Cuts a shape into bands and moves it by a formula, for twists and bends: `shape.twist` with the check of its volume, and `shape.bend`. `place_ops` has `place.twist` and `place.bend`, which move placed parts by the same function |
 | `body/` | The type `body`, `body.finish`, curved faces, and columns on faces |
 | `join/` | `body.realize`, which makes one body of placed ones |
 | `wire/` | Wires between two frames, and the tubes that a host draws for them |

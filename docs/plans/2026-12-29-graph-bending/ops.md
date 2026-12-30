@@ -97,10 +97,13 @@ Each names the op, the value and what to do.
 
 ## Tables of placed parts (stage 5, question 3)
 
+Built: [stage 5](stage-5-places.md).
+
 - `place.twist` and `place.bend` take `items` and the same `axis`, `angle` and `length`. `length` has no 0 here, because the table doesn't know the shape's end.
-- The position of each frame moves by the same formula. Its turn is turned by the angle at that height. The part itself keeps its form.
+- The position of each frame moves by the same formula. The part itself keeps its form.
+- **Its turn** is that of the cut it stands on, up to 1 mm. Between two cuts it is the angle at its height in a twist, and the middle angle of the band in a bend. The draft had the angle at its height for both, and then lamps wouldn't lie flat on a bent wall.
 - **The ops need `bands` too,** the same number as the shape, and use the same formula for points between two cuts.
-- **On a bent wall** the position then lies on the flat piece itself (inferred).
+- **On a bent wall** the position then lies on the flat piece itself, if the wall runs along the axis. Square to it, parts were at most 4 cm off. A slanted wall can be off more, as on a twisted wall (measured).
 - **On a twisted wall** it does so at the heights of the cuts only. Between them the wall is made of triangles, which lie off the formula by up to width · angle per band / 4.
   For a wall of 20 m and 9 degrees that is 0.8 m. The guide has to say: put balconies at the floors, with a band for each storey.
 - Rows that are attached to others are refused, as in `place.turn`. Move the parents, and mate the children afterwards.
