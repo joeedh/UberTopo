@@ -1,0 +1,2 @@
+# The lines that all_ops.txt had and has no more. `test_shape_all_ops --write` adds a block for each change of
+# all_ops.txt, after an empty line. Never change or remove one: saved documents have nodes of these versions.

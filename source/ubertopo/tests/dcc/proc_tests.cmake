@@ -3,6 +3,10 @@
 
 ut_test(dcc/test_dcc_proc.cc dcc_proc ubertopo_dcc_proc ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_pairs.cc dcc_proc ubertopo_dcc_proc ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_migrations.cc dcc_proc ubertopo_dcc_proc ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_former_names.cc dcc_proc ubertopo_dcc_proc ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_migrated_shapes.cc dcc_proc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+ut_test(dcc/test_dcc_proc_old_ops.cc dcc_proc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_bridge.cc dcc_proc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_lists.cc dcc_proc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_enums.cc dcc_proc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
@@ -43,6 +47,8 @@ ut_test(dcc/test_dcc_proc_generated_overlaps.cc dcc_generated ubertopo_dcc_proc 
 # about 4 s in Release: the fenced site is compared three times, and a crowd of boxes up to the limit
 set_property(TEST test_dcc_proc_generated_overlaps APPEND PROPERTY LABELS san_slow)
 ut_test(dcc/test_dcc_proc_generated_kept.cc dcc_generated ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
+# 5.5 s in RelWithDebInfo: each of the 16 documents is loaded and shown twice
+set_property(TEST test_dcc_proc_generated_kept APPEND PROPERTY LABELS san_slow)
 ut_test(dcc/test_dcc_proc_generated_random.cc dcc_generated ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 # 1.9 s in RelWithDebInfo, the long run 91 s: each update is compared with a fresh document, which runs the whole
 # building
