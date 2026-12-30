@@ -65,6 +65,29 @@ bool OpTable::has_literal(TypeId id) const
   return t && t->kind <= TypeKind::Enum;
 }
 
+/* Whether each former name leads to one of today, and is none itself. @p known says whether a name is one of today. */
+template <typename Known> static bool check_former(const Vector<FormerName> &former, const Known &known, string &why)
+{
+  for (size_t i = 0; i < former.size(); i++) {
+    const std::string_view old = view(former[i].old);
+    if (!is_identifier(old) || known(old)) {
+      refuse(why, old, "can't be a former name: it isn't a name, or it is one of today");
+      return false;
+    }
+    if (!known(view(former[i].now))) {
+      refuse(why, view(former[i].now), "is what a former name leads to, and it isn't a name of today");
+      return false;
+    }
+    for (size_t j = 0; j < i; j++) {
+      if (view(former[j].old) == old) {
+        refuse(why, old, "is a former name twice");
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 TypeId OpTable::add_type(TypeDef def, string &why)
 {
   const std::string_view name = view(def.name);
@@ -73,6 +96,9 @@ TypeId OpTable::add_type(TypeDef def, string &why)
   }
   if (find_type(name) != kNoType) {
     return refuse(why, name, "is a type already");
+  }
+  if (def.former.size() > 0 && def.kind != TypeKind::Enum) {
+    return refuse(why, name, "has former names and isn't an enum");
   }
   const bool object = def.kind == TypeKind::Opaque || def.kind == TypeKind::Ref;
   if (object ? !def.fns.empty() && !def.fns.complete() : !def.fns.empty()) {
@@ -97,6 +123,20 @@ TypeId OpTable::add_type(TypeDef def, string &why)
           return refuse(why, item, "is in the enum twice");
         }
       }
+    }
+    if (!check_former(
+            def.former,
+            [&](std::string_view name) {
+              for (const string &item : def.items) {
+                if (view(item) == name) {
+                  return true;
+                }
+              }
+              return false;
+            },
+            why))
+    {
+      return kNoType;
     }
     break;
   case TypeKind::List:
@@ -151,6 +191,7 @@ TypeId OpTable::add_list(ListDef def, string &why)
   list.name = def.name;
   OpDef add;
   add.name = op_name;
+  add.version = def.version;
   add.fn = add_list_entry;
   add.tier = OpTier::Exact;
   const TypeId id = TypeId(types_.size());
@@ -197,11 +238,26 @@ TypeId OpTable::add_list(ListDef def, string &why)
   if (def.key.size() > 0 && list.key < 0) {
     return refuse(why, view(def.key), "is the key and isn't a field");
   }
+  if (!check_former(
+          def.former,
+          [&](std::string_view name) {
+            for (const ListType::Field &f : list.fields) {
+              if (view(f.name) == name) {
+                return true;
+              }
+            }
+            return false;
+          },
+          why))
+  {
+    return kNoType;
+  }
   finish_list_type(list);
 
   TypeDef made;
   made.name = def.name;
   made.kind = TypeKind::List;
+  made.former = def.former;
   made.fns = list_fns();
   made.list = ListTypePtr(litestl::alloc::New<ListType>("proc list type", std::move(list)));
   types_.append(std::move(made));
