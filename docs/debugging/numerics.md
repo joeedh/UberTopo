@@ -349,3 +349,38 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   tolerance there was 2e-8. So the faces seemed to meet outside the edge.
 - **Fix / technique:** the error of that line is the rounding error divided by the sine of the angle between the planes, so the tolerance has
   to be divided by it too (`Outline::shared_near` in `ops/chamfer/corner_region.cc`).
+
+## Equal chamfers on a pyramid are refused, but only on the lattice
+
+- **Symptom:** the chamfer corner solver refuses a convex corner with `TooManyPlanes`, although there is no limit for convex corners. A slightly
+  different distance works. Of 3,000 regular pyramids with rounded corners, 283 were refused.
+- **Cause:** all chamfers of a regular pyramid meet in one point. With corners rounded to the lattice, they meet in several points a few
+  steps apart. Those that round to the same lattice point became one and the others didn't, so an outline ran back along itself. The solver took
+  the corner for one with several ways, which has the limit.
+- **Fix / technique:** merging the points that share a cell isn't enough, since two close points can lie in neighbouring cells. If the
+  outlines come out wrong, `find_convex` (`ops/chamfer/corner_search.cc`) tries again with 2, 4, 8 and 16 steps.
+- **The outlines can also be right before rounding and wrong after it,** when points half a step apart are rounded to places in another order. Then the
+  editor refuses, and `ops::chamfer` plans again with points up to 16 steps apart made one.
+- **How to spot it:** test regular shapes after rounding, not only random ones. Random corners almost never have more than three planes near one
+  point. Turn the shape too: with equal chamfers at the tip of a tilted pyramid, 11 of 400 failed, but only 1 in 2,000 calls of a random
+  sweep.
+
+## A small chamfer doesn't fit, but a slightly larger one does
+
+- **Symptom:** `ops::chamfer` on the lattice refuses two equal chamfers at one corner with `DegenerateLoop`, "a chamfer doesn't fit on this face". About one
+  size in 250 is refused.
+- **Cause:** three planes or more meet in one point there. The corner solver had two points 0.01 steps apart, on different sides of the boundary between
+  two lattice cells, so it kept both. The planner then puts points exactly onto old edges, and both landed in the same place.
+- **Fix / technique:** decide which points are the same after the last change of their coordinates, not before
+  (`join_points` in `ops/chamfer/chamfer_plan.cc`).
+- **How to spot it:** a refusal for lack of room must not go away when the distances grow. The sweep in `test_ops_chamfer_sweep` checks that.
+
+## Two faces cross after a chamfer where opposite faces lie in one plane
+
+- **Symptom:** on the lattice, `ops::chamfer` refuses an edge at the inner corner of a tower on an L with `FaceIntersection` or `DegenerateLoop`. It happens
+  only in some turns of the body, and there only at some sizes.
+- **Cause:** rounding turns the opposite faces against each other by about 0.0001. For the solver's exact coordinates, a face then has a strip that is
+  0.006 steps wide, which is valid. After rounding, the strip can be inside out.
+- **Fix / technique:** prefer ways without strips that are narrower than a rounding step (`Outline::simple` in
+  `ops/chamfer/corner_region.cc`), but don't forbid them. The edge of a thin wedge has such strips and no other way. A tolerance for arithmetic errors, here 1e-11, isn't enough if the result is rounded to a lattice.
+- **How to spot it:** print the new outlines with rounded coordinates, and look for three points in a row that nearly lie on one line and turn back.

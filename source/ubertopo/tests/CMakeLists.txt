@@ -216,9 +216,16 @@ ut_test(test_ops_bands.cc ops ubertopo_ops)
 ut_test(test_ops_bands_bend.cc ops ubertopo_ops)
 ut_test_whole(test_ops_bands_long test_ops_bands --long) # its first 30 prisms are test_ops_bands's own
 ut_test(test_ops_chamfer_corner.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_refuse.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_values.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_material.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_sweep.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_corner_rules.cc ops ubertopo_ops)
 # 173 s in Release (2026-12-30). The short run is about a twentieth of it, with the same seeds.
 ut_test_whole(test_ops_chamfer_corner_long test_ops_chamfer_corner --long)
+# 200 s in Release (2026-12-30)
+ut_test_whole(test_ops_chamfer_sweep_long test_ops_chamfer_sweep --long)
 ut_test(test_ops_split_move.cc ops ubertopo_ops)
 ut_test(test_edit_fractions.cc ops ubertopo_ops)
 ut_test(test_edit_cut_cycles.cc ops ubertopo_ops)
@@ -303,6 +310,8 @@ ut_test(test_first_crossings.cc spatial ubertopo_topo)
 ut_test(test_may_cross.cc edit ubertopo_topo)
 ut_test(test_may_cross_edit.cc edit ubertopo_topo)
 ut_test(test_may_cross_ops.cc shape ubertopo_ops ubertopo_csg ubertopo_shape)
+ut_test(test_ops_chamfer_csg.cc shape ubertopo_ops ubertopo_csg)
+ut_test_whole(test_ops_chamfer_csg_long test_ops_chamfer_csg --long) # 10 s in Release (2026-12-30)
 ut_test(test_may_cross_random.cc ops ubertopo_ops)
 ut_test(test_curves_poly.cc curves ubertopo_curves)
 ut_test(test_curves_cesaro.cc curves ubertopo_curves)
@@ -524,7 +533,11 @@ set(ut_san_slow
   # 5.5 s in RelWithDebInfo; not yet measured under a sanitizer
   test_shape_move_bands
   # 7 s in Release, 33 s with gcc under ASan and UBSan without optimization (2026-12-30); nearly all of it is the exact check
-  test_ops_chamfer_corner)
+  test_ops_chamfer_corner
+  # 8 s and 5 s in Release; 87 s and 50 s with gcc under ASan and UBSan without optimization, on a busy machine (2026-12-30)
+  test_ops_chamfer test_ops_chamfer_sweep
+  # 4 s in Release, 45 s with gcc under ASan and UBSan without optimization (2026-12-30)
+  test_ops_chamfer_material)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.

@@ -1,0 +1,204 @@
+#pragma once
+
+/** \file
+ * What a chamfer operation will do, worked out before anything changes. Used only inside ops/chamfer/: chamfer_plan.cc
+ * makes the plan, chamfer_follow.cc says which faces the new ones follow, chamfer_values.cc finds the values of what is
+ * new, and chamfer.cc makes the edit. */
+
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <vector>
+
+#include "ubertopo/ops/chamfer/chamfer.h"
+
+namespace ubertopo::ops::chamfer_detail {
+
+using ident::PersistentId;
+using litestl::math::double3;
+using topo::CoedgeRef;
+using topo::EdgeRef;
+using topo::FaceRef;
+using topo::LoopRef;
+using topo::NONE;
+using topo::VertRef;
+
+inline double dot(const double3 &a, const double3 &b)
+{
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+inline double3 cross(const double3 &a, const double3 &b)
+{
+  return double3(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+}
+inline double3 scaled(const double3 &a, double s)
+{
+  return double3(a[0] * s, a[1] * s, a[2] * s);
+}
+inline double3 sub(const double3 &a, const double3 &b)
+{
+  return double3(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+}
+inline double length(const double3 &a)
+{
+  return std::sqrt(dot(a, a));
+}
+/** Zero stays zero. */
+inline double3 unit(const double3 &a)
+{
+  const double l = length(a);
+  return l > 0 ? scaled(a, 1 / l) : a;
+}
+
+/** A vertex in a new outline: one that stays, or a new one by its index in Plan::verts. */
+struct PlanVert {
+  bool made = false;
+  uint32_t i = NONE;
+
+  friend bool operator==(const PlanVert &, const PlanVert &) = default;
+};
+
+template <geom::CoordType C> struct NewVert {
+  geom::Point<C> pos;
+  PersistentId id;
+  uint32_t corner = NONE;
+};
+
+/** A corner of a new outline, and the corner of the old face that it stands for. */
+struct PlanCorner {
+  PlanVert vert;
+  CoedgeRef from;
+};
+
+/** A face that is made again. */
+struct PlanFace {
+  FaceRef face;
+  PersistentId id;
+  uint8_t flags = 0;
+  PersistentId hint[2];
+  topo::U32x2 regions;
+  double3 normal;
+  /** How sure the normal's direction is, as an angle. 0 if the face is exactly flat. */
+  double unsure = 0;
+  double area = 0; /* before the chamfers */
+  /** For each axis, whether all its corners have the same coordinate. */
+  bool level[3] = {false, false, false};
+  std::vector<LoopRef> loops;
+  std::vector<uint32_t> loop_sizes;
+  std::vector<PlanCorner> outline; /* the loops back to back */
+};
+
+/** A chamfered edge, and the face that takes its place. */
+struct PlanChamfer {
+  uint32_t input = 0; /* the index in ChamferInput::edges */
+  EdgeRef edge;
+  PersistentId edge_id, face_id;
+  VertRef ends[2]; /* the end with the smaller id is first */
+  double3 dir;     /* from the first end to the second, of length 1 */
+  double length = 0;
+  /** The faces of side A and side B, as indices of Plan::faces. */
+  uint32_t face[2] = {NONE, NONE};
+  double distance[2] = {0, 0};
+  /** From the edge to the contact line on each side. */
+  double3 off[2];
+  /** For each axis, whether both ends of the edge have the same coordinate. */
+  bool level[3] = {false, false, false};
+  /** Which side the chamfer follows (0 or 1), and its own value in the material column, if it has one. */
+  uint32_t follow = 0;
+  std::span<const uint8_t> value;
+  std::vector<PlanVert> outline; /* seen from the front of the followed face */
+};
+
+/** An edge that ends at a corner, but isn't chamfered. It is made again with its id. */
+struct PlanEdge {
+  EdgeRef edge;
+  PersistentId id;
+  VertRef ends[2]; /* as in the complex */
+  PlanVert now[2];
+  double tol = 0;
+};
+
+struct PlanCornerRing {
+  VertRef vert;
+  PersistentId id;
+  /* the ring as ChamferCorner has it */
+  std::vector<uint32_t> faces; /* indices of Plan::faces */
+  std::vector<bool> turned;    /* seen from the ring's front, the face's back is in front */
+  std::vector<EdgeRef> edges;
+  std::vector<int> chamfer; /* the index in Plan::chamfers of each edge, or -1 */
+  CornerSolution solution;
+  uint32_t first_vert = 0; /* point i of the way is Plan::verts[first_vert + i] */
+
+  const CornerWay &way() const
+  {
+    return solution.ways[solution.chosen];
+  }
+};
+
+/** The small face that closes the end of a chamfer. */
+struct PlanEnd {
+  uint32_t corner = 0;
+  PersistentId id;
+  /** The chamfer whose corner values it continues, an index of Plan::chamfers, and the side of that chamfer (0 or 1)
+   * whose face it follows. */
+  uint32_t chamfer = 0, side = 0;
+  uint32_t like = 0; /* that face, an index of Plan::faces */
+  /** Its own value in the material column, if it has one. */
+  std::span<const uint8_t> value;
+  std::vector<PlanVert> outline;
+};
+
+/** An edge that wasn't there. */
+struct PlanNewEdge {
+  PlanVert ends[2];
+  /** The old edge whose values it gets, if any. */
+  EdgeRef like;
+};
+
+template <geom::CoordType C> struct Plan {
+  /* all sorted by id, so that the order of the input doesn't matter */
+  std::vector<PlanFace> faces;
+  std::vector<PlanChamfer> chamfers;
+  std::vector<PlanEdge> edges;
+  std::vector<PlanCornerRing> corners;
+  std::vector<PlanEnd> ends;
+  std::vector<NewVert<C>> verts;
+  std::vector<PlanNewEdge> new_edges;
+  /** The material column's index among the columns of faces, or NONE. */
+  uint32_t material = NONE;
+};
+
+/** Where a vertex of an outline is. */
+template <geom::CoordType C> double3 place_of(const topo::Complex<C> &k, const Plan<C> &p, PlanVert v)
+{
+  return geom::to_double3<C>(v.made ? p.verts[v.i].pos : k.pos(VertRef(v.i)));
+}
+
+/** Points to where the outline is counter-clockwise. Its length is twice the area. */
+template <geom::CoordType C>
+double3 normal_of(const topo::Complex<C> &k, const Plan<C> &p, const std::vector<PlanVert> &outline)
+{
+  double3 out(0, 0, 0);
+  const double3 first = place_of(k, p, outline[0]);
+  for (size_t i = 1; i + 1 < outline.size(); i++) {
+    const double3 n = cross(sub(place_of(k, p, outline[i]), first), sub(place_of(k, p, outline[i + 1]), first));
+    out = double3(out[0] + n[0], out[1] + n[1], out[2] + n[2]);
+  }
+  return out;
+}
+
+/** Sets out's refusal and returns the code. */
+topo::EditCode refuse(ChamferResult &out,
+                      ChamferRefusal r,
+                      topo::EditCode code,
+                      ident::ElemKind kind,
+                      PersistentId id,
+                      const char *text);
+
+/** Checks the input and the body, solves the corners, and checks the lengths. On a lattice, new points of a corner that are
+ * closer than @p merge steps become one. */
+template <geom::CoordType C>
+topo::EditCode
+make_plan(topo::Editor<C> &ed, const ChamferInput &input, Plan<C> &plan, ChamferResult &out, double merge = 0);
+
+} // namespace ubertopo::ops::chamfer_detail
