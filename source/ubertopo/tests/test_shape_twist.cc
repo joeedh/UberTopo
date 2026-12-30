@@ -6,8 +6,7 @@
  *   test_shape_twist --hashes         prints the hashes that every compiler has to give, after a change
  *   test_shape_twist --times          how long a tower takes */
 
-#include "support/shape_bands.h"
-#include "support/shape_joins.h"
+#include "support/shape_deforms.h"
 
 #include "ubertopo/proc/text/text.h"
 
@@ -18,120 +17,25 @@
 using namespace ubertopo;
 using namespace ubertopo::proc;
 using namespace ubertopo::test;
-using shape::Bands;
 using shape::kStep;
 using shape::StepPoint;
 
 namespace {
 
-using Vec = std::array<double, 3>;
+const Outline kTower = plan(20, 16);
 
-/* The inputs of the op. An axis without a direction isn't linked. */
-struct Twist {
-  double degrees = 0, extent = 0;
-  int64_t bands = 0;
-  Vec at = {0, 0, 0}, x = {1, 0, 0}, z = {0, 0, 0};
-};
-
-Value vec(const Vec &v)
-{
-  return vector_value(v[0], v[1], v[2]);
-}
-std::string add_twist(DefMaker &d, const std::string &shape, const Twist &t)
-{
-  std::map<std::string, From> given = {
-      {"shape", shape}, {"angle", number(t.degrees)}, {"extent", number(t.extent)}, {"bands", whole(t.bands)}};
-  if (t.z != Vec{0, 0, 0}) {
-    given.emplace("axis", d.add("frame.make", {{"at", vec(t.at)}, {"x", vec(t.x)}, {"z", vec(t.z)}}));
-  }
-  return d.add("shape.twist", given);
-}
-
-const OpTable &twist_table()
-{
-  static const OpTable table = [] {
-    OpTable t = join_table();
-    string why;
-    UT_CHECK(shape::add_deform_ops(t, why));
-    return t;
-  }();
-  return table;
-}
-
-/* A shape (the output 0), the twisted one (1), its frame `end` (2), and its body after the full check (3). */
-struct TwistBench : BuildingBench {
-  TwistBench(const Make &make, const Twist &t, bool finish = false)
-  {
-    table = &twist_table();
-    DefMaker d(*table, "d1");
-    const std::string from = make(d), twisted = add_twist(d, from, t);
-    node_ = std::stoll(twisted.substr(twisted.find_first_of("0123456789")));
-    d.out("shape", from);
-    d.out("shape", twisted);
-    d.out("frame", other_output(twisted, "end"));
-    if (finish) {
-      d.out("body", add_finish(d, twisted, true));
-    }
-    use_defs(*this, {&d});
-  }
-  /** Other numbers with the same nodes, and so the same ids. The axis stays. */
-  void change(const Twist &t)
-  {
-    set("d1", node_, number(t.degrees), Kind::Input, 2);
-    set("d1", node_, number(t.extent), Kind::Input, 3);
-    set("d1", node_, whole(t.bands), Kind::Input, 4);
-  }
-  const Shape &made() const
-  {
-    return shape(1);
-  }
+using Twist = Deform;
+struct TwistBench : DeformBench {
+  TwistBench(const Make &make, const Twist &t, bool finish = false) : DeformBench("shape.twist", make, t, finish) {}
+  /* That a twist shouldn't change. */
   double volume() const
   {
     return volume_of(shape(1)) / volume_of(shape(0));
   }
-  const Frame &end() const
-  {
-    return static_cast<const FrameValue &>(*r.outputs[2].object()).frame;
-  }
-
-private:
-  int64_t node_ = 0;
 };
-
-Make building(const Outline &outline, const Storeys &storeys)
+std::string add_twist(DefMaker &d, const std::string &shape, const Twist &t)
 {
-  return [=](DefMaker &d) { return add_building(d, {outline, storeys}); };
-}
-Make facade(const Outline &outline, const Storeys &storeys, Ground ground = Ground::Windows)
-{
-  return [=](DefMaker &d) { return add_facade(d, {outline, storeys}, ground); };
-}
-/* A box with its middle at x = @p off and y = 0. */
-Outline plan(double width, double depth, double off = 0)
-{
-  return {{"a", off - width / 2, -depth / 2},
-          {"b", off + width / 2, -depth / 2},
-          {"c", off + width / 2, depth / 2},
-          {"d", off - width / 2, depth / 2}};
-}
-const Outline kTower = plan(20, 16);
-
-int bands_in(const Shape &s)
-{
-  std::set<int64_t> all;
-  for (int face = 0; face < s.faces().size(); face++) {
-    all.insert(band_of(s, face));
-  }
-  return int(all.size());
-}
-bool same_places(const Shape &a, const Shape &b)
-{
-  bool same = a.places()->size() == b.places()->size();
-  for (int i = 0; same && i < a.places()->size(); i++) {
-    const StepPoint &p = (*a.places())[i], &q = (*b.places())[i];
-    same = p.x == q.x && p.y == q.y && p.z == q.z;
-  }
-  return same;
+  return add_deform(d, "shape.twist", shape, t);
 }
 
 /* ---- Volumes and floors ---- */
@@ -447,21 +351,6 @@ void test_refusals()
   flat.run_ok();
 }
 
-/* A plate of 1 m whose back has bumps, so its two sides get other diagonals. */
-Outline bumpy(double thick)
-{
-  Outline out = {{"a", 0, 0}, {"b", 1, 0}, {"c", 1, thick}};
-  for (int i = 2; i >= 0; i--) {
-    const std::string n = std::to_string(i);
-    out.push_back({"p" + n, 0.25 * i + 0.3, thick});
-    out.push_back({"q" + n, 0.25 * i + 0.3, thick + 0.02});
-    out.push_back({"r" + n, 0.25 * i + 0.2, thick + 0.02});
-    out.push_back({"s" + n, 0.25 * i + 0.2, thick});
-  }
-  out.push_back({"d", 0, thick});
-  return out;
-}
-
 /* A volume that is off by more than half is refused, and one that is off by less isn't. */
 void test_volume_check()
 {
@@ -566,7 +455,7 @@ void test_wide_plate()
  * one body, and once more inside a group. */
 void test_in_a_graph()
 {
-  DefMaker d(twist_table(), "d1");
+  DefMaker d(deform_table(), "d1");
   const std::string tower = add_facade(d, {plan(6, 5), equal_storeys(3, 3)}, Ground::Door);
   const std::string twisted = add_twist(d, tower, {30, 0, 3});
   /* the faces of the upper band only, by the new column */
@@ -589,7 +478,7 @@ void test_in_a_graph()
   d.out("shape", tower);
 
   BuildingBench b;
-  b.table = &twist_table();
+  b.table = &deform_table();
   use_two_depths(b, d, {"shape", "body", "coll", "body", "shape"});
   b.run_ok();
   for (const int depth : {0, 5}) {

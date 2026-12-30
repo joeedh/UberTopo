@@ -116,6 +116,7 @@ op shape.mirror 1 exact in shape:shape param plane:mirror_plane out shape:shape
 op body.set_columns 1 exact in body:body in faces:coll param columns:column_name out body:body
 op switch.section 1 exact switch in choice:bool in no:section in yes:section out value:section
 op shape.twist 1 exact in shape:shape optional axis:frame in angle:float in extent:float=0 in bands:int=0 out shape:shape out end:frame
+op shape.bend 1 exact in shape:shape optional axis:frame in angle:float in extent:float=0 in bands:int=0 out shape:shape out end:frame
 op wire.span 1 exact in pairs:coll in sag:float in radius:float in of_span:float in material:string out items:coll
 op assembly.add 1 exact optional before:assembly in name:string in items:coll out parts:assembly
 op switch.assembly 1 exact switch in choice:bool in no:assembly in yes:assembly out value:assembly
