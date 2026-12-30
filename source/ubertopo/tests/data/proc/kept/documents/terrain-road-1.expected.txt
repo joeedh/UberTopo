@@ -1,0 +1,5 @@
+First: Ready, output "": 4656 triangles of 76 faces, 1 placements, 0 wires
+  outputs: tile
+  m2: asphalt 1634.72, bank 2044.61, earth 60212.59, grass 36100.37, gravel 700.98
+  faces: b4092ad65c4fa45d29d4265ba4226dbe
+tables: 171c4319f659f0433f19187884314088

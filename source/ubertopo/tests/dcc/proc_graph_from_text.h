@@ -7,7 +7,7 @@
 
 namespace {
 
-/* The nodes of a graph's own inputs and outputs, which the text doesn't have. */
+/* The nodes of a graph's own inputs and outputs, which the text doesn't have. If it has these ids, others are used. */
 constexpr int64_t kInputNode = 900, kOutputNode = 901;
 
 inline cd::PropValue prop_of(const proc::Value &v, const proc::OpTable &table)
@@ -55,6 +55,8 @@ struct TextGraphs {
   proc::Layout layout;
   /* By index in `program`. */
   std::vector<Graph> graphs;
+  /* The output node of each. */
+  std::vector<int64_t> out_nodes;
 
   const Graph &root() const
   {
@@ -73,6 +75,15 @@ struct TextGraphs {
   }
 };
 
+/* @p id, or the next even or odd one that the text doesn't use: nodes and interface sockets share their ids. */
+inline int64_t free_id(const proc::Definition &def, int64_t id)
+{
+  while (proc::find_node(def, id) || proc::find_socket(def.ins, id) || proc::find_socket(def.outs, id)) {
+    id += 2;
+  }
+  return id;
+}
+
 /* A block for each definition, named as in the text. An input that is `value` gets its type's zero as a
  * literal. */
 inline TextGraphs graphs_from_text(Doc &d, const std::string &text)
@@ -85,6 +96,7 @@ inline TextGraphs graphs_from_text(Doc &d, const std::string &text)
     exit(1);
   }
   t.graphs.resize(t.program.defs.size());
+  t.out_nodes.resize(t.program.defs.size());
   auto socket_name = [&](proc::TypeId type) { return str(dcc::proc_socket_name(*d.table.type(type))); };
   for (int at : t.layout.order) {
     const proc::Definition &def = t.program.defs[at];
@@ -100,8 +112,10 @@ inline TextGraphs graphs_from_text(Doc &d, const std::string &text)
                ok(g.def->setParam(cd::NodeId{10}, dcc::kProcScriptText, cd::PropValue::ofString(proc::view(def.script)))));
       continue;
     }
-    UT_CHECK(ok(g.def->insertNode(node_state(kInputNode, cd::kGraphInputType))) &&
-             ok(g.def->insertNode(node_state(kOutputNode, cd::kGraphOutputType))));
+    const int64_t ins = free_id(def, kInputNode), outs = free_id(def, kOutputNode);
+    t.out_nodes[size_t(at)] = outs;
+    UT_CHECK(ok(g.def->insertNode(node_state(ins, cd::kGraphInputType))) &&
+             ok(g.def->insertNode(node_state(outs, cd::kGraphOutputType))));
     for (const proc::Node &n : def.nodes) {
       const cd::NodeId id{n.id};
       if (n.group >= 0) {
@@ -124,7 +138,7 @@ inline TextGraphs graphs_from_text(Doc &d, const std::string &text)
         UT_CHECK(ok(g.def->setLiteral(cd::NodeId{node}, input, prop_of(zero, d.table))));
       }
       else if (s.kind == proc::Source::Kind::In) {
-        UT_CHECK(ok(g.def->link({cd::NodeId{kInputNode}, key(s.id)}, {cd::NodeId{node}, input}).status()));
+        UT_CHECK(ok(g.def->link({cd::NodeId{ins}, key(s.id)}, {cd::NodeId{node}, input}).status()));
       }
       else if (s.kind == proc::Source::Kind::Node) {
         const proc::Node &from = *proc::find_node(def, s.id);
@@ -144,7 +158,7 @@ inline TextGraphs graphs_from_text(Doc &d, const std::string &text)
       }
     }
     for (const proc::Input &r : def.results) {
-      feed(r.source, kOutputNode, key(r.key), proc::find_socket(def.outs, r.key)->type);
+      feed(r.source, outs, key(r.key), proc::find_socket(def.outs, r.key)->type);
     }
   }
   d.lib.setFlag(t.root().h, cd::BlockFlags::Root, true);
@@ -176,7 +190,7 @@ inline void set_values(Doc &d, const TextGraphs &t, const std::string &text, pro
                                   kind == proc::TypeKind::Snapshot ? SpikeDoc::path_pointer(path) :
                                                                      prop_of(v, d.table);
       if (s.kind == Kind::Result) {
-        UT_CHECK(ok(def.setLiteral(cd::NodeId{kOutputNode}, key(s.key), value)));
+        UT_CHECK(ok(def.setLiteral(cd::NodeId{t.out_nodes[size_t(at)]}, key(s.key), value)));
         continue;
       }
       const proc::Node &n = t.program.defs[at].nodes[s.at];

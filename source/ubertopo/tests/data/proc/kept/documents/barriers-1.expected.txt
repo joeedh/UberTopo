@@ -1,0 +1,21 @@
+First: Ready, output "": 2742 triangles of 967 faces, 46 placements, 0 wires
+  outputs: fence posts wall signs joined
+  m2: concrete 432.15, mesh 346.28, sign 1.07, steel 40.87, stone 58.73
+  faces: ee11c845aa23a479976ba7de6bc34e52
+Output 01: Ready, output "posts": 1092 triangles of 390 faces, 39 placements, 0 wires
+  outputs: fence posts wall signs joined
+  m2: steel 20.43
+  faces: 06942e9bccd0b600a8cdcbc790d781da
+Output 02: Ready, output "wall": 50 triangles of 30 faces, 1 placements, 0 wires
+  outputs: fence posts wall signs joined
+  m2: concrete 216.07, stone 29.36
+  faces: 439a1bd55a3c01af59bbf9c358ea7f4b
+Output 03: Ready, output "signs": 48 triangles of 24 faces, 4 placements, 0 wires
+  outputs: fence posts wall signs joined
+  m2: sign 1.07
+  faces: cb5b51ba66d6dff6184f8b3555903507
+Output 04: Ready, output "joined": 1542 triangles of 518 faces, 1 placements, 0 wires
+  outputs: fence posts wall signs joined
+  m2: concrete 216.07, mesh 169.92, steel 20.44, stone 29.36
+  faces: f86ea16e908918bfd80f415071e4c027
+tables: e01f4b3178bc31c0e96728174ef9ca2e
