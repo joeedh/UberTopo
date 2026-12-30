@@ -1,0 +1,256 @@
+# Migrations: old graphs load after an op has changed
+
+**State:** draft 1, not approved, not pressure-tested yet. Nothing is built.
+
+The occasion: `sweep` couldn't get an input for its fineness, because a saved graph with a `sweep` would no longer load. [PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) allows another result for old graphs, but they still have to load. This plan is about the loading.
+
+Claims about the code are marked **read** (seen in the code) or **run** (seen in an experiment, [below](#what-was-run)).
+
+## Recommendation
+
+- **A saved node is brought up to date once, when its document is loaded.** After that, only the present form of an op exists in the program.
+- **Most changes need no code.** For a new input with a default, the author raises the op's version by one.
+- **Other changes need one short function,** a *step*, which turns a node of version N into one of version N + 1. All steps are in one file.
+- **Renamed enum items and list fields** need only their former name, next to the new one.
+- **A test stops a change without a migration.** It keeps every line that `all_ops.txt` ever had, and migrates a node of each.
+- **Only documents are migrated, not the graph texts.** No program reads texts, only tests do (**read**). This narrows the promise of PD-017, so the owner [decides](#questions-for-the-owner).
+
+## What happens today
+
+There are two ways in: a **document** (`GraphDef` blocks of coredcc, whose nodes have the type `proc.<op>` and a version) and a **text** (`read_graph`, `read_values`).
+
+| Change of an op | A saved document | A saved text |
+|---|---|---|
+| New input or parameter, version unchanged | Loads, with the default (**run**) | Refused: a line is missing (**read**) |
+| New input, version raised | Refused: "the node is from version 2 of proc.num.scale, and this is version 3" (**run**) | Refused (**read**) |
+| Input renamed, version unchanged | **Loads with a wrong value.** A link is dropped with a warning, a typed value without any (**run**) | Refused (**read**) |
+| Parameter renamed, version unchanged | **Loads with the default, without a warning** (**run**) | Refused (**read**) |
+| Default changed | A value that was never set follows the new default (**run**) | Keeps the old value, as a text has every value (**read**) |
+| Enum item added, or items in another order | Loads, since items are saved by name (**run**) | Loads (**read**) |
+| Enum item renamed | Refused: "no item 'down'" (**run**) | Refused (**read**) |
+| List type gets a field | Loads, with the field's default (**read**) | Refused (**read**) |
+| Field of a list type renamed or removed | Refused: no such field (**read**) | Refused (**read**) |
+| Op renamed or removed | Refused: "the node type proc.sweep isn't registered" (**run**) | Refused (**read**) |
+
+- **A refused graph loses nothing.** The document loads, its objects are empty, and saving writes the same graph again (**run**).
+- **No op has a version above 1 yet** (**read**, `all_ops.txt`).
+
+### What coredcc has already
+
+- **Every node saves its type's version** (`GraphNode::typeVersion`, **read**). That is all this plan needs in the file, so the file format doesn't change.
+- **A migration hook was planned there and put off:** stage G6 of coredcc's plan for compiled graphs, until a node type has a second version (**read**). `sweep` would be that case. This plan needs G6 in another form:
+  - G6 has one hook for each node type, and it can't add nodes. Splitting an op needs a new node.
+  - Here a graph *kind* has one hook, which gets the whole graph. `ubertopo.procedural` is such a kind. coredcc then needs no table of steps.
+- **`PayloadMigrators`** migrate the bytes of a block of one type, and `TypeAliases` rename a type (**read**). Neither fits: all graphs share the block type `GraphDef`, and an alias forgets which version the old name had.
+
+## What the author of an op writes
+
+The changes are invented, to show each case. None of them is planned here.
+
+### `sweep` gets an optional input with a default
+
+Only the op's registration changes. No step is needed.
+
+```cpp
+OpDef op;
+op.name = "sweep";
+op.version = 2;                                          // was 1
+op.inputs.append(InputDef{"fineness", kInt, false, twelve});  // new; twelve is a Value
+```
+
+Then `test_shape_all_ops --write` is run, which adds the new line to `all_ops.txt` and moves the old one to `old_ops.txt`.
+
+- **Why raise the version at all:** an older program would load the new graph and ignore the input without a word. With another version it says that it can't.
+- **If old graphs should get another value than new nodes,** a step sets it: `n.set_if_unset("fineness", 8)`. The same step keeps an old default when a default changes.
+
+### An input is renamed
+
+```cpp
+// dcc/proc/migrations.cc
+{"sweep", 2, [](OldNode &n) { n.rename("curve", "path"); }},
+```
+
+- The entry reads: a `sweep` of version 2 becomes one of version 3.
+- `rename` moves the link, the typed value or the parameter with that name. `rename_output` does it for an output and its links.
+
+### An op is replaced by another
+
+```cpp
+// place.joint is gone, and place.mate does its work
+{"place.joint", 1, [](OldNode &n) {
+   n.become("place.mate", 2);
+   n.rename("value", "angle");
+   n.set("type", "revolute");
+ }},
+```
+
+- An op that only gets another name has a step with `become` alone.
+- If the replaced op's work can't be done any more, the step says why: `n.fail("place.joint was removed; use place.mate")`.
+
+### An op is split into two
+
+```cpp
+// sweep made the caps itself. Now shape.cap does.
+{"sweep", 3, [](OldNode &n) {
+   NewNode caps = n.add("shape.cap", 1, "caps");
+   n.move_links("shape", caps, "shape");   // what read sweep.shape reads the caps' output now
+   caps.link("shape", n, "shape");         // and shape.cap reads sweep.shape
+ }},
+```
+
+### An enum item is renamed
+
+```cpp
+compare_op.items  = {"equal", "less_than", "greater"};
+compare_op.former = {{"less", "less_than"}};
+```
+
+- **No version is raised and no step is written.** An item also stands where no op has a version: in the default of a group's input, or in a value set on an object.
+- A field of a list type (`pose`, `lane_width`) has a former name in the same way.
+- An item that is removed gets the item that replaces it as its successor. If nothing replaces it, the ops that use it need steps.
+- A former name can never be used again for something else. The table refuses it when it is registered.
+
+## The rules
+
+### The version of an op
+
+- **It is the version of the op's line in `all_ops.txt`:** inputs, outputs, parameters, their types, defaults and which are structural. Any change to the line raises it by exactly one.
+- **It is also raised if a value gets another meaning,** for example degrees instead of radians. No test finds this. The step converts the value.
+- **It isn't raised if only the result changes.** The file has nothing to migrate then. What the evaluator keeps between runs is in memory only (**read**), so no old result survives an update.
+- **A name that was given up isn't used again** at a version that it had. A new `sweep` after a renamed one begins above the old one's last version.
+- **A list type has a version too,** which its generated op `NAME.add` takes over. Its inputs are the type's fields (**read**), so a new field changes the op. Today every generated op has version 1.
+
+### How a node is migrated
+
+1. If the program has the op at the node's version, the node is left alone.
+2. If the program has the op at a lower version, the node is from a newer program. It is left alone, and the graph says so.
+3. Otherwise the step for the node's op and version runs, and the version goes up by one, or `become` sets another op and version.
+4. If there is no step but the op exists at a higher version, only something was added. The version goes up by one.
+5. This repeats until rule 1 applies. So a node from five versions ago takes five steps, and nobody writes one from 1 to 6.
+
+- **A node changes completely or not at all.** A step works on a copy. If it fails, the node stays as it was saved, and the graph names it.
+- **A step sees one node with its values and links.** It can't look at other nodes, so the order of the nodes doesn't matter.
+- **A step gets a default from its own text,** never from the table, since the table has only today's: `n.value("times", 2.0)`.
+- **A name that is left over** (no such input any more) gets a warning. Today only a dropped link gets one. It isn't an error, as graphs with such leftovers work today.
+
+### Where it runs
+
+- **coredcc:** a graph kind can have a function `upgrade(GraphDef &)`. `readGraphDef` calls it when a graph has been read. Loading a file, appending from one and restoring a copy all go through it (**read**; loading and appending also **run**).
+- **UberTopo:** `source/ubertopo/dcc/proc/migrations.cc` has the list of steps and the function. It comes after `add_all_ops`, with the kit. `proc/` only gets the former names.
+- **A kit that is loaded after the document** migrates nothing. The graph then says that its node is from an old version. forgedcc loads its kits first (**read**).
+- **Rejected: migrating only when the graph is translated for the evaluator.** Then the editor and scripts would still see the old sockets, and every later step would work on two forms.
+
+## Ids, faces and materials
+
+- **A migrated node keeps its id,** so its faces keep theirs. A face's id is made from the node's id, the depth and what the face is, not from the op's name or version (**read**). With `sweep` changed or renamed, all 967 faces of the barriers had the same ids (**run**).
+- **A node that a step adds** gets an id made from the old node's id and the name in the step (`"caps"`). It is never random. So the same file gives the same graph on every load, and in every program.
+- **In a split, the node that makes the faces keeps the old id.** Faces that the new node makes get new ids. The author decides which part is which.
+- **Materials on clicked faces:** nothing is saved for a single face today. A clicked face leads to a row in a table or to a node, and the material is set there (**read**). Both survive. If a later feature saves face ids, they survive as far as described above.
+
+## The texts and their hash
+
+- **`read_graph`, `read_values` and their rules don't change.** An accepted text still comes back unchanged, and the hash in the values text still belongs to exactly one graph text.
+- **A text from an older version of an op is refused,** with today's message.
+- **A migrated document gives a new text with a new hash.** Nothing saves this hash with a document (**read**).
+- **What migrating texts would take:** a second reader that keeps names instead of looking them up, steps that work without coredcc, and a new hash. That is roughly as much again as the rest of UberTopo's part. It is worth it only if somebody keeps texts without documents.
+
+## What the user sees
+
+- **A migrated graph works as before.** Nothing in the scene marks it.
+- **Opening says how many nodes were changed.** forgedcc's `document.open` returns `migrated: {graphs, nodes}`, and the text for language models has one sentence about it.
+- **The document doesn't count as changed.** Saving writes the new form. Without saving, the file stays old and is migrated again next time.
+- **Undo:** loading is no undo step today (**read**), and the migration belongs to it. Appending from an old file is one step, together with the migration. Undo and redo of it gave the same graphs and faces (**run**).
+- **Groups** are graphs of their own and are migrated by themselves. The node that uses a group has no version, and its sockets have ids.
+- **Linked libraries that are read only** don't exist in coredcc yet; a file can only be appended (**read**). If they come, the migration happens in memory, and the library's file stays as it is.
+
+| Case | Message on the object |
+|---|---|
+| A step failed | node 102 in `fence`: `place.joint` was removed; use `place.mate` |
+| From a newer program | node 102 in `fence` is from version 3 of `sweep`, and this program only knows version 2 |
+| An op the program doesn't know | the node type `proc.shape.cap` isn't registered (as today) |
+
+- In all three cases the other objects are drawn, and saving keeps the node as it was.
+
+**An old program with a new graph:** it says that the node is from another version (**run**), or that an item, a field or an op is unknown. It shows nothing for that object and loses nothing on saving (**run**). Programs from before this plan already behave like this. There is no way back from a new graph to an old one.
+
+## How a developer is stopped
+
+- **`test_shape_all_ops`** compares the table with `all_ops.txt`, as today. New:
+  - `--write` refuses if a line changed and its version didn't go up by exactly one.
+  - `--write` moves the replaced line to `old_ops.txt`. Lines are only ever added there, also those of removed ops.
+- **`test_dcc_proc_old_ops`** (new) makes a node from each line in `old_ops.txt`, once with every input linked and once with every value set, and migrates it. It demands:
+  - The node ends at an op that exists, at its present version, or at a step that says `fail`.
+  - No link and no value is left over, unless the step dropped it by name with `n.drop("inward")`.
+  - Without a step, the old line and the new one differ only in what was added, and everything added has a default or is optional.
+  - Every enum item and list field of an old line still leads to one of today.
+- **What it can't find:** a value with another meaning, a changed default nobody thought about, or a line that somebody edits by hand. A reviewer sees the last one, since `old_ops.txt` only grows.
+
+## Kept texts and documents
+
+- **Two documents are kept today, and 15 pairs of texts** (**read**). If texts aren't migrated, documents have to take over their part.
+- **Before the first op changes,** a document is kept for every kept text that has a recipe in the tests. `small-site-parts-1` was made only as a text, and gets a document if its graph can be rebuilt without much work.
+- **The kept documents are never written again.** The test loads each, checks that nothing failed, and compares the faces, ids and tables with its expected values.
+- **If a result changes on purpose,** the expected value is changed, and the commit says why (PD-052).
+- **The kept texts stay as a test of results.** If an op in one of them gets a new version, the text is written again from the kept document. Its results must stay equal, unless the change was meant to change them.
+- **The hash of the saved document** in the document test is expected to change with the first migrated op, as saving writes the new form.
+
+## Costs
+
+| | |
+|---|---|
+| Load time, nothing to migrate | 20,000 nodes: 84 ms, of which looking at the versions is 2.4 ms (**run**) |
+| Load time, every node migrated | 1,000 nodes: 4 ms more. 20,000 nodes: 71 ms more, to 146 ms (**run**) |
+| The barriers' document | 0.12 ms for 2 nodes (**run**) |
+| Code | About 60 lines in coredcc, 350 in UberTopo, 30 in forgedcc, and tests (an estimate; the experiment's function had 45) |
+| Each later change | One line, or a step of 1 to 10 lines |
+
+- **Old steps are kept forever.** They are small, cost nothing until an old node comes, and a deleted one would break the promise. Removing them all below some date would be a decision of its own.
+
+## Stages
+
+Each is one pull request.
+
+1. **coredcc** (session `forge-planner`): the function `upgrade` of a graph kind, called by `readGraphDef`, and a count of the migrated nodes on the `GraphDef`, which isn't saved.
+   - Tests: loading, appending, undo and redo, restoring; a function that fails; a kind without one.
+2. **UberTopo:** the steps, `OldNode`, former names, versions of list types, the messages, `old_ops.txt` with both tests, the kept documents, and the guides ("Old texts", "Old documents", how to change an op). It pins the new coredcc. **No op of the product changes.**
+   - Tests: every example of this plan on a table made for the test, several versions at once, ids after a split, a failing step, a node from a newer version, loading twice.
+3. **forgedcc:** `migrated` in `document.open` and in the text for language models. It comes together with the first UberTopo version in which an op has changed, since there is nothing to show before.
+   - Test: a kept document from before the change is opened, drawn, saved and opened again.
+
+After stage 2, an op can change. Whether `sweep` gets a fineness is a question of another plan.
+
+## Left out
+
+- **Scripts that build graphs.** They name ops and inputs in code. After a rename they fail with a message, and somebody has to change them.
+- **Steps for a whole graph,** for example "replace these three nodes by one". No case needs it. The hook gets the whole graph, so it could come later.
+- **Renamed or removed types,** other than their items and fields. No case yet.
+- **Writing a graph for an older program.**
+- **Keeping the old result** (PD-052).
+- **Migrations for coredcc's other kinds of graphs.** They can use the same hook.
+
+## Ops that could be joined again
+
+Only a list. Each needs a decision of its own.
+
+- `place.joint` with `place.mate`: the second name exists because `offsets` couldn't be extended.
+- `body.set_columns` with `body.realize`, the first case of PD-028.
+- `corridor.keep_clear` with `corridor.fit` (PD-043).
+- `attr.join_equal` with `attr.join`.
+
+Inputs that earlier plans missed: `spread` of `curve.stations` as an input, open outlines for `extrude`, and a radius and material for each row in `wire.span`.
+
+## Questions for the owner
+
+1. **Do graph texts have to go on loading, or only documents?** PD-017 promises both. *Recommended: only documents.* No program reads texts, and a text can be written again from its document.
+2. **May coredcc get this hook now?** You put its stage G6 off until a node type has a second version. *Recommended: yes, in the smaller form of stage 1.* Without it, forgedcc would have to call the migration itself after each way of loading.
+3. **Should a migrated document count as changed, so that a program asks to save it?** *Recommended: no.* Opening an old file and closing it again shouldn't ask anything. The answer to `document.open` says that it was migrated.
+
+## What was run
+
+A throwaway program with the hook in coredcc and a small list of steps, in RelWithDebInfo with clang-cl. The code is removed.
+
+- **Without a hook, on a graph with 4 nodes:** a new input with a default, a new optional one, a renamed input, a renamed parameter, a new default, a renamed enum item, a new item in the middle, a raised version, and an older program.
+- **With it:** a new input without a step; three versions with two renames of an input, a renamed parameter and an old default that is kept; an op replaced by two. Each result was saved and loaded again: nothing more was migrated, and the bytes were the same.
+- **With the barriers:** `sweep` with a new input, and `sweep` under another name. All 967 faces had the same ids. Also appended, undone and redone.
+- **Times** with 1,000 and 20,000 nodes, three runs each.
+- **Not run:** former names, list types, a failing step, the two guard tests, texts, forgedcc.
