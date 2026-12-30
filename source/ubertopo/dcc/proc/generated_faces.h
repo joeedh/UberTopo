@@ -75,6 +75,8 @@ coredcc::StableRef generated_hit_ref(const coredcc::Library &lib, coredcc::Block
 /**
  * What render_spaces() says of a complex, for what the block shows.
  *
+ * - Behind and in front are meant as the face is drawn. So the solid is behind the bottom of a solid block, though the
+ *   face's own front is inside (shape::TurnedFaces).
  * - The sides are by the number of a face in the picture. Each placement has regions of its own. Only the outside,
  *   region 0, is one for all: an insulator that stands in the open and the pole beside it bound the same air.
  * - NotStated if no body says which of its spaces are solid or empty, such as a fence of sheets, and if nothing is

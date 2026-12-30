@@ -289,9 +289,12 @@ RenderSpaces generated_spaces(const Generated &block)
     for (uint32_t r = 1; r < uint32_t(k.regions.capacity()); r++) {
       out.occupancy.append(topo::occupancy(k, topo::RegionRef(r)));
     }
-    /* A mirrored placement turns the triangles round, so its fronts stay fronts. */
+    /* A mirrored placement turns the triangles round, so its fronts stay fronts. A turned face is drawn with its back
+     * in front. */
+    const shape::TurnedFaces turned(static_cast<const shape::Body &>(*p.body));
     for (uint32_t f = 0; f < uint32_t(k.faces.capacity()); f++) {
-      for (const uint32_t side : {uint32_t(topo::BACK), uint32_t(topo::FRONT)}) {
+      const uint32_t behind = turned(f) ? topo::FRONT : topo::BACK;
+      for (const uint32_t side : {behind, 1 - behind}) {
         const uint32_t r = k.region(topo::FaceRef(f), side).i;
         out.sides.append(r == 0 ? 0 : before + r);
       }

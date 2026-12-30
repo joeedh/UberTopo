@@ -33,6 +33,7 @@ void TessellatedBody::build(const Body &body)
     }
   }
   surfaces.prepare(body, {different.data(), different.size()});
+  turned = TurnedFaces(body);
 }
 
 int64_t TessellatedBody::bytes() const
@@ -82,8 +83,12 @@ void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceM
 {
   const topo::TessFace<geom::Lattice> face = t.triangles.face(p.face);
   const bool curved = face.status == topo::TessFaceStatus::Surfaced;
+  const bool turned = t.turned(p.face);
   if (curved) {
     t.surfaces.normals(b.content(), topo::FaceRef(p.face), face, p.normal, bent);
+    for (litestl::math::double3 &n : bent) {
+      n = turned ? opposite(n) : n;
+    }
   }
   float *normals = out.normals.data() + 3 * size_t(part.first_vertex);
   float *positions = out.positions.data() + 3 * size_t(part.first_vertex);
@@ -103,10 +108,11 @@ void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceM
     }
     box.add(at);
   }
+  const bool other_way = b.mirrored != turned; /* a mirrored placement turns all of them */
   for (const geom::Triangle &tri : face.tris) {
     *indices++ = part.first_vertex + uint32_t(tri[0]);
-    *indices++ = part.first_vertex + uint32_t(tri[b.mirrored ? 2 : 1]);
-    *indices++ = part.first_vertex + uint32_t(tri[b.mirrored ? 1 : 2]);
+    *indices++ = part.first_vertex + uint32_t(tri[other_way ? 2 : 1]);
+    *indices++ = part.first_vertex + uint32_t(tri[other_way ? 1 : 2]);
   }
 }
 

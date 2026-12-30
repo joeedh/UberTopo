@@ -175,9 +175,10 @@ void test_bodies()
     put(one, hollow, "a", 0);
     const Showing s(one);
     UT_CHECK(s.spaces.state == Known::Known && s.spaces.occupancy.size() == 3);
-    const uint32_t wall = s.all("a", "box", 0), room = s.all("a", "room", 0);
+    /* The fronts of the room's faces are in the wall. They are drawn from the room. */
+    const uint32_t wall = s.all("a", "box", 0), room = s.all("a", "room", 1);
     UT_CHECK(wall != room && wall > 0 && wall < 3 && room > 0 && room < 3);
-    UT_CHECK(s.all("a", "box", 1) == 0 && s.all("a", "room", 1) == wall);
+    UT_CHECK(s.all("a", "box", 1) == 0 && s.all("a", "room", 0) == wall);
     UT_CHECK(s.spaces.occupancy[wall] == Occupancy::Solid && s.spaces.occupancy[room] == Occupancy::Empty);
   }
   {
@@ -194,8 +195,8 @@ void test_bodies()
     UT_CHECK(s.spaces.occupancy.size() == 1 + 2 + 0 + 2 + 1 + 1);
     std::set<uint32_t> different;
     for (const char *name : {"a", "b"}) {
-      const uint32_t wall = s.all(name, "box", 0), room = s.all(name, "room", 0);
-      UT_CHECK(s.all(name, "box", 1) == 0 && s.all(name, "room", 1) == wall);
+      const uint32_t wall = s.all(name, "box", 0), room = s.all(name, "room", 1);
+      UT_CHECK(s.all(name, "box", 1) == 0 && s.all(name, "room", 0) == wall);
       UT_CHECK(s.spaces.occupancy[wall] == Occupancy::Solid && s.spaces.occupancy[room] == Occupancy::Empty);
       different.insert({wall, room});
     }
@@ -221,42 +222,6 @@ void test_bodies()
 
 /* ---- What graphs make ---- */
 
-/* Whether a point is inside the drawn faces of one placement: a ray from there meets them an odd number of times. The
- * fronts don't help, as that of the lowest floor of an extruded solid is inside. */
-bool is_inside(const PlacedMesh &m, int placement, const double at[3])
-{
-  /* a direction in which no edge of these graphs lies */
-  const double dir[3] = {0.3183, 0.5772, 0.7521};
-  bool inside = false;
-  for (size_t p = 0; p < m.parts.size(); p++) {
-    if (m.face(m.parts[p].face).placement != placement) {
-      continue;
-    }
-    for (uint32_t i = m.parts[p].first_index; i < m.index_end(p); i += 3) {
-      double e[2][3], s[3], h[3], q[3];
-      const float *a = &m.positions[3 * size_t(m.indices[i])];
-      for (int c = 0; c < 3; c++) {
-        e[0][c] = double(m.positions[3 * size_t(m.indices[i + 1]) + c]) - a[c];
-        e[1][c] = double(m.positions[3 * size_t(m.indices[i + 2]) + c]) - a[c];
-        s[c] = at[c] - a[c];
-      }
-      const auto cross = [](const double *x, const double *y, double *out) {
-        for (int c = 0; c < 3; c++) {
-          out[c] = x[(c + 1) % 3] * y[(c + 2) % 3] - x[(c + 2) % 3] * y[(c + 1) % 3];
-        }
-      };
-      const auto dot = [](const double *x, const double *y) { return x[0] * y[0] + x[1] * y[1] + x[2] * y[2]; };
-      cross(dir, e[1], h);
-      cross(s, e[0], q);
-      const double det = dot(e[0], h), u = dot(s, h) / det, v = dot(dir, q) / det;
-      if (det != 0 && u >= 0 && v >= 0 && u + v <= 1 && dot(e[1], q) / det > 0) {
-        inside = !inside;
-      }
-    }
-  }
-  return inside;
-}
-
 /* For bodies that are solid all through: of a point a little behind each face and one before it, the one with a solid
  * region is inside the body. The normals tell which is behind, so a mirrored placement is right only if its sides
  * aren't exchanged. */
@@ -279,7 +244,7 @@ void check_solids(const char *name, World &w, const World::Shown &s)
         at[c] = middle + (side ? 1e-3 : -1e-3) * part.normal[c];
       }
       const uint32_t region = spaces.sides[2 * part.face + side];
-      const bool inside = is_inside(m, placement, at);
+      const bool inside = test::is_inside(m, placement, at);
       if (inside != (region != 0) || spaces.occupancy[region] != (region ? Occupancy::Solid : Occupancy::Empty)) {
         if (wrong++ < 5) {
           fprintf(stderr, "%s: face %u, side %d: region %u, but it is %s\n", name, part.face, side, region,

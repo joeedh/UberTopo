@@ -23,7 +23,7 @@ inline constexpr uint32_t kCopyTriangles = 100;
 /** The most copies in the list of a block, with its wires. It is what forgedcc takes in a whole scene. */
 inline constexpr uint64_t kMostCopies = uint64_t(1) << 20;
 /** Goes into the key of every BodyMesh. It has to change when an equal body gives another mesh. */
-inline constexpr uint32_t kBodyMeshVersion = 1;
+inline constexpr uint32_t kBodyMeshVersion = 2;
 
 /** What a host asks for. */
 struct CopyRule {

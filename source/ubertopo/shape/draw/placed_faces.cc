@@ -139,15 +139,21 @@ static bool is_curved(const Body &body, FaceRef f)
   return curved;
 }
 
-/* The area and the normal of a curved face, from its triangles. */
+/* The area and the normal of a curved face, from its triangles. The normal is that of the face's own front. */
 static void measure_triangles(const PlacedMesh &mesh, uint32_t number, FaceFacts &out)
 {
+  const PlacedMesh::Face face = mesh.face(number);
+  const double way = TurnedFaces(body_at(mesh, uint32_t(face.placement)))(face.row) ? -1 : 1;
+  const auto set_normal = [&](const float drawn[3]) {
+    for (int c = 0; c < 3; c++) {
+      out.normal[c] = way * drawn[c];
+    }
+  };
   if (const PlacedMesh::Part *part = mesh.part_of(number)) {
     out.area = mesh.area(*part);
-    std::copy(part->normal, part->normal + 3, out.normal);
+    set_normal(part->normal);
     return;
   }
-  const PlacedMesh::Face face = mesh.face(number);
   const BodyCopy *copy = mesh.copy_at(uint32_t(face.placement));
   const BodyMesh *own = copy ? mesh.kinds[copy->kind].mesh.get() : nullptr;
   if (const DrawnFaces::Part *part = own ? own->part_of(face.row) : nullptr) {
@@ -156,7 +162,7 @@ static void measure_triangles(const PlacedMesh &mesh, uint32_t number, FaceFacts
     float normal[3];
     turn_normal(mesh.placements[face.placement].matrix,
                 litestl::math::double3(part->normal[0], part->normal[1], part->normal[2]), normal);
-    std::copy(normal, normal + 3, out.normal);
+    set_normal(normal);
   }
 }
 

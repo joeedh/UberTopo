@@ -69,8 +69,9 @@ struct FaceFacts {
   /** In metres: what the body states, times the size of its placement. A number that a later step can use, and nothing
    * in the shape. 0 if nobody stated it. */
   double thickness = 0;
-  /** Of length 1, in the space of the mesh, to the front of the face. A mean, if the face is curved. All 0 if the face
-   * has no area. */
+  /** Of length 1, in the space of the mesh, to the front of the face. The bottom of an extruded block has its front up,
+   * also if the block is solid and the bottom is drawn from below (TurnedFaces). A mean, if the face is curved. All 0 if
+   * the face has no area. */
   double normal[3] = {0, 0, 0};
 };
 /** Of the face with this number in the picture, also if it isn't drawn. Nothing for a number that no face has. It walks

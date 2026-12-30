@@ -131,6 +131,8 @@ for (const ubertopo::dcc::UnshownError &e : ubertopo::dcc::generated_unshown_err
 - **Normals:** in a flat face all corners have the normal of the face. In a curved face, such as ground or a road, they differ, so a renderer has to read the normal of each corner to show it smooth. Two faces that meet don't share normals.
 - There are no UVs yet.
 - **Single faces that enclose nothing are drawn from their front only.** A click hits them from both sides.
+- **A solid is seen from every side,** if the graph states that it is solid (`inside` of `proc.body.finish`). The front of an extruded block's lowest floor is up, and so inside the solid. The mesh has the triangles and the normals of such a face the other way round ([more](../plans/2026-12-30-solid-bottoms.md)). The face keeps its key, its number and its member `normal`.
+- **The lowest floor of a building with rooms is seen from its room only,** and not from below.
 - Several blocks can share one mesh. It never changes: `update` gives the block another one.
 - `localBounds` is around the mesh and all copies. With turned bodies as copies it can be a little larger than without, but never smaller.
 - **Large bodies aren't split into triangles again** while a block of the document shows them. `Generators` keeps the triangles of bodies with 2,000 or more, but not of copies. A tile of 2 km takes 9.5 MB ([more](../plans/2026-12-27-vegetation-stand-outcome/stage-9b-updates.md)).
@@ -199,6 +201,7 @@ for (const ubertopo::dcc::UnshownError &e : ubertopo::dcc::generated_unshown_err
   ```
 
 - **All these numbers belong to one mesh.** After `update` shows something new, the same number can be another face. To keep a face, make a reference to it ([below](#faces)). The places of copies belong to one list in the same way; keep a copy by its key.
+- **A hit's `normal` is that of the face as it is drawn.** At the bottom of a solid block it looks down, out of the solid. The member `normal` of that face looks up ([below](#faces)).
 - **A click answers for the last `update`,** so call `update` before it.
 - **The first pick on a new mesh takes longer:** 1.3 ms for a building with 3 storeys, 5 ms with 30, 13 ms for a line with 1,050 poles and 4,200 wires. Later ones take about 0.005 to 0.02 ms, or 10 ms if you look along that whole line.
 - With bodies as copies the first pick took 11 to 25 ms for that line, and 5 to 9 instead of 3 to 4 for 2,000 posts.
@@ -229,7 +232,7 @@ for (const ubertopo::dcc::UnshownError &e : ubertopo::dcc::generated_unshown_err
 | `material` | The name of its material, or of its placement's if it has none. Can be empty |
 | `area` | In square metres, without its holes. For a curved face, the area of its triangles |
 | `thickness` | In metres, as the graph states it. The face itself is a sheet. 0 if the graph states none |
-| `normal` | The direction of its front, in the space of the block. For a curved face, the mean direction |
+| `normal` | The direction of its front, in the space of the block. For a curved face, the mean direction. The front of an extruded block's bottom is up, also if the block is solid and the bottom is drawn from below |
 
 - All members can only be read. The graph decides what they are.
 - `area` and `thickness` have the [size of the instance](procedural-placements.md#size) in them. A copy of twice the size reports four times the area.
@@ -284,6 +287,7 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 ## Spaces for a cut
 
 - **`generated_spaces(generated)`** (`generated_faces.h`) says which space is behind and in front of each face, and whether a space is solid or empty. The result has the type `RenderSpaces`, like that of `render_spaces()` for a complex.
+- Behind and in front are meant as the face is drawn. So a solid block is behind its bottom.
 - The faces have their numbers in the picture. Each placement has spaces of its own, and only the outside, number 0, is shared.
 - **`NotStated`** means that the graph doesn't say what is solid, for example for a fence of sheets.
 - **A building of single faces** has one empty space for each storey. A cut shows open rooms and fills nothing, and the walls are lines without thickness.

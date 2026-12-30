@@ -386,7 +386,7 @@ bool build_placed_mesh(std::span<const PlacedBody> bodies, const MeshLimits &lim
       part.first_index = first_index + p.first_index;
       part.face = out.faces + p.face;
       part.material = material[t.material_of(p.face)];
-      turn_normal(b.matrix, p.normal, part.normal);
+      turn_normal(b.matrix, drawn_normal(t, p), part.normal);
       out.parts.append(part);
     }
     out.faces += t.rows;

@@ -4,8 +4,42 @@
  * (body_mesh.h) both have. */
 
 #include "ubertopo/shape/body/body.h"
+#include "ubertopo/topo/occupancy.h"
 
 namespace ubertopo::shape {
+
+/**
+ * Which faces of a body are drawn the other way round (docs/plans/2026-12-30-solid-bottoms.md).
+ *
+ * A host draws only the front of a face. The front of an extruded block's lowest floor is up, so if the block is solid,
+ * it is inside it, and nobody would see a bottom. Such a face is *turned*: its triangles and its drawn normals face away
+ * from the solid. The face itself stays as it is, with its front and its regions.
+ *
+ * - A face is turned if the space in front of it is stated solid, and that behind it is the outside or stated empty.
+ * - So the lowest floor of a building with rooms isn't turned: it is seen from its room.
+ */
+class TurnedFaces {
+public:
+  /** No face of no body. */
+  TurnedFaces() = default;
+  /** @p body has to live as long as this. */
+  explicit TurnedFaces(const Body &body)
+      : k_(topo::occupancy_column(body.k) && !body.k.regions_dirty ? &body.k : nullptr)
+  {
+  }
+  /** @p row is a live face's. */
+  bool operator()(uint32_t row) const
+  {
+    const auto space = [&](uint32_t side) { return k_->region(topo::FaceRef(row), side); };
+    /* the outside is in front of most faces, and needs no look at the column */
+    return k_ && space(topo::FRONT).i != 0 && topo::occupancy(*k_, space(topo::FRONT)) == topo::Occupancy::Solid &&
+           topo::occupancy(*k_, space(topo::BACK)) == topo::Occupancy::Empty;
+  }
+
+private:
+  /** Null if nothing says which spaces are solid. */
+  const topo::Complex<geom::Lattice> *k_ = nullptr;
+};
 
 struct DrawnFaces {
   /** A face that is drawn. Its vertices and indices end where those of the next part start. */
@@ -16,7 +50,8 @@ struct DrawnFaces {
     uint32_t face = 0;
     /** A place in `materials`. */
     uint32_t material = 0;
-    /** Of length 1. Of the whole face, also if it is curved. */
+    /** Of length 1. Of the whole face, also if it is curved. As it is drawn: of a turned face (TurnedFaces) it is the
+     * opposite of the face's own. */
     float normal[3] = {0, 0, 0};
   };
 

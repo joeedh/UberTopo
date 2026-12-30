@@ -43,6 +43,7 @@ void GeneratedPicking::build() const
       number.add(p.body.get(), at);
       searches_.append(shape::BodySearch());
       searches_.last().build(static_cast<const shape::Body &>(*p.body));
+      turned_.append(shape::TurnedFaces(static_cast<const shape::Body &>(*p.body)));
     }
     search_of_.append(at);
     cd::InstancePrototype prototype;
@@ -77,12 +78,15 @@ int32_t GeneratedPicking::pick(const cd::PickQuery &query, cd::PickSink &sink) c
   index_.pick(query, own, [&](int32_t place, const cd::PickQuery &placed, cd::PickSink &found) {
     const auto planes = placed.planes();
     const uint32_t first = mesh_->copy_at(uint32_t(place)) ? 0 : mesh_->placements[place].first_face;
+    const shape::TurnedFaces &turned = turned_[search_of_[place]];
     searches_[search_of_[place]].for_each_triangle(
         [&](const spatial::Box &box) { return !outside_any(planes, box.lo, box.hi); },
         [&](uint32_t row, const double3(&p)[3]) {
           if (!outside_any(planes, p, 3)) {
             found.element(cd::ElementDomain::Face, int32_t(first + row));
-            found.triangle(p[0], p[1], p[2]);
+            /* the corners as they are drawn, as the hit's normal comes from them */
+            const bool swap = turned(row);
+            found.triangle(p[0], p[swap ? 2 : 1], p[swap ? 1 : 2]);
           }
         });
   });

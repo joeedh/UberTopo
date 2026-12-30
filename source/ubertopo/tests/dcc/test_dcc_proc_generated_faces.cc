@@ -67,18 +67,19 @@ std::string drawn_material(const PlacedMesh &m, size_t part)
   return part < m.parts.size() ? str(m.materials[m.parts[part].material]) : std::string();
 }
 
-/* Reads every face by its number and by its key. All faces of these graphs are drawn. */
-void check_faces(const char *name, World &w, const World::Shown &s)
+/* Reads every face by its number and by its key. All faces of these graphs are drawn. It returns how many of them are
+ * drawn from behind. */
+int check_faces(const char *name, World &w, const World::Shown &s)
 {
   const MeshPtr m = w.mesh(s.block);
   UT_CHECK(m && length(w, s) == int64_t(m->faces) && m->faces > 0);
   if (!m) {
     fprintf(stderr, "%s: %s, %s\n", name, dcc::generated_state_name(w.state(s.block)), w.error(s.block).c_str());
-    return;
+    return 0;
   }
   uint32_t number = 0;
   size_t part = 0;
-  int wrong = 0;
+  int wrong = 0, from_behind = 0;
   double all = 0;
   std::map<std::string, int> classes;
   for (const PlacedMesh::Placement &p : m->placements) {
@@ -113,6 +114,8 @@ void check_faces(const char *name, World &w, const World::Shown &s)
         }
       }
       const double area = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+      const double way = test::seen_from_behind(body.k, face) ? -1 : 1;
+      from_behind += way < 0;
       const std::string want = key_text(p.id, id), at = "faces[" + std::to_string(number) + "].";
       const std::string material = face.material.empty() ? str(p.material) : face.material;
       bool good = str(read(w, s, at + "key").asString()) == want;
@@ -131,9 +134,9 @@ void check_faces(const char *name, World &w, const World::Shown &s)
         const cd::PropValue normal = read(w, s, path + "normal");
         for (int c = 0; c < 3; c++) {
           good = good && std::fabs(normal.component(c) - n[c] / area) < 1e-9;
-          /* and what is drawn has the same one */
+          /* and what is drawn has the same one, or the opposite if it is the bottom of a solid */
           const bool drawn = part < m->parts.size() && m->parts[part].face == number;
-          good = good && drawn && std::fabs(normal.component(c) - m->parts[part].normal[c]) < 1e-6;
+          good = good && drawn && std::fabs(way * normal.component(c) - m->parts[part].normal[c]) < 1e-6;
         }
         good = good && drawn_material(*m, part) == material;
       }
@@ -156,6 +159,7 @@ void check_faces(const char *name, World &w, const World::Shown &s)
   }
   printf("%s: %u faces of %d placements, %.3f m2:%s\n", name, number, int(m->placements.size()), all, text.c_str());
   UT_CHECK(wrong == 0 && number == m->faces && std::fabs(all - drawn) < 1e-5 * all);
+  return from_behind;
 }
 
 void test_against_bodies()
@@ -166,7 +170,7 @@ void test_against_bodies()
     dcc::Generators gens(w.lib);
     UT_CHECK(length(w, s) == 0);
     update(w, gens);
-    check_faces("G1", w, s);
+    UT_CHECK(check_faces("G1", w, s) == 0); /* it has rooms */
   }
   {
     World w(courtyard_recipe());
@@ -238,7 +242,7 @@ void test_no_placement()
   const World::Shown s = w.show("Prism", w.root);
   dcc::Generators gens(w.lib);
   update(w, gens);
-  check_faces("A body that isn't placed", w, s);
+  UT_CHECK(check_faces("A body that isn't placed", w, s) == 1); /* its bottom */
   UT_CHECK(str(read(w, s, "faces[0].placement").asString()) == std::string(32, '0'));
 }
 
@@ -249,7 +253,7 @@ void test_same_ids()
   dcc::Generators gens(w.lib);
   UT_CHECK(w.set_output(s, "low"));
   update(w, gens);
-  check_faces("One box", w, s);
+  UT_CHECK(check_faces("One box", w, s) == 1);
   const cd::StableRef ref = face_ref(w, s, 0);
   UT_CHECK(found(w, ref));
 
@@ -264,8 +268,9 @@ void test_same_ids()
     /* by number each is there */
     const std::string path = "faces[" + std::to_string(n) + "].";
     const cd::PropValue normal = read(w, s, path + "normal");
-    UT_CHECK(str(read(w, s, path + "class").asString()) == "box" &&
-             normal.component(2) == w.mesh(s.block)->parts[n].normal[2]);
+    UT_CHECK(str(read(w, s, path + "class").asString()) == "box");
+    /* the box and its bottom, which is drawn from below, look up */
+    UT_CHECK(normal.component(2) == std::fabs(w.mesh(s.block)->parts[n].normal[2]));
   }
   const dcc::Generated &g = w.data(s.block);
   const ubertopo::shape::PlacedFaces &faces = g.shown->picking->faces();
