@@ -1,6 +1,6 @@
 # Migrations: old graphs load after an op has changed
 
-**State:** draft 2, **approved** on 2026-12-30 with all three recommendations ([PD-054](../procedural-decisions.md#pd-054-the-migrations-plan-is-approved-2026-12-30)). A fresh agent has [pressure-tested](#pressure-test) draft 1, and this draft has the corrections, which nobody has tested since. Stage 1 is built and merged (coredcc#33, `465ff13`); [what it gives stage 2](#what-stage-1-gives-stage-2).
+**State:** draft 2, **approved** on 2026-12-30 with all three recommendations ([PD-054](../procedural-decisions.md#pd-054-the-migrations-plan-is-approved-2026-12-30)). A fresh agent has [pressure-tested](#pressure-test) draft 1, and this draft has the corrections. Stage 1 is built and merged (coredcc#33, `465ff13`); [what it gives stage 2](#what-stage-1-gives-stage-2). Stage 2 is built ([outcome](#outcome-of-stage-2)); how to change an op is in [procedural-migrations.md](../design/procedural-migrations.md). Stage 3 waits for the first op that changes.
 
 The occasion: `sweep` couldn't get an input for its fineness, because a saved graph with a `sweep` would no longer load. [PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) allows another result for old graphs, but they still have to load. This plan is about the loading.
 
@@ -199,7 +199,7 @@ First, former names of items and fields are replaced everywhere in the graph, wh
 
 ## How a developer is stopped
 
-These tests are a design. None of them has been tried.
+This is the design. [The outcome](#outcome-of-stage-2) says what differs in the code.
 
 - **`test_shape_all_ops`** compares the table with `all_ops.txt`, as today. New:
   - `--write` refuses if a line changed and its version didn't go up by exactly one, or if an enum has a new first item.
@@ -337,3 +337,27 @@ On 2026-12-30 a fresh agent got draft 1 and the code, without the reasons behind
 | A step's message | Had no place between loading and translating (**read**) | Notes on the `GraphDef` |
 | Values set on objects | There are none (**read**) | Removed |
 | Code that names ops | Wasn't mentioned (**read**) | Named under ids and tests |
+
+## Outcome of stage 2
+
+Built on 2026-12-30. No op of the product has changed, and the product's list of steps is empty. The code is in `source/ubertopo/dcc/proc/`: `migrations.cc` (the steps), `migrations.h` (`OldNode`), and `migrate*.cc`.
+
+**What differs from the plan:**
+- **Leftover names are dropped** with the warning. If they stayed, an input that gets the same name years later would read a stale value.
+- **A removed enum item always needs a successor,** also if every op that uses it has a step, since it can be the value of a graph's input. The plan let steps replace it.
+- **Steps use today's names of items and fields,** because former names are replaced first. They are replaced once more after the steps, in case an old step sets an old name.
+- **If a step fails, former names stay too** in that node. It is saved as it was.
+- **`old_ops.txt` has a block for each `--write`,** with lines such as `new op NAME`. The test needs to know which layouts of a list existed together with which version of an op.
+- **`--write` refuses more:** a type of another kind, and an op that comes back under a name that was given up and doesn't begin above its last version.
+- **A list whose field is removed or gets another type** needs a new version and a step for every op with a parameter of that list, although the op's own line stays the same. `test_dcc_proc_old_ops` finds it.
+- **Nodes from a newer program and unknown ops get no note at load.** The message comes when the graph is translated, as before.
+- **Every kept text has a document now,** `small-site-parts-1` too. The 14 new ones are made from the texts. The test checks that each document still gives its kept text, byte for byte, and `--texts` writes the texts again after an op has changed.
+
+**Do the guard tests stop a developer?** `test_op_history` and `test_dcc_proc_old_ops` make mistakes on tables of their own, and all those that the plan says are found, are found. Once, the product's `sweep` was changed too, and the change was taken back: its input `curve` became `path`.
+- Without a new version, `test_shape_all_ops` failed, and `--write` wrote nothing.
+- With version 2 but no step, `test_dcc_proc_old_ops` and the test of the kept documents failed.
+- With the step, the barriers, the site and the road barrier showed the same faces with the same ids. The test then asked for new hashes of the saved files and for new texts, as it should.
+
+Not found, as the plan said: another meaning, a default that old graphs shouldn't get, a wrong step with right names, `all_ops.txt` edited by hand, and code that names ops.
+
+**Not tested:** a kit that is loaded after the document, a Debug build, and forgedcc.
