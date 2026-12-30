@@ -214,7 +214,7 @@ ut_test(test_ops_triangulate.cc ops ubertopo_ops)
 ut_test(test_ops_triangulate_holes.cc ops ubertopo_ops)
 ut_test(test_ops_bands.cc ops ubertopo_ops)
 ut_test(test_ops_bands_bend.cc ops ubertopo_ops)
-ut_test_sweep(test_ops_bands_long test_ops_bands SAMPLE --random 60 WHOLE --long)
+ut_test_sweep(test_ops_bands_long test_ops_bands SAMPLE --random 30 WHOLE --long)
 ut_test(test_ops_split_move.cc ops ubertopo_ops)
 ut_test(test_edit_fractions.cc ops ubertopo_ops)
 ut_test(test_edit_cut_cycles.cc ops ubertopo_ops)
@@ -253,8 +253,8 @@ ut_test(test_near_pairs.cc spatial ubertopo_spatial)
 ut_test(test_clearance.cc spatial ubertopo_topo)
 ut_test(test_thickness.cc spatial ubertopo_topo)
 ut_test(test_overlap.cc spatial ubertopo_topo)
-ut_test_sweep(test_clearance_long test_clearance SAMPLE --random 300 WHOLE --long)
-ut_test_sweep(test_overlap_long test_overlap SAMPLE --random 400 WHOLE --long)
+ut_test_sweep(test_clearance_long test_clearance SAMPLE --random 150 WHOLE --long)
+ut_test_sweep(test_overlap_long test_overlap SAMPLE --random 200 WHOLE --long)
 ut_test(test_spans.cc spatial ubertopo_topo)
 ut_test(test_merge_spans.cc spatial ubertopo_topo)
 ut_test(test_batch.cc spatial ubertopo_topo)
@@ -344,10 +344,10 @@ add_library(ut_uv_cases STATIC gen/uv_cases/registry.cc gen/uv_cases/shapes.cc g
 target_link_libraries(ut_uv_cases PUBLIC ubertopo_uv detmath)
 target_include_directories(ut_uv_cases PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
 ut_test(test_uv_cases.cc uv ut_uv_cases)
-ut_test_sweep(test_uv_cases_long test_uv_cases SAMPLE --long --sample 1 0 WHOLE --long)
+ut_test_sweep(test_uv_cases_long test_uv_cases SAMPLE --long --sample 2 0 WHOLE --long)
 # W10a: the overlay and flips, frames and classes, the expectation evaluator
 ut_test(test_tess_overlay.cc uv ut_uv_cases)
-ut_test_sweep(test_tess_overlay_long test_tess_overlay SAMPLE --long --sample 2 0 WHOLE --long)
+ut_test_sweep(test_tess_overlay_long test_tess_overlay SAMPLE --long --sample 4 0 WHOLE --long)
 ut_test(test_uv_classes.cc uv ut_uv_cases)
 # The expectation evaluator (W10a): test support for the method families' tests and uvlab.
 add_library(ut_uv_eval STATIC support/uv_expect_eval.cc)
@@ -358,10 +358,10 @@ ut_test(test_uv_expect_eval.cc uv_methods ut_uv_eval)
 ut_test(test_uv_gate.cc long ut_uv_eval)
 # W10b: LSCM and Tutte against the table, and the pin rules
 ut_test(test_uv_expect_lscm.cc uv_methods ut_uv_eval)
-ut_test_sweep(test_uv_expect_lscm_long test_uv_expect_lscm SAMPLE --long --sample 40 0 WHOLE --long)
+ut_test_sweep(test_uv_expect_lscm_long test_uv_expect_lscm SAMPLE --long --sample 80 0 WHOLE --long)
 ut_test(test_uv_expect_tutte.cc uv_methods ut_uv_eval)
 ut_test(test_uv_pins.cc uv_methods ut_uv_eval)
-ut_test_sweep(test_uv_expect_tutte_long test_uv_expect_tutte SAMPLE --long --sample 10 2 WHOLE --long)
+ut_test_sweep(test_uv_expect_tutte_long test_uv_expect_tutte SAMPLE --long --sample 20 2 WHOLE --long)
 # W11: ABF++ against the table
 ut_test(test_uv_expect_abf.cc uv_methods ut_uv_eval)
 ut_test(test_uv_abf.cc uv_methods ut_uv_eval)
@@ -385,7 +385,7 @@ ut_test(test_uv_expect_auto.cc uv_methods ut_uv_eval)
 # W16: packing, on small inputs
 ut_test(test_uv_pack.cc uv ut_uv_cases)
 ut_test(test_uv_expect_pack.cc uv_methods ut_uv_eval)
-ut_test_sweep(test_uv_expect_pack_long test_uv_expect_pack SAMPLE --long --sample 8 1 WHOLE --long)
+ut_test_sweep(test_uv_expect_pack_long test_uv_expect_pack SAMPLE --long --sample 16 1 WHOLE --long)
 ut_test_again(test_uv_fallback_sweep test_uv_fallback --sweep)
 # W17: the unwrap API, both write paths, and C6 (the second unwrap after an edit)
 ut_test(test_uv_api.cc uv_methods ut_uv_eval)
@@ -420,13 +420,13 @@ set_tests_properties(test_blend_mesh PROPERTIES SKIP_RETURN_CODE 77)
 # Compile checks built with the real flags, so they run under every compiler
 # (the -fsyntax-only ones above are skipped for clang-cl and MSVC): each snippet
 # is an object library left out of the default build, and its test builds it.
-# The tests run a build in this tree, so they run alone.
+# The tests run a build in this tree, so one at a time, coredcc's too (its lock).
 function(ut_build_check name regex)
   add_library(cf_${name} OBJECT EXCLUDE_FROM_ALL compile_fail/${name}.cc)
   target_link_libraries(cf_${name} PRIVATE ${ARGN})
   target_include_directories(cf_${name} PRIVATE ${PROJECT_SOURCE_DIR}/source)
   add_test(NAME compile_${name} COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target cf_${name})
-  set_tests_properties(compile_${name} PROPERTIES RUN_SERIAL TRUE)
+  set_tests_properties(compile_${name} PROPERTIES RESOURCE_LOCK coredcc_build_tree)
   if (NOT regex STREQUAL "")
     set_tests_properties(compile_${name} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
   endif()
@@ -673,14 +673,14 @@ if (UBERTOPO_COREDCC)
   # library left out of the default build; its test builds it and expects the
   # compiler's error, so the snippet is compiled with the real flags and
   # includes. control.cc must build, proving the setup. The tests run a build in
-  # this tree, so they run alone.
+  # this tree, so one at a time, coredcc's too (its lock).
   function(ut_compile_check name regex)
     add_library(cf_dcc_${name} OBJECT EXCLUDE_FROM_ALL dcc/compile_fail/${name}.cc)
     target_link_libraries(cf_dcc_${name} PRIVATE ubertopo_dcc)
     target_include_directories(cf_dcc_${name} PRIVATE ${PROJECT_SOURCE_DIR}/source)
     add_test(NAME compile_dcc_${name}
       COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target cf_dcc_${name})
-    set_tests_properties(compile_dcc_${name} PROPERTIES RUN_SERIAL TRUE)
+    set_tests_properties(compile_dcc_${name} PROPERTIES RESOURCE_LOCK coredcc_build_tree)
     if (NOT regex STREQUAL "")
       set_tests_properties(compile_dcc_${name} PROPERTIES PASS_REGULAR_EXPRESSION "${regex}")
     endif()

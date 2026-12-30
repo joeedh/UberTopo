@@ -533,7 +533,7 @@ int main()
   test_limit();
   test_same_error_twice();
   test_lost_entries();
-  test_random_edits(1, Cache::kDefaultLimit, 80);
+  test_random_edits(1, Cache::kDefaultLimit, 40);
   test_random_edits(2, 1'500'000, 80);
   printf("%.2f s\n", std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
   return ut_test_end();

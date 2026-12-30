@@ -666,7 +666,7 @@ PersistentId run_one(uint64_t seed,
 
 } // namespace
 
-/* --whole: every way of validating on every seed, not on the first alone */
+/* --whole: every way of validating on every seed and all steps, not on the first alone */
 int main(int argc, char **)
 {
   const bool whole = argc > 1;
@@ -693,11 +693,11 @@ int main(int argc, char **)
        * so hashes are not compared (plan P3b C12); the run checks full
        * validity after every commit instead */
       PersistentId toc;
-      run_one<double>(seed, steps, &toc, false, ValidateMode::OnCommit);
+      run_one<double>(seed, whole ? steps : steps / 2, &toc, false, ValidateMode::OnCommit);
       /* OnCommit with several primitives per transaction: every commit is
        * fully valid, and a refused one restores the state before it */
       PersistentId tgrp;
-      run_one<double>(seed, steps, &tgrp, false, ValidateMode::OnCommit, 8);
+      run_one<double>(seed, whole ? steps : steps / 2, &tgrp, false, ValidateMode::OnCommit, 8);
     }
     if (steps == 600) {
       if (getenv("LITESTL_PRINT_GOLDENS")) {

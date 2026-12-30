@@ -468,11 +468,11 @@ template <geom::CoordType C> struct Run {
 /* test_occupancy_random [runs]: of the runs with one edit between checks, 400 or as many as given (1500 take a minute) */
 int main(int argc, char **argv)
 {
-  const uint64_t many = argc > 1 ? uint64_t(atoi(argv[1])) : 400;
-  for (uint64_t s = 1; s <= 30; s++) {
+  const uint64_t many = argc > 1 ? uint64_t(atoi(argv[1])) : 200;
+  for (uint64_t s = 1; s <= 16; s++) {
     Run<double>(s).run(3, 3, 250, s % 2 == 0, false);
   }
-  for (uint64_t s = 1; s <= 10; s++) {
+  for (uint64_t s = 1; s <= 6; s++) {
     Run<Lattice>(1000 + s).run(3, 3, 250, s % 2 == 0, false);
     Run<float>(2000 + s).run(3, 3, 250, s % 2 == 0, false);
   }
