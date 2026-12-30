@@ -113,6 +113,13 @@ struct LieGroup {
   std::vector<LieCase> cases;
 };
 
+/** Whether a piece lies in its ground as those of its group have to. */
+inline bool lies_well(const LieGroup &group, const ApronLie &lie)
+{
+  return !lie.hole && lie.through <= group.most_through && lie.through_drive <= -0.05 &&
+         lie.deepest <= group.most_deep && lie.gap == 0 && lie.seam <= 0.01;
+}
+
 inline std::string percent(double grade)
 {
   return std::to_string(int(std::lround(grade * 100))) + "%";
@@ -174,7 +181,9 @@ inline std::vector<LieGroup> lie_groups()
     ApronCase c = straight_apron(0.15);
     c.mouth.drives[0].width = width;
     c.mouth.drives[0].apron_length = length;
-    sizes.cases.push_back({std::to_string(width) + " x " + std::to_string(length) + " m", c});
+    char name[40];
+    snprintf(name, sizeof(name), "%g x %g m", width, length);
+    sizes.cases.push_back({name, c});
   }
   out.push_back(sizes);
   /* The piece is nearly as steep as it may be here. A larger apron_length is the cure. */
@@ -204,6 +213,31 @@ inline std::vector<LieGroup> lie_groups()
   }
   out.push_back(coarse);
   return out;
+}
+
+/** The cases of lie_groups() for which the ground and the piece are worked out in the second way too, with the names of
+ * their groups. */
+inline const std::vector<std::string> &checked_both_ways()
+{
+  static const std::vector<std::string> names = {
+      "straight roads, 0% left",         "straight roads, 10% left",      "straight roads, -25% right",
+      "slanted drives, 10% at 46 degrees", "bends, 10%, radius 10 inside", "bends, -10%, radius 10 outside"};
+  return names;
+}
+/** The cases that every run of the test makes: each kind of road, and among them the roads that come nearest to the
+ * limits of their groups. */
+inline std::vector<std::string> lie_sample()
+{
+  std::vector<std::string> names = checked_both_ways();
+  for (const char *more :
+       {"slanted drives, -25% at 134 degrees", "bends, 20%, radius 13 inside", "hillsides, -10% across, 10%",
+        "drives that climb or fall, 4 m", "widths and lengths, 2.5 x 2 m",
+        "widths and lengths, 12 x 8 m", "steep pieces of 4 m, at 46 degrees", "samples 5 m apart, -10% slanted",
+        "samples 5 m apart, 15% bent"})
+  {
+    names.push_back(more);
+  }
+  return names;
 }
 
 } // namespace ubertopo::test

@@ -1,6 +1,8 @@
 /* The road across the fenced site (docs/plans/2026-12-28-small-site-outcome/stage-5b-roads.md): it is moved, turned and
  * bent, and the drawn triangles under each building and under the entrance are compared with what corridor.keep_clear
  * says.
+ *   test_small_site_roads             18 roads, chosen by hand (road_sample() in support/site_plans.h)
+ *   test_small_site_roads --whole     all 53 roads, each with and without the drive's mouth
  *   test_small_site_roads --look [N]  prints what N times as many roads show
  *   test_small_site_roads --last      prints how near the road can come to the entrance */
 
@@ -43,48 +45,6 @@ std::string without_the_mouth(std::string text)
   return text;
 }
 
-std::vector<NamedPlan> roads(int fold)
-{
-  std::vector<NamedPlan> out;
-  char name[120];
-  const auto add = [&](const SitePlan &p) { out.push_back({name, p}); };
-  for (int i = 0; i <= 18 * fold; i++) {
-    const double by = 14 + 6.5 * i / fold;
-    SitePlan p;
-    p.move_road(by);
-    snprintf(name, sizeof(name), "moved by %g m", by);
-    add(p);
-  }
-  /* the drive's end stays */
-  for (int i = 0; i <= 16 * fold; i++) {
-    const double by = 14 + 0.5 * i / fold;
-    SitePlan p;
-    for (Turn &t : p.road) {
-      t.y += by;
-    }
-    snprintf(name, sizeof(name), "moved alone by %g m", by);
-    add(p);
-  }
-  /* through the entrance, and turned around a point in it */
-  for (int i = 1; i < 10 * fold; i++) {
-    const double degrees = -90 + 18.0 * i / fold;
-    SitePlan p;
-    p.move_road(42);
-    p.turn_road(degrees, 12, -2);
-    snprintf(name, sizeof(name), "turned by %g degrees", degrees);
-    add(p);
-  }
-  /* a tighter bend, with the compound inside of it or outside */
-  for (int i = 0; i < 8 * fold; i++) {
-    const double y = -70 + 20.0 * i / fold;
-    SitePlan p;
-    p.road = {{"a", -200, 40 - y, 0, 0}, {"b", -4, y, 80, 30}, {"c", 200, 60 - y, 0, 0}};
-    snprintf(name, sizeof(name), "bent, with its corner at y %g m", y);
-    add(p);
-  }
-  return out;
-}
-
 /* What the site keeps free around its level places, in metres: two samples of its ground. */
 constexpr double kFree = 4;
 
@@ -94,13 +54,13 @@ struct Seen {
   double least_covered = 1e30, most_clear = -1e30, worst_off = 0;
 };
 
-Seen look(int fold, bool print, bool with_mouth)
+Seen look(const std::vector<NamedPlan> &roads, bool print, bool with_mouth)
 {
   const auto change = [=](std::string text) { return with_mouth ? text : without_the_mouth(std::move(text)); };
   SiteBench site(true, product_table(), change);
   SiteBench free(true, product_table(), [=](std::string text) { return without_the_op(change(std::move(text))); });
   Seen seen;
-  for (const NamedPlan &n : roads(fold)) {
+  for (const NamedPlan &n : roads) {
     free.use_plan(n.plan);
     if (!free.attempt()) {
       seen.refused++;
@@ -110,7 +70,10 @@ Seen look(int fold, bool print, bool with_mouth)
       continue;
     }
     site.use_plan(n.plan);
+    /* what the op doesn't change was already made for the other one */
+    std::swap(site.cache, free.cache);
     const bool clear = site.attempt();
+    std::swap(site.cache, free.cache);
     const std::string message = clear ? "" : site.r.error.describe().c_str();
     if (!clear && message.find("corridor.keep_clear: the road with its slopes covers") == std::string::npos) {
       fprintf(stderr, "%s: %s\n", n.name.c_str(), message.c_str());
@@ -213,7 +176,7 @@ int main(int argc, char **argv)
 {
   if (argc > 1 && !strcmp(argv[1], "--look")) {
     for (const bool with_mouth : {true, false}) {
-      look(argc > 2 ? atoi(argv[2]) : 1, true, with_mouth);
+      look(crossing_roads(argc > 2 ? atoi(argv[2]) : 1), true, with_mouth);
     }
     return ut_test_end();
   }
@@ -221,11 +184,21 @@ int main(int argc, char **argv)
     print_last();
     return ut_test_end();
   }
+  const bool whole = argc == 2 && !strcmp(argv[1], "--whole");
   for (const bool with_mouth : {true, false}) {
-    const Seen seen = look(1, false, with_mouth);
+    const std::vector<NamedPlan> all = crossing_roads(1), few = plans_named(all, road_sample(with_mouth));
+    const Seen seen = look(whole ? all : few, false, with_mouth);
     /* a body has steps of 0.12 mm */
     UT_CHECK(seen.worst_off < 0.0002);
-    UT_CHECK(seen.roads > 25 && seen.roads_with_error > 8 && seen.covered > 12 && seen.places - seen.covered > 30);
+    if (whole) {
+      UT_CHECK(seen.roads > 25 && seen.roads_with_error > 8 && seen.covered > 12 && seen.places - seen.covered > 30);
+    }
+    else {
+      /* none of the chosen roads is refused by another op, and some are near the limit on either side */
+      UT_CHECK(seen.refused == 0 && seen.roads == int(few.size()));
+      UT_CHECK(seen.roads_with_error >= 4 && seen.roads - seen.roads_with_error >= 3 && seen.covered >= 6);
+      UT_CHECK(seen.least_covered < 0.3 && seen.most_clear > -0.5);
+    }
   }
   test_outside();
   return ut_test_end();

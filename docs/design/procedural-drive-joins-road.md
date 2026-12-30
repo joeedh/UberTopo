@@ -142,4 +142,6 @@ With samples 5 m apart the ground follows the piece less closely. On roads up to
 
 - **`gen/road/mouth/`** has all of it. `mouth.h` is the value, `find_mouth.h` finds it, and `apron_surface.h` has `ApronSurface`, the surface that both `terrain.level_mouth` and `corridor.apron` use.
 - **`terrain.level_mouth`** is registered with the ops of roads, because `gen/terrain` doesn't know roads.
-- **Tests:** `test_road_mouth` and `test_road_apron`. `test_road_apron --lie` prints how each piece lies in its ground. `tests/support/road_join.h` checks what is seen at the join, from above and with low rays, for these roads and for all plans of `small_site`.
+- **Tests:** `test_road_mouth` and `test_road_apron`. `test_road_apron --lie` prints how each piece lies in its ground. `tests/support/road_join.h` checks what is seen at the join, from above and with low rays, for these roads and for the plans of `small_site`.
+  - By default `test_road_apron` has 15 of the 62 roads in `tests/support/road_apron_lie.h`, on a tile of 140 m instead of 240 m, and `test_small_site_checks` has 5 of 18 sites and 2 of 15 moved roads and drives. They are chosen by hand, and are always the same.
+  - `--whole` runs all of them, as do the tests with `_whole` in their names, which ctest has with `UT_WHOLE_SWEEPS` ([building.md](../building.md)).
