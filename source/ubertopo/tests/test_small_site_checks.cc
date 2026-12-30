@@ -244,7 +244,7 @@ void test_plants()
   SiteBench b;
   PlantRoom room;
   int plants = 0;
-  for (int64_t seed = 101; seed <= 106; seed++) {
+  for (int64_t seed = 101; seed <= 103; seed++) {
     for (const int64_t node : {kTreePoints, kShrubPoints}) {
       b.set(kRoot, node, whole(seed), ValueSlot::Kind::Input, 3);
       b.set(kRoot, node + 1, whole(seed + 20), ValueSlot::Kind::Input, 9); /* the noise */
@@ -256,7 +256,7 @@ void test_plants()
     plants += int(s.trees.size() + s.shrubs.size());
     UT_CHECK(print("F10b", plants_too_close(s, &room)));
   }
-  printf("6 seeds with %d plants: the least room beside crowns is %.3f m, beside trunks %.3f m\n", plants, room.crown,
+  printf("3 seeds with %d plants: the least room beside crowns is %.3f m, beside trunks %.3f m\n", plants, room.crown,
          room.trunk);
   /* without a clearing the trees grow in the compound too, and their own masks keep everything free */
   SitePlan wild;

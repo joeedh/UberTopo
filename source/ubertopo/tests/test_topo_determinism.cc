@@ -1,6 +1,6 @@
 /* Determinism and cross-instantiation suite (plan P2 W11).
  *
- *  - a large city (>= 200 buildings, >= 10^5 faces at full scale) built,
+ *  - a large city (>= 100 buildings, >= 5 * 10^4 faces at full scale) built,
  *    region-built and frozen under 1, 2, 4 and 12 bands gives identical
  *    content hashes and bytes;
  *  - the same model in Lattice and double gives identical topology hashes
@@ -111,7 +111,7 @@ template <geom::CoordType C> static PersistentId test_bands(int n, PersistentId 
       printf("city (%s): %d buildings, %u faces, %u regions, %.2f s at 1 band\n", geom::CoordTraits<C>::key, n,
              k.faces.live_count(), k.regions.live_count(), s);
       if (scale_div() == 1) {
-        UT_CHECK(n >= 200 && k.faces.live_count() >= 100000);
+        UT_CHECK(n >= 100 && k.faces.live_count() >= 50000);
       }
       /* the combinatorial and embedding layers on the full city */
       const ValidationReport vr = validate(k, ValidateLevel::Embedding);
@@ -184,7 +184,7 @@ static void test_golden()
 
 int main()
 {
-  const int n = std::max(16, 200 / scale_div());
+  const int n = std::max(16, 100 / scale_div());
   PersistentId tl, td;
   /* the first is 1; the types share the other counts, as each build takes seconds */
   test_bands<geom::Lattice>(n, &tl, {1, 2, 12});

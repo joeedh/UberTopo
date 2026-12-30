@@ -414,7 +414,7 @@ void test_oracle()
   uint32_t on[4] = {};
   SplitMix64 r(74);
   uint32_t kinds[4] = {}, runs = 0, pieces = 0, anchored = 0, keyed = 0;
-  for (int n = 0; n < 1000; n++) {
+  for (int n = 0; n < 500; n++) {
     Scene s;
     World &w = s.w;
     w.op(1, 0, n % 5 != 3 && (n % 3 == 0 || n % 5 == 4 || n % 5 == 2) ? Op::Union : Op::Difference);

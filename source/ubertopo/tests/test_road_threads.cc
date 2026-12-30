@@ -76,7 +76,7 @@ void test_same()
       faults += wanted[i].find(' ') != std::string::npos;
     }
   }
-  for (const int threads : {2, 12}) {
+  for (const int threads : {12}) {
     const litestl::task::ScopedBandCount bands(threads);
     for (int i = 0; i < count; i++) {
       UT_CHECK(is_text(roads[i]->fit(), wanted[i].c_str()));

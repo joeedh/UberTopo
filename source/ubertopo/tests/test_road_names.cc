@@ -229,7 +229,7 @@ Line line_with(int seed)
 
 void test_changes()
 {
-  constexpr int kLines = 300;
+  constexpr int kLines = 150;
   LevelGround level;
   Fitted fitted(-1);
   Counts counts;

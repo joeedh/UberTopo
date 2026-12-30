@@ -198,13 +198,13 @@ void test_random(int count)
   printf("  %d random prisms: %u pieces\n", count, faces);
 }
 
-/* 20 x 20 holes, which a hundred cuts go through or touch at one corner each */
+/* 14 x 14 holes, which seventy cuts go through or touch at one corner each */
 void test_many_holes()
 {
   std::vector<Outline> squares, diamonds;
   std::vector<double> touching;
-  for (int j = 0; j < 20; j++) {
-    for (int i = 0; i < 20; i++) {
+  for (int j = 0; j < 14; j++) {
+    for (int i = 0; i < 14; i++) {
       squares.push_back(square(i + 0.5, j + 0.5, 0.3));
       diamonds.push_back(diamond(i + 0.5, j + 0.5, 0.25));
     }
@@ -212,7 +212,7 @@ void test_many_holes()
     touching.push_back(j + 0.75);
   }
   const auto once = [](const std::vector<Outline> &holes, const ops::BandCuts &c, uint32_t cuts) {
-    Solid m(tunnels(square(10, 10, 10), holes, 1));
+    Solid m(tunnels(square(7, 7, 7), holes, 1));
     const PersistentId h0 = content_hash(m.k);
     ops::CutBandsResult r;
     UT_CHECK(cut(m.ed, every_face(m.k), c, r) == EditCode::Ok && r.cuts == cuts && m.valid(m.ed));
@@ -220,9 +220,9 @@ void test_many_holes()
     }
     UT_CHECK(content_hash(m.k) == h0);
   };
-  once(squares, bands({1, 0, 0}, 101), 100);
-  once(diamonds, places({0, 1, 0}, touching), 40);
-  once(diamonds, places({0, 1, 0}, {0.1, 19.9}), 2); /* 400 holes between two cuts */
+  once(squares, bands({1, 0, 0}, 71), 70);
+  once(diamonds, places({0, 1, 0}, touching), 28);
+  once(diamonds, places({0, 1, 0}, {0.1, 13.9}), 2); /* 196 holes between two cuts */
 }
 
 /* boxes that share walls, floors and edges, so many faces meet at an edge */

@@ -25,7 +25,7 @@
  * the default chain (ABF++ requested), printing the step each point's charts
  * end on. It records; it doesn't optimize.
  *
- * Usage: test_uv_fallback [-v] [--sweep] */
+ * Usage: test_uv_fallback [-v] [--sweep [--sample N R]] */
 
 #include <array>
 #include <cmath>
@@ -36,6 +36,7 @@
 #include "gen/uv_cases/registry.h"
 #include "gen/uv_cases/shapes.h"
 #include "support/uv_mesh.h"
+#include "support/uv_sample.h"
 #include "ubertopo/topo/schema.h"
 #include "ubertopo/uv/layout.h"
 #include "ubertopo/uv/param/chain.h"
@@ -693,13 +694,16 @@ bool run_coord(const uvcases::CaseOut &o, uvcases::Coord coord, const uv::ChainO
   return false;
 }
 
-void sweep()
+void sweep(uvcases::Sample sample)
 {
   const uvcases::Coord coords[] = {uvcases::Coord::Double, uvcases::Coord::Float, uvcases::Coord::Lattice};
   uint32_t points = 0, skipped = 0;
   std::array<uint64_t, uv::kChainSteps> ended{};
   uint64_t p5_faces = 0, p5_failed_charts = 0, p5_zeroed = 0, failed = 0, feedback = 0;
   for (const uvcases::CaseRun &run : uvcases::enumerate(uvcases::Sweep::Default)) {
+    if (!sample.take(run)) {
+      continue;
+    }
     uvcases::CaseOut o;
     if (!uvcases::generate(run, o)) {
       continue;
@@ -773,7 +777,7 @@ int main(int argc, char **argv)
   }
   if (do_sweep) {
     setvbuf(stdout, nullptr, _IONBF, 0);
-    sweep();
+    sweep(uvcases::Sample(argc, argv));
     return ut_test_end();
   }
   test_step1();
