@@ -300,3 +300,14 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 - **Cause:** the standard fixes what `mt19937` returns, but not what `std::shuffle` and the distributions make of it, nor the order in which
   `std::sort` leaves equal elements.
 - **Fix / technique:** shuffle with an own loop over `rng() % n`, and use `std::stable_sort`.
+
+## A check for rounding faults reports short edges that really lean
+
+- **Symptom:** `test_exact` in `test_ops_chamfer.cc` failed with `crooked == 0`, only with Clang on Linux.
+- **Cause:** two faults of the test.
+  - Two calls of `rng()` in one argument list, so that Clang on Linux tested other bodies.
+  - The check took every offset below 1e-4 for a rounding fault. A chamfered corner of a turned prism
+    can have an edge 0.5 mm long whose offset along an axis is really 0.03 mm.
+- **How to tell:** `float` and `double` gave the same offset. A rounding fault depends on the type.
+- **Fix:** draw the numbers before the call, and set the limit by what the type can round: 1e-9 for
+  `double`, 1e-5 for `float`.
