@@ -8,7 +8,7 @@
 
 - Before this plan the drive ended in a square edge, 0.5 to 0.7 m of grass before the road.
 - **The road's own lane gets wider where the drive arrives,** with rounded corners. The gravel shoulder runs around them. `road.lane` can already change its width along the road [run].
-- **A small closing piece** fills the last metres between the drive and the edge of the road. It begins with the grade of the drive and ends on the edge of the lane, also if the road climbs.
+- **A small closing piece** fills the last metres between the drive and the edge of the road. It begins with the grade of the drive and meets the edge of the lane, also if the road climbs.
 - **The ground below the piece is shaped to fit,** so that it doesn't come through.
 - Three new ops do the arithmetic, so that everything follows when the drive or the road moves: `road.mouth`, `terrain.level_mouth` and `corridor.apron`. No existing op changes.
 - The road and the ground stay one solid body. The drive and the closing piece stay parts of their own.
@@ -79,7 +79,9 @@ op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in 
 
 - **It gives a slab** between the end of `drive` and the edge of the lane, as a `shape`. `drive` is the line of the drive's body, so its last point has the height of the drive's surface.
 - **At the drive** it is straight and level across, and begins with the drive's grade.
-- **At the road** its surface meets the edge of the lane, with a point at least every 0.5 m. Then it goes on for 3 cm below the surface of the lane. In tight bends the road is drawn with straight pieces, and gaps of up to 14 mm were left there [run]. The hidden strip closes them [run].
+- **At the road** it has a point at least every 0.5 m along the edge of the lane, and is 8 mm higher than the edge. Then it goes on for 5 cm inside the lane, to 2 cm below its surface.
+  - In tight bends the road is drawn with straight pieces, and gaps of up to 14 mm were left there [run]. The strip inside the lane closes them [run].
+  - The first version had no lip, and 3 cm and 1 cm instead of 5 and 2. [The pictures showed gravel](#what-the-pictures-showed) along the edge.
 - **Rows** are at most 0.5 m long. A piece longer than 20 m has 40 of them.
 - **It goes down by `thickness`,** with upright sides, so its lower part is in the ground like that of the drive.
 - **Both ops refuse** a line that isn't the output `drive`, and a piece that climbs or falls more than 0.5 m for each metre in any column. `terrain.level_mouth` also refuses a piece that reaches beyond the tile, and `corridor.apron` a corridor whose lane isn't where the mouth says, by more than 5 mm.
@@ -119,6 +121,7 @@ The permanent tests are written and compiled, and only throwaway programs run he
 All of this was measured on the drawn triangles, with throwaway programs. The permanent tests are compiled, and haven't run yet.
 
 - **The default of `apron_length` was 4, and stage 3 made it 5.** With 4 m, up to 24 mm came through at slanted drives on steep roads, and up to 72 mm in bends.
+- **The numbers here are from before the lip** that stage 3 added. The [guide](../design/procedural-drive-joins-road.md#steep-roads-and-hillsides) has the present ones, which are better.
 - **With 5 m the goal is met** on straight roads up to 25%, with drives up to 44 degrees off a right angle (2 mm), and in bends on roads up to 25% (12 mm). No open gap was found.
 - **It still isn't met** in two kinds of places. A longer piece cures them:
   - Hillsides of 15% across the road: 7 mm, and 5 mm with 6 m. At 20% it is 43 mm or refused, 7 mm with 6 m, and 5 mm with 7 m.
@@ -131,12 +134,30 @@ All of this was measured on the drawn triangles, with throwaway programs. The pe
 
 Measured with throwaway programs on the drawn triangles of the 18 site plans, and of 30 sites whose road or drive was moved.
 
-- **The join holds.** No gap, no place that is covered twice, and no step of more than 6 mm. At most 3 mm of ground is above the piece, at the edge of the lane.
+- **The join holds.** No gap, no place that is covered twice, and no step of more than 6 mm.
 - **Faces:** the ground has 347 instead of 351, because the wider slopes cover four faces of grass. The drive has 118 instead of 142, because it is shorter. All others keep their ids. The new part has 502.
 - **Plants:** none is added, goes, or moves sideways. In the site plans 1 to 4 trees change their height, by at most 7 mm. Fence, gate, lamps, masts and buildings don't move.
 - **`corridor.keep_clear`** refuses a road that comes more than 21.36 m nearer, instead of 23.20 m. From about 20.6 m on, the leaves of the gate stand in the drive, and only `ubertopo.generated.overlaps` finds that.
 - **A road that is too near still empties only the ground and the plants.** The piece is made from the corridor before `corridor.keep_clear`, which gives the same corridor or an error. The approved plan had it after that, and then the compound was empty too.
 - **Times of the graph:** a first run takes 220 instead of 185 ms, a moved building 137 instead of 121 ms, and the gate the same as before.
+
+### What the pictures showed
+
+forgedcc drew the site, and a thin light line ran along the join of the piece and the lane. It was the gravel of the shoulder. The measurements had allowed it, because up to 5 mm of ground above the piece counted as good.
+
+- **Cause:** the gravel rises by about 4% to the lane, and the piece ended exactly at the calculated height of the lane's edge. The drawn edge is up to 1 mm higher and 3 mm further in. So the gravel was above the piece just before the edge.
+- **Fix:** the piece ends 8 mm higher, and goes under the lane inside the lane. `terrain.level_mouth` doesn't change.
+- **A new check** looks at the drawn join with samples 1 mm apart, from above and with rays 10 degrees above the surface, from the road and from the drive.
+
+| Widest gravel in the join | Before | Now |
+|---|---|---|
+| The site as in the file | 24 mm | 0 |
+| All its plans and moved roads | 42 mm | 0 |
+| The roads of stage 2 | 150 mm or more | 0 |
+
+- **How the numbers were chosen:** a lip of 5 mm left 59 mm of gravel at steep pieces, and one of 6 mm left 25 mm in a bend. With 8 mm, about 490 roads with the default `apron_length` are clean, other than hillsides of 20%, where a piece of 6 m is the cure.
+- **A strip of 6 cm or more** can come out of the lane in a tight bend. With 5 cm it always ends below the lane, by at least 2 mm.
+- **The step at the join** is at most 0.7 mm, and 0.5 mm in the site. Before it was 0.4 mm.
 
 ## What the pressure test changed
 
@@ -147,7 +168,7 @@ Measured with throwaway programs on the drawn triangles of the 18 site plans, an
 | The mouth is as long as the drive is wide | It is found on the edge of the widened lane |
 | `width` and `lane` are inputs of two ops | The value `mouth` carries them |
 | One radius | Two, because a slanted drive can need them, and inputs can't be added later |
-| The piece ends exactly on the edge | It goes on for 3 cm below the lane |
+| The piece ends exactly on the edge | It ends 8 mm higher, and goes under the lane inside the lane |
 | Five kinds of errors | Nine |
 
 ## Known limits
@@ -155,6 +176,6 @@ Measured with throwaway programs on the drawn triangles of the 18 site plans, an
 - Drive and road are different parts, with a line between them in views that draw outlines.
 - A lane can't have the width 0, so 0.1 m of gravel goes on below the closing piece.
 - The crossfall of the lane goes on into the mouth.
-- With the default `apron_length` some ground can still show on hillsides of 15% or more across the road, and at very wide drives on steep roads. [What stage 2 found](#what-stage-2-found) has the numbers and the cure.
+- With the default `apron_length` some ground can still show on hillsides of 20% across the road. The [guide](../design/procedural-drive-joins-road.md#steep-roads-and-hillsides) has the numbers and the cure.
 - Samples 5 m apart need a larger `below` on roads steeper than 5% [run].
 - Where a hillside or a difference in height is too steep for the drive's bed, `terrain.level_along` refuses it, as today.

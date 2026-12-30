@@ -1,5 +1,6 @@
 /* corridor.apron: the piece that closes the gap between a drive and the road. It is a net of rows and columns: row 0 is
- * at the end of the drive's body, the last but one on the edge of the lane, and the last one a little below the lane.
+ * at the end of the drive's body, the last but one at the edge of the lane and a few millimetres higher, and the last one
+ * inside the lane, below its surface.
  *
  * The order of the operations is part of the result, so a change of it changes hashes. */
 
@@ -98,8 +99,12 @@ static bool check_edge(OpCall &call, int input, const Corridor &corridor, const 
 
 namespace {
 
-/* How the piece goes on below the lane: so far, and so much below its surface, in metres. */
-constexpr double kUnder = 0.03, kUnderDepth = 0.01;
+/* At the edge the piece is so much higher than the lane, in metres. The gravel of the shoulder rises to the lane, and
+ * what is drawn can be some millimetres higher than what was calculated. Without the lip it showed along the edge. */
+constexpr double kLip = 0.008;
+/* How the piece goes on inside the lane: so far, and so much below its surface at the end. It goes under the lane about
+ * 14 mm behind the edge, where both are asphalt. In a tight bend the drawn lane is up to 18 mm lower there. */
+constexpr double kUnder = 0.05, kUnderDepth = 0.02;
 
 /* Rows of the visible part. They depend on nothing but the length: 0.5 m each, or more in a piece that is longer than
  * 20 m, whose surface bends less. */
@@ -132,7 +137,9 @@ struct Slab {
         const double off = surface.offset(column), edge = surface.edge(column);
         const double u = hidden ? edge + kUnder : row == rows - 1 ? edge : edge * row / (rows - 1);
         const ApronSurface::Point p = surface.place(off, u);
-        const double z = surface.height(off, u) - (hidden ? kUnderDepth : 0);
+        /* it grows from 0 at the drive, without a bend at either end */
+        const double part = hidden ? 1 : u / edge, lip = kLip * (part * part * (3 - 2 * part));
+        const double z = surface.height(off, u) + (hidden ? -kUnderDepth : lip);
         constexpr double kMost = double(shape::kMaxSteps) * shape::kStep;
         if (!(std::max({std::fabs(p.x), std::fabs(p.y), std::fabs(z), std::fabs(z - thickness)}) <= kMost)) {
           return false;

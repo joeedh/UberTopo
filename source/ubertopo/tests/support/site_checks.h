@@ -3,6 +3,7 @@
 /* What has to be true wherever something stands on the site (docs/plans/2026-12-28-small-site/proof.md, F1 and F9 to
  * F12). Each check returns a line for each fault, so that a test can also move a part and see that it is found. */
 
+#include "road_join.h"
 #include "site_scene.h"
 
 namespace ubertopo::test {
@@ -227,7 +228,7 @@ struct Gaps {
 struct DriveEnd {
   /** The longest stretch where other ground is seen between them, and the longest where the drive lies on its end. */
   double open = 0, twice = 0;
-  /** How far the end lies on the road, and the shortest stretch that it covers. */
+  /** How far the end lies on the road, about 1.5 cm where it goes under the lane, and the shortest stretch that it covers. */
   double on_road = 0, shortest = HUGE_VAL;
   /** The largest difference in height within 1 cm. */
   double step = 0;
@@ -246,7 +247,7 @@ inline Faults bad_drive_end(const SiteScene &s, const SitePlan &plan, DriveEnd *
   if (!parts[0] || !parts[1]) {
     return {"the drive or its end is missing"};
   }
-  constexpr double kStep = 0.01, kFarthest = 150, kMostThrough = 0.005;
+  constexpr double kStep = 0.01, kFarthest = 150, kMostThrough = 0.001;
   Faults out;
   DriveEnd e;
   const DrawnGround drive(*parts[0]), piece(*parts[1]);
@@ -291,7 +292,7 @@ inline Faults bad_drive_end(const SiteScene &s, const SitePlan &plan, DriveEnd *
   if (e.twice > 0.015) {
     out.push_back(with_number("the drive reaches over its end by", e.twice));
   }
-  if (e.on_road > 0.1) {
+  if (e.on_road > 0.05) {
     out.push_back(with_number("the drive's end lies on the road for", e.on_road));
   }
   if (e.shortest < 1) {
@@ -310,6 +311,20 @@ inline Faults bad_drive_end(const SiteScene &s, const SitePlan &plan, DriveEnd *
     *found = e;
   }
   return out;
+}
+
+/** What is seen where the drive's end meets the lane. */
+inline Faults bad_join(const SiteBench &b, const SiteScene &s)
+{
+  const auto &mouth = static_cast<const road::Mouth &>(*b.r.outputs[small_site::kMouth].object());
+  const auto &line = static_cast<const shape::Path &>(*b.r.outputs[small_site::kDriveLine].object());
+  for (const Piece &p : s.parts) {
+    if (p.table == "drive end") {
+      const std::string wrong = wrong_join(join_of(mouth, line, DrawnGround(p), s.ground));
+      return wrong.empty() ? Faults() : Faults{wrong};
+    }
+  }
+  return {"the drive's end is missing"};
 }
 
 inline Faults bad_gaps(const SiteScene &s, const SitePlan &plan, Gaps *found = nullptr)

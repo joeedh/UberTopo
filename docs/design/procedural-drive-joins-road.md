@@ -64,7 +64,9 @@ The road and the ground stay one body. The drive and the closing piece are parts
 ## `corridor.apron`
 
 - **At the drive** the piece is level across, and begins with the grade of the drive.
-- **At the road** it ends on the edge of the lane, with the slope of the lane. It goes on for 3 cm below the lane's surface, so that no gap can be seen in a bend.
+- **At the road** it has the slope of the lane, and is 8 mm higher than the lane's edge. This lip grows smoothly from 0 at the drive.
+  - The gravel of a shoulder rises to the lane, so it can be a few millimetres higher than the piece near the edge. Without the lip it showed there as a light line.
+- **Behind the edge** it goes on for 5 cm and falls to 2 cm below the lane's surface. It goes under the lane about 1.5 cm behind the edge, and up to 4 cm in a tight bend of a steep road. So both sides of the visible join are asphalt, and there is no gap in a bend.
 - **Its sides are upright,** and it goes down by `thickness`. The lower part has to be in the ground.
 - **The result is a `shape`.** Its faces have the classes `top`, `bottom` and `side`. The number of a face is its row, from the drive to the road.
 - **Some of its faces are bent.** `body.finish` takes them, also with its full check.
@@ -98,20 +100,20 @@ The ground can only follow the piece as closely as its samples allow. **If the p
 
 | Where, with samples 2 m apart | Most ground through the piece with `apron_length` 4 | 5, the default | 6 |
 |---|---|---|---|
-| Roads up to 25%, at a right angle | 2 mm | 0.4 mm | 0 |
-| Roads up to 15%, drives up to 44 degrees off a right angle | 2 mm | 0.2 mm | 0 |
-| Roads of 20% to 25%, the same drives | 24 mm | 2 mm | 0.3 mm |
-| Bends with a radius of 10 m or more, roads up to 10% | 13 mm | 4 mm | 4 mm |
-| The same bends, roads of 15% to 25% | 72 mm | 12 mm | 5 mm |
-| Hillsides of 10% across the road, roads up to 10% | 7 mm | 4 mm | 3 mm |
-| Hillsides of 15% across the road, roads up to 10% | 27 mm | **7 mm** | 5 mm |
-| Hillsides of 20% across the road, roads up to 10% | 186 mm, or refused | **43 mm, or refused** | **7 mm** |
-| A drive 12 m wide, roads up to 25% | 54 mm | **6 mm** | 3 mm |
+| Roads up to 25%, at a right angle | 0 | 0 | 0 |
+| Roads up to 15%, drives up to 44 degrees off a right angle | 0 | 0 | 0 |
+| Roads of 20% to 25%, the same drives | 21 mm | 0 | 0 |
+| Bends with a radius of 10 m or more, roads up to 10% | 6 mm | 0 | 0 |
+| The same bends, roads of 15% to 25% | 72 mm | 5 mm | 0 |
+| Hillsides of 10% across the road, roads up to 10% | 0 | 0 | 0 |
+| Hillsides of 15% across the road, roads up to 10% | 19 mm | 0 | 0 |
+| Hillsides of 20% across the road, roads up to 10% | 186 mm, or refused | **43 mm, or refused** | 0 |
+| A drive 12 m wide, roads up to 25% | 54 mm | 0 | 0 |
 
-These are measured on the triangles that are drawn, with the other sizes at their defaults and drives 5 m wide where nothing else is said. The goal is at most 5 mm, and 15 mm in bends. The bold numbers miss it.
+These are measured on the triangles that are drawn, with the other sizes at their defaults and drives 5 m wide where nothing else is said. The goal is at most 5 mm, and 15 mm in bends. The bold number misses it.
 
-- **What still misses the goal with the default:** hillsides of 15% or more across the road, and very wide drives on roads of 25%.
-- **What cures it:** `apron_length` 6, and 7 on hillsides of 20%, where it leaves 5 mm.
+- **What still misses the goal with the default:** hillsides of 20% across the road. There, gravel can also show at the join: 1 mm on a level road, and 20 mm on a road of 10%.
+- **What cures it:** `apron_length` 6.
 - **Tight bends of steep roads** are refused earlier, by `terrain.level_along`: a radius below 12 m at 15%, and below 18 m at 25%.
 - **Beside the piece** the ground is up to 0.3 m lower than its upper edge, and mostly 0.15 to 0.2 m.
 
@@ -126,18 +128,18 @@ With samples 5 m apart the ground follows the piece less closely. On roads up to
 | Up to 15% | 0.3 | 0.75 |
 | Up to 25% | 0.4 | 1 |
 
-- This holds for drives of up to 44 degrees off a right angle, for bends with a radius of 20 m or more, and for drives up to 8 m wide. At most 3 mm of ground comes through.
-- With the default `below`, up to 17 mm came through at 10%, and 71 mm at 15%.
+- This holds for drives of up to 44 degrees off a right angle, for bends with a radius of 20 m or more, and for drives up to 8 m wide. No ground comes through.
+- With the default `below`, up to 10 mm came through at 10%, and 64 mm at 15%.
 - **Bends of roads of 25%** need a radius of about 32 m with these samples. `terrain.level_along` refuses tighter ones.
 
 ## Limits
 
 - Drive and road are different parts, so a view that draws outlines shows a line between them.
-- The gravel of a shoulder goes on below the piece, 0.1 m wide.
+- The gravel of a shoulder goes on below the piece, 0.1 m wide. It can't be seen there, other than on hillsides of [20% or more](#steep-roads-and-hillsides).
 - The crossfall of the lane goes on into the mouth.
 
 ## For code
 
 - **`gen/road/mouth/`** has all of it. `mouth.h` is the value, `find_mouth.h` finds it, and `apron_surface.h` has `ApronSurface`, the surface that both `terrain.level_mouth` and `corridor.apron` use.
 - **`terrain.level_mouth`** is registered with the ops of roads, because `gen/terrain` doesn't know roads.
-- **Tests:** `test_road_mouth` and `test_road_apron`. `test_road_apron --lie` prints how each piece lies in its ground.
+- **Tests:** `test_road_mouth` and `test_road_apron`. `test_road_apron --lie` prints how each piece lies in its ground. `tests/support/road_join.h` checks what is seen at the join, from above and with low rays, for these roads and for all plans of `small_site`.
