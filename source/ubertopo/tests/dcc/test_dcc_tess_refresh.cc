@@ -10,8 +10,8 @@
  *    against refresh's first fill;
  *  - the caches then equal a fresh build.
  * Prints the times (W1b printed Spatial's own keyed refill and T(f) here,
- * 1.8-1.9 ms and 3.2-3.3 ms a tick). The best of several rounds is taken,
- * as other builds may load the machine. */
+ * 1.8-1.9 ms and 3.2-3.3 ms a tick). With --times the best of several rounds
+ * is taken, as other builds may load the machine. */
 
 #include "ubertopo/dcc/complex_api.h"
 #include "ubertopo/topo/tess_cache.h"
@@ -54,8 +54,9 @@ bool same_list(const util::Vector<uint32_t> &a, const util::Vector<uint32_t> &b)
 
 } // namespace
 
-int main()
+int main(int argc, char **)
 {
+  const int rounds = argc > 1 ? 3 : 1;
   topo::register_column_types();
   litestl::task::ScopedBandCount bands(4);
   dr::Plan plan;
@@ -106,7 +107,7 @@ int main()
   UT_CHECK(b.editor().tess_builds() == 1);
   double fill_refresh = 1e30;
   topo::TessCache<C> tc;
-  for (int round = 0; round < 3; round++) {
+  for (int round = 0; round < rounds; round++) {
     topo::TessCache<C> t;
     clk.lap();
     const topo::TessRefresh r = t.refresh(k);
@@ -125,7 +126,7 @@ int main()
     double t_spatial = 1e30, t_refresh = 1e30, t_flush = 0;
     size_t faces = 0;
     int differ = 0;
-    constexpr int kTicks = 6;
+    const int kTicks = 2 * rounds;
     for (int i = 0; i < 2 * kTicks; i++) {
       {
         auto ed = dcc::test_access::mutable_editor(b);

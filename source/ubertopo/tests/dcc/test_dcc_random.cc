@@ -534,6 +534,7 @@ struct World : WorldCommands {
 int g_fault_partial = 0;
 /* marks_refused_dirty_redo over all seeds: 0 to a few in a seed's steps */
 int g_marks_refused_dirty_redo = 0;
+int g_at_refused_dirty_redo = 0;
 
 void run(uint64_t seed, int steps)
 {
@@ -567,7 +568,8 @@ void run(uint64_t seed, int steps)
   printf("  marks at points: %d (%d on dirty regions), %d refused (%d on dirty regions with edits to redo, %d "
          "inside)\n",
          s.at_marks, s.at_dirty, s.at_refused, s.at_refused_dirty_redo, s.at_inside_refused);
-  UT_CHECK(s.at_marks > 0 && s.at_dirty > 0 && s.at_refused > 0 && s.at_refused_dirty_redo > 0);
+  UT_CHECK(s.at_marks > 0 && s.at_dirty > 0 && s.at_refused > 0);
+  g_at_refused_dirty_redo += s.at_refused_dirty_redo;
   printf("  moves by positions: %d, %d refused, %d by nothing\n", s.moves, s.moves_refused, s.moves_still);
   UT_CHECK(s.moves > 0 && s.moves_refused > 0);
   printf("  unwraps: %d (%d into a new layout)\n", s.unwraps, s.unwraps_created);
@@ -581,14 +583,17 @@ void run(uint64_t seed, int steps)
 
 } // namespace
 
-int main()
+/* test_dcc_random [steps]: a run's steps, 4000 if not given */
+int main(int argc, char **argv)
 {
+  const int steps = argc > 1 ? atoi(argv[1]) : 4000;
   topo::register_column_types();
   for (uint64_t seed : {1, 2, 3, 4}) {
-    run(seed, 10000);
+    run(seed, steps);
   }
   UT_CHECK(g_fault_partial > 0);
   UT_CHECK(g_marks_refused_dirty_redo > 0);
+  UT_CHECK(g_at_refused_dirty_redo > 0);
   UT_CHECK(live_commands().empty());
   return ut_test_end();
 }

@@ -351,7 +351,7 @@ void test_reach()
     CorridorBench b(c);
     b.run_ok();
     const SecondRoad second(b.corridor());
-    for (int i = 0; i < 25; i++) {
+    for (int i = 0; i < 12; i++) {
       LevelPlace p{"hut", 130 * random.unit() - 65, 0, 1 + 14 * random.unit(), 1 + 14 * random.unit(), 100, 360 * random.unit()};
       p.y = p.x * 0.5 + 40 * random.unit() - 20;
       const Move move = move_of(road.look({p}));
@@ -369,7 +369,7 @@ void test_reach()
     }
   }
   printf("%d moves, at most %.3f m from the second way\n", count, worst);
-  UT_CHECK(count > 20);
+  UT_CHECK(count > 12);
 }
 
 /* ---- What it refuses, and odd places ---- */

@@ -52,9 +52,10 @@ Part of [the UV debugging guide](../debugging-uv.md): charting, seams, cuts, ove
   `between_charts = false` the inner loop still visited every pair in a cell and only
   then skipped the pairs from different charts: O(n²).
 - **Fix / technique:** a cell's entries are in segment order, and segments are in
-  chart order, so the inner loop stops at the first segment of another chart. K1 at
-  n = 100 now takes about 8 s per coordinate type, most of it the evaluator's own
-  overlap test across charts. To find a hang like this, put timing prints between a
+  chart order, so the inner loop stopped at the first segment of another chart: about
+  8 s per coordinate type. Filling the shared grid still took 7 s of that, since each segment
+  spans much of a grid that is sized for all of them. Since 2026-12-30 each chart has a
+  grid of its own when `between_charts` is off, and the unwrap takes 0.2 s. To find a hang like this, put timing prints between a
   run's stages (build, chart set, solve, acceptance, evaluation). The step that grows
   with the chart count, not the triangle count, is the culprit.
 

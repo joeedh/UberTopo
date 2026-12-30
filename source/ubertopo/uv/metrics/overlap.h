@@ -92,7 +92,8 @@ struct OverlapReport {
   bool same_as(const OverlapReport &o) const;
 };
 
-/** Tests the boundary segments of @p cs at UVs @p uv (one per UV vertex). */
+/** Tests the boundary segments of @p cs at UVs @p uv (one per UV vertex). With between_charts off, each chart has a
+ * grid of its own. */
 void find_overlaps(const ChartSet &cs, std::span<const litestl::math::float2> uv, const OverlapOptions &opt,
                    OverlapReport &out);
 
@@ -100,9 +101,7 @@ void find_overlaps(const ChartSet &cs, std::span<const litestl::math::float2> uv
  * between_charts off, for a layout that isn't stored with the others' (Tutte+SD
  * tests its LSCM start with it). @p uv holds only the chart's UVs: uv[i] is
  * UV vertex uv_begin + i. The pairs, their classification and the cap per
- * chunk of grid cells are find_overlaps'. The grid covers only this chart's
- * segments, so whether the cap is reached can differ from a test of the
- * whole chart set. */
+ * chunk of grid cells are find_overlaps'. */
 struct ChartSelfOverlap {
   uint32_t cross = 0, touch = 0;
   uint32_t skipped_segments = 0; /* an endpoint's UV isn't set */

@@ -475,6 +475,7 @@ int main(int argc, char **argv)
   test_udim();
   test_clear_unplaced();
   Tally t;
+  uvcases::Sample sample = args.sample;
   const uvcases::Coord coords[] = {uvcases::Coord::Double, uvcases::Coord::Float, uvcases::Coord::Lattice};
   const auto t0 = std::chrono::steady_clock::now();
   for (const uvcases::CaseRun &run : uvcases::enumerate(uvcases::Sweep::Default)) {
@@ -486,6 +487,9 @@ int main(int argc, char **argv)
       const std::string_view id(run.def->id);
       for (const bool packed : {false, true}) {
         if (packed && (all || args.only ? !short_case(id) && !pack_case(id) : !short_packed(id))) {
+          continue;
+        }
+        if (!sample.take(run)) {
           continue;
         }
         if (id != "C4") {

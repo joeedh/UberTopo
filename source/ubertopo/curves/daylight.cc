@@ -469,6 +469,7 @@ DaylightFail daylight_root(
    * simple root (whose neighbours a Lipschitz test can't exclude) or at a
    * grazing contact (no sign change) */
   double unresolved = -1;
+  util::Vector<HeightfieldView::CellBounds> cells; /* those of the chunk, once it has been halved twice */
   for (double a = 0; a < p.d_max && lo < 0;) {
     const double b = std::min(p.d_max, a + chunk);
     double ea, eb;
@@ -477,6 +478,10 @@ DaylightFail daylight_root(
     if (!ga || !gb) {
       return DaylightFail::OffGrid;
     }
+    const Vec<2> from = point(a), to = point(b);
+    const ParamBox whole{{std::min(from[0], to[0]), std::max(from[0], to[0])},
+                         {std::min(from[1], to[1]), std::max(from[1], to[1])}};
+    cells.clear();
     std::vector<Item> stack = {{a, b, fa, fb, ea, eb}};
     while (!stack.empty() && lo < 0) {
       const Item it = stack.back();
@@ -487,8 +492,13 @@ DaylightFail daylight_root(
       const Vec<2> pa = point(it.a), pb = point(it.b);
       const ParamBox box{{std::min(pa[0], pb[0]), std::max(pa[0], pb[0])},
                          {std::min(pa[1], pb[1]), std::max(pa[1], pb[1])}};
-      const double L = up(std::fabs(g) + up(in.ground->partial_bound(box, 1, 0) + in.ground->partial_bound(box, 0, 1)));
       const double w = it.b - it.a;
+      if (cells.size() == 0 && w < 0.3 * (b - a)) {
+        in.ground->known_cells(std::span<const ParamBox>(&whole, 1), cells);
+      }
+      double most[4][4];
+      in.ground->order_bounds(box, 1, most, {cells.data(), size_t(cells.size())});
+      const double L = up(std::fabs(g) + up(most[1][0] + most[0][1]));
       /* |f| >= |f(a)| - L (x - a) and >= |f(b)| - L (b - x): no root if
        * their sum, less the evaluation errors, beats L w */
       if (std::fabs(it.fa) + std::fabs(it.fb) - up(2 * (it.ea + it.eb)) > up(L * w * (1 + 0x1p-40))) {

@@ -14,7 +14,7 @@
  *  - FaceBvh built from the cache (W1c) equals one built as before, from
  *    FaceTess face by face (support/bvh_legacy.h), byte for byte.
  * Prints the build, update and refresh times next to FaceBvh::build's, from
- * the built cache and as before W1c. */
+ * the built cache and as before W1c; --times takes the best of several rounds. */
 
 #include <algorithm>
 #include <chrono>
@@ -61,8 +61,9 @@ util::Vector<uint32_t> faces_at(const Complex<double> &k, VertRef v)
 
 } // namespace
 
-int main()
+int main(int argc, char **)
 {
+  const int rounds = argc > 1 ? 3 : 1;
   topo::register_column_types();
   litestl::task::ScopedBandCount bands(4);
   Clock clk;
@@ -86,7 +87,7 @@ int main()
   TessCache<double> tc;
   double t_build = 1e30, t_bvh = 1e30, t_legacy = 1e30;
   bool same_bvh = true;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < rounds; i++) {
     clk.lap();
     tc.build(k);
     t_build = std::min(t_build, clk.lap());
@@ -160,7 +161,7 @@ int main()
   /* refresh: the first fill, as build() makes it */
   TessCache<double> rc;
   double t_first = 1e30;
-  for (int i = 0; i < 3; i++) {
+  for (int i = 0; i < rounds; i++) {
     TessCache<double> t;
     clk.lap();
     const TessRefresh r = t.refresh(k);
@@ -200,7 +201,7 @@ int main()
     }
     double t_drag = 1e30;
     uint32_t flattened = 0;
-    for (int step = 0; step < 6; step++) {
+    for (int step = 0; step < 2 * rounds; step++) {
       auto q = k.pos(w);
       q[2] += step % 2 == 0 ? 0.25 : -0.25;
       k.verts.template get<"pos">().set(w.i, q);

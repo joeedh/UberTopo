@@ -17,6 +17,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string_view>
 
 #include "support/splitmix64.h"
@@ -263,6 +264,12 @@ void non_finite_cases()
 
 int main(int argc, char **argv)
 {
+  if (argc == 3 && std::string_view(argv[1]) == "--random") {
+    random_cases(atoi(argv[2]));
+    sliver_cases(atoi(argv[2]) / 4);
+    UT_CHECK(narrow_fails == 0);
+    return ut_test_end();
+  }
   bool heavy = false;
   for (int i = 1; i < argc; i++) {
     heavy |= std::string_view(argv[i]) == "--long";

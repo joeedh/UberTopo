@@ -115,6 +115,16 @@ node source/litestl/configureEnv.mjs cmake --preset clang-cl-rel -B build/dcc-cl
   coredcc's `/W4` translation units print about 90 distinct warnings from litestl's
   headers. None are in UberTopo's sources, which `tools/check.mjs` counts.
 
+## Test executables
+
+Tests are linked into one executable for each group (`ut_tests_<group>`, 21 in all), not one each, because linking and the
+debug files of 300 programs took more time and disk than running them.
+- A test is still a file with its own `main` and its own ctest name; `ut_test(<file.cc> <group> [libraries…])` puts it in a group.
+  ctest runs `<executable> <test> [arguments]`, so each test has its own process.
+- Without arguments an executable lists its tests. To build what one ctest needs, build its group.
+- Tests under `tests/dcc/` are in groups of their own (`ut_tests_dcc_*`), the only ones that link coredcc.
+- `test_dcc_guard` is alone in `ut_tests_dcc_guard`, because it is built in Debug.
+
 ## Test tiers
 
 Plan `plans/2026-12-20-ci-test-budget.md`. **Each push CI job must take at most 4 minutes**,
@@ -127,7 +137,7 @@ build included. Tests too slow for that carry a ctest label and run in the
 | `san_slow` | release presets only | every preset |
 | `long` | none | release presets only (under a sanitizer these outran the 90-minute job; UV plan W20, P7) |
 
-- **`long`:** the UV `_long` tests, `test_daylit_road` and its gate, `test_tess_cache_road`,
+- **`long`:** the UV `_long` tests, `test_daylit_road` and its gate,
   `test_road_terrain`, `test_edit_random`, `test_topo_determinism`, `test_uv_fallback_sweep`,
   `test_uv_gate`, the `dcc` random tests, and litestl's heavy randomized suites (litestl's
   `test_long`).
@@ -135,6 +145,18 @@ build included. Tests too slow for that carry a ctest label and run in the
   are set in one list in `source/ubertopo/tests/CMakeLists.txt`. litestl's `test_solve_*` belong
   here too, but their `add_test` is in litestl's directory, so the sanitized push presets skip
   them by name instead.
+- **Samples (since 2026-12-29):** the random and swept `long` tests run a sample by default: every Nth case, or fewer
+  rounds, always the same ones. The full tier is meant to take a few minutes, not hours. `ut_test_sweep` in
+  `tests/CMakeLists.txt` names both forms, `SAMPLE` and `WHOLE`.
+  - **`-DUT_WHOLE_SWEEPS=ON` registers the whole sweeps instead,** and seven tests that exist only there
+    (`ut_test_whole`: the large terrain proof, stand masks, stand record and stand document, `test_road_place_large`,
+    `test_tess_cache_road` and `test_dcc_tess_refresh`). The short sweeps of six UV methods (`test_uv_expect_lscm` and
+    others) run every fourth case otherwise (`UT_SAMPLE_OF_<test>`). No workflow sets it. Run them so after
+    a change to the code they cover (the table below), as a sample can miss what a sweep finds.
+  - By hand, one test of a group: `<executable> <test> [arguments]`, for example `ut_tests_long test_daylit_road --whole`,
+    `ut_tests_uv test_uv_expect_pack --times`. The options are in each test's opening comment.
+  - `test_daylit_road` checks the plan and the coarse mesh in `Lattice` against its pinned hashes; `--whole` adds
+    `double`, the ray checks and the coarsest mesh. `test_edit_random --whole` runs every validation mode on every seed.
 - **Budget report:** both workflows run `tools/ci_budget.mjs` on ctest's JUnit file after the
   tests. It prints the wall time and the 10 slowest tests to the log and the job summary. In
   push CI it adds a warning annotation over 150 s, the tests' share of a 4-minute job (setup
@@ -210,9 +232,8 @@ these:
   whole tier). A regex that matches nothing in a configuration passes there; litestl's tests,
   for example, aren't built on Windows.
 
-Full-tier tests take a while. In Release on a CI runner, each of these takes 10–20 minutes:
-`test_daylit_road` and the eight `test_uv_*_long` tests. `test_tess_cache_road` takes 3–6
-minutes.
+With `UT_WHOLE_SWEEPS=ON`, in Release on a CI runner, `test_daylit_road --whole` and the eight
+`test_uv_*_long` tests take 10–20 minutes each. As samples each takes under a minute or so.
 
 | If you changed | Run at least |
 |---|---|

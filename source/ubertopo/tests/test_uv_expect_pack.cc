@@ -185,6 +185,7 @@ int main(int argc, char **argv)
   }
   uint32_t runs = 0, pass = 0, fail = 0, known = 0, not_measured = 0, floor_fail = 0, known_passed = 0;
   const uvcases::Coord coords[] = {uvcases::Coord::Double, uvcases::Coord::Float, uvcases::Coord::Lattice};
+  uvcases::Sample sample = args.sample;
   const auto t_all = std::chrono::steady_clock::now();
   for (const uvcases::CaseRun &run : uvcases::enumerate(uvcases::Sweep::Default)) {
     const std::string_view id = run.def->id;
@@ -196,6 +197,9 @@ int main(int argc, char **argv)
       continue;
     }
     for (const uvcases::Coord coord : coords) {
+      if (!sample.take(run)) {
+        continue;
+      }
       ue::EvalResult r;
       Run x;
       if (!run_point(run, coord, r, x)) {

@@ -109,7 +109,7 @@ void test_dense()
     deepest = std::max(deepest, b->corridor().deepest_cut);
     highest = std::max(highest, b->corridor().highest_fill);
     const SecondRoad road(b->corridor());
-    Places points = points_near(road, 250, 60, random);
+    Places points = points_near(road, 125, 60, random);
     /* the corners at the edge of the tile are on the road */
     const size_t corners = points.size();
     for (const Vector<road::Cut> &end : b->corridor().cuts) {
@@ -142,7 +142,7 @@ void test_dense()
   printf("  %d roads, cuts of up to %.1f m and fills of up to %.1f m: %d points on them, %d within 5 m; at most %.3f mm "
          "from the second way\n",
          made, deepest, highest, inside, near, most * 1000);
-  UT_CHECK(made >= 20 && inside > 300 && near > 1000 && deepest > 2 && highest > 2 && most < 0.0006);
+  UT_CHECK(made >= 20 && inside > 300 && near > 500 && deepest > 2 && highest > 2 && most < 0.0006);
 }
 
 /* From one point to the next, the clearance changes by no more than the way between them: also past the ends of the

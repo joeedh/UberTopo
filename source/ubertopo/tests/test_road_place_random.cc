@@ -5,7 +5,8 @@
  *   test_road_place_random                      the first road of each group that can be fitted
  *   test_road_place_random --part I N           every N-th road of all groups from the I-th on, with the full checks
  *   test_road_place_random --part I N --quick   the same without full checks
- *   test_road_place_random --ids COUNT          which faces keep their ids: COUNT roads of each group get each change
+ *   test_road_place_random --ids COUNT [EVERY]  which faces keep their ids: COUNT roads of each group (or of every
+ *                                               EVERY-th) get each change
  *   test_road_place_random --show GROUP ROAD    one road, with the full check */
 
 #include "support/placed_ids.h"
@@ -112,9 +113,13 @@ int main(int argc, char **argv)
     run_road(kRoadGroups[atoi(argv[2])], atoi(argv[3]), true, true, counts);
     return ut_test_end();
   }
-  if (argc == 3 && !strcmp(argv[1], "--ids")) {
+  if (argc >= 3 && !strcmp(argv[1], "--ids")) {
+    const int every = argc == 4 ? atoi(argv[3]) : 1;
+    int at = 0;
     for (const RoadGroup &group : kRoadGroups) {
-      run_ids(group, atoi(argv[2]));
+      if (at++ % every == 0) {
+        run_ids(group, atoi(argv[2]));
+      }
     }
     return ut_test_end();
   }

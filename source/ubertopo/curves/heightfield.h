@@ -163,6 +163,9 @@ public:
    * @p known, sorted as known_cells makes it, saves the time for the cells in
    * it; the result is the same with and without it. */
   void partial_bounds(const ParamBox &box, double out[4][4], std::span<const CellBounds> known = {}) const;
+  /** partial_bounds of the partials with i + j = @p order alone, which takes a
+   * quarter of the time; the other elements mean nothing. */
+  void order_bounds(const ParamBox &box, int order, double out[4][4], std::span<const CellBounds> known = {}) const;
   /** The cells that the boxes meet, each once, sorted by cj and then ci. */
   void known_cells(std::span<const ParamBox> boxes, util::Vector<CellBounds> &out) const;
   /** partials() on a given cell (clamped to the grid): its polynomial at
@@ -185,7 +188,10 @@ private:
   /* the cell's power-basis coefficients C[k][l] (of a^k b^l) and bounds on
    * their errors */
   void cell_coeffs(int ci, int cj, double C[4][4], double E[4][4]) const;
-  void cell_whole(int ci, int cj, double whole[4][4]) const;
+  /* bounds of the partials first..last (4 i + j) over the whole cell */
+  void cell_whole(int ci, int cj, double whole[4][4], int first = 0, int last = 15) const;
+  /* partial_bounds for the partials whose bit 4 i + j is set in which */
+  void bounds_of(const ParamBox &box, uint32_t which, double out[4][4], std::span<const CellBounds> known) const;
   /* The cells that a box meets, and how it lies in the outermost ones. */
   struct CellRange {
     int ci0 = 0, ci1 = -1, cj0 = 0, cj1 = -1;

@@ -121,9 +121,9 @@ inline double width_at(const road::Lane &lane, double distance)
 }
 
 /** A road's line with samples, and its heights. */
-class SecondRoad {
+class SecondRoadLine {
 public:
-  SecondRoad(const Turns &turns, const Path &path) : line(turns), path_(path)
+  SecondRoadLine(const Turns &turns, const Path &path) : line(turns), path_(path)
   {
     const int count = int(line.length / 0.1) + 1;
     for (int i = 0; i <= count; i++) {
@@ -183,7 +183,7 @@ private:
 };
 
 /** Compares the result of one road.mouth with the lanes before it. Returns what is wrong, or nothing. */
-inline std::string check_mouth_of(const SecondRoad &road, const Lanes &before, const DriveOf &drive, const Lanes &after,
+inline std::string check_mouth_of(const SecondRoadLine &road, const Lanes &before, const DriveOf &drive, const Lanes &after,
                                   const Mouth &mouth, const Path &line, const Path &body)
 {
   char text[200];
@@ -337,7 +337,7 @@ inline std::string check_mouth_of(const SecondRoad &road, const Lanes &before, c
 /** The same for all drives of a case that has run. */
 inline std::string check_mouths(const MouthBench &b, const MouthCase &c)
 {
-  const SecondRoad road(c.road.turns, b.path(0));
+  const SecondRoadLine road(c.road.turns, b.path(0));
   for (int i = 0; i < int(c.drives.size()); i++) {
     const std::string wrong =
         check_mouth_of(road, b.lanes(i - 1), c.drives[size_t(i)], b.lanes(i), b.mouth(i), b.line(i), b.body_line(i));

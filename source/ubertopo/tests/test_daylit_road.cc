@@ -19,6 +19,9 @@
  *  - freeze, write and read back; pinned content hashes; the same hashes at
  *    1 and 4 bands (Lattice); double and Lattice agree on the shape hash;
  *    the fits are bit-identical at 1 and 4 bands.
+ * All of that is --whole (minutes). Without it, the Lattice build and its
+ * re-profile have to give the pinned hashes, which stand for all the rest;
+ * test_tess_cache_road builds the double.
  * Format-3 and format-4 reads are test_topo_legacy's (neither format can
  * hold a heightfield). */
 
@@ -190,7 +193,7 @@ template <geom::CoordType C> void check_queries(dr::Model<C> &m, const dr::Plan 
     const int i = int(std::floor(x / (dr::kBlock * u))), j = int(std::floor(y / (dr::kBlock * u)));
     return i >= 0 && j >= 0 && i < dr::kBlocks && j < dr::kBlocks && !plan.killed[j * dr::kBlocks + i];
   };
-  const int segs = 1000 / scale_div();
+  const int segs = rays / 10;
   int compared = 0, skipped = 0, mismatched = 0, crossings = 0;
   for (int t = 0; t < segs; t++) {
     double p[3], q[3];
@@ -461,26 +464,29 @@ template <geom::CoordType C> Result test_daylit(const dr::Plan &plan, const dr::
   return res;
 }
 
-/* the same build at another band count, without validation: the same
- * content hashes at every step */
-template <geom::CoordType C> void test_bands(const dr::Plan &plan, const dr::Plan &plan2, const Result &want, int bands)
+/* the same build at a band count, without validation */
+template <geom::CoordType C> Result build_unvalidated(const dr::Plan &plan, const dr::Plan &plan2, int bands)
 {
   litestl::task::ScopedBandCount scope(bands);
+  Result res;
+  Clock clk;
   dr::Model<C> m;
   UT_CHECK(dr::build_terrain(m) == EditCode::Ok);
-  UT_CHECK(content_hash(m.k) == want.terrain);
+  res.terrain = content_hash(m.k);
   EditorOptions opt;
   opt.validate = ValidateMode::None;
   Editor<C> ed(m.k, &m.j, nullptr, opt);
   UT_CHECK(dr::place_daylit(ed, m, plan) == EditCode::Ok);
-  UT_CHECK(content_hash(m.k) == want.road);
+  res.road = content_hash(m.k);
   UT_CHECK(ed.rebuild_regions() == EditCode::Ok);
-  UT_CHECK(content_hash(m.k) == want.regions);
+  res.regions = content_hash(m.k);
   UT_CHECK(dr::replace_daylit(ed, m, plan2) == EditCode::Ok);
-  UT_CHECK(content_hash(m.k) == want.road2);
+  res.road2 = content_hash(m.k);
   UT_CHECK(ed.rebuild_regions() == EditCode::Ok);
-  UT_CHECK(content_hash(m.k) == want.regions2);
-  printf("  %s at %d band(s): the same content hashes\n", geom::CoordTraits<C>::key, bands);
+  res.regions2 = content_hash(m.k);
+  res.shape = test::shape_hash(m.k);
+  printf("  %s at %d band(s), not validated: %.2f s\n", geom::CoordTraits<C>::key, bands, clk.lap());
+  return res;
 }
 
 /* Pinned goldens (P4c W6): the terrain, the placed road, the road after
@@ -542,9 +548,10 @@ const char *plan_reprofile(const dr::Plan &plan, dr::Plan &plan2)
 int main(int argc, char **argv)
 {
   /* --quick: the plan section only (about a second); ctest's daylit gate (CMakeLists.txt) */
-  bool quick = false;
+  bool quick = false, whole = false;
   for (int i = 1; i < argc; i++) {
     quick |= std::string_view(argv[i]) == "--quick";
+    whole |= std::string_view(argv[i]) == "--whole";
   }
   dr::Plan plan;
   {
@@ -585,6 +592,11 @@ int main(int argc, char **argv)
   if (quick) {
     return ut_test_end();
   }
+  if (!whole) {
+    const Result l = build_unvalidated<geom::Lattice>(plan, plan2, 4);
+    check_pinned<geom::Lattice>(l);
+    return ut_test_end();
+  }
   Result d, l;
   {
     litestl::task::ScopedBandCount scope(4);
@@ -595,8 +607,12 @@ int main(int argc, char **argv)
   check_pinned<geom::Lattice>(l);
   printf("shape %016llx / %016llx\n", (unsigned long long)d.shape.lo, (unsigned long long)l.shape.lo);
   UT_CHECK(d.shape == l.shape);
-  /* Lattice only: double's goldens are pinned, and the shape hash ties
-   * its structure to Lattice's */
-  test_bands<geom::Lattice>(plan, plan2, l, 1);
+  {
+    /* Lattice only: double's goldens are pinned, and the shape hash ties
+     * its structure to Lattice's */
+    const Result one = build_unvalidated<geom::Lattice>(plan, plan2, 1);
+    UT_CHECK(one.terrain == l.terrain && one.road == l.road && one.regions == l.regions);
+    UT_CHECK(one.road2 == l.road2 && one.regions2 == l.regions2);
+  }
   return ut_test_end();
 }

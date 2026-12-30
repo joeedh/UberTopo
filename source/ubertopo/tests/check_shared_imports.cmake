@@ -4,7 +4,7 @@
 # leak tracker, which is wrong here. (A test that calls nothing in the library,
 # such as test_ident, imports nothing from the DLL, and that is fine.) Run by a
 # POST_BUILD step:
-#   cmake -DDUMP=<llvm-readobj|dumpbin> -DNM=<llvm-nm or empty> -DOBJS=<objects, * separated: cmd.exe reads | as a pipe>
+#   cmake -DDUMP=<llvm-readobj|dumpbin> -DNM=<llvm-nm or empty> -DOBJS=<file with an object in each line>
 #         -DEXE=<test.exe> -DDLL=<dll file name> -P check_shared_imports.cmake
 
 # ?alloc@0litestl@@YAPEAXPEBD_K@Z: litestl::alloc::alloc(const char *, size_t), the 0 a
@@ -25,7 +25,7 @@ endif()
 
 set(_calls_alloc FALSE)
 if (NM)
-  string(REPLACE "*" ";" _objs "${OBJS}")
+  file(STRINGS "${OBJS}" _objs)
   execute_process(COMMAND "${NM}" --undefined-only --extern-only ${_objs}
     OUTPUT_VARIABLE _nm_out ERROR_VARIABLE _err RESULT_VARIABLE _rc)
   if (NOT _rc EQUAL 0)

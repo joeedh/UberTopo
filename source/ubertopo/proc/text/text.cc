@@ -14,9 +14,7 @@ string make_string(std::string_view s)
 
 void append(string &out, std::string_view s)
 {
-  for (char c : s) {
-    out += c;
-  }
+  out.append(s.data(), s.size());
 }
 
 void append_int(string &out, int64_t v)

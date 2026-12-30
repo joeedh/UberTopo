@@ -99,7 +99,7 @@ option(UBERTOPO_COREDCC "Build ubertopo_dcc and its tests against coredcc" OFF)
 set(UBERTOPO_COREDCC_DIR "" CACHE PATH
     "A coredcc checkout to build against; empty clones UBERTOPO_COREDCC_REPO at UBERTOPO_COREDCC_TAG")
 set(UBERTOPO_COREDCC_REPO "https://github.com/joeedh/coredcc.git" CACHE STRING "coredcc's git repository")
-set(UBERTOPO_COREDCC_TAG "e8ea960d6b848081f6e4bd5accf3de411f91d5e3" CACHE STRING
+set(UBERTOPO_COREDCC_TAG "41c5f2f5b94b0ee60bf9ed6da26bcb48b3db6a89" CACHE STRING
     "The coredcc commit to clone when UBERTOPO_COREDCC_DIR is empty")
 option(UBERTOPO_COREDCC_TESTS "Also build and register coredcc's own tests" OFF)
 if (UBERTOPO_COREDCC)
@@ -135,19 +135,15 @@ add_subdirectory(source/ubertopo)
 
 if (NOT UT_BUILD_FULL_TIER)
   set(_ut_full_only
-    test_daylit_road test_edit_random test_road_place_large test_road_terrain test_tess_cache_road test_topo_determinism
-    test_uv_gate ut_uvlab
-    test_dcc_random test_dcc_tess_refresh # UBERTOPO_COREDCC
-    # litestl's long suites (UT_LITESTL_TESTS)
-    test_attr_model.cc_out test_attr_pool_model.cc_out test_predicates.cc_out
-    test_solve_core_large.cc_out test_solve_ldlt_large.cc_out test_wideint.cc_out)
+    ut_tests_long ut_uvlab
+    ut_tests_dcc_long) # UBERTOPO_COREDCC
   get_directory_property(_ut_test_targets DIRECTORY source/ubertopo/tests BUILDSYSTEM_TARGETS)
   if (UT_LITESTL_TESTS)
     get_directory_property(_ut_litestl_targets DIRECTORY source/litestl/tests BUILDSYSTEM_TARGETS)
     list(APPEND _ut_test_targets ${_ut_litestl_targets})
   endif()
   foreach(t IN LISTS _ut_test_targets)
-    if (t MATCHES "^bench_")
+    if (t MATCHES "^(ut_)?bench_|^ut_bench$")
       list(APPEND _ut_full_only ${t})
     endif()
   endforeach()

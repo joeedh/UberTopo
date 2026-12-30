@@ -29,6 +29,7 @@
 #include "litestl/util/task.h"
 #include "support/tess_check.h"
 #include "support/uv_probe.h"
+#include "support/uv_sample.h"
 #include "ubertopo/topo/tess_overlay.h"
 #include "ubertopo/uv/chart/chart_set.h"
 #include "ubertopo/uv/param/classes.h"
@@ -446,7 +447,7 @@ template <geom::CoordType C> void sweep_one(const CaseRun &run, const CaseOut &o
   }
 }
 
-void sweep(uvcases::Sweep which)
+void sweep(uvcases::Sweep which, uvcases::Sample sample)
 {
   Stats st;
   for (const CaseRun &run : uvcases::enumerate(which)) {
@@ -456,13 +457,13 @@ void sweep(uvcases::Sweep which)
     }
     /* the probe in double on every point (the heavy ones excluded) */
     const bool probe = which == uvcases::Sweep::Default;
-    if (o.coords & uvcases::kDouble) {
+    if ((o.coords & uvcases::kDouble) && sample.take(run)) {
       sweep_one<double>(run, o, st, probe);
     }
-    if (o.coords & uvcases::kFloat) {
+    if ((o.coords & uvcases::kFloat) && sample.take(run)) {
       sweep_one<float>(run, o, st, false);
     }
-    if (o.coords & uvcases::kLattice) {
+    if ((o.coords & uvcases::kLattice) && sample.take(run)) {
       sweep_one<geom::Lattice>(run, o, st, false);
     }
   }
@@ -492,13 +493,13 @@ int main(int argc, char **argv)
     heavy |= std::string_view(argv[i]) == "--long";
   }
   if (heavy) {
-    sweep(uvcases::Sweep::Heavy);
+    sweep(uvcases::Sweep::Heavy, uvcases::Sample(argc, argv));
     return ut_test_end();
   }
   test_predicate();
   run<double>();
   run<float>();
   run<geom::Lattice>();
-  sweep(uvcases::Sweep::Default);
+  sweep(uvcases::Sweep::Default, uvcases::Sample(argc, argv));
   return ut_test_end();
 }

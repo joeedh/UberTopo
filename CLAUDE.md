@@ -49,8 +49,8 @@ defense systems. See `docs/requirements.md`.
     didn't run.
   - Run narrow selections locally, e.g. `ctest --preset clang-rel-full -R <regex>`.
 * **Before calling work done, get the full-tier tests that bear on it run.** building.md has a
-  table of areas and their tests. Some take 10–20 minutes each, so those go to CI with a commit
-  whose message contains `[ci full]`, not to a local run.
+  table of areas and their tests. The long random tests and sweeps run a sample by default;
+  configure with `-DUT_WHOLE_SWEEPS=ON` for all of it after a change to the code they cover.
 * **Don't wait on CI.** Push and carry on with other work; don't sit on a CI watch.
   forgedcc-ci-monitor watches CI, including UberTopo's scheduled `CI full` runs, and fixes
   failing tests.

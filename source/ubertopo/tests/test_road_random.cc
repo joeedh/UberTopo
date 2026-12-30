@@ -10,6 +10,7 @@
 #include "support/road_groups.h"
 
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 
 using namespace ubertopo;
@@ -131,8 +132,9 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   const bool all = argc > 1 && !strcmp(argv[1], "--long");
+  const int count = argc == 3 && !strcmp(argv[1], "--each") ? atoi(argv[2]) : 2;
   for (const RoadGroup &group : kRoadGroups) {
-    run_group(group, all ? group.count : 2, -1, false);
+    run_group(group, all ? group.count : count, -1, false);
   }
   return ut_test_end();
 }

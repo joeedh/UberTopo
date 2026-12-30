@@ -248,13 +248,6 @@ void segment_hits(const util::Vector<Seg> &segs, std::span<const float2> uv, con
         const Seg &s = segs[int(entries[int(p)])];
         for (uint32_t q = p + 1; q < cell_off[cell + 1]; q++) {
           const Seg &t = segs[int(entries[int(q)])];
-          /* a cell's entries are in segment order, so in chart order:
-           * the rest of the cell is other charts' (charts laid on top of
-           * each other, as single stages leave them, would otherwise make
-           * this quadratic) */
-          if (!opt.between_charts && s.chart != t.chart) {
-            break;
-          }
           if (!boxes_meet(s, t)) {
             continue;
           }
@@ -346,11 +339,23 @@ void find_overlaps(const ChartSet &cs, std::span<const float2> uv, const Overlap
 
   /* the segments with both ends set */
   util::Vector<Seg> segs;
+  util::Vector<SegmentHit> hits;
   for (uint32_t c = 0; c < nch; c++) {
     chart_segments(cs, c, uv, 0, segs, out.skipped_segments);
+    if (!opt.between_charts) {
+      /* A grid for each chart: charts on top of each other, as single stages leave them, would put every segment in
+       * most cells of a shared one. Charts' segments ascend, so the hits do too. */
+      util::Vector<SegmentHit> own;
+      segment_hits(segs, uv, opt, own, out.truncated_chunks);
+      for (const SegmentHit &h : own) {
+        hits.append(h);
+      }
+      segs.clear();
+    }
   }
-  util::Vector<SegmentHit> hits;
-  segment_hits(segs, uv, opt, hits, out.truncated_chunks);
+  if (opt.between_charts) {
+    segment_hits(segs, uv, opt, hits, out.truncated_chunks);
+  }
 
   /* per segment, per chart, and the chart pairs the hits give */
   util::Vector<uint32_t> seg_chart;

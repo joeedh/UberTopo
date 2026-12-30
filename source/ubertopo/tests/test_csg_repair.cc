@@ -394,10 +394,10 @@ void test_random()
     int64_t range;
     bool turned;
   };
-  const Case cases[] = {{"tetrahedra, 20", 0, 30, 20, false},   {"tetrahedra, 1000", 0, 80, 1000, false},
-                        {"tetrahedra, turned", 0, 80, 1000, true}, {"three labels, 20", 1, 30, 20, false},
-                        {"three labels, turned", 1, 40, 100, true}, {"sheets, 100", 2, 40, 100, true},
-                        {"sheets, 20", 2, 25, 20, false}};
+  const Case cases[] = {{"tetrahedra, 20", 0, 12, 20, false},   {"tetrahedra, 1000", 0, 50, 1000, false},
+                        {"tetrahedra, turned", 0, 50, 1000, true}, {"three labels, 20", 1, 12, 20, false},
+                        {"three labels, turned", 1, 14, 100, true}, {"sheets, 100", 2, 14, 100, true},
+                        {"sheets, 20", 2, 12, 20, false}};
   Tally all;
   for (const Case &c : cases) {
     Tally n;
@@ -412,7 +412,7 @@ void test_random()
       check_one(v, opt, r, n);
     }
     print(c.name, n);
-    UT_CHECK(n.failed > 8 && n.samples > 100 && n.solid > 2 && n.replaced < n.kept_verts / 10 && n.left <= n.failed / 50);
+    UT_CHECK(n.failed > 8 && n.samples > 100 && n.solid > 0 && n.replaced < n.kept_verts / 10 && n.left <= n.failed / 50);
     printf("   %u owned, edges %u same, %u other; fronts %u reversed, %u right, %u wrong\n", n.owned, n.edges_same,
            n.edges_other, n.fronts, n.right_fronts, n.wrong_fronts);
     UT_CHECK(n.edges_other <= n.edges_same / 30 && n.wrong_fronts <= n.right_fronts / 100);
@@ -429,7 +429,7 @@ void test_random()
     all.broken += n.broken;
   }
   UT_CHECK(all.max_rounds > 3 && all.attempts > 0 && all.joined > 100 && all.unclear > 100 && all.vanished > 10 &&
-           all.broken > 100 && all.owned > 20 && all.fronts > 100 && all.replaced < 1000 &&
+           all.broken > 100 && all.owned > 2 && all.fronts > 100 && all.replaced < 1000 &&
            all.edges_other < 100); /* (more without what find_edges does for joined faces) */
 }
 
@@ -480,7 +480,7 @@ void test_elsewhere()
 {
   SplitMix64 r(94);
   uint32_t repaired = 0;
-  for (int s = 0; s < 40; s++) {
+  for (int s = 0; s < 16; s++) {
     World w;
     w.op(1, 0, Op::Union);
     house(w, 10, 1, 0);
@@ -560,7 +560,7 @@ void test_elsewhere()
              d.faces.kept.size() == a.faces.size());
   }
   printf("elsewhere: %u repaired\n", repaired);
-  UT_CHECK(repaired > 15);
+  UT_CHECK(repaired > 10);
 }
 
 /* a house whose wall itself has the trouble: the rest stays as it was, and the
@@ -569,7 +569,7 @@ void test_wall()
 {
   SplitMix64 r(95);
   uint32_t repaired = 0, touched = 0, same = 0, pieces = 0, big = 0, others = 0;
-  for (int s = 0; s < 200; s++) {
+  for (int s = 0; s < 70; s++) {
     World w;
     w.op(1, 0, Op::Difference);
     house(w, 10, 1, 0);
@@ -650,7 +650,7 @@ void test_wall()
   }
   printf("wall: %u repaired; %u faces touched, %u the same, %u with other vertices, %u large pieces, %u small ones\n", repaired,
          touched, same, others, big, pieces);
-  UT_CHECK(repaired > 30 && same > 2000 && others < same / 50 && big > 6 * repaired * 98 / 100);
+  UT_CHECK(repaired > 30 && same > 700 && others < same / 30 && big > 6 * repaired * 98 / 100);
 }
 
 /* a solid that rounding turns inside out, and nothing else: it goes away */

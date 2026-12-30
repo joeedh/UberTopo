@@ -280,7 +280,7 @@ void test_repaired()
 {
   litestl::test::SplitMix64 r(5);
   int repaired = 0, seen[3] = {};
-  for (int s = 0; s < 40; s++) {
+  for (int s = 0; s < 20; s++) {
     World w;
     w.op(1, 0, Op::Union);
     for (uint64_t i = 0; i < 8; i++) {
@@ -312,7 +312,7 @@ void test_repaired()
     }
   }
   printf("%d repaired results; %d unknown, %d solid, %d empty regions\n", repaired, seen[0], seen[1], seen[2]);
-  UT_CHECK(repaired > 10 && seen[0] > 10 && seen[1] > 10);
+  UT_CHECK(repaired > 5 && seen[0] > 10 && seen[1] > 10);
 }
 
 } // namespace

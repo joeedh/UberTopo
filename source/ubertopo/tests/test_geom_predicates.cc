@@ -23,7 +23,7 @@ using litestl::test::SplitMix64;
 
 using I3 = std::array<int64_t, 3>;
 
-template <CoordType C> Point<C> mk(const I3 &v)
+template <CoordType C> static Point<C> mk(const I3 &v)
 {
   if constexpr (std::is_same_v<C, Lattice>) {
     return Point<C>(Lattice(v[0]), Lattice(v[1]), Lattice(v[2]));

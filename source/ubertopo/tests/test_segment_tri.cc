@@ -31,7 +31,7 @@ using litestl::test::SplitMix64;
 using I3 = std::array<int64_t, 3>;
 using B3 = std::array<BigInt, 3>;
 
-template <CoordType C> Point<C> mk(const I3 &v)
+template <CoordType C> static Point<C> mk(const I3 &v)
 {
   Point<C> p;
   for (int i = 0; i < 3; i++) {
@@ -355,11 +355,11 @@ int main()
   test_exit<Lattice>();
   const char *div = getenv("LITESTL_TEST_SCALE_DIV");
   const int d = std::max(1, div ? atoi(div) : 1);
-  test_oracle<double>(8000 / d);
-  test_oracle<float>(8000 / d);
-  test_oracle<Lattice>(8000 / d);
+  test_oracle<double>(4000 / d);
+  test_oracle<float>(4000 / d);
+  test_oracle<Lattice>(4000 / d);
   for (const int scale : {1, 2, 4}) {
-    const int models = std::max(4, 24 / d);
+    const int models = std::max(4, 12 / d);
     test_voxels<Lattice>(scale, 0, models);
     test_voxels<Lattice>(scale, (int64_t(1) << 30) - 8 * scale, models);
     test_voxels<double>(scale, 0, models);

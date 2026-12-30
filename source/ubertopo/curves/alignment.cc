@@ -89,21 +89,18 @@ bool horizontal_kind(attr::PoolRef h)
   return k == &cesaro2_kind() || k == &offset2_kind();
 }
 
-/* the horizontal's evaluator for a valid alignment entry, else null */
-util::UniquePtr<Curve2> resolve(const attr::PoolStore &s, const Alignment3 &a)
+/* The horizontal is live and z lies inside its domain. Without its evaluator:
+ * dim() asks this for every curve3(), and an offset's evaluator is slow to make. */
+bool valid(const attr::PoolStore &s, const Alignment3 &a)
 {
-  if (!horizontal_kind(a.horizontal)) {
-    return {};
+  if (!horizontal_kind(a.horizontal) || curve_dim(s, a.horizontal) != 2 || a.z.empty()) {
+    return false;
   }
-  util::UniquePtr<Curve2> h = curve2(s, a.horizontal);
-  if (!h) {
-    return h;
+  if (const Offset2 *o = s.try_get<Offset2Pool>(a.horizontal)) {
+    return a.z.lo() >= o->w.lo() && a.z.hi() <= o->w.hi();
   }
-  const Interval d = h->domain();
-  if (a.z.empty() || !(a.z.lo() >= d.lo) || !(a.z.hi() <= d.hi)) {
-    return {};
-  }
-  return h;
+  const Cesaro2 *c = s.try_get<Cesaro2Pool>(a.horizontal);
+  return c && a.z.lo() >= 0.0 && a.z.hi() <= c->length();
 }
 
 class Alignment3Kind final : public KindOps {
@@ -123,15 +120,15 @@ public:
   int dim(const attr::PoolStore &s, attr::PoolRef r) const override
   {
     const Alignment3 *a = s.try_get<Alignment3Pool>(r);
-    return a && resolve(s, *a) ? 3 : 0;
+    return a && valid(s, *a) ? 3 : 0;
   }
   util::UniquePtr<Curve3> make3(const attr::PoolStore &s, attr::PoolRef r) const override
   {
     const Alignment3 *a = s.try_get<Alignment3Pool>(r);
-    if (!a) {
+    if (!a || !valid(s, *a)) {
       return {};
     }
-    util::UniquePtr<Curve2> h = resolve(s, *a);
+    util::UniquePtr<Curve2> h = curve2(s, a->horizontal);
     if (!h) {
       return {};
     }
@@ -146,10 +143,10 @@ const char *Alignment3::make(const attr::PoolStore &s, attr::PoolRef horizontal,
   Alignment3 a;
   a.horizontal = horizontal;
   a.z = z;
-  if (!horizontal_kind(horizontal) || !curve2(s, horizontal)) {
+  if (!horizontal_kind(horizontal) || curve_dim(s, horizontal) != 2) {
     return "alignment3: the horizontal must be a live cesaro2 or offset2";
   }
-  if (!resolve(s, a)) {
+  if (!valid(s, a)) {
     return "alignment3: z's domain must lie inside the horizontal's";
   }
   for (int b = 1; b < z.pieces.size(); b++) {

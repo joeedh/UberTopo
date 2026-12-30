@@ -666,22 +666,27 @@ PersistentId run_one(uint64_t seed,
 
 } // namespace
 
-int main()
+/* --whole: a third seed, and every way of validating on every seed and all steps, not on the first alone */
+int main(int argc, char **)
 {
+  const bool whole = argc > 1;
   topo::register_column_types();
   const size_t baseline = litestl::alloc::getMemorySize();
   const uint32_t steps = scaled(600);
   for (uint64_t seed : {1ull, 2ull, 3ull}) {
+    if (seed == 3 && !whole) {
+      continue;
+    }
     PersistentId td, tl, sd;
     const PersistentId hd = run_one<double>(seed, steps, &td, true, ValidateMode::Full, 0, &sd);
     run_one<geom::Lattice>(seed, steps, &tl, true);
     UT_CHECK(td == tl); /* same topology, IDs and attributes in both coordinate types (geometry aside) */
-    {
+    if (seed == 1 || whole) {
       litestl::task::ScopedBandCount scope(4);
       PersistentId t4;
       UT_CHECK(run_one<double>(seed, steps, &t4, false) == hd);
     }
-    {
+    if (seed == 1 || whole) {
       /* local validation accepts exactly what full validation accepts on this
        * sequence: the same final state, and full validity after each commit */
       PersistentId tloc;
@@ -691,11 +696,11 @@ int main()
        * so hashes are not compared (plan P3b C12); the run checks full
        * validity after every commit instead */
       PersistentId toc;
-      run_one<double>(seed, steps, &toc, false, ValidateMode::OnCommit);
+      run_one<double>(seed, whole ? steps : steps / 2, &toc, false, ValidateMode::OnCommit);
       /* OnCommit with several primitives per transaction: every commit is
        * fully valid, and a refused one restores the state before it */
       PersistentId tgrp;
-      run_one<double>(seed, steps, &tgrp, false, ValidateMode::OnCommit, 8);
+      run_one<double>(seed, whole ? steps : steps / 2, &tgrp, false, ValidateMode::OnCommit, 8);
     }
     if (steps == 600) {
       if (getenv("LITESTL_PRINT_GOLDENS")) {
