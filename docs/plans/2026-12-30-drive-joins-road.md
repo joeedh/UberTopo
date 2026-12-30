@@ -1,12 +1,12 @@
 # Plan: the drive joins the road
 
-- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions.md)). Stages 1 and 2 are built ([guide](../design/procedural-drive-joins-road.md), [what stage 2 found](#what-stage-2-found)), stage 3 is next. [What changed](#what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions.md)). Stages 1 to 3 are built ([guide](../design/procedural-drive-joins-road.md), [what stage 2 found](#what-stage-2-found), [what stage 3 found](#what-stage-3-found)). Stage 4, forgedcc, is next. [What changed](#what-the-pressure-test-changed).
 - **Where it comes from:** [plan 9](2026-12-28-small-site.md#for-the-owner) left the drive and the road as two separate bodies, and its [outcome](2026-12-28-small-site-outcome.md) lists the strip of grass between them as open. The owner asked for this plan on 2026-12-30.
 - **Marks:** [read] means that it is in the code, [run] that a throwaway program or script showed it, [not run] that it is only reasoned.
 
 ## Summary
 
-- Today the drive ends in a square edge, 0.5 to 0.7 m of grass before the road.
+- Before this plan the drive ended in a square edge, 0.5 to 0.7 m of grass before the road.
 - **The road's own lane gets wider where the drive arrives,** with rounded corners. The gravel shoulder runs around them. `road.lane` can already change its width along the road [run].
 - **A small closing piece** fills the last metres between the drive and the edge of the road. It begins with the grade of the drive and ends on the edge of the lane, also if the road climbs.
 - **The ground below the piece is shaped to fit,** so that it doesn't come through.
@@ -91,19 +91,18 @@ op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in 
 
 | Step | Where |
 |---|---|
-| The compound gets the road's line and its lanes as two new inputs | `d13/18` |
-| `road.mouth`, with the drive's line `d5/120` | `d5` |
+| The compound gets the road's line, its lanes and the width of the drive as new inputs 4, 5 and 6 | `d13/18` |
+| `road.mouth`, with the drive's line `d5/120` | `d5/129` |
+| The drive's outline is made from its width, so that one number is enough | `d5/173` to `178`, before `d5/122` |
 | `line` goes to the bed, and to the masks of the plants (output 306) | `d5`, `d13` |
 | `drive` is laid on the new bed, for the drive's body | `d5/126` |
-| `terrain.level_mouth` gives the final ground (output 301) | `d5` |
-| New outputs: the lanes, the mouth, and the draped line of the drive's body | `d5` |
+| `terrain.level_mouth` gives the final ground (output 301), also for the buildings, the fence, the gate, the masts and the lamps | `d5/130` |
+| New outputs: the lanes (313), the draped line of the drive's body (314) and the mouth (315) | `d5` |
 | `corridor.fit` uses the new lanes | `d13/41` |
-| The closing piece, after `corridor.keep_clear`. It is added to the output `site` with the name `drive end` | `d13` |
+| The closing piece, after `corridor.keep_clear`. It is added to the output `site` with the name `drive end` | `d13/47` to `50`, `56` |
 
-- **Moving the road** then moves the end of the drive too. Today a strip of grass opens.
-- **All 18 site plans of the tests** build this way [run]. The road keeps its ids, no plant moves, and up to 4 faces of grass go, because the wider slopes cover them.
-- **A first run** takes 248 ms instead of 172 [run, on a busy machine it can be more].
-- **`corridor.keep_clear`** refuses a road that is moved nearer from 22 m on, instead of 24 m [run].
+- **Moving the road** then moves the end of the drive too. Before, a strip of grass opened.
+- **All 18 site plans of the tests** build this way [run]. [What stage 3 found](#what-stage-3-found) has the numbers.
 
 ## Stages
 
@@ -127,6 +126,17 @@ All of this was measured on the drawn triangles, with throwaway programs. The pe
 - **A larger `below` doesn't cure steep pieces,** and can make them worse.
 - **Samples 5 m apart** need a larger `below` on roads steeper than 5%, and thicker slabs. The [guide](../design/procedural-drive-joins-road.md#samples-that-are-far-apart) has the numbers.
 - **The refusal of steep pieces is new.** On a road of 25%, a piece 12 m wide and 2 m long let 0.59 m of the road's slope through.
+
+## What stage 3 found
+
+Measured with throwaway programs on the drawn triangles of the 18 site plans, and of 30 sites whose road or drive was moved.
+
+- **The join holds.** No gap, no place that is covered twice, and no step of more than 6 mm. At most 3 mm of ground is above the piece, at the edge of the lane.
+- **Faces:** the ground has 347 instead of 351, because the wider slopes cover four faces of grass. The drive has 118 instead of 142, because it is shorter. All others keep their ids. The new part has 502.
+- **Plants:** none is added, goes, or moves sideways. In the site plans 1 to 4 trees change their height, by at most 7 mm. Fence, gate, lamps, masts and buildings don't move.
+- **`corridor.keep_clear`** refuses a road that comes more than 21.36 m nearer, instead of 23.20 m. From about 20.6 m on, the leaves of the gate stand in the drive, and only `ubertopo.generated.overlaps` finds that.
+- **A road that is too near now empties the compound too,** because its part `drive end` needs the finished road. Before, only the ground and the plants were empty. An output of its own for the piece would avoid that, but then a click on it wouldn't select the site.
+- **Times of the graph:** a first run takes 220 instead of 185 ms, a moved building 137 instead of 121 ms, and the gate the same as before.
 
 ## What the pressure test changed
 

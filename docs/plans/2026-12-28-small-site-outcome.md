@@ -69,7 +69,7 @@ The [tasklist](procedural-tasklist.md#from-plan-9) has these points. Which of th
 | Parts that stand in each other aren't reported | A building on the fence or a lamp in the drive is only seen in a picture |
 | No op gives a table back out of an assembly | No wires between copied masts |
 | A clicked part doesn't name its row. **Built** since, by [a plan of its own](2026-12-29-clicked-rows.md) | A script can't get from a clicked lamp to its row in the table, only to its place |
-| The drive and the road aren't joined | A strip of grass of 0.5 to 0.7 m is left between them |
+| The drive and the road aren't joined | A strip of grass of 0.5 to 0.7 m is left between them. **Built later** by a [plan of its own](2026-12-30-drive-joins-road.md) |
 | Each run looks at all rows | With 300 buildings a run takes 64 ms, also if nothing changed |
 
 **After the merge,** forgedcc's pin has to move from the commit `5a1c3e7` of this branch to UberTopo's master.

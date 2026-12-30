@@ -4,6 +4,7 @@ Part of [plan 9](../2026-12-28-small-site.md). **Built** in [stage 5](../2026-12
 
 - The whole graph is a test file: `source/ubertopo/tests/data/proc/small_site.graph.txt`, with its values in `small_site.values.txt`. `tests/support/site_bench.h` makes both, and `test_small_site --write` writes them.
 - It has 13 definitions. Those that are new or show something new are below, word for word.
+- **Since 2026-12-30 the drive joins the road,** and the graph has more nodes than shown here ([plan](../2026-12-30-drive-joins-road.md#the-example)).
 - [What changed since draft 2](#what-changed-since-draft-2) is at the end.
 - The ops `row.number`, `row.seed`, `place.points`, `place.joint`, `assembly.place`, `terrain.level`, `terrain.level_along`, `ground.drape` and `corridor.keep_clear` are the [new ones](ops.md). All others exist.
 - The labels `d1` to `d13` come from the canonical order of the text. The numbers of the nodes are those of draft 2 where a node stayed.
