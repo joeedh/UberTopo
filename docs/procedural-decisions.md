@@ -391,7 +391,7 @@ The four questions are in [the plan](plans/2026-12-29-graph-bending.md#questions
 
 - **Approved:** the ops `shape.twist` and `shape.bend`, twist first.
 - **Approved:** they choose one band for each 10 degrees, unless the graph gives a number. With the automatic number, a new angle can give cut faces new keys.
-- **Approved:** tables of placed parts twist and bend too, as a last stage.
+- **Approved:** tables of placed parts twist and bend too, as a last stage. (Built as `place.twist` and `place.bend`: [outcome](plans/2026-12-29-graph-bending/stage-5-places.md).)
 - **Approved:** a small op that lets `sweep` follow arcs, in a plan of its own.
 - **Approved, to be tried first:** `shape.twist` compares the volume before and after, and refuses a result that is clearly wrong.
 - **Known:** one thin wall with windows on one side only can still come out wrong in a large building, and nothing reports it. More bands fix it.

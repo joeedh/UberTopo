@@ -96,7 +96,7 @@ The outputs are the new `shape`, and `end`: the frame at the end of the axis, tu
 - Every piece keeps the columns of its wall and its draw key, so random choices stay the same over a whole wall. The new column `band` is the number of its band from 0, −1 before the beginning, and the number of bands beyond the end. A second twist writes it again.
 - **`corner` and `number` name several faces now,** all pieces of a wall. `attr.join_equal` by these columns can find more than one partner.
 - **Refs to faces that were cut find nothing.** Use a table of openings or walls from before the twist only before it.
-- **Placed parts don't follow.** Twist a balcony with the building before `body.finish`, or place it with a frame that you turn yourself.
+- **Placed parts don't follow by themselves.** Give their table to `place.twist` with the same values: see [Parts that follow a twist or a bend](#parts-that-follow-a-twist-or-a-bend).
 
 **Errors of `shape.twist`:**
 
@@ -154,7 +154,7 @@ The street side keeps its 36 m, and the garden side gets shorter: 26.6 m on the 
 
 **Only `body.finish` with `check` = `full` finds walls that cross:** a shape bent over more than a full circle, a wide head that is bent down into the rest, or a building with windows about a slanted axis (about one in ten). `quick` is the default and lets them pass.
 
-**Afterwards** the same holds [as for a twist](#twisting-a-shape): the column `band`, several faces with the same `corner` and `number`, refs to faces that were cut, and placed parts that don't follow. A garden wall can follow if the same axis, `angle`, `extent` and `bands` bend it.
+**Afterwards** the same holds [as for a twist](#twisting-a-shape): the column `band`, several faces with the same `corner` and `number`, refs to faces that were cut, and placed parts that don't follow by themselves. `place.bend` lets them follow, see [below](#parts-that-follow-a-twist-or-a-bend). A garden wall can follow if the same axis, `angle`, `extent` and `bands` bend it.
 
 **Errors of `shape.bend`:** those of `shape.twist` without the one about the volume, and these:
 
@@ -162,6 +162,55 @@ The street side keeps its 36 m, and the garden side gets shorter: 26.6 m on the 
 |---|---|
 | "the bend reaches its centre" | A greater `extent`, a smaller angle, or an axis nearer to the inner side |
 | "it meets itself there" | Less than 360 degrees |
+
+## Parts that follow a twist or a bend
+
+`place.twist` and `place.bend` move the parts of a table as `shape.twist` and `shape.bend` move the points of a shape: balconies and lamps on a twisted tower, lamps and downpipes on a curved terrace, posts on a curved garden wall. ([Outcome](../plans/2026-12-29-graph-bending/stage-5-places.md))
+
+1. Place the parts on the straight shape, for example with `place.at`.
+2. Give the table to `place.twist` or `place.bend`, **with the same `axis`, `angle`, `extent` and `bands` as the shape.** Link them to the same nodes. The op can't notice other values, and the parts then stand beside the walls.
+
+| Input | Default | What it is |
+|---|---|---|
+| `items` | | The parts, or any table with a column `frame` |
+| `axis`, `angle`, `bands` | As for the shape | The same as for [the shape](#twisting-a-shape). 0 bands give the same number as there |
+| `extent` | None, it has to be given | More than 0. A table doesn't know where the shape ends. If the shape got 0, give how far it reaches along the axis, for example the height of the tower, and better give the shape that number too |
+
+The outputs are `items`, with the same rows in the same order, and `end`, the same frame as that of the shape.
+
+**Where parts stand:**
+
+| Place | Twist | Bend |
+|---|---|---|
+| On a cut, for example at a floor | On the wall | On the wall |
+| Between two cuts | Up to about width × angle of a band / 4 beside the wall. The angle is in radians: 0.8 m for a wall of 20 m and 9 degrees | On the wall if it runs along the axis. At a wall square to it, parts were at most 4 cm away in the tests. At a slanted wall it can be up to about its reach along x × angle of a band / 4 away |
+| Before the beginning | Not moved | Not moved |
+| Beyond the extent | Exactly where the shape goes | Exactly where the shape goes |
+
+- **On a twisted tower, put balconies at the floors,** with a band for each storey. Everything between the floors, such as a lamp at half height, needs more bands, or a place near an upright edge of the wall, where the error is small.
+- **"On a cut" means up to 1 mm from it.**
+
+**How parts turn:**
+
+- **On a cut** they turn by the angle of the cut, as the floor there does. On a bent wall, which has a corner at each cut, that is the middle between both sides.
+- **Between two cuts of a bend** all parts turn by the same angle, that of the middle of the band. The wall there is one flat piece, and a lamp lies flat on it.
+- **Between two cuts of a twist** they turn by the angle at their height.
+- **So a bend turns parts in steps:** from a cut to the place just beside it the angle jumps by half a band, 5 degrees with bands of 10. In a leaning tower, give every storey a band, so that what stands on the floors turns with them.
+- **Parts keep their own form.** A balcony 6 m wide stays straight, also on a curved wall. For a part that has to bend, bend its shape.
+
+**What stays:** ids, draw keys, sizes, `mirrored`, the rows' order and all other columns. `place.connectors` afterwards gives the connectors at their new places.
+
+**Attached parts are refused.** Move the parents first, and use `place.mate` afterwards.
+
+The graph `source/ubertopo/tests/data/proc/curved_parts.graph.txt` has a twisted tower with balconies and lamps, a curved terrace with lamps, downpipes and bollards, and a curved garden wall with 60 posts.
+
+**Errors,** besides those about `angle`, `bands` and `axis`, which are the same as for the shape:
+
+| Message | What to do |
+|---|---|
+| "extent is 0 m, but has to be above 0" | Give the extent that the shape got, or how far the shape reaches along the axis |
+| "row 3 ...: the bend reaches its centre" | As for the shape. Only parts between two cuts are checked, by the place of their frame and not by their size |
+| "it would be more than 8192 m from the origin" | Place the model nearer to the origin |
 
 ## What can go wrong
 

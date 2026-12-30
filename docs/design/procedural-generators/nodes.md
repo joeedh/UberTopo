@@ -79,6 +79,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `place.move` | Op | Coll with frames, frame, mirrored: flag → Coll | Mirrors all rows if asked to, and then moves them by one frame | Kept | G5 |
 | `place.offset` | Op | Coll with frames, column of vectors, column of heights (both optional) → Coll | Shifts each row by its own vector, height or both | Kept | G2, G4 |
 | `place.turn` | Op | Coll with frames, frame (or a column of them) → Coll | Turns each instance in its own frame. Refuses attached parts | Kept | G4, G5 |
+| `place.twist`, `place.bend` | Op | Coll with frames, axis, angle, extent, bands → Coll, frame | Moves and turns the instances as `shape.twist` and `shape.bend` do the shape. Refuses attached parts ([guide](../procedural-buildings.md#parts-that-follow-a-twist-or-a-bend)) | Kept | – |
 | `filter` | Op | Coll, column of flags → two Colls | Splits into matching and the rest | Kept | all |
 | `merge` | Op | two Colls, common_only: flag → Coll | The rows of the first table, then those of the second. A row in both is an error, and so is a column that only one has, unless `common_only` leaves it out ([guide](../procedural-assembly-copies.md#putting-two-tables-together), [outcome](../../plans/2026-12-29-merge-tables/stage-1-op.md)) | Kept | Wires between copies |
 | `random.pick` | Op | Coll, seed, name, choices with weights → column of texts | A weighted choice for each row, by the row's **draw key** and not by its id | Kept | G1, G4 |

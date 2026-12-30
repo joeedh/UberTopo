@@ -4,6 +4,7 @@
 **Stage 1 is built:** [cutting and moving a shape](2026-12-29-graph-bending/stage-1-cutting.md).
 **Stage 2 is built:** [the op `shape.twist`](2026-12-29-graph-bending/stage-2-twist.md), with the check of the volume. Its input `length` is called `extent`.
 **Stage 3 is built:** [the op `shape.bend`](2026-12-29-graph-bending/stage-3-bend.md), without a check of the volume, and the kept text of both ops. They can't change any more.
+**Stage 5 is built:** [the ops `place.twist` and `place.bend`](2026-12-29-graph-bending/stage-5-places.md), with which placed parts follow a shape, and their kept text.
 Longer parts: [the ops in detail](2026-12-29-graph-bending/ops.md), [what was measured](2026-12-29-graph-bending/measurements.md) and
 [the pressure test](2026-12-29-graph-bending/pressure-test.md). [What changed since draft 1](#what-the-pressure-test-changed) is below.
 
@@ -189,7 +190,7 @@ One pull request each. Every stage updates the guides, `all_ops.txt` and the op'
 4. **forgedcc** (about 150 lines, tests and guide)
    - A test by script: a twisted tower and a curved terrace, drawn, picked, changed, saved and loaded, with pictures.
    - A part in `docs/scripting-geometry.md`, and a check of smooth shading on a twisted bar.
-5. **Tables of placed parts** (about 150 lines and 200 of tests).
+5. **Tables of placed parts** (about 150 lines and 200 of tests). **Built,** [outcome](2026-12-29-graph-bending/stage-5-places.md)
 
 - **How long:** the closest example is [wires between copies](2026-12-29-wires-between-copies.md): its two ops took about an hour from the first draft to the guides,
   by the times of the commits, and forgedcc's part another hour and a half. Stages 1 to 3 are about three times those ops,
@@ -209,7 +210,7 @@ Answered on 2026-12-29: yes to all four recommendations ([PD-049](../procedural-
    - The 10 degrees can't change later.
 3. **Should tables of placed parts be twisted and bent too** (`place.twist`, `place.bend`), so that balconies follow a twisted tower?
    - **Recommended: yes, as a last stage,** after the shapes have been used for a while. Each part would move and turn, but keep its own form.
-   - On a bent wall the parts stand exactly on it. On a twisted wall they do so only at the heights of the cuts, such as the floors of a tower. Between them, the middle of a wall
+   - On a bent wall the parts stand exactly on it ([stage 5](2026-12-29-graph-bending/stage-5-places.md#what-held-and-what-broke): not if it is slanted to the axis). On a twisted wall they do so only at the heights of the cuts, such as the floors of a tower. Between them, the middle of a wall
      20 m wide can be up to 0.8 m away at 9 degrees per band (calculated).
 4. **Should `sweep` be able to follow arcs?** A small op would turn the bends of a path into straight runs, for example one for each 5 degrees.
    - It gives simple curved walls without a list of points, and crash barriers in bends, an open point of [plan 7](procedural-tasklist.md#from-plan-7).
