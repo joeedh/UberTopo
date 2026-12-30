@@ -1,11 +1,14 @@
-/* corridor.fit, and the table. The others are in lanes.cc, clearance.cc, keep_clear.cc and
- * place/place_ops.cc. */
+/* corridor.fit, and the table. The others are in lanes.cc, clearance.cc, keep_clear.cc,
+ * mouth/road_mouth.cc and place/place_ops.cc. */
 
 #include "ubertopo/gen/road/road_ops.h"
 
+#include "ubertopo/gen/road/check_number.h"
 #include "ubertopo/gen/road/clearance.h"
 #include "ubertopo/gen/road/fit_corridor.h"
 #include "ubertopo/gen/road/keep_clear.h"
+#include "ubertopo/gen/road/mouth/mouth.h"
+#include "ubertopo/gen/road/mouth/road_mouth.h"
 #include "ubertopo/gen/road/place/place_ops.h"
 #include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/shape/body/body.h"
@@ -16,26 +19,6 @@ namespace ubertopo::road {
 using namespace proc;
 
 /* ---- corridor.fit ---- */
-
-/* Whether a number of an input is within its limits. If not, the call fails. */
-static bool check_number(OpCall &call, int input, const char *what, double least, double most, const char *unit)
-{
-  const double v = call.number(input);
-  if (v >= least && v <= most) {
-    return true;
-  }
-  string message = op_says(call) + what + " is ";
-  append_float(message, v);
-  append(message, unit);
-  append(message, ", and only ");
-  append_float(message, least);
-  append(message, " to ");
-  append_float(message, most);
-  append(message, unit);
-  append(message, " are possible");
-  call.fail(std::move(message), input);
-  return false;
-}
 
 static void corridor_fit(OpCall &call)
 {
@@ -125,6 +108,10 @@ bool add_road_ops(OpTable &table, string &why)
   if (corridor < 0) {
     return false;
   }
+  const TypeId mouth = add_type(kMouthType, mouth_fns());
+  if (mouth < 0) {
+    return false;
+  }
   const auto number = [](double v) {
     Value out;
     out.type = kFloat;
@@ -178,7 +165,21 @@ bool add_road_ops(OpTable &table, string &why)
                        in("distance", kFloat, number(0))};
   keep_clear.outputs = {OutputDef{"corridor", corridor}};
   keep_clear.fn = corridor_keep_clear;
-  for (OpDef *op : {&lane, &fit, &place, &clearance, &keep_clear}) {
+  OpDef join;
+  join.name = "road.mouth";
+  join.inputs = {in("lanes", lanes),
+                 in("road", curve),
+                 in("drive", curve),
+                 in("width", kFloat, number(5)),
+                 in("radius", kFloat, number(4)),
+                 in("radius_after", kFloat, number(0)),
+                 in("depth", kFloat, number(3)),
+                 in("apron_length", kFloat, number(4)),
+                 in("lane", kString, text(""))};
+  join.outputs = {OutputDef{"lanes", lanes}, OutputDef{"mouth", mouth}, OutputDef{"line", curve},
+                  OutputDef{"drive", curve}};
+  join.fn = road_mouth;
+  for (OpDef *op : {&lane, &fit, &place, &clearance, &keep_clear, &join}) {
     op->tier = OpTier::Exact;
     if (table.add_op(std::move(*op), why) < 0) {
       return false;
