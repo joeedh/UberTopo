@@ -1556,7 +1556,7 @@ def d13 root
     depths = 18 312
     distance = value
   node 47 corridor.apron
-    corridor = 46 corridor
+    corridor = 41 corridor
     mouth = 18 315
     drive = 18 314
     thickness = value

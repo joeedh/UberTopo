@@ -166,7 +166,7 @@ The numbers of the plants are in the [guide to vegetation](procedural-vegetation
 
 - **Each part has a block and an output of its own.** With the gate opened too far, the compound is empty, and the ground, the plants, the lamps and the masts stay.
 - **An error in the level places empties everything,** because all other parts stand on them. An example is a building of width 0.
-- **A road that is too near empties the ground, the plants and the compound.** The compound is empty too, because the piece at the end of its drive needs the road. The lamps and the masts stay, at the heights of the new ground, which isn't shown.
+- **A road that is too near empties the ground and the plants.** The compound, the lamps and the masts stay, at the heights of the new ground, which isn't shown. For this, `corridor.apron` gets the corridor of `corridor.fit`, and not that of `corridor.keep_clear`.
 - **A drive that can't join the road empties everything,** because the final ground depends on it.
 - **How much stays depends on how the graph is split.** All buildings and the fence are one output, so one wrong building empties them all. An output for each building would keep the others.
 - **Some errors still empty all parts,** because the graph can't be run at all: an input without a value, a node with an unknown type, or two rows with one name.
