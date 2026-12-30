@@ -12,11 +12,24 @@
 
 #include "../ut_test.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <map>
-#include <sstream>
 
 namespace ubertopo::test {
+
+/** The parts of a text between separators. One at the end adds no empty part. (A stream would bring symbols that
+ * check_dcc_shared_symbols refuses.) */
+inline std::vector<std::string> parts_of(const std::string &text, char separator)
+{
+  std::vector<std::string> out;
+  for (size_t at = 0; at < text.size();) {
+    const size_t end = std::min(text.find(separator, at), text.size());
+    out.push_back(text.substr(at, end - at));
+    at = end + 1;
+  }
+  return out;
+}
 
 /** `name:type=value`. */
 struct SocketLine {
@@ -147,10 +160,9 @@ inline Value read_value(const OpTable &t, TypeId type, const SocketLine &s)
     }
   }
   else {
-    std::istringstream in(s.value);
-    std::string part;
-    for (int c = 0; c < 4 && std::getline(in, part, ','); c++) {
-      v.f[c] = atof(part.c_str());
+    const std::vector<std::string> parts = parts_of(s.value, ',');
+    for (size_t c = 0; c < 4 && c < parts.size(); c++) {
+      v.f[c] = atof(parts[c].c_str());
     }
   }
   return v;
@@ -163,8 +175,7 @@ inline bool add_lines(OpTable &t, const std::string &lines, string &why)
   std::map<std::string, Vector<FormerName>> former;
   std::map<std::string, uint32_t> versions;
   std::vector<std::string> all;
-  std::istringstream in(lines);
-  for (std::string line; std::getline(in, line);) {
+  for (const std::string &line : parts_of(lines, '\n')) {
     const std::vector<std::string> w = words(line);
     if (!w.empty() && w[0] == "former") {
       former[w[1]].append(FormerName{w[2].c_str(), w[3].c_str()});
@@ -289,8 +300,7 @@ struct OpHistory {
       }
       since[what] = to;
     };
-    std::istringstream in(old);
-    for (std::string line; std::getline(in, line);) {
+    for (const std::string &line : parts_of(old, '\n')) {
       if (line.empty() || line[0] == '#') {
         gap = true;
         continue;
@@ -300,8 +310,7 @@ struct OpHistory {
       take(line, block);
     }
     today = block + 1;
-    std::istringstream now(all);
-    for (std::string line; std::getline(now, line);) {
+    for (const std::string &line : parts_of(all, '\n')) {
       take(line, today);
     }
   }
