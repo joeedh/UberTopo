@@ -16,8 +16,6 @@ using namespace proc;
 
 namespace {
 
-constexpr double kRadians = 3.14159265358979323846 / 180;
-
 /* A piece whose points are at most that far from the plane through their middle stays whole, as in sweep.cc. */
 constexpr double kMostBent = 1 * kStep;
 
@@ -44,8 +42,6 @@ struct Mover {
     call.fail(op_says(call) + message);
     return false;
   }
-  bool check_bands();
-  double3 between(const double3 &p, double low, double high, double length, double angle) const;
   bool is_flat_at(const BandCuts::Piece &piece, double angle) const;
   bool is_flat(const BandCuts::Piece &piece) const;
   bool divide();
@@ -64,8 +60,12 @@ double automatic_bands(double degrees)
   return std::max(1.0, std::ceil(std::fabs(degrees) / kChosenBandDegrees - 1e-6));
 }
 
-bool Mover::check_bands()
+bool check_bands(OpCall &call, const Bands &bands)
 {
+  const auto fail = [&](const string &what) {
+    call.fail(op_says(call) + what);
+    return false;
+  };
   string message;
   if (!std::isfinite(bands.length) || !std::isfinite(bands.degrees) || !is_finite(bands.axis)) {
     return fail("the axis, the length and the angle must be finite numbers");
@@ -108,7 +108,7 @@ bool Mover::check_bands()
 /* ---- Which pieces stay whole ---- */
 
 /* The place between two cuts: on the straight line between where the formula puts it at both. */
-double3 Mover::between(const double3 &p, double low, double high, double length, double angle) const
+static double3 between(BandFormula formula, const double3 &p, double low, double high, double length, double angle)
 {
   const double part = (p[2] - low) / (high - low);
   const double3 a = formula(double3(p[0], p[1], low), length, angle);
@@ -128,7 +128,7 @@ bool Mover::is_flat_at(const BandCuts::Piece &piece, double angle) const
       const BandCuts::Point &from = cuts.points()[point];
       const double3 p(from.local[0], from.local[1], from.local[2] - cuts.cut_at(band));
       const bool on_line = from.level % 2 == 0 && piece.band == band;
-      moved.append(on_line ? between(p, 0, width, width, angle) : formula(p, width, angle));
+      moved.append(on_line ? between(formula, p, 0, width, width, angle) : formula(p, width, angle));
     }
   }
   const auto from_first = [&](int i) {
@@ -227,25 +227,34 @@ int Mover::face_with(int point, int other) const
   return out;
 }
 
+double3 move_place(const double3 &local, uint32_t level, const Bands &bands, BandFormula formula)
+{
+  const double angle = bands.degrees * kRadians;
+  if (!is_between_cuts(level, bands)) {
+    return formula(local, bands.length, angle);
+  }
+  const int after = int(level / 2); /* the cut after it */
+  return between(formula, local, bands.cut_at(after - 1), bands.cut_at(after), bands.length, angle);
+}
+
+bool place_from_local(const FrameMatrix &axis, const double3 &local, double (&metres)[3])
+{
+  constexpr double kMost = double(kMaxSteps) * kStep;
+  bool good = true;
+  for (int c = 0; c < 3; c++) {
+    metres[c] = axis.m[c][0] * local[0] + axis.m[c][1] * local[1] + axis.m[c][2] * local[2] + axis.m[c][3];
+    good = good && metres[c] >= -kMost && metres[c] <= kMost; /* false for NaN too */
+  }
+  return good;
+}
+
 /* Rounds every point once. All faces take it from here, so neighbours agree. */
 bool Mover::add_places()
 {
-  constexpr double kMost = double(kMaxSteps) * kStep;
-  const double angle = bands.degrees * kRadians;
-  const FrameMatrix &f = cuts.frame();
   for (int i = 0; i < int(cuts.points().size()); i++) {
     const BandCuts::Point &p = cuts.points()[i];
-    const int after = int(p.level / 2); /* the cut after it */
-    const bool on_line = p.level % 2 == 0 && after > 0 && after <= bands.count;
-    const double3 q = on_line ? between(p.local, cuts.cut_at(after - 1), cuts.cut_at(after), bands.length, angle) :
-                                formula(p.local, bands.length, angle);
     double metres[3];
-    bool good = true;
-    for (int c = 0; c < 3; c++) {
-      metres[c] = f.m[c][0] * q[0] + f.m[c][1] * q[1] + f.m[c][2] * q[2] + f.m[c][3];
-      good = good && metres[c] >= -kMost && metres[c] <= kMost; /* false for NaN too */
-    }
-    if (!good) {
+    if (!place_from_local(cuts.frame(), move_place(p.local, p.level, bands, formula), metres)) {
       string message = "a corner of ";
       append_face(message, s, face_with(i, -1));
       append(message, " would be more than 8192 m from the origin");
@@ -384,7 +393,7 @@ ObjectPtr Mover::finish()
 ObjectPtr move_bands(OpCall &call, const Shape &s, const Bands &bands, BandFormula formula, BandCheck check)
 {
   Mover m{call, s, bands, formula, BandCuts(call, s, bands), {}, {}, {}};
-  const bool good = m.check_bands() && m.cuts.run() && (!check || check(call, s, bands, m.cuts)) && m.divide() &&
+  const bool good = check_bands(call, bands) && m.cuts.run() && (!check || check(call, s, bands, m.cuts)) && m.divide() &&
                     m.add_places() && m.check_places() && m.check_areas();
   return good ? m.finish() : ObjectPtr();
 }

@@ -269,6 +269,21 @@ void fail_placement(OpCall &call, const Placements &items, int row, std::string_
   call.fail(std::move(message), input);
 }
 
+bool is_free_row(OpCall &call, const Placements &items, int row, int input)
+{
+  if (!items.attached_to || (*items.attached_to->refs())[row] == ident::kNoId) {
+    return true;
+  }
+  string what("it is attached by its connector ");
+  append_excerpt(what, items.mate_connector->text(row));
+  append(what, items.mate ? "; attr.remove of attached_to, attached_connector, mate_connector, mate_offset, mate, "
+                            "mate_value, mate_min, mate_max and mate_name detaches it" :
+                            "; attr.remove of attached_to, attached_connector, mate_connector and mate_offset "
+                            "detaches it");
+  fail_placement(call, items, row, view(what), input);
+  return false;
+}
+
 bool only_one_frame(OpCall &call, int input)
 {
   for (const Collection::Column &c : call.object<Collection>(input).columns()) {

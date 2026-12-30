@@ -109,8 +109,8 @@ target_link_libraries(ubertopo_ops PUBLIC ubertopo_topo)
 add_library(ubertopo_shape STATIC
   shape/all_ops.cc
   shape/body/body.cc shape/body/body_columns.cc shape/body/body_curves.cc shape/body/body_finish.cc
-  shape/deform/band_cuts.cc shape/deform/deform_ops.cc shape/deform/move_bands.cc
-  shape/deform/volume_check.cc
+  shape/deform/band_cuts.cc shape/deform/band_inputs.cc shape/deform/deform_ops.cc shape/deform/move_bands.cc
+  shape/deform/place_ops.cc shape/deform/volume_check.cc
   shape/draw/body_copies.cc shape/draw/body_kinds.cc shape/draw/body_search.cc shape/draw/drawn_faces.cc
   shape/draw/kept_triangles.cc shape/draw/placed_faces.cc shape/draw/placed_mesh.cc shape/draw/surface_normals.cc
   shape/draw/tessellated_body.cc

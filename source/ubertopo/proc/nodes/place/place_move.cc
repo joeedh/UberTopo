@@ -97,14 +97,8 @@ static void place_turn(OpCall &call)
   }
   CellsBuilder frames(CellType::Frame, in.size());
   for (int row = 0; row < in.size(); row++) {
-    if (in.attached_to && (*in.attached_to->refs())[row] != ident::kNoId) {
-      string what("it is attached by its connector ");
-      append_excerpt(what, in.mate_connector->text(row));
-      append(what, in.mate ? "; attr.remove of attached_to, attached_connector, mate_connector, mate_offset, mate, "
-                             "mate_value, mate_min, mate_max and mate_name detaches it" :
-                             "; attr.remove of attached_to, attached_connector, mate_connector and mate_offset "
-                             "detaches it");
-      return fail_placement(call, in, row, view(what), kItems);
+    if (!is_free_row(call, in, row, kItems)) {
+      return;
     }
     const Frame by = call.given(kBy) ? call.object<FrameValue>(kBy).frame :
                                        frame_in(call.object<ColumnValues>(kEach).cells(), each_rows[row]);

@@ -139,6 +139,10 @@ Placements read_placements(OpCall &call, int input, PlacementRows rows);
 /** The run ends with `OP: row 3 (id …): ` and then @p what. */
 void fail_placement(OpCall &call, const Placements &items, int row, std::string_view what, int input);
 
+/** Whether a row isn't attached to another one, for an op that would move the part and leave the attachment behind. If it
+ * is, the call fails, and the message says how to detach it. */
+bool is_free_row(OpCall &call, const Placements &items, int row, int input);
+
 /** For an op that changes frames: whether `frame` is the only column of frames in @p input. Another one would stay
  * where it is. If there is one, the call fails and names it. */
 bool only_one_frame(OpCall &call, int input);

@@ -18,6 +18,8 @@ inline constexpr int kMostBands = 1000;
 /** A corner this close to a cut counts as being on it, so that no slivers arise there: 1 mm. */
 inline constexpr double kOnCut = 8 * 0x1p-13;
 
+inline constexpr double kRadians = 3.14159265358979323846 / 180;
+
 /** Where a shape is cut, and by how much the parts turn. */
 struct Bands {
   /** Its z direction is the direction along the shape. The bands begin at its position. */
@@ -27,7 +29,19 @@ struct Bands {
   int count = 1;
   /** From the beginning to the end. */
   double degrees = 0;
+
+  /** The place of a cut along the axis. */
+  double cut_at(int cut) const
+  {
+    return length * cut / count;
+  }
+  /** The level of a place at @p height along the axis, as BandCuts says: 2 k + 1 on the cut k or within kOnCut of it, and
+   * 2 k between the cuts k - 1 and k. */
+  uint32_t level_of(double height) const;
 };
+
+/** The place @p metres in the frame of the axis whose matrix is @p axis. */
+double3 local_place(const proc::FrameMatrix &axis, const double3 &metres);
 
 /** A shape after the cuts. Every corner has a level, as in ops/bands_find.h: 2 k + 1 on the cut k, and 2 k between the
  * cuts k - 1 and k. The cut 0 is at the beginning, and the last one, with the number Bands::count, at the end. */
@@ -68,7 +82,7 @@ public:
   /** The place of a cut along the axis. */
   double cut_at(int cut) const
   {
-    return bands_.length * cut / bands_.count;
+    return bands_.cut_at(cut);
   }
   const proc::FrameMatrix &frame() const
   {
@@ -76,7 +90,6 @@ public:
   }
 
 private:
-  uint32_t level_of(double height) const;
   void append_cuts(Vector<int> &loop, int from, int to);
   bool cut_face(int face);
   int band_of(const FaceLoops &loops) const;

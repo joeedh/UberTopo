@@ -28,6 +28,25 @@ double automatic_bands(double degrees);
  * - The bits have to be the same on every machine: + - * /, std::sqrt and detmath. */
 using BandFormula = double3 (*)(const double3 &p, double length, double angle);
 
+/** Whether the numbers are finite, and the bands neither too many nor too few or too narrow. The call fails if not, and
+ * the message begins with the name of the op. */
+bool check_bands(proc::OpCall &call, const Bands &bands);
+
+/** Whether the level is between two cuts, and not on one, before the beginning or beyond the end. */
+inline bool is_between_cuts(uint32_t level, const Bands &bands)
+{
+  return level % 2 == 0 && level > 0 && int(level / 2) <= bands.count;
+}
+
+/** Where a place goes, both in the frame of the axis: by the formula on the cuts and outside the bands, and between two
+ * cuts to the straight line between what the formula says at both. @p level is Bands::level_of() its z. Corners of
+ * shapes and the frames of placed parts (place_ops.h) both move by this function, so they stay together. */
+double3 move_place(const double3 &local, uint32_t level, const Bands &bands, BandFormula formula);
+
+/** From the frame of the axis back to the space of the shape, in metres. False if the result is not a number or more
+ * than 8192 m from the origin in a direction, which is as far as a shape can reach. */
+bool place_from_local(const proc::FrameMatrix &axis, const double3 &local, double (&metres)[3]);
+
 /** What an op checks after the cuts and before the move, when the new points are there too. False if it has failed the
  * call. */
 using BandCheck = bool (*)(proc::OpCall &call, const Shape &s, const Bands &bands, const BandCuts &cuts);
