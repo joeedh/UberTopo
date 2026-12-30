@@ -1,7 +1,8 @@
 # Bending and twisting shapes in a procedural graph
 
 **Status: approved** with all four recommendations and [a check of the volume](#a-check-of-the-volume-in-a-twist) on 2026-12-29 ([PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29)). This is draft 2, after a pressure test.
-**Stage 1 is built:** [cutting and moving a shape](2026-12-29-graph-bending/stage-1-cutting.md). There is no op yet.
+**Stage 1 is built:** [cutting and moving a shape](2026-12-29-graph-bending/stage-1-cutting.md).
+**Stage 2 is built:** [the op `shape.twist`](2026-12-29-graph-bending/stage-2-twist.md), with the check of the volume. Its input `length` is called `extent`.
 Longer parts: [the ops in detail](2026-12-29-graph-bending/ops.md), [what was measured](2026-12-29-graph-bending/measurements.md) and
 [the pressure test](2026-12-29-graph-bending/pressure-test.md). [What changed since draft 1](#what-the-pressure-test-changed) is below.
 
@@ -60,7 +61,7 @@ Longer parts: [the ops in detail](2026-12-29-graph-bending/ops.md), [what was me
 | `shape` | shape | – | What is changed. The result is a new shape |
 | `axis` | frame, optional | The origin, with z up | Its z is the direction along the shape, and its position is where the change begins |
 | `angle` | float, degrees | – | The whole turn from the beginning to the end |
-| `length` | float, metres | 0: to the end of the shape | How long the changed part is |
+| `extent` (first called `length`) | float, metres | 0: to the end of the shape | How long the changed part is |
 | `bands` | int | 0: one for each 10 degrees or part of them, at least 1 | How many equal bands the changed part gets |
 
 - **Outputs:** `shape`, and `end`, a frame that says where the end of the axis went. A connector or the next part can use it.
@@ -95,12 +96,13 @@ Mean and worst error of the volume for 264 random twisted sections (run):
 - If both sides of a plate have the same corners, both are off by the same amount, and nothing is wrong. If only one side has windows or bumps, the plate gets thicker or thinner.
 - **Rule:** that distance should be at most 0.15 of the thickness. The error was then at most 1.4 % (run), and 3.7 % for a plate in stage 1. Above the thickness itself, one direction was refused and the other
   gave 4 % to 162 % too much volume.
-- A wall 10 m wide and 30 cm thick, with windows on the outside only, needs about 50 bands for 60 degrees. A solid tower doesn't need this.
+- A wall 10 m wide and 30 cm thick, with windows on the outside only, needs 59 bands for 60 degrees. A solid tower doesn't need this.
 - The ops can't see the thickness, so they can't warn before the move. The guide and the description of `shape.twist` have to say it.
 
 ### A check of the volume in a twist
 
-Added with the approval. It wasn't part of the pressure test, so stage 2 tries it before it builds it.
+Added with the approval. It wasn't part of the pressure test, so stage 2 tried it first.
+**It works, and is built** with a limit of one half for each space: [the numbers](2026-12-29-graph-bending/stage-2-twist.md#the-check-of-the-volume).
 
 - **Why it can work:** an exact twist doesn't change the volume of a closed shape. So `shape.twist` can compare the volume before and after, and refuse a result that is clearly wrong.
   The message names both volumes and the number of bands, and says to use more.
@@ -175,7 +177,7 @@ One pull request each. Every stage updates the guides, `all_ops.txt` and the op'
    - A function in `shape/` that takes a shape, the cuts and a formula, and gives the new shape. The rule for the diagonals takes plain points too.
    - Tests: neighbours share all points, columns and draw keys are copied, faces with holes, corners on or near a cut, a slanted axis, no point moves at angle 0,
      the editor's results stay the same, a bent plate with bumps between the cuts on one side, two shapes that share a wall.
-2. **`shape.twist`** (about 200 lines and 350 of tests)
+2. **`shape.twist`** (about 200 lines and 350 of tests). **Built,** [outcome](2026-12-29-graph-bending/stage-2-twist.md)
    - First try [the check of the volume](#a-check-of-the-volume-in-a-twist).
    - Tests: volumes against the table above, level floors, a tower with windows, a corkscrew, a bar of 1 cm, the same ids at 40 angles,
      a wide plate by the rule above, angles from arithmetic, the frame `end`, every message, random shapes with the full check, a time limit for the tower.

@@ -1,6 +1,6 @@
 # Stage 1: cutting and moving a shape
 
-- **Status:** built on 2026-12-29. No op uses it yet. The plan: [2026-12-29-graph-bending.md](../2026-12-29-graph-bending.md).
+- **Status:** built on 2026-12-29. The op [`shape.twist`](stage-2-twist.md) uses it since stage 2. The plan: [2026-12-29-graph-bending.md](../2026-12-29-graph-bending.md).
 - **The plan held,** with one correction: whether a piece stays whole is now tested at four angles and not at one.
 
 ## What was built

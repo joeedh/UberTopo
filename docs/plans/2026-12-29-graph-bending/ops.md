@@ -5,12 +5,13 @@ Part of [bending and twisting shapes](../2026-12-29-graph-bending.md), a pressur
 ## Signatures
 
 ```
-shape.twist 1 exact  in shape:shape  optional axis:frame  in angle:float  in length:float=0  in bands:int=0
+shape.twist 1 exact  in shape:shape  optional axis:frame  in angle:float  in extent:float=0  in bands:int=0
                      out shape:shape  out end:frame
 shape.bend  1 exact  (the same)
 ```
 
 - `bands` and `angle` are inputs and not parameters, so a graph can link them, for example the number of storeys to `bands`.
+- **`extent` was `length` in the plan.** coredcc refuses an input of that name ([stage 2](stage-2-twist.md#what-differs-from-the-plan)). Below, `length` means `extent`.
 - `axis` can't have a default value, because a frame has none in a graph text. An optional input can be left out, as in `place.turn`.
 - `end` is there from the start, since an op can't get another output later (PD-028).
 
