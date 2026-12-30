@@ -1,6 +1,6 @@
 # Plan: buildings with other outlines, and moving outlines inwards
 
-- **Status:** draft 1, before its pressure test. Nothing is built.
+- **Status:** draft 2, after the [pressure test](#what-the-pressure-test-changed). Waits for the owner's approval. Nothing is built.
 - **Where it comes from:** row 10 of the [task list](procedural-tasklist.md). The straight skeleton comes right after the minimum set (PD-006). [Plan 9](2026-12-28-small-site.md#for-the-owner) put off moving outlines, and buildings with other outlines from a table.
 - **Marks:** [read] means that it is in the code, [run] that a throwaway program showed it, [not run] that it is only reasoned.
 
@@ -14,14 +14,19 @@
 
 ## For the owner
 
-1. **What happens if an outline falls apart when it is moved inwards?** A house shaped like a dumbbell gives two outlines, but a `profile` holds only one.
-   - **a. An error that names the largest distance that still works. Recommended.** Nothing disappears unnoticed. In random outlines, 5% of the moves fell apart [run].
-   - b. Keep the largest part. The graph goes on working, but a part of the outline is missing and nobody is told.
+1. **What happens if an outline falls apart when it is moved inwards?** Take two rooms joined by a corridor 1 m wide. Moved inwards by more than 0.5 m, they are two outlines, but a `profile` holds only one.
+   - **a. An error that names the distance at which it falls apart. Recommended.** It also stays an error for larger distances, where only the bigger room is left. In random outlines, 5% of the moves fell apart [run].
+   - b. Keep the largest part. The graph goes on working, but nobody is told that a part is missing.
    - c. A new type for several outlines. Then every op that takes an outline would need a second form.
+   - **In all three,** a narrow wing at the edge of a building vanishes without an error once the distance is more than half its width. The rest is still one outline.
 2. **Which walls become gables?**
-   - **a. The end of each wing, chosen by the op. Recommended.** An L-shaped house gets two gables and a T-shaped one three. The op needs no new input, so old graphs aren't affected.
+   - **a. The ends of wings, chosen by the op. Recommended.** An end is a wall whose two neighbours run back from it nearly parallel (within 20 degrees). An L-shaped house gets two gables, a T-shaped one three, and a cut-off corner none [run].
+     - If a corner is cut off, the end beside it gets a sloped roof instead of a gable.
    - b. The user chooses each wall. That needs a new input, which ops in saved graphs can't get before [migrations](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) are built. It can be added later.
-3. **May the example `small_site` change?** One of its buildings would become L-shaped with a pitched roof.
+3. **May very finely divided round outlines be refused?** Circles of up to 80 sides worked at pitches of 0.5 and 1. From 96 sides on, about a third failed [run].
+   - **a. Yes, with an error that asks for fewer sides. Recommended.** A round tower looks smooth with 32 to 48.
+   - b. No. Round roofs then need a calculation of their own, which would be a plan of its own.
+4. **May the example `small_site` change?** One of its buildings would become L-shaped with a pitched roof.
    - **a. Yes. Recommended.** The frozen copy `kept/small-site-1` stays as it is.
    - b. No, make a small example of its own.
 
@@ -30,11 +35,9 @@
 A new folder `shape/skeleton/` has it, without ops. `roof.pitched` and `profile.inset` call it.
 
 - **How it works:** it finds the next time at which a side vanishes or a corner meets a side, moves everything there, joins what has met, and goes on. Everything that happens at the same time and place is handled at once. Outlines with right angles need that, because many things happen together there.
-- **"The same place" means within 0.3 mm.** If the result has a fault, it tries seven other values. A result counts only if its faces close, don't cross, lie in their planes and together cover the outline.
-- **What a prototype showed** [run]:
-  - Random outlines with right angles, slanted sides, stars and courtyards, up to 400 sides, some of them shaken by 0.1 µm to 1 cm or rounded to the grid: about 110,000, and no failure. A few percent needed a second or third value.
-  - Times: 0.3 ms for 40 sides, 23 ms for 200 and 127 ms for 400.
-- **At most 512 corners.** More is an error. A profile can have 4,096 [read], but time grows faster than the square of the number.
+- **"The same place" means within 0.3 mm.** If the result has a fault, it tries six other values. A result counts only if its faces close, don't cross, lie in their planes and together cover the outline.
+- **What a prototype showed** [run]: about 110,000 random outlines without a failure. They had right angles, slanted sides, stars and courtyards, up to 400 sides. Some were shaken by 0.1 µm to 1 cm or rounded to the grid. A few percent needed a second or third value.
+- **At most 256 corners.** More is an error. Building, roof and full check together took at most 0.2 s for 256 corners [run], but one outline with 512 took 3.9 s for the calculation alone [run].
 - **Same bits everywhere:** only `+ - * /` and `sqrt`. The prototype compares directions with `atan2`, which has to be replaced [not run].
 
 ## `roof.pitched` on any outline
@@ -46,23 +49,34 @@ op roof.pitched 1 exact in shape:shape in kind:roof_kind=gable in pitch:float=0.
 - **The op's definition stays the same.** Only shapes that were an error are accepted now. PD-052 allows that.
 - **Rectangles along the axes keep today's code,** so their results stay the same to the bit. The kept text `house-1` has one [read].
 - **`hip`:** one slope for each side. Its lower edge is the top of the wall.
-- **`gable`:** as `hip`, but a slope becomes an upright wall if it is a triangle between two outward corners. The ridge then runs on to the wall. The shortest sides come first, and two neighbouring sides never both become gables.
+- **`gable`:** as `hip`, but the end of a wing becomes an upright wall, and the ridge runs on to it. The conditions:
+  - The slope is a triangle between two outward corners, and only three slopes meet at its tip.
+  - Its two neighbours are nearly parallel, and each is at least half as long as the end itself.
+  - The shortest ends come first, and two neighbouring walls never both become gables.
 - **`shed` on other outlines stays an error.** A single slope over an L shape has no clear low side.
-- **Rounding needs two extra steps.** All points lie on a grid of 0.12 mm.
+- **Rounding needs three extra steps.** All points lie on a grid of 0.12 mm.
   - *Without them,* about 1 in 10 roofs failed the full check of `body.finish` if an outline with right angles was turned by an odd angle [run]. Sides that should be parallel were slightly crooked, which left slivers.
-  - *Step 1:* sides that are parallel, square to each other or on one line but for the rounding (2.5 steps, 3 for the distance) are treated as exactly so.
-  - *Step 2:* ridge points closer than 1 mm become one, and the rounded slopes are checked again in plan.
-  - *With them,* 4 of 14,826 roofs failed, all of them at pitches of 3 and more on irregular outlines. At a pitch of 1, none of 4,942 failed [run].
-- **The remaining failures are caught by `body.finish`,** and not by this op. Its message then names two roof faces.
-- **Slopes aren't always exactly flat.** On outlines along the axes with a pitch of 1 they are. Otherwise about a third are off by at most 1.9 mm [run]. `body.finish` takes them and counts them in `bent`.
+  - *Step 1:* sides that are parallel, square to each other or on one line but for the rounding are treated as exactly so.
+  - *Step 2:* ridge points closer than 1 mm become one. If that gives a fault, it tries 0, 3, 10 and 30 mm, and then all of them without step 1.
+  - *Step 3:* the rounded slopes are checked in plan, and no point may be more than 5 mm off its slope.
+- **How often roofs fail with these steps** [run], out of random outlines with straight sides, and of rectangles with one to four rounded corners:
+
+  | Pitch | Straight sides | Rounded corners |
+  |---|---|---|
+  | 0.5 | 0 of 1,511 | 1 of 576 |
+  | 1 | 0 of 1,501 | 1 of 576 |
+  | 3 | 1 of 1,490 | 13 of 576 |
+
+- **At pitches of 3 and more, two slopes can lie on each other** without the op noticing. `body.finish` refuses that with `check=full`, but not always with `quick` [run]. `small_site` uses `quick` [read].
+- **Slopes aren't always exactly flat.** On outlines along the axes they were, at pitches of 0.5, 1 and 3. Otherwise about a third were off, by at most 1.2 mm on straight outlines and 5 mm on round ones [run]. `body.finish` takes them and counts them in `bent`.
 - **Ids and names:** as today. A slope's id comes from the corner where its side starts, and that of a ridge point from the sides that meet there. Classes are `roof` and `gable`, and the space is `attic`.
 
 | Refused | Why |
 |---|---|
 | `shed` on anything but a rectangle along the axes | See above |
-| More than 512 corners | Time |
-| No faultless result after all eight tries | Not seen yet. The message asks for a slightly different outline |
-| The highest point is less than 1 cm above the eaves, or more than 8,192 m high | As today |
+| More than 256 corners | Time |
+| No faultless result after all tries | [Question 3](#for-the-owner). The message asks for fewer sides |
+| The highest point is less than 1 cm above the eaves, or a point of the roof, also the tip of a gable, is more than 8,192 m high | As today |
 
 ## `profile.inset`
 
@@ -72,16 +86,18 @@ op profile.inset 1 exact in profile:profile in distance:float out profile:profil
 
 - **A positive distance makes the area smaller,** so courtyards grow. A negative one makes it larger. 0 gives the same outline.
 - **Sides that vanish are left out.** The older design document wanted an error there. But then a small step in a facade would limit the distance for the whole building.
-- **A courtyard can meet the outside.** If one outline is left, that is fine. A courtyard that shrinks to nothing when the outline grows is left out.
+- **Courtyards:** one that meets the outside becomes part of it, if one outline is left. One that shrinks to nothing when the outline grows is left out. A C shape that grows until its mouth closes gets a new one, which comes after the others.
 - **Corners stay sharp.** At a corner of 10 degrees, the new corner is 11 times the distance away.
-- **Keys:** a corner keeps its key as long as the side that starts there is left. If a side is cut in two, the second part gets the key with `:2` behind it. Ids follow from the side's id.
-- **A side shorter than 1 cm** is what `profile.make` refuses, and it happens just before a side vanishes (15 of 5,648 moves [run]). The op leaves such a side out and lets its neighbours meet, so that dragging the distance doesn't show an error in between [not run].
+- **Keys:** a corner keeps its key as long as the side that starts there is left. If a side is cut into pieces, the first keeps the key, and the others get it with `:2`, `:3` and so on behind it. Numbers that another corner already has are skipped. Ids follow from the side's id and the piece's number.
+- **A side shorter than 1 cm** is what `profile.make` refuses, and it happens just before a side vanishes (15 of 5,648 moves [run]). The op leaves such a side out and lets its neighbours meet, if that moves the corner by 5 cm at most [not run].
+- **Some distances in between still give an error.** Just before a courtyard meets the outside, less than 1 cm is left between them, and `profile.make`'s checks refuse that. With a courtyard 3 m from a wall, 1.49 m and 1.501 m work, but 1.496 m doesn't [run].
 
 | Refused | Why |
 |---|---|
-| The outline falls apart | [Question 1](#for-the-owner). The message names the largest distance that works |
-| Nothing is left | The same, with the largest distance |
-| More than 512 corners | Time |
+| The outline falls apart, or did so at a smaller distance | [Question 1](#for-the-owner). The message names the distance at which it first falls apart |
+| Nothing is left | The message names the distance at which the last part vanishes |
+| Two sides or corners closer than 1 cm | A profile can't have that. The message says which |
+| More than 256 corners | Time |
 
 ## Outlines from a table
 
@@ -101,14 +117,17 @@ op row.text 1 exact in row:row structural name:string out value:string
 ## The example
 
 - The office in `small_site` gets an L-shaped outline and a gable roof.
-- Its width and depth in the table stay, as the size of the rectangle around it. The level ground and the plants use that [read].
-- The group `d2` gets the list of corners as an input, and `d1` gets the roof behind a switch, so that the other buildings keep flat roofs.
+- **Size:** its width and depth in the table stay, as the size of the rectangle around it. The level ground uses only them [read]. Nothing checks that the outline fits into them.
+- **The group `d2`** (one building) gets `row.text` and `profile.pick`. The corners are written in `profile.pick` itself, because a list on a link would need an `outline_corner.add` for each corner.
+- **The group `d1`** (walls and roof) takes a list of corners today and has to take a `profile` instead.
+- **The roof** is chosen by a `switch`. The pitched one needs a parapet of 0, because `roof.pitched` refuses parapets, and the others have 0.9 m [read].
+- **The door** stands at the corner `a`, so the L needs a corner with that key [read].
 
 ## Stages
 
 1. **The calculation** in `shape/skeleton/`, and `profile.inset`. Tests compare areas and distances with a second, slow way to calculate them, and check courtyards, equal events, keys, all errors, saving and loading.
-2. **`roof.pitched` on any outline.** Tests put random roofs through the full check, compare rectangles with today's results to the bit, and check volumes.
-3. **`row.text`, `profile.pick`, the example and the guides** (`procedural-buildings.md`, `procedural-sites.md`).
+2. **`roof.pitched` on any outline.** Tests put random and round outlines through the full check, compare rectangles with today's results to the bit, and check volumes, gables and windows below the eaves. `test_shape_roof.cc` expects errors for L shapes, courtyards and turned rectangles, and that changes.
+3. **`row.text`, `profile.pick`, the example and the guides** (`procedural-buildings.md`, `procedural-sites.md`). A new kept text has the new ops.
 4. **forgedcc:** the new UberTopo version, a test, and pictures.
 
 The permanent tests are written and compiled, and only throwaway programs run here, as the owner asked on 2026-12-28.
@@ -117,17 +136,37 @@ The permanent tests are written and compiled, and only throwaway programs run he
 
 - **No eaves that stick out,** no dormers, no flat top and no slopes with two pitches. `profile.inset` is the first step towards some of them.
 - **All slopes have one pitch.** Where wings have different widths, their ridges have different heights.
-- **A square that isn't along the axes gets a hip roof,** also with `gable`, because all four slopes meet in one point. `frame.fit` turns it first.
+- **A square that isn't along the axes gets a hip roof,** also with `gable`, because all four slopes meet in one point. If one side is 2 mm longer, it gets two gables. `frame.fit` turns it first, and then it always gets them.
+- **An end with an extra corner in the middle of its wall** doesn't get a gable.
+- **A misspelled name** in the table silently gives the outline in `otherwise`, if there is one.
 - **Openings in gables** need an upright rectangle, and a gable is a triangle. So they are refused as today [read].
 - **An outline that no row uses** isn't reported.
 
-## Claims to test
+## What the pressure test changed
 
-1. The op table and saved graphs allow `roof.pitched` to accept more without a new version.
-2. Rectangles along the axes give the same bits as today.
-3. `body.finish`, drawing, UVs and `face.openings` work with slopes that are bent by up to 2 mm.
-4. The largest distance in the message of `profile.inset` really works, and a slightly larger one doesn't.
-5. The two rounding steps never move a wall or open a gap between the wall and the roof.
-6. Group inputs can be lists, and a changed corner of one outline doesn't make the other buildings again.
-7. The level ground, plants, overlaps and other parts of `small_site` need only the width and depth of a building.
-8. 512 corners stay under about half a second.
+A fresh agent got the plan and the code and tried to prove it wrong, partly with programs of its own.
+
+**Broke in draft 1:**
+- **Round outlines failed,** for example a circle of 24 sides, although draft 1 said that no such failure had been seen. The rounding steps now try several widths, and [question 3](#for-the-owner) is new.
+- **Small cut-off corners became gables,** and the real end beside them didn't. The rule now asks for nearly parallel neighbours.
+- **There is no single "largest distance that works".** Two rooms with a corridor fall apart at 0.5 m, but at 1.5 m the smaller room is gone and one outline is left. Every distance after the first break is now an error.
+- **Errors in between remain** when a courtyard comes close to a wall. The plan now says so.
+- **The key with `:2` could occur twice** after two moves in a row. Pieces are numbered now, and used numbers are skipped.
+- **512 corners were too slow.** The limit is 256.
+- **`body.finish` with `quick` doesn't catch every bad steep roof.** That is now a stated limit.
+- **The example needed more changes than listed:** another input for `d1`, no parapet, and a corner `a` for the door.
+- **The height limit forgot the tips of gables,** which can be higher than the ridge.
+
+**Held:**
+- `roof.pitched` may accept more without a new version (PD-052) [read].
+- Rectangles along the axes keep their bits, because today's code handles them first [read].
+- Lists can be inputs of groups, and the cache compares contents, so other buildings aren't made again [read].
+- 2,360 roofs with cuts and steps of 1 to 30 cm passed the full check, with the rules of draft 1 [run].
+- The ids of ridge points didn't collide in 3,000 outlines [run].
+
+**Still to check while building:**
+- Drawing and texture coordinates of slopes that aren't quite flat.
+- The replacement for `atan2`.
+- Overlaps and plants around an L-shaped building.
+- Saving and loading.
+- The rules for keys and short sides in `profile.inset`.
