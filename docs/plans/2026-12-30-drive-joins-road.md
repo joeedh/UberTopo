@@ -1,6 +1,6 @@
 # Plan: the drive joins the road
 
-- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions.md)). Stage 1 is built, stage 2 is next. [What changed](#what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions.md)). Stages 1 and 2 are built ([guide](../design/procedural-drive-joins-road.md), [what stage 2 found](#what-stage-2-found)), stage 3 is next. [What changed](#what-the-pressure-test-changed).
 - **Where it comes from:** [plan 9](2026-12-28-small-site.md#for-the-owner) left the drive and the road as two separate bodies, and its [outcome](2026-12-28-small-site-outcome.md) lists the strip of grass between them as open. The owner asked for this plan on 2026-12-30.
 - **Marks:** [read] means that it is in the code, [run] that a throwaway program or script showed it, [not run] that it is only reasoned.
 
@@ -79,8 +79,11 @@ op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in 
 
 - **It gives a slab** between the end of `drive` and the edge of the lane, as a `shape`. `drive` is the line of the drive's body, so its last point has the height of the drive's surface.
 - **At the drive** it is straight and level across, and begins with the drive's grade.
-- **At the road** its surface meets the edge of the lane, with a point at least every 0.5 m. Then it goes on for 3 cm below the surface of the lane. In tight bends the road is drawn with straight pieces, and gaps of up to 14 mm were left there [run]. The hidden strip should close them [not run].
+- **At the road** its surface meets the edge of the lane, with a point at least every 0.5 m. Then it goes on for 3 cm below the surface of the lane. In tight bends the road is drawn with straight pieces, and gaps of up to 14 mm were left there [run]. The hidden strip closes them [run].
+- **Rows** are at most 0.5 m long. A piece longer than 20 m has 40 of them.
 - **It goes down by `thickness`,** with upright sides, so its lower part is in the ground like that of the drive.
+- **Both ops refuse** a line that isn't the output `drive`, and a piece that climbs or falls more than 0.5 m for each metre in any column. `terrain.level_mouth` also refuses a piece that reaches beyond the tile, and `corridor.apron` a corridor whose lane isn't where the mouth says, by more than 5 mm.
+- **Limits:** `below` 0 to 10 m, `thickness` 0.05 to 10 m.
 - **Its faces may be bent.** `body.finish` takes them, also with its full check [run].
 - **Ids:** the number of rows and columns depends only on `width` and `apron_length`. So faces stay selected when the road moves.
 
@@ -107,10 +110,23 @@ op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in 
 1. **`road.mouth` and the type `mouth`,** with tests against a second way to calculate the edge: both sides, slants, bends down to 10 m, two radii, several drives, all errors, saving and loading.
 2. **`terrain.level_mouth` and `corridor.apron`.** The tests measure the drawn ground against the piece and the drive's body, and the piece's edge against the drawn road: roads up to 25%, slants, bends, hillsides, drives that rise or fall, and samples 2 and 5 m apart.
    - **Goal:** not more than 5 mm of ground comes through on straight roads up to 25%, and 15 mm in bends. No open gap.
-3. **The example and the guides** (`procedural-sites.md`, `procedural-terrain.md`, `procedural-level-ground.md`). Three checks of the site have to change: `overlaps()`, because the drive and its end touch, `bad_drive_end`, which measures the strip of grass, and the list of parts that stand in each other.
+3. **The example and the guides** (`procedural-sites.md`, `procedural-level-ground.md`). Three checks of the site have to change: `overlaps()`, because the drive and its end touch, `bad_drive_end`, which measures the strip of grass, and the list of parts that stand in each other.
 4. **forgedcc:** the new UberTopo version, the site's test and its pictures.
 
 The permanent tests are written and compiled, and only throwaway programs run here, as the owner asked on 2026-12-28.
+
+## What stage 2 found
+
+All of this was measured on the drawn triangles, with throwaway programs. The permanent tests are compiled, and haven't run yet.
+
+- **The goal is met** with samples 2 m apart and the defaults on roads up to 15%, with drives at a right angle on roads up to 25%, and in bends down to 10 m on roads up to 10% (13 mm). No open gap was found.
+- **It isn't met with `apron_length` 4** in three kinds of places. A longer piece cures them:
+  - Slanted drives on roads of 20% to 25%: up to 8 mm, and 24 mm at 44 degrees. With 5 m it is at most 2 mm.
+  - Bends on roads of 15% to 25%, on the inside: up to 21, 47 and 72 mm at 15%, 20% and 25%. With 5 m it is at most 12 mm.
+  - Hillsides: up to 6 mm at 10% across the road, and 27 mm at 15%. With 6 m it is at most 3 mm.
+- **A larger `below` doesn't cure steep pieces,** and can make them worse.
+- **Samples 5 m apart** need a larger `below` on roads steeper than 5%, and thicker slabs. The [guide](../design/procedural-drive-joins-road.md#samples-that-are-far-apart) has the numbers. Above 15% they don't do in bends.
+- **The refusal of steep pieces is new.** On a road of 25%, a piece 12 m wide and 2 m long let 0.59 m of the road's slope through.
 
 ## What the pressure test changed
 
@@ -129,6 +145,6 @@ The permanent tests are written and compiled, and only throwaway programs run he
 - Drive and road are different parts, with a line between them in views that draw outlines.
 - A lane can't have the width 0, so 0.1 m of gravel goes on below the closing piece.
 - The crossfall of the lane goes on into the mouth.
-- On hillsides that rise across the road a little ground can still show: 25 mm at 15% with `below` = 0.1, and 3 mm with 0.15 [run]. So 0.15 is the default.
-- With samples 5 m apart `below` probably has to be larger [not run]. Stage 2 measures it.
+- With `apron_length` 4 some ground can still show on hillsides across the road, and on steep roads with a slanted drive or in a bend. [What stage 2 found](#what-stage-2-found) has the numbers and the cure.
+- Samples 5 m apart need a larger `below` on roads steeper than 5% [run].
 - Where a hillside or a difference in height is too steep for the drive's bed, `terrain.level_along` refuses it, as today.

@@ -170,7 +170,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 
 ### Stage 3. Terrain and roads (completes G3)
 
-All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` and `corridor.keep_clear` come from [plan 9](../../plans/2026-12-28-small-site.md), `road.mouth` from a plan of its own, and the others from [plan 7](../../plans/2026-12-25-terrain-and-road.md). [procedural-terrain.md](../procedural-terrain.md) and [procedural-level-ground.md](../procedural-level-ground.md) say how to use them.
+All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` and `corridor.keep_clear` come from [plan 9](../../plans/2026-12-28-small-site.md), `road.mouth`, `terrain.level_mouth` and `corridor.apron` from a [plan of their own](../../plans/2026-12-30-drive-joins-road.md), and the others from [plan 7](../../plans/2026-12-25-terrain-and-road.md). [procedural-terrain.md](../procedural-terrain.md), [procedural-level-ground.md](../procedural-level-ground.md) and [procedural-drive-joins-road.md](../procedural-drive-joins-road.md) say how to use them.
 
 | Node | Kind | Inputs → outputs | What it does | Id discriminator | Used by | Exists | Effort |
 |---|---|---|---|---|---|---|---|
@@ -182,6 +182,8 @@ All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` a
 | `curve.profile` | Op | curve, Coll with distances and heights → curve | Gives a line heights from a table | – | G3, G5 | Yes, in stage 4 of plan 7 | S |
 | `road.lane` | Op | lanes before, key, side, widths, crossfall, class, material → lanes | Adds a lane or a shoulder on one side. `lane_width.add` makes widths inside a group. It was planned as `road.section` | Lane key | G3, G5 | Yes, in stage 5 of plan 7 | S |
 | `road.mouth` | Op | lanes, road, drive, width, radii, depth, length of the apron, lane → lanes, mouth, line, drive | Makes a lane wider where a drive joins the road | – | G5 | Yes, in stage 1 of the [plan for it](../../plans/2026-12-30-drive-joins-road.md) | M |
+| `terrain.level_mouth` | Op | terrain, mouth, line of the drive, depth below → terrain | Shapes the ground below the piece between a drive and the road | – | G5 | Yes, in stage 2 of the same plan | S |
+| `corridor.apron` | Op | corridor, mouth, line of the drive, thickness, material → shape | Makes the piece that closes the gap between a drive and the road | (part, row, column) | G5 | Yes, in stage 2 of the same plan | M |
 | `corridor.fit` | Op | terrain, curve, lanes, slopes → corridor, deepest cut, highest fill | Finds where cut and fill meet the ground | (last bend, number) for each station | G3, G5 | Yes, in stage 5 of plan 7 | S |
 | `corridor.place` | Op | ground body, corridor → body, Coll of faces | Removes the terrain blocks in the way, adds road and slopes, closes the gap | (station, lane or side) | G3, G5 | Yes, in stage 6 of plan 7 | L |
 | `terrain.level` | Op | terrain, Coll with frames, widths, depths, slope → terrain, deepest cut, highest fill | Makes the ground level under rectangles | – | G5 | Yes, in stage 2 of plan 9 | M |

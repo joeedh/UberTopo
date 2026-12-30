@@ -164,7 +164,7 @@ What the [small site](2026-12-28-small-site-outcome.md#what-is-open) left. How t
 - **When a generator needs them:** arrays (parts in a row, a grid or a ring).
 - **`merge`:** a line with two kinds of mast needs it, so it has a [plan](2026-12-29-merge-tables.md), approved (PD-048). **Both stages are built:** the op ([stage 1](2026-12-29-merge-tables/stage-1-op.md), [guide](../design/procedural-assembly-copies.md#putting-two-tables-together)) and forgedcc ([stage 2](2026-12-29-merge-tables/stage-2-forgedcc.md)).
 - **One object for a whole power line:** [plan](2026-12-29-one-line-object.md), approved (PD-050). **Both stages are built:** the op `assembly.merge` ([stage 1](2026-12-29-one-line-object/stage-1-op.md)) and forgedcc ([stage 2](2026-12-29-one-line-object/stage-2-forgedcc.md)).
-- **The drive joins the road:** [plan](2026-12-30-drive-joins-road.md), draft 2 after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md). Approved (PD-051); stage 1 (`road.mouth`) is built, stage 2 is next.
+- **The drive joins the road:** [plan](2026-12-30-drive-joins-road.md), draft 2 after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md). Approved (PD-051). Stages 1 and 2 are built, the three ops with their [guide](../design/procedural-drive-joins-road.md). Stage 3, the example `small_site`, is next.
 
 ## Later, not approved yet
 

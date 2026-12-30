@@ -5,7 +5,7 @@ Status: **built** by [plan 7](../plans/2026-12-25-terrain-and-road.md) ([outcome
 A graph makes a square piece of ground from a grid of heights, and puts one road into it, with lanes, shoulders and slopes. The result is one solid body with smooth faces.
 
 - [A complete example](#a-complete-example) is a script that makes such a tile. [All numbers](#all-numbers) lists what can be changed.
-- **What is refused,** with what to do about it, is in a table at the end of each section: [line](#the-line-of-a-road), [lanes and slopes](#lanes-and-slopes), [drive](#a-drive-that-joins-the-road), [road in the ground](#the-road-in-the-ground).
+- **What is refused,** with what to do about it, is in a table at the end of each section: [line](#the-line-of-a-road), [lanes and slopes](#lanes-and-slopes), [road in the ground](#the-road-in-the-ground).
 - [Limits](#limits) says what can't be made, and [rough ground](#rough-ground) how uneven the heights can be.
 - [ops.md](../plans/2026-12-25-terrain-and-road/ops.md) has every op of the plan with its inputs, ids and errors.
 - [procedural-generated-block.md](procedural-generated-block.md) says how a host shows what a graph makes.
@@ -126,6 +126,9 @@ All lengths are in metres. A value without a default has to be given.
 | | `depth` | 3 | How much wider the lane gets |
 | | `apron_length` | 4 | How far before the edge of the lane the drive's body ends |
 | | `lane` | "" | Key of the lane that gets wider. Empty: the outermost one of the class `lane` |
+| `terrain.level_mouth` | `below` | 0.15 | How far the ground lies below the piece between drive and road |
+| `corridor.apron` | `thickness` | 0.4 | Thickness of this piece |
+| | `material` | "asphalt" | Its material |
 | `corridor.fit` | `cut` | 1.5 | Metres outwards for each metre of height, where the road is below the ground. Larger: a flatter slope |
 | | `fill` | 2 | The same where the road is above the ground |
 | | `verge` | 1 | Least width of a slope |
@@ -225,29 +228,7 @@ All distances are along the curve, from its first point.
 
 ## A drive that joins the road
 
-`road.mouth` makes one lane wider where a drive arrives, with rounded corners. It stands between `road.lane` and `corridor.fit`, which gets the new `lanes`.
-
-- **`road`** is the curve that `corridor.fit` gets, with its heights. The op can't notice another curve, and the heights of the mouth would be wrong.
-- **`drive`** is a `curve.polyline` that is open. Its last straight piece is made longer or shorter until it meets the road, so it doesn't have to end at the right place.
-- **`width`** is that of the drive. The lane has its full width between the two places where the sides of the drive meet its edge.
-- **`radius` and `radius_after`** are the lengths along the road over which the lane gets wider and goes back. `radius_after` is on the side that is further along the road's line. 0 means the same as `radius`.
-- **The lanes further out,** such as a shoulder, are 0.1 m wide there.
-- **Several drives:** one `road.mouth` for each, in a chain through `lanes`.
-
-| Output | What it is |
-|---|---|
-| `lanes` | The lanes with the wider part |
-| `mouth` | Where the drive meets the edge of the lane, with the heights and the slope of the lane there |
-| `line` | The drive's line up to the edge of the lane |
-| `drive` | The same line, but `apron_length` shorter. The drive's body ends there |
-
-| Mistake | Message of `road.mouth` | What to do |
-|---|---|---|
-| The drive leads somewhere else | `the last straight piece of the drive, from "gate" to "road", doesn't lead to the road's line` | Turn the last piece to the road |
-| A flat angle | `… meets the road's line at an angle of 39.8 degrees, and at least 45 are needed` | Add a point before the road, so that the drive turns |
-| A slanted drive, or one in a tight bend | `the drive doesn't meet the edge of the lane "left" properly near the distance …` | Lead it straighter to the road, or take a smaller `depth` or `width` |
-| Two drives that are too close, or a lane that changes its width there | `the lane "left" changes its width between 164.5 m and 168.5 m …, and the mouth goes from 167.5 m to 180.5 m` | Move one of them. Two drives need `width` + 2 `radius` between their middles, and more at a slant or in a bend |
-| A wrong `apron_length` | `… leaves less than 0.5 m at one side of the drive …` or `… the drive would end before it` | Take the length that the message names |
+A lane can get wider where a drive arrives, and a piece of asphalt closes the gap between the two. The ops `road.mouth`, `terrain.level_mouth` and `corridor.apron` do that: [procedural-drive-joins-road.md](procedural-drive-joins-road.md).
 
 ## The road in the ground
 
@@ -376,6 +357,6 @@ RelWithDebInfo with clang on the owner's machine, 421 x 421 samples of smooth hi
 - **`shape/path/bends.h`, `shape/path/heights.h` and `shape/path/path.h`** have bends, profiles and the type `curve`. `Measured` (`shape/path/measured.h`) gives the place and the direction at a distance.
 - **`gen/terrain/follow.h`** has `find_crossing`, where a path enters the tile and leaves it. **`shape/path/road_line.h`** makes the curves that `curves::build_road` takes.
 - **`corridor.clearance` and `corridor.keep_clear`** are in `gen/road/` too.
-- **`gen/road/`** has the types `lanes`, `corridor` and `mouth` and their ops. It is the target `ubertopo_road` and doesn't know coredcc. `fit_corridor()` does the work of `corridor.fit`, and `add_curves()` gives the curves and surfaces of a corridor for a body. `mouth/` has `road.mouth` and the type `mouth`. `place/` has `corridor.place`: `place_corridor()` makes the parts of the body, and `build_placed()` builds it.
+- **`gen/road/`** has the types `lanes`, `corridor` and `mouth` and their ops. It is the target `ubertopo_road` and doesn't know coredcc. `fit_corridor()` does the work of `corridor.fit`, and `add_curves()` gives the curves and surfaces of a corridor for a body. `mouth/` has the type `mouth` and the ops for a drive that joins the road. `place/` has `corridor.place`: `place_corridor()` makes the parts of the body, and `build_placed()` builds it.
 - **`shape/draw/surface_normals.h`** gives the normals of curved faces from their surfaces, for `PlacedMesh`.
 - **`dcc/proc/height_block.h`** has the block, and `height_commands.h` its commands.
