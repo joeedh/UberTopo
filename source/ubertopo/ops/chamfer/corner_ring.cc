@@ -107,7 +107,8 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring)
   ring.merge = std::max(1e-9, 16 * c.step / most);
   ring.touch = 1e-11;
   ring.grid = c.grid / most;
-  if (ring.merge > 0.01 || ring.grid > 0.5) {
+  ring.rounding = std::max(ring.merge, ring.grid);
+  if (ring.merge > (c.grid > 0 ? kMostMerge : 0.01) || ring.grid > 0.5) {
     return bad("the distances are too small for the coordinates");
   }
 

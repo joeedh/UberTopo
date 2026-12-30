@@ -132,6 +132,8 @@ template <geom::CoordType C> EditCode Editor<C>::apply_op(const OpRecord<C> &op)
       }
       return set_may_cross(std::span<const FaceRef>(fs.data(), fs.size()), u[0] != 0);
     }
+    case OpKind::SetSideRegions:
+      return set_side_regions(FaceRef(u[0]), U32x2{u[1], u[2]});
     case OpKind::SetEdgeTol:
       return set_edge_tol(EdgeRef(u[0]), edit_detail::get_f64(u.data() + 1));
     case OpKind::RebuildRegions:

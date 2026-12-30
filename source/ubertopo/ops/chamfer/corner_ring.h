@@ -112,6 +112,9 @@ struct RingPlane {
   CornerPlane name;
 };
 
+/** On a lattice, points of a corner of size 1 that are farther apart than this never become one. */
+inline constexpr double kMostMerge = 0.2;
+
 struct Ring {
   /** Counter-clockwise. Ray p lies between plane p and plane p + 1. */
   Vector<RingPlane> planes;
@@ -126,6 +129,9 @@ struct Ring {
   double touch = 1e-11;
   /** The lattice's step in units, or 0. */
   double grid = 0;
+  /** How far rounding can move things against each other. Outlines with strips narrower than this aren't used. 0 allows
+   * them. */
+  double rounding = 1e-9;
   /** 1 if every edge is convex, -1 if every edge is concave, seen from the fronts, else 0. */
   int bend = 0;
 

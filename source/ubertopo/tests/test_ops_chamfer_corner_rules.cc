@@ -423,6 +423,90 @@ void test_merging()
   UT_CHECK(points(0.05, 0, 0.01) == 3 && points(-0.05, 0, 0.01) == 3);
 }
 
+/* Equal chamfers on a regular pyramid meet in one point. Its corners are rounded to the lattice, so here they meet in
+ * several points close together, more or less by chance. */
+void test_lattice_pyramids()
+{
+  std::mt19937 rng(35);
+  int solved = 0;
+  for (int round = 0; round < 3000; round++) {
+    const int k = 4 + round % 9;
+    const double turn = double(rng() % 1000) / 1000, radius = 3000 + double(rng() % 5000), up = 3000 + double(rng() % 5000);
+    const double lean = double(rng() % 1000) / 1000;
+    std::vector<P3> ribs;
+    for (int i = 0; i < k; i++) {
+      const double a = 2 * 3.14159265358979 * i / k + turn;
+      const P3 p{radius * std::cos(a), radius * std::sin(a), -up};
+      ribs.push_back({std::round(p[0]), std::round(p[1] * std::cos(lean) - p[2] * std::sin(lean)),
+                      std::round(p[1] * std::sin(lean) + p[2] * std::cos(lean))});
+    }
+    ChamferCorner c;
+    c.vertex = id_of("top", round, 1);
+    c.grid = 1;
+    const double d = 20 + double(rng() % 2000);
+    for (int i = 0; i < k; i++) {
+      const P3 &a = ribs[size_t(i)], &b = ribs[size_t((i + 1) % k)];
+      ChamferCorner::Face f;
+      ChamferCorner::Edge e;
+      f.id = id_of("side", i, 1);
+      e.id = id_of("rib", i, 1);
+      for (size_t x = 0; x < 3; x++) {
+        f.normal[x] = a[(x + 1) % 3] * b[(x + 2) % 3] - a[(x + 2) % 3] * b[(x + 1) % 3];
+        e.direction[x] = a[x];
+      }
+      e.selected = true;
+      e.distance[0] = e.distance[1] = d;
+      c.faces.append(f);
+      c.edges.append(e);
+    }
+    const CornerSolution s = ops::solve_corner(c);
+    const bool good = s.ok() && s.ways.size() == 1 && s.ways[0].joined == 0 && s.ways[0].end.size() == 0;
+    solved += good;
+    if (!good && round - solved < 5) {
+      fprintf(stderr, "  %d sides, distance %g: %s, %d ways\n", k, d, ops::corner_code_name(s.code), int(s.ways.size()));
+    }
+  }
+  if (solved != 3000) {
+    fprintf(stderr, "  %d of 3000 pyramids\n", solved);
+    UT_CHECK(false);
+  }
+}
+
+/* Ways with strips narrower than a step of the lattice are avoided. Here there is no other, so they are used all the same. */
+void test_narrow_strips()
+{
+  const auto solved = [](const char *what, std::string_view line, bool plain) {
+    ChamferCorner c;
+    CornerCode code;
+    UT_CHECK(ops::read_corner(line, c, code));
+    const CornerSolution s = ops::solve_corner(c);
+    if (!s.ok() || (plain && (s.ways[0].joined != 0 || !s.ways[0].end.isEmpty()))) {
+      fprintf(stderr, "  %s: %s\n", what, ops::corner_code_name(s.code));
+      UT_CHECK(false);
+    }
+  };
+  solved("the edge of a thin wedge",
+         "ubertopo chamfer corner refused: no-way vertex 687f1fe9ed8835cfcbd76ce33b7f63c2 material behind"
+         " step 0 grid 1 flat 1e-09 faces 3 | 0e93209c5fd105747efb9c257f67387d -0.550213242034946 "
+         "-0.3160732579987389 0.7728926729290791 | 6f9914cec2659dc22fe2bf5c002dc04b -0.5586854102491484 "
+         "-0.3191311061207244 0.7655233173985647 | 7832cbe0e66a5f3fe7eb245547a06dc6 0.5512635164153802 "
+         "0.3147102965942149 -0.7727004365774173 edges 3 | e355ae3b919d1e51a4d60c8344ce8810 "
+         "0.5733342627183211 0.5299344579707191 0.6248658203554738 selected 512 512 | "
+         "32f29d5210a9406592ac4ae367db5c82 -0.4032355452010039 0.9110903676339748 0.08553032848667166 "
+         "kept | 0d2b7f34653b79e1e595abafb31ab226 -0.5052693458134999 0.8629145717776464 "
+         "-0.009018314421176796 selected 474 474",
+         true);
+  solved("a corner with convex and concave edges",
+         "ubertopo chamfer corner refused: no-way vertex 80c27170ad14893c58abada8625f7712 material behind"
+         " step 0 grid 1 flat 1e-09 faces 4 | 4945917bad65d13806c23b273c017afc 1 1 1 | "
+         "c15c6f2ca4741e08a10bbb006cb7c91d -1 0 0 | 64e75468c8479a84eee5a0f972016781 1 0 -1 | "
+         "c52eec9797356f436066f8edf4d79f9f 0 1 1 edges 4 | 9fb087cb7dcb5e5957f12ea9ec2e4cbb 0 1 -1 "
+         "selected 99.78300337154711 130 | 33fea7a786c28676ad38b2b000d3e199 0 -1 1 selected "
+         "128.21824967043307 96.44876095363672 | f6e5f6853e3058d0affa9796a724c691 0 1 0 kept | "
+         "89746ee0cdf56bba265683b05539ca36 1 -1 1 kept",
+         false);
+}
+
 /* A chosen way is still the same one when an edge of its name has shrunk to a point. */
 void test_chosen_shrunk()
 {
@@ -651,6 +735,8 @@ int main()
   test_rules();
   test_chosen();
   test_merging();
+  test_lattice_pyramids();
+  test_narrow_strips();
   test_chosen_shrunk();
   test_limit();
   test_refusals();

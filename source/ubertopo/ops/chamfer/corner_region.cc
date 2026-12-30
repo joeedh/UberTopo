@@ -17,6 +17,9 @@ double from_segment(V2 x, V2 p, V2 u, double len)
   return length(x - (p + t * u));
 }
 
+/** A strip of an outline that is wider than this, for a corner of size 1, is never taken for rounding. */
+constexpr double kWidestStrip = 0.01;
+
 } // namespace
 
 bool Points::same(const Ring &ring, V3 p, V3 q) const
@@ -125,11 +128,14 @@ Outline::Outline(const Ring &ring, const Points &points, const Region &region)
 bool Outline::simple() const
 {
   const int n = int(sides_.size());
-  /* the second of two neighbours runs back along the first */
-  const auto turns_back = [](const Side &s, const Side &t, double touch) {
+  /* The second of two neighbours runs back along the first. What is between them is at least a rounding step wide, since
+   * rounding could turn anything narrower inside out. That happens where two faces lie in one plane but for rounding. */
+  const double step = std::min(ring_->rounding, kWidestStrip);
+  const auto turns_back = [step](const Side &s, const Side &t, double touch) {
     const V2 back = s.ray >= 0 ? s.u : -1.0 * s.u;
     const double reach = std::min(s.len, t.len);
-    return dot(back, t.u) > 0 && std::fabs(cross(back, t.u)) * (reach == kFar ? 1 : reach) <= touch;
+    return dot(back, t.u) > 0 &&
+           std::fabs(cross(back, t.u)) * (reach == kFar ? 1 : reach) <= (reach == kFar ? touch : std::max(touch, step));
   };
   if (closed_ && n < 3) {
     return false;

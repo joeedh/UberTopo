@@ -53,10 +53,16 @@ template <geom::CoordType C, typename Fn> topo::EditCode cut_sorting_once(topo::
   return c;
 }
 
+/** Whether an operator carries a dynamic column's values over to elements made in place of others. It leaves columns
+ * alone that hold refs or that UberTopo flags for itself. */
+inline bool copies_values(const litestl::attr::ColumnBase &c)
+{
+  return !c.holds_refs() && c.flags() == litestl::attr::ColumnFlags::None;
+}
+
 /** The values of a group's dynamic columns on some rows, read before an edit
  * frees them, and written onto the rows that replace them (`to`, parallel;
- * NONE skips one). Columns that hold refs or that UberTopo flags for itself
- * are left alone. */
+ * NONE skips one), for the columns of copies_values(). */
 template <geom::CoordType C> struct ValueCopy {
   topo::Grp g;
   std::vector<uint32_t> cols, sizes;
@@ -68,7 +74,7 @@ template <geom::CoordType C> struct ValueCopy {
     const litestl::attr::AttrGroup &gr = topo::group_of(k, g);
     for (uint32_t i = gr.builtin_count(); i < gr.column_count(); i++) {
       const litestl::attr::ColumnBase &c = gr.column(i);
-      if (c.holds_refs() || c.flags() != litestl::attr::ColumnFlags::None) {
+      if (!copies_values(c)) {
         continue;
       }
       const uint32_t e = c.elem_size();

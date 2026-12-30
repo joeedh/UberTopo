@@ -152,6 +152,9 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A road over rough ground takes minutes to be refused
 - cutBands refuses a side that looks upright
 - Two nearly parallel faces seem to cross at the edge that they share
+- Equal chamfers on a pyramid are refused, but only on the lattice
+- A small chamfer doesn't fit, but a slightly larger one does
+- Two faces cross after a chamfer where opposite faces lie in one plane
 
 ## [Topology, attributes and editing](debugging/topology.md)
 

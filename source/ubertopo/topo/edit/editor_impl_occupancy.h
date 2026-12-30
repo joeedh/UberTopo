@@ -56,4 +56,40 @@ template <geom::CoordType C> void Editor<C>::swap_side_regions(FaceRef f)
   }
 }
 
+/* A new face has no region, so it has no vote in the next rebuild. An operator that removes a face and makes another in
+ * its place reads .f.region first and gives it to the new one. Otherwise a body whose faces are all made again would
+ * forget that it is solid.
+ *
+ * NONE means that a side has no vote. Without the occupancy column nothing is written or journaled. Refused:
+ *  - DeadElement: the face, or a region that is neither NONE nor live;
+ *  - BadArgument: the regions are up to date, so the face has its true ones already. */
+template <geom::CoordType C> EditCode Editor<C>::set_side_regions(FaceRef f, U32x2 regions)
+{
+  Prim pr(*this, OpKind::SetSideRegions);
+  if (pr.done) {
+    return pr.code;
+  }
+  if (!live(Grp::Faces, f.i)) {
+    return pr.fail(EditCode::DeadElement, ident::ElemKind::Face, f.i);
+  }
+  for (int side = 0; side < 2; side++) {
+    if (regions[side] != NONE && !live(Grp::Regions, regions[side])) {
+      return pr.fail(EditCode::DeadElement, ident::ElemKind::Region, regions[side]);
+    }
+  }
+  if (!k_.regions_dirty) {
+    return pr.fail(EditCode::BadArgument, ident::ElemKind::Face, f.i, "the regions are up to date");
+  }
+  if (occupancy_column(k_)) {
+    setF<".f.region">(f, regions);
+    pr.op.u.append(f.i);
+    pr.op.u.append(regions[0]);
+    pr.op.u.append(regions[1]);
+  }
+  else {
+    pr.nothing = true;
+  }
+  return pr.finish();
+}
+
 } // namespace ubertopo::topo

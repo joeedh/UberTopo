@@ -397,24 +397,13 @@ bool matches(const Ring &ring, const Found &found, const Chosen &chosen, const C
 
 } // namespace
 
-CornerSolution solve_corner(const ChamferCorner &corner, const CornerWayName *chosen)
+static CornerSolution solve_ring(const ChamferCorner &corner, const Ring &ring, const CornerWayName *chosen)
 {
   CornerSolution out;
-  Ring ring;
-  const Refusal bad = make_ring(corner, ring);
-  if (bad.code != CornerCode::Ok) {
-    out.code = bad.code;
-    out.id = bad.id;
-    out.message = bad.message;
-    return out;
-  }
   const auto refuse = [&](CornerCode code, std::string message) {
     out.code = code;
     out.id = corner.vertex;
     out.message = std::move(message);
-    if (code == CornerCode::NoWay || code == CornerCode::TooManyPlanes) {
-      log_corner(corner, code);
-    }
     return out;
   };
 
@@ -513,6 +502,29 @@ CornerSolution solve_corner(const ChamferCorner &corner, const CornerWayName *ch
   }
   for (Made &m : ways) {
     out.ways.append(std::move(m.way));
+  }
+  return out;
+}
+
+CornerSolution solve_corner(const ChamferCorner &corner, const CornerWayName *chosen)
+{
+  Ring ring;
+  const Refusal bad = make_ring(corner, ring);
+  if (bad.code != CornerCode::Ok) {
+    CornerSolution out;
+    out.code = bad.code;
+    out.id = bad.id;
+    out.message = bad.message;
+    return out;
+  }
+  CornerSolution out = solve_ring(corner, ring, chosen);
+  if (out.code == CornerCode::NoWay) {
+    /* a way with a narrow strip is better than none: rounding rarely turns the strip inside out */
+    ring.rounding = 0;
+    out = solve_ring(corner, ring, chosen);
+  }
+  if (out.code == CornerCode::NoWay || out.code == CornerCode::TooManyPlanes) {
+    log_corner(corner, out.code);
   }
   return out;
 }
