@@ -124,7 +124,8 @@ struct Doc {
 
   Doc() : Doc(number_table()) {}
   /* @p setup registers what the table's types need. */
-  explicit Doc(proc::OpTable t, dcc::ProcSnapshots kinds = {}, cd::Status (*setup)(cd::Runtime &) = nullptr)
+  explicit Doc(proc::OpTable t, dcc::ProcSnapshots kinds = {}, cd::Status (*setup)(cd::Runtime &) = nullptr,
+               std::span<const dcc::MigrationStep> steps = {})
       : own{std::move(t), std::move(kinds)}, ops(own), table(ops.table), snapshots(ops.snapshots), lib(&rt),
         executor(&rt, &history), ctx(&rt, &lib, cd::PointerRef())
   {
@@ -132,7 +133,7 @@ struct Doc {
     UT_CHECK(ok(cd::registerGraphBlocks(rt)) && ok(cd::registerGraphCommands(rt)) &&
              ok(cd::registerBlockCommands(rt)));
     UT_CHECK(!setup || ok(setup(rt)));
-    UT_CHECK(ok(dcc::register_proc_graphs(rt, table, snapshots)));
+    UT_CHECK(ok(dcc::register_proc_graphs(rt, table, snapshots, steps)));
   }
   /* @p load registers everything, and returns ops that the Runtime keeps. */
   explicit Doc(const dcc::ProcOps &(*load)(cd::Runtime &))
