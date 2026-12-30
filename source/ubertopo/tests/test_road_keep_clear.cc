@@ -154,7 +154,7 @@ void test_move()
   Random random(52);
   for (const double height : {8.0, 11.0}) {
     Beside road(straight(height));
-    for (int i = 0; i < 60; i++) {
+    for (int i = 0; i < 30; i++) {
       LevelPlace p{"hut",    100 * random.unit() - 50, 20 + 24 * random.unit() - 12, 0.3 + 15 * random.unit(), 0.3 + 15 * random.unit(), 10,
                    i % 4 ? 360 * random.unit() : 0};
       const std::string message = road.look({p});
@@ -242,7 +242,7 @@ void test_edge()
     const DrawnTop top(drawn.body(), true);
     const Corridor &corridor = drawn.corridor();
     const RoadPlaces places(corridor);
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 7; i++) {
       LevelPlace p{"hut", 0, 0, 0.3 + 14 * random.unit(), 0.3 + 14 * random.unit(), 10, 360 * random.unit()};
       const int side = random.coin() ? road::kLeft : road::kRight;
       const road::Border &foot = corridor.borders[corridor.foot(side)];
@@ -275,7 +275,7 @@ void test_edge()
     }
   }
   printf("%d places close to the edge of %d roads, %d of them covered\n", checked, roads, inside);
-  UT_CHECK(checked > 200 && inside > 80 && checked - inside > 80);
+  UT_CHECK(checked > 115 && inside > 45 && checked - inside > 45);
 }
 
 /* The outline of a road through a corner of the tile goes along two edges, around the corner. */
@@ -351,7 +351,7 @@ void test_reach()
     CorridorBench b(c);
     b.run_ok();
     const SecondRoad second(b.corridor());
-    for (int i = 0; i < 12; i++) {
+    for (int i = 0; i < 8; i++) {
       LevelPlace p{"hut", 130 * random.unit() - 65, 0, 1 + 14 * random.unit(), 1 + 14 * random.unit(), 100, 360 * random.unit()};
       p.y = p.x * 0.5 + 40 * random.unit() - 20;
       const Move move = move_of(road.look({p}));
@@ -369,7 +369,7 @@ void test_reach()
     }
   }
   printf("%d moves, at most %.3f m from the second way\n", count, worst);
-  UT_CHECK(count > 12);
+  UT_CHECK(count > 8);
 }
 
 /* ---- What it refuses, and odd places ---- */

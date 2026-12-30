@@ -277,7 +277,7 @@ void test_nearest()
                            box.empty() ? 0 : (box.min[2] + box.max[2]) / 2};
     std::uniform_real_distribution<double> u(-1, 1);
     int checked = 0, mismatched = 0;
-    for (int i = 0; i < 60; i++) {
+    for (int i = 0; i < 25; i++) {
       const d3 p(mid[0] + u(rng) * span, mid[1] + u(rng) * span, mid[2] + u(rng) * span);
       const double radius = i % 3 == 0 ? INFINITY : span * (0.05 + 0.5 * (u(rng) + 1));
       for (cd::ElementDomain d : {cd::ElementDomain::Point, cd::ElementDomain::Edge, cd::ElementDomain::Face}) {

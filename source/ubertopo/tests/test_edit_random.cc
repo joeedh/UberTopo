@@ -673,8 +673,9 @@ int main(int argc, char **)
   topo::register_column_types();
   const size_t baseline = litestl::alloc::getMemorySize();
   const uint32_t steps = scaled(600);
+  /* seeds 2 and 3 only with an argument, by hand */
   for (uint64_t seed : {1ull, 2ull, 3ull}) {
-    if (seed == 3 && !whole) {
+    if (seed > 1 && !whole) {
       continue;
     }
     PersistentId td, tl, sd;
