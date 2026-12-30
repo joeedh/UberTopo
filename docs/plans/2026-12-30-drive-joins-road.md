@@ -1,98 +1,123 @@
 # Plan: the drive joins the road
 
-- **Status:** draft 1. Not approved, and nothing is built.
+- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. Not approved, and nothing is built. [What changed](#what-the-pressure-test-changed).
 - **Where it comes from:** [plan 9](2026-12-28-small-site.md#for-the-owner) left the drive and the road as two separate bodies, and its [outcome](2026-12-28-small-site-outcome.md) lists the strip of grass between them as open. The owner asked for this plan on 2026-12-30.
-- **Marks:** [read] means that it is in the code, [prototype] that a throwaway script showed it in forgedcc, [inferred] that nobody has run it.
+- **Marks:** [read] means that it is in the code, [run] that a throwaway program or script showed it, [not run] that it is only reasoned.
 
 ## Summary
 
 - Today the drive ends in a square edge, 0.5 to 0.7 m of grass before the road.
-- **The road's own lane gets wider where the drive arrives,** with rounded corners. The gravel shoulder runs around them. No op has to change for this: `road.lane` can already change its width along the road [read, prototype].
-- **A small closing piece** fills the last metres between the drive and the edge of the road. It is level like the drive at one end, and follows the slope of the road at the other.
-- Two new ops do the arithmetic, so that both follow when the drive or the road moves: `road.mouth` and `corridor.apron`.
+- **The road's own lane gets wider where the drive arrives,** with rounded corners. The gravel shoulder runs around them. `road.lane` can already change its width along the road [run].
+- **A small closing piece** fills the last metres between the drive and the edge of the road. It begins with the grade of the drive and ends on the edge of the lane, also if the road climbs.
+- **The ground below the piece is shaped to fit,** so that it doesn't come through.
+- Three new ops do the arithmetic, so that everything follows when the drive or the road moves: `road.mouth`, `terrain.level_mouth` and `corridor.apron`. No existing op changes.
 - The road and the ground stay one solid body. The drive and the closing piece stay parts of their own.
 
 ## For the owner
 
 1. **How closely should the drive and the road be joined?**
-   - **a. As in the prototype: a wider lane and a closing piece. Recommended.** It looks joined, and uses the road builder as it is. The drive is still a separate part, so a click on it doesn't select the road.
-   - b. A real junction: drive, road and ground become one body. It is needed for junctions of two roads. The code that puts a road into the ground knows only strips that run from edge to edge of the tile, so most of it would have to be written again.
-   - c. Only the numbers of the prototype, without new ops. Then someone has to work out the distances again whenever the road or the drive moves, and the drive's end crosses the slope of the road at an angle.
+   - **a. A wider lane and a closing piece, as above. Recommended.** It looks joined, and uses the road builder as it is. The drive is still a separate part of the site, so a click on it doesn't select the road.
+   - b. A real junction: drive, road and ground become one body. Junctions of two roads will need that. The code that puts a road into the ground knows only strips that run from edge to edge of the tile, so most of it would have to be written again.
+   - c. Only other numbers in the graph, without new ops. Then someone has to work out the distances again whenever the road or the drive moves, and the drive's end crosses the slope of the road at an angle.
 2. **May the example `small_site` change?** It would get the joined drive.
    - **a. Yes. Recommended.** The frozen copy `kept/small-site-1` stays as it is, and still checks that old graphs give the same result.
    - b. No, make a second example. Then two graphs of 1,600 lines have to be kept in step.
 
-## What the prototype showed
-
-A script changed the numbers of `small_site` in a document, and made the closing piece from the edge of the road as it was drawn.
-
-| What was tried | Result |
-|---|---|
-| The left lane widens from 2.75 to 5.75 m over 4 m on each side, and the shoulder narrows from 1 to 0.1 m | Works, with rounded corners. The slopes beside the road and the ground follow |
-| The drive as it is, on top of that | It lies about 0.1 m above the lane, with a square end |
-| The drive lowered to the height of the lane | It crosses the lane at an angle, because the road falls 0.08 m over the 5 m of the drive's width |
-| The drive's line ends 4 m earlier, and with it the levelled bed | The ground rises up to 0.49 m through the closing piece |
-| **The bed goes on to the road, and only the drive's body ends earlier** | **Works.** The ground is at most 1 mm above the closing piece, at four combinations of heights and lengths |
-
-- **The update of the whole site** took 141 to 192 ms after these changes, and 211 to 229 ms the first time.
-- **Not tried:** a drive that meets the road at a slant or in a tight bend, a steep road, a drive on the right side, two drives.
-
 ## The ops
 
 ```text
-op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in depth:float=3 in length:float=4 in lane:string="" out lanes:lanes out line:curve out drive:curve
-op corridor.apron 1 exact in corridor:corridor in drive:curve in width:float=5 in thickness:float=0.4 in lane:string="" in material:string="asphalt" out shape:shape
+type mouth opaque
+op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in radius_after:float=0 in depth:float=3 in length:float=4 in lane:string="" out lanes:lanes out mouth:mouth out line:curve out drive:curve
+op terrain.level_mouth 1 exact in terrain:terrain in mouth:mouth in drive:curve in below:float=0.15 out terrain:terrain
+op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in thickness:float=0.4 in material:string="asphalt" out shape:shape
 ```
+
+- **The value `mouth`** says where the drive meets the road: the side, the lane, the width, and the edge of the widened lane with its heights. The other two ops read all of this from it, so their numbers can't disagree with those of `road.mouth`.
+- **One function gives the surface of the closing piece** to both of them.
 
 ### `road.mouth`
 
-- **It finds where the drive meets the road:** the last straight piece of `drive`, made longer or shorter, in plan.
-- **It widens a lane there** by `depth`, over the width of the drive, and lets it go back over `radius` on both sides. All lanes further out narrow to 0.1 m, the least that a lane can have [read].
+- **Where they meet:** the last straight piece of `drive` is made longer or shorter in plan until it meets the road's line. If the road crosses it several times, the crossing nearest to the drive's end counts.
+- **The lane is at its full width between the two places where the sides of the drive meet the widened edge.** These are found on the edge itself. For a drive of 5 m that is 12.6 m along the line on the inside of a bend with a radius of 10 m, and 3.2 m on the outside [run].
+- **The lane gets wider by `depth`,** and goes back over `radius` on both sides. `radius_after` is for the side further along the road, and 0 means the same as `radius`. All lanes further out narrow to 0.1 m, the least that a lane can have [read].
+- **The corner is a smooth S-curve,** not a part of a circle, because that is how lanes change their width [read].
 - **`lane`** is the key of the lane that widens. Empty means the outermost lane of the class `lane` on the drive's side.
-- **`line`** is the drive's line up to the edge of the widened lane. The bed (`terrain.level_along`) and the plants use it.
-- **`drive`** is the same line, `length` metres shorter. The drive's body uses it.
+- **`line`** is the drive's line up to the edge of the widened lane, for the bed (`terrain.level_along`) and the plants. **`drive`** ends `length` metres before it, for the drive's body. Only the body ends early, as the bed has to reach the road: without it the ground came 0.49 m through the piece [run].
 - **Several drives:** one `road.mouth` after another, each with the lanes of the one before.
-- **It only adds rows to the widths of the lanes.** So `corridor.fit`, `corridor.place` and everything after them stay as they are.
 
 | Refused | Why |
 |---|---|
 | The drive's line doesn't reach the road's line | There is nothing to join |
 | Less than 45 degrees between the two | The mouth would get very long |
-| The lane or an outer one has a change of width inside the mouth | The two changes would mix. This is also the message for two drives that are too close together |
+| The last straight piece is shorter than `length` and the way to the edge | The drive's body would have to end in a bend. The message names the longest `length` that works |
+| `length` leaves less than 0.5 m at one side of the drive | At a slant, one corner of the drive is nearer to the road than its middle. The message names the least `length` |
+| A `radius` below 0.5 m | `corridor.fit` accepted even 5 mm, with slopes of 94% beside it [run] |
+| The lane or an outer one changes its width anywhere in the mouth | The two changes would mix. Two drives that are too close together get this message too: less than `width` + 2 `radius` between their middles |
 | The mouth reaches beyond an end of the road's line | |
-| A closed drive, or one whose last piece is a bend | |
+| A closed drive, or one with bends | `ground.drape` takes only straight pieces [read] |
 | `lane` names no lane on that side | |
+
+### `terrain.level_mouth`
+
+- **It moves the ground below the closing piece** to `below` metres under its surface, and beside it no more than the slopes of `corridor.fit` need. It comes after the drive's bed and before `corridor.fit`.
+- **`drive`** is the line of the drive's body, on the ground.
+- **Why it is needed:** the bed is level across the drive, but the edge of the lane falls with the road. On a road that climbs 10%, the ground came 164 mm through the piece without this op, and not at all with it [run].
+- **No circle:** the heights of the lane's edge follow from the road's line, the widths and the crossfall, and not from the corridor.
 
 ### `corridor.apron`
 
-- **It gives a slab** between the end of `drive` and the outer edge of the lane, as a `shape`. `drive` is the line of the drive's body, so its last point has the height of the drive's surface.
-- **At the road** its upper edge lies on the edge of the lane, with a point at least every 0.5 m. The edge between two points differs from a curve with a radius of 300 m by 0.1 mm.
-- **At the drive** it is straight and level, and as wide as `width`.
-- **Between them** the height changes smoothly, and is level at the drive's end.
+- **It gives a slab** between the end of `drive` and the edge of the lane, as a `shape`. `drive` is the line of the drive's body, so its last point has the height of the drive's surface.
+- **At the drive** it is straight and level across, and begins with the drive's grade.
+- **At the road** its surface meets the edge of the lane, with a point at least every 0.5 m. Then it goes on for 3 cm below the surface of the lane. In tight bends the road is drawn with straight pieces, and gaps of up to 14 mm were left there [run]. The hidden strip should close them [not run].
 - **It goes down by `thickness`,** with upright sides, so its lower part is in the ground like that of the drive.
-- **Faces** have the classes `top`, `bottom` and `side`, and ids from the names of the points, so that they stay selected when the road moves.
-- **Refused:** a drive whose end is on the road or less than 0.5 m from its edge, and one that ends more than 50 m away.
+- **Its faces may be bent.** `body.finish` takes them, also with its full check [run].
+- **Ids:** the number of rows and columns depends only on `width` and `length`. So faces stay selected when the road moves.
 
 ## The example
 
-- The compound `d5` gets the road's line and lanes as inputs, and gives the widened lanes, which `corridor.fit` uses.
-- `d5/120`, the drive's line, goes to `road.mouth`. Its output `line` goes to the bed and to the masks of the plants, and its output `drive` to the body.
-- The closing piece is made in the root, after `corridor.keep_clear`, and is added to the output `site` with the name `drive end`.
-- **No circle:** `road.mouth` needs only the plan of the road's line, which is there before the ground is changed.
+| Step | Where |
+|---|---|
+| The compound gets the road's line and its lanes as two new inputs | `d13/18` |
+| `road.mouth`, with the drive's line `d5/120` | `d5` |
+| `line` goes to the bed, and to the masks of the plants (output 306) | `d5`, `d13` |
+| `drive` is laid on the new bed, for the drive's body | `d5/126` |
+| `terrain.level_mouth` gives the final ground (output 301) | `d5` |
+| New outputs: the lanes, the mouth, and the draped line of the drive's body | `d5` |
+| `corridor.fit` uses the new lanes | `d13/41` |
+| The closing piece, after `corridor.keep_clear`. It is added to the output `site` with the name `drive end` | `d13` |
+
 - **Moving the road** then moves the end of the drive too. Today a strip of grass opens.
+- **All 18 site plans of the tests** build this way [run]. The road keeps its ids, no plant moves, and up to 4 faces of grass go, because the wider slopes cover them.
+- **A first run** takes 248 ms instead of 172 [run, on a busy machine it can be more].
+- **`corridor.keep_clear`** refuses a road that is moved nearer from 22 m on, instead of 24 m [run].
 
 ## Stages
 
-1. **`road.mouth`,** with tests against a second way to calculate the widths and the place where the lines meet: both sides, slants, bends, several drives, all errors.
-2. **`corridor.apron`,** with tests of its edge against the surface of the road, and of the ground below it.
-3. **The example and the guides** (`procedural-sites.md`, `procedural-terrain.md`), and the check that a moved road keeps the join.
+1. **`road.mouth` and the type `mouth`,** with tests against a second way to calculate the edge: both sides, slants, bends down to 10 m, two radii, several drives, all errors, saving and loading.
+2. **`terrain.level_mouth` and `corridor.apron`.** The tests measure the drawn ground against the piece and the drive's body, and the piece's edge against the drawn road: roads up to 25%, slants, bends, hillsides, drives that rise or fall, and samples 2 and 5 m apart.
+   - **Goal:** not more than 5 mm of ground comes through on straight roads up to 25%, and 15 mm in bends. No open gap.
+3. **The example and the guides** (`procedural-sites.md`, `procedural-terrain.md`, `procedural-level-ground.md`). Three checks of the site have to change: `overlaps()`, because the drive and its end touch, `bad_drive_end`, which measures the strip of grass, and the list of parts that stand in each other.
 4. **forgedcc:** the new UberTopo version, the site's test and its pictures.
 
 The permanent tests are written and compiled, and only throwaway programs run here, as the owner asked on 2026-12-28.
+
+## What the pressure test changed
+
+| Draft 1 | Now |
+|---|---|
+| The ground stays below the closing piece by itself | Only on nearly level roads. A new op shapes the ground |
+| The piece is level at the drive's end | It begins with the drive's grade. With a drive that falls 4 m to the road, the ground came 84 mm through |
+| The mouth is as long as the drive is wide | It is found on the edge of the widened lane |
+| `width` and `lane` are inputs of two ops | The value `mouth` carries them |
+| One radius | Two, because a slanted drive can need them, and inputs can't be added later |
+| The piece ends exactly on the edge | It goes on for 3 cm below the lane |
+| Five kinds of errors | Nine |
 
 ## Known limits
 
 - Drive and road are different parts, with a line between them in views that draw outlines.
 - A lane can't have the width 0, so 0.1 m of gravel goes on below the closing piece.
 - The crossfall of the lane goes on into the mouth.
-- The drive has to end in a straight piece.
+- On hillsides that rise across the road a little ground can still show: 25 mm at 15% with `below` = 0.1, and 3 mm with 0.15 [run]. So 0.15 is the default.
+- With samples 5 m apart `below` probably has to be larger [not run]. Stage 2 measures it.
+- Where a hillside or a difference in height is too steep for the drive's bed, `terrain.level_along` refuses it, as today.
