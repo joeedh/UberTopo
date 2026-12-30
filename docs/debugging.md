@@ -99,6 +99,8 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A kept text or an example doesn't notice a fault in an op
 - test_dcc_proc_shapes fails after an op is added
 - A variable shared by threads doesn't fail any test
+- A fast path never runs, and every test passes
+- Random corners differ between Windows and Linux with the same seed
 
 ## [Memory, lifetimes and sanitizers](debugging/memory.md)
 
@@ -149,6 +151,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Reading a damaged path takes 20 seconds
 - A road over rough ground takes minutes to be refused
 - cutBands refuses a side that looks upright
+- Two nearly parallel faces seem to cross at the edge that they share
 
 ## [Topology, attributes and editing](debugging/topology.md)
 

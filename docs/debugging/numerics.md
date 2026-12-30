@@ -341,3 +341,11 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   - **How to spot it:** a lexicographic order is safe for finding an extreme point, for sorting, and for points that are
     exactly on one line. It is wrong for points that were rounded onto a line. To test such code, move single
     coordinates of an ordinary mesh by one rounding step, in both directions. Turned meshes don't show the fault.
+
+## Two nearly parallel faces seem to cross at the edge that they share
+
+- **Symptom:** the chamfer corner solver finds two ways for a corner, and the exact checker three. The missing way is valid.
+- **Cause:** the two planes were only 0.0016 radians apart. The line in which they meet was computed 5e-8 beside their common edge, and the
+  tolerance there was 2e-8. So the faces seemed to meet outside the edge.
+- **Fix / technique:** the error of that line is the rounding error divided by the sine of the angle between the planes, so the tolerance has
+  to be divided by it too (`Outline::shared_near` in `ops/chamfer/corner_region.cc`).
