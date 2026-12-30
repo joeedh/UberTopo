@@ -3,7 +3,8 @@
 /* Lines of masts that are copies of finished assemblies, with wires between the copies
  * (docs/plans/2026-12-29-wires-between-copies.md): pieces of such graphs, and two graphs with masts of two kinds in one
  * line. data/proc/mast_line.* joins each pair of kinds, and data/proc/mast_line_merged.* puts the ends together with
- * `merge` (docs/plans/2026-12-29-merge-tables.md). All of it needs the ops of product_table(). */
+ * `merge` (docs/plans/2026-12-29-merge-tables.md). data/proc/mast_line_one.* has the whole line in one assembly
+ * (docs/plans/2026-12-29-one-line-object.md). All of it needs the ops of product_table(). */
 
 #include "proc_barriers_proof.h"
 #include "proc_gate.h"
@@ -45,6 +46,8 @@ struct LineMast {
   bool middle = false;
   /** The insulators are attached to the arms and not only placed on them. */
   bool attached = false;
+  /** The text of the column `material` of all parts. Null: there is no such column. */
+  const char *material = nullptr;
 };
 /** An assembly with the tables `poles`, `arms` and `insulators`. The insulators have the text column `slot`: which arm
  * and which place on it, `high/left`. An insulator has the connectors `wire`, `in` and `out`, a pole and an arm have
@@ -71,7 +74,11 @@ inline std::string add_line_mast(DefMaker &d, const LineMast &m)
                                               {"in", "wire", {0, 0.05, 0.4}},
                                               {"out", "wire", {0.1, 0.05, 0.4}}});
   const std::string origin = d.add("place.points", {{"points", place_list({{"o"}}, product_table())}});
-  const std::string poles = add_instances(d, origin, pole);
+  std::string poles = add_instances(d, origin, pole);
+  if (m.material) {
+    /* The arms and insulators get it from the connectors. */
+    poles = set_column(d, poles, "material", d.add("column.text", {{"rows", poles}, {"text", text_value(m.material)}}));
+  }
   const std::string heads = add_filter(d, add_connectors(d, poles), "connector_kind", "arm");
   const std::string arms = add_joint(d, add_instances(d, copy_column(d, heads, "connector", "arm"), arm), poles, "base",
                                      0, {{"name", text_value("pan")}});
@@ -111,20 +118,20 @@ namespace mast_line {
 constexpr int kPlaces = 0, kMasts = 1, kTowers = 2, kFree = 3, kTowerFree = 4, kEnds = 5, kTowerEnds = 6, kOutputs = 7;
 } // namespace mast_line
 
-/** The groups of both graphs: the plain mast, the tower, which has another arm below, and what finds the ends of the
- * wires. */
-inline std::vector<DefMaker> mast_line_groups()
+/** The groups of all graphs: the plain mast, the tower, which has another arm below, and what finds the ends of the
+ * wires. With @p materials, the kinds have the materials `steel` and `red steel`. */
+inline std::vector<DefMaker> mast_line_groups(bool materials = false)
 {
   const OpTable &t = product_table();
   DefMaker mast(t, "d1"), tower(t, "d2"), ends(t, "d3");
-  mast.out("assembly", add_line_mast(mast, {8, 1}), "parts");
-  tower.out("assembly", add_line_mast(tower, {10, 2, true, true}), "parts");
+  mast.out("assembly", add_line_mast(mast, {8, 1, false, false, materials ? "steel" : nullptr}), "parts");
+  tower.out("assembly", add_line_mast(tower, {10, 2, true, true, materials ? "red steel" : nullptr}), "parts");
   const std::string copies = ends.in("assembly", "copies"), rows = ends.in("coll", "places");
   ends.out("coll", add_line_ends(ends, copies, rows), "ends");
   return {mast, tower, ends};
 }
 
-/** What both roots begin with: the places, the copies of each kind, and the ends of their wires. */
+/** What all roots begin with: the places, the copies of each kind, and the ends of their wires. */
 struct TwoKinds {
   std::string places, masts, towers, from_masts, from_towers;
 };
@@ -224,7 +231,38 @@ inline std::vector<DefMaker> mast_line_merged_defs()
   return defs;
 }
 
-/* ---- Both graphs ---- */
+/* ---- data/proc/mast_line_one.* ---- */
+
+namespace mast_line_one {
+/** The outputs. `kLine` has the tables of the masts, those of the towers with `tower ` before their names, and
+ * `wires`. */
+constexpr int kPlaces = 0, kLine = 1, kFree = 2, kOutputs = 3;
+} // namespace mast_line_one
+
+/** The definitions of mast_line_one: the line of mast_line_merged as one assembly, whose parts have materials. */
+inline std::vector<DefMaker> mast_line_one_defs()
+{
+  const OpTable &t = product_table();
+  DefMaker d(t, "d4");
+  const TwoKinds line = add_two_kinds(d);
+  const std::string ends = add_merged(d, line.from_masts, line.from_towers);
+  JoinOptions once;
+  once.one_to_one = true;
+  const std::string pairs = add_equal_join(d, ends, ends, kNextMast, t, once);
+  const std::string wires = d.add("wire.span", {{"pairs", pairs},
+                                                {"sag", number(0.5)},
+                                                {"radius", number(0.01)},
+                                                {"material", text_value("wire")}});
+  const std::string masts = add_joined_parts(d, line.masts, line.towers, "tower ");
+  d.out("coll", line.places, "places");
+  d.out("assembly", d.add("assembly.add", {{"before", masts}, {"name", text_value("wires")}, {"items", wires}}), "line");
+  d.out("coll", rest_of(pairs), "free ends");
+  std::vector<DefMaker> defs = mast_line_groups(true);
+  defs.push_back(d);
+  return defs;
+}
+
+/* ---- All graphs ---- */
 
 /** A run of one of the graphs with its values. */
 struct MastLineBench : PoseBench {
@@ -237,7 +275,7 @@ struct MastLineBench : PoseBench {
   }
 };
 
-/** The texts of the files `mast_line.NAME.txt` or `mast_line_merged.NAME.txt`, by NAME: `graph`, `values` and
+/** The texts of the files `GRAPH.NAME.txt` of the graph in @p b, by NAME: `graph`, `values` and
  * `expected`. */
 inline std::map<std::string, std::string> mast_line_files(MastLineBench &b)
 {

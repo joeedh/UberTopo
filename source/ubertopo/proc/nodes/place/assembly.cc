@@ -584,4 +584,123 @@ bool add_assembly_table(OpTable &table, string &why)
   return table.add_op(std::move(op), why) >= 0;
 }
 
+/* ---- assembly.merge ---- */
+
+/* Whether no instance is in both. */
+static bool has_other_ids(const AssemblyTables &first, const AssemblyTables &second, string &why)
+{
+  struct Place {
+    int table, row;
+  };
+  litestl::util::Map<PersistentId, Place> places;
+  places.reserve(size_t(second.row_count()));
+  for (int t = 0; t < second.size(); t++) {
+    const IdArray &ids = *second.items(t).ids();
+    for (int row = 0; row < ids.size(); row++) {
+      places.insert(ids[row], Place{t, row});
+    }
+  }
+  for (int t = 0; t < first.size(); t++) {
+    const IdArray &ids = *first.items(t).ids();
+    for (int row = 0; row < ids.size(); row++) {
+      if (const Place *at = places.lookup_ptr(ids[row])) {
+        append(why, "the id ");
+        append_hash(why, ids[row]);
+        append(why, " is in both, in row ");
+        append_int(why, row);
+        append(why, " of the table ");
+        append_excerpt(why, view(first.name(t)));
+        append(why, " of first and in row ");
+        append_int(why, at->row);
+        append(why, " of the table ");
+        append_excerpt(why, view(second.name(at->table)));
+        append(why, " of second; an assembly can have each part only once");
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+static void assembly_merge(OpCall &call)
+{
+  constexpr int kFirst = 0, kSecond = 1, kPrefix = 2;
+  const AssemblyTables &first = call.object<AssemblyTables>(kFirst), &second = call.object<AssemblyTables>(kSecond);
+  const std::string_view prefix = view(call.input(kPrefix).value().s);
+  string message = op_says(call);
+  /* Tables without rows don't count for the limit of rows, so they have a limit of their own. */
+  if (int64_t(first.size()) + second.size() > kMostMergedTables) {
+    append(message, "first has ");
+    append_int(message, first.size());
+    append(message, " tables and second has ");
+    append_int(message, second.size());
+    append(message, ", but the result can have at most ");
+    append_int(message, kMostMergedTables);
+    return call.fail(std::move(message), kSecond);
+  }
+  if (!check_row_count(call, first.row_count() + second.row_count())) {
+    return;
+  }
+  string why;
+  if (!has_other_ids(first, second, why)) {
+    return call.fail(message + why, kSecond);
+  }
+
+  Vector<AssemblyTables::Table, 1> tables = first.tables();
+  Vector<std::string_view> taken;
+  for (const AssemblyTables::Table &t : first.tables()) {
+    taken.append(view(t.name));
+  }
+  std::sort(taken.begin(), taken.end());
+  for (const AssemblyTables::Table &t : second.tables()) {
+    if (int64_t(prefix.size()) + int64_t(t.name.size()) > kMostMergedName) {
+      append(message, "with prefix, the name of the table ");
+      append_excerpt(message, view(t.name));
+      append(message, " of second has more than ");
+      append_int(message, kMostMergedName);
+      append(message, " bytes");
+      return call.fail(std::move(message), kPrefix);
+    }
+    string name = make_string(prefix);
+    append(name, view(t.name));
+    if (std::binary_search(taken.begin(), taken.end(), view(name))) {
+      if (prefix.empty()) {
+        append(message, "first and second both have a table ");
+        append_excerpt(message, view(name));
+        append(message, "; set prefix, which is put before the names of second, for example to \"b \"");
+      }
+      else {
+        append(message, "the table ");
+        append_excerpt(message, view(t.name));
+        append(message, " of second gets the name ");
+        append_excerpt(message, view(name));
+        append(message, ", but first has a table with this name; use another prefix");
+      }
+      return call.fail(std::move(message), kPrefix);
+    }
+    tables.append(AssemblyTables::Table{std::move(name), t.items});
+  }
+  call.give(0, make_object(AssemblyTables(std::move(tables))));
+}
+
+bool add_assembly_merge(OpTable &table, string &why)
+{
+  const TypeId assembly = table.find_type(kAssemblyType);
+  if (assembly == kNoType) {
+    why = "assembly.merge needs the type assembly in the table first";
+    return false;
+  }
+  Value nothing;
+  nothing.type = kString;
+  OpDef op;
+  op.name = "assembly.merge";
+  op.inputs.append(InputDef{"first", assembly, false, Value()});
+  op.inputs.append(InputDef{"second", assembly, false, Value()});
+  op.inputs.append(InputDef{"prefix", kString, false, nothing});
+  op.outputs.append(OutputDef{"parts", assembly});
+  op.fn = assembly_merge;
+  op.tier = OpTier::Exact;
+  return table.add_op(std::move(op), why) >= 0;
+}
+
 } // namespace ubertopo::proc

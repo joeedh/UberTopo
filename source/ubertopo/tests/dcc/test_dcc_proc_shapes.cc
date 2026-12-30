@@ -102,7 +102,8 @@ const struct {
             {"assembly.table", 2, 1, 0},
             {"column_pair.add", 3, 1, 0},
             {"attr.join_equal", 4, 2, 3},
-            {"merge", 3, 1, 0}};
+            {"merge", 3, 1, 0},
+            {"assembly.merge", 3, 1, 0}};
 
 void check_types(const cd::NodeTypeRegistry &types)
 {

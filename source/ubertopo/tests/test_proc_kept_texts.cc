@@ -1,5 +1,5 @@
 /* The promise of PD-017: later versions still read these texts of procedural graphs, and get the same buildings,
- * power lines, barriers, ground with a road, plants, a fenced site, and two lines of masts with wires
+ * power lines, barriers, ground with a road, plants, a fenced site, and three lines of masts with wires
  * (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No program writes that folder.
  *
  * If this test fails, the reader or an op is wrong, and not the files. A change that needs another text gets another
@@ -69,6 +69,10 @@ constexpr Kept kKept[] = {
     {"mast-line-merged-1", "783cd1c795e091a21dfb0195383c6686", "1e219acc6567a0ea8f86ff4ed0957034",
      "474cf6dbc3f840230758195bba82a4b3",
      "8 [poles 6(1) arms 6(1) insulators 12(1)] [poles 2(1) arms 4(1) insulators 12(1)] [wires 18(15)] 6 24 11(3)", true},
+    {"mast-line-one-1", "6e4da208775bb7d506c10e7e0e175e6a", "2570a9cb5a601eb03a0b9877f4e88254",
+     "66f0dcb14651bd0b45aefae5e4b5dc33",
+     "8 [poles 6(1) arms 6(1) insulators 12(1) tower poles 2(1) tower arms 4(1) tower insulators 12(1) "
+     "wires 18(15)] 6", true},
 };
 
 /* Everything that the promise is about, written by the tests alone, so that no format of a value is part of it. */
