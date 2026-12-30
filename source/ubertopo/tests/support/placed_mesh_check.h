@@ -35,12 +35,29 @@ inline void add_corner(const double a[3], const double b[3], double n[3])
   }
 }
 
-/** From the loops of the bodies' faces. */
+/** Whether a face has to be drawn from behind: its front is in a space that is solid, and its back is not in one, but
+ * outside or in an empty space. The spaces are found by their ids. */
+inline bool seen_from_behind(const topo::Complex<geom::Lattice> &k, const BodyFace &face)
+{
+  const auto *said = topo::occupancy_column(k);
+  const auto is = [&](int side, topo::Occupancy what) {
+    bool found = false;
+    k.regions.for_each_live([&](uint32_t r) {
+      found = found || (r != 0 && k.regions.get<".id">()[r] == face.region[side] && (*said)[r] == uint8_t(what));
+    });
+    return found;
+  };
+  const bool open = face.region[1] == k.regions.get<".id">()[0];
+  return said && is(0, topo::Occupancy::Solid) && (open || is(1, topo::Occupancy::Empty));
+}
+
+/** From the loops of the bodies' faces, as they have to be drawn. */
 inline SumsByMaterial sums_of_bodies(std::span<const PlacedBody> bodies)
 {
   SumsByMaterial out;
   for (const PlacedBody &b : bodies) {
     for (const auto &[id, face] : faces_of(b.content().k, b.content())) {
+      const bool other_way = b.mirrored != seen_from_behind(b.content().k, face);
       double n[3] = {0, 0, 0}, on[3] = {0, 0, 0};
       int corners = 0;
       for (const auto &loop : face.loops) {
@@ -52,7 +69,7 @@ inline SumsByMaterial sums_of_bodies(std::span<const PlacedBody> bodies)
         }
         for (size_t i = 0; i < at.size(); i++) {
           const auto &p = at[i], &q = at[(i + 1) % at.size()];
-          b.mirrored ? add_corner(q.data(), p.data(), n) : add_corner(p.data(), q.data(), n);
+          other_way ? add_corner(q.data(), p.data(), n) : add_corner(p.data(), q.data(), n);
         }
         std::copy_n(at[0].data(), 3, on);
         corners += int(loop.size());
@@ -160,6 +177,7 @@ inline bool is_sound(const PlacedMesh &m, double least = 0.999)
       good = good && has_length_1(own);
       bent = bent || !std::equal(own, own + 3, p.normal);
     }
+    double whole[3] = {0, 0, 0}; /* of all triangles: a mean has to look to the same side */
     for (uint32_t t = p.first_index; t < index; t += 3) {
       double at[3][3], own[3] = {0, 0, 0};
       for (int k = 0; k < 3; k++) {
@@ -174,6 +192,7 @@ inline bool is_sound(const PlacedMesh &m, double least = 0.999)
       }
       for (int k = 0; k < 3; k++) {
         add_corner(at[k], at[(k + 1) % 3], own);
+        add_corner(at[k], at[(k + 1) % 3], whole);
       }
       const double area = std::sqrt(own[0] * own[0] + own[1] * own[1] + own[2] * own[2]);
       const auto fits = [&](const float *n) { return own[0] * n[0] + own[1] * n[1] + own[2] * n[2] > least * area; };
@@ -182,6 +201,7 @@ inline bool is_sound(const PlacedMesh &m, double least = 0.999)
         good = good && fits(m.normals.data() + 3 * size_t(m.indices[t + k]));
       }
     }
+    good = good && whole[0] * p.normal[0] + whole[1] * p.normal[1] + whole[2] * p.normal[2] > 0;
     const PlacedMesh::Face f = m.face(p.face);
     good = good && f.placement >= 0 && f.placement_id == m.placements[f.placement].id;
     const auto &k = static_cast<const Body &>(*m.placements[f.placement].body).k;
@@ -205,6 +225,42 @@ inline bool is_sound(const PlacedMesh &m, double least = 0.999)
   const uint32_t after = count > 0 ? m.faces - m.placements[count - 1].first_face : 0;
   good = good && (count == 0 || m.number(count - 1, after) == PlacedMesh::kNoFace);
   return good && vertex == m.vertex_count() && index == m.indices.size() && m.face(m.faces).placement == -1;
+}
+
+/** Whether a point is inside the drawn faces of one placement: a ray from there meets them an odd number of times. The
+ * fronts aren't asked, as they are what is tested. */
+inline bool is_inside(const PlacedMesh &m, int placement, const double at[3])
+{
+  /* a direction in which no edge of these graphs lies */
+  const double dir[3] = {0.3183, 0.5772, 0.7521};
+  bool inside = false;
+  for (size_t p = 0; p < m.parts.size(); p++) {
+    if (m.face(m.parts[p].face).placement != placement) {
+      continue;
+    }
+    for (uint32_t i = m.parts[p].first_index; i < m.index_end(p); i += 3) {
+      double e[2][3], s[3], h[3], q[3];
+      const float *a = &m.positions[3 * size_t(m.indices[i])];
+      for (int c = 0; c < 3; c++) {
+        e[0][c] = double(m.positions[3 * size_t(m.indices[i + 1]) + c]) - a[c];
+        e[1][c] = double(m.positions[3 * size_t(m.indices[i + 2]) + c]) - a[c];
+        s[c] = at[c] - a[c];
+      }
+      const auto cross = [](const double *x, const double *y, double *out) {
+        for (int c = 0; c < 3; c++) {
+          out[c] = x[(c + 1) % 3] * y[(c + 2) % 3] - x[(c + 2) % 3] * y[(c + 1) % 3];
+        }
+      };
+      const auto dot = [](const double *x, const double *y) { return x[0] * y[0] + x[1] * y[1] + x[2] * y[2]; };
+      cross(dir, e[1], h);
+      cross(s, e[0], q);
+      const double det = dot(e[0], h), u = dot(s, h) / det, v = dot(dir, q) / det;
+      if (det != 0 && u >= 0 && v >= 0 && u + v <= 1 && dot(e[1], q) / det > 0) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
 }
 
 /** The mesh in dump_shape()'s format (shape_dump.h), with a face for each triangle. */

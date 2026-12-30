@@ -21,6 +21,8 @@ struct TessellatedBody {
   /** The numbers of the names in Body::materials that drawn faces have, ascending. */
   Vector<uint32_t, 1> used;
   PreparedSurfaces surfaces;
+  /** Its faces that are drawn the other way round. */
+  TurnedFaces turned;
 
   /** Called once. @p body has to live as long as this. */
   void build(const Body &body);
@@ -44,6 +46,17 @@ inline std::string_view own_name(const Body &body, uint32_t own)
   return own < body.materials.size() ? text_of(body.materials[own]) : std::string_view();
 }
 
+/** The opposite direction, without a -0. */
+inline litestl::math::double3 opposite(const litestl::math::double3 &n)
+{
+  return litestl::math::double3(0.0 - n[0], 0.0 - n[1], 0.0 - n[2]);
+}
+/** The normal of the whole face @p p as it is drawn, in the body's own space. */
+inline litestl::math::double3 drawn_normal(const TessellatedBody &t, const topo::FaceMeshPart &p)
+{
+  return t.turned(p.face) ? opposite(p.normal) : p.normal;
+}
+
 /** A placement matrix turns, moves, mirrors, and scales by the same number in all directions. So it takes normals like
  * directions. The result has the length 1. */
 void turn_normal(const proc::FrameMatrix &m, const litestl::math::double3 &n, float out[3]);
@@ -55,7 +68,8 @@ struct PartBox {
 
   void add(const double at[3]);
 };
-/** Writes the vertices and indices of the face @p p of @p b into the places that @p part has for them in @p out.
+/** Writes the vertices and indices of the face @p p of @p b into the places that @p part has for them in @p out. A face
+ * that is drawn the other way round gets turned here. @p part has its drawn normal already.
  * @p bent is only working memory. */
 void write_part(const PlacedBody &b, const TessellatedBody &t, const topo::FaceMeshPart &p,
                 const DrawnFaces::Part &part, Vector<litestl::math::double3> &bent, DrawnFaces &out, PartBox &box);

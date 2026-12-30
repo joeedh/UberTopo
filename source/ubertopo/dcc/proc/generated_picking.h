@@ -79,6 +79,8 @@ private:
   /** By different body, and by placement: which of them. */
   mutable proc::Vector<shape::BodySearch, 1> searches_;
   mutable proc::Vector<uint32_t> search_of_;
+  /** By different body. The mesh keeps the bodies. */
+  mutable proc::Vector<shape::TurnedFaces> turned_;
   mutable std::unique_ptr<const shape::PlacedFaces> faces_;
 };
 

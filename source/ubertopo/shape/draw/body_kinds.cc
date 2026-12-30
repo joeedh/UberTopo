@@ -58,7 +58,7 @@ bool mesh_key(const PlacedBody &b, const TessellatedBody &t, Vector<double3> &be
       }
     }
     const bool curved = face.status == topo::TessFaceStatus::Surfaced;
-    h.u32(p.face).u32(t.used_of(p.face)).boolean(curved);
+    h.u32(p.face).u32(t.used_of(p.face)).boolean(curved).boolean(t.turned(p.face));
     h.u64(face.pts.size()).raw_bytes(face.pts.data(), face.pts.size_bytes());
     h.u64(face.tris.size()).raw_bytes(face.tris.data(), face.tris.size_bytes());
     bent.clear();
@@ -95,7 +95,7 @@ std::shared_ptr<const BodyMesh> make_mesh(const PlacedBody &placed, const Tessel
     part.first_index = p.first_index;
     part.face = p.face;
     part.material = t.used_of(p.face);
-    turn_normal(b.matrix, p.normal, part.normal);
+    turn_normal(b.matrix, drawn_normal(t, p), part.normal);
     PartBox box;
     write_part(b, t, p, part, bent, *m, box);
     m->box.add(box.lo);

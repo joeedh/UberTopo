@@ -9,6 +9,8 @@
  *   exact coordinates. On a curved surface each is the surface's own, so that no line shows where two blocks of ground
  *   or two pieces of a road meet (surface_normals.h).
  * - A mirrored placement turns the triangles round, so that their front stays outside.
+ * - A face with a solid in front of it and air behind it, such as the bottom of an extruded solid block, is drawn the
+ *   other way round (TurnedFaces). So a solid is seen from every side.
  * - A body is split into triangles once, whatever sizes it has. In a flat face that makes no difference. On a curved one
  *   the distance between a triangle and the surface grows with the size, as every other length does.
  * - Wires have no faces, so they are only counted here. wire_list.h makes thin tubes of them.
@@ -29,7 +31,7 @@
 namespace ubertopo::shape {
 
 /** Goes into the key of a mesh, beside what it was made of. It has to change when the same bodies give another mesh. */
-inline constexpr uint32_t kPlacedMeshVersion = 4;
+inline constexpr uint32_t kPlacedMeshVersion = 5;
 
 /** A body, and where it stands. */
 struct PlacedBody {
