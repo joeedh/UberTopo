@@ -1,6 +1,6 @@
 # Plan: one click selects a whole power line
 
-- **Status:** draft 3. The owner answered both questions on 2026-12-30 ([PD-050](../procedural-decisions.md#pd-050-one-object-for-a-whole-line-and-assemblymerge-2026-12-30)): one object, and the op now. Draft 1 was [pressure-tested](2026-12-29-one-line-object/pressure-test.md). The op was tested with a prototype after that, and [stage 1 is built](2026-12-29-one-line-object/stage-1-op.md).
+- **Status:** draft 3. The owner answered both questions on 2026-12-30 ([PD-050](../procedural-decisions.md#pd-050-one-object-for-a-whole-line-and-assemblymerge-2026-12-30)): one object, and the op now. Draft 1 was [pressure-tested](2026-12-29-one-line-object/pressure-test.md). The op was tested with a prototype after that, and both stages are built: [the op](2026-12-29-one-line-object/stage-1-op.md) and [forgedcc](2026-12-29-one-line-object/stage-2-forgedcc.md).
 - **Where it comes from:** the owner approved that a click on a wire selects the object ([PD-039](../procedural-decisions.md#pd-039-wires-as-copies-two-simple-answers-2026-12-26)), so that a click selects the whole power line. The line with [two kinds of mast](2026-12-29-merge-tables.md) shows its masts, towers and wires as three objects. A click there selects only one of the three.
 
 ## The idea
