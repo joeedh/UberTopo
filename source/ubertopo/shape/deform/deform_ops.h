@@ -2,7 +2,7 @@
 
 /* The ops that turn or bend a shape along an axis (docs/plans/2026-12-29-graph-bending/ops.md). */
 
-#include "ubertopo/shape/deform/move_bands.h"
+#include "ubertopo/shape/deform/band_inputs.h"
 
 namespace ubertopo::shape {
 
@@ -41,10 +41,5 @@ namespace ubertopo::shape {
  * - At 360 degrees the two ends would meet, which the op refuses. Beyond that they stand in each other, which only
  *   `check` = `full` finds. The op doesn't check volumes. */
 bool add_deform_ops(proc::OpTable &table, proc::string &why);
-
-/** The formula of shape.twist (BandFormula). */
-double3 twist(const double3 &p, double length, double angle);
-/** The formula of shape.bend (BandFormula): z goes towards x. */
-double3 bend(const double3 &p, double length, double angle);
 
 } // namespace ubertopo::shape

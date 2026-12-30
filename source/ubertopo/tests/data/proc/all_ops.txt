@@ -147,6 +147,8 @@ op column_pair.add 1 exact optional before:column_pair in column:string in other
 op attr.join_equal 1 exact in items:coll in from:coll optional before:column_pair in one_to_one:bool=false param columns:column_pair structural prefix:string structural ref:string out match:coll out rest:coll
 op merge 1 exact in first:coll in second:coll in common_only:bool=false out items:coll
 op assembly.merge 1 exact in first:assembly in second:assembly in prefix:string="" out parts:assembly
+op place.twist 1 exact in items:coll optional axis:frame in angle:float in extent:float in bands:int=0 out items:coll out end:frame
+op place.bend 1 exact in items:coll optional axis:frame in angle:float in extent:float in bands:int=0 out items:coll out end:frame
 op terrain.grid 1 exact in spacing:float in margin:int=10 param heights:height_grid out terrain:terrain
 op terrain.body 1 exact in terrain:terrain in block:int=10 in material:string in depth:float=20 in earth:string="earth" out body:body
 op ground.height 1 exact in terrain:terrain in at:coll out height:column out normal:column

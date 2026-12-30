@@ -73,6 +73,8 @@ const struct {
             {"body.set_columns", 2, 1, 1},
             {"shape.twist", 5, 2, 0},
             {"shape.bend", 5, 2, 0},
+            {"place.twist", 5, 2, 0},
+            {"place.bend", 5, 2, 0},
             {"wire.span", 5, 1, 0},
             {"assembly.add", 3, 1, 0},
             {"switch.assembly", 3, 1, 0},

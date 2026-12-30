@@ -35,9 +35,9 @@ BandCuts::BandCuts(OpCall &call, const Shape &s, const Bands &bands)
 }
 
 /* The bands are wider than twice kOnCut, so a height is near one cut at most. */
-uint32_t BandCuts::level_of(double height) const
+uint32_t Bands::level_of(double height) const
 {
-  int low = 0, high = bands_.count + 1; /* how many cuts are below the height, and not near it */
+  int low = 0, high = count + 1; /* how many cuts are below the height, and not near it */
   while (low < high) {
     const int middle = (low + high) / 2;
     if (cut_at(middle) < height - kOnCut) {
@@ -47,7 +47,17 @@ uint32_t BandCuts::level_of(double height) const
       high = middle;
     }
   }
-  return uint32_t(2 * low) + (low <= bands_.count && cut_at(low) <= height + kOnCut ? 1 : 0);
+  return uint32_t(2 * low) + (low <= count && cut_at(low) <= height + kOnCut ? 1 : 0);
+}
+
+double3 local_place(const FrameMatrix &axis, const double3 &metres)
+{
+  const double3 from(metres[0] - axis.m[0][3], metres[1] - axis.m[1][3], metres[2] - axis.m[2][3]);
+  double3 out;
+  for (int c = 0; c < 3; c++) {
+    out[c] = from[0] * axis.m[0][c] + from[1] * axis.m[1][c] + from[2] * axis.m[2][c];
+  }
+  return out;
 }
 
 /* Appends the new points of an edge in the direction from one end to the other. It makes them the first time.
@@ -234,11 +244,8 @@ bool BandCuts::run()
     Point out;
     out.id = (*s_.point_ids())[i];
     out.place = double3(p.x * kStep, p.y * kStep, p.z * kStep);
-    const double3 from(out.place[0] - frame_.m[0][3], out.place[1] - frame_.m[1][3], out.place[2] - frame_.m[2][3]);
-    for (int c = 0; c < 3; c++) {
-      out.local[c] = from[0] * frame_.m[0][c] + from[1] * frame_.m[1][c] + from[2] * frame_.m[2][c];
-    }
-    out.level = level_of(out.local[2]);
+    out.local = local_place(frame_, out.place);
+    out.level = bands_.level_of(out.local[2]);
     points_.append(out);
   }
   for (int face = 0; face < s_.faces().size(); face++) {
