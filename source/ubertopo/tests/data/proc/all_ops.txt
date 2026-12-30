@@ -92,6 +92,7 @@ op corner.add 1 exact optional before:corner in key:string in x:float in y:float
 op profile.make 1 exact optional before:corner param corners:corner out profile:profile
 op profile.rect 1 exact in width:float=10 in depth:float=10 out profile:profile
 op frame.fit 1 exact in profile:profile out profile:profile out frame:frame
+op profile.inset 1 exact in profile:profile in distance:float out profile:profile
 op extrude 1 exact in profile:profile in storeys:coll in base:float=0 in parapet:float=0 out shape:shape
 op shape.faces 1 exact in shape:shape out faces:coll
 op shape.set_faces 1 exact in shape:shape in faces:coll out shape:shape

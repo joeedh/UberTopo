@@ -1,4 +1,4 @@
-/* profile.make and profile.rect, and the table. */
+/* profile.make and profile.rect, and the table. frame.fit and profile.inset have files of their own. */
 
 #include "ubertopo/shape/profile/profile_ops.h"
 
@@ -145,7 +145,9 @@ bool add_profile_ops(OpTable &table, string &why)
          add("profile.rect", {InputDef{"width", kFloat, false, ten}, InputDef{"depth", kFloat, false, ten}},
              {{"profile", profile}}, {}, profile_rect) &&
          add("frame.fit", {InputDef{"profile", profile, false, Value()}}, {{"profile", profile}, {"frame", frame}}, {},
-             frame_fit);
+             frame_fit) &&
+         add("profile.inset", {InputDef{"profile", profile, false, Value()}, InputDef{"distance", kFloat, false, Value()}},
+             {{"profile", profile}}, {}, profile_inset);
 }
 
 } // namespace ubertopo::shape

@@ -49,6 +49,7 @@ const struct {
             {"profile.make", 1, 1, 1},
             {"profile.rect", 2, 1, 0},
             {"frame.fit", 1, 2, 0},
+            {"profile.inset", 2, 1, 0},
             {"corner.add", 5, 1, 0},
             {"extrude", 4, 1, 0},
             {"shape.faces", 1, 1, 0},

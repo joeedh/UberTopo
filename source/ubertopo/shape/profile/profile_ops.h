@@ -8,5 +8,7 @@ namespace ubertopo::shape {
 
 /** frame.fit, in frame_fit.cc. */
 void frame_fit(proc::OpCall &call);
+/** profile.inset, in inset.cc. */
+void profile_inset(proc::OpCall &call);
 
 } // namespace ubertopo::shape

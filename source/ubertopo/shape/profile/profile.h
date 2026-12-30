@@ -98,8 +98,8 @@ proc::ObjectPtr make_profile(Vector<Corner> corners, proc::string &why);
 /** The ids of the corners are the value's elements. */
 proc::TypeFns profile_fns();
 
-/** Adds the types `profile` and `corner`, and the ops profile.make, profile.rect, frame.fit and corner.add. The table
- * needs the types `coll` and `frame` first (add_collection_types() and add_frame_ops()). */
+/** Adds the types `profile` and `corner`, and the ops profile.make, profile.rect, frame.fit, profile.inset and
+ * corner.add. The table needs the types `coll` and `frame` first (add_collection_types() and add_frame_ops()). */
 bool add_profile_ops(proc::OpTable &table, proc::string &why);
 
 } // namespace ubertopo::shape
