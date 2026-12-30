@@ -149,11 +149,9 @@ struct DrawnTop {
     const double a = p.width / 2, b = p.depth / 2, reach = std::hypot(a, b) + 2 * DrawnPlace::kFar;
     DrawnPlace out;
     for (const Triangle &t : all) {
-      std::vector<Corner> shape;
       double lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
       for (const Corner &v : t.v) {
         const double x = v.x - p.x, y = v.y - p.y;
-        shape.push_back({x * c + y * s, y * c - x * s, v.z});
         lo[0] = std::min(lo[0], x);
         hi[0] = std::max(hi[0], x);
         lo[1] = std::min(lo[1], y);
@@ -161,6 +159,11 @@ struct DrawnTop {
       }
       if (lo[0] > reach || lo[1] > reach || hi[0] < -reach || hi[1] < -reach) {
         continue;
+      }
+      std::vector<Corner> shape;
+      for (const Corner &v : t.v) {
+        const double x = v.x - p.x, y = v.y - p.y;
+        shape.push_back({x * c + y * s, y * c - x * s, v.z});
       }
       if (t.is_road) {
         out.road = deepest(shape, a, b, out.road);
