@@ -99,7 +99,7 @@ op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in 
 | `terrain.level_mouth` gives the final ground (output 301), also for the buildings, the fence, the gate, the masts and the lamps | `d5/130` |
 | New outputs: the lanes (313), the draped line of the drive's body (314) and the mouth (315) | `d5` |
 | `corridor.fit` uses the new lanes | `d13/41` |
-| The closing piece, after `corridor.keep_clear`. It is added to the output `site` with the name `drive end` | `d13/47` to `50`, `56` |
+| The closing piece, from the corridor of `corridor.fit`. It is added to the output `site` with the name `drive end` | `d13/47` to `50`, `56` |
 
 - **Moving the road** then moves the end of the drive too. Before, a strip of grass opened.
 - **All 18 site plans of the tests** build this way [run]. [What stage 3 found](#what-stage-3-found) has the numbers.
@@ -135,7 +135,7 @@ Measured with throwaway programs on the drawn triangles of the 18 site plans, an
 - **Faces:** the ground has 347 instead of 351, because the wider slopes cover four faces of grass. The drive has 118 instead of 142, because it is shorter. All others keep their ids. The new part has 502.
 - **Plants:** none is added, goes, or moves sideways. In the site plans 1 to 4 trees change their height, by at most 7 mm. Fence, gate, lamps, masts and buildings don't move.
 - **`corridor.keep_clear`** refuses a road that comes more than 21.36 m nearer, instead of 23.20 m. From about 20.6 m on, the leaves of the gate stand in the drive, and only `ubertopo.generated.overlaps` finds that.
-- **A road that is too near now empties the compound too,** because its part `drive end` needs the finished road. Before, only the ground and the plants were empty. An output of its own for the piece would avoid that, but then a click on it wouldn't select the site.
+- **A road that is too near still empties only the ground and the plants.** The piece is made from the corridor before `corridor.keep_clear`, which gives the same corridor or an error. The approved plan had it after that, and then the compound was empty too.
 - **Times of the graph:** a first run takes 220 instead of 185 ms, a moved building 137 instead of 121 ms, and the gate the same as before.
 
 ## What the pressure test changed
