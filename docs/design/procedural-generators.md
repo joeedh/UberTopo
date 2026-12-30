@@ -66,7 +66,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
 - **State:** built. The graphs are `building.graph.txt` and `house.graph.txt` in `source/ubertopo/tests/data/proc/`. They differ from the description above:
   - a graph makes one building. Since plan 9 a group can run it for each row of a table with places and sizes (PD-023), for rectangles;
   - all storeys have the same outline;
-  - pitched roofs need a rectangular plan.
+  - pitched roofs needed a rectangular plan at first. Since [plan 10](../plans/2026-12-30-other-outlines/stage-2-roofs.md), gable and hip roofs work on any outline.
 
 ### G2. Barriers and power lines
 - **Output:** fences (sheets with a porosity attribute), noise and perimeter walls, rows of poles or simple
@@ -134,7 +134,8 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
   *projected* faces (`BuildPolicy::allow_projectable_faces`, `topo/builder.h`).
 - A vertical wall is always exact. A window in a wall that isn't along an axis usually isn't: its corners get
   rounded off the plane. The same goes for pitched roofs on irregular plans, mitred sweeps and tapered poles.
-  The slopes that `roof.pitched` makes on a rectangle along the axes are always exact.
+  The slopes that `roof.pitched` makes on a rectangle along the axes are always exact. On other outlines they can be
+  a few millimetres off, and are projected faces ([more](procedural-buildings.md#pitched-roofs)).
 - **Proposed:** build each building in its own axis-aligned frame (`frame.fit`), and opt in to projected faces
   for the rest.
 - The builder refuses wires lying in a projected face, so imprinting an opening there is unlikely to work.

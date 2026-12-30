@@ -23,7 +23,7 @@
    - **a. The ends of wings, chosen by the op. Recommended.** An end is a wall whose two neighbours run back from it nearly parallel (within 20 degrees). An L-shaped house gets two gables, a T-shaped one three, and a cut-off corner none [run].
      - If a corner is cut off, the end beside it gets a sloped roof instead of a gable.
    - b. The user chooses each wall. That needs a new input, which ops in saved graphs can't get before [migrations](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) are built. It can be added later.
-3. **May very finely divided round outlines be refused?** Circles of up to 80 sides worked at pitches of 0.5 and 1. From 96 sides on, about a third failed [run].
+3. **May very finely divided round outlines be refused?** Circles of up to 80 sides worked at pitches of 0.5 and 1. From 96 sides on, about a third failed, and half at a pitch of 3 [run].
    - **a. Yes, with an error that asks for fewer sides. Recommended.** A round tower looks smooth with 32 to 48.
    - b. No. Round roofs then need a calculation of their own, which would be a plan of its own.
 4. **May the example `small_site` change?** One of its buildings would become L-shaped with a pitched roof.
@@ -51,24 +51,24 @@ op roof.pitched 1 exact in shape:shape in kind:roof_kind=gable in pitch:float=0.
 - **`hip`:** one slope for each side. Its lower edge is the top of the wall.
 - **`gable`:** as `hip`, but the end of a wing becomes an upright wall, and the ridge runs on to it. The conditions:
   - The slope is a triangle between two outward corners, and only three slopes meet at its tip.
-  - Its two neighbours are nearly parallel, and each is at least half as long as the end itself.
+  - Its two neighbours are nearly parallel, and each is at least half as long as the end itself. 1 cm less is allowed, as rounding decided otherwise where it is exactly half.
   - The shortest ends come first, and two neighbouring walls never both become gables.
 - **`shed` on other outlines stays an error.** A single slope over an L shape has no clear low side.
 - **Rounding needs three extra steps.** All points lie on a grid of 0.12 mm.
   - *Without them,* about 1 in 10 roofs failed the full check of `body.finish` if an outline with right angles was turned by an odd angle [run]. Sides that should be parallel were slightly crooked, which left slivers.
   - *Step 1:* sides that are parallel, square to each other or on one line but for the rounding are treated as exactly so.
   - *Step 2:* ridge points closer than 1 mm become one. If that gives a fault, it tries 0, 3, 10 and 30 mm, and then all of them without step 1.
-  - *Step 3:* the rounded slopes are checked in plan, and no point may be more than 5 mm off its slope.
-- **How often roofs fail with these steps** [run], out of random outlines with straight sides, and of rectangles with one to four rounded corners:
+  - *Step 3:* the rounded slopes are checked in plan, divided into the same triangles that `body.finish` makes. No point may be more than 5 mm off its slope.
+- **How many roofs the op refuses with these steps** [run], out of random outlines with straight sides, and of rectangles with one to four rounded corners. All others passed the full check:
 
   | Pitch | Straight sides | Rounded corners |
   |---|---|---|
-  | 0.5 | 0 of 1,511 | 1 of 576 |
-  | 1 | 0 of 1,501 | 1 of 576 |
-  | 3 | 1 of 1,490 | 13 of 576 |
+  | 0.5 | 0 of 1,511 | 0 of 576 |
+  | 1 | 0 of 1,501 | 0 of 576 |
+  | 3 | 0 of 1,490 | 3 of 576 |
 
-- **At pitches of 3 and more, two slopes can lie on each other** without the op noticing. `body.finish` refuses that with `check=full`, but not always with `quick` [run]. `small_site` uses `quick` [read].
-- **Slopes aren't always exactly flat.** On outlines along the axes they were, at pitches of 0.5, 1 and 3. Otherwise about a third were off, by at most 1.2 mm on straight outlines and 5 mm on round ones [run]. `body.finish` takes them and counts them in `bent`.
+- **Two steep slopes can't lie on each other any more.** The prototype didn't notice that at pitches of 3 and more, and failed in up to 13 of 576 cases. The check of step 3 finds it, and then the next width is tried ([stage 2](2026-12-30-other-outlines/stage-2-roofs.md)).
+- **Slopes aren't always exactly flat.** On outlines along the axes they were, at pitches of 0.5, 1 and 3. Otherwise about two thirds of the slopes were off, by at most 1.8 mm on straight outlines and 5 mm on round ones [run]. `body.finish` takes them and counts them in `bent`.
 - **Ids and names:** as today. A slope's id comes from the corner where its side starts, and that of a ridge point from the sides that meet there. Classes are `roof` and `gable`, and the space is `attic`.
 
 | Refused | Why |
@@ -153,7 +153,7 @@ A fresh agent got the plan and the code and tried to prove it wrong, partly with
 - **Errors in between remain** when a courtyard comes close to a wall. The plan now says so.
 - **The key with `:2` could occur twice** after two moves in a row. Pieces are numbered now, and used numbers are skipped.
 - **512 corners were too slow.** The limit is 256.
-- **`body.finish` with `quick` doesn't catch every bad steep roof.** That is now a stated limit.
+- **`body.finish` with `quick` doesn't catch every bad steep roof.** Draft 2 had that as a limit. Since stage 2, the op finds them itself.
 - **The example needed more changes than listed:** another input for `d1`, no parapet, and a corner `a` for the door.
 - **The height limit forgot the tips of gables,** which can be higher than the ridge.
 
@@ -165,7 +165,7 @@ A fresh agent got the plan and the code and tried to prove it wrong, partly with
 - The ids of ridge points didn't collide in 3,000 outlines [run].
 
 **Still to check while building:**
-- Drawing and texture coordinates of slopes that aren't quite flat.
+- Drawing and texture coordinates of slopes that aren't quite flat. *Checked in [stage 2](2026-12-30-other-outlines/stage-2-roofs.md#drawing-and-overlaps).*
 - The replacement for `atan2`.
 - Overlaps and plants around an L-shaped building.
 - Saving and loading.

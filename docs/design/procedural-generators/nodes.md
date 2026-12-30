@@ -121,7 +121,7 @@ and [procedural-placements.md](../procedural-placements.md) says how to use them
 | `shape.set_faces` | Op | Shape, Coll of faces → Shape | Writes columns back, such as the material. The table may have only some of the faces | Kept | G1 |
 | `shape.empty` | Op | → Shape | A shape without faces, for `switch.shape` | – | G1 |
 | `face.openings` | Op | Shape, Coll of openings, depth → Shape | Cuts holes into walls and adds panes and reveals. Checks that nothing overlaps or meets | (opening), (opening, side) | G1 |
-| `roof.pitched` | Op | Shape, kind, pitch → Shape | Gable, hip or shed roof on a rectangular plan, with an attic. Refuses other plans | (corner where the eave starts) | G1 |
+| `roof.pitched` | Op | Shape, kind, pitch → Shape | Gable or hip roof on any outline, or a shed roof on a rectangle, with an attic ([guide](../procedural-buildings.md#pitched-roofs)) | (corner where the eave starts) | G1 |
 | `body.finish` | Op | Shape, occupancy inside; parameter: quick or full check → Body, number of bent faces | Builds the complex with its regions, states them empty or solid, and checks | Kept | all |
 | `proto.make.body`, `switch.shape`, `switch.body` | Op | See stage 0 | The ops of stage 0 for the types `shape` and `body` | See stage 0 | all |
 
