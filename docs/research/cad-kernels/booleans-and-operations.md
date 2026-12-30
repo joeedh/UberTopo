@@ -157,6 +157,9 @@ cover polygons, road edges, water bodies, lane markings.
   plane-based geometry.
 - **Recommendation.** No rolling-ball fillet engine. Chamfers are exact. Bevels
   are a visual-LOD post-process.
+- **Since this was written:** [design/blends.md](../../design/blends.md) proposes
+  analytic fillets and chamfers in the exact model, still without a general
+  rolling-ball engine.
 
 ## 5. Sweeps and extrusions along curves (roads, walls, rails, pipes, rivers)
 

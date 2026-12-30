@@ -9,6 +9,7 @@ Everything under `docs/research/`. Update this file whenever a research document
 - [uv-unwrapping.md](uv-unwrapping.md) — UV unwrapping: parameterization methods (Tutte, LSCM, ABF++, ARAP, SLIM, BFF), quality metrics, charting, packing, UDIM and lightmap conventions, with sources
 
 - [instance-transform-models.md](instance-transform-models.md) — Survey: what Maya, 3ds Max, Houdini, Fusion 360, SolidWorks, Onshape and USD store for the transform of an instance (pivots, scale, mirroring, order), and what that suggests for the placement record
+- [corner-patches.md](corner-patches.md) — Research for OQ-2 of design/blends.md: which surface closes a fillet corner; recommends an N-sided corner-interpolant transfinite patch; kernels, patents, errors found in blends.md §5
 - [surface-intersection.md](surface-intersection.md) — Research, not scheduled: certified surface–surface intersection and a proposed curve kind; OI-SSI-1 to -5
 - [point-set-relaxation.md](point-set-relaxation.md) — Survey, not scheduled: dart throwing and particle relaxation for blue or green noise on surfaces; OI-PS-1 to -5
 - [uv-xl-factorization.md](uv-xl-factorization.md) — Factorizing very large UV charts (W9b step 1): measurements and the supernodal LDLᵀ design, since built
