@@ -296,7 +296,8 @@ Graphs often make parts from a table with a row for each building or lamp. `rowK
 ## Old documents
 
 - **Later versions load documents with these blocks** ([PD-017](../procedural-decisions.md#pd-013-to-pd-017-the-evaluator-cores-five-questions-2026-12-23)), but may show something else ([PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)). What isn't promised is in [procedural-ir-text.md](procedural-ir-text.md#old-texts).
-- Two saved documents are kept in `source/ubertopo/tests/data/proc/kept/documents/`. `test_dcc_proc_generated_kept` loads them. They are never written again. `NOTE.txt` there says how to add another.
+- **If an op has changed since,** its nodes are migrated while the file is read ([procedural-migrations.md](procedural-migrations.md)). The document doesn't count as changed. If a node can't be migrated, the block's error says which and why, and the file keeps it.
+- Saved documents are kept in `source/ubertopo/tests/data/proc/kept/documents/`, one for each pair of kept texts. `test_dcc_proc_generated_kept` loads them. They are never written again. `NOTE.txt` there says how to add another.
 
 ## Commands
 
