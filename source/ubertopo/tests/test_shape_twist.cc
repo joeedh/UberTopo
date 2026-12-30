@@ -526,8 +526,10 @@ void test_random(int count, uint64_t from)
       kind = "facade";
       const int storeys = 1 + r.below(4);
       const double height = r.in(2.6, 4);
-      make = facade(turned(r.chance(0.5) ? kEll : plan(12, 9), r.in(0, 6)), equal_storeys(storeys, height),
-                    r.chance(0.5) ? Ground::Door : Ground::Windows);
+      /* one after the other: compilers evaluate the arguments of a call in different orders */
+      const Ground ground = r.chance(0.5) ? Ground::Door : Ground::Windows;
+      const double heading = r.in(0, 6);
+      make = facade(turned(r.chance(0.5) ? kEll : plan(12, 9), heading), equal_storeys(storeys, height), ground);
       t.at = {r.in(-2, 2), r.in(-2, 2), r.in(-1, height * storeys / 2)};
       t.z = {r.in(-0.4, 0.4), r.in(-0.4, 0.4), 1};
       t.extent = r.chance(0.5) ? 0 : r.in(0.4, 1) * height * storeys;
@@ -546,7 +548,8 @@ void test_random(int count, uint64_t from)
       t.x = {0, 0, 1};
       t.extent = r.chance(0.5) ? 0 : r.in(0.3, 1) * length;
     }
-    t.degrees = r.in(1, 180) * (r.chance(0.5) ? 1 : -1);
+    const double turn = r.in(1, 180);
+    t.degrees = r.chance(0.5) ? turn : -turn;
     /* the body before the twist has to be good */
     TwistBench b(make, {0, t.extent, t.bands, t.at, t.x, t.z}, true);
     if (!b.attempt()) {

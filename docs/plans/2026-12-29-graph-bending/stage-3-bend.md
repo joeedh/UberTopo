@@ -90,7 +90,7 @@ Names, order, defaults, directions, the number of bands, `extent` 0, empty shape
 
 - **How the ops are used:** with and without `axis`, with `extent` and with 0, with given and automatic bands, both signs, a part that goes on beyond the bend, lamp heads on `end`, and an empty shape.
 - **All older ops that no kept text had are in it:** `series.each`, `vec.make2`, `vec.split3`, `frame.split`, `column.split_frame`, `switch.proto`, `switch.body`, `place.move`, `shape.empty`, `bend_point.add` and `lane_width.add`. With `column_name.add` and `attr.remove`, which the mast lines have, [the list of 13](../2026-12-28-small-site-outcome/stage-7-end.md#older-ops-that-no-kept-text-has) is done.
-- **The hashes come from one compiler only,** clang-cl on Windows. CI has to confirm them, and the 6 fixed hashes in `test_shape_bend`, with the other compilers.
+- **The hashes are the same with three compilers:** clang-cl on Windows, and clang 19 and gcc 14 on Linux. So are the 6 fixed hashes in `test_shape_bend`. CI has yet to confirm MSVC and the other settings.
 - An output of type `vec2` is written with its two numbers now when results are compared. No older kept text has one.
 
 ## What was run
@@ -104,6 +104,8 @@ With clang-cl on Windows, in RelWithDebInfo. Only affected tests ran. The rest i
 | `test_proc_curved_street`, `test_proc_kept_texts`, `test_shape_all_ops`, `test_shape_mast_wires` | Pass |
 | `test_dcc_proc_shapes`, with coredcc | Passes. It registers `proc.shape.bend` and compares its inputs and outputs |
 | `test_shape_bend --cases 1500 1000`, as an experiment | 1,481 bent, 2 refused at the centre, 17 by the full check, none wrong |
+
+- **On Linux,** with clang 19 and gcc 14, all of these tests except `test_dcc_proc_shapes` pass too. Before that, some tests depended on the order in which a compiler evaluates the arguments of a call. `test_shape_twist` tried other random shapes there, and the text of `mast_line_merged` had its nodes in another order.
 
 **Mistakes made on purpose:** 14 in the op and in `move_bands()`, and all were found by `test_shape_bend`. Among them were a wrong sign, a limit of the radius that was 0.5 % too high or 2 % too low, only old points counted, `end` not turned, and the usual formula for small angles.
 

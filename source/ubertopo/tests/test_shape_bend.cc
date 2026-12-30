@@ -506,8 +506,10 @@ void test_random(int count, uint64_t from)
       kind = "facade";
       const int storeys = 1 + r.below(4);
       const double height = r.in(2.6, 4);
-      make = facade(turned(r.chance(0.5) ? kEll : plan(12, 9), r.in(0, 6)), equal_storeys(storeys, height),
-                    r.chance(0.5) ? Ground::Door : Ground::Windows);
+      /* one after the other: compilers evaluate the arguments of a call in different orders */
+      const Ground ground = r.chance(0.5) ? Ground::Door : Ground::Windows;
+      const double heading = r.in(0, 6);
+      make = facade(turned(r.chance(0.5) ? kEll : plan(12, 9), heading), equal_storeys(storeys, height), ground);
       t.at = {r.in(-2, 2), r.in(-2, 2), r.in(-1, height * storeys / 2)};
       const double slant = r.chance(0.5) ? 0 : 0.4;
       t.z = {r.in(-slant, slant), r.in(-slant, slant), 1};
@@ -531,7 +533,8 @@ void test_random(int count, uint64_t from)
     }
     /* up to a third beyond what always has room */
     const double most = std::min(300.0, 1.3 * t.extent / reach / kDegree);
-    t.degrees = r.in(0.1, 1) * most * (r.chance(0.5) ? 1 : -1);
+    const double size = r.in(0.1, 1) * most;
+    t.degrees = r.chance(0.5) ? size : -size;
     BendBench b(make, {0, t.extent, 0, t.at, t.x, t.z}, true);
     if (!b.attempt()) {
       not_made++;
