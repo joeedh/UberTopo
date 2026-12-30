@@ -297,7 +297,12 @@ void test_kept()
       continue;
     }
     World w(false);
-    UT_CHECK(w.load(file) && all_migrated(w));
+    if (!w.load(file) || !all_migrated(w)) {
+      fprintf(stderr, "%s.document can't be read any more. How an op changes: docs/design/procedural-migrations.md\n",
+              want.name);
+      UT_CHECK(false);
+      continue;
+    }
     UT_CHECK(same(shown_by(w, want), std::string(text.begin(), text.end())));
     /* a kept text is what its document gives, also after both are of new versions */
     const Text now = texts_of(w);
