@@ -101,7 +101,10 @@ target_link_libraries(ubertopo_topo PUBLIC ubertopo_spatial ubertopo_curves uber
 # ops/: modeling operators as plain functions, and a complex from flat arrays (forgedcc's
 # docs/plans/2026-12-22-script-geometry.md §3.7). A run part: no coredcc.
 add_library(ubertopo_ops STATIC ops/mesh_arrays.cc ops/primitives.cc ops/extrude.cc ops/hole.cc ops/add_face.cc
-  ops/triangulate.cc ops/bands.cc)
+  ops/triangulate.cc ops/bands.cc
+  ops/chamfer/corner.cc ops/chamfer/corner_divide.cc ops/chamfer/corner_fill.cc ops/chamfer/corner_log.cc
+  ops/chamfer/corner_meet.cc ops/chamfer/corner_region.cc
+  ops/chamfer/corner_ring.cc ops/chamfer/corner_search.cc)
 target_link_libraries(ubertopo_ops PUBLIC ubertopo_topo)
 
 # shape/: outlines, shapes and the bodies made of them, as values and ops of procedural graphs (plan
@@ -118,8 +121,8 @@ add_library(ubertopo_shape STATIC
   shape/faces/shape.cc shape/faces/shape_faces.cc shape/faces/shape_maker.cc shape/faces/shape_ops.cc
   shape/join/join_parts.cc shape/join/placed_part.cc shape/join/realize.cc
   shape/overlap/part_overlaps.cc shape/overlap/part_solid.cc
-  shape/path/alignment_ops.cc shape/path/bends.cc shape/path/footprints.cc shape/path/heights.cc shape/path/path.cc
-  shape/path/path_ops.cc shape/path/road_line.cc shape/path/stations.cc
+  shape/path/alignment_ops.cc shape/path/bends.cc shape/path/chords.cc shape/path/footprints.cc
+  shape/path/heights.cc shape/path/path.cc shape/path/path_ops.cc shape/path/road_line.cc shape/path/stations.cc
   shape/profile/corner_checks.cc shape/profile/frame_fit.cc shape/profile/outline.cc shape/profile/profile.cc
   shape/profile/profile_ops.cc shape/profile/section.cc
   shape/scatter/area_rows.cc shape/scatter/level_distance.cc shape/scatter/nearest_line.cc

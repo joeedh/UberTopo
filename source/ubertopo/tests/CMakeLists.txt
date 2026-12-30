@@ -215,6 +215,10 @@ ut_test(test_ops_triangulate_holes.cc ops ubertopo_ops)
 ut_test(test_ops_bands.cc ops ubertopo_ops)
 ut_test(test_ops_bands_bend.cc ops ubertopo_ops)
 ut_test_whole(test_ops_bands_long test_ops_bands --long) # its first 30 prisms are test_ops_bands's own
+ut_test(test_ops_chamfer_corner.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_corner_rules.cc ops ubertopo_ops)
+# 173 s in Release (2026-12-30). The short run is about a twentieth of it, with the same seeds.
+ut_test_whole(test_ops_chamfer_corner_long test_ops_chamfer_corner --long)
 ut_test(test_ops_split_move.cc ops ubertopo_ops)
 ut_test(test_edit_fractions.cc ops ubertopo_ops)
 ut_test(test_edit_cut_cycles.cc ops ubertopo_ops)
@@ -517,7 +521,9 @@ set(ut_san_slow
   # 2.7 s in RelWithDebInfo; not yet measured under a sanitizer
   test_proc_stand_proof test_crossing_search
   # 5.5 s in RelWithDebInfo; not yet measured under a sanitizer
-  test_shape_move_bands)
+  test_shape_move_bands
+  # 7 s in Release, 33 s with gcc under ASan and UBSan without optimization (2026-12-30); nearly all of it is the exact check
+  test_ops_chamfer_corner)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.

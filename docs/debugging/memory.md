@@ -202,3 +202,14 @@ Part of [the debugging guide](../debugging.md): ASan, UBSan, TSan, leak reports,
   `mixHash` sees it. All frames fell into the same few places, and each lookup went through the whole chain.
 - **Fix / technique:** mix the key before it goes into the map (`Runner::key_of()` in `proc/run/run.cc`), or use a struct
   with `computeHash()`. litestl's hash is unchanged. Time a loop of growing length when a map's key has two parts.
+
+## A test crashes at exit, in the destructor of its table of ops
+
+- **Symptom:** `test_road_apron` ended with an access violation in one CI job, after all its checks (2026-12-30). The
+  stack had `~Shared<const ListType>`, `~OpTable` and "dynamic atexit destructor for 'table'". Most runs passed.
+- **Cause:** the test ran whole graphs in `for_each_pulled`, and all of them used the static table of `line_table()`.
+  `Shared` (`proc/value/object.h`) counts its holders without atomics, so two threads can lose a count. The table's
+  `ListType` was then freed while the table still held it.
+- **Fix / technique:** no two threads may share an `OpTable`, a `Cache` or a value. `line_table()` is `thread_local` now.
+  `llvm-symbolizer --relative-address` with a build of the same commit gave the names for the offsets in the CI log.
+  To provoke it, 500 rounds of the parallel part were needed: three of four such runs crashed, and none with the fix.

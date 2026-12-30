@@ -1,5 +1,5 @@
 /* The promise of PD-017: later versions still read these texts of procedural graphs: buildings, power lines,
- * barriers, ground with a road, plants, a fenced site, and three lines of masts with wires
+ * barriers, ground with a road, plants, a fenced site, three lines of masts with wires, and a road with a crash barrier
  * (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No program writes that folder.
  *
  * If a text can't be read, the code is wrong, and not the file. Results may change (PD-052), but not by accident: if
@@ -78,7 +78,10 @@ constexpr Kept kKept[] = {
      "1(1) [tower 1(1) mast 1(1)] 1(1) [poles 25(1) heads 25(1)] 157(1) 0", true},
     {"curved-parts-1", "48e6df5a1b78a48a309a091eaaafec04", "5d81f12088bbf8adc78c482636498368",
      "20a7863fef819442a5f6cb355ee28e54",
-     "[tower 1(1) balconies 10(1) lamps 12(1)] [terrace 1(1) lamps 6(1) downpipes 7(1) bollards 35(1)] [wall 1(1) posts 60(1) lamp 1(1)]", true},};
+     "[tower 1(1) balconies 10(1) lamps 12(1)] [terrace 1(1) lamps 6(1) downpipes 7(1) bollards 35(1)] [wall 1(1) posts 60(1) lamp 1(1)]", true},
+    {"road-barrier-1", "31375177f5fa48c816e4dddf59aee60b", "84569fc6184686e0559c7fa7376ddca9",
+     "9c908cc3fa6b559b7df230b9d294040b", "1(1) 1(1) 81(1) 81", true},
+};
 
 /* What is compared of a result, written by the tests alone, so that no format of a value is part of it. */
 std::string describe(const RunResult &r)

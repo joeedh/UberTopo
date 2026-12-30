@@ -1,0 +1,194 @@
+ubertopo-proc 1
+op attr.get 1
+op attr.set 1
+op body.finish 1
+op column.math 1
+op corridor.fit 1
+op corridor.place 1
+op curve.alignment 1
+op curve.chords 1
+op curve.stations 1
+op extrude 1
+op frame.make 1
+op ground.follow 1
+op place.at 1
+op place.set 1
+op place.turn 1
+op profile.make 1
+op proto.make.body 1
+op road.lane 1
+op section.make 1
+op series 1
+op sweep 1
+op terrain.body 1
+op terrain.grid 1
+def d1 group
+  in 801 curve "line"
+  in 802 float "from"
+  in 803 float "to"
+  out 901 coll "rail"
+  out 902 coll "posts"
+  out 903 coll "places"
+  node 1 curve.chords
+    curve = in 801
+    deviation = value
+    angle = value
+    from = in 802
+    to = in 803
+  node 2 section.make
+    before = none
+    closed = value
+  node 3 sweep
+    section = 2 section
+    curve = 1 curve
+    material = value
+  node 4 frame.make
+    at = value
+    x = value
+    z = value
+  node 5 body.finish
+    shape = 3 shape
+    inside = value
+  node 6 proto.make.body
+    content = 5 body
+    before = none
+  node 7 place.set
+    prototype = 6 prototype
+    frame = 4 frame
+    mirrored = value
+    key = value
+  node 8 curve.stations
+    curve = 1 curve
+    spacing = value
+    anchor = value
+  node 9 profile.make
+    before = none
+  node 10 series
+    first = value
+    count = value
+  node 11 attr.get
+    param name "number"
+    items = 10 items
+  node 12 column.math
+    param op mul
+    a = 11 values
+    b = none
+    number = value
+  node 13 column.math
+    param op add
+    a = 12 values
+    b = none
+    number = value
+  node 14 attr.set
+    param name "height"
+    items = 10 items
+    values = 13 values
+  node 15 extrude
+    profile = 9 profile
+    storeys = 14 items
+    base = value
+    parapet = value
+  node 16 frame.make
+    at = value
+    x = value
+    z = value
+  node 17 place.turn
+    items = 8 items
+    by = 16 frame
+    each = none
+  node 18 body.finish
+    shape = 15 shape
+    inside = value
+  node 19 proto.make.body
+    content = 18 body
+    before = none
+  node 20 place.at
+    frames = 17 items
+    prototype = 19 prototype
+    mirror = value
+  result 901 = 7 items
+  result 902 = 20 items
+  result 903 = 8 items
+def d2 root
+  out 901 coll "tile"
+  out 902 coll "rail"
+  out 903 coll "posts"
+  out 904 coll "places"
+  node 1 terrain.grid
+    spacing = value
+    margin = value
+  node 2 curve.alignment
+    before = none
+  node 3 ground.follow
+    terrain = 1 terrain
+    curve = 2 curve
+    spacing = value
+    above = value
+  node 4 road.lane
+    before = none
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 5 road.lane
+    before = 4 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 6 road.lane
+    before = 5 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 7 road.lane
+    before = 6 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 8 corridor.fit
+    terrain = 1 terrain
+    curve = 3 curve
+    lanes = 7 lanes
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+    step = value
+    material = value
+  node 9 terrain.body
+    terrain = 1 terrain
+    block = value
+    material = value
+    depth = value
+    earth = value
+  node 10 corridor.place
+    ground = 9 body
+    corridor = 8 corridor
+  node 11 frame.make
+    at = value
+    x = value
+    z = value
+  node 12 proto.make.body
+    content = 10 body
+    before = none
+  node 13 place.set
+    prototype = 12 prototype
+    frame = 11 frame
+    mirrored = value
+    key = value
+  node 14 group d1
+    801 = 3 curve
+    802 = value
+    803 = value
+  result 901 = 13 items
+  result 902 = 14 901
+  result 903 = 14 902
+  result 904 = 14 903
+end

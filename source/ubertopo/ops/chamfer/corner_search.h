@@ -1,0 +1,64 @@
+#pragma once
+
+/** \file
+ * Inside the corner solver: which ways there are to join the ring of planes. */
+
+#include <memory>
+
+#include "ubertopo/ops/chamfer/corner_meet.h"
+
+namespace ubertopo::ops::corner_detail {
+
+/** One valid way. Joined planes share a region. */
+struct Found {
+  Points points;
+  Vector<Region> regions;
+  /** The end face and the number of its plane, or -1 if there is none. */
+  Region end_face;
+  int end = -1;
+};
+
+/** Planes that are joined: each block is a list of planes of the ring, in order. Every plane is in one block. */
+using Partition = Vector<Vector<int>>;
+
+/**
+ * The corner of a body that is convex, or concave, as a whole: the points where three planes meet and that no other
+ * plane cuts off. Any number of planes. False if the corner turns out not to be one of these.
+ */
+bool find_convex(const Ring &ring, Found &out);
+
+/** All ways, by trying every triangulation of the ring. For at most kMostCornerPlanes planes. */
+class Search {
+public:
+  static constexpr int kNoEnd = -1, kAnyEnd = -2;
+
+  explicit Search(const Ring &ring);
+  ~Search();
+
+  /** The valid ways that join exactly these planes: without an end face, with one in any plane, or in this one. */
+  void run(const Partition &partition, int end, Vector<Found> &out);
+  /** Every way to join planes that lie in one plane without crossing, those with the fewest joined first. */
+  const Vector<Partition> &partitions() const
+  {
+    return partitions_;
+  }
+  const Vector<EndPlane> &ends() const
+  {
+    return ends_;
+  }
+
+private:
+  struct Work;
+  const Ring &ring_;
+  Vector<Partition> partitions_;
+  Vector<EndPlane> ends_;
+  std::unique_ptr<Work> work_[2];
+
+  Work &work(bool with_end);
+  void list_partitions();
+};
+
+/** True if the faces, before anything is chamfered, touch only at the vertex and along their edges. */
+bool faces_apart(const Ring &ring);
+
+} // namespace ubertopo::ops::corner_detail

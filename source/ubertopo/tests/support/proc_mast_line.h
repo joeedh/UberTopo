@@ -275,7 +275,11 @@ struct MastLineBench : PoseBench {
     table = &product_table();
     options.tier = RunTier::Strict;
     options.copy_row_keys = true;
-    use_defs(*this, {&defs[0], &defs[1], &defs[2], &defs[3]});
+    std::vector<const DefMaker *> all;
+    for (const DefMaker &def : defs) {
+      all.push_back(&def);
+    }
+    use_defs(*this, all);
   }
 };
 

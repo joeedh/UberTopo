@@ -284,3 +284,19 @@ Part of [the debugging guide](../debugging.md): flaky, slow or vacuous tests, mu
 - **Symptom:** a fault on purpose lets all threads of `fit/foot.cc` write to one variable, and every test passes in Release.
 - **Cause:** the compiler kept each thread's value in a register, so nothing went wrong in this build.
 - **Fix / technique:** tests that compare 1, 2 and 12 threads find wrong orders and missing pieces, but not every race. Only the thread sanitizer does, so wait for that job of CI before merging code with threads.
+
+## A fast path never runs, and every test passes
+
+- **Symptom:** a convex corner with more than 12 planes is refused with `TooManyPlanes`, though only the general search has that limit. All
+  other results of the chamfer corner solver are right.
+- **Cause:** a swapped sign counted convex edges as concave, so the fast path for convex corners was never taken. The general search
+  gives the same answers, only slower.
+- **Fix / technique:** where a fast path must agree with a general one, comparing results can't show whether it runs. Add a case that only
+  the fast path can do. Here that is a pyramid with 40 sides, in `test_ops_chamfer_corner_rules`.
+
+## Random corners differ between Windows and Linux with the same seed
+
+- **Symptom:** a recorded number of refused cases holds on Windows and fails with gcc, though both use `std::mt19937` with one seed.
+- **Cause:** the standard fixes what `mt19937` returns, but not what `std::shuffle` and the distributions make of it, nor the order in which
+  `std::sort` leaves equal elements.
+- **Fix / technique:** shuffle with an own loop over `rng() % n`, and use `std::stable_sort`.

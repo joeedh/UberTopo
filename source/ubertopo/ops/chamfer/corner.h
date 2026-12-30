@@ -1,0 +1,224 @@
+#pragma once
+
+/** \file
+ * The corners of chamfers (plan docs/plans/2026-12-30-chamfers.md, stage 1), as geometry alone: how the faces and the
+ * chamfers around one vertex meet. It knows nothing of an editor.
+ *
+ * The faces and the chamfers around the vertex are a ring of planes. A way to join them says which planes meet in new
+ * edges. solve_corner() finds every way whose faces are simple and don't touch each other. Where a chamfer stops at the
+ * vertex, the ring alone often can't be joined. Then a way has one more face, a small one that closes the chamfer's end. */
+
+#include <compare>
+#include <cstdint>
+#include <string>
+
+#include "litestl/util/vector.h"
+#include "ubertopo/ident/id.h"
+
+namespace ubertopo::ops {
+
+/** The most planes in a corner that has convex and concave edges. */
+inline constexpr uint32_t kMostCornerPlanes = 12;
+/** If the best way reaches farther than this many times the largest distance, one with an end face is looked for. */
+inline constexpr double kFarReach = 10;
+/** A way that reaches farther than this many times the largest distance doesn't count as one. Planes that nearly share a
+ * line meet that far away, and where exactly is then only rounding. */
+inline constexpr double kMostReach = 1e5;
+
+/** Where the material is, seen from the faces. It decides between two ways whose new edges are equally long. */
+enum class CornerMaterial : uint8_t {
+  Behind,  /* behind the faces' fronts */
+  InFront, /* on the side that the normals point to */
+  None,    /* a sheet, or material on both sides: it decides nothing */
+};
+
+/**
+ * A vertex with one closed fan of faces, and what is to be chamfered there.
+ *
+ * Seen from the faces' fronts, the faces and edges go around the vertex counter-clockwise. Edge i is between face
+ * i - 1 and face i, so face i lies between edge i and edge i + 1.
+ */
+struct ChamferCorner {
+  struct Face {
+    ident::PersistentId id;
+    /** Points away from the front. Its length doesn't matter. */
+    double normal[3] = {0, 0, 0};
+  };
+  struct Edge {
+    ident::PersistentId id;
+    /** Away from the vertex. Its length doesn't matter. */
+    double direction[3] = {0, 0, 0};
+    bool selected = false;
+    /** From the edge to the chamfer's two sides, measured on face i - 1 and on face i. Only for selected edges. */
+    double distance[2] = {0, 0};
+  };
+  /** Only for the log and for messages. */
+  ident::PersistentId vertex;
+  litestl::util::Vector<Face> faces;
+  /** As many as there are faces. */
+  litestl::util::Vector<Edge> edges;
+  CornerMaterial material = CornerMaterial::Behind;
+  /** The rounding step of coordinates near the vertex, or 0. New points closer than 16 steps, or than a billionth of
+   * the largest distance, become one. */
+  double step = 0;
+  /** For coordinates on a lattice, its step: new points that round to the same place become one. The vertex has to be
+   * on the lattice. 0 without a lattice. */
+  double grid = 0;
+  /** Two faces are in one plane if the angle between their normals is at most this (in radians). */
+  double flat = 1e-9;
+};
+
+/** What a plane belongs to. An end face lies in a plane through the vertex. */
+enum class CornerPlaneKind : uint8_t {
+  Face,           /* a face, by its own id */
+  Chamfer,        /* a chamfer, by its edge's id */
+  EndLikeFace,    /* an end face in the plane of a face, with its front on the same side */
+  EndAgainstFace, /* the same with its front on the other side */
+  EndAlongEdge,   /* an end face across a selected edge, with its front towards the far end of the edge */
+  EndAgainstEdge, /* the same with its front on the other side */
+};
+
+/** One of the planes. Several names can fit an end face; it gets the first kind that fits, with the smallest id. */
+struct CornerPlane {
+  ident::PersistentId id;
+  CornerPlaneKind kind = CornerPlaneKind::Face;
+
+  bool is_chamfer() const
+  {
+    return kind == CornerPlaneKind::Chamfer;
+  }
+  bool is_end() const
+  {
+    return kind > CornerPlaneKind::Chamfer;
+  }
+  friend bool operator==(const CornerPlane &, const CornerPlane &) = default;
+  friend bool operator<(const CornerPlane &a, const CornerPlane &b)
+  {
+    return a.id == b.id ? a.kind < b.kind : a.id < b.id;
+  }
+};
+
+/** Two planes that meet in a new edge. The smaller one is first. */
+struct CornerPlanePair {
+  CornerPlane a, b;
+
+  friend bool operator==(const CornerPlanePair &, const CornerPlanePair &) = default;
+  friend bool operator<(const CornerPlanePair &p, const CornerPlanePair &q)
+  {
+    return p.a == q.a ? p.b < q.b : p.a < q.a;
+  }
+};
+
+/** Names a way so that it is found again when distances have changed: the pairs of planes that meet in new edges, in
+ * order. Neighbouring faces in one plane count as one, under their smallest id. A pair of faces, or of chamfers, that
+ * lie in one plane without being neighbours means that they are joined. A way with an end face has pairs with its plane.
+ * The name can be empty: then all planes meet in one point, or in none. */
+using CornerWayName = litestl::util::Vector<CornerPlanePair>;
+
+/** One way to join the planes. */
+struct CornerWay {
+  struct Point {
+    /** Relative to the vertex, in the units of the distances. */
+    double at[3] = {0, 0, 0};
+    /** All faces and chamfers that have this point as a corner, in order. No two points have the same ones. */
+    litestl::util::Vector<CornerPlane> planes;
+  };
+  /** A new edge from point `a` to point `b`. Seen from the front of `left`, that face is on its left. */
+  struct Edge {
+    uint32_t a = 0, b = 0;
+    CornerPlane left, right;
+  };
+  litestl::util::Vector<Point> points;
+  /**
+   * What replaces the vertex in the outline of each face, as indices of points. An outline comes in along edge i + 1,
+   * goes through these points and leaves along edge i. So the first is the new end of edge i + 1, or of the contact
+   * line beside it if that edge is selected, and the last is the same for edge i. There is always at least one.
+   */
+  litestl::util::Vector<litestl::util::Vector<uint32_t>> faces;
+  /** The same for the chamfer of each edge: it comes in along the contact line on face i and leaves along the one on
+   * face i - 1. Empty for an edge that isn't selected. */
+  litestl::util::Vector<litestl::util::Vector<uint32_t>> chamfers;
+  /** The outline of the end face, counter-clockwise seen from its front. Empty if there is none. */
+  litestl::util::Vector<uint32_t> end;
+  /** The end face's plane, which goes through the vertex, and its normal. Only if there is one. */
+  CornerPlane end_plane;
+  double end_normal[3] = {0, 0, 0};
+  /** All edges between two of the points. */
+  litestl::util::Vector<Edge> new_edges;
+  CornerWayName name;
+  /** The total length of the new edges. Edges that only divide neighbouring faces in one plane don't count, and neither
+   * do the parts that they cut off from contact lines. */
+  double length = 0;
+  /** The volume of the material, up to a constant that is the same for all ways of a corner. 0 for None. */
+  double volume = 0;
+  /** The largest distance of a point from the vertex. Edges between neighbouring faces in one plane don't count. */
+  double reach = 0;
+  /** How many faces and chamfers were joined to another one in the same plane that isn't their neighbour. They have
+   * been divided again. */
+  uint32_t joined = 0;
+};
+
+enum class CornerCode : uint8_t {
+  Ok,
+  /** The input makes no sense; the message says what is wrong. */
+  BadInput,
+  NothingSelected,
+  /** A selected edge between two faces in one plane. */
+  FlatEdge,
+  /** Two neighbouring faces lie on each other. */
+  FoldedFaces,
+  /** The vertex is in the middle of a straight edge: only two planes meet there. */
+  EdgesInLine,
+  /** One face is there twice. */
+  FaceTwice,
+  /** The faces cross or touch each other before anything is chamfered. */
+  FacesCross,
+  /** No way is valid. Logged. */
+  NoWay,
+  /** More than kMostCornerPlanes with convex and concave edges. Logged. */
+  TooManyPlanes,
+};
+
+const char *corner_code_name(CornerCode code);
+
+struct CornerSolution {
+  CornerCode code = CornerCode::Ok;
+  /** The face or the edge that a refusal is about, or no id. */
+  ident::PersistentId id;
+  /** For a refusal, one sentence. */
+  std::string message;
+  /** All valid ways, the best first:
+   * 1. the shortest new edges;
+   * 2. among those within a millionth of the shortest, the most material;
+   * 3. then the smallest name.
+   * If the best of them reaches farther than kFarReach, those with an end face that reach less come before them all.
+   * A chosen way that isn't one of these but is valid is added at the end. */
+  litestl::util::Vector<CornerWay> ways;
+  /** The way to use. It is the first, unless another one was asked for. */
+  uint32_t chosen = 0;
+  /** The way that was asked for isn't valid here, so `chosen` is the first one. */
+  bool fell_back = false;
+
+  bool ok() const
+  {
+    return code == CornerCode::Ok;
+  }
+};
+
+/**
+ * Finds the ways to join the faces and chamfers at a vertex.
+ *
+ * - The result doesn't depend on where the ring starts, not even in the last bit.
+ * - Planes that aren't neighbours but lie in one plane are joined only if there is no way without it, and then as few
+ *   as possible.
+ * - Ways with an end face are looked for only if there is no other way, joining included, or if the best one reaches
+ *   farther than kFarReach times the largest distance. Then they are used if they reach less.
+ * - Corners whose edges are all convex or all concave have one way without an end face, and any number of faces is fast.
+ * - NoWay and TooManyPlanes are written to the log (corner_log.h).
+ * - It can be called from several threads.
+ *
+ * @param chosen the name of the way to use, or null for the best one.
+ */
+CornerSolution solve_corner(const ChamferCorner &corner, const CornerWayName *chosen = nullptr);
+
+} // namespace ubertopo::ops
