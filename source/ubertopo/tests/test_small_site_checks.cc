@@ -40,6 +40,7 @@ void test_site(SiteBench &b, const NamedPlan &n)
   UT_CHECK(print("gaps", bad_gaps(s, n.plan, &g)));
   DriveEnd end;
   UT_CHECK(print("the drive's end", bad_drive_end(s, n.plan, &end)));
+  UT_CHECK(print("the join", bad_join(b, s)));
   std::vector<double> gaps;
   UT_CHECK(print("F12", gate_gaps(s, n.plan.gate_angle == 0, &gaps)));
   printf("  least room beside crowns %.3f m, trunks %.3f m; at the gate", room.crown, room.trunk);
@@ -109,6 +110,7 @@ void test_joins()
     SiteScene s(b);
     DriveEnd end;
     UT_CHECK(print("the drive's end", bad_drive_end(s, n.plan, &end)));
+    UT_CHECK(print("the join", bad_join(b, s)));
     UT_CHECK(print("gaps", bad_gaps(s, n.plan)));
     UT_CHECK(print("F10", overlaps(s)));
     UT_CHECK(print("F10b", plants_too_close(s)));
@@ -128,6 +130,7 @@ void test_joins()
       UT_CHECK(std::fabs(box.lo[0] - (12 - width / 2)) < 0.001 && std::fabs(box.hi[0] - (12 + width / 2)) < 0.001);
     }
     UT_CHECK(print("the drive's end", bad_drive_end(s, plan, nullptr, width / 2 - 0.02)));
+    UT_CHECK(print("the join", bad_join(b, s)));
     UT_CHECK(print("gaps", bad_gaps(s, plan)));
   }
 }
@@ -202,6 +205,8 @@ void test_moved_parts()
   Piece &end = s.part("drive end", 0);
   moved(end, {0, -0.6, 0}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "there is ground between the drive")); });
   moved(end, {0, -0.6, 0.1}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "the drive's end lies on the road")); });
+  moved(end, {0, 0, -0.008}, [&] { UT_CHECK(finds(bad_join(b, s), "other ground is seen between")); });
+  moved(end, {0, 0, 0.03}, [&] { UT_CHECK(finds(bad_join(b, s), "a step where the piece meets the lane")); });
   moved(end, {0, 0, 0.03}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "there is a step between")); });
   moved(end, {0, 0, -0.1}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "ground comes through the drive's end")); });
   moved(end, {0, 0, 0.3}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "the drive's end hangs above the ground")); });
@@ -356,6 +361,7 @@ void print_mistakes()
     print("F11", badly_founded(s));
     print("gaps", bad_gaps(s, m.plan));
     print("the drive's end", bad_drive_end(s, m.plan));
+    print("the join", bad_join(b, s));
     if (!m.plan.gate_posts.empty()) {
       print("F12", gate_gaps(s, false));
     }

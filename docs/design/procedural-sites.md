@@ -41,7 +41,7 @@ It makes a tile of ground of 200 × 200 m with a road, a wood, and a fenced comp
 | 10 | Fence, then gate | `d5/40` to `51`, `60` to `74` | They stand on the ground of step 8. The leaves are attached to the posts, so the posts come first |
 | 11 | One mast and one lamp at the origin, then their copies | `d5/80` to `96`, `100` to `114`, `141` to `149` | An assembly is put together once and copied as a whole |
 | 12 | The road with the lanes of step 5, fitted to the ground of step 8, and the check that it keeps away from the places | `d13/41`, `46` | A road that was fitted to an older ground is refused |
-| 13 | The piece between the drive and the road, the part `drive end` | `d13/47` to `50`, `56` | It ends on the edge of the finished road |
+| 13 | The piece between the drive and the road, the part `drive end` | `d13/47` to `50`, `56` | It goes under the edge of the finished road |
 | 14 | The solid ground, the road cut into it, the plants | `d13/17`, `42` to `45`, `51` to `55`, `61` to `116` | Plants need the places of everything else, to keep clear of it |
 
 - **From step 9 on, use only the ground of step 8.** Two different grounds in one graph are the most likely cause of parts that hang or are buried.

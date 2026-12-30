@@ -6,6 +6,7 @@
  *   test_road_apron --lie     prints how each piece lies in its ground, in millimetres */
 
 #include "support/road_apron_lie.h"
+#include "support/road_join.h"
 #include "support/shape_saved.h"
 #include "support/small_roads.h"
 
@@ -105,15 +106,19 @@ void test_lie(bool print)
     for (const LieCase &l : group.cases) {
       ApronBench b(l.c);
       b.run_ok();
-      const ApronLie lie = lie_of(b, DrawnGround(drawn(b.tile())));
+      const DrawnGround ground(drawn(b.tile()));
+      const ApronLie lie = lie_of(b, ground);
+      const JoinSeen join = join_of(b.mouth(), b.line(), DrawnGround(drawn(b.piece_body())), ground);
       const bool is_good = !lie.hole && lie.through <= group.most_through && lie.through_drive <= -0.05 &&
-                           lie.deepest <= group.most_deep && lie.gap == 0 && lie.seam <= 0.01;
+                           lie.deepest <= group.most_deep && lie.gap == 0 && lie.seam <= 0.01 &&
+                           wrong_join(join).empty();
       if (print || !is_good) {
         fprintf(print ? stdout : stderr,
                 "%s, %s: through the piece %.1f and the drive %.1f, above the ground %.0f, step beside it %.0f, ground "
-                "above its edge %.0f, gap %.1f, seam %.1f%s\n",
+                "above its edge %.0f, gap %.1f, seam %.1f, step %.2f%s %s\n",
                 group.name, l.name.c_str(), lie.through * 1000, lie.through_drive * 1000, lie.deepest * 1000,
-                lie.step * 1000, lie.step_up * 1000, lie.gap * 1000, lie.seam * 1000, lie.hole ? ", a hole" : "");
+                lie.step * 1000, lie.step_up * 1000, lie.gap * 1000, lie.seam * 1000, join.step * 1000,
+                lie.hole ? ", a hole" : "", wrong_join(join).c_str());
       }
       UT_CHECK(is_good);
     }
@@ -305,11 +310,11 @@ void test_threads()
 /* Of exact_aprons(): for each drive the ground and the piece. */
 const char *const kHashes[] = {
     "0cc75633e0f70ad71c94b068d8d5423f",
-    "f0a153e4cc3c402102c675d9c8a566e5",
+    "a02ed982074fba941af43ede65e45643",
     "51fdb111b8d60573234c30d385b77937",
-    "548367abcd9099296dec539d50a6f1b6",
+    "03be13814d28bc0d9031ac441df58adf",
     "c9e0d179e30ded6c43af634582beeaa5",
-    "37f44a1c6d6f9b70283ba62a587c570a",
+    "7c9bdd52f5d2d7a89062165155f9257c",
 };
 
 } // namespace

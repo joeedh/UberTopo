@@ -234,6 +234,13 @@ public:
     return start * (1 + 2 * t) * r * r + first * length * t * r * r + z * t * t * (3 - 2 * t) -
            grade * length * t * t * r;
   }
+  /** The upper side of the piece. It is up to 8 mm higher than the surface, and goes under the lane behind the edge. */
+  double top(double off, double u) const
+  {
+    const double t = u / edge(off);
+    return u > edge(off) ? height(off, u) + std::lerp(0.008, -0.02, (u - edge(off)) / 0.05) :
+                           height(off, u) + 0.008 * (3 * t * t - 2 * t * t * t);
+  }
   /** The surface that the ground has to follow. It is wider than the piece. */
   double around(double x, double y) const
   {
@@ -310,8 +317,8 @@ inline std::string wrong_net(const ApronBench &b, int rows, double thickness, in
     for (int row = 0; row <= rows + 1; row++) {
       for (int column = 0; column <= columns; column++) {
         const double off = -half + 2 * half * column / columns;
-        const double u = row > rows ? s.edge(off) + 0.03 : s.edge(off) * row / rows;
-        const double z = s.height(off, u) - (row > rows ? 0.01 : 0) - lower;
+        const double u = row > rows ? s.edge(off) + 0.05 : s.edge(off) * row / rows;
+        const double z = s.top(off, u) - lower;
         const auto p = s.place(off, u);
         const auto steps = [](double v) { return int32_t(std::lround(v / shape::kStep)); };
         wanted.push_back({steps(p[0]), steps(p[1]), steps(z)});

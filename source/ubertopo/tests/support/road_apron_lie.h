@@ -31,7 +31,7 @@ inline Piece drawn(ObjectPtr body)
   return out;
 }
 
-/** In metres. Without the strip of 3 cm that is meant to be below the lane. */
+/** In metres. Without the strip of 5 cm that goes under the lane. */
 struct ApronLie {
   /** How far the ground comes through the piece and through the last 5 m of the drive's body. */
   double through = -HUGE_VAL, through_drive = -HUGE_VAL;
@@ -39,11 +39,11 @@ struct ApronLie {
   double deepest = -HUGE_VAL;
   /** Beside the piece: how far its upper edge is above the ground at most, and the ground above the edge. */
   double step = -HUGE_VAL, step_up = -HUGE_VAL;
-  /** The widest place along the drive's direction, up to 3 cm behind the hidden strip, where neither the piece nor the
+  /** The widest place along the drive's direction, up to 1 cm behind the hidden strip, where neither the piece nor the
    * road reaches up to 3 cm below the surface. Further in, the drawn lane can be lower than its slope at the edge says,
    * because it consists of triangles. */
   double gap = 0;
-  /** The largest step between the piece and the lane, in the first centimetre behind the edge. */
+  /** How far the upper of the piece and the lane is from the surface, in the first centimetre behind the edge. */
   double seam = 0;
   /** Whether there is a place without the piece. */
   bool hole = false;
@@ -121,7 +121,7 @@ inline std::string percent(double grade)
 inline std::vector<LieGroup> lie_groups()
 {
   /* The thickness of the piece and of the drive's body is 0.4 m. */
-  constexpr double kStraight = 0.005, kBent = 0.015, kDeep = 0.4;
+  constexpr double kStraight = 0, kBent = 0.005, kDeep = 0.4;
   std::vector<LieGroup> out;
   LieGroup straight{"straight roads", kStraight, kDeep, {}};
   for (const double grade : {-0.25, -0.1, 0.0, 0.1, 0.25}) {
@@ -178,7 +178,7 @@ inline std::vector<LieGroup> lie_groups()
   }
   out.push_back(sizes);
   /* The piece is nearly as steep as it may be here. A larger apron_length is the cure. */
-  LieGroup steep{"steep pieces of 4 m", 0.03, kDeep, {}};
+  LieGroup steep{"steep pieces of 4 m", 0.025, kDeep, {}};
   for (const double angle : {46.0, 134.0}) {
     ApronCase c = straight_apron(angle < 90 ? 0.25 : -0.25, angle);
     c.mouth.drives[0].apron_length = 4;
