@@ -27,7 +27,7 @@
 
 ```text
 type mouth opaque
-op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in radius_after:float=0 in depth:float=3 in length:float=4 in lane:string="" out lanes:lanes out mouth:mouth out line:curve out drive:curve
+op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in radius_after:float=0 in depth:float=3 in apron_length:float=4 in lane:string="" out lanes:lanes out mouth:mouth out line:curve out drive:curve
 op terrain.level_mouth 1 exact in terrain:terrain in mouth:mouth in drive:curve in below:float=0.15 out terrain:terrain
 op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in thickness:float=0.4 in material:string="asphalt" out shape:shape
 ```
@@ -42,20 +42,26 @@ op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in 
 - **The lane gets wider by `depth`,** and goes back over `radius` on both sides. `radius_after` is for the side further along the road, and 0 means the same as `radius`. All lanes further out narrow to 0.1 m, the least that a lane can have [read].
 - **The corner is a smooth S-curve,** not a part of a circle, because that is how lanes change their width [read].
 - **`lane`** is the key of the lane that widens. Empty means the outermost lane of the class `lane` on the drive's side.
-- **`line`** is the drive's line up to the edge of the widened lane, for the bed (`terrain.level_along`) and the plants. **`drive`** ends `length` metres before it, for the drive's body. Only the body ends early, as the bed has to reach the road: without it the ground came 0.49 m through the piece [run].
+- **`line`** is the drive's line up to the edge of the widened lane, for the bed (`terrain.level_along`) and the plants. **`drive`** ends `apron_length` metres before it, for the drive's body. Only the body ends early, as the bed has to reach the road: without it the ground came 0.49 m through the piece [run].
 - **Several drives:** one `road.mouth` after another, each with the lanes of the one before.
 
 | Refused | Why |
 |---|---|
 | The drive's line doesn't reach the road's line | There is nothing to join |
 | Less than 45 degrees between the two | The mouth would get very long |
-| The last straight piece is shorter than `length` and the way to the edge | The drive's body would have to end in a bend. The message names the longest `length` that works |
-| `length` leaves less than 0.5 m at one side of the drive | At a slant, one corner of the drive is nearer to the road than its middle. The message names the least `length` |
+| The last straight piece is shorter than `apron_length` and the way to the edge | The drive's body would have to end in a bend. The message names the longest `apron_length` that works |
+| `apron_length` leaves less than 0.5 m at one side of the drive | At a slant, one corner of the drive is nearer to the road than its middle. The message names the least `apron_length` |
 | A `radius` below 0.5 m | `corridor.fit` accepted even 5 mm, with slopes of 94% beside it [run] |
 | The lane or an outer one changes its width anywhere in the mouth | The two changes would mix. Two drives that are too close together get this message too: less than `width` + 2 `radius` between their middles |
 | The mouth reaches beyond an end of the road's line | |
 | A closed drive, or one with bends | `ground.drape` takes only straight pieces [read] |
 | `lane` names no lane on that side | |
+| `width` or `depth` outside sensible limits, or a lane wider than 100 m | `road.lane` takes at most 100 m [read] |
+| A road's line that is closed or has corners | |
+| A side of the drive that doesn't meet the edge properly, or an edge that folds in a tight bend | The mouth has no clear end there |
+
+- **`road` has to be the line that `corridor.fit` gets,** with its heights. The op can't notice a wrong one, so the guide says it.
+- **The name `apron_length`:** the approved draft had `length`, which coredcc doesn't allow for an input [read]. It was found at the start of stage 1, and only the name changed.
 
 ### `terrain.level_mouth`
 
@@ -71,7 +77,7 @@ op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in 
 - **At the road** its surface meets the edge of the lane, with a point at least every 0.5 m. Then it goes on for 3 cm below the surface of the lane. In tight bends the road is drawn with straight pieces, and gaps of up to 14 mm were left there [run]. The hidden strip should close them [not run].
 - **It goes down by `thickness`,** with upright sides, so its lower part is in the ground like that of the drive.
 - **Its faces may be bent.** `body.finish` takes them, also with its full check [run].
-- **Ids:** the number of rows and columns depends only on `width` and `length`. So faces stay selected when the road moves.
+- **Ids:** the number of rows and columns depends only on `width` and `apron_length`. So faces stay selected when the road moves.
 
 ## The example
 
