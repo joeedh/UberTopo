@@ -84,7 +84,8 @@ bool faces_apart(const Ring &ring)
   return true;
 }
 
-bool find_convex(const Ring &ring, Found &out)
+/** find_convex() for one distance at which points become one. */
+static bool find_convex_merged(const Ring &ring, Found &out)
 {
   const int n = ring.size();
   /* a fan whose edges are all convex can still wind around twice: every edge has to be behind every face */
@@ -171,6 +172,27 @@ bool find_convex(const Ring &ring, Found &out)
     out.regions.append(r);
   }
   return one_fan_each(out.regions, int(points.at.size()));
+}
+
+bool find_convex(const Ring &exact, Found &out)
+{
+  /* there is only one way, so a narrow strip can't be avoided */
+  Ring ring = exact;
+  ring.rounding = 0;
+  if (find_convex_merged(ring, out)) {
+    return true;
+  }
+  /* Of several points close together some can become one and others not, which leaves outlines that run back along
+   * themselves. Then all of them become one. */
+  Ring wide = ring;
+  for (const double steps : {2.0, 4.0, 8.0, 16.0}) {
+    wide.merge = steps * std::max(ring.merge, ring.grid);
+    out = Found();
+    if (wide.merge <= kMostMerge && find_convex_merged(wide, out)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 Search::Search(const Ring &ring) : ring_(ring), ends_(list_end_planes(ring))
