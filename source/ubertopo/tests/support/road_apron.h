@@ -371,7 +371,8 @@ inline std::string wrong_net(const ApronBench &b, int rows, double thickness, in
 }
 
 /** What is wrong with the ground that terrain.level_mouth made of @p before, or "". Every sample is compared with every
- * one that the piece touches, and those come from cutting one polygon with another. */
+ * one that the piece touches, and those come from cutting one polygon with another. Not for a piece whose side is exactly
+ * two samples from a sample (12 m wide, with samples 2 m apart): there rounding decides whether that sample counts. */
 inline std::string wrong_ground(const ApronBench &b, const Terrain &before, double below, int drive = 0)
 {
   constexpr double kNear = 2e-4; /* more than a step */
