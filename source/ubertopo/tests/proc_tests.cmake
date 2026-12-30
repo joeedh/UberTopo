@@ -158,7 +158,8 @@ ut_test(test_proc_stand_proof.cc proof ubertopo_generators ubertopo_shape uberto
 foreach (_ut_site test_small_site test_small_site_checks test_small_site_roads)
   ut_test(${_ut_site}.cc proof ubertopo_generators ubertopo_shape ubertopo_curves ubertopo_proc)
 endforeach ()
-# 6 s in RelWithDebInfo: 18 sites, and 22 with other plants. test_small_site_roads takes 11 s: 36 roads, each twice.
+# every second of 18 sites and of 17 changes, and 5 with other plants. test_small_site_roads: 36 roads, and half as many without the mouth
+ut_test_whole(test_small_site_checks_all test_small_site_checks --all)
 set_property(TEST test_small_site_checks test_small_site_roads APPEND PROPERTY LABELS san_slow)
 # the table with all ops
 ut_test(test_shape_all_ops.cc shape ubertopo_generators ubertopo_shape ubertopo_proc)
@@ -175,6 +176,8 @@ foreach (_ut_road test_road_lanes test_road_corridor test_road_names test_road_r
          test_road_place_random test_road_clearance test_road_keep_clear test_road_mouth test_road_apron)
   ut_test(${_ut_road}.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
 endforeach ()
+# test_road_apron compares the drawn ground in a third of its cases
+ut_test_whole(test_road_apron_lie test_road_apron --lie)
 ut_test(test_road_place_large.cc long ubertopo_generators ubertopo_shape ubertopo_proc)
 ut_test_whole(test_road_place_large test_road_place_large)
 # test_road_names 7 s and test_road_random 4 s in RelWithDebInfo, the long run 100 s: 540 roads are fitted and compared

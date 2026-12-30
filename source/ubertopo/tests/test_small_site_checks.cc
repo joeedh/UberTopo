@@ -63,17 +63,20 @@ void test_site(SiteBench &b, const NamedPlan &n)
            s.table("cameras").size() == n.plan.masts.size());
 }
 
-void test_sites()
+void test_sites(bool all)
 {
   SiteBench b;
+  int count = 0;
   for (const NamedPlan &n : all_plans()) {
-    test_site(b, n);
+    if (count++ % 2 == 0 || all) {
+      test_site(b, n);
+    }
   }
 }
 
 /* The road moves without the drive, or the drive's end without the road. The piece between them follows, and stays the
  * same part. */
-void test_joins()
+void test_joins(bool all)
 {
   std::vector<NamedPlan> plans;
   const auto add = [&](const std::string &name, const std::function<void(SitePlan &)> &change) {
@@ -104,7 +107,11 @@ void test_joins()
   SiteBench b;
   b.run_ok();
   const PersistentId id = SiteScene(b).part("drive end", 0).id;
+  int count = 0;
   for (const NamedPlan &n : plans) {
+    if (count++ % 2 != 0 && !all) {
+      continue;
+    }
     b.use_plan(n.plan);
     b.run_ok();
     SiteScene s(b);
@@ -417,8 +424,9 @@ int main(int argc, char **argv)
     }
     return ut_test_end();
   }
-  test_sites();
-  test_joins();
+  const bool all = argc == 2 && !strcmp(argv[1], "--all"); /* else every second site */
+  test_sites(all);
+  test_joins(all);
   test_moved_parts();
   test_plants();
   return ut_test_end();

@@ -240,6 +240,17 @@ inline double distance(const Piece &a, const Piece &b)
   }
   return least;
 }
+/** Whether the box of a triangle alone, seen from above, is farther from (x, y) than @p than. */
+inline bool plan_farther(double x, double y, const Triangle &t, double than)
+{
+  for (int axis = 0; axis < 2; axis++) {
+    const double p = axis == 0 ? x : y, a = t.v[0][axis], b = t.v[1][axis], c = t.v[2][axis];
+    if (std::min(a, std::min(b, c)) - p > than || p - std::max(a, std::max(b, c)) > than) {
+      return true;
+    }
+  }
+  return false;
+}
 /** How far (x, y) is from a triangle, seen from above. 0 if it is above or below it. */
 inline double plan_distance(double x, double y, const Triangle &t)
 {
@@ -267,7 +278,7 @@ inline double plan_distance(double x, double y, const Piece &piece, double farth
   }
   double least = farthest;
   for (const Triangle &t : piece.triangles) {
-    if (!material || material(piece.materials[size_t(t.material)])) {
+    if (!plan_farther(x, y, t, least) && (!material || material(piece.materials[size_t(t.material)]))) {
       least = std::min(least, plan_distance(x, y, t));
     }
   }
@@ -304,7 +315,7 @@ public:
     }
     for (const int i : found->second) {
       const Triangle &t = piece_.triangles[size_t(i)];
-      if (plan_distance(x, y, t) > 1e-7) {
+      if (plan_farther(x, y, t, 1e-7) || plan_distance(x, y, t) > 1e-7) {
         continue;
       }
       const Vec n = cross(minus(t.v[1], t.v[0]), minus(t.v[2], t.v[0]));

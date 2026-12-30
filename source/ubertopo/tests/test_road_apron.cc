@@ -99,11 +99,16 @@ void test_by_hand()
 
 /* ---- The drawn ground ---- */
 
-/** Prints all numbers if @p print, and else only what is wrong. */
+/** All cases, whose numbers it prints, if @p print. Else a third of them, and only what is wrong. */
 void test_lie(bool print)
 {
+  int number = 0;
   for (const LieGroup &group : lie_groups()) {
     for (const LieCase &l : group.cases) {
+      const int n = number++;
+      if (!print && (n + n / 3) % 3 != 0) {
+        continue; /* the row's place moves on, as many lists go through three values inside of others */
+      }
       ApronBench b(l.c);
       b.run_ok();
       const DrawnGround ground(drawn(b.tile()));

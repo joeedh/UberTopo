@@ -28,11 +28,21 @@ struct JoinSeen {
 /** The first thing that a ray meets, of the triangles in one narrow strip. */
 class NearTriangles {
 public:
-  void add(const Piece &p, const Box &box)
+  /** Those that rays in the upright plane through @p from and @p to can meet between the two. */
+  void add(const Piece &p, const Vec &from, const Vec &to)
   {
+    Box box;
+    box.add({from[0], from[1], 0});
+    box.add({to[0], to[1], 0});
+    const double x = to[0] - from[0], y = to[1] - from[1], room = 1e-3 * std::hypot(x, y);
+    const auto beside = [&](const Vec &v) { return x * (v[1] - from[1]) - y * (v[0] - from[0]); };
     for (const Triangle &t : p.triangles) {
       const Box b = box_of(t);
       if (b.lo[0] <= box.hi[0] && b.hi[0] >= box.lo[0] && b.lo[1] <= box.hi[1] && b.hi[1] >= box.lo[1]) {
+        const double s[3] = {beside(t.v[0]), beside(t.v[1]), beside(t.v[2])};
+        if ((s[0] > room && s[1] > room && s[2] > room) || (s[0] < -room && s[1] < -room && s[2] < -room)) {
+          continue; /* a millimetre beside the plane or more */
+        }
         all_.push_back({t, p.materials[size_t(t.material)] == "asphalt"});
       }
     }
@@ -53,10 +63,10 @@ public:
       }
       const Vec at = {from[0] + way[0] * away, from[1] + way[1] * away, from[2] + way[2] * away};
       bool inside = true;
-      for (int c = 0; c < 3; c++) {
+      for (int c = 0; c < 3 && inside; c++) {
         /* 0.1 micrometres beside a triangle still count, so that no ray falls between two */
         const Vec side = minus(t.v[(c + 1) % 3], t.v[c]);
-        inside = inside && dot(cross(side, minus(at, t.v[c])), n) >= -1e-7 * std::sqrt(dot(side, side) * dot(n, n));
+        inside = dot(cross(side, minus(at, t.v[c])), n) >= -1e-7 * std::sqrt(dot(side, side) * dot(n, n));
       }
       if (inside) {
         nearest = away;
@@ -105,14 +115,10 @@ inline JoinSeen join_of(const road::Mouth &mouth, const shape::Path &line, const
     }
     out.above = std::max(out.above, above);
     out.buried = std::min(out.buried, buried);
-    Box strip;
-    for (const double u : {edge - 2 * kBack, edge + 2 * kBack}) {
-      const auto p = s.place(off, u);
-      strip.add({p[0], p[1], 0});
-    }
+    const auto behind = s.place(off, edge - 2 * kBack), before = s.place(off, edge + 2 * kBack);
     NearTriangles near;
-    near.add(piece.piece(), strip);
-    near.add(ground.piece(), strip);
+    near.add(piece.piece(), {behind[0], behind[1], 0}, {before[0], before[1], 0});
+    near.add(ground.piece(), {behind[0], behind[1], 0}, {before[0], before[1], 0});
     for (const int way : {1, -1}) {
       /* 10 degrees above the surface on the side that the rays come from */
       const double middle = s.height(off, edge), rise = (s.height(off, edge - way * kBack) - middle) / kBack;
