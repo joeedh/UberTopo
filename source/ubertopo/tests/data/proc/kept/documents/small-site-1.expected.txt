@@ -1,0 +1,25 @@
+First: Ready, output "": 63338 triangles of 28785 faces, 575 placements, 0 wires
+  outputs: tile site lamps trees shrubs masts
+  m2: asphalt 1488.20, bank 402.72, bark 1514.32, bitumen 416.00, brick 866.11, camera 2.27, concrete 816.00, earth 60396.23, fence 922.27, gate 29.00, glass 103.32, grass 38196.32, gravel 401.68, lamp 14.25, leaves 57791.87, steel 120.90, wood 7.26
+  faces: a5e2bdabf14bfc316f6f2007b90b8b45
+Output 01: Ready, output "site": 4972 triangles of 1936 faces, 104 placements, 0 wires
+  outputs: tile site lamps trees shrubs masts
+  m2: asphalt 384.23, bitumen 416.00, brick 866.11, concrete 816.00, fence 922.27, gate 29.00, glass 103.32, steel 62.57, wood 7.26
+  faces: 76abcad017b5d03bbbb10866e674b8d0
+Output 02: Ready, output "lamps": 728 triangles of 260 faces, 26 placements, 0 wires
+  outputs: tile site lamps trees shrubs masts
+  m2: lamp 14.25, steel 30.92
+  faces: 8585a118b769e2e5789610a9aa148575
+Output 03: Ready, output "trees": 48852 triangles of 25254 faces, 414 placements, 0 wires
+  outputs: tile site lamps trees shrubs masts
+  m2: bark 1484.46, leaves 56778.24
+  faces: 44e480ae1022aaf48ca6442c4accb96c
+Output 04: Ready, output "shrubs": 2124 triangles of 1098 faces, 18 placements, 0 wires
+  outputs: tile site lamps trees shrubs masts
+  m2: bark 29.86, leaves 1013.63
+  faces: 90289fa6a4fc2513764a1c6f8b5f33d6
+Output 05: Ready, output "masts": 400 triangles of 136 faces, 12 placements, 0 wires
+  outputs: tile site lamps trees shrubs masts
+  m2: camera 2.27, steel 27.42
+  faces: e65a2c0e3fa774f12cde41219ec49cd0
+tables: 9f40240bac7e5ebcb7eaa0d1debcf908

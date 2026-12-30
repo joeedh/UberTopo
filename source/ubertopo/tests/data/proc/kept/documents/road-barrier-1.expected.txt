@@ -1,0 +1,13 @@
+First: Ready, output "": 3568 triangles of 812 faces, 83 placements, 0 wires
+  outputs: tile rail posts
+  m2:  48.95, asphalt 1854.18, earth 58502.65, grass 37424.88, gravel 795.12, steel 123.98
+  faces: 1c414419ad0606ac9b670e41259ba90f
+Output 01: Ready, output "rail": 572 triangles of 282 faces, 1 placements, 0 wires
+  outputs: tile rail posts
+  m2: steel 123.98
+  faces: 1dac4d06021003411d4ca18fe716cbd3
+Output 02: Ready, output "posts": 972 triangles of 486 faces, 81 placements, 0 wires
+  outputs: tile rail posts
+  m2:  48.95
+  faces: a39a570823a667017ea440991fb35ed0
+tables: 9c908cc3fa6b559b7df230b9d294040b

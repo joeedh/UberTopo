@@ -1,0 +1,21 @@
+First: Ready, output "": 4766 triangles of 585 faces, 85 placements, 0 wires
+  outputs: 901 902 904 905 906
+  m2:  1013.48, earth 4025.92, grass 2083.11
+  faces: e2ef46f7a9b0bc47bfd06a634bddba0d
+Output 01: Ready, output "902": 128 triangles of 64 faces, 4 placements, 0 wires
+  outputs: 901 902 904 905 906
+  m2:  898.88
+  faces: 23f3c543b34757c53b237446f468eb11
+Output 02: Ready, output "904": 96 triangles of 48 faces, 8 placements, 0 wires
+  outputs: 901 902 904 905 906
+  m2:  11.46
+  faces: 47b45602810efe664e3742599d7fefe1
+Output 03: Ready, output "905": 288 triangles of 144 faces, 24 placements, 0 wires
+  outputs: 901 902 904 905 906
+  m2:  34.38
+  faces: 91764f336bc43e9b1525ffdb338fb90f
+Output 04: Ready, output "906": 576 triangles of 288 faces, 48 placements, 0 wires
+  outputs: 901 902 904 905 906
+  m2:  68.76
+  faces: 14e9deb2d3c1bf061a4926698d627855
+tables: bef350d222e23bdb9263e77b20443d1a

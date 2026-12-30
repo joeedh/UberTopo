@@ -1,0 +1,13 @@
+First: Ready, output "": 7362 triangles of 2871 faces, 41 placements, 32 wires
+  outputs: poles conductors earth_wires
+  m2: porcelain 1.66, steel 9.62, wood 61.21
+  faces: bd9ce08c6897c0d20452968b7c19ce9a
+Output 01: Ready, output "conductors": 0 triangles of 0 faces, 24 placements, 24 wires
+  outputs: poles conductors earth_wires
+  m2: 
+  faces: 21411877dcc55d9fb0dfc80f538801db
+Output 02: Ready, output "earth_wires": 0 triangles of 0 faces, 8 placements, 8 wires
+  outputs: poles conductors earth_wires
+  m2: 
+  faces: 21411877dcc55d9fb0dfc80f538801db
+tables: 951ca2e09284f4e784d09dd5c5bbae69

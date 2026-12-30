@@ -1,0 +1,13 @@
+First: Ready, output "": 4074 triangles of 2397 faces, 134 placements, 0 wires
+  outputs: tower terrace garden
+  m2:  3870.36
+  faces: a46d792da0e16c42b5aa3fe7b620ca96
+Output 01: Ready, output "terrace": 1596 triangles of 630 faces, 49 placements, 0 wires
+  outputs: tower terrace garden
+  m2:  1464.57
+  faces: 04d4bfba7906989aeb8374244ebdcb1d
+Output 02: Ready, output "garden": 808 triangles of 404 faces, 62 placements, 0 wires
+  outputs: tower terrace garden
+  m2:  139.11
+  faces: fb7ba2d562a99300844221676884b94e
+tables: 20a7863fef819442a5f6cb355ee28e54

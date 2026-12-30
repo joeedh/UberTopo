@@ -1,0 +1,5 @@
+First: Ready, output "": 504 triangles of 252 faces, 60 placements, 18 wires
+  outputs: line
+  m2: red steel 28.71, steel 56.39
+  faces: 5a060865b31539e92369cbf6b35925f2
+tables: 66f0dcb14651bd0b45aefae5e4b5dc33

@@ -1,8 +1,10 @@
-/* The promise of PD-017: later versions still read these texts of procedural graphs: buildings, power lines,
- * barriers, ground with a road, plants, a fenced site, three lines of masts with wires, and a road with a crash barrier
+/* Texts of procedural graphs that give the same results as before: buildings, power lines, barriers, ground with a road,
+ * plants, a fenced site, three lines of masts with wires, and a road with a crash barrier
  * (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No program writes that folder.
  *
- * If a text can't be read, the code is wrong, and not the file. Results may change (PD-052), but not by accident: if
+ * Texts aren't migrated (PD-054). If an op of one gets a new version, the text is written again from the document of the
+ * same name in data/proc/kept/documents/. If it can't be read for another reason, the code is wrong, and not the file.
+ * Results may change (PD-052), but not by accident: if
  * the change is meant, put the new values into kKept and say why in the commit. A new text gets a new file and row.
  *
  *   test_proc_kept_texts             all tests
