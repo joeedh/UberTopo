@@ -173,7 +173,7 @@ void test_sites()
   check_site("clean", {}, 10, {"trees 6/419 [leaves] | trees 6/419 [leaves]: 3", "poles 6/6 [steel] | tile 1/1 [grass]: 6"});
   SitePlan plan;
   plan.lamps[5].x = -10;
-  plan.lamps[5].y = 25;
+  plan.lamps[5].y = 22.75; /* the middle of the wing, away from the windows */
   check_site("a lamp in the office", plan, 12,
              {"arms 1/6 inside 1 | buildings 1/3: 1", "buildings 1/3 [concrete] | poles 1/6 [steel]: 1"});
   /* the fence has corners exactly in the planes of the office's walls */
