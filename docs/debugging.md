@@ -121,6 +121,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A litestl Vector sorted with a bool comparator stays unsorted
 - A litestl Vector appended from itself reads freed memory
 - A litestl Map with 64-bit keys gets very slow
+- A test crashes at exit, in the destructor of its table of ops
 
 ## [Numerics, curves and surfaces](debugging/numerics.md)
 
