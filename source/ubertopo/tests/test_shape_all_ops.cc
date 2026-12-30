@@ -40,6 +40,20 @@ void test_same_ops()
     const OpDef &op = *table.op(i);
     UT_CHECK(op.role != OpRole::Plain || op.fn != nullptr);
     UT_CHECK(op.tier == OpTier::Exact);
+    /* coredcc has no node type with a socket or parameter of these names */
+    const auto fits = [](const string &name) {
+      const std::string_view n(name.c_str());
+      return n != "length" && n != "active";
+    };
+    for (const InputDef &input : op.inputs) {
+      UT_CHECK(fits(input.name));
+    }
+    for (const OutputDef &output : op.outputs) {
+      UT_CHECK(fits(output.name));
+    }
+    for (const ParamDef &param : op.params) {
+      UT_CHECK(fits(param.name));
+    }
   }
 }
 

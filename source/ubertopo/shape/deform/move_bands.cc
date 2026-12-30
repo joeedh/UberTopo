@@ -58,6 +58,12 @@ struct Mover {
 
 } // namespace
 
+double automatic_bands(double degrees)
+{
+  constexpr double kChosenBandDegrees = 10;
+  return std::max(1.0, std::ceil(std::fabs(degrees) / kChosenBandDegrees - 1e-6));
+}
+
 bool Mover::check_bands()
 {
   string message;
@@ -86,13 +92,14 @@ bool Mover::check_bands()
     if (needed <= kMostBands) {
       append(message, ", so use at least ");
       append_int(message, int64_t(std::ceil(needed)));
+      append(message, automatic_bands(bands.degrees) <= kMostBands ? ", or 0 to let the op choose" : "");
     }
     return fail(message);
   }
   if (!(bands.length / bands.count > 2 * kOnCut)) {
     append(message, "the bands would be ");
     append_float(message, bands.length / bands.count);
-    append(message, " m wide, which is too narrow; use fewer bands or a greater length");
+    append(message, " m wide, which is too narrow; use fewer bands or a greater extent");
     return fail(message);
   }
   return true;

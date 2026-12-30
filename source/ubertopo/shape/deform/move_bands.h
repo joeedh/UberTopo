@@ -13,6 +13,11 @@ inline constexpr const char *kBandColumn = "band";
 /** The most that one band may turn. */
 inline constexpr double kMostBandDegrees = 45;
 
+/** The number of bands that an op takes if the user gives 0: one for each 10 degrees or part of them, and at least 1. An
+ * angle that is too large by the rounding of a calculation, up to 0.00001 degrees, gets no more for that. It can be more
+ * than kMostBands. */
+double automatic_bands(double degrees);
+
 /** Where a place goes, both in the frame of the axis and in metres. The change begins at z = 0, and at z = @p length
  * everything has turned by @p angle, in radians.
  *
