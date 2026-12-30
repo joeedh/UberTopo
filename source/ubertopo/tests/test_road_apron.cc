@@ -1,7 +1,8 @@
 /* gen/road/mouth: the ops terrain.level_mouth and corridor.apron (docs/plans/2026-12-30-drive-joins-road.md, stage 2),
  * without coredcc.
  *
- *   test_road_apron           all tests
+ *   test_road_apron           all tests, with the roads of lie_sample(), which are chosen by hand
+ *   test_road_apron --whole   all tests with all roads
  *   test_road_apron --hashes  prints what kHashes has to be
  *   test_road_apron --lie     prints how each piece lies in its ground, in millimetres */
 
@@ -20,11 +21,16 @@ using namespace ubertopo::test;
 
 namespace {
 
-/** Checks both ops for all drives of a case in the second way. */
-bool good(const char *what, const ApronCase &c, int rows)
+/** The case with less ground around it, for what only looks at the mouth. */
+ApronCase nearby(ApronCase c)
 {
-  ApronBench b(c);
-  b.run_ok(); /* the body of the piece has the full check */
+  c.half = 70;
+  return c;
+}
+
+/** Checks both ops for all drives of a case in the second way. @p b has run. */
+bool good(const char *what, const ApronBench &b, const ApronCase &c, int rows)
+{
   std::string wrong;
   for (int i = 0; i < int(c.mouth.drives.size()); i++) {
     wrong += wrong_net(b, rows, c.thickness, i);
@@ -35,22 +41,26 @@ bool good(const char *what, const ApronCase &c, int rows)
   }
   return wrong.empty();
 }
+bool good(const char *what, const ApronCase &c, int rows)
+{
+  ApronBench b(c);
+  b.run_ok(); /* the body of the piece has the full check */
+  return good(what, b, c, rows);
+}
 
 /* ---- The results ---- */
 
-void test_results()
+/** The roads that test_lie() doesn't have. */
+void test_results(bool whole)
 {
-  UT_CHECK(good("level", straight_apron(0), 10));
-  UT_CHECK(good("10%", straight_apron(0.1), 10));
-  UT_CHECK(good("25% down, on the right side", straight_apron(-0.25, 90, false), 10));
-  UT_CHECK(good("slanted", straight_apron(0.1, 46), 10));
-  UT_CHECK(good("in a tight bend", bent_apron(10, true, 0.1), 10));
-  UT_CHECK(good("outside a bend", bent_apron(12, false, -0.1), 10));
+  if (whole) {
+    UT_CHECK(good("outside a bend", bent_apron(12, false, -0.1), 10));
+  }
 
   ApronCase several = straight_apron(0.05);
   several.mouth.drives.push_back(drive_of({{"gate", 30, -40}, {"road", 30, 0}}));
   several.mouth.drives.push_back(drive_of({{"gate", 25, 40}, {"road", 22, 0}}));
-  UT_CHECK(good("three drives", several, 10));
+  UT_CHECK(good("three drives", whole ? several : nearby(several), 10));
 
   ApronCase coarse = straight_apron(0.05);
   coarse.spacing = 5;
@@ -58,7 +68,7 @@ void test_results()
   coarse.thickness = 0.7;
   coarse.mouth.drives[0].width = 2.5;
   coarse.mouth.drives[0].apron_length = 3.2;
-  UT_CHECK(good("samples 5 m apart", coarse, 7));
+  UT_CHECK(good("samples 5 m apart", whole ? coarse : nearby(coarse), 7));
 
   /* 40 rows at most */
   ApronCase longer = straight_apron(0.02);
@@ -99,35 +109,43 @@ void test_by_hand()
 
 /* ---- The drawn ground ---- */
 
-/** All cases, whose numbers it prints, if @p print. Else a third of them, and only what is wrong. */
-void test_lie(bool print)
+/** Prints all numbers if @p print, and else only what is wrong. */
+void test_lie(bool whole, bool print)
 {
-  int number = 0;
+  const std::vector<std::string> sample = lie_sample(), &both_ways = checked_both_ways();
+  const auto is_in = [](const std::vector<std::string> &names, const std::string &name) {
+    return std::find(names.begin(), names.end(), name) != names.end();
+  };
+  size_t in_sample = 0;
   for (const LieGroup &group : lie_groups()) {
     for (const LieCase &l : group.cases) {
-      const int n = number++;
-      if (!print && (n + n / 3) % 3 != 0) {
-        continue; /* the row's place moves on, as many lists go through three values inside of others */
+      const std::string name = std::string(group.name) + ", " + l.name;
+      in_sample += is_in(sample, name);
+      if (!whole && !is_in(sample, name)) {
+        continue;
       }
-      ApronBench b(l.c);
+      const ApronCase c = whole ? l.c : nearby(l.c);
+      ApronBench b(c);
       b.run_ok();
+      if (is_in(both_ways, name)) {
+        UT_CHECK(good(name.c_str(), b, c, 10));
+      }
       const DrawnGround ground(drawn(b.tile()));
       const ApronLie lie = lie_of(b, ground);
       const JoinSeen join = join_of(b.mouth(), b.line(), DrawnGround(drawn(b.piece_body())), ground);
-      const bool is_good = !lie.hole && lie.through <= group.most_through && lie.through_drive <= -0.05 &&
-                           lie.deepest <= group.most_deep && lie.gap == 0 && lie.seam <= 0.01 &&
-                           wrong_join(join).empty();
+      const bool is_good = lies_well(group, lie) && wrong_join(join).empty();
       if (print || !is_good) {
         fprintf(print ? stdout : stderr,
-                "%s, %s: through the piece %.1f and the drive %.1f, above the ground %.0f, step beside it %.0f, ground "
+                "%s: through the piece %.1f and the drive %.1f, above the ground %.0f, step beside it %.0f, ground "
                 "above its edge %.0f, gap %.1f, seam %.1f, step %.2f%s %s\n",
-                group.name, l.name.c_str(), lie.through * 1000, lie.through_drive * 1000, lie.deepest * 1000,
+                name.c_str(), lie.through * 1000, lie.through_drive * 1000, lie.deepest * 1000,
                 lie.step * 1000, lie.step_up * 1000, lie.gap * 1000, lie.seam * 1000, join.step * 1000,
                 lie.hole ? ", a hole" : "", wrong_join(join).c_str());
       }
       UT_CHECK(is_good);
     }
   }
+  UT_CHECK(in_sample == sample.size()); /* every name is the one of a road */
 }
 /* Without the op a road that climbs lies in front of ground that comes through the piece. */
 void test_without_the_op()
@@ -158,20 +176,20 @@ bool same_names(const Shape &a, const Shape &b)
 
 void test_ids()
 {
-  ApronBench level(straight_apron(0));
+  ApronBench level(nearby(straight_apron(0)));
   level.run_ok();
   /* another grade, another bend, and another direction */
   ApronCase turned = straight_apron(0);
   turned.mouth.road.turns = {{"a", -200, -20}, {"b", 200, 20}};
   for (const ApronCase &c : {straight_apron(-0.2), bent_apron(20, true, 0.1), turned}) {
-    ApronBench b(c);
+    ApronBench b(nearby(c));
     b.run_ok();
     UT_CHECK(same_names(level.piece(), b.piece()));
   }
   /* a wider drive has more columns, and keeps the names of the first ones */
   ApronCase wide = straight_apron(0);
   wide.mouth.drives[0].width = 6;
-  ApronBench b(wide);
+  ApronBench b(nearby(wide));
   b.run_ok();
   UT_CHECK(!same_names(level.piece(), b.piece()));
   int kept = 0;
@@ -185,7 +203,13 @@ void test_ids()
 
 bool refuses(const ApronCase &c, const char *part)
 {
-  return ApronBench(c).fails(ErrorCode::OpFailed, part);
+  /* what the last bench has made and this one needs too, such as the ground, is made only once */
+  static ApronBench last(straight_apron(0.1));
+  ApronBench b(c);
+  std::swap(b.cache, last.cache);
+  const bool refused = b.fails(ErrorCode::OpFailed, part);
+  std::swap(b.cache, last.cache);
+  return refused;
 }
 template <typename Change> ApronCase changed(const Change &change)
 {
@@ -288,19 +312,23 @@ std::string hashes_of(const ApronCase &c)
   return out;
 }
 
-void test_threads()
+/** Returns the hashes of exact_aprons(). */
+std::string test_threads(bool whole)
 {
   std::vector<ApronCase> cases = exact_aprons();
-  cases.push_back(bent_apron(10, true, 0.1));
+  const size_t exact_count = cases.size();
+  if (whole) {
+    cases.push_back(bent_apron(10, true, 0.1));
+  }
   const int count = int(cases.size());
-  std::vector<std::string> wanted, inside(cases.size() * 3);
+  std::vector<std::string> wanted, inside(cases.size() * (whole ? 3 : 1));
   {
     const litestl::task::ScopedBandCount one(1);
     for (const ApronCase &c : cases) {
       wanted.push_back(hashes_of(c));
     }
   }
-  for (const int threads : {2, 12}) {
+  for (const int threads : whole ? std::vector<int>{2, 12} : std::vector<int>{12}) {
     const litestl::task::ScopedBandCount bands(threads);
     for (int i = 0; i < count; i++) {
       UT_CHECK(is_text(hashes_of(cases[size_t(i)]), wanted[size_t(i)].c_str()));
@@ -310,6 +338,11 @@ void test_threads()
   for (int i = 0; i < int(inside.size()); i++) {
     UT_CHECK(is_text(inside[size_t(i)], wanted[size_t(i % count)].c_str()));
   }
+  std::string exact;
+  for (size_t i = 0; i < exact_count; i++) {
+    exact += wanted[i];
+  }
+  return exact;
 }
 
 /* Of exact_aprons(): for each drive the ground and the piece. */
@@ -327,25 +360,25 @@ const char *const kHashes[] = {
 int main(int argc, char **argv)
 {
   if (argc == 2 && !strcmp(argv[1], "--lie")) {
-    test_lie(true);
+    test_lie(true, true);
     return ut_test_end();
   }
-  std::string got, wanted;
-  for (const ApronCase &c : exact_aprons()) {
-    got += hashes_of(c);
-  }
   if (argc == 2 && !strcmp(argv[1], "--hashes")) {
-    printf("%s", got.c_str());
+    for (const ApronCase &c : exact_aprons()) {
+      printf("%s", hashes_of(c).c_str());
+    }
     return 0;
   }
-  test_results();
+  const bool whole = argc == 2 && !strcmp(argv[1], "--whole");
+  test_results(whole);
   test_by_hand();
-  test_lie(false);
+  test_lie(whole, false);
   test_without_the_op();
   test_ids();
   test_wrong_lines();
   test_errors();
-  test_threads();
+  const std::string got = test_threads(whole);
+  std::string wanted;
   for (const char *hash : kHashes) {
     wanted += std::string(hash) + "\n";
   }

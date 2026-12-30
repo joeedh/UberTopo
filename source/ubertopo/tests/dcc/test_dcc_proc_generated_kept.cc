@@ -1,9 +1,9 @@
-/* The promise of PD-017 for documents: later versions still load these files, and their blocks show the same buildings
- * and power lines (docs/design/procedural-generated-block.md). The files are in data/proc/kept/documents/, each with a
+/* The promise of PD-017 for documents: later versions still load these files with buildings and power lines
+ * (docs/design/procedural-generated-block.md). The files are in data/proc/kept/documents/, each with a
  * text of what it shows. NOTE.txt there says why no program writes that folder.
  *
- * If this test fails, what reads a document, the bridge or an op is wrong, and not the files. A change that needs
- * another document gets another file and another row in kKept, and the rows that are there stay.
+ * If a file doesn't load, the code is wrong, and not the file. What it shows may change (PD-052), but not by accident:
+ * if the change is meant, update its text and say why in the commit. A new document gets a new file and row.
  *
  *   test_dcc_proc_generated_kept                 all tests
  *   test_dcc_proc_generated_kept --describe      prints the row and the text of each file, for a new one

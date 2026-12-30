@@ -128,6 +128,17 @@ inline Faults plants_too_close(const SiteScene &s, PlantRoom *room = nullptr)
 {
   Faults out;
   constexpr double kFarthest = 10;
+  /* the triangles of the ground that are the road */
+  Piece road;
+  for (const Triangle &t : s.ground.piece().triangles) {
+    const std::string &m = s.ground.piece().materials[size_t(t.material)];
+    if (m == "asphalt" || m == "gravel") {
+      road.triangles.push_back(t);
+      for (const Vec &p : t.v) {
+        road.box.add(p);
+      }
+    }
+  }
   for (const std::vector<Piece> *all : {&s.trees, &s.shrubs}) {
     for (const Piece &plant : *all) {
       const double crown = reach_of(plant, true), trunk = reach_of(plant, false);
@@ -142,9 +153,7 @@ inline Faults plants_too_close(const SiteScene &s, PlantRoom *room = nullptr)
           out.push_back(plant.name() + (fence ? " has its trunk in " : " reaches over ") + with_number(p.name() + " by", -free));
         }
       }
-      const double free = plan_distance(plant.at[0], plant.at[1], s.ground.piece(), kFarthest,
-                                        [](const std::string &m) { return m == "asphalt" || m == "gravel"; }) -
-                          trunk;
+      const double free = plan_distance(plant.at[0], plant.at[1], road, kFarthest) - trunk;
       if (room) {
         room->trunk = std::min(room->trunk, free);
       }

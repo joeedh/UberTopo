@@ -1,5 +1,9 @@
 /* What stands where on the fenced site (docs/plans/2026-12-28-small-site/proof.md, F1 and F9 to F12): several sites are
- * made from data/proc/small_site.*, and the triangles that a host draws are compared. */
+ * made from data/proc/small_site.*, and the triangles that a host draws are compared.
+ *   test_small_site_checks              the sites of site_sample() and join_sample(), chosen by hand
+ *   test_small_site_checks --whole      all of them
+ *   test_small_site_checks --mistakes   prints what a user is told about mistakes in the tables
+ *   test_small_site_checks --triangles  writes the triangles of a site to a file */
 
 #include "support/site_checks.h"
 #include "support/site_plans.h"
@@ -21,7 +25,8 @@ bool print(const char *check, const Faults &faults)
   return faults.empty();
 }
 
-void test_site(SiteBench &b, const NamedPlan &n)
+/** Returns the id of the piece between the drive and the road. */
+PersistentId test_site(SiteBench &b, const NamedPlan &n)
 {
   b.use_plan(n.plan);
   b.run_ok();
@@ -61,57 +66,25 @@ void test_site(SiteBench &b, const NamedPlan &n)
   }
   UT_CHECK(int(s.table("buildings").size()) == buildings && s.table("arms").size() == n.plan.lamps.size() &&
            s.table("cameras").size() == n.plan.masts.size());
+  return s.part("drive end", 0).id;
 }
 
-void test_sites(bool all)
+/** Returns the id of the piece between the drive and the road in the first site. */
+PersistentId test_sites(SiteBench &b, bool whole)
 {
-  SiteBench b;
-  int count = 0;
-  for (const NamedPlan &n : all_plans()) {
-    if (count++ % 2 == 0 || all) {
-      test_site(b, n);
-    }
+  PersistentId first;
+  for (const NamedPlan &n : whole ? all_plans() : plans_named(all_plans(), site_sample())) {
+    const PersistentId id = test_site(b, n);
+    first = n.name == "as in the file" ? id : first;
   }
+  return first;
 }
 
 /* The road moves without the drive, or the drive's end without the road. The piece between them follows, and stays the
  * same part. */
-void test_joins(bool all)
+void test_joins(SiteBench &b, const PersistentId &id, bool whole)
 {
-  std::vector<NamedPlan> plans;
-  const auto add = [&](const std::string &name, const std::function<void(SitePlan &)> &change) {
-    SitePlan p;
-    change(p);
-    plans.push_back({name, p});
-  };
-  for (const int by : {-36, -20, -10, 5, 10, 15, 20}) {
-    add("only the road, by " + std::to_string(by) + " m", [=](SitePlan &p) {
-      for (Turn &t : p.road) {
-        t.y += by;
-      }
-    });
-  }
-  for (const int degrees : {-12, 12}) {
-    add("only the road, by " + std::to_string(degrees) + " degrees",
-        [=](SitePlan &p) { p.turn_road(degrees, 12, -45); });
-  }
-  add("a road with a tighter bend", [](SitePlan &p) { p.road[1].y += 10; });
-  for (const int x : {6, 20}) {
-    add("the drive to x " + std::to_string(x), [=](SitePlan &p) { p.drive.back().x = x; });
-  }
-  add("the drive's line ends early", [](SitePlan &p) { p.drive.back().y = -20; });
-  add("the drive's line ends behind the road", [](SitePlan &p) { p.drive.back().y = -60; });
-  add("the drive with a bend", [](SitePlan &p) {
-    p.drive = {{"gate", 12, -6, 0}, {"bend", 12, -30, 0}, {"road", 14, -41, 0}};
-  });
-  SiteBench b;
-  b.run_ok();
-  const PersistentId id = SiteScene(b).part("drive end", 0).id;
-  int count = 0;
-  for (const NamedPlan &n : plans) {
-    if (count++ % 2 != 0 && !all) {
-      continue;
-    }
+  for (const NamedPlan &n : whole ? join_plans() : plans_named(join_plans(), join_sample())) {
     b.use_plan(n.plan);
     b.run_ok();
     SiteScene s(b);
@@ -126,7 +99,7 @@ void test_joins(bool all)
            end.least, end.most, end.step);
   }
   /* One number is the width of the bed, of both parts, and of the mouth. The plants' distance is another one. */
-  for (const double width : {3.5, 7.0}) {
+  for (const double width : whole ? std::vector<double>{3.5, 7.0} : std::vector<double>{7.0}) {
     const SitePlan plan;
     b.use_plan(plan);
     b.set(small_site::kRoot, small_site::kCompoundNode, number(width), ValueSlot::Kind::Input, small_site::kDriveWidth);
@@ -157,11 +130,10 @@ bool finds(const Faults &faults, const std::string &part)
 }
 
 /* One part after the other is moved, and then moved back. */
-void test_moved_parts()
+void test_moved_parts(SiteBench &b)
 {
   SitePlan closed;
   closed.gate_angle = 0;
-  SiteBench b;
   b.use_plan(closed);
   b.run_ok();
   SiteScene s(b);
@@ -245,13 +217,14 @@ void test_moved_parts()
 
 /* ---- F10b: plants with other seeds ---- */
 
-void test_plants()
+void test_plants(bool all)
 {
   using namespace small_site;
   SiteBench b;
   PlantRoom room;
   int plants = 0;
-  for (int64_t seed = 101; seed <= 103; seed++) {
+  const int seeds = all ? 3 : 1, woods = all ? 2 : 1;
+  for (int64_t seed = 101; seed < 101 + seeds; seed++) {
     for (const int64_t node : {kTreePoints, kShrubPoints}) {
       b.set(kRoot, node, whole(seed), ValueSlot::Kind::Input, 3);
       b.set(kRoot, node + 1, whole(seed + 20), ValueSlot::Kind::Input, 9); /* the noise */
@@ -263,8 +236,8 @@ void test_plants()
     plants += int(s.trees.size() + s.shrubs.size());
     UT_CHECK(print("F10b", plants_too_close(s, &room)));
   }
-  printf("3 seeds with %d plants: the least room beside crowns is %.3f m, beside trunks %.3f m\n", plants, room.crown,
-         room.trunk);
+  printf("%d seeds with %d plants: the least room beside crowns is %.3f m, beside trunks %.3f m\n", seeds, plants,
+         room.crown, room.trunk);
   /* without a clearing the trees grow in the compound too, and their own masks keep everything free */
   SitePlan wild;
   wild.clearing = {{-100, 90}, {-99, 90}, {-99, 91}, {-100, 91}};
@@ -272,15 +245,15 @@ void test_plants()
   w.use_plan(wild);
   w.set(kRoot, kTreePoints + 1, number(-3), ValueSlot::Kind::Input, 6); /* a dense wood */
   int trees = 0;
-  for (int64_t seed = 1; seed <= 2; seed++) {
+  for (int64_t seed = 1; seed <= woods; seed++) {
     w.set(kRoot, kTreePoints, whole(seed), ValueSlot::Kind::Input, 3);
     w.run_ok();
     const SiteScene s(w);
     trees += int(s.trees.size());
     UT_CHECK(print("F10b", plants_too_close(s)));
   }
-  printf("2 dense woods without a clearing: %d trees\n", trees);
-  UT_CHECK(trees > 2 * 430);
+  printf("%d dense woods without a clearing: %d trees\n", woods, trees);
+  UT_CHECK(trees > woods * 430);
 
   /* the masks are needed: with half the distance from the buildings, some crowns reach over them */
   b.set(kRoot, kShrubPoints + 2, number(6), ValueSlot::Kind::Input, 5);
@@ -384,8 +357,9 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   if (argc >= 4 && !strcmp(argv[1], "--triangles")) {
-    /* Site number argv[2] as a file for pictures, with its road moved to the north by argv[4] metres: 21 floats for each triangle, three times a place, the normal of the
-     * triangle and the number of the material. It prints the names of the materials. */
+    /* Site number argv[2] as a file for pictures, with its road moved to the north by argv[4] metres: 21 floats for each
+     * triangle, three times a place, the normal of the triangle and the number of the material. It prints the names of
+     * the materials. */
     SitePlan plan = all_plans().at(size_t(atoi(argv[2]))).plan;
     plan.move_road(argc > 4 ? atof(argv[4]) : 0);
     SiteBench b;
@@ -424,10 +398,12 @@ int main(int argc, char **argv)
     }
     return ut_test_end();
   }
-  const bool all = argc == 2 && !strcmp(argv[1], "--all"); /* else every second site */
-  test_sites(all);
-  test_joins(all);
-  test_moved_parts();
-  test_plants();
+  const bool whole = argc == 2 && !strcmp(argv[1], "--whole");
+  /* one bench, because it makes only what differs from the last sites */
+  SiteBench b;
+  const PersistentId id = test_sites(b, whole);
+  test_moved_parts(b);
+  test_joins(b, id, whole);
+  test_plants(whole);
   return ut_test_end();
 }

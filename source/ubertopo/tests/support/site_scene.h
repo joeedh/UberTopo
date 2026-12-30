@@ -5,7 +5,7 @@
 
 #include "site_bench.h"
 
-#include <functional>
+#include "ubertopo/shape/draw/kept_triangles.h"
 
 namespace ubertopo::test {
 
@@ -88,7 +88,9 @@ struct Piece {
   }
 };
 
-inline Piece piece_of(const Placements &placed, int row, const std::string &table, const std::string &key)
+/** With @p kept, a body that stands in several places is split into triangles once. */
+inline Piece piece_of(const Placements &placed, int row, const std::string &table, const std::string &key,
+                      shape::KeptTriangles *kept = nullptr)
 {
   Piece out;
   out.table = table;
@@ -104,7 +106,7 @@ inline Piece piece_of(const Placements &placed, int row, const std::string &tabl
   one.scale = placed.scale(row);
   shape::PlacedMesh mesh;
   string why;
-  if (!shape::build_placed_mesh(std::span(&one, 1), shape::MeshLimits(), mesh, why)) {
+  if (!shape::build_placed_mesh(std::span(&one, 1), shape::MeshLimits(), mesh, why, shape::CopyRule(), kept)) {
     fprintf(stderr, "%s: %s\n", out.name().c_str(), why.c_str());
     UT_CHECK(false);
   }
@@ -240,36 +242,35 @@ inline double distance(const Piece &a, const Piece &b)
   }
   return least;
 }
-/** Whether the box of a triangle alone, seen from above, is farther from (x, y) than @p than. */
-inline bool plan_farther(double x, double y, const Triangle &t, double than)
-{
-  for (int axis = 0; axis < 2; axis++) {
-    const double p = axis == 0 ? x : y, a = t.v[0][axis], b = t.v[1][axis], c = t.v[2][axis];
-    if (std::min(a, std::min(b, c)) - p > than || p - std::max(a, std::max(b, c)) > than) {
-      return true;
-    }
-  }
-  return false;
-}
 /** How far (x, y) is from a triangle, seen from above. 0 if it is above or below it. */
 inline double plan_distance(double x, double y, const Triangle &t)
 {
-  const Vec p = {x, y, 0};
-  double least = 1e30;
   int left = 0, right = 0;
   for (int i = 0; i < 3; i++) {
-    const Vec a = {t.v[i][0], t.v[i][1], 0}, b = {t.v[(i + 1) % 3][0], t.v[(i + 1) % 3][1], 0};
-    least = std::min(least, between(p, nearest_on_segment(p, a, b)));
-    const double side = cross(minus(b, a), minus(p, a))[2];
+    const Vec &a = t.v[i], &b = t.v[(i + 1) % 3];
+    const double side = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]);
     left += side > 0;
     right += side < 0;
   }
-  return left == 3 || right == 3 ? 0 : least;
+  if (left == 3 || right == 3) {
+    return 0;
+  }
+  const Vec p = {x, y, 0};
+  double least = 1e30;
+  for (int i = 0; i < 3; i++) {
+    const Vec a = {t.v[i][0], t.v[i][1], 0}, b = {t.v[(i + 1) % 3][0], t.v[(i + 1) % 3][1], 0};
+    least = std::min(least, between(p, nearest_on_segment(p, a, b)));
+  }
+  return least;
 }
-/** The same for a whole body, or its triangles of some materials. Not looked at any closer if it is farther than
+/** How far (x, y) is from the box, seen from above. */
+inline double plan_distance(double x, double y, const Box &b)
+{
+  return std::hypot(std::max({b.lo[0] - x, x - b.hi[0], 0.0}), std::max({b.lo[1] - y, y - b.hi[1], 0.0}));
+}
+/** The same for a whole body. Not looked at any closer if it is farther than
  * @p farthest, which is the result then. */
-inline double plan_distance(double x, double y, const Piece &piece, double farthest,
-                            const std::function<bool(const std::string &)> &material = nullptr)
+inline double plan_distance(double x, double y, const Piece &piece, double farthest)
 {
   if (x < piece.box.lo[0] - farthest || x > piece.box.hi[0] + farthest || y < piece.box.lo[1] - farthest ||
       y > piece.box.hi[1] + farthest)
@@ -278,7 +279,8 @@ inline double plan_distance(double x, double y, const Piece &piece, double farth
   }
   double least = farthest;
   for (const Triangle &t : piece.triangles) {
-    if (!plan_farther(x, y, t, least) && (!material || material(piece.materials[size_t(t.material)]))) {
+    /* its box can't be farther away than the triangle, but for rounding */
+    if (plan_distance(x, y, box_of(t)) < least + 1e-6) {
       least = std::min(least, plan_distance(x, y, t));
     }
   }
@@ -292,37 +294,74 @@ class DrawnGround {
 public:
   explicit DrawnGround(Piece piece) : piece_(std::move(piece))
   {
+    Box all;
     for (size_t i = 0; i < piece_.triangles.size(); i++) {
       const Triangle &t = piece_.triangles[i];
-      if (cross(minus(t.v[1], t.v[0]), minus(t.v[2], t.v[0]))[2] <= 0) {
-        continue; /* the sides and the bottom */
+      const Vec n = cross(minus(t.v[1], t.v[0]), minus(t.v[2], t.v[0]));
+      if (n[2] > 0) { /* not the sides and the bottom */
+        tops_.push_back({box_of(t), n, int(i)});
+        all.add(tops_.back().box.lo);
+        all.add(tops_.back().box.hi);
       }
-      const Box b = box_of(t);
+    }
+    if (tops_.empty()) {
+      return;
+    }
+    row0_ = cell(all.lo[1]);
+    column0_ = cell(all.lo[0]);
+    rows_ = cell(all.hi[1]) - row0_ + 1;
+    columns_ = cell(all.hi[0]) - column0_ + 1;
+    /* how many each square has, then where each begins, then the triangles in their order */
+    first_.assign(size_t(rows_) * size_t(columns_) + 1, 0);
+    const auto each_cell = [&](const Box &b, auto &&use) {
       for (int row = cell(b.lo[1]); row <= cell(b.hi[1]); row++) {
         for (int column = cell(b.lo[0]); column <= cell(b.hi[0]); column++) {
-          cells_[{row, column}].push_back(int(i));
+          use(size_t(row - row0_) * size_t(columns_) + size_t(column - column0_));
         }
       }
+    };
+    for (const Top &t : tops_) {
+      each_cell(t.box, [&](size_t c) { first_[c + 1]++; });
+    }
+    for (size_t c = 1; c < first_.size(); c++) {
+      first_[c] += first_[c - 1];
+    }
+    in_cell_.resize(size_t(first_.back()));
+    std::vector<int> next = first_;
+    for (size_t i = 0; i < tops_.size(); i++) {
+      each_cell(tops_[i].box, [&](size_t c) { in_cell_[size_t(next[c]++)] = int(i); });
     }
   }
   /** Of the highest triangle there. A material that is empty means that there is none. */
   OnTop at(double x, double y) const
   {
+    /* so far beside a triangle still counts, so that no place falls between two */
+    constexpr double kBeside = 1e-7;
     OnTop out;
-    const auto found = cells_.find({cell(y), cell(x)});
-    if (found == cells_.end()) {
+    const int row = cell(y) - row0_, column = cell(x) - column0_;
+    if (row < 0 || row >= rows_ || column < 0 || column >= columns_) {
       return out;
     }
-    for (const int i : found->second) {
-      const Triangle &t = piece_.triangles[size_t(i)];
-      if (plan_farther(x, y, t, 1e-7) || plan_distance(x, y, t) > 1e-7) {
+    const size_t c = size_t(row) * size_t(columns_) + size_t(column);
+    int material = -1;
+    for (int k = first_[c]; k < first_[c + 1]; k++) {
+      const Top &top = tops_[size_t(in_cell_[size_t(k)])];
+      const Box &b = top.box;
+      if (x < b.lo[0] - 2 * kBeside || x > b.hi[0] + 2 * kBeside || y < b.lo[1] - 2 * kBeside ||
+          y > b.hi[1] + 2 * kBeside)
+      {
         continue;
       }
-      const Vec n = cross(minus(t.v[1], t.v[0]), minus(t.v[2], t.v[0]));
+      const Triangle &t = piece_.triangles[size_t(top.triangle)];
+      const Vec &n = top.normal;
       const double z = t.v[0][2] - (n[0] * (x - t.v[0][0]) + n[1] * (y - t.v[0][1])) / n[2];
-      if (z > out.z) {
-        out = {z, piece_.materials[size_t(t.material)]};
+      if (z > out.z && plan_distance(x, y, t) <= kBeside) {
+        out.z = z;
+        material = t.material;
       }
+    }
+    if (material >= 0) {
+      out.material = piece_.materials[size_t(material)];
     }
     return out;
   }
@@ -336,8 +375,16 @@ private:
   {
     return int(std::floor(at / 2));
   }
+  struct Top {
+    Box box;
+    Vec normal;
+    int triangle;
+  };
   Piece piece_;
-  std::map<std::pair<int, int>, std::vector<int>> cells_;
+  std::vector<Top> tops_;
+  /* the squares from the south-west, row by row: in_cell_ from first_[c] to first_[c + 1] are the tops in square c */
+  int row0_ = 0, column0_ = 0, rows_ = 0, columns_ = 0;
+  std::vector<int> first_, in_cell_;
 };
 
 /* ---- The whole site ---- */
@@ -348,7 +395,8 @@ struct SiteScene {
   std::vector<Piece> parts;
   std::vector<Piece> trees, shrubs;
 
-  explicit SiteScene(const SiteBench &b) : ground(piece_of(placed(b.rows(small_site::kTile)), 0, "ground", ""))
+  explicit SiteScene(const SiteBench &b)
+      : ground(piece_of(placed(b.rows(small_site::kTile)), 0, "ground", "", &kept_triangles()))
   {
     for (const int output : {small_site::kParts, small_site::kLampCopies, small_site::kMastCopies}) {
       const AssemblyTables &all = b.assembly(output);
@@ -381,6 +429,16 @@ struct SiteScene {
   }
 
 private:
+  /** A tree stands in many places, and two sites have most of their bodies in common. */
+  static shape::KeptTriangles &kept_triangles()
+  {
+    static shape::KeptTriangles kept = [] {
+      shape::KeptTriangles k;
+      k.set_least(0);
+      return k;
+    }();
+    return kept;
+  }
   static Placements placed(const Collection &items)
   {
     Placements p;
@@ -398,7 +456,7 @@ private:
     const Cells *keys = own_keys ? items.find("key") : nullptr;
     for (int row = 0; row < p.size(); row++) {
       std::string key = keys && keys->type() == CellType::String ? std::string(keys->text(row)) : "";
-      out.push_back(piece_of(p, row, name, key.empty() ? std::to_string(row) : key));
+      out.push_back(piece_of(p, row, name, key.empty() ? std::to_string(row) : key, &kept_triangles()));
     }
   }
 };

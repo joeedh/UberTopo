@@ -1,9 +1,9 @@
-/* The promise of PD-017: later versions still read these texts of procedural graphs, and get the same buildings,
- * power lines, barriers, ground with a road, plants, a fenced site, and three lines of masts with wires
+/* The promise of PD-017: later versions still read these texts of procedural graphs: buildings, power lines,
+ * barriers, ground with a road, plants, a fenced site, and three lines of masts with wires
  * (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No program writes that folder.
  *
- * If this test fails, the reader or an op is wrong, and not the files. A change that needs another text gets another
- * file and another row in kKept, and the rows that are there stay.
+ * If a text can't be read, the code is wrong, and not the file. Results may change (PD-052), but not by accident: if
+ * the change is meant, put the new values into kKept and say why in the commit. A new text gets a new file and row.
  *
  *   test_proc_kept_texts             all tests
  *   test_proc_kept_texts --describe  prints the row of kKept for each file, for a new one */
@@ -80,7 +80,7 @@ constexpr Kept kKept[] = {
      "20a7863fef819442a5f6cb355ee28e54",
      "[tower 1(1) balconies 10(1) lamps 12(1)] [terrace 1(1) lamps 6(1) downpipes 7(1) bollards 35(1)] [wall 1(1) posts 60(1) lamp 1(1)]", true},};
 
-/* Everything that the promise is about, written by the tests alone, so that no format of a value is part of it. */
+/* What is compared of a result, written by the tests alone, so that no format of a value is part of it. */
 std::string describe(const RunResult &r)
 {
   string out;

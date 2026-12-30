@@ -23,6 +23,8 @@ struct ApronCase {
   MouthCase mouth;
   std::function<double(double, double)> ground = [](double, double) { return 100.0; };
   double spacing = 2;
+  /** The samples go so far to each side. The outer 20 m are the margin of the tile. */
+  double half = 120;
   /** The bed of the road, how far the road is above it, and how far the drive is above its own bed. */
   double bed = 8, road_above = 0.12, drive_above = 0.1;
   /** Of terrain.level_mouth. Without `shaped` there is no such node. */
@@ -80,10 +82,9 @@ struct ApronBench : RoadBench {
   explicit ApronBench(const ApronCase &c)
   {
     DefMaker d(*table, "d1");
-    /* 240 m to each side */
-    const int count = int(240 / c.spacing) + 1;
+    const int count = int(2 * c.half / c.spacing) + 1;
     const Heights heights(count, count, [&](int row, int column) {
-      return c.ground(column * c.spacing - 120, row * c.spacing - 120);
+      return c.ground(column * c.spacing - c.half, row * c.spacing - c.half);
     });
     const std::string terrain = d.add("terrain.grid", {{"heights", heights_value(heights, *table)},
                                                        {"spacing", number(c.spacing)},
@@ -370,7 +371,8 @@ inline std::string wrong_net(const ApronBench &b, int rows, double thickness, in
 }
 
 /** What is wrong with the ground that terrain.level_mouth made of @p before, or "". Every sample is compared with every
- * one that the piece touches, and those come from cutting one polygon with another. */
+ * one that the piece touches, and those come from cutting one polygon with another. Not for a piece whose side is exactly
+ * two samples from a sample (12 m wide, with samples 2 m apart): there rounding decides whether that sample counts. */
 inline std::string wrong_ground(const ApronBench &b, const Terrain &before, double below, int drive = 0)
 {
   constexpr double kNear = 2e-4; /* more than a step */

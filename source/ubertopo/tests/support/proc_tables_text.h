@@ -20,8 +20,8 @@ inline std::string text_hash(const std::string &text)
   return hash_text(ident::derive(ident::tag::TestOnly, std::string_view(text)));
 }
 
-/** Everything that the promise of PD-017 is about, for a run that gives tables and maybe a few numbers: every row with
- * its columns, and every body once. It uses no format of the library, so that none is part of the promise. */
+/** What the kept texts' test compares (PD-017, PD-052), for a run that gives tables and maybe a few numbers: every row
+ * with its columns, and every body once. It uses no format of the library, so that a new format changes nothing. */
 class Tables {
 public:
   explicit Tables(const RunResult &r)
