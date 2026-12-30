@@ -193,6 +193,18 @@ target_link_libraries(ubertopo_uv PUBLIC ubertopo_topo solve detmath predicates)
 add_library(ubertopo_uv_debug STATIC uv/debug/image.cc uv/debug/raster.cc uv/debug/colormap.cc uv/debug/views.cc)
 target_link_libraries(ubertopo_uv_debug PUBLIC ubertopo_uv)
 
+# implicit/eval/: values and intervals of graphs of implicit surfaces (plan 2026-12-30-implicit-evaluator). Only litestl.
+add_library(ubertopo_implicit STATIC implicit/eval/bounds.cc implicit/eval/formula.cc implicit/eval/model.cc
+            implicit/eval/shapes.cc implicit/eval/shorten.cc implicit/eval/values.cc)
+target_include_directories(ubertopo_implicit PUBLIC ${PROJECT_SOURCE_DIR}/source)
+target_link_libraries(ubertopo_implicit PUBLIC detmath util)
+# Without errno, a loop with sqrt can use SIMD. No result changes.
+if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  target_compile_options(ubertopo_implicit PRIVATE /clang:-fno-math-errno)
+elseif (NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+  target_compile_options(ubertopo_implicit PRIVATE -fno-math-errno -fno-trapping-math)
+endif()
+
 # dcc/: Editor transactions as coredcc commands (plan 2026-11-29-delegated-undo).
 if (UBERTOPO_COREDCC)
   add_library(ubertopo_dcc INTERFACE)

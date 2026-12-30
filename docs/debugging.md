@@ -252,3 +252,8 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Scene does not follow a complex after a live update or a refused undo or redo
 - A Spatial refill costs about 1.5 s after a curve is made
 - No node type of the procedural graphs is registered after an op is added
+
+## [Implicit surfaces](debugging/implicit.md)
+
+- The interval of an outline is wrong only in a small box
+- The distance to a flat ellipsoid loses half its digits

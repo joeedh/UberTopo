@@ -6,6 +6,7 @@
 set(UT_SHARED_MEMBERS
   ubertopo_curves ubertopo_spatial ubertopo_topo ubertopo_ops ubertopo_csg ubertopo_uv ubertopo_uv_debug
   ubertopo_proc ubertopo_shape ubertopo_terrain ubertopo_road ubertopo_generators ut_proc_ops
+  ubertopo_implicit
   ut_uv_cases ut_uv_eval ut_uvlab_lib ut_shared_probe
   platform util math attr predicates detmath solve)
 set(UT_SHARED_INTERFACES ubertopo_geom ubertopo_ident)
@@ -183,6 +184,10 @@ add_library(ut_shared_probe STATIC support/shared_probe.cc)
 target_link_libraries(ut_shared_probe PUBLIC ubertopo_topo)
 target_include_directories(ut_shared_probe PUBLIC ${PROJECT_SOURCE_DIR}/source ${CMAKE_CURRENT_SOURCE_DIR})
 ut_test(test_shared_sentinel.cc geom ut_shared_probe)
+
+# implicit/eval: in a group of its own, since it needs nothing else of UberTopo
+ut_test(test_implicit_eval.cc implicit ubertopo_implicit)
+ut_test_definition(test_implicit_eval UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 
 # Compile-fail tests (litestl's pattern): each snippet must be rejected with
 # the expected diagnostic; the control snippets must compile.
@@ -643,6 +648,11 @@ foreach(name bench_edit bench_curves bench_surfaces bench_daylight bench_terrain
   ut_bench(ut_bench ${name} ${name}.cc)
 endforeach()
 target_link_libraries(ut_bench PRIVATE ut_uv_eval ubertopo_csg ubertopo_topo platform)
+
+# The evaluations of a mesher for implicit surfaces. A program of its own, since it needs nothing else of UberTopo.
+add_executable(ut_bench_implicit bench_implicit.cc)
+target_link_libraries(ut_bench_implicit PRIVATE ubertopo_implicit platform)
+target_compile_definitions(ut_bench_implicit PRIVATE UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 
 # dcc/: built only with UBERTOPO_COREDCC.
 if (UBERTOPO_COREDCC)

@@ -1,0 +1,790 @@
+[
+ {
+  "task": "d01",
+  "kind": "code",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "d02",
+  "kind": "parts",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   false,
+   false,
+   true,
+   false
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "d03",
+  "kind": "code",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false
+  ],
+  "score": 0.8888888888888888,
+  "missed": [
+   [
+    "raised_hoof",
+    "printed",
+    "WRONG: lowest z of the leg = 1.5e-08 [want 0.3 ± 0.012]. Right: a leg = yes; regions at z=0.33 = 1; x of the hoof = 0.61744; y of the hoof = 0.16"
+   ]
+  ]
+ },
+ {
+  "task": "d04",
+  "kind": "parts",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   true,
+   true
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "d05",
+  "kind": "code",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   true,
+   false
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "d06",
+  "kind": "parts",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "d07",
+  "kind": "code",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   true
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "d08",
+  "kind": "parts",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   true,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   true,
+   false,
+   true,
+   true
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "m01",
+  "kind": "parts",
+  "builds": 2,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 0.9166666666666666,
+  "missed": [
+   [
+    "wood",
+    "printed",
+    "WRONG: volume = 4.7942 [want 4.365 to 4.635]"
+   ]
+  ]
+ },
+ {
+  "task": "m02",
+  "kind": "code",
+  "builds": 2,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 0.9166666666666666,
+  "missed": [
+   [
+    "volume",
+    "printed",
+    "WRONG: volume = 1.1814 [want 1.0864 to 1.1536]"
+   ]
+  ]
+ },
+ {
+  "task": "m03",
+  "kind": "parts",
+  "builds": 1,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 0.9166666666666666,
+  "missed": [
+   [
+    "volume",
+    "printed",
+    "WRONG: volume = 5756.9 [want 5286.5 to 5613.5]"
+   ]
+  ]
+ },
+ {
+  "task": "m04",
+  "kind": "code",
+  "builds": 1,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 0.9166666666666666,
+  "missed": [
+   [
+    "steady",
+    "neither",
+    "WRONG: centre of mass, % of the way = 61.561 [want 53.5 to 60.5]. Right: regions at z=0.04 = 4"
+   ]
+  ]
+ },
+ {
+  "task": "m05",
+  "kind": "parts",
+  "builds": 2,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "m06",
+  "kind": "code",
+  "builds": 1,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "m07",
+  "kind": "parts",
+  "builds": 1,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "m08",
+  "kind": "code",
+  "builds": 2,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "q1",
+  "kind": "parts",
+  "builds": 1,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   false
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 0.9090909090909091,
+  "missed": [
+   [
+    "volume",
+    "printed",
+    "WRONG: liters = 461.55 [want 434.56 to 461.44]"
+   ]
+  ]
+ },
+ {
+  "task": "q2",
+  "kind": "code",
+  "builds": 1,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "q3",
+  "kind": "code",
+  "builds": 2,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "q4",
+  "kind": "parts",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   true
+  ],
+  "score": 0.875,
+  "missed": [
+   [
+    "walls",
+    "printed",
+    "WRONG: the axis is hollow = no. Right: wall = 3.4998..25.004"
+   ]
+  ]
+ },
+ {
+  "task": "q5",
+  "kind": "code",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   false,
+   true
+  ],
+  "score": 1.0,
+  "missed": []
+ },
+ {
+  "task": "q6",
+  "kind": "code",
+  "builds": 3,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "base": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   true,
+   false,
+   false,
+   true
+  ],
+  "score": 1.0,
+  "missed": []
+ }
+]

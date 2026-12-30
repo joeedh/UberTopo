@@ -1,0 +1,1315 @@
+[
+ {
+  "task": "p1",
+  "cond": "A",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "section": 2,
+   "view": 1
+  },
+  "out_tokens": 1739,
+  "cost": 0.08450740000000001,
+  "seconds": 22,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "five arms at their headings",
+    true,
+    "regions at z=1 = 1; arcs on the 45 mm circle = 5; arc off heading 0 by = 0.0008576; arc off heading 72 by = 0.0020025; arc off heading 144 by = 0.00063855; arc off heading 216 by = 0.00056048; arc off heading 288 by = 0.0014875; arc length = 11.203..11.208"
+   ],
+   [
+    "reach of the arms",
+    true,
+    "arm length = 59.998..60; lowest z = 1.738e-06"
+   ],
+   [
+    "flat underside",
+    true,
+    "underside z at 0 mm = 1.738e-06; underside z at 20 mm = 1.738e-06..1.738e-06; underside z at 35 mm = 1.738e-06..1.738e-06; underside z at 50 mm = 1.738e-06..1.738e-06"
+   ],
+   [
+    "heights",
+    true,
+    "highest z = 17.999; highest z on the axis = 17.998; arm height at 45 mm = 5.6284..5.6288"
+   ]
+  ],
+  "final_text": "let r0 = 12 mm\nlet r1 = 4 mm\nlet len = 56 mm\npart dome = ellipsoid half 21 mm, 21 mm, 18 mm\n  at (0, 0, 0) mm\npart arm1 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 0 deg, rise 0 deg, length len\npart arm2 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 72 deg, rise 0 deg, length len\npart arm3 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 144 deg, rise 0 deg, length len\npart arm4 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 216 deg, rise 0 deg, length len\npart arm5 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 288 deg, rise 0 deg, length len\nblend arm1 with dome 6 mm everywhere\nblend arm2 with dome 6 mm everywhere\nblend arm3 with dome 6 mm everywhere\nblend arm4 with dome 6 mm everywhere\nblend arm5 with dome 6 mm everywhere\ncutter ground = box 300 mm x 300 mm x 60 mm\n  at (0, 0, 0) mm\n  anchor top\ncut ground from all\nrequire pieces = 1\nrequire holes = 0\nrequire top = 18 mm\nrequire bottom = 0 mm\nrequire top(arm1) <= 13 mm"
+ },
+ {
+  "task": "p1",
+  "cond": "A",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "explain": 1,
+   "section": 2
+  },
+  "out_tokens": 1681,
+  "cost": 0.07419819999999999,
+  "seconds": 23,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "five arms at their headings",
+    true,
+    "regions at z=1 = 1; arcs on the 45 mm circle = 5; arc off heading 0 by = 0.00085044; arc off heading 72 by = 0.00048663; arc off heading 144 by = 0.0021506; arc off heading 216 by = 0.00087645; arc off heading 288 by = 0.0018366; arc length = 10.75..10.754"
+   ],
+   [
+    "reach of the arms",
+    true,
+    "arm length = 59.998..60; lowest z = 1.738e-06"
+   ],
+   [
+    "flat underside",
+    true,
+    "underside z at 0 mm = 1.738e-06; underside z at 20 mm = 1.738e-06..1.738e-06; underside z at 35 mm = 1.738e-06..1.738e-06; underside z at 50 mm = 1.738e-06..1.738e-06"
+   ],
+   [
+    "heights",
+    true,
+    "highest z = 17.999; highest z on the axis = 17.998; arm height at 45 mm = 5.4134..5.4169"
+   ]
+  ],
+  "final_text": "let r0 = 11 mm\nlet r1 = 4 mm\nlet len = 56 mm\npart dome = ellipsoid half 21 mm, 21 mm, 18 mm\n  at (0, 0, 0) mm\npart arm1 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 0 deg, rise 0 deg, length len\npart arm2 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 72 deg, rise 0 deg, length len\npart arm3 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 144 deg, rise 0 deg, length len\npart arm4 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 216 deg, rise 0 deg, length len\npart arm5 = sweep radius r0 -> r1\n  at (0, 0, 0) mm\n  go heading 288 deg, rise 0 deg, length len\nblend arm1 with dome 6 mm everywhere\nblend arm2 with dome 6 mm everywhere\nblend arm3 with dome 6 mm everywhere\nblend arm4 with dome 6 mm everywhere\nblend arm5 with dome 6 mm everywhere\ncutter ground = box 200 mm x 200 mm x 60 mm\n  at (0, 0, 0) mm\n  anchor top\ncut ground from all\nrequire pieces = 1\nrequire holes = 0\nrequire top = 18 mm\nrequire bottom = 0 mm\nrequire top(arm1) <= 12 mm\n"
+ },
+ {
+  "task": "p1",
+  "cond": "B",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "view": 2
+  },
+  "out_tokens": 1707,
+  "cost": 0.0709874,
+  "seconds": 20,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "five arms at their headings",
+    true,
+    "regions at z=1 = 1; arcs on the 45 mm circle = 5; arc off heading 0 by = 0.0008576; arc off heading 72 by = 0.0020025; arc off heading 144 by = 0.00063855; arc off heading 216 by = 0.00056048; arc off heading 288 by = 0.0014875; arc length = 11.203..11.208"
+   ],
+   [
+    "reach of the arms",
+    true,
+    "arm length = 59.998..60; lowest z = 1.738e-06"
+   ],
+   [
+    "flat underside",
+    true,
+    "underside z at 0 mm = 1.738e-06; underside z at 20 mm = 1.738e-06..1.738e-06; underside z at 35 mm = 1.738e-06..1.738e-06; underside z at 50 mm = 1.738e-06..1.738e-06"
+   ],
+   [
+    "heights",
+    true,
+    "highest z = 17.999; highest z on the axis = 17.998; arm height at 45 mm = 5.6284..5.6288"
+   ]
+  ],
+  "final_text": "part dome = ellipsoid half 21 mm, 21 mm, 18 mm\n  at (0, 0, 0) mm\npart arm1 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 0 deg, rise 0 deg, length 56 mm\npart arm2 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 72 deg, rise 0 deg, length 56 mm\npart arm3 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 144 deg, rise 0 deg, length 56 mm\npart arm4 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 216 deg, rise 0 deg, length 56 mm\npart arm5 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 288 deg, rise 0 deg, length 56 mm\nblend dome with arm1 5 mm everywhere\nblend dome with arm2 5 mm everywhere\nblend dome with arm3 5 mm everywhere\nblend dome with arm4 5 mm everywhere\nblend dome with arm5 5 mm everywhere\ncutter ground = box 200 mm x 200 mm x 50 mm\n  at (0, 0, 0) mm\n  anchor top\ncut ground from all\n"
+ },
+ {
+  "task": "p1",
+  "cond": "B",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 1403,
+  "cost": 0.053709400000000004,
+  "seconds": 16,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "five arms at their headings",
+    true,
+    "regions at z=1 = 1; arcs on the 45 mm circle = 5; arc off heading 0 by = 0.0008576; arc off heading 72 by = 0.0020025; arc off heading 144 by = 0.00063855; arc off heading 216 by = 0.00056048; arc off heading 288 by = 0.0014875; arc length = 11.203..11.208"
+   ],
+   [
+    "reach of the arms",
+    true,
+    "arm length = 59.998..60; lowest z = 1.738e-06"
+   ],
+   [
+    "flat underside",
+    true,
+    "underside z at 0 mm = 1.738e-06; underside z at 20 mm = 1.738e-06..1.738e-06; underside z at 35 mm = 1.738e-06..1.738e-06; underside z at 50 mm = 1.738e-06..1.738e-06"
+   ],
+   [
+    "heights",
+    true,
+    "highest z = 18.124; highest z on the axis = 18.124; arm height at 45 mm = 5.6284..5.6288"
+   ]
+  ],
+  "final_text": "part dome = ellipsoid half 21 mm, 21 mm, 18 mm\n  at (0, 0, 0) mm\npart arm0 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 0 deg, rise 0 deg, length 56 mm\npart arm1 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 72 deg, rise 0 deg, length 56 mm\npart arm2 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 144 deg, rise 0 deg, length 56 mm\npart arm3 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 216 deg, rise 0 deg, length 56 mm\npart arm4 = sweep radius 12 mm -> 4 mm\n  at (0, 0, 0) mm\n  go heading 288 deg, rise 0 deg, length 56 mm\nblend arm0 with dome 8 mm everywhere\nblend arm1 with dome 8 mm everywhere\nblend arm2 with dome 8 mm everywhere\nblend arm3 with dome 8 mm everywhere\nblend arm4 with dome 8 mm everywhere\ncutter ground = box 200 mm x 200 mm x 60 mm\n  at (0, 0, 0) mm\n  anchor top\ncut ground from all\n"
+ },
+ {
+  "task": "p1",
+  "cond": "C",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "section": 2
+  },
+  "out_tokens": 1599,
+  "cost": 0.064912,
+  "seconds": 19,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "five arms at their headings",
+    true,
+    "regions at z=1 = 1; arcs on the 45 mm circle = 5; arc off heading 0 by = 0.00085043; arc off heading 72 by = 0.00048664; arc off heading 144 by = 0.0021506; arc off heading 216 by = 0.00087644; arc off heading 288 by = 0.0018366; arc length = 10.75..10.754"
+   ],
+   [
+    "reach of the arms",
+    true,
+    "arm length = 59.998..60; lowest z = -1.738e-06"
+   ],
+   [
+    "flat underside",
+    true,
+    "underside z at 0 mm = -1.738e-06; underside z at 20 mm = -1.738e-06..-1.738e-06; underside z at 35 mm = -1.738e-06..-1.738e-06; underside z at 50 mm = -1.738e-06..-1.738e-06"
+   ],
+   [
+    "heights",
+    true,
+    "highest z = 17.999; highest z on the axis = 17.999; arm height at 45 mm = 5.4134..5.4169"
+   ]
+  ],
+  "final_text": "def sdf(p):\n    arms = None\n    ds = []\n    for i in range(5):\n        h = np.radians(72*i)\n        ds.append(cone(p, (0, 0, 0), (56*np.sin(h), 56*np.cos(h), 0), 11, 4))\n    arms = union(ds[0], ds[1], ds[2], ds[3], ds[4])\n    dome = ellipsoid(p, 24, 24, 18)\n    d = smooth_union(arms, dome, 6)\n    return np.maximum(d, -p[:,2])\n"
+ },
+ {
+  "task": "p1",
+  "cond": "C",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "section": 2,
+   "view": 1
+  },
+  "out_tokens": 1620,
+  "cost": 0.100949,
+  "seconds": 21,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "five arms at their headings",
+    true,
+    "regions at z=1 = 1; arcs on the 45 mm circle = 5; arc off heading 0 by = 0.0029618; arc off heading 72 by = 0.0028379; arc off heading 144 by = 0.0017339; arc off heading 216 by = 0.0007064; arc off heading 288 by = 0.0018011; arc length = 10.976..10.98"
+   ],
+   [
+    "reach of the arms",
+    true,
+    "arm length = 59.998..60; lowest z = -1.738e-06"
+   ],
+   [
+    "flat underside",
+    true,
+    "underside z at 0 mm = -1.738e-06; underside z at 20 mm = -1.738e-06..-1.738e-06; underside z at 35 mm = -1.738e-06..-1.738e-06; underside z at 50 mm = -1.738e-06..-1.738e-06"
+   ],
+   [
+    "heights",
+    true,
+    "highest z = 17.999; highest z on the axis = 17.999; arm height at 45 mm = 5.5199..5.5224"
+   ]
+  ],
+  "final_text": "REACH = 60\nTIP = 4\ndef sdf(p):\n    arms = []\n    for i in range(5):\n        h = np.radians(72*i)\n        end = ((REACH - TIP)*np.sin(h), (REACH - TIP)*np.cos(h), 0)\n        arms.append(cone(p, (0, 0, 0), end, 11.5, TIP))\n    star = union(arms[0], arms[1], arms[2], arms[3], arms[4])\n    dome = ellipsoid(p, 23, 23, 18)\n    d = smooth_union(dome, star, 6)\n    return np.maximum(d, -p[:,2])\n"
+ },
+ {
+  "task": "p1",
+  "cond": "D",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "view": 2
+  },
+  "out_tokens": 2499,
+  "cost": 0.0921204,
+  "seconds": 31,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "five arms at their headings",
+    true,
+    "regions at z=1 = 1; arcs on the 45 mm circle = 5; arc off heading 0 by = 0.00085043; arc off heading 72 by = 0.00048664; arc off heading 144 by = 0.0021506; arc off heading 216 by = 0.00087644; arc off heading 288 by = 0.0018366; arc length = 10.75..10.754"
+   ],
+   [
+    "reach of the arms",
+    true,
+    "arm length = 59.998..60; lowest z = -1.738e-06"
+   ],
+   [
+    "flat underside",
+    true,
+    "underside z at 0 mm = -1.738e-06; underside z at 20 mm = -1.738e-06..-1.738e-06; underside z at 35 mm = -1.738e-06..-1.738e-06; underside z at 50 mm = -1.738e-06..-1.738e-06"
+   ],
+   [
+    "heights",
+    true,
+    "highest z = 17.999; highest z on the axis = 17.999; arm height at 45 mm = 5.4134..5.4169"
+   ]
+  ],
+  "final_text": "RA, RB, L = 11, 4, 56      # arm radius at the middle and at the tip; L + RB = 60\ndef sdf(p):\n    # fold the five sectors onto the north arm, so all arms are equal\n    s = np.radians(72)\n    a = np.abs(np.mod(np.arctan2(p[:,0], p[:,1]) + s/2, s) - s/2)\n    r = np.hypot(p[:,0], p[:,1])\n    q = np.stack([r*np.sin(a), r*np.cos(a), p[:,2]], axis=1)\n    arm = cone(q, (0, 0, 0), (0, L, 0), RA, RB)\n    near = cone(q, (0, 0, 0), (L*np.sin(s), L*np.cos(s), 0), RA, RB)\n    arms = smooth_union(arm, near, fade(p, (0, 0, 0), 6, 26))\n    dome = ellipsoid(p, 24, 24, 18)\n    d = smooth_union(arms, dome, 5)\n    # low knobs along the ridge of each arm\n    for i in range(5):\n        y = 28 + 6.5*i\n        z = RA - (RA - RB)*y/L\n        d = smooth_union(d, sphere(move(q, (0, y, z - 0.7)), 1.9 - 0.15*i), 0.8)\n    return np.maximum(d, -p[:,2])\n"
+ },
+ {
+  "task": "p1",
+  "cond": "D",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 1318,
+  "cost": 0.0512998,
+  "seconds": 16,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "five arms at their headings",
+    true,
+    "regions at z=1 = 1; arcs on the 45 mm circle = 5; arc off heading 0 by = 0.00085043; arc off heading 72 by = 0.00048664; arc off heading 144 by = 0.0021506; arc off heading 216 by = 0.00087644; arc off heading 288 by = 0.0018366; arc length = 10.75..10.754"
+   ],
+   [
+    "reach of the arms",
+    true,
+    "arm length = 59.998..60; lowest z = -1.738e-06"
+   ],
+   [
+    "flat underside",
+    true,
+    "underside z at 0 mm = -1.738e-06; underside z at 20 mm = -1.738e-06..-1.738e-06; underside z at 35 mm = -1.738e-06..-1.738e-06; underside z at 50 mm = -1.738e-06..-1.738e-06"
+   ],
+   [
+    "heights",
+    true,
+    "highest z = 17.999; highest z on the axis = 17.998; arm height at 45 mm = 5.4134..5.4169"
+   ]
+  ],
+  "final_text": "REACH = 60\nTIP_R = 4\nROOT_R = 11\ndef sdf(p):\n    arms = None\n    for i in range(5):\n        h = np.radians(72*i)\n        end = (REACH - TIP_R)*np.array([np.sin(h), np.cos(h), 0])\n        arm = cone(p, (0, 0, 0), end, ROOT_R, TIP_R)\n        if i == 0:\n            arms = arm\n        else:\n            arms = union(arms, arm)\n    dome = ellipsoid(p, 21, 21, 18)\n    d = smooth_union(arms, dome, 6)\n    return np.maximum(d, -p[:,2])\n"
+ },
+ {
+  "task": "p2",
+  "cond": "A",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "section": 2
+  },
+  "out_tokens": 930,
+  "cost": 0.055695800000000004,
+  "seconds": 13,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "keyway floor",
+    true,
+    "keyway floor z = 6..6"
+   ],
+   [
+    "keyway width and length",
+    true,
+    "half width = 3; half length = 15"
+   ],
+   [
+    "longer end",
+    true,
+    "highest x = 125; end lowest y = -8; end highest y = 8; end lowest z = -8; end highest z = 8"
+   ],
+   [
+    "pin hole",
+    true,
+    "genus = 1; pin hole radius = 2.4999..2.5; pin line free = yes"
+   ],
+   [
+    "rest unchanged",
+    true,
+    "changed grid points = 0; vertices away from the old surface = 0"
+   ]
+  ],
+  "final_text": "part shaft = cylinder radius 10 mm height 60 mm\n  at (30, 0, 0) mm\n  facing (1, 0, 0)\npart collar = cylinder radius 15 mm height 20 mm\n  at (70, 0, 0) mm\n  facing (1, 0, 0)\npart thin_end = cylinder radius 8 mm height 45 mm\n  at (102.5, 0, 0) mm\n  facing (1, 0, 0)\ncutter keyway = box 30 mm x 6 mm x 10 mm\n  at (30, 0, 6) mm\n  anchor bottom\ncut keyway from shaft\ncutter pin_hole = cylinder radius 2.5 mm height 40 mm\n  at (117, 0, 0) mm\n  facing (0, 1, 0)\ncut pin_hole from thin_end\nrequire pieces = 1\nrequire holes = 1\nrequire size_x = 125 mm\nrequire size_y = 30 mm\nrequire size_z = 30 mm"
+ },
+ {
+  "task": "p2",
+  "cond": "A",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 810,
+  "cost": 0.037842799999999996,
+  "seconds": 12,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "keyway floor",
+    true,
+    "keyway floor z = 6..6"
+   ],
+   [
+    "keyway width and length",
+    true,
+    "half width = 3; half length = 15"
+   ],
+   [
+    "longer end",
+    true,
+    "highest x = 125; end lowest y = -8; end highest y = 8; end lowest z = -8; end highest z = 8"
+   ],
+   [
+    "pin hole",
+    true,
+    "genus = 1; pin hole radius = 2.4999..2.5; pin line free = yes"
+   ],
+   [
+    "rest unchanged",
+    true,
+    "changed grid points = 0; vertices away from the old surface = 0"
+   ]
+  ],
+  "final_text": "part shaft = cylinder radius 10 mm height 60 mm\n  at (30, 0, 0) mm\n  facing (1, 0, 0)\npart collar = cylinder radius 15 mm height 20 mm\n  at (70, 0, 0) mm\n  facing (1, 0, 0)\npart thin_end = cylinder radius 8 mm height 45 mm\n  at (102.5, 0, 0) mm\n  facing (1, 0, 0)\ncutter keyway = box 30 mm x 6 mm x 10 mm\n  at (30, 0, 6) mm\n  anchor bottom\ncut keyway from shaft\ncutter pin_hole = cylinder radius 2.5 mm height 40 mm\n  at (117, 0, 0) mm\n  facing (0, 1, 0)\ncut pin_hole from thin_end\nrequire pieces = 1\nrequire holes = 1\nrequire size_x = 125 mm\nrequire size_y = 30 mm\nrequire size_z = 30 mm"
+ },
+ {
+  "task": "p2",
+  "cond": "B",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 611,
+  "cost": 0.028038,
+  "seconds": 9,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "keyway floor",
+    true,
+    "keyway floor z = 6..6"
+   ],
+   [
+    "keyway width and length",
+    true,
+    "half width = 3; half length = 15"
+   ],
+   [
+    "longer end",
+    true,
+    "highest x = 125; end lowest y = -8; end highest y = 8; end lowest z = -8; end highest z = 8"
+   ],
+   [
+    "pin hole",
+    true,
+    "genus = 1; pin hole radius = 2.4999..2.5; pin line free = yes"
+   ],
+   [
+    "rest unchanged",
+    true,
+    "changed grid points = 0; vertices away from the old surface = 0"
+   ]
+  ],
+  "final_text": "part shaft = cylinder radius 10 mm height 60 mm\n  at (30, 0, 0) mm\n  facing (1, 0, 0)\npart collar = cylinder radius 15 mm height 20 mm\n  at (70, 0, 0) mm\n  facing (1, 0, 0)\npart thin_end = cylinder radius 8 mm height 45 mm\n  at (102.5, 0, 0) mm\n  facing (1, 0, 0)\ncutter keyway = box 30 mm x 6 mm x 14 mm\n  at (30, 0, 6) mm\n  anchor bottom\ncut keyway from shaft\ncutter pin_hole = cylinder radius 2.5 mm height 40 mm\n  at (117, 0, 0) mm\n  turn x 90 deg\ncut pin_hole from thin_end"
+ },
+ {
+  "task": "p2",
+  "cond": "B",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 642,
+  "cost": 0.034815,
+  "seconds": 10,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "keyway floor",
+    true,
+    "keyway floor z = 6..6"
+   ],
+   [
+    "keyway width and length",
+    true,
+    "half width = 3; half length = 15"
+   ],
+   [
+    "longer end",
+    true,
+    "highest x = 125; end lowest y = -8; end highest y = 8; end lowest z = -8; end highest z = 8"
+   ],
+   [
+    "pin hole",
+    true,
+    "genus = 1; pin hole radius = 2.4999..2.5; pin line free = yes"
+   ],
+   [
+    "rest unchanged",
+    true,
+    "changed grid points = 0; vertices away from the old surface = 0"
+   ]
+  ],
+  "final_text": "part shaft = cylinder radius 10 mm height 60 mm\n  at (30, 0, 0) mm\n  facing (1, 0, 0)\npart collar = cylinder radius 15 mm height 20 mm\n  at (70, 0, 0) mm\n  facing (1, 0, 0)\npart thin_end = cylinder radius 8 mm height 45 mm\n  at (102.5, 0, 0) mm\n  facing (1, 0, 0)\ncutter keyway = box 30 mm x 6 mm x 14 mm\n  at (30, 0, 6) mm\n  anchor bottom\ncut keyway from shaft\ncutter pin_hole = cylinder radius 2.5 mm height 40 mm\n  at (117, 0, 0) mm\n  facing (0, 1, 0)\ncut pin_hole from thin_end\n"
+ },
+ {
+  "task": "p2",
+  "cond": "C",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 832,
+  "cost": 0.0363342,
+  "seconds": 13,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "keyway floor",
+    true,
+    "keyway floor z = 6..6"
+   ],
+   [
+    "keyway width and length",
+    true,
+    "half width = 3; half length = 15"
+   ],
+   [
+    "longer end",
+    true,
+    "highest x = 125; end lowest y = -8; end highest y = 8; end lowest z = -8; end highest z = 8"
+   ],
+   [
+    "pin hole",
+    true,
+    "genus = 1; pin hole radius = 2.4999..2.5; pin line free = yes"
+   ],
+   [
+    "rest unchanged",
+    true,
+    "changed grid points = 0; vertices away from the old surface = 0"
+   ]
+  ],
+  "final_text": "def sdf(p):\n    shaft = cylinder(turn(move(p, (30, 0, 0)), 'y', 90), 10, 60)\n    collar = cylinder(turn(move(p, (70, 0, 0)), 'y', 90), 15, 20)\n    thin_end = cylinder(turn(move(p, (102.5, 0, 0)), 'y', 90), 8, 45)\n    d = union(shaft, collar, thin_end)\n    keyway = box(move(p, (30, 0, 11)), 30, 6, 10)\n    pin_hole = cylinder(turn(move(p, (117, 0, 0)), 'x', 90), 2.5, 40)\n    return cut(cut(d, keyway), pin_hole)\n"
+ },
+ {
+  "task": "p2",
+  "cond": "C",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 754,
+  "cost": 0.040601200000000004,
+  "seconds": 12,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "keyway floor",
+    true,
+    "keyway floor z = 6..6"
+   ],
+   [
+    "keyway width and length",
+    true,
+    "half width = 3; half length = 15"
+   ],
+   [
+    "longer end",
+    true,
+    "highest x = 125; end lowest y = -8; end highest y = 8; end lowest z = -8; end highest z = 8"
+   ],
+   [
+    "pin hole",
+    true,
+    "genus = 1; pin hole radius = 2.4999..2.5; pin line free = yes"
+   ],
+   [
+    "rest unchanged",
+    true,
+    "changed grid points = 0; vertices away from the old surface = 0"
+   ]
+  ],
+  "final_text": "def sdf(p):\n    shaft = cylinder(turn(move(p, (30, 0, 0)), 'y', 90), 10, 60)\n    collar = cylinder(turn(move(p, (70, 0, 0)), 'y', 90), 15, 20)\n    thin_end = cylinder(turn(move(p, (102.5, 0, 0)), 'y', 90), 8, 45)\n    d = union(shaft, collar, thin_end)\n    keyway = box(move(p, (30, 0, 16)), 30, 6, 20)\n    pin_hole = cylinder(turn(move(p, (117, 0, 0)), 'x', 90), 2.5, 60)\n    return cut(cut(d, keyway), pin_hole)\n"
+ },
+ {
+  "task": "p2",
+  "cond": "D",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 586,
+  "cost": 0.027294,
+  "seconds": 13,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "keyway floor",
+    true,
+    "keyway floor z = 6..6"
+   ],
+   [
+    "keyway width and length",
+    true,
+    "half width = 3; half length = 15"
+   ],
+   [
+    "longer end",
+    true,
+    "highest x = 125; end lowest y = -8; end highest y = 8; end lowest z = -8; end highest z = 8"
+   ],
+   [
+    "pin hole",
+    true,
+    "genus = 1; pin hole radius = 2.4999..2.5; pin line free = yes"
+   ],
+   [
+    "rest unchanged",
+    true,
+    "changed grid points = 0; vertices away from the old surface = 0"
+   ]
+  ],
+  "final_text": "def sdf(p):\n    shaft = cylinder(turn(move(p, (30, 0, 0)), 'y', 90), 10, 60)\n    collar = cylinder(turn(move(p, (70, 0, 0)), 'y', 90), 15, 20)\n    thin_end = cylinder(turn(move(p, (102.5, 0, 0)), 'y', 90), 8, 45)\n    d = union(shaft, collar, thin_end)\n    keyway = box(move(p, (30, 0, 11)), 30, 6, 10)\n    pin_hole = cylinder(turn(move(p, (117, 0, 0)), 'x', 90), 2.5, 40)\n    return cut(cut(d, keyway), pin_hole)\n"
+ },
+ {
+  "task": "p2",
+  "cond": "D",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 539,
+  "cost": 0.0316926,
+  "seconds": 8,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "keyway floor",
+    true,
+    "keyway floor z = 6..6"
+   ],
+   [
+    "keyway width and length",
+    true,
+    "half width = 3; half length = 15"
+   ],
+   [
+    "longer end",
+    true,
+    "highest x = 125; end lowest y = -8; end highest y = 8; end lowest z = -8; end highest z = 8"
+   ],
+   [
+    "pin hole",
+    true,
+    "genus = 1; pin hole radius = 2.4999..2.5; pin line free = yes"
+   ],
+   [
+    "rest unchanged",
+    true,
+    "changed grid points = 0; vertices away from the old surface = 0"
+   ]
+  ],
+  "final_text": "def sdf(p):\n    shaft = cylinder(turn(move(p, (30, 0, 0)), 'y', 90), 10, 60)\n    collar = cylinder(turn(move(p, (70, 0, 0)), 'y', 90), 15, 20)\n    thin_end = cylinder(turn(move(p, (102.5, 0, 0)), 'y', 90), 8, 45)\n    d = union(shaft, collar, thin_end)\n    keyway = box(move(p, (30, 0, 16)), 30, 6, 20)\n    d = cut(d, keyway)\n    pin = cylinder(turn(move(p, (117, 0, 0)), 'x', 90), 2.5, 40)\n    return cut(d, pin)\n"
+ },
+ {
+  "task": "p3",
+  "cond": "A",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "explain": 3,
+   "section": 2
+  },
+  "out_tokens": 1567,
+  "cost": 0.09375660000000001,
+  "seconds": 20,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "heads",
+    true,
+    "lowest x = -14; lowest z = -1.3333e-06; highest z = 8; ring lowest y = -14; ring highest y = 14; open head lowest y = -20; open head highest y = 20"
+   ],
+   [
+    "ring hole is six-sided",
+    true,
+    "genus = 1; to the flats = 8.5..8.5; 15 degrees beside the corners = 8.7998..8.7999; to the corners = 9.8134..9.8149"
+   ],
+   [
+    "jaw width and direction",
+    true,
+    "intervals = 1..1; half width = 8.4999..8.5001"
+   ],
+   [
+    "jaw floor and opening",
+    true,
+    "floor behind the centre = 6; open in front at 0 = yes; open in front at 7.5 = yes; open in front at -7.5 = yes; (100, 12, 4) outside = yes"
+   ],
+   [
+    "handle",
+    true,
+    "handle y = -7..7; handle z = 1..7"
+   ]
+  ],
+  "final_text": "part ring = cylinder radius 14 mm height 8 mm\n  at (0, 0, 4) mm\npart jaw = cylinder radius 20 mm height 8 mm\n  at (140, 0, 4) mm\npart handle = box 113.5 mm x 14 mm x 6 mm\n  at (68.25, 0, 4) mm\ncutter hex = extrude (9.81495,0) (4.90748,8.5) (-4.90748,8.5) (-9.81495,0) (-4.90748,-8.5) (4.90748,-8.5) mm height 20 mm\n  at (0, 0, -6) mm\ncutter slot = box 40 mm x 17 mm x 20 mm\n  anchor left\n  turn z 15 deg\n  at (134.20445, -1.55291, 4) mm\ncut hex from all\ncut slot from all\nrequire pieces = 1\nrequire holes = 1\nrequire bottom = 0 mm\nrequire top = 8 mm\nrequire size_y = 40 mm\n"
+ },
+ {
+  "task": "p3",
+  "cond": "A",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "section": 3
+  },
+  "out_tokens": 1522,
+  "cost": 0.0719802,
+  "seconds": 19,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "heads",
+    true,
+    "lowest x = -14; lowest z = -1.3333e-06; highest z = 8; ring lowest y = -14; ring highest y = 14; open head lowest y = -20; open head highest y = 20"
+   ],
+   [
+    "ring hole is six-sided",
+    true,
+    "genus = 1; to the flats = 8.5..8.5; 15 degrees beside the corners = 8.7998..8.7999; to the corners = 9.8134..9.8149"
+   ],
+   [
+    "jaw width and direction",
+    true,
+    "intervals = 1..1; half width = 8.4999..8.5001"
+   ],
+   [
+    "jaw floor and opening",
+    true,
+    "floor behind the centre = 6; open in front at 0 = yes; open in front at 7.5 = yes; open in front at -7.5 = yes; (100, 12, 4) outside = yes"
+   ],
+   [
+    "handle",
+    true,
+    "handle y = -7..7; handle z = 1..7"
+   ]
+  ],
+  "final_text": "let a = 8.5 mm\nlet c = 9.81495 mm\npart ring = cylinder radius 14 mm height 8 mm\n  at (0, 0, 0) mm\n  anchor bottom\npart open_head = cylinder radius 20 mm height 8 mm\n  at (140, 0, 0) mm\n  anchor bottom\npart handle = box 114 mm x 14 mm x 6 mm\n  at (68, 0, 4) mm\ncutter hex = extrude (9.81495,0) (4.90748,8.5) (-4.90748,8.5) (-9.81495,0) (-4.90748,-8.5) (4.90748,-8.5) mm height 20 mm\n  at (0, 0, -6) mm\ncutter jaw = extrude (-6,-8.5) (40,-8.5) (40,8.5) (-6,8.5) mm height 20 mm\n  turn z 15 deg\n  at (140, 0, -6) mm\ncut hex from all\ncut jaw from all\nrequire pieces = 1\nrequire holes = 1\nrequire bottom = 0 mm\nrequire top = 8 mm\nrequire size_y = 40 mm"
+ },
+ {
+  "task": "p3",
+  "cond": "B",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "view": 1
+  },
+  "out_tokens": 1227,
+  "cost": 0.075945,
+  "seconds": 14,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "heads",
+    true,
+    "lowest x = -14; lowest z = -1.3333e-06; highest z = 8; ring lowest y = -14; ring highest y = 14; open head lowest y = -20; open head highest y = 20"
+   ],
+   [
+    "ring hole is six-sided",
+    true,
+    "genus = 1; to the flats = 8.5..8.5; 15 degrees beside the corners = 8.7998..8.7999; to the corners = 9.8134..9.8149"
+   ],
+   [
+    "jaw width and direction",
+    true,
+    "intervals = 1..1; half width = 8.4999..8.5001"
+   ],
+   [
+    "jaw floor and opening",
+    true,
+    "floor behind the centre = 6; open in front at 0 = yes; open in front at 7.5 = yes; open in front at -7.5 = yes; (100, 12, 4) outside = yes"
+   ],
+   [
+    "handle",
+    true,
+    "handle y = -7..7; handle z = 1..7"
+   ]
+  ],
+  "final_text": "part ring = cylinder radius 14 mm height 8 mm\n  at (0, 0, 4) mm\npart head = cylinder radius 20 mm height 8 mm\n  at (140, 0, 4) mm\npart handle = box 115 mm x 14 mm x 6 mm\n  at (68.5, 0, 4) mm\ncutter hex = extrude (9.81495,0) (4.90748,8.5) (-4.90748,8.5) (-9.81495,0) (-4.90748,-8.5) (4.90748,-8.5) mm height 20 mm\n  at (0, 0, -6) mm\ncutter slot = box 40 mm x 17 mm x 20 mm\n  turn z 15 deg\n  at (153.52296, 3.62347, 4) mm\ncut hex from all\ncut slot from all\n"
+ },
+ {
+  "task": "p3",
+  "cond": "B",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 1124,
+  "cost": 0.0414586,
+  "seconds": 15,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "heads",
+    true,
+    "lowest x = -14; lowest z = -1.3333e-06; highest z = 8; ring lowest y = -14; ring highest y = 14; open head lowest y = -20; open head highest y = 20"
+   ],
+   [
+    "ring hole is six-sided",
+    true,
+    "genus = 1; to the flats = 8.5..8.5; 15 degrees beside the corners = 8.7998..8.7999; to the corners = 9.8134..9.8149"
+   ],
+   [
+    "jaw width and direction",
+    true,
+    "intervals = 1..1; half width = 8.4999..8.5001"
+   ],
+   [
+    "jaw floor and opening",
+    true,
+    "floor behind the centre = 6; open in front at 0 = yes; open in front at 7.5 = yes; open in front at -7.5 = yes; (100, 12, 4) outside = yes"
+   ],
+   [
+    "handle",
+    true,
+    "handle y = -7..7; handle z = 1..7"
+   ]
+  ],
+  "final_text": "part ring = cylinder radius 14 mm height 8 mm\n  at (0, 0, 4) mm\npart head = cylinder radius 20 mm height 8 mm\n  at (140, 0, 4) mm\npart handle = box 115 mm x 14 mm x 6 mm\n  at (68.5, 0, 4) mm\ncutter hex = extrude (9.81495, 0) (4.90748, 8.5) (-4.90748, 8.5) (-9.81495, 0) (-4.90748, -8.5) (4.90748, -8.5) mm height 20 mm\n  at (0, 0, -6) mm\n# slot from 6 mm behind the centre to 40 mm ahead, middle 17 mm ahead\ncutter slot = box 46 mm x 17 mm x 20 mm\n  turn z 15 deg\n  at (156.42074, 4.39992, 4) mm\ncut hex from all\ncut slot from all\n"
+ },
+ {
+  "task": "p3",
+  "cond": "C",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "section": 3
+  },
+  "out_tokens": 1267,
+  "cost": 0.060148400000000005,
+  "seconds": 16,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "heads",
+    true,
+    "lowest x = -14; lowest z = -1.3333e-06; highest z = 8; ring lowest y = -14; ring highest y = 14; open head lowest y = -20; open head highest y = 20"
+   ],
+   [
+    "ring hole is six-sided",
+    true,
+    "genus = 1; to the flats = 8.5..8.5; 15 degrees beside the corners = 8.7998..8.7999; to the corners = 9.8134..9.8149"
+   ],
+   [
+    "jaw width and direction",
+    true,
+    "intervals = 1..1; half width = 8.4999..8.5001"
+   ],
+   [
+    "jaw floor and opening",
+    true,
+    "floor behind the centre = 6; open in front at 0 = yes; open in front at 7.5 = yes; open in front at -7.5 = yes; (100, 12, 4) outside = yes"
+   ],
+   [
+    "handle",
+    true,
+    "handle y = -7..7; handle z = 1..7"
+   ]
+  ],
+  "final_text": "AF = 17\ndef sdf(p):\n    ring = cylinder(move(p, (0, 0, 4)), 14, 8)\n    head = cylinder(move(p, (140, 0, 4)), 20, 8)\n    handle = box(move(p, (65, 0, 4)), 130, 14, 6)\n    d = union(ring, head, handle)\n    R = AF/2/np.cos(np.radians(30))\n    hexa = [(R*np.cos(np.radians(60*i)), R*np.sin(np.radians(60*i))) for i in range(6)]\n    d = cut(d, extrude(move(p, (0, 0, -10)), hexa, 30))\n    q = turn(move(p, (140, 0, 4)), 'z', 15)\n    return cut(d, box(move(q, (19, 0, 0)), 50, AF, 30))\n"
+ },
+ {
+  "task": "p3",
+  "cond": "C",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1,
+   "explain": 3,
+   "section": 2
+  },
+  "out_tokens": 1433,
+  "cost": 0.06839619999999999,
+  "seconds": 20,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "heads",
+    true,
+    "lowest x = -14; lowest z = -1.3333e-06; highest z = 8; ring lowest y = -14; ring highest y = 14; open head lowest y = -20; open head highest y = 20"
+   ],
+   [
+    "ring hole is six-sided",
+    true,
+    "genus = 1; to the flats = 8.5..8.5; 15 degrees beside the corners = 8.7998..8.7999; to the corners = 9.8134..9.8149"
+   ],
+   [
+    "jaw width and direction",
+    true,
+    "intervals = 1..1; half width = 8.4999..8.5001"
+   ],
+   [
+    "jaw floor and opening",
+    true,
+    "floor behind the centre = 6; open in front at 0 = yes; open in front at 7.5 = yes; open in front at -7.5 = yes; (100, 12, 4) outside = yes"
+   ],
+   [
+    "handle",
+    true,
+    "handle y = -7..7; handle z = 1..7"
+   ]
+  ],
+  "final_text": "T = 8\nAF = 17\ndef sdf(p):\n    ring = cylinder(move(p, (0, 0, T/2)), 14, T)\n    head = cylinder(move(p, (140, 0, T/2)), 20, T)\n    handle = box(move(p, (68.5, 0, 4)), 113, 14, 6)\n    d = union(ring, head, handle)\n    R = AF/2/np.cos(np.pi/6)\n    hexa = [(R*np.cos(np.pi/3*i), R*np.sin(np.pi/3*i)) for i in range(6)]\n    hole = extrude(move(p, (0, 0, -10)), hexa, 30)\n    d = cut(d, hole)\n    q = turn(move(p, (140, 0, 4)), 'z', 15)\n    slot = box(move(q, (24, 0, 0)), 60, AF, 30)\n    return cut(d, slot)\n"
+ },
+ {
+  "task": "p3",
+  "cond": "D",
+  "rep": 0,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 1009,
+  "cost": 0.0583466,
+  "seconds": 13,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "heads",
+    true,
+    "lowest x = -14; lowest z = -1.3333e-06; highest z = 8; ring lowest y = -14; ring highest y = 14; open head lowest y = -20; open head highest y = 20"
+   ],
+   [
+    "ring hole is six-sided",
+    true,
+    "genus = 1; to the flats = 8.5..8.5; 15 degrees beside the corners = 8.7998..8.7999; to the corners = 9.8134..9.8149"
+   ],
+   [
+    "jaw width and direction",
+    true,
+    "intervals = 1..1; half width = 8.4999..8.5001"
+   ],
+   [
+    "jaw floor and opening",
+    true,
+    "floor behind the centre = 6; open in front at 0 = yes; open in front at 7.5 = yes; open in front at -7.5 = yes; (100, 12, 4) outside = yes"
+   ],
+   [
+    "handle",
+    true,
+    "handle y = -7..7; handle z = 1..7"
+   ]
+  ],
+  "final_text": "AF = 17\ndef sdf(p):\n    ring = cylinder(move(p, (0, 0, 4)), 14, 8)\n    head = cylinder(move(p, (140, 0, 4)), 20, 8)\n    handle = box(move(p, (68, 0, 4)), 114, 14, 6)\n    d = union(ring, head, handle)\n    R = AF/np.sqrt(3)\n    hexa = [(R*np.cos(np.radians(60*i)), R*np.sin(np.radians(60*i))) for i in range(6)]\n    d = cut(d, extrude(move(p, (0, 0, -10)), hexa, 30))\n    q = turn(move(p, (140, 0, 4)), 'z', 15)\n    slot = box(move(q, (-6 + 30, 0, 0)), 60, AF, 30)\n    return cut(d, slot)\n"
+ },
+ {
+  "task": "p3",
+  "cond": "D",
+  "rep": 1,
+  "score": 1.0,
+  "claim": "yes",
+  "builds": 1,
+  "bad_builds": 0,
+  "tools": {
+   "build": 1
+  },
+  "out_tokens": 1017,
+  "cost": 0.0386276,
+  "seconds": 13,
+  "met": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "targets": [
+   [
+    "one piece",
+    true,
+    "connected pieces = 1; closed = yes"
+   ],
+   [
+    "heads",
+    true,
+    "lowest x = -14; lowest z = -1.3333e-06; highest z = 8; ring lowest y = -14; ring highest y = 14; open head lowest y = -20; open head highest y = 20"
+   ],
+   [
+    "ring hole is six-sided",
+    true,
+    "genus = 1; to the flats = 8.5..8.5; 15 degrees beside the corners = 8.7998..8.7999; to the corners = 9.8134..9.8149"
+   ],
+   [
+    "jaw width and direction",
+    true,
+    "intervals = 1..1; half width = 8.4999..8.5001"
+   ],
+   [
+    "jaw floor and opening",
+    true,
+    "floor behind the centre = 6; open in front at 0 = yes; open in front at 7.5 = yes; open in front at -7.5 = yes; (100, 12, 4) outside = yes"
+   ],
+   [
+    "handle",
+    true,
+    "handle y = -7..7; handle z = 1..7"
+   ]
+  ],
+  "final_text": "T = 8\nAF = 17\nR = AF/np.sqrt(3)\ndef sdf(p):\n    ring = cylinder(move(p, (0, 0, T/2)), 14, T)\n    head = cylinder(move(p, (140, 0, T/2)), 20, T)\n    handle = box(move(p, (64, 0, 4)), 128, 14, 6)\n    d = union(ring, head, handle)\n    pts = [(R*np.cos(np.radians(60*i)), R*np.sin(np.radians(60*i))) for i in range(6)]\n    hole = extrude(move(p, (0, 0, -10)), pts, 30)\n    q = turn(move(p, (140, 0, 4)), 'z', 15)\n    slot = box(move(q, (-6 + 30, 0, 0)), 60, AF, 40)\n    return cut(cut(d, hole), slot)\n"
+ }
+]
