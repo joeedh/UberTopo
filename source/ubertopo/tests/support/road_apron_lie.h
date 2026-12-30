@@ -39,10 +39,11 @@ struct ApronLie {
   double deepest = -HUGE_VAL;
   /** Beside the piece: how far its upper edge is above the ground at most, and the ground above the edge. */
   double step = -HUGE_VAL, step_up = -HUGE_VAL;
-  /** The widest place along the drive's direction where neither the piece nor the road reaches up to 3 cm below the
-   * surface. */
+  /** The widest place along the drive's direction, up to 3 cm behind the hidden strip, where neither the piece nor the
+   * road reaches up to 3 cm below the surface. Further in, the drawn lane can be lower than its slope at the edge says,
+   * because it consists of triangles. */
   double gap = 0;
-  /** The largest step between the piece and the lane. */
+  /** The largest step between the piece and the lane, in the first centimetre behind the edge. */
   double seam = 0;
   /** Whether there is a place without the piece. */
   bool hole = false;
@@ -77,12 +78,12 @@ inline ApronLie lie_of(const ApronBench &b, const DrawnGround &ground, int drive
       out.deepest = std::max(out.deepest, above(top, p));
     }
     double open = 0;
-    for (double u = edge - 0.05; u < edge + 0.1; u += 0.002) {
+    for (double u = edge - 0.05; u < edge + 0.06; u += 0.002) {
       const auto p = s.place(off, u);
       const double lower = s.height(off, u) - std::max(piece.at(p[0], p[1]).z, ground.at(p[0], p[1]).z);
       open = lower > 0.03 ? open + 0.002 : 0;
       out.gap = std::max(out.gap, open);
-      if (u > edge && u < edge + 0.09) {
+      if (u > edge && u < edge + 0.01) {
         out.seam = std::max(out.seam, std::fabs(lower));
       }
     }
@@ -145,6 +146,12 @@ inline std::vector<LieGroup> lie_groups()
         bent.cases.push_back({name + (inside ? " inside" : " outside"), bent_apron(radius, inside, grade)});
       }
     }
+  }
+  /* What the guide says for steeper roads: a longer piece. */
+  for (const auto &[grade, radius] : std::vector<std::array<double, 2>>{{0.15, 12}, {0.2, 13}, {0.25, 22}}) {
+    ApronCase c = bent_apron(radius, true, grade);
+    c.mouth.drives[0].apron_length = 5;
+    bent.cases.push_back({percent(grade) + ", radius " + std::to_string(int(radius)) + " inside, 5 m long", c});
   }
   out.push_back(bent);
   LieGroup hill{"hillsides", kStraight, kDeep, {}};
