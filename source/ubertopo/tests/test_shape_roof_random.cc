@@ -5,7 +5,8 @@
  *   test_shape_roof_random --cases N [SEED]   N buildings, with counts
  *   test_shape_roof_random --case SEED        one building, with what is in it
  *
- * Whatever the ops accept has to pass, and no face of it is bent. */
+ * Whatever the ops accept has to pass, and no face of it is bent if the rectangle is along the axes. Other outlines are
+ * in test_shape_roof_outlines.cc. */
 
 #include "support/shape_random.h"
 #include "support/shape_roofs.h"
@@ -24,6 +25,8 @@ namespace {
 struct Case {
   RoofPlan plan;
   double width, depth;
+  /** Whether the rectangle isn't along the axes when it gets its roof. */
+  bool slanted = false;
   /** Whether an opening after the roof is in the attic. */
   bool attic_cut = false;
 };
@@ -77,6 +80,7 @@ Case random_case(uint64_t seed)
   if (r.chance(0.5)) {
     outline = turned(outline, r.in(0, 6.3));
     p.fit = !r.chance(0.05);
+    out.slanted = !p.fit;
   }
   const int storeys = 1 + r.below(4);
   for (int i = 0; i < storeys; i++) {
@@ -123,7 +127,7 @@ bool good_volume(const Case &c, const Shape &s)
 }
 
 enum Reason { kSlanted, kFlat, kHigh, kOpening, kReasons };
-constexpr const char *kReasonNames[kReasons] = {"the outline isn't along the axes", "too flat", "too high",
+constexpr const char *kReasonNames[kReasons] = {"a shed roof on a slanted rectangle", "too flat", "too high",
                                                 "an opening"};
 
 struct Counts {
@@ -185,8 +189,10 @@ void run_case(uint64_t seed, Counts &n, bool print)
       }
     }
     n.bent += b.bent() > 0;
-    UT_CHECK(b.bent() == 0);
-    UT_CHECK(c.attic_cut || good_volume(c, b.made()));
+    UT_CHECK(c.slanted || b.bent() == 0);
+    /* a slanted square has no gables, whatever its kind is */
+    const bool square = c.slanted && p.kind == kGable && std::fabs(c.width - c.depth) < 0.1;
+    UT_CHECK(c.attic_cut || square || good_volume(c, b.made()));
     if (p.kind == kHip) {
       n.apexes += b.made().places()->size() == b.block().places()->size() + 1 && p.after.empty();
     }
@@ -194,7 +200,7 @@ void run_case(uint64_t seed, Counts &n, bool print)
   else {
     const int reason = reason_of(error);
     UT_CHECK(reason >= 0);
-    UT_CHECK(reason != kSlanted || !p.fit);
+    UT_CHECK(reason != kSlanted || (c.slanted && p.kind == kShed));
     n.refused[reason < 0 ? 0 : reason]++;
   }
   if (print || failures() != before) {
