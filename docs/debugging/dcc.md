@@ -248,3 +248,11 @@ Part of [the debugging guide](../debugging.md): commands, scripts, complex block
 - **Fix / technique:** not built. The planned fix is a collect counter on litestl's `PoolStore`, so
   that only a collect that frees something drops the kept entries. Tracked in todos.md under Complex
   Spatial.
+
+## No node type of the procedural graphs is registered after an op is added
+
+- **Symptom:** `test_dcc_proc_shapes` prints "-1 inputs, -1 outputs, -1 parameters" for every op, then "no graph kind 'ubertopo.procedural'".
+  The first line that matters is further down: `node type 'proc.shape.twist': the name 'length' is reserved`.
+- **Cause:** coredcc refuses a node type with a socket or parameter called `length` or `active`, and one refused type stops all of them.
+  UberTopo's op table takes these names, so tests without coredcc passed.
+- **Fix / technique:** give the input another name, such as `extent`. `test_shape_all_ops` checks the names of all ops now, without coredcc.

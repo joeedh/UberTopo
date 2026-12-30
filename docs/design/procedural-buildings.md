@@ -2,7 +2,7 @@
 
 Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), merged on 2026-12-24 ([UberTopo#15](https://github.com/joeedh/UberTopo/pull/15)). For people who build graphs, or write a host for them.
 
-- [How to make a building](#how-to-make-a-building) has the order of the nodes, and [what can go wrong](#what-can-go-wrong) what to look out for when users can change the inputs.
+- [How to make a building](#how-to-make-a-building) has the order of the nodes, and [what can go wrong](#what-can-go-wrong) what to look out for when users can change the inputs. [Twisting a shape](#twisting-a-shape) is about `shape.twist`.
 - [ops.md](../plans/2026-12-24-simple-building/ops.md) has every op with its inputs, outputs and errors. [shape.md](../plans/2026-12-24-simple-building/shape.md) has the columns of the faces, the ids and the draw keys.
 - **Two whole examples** are in `source/ubertopo/tests/data/proc/`: `building.graph.txt`, an L-shaped building with a door and two kinds of windows, and `house.graph.txt`, a house with a pitched roof.
   `tests/dcc/proc_building_proof.h` makes both node by node, which is easier to read than the texts.
@@ -43,6 +43,71 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 **Ids stay the same if:**
 - the corners keep their keys. A renamed corner is another corner, and its walls get other ids and other random choices;
 - storeys are numbered by `series`. A list whose keys can be 0 gives ids by the place in the list, so a storey that is added in front changes them.
+
+## Twisting a shape
+
+`shape.twist` turns a shape about an axis, more and more along its length: a tower, a baluster, a corkscrew. It takes any `shape`, not only buildings, and gives a `shape`. ([Outcome](../plans/2026-12-29-graph-bending/stage-2-twist.md))
+
+| Input | Default | What it is |
+|---|---|---|
+| `shape` | | What is twisted |
+| `axis` | the origin, z up | A frame. The shape turns about its z direction, from its position on |
+| `angle` | | Of the whole turn, in degrees. Seen from the end back to the beginning, a positive one turns to the left |
+| `extent` | 0 | How long the part is that is twisted, in metres. 0 reaches to the end of the shape. What lies beyond turns as one piece, and what lies before the axis stays |
+| `bands` | 0 | The shape is cut into so many equal bands, 1 to 1,000. 0 takes one for each 10 degrees. A band can turn by 45 degrees at most |
+
+The outputs are the new `shape`, and `end`: the frame at the end of the axis, turned like the shape there. Use it for a mast on the roof, or as the `axis` of the next twist. For an empty shape with `extent` 0 it is `axis` itself.
+
+**Example, a twisted tower with 12 storeys of 3 m:**
+
+| Step | Node | Values |
+|---|---|---|
+| 1. Outline | `profile.make` | A rectangle of 20 by 16 m **with its middle at the origin**, corners from (−10, −8) to (10, 8) |
+| 2. Storeys, block, windows | `series`, `extrude`, `shape.faces`, `layout.grid`, `face.openings` | As [above](#how-to-make-a-building) |
+| 3. Twist | `shape.twist` | `angle` 60, `bands` 12 |
+| 4. Materials | `shape.faces`, `select`, `shape.set_faces` | After the twist, so that they can also use the new column `band` |
+| 5. Finish | `body.finish`, `proto.make.body` | Place the prototype as often as you like |
+
+**What to know before:**
+
+- **Cut windows and doors before the twist.** Twisted walls become triangles, and `face.openings` needs flat walls.
+- **Without `axis` the shape turns about the origin,** and not about its own middle. An outline that begins at the origin turns about its corner. `frame.fit` puts the origin at a corner too. Then give an `axis`, for example from `frame.make` with `at` in the middle of the building.
+- **For a building, use a band for each storey.** The cuts then lie at the floors: no window is cut, no wall gets more cuts than it needs, and all floors stay flat, level and whole.
+- **Storeys of different heights** need more than one twist, because the bands of one twist are equal. For a ground floor of 4.5 m below five storeys of 3 m:
+  1. `angle` 15, `extent` 4.5, `bands` 1. All storeys above turn along.
+  2. `angle` 50, `bands` 5, and an `axis` at a height of 4.5 m. For a steady twist, the angles have to be in the proportion of the heights: 15 to 50 is 4.5 to 15.
+- **Give the number of bands if the angle will change.** All faces then keep their keys at every angle. With 0, another angle can mean other cuts, and a material that was chosen for one piece of a wall is lost.
+
+**Wide thin plates need more bands:**
+
+- **Why:** a twisted face becomes triangles, which lie a little beside the true surface. If both sides of a plate have the same corners, both are off alike and nothing is wrong. If only one side has windows or bumps, the plate gets thicker or thinner in places.
+- **Rule:** at least `angle` in degrees × width / thickness / 34 bands. The volume is then right to a few percent. For half the error take twice as many.
+  - A wall 10 m wide and 30 cm thick, with windows on one side only, needs 59 bands for 60 degrees. The outer walls of a hollow building are such plates too.
+  - Solid buildings, bars and balusters don't need this. With 0 their volume is right to about 1 %, and thin parts beside the axis can be off by up to 11 %.
+- **The op refuses only what is clearly wrong:** the volume of a room or part that isn't at least half and at most one and a half times what it was. "The space of storey 0 would change its volume from ... to ..." means: use more bands. It can't find one bad wall in a large room.
+
+**Walls that cross:**
+
+- With too few bands, a part can cross another one. Mostly this happens to **buildings with windows about a slanted axis**: a wall or floor then crosses the recess of a window. About one in twenty was affected at 10 degrees in a band.
+- **Only `body.finish` with `check` = `full` finds that.** `quick` is the default and lets it pass. So use `full` at least once after you have chosen the angle and the bands, and always for a slanted axis. More bands help.
+
+**The faces afterwards:**
+
+- Every piece keeps the columns of its wall and its draw key, so random choices stay the same over a whole wall. The new column `band` is the number of its band from 0, −1 before the beginning, and the number of bands beyond the end. A second twist writes it again.
+- **`corner` and `number` name several faces now,** all pieces of a wall. `attr.join_equal` by these columns can find more than one partner.
+- **Refs to faces that were cut find nothing.** Use a table of openings or walls from before the twist only before it.
+- **Placed parts don't follow.** Twist a balcony with the building before `body.finish`, or place it with a frame that you turn yourself.
+
+**Errors of `shape.twist`:**
+
+| Message | What to do |
+|---|---|
+| "1 band for 90 degrees is too few" | At least a band for each 45 degrees, or 0 |
+| "angle is 10001 degrees, which is too much for 1000 bands of 10 degrees" | Give the number of bands |
+| "the bands would be 0.001 m wide" | Fewer bands or a greater extent. They have to be more than 2 mm wide |
+| "nothing of the shape lies beyond the beginning of the axis" | The axis points away from the shape, or begins at its end |
+| "two corners fell together", "has no area left" | The part is too thin there |
+| "would change its volume" | More bands |
 
 ## What can go wrong
 
