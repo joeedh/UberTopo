@@ -1,8 +1,8 @@
 #pragma once
 
 /* The value type `mouth`: the place where a drive meets a lane of a road (docs/plans/2026-12-30-drive-joins-road.md).
- * The op road.mouth makes it. terrain.level_mouth and corridor.apron of the plan's stage 2 take everything about the
- * road from it. Lengths are in metres. */
+ * The op road.mouth makes it. terrain.level_mouth and corridor.apron take everything about the road from it. Lengths
+ * are in metres. */
 
 #include "ubertopo/gen/road/lanes.h"
 

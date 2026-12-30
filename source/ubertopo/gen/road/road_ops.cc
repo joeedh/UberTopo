@@ -1,5 +1,5 @@
 /* corridor.fit, and the table. The others are in lanes.cc, clearance.cc, keep_clear.cc,
- * mouth/road_mouth.cc and place/place_ops.cc. */
+ * mouth/road_mouth.cc, mouth/level_mouth.cc, mouth/corridor_apron.cc and place/place_ops.cc. */
 
 #include "ubertopo/gen/road/road_ops.h"
 
@@ -7,11 +7,14 @@
 #include "ubertopo/gen/road/clearance.h"
 #include "ubertopo/gen/road/fit_corridor.h"
 #include "ubertopo/gen/road/keep_clear.h"
+#include "ubertopo/gen/road/mouth/corridor_apron.h"
+#include "ubertopo/gen/road/mouth/level_mouth.h"
 #include "ubertopo/gen/road/mouth/mouth.h"
 #include "ubertopo/gen/road/mouth/road_mouth.h"
 #include "ubertopo/gen/road/place/place_ops.h"
 #include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/shape/body/body.h"
+#include "ubertopo/shape/faces/shape.h"
 #include "ubertopo/shape/faces/shape_ops.h"
 
 namespace ubertopo::road {
@@ -71,10 +74,11 @@ bool add_road_ops(OpTable &table, string &why)
   const TypeId curve = table.find_type(shape::kCurveType), terrain = table.find_type(terrain::kTerrainType);
   const TypeId coll = table.find_type(kCollType), body = table.find_type(shape::kBodyType);
   const TypeId check = table.find_type(shape::kBodyCheckType), column = table.find_type(kColumnType);
+  const TypeId shape = table.find_type(shape::kShapeType);
   if (column == kNoType || curve == kNoType || terrain == kNoType || coll == kNoType || body == kNoType ||
-      check == kNoType)
+      check == kNoType || shape == kNoType)
   {
-    why = "the ops on roads need the types coll, column, curve, body, body_check and terrain in the table first";
+    why = "the ops on roads need the types coll, column, curve, shape, body, body_check and terrain in the table first";
     return false;
   }
   const auto add_type = [&](const char *name, TypeFns fns) {
@@ -179,7 +183,18 @@ bool add_road_ops(OpTable &table, string &why)
   join.outputs = {OutputDef{"lanes", lanes}, OutputDef{"mouth", mouth}, OutputDef{"line", curve},
                   OutputDef{"drive", curve}};
   join.fn = road_mouth;
-  for (OpDef *op : {&lane, &fit, &place, &clearance, &keep_clear, &join}) {
+  OpDef level;
+  level.name = "terrain.level_mouth";
+  level.inputs = {in("terrain", terrain), in("mouth", mouth), in("drive", curve), in("below", kFloat, number(0.15))};
+  level.outputs = {OutputDef{"terrain", terrain}};
+  level.fn = terrain_level_mouth;
+  OpDef apron;
+  apron.name = "corridor.apron";
+  apron.inputs = {in("corridor", corridor), in("mouth", mouth), in("drive", curve),
+                  in("thickness", kFloat, number(0.4)), in("material", kString, text("asphalt"))};
+  apron.outputs = {OutputDef{"shape", shape}};
+  apron.fn = corridor_apron;
+  for (OpDef *op : {&lane, &fit, &place, &clearance, &keep_clear, &join, &level, &apron}) {
     op->tier = OpTier::Exact;
     if (table.add_op(std::move(*op), why) < 0) {
       return false;
