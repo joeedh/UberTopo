@@ -1,6 +1,6 @@
 # Plan: the drive joins the road
 
-- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions.md)). Stages 1 to 3 are built ([guide](../design/procedural-drive-joins-road.md), [what stage 2 found](#what-stage-2-found), [what stage 3 found](#what-stage-3-found)). Stage 4, forgedcc, is next. [What changed](#what-the-pressure-test-changed).
+- **Status:** draft 2, after a [pressure test](2026-12-30-drive-joins-road/pressure-test.md) with throwaway versions of the ops. **Approved** by the owner on 2026-12-30 with both recommendations ([PD-051](../procedural-decisions.md)). All four stages are **built** ([guide](../design/procedural-drive-joins-road.md), [what stage 2 found](#what-stage-2-found), [what stage 3 found](#what-stage-3-found), [what stage 4 found](#what-stage-4-found)). [What changed](#what-the-pressure-test-changed).
 - **Where it comes from:** [plan 9](2026-12-28-small-site.md#for-the-owner) left the drive and the road as two separate bodies, and its [outcome](2026-12-28-small-site-outcome.md) lists the strip of grass between them as open. The owner asked for this plan on 2026-12-30.
 - **Marks:** [read] means that it is in the code, [run] that a throwaway program or script showed it, [not run] that it is only reasoned.
 
@@ -118,7 +118,7 @@ The permanent tests are written and compiled, and only throwaway programs run he
 
 ## What stage 2 found
 
-All of this was measured on the drawn triangles, with throwaway programs. The permanent tests are compiled, and haven't run yet.
+All of this was measured on the drawn triangles, with throwaway programs. The permanent tests ran in CI first, and pass there ([stage 4](#what-stage-4-found)).
 
 - **The default of `apron_length` was 4, and stage 3 made it 5.** With 4 m, up to 24 mm came through at slanted drives on steep roads, and up to 72 mm in bends.
 - **The numbers here are from before the lip** that stage 3 added. The [guide](../design/procedural-drive-joins-road.md#steep-roads-and-hillsides) has the present ones, which are better.
@@ -158,6 +158,14 @@ forgedcc drew the site, and a thin light line ran along the join of the piece an
 - **How the numbers were chosen:** a lip of 5 mm left 59 mm of gravel at steep pieces, and one of 6 mm left 25 mm in a bend. With 8 mm, about 490 roads with the default `apron_length` are clean, other than hillsides of 20%, where a piece of 6 m is the cure.
 - **A strip of 6 cm or more** can come out of the lane in a tight bend. With 5 cm it always ends below the lane, by at least 2 mm.
 - **The step at the join** is at most 0.7 mm, and 0.5 mm in the site. Before it was 0.4 mm.
+
+## What stage 4 found
+
+- **In UberTopo:** stages 1 to 3 were merged with [#77](https://github.com/joeedh/UberTopo/pull/77). The new tests passed in their first run, with clang on Linux and with MSVC.
+- **One changed test was wrong,** `test_dcc_proc_site_errors`. With a road that is too near, only the compound, the ground and the plants change. The test expected that the lamps and the masts change too. [#78](https://github.com/joeedh/UberTopo/pull/78) corrected it.
+- **In forgedcc:** no C++ changed. Its script test of the site expects the closing piece, its overlap with the ground, and the new error of a road that is much too near. That test hasn't run yet: a script that isn't kept gave the values that it expects.
+- **Tried there with pictures:** the road moved 6 m away, and a drive that arrives at a slant. Both still join.
+- **Time:** the first update of the site takes about 225 ms in forgedcc, and an update after moving the road or the drive's end about 160 ms.
 
 ## What the pressure test changed
 

@@ -179,7 +179,7 @@ ut_test(test_road_place_large.cc long ubertopo_generators ubertopo_shape ubertop
 ut_test_whole(test_road_place_large test_road_place_large)
 # test_road_names 7 s and test_road_random 4 s in RelWithDebInfo, the long run 100 s: 540 roads are fitted and compared
 # test_road_place 8 s, test_road_place_random 9 s, test_road_clearance 10 s, test_road_keep_clear 10 s,
-# test_road_threads 7 s, test_road_apron probably 15 s (it hasn't run yet)
+# test_road_threads 7 s. In CI with clang: test_road_apron 38 s, test_road_mouth 10 s, and test_road_keep_clear 19 s
 set_property(TEST test_road_names test_road_random test_road_threads test_road_place test_road_place_random test_road_clearance
              test_road_keep_clear test_road_mouth test_road_apron APPEND PROPERTY LABELS san_slow)
 ut_test_sweep(test_road_random_long test_road_random SAMPLE --each 3 WHOLE --long)
