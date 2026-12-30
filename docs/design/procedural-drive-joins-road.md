@@ -52,7 +52,7 @@ The road and the ground stay one body. The drive and the closing piece are parts
 
 - **Below the piece** the ground lies `below` metres under its surface.
 - **Beside it** a sample moves only if the ground would rise or fall by more than 0.5 m for each metre. If the piece itself is steeper than that somewhere, the limit is as steep as needed there.
-- **Without this op** the ground comes through the piece as soon as the road climbs: 19 cm on a road of 10%.
+- **Without this op** the ground comes through the piece as soon as the road climbs: 22 cm on a road of 10%.
 
 | Input | Default | What it is |
 |---|---|---|

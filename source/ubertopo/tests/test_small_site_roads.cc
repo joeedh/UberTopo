@@ -25,6 +25,24 @@ std::string without_the_op(std::string text)
   return text;
 }
 
+/* The site as if the drive ended before the road, as it did until 2026-12-30. Then roads that the drive can't reach are
+ * compared too. */
+std::string without_the_mouth(std::string text)
+{
+  const std::pair<const char *, const char *> changes[] = {
+      {"= 130 terrain", "= 125 terrain"}, {"= 129 line", "= 120 curve"},  {"= 129 drive", "= 120 curve"},
+      {"= 18 313", "= 34 lanes"},         {"= 56 parts", "= 18 302"},     {"  out 803 mouth \"mouth\"\n", ""},
+      {"  result 803 = 18 315\n", ""}};
+  for (const auto &[from, to] : changes) {
+    size_t at = text.find(from);
+    UT_CHECK(at != std::string::npos);
+    for (; at != std::string::npos; at = text.find(from, at)) {
+      text.replace(at, strlen(from), to);
+    }
+  }
+  return text;
+}
+
 std::vector<NamedPlan> roads(int fold)
 {
   std::vector<NamedPlan> out;
@@ -35,6 +53,16 @@ std::vector<NamedPlan> roads(int fold)
     SitePlan p;
     p.move_road(by);
     snprintf(name, sizeof(name), "moved by %g m", by);
+    add(p);
+  }
+  /* the drive's end stays */
+  for (int i = 0; i <= 16 * fold; i++) {
+    const double by = 14 + 0.5 * i / fold;
+    SitePlan p;
+    for (Turn &t : p.road) {
+      t.y += by;
+    }
+    snprintf(name, sizeof(name), "moved alone by %g m", by);
     add(p);
   }
   /* through the entrance, and turned around a point in it */
@@ -66,9 +94,11 @@ struct Seen {
   double least_covered = 1e30, most_clear = -1e30, worst_off = 0;
 };
 
-Seen look(int fold, bool print)
+Seen look(int fold, bool print, bool with_mouth)
 {
-  SiteBench site, free(true, product_table(), without_the_op);
+  const auto change = [=](std::string text) { return with_mouth ? text : without_the_mouth(std::move(text)); };
+  SiteBench site(true, product_table(), change);
+  SiteBench free(true, product_table(), [=](std::string text) { return without_the_op(change(std::move(text))); });
   Seen seen;
   for (const NamedPlan &n : roads(fold)) {
     free.use_plan(n.plan);
@@ -182,17 +212,21 @@ void print_last()
 int main(int argc, char **argv)
 {
   if (argc > 1 && !strcmp(argv[1], "--look")) {
-    look(argc > 2 ? atoi(argv[2]) : 1, true);
+    for (const bool with_mouth : {true, false}) {
+      look(argc > 2 ? atoi(argv[2]) : 1, true, with_mouth);
+    }
     return ut_test_end();
   }
   if (argc == 2 && !strcmp(argv[1], "--last")) {
     print_last();
     return ut_test_end();
   }
-  const Seen seen = look(1, false);
-  /* a body has steps of 0.12 mm */
-  UT_CHECK(seen.worst_off < 0.0002);
-  UT_CHECK(seen.roads > 25 && seen.roads_with_error > 8 && seen.covered > 12 && seen.places - seen.covered > 30);
+  for (const bool with_mouth : {true, false}) {
+    const Seen seen = look(1, false, with_mouth);
+    /* a body has steps of 0.12 mm */
+    UT_CHECK(seen.worst_off < 0.0002);
+    UT_CHECK(seen.roads > 25 && seen.roads_with_error > 8 && seen.covered > 12 && seen.places - seen.covered > 30);
+  }
   test_outside();
   return ut_test_end();
 }

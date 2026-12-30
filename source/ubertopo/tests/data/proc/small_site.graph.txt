@@ -17,6 +17,7 @@ op column.text 1
 op column.vec3 1
 op connector.add 1
 op corner.add 1
+op corridor.apron 1
 op corridor.clearance 1
 op corridor.fit 1
 op corridor.keep_clear 1
@@ -36,6 +37,7 @@ op ground.height 1
 op layout.grid 1
 op logic 1
 op math.compare 1
+op math.mul 1
 op place.at 1
 op place.connectors 1
 op place.joint 1
@@ -55,10 +57,12 @@ op random.turn 1
 op random.value 1
 op revolve 1
 op road.lane 1
+op road.mouth 1
 op row.number 1
 op row.seed 1
 op sample.lattice 1
 op section.make 1
+op section_corner.add 1
 op select 1
 op series 1
 op shape.faces 1
@@ -69,6 +73,7 @@ op terrain.body 1
 op terrain.grid 1
 op terrain.level 1
 op terrain.level_along 1
+op terrain.level_mouth 1
 def d1 group
   in 1 corner "outline"
   in 2 int "storeys"
@@ -540,6 +545,9 @@ def d5 group
   in 1 terrain "terrain"
   in 2 int "seed"
   in 3 float "gate_angle"
+  in 4 curve "road"
+  in 5 lanes "lanes"
+  in 6 float "drive_width"
   out 301 terrain "terrain"
   out 302 assembly "parts"
   out 303 assembly "lamps"
@@ -552,6 +560,9 @@ def d5 group
   out 310 coll "level_places"
   out 311 column "level_widths"
   out 312 column "level_depths"
+  out 313 lanes "lanes"
+  out 314 curve "drive_body"
+  out 315 mouth "mouth"
   node 10 place.points
     before = none
   node 11 attr.get
@@ -611,7 +622,7 @@ def d5 group
     items = 38 items
     flags = 24 flags
   node 26 ground.height
-    terrain = 125 terrain
+    terrain = 130 terrain
     at = 25 match
   node 27 place.offset
     items = 25 match
@@ -673,7 +684,7 @@ def d5 group
     before = none
     closed = value
   node 41 ground.drape
-    terrain = 125 terrain
+    terrain = 130 terrain
     curve = 40 curve
     step = value
     above = value
@@ -699,7 +710,7 @@ def d5 group
     spacing = value
     anchor = value
   node 47 ground.height
-    terrain = 125 terrain
+    terrain = 130 terrain
     at = 46 items
   node 48 place.offset
     items = 46 items
@@ -720,7 +731,7 @@ def d5 group
   node 60 place.points
     before = none
   node 61 ground.height
-    terrain = 125 terrain
+    terrain = 130 terrain
     at = 60 items
   node 62 place.offset
     items = 60 items
@@ -786,7 +797,7 @@ def d5 group
   node 80 place.points
     before = none
   node 81 ground.height
-    terrain = 125 terrain
+    terrain = 130 terrain
     at = 80 items
   node 82 place.offset
     items = 80 items
@@ -920,7 +931,7 @@ def d5 group
   node 111 place.points
     before = none
   node 112 ground.height
-    terrain = 125 terrain
+    terrain = 130 terrain
     at = 111 items
   node 113 place.offset
     items = 111 items
@@ -935,11 +946,11 @@ def d5 group
     closed = value
   node 121 ground.drape
     terrain = 23 terrain
-    curve = 120 curve
+    curve = 129 line
     step = value
     above = value
   node 122 section.make
-    before = none
+    before = 178 items
     closed = value
   node 123 group d3
     1 = 122 section
@@ -954,7 +965,7 @@ def d5 group
   node 125 terrain.level_along
     terrain = 23 terrain
     curve = 121 curve
-    width = value
+    width = in 6
     slope = value
     above = value
     keep = 128 items
@@ -962,7 +973,7 @@ def d5 group
     keep_depths = 13 values
   node 126 ground.drape
     terrain = 125 terrain
-    curve = 120 curve
+    curve = 129 drive
     step = value
     above = value
   node 127 ground.height
@@ -972,6 +983,21 @@ def d5 group
     items = 25 match
     by = none
     heights = 127 height
+  node 129 road.mouth
+    lanes = in 5
+    road = in 4
+    drive = 120 curve
+    width = in 6
+    radius = value
+    radius_after = value
+    depth = value
+    apron_length = value
+    lane = value
+  node 130 terrain.level_mouth
+    terrain = 125 terrain
+    mouth = 129 mouth
+    drive = 126 curve
+    below = value
   node 131 assembly.add
     before = none
     name = value
@@ -1085,18 +1111,51 @@ def d5 group
     at = value
     x = value
     z = value
-  result 301 = 125 terrain
+  node 173 math.mul
+    a = in 6
+    b = value
+  node 174 math.mul
+    a = in 6
+    b = value
+  node 175 section_corner.add
+    before = none
+    key = value
+    x = 173 value
+    y = value
+    class = value
+  node 176 section_corner.add
+    before = 175 items
+    key = value
+    x = 174 value
+    y = value
+    class = value
+  node 177 section_corner.add
+    before = 176 items
+    key = value
+    x = 174 value
+    y = value
+    class = value
+  node 178 section_corner.add
+    before = 177 items
+    key = value
+    x = 173 value
+    y = value
+    class = value
+  result 301 = 130 terrain
   result 302 = 136 parts
   result 303 = 114 parts
   result 304 = 40 curve
   result 305 = 27 items
-  result 306 = 120 curve
+  result 306 = 129 line
   result 307 = 113 items
   result 308 = 148 items
   result 309 = 149 parts
   result 310 = 22 match
   result 311 = 12 values
   result 312 = 13 values
+  result 313 = 129 lanes
+  result 314 = 126 curve
+  result 315 = 129 mouth
 def d6 group
   in 1 section "outline"
   in 2 int "segments"
@@ -1418,6 +1477,9 @@ def d13 root
     1 = 23 terrain
     2 = value
     3 = value
+    4 = 22 curve
+    5 = 34 lanes
+    6 = value
   node 21 curve.alignment
     before = none
   node 22 ground.follow
@@ -1465,7 +1527,7 @@ def d13 root
   node 41 corridor.fit
     terrain = 18 301
     curve = 22 curve
-    lanes = 34 lanes
+    lanes = 18 313
     cut = value
     fill = value
     verge = value
@@ -1493,6 +1555,23 @@ def d13 root
     widths = 18 311
     depths = 18 312
     distance = value
+  node 47 corridor.apron
+    corridor = 46 corridor
+    mouth = 18 315
+    drive = 18 314
+    thickness = value
+    material = value
+  node 48 body.finish
+    shape = 47 shape
+    inside = value
+  node 49 proto.make.body
+    content = 48 body
+    before = none
+  node 50 place.set
+    prototype = 49 prototype
+    frame = 44 frame
+    mirrored = value
+    key = value
   node 51 profile.make
     before = none
   node 52 profile.make
@@ -1503,6 +1582,10 @@ def d13 root
     before = none
   node 55 profile.make
     before = none
+  node 56 assembly.add
+    before = 18 302
+    name = value
+    items = 50 items
   node 61 section.make
     before = none
     closed = value
@@ -1636,7 +1719,7 @@ def d13 root
     4 = 18 308
     5 = value
   result 1 = 45 items
-  result 2 = 18 302
+  result 2 = 56 parts
   result 3 = 18 303
   result 4 = 104 41
   result 5 = 115 41

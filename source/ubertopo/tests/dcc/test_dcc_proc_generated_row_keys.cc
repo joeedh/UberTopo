@@ -370,7 +370,7 @@ struct SiteKeys {
         keys = "/" + nearest(plan.masts, p.at);
       }
       else {
-        UT_CHECK(in({"fence", "fence posts", "drive"}));
+        UT_CHECK(in({"fence", "fence posts", "drive", "drive end"}));
       }
       add(p, keys);
     }

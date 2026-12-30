@@ -396,7 +396,8 @@ void test_site()
                        "tile.tile 1/1 [grass] | shrubs.shrubs 19/19 [bark]: 19",
                        "tile.tile 1/1 [grass] | masts.masts 4/4 [steel]: 4",
                        "site.fence 1/1 [fence] | site.fence posts 95/95 [steel]: 95",
-                       "tile.tile 1/1 [bank, grass] | site.drive 1/1 [asphalt]: 1"};
+                       "tile.tile 1/1 [grass] | site.drive 1/1 [asphalt]: 1",
+                       "tile.tile 1/1 [asphalt, bank, grass, gravel] | site.drive end 1/1 [asphalt]: 1"};
   UT_CHECK(a.groups == clean);
   UT_CHECK(a.not_compared.empty() && a.undecided.empty() && a.skipped.empty() && a.notes.empty());
 
