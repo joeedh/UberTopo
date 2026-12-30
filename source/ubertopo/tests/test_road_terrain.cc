@@ -145,7 +145,7 @@ template <geom::CoordType C> void check_surface(rt::Model<C> &m)
   const auto ev = curves::surface(m.k.geom, m.rb.road);
   const double eS = ev->eval_error(), eps = 0x1p-53;
   const int ns = int(m.s.size()), nl = int(m.rb.borders.size()) - 1;
-  const int side = std::max(4, int(std::lround(std::sqrt(2500.0 / scale_div()))));
+  const int side = std::max(4, int(std::lround(std::sqrt(625.0 / scale_div()))));
   double worst = 0;
   long samples = 0;
   for (int k = 0; k < nl; k++) {

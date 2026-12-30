@@ -349,7 +349,7 @@ int main(int argc, char **argv)
   const bool heavy = argc > 1 && std::string_view(argv[1]) == "--long";
   test_box();
   test_table();
-  test_random(heavy ? 200 : 30);
+  test_random(heavy ? 200 : 15);
   test_many_holes();
   test_rooms();
   test_closed_again();

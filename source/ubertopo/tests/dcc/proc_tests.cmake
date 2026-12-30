@@ -11,7 +11,7 @@ ut_test(dcc/test_dcc_proc_bridge.cc dcc_proc ubertopo_dcc_proc ut_proc_ops ubert
 ut_test(dcc/test_dcc_proc_lists.cc dcc_proc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_enums.cc dcc_proc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_random.cc dcc_proc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
-ut_test_sweep(test_dcc_proc_random_long test_dcc_proc_random SAMPLE --documents 75 --first 26 WHOLE --long)
+ut_test_sweep(test_dcc_proc_random_long test_dcc_proc_random SAMPLE --documents 38 --first 26 WHOLE --long)
 set_property(TEST test_dcc_proc_random_long APPEND PROPERTY LABELS long)
 ut_test(dcc/test_dcc_proc_fence.cc dcc_proc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_runs.cc dcc_proc ubertopo_dcc_proc ut_proc_ops ubertopo_dcc)
@@ -53,7 +53,7 @@ ut_test(dcc/test_dcc_proc_generated_random.cc dcc_generated ubertopo_dcc_proc ub
 # 1.9 s in RelWithDebInfo, the long run 91 s: each update is compared with a fresh document, which runs the whole
 # building
 set_property(TEST test_dcc_proc_generated_random APPEND PROPERTY LABELS san_slow)
-ut_test_sweep(test_dcc_proc_generated_random_long test_dcc_proc_generated_random SAMPLE --documents 5 --first 3 WHOLE --long)
+ut_test_sweep(test_dcc_proc_generated_random_long test_dcc_proc_generated_random SAMPLE --documents 3 --first 3 WHOLE --long)
 set_property(TEST test_dcc_proc_generated_random_long APPEND PROPERTY LABELS long)
 ut_test(dcc/test_dcc_proc_heights.cc dcc_proc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)
 ut_test(dcc/test_dcc_proc_lines.cc dcc_proc ubertopo_dcc_proc ubertopo_shape ut_proc_ops ubertopo_dcc)

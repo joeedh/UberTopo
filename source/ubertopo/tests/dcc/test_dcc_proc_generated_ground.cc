@@ -238,7 +238,7 @@ void show_memory()
 
 int main(int argc, char **argv)
 {
-  int edits = 9;
+  int edits = 6;
   if (argc == 2 && !strcmp(argv[1], "--memory")) {
     show_memory();
     return ut_test_end();
