@@ -59,7 +59,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 - [procedural-placements.md](design/procedural-placements.md) — Frames, prototypes with connectors, and placements: the agreed columns, mirroring, what each `place.*` op does and refuses, the reader for hosts, and what a type with shared parts tells the cache
 - [procedural-assembly-copies.md](design/procedural-assembly-copies.md) — Copies of a finished assembly with `assembly.place`, each with its own pose: masts and gates as examples, wires between the copies, putting two tables together with `merge`, the whole line as one object with `assembly.merge`, joined bodies, the way back to a copy, errors, times
 
-- [procedural-buildings.md](design/procedural-buildings.md) — How to make a building with a graph: the order of the nodes, and what can go wrong when users change the inputs
+- [procedural-buildings.md](design/procedural-buildings.md) — How to make a building with a graph: the order of the nodes, twisting a shape with `shape.twist`, and what can go wrong when users change the inputs
 
 - [procedural-barriers.md](design/procedural-barriers.md) — How to make a fence, a noise wall and a power line with a graph: the order of the nodes, when to join parts and when to place them, what a group should give, and what can go wrong when users change the inputs
 
