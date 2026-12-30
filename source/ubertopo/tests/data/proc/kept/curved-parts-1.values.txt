@@ -1,0 +1,292 @@
+ubertopo-run 1
+graph 8b865339039e0224b07ac2f8769039c7
+list d1/1.corners corner 4 key x y ring
+  row "a" -7 -6 0
+  row "b" 7 -6 0
+  row "c" 7 6 0
+  row "d" -7 6 0
+value d1/2.first 0
+value d1/2.count 6
+value d1/4.number 0
+value d1/5.number 3
+value d1/7.base 0
+value d1/7.parapet 0
+value d1/10.text "wall"
+value d1/12.spacing 3
+value d1/12.margin 0.5
+value d1/12.width 1.2
+value d1/12.height 1.4
+value d1/12.sill 0.9
+value d1/13.depth 0.15
+value d1/14.extent 18
+value d1/14.bands 6
+value d1/15.extent 18
+value d1/15.bands 6
+value d1/16.at 0 0 0
+value d1/16.x 1 0 0
+value d1/16.z 0 0 1
+value d1/17.check full
+value d1/17.inside empty
+list d1/18.connectors connector 0 name kind at x z
+value d1/19.mirrored false
+value d1/19.key 0
+value d1/20.at 0 0 0
+value d1/20.x -1 0 0
+value d1/20.z 0 0 1
+value d1/21.width 1.2
+value d1/21.depth 2.4
+value d1/22.first 0
+value d1/22.count 1
+value d1/24.number 0
+value d1/25.number 0.15
+value d1/27.base 0
+value d1/27.parapet 0
+value d1/28.check quick
+value d1/28.inside solid
+list d1/29.connectors connector 0 name kind at x z
+value d1/30.first 0
+value d1/30.count 5
+value d1/32.number 0
+value d1/33.number 7
+value d1/34.number 0
+value d1/35.number -1.2
+value d1/36.number 3
+value d1/37.number 3
+value d1/39.x_axis 1 0 0
+value d1/39.z_axis 0 0 1
+value d1/41.mirror true
+value d1/42.first 0
+value d1/42.count 5
+value d1/44.number 0
+value d1/45.number 7
+value d1/46.number 0
+value d1/47.number -1.2
+value d1/48.number 3
+value d1/49.number 3
+value d1/51.x_axis 1 0 0
+value d1/51.z_axis 0 0 1
+value d1/53.mirror true
+value d1/54.mirrored true
+value d1/55.common_only false
+value d1/56.extent 18
+value d1/56.bands 6
+value d1/57.extent 18
+value d1/57.bands 6
+value d1/58.width 0.15
+value d1/58.depth 0.1
+value d1/59.first 0
+value d1/59.count 1
+value d1/61.number 0
+value d1/62.number 0.3
+value d1/64.base 0
+value d1/64.parapet 0
+value d1/65.check quick
+value d1/65.inside solid
+list d1/66.connectors connector 0 name kind at x z
+value d1/67.first 0
+value d1/67.count 6
+value d1/69.number 0
+value d1/70.number 7
+value d1/71.number 0
+value d1/72.number 3
+value d1/73.number 3
+value d1/74.number 2
+value d1/76.x_axis 1 0 0
+value d1/76.z_axis 0 0 1
+value d1/78.mirror true
+value d1/79.first 0
+value d1/79.count 6
+value d1/81.number 0
+value d1/82.number 7
+value d1/83.number 0
+value d1/84.number 3
+value d1/85.number 3
+value d1/86.number 2
+value d1/88.x_axis 1 0 0
+value d1/88.z_axis 0 0 1
+value d1/90.mirror true
+value d1/91.mirrored true
+value d1/92.common_only false
+value d1/93.extent 18
+value d1/93.bands 6
+value d1/94.extent 18
+value d1/94.bands 6
+value d1/95.name "tower"
+value d1/96.name "balconies"
+value d1/97.name "lamps"
+value d2/1.at 0 0 0
+value d2/1.x 0 1 0
+value d2/1.z 1 0 0
+list d2/2.corners corner 4 key x y ring
+  row "a" 0 0 0
+  row "b" 36 0 0
+  row "c" 36 9 0
+  row "d" 0 9 0
+value d2/3.first 0
+value d2/3.count 2
+value d2/5.number 0
+value d2/6.number 3
+value d2/8.base 0
+value d2/8.parapet 0
+value d2/11.text "wall"
+value d2/13.spacing 3
+value d2/13.margin 0.5
+value d2/13.width 1.2
+value d2/13.height 1.4
+value d2/13.sill 0.9
+value d2/14.depth 0.15
+value d2/15.extent 36
+value d2/15.bands 6
+value d2/16.at 0 0 0
+value d2/16.x 1 0 0
+value d2/16.z 0 0 1
+value d2/17.check full
+value d2/17.inside empty
+list d2/18.connectors connector 0 name kind at x z
+value d2/19.mirrored false
+value d2/19.key 0
+value d2/20.first 0
+value d2/20.count 6
+value d2/22.number 6
+value d2/23.number 3
+value d2/24.number 0
+value d2/25.number 0
+value d2/26.number 0
+value d2/27.number 2.4
+value d2/29.x_axis 0 -1 0
+value d2/29.z_axis 0 0 1
+value d2/31.width 0.2
+value d2/31.depth 0.1
+value d2/32.first 0
+value d2/32.count 1
+value d2/34.number 0
+value d2/35.number 0.3
+value d2/37.base 0
+value d2/37.parapet 0
+value d2/38.check quick
+value d2/38.inside solid
+list d2/39.connectors connector 0 name kind at x z
+value d2/40.mirror true
+value d2/41.extent 36
+value d2/41.bands 6
+value d2/42.first 0
+value d2/42.count 7
+value d2/44.number 6
+value d2/45.number 0
+value d2/46.number 0
+value d2/47.number 0
+value d2/48.number 0
+value d2/49.number 0
+value d2/51.x_axis 0 -1 0
+value d2/51.z_axis 0 0 1
+value d2/53.width 0.1
+value d2/53.depth 0.1
+value d2/54.first 0
+value d2/54.count 1
+value d2/56.number 0
+value d2/57.number 6
+value d2/59.base 0
+value d2/59.parapet 0
+value d2/60.check quick
+value d2/60.inside solid
+list d2/61.connectors connector 0 name kind at x z
+value d2/62.mirror true
+value d2/63.extent 36
+value d2/63.bands 6
+value d2/64.first 0
+value d2/64.count 35
+value d2/66.number 1.5
+value d2/67.number -7.5
+value d2/68.number 0
+value d2/69.number -2
+value d2/70.number 0
+value d2/71.number 0
+value d2/73.x_axis 0 -1 0
+value d2/73.z_axis 0 0 1
+value d2/75.width 0.15
+value d2/75.depth 0.15
+value d2/76.first 0
+value d2/76.count 1
+value d2/78.number 0
+value d2/79.number 0.9
+value d2/81.base 0
+value d2/81.parapet 0
+value d2/82.check quick
+value d2/82.inside solid
+list d2/83.connectors connector 0 name kind at x z
+value d2/84.mirror true
+value d2/85.extent 36
+value d2/85.bands 6
+value d2/86.name "terrace"
+value d2/87.name "lamps"
+value d2/88.name "downpipes"
+value d2/89.name "bollards"
+value d3/1.at 3 0 1.8
+value d3/1.x 0 1 0
+value d3/1.z 1 0 0
+list d3/2.corners corner 4 key x y ring
+  row "a" 0 -0.15 0
+  row "b" 30 -0.15 0
+  row "c" 30 0.15 0
+  row "d" 0 0.15 0
+value d3/3.first 0
+value d3/3.count 1
+value d3/5.number 0
+value d3/6.number 1.8
+value d3/8.base 0
+value d3/8.parapet 0
+value d3/9.extent 24
+value d3/9.bands 0
+value d3/10.at 0 0 0
+value d3/10.x 1 0 0
+value d3/10.z 0 0 1
+value d3/11.check full
+value d3/11.inside solid
+list d3/12.connectors connector 0 name kind at x z
+value d3/13.mirrored false
+value d3/13.key 0
+value d3/14.first 0
+value d3/14.count 60
+value d3/16.number 0.5
+value d3/17.number 0.25
+value d3/18.number 0
+value d3/19.number 0
+value d3/20.number 0
+value d3/21.number 1.8
+value d3/23.x_axis 1 0 0
+value d3/23.z_axis 0 0 1
+value d3/25.width 0.06
+value d3/25.depth 0.06
+value d3/26.first 0
+value d3/26.count 1
+value d3/28.number 0
+value d3/29.number 0.8
+value d3/31.base 0
+value d3/31.parapet 0
+value d3/32.check quick
+value d3/32.inside solid
+list d3/33.connectors connector 0 name kind at x z
+value d3/34.mirror true
+value d3/35.extent 24
+value d3/35.bands 0
+value d3/36.width 0.2
+value d3/36.depth 0.2
+value d3/37.first 0
+value d3/37.count 1
+value d3/39.number 0
+value d3/40.number 0.2
+value d3/42.base 0
+value d3/42.parapet 0
+value d3/43.check quick
+value d3/43.inside solid
+list d3/44.connectors connector 0 name kind at x z
+value d3/45.mirrored false
+value d3/45.key 0
+value d3/46.name "wall"
+value d3/47.name "posts"
+value d3/48.name "lamp"
+value d4/1.801 48
+value d4/1.802 -9
+value d4/2.801 40
+value d4/3.801 -70
+end
