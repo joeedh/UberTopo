@@ -1,0 +1,289 @@
+ubertopo-run 1
+graph 5cba70368f53a2d6a7e1ef65651543d8
+list d1/1.corners corner 4 key x y ring
+  row "a" -7 -6 0
+  row "b" 7 -6 0
+  row "c" 7 6 0
+  row "d" -7 6 0
+value d1/2.first 0
+value d1/2.count 6
+value d1/4.number 0
+value d1/5.number 3
+value d1/7.base 0
+value d1/7.parapet 0
+value d1/10.text "wall"
+value d1/12.spacing 3
+value d1/12.margin 0.5
+value d1/12.width 1.2
+value d1/12.height 1.4
+value d1/12.sill 0.9
+value d1/13.depth 0.15
+value d1/14.angle 48
+value d1/14.extent 0
+value d1/14.bands 6
+value d1/15.angle -9
+value d1/15.extent 0
+value d1/15.bands 6
+value d1/16.at 0 0 0
+value d1/16.x 1 0 0
+value d1/16.z 0 0 1
+value d1/17.check full
+value d1/17.inside empty
+list d1/18.connectors connector 0 name kind at x z
+value d1/19.mirrored false
+value d1/19.key 0
+value d1/23.x 1 0 0
+value d1/23.z 0 0 1
+list d1/24.corners corner 4 key x y ring
+  row "a" -0.1 -0.1 0
+  row "b" 0.1 -0.1 0
+  row "c" 0.1 0.1 0
+  row "d" -0.1 0.1 0
+value d1/25.first 0
+value d1/25.count 1
+value d1/27.number 0
+value d1/28.number 5
+value d1/30.base 0
+value d1/30.parapet 0
+value d1/31.at 0 0 1
+value d1/31.x 1 0 0
+value d1/31.z 0 0 1
+value d1/32.angle -180
+value d1/32.extent 3
+value d1/32.bands 0
+value d1/33.check full
+value d1/33.inside solid
+list d1/34.connectors connector 0 name kind at x z
+value d1/35.mirrored false
+value d1/35.key 0
+value d1/36.mirrored false
+value d1/37.mirrored false
+value d1/38.name "tower"
+value d1/39.name "mast"
+value d2/1.at 0 0 0
+value d2/1.x 0 1 0
+value d2/1.z 1 0 0
+list d2/2.corners corner 4 key x y ring
+  row "a" 0 0 0
+  row "b" 36 0 0
+  row "c" 36 9 0
+  row "d" 0 9 0
+value d2/3.first 0
+value d2/3.count 3
+value d2/5.number 0
+value d2/6.number 3
+value d2/8.base 0
+value d2/8.parapet 0
+value d2/9.extent 36
+value d2/9.bands 6
+value d2/10.check full
+value d2/10.inside empty
+value d2/13.text "wall"
+value d2/15.spacing 3
+value d2/15.margin 0.5
+value d2/15.width 1.2
+value d2/15.height 1.4
+value d2/15.sill 0.9
+value d2/16.depth 0.15
+value d2/17.extent 36
+value d2/17.bands 6
+value d2/18.check full
+value d2/18.inside empty
+list d2/21.corners corner 4 key x y ring
+  row "a" 0 20 0
+  row "b" 36 20 0
+  row "c" 36 20.3 0
+  row "d" 0 20.3 0
+value d2/22.first 0
+value d2/22.count 1
+value d2/24.number 0
+value d2/25.number 1.8
+value d2/27.base 0
+value d2/27.parapet 0
+value d2/29.extent 36
+value d2/29.bands 6
+list d2/30.connectors connector 0 name kind at x z
+list d3/1.corners corner 4 key x y ring
+  row "a" -0.06 -0.06 0
+  row "b" 0.06 -0.06 0
+  row "c" 0.06 0.06 0
+  row "d" -0.06 0.06 0
+value d3/2.first 0
+value d3/2.count 1
+value d3/4.number 0
+value d3/5.number 6.5
+value d3/7.base 0
+value d3/7.parapet 0
+value d3/8.at 0 0 4.3
+value d3/8.x 0 1 0
+value d3/8.z 0 0 1
+value d3/9.angle 100
+value d3/9.extent 1.2
+value d3/9.bands 0
+value d3/10.at 0 0 0
+value d3/10.x 1 0 0
+value d3/10.z 0 0 1
+value d3/11.check full
+value d3/11.inside solid
+list d3/12.connectors connector 0 name kind at x z
+value d3/13.mirrored false
+value d3/13.key 0
+value d3/14.width 0.2
+value d3/14.depth 0.3
+value d3/15.first 0
+value d3/15.count 1
+value d3/17.number 0
+value d3/18.number 0.1
+value d3/20.base 1
+value d3/20.parapet 0
+value d3/21.check quick
+value d3/21.inside solid
+list d3/22.connectors connector 0 name kind at x z
+value d3/23.mirrored false
+value d3/23.key 0
+value d3/24.name "poles"
+value d3/25.name "heads"
+value d4/1.spacing 10
+value d4/1.margin 2
+value d4/2.key "a"
+value d4/2.x -105
+value d4/2.y -40
+value d4/2.radius 0
+value d4/2.transition 0
+value d4/3.key "b"
+value d4/3.x 20
+value d4/3.y -40
+value d4/3.radius 55
+value d4/3.transition 12
+value d4/4.key "c"
+value d4/4.x 84
+value d4/4.y 105
+value d4/4.radius 0
+value d4/4.transition 0
+value d4/5.key "50"
+value d4/5.distance 50
+value d4/5.width 3.5
+value d4/6.key "58"
+value d4/6.distance 58
+value d4/6.width 5.5
+value d4/7.key "100"
+value d4/7.distance 100
+value d4/7.width 5.5
+value d4/8.key "108"
+value d4/8.distance 108
+value d4/8.width 3.5
+list d4/9.points bend_point 0 key x y radius transition
+value d4/10.spacing 200
+value d4/10.above 0.3
+value d4/11.side left
+list d4/11.widths lane_width 0 key distance width
+value d4/11.key "left"
+value d4/11.crossfall -0.02
+value d4/11.class "lane"
+value d4/11.material "asphalt"
+value d4/12.side right
+list d4/12.widths lane_width 1 key distance width
+  row "0" 0 3.5
+value d4/12.key "right"
+value d4/12.crossfall -0.02
+value d4/12.class "lane"
+value d4/12.material "asphalt"
+value d4/13.cut 1.5
+value d4/13.fill 2
+value d4/13.verge 1
+value d4/13.limit 40
+value d4/13.step 50
+value d4/13.material "grass"
+value d4/14.block 10
+value d4/14.material "grass"
+value d4/14.depth 20
+value d4/14.earth "earth"
+value d4/15.check quick
+value d4/16.at 0 0 0
+value d4/16.x 1 0 0
+value d4/16.z 0 0 1
+list d4/17.connectors connector 0 name kind at x z
+value d4/18.mirrored false
+value d4/18.key 0
+value d4/19.at -60 30 22.4
+value d4/19.x 3 1 0
+value d4/19.z 0 0 1
+value d4/21.801 38
+value d4/21.802 true
+value d4/21.803 false
+value d4/22.at -20 -20 24.2
+value d4/22.x 1 0 0
+value d4/22.z 0 0 1
+value d4/23.mirrored false
+value d4/23.key 0
+value d4/24.spread even
+value d4/24.spacing 12
+value d4/24.anchor 0
+value d4/25.at 0 -5 0
+value d4/25.x 1 0 0
+value d4/25.z 0 0 1
+list d4/28.poses pose 0 joint column times plus
+value d4/31.x_axis 1 0 0
+value d4/31.z_axis 0 0 1
+value d4/33.seed 7
+value d4/33.from 5
+value d4/33.to 8.99
+value d4/35.first 0
+value d4/38.number 0.8
+value d4/40.number 0
+value d4/42.number 0
+value d4/44.x_axis 1 0 0
+value d4/44.z_axis 0 0 1
+value d4/45.width 0.1
+value d4/45.depth 0.1
+value d4/46.first 0
+value d4/46.count 1
+value d4/48.number 0
+value d4/49.number 0.9
+value d4/51.base 0
+value d4/51.parapet 0
+value d4/52.check quick
+value d4/52.inside solid
+list d4/53.connectors connector 0 name kind at x z
+value d4/54.width 0.05
+value d4/54.depth 0.7
+value d4/55.first 0
+value d4/55.count 1
+value d4/57.number 0
+value d4/58.number 0.8
+value d4/60.base 0
+value d4/60.parapet 0
+value d4/61.check quick
+value d4/61.inside solid
+list d4/62.connectors connector 0 name kind at x z
+value d4/63.choice true
+value d4/66.name "lamp_frame"
+list d4/67.names column_name 0 name
+value d4/69.mirror true
+grid d4/1.heights height_grid d95303241a2b69fc57efeae70bb1d767 25 25
+  row 21.36 21.55 21.79 22.06 22.35 22.65 22.94 23.22 23.47 23.7 23.88 24.03 24.12 24.17 24.17 24.12 24.03 23.88 23.7 23.47 23.22 22.94 22.65 22.35 22.06
+  row 21.57 21.76 22 22.27 22.56 22.86 23.15 23.43 23.68 23.91 24.09 24.24 24.34 24.38 24.38 24.34 24.24 24.09 23.91 23.68 23.43 23.15 22.86 22.56 22.27
+  row 21.76 21.95 22.19 22.46 22.75 23.05 23.34 23.62 23.87 24.1 24.28 24.43 24.52 24.57 24.57 24.52 24.43 24.28 24.1 23.87 23.62 23.34 23.05 22.75 22.46
+  row 21.92 22.11 22.35 22.62 22.91 23.21 23.5 23.78 24.03 24.26 24.44 24.59 24.68 24.73 24.73 24.68 24.59 24.44 24.26 24.03 23.78 23.5 23.21 22.91 22.62
+  row 22.04 22.23 22.47 22.74 23.03 23.33 23.62 23.9 24.16 24.38 24.57 24.71 24.81 24.86 24.86 24.81 24.71 24.57 24.38 24.16 23.9 23.62 23.33 23.03 22.74
+  row 22.13 22.32 22.56 22.83 23.12 23.42 23.71 23.99 24.24 24.47 24.65 24.8 24.89 24.94 24.94 24.89 24.8 24.65 24.47 24.24 23.99 23.71 23.42 23.12 22.83
+  row 22.17 22.36 22.6 22.87 23.16 23.46 23.75 24.03 24.29 24.51 24.7 24.84 24.94 24.99 24.99 24.94 24.84 24.7 24.51 24.29 24.03 23.75 23.46 23.16 22.87
+  row 22.17 22.36 22.6 22.87 23.16 23.46 23.75 24.03 24.29 24.51 24.7 24.84 24.94 24.99 24.99 24.94 24.84 24.7 24.51 24.29 24.03 23.75 23.46 23.16 22.87
+  row 22.13 22.32 22.56 22.83 23.12 23.42 23.71 23.99 24.24 24.47 24.65 24.8 24.89 24.94 24.94 24.89 24.8 24.65 24.47 24.24 23.99 23.71 23.42 23.12 22.83
+  row 22.04 22.23 22.47 22.74 23.03 23.33 23.62 23.9 24.16 24.38 24.57 24.71 24.81 24.86 24.86 24.81 24.71 24.57 24.38 24.16 23.9 23.62 23.33 23.03 22.74
+  row 21.92 22.11 22.35 22.62 22.91 23.21 23.5 23.78 24.03 24.26 24.44 24.59 24.68 24.73 24.73 24.68 24.59 24.44 24.26 24.03 23.78 23.5 23.21 22.91 22.62
+  row 21.76 21.95 22.19 22.46 22.75 23.05 23.34 23.62 23.87 24.1 24.28 24.43 24.52 24.57 24.57 24.52 24.43 24.28 24.1 23.87 23.62 23.34 23.05 22.75 22.46
+  row 21.57 21.76 22 22.27 22.56 22.86 23.15 23.43 23.68 23.91 24.09 24.24 24.34 24.38 24.38 24.34 24.24 24.09 23.91 23.68 23.43 23.15 22.86 22.56 22.27
+  row 21.36 21.55 21.79 22.06 22.35 22.65 22.94 23.22 23.47 23.7 23.88 24.03 24.12 24.17 24.17 24.12 24.03 23.88 23.7 23.47 23.22 22.94 22.65 22.35 22.06
+  row 21.13 21.32 21.56 21.83 22.13 22.42 22.72 22.99 23.25 23.47 23.66 23.8 23.9 23.95 23.95 23.9 23.8 23.66 23.47 23.25 22.99 22.72 22.42 22.13 21.83
+  row 20.9 21.1 21.33 21.61 21.9 22.2 22.49 22.77 23.02 23.24 23.43 23.57 23.67 23.72 23.72 23.67 23.57 23.43 23.24 23.02 22.77 22.49 22.2 21.9 21.61
+  row 20.68 20.88 21.12 21.39 21.68 21.98 22.27 22.55 22.8 23.03 23.21 23.36 23.45 23.5 23.5 23.45 23.36 23.21 23.03 22.8 22.55 22.27 21.98 21.68 21.39
+  row 20.49 20.68 20.92 21.19 21.48 21.78 22.07 22.35 22.6 22.83 23.01 23.16 23.26 23.31 23.31 23.26 23.16 23.01 22.83 22.6 22.35 22.07 21.78 21.48 21.19
+  row 20.33 20.52 20.76 21.03 21.32 21.62 21.91 22.19 22.44 22.67 22.85 23 23.09 23.14 23.14 23.09 23 22.85 22.67 22.44 22.19 21.91 21.62 21.32 21.03
+  row 20.22 20.41 20.65 20.92 21.21 21.51 21.8 22.08 22.33 22.56 22.74 22.89 22.98 23.03 23.03 22.98 22.89 22.74 22.56 22.33 22.08 21.8 21.51 21.21 20.92
+  row 20.17 20.37 20.61 20.88 21.17 21.47 21.76 22.04 22.29 22.52 22.7 22.85 22.94 22.99 22.99 22.94 22.85 22.7 22.52 22.29 22.04 21.76 21.47 21.17 20.88
+  row 20.22 20.41 20.65 20.92 21.21 21.51 21.8 22.08 22.33 22.56 22.74 22.89 22.98 23.03 23.03 22.98 22.89 22.74 22.56 22.33 22.08 21.8 21.51 21.21 20.92
+  row 20.33 20.52 20.76 21.03 21.32 21.62 21.91 22.19 22.44 22.67 22.85 23 23.09 23.14 23.14 23.09 23 22.85 22.67 22.44 22.19 21.91 21.62 21.32 21.03
+  row 20.49 20.68 20.92 21.19 21.48 21.78 22.07 22.35 22.6 22.83 23.01 23.16 23.26 23.31 23.31 23.26 23.16 23.01 22.83 22.6 22.35 22.07 21.78 21.48 21.19
+  row 20.68 20.88 21.12 21.39 21.68 21.98 22.27 22.55 22.8 23.03 23.21 23.36 23.45 23.5 23.5 23.45 23.36 23.21 23.03 22.8 22.55 22.27 21.98 21.68 21.39
+end

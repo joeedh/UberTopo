@@ -1,0 +1,747 @@
+ubertopo-proc 1
+op assembly.add 1
+op assembly.place 1
+op attr.get 1
+op attr.join 1
+op attr.remove 1
+op attr.set 1
+op bend_point.add 1
+op body.finish 1
+op column.floor 1
+op column.frame 1
+op column.is 1
+op column.math 1
+op column.split_frame 1
+op column.vec3 1
+op column_name.add 1
+op corridor.fit 1
+op corridor.place 1
+op curve.alignment 1
+op curve.stations 1
+op extrude 1
+op face.openings 1
+op filter 1
+op frame.make 1
+op frame.split 1
+op ground.follow 1
+op lane_width.add 1
+op layout.grid 1
+op place.at 1
+op place.move 1
+op place.set 1
+op place.turn 1
+op profile.make 1
+op profile.rect 1
+op proto.make.body 1
+op random.value 1
+op road.lane 1
+op series 1
+op series.each 1
+op shape.bend 1
+op shape.empty 1
+op shape.faces 1
+op shape.twist 1
+op switch.body 1
+op switch.proto 1
+op switch.shape 1
+op terrain.body 1
+op terrain.grid 1
+op vec.make2 1
+op vec.make3 1
+op vec.split3 1
+def d1 group
+  in 801 frame "place"
+  out 901 assembly "parts"
+  out 902 vec2 "place of the mast"
+  node 1 profile.make
+    before = none
+  node 2 series
+    first = value
+    count = value
+  node 3 attr.get
+    param name "number"
+    items = 2 items
+  node 4 column.math
+    param op mul
+    a = 3 values
+    b = none
+    number = value
+  node 5 column.math
+    param op add
+    a = 4 values
+    b = none
+    number = value
+  node 6 attr.set
+    param name "height"
+    items = 2 items
+    values = 5 values
+  node 7 extrude
+    profile = 1 profile
+    storeys = 6 items
+    base = value
+    parapet = value
+  node 8 shape.faces
+    shape = 7 shape
+  node 9 attr.get
+    param name "class"
+    items = 8 faces
+  node 10 column.is
+    a = 9 values
+    text = value
+  node 11 filter
+    items = 8 faces
+    flags = 10 flags
+  node 12 layout.grid
+    walls = 11 match
+    spacing = value
+    margin = value
+    width = value
+    height = value
+    sill = value
+  node 13 face.openings
+    shape = 7 shape
+    openings = 12 openings
+    depth = value
+  node 14 shape.twist
+    shape = 13 shape
+    axis = none
+    angle = value
+    extent = value
+    bands = value
+  node 15 shape.bend
+    shape = 14 shape
+    axis = none
+    angle = value
+    extent = value
+    bands = value
+  node 16 frame.make
+    at = value
+    x = value
+    z = value
+  node 17 body.finish
+    shape = 15 shape
+    inside = value
+  node 18 proto.make.body
+    content = 17 body
+    before = none
+  node 19 place.set
+    prototype = 18 prototype
+    frame = 16 frame
+    mirrored = value
+    key = value
+  node 20 frame.split
+    frame = 15 end
+  node 21 vec.split3
+    value = 20 at
+  node 22 vec.make3
+    x = 21 x
+    y = 21 y
+    z = 21 z
+  node 23 frame.make
+    at = 22 value
+    x = value
+    z = value
+  node 24 profile.make
+    before = none
+  node 25 series
+    first = value
+    count = value
+  node 26 attr.get
+    param name "number"
+    items = 25 items
+  node 27 column.math
+    param op mul
+    a = 26 values
+    b = none
+    number = value
+  node 28 column.math
+    param op add
+    a = 27 values
+    b = none
+    number = value
+  node 29 attr.set
+    param name "height"
+    items = 25 items
+    values = 28 values
+  node 30 extrude
+    profile = 24 profile
+    storeys = 29 items
+    base = value
+    parapet = value
+  node 31 frame.make
+    at = value
+    x = value
+    z = value
+  node 32 shape.twist
+    shape = 30 shape
+    axis = 31 frame
+    angle = value
+    extent = value
+    bands = value
+  node 33 body.finish
+    shape = 32 shape
+    inside = value
+  node 34 proto.make.body
+    content = 33 body
+    before = none
+  node 35 place.set
+    prototype = 34 prototype
+    frame = 23 frame
+    mirrored = value
+    key = value
+  node 36 place.move
+    items = 19 items
+    by = in 801
+    mirrored = value
+  node 37 place.move
+    items = 35 items
+    by = in 801
+    mirrored = value
+  node 38 assembly.add
+    before = none
+    name = value
+    items = 36 items
+  node 39 assembly.add
+    before = 38 parts
+    name = value
+    items = 37 items
+  node 40 vec.make2
+    x = 21 x
+    y = 21 y
+  result 901 = 39 parts
+  result 902 = 40 value
+def d2 group
+  in 801 float "angle"
+  in 802 bool "windows"
+  in 803 bool "garden"
+  out 901 proto "terrace"
+  out 902 coll "faces of the garden wall"
+  node 1 frame.make
+    at = value
+    x = value
+    z = value
+  node 2 profile.make
+    before = none
+  node 3 series
+    first = value
+    count = value
+  node 4 attr.get
+    param name "number"
+    items = 3 items
+  node 5 column.math
+    param op mul
+    a = 4 values
+    b = none
+    number = value
+  node 6 column.math
+    param op add
+    a = 5 values
+    b = none
+    number = value
+  node 7 attr.set
+    param name "height"
+    items = 3 items
+    values = 6 values
+  node 8 extrude
+    profile = 2 profile
+    storeys = 7 items
+    base = value
+    parapet = value
+  node 9 shape.bend
+    shape = 8 shape
+    axis = 1 frame
+    angle = in 801
+    extent = value
+    bands = value
+  node 10 body.finish
+    shape = 9 shape
+    inside = value
+  node 11 shape.faces
+    shape = 8 shape
+  node 12 attr.get
+    param name "class"
+    items = 11 faces
+  node 13 column.is
+    a = 12 values
+    text = value
+  node 14 filter
+    items = 11 faces
+    flags = 13 flags
+  node 15 layout.grid
+    walls = 14 match
+    spacing = value
+    margin = value
+    width = value
+    height = value
+    sill = value
+  node 16 face.openings
+    shape = 8 shape
+    openings = 15 openings
+    depth = value
+  node 17 shape.bend
+    shape = 16 shape
+    axis = 1 frame
+    angle = in 801
+    extent = value
+    bands = value
+  node 18 body.finish
+    shape = 17 shape
+    inside = value
+  node 19 switch.body
+    choice = in 802
+    no = 10 body
+    yes = 18 body
+  node 20 shape.empty
+  node 21 profile.make
+    before = none
+  node 22 series
+    first = value
+    count = value
+  node 23 attr.get
+    param name "number"
+    items = 22 items
+  node 24 column.math
+    param op mul
+    a = 23 values
+    b = none
+    number = value
+  node 25 column.math
+    param op add
+    a = 24 values
+    b = none
+    number = value
+  node 26 attr.set
+    param name "height"
+    items = 22 items
+    values = 25 values
+  node 27 extrude
+    profile = 21 profile
+    storeys = 26 items
+    base = value
+    parapet = value
+  node 28 switch.shape
+    choice = in 803
+    no = 20 shape
+    yes = 27 shape
+  node 29 shape.bend
+    shape = 28 value
+    axis = 1 frame
+    angle = in 801
+    extent = value
+    bands = value
+  node 30 proto.make.body
+    content = 19 value
+    before = none
+  node 31 shape.faces
+    shape = 29 shape
+  result 901 = 30 prototype
+  result 902 = 31 faces
+def d3 group
+  out 901 assembly "parts"
+  node 1 profile.make
+    before = none
+  node 2 series
+    first = value
+    count = value
+  node 3 attr.get
+    param name "number"
+    items = 2 items
+  node 4 column.math
+    param op mul
+    a = 3 values
+    b = none
+    number = value
+  node 5 column.math
+    param op add
+    a = 4 values
+    b = none
+    number = value
+  node 6 attr.set
+    param name "height"
+    items = 2 items
+    values = 5 values
+  node 7 extrude
+    profile = 1 profile
+    storeys = 6 items
+    base = value
+    parapet = value
+  node 8 frame.make
+    at = value
+    x = value
+    z = value
+  node 9 shape.bend
+    shape = 7 shape
+    axis = 8 frame
+    angle = value
+    extent = value
+    bands = value
+  node 10 frame.make
+    at = value
+    x = value
+    z = value
+  node 11 body.finish
+    shape = 9 shape
+    inside = value
+  node 12 proto.make.body
+    content = 11 body
+    before = none
+  node 13 place.set
+    prototype = 12 prototype
+    frame = 10 frame
+    mirrored = value
+    key = value
+  node 14 profile.rect
+    width = value
+    depth = value
+  node 15 series
+    first = value
+    count = value
+  node 16 attr.get
+    param name "number"
+    items = 15 items
+  node 17 column.math
+    param op mul
+    a = 16 values
+    b = none
+    number = value
+  node 18 column.math
+    param op add
+    a = 17 values
+    b = none
+    number = value
+  node 19 attr.set
+    param name "height"
+    items = 15 items
+    values = 18 values
+  node 20 extrude
+    profile = 14 profile
+    storeys = 19 items
+    base = value
+    parapet = value
+  node 21 body.finish
+    shape = 20 shape
+    inside = value
+  node 22 proto.make.body
+    content = 21 body
+    before = none
+  node 23 place.set
+    prototype = 22 prototype
+    frame = 9 end
+    mirrored = value
+    key = value
+  node 24 assembly.add
+    before = none
+    name = value
+    items = 13 items
+  node 25 assembly.add
+    before = 24 parts
+    name = value
+    items = 23 items
+  result 901 = 25 parts
+def d4 root
+  out 901 coll "tile"
+  out 902 assembly "tower"
+  out 903 coll "terrace"
+  out 904 assembly "lamps"
+  out 905 coll "stands"
+  out 906 vec2 "place of the mast"
+  out 907 coll "faces of the garden wall"
+  node 1 terrain.grid
+    spacing = value
+    margin = value
+  node 2 bend_point.add
+    before = none
+    key = value
+    x = value
+    y = value
+    radius = value
+    transition = value
+  node 3 bend_point.add
+    before = 2 items
+    key = value
+    x = value
+    y = value
+    radius = value
+    transition = value
+  node 4 bend_point.add
+    before = 3 items
+    key = value
+    x = value
+    y = value
+    radius = value
+    transition = value
+  node 5 lane_width.add
+    before = none
+    key = value
+    distance = value
+    width = value
+  node 6 lane_width.add
+    before = 5 items
+    key = value
+    distance = value
+    width = value
+  node 7 lane_width.add
+    before = 6 items
+    key = value
+    distance = value
+    width = value
+  node 8 lane_width.add
+    before = 7 items
+    key = value
+    distance = value
+    width = value
+  node 9 curve.alignment
+    before = 4 items
+  node 10 ground.follow
+    terrain = 1 terrain
+    curve = 9 curve
+    spacing = value
+    above = value
+  node 11 road.lane
+    before = none
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = 8 items
+  node 12 road.lane
+    before = 11 lanes
+    key = value
+    crossfall = value
+    class = value
+    material = value
+    widths_before = none
+  node 13 corridor.fit
+    terrain = 1 terrain
+    curve = 10 curve
+    lanes = 12 lanes
+    cut = value
+    fill = value
+    verge = value
+    limit = value
+    step = value
+    material = value
+  node 14 terrain.body
+    terrain = 1 terrain
+    block = value
+    material = value
+    depth = value
+    earth = value
+  node 15 corridor.place
+    ground = 14 body
+    corridor = 13 corridor
+  node 16 frame.make
+    at = value
+    x = value
+    z = value
+  node 17 proto.make.body
+    content = 15 body
+    before = none
+  node 18 place.set
+    prototype = 17 prototype
+    frame = 16 frame
+    mirrored = value
+    key = value
+  node 19 frame.make
+    at = value
+    x = value
+    z = value
+  node 20 group d1
+    801 = 19 frame
+  node 21 group d2
+    801 = value
+    802 = value
+    803 = value
+  node 22 frame.make
+    at = value
+    x = value
+    z = value
+  node 23 place.set
+    prototype = 21 901
+    frame = 22 frame
+    mirrored = value
+    key = value
+  node 24 curve.stations
+    curve = 10 curve
+    spacing = value
+    anchor = value
+  node 25 frame.make
+    at = value
+    x = value
+    z = value
+  node 26 place.turn
+    items = 24 items
+    by = 25 frame
+    each = none
+  node 27 group d3
+  node 28 assembly.place
+    parts = 27 901
+    frames = 26 items
+    before = none
+  node 29 attr.get
+    param name "frame"
+    items = 26 items
+  node 30 column.split_frame
+    values = 29 values
+  node 31 column.frame
+    at = 30 at
+    x = 30 x
+    z = none
+    x_axis = value
+    z_axis = value
+  node 32 attr.set
+    param name "frame"
+    items = 26 items
+    values = 31 values
+  node 33 random.value
+    param name "stands"
+    items = 26 items
+    seed = value
+    from = value
+    to = value
+  node 34 column.floor
+    a = 33 values
+  node 35 series.each
+    parents = 26 items
+    first = value
+    counts = 34 values
+  node 36 attr.join
+    param by "parent"
+    param prefix "lamp_"
+    items = 35 items
+    from = 32 items
+  node 37 attr.get
+    param name "number"
+    items = 36 items
+  node 38 column.math
+    param op mul
+    a = 37 values
+    b = none
+    number = value
+  node 39 attr.get
+    param name "number"
+    items = 36 items
+  node 40 column.math
+    param op mul
+    a = 39 values
+    b = none
+    number = value
+  node 41 attr.get
+    param name "number"
+    items = 36 items
+  node 42 column.math
+    param op mul
+    a = 41 values
+    b = none
+    number = value
+  node 43 column.vec3
+    x = 38 values
+    y = 40 values
+    z = 42 values
+  node 44 column.frame
+    at = 43 values
+    x = none
+    z = none
+    x_axis = value
+    z_axis = value
+  node 45 profile.rect
+    width = value
+    depth = value
+  node 46 series
+    first = value
+    count = value
+  node 47 attr.get
+    param name "number"
+    items = 46 items
+  node 48 column.math
+    param op mul
+    a = 47 values
+    b = none
+    number = value
+  node 49 column.math
+    param op add
+    a = 48 values
+    b = none
+    number = value
+  node 50 attr.set
+    param name "height"
+    items = 46 items
+    values = 49 values
+  node 51 extrude
+    profile = 45 profile
+    storeys = 50 items
+    base = value
+    parapet = value
+  node 52 body.finish
+    shape = 51 shape
+    inside = value
+  node 53 proto.make.body
+    content = 52 body
+    before = none
+  node 54 profile.rect
+    width = value
+    depth = value
+  node 55 series
+    first = value
+    count = value
+  node 56 attr.get
+    param name "number"
+    items = 55 items
+  node 57 column.math
+    param op mul
+    a = 56 values
+    b = none
+    number = value
+  node 58 column.math
+    param op add
+    a = 57 values
+    b = none
+    number = value
+  node 59 attr.set
+    param name "height"
+    items = 55 items
+    values = 58 values
+  node 60 extrude
+    profile = 54 profile
+    storeys = 59 items
+    base = value
+    parapet = value
+  node 61 body.finish
+    shape = 60 shape
+    inside = value
+  node 62 proto.make.body
+    content = 61 body
+    before = none
+  node 63 switch.proto
+    choice = value
+    no = 53 prototype
+    yes = 62 prototype
+  node 64 attr.get
+    param name "lamp_frame"
+    items = 36 items
+  node 65 attr.set
+    param name "frame"
+    items = 36 items
+    values = 64 values
+  node 66 column_name.add
+    before = none
+    name = value
+  node 67 attr.remove
+    items = 65 items
+    before = 66 items
+  node 68 place.turn
+    items = 67 items
+    by = none
+    each = 44 values
+  node 69 place.at
+    frames = 68 items
+    prototype = 63 value
+    mirror = value
+  result 901 = 18 items
+  result 902 = 20 901
+  result 903 = 23 items
+  result 904 = 28 parts
+  result 905 = 69 items
+  result 906 = 20 902
+  result 907 = 21 902
+end

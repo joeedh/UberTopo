@@ -27,6 +27,14 @@ public:
   explicit Tables(const RunResult &r)
   {
     for (const Datum &d : r.outputs) {
+      if (!d.object() && d.type() == product_table().find_type("vec2")) {
+        for (const int c : {0, 1}) {
+          append(out_, c ? " " : "vec2 ");
+          append_float(out_, d.value().f[c]);
+        }
+        append(out_, "\n");
+        continue;
+      }
       if (!d.object()) {
         append(out_, "number ");
         append_int(out_, d.value().i);
