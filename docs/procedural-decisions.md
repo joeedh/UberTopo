@@ -426,3 +426,14 @@ The owner had asked why `sweep` can't get an input for its fineness.
 - **Decided:** a plan for migrations is written, so that old graphs load after an op got other inputs, parameters or a new version.
 - **Reading:** old graphs still have to load. So until migrations are built, an op in a saved graph keeps its version, inputs and parameters, as the reader refuses anything else. Its results may change now.
 - **Reading:** a result shouldn't change by accident. The tests of the kept texts still compare results. Whoever changes one on purpose updates the expected value and says why in the commit.
+
+## PD-053: `curve.chords` lets `sweep` follow a bend (2026-12-30)
+
+> yes
+
+The two questions are in [the plan](plans/2026-12-30-sweep-arcs.md#questions-for-the-owner), draft 2. The session gave them in the chat with its recommendations. It asked whether to build `curve.chords` with the defaults 2 cm and 5 degrees, and to open a pull request.
+
+- **Approved:** the new op `curve.chords` turns a path with bends and a height profile into short straight pieces. `sweep` stays as it is.
+- **Approved:** by default the pieces stay within 2 cm of the path and turn by at most 5 degrees. Each graph can choose other numbers.
+- **Known:** a material that was set on one piece by a click moves when the fineness changes. Materials by class don't.
+- **Known:** `sweep` still refuses a very short bend beside a much wider one, if the rail is on the inside.

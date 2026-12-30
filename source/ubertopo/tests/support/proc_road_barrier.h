@@ -1,8 +1,8 @@
 #pragma once
 
 /* The graph data/proc/road_barrier.*: a road on uneven ground, with a crash barrier that follows it through a bend
- * (docs/plans/2026-12-30-sweep-arcs.md, "What the user writes"). Its copy in data/proc/kept/ holds curve.chords. It needs
- * the ops of product_table(). */
+ * (docs/plans/2026-12-30-sweep-arcs.md, "What the user writes"). Its copy in data/proc/kept/ keeps curve.chords. It
+ * needs the ops of product_table(). */
 
 #include "proc_curved_street.h"
 #include "shape_sweeps.h"

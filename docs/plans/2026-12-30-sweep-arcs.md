@@ -1,12 +1,12 @@
 # Barriers, curbs and pipes that follow a bend
 
-Status: **draft 2**, 2026-12-30, pressure-tested ([what broke](#pressure-test)), not approved. The owner asked for this plan in [PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29).
+Status: **approved and built** on 2026-12-30 ([PD-053](../procedural-decisions.md#pd-053-curvechords-lets-sweep-follow-a-bend-2026-12-30), [outcome](#outcome)). Draft 2 was pressure-tested ([what broke](#pressure-test)). The owner asked for this plan in [PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29).
 
 **The problem:** `sweep` moves a section along a path, but refuses a path with bends or with a height profile. A road's line has both, so nothing can follow a road today unless somebody lists the points of the arc by hand.
 
-**The recommendation:** one new op, `curve.chords`. It turns a path with bends and a profile into one of short straight runs that never leaves the old one by more than 2 cm. `sweep`, `curve.stations` and other ops take the result as it is. One stage, one pull request.
+**The solution:** one new op, `curve.chords`. It turns a path with bends and a profile into one of short straight runs that never leaves the old one by more than 2 cm. `sweep`, `curve.stations` and other ops take the result as it is. One stage, one pull request.
 
-Claims are marked **read** (found in the code), **run** (a throwaway prototype of the op showed it) or **calculated**.
+Claims are marked **read** (found in the code), **run** (a throwaway prototype of the op showed it), **tested** (a test of the built op shows it) or **calculated**.
 
 ## What the user writes
 
@@ -18,21 +18,22 @@ A crash barrier on the right side of a road, 4.6 m from its middle, from 60 m to
 | 2 | `section.make` | The beam. x is the distance to the left of the line, so its corners are at x = -4.60 to -4.68. y is the height above the line, 0.44 to 0.75 |
 | 3 | `sweep` | `section` from 2, `curve` from 1 |
 | 4 | `body.finish`, `proto.make.body`, `place.set` | As for a [noise wall](../design/procedural-barriers.md#a-noise-wall) |
-| 5 | `curve.stations` | `curve` from 1, **not the road's line**. `spread` = `exact`, `spacing` = 2 |
+| 5 | `curve.stations` | `curve` from 1, **not the road's line**. `spread` = `exact`, `spacing` = 2, `anchor` = 0.5 |
 | 6 | `place.turn`, `place.at` | A frame at (0, -4.68, height), and the post |
 
 - **The offset to the side is in the section,** so no op that shifts a path is needed.
 - **`exact` and not `even`:** `even` puts a station at every corner, and now each piece has one (read).
+- **The result is a few centimetres shorter than the arc.** With `to` - `from` = 160 and a spacing of 2, the post at 160 m is missing, and the beam ends 2 m after the last one (tested). So the example has `anchor` = 0.5 and a length that is 1 m more than a multiple of the spacing.
 
 ### Posts stay at the rail
 
 - **Between two corners the rail is a straight line.** A post on the road's true line stands off it by up to the sagitta, which is the distance from the middle of a chord to the arc. For a chord of the length s and a radius R that is about s² / 8R.
 - **Posts from the result of `curve.chords` stand on the same straight lines as the rail,** except close to a corner. There the rail is mitred, while a post follows the piece it is on.
-  - On the outside of a bend the post is off by at most offset · (1 / cos(half the turn) - 1), about 1 mm.
-  - On the inside it can be offset · (1 - cos(turn)). In a tight bend that is as much as on the true line. A smaller `angle` helps: with 2 degrees it is 3 mm (calculated).
-  - On a climbing road the height near a corner is off too: at 10% and a radius of 12 m by up to 32 mm inside and 15 mm outside (run). So posts should end a little below the top of the beam.
+  - On the outside of a bend a post that stands exactly at a corner is off by offset · (1 - cos(half the turn)). That is 4.4 mm for 5 degrees, and less than 0.1 mm between corners (tested).
+  - On the inside it can be offset · (1 - cos(turn)). In a tight bend that is as much as on the true line. A smaller `angle` helps: with 2 degrees it is 3 mm (tested).
+  - On a climbing road the height near a corner is off too: at 10% and a radius of 12 m by up to 36 mm inside and 16 mm outside (tested). So posts should end a little below the top of the beam.
 
-Measured with the prototype for a bend of 60 degrees and an offset of 4.6 m (run). The outside was measured with posts every 2 m, the inside with one every 3.7 cm, to find the worst place:
+Measured with the prototype for a bend of 60 degrees and an offset of 4.6 m (run). The outside was measured with posts every 2 m, and the inside with one every 3.7 cm, to find the worst place. The column for the outside is therefore too low for a post exactly at a corner: there it is 4.4 mm, 2.8 mm and 0.75 mm for the first three rows (tested).
 
 | Radius | Rule | Pieces | Length | Posts on the true line are off by | On the pieces, rail outside | On the pieces, rail inside |
 |---|---|---|---|---|---|---|
@@ -60,8 +61,8 @@ The last two rows are why an angle alone, the idea in the [bending plan](2026-12
 
 - **Both limits hold,** and the stricter one decides. With the defaults `angle` decides below a radius of 21 m, and `deviation` above it (calculated). To use the angle alone, give a large `deviation`.
 - **`deviation` is measured on the path.** On the outer side of a bend the rail is off by more, in the ratio of the radii: 1.4 times for a rail 4.6 m outside a radius of 12 m.
-- **Why `from` and `to`:** a road's line begins and ends outside its tile, and barriers cover a part of a road. Posts can be filtered by distance, a sweep can't. Inputs can't be added later (PD-028), so they have to come now.
-- **Within 1 cm of a point of the path,** `from` and `to` mean that point, so noise in a calculated number changes no names. The same holds for a `to` up to 1 cm beyond the end.
+- **Why `from` and `to`:** a road's line begins and ends outside its tile, and barriers cover a part of a road. Posts can be filtered by distance, a sweep can't. Until migrations exist, an op in a saved graph can't get inputs ([PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)), so they came with the op.
+- **Within 2 cm of a point of the path,** `from` and `to` mean that point, the nearest one. So noise in a calculated number changes no names, and no tiny piece of a bend is left over that `sweep` refuses. The same holds for a `to` up to 2 cm beyond the end.
 - **A `to` that a graph calculates as 0** means the whole path. The guide has to say so.
 - **`length` and `active`** are reserved socket names in coredcc. The op uses neither.
 
@@ -72,7 +73,7 @@ The last two rows are why an angle alone, the idea in the [bending plan](2026-12
   - Transitions get pieces as short as the arc's. That is a little finer than needed, and keeps the rule and the names simple.
 - **Points of the path** are copied, not calculated again. A path without bends and profile therefore comes out with the same bytes.
 - **Places of new corners** come from `Measured::on_run`, the function that `curve.stations` uses, at equal distances along the run. So every corner lies on the true line.
-- **Same bits everywhere:** the bends take sine and cosine from `detmath` only (read: `bends.cc`). The rest is + - * /, square root and rounding up, in double precision. The op uses no function of the C library beyond that. Rounding up allows a tiny excess, so that noise in the last bit can't add a piece. CI compares hashes from its compilers, as for the other path ops.
+- **Same bits everywhere:** the bends take sine and cosine from `detmath` only (read: `bends.cc`). The rest is + - * /, square root and rounding up, in double precision. Beyond that, the op uses no function of the C library. Rounding up allows a tiny excess, so that noise in the last bit can't add a piece. CI compares hashes from its compilers, as for the other path ops.
 
 ### Names
 
@@ -98,20 +99,19 @@ What happens after a change, for a rail with 322 faces in a bend with a radius o
 
 | | `curve.chords` | `sweep` takes bends | A second sweep op |
 |---|---|---|---|
-| The user chooses the fineness | Yes | No: `sweep` can't get inputs | Yes |
+| The user chooses the fineness | Yes | Not yet: `sweep` can't get inputs until migrations exist | Yes |
 | Posts stand at the rail | Yes, both ops get the same path | No: `curve.stations` follows the true arc | No, the same |
 | Other ops that refuse bends | Can use it too | No | No |
 | New code (guess) | 200 lines | 100 lines | 250 lines |
 
-- **May `sweep` accept later what it refuses today?** The rules don't settle it.
-  - [The promise](../design/procedural-ir-text.md#old-texts) covers results: faces, ids, tables. An error isn't in its list. No kept text has a sweep that fails, so no test there would notice (read). So it isn't clearly forbidden.
-  - Its next sentence says that an op in a kept text can't change "its results, its version, its inputs or its parameters". `sweep` is in two kept texts, `barriers-1` and `small-site-1` (read). A new input is therefore clearly forbidden.
-  - A saved graph that shows an error today would show geometry after such a change.
-  - This plan doesn't need an answer, because it adds an op and changes none.
+- **`sweep` may accept later what it refuses today.** Old graphs may give another result now ([PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30)). A saved graph that shows an error today would then show geometry.
+- **A new input of `sweep` has to wait for migrations.** `sweep` is in kept texts such as `barriers-1` (read), and the reader refuses a text without a line for each input.
+- **An input alone wouldn't be enough:** posts also need the path of straight pieces, so that they stand at the rail.
 
 ## Paths with a profile: in
 
 - **Every road that follows the ground has a profile,** as `ground.follow` always makes one (read). Without this, the op would be useless for the case it is made for.
+- **No piece is shorter than 1 cm,** as a path can't have such runs. So a profile that changes its grade by a lot within a few centimetres can leave the result by more than a very small `deviation`.
 - **It costs little code:** one more term in the number of pieces, and the heights come from `Measured` anyway.
 - **One sharp change of grade makes its whole straight run fine,** because the pieces of a run are equal. A run of 1 km with a ramp of 15% gets 165 pieces if the ramp is 100 m long, 441 at 10 m and 1,335 at 1 m (run). On hills with `ground.follow` it was 34 pieces where 23 would do. Counting for each part of the profile would save them, but parts can be 1 cm long, and `sweep` refuses such pieces. The cure is a smoother profile or a larger `deviation`.
 - **The result has no profile.** Its corners have the heights of the profile, and between them it is straight. So `sweep` takes it.
@@ -126,7 +126,8 @@ What happens after a change, for a rail with 322 faces in a bend with a radius o
   - **The rule:** a run is joined to a bend next to it if it is shorter than half a piece of that bend, and is straight or bends no more tightly. The pieces are spread over both. This is repeated until nothing changes. The next bend is tried before the previous one.
   - The limits still hold, because the bound doesn't need a constant curvature.
   - The key of the corner between them, such as `c/in`, is then missing in the result.
-  - With it no cut was refused: 22,000 along a line with one bend, and 570 around the place where two bends touch (run).
+  - **A corner stays:** two straight runs that meet in one are never joined.
+  - With it no cut was refused in the prototype: 22,000 along a line with one bend, and 570 around the place where two bends touch (run). **That was too good:** a cut 1.01 cm after the start of a bend was refused, with a radius of 30 m and the rail 4.6 m inside. The rail is shorter than the line there, and so was the piece. That is why `from` and `to` take the nearest point within 2 cm, and not 1. Now none of 76,864 cuts was refused, 0.5 mm apart and up to 30 cm from both ends of a bend, for radii of 10, 12, 30 and 100 m (run with the built op).
   - **What is still refused:** a very short bend beside a much wider one, such as 10 cm of a radius of 12 m after a radius of 30 m, with the rail on the inside. That was 39 of 1,500 random lines, many of which had such bends on purpose (run). Joining these too would make the wide bend as fine as the tight one, in one case 669 pieces instead of 59. `sweep` names the corners, so the user can remove the tiny bend.
 - **Points closer than 1 cm** to the one before are left out, since a path can't have them. The last point always stays.
 - **Where a straight run meets the arc,** the turn is half of that between two pieces, or less with a transition. So there is no visible kink.
@@ -165,7 +166,7 @@ A rail with pieces of 5 degrees on a radius of 30 m, made from a list of points 
 
 ## Stage
 
-One pull request, about 200 lines and 300 of tests.
+One pull request. The guess was 200 lines and 300 of tests.
 
 - **The op,** its line in `all_ops.txt`, and its description.
 - **Tests:**
@@ -176,7 +177,7 @@ One pull request, about 200 lines and 300 of tests.
   - `ground.drape` before and after the op.
   - The full check of the body for a climbing bend.
   - Every message. A path without bends and profile comes out with the same bytes. Hashes for the compilers.
-- **A new kept text,** `road-barrier-1`, with the worked example. After that the op can't change.
+- **A new kept text,** `road-barrier-1`, with the worked example. Until migrations exist, the op's inputs can't change after that. Its results and defaults can, on purpose (PD-052).
 - **Guides:** a part "A crash barrier" in [procedural-barriers.md](../design/procedural-barriers.md), and the limit "No crash barrier can follow a bend" goes from [procedural-terrain.md](../design/procedural-terrain.md#limits).
 - **forgedcc** needs only the new pin. A picture there is a good check but no stage of its own.
 
@@ -189,9 +190,11 @@ One pull request, about 200 lines and 300 of tests.
 
 ## Questions for the owner
 
+Both were answered with "yes" on 2026-12-30 (PD-053).
+
 1. **Build `curve.chords` as described, and leave `sweep` alone?**
    - **Recommended: yes.**
-2. **Are 2 cm and 5 degrees the right defaults?** They can't change after the kept text.
+2. **Are 2 cm and 5 degrees the right defaults?** A later change of a default touches no saved graph, since each graph has its own numbers. (Draft 2 said that they could never change. That was before PD-052.)
    - **Recommended: yes.** 1 cm would give 1.4 times as many faces. 5 cm would give about two thirds in wide bends, and saves little in tight ones, where the angle decides. Each graph can choose its own.
 
 ## Pressure test
@@ -214,8 +217,36 @@ A fresh agent got the plan, the code and the prototype on 2026-12-30, and tried 
 | A straight path keeps its bytes | A last point near the origin moved by 1e-14 m | Points of the path are copied. 0 of 300 differ now (run) |
 | A profile costs little | A ramp of 1 m in a run of 1 km: 1,335 pieces | The op stays, the plan says so |
 | `angle` from 0.1 | Radius 10 m, rail 4.6 m inside: refused by `sweep` | From 1 degree |
-| `to` works at any place | The end minus 1e-9 m gave the last point another name | `from` and `to` snap to points within 1 cm (run) |
+| `to` works at any place | The end minus 1e-9 m gave the last point another name | `from` and `to` snap to points within 1 cm (run), and within 2 cm in the built op |
 | No side of the beam is split up to 10%, and other heights keep all ids | 4 of 160 sides at a radius of 12 m. Halved heights lost 8 ids | Text corrected |
 | 5 cm gives fewer than two thirds of the faces | 12 pieces instead of 15 at a radius of 30 m | Text corrected |
 
-**Not checked by anyone:** other compilers, a whole terrain with road and barrier, a curved drive with `road.mouth`, a handrail or pipe, and the guesses of code size. That `query.distance`, `terrain.level_along` and `switch.curve` take the result is only read.
+**Not checked by the pressure test:** other compilers, a whole terrain with road and barrier, a handrail and a pipe. All of these were tested when the op was built.
+
+## Outcome
+
+Built on 2026-12-30 as one stage: the op in `shape/path/chords.cc` (296 lines), `test_shape_chords`, `test_proc_road_barrier` and the kept text `road-barrier-1`.
+
+**What differs from draft 2**
+
+| Draft 2 | Built | Why |
+|---|---|---|
+| `from` and `to` take a point within 1 cm | Within 2 cm, and the nearest one | A cut 1.01 cm after the start of a bend was refused by `sweep` |
+| – | No piece is shorter than 1 cm | A path can't have shorter runs |
+| – | Two straight runs that meet in a corner are never joined | The prototype could have lost a corner between two short runs beside a bend |
+| Outside posts are off by about 1 mm | 4.4 mm for a post exactly at a corner | The prototype was measured with posts that stood elsewhere |
+| The example goes from 60 m to 340 m | From 60 m to 221 m, on a tile of 200 m | The road through this tile is about 275 m long |
+| The posts begin at the start of the beam | 0.5 m after it | Otherwise the last post can be missing, as the pieces are a little shorter than the arc |
+
+**What was confirmed**
+- **The limits:** 260 random lines with bends, transitions, profiles and cuts, against a second calculation of the line.
+- **The numbers of pieces** in the table of posts, and the numbers of faces and ids in the table of changes.
+- **A handrail** 5 cm wide and **a pipe** 6 cm wide along a climbing bend, for radii of 10 m and 40 m, with the full check of the body.
+- **The worked example as a whole graph:** a road with shoulders on uneven ground, a barrier through its bend and 81 posts. Each post touches the back of the beam, has its top below the beam's, and stands in the ground.
+- **The same hashes** with clang-cl on Windows, and with clang 19 and gcc 14 on Linux.
+
+**Deliberate mistakes:** 15 were put into the op, one at a time. The tests noticed all of them, such as a limit that is ignored, a missing join, a moved point of the path, and an id from the distance instead of the number. At first two weren't noticed: the last point left out if it is close to the one before, and no check for too many rows. The tests got a case for the first and a better one for the second.
+
+**Not checked**
+- A curved drive with `road.mouth`. That `query.distance`, `terrain.level_along` and `switch.curve` take the result is only read.
+- The times under [Cost](#cost) and the pictures are those of the prototype.

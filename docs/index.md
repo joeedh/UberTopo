@@ -8,7 +8,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 |---|---|
 | [requirements.md](requirements.md) | Project requirements |
 | [decisions.md](decisions.md) | Project decision log, DEC-001 onward, and open questions |
-| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-052), from 2026-12-20 |
+| [procedural-decisions.md](procedural-decisions.md) | The owner's decisions on the procedural systems (PD-001 to PD-053), from 2026-12-20 |
 | [building.md](building.md) | Building and testing: CMake presets, test tiers, the local check, CI, when a phase is done |
 | [plugins.md](plugins.md) | C++ plugins that use UberTopo (`dcc/`): an example of a command, what is validated and what isn't, the build handler |
 | [debugging.md](debugging.md) | Running debugging guide: how to add an entry, and every entry title by topic file (UV entries are in debugging-uv.md) |
@@ -61,7 +61,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-buildings.md](design/procedural-buildings.md) — How to make a building with a graph: the order of the nodes, twisting a shape with `shape.twist`, bending one with `shape.bend`, and what can go wrong when users change the inputs
 
-- [procedural-barriers.md](design/procedural-barriers.md) — How to make a fence, a noise wall and a power line with a graph: the order of the nodes, when to join parts and when to place them, what a group should give, and what can go wrong when users change the inputs
+- [procedural-barriers.md](design/procedural-barriers.md) — How to make a fence, a noise wall, a crash barrier along a road and a power line with a graph: the order of the nodes, when to join parts and when to place them, what a group should give, and what can go wrong when users change the inputs
 
 - [procedural-terrain.md](design/procedural-terrain.md) — Ground and roads: a complete example, all numbers, what is refused, rough ground, limits, costs
 - [procedural-drive-joins-road.md](design/procedural-drive-joins-road.md) — A drive that joins the road: a wider lane, the piece that closes the gap and the ground below it. Order of the steps, all numbers, errors, steep roads, samples that are far apart
