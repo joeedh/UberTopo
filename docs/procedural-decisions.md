@@ -404,3 +404,12 @@ The two questions are in [the plan](plans/2026-12-29-one-line-object.md#for-the-
 
 - **Approved:** a line with several kinds of mast is one object, so that a click selects all of it. Known: an error in the wires then hides the masts too, and a cut no longer reports a wire that goes through a mast.
 - **Approved:** an op that puts two assemblies together, now and not later as the session had recommended.
+
+## PD-051: The drive joins the road (2026-12-30)
+
+> yes to both
+
+One of the two questions was whether to approve [the plan](plans/2026-12-30-drive-joins-road.md), draft 2, with both recommendations. The other was about a pull request in forgedcc.
+
+- **Approved:** the road's lane gets wider where the drive arrives, and a closing piece fills the rest. The drive stays a separate part. One body for the road and the drive was not chosen.
+- **Approved:** the example `small_site` changes. Its frozen copy `kept/small-site-1` stays as it is.
