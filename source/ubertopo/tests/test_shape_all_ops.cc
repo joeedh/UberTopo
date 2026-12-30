@@ -1,6 +1,6 @@
 /* The table with all ops of the product (gen/all_ops.h): its types and ops are those of data/proc/all_ops.txt, in
  * that order. Saved graphs name them, so a line that is there may only change if no kept text and no document uses the
- * op (PD-017). A new op or type gets a new line, written with --write.
+ * op (PD-017), until old graphs are migrated (PD-052). A new op or type gets a new line, written with --write.
  *
  *   test_shape_all_ops              all tests
  *   test_shape_all_ops --write DIR  writes DIR/all_ops.txt */

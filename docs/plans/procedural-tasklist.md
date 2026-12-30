@@ -99,7 +99,7 @@ What the [placement record](2026-12-24-placement-record-outcome.md) left for eac
 What the [simple building](2026-12-24-simple-building-outcome.md#for-later-plans) left for each plan, or found that it needs. How to use what it built: [procedural-buildings.md](../design/procedural-buildings.md).
 
 - **Every plan that adds or changes an op (6 to 11):**
-  - An op in the [kept texts](../design/procedural-ir-text.md#old-texts) can't get another version, input or parameter. An `extrude` for open outlines and a `profile.make` for sections need names of their own.
+  - An op in the [kept texts](../design/procedural-ir-text.md#old-texts) can't get another version, input or parameter until migrations are built (PD-052). Its results may change. This also holds for the ops of plans 6 to 9 below. An `extrude` for open outlines and a `profile.make` for sections need names of their own.
   - When a plan is finished, it adds a kept text with its new ops.
 - **6, barriers and power lines:** before a Boolean of two bodies that both have classes and materials, the numbers of these names have to be made equal. `body.realize` does that.
 - **8, vegetation:** about half of a first run of G1 is spent outside the ops, on ids, hashes and the cache.
@@ -111,7 +111,7 @@ What the [simple building](2026-12-24-simple-building-outcome.md#for-later-plans
 What [barriers and power lines](2026-12-24-barriers-and-power-lines-outcome.md#for-later-plans) left for each plan, or found that it needs. How to use what it built: [procedural-barriers.md](../design/procedural-barriers.md).
 
 - **Every plan that adds an op (7 to 11):**
-  - The ops of plan 6 are in the kept texts now and can't change, for example `curve.stations`, `sweep` and `body.realize`.
+  - The ops of plan 6 are in the kept texts now, so their inputs can't change yet, for example `curve.stations`, `sweep` and `body.realize`.
   - An op works on its whole table, so one moved pole among 1,000 costs as much as a first run.
 - **7, terrain:**
   - Arcs come into the type `curve` as a new kind of run. `sweep` needs points along them.
@@ -124,7 +124,7 @@ What [barriers and power lines](2026-12-24-barriers-and-power-lines-outcome.md#f
 
 What the [terrain tile with a road](2026-12-25-terrain-and-road-outcome.md#for-later-plans) left for each plan. How to use what it built: [procedural-terrain.md](../design/procedural-terrain.md).
 
-- **Every plan that adds an op (8 to 11):** the ops of plan 7 are in the kept texts now and can't change.
+- **Every plan that adds an op (8 to 11):** the ops of plan 7 are in the kept texts now, so their inputs can't change yet.
 - **8, vegetation:** `ground.height` gives the ground for any table of places, but doesn't know the road. `corridor.clearance` gives the distance to it since [stage 7](2026-12-27-vegetation-stand-outcome/stage-7-queries.md).
 - **9, small site:** a level place under a building. Curved ground can't be cut, so the heights have to change before `terrain.body`. Built in [stage 2 of plan 9](2026-12-28-small-site-outcome/stage-2-ground.md): `terrain.level`, `terrain.level_along` and `ground.drape`.
 - **No plan yet:** where a curve enters and leaves a tile, the length of a curve, one number out of a column of vectors, crash barriers in bends, tiles that fit together.
@@ -134,7 +134,7 @@ What the [terrain tile with a road](2026-12-25-terrain-and-road-outcome.md#for-l
 What the [vegetation stand](2026-12-27-vegetation-stand-outcome.md#for-later-plans) left for each plan. How to use what it built: [procedural-vegetation.md](../design/procedural-vegetation.md).
 
 - **Every plan that adds an op (9 to 11):**
-  - The ops of plan 8 are in the kept texts now and can't change.
+  - The ops of plan 8 are in the kept texts now, so their inputs can't change yet.
   - A kept text needs enough rows. With 11 plants two faults in the ops went unnoticed, and with 100 plants they were found.
 - **9, small site:**
   - `query.distance` keeps plants clear of areas, lines and placed parts, and `corridor.clearance` of a road with its slopes.
@@ -158,8 +158,8 @@ What the [small site](2026-12-28-small-site-outcome.md#what-is-open) left. How t
 | Skip whole unchanged rows of a table | A run looks at every row: 18 ms for 100 buildings and 64 ms for 300, also if nothing changed. It only matters above about 100 buildings | A cache for the outputs of a whole row in `proc/run/` |
 
 - **Every plan that adds an op (10 and 11):**
-  - The ops of plan 9 are in the kept texts now and can't change.
-  - The 13 older ops that were in no kept text are in one now ([which](2026-12-28-small-site-outcome/stage-7-end.md#older-ops-that-no-kept-text-has)). `shape.twist` and `shape.bend` are too, so none of them can change.
+  - The ops of plan 9 are in the kept texts now, so their inputs can't change yet.
+  - The 13 older ops that were in no kept text are in one now ([which](2026-12-28-small-site-outcome/stage-7-end.md#older-ops-that-no-kept-text-has)). `shape.twist` and `shape.bend` are too, so none of them can get other inputs yet.
 - **10, straight skeleton:** moving an outline inwards (`profile.inset`), and buildings with other outlines from a table.
 - **When a generator needs them:** arrays (parts in a row, a grid or a ring).
 - **`merge`:** a line with two kinds of mast needs it, so it has a [plan](2026-12-29-merge-tables.md), approved (PD-048). **Both stages are built:** the op ([stage 1](2026-12-29-merge-tables/stage-1-op.md), [guide](../design/procedural-assembly-copies.md#putting-two-tables-together)) and forgedcc ([stage 2](2026-12-29-merge-tables/stage-2-forgedcc.md)).
