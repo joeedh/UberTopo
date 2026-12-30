@@ -107,6 +107,10 @@ public:
   {
     return guard_;
   }
+  const PropagationRules *rules() const
+  {
+    return rules_;
+  }
   const EditReport &report() const
   {
     return rep_;
@@ -277,6 +281,9 @@ public:
    * (coincident distinct vertices) to a valid one (plan P3b C3). */
   EditCode weld(std::span<const std::pair<VertRef, VertRef>> pairs);
   EditCode set_side_hint(FaceRef f, uint32_t side, ident::PersistentId hint);
+  /** States which regions the sides of a face were in, for a face made in place of another
+   * (editor_impl_occupancy.h). */
+  EditCode set_side_regions(FaceRef f, U32x2 regions);
   /** Writes one non-Topo attribute value (raw bytes of column @p column). A
    * custom column that holds no pool refs is treated as by set_attr_bulk: not
    * validated, and not marked for the caches, since none of them reads it. */
@@ -288,10 +295,9 @@ public:
    * Refused (BadArgument, nothing written) for the Global group, a builtin
    * column (any of the group's builtin slots), a Topo column, a column that
    * holds pool refs, or bytes.size() != rows.size() * elem; DeadElement for
-   * a dead row. The rows are captured for rollback and undo but not marked
-   * for the index, the grid or EditTess, and the write isn't validated: a
-   * dynamic attribute column is read by none of them, so the editor's caches
-   * stay as they are (P5's "re-stamp instead of throwing away"). */
+   * a dead row. The rows are captured for rollback and undo, but the write
+   * isn't validated and the index, the grid and EditTess stay as they are:
+   * none of them reads a dynamic column. */
   EditCode set_attr_bulk(Grp g, uint32_t column, std::span<const uint32_t> rows, std::span<const uint8_t> bytes);
   /** Barrier: build_regions(), then validation; rolls back on failure.
    * @p id as in commit(). */

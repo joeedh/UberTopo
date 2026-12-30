@@ -150,6 +150,9 @@ enum class OpKind : uint8_t {
   /* Editor::set_may_cross (plan 2026-12-28-crossing-sheets): u: the mark,
    * then the faces it changed */
   SetMayCross,
+  /* Editor::set_side_regions (plan 2026-12-30-chamfers): u: the face, then the
+   * regions of its two sides */
+  SetSideRegions,
 };
 
 /** One cut of Editor::split_edges: @p edge at the fraction @p t of the way from
