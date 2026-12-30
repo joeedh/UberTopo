@@ -2,12 +2,13 @@
 
 /** \file
  * Which diagonals a flat face is split along (triangulate.h). Included by
- * triangulate.cc only. */
+ * triangulate.cc, and by shape/deform/ for faces that aren't in an editor. */
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <map>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -44,15 +45,16 @@ inline double cotangent(const d3 &at, const d3 &a, const d3 &b)
 /**
  * The face's constrained Delaunay triangulation in the stretched space, made
  * from T(f) by flipping edges: @p tris holds T(f)'s triangles, as indices into
- * @p tess's points, and then the result. In a stretched rectangle the two
+ * @p pts, and then the result. @p axis is the one along which T(f) was made
+ * (geom::triangulate_poly). In a stretched rectangle the two
  * diagonals differ, so the answer is the same for every parallel copy of a
  * face. Whether a flip is possible is decided exactly, in projection.
  */
-template <geom::CoordType C> void set_diagonals(const topo::FaceTess<C> &tess, std::vector<geom::Triangle> &tris)
+template <geom::CoordType C>
+void set_diagonals(std::span<const geom::Point<C>> pts, int axis, std::vector<geom::Triangle> &tris)
 {
   using namespace diagonals_detail;
   using Side = std::pair<uint32_t, uint32_t>;
-  const auto &pts = tess.points().pts;
   const uint32_t n = uint32_t(pts.size());
   const d3 w(kStretchAlong[0], kStretchAlong[1], kStretchAlong[2]), o = geom::to_double3<C>(pts[0]);
   std::vector<d3> q(n);
@@ -97,9 +99,9 @@ template <geom::CoordType C> void set_diagonals(const topo::FaceTess<C> &tess, s
     if (cotangent(q[c], q[a], q[b]) + cotangent(q[d], q[a], q[b]) >= -1e-10) {
       continue; /* the angles at c and d are 180 degrees or less together */
     }
-    const int up = geom::orient2d_proj<C>(pts[a], pts[b], pts[c], tess.axis());
-    if (geom::orient2d_proj<C>(pts[a], pts[d], pts[c], tess.axis()) != up ||
-        geom::orient2d_proj<C>(pts[d], pts[b], pts[c], tess.axis()) != up)
+    const int up = geom::orient2d_proj<C>(pts[a], pts[b], pts[c], axis);
+    if (geom::orient2d_proj<C>(pts[a], pts[d], pts[c], axis) != up ||
+        geom::orient2d_proj<C>(pts[d], pts[b], pts[c], axis) != up)
     {
       continue; /* a, d, b, c isn't convex */
     }
@@ -117,6 +119,13 @@ template <geom::CoordType C> void set_diagonals(const topo::FaceTess<C> &tess, s
       todo.push_back(e);
     }
   }
+}
+
+/** The same for a face of a complex. */
+template <geom::CoordType C> void set_diagonals(const topo::FaceTess<C> &tess, std::vector<geom::Triangle> &tris)
+{
+  const auto &pts = tess.points().pts;
+  set_diagonals<C>(std::span<const geom::Point<C>>(pts.data(), pts.size()), tess.axis(), tris);
 }
 
 } // namespace ubertopo::ops
