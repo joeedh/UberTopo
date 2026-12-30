@@ -47,10 +47,12 @@ const struct {
             {"column.text", 2, 1, 0},
             {"layout.grid", 6, 1, 0},
             {"profile.make", 1, 1, 1},
+            {"profile.pick", 3, 1, 1},
             {"profile.rect", 2, 1, 0},
             {"frame.fit", 1, 2, 0},
             {"profile.inset", 2, 1, 0},
             {"corner.add", 5, 1, 0},
+            {"outline_corner.add", 7, 1, 0},
             {"extrude", 4, 1, 0},
             {"shape.faces", 1, 1, 0},
             {"shape.set_faces", 2, 1, 0},
@@ -99,6 +101,7 @@ const struct {
             {"stand.measure", 2, 1, 0},
             {"stand.layers", 6, 1, 0},
             {"row.number", 1, 1, 1},
+            {"row.text", 1, 1, 1},
             {"row.seed", 2, 1, 1},
             {"place_point.add", 5, 1, 0},
             {"place.points", 1, 1, 1},
@@ -139,7 +142,7 @@ void test_hosts()
                                       "proc.occupancy", "proc.roof_kind",      "proc.curve",    "proc.waypoint",
                                       "proc.section",   "proc.section_corner", "proc.assembly", "proc.bend_point",
                                       "proc.row",       "proc.place_point",    "proc.pose",
-                                      "proc.column_pair"};
+                                      "proc.column_pair", "proc.outline_corner"};
   for (const char *name : kSockets) {
     UT_CHECK(!sockets.find(name));
   }

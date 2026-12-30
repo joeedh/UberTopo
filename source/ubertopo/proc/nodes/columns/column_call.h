@@ -29,6 +29,8 @@ void fail_no_column(OpCall &call, int input, std::string_view name);
 /** The column @p name of the collection of @p input. The call fails, and the result is null, if there is none or if its
  * values aren't of @p type. */
 const Cells *typed_column(OpCall &call, int input, std::string_view name, CellType type);
+/** The same for @p items, which belong to @p input, as the table of a row does. */
+const Cells *typed_column(OpCall &call, int input, const Collection &items, std::string_view name, CellType type);
 /** The same for a column of ints or floats, which Cells::as_float() reads. */
 const Cells *number_column(OpCall &call, int input, std::string_view name);
 /** The same for @p items, which belong to @p input, as the table of a row does. */

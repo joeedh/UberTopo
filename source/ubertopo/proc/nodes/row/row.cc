@@ -1,4 +1,4 @@
-/* The type `row`, row.number and row.seed. Both ops are exact: one copies a number, the other hashes. */
+/* The type `row`, row.number, row.text and row.seed. All are exact: two copy a value, the third hashes. */
 
 #include "ubertopo/proc/nodes/row/row.h"
 
@@ -76,6 +76,17 @@ static void row_number(OpCall &call)
   }
 }
 
+static void row_text(OpCall &call)
+{
+  const Row &row = call.object<Row>(kRow);
+  if (const Cells *cells = typed_column(call, kRow, row.table(), view(call.param(kName).s), CellType::String)) {
+    Value text;
+    text.type = kString;
+    text.s = make_string(cells->text(row.at));
+    call.give(0, std::move(text));
+  }
+}
+
 static void row_seed(OpCall &call)
 {
   const Row &row = call.object<Row>(kRow);
@@ -116,6 +127,7 @@ bool add_row_ops(OpTable &table, string &why)
   }
   const InputDef from{"row", row, false, Value()}, seed{"seed", kInt, false, Value()};
   return add(table, "row.number", {from}, OutputDef{"value", kFloat}, row_number, why) &&
+         add(table, "row.text", {from}, OutputDef{"value", kString}, row_text, why) &&
          add(table, "row.seed", {from, seed}, OutputDef{"seed", kInt}, row_seed, why);
 }
 

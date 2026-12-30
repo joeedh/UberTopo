@@ -10,6 +10,7 @@
 #include "support/shape_bands.h"
 #include "support/shape_insets.h"
 #include "support/shape_roofs.h"
+#include "support/shape_saved.h"
 
 #include "ubertopo/shape/skeleton/skeleton.h"
 
@@ -415,6 +416,18 @@ void test_random(int cases, uint32_t seed, bool print)
   }
 }
 
+/* Shapes with an attic of many slopes are saved and loaded. */
+void test_saved()
+{
+  for (const auto &[corners, kind] : {std::pair(kL, kGable), std::pair(slanted(kYard), kHip)}) {
+    const RoofBuilt b(plan_of(corners, kind));
+    const SavedForm form(shape::kShapeType);
+    form.check(b.made(), 101);
+    form.check_rename(b.made());
+    SavedForm(shape::kBodyType).check(b.body(1), 499);
+  }
+}
+
 /* No sine is needed for them, so every compiler has to give the same bits. */
 std::string all_hashes()
 {
@@ -450,6 +463,7 @@ int main(int argc, char **argv)
   test_ids();
   test_openings();
   test_refusals();
+  test_saved();
   test_random(150, 1, false);
   return ut_test_end();
 }

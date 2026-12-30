@@ -19,6 +19,7 @@ type mate enum fastened
 type logic_kind enum and or not
 type profile opaque
 type corner list key:string (key) x:float y:float ring:int
+type outline_corner list key:string (key) outline:string corner:string x:float y:float ring:int
 type shape opaque
 type body opaque
 type occupancy enum empty solid unknown
@@ -89,7 +90,9 @@ op select 1 exact in choice:column optional no:column optional no_number:float o
 op column.text 1 exact in rows:coll in text:string out values:column
 op layout.grid 1 exact in walls:coll in spacing:float=3 in margin:float=0.5 in width:float=1.2 in height:float=1.4 in sill:float=0.9 out openings:coll
 op corner.add 1 exact optional before:corner in key:string in x:float in y:float in ring:int out items:corner
+op outline_corner.add 1 exact optional before:outline_corner in key:string in outline:string in corner:string in x:float in y:float in ring:int out items:outline_corner
 op profile.make 1 exact optional before:corner param corners:corner out profile:profile
+op profile.pick 1 exact optional before:outline_corner in name:string optional otherwise:profile param corners:outline_corner out profile:profile
 op profile.rect 1 exact in width:float=10 in depth:float=10 out profile:profile
 op frame.fit 1 exact in profile:profile out profile:profile out frame:frame
 op profile.inset 1 exact in profile:profile in distance:float out profile:profile
@@ -139,6 +142,7 @@ op aggregate 1 exact in items:coll optional before:column_name structural by:str
 op stand.measure 1 exact in items:coll in crown:string="crown" out items:coll
 op stand.layers 1 exact in items:coll in area:float in layer:float=1 in leaf_density:float optional leaf_densities:column in crown:string="crown" out items:coll
 op row.number 1 exact in row:row structural name:string out value:float
+op row.text 1 exact in row:row structural name:string out value:string
 op row.seed 1 exact in row:row in seed:int structural name:string out seed:int
 op place_point.add 1 exact optional before:place_point in key:string in x:float in y:float in direction:float out items:place_point
 op place.points 1 exact optional before:place_point param points:place_point out items:coll
