@@ -1,6 +1,6 @@
 # Stage 1: the op `assembly.merge`
 
-- **Status:** built on 2026-12-30. The plan: [2026-12-29-one-line-object.md](../2026-12-29-one-line-object.md).
+- **Status:** built on 2026-12-30. [Stage 2](stage-2-forgedcc.md), forgedcc, is built too. The plan: [2026-12-29-one-line-object.md](../2026-12-29-one-line-object.md).
 - **The permanent tests are written and compile, but were never run,** as the owner asked. All results below come from throwaway programs.
 - How to use it: [The whole line as one object](../../design/procedural-assembly-copies.md#the-whole-line-as-one-object).
 
