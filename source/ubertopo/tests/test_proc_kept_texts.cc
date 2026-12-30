@@ -76,7 +76,9 @@ constexpr Kept kKept[] = {
     {"curved-street-1", "0858946be17f52f4acdfcb1f5957318d", "1fb433955679d4ae9667366b7a4cd3d8",
      "f2af79048449238f6debdcefeb1bdf18",
      "1(1) [tower 1(1) mast 1(1)] 1(1) [poles 25(1) heads 25(1)] 157(1) 0", true},
-};
+    {"curved-parts-1", "48e6df5a1b78a48a309a091eaaafec04", "5d81f12088bbf8adc78c482636498368",
+     "20a7863fef819442a5f6cb355ee28e54",
+     "[tower 1(1) balconies 10(1) lamps 12(1)] [terrace 1(1) lamps 6(1) downpipes 7(1) bollards 35(1)] [wall 1(1) posts 60(1) lamp 1(1)]", true},};
 
 /* Everything that the promise is about, written by the tests alone, so that no format of a value is part of it. */
 std::string describe(const RunResult &r)

@@ -123,7 +123,7 @@ void test_turns()
   const FrameMatrix m = matrix_of(bands.axis);
   std::vector<Station> stations;
   std::vector<double> heights;
-  for (double z = -2; z <= 23; z += 0.3125) {
+  for (double z = -1.25; z <= 23; z += 0.3125) { /* also on all cuts */
     for (const double off : {0.0, 0.0005, -0.0005}) {
       const double local[3] = {0.5, 4, z + off};
       Station s{int64_t(stations.size() + 1), {}, {1, 3, 0.2}, {0.3, -1, 5}, stations.size() % 3 == 1};
@@ -136,6 +136,7 @@ void test_turns()
   for (const bool bends : {false, true}) {
     FollowBench b(bends, stations, t);
     b.run_ok();
+    int on_cuts = 0;
     for (int row = 0; row < b.placements(0).size(); row++) {
       const double z = heights[size_t(row)], width = 5, near_cut = std::round(z / width) * width;
       const bool on_cut = std::fabs(z - near_cut) < 0.00095 && near_cut >= 0 && near_cut <= 20;
@@ -144,11 +145,13 @@ void test_turns()
                           on_cut   ? near_cut / 20 :
                           bends    ? (std::floor(z / width) + 0.5) * width / 20 :
                                      z / 20;
+      on_cuts += on_cut;
       const double got = turn_between(b.placements(0).frame(row), b.placements(1).frame(row), about[bends]);
       UT_CHECK(near(got, -50 * part, 1e-8));
       UT_CHECK(b.placements(1).is_mirrored(row) == b.placements(0).is_mirrored(row));
       UT_CHECK(has_one_form(b.placements(1).frame(row)));
     }
+    UT_CHECK(on_cuts == 15);
   }
 }
 
