@@ -65,6 +65,11 @@ Every recipe ran with the real graph: a shed, a lamp, a mast, other gate and cam
 
 13 ops of earlier plans aren't in any kept text: `series.each`, `vec.make2`, `vec.split3`, `column_name.add`, `attr.remove`, `frame.split`, `column.split_frame`, `switch.proto`, `place.move`, `shape.empty`, `switch.body`, `bend_point.add` and `lane_width.add`. All ops of plan 9 are.
 
+**Since 2026-12-29 all 13 are in one:**
+
+- `column_name.add` and `attr.remove` in `mast-line-1` and later ones.
+- The other 11 in `curved-street-1`, with `shape.twist` and `shape.bend` ([outcome](../2026-12-29-graph-bending/stage-3-bend.md#the-kept-text)).
+
 ## The review of the branch
 
 The whole difference to `master` was searched for leftovers.

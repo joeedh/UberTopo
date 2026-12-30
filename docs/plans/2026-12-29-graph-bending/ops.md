@@ -33,7 +33,7 @@ These formulas hold for points on the cuts and outside the changed part. [Points
 - **Negative angles** turn or bend the other way.
 - **`end`** is the frame at (0, 0, L), moved and turned like the shape there.
 - **Refused:** a negative `length` or `bands`, and numbers that aren't finite.
-- **The reach of a bend** is x · k for the points between 0 and L, new points on the cuts included. It has to stay below 1. Parts before and beyond may reach further.
+- **The reach of a bend** is x · k for the points between 0 and L, new points on the cuts included. It has to stay below 1. Parts before and beyond may reach further, and so may faces that lie on a cut ([stage 3](stage-3-bend.md#what-differs-from-the-plan)).
 
 ### Points between two cuts
 
@@ -90,7 +90,7 @@ These formulas hold for points on the cuts and outside the changed part. [Points
 
 Each names the op, the value and what to do.
 
-- "the bend reaches its centre: the shape reaches 0.15 m towards it, and the radius is 0.095 m; use a length of at least 0.48 m or a smaller angle"
+- "the bend reaches its centre: <face> reaches 0.15 m towards it, and the radius is 0.095 m; use an extent of more than 0.48 m, a smaller angle, or an axis that lies nearer to the inner side"
 - "1 band for 90 degrees is too few: 45 degrees in a band is the most, so use at least 2, or 0 to let the op choose"
 - "nothing of the shape lies beyond the beginning of the axis"
 - "two corners fell together after the twist: the face "wall" at the corner "c" of storey 0; the part is too thin there"
