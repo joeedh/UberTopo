@@ -289,7 +289,7 @@ RelWithDebInfo, one run of `test_dcc_proc_generated_faces --times`. The line has
 ### Good to know
 
 - **The rows of a body aren't in the order of the faces' ids.** `topo::freeze()` orders them by place. So `PlacedFaces` keeps one sorted list for each different body.
-- **The lowest floor of an extruded solid has its front inside,** because the front of every floor looks up. Seen from below, such a solid has a hole in a renderer that draws only fronts. That has been so since plan 5, and it is right for storeys. I didn't change it. If people notice it, the mesh could turn round the faces that have a solid in front of them and nothing solid behind. Picking and the spaces would have to change with it.
+- **The lowest floor of an extruded solid has its front inside,** because the front of every floor looks up. Seen from below, such a solid has a hole in a renderer that draws only fronts. That has been so since plan 5, and it is right for storeys. I didn't change it. **Done since** ([2026-12-30-solid-bottoms.md](2026-12-30-solid-bottoms.md)): the mesh, a pick's normal and the spaces turn such a face.
 - **The comment on region ids in `topo/regions.h` was out of date** and is corrected.
 - No other fault of the earlier stages was found.
 
