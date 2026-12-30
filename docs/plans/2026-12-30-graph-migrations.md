@@ -1,6 +1,6 @@
 # Migrations: old graphs load after an op has changed
 
-**State:** draft 2, **approved** on 2026-12-30 with all three recommendations ([PD-054](../procedural-decisions.md#pd-054-the-migrations-plan-is-approved-2026-12-30)). A fresh agent has [pressure-tested](#pressure-test) draft 1, and this draft has the corrections, which nobody has tested since. Nothing is built.
+**State:** draft 2, **approved** on 2026-12-30 with all three recommendations ([PD-054](../procedural-decisions.md#pd-054-the-migrations-plan-is-approved-2026-12-30)). A fresh agent has [pressure-tested](#pressure-test) draft 1, and this draft has the corrections, which nobody has tested since. Stage 1 is built and merged (coredcc#33, `465ff13`); [what it gives stage 2](#what-stage-1-gives-stage-2).
 
 The occasion: `sweep` couldn't get an input for its fineness, because a saved graph with a `sweep` would no longer load. [PD-052](../procedural-decisions.md#pd-052-old-graphs-may-give-another-result-and-are-migrated-2026-12-30) allows another result for old graphs, but they still have to load. This plan is about the loading.
 
@@ -252,6 +252,20 @@ Each is one pull request.
    - Test: a kept document from before the change is opened, drawn, saved and opened again.
 
 After stage 2, an op can change. Whether `sweep` gets a fineness is a question of another plan.
+
+### What stage 1 gives stage 2
+
+The header is coredcc's `graph/upgrade.h`, and the guide is "Upgrading old graphs" in its `docs/embedding.md`. The function gets a `GraphUpgrade` instead of the bare `GraphDef`, with only the edits that are safe while a file is read.
+
+- **Collect the ids of the nodes first.** A replaced node is a new object.
+- **Call `replace` only if something changes.** The function runs at every read, also for a duplicate and for the undo of a `BlockSnapshot`.
+- **`GraphNodeChange::links` holds every link that is kept.** One that isn't in it is gone.
+- **Put each id from `freeId` into the change** before asking for the next one.
+- **Pass references to blocks on as ids.** Never look the block up; it may not be loaded yet. `changeOf` leaves out empty references.
+- **Set `typeVersion`.** 0 means the version of the registered type.
+- **`replace` checks only what a file must have to be read again.** Whether names exist, values fit or links form a cycle is UberTopo's to check.
+- **The report** (`GraphDef::upgradeReport()`) is of the latest read, isn't saved, and has warnings as well as failures. A note's node may be gone since.
+- **An old node that is pasted** is migrated at the next read, not at once.
 
 ## Left out
 
