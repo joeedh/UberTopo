@@ -23,7 +23,7 @@ constexpr int64_t kPlaces = 10, kWidths = 12, kDepths = 13, kStoreyCounts = 14, 
                   kSpacings = 37, kFence = 40, kGatePosts = 60, kGate = 74, kMasts = 80, kLampParts = 110, kLamps = 111,
                   kDrive = 120, kDriveGround = 125, kPan = 145, kTilt = 147;
 /** Inputs of the compound. */
-constexpr int64_t kSiteSeed = 2, kGateAngle = 3;
+constexpr int64_t kSiteSeed = 2, kGateAngle = 3, kDriveWidth = 6;
 /** The outputs of the file, and those that SiteBench adds. */
 enum Output {
   kTile,
@@ -32,8 +32,8 @@ enum Output {
   kTrees,
   kShrubs,
   kMastCopies,
-  /** The ground that everything stands on, the corridor, the rows with a building before they have one, and the lines
-   * of the fence and the drive on the ground. */
+  /** The ground that everything stands on, the corridor, the rows with a building before they have one, the lines of
+   * the fence and the drive's body on the ground. */
   kGround,
   kCorridor,
   kBuildings,
@@ -42,6 +42,8 @@ enum Output {
   /** The rows that the copies of the lamp and the mast stand on. */
   kLampPlaces,
   kMastPlaces,
+  /** Where the drive meets the road. */
+  kMouth,
 };
 /** The samples of the ground are 2 m apart. */
 constexpr double kSpacing = 2;
@@ -161,18 +163,17 @@ inline std::string site_text(bool with_more)
 {
   std::string text = read_file("small_site.graph.txt");
   if (with_more) {
-    text = replaced(text, "  out 312 column \"level_depths\"\n",
-                    "  out 312 column \"level_depths\"\n  out 320 curve \"fence_line\"\n"
-                    "  out 321 curve \"drive_line\"\n");
-    text = replaced(text, "  result 312 = 13 values\n",
-                    "  result 312 = 13 values\n  result 320 = 41 curve\n  result 321 = 126 curve\n");
+    text = replaced(text, "  out 315 mouth \"mouth\"\n",
+                    "  out 315 mouth \"mouth\"\n  out 320 curve \"fence_line\"\n");
+    text = replaced(text, "  result 315 = 129 mouth\n", "  result 315 = 129 mouth\n  result 320 = 41 curve\n");
     text = replaced(text, "  out 6 assembly \"masts\"\n",
                     "  out 6 assembly \"masts\"\n  out 11 terrain \"ground\"\n  out 12 corridor \"corridor\"\n"
                     "  out 13 coll \"buildings\"\n  out 14 curve \"fence_line\"\n  out 15 curve \"drive_line\"\n"
-                    "  out 801 coll \"lamp_places\"\n  out 802 coll \"mast_places\"\n");
+                    "  out 801 coll \"lamp_places\"\n  out 802 coll \"mast_places\"\n  out 803 mouth \"mouth\"\n");
     text = replaced(text, "  result 6 = 18 309\n",
                     "  result 6 = 18 309\n  result 11 = 18 301\n  result 12 = 46 corridor\n  result 13 = 18 305\n"
-                    "  result 14 = 18 320\n  result 15 = 18 321\n  result 801 = 18 307\n  result 802 = 18 308\n");
+                    "  result 14 = 18 320\n  result 15 = 18 314\n  result 801 = 18 307\n  result 802 = 18 308\n"
+                    "  result 803 = 18 315\n");
   }
   return text;
 }

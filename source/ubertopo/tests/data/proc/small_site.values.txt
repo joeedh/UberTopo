@@ -1,5 +1,5 @@
 ubertopo-run 1
-graph cd7bc9cf7fc579bfb93cf278bdd87112
+graph fcbbae46b7e08616a75302c16e9290da
 list d1/101.corners corner 0 key x y ring
 value d1/103.first 0
 value d1/105.number 0
@@ -276,20 +276,21 @@ list d5/120.points waypoint 2 key x y z
 value d5/120.closed false
 value d5/121.step 2
 value d5/121.above 0
-list d5/122.corners section_corner 4 key x y class
-  row "a" -2.5 -0.4 "side"
-  row "b" 2.5 -0.4 "side"
-  row "c" 2.5 0 "side"
-  row "d" -2.5 0 "side"
+list d5/122.corners section_corner 0 key x y class
 value d5/122.closed true
 value d5/123.3 "asphalt"
 value d5/124.mirrored false
 value d5/124.key 0
-value d5/125.width 5
 value d5/125.slope 0.5
 value d5/125.above 0
 value d5/126.step 1
 value d5/126.above 0.1
+value d5/129.radius 4
+value d5/129.radius_after 0
+value d5/129.depth 3
+value d5/129.apron_length 5
+value d5/129.lane ""
+value d5/130.below 0.15
 value d5/131.name "buildings"
 value d5/132.name "fence"
 value d5/133.name "fence posts"
@@ -352,6 +353,20 @@ value d5/172.kind ""
 value d5/172.at 0 0 0
 value d5/172.x 1 0 0
 value d5/172.z 0 0 -1
+value d5/173.b -0.5
+value d5/174.b 0.5
+value d5/175.key "a"
+value d5/175.y -0.4
+value d5/175.class "side"
+value d5/176.key "b"
+value d5/176.y -0.4
+value d5/176.class "side"
+value d5/177.key "c"
+value d5/177.y 0
+value d5/177.class "side"
+value d5/178.key "d"
+value d5/178.y 0
+value d5/178.class "side"
 value d6/101.material ""
 value d6/104.text "crown"
 value d6/105.no_text "bark"
@@ -391,6 +406,7 @@ value d13/17.depth 20
 value d13/17.earth "earth"
 value d13/18.2 7
 value d13/18.3 60
+value d13/18.6 5
 list d13/21.points bend_point 3 key x y radius transition
   row "a" -200 -60 0 0
   row "b" 0 -44 300 30
@@ -442,6 +458,13 @@ value d13/44.z 0 0 1
 value d13/45.mirrored false
 value d13/45.key 0
 value d13/46.distance 4
+value d13/47.thickness 0.4
+value d13/47.material "asphalt"
+value d13/48.check full
+value d13/48.inside solid
+list d13/49.connectors connector 0 name kind at x z
+value d13/50.mirrored false
+value d13/50.key 0
 list d13/51.corners corner 4 key x y ring
   row "a" -98 -98 0
   row "b" 98 -98 0
@@ -467,6 +490,7 @@ list d13/55.corners corner 4 key x y ring
   row "b" -390 -400 0
   row "c" -390 -390 0
   row "d" -400 -390 0
+value d13/56.name "drive end"
 list d13/61.corners section_corner 7 key x y class
   row "foot" 0 -0.3 "trunk"
   row "edge" 0.2 -0.3 "trunk"

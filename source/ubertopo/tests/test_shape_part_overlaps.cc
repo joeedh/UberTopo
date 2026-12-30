@@ -144,7 +144,8 @@ void test_open_and_wires()
 
 /* What is right on a site: groups that every one has. */
 const char *const kFence = "fence 1/1 [fence] | fence posts 95/95 [steel]: 95\n";
-const char *const kDrive = "drive 1/1 [asphalt] | tile 1/1 [bank, grass]: 1\n";
+const char *const kDrive = "drive 1/1 [asphalt] | tile 1/1 [grass]: 1\n";
+const char *const kDriveEnd = "drive end 1/1 [asphalt] | tile 1/1 [asphalt, bank, grass, gravel]: 1\n";
 
 bool has_line(const std::string &text, const std::string &line)
 {
@@ -155,7 +156,8 @@ void check_site(const char *what, const SitePlan &plan, size_t groups, const std
 {
   const PartOverlaps got = find_overlaps(site_parts(plan));
   const std::string text = groups_text(got);
-  bool ok = got.groups.size() == groups && got.rest.isEmpty() && has_line(text, kFence) && has_line(text, kDrive);
+  bool ok = got.groups.size() == groups && got.rest.isEmpty() && has_line(text, kFence) && has_line(text, kDrive) &&
+            has_line(text, kDriveEnd);
   for (const std::string &line : want) {
     ok = ok && has_line(text, line + "\n");
   }
@@ -168,27 +170,27 @@ void check_site(const char *what, const SitePlan &plan, size_t groups, const std
 
 void test_sites()
 {
-  check_site("clean", {}, 9, {"trees 6/419 [leaves] | trees 6/419 [leaves]: 3", "poles 6/6 [steel] | tile 1/1 [grass]: 6"});
+  check_site("clean", {}, 10, {"trees 6/419 [leaves] | trees 6/419 [leaves]: 3", "poles 6/6 [steel] | tile 1/1 [grass]: 6"});
   SitePlan plan;
   plan.lamps[5].x = -10;
   plan.lamps[5].y = 25;
-  check_site("a lamp in the office", plan, 11,
+  check_site("a lamp in the office", plan, 12,
              {"arms 1/6 inside 1 | buildings 1/3: 1", "buildings 1/3 [concrete] | poles 1/6 [steel]: 1"});
   /* the fence has corners exactly in the planes of the office's walls */
   plan = {};
   plan.places[0].x = -20;
-  check_site("the office on the fence", plan, 12,
+  check_site("the office on the fence", plan, 13,
              {"buildings 1/3 [brick, concrete] | fence posts 2/95 [steel]: 2",
               "buildings 1/3 [concrete] | fence posts 3/95 [steel]: 3", "buildings 1/3 [brick] | fence 1/1 [fence]: 1"});
   plan = {};
   plan.lamps[5].x = plan.lamps[4].x;
   plan.lamps[5].y = plan.lamps[4].y;
   plan.lamps[5].direction = plan.lamps[4].direction;
-  check_site("two lamps in one place", plan, 11, {"arms 2/6 | arms 2/6: 1", "poles 2/6 | poles 2/6: 1"});
+  check_site("two lamps in one place", plan, 12, {"arms 2/6 | arms 2/6: 1", "poles 2/6 | poles 2/6: 1"});
   plan = {};
   plan.lamps[5].x = 30;
   plan.lamps[5].y = -49;
-  check_site("a lamp on the road", plan, 10,
+  check_site("a lamp on the road", plan, 11,
              {"poles 1/6 [steel] | tile 1/1 [asphalt]: 1", "poles 5/6 [steel] | tile 1/1 [grass]: 5"});
 }
 

@@ -48,8 +48,8 @@ void test_site(SiteBench &b, const NamedPlan &n)
   }
   printf(" m\n  drive %.3f to %.3f m above the ground, fence %.3f to %.3f, gate from %.3f\n", g.drive_least, g.drive_most,
          g.fence_least, g.fence_most, g.gate_least);
-  printf("  from the drive to the road %.2f to %.2f m, with a step of at most %.3f m\n  depths:", end.least, end.most,
-         end.step);
+  printf("  the drive's end covers %.2f m, %.4f to %.3f m above the ground, with steps of at most %.4f m\n  depths:",
+         end.shortest, end.least, end.most, end.step);
   for (const auto &[table, d] : depths) {
     printf(" %s %.3f to %.3f;", table.c_str(), d.least, d.most);
   }
@@ -67,6 +67,68 @@ void test_sites()
   SiteBench b;
   for (const NamedPlan &n : all_plans()) {
     test_site(b, n);
+  }
+}
+
+/* The road moves without the drive, or the drive's end without the road. The piece between them follows, and stays the
+ * same part. */
+void test_joins()
+{
+  std::vector<NamedPlan> plans;
+  const auto add = [&](const std::string &name, const std::function<void(SitePlan &)> &change) {
+    SitePlan p;
+    change(p);
+    plans.push_back({name, p});
+  };
+  for (const int by : {-36, -20, -10, 5, 10, 15, 20}) {
+    add("only the road, by " + std::to_string(by) + " m", [=](SitePlan &p) {
+      for (Turn &t : p.road) {
+        t.y += by;
+      }
+    });
+  }
+  for (const int degrees : {-12, 12}) {
+    add("only the road, by " + std::to_string(degrees) + " degrees",
+        [=](SitePlan &p) { p.turn_road(degrees, 12, -45); });
+  }
+  add("a road with a tighter bend", [](SitePlan &p) { p.road[1].y += 10; });
+  for (const int x : {6, 20}) {
+    add("the drive to x " + std::to_string(x), [=](SitePlan &p) { p.drive.back().x = x; });
+  }
+  add("the drive's line ends early", [](SitePlan &p) { p.drive.back().y = -20; });
+  add("the drive's line ends behind the road", [](SitePlan &p) { p.drive.back().y = -60; });
+  add("the drive with a bend", [](SitePlan &p) {
+    p.drive = {{"gate", 12, -6, 0}, {"bend", 12, -30, 0}, {"road", 14, -41, 0}};
+  });
+  SiteBench b;
+  b.run_ok();
+  const PersistentId id = SiteScene(b).part("drive end", 0).id;
+  for (const NamedPlan &n : plans) {
+    b.use_plan(n.plan);
+    b.run_ok();
+    SiteScene s(b);
+    DriveEnd end;
+    UT_CHECK(print("the drive's end", bad_drive_end(s, n.plan, &end)));
+    UT_CHECK(print("gaps", bad_gaps(s, n.plan)));
+    UT_CHECK(print("F10", overlaps(s)));
+    UT_CHECK(print("F10b", plants_too_close(s)));
+    UT_CHECK(s.part("drive end", 0).id == id);
+    printf("%s: the drive's end is %.4f to %.3f m above the ground, with steps of at most %.4f m\n", n.name.c_str(),
+           end.least, end.most, end.step);
+  }
+  /* One number is the width of the bed, of both parts, and of the mouth. The plants' distance is another one. */
+  for (const double width : {3.5, 7.0}) {
+    const SitePlan plan;
+    b.use_plan(plan);
+    b.set(small_site::kRoot, small_site::kCompoundNode, number(width), ValueSlot::Kind::Input, small_site::kDriveWidth);
+    b.run_ok();
+    SiteScene s(b);
+    for (const char *table : {"drive", "drive end"}) {
+      const Box &box = s.part(table, 0).box;
+      UT_CHECK(std::fabs(box.lo[0] - (12 - width / 2)) < 0.001 && std::fabs(box.hi[0] - (12 + width / 2)) < 0.001);
+    }
+    UT_CHECK(print("the drive's end", bad_drive_end(s, plan, nullptr, width / 2 - 0.02)));
+    UT_CHECK(print("gaps", bad_gaps(s, plan)));
   }
 }
 
@@ -135,8 +197,16 @@ void test_moved_parts()
 
   Piece &drive = s.part("drive", 0);
   moved(drive, {0, 0.6, 0}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "there is ground between the drive")); });
-  moved(drive, {0, -0.6, 0}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "the drive reaches over the road")); });
+  moved(drive, {0, -0.6, 0}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "the drive reaches over its end")); });
   moved(drive, {0, 0, 0.2}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "there is a step between")); });
+  Piece &end = s.part("drive end", 0);
+  moved(end, {0, -0.6, 0}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "there is ground between the drive")); });
+  moved(end, {0, -0.6, 0.1}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "the drive's end lies on the road")); });
+  moved(end, {0, 0, 0.03}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "there is a step between")); });
+  moved(end, {0, 0, -0.1}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "ground comes through the drive's end")); });
+  moved(end, {0, 0, 0.3}, [&] { UT_CHECK(finds(bad_drive_end(s, closed), "the drive's end hangs above the ground")); });
+  overlap_with(mast, {33, -31, s.ground.at(12, -37).z - s.ground.at(-21, -6).z},
+               "drive end \"0\" and masts \"0\" stand in each other");
   moved(drive, {0, 0, -0.1}, [&] { UT_CHECK(finds(bad_gaps(s, closed), "ground comes through the drive")); });
   moved(drive, {0, 0, 0.4}, [&] { UT_CHECK(finds(bad_gaps(s, closed), "the drive hangs above the ground")); });
   moved(s.part("fence", 0), {0, 0, -0.4},
@@ -342,6 +412,7 @@ int main(int argc, char **argv)
     return ut_test_end();
   }
   test_sites();
+  test_joins();
   test_moved_parts();
   test_plants();
   return ut_test_end();

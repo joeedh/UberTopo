@@ -74,11 +74,12 @@ inline Faults uneven_places(const SiteBench &b, const SitePlan &plan)
 
 /* ---- F10 ---- */
 
-/** Whether two parts may share space or touch: those of one lamp or mast that are attached to each other. */
+/** Whether two parts may share space or touch: those of one lamp or mast that are attached to each other, and the drive
+ * and the piece that joins it to the road. */
 inline bool may_touch(const Piece &a, const Piece &b)
 {
   static const std::set<std::pair<std::string, std::string>> allowed = {
-      {"masts", "pan units"}, {"cameras", "pan units"}, {"arms", "poles"}};
+      {"masts", "pan units"}, {"cameras", "pan units"}, {"arms", "poles"}, {"drive", "drive end"}};
   if (a.table != b.table && a.table.compare(0, 5, "fence") == 0 && b.table.compare(0, 5, "fence") == 0) {
     return true; /* a post in the sheet */
   }
@@ -222,45 +223,88 @@ inline Faults badly_founded(const SiteScene &s, std::map<std::string, Depths> *f
 struct Gaps {
   double drive_least = 1e30, drive_most = -1e30, drive_at[2] = {0, 0}, fence_least = 1e30, fence_most = -1e30, gate_least = 1e30;
 };
-/** Between the end of the drive and the road: the strip of ground, and the step from one to the other. */
+/** Along the drive's last straight piece: the drive, the piece "drive end" and the lane of the road follow each other. */
 struct DriveEnd {
-  double least = HUGE_VAL, most = -HUGE_VAL, step = 0;
+  /** The longest stretch where other ground is seen between them, and the longest where the drive lies on its end. */
+  double open = 0, twice = 0;
+  /** How far the end lies on the road, and the shortest stretch that it covers. */
+  double on_road = 0, shortest = HUGE_VAL;
+  /** The largest difference in height within 1 cm. */
+  double step = 0;
+  /** The least and the most height of the drive's end above the ground. */
+  double least = HUGE_VAL, most = -HUGE_VAL;
 };
-inline Faults bad_drive_end(const SiteScene &s, const SitePlan &plan, DriveEnd *found = nullptr)
+/** It looks at 17 lines, up to @p beside metres beside the middle of the drive. */
+inline Faults bad_drive_end(const SiteScene &s, const SitePlan &plan, DriveEnd *found = nullptr, double beside = 2.48)
 {
+  const Piece *parts[2] = {nullptr, nullptr};
+  for (const Piece &p : s.parts) {
+    if (p.table == "drive" || p.table == "drive end") {
+      parts[p.table == "drive end"] = &p;
+    }
+  }
+  if (!parts[0] || !parts[1]) {
+    return {"the drive or its end is missing"};
+  }
+  constexpr double kStep = 0.01, kFarthest = 150, kMostThrough = 0.005;
   Faults out;
   DriveEnd e;
-  const auto &end = plan.drive.back(), &before = plan.drive[plan.drive.size() - 2];
-  const double length = std::hypot(end.x - before.x, end.y - before.y);
-  const double x = (end.x - before.x) / length, y = (end.y - before.y) / length;
-  for (const Piece &p : s.parts) {
-    if (p.table != "drive") {
-      continue;
-    }
-    const DrawnGround drive(p);
-    for (double side = -2.4; side < 2.5; side += 0.6) {
-      const auto at = [&](const DrawnGround &g, double on) { return g.at(end.x + x * on - y * side, end.y + y * on + x * side); };
-      double last = -5, road = -5;
-      while (last < 5 && !at(drive, last + 0.01).material.empty()) {
-        last += 0.01;
+  const DrawnGround drive(*parts[0]), piece(*parts[1]);
+  const auto &to = plan.drive.back(), &from = plan.drive[plan.drive.size() - 2];
+  const double length = std::hypot(to.x - from.x, to.y - from.y);
+  const double x = (to.x - from.x) / length, y = (to.y - from.y) / length;
+  for (int i = -8; i <= 8; i++) {
+    const double side = beside * i / 8;
+    double open = 0, twice = 0, on_road = 0, covered = 0, last = NAN;
+    bool is_road = false;
+    /* it begins behind the bend, and the road is reached after 0.5 m of nothing else */
+    double on = 4, road = 0;
+    for (; on < kFarthest && road < 0.5; on += kStep) {
+      const double px = from.x + x * on - y * side, py = from.y + y * on + x * side;
+      const OnTop d = drive.at(px, py), p = piece.at(px, py), g = s.ground.at(px, py);
+      const bool has_drive = !d.material.empty(), has_piece = !p.material.empty();
+      const double top = std::max({d.z, p.z, g.z});
+      is_road = g.material == "asphalt" && g.z == top;
+      road = is_road ? road + kStep : 0;
+      open += !is_road && g.z > std::max(d.z, p.z) + kMostThrough ? kStep : 0;
+      twice += has_drive && has_piece ? kStep : 0;
+      covered += has_piece && p.z == top ? kStep : 0;
+      on_road += g.material == "asphalt" && !is_road ? kStep : 0;
+      if (has_piece && g.material != "asphalt") {
+        e.least = std::min(e.least, p.z - g.z);
+        e.most = std::max(e.most, p.z - g.z);
       }
-      while (road < 5 && at(s.ground, road).material != "gravel") {
-        road += 0.01;
-      }
-      e.least = std::min(e.least, road - last);
-      e.most = std::max(e.most, road - last);
-      e.step = std::max(e.step, std::fabs(at(drive, last).z - at(s.ground, road).z));
+      e.step = std::isnan(last) ? e.step : std::max(e.step, std::fabs(top - last));
+      last = top;
     }
+    if (road < 0.5) {
+      out.push_back(with_number("the drive doesn't lead to the road beside its middle by", side));
+    }
+    e.open = std::max(e.open, open);
+    e.twice = std::max(e.twice, twice);
+    e.on_road = std::max(e.on_road, on_road);
+    e.shortest = std::min(e.shortest, covered);
   }
-  // The end is straight, and the road beside it can run at another angle
-  if (e.most > 0.9) {
-    out.push_back(with_number("there is ground between the drive and the road:", e.most));
+  if (e.open > 0.015) {
+    out.push_back(with_number("there is ground between the drive and the road:", e.open));
   }
-  if (e.least < -0.1) {
-    out.push_back(with_number("the drive reaches over the road by", -e.least));
+  if (e.twice > 0.015) {
+    out.push_back(with_number("the drive reaches over its end by", e.twice));
   }
-  if (e.step > 0.2) {
+  if (e.on_road > 0.1) {
+    out.push_back(with_number("the drive's end lies on the road for", e.on_road));
+  }
+  if (e.shortest < 1) {
+    out.push_back(with_number("the drive's end is too short:", e.shortest));
+  }
+  if (e.step > 0.015) {
     out.push_back(with_number("there is a step between the drive and the road:", e.step));
+  }
+  if (e.least < -kMostThrough) {
+    out.push_back(with_number("ground comes through the drive's end:", -e.least));
+  }
+  if (e.most > 0.39) {
+    out.push_back(with_number("the drive's end hangs above the ground:", e.most));
   }
   if (found) {
     *found = e;
