@@ -21,6 +21,8 @@ Curved ground can't be cut. So the heights have to change before `terrain.body` 
 6. `terrain.body`, `corridor.fit` and `ground.height` for plants, all with the ground of step 4.
 7. `corridor.keep_clear` with the corridor of `corridor.fit`, and with the places, widths and depths of step 2. Link its output to `corridor.place` and to everything else that needs the corridor.
 
+**If the drive joins the road,** `road.mouth` comes before step 3, and `terrain.level_mouth` shapes the ground once more after step 4. Then "the ground of step 4" means the ground that it gives ([order](procedural-drive-joins-road.md#the-order-of-the-steps)).
+
 **Use the last ground for everything that follows.** A road that was fitted to an older ground doesn't fit the body, and `corridor.place` refuses the two.
 
 **Without step 7** a road can dig into the ground under a building, and nothing says so. `corridor.fit` cuts the road's slopes into the ground and doesn't know the level places.

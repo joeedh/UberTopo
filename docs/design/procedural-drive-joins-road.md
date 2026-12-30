@@ -1,6 +1,6 @@
 # A drive that joins the road, in a procedural graph
 
-Status: **built** by stages 1 and 2 of its [plan](../plans/2026-12-30-drive-joins-road.md) on 2026-12-30. The example `small_site` doesn't use it yet. For people who build graphs. Roads and ground are in [procedural-terrain.md](procedural-terrain.md), and beds for drives in [procedural-level-ground.md](procedural-level-ground.md).
+Status: **built** by its [plan](../plans/2026-12-30-drive-joins-road.md) on 2026-12-30. The example `small_site` uses it ([guide](procedural-sites.md)). For people who build graphs. Roads and ground are in [procedural-terrain.md](procedural-terrain.md), and beds for drives in [procedural-level-ground.md](procedural-level-ground.md).
 
 | Op | What it does |
 |---|---|

@@ -1,11 +1,12 @@
 # A site with buildings, a fence and a gate
 
-Status: **built** by [plan 9](../plans/2026-12-28-small-site.md) on 2026-12-28 ([outcome](../plans/2026-12-28-small-site-outcome.md)). For people who make or change a site with a procedural graph. It explains how the steps fit together. The single steps have guides of their own:
+Status: **built** by [plan 9](../plans/2026-12-28-small-site.md) on 2026-12-28 ([outcome](../plans/2026-12-28-small-site-outcome.md)). The drive joins the road since 2026-12-30 ([plan](../plans/2026-12-30-drive-joins-road.md)). For people who make or change a site with a procedural graph. It explains how the steps fit together. The single steps have guides of their own:
 
 | Step | Guide |
 |---|---|
 | Ground and roads | [procedural-terrain.md](procedural-terrain.md) |
 | Level ground, the drive's bed, lines on the ground | [procedural-level-ground.md](procedural-level-ground.md) |
+| A drive that joins the road | [procedural-drive-joins-road.md](procedural-drive-joins-road.md) |
 | One building | [procedural-buildings.md](procedural-buildings.md) |
 | Fence | [procedural-barriers.md](procedural-barriers.md) |
 | Posts, connectors, joints | [procedural-placements.md](procedural-placements.md) |
@@ -15,7 +16,7 @@ Status: **built** by [plan 9](../plans/2026-12-28-small-site.md) on 2026-12-28 (
 
 ## The example
 
-All examples here change the values of one graph, `source/ubertopo/tests/data/proc/small_site.graph.txt`, with `small_site.values.txt` beside it. Each of them was run. [graph.md](../plans/2026-12-28-small-site/graph.md) shows its nodes with explanations.
+All examples here change the values of one graph, `source/ubertopo/tests/data/proc/small_site.graph.txt`, with `small_site.values.txt` beside it. Each of them was run. [graph.md](../plans/2026-12-28-small-site/graph.md) shows its nodes with explanations, as they were before the drive joined the road.
 
 It makes a tile of ground of 200 × 200 m with a road, a wood, and a fenced compound with three buildings, a gate with two leaves, four camera masts, six lamps and a drive.
 
@@ -28,20 +29,23 @@ It makes a tile of ground of 200 × 200 m with a road, a wood, and a fenced comp
 
 | # | Step | Nodes | Why here |
 |---|---|---|---|
-| 1 | Heights of the ground, and the road's line on them | `d13/16`, `21`, `22` | Everything else stands on the ground |
+| 1 | Heights of the ground, the road's line on them, and its lanes | `d13/16`, `21`, `22`, `34` | Everything else stands on the ground |
 | 2 | Level the ground across the road's line | `d13/23` | The drive then meets the road at the road's height |
 | 3 | A table of places, with width, depth and storeys | `d5/10` to `17`, `20` | One table serves the ground, the buildings and the road's check |
 | 4 | Level ground under the places | `d5/18` to `23` | Finished ground can't be cut, so the heights have to change first |
-| 5 | The drive's bed, which spares the places with a building | `d5/120`, `121`, `125`, `127`, `128` | It needs the level ground of step 4 to start at the right height |
-| 6 | The drive itself, 10 cm above the ground of step 5 | `d5/123`, `124`, `126` | On the older line of step 5 the ground comes through it on hills |
-| 7 | Buildings, one group for each row | `d5/24` to `39` | |
-| 8 | Fence, then gate | `d5/40` to `51`, `60` to `74` | They stand on the ground of step 5. The leaves are attached to the posts, so the posts come first |
-| 9 | One mast and one lamp at the origin, then their copies | `d5/80` to `96`, `100` to `114`, `141` to `149` | An assembly is put together once and copied as a whole |
-| 10 | The road, fitted to the ground of step 5, and the check that it keeps away from the places | `d13/41`, `46` | A road that was fitted to an older ground is refused |
-| 11 | The solid ground, the road cut into it, the plants | `d13/17`, `42` to `116` | Plants need the places of everything else, to keep clear of it |
+| 5 | The mouth: the road's lane gets wider where the drive arrives | `d5/120`, `129` | It finds out where the drive ends |
+| 6 | The drive's bed, up to the road's edge. It spares the places with a building | `d5/121`, `125`, `127`, `128` | It needs the level ground of step 4 to start at the right height |
+| 7 | The drive itself, 10 cm above its bed. It ends 5 m before the road's edge | `d5/122` to `124`, `126`, `173` to `178` | On the older line of step 6 the ground comes through it on hills |
+| 8 | The ground below the last 5 m, which is the final ground | `d5/130` | It has to fit between the end of the drive and the road's edge |
+| 9 | Buildings, one group for each row | `d5/24` to `39` | |
+| 10 | Fence, then gate | `d5/40` to `51`, `60` to `74` | They stand on the ground of step 8. The leaves are attached to the posts, so the posts come first |
+| 11 | One mast and one lamp at the origin, then their copies | `d5/80` to `96`, `100` to `114`, `141` to `149` | An assembly is put together once and copied as a whole |
+| 12 | The road with the lanes of step 5, fitted to the ground of step 8, and the check that it keeps away from the places | `d13/41`, `46` | A road that was fitted to an older ground is refused |
+| 13 | The piece between the drive and the road, the part `drive end` | `d13/47` to `50`, `56` | It ends on the edge of the finished road |
+| 14 | The solid ground, the road cut into it, the plants | `d13/17`, `42` to `45`, `51` to `55`, `61` to `116` | Plants need the places of everything else, to keep clear of it |
 
-- **From step 6 on, use only the ground of step 5.** Two different grounds in one graph are the most likely cause of parts that hang or are buried.
-- **Drape the drive's original line again in step 6,** and not the line that step 5 used. `ground.drape` refuses a line that it has already made ([more](procedural-level-ground.md#lines-on-the-ground)).
+- **From step 9 on, use only the ground of step 8.** Two different grounds in one graph are the most likely cause of parts that hang or are buried.
+- **In step 7, drape the output `drive` of the mouth,** and not the line that step 6 made. `ground.drape` refuses a line that it has already made ([more](procedural-level-ground.md#lines-on-the-ground)).
 - **The fence's posts come from its plan,** `d5/40`, and only the sheet follows the draped line. The draped line has a point every 2 m, and each would get a post.
 
 ## Recipes
@@ -96,9 +100,11 @@ Four things belong together. For a gate of 10 m instead of 8 m:
 | `d5/60.points`, the posts | `"left" 7 -10 0` and `"right" 17 -10 180` |
 | `d5/40.points`, the fence's ends, 0.16 m outside of the posts | `"gate_left" 6.84 -10 0` and `"gate_right" 17.16 -10 0` |
 | `d5/68.points`, the length of a leaf | `"b" 4.84 0 0`: half the distance of the posts, less 0.16 m for the hinge and the gap |
-| `d5/125.width`, the drive's bed, and `d5/12` for the entrance | Only if the drive has to be wider too |
+| `d13/18.6`, the width of the drive, and `d5/12` for the entrance | Only if the drive has to be wider too |
 
 If the leaves are forgotten, the gate has a gap in its middle and nothing says so.
+
+**`d13/18.6` is the only number for the drive's width.** The drive, its bed, the piece at its end and the wider part of the road all use it. The gate doesn't: a drive of 9 m stands in the posts of the example.
 
 ### Make the compound larger
 
@@ -109,7 +115,7 @@ If the leaves are forgotten, the gate has a gap in its middle and nothing says s
 
 ### Lead the drive to a building
 
-`d5/120.points` is the drive's line, from the inside to the road. This brings it to the store:
+`d5/120.points` is the drive's line, from the inside to the road. The last point only gives the direction: the graph makes the last straight piece longer or shorter until it meets the road. This brings it to the store:
 
 ```
 list d5/120.points waypoint 6 key x y z
@@ -126,7 +132,11 @@ list d5/120.points waypoint 6 key x y z
 
 ### Move the road
 
-`d13/21.points` has the corners of the road's line, with radius and transition. Here it can come at most 23.20 m further north. Beyond that its slopes reach into the 4 m around the entrance, and `corridor.keep_clear` says how far it has to go back. The drive doesn't follow: change its last point too, or a strip of ground is left between them.
+`d13/21.points` has the corners of the road's line, with radius and transition. **The end of the drive follows,** and its other points stay.
+
+- **Nearer:** here the road can come at most 21.36 m further north. Beyond that its slopes reach into the 4 m around the entrance, and `corridor.keep_clear` says how far it has to go back.
+- **The gate comes first:** from about 20.6 m on, the drive rises under the gate, and the leaves stand in it. Only the [command for overlaps](#what-isnt-reported) finds that.
+- **Further away or turned:** the drive gets longer. It has to meet the road at 45 degrees or more, and its last straight piece needs about 11 m before the middle of the road.
 
 ### Other seeds and hills
 
@@ -139,7 +149,9 @@ list d5/120.points waypoint 6 key x y z
 |---|---|---|
 | `d5/23.slope` | 0.5 | Steeper slopes around the places, which need less room |
 | `d5/125.slope` | 0.5 | The same beside the drive |
-| `d5/125.width` | 5 | A wider bed. The drive's own width is in its outline |
+| `d13/18.6` | 5 | A wider drive, with its bed and its end |
+| `d5/129.apron_length` | 5 | A longer piece between the drive and the road, for [steep ground](procedural-drive-joins-road.md#steep-roads-and-hillsides) |
+| `d5/129.radius` | 4 | Wider corners where the drive meets the road |
 | `d5/126.above` | 0.1 | The drive stands further out of the ground. At 0.02 the ground comes through it |
 | `d5/46.spacing` | 2.5 | Fewer fence posts |
 | `d13/16.spacing` | 2 | The same heights cover a larger tile, more coarsely. Level ground reaches further beyond each place, so `d13/46.distance` has to grow too |
@@ -154,7 +166,8 @@ The numbers of the plants are in the [guide to vegetation](procedural-vegetation
 
 - **Each part has a block and an output of its own.** With the gate opened too far, the compound is empty, and the ground, the plants, the lamps and the masts stay.
 - **An error in the level places empties everything,** because all other parts stand on them. An example is a building of width 0.
-- **A road that is too near empties the ground and the plants.** The compound, the lamps and the masts stay, at the heights of the new ground, which isn't shown.
+- **A road that is too near empties the ground, the plants and the compound.** The compound is empty too, because the piece at the end of its drive needs the road. The lamps and the masts stay, at the heights of the new ground, which isn't shown.
+- **A drive that can't join the road empties everything,** because the final ground depends on it.
 - **How much stays depends on how the graph is split.** All buildings and the fence are one output, so one wrong building empties them all. An output for each building would keep the others.
 - **Some errors still empty all parts,** because the graph can't be run at all: an input without a value, a node with an unknown type, or two rows with one name.
 
@@ -166,6 +179,10 @@ The numbers of the plants are in the [guide to vegetation](procedural-vegetation
 | `the places … are too close together for a slope of 0.5 … A slope of 0.55 would do` | Too little room for the slope | Move one, or use that slope in `d5/23.slope` |
 | `the line passes too close to the place "store" …` | The drive runs past a building at another height | Move the drive, or lead it to the building |
 | `the road with its slopes covers a part of the level place "entrance", or of the 4 m around it … it has to move 1.11 m to the right` | The road is too near | Move the points of `d13/21`, or the place |
+| `road.mouth: the last straight piece of the drive, from "gate" to "road", is too short: it has to begin at least 1.54 m further from the road` | The road is much too near, or the drive has its last corner beside the road | Move the road away, or that corner in `d5/120` |
+| `… meets the road's line at an angle of 40.42 degrees, and at least 45 are needed` | The road or the drive was turned | Add a point to `d5/120` before the road, so that the drive turns to it |
+| `… doesn't lead to the road's line, however long it is made` | The drive leads away from the road, or the road's line ends before it | Turn the last piece in `d5/120`, or make `d13/21` longer |
+| `… at most 4.74 m are possible` for `apron_length` | A corner of the drive is near the road | Move the corner away, or take that length in `d5/129` |
 | `its joint "left" has the value 120, but -100 to 100 degrees are allowed` | The gate is opened too far | A smaller angle |
 | `in the copy "north_east" the joint "tilt" has the value 95, but -30 to 80 degrees are allowed` | A camera is tilted too far | Change its row in `d5/147` |
 | `the place "far" is at x 300 and y 5 m, outside the samples of the terrain` | A lamp, mast or building beyond the ground | Move it, or make the ground larger |
@@ -188,12 +205,11 @@ No message comes by itself for these mistakes. **The command `ubertopo.generated
 | One gate post removed | A gate with one leaf | No |
 | All places removed | No level ground at the gate, and the leaves touch the ground | Yes: the leaves stand in the drive and in the ground |
 | A gate whose leaves, posts and fence ends don't fit together | A gap, or parts in each other | Parts in each other, but no gap |
-| The road moved away from the drive | Grass between them | No |
+| A road that comes so near that the drive rises under the gate | The leaves stand in the drive | Yes |
 
-- **The command also lists what is meant,** such as posts in the ground: 9 groups for the site as it is. A mistake adds one to three.
+- **The command also lists what is meant,** such as posts in the ground: 10 groups for the site as it is. One of them is the end of the drive in the ground. A mistake adds one to three.
 
 - **Plants are different:** they keep clear of buildings, drive, road, fence, masts and lamps by themselves.
-- **The drive and the road aren't joined.** They are separate bodies. In the example a strip of grass of 0.5 to 0.7 m is left between them.
 
 ## Limits
 
@@ -202,20 +218,23 @@ No message comes by itself for these mistakes. **The command `ubertopo.generated
 - **Spacing of the samples:** the ground is level up to two spacings beyond each place. So with samples 2 m apart, leave about 8 m between a wall and the edge of a drive that passes at another height, and with 5 m about 20 m.
 - **Distance of the road:** at least two spacings between its slopes and each level place (`d13/46.distance`).
 - **Roads cross the whole tile.** A road can't end at the gate, so a drive joins it.
+- **The drive, its end and the road are three parts.** They meet without a gap, but a view that draws outlines shows lines between them. A click on the drive or its end selects the site, and a click on the road the ground.
 - **Turning the whole compound** means turning the numbers of its lists. No node does it.
 - **The example has no wires between its masts.** They can be made with `assembly.table` and `attr.join_equal` ([how](procedural-assembly-copies.md#wires-between-copies)).
 
 ## Times
 
-RelWithDebInfo with clang-cl on 16 threads. The [outcome of stage 5](../plans/2026-12-28-small-site-outcome/stage-5-site.md#times) has all of them.
+RelWithDebInfo with clang-cl on 16 threads. The [outcome of stage 5](../plans/2026-12-28-small-site-outcome/stage-5-site.md#times) has those from before the drive joined the road.
 
 | Change | Graph | Whole update of a document |
 |---|---|---|
-| First run | 185 ms | 232 ms |
-| Gate, mast or camera | 2.6 to 2.9 ms | 8 to 11 ms |
-| A building moved | 116 ms | 163 ms |
+| First run | 220 ms | 260 ms |
+| Gate, mast or camera | 2.7 to 2.9 ms | 8 to 11 ms |
+| A building moved | 137 ms | 175 ms |
+| The road moved | 165 ms | 200 ms |
 
 - **Opening the gate, turning a camera or adding a lamp makes no body again.** That is why it is fast.
 - **Moving a building changes the ground.** Most of the time is then for the road and the ground.
+- **The joined drive costs** about 35 ms in a first run, and 15 to 30 ms when the ground changes. The wider lane gives the road more faces, and the piece is a body of its own.
 - **The six blocks share one run of the graph.** Before they did, the gate took 19 to 22 ms.
 - **In forgedcc** an edit of the gate took 24 to 28 ms before that, and the next frame 28 to 69 ms.

@@ -112,7 +112,7 @@ Background: [procedural-core.md](procedural-core.md), [procedural-decisions.md](
   - four camera masts instead of one, each with its own direction (PD-042);
   - the road passes the gate, and a drive joins it;
   - buildings from a table are rectangles.
-- **Limits:** parts that stand in each other aren't reported, and the drive and the road aren't joined.
+- **Limits:** the drive joins the road as a part of its own ([guide](procedural-drive-joins-road.md)). A road that ends at the gate, or a real junction, isn't built.
 
 ### Left out, and why
 
