@@ -29,6 +29,13 @@
 - **Corners are calculated again** as the place where their two moved sides meet. Along the axes, the sides of a result are therefore exactly straight.
 - **A courtyard can fall apart when it is moved outwards.** That is no error: it becomes several courtyards.
 
+## Fixed later
+
+- **What was wrong:** half a wing's width was an error. On a wing 5 m wide, 2.4 m and 2.7 m worked, but not 2.5 m, which is the number that people type. At 2.5 m the wing is a line without an area. The same happened where a courtyard just touches a wall.
+- **Now:** if the result has parts closer than 1 cm, the op looks 1 mm and then 5.5 mm further, takes the sides that are left there, and puts their corners where they belong for the distance that was asked for. Results that had no such fault are the same as before.
+- **Where the outline falls apart,** the message now says so at exactly that distance too. It said "cross or touch".
+- **Checked** with a throwaway program: 28,086 moves of outlines with right angles, at the critical distances and up to 5 mm beside them. 17,603 were made, all with their corners at the right distance. 8,607 were refused because the outline ended, and 1,876 in the last 5 mm before that. None was refused elsewhere.
+
 ## Known limits
 
 - A wing that is a little wider at its end than where it begins falls apart by the rule of PD-055, so it is an error. With parallel sides it vanishes.

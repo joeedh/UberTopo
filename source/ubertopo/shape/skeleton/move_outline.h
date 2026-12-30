@@ -41,6 +41,7 @@ struct MovedOutline {
  * - Corners stay sharp. Each one is where the lines of its two sides meet. Only between nearly parallel sides it can be
  *   up to 1 mm beside them.
  * - A side shorter than kLeastLength is left out, and its neighbours meet, if that moves a corner by 5 cm at most.
+ * - A wing or a gap that is narrower than 1 cm after the move is taken as gone, if the result has faults otherwise.
  * - The result can still have faults, such as corners that are too close to a side: see check_outline(). */
 MovedOutline move_outline(const Outline &outline, double distance);
 
