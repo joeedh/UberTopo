@@ -395,3 +395,13 @@ The four questions are in [the plan](plans/2026-12-29-graph-bending.md#questions
 - **Approved:** a small op that lets `sweep` follow arcs, in a plan of its own.
 - **Approved, to be tried first:** `shape.twist` compares the volume before and after, and refuses a result that is clearly wrong.
 - **Known:** one thin wall with windows on one side only can still come out wrong in a large building, and nothing reports it. More bands fix it.
+
+## PD-050: One object for a whole line, and `assembly.merge` (2026-12-30)
+
+> yes to #1, also for #2 so that operation now
+
+The two questions are in [the plan](plans/2026-12-29-one-line-object.md#for-the-owner), draft 2. The session gave them in the chat with its recommendations. It read "so that operation now" as "do that operation now".
+
+- **Approved:** a line with several kinds of mast is one object, so that a click selects all of it. Known: an error in the wires then hides the masts too, and a cut no longer reports a wire that goes through a mast.
+- **Approved:** an op that puts two assemblies together, now and not later as the session had recommended.
+- PD-049 is the number of another plan, bending and twisting shapes in graphs.
