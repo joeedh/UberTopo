@@ -4,6 +4,7 @@ All documents of the procedural plans and of the plans that followed from them. 
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
 - [2026-12-30-sweep-arcs.md](2026-12-30-sweep-arcs.md) — Barriers, curbs and pipes that follow a bend (**built**, PD-053): the op `curve.chords`, which turns a path with bends and a profile into short straight runs for `sweep`, posts that stay at the rail, names, costs, and the outcome with what differs from the plan
+- [2026-12-30-graph-migrations.md](2026-12-30-graph-migrations.md) — Old graphs load after an op has changed (**draft**, PD-052): what an op's author writes, versions, ids, messages, the tests that stop a change without a migration, stages, questions for the owner
 - [2026-12-30-solid-bottoms.md](2026-12-30-solid-bottoms.md) — The bottom of a solid block is drawn (**built**): which faces are turned for a picture, what stays, every case in a table, and what it costs
 - [2026-12-30-drive-joins-road.md](2026-12-30-drive-joins-road.md) — The drive of the small site joins the road with rounded corners (**built**, PD-051): a lane that widens, a closing piece, the ground below it, three new ops, questions for the owner
   - [pressure-test.md](2026-12-30-drive-joins-road/pressure-test.md) — What broke in draft 1 on climbing roads, in bends and with sloping drives, what held, and the cases with their numbers
