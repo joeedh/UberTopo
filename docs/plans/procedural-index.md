@@ -4,7 +4,8 @@ All documents of the procedural plans and of the plans that followed from them. 
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
 - [2026-12-30-solid-bottoms.md](2026-12-30-solid-bottoms.md) — The bottom of a solid block is drawn (**built**): which faces are turned for a picture, what stays, every case in a table, and what it costs
-- [2026-12-30-drive-joins-road.md](2026-12-30-drive-joins-road.md) — The drive of the small site joins the road with rounded corners (**draft**): a lane that widens, a closing piece, two new ops, questions for the owner
+- [2026-12-30-drive-joins-road.md](2026-12-30-drive-joins-road.md) — The drive of the small site joins the road with rounded corners (**draft 2**): a lane that widens, a closing piece, the ground below it, three new ops, questions for the owner
+  - [pressure-test.md](2026-12-30-drive-joins-road/pressure-test.md) — What broke in draft 1 on climbing roads, in bends and with sloping drives, what held, and the cases with their numbers
 - [2026-12-29-graph-bending.md](2026-12-29-graph-bending.md) — Bending and twisting shapes in a graph (**approved**, PD-049): `shape.twist` and `shape.bend`, which cut the bands they need themselves, stages, questions for the owner, and the claims to check
   - [ops.md](2026-12-29-graph-bending/ops.md) — Inputs, formulas, cuts, rounding, ids, columns and messages of the two ops, and tables of placed parts
   - [measurements.md](2026-12-29-graph-bending/measurements.md) — What a throwaway prototype showed: volumes, about 1,300 random shapes, ids and times
