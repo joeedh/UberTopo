@@ -1,6 +1,7 @@
 # Bending and twisting shapes in a procedural graph
 
-**Status: approved** with all four recommendations and [a check of the volume](#a-check-of-the-volume-in-a-twist) on 2026-12-29 ([PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29)). This is draft 2, after a pressure test. Nothing is built.
+**Status: approved** with all four recommendations and [a check of the volume](#a-check-of-the-volume-in-a-twist) on 2026-12-29 ([PD-049](../procedural-decisions.md#pd-049-shapes-twist-and-bend-in-graphs-2026-12-29)). This is draft 2, after a pressure test.
+**Stage 1 is built:** [cutting and moving a shape](2026-12-29-graph-bending/stage-1-cutting.md). There is no op yet.
 Longer parts: [the ops in detail](2026-12-29-graph-bending/ops.md), [what was measured](2026-12-29-graph-bending/measurements.md) and
 [the pressure test](2026-12-29-graph-bending/pressure-test.md). [What changed since draft 1](#what-the-pressure-test-changed) is below.
 
@@ -92,7 +93,7 @@ Mean and worst error of the volume for 264 random twisted sections (run):
 
 - A twisted face becomes triangles. The middle of a diagonal lies off the true surface by about width · angle per band / 4, with the angle in radians.
 - If both sides of a plate have the same corners, both are off by the same amount, and nothing is wrong. If only one side has windows or bumps, the plate gets thicker or thinner.
-- **Rule:** that distance should be at most 0.15 of the thickness. The error was then at most 1.4 % (run). Above the thickness itself, one direction was refused and the other
+- **Rule:** that distance should be at most 0.15 of the thickness. The error was then at most 1.4 % (run), and 3.7 % for a plate in stage 1. Above the thickness itself, one direction was refused and the other
   gave 4 % to 162 % too much volume.
 - A wall 10 m wide and 30 cm thick, with windows on the outside only, needs about 50 bands for 60 degrees. A solid tower doesn't need this.
 - The ops can't see the thickness, so they can't warn before the move. The guide and the description of `shape.twist` have to say it.
@@ -170,7 +171,7 @@ Added with the approval. It wasn't part of the pressure test, so stage 2 tries i
 
 One pull request each. Every stage updates the guides, `all_ops.txt` and the op's description.
 
-1. **Cutting and moving a shape, without an op** (about 450 lines and 350 of tests)
+1. **Cutting and moving a shape, without an op** (about 450 lines and 350 of tests). **Built,** [outcome](2026-12-29-graph-bending/stage-1-cutting.md)
    - A function in `shape/` that takes a shape, the cuts and a formula, and gives the new shape. The rule for the diagonals takes plain points too.
    - Tests: neighbours share all points, columns and draw keys are copied, faces with holes, corners on or near a cut, a slanted axis, no point moves at angle 0,
      the editor's results stay the same, a bent plate with bumps between the cuts on one side, two shapes that share a wall.

@@ -57,8 +57,8 @@ These formulas hold for points on the cuts and outside the changed part. [Points
 ## After the move
 
 - **Rounding:** each point is rounded once, by `to_steps`. Pieces take it from there, so neighbours agree.
-- **Flat enough:** all points lie within 1 step of the plane through the middle, as in `sweep`. This is tested with 45 degrees in each band and not with the real angle, so that
-  the ids don't depend on the angle. In a bend, upright walls stay whole.
+- **Flat enough:** all points lie within 1 step of the plane through the middle, as in `sweep`. This is tested with 45 and 22.5 degrees in each band, both ways, and not with the real angle, so that
+  the ids don't depend on the angle. ([Stage 1](stage-1-cutting.md#what-differs-from-the-plan) found that 45 degrees alone isn't enough.) In a bend, upright walls stay whole.
 - **Far away:** a point beyond 8,192 m is refused before it is converted to steps, because the number of steps has only 32 bits.
 - **Diagonals** come from the flat face before the move. The two sides of a thin plate then get the same diagonals where their outlines are the same.
   Where they differ, as in a coping that is thin and sticks out to one side, the plate gets thicker or thinner in places. Smaller bands help:
