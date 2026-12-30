@@ -68,13 +68,29 @@ void test_courtyards()
   UT_CHECK(is_text(b.of(kCourt, -2.5), "a -2.5,-2.5 b 22.5,-2.5 c 22.5,16.5 d -2.5,16.5"));
   /* the mouth closes, and a new courtyard is there */
   UT_CHECK(is_text(b.of(kMouth, -1), "a -1,-1 b 11,-1 j 11,4.5 k 11,11 l -1,11 | d 5,4.5 e 5,3 f 3,3 g 3,7 h 5,7"));
+}
 
-  /* just before a courtyard meets the outside, there is an error */
+/* What is narrower than 1 cm after the move is gone, and the corners are still at the distance. */
+void test_narrow()
+{
+  InsetBench b;
   b.of(kCourt, 1.49);
-  UT_CHECK(b.refuses(kCourt, 1.496, "profile.inset: the distance is 1.496 m, but the corner \"p\" is 0.007999"));
-  UT_CHECK(b.refuses(kCourt, 1.496, "m from the side from \"a\" to \"b\", which is less than 1 cm"));
-  UT_CHECK(b.refuses(kCourt, 1.5, "cross or touch"));
-  b.of(kCourt, 1.501);
+  UT_CHECK(b.profile(1).rings() == 2);
+  UT_CHECK(is_text(b.of(kCourt, 1.5), "a 1.5,1.5 p 6.5,1.5 s 6.5,8.5 r 13.5,8.5 a:2 13.5,1.5 b 18.5,1.5 c 18.5,12.5 "
+                                      "d 1.5,12.5"));
+  UT_CHECK(is_text(b.of(kMouth, -0.5), "a -0.5,-0.5 b 10.5,-0.5 j 10.5,4.5 k 10.5,10.5 l -0.5,10.5 | d 5.5,4.5 "
+                                       "e 5.5,2.5 f 2.5,2.5 g 2.5,7.5 h 5.5,7.5"));
+  const Corners ell = lettered({{0, 0}, {10, 0}, {10, 5}, {6, 5}, {6, 14}, {0, 14}});
+  UT_CHECK(is_text(b.of(ell, 2.5), "a 2.5,2.5 d 3.5,2.5 e 3.5,11.5 f 2.5,11.5"));
+  /* a wing in the middle of a side */
+  const Corners tee = lettered({{0, 0}, {18, 0}, {18, 8}, {12, 8}, {12, 14}, {8, 14}, {8, 8}, {0, 8}});
+  UT_CHECK(is_text(b.of(tee, 2), "a 2,2 b 16,2 c 16,6 g 10,6 h 2,6"));
+  for (const double distance : {1.4951, 1.496, 1.4999}) {
+    b.of(kCourt, distance);
+    const Profile &p = b.profile(1);
+    UT_CHECK(p.rings() == 1 && p.size() == 8 && std::fabs(p.x(0) - distance) < 1e-9 &&
+             std::fabs(p.x(p.next(0)) - (8 - distance)) < 1e-9 && std::fabs(p.y(p.next(0)) - distance) < 1e-9);
+  }
 }
 
 /* Many things that happen at the same time and place. */
@@ -197,7 +213,7 @@ void test_refusals()
   InsetBench b;
   b.of(kRooms, 0.25);
   UT_CHECK(b.refuses(kRooms, 0.496, "which is less than 1 cm"));
-  for (const double distance : {0.501, 0.75, 1.75, 2.5, 100.0}) {
+  for (const double distance : {0.5, 0.501, 0.75, 1.75, 2.5, 100.0}) {
     UT_CHECK(b.refuses(kRooms, distance, "m, but at 0.5 m the outline falls apart, and a profile holds only one."));
   }
   UT_CHECK(b.refuses(kRooms, 0.75, "profile.inset: the distance is 0.75 m, but at 0.5 m"));
@@ -245,11 +261,11 @@ void test_random_blocks()
         ends++;
         continue;
       }
+      double nearest = 1;
+      for (const double event : cells.events()) {
+        nearest = std::min(nearest, std::fabs(event - std::fabs(distance)));
+      }
       if (!b.attempt()) {
-        double nearest = 1;
-        for (const double event : cells.events()) {
-          nearest = std::min(nearest, std::fabs(event - std::fabs(distance)));
-        }
         const std::string why = b.r.error.describe().c_str();
         UT_CHECK(nearest < 0.0051 && (why.find("less than 1 cm") != std::string::npos ||
                                       why.find("cross or touch") != std::string::npos));
@@ -257,8 +273,10 @@ void test_random_blocks()
         continue;
       }
       const OutlineCells::Moved want = cells.moved(distance);
-      UT_CHECK(want.parts == 1 && b.profile(1).rings() == want.holes + 1);
-      UT_CHECK(std::fabs(profile_area(b.profile(1)) - want.area) < 1e-6);
+      /* beside an event, what is narrower than 1 cm can be missing */
+      const bool beside = nearest < 0.0056;
+      UT_CHECK(want.parts == 1 && (beside || b.profile(1).rings() == want.holes + 1));
+      UT_CHECK(std::fabs(profile_area(b.profile(1)) - want.area) < (beside ? 1 : 1e-6));
       made++;
     }
   }
@@ -404,6 +422,7 @@ int main(int argc, char **argv)
   }
   test_blocks();
   test_courtyards();
+  test_narrow();
   test_equal_events();
   test_corners();
   test_keys();

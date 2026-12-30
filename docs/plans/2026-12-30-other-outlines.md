@@ -90,7 +90,7 @@ op profile.inset 1 exact in profile:profile in distance:float out profile:profil
 - **Corners stay sharp.** At a corner of 10 degrees, the new corner is 11 times the distance away.
 - **Keys:** a corner keeps its key as long as the side that starts there is left. If a side is cut into pieces, the first keeps the key, and the others get it with `:2`, `:3` and so on behind it. Numbers that another corner already has are skipped. Ids follow from the side's id and the piece's number.
 - **A side shorter than 1 cm** is what `profile.make` refuses, and it happens just before a side vanishes (15 of 5,648 moves [run]). The op leaves such a side out and lets its neighbours meet, if that moves the corner by 5 cm at most [not run].
-- **Some distances in between still give an error.** Just before a courtyard meets the outside, less than 1 cm is left between them, and `profile.make`'s checks refuse that. With a courtyard 3 m from a wall, 1.49 m and 1.501 m work, but 1.496 m doesn't [run].
+- **Some distances in between still give an error.** Just before a courtyard meets the outside, less than 1 cm is left between them, and `profile.make`'s checks refuse that. With a courtyard 3 m from a wall, 1.49 m and 1.501 m work, but 1.496 m doesn't [run]. *Changed after building:* this error is left only just before the outline falls apart or vanishes ([how](2026-12-30-other-outlines/stage-1-insets.md#fixed-later)).
 
 | Refused | Why |
 |---|---|

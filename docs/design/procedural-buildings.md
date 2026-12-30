@@ -87,7 +87,7 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 
 **What can change on the way:**
 
-- A side vanishes when its neighbours meet. A narrow wing at the edge vanishes once the distance is more than half its width.
+- A side vanishes when its neighbours meet. A narrow wing at the edge vanishes once the distance reaches half its width. A wing or a gap that would be narrower than 1 cm counts as gone.
 - A courtyard can meet the outside, and becomes part of the outer edge. Outwards, a courtyard can vanish, and a yard with a narrow mouth can become a courtyard.
 - A side that gets shorter than 1 cm is left out if its two neighbours can meet instead, no more than 5 cm away.
 
@@ -99,7 +99,7 @@ Status: **built** by [plan 5](../plans/2026-12-24-simple-building-outcome.md), m
 |---|---|
 | "at 0.5 m the outline falls apart, and a profile holds only one" | Stay below the distance that is named. Two rooms with a corridor 1 m wide between them fall apart at 0.5 m |
 | "at 4 m nothing is left of the outline" | Stay below the distance that is named |
-| "which is less than 1 cm", or "cross or touch" | Two parts of the result are too close to each other. Change the distance by about 1 cm |
+| "which is less than 1 cm", or "cross or touch" | Two parts of the result are too close to each other, nearly always because the outline is about to fall apart or to vanish. Use a smaller distance |
 | "only 256 are allowed" | Use fewer corners |
 | "no result without faults was found" | Change the distance a little, or use fewer corners. It came up in none of about 40,000 random outlines |
 

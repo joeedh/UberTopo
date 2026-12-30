@@ -33,6 +33,9 @@ struct Ring {
 
 /* How far a corner may move when a short side beside it is left out. */
 constexpr double kMostShift = 0.05;
+/* If parts of the result are too close together, how much further to look for what vanishes or meets there. A wing or a
+ * gap 1 cm wide is gone after another 5 mm. */
+constexpr double kLookAhead[] = {0.001, 0.0055};
 /* The calculation joins what is within a fraction of a millimetre, so an exact corner lies close to its corner. */
 constexpr double kMostError = 0.01;
 
@@ -119,11 +122,41 @@ static bool leave_out_side(Vector<Joint> &ring, const Vector<Line> &lines)
   return true;
 }
 
-/* The rings of what is left, the way round that the old outline has. */
+/* Puts a corner that was found a little further on where it belongs. False if it is too far away, or if its sides lie
+ * beside each other without meeting. */
+static bool put_back(Joint &j, const Vector<Line> &lines)
+{
+  const Line &before = lines[j.before], &after = lines[j.side];
+  PlaneVector at;
+  if (!meet(before, after, at)) {
+    at = before.at + before.along * dot(j.at - before.at, before.along);
+    if (dot(before.along, after.along) < 0 || std::fabs(dot(at - after.at, left_of(after.along))) > kNearly) {
+      return false;
+    }
+  }
+  const bool near = length(at - j.at) <= kMostShift;
+  j.at = at;
+  return near;
+}
+
+/* Whether every side still runs the way it did. */
+static bool keeps_directions(const Vector<Joint> &ring, const Vector<Line> &lines)
+{
+  for (int i = 0; i < int(ring.size()); i++) {
+    if (dot(ring[(i + 1) % int(ring.size())].at - ring[i].at, lines[ring[i].side].along) <= 0) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/* The rings of what is left, the way round that the old outline has. If the sides went further than `lines`, the
+ * corners are put back, and @p good says whether that worked. */
 static Vector<Vector<Joint>> joints_of(const Skeleton &s, const Vector<int> &side_of, const Vector<Line> &lines,
-                                       bool outwards)
+                                       bool outwards, bool further, bool &good)
 {
   Vector<Vector<Joint>> rings;
+  good = true;
   for (int r = 0; r + 1 < int(s.rest_starts.size()); r++) {
     const int first = s.rest_starts[r], size = s.rest_starts[r + 1] - first;
     Vector<Joint> ring;
@@ -131,13 +164,17 @@ static Vector<Vector<Joint>> joints_of(const Skeleton &s, const Vector<int> &sid
       const FrontCorner &c = s.rest[outwards ? first + size - 1 - i : first + i];
       Joint j{c.at, side_of[outwards ? c.out : c.in], side_of[outwards ? c.in : c.out]};
       PlaneVector exact;
-      if (meet(lines[j.before], lines[j.side], exact) && length(exact - j.at) <= kMostError) {
+      if (further) {
+        good = put_back(j, lines) && good;
+      }
+      else if (meet(lines[j.before], lines[j.side], exact) && length(exact - j.at) <= kMostError) {
         j.at = exact;
       }
       ring.append(j);
     }
     while (leave_out_side(ring, lines)) {
     }
+    good = good && (!further || keeps_directions(ring, lines));
     rings.append(std::move(ring));
   }
   return rings;
@@ -183,7 +220,8 @@ static bool is_outer(const Vector<Joint> &ring)
   return area > 0;
 }
 
-MovedOutline move_outline(const Outline &outline, double distance)
+/* The outline moved by @p distance, with the sides that are left after @p ahead more. */
+static MovedOutline move_and_look(const Outline &outline, double distance, double ahead)
 {
   const bool outwards = distance < 0;
   MovedOutline out;
@@ -193,7 +231,7 @@ MovedOutline move_outline(const Outline &outline, double distance)
   out.fault = MovedOutline::NoResult;
   for (const double tolerance : kSkeletonTolerances) {
     const char *why = nullptr;
-    if (make_skeleton(front, SkeletonOptions{tolerance, std::fabs(distance)}, s, why)) {
+    if (make_skeleton(front, SkeletonOptions{tolerance, std::fabs(distance) + ahead}, s, why)) {
       out.fault = MovedOutline::None;
       break;
     }
@@ -213,7 +251,12 @@ MovedOutline move_outline(const Outline &outline, double distance)
   }
 
   const Vector<Line> lines = moved_lines(outline, distance);
-  const Vector<Vector<Joint>> joints = joints_of(s, side_of, lines, outwards);
+  bool good = true;
+  const Vector<Vector<Joint>> joints = joints_of(s, side_of, lines, outwards, ahead > 0, good);
+  if (!good) {
+    out.fault = MovedOutline::NoResult;
+    return out;
+  }
   Vector<Ring> rings = number_pieces(joints, lines, outline);
   int outer = 0;
   for (int i = 0; i < int(rings.size()); i++) {
@@ -242,6 +285,37 @@ MovedOutline move_outline(const Outline &outline, double distance)
   }
   out.starts.append(int(out.corners.size()));
   return out;
+}
+
+/* Whether a profile can hold it. */
+static bool has_no_faults(const MovedOutline &moved)
+{
+  Outline outline;
+  for (const MovedCorner &c : moved.corners) {
+    outline.points.append(c.at);
+  }
+  outline.starts = moved.starts;
+  return check_outline(outline, kLeastLength - kNearly).kind == OutlineFault::None;
+}
+
+MovedOutline move_outline(const Outline &outline, double distance)
+{
+  MovedOutline first = move_and_look(outline, distance, 0);
+  if (first.fault == MovedOutline::FallsApart || first.fault == MovedOutline::NothingLeft ||
+      (first.fault == MovedOutline::None && has_no_faults(first)))
+  {
+    return first;
+  }
+  for (const double ahead : kLookAhead) {
+    MovedOutline next = move_and_look(outline, distance, ahead);
+    const bool ends = next.fault == MovedOutline::FallsApart || next.fault == MovedOutline::NothingLeft;
+    if ((ends && next.distance <= std::fabs(distance) + kNearly) ||
+        (next.fault == MovedOutline::None && has_no_faults(next)))
+    {
+      return next;
+    }
+  }
+  return first;
 }
 
 } // namespace ubertopo::shape
