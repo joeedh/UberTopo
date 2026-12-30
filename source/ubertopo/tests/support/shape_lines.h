@@ -17,10 +17,11 @@ namespace ubertopo::test {
 using shape::Measured;
 using shape::Path;
 
-/** All ops of the product, and `height.rows`, which makes a table with the columns `distance` and `height`. */
+/** All ops of the product, and `height.rows`, which makes a table with the columns `distance` and `height`. Each thread
+ * has its own, because no two threads may share one: Shared doesn't count its holders for more than one thread. */
 inline const OpTable &line_table()
 {
-  static const OpTable table = [] {
+  static thread_local const OpTable table = [] {
     OpTable t = make_product_table();
     string why;
     ListDef height;
