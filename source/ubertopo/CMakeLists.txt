@@ -122,6 +122,7 @@ add_library(ubertopo_shape STATIC
   shape/draw/tessellated_body.cc
   shape/faces/extrude.cc shape/faces/openings.cc shape/faces/openings_check.cc shape/faces/roof.cc
   shape/faces/roof_slopes.cc shape/faces/shape.cc shape/faces/shape_faces.cc shape/faces/shape_maker.cc shape/faces/shape_ops.cc
+  shape/implicit/implicit_body.cc
   shape/join/join_parts.cc shape/join/placed_part.cc shape/join/realize.cc
   shape/overlap/part_overlaps.cc shape/overlap/part_solid.cc
   shape/path/alignment_ops.cc shape/path/bends.cc shape/path/chords.cc shape/path/footprints.cc
@@ -134,7 +135,8 @@ add_library(ubertopo_shape STATIC
   shape/skeleton/wavefront.cc
   shape/sweep/face_cross.cc shape/sweep/mirror.cc shape/sweep/revolve.cc shape/sweep/sweep.cc shape/sweep/sweep_ops.cc
   shape/wire/wire.cc shape/wire/wire_list.cc shape/wire/wire_tube.cc)
-target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg)
+target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo_curves ubertopo_csg
+                      ubertopo_implicit_mesh)
 
 # gen/: what makes one kind of thing for the ops of graphs, each in a target of its own and without coredcc (DEC-027).
 # ubertopo_generators has the table with all ops of the product.
@@ -214,7 +216,7 @@ endif()
 # implicit/mesh/: closed triangle meshes of implicit surfaces (plan 2026-12-30-implicit-mesher). A run part: no coredcc.
 add_library(ubertopo_implicit_mesh STATIC implicit/mesh/bad_pairs.cc implicit/mesh/clean.cc implicit/mesh/contour.cc
             implicit/mesh/cycles.cc implicit/mesh/divide.cc implicit/mesh/mesher.cc implicit/mesh/pieces.cc
-            implicit/mesh/repair.cc)
+            implicit/mesh/repair.cc implicit/mesh/small_places.cc)
 target_link_libraries(ubertopo_implicit_mesh PUBLIC ubertopo_implicit ubertopo_topo)
 
 # dcc/: Editor transactions as coredcc commands (plan 2026-11-29-delegated-undo).

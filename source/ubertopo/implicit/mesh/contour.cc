@@ -418,6 +418,11 @@ bool find_crossings(const MeshInput &input, int64_t most_triangles, Crossings &c
   if (!fault) {
     gather(cubes, found, crossings);
   }
+  if (!fault || fault.kind == MeshFault::Kind::nothing_there) {
+    for (const CubeResult &r : cubes) {
+      crossings.kept_cubes.append(r.cube);
+    }
+  }
   return !fault;
 }
 
@@ -537,7 +542,7 @@ void place_vertices(const MeshInput &input, const Crossings &crossings, const Bl
 {
   const auto place_block = [&](int32_t number) {
     const Block &block = crossings.blocks[number];
-    Surroundings around(map, block);
+    Surroundings around(map, block.first);
     for (int c = 0; c < kCellsInBlock; c++) {
       const CellCycles &cycles = cell_cycles(block.signs[c], block.joined[c]);
       const int cell[3] = {c / 16, c / 4 % 4, c % 4};
@@ -690,7 +695,7 @@ void make_triangles(const MeshInput &input, const Crossings &crossings, const Bl
 {
   const auto block_quads = [&](QuadSplitter &splitter, int32_t number) {
     const Block &block = crossings.blocks[number];
-    Surroundings around(map, block);
+    Surroundings around(map, block.first);
     int32_t crossing = block.first_crossing;
     for (int axis = 0; axis < 3; axis++) {
       for (uint64_t rest = block.crossed[axis]; rest; rest &= rest - 1, crossing++) {

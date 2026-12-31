@@ -6,6 +6,7 @@
  *     --divide 2         cells of the experiment's size divided by this (1)
  *     --threads 1        (4)
  *     --repeats 5        runs for each model, of which the median is printed (1)
+ *     --body 1           0: only the mesh before the rounding. 1: also the way to the body. 2: also the full check (0)
  *     --data <folder>    of the models' text files
  *     --out <folder>     writes <model>.mesh there
  *
@@ -25,7 +26,9 @@
 #include <vector>
 
 #include "support/implicit_model.h"
-#include "ubertopo/implicit/mesh/mesher.h"
+#include "ubertopo/implicit/mesh/clean.h"
+#include "ubertopo/implicit/mesh/small_places.h"
+#include "ubertopo/shape/implicit/implicit_body.h"
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -38,6 +41,7 @@
 
 using namespace implicit_test;
 using namespace ubertopo::implicit;
+namespace shape = ubertopo::shape;
 
 namespace {
 
@@ -58,7 +62,7 @@ double peak_memory()
 struct Options {
   std::vector<std::string> models{std::begin(kModelNames), std::end(kModelNames)};
   std::string data = UT_IMPLICIT_DATA_DIR, out;
-  int divide = 1, threads = 4, repeats = 1;
+  int divide = 1, threads = 4, repeats = 1, body = 0;
 };
 
 bool read_options(int argc, char **argv, Options &options)
@@ -81,8 +85,9 @@ bool read_options(int argc, char **argv, Options &options)
       int *to = name == "--divide"    ? &options.divide
                 : name == "--threads" ? &options.threads
                 : name == "--repeats" ? &options.repeats
+                : name == "--body"    ? &options.body
                                       : nullptr;
-      if (!to || (*to = atoi(value)) < 1) {
+      if (!to || (*to = atoi(value)) < (to == &options.body ? 0 : 1)) {
         return false;
       }
     }
@@ -109,6 +114,96 @@ bool write_mesh(const std::string &path, const ContourMesh &mesh)
   ok &= write(file, mesh.corners.data(), mesh.corners.size());
   ok &= write(file, mesh.face_keys.data(), mesh.face_keys.size());
   return fclose(file) == 0 && ok;
+}
+
+/** Times of the steps, each the median of several runs. */
+class Steps {
+public:
+  explicit Steps(int repeats) : repeats_(repeats) {}
+
+  /** Calls run(). @p prepare gives it a fresh start, and isn't measured. */
+  template <typename Prepare, typename Run> void add(const char *name, Prepare prepare, Run run)
+  {
+    std::vector<double> times;
+    for (int i = 0; i < repeats_; i++) {
+      prepare();
+      const auto begin = std::chrono::steady_clock::now();
+      run();
+      times.push_back(std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count());
+    }
+    std::sort(times.begin(), times.end());
+    printf("  %-28s %7.3f s, at most %.0f MB so far\n", name, times[times.size() / 2], peak_memory());
+  }
+
+private:
+  int repeats_;
+};
+
+/** The steps that make_implicit_body() goes through, and then all of it at once. */
+bool measure_steps(const Model &model, const MeshOptions &options, const ContourMesh &contour, int repeats, bool check)
+{
+  const double steps = options.meters_per_unit * 8192, cell = options.cell * steps;
+  Steps out(repeats);
+  const auto nothing = [] {};
+  MeshReport report;
+  MeshFault fault;
+  {
+    MeshInput input{model};
+    std::copy_n(options.lo, 3, input.space.lo);
+    std::copy_n(options.hi, 3, input.space.hi);
+    input.threads = options.threads;
+    Crossings crossings;
+    if (!make_grid(options.lo, options.hi, options.cell, input.grid) ||
+        !find_crossings(input, options.most_triangles, crossings, fault))
+    {
+      return false;
+    }
+    out.add("places of small things", [&] { report.small_places = {}; },
+            [&] { find_small_places(input, crossings, most_small_cells(crossings), report.small_places); });
+  }
+  CellGrid grid{{}, cell};
+  for (int a = 0; a < 3; a++) {
+    grid.corner[a] = grid_origin(options.lo[a], options.cell) * steps;
+  }
+  TriangleMesh rounded, mesh;
+  Pieces found, pieces;
+  out.add("rounding, pieces", nothing, [&] {
+    round_to_grid(contour, grid, rounded);
+    find_pieces(contour, found);
+  });
+  CleanReport cleaned;
+  CleanFault left;
+  bool ok = true;
+  out.add(
+      "repair, check of the pieces",
+      [&] {
+        mesh = rounded;
+        pieces = found;
+        cleaned = {};
+      },
+      [&] { ok = clean_mesh(mesh, cell, pieces, cleaned, left); });
+  if (!ok) {
+    return false;
+  }
+  printf("  %u bad pairs, %u collapsed, %u moved, %u joined, %u dropped; %d pieces; %lld small places%s\n",
+         cleaned.repair.bad_pairs, cleaned.repair.collapsed, cleaned.repair.moved, cleaned.repair.joined,
+         cleaned.flat_or_inverted + cleaned.nested_wrongly, int(pieces.list.size()), (long long)report.small_places.count,
+         report.small_places.searched_all ? "" : ", not all searched");
+  shape::ImplicitBodyNames names;
+  names.whole = {"model", "stone"};
+  shape::Body body;
+  shape::ImplicitBodyFault refused;
+  const auto fresh = [&] { body = {}; };
+  out.add("body", fresh, [&] { ok = ok && body_of_mesh(mesh, pieces, names, false, 1, body, refused); });
+  out.add("everything", fresh, [&] { ok = ok && make_implicit_body(model, options, names, false, body, report, refused); });
+  if (check) {
+    out.add("everything with full check", fresh,
+            [&] { ok = ok && make_implicit_body(model, options, names, true, body, report, refused); });
+  }
+  if (!ok) {
+    printf("  no body: %s%s\n", refused.mesh.message(), refused.text.c_str());
+  }
+  return ok;
 }
 
 } // namespace
@@ -154,6 +249,7 @@ int main(int argc, char **argv)
     printf("%s: %zu vertices, %zu triangles, median %.3f s, best %.3f s, at most %.0f MB so far%s\n", name.c_str(),
            mesh.vertices.size(), mesh.triangle_count(), times[times.size() / 2], times[0], peak_memory(),
            report.cut_off_at_box ? ", cut off at its box" : "");
+    ok = (!options.body || measure_steps(model, mesh_options, mesh, options.repeats, options.body > 1)) && ok;
     if (!options.out.empty() && !write_mesh(options.out + "/" + name + ".mesh", mesh)) {
       fprintf(stderr, "%s: can't be written to %s\n", name.c_str(), options.out.c_str());
       ok = false;

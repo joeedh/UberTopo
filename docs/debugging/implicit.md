@@ -57,3 +57,19 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Cause:** where a moved vertex folds its own fan, a triangle of the fan nearly always hits one outside the fan too, and that alone rules the change out.
 - **Fix / technique:** a constructed case, `test_own_triangles` in `test_implicit_repair.cc`: a flat, L-shaped fan that can only be folded onto itself.
 - **How to spot it:** take each check out for a moment and see whether a test fails.
+
+## The repair of a contoured mesh takes minutes
+
+- **Symptom:** `make_mesh()` hardly ends for a small model of waves or noise. With 28 cells on each axis it took 30 s, and ended with `cant_be_repaired`.
+- **Cause:** the waves were about two cells long, so the surface crossed itself everywhere: 15,600 bad pairs in one small mesh. For half of them no change helps. Each of these costs about a millisecond, and is tried
+  again in every round.
+- **Fix / technique:** the repair ends after 1,000 tries that found no change (`kMostHopeless` in `implicit/mesh/repair.cc`). Repairs that succeed had 8 of them at most, in 600 random graphs, 22 models and the damaged meshes of
+  `test_implicit_repair`.
+- **How to spot it:** print the number of bad pairs. The models of the experiment have about 100.
+
+## Two equal faults differ in `memcmp`
+
+- **Symptom:** `test_implicit_mesh` says that one thread and four give different `MeshFault`s, though all their numbers are equal.
+- **Cause:** there are unused bytes between the kind and the place. An assignment from a temporary object needn't copy or clear them.
+- **Fix / technique:** compare with `==`.
+- **How to spot it:** the struct has a small member before a larger one.

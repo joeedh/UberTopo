@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "ubertopo/implicit/eval/graph.h"
+#include "ubertopo/implicit/mesh/pieces.h"
 #include "ubertopo/implicit/mesh/triangle_mesh.h"
 
 namespace ubertopo::implicit {
@@ -17,11 +18,30 @@ struct MeshOptions {
   double meters_per_unit = 1;
   int threads = 1; /* the result doesn't depend on it */
   int64_t most_triangles = 1'000'000;
+  bool find_small = true; /* fills MeshReport::small_places, which can take 40 % of all the time */
+};
+
+/** Where something may be missing because it is smaller than a cell. This finds small things apart from the rest, and
+ * holes in walls only if the wall is thicker than a cell. */
+struct SmallPlaces {
+  static constexpr int kMostListed = 20;
+  /** A box around cells that touch each other, in the model's units. */
+  struct Place {
+    double lo[3], hi[3];
+  };
+  util::Vector<Place> largest; /* the one with the most cells first */
+  int64_t count = 0;        /* also those that aren't listed */
+  bool searched_all = true; /* false: there were too many cells to look at, so the list has only a part */
 };
 
 struct MeshReport {
   /** The surface reached the border of its space and was closed there. */
   bool cut_off_at_box = false;
+  /** Vertices that were moved by a step of the grid or more, or joined, because the rounding had made triangles meet. */
+  uint32_t repairs = 0;
+  /** Bubbles that were left out: they became flat, or are smaller than a cell and can't be where they are. */
+  uint32_t dropped_pieces = 0;
+  SmallPlaces small_places;
 };
 
 struct MeshFault {
@@ -36,22 +56,38 @@ struct MeshFault {
     too_many_triangles,
     nothing_there,
     not_a_number,
+    cant_be_repaired,
+    solid_in_solid,
+    hollow_in_hollow,
+    hollow_in_nothing,
+    nothing_left,
   };
   Kind kind = Kind::none;
-  double at[3] = {}; /* the place, in the model's units. Only for not_a_number */
-  double cell = 0;   /* about the smallest that would fit, in the model's units. Only for too_many_triangles */
+  /** The place, in the model's units, for the kinds from nothing_there on. */
+  double at[3] = {};
+  /** cant_be_repaired: faults near the place. nothing_there: MeshReport::small_places.count, and the place is that of
+   * the largest one. If it is 0, there is none. */
+  int64_t count = 0;
+  double cell = 0; /* about the smallest that would fit, in the model's units. Only for too_many_triangles */
 
   explicit operator bool() const
   {
     return kind != Kind::none;
   }
+  bool operator==(const MeshFault &) const = default;
   /** One sentence for the user, without the numbers above. */
   const char *message() const;
 };
 
-/** Steps 1 to 4 of the plan: the mesh before the rounding. False if there is a fault, and then @p mesh is empty.
+/** The surface of @p model as a mesh on the grid of a body: closed, manifold, without triangles that meet wrongly, and
+ * with solids and hollows that alternate from outside to inside. False if there is a fault. Then the mesh is empty, but
+ * the report can have small places. */
+bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mesh, Pieces &pieces, MeshReport &report,
+               MeshFault &fault);
+
+/** Its first part, before the rounding: steps 1 to 4 of the plan. Fills only MeshReport::cut_off_at_box.
  *
- * The coordinates of its vertices are in cells from grid_origin() (divide.h). No triangle has an owner yet. */
+ * The coordinates of the vertices are in cells from grid_origin() (divide.h). */
 bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &mesh, MeshReport &report,
                   MeshFault &fault);
 

@@ -132,7 +132,7 @@ BlockMap::BlockMap(const util::Vector<Block> &blocks)
 
 static constexpr int32_t kUnknown = -2;
 
-Surroundings::Surroundings(const BlockMap &map, const Block &block) : map_(map), block_(block)
+Surroundings::Surroundings(const BlockMap &map, const int32_t (&first)[3]) : map_(map), first_(first)
 {
   for (int32_t &b : blocks_) {
     b = kUnknown;
@@ -145,8 +145,8 @@ CellPlace Surroundings::cell(int x, int y, int z)
   const int bx = at[0] / kBlockCells, by = at[1] / kBlockCells, bz = at[2] / kBlockCells;
   int32_t &block = blocks_[(bx * 3 + by) * 3 + bz];
   if (block == kUnknown) {
-    const int32_t first[3] = {block_.first[0] + (bx - 1) * kBlockCells, block_.first[1] + (by - 1) * kBlockCells,
-                              block_.first[2] + (bz - 1) * kBlockCells};
+    const int32_t first[3] = {first_[0] + (bx - 1) * kBlockCells, first_[1] + (by - 1) * kBlockCells,
+                              first_[2] + (bz - 1) * kBlockCells};
     block = first[0] < 0 || first[1] < 0 || first[2] < 0 ? -1 : map_.find(first[0], first[1], first[2]);
   }
   return {block, Block::cell(at[0] % kBlockCells, at[1] % kBlockCells, at[2] % kBlockCells)};

@@ -22,6 +22,8 @@ struct Crossings {
   util::Vector<Block> blocks; /* those with a change of sign. The order depends only on their place */
   util::Vector<Crossing> all; /* numbered as in Block::crossing() */
   bool cut_off_at_box = false;
+  /** The cubes with blocks that may hold surface, also if there is none (MeshFault::Kind::nothing_there). */
+  util::Vector<int64_t> kept_cubes;
 };
 
 /** What all steps need. */
@@ -29,7 +31,7 @@ struct MeshInput {
   const Model &model;
   Space space;
   Grid grid;
-  int threads;
+  int threads = 1;
   int64_t most_blocks = 4'000'000; /* to be sampled. More only show that the formula has no useful bounds */
 };
 

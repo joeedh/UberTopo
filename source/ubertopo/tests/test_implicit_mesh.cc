@@ -528,7 +528,7 @@ void test_not_a_number()
     for (int round = 0; round < 5; round++) {
       options.threads = 4;
       const Result many = mesh_of(f, options);
-      test_assert(memcmp(&one.fault, &many.fault, sizeof(MeshFault)) == 0);
+      test_assert(one.fault == many.fault);
     }
   };
   {

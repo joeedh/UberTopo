@@ -191,6 +191,16 @@ ut_test_definition(test_implicit_eval UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOUR
 ut_test(test_implicit_mesh.cc implicit_mesh ubertopo_implicit_mesh)
 ut_test_definition(test_implicit_mesh UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 ut_test(test_implicit_repair.cc implicit_mesh ubertopo_implicit_mesh ubertopo_topo)
+# shape/implicit: from a model to a body
+ut_test(test_implicit_body.cc implicit_body ubertopo_shape ubertopo_implicit_mesh)
+ut_test(test_implicit_mesh_smoke.cc implicit_body ubertopo_shape ubertopo_implicit_mesh)
+ut_test_definition(test_implicit_mesh_smoke UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
+
+set(UT_SAMPLE_OF_test_implicit_models --sample 5 0)
+ut_test(test_implicit_models.cc long ubertopo_shape ubertopo_implicit_mesh)
+ut_test_definition(test_implicit_models UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
+set(UT_SAMPLE_OF_test_implicit_random --sample 10 0)
+ut_test(test_implicit_random.cc long ubertopo_shape ubertopo_implicit_mesh)
 
 # Compile-fail tests (litestl's pattern): each snippet must be rejected with
 # the expected diagnostic; the control snippets must compile.
@@ -472,6 +482,8 @@ set_tests_properties(test_road_terrain PROPERTIES LABELS long)
 set_tests_properties(test_uv_cases_long PROPERTIES LABELS long)
 set_tests_properties(test_tri_distance_long PROPERTIES LABELS long)
 set_tests_properties(test_clearance_long PROPERTIES LABELS long)
+set_tests_properties(test_implicit_models PROPERTIES LABELS long)
+set_tests_properties(test_implicit_random PROPERTIES LABELS long)
 set_tests_properties(test_overlap_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_lscm_long PROPERTIES LABELS long)
 set_tests_properties(test_uv_expect_tutte_long PROPERTIES LABELS long)
@@ -570,7 +582,9 @@ set(ut_san_slow
   # 0.3 s in Release, 2 s with gcc under each of ASan and TSan (2026-12-31)
   test_implicit_mesh
   # 1.6 s in Release (2026-12-31); not yet measured under a sanitizer
-  test_implicit_repair)
+  test_implicit_repair
+  # 2.6 s in Release, 37 to 57 s with gcc under each sanitizer (2026-12-31)
+  test_implicit_body)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.
@@ -682,9 +696,9 @@ add_executable(ut_bench_implicit bench_implicit.cc)
 target_link_libraries(ut_bench_implicit PRIVATE ubertopo_implicit platform)
 target_compile_definitions(ut_bench_implicit PRIVATE UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 
-# The mesher: times, memory, and meshes as files.
+# The mesher and the body made of its mesh: times, memory, and meshes as files.
 add_executable(ut_bench_implicit_mesh bench_implicit_mesh.cc)
-target_link_libraries(ut_bench_implicit_mesh PRIVATE ubertopo_implicit_mesh platform)
+target_link_libraries(ut_bench_implicit_mesh PRIVATE ubertopo_shape ubertopo_implicit_mesh platform)
 target_compile_definitions(ut_bench_implicit_mesh PRIVATE
   UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 

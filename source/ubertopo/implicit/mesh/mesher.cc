@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include "ubertopo/implicit/mesh/clean.h"
 #include "ubertopo/implicit/mesh/contour.h"
 #include "ubertopo/implicit/mesh/cycles.h"
+#include "ubertopo/implicit/mesh/small_places.h"
 
 namespace ubertopo::implicit {
 
@@ -37,9 +39,22 @@ const char *MeshFault::message() const
     case Kind::too_many_triangles:
       return "the mesh would have too many triangles; use larger cells";
     case Kind::nothing_there:
-      return "there is no surface in the space of the model";
+      return count ? "there is no surface in the space of the model, but something smaller than a cell may be there; try "
+                     "smaller cells" :
+                     "there is no surface in the space of the model";
     case Kind::not_a_number:
       return "the formula gives no number at a point in the space of the model";
+    case Kind::cant_be_repaired:
+      return "the surface is so thin, or so close to itself, that it crosses itself on the grid of a body; try cells of "
+             "another size, or make that part thicker";
+    case Kind::solid_in_solid:
+      return "a solid lies directly inside another one; try cells of another size";
+    case Kind::hollow_in_hollow:
+      return "a hollow lies directly inside another one; try cells of another size";
+    case Kind::hollow_in_nothing:
+      return "a hollow lies outside of all solids; try cells of another size";
+    case Kind::nothing_left:
+      return "the model is so small or thin that nothing is left of it on the grid of a body";
   }
   return "";
 }
@@ -76,27 +91,22 @@ template <typename T> static void set_size(util::Vector<T> &v, size_t size)
   v.template resize<false>(size);
 }
 
-bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &mesh, MeshReport &report,
-                  MeshFault &fault)
+/** What the options say, for the parts of the mesher. False if they can't be used. */
+static bool make_input(const MeshOptions &options, MeshInput &input, MeshFault &fault)
 {
-  mesh = {};
-  report = {};
   fault = {check(options)};
-  if (fault) {
-    return false;
-  }
-  const auto &lo = options.lo, &hi = options.hi;
-  MeshInput input{model, {{lo[0], lo[1], lo[2]}, {hi[0], hi[1], hi[2]}}, {}, std::max(options.threads, 1)};
-  if (!make_grid(lo, hi, options.cell, input.grid)) {
+  if (!fault && !make_grid(options.lo, options.hi, options.cell, input.grid)) {
     fault.kind = MeshFault::Kind::grid_too_large;
-    return false;
   }
-  Crossings crossings;
-  if (!find_crossings(input, std::min(options.most_triangles, kMostTriangles), crossings, fault)) {
-    return false;
-  }
-  report.cut_off_at_box = crossings.cut_off_at_box;
+  std::copy_n(options.lo, 3, input.space.lo);
+  std::copy_n(options.hi, 3, input.space.hi);
+  input.threads = std::max(options.threads, 1);
+  return !fault;
+}
 
+/** Steps 3 and 4. */
+static void make_mesh_of(const MeshInput &input, Crossings &crossings, ContourMesh &mesh)
+{
   const BlockMap map(crossings.blocks);
   join_faces(crossings.blocks, map);
   const size_t vertices = size_t(number_vertices(crossings.blocks)), triangles = 2 * crossings.all.size();
@@ -108,6 +118,112 @@ bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &m
   std::fill_n(mesh.owner.data(), triangles, -1);
   place_vertices(input, crossings, map, mesh);
   make_triangles(input, crossings, map, mesh);
+}
+
+bool make_contour(const Model &model, const MeshOptions &options, ContourMesh &mesh, MeshReport &report,
+                  MeshFault &fault)
+{
+  mesh = {};
+  report = {};
+  MeshInput input{model};
+  Crossings crossings;
+  if (!make_input(options, input, fault) ||
+      !find_crossings(input, std::min(options.most_triangles, kMostTriangles), crossings, fault))
+  {
+    return false;
+  }
+  report.cut_off_at_box = crossings.cut_off_at_box;
+  make_mesh_of(input, crossings, mesh);
+  return true;
+}
+
+static MeshFault::Kind kind_of(CleanFault::Kind kind)
+{
+  switch (kind) {
+    case CleanFault::Kind::Meeting:
+      return MeshFault::Kind::cant_be_repaired;
+    case CleanFault::Kind::SolidInSolid:
+      return MeshFault::Kind::solid_in_solid;
+    case CleanFault::Kind::HollowInHollow:
+      return MeshFault::Kind::hollow_in_hollow;
+    case CleanFault::Kind::HollowInNothing:
+      break;
+  }
+  return MeshFault::Kind::hollow_in_nothing;
+}
+
+/** Steps 1 to 4 and 7. */
+static bool make_contour_and_search(const MeshInput &input, const MeshOptions &options, ContourMesh &mesh,
+                                    MeshReport &report, MeshFault &fault)
+{
+  Crossings crossings;
+  const bool found = find_crossings(input, std::min(options.most_triangles, kMostTriangles), crossings, fault);
+  if (options.find_small && (found || fault.kind == MeshFault::Kind::nothing_there)) {
+    find_small_places(input, crossings, most_small_cells(crossings), report.small_places);
+  }
+  if (!found) {
+    if (fault.kind == MeshFault::Kind::nothing_there && report.small_places.count) {
+      const SmallPlaces::Place &place = report.small_places.largest[0];
+      for (int a = 0; a < 3; a++) {
+        fault.at[a] = (place.lo[a] + place.hi[a]) / 2;
+      }
+      fault.count = report.small_places.count;
+    }
+    return false;
+  }
+  report.cut_off_at_box = crossings.cut_off_at_box;
+  /* The owners will be found here (step 8): one for each of crossings.all. Triangles 2 i and 2 i + 1 get that of
+   * crossing i. */
+  make_mesh_of(input, crossings, mesh);
+  return true;
+}
+
+bool make_mesh(const Model &model, const MeshOptions &options, TriangleMesh &mesh, Pieces &pieces, MeshReport &report,
+               MeshFault &fault)
+{
+  mesh = {};
+  pieces = {};
+  report = {};
+  MeshInput input{model};
+  if (!make_input(options, input, fault)) {
+    return false;
+  }
+  const double steps = options.meters_per_unit * kStepsInMeter, cell = options.cell * steps;
+  const auto fail = [&](MeshFault::Kind kind, const double (&at_step)[3], int64_t count) {
+    fault.kind = kind;
+    for (int a = 0; a < 3; a++) {
+      fault.at[a] = at_step[a] / steps;
+    }
+    fault.count = count;
+    mesh = {};
+    pieces = {};
+    return false;
+  };
+  {
+    ContourMesh contour;
+    if (!make_contour_and_search(input, options, contour, report, fault)) {
+      return false;
+    }
+    const Grid &grid = input.grid;
+    if (!round_to_grid(contour, {{grid.origin[0] * steps, grid.origin[1] * steps, grid.origin[2] * steps}, cell}, mesh)) {
+      fault.kind = MeshFault::Kind::too_far;
+      mesh = {};
+      return false;
+    }
+    /* Which pieces are solid is decided before the rounding, because that can turn a small one inside out. */
+    find_pieces(contour, pieces);
+  }
+  const GridPoint first = mesh.vertices[0];
+  CleanReport cleaned;
+  CleanFault left;
+  if (!clean_mesh(mesh, cell, pieces, cleaned, left)) {
+    return fail(kind_of(left.kind), left.at, left.count);
+  }
+  report.repairs = cleaned.repair.moved + cleaned.repair.joined;
+  report.dropped_pieces = cleaned.flat_or_inverted + cleaned.nested_wrongly;
+  if (!mesh.triangle_count()) {
+    return fail(MeshFault::Kind::nothing_left, {double(first[0].raw), double(first[1].raw), double(first[2].raw)}, 0);
+  }
   return true;
 }
 

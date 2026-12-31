@@ -161,6 +161,8 @@ private:
   Vector<uint32_t> marks_;
   uint32_t mark_ = 0;
 
+  int hopeless_ = 0; /* how many times attempt() found nothing that helps */
+
   /* What attempt() works with, kept here only for its memory. */
   struct Near {
     GridTriangle triangle;
@@ -553,6 +555,10 @@ void Repairer::make(const Change &change)
   }
 }
 
+/* So many faults for which no change helps end the repair. Repairs that succeeded in the tests had met 8 at most. A formula
+ * whose waves are as small as the cells has thousands, and each costs about a millisecond in every round. */
+constexpr int kMostHopeless = 1000;
+
 /** Makes the best change for the fault of triangle @p a, or of @p a and @p b. False if none leaves fewer faults. */
 bool Repairer::attempt(uint32_t a, uint32_t b)
 {
@@ -633,6 +639,7 @@ bool Repairer::attempt(uint32_t a, uint32_t b)
     }
   }
   if (!(best_more < FaultCount())) {
+    hopeless_++;
     return false;
   }
   make(*best);
@@ -665,20 +672,21 @@ bool Repairer::run(FaultPlace &left)
   while (!faults.none()) {
     bool changed = false;
     for (const uint32_t t : faults.collapsed) {
-      while (collapsed_.contains(t) && attempt(t, t)) {
+      while (hopeless_ < kMostHopeless && collapsed_.contains(t) && attempt(t, t)) {
         changed = true;
       }
     }
     for (const BadPair &p : faults.pairs) {
-      while (is_bad(p) && attempt(p.first, p.second)) {
+      while (hopeless_ < kMostHopeless && is_bad(p) && attempt(p.first, p.second)) {
         changed = true;
       }
     }
     list_faults(faults);
-    if (changed) {
+    const bool give_up = hopeless_ >= kMostHopeless && !faults.none();
+    if (changed && !give_up) {
       continue;
     }
-    const uint32_t dropped = drop_flat_and_inverted(mesh_, pieces_, gone_);
+    const uint32_t dropped = give_up ? 0 : drop_flat_and_inverted(mesh_, pieces_, gone_);
     if (!dropped) {
       left = first_place(mesh_, faults, cell_);
       return false;

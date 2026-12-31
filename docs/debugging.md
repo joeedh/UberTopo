@@ -267,3 +267,5 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - Two meshers split a few quads along different diagonals
 - A thin sheet of a contoured mesh can't be repaired
 - A fold within one fan of triangles is hidden from random tests
+- The repair of a contoured mesh takes minutes
+- Two equal faults differ in `memcmp`

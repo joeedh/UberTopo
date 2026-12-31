@@ -133,7 +133,7 @@ void join_faces(util::Vector<Block> &blocks, const BlockMap &map)
         }
         const int at[3] = {place.cell / 16 + (axis == 0), place.cell / 4 % 4 + (axis == 1),
                            place.cell % 4 + (axis == 2)};
-        const CellPlace next = Surroundings(map, blocks[place.block]).cell(at[0], at[1], at[2]);
+        const CellPlace next = Surroundings(map, blocks[place.block].first).cell(at[0], at[1], at[2]);
         if (passed_twice(next) >> lower & 1) {
           blocks[place.block].joined[place.cell] |= uint8_t(1 << upper);
           blocks[next.block].joined[next.cell] |= uint8_t(1 << lower);

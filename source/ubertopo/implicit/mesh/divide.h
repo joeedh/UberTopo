@@ -183,14 +183,15 @@ struct CellPlace {
 /** The cells in and right beside one block. */
 class Surroundings {
 public:
-  Surroundings(const BlockMap &map, const Block &block);
+  /** @p first: the block's lowest cell. The block itself may be one without surface. */
+  Surroundings(const BlockMap &map, const int32_t (&first)[3]);
 
   /** Coordinates from the block's first cell, from -1 to 4. */
   CellPlace cell(int x, int y, int z);
 
 private:
   const BlockMap &map_;
-  const Block &block_;
+  const int32_t (&first_)[3];
   int32_t blocks_[27]; /* looked up when first needed */
 };
 
