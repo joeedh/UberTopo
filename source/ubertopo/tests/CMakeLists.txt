@@ -550,13 +550,15 @@ set(ut_san_slow
   test_shape_move_bands
   # 7 s in Release, 33 s with gcc under ASan and UBSan without optimization (2026-12-30); nearly all of it is the exact check
   test_ops_chamfer_corner
-  # 3.9 s and 2.2 s in Release, mostly the exact check; not yet measured under a sanitizer
+  # 3.9 s and 2.2 s in Release, mostly the exact check. Under sanitizers in CI, 99 to 349 s and 57 to 253 s (2026-12-31)
   test_ops_chamfer_style_random test_ops_chamfer_style
+  # 2 s in Release, 39 to 172 s under sanitizers in CI (2026-12-31)
+  test_ops_chamfer_style_jumps
   # 6 s each in Release. Under ASan and UBSan with gcc, without optimization, 6 s are about a minute (2026-12-30)
   test_ops_chamfer test_ops_chamfer_sweep
-  # 4 s in Release; not yet measured under a sanitizer
+  # 4 s in Release, 255 to 328 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_corners
-  # 5 s in Release; not yet measured under a sanitizer
+  # 5 s in Release, 217 to 300 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_patch_values
   # 4 s in Release, 45 s with gcc under ASan and UBSan without optimization (2026-12-30)
   test_ops_chamfer_material)
