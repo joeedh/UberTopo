@@ -35,6 +35,7 @@ enum class Op : uint8_t {
   either,       /* two conditions */
   where,        /* (condition, value if true, value if false) */
   smooth_union, /* (a, b, k): min(a, b) - max(k - |a - b|, 0)^2 / 4k */
+  mark,         /* passes its argument on and says which part it belongs to; the part's number is a constant */
   /* Shapes: signed distances of the point given by 3 arguments, negative inside. Their numbers are constants. */
   sphere,    /* r */
   ellipsoid, /* half axes a, b, c */

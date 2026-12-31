@@ -212,7 +212,7 @@ inline Formula random_formula(Random &r, int size)
   };
   const auto constant = [&](double a, double b) { return f.constant(r.between(a, b)); };
   while (int(f.nodes.size()) < size) {
-    switch (r.below(20)) {
+    switch (r.below(21)) {
       case 0:
         numbers.append(f.add(Op::add, pick(), r.coin() ? pick() : constant(-1, 1)));
         break;
@@ -270,6 +270,9 @@ inline Formula random_formula(Random &r, int size)
         break;
       case 15:
         numbers.append(f.add(Op::min, pick(), pick()));
+        break;
+      case 16:
+        numbers.append(f.mark(pick(), int32_t(r.below(5))));
         break;
       default: {
         const Op op = r.coin() ? (r.coin() ? Op::sweep : Op::extrude) : Op(int(Op::sphere) + int(r.below(7)));

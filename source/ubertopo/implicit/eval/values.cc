@@ -116,15 +116,17 @@ void Evaluator::values(const Graph &graph, const double *x, const double *y, con
 void Evaluator::all_values(const Graph &graph, const double *x, const double *y, const double *z, int count,
                            double *out)
 {
+  if (count <= kBatch) {
+    batch(graph, x, y, z, count, nullptr, out);
+    return;
+  }
   /* each batch by itself, then moved to its place in the rows of all points */
   const size_t nodes = graph.nodes.size();
-  const size_t most = size_t(std::min(count, kBatch));
-  util::Vector<double> part, root;
-  part.resize<false>(nodes * most);
-  root.resize<false>(most);
+  util::Vector<double> part;
+  part.resize<false>(nodes * kBatch);
   for (int first = 0; first < count; first += kBatch) {
     const int n = std::min(count - first, kBatch);
-    batch(graph, x + first, y + first, z + first, n, root.data(), part.data());
+    batch(graph, x + first, y + first, z + first, n, nullptr, part.data());
     for (size_t i = 0; i < nodes; i++) {
       std::copy_n(part.data() + i * n, n, out + i * count + first);
     }
@@ -233,6 +235,9 @@ void Evaluator::batch(const Graph &graph, const double *x, const double *y, cons
         break;
       case Op::smooth_union:
         three([](double a, double b, double k) { return smooth_union(a, b, k); });
+        break;
+      case Op::mark:
+        one([](double a) { return a; });
         break;
 
       case Op::sphere: {

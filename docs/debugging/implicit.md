@@ -73,3 +73,11 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
 - **Cause:** there are unused bytes between the kind and the place. An assignment from a temporary object needn't copy or clear them.
 - **Fix / technique:** compare with `==`.
 - **How to spot it:** the struct has a small member before a larger one.
+
+## The names of two flush parts are speckled
+
+- **Symptom:** two parts with names have faces in the same plane, and `find_owners` gives single points of the shared face the name of the second part. Without a turn, the whole face has the first name.
+- **Cause:** the values of both parts should be equal there, and then the first part counts. After a turn they differ in the last digits, so rounding decides. In a test with two boxes turned about
+  two axes, 5 % of 40,000 points got the second name.
+- **Fix / technique:** none in `find_owners`: it compares exactly, as the values do. Whoever names faces has to smooth it out over neighboring faces, or the parts have to overlap instead of being flush.
+- **How to spot it:** compare the values of both parts at such a point. They differ only in the last digits.

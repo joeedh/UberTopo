@@ -188,6 +188,7 @@ ut_test(test_shared_sentinel.cc geom ut_shared_probe)
 # implicit/eval: in a group of its own, since it needs nothing else of UberTopo
 ut_test(test_implicit_eval.cc implicit ubertopo_implicit)
 ut_test_definition(test_implicit_eval UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
+ut_test(test_implicit_owner.cc implicit ubertopo_implicit)
 ut_test(test_implicit_mesh.cc implicit_mesh ubertopo_implicit_mesh)
 ut_test_definition(test_implicit_mesh UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 ut_test(test_implicit_repair.cc implicit_mesh ubertopo_implicit_mesh ubertopo_topo)
@@ -584,7 +585,9 @@ set(ut_san_slow
   # 1.6 s in Release (2026-12-31); not yet measured under a sanitizer
   test_implicit_repair
   # 2.6 s in Release, 37 to 57 s with gcc under each sanitizer (2026-12-31)
-  test_implicit_body)
+  test_implicit_body
+  # 0.7 s in Release (2026-12-31); not yet measured under a sanitizer
+  test_implicit_owner)
 set_property(TEST ${ut_san_slow} APPEND PROPERTY LABELS san_slow)
 set_tests_properties(${ut_san_slow} PROPERTIES COST 100)
 # This loop must stay after the last label assignment above (long or san_slow): it reads the labels.

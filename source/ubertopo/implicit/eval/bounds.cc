@@ -194,6 +194,8 @@ Interval Evaluator::node_interval(const Graph &graph, const GraphNode &node, con
       return {box.lo[2], box.hi[2]};
     case Op::constant:
       return {node.value, node.value};
+    case Op::mark:
+      return arg(0);
     case Op::less:
     case Op::less_equal:
       return {arg(0).hi < arg(1).lo ? 1.0 : 0.0, arg(0).lo > arg(1).hi ? 0.0 : 1.0};

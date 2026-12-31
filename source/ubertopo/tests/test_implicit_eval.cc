@@ -138,6 +138,9 @@ Formula single(Random &r, Op op, Vector<double> &special)
       f.add(op, x, y, r.coin() ? f.constant(k) : z);
       return f;
     }
+    case Op::mark:
+      f.mark(x, 3);
+      return f;
     case Op::mul:
       f.add(op, x, r.coin() ? x : y);
       return f;
@@ -617,6 +620,12 @@ void test_input_check()
   test_assert(refused([](Formula &f, int32_t x, int32_t y, int32_t) { f.add(Op::mod, x, y); }));
   test_assert(refused([](Formula &f, int32_t x, int32_t, int32_t) { f.add(Op::mod, x, f.constant(0)); }));
   test_assert(!refused([](Formula &f, int32_t x, int32_t, int32_t) { f.add(Op::mod, x, f.constant(2)); }));
+  /* marks */
+  for (const double part : {-1.0, 0.5, 2147483648.0, double(NAN)}) {
+    test_assert(refused([&](Formula &f, int32_t x, int32_t, int32_t) { f.add(Op::mark, x, -1, -1, {&part, 1}); }));
+  }
+  test_assert(refused([](Formula &f, int32_t x, int32_t, int32_t) { f.add(Op::mark, x); }));
+  test_assert(!refused([](Formula &f, int32_t x, int32_t, int32_t) { f.mark(x, 2147483647); }));
   /* shapes */
   test_assert(shape(Op::sphere, {}) && shape(Op::sphere, {1, 2}) && shape(Op::sphere, {INFINITY}));
   test_assert(shape(Op::ellipsoid, {1, 0, 1}) && !shape(Op::ellipsoid, {1, 1, 1}));

@@ -269,3 +269,4 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A fold within one fan of triangles is hidden from random tests
 - The repair of a contoured mesh takes minutes
 - Two equal faults differ in `memcmp`
+- The names of two flush parts are speckled
