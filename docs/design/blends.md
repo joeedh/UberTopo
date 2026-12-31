@@ -110,6 +110,10 @@ is the angle between the faces' normals. At a 90° edge that is r.
 
 - **Side A** is the face on the left when walking a chain of edges, seen from outside, from its
   end with the smaller ID. A caller can instead name a face, and that face's side is A.
+- **Edges in one straight line** share their side A. `automatic` compares the areas of the line's
+  whole sides (owner, 2026-12-31). So a vertex in the middle of an edge, or a divided face beside
+  it, doesn't change the material
+  ([rules](../plans/2026-12-30-chamfers/remaining-corners.md#side-a-and-the-distances)).
 - **Corner faces** under `automatic`, `side A` or `side B` take the material that most of the
   adjoining blend faces have, with ties going to the larger total area. A corner can be overridden.
 - Other face attributes and the UV layout follow the same source face.

@@ -143,7 +143,8 @@ The long sweep with one seed. "OK" and `TooLong` count calls on the usual bodies
 
 - Sanitizer builds, and compilers other than clang-cl.
 - Holes in the faces around a patch, except for one frame.
-- Open sheets, several fans at a vertex, and edges in one line, which are refused as before.
+- Open sheets and several fans at a vertex, which are refused as before. Edges in one line came later and always count as `point`
+  ([as built](remaining-corners-as-built.md#step-2-edges-in-one-line-the-operator)).
 
 ## Step 3, as built
 

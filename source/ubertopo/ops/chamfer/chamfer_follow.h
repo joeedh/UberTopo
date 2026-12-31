@@ -27,8 +27,8 @@ public:
     return column_;
   }
 
-  /** Sets PlanChamfer::follow and value. */
-  void set(PlanChamfer &c, const std::vector<PlanFace> &faces) const;
+  /** Sets PlanChamfer::follow and value. Needs both sides' areas and ids. */
+  void set(PlanChamfer &c) const;
 
   /** Sets PlanEnd::chamfer, side, like and value. @p beside has the chamfers next to the end face, as indices of
    * Plan::chamfers. If it is empty, all chamfers at the corner count. */

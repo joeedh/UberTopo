@@ -163,6 +163,7 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - A chamfer leaves its plane beside a divided face
 - An unfolded face loses length beside a very short edge
 - A dividing edge ends in the wrong place after its neighbor was moved
+- A divided face makes the corner solver refuse an edge
 
 ## [Topology, attributes and editing](debugging/topology.md)
 

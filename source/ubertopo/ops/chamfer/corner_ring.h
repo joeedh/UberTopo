@@ -137,6 +137,8 @@ struct Ring {
   double rounding = 1e-9;
   /** 1 if every edge is convex, -1 if every edge is concave, seen from the fronts, else 0. */
   int bend = 0;
+  /** ChamferCorner::square */
+  bool square = false;
 
   int size() const
   {

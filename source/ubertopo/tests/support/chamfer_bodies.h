@@ -401,4 +401,48 @@ inline bool divide(Shape &s, const D3 &from, const D3 &to)
   return false;
 }
 
+/* Puts a vertex on every edge that goes through @p p. */
+inline void insert(Shape &s, const D3 &p)
+{
+  if (std::find(s.verts.begin(), s.verts.end(), p) != s.verts.end()) {
+    return;
+  }
+  s.verts.push_back(p);
+  for (auto &face : s.faces) {
+    for (std::vector<uint32_t> &loop : face) {
+      for (size_t i = 0; i < loop.size(); i++) {
+        const D3 &a = s.verts[loop[i]], &b = s.verts[loop[(i + 1) % loop.size()]];
+        if (len(sub(a, p)) + len(sub(p, b)) < len(sub(a, b)) + 1e-9) {
+          loop.insert(loop.begin() + long(i) + 1, uint32_t(s.verts.size() - 1));
+          break;
+        }
+      }
+    }
+  }
+}
+
+/* Divides a face by an edge between two places on its border. */
+inline bool cut(Shape &s, const D3 &from, const D3 &to)
+{
+  insert(s, from);
+  insert(s, to);
+  return divide(s, from, to);
+}
+
+/* A box with its front at y = 0, its top at z = 5, and a vertex at (4, 0, 5) in the middle of the edge between them. From
+ * there, edges divide the top, ending at these x on its back, and the front, ending at these x on its bottom. */
+inline Shape box_in_line(const std::vector<double> &back = {}, const std::vector<double> &bottom = {}, double height = 5)
+{
+  Shape s = box(8, 6, height);
+  const D3 v{4, 0, height};
+  insert(s, v);
+  for (const double x : back) {
+    cut(s, v, {x, 6, height});
+  }
+  for (const double x : bottom) {
+    cut(s, v, {x, 0, 0});
+  }
+  return s;
+}
+
 } // namespace chamfer_test

@@ -98,7 +98,7 @@ EditCode Follow<C>::check(const std::map<uint32_t, uint32_t> &corners, ChamferRe
   return EditCode::Ok;
 }
 
-template <geom::CoordType C> void Follow<C>::set(PlanChamfer &c, const std::vector<PlanFace> &faces) const
+template <geom::CoordType C> void Follow<C>::set(PlanChamfer &c) const
 {
   const ChamferEdge &e = in_.edges[c.input];
   const ChamferMaterial &m = e.material ? *e.material : in_.material;
@@ -108,8 +108,8 @@ template <geom::CoordType C> void Follow<C>::set(PlanChamfer &c, const std::vect
   }
   /* If both sides have the same material, either gives it. The larger one still decides which face the other columns
    * come from, so the material needs no comparison here. */
-  const PlanFace &a = faces[c.face[0]], &b = faces[c.face[1]];
-  c.follow = larger(b.area, a.area) || (!larger(a.area, b.area) && b.id < a.id);
+  const double a = c.side_area[0], b = c.side_area[1];
+  c.follow = larger(b, a) || (!larger(a, b) && c.side_id[1] < c.side_id[0]);
   if (m.from == From::Custom) {
     c.value = m.value;
   }

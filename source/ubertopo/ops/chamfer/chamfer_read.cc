@@ -1,5 +1,3 @@
-#include <set>
-
 #include "ubertopo/ops/chamfer/chamfer_planner.h"
 #include "ubertopo/topo/flat_enough.h"
 #include "ubertopo/topo/occupancy.h"
@@ -8,8 +6,8 @@ namespace ubertopo::ops::chamfer_detail {
 
 template <geom::CoordType C> EditCode Planner<C>::read()
 {
-  for (const auto step : {&Planner::read_edges, &Planner::check_material, &Planner::read_faces, &Planner::finish_chamfers,
-                          &Planner::read_rings})
+  for (const auto step : {&Planner::read_edges, &Planner::check_material, &Planner::read_faces, &Planner::check_sides,
+                          &Planner::read_rings, &Planner::read_lines, &Planner::finish_chamfers})
   {
     if (const EditCode c = (this->*step)(); c != EditCode::Ok) {
       return c;
@@ -83,6 +81,9 @@ template <geom::CoordType C> EditCode Planner<C>::read_edges()
     for (int x = 0; x < 3; x++) {
       c.level[x] = a[x] == b[x];
     }
+    for (int s = 0; s < 2; s++) {
+      c.distance[s] = in_.edges[i].distance[s];
+    }
     for (const VertRef v : c.ends) {
       verts.emplace_back(k_.vert_id(v), v.i);
     }
@@ -139,13 +140,25 @@ template <geom::CoordType C> EditCode Planner<C>::read_faces()
     }
     p_.edges.push_back(pe);
   }
-  topo::Skeleton<C> skeleton(k_); /* a face can have curved edges elsewhere */
   for (const auto &[id, f] : faces) {
     PlanFace pf;
     pf.face = FaceRef(f);
     pf.id = id;
-    if (const EditCode c = read_face(skeleton, pf); c != EditCode::Ok) {
-      return c;
+    double off = 0;
+    switch (read_face(pf, off)) {
+      case ChamferRefusal::None:
+        break;
+      case ChamferRefusal::SurfacedFace:
+        return no(ChamferRefusal::SurfacedFace, ElemKind::Face, id, "a face at a corner of the chamfer is curved",
+                  EditCode::SurfacedFace);
+      case ChamferRefusal::VirtualFace:
+        return no(ChamferRefusal::VirtualFace, ElemKind::Face, id,
+                  "a face at a corner of the chamfer is virtual or fills an opening");
+      default:
+        no(ChamferRefusal::BentFace, ElemKind::Face, id, "a face at a corner of the chamfer isn't flat",
+           EditCode::NonPlanarFace);
+        out_.issue.off = off;
+        return EditCode::NonPlanarFace;
     }
     face_at_[f] = uint32_t(p_.faces.size());
     p_.faces.push_back(std::move(pf));
@@ -153,17 +166,17 @@ template <geom::CoordType C> EditCode Planner<C>::read_faces()
   return EditCode::Ok;
 }
 
-template <geom::CoordType C> EditCode Planner<C>::read_face(topo::Skeleton<C> &skeleton, PlanFace &pf)
+/* None, or why there can't be chamfers beside the face: it is SurfacedFace, VirtualFace, or BentFace. Then @p off says how
+ * far its corners are from a plane. */
+template <geom::CoordType C> ChamferRefusal Planner<C>::read_face(PlanFace &pf, double &off)
 {
   const FaceRef f = pf.face;
   const uint8_t flags = k_.face_flags(f);
   if (!k_.faces.template get<".f.surface">()[f.i].none()) {
-    return no(ChamferRefusal::SurfacedFace, ElemKind::Face, pf.id, "a face at a corner of the chamfer is curved",
-              EditCode::SurfacedFace);
+    return ChamferRefusal::SurfacedFace;
   }
   if (flags & (topo::face_flags::Virtual | topo::face_flags::Aperture)) {
-    return no(ChamferRefusal::VirtualFace, ElemKind::Face, pf.id,
-              "a face at a corner of the chamfer is virtual or fills an opening");
+    return ChamferRefusal::VirtualFace;
   }
   pf.flags = topo::with_proj_axis(flags, -1);
   pf.regions = k_.faces.template get<".f.region">()[f.i];
@@ -171,7 +184,7 @@ template <geom::CoordType C> EditCode Planner<C>::read_face(topo::Skeleton<C> &s
     pf.hint[s] = k_.side_hint(f, s);
   }
   topo::FacePoints<C> points;
-  points.gather(k_, f, skeleton);
+  points.gather(k_, f, skeleton_);
   const geom::PolyView<C> view = points.view();
   const topo::FaceFlatness flat = topo::face_flatness<C>(view);
   pf.normal = flat.normal;
@@ -197,14 +210,12 @@ template <geom::CoordType C> EditCode Planner<C>::read_face(topo::Skeleton<C> &s
     const double step = step_at<C>(largest);
     /* A corner that was rounded to a lattice is less than a step from the plane it should be in. */
     if (!flat.known || (topo::kFlatTolerance<C> ? !flat.flat() : flat.off() > 2 * step)) {
-      const EditCode c = no(ChamferRefusal::BentFace, ElemKind::Face, pf.id,
-                            "a face at a corner of the chamfer isn't flat", EditCode::NonPlanarFace);
-      out_.issue.off = flat.off();
-      return c;
+      off = flat.off();
+      return ChamferRefusal::BentFace;
     }
     pf.unsure = 2 * std::max(flat.off(), step) * length(sub(hi, lo)) / pf.area;
   }
-  return EditCode::Ok;
+  return ChamferRefusal::None;
 }
 
 /* Whether the solid is behind the front of a face or in front of it, as far as it is known. */
@@ -214,7 +225,7 @@ CornerMaterial Planner<C>::material(std::span<const uint32_t> faces, const std::
   const auto *column = topo::occupancy_column(k_);
   bool solid[2] = {false, false}, both_sides = false;
   for (size_t i = 0; i < faces.size(); i++) {
-    const PlanFace &f = p_.faces[faces[i]];
+    const PlanFace &f = face_of(faces[i]);
     both_sides = both_sides || (f.regions[0] == f.regions[1] && f.regions[0] != NONE);
     for (int s = 0; s < 2 && column; s++) {
       const uint32_t r = f.regions[s];
@@ -229,76 +240,75 @@ CornerMaterial Planner<C>::material(std::span<const uint32_t> faces, const std::
   return solid[0] || both_sides ? CornerMaterial::None : CornerMaterial::Behind;
 }
 
-/* Which face is side A, the distances, and the contact lines. */
-template <geom::CoordType C> EditCode Planner<C>::finish_chamfers()
+/* A side A that is given has to be one of the edge's faces. */
+template <geom::CoordType C> EditCode Planner<C>::check_sides()
 {
-  for (PlanChamfer &c : p_.chamfers) {
-    std::vector<CoedgeRef> cs;
-    k_.for_each_radial(c.edge, [&](CoedgeRef x) { cs.push_back(x); });
-    if (k_.face_id(k_.face_of(cs[1])) < k_.face_id(k_.face_of(cs[0]))) {
-      std::swap(cs[0], cs[1]);
+  for (const PlanChamfer &c : p_.chamfers) {
+    const FaceRef side_a = in_.edges[c.input].side_a;
+    bool found = !side_a;
+    k_.for_each_radial(c.edge, [&](CoedgeRef x) { found = found || k_.face_of(x) == side_a; });
+    if (!found) {
+      return no_edge(ChamferRefusal::NotASide, c.edge, "side A isn't one of the edge's two faces");
     }
-    const uint32_t faces[2] = {face_at_.at(k_.face_of(cs[0]).i), face_at_.at(k_.face_of(cs[1]).i)};
-    /* seen from the front of cs[0]'s face, that face is on the left of its coedge */
-    bool first_is_a = k_.start_vert(cs[0]) == c.ends[0];
-    const std::vector<bool> turned = {false, k_.sense(cs[0]) == k_.sense(cs[1])};
-    if (material(faces, turned) == CornerMaterial::InFront) {
-      first_is_a = !first_is_a;
-    }
-    const ChamferEdge &e = in_.edges[c.input];
-    if (e.side_a) {
-      if (!(e.side_a == k_.face_of(cs[0])) && !(e.side_a == k_.face_of(cs[1]))) {
-        return no_edge(ChamferRefusal::NotASide, c.edge, "side A isn't one of the edge's two faces");
-      }
-      first_is_a = e.side_a == k_.face_of(cs[0]);
-    }
-    for (int s = 0; s < 2; s++) {
-      const CoedgeRef x = cs[(s == 0) == first_is_a ? 0 : 1];
-      const PlanFace &f = p_.faces[c.face[s] = face_at_.at(k_.face_of(x).i)];
-      c.distance[s] = e.distance[s];
-      const double3 along = scaled(c.dir, k_.start_vert(x) == c.ends[0] ? 1 : -1);
-      c.off[s] = scaled(unit(cross(f.normal, along)), c.distance[s]);
-    }
-    c.normal = unit(cross(c.dir, sub(c.off[1], c.off[0])));
-    follow_.set(c, p_.faces);
   }
   return EditCode::Ok;
 }
 
-/* The faces around each corner, counter-clockwise seen from the front of the one with the smallest id. */
+/* The contact lines, and the face that each chamfer follows. */
+template <geom::CoordType C> EditCode Planner<C>::finish_chamfers()
+{
+  for (PlanChamfer &c : p_.chamfers) {
+    k_.for_each_radial(c.edge, [&](CoedgeRef x) {
+      const uint32_t f = face_at_.at(k_.face_of(x).i);
+      const int s = f == c.face[0] ? 0 : 1;
+      /* seen from its front, the face is on the left of its coedge */
+      const double3 along = scaled(c.dir, k_.start_vert(x) == c.ends[0] ? 1 : -1);
+      c.off[s] = scaled(unit(cross(p_.faces[f].normal, along)), c.distance[s]);
+    });
+    c.normal = unit(cross(c.dir, sub(c.off[1], c.off[0])));
+    follow_.set(c);
+  }
+  return EditCode::Ok;
+}
+
+/* The faces around a vertex, counter-clockwise seen from the front of the one with the smallest id. False if they aren't one
+ * closed fan. */
+template <geom::CoordType C> bool Planner<C>::read_ring(PlanCornerRing &r) const
+{
+  CoedgeRef start; /* leaves the vertex */
+  size_t edges = 0;
+  k_.for_each_edge_at(r.vert, [&](EdgeRef e) {
+    edges++;
+    k_.for_each_radial(e, [&](CoedgeRef c) {
+      if (k_.start_vert(c) == r.vert && (!start || k_.face_id(k_.face_of(c)) < k_.face_id(k_.face_of(start)))) {
+        start = c;
+      }
+    });
+  });
+  CoedgeRef c = start;
+  bool turned = false; /* c is then the coedge that comes to the vertex */
+  while (r.faces.size() <= edges) {
+    r.faces.push_back(face_index(k_.face_of(c)));
+    r.turned.push_back(turned);
+    const EdgeRef e = k_.edge_of(c);
+    r.edges.push_back(e);
+    const auto it = chamfer_at_.find(e.i);
+    r.chamfer.push_back(it == chamfer_at_.end() ? -1 : int(it->second));
+    /* the face's other edge at the vertex, and the next face across it */
+    const CoedgeRef far = turned ? k_.next(c) : k_.prev(c);
+    c = k_.radial_next(far);
+    turned = k_.start_vert(c) != r.vert;
+    if (k_.edge_of(c) == r.edges[0]) {
+      break;
+    }
+  }
+  return r.faces.size() == edges;
+}
+
 template <geom::CoordType C> EditCode Planner<C>::read_rings()
 {
   for (PlanCornerRing &r : p_.corners) {
-    CoedgeRef start; /* leaves the vertex */
-    size_t edges = 0;
-    k_.for_each_edge_at(r.vert, [&](EdgeRef e) {
-      edges++;
-      k_.for_each_radial(e, [&](CoedgeRef c) {
-        if (k_.start_vert(c) == r.vert &&
-            (!start || k_.face_id(k_.face_of(c)) < k_.face_id(k_.face_of(start))))
-        {
-          start = c;
-        }
-      });
-    });
-    CoedgeRef c = start;
-    bool turned = false; /* c is then the coedge that comes to the vertex */
-    while (r.faces.size() <= edges) {
-      r.faces.push_back(face_at_.at(k_.face_of(c).i));
-      r.turned.push_back(turned);
-      const EdgeRef e = k_.edge_of(c);
-      r.edges.push_back(e);
-      const auto it = chamfer_at_.find(e.i);
-      r.chamfer.push_back(it == chamfer_at_.end() ? -1 : int(it->second));
-      /* the face's other edge at the vertex, and the next face across it */
-      const CoedgeRef far = turned ? k_.next(c) : k_.prev(c);
-      c = k_.radial_next(far);
-      turned = k_.start_vert(c) != r.vert;
-      if (k_.edge_of(c) == r.edges[0]) {
-        break;
-      }
-    }
-    if (r.faces.size() != edges) {
+    if (!read_ring(r)) {
       return no(ChamferRefusal::SeveralFans, ElemKind::Vertex, r.id,
                 "several groups of faces touch only in a corner of the chamfer");
     }
@@ -312,5 +322,11 @@ template EditCode Planner<geom::Lattice>::read();
 template CornerMaterial Planner<double>::material(std::span<const uint32_t>, const std::vector<bool> &) const;
 template CornerMaterial Planner<float>::material(std::span<const uint32_t>, const std::vector<bool> &) const;
 template CornerMaterial Planner<geom::Lattice>::material(std::span<const uint32_t>, const std::vector<bool> &) const;
+template bool Planner<double>::read_ring(PlanCornerRing &) const;
+template bool Planner<float>::read_ring(PlanCornerRing &) const;
+template bool Planner<geom::Lattice>::read_ring(PlanCornerRing &) const;
+template ChamferRefusal Planner<double>::read_face(PlanFace &, double &);
+template ChamferRefusal Planner<float>::read_face(PlanFace &, double &);
+template ChamferRefusal Planner<geom::Lattice>::read_face(PlanFace &, double &);
 
 } // namespace ubertopo::ops::chamfer_detail

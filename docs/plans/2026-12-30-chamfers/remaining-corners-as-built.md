@@ -26,7 +26,7 @@ The numbers and the changed results are in the [evidence](remaining-corners-evid
 
 ## Step 1: edges in one line, the solver
 
-Built on 2026-12-31. `solve_corner()` handles a vertex in the middle of a straight edge. `ops::chamfer` still refuses such a vertex, with the same name and message as before.
+Built on 2026-12-31. `solve_corner()` handles a vertex in the middle of a straight edge. `ops::chamfer` went on refusing such a vertex until step 2.
 
 ### What was built
 
@@ -57,7 +57,7 @@ Built on 2026-12-31. `solve_corner()` handles a vertex in the middle of a straig
 - **`in_straight_edge()` isn't a promise** that `solve_corner()` succeeds. Distances can cross, or an edge can be too far from the line where the planes meet.
 - **The order of the sides:** the side with the smallest face ID comes first. Its faces go counter-clockwise from part `edges[0]` to part `edges[1]`, and the faces of the other side go back.
 - **There is always one way at most,** and its name stays the same if all distances grow by the same factor. It changes if the distances become equal or stop being equal, so a saved choice falls back then.
-- **A short part:** the edge across can end up to 1.01 times the largest distance along a part. If the part is shorter, `TooLong` is possible although an edge square across would fit. This wasn't tried.
+- **A short part:** the edge across can end up to 1.01 times the largest distance along a part. If the part is shorter, `TooLong` is possible although an edge square across would fit. Step 2 tried it and [fixed it](#what-differs-from-the-plan-1).
 
 ### Tests
 
@@ -72,3 +72,65 @@ Built on 2026-12-31. `solve_corner()` handles a vertex in the middle of a straig
 - **Deliberate mistakes:** 16 of 17 made a test fail ([list](remaining-corners-evidence.md#deliberate-mistakes)). The other one doesn't change any result.
 - **Run in Release with clang-cl, all passed:** all short chamfer tests, `test_ops_chamfer_corner --long` and `test_ops_chamfer_style_random --long`. Not run: the other long chamfer tests, other compilers, and sanitizers. So the
   new test has no `san_slow` label yet.
+
+## Step 2: edges in one line, the operator
+
+Built on 2026-12-31. `ops::chamfer` chamfers edges with a vertex in the middle, also beside divided faces, in all four styles and with `double`, `float` and lattice coordinates. The rules for the line, for side A, for the
+automatic material and for refusals are those of the plan.
+
+### What was built
+
+- **`chamfer_line.cc`** is new. It finds the line that each chamfered edge belongs to, with its unselected parts, and sets side A, the followed side and the areas (`read_lines()`, `follow_line()`, `use_line()`).
+  - Vertices of the line without a selected edge are read too, but only for this. They don't become part of the plan.
+  - Lines start from the chamfer with the largest distance, because the distance has a small influence on what counts as one plane. So the order of the input doesn't matter.
+- **The style** at such a corner is always `Point`, and `could_be_flat()` skips it.
+- **Distances that cross** are refused before the solver is called, with the plan's message.
+- **`chamfer.h`** describes side A, the automatic material, the styles and the refusal as they are now.
+
+### What differs from the plan
+
+- **All faces on a side get one plane for the solver,** that of the largest face (`make_straight()`), and dividing edges keep their own direction in it. The plan didn't have this. Without it, the direction of an edge between two
+  nearly coplanar faces was up to 0.019 off, and the solver refused good corners
+  ([debugging entry](../../debugging/numerics.md#a-divided-face-makes-the-corner-solver-refuse-an-edge)).
+- **Almost equal distances on one side of a line become equal:** those that differ by at most one lattice step, or by four `float` steps, or by a billionth. Otherwise chamfers that are meant to be equal could cross by a rounding error. This is
+  done for the whole line at once. At one vertex alone it bent the chamfer, because its other end kept the old distance.
+- **The edge across can be square** (`ChamferCorner::square`). This answers the open question of step 1: a part of length 1.005 with distance 1 was refused as `TooLong`, because the edge across followed a dividing edge past the end of the part. If a part
+  is too short, the corners at its ends are now solved again with the edge across at the vertex. Only if that doesn't fit either is the call refused. The suggested scale is the better one of the two.
+- **`in_straight_edge()` allows edges to be out of their faces' planes** by the flat angle of the corner. Otherwise rounding broke lines on the lattice. `solve_corner()` is as strict as before.
+- **Values of the edge across:** it gets those of a dividing edge only if the two followed halves are neighbours. With a wedge between them, it gets defaults.
+- **The retry on the lattice** keeps the lines, sides and distances of the first plan. If joining close points makes a corner straight that wasn't before, that try ends with `BadCorner`, and the call returns the first refusal.
+- **The tolerance for narrow end faces in the shared checks** is 5 rounding steps, not 4. One of 300,000 `float` results missed the old limit by 6%.
+- **The sweep has divided bodies already.** The plan had them in step 5.
+
+### Limits
+
+- **Exactly flat faces that rounding has tilted.** The angle up to which two faces count as one plane comes from how far their corners are from flat. If all faces of a line are exactly flat, as triangles always are, that angle is almost 0. On a turned lattice
+  body, two triangles that divide a flat side can then count as two planes.
+  - Such a vertex is handled as an ordinary corner, as it was before step 2. Usually the chamfer is right. But the line ends there, so side A and the material can differ between the parts, and rare cases are refused
+    ([numbers](remaining-corners-evidence.md#bodies-with-edges-in-line)).
+  - A looser test changed the results of ordinary corners in the prototype, so the plan ruled it out.
+- **An end face only a step or two wide** can be refused with `Edit` on the lattice. This is rare: at most 3 of 300,000 calls.
+- **Strict bodies:** if a complex takes only exactly flat faces, rounding can refuse a chamfer with "this face wouldn't be flat after rounding", as at other corners.
+- **The corner log doesn't have `square`.** A logged corner of this kind is solved again without it.
+
+### What the next steps have to know
+
+- **Step 3, open sheets:** a line stops at a rim, because `read_other_ring()` wants two faces at every edge. If a line should go on along a rim or through a vertex on it, that is the place to change.
+  `make_straight()` expects two groups of faces and must not see the stand-in plane.
+- **Step 4, several fans:** a line also stops at a vertex with several fans. `corner_at_` gives one corner for each vertex, and `follow_line()`, `check_lengths()` and `Follow` use it.
+- **Both:** `Expected` in `tests/support/chamfer_sides.h` computes side A and the followed side without the operator's code. It has to learn the new rules too.
+
+### Tests
+
+- **`test_ops_chamfer_in_line`:** every case that the plan lists.
+  - The rows of the plan's table on a real body, in four styles with the same hash.
+  - Side A for all six orders of the three vertex IDs, also with one part selected and with `side_a` on one part, on two that disagree, and on the outer two of three.
+  - The followed side with divided faces, wedges, unselected parts, equal areas, and three parts in all combinations.
+  - Crossing distances, short parts, marks of dividing edges, UVs, seeds, and the order of the input.
+- **`test_ops_chamfer_in_line_random`:** random divided boxes and prisms, 100 for each kind of coordinates and 4,000 with `--long`. Each refusal needs a reason that the test finds by itself.
+- **Changed tests:** `test_ops_chamfer_refuse` now chamfers what it had refused. `test_ops_chamfer_sweep` has a divided box and a divided L. `test_ops_chamfer_line` covers `square`.
+- **The shared checks** (`wrong_result` in `chamfer_run.h`) have the new rules for side A and the followed side. Where rounding decides whether faces are in one plane, a result may fit either reading. They still undo and redo every chamfer
+  and compare the content hash.
+- **Deliberate mistakes:** 19 errors, each in a copy of the code, all made a test fail ([list](remaining-corners-evidence.md#deliberate-mistakes-in-the-operator)).
+- **Run in Release with clang-cl, all passed:** all 16 short chamfer tests in `ut_tests_ops`, `test_ops_chamfer_sweep --long --style automatic` and `test_ops_chamfer_csg --long`. The new random test ran as a separate program with far more
+  bodies than `--long` has. Not run: the long sweeps of the other three styles, the long versions of the other chamfer tests, other compilers, and sanitizers.

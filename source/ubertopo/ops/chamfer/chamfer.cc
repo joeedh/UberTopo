@@ -434,10 +434,11 @@ EditCode plan_and_edit(topo::Editor<C> &ed, const ChamferInput &input, bool flat
   return code;
 }
 
-/* True if Automatic has made a corner of several chamfers without a patch, and Flat wasn't tried there. */
+/* True if Automatic has made a corner of several chamfers without a patch, and Flat wasn't tried there. In the middle of a
+ * straight edge there is never a patch. */
 bool could_be_flat(const PlanCornerRing &r)
 {
-  return r.automatic && r.style == ChamferCornerStyle::Point && r.why == CornerMisfit::None &&
+  return r.automatic && !r.straight && r.style == ChamferCornerStyle::Point && r.why == CornerMisfit::None &&
          std::count_if(r.chamfer.begin(), r.chamfer.end(), [](int c) { return c >= 0; }) > 1;
 }
 

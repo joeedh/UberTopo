@@ -425,3 +425,12 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
   line, or be moved to the new end of its neighbor.
 - **Fix / technique:** when input is moved to nearby points, find all targets first, in the original outline. Only then start to change it (`Divider::divide` in `ops/chamfer/corner_divide.cc`).
 - **How to spot it:** put half of the random dividing edges within 0.002 of square, and up to three on one side, and compare whole outlines (`test_ops_chamfer_line`). Evenly spread angles almost never show it.
+
+## A divided face makes the corner solver refuse an edge
+
+- **Symptom:** `ops::chamfer` refuses a vertex in the middle of a straight edge with `BadCorner`, "an edge doesn't lie in the planes of its faces". Or an edge that divides a face ends in the wrong place. It happens on the lattice and
+  with `float`, only at some angles, and never with `double`.
+- **Cause:** the direction of the dividing edge was the cross product of the normals of its two faces. After rounding, these normals differ by a few 1e-4, so the direction was mostly rounding error, up to 0.019 off.
+- **Fix / technique:** give all faces that count as one plane the normal of the largest one. Take the direction from the edge's own ends and put it into that plane (`Planner::make_straight` in `ops/chamfer/chamfer_plan.cc`).
+- **A trap with the same cause:** distances that should be equal but differ by rounding have to be made equal along the whole line. Doing it at one vertex bends the chamfer, because its other end keeps the old distance.
+- **How to spot it:** turn boxes with divided faces by random angles, and compare the refusals with those of `double` (`test_ops_chamfer_in_line_random`).

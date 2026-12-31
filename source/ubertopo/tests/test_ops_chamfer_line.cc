@@ -784,6 +784,38 @@ void test_reach()
   }
 }
 
+/* With ChamferCorner::square, the edge across is at the vertex, whatever edges divide the faces. */
+void test_square()
+{
+  for (const Coordinates &kind : kCoordinates) {
+    for (const double slope : {0.8, -0.3, 0.01, 2.0}) {
+      for (uint32_t seed = 1; seed < 9; seed++) {
+        Line l;
+        l.step = kind.step;
+        l.grid = kind.grid;
+        for (const Part p : {Right, Left}) {
+          l.distance[p][Top] = l.distance[p][Front] = kind.unit;
+        }
+        l.slopes[Top] = {slope};
+        l.slopes[Front] = {-slope / 2, slope};
+        ChamferCorner c = input_of(l, frame_of(l), seed);
+        c.square = true;
+        const CornerSolution s = ops::solve_corner(c);
+        UT_CHECK(s.ok() && s.ways[0].points.size() == 5 && s.ways[0].end.isEmpty());
+        int across = 0;
+        for (const CornerWay::Edge &e : s.ok() ? s.ways[0].new_edges : litestl::util::Vector<CornerWay::Edge>()) {
+          if (e.left.kind == ops::CornerPlaneKind::Chamfer && e.right.kind == ops::CornerPlaneKind::Chamfer) {
+            const double *a = s.ways[0].points[e.a].at, *b = s.ways[0].points[e.b].at;
+            across += std::fabs(a[0]) < 1e-9 * kind.unit && std::fabs(b[0]) < 1e-9 * kind.unit;
+          }
+        }
+        UT_CHECK(across == 1);
+        other_start(c, s, 2);
+      }
+    }
+  }
+}
+
 /* in_straight_edge() where the answer isn't simply yes, and the name of a way. */
 void test_calls()
 {
@@ -832,6 +864,14 @@ void test_calls()
   UT_CHECK(straight(1, tilted) && e.faces[0].size() + e.faces[1].size() == 4);
   UT_CHECK(!straight(100, tilted));
   UT_CHECK(!straight(0, tilted));
+  /* An edge that is farther out of the plane of its faces than solve_corner() takes, but not farther than faces in one plane
+   * can be tilted against each other. */
+  ChamferCorner off = good;
+  off.edges[1].direction[2] = 5e-4;
+  UT_CHECK(!ops::in_straight_edge(off, e));
+  off.flat = 1e-3;
+  UT_CHECK(ops::in_straight_edge(off, e));
+  UT_CHECK(ops::solve_corner(off).code == CornerCode::BadInput);
   /* the name of the only way finds it again, also if the distances have changed */
   const CornerSolution s = ops::solve_corner(good);
   UT_CHECK(s.ok());
@@ -862,6 +902,7 @@ int main()
   test_table();
   test_ties();
   test_reach();
+  test_square();
   test_calls();
   test_random(6000);
   UT_CHECK(g_logged == 0); /* these corners aren't gaps in the solver */

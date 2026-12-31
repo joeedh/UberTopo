@@ -25,8 +25,11 @@ namespace ubertopo::ops {
  * gives it all its other columns, its flags, side hints and front, and the values at its corners. */
 struct ChamferMaterial {
   enum class From : uint8_t {
-    /** On a chamfer: the larger of its two faces before the chamfers, or the one with the smaller id if both have the same
-     * area. On an end face: see ChamferInput::corner_materials. */
+    /** On a chamfer: its face on the larger side before the chamfers. A side is the face beside the edge. If the edge is
+     * part of a straight line (see ChamferEdge::side_a), it is all faces on that side that touch the line, so that dividing
+     * a face doesn't change the choice. If both sides have the same area, it is the side with the smallest face id.
+     *
+     * On an end face: see ChamferInput::corner_materials. */
     Automatic,
     SideA,
     SideB,
@@ -46,14 +49,18 @@ struct ChamferEdge {
   double distance[2] = {0, 0};
   /** The face that is side A. If it is empty, side A is the face on the left when walking along the edge, seen from
    * outside, from the end with the smaller id. Outside is where the body isn't solid, or in front of the edge's face
-   * with the smaller id if nobody stated what is solid. */
+   * with the smaller id if nobody stated what is solid.
+   *
+   * Several edges can lie in one straight line, one after the other, with faces in only two planes. All edges of the line,
+   * chamfered or not, then have side A on the same side: that of the chamfered edge with the smallest id that has a side_a,
+   * or else that of the edge with the smallest id. An edge's own side_a always counts for that edge. */
   topo::FaceRef side_a;
   /** Instead of ChamferInput::material. */
   std::optional<ChamferMaterial> material;
 };
 
 /** How the chamfers meet at a vertex (plan docs/plans/2026-12-30-chamfers/corner-styles.md). With only one chamfer at the
- * vertex, all styles are the same, and count as Point. */
+ * vertex, or in the middle of a straight edge, all styles are the same, and count as Point. */
 enum class ChamferCornerStyle : uint8_t {
   /** Flat where both convex and concave edges are chamfered, otherwise Point.
    *
@@ -138,10 +145,10 @@ enum class ChamferRefusal : uint8_t {
   FlatEdge,    /* a chamfered edge lies between two faces in one plane */
   FoldedFaces, /* two neighbouring faces lie on each other */
   FacesCross,  /* the faces at a corner touch or cross each other already */
+  EdgesInLine, /* two parts of a straight edge meet at the vertex, and each has the larger distance on one of the two sides */
   /* stage 3 of the plan makes these work */
   OpenEdge,    /* an edge at a corner has one face: the rim of an open sheet */
   SeveralFans, /* several groups of faces touch only in the vertex */
-  EdgesInLine, /* the vertex is in the middle of a straight edge */
   /* the result */
   NoWay,         /* the chamfers can't be joined at a corner */
   TooManyPlanes, /* too many faces and chamfers meet at a corner */
@@ -216,6 +223,9 @@ ident::PersistentId chamfer_root(std::string_view seed);
  * - A chamfer is a plane, fixed by its two distances. The other edges at its ends get shorter or longer along their
  *   own lines. How the planes meet at a vertex is solve_corner()'s to find, or solve_corner_style()'s if the corner has a
  *   style with a patch.
+ * - A straight edge can be divided by vertices, and the faces beside it by edges in their plane. Each part that is
+ *   chamfered gets a face of its own. Where two of them meet, an edge runs across, to the end of the nearest edge that
+ *   divides a face there. Where a chamfer stops or its distances change, an end face closes the step.
  * - The faces around the ends are made again with their ids, holes, flags, side hints and values, and so are the edges
  *   that end there. The old vertices are replaced by new ones.
  * - A solid stays solid, although all its faces may be new (Editor::set_side_regions).

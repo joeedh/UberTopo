@@ -22,6 +22,9 @@ struct Named {
   bool convex = false;
   /* chamfers up to this fit, whichever edges are chosen; 0 if there may be corners that are refused */
   double fits = 0;
+  /* Some faces are divided in their plane. All chamfers have the same distances there, because those of two edges in one line
+   * could cross otherwise. The edges in the planes aren't chamfered. */
+  bool divided = false;
 };
 
 double between(std::mt19937 &rng, double a, double b)
@@ -48,6 +51,22 @@ std::vector<Named> usual_bodies()
   out.push_back({"frame", *cells({3, 3, 1}, [](int x, int y, int) { return x != 1 || y != 1; }, 4)});
   out.push_back({"room", *cells({3, 3, 3}, [](int x, int y, int z) { return x != 1 || y != 1 || z != 1; }, 4)});
   out.push_back({"steps", *cells({3, 2, 3}, [](int x, int, int z) { return x >= z; }, 3)});
+  /* vertices in the middle of straight edges, and edges that divide faces in their plane */
+  Shape slab = box(8, 6, 5);
+  cut(slab, {3, 0, 5}, {4.5, 6, 5});
+  cut(slab, {3, 0, 5}, {3, 0, 0});
+  cut(slab, {5.5, 0, 5}, {8, 0, 2});
+  cut(slab, {0, 0, 2}, {0, 6, 3});
+  out.push_back({"divided box", slab});
+  Shape l = prism({{0, 0}, {8, 0}, {8, 4}, {4, 4}, {4, 8}, {0, 8}}, 5);
+  cut(l, {4, 4, 2}, {8, 4, 3});
+  cut(l, {4, 4, 3.5}, {4, 8, 3.5});
+  cut(l, {4, 4, 5}, {0, 0, 5});
+  cut(l, {0, 5, 5}, {4, 6, 5});
+  out.push_back({"divided L", l});
+  for (size_t i = out.size() - 2; i < out.size(); i++) {
+    out[i].divided = true;
+  }
   for (Named &n : out) {
     n.fits = 0.5;
   }
@@ -184,7 +203,7 @@ void one(const Named &n, const BuildHow &how, Body<C> &b, const std::vector<Cham
 }
 
 template <geom::CoordType C> std::vector<ChamferEdge> distances(std::mt19937 &rng, const Body<C> &b,
-                                                                const std::vector<EdgeRef> &edges, double most)
+                                                                const std::vector<EdgeRef> &edges, double most, bool same)
 {
   std::vector<ChamferEdge> in = b.input(edges, most);
   const int kind = int(rng() % 3);
@@ -194,6 +213,9 @@ template <geom::CoordType C> std::vector<ChamferEdge> distances(std::mt19937 &rn
     const auto d = [&] { return kind == 0 ? most * u : std::round(between(rng, 0.4, 1) * most * 512) / 512 * u; };
     e.distance[0] = d();
     e.distance[1] = kind == 1 ? e.distance[0] : d();
+    if (same) {
+      std::copy(in[0].distance, in[0].distance + 2, e.distance);
+    }
   }
   return in;
 }
@@ -211,7 +233,13 @@ template <geom::CoordType C> void sweep(const Named &n, const BuildHow &how, uin
   std::vector<VertRef> verts;
   b.k.verts.for_each_live([&](uint32_t v) { verts.push_back(VertRef(v)); });
   const VertRef v = verts[rng() % verts.size()];
-  const std::vector<EdgeRef> at = b.edges_at(v);
+  std::vector<EdgeRef> at = b.edges_at(v);
+  const auto in_one_plane = [&](EdgeRef e) {
+    std::vector<D3> normals;
+    b.k.for_each_radial(e, [&](topo::CoedgeRef c) { normals.push_back(unit(shape_of<C>(b.k, b.k.face_of(c)).normal)); });
+    return n.divided && len(cross(normals[0], normals[1])) < 0.01;
+  };
+  at.erase(std::remove_if(at.begin(), at.end(), in_one_plane), at.end());
   if (at.size() <= 7) {
     /* the short run takes some of the 127 sets of seven edges */
     const uint32_t step = !g_whole && at.size() > 4 ? 11 : 1;
@@ -222,7 +250,7 @@ template <geom::CoordType C> void sweep(const Named &n, const BuildHow &how, uin
           edges.push_back(at[i]);
         }
       }
-      one<C>(n, how, b, distances<C>(rng, b, edges, between(rng, 0.2, 1.2)), false, counts);
+      one<C>(n, how, b, distances<C>(rng, b, edges, between(rng, 0.2, 1.2), n.divided), false, counts);
     }
   }
   /* An edge with four faces is refused, and so is any other edge that ends there. Most rounds leave them out. */
@@ -239,10 +267,10 @@ template <geom::CoordType C> void sweep(const Named &n, const BuildHow &how, uin
   for (int round = 0; round < rounds; round++) {
     const uint32_t part = 1 + rng() % 4; /* of four */
     std::vector<EdgeRef> edges;
-    const bool leave_out = rng() % 8 != 0;
+    const bool leave_out = rng() % 8 != 0 || n.divided;
     for (const EdgeRef e : all) {
       const auto vs = b.k.edge_verts(e);
-      const bool clear = !crowded.count(vs[0].i) && !crowded.count(vs[1].i);
+      const bool clear = !in_one_plane(e) && !crowded.count(vs[0].i) && !crowded.count(vs[1].i);
       if (rng() % 4 < part && (clear || !leave_out)) {
         edges.push_back(e);
       }
@@ -250,7 +278,7 @@ template <geom::CoordType C> void sweep(const Named &n, const BuildHow &how, uin
     if (!edges.empty()) {
       const bool small = n.fits > 0 && round % 2;
       const double most = small ? between(rng, 0.2, 1) * n.fits : between(rng, 0.2, 2);
-      one<C>(n, how, b, distances<C>(rng, b, edges, most), small, counts);
+      one<C>(n, how, b, distances<C>(rng, b, edges, most, n.divided), small, counts);
     }
   }
 }

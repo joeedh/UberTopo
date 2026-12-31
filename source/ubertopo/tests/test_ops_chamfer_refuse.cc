@@ -145,12 +145,22 @@ template <geom::CoordType C> void test_kinds()
     UT_CHECK(b.built);
     const PersistentId v = b.k.vert_id(b.vert({0, 0, 3}));
     const EdgeRef low = b.edge({0, 0, 0}, {0, 0, 3}), high = b.edge({0, 0, 3}, {0, 0, 6});
+    /* only distances that cross are refused */
+    std::vector<ChamferEdge> crossing = b.input({low, high}, 1);
+    for (ChamferEdge &e : crossing) {
+      e.side_a = b.face(face_name(0));
+    }
+    crossing[0].distance[0] *= 1.5;
+    crossing[1].distance[1] *= 1.5;
     for (const auto style : {ops::ChamferCornerStyle::Automatic, ops::ChamferCornerStyle::Point, ops::ChamferCornerStyle::Flat,
                              ops::ChamferCornerStyle::Square})
     {
       b.style = style;
-      refused<C>(b, b.input({low, high}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
-      refused<C>(b, b.input({low}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
+      refused<C>(b, crossing, ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
+      for (const auto &in : {b.input({low, high}, 1), b.input({low}, 1), b.input({high}, 1, 0.5)}) {
+        UT_CHECK(checked<C>(b, in, "a vertex in an edge").refusal == ChamferRefusal::None);
+        UT_CHECK(b.ed->undo() == EditCode::Ok && b.ed->undo() == EditCode::Ok);
+      }
     }
   }
   {
@@ -161,8 +171,7 @@ template <geom::CoordType C> void test_kinds()
     Body<C> b(s);
     UT_CHECK(b.built);
     const EdgeRef left = b.edge({0, 0, 4}, {2, 0, 4}), right = b.edge({2, 0, 4}, {4, 0, 4});
-    const PersistentId v = b.k.vert_id(b.vert({2, 0, 4}));
-    refused<C>(b, b.input({left, right}, 1), ChamferRefusal::EdgesInLine, ElemKind::Vertex, v);
+    UT_CHECK(checked<C>(b, b.input({left, right}, 1), "a divided top").refusal == ChamferRefusal::None);
   }
 }
 

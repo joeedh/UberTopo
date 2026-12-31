@@ -1,8 +1,8 @@
 # The remaining corners of stage 3
 
-Status: **draft 2 (2026-12-31), reviewed. Steps 0 and 1 are built, steps 2 to 5 are not.** [What was built](remaining-corners-as-built.md)
+Status: **draft 2 (2026-12-31), reviewed. Steps 0 to 2 are built, steps 3 to 5 are not.** [What was built](remaining-corners-as-built.md)
 is in its own file. This is the plan for the three kinds of corners that `ops::chamfer` still
-refuses: `EdgesInLine`, `OpenEdge` and `SeveralFans`. It replaces their rows in the table "Special corners" of
+refused when it was written: `EdgesInLine`, `OpenEdge` and `SeveralFans`. It replaces their rows in the table "Special corners" of
 [the main plan](../2026-12-30-chamfers.md#special-corners).
 
 - **Marks:** [run] was shown by a program, [read] was seen in the code, [assumed] was not checked.

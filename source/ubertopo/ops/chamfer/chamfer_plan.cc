@@ -64,7 +64,7 @@ CornerPatchStyle patch_style(ChamferCornerStyle style)
 
 template <geom::CoordType C> double3 Planner<C>::normal_in(const PlanCornerRing &r, size_t i) const
 {
-  return scaled(p_.faces[r.faces[i]].normal, r.turned[i] ? -1 : 1);
+  return scaled(face_of(r.faces[i]).normal, r.turned[i] ? -1 : 1);
 }
 
 /* The direction of an edge for the solver, which wants it to lie in the planes of both faces. With coordinates on a
@@ -85,22 +85,58 @@ template <geom::CoordType C> double3 Planner<C>::edge_direction(const PlanCorner
   return sub(d, scaled(m, dot(m, d)));
 }
 
-/* The corner as the solver wants it. */
-template <geom::CoordType C> ChamferCorner Planner<C>::corner_of(const PlanCornerRing &r) const
+/* In the middle of a straight edge, all faces of a side get the plane of the largest one, whose normal is the most exact.
+ * Rounding has tilted them a little against each other. The line where two such planes meet says nothing about the edge
+ * between them, so that edge keeps its own direction in the common plane. */
+template <geom::CoordType C>
+void Planner<C>::make_straight(const PlanCornerRing &r, std::vector<double3> &normals, std::vector<double3> &directions) const
+{
+  double3 side[2];
+  for (int s = 0; s < 2; s++) {
+    const auto &faces = r.straight->faces[s];
+    uint32_t largest = faces[0];
+    for (const uint32_t i : faces) {
+      const PlanFace &f = face_of(r.faces[i]), &best = face_of(r.faces[largest]);
+      if (f.area > best.area || (f.area == best.area && f.id < best.id)) {
+        largest = i;
+      }
+    }
+    side[s] = normals[largest];
+    for (const uint32_t i : faces) {
+      normals[i] = side[s];
+      const double3 d = unit(sub(at(other_end(r.edges[i], r.vert)), at(r.vert)));
+      directions[i] = sub(d, scaled(side[s], dot(side[s], d)));
+    }
+  }
+  const double3 line = unit(cross(side[0], side[1]));
+  for (const uint32_t i : r.straight->edges) {
+    directions[i] = scaled(line, dot(line, directions[i]) < 0 ? -1 : 1);
+  }
+}
+
+/* The corner as the solver wants it. If no edge there is chamfered, @p distance is used for the size of the rounding step. */
+template <geom::CoordType C> ChamferCorner Planner<C>::corner_of(const PlanCornerRing &r, double distance) const
 {
   ChamferCorner out;
   out.vertex = r.id;
   double most = 0, unsure = 0;
+  std::vector<double3> normals, directions;
   for (size_t i = 0; i < r.faces.size(); i++) {
-    const PlanFace &f = p_.faces[r.faces[i]];
+    normals.push_back(normal_in(r, i));
+    directions.push_back(edge_direction(r, i));
+  }
+  if (r.straight) {
+    make_straight(r, normals, directions);
+  }
+  for (size_t i = 0; i < r.faces.size(); i++) {
+    const PlanFace &f = face_of(r.faces[i]);
     ChamferCorner::Face face;
     face.id = f.id;
     ChamferCorner::Edge edge;
     edge.id = k_.edge_id(r.edges[i]);
-    const double3 normal = normal_in(r, i), dir = edge_direction(r, i);
     for (int x = 0; x < 3; x++) {
-      face.normal[x] = normal[x];
-      edge.direction[x] = dir[x];
+      face.normal[x] = normals[i][x];
+      edge.direction[x] = directions[i][x];
     }
     if (r.chamfer[i] >= 0) {
       const PlanChamfer &c = p_.chamfers[r.chamfer[i]];
@@ -115,6 +151,8 @@ template <geom::CoordType C> ChamferCorner Planner<C>::corner_of(const PlanCorne
     out.edges.append(edge);
   }
   out.material = material(r.faces, r.turned);
+  out.square = r.square;
+  most = most > 0 ? most : distance;
   const double step = step_at<C>(largest_of(at(r.vert)) + most);
   /* The solver joins points closer than 16 of its steps. */
   if constexpr (std::is_same_v<C, geom::Lattice>) {
@@ -153,7 +191,7 @@ template <geom::CoordType C> EditCode Planner<C>::read_choices()
   }
   for (PlanCornerRing &r : p_.corners) {
     r.automatic = r.style == ChamferCornerStyle::Automatic;
-    r.style = r.automatic && flat_ ? ChamferCornerStyle::Flat : r.style;
+    r.style = r.straight ? ChamferCornerStyle::Point : r.automatic && flat_ ? ChamferCornerStyle::Flat : r.style;
   }
   return EditCode::Ok;
 }
@@ -166,11 +204,12 @@ template <geom::CoordType C> EditCode Planner<C>::solve()
   for (uint32_t ri = 0; ri < p_.corners.size(); ri++) {
     PlanCornerRing &r = p_.corners[ri];
     const ChamferCorner in = corner_of(r);
-    /* solve_corner() has an answer, but the rules for side A and for the material don't know such corners yet */
-    if (StraightEdge line; in_straight_edge(in, line)) {
+    if (distances_cross(r)) {
       r.solution.code = CornerCode::EdgesInLine;
-      r.solution.message = "the vertex is in the middle of a straight edge";
       return refuse_corner(r);
+    }
+    if (StraightEdge line; first_ && !r.straight && in_straight_edge(in, line)) {
+      return no(ChamferRefusal::BadCorner, ElemKind::Vertex, r.id, "two faces lie in one plane when close points are one");
     }
     bool fell_back = false;
     if (first_) {
@@ -202,15 +241,30 @@ template <geom::CoordType C> EditCode Planner<C>::solve()
       r.why = s.misfit;
       fell_back = true;
     }
-    const auto choice = choices_.find(ri);
-    const bool way = choice != choices_.end() && choice->second->way;
-    r.solution = solve_corner(in, way ? &*choice->second->way : nullptr);
-    if (!r.solution.ok()) {
-      return refuse_corner(r);
+    if (const EditCode c = solve_point(ri); c != EditCode::Ok) {
+      return c;
     }
     r.solution.fell_back = r.solution.fell_back || fell_back;
   }
   return EditCode::Ok;
+}
+
+/* A corner where the planes of the chamfers and faces meet each other. */
+template <geom::CoordType C> EditCode Planner<C>::solve_point(uint32_t ri)
+{
+  PlanCornerRing &r = p_.corners[ri];
+  const auto choice = choices_.find(ri);
+  const bool way = choice != choices_.end() && choice->second->way;
+  r.solution = solve_corner(corner_of(r), way ? &*choice->second->way : nullptr);
+  if (r.solution.ok()) {
+    return EditCode::Ok;
+  }
+  if (r.solution.code == CornerCode::EdgesInLine) {
+    /* The solver has this code for every such vertex without a way. If distances crossed, solve() would have found it. */
+    r.solution.code = CornerCode::NoWay;
+    r.solution.message.clear();
+  }
+  return refuse_corner(r);
 }
 
 template <geom::CoordType C> EditCode Planner<C>::refuse_corner(const PlanCornerRing &r)
@@ -242,7 +296,7 @@ template <geom::CoordType C> EditCode Planner<C>::refuse_corner(const PlanCorner
       break;
     case CornerCode::EdgesInLine:
       why = ChamferRefusal::EdgesInLine;
-      text = "a corner of the chamfer is in the middle of a straight edge";
+      text = "two parts of a straight edge have distances that cross; give both parts the same distances";
       break;
     case CornerCode::FacesCross:
       why = ChamferRefusal::FacesCross;
@@ -266,12 +320,18 @@ template <geom::CoordType C> EditCode Planner<C>::refuse_corner(const PlanCorner
   return c;
 }
 
-template <geom::CoordType C> EditCode Planner<C>::check_lengths()
+/* The edge that is the shortest compared with what the corners at its ends take away from it. */
+template <geom::CoordType C> struct Planner<C>::Shortest {
+  double scale = std::numeric_limits<double>::infinity(); /* the edge is just long enough for distances times this */
+  PersistentId id;
+  VertRef ends[2];
+  bool chamfered = false;
+};
+
+template <geom::CoordType C> typename Planner<C>::Shortest Planner<C>::shortest() const
 {
-  double scale = std::numeric_limits<double>::infinity();
-  PersistentId worst;
-  bool patch = false; /* at an end of the worst edge */
-  const auto check = [&](PersistentId id, VertRef a, VertRef b, double loss) {
+  Shortest out;
+  const auto check = [&](PersistentId id, VertRef a, VertRef b, double loss, bool chamfered) {
     if (!(loss > 0)) {
       return;
     }
@@ -279,14 +339,8 @@ template <geom::CoordType C> EditCode Planner<C>::check_lengths()
     const double step = step_at<C>(std::max(largest_of(p), largest_of(q)));
     const double keep = (std::is_same_v<C, geom::Lattice> ? 2 : 4) * step; /* what rounding can take */
     const double most = std::max(0.0, length(sub(q, p)) - keep) / loss;
-    if (most < scale) {
-      scale = most;
-      worst = id;
-      patch = false;
-      for (const VertRef v : {a, b}) {
-        const auto it = corner_at_.find(v.i);
-        patch = patch || (it != corner_at_.end() && p_.corners[it->second].style != ChamferCornerStyle::Point);
-      }
+    if (most < out.scale) {
+      out = {most, id, {a, b}, chamfered};
     }
   };
   for (const PlanChamfer &c : p_.chamfers) {
@@ -300,7 +354,7 @@ template <geom::CoordType C> EditCode Planner<C>::check_lengths()
       loss[s] += moved(r, line[0], dir);
       loss[1 - s] += moved(r, last_of(line), dir);
     }
-    check(c.edge_id, c.ends[0], c.ends[1], std::max(loss[0], loss[1]));
+    check(c.edge_id, c.ends[0], c.ends[1], std::max(loss[0], loss[1]), true);
   }
   for (const PlanEdge &e : p_.edges) {
     double loss = 0;
@@ -312,15 +366,44 @@ template <geom::CoordType C> EditCode Planner<C>::check_lengths()
         loss += moved(r, last_of(r.way().faces[slot(r, e.edge)]), dir);
       }
     }
-    check(e.id, e.ends[0], e.ends[1], loss);
+    check(e.id, e.ends[0], e.ends[1], loss, false);
   }
-  if (scale < 1) {
-    out_.scale = scale;
-    return no(ChamferRefusal::TooLong, ElemKind::Edge, worst,
-              patch ? "an edge isn't long enough for the chamfers at its ends; the corner style Point may fit" :
-                      "an edge isn't long enough for the chamfers at its ends");
+  return out;
+}
+
+/* Whether all edges are long enough. In the middle of a straight edge, the edge across can end farther along a short part than
+ * the part is long, because it goes to an edge that divides a face. Then it becomes square at the vertex. */
+template <geom::CoordType C> EditCode Planner<C>::check_lengths()
+{
+  double most = 0;
+  while (true) {
+    const Shortest s = shortest();
+    if (s.scale >= 1) {
+      return EditCode::Ok;
+    }
+    most = std::max(most, s.scale);
+    bool changed = false, patch = false;
+    for (int end = 0; end < 2; end++) {
+      const auto it = corner_at_.find(s.ends[end].i);
+      if (it == corner_at_.end()) {
+        continue;
+      }
+      PlanCornerRing &r = p_.corners[it->second];
+      patch = patch || r.style != ChamferCornerStyle::Point;
+      if (s.chamfered && r.straight && !r.square) {
+        r.square = changed = true;
+        if (const EditCode c = solve_point(it->second); c != EditCode::Ok) {
+          return c;
+        }
+      }
+    }
+    if (!changed) {
+      out_.scale = most;
+      return no(ChamferRefusal::TooLong, ElemKind::Edge, s.id,
+                patch ? "an edge isn't long enough for the chamfers at its ends; the corner style Point may fit" :
+                        "an edge isn't long enough for the chamfers at its ends");
+    }
   }
-  return EditCode::Ok;
 }
 
 /* How far a place is from the planes of the point's chamfers. @p x is measured from the vertex. */

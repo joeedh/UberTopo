@@ -43,6 +43,9 @@ bool list_loops(const Partition &part, int n, Vector<Loop> &out)
 
 V3 end_of_edge_across(const Ring &ring, int ray)
 {
+  if (ring.square) {
+    return ring.rays[ray].at;
+  }
   /* An edge between two faces is no use farther from the middle than this. Many run at 45 degrees and end at exactly 1, so
    * the limit is a little higher. */
   constexpr double kFarthest = 1.01;

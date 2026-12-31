@@ -118,6 +118,62 @@ Each was made in a copy of the code, one at a time. All were found by `test_ops_
 - **The rest:** the code stays `NoWay`; `solve_corner_style()` accepts these corners; the two sides aren't sorted; `in_straight_edge()` ignores its distance; the operator doesn't refuse.
 - **Not found:** the vertex itself also counts as a corner that an edge can be moved to. This changes nothing, because an edge that gets that far ends at the vertex anyway. The condition only matters for distances of about two lattice steps.
 
+## Step 2 as built
+
+### Results that didn't change
+
+The operator from before step 2 and the new one ran on the same 128,152 random bodies: convex hulls, blocks of cubes, divided boxes, prisms, and prisms with a divided top.
+
+| Coordinates | Compared | Chamfered | Different | Refused with `EdgesInLine` before |
+|---|---|---|---|---|
+| `double` | 27,395 | 25,005 | 0 | 1,021, all chamfered now |
+| `float` | 27,394 | 25,005 | 0 | 1,022, all chamfered now |
+| lattice | 70,133 | 65,055 | 0 | 1,187, of which 1,172 are chamfered now |
+
+- **Compared** were the content hash, the refusal's name and message, and how far the chamfers are from their planes.
+- **The other 15 lattice bodies** are prisms with a divided top and many chamfered edges: 6 `TooLong`, 4 `FoldedFaces`, 2 `FacesCross`, 2 `Edit`, 1 `BadCorner`. In the 7 with
+  `FoldedFaces`, `FacesCross` and `BadCorner`, the refused corner isn't on a line. A dividing edge runs almost along a chamfered edge there, or a wall is nearly flat. Of the 6 `TooLong`, 4 fit with half the distance.
+- **Distance from the plane** for the bodies that were refused before: at most 1.14 steps on the lattice, and 0.8e-6 units with `float`.
+
+### Bodies with edges in line
+
+Random boxes and prisms with vertices in their edges and divided faces, turned by random angles, with one to all parts selected and equal, nested, crossing or unrelated distances. `test_ops_chamfer_in_line_random` made them. No result was wrong, and no refusal was
+without a reason that the test found by itself.
+
+| Result | `double` | `float` | Lattice |
+|---|---|---|---|
+| Calls | 100,000 | 300,000 | 300,000 |
+| of them seeds 1 to 100,000, which the next rows count | 100,000 | 100,000 | 100,000 |
+| Chamfered | 70,210 | 70,211 | 71,953 |
+| Distances cross | 27,542 | 27,541 | 25,708 |
+| `TooLong` | 1,939 | 1,939 | 1,978 |
+| "a chamfer doesn't fit on this face" | 309 | 309 | 278 |
+| Rounding tilted exactly flat faces | 0 | 0 | 81 |
+| "a chamfer would make two faces cross or touch" | 0 | 0 | 2 |
+
+- **Distances that cross:** about a fifth of the bodies are made to have them, and others get them by chance.
+- **Doesn't fit on this face:** the chamfer runs over an edge of the face that isn't at its ends. The test confirms this each time.
+- **Rounding tilted exactly flat faces:** `BadCorner`, `FacesCross`, `FlatEdge` or `Edit`, about 80 in 100,000. The line isn't recognized there, which is a [limit](remaining-corners-as-built.md#limits). About 4,700 bodies in 100,000 have
+  such a line and are chamfered correctly.
+- **Faces that cross or touch:** 2 in the table, seeds 32100 and 98289. The test accepts this if an end face is less than two steps wide, or if the body has other chamfered edges, which can be too close. Which of these it was here wasn't looked at.
+  Seed 258776 is another case like this, refused with `LoopIntersection`. Its end face would be one step wide.
+- **`float` seeds 200,001 to 400,000** ran with the final code, seeds 1 to 100,000 too. With a limit of 8 `float` steps for joining distances, 3 of these bodies had a chamfer 1.5e-5 units off its plane. With 4 steps, none has.
+- **The retry with joined points:** 33 of 11,200 lattice bodies had a straight corner in a retry. 2 of the retries succeeded, and the results passed the checks. The others kept their refusal.
+
+### Deliberate mistakes in the operator
+
+Each was made in a copy of the code, one at a time. `test_ops_chamfer_in_line` or `test_ops_chamfer_in_line_random` found all of them, except the last, which `test_ops_chamfer_refuse` and `test_ops_chamfer_sweep` found.
+
+- **Side A:** each edge by itself; from the smallest selected edge instead of the smallest edge of the line; `side_a` counts only for its own edge; the last explicit `side_a` decides instead of the first.
+- **The followed side:** only the faces beside the edge count; wedges don't count, on one side or on the other; equal areas are decided by the face beside the edge.
+- **The line:** it stops after one vertex; it goes only through vertices with a selected edge.
+- **Distances:** no check for crossing; the check compares the wrong sides; almost equal distances aren't joined; all distances are joined.
+- **The corner:** it keeps its own style; faces of one side keep their own planes; the edge across is never square; it is always square.
+- **The retry** doesn't copy the faces of the first plan.
+
+Two of these first went unnoticed: the last explicit `side_a`, and the faces' own planes. A third was found only for one arrangement: equal areas. Each got a test. One more change had no effect on any result: trying `Flat` for these corners after a refusal because of rounding,
+which only repeats the refusal.
+
 ## Straight rims
 
 The sheet has the points (0, 0, 0), (8, 0, 0), (-8, 0, 0), (8, 8, 0), (4, 8, 0), (-4, 8, 8), (-8, 8, 8) and three faces: 0-1-3-4, 0-4-5 and 0-5-6-2. Its rim goes straight through point 0.

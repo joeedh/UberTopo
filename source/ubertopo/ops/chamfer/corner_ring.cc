@@ -47,7 +47,7 @@ Refusal bad(std::string message, ident::PersistentId id = ident::kNoId)
 }
 
 /** Checks the input and finds the groups. If no edge is selected, @p distance takes the place of the largest distance.
- * Without it, such a corner is refused. */
+ * Without it, such a corner is refused, and edges have to be closer to the planes of their faces. */
 Refusal read_input(const ChamferCorner &c, std::optional<double> distance, Reading &out)
 {
   const int k = int(c.faces.size());
@@ -114,7 +114,8 @@ Refusal read_input(const ChamferCorner &c, std::optional<double> distance, Readi
   for (int i = 0; i < k; i++) {
     const V3 a = out.normal[(i + k - 1) % k], b = out.normal[i];
     const ident::PersistentId id = c.edges[input(i)].id;
-    if (std::fabs(dot(a, out.dir[i])) > kEdgeOff || std::fabs(dot(b, out.dir[i])) > kEdgeOff) {
+    const double off = distance ? std::max(kEdgeOff, c.flat) : kEdgeOff;
+    if (std::fabs(dot(a, out.dir[i])) > off || std::fabs(dot(b, out.dir[i])) > off) {
       return bad("an edge doesn't lie in the planes of its faces", id);
     }
     flat.append(false);
@@ -190,6 +191,7 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring, bool straight)
   ring.grid = c.grid / most;
   ring.rounding = std::max(ring.merge, ring.grid);
   ring.groups = r.groups;
+  ring.square = c.square;
 
   /* one normal for each group, from the face with the smallest id; faces further on that lie in the same plane, whichever
    * way they face, get it too */

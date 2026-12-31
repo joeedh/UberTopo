@@ -66,6 +66,9 @@ struct ChamferCorner {
   double grid = 0;
   /** Two faces are in one plane if the angle between their normals is at most this (in radians). */
   double flat = 1e-9;
+  /** For the middle of a straight edge where the chamfers of both parts lie in one plane: the edge across is square to
+   * them, at the vertex, whatever edges divide the faces. The other position can be too far along a short part. */
+  bool square = false;
 };
 
 /** What a plane belongs to. An end face lies in a plane through the vertex. */
@@ -246,7 +249,7 @@ struct CornerSolution {
  *   side, it ends where the edge between two faces that is nearest to the vertex there meets the contact line. If one side
  *   has no such edge, the edge across has the same position on both. If neither has one, it runs square across at the
  *   vertex. An edge between two faces doesn't count if it meets the contact line farther from the middle than the largest
- *   distance.
+ *   distance. With ChamferCorner::square none of them counts.
  * - If the distances differ, or only one part is selected, an end face at the vertex closes the step.
  * - An edge between two faces that misses a corner of the step by no more than rounding ends there.
  *
@@ -266,7 +269,8 @@ struct StraightEdge {
 
 /**
  * True if the vertex is in the middle of a straight edge, by the same rules as in solve_corner(). False for a corner that
- * solve_corner() would refuse because of its faces or edges. No edge has to be selected.
+ * solve_corner() would refuse because of its faces or edges. No edge has to be selected. Edges can be out of the planes of
+ * their faces by ChamferCorner::flat (in radians), which can be more than solve_corner() takes.
  *
  * @param distance What counts as one plane depends on the largest distance, because close points become one. If no edge is
  *   selected, this is used instead. With 0, only ChamferCorner::flat decides.

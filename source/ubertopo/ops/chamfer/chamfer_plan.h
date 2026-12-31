@@ -1,13 +1,14 @@
 #pragma once
 
 /** \file
- * What a chamfer operation will do, worked out before anything changes. Used only inside ops/chamfer/: chamfer_read.cc
- * and chamfer_plan.cc make the plan, chamfer_follow.cc says which faces the new ones follow, chamfer_values.cc finds the
+ * What a chamfer operation will do, worked out before anything changes. Used only inside ops/chamfer/: chamfer_read.cc,
+ * chamfer_line.cc and chamfer_plan.cc make the plan, chamfer_follow.cc says which faces the new ones follow, chamfer_values.cc finds the
  * values of what is new, and chamfer.cc makes the edit. */
 
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <vector>
 
 #include "ubertopo/ops/chamfer/chamfer.h"
@@ -98,6 +99,10 @@ struct PlanChamfer {
   double length = 0;
   /** The faces of side A and side B, as indices of Plan::faces. */
   uint32_t face[2] = {NONE, NONE};
+  /** For side A and side B: the area of all faces on that side of the straight line that the edge is a part of, before the
+   * chamfers, and the smallest of their ids. If no other edge goes on in the line, that is the one face beside the edge. */
+  double side_area[2] = {0, 0};
+  PersistentId side_id[2];
   double distance[2] = {0, 0};
   /** From the edge to the contact line on each side. */
   double3 off[2];
@@ -128,6 +133,10 @@ struct PlanCornerRing {
   std::vector<bool> turned;    /* seen from the ring's front, the face's back is in front */
   std::vector<EdgeRef> edges;
   std::vector<int> chamfer; /* the index in Plan::chamfers of each edge, or -1 */
+  /** Set if the vertex is in the middle of a straight edge. Then the style is always Point. */
+  std::optional<StraightEdge> straight;
+  /** ChamferCorner::square */
+  bool square = false;
   /** The style isn't given, but Automatic. */
   bool automatic = false;
   /** The style that is used, never Automatic, and why the one that was wanted doesn't fit. */
