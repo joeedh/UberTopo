@@ -342,7 +342,13 @@ void Reader::check_node(const cd::GraphTopology::Node &n)
       fail(Code::OpVersion, id, *why);
       return;
     }
-    fail(Code::UnknownType, id, string("the node type ") + name + " isn't registered");
+    string message = string("the node type ") + name + " isn't registered";
+    if (view(name).starts_with(kProcPrefix) &&
+        view(name).substr(std::string_view(kProcPrefix).size()).starts_with(kPluginOpPrefix))
+    {
+      message = message + ". It comes from a C++ plugin: load the plugin that has this node";
+    }
+    fail(Code::UnknownType, id, std::move(message));
     return;
   }
   if (!n.type->belongsTo(kProcKind)) {

@@ -335,7 +335,8 @@ def d1 script
 
 - **Of the graph text:** over its exact bytes. The values text uses it, since its addresses contain labels.
 - **Of a definition:** over its text without labels, the versions of its ops, and for each group node the hash of the
-  definition it uses. It stays the same when the numbering shifts, and changes with anything inside.
+  definition it uses. It stays the same when the numbering shifts, and changes with anything inside. It doesn't change when a
+  plugin's op gets another function: that is in the cache's keys only ([`OpDef::build`](procedural-plugin-ops.md)).
 - **Of a snapshot:** over the type's name, the ids, and the bits of the numbers.
 - **Of a list:** over the type's name, the names of the fields, the number of entries, and each value: the bits of a number, and
   the name of an enum's item. The text doesn't have it. A list hashes the same as a parameter and on a link.

@@ -2,6 +2,7 @@
 
 #include "ubertopo/dcc/complex_block.h"
 #include "ubertopo/dcc/proc/generated_faces.h"
+#include "ubertopo/dcc/proc/kit.h"
 
 #include "coredcc/api/struct.h"
 #include "coredcc/base/iface/owned.h"
@@ -58,7 +59,8 @@ GeneratedState generated_state(const cd::Library &lib, const Generated &block)
     return GeneratedState::NotRun;
   }
   const GeneratedOutput &s = *block.shown;
-  bool same = s.graph == block.graph() && s.output == block.output;
+  const ProcOps *ops = kit_ops(lib.runtime());
+  bool same = s.graph == block.graph() && s.output == block.output && s.revision == (ops ? ops->revision : 0);
   for (const UsedGraph &u : s.used) {
     same = same && u == used_graph(lib, u.id);
   }
@@ -68,12 +70,12 @@ GeneratedState generated_state(const cd::Library &lib, const Generated &block)
   return same ? s.state : GeneratedState::Stale;
 }
 
-static ProcError with_present_name(const cd::Library &lib, ProcError error)
+template <class Place> static Place with_present_name(const cd::Library &lib, Place place)
 {
-  if (const cd::Datablock *graph = lib.get(lib.find(error.block))) {
-    error.graph = graph->name();
+  if (const cd::Datablock *graph = lib.get(lib.find(place.block))) {
+    place.graph = graph->name();
   }
-  return error;
+  return place;
 }
 
 ProcError generated_error(const cd::Library &lib, const Generated &block)
@@ -373,7 +375,8 @@ struct GeneratedProvider {
     uint64_t bytes = sizeof(Generated) + g->output.size() + g->face_items.size() * sizeof(GeneratedFace);
     if (g->shown) {
       bytes += sizeof(GeneratedOutput) + g->shown->used.size() * sizeof(UsedGraph) +
-               g->shown->heights.size() * sizeof(UsedHeights) + g->shown->failures.size() * sizeof(FailedOutput);
+               g->shown->heights.size() * sizeof(UsedHeights) + g->shown->failures.size() * sizeof(FailedOutput) +
+               g->shown->warnings.size() * sizeof(ProcPlace);
       bytes += g->shown->mesh ? uint64_t(g->shown->mesh->bytes()) : 0;
       bytes += g->shown->picking ? uint64_t(g->shown->picking->bytes()) : 0;
       bytes += g->shown->copies ? uint64_t(g->shown->copies->bytes(*g->shown->mesh)) : 0;
@@ -482,7 +485,7 @@ cd::ApiStruct generated_struct()
   s.addField(output_def(), &Generated::output);
 
   add_reader(s, cd::PropertyDef::stringProp("state"),
-             "NotRun, NoGraph, Failed, Stale (the document changed since the last update) or Ready.",
+             "NotRun, NoGraph, Failed, Stale (the document or a plugin's nodes changed since the last update) or Ready.",
              [](const cd::Library &lib, const Generated &g) {
                return cd::PropValue::ofString(generated_state_name(generated_state(lib, g)));
              });
@@ -491,6 +494,15 @@ cd::ApiStruct generated_struct()
              [](const cd::Library &lib, const Generated &g) {
                const ProcError e = generated_error(lib, g);
                return cd::PropValue::ofString(e.code == ProcError::Code::None ? "" : e.describe().c_str());
+             });
+  add_reader(s, cd::PropertyDef::listProp("warnings", cd::PropertyDef::stringProp("text")),
+             "What the graph has and doesn't use, as of the last update: links and values without a place in their node.",
+             [](const cd::Library &lib, const Generated &g) {
+               Vector<string> texts;
+               for (size_t i = 0; g.shown && i < g.shown->warnings.size(); i++) {
+                 texts.append(with_present_name(lib, g.shown->warnings[i]).describe());
+               }
+               return names_value(texts);
              });
   add_reader(s, cd::PropertyDef::listProp("outputs", cd::PropertyDef::stringProp("name")),
              "The outputs of the graph that can be drawn, as of the last update. One with an error is listed too.",

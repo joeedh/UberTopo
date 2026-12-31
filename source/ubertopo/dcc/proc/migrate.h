@@ -31,6 +31,10 @@ public:
   /* Keeps copies. An op that is known already stays as it is. */
   void add(const proc::OpTable &table, std::span<const MigrationStep> steps);
 
+  /* The ops of plugins, which have no steps: those of @p table from the index @p first on, in place of the ones from the
+   * last call. They are read until the next call, so the table has to stay as it is. */
+  void use_plugins(const proc::OpTable &table, int first);
+
   /* The op of today, or nulls. @p name is the op's, without `proc.`. */
   Op op(std::string_view name) const;
   const MigrationStep *step(std::string_view op, uint32_t version) const;
@@ -44,7 +48,7 @@ public:
 
 private:
   std::vector<std::unique_ptr<const proc::OpTable>> tables_;
-  std::map<std::string, Op, std::less<>> ops_;
+  std::map<std::string, Op, std::less<>> ops_, plugin_ops_;
   std::map<std::string, const proc::TypeDef *, std::less<>> renamed_enums_;
   std::vector<MigrationStep> steps_;
   bool any_former_ = false;

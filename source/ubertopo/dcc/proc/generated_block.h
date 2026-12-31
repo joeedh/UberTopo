@@ -47,7 +47,7 @@ enum class GeneratedState : uint8_t {
   /** An output that the block shows has an error or can't be drawn, or the whole graph has an error. The block shows
    * nothing. An error in another output doesn't matter to it (generated_unshown_errors()). */
   Failed,
-  /** The document has changed since the last update. The block still shows the old output. */
+  /** The document or the nodes of plugins have changed since the last update. The block still shows the old output. */
   Stale,
   Ready,
 };
@@ -110,20 +110,25 @@ struct GeneratedOutput {
   proc::Vector<proc::string> outputs;
   /** All outputs of the graph that failed in the run, in their order, also those that the block doesn't show. */
   proc::Vector<FailedOutput, 1> failures;
+  /** What the document has and the graph doesn't use, such as the value of an input that a node no longer has
+   * (ProcBridge::warnings()). Also with an error. The names of the graphs are those of then. */
+  proc::Vector<ProcPlace> warnings;
 
   /** Of what is shown: the results and the version of the mesh. Null if nothing is. */
   proc::Hash128 shown;
   /** The texts that were run. */
   proc::Hash128 graph_text, values_text;
 
-  /** What generated_state() compares: the two members then, the graph with every group below it, and every block that
-   * a parameter in them points to. */
+  /** What generated_state() compares: the two members then, the graph with every group below it, every block that a
+   * parameter in them points to, and the ops of plugins. */
   coredcc::BlockId graph;
   proc::string output;
   /** Generators::list_bodies() then. An update compares it. generated_state() can't, as it knows no Generators. */
   bool list_bodies = false;
   proc::Vector<UsedGraph> used;
   proc::Vector<UsedHeights, 1> heights;
+  /** ProcOps::revision then. */
+  uint64_t revision = 0;
   /** Library::epoch() then. */
   uint64_t epoch = 0;
 };
@@ -193,7 +198,7 @@ struct Generated {
 const Generated *generated_of(const coredcc::Library &lib, coredcc::BlockHandle h);
 
 /** Worked out from the document as it is now, so it is never Ready for an old output. It looks at `graph`, `output`,
- * the version of each graph that the last update used, and the stamps of their heights. */
+ * the version of each graph that the last update used, the stamps of their heights, and ProcOps::revision. */
 GeneratedState generated_state(const coredcc::Library &lib, const Generated &block);
 
 /** Why the block shows nothing, with the present name of the graph. Without a code if there is no error. */

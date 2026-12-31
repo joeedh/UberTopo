@@ -20,7 +20,8 @@ namespace ubertopo::proc {
 /** The parts of the object that @p v holds, instead of what @p out had. */
 void list_parts(const OpTable &table, const Datum &v, Vector<Part> &out);
 
-/** Belongs to one OpTable and one thread. A copy shares the values. */
+/** Belongs to one thread, and to one OpTable or to several with the same types at the same indices, such as those that a
+ * program makes when it replaces ops (OpDef::build). A copy shares the values. */
 class Cache {
 public:
   static constexpr int64_t kDefaultLimit = int64_t(512) << 20;

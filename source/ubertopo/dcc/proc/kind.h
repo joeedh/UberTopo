@@ -24,6 +24,10 @@ inline constexpr const char *kProcKind = "ubertopo.procedural";
  * `proc.num.add`, socket type `proc.body`. */
 inline constexpr const char *kProcPrefix = "proc.";
 
+/** What the names of ops from C++ plugins start with (plugin_nodes.h), and no others, so a plugin `terrain` can't take a
+ * name that the product needs later. The node `mytools.fin` of a plugin has the node type `proc.plugin.mytools.fin`. */
+inline constexpr const char *kPluginOpPrefix = "plugin.";
+
 /** The node type of a script. A graph whose only node is one is a script: its interface is the
  * signature. The node has no sockets, and its one parameter is the text. */
 inline constexpr const char *kProcScript = "proc.script";
@@ -55,9 +59,11 @@ proc::string proc_socket_name(const proc::TypeDef &type);
  *   refuses such a link where no group runs for each row. A conversion that is there already stays.
  * - Unsupported for an op with a snapshot or grid parameter whose type has no kind, or a kind that can't
  *   make it.
+ * - InvalidArgument for an op whose name starts with `plugin.` (kPluginOpPrefix).
  * - Calling it again with the same ops, or with more, is fine, and two tables may have types in common.
  *   AlreadyExists for an op that is registered with another version, for one that is named `script`, and for a
- *   socket type of the name that has other items or is of another sort. It can't be replaced in one Runtime.
+ *   socket type of the name that has other items or is of another sort. What it registers can't be replaced; only the
+ *   ops of plugins can (plugin_ops.h).
  * - Graphs that are read from then on have their old nodes migrated with @p steps and the former names in @p table
  *   (migrations.h). InvalidArgument for two steps of one version, and for one that would never run.
  */

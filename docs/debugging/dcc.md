@@ -256,3 +256,13 @@ Part of [the debugging guide](../debugging.md): commands, scripts, complex block
 - **Cause:** coredcc refuses a node type with a socket or parameter called `length` or `active`, and one refused type stops all of them.
   UberTopo's op table takes these names, so tests without coredcc passed.
 - **Fix / technique:** give the input another name, such as `extent`. `test_shape_all_ops` checks the names of all ops now, without coredcc.
+
+## A test with many small documents ends without a word on Windows
+
+- **Symptom:** `test_dcc_proc_generated_row_keys` printed nothing. Its exit code was 127 in Git Bash and 0xC00000FD (stack overflow) in
+  PowerShell, after `ProcOps` and the output of a block had grown by a few bytes.
+- **Cause:** the compiler had put the test's functions into its `main`, so all of their documents were on the stack at once. Each `Doc` had an
+  empty `ProcOps` of 15 kB, since the vectors in an op table keep their first four ops and types in place. The test was a few kB below the 1 MB that
+  a Windows program gets.
+- **Fix / technique:** `Doc` keeps its own `ProcOps` on the heap. To tell such a limit from an endless recursion, copy the program and
+  give the copy a slightly larger stack with `editbin /STACK:1100000`.

@@ -27,8 +27,10 @@
  *
  * A stored name that isn't an item of its enum is an error in the same way, at an input without a link, an
  * optional one too, and in the interface's default where it is used. coredcc would take the default there, or
- * say that nothing is set. Literals of other types have no such error: coredcc keeps one for each kind of value,
- * and one of another kind than the socket's isn't in use.
+ * say that nothing is set.
+ *
+ * A stored value that has no place in its node gives a warning, and the document keeps it: one of an input or parameter
+ * that the op doesn't have, one of an input of another kind of value, or one of a parameter that names a block now.
  *
  * A parameter that points to no block is an error for a snapshot type. For a grid type it is the grid without
  * samples, and the op decides whether that is an error.

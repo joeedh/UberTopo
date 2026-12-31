@@ -27,7 +27,7 @@ struct FaceValues {
 /** Those of a space. */
 struct SpaceValues {
   proc::string name = "storey"; /* the column `class` */
-  proc::PersistentId storey;
+  proc::PersistentId storey = {}; /* so that `{.name = "x"}` gives no warning */
   int64_t number = 0;
 };
 

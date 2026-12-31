@@ -153,6 +153,9 @@ void ProcBridge::refresh(int d, const cd::GraphDef &graph, const detail::ProcSoc
             (counts_as(ProcReason::LiteralInUse) && !same_literals(old, now)) ||
             (counts_as(ProcReason::BadKey) && !same_bad_keys(old, now));
   }
+  if (stale || kept_[d].content != graph.contentVersion()) {
+    kept_[d].unused = detail::unused_values(*topology, table_);
+  }
   kept_[d].content = graph.contentVersion();
   if (!stale) {
     return;
@@ -204,11 +207,13 @@ bool ProcBridge::walk(cd::BlockHandle root)
       return fail(Code::WrongKind, d, 0, "the graph isn't a procedural one");
     }
     refresh(d, *graph, sockets);
+    for (const Vector<detail::Note> *notes : {&kept_[d].warnings, &kept_[d].unused}) {
+      for (const detail::Note &w : *notes) {
+        warnings_.append(ProcPlace{kept_[d].block, out_.program.defs[d].label, w.node, w.message});
+      }
+    }
     if (kept_[d].code != Code::None) {
       return fail(kept_[d].code, d, kept_[d].why.node, kept_[d].why.message);
-    }
-    for (const detail::Note &w : kept_[d].warnings) {
-      warnings_.append(ProcPlace{kept_[d].block, out_.program.defs[d].label, w.node, w.message});
     }
     for (const proc::Node &n : out_.program.defs[d].nodes) {
       if (n.group >= 0 && kept_[n.group].round != counts_.translations) {

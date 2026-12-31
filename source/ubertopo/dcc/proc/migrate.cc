@@ -80,10 +80,21 @@ void Migrations::add(const proc::OpTable &table, std::span<const MigrationStep> 
   }
 }
 
+void Migrations::use_plugins(const proc::OpTable &table, int first)
+{
+  plugin_ops_.clear();
+  for (int i = first; i < table.op_count(); i++) {
+    plugin_ops_.try_emplace(std::string(view(table.op(i)->name)), Op{&table, table.op(i)});
+  }
+}
+
 Migrations::Op Migrations::op(std::string_view name) const
 {
-  const auto found = ops_.find(name);
-  return found == ops_.end() ? Op() : found->second;
+  if (const auto found = ops_.find(name); found != ops_.end()) {
+    return found->second;
+  }
+  const auto found = plugin_ops_.find(name);
+  return found == plugin_ops_.end() ? Op() : found->second;
 }
 
 const MigrationStep *Migrations::step(std::string_view op, uint32_t version) const

@@ -325,20 +325,22 @@ void Generators::make(const ProcOps &ops, const Generated &block, SharedRuns &ru
   counts_.translations++;
   const bool translated = bridge.translate(lib_.find(next.graph));
   run.translate_ms = watch.lap();
+  next.warnings = bridge.warnings();
   if (!translated) {
     next.error = bridge.error();
     return;
   }
   const ProcGraph &graph = bridge.graph();
-  next.graph_text = graph.graph.hash;
+  next.graph_text = graph.graph.hash; /* no text says that the function of an op was replaced: `revision` does */
   ident::Hasher128 values(ident::tag::ProcValue);
   values.str(proc::view(graph.run));
   next.values_text = values.finish();
   const GeneratedOutput *old = block.shown.get();
   const bool settled = old && (old->state == GeneratedState::Ready ||
                                (old->state == GeneratedState::Failed && old->error.code == Code::Output));
-  same = settled && old->graph == next.graph && old->output == next.output && old->list_bodies == next.list_bodies &&
-         old->graph_text == next.graph_text && old->values_text == next.values_text;
+  same = settled && old->revision == next.revision && old->graph == next.graph && old->output == next.output &&
+         old->list_bodies == next.list_bodies && old->graph_text == next.graph_text &&
+         old->values_text == next.values_text;
   /* An error of the run is looked for again, because its place may be in another group now, and its message can have
    * names of graphs. That costs little: the cache has the results up to there. */
   if (same && old->failures.size() == 0) {
@@ -373,6 +375,7 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
   next->graph = block.graph();
   next->output = block.output;
   next->list_bodies = list_bodies_;
+  next->revision = ops.revision;
   list_used(lib_, next->graph, next->used, next->heights);
   GeneratedRun run;
   bool same = false;
@@ -384,6 +387,7 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
     kept->used = std::move(next->used);
     kept->heights = std::move(next->heights);
     kept->failures = std::move(next->failures);
+    kept->warnings = std::move(next->warnings);
     kept->epoch = next->epoch;
     block.shown = std::move(kept);
     return cd::Status();
@@ -436,6 +440,11 @@ cd::Result<Vector<GeneratedRun>> Generators::update(cd::Context &ctx)
   if (!ops) {
     return cd::Status::error(cd::StatusCode::FailedPrecondition,
                              "Generators::update: the kit ubertopo.procedural isn't loaded");
+  }
+  const ProcOpsInUse in_use(ctx.runtime()); /* so all runs of this update are of one revision */
+  if (revision_ != ops->revision) {
+    bridges_ = {}; /* they keep indices of ops and socket types */
+    revision_ = ops->revision;
   }
   Vector<cd::BlockHandle> blocks;
   lib_.forEachOfType(cd::TypeId::of(kGeneratedType), [&](cd::BlockHandle h) {
