@@ -172,6 +172,8 @@ ut_test_whole(test_small_site_roads_whole test_small_site_roads --whole)
 # the table with all ops
 ut_test(test_op_history.cc proc ubertopo_proc)
 ut_test(test_shape_all_ops.cc shape ubertopo_generators ubertopo_shape ubertopo_proc)
+# gen/water: lakes (plan 2026-12-30-water, stage 1)
+ut_test(test_water.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
 # gen/terrain: ground (plan 2026-12-25-terrain-and-road)
 ut_test(test_terrain.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
 ut_test(test_terrain_ops.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
@@ -180,8 +182,6 @@ ut_test(test_terrain_follow.cc road ubertopo_generators ubertopo_shape ubertopo_
 foreach (_ut_ground test_ground_level test_ground_level_along test_ground_drape test_ground_level_proof)
   ut_test(${_ut_ground}.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
 endforeach ()
-# gen/water: lakes (plan 2026-12-30-water, stage 1)
-ut_test(test_water.cc road ubertopo_generators ubertopo_shape ubertopo_proc)
 # gen/road: lanes, and roads that are fitted to the ground (the same plan)
 foreach (_ut_road test_road_lanes test_road_corridor test_road_names test_road_random test_road_threads test_road_place
          test_road_place_random test_road_clearance test_road_keep_clear test_road_mouth test_road_apron)
