@@ -32,7 +32,7 @@ Stage 4 of [implicit-surfaces.md](../design/implicit-surfaces.md). Status: **bui
 - **36 sign cases need the correction** of step 3. The plan first said 18.
 - **The search for small things** stops after 500,000 cells plus twice the number of crossings, and the report says so.
 - **The repair gives up after 1,000 tries that found no change.** Without that, a formula made of noise took 30 s to fail. Repairs that succeed had at most 8.
-  It also gives up after 2,000 changes, which take a few seconds. The test models need 26 at most.
+  It also gives up after 2,000 changes, which take a few seconds. The test models need 28 at most.
 - **A cut by something without a name** asks for the part that was cut, and ignores the names of tools on that way. By the plan's rule, `cut(cut(wall, part(bore)), slot)` had no name near the bore.
   At the border of the model's space the same rule holds.
 - **`std::thread` instead of litestl's pool:** a generator that runs on the pool would wait for its own workers.

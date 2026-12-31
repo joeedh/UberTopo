@@ -559,7 +559,7 @@ void Repairer::make(const Change &change)
  * whose waves are as small as the cells has thousands, and each costs about a millisecond in every round. */
 constexpr int kMostHopeless = 1000;
 
-/* The same for the changes that helped, since each takes about 3 ms. The test models needed 26 at most. */
+/* The same for the changes that helped, since each takes about 3 ms. The test models needed 28 at most. */
 constexpr uint32_t kMostChanges = 2000;
 
 /** Makes the best change for the fault of triangle @p a, or of @p a and @p b. False if none leaves fewer faults. */
