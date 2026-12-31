@@ -126,14 +126,22 @@ private:
 };
 
 /** Whether no lane, slope or wall is over water: at places 0.5 m apart along the road and 0.2 m across it, but for the
- * gaps. */
+ * gaps, and at both ends of each gap. */
 inline bool is_dry(const WaterRoadBench &b)
 {
   const Corridor &c = b.corridor();
   const water::Shore shore(b.object<Terrain>(3), b.object<water::Water>(4));
   const RoadPlaces places(c);
   const double half = kHalf * 8192;
+  std::vector<double> looks;
   for (double s = c.borders[0].enter; s <= c.borders[0].leave; s += 0.5 * 8192) {
+    looks.push_back(s);
+  }
+  for (const road::Gap &gap : c.gaps()) {
+    looks.push_back(gap.from);
+    looks.push_back(gap.to);
+  }
+  for (const double s : looks) {
     bool open = false;
     for (const road::Gap &gap : c.gaps()) {
       open = open || (s > gap.from && s < gap.to);

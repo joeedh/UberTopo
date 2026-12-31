@@ -236,6 +236,11 @@ void test_crossing()
   good_crossings(slopes, "tarn");
   const double length = slopes.number_at("to", 0) - slopes.number_at("from", 0);
   UT_CHECK(length > 35 && length < 70);
+  /* without a margin the walls stand right beside the water */
+  slanted.numbers.margin = 0;
+  WaterRoadBench beside(slanted);
+  good_crossings(beside, "tarn");
+  UT_CHECK(beside.number_at("from", 0) > slopes.number_at("from", 0));
 }
 
 void test_crossings()
