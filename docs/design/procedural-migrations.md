@@ -1,6 +1,6 @@
 # Changing an op: old graphs still load
 
-How to change an op of the procedural graphs so that saved documents still load. It is for whoever changes the product's ops, enums or lists. Ops of plugins can change while a document is open ([procedural-plugin-ops.md](procedural-plugin-ops.md)), and have no steps yet. The reasons are in the [plan](../plans/2026-12-30-graph-migrations.md) (PD-052, PD-054).
+How to change an op of the procedural graphs so that saved documents still load. It is for whoever changes the product's ops, enums or lists. Ops of plugins can change while a document is open ([procedural-plugin-ops.md](procedural-plugin-ops.md)), and have no steps: their version is always 1. The reasons are in the [plan](../plans/2026-12-30-graph-migrations.md) (PD-052, PD-054).
 
 - Every saved node has the version of its op. When a document is read, each older node is changed into the present form. After that, only the present form exists in the program.
 - A changed node keeps its id, so its faces keep theirs.

@@ -1,6 +1,7 @@
 #include "ubertopo/dcc/proc/plugin_ops.h"
 
 #include "ubertopo/dcc/proc/kit_state.h"
+#include "ubertopo/dcc/proc/migrate.h"
 #include "ubertopo/dcc/proc/node_types.h"
 #include "ubertopo/ident/id.h"
 #include "ubertopo/proc/value/datum.h"
@@ -253,11 +254,12 @@ cd::Status register_types(cd::Runtime &rt, const ProcOpsExt &kit, const Change &
 }
 
 /* The table of the change is the kit's from now on. */
-void use(ProcOpsExt &kit, Change &change)
+void use(cd::Runtime &rt, ProcOpsExt &kit, Change &change)
 {
   kit.before.push_back(std::make_unique<const OpTable>(std::move(kit.ops.table)));
   kit.ops.table = std::move(change.table);
   kit.ops.revision++;
+  rt.ext<Migrations>().use_plugins(kit.ops.table, kit.product().op_count());
   for (size_t i = 0; i < kit.plugins.size(); i++) {
     if (kit.plugins[i].owner == change.own.owner) {
       if (change.own.ops.size() > 0) {
@@ -292,7 +294,7 @@ void take_off(cd::Runtime &rt, ProcOpsExt &kit, std::string_view owner, const Ch
   }
   Change none;
   (void)make_table(kit, owner, {}, none); /* the others were in a table already */
-  use(kit, none);
+  use(rt, kit, none);
 }
 
 } // namespace
@@ -330,7 +332,7 @@ cd::Status set_plugin_ops(cd::Runtime &rt, std::string_view owner, std::span<con
     take_off(rt, *kit, owner, change);
     return s;
   }
-  use(*kit, change);
+  use(rt, *kit, change);
   return cd::Status();
 }
 

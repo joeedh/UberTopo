@@ -92,6 +92,11 @@ cd::Status register_proc_graphs(cd::Runtime &rt, const proc::OpTable &table, con
   }
   for (int i = 0; i < table.op_count(); i++) {
     const proc::OpDef &op = *table.op(i);
+    if (view(op.name).starts_with(kPluginOpPrefix)) {
+      return cd::Status::error(cd::StatusCode::InvalidArgument,
+                               string("op ") + op.name + ": names that start with '" + kPluginOpPrefix +
+                                   "' are for the ops of plugins");
+    }
     CDCC_TRY(detail::check_op(rt, table, snapshots, op, used));
     const string name = detail::node_type_name(op.name);
     if (view(name) == kProcScript) {
