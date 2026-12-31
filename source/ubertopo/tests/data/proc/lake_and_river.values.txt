@@ -1,10 +1,10 @@
 ubertopo-run 1
-graph c5364f4637c0b0a8db60b37ae9ee79b7
+graph 732803bd524d75c9e1a61ecfd99bbdd5
 value d1/101.width 14
 value d1/101.spacing 20
 value d1/101.below 0.5
 value d1/101.least_fall 5e-04
-value d1/102.above 1
+value d1/102.depth 1.2
 value d1/104.text "lake"
 list d1/105.numbers text_number 0 text number
 value d1/106.closed true
@@ -70,7 +70,7 @@ list d6/21.points bend_point 4 key x y radius transition
 value d6/22.spacing 10
 value d6/22.above 1
 value d6/23.4 39.5
-value d6/23.5 4
+value d6/23.5 10
 value d6/23.6 0.5
 value d6/24.width 8
 value d6/24.slope 0.5

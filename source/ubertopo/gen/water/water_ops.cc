@@ -141,9 +141,22 @@ bool add_water_ops(OpTable &table, string &why)
   made.outputs = {OutputDef{"body", body}};
   made.fn = water_body;
   made.tier = OpTier::Exact;
+  const auto number = [](const char *name, double value) {
+    Value v;
+    v.type = kFloat;
+    v.f[0] = value;
+    return InputDef{name, kFloat, false, v};
+  };
+  OpDef channel;
+  channel.name = "terrain.channel";
+  channel.inputs = {in("terrain", terrain), in("curve", curve), number("width", 8), number("depth", 1),
+                    number("slope", 0.5)};
+  channel.outputs = {OutputDef{"terrain", terrain}, OutputDef{"deepest_cut", kFloat}};
+  channel.fn = terrain_channel;
+  channel.tier = OpTier::Exact;
   return table.add_op(std::move(lake), why) >= 0 && table.add_op(std::move(river), why) >= 0 &&
          table.add_op(std::move(at), why) >= 0 && table.add_op(std::move(cover), why) >= 0 &&
-         table.add_op(std::move(made), why) >= 0;
+         table.add_op(std::move(made), why) >= 0 && table.add_op(std::move(channel), why) >= 0;
 }
 
 } // namespace ubertopo::water

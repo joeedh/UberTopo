@@ -40,6 +40,7 @@ op shape.faces 1
 op shape.set_faces 1
 op terrain.basin 1
 op terrain.body 1
+op terrain.channel 1
 op terrain.grid 1
 op terrain.level_along 1
 op text_number.add 1
@@ -53,7 +54,7 @@ def d1 group
   in 2 curve "river"
   in 3 coll "lake"
   in 4 float "level"
-  in 5 float "bed_width"
+  in 5 float "river_width"
   in 6 float "bank_slope"
   out 41 terrain "bed"
   out 42 water "water"
@@ -67,15 +68,12 @@ def d1 group
     below = value
     least_fall = value
     lowest = in 4
-  node 102 terrain.level_along
+  node 102 terrain.channel
     terrain = in 1
     curve = 101 curve
     width = in 5
+    depth = value
     slope = in 6
-    above = value
-    keep = none
-    keep_widths = none
-    keep_depths = none
   node 103 attr.get
     param name "key"
     items = in 3

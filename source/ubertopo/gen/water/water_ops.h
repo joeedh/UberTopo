@@ -50,6 +50,14 @@ void water_cover(proc::OpCall &call);
  * The body ends at the edge of the tile. Without any water in the tile the call fails. */
 void water_body(proc::OpCall &call);
 
+/** Digs the bed of a river. `curve` is the middle of its surface, with the heights of the water. Across the line the bed
+ * is a parabola, `depth` metres deep in the middle, whose shores are `width` metres apart. Beside it the bank rises on
+ * without a bend until it is as steep as `slope`, up to where the ground was. Both ends of the line are round.
+ *
+ * The ground only gets lower. So a line that goes on in a lake that is deeper than the river changes nothing there.
+ * `deepest_cut` is how much lower a sample is at most. */
+void terrain_channel(proc::OpCall &call);
+
 /* What the ops and their messages share. */
 
 /** Whether the terrain has at most kMostSamples samples. If not, the call fails. */
