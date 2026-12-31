@@ -100,10 +100,12 @@ void test_descend_never_rises()
     double last = HUGE_VAL, first = -HUGE_VAL;
     b.each_place([&](double, double, double z) {
       first = std::max(first, z);
-      UT_CHECK(z <= 4.5 + 0.01 && z <= last - 0.5 * 0.002 + 1e-6);
+      /* between two rows of heights the line is at least half as steep as `least_fall` */
+      UT_CHECK(z <= 4.5 + 0.01 && z <= last - 0.5 * 0.001 + 1e-6);
       last = z;
     });
-    UT_CHECK(first > 4.4 && last > 4);
+    /* from row to row it falls by all of it, 0.16 m in 80 m */
+    UT_CHECK(first > 4.4 && last > 4 && first - last > 0.15);
   }
 }
 

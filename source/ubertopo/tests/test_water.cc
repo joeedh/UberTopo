@@ -389,7 +389,8 @@ void check_against_slow(const WaterCase &c, litestl::test::SplitMix64 &random)
       least = std::min(least, std::hypot(w.x - p.x, w.y - p.y));
     }
     const double got = b.distances()[i], depth = place.height - surface_at(c.h, c.spacing, p.x, p.y).height;
-    UT_CHECK(b.surfaces()[i] == place.height);
+    /* far from the water this is read from the grid of its heights, which rounds in the last digit */
+    UT_CHECK(is_near(b.surfaces()[i], place.height, 1e-9));
     /* the points are in the water, and one of them is about as near as the shore. A narrow end of the lake can lie
      * between them. */
     UT_CHECK(got <= least + 0.01 * c.spacing && got >= least - 0.25 * c.spacing);

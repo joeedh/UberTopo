@@ -50,6 +50,7 @@ void ground_drape(proc::OpCall &call);
 /** The op ground.descend: the curve with the heights of a river's surface. They are at least `below` metres under the
  * lowest ground within half of `width` on both sides, and never rise from the start to the end. From one row of heights to
  * the next, at most `spacing` metres on, they fall by at least `least_fall` for each metre, and by at most 1 m in 6 m.
+ * Within a gap between two rows the curve can be flatter in places, but it is at least half as steep as `least_fall`.
  * Before a steeper place the curve is up to 5 m lower for that. On the samples it doesn't go below `lowest`: it stays
  * level from where it gets there, also above lower ground. */
 void ground_descend(proc::OpCall &call);
