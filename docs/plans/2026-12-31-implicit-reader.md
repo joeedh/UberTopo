@@ -1,6 +1,6 @@
 # Reader for implicit surfaces: from a program's text to a graph
 
-Status: **in work** (2026-12-31). Steps 1 to 4 are built, and the 24 programs of the experiment give the values of real Python to 2.1e-16 of their size. A [fresh agent](#review-by-a-fresh-agent-2026-12-31) made 18 findings, and all of them are worked in.
+Status: **done** (2026-12-31), see the [results](#results-2026-12-31). A [fresh agent](#review-by-a-fresh-agent-2026-12-31) made 18 findings, and all of them are worked in.
 
 - Design: [implicit-surfaces.md](../design/implicit-surfaces.md), "The language" and "From program to graph". This is the open part of its stage 2.
 - It feeds the [evaluator](2026-12-30-implicit-evaluator.md) and the [mesher](2026-12-30-implicit-mesher.md), which are built.
@@ -304,6 +304,31 @@ Real Python, NumPy, the prototype and this plan differ in more places than the r
 | 5 | Step 7 and the docs |
 
 - **Base:** `master`, which has the mesher since PR #99.
+
+## Results, 2026-12-31
+
+| What | Result | Limit |
+|---|---|---|
+| Largest difference to real Python, 24 programs | 2.1e-16 of the model's size | 1e-9 |
+| The same for 60 random programs, and for 2,000 | 7.8e-16 and 1.6e-14 | 1e-11 |
+| Slowest of the 24 programs to read | 2.2 ms | 20 ms |
+| Slowest program at a limit | 72 ms | 1 s |
+| From formula to body, 12 models, against the exported graphs | 2.9 % slower (single models from −3 to +6 %) | 10 % |
+| The mesh before rounding, the same comparison | 0.2 % slower | |
+| Nodes, against the exported graphs | From 18 fewer to 12 more, of 138 to 535 | |
+| Damaged texts, all of them | 319,584 without a crash, in 140 s | |
+| Turned outlines, 334 of them, against dense samples | 3.4e-11 of their size | |
+
+- **The meshes are the same** except for one of the 12 models, which gets 4 more vertices of 102,286. There rounding decides on which side of the surface a corner lies.
+
+**Settled while building steps 5 and 6:**
+
+- **`part` refuses a known number as its distance.** A part that the result doesn't use keeps its number and its name in the list.
+- **`revolve` refuses an r below −1e-9 w** and an outline that lies completely on the axis.
+- **Points of `curve` aren't kept between their neighbors,** only plain numbers are. An outline can therefore swing to a negative r. The manual shows how to smooth r and z as two lists.
+- **`line_of_bad_value` names the first line** if several have the same calculation, since equal nodes are shared.
+- **`np.minimum` and `np.maximum` hide a value that isn't a number** if it is their first operand, as the evaluator does. NumPy never hides it.
+- **A wrong result of `sdf`** is reported at its `return`.
 
 ## Review by a fresh agent, 2026-12-31
 

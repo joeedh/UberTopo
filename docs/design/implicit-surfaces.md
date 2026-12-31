@@ -1,7 +1,7 @@
 # Implicit surfaces that language models can write and check
 
 Status: **draft v0.4** (2026-12-30), rewritten around formulas after the [experiment](../plans/2026-12-29-implicit-experiment-outcome.md).
-The evaluator (`implicit/eval/`) and the mesher (`implicit/mesh/`, `shape/implicit/`) are built. No fresh context has reviewed this document. A plan made from it must be pressure-tested first (`CLAUDE.md`).
+The reader (`implicit/lang/`), the evaluator (`implicit/eval/`) and the mesher (`implicit/mesh/`, `shape/implicit/`) are built. No fresh context has reviewed this document. A plan made from it must be pressure-tested first (`CLAUDE.md`).
 
 ## In short
 
@@ -75,12 +75,13 @@ def sdf(p):
 - **Why Python's syntax:** language models know it, and it is what was tested. A syntax of our own would need a new test.
 - **No Python is needed to run it.** UberTopo has its own reader for the subset (DEC-002), as the prototype had. Nothing outside the subset can
   be called, and there are limits on steps and sizes.
+- **What a writer needs to know** is in the [manual](../implicit-language.md), which also covers the additions below.
 - **An error gives the line, the reason and the valid choices,** for example ``line 12: unknown name `lim`. Did you mean `limb`?``
 
 ### Additions to the library
 
 The 12 programs of the second pilot are saved in
-[results-pilot-2.json](../plans/2026-12-29-implicit-experiment-data/results-pilot-2.json). Agents wrote the same helpers again and again:
+[results-pilot-2.json](../plans/2026-12-29-implicit-experiment-data/results-pilot-2.json). Agents wrote the same helpers again and again, so the library has them now:
 
 | Addition | What it does | Agents that wrote it themselves |
 |---|---|---|
@@ -261,7 +262,8 @@ WARN     something smaller than a cell is missing near (22, 4, 128) cm, on trunk
 
 - **Everything except `dcc/` works without coredcc** (DEC-027).
 - **`implicit` and not `field`,** because UberTopo already says "field" for wind, noise and other volumes.
-- **The same program gives the same bits everywhere.** Functions such as sine come from litestl's `detmath`. It has no tangent or power, so these need to be added.
+- **The same program gives the same bits everywhere.** Functions such as sine come from litestl's `detmath`. The reader writes a tangent as sine divided by cosine, and the evaluator calculates
+  powers from `detmath`'s logarithm and exponential.
 - **CPU only at first.** No third-party code (DEC-002). libfive and Fidget stay references for ideas.
 
 ## Stage 1: the speed test
@@ -303,9 +305,9 @@ Plan: [2026-12-30-implicit-speed-test.md](../plans/2026-12-30-implicit-speed-tes
 
 | Stage | Contents | Done when |
 |---|---|---|
-| 2 | Reader, graph and evaluator with bounds. The evaluator is **done**. The reader has a [plan](../plans/2026-12-31-implicit-reader.md), which is reviewed but not built | The 24 programs give the same values as the prototype. Random programs never exceed their bounds |
+| 2 | Reader, graph and evaluator with bounds. **Done:** the evaluator and the [reader](../plans/2026-12-31-implicit-reader.md) | The 24 programs give the same values as the prototype. Random programs never exceed their bounds |
 | 3 | [Comparison of two meshers](#why-manifold-dual-contouring), as prototypes. **Done** | One is chosen by its results |
-| 4 | [Mesher to a `body`](../plans/2026-12-30-implicit-mesher.md), with repair of crossings, names and materials. **Done.** The graph op follows with the reader | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
+| 4 | [Mesher to a `body`](../plans/2026-12-30-implicit-mesher.md), with repair of crossings, names and materials. **Done.** The graph op is still missing | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
 | 5 | Report, pictures, `measure`, sections | The numbers agree with the experiment's separate judge |
 | 6 | A small check with language models on the finished system: do the untested additions help, or at least do no harm? | Agreed with the owner before it runs, since it costs money. The second pilot cost $20 for 24 runs |
 | 7 | Existing bodies as shapes, noise, cells of different sizes, joined flat faces, more tools | Chosen by need |

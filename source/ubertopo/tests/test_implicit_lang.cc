@@ -265,6 +265,29 @@ void test_saved_programs()
   test_assert(hash == 0x1dadef3f7d1c4c02ull);
 }
 
+/** The programs in docs/implicit-language.md, which stand between lines of three backquotes. */
+void test_manual()
+{
+  FailureLog log("the manual's examples");
+  std::string file;
+  test_assert(read_text(UT_IMPLICIT_MANUAL, file));
+  std::string_view rest = file;
+  int count = 0;
+  for (size_t begin; (begin = rest.find("```")) != std::string_view::npos;) {
+    rest.remove_prefix(begin + 3);
+    const size_t end = std::min(rest.find("```"), rest.size());
+    ModelText text;
+    ReadFault fault;
+    const bool ok = read_model(rest.substr(0, end), {1e-6}, text, fault);
+    log.count_case();
+    log.check(ok, [&] { fprintf(stderr, "example %d, line %d: %s", count + 1, fault.line, fault.text.c_str()); });
+    rest.remove_prefix(std::min(end + 3, rest.size()));
+    count++;
+  }
+  test_assert(log.finish());
+  test_assert(count >= 5);
+}
+
 } // namespace
 
 int main(int argc, char **argv)
@@ -277,5 +300,6 @@ int main(int argc, char **argv)
   test_cases(kFolder + "/point_rules.txt", "point rules", 1e-12);
   test_cases(kFolder + "/random_programs.txt", "random programs", 1e-11);
   test_saved_programs();
+  test_manual();
   return test_end();
 }
