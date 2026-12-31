@@ -63,6 +63,7 @@ public:
 private:
   bool start(const terrain::Terrain &terrain, const shape::Path &path, const road::Lanes &lanes);
   bool look(const FootSamples (&feet)[kSides]);
+  bool look_at_ends();
   bool make_stretches();
   void add_stretch(const Stretch &next);
   void raise_line();
@@ -206,6 +207,37 @@ bool Finder::look(const FootSamples (&feet)[kSides])
       }
     }
   });
+  return found;
+}
+
+/* Looks for water at the ends of the stretches, which are between two samples. The slopes can get wide so quickly that
+ * an end has water when the dry sample beside it has none. That sample then counts as wet. True if there is some. */
+bool Finder::look_at_ends()
+{
+  const LineSamples &samples = road_.samples;
+  bool found = false;
+  const auto look_at = [&](double s, int beside) {
+    const LineSample line = road_.frame->at(s);
+    const auto foot = [&](int side) {
+      return line.beside(border_offset(edge(side), s) + sign_of(side) * (feet_[side].width_at(s) + kBesideFoot));
+    };
+    WaterOnLine here = near_.between(foot(kRight), foot(kLeft));
+    if (here.sources.size() > 0) {
+      wet_[beside] = std::move(here);
+      found = true;
+    }
+  };
+  for (const Stretch &it : stretches_) {
+    int before = 0, behind = samples.size() - 1;
+    while (before + 1 < samples.size() && samples.s(before + 1) <= it.from) {
+      before++;
+    }
+    while (behind > 0 && samples.s(behind - 1) >= it.to) {
+      behind--;
+    }
+    look_at(it.from, before);
+    look_at(it.to, behind);
+  }
   return found;
 }
 
@@ -385,6 +417,7 @@ bool Finder::run(const terrain::Terrain &terrain, const shape::Path &path, const
     find_feet();
     /* if the edge of the tile cuts off a part of a stretch, it is made again too */
     found = look(feet_);
+    found = look_at_ends() || found;
     found = !limit_stretches() || found;
     if (!found && !raise_stretches()) {
       return true;
