@@ -3,6 +3,8 @@
 All documents of the procedural plans and of the plans that followed from them. The order of the plans and their state are in the [tasklist](procedural-tasklist.md). All other documents: [docs/index.md](../index.md).
 
 - [procedural-tasklist.md](procedural-tasklist.md) — Master tasklist for the procedural systems: the eleven plans, in order, with what each covers and needs; what plans 3 to 9 found for the next ones; later tasks and open questions
+- [2026-12-30-water.md](2026-12-30-water.md) — Procedural plan 11 (**draft 2, not approved yet**): lakes from a place and a level, rivers along a line, water as a body of its own, and ops that ask how deep and how far water is
+  - [pressure-test.md](2026-12-30-water/pressure-test.md) — What the pressure test of draft 1 found, with its numbers
 - [2026-12-30-other-outlines.md](2026-12-30-other-outlines.md) — Procedural plan 10 (**UberTopo's part is built**, forgedcc's stage is left, PD-055): pitched roofs on any outline, moving outlines inwards with `profile.inset`, and buildings with their own outlines from a table
   - [stage-1-insets.md](2026-12-30-other-outlines/stage-1-insets.md) — Stage 1 (**built**, its tests not run yet): the straight skeleton and `profile.inset`, what differs from the plan, what was measured, and what stage 2 calls
   - [stage-2-roofs.md](2026-12-30-other-outlines/stage-2-roofs.md) — Stage 2 (**built**, its tests not run yet): `roof.pitched` on any outline, what differs from the plan, what was measured, and how slopes that aren't quite flat are drawn
