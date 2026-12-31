@@ -72,9 +72,10 @@ inline void make_body(const Formula &formula, const MeshOptions &options, MadeBo
     fprintf(stderr, "the formula is wrong\n");
     abort();
   }
-  ubertopo::shape::ImplicitBodyNames names;
-  names.id = {7, 11};
-  names.whole = {"model", "stone"};
+  /* As many as random_formula() uses */
+  const ubertopo::shape::PartNames parts[5] = {
+      {"a", "wood"}, {"b", "wood"}, {"c", "steel"}, {"d", "stone"}, {"e", "brick"}};
+  const ubertopo::shape::ImplicitBodyNames names{{7, 11}, {"model", "stone"}, parts};
   out.ok = make_implicit_body(model, options, names, true, out.body, out.report, out.fault);
 }
 
