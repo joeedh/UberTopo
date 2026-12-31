@@ -569,6 +569,8 @@ void test_blocks_and_values()
   UT_CHECK(ok(number_saved.def->setParam(cd::NodeId{10}, "count", whole(2))));
   load(e, c);
   UT_CHECK(has(c.says(c.named("main").h), "main/10: parameter count: no block is set"));
+  UT_CHECK(has(c.text(c.named("main").h).warnings,
+               "main/10: the value of parameter count (2) is ignored: the parameter names a block now"));
 }
 
 /* A script's text is a parameter too. */

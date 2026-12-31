@@ -459,7 +459,7 @@ void test_item_gone()
   UT_CHECK(same(again.good(again.named("d3").h).run, before.run));
 }
 
-/* Inputs of other types have no such error: a literal of another kind of value isn't in use, as before. */
+/* Inputs of other types have no such error: a literal of another kind of value isn't in use. A warning says so. */
 void test_other_types()
 {
   Rows a;
@@ -470,7 +470,10 @@ void test_other_types()
   for (const cd::PropValue &v : {text_value("flat"), cd::PropValue::ofBool(true), cd::PropValue::ofVec3(1, 2, 3)}) {
     store(g, 30, "size_x", v);
     UT_CHECK(ok(g.def->checkLiteral(*g.def->node(cd::NodeId{30}), "size_x")));
-    UT_CHECK(a.k.translate(g.h) && a.k.good && same(a.k.got, texts));
+    UT_CHECK(a.k.translate(g.h) && a.k.good && a.k.b.warnings().size() == 1);
+    const std::string warning = lines(a.k.b.warnings());
+    UT_CHECK(has(warning, "d3/30: the value of input size_x (") && has(warning, "the input has the type float now"));
+    UT_CHECK(same(a.k.got, warning + texts));
   }
   store(g, 21, "side", cd::PropValue::ofInt(7)); /* also at an enum: a number isn't a key */
   UT_CHECK(ok(g.def->checkLiteral(*g.def->node(cd::NodeId{21}), "side")));

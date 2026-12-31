@@ -110,6 +110,9 @@ struct GeneratedOutput {
   proc::Vector<proc::string> outputs;
   /** All outputs of the graph that failed in the run, in their order, also those that the block doesn't show. */
   proc::Vector<FailedOutput, 1> failures;
+  /** What the document has and the graph doesn't use, such as the value of an input that a node no longer has
+   * (ProcBridge::warnings()). Also with an error. The names of the graphs are those of then. */
+  proc::Vector<ProcPlace> warnings;
 
   /** Of what is shown: the results and the version of the mesh. Null if nothing is. */
   proc::Hash128 shown;

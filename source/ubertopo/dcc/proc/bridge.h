@@ -18,6 +18,8 @@
  *   another one.
  * - A snapshot or a grid: the content hash of its block differs. The block is hashed when its kind has no
  *   stamp, or when the stamp or the address of the block's data is another one (snapshot.h).
+ * - The warnings about values that have no place in their node: the definition's topology() has another serial, or its
+ *   contentVersion() moved.
  * The Library's epoch isn't in this list: every reference is looked up in every translation.
  */
 
@@ -94,9 +96,9 @@ public:
   {
     return error_;
   }
-  /** The links that don't work, by definition (the root first) and then by link id; after them the entries of
-   * lists that have no key, by definition and node. After an error, only the links of the definitions that
-   * were reached before it. */
+  /** What the document has and the graph doesn't use, by definition (the root first): links that don't work, by link
+   * id, and then values that have no place in their node, by node. After them the entries of lists that have no key, by
+   * definition and node. After an error, only what was found before it. */
   const proc::Vector<ProcPlace> &warnings() const
   {
     return warnings_;
@@ -144,6 +146,8 @@ private:
     detail::DefinitionFacts facts;
     proc::Vector<Open> opens;
     proc::Vector<detail::Note> warnings;
+    /* Of every contentVersion(). */
+    proc::Vector<detail::Note> unused;
     ProcError::Code code = ProcError::Code::None;
     detail::Note why;
     /* By input, sorted as Definition::ins: whether everything it feeds accepts `none`. */

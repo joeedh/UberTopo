@@ -236,7 +236,7 @@ if (UBERTOPO_COREDCC)
     dcc/proc/generated_tables.cc dcc/proc/generated_overlaps.cc dcc/proc/generators.cc
     dcc/proc/height_block.cc dcc/proc/height_commands.cc dcc/proc/kit.cc
     dcc/proc/migrations.cc dcc/proc/migrate.cc dcc/proc/migrate_names.cc dcc/proc/migrate_node.cc
-    dcc/proc/node_types.cc dcc/proc/plugin_ops.cc)
+    dcc/proc/node_types.cc dcc/proc/plugin_ops.cc dcc/proc/unused_values.cc)
   target_link_libraries(ubertopo_dcc_proc PUBLIC ubertopo_proc ubertopo_shape ubertopo_generators ubertopo_dcc
                         coredcc_graph)
 endif()

@@ -69,6 +69,7 @@ for (const ubertopo::dcc::GeneratedRun &run : *runs) {
 | `output` | The name of the output to show. Empty: all that can be drawn. Set with undo |
 | `state` | See below |
 | `error` | Why the block shows nothing: the graph, the node and the reason. Empty if there is no error in what the block shows |
+| `warnings` | What the graph has and doesn't use, as texts with the graph and the node: links that don't work, [values that have no place](procedural-plugin-ops.md#values-that-have-no-place-any-more) in their node, entries of lists without a key. Also there with an error |
 | `outputs` | The names of the outputs that can be drawn. One that has an error now is listed too, if its type can be drawn |
 | `materials` | The names of the materials that faces, wires and copies have, sorted. The empty name means that the graph states none |
 | `wires` | How many wires are shown |

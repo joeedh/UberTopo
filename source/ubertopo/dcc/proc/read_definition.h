@@ -58,6 +58,11 @@ bool same_bad_keys(const DefinitionFacts &a, const DefinitionFacts &b);
 DefinitionFacts read_facts(const coredcc::GraphDef &graph, const coredcc::GraphTopology &topology,
                            const proc::OpTable &table);
 
+/** The values of nodes that no input or parameter of their op uses, each with the reason (unused_values.cc): one with a
+ * name that the op doesn't have, and one whose type isn't the input's. They stay in the document. A value that waits
+ * under a link isn't one, nor one that is off. In the order of the nodes. */
+proc::Vector<Note> unused_values(const coredcc::GraphTopology &topology, const proc::OpTable &table);
+
 struct ReadDefinition {
   /** An input of a group node with neither a link nor a literal. The definition has `none` there; what
    * it has to be depends on the group's own definition. */

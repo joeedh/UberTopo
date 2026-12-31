@@ -325,6 +325,7 @@ void Generators::make(const ProcOps &ops, const Generated &block, SharedRuns &ru
   counts_.translations++;
   const bool translated = bridge.translate(lib_.find(next.graph));
   run.translate_ms = watch.lap();
+  next.warnings = bridge.warnings();
   if (!translated) {
     next.error = bridge.error();
     return;
@@ -386,6 +387,7 @@ cd::Status Generators::update_block(cd::Context &ctx, const ProcOps &ops, cd::Bl
     kept->used = std::move(next->used);
     kept->heights = std::move(next->heights);
     kept->failures = std::move(next->failures);
+    kept->warnings = std::move(next->warnings);
     kept->epoch = next->epoch;
     block.shown = std::move(kept);
     return cd::Status();
