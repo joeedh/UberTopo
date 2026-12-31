@@ -9,6 +9,7 @@ A graph makes a square piece of ground from a grid of heights, and puts one road
 - [Limits](#limits) says what can't be made, and [rough ground](#rough-ground) how uneven the heights can be.
 - [ops.md](../plans/2026-12-25-terrain-and-road/ops.md) has every op of the plan with its inputs, ids and errors.
 - [procedural-water.md](procedural-water.md) has lakes and rivers, and roads that cross them.
+- [procedural-road-gaps.md](procedural-road-gaps.md) leaves stretches out of a road, for example for a bridge.
 - [procedural-generated-block.md](procedural-generated-block.md) says how a host shows what a graph makes.
 
 ## A tile in five steps
@@ -136,6 +137,8 @@ All lengths are in metres. A value without a default has to be given.
 | | `limit` | 40 | Greatest width of a slope |
 | | `step` | 50 | Greatest length of one piece of road. It changes the ids of the pieces |
 | | `material` | "grass" | Material of the slopes |
+| | `gaps` | none | A table of [stretches to leave out](procedural-road-gaps.md), with the columns `from`, `to` and `key` |
+| | `wall_material` | "concrete" | Material of the walls at the ends of these gaps |
 | `corridor.place` | `check` | `quick` | `full` looks for all faults of the body, and takes minutes for a large tile |
 | `corridor.keep_clear` | `distance` | 0 | How much around each level place has to stay free. Take two spacings of the samples |
 | `corridor.clearance` | `farthest` | 50 | Points that are farther from the road all get the next number above this one. Take at least the limit that you compare with |
@@ -245,6 +248,7 @@ A lane can get wider where a drive arrives, and a piece of asphalt closes the ga
 - **`faces`** has a row for each piece of a lane or slope and for the closing faces, with `class`, `material`, `key` (the key of the lane, or `left` and `right`) and `number`, which counts the pieces along the road. The rows have the ids of the faces.
 - **The body has the column `number` too.** It is -1 for faces that aren't pieces of the road.
 - **Ids:** the id of a piece comes from the name of the station where it begins and from the key of its lane, or from its side. So most pieces and blocks stay selected when the road moves. Blocks that it newly covers go, and those that it leaves come back with their old ids.
+- **With [gaps](procedural-road-gaps.md#what-comes-out)** there are walls of the class `abutment`, and one closing face with the key `beside`.
 - **`check` = `full`** also looks for faces that touch or cross. It takes about 1 minute for 2 km over smooth hills, and 4 minutes over rough ground. It found no fault in any road that was tried, so `quick` is enough for normal work.
 - **One road for each tile.** A ground that has a road already is refused.
 
@@ -296,7 +300,7 @@ Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means h
 ## Limits
 
 - **One road for each tile,** and it goes from edge to edge. No junctions of roads, and no road that ends inside. A lane can get wider for a [drive](#a-drive-that-joins-the-road).
-- **No bridges, tunnels or retaining walls.** A road crosses a river [on a dam](procedural-water.md#water-and-roads). Where a slope doesn't meet the ground within `limit`, the road is refused.
+- **No bridges, tunnels or retaining walls.** A road can have [gaps](procedural-road-gaps.md) with abutments, but no op puts a bridge into them yet. Without a gap it crosses a river [on a dam](procedural-water.md#water-and-roads). Where a slope doesn't meet the ground within `limit`, the road is refused.
 - **The ground can't be cut or joined** with other solids, so there is no cellar. For a level place under a building, change the heights first ([procedural-level-ground.md](procedural-level-ground.md)).
 - **Tiles that lie side by side** weren't tried. No op makes sure that the ground or a road goes on in the next tile.
 - **The crossfall is the same along a whole lane,** also in bends.
