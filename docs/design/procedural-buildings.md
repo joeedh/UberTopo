@@ -288,8 +288,8 @@ The outputs are `items`, with the same rows in the same order, and `end`, the sa
 | Before the beginning | Not moved | Not moved |
 | Beyond the extent | Exactly where the shape goes | Exactly where the shape goes |
 
-- **On a twisted tower, put balconies at the floors,** with a band for each storey. Everything between the floors, such as a lamp at half height, needs more bands, or a place near an upright edge of the wall, where the error is small.
 - **"On a cut" means up to 1 mm from it.**
+- **On a twisted building** four rules keep parts at the wall: see [Parts on twisted walls](#parts-on-twisted-walls).
 
 **How parts turn:**
 
@@ -302,6 +302,64 @@ The outputs are `items`, with the same rows in the same order, and `end`, the sa
 **What stays:** ids, draw keys, sizes, `mirrored`, the rows' order and all other columns. `place.connectors` afterwards gives the connectors at their new places.
 
 **Attached parts are refused.** Move the parents first, and use `place.mate` afterwards.
+
+### Parts on twisted walls
+
+A twisted piece of wall becomes two flat triangles with a fold between them. A part follows the curved surface through the corners of the piece instead, so it hovers in front of the wall or sinks into it. ([Measurements](https://github.com/joeedh/UberTopo/pull/102))
+
+1. **Cut windows and doors before the twist,** with `face.openings`. They share the corners of the wall, so there is no gap.
+2. **Put balconies at the floors.** Give each storey a row of its own in the `storeys` of `extrude`, and a band of its own. Parts at a floor are then exactly on the wall.
+   - If one row of `extrude` goes over all storeys, `bands` has to put a cut at every floor. For 24 m and 60 degrees, 0 makes 6 bands of 4 m, and parts at the floors of a 12 m wall were up to 0.52 m off. With 8 bands, one for each 3 m, they were on it.
+3. **Divide large blank walls into flush panels,** about every 3 m.
+4. **Make a tall part a shape of its own,** such as a door in front of the wall, and twist it as the building.
+
+**Small parts, such as lamps:** the greatest gap in metres, with storeys of 3 m and a band for each.
+
+| Wall | 1.5° a storey | 3° | 5° | 7.5° | 10° |
+|---|---|---|---|---|---|
+| 4 m, blank | 0.03 | 0.05 | 0.09 | 0.13 | 0.17 |
+| 8 m, blank | 0.05 | 0.10 | 0.17 | 0.26 | 0.35 |
+| 12 m, blank | 0.08 | 0.16 | 0.26 | 0.39 | 0.52 |
+| 20 m, blank | 0.13 | 0.26 | 0.44 | 0.65 | 0.87 |
+| 12 m, windows every 2.5 m | 0.01 | 0.03 | 0.04 | 0.06 | 0.09 |
+| 20 m, windows every 2.5 m | 0.02 | 0.04 | 0.07 | 0.10 | 0.14 |
+| 8 m, flush panels | 0.02 | 0.03 | 0.05 | 0.08 | 0.11 |
+| 12 m, flush panels | 0.01 | 0.02 | 0.03 | 0.05 | 0.06 |
+| 20 m, flush panels | 0.01 | 0.02 | 0.04 | 0.06 | 0.08 |
+
+Windows help only where they are: the wall between two distant ones is a blank wall.
+
+**Flush panels** are openings without depth, filled with wall. Add them before the twist:
+
+| Step | Nodes | Values |
+|---|---|---|
+| 1. The faces | `shape.faces` | |
+| 2. The blank walls | `attr.get`, `column.is`, `filter`, twice | `name` `class` with `text` `wall`. Then, from `match`, `name` `corner` with the key of the corner where the wall starts |
+| 3. The panels | `layout.grid` | `spacing` 3, `margin` 0, `width` 1.5, `height` 2.9, `sill` 0.05 |
+| 4. Their class | `column.text`, `attr.set` | `text` `wall`, `name` `class` |
+| 5. Cut them | `face.openings` | The shape of step 1, the table of step 4, `depth` 0 |
+
+- **`height` is that of the storey less 0.1 m.** A lower wall gets no panels, without an error. A higher one keeps an undivided strip.
+- **Cut the windows of the other walls first,** or choose walls by `corner` there too. Panels have the class `wall` as well, so a filter by class alone finds them.
+- **Set materials afterwards,** by class as usual. A panel starts without one.
+- **Gables can't be divided,** because `face.openings` needs rectangles. Parts on them stay off.
+- **Don't divide a wall with extra corners in the outline.** They apply to all storeys, and every piece becomes a wall of its own: `layout.grid` finds no room for windows on pieces of 3 m and leaves them out without an error, and `roof.pitched` makes no gable over an end with an extra corner.
+
+**A tall placed part doesn't lean with the wall.** It stays upright, so its top or its foot leaves the wall or sinks into it. More bands or panels don't help against that.
+
+- **How far:** height above or below the part's frame × angle per metre in radians × distance along the wall from the point nearest the axis to the far edge of the part.
+- **Example:** a door 2.2 m high at the end of a 12 m wall, 5.9 m from its middle, at 7.5 degrees for each 3 m: 2.2 × 0.0436 × 5.9 = 0.57 m. 0.53 m was measured.
+- **Let the part reach that far into the wall,** and add the gap of the table.
+- **Put the frame in the middle of the part,** not at its foot. That halves the distance.
+
+**A tall part as a shape of its own** (rule 4) follows the lean:
+
+1. Make its outline at its place in front of the straight wall, in the coordinates of the building. `extrude` it with `base` at its foot.
+2. Give it to a `shape.twist` with the `axis`, `angle`, `extent` and `bands` of the building. `extent` has to be a number: 0 would end at the top of the part.
+3. Finish it as a body of its own, and place it with the frame of the building.
+
+- **What is left is the fold of the wall,** as for a small part. A door of 1.0 × 2.2 m at 7.5 degrees was 0.39 m off in the middle of a blank 12 m wall and 0.10 m at its end, but at most 0.04 m on one with panels or windows.
+- **More bands for the part alone don't help.** 4 bands a storey in the building too brought 0.39 m down to 0.10 m, but they cut through its windows. Use panels instead.
 
 The graph `source/ubertopo/tests/data/proc/curved_parts.graph.txt` has a twisted tower with balconies and lamps, a curved terrace with lamps, downpipes and bollards, and a curved garden wall with 60 posts.
 
