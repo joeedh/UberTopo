@@ -15,6 +15,8 @@ int32_t Evaluator::deciding_argument(const GraphNode &node) const
 {
   const auto arg = [&](int j) -> const Interval & { return intervals_[node.arg[j]]; };
   switch (node.op) {
+    case Op::mark:
+      return 0;
     case Op::min:
       return arg(0).hi < arg(1).lo ? 0 : arg(1).hi < arg(0).lo ? 1 : -1;
     case Op::max:

@@ -2,8 +2,8 @@
 
 /** \file
  * Reads tests/data/implicit/<name>.txt: the graph of a model, reference values, and how many cubes the Python version
- * counted. The text has one node on each line: its name, its arguments, and for a constant its value or for a shape
- * the count of its numbers and the numbers. */
+ * counted. The text has one node on each line: its name, its arguments, and for a constant its value, for a mark the
+ * number of the part, or for a shape the count of its numbers and the numbers. */
 
 #include <cmath>
 #include <cstdint>
@@ -23,6 +23,12 @@ using ubertopo::implicit::Op;
 
 inline constexpr const char *kModelNames[] = {"q1C", "q1D", "q2C", "q2D", "q3C", "q3D",
                                               "q4C", "q4D", "q5C", "q5D", "q6C", "q6D"};
+
+/** Of one unit of a model, as its task stated it. The files don't have it. */
+inline double meters_per_unit(std::string_view model)
+{
+  return model.starts_with("p") ? 0.001 : model.starts_with("q2") || model.starts_with("q6") ? 1 : 0.01;
+}
 
 struct CubeLevel {
   int32_t cells = 0; /* cells along a cube's edge */
@@ -70,7 +76,9 @@ namespace detail {
 
 class Words {
 public:
+  /** @p text has to stay alive as long as this. */
   explicit Words(const std::string &text) : at_(text.c_str()) {}
+  explicit Words(std::string &&text) = delete;
 
   /** The next word, also across lines. Empty at the end. */
   std::string_view word()
@@ -119,7 +127,7 @@ inline bool read_node(Words &words, Formula &formula)
       return false;
     }
   }
-  int32_t count = op == Op::constant ? 1 : 0;
+  int32_t count = op == Op::constant || op == Op::mark ? 1 : 0;
   if (ubertopo::implicit::is_shape(op) && !words.integer(count)) {
     return false;
   }

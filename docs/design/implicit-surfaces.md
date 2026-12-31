@@ -1,7 +1,7 @@
 # Implicit surfaces that language models can write and check
 
 Status: **draft v0.4** (2026-12-30), rewritten around formulas after the [experiment](../plans/2026-12-29-implicit-experiment-outcome.md).
-Only the evaluator (`implicit/eval/`) is built. No fresh context has reviewed this document. A plan made from it must be pressure-tested first (`CLAUDE.md`).
+The evaluator (`implicit/eval/`) and the mesher (`implicit/mesh/`, `shape/implicit/`) are built. No fresh context has reviewed this document. A plan made from it must be pressure-tested first (`CLAUDE.md`).
 
 ## In short
 
@@ -191,13 +191,14 @@ as many when the cell is halved.
   [comparison](#why-manifold-dual-contouring) and confirmed by the owner.
   - A cell gets one vertex for each separate sheet of surface that passes through it, placed where the smooth pieces of that sheet meet.
     Each grid edge that crosses the surface joins the four vertices around it.
-  - **It keeps sharp edges and is always manifold,** with a correction for 18 cases that the paper overlooks. **It can cross itself,** though rarely.
+  - **It keeps sharp edges and is always manifold,** with a correction for 36 cases that the paper overlooks. **It can cross itself,** though rarely.
 - **Equal cells come first,** since they were tested. Cells of different sizes, which the method allows, come when a model needs them.
-- **Crossings are found exactly and repaired on the finished mesh.** Most come from rounding to the grid. Smaller cells don't always help, so the mesher needs a repair step.
-  How it works is open. If a place can't be repaired, the build fails and names the place.
-- **The grid is placed so that large flat faces lie inside a layer of cells,** not at its border, where rounding spoils many places (seen in two programs, the remedy is untested).
-- **Thin things mustn't vanish without a word.** Sheets thinner than 1.3 cells got tunnels or holes in the prototype. A cell of the smallest size that can't be
-  proven empty, and that has no surface in or beside it, is listed in the report as a place where something small may be missing.
+- **Crossings are found exactly and repaired on the finished mesh.** Most come from rounding to the grid. Smaller cells don't always help, so the mesher needs a repair step:
+  it moves a corner by one grid step or collapses a side, wherever that leaves fewer bad places. This repaired every place in the
+  [tests](../plans/2026-12-30-implicit-mesher.md#test-of-the-repair). If a place can't be repaired, the build fails and names the place.
+- **A large flat face right at the border of a layer of cells** gets many bad places by rounding. The repair handles them, so the grid isn't moved to avoid this.
+- **Thin things mustn't vanish without a word.** Where a cell can't be proven empty, and has no surface in or beside it, it is sampled more finely. If the surface shows up there, the report lists
+  the place. In 21 of the programs this gave no false entry (the other three are near-copies). It doesn't see sheets thinner than 1.3 cells that got tunnels or holes. The thickness in the report shows those.
 - **Later: fewer triangles on flat faces.** Triangles that lie exactly in one plane after rounding can be joined, so an upright box becomes 6 faces.
 
 ### Why manifold dual contouring
@@ -230,7 +231,7 @@ size 212 x 208 x 131 cm, volume 448 l, center of mass (1.2, -0.8, 41) cm
 1 piece, 1 through-hole (opening about 21 cm), no closed hollows
 parts: trunk, root[0..4], arch, fungus[0..3]
 measure  water below the sill: 13.1 l (mesh)
-WARN     may miss something smaller than a cell near (22, 4, 128) cm, on trunk
+WARN     something smaller than a cell is missing near (22, 4, 128) cm, on trunk
 ```
 
 - **Pictures come with it:** front, side, top and one from an angle, with a scale grid. UberTopo makes them itself, without a GPU, so that they work everywhere.
@@ -253,7 +254,7 @@ WARN     may miss something smaller than a cell near (22, 4, 128) cm, on trunk
 |---|---|---|
 | `implicit/lang/` | Reader of the program, and the graph it builds | litestl |
 | `implicit/eval/` | Library shapes, values, slopes, bounds, shortened graphs | litestl |
-| `implicit/mesh/` | Contouring into triangles with the number of their part | `implicit/eval/`, `geom/` |
+| `implicit/mesh/` | Contouring into triangles with the number of their part, and their repair | `implicit/eval/`, `geom/`, `topo/` |
 | `implicit/report/` | Report, `measure`, pictures, sections | the above, `topo/query/` |
 | `shape/implicit/` | The graph op that makes a `body` of a program | `proc/`, `implicit/` |
 | `dcc/` | Thin commands | coredcc |
@@ -304,7 +305,7 @@ Plan: [2026-12-30-implicit-speed-test.md](../plans/2026-12-30-implicit-speed-tes
 |---|---|---|
 | 2 | Reader, graph and evaluator with bounds. The evaluator is **done**, the reader isn't | The 24 programs give the same values as the prototype. Random programs never exceed their bounds |
 | 3 | [Comparison of two meshers](#why-manifold-dual-contouring), as prototypes. **Done** | One is chosen by its results |
-| 4 | Mesher to a `body`, with repair of crossings, names and materials | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
+| 4 | [Mesher to a `body`](../plans/2026-12-30-implicit-mesher.md), with repair of crossings, names and materials. **Done.** The graph op follows with the reader | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
 | 5 | Report, pictures, `measure`, sections | The numbers agree with the experiment's separate judge |
 | 6 | A small check with language models on the finished system: do the untested additions help, or at least do no harm? | Agreed with the owner before it runs, since it costs money. The second pilot cost $20 for 24 runs |
 | 7 | Existing bodies as shapes, noise, cells of different sizes, joined flat faces, more tools | Chosen by need |

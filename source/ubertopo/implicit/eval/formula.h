@@ -18,7 +18,7 @@ struct Formula {
   struct Node {
     Op op = Op::constant;
     int32_t arg[3] = {-1, -1, -1};
-    int32_t first_number = 0; /* in numbers: the value of a constant, or the constants of a shape */
+    int32_t first_number = 0; /* in numbers: the value of a constant, a part's number, or a shape's constants */
     int32_t number_count = 0;
   };
 
@@ -29,6 +29,8 @@ struct Formula {
   /** Appends a node, makes it the root and returns its index. */
   int32_t add(Op op, int32_t a = -1, int32_t b = -1, int32_t c = -1, util::span<const double> its_numbers = {});
   int32_t constant(double value);
+  /** The same as @p node, as the surface of part number @p part, which is 0 or more. */
+  int32_t mark(int32_t node, int32_t part);
 };
 
 struct FormulaError {
@@ -42,8 +44,9 @@ struct FormulaError {
 };
 
 /** What the evaluator can't take: arguments that don't come before their node, a wrong number of arguments or
- * constants, constants that aren't finite or are out of range, a condition that isn't a comparison, `mod` by anything
- * but a positive constant, and an outline with two equal vertices in a row. */
+ * constants, constants that aren't finite or are out of range, a part's number that isn't a whole number, a condition
+ * that isn't a comparison, `mod` by anything but a positive constant, and an outline with two equal vertices in a
+ * row. */
 FormulaError check(const Formula &formula);
 
 } // namespace ubertopo::implicit

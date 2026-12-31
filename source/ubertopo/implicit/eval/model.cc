@@ -58,7 +58,7 @@ FormulaError Model::build(const Formula &formula)
     GraphNode node;
     node.op = from.op;
     std::copy(from.arg, from.arg + 3, node.arg);
-    if (from.op == Op::constant) {
+    if (from.op == Op::constant || from.op == Op::mark) {
       node.value = v[0];
     }
     if (is_shape(from.op)) {

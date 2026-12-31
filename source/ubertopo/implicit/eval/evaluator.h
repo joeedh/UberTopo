@@ -28,7 +28,7 @@ public:
    * bits depend neither on the batch nor on which of the shorter graphs is used. */
   void values(const Graph &graph, const double *x, const double *y, const double *z, int count, double *out);
 
-  /** The values of all nodes, for tests: node i's begin at out[i * count]. */
+  /** The values of all nodes: node i's begin at out[i * count]. Up to kBatch points it allocates nothing. */
   void all_values(const Graph &graph, const double *x, const double *y, const double *z, int count, double *out);
 
   /** The root's interval in @p box, which must be in the graph's box. The program ends if it isn't, since the graph
@@ -42,7 +42,9 @@ public:
   }
 
   /** Fills @p child with the graph of the last bound(), without what can't matter in that box. It gives the same bits
-   * there. That graph must be unchanged since, and not be @p child. */
+   * there. That graph must be unchanged since, and not be @p child.
+   *
+   * Marks are left out too. Only the whole graph tells who owns a point (owner.h). */
   void shorten(Graph &child);
 
 private:
@@ -52,6 +54,7 @@ private:
     Interval where[3];
   };
 
+  /** The root's values go to @p out, or if @p all isn't null, those of all nodes go there. */
   void batch(const Graph &graph, const double *x, const double *y, const double *z, int count, double *out, double *all);
   Interval node_interval(const Graph &graph, const GraphNode &node, const Box &box);
   Interval shape_interval(const Graph &graph, const GraphNode &node);

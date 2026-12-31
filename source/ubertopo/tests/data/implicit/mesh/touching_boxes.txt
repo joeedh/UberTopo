@@ -1,0 +1,50 @@
+graph 1 touching_boxes
+space -0x1.6666666666666p-1 -0x1.6666666666666p-1 -0x1.6666666666666p-1 0x1.6666666666666p-1 0x1.6666666666666p-1 0x1.6666666666666p-1
+cell 0x1.47ae147ae147bp-5
+nodes 44 root 43
+x
+y
+z
+const 0x0.0p+0
+const 0x1.9033028268008p-1
+mul 0 4
+add 3 5
+const 0x1.19a8f735aebfbp-1
+mul 1 7
+add 6 8
+const -0x1.2d034b492e554p-2
+mul 2 10
+add 9 11
+const 0x0.0p+0
+const -0x1.ee8503a7ec44ap-2
+mul 0 14
+add 13 15
+const 0x1.a9ffda8bb2769p-1
+mul 1 17
+add 16 18
+const 0x1.1781ddd30b78dp-2
+mul 2 20
+add 19 21
+const 0x0.0p+0
+const 0x1.9436ab6e582d6p-2
+mul 0 24
+add 23 25
+const -0x1.246c7622df222p-4
+mul 1 27
+add 26 28
+const 0x1.d4ffed45d93b4p-1
+mul 2 30
+add 29 31
+const 0x1.999999999999ap-3
+sub 12 33
+const 0x1.999999999999ap-3
+sub 22 35
+box 34 36 32 5 0x1.999999999999ap-2 0x1.999999999999ap-2 0x1.3333333333333p-1 0x0.0p+0 0x0.0p+0
+const -0x1.999999999999ap-3
+sub 12 38
+const -0x1.999999999999ap-3
+sub 22 40
+box 39 41 32 5 0x1.999999999999ap-2 0x1.999999999999ap-2 0x1.3333333333333p-1 0x0.0p+0 0x0.0p+0
+min 37 42
+points 0
+cubes 32:0:0

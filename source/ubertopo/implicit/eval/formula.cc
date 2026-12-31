@@ -12,17 +12,18 @@ struct OpInfo {
   int arguments;
 };
 constexpr OpInfo kOps[] = {
-    {"x", 0},         {"y", 0},         {"z", 0},   {"const", 0}, {"add", 2},   {"sub", 2},          {"mul", 2},
-    {"div", 2},       {"min", 2},       {"max", 2}, {"abs", 1},   {"norm2", 2}, {"norm3", 3},        {"sqrt", 1},
-    {"sin", 1},       {"cos", 1},       {"exp", 1}, {"atan2", 2}, {"mod", 2},   {"lt", 2},           {"le", 2},
-    {"and", 2},       {"or", 2},        {"where", 3}, {"smooth_union", 3},      {"sphere", 3},       {"ellipsoid", 3},
-    {"box", 3},       {"cylinder", 3},  {"cone", 3},  {"sweep", 3},             {"extrude", 3},
+    {"x", 0},   {"y", 0},        {"z", 0},     {"const", 0},        {"add", 2},     {"sub", 2},    {"mul", 2},
+    {"div", 2}, {"min", 2},      {"max", 2},   {"abs", 1},          {"norm2", 2},   {"norm3", 3},  {"sqrt", 1},
+    {"sin", 1}, {"cos", 1},      {"exp", 1},   {"atan2", 2},        {"mod", 2},     {"lt", 2},     {"le", 2},
+    {"and", 2}, {"or", 2},       {"where", 3}, {"smooth_union", 3}, {"mark", 1},    {"sphere", 3}, {"ellipsoid", 3},
+    {"box", 3}, {"cylinder", 3}, {"cone", 3},  {"sweep", 3},        {"extrude", 3},
 };
 static_assert(std::size(kOps) == size_t(kOpCount));
 
 /* Squares and products of three of these are finite. */
 constexpr double kMostNumber = 1e100;
 constexpr double kLeastAxis = 1e-100;
+constexpr double kMostPart = 2147483647;
 
 const char *check_shape(Op op, util::span<const double> v)
 {
@@ -126,6 +127,12 @@ int32_t Formula::constant(double value)
   return add(Op::constant, -1, -1, -1, util::span<const double>(&value, 1));
 }
 
+int32_t Formula::mark(int32_t node, int32_t part)
+{
+  const double number = part;
+  return add(Op::mark, node, -1, -1, util::span<const double>(&number, 1));
+}
+
 FormulaError check(const Formula &formula)
 {
   const int32_t count = int32_t(formula.nodes.size());
@@ -160,11 +167,16 @@ FormulaError check(const Formula &formula)
         return {message, i};
       }
     }
-    else if (numbers.size() != (node.op == Op::constant ? 1u : 0u)) {
+    else if (numbers.size() != (node.op == Op::constant || node.op == Op::mark ? 1u : 0u)) {
       return {"wrong number of constants", i};
     }
     else if (node.op == Op::constant && !std::isfinite(numbers[0])) {
       return {"a constant isn't finite", i};
+    }
+    else if (node.op == Op::mark &&
+             !(numbers[0] >= 0 && numbers[0] <= kMostPart && std::floor(numbers[0]) == numbers[0]))
+    {
+      return {"a part's number isn't a whole number from 0 to 2147483647", i};
     }
 
     const auto is_condition_node = [&](int j) { return is_condition(formula.nodes[node.arg[j]].op); };

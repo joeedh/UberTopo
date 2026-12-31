@@ -21,6 +21,7 @@
  *    ordered by face and triangle, and a leaf's entries are sorted. */
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "ubertopo/topo/face_grid.h"
@@ -84,6 +85,44 @@ public:
       looked_at += n.count;
     }
     return looked_at;
+  }
+
+  /** fn(entry, entry) for every two triangles whose boxes meet, once each, in an order that depends only on what was
+   * added. For all triangles of a mesh this is faster than a query for each. */
+  template <typename F> void pairs(F &&fn) const
+  {
+    std::vector<std::pair<uint32_t, uint32_t>> waiting; /* two nodes to compare, or one with itself */
+    if (!nodes_.empty()) {
+      waiting.push_back({0, 0});
+    }
+    while (!waiting.empty()) {
+      const auto [i, j] = waiting.back();
+      waiting.pop_back();
+      const Node &a = nodes_[i], &b = nodes_[j];
+      if (!a.box.overlaps(b.box)) {
+        continue;
+      }
+      if (a.count && b.count) {
+        for (uint32_t p = a.at; p < a.at + a.count; p++) {
+          for (uint32_t q = i == j ? p + 1 : b.at; q < b.at + b.count; q++) {
+            if (entries_[p].box.overlaps(entries_[q].box)) {
+              fn(entries_[p], entries_[q]);
+            }
+          }
+        }
+      }
+      else if (i == j) {
+        waiting.push_back({i + 1, a.at});
+        waiting.push_back({a.at, a.at});
+        waiting.push_back({i + 1, i + 1});
+      }
+      else {
+        /* Only one is split. The other comes first then, so it is split next, unless it is a leaf. */
+        const auto [split, other] = a.count == 0 ? std::pair(i, j) : std::pair(j, i);
+        waiting.push_back({other, nodes_[split].at});
+        waiting.push_back({other, split + 1});
+      }
+    }
   }
 
 private:

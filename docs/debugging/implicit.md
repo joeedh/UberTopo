@@ -27,3 +27,72 @@ Problems in `implicit/eval/` (values, intervals and shortened graphs of distance
   steps per cell that is about one step, so rounding puts them on the same points.
 - **Fix / technique:** place the grid so that large flat faces lie in the middle of a cell (not tried yet). Smaller cells make it worse, since they have fewer steps.
 - **How to spot it:** express the places of the bad pairs in cells. If one coordinate is nearly the same whole number for most of them, this is the cause.
+
+## A model that is minus infinity inside gets vertices far from its surface
+
+- **Symptom:** vertices of a ball lie up to 0.48 cells from it, if its values are minus infinity inside and finite outside. The mesh is closed, and with infinite values outside everything is right.
+- **Cause:** the model was cut off at its space by `max(value, distance outside the space)`. That turns minus infinity into the distance, a finite number, so the rule "an infinite slope isn't used" didn't
+  apply. The slope then went over a jump and pointed in a wrong direction.
+- **Fix / technique:** minus infinity stays as it is inside the space (`ClosedModel::values` in `implicit/mesh/divide.cc`).
+- **How to spot it:** print the slopes at crossing points together with the six values they come from. A finite jump in the model itself still has the same effect.
+
+## Two meshers split a few quads along different diagonals
+
+- **Symptom:** the vertices of two implementations are equal to 1e-11 cells, but a few quads at straight edges have the other diagonal.
+- **Cause:** three corners of such a quad lie on a straight edge of the shape. One diagonal gives a triangle without area. Its normal is only rounding error, and so is the answer to whether it is folded.
+- **Fix / technique:** none needed. One implementation gives the same answer every time, and later steps have to expect triangles without area anyway.
+- **How to spot it:** calculate the areas of the triangles that differ.
+
+## A thin sheet of a contoured mesh can't be repaired
+
+- **Symptom:** `clean_mesh()` refuses a mesh with `Meeting`, and the place is on a wall or a ring that is very thin. With another position of the grid the same shape may pass.
+- **Cause:** the part is thinner than one grid step. After the rounding, both of its sides lie on the same grid points over a larger area. One move or one joined side can't separate them,
+  and doesn't leave fewer faults. In a test with 200 sheets for each thickness and 6 steps in a cell, 46 failed at 0.06 steps, 7 at 0.6 steps, and none from 0.9 steps on.
+- **Fix / technique:** none in the repair. The part has to be thicker, or the grid finer.
+- **How to spot it:** compare the thickness at the place of the error with one grid step.
+
+## A fold within one fan of triangles is hidden from random tests
+
+- **Symptom:** with the test of a change's triangles against each other taken out of `repair.cc`, none of about 14,000 random meshes had a fault after the repair.
+- **Cause:** where a moved vertex folds its own fan, a triangle of the fan nearly always hits one outside the fan too, and that alone rules the change out.
+- **Fix / technique:** a constructed case, `test_own_triangles` in `test_implicit_repair.cc`: a flat, L-shaped fan that can only be folded onto itself.
+- **How to spot it:** take each check out for a moment and see whether a test fails.
+
+## The repair of a contoured mesh takes minutes
+
+- **Symptom:** `make_mesh()` hardly ends for a small model of waves or noise. With 28 cells on each axis it took 30 s, and ended with `cant_be_repaired`.
+- **Cause:** the waves were about two cells long, so the surface crossed itself everywhere: 15,600 bad pairs in one small mesh. For half of them no change helps. Each of these costs about a millisecond, and is tried
+  again in every round.
+- **Fix / technique:** the repair ends after 1,000 tries that found no change (`kMostHopeless` in `implicit/mesh/repair.cc`). Repairs that succeed had 8 of them at most, in 600 random graphs, 22 models and the damaged meshes of
+  `test_implicit_repair`.
+  Waves about three cells long can be repaired, but with thousands of changes at 3 ms each, so there is also a limit of 2,000 changes (`kMostChanges`).
+- **How to spot it:** print the number of bad pairs. The models of the experiment have about 100.
+
+## Two equal faults differ in `memcmp`
+
+- **Symptom:** `test_implicit_mesh` says that one thread and four give different `MeshFault`s, though all their numbers are equal.
+- **Cause:** there are unused bytes between the kind and the place. An assignment from a temporary object needn't copy or clear them.
+- **Fix / technique:** compare with `==`.
+- **How to spot it:** the struct has a small member before a larger one.
+
+## A surface moves by half a cell when the values are large
+
+- **Symptom:** a box of 1 m whose formula is multiplied by 1e9 becomes 0.9 m wide. The report is clean.
+- **Cause:** the search for a crossing point ended as soon as the value was below a part of the sum of the values at both ends. If one end is a billion times larger, the value at the other end already is below that.
+- **Fix / technique:** take the part of the smaller value (`root_tolerance` in `implicit/mesh/contour.cc`).
+- **How to spot it:** multiply the formula by a constant. The mesh must stay the same.
+
+## A test reads garbage on Linux, but not on Windows
+
+- **Symptom:** `test_implicit_owner` fails on Linux, at the first line of a text that is right.
+- **Cause:** a reader that keeps a pointer into a `std::string` was given a temporary one, which was gone after that line. On Windows its memory happened to be untouched. The ASan job of the push tier doesn't run this test, as it is `san_slow`.
+- **Fix / technique:** the constructor for temporary strings is deleted, so this no longer compiles.
+- **How to spot it:** run the test under ASan.
+
+## The names of two flush parts are speckled
+
+- **Symptom:** two parts with names have faces in the same plane, and `find_owners` gives single points of the shared face the name of the second part. Without a turn, the whole face has the first name.
+- **Cause:** the values of both parts should be equal there, and then the first part counts. After a turn they differ in the last digits, so rounding decides. In a test with two boxes turned about
+  two axes, 5 % of 40,000 points got the second name.
+- **Fix / technique:** none in `find_owners`: it compares exactly, as the values do. Whoever names faces has to smooth it out over neighboring faces, or the parts have to overlap instead of being flush.
+- **How to spot it:** compare the values of both parts at such a point. They differ only in the last digits.

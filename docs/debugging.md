@@ -263,3 +263,12 @@ moved there verbatim in W20 (2026-12-08). Add new UV entries there.
 - The interval of an outline is wrong only in a small box
 - The distance to a flat ellipsoid loses half its digits
 - Rounding spoils a whole flat face of a contoured mesh
+- A model that is minus infinity inside gets vertices far from its surface
+- Two meshers split a few quads along different diagonals
+- A thin sheet of a contoured mesh can't be repaired
+- A fold within one fan of triangles is hidden from random tests
+- The repair of a contoured mesh takes minutes
+- Two equal faults differ in `memcmp`
+- A surface moves by half a cell when the values are large
+- A test reads garbage on Linux, but not on Windows
+- The names of two flush parts are speckled
