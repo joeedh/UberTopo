@@ -1,5 +1,5 @@
-/* terrain.grid, terrain.body and ground.height, and the table. The other ops are in follow.cc, level_ops.cc and
- * drape.cc. */
+/* terrain.grid, terrain.body and ground.height, and the table. The other ops are in follow.cc, level_ops.cc,
+ * drape.cc, descend.cc and basin.cc. */
 
 #include "ubertopo/gen/terrain/follow.h"
 #include "ubertopo/gen/terrain/ground_body.h"
@@ -7,6 +7,7 @@
 
 #include "ubertopo/proc/nodes/columns/column_call.h"
 #include "ubertopo/proc/nodes/place/frame.h"
+#include "ubertopo/shape/profile/profile.h"
 
 #include <cmath>
 
@@ -181,10 +182,11 @@ bool add_terrain_ops(OpTable &table, string &why)
 {
   const TypeId coll = table.find_type(kCollType), column = table.find_type(kColumnType);
   const TypeId body = table.find_type(shape::kBodyType), curve = table.find_type(shape::kCurveType);
-  if (coll == kNoType || column == kNoType || body == kNoType || curve == kNoType ||
-      table.find_type(kFrameType) == kNoType)
+  const TypeId frame = table.find_type(kFrameType), profile = table.find_type(shape::kProfileType);
+  if (coll == kNoType || column == kNoType || body == kNoType || curve == kNoType || frame == kNoType ||
+      profile == kNoType)
   {
-    why = "the ops on terrain need the types coll, column, frame, body and curve in the table first";
+    why = "the ops on terrain need the types coll, column, frame, profile, body and curve in the table first";
     return false;
   }
   TypeDef type;
@@ -259,7 +261,16 @@ bool add_terrain_ops(OpTable &table, string &why)
          add("ground.drape",
              {in("terrain", terrain), in("curve", curve), in("step", kFloat, number(2)),
               in("above", kFloat, number(0))},
-             {OutputDef{"curve", curve}}, ground_drape);
+             {OutputDef{"curve", curve}}, ground_drape) &&
+         add("ground.descend",
+             {in("terrain", terrain), in("curve", curve), in("width", kFloat, number(10)),
+              in("spacing", kFloat, number(50)), in("below", kFloat, number(0.5)),
+              in("least_fall", kFloat, number(0.0005)), in("lowest", kFloat, number(-kMostMetres))},
+             {OutputDef{"curve", curve}}, ground_descend) &&
+         add("terrain.basin",
+             {in("terrain", terrain), in("area", profile), in("frame", frame), in("depth", kFloat, number(2)),
+              in("slope", kFloat, number(0.3))},
+             {OutputDef{"terrain", terrain}}, terrain_basin);
 }
 
 } // namespace ubertopo::terrain

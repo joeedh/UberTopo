@@ -72,6 +72,7 @@ Index of everything under `docs/`. Update this file whenever a doc is added, mov
 
 - [procedural-terrain.md](design/procedural-terrain.md) — Ground and roads: a complete example, all numbers, what is refused, rough ground, limits, costs
 - [procedural-drive-joins-road.md](design/procedural-drive-joins-road.md) — A drive that joins the road: a wider lane, the piece that closes the gap and the ground below it. Order of the steps, all numbers, errors, steep roads, samples that are far apart
+- [procedural-water.md](design/procedural-water.md) — Lakes and rivers: an example with a lake, a river, a road on a dam and trees, the order of the steps, all inputs, what is refused and what to do, how exact it is, limits, costs
 - [procedural-level-ground.md](design/procedural-level-ground.md) — Level ground under buildings and drives, fences on the ground, and roads that keep away from it: order of the steps, all numbers, errors, costs
 
 - [procedural-vegetation.md](design/procedural-vegetation.md) — How to make a wood or a hedge with a graph: the order of the nodes, what each number changes, recipes for denser woods, young trees and more species, why a plant is missing, the numbers of the stand, limits, times

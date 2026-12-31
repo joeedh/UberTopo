@@ -1,5 +1,5 @@
 /* Texts of procedural graphs that give the same results as before: buildings, power lines, barriers, ground with a road,
- * plants, a fenced site, three lines of masts with wires, and a road with a crash barrier
+ * plants, a fenced site, three lines of masts with wires, a road with a crash barrier, and a lake with a river
  * (docs/design/procedural-ir-text.md, "Old texts"). The texts are in data/proc/kept/. No program writes that folder.
  *
  * Texts aren't migrated (PD-054). If an op of one gets a new version, the text is written again from the document of the
@@ -85,6 +85,8 @@ constexpr Kept kKept[] = {
      "9c908cc3fa6b559b7df230b9d294040b", "1(1) 1(1) 81(1) 81", true},
     {"outline-house-1", "a2bd235d9b793202f8a5edff530649c1", "480c3109a49582922701952377477365",
      "b64110af2b82a0e8c5c10a0d7f94fa85", "1(1)", true},
+    {"lake-and-river-1", "e682e991d88647e310cae3782e610a3c", "5757cd4bb14945806ae3be688caa99d3",
+     "559dc83e886b3e062abfca9b1417cd2b", "1(1) 1(1) 50(2) 1", true},
 };
 
 /* What is compared of a result, written by the tests alone, so that no format of a value is part of it. */

@@ -46,6 +46,7 @@ type road_side enum left right
 type lane_width list key:string (key) distance:float width:float
 type corridor opaque
 type mouth opaque
+type water opaque
 op math.add 1 exact in a:float in b:float out value:float
 op math.sub 1 exact in a:float in b:float out value:float
 op math.mul 1 exact in a:float in b:float out value:float
@@ -163,6 +164,8 @@ op ground.follow 1 exact in terrain:terrain in curve:curve in spacing:float=200 
 op terrain.level 1 exact in terrain:terrain in places:coll in widths:column in depths:column in slope:float=0.5 out terrain:terrain out deepest_cut:float out highest_fill:float
 op terrain.level_along 1 exact in terrain:terrain in curve:curve in width:float=5 in slope:float=0.5 in above:float=0 optional keep:coll optional keep_widths:column optional keep_depths:column out terrain:terrain out deepest_cut:float out highest_fill:float
 op ground.drape 1 exact in terrain:terrain in curve:curve in step:float=2 in above:float=0 out curve:curve
+op ground.descend 1 exact in terrain:terrain in curve:curve in width:float=10 in spacing:float=50 in below:float=0.5 in least_fall:float=5e-04 in lowest:float=-8192 out curve:curve
+op terrain.basin 1 exact in terrain:terrain in area:profile in frame:frame in depth:float=2 in slope:float=0.3 out terrain:terrain
 op lane_width.add 1 exact optional before:lane_width in key:string in distance:float in width:float out items:lane_width
 op road.lane 1 exact optional before:lanes in key:string in crossfall:float=-0.02 in class:string="lane" in material:string="asphalt" optional widths_before:lane_width param side:road_side param widths:lane_width out lanes:lanes
 op corridor.fit 1 exact in terrain:terrain in curve:curve in lanes:lanes in cut:float=1.5 in fill:float=2 in verge:float=1 in limit:float=40 in step:float=50 in material:string="grass" out corridor:corridor out deepest_cut:float out highest_fill:float
@@ -172,3 +175,9 @@ op corridor.keep_clear 1 exact in corridor:corridor in places:coll in widths:col
 op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in radius_after:float=0 in depth:float=3 in apron_length:float=5 in lane:string="" out lanes:lanes out mouth:mouth out line:curve out drive:curve
 op terrain.level_mouth 1 exact in terrain:terrain in mouth:mouth in drive:curve in below:float=0.15 out terrain:terrain
 op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in thickness:float=0.4 in material:string="asphalt" out shape:shape
+op water.lake 1 exact in terrain:terrain optional before:water in places:coll in levels:column in closed:bool=true out water:water out areas:column out volumes:column out deepest:column
+op water.river 1 exact in terrain:terrain optional before:water in curve:curve in reach:float=30 out water:water out widest:float
+op water.at 1 exact in water:water in terrain:terrain in at:coll in farthest:float=50 out depth:column out distance:column out surface:column
+op water.cover 1 exact in terrain:terrain in water:water out terrain:terrain
+op water.body 1 exact in terrain:terrain in water:water in steps:int=4 in material:string="water" out body:body
+op terrain.channel 1 exact in terrain:terrain in curve:curve in width:float=8 in depth:float=1 in slope:float=0.5 out terrain:terrain out deepest_cut:float

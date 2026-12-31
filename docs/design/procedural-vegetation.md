@@ -229,6 +229,7 @@ Each of these ops takes the table of plants and gives a column. `column.compare`
 | `query.inside` | An area, also with holes | True or false. A point on a side is inside |
 | `query.distance` | A line, an area or other placed things, or the nearest of these | Metres. 0 inside an area |
 | `corridor.clearance` | A road **with its slopes** | Metres to the nearest place of it. 0 on the road and its slopes |
+| `water.at` | The shore of lakes and rivers ([guide](procedural-water.md#water-and-plants)) | Metres to the nearest shore. 0 in the water |
 
 - **All distances are level,** as on a map. The height of a power line doesn't count.
 - **They are measured from the middle of the trunk and not from the crown.** An oak of the example has a crown of up to 5.7 m, so 3 m from the slope of a road its crown can hang over it by 2.7 m.

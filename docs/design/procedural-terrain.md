@@ -8,6 +8,7 @@ A graph makes a square piece of ground from a grid of heights, and puts one road
 - **What is refused,** with what to do about it, is in a table at the end of each section: [line](#the-line-of-a-road), [lanes and slopes](#lanes-and-slopes), [road in the ground](#the-road-in-the-ground).
 - [Limits](#limits) says what can't be made, and [rough ground](#rough-ground) how uneven the heights can be.
 - [ops.md](../plans/2026-12-25-terrain-and-road/ops.md) has every op of the plan with its inputs, ids and errors.
+- [procedural-water.md](procedural-water.md) has lakes and rivers, and roads that cross them.
 - [procedural-generated-block.md](procedural-generated-block.md) says how a host shows what a graph makes.
 
 ## A tile in five steps
@@ -295,7 +296,7 @@ Real heights are less smooth than hills from a formula. "Bumps of 0.6 m" means h
 ## Limits
 
 - **One road for each tile,** and it goes from edge to edge. No junctions of roads, and no road that ends inside. A lane can get wider for a [drive](#a-drive-that-joins-the-road).
-- **No bridges, tunnels or retaining walls.** Where a slope doesn't meet the ground within `limit`, the road is refused.
+- **No bridges, tunnels or retaining walls.** A road crosses a river [on a dam](procedural-water.md#water-and-roads). Where a slope doesn't meet the ground within `limit`, the road is refused.
 - **The ground can't be cut or joined** with other solids, so there is no cellar. For a level place under a building, change the heights first ([procedural-level-ground.md](procedural-level-ground.md)).
 - **Tiles that lie side by side** weren't tried. No op makes sure that the ground or a road goes on in the next tile.
 - **The crossfall is the same along a whole lane,** also in bends.

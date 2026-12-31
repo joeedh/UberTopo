@@ -139,7 +139,7 @@ target_link_libraries(ubertopo_shape PUBLIC ubertopo_proc ubertopo_topo ubertopo
 # gen/: what makes one kind of thing for the ops of graphs, each in a target of its own and without coredcc (DEC-027).
 # ubertopo_generators has the table with all ops of the product.
 add_library(ubertopo_terrain STATIC gen/terrain/terrain.cc gen/terrain/ground_body.cc gen/terrain/follow.cc
-            gen/terrain/drape.cc gen/terrain/level.cc gen/terrain/level_ops.cc gen/terrain/level_places.cc
+            gen/terrain/basin.cc gen/terrain/descend.cc gen/terrain/drape.cc gen/terrain/level.cc gen/terrain/level_ops.cc gen/terrain/level_places.cc
             gen/terrain/terrain_ops.cc)
 target_link_libraries(ubertopo_terrain PUBLIC ubertopo_shape ubertopo_curves ubertopo_proc)
 add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/road/corridor.cc gen/road/fit_corridor.cc
@@ -152,8 +152,13 @@ add_library(ubertopo_road STATIC gen/road/clearance.cc gen/road/lanes.cc gen/roa
             gen/road/place/ground.cc gen/road/place/place_corridor.cc gen/road/place/place_ops.cc
             gen/road/place/placed_body.cc gen/road/place/road_net.cc)
 target_link_libraries(ubertopo_road PUBLIC ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
+add_library(ubertopo_water STATIC gen/water/at_op.cc gen/water/body_cells.cc gen/water/body_op.cc
+            gen/water/cover_op.cc gen/water/fill.cc gen/water/fine_grid.cc gen/water/joined.cc gen/water/lake_op.cc gen/water/river_fill.cc
+            gen/water/channel_op.cc gen/water/river_gaps.cc gen/water/river_line.cc gen/water/river_op.cc gen/water/shore.cc gen/water/water.cc
+            gen/water/water_body.cc gen/water/water_ops.cc)
+target_link_libraries(ubertopo_water PUBLIC ubertopo_terrain ubertopo_shape ubertopo_curves ubertopo_proc)
 add_library(ubertopo_generators STATIC gen/all_ops.cc)
-target_link_libraries(ubertopo_generators PUBLIC ubertopo_shape ubertopo_terrain ubertopo_road)
+target_link_libraries(ubertopo_generators PUBLIC ubertopo_shape ubertopo_terrain ubertopo_road ubertopo_water)
 
 # csg/: exact Booleans from a CSG tree.
 add_library(ubertopo_csg STATIC
