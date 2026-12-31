@@ -1,6 +1,6 @@
 # Chamfers: the styles of a corner
 
-Part of [the plan for chamfers](../2026-12-30-chamfers.md), first part of its stage 3. Status: **steps 1 to 3 are built** ([as built](corner-styles-as-built.md)), step 4 is open. A prototype has tested the rules, an agent
+Part of [the plan for chamfers](../2026-12-30-chamfers.md), first part of its stage 3. Status: **built** ([as built](corner-styles-as-built.md)); the owner saw the pictures of step 4 (2026-12-31). A prototype has tested the rules, an agent
 with fresh context has reviewed the plan, and its findings are worked in. [The measurements and the review](corner-styles-evidence.md) have a file of their own.
 
 - **[measured]** marks what the prototype showed. **[assumed]** marks what nobody has tried.
@@ -280,4 +280,4 @@ The other parts of stage 3 (open sheets, edges in one line, several fans) come a
 - Open sheets, vertices with several fans, and edges in one line with a kept edge between faces in one plane.
 - More than six edges, except for the tent's top with eight.
 - Holes near a corner.
-- What users think of the look. The owner saw pictures of the ideas, not of these rules at corners with four or more edges.
+- What users think of the look. The owner saw pictures of the operator's results in all styles, including corners with four or more edges, before the pull request.
