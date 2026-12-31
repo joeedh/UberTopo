@@ -1,6 +1,6 @@
 # Reader for implicit surfaces: from a program's text to a graph
 
-Status: **reviewed** (2026-12-31), nothing is built. A [fresh agent](#review-by-a-fresh-agent-2026-12-31) made 18 findings, and all of them are worked in.
+Status: **in work** (2026-12-31). Steps 1 to 4 are built, and the 24 programs of the experiment give the values of real Python to 2.1e-16 of their size. A [fresh agent](#review-by-a-fresh-agent-2026-12-31) made 18 findings, and all of them are worked in.
 
 - Design: [implicit-surfaces.md](../design/implicit-surfaces.md), "The language" and "From program to graph". This is the open part of its stage 2.
 - It feeds the [evaluator](2026-12-30-implicit-evaluator.md) and the [mesher](2026-12-30-implicit-mesher.md), which are built.

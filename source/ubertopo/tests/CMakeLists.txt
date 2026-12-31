@@ -6,7 +6,7 @@
 set(UT_SHARED_MEMBERS
   ubertopo_curves ubertopo_spatial ubertopo_topo ubertopo_ops ubertopo_csg ubertopo_uv ubertopo_uv_debug
   ubertopo_proc ubertopo_shape ubertopo_terrain ubertopo_road ubertopo_water ubertopo_generators ut_proc_ops
-  ubertopo_implicit ubertopo_implicit_mesh
+  ubertopo_implicit ubertopo_implicit_lang ubertopo_implicit_mesh
   ut_uv_cases ut_uv_eval ut_uvlab_lib ut_shared_probe
   platform util math attr predicates detmath solve)
 set(UT_SHARED_INTERFACES ubertopo_geom ubertopo_ident)
@@ -192,6 +192,11 @@ ut_test(test_implicit_owner.cc implicit ubertopo_implicit)
 ut_test(test_implicit_mesh.cc implicit_mesh ubertopo_implicit_mesh)
 ut_test_definition(test_implicit_mesh UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit")
 ut_test(test_implicit_repair.cc implicit_mesh ubertopo_implicit_mesh ubertopo_topo)
+# implicit/lang: from a text to a graph
+ut_test(test_implicit_lang.cc implicit_lang ubertopo_implicit_lang ubertopo_implicit)
+ut_test_definition(test_implicit_lang UT_IMPLICIT_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit"
+                   UT_IMPLICIT_LANG_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data/implicit_lang")
+ut_test(test_implicit_lang_limits.cc implicit_lang ubertopo_implicit_lang ubertopo_implicit)
 # shape/implicit: from a model to a body
 ut_test(test_implicit_body.cc implicit_body ubertopo_shape ubertopo_implicit_mesh)
 ut_test(test_implicit_mesh_smoke.cc implicit_body ubertopo_shape ubertopo_implicit_mesh)
