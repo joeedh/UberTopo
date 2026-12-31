@@ -46,6 +46,7 @@ type road_side enum left right
 type lane_width list key:string (key) distance:float width:float
 type corridor opaque
 type mouth opaque
+type water opaque
 op math.add 1 exact in a:float in b:float out value:float
 op math.sub 1 exact in a:float in b:float out value:float
 op math.mul 1 exact in a:float in b:float out value:float
@@ -172,3 +173,5 @@ op corridor.keep_clear 1 exact in corridor:corridor in places:coll in widths:col
 op road.mouth 1 exact in lanes:lanes in road:curve in drive:curve in width:float=5 in radius:float=4 in radius_after:float=0 in depth:float=3 in apron_length:float=5 in lane:string="" out lanes:lanes out mouth:mouth out line:curve out drive:curve
 op terrain.level_mouth 1 exact in terrain:terrain in mouth:mouth in drive:curve in below:float=0.15 out terrain:terrain
 op corridor.apron 1 exact in corridor:corridor in mouth:mouth in drive:curve in thickness:float=0.4 in material:string="asphalt" out shape:shape
+op water.lake 1 exact in terrain:terrain optional before:water in places:coll in levels:column in closed:bool=true out water:water out areas:column out volumes:column out deepest:column
+op water.at 1 exact in water:water in terrain:terrain in at:coll in farthest:float=50 out depth:column out distance:column out surface:column
