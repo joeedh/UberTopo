@@ -26,6 +26,11 @@ class DefMaker {
 public:
   DefMaker(const OpTable &table, const char *label) : table_(&table), label_(label) {}
 
+  const OpTable &table() const
+  {
+    return *table_;
+  }
+
   /** Without @p name, the socket is called by its number. */
   std::string in(const char *type, const std::string &name = "")
   {

@@ -164,9 +164,8 @@ inline Value choice_list(const std::vector<std::pair<const char *, double>> &cho
 }
 
 /** What attr.remove takes. */
-inline Value name_list(const std::vector<const char *> &names)
+inline Value name_list(const std::vector<const char *> &names, const OpTable &t = collection_table())
 {
-  const OpTable &t = collection_table();
   const TypeId type = t.find_type(kColumnNameType);
   ListBuilder b(t.type(type)->list);
   for (const char *name : names) {

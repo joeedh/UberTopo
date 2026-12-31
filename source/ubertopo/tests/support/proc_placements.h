@@ -99,7 +99,7 @@ inline std::string copy_column(DefMaker &d, const std::string &items, const char
 }
 inline std::string remove_column(DefMaker &d, const std::string &items, const char *name)
 {
-  return d.add("attr.remove", {{"items", items}, {"names", name_list({name})}});
+  return d.add("attr.remove", {{"items", items}, {"names", name_list({name}, d.table())}});
 }
 
 /** A collection with a row for each station: `frame`, `mirrored`, `key`, `part`, `gap`, and `next`, which names the
