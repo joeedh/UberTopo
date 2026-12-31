@@ -101,6 +101,8 @@ struct PlanChamfer {
   double distance[2] = {0, 0};
   /** From the edge to the contact line on each side. */
   double3 off[2];
+  /** Of the chamfer's plane, of length 1. */
+  double3 normal;
   /** For each axis, whether both ends of the edge have the same coordinate. */
   bool level[3] = {false, false, false};
   /** Which side the chamfer follows (0 or 1), and its own value in the material column, if it has one. */

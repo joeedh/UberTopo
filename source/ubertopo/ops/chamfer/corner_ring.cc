@@ -122,7 +122,10 @@ Refusal make_ring(const ChamferCorner &c, Ring &ring)
       return bad("an edge doesn't lie in the planes of its faces", id);
     }
     flat.append(false);
-    if (length(cross(a, b)) <= std::max(c.flat, 1e-9)) {
+    /* Points closer than `merge` are one. So if an angle is smaller than that, both faces go through the same points, but
+     * the line where their planes meet can be anywhere. */
+    const bool same = !c.edges[input(i)].selected && dot(a, b) > 0 && length(cross(a, b)) <= ring.merge;
+    if (same || length(cross(a, b)) <= std::max(c.flat, 1e-9)) {
       if (dot(a, b) < 0) {
         return {CornerCode::FoldedFaces, id, "the two faces of an edge lie on each other"};
       }

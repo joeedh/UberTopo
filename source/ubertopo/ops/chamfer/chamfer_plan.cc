@@ -116,12 +116,13 @@ template <geom::CoordType C> ChamferCorner Planner<C>::corner_of(const PlanCorne
   }
   out.material = material(r.faces, r.turned);
   const double step = step_at<C>(largest_of(at(r.vert)) + most);
+  /* The solver joins points closer than 16 of its steps. */
   if constexpr (std::is_same_v<C, geom::Lattice>) {
     out.grid = step;
-    out.step = merge_ / 16 * step; /* the solver joins points closer than 16 of these */
+    out.step = merge_ / 16 * step;
   }
   else {
-    out.step = step;
+    out.step = step / 2; /* 8 steps: farther, and joining takes a point visibly out of its planes */
   }
   out.flat = std::clamp(2 * unsure, 1e-9, 0.01);
   return out;
@@ -316,6 +317,61 @@ template <geom::CoordType C> EditCode Planner<C>::check_lengths()
   return EditCode::Ok;
 }
 
+/* How far a place is from the planes of the point's chamfers. @p x is measured from the vertex. */
+template <geom::CoordType C>
+double Planner<C>::from_chamfers(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &x) const
+{
+  double most = 0;
+  for (const int i : r.chamfer) {
+    if (i >= 0 && is_on(point, p_.chamfers[i].edge_id, CornerPlaneKind::Chamfer)) {
+      const PlanChamfer &c = p_.chamfers[i];
+      most = std::max(most, std::fabs(dot(c.normal, sub(x, c.off[0]))));
+    }
+  }
+  return most;
+}
+
+/* True if a new vertex is where it should be, but for rounding. Joining points of a corner can take one out of its planes, or
+ * away from an old edge that ends there. @p x is measured from the vertex. */
+template <geom::CoordType C>
+bool Planner<C>::in_place(const PlanCornerRing &r, const CornerWay &way, uint32_t point, const double3 &x) const
+{
+  double most = from_chamfers(r, way.points[point], x);
+  for (size_t i = 0; i < r.faces.size(); i++) {
+    if (is_on(way.points[point], p_.faces[r.faces[i]].id, CornerPlaneKind::Face)) {
+      most = std::max(most, std::fabs(dot(p_.faces[r.faces[i]].normal, x)));
+    }
+    if (r.chamfer[i] < 0 && last_of(way.faces[i]) == point) {
+      most = std::max(most, length(cross(x, unit(sub(at(other_end(r.edges[i], r.vert)), at(r.vert))))));
+    }
+  }
+  return most <= 2 * close_to(r);
+}
+
+/* Where a point is on the old edge that ends there, as a part of @p along, which goes from the vertex to the edge's far end.
+ *
+ * The solver has the line where the planes of the edge's faces meet. If they are nearly one plane, rounding turns that line,
+ * and the place on the edge that is closest to the solver's point isn't in the chamfer. So then it is the place where the edge
+ * goes through the chamfer. */
+template <geom::CoordType C>
+double Planner<C>::along_edge(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &along) const
+{
+  const double t = dot(double3(point.at[0], point.at[1], point.at[2]), along) / dot(along, along);
+  if (from_chamfers(r, point, scaled(along, t)) <= close_to(r)) {
+    return t;
+  }
+  double sum = 0, squares = 0;
+  for (const int i : r.chamfer) {
+    if (i >= 0 && is_on(point, p_.chamfers[i].edge_id, CornerPlaneKind::Chamfer)) {
+      const PlanChamfer &c = p_.chamfers[i];
+      const double rate = dot(c.normal, along);
+      sum += rate * dot(c.normal, c.off[0]);
+      squares += rate * rate;
+    }
+  }
+  return squares > 0 ? sum / squares : t;
+}
+
 /* The new vertices. A coordinate that all points of a line or a face share is computed in one way for all of them, so
  * that they still share it after rounding. */
 template <geom::CoordType C>
@@ -328,14 +384,12 @@ EditCode Planner<C>::place_points(PlanCornerRing &r, std::vector<geom::Point<C>>
   for (uint32_t pi = 0; pi < way.points.size(); pi++) {
     const CornerWay::Point &point = way.points[pi];
     double3 q(p[0] + point.at[0], p[1] + point.at[1], p[2] + point.at[2]);
-    const auto on = [&](PersistentId id, CornerPlaneKind kind) {
-      return std::find(point.planes.begin(), point.planes.end(), CornerPlane{id, kind}) != point.planes.end();
-    };
+    const auto on = [&](PersistentId id, CornerPlaneKind kind) { return is_on(point, id, kind); };
     bool kept[3] = {false, false, false}; /* an old edge through the point doesn't change this coordinate */
     for (size_t i = 0; i < n; i++) {
       if (r.chamfer[i] < 0 && last_of(way.faces[i]) == pi) {
         const double3 far = at(other_end(r.edges[i], r.vert)), along = sub(far, p);
-        const double t = dot(double3(point.at[0], point.at[1], point.at[2]), along) / dot(along, along);
+        const double t = along_edge(r, point, along);
         for (int x = 0; x < 3; x++) {
           q[x] = p[x] + t * along[x];
           kept[x] = kept[x] || along[x] == 0;
@@ -365,6 +419,10 @@ EditCode Planner<C>::place_points(PlanCornerRing &r, std::vector<geom::Point<C>>
     if (!round_to<C>(q, places[pi])) {
       return no(ChamferRefusal::Edit, ElemKind::Vertex, r.id, "a new vertex is too far away to compute with exactly",
                 EditCode::BadCoordinate);
+    }
+    if (!in_place(r, way, pi, sub(geom::to_double3<C>(places[pi]), p))) {
+      return no(ChamferRefusal::BadCorner, ElemKind::Vertex, r.id,
+                "the coordinates aren't exact enough to join the chamfers at a corner");
     }
   }
   if (!join_points(way, places)) {

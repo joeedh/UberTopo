@@ -114,6 +114,8 @@ struct RingPlane {
 
 /** On a lattice, points of a corner of size 1 that are farther apart than this never become one. */
 inline constexpr double kMostMerge = 0.2;
+/** Joining points moves some of them out of their planes. On a lattice, it may be by this many steps at most. */
+inline constexpr double kMostOff = 3;
 
 struct Ring {
   /** Counter-clockwise. Ray p lies between plane p and plane p + 1. */
@@ -149,6 +151,11 @@ struct Ring {
   }
   /** True if the two lie in one plane and have their fronts on the same side. */
   bool same_plane(int p, int q) const;
+  /** True if joining points has moved a corner of plane @p p too far away from it. */
+  bool too_far(V3 at, int p) const
+  {
+    return grid > 0 && std::fabs(planes[p].plane.height(at)) > kMostOff * grid;
+  }
 };
 
 /** What was wrong with the input. */

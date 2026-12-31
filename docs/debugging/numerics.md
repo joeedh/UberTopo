@@ -396,6 +396,17 @@ Part of [the debugging guide](../debugging.md): predicates, determinism, certifi
 - **How to spot it:** random corners almost never have two contact lines in one plane. Use cube corners with random whole distances
   (`test_on_each_other` in `test_ops_chamfer_style`).
 
+## A chamfer leaves its plane beside a divided face
+
+- **Symptom:** `ops::chamfer` on the lattice or with `float` returns a valid body, but one point of a chamfer is 5 to 80 steps off its plane. With `double` it is right. It happens at a vertex where an old
+  edge divides a flat face, and only at some angles.
+- **Cause:** the corner solver takes the line where the planes of the edge's two faces meet. Both faces are nearly one plane, and their normals come from rounded
+  coordinates, so the direction of that line is rounding error. The point was right for the solver's line. It was then moved to the closest place on the real edge, and that isn't in the chamfer.
+- **Fix / technique:** if a point has to be on a real edge, compute where that edge meets the other plane. Don't move a point there that was computed with another line
+  (`Planner::along_edge` in `ops/chamfer/chamfer_plan.cc`). Afterwards, check the rounded point against everything that it should lie on (`Planner::in_place`).
+- **How to spot it:** validation doesn't find it, because each face is still flat enough. Measure how far the new points are from planes that are computed from the old body. Use prisms
+  with a divided top at many angles (`test_ops_chamfer_lattice`).
+
 ## An unfolded face loses length beside a very short edge
 
 - **Symptom:** a patch of `ops::chamfer` has UVs that are too short by up to 0.04 units (float), although unfolding should keep lengths. It happens only beside a chamfer

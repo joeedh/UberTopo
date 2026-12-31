@@ -235,6 +235,21 @@ template <geom::CoordType C> struct Body {
   }
 };
 
+/* How far the plane of an end face can miss the old vertex. Rounding moves the face's points by a step, and that tilts its
+ * plane: more if the face is narrow, and it counts for more if the vertex is far away. */
+template <geom::CoordType C> double end_face_misses_by(const FaceShape &f, const D3 &vertex)
+{
+  double far_off = 0, longest = 0;
+  for (const D3 &p : f.loops[0]) {
+    far_off = std::max(far_off, len(sub(p, vertex)));
+    for (const D3 &q : f.loops[0]) {
+      longest = std::max(longest, len(sub(p, q)));
+    }
+  }
+  const double width = len(f.normal) / longest; /* at its narrowest: the normal's length is twice the area */
+  return slack<C>() * std::max(8.0, 4 * far_off / width);
+}
+
 /* What is wrong with the corners in place of an old vertex, or null, beyond what is true of all vertices. */
 template <geom::CoordType C>
 const char *wrong_corner(const Picture &before, const Picture &now, const ops::ChamferResult &r,
@@ -270,7 +285,9 @@ const char *wrong_corner(const Picture &before, const Picture &now, const ops::C
     }
     for (const auto &x : c.closing) {
       const FaceShape &f = now.faces.at(x.face);
-      if (x.kind != Kind::EndFace || std::fabs(dot(unit(f.normal), sub(before.verts.at(c.vertex), f.point))) > 8 * slack<C>()) {
+      const D3 &vertex = before.verts.at(c.vertex);
+      if (x.kind != Kind::EndFace ||
+          std::fabs(dot(unit(f.normal), sub(vertex, f.point))) > end_face_misses_by<C>(f, vertex)) {
         return "an end face's plane misses the vertex";
       }
     }
@@ -287,14 +304,15 @@ const char *wrong_corner(const Picture &before, const Picture &now, const ops::C
       return "the faces of a patch";
     }
   }
-  /* If a face is divided in its plane, a contact line can cross the dividing edge and end beside the other half. */
+  /* If a face is divided in its plane, a contact line can cross the dividing edge and end beside the other half. On a
+   * lattice, rounding tilts a narrow half by a little over 0.001. */
   const auto one_plane = [&](PersistentId f, PersistentId g) {
     const auto a = before.faces.find(f), b = before.faces.find(g);
     if (a == before.faces.end() || b == before.faces.end()) {
       return false;
     }
     const D3 n = unit(a->second.normal);
-    return f == g || (len(cross(n, unit(b->second.normal))) < 1e-3 && faces.count(g) &&
+    return f == g || (len(cross(n, unit(b->second.normal))) < 3e-3 && faces.count(g) &&
                       std::fabs(dot(n, sub(b->second.point, a->second.point))) < 8 * slack<C>());
   };
   int sides = 0;

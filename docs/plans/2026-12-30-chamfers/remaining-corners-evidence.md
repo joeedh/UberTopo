@@ -63,6 +63,30 @@ This file has the numbers and test bodies behind the review in [remaining-corner
 - The check "an end face's plane misses the vertex" fails for correct results if the end face is narrow. In 20,000 prisms, 28 end faces were more than 4 steps off, up to 85 steps.
 - Off × narrowest width / distance of the farthest point from the vertex was at most 0.80 steps. So one rounding step at each corner of the face explains all of them.
 
+## Step 0 as built
+
+Both versions ran on the same random bodies, with the corrected checks. "Wrong" means that the shared checks found a mistake.
+
+| Coordinates | Bodies | Wrong before | Wrong now | Refused before, chamfered now | Changed hashes |
+|---|---|---|---|---|---|
+| `double` | 28,416 | 0 | 0 | 0 | 0 |
+| `float` | 28,416 | 12 | 0 | 10 | 272 |
+| lattice | 71,320 | 192 | 0 | 1 | 309 |
+
+- **The bodies:** convex hulls, blocks of cubes, divided boxes, prisms, and prisms with a divided top. Nearly all of the changes are in prisms. Divided boxes and blocks didn't change.
+- **What was wrong on the lattice:** 191 chamfers off their planes, by up to 76 steps, and one old face. 183 of the chamfers are on prisms with a divided top. Now the farthest point is 3.2 steps off.
+- **What was wrong with `float`:** 6 chamfers, 4 old faces and 2 trimmed edges.
+- **Wrong results that are refused now:** 2 on the lattice. In one, a chamfer was 72 steps off, and with right points two faces would cross. In the other, a chamfer doesn't fit.
+- **Right results that are refused now:** none here. In another 100,000 `float` and lattice bodies with other widths there was one, a chamfer about 15 steps wide whose point was 3.41 steps off its plane.
+- **Changed hashes on the lattice:**
+  - 190 were wrong and are right now. 16 of them use `point`, because the patch that was asked for only fitted with points joined too far apart.
+  - 116 were right and still are. Points that were 2 to 4 steps off are now closer, and 7 of them use `point` more often.
+  - 2 are refused now, and 1 was refused and works now.
+- **Changed hashes with `float`:** 250 were right and still are. Mostly, points 8 to 16 steps apart are no longer joined. The others are the 12 wrong ones and the 10 refused ones.
+- **Hexagonal prism above:** no chamfer is more than 4.04 steps off at 6,000 angles, with distance 1 (43 before) and 2 (56 before). The worst is 2.0 steps.
+- **The trial of the first fix** on 30,000 prisms with a divided top: 183 wrong without it, 76 with it, and 8 if its limit for the angle between edge and chamfer is removed. All 8 have joined points. The first
+  3,200 had 21 wrong ones here and 9 with the trial, not 17 and 3, so these aren't quite the review's runs.
+
 ## Straight rims
 
 The sheet has the points (0, 0, 0), (8, 0, 0), (-8, 0, 0), (8, 8, 0), (4, 8, 0), (-4, 8, 8), (-8, 8, 8) and three faces: 0-1-3-4, 0-4-5 and 0-5-6-2. Its rim goes straight through point 0.
