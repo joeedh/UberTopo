@@ -237,6 +237,7 @@ ut_test_whole(test_ops_bands_long test_ops_bands --long) # its first 30 prisms a
 ut_test(test_ops_chamfer_corner.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_corners.cc ops ubertopo_ops)
+ut_test(test_ops_chamfer_lattice.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_refuse.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_values.cc ops ubertopo_ops)
 ut_test(test_ops_chamfer_patch_values.cc ops ubertopo_ops)
@@ -256,6 +257,8 @@ ut_test_whole(test_ops_chamfer_sweep_square_long test_ops_chamfer_sweep --long -
 # 127 s and 15 s in Release (2026-12-30)
 ut_test_whole(test_ops_chamfer_style_random_long test_ops_chamfer_style_random --long)
 ut_test_whole(test_ops_chamfer_style_jumps_long test_ops_chamfer_style_jumps --long)
+# 68 s in Release (2026-12-31)
+ut_test_whole(test_ops_chamfer_lattice_long test_ops_chamfer_lattice --long)
 ut_test(test_ops_split_move.cc ops ubertopo_ops)
 ut_test(test_edit_fractions.cc ops ubertopo_ops)
 ut_test(test_edit_cut_cycles.cc ops ubertopo_ops)
@@ -570,6 +573,8 @@ set(ut_san_slow
   test_ops_chamfer_style_random test_ops_chamfer_style
   # 2 s in Release, 39 to 172 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_style_jumps
+  # 2 s in Release (2026-12-31); not yet measured under a sanitizer
+  test_ops_chamfer_lattice
   # 6 s each in Release. Under ASan and UBSan with gcc, without optimization, 6 s are about a minute (2026-12-30)
   test_ops_chamfer test_ops_chamfer_sweep
   # 4 s in Release, 255 to 328 s under sanitizers in CI (2026-12-31)

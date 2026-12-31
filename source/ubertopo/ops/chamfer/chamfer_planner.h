@@ -105,6 +105,9 @@ private:
   EditCode solve();
   EditCode refuse_corner(const PlanCornerRing &r);
   EditCode check_lengths();
+  double from_chamfers(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &x) const;
+  bool in_place(const PlanCornerRing &r, const CornerWay &way, uint32_t point, const double3 &x) const;
+  double along_edge(const PlanCornerRing &r, const CornerWay::Point &point, const double3 &along) const;
   EditCode place_points(PlanCornerRing &r, std::vector<geom::Point<C>> &places);
   bool patch_is_flat(const CornerWay &way, const std::vector<geom::Point<C>> &places) const;
   EditCode make_verts();
@@ -119,6 +122,20 @@ private:
   {
     const double *p = r.way().points[point].at;
     return dot(double3(p[0], p[1], p[2]), dir);
+  }
+  /* How far a point of a corner may be out of a plane before it is moved. Rounding can take it there. */
+  double close_to(const PlanCornerRing &r) const
+  {
+    double most = 0;
+    for (const int i : r.chamfer) {
+      most = i >= 0 ? std::max({most, p_.chamfers[i].distance[0], p_.chamfers[i].distance[1]}) : most;
+    }
+    const double size = largest_of(at(r.vert)) + most;
+    return std::is_same_v<C, geom::Lattice> ? 2 : std::max(8 * step_at<C>(size), 1e-9 * size);
+  }
+  static bool is_on(const CornerWay::Point &point, PersistentId id, CornerPlaneKind kind)
+  {
+    return std::find(point.planes.begin(), point.planes.end(), CornerPlane{id, kind}) != point.planes.end();
   }
   static size_t slot(const PlanCornerRing &r, EdgeRef e)
   {

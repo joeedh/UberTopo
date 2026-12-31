@@ -553,6 +553,10 @@ CornerMisfit solve_ends(const ChamferCorner &corner, const Ring &ring, CornerPat
   const Vector<double> positions = end_positions(ring, ring.rays, style);
   for (int r = 0; r < n; r++) {
     ends.append(points.add(ring, end_of(ring.rays[r], positions[r])));
+    const V3 at = points.at[ends[r]];
+    if (ring.too_far(at, r) || ring.too_far(at, ring.next(r))) {
+      return CornerMisfit::FaceNotSimple; /* only after joining, so nobody sees this reason */
+    }
   }
 
   Vector<Region> regions;

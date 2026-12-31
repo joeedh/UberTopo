@@ -135,6 +135,8 @@ Median of 25 calls, with the validation at the commit, `double`. The lattice tak
     about 34,700.
   - The body stays as it was. A lattice 16 times finer works, and usually a distance that is 1 to 3% larger does too.
   - Such a refusal has the name `Edit` and isn't written to the log of refused corners. The sweep counts them and fails if there are more than a few.
+- **A chamfer's points can be up to 4 steps off its plane on the lattice,** and up to 16 steps of the largest coordinate with `float`. If joining points at a corner moves
+  one farther than that, the call is refused with `BadCorner`. That happened in 2 of about 60,000 random prisms on the lattice. Both had been refused before, for another reason.
 - **A tiny edge can remain on the lattice** where several planes meet in one point, if rounding puts the points one step apart. That happened in 3 of
   1,000 calls on a turned star-shaped prism, and in none on a turned box. The body is valid, but a second chamfer
   at such an edge is refused as `TooLong`.

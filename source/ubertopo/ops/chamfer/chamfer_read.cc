@@ -259,6 +259,7 @@ template <geom::CoordType C> EditCode Planner<C>::finish_chamfers()
       const double3 along = scaled(c.dir, k_.start_vert(x) == c.ends[0] ? 1 : -1);
       c.off[s] = scaled(unit(cross(f.normal, along)), c.distance[s]);
     }
+    c.normal = unit(cross(c.dir, sub(c.off[1], c.off[0])));
     follow_.set(c, p_.faces);
   }
   return EditCode::Ok;
