@@ -1,11 +1,13 @@
 /* gen/road/place: the op corridor.place (docs/plans/2026-12-25-terrain-and-road/ops.md, "The road"), without coredcc.
- * test_road_place_random.cc has many more roads.
+ * test_road_place_random.cc has many more roads. Also water.crossings, with roads that stop at rivers by themselves
+ * (docs/plans/2026-12-31-bridges/stage-2-crossings.md).
  *
  *   test_road_place           all tests
  *   test_road_place --hashes  prints what kHashes has to be */
 
 #include "support/gap_roads.h"
 #include "support/placed_ids.h"
+#include "support/roads_over_water.h"
 
 #include "ubertopo/shape/draw/placed_mesh.h"
 
@@ -163,6 +165,132 @@ void test_gaps()
   }
   PlacedBench twenty(with_ground(straight_with_gaps(many)));
   UT_CHECK(good_road(twenty).walls == 240);
+}
+
+/* ---- Roads that find the water ---- */
+
+/* Valleys through ground at 10 m, 4 m deep and 40 m wide. With water at 8 m the shores are 10 m from the middle. */
+Heights with_valleys(const std::function<double(double x, double y)> &off)
+{
+  return Heights(61, 61, [&](int row, int column) {
+    return 10 - 4 * std::max(0.0, 1 - off(5.0 * (column - 30), 5.0 * (row - 30)) / 20);
+  });
+}
+/* One from the south to the north, with its middle at @p x, and a level road over it. The tile begins at the distance
+ * 50 m, and the middle of the valley is at 150 m + x. */
+WaterRoad over_valley(double middle, double height)
+{
+  return {straight(height, with_valleys([middle](double x, double) { return std::fabs(x - middle); })),
+          {{"tarn", middle, 0, 8}}};
+}
+/* Runs the whole chain, with the full check of the body. */
+void good_crossings(WaterRoadBench &b, const char *keys)
+{
+  b.run_ok();
+  UT_CHECK(is_text(b.keys(), keys) && is_dry(b));
+  UT_CHECK(int(b.corridor().gaps().size()) == b.items().size() && passes_body_check(b.object<Body>(2)));
+}
+bool is_near(double value, double wanted, double tolerance)
+{
+  if (std::fabs(value - wanted) <= tolerance) {
+    return true;
+  }
+  fprintf(stderr, "  got %g, wanted %g\n", value, wanted);
+  return false;
+}
+
+void test_crossing()
+{
+  /* A road that is high enough. The lowest lane is 15 cm below the line. */
+  WaterRoadBench high(over_valley(0, 12));
+  good_crossings(high, "tarn");
+  UT_CHECK(is_near(high.number_at("from", 0), 136.75, 0.5) && is_near(high.number_at("to", 0), 163.25, 0.5));
+  UT_CHECK(high.number_at("level", 0) == 8 && is_near(high.number_at("height", 0), 10.15, 1e-3));
+  const Frame frame = station_frame(high.items(), 0);
+  UT_CHECK(is_near(frame.at[0], 0, 0.3) && is_near(frame.at[1], 20, 1e-3) && is_near(frame.at[2], 12, 1e-6));
+  UT_CHECK(high.r.outputs[5].content_hash() == high.r.outputs[6].content_hash());
+
+  /* a road that is too low for the water */
+  WaterRoadBench low(over_valley(0, 8.5));
+  good_crossings(low, "tarn");
+  UT_CHECK(is_near(low.number_at("height", 0), 10.15, 1e-3) && is_near(low.path(5).heights().at(150), 10.15, 1e-3));
+
+  /* one that is high enough for the water, but too low for walls at the ends, where the ground is at 9.7 m */
+  WaterRoad deep = over_valley(0, 8.5);
+  deep.numbers.room = 0;
+  deep.numbers.margin = 8;
+  WaterRoadBench walls(deep);
+  good_crossings(walls, "tarn");
+  UT_CHECK(is_near(walls.number_at("height", 0), 10.15, 0.15));
+
+  /* A small move of the valley moves the ends, and the row stays the same one. */
+  WaterRoadBench moved(over_valley(0.4, 12));
+  good_crossings(moved, "tarn");
+  UT_CHECK((*moved.items().ids())[0] == (*high.items().ids())[0]);
+
+  /* The slopes reach farther than the lanes. */
+  WaterRoad slanted = {
+      straight(12.5, with_valleys([](double x, double y) { return std::fabs(x - 0.6 * (y - 20)); })),
+      {{"tarn", 0, 20, 8}}};
+  WaterRoadBench slopes(slanted);
+  good_crossings(slopes, "tarn");
+  const double length = slopes.number_at("to", 0) - slopes.number_at("from", 0);
+  UT_CHECK(length > 35 && length < 70);
+}
+
+void test_crossings()
+{
+  /* a brook, and a lake with two arms that are joined south of the road */
+  const auto arms = [](double x, double y) {
+    const double between = x > 10 && x < 60 ? std::fabs(y + 70) : 1000;
+    return std::min({std::fabs(x + 60), std::fabs(x - 10), std::fabs(x - 60), between});
+  };
+  WaterRoadBench twice({straight(12, with_valleys(arms)), {{"tarn", 10, 0, 8}, {"brook", -60, 0, 8}}});
+  good_crossings(twice, "brook, tarn, tarn 2");
+
+  /* a river, which has no key of its own */
+  const auto two = [](double x, double) { return std::min(std::fabs(x + 60), std::fabs(x - 30)); };
+  WaterRoadBench river({straight(12, with_valleys(two)),
+                        {{"brook", -60, 0, 8}},
+                        {{"a", 30, -160, 8.05}, {"b", 30, 160, 7.95}}});
+  good_crossings(river, "brook, river");
+  UT_CHECK(is_near(river.number_at("level", 1), 7.994, 0.01));
+
+  /* two rivers in bends */
+  WaterRoadBench bends({over_rivers(std::nullopt), {{"brook", 75, 0, 98.4}, {"river", -20, -30, 98.4}}});
+  good_crossings(bends, "river, brook");
+
+  /* No water: the line stays the same one, and the road has no gaps. */
+  WaterRoad dry = over_valley(0, 12);
+  dry.lakes = {};
+  WaterRoadBench none(dry);
+  good_crossings(none, "");
+  UT_CHECK(none.r.outputs[5].content_hash() == none.r.outputs[6].content_hash());
+}
+
+void test_crossings_at_the_edge()
+{
+  /* The shore is 4 m from the edge, so there isn't room for the whole margin. */
+  WaterRoadBench close(over_valley(-86, 12));
+  good_crossings(close, "tarn");
+  UT_CHECK(is_near(close.number_at("from", 0), 51.3, 0.35));
+  const auto refuses = [](const WaterRoad &c, const char *part) {
+    return WaterRoadBench(c).fails(ErrorCode::OpFailed, part);
+  };
+  UT_CHECK(refuses(over_valley(-92, 12), "too close to where the road enters the tile. The edge of the tile cuts the "));
+  UT_CHECK(refuses(over_valley(92, 12), "too close to where the road leaves the tile. The edge of the tile cuts the "));
+
+  /* other things that are refused */
+  WaterRoad wrong = over_valley(0, 12);
+  wrong.numbers.room = -1;
+  UT_CHECK(refuses(wrong, "water.crossings: the room above the water is -1 m, and only 0 to 1000 m are possible"));
+  wrong.numbers = {2, 1001};
+  UT_CHECK(refuses(wrong, "water.crossings: the margin is 1001 m, and only 0 to 1000 m are possible"));
+  wrong.numbers = {2, 3, 0.5};
+  UT_CHECK(refuses(wrong, "water.crossings: the length of a ramp is 0.5 m, and only 1 to 10000 m are possible"));
+  wrong.numbers = {};
+  wrong.other_ground = true;
+  UT_CHECK(refuses(wrong, "water.crossings: the water was made for another terrain."));
 }
 
 /* A piece that is so long and bent that a straight line between its ends goes through blocks that stay. It gets
@@ -618,6 +746,9 @@ int main(int argc, char **argv)
   test_shapes();
   test_level_gaps();
   test_gaps();
+  test_crossing();
+  test_crossings();
+  test_crossings_at_the_edge();
   test_bend();
   test_normals();
   test_blocks();

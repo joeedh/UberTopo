@@ -10,6 +10,8 @@
 #include "shape_saved.h"
 #include "splitmix64.h"
 
+#include "ubertopo/proc/nodes/columns/text_ops.h"
+#include "ubertopo/proc/nodes/place/points.h"
 #include "ubertopo/shape/path/measured.h"
 
 namespace ubertopo::test {
@@ -68,6 +70,49 @@ inline Value height_list(const HeightsAt &rows)
     b.append(v);
   }
   return list_value(type, b.finish());
+}
+
+/** A stretch of a line with a height that it needs there, for curve.raise. */
+struct SpanOf {
+  std::string key;
+  double from, to, height = 0;
+};
+using SpansOf = std::vector<SpanOf>;
+/** A column of a table, and the member of a row that is in it. */
+template <typename Row> struct NumberOf {
+  const char *name;
+  double Row::*member;
+};
+/** Nodes that make a table with the column `key` and those in @p columns. */
+template <typename Row>
+std::string add_keyed_rows(DefMaker &d, const std::vector<Row> &rows, const std::vector<NumberOf<Row>> &columns)
+{
+  const OpTable &table = line_table();
+  const TypeId point = table.find_type(kPlacePointType), pair = table.find_type(kTextNumberType);
+  ListBuilder points(table.type(point)->list);
+  for (const Row &row : rows) {
+    const Value v[4] = {text_value(row.key.c_str()), number(0), number(0), number(0)};
+    points.append(v);
+  }
+  std::string last = d.add("place.points", {{"points", list_value(point, points.finish())}});
+  const std::string keys = get_column(d, last, "key");
+  for (const NumberOf<Row> &column : columns) {
+    ListBuilder b(table.type(pair)->list);
+    for (const Row &row : rows) {
+      const Value v[2] = {text_value(row.key.c_str()), number(row.*column.member)};
+      b.append(v);
+    }
+    const Value numbers = list_value(pair, b.finish());
+    last = set_column(d, last, column.name, d.add("column.by_text", {{"keys", keys}, {"numbers", numbers}}));
+  }
+  return last;
+}
+/** curve.raise with a table that the graph has already. */
+inline std::string add_raise(DefMaker &d, const std::string &curve, const std::string &spans, double ramp = 60)
+{
+  return d.add(
+      "curve.raise",
+      {{"curve", curve}, {"spans", spans}, {"heights", get_column(d, spans, "height")}, {"ramp", number(ramp)}});
 }
 
 inline std::string add_line(DefMaker &d, const Turns &points)
