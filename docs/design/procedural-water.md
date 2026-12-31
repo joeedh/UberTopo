@@ -1,6 +1,6 @@
 # Lakes and rivers in a procedural graph
 
-- **Status:** built by stages 1 to 4 of [plan 11](../plans/2026-12-30-water.md) on 2026-12-30. The permanent tests were compiled but not run yet. The numbers here come from throwaway programs.
+- **Status:** built by stages 1 to 4b of [plan 11](../plans/2026-12-30-water.md), up to 2026-12-31. The permanent tests were compiled but not run yet. The numbers here come from throwaway programs.
 - **For** people who build graphs. The ground and roads are in [procedural-terrain.md](procedural-terrain.md), beds and level places in [procedural-level-ground.md](procedural-level-ground.md), and plants in [procedural-vegetation.md](procedural-vegetation.md).
 
 You say where the water is: a place and a level for each lake, and a line for each river. The graph finds the shores. The result is a solid body of water that stands in the ground.
@@ -14,7 +14,7 @@ You say where the water is: a place and a level for each lake, and a line for ea
 | `body` | The solid made of the water, with a surface, a bed and sides |
 
 - **Water belongs to one terrain.** Each op that takes the water also needs the terrain for which it was made, and refuses any other.
-- **Water never changes the ground.** Digging is done before, with `terrain.basin` and `terrain.level_along`.
+- **Water never changes the ground.** Digging is done before, with `terrain.basin` and `terrain.channel`.
 
 ## The example
 
@@ -30,7 +30,8 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
 | `d6/18.depth`, `.slope` | 4, 0.25 | Depth of the basin, and how steep its banks are |
 | `d6/19.points` | 50 -30 | A place in the water of the lake |
 | `d6/20.points` | 4 points | Line of the river, downstream. Each has x, y, the radius of its bend and a transition |
-| `d6/23.5`, `d6/23.6` | 4, 0.5 | Width of the river's bed, and how steep its banks are |
+| `d6/23.5`, `d6/23.6` | 10, 0.5 | Width of the river's water, and how steep its banks are |
+| `d1/102.depth` | 1.2 | Depth of the river in its middle |
 | `d6/21.points` | 4 points | Line of the road |
 | `d6/22.above` | 1 | How far the road stays above water and ground |
 | `d6/71.1` | 500 | Number of places that are tried for trees |
@@ -48,7 +49,7 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
 | 1 | Heights of the ground | `terrain.grid` | |
 | 2 | Dig a hollow for the lake, if there is none | `terrain.basin` | Of step 1 |
 | 3 | Line of the river, and its heights | `curve.alignment`, `ground.descend` | Of step 2 |
-| 4 | Dig the river's bed | `terrain.level_along` with `above` = 1 | Of step 2 |
+| 4 | Dig the river's bed | `terrain.channel` with the line of step 3 | Of step 2 |
 | 5 | Fill the lakes | `water.lake` | **Of step 4** |
 | 6 | Fill the river | `water.river`, with the lakes as `before` | **Of step 4** |
 | 7 | Body of the water | `water.body` | **Of step 4** |
@@ -82,11 +83,12 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
    - Bends need a radius that is clearly larger than half the width of the water.
 2. **Give it heights** with `ground.descend`. The line never rises, and stays `below` the ground on both sides.
    - Set `lowest` to the level of the lake into which it flows. Otherwise it follows the floor of the lake.
-   - Set `width` to the width of the bed and five distances between samples.
-3. **Dig the bed** with `terrain.level_along`. Its `above` is the depth of the river, for example 1 m.
+   - Set `width` to the width of the river and two distances between samples.
+3. **Dig the bed** with `terrain.channel`. Its `width` is that of the water, and its `depth` that in the middle.
 4. **Fill it** with `water.river`.
 
-- **The water is wider than the bed.** The bed is level up to two samples beyond its width on each side, and the banks add more. With samples 2 m apart, a bed of 4 m gave water 18 m wide. For a narrow brook take samples 1 m apart or less.
+- **The river is as wide as you say,** and its banks are smooth. It needs a width of at least the distance between two samples. From twice that distance on, the shore is within a fifth of the distance from its place. Narrower than that, the banks get wavy.
+- **`terrain.channel` only digs.** Where the ground is already lower, such as in a lake, it changes nothing.
 - **Steep ground:** the line falls by at most 1 m in 6 m from one height to the next. Before a steeper place it goes down earlier, by at most 5 m. So a river can go down the bank of a lake.
 - **The river has to come from above the lake's level.** A lake backs up into the bed as far as its level reaches.
 - **Where a river flows into a lake,** both are one body without a step.
@@ -97,7 +99,7 @@ These are the numbers that you will want to change. The root is `d6`, so `d6/23.
 There are no bridges and no pipes yet. A road crosses on a dam.
 
 - **`water.cover`** gives the ground with the water as its highest surface. `ground.follow` on it keeps the road above both.
-- **`above` and `spacing` of `ground.follow`** decide how good the road is. In the example, a height every 10 m and 1 m above gave a road with a grade of up to 8.9% that is 0.8 m above the water. With a height every 5 m the road was 15% steep at the dam.
+- **`above` and `spacing` of `ground.follow`** decide how good the road is. In the example, a height every 10 m and 1 m above gave a road with a grade of up to 8.6% that is 0.9 m above the water. With a height every 5 m the road was 13.7% steep at the dam.
 - **The dam** is `terrain.level_along` with the road's line, a little wider than the road and with `above` = 0.2.
 - **The water goes on inside the dam.** You don't see that, but a cut shows it. Water stands at the same height on both sides.
 - **A road can cross a lake too.** The dam gets higher and the road steeper: 3.6 m and 19% in the example.
@@ -142,6 +144,10 @@ Lengths are in metres. A value without a default has to be given.
 | | `below` | 0.5 | How far the line stays below the ground |
 | | `least_fall` | 0.0005 | Least fall for each metre, so 5 cm in 100 m |
 | | `lowest` | -8192 | The line doesn't go below this height, and is level from there on |
+| `terrain.channel` | `curve` | – | Line of the river, with the heights of the water |
+| | `width` | 8 | Width of the water |
+| | `depth` | 1 | Depth in the middle. Across the river the bed is a parabola |
+| | `slope` | 0.5 | Rise of the banks above the water for each metre |
 | `water.lake` | `before` | none | Lakes that are there already |
 | | `places`, `levels` | – | A place in each lake, and the height of its surface |
 | | `closed` | true | Whether a lake that reaches the edge of the tile is an error |
@@ -155,7 +161,8 @@ Lengths are in metres. A value without a default has to be given.
 | | `material` | "water" | Name of the material |
 
 - **All of them have an input `terrain`,** and the last three also one called `water`.
-- **`terrain.level_along`** is in the [guide to level ground](procedural-level-ground.md#all-numbers).
+- **`terrain.level_along`** for the dam is in the [guide to level ground](procedural-level-ground.md#all-numbers).
+- **`terrain.channel` also gives `deepest_cut`,** how much lower a sample is at most.
 - **`water.river` also gives `widest`,** the width of the river where it is widest.
 
 ## What is refused
@@ -164,7 +171,7 @@ Lengths are in metres. A value without a default has to be given.
 |---|---|
 | **Lakes** | |
 | `the lake "north" begins on dry ground: … the ground is 41.24 m high, and the lake's level is 39.5 m` | Move the place into the hollow, or raise the level |
-| `the lake "north" … runs out over the edge of the tile. It stays inside up to a level of 42.12 m` | Take a lower level, or `closed` = false |
+| `the lake "north" … runs out over the edge of the tile. It stays inside up to a level of 41.99 m` | Take a lower level, or `closed` = false |
 | `… and so it would with every other level: … isn't in a hollow of the tile` | Dig a hollow with `terrain.basin`, or move the place |
 | `the lakes "a" and "b" are the same one` | Remove one of the two rows |
 | `the lakes "a" … and "b" … cover the same ground` | Give them one level, or more land between them |
@@ -174,12 +181,13 @@ Lengths are in metres. A value without a default has to be given.
 | **Rivers** | |
 | `ground.descend: the ground falls too steeply for a river` | Lead the line down more slowly, or make the banks flatter |
 | `the line rises` | Use `ground.descend` |
-| `the line has no water … It needs a bed` | Dig it with `terrain.level_along`, with the same line |
+| `the line has no water … It needs a bed` | Dig it with `terrain.channel`, with the same line |
+| `the river is 1 m wide, but the samples of the terrain are 2 m apart` | Take a larger width, or samples that are closer together |
 | `the river ends …, inside the tile and not in a lake` | Lead it on into the open water, or to the edge |
 | `the river begins …, and that isn't above the lake …, in which it ends` | Take a lower level for the lake, or begin on higher ground |
 | `the river comes to the lake "north" 0.8 m too high` | Set `lowest` to the lake's level, and end the line further inside |
 | `the river has a bend that is too tight` | Take a larger radius, or a narrower bed |
-| `the river leaves its bed on the left side` | Take a larger `width` of `ground.descend`, or a wider bed that lies lower. If the river may be this wide, take a larger `reach` |
+| `the river leaves its bed on the left side` | Take a larger `width` of `ground.descend`, or a larger `below`, so that the water lies lower. If the river may be this wide, take a larger `reach` |
 | `Two rivers can't meet` | Lead both into the same lake |
 | `the river … and … are only about 8 m apart` | A river needs land of 6 distances between samples to another river, or to a lake with a river of its own |
 | **Others** | |
@@ -222,11 +230,10 @@ Lengths are in metres. A value without a default has to be given.
 - **No waterfalls.** A river falls by at most 25%.
 - **No bridges and no culverts.**
 - **Rough ground:** where the ground goes up and down by several metres within a few samples, most rivers are refused.
-- **The ridge in the lake:** the bed goes on under water to the end of the line, 1 m below the surface. In a deep lake this is a low ridge. A line that ends soon after the shore keeps it short.
 - **Tiles side by side** weren't tried.
 - **Size:** at most 2,097,152 samples, such as 1,448 x 1,448, and 65,000 lakes. Levels are between -8192 and 8192 m.
 
 ## For code
 
-- **`gen/water/`** has the type and the ops, and `gen/terrain/basin.cc` and `descend.cc` prepare the ground. `water_ops.h` says what each op does.
-- **How it works inside,** and what was measured: [lakes](../plans/2026-12-30-water/stage-1-lakes.md), [the body](../plans/2026-12-30-water/stage-2-body.md), [rivers](../plans/2026-12-30-water/stage-3-rivers.md), and [the example](../plans/2026-12-30-water/stage-4-example.md).
+- **`gen/water/`** has the type and the ops, and `gen/terrain/basin.cc`, `descend.cc` and `gen/water/channel_op.cc` prepare the ground. `water_ops.h` says what each op does.
+- **How it works inside,** and what was measured: [lakes](../plans/2026-12-30-water/stage-1-lakes.md), [the body](../plans/2026-12-30-water/stage-2-body.md), [rivers](../plans/2026-12-30-water/stage-3-rivers.md), [their beds](../plans/2026-12-30-water/stage-4b-channel.md), and [the example](../plans/2026-12-30-water/stage-4-example.md).

@@ -11,7 +11,7 @@ namespace ubertopo::water {
  * (shape::add_all_ops()) and `terrain` (terrain::add_terrain_ops()) first. */
 bool add_water_ops(proc::OpTable &table, string &why);
 
-/* By file: lake_op.cc, river_op.cc, at_op.cc, cover_op.cc and body_op.cc. */
+/* By file: lake_op.cc, river_op.cc, at_op.cc, cover_op.cc, body_op.cc and channel_op.cc. */
 
 /** Fills lakes. Each row of `places` is one: its frame says where the water begins, of which only x and y count, and
  * `levels` has the height of its surface in metres. A lake has all the ground below its level that the water can get to
@@ -52,7 +52,8 @@ void water_body(proc::OpCall &call);
 
 /** Digs the bed of a river. `curve` is the middle of its surface, with the heights of the water. Across the line the bed
  * is a parabola, `depth` metres deep in the middle, whose shores are `width` metres apart. Beside it the bank rises on
- * without a bend until it is as steep as `slope`, up to where the ground was. Both ends of the line are round.
+ * without a bend until it is as steep as `slope`, up to where the ground was. Both ends of the line are round. The width
+ * has to be at least the distance between two samples.
  *
  * The ground only gets lower. So a line that goes on in a lake that is deeper than the river changes nothing there.
  * `deepest_cut` is how much lower a sample is at most. */

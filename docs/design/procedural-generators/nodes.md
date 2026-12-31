@@ -197,7 +197,7 @@ All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` a
 | `water.body` | Op | terrain, water, steps, material → body | Makes the body of the water: a level surface, a bed and sides that the bank hides | (lake, block, part) for faces, places in the grid for sides | – | Yes, in [stage 2](../../plans/2026-12-30-water/stage-2-body.md) of the same plan | L |
 | `water.river` | Op | terrain, water before, curve, reach → water, width | Fills a river's bed | River | – | Yes, in [stage 3](../../plans/2026-12-30-water/stage-3-rivers.md) | L |
 | `water.cover` | Op | terrain, water → terrain | Ground with the water on top, for roads | – | – | Stage 3 | S |
-| `terrain.basin` | Op | terrain, area, frame, depth, slope → terrain | Digs a hollow | – | – | Stage 3 | S |
+| `terrain.basin`, `terrain.channel` | Op | terrain, area or curve, sizes → terrain | Dig a hollow, or a river's bed | – | – | Stages 3, 4b | S |
 | `ground.descend` | Op | terrain, curve, … → curve | A line that always falls, down to `lowest` | – | – | Stage 3 | M |
 
 ### Stage 4. Scatter (completes G4)

@@ -13,6 +13,7 @@ namespace ubertopo::water {
 
 using namespace proc;
 using shape::Measured;
+using terrain::append_metres;
 using terrain::kSteps;
 using terrain::Terrain;
 
@@ -56,10 +57,21 @@ void terrain_channel(OpCall &call)
   const Measured along(call.object<shape::Path>(kCurve));
   for (const int input : {kWidth, kDepth, kSlope}) {
     if (!(call.number(input) > 0)) {
-      string message = op_says(call) + (input == kWidth ? "the width is " : input == kDepth ? "the depth is " : "the slope is ");
+      string message = op_says(call);
+      append(message, input == kWidth ? "the width is " : input == kDepth ? "the depth is " : "the slope is ");
       append_float(message, call.number(input));
       return call.fail(message + ", but has to be more than 0", input);
     }
+  }
+  /* the spacing is rounded */
+  if (!(call.number(kWidth) >= terrain.spacing() * (1 - 1e-6))) {
+    string message = op_says(call) + "the river is ";
+    append_metres(message, call.number(kWidth));
+    append(message, " wide, but the samples of the terrain are ");
+    append_metres(message, terrain.spacing());
+    append(message, " apart and can't show a bed that is narrower than that. Take a larger width, or samples that are "
+                    "closer together");
+    return call.fail(std::move(message), kWidth);
   }
   const Section section(call.number(kWidth), call.number(kDepth), call.number(kSlope));
   double lowest = HUGE_VAL, highest = -HUGE_VAL;
@@ -84,7 +96,7 @@ void terrain_channel(OpCall &call)
         continue;
       }
       const double distance = std::sqrt(place.square);
-      near = near || distance < section.half;
+      near = near || distance < section.half + terrain.spacing();
       double &height = heights[row * terrain.columns() + column];
       const double bed = place.height + section.at(distance);
       cut = std::max(cut, height - bed);

@@ -33,7 +33,7 @@ enum Node {
   kTrees,
 };
 /** The inputs of the groups. */
-enum WaterInput { kLevel = 4, kBedWidth, kBankSlope };
+enum WaterInput { kLevel = 4, kRiverWidth, kBankSlope };
 enum PlacesInput { kCount = 1, kSeed, kFrom, kTo, kRadius };
 enum DryInput { kFromWater = 5, kFromRoad };
 enum Output { kTile, kWaterBody, kTreeRows, kLakes };

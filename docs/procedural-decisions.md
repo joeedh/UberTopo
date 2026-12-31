@@ -470,3 +470,11 @@ The four questions are in [the plan](plans/2026-12-30-water.md#for-the-owner), d
 - **Approved:** water is a body of its own that reaches a little into the bank, up to 3.5 m with samples 5 m apart.
 - **Approved:** water looks opaque at first. See-through water gets a plan of its own in forgedcc.
 - **Approved:** a road crosses water on a dam. Bridges and culverts come later.
+
+## PD-057: An op for river beds (2026-12-31)
+
+> yes
+
+The question in the chat was whether to add the op `terrain.channel` and use it for the river in the example. The first pictures had shown ragged banks.
+
+- **Approved:** `terrain.channel` digs the beds of rivers ([stage 4b](plans/2026-12-30-water/stage-4b-channel.md)). `terrain.level_along` stays as it is, for roads and drives.

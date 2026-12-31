@@ -156,13 +156,13 @@ void test_as_it_is()
 {
   LakeBench b;
   b.run_ok();
-  UT_CHECK(b.trees() == 293);
-  UT_CHECK(std::fabs(b.lake_number("area") - 6747) < 1 && std::fabs(b.lake_number("volume") - 10920) < 1);
-  UT_CHECK(std::fabs(b.lake_number("deepest") - 2.85) < 0.01);
+  UT_CHECK(b.trees() == 294);
+  UT_CHECK(std::fabs(b.lake_number("area") - 6575) < 1 && std::fabs(b.lake_number("volume") - 11249) < 1);
+  UT_CHECK(std::fabs(b.lake_number("deepest") - 2.82) < 0.01);
   const Body &tile = b.body(lake::kTile), &water = b.body(lake::kWaterBody);
   UT_CHECK(is_text(classes_text(faces_of(tile.k, tile)),
                    "44 lane 44 shoulder 44 slope 345 terrain 1 terrain_bottom 4 terrain_side"));
-  UT_CHECK(is_text(classes_text(faces_of(water.k, water)), "51 water 51 water_bed 1207 water_side"));
+  UT_CHECK(is_text(classes_text(faces_of(water.k, water)), "48 water 48 water_bed 1175 water_side"));
   UT_CHECK(passes_body_check(tile) && passes_body_check(water));
   check_places("as it is", b);
 }
@@ -214,7 +214,7 @@ void test_refused()
 {
   LakeBench b;
   b.give(lake::kWater, lake::kLevel, number(43));
-  UT_CHECK(b.fails(ErrorCode::OpFailed, "runs out over the edge of the tile. It stays inside up to a level of 42.12 m"));
+  UT_CHECK(b.fails(ErrorCode::OpFailed, "runs out over the edge of the tile. It stays inside up to a level of 41.99 m"));
   b.give(lake::kWater, lake::kLevel, number(39.5));
   b.param(lake::kRiver, "points", turn_points({{-260, 55, 0}, {-150, 45, 60}, {-60, -5, 60}, {5, -30, 0}}));
   UT_CHECK(b.fails(ErrorCode::OpFailed, "inside the tile and not in a lake"));

@@ -180,3 +180,4 @@ op water.river 1 exact in terrain:terrain optional before:water in curve:curve i
 op water.at 1 exact in water:water in terrain:terrain in at:coll in farthest:float=50 out depth:column out distance:column out surface:column
 op water.cover 1 exact in terrain:terrain in water:water out terrain:terrain
 op water.body 1 exact in terrain:terrain in water:water in steps:int=4 in material:string="water" out body:body
+op terrain.channel 1 exact in terrain:terrain in curve:curve in width:float=8 in depth:float=1 in slope:float=0.5 out terrain:terrain out deepest_cut:float

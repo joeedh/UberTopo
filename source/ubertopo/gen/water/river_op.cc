@@ -97,7 +97,7 @@ struct River {
       append_height(out, fault.height);
       append(out, " high there, and the ground ");
       append_height(out, fault.other);
-      append(out, ". It needs a bed, which terrain.level_along digs below it");
+      append(out, ". It needs a bed, which terrain.channel digs along the same line");
       return kCurve;
     case Kind::Narrow:
       append(out, "the river is too narrow for the samples ");

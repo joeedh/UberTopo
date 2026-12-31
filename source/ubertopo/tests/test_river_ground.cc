@@ -1,4 +1,5 @@
-/* gen/terrain: ground.descend and terrain.basin (docs/plans/2026-12-30-water/stage-3-rivers.md), without coredcc. */
+/* gen/terrain: ground.descend and terrain.basin (docs/plans/2026-12-30-water/stage-3-rivers.md), and terrain.channel of gen/water,
+ * without coredcc. */
 
 #include "support/ground_level.h"
 
@@ -191,6 +192,120 @@ void test_descend_refused()
   UT_CHECK(descend_refuses(beside, "ground.descend: the curve never enters the samples of the terrain"));
 }
 
+/* ---- terrain.channel ---- */
+
+struct ChannelCase {
+  Heights h;
+  /** With the heights of the water. */
+  PathPoints line = {{"a", -50, 0, 4}, {"b", 50, 0, 4}};
+  double width = 12, depth = 1.5, slope = 1;
+};
+
+/* The outputs are the ground with the bed, the line, and the deepest cut. */
+struct ChannelBench : Bench {
+  explicit ChannelBench(const ChannelCase &c)
+  {
+    table = &product_table();
+    options.tier = RunTier::Strict;
+    DefMaker d(*table, "d1");
+    GroundOptions o;
+    o.spacing = kSpacing;
+    const std::string ground = add_terrain(d, c.h, o);
+    const std::string line = add_straight_line(d, c.line);
+    const std::string made = d.add("terrain.channel", {{"terrain", ground},
+                                                       {"curve", line},
+                                                       {"width", number(c.width)},
+                                                       {"depth", number(c.depth)},
+                                                       {"slope", number(c.slope)}});
+    d.out("terrain", made);
+    d.out("curve", line);
+    d.out("float", other_output(made, "deepest_cut"));
+    use_defs(*this, {&d});
+  }
+  double sample(int row, int column) const
+  {
+    const Terrain &made = static_cast<const Terrain &>(*r.outputs[0].object());
+    return made.field().z[row * kSamples + column] / terrain::kSteps;
+  }
+};
+
+void test_channel_section()
+{
+  /* level ground 3 m above the water. At the shore, 6 m from the line, the bed rises by 0.5 m for each metre, and 3 m
+   * farther on by the 1 m of the bank. */
+  ChannelBench b(ChannelCase{ground_of([](double, double) { return 7; })});
+  b.run_ok();
+  for (int row = 0; row < kSamples; row++) {
+    const double far = std::fabs(sample_at(row, kSamples, kSpacing));
+    const double wanted = far <= 6 ? 4 + 1.5 * (far * far / 36 - 1) : far == 8 ? 4 + 4.0 / 3 : 7;
+    for (int column = 0; column < kSamples; column++) {
+      UT_CHECK(std::fabs(b.sample(row, column) - wanted) < 1e-3);
+    }
+  }
+  UT_CHECK(std::fabs(b.r.outputs[2].value().f[0] - 4.5) < 1e-3);
+}
+
+void test_channel_shore()
+{
+  /* A line across the samples at an angle. The shore is at half of the width from it, wherever samples are. */
+  const auto height = [](double x, double y) { return 20 - 0.02 * x + 0.3 * std::sin(x / 9 + y / 14); };
+  ChannelCase c{ground_of(height)};
+  c.line = {{"a", -50, -31, 20.2}, {"b", 50, 27, 18.2}};
+  c.width = 8;
+  c.depth = 1;
+  c.slope = 0.5;
+  ChannelBench b(c);
+  b.run_ok();
+  const curves::HeightfieldView made(&static_cast<const Terrain &>(*b.r.outputs[0].object()).field());
+  const shape::Measured line(static_cast<const shape::Path &>(*b.r.outputs[1].object()));
+  for (double at = 25; at <= line.length() - 25; at += 0.5) {
+    const Frame frame = line.at_distance(at);
+    const FrameMatrix m = matrix_of(frame);
+    for (const double side : {-4.0, 4.0}) {
+      const double x = frame.at[0] + side * m.m[0][1], y = frame.at[1] + side * m.m[1][1];
+      const double z = made.height(x * terrain::kSteps, y * terrain::kSteps) / terrain::kSteps;
+      UT_CHECK(std::fabs(z - frame.at[2]) < 0.15);
+    }
+  }
+}
+
+void test_channel_only_digs()
+{
+  /* a deep hollow in the way, as that of a lake, stays as it is */
+  const auto height = [](double x, double y) { return x * x + y * y < 400 ? 1.0 : 7.0; };
+  ChannelCase c{ground_of(height)};
+  c.line = {{"a", -50, 0, 6.5}, {"b", 50, 0, 6.5}};
+  ChannelBench b(c);
+  b.run_ok();
+  int lower = 0;
+  for (int row = 0; row < kSamples; row++) {
+    for (int column = 0; column < kSamples; column++) {
+      const double was = height(sample_at(column, kSamples, kSpacing), sample_at(row, kSamples, kSpacing));
+      const double is = b.sample(row, column);
+      UT_CHECK(is <= was + 1e-3 && (was > 1 || is == was));
+      lower += is < was - 1e-3;
+    }
+  }
+  /* 7 rows of samples lie in the water, and each has 11 beside the hollow at each end */
+  UT_CHECK(lower == 7 * 22);
+}
+
+void test_channel_refused()
+{
+  ChannelCase c{ground_of([](double, double) { return 7; })};
+  const auto refuses = [&](const char *part) { return ChannelBench(c).fails(ErrorCode::OpFailed, part); };
+  c.width = 0;
+  UT_CHECK(refuses("terrain.channel: the width is 0, but has to be more than 0"));
+  c.width = 1.5;
+  UT_CHECK(refuses("terrain.channel: the river is 1.5 m wide, but the samples of the terrain are 2 m apart"));
+  c.width = 12;
+  c.depth = -1;
+  UT_CHECK(refuses("terrain.channel: the depth is -1, but has to be more than 0"));
+  c.depth = 1;
+  c.slope = 0;
+  UT_CHECK(refuses("terrain.channel: the slope is 0, but has to be more than 0"));
+}
+
 /* ---- terrain.basin ---- */
 
 struct BasinCase {
@@ -276,6 +391,10 @@ int main()
   test_descend_lowest();
   test_descend_before_steep_ground();
   test_descend_refused();
+  test_channel_section();
+  test_channel_shore();
+  test_channel_only_digs();
+  test_channel_refused();
   test_basin();
   test_basin_refused();
   return ut_test_end();

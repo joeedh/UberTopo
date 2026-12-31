@@ -2,6 +2,7 @@
 
 - **Status:** built on the branch `procedural/water`. The permanent tests are written and compiled, but **not run yet**, as the owner asked. Everything called "measured" below comes from throwaway programs.
 - **Plan:** [2026-12-30-water.md](../2026-12-30-water.md). Before this: [stage-3-rivers.md](stage-3-rivers.md)
+- **Changed since:** the river's bed now comes from `terrain.channel`, and not from `terrain.level_along`. So the river is narrower and there is no ridge in the lake. [stage-4b-channel.md](stage-4b-channel.md) has the new numbers of the example.
 
 ## Changes of `ground.descend`
 
