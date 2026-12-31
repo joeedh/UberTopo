@@ -6,6 +6,7 @@ All documents of the procedural plans and of the plans that followed from them. 
 - [2026-12-31-parts-on-twisted-walls.md](2026-12-31-parts-on-twisted-walls.md) — Why placed windows, balconies and lamps stand beside twisted walls (**built**): the causes with measurements, the possible fixes with their costs, why only the guide should change, and what the pressure test broke
 - [2026-12-31-bridges.md](2026-12-31-bridges.md) — Procedural plan 12 (**draft 1**, not approved): gaps in a road with abutments, decks and piers over water and valleys, and culverts under dams
 - [2026-12-31-bridges.md](2026-12-31-bridges.md) — Procedural plan 12 (**draft 2**, pressure-tested, not approved): gaps in a road with abutments, decks and piers over water and valleys, and culverts under dams
+- [2026-12-31-bridges.md](2026-12-31-bridges.md) — Procedural plan 12 (**approved**, PD-058): gaps in a road with abutments, decks and piers over water and valleys, and culverts as real tunnels through dams
   - [pressure-test.md](2026-12-31-bridges/pressure-test.md) — What held and broke in draft 1, with the numbers of a prototype of the gap
 - [2026-12-30-water.md](2026-12-30-water.md) — Procedural plan 11 (**built**, PD-056, a kept document is missing): lakes from a place and a level, rivers along a line, water as a body of its own, and ops that ask how deep and how far water is
   - [pressure-test.md](2026-12-30-water/pressure-test.md) — What the pressure test of draft 1 found, with its numbers

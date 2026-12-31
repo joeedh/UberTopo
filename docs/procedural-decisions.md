@@ -478,3 +478,13 @@ The four questions are in [the plan](plans/2026-12-30-water.md#for-the-owner), d
 The question in the chat was whether to add the op `terrain.channel` and use it for the river in the example. The first pictures had shown ragged banks.
 
 - **Approved:** `terrain.channel` digs the beds of rivers ([stage 4b](plans/2026-12-30-water/stage-4b-channel.md)). `terrain.level_along` stays as it is, for roads and drives.
+
+## PD-058: Bridges and culverts, with a real tunnel (2026-12-31)
+
+> Do that except for #2 make a real tunnel
+
+The three questions are in [the plan](plans/2026-12-31-bridges.md#for-the-owner). The session asked whether to build it with its recommendations.
+
+- **Approved:** a plain beam bridge first. Arches and trusses can come later.
+- **Changed by the owner:** a culvert is a real tunnel through the dam, not a recess.
+- **Approved:** `lake_and_river` keeps its dam. A second, smaller example gets a bridge and a culvert.
