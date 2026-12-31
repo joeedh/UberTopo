@@ -592,7 +592,7 @@ set(ut_san_slow
   test_ops_chamfer_style_random test_ops_chamfer_style
   # 2 s in Release, 39 to 172 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_style_jumps
-  # 2 s in Release (2026-12-31); not yet measured under a sanitizer
+  # 2 s in Release, 74 to 172 s under sanitizers in CI (2026-12-31)
   test_ops_chamfer_lattice
   # 4.3 s and 2.4 s in Release on a busy machine (2026-12-31); not yet measured under a sanitizer
   test_ops_chamfer_in_line test_ops_chamfer_in_line_random
