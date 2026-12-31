@@ -198,7 +198,7 @@ All of these are built. `terrain.level`, `terrain.level_along`, `ground.drape` a
 | `water.river` | Op | terrain, water before, curve, reach → water, width | Fills a river's bed | River | – | Yes, in [stage 3](../../plans/2026-12-30-water/stage-3-rivers.md) | L |
 | `water.cover` | Op | terrain, water → terrain | Ground with the water on top, for roads | – | – | Stage 3 | S |
 | `terrain.basin` | Op | terrain, area, frame, depth, slope → terrain | Digs a hollow | – | – | Stage 3 | S |
-| `ground.descend` | Op | terrain, curve, … → curve | A line that always falls | – | – | Stage 3 | M |
+| `ground.descend` | Op | terrain, curve, … → curve | A line that always falls, down to `lowest` | – | – | Stage 3 | M |
 
 ### Stage 4. Scatter (completes G4)
 

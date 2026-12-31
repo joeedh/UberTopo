@@ -26,7 +26,7 @@ void water_lake(proc::OpCall &call);
  * its part on the samples counts. The river ends at the edge of the tile, or in a lake of `before`. It may begin inside
  * the tile, as a spring. Water that gets more than `reach` metres from the line inside the tile is an error.
  *
- * `widest` is the width in the tile where the river is widest, measured on the nodes of the fine grid. */
+ * `widest` is the width in the tile where the river is widest, to a small part of a gap of the fine grid. */
 void water_river(proc::OpCall &call);
 
 /** Says for each row of `at` how deep the water is there, how far the nearest shore is in plan, and how high the water

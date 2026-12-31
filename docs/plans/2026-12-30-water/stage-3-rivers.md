@@ -6,7 +6,7 @@
 ## What was built
 
 ```text
-op ground.descend 1 in terrain:terrain in curve:curve in width:float=10 in spacing:float=50 in below:float=0.5 in least_fall:float=0.0005 out curve:curve
+op ground.descend 1 in terrain:terrain in curve:curve in width:float=10 in spacing:float=50 in below:float=0.5 in least_fall:float=0.0005 in lowest:float=-8192 out curve:curve
 op terrain.basin 1 in terrain:terrain in area:profile in frame:frame in depth:float=2 in slope:float=0.3 out terrain:terrain
 op water.river 1 in terrain:terrain optional before:water in curve:curve in reach:float=30 out water:water out widest:float
 op water.cover 1 in terrain:terrain in water:water out terrain:terrain
@@ -28,6 +28,7 @@ op water.cover 1 in terrain:terrain in water:water out terrain:terrain
 ## How it works
 
 - **`ground.descend`** reads the ground up to half of `width` to each side of the line. The line stays `below` the lowest ground there. It has a height every `spacing` metres, and where the curve between them is too high, they are lowered.
+  - Stage 4 added `lowest`, and lowers the line before a steep place instead of refusing it: [stage-4-example.md](stage-4-example.md).
 - **`terrain.basin`** lowers the samples inside the outline. The floor is `depth` below the ground at `frame`, and `area` lies in the frame's x and y. The frame has to be upright. Samples outside don't change.
 - **`water.river`** gives each place the height of the nearest place on the line. A node of the fine grid is wet if the ground is lower than that and the water can get there from the line.
 - **Heights of the water:** `Water::surface()` has them for rivers. All samples up to four spacings from a river have its height.
@@ -46,6 +47,8 @@ op water.cover 1 in terrain:terrain in water:water out terrain:terrain
 - **Sides of the body:** the classes, ids and the ring in the bank are those of stage 2.
 
 ## What was measured
+
+The numbers for whole rivers are from before stage 4, which changed `ground.descend`. [stage-4-example.md](stage-4-example.md) has the new ones.
 
 All through the real ops, on tiles of 61 to 111 samples in each direction, some with a margin. The kinds of ground were flat, gentle, hilly and rough, with cross slopes of up to 0.5%, 3%, 10% and 20%, and hills on top of that. Three of ten rivers began at a spring.
 
@@ -111,7 +114,6 @@ All through the real ops, on tiles of 61 to 111 samples in each direction, some 
 
 ## Known faults
 
-- **`widest` is measured between nodes** of the fine grid. A river that is one node wide has the width 0.
 - **Several rivers into one lake** can be refused as too close, if their lines get down to the lake's level only in its middle. Each line has to be there near its shore.
 - **A river's name in messages** is its id, as it has no key.
 

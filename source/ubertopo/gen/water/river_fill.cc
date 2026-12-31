@@ -521,7 +521,8 @@ private:
     return fail(Kind::TooClose, x_of(close.node), y_of(close.node), close.gaps * gap_, close.needed * gap_, close.other);
   }
 
-  /* From the nodes on both sides of each stretch of the line that is as long as a gap between samples. */
+  /* From the shores on both sides of each stretch of the line that is as long as a gap between samples. A shore is
+   * between a wet node and a dry one beside it, where a straight line through the ground's heights meets the water. */
   bool find_widest()
   {
     const double stretch = kFine * gap_, length = line_.along().length();
@@ -531,14 +532,28 @@ private:
     Vector<Width> widths;
     widths.resize(size_t(length / stretch) + 1);
     std::fill(widths.begin(), widths.end(), Width());
-    for (const Taken &taken : taken_) {
-      const RiverPlace &place = taken.place;
-      if (out_.marks[taken.node] == own_ && is_inside(taken.node) && place.along > 0 && place.along < length) {
+    const auto look = [&](double x, double y) {
+      const RiverPlace place = line_.nearest(x, y);
+      if (place.found() && place.along > 0 && place.along < length) {
         Width &width = widths[int(place.along / stretch)];
         double &side = place.left ? width.left : width.right;
         side = std::max(side, std::sqrt(place.square));
         out_.widest = std::max(out_.widest, width.left + width.right);
       }
+    };
+    for (const Taken &taken : taken_) {
+      const int node = taken.node;
+      if (out_.marks[node] != own_ || !is_inside(node)) {
+        continue;
+      }
+      const double x = x_of(node), y = y_of(node);
+      look(x, y);
+      each_beside(node, [&](int next) {
+        if (!out_.marks[next] && above_[next] > above_[node]) {
+          const double part = std::min(above_[node] / (above_[node] - above_[next]), 1.0);
+          look(x + part * (x_of(next) - x), y + part * (y_of(next) - y));
+        }
+      });
     }
     return true;
   }

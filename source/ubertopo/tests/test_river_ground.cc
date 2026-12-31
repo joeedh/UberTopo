@@ -4,6 +4,8 @@
 
 #include "ubertopo/shape/path/measured.h"
 
+#include <optional>
+
 using namespace ubertopo;
 using namespace ubertopo::proc;
 using namespace ubertopo::test;
@@ -28,6 +30,8 @@ struct DescendCase {
   Heights h;
   PathPoints line = {{"a", -50, 0}, {"b", 50, 0}};
   double width = 10, spacing = 50, below = 0.5, least_fall = 0.0005;
+  /** The input's default without it. */
+  std::optional<double> lowest = {};
 };
 
 /* The output is the line with its new heights. */
@@ -39,12 +43,16 @@ struct DescendBench : Bench {
     DefMaker d(*table, "d1");
     GroundOptions o;
     o.spacing = kSpacing;
-    d.out("curve", d.add("ground.descend", {{"terrain", add_terrain(d, c.h, o)},
-                                            {"curve", add_straight_line(d, c.line)},
-                                            {"width", number(c.width)},
-                                            {"spacing", number(c.spacing)},
-                                            {"below", number(c.below)},
-                                            {"least_fall", number(c.least_fall)}}));
+    std::map<std::string, From> given = {{"terrain", add_terrain(d, c.h, o)},
+                                         {"curve", add_straight_line(d, c.line)},
+                                         {"width", number(c.width)},
+                                         {"spacing", number(c.spacing)},
+                                         {"below", number(c.below)},
+                                         {"least_fall", number(c.least_fall)}};
+    if (c.lowest) {
+      given.emplace("lowest", number(*c.lowest));
+    }
+    d.out("curve", d.add("ground.descend", given));
     use_defs(*this, {&d});
   }
   /* Calls visit(x, y, height) every half metre on the samples. */
@@ -114,6 +122,55 @@ void test_descend_on_hills()
     UT_CHECK(z <= surface_at(c.h, kSpacing, x, y).height - c.below + 0.25 && z < last);
     last = z;
   });
+}
+
+/* Ground that falls by `drop` metres in the 10 m after x = 10, and hardly at all elsewhere. */
+DescendCase before_hollow(double drop)
+{
+  DescendCase c{ground_of([=](double x, double) { return 5 - 0.02 * x - drop * std::clamp((x - 10) / 10, 0.0, 1.0); })};
+  c.spacing = 10;
+  return c;
+}
+
+void test_descend_lowest()
+{
+  const auto height_at = [](const DescendCase &c, double place) {
+    DescendBench b(c);
+    b.run_ok();
+    double last = HUGE_VAL, found = HUGE_VAL;
+    b.each_place([&](double x, double y, double z) {
+      UT_CHECK(z <= last + 1e-6 && (z <= surface_at(c.h, kSpacing, x, y).height - c.below + 0.01 || c.lowest));
+      UT_CHECK(z >= c.lowest.value_or(-HUGE_VAL) - 1e-6);
+      last = z;
+      found = std::fabs(x - place) < 0.3 ? z : found;
+    });
+    return found;
+  };
+  DescendCase c = before_hollow(3);
+  const double without = height_at(c, 30), before = height_at(c, -30);
+  UT_CHECK(without < 1.5);
+  c.lowest = 3;
+  UT_CHECK(std::fabs(height_at(c, 20) - 3) < 1e-6 && std::fabs(height_at(c, 38) - 3) < 1e-6);
+  UT_CHECK(height_at(c, -30) >= before - 2e-3);
+  /* one that the line never gets down to changes nothing */
+  c.lowest = -20;
+  UT_CHECK(height_at(c, 30) == without && height_at(c, -30) == before);
+}
+
+/* The line is lower before a place where the ground is steeper than a river may be. */
+void test_descend_before_steep_ground()
+{
+  const DescendCase c = before_hollow(4);
+  DescendBench b(c);
+  b.run_ok();
+  double last = HUGE_VAL, deepest = 0;
+  b.each_place([&](double x, double y, double z) {
+    UT_CHECK(last == HUGE_VAL || (z < last && last - z <= 0.5 * 0.25 + 1e-6));
+    deepest = std::max(deepest, surface_at(c.h, kSpacing, x, y).height - z);
+    last = z;
+  });
+  UT_CHECK(deepest > 1 && deepest < 5.5);
+  UT_CHECK(descend_refuses(before_hollow(25), "ground.descend: the ground falls too steeply for a river after the "));
 }
 
 void test_descend_refused()
@@ -216,6 +273,8 @@ int main()
   test_descend_on_slope();
   test_descend_never_rises();
   test_descend_on_hills();
+  test_descend_lowest();
+  test_descend_before_steep_ground();
   test_descend_refused();
   test_basin();
   test_basin_refused();

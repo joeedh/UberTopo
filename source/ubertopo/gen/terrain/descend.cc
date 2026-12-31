@@ -24,6 +24,11 @@ constexpr int kMostAcross = 256;
  * what is left. */
 constexpr double kCloseEnough = 0.001;
 constexpr int kMostRounds = 40;
+/* From one row to the next the line falls by at most this much for each metre. Between two rows it can be half as steep
+ * again, and that is kMostGrade. */
+constexpr double kMostFall = 1.0 / 6;
+/* So that it keeps to that, the line may lie this many metres lower than the ground at it asks for. */
+constexpr double kMostCut = 5;
 
 namespace {
 
@@ -33,20 +38,22 @@ struct Limit {
 };
 
 struct Descent {
-  enum : int { kTerrain, kCurve, kWidth, kSpacing, kBelow, kLeastFall };
+  enum : int { kTerrain, kCurve, kWidth, kSpacing, kBelow, kLeastFall, kLowest };
   OpCall &call;
   const Terrain &terrain;
   const Measured along;
   const curves::HeightfieldView ground;
-  const double half_width, spacing, below, least_fall;
+  const double half_width, spacing, below, least_fall, lowest_line;
   Crossing part;
   Vector<Limit> limits;
   Vector<HeightRow> rows;
+  /* how much lower each row is because of a steep place after it */
+  Vector<double> cuts;
 
   explicit Descent(OpCall &c)
       : call(c), terrain(c.object<Terrain>(kTerrain)), along(c.object<shape::Path>(kCurve)), ground(&terrain.field()),
         half_width(c.number(kWidth) / 2), spacing(c.number(kSpacing)), below(c.number(kBelow)),
-        least_fall(c.number(kLeastFall))
+        least_fall(c.number(kLeastFall)), lowest_line(c.number(kLowest))
   {
   }
 
@@ -102,16 +109,24 @@ struct Descent {
                                      std::sqrt(half_width * half_width - ahead * ahead)));
         }
       }
-      limits.append({at, low - below});
+      limits.append({at, std::max(low - below, lowest_line)});
     }
   }
 
-  /* No row is higher than the fall from the one before allows. */
+  /* No row is higher than the fall from the one before allows, and none is lower than `lowest`. Where the line would fall
+   * too steeply, the rows before that place go down. */
   void let_fall()
   {
     for (int i = 1; i < int(rows.size()); i++) {
       const double gap = rows[i].distance - rows[i - 1].distance;
-      rows[i].height = std::min(rows[i].height, rows[i - 1].height - least_fall * gap);
+      rows[i].height = std::max(std::min(rows[i].height, rows[i - 1].height - least_fall * gap), lowest_line);
+    }
+    /* before a steep place the river has cut into the ground */
+    const double most = std::max(kMostFall, least_fall);
+    for (int i = int(rows.size()) - 2; i >= 0; i--) {
+      const double height = rows[i + 1].height + most * (rows[i + 1].distance - rows[i].distance);
+      cuts[i] += std::max(rows[i].height - height, 0.0);
+      rows[i].height = std::min(rows[i].height, height);
     }
   }
 
@@ -123,7 +138,7 @@ struct Descent {
       return (rows[gap + 1].height - rows[gap].height) / (rows[gap + 1].distance - rows[gap].distance);
     };
     rows[0].grade = slope(0);
-    rows[last].grade = slope(last - 1);
+    rows[last].grade = rows[last].height > lowest_line ? slope(last - 1) : 0;
     for (int i = 1; i < last; i++) {
       const double a = slope(i - 1), b = slope(i);
       rows[i].grade = a < 0 && b < 0 ? 2 * a * b / (a + b) : 0;
@@ -131,7 +146,8 @@ struct Descent {
   }
 
   /* Rows as high as the limits allow. A round moves both ends of a gap down by as much as the line is too high between
-   * them, so rounds only ever lower the line. */
+   * them, so rounds only ever lower the line. The limits are nowhere below `lowest`, so a gap with both ends there is
+   * never too high. */
   void fit_rows()
   {
     const double length = part.leave - part.enter;
@@ -146,9 +162,11 @@ struct Descent {
       }
       rows.append({at, low, 0});
     }
+    cuts.resize(rows.size());
+    std::fill(cuts.begin(), cuts.end(), 0.0);
     Vector<double> down;
     double left = 0;
-    for (int round = 0; round < kMostRounds; round++) {
+    for (int round = 1;; round++) {
       let_fall();
       find_grades();
       down.clear();
@@ -171,16 +189,17 @@ struct Descent {
           down[gap + 1] = std::max(down[gap + 1], over);
         }
       }
-      if (left <= kCloseEnough) {
+      if (left <= kCloseEnough || round == kMostRounds) {
         break;
       }
       for (int i = 0; i < int(rows.size()); i++) {
-        rows[i].height -= down[i];
+        rows[i].height = std::max(rows[i].height - down[i], lowest_line);
       }
     }
     for (HeightRow &row : rows) {
-      row.height -= left;
+      row.height = std::max(row.height - left, lowest_line);
     }
+    find_grades();
   }
 
   void run()
@@ -211,7 +230,26 @@ struct Descent {
     }
     find_limits();
     fit_rows();
-    give();
+    if (check_cuts()) {
+      give();
+    }
+  }
+
+  bool check_cuts()
+  {
+    const int worst = int(std::max_element(cuts.begin(), cuts.end()) - cuts.begin());
+    if (cuts[worst] <= kMostCut) {
+      return true;
+    }
+    string message = op_says(call) + "the ground falls too steeply for a river after the distance ";
+    append_metres(message, rows[worst].distance);
+    append(message, ". The line falls by at most 1 m in 6 m, so its bed would have to be ");
+    append_metres(message, cuts[worst]);
+    append(message, " deeper there, and at most ");
+    append_metres(message, kMostCut);
+    append(message, " are possible. Lead the line down more slowly");
+    call.fail(std::move(message), kCurve);
+    return false;
   }
 
   void give()

@@ -265,7 +265,7 @@ bool add_terrain_ops(OpTable &table, string &why)
          add("ground.descend",
              {in("terrain", terrain), in("curve", curve), in("width", kFloat, number(10)),
               in("spacing", kFloat, number(50)), in("below", kFloat, number(0.5)),
-              in("least_fall", kFloat, number(0.0005))},
+              in("least_fall", kFloat, number(0.0005)), in("lowest", kFloat, number(-kMostMetres))},
              {OutputDef{"curve", curve}}, ground_descend) &&
          add("terrain.basin",
              {in("terrain", terrain), in("area", profile), in("frame", frame), in("depth", kFloat, number(2)),

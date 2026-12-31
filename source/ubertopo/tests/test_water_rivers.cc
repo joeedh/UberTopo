@@ -222,7 +222,8 @@ void test_straight_river()
   b.run_ok();
   const Water &w = b.water();
   UT_CHECK(w.sources().size() == 1 && w.sources()[0].kind == water::WaterKind::River);
-  UT_CHECK(std::fabs(b.widest() - 14) < 1e-9);
+  /* a straight line between the last wet node and the first dry one */
+  UT_CHECK(std::fabs(b.widest() - 2 * std::sqrt(50)) < 0.01);
   for (int row = 0; row < w.fine_rows(); row++) {
     for (int column = 0; column < w.fine_columns(); column++) {
       const double y = (row - 120) * 0.5;
@@ -245,6 +246,16 @@ void test_straight_river()
       UT_CHECK(std::fabs(p[1]) < 7.1 + 3 * 0.5);
     }
   }
+}
+
+/* Only the nodes on the line are wet. The next ones, half a metre away, are 0.15 m above the water. */
+void test_narrow_river()
+{
+  RiverCase c{ground_of([](double x, double y) { return std::min(y * y, 30.0) - 0.01 * x; }),
+              {{"a", -70, 0, 0.8}, {"b", 70, 0, -0.6}}};
+  RiverBench b(c);
+  b.run_ok();
+  UT_CHECK(std::fabs(b.widest() - 0.4) < 0.01);
 }
 
 /* A spring: the ground rises behind the beginning of the line. */
@@ -568,6 +579,7 @@ void test_saved()
 int main()
 {
   test_straight_river();
+  test_narrow_river();
   test_spring();
   test_river_into_lake();
   test_two_rivers_into_lake();
