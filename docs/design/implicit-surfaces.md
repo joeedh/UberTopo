@@ -303,7 +303,7 @@ Plan: [2026-12-30-implicit-speed-test.md](../plans/2026-12-30-implicit-speed-tes
 
 | Stage | Contents | Done when |
 |---|---|---|
-| 2 | Reader, graph and evaluator with bounds. The evaluator is **done**, the reader isn't | The 24 programs give the same values as the prototype. Random programs never exceed their bounds |
+| 2 | Reader, graph and evaluator with bounds. The evaluator is **done**. The reader has a [plan](../plans/2026-12-31-implicit-reader.md), which is reviewed but not built | The 24 programs give the same values as the prototype. Random programs never exceed their bounds |
 | 3 | [Comparison of two meshers](#why-manifold-dual-contouring), as prototypes. **Done** | One is chosen by its results |
 | 4 | [Mesher to a `body`](../plans/2026-12-30-implicit-mesher.md), with repair of crossings, names and materials. **Done.** The graph op follows with the reader | The 24 programs and random ones give closed bodies that pass the `full` check, or an error that names the place |
 | 5 | Report, pictures, `measure`, sections | The numbers agree with the experiment's separate judge |
